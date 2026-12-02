@@ -487,15 +487,11 @@ for (const end of ['reload', 'forcefullyCrashRenderer'] as const) {
 
   test(`a page ${end === 'reload' ? 'reloaded' : 'crashed'} while the save dialog is open starts no Export file`, async () => {
     const outDir = mkdtempSync(join(tmpdir(), 'kapecut-out-'))
-    const { app, page } = await launch({ project: scenes([1]) })
+    // export:begin answers a page that is gone: Electron logs a handler's error on main's stderr, so the refusal is read there.
+    let stderr = ''
+    const { app, page } = await launch({ project: scenes([1]), onLaunch: (app) => app.process().stderr?.on('data', (d) => (stderr += d)) })
     try {
-      await app.evaluate(({ BrowserWindow, dialog, ipcMain }, [filePath, end]) => {
-        const g = globalThis as { begun?: unknown }
-        // export:begin answers a page that is gone, so its answer is read here. Private, so an Electron that drops it goes red.
-        const handlers = (ipcMain as unknown as { _invokeHandlers?: Map<string, (...a: unknown[]) => Promise<unknown>> })._invokeHandlers
-        const begin = handlers?.get('export:begin')
-        if (!begin) throw new Error('ipcMain._invokeHandlers has no export:begin: fix this test')
-        handlers!.set('export:begin', async (...a) => (g.begun = await begin(...a)))
+      await app.evaluate(({ BrowserWindow, dialog }, [filePath, end]) => {
         const contents = BrowserWindow.getAllWindows()[0].webContents
         dialog.showSaveDialog = (async () => {
           contents[end as 'reload']()
@@ -504,7 +500,7 @@ for (const end of ['reload', 'forcefullyCrashRenderer'] as const) {
         }) as typeof dialog.showSaveDialog
       }, [join(outDir, 'out.mp4'), end])
       await clickExport(page)
-      await expect.poll(() => app.evaluate(() => (globalThis as { begun?: unknown }).begun), { timeout: 15_000 }).toBeNull()
+      await expect.poll(() => stderr, { timeout: 15_000 }).toMatch(/export:begin.*\n?.*This Export is no longer running in the window/)
       expect(scratchLeft(outDir)).toEqual([])
     } finally {
       await app.close()
