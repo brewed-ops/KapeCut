@@ -98,7 +98,7 @@ test('Files sits above the Scenes with the Project folder path; Note and Pencil 
     }
     await fits()
     // A small app window: the labels give way (still in the titles), nothing is clipped.
-    await page.setViewportSize({ width: 1000, height: 700 })
+    await page.setViewportSize({ width: 1000, height: 600 })
     await expect(page.locator('#note .label')).toBeHidden()
     await fits()
 

@@ -1,4 +1,4 @@
-import { app, BrowserWindow, clipboard, dialog, nativeTheme, net, protocol, shell } from 'electron'
+import { app, BrowserWindow, clipboard, dialog, Menu, nativeTheme, net, protocol, shell } from 'electron'
 import { existsSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { join, resolve } from 'node:path'
@@ -224,9 +224,10 @@ app.whenReady().then(() => {
     ...(hidden && { show: false, opacity: 0, type: 'toolbar' }), // toolbar: no taskbar or Alt+Tab entry
     width: 1280,
     height: 900,
-    // The smallest window the layout is tested at (layout and files e2e): below it the viewer's transport clips.
+    // The smallest window the layout is tested at (layout and files e2e): narrower, the viewer's transport clips.
+    // 600 high fits a 1920x1080 laptop at 150% (1280x672 under the taskbar, #52).
     minWidth: 1000,
-    minHeight: 700,
+    minHeight: 600,
     backgroundColor: ground(settings.theme, nativeTheme.shouldUseDarkColors),
     // The header is the title bar (drag region) with the app's own window buttons. The default application menu stays
     // set, hidden with the frame, so its undo / copy / paste / reload / devtools shortcuts keep working.
@@ -242,6 +243,12 @@ app.whenReady().then(() => {
     webPreferences: { preload: join(__dirname, '../preload/index.js') },
   })
   paintGround() // Glass blurs from the first frame
+  // Page zoom stays 1 (#52): zoomed, the panels left the picture no room, and Chromium kept the zoom in the profile.
+  // The menu's zoom items go (Ctrl+plus / minus / 0); Electron leaves Ctrl+wheel and pinch to the page, whose
+  // Timeline zooms itself.
+  for (const item of Menu.getApplicationMenu()?.items.flatMap((i) => i.submenu?.items ?? []) ?? [])
+    if (['zoomin', 'zoomout', 'resetzoom'].includes(item.role ?? '')) item.visible = item.enabled = false
+  win.webContents.on('did-finish-load', () => win.webContents.setZoomFactor(1))
   win.on('focus', paintGround) // nativeTheme sends no event when the OS's reduce transparency setting changes
   // Scenes share the app page's origin: none may send the window off it or open another one with a fresh bridge (#126).
   win.webContents.on('will-navigate', (e) => !isAppPage(e.url) && e.preventDefault())

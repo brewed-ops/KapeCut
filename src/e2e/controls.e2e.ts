@@ -163,9 +163,9 @@ const offTokens = (page: Page, checks = CHECKS) =>
     return bad
   }, checks)
 
-// The smallest window the app allows (1000x700).
+// The smallest window the app allows (1000x600).
 async function expectNarrow(page: Page) {
-  await page.setViewportSize({ width: 1000, height: 700 })
+  await page.setViewportSize({ width: 1000, height: 600 })
   await expect(async () => expect(await offTokens(page, NARROW)).toEqual([])).toPass({ timeout: 5000 })
 }
 

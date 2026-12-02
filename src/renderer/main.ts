@@ -1125,7 +1125,7 @@ function wireTimeline(fps: number, tr: ReturnType<typeof createTransport>, audio
   )
   window.addEventListener('keydown', (e) => {
     const by = { Equal: 2, NumpadAdd: 2, Minus: 0.5, NumpadSubtract: 0.5 }[e.code]
-    // Ctrl + / - stays the window's own zoom; typing in a text field never zooms.
+    // Ctrl + / - is not the Timeline's (the page itself never zooms, #52); typing in a text field never zooms.
     const typing = e.target instanceof HTMLTextAreaElement || (e.target instanceof HTMLInputElement && e.target.type !== 'range')
     if (by && !e.ctrlKey && !e.metaKey && !e.altKey && !typing) zoom(by)
   })

@@ -205,3 +205,44 @@ test('caption buttons: hover lifts them onto the panel step, a press darkens the
     cleanUp(dir)
   }
 })
+
+// #52: a zoomed page left the picture no room (1.5x at 1280x720 = a 1x2 px picture), and Chromium kept the zoom in
+// the profile, so it came back after a relaunch. The Timeline's own zoom (+ / -, Ctrl+wheel) is not page zoom.
+test('page zoom stays 1: a zoom kept in the profile is reset, Ctrl+plus / minus and Ctrl+wheel never zoom the page', async () => {
+  const dir = oneScene()
+  const userData = mkdtempSync(join(tmpdir(), 'kapecut-zoom-'))
+  const zoom = (app: ElectronApplication) => app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].webContents.getZoomFactor())
+  let { app, page } = await launch({ project: dir, userData })
+  try {
+    // A zoom from an older KapeCut, saved in the profile on close.
+    await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].webContents.setZoomFactor(1.5))
+    await app.close()
+    ;({ app, page } = await launch({ project: dir, userData }))
+    await expect.poll(() => zoom(app)).toBe(1)
+
+    // No menu item zooms the page: macOS key equivalents go through the native menu, which sendInputEvent never reaches.
+    const zoomItems = await app.evaluate(({ Menu }) =>
+      (Menu.getApplicationMenu()?.items ?? []).flatMap((i) => i.submenu?.items ?? []).filter((s) => /^(zoomin|zoomout|resetzoom)$/.test(s.role ?? '') && s.enabled).map((s) => s.role),
+    )
+    expect(zoomItems).toEqual([])
+    if (process.platform !== 'darwin') {
+      await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].focus())
+      await expect.poll(() => app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].isFocused())).toBe(true)
+      const s = (await page.locator('#stage').boundingBox())!
+      await app.evaluate(({ BrowserWindow }, s) => {
+        const w = BrowserWindow.getAllWindows()[0].webContents
+        w.sendInputEvent({ type: 'mouseWheel', x: Math.round(s.x + s.width / 2), y: Math.round(s.y + s.height / 2), deltaY: 120, modifiers: ['control'] })
+        // Twice in, once out, so no mix of them cancels out. Ctrl+Shift+= is the Plus the menu's Zoom In answers to.
+        for (const [keyCode, shift] of [['Plus', true], ['Plus', false], ['-', false]] as const)
+          for (const type of ['keyDown', 'keyUp'] as const) w.sendInputEvent({ type, keyCode, modifiers: shift ? ['control', 'shift'] : ['control'] })
+        // Last, a menu shortcut that does act: once devtools opens, every key before it has been through the menu.
+        for (const type of ['keyDown', 'keyUp'] as const) w.sendInputEvent({ type, keyCode: 'I', modifiers: ['control', 'shift'] })
+      }, s)
+      await expect.poll(() => app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].webContents.isDevToolsOpened())).toBe(true)
+    }
+    expect(await zoom(app)).toBe(1)
+  } finally {
+    await app.close()
+    cleanUp(dir, userData)
+  }
+})
