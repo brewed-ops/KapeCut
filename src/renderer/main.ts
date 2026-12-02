@@ -571,7 +571,6 @@ function setExporting<C extends AbortController | null>(ctl: C) {
   picker.disabled = !!ctl
   $('export-paused').hidden = !ctl // render() draws nothing from here (#123), so the stage says why
   exporting = ctl
-  void kapecut.export.running(!!ctl)
   return ctl
 }
 // From the Export click until it ends or is refused (#123): play, step, their keys and new Notes are off. Seeks still
@@ -579,6 +578,8 @@ function setExporting<C extends AbortController | null>(ctl: C) {
 let viewerPaused = false
 function pauseViewer(on: boolean) {
   viewerPaused = on
+  // Full speed even when hidden or minimised, from the click: the queued Scene reloads and the reopen run in it too (#51).
+  kapecut.export.setRunning(on).catch(() => {}) // only main's app-page check can refuse it
   for (const id of ['play', 'back', 'fwd', 'note', 'pen']) ($(id) as HTMLButtonElement).disabled = on
   for (const b of sceneList.querySelectorAll<HTMLButtonElement>('.del')) setTrash(b, sceneList.children.length)
 }

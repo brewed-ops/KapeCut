@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test'
+import { expect, test, type ElectronApplication, type Page } from '@playwright/test'
 import { answerSave, launch } from './launch'
 import { execFileSync, spawnSync } from 'node:child_process'
 import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
@@ -431,4 +431,49 @@ test('a WebGL Scene whose async renderAt waits before drawing exports its Frames
   await expect(page.locator('#export-status')).toHaveText(/^Exported /, { timeout: 60_000 })
   await app.close()
   for (const n of [0, 3, 5]) expect(near(pixelAt(out, n), [0, 255, 0]), `Frame ${n}`).toBe(true)
+})
+
+// A hidden or minimised window throttles timers and stops frames, which stalled Exports (#51). heldScene's held Frame
+// shows the window mid-Export; at 1080p the Scene opens again at ?scale= first, in the same window.
+const throttled = (app: ElectronApplication) => app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].webContents.getBackgroundThrottling())
+const held = (page: Page) => page.evaluate(() => [...document.querySelectorAll('iframe')].some((f) => (f.contentWindow as any)?.held)).catch(() => null)
+const openGates = (page: Page) => page.evaluate(() => [...document.querySelectorAll('iframe')].forEach((f) => (f.contentWindow as any)?.openGate?.()))
+// A plain DOM click: Playwright's own waits for an animation frame, which a hidden window gives about once a second.
+const clickExport = (page: Page) => page.evaluate(() => document.getElementById('export')!.click())
+
+for (const away of ['hide', 'minimize'] as const) {
+  test(`an Export with the window ${away === 'hide' ? 'hidden' : 'minimised'} runs unthrottled and writes every Frame; throttling is back after`, async () => {
+    const dir = scenes([3])
+    writeFileSync(join(dir, 's0.html'), heldScene())
+    const out = join(mkdtempSync(join(tmpdir(), 'kapecut-out-')), 'out.mp4')
+    const { app, page } = await launch({ project: dir, onLaunch: answerSave(out) })
+    try {
+      expect(await throttled(app)).toBe(true)
+      await app.evaluate(({ BrowserWindow }, away) => BrowserWindow.getAllWindows()[0][away](), away)
+      await clickExport(page)
+      await expect.poll(() => held(page), { timeout: 15_000 }).toBe(true)
+      expect(await throttled(app)).toBe(false)
+      await openGates(page)
+      await expect(page.locator('#export-status')).toHaveText(/^Exported /, { timeout: 60_000 })
+      await expect.poll(() => throttled(app)).toBe(true)
+    } finally {
+      await app.close()
+    }
+    expect(probe(out).streams[0].nb_read_frames).toBe('90')
+  })
+}
+
+test('a page reloaded mid-Export starts throttled again', async () => {
+  const dir = scenes([3])
+  writeFileSync(join(dir, 's0.html'), heldScene())
+  const { app, page } = await launch({ project: dir, onLaunch: answerSave(join(mkdtempSync(join(tmpdir(), 'kapecut-out-')), 'out.mp4')) })
+  try {
+    await clickExport(page)
+    await expect.poll(() => held(page), { timeout: 15_000 }).toBe(true)
+    expect(await throttled(app)).toBe(false)
+    await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].webContents.reload())
+    await expect.poll(() => throttled(app)).toBe(true)
+  } finally {
+    await app.close()
+  }
 })

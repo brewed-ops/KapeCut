@@ -80,8 +80,8 @@ export type Bridge = {
     write(data: Uint8Array, position: number): Promise<void>
     finish(): Promise<void>
     abort(): Promise<void>
-    /** true while an Export runs: the window then keeps full speed even when hidden, minimised or covered. */
-    running(on: boolean): Promise<void>
+    /** true from the Export click until it ends: the window then keeps full speed even when hidden or minimised. */
+    setRunning(on: boolean): Promise<void>
   }
 }
 
