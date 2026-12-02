@@ -148,16 +148,25 @@ test('smallest window, a tall Timeline: the window fits a 1080p laptop at 150%, 
     await expect.poll(() => page.evaluate(() => innerWidth <= 1000 && innerHeight <= 672)).toBe(true)
     await expect(page.locator('#lanes > div')).toHaveCount(files.length)
     await expect(async () => {
+      // app.css keeps the viewer row 300 px: about 200 of it is picture under the title bar and transport.
       const stage = await box(page, '#stage')
       expect(stage.height).toBeGreaterThanOrEqual(200)
       expect(await page.evaluate(() => document.documentElement.scrollHeight <= innerHeight)).toBe(true)
     }).toPass({ timeout: 5000 }) // fit() runs on the resize
     // The last lane the Timeline has no room for scrolls into view.
     const [scroll, last] = [await box(page, '#tl-scroll'), page.locator('#lanes > div').last()]
-    expect((await last.boundingBox())!.y + 20).toBeGreaterThan(scroll.y + scroll.height)
+    const bottom = async () => {
+      const b = (await last.boundingBox())!
+      return b.y + b.height
+    }
+    expect(await bottom()).toBeGreaterThan(scroll.y + scroll.height)
     await page.mouse.move(scroll.x + scroll.width / 2, scroll.y + scroll.height / 2)
     await page.mouse.wheel(0, 400)
-    await expect.poll(async () => (await last.boundingBox())!.y + (await last.boundingBox())!.height).toBeLessThanOrEqual(scroll.y + scroll.height)
+    await expect.poll(bottom).toBeLessThanOrEqual(scroll.y + scroll.height)
+    // The playhead runs the track's height, so it stays in view over the scrolled lanes (the whole track seeks).
+    const playhead = await box(page, '#playhead')
+    expect(playhead.y).toBeLessThan(scroll.y)
+    expect(playhead.y + playhead.height).toBeGreaterThanOrEqual(await bottom())
   } finally {
     await app.close()
     rmSync(dir, { recursive: true, force: true, maxRetries: 10 })

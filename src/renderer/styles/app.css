@@ -462,7 +462,7 @@ body:has(> #setup:not([hidden])) > main { visibility: hidden; }
 main:has(> .timeline[hidden]) { grid-template-rows: minmax(0, 1fr); } /* no empty row gap before a Project opens */
 .zoom { margin-left: auto; display: flex; gap: var(--control-gap); }
 .zoom #zoom-fit { width: auto; padding: 0 var(--control-pad-x-small); margin-left: var(--control-gap); font: 500 var(--control-font)/var(--lead-label) var(--sans); }
-.tl-scroll { overflow-x: scroll; overflow-y: auto; padding: 6px 14px 12px; } /* always a scrollbar, so zooming never changes the height */
+.tl-scroll { overflow-x: scroll; overflow-y: auto; padding: 6px 14px 12px; } /* always a sideways scrollbar, so zooming never changes the height; lanes scroll on a short window (#52) */
 .tl-scroll::-webkit-scrollbar { width: 8px; height: 8px; } /* width: a short window scrolls the lanes (#52) */
 .tl-scroll::-webkit-scrollbar-corner { background: none; }
 .tl-scroll::-webkit-scrollbar-thumb { background: var(--frame); border-radius: 4px; }
