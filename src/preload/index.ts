@@ -97,6 +97,7 @@ const bridge = {
     write: (data: Uint8Array, position: number): Promise<void> => ipcRenderer.invoke('export:write', data, position),
     finish: (): Promise<void> => ipcRenderer.invoke('export:finish'),
     abort: (): Promise<void> => ipcRenderer.invoke('export:abort'),
+    running: (on: boolean): Promise<void> => ipcRenderer.invoke('export:running', on),
   },
 }
 

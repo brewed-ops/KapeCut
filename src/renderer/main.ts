@@ -571,6 +571,7 @@ function setExporting<C extends AbortController | null>(ctl: C) {
   picker.disabled = !!ctl
   $('export-paused').hidden = !ctl // render() draws nothing from here (#123), so the stage says why
   exporting = ctl
+  void kapecut.export.running(!!ctl)
   return ctl
 }
 // From the Export click until it ends or is refused (#123): play, step, their keys and new Notes are off. Seeks still
