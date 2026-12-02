@@ -463,20 +463,22 @@ for (const away of ['hide', 'minimize'] as const) {
   })
 }
 
-test('a page reloaded mid-Export starts throttled again and leaves no half-written file', async () => {
-  const dir = scenes([3])
-  writeFileSync(join(dir, 's0.html'), heldScene())
-  const outDir = mkdtempSync(join(tmpdir(), 'kapecut-out-'))
-  const { app, page } = await launch({ project: dir, onLaunch: answerSave(join(outDir, 'out.mp4')) })
-  try {
-    await clickExport(page)
-    await expect.poll(() => held(page), { timeout: 15_000 }).toBe(true)
-    expect(await throttled(app)).toBe(false)
-    expect(scratchLeft(outDir)).toHaveLength(1) // held mid-encode: main's Export is writing
-    await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].webContents.reload())
-    await expect.poll(() => throttled(app), { timeout: 15_000 }).toBe(true)
-    await expect.poll(() => scratchLeft(outDir), { timeout: 15_000 }).toEqual([])
-  } finally {
-    await app.close()
-  }
-})
+for (const end of ['reload', 'forcefullyCrashRenderer'] as const) {
+  test(`a page ${end === 'reload' ? 'reloaded' : 'crashed'} mid-Export leaves the window throttled again and no half-written file`, async () => {
+    const dir = scenes([3])
+    writeFileSync(join(dir, 's0.html'), heldScene())
+    const outDir = mkdtempSync(join(tmpdir(), 'kapecut-out-'))
+    const { app, page } = await launch({ project: dir, onLaunch: answerSave(join(outDir, 'out.mp4')) })
+    try {
+      await clickExport(page)
+      await expect.poll(() => held(page), { timeout: 15_000 }).toBe(true)
+      expect(await throttled(app)).toBe(false)
+      expect(scratchLeft(outDir)).toHaveLength(1) // held mid-encode: main's Export is writing
+      await app.evaluate(({ BrowserWindow }, end) => BrowserWindow.getAllWindows()[0].webContents[end](), end)
+      await expect.poll(() => throttled(app), { timeout: 15_000 }).toBe(true)
+      await expect.poll(() => scratchLeft(outDir), { timeout: 15_000 }).toEqual([])
+    } finally {
+      await app.close()
+    }
+  })
+}

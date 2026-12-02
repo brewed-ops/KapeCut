@@ -1270,8 +1270,8 @@ const ready = wireSetup().then(() => {
   ;($('open-folder') as HTMLButtonElement).disabled = false
 })
 const state = ready.then(() => kapecut.project.state())
-// A page reloaded or crashed mid-Export never ended it: main drops its half-written file and full speed (#51).
-kapecut.export.abort().then(() => kapecut.export.setRunning(false)).catch((e) => console.warn('[kapecut] Could not clear an unfinished Export:', e))
+// A page reloaded mid-Export never ended it: main drops its half-written file and full speed (#51).
+kapecut.export.abort().catch((e) => console.warn('[kapecut] Could not clear an unfinished Export:', e))
 // Settings works even when the Project state cannot be read: the encoder status matters most then.
 const settingsNow = ready.then(() => kapecut.settings.get())
 void Promise.all([state.catch(() => ({ recent: [] })), settingsNow]).then(([{ recent }, settings]) =>
