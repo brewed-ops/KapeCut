@@ -173,6 +173,38 @@ test('smallest window, a tall Timeline: the window fits a 1080p laptop at 150%, 
   }
 })
 
+// #56: one lane per Audio file, so 12 files grew the Timeline to ~850 px on 1080p and pinned the viewer at its 300 px floor.
+test('1080p, 12 Audio lanes: the Timeline stops at its cap and scrolls its lanes, the viewer keeps most of the height', async () => {
+  const dir = project(108, 192)
+  const files = Array.from({ length: 12 }, (_, i) => `${String.fromCharCode(97 + i)}.wav`)
+  for (const f of files) writeFileSync(join(dir, f), wav(1))
+  writeFileSync(join(dir, 'project.json'), JSON.stringify({ name: 'Layout', size: { w: 108, h: 192 }, fps: 30, scenes: ['a.html'], audio: files.map((file) => ({ file, start: 0, volume: 1 })) }))
+  const { app, page } = await launch({ project: dir })
+  try {
+    await page.setViewportSize({ width: 1920, height: 1080 })
+    await expect(page.locator('#lanes > div')).toHaveCount(files.length)
+    await expect(async () => {
+      const [main, view, transport] = await Promise.all([box(page, 'main'), box(page, '#view'), box(page, '#transport')])
+      expect(view.height).toBeGreaterThanOrEqual(main.height / 2)
+      expect(transport.y + transport.height).toBeLessThanOrEqual(view.y + view.height) // the play button stays on screen
+    }).toPass({ timeout: 5000 }) // fit() runs on the resize
+    // The lanes past the cap scroll into view.
+    const scroll = await box(page, '#tl-scroll')
+    const last = page.locator('#lanes > div').last()
+    const bottom = async () => {
+      const b = (await last.boundingBox())!
+      return b.y + b.height
+    }
+    expect(await bottom()).toBeGreaterThan(scroll.y + scroll.height)
+    await page.mouse.move(scroll.x + scroll.width / 2, scroll.y + scroll.height / 2)
+    await page.mouse.wheel(0, 1000)
+    await expect.poll(bottom).toBeLessThanOrEqual(scroll.y + scroll.height)
+  } finally {
+    await app.close()
+    rmSync(dir, { recursive: true, force: true, maxRetries: 10 })
+  }
+})
+
 test('1280 wide, 9:16: Connect shows its full label; Settings is a card at the foot of the left column; lists scroll in the app look', async () => {
   const dir = project(108, 192)
   const { app, page } = await launch({ project: dir })

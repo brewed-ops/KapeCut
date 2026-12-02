@@ -10,7 +10,8 @@
 // (Hide done on), notes-flagged.png (a Note past its shortened Scene), zoomed.png (Timeline zoomed in, mid Scene 2),
 // playing.png (Pause showing), muted.png (mute on), broken.png (Scene 2 fails to open, largest usable resolution picked, Export refused,
 // with SCENE ERROR and its Copy fix prompt on the stage), scene-error-copied.png (Copy fix prompt clicked: the toast),
-// audio-broken.png (a missing Audio file errors on its own lane),
+// audio-broken.png (a missing Audio file errors on its own lane), many-lanes.png and many-lanes-scrolled.png (12 Audio
+// lanes at 1920x1080: the Timeline stops at its cap, then its lanes scrolled to the last),
 // narrow.png (15 Scenes: narrow strips, a Scene list that scrolls), notes-long.png (15 Notes: the list scrolls, Copy
 // Prompt stays at the foot), note-pop.png (a point Note's popover open at its Mark), stroke-draft.png (a pencil stroke
 // waiting for its text), notes.png (a done point Note, a span across a cut, a stroke: Frame marks and Timeline markers),
@@ -502,6 +503,19 @@ try {
   await page.locator('#lanes .badge').waitFor({ timeout: 15_000 })
   await page.waitForTimeout(300)
   await shot('audio-broken')
+
+  // 12 Audio files, one lane each, at 1080p (#56): the Timeline stops at its cap and scrolls, the viewer keeps the rest.
+  const sfx = Array.from({ length: 12 }, (_, i) => `sfx-${i}.wav`)
+  for (const f of sfx) cpSync(join(dir, 'click.wav'), join(dir, f))
+  writeFileSync(join(dir, 'project.json'), JSON.stringify({ name: 'Many Lanes', size: { w: 1080, h: 1920 }, fps: 30, scenes: ['a.html', 'b.html', 'c.html'], audio: sfx.map((file, i) => ({ file, start: i * 0.4 })) }))
+  await page.locator('#lanes > div').nth(11).waitFor({ timeout: 15_000 })
+  await page.setViewportSize({ width: 1920, height: 1080 })
+  await page.waitForTimeout(500)
+  await shot('many-lanes')
+  await page.locator('#tl-scroll').evaluate((el) => { el.scrollTop = el.scrollHeight })
+  await page.waitForTimeout(300)
+  await shot('many-lanes-scrolled')
+  await page.setViewportSize({ width: 1440, height: 900 })
 
   const scenes = Array.from({ length: 15 }, (_, i) => 'abc'[i % 3] + '.html')
   writeFileSync(join(dir, 'project.json'), JSON.stringify({ name: 'Narrow', size: { w: 1080, h: 1920 }, fps: 30, scenes }))
