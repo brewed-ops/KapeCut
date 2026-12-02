@@ -579,7 +579,7 @@ let viewerPaused = false
 function pauseViewer(on: boolean) {
   viewerPaused = on
   // Full speed even when hidden or minimised, from the click: the queued Scene reloads and the reopen run in it too (#51).
-  kapecut.export.setRunning(on).catch(() => {}) // only main's app-page check can refuse it
+  kapecut.export.setRunning(on).catch((e) => console.warn('[kapecut] Export may stall while the window is hidden:', e))
   for (const id of ['play', 'back', 'fwd', 'note', 'pen']) ($(id) as HTMLButtonElement).disabled = on
   for (const b of sceneList.querySelectorAll<HTMLButtonElement>('.del')) setTrash(b, sceneList.children.length)
 }
@@ -1270,6 +1270,8 @@ const ready = wireSetup().then(() => {
   ;($('open-folder') as HTMLButtonElement).disabled = false
 })
 const state = ready.then(() => kapecut.project.state())
+// A page reloaded or crashed mid-Export never ended it: main drops its half-written file and full speed (#51).
+kapecut.export.abort().then(() => kapecut.export.setRunning(false)).catch((e) => console.warn('[kapecut] Could not clear an unfinished Export:', e))
 // Settings works even when the Project state cannot be read: the encoder status matters most then.
 const settingsNow = ready.then(() => kapecut.settings.get())
 void Promise.all([state.catch(() => ({ recent: [] })), settingsNow]).then(([{ recent }, settings]) =>

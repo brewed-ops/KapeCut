@@ -250,8 +250,6 @@ app.whenReady().then(() => {
   const back = (url: string) => !isAppPage(url) && void win.loadURL(APP_URL)
   win.webContents.on('did-navigate', (_e, url) => back(url))
   win.webContents.on('did-navigate-in-page', (_e, url, isMainFrame) => isMainFrame && back(url))
-  // A page reloaded mid-Export never says the Export ended (export:running): the new page starts throttled.
-  win.webContents.on('did-start-navigation', (e) => e.isMainFrame && !e.isSameDocument && win.webContents.setBackgroundThrottling(true))
   if (hidden) {
     win.setIgnoreMouseEvents(true)
     win.showInactive()
