@@ -1,6 +1,6 @@
 {
   "name": "kapecut",
-  "version": "0.0.4",
+  "version": "0.0.5",
   "private": true,
   "description": "Desktop video editor where your AI Agent writes every scene as code",
   "license": "MIT",
