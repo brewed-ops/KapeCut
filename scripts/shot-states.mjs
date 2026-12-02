@@ -483,6 +483,22 @@ try {
   writeFileSync(projectFile, original)
   await page.locator('#note-list li.flagged').waitFor({ state: 'detached', timeout: 15_000 })
 
+  // 12 Audio files, one lane each, at 1080p (#56): the Timeline stops at its cap and scrolls, the viewer keeps the rest.
+  const sfx = Array.from({ length: 12 }, (_, i) => `sfx-${i}.wav`)
+  for (const f of sfx) cpSync(join(dir, 'click.wav'), join(dir, f))
+  writeFileSync(projectFile, JSON.stringify({ ...JSON.parse(original), audio: sfx.map((file, i) => ({ file, start: i * 0.4 })) }))
+  await page.locator('#lanes > div').nth(11).waitFor({ timeout: 15_000 })
+  await page.setViewportSize({ width: 1920, height: 1080 })
+  await page.waitForTimeout(500)
+  await shot('many-lanes')
+  await page.locator('#tl-scroll').evaluate((el) => { el.scrollTop = el.scrollHeight })
+  await page.waitForTimeout(300)
+  await shot('many-lanes-scrolled')
+  await page.setViewportSize({ width: 1440, height: 900 })
+  writeFileSync(projectFile, original)
+  await page.locator('#lanes > div').nth(1).waitFor({ state: 'detached', timeout: 15_000 })
+  for (const f of sfx) rmSync(join(dir, f)) // the later shots' Files panel as before
+
   writeFileSync(join(dir, 'b.html'), '<canvas id="c" width="300" height="300"></canvas><script>window.TOTAL=2;window.renderAt=()=>{}</script>')
   await page.locator('#strips .badge').waitFor({ timeout: 15_000 })
   await page.locator('#zoom-fit').click()
@@ -503,19 +519,6 @@ try {
   await page.locator('#lanes .badge').waitFor({ timeout: 15_000 })
   await page.waitForTimeout(300)
   await shot('audio-broken')
-
-  // 12 Audio files, one lane each, at 1080p (#56): the Timeline stops at its cap and scrolls, the viewer keeps the rest.
-  const sfx = Array.from({ length: 12 }, (_, i) => `sfx-${i}.wav`)
-  for (const f of sfx) cpSync(join(dir, 'click.wav'), join(dir, f))
-  writeFileSync(join(dir, 'project.json'), JSON.stringify({ name: 'Many Lanes', size: { w: 1080, h: 1920 }, fps: 30, scenes: ['a.html', 'b.html', 'c.html'], audio: sfx.map((file, i) => ({ file, start: i * 0.4 })) }))
-  await page.locator('#lanes > div').nth(11).waitFor({ timeout: 15_000 })
-  await page.setViewportSize({ width: 1920, height: 1080 })
-  await page.waitForTimeout(500)
-  await shot('many-lanes')
-  await page.locator('#tl-scroll').evaluate((el) => { el.scrollTop = el.scrollHeight })
-  await page.waitForTimeout(300)
-  await shot('many-lanes-scrolled')
-  await page.setViewportSize({ width: 1440, height: 900 })
 
   const scenes = Array.from({ length: 15 }, (_, i) => 'abc'[i % 3] + '.html')
   writeFileSync(join(dir, 'project.json'), JSON.stringify({ name: 'Narrow', size: { w: 1080, h: 1920 }, fps: 30, scenes }))

@@ -184,12 +184,16 @@ test('1080p, 12 Audio lanes: the Timeline stops at its cap and scrolls its lanes
     await page.setViewportSize({ width: 1920, height: 1080 })
     await expect(page.locator('#lanes > div')).toHaveCount(files.length)
     await expect(async () => {
-      const [main, view, transport] = await Promise.all([box(page, 'main'), box(page, '#view'), box(page, '#transport')])
+      const [main, view, stage, transport] = await Promise.all(['main', '#view', '#stage', '#transport'].map((s) => box(page, s)))
       expect(view.height).toBeGreaterThanOrEqual(main.height / 2)
+      expect(stage.height).toBeGreaterThanOrEqual(main.height * 0.4) // the picture itself, 203 px of 1012 before the cap
       expect(transport.y + transport.height).toBeLessThanOrEqual(view.y + view.height) // the play button stays on screen
     }).toPass({ timeout: 5000 }) // fit() runs on the resize
-    // The lanes past the cap scroll into view.
+    // At the cap the Timeline still shows its ruler, the Scene strips and a couple of lanes.
     const scroll = await box(page, '#tl-scroll')
+    const second = (await page.locator('#lanes > div').nth(1).boundingBox())!
+    expect(second.y + second.height).toBeLessThanOrEqual(scroll.y + scroll.height)
+    // The lanes past the cap scroll into view.
     const last = page.locator('#lanes > div').last()
     const bottom = async () => {
       const b = (await last.boundingBox())!
@@ -199,6 +203,9 @@ test('1080p, 12 Audio lanes: the Timeline stops at its cap and scrolls its lanes
     await page.mouse.move(scroll.x + scroll.width / 2, scroll.y + scroll.height / 2)
     await page.mouse.wheel(0, 1000)
     await expect.poll(bottom).toBeLessThanOrEqual(scroll.y + scroll.height)
+    // The playhead runs the track's height, over the scrolled lanes too.
+    const playhead = await box(page, '#playhead')
+    expect(playhead.y + playhead.height).toBeGreaterThanOrEqual(await bottom())
   } finally {
     await app.close()
     rmSync(dir, { recursive: true, force: true, maxRetries: 10 })
