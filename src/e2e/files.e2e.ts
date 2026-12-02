@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test'
 import { boxesOf, boxOf } from './box'
+import { dragAudio } from './drag-audio'
 import { launch } from './launch'
 import { wav } from './wav'
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
@@ -42,22 +43,6 @@ async function dropFiles(page: Page, selector: string, paths: string[]) {
 }
 
 /** Drags audio file `file` from the Files panel onto the Timeline at Project time t (of the 1.5 s video). drop: false stops over it. */
-async function dragAudio(page: Page, file: string, t: number, drop = true) {
-  const track = (await page.locator('#tl-track').boundingBox())!
-  const strips = (await page.locator('#strips').boundingBox())!
-  const at = { file, x: track.x + (track.width * t) / 1.5, y: strips.y + strips.height / 2, drop }
-  await page.evaluate(({ file, x, y, drop }) => {
-    const item = document.querySelector(`#file-list li[data-file="${file}"]`)
-    const over = document.getElementById('tl-scroll')
-    if (!item || !over) throw new Error(`${file} in Files or #tl-scroll missing from the page`)
-    const dt = new DataTransfer()
-    item.dispatchEvent(new DragEvent('dragstart', { dataTransfer: dt, bubbles: true }))
-    for (const type of ['dragenter', 'dragover', ...(drop ? ['drop'] : [])])
-      over.dispatchEvent(new DragEvent(type, { dataTransfer: dt, bubbles: true, cancelable: true, clientX: x, clientY: y }))
-    if (drop) item.dispatchEvent(new DragEvent('dragend', { dataTransfer: dt, bubbles: true }))
-  }, at)
-}
-
 const audioOf = (dir: string) => JSON.parse(readFileSync(join(dir, 'project.json'), 'utf8')).audio as { file: string; start: number; volume: number }[]
 const names = (page: Page) => page.locator('#file-list .name')
 const lane = (page: Page, i: number) => page.locator('#lanes .lane').nth(i)
