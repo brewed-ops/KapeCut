@@ -14,6 +14,10 @@ Superseded grid (2026-11-23, #66): the left column now runs the full height and 
 the viewer and Notes; the viewer window fills its column with the picture centred. See
 [claude-connect.md](claude-connect.md) and [sketch-2026-11-23.png](sketch-2026-11-23.png).
 
+The Timeline grows with its lanes up to `--timeline-cap` (40% of the window's height), then scrolls them; the viewer
+keeps the rest, never less than 300 px (#52, #56). Scrolling the lanes takes the ruler and Scene strips with them: a
+sticky ruler would show lanes through Light and Glass's see-through panels.
+
 Every UI ticket of #9 (#13 Scene list, #14 Timeline, #15 / #17 Notes, #18 audio lanes, #4 Export picker) builds
 its part of this mock. Sizes in the mock are at a 1440 x 900 window and come from `tokens.css`; the empty state
 (no Project open) and the Scene error state are part of the layout too.

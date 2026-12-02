@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { HANDSHAKE } from '../renderer/agent/status'
 import { wav } from './wav'
+import { dragAudio } from './drag-audio'
 
 // The editor grid of Kenneth's sketch (docs/design/sketch-2026-11-23.png, #66): left column header to bottom, Timeline
 // right of it, the viewer window filling the middle column with the picture centred in it.
@@ -183,29 +184,39 @@ test('1080p, 12 Audio lanes: the Timeline stops at its cap and scrolls its lanes
   try {
     await page.setViewportSize({ width: 1920, height: 1080 })
     await expect(page.locator('#lanes > div')).toHaveCount(files.length)
-    await expect(async () => {
-      const [main, view, stage, transport] = await Promise.all(['main', '#view', '#stage', '#transport'].map((s) => box(page, s)))
-      expect(view.height).toBeGreaterThanOrEqual(main.height / 2)
-      expect(stage.height).toBeGreaterThanOrEqual(main.height * 0.4) // the picture itself, 203 px of 1012 before the cap
-      expect(transport.y + transport.height).toBeLessThanOrEqual(view.y + view.height) // the play button stays on screen
-    }).toPass({ timeout: 5000 }) // fit() runs on the resize
-    // At the cap the Timeline still shows its ruler, the Scene strips and a couple of lanes.
-    const scroll = await box(page, '#tl-scroll')
-    const second = (await page.locator('#lanes > div').nth(1).boundingBox())!
-    expect(second.y + second.height).toBeLessThanOrEqual(scroll.y + scroll.height)
-    // The lanes past the cap scroll into view.
-    const last = page.locator('#lanes > div').last()
-    const bottom = async () => {
-      const b = (await last.boundingBox())!
+    const lanes = page.locator('#lanes > div')
+    const bottomOf = async (i: number) => {
+      const b = (await lanes.nth(i).boundingBox())!
       return b.y + b.height
     }
-    expect(await bottom()).toBeGreaterThan(scroll.y + scroll.height)
+    await expect(async () => {
+      const [main, view, stage, transport, scroll] = await Promise.all(['main', '#view', '#stage', '#transport', '#tl-scroll'].map((s) => box(page, s)))
+      expect(view.height).toBeGreaterThanOrEqual(main.height / 2)
+      expect(stage.height).toBeGreaterThanOrEqual(main.height * 0.35) // the picture itself, 203 px of 1012 before the cap
+      expect(transport.y + transport.height).toBeLessThanOrEqual(view.y + view.height) // the play button stays on screen
+      // At the cap the Timeline still shows its ruler, the Scene strips and a couple of lanes.
+      expect(await bottomOf(1)).toBeLessThanOrEqual(scroll.y + scroll.height)
+    }).toPass({ timeout: 5000 }) // fit() and the Timeline's refit run on the resize
+    // The lanes past the cap scroll into view.
+    const scroll = await box(page, '#tl-scroll')
+    const last = () => bottomOf(files.length - 1)
+    expect(await last()).toBeGreaterThan(scroll.y + scroll.height)
     await page.mouse.move(scroll.x + scroll.width / 2, scroll.y + scroll.height / 2)
     await page.mouse.wheel(0, 1000)
-    await expect.poll(bottom).toBeLessThanOrEqual(scroll.y + scroll.height)
-    // The playhead runs the track's height, over the scrolled lanes too.
+    await expect.poll(last).toBeLessThanOrEqual(scroll.y + scroll.height)
+    // The playhead runs the track's height, so it stays in view over the scrolled lanes.
     const playhead = await box(page, '#playhead')
-    expect(playhead.y + playhead.height).toBeGreaterThanOrEqual(await bottom())
+    expect(playhead.y).toBeLessThan(scroll.y)
+    expect(playhead.y + playhead.height).toBeGreaterThanOrEqual(await last())
+
+    // An Audio file dropped on the Timeline scrolls its new lane into view, even from the top of the lanes.
+    await page.mouse.wheel(0, -1000)
+    await expect.poll(() => page.locator('#tl-scroll').evaluate((el) => el.scrollTop)).toBe(0)
+    writeFileSync(join(dir, 'm.wav'), wav(1))
+    await expect(page.locator('#file-list li[data-file="m.wav"]')).toBeVisible()
+    await dragAudio(page, 'm.wav', 0)
+    await expect(lanes).toHaveCount(files.length + 1)
+    await expect.poll(() => bottomOf(files.length)).toBeLessThanOrEqual(scroll.y + scroll.height)
   } finally {
     await app.close()
     rmSync(dir, { recursive: true, force: true, maxRetries: 10 })

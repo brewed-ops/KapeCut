@@ -497,7 +497,7 @@ try {
   await page.setViewportSize({ width: 1440, height: 900 })
   writeFileSync(projectFile, original)
   await page.locator('#lanes > div').nth(1).waitFor({ state: 'detached', timeout: 15_000 })
-  for (const f of sfx) rmSync(join(dir, f)) // the later shots' Files panel as before
+  for (const f of sfx) rmSync(join(dir, f), { recursive: true, force: true, maxRetries: 10 }) // the later shots' Files panel as before; retries need recursive
 
   writeFileSync(join(dir, 'b.html'), '<canvas id="c" width="300" height="300"></canvas><script>window.TOTAL=2;window.renderAt=()=>{}</script>')
   await page.locator('#strips .badge').waitFor({ timeout: 15_000 })

@@ -807,6 +807,7 @@ function wireTimeline(fps: number, tr: ReturnType<typeof createTransport>, audio
   let now = 0
   let current = -1
   let settles: { i: number; file: string }[] = [] // lanes let go off their rest, springing back across relayouts
+  let dropped = -1 // the lane a drop adds, scrolled into view once it is drawn: past the Timeline's cap it lands under the fold (#56)
   // Lanes held by a drag (one per pointer), and whether a layout waits for the last to let go: a relayout would replace
   // a held block, and its pointer capture and drag with it (a save landing mid-drag, #130).
   let lanesHeld = 0
@@ -868,6 +869,10 @@ function wireTimeline(fps: number, tr: ReturnType<typeof createTransport>, audio
       }),
     )
     ;(lanes.children[focused]?.querySelector('.lane') as HTMLElement | null)?.focus({ preventScroll: true })
+    if (lanes.children[dropped]) {
+      lanes.children[dropped].scrollIntoView({ block: 'nearest' })
+      dropped = -1
+    }
     playhead.style.left = `${Math.min(now, duration) * px}px`
   }
   // Moves an Audio lane's row (its block and remove button) by px; 0 takes it back to its start.
@@ -1112,6 +1117,7 @@ function wireTimeline(fps: number, tr: ReturnType<typeof createTransport>, audio
     if (!file || !k()) return
     e.preventDefault()
     e.stopPropagation() // not a drop of files from disk
+    dropped = audio.list().length
     audio.edit([...audio.list(), { file, start: dropTime(e.clientX), volume: 1 }])
   })
   scroll.addEventListener(
