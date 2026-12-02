@@ -13,6 +13,7 @@ type Job = { target: string; scratch: string; file: FileHandle; dir: string; aud
 // the user already had.
 let job: Job | null = null
 let fullSpeed: WebContents | null = null // the page an Export runs in, unthrottled meanwhile
+let run = 0 // bumped each time an Export starts or stops running: a reload keeps the WebContents, so it tells pages apart
 const part = (j: Job) => join(j.scratch, 'encoded.mp4')
 const remuxed = (j: Job) => join(j.scratch, 'remuxed.mp4')
 
@@ -71,24 +72,28 @@ export function handleExport(projectDir: () => string | null) {
   handle('export:check', (_e, audio: unknown) => checkAudio(audio).then(() => {}))
   app.on('before-quit', discard) // best effort: don't leave scratch files behind when the app closes mid-Export
   handle('export:begin', async (e, defaultName: string, audio: unknown) => {
+    const mine = run
     await discard()
     const { dir, inputs } = await checkAudio(audio) // again: the file may have gone while the Scenes opened
-    const win = BrowserWindow.fromWebContents(e.sender)!
+    const win = BrowserWindow.fromWebContents(e.sender)
+    if (!win) throw new Error('The KapeCut window is gone')
     const pick = await dialog.showSaveDialog(win, { defaultPath: basename(defaultName), filters: [{ name: 'MP4 video', extensions: ['mp4'] }] })
     if (pick.canceled || !pick.filePath) return null
     const target = pick.filePath
     // Beside the target so the final rename stays on one drive.
     const scratch = await mkdtemp(join(dirname(target), '.kapecut-export-'))
     try {
-      job = { target, scratch, file: await open(join(scratch, 'encoded.mp4'), 'w'), dir, audio: inputs }
+      const file = await open(join(scratch, 'encoded.mp4'), 'w')
+      // Checked last, with no await before the job is set: a page reloaded or crashed during any await above dropped
+      // this Export already, and a newer one may run. So a job always has its page in fullSpeed (the crash cleanup).
+      if (!fullSpeed || run !== mine) {
+        await file.close()
+        throw new Error('Export stopped: the window reloaded, or could not keep running at full speed')
+      }
+      job = { target, scratch, file, dir, audio: inputs }
     } catch (err) {
       await rm(scratch, { recursive: true, force: true })
       throw err
-    }
-    // Checked once the job is set: a page reloaded or crashed during any await above dropped this Export already.
-    if (fullSpeed !== e.sender) {
-      await discard()
-      throw new Error('This Export is no longer running in the window')
     }
     return target
   })
@@ -120,12 +125,14 @@ export function handleExport(projectDir: () => string | null) {
   // Only while one runs: otherwise a Scene's own animation loop would keep burning power behind other windows.
   handle('export:running', (e, on: unknown) => {
     fullSpeed = on === true ? e.sender : null
+    run++
     e.sender.setBackgroundThrottling(on !== true)
   })
   // A crashed page never ends its Export (a reloaded one ends it at load).
   app.on('render-process-gone', (_e, contents) => {
     if (contents !== fullSpeed) return // DevTools, say
     fullSpeed = null
+    run++
     void discard()
     if (!contents.isDestroyed()) contents.setBackgroundThrottling(true)
   })

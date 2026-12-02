@@ -579,7 +579,7 @@ let viewerPaused = false
 function pauseViewer(on: boolean) {
   viewerPaused = on
   // Full speed even when hidden or minimised, from the click: the queued Scene reloads and the reopen run in it too (#51).
-  kapecut.export.setRunning(on).catch((e) => console.warn('[kapecut] Export may stall while the window is hidden:', e))
+  kapecut.export.setRunning(on).catch((e) => console.warn('[kapecut] Could not set the window\'s full speed for the Export:', e)) // main's begin refuses it then
   for (const id of ['play', 'back', 'fwd', 'note', 'pen']) ($(id) as HTMLButtonElement).disabled = on
   for (const b of sceneList.querySelectorAll<HTMLButtonElement>('.del')) setTrash(b, sceneList.children.length)
 }

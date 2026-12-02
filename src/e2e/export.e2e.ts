@@ -438,8 +438,8 @@ test('a WebGL Scene whose async renderAt waits before drawing exports its Frames
 const throttled = (app: ElectronApplication) => app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].webContents.getBackgroundThrottling())
 const held = (page: Page) => page.evaluate(() => [...document.querySelectorAll('iframe')].some((f) => (f.contentWindow as any)?.held)).catch(() => null)
 const openGates = (page: Page) => page.evaluate(() => [...document.querySelectorAll('iframe')].forEach((f) => (f.contentWindow as any)?.openGate?.()))
-// A plain DOM click: Playwright's own waits for an animation frame, which a hidden window gives about once a second.
-const clickExport = (page: Page) => page.evaluate(() => document.getElementById('export')!.click())
+// A dispatched click: Playwright's real click waits for an animation frame, which a hidden window gives about once a second.
+const clickExport = (page: Page) => page.locator('#export').dispatchEvent('click')
 
 for (const away of ['hide', 'minimize'] as const) {
   test(`an Export with the window ${away === 'hide' ? 'hidden' : 'minimised'} runs unthrottled and writes every Frame; throttling is turned back on after`, async () => {
@@ -485,6 +485,7 @@ for (const end of ['reload', 'forcefullyCrashRenderer'] as const) {
     }
   })
 
+  // The reloaded page starts an Export of its own before the old page's dialog answers: the old answer must not take it.
   test(`a page ${end === 'reload' ? 'reloaded' : 'crashed'} while the save dialog is open starts no Export file`, async () => {
     const outDir = mkdtempSync(join(tmpdir(), 'kapecut-out-'))
     // export:begin answers a page that is gone: Electron logs a handler's error on main's stderr, so the refusal is read there.
@@ -493,17 +494,46 @@ for (const end of ['reload', 'forcefullyCrashRenderer'] as const) {
     try {
       await app.evaluate(({ BrowserWindow, dialog }, [filePath, end]) => {
         const contents = BrowserWindow.getAllWindows()[0].webContents
+        const until = async (throttled: boolean) => {
+          while (contents.getBackgroundThrottling() !== throttled) await new Promise((r) => setTimeout(r, 50))
+        }
+        let first: Promise<unknown> | undefined
         dialog.showSaveDialog = (async () => {
-          contents[end as 'reload']()
-          while (!contents.getBackgroundThrottling()) await new Promise((r) => setTimeout(r, 50)) // the Export is dropped
+          if (first) return first.then(() => ({ canceled: true, filePath: '' })) // the new page's, once the old one answered
+          first = (async () => {
+            contents[end as 'reload']()
+            await until(true) // the old page's Export is dropped
+            if (end === 'reload') await until(false) // and the new page runs its own
+          })()
+          await first
           return { canceled: false, filePath }
         }) as typeof dialog.showSaveDialog
       }, [join(outDir, 'out.mp4'), end])
       await clickExport(page)
-      await expect.poll(() => stderr, { timeout: 15_000 }).toMatch(/export:begin.*\n?.*This Export is no longer running in the window/)
+      if (end === 'reload') {
+        await expect(page.locator('#export')).toBeEnabled({ timeout: 15_000 })
+        await clickExport(page)
+      }
+      await expect.poll(() => stderr, { timeout: 15_000 }).toMatch(/export:begin.*\n?.*Export stopped: the window reloaded/)
       expect(scratchLeft(outDir)).toEqual([])
     } finally {
       await app.close()
     }
   })
 }
+
+test('an Export the window cannot run at full speed stops saying so, before any file', async () => {
+  const outDir = mkdtempSync(join(tmpdir(), 'kapecut-out-'))
+  const { app, page } = await launch({ project: scenes([1]), onLaunch: answerSave(join(outDir, 'out.mp4')) })
+  try {
+    await app.evaluate(({ ipcMain }) => {
+      ipcMain.removeHandler('export:running')
+      ipcMain.handle('export:running', () => Promise.reject(new Error('refused')))
+    })
+    await clickExport(page)
+    await expect(page.locator('#export-status')).toHaveText(/^Export failed: .*could not keep running at full speed$/, { timeout: 15_000 })
+    expect(scratchLeft(outDir)).toEqual([])
+  } finally {
+    await app.close()
+  }
+})
