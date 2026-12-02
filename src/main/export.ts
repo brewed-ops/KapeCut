@@ -70,7 +70,8 @@ export function handleExport(projectDir: () => string | null) {
   }
   // Before the Scenes open at another size, which can take a while, so a missing file is reported first.
   handle('export:check', (_e, audio: unknown) => checkAudio(audio).then(() => {}))
-  app.on('before-quit', discard) // best effort: don't leave scratch files behind when the app closes mid-Export
+  const discardNow = () => void discard().catch((e) => console.warn('[kapecut] Could not remove the Export scratch folder:', e))
+  app.on('before-quit', discardNow) // best effort: don't leave scratch files behind when the app closes mid-Export
   handle('export:begin', async (e, defaultName: string, audio: unknown) => {
     // A page reloaded or crashed during an await here has dropped this Export, and a newer one may run.
     const mine = run
@@ -85,6 +86,7 @@ export function handleExport(projectDir: () => string | null) {
     if (!win) throw new Error('The KapeCut window is gone')
     const pick = await dialog.showSaveDialog(win, { defaultPath: basename(defaultName), filters: [{ name: 'MP4 video', extensions: ['mp4'] }] })
     if (pick.canceled || !pick.filePath) return null
+    stillRunning() // the page may have gone while the dialog was open
     const target = pick.filePath
     // Beside the target so the final rename stays on one drive.
     const scratch = await mkdtemp(join(dirname(target), '.kapecut-export-'))
@@ -94,7 +96,7 @@ export function handleExport(projectDir: () => string | null) {
       try {
         stillRunning()
       } catch (err) {
-        await file.close()
+        await file.close().catch(() => {}) // the reason it stopped matters more
         throw err
       }
       job = { target, scratch, file, dir, audio: inputs }
@@ -131,17 +133,17 @@ export function handleExport(projectDir: () => string | null) {
   // A hidden, minimised or covered window throttles timers and stops frames, so the Scenes stall mid-Export (#51).
   // Only while one runs: otherwise a Scene's own animation loop would keep burning power behind other windows.
   handle('export:running', (e, on: unknown) => {
-    if (on === true) fullSpeed = e.sender
-    else if (fullSpeed === e.sender) fullSpeed = null
-    run++
     e.sender.setBackgroundThrottling(on !== true)
+    if (on !== true && fullSpeed !== e.sender) return // not the running page: its Export carries on
+    fullSpeed = on === true ? e.sender : null
+    run++
   })
   // A page that crashed or navigated away mid-Export never ends it: drop its half-written file and full speed.
   const drop = (contents: WebContents) => {
     if (contents !== fullSpeed) return // DevTools, say
     fullSpeed = null
     run++
-    void discard()
+    discardNow()
     if (!contents.isDestroyed()) contents.setBackgroundThrottling(true)
   }
   app.on('render-process-gone', (_e, contents) => drop(contents))
