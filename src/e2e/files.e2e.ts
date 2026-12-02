@@ -98,7 +98,7 @@ test('Files sits above the Scenes with the Project folder path; Note and Pencil 
     }
     await fits()
     // A small app window: the labels give way (still in the titles), nothing is clipped.
-    await page.setViewportSize({ width: 1000, height: 700 })
+    await page.setViewportSize({ width: 1000, height: 600 })
     await expect(page.locator('#note .label')).toBeHidden()
     await fits()
 
@@ -177,6 +177,7 @@ test('audio dragged from Files onto the Timeline lands at the drop Frame and pla
   const dir = project()
   const { app, page } = await launch({ project: dir })
   try {
+    await page.setViewportSize({ width: 1024, height: 640 }) // short as the macOS CI screen: the lanes scroll on every OS
     await expect(page.locator('#lanes .lane')).toHaveCount(1)
     await markScene(page)
 
@@ -215,6 +216,8 @@ test('audio dragged from Files onto the Timeline lands at the drop Frame and pla
     await page.keyboard.press('Space')
 
     // Drag the lane right by 0.2 s: its start moves to a Frame there. Far left clamps at 0.
+    // A short window (the macOS CI screen) scrolls the lanes, and this one may sit under the Timeline's fold (#52).
+    await lane(page, 1).scrollIntoViewIfNeeded()
     const box = await boxOf(lane(page, 1))
     const pps = (await page.locator('#tl-track').boundingBox())!.width / 1.5
     await page.mouse.move(box.x + 40, box.y + box.height / 2)

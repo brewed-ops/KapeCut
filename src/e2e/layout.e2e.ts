@@ -4,6 +4,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'nod
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { HANDSHAKE } from '../renderer/agent/status'
+import { wav } from './wav'
 
 // The editor grid of Kenneth's sketch (docs/design/sketch-2026-11-23.png, #66): left column header to bottom, Timeline
 // right of it, the viewer window filling the middle column with the picture centred in it.
@@ -93,7 +94,7 @@ for (const connected of [false, true]) {
     try {
       // Asks for 1x1 and gets the window's minimum size: the narrowest a user can make it, not only its page.
       await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setSize(1, 1))
-      await expect.poll(() => page.evaluate(() => innerWidth <= 1000 && innerHeight <= 700)).toBe(true)
+      await expect.poll(() => page.evaluate(() => innerWidth <= 1000 && innerHeight <= 600)).toBe(true)
       await expect(page.locator('#connect')).toBeVisible() // the Agent check has reported: the widest header and title bar
       if (connected) await expect(page.locator('#connect .label.on .via')).toBeHidden() // ", copy again" goes first
       const bars = ['header', '#files .titlebar', '.scenes .titlebar', '.settings', '#view .titlebar', '.notes .titlebar', '#notes-foot', '#timeline .titlebar']
@@ -134,12 +135,50 @@ for (const connected of [false, true]) {
   })
 }
 
+// #52: the Timeline kept its full height and the picture got what was left, down to nothing.
+test('smallest window, a tall Timeline: the window fits a 1080p laptop at 150%, the picture keeps its room, the Timeline scrolls', async () => {
+  const dir = project(108, 192)
+  const files = ['a.wav', 'b.wav', 'c.wav']
+  for (const f of files) writeFileSync(join(dir, f), wav(1))
+  writeFileSync(join(dir, 'project.json'), JSON.stringify({ name: 'Layout', size: { w: 108, h: 192 }, fps: 30, scenes: ['a.html'], audio: files.map((file) => ({ file, start: 0, volume: 1 })) }))
+  const { app, page } = await launch({ project: dir })
+  try {
+    await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setSize(1, 1))
+    // 600 high: fits 1920x1080 at 150%, which leaves 1280x672 under the taskbar.
+    await expect.poll(() => page.evaluate(() => innerWidth <= 1000 && innerHeight <= 600)).toBe(true)
+    await expect(page.locator('#lanes > div')).toHaveCount(files.length)
+    await expect(async () => {
+      // app.css keeps the viewer row 300 px: about 200 of it is picture under the title bar and transport.
+      const stage = await box(page, '#stage')
+      expect(stage.height).toBeGreaterThanOrEqual(200)
+      expect(await page.evaluate(() => document.documentElement.scrollHeight <= innerHeight)).toBe(true)
+    }).toPass({ timeout: 5000 }) // fit() runs on the resize
+    // The last lane the Timeline has no room for scrolls into view.
+    const [scroll, last] = [await box(page, '#tl-scroll'), page.locator('#lanes > div').last()]
+    const bottom = async () => {
+      const b = (await last.boundingBox())!
+      return b.y + b.height
+    }
+    expect(await bottom()).toBeGreaterThan(scroll.y + scroll.height)
+    await page.mouse.move(scroll.x + scroll.width / 2, scroll.y + scroll.height / 2)
+    await page.mouse.wheel(0, 400)
+    await expect.poll(bottom).toBeLessThanOrEqual(scroll.y + scroll.height)
+    // The playhead runs the track's height, so it stays in view over the scrolled lanes (the whole track seeks).
+    const playhead = await box(page, '#playhead')
+    expect(playhead.y).toBeLessThan(scroll.y)
+    expect(playhead.y + playhead.height).toBeGreaterThanOrEqual(await bottom())
+  } finally {
+    await app.close()
+    rmSync(dir, { recursive: true, force: true, maxRetries: 10 })
+  }
+})
+
 test('1280 wide, 9:16: Connect shows its full label; Settings is a card at the foot of the left column; lists scroll in the app look', async () => {
   const dir = project(108, 192)
   const { app, page } = await launch({ project: dir })
   try {
-    // The window never shrinks below the smallest size the layout is tested at (1000x700), where the transport would clip.
-    expect(await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].getMinimumSize())).toEqual([1000, 700])
+    // The window never shrinks below the smallest size the layout is tested at (1000x600), where the transport would clip.
+    expect(await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].getMinimumSize())).toEqual([1000, 600])
     await page.setViewportSize({ width: 1280, height: 800 })
     await expect(page.locator('#connect .label.off')).toBeVisible()
     await expect(page.locator('#connect .label.off')).toHaveText('Connect your agent')

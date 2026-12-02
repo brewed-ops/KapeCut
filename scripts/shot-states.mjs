@@ -1,6 +1,7 @@
 // Screenshots of the editor in the states a visual change must be checked in, not only the happy path.
 // Usage: npm run shot:states -- [outDir]   (default: test-results/states). Works on a copy of examples/three-scenes.
 // Writes: default.png (with the click.wav Audio lane, its name above the waveform; the narrow viewer's Scene name),
+// small-window.png (the minimum window: the Timeline shrinks and scrolls, the picture keeps its room),
 // files.png (the Files panel, one file of each kind), files-copied.png (a row's path copied: its check), drop-overlay.png (files from disk over the window), export-progress.png
 // (the stage paused: "Exporting", play and step off)
 // and exported.png (Export filling its button, then done: the amber status), timeline-drop.png (an audio file dragged over the Timeline), notes-done.png (a done Note: check, dimmed; Copy Prompt amber, 2 open),
@@ -195,7 +196,7 @@ try {
   await page.waitForTimeout(1000) // fonts settle
   await settled(page, '#guide-panel')
   await shoot(page, 'guide')
-  await page.setViewportSize({ width: 1000, height: 700 })
+  await page.setViewportSize({ width: 1000, height: 600 })
   await page.waitForTimeout(300)
   await shoot(page, 'guide-min')
   await page.setViewportSize({ width: 1440, height: 900 })
@@ -224,6 +225,10 @@ try {
   await page.setViewportSize({ width: 1903, height: 1015 })
   await page.waitForTimeout(300)
   await shot('sketch-1903')
+  // The minimum window (#52): the Timeline shrinks and scrolls, the picture keeps its room.
+  await page.setViewportSize({ width: 1000, height: 600 })
+  await page.waitForTimeout(300)
+  await shot('small-window')
   await page.setViewportSize({ width: 1440, height: 900 })
   await page.waitForTimeout(300)
   // Settings (#114): each section, in Dark, Light, Coffee and Glass, and the editor in each but Dark.
