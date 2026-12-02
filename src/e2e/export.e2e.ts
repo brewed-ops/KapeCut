@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test'
+import { expect, test, type ElectronApplication, type Page } from '@playwright/test'
 import { answerSave, launch } from './launch'
 import { execFileSync, spawnSync } from 'node:child_process'
 import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
@@ -431,4 +431,109 @@ test('a WebGL Scene whose async renderAt waits before drawing exports its Frames
   await expect(page.locator('#export-status')).toHaveText(/^Exported /, { timeout: 60_000 })
   await app.close()
   for (const n of [0, 3, 5]) expect(near(pixelAt(out, n), [0, 255, 0]), `Frame ${n}`).toBe(true)
+})
+
+// A hidden or minimised window throttles timers and stops frames, which stalled Exports (#51). heldScene's held Frame
+// shows the window mid-Export; at 1080p the Scene opens again at ?scale= first, in the same window.
+const throttled = (app: ElectronApplication) => app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].webContents.getBackgroundThrottling())
+const held = (page: Page) => page.evaluate(() => [...document.querySelectorAll('iframe')].some((f) => (f.contentWindow as any)?.held)).catch(() => null)
+const openGates = (page: Page) => page.evaluate(() => [...document.querySelectorAll('iframe')].forEach((f) => (f.contentWindow as any)?.openGate?.()))
+// A dispatched click: Playwright's real click waits for an animation frame, which a hidden window gives about once a second.
+const clickExport = (page: Page) => page.locator('#export').dispatchEvent('click')
+
+for (const away of ['hide', 'minimize'] as const) {
+  test(`an Export with the window ${away === 'hide' ? 'hidden' : 'minimised'} runs unthrottled and writes every Frame; throttling is turned back on after`, async () => {
+    const dir = scenes([3])
+    writeFileSync(join(dir, 's0.html'), heldScene())
+    const out = join(mkdtempSync(join(tmpdir(), 'kapecut-out-')), 'out.mp4')
+    const { app, page } = await launch({ project: dir, onLaunch: answerSave(out) })
+    try {
+      expect(await throttled(app)).toBe(true)
+      await app.evaluate(({ BrowserWindow }, away) => BrowserWindow.getAllWindows()[0][away](), away)
+      // macOS minimises with an animation: isMinimized() turns true once it ends.
+      const gone = () => app.evaluate(({ BrowserWindow }, away) => (w => (away === 'hide' ? !w.isVisible() : w.isMinimized()))(BrowserWindow.getAllWindows()[0]), away)
+      await expect.poll(gone).toBe(true)
+      await clickExport(page)
+      await expect.poll(() => held(page), { timeout: 15_000 }).toBe(true)
+      expect(await throttled(app)).toBe(false)
+      await openGates(page)
+      await expect(page.locator('#export-status')).toHaveText(/^Exported /, { timeout: 60_000 })
+      await expect.poll(() => throttled(app)).toBe(true)
+    } finally {
+      await app.close()
+    }
+    expect(probe(out).streams[0].nb_read_frames).toBe('90')
+  })
+}
+
+for (const end of ['reload', 'forcefullyCrashRenderer'] as const) {
+  test(`a page ${end === 'reload' ? 'reloaded' : 'crashed'} mid-Export leaves the window throttled again and no half-written file`, async () => {
+    const dir = scenes([3])
+    writeFileSync(join(dir, 's0.html'), heldScene())
+    const outDir = mkdtempSync(join(tmpdir(), 'kapecut-out-'))
+    const { app, page } = await launch({ project: dir, onLaunch: answerSave(join(outDir, 'out.mp4')) })
+    try {
+      await clickExport(page)
+      await expect.poll(() => held(page), { timeout: 15_000 }).toBe(true)
+      expect(await throttled(app)).toBe(false)
+      expect(scratchLeft(outDir)).toHaveLength(1) // held mid-encode: main's Export is writing
+      await app.evaluate(({ BrowserWindow }, end) => BrowserWindow.getAllWindows()[0].webContents[end](), end)
+      await expect.poll(() => throttled(app), { timeout: 15_000 }).toBe(true)
+      await expect.poll(() => scratchLeft(outDir), { timeout: 15_000 }).toEqual([])
+    } finally {
+      await app.close()
+    }
+  })
+
+  // The reloaded page starts an Export of its own before the old page's dialog answers: the old answer must not take it.
+  test(`a page ${end === 'reload' ? 'reloaded' : 'crashed'} while the save dialog is open starts no Export file`, async () => {
+    const outDir = mkdtempSync(join(tmpdir(), 'kapecut-out-'))
+    // export:begin answers a page that is gone: Electron logs a handler's error on main's stderr, so the refusal is read there.
+    let stderr = ''
+    const { app, page } = await launch({ project: scenes([1]), onLaunch: (app) => app.process().stderr?.on('data', (d) => (stderr += d)) })
+    try {
+      await app.evaluate(({ BrowserWindow, dialog }, [filePath, end]) => {
+        const contents = BrowserWindow.getAllWindows()[0].webContents
+        const until = async (throttled: boolean) => {
+          while (contents.getBackgroundThrottling() !== throttled) await new Promise((r) => setTimeout(r, 50))
+        }
+        let first: Promise<unknown> | undefined
+        dialog.showSaveDialog = (async () => {
+          if (first) return first.then(() => ({ canceled: true, filePath: '' })) // the new page's, once the old one answered
+          first = (async () => {
+            contents[end as 'reload']()
+            await until(true) // the old page's Export is dropped
+            if (end === 'reload') await until(false) // and the new page runs its own
+          })()
+          await first
+          return { canceled: false, filePath }
+        }) as typeof dialog.showSaveDialog
+      }, [join(outDir, 'out.mp4'), end])
+      await clickExport(page)
+      if (end === 'reload') {
+        await expect(page.locator('#export')).toBeEnabled({ timeout: 15_000 })
+        await clickExport(page)
+      }
+      await expect.poll(() => stderr, { timeout: 15_000 }).toMatch(/export:begin.*\n?.*Export stopped: the window reloaded/)
+      expect(scratchLeft(outDir)).toEqual([])
+    } finally {
+      await app.close()
+    }
+  })
+}
+
+test('an Export the window cannot run at full speed stops saying so, before any file', async () => {
+  const outDir = mkdtempSync(join(tmpdir(), 'kapecut-out-'))
+  const { app, page } = await launch({ project: scenes([1]), onLaunch: answerSave(join(outDir, 'out.mp4')) })
+  try {
+    await app.evaluate(({ ipcMain }) => {
+      ipcMain.removeHandler('export:running')
+      ipcMain.handle('export:running', () => Promise.reject(new Error('refused')))
+    })
+    await clickExport(page)
+    await expect(page.locator('#export-status')).toHaveText(/^Export failed: .*could not keep running at full speed$/, { timeout: 15_000 })
+    expect(scratchLeft(outDir)).toEqual([])
+  } finally {
+    await app.close()
+  }
 })

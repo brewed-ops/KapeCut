@@ -1,4 +1,4 @@
-import { app, BrowserWindow, dialog } from 'electron'
+import { app, BrowserWindow, dialog, type WebContents } from 'electron'
 import { execFile, spawn, type ChildProcess } from 'node:child_process'
 import { mkdtemp, open, rename, rm, type FileHandle } from 'node:fs/promises'
 import { basename, dirname, join } from 'node:path'
@@ -12,6 +12,8 @@ type Job = { target: string; scratch: string; file: FileHandle; dir: string; aud
 // and mixes in the Audio files, and only a finished remux is renamed over <target>, so cancelling never touches a file
 // the user already had.
 let job: Job | null = null
+let fullSpeed: WebContents | null = null // the page an Export runs in, unthrottled meanwhile
+let run = 0 // bumped each time an Export starts or stops running: a reload keeps the WebContents, so it tells pages apart
 const part = (j: Job) => join(j.scratch, 'encoded.mp4')
 const remuxed = (j: Job) => join(j.scratch, 'remuxed.mp4')
 
@@ -68,18 +70,36 @@ export function handleExport(projectDir: () => string | null) {
   }
   // Before the Scenes open at another size, which can take a while, so a missing file is reported first.
   handle('export:check', (_e, audio: unknown) => checkAudio(audio).then(() => {}))
-  app.on('before-quit', discard) // best effort: don't leave scratch files behind when the app closes mid-Export
+  const discardNow = () => void discard().catch((e) => console.warn('[kapecut] Could not remove the Export scratch folder:', e))
+  app.on('before-quit', discardNow) // best effort: don't leave scratch files behind when the app closes mid-Export
   handle('export:begin', async (e, defaultName: string, audio: unknown) => {
+    // A page reloaded or crashed during an await here has dropped this Export, and a newer one may run.
+    const mine = run
+    const stillRunning = () => {
+      if (run !== mine) throw new Error('Export stopped: the window reloaded or crashed')
+      if (fullSpeed !== e.sender) throw new Error('Export stopped: the window could not keep running at full speed')
+    }
     await discard()
     const { dir, inputs } = await checkAudio(audio) // again: the file may have gone while the Scenes opened
-    const win = BrowserWindow.fromWebContents(e.sender)!
+    stillRunning() // before the dialog, so no file is picked for nothing
+    const win = BrowserWindow.fromWebContents(e.sender)
+    if (!win) throw new Error('The KapeCut window is gone')
     const pick = await dialog.showSaveDialog(win, { defaultPath: basename(defaultName), filters: [{ name: 'MP4 video', extensions: ['mp4'] }] })
     if (pick.canceled || !pick.filePath) return null
+    stillRunning() // the page may have gone while the dialog was open
     const target = pick.filePath
     // Beside the target so the final rename stays on one drive.
     const scratch = await mkdtemp(join(dirname(target), '.kapecut-export-'))
     try {
-      job = { target, scratch, file: await open(join(scratch, 'encoded.mp4'), 'w'), dir, audio: inputs }
+      const file = await open(join(scratch, 'encoded.mp4'), 'w')
+      // Again with no await before the job is set, so a job always has its page in fullSpeed (drop() relies on it).
+      try {
+        stillRunning()
+      } catch (err) {
+        await file.close().catch(() => {}) // the reason it stopped matters more
+        throw err
+      }
+      job = { target, scratch, file, dir, audio: inputs }
     } catch (err) {
       await rm(scratch, { recursive: true, force: true })
       throw err
@@ -110,4 +130,23 @@ export function handleExport(projectDir: () => string | null) {
     }
   })
   handle('export:abort', discard)
+  // A hidden, minimised or covered window throttles timers and stops frames, so the Scenes stall mid-Export (#51).
+  // Only while one runs: otherwise a Scene's own animation loop would keep burning power behind other windows.
+  handle('export:running', (e, on: unknown) => {
+    e.sender.setBackgroundThrottling(on !== true)
+    if (on !== true && fullSpeed !== e.sender) return // not the running page: its Export carries on
+    fullSpeed = on === true ? e.sender : null
+    run++
+  })
+  // A page that crashed or navigated away mid-Export never ends it: drop its half-written file and full speed.
+  const drop = (contents: WebContents) => {
+    if (contents !== fullSpeed) return // DevTools, say
+    fullSpeed = null
+    run++
+    discardNow()
+    if (!contents.isDestroyed()) contents.setBackgroundThrottling(true)
+  }
+  app.on('render-process-gone', (_e, contents) => drop(contents))
+  // did-navigate: only once a new page commits, not for a navigation will-navigate blocks.
+  app.on('web-contents-created', (_e, contents) => contents.on('did-navigate', () => drop(contents)))
 }
