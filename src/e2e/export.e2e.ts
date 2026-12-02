@@ -509,8 +509,10 @@ for (const end of ['reload', 'forcefullyCrashRenderer'] as const) {
           return { canceled: false, filePath }
         }) as typeof dialog.showSaveDialog
       }, [join(outDir, 'out.mp4'), end])
+      const reloaded = end === 'reload' ? page.waitForEvent('load') : null
       await clickExport(page)
       if (end === 'reload') {
+        await reloaded // the old page's Cancel is enabled while it opens the Scenes at 1080p: a click then would cancel it (#58)
         await expect(page.locator('#export')).toBeEnabled({ timeout: 15_000 })
         await clickExport(page)
       }
