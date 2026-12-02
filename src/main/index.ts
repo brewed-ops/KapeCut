@@ -248,7 +248,7 @@ app.whenReady().then(() => {
   // Timeline zooms itself.
   for (const item of Menu.getApplicationMenu()?.items.flatMap((i) => i.submenu?.items ?? []) ?? [])
     if (['zoomin', 'zoomout', 'resetzoom'].includes(item.role ?? '')) item.visible = item.enabled = false
-  win.webContents.on('did-finish-load', () => win.webContents.setZoomFactor(1))
+  win.webContents.on('did-navigate', () => win.webContents.setZoomFactor(1)) // before the page lays out at a saved zoom
   win.on('focus', paintGround) // nativeTheme sends no event when the OS's reduce transparency setting changes
   // Scenes share the app page's origin: none may send the window off it or open another one with a fresh bridge (#126).
   win.webContents.on('will-navigate', (e) => !isAppPage(e.url) && e.preventDefault())

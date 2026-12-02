@@ -1118,7 +1118,7 @@ function wireTimeline(fps: number, tr: ReturnType<typeof createTransport>, audio
     'wheel',
     (e) => {
       if (!e.ctrlKey) return
-      e.preventDefault() // stops the page zoom
+      e.preventDefault() // the Timeline's zoom, not a scroll (the page itself never zooms, #52)
       zoom(2 ** (-e.deltaY / 100), e.clientX) // a wheel notch (100) doubles or halves; a trackpad pinch's small steps zoom smoothly
     },
     { passive: false },

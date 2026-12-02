@@ -1,6 +1,6 @@
 import { expect, test, type ElectronApplication } from '@playwright/test'
 import { launch } from './launch'
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
@@ -217,6 +217,7 @@ test('page zoom stays 1: a zoom kept in the profile is reset, Ctrl+plus / minus 
     // A zoom from an older KapeCut, saved in the profile on close.
     await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].webContents.setZoomFactor(1.5))
     await app.close()
+    expect(readFileSync(join(userData, 'Preferences'), 'utf8')).toMatch(/per_host_zoom_levels.*:2\.22/) // level 2.22 = 1.5x, kept for the relaunch
     ;({ app, page } = await launch({ project: dir, userData }))
     await expect.poll(() => zoom(app)).toBe(1)
 

@@ -144,8 +144,8 @@ test('smallest window, a tall Timeline: the window fits a 1080p laptop at 150%, 
   const { app, page } = await launch({ project: dir })
   try {
     await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setSize(1, 1))
-    // 1920x1080 at 150% leaves 1280x672 under the taskbar.
-    await expect.poll(() => page.evaluate(() => innerWidth <= 1000 && innerHeight <= 672)).toBe(true)
+    // 600 high: fits 1920x1080 at 150%, which leaves 1280x672 under the taskbar.
+    await expect.poll(() => page.evaluate(() => innerWidth <= 1000 && innerHeight <= 600)).toBe(true)
     await expect(page.locator('#lanes > div')).toHaveCount(files.length)
     await expect(async () => {
       // app.css keeps the viewer row 300 px: about 200 of it is picture under the title bar and transport.
