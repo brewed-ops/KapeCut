@@ -449,12 +449,10 @@ for (const away of ['hide', 'minimize'] as const) {
     const { app, page } = await launch({ project: dir, onLaunch: answerSave(out) })
     try {
       expect(await throttled(app)).toBe(true)
-      const gone = await app.evaluate(({ BrowserWindow }, away) => {
-        const w = BrowserWindow.getAllWindows()[0]
-        w[away]()
-        return away === 'hide' ? !w.isVisible() : w.isMinimized()
-      }, away)
-      expect(gone).toBe(true)
+      await app.evaluate(({ BrowserWindow }, away) => BrowserWindow.getAllWindows()[0][away](), away)
+      // macOS minimises with an animation: isMinimized() turns true once it ends.
+      const gone = () => app.evaluate(({ BrowserWindow }, away) => (w => (away === 'hide' ? !w.isVisible() : w.isMinimized()))(BrowserWindow.getAllWindows()[0]), away)
+      await expect.poll(gone).toBe(true)
       await clickExport(page)
       await expect.poll(() => held(page), { timeout: 15_000 }).toBe(true)
       expect(await throttled(app)).toBe(false)
@@ -482,6 +480,32 @@ for (const end of ['reload', 'forcefullyCrashRenderer'] as const) {
       await app.evaluate(({ BrowserWindow }, end) => BrowserWindow.getAllWindows()[0].webContents[end](), end)
       await expect.poll(() => throttled(app), { timeout: 15_000 }).toBe(true)
       await expect.poll(() => scratchLeft(outDir), { timeout: 15_000 }).toEqual([])
+    } finally {
+      await app.close()
+    }
+  })
+
+  test(`a page ${end === 'reload' ? 'reloaded' : 'crashed'} while the save dialog is open starts no Export file`, async () => {
+    const outDir = mkdtempSync(join(tmpdir(), 'kapecut-out-'))
+    const { app, page } = await launch({ project: scenes([1]) })
+    try {
+      await app.evaluate(({ BrowserWindow, dialog, ipcMain }, [filePath, end]) => {
+        const g = globalThis as { begun?: unknown }
+        // export:begin answers a page that is gone, so its answer is read here. Private, so an Electron that drops it goes red.
+        const handlers = (ipcMain as unknown as { _invokeHandlers?: Map<string, (...a: unknown[]) => Promise<unknown>> })._invokeHandlers
+        const begin = handlers?.get('export:begin')
+        if (!begin) throw new Error('ipcMain._invokeHandlers has no export:begin: fix this test')
+        handlers!.set('export:begin', async (...a) => (g.begun = await begin(...a)))
+        const contents = BrowserWindow.getAllWindows()[0].webContents
+        dialog.showSaveDialog = (async () => {
+          contents[end as 'reload']()
+          while (!contents.getBackgroundThrottling()) await new Promise((r) => setTimeout(r, 50)) // the Export is dropped
+          return { canceled: false, filePath }
+        }) as typeof dialog.showSaveDialog
+      }, [join(outDir, 'out.mp4'), end])
+      await clickExport(page)
+      await expect.poll(() => app.evaluate(() => (globalThis as { begun?: unknown }).begun), { timeout: 15_000 }).toBeNull()
+      expect(scratchLeft(outDir)).toEqual([])
     } finally {
       await app.close()
     }

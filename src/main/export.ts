@@ -75,7 +75,8 @@ export function handleExport(projectDir: () => string | null) {
     const { dir, inputs } = await checkAudio(audio) // again: the file may have gone while the Scenes opened
     const win = BrowserWindow.fromWebContents(e.sender)!
     const pick = await dialog.showSaveDialog(win, { defaultPath: basename(defaultName), filters: [{ name: 'MP4 video', extensions: ['mp4'] }] })
-    if (pick.canceled || !pick.filePath) return null
+    // A page reloaded or crashed while the dialog was open has dropped this Export (export:running): start no file for it.
+    if (pick.canceled || !pick.filePath || fullSpeed !== e.sender) return null
     const target = pick.filePath
     // Beside the target so the final rename stays on one drive.
     const scratch = await mkdtemp(join(dirname(target), '.kapecut-export-'))
