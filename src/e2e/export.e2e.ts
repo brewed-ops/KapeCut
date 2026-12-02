@@ -509,8 +509,15 @@ for (const end of ['reload', 'forcefullyCrashRenderer'] as const) {
           return { canceled: false, filePath }
         }) as typeof dialog.showSaveDialog
       }, [join(outDir, 'out.mp4'), end])
-      await clickExport(page)
-      if (end === 'reload') {
+      if (end !== 'reload') await clickExport(page)
+      else {
+        // The old page's Cancel is enabled while it opens the Scenes at 1080p: a click before the reload would cancel it (#58).
+        await page.waitForLoadState('load') // so the wait below is the reload's load, not the first one
+        // 45 s: the checks, then up to 15 s to open the Scene, before begin's dialog reloads the page.
+        const reloaded = page.waitForEvent('load', { timeout: 45_000 }).catch(async (e: Error) => {
+          throw new Error(`The page never reloaded. Export status: "${await page.locator('#export-status').textContent()}"`, { cause: e })
+        })
+        await Promise.all([reloaded, clickExport(page)])
         await expect(page.locator('#export')).toBeEnabled({ timeout: 15_000 })
         await clickExport(page)
       }
