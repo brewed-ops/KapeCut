@@ -442,14 +442,19 @@ const openGates = (page: Page) => page.evaluate(() => [...document.querySelector
 const clickExport = (page: Page) => page.evaluate(() => document.getElementById('export')!.click())
 
 for (const away of ['hide', 'minimize'] as const) {
-  test(`an Export with the window ${away === 'hide' ? 'hidden' : 'minimised'} runs unthrottled and writes every Frame; throttling is back after`, async () => {
+  test(`an Export with the window ${away === 'hide' ? 'hidden' : 'minimised'} runs unthrottled and writes every Frame; throttling is turned back on after`, async () => {
     const dir = scenes([3])
     writeFileSync(join(dir, 's0.html'), heldScene())
     const out = join(mkdtempSync(join(tmpdir(), 'kapecut-out-')), 'out.mp4')
     const { app, page } = await launch({ project: dir, onLaunch: answerSave(out) })
     try {
       expect(await throttled(app)).toBe(true)
-      await app.evaluate(({ BrowserWindow }, away) => BrowserWindow.getAllWindows()[0][away](), away)
+      const gone = await app.evaluate(({ BrowserWindow }, away) => {
+        const w = BrowserWindow.getAllWindows()[0]
+        w[away]()
+        return away === 'hide' ? !w.isVisible() : w.isMinimized()
+      }, away)
+      expect(gone).toBe(true)
       await clickExport(page)
       await expect.poll(() => held(page), { timeout: 15_000 }).toBe(true)
       expect(await throttled(app)).toBe(false)

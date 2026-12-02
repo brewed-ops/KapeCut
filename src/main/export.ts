@@ -1,4 +1,4 @@
-import { app, BrowserWindow, dialog } from 'electron'
+import { app, BrowserWindow, dialog, type WebContents } from 'electron'
 import { execFile, spawn, type ChildProcess } from 'node:child_process'
 import { mkdtemp, open, rename, rm, type FileHandle } from 'node:fs/promises'
 import { basename, dirname, join } from 'node:path'
@@ -12,6 +12,7 @@ type Job = { target: string; scratch: string; file: FileHandle; dir: string; aud
 // and mixes in the Audio files, and only a finished remux is renamed over <target>, so cancelling never touches a file
 // the user already had.
 let job: Job | null = null
+let fullSpeed: WebContents | null = null // the page an Export runs in, unthrottled meanwhile
 const part = (j: Job) => join(j.scratch, 'encoded.mp4')
 const remuxed = (j: Job) => join(j.scratch, 'remuxed.mp4')
 
@@ -109,13 +110,18 @@ export function handleExport(projectDir: () => string | null) {
       await rm(current.scratch, { recursive: true, force: true })
     }
   })
+  handle('export:abort', discard)
   // A hidden, minimised or covered window throttles timers and stops frames, so the Scenes stall mid-Export (#51).
   // Only while one runs: otherwise a Scene's own animation loop would keep burning power behind other windows.
-  // shortcut: Electron re-throttles a window still hidden at the Export's end only at its next show or hide; force it
-  // if users report KapeCut using power in the background after an Export.
-  handle('export:running', (e, on: unknown) => e.sender.setBackgroundThrottling(on !== true))
-  // Throttled again first, in step: every new page calls this at load, so a reload mid-Export never leaves full speed on.
-  handle('export:abort', (e) => (e.sender.setBackgroundThrottling(true), discard()))
-  // A crashed page never ends its Export.
-  app.on('render-process-gone', (_e, contents) => (contents.setBackgroundThrottling(true), void discard()))
+  handle('export:running', (e, on: unknown) => {
+    fullSpeed = on === true ? e.sender : null
+    e.sender.setBackgroundThrottling(on !== true)
+  })
+  // A crashed page never ends its Export (a reloaded one ends it at load).
+  app.on('render-process-gone', (_e, contents) => {
+    if (contents !== fullSpeed) return // DevTools, say
+    fullSpeed = null
+    void discard()
+    if (!contents.isDestroyed()) contents.setBackgroundThrottling(true)
+  })
 }
