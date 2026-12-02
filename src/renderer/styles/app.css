@@ -458,7 +458,7 @@ body:has(> #setup:not([hidden])) > main { visibility: hidden; }
 .tl-waiting { margin: 12px 14px 14px; height: 96px; border: 1.5px dashed var(--frame); border-radius: 10px; display: grid; place-items: center; color: var(--dim); font-size: 13px; line-height: var(--lead-dense); }
 
 /* Timeline (docs/design/editor-layout.md): one strip per Scene in Project time, ruler on top, amber playhead */
-.timeline { grid-column: 2 / -1; grid-row: 2; } /* beside the left column, under the viewer and Notes (#66) */
+.timeline { grid-column: 2 / -1; grid-row: 2; max-height: var(--timeline-cap); } /* beside the left column, under the viewer and Notes (#66) */
 main:has(> .timeline[hidden]) { grid-template-rows: minmax(0, 1fr); } /* no empty row gap before a Project opens */
 .zoom { margin-left: auto; display: flex; gap: var(--control-gap); }
 .zoom #zoom-fit { width: auto; padding: 0 var(--control-pad-x-small); margin-left: var(--control-gap); font: 500 var(--control-font)/var(--lead-label) var(--sans); }

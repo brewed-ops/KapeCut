@@ -15,6 +15,7 @@
   --grain-blend: overlay; /* how the grain tile lies on --bg */
   --radius-card: 12px; /* a card of rows inside a panel (Settings) */
   --radius: 16px;
+  --timeline-cap: 40dvh; /* the Timeline's tallest: many Audio lanes scroll past it, the viewer keeps the rest (#56) */
   --gutter: 24px; /* the window's outer margin: the header and the panels share it, so their right edges line up */
   --lift: 0 0 0 1px var(--frame), 0 1px 2px rgb(0 0 0 / 0.04), 0 8px 24px rgb(0 0 0 / 0.04); /* a panel: a hairline ring and a soft lift, no border */
   --display: 'Archivo Black', 'Geist', sans-serif;
