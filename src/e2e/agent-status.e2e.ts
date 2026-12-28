@@ -109,11 +109,11 @@ test('a Project connected before agent.json (claude.json) opens connected: start
     mkdirSync(dir)
     handshake(dir, OLD_HANDSHAKE)
     const { app, page } = await launch({ project: dir, userData: join(root, 'user'), waitForExport: false })
-    await startWithoutStyle(page)
-    await expect(page.locator('.set-up')).toBeVisible()
     const pill = page.getByRole('status').filter({ hasText: /^Agent / })
     await expect(pill).toBeVisible()
     await expect(pill).toHaveText('Agent idle')
+    await startWithoutStyle(page) // a click, so activity: after the idle check
+    await expect(page.locator('.set-up')).toBeVisible()
     await expect(page.locator('#connect')).toBeHidden()
     await open(page, 'Crew')
     await expect(item(page, 'Agent connected, copy again')).toBeVisible()
