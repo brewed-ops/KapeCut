@@ -21,8 +21,9 @@ const WAVE_PER_SECOND = 50 // waveform buckets per second of audio: sharp enough
 // file under them. Click or drag anywhere seeks (while adding a Note, a drag also picks a span); zoom by the buttons,
 // + / - or Ctrl + wheel. Playing or seeking from elsewhere scrolls it to keep the playhead in view.
 // Audio lanes move by drag or arrow keys (a Frame a press) and leave by their remove button or Delete; an audio file
-// dragged from the Files panel lands at the drop's Frame. `audio` is project.json's list as the page has it, and the way to change it.
-export function wireTimeline(fps: number, tr: ReturnType<typeof createTransport>, audio: { list(): Audio[]; edit(list: Audio[]): void }) {
+// dragged from the Files panel lands at the drop's Frame. `audio` is project.json's list as the page has it, and the way to change it: `name` is what Undo calls the edit, `hold` the key
+// press it came from (the writes of one held key are one step).
+export function wireTimeline(fps: number, tr: ReturnType<typeof createTransport>, audio: { list(): Audio[]; edit(name: string, list: Audio[], hold?: string): void }) {
   const [timeline, labels, scroll, track, ruler, noteLane, strips, lanes, playhead, dropAt] = ['timeline', 'tl-labels', 'tl-scroll', 'tl-track', 'ruler', 'note-lane', 'strips', 'lanes', 'playhead', 'drop-at'].map($)
   const pad = () => parseFloat(getComputedStyle(scroll).paddingLeft) // .tl-scroll pads both sides alike
   const MAX_PPS = 40 * frameCount(1, fps) // zoomed all the way in, a Frame is 40 px wide
@@ -170,14 +171,15 @@ export function wireTimeline(fps: number, tr: ReturnType<typeof createTransport>
   // A lane acts on its index only while the list still has its file there: a re-read may change the list before the
   // lanes are laid out anew.
   const removeLane = (i: number, file: string) => {
-    if (audio.list()[i]?.file === file) audio.edit(audio.list().filter((_, j) => j !== i))
+    if (audio.list()[i]?.file === file) audio.edit('Remove sound', audio.list().filter((_, j) => j !== i))
   }
-  const moveLane = (i: number, file: string, start: number) => {
+  const moveLane = (i: number, file: string, start: number, hold?: string) => {
     settles = settles.filter((s) => s.i !== i) // a key press moves in one step
     start = Math.max(0, start)
     const a = audio.list()[i]
-    if (a?.file === file && a.start !== start) audio.edit(audio.list().map((a, j) => (j === i ? { ...a, start } : a)))
+    if (a?.file === file && a.start !== start) audio.edit('Move sound', audio.list().map((a, j) => (j === i ? { ...a, start } : a)), hold)
   }
+  let held = '' // the arrow key press going on; a relayout replaces the lane under it
   // Lane i's start in the list, a save while it was held included; else the start its block was laid out at.
   const listedStart = (i: number, lane: Lane) => {
     const a = audio.list()[i]
@@ -254,10 +256,11 @@ export function wireTimeline(fps: number, tr: ReturnType<typeof createTransport>
     el.addEventListener('keydown', (e) => {
       // The list's start, not this block's: a held key presses again before the lanes are laid out anew.
       const start = audio.list()[i]?.start ?? lane.start
+      if (!e.repeat) held = crypto.randomUUID()
       // The Frame before or after the start (a start between Frames goes to the nearest one that way).
       if (e.key === 'Delete') removeLane(i, lane.file)
-      else if (e.key === 'ArrowLeft') moveLane(i, lane.file, (frameCount(start, fps) - 1) / fps)
-      else if (e.key === 'ArrowRight') moveLane(i, lane.file, (frameAt(start, fps) + 1) / fps)
+      else if (e.key === 'ArrowLeft') moveLane(i, lane.file, (frameCount(start, fps) - 1) / fps, held)
+      else if (e.key === 'ArrowRight') moveLane(i, lane.file, (frameAt(start, fps) + 1) / fps, held)
       else return
       e.preventDefault()
       e.stopPropagation() // not the transport's Frame step
@@ -376,7 +379,7 @@ export function wireTimeline(fps: number, tr: ReturnType<typeof createTransport>
     e.preventDefault()
     e.stopPropagation() // not a drop of files from disk
     dropped = audio.list().length
-    audio.edit([...audio.list(), { file, start: dropTime(e.clientX), volume: 1 }])
+    audio.edit('Add sound', [...audio.list(), { file, start: dropTime(e.clientX), volume: 1 }])
   })
   scroll.addEventListener(
     'wheel',

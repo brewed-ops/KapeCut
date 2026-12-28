@@ -14,7 +14,7 @@ type Row = {
   keys?: readonly string[]
   /** Held down, its key runs it again and again. */
   repeat?: true
-  /** The OS runs it in the focused text field, its key included. */
+  /** The OS runs it in the focused text field, its key included. With code of its own (Undo, Redo), that runs elsewhere. */
   role?: EditRole
 }
 const LIST = [
@@ -115,6 +115,8 @@ export type Command = {
   items?(): { arg: string; label: string; enabled?: boolean; checked?: boolean }[]
 }
 const commands: Partial<Record<string, Command>> = {}
+/** The text action a command is while text is typed. */
+export const roleOf = (id: string) => rows.find((r) => r.id === id)?.role
 
 /** Gives commands of the list their code. */
 export function provide(some: Partial<Record<CommandId, Command>>) {
@@ -154,15 +156,18 @@ const PLACES: Record<string, string[]> = {
   '-': ['Minus', 'NumpadSubtract'],
 }
 
-/** The command a key press asks for. The OS answers the text actions' keys itself. */
+/** The command a key press outside a text field asks for. The OS answers the text actions' keys itself. */
 export function commandFor(e: KeyboardEvent, mac: boolean): CommandId | undefined {
   const [mod, other] = mac ? [e.metaKey, e.ctrlKey] : [e.ctrlKey, e.metaKey]
   if (other) return
-  const pressed = (key: string) => {
+  const pressed = (shift: boolean) => (full: string) => {
+    if (full.startsWith('Shift+') !== shift) return false
+    const key = full.replace('Shift+', '')
     const bare = key.replace(/^(Mod|Alt)\+/, '')
     return mod === key.startsWith('Mod+') && e.altKey === key.startsWith('Alt+') && (PLACES[bare]?.includes(e.code) ?? e.key.toLowerCase() === bare.toLowerCase())
   }
-  return rows.find((r) => !r.role && r.keys?.some(pressed))?.id as CommandId | undefined
+  const find = (shift: boolean) => rows.find((r) => (!r.role || commands[r.id]) && r.keys?.some(pressed(shift)))?.id as CommandId | undefined
+  return (e.shiftKey && find(true)) || find(false) // Shift counts only where a command names it: + needs it on some keyboards
 }
 
 /** Whether a key pressed on this element is text being typed. */
@@ -176,20 +181,20 @@ const keyText = (key: string, mac: boolean) => {
   return parts.join(mac ? '' : '+')
 }
 
-/** The menus as they are now. */
-export const menuModel = (mac: boolean): MenuModel =>
+/** The menus as they are now. typing: a text field has the focus, so the text actions are the OS's. */
+export const menuModel = (mac: boolean, typing = false): MenuModel =>
   MENUS.map((m) => ({
     label: m.label,
     items: m.items.map((i): MenuEntry => {
       if (i === '-') return { type: 'separator' }
-      const c = commands[i.id]
+      const c = i.role && typing ? undefined : commands[i.id]
       const key = i.keys?.[0]
       return {
         id: i.id,
         label: c?.label?.() ?? i.label,
         ...(key && { key: keyText(key, mac) }),
-        ...(key?.startsWith('Mod+') && { accelerator: key.replace('Mod', 'CmdOrCtrl') }),
-        ...(i.role && { role: i.role }),
+        ...(/^(Shift\+)?Mod\+/.test(key ?? '') && { accelerator: key!.replace('Mod', 'CmdOrCtrl') }),
+        ...(i.role && !c && { role: i.role }),
         enabled: can(c),
         ...(c?.checked && { checked: c.checked() }),
         ...(c?.items && { items: c.items().map((r) => ({ ...r, enabled: r.enabled !== false })) }),
@@ -202,7 +207,7 @@ let changed = () => {}
 export const menusChanged = () => changed()
 
 /** Calls seen with the menus now (soon), then on every change. */
-export function watchMenus(mac: boolean, seen: (model: MenuModel) => void) {
+export function watchMenus(mac: boolean, seen: (model: MenuModel) => void, typing = () => false) {
   let last = ''
   let waiting = false
   changed = () => {
@@ -210,7 +215,7 @@ export function watchMenus(mac: boolean, seen: (model: MenuModel) => void) {
     waiting = true
     queueMicrotask(() => {
       waiting = false
-      const model = menuModel(mac)
+      const model = menuModel(mac, typing())
       const now = JSON.stringify(model)
       if (now === last) return
       last = now

@@ -1,10 +1,13 @@
 import { contextBridge, ipcRenderer, webUtils } from 'electron'
 import type { EditRole, MenuModel } from '../main/menu'
 import type { Settings, Theme } from '../main/settings'
+import type { Taken } from '../main/project-files'
 import type { Checks, Media } from '../main/setup-checks'
+import type { UndoNames } from '../main/undo-list'
 import type { UpdateStatus } from '../main/update-status'
 import type { FilmLook, Loaded, Pick } from '../main/save-template'
 import type { Activity } from '../renderer/crew/activity'
+import type { Reference } from '../renderer/style/reference'
 import type { ListedTemplate, Style } from '../renderer/style/template'
 
 // The theme (#114) is on <html> before the page's first paint (read in step from main), and System follows the OS live.
@@ -38,9 +41,16 @@ const bridge = {
     openRecent: (dir: string): Promise<string | undefined> => ipcRenderer.invoke('project:open-recent', dir),
     // Main takes dir off the list only if it is on it; the folder stays on disk. Resolves to the new list.
     removeRecent: (dir: string): Promise<string[]> => ipcRenderer.invoke('project:remove-recent', dir),
-    // Resolves true when project.json had changed on disk since the app last wrote it: read it again.
-    setAudio: (list: unknown): Promise<boolean> => ipcRenderer.invoke('project:audio', list),
-    setPlatforms: (list: string[]): Promise<boolean> => ipcRenderer.invoke('project:platforms', list),
+    // Main takes only the keys it lists, and writes what differs between from and to. Resolves true when project.json has
+    // more than the page knows: read it again.
+    edit: (edit: { name: string; from: object; to: object; hold?: string }): Promise<boolean> => ipcRenderer.invoke('project:edit', edit),
+    takeStep: (way: 'undo' | 'redo'): Promise<Taken | null> => ipcRenderer.invoke('project:take-step', way),
+    // Called with what Undo and Redo would take now, then on every change.
+    onUndoNames: (cb: (names: UndoNames) => void) => {
+      let heard = false // a change is newer than the answer to the first ask
+      ipcRenderer.on('project:undo-names', (_e, names: UndoNames) => ((heard = true), cb(names)))
+      void ipcRenderer.invoke('project:undo-names').then((names) => heard || cb(names))
+    },
     // Main checks the Scene is still `file` at `index` in project.json, and refuses the last one. Resolves to the list it
     // took the Scene from.
     deleteScene: (index: number, file: string): Promise<string[]> => ipcRenderer.invoke('project:delete-scene', index, file),
@@ -63,6 +73,16 @@ const bridge = {
     write: (data: Uint8Array, position: number): Promise<void> => ipcRenderer.invoke('template:write', data, position),
     finish: (stillAt: number): Promise<void> => ipcRenderer.invoke('template:finish', stillAt),
     abort: (): Promise<string[]> => ipcRenderer.invoke('template:abort'),
+  },
+  // The user's own reference (#84). As with a drop on the window, only a real File has a path.
+  reference: {
+    get: (): Promise<Reference | null> => ipcRenderer.invoke('reference:get'),
+    take: (file: File): Promise<void> => ipcRenderer.invoke('reference:take', webUtils.getPathForFile(file)),
+    choose: (): Promise<boolean> => ipcRenderer.invoke('reference:choose'),
+    cancel: (): Promise<void> => ipcRenderer.invoke('reference:cancel'),
+    use: (sure: boolean): Promise<'done' | 'edited'> => ipcRenderer.invoke('reference:use', sure),
+    remove: (): Promise<void> => ipcRenderer.invoke('reference:remove'),
+    onProgress: (cb: (done: number) => void) => void ipcRenderer.on('reference:progress', (_e, done: number) => cb(done)),
   },
   files: {
     list: (): Promise<string[]> => ipcRenderer.invoke('files:list'),

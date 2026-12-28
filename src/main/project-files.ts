@@ -1,10 +1,12 @@
 import { constants, statSync } from 'node:fs'
 import { copyFile, lstat, readdir, readFile, realpath, stat } from 'node:fs/promises'
 import { basename, extname, join, relative, resolve, sep } from 'node:path'
+import { isDeepStrictEqual as same } from 'node:util'
 import { LAST_SCENE, parseProject } from '../renderer/viewer/project'
-import { readPlatforms } from '../renderer/zone/zone'
+import { applyChanges, changesBetween } from './changes'
 import { staysUnder } from './file-under'
 import { forgetCopied, lastOwnWrite, markCopied, markLanded, ownLanded, writeOwned } from './owned-writes'
+import { createUndoList, type UndoList, type UndoNames } from './undo-list'
 import { MAX_LISTED } from '../renderer/files/kind'
 
 const MAX_FILE = 2 ** 30 // a whole audio file is decoded in memory; an hour of 48 kHz stereo WAV is ~700 MB
@@ -75,26 +77,112 @@ export async function listFiles(dir: string) {
 
 let writing: Promise<unknown> = Promise.resolve()
 
+// The open Project's edits (#91). Kept here and not in the page, so they outlive its reloads and are taken in step with
+// the writes. A call holds the list it began with: an edit still being written when another Project opens joins no list.
+let edits: { dir: string; list: UndoList } | undefined
+/** Starts an empty list for a Project just opened. changed: hears what Undo and Redo would take, on each change. */
+export function openUndoList(dir: string, changed: (names: UndoNames) => void = () => {}) {
+  const list: UndoList = createUndoList((names) => edits?.list === list && changed(names)) // a list that ended is quiet
+  edits = { dir, list }
+}
+const listOf = (dir: string) => (edits?.dir === dir ? edits.list : undefined)
+export const undoNames = (dir: string): UndoNames => listOf(dir)?.names() ?? {}
+/** Something the list cannot take back was done: Undo says so, and why, before it goes on to the edit under it. */
+export const addFixed = (dir: string, name: string, why: string) => listOf(dir)?.addFixed(name, why)
+
+/** What the page may change in project.json through saveEdit. A new kind of edit adds its key here. */
+const EDITABLE = ['audio', 'platforms'] as const
+type Editable = (typeof EDITABLE)[number]
+
 /**
- * Sets project.json's `audio` list, merged into the file as it is on disk now: every other key stays as Claude wrote it.
- * Refuses a list parseProject refuses, a file that leads outside the Project (by name or by a link) and a project.json
- * that is broken now. Calls run one after another, so the last one wins. Returns true when the file had changed since
- * the app's own last write: the page's copy is older, so it must read the file again.
+ * One edit of project.json, the way in for all of them: Undo has it, by `name` ("Move sound"), without more to do.
+ * `from` and `to` hold the keys it changes (EDITABLE), as the page had them and as it wants them. Only what differs
+ * between the two is written into the file as it is on disk, so a save the page has not seen yet is kept; it is refused
+ * when that save changed the very same value. Without `from` the whole keys are set. `hold`: any text the writes of one
+ * held key share, which makes them one step.
+ * Refuses too what parseProject refuses, a sound outside the Project (by name or by a link) and a project.json that is
+ * broken now. Calls run one after another. Returns true when the file has more than the page knows: read it again.
  */
-export function writeAudio(dir: string, list: unknown): Promise<boolean> {
-  return queued(() =>
-    editProject(dir, (json) => {
-      const { audio } = parseProject({ ...json, audio: list })
-      const away = audio.find((a) => !staysUnder(dir, join(dir, a.file)))
-      if (away) throw new Error(`Audio file ${away.file} is outside the Project`)
-      return { ...json, audio }
-    }),
-  )
+export function saveEdit(dir: string, edit: unknown): Promise<boolean> {
+  const list = listOf(dir)
+  return queued(async () => {
+    const { name, from, to, hold } = (edit ?? {}) as { name?: unknown; from?: Partial<Record<Editable, unknown>>; to?: Partial<Record<Editable, unknown>>; hold?: unknown }
+    const keys = Object.keys(to ?? {}) as Editable[]
+    if (typeof name !== 'string' || !name || name.length > 60 || !keys.length || !keys.every((k) => EDITABLE.includes(k))) throw new Error('That is not an edit KapeCut can make')
+    let wanted = true // the file then says what the page shows
+    const step: Step | undefined = list && { list, name, hold: typeof hold === 'string' ? hold : undefined }
+    const stale = await editProject(
+      dir,
+      (json) => {
+        const has = parseProject(json)
+        const was = from ? parseProject({ ...json, ...from }) : has
+        const want = parseProject({ ...json, ...Object.fromEntries(keys.map((k) => [k, to![k] ?? null])) })
+        const next = { ...json }
+        for (const k of keys) {
+          const changes = changesBetween(was[k], want[k])
+          if (!changes) continue
+          // The list as parseProject reads it, what the file left out (a volume) filled in and what it says more kept.
+          const [raw, read] = [json[k], has[k] as unknown[] | undefined]
+          const now = !Array.isArray(raw) ? raw : raw.length !== read?.length ? read : raw.map((e, i) => (typeof e === 'object' ? { ...e, ...(read[i] as object) } : e))
+          // Not part of the edit, so undo leaves it: taking a volume of 1 back out would count as a change to that sound.
+          if (step && now !== raw) step.before = { ...step.before ?? json, [k]: now }
+          const { value, left } = applyChanges(now, changes, (e, i) => (typeof e === 'object' ? read![i] : e))
+          if (left) throw new Error('Your Agent changed the same thing meanwhile, so yours was not saved. Look at it, then try again')
+          next[k] = value
+        }
+        const then = openable(dir, next)
+        wanted = keys.every((k) => same(then[k], want[k]))
+        return next
+      },
+      step,
+    )
+    return stale || !wanted
+  })
 }
 
-/** Sets project.json's `platforms`, where the video will be posted (ADR 0012), merged and queued like writeAudio. Returns as it does. */
-export function writePlatforms(dir: string, list: unknown): Promise<boolean> {
-  return queued(() => editProject(dir, (json) => ({ ...json, platforms: readPlatforms(list) })))
+/** parseProject, which also refuses a sound that a link leads outside the Project. */
+function openable(dir: string, json: Record<string, unknown>) {
+  const project = parseProject(json)
+  const away = project.audio.find((a) => !staysUnder(dir, join(dir, a.file)))
+  if (away) throw new Error(`Audio file ${away.file} is outside the Project`)
+  return project
+}
+
+/** What became of an undo or redo. kept: how much of it someone else had changed since, which stays as they have it.
+ *  cannot: it cannot be undone, and why. */
+export type Taken = { name: string; kept: 'none' | 'some' | 'all' } | { name: string; cannot: string }
+
+/**
+ * Undoes the newest edit, or makes the last one undone again; null when there is none. Queued with the writes, so it
+ * takes an edit still on its way too. A failed write leaves the list as it was. The page reads project.json again after.
+ */
+export function takeStep(dir: string, way: 'undo' | 'redo'): Promise<Taken | null> {
+  const list = listOf(dir)
+  return queued(async () => {
+    const step = list?.next(way)
+    if (!step) return null
+    const { name } = step
+    if (step.cannot !== undefined) return step.done(), { name, cannot: step.cannot }
+    let kept: 'none' | 'some' | 'all' = 'none'
+    let [before, after]: unknown[] = []
+    await editProject(dir, (json) => {
+      before = after = { [PROJECT]: json }
+      const { value, left } = step.apply(before)
+      const next = (value as { [PROJECT]: Record<string, unknown> })[PROJECT]
+      try {
+        openable(dir, next)
+      } catch {
+        kept = 'all' // what others wrote since does not go with it
+        return null
+      }
+      if (left) kept = same(next, json) ? 'all' : 'some'
+      if (same(next, json)) return null
+      after = value
+      return next
+    })
+    step.done(before, after)
+    return { name, kept }
+  })
 }
 
 /**
@@ -103,10 +191,11 @@ export function writePlatforms(dir: string, list: unknown): Promise<boolean> {
  * must still be `file` at `index` (the page's list may be older). Refuses the last Scene of a Project. A page another
  * entry still names (also as ./a.html, or A.html where names ignore case) stays, and only a plain .html file is moved: a
  * hand-edited list naming notes.json, a folder or a link only loses the entry. Moving the page is the app's own change,
- * not Claude's. Queued with writeAudio. Resolves to the Scene list it took the Scene from, so the page matches the
+ * not Claude's. Queued with saveEdit. Resolves to the Scene list it took the Scene from, so the page matches the
  * Scene's Notes against the order main checked.
  */
 export function deleteScene(dir: string, index: unknown, file: unknown, trash: (path: string) => Promise<void>): Promise<string[]> {
+  const list = listOf(dir)
   return queued(async () => {
     let order: string[] = []
     let page = ''
@@ -148,6 +237,7 @@ export function deleteScene(dir: string, index: unknown, file: unknown, trash: (
         throw e
       }
     }
+    list?.addFixed('Delete Scene', page ? 'Its page is in the trash. To get it back, take it out of the trash and ask your Agent to put it in the film' : 'To get it back, ask your Agent to put it in the film again')
     return order
   })
 }
@@ -155,9 +245,10 @@ export function deleteScene(dir: string, index: unknown, file: unknown, trash: (
 /**
  * Moves the Scene `from` in project.json's `scenes` to the place Scene `to` has, the Scenes between closing up. Each is
  * { index, file } as the page has them, and both must still be there, so an Agent's edit meanwhile is kept or, when it
- * moved either one, the move is refused. Queued with writeAudio.
+ * moved either one, the move is refused. Queued with saveEdit.
  */
 export function moveScene(dir: string, from: unknown, to: unknown): Promise<void> {
+  const list = listOf(dir)
   return queued(async () => {
     await editProject(dir, (json) => {
       const scenes = [...parseProject(json).scenes]
@@ -168,7 +259,7 @@ export function moveScene(dir: string, from: unknown, to: unknown): Promise<void
       })
       scenes.splice(b, 0, ...scenes.splice(a, 1))
       return { ...json, scenes }
-    })
+    }, list && { list, name: 'Move Scene' })
   })
 }
 
@@ -180,12 +271,16 @@ function queued<T>(job: () => Promise<T>) {
   return run
 }
 
+const PROJECT = 'project.json'
+/** What Undo gets a write as. before: the file before it, when that is not just what was on disk. */
+type Step = { list: UndoList; name: string; hold?: string; before?: Record<string, unknown> }
+
 /**
- * project.json as it is on disk now, changed by `change`, written whole once parseProject takes the result. Returns
- * whether the file had changed since the app's own last write.
+ * project.json as it is on disk now, changed by `change` (null: leave it), written whole once parseProject takes the
+ * result. step: what Undo gets it as, once written. Returns whether the file had changed since the app's own last write.
  */
-async function editProject(dir: string, change: (json: Record<string, unknown>) => Record<string, unknown>) {
-  const file = join(dir, 'project.json')
+async function editProject(dir: string, change: (json: Record<string, unknown>) => Record<string, unknown> | null, step?: Step) {
+  const file = join(dir, PROJECT)
   if (!staysUnder(dir, file)) throw new Error('project.json links outside the Project')
   const before = await readFile(file, 'utf8').catch(() => '')
   let json: Record<string, unknown>
@@ -195,11 +290,13 @@ async function editProject(dir: string, change: (json: Record<string, unknown>) 
   } catch {
     throw new Error('project.json has an error. Fix it, save, then try again')
   }
+  const stale = before !== lastOwnWrite(file)
   const next = change(json)
+  if (!next) return stale
   parseProject(next)
   const text = JSON.stringify(next, null, 2) + '\n'
   if (Buffer.byteLength(text) > MAX_PROJECT_JSON) throw new Error('project.json would be too large')
-  const stale = before !== lastOwnWrite(file)
   await writeOwned(file, text)
+  step?.list.add(step.name, { [PROJECT]: step.before ?? json }, { [PROJECT]: JSON.parse(text) }, step.hold)
   return stale
 }

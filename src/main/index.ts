@@ -13,7 +13,8 @@ import { readActivity } from './activity-file'
 import { ACTIVITY } from '../renderer/crew/activity'
 import { ownNotesWrite, writeNoteImage, writeNotes } from './notes-files'
 import { ownCopy, ownLanded, ownTemp, ownWrite } from './owned-writes'
-import { copyIn, deleteScene, listFiles, moveScene, readDrop, writeAudio, writePlatforms } from './project-files'
+import { copyIn, deleteScene, listFiles, moveScene, openUndoList, readDrop, saveEdit, takeStep, undoNames } from './project-files'
+import { handleReference } from './reference-ipc'
 import { writeSession } from './session-file'
 import { handleTemplates, serveTemplates } from './template-bridge'
 import { handleUpdates } from './updates'
@@ -62,6 +63,7 @@ function useProject(win: BrowserWindow, dir: string) {
   const watched = resolve(dir)
   projectDir = watched
   opens++
+  openUndoList(watched, (names) => win.isDestroyed() || win.webContents.send('project:undo-names', names))
   // Claude checks this file names the folder it works in before any job (ADR 0005). The Project still opens without it.
   writeSession(sessionFile(), watched).catch((e) => console.error('[kapecut] could not write the Session file:', e))
   stopWatch = watchProject(watched, (file) => {
@@ -143,15 +145,20 @@ async function checks() {
   return found
 }
 
-// No path from the page: notes.json, notes/note-<n>.png, project.json's audio, platforms and Scene lists in the open Project, and its file list.
+// No path from the page: notes.json, notes/note-<n>.png, project.json's audio, platforms and Scene lists (and their undo) in the open Project, and its file list.
 function handleProjectFiles() {
   const dir = () => projectDir ?? Promise.reject(new Error('No Project open'))
   handle('notes:write', async (_e, json: unknown) => writeNotes(await dir(), json))
   handle('notes:image', async (_e, n: unknown, png: unknown) => writeNoteImage(await dir(), n, png))
   handle('files:list', async () => listFiles(await dir()))
   handle('activity:read', (_e, from: unknown) => (projectDir ? readActivity(projectDir, from) : { lines: [], next: 0 }))
-  handle('project:audio', async (_e, list: unknown) => writeAudio(await dir(), list))
-  handle('project:platforms', async (_e, list: unknown) => writePlatforms(await dir(), list))
+  handle('project:edit', async (_e, edit: unknown) => saveEdit(await dir(), edit))
+  handle('project:undo-names', () => (projectDir ? undoNames(projectDir) : {}))
+  handle('project:take-step', async (_e, way: unknown) => {
+    if (way !== 'undo' && way !== 'redo') throw new Error('Only undo or redo')
+    if (exporting()) throw new Error(`${way === 'undo' ? 'Undo' : 'Redo'} once the Export is done`)
+    return takeStep(await dir(), way)
+  })
   // Not while an Export writes its file. The page turns the trash off for the whole Export, from the click on.
   handle('project:delete-scene', async (_e, index: unknown, file: unknown) => {
     if (exporting()) throw new Error('Delete Scenes once the Export is done')
@@ -182,6 +189,7 @@ app.whenReady().then(() => {
   protocol.handle('kapecut', serve)
   handleProjectFiles()
   handleTemplates(templates, () => projectDir)
+  handleReference({ project: () => projectDir, known: [templates.shipped, templates.own], trash: (p) => shell.trashItem(p), busy: exporting })
   // Text only, size capped: the page copies the prompts it builds. Scenes cannot reach the bridge (ADR 0003).
   handle('clipboard:write', (_e, text: unknown) => {
     if (typeof text !== 'string' || text.length > MAX_CLIPBOARD) throw new Error('Nothing to copy, or too much')
@@ -269,13 +277,19 @@ app.whenReady().then(() => {
   })
   paintGround() // Glass blurs from the first frame
   // The page's menus as the native menu (#67), again on every change; until the page is up, only what main has itself.
-  const setMenu = (model: MenuModel) =>
+  let shown: MenuModel = []
+  let sheet = false // a Mac's open or save panel is over the window: Undo is for the text typed there
+  const setMenu = (model: MenuModel) => {
+    shown = model
     Menu.setApplicationMenu(
       Menu.buildFromTemplate(
-        menuTemplate(model, process.platform === 'darwin', (id, arg, byKey) => !win.isDestroyed() && win.webContents.send('menu:run', id, arg, byKey)),
+        menuTemplate(model, process.platform === 'darwin', (id, arg, byKey) => !win.isDestroyed() && win.webContents.send('menu:run', id, arg, byKey), sheet),
       ),
     )
+  }
   setMenu([])
+  win.on('sheet-begin', () => ((sheet = true), setMenu(shown)))
+  win.on('sheet-end', () => ((sheet = false), setMenu(shown)))
   handle('menu:set', (_e, model: MenuModel) => setMenu(model))
   handle('menu:edit', (_e, role: EditRole) => {
     if (EDIT_ROLES.includes(role)) win.webContents[role]()
