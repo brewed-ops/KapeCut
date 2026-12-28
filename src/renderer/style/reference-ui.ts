@@ -110,6 +110,7 @@ function drawStills() {
   )
 }
 
+const divisor = (a: number, b: number): number => (b ? divisor(b, a % b) : a)
 let plays = 0 // the last one drawn wins
 let playing: Sample | undefined
 /** Plays the sample over and over, small: the page itself, as the Stage plays a Scene. again: its files changed. */
@@ -122,7 +123,11 @@ async function drawSample(again = false) {
   const me = ++plays
   box.replaceChildren()
   if (!sample?.scene || !sample.size) return
-  const scale = Math.min(1, 560 / sample.size.w, Math.max(160, Math.min(400, innerHeight - 290)) / sample.size.h) // its buttons stay in the smallest window
+  const most = Math.min(1, 560 / sample.size.w, Math.max(160, Math.min(400, innerHeight - 290)) / sample.size.h) // its buttons stay in the smallest window
+  // To a size where both sides come out whole and even: else the Scene leaves a line of its last pixel open.
+  const step = (2 * sample.size.w) / divisor(sample.size.w, sample.size.h)
+  const steps = Math.floor((sample.size.w * most) / step) // none for an odd shape: then as close as it gets
+  const scale = steps ? (steps * step) / sample.size.w : most
   const { w, h } = scaleSize(sample.size, scale)
   const frame = Object.assign(document.createElement('iframe'), { width: String(w), height: String(h), title: 'The sample Scene', tabIndex: -1 })
   try {

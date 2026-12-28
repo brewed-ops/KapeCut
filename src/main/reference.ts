@@ -65,12 +65,12 @@ function run(tool: string, args: string[], o: { stop: AbortSignal; cwd?: string;
 /** The size, length and codec of the picture in a file, null when it holds none. */
 async function probe(file: string, input: string[], stop: AbortSignal) {
   let out = ''
-  await run('ffprobe', ['-v', 'error', '-show_entries', 'stream=codec_type,width,height,sample_aspect_ratio,duration:stream_disposition=attached_pic:format=duration', '-of', 'json', ...input, file], { stop, each: (d) => (out += d) })
-  const { streams = [], format } = JSON.parse(out) as { streams?: { codec_type?: string; width?: number; height?: number; sample_aspect_ratio?: string; duration?: string; disposition?: { attached_pic?: number } }[]; format?: { duration?: string } }
+  await run('ffprobe', ['-v', 'error', '-show_entries', 'stream=codec_type,width,height,sample_aspect_ratio,color_space,duration:stream_disposition=attached_pic:format=duration', '-of', 'json', ...input, file], { stop, each: (d) => (out += d) })
+  const { streams = [], format } = JSON.parse(out) as { streams?: { codec_type?: string; width?: number; height?: number; sample_aspect_ratio?: string; color_space?: string; duration?: string; disposition?: { attached_pic?: number } }[]; format?: { duration?: string } }
   const video = streams.find((s) => s.codec_type === 'video' && !s.disposition?.attached_pic)
   if (!video) return null
   const [n, d] = (video.sample_aspect_ratio ?? '').split(':').map(Number)
-  return { width: Math.round((video.width ?? 0) * (n > 0 && d > 0 ? n / d : 1)), height: video.height ?? 0, seconds: Number(video.duration) || Number(format?.duration) || 0 }
+  return { width: Math.round((video.width ?? 0) * (n > 0 && d > 0 ? n / d : 1)), height: video.height ?? 0, matrix: video.color_space, seconds: Number(video.duration) || Number(format?.duration) || 0 }
 }
 
 /**
@@ -157,13 +157,17 @@ async function makeStills(file: string, dir: string, stop: AbortSignal, progress
     if (!changes.length) return broken(new Error('it has no Frames'))
   }
 
+  // A JPEG is written in another colour matrix than a video, and ffmpeg would only copy the numbers: every colour an Agent
+  // reads off would be a little wrong. An HD video that does not say is in the HD matrix, as every player takes it; ffmpeg would take it for the old one.
+  const hd = !kind.picture && (!info.matrix || info.matrix === 'unknown') && Math.min(info.width, info.height) >= 720
+
   // Again for the pictures. A video of one Frame is a picture.
   const video = changes.length > 1
   const picked = video ? pickSamples(changes) : [0]
   const ext = video ? 'jpg' : 'png' // a picture keeps its exact colours, and what is see-through in it
   const which = video ? `fps=${RATE}:start_time=0,select='${picked.map((n) => `eq(n,${n})`).join('+')}',setpts=N/${RATE}/TB,` : ''
   // The names are plain and the folder is the working one, as a % in a path would count as a number to fill in.
-  await ffmpeg(['-vf', which + fit(video ? 960 : 1600), ...(video ? ['-r', String(RATE), '-q:v', '3'] : []), '-frames:v', String(picked.length), '-progress', 'pipe:1', `%02d.${ext}`], {
+  await ffmpeg(['-vf', which + fit(video ? 960 : 1600) + (video ? `,scale=in_color_matrix=${hd ? 'bt709' : 'auto'}:out_color_matrix=bt601:out_range=pc,format=yuvj420p` : ''), ...(video ? ['-r', String(RATE), '-q:v', '3'] : []), '-frames:v', String(picked.length), '-progress', 'pipe:1', `%02d.${ext}`], {
     each: (data) => {
       const made = Number(/frame=\s*(\d+)/.exec(String(data))?.[1] ?? 0)
       if (video && made) progress(0.5 + picked[Math.min(made, picked.length) - 1] / (2 * changes.length))

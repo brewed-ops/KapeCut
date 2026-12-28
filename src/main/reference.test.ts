@@ -187,6 +187,19 @@ describe.skipIf(skip)('taking the stills with ffmpeg', () => {
     expect(readdirSync(outside)).toEqual([])
   })
 
+  test('a still has the colours of the video, also of an HD one that does not say how its colours are written', async () => {
+    const drawn = [15, 61, 46]
+    const hd = ['-f', 'lavfi', '-i', 'color=0x0f3d2e:s=1280x720:r=30:d=0.5,format=rgb24', '-vf', 'scale=out_color_matrix=bt709:out_range=tv,format=yuv420p', '-c:v', 'libx264']
+    ff(...hd, '-colorspace', 'bt709', '-color_primaries', 'bt709', '-color_trc', 'bt709', at('says.mp4'))
+    ff(...hd, '-bsf:v', 'h264_metadata=matrix_coefficients=2:colour_primaries=2:transfer_characteristics=2', at('silent.mp4'))
+    for (const file of ['says.mp4', 'silent.mp4']) {
+      const project = temp('project')
+      const got = await run(project, at(file))
+      const seen = middle(join(stillsIn(project), got.stills[0].file))
+      for (const [i, v] of drawn.entries()) expect(Math.abs(seen[i] - v), `${file} ${seen}`).toBeLessThanOrEqual(2)
+    }
+  })
+
   test('stills are small files', async () => {
     const project = temp('project')
     ff('-f', 'lavfi', '-i', 'testsrc2=s=1920x1080:r=30:d=3', ...h264, at('big.mp4'))
