@@ -84,7 +84,7 @@ export function createWall(id: string, o: { scroller: HTMLElement; showing(): bo
     still.src = media(t, 'still.jpg') // after loading: an image that has its src first is fetched at once
     pic.append(still)
     const label = el('span', 'label')
-    label.append(el('span', 'name', t.name), ...(t.standIn ? [el('span', 'tag', 'Placeholder')] : []))
+    label.append(el('span', 'name', t.name), ...(t.standIn ? [el('span', 'tag', 'Placeholder')] : t.own ? [el('span', 'tag own', 'Yours')] : []))
     tile.append(pic, label)
     tiles.set(t.id, tile)
     mark(t, false)

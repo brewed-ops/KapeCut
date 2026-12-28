@@ -3,7 +3,7 @@ import { find, kindsOf } from './find'
 import type { ListedTemplate } from './template'
 
 const t = (id: string, kinds: string[], more: Partial<ListedTemplate> = {}): ListedTemplate =>
-  ({ id, name: id, line: '', kinds, goodFor: '', bring: '', colors: ['#fff'], formats: ['9:16'], standIn: false, ...more })
+  ({ id, name: id, line: '', kinds, goodFor: '', bring: '', colors: ['#fff'], formats: ['9:16'], standIn: false, own: false, ...more })
 const all = [t('Loud', ['ad'], { goodFor: 'Launches' }), t('Paper', ['story', 'ad'], { line: 'Torn paper, one huge word' }), t('Steps', ['how-to'], { bring: 'Caf\u00e9 photos' })]
 const ids = (kind: string, words: string) => find(all, kind, words).map((x) => x.id)
 

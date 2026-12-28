@@ -22,6 +22,7 @@ const LIST = [
     label: 'File',
     items: [
       { id: 'new-from-template', label: 'New from template...' },
+      { id: 'save-template', label: 'Save as Template...' },
       { id: 'open-folder', label: 'Open folder...', keys: ['Mod+O'] },
       { id: 'recent', label: 'Recent Projects' },
       { id: 'remove-recent', label: 'Remove from Recent Projects' },
