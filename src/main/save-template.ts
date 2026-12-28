@@ -5,6 +5,7 @@ import { join, posix } from 'node:path'
 import { fileKind } from '../renderer/files/kind'
 import { cardText, readCardOnly, type Template } from '../renderer/style/template'
 import { parseProject, type Size } from '../renderer/viewer/project'
+import { editKey, readEdits } from '../renderer/viewer/edits'
 import { staysUnder } from './file-under'
 import { remuxArgs } from './mix'
 import { move, writeAtomic } from './owned-writes'
@@ -26,8 +27,8 @@ const NEEDED = ['style/style.md', 'style/motion.js']
 const CODE = /\.(html?|css|m?js)$/i
 const MAX_CODE = 5 * 2 ** 20
 // Of the old Template inside the Style: the new one gets its own.
-const OLD = /^style\/(template\.json|project\.json|clip\.mp4|still\.jpg|examples\/.*)$/
-const APPS = /^(project\.json|notes\.json|notes\/.*)$|(^|\/)\./ // KapeCut's own files and hidden ones
+const OLD = /^style\/(template\.json|project\.json|edits\.json|clip\.mp4|still\.jpg|examples\/.*)$/
+const APPS = /^(project\.json|notes\.json|edits\.json|notes\/.*)$|(^|\/)\./ // KapeCut's own files and hidden ones
 const errorText = (e: unknown) => (e instanceof Error ? e.message : String(e))
 const isMedia = (file: string) => ['image', 'video'].includes(fileKind(file))
 const inStyle = (file: string) => file.startsWith('style/')
@@ -198,6 +199,10 @@ export async function stageTemplate(own: string, project: string, given: Pick, l
       if (/["'`(=]\s*\/project\//.test(text)) throw new Error(`${file} names its files by /project/..., which is another film in the next Project. Have your Agent write those paths from the Scene's own folder`)
       await writeFile(join(dir, to), text)
     }
+    // The hand edits (ADR 0015) of the picked Scenes go along, or the clip would show the film without them.
+    const edited = (await sizeOf(project, 'edits.json')) ? readEdits(await readText(join(project, 'edits.json'))).scenes : {}
+    const kept = examples.filter((e) => Object.hasOwn(edited, editKey(e.file))).map((e) => [editKey(e.page), edited[editKey(e.file)]])
+    if (kept.length) await writeFile(join(dir, 'edits.json'), JSON.stringify({ version: 1, scenes: Object.fromEntries(kept) }, null, 2) + '\n')
     const guide = await readText(join(dir, 'style.md'))
     await writeFile(join(dir, 'style.md'), guideFor(guide, examples.map((e) => e.page)))
     const old = await wordsOf(project)
@@ -230,7 +235,7 @@ export async function stageTemplate(own: string, project: string, given: Pick, l
     left,
     asked: (file) => void (!here.has(file) && absent.add(file.startsWith('examples/') ? file.slice('examples/'.length) : `style/${file}`)),
     // One the film has not either is as missing there. Seen here in step, as the last page may just have asked.
-    lost: () => [...absent].filter((f) => !declined.has(f) && fileKind(f) !== 'audio' && !APPS.test(f) && isFile(join(project, f))).sort(),
+    lost: () => [...absent].filter((f) => !declined.has(f) && fileKind(f) !== 'audio' && !APPS.test(f) && !OLD.test(f) && isFile(join(project, f))).sort(),
   }
 }
 

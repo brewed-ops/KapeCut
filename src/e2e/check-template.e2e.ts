@@ -64,7 +64,8 @@ test('a missing piece, a broken Scene and a Scene with no Parts each fail by fil
   const u = template()
   const before = readFileSync(u.at('clip.mp4'))
   u.edit('examples/scene-1.html', 'motion.words(', 'motion.gone(')
-  u.edit('examples/scene-2.html', 'window.PARTS =', 'window.NOTHING =')
+  // It draws the same without kcParts, which would have made its window.PARTS.
+  u.edit('examples/scene-2.html', 'kcParts([', '((list, draw) => (t) => draw(t, Object.fromEntries(list.map((p) => [p.id, { ...p, on: true, enter: () => 1 }]))))([')
   u.edit('examples/scene-3.html', "lane: 'type'", "lane: 'words'")
   cpSync(u.at('examples/scene-3.html'), u.at('examples/scene-4.html')) // not in project.json
   const broken = check(u.dir)
@@ -90,9 +91,9 @@ test('a guide without numbers fails, by the heading that lacks them', () => {
 test('a format it claims but breaks fails, by Scene and format', () => {
   const t = template()
   // Drawn for a tall picture only: in a wide or square one these words sit under its edge.
-  t.edit('examples/scene-1.html', 'y: H / 2, size', 'y: 1500, size')
+  t.edit('examples/scene-1.html', 'y: H / 2 - S * 0.093', 'y: 1500')
   // The box says it fits; the words themselves run out of the side in every shape but the wide one.
-  t.edit('examples/scene-3.html', "motion.words(g, t, { text: 'Yours goes here'", "motion.words(g, t, { text: 'Yours goes here and goes on'")
+  t.edit('examples/scene-3.html', 'motion.words(g, t, closing)', "motion.words(g, t, { ...closing, text: 'Yours goes here and goes on' })")
   const { code, out } = check(t.dir)
   expect(out).toMatch(/FAIL examples\/scene-1\.html: in 16:9, .*"Just a stand-in".*outside the 1920x1080 picture/)
   expect(out).toMatch(/FAIL examples\/scene-1\.html: in 1:1, /)
@@ -120,7 +121,7 @@ test('a font that cannot be shipped fails: no licence, a closed one, one from th
   const u = template()
   writeFileSync(u.at('fonts/OFL-geist.txt'), 'Geist. Desktop licence. For one user. Do not share.')
   copyFileSync(u.at('fonts/geist-latin.woff2'), u.at('fonts/other.ttf'))
-  u.edit('motion.js', '/** 0 before start', "document.fonts.add(new FontFace('Theirs', 'local(\"Arial\")'))\n  /** 0 before start")
+  u.edit('motion.js', '/** How far a Part', "document.fonts.add(new FontFace('Theirs', 'local(\"Arial\")'))\n  /** How far a Part")
   const closed = check(u.dir).out
   expect(closed).toMatch(/FAIL fonts\/geist-latin\.woff2: no licence for "Geist"/)
   expect(closed).toMatch(/FAIL fonts\/OFL-geist\.txt: is not the full text of an open licence/)

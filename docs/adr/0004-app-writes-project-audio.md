@@ -20,6 +20,8 @@ meanwhile is never shuffled by a stale page, while an edit that moved neither is
 
 **A fourth exception: where the video will be posted (#88).** `platforms`, written the same way as `audio` (ADR 0012).
 
+**The values of Parts are not in it.** What the user changes inside a Scene goes to `edits.json`, a file only the app writes (ADR 0015).
+
 **Only external writes reload.** As with notes.json, main drops a watcher event when project.json holds exactly what the app last wrote. If the file had changed since the app's own last write (Claude edited it, or this is the first write of the session), the write still merges into Claude's version and main tells the page to read the file again, so Claude's change is not lost on screen. Shortcut, as in ADR 0003: a Claude write landing between main's read and its rename is overwritten.
 
 **A drop copies, never moves or overwrites.** Files dropped on the window come to main as paths only through the preload's `webUtils.getPathForFile` (a real OS drop; Scenes cannot reach the bridge, ADR 0003). One dropped folder opens as a Project, as before. Files of any kind are copied to the top of the Project with `COPYFILE_EXCL`; a taken name gets `-2`, `-3`... A file already inside the Project is not copied again. Over 1 GB is refused. Main cannot tell a dropped path from one the page made up, so a page taken over by a Scene could copy any readable file into the Project, where the Project's own pages can read it. The take-once bridge (ADR 0003) is what stops that, as it already does for opening a dropped folder.

@@ -22,3 +22,10 @@ test('every repo path main reads ships in the installer, outside an asar', () =>
 test('the Mac target is one universal dmg', () => {
   expect(pkg.build.mac.target).toEqual([{ target: 'dmg', arch: ['universal'] }])
 })
+
+// Each Template has its own copy, so its Scenes open alone too (ADR 0015). One that lags draws other values there.
+test('every shipped Template has the kc-parts.js of the instructions', () => {
+  const [ours, ...copies] = ['skills/kapecut', ...readdirSync('skills/templates').map((d) => `skills/templates/${d}`)].map((d) => readFileSync(`${d}/kc-parts.js`, 'utf8'))
+  expect(copies.length).toBeGreaterThan(0)
+  for (const copy of copies) expect(copy).toBe(ours)
+})

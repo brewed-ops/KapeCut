@@ -10,10 +10,10 @@ export const MAX_PARTS = 200
 export const MAX_LABEL = 60
 
 /** One short line of plain text ('' when it is no text): no control characters, and none that turn the reading direction of what follows. */
-export const plainLine = (text) => {
+export const plainLine = (text, max = MAX_LABEL) => {
   if (typeof text !== 'string') return ''
   const chars = [...text.slice(0, 1000).replace(/[\u202a-\u202e\u2066-\u2069]/g, '').replace(/[\s\u0000-\u001f\u007f-\u009f]+/g, ' ').trim()]
-  return chars.length > MAX_LABEL ? `${chars.slice(0, MAX_LABEL - 3).join('')}...` : chars.join('')
+  return chars.length > max ? `${chars.slice(0, max - 3).join('')}...` : chars.join('')
 }
 
 /**
@@ -21,17 +21,20 @@ export const plainLine = (text) => {
  * untrusted: this never throws, and what it returns is a copy holding checked values only. Times are held inside the
  * Scene (from < to), a box inside the picture, a label is one short line, a color is lower case hex.
  * list: window.PARTS as the page has it. total: the Scene's length in seconds. size: the Design size { w, h }.
+ * ids: kcParts drives this Scene (ADR 0015), so each Part needs an id of its own. One without still counts, as a Part nobody
+ * can edit. Of a Scene that writes its own list no id is read.
  * Its types are in src/renderer/viewer/parts.ts.
  */
-export function readParts(list, { total, size }) {
+export function readParts(list, { total, size, ids = false }) {
+  const taken = new Set()
   const parts = []
   const problems = []
   const isNumber = (n) => typeof n === 'number' && Number.isFinite(n)
   const hold = (n, max) => Math.min(Math.max(n, 0), max)
-  /** Adds the Part, or returns why not. */
+  /** Adds the Part. Returns what is wrong with it: then it was not added, or it was, without an id. */
   const add = (given, named) => {
     if (typeof given !== 'object' || !given) return 'must be an object'
-    const { lane, label: text, from, to, box, ease, color } = given // each read once: a getter could answer differently next time
+    const { id, lane, label: text, from, to, box, ease, color } = given // each read once: a getter could answer differently next time
     const label = plainLine(text)
     if (!label) return 'label must be text'
     named(label)
@@ -56,6 +59,12 @@ export function readParts(list, { total, size }) {
       part.color = color.toLowerCase()
     }
     parts.push(part)
+    if (!ids) return
+    if (id == null) return 'has no id, so it cannot be edited'
+    if (typeof id !== 'string' || !/^[\w-]{1,60}$/.test(id)) return 'id must be letters, digits, - or _, at most 60'
+    if (taken.has(id)) return `has the id "${id}" of another Part: give each its own`
+    taken.add(id)
+    part.id = id
   }
   try {
     if (list == null) return { parts, problems }
