@@ -107,9 +107,10 @@ test('click, Shift, Mod, a drag around things, Select all and Escape; it is read
 test('sounds picked together move together, by drag, arrow and nudge, each one step; none goes before the start', () =>
   withFilm(async (page, dir) => {
     const starts = () => read(dir).audio.map((a) => a.start)
+    // The file has an undo a moment before the page has read it again.
+    const drawn = () => expect.poll(() => page.locator('#lanes .lane').evaluateAll((els) => els.map((el) => Number(el.getAttribute('aria-valuenow'))))).toEqual(starts())
     const drag = async (i: number, by: number) => {
-      // The file has an undo before the page draws it: a press aimed at a block about to move misses it.
-      await expect(lane(page, i)).toHaveAttribute('aria-valuenow', String(starts()[i]))
+      await drawn()
       await expect.poll(() => lane(page, i).evaluate((el) => el.getAnimations().length)).toBe(0)
       const b = (await lane(page, i).boundingBox())!
       await page.mouse.move(b.x + 40, b.y + b.height / 2)
@@ -129,6 +130,7 @@ test('sounds picked together move together, by drag, arrow and nudge, each one s
     await isPicked(page, [], [0, 1], '2 sounds selected')
     await undo(page)
     await expect.poll(starts).toEqual([0.5, 1.2])
+    await drawn()
 
     // Far to the left: the first stops at the start, the other keeps its distance.
     await drag(1, -900)
@@ -136,6 +138,7 @@ test('sounds picked together move together, by drag, arrow and nudge, each one s
     await expect.poll(starts).toEqual([0, 0.7])
     await undo(page)
     await expect.poll(starts).toEqual([0.5, 1.2])
+    await drawn()
 
     await page.keyboard.press('.')
     await expect.poll(starts).toEqual([expect.closeTo(0.5 + 1 / 30, 5), expect.closeTo(1.2 + 1 / 30, 5)])
@@ -145,12 +148,14 @@ test('sounds picked together move together, by drag, arrow and nudge, each one s
     await expect.poll(starts).toEqual([expect.closeTo(0.5 + 1 / 30, 5), expect.closeTo(1.2 + 1 / 30, 5)])
     for (let i = 0; i < 3; i++) await undo(page)
     await expect.poll(starts).toEqual([0.5, 1.2])
+    await drawn()
     // Held down it is one step.
     for (let i = 0; i < 4; i++) await page.keyboard.down('.')
     await page.keyboard.up('.')
     await expect.poll(starts).toEqual([expect.closeTo(0.5 + 4 / 30, 5), expect.closeTo(1.2 + 4 / 30, 5)])
     await undo(page)
     await expect.poll(starts).toEqual([0.5, 1.2])
+    await drawn()
 
     // One of them clicked is it alone, and moves alone.
     await lane(page, 1).click()
