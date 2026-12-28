@@ -41,7 +41,7 @@ Each launch traces itself (`use.trace` never sees an Electron context). A failed
 `test-results/<test>/launch-<n>-trace.zip` (actions, DOM snapshots, renderer console; no screencast) and
 `launch-<n>.png` (the window at close, or when a timed-out test ends); a passing test leaves nothing
 (`preserveOutput: 'failures-only'`). Open one with `npx playwright show-trace <zip>`.
-On CI, a red `check` uploads `test-results` as `e2e-results-<os>`:
+On CI, a red `check` uploads `test-results` as `e2e-results-<os>-<part>`:
 find its id with `gh api repos/brewed-ops/KapeCut/actions/runs/<run>/artifacts --jq '.artifacts[] | "\(.id) \(.name)"'`,
 then `gh api repos/brewed-ops/KapeCut/actions/artifacts/<id>/zip > e2e.zip` (`gh run download` sometimes fails on the
 blob host).

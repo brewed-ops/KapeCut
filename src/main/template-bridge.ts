@@ -1,0 +1,140 @@
+import { net, shell, type WebContents } from 'electron'
+import { open, stat, type FileHandle } from 'node:fs/promises'
+import { join } from 'node:path'
+import { pathToFileURL } from 'node:url'
+import { handle } from './app-sender'
+import { exporting } from './export'
+import { fileUnder } from './file-under'
+import { dropOldStages, dropStage, encodedIn, finishTemplate, lookAtFilm, renameTemplate, stageTemplate, type Loaded, type Pick, type Stage } from './save-template'
+import { changeStyle, listAllTemplates, readStyle, templateAt, type Roots } from './templates'
+
+// What the page may do with Templates (ADR 0011): the wall, the Style, and the user's own (#85). The page names a Template by
+// its id on the list, and a file of the open film by its place in the Project; never a path.
+
+/** The Template being saved. One at a time; stop ends whatever it is at. */
+type Job = { stop: AbortController; stage?: Stage; file?: FileHandle }
+let job: Job | null = null
+
+const missing = () => new Response('Not found', { status: 404 })
+const send = (file: string) => net.fetch(pathToFileURL(file).href)
+
+/** Answers /templates/<id>/ and /saving/, null for any other path. */
+export function serveTemplates(roots: Roots, pathname: string): Response | Promise<Response> | null {
+  // Of a Template the page reads only what a tile shows; the rest reaches a Project by the copy.
+  const tile = /^\/templates\/([^/]+)\/(clip\.mp4|still\.jpg)$/.exec(pathname)
+  if (tile) {
+    const at = templateAt(roots, decode(tile[1]))
+    const media = at && fileUnder(at[0], `/${encodeURIComponent(at[1])}/${tile[2]}`)
+    return media ? send(media).catch(missing) : missing()
+  }
+  if (!pathname.startsWith('/saving/')) return null
+  // The examples of the Template being saved, drawn from its own folder: what they lack here they would lack anywhere.
+  const stage = job?.stage
+  const file = stage && fileUnder(stage.dir, pathname.slice('/saving'.length))
+  if (!file) return missing()
+  return send(file).catch(() => (stage.asked(decode(pathname.slice('/saving/'.length))), missing()))
+}
+const decode = (text: string) => {
+  try {
+    return decodeURIComponent(text)
+  } catch {
+    return ''
+  }
+}
+
+export function handleTemplates(roots: Roots, projectDir: () => string | null) {
+  const { own, shipped } = roots
+  const log = (line: string) => console.error(`[kapecut] ${line}`)
+  void dropOldStages(own)
+  const list = () => listAllTemplates(roots, log)
+  const project = () => {
+    const dir = projectDir()
+    if (!dir) throw new Error('No Project open')
+    return dir
+  }
+  const mine = (id: unknown) => {
+    const at = templateAt(roots, id)
+    if (!at || at[0] !== own) throw new Error('Only a Template you saved can be changed')
+    return at[1]
+  }
+  // The tab knows the Style in use by its name, so no two may share one.
+  const free = async (name: unknown, but?: unknown) => {
+    const same = (await list()).find((t) => t.id !== but && t.name.toLowerCase() === String(name).trim().toLowerCase())
+    if (same) throw new Error(`There is a Template called ${same.name} already. Pick another name`)
+  }
+
+  handle('templates:list', list)
+  handle('templates:use', async (_e, id: unknown, sure: unknown) => {
+    const dir = project()
+    if (exporting()) throw new Error('Change the Style once the Export is done')
+    const [root, folder] = templateAt(roots, id) ?? [shipped, '']
+    return changeStyle(root, folder, dir, (p) => shell.trashItem(p), sure === true, [shipped, own])
+  })
+  handle('templates:rename', async (_e, id: unknown, name: unknown) => {
+    const folder = mine(id)
+    await free(name, id)
+    await renameTemplate(own, folder, name)
+  })
+  handle('templates:delete', async (_e, id: unknown) => {
+    const dir = join(own, mine(id))
+    if ((await stat(dir).catch(() => null))?.isDirectory()) await shell.trashItem(dir) // gone already: the list says so next
+  })
+  handle('project:style', () => projectDir() && readStyle(project()))
+
+  const stop = async () => {
+    const was = job
+    job = null
+    was?.stop.abort()
+    await was?.file?.close().catch(() => {})
+    if (was?.stage) await dropStage(was.stage.dir)
+    return was?.stage?.lost() ?? []
+  }
+  // A page that reloads or crashes never ends its save.
+  const watched = new WeakSet<WebContents>()
+  const watch = (page: WebContents) => {
+    if (watched.has(page)) return
+    watched.add(page)
+    const drop = () => void stop().catch((e) => log(`Could not remove a half-saved Template: ${e}`))
+    page.on('did-navigate', drop).on('render-process-gone', drop).on('destroyed', drop)
+  }
+  const running = () => {
+    if (!job?.stage || !job.file) throw new Error('No Template is being saved')
+    return { ...job, stage: job.stage, file: job.file }
+  }
+  handle('template:look', (_e, loaded: Loaded) => lookAtFilm(project(), loaded))
+  handle('template:begin', async (e, pick: Pick, loaded: Loaded) => {
+    const dir = project()
+    if (exporting()) throw new Error('Save the Template once the Export is done')
+    await stop()
+    const me: Job = (job = { stop: new AbortController() })
+    watch(e.sender)
+    const check = async () => {
+      if (job !== me) throw new Error('Stopped')
+    }
+    try {
+      await free(pick?.name)
+      const stage = await stageTemplate(own, dir, pick, loaded, check)
+      if (job !== me) return await dropStage(stage.dir).then(check)
+      me.stage = stage
+      me.file = await open(encodedIn(stage), 'w')
+      if (job !== me) return await me.file.close().then(() => dropStage(stage.dir)).then(check)
+      return { scenes: stage.scenes, left: stage.left }
+    } catch (err) {
+      if (job === me) await stop()
+      throw err
+    }
+  })
+  handle('template:write', async (_e, data: Uint8Array, position: number) => void (await running().file.write(data, 0, data.byteLength, position)))
+  handle('template:finish', async (_e, stillAt: unknown) => {
+    const { file, stage, stop: ctl } = running()
+    const me = job
+    try {
+      await file.close()
+      await finishTemplate(own, stage, Number(stillAt) || 0, ctl.signal)
+    } finally {
+      if (job === me) job = null
+    }
+  })
+  // Resolves to the Project files its Scenes asked for and did not get, so the page can say what broke one.
+  handle('template:abort', stop)
+}
