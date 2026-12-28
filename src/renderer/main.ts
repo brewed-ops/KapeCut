@@ -1,5 +1,6 @@
 import { parseProject, projectUrl, type Audio, type Project, type Size } from './viewer/project'
-import { openScene, type SceneWindow } from './viewer/scene'
+import { filmParts, type FilmPart, type Part } from './viewer/parts'
+import { openScene, sceneParts, type SceneWindow } from './viewer/scene'
 import { createTransport } from './viewer/transport'
 import { frameAt, frameCount } from './viewer/project-time'
 import { sceneLayout } from './viewer/scene-layout'
@@ -107,7 +108,7 @@ function showName(name: string, detail = '') {
 }
 
 // total: unknown until it first opens. drawError: its renderAt threw, kept until a draw passes (error: it failed to open).
-type Slot = { file: string; frame: HTMLIFrameElement; total?: number; error?: string; drawError?: string; thumb?: string }
+type Slot = { file: string; frame: HTMLIFrameElement; total?: number; error?: string; drawError?: string; thumb?: string; parts?: Part[] }
 
 // A small copy of the Scene canvas as it is now, longest side 192 px (sharp at 2x in the 96 px list slot).
 function thumbOf(c: HTMLCanvasElement) {
@@ -124,6 +125,7 @@ async function openProject(dir: string, opened: Project & { name: string }, path
   // shortcut: every Scene page stays loaded, so the next one is always preloaded; keep only current + next if long Projects use too much memory.
   const slots = new Map<string, Slot>()
   let layout = sceneLayout([], project.fps)
+  let film: FilmPart[] = [] // every Part in Project time, new after each reload
   let shown: Slot | undefined // the Scene page on screen
   let draws = 0 // bumped per draw, so a slow async draw never shows its page over a later one
   const win = (slot: Slot) => slot.frame.contentWindow as unknown as SceneWindow
@@ -176,10 +178,11 @@ async function openProject(dir: string, opened: Project & { name: string }, path
       )
       const w = win(slot)
       const total = (slot.total = (await openScene(w, project.size, t)).total)
+      slot.parts = sceneParts(w, total, project.size)
       slot.error = slot.drawError = undefined
     } catch (e) {
       slot.error = `${slot.file}: ${errorText(e)}`
-      slot.thumb = undefined // the Scene list never shows a picture the Scene no longer draws
+      slot.thumb = slot.parts = undefined // no picture and no Parts the Scene no longer draws
       return
     }
     // The thumbnail is the Scene's middle Frame, drawn by the Scene itself, then back to the Frame on screen. With a sync
@@ -359,12 +362,14 @@ async function openProject(dir: string, opened: Project & { name: string }, path
         await Promise.all(list.map((s) => load(s, s === slot ? sceneTime : 0)))
       } finally {
         retime() // even after a throw: the list, Notes and Timeline show the lengths and errors the Scenes have now
+        film = filmParts(layout.rows().map((r) => ({ ...r, parts: slots.get(r.file)!.parts ?? [] })), project.fps)
         scenes.render() // even after a throw: a stale list would seek by an old Scene index
         menusChanged()
         notes.renderList() // new Scene lengths and order: flags and labels
         tl.scenes(
           layout.rows().map(({ file, start, end, error }) => ({ file, start, end, thumb: slots.get(file)!.thumb, error: !!error })),
           layout.duration,
+          film,
         )
       }
       return { total: layout.duration }

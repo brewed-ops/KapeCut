@@ -51,11 +51,11 @@ Seconds from the start of the first Scene. The Scenes follow each other in order
 _Avoid_: global time, timecode
 
 **Part**:
-One named thing inside a Scene that starts and ends at a Scene time: a headline, a picture, a camera push. A Scene says which Parts it has; one that does not still plays.
+One named thing inside a Scene that starts and ends at a Scene time: a headline, a picture, a camera push. A Scene says which Parts it has, in `window.PARTS` (ADR 0009); one that does not still plays. On the Timeline a Part is a clip, which brightens while the playhead is on it.
 _Avoid_: layer, clip, element, track
 
 **Lane**:
-One row of the Timeline, holding one kind of Part or one Audio file.
+One row of the Timeline, holding one kind of Part or one Audio file. The Part Lanes are layout, type, camera and light, in that order; one button hides them.
 _Avoid_: track, layer
 
 **Scene layout**:
@@ -64,7 +64,7 @@ one that never opened holds 1 s so its error shows in place. A Scene still loadi
 _Avoid_: timeline (that is the strip), track
 
 **Timeline**:
-The panel under the Library and the Stage that lays out the whole Project in Project time: one strip per Scene, one Lane per Audio file, a marker per Note. Its bar holds the time and the transport.
+The panel under the Library and the Stage that lays out the whole Project in Project time: one strip per Scene, one Lane per kind of Part, one Lane per Audio file, a marker per Note. Its bar holds the time and the transport.
 _Avoid_: track view, sequence
 
 **Playhead**:
