@@ -1,0 +1,156 @@
+import { clamp, MARK, MEMBERS, smooth, TAG_H, tagBox, type Crew, type Cursor, type World } from './motion'
+
+/** The colours and font the Crew is drawn in, as the theme has them now (tokens.css). */
+export type Look = { colours: readonly string[]; ink: string; font: string }
+
+const DOT = 5.6
+const TAG_PAD = 6.5
+const settle = (k: number) => 1 - (1 - clamp(k)) ** 4
+
+/** How wide each member's name tag is in this font. */
+export function tagWidths(g: CanvasRenderingContext2D, look: Look) {
+  g.font = look.font
+  return MEMBERS.map((m) => g.measureText(m).width + 2 * TAG_PAD)
+}
+
+/** The dock: each member's seat, a ring, and its dot while someone is home. seats are in this canvas's own px. */
+export function drawDock(g: CanvasRenderingContext2D, crew: Crew, seats: World['seats'], look: Look) {
+  crew.dock.forEach((d, i) => {
+    const seat = seats[i]
+    g.strokeStyle = g.fillStyle = look.colours[i]
+    g.globalAlpha = 0.3 + 0.4 * d.warm
+    g.lineWidth = 1.2
+    g.beginPath()
+    g.arc(seat.x, seat.y, 5, 0, 7)
+    g.stroke()
+    if (d.size <= 0.03) return
+    const speed = clamp(Math.hypot(d.vx, d.vy) / 900, 0, 0.3)
+    const breath = crew.still ? 1 : 1 + 0.055 * Math.sin(crew.time * 1.7 - i * 0.6)
+    g.save()
+    g.translate(seat.x + d.x, seat.y + d.y)
+    g.rotate(Math.atan2(d.vy, d.vx))
+    g.scale(1 + speed, 1 - speed * 0.7)
+    g.globalAlpha = 0.62 + 0.38 * d.warm
+    g.beginPath()
+    g.arc(0, 0, DOT * Math.min(1.5, d.size) * breath, 0, 7)
+    g.fill()
+    g.restore()
+  })
+  g.globalAlpha = 1
+}
+
+/** The cursors out of the dock, with their trails, tags, rings and sparks. */
+export function drawCursors(g: CanvasRenderingContext2D, crew: Crew, view: World['view'], tags: World['tags'], look: Look) {
+  for (const r of crew.rings) {
+    const k = settle(r.t / MARK)
+    g.globalAlpha = (1 - r.t / MARK) * 0.8
+    g.strokeStyle = look.colours[r.member]
+    g.lineWidth = 2 * (1 - k) + 0.5
+    g.beginPath()
+    g.arc(r.x, r.y, 3 + r.r * k, 0, 7)
+    g.stroke()
+  }
+  g.lineCap = 'round'
+  g.lineWidth = 1.7
+  for (const b of crew.sparks) {
+    g.globalAlpha = 1 - b.t / MARK
+    g.strokeStyle = look.colours[b.member]
+    g.beginPath()
+    g.moveTo(b.x, b.y)
+    g.lineTo(b.x - b.vx * 0.022, b.y - b.vy * 0.022)
+    g.stroke()
+  }
+  const out = crew.cursors.filter((c) => !c.docked)
+  for (const c of out) drawTrail(g, c, crew.rest, look.colours[c.member])
+  g.font = look.font
+  g.textBaseline = 'middle'
+  for (const c of out) drawCursor(g, c, crew.rest, view, tags[c.member], look)
+  g.globalAlpha = 1
+}
+
+/** One thin ribbon behind a fast cursor, from full width to a point. */
+function drawTrail(g: CanvasRenderingContext2D, c: Cursor, rest: number, colour: string) {
+  const strength = smooth(300, 1500, Math.hypot(c.vx, c.vy))
+  const line = [[c.x + c.vx * rest, c.y + c.vy * rest] as const, ...c.trail]
+  const [[x, y], [endX, endY]] = [line[0], line[line.length - 1]]
+  if (line.length < 6 || strength < 0.02 || Math.hypot(endX - x, endY - y) < 6) return
+  const wide = 3.4 + 1.4 * c.dot
+  const edge = (side: number) =>
+    line.map(([px, py], i) => {
+      const [a, b] = [line[Math.max(0, i - 1)], line[Math.min(line.length - 1, i + 1)]]
+      const [dx, dy] = [b[0] - a[0], b[1] - a[1]]
+      const r = (side * wide * (1 - i / (line.length - 1)) ** 1.35) / (Math.hypot(dx, dy) || 1)
+      return [px - dy * r, py + dx * r]
+    })
+  const fill = g.createLinearGradient(x, y, endX, endY)
+  fill.addColorStop(0, colour)
+  fill.addColorStop(1, `${colour}00`) // the tokens are six-digit hex
+  g.globalAlpha = 0.72 * strength * c.shown
+  g.fillStyle = fill
+  g.beginPath()
+  for (const [px, py] of [...edge(1), ...edge(-1).reverse()]) g.lineTo(px, py)
+  g.closePath()
+  g.fill()
+}
+
+function drawCursor(g: CanvasRenderingContext2D, c: Cursor, rest: number, view: World['view'], width: number, look: Look) {
+  const colour = look.colours[c.member]
+  const open = 1 - c.dot
+  if (open > 0.3) {
+    const w = width * open
+    const tag = tagBox(c, w, view, rest)
+    g.save()
+    g.translate(tag.x, tag.y)
+    g.rotate(tag.turn)
+    g.globalAlpha = open * 0.3 * c.shown
+    g.fillStyle = look.ink
+    g.beginPath()
+    g.roundRect(tag.left, 1, w, TAG_H + 0.5, 5) // a hair of shadow, so it stands off a tag or clip of its own colour
+    g.fill()
+    g.globalAlpha = open * c.shown
+    g.fillStyle = colour
+    g.beginPath()
+    g.roundRect(tag.left, 0, w, TAG_H, 5)
+    g.fill()
+    g.clip()
+    g.fillStyle = look.ink
+    g.fillText(MEMBERS[c.member], tag.left + TAG_PAD, TAG_H / 2 + 0.5)
+    g.restore()
+  }
+  // Stretched along the way it flies
+  const head = Math.atan2(c.vy, c.vx)
+  g.save()
+  g.translate(c.x + c.vx * rest, c.y + c.vy * rest)
+  g.rotate(head)
+  g.scale(1 + c.stretch, 1 - c.stretch * 0.45)
+  g.rotate(-head)
+  g.fillStyle = colour
+  if (c.dot > 0.02) {
+    g.globalAlpha = c.dot * c.shown
+    g.beginPath()
+    g.arc(0, 0, DOT, 0, 7)
+    g.fill()
+  }
+  if (open > 0.02) {
+    const size = 0.95 * open * (1 - 0.3 * clamp(c.press, -0.5, 1))
+    g.rotate(c.turn)
+    g.scale(size, size)
+    g.beginPath()
+    g.moveTo(0, 0)
+    g.lineTo(0, 17)
+    g.lineTo(4.6, 13)
+    g.lineTo(12, 12.4)
+    g.closePath()
+    g.globalAlpha = open * c.shown
+    g.fill()
+    g.globalAlpha *= 0.45 // the member's colour, lighter than its tag
+    g.fillStyle = 'white'
+    g.fill()
+    g.globalAlpha = open * c.shown
+    g.strokeStyle = look.ink
+    g.lineWidth = 1.4
+    g.lineJoin = 'round'
+    g.stroke()
+  }
+  g.restore()
+}
