@@ -108,6 +108,9 @@ test('sounds picked together move together, by drag, arrow and nudge, each one s
   withFilm(async (page, dir) => {
     const starts = () => read(dir).audio.map((a) => a.start)
     const drag = async (i: number, by: number) => {
+      // The file has an undo before the page draws it: a press aimed at a block about to move misses it.
+      await expect(lane(page, i)).toHaveAttribute('aria-valuenow', String(starts()[i]))
+      await expect.poll(() => lane(page, i).evaluate((el) => el.getAnimations().length)).toBe(0)
       const b = (await lane(page, i).boundingBox())!
       await page.mouse.move(b.x + 40, b.y + b.height / 2)
       await page.mouse.down()
