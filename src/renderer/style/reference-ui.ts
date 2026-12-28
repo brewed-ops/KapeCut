@@ -64,7 +64,7 @@ const SAY: Record<View, (r: Reference | null) => { title: string; text: string; 
 
 /** The entries say where things stand, so the user finds the sample again. */
 const ENTRY: Record<'empty' | 'stills' | 'sample', [string, string]> = {
-  empty: ['Use your own look', 'Drop a video or picture, or click'],
+  empty: ['Your own look', 'Drop a video or picture, or click'],
   stills: ['Your reference', 'Its stills wait for your Agent'],
   sample: ['See the sample', 'Your Agent made one Scene in it'],
 }
@@ -219,6 +219,8 @@ export function wireReference(copy: typeof copyPrompt) {
   })
   dialog.addEventListener('keydown', (e) => e.stopPropagation()) // not the transport's, the Notes' or the wall's
   kapecut.reference.onProgress((done) => void (($('own-progress') as HTMLProgressElement).value = done))
+  let resized: ReturnType<typeof setTimeout> | undefined
+  window.addEventListener('resize', () => (clearTimeout(resized), (resized = setTimeout(() => void drawSample(true), 200)))) // it is drawn to fit the window
   let soon: ReturnType<typeof setTimeout> | undefined
   kapecut.onFileSaved((file) => {
     if (!file.startsWith(`${REFERENCE}/`) || view === 'working') return

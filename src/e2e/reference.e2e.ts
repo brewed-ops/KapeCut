@@ -93,6 +93,10 @@ test('on the style screen: a dropped video becomes stills, the prompt, a sample 
     const frame = own(page).locator('#own-sample iframe')
     await expect(frame).toBeVisible()
     const picture = () => frame.evaluate((f: HTMLIFrameElement) => (f.contentDocument?.getElementById('c') as unknown as HTMLCanvasElement | null)?.toDataURL() ?? '')
+    // In the smallest window its buttons are still in reach without a scroll.
+    await page.setViewportSize({ width: 1000, height: 600 })
+    await expect.poll(async () => (await boxOf(own(page))).height).toBeLessThan(552)
+    await expect(own(page).getByRole('button', { name: 'Use this Style' })).toBeInViewport({ ratio: 1 })
     const first = await picture()
     await expect.poll(async () => (await picture()) !== first).toBe(true) // it plays
     await expect(page.locator('#scene-list > li')).toHaveCount(0)
