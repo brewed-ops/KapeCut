@@ -106,6 +106,7 @@ for (const connected of [false, true]) {
       await expect.poll(() => page.evaluate(() => innerWidth <= 1000 && innerHeight <= 600)).toBe(true)
       await expect(page.locator('#agent-status')).toBeVisible() // the Agent check has reported
       await expect(page.locator('#connect')).toBeVisible({ visible: !connected })
+      await page.locator('#notes-tab').click() // Notes is a tab beside the Crew log
       const bars = (['header', '#files .titlebar', '.scenes .titlebar', '#view .titlebar', '#connect-bar', '#code .titlebar', '.notes .titlebar', '#notes-foot', '#timeline .titlebar']).filter((b) => !connected || b !== '#connect-bar')
       await expect(async () => {
         const bad = await page.evaluate((bars) => {

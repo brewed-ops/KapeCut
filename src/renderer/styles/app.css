@@ -69,24 +69,25 @@ header :is(button, select, #export-status, #agent-status, #crew-dock) { -webkit-
 header #export-status { user-select: text; } /* an Export error can be copied into an issue */
 /* A drag region is OS caption area, so while files are dragged over the window the header takes drops instead. */
 body:has(.files.dropping) header { -webkit-app-region: no-drag; }
-/* Agent status (#55): "Agent", then the state dimmed; the dot is red not connected, green active, amber idle. */
-#agent-status { align-self: center; display: inline-flex; align-items: center; gap: var(--control-gap); height: var(--control-h); padding: 0 var(--control-pad-x); border: 1.5px solid transparent; border-radius: 999px; background: none; color: var(--text); font: 500 12px/var(--lead-label) var(--sans); white-space: nowrap; }
-/* A change cross-fades in place (#80): the three labels are stacked faces (the pill is as wide as the longest, so the dot
-   and label never move) and the green (::after) or amber (::before) dot fades over the red one. The live text is only for screen readers and the title. */
-#agent-status i { position: relative; width: 8px; height: 8px; border-radius: 50%; background: var(--bad); }
-#agent-status i::before, #agent-status i::after { content: ''; position: absolute; inset: 0; border-radius: inherit; background: var(--warn); opacity: 0; }
-#agent-status i::after { background: var(--ok); }
+/* Agent status (#55), beside the Crew's dock (#76): "Agent", then the state dimmed, "working" in full. */
+#agent-status { align-self: center; display: inline-flex; align-items: center; gap: var(--control-gap); height: var(--control-h); color: var(--text); font: 500 12px/var(--lead-label) var(--sans); white-space: nowrap; }
+/* A change cross-fades in place (#80): the labels are stacked faces, as wide as the longest, so none moves. The live
+   text is only for screen readers and the title. */
 #agent-status .faces { display: grid; }
-#agent-status [data-face] { grid-area: 1 / 1; opacity: 0; } /* opacity, not display: a hidden face must keep the pill as wide as the longest */
-#agent-status :is([data-face], .name)::after { content: attr(data-label); } /* drawn, not text: the pill reads as its one live label */
-#agent-status [data-face] { color: var(--dim); }
-#agent-status i::before, #agent-status i::after, #agent-status [data-face] { transition: opacity var(--dur-s) var(--ease-out); }
-#agent-status[data-s='none'] [data-face='none'], #agent-status[data-s='active'] [data-face='active'], #agent-status[data-s='active'] i::after,
-#agent-status[data-s='idle'] [data-face='idle'], #agent-status[data-s='idle'] i::before { opacity: 1; }
+#agent-status [data-face] { grid-area: 1 / 1; opacity: 0; color: var(--dim); transition: opacity var(--dur-s) var(--ease-out); }
+#agent-status [data-face='working'] { color: var(--text); }
+#agent-status :is([data-face], .name)::after { content: attr(data-label); } /* drawn, not text: it reads as its one live label */
+#agent-status:not([data-working]) { &[data-s='none'] [data-face='none'], &[data-s='active'] [data-face='active'], &[data-s='idle'] [data-face='idle'] { opacity: 1; } }
+#agent-status[data-working] [data-face='working'] { opacity: 1; }
 #agent-status-text { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+/* The header has no room for words in a small window: a dot, red not connected, green active or working, amber idle. */
+#agent-status i { display: none; width: 8px; height: 8px; border-radius: 50%; background: var(--bad); }
+#agent-status[data-s='idle'] i { background: var(--warn); }
+#agent-status:is([data-s='active'], [data-working]) i { background: var(--ok); }
 /* A small window: only the dot, so the header never scrolls. */
 @media (max-width: 1180px) {
-  #agent-status { width: var(--control-h); padding: 0; justify-content: center; }
+  #agent-status { width: var(--control-h); justify-content: center; }
+  #agent-status i { display: block; }
   #agent-status :is(.faces, .name) { display: none; }
   header { gap: 8px; }
   header #export-status:not(:empty) { min-width: 72px; } /* the Crew's dock and Windows' buttons leave the Project's name no room otherwise */
@@ -491,8 +492,8 @@ body:has(> #setup:not([hidden])) > main { visibility: hidden; }
 .pop button:focus-visible, .notes button:focus-visible, #setup-list button:focus-visible, #setup-prompt:focus-visible { outline: 1.5px solid var(--accent); outline-offset: 2px; }
 
 .notes .titlebar .file { margin-left: auto; color: var(--dim); }
-.notes > p { margin: 0; padding: 8px 10px 0; color: var(--muted); font-size: 13px; line-height: var(--lead-dense); }
-.notes > p b { color: var(--text); }
+.notes p { margin: 0; padding: 8px 10px 0; color: var(--muted); font-size: 13px; line-height: var(--lead-dense); }
+.notes p b { color: var(--text); }
 #notes-status:empty { display: none; }
 #notes-status { color: var(--accent); }
 #note-list { list-style: none; margin: 0; padding: 2px 5px 5px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px; align-content: start; overflow: auto; }
@@ -523,6 +524,9 @@ body:has(> #setup:not([hidden])) > main { visibility: hidden; }
 @container (max-width: 290px) {
   .notes .acts { padding-left: 8px; }
   .notes .acts .ico { display: none; }
+  .notes .titlebar .file { display: none; } /* the two tabs take its room */
+  #hide-done { margin-left: auto; }
+  #notes-told:not(:empty) ~ #hide-done { margin-left: 0; }
 }
 
 /* Done Notes (#16): the pin turns into a check, the Note dims. A Note past its Scene's end says so in accent. */
@@ -554,7 +558,7 @@ body:has(> #setup:not([hidden])) > main { visibility: hidden; }
 /* Feedback (#79): the Note just added grows into the list from its number, a Note set done gets its check popped in,
    and Copy Prompt swaps its icon for a check while it reads "Copied". Each beside a text that says so. */
 /* A Note's news shows for a moment in place of "notes.json", so no list below it moves */
-#notes-told:not(:empty) { margin-left: auto; color: var(--accent); } /* empty: no width, still a live region */
+#notes-told:not(:empty) { margin-left: auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--accent); } /* empty: no width, still a live region */
 #notes-told:not(:empty) + .file { display: none; }
 #copy-prompt .ok, #copy-prompt.copied .icon { display: none; }
 #copy-prompt.copied .ok { display: block; }

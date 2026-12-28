@@ -3,7 +3,7 @@ import { copyFile, lstat, readdir, readFile, realpath, stat } from 'node:fs/prom
 import { basename, extname, join, relative, resolve, sep } from 'node:path'
 import { LAST_SCENE, parseProject } from '../renderer/viewer/project'
 import { staysUnder } from './file-under'
-import { lastOwnWrite, markLanded, ownLanded, writeOwned } from './owned-writes'
+import { forgetCopied, lastOwnWrite, markCopied, markLanded, ownLanded, writeOwned } from './owned-writes'
 import { MAX_LISTED } from '../renderer/files/kind'
 
 const MAX_FILE = 2 ** 30 // a whole audio file is decoded in memory; an hour of 48 kHz stereo WAV is ~700 MB
@@ -25,10 +25,15 @@ export async function copyIn(dir: string, src: string): Promise<{ name: string; 
   const ext = extname(name)
   for (let i = 1; i < 1000; i++) {
     const to = i === 1 ? name : `${name.slice(0, name.length - ext.length)}-${i}${ext}`
+    const taken = await lstat(join(dir, to)).catch(() => null)
+    if (taken) continue // before the mark: a file already there is not the app's copy
+    markCopied(join(dir, to)) // first: the watcher may report it before the copy ends
     try {
       await copyFile(src, join(dir, to), constants.COPYFILE_EXCL)
+      forgetCopied(join(dir, to))
       return { name: to, copied: true }
     } catch (e) {
+      forgetCopied(join(dir, to), true)
       // Taken by a file (EEXIST), a folder or a link (EPERM / EISDIR on Windows): try the next name.
       if (!(await lstat(join(dir, to)).catch(() => null))) throw e
     }

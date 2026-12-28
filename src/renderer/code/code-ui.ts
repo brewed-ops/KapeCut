@@ -35,6 +35,7 @@ export function wireCode(urlOf: (file: string) => string) {
   let changed = new Set<number>()
   let before: string[] | undefined // the lines before the marks on screen, so two quick saves mark both
   let marked: ReturnType<typeof setTimeout> | undefined
+  let touched = 0 // the first line the last save changed, from 1; 0: none known
 
   const read = async (file: string) => {
     for (let n = 1; ; n++) {
@@ -129,6 +130,7 @@ export function wireCode(urlOf: (file: string) => string) {
     view.scrollTop = top
     if (!same) view.scrollLeft = 0
     const [first] = changed
+    touched = first === undefined ? 0 : ([...changed].find(inView) ?? first) + 1
     if (first !== undefined && ![...changed].some(inView)) reveal(first + 1)
     draw()
     marked = setTimeout(() => {
@@ -190,6 +192,13 @@ export function wireCode(urlOf: (file: string) => string) {
     document.getSelection()?.selectAllChildren(body)
   })
 
+  /** Where line n (from 1) of the file shown is in the window now, past the panel's edges when scrolled away. */
+  const line = (n: number): DOMRect | undefined => {
+    if (view.hidden || !lines[n - 1]) return
+    const { x, y } = body.getBoundingClientRect()
+    return new DOMRect(x, y + (n - 1) * LINE, view.clientWidth, LINE)
+  }
+
   return {
     /** Scene page `file` is on screen at its own time `sceneTime`; called on every draw. */
     at(file: string, _sceneTime: number) {
@@ -197,11 +206,8 @@ export function wireCode(urlOf: (file: string) => string) {
     },
     /** Scrolls line n (from 1) of the file shown into view. */
     reveal,
-    /** Where line n (from 1) of the file shown is in the window now, past the panel's edges when scrolled away. */
-    line(n: number): DOMRect | undefined {
-      if (view.hidden || !lines[n - 1]) return
-      const { x, y } = body.getBoundingClientRect()
-      return new DOMRect(x, y + (n - 1) * LINE, view.clientWidth, LINE)
-    },
+    line,
+    /** Where the last save changed `file`, its top line when that is not known; undefined while another file is shown. */
+    touched: (file: string) => (file === shown ? line(touched || 1) : undefined),
   }
 }

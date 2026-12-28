@@ -4,8 +4,8 @@ import { menusChanged } from '../menus/commands'
 import { agentStatus, HANDSHAKES, IDLE_MS } from './status'
 
 const LABEL = { none: 'Agent not connected', active: 'Agent active', idle: 'Agent idle' }
-/** What the pill shows after its fixed "Agent": the state, short. */
-const FACE = { none: '· Not connected', active: '· Active', idle: '· Idle' }
+/** What the header shows after its fixed "Agent": the state, short. */
+const FACE = { none: 'not connected', active: 'active', idle: 'idle', working: 'working' }
 
 // A file there but unreadable right now (mid-write) answers 500: it exists.
 const exists = (file: string) => fetch(`/project/${file}`, { method: 'HEAD', cache: 'no-store' }).then((r) => r.status !== 404, () => false)
@@ -15,23 +15,27 @@ let idleMs = IDLE_MS
 let connected = false
 /** True once the Agent's handshake is in the open Project. */
 export const isConnected = () => connected
-let redraw = () => {} // the pill's own redraw, once it is wired
+let redraw = () => {} // the status's own redraw, once it is wired
 
-/** Sets the idle time (Settings), before or after the pill is wired; a wired pill follows at once. */
+/** "Agent working" in place of the status, while the Crew shows what the Agent saves (#76). The live text keeps the status: the
+ * Crew log reads out the work. */
+export const showWorking = (on: boolean) => void $('agent-status').toggleAttribute('data-working', on)
+
+/** Sets the idle time (Settings), before or after the status is wired; then it follows at once. */
 export function setIdleMinutes(minutes: number) {
   idleMs = minutes * 60_000
   redraw()
 }
 
 /**
- * The header's Agent status pill for the open Project (ADR 0005), and the Connect bar under the Stage, shown until
+ * The header's Agent status for the open Project (ADR 0005), and the Connect bar under the Stage, shown until
  * the Agent is connected. Activity is every
  * file event main forwards that the app did not write itself, and pointer, key or wheel input in the window (Scene
  * frames take none). opened: which open of the Project this is, so the page's own reloads (Set-up state turning into
  * the editor) keep the last activity, and opening the Project again starts idle.
  */
 export async function wireAgentStatus(opened: number) {
-  const pill = $('agent-status')
+  const box = $('agent-status')
   // One face per state, stacked, so a change cross-fades in place (app.css); the live text stays the one label read out.
   $('agent-status-faces').replaceChildren(
     ...Object.entries(FACE).map(([face, label]) => {
@@ -48,9 +52,9 @@ export async function wireAgentStatus(opened: number) {
     const status = agentStatus(connected, last, now, idleMs)
     clearTimeout(timer)
     if (status === 'active') timer = setTimeout(show, last + idleMs - now) // the exact idle moment
-    if (pill.dataset.s === status) return // the live region speaks only on a change
-    pill.dataset.s = status
-    $('agent-status-text').textContent = pill.title = LABEL[status]
+    if (box.dataset.s === status) return // the live region speaks only on a change
+    box.dataset.s = status
+    $('agent-status-text').textContent = box.title = LABEL[status]
     $('connect-bar').hidden = connected
     menusChanged() // Crew names it by the same state
   }
@@ -78,5 +82,5 @@ export async function wireAgentStatus(opened: number) {
   setInterval(show, 60_000) // also catches a timer the OS held back while asleep
   redraw = show
   show()
-  pill.hidden = false // only now: never a flash of the wrong state before the check
+  box.hidden = false // only now: never a flash of the wrong state before the check
 }

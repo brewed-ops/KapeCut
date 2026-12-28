@@ -4,8 +4,9 @@ import { IDLE_MS } from '../renderer/agent/status'
 import { writeAtomic } from './owned-writes'
 
 export type Theme = 'dark' | 'light' | 'coffee' | 'glass' | 'system'
-/** The app-wide Settings, from settings.json in app data: `{ version: 2, idleMinutes, theme, guideSeen }`. */
-export type Settings = { idleMinutes: number; theme: Theme; guideSeen: boolean }
+/** The app-wide Settings, from settings.json in app data: `{ version: 2, idleMinutes, theme, guideSeen }`,
+ *  and cursorsOff once live cursors are turned off (#76). */
+export type Settings = { idleMinutes: number; theme: Theme; guideSeen: boolean; cursorsOff?: true }
 
 /** --bg of each palette in tokens.css (settings.test.ts holds them equal): the window paints it before CSS loads. */
 export const BACKGROUND = { dark: '#12100e', light: '#eef1f6', coffee: '#f4efe6', glass: '#0d0b0a' }
@@ -32,7 +33,7 @@ export function readSettings(file: string): Settings {
     const s = JSON.parse(readFileSync(file, 'utf8'))
     if (s?.version !== 1 && s?.version !== 2) return defaults
     const theme = s.version === 1 ? RENAMED.get(s.theme) : s.theme
-    return { idleMinutes: validIdle(s.idleMinutes) ? s.idleMinutes : defaults.idleMinutes, theme: validTheme(theme) ? theme : defaults.theme, guideSeen: s.guideSeen === true }
+    return { idleMinutes: validIdle(s.idleMinutes) ? s.idleMinutes : defaults.idleMinutes, theme: validTheme(theme) ? theme : defaults.theme, guideSeen: s.guideSeen === true, ...(s.cursorsOff === true && { cursorsOff: true }) }
   } catch {
     return defaults // first launch, or an unreadable file
   }
@@ -47,6 +48,11 @@ export function withIdleMinutes(settings: Settings, n: unknown): Settings {
 export function withTheme(settings: Settings, t: unknown): Settings {
   if (!validTheme(t)) throw new Error('Theme must be dark, light, coffee, glass or system')
   return { ...settings, theme: t }
+}
+
+export function withLiveCursors({ cursorsOff: _was, ...settings }: Settings, on: unknown): Settings {
+  if (typeof on !== 'boolean') throw new Error('Live cursors are on or off')
+  return on ? settings : { ...settings, cursorsOff: true }
 }
 
 let last: Promise<unknown> = Promise.resolve()

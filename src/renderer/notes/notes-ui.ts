@@ -2,6 +2,7 @@ import { kapecut } from '../bridge'
 import { $, errorText, HOLD } from '../dom'
 import { icon } from '../icons'
 import { menusChanged, provide } from '../menus/commands'
+import { offerNotes, showTab } from '../crew/panel-tabs'
 import type { Size } from '../viewer/project'
 import { frameAt } from '../viewer/project-time'
 import type { SceneLayout } from '../viewer/scene-layout'
@@ -185,6 +186,7 @@ export function wireNotes(o: Options) {
     menusChanged()
   }
   const toggle = (mode: 'note' | 'pen') => {
+    showTab('notes') // the Note lands there, and so does why it cannot
     if (adding === mode) return setAdding(false)
     if (o.paused()) return tell(PAUSED)
     if (!readable) return say('Notes are off until notes.json can be read')
@@ -417,6 +419,7 @@ export function wireNotes(o: Options) {
     list.replaceChildren(
       ...shown().map((note) => {
         const li = document.createElement('li')
+        li.dataset.n = String(note.n)
         li.innerHTML =
           '<button class="jump"><span class="pin"></span><span class="text"><span class="said"></span><span class="eyebrow"></span></span></button>' +
           `<div class="acts"><button class="done"></button><button class="edit">${icon('edit')}Edit</button><button class="del">${icon('delete')}Delete</button></div>`
@@ -470,6 +473,7 @@ export function wireNotes(o: Options) {
   const copyLabel = () => {
     const open = readable ? openNotes().length : 0 // an unreadable notes.json has no count to trust
     copyBtn.disabled = !readable || !open
+    $('notes-tab').dataset.open = open ? String(open) : ''
     const shows = copied?.of === openNotes().join() && !copyBtn.disabled // the open Notes changed or none are left: the count wins
     copyBtn.classList.toggle('copied', shows)
     copyBtn.querySelector('span')!.textContent = shows ? 'Copied' : `Copy Prompt${open ? ` · ${open} open` : ''}`
@@ -489,23 +493,29 @@ export function wireNotes(o: Options) {
     }),
   )
 
-  /** notes.json from disk: at open, and each time someone else (Claude) writes it. Queued behind any write. */
-  const reload = () =>
-    (writing = writing.then(async () => {
+  /** notes.json from disk: at open, and each time someone else (Claude) writes it. Queued behind any write. Resolves to
+   * the Notes, by number, it newly marks done. */
+  const reload = () => {
+    const read = writing.then(async () => {
+      const open = readable ? openNotes() : []
       try {
         const disk = await readNotes()
         // Merged like a write (the user owns the list and text, Claude the done it changed), so an open edit keeps its
         // Note. At open, or after an unreadable file, there is nothing of the user's to keep: the file is taken as is.
         file = readable ? mergeNotes(file, file, disk) : parseNotes(disk)
-        if (!readable) say('') // clears only the read error, never a save error still true
+        if (!readable) (say(''), file.notes.length && offerNotes()) // clears only the read error, never a save error still true
         readable = true
       } catch (e) {
         readable = false
         say(`notes.json could not be read (${errorText(e)}). Fix or move it; Notes stay off until then`)
       }
       renderList()
-    }))
-  reload()
+      return open.filter((n) => file.notes.some((x) => x.n === n && x.done))
+    })
+    writing = read
+    return read
+  }
+  void reload()
 
   return {
     draw,

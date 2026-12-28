@@ -174,11 +174,18 @@
         <div id="code-text" tabindex="0" role="group" aria-label="The Scene's code, read only"><div id="code-lines"></div></div>
       </section>
       <aside class="window notes">
-        <div class="titlebar"><span class="title">Notes</span><span class="eyebrow" id="notes-told" role="status"></span><span class="eyebrow file">notes.json</span><button id="hide-done" class="filter" aria-pressed="false" aria-label="Hide done Notes" title="Hide done Notes"><svg data-icon="eye-off"></svg></button></div>
+        <div class="titlebar"><div class="tabs" role="tablist" aria-label="Crew log and Notes"><button id="crew-tab" role="tab" aria-selected="true" aria-controls="crew-panel">Crew log</button><button id="notes-tab" role="tab" aria-selected="false" aria-controls="notes-panel" tabindex="-1">Notes</button></div><span class="eyebrow" id="notes-told" role="status"></span><span class="eyebrow file">notes.json</span><button id="hide-done" class="filter" aria-pressed="false" aria-label="Hide done Notes" title="Hide done Notes"><svg data-icon="eye-off"></svg></button></div>
+        <!-- The Crew log (#76): crew/live-ui.ts; the tabs: crew/panel-tabs.ts -->
+        <div id="crew-panel" role="tabpanel" aria-labelledby="crew-tab">
+          <p id="crew-empty">Each file your Agent saves gets a line here.</p>
+          <div id="crew-lines" role="log" aria-label="Crew log" tabindex="0"><ol id="crew-log"></ol></div>
+        </div>
+        <div id="notes-panel" role="tabpanel" aria-labelledby="notes-tab" hidden>
         <p id="notes-empty" hidden>No Notes yet. Pause on a Frame, press <b>N</b>, then click or drag on the picture, or drag on the Timeline for a span (<b>[</b> and <b>]</b> by keyboard). <b>P</b> draws on the picture.</p>
         <p id="notes-status" role="status"></p>
         <ol id="note-list" aria-label="Notes"></ol>
         <div id="notes-foot" hidden><button class="primary" id="copy-prompt" title="Copies a prompt for your Agent to fix the open Notes"><svg data-icon="copy-checkmark" class="ok"></svg><svg data-icon="copy" class="icon"></svg><span>Copy Prompt</span></button></div>
+        </div>
       </aside>
       <section class="window timeline" id="timeline" hidden>
         <div class="titlebar">

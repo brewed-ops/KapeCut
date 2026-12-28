@@ -6,7 +6,7 @@ Replaces the layout approved on 2026-11-22 and the grid, left column and header 
 Its numbers are at a 1440 x 900 screen, where its own 38 px strip at the foot leaves the window 862 px.
 
 The wide window is built (#68); every film uses it until #70 adds the tall one and the small windows. A panel that is
-not built yet takes no room: without Motion, Code (#71) has the height of the Stage; without the Crew log, Notes has the bottom row. Before a Project is
+not built yet takes no room: without Motion, Code (#71) has the height of the Stage. Before a Project is
 open the Stage is alone and says what to do first.
 
 The film's size picks the window by itself: 9:16 gets the tall one, 16:9 and 1:1 the wide one.
@@ -24,7 +24,7 @@ The film's size picks the window by itself: 9:16 gets the tall one, 16:9 and 1:1
 - **Timeline**, 252 px: a 32 px row with the time, transport and Replay build, then the ruler and the Lanes in this
   order: scenes, layout, type, camera, light, moves, sound. The ruler and playhead are the only scrubber.
   The Part Lanes (layout, type, camera, light) show once a Scene has Parts; the Parts button beside the zoom hides them.
-- **Crew log** and **Notes** are two tabs of one panel.
+- **Crew log** and **Notes** are two tabs of one panel (#76). It opens on Notes when the Project has some; N and P open Notes.
 - **Code** is read only. **Motion** shows the curve of the current Part. The prototype's Motion sliders are not built
   until hand editing exists.
 
@@ -82,6 +82,7 @@ Every area has its own folder in `src/renderer/` for its code and its styles, so
 | #71 Code (built) | `#code` in `main`; once it is not hidden, Notes drops to the bottom row. `wireCode` returns `line(n)`, where a line is in the window, and `reveal(n)` | `code/code-ui.ts`, `code/code.css` |
 | #72 Part Lanes | `#part-lanes` between the Scenes and the sound; a row with `data-lane` gets its name at the left | `timeline/part-lanes.ts`, `timeline/part-lanes.css` |
 | #75 Crew dock, cursors | `#crew-dock` in the header; `#crew-layer` over the window. `crew.send(id, place)` sends a cursor | `crew/crew-ui.ts`, `crew/motion.ts` (the physics, pure), `crew/draw.ts`, `crew/crew.css`; shots: `node scripts/shot-crew.mjs` |
+| #76 Crew live, Crew log | the `.notes` panel's tabs, `#crew-panel`. `steps.ts` (pure) says which save moves whom where; `live-ui.ts` finds the places and takes a Step from any source with `take(step)` | `crew/steps.ts`, `crew/live-ui.ts`, `crew/panel-tabs.ts`, `crew/crew.css`; shots: `node scripts/shot-live.mjs` |
 
 The empty state (no Project open) and the Scene error state are part of the layout too. Sizes and colours come from
 `tokens.css`; where the Lane and Crew colours may go is in [look.md](look.md#lane-and-crew-colours).

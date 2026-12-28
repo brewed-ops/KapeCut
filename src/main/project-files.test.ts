@@ -4,7 +4,7 @@ import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { copyIn, deleteScene, listFiles, moveScene, readDrop, writeAudio } from './project-files'
 import { MAX_LISTED } from '../renderer/files/kind'
-import { ownLanded, ownWrite } from './owned-writes'
+import { ownCopy, ownLanded, ownWrite } from './owned-writes'
 
 const temp = (name: string) => mkdtempSync(join(tmpdir(), `kapecut-${name}-`))
 const PROJECT = { name: 'P', size: { w: 200, h: 200 }, fps: 30, scenes: ['a.html'], extra: { kept: true } }
@@ -38,6 +38,17 @@ describe('copyIn', () => {
     writeFileSync(join(dir, 'img', 'logo.png'), 'x')
     expect(await copyIn(dir, join(dir, 'img', 'logo.png'))).toEqual({ name: 'img/logo.png', copied: false })
     expect(readdirSync(dir).sort()).toEqual(['img', 'project.json'])
+  })
+
+  it('a copy is known as the app\'s own, under the name it got; the file that had the name is not', async () => {
+    const dir = project()
+    const src = join(temp('src'), 'logo.png')
+    writeFileSync(src, 'new')
+    writeFileSync(join(dir, 'logo.png'), 'mine')
+    await copyIn(dir, src)
+    expect(ownCopy(join(dir, 'logo-2.png'))).toBe(true)
+    expect(ownCopy(join(dir, 'logo-2.png'))).toBe(true) // a long copy sends more than one event
+    expect(ownCopy(join(dir, 'logo.png'))).toBe(false)
   })
 
   it('a name taken by a folder gets a suffix too', async () => {

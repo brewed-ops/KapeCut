@@ -14,6 +14,15 @@ export const markLanded = (file: string) => void landed.add(resolve(file))
 /** True once for a file markLanded named, then forgotten. */
 export const ownLanded = (file: string) => landed.delete(resolve(file))
 
+// Files the app copied into the Project for the user. A long copy sends several events, so a name stays for a moment.
+const copied = new Set<string>()
+export const markCopied = (file: string) => void copied.add(resolve(file))
+/** The copy ended: its last event is still on its way. now: it never happened. */
+export const forgetCopied = (file: string, now = false) =>
+  now ? void copied.delete(resolve(file)) : void setTimeout(() => copied.delete(resolve(file)), 2000).unref()
+/** True for a file the app is copying in, or just did. */
+export const ownCopy = (file: string) => copied.has(resolve(file))
+
 /**
  * Temp file, then rename: a crash mid-write never leaves a half-written file where Claude reads it. Each write has its
  * own temp name, so two at once never rename each other's half. On Windows the rename fails while another process
