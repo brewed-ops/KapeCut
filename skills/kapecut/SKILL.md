@@ -21,7 +21,7 @@ Do this first, before any job here or in fix-notes.md, when the user's prompt na
 
 While you work, say what you did in the [activity log](#activity-log): the user watches it happen in KapeCut.
 
-Then, with no `project.json` in the folder, go on with the steps below, or with [Style from a reference](#style-from-a-reference) when the user asks for that. With one, the video exists: ask the user what to change, follow fix-notes.md for Notes and [Add Parts to an older Project](#add-parts-to-an-older-project) when asked for Parts, [Restyle a film](#restyle-a-film) when asked to redraw it in its new Style, [Style from a reference](#style-from-a-reference) when asked for one, and for anything else edit the Scenes and `project.json` as the steps below describe, ending with the still check (step 6) and the final check (step 7).
+Then, with no `project.json` in the folder, go on with the steps below, or with [Style from a reference](#style-from-a-reference) when the user asks for that. With one, the video exists: ask the user what to change, follow fix-notes.md for Notes and [Add Parts to an older Project](#add-parts-to-an-older-project) when asked for Parts, [Make an older film editable](#make-an-older-film-editable) when asked for Parts the user can edit, [Restyle a film](#restyle-a-film) when asked to redraw it in its new Style, [Style from a reference](#style-from-a-reference) when asked for one, and for anything else edit the Scenes and `project.json` as the steps below describe, ending with the still check (step 6) and the final check (step 7).
 
 ## Steps
 
@@ -146,7 +146,7 @@ The drawing gets each Part under its `id`, with its values as they are now, and:
 
 List 2 to 8 Parts, at most 200. KapeCut skips a Part it cannot read and still plays the Scene; the final check names it and says why.
 
-A Scene from before `kcParts` writes `window.PARTS` itself, a list of `{ lane, label, from, to, box: { x, y, w, h }, ease, color }` with the last three optional, that draws nothing. Leave such a Scene as it is unless the user asks, and keep its list true to its drawing.
+A Scene from before `kcParts` writes `window.PARTS` itself, a list of `{ lane, label, from, to, box: { x, y, w, h }, ease, color }` with the last three optional, that draws nothing. Leave such a Scene as it is unless the user asks (then see [Make an older film editable](#make-an-older-film-editable)), and keep its list true to its drawing.
 
 ### Hand edits
 
@@ -228,6 +228,39 @@ For Scenes from before `window.PARTS`. The film must look exactly as it did: you
 
 4. **Hand over.** Tell the user which Parts each Scene has now, that the stills match, and every Scene's final check result.
 
+## Make an older film editable
+
+For Scenes from before `kcParts`, with a `window.PARTS` they write themselves or with none. You rewrite how they get their values, so the user can edit their Parts by hand. The film stays the same film: every Frame the same picture, pixel by pixel.
+
+1. **Keep the old one.** Before any edit, copy the Project folder to `<temp dir>/original`, and run the check of step 5 once. A Scene that fails or differs now does so without you: tell the user, and leave it as it is.
+
+2. **Find the Parts.** Read each Scene the user named and the shared scripts it draws with. A Scene with a `window.PARTS` keeps every Part of it, with its `lane`, `label`, `from` and `to`; its box may move to where the thing is drawn. One without gets its Parts as [Parts](#parts) says. Give each an `id` that is not in `edits.json` for that Scene.
+
+3. **Rewrite the Scene** as [Parts](#parts) says: `kc-parts.js` beside it, one `kcParts` call in place of `window.PARTS` and `renderAt`, and in the drawing every word, time, place, size and colour of a Part taken from what it is handed. What is different for a film that has to stay as it is:
+   - **Keep its own curves.** `enter` and `leave` draw other curves than the film's. Feed the old function the Part's times instead: `tw(t, 0.3, 0.5)` becomes `tw(t, title.from, 0.5)`. To let the user change the easing too, give the `ease` closest to the old curve and keep the old curve for it: `const k = title.ease === 'calm' ? tw(t, title.from, 0.5) : title.enter(0.5)`.
+   - **Keep the sums.** Write a time as the old code did (`from: 0.25 + 0.22`), and work out a place in the drawing from `x, y, w, h` so that it comes to the old number. For a word at its left end on a baseline, `x` is the old x, and the baseline is `y` plus a part of `size` or `h`.
+   - **Keep the order.** What was drawn over something else still is.
+   - **A shape made of numbers** (a cup, an arrow): draw it in its own small coordinates, then `translate` to `x, y` and `scale` by `w` and `h` over its first size, which is 1 now.
+   - **Words**: give `text`, and the old `label` beside it when there was one. Words that wrapped by hand get `\n`; one line stays one line at its first width and breaks when it gets wider than `w`.
+   - **A shared script** the drawing sits in: give its functions the values as arguments, with what they had as the default, and raise its `?v=` in every Scene that loads it. Never change one in `style/`: copy the function you need into the Scene.
+   - Grain, a glow, anything nobody would pick up, stays plain code.
+
+   Copy or tidy nothing else, and fix nothing you notice on the way: tell the user.
+
+4. **Know when to stop.** Some values cannot be taken apart without another picture: words that are part of an image or a video, a colour out of a 3D light or a gradient of many, one move that carries several Parts. Leave that value out of the list, so the user gets no control that does nothing, and write down the Part, the value and why. A Part with only its times is still a Part. A Scene that cannot be rewritten at all goes back to the original, whole.
+
+5. **Prove it.** Run the [final check](#final-check) against the copy:
+
+   ```sh
+   node <this skill folder>/check-scenes.mjs <project folder> <temp dir>/after --same-as=<temp dir>/original
+   ```
+
+   It draws every Frame of both films and compares all their pixels, so one pixel off fails, with the Scene times where it is. It also compares `window.TOTAL`, `window.EVENTS` and the times of the Parts there were, and changes each value of each Part to see whether the picture follows. While you work on one Scene, add `--only=<scene file>`; a 3D Scene takes a minute or more, so give the command time. Look at the stills too, but do not compare their files: they are drawn with the graphics card, which can give one Scene a colour level apart from run to run. This comparison draws without it. A `warning:` that a value changes nothing means the drawing does not read it: use it, or leave it out of the list. Done when a run without `--only` passes every Scene and no such warning is left that you cannot explain.
+
+6. **Leave the rest.** `diff -rq <temp dir>/original <project folder>` names only the Scenes, `kc-parts.js`, shared scripts only the Scenes load, and `.kapecut` (Windows: `fc /b`). `project.json`, `edits.json`, `notes.json`, `notes/`, the sound files and `style/` are byte for byte what they were.
+
+7. **Hand over.** Tell the user, in plain words: how many Parts they can edit now, out of how many; that the picture is the same in every Frame, with the number of Frames compared; then, by Scene and Part, what cannot be changed and why. When everything can, say so.
+
 ## Restyle a film
 
 The user changed the Style of a film that has its Scenes. You redraw every Scene in the new look; what the film says and when stays as it is.
@@ -279,10 +312,11 @@ chrome --headless --disable-gpu --hide-scrollbars --allow-file-access-from-files
 A still hides JavaScript errors: a Scene that throws draws a blank canvas, and a headless `--screenshot` prints no message. KapeCut shows the same Scene as SCENE ERROR. So run the checker in this skill's folder, which loads each Scene of `project.json` by itself, as KapeCut does:
 
 ```sh
-node <this skill folder>/check-scenes.mjs <project folder> [<stills folder>] [--at=<t>,<t>...]
+node <this skill folder>/check-scenes.mjs <project folder> [<stills folder>] [--at=<t>,<t>...] [--same-as=<original folder>] [--only=<scene file>]
 ```
 
 - It prints `PASS` or `FAIL` per Scene, with each error under a failing one: a page error, a console error, a `window.ready` that rejects or hangs past 15 s, a broken Scene contract, a bad Part (named, with the reason; with `kcParts` also one without an `id` or with one that is taken), a missing `kc-parts.js`, a `renderAt` that throws or never returns, a Scene or Audio file that is missing or outside the Project folder. It exits 1 when any Scene fails. Done when every Scene passes and it exits 0.
 - It needs Playwright (`npm install playwright` in the Project folder, or `npm install -g playwright`) and drives your Chrome or Edge, so no browser download. It writes a start, middle and end still of each Scene (`scene-1-start.png`, ...), and one at each `--at=` Scene time (`--at=1.2,2.4` writes `scene-1-t1.2.png`, ...), to the stills folder, a folder outside the Project, or a new temp folder when you leave it out (the checker prints which); look at them as in the still check.
+- With `--same-as=`, a copy of the Project from before your edits, a Scene also fails when any of its Frames is another picture, or its length, beats or Part times changed ([Make an older film editable](#make-an-older-film-editable)). It needs Playwright. `--only=` looks at one Scene of the film.
 - Without Playwright it says how to install it and runs the still check with logging instead: it fails a Scene on an `Uncaught` error at `t=0` or a "window.ready failed", and catches less: a `window.ready` that hangs or a bad Part still passes, and a Scene that draws a video fails until Playwright is installed. Install Playwright and run it again when you can.
 - With Playwright, a Scene that draws a video (`kcVideo`) passes: the checker loads `kc-video-stand-in.js` from this skill's folder in place of KapeCut's helper.

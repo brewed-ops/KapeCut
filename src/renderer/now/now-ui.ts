@@ -1,4 +1,5 @@
 import { $ } from '../dom'
+import { runCommand } from '../menus/commands'
 import { EASES } from '../viewer/ease'
 import { currentPart, fullColour, lightColours, partsOn, type FilmPart, type PartEase } from '../viewer/parts'
 import { frameAt } from '../viewer/project-time'
@@ -55,7 +56,8 @@ const curveOf = (ease: PartEase) =>
   Array.from({ length: 101 }, (_, i) => pointOn(ease, i / 100)).map(({ x, y }, i) => `${i ? 'L' : 'M'}${x.toFixed(2)} ${y.toFixed(2)}`).join('')
 
 function motion(): Panel {
-  const [panel, ease, curve, dot, none, about, time] = ['motion', 'motion-ease', 'motion-curve', 'motion-dot', 'motion-none', 'motion-about', 'motion-time'].map($)
+  const [panel, ease, curve, dot, none, about, time, locked] = ['motion', 'motion-ease', 'motion-curve', 'motion-dot', 'motion-none', 'motion-about', 'motion-time', 'motion-locked'].map($)
+  $('motion-editable').onclick = () => runCommand('editable-prompt')
   const [rest, line] = ['motion-rest', 'motion-line'].map((id) => Object.assign(document.createElementNS('http://www.w3.org/2000/svg', 'path'), { id }))
   rest.setAttribute('d', `M0 ${REST}H100`)
   curve.querySelector('svg')!.append(rest, line)
@@ -68,6 +70,7 @@ function motion(): Panel {
         shown = part
         ease.hidden = curve.hidden = !part?.ease
         none.hidden = !!part?.ease
+        locked.hidden = !part || !!part.id
         none.textContent = part ? 'This Part gives no easing.' : 'No Part is on now.'
         ease.textContent = part?.ease ?? ''
         if (part?.ease) line.setAttribute('d', curveOf(part.ease))

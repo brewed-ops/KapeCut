@@ -25,6 +25,8 @@
 #motion-about { flex: none; display: flex; gap: 10px; min-height: 28px; align-items: center; padding: 0 9px; }
 #motion-about b, #part-list b { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; color: var(--text); font: 500 12px/var(--lead-label) var(--sans); white-space: nowrap; }
 #motion-time, #part-list span { flex: none; color: var(--dim); font: 500 11px/var(--lead-label) var(--mono); font-variant-numeric: tabular-nums; }
+#motion-locked { flex: none; display: flex; gap: 10px; align-items: center; margin: 0 9px 8px; color: var(--muted); font-size: 12px; line-height: var(--lead-dense); }
+#motion-locked > span { flex: 1; min-width: 0; }
 .tall :is(#motion-curve, #motion-none) { flex: 0 0 104px; }
 
 /* Light: the film's own colours, at the foot of the Library column or under Motion. */

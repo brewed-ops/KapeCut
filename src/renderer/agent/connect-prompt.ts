@@ -1,4 +1,4 @@
-// The prompts KapeCut copies for the Agent: the Connect prompt, the Fix prompts, the Parts prompt, the Restyle prompt, the Style prompt and the Reference prompt (GLOSSARY).
+// The prompts KapeCut copies for the Agent: the Connect prompt, the Fix prompts, the Parts prompt, the Editable Parts prompt, the Restyle prompt, the Style prompt and the Reference prompt (GLOSSARY).
 import { REFERENCE, type Reference } from '../style/reference'
 import type { Style } from '../style/template'
 import { HANDSHAKE } from './status'
@@ -75,6 +75,17 @@ export const partsPrompt = ({ project, session, skill, scenes }: { project: stri
 ${checkFirst(project, session)}
 These Scenes have no Parts: ${scenes.map(visible).join(', ')}. Add window.PARTS to each and change nothing else: the drawing and the timing stay exactly as they are.
 Take stills of each Scene before your first edit and again after, at the same Scene times, and compare them: every pair must be the same picture. End with the final check.`
+
+/**
+ * The Editable Parts prompt (GLOSSARY): what Scene > Copy Editable Parts prompt and the Motion panel copy while some Scene has a
+ * Part nobody can edit, or none. It covers Scenes without Parts itself, so the user never needs the Parts prompt first.
+ */
+export const editablePrompt = ({ project, session, skill, scenes }: { project: string; session: string; skill: string; scenes: string[] }) =>
+  `${readFirst(skill)}, then follow "Make an older film editable" in them.
+${checkFirst(project, session)}
+I want to edit the Parts of these Scenes by hand: ${scenes.map(visible).join(', ')}. Rewrite them so that each Part takes its values from kcParts. A Scene that lists no Parts yet gets them in the same go.
+The film must stay as it is: every Frame the same picture, and the same words, times, window.TOTAL and window.EVENTS. Leave project.json, edits.json, notes.json, the notes folder, the sound files and the style folder as they are.
+Prove it with the final check and --same-as, against a copy you made before your first edit. Then tell me how many Parts I can edit now and, by Part, what could not be made editable and why.`
 
 /**
  * The Restyle prompt (GLOSSARY): what the Templates tab and Scene > Copy Restyle prompt copy for a film with a Style. KapeCut
