@@ -13,5 +13,5 @@
 #part-lanes [data-lane='type'] { --lane: var(--crew-type); }
 #part-lanes [data-lane='camera'] { --lane: var(--crew-camera); }
 #part-lanes [data-lane='light'] { --lane: var(--crew-light); }
-.zoom #part-lanes-toggle { width: auto; padding: 0 var(--control-pad-x-small); font: 500 var(--control-font)/var(--lead-label) var(--sans); }
-.zoom #part-lanes-toggle[aria-pressed='true'] { border-color: var(--accent); color: var(--accent); }
+.zoom :is(#part-lanes-toggle, #snap) { width: auto; padding: 0 var(--control-pad-x-small); font: 500 var(--control-font)/var(--lead-label) var(--sans); }
+.zoom :is(#part-lanes-toggle, #snap)[aria-pressed='true'] { border-color: var(--accent); color: var(--accent); }

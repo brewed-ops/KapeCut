@@ -1,6 +1,6 @@
 # 0004 The app writes only project.json's `audio` list (and moves and deletes Scenes); drops copy files in
 
-**project.json stays Claude's file, with four exceptions.** The Timeline adds, moves and removes Audio files, and those edits are `audio` in project.json. The page sends main the list as it had it and as it wants it, never the file. Main reads project.json as it is on disk, refuses to write over one that is broken now, writes only what differs between the two (so a save the page has not read yet is kept, and the edit is refused when that save changed the very same value), runs the merged file through `parseProject`, checks every Audio file stays inside the Project after following links (`staysUnder`), and writes it with a temp file and rename (`writeOwned`, as for notes.json). Every other key stays as Claude wrote it; the file is re-indented. Writes run one after another.
+**project.json stays Claude's file, with five exceptions.** The Timeline adds, moves and removes Audio files, and those edits are `audio` in project.json. The page sends main the list as it had it and as it wants it, never the file. Main reads project.json as it is on disk, refuses to write over one that is broken now, writes only what differs between the two (so a save the page has not read yet is kept, and the edit is refused when that save changed the very same value), runs the merged file through `parseProject`, checks every Audio file stays inside the Project after following links (`staysUnder`), and writes it with a temp file and rename (`writeOwned`, as for notes.json). Every other key stays as Claude wrote it; the file is re-indented. Writes run one after another.
 
 **A second exception: deleting a Scene (#17).** The page sends main a Scene's index and file name, never a path. Main
 checks project.json still lists that file at that index, refuses the last Scene of a Project (and a delete while an
@@ -19,6 +19,10 @@ meanwhile is never shuffled by a stale page, while an edit that moved neither is
 `scenes` is written the same way as `audio`. No Note is written: a Note finds its Scene by file name (ADR 0003).
 
 **A fourth exception: where the video will be posted (#88).** `platforms`, written the same way as `audio` (ADR 0012).
+
+**A fifth exception: the user's markers (#95).** `markers`, a list of `{ id, time, name }` written the same way as `audio`. The
+app gives each one it makes an `id`, so an edit finds it after the Agent renamed it; one the Agent writes may have none. A
+film without markers has no such key, and nothing the app does adds it but the first marker.
 
 **Every edit can be undone (#91).** Main keeps one list of steps for the open Project (`src/main/undo-list.ts`), beside
 the writes, so it outlives a page reload, runs in step with writes still on their way and ends when a Project opens. A

@@ -58,6 +58,8 @@ export function wirePartLanes(fps: number, { goTo, changed }: { goTo(part: FilmP
       ;[parts, beats] = [next, hits]
       show()
     },
+    /** Whether they show, so a drag may catch on them. */
+    shown: () => open,
     /** The Timeline is laid out: Project time t is t * px from the track's left. */
     layout(px: number) {
       if (stale) draw()

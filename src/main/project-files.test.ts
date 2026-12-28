@@ -355,6 +355,7 @@ describe('takeStep', () => {
     'Remove sound': (dir) => writeAudio(dir, []),
     'Move Scene': (dir) => moveScene(dir, at(0, 'a.html'), at(2, 'c.html')),
     'Change platforms': (dir) => writePlatforms(dir, ['tiktok']),
+    'Add marker': (dir) => saveEdit(dir, { name: 'Add marker', from: {}, to: { markers: [{ id: 'm1', time: 1 }] } }),
   }
 
   it.each(Object.entries(EDITS))('%s: undo gives the file back what it held, redo what the edit made', async (_name, edit) => {
@@ -398,6 +399,21 @@ describe('takeStep', () => {
     expect(await takeStep(dir, 'undo')).toEqual({ name: 'Change platforms', kept: 'none' })
     const { platforms: _, ...rest } = now
     expect(read(dir)).toEqual(rest)
+  })
+
+  it('a marker the user moved keeps the name the Agent gave it meanwhile, and what else the Agent wrote in it', async () => {
+    const dir = project({ ...START, markers: [{ id: 'm1', time: 1, why: 'chorus' }, { time: 3, name: 'end' }] })
+    openUndoList(dir)
+    const move = (from: number, to: number) => saveEdit(dir, { name: 'Move marker', from: { markers: [{ id: 'm1', time: from }, { time: 3, name: 'end' }] }, to: { markers: [{ id: 'm1', time: to }, { time: 3, name: 'end' }] } })
+    await move(1, 2)
+    const moved = { ...read(dir), markers: [{ id: 'm1', time: 2, why: 'chorus' }, { time: 3, name: 'end' }] }
+    expect(read(dir)).toEqual(moved)
+    writeFileSync(join(dir, 'project.json'), JSON.stringify({ ...moved, markers: [{ ...moved.markers[0], name: 'drop' }, moved.markers[1]] }))
+    expect(await move(2, 2.5)).toBe(true) // the name: read it again
+    expect(read(dir).markers[0]).toEqual({ id: 'm1', time: 2.5, why: 'chorus', name: 'drop' })
+    await takeStep(dir, 'undo')
+    expect(await takeStep(dir, 'undo')).toEqual({ name: 'Move marker', kept: 'none' })
+    expect(read(dir).markers[0]).toEqual({ id: 'm1', time: 1, why: 'chorus', name: 'drop' })
   })
 
   it('a volume the list left out is filled in by the first edit and is no part of it', async () => {

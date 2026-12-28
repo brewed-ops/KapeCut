@@ -1,0 +1,18 @@
+/* The markers (#95): a row over the Notes, there while the film has one. Cream, as amber on the Timeline is a Note's. The rows
+   move closer then, so every Lane still fits (docs/design/editor-layout.md). */
+.marker-lane { flex: none; position: relative; height: 13px; }
+.tl-track:has(> .marker-lane[data-lane]) { gap: 2px; }
+/* Its left edge is the moment. Sized to the row, not a control size. */
+.marker-lane button { position: absolute; top: 0; height: 13px; margin-left: -1px; display: flex; align-items: center; gap: 4px; padding: 0 5px 0 0; border: 0; border-left: 2px solid var(--text); border-radius: 0 4px 4px 0; background: var(--panel-2); color: var(--text); font: 600 10px/var(--lead-label) var(--sans); cursor: grab; touch-action: none; }
+.marker-lane button::before { content: ''; flex: none; width: 8px; height: 8px; background: var(--text); clip-path: polygon(0 0, 100% 50%, 0 100%); }
+.marker-lane button span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.marker-lane button:has(span:empty) { gap: 0; padding: 0; background: none; }
+.marker-lane .back { transform: translateX(-100%); /* not translate: a drag sets that */ margin-left: 1px; flex-direction: row-reverse; padding: 0 0 0 5px; border-left: 0; border-right: 2px solid var(--text); border-radius: 4px 0 0 4px; }
+.marker-lane .back::before { clip-path: polygon(100% 0, 0 50%, 100% 100%); }
+.marker-lane button:active:not(:disabled) { scale: none; }
+.marker-lane button:focus-visible { outline: 1.5px solid var(--accent); outline-offset: 1px; z-index: 1; }
+
+#marker-pop { position: fixed; inset: auto; margin: 0; width: 230px; color: var(--text); background: linear-gradient(var(--panel-2) 0 0), var(--bg); } /* solid where a theme's panels are not: the Lanes are under it */
+#marker-pop:not(:popover-open) { display: none; }
+#marker-pop input { width: 100%; height: var(--control-h); padding: 0 var(--control-pad-x-small); border: 1.5px solid var(--accent); border-radius: 8px; background: var(--panel-2); color: var(--text); font: 500 13px/var(--lead-label) var(--sans); }
+#marker-pop input:focus-visible { outline: none; }

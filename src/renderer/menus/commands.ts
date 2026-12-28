@@ -51,6 +51,10 @@ const LIST = [
       { id: 'pen', label: 'Pencil Note', keys: ['P'] },
       { id: 'hide-done', label: 'Hide done Notes' },
       { id: 'fix-prompt', label: 'Copy Fix prompt' },
+      '-',
+      { id: 'marker', label: 'Add marker', keys: ['Shift+M'] },
+      { id: 'go-to-marker', label: 'Go to marker' },
+      { id: 'snapping', label: 'Snapping', keys: ['Shift+N'] },
     ],
   },
   {

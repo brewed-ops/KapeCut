@@ -5,8 +5,8 @@ import { writeAtomic } from './owned-writes'
 
 export type Theme = 'dark' | 'light' | 'coffee' | 'glass' | 'system'
 /** The app-wide Settings, from settings.json in app data: `{ version: 2, idleMinutes, theme, guideSeen }`,
- *  and cursorsOff once live cursors are turned off (#76). */
-export type Settings = { idleMinutes: number; theme: Theme; guideSeen: boolean; cursorsOff?: true }
+ *  cursorsOff once live cursors are turned off (#76), and snappingOff once snapping is (#95). */
+export type Settings = { idleMinutes: number; theme: Theme; guideSeen: boolean; cursorsOff?: true; snappingOff?: true }
 
 /** --bg of each palette in tokens.css (settings.test.ts holds them equal): the window paints it before CSS loads. */
 export const BACKGROUND = { dark: '#12100e', light: '#eef1f6', coffee: '#f4efe6', glass: '#0d0b0a' }
@@ -33,7 +33,7 @@ export function readSettings(file: string): Settings {
     const s = JSON.parse(readFileSync(file, 'utf8'))
     if (s?.version !== 1 && s?.version !== 2) return defaults
     const theme = s.version === 1 ? RENAMED.get(s.theme) : s.theme
-    return { idleMinutes: validIdle(s.idleMinutes) ? s.idleMinutes : defaults.idleMinutes, theme: validTheme(theme) ? theme : defaults.theme, guideSeen: s.guideSeen === true, ...(s.cursorsOff === true && { cursorsOff: true }) }
+    return { idleMinutes: validIdle(s.idleMinutes) ? s.idleMinutes : defaults.idleMinutes, theme: validTheme(theme) ? theme : defaults.theme, guideSeen: s.guideSeen === true, ...(s.cursorsOff === true && { cursorsOff: true }), ...(s.snappingOff === true && { snappingOff: true }) }
   } catch {
     return defaults // first launch, or an unreadable file
   }
@@ -53,6 +53,11 @@ export function withTheme(settings: Settings, t: unknown): Settings {
 export function withLiveCursors({ cursorsOff: _was, ...settings }: Settings, on: unknown): Settings {
   if (typeof on !== 'boolean') throw new Error('Live cursors are on or off')
   return on ? settings : { ...settings, cursorsOff: true }
+}
+
+export function withSnapping({ snappingOff: _was, ...settings }: Settings, on: unknown): Settings {
+  if (typeof on !== 'boolean') throw new Error('Snapping is on or off')
+  return on ? settings : { ...settings, snappingOff: true }
 }
 
 let last: Promise<unknown> = Promise.resolve()

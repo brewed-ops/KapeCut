@@ -3,8 +3,10 @@ import { readPlatforms, type PlatformId } from '../zone/zone'
 export type Size = { w: number; h: number }
 /** An Audio file: `file` inside the Project folder, played from `start` (Project time) at `volume` 0..1. */
 export type Audio = { file: string; start: number; volume: number }
-/** platforms: where it will be posted; left out until someone picked, in KapeCut or with the Agent. */
-export type Project = { name?: string; size: Size; fps: 30 | 60; scenes: string[]; audio: Audio[]; platforms?: PlatformId[] }
+/** A moment the user marked: `time` is Project time. id: what an edit finds it by; one the Agent wrote may have none. */
+export type Marker = { id?: string; time: number; name?: string }
+/** platforms: where it will be posted; left out until someone picked, in KapeCut or with the Agent. markers: left out until there is one. */
+export type Project = { name?: string; size: Size; fps: 30 | 60; scenes: string[]; audio: Audio[]; platforms?: PlatformId[]; markers?: Marker[] }
 
 /** Why the last Scene of a Project stays: main's refusal and its trash's tooltip (#17). */
 export const LAST_SCENE = 'The last Scene of a Project cannot be deleted'
@@ -22,7 +24,7 @@ const isNumber = (n: unknown): n is number => typeof n === 'number' && Number.is
 
 /** Validates a parsed project.json. Throws with a message fit to show the user. */
 export function parseProject(json: any): Project {
-  const { name, size, fps = 30, scenes, audio = [], platforms } = json ?? {}
+  const { name, size, fps = 30, scenes, audio = [], platforms, markers } = json ?? {}
   if (name !== undefined && (typeof name !== 'string' || !name.trim())) throw new Error('project.json: "name" must be non-empty text')
   if (!even(size?.w) || !even(size?.h)) throw new Error('project.json: size {w, h} must be positive even numbers')
   if (fps !== 30 && fps !== 60) throw new Error(`project.json: fps must be 30 or 60, got ${fps}`)
@@ -30,7 +32,17 @@ export function parseProject(json: any): Project {
   const bad = scenes.find(outside)
   if (bad) throw new Error(`project.json: Scene "${bad}" must be a file inside the Project folder`)
   if (!Array.isArray(audio)) throw new Error('project.json: "audio" must be a list of {file, start, volume}')
-  return { name, size: { w: size.w, h: size.h }, fps, scenes, audio: audio.map(parseAudio), platforms: platforms === undefined ? undefined : readPlatforms(platforms) }
+  if (markers !== undefined && !Array.isArray(markers)) throw new Error('project.json: "markers" must be a list of {time, name}')
+  return { name, size: { w: size.w, h: size.h }, fps, scenes, audio: audio.map(parseAudio), platforms: platforms === undefined ? undefined : readPlatforms(platforms), markers: markers?.map(parseMarker) }
+}
+
+function parseMarker(m: any, i: number): Marker {
+  const key = `project.json: markers[${i}]`
+  if (typeof m !== 'object' || !m) throw new Error(`${key} must be {time, name}`)
+  const { id, time, name } = m
+  if (!isNumber(time) || time < 0) throw new Error(`${key}.time must be seconds of Project time, 0 or more`)
+  for (const [k, v] of Object.entries({ id, name })) if (v !== undefined && (typeof v !== 'string' || !v.trim())) throw new Error(`${key}.${k} must be non-empty text`)
+  return { ...(id !== undefined && { id }), time, ...(name !== undefined && { name }) }
 }
 
 function parseAudio(a: any, i: number): Audio {

@@ -50,6 +50,24 @@ describe('parseProject', () => {
     expect(() => parseProject({ ...film, platforms: ['myspace'] })).toThrow(/"platforms" must be a list of tiktok/)
   })
 
+  it('reads optional markers in the order they are listed, without filling anything in; an older Project has none', () => {
+    const film = { size: { w: 1080, h: 1920 }, scenes: ['a.html'] }
+    const markers = [{ id: 'm2', time: 4.5, name: 'drop' }, { time: 0 }]
+    expect(parseProject({ ...film, markers }).markers).toEqual(markers)
+    expect(parseProject({ ...film, markers: [] }).markers).toEqual([])
+    expect(parseProject(film).markers).toBeUndefined()
+    const bad: [unknown, RegExp][] = [
+      [null, /"markers" must be a list of/],
+      [{ time: 1 }, /"markers" must be a list of/],
+      [[3], /markers\[0\] must be/],
+      [[{ time: 1 }, { name: 'drop' }], /markers\[1\]\.time/],
+      [[{ time: -1 }], /markers\[0\]\.time/],
+      [[{ time: 1, name: '' }], /markers\[0\]\.name/],
+      [[{ time: 1, id: 7 }], /markers\[0\]\.id/],
+    ]
+    for (const [markers, msg] of bad) expect(() => parseProject({ ...film, markers }), JSON.stringify(markers)).toThrow(msg)
+  })
+
   it('rejects a Project with no Scenes', () => {
     expect(() => parseProject({ size: { w: 1080, h: 1920 }, scenes: [] })).toThrow(/Scene/)
   })

@@ -11,7 +11,7 @@ import type { ListedTemplate, Style } from './style/template'
 import type { Audio, Project } from './viewer/project'
 
 /** The keys of project.json the page may change by itself (EDITABLE in src/main/project-files.ts). */
-export type Editable = { audio?: Project['audio']; platforms?: Project['platforms'] }
+export type Editable = { audio?: Project['audio']; platforms?: Project['platforms']; markers?: Project['markers'] }
 
 /** What main offers the app page (src/preload/index.ts). */
 export type Bridge = {
@@ -123,6 +123,8 @@ export type Bridge = {
     setTheme(t: Theme): Promise<Theme>
     /** Whether the Crew's cursors fly for what the Agent saves (#76). */
     setLiveCursors(on: boolean): Promise<boolean>
+    /** Whether a drag on the Timeline catches on what is near (#95). */
+    setSnapping(on: boolean): Promise<boolean>
     /** Keeps the Guide seen, so it never opens by itself again (#27). */
     markGuideSeen(): Promise<boolean>
   }
