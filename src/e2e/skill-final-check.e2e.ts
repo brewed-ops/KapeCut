@@ -102,6 +102,25 @@ test('a type Part under what a chosen platform covers is a warning, never a fail
   expect(bad.code).toBe(2)
 })
 
+test('a Scene of several Strips is checked once, with stills of what each shows; one it got too short for is a warning (ADR 0013)', () => {
+  test.setTimeout(300_000)
+  const dir = project({ 'cut.html': scene('window.TOTAL = 2; window.renderAt = () => {}') })
+  const set = (scenes: unknown[]) => writeFileSync(join(dir, 'project.json'), JSON.stringify({ size: { w: 1080, h: 1920 }, fps: 30, scenes }))
+  const stills = mkdtempSync(join(tmpdir(), 'kapecut-stills-'))
+  const check = () => run(resolve('skills/kapecut/check-scenes.mjs'), dir, process.cwd(), [stills])
+  set(['hello.html', { file: 'cut.html', to: 1, speed: 2 }, { file: 'cut.html', from: 2.5 }, { file: 'cut.html', off: true }])
+  const { code, out } = check()
+  expect(out.match(/PASS/g)).toHaveLength(2)
+  expect(out).toMatch(/PASS cut\.html\r?\n {2}warning: its Strip, number 3 in the film: It should start at 2\.50s, but cut\.html is only 2\.00s long now, so it shows one Frame\r?\n/)
+  expect(out).toContain('All 2 Scenes pass')
+  expect(code).toBe(0)
+  expect(['scene-1-start', 'scene-2-middle', 'strip-2-start', 'strip-2-end', 'strip-3-middle', 'strip-1-start', 'strip-4-start'].map((f) => existsSync(join(stills, `${f}.png`)))).toEqual([true, true, true, true, true, false, false])
+  set(['hello.html', { file: 'cut.html', speed: 9 }])
+  const bad = check()
+  expect(bad.out).toContain('Scene 2 (cut.html): "speed" must be from 0.25 to 4')
+  expect(bad.code).toBe(2)
+})
+
 test('without Playwright the checker says how to install it and runs the still check', () => {
   test.setTimeout(300_000) // up to 30 s a Scene in the fallback
   // A copy of the skill outside the repo, run from outside it: no node_modules resolves Playwright.

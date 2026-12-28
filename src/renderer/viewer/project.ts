@@ -1,10 +1,13 @@
 import { readPlatforms, type PlatformId } from '../zone/zone'
+import { fileOf, readStrip, type SceneEntry } from './strips'
+
+export type { SceneEntry } from './strips'
 
 export type Size = { w: number; h: number }
 /** An Audio file: `file` inside the Project folder, played from `start` (Project time) at `volume` 0..1. */
 export type Audio = { file: string; start: number; volume: number }
-/** platforms: where it will be posted; left out until someone picked, in KapeCut or with the Agent. */
-export type Project = { name?: string; size: Size; fps: 30 | 60; scenes: string[]; audio: Audio[]; platforms?: PlatformId[] }
+/** scenes: the Strips in play order, as project.json has them (ADR 0013). platforms: where it will be posted; left out until someone picked, in KapeCut or with the Agent. */
+export type Project = { name?: string; size: Size; fps: 30 | 60; scenes: SceneEntry[]; audio: Audio[]; platforms?: PlatformId[] }
 
 /** Why the last Scene of a Project stays: main's refusal and its trash's tooltip (#17). */
 export const LAST_SCENE = 'The last Scene of a Project cannot be deleted'
@@ -26,8 +29,9 @@ export function parseProject(json: any): Project {
   if (name !== undefined && (typeof name !== 'string' || !name.trim())) throw new Error('project.json: "name" must be non-empty text')
   if (!even(size?.w) || !even(size?.h)) throw new Error('project.json: size {w, h} must be positive even numbers')
   if (fps !== 30 && fps !== 60) throw new Error(`project.json: fps must be 30 or 60, got ${fps}`)
-  if (!Array.isArray(scenes) || !scenes.length || !scenes.every((s) => typeof s === 'string' && s)) throw new Error('project.json: "scenes" must list at least one Scene file name')
-  const bad = scenes.find(outside)
+  if (!Array.isArray(scenes) || !scenes.length) throw new Error('project.json: "scenes" must list at least one Scene file name')
+  scenes.forEach(readStrip)
+  const bad = scenes.map(fileOf).find(outside)
   if (bad) throw new Error(`project.json: Scene "${bad}" must be a file inside the Project folder`)
   if (!Array.isArray(audio)) throw new Error('project.json: "audio" must be a list of {file, start, volume}')
   return { name, size: { w: size.w, h: size.h }, fps, scenes, audio: audio.map(parseAudio), platforms: platforms === undefined ? undefined : readPlatforms(platforms) }

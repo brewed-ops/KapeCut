@@ -2,7 +2,7 @@ import { kapecut } from '../bridge'
 import { $, errorText, HOLD } from '../dom'
 import { icon } from '../icons'
 import { menusChanged, provide } from '../menus/commands'
-import type { Size } from '../viewer/project'
+import type { SceneEntry, Size } from '../viewer/project'
 import { frameAt } from '../viewer/project-time'
 import type { SceneLayout } from '../viewer/scene-layout'
 import { addNote, deleteNote, editNote, mergeNotes, notesOnScene, parseNotes, readNotes, spanAt, spanOf, type Box, type Note, type NotesFile, type Point, type Range } from './notes'
@@ -142,7 +142,7 @@ export function wireNotes(o: Options) {
   }
   // Where a Note's number and popover sit on the Frame. A span has no spot on the Frame: the middle.
   const anchor = (m: Mark) => m.point ?? m.box ?? m.stroke?.[0] ?? { x: w / 2, y: h / 2 }
-  const onFrame = (n: Note) => !n.range && frameAt(timeOf(n), o.fps) === o.frame()
+  const onFrame = (n: Note) => !n.range && o.layout().noteOn(n, o.frame())
   const inSpan = ({ start, end }: Range) => frameAt(start, o.fps) <= o.frame() && o.frame() < frameAt(end, o.fps)
   /** The Notes the list, the Frame and the Timeline show: all, or the open ones with Hide done on. */
   const shown = () => file.notes.filter((n) => !(hideDone && n.done))
@@ -534,10 +534,10 @@ export function wireNotes(o: Options) {
         .filter((m) => Number.isFinite(m.start)),
       ...(span ? [{ n: file.next, done: false, ...span, draft: true }] : []),
     ],
-    /** The Notes that go when Scene `index` of `order` is deleted. */
-    onScene: (index: number, order: string[]) => notesOnScene(file.notes, index, order),
-    /** Scene `index` of `order` was deleted: its Notes go too, then their pictures. */
-    dropScene(index: number, order: string[]) {
+    /** The Notes that go when entry `index` of project.json's `order` is deleted. */
+    onScene: (index: number, order: SceneEntry[]) => notesOnScene(file.notes, index, order),
+    /** Entry `index` of `order` was deleted: its Notes go too, then their pictures. */
+    dropScene(index: number, order: SceneEntry[]) {
       let gone: Note[] = []
       return save((f) => {
         gone = notesOnScene(f.notes, index, order)

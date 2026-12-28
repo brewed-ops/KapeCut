@@ -1,8 +1,12 @@
 import { describe, expect, it } from 'vitest'
-import { currentPart, filmParts, lightColours, partsOn, readParts, type Part } from './parts'
+import { currentPart, filmParts as place, lightColours, partsOn, readParts, type Part } from './parts'
+import { sceneLayout, type SceneState } from './scene-layout'
 
 const scene = { total: 3, size: { w: 1920, h: 1080 } }
 const headline = { lane: 'type', label: 'Press one key', from: 0.32, to: 1.22 }
+/** The Parts of Scenes that follow each other, each playing as it is unless `strip` says more. */
+const filmParts = (scenes: { file: string; start: number; end: number; parts: Part[]; strip?: Partial<SceneState> }[], fps: number) =>
+  place(sceneLayout(scenes.map((s, i) => ({ total: s.end - s.start, ...s.strip, file: `${i}` })), fps), (file) => scenes[+file].parts, fps)
 const read = (...list: unknown[]) => readParts(list, scene)
 
 describe('readParts', () => {
@@ -101,6 +105,16 @@ describe('filmParts', () => {
     expect(frames(part(0, 3))).toEqual([30, 120])
     expect(frames(part(0.51, 0.52))).toEqual([45, 46]) // between two Frames
     expect(frames(part(2.99, 3))).toEqual([119, 120]) // after the Scene's last Frame starts
+  })
+
+  it('shows what a Strip shows of each Part, at its speed, and says which ones start in it', () => {
+    const strip = (more: Partial<SceneState>) => [at([], 0, 1), { ...at([part(0, 1, 'early'), part(0.5, 2.5, 'long'), part(2.2, 3, 'late')], 1, 4), strip: more }]
+    const list = (more: Partial<SceneState>) => filmParts(strip(more), 30).map((p) => [p.label, p.start, p.end, p.firstFrame, p.endFrame, p.begins])
+    expect(list({ from: 1, to: 2.4, speed: 2 })).toEqual([['long', 1, 1.7, 30, 51, false], ['late', expect.closeTo(1.6, 9), 1.7, 48, 51, true]])
+    expect(list({ hold: 0.7, length: 2 })).toEqual([['early', 1, 3, 30, 90, false], ['long', 1, 3, 30, 90, false]])
+    expect(list({ off: true })).toEqual([])
+    // from, to stay the Scene's own times, whatever the Strip shows
+    expect(filmParts(strip({ from: 1 }), 30)[0]).toMatchObject({ label: 'long', from: 0.5, to: 2.5 })
   })
 })
 

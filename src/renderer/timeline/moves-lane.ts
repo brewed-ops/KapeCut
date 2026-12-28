@@ -21,7 +21,7 @@ export function wireMovesLane() {
         el.style.top = `calc(4px + (100% - 8px) * ${ROWS.indexOf(kind) / (ROWS.length - 1)})` // 4 px: half of one that stands out
         return { time, el, now: false }
       }
-      dots = [...film.map((p) => dot(p.lane, p.label, p.start)), ...beats.map((b) => dot('sound', b.name, b.time))]
+      dots = [...film.filter((p) => p.begins).map((p) => dot(p.lane, p.label, p.start)), ...beats.map((b) => dot('sound', b.name, b.time))]
       row.replaceChildren(...dots.map((d) => d.el))
       row.hidden = !dots.length
       row.toggleAttribute('data-lane', !!dots.length) // a row with a name has its label at the left (timeline-ui.ts)

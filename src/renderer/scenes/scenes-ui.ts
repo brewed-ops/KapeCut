@@ -3,15 +3,16 @@ import { $, errorText, lockConfirm } from '../dom'
 import { icon } from '../icons'
 import { menusChanged, provide, type Command } from '../menus/commands'
 import type { wireNotes } from '../notes/notes-ui'
-import { LAST_SCENE } from '../viewer/project'
+import { LAST_SCENE, type SceneEntry } from '../viewer/project'
 import { frameCount } from '../viewer/project-time'
+import { fileOf } from '../viewer/strips'
 
 type Options = {
   fps: number
-  /** The Scenes in order, as laid out now. thumb: a picture of its middle Frame. */
-  rows(): { file: string; start: number; len: number; error?: unknown; thumb?: string }[]
+  /** The Strips in order, as laid out now. len: seconds it plays. thumb: a picture of the middle of it. problem: its Scene got shorter than it. */
+  rows(): { file: string; start: number; end: number; len: number; off?: boolean; problem?: string; error?: unknown; thumb?: string }[]
   /** project.json's Scenes, which a row about to redraw may be behind. */
-  order(): string[]
+  order(): SceneEntry[]
   /** Which Scene the playhead is in. */
   current(): number
   /** Project time on screen. */
@@ -62,19 +63,21 @@ export function wireScenes(o: Options) {
     const focused = tileOf(document.activeElement)
     const was = focused ? tiles().indexOf(focused) : -1
     sceneList.replaceChildren(
-      ...rows.map(({ file, start, len, error, thumb }, i) => {
+      ...rows.map(({ file, start, end, len, off, problem, error, thumb }, i) => {
         const item = document.createElement('li')
         item.dataset.file = file
         item.innerHTML =
           '<button><img alt="" draggable="false"><span class="text"><span class="name"></span><span class="eyebrow"></span></span><span class="badge" hidden>' + icon('error-circle') + '<span>Scene error</span></span></button>'
         const button = item.firstElementChild as HTMLButtonElement
         if (thumb) button.querySelector('img')!.src = thumb
-        const long = `${len.toFixed(2)}s · ${frameCount(len, o.fps)} F`
+        const long = `${len.toFixed(2)}s · ${off ? 'Off' : `${frameCount(end - start, o.fps)} F`}`
         button.querySelector<HTMLElement>('.text')!.dataset.n = String(i + 1)
         button.querySelector('.name')!.textContent = `${String(i + 1).padStart(2, '0')}  ${file}`
         button.querySelector('.eyebrow')!.textContent = long
-        button.querySelector<HTMLElement>('.badge')!.hidden = !error
-        button.title = error ? `Scene error: ${error}` : `${i + 1}  ${file}\n${long}`
+        const badge = button.querySelector<HTMLElement>('.badge')!
+        badge.hidden = !error && !problem
+        if (!error && problem) badge.lastElementChild!.textContent = 'Too short'
+        button.title = error ? `Scene error: ${error}` : `${i + 1}  ${file}\n${long}${problem ? `\n${problem}` : ''}`
         button.addEventListener('click', () => o.seek(start))
         if (i === current) button.setAttribute('aria-current', 'true')
         item.draggable = !o.paused()
@@ -110,7 +113,7 @@ export function wireScenes(o: Options) {
   const move = (find: () => { from: number; to: number; file?: string }) => {
     moves = moves.then(async () => {
       const order = o.order()
-      const { from, to, file = order[from] } = find()
+      const { from, to, file } = find()
       if (from === to || !order[from] || !order[to] || o.paused()) return
       status.textContent = ''
       // What is on screen stays on screen, wherever its Scene goes.
@@ -119,7 +122,7 @@ export function wireScenes(o: Options) {
       const places = order.map((_, i) => i)
       places.splice(to, 0, ...places.splice(from, 1))
       try {
-        await kapecut.project.moveScene({ index: from, file }, { index: to, file: order[to] })
+        await kapecut.project.moveScene({ index: from, file: file ?? fileOf(order[from]) }, { index: to, file: fileOf(order[to]) })
       } catch (e) {
         status.textContent = errorText(e)
         return void (await o.changed()) // the order as it is on disk
@@ -128,7 +131,7 @@ export function wireScenes(o: Options) {
       await o.changed()
       tiles()[to]?.scrollIntoView({ block: 'nearest' })
       const now = o.rows()[places.indexOf(on)]
-      if (o.time() === time && now?.file === order[on]) o.seek(now.start + into)
+      if (o.time() === time && now?.file === fileOf(order[on])) o.seek(now.start + into)
     }).catch((e) => void (status.textContent = errorText(e)))
   }
   // The keys move the focused Scene, the menu the one on screen, which is also what greys its items.
@@ -192,7 +195,8 @@ export function wireScenes(o: Options) {
   // file: the tile's own, so a grid about to redraw after an Agent's re-order never names another Scene.
   const askDelete = (index: number, file: string) => {
     if (document.querySelector('dialog[open]')) return // a Delete key pressed while a confirm is open (focus on body as main works) retargets nothing
-    if (o.order()[index] !== file) return // the list redraws in a moment
+    const entry = o.order()[index]
+    if (!entry || fileOf(entry) !== file) return // the list redraws in a moment
     const n = o.notes.onScene(index, o.order()).length
     deleting = { index, file }
     $('delete-scene-text').textContent = `Delete ${file}${n ? ` and its ${n} Note${n === 1 ? '' : 's'}` : ''}?`
@@ -207,7 +211,7 @@ export function wireScenes(o: Options) {
   okDelete.addEventListener('click', async () => {
     const d = deleting
     if (!d) return
-    let order: string[]
+    let order: SceneEntry[]
     lockConfirm(confirmDelete, true) // so its answer lands in it, for the Scene it names
     try {
       order = await kapecut.project.deleteScene(d.index, d.file)

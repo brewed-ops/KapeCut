@@ -26,7 +26,7 @@ describe('parseProject', () => {
   })
 
   it('rejects Scenes that are not file names', () => {
-    expect(() => parseProject({ size: { w: 1080, h: 1920 }, scenes: [{ file: 'a.html' }] })).toThrow(/Scene/)
+    expect(() => parseProject({ size: { w: 1080, h: 1920 }, scenes: [{ page: 'a.html' }] })).toThrow(/Scene/)
     expect(() => parseProject({ size: { w: 1080, h: 1920 }, scenes: [''] })).toThrow(/Scene/)
   })
 

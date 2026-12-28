@@ -1,4 +1,5 @@
 import { canEncodeVideo as canEncode, Mp4OutputFormat, Output, QUALITY_HIGH, StreamTarget, VideoSample, VideoSampleSource } from 'mediabunny'
+import type { SceneLayout } from '../viewer/scene-layout'
 import { drawEachFrame, type Scene } from './draw-each-frame'
 
 /** Can this machine encode H.264 at the Project's real size and fps? Checked before the user picks a file. */
@@ -8,9 +9,10 @@ export const canEncodeVideo = (width: number, height: number, fps: number) =>
 type Sink = { write(data: Uint8Array, position: number): Promise<void> }
 type OpenScene = Scene & { canvas: CanvasImageSource }
 
-/** Encodes every Frame of every open Scene, in order, to one H.264 stream in MP4 (ADR 0002) and streams the bytes to sink. */
+/** Encodes every Frame of the film, drawn on its open Scenes, to one H.264 stream in MP4 (ADR 0002) and streams the bytes to sink. */
 export async function exportVideo(opts: {
-  scenes: OpenScene[]
+  layout: SceneLayout
+  page: (file: string) => OpenScene
   fps: number
   sink: Sink
   signal: AbortSignal

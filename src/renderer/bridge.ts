@@ -4,7 +4,7 @@ import type { Checks, Media } from '../main/setup-checks'
 import type { UpdateStatus } from '../main/update-status'
 import type { Activity } from './crew/activity'
 import type { ListedTemplate, Style } from './style/template'
-import type { Audio } from './viewer/project'
+import type { Audio, SceneEntry } from './viewer/project'
 import type { PlatformId } from './zone/zone'
 
 /** What main offers the app page (src/preload/index.ts). */
@@ -25,7 +25,7 @@ export type Bridge = {
     setPlatforms(list: PlatformId[]): Promise<boolean>
     /** Takes Scene `index` (named `file`) out of project.json and moves its page to the OS trash. Throws on the last Scene,
      *  when the list on disk no longer has `file` there, or during an Export. Resolves to the list it took the Scene from. */
-    deleteScene(index: number, file: string): Promise<string[]>
+    deleteScene(index: number, file: string): Promise<SceneEntry[]>
     /** Moves Scene `from` to the place of Scene `to` in project.json. Throws when either is no longer there, or during an Export. */
     moveScene(from: { index: number; file: string }, to: { index: number; file: string }): Promise<void>
   }

@@ -18,6 +18,9 @@ the one whose place it takes. Main refuses unless project.json still lists both 
 meanwhile is never shuffled by a stale page, while an edit that moved neither is kept. It refuses during an Export too.
 `scenes` is written the same way as `audio`. No Note is written: a Note finds its Scene by file name (ADR 0003).
 
+**Entries of `scenes` may be objects** (ADR 0013): both edits above move or take out the whole entry, and a Scene's page goes
+to the trash only with its last one.
+
 **A fourth exception: where the video will be posted (#88).** `platforms`, written the same way as `audio` (ADR 0012).
 
 **Only external writes reload.** As with notes.json, main drops a watcher event when project.json holds exactly what the app last wrote. If the file had changed since the app's own last write (Claude edited it, or this is the first write of the session), the write still merges into Claude's version and main tells the page to read the file again, so Claude's change is not lost on screen. Shortcut, as in ADR 0003: a Claude write landing between main's read and its rename is overwritten.
