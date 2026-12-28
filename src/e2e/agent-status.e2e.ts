@@ -192,7 +192,7 @@ test('the status cross-fades between not connected, active and idle, and its lab
       return mid.at === rest.at && [mid.faces.none, mid.faces.active].every(between)
     }).toBe(true)
     await page.evaluate(() => document.documentElement.style.removeProperty('--dur-s'))
-    await expect.poll(async () => (await read()).faces).toEqual({ none: 0, active: 1, idle: 0, working: 0 })
+    await expect.poll(async () => (await read()).faces, { timeout: 15_000 }).toEqual({ none: 0, active: 1, idle: 0, working: 0 }) // the fade under way still takes its 4 s
     expect((await read()).at).toBe(rest.at)
     await dot('--ok')
 
