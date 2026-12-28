@@ -50,6 +50,14 @@ _Avoid_: annotation, selection
 Seconds from the start of the first Scene. The Scenes follow each other in order, so a Project time names one Scene and one Scene time in it.
 _Avoid_: global time, timecode
 
+**Part**:
+One named thing inside a Scene that starts and ends at a Scene time: a headline, a picture, a camera push. A Scene says which Parts it has; one that does not still plays.
+_Avoid_: layer, clip, element, track
+
+**Lane**:
+One row of the Timeline, holding one kind of Part or one Audio file.
+_Avoid_: track, layer
+
 **Scene layout**:
 Where each Scene sits in Project time, given the lengths the Scenes report. A broken Scene keeps its last good length;
 one that never opened holds 1 s so its error shows in place. A Scene still loading has no Frames yet.
@@ -86,6 +94,14 @@ _Avoid_: empty project, new project
 **Agent**:
 The AI coding tool the user builds and fixes Scenes with: Claude Code, Codex, OpenCode or any other that can read and write files. KapeCut never talks to it; the user pastes KapeCut's prompts into it.
 _Avoid_: Claude (except for what only Claude Code has), AI, bot, model
+
+**Crew**:
+The eight named cursors that show the Agent's work by job: scenes, layout, type, camera, light, sound, code and review. A job, not a count of AIs: one Agent may do all eight, and one member may show two cursors.
+_Avoid_: agents, bots, swarm
+
+**Replay build**:
+A fast, staged showing of a finished Project being put together by the Crew, started by the user and labelled as a replay. Never the Agent's work as it happens.
+_Avoid_: live build, simulation
 
 **Setup window**:
 What KapeCut shows instead of the editor, on any launch where ffmpeg 4.4+, an Agent or Chrome/Edge is missing. Nothing opens until Re-check finds them all. About this computer, never a Project: not the Set-up state.
@@ -132,6 +148,7 @@ The set of Pixel KAPE pictures (poses, mouth shapes, blinks) that Scenes can pla
 ## Relationships
 
 - A **Project** has one **Design size** and one fps, and contains one or more **Scenes** in order
+- A **Scene** has zero or more **Parts**, each on the **Lane** of its kind
 - A **Scene** is drawn as **Frames**, each picked by **Scene time**
 - An **Export** produces one MP4 at one **Export resolution**
 - A **Project** has at most one **Voice**
