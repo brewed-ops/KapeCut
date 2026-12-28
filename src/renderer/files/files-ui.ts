@@ -52,7 +52,7 @@ async function stillOf(file: string) {
  * places it at the playhead.
  * Files dropped on the window are copied in by main; the watcher's events call refresh.
  * `dir`, the Project folder, shows under the title. spare: which of these files are Scene pages that are not in the film: the
- * Scenes grid shows those, not the Library. changed: the file just saved. It hears of every new list.
+ * Scenes grid lists those too. changed: the file just saved. It hears of every new list.
  */
 export function wireFiles(opts: { dir: string; scenes: () => string[]; audio: () => string[]; place: (file: string) => void; spare?: { find(files: string[], changed?: string): Promise<string[]>; show(files: string[]): void } }) {
   const [panel, list, status, empty, path] = ['files', 'file-list', 'files-status', 'files-empty', 'files-path'].map($)
@@ -114,7 +114,7 @@ export function wireFiles(opts: { dir: string; scenes: () => string[]; audio: ()
     const spare = (await opts.spare?.find(inFolder.slice(0, MAX_LISTED), changed)) ?? []
     if (me !== refreshes) return
     if (read) opts.spare?.show(spare)
-    const scenes = new Set([...opts.scenes(), ...spare])
+    const scenes = new Set(opts.scenes())
     // The Style (ADR 0011) is one item, its guide says it is one; a folder of the user's own by that name lists its files.
     const shown = inFolder.slice(0, MAX_LISTED)
     const folded = shown.includes('style/style.md') ? [STYLE, ...shown.filter((f) => !f.startsWith('style/'))] : shown

@@ -1,6 +1,6 @@
 // Screenshots of the Timeline's selection (#94). Usage: node scripts/shot-select.mjs [outDir]   (default: test-results/select). Build first.
 // Writes: picked-{dark,light,coffee,glass}.png (Strips, one that is off and a sound picked, a page not in the film under the
-// Scenes grid), around.png (a drag around things), focus.png (a Strip with the focus), menu.png (Edit), small.png (1000 x 600), tall.png (9:16).
+// Scenes grid), around.png (a drag around things), focus.png (a Strip with the focus), menu.png (Edit), small.png and small-end.png (1000 x 600, the menu at its top and its end), tall.png (9:16).
 import { _electron as electron } from '@playwright/test'
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -61,6 +61,8 @@ try {
     const [voice, click] = [await page.locator('#lanes .lane').nth(0).boundingBox(), await page.locator('#lanes .lane').nth(1).boundingBox()]
     await page.mouse.move(voice.x + 20, click.y + click.height - 4)
     await page.mouse.down()
+    // A screenshot takes the pointer from the page, which would end the drag before it is drawn.
+    await page.evaluate(() => window.addEventListener('lostpointercapture', (e) => e.stopImmediatePropagation(), { capture: true, once: true }))
     await page.mouse.move(click.x + 30, voice.y + 10, { steps: 5 })
     await shoot('around')
     await page.mouse.up()
@@ -71,6 +73,8 @@ try {
     await shoot('menu')
     await page.setViewportSize({ width: 1000, height: 600 })
     await shoot('small')
+    await page.keyboard.press('ArrowUp') // the last item: the menu scrolls to it
+    await shoot('small-end')
   })
   await film(1080, 1920, async (page, shoot) => (await pickSome(page), await shoot('tall')))
 } finally {

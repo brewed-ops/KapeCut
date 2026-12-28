@@ -1,4 +1,4 @@
-import { expect, test, type ElectronApplication, type Page } from '@playwright/test'
+import { expect, test, type ElectronApplication, type Locator, type Page } from '@playwright/test'
 import { launch } from './launch'
 import { item, open, pick } from './menu'
 import { wav } from './wav'
@@ -270,7 +270,7 @@ test('a removed Strip leaves its page: the Scenes grid has it as not in the film
     await expect(page.locator('#delete-scene')).toBeHidden() // nothing to ask: undo brings it back
     expect(existsSync(join(dir, 'b.html'))).toBe(true)
     await expect(page.locator('#note-list li')).toHaveCount(3)
-    await expect(page.locator('#file-list li[data-file="b.html"]')).toHaveCount(0)
+    await expect(page.locator('#file-list li[data-file="b.html"]')).toHaveCount(1) // a file of the folder, as before
 
     await undo(page)
     await expect.poll(() => read(dir)).toEqual(START)
@@ -371,3 +371,25 @@ test("the Agent saves another list: what is picked stays on the same thing, what
     await expect(page.locator('#files-status')).toContainText('Not pasted: b.html is no longer in the Project folder')
     expect(read(dir).scenes).toEqual(['c.html', 'a.html'])
   }))
+
+test('in a low window the Edit menu scrolls: its last item is reached, and a list beside one is whole', () =>
+  withFilm(async (page) => {
+    await page.setViewportSize({ width: 1000, height: 600 })
+    const inside = async (el: Locator) => {
+      const b = (await el.boundingBox())!
+      expect(b.y).toBeGreaterThanOrEqual(0)
+      expect(b.y + b.height).toBeLessThanOrEqual(600)
+    }
+    const menu = await open(page, 'Edit')
+    await inside(menu)
+    await expect(item(page, 'Snapping')).not.toBeInViewport()
+    await page.keyboard.press('ArrowUp')
+    await expect(item(page, 'Snapping')).toBeFocused()
+    await expect(item(page, 'Snapping')).toBeInViewport({ ratio: 1 })
+    await item(page, 'Go to marker').hover()
+    const list = page.getByRole('menu', { name: 'Go to marker', exact: true })
+    await inside(list)
+    expect((await list.boundingBox())!.x).toBeGreaterThan((await item(page, 'Go to marker').boundingBox())!.x + 200)
+    await list.getByText('the drop').click()
+    await expect(page.locator('#frame-no')).toHaveText('F 60')
+  }, { markers: [{ time: 2, name: 'the drop' }] }))
