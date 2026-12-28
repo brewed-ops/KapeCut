@@ -22,6 +22,7 @@ The film's size picks the window by itself: 9:16 gets the tall one, 16:9 and 1:1
   fitted and centred.
 - **Timeline**, 252 px: a 32 px row with the time, transport and Replay build, then the ruler and the Lanes in this
   order: scenes, layout, type, camera, light, moves, sound. The ruler and playhead are the only scrubber.
+  The Part Lanes (layout, type, camera, light) show once a Scene has Parts; the Parts button beside the zoom hides them.
 - **Crew log** and **Notes** are two tabs of one panel.
 - **Code** is read only. **Motion** shows the curve of the current Part. The prototype's Motion sliders are not built
   until hand editing exists.

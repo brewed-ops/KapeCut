@@ -65,6 +65,7 @@ const LIST = [
       { id: 'zoom-in', label: 'Zoom in on the Timeline', keys: ['+'], repeat: true },
       { id: 'zoom-out', label: 'Zoom out of the Timeline', keys: ['-'], repeat: true },
       { id: 'zoom-fit', label: 'Fit the Timeline' },
+      { id: 'part-lanes', label: 'Show Part Lanes' },
     ],
   },
   {

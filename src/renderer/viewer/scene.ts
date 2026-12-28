@@ -1,3 +1,4 @@
+import { readParts, type Part } from './parts'
 import { scaleSize, type Size } from './project'
 
 /** The parts of a Scene page's window we use (ADR 0001). */
@@ -6,6 +7,7 @@ export type SceneWindow = {
   ready?: Promise<unknown>
   TOTAL?: number
   renderAt?: (t: number) => unknown
+  PARTS?: unknown // ADR 0009
 }
 
 const TIMEOUT_MS = 15_000
@@ -23,6 +25,15 @@ export async function openScene(win: SceneWindow, size: Size, t = 0, scale = 1):
     return await Promise.race([show(win, size, t, scale), timeout])
   } finally {
     clearTimeout(timer)
+  }
+}
+
+/** The Parts of a Scene that opened, `total` s long. Whatever its list holds or throws, only its Parts are lost (ADR 0009). */
+export function sceneParts(win: SceneWindow, total: number, size: Size): Part[] {
+  try {
+    return readParts(win.PARTS, { total, size }).parts
+  } catch {
+    return [] // reading window.PARTS itself threw
   }
 }
 

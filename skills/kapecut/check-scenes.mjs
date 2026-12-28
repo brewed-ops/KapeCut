@@ -14,6 +14,8 @@ import { fileURLToPath, pathToFileURL } from 'node:url'
 
 const HERE = dirname(fileURLToPath(import.meta.url))
 const STAND_IN = join(HERE, 'kc-video-stand-in.js')
+// KapeCut's own reader of window.PARTS (ADR 0009), run inside the Scene's page, where the list is.
+const READ_PARTS = readFileSync(join(HERE, 'read-parts.mjs'), 'utf8').replace(/^export /gm, '')
 const LIMIT = 15_000 // KapeCut waits this long for window.ready
 
 const quit = (message) => {
@@ -84,6 +86,16 @@ async function checkScene(browser, url, out) {
       },
       { ...size, limit: LIMIT },
     )
+    // KapeCut skips a bad Part and plays the Scene; here it fails, so it gets fixed.
+    const { problems } = await page.evaluate(`(() => {
+      ${READ_PARTS}
+      try {
+        return readParts(window.PARTS, ${JSON.stringify({ total, size })})
+      } catch {
+        return { problems: ['PARTS could not be read'] } // reading window.PARTS itself threw
+      }
+    })()`)
+    errors.push(...problems)
     const end = Math.max(0, total - 1 / fps)
     for (const [name, t] of [['start', 0], ['middle', total / 2], ['end', end], ...at.map((t) => [`t${t}`, t])]) {
       const draw = ({ t, limit }) => {
@@ -149,7 +161,7 @@ if (pw) {
   if (!browser) quit('Playwright found no browser to launch: install Google Chrome, or run npx playwright install chromium')
   out = outArg ? resolve(outArg) : mkdtempSync(join(tmpdir(), 'kapecut-stills-'))
 } else {
-  console.log('Playwright is not installed, so this runs the still check fallback. It catches less: no console.error, Scene contract, renderAt or hanging window.ready checks.')
+  console.log('Playwright is not installed, so this runs the still check fallback. It catches less: no console.error, Scene contract, PARTS, renderAt or hanging window.ready checks.')
   console.log('For the full check: npm install playwright, in the Project folder or with -g, then run this again. It uses your Chrome or Edge.')
   exe = findBrowser()
   if (!exe) quit('No Chrome or Edge found for the still check: install Google Chrome or Microsoft Edge')
