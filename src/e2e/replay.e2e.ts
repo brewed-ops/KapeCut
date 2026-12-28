@@ -50,6 +50,8 @@ const pass = (page: Page, seconds: number) =>
   page.evaluate((n) => {
     for (let i = 0; i < n; i++) (window as unknown as Hooked).kapecutCrew.frame(1 / 60)
   }, Math.round(seconds * 60))
+/** Until the code shows: its file may be read only now, and with the clock held nothing draws it by itself. */
+const typed = (page: Page) => expect.poll(async () => (await pass(page, 1 / 60), page.locator('.replay-code .ln:visible').count())).toBeGreaterThan(0)
 const step = (page: Page) => page.locator('#main').getAttribute('data-replay')
 const button = (page: Page) => page.getByRole('button', { name: 'Replay build' })
 const key = (page: Page) => page.locator('#replay-stage .key')
@@ -154,6 +156,7 @@ test('the steps: the Crew at the key, clips that grow behind the marker with no 
     expect(await clips(page)).toEqual(['one.html growing', 'headline growing', 'push in growing', 'amber growing'])
     expect(await line(page)).toBe(0)
     await expect(page.locator('#agent-status [data-face="working"]')).toHaveCSS('opacity', '1')
+    await typed(page)
     await expect(page.locator('.replay-code .ln:visible').first()).toContainText('PARTS')
     await expect(page.locator('.replay-log li').first()).toContainText('cut one.html at 0.00s')
     // Its cursor holds the end of the clip
@@ -306,7 +309,7 @@ test('a film without Parts: scenes, code and sound build it', async () => {
       await reach(page, 'build', 3)
       expect(await out(page)).toEqual(['timeline-scenes', 'timeline-sound', 'code'])
       expect(await clips(page)).toEqual(['one.html growing'])
-      await expect(page.locator('.replay-code .ln:visible').first()).toBeVisible()
+      await typed(page)
       await pass(page, 3.9)
       expect(await clips(page)).toEqual(['one.html', 'two.html'])
     },

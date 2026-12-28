@@ -48,7 +48,7 @@ describe('which moments become stills', () => {
 })
 
 const skip = !process.env.CI && !!spawnSync('ffmpeg', ['-version'], { windowsHide: true }).error
-describe.skipIf(skip)('taking the stills with ffmpeg', () => {
+describe.skipIf(skip)('taking the stills with ffmpeg', { timeout: 30_000 }, () => {
   const src = temp('ref-src')
   const at = (f: string) => join(src, f)
   const ff = (...args: string[]) => execFileSync('ffmpeg', ['-v', 'error', '-y', ...args], { timeout: 60_000 })
