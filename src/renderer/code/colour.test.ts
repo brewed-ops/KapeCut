@@ -38,12 +38,12 @@ test('a quote inside a regular expression or a comment starts no string, and a s
 test('anyone can write the file: unclosed and huge input ends quickly', () => {
   const big = 'x'.repeat(5_000_000)
   for (const text of [`<script>const a = "${big}"</script>`, `<script>\`${big}`, `<script>/*${big}`, `<!--${big}`, `<a ${big}`, `<img src="${big}">`, '<a "'.repeat(200_000), `<script>${'(/['.repeat(200_000)}`, `<script>${' '.repeat(500_000)}/`]) {
-    const start = performance.now()
+    const start = process.cpuUsage() // its own work: a busy machine makes the clock lie
     let end = 0
     for (const t of colour(text)) {
       expect(t.from).toBeGreaterThanOrEqual(end)
       end = t.to
     }
-    expect(performance.now() - start, text.slice(0, 20)).toBeLessThan(3000)
+    expect(process.cpuUsage(start).user / 1000, text.slice(0, 20)).toBeLessThan(3000)
   }
 }, 30_000)
