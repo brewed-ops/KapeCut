@@ -1,0 +1,645 @@
+<!doctype html>
+<!-- PROTOTYPE, throwaway. Question: does this layout + Crew replay feel right, and which stage version (A or B) wins?
+     ?film=wide|tall  ?stage=a|b  ?look=ink|slate. Build: python3 build.py -> editor.html -->
+<html lang="en" data-look="ink" data-film="wide">
+<head>
+<meta charset="utf-8" />
+<title>KapeCut editor prototype</title>
+<style>
+/*FONTS*/
+:root {
+  --bg: #0e0c0a; --panel: #1b1815; --well: #12100e; --frame: #332c25; --hair: #282219;
+  --text: #f6f2ea; --muted: #cfc6b6; --dim: #8a7d6b; --accent: #f0a726; --on-accent: #1a1206; --active: rgb(240 167 38 / .13);
+  --display: 'Archivo Black', sans-serif; --sans: 'Geist', system-ui, sans-serif; --mono: 'Geist Mono', monospace;
+  --scenes: #958cf0; --layout: #cdbb94; --type: #ecc94b; --camera: #efe9dc; --light: #e88a4c; --sound: #7ccf9b; --code: #a9b6ee; --review: #6cc0c4;
+}
+:root[data-look='slate'] {
+  --bg: #0b0e14; --panel: #222a39; --well: #171d29; --frame: #39445a; --hair: #2c3548;
+  --text: #f1f4f8; --muted: #c3cbd8; --dim: #8390a6; --accent: #8fdcd6; --on-accent: #0c1f22; --active: rgb(110 190 210 / .2);
+}
+* { box-sizing: border-box; margin: 0 }
+html, body { height: 100%; overflow: hidden; background: var(--bg); color: var(--text); font: 12px/1.35 var(--sans) }
+button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer }
+button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px }
+svg.i { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; display: block }
+#app { height: calc(100dvh - 38px); display: grid; grid-template-rows: 40px 1fr; padding: 0 8px 8px }
+.eyebrow, .ph { font: 500 10px/1 var(--mono); letter-spacing: .1em; text-transform: uppercase; color: var(--muted) }
+/* header */
+header { display: flex; align-items: center; gap: 4px; padding: 0 6px; min-width: 0 }
+.logo { font: 15px/1 var(--display); letter-spacing: -.01em; margin-right: 12px; display: flex; gap: 7px; align-items: center }
+.logo svg { height: 15px; fill: var(--accent) } .logo b { color: var(--accent); font-weight: 400 }
+.menu { position: relative } .menu > button { padding: 6px 9px; border-radius: 5px; color: var(--muted) }
+.menu > button:hover, .menu.open > button { background: var(--panel); color: var(--text) }
+.menu .drop { display: none; position: absolute; z-index: 60; top: 30px; left: 0; min-width: 214px; padding: 5px; background: var(--panel); border: 1px solid var(--frame); border-radius: 8px; box-shadow: 0 18px 50px rgb(0 0 0 / .5) }
+.menu.open .drop { display: block }
+.drop button { display: flex; justify-content: space-between; gap: 20px; width: 100%; padding: 6px 9px; border-radius: 4px; text-align: left } .drop button:hover { background: var(--active) }
+.drop kbd { font: 10px var(--mono); color: var(--dim) } .drop hr { border: 0; border-top: 1px solid var(--frame); margin: 5px 4px }
+.proj { margin-left: 12px; font-weight: 600; white-space: nowrap } .proj span { font: 400 11px var(--mono); color: var(--dim); margin-left: 7px }
+.right { margin-left: auto; display: flex; align-items: center; gap: 10px; white-space: nowrap }
+#dots { width: 124px; height: 16px } #dots i { display: none } #crewtext { min-width: 84px }
+.btn { height: 28px; padding: 0 12px; border-radius: 6px; display: flex; gap: 6px; align-items: center; background: var(--panel); border: 1px solid var(--frame) }
+.btn.pri { background: var(--accent); color: var(--on-accent); border-color: transparent; font-weight: 600 }
+/* panels */
+main { display: grid; gap: 5px; min-height: 0 }
+.p { background: var(--panel); border: 1px solid var(--frame); border-radius: 6px; min: 0; min-width: 0; min-height: 0; display: flex; flex-direction: column; overflow: hidden }
+.ph { display: flex; align-items: center; gap: 10px; height: 26px; padding: 0 9px; flex: none } .ph .r { margin-left: auto; color: var(--dim); text-transform: none; letter-spacing: .02em }
+.ph.sub { height: 24px; margin-top: 4px }
+[data-film='wide'] main { grid-template: 'lib stage code' minmax(0, 1.18fr) 'lib stage motion' minmax(0, .92fr) 'tl tl log' 252px / 154px minmax(0, 1fr) 312px }
+[data-film='tall'] main { grid-template: 'lib parts code motion stage' minmax(0, 1fr) 'lib log code motion stage' minmax(0, 1.2fr) 'tl tl tl tl stage' 252px / 154px minmax(0, .9fr) minmax(0, 1.25fr) 224px var(--stage-w, 420px) }
+#lib { grid-area: lib } #stage { grid-area: stage } #code { grid-area: code } #motion { grid-area: motion } #log { grid-area: log } #tl { grid-area: tl } #parts { grid-area: parts }
+[data-film='wide'] #parts, [data-film='wide'] .tall-only { display: none }
+.tiles { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; padding: 0 8px } .tiles.s2 { grid-template-columns: repeat(2, 1fr) } [data-film='tall'] .tiles.s2 { grid-template-columns: repeat(5, 1fr) }
+.tile { aspect-ratio: 1; border-radius: 4px; background: var(--well); outline: 1px solid var(--hair); outline-offset: -1px; overflow: hidden; padding: 0; position: relative }
+.s2 .tile { aspect-ratio: 16/10 } [data-film='tall'] .s2 .tile { aspect-ratio: 9/16 }
+.tile canvas { width: 100%; height: 100%; display: block; opacity: 0; transform: scale(.8); transition: opacity .15s, transform .3s cubic-bezier(.22,1,.36,1) }
+.tile.in canvas { opacity: 1; transform: none } .tile.on { outline: 2px solid var(--text); z-index: 1 }
+.sw { display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px; padding: 0 8px 9px } .sw i { height: 20px; border-radius: 4px; background: var(--c); opacity: .22; transition: opacity .2s } .sw.in i { opacity: 1 } .sw i.on { outline: 2px solid var(--text); outline-offset: 1px }
+/* stage */
+#stage .wrap { flex: 1; min-height: 0; position: relative; background: #050403; margin: 0 5px 5px; border-radius: 3px; overflow: hidden; display: grid; place-items: center }
+#film { display: block; border-radius: 2px }
+#chips { display: flex; gap: 10px; text-transform: none; letter-spacing: 0; color: var(--dim); overflow: hidden; white-space: nowrap } #chips b { color: var(--text); font-weight: 500 } #chips i, .dot { display: inline-block; width: 6px; height: 6px; border-radius: 50%; background: var(--c); margin-right: 5px; vertical-align: 1px }
+#empty { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: 13px; background: var(--well); transition: opacity .12s }
+#empty.gone { opacity: 0; pointer-events: none }
+#empty p { color: var(--muted) } #empty strong { font: 600 14px var(--mono); letter-spacing: .14em }
+#keycap { height: 44px; padding: 0 20px; border-radius: 9px; font: 600 14px var(--mono); background: var(--muted); color: #1a1713; box-shadow: 0 5px 0 color-mix(in srgb, var(--muted) 45%, #000); transition: transform .06s, box-shadow .06s, background .06s }
+#keycap.down { transform: translateY(4px); box-shadow: 0 1px 0 color-mix(in srgb, var(--accent) 45%, #000); background: var(--accent) }
+#lightbox { margin-top: auto } #motion #lightbox { margin: 4px 0 6px }
+#now { position: absolute; left: 8px; top: 8px; display: flex; flex-direction: column; align-items: flex-start; gap: 4px } #now span, #badge { font: 10px/1 var(--mono); padding: 5px 7px; border-radius: 4px; background: rgb(10 9 8 / .78); color: #cfc6b6 } #now b { color: #f6f2ea; font-weight: 500 } #now i, #badge i { display: inline-block; width: 6px; height: 6px; border-radius: 50%; background: var(--c); margin-right: 5px } #badge { position: absolute; right: 8px; top: 8px; color: #f6f2ea; display: none; --c: var(--accent) }
+#tag { position: absolute; right: 8px; bottom: 8px; font: 10px var(--mono); padding: 4px 7px; border-radius: 4px; background: rgb(10 9 8 / .78); color: var(--muted) }
+/* code */
+#src { flex: 1; overflow: hidden; font: 11px/17px var(--mono); position: relative } #src .in { position: absolute; left: 0; right: 0; top: 0; will-change: transform }
+#src .blk { padding: 3px 0 } #src .blk.on { background: var(--active) } #src .ln { white-space: pre; padding-left: 36px; position: relative; height: 17px; overflow: hidden } #src .ln::before { content: attr(n); position: absolute; left: 0; width: 26px; text-align: right; color: var(--dim); opacity: .7 }
+#src em { font-style: normal; color: var(--sound) } #src u { text-decoration: none; color: var(--light) } #src s { text-decoration: none; color: var(--dim) }
+/* motion */
+.mo { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; padding: 0 10px 8px; flex: 1; min-height: 0 } [data-film='tall'] .mo { grid-template-columns: 1fr; flex: none }
+#curve { width: 100%; height: 100%; min-height: 0; background: var(--well); border-radius: 4px } [data-film='tall'] #curve { height: 104px }
+.sl { display: grid; align-content: space-evenly; gap: 5px } .sl div { display: grid; grid-template-columns: 36px 1fr 24px; align-items: center; gap: 7px } .sl span:last-child { font: 10px var(--mono); color: var(--dim); text-align: right }
+.sl .bar { height: 3px; border-radius: 2px; background: var(--frame); position: relative } .sl .bar i { position: absolute; inset: 0; background: var(--accent); border-radius: 2px; transform-origin: 0 50% } .sl .bar b { position: absolute; top: -4px; width: 11px; height: 11px; margin-left: -5px; border-radius: 50%; background: var(--text) }
+.pre { display: flex; gap: 4px; padding: 0 9px 7px } .pre span { flex: 1; text-align: center; font: 10px/20px var(--mono); border-radius: 4px; background: var(--well); color: var(--dim) } .pre span.on { background: var(--accent); color: var(--on-accent) }
+.roster { display: grid; grid-template-columns: 1fr 1fr; gap: 5px 14px; padding: 0 10px 10px } .roster div { display: flex; justify-content: space-between; align-items: center; color: var(--muted) } .roster i { width: 22px; height: 2.5px; border-radius: 2px; background: var(--c); transform-origin: 100% 50%; transition: transform .25s } .roster .off i { transform: scaleX(.14) }
+/* log + notes + parts */
+.tabs { gap: 2px; padding: 0 5px } .tabs button { font: inherit; letter-spacing: inherit; text-transform: inherit; padding: 5px 6px; border-radius: 4px; color: var(--dim) } .tabs button.on { color: var(--text) }
+.list { flex: 1; overflow: hidden; display: flex; flex-direction: column; justify-content: flex-end; padding: 0 10px 8px; font: 11px/18px var(--mono) } .list div { flex: none; display: grid; grid-template-columns: 58px 1fr; white-space: nowrap; overflow: hidden } .list b { font-weight: 500; color: var(--c) }
+#notes { display: none; padding: 2px 10px; gap: 8px; flex-direction: column } #notes p { color: var(--muted); display: flex; gap: 8px } #notes p b { font: 10px/16px var(--mono); flex: none; width: 16px; text-align: center; border-radius: 50%; background: var(--accent); color: var(--on-accent); height: 16px }
+#log.notes #notes { display: flex } #log.notes .list { display: none }
+#rows { padding: 0 5px; font-size: 11px } #rows div { display: grid; grid-template-columns: 12px 1fr 34px; align-items: center; padding: 3px 6px; border-radius: 4px; border: 1px solid transparent; color: var(--dim); white-space: nowrap; overflow: hidden } #rows div.done { color: var(--text) } #rows div.on { background: var(--active); border-color: var(--frame) } #rows span:last-child { font: 10px var(--mono); text-align: right }
+/* timeline */
+#tl .bar { display: flex; align-items: center; gap: 7px; height: 32px; padding: 0 9px; flex: none; font: 11px var(--mono); color: var(--muted) } #tc { font-size: 15px; font-weight: 600; color: var(--text); font-variant-numeric: tabular-nums }
+#tl .bar button { padding: 5px; border-radius: 5px; color: var(--muted) } #tl .bar button:hover { color: var(--text); background: var(--well) } #tl .bar .btn { padding: 0 10px; height: 24px; font: 11px var(--sans) }
+#mode { color: var(--text); letter-spacing: .07em } #mode::before { content: ''; display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--accent); margin: 0 6px 0 5px }
+#lanes { flex: 1; min-height: 0; width: 100%; display: block; cursor: ew-resize }
+#over { position: fixed; inset: 0; width: 100vw; height: 100dvh; pointer-events: none; z-index: 50 }
+/* prototype strip: not part of the design */
+#strip { height: 38px; background: #f6f2ea; color: #1a1713; display: flex; align-items: center; justify-content: center; gap: 18px; font: 12px var(--sans); white-space: nowrap } #strip b { font: 600 10px var(--mono); letter-spacing: .12em } #strip span { display: flex; align-items: center; gap: 3px } #strip button { padding: 4px 9px; border-radius: 5px } #strip button.on { background: #1a1713; color: #f6f2ea }
+/* style screen */
+#pick { position: fixed; inset: 40px 0 38px; z-index: 40; background: var(--bg); display: none; grid-template-columns: minmax(0, 1fr) 330px; gap: 34px; padding: 26px 34px 24px 44px }
+#pick.open { display: grid }
+#pick h1 { font: 400 40px/1 var(--display); letter-spacing: -.02em } #pick h1 + p { margin-top: 9px; font-size: 14px; color: var(--muted) }
+#wall { display: flex; flex-direction: column; min-height: 0 } #reel { flex: 1; min-height: 0; display: flex; align-items: flex-end; gap: 12px; margin-top: 18px }
+.tpl { position: relative; height: 100%; aspect-ratio: 9 / 16.9; padding: 0; text-align: left; transform-origin: 50% 100%; transform: scale(.86); transition: transform .5s cubic-bezier(.3, 1.45, .5, 1); display: flex; flex-direction: column; justify-content: flex-end; min-width: 0 }
+.tpl.on { transform: none } .tpl canvas { width: 100%; aspect-ratio: 9 / 16; min-height: 0; flex: 0 1 auto; border-radius: 5px; background: var(--well); object-fit: contain } .tpl.on canvas { outline: 2px solid var(--accent); outline-offset: 3px }
+.tpl span { display: flex; justify-content: space-between; padding-top: 10px; font: 600 14px var(--sans) } .tpl span em { font: 400 11px var(--mono); color: var(--dim) }
+#gets { display: flex; flex-direction: column; min-height: 0; padding-top: 6px } #gets h2 { font: 400 22px/1.1 var(--display) } #gets .say { margin: 8px 0 20px; font-size: 13.5px; line-height: 1.5; color: var(--muted) }
+#gets .files { font: 11.5px/1 var(--mono); border-top: 1px solid var(--frame) } #gets .files div { display: grid; grid-template-columns: 118px 1fr; gap: 10px; padding: 10px 0; border-bottom: 1px solid var(--frame) } #gets .files b { font-weight: 500; color: var(--text) } #gets .files span { font: 12px/1.35 var(--sans); color: var(--muted) }
+#pals { display: flex; gap: 0; height: 26px; margin: 16px 0 0 } #pals i { flex: 1; background: var(--c) } #pals i:first-child { border-radius: 4px 0 0 4px; flex: 2.4 } #pals i:last-child { border-radius: 0 4px 4px 0 }
+#use { margin-top: 18px; height: 42px; justify-content: center; font-size: 14px } #own { margin-top: auto; padding: 15px 16px; border: 1px dashed color-mix(in srgb, var(--dim) 70%, transparent); border-radius: 6px; text-align: left; font-size: 13px; line-height: 1.45; color: var(--muted) } #own b { display: block; color: var(--text); font-weight: 600; margin-bottom: 2px } #own:hover { border-color: var(--accent) }
+#blank { margin-top: 12px; align-self: flex-start; color: var(--dim); font-size: 12.5px; text-decoration: underline; text-underline-offset: 3px } #blank:hover { color: var(--text) }
+#lib .ph button { font: inherit; letter-spacing: inherit; text-transform: inherit; color: var(--dim) } #lib .ph button.on { color: var(--text) } #libtpl { display: none; gap: 7px; padding: 0 8px; grid-template-columns: repeat(3, 1fr) } #libtpl canvas { width: 100%; display: block; border-radius: 4px; cursor: pointer } #lib.tpls #libtpl { display: grid } #lib.tpls #assets { display: none }
+@media (max-height: 800px) { #pick h1 { font-size: 30px } #gets .say { margin-bottom: 12px } #pick { padding-top: 16px } }
+</style>
+</head>
+<body>
+<div id="app">
+  <header>
+    <div class="logo"><svg viewBox="10 12 43 40"><path d="M10 12h9v40h-9z"/><path d="M42 12h11L35 32l18 20H42L25 32z"/></svg><span>Kape<b>Cut</b></span></div>
+    <nav id="menus" style="display:flex"></nav>
+    <div class="proj">one_key <span id="state">empty</span></div>
+    <div class="right"><div id="dots"></div><span id="crewtext">Crew ready</span><button class="btn pri" data-toast="Export opens the same size picker as today"><svg class="i" data-i="export"></svg>Export</button></div>
+  </header>
+  <main>
+    <section class="p" id="lib">
+      <div class="ph"><button class="on" data-lib="files">Library</button><button data-lib="tpls">Templates</button></div><div class="tiles" id="assets"></div><div id="libtpl"></div>
+      <div class="ph sub">Scenes</div><div class="tiles s2" id="thumbs"></div>
+      <div id="lightbox"><div class="ph sub">Light</div><div class="sw" id="sw"></div></div>
+    </section>
+    <section class="p" id="parts"><div class="ph">Parts <span class="r" id="partsof"></span></div><div id="rows"></div></section>
+    <section class="p" id="stage">
+      <div class="ph">Stage <div id="chips"></div><span class="r" id="sceneof"></span></div>
+      <div class="wrap" id="wrap"><canvas id="film"></canvas>
+        <div id="empty"><strong>EMPTY STAGE</strong><button id="keycap">return &#8629;</button><p>to replay the build</p></div>
+        <div id="now"></div><div id="badge"><i></i><span></span></div><div id="tag"></div></div>
+    </section>
+    <section class="p" id="code"><div class="ph"><span id="file">Code</span><span class="r">read only</span></div><div id="src"><div class="in" id="srcin"></div></div></section>
+    <section class="p" id="motion">
+      <div class="ph">Motion <span class="r" id="preset"></span></div>
+      <div class="pre tall-only" id="pre"></div>
+      <div class="mo"><canvas id="curve"></canvas><div class="sl" id="sl"></div></div>
+      <div class="tall-only" id="rosterbox"><div class="ph">Crew</div><div class="roster" id="roster"></div></div>
+    </section>
+    <section class="p" id="log"><div class="ph tabs"><button class="on" data-tab="log">Crew log</button><button data-tab="notes">Notes 2</button></div><div class="list" id="lines"></div>
+      <div id="notes"><p><b>1</b>Make the key a little bigger</p><p><b>2</b>Hold the last frame longer</p></div></section>
+    <section class="p" id="tl">
+      <div class="bar"><span id="tc">00:00</span><span id="tot" style="color:var(--dim)"></span><span id="mode"></span>
+        <span style="margin-left:auto;display:flex;gap:2px;align-items:center"><button id="prev" aria-label="Previous Scene"><svg class="i" data-i="previous-frame"></svg></button><button id="play" aria-label="Play"><svg class="i" data-i="play"></svg></button><button id="next" aria-label="Next Scene"><svg class="i" data-i="next-frame"></svg></button><button id="mute" aria-label="Sound"><svg class="i" data-i="speaker-1"></svg></button></span>
+        <button class="btn" id="replay"><svg class="i" data-i="history"></svg>Replay build</button><span id="spec" style="color:var(--dim)"></span></div>
+      <canvas id="lanes"></canvas>
+    </section>
+  </main>
+</div>
+<section id="pick" aria-label="Pick a style">
+  <div id="wall"><h1>Pick how it moves.</h1><p>Your Agent copies this look for the whole video. You can change it later.</p><div id="reel"></div></div>
+  <div id="gets"><h2 id="gname"></h2><p class="say" id="gsay"></p>
+    <div class="files"><div><b>style.md</b><span>Fonts, colours, motion, and what to avoid</span></div><div><b>examples/</b><span>Finished Scenes your Agent learns from</span></div><div><b>You bring</b><span id="gfill"></span></div></div>
+    <div id="pals"></div><button class="btn pri" id="use">Use this style</button>
+    <button id="own"><b>Have your own reference?</b>Drop a video or image. Your Agent shows you one Scene in that style before it makes the rest.</button><button id="blank">Start without a style</button></div>
+</section>
+<div id="strip"><b>PROTOTYPE</b><span id="s-screen">Screen</span><span id="s-film">Film</span><span id="s-stage">Stage</span><span id="s-look">Look</span><span id="s-crew">Crew</span></div>
+<canvas id="over"></canvas>
+<script>
+const ICONS = /*ICONS*/;
+const $ = (id) => document.getElementById(id), root = document.documentElement
+const svg = (n) => `<svg class="i" viewBox="0 0 24 24">${ICONS[n]}</svg>`
+document.querySelectorAll('svg[data-i]').forEach((e) => (e.outerHTML = svg(e.dataset.i)))
+const q = new URLSearchParams(location.search)
+const S = { film: q.get('film') || 'tall', stage: q.get('stage') || 'b', look: q.get('look') || 'ink', crew: 'replay' }
+const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x)), lerp = (a, b, k) => a + (b - a) * k
+const out = (p) => 1 - Math.pow(1 - clamp(p), 4)
+const CREW = ['scenes', 'layout', 'type', 'camera', 'light', 'sound', 'code', 'review']
+const css = (n) => getComputedStyle(root).getPropertyValue('--' + n).trim()
+let C = {}
+
+/* ---------- the film: Scenes made of Parts, every picture a function of t ---------- */
+const INK = '#14110e', CREAM = '#f3ead8', AMBER = '#f0a726', GREEN = '#1f5b43', RUST = '#c8532d'
+const LIGHTS = [['ink', INK], ['amber', AMBER], ['cream', CREAM], ['green', GREEN], ['rust', RUST]]
+// box: [x, y, w, h] as shares of the picture, wide then tall
+const P = (lane, label, from, len, box, tallBox, draw, o = {}) => ({ lane, label, from, len, box, tallBox, draw, ...o })
+const T = (label, from, len, b, tb, color, o = {}) => P('type', label, from, len, b, tb, (g, r, p) => text(g, r, label, color, o, p), o)
+const SCENES = [
+  { name: 'empty', len: 1.3, light: 0, ease: 'calm', parts: [T('Start with', .05, 1.2, [.3, .27, .4, .13], [.14, .33, .5, .06], '#cfc6b6', { thin: 1 }), T('nothing.', .3, 1, [.17, .4, .66, .3], [.09, .4, .82, .13], CREAM)], cam: [.2, 1, 'push in', .05] },
+  { name: 'key', len: 1.25, light: 1, ease: 'pop', parts: [P('layout', 'keycap', .05, 1.15, [.33, .16, .34, .42], [.17, .28, .66, .24], keycap), T('Press one key', .32, .9, [.23, .68, .54, .15], [.1, .59, .8, .08], INK)] },
+  { name: 'crew', len: 1.6, light: 2, ease: 'spring', parts: [T('A crew', .05, 1.5, [.07, .2, .4, .23], [.1, .17, .8, .12], INK), T('gets to work', .25, 1.3, [.07, .46, .4, .14], [.1, .3, .8, .07], INK, { thin: 1 }), P('layout', 'eight hands', .4, 1.2, [.54, .14, .39, .7], [.13, .44, .74, .4], hands)], cam: [.9, .7, 'drift', .04] },
+  { name: 'beat', len: 1.4, light: 0, ease: 'pop', parts: [T('Every word', .05, 1.3, [.12, .15, .76, .2], [.09, .23, .82, .09], CREAM), P('layout', 'waveform', .2, 1.2, [.12, .41, .76, .2], [.09, .37, .82, .2], bars), T('on the beat', .45, .95, [.12, .67, .76, .2], [.09, .62, .82, .09], AMBER)] },
+  { name: 'cup', len: 1.75, light: 3, ease: 'settle', parts: [P('layout', 'disc', .02, 1.7, [.55, .1, .4, .72], [.13, .36, .74, .42], disc, { quiet: 1 }), P('layout', 'cup', .15, 1.6, [.57, .2, .37, .6], [.17, .42, .7, .33], cup), T('Brewed', .1, 1.6, [.06, .26, .45, .24], [.09, .13, .82, .13], CREAM), T('in code', .4, 1.3, [.06, .53, .33, .16], [.09, .27, .6, .07], AMBER, { thin: 1 })], cam: [0, 1.5, 'push in', .07] },
+  { name: 'pages', len: 1.5, light: 2, ease: 'spring', parts: [P('layout', 'card 1', .05, 1.4, [.08, .2, .25, .42], [.12, .17, .76, .17], card(0)), P('layout', 'card 2', .18, 1.3, [.375, .2, .25, .42], [.12, .365, .76, .17], card(1)), P('layout', 'card 3', .31, 1.15, [.67, .2, .25, .42], [.12, .56, .76, .17], card(2)), T('Every scene is a page', .5, .95, [.16, .71, .68, .13], [.09, .78, .82, .06], INK)] },
+  { name: 'code', len: 1.3, light: 0, ease: 'calm', parts: [P('layout', 'code card', .05, 1.2, [.47, .14, .46, .7], [.09, .37, .82, .42], codecard), T('you can', .15, 1.1, [.07, .28, .3, .15], [.09, .16, .5, .07], '#cfc6b6', { thin: 1 }), T('edit.', .35, .9, [.07, .43, .34, .25], [.09, .23, .62, .12], AMBER)] },
+  { name: 'cut', len: .95, light: 4, ease: 'pop', parts: [T('CUT', .03, .9, [.2, .14, .6, .7], [.08, .33, .84, .27], CREAM), P('layout', 'blade', .3, .6, [.06, .46, .88, .06], [.02, .455, .96, .03], blade)], cam: [.3, .3, 'kick', -.04] },
+  { name: 'logo', len: 2, light: 0, ease: 'settle', parts: [P('layout', 'mark', .05, 1.9, [.18, .31, .16, .28], [.36, .28, .28, .16], mark), T('KapeCut', .25, 1.7, [.37, .3, .46, .29], [.1, .48, .8, .11], CREAM), T('made with your agent', .7, 1.25, [.32, .69, .36, .08], [.2, .62, .6, .035], '#cfc6b6', { thin: 1 })] },
+]
+let TOTAL = 0
+SCENES.forEach((s, i) => { s.i = i; s.start = TOTAL; TOTAL += s.len; s.end = TOTAL; s.file = `scene-${i + 1}.html`
+  s.lights = P('light', LIGHTS[s.light][0], 0, s.len); s.camera = s.cam && P('camera', s.cam[2], s.cam[0], s.cam[1])
+  s.all = [...s.parts, ...(s.camera ? [s.camera] : []), s.lights] })
+const at = (t) => SCENES.find((s) => t < s.end) || SCENES.at(-1)
+const size = () => (S.film === 'wide' ? [1280, 720] : [720, 1280])
+const rect = (p) => { const [W, H] = size(), b = S.film === 'wide' ? p.box : p.tallBox; return { x: b[0] * W, y: b[1] * H, w: b[2] * W, h: b[3] * H } }
+const EASE = { spring: (p) => 1 - Math.exp(-6 * p) * Math.cos(8 * p), pop: (p) => 1 - Math.exp(-7 * p) * Math.cos(11 * p), settle: (p) => 1 - Math.exp(-6.5 * p) * (1 + 3 * p) , calm: (p) => 1 - Math.pow(1 - p, 3) }
+
+function rr(g, x, y, w, h, r) { g.beginPath(); g.roundRect(x, y, w, h, r) }
+function text(g, r, s, color, o) {
+  const f = o.thin ? "500 100px 'Geist'" : "100px 'Archivo Black'"; g.font = f; g.letterSpacing = o.thin ? '-3px' : '-3px'
+  const m = g.measureText(s), k = Math.min(r.w / m.width, r.h / 92); g.save(); g.translate(r.x + (r.w - m.width * k) * (centered(r) ? .5 : 0), r.y + r.h / 2); g.scale(k, k); g.fillStyle = color; g.textBaseline = 'alphabetic'; g.fillText(s, 0, 33); g.restore(); g.letterSpacing = '0px'
+}
+const centered = (r) => Math.abs(r.x + r.w / 2 - size()[0] / 2) < 6
+function keycap(g, r) { const d = r.h * .11; g.fillStyle = '#6d4a10'; rr(g, r.x, r.y + d, r.w, r.h - d, r.h * .16); g.fill(); g.fillStyle = CREAM; rr(g, r.x, r.y, r.w, r.h - d, r.h * .16); g.fill(); text(g, { x: r.x + r.w * .16, y: r.y, w: r.w * .68, h: r.h - d }, 'return', INK, {}) }
+function arrow(g, x, y, k, color, edge = '#0c0a08') { g.save(); g.translate(x, y); g.scale(k, k); g.beginPath(); g.moveTo(0, 0); g.lineTo(0, 17); g.lineTo(4.6, 13); g.lineTo(12, 12.4); g.closePath(); g.fillStyle = color; g.strokeStyle = edge; g.lineWidth = 1.4; g.lineJoin = 'round'; g.fill(); g.stroke(); g.restore() }
+const FIX = ['#958cf0', '#b89f6a', '#d9a514', '#7b7263', '#e07a38', '#4eab74', '#7f8fdc', '#3ea1a6']
+function hands(g, r, p) { const n = S.film === 'wide' ? 2 : 2, rows = 4; CREW.forEach((c, i) => { const cx = r.x + (i % n) * r.w / n, cy = r.y + ((i / n) | 0) * r.h / rows, k = r.h / rows / 30; arrow(g, cx + r.w * .02, cy + r.h * .015, k, FIX[i], INK); g.fillStyle = FIX[i]; const w = r.w / n * .66, h = r.h / rows * .44; rr(g, cx + k * 11, cy + k * 12, w, h, h * .28); g.fill(); g.font = `600 ${h * .56}px 'Geist'`; g.fillStyle = '#fff'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(c, cx + k * 11 + w / 2, cy + k * 12 + h / 2); g.textAlign = 'left' }) }
+function bars(g, r, p) { const n = 44; for (let i = 0; i < n; i++) { const h = r.h * (.16 + .84 * Math.abs(Math.sin(i * .71) * Math.cos(i * .23 + 1))) ; g.fillStyle = i / n < p * .9 ? AMBER : '#574a38'; rr(g, r.x + (i + .2) * r.w / n, r.y + (r.h - h) / 2, r.w / n * .6, h, 4); g.fill() } }
+function disc(g, r) { g.fillStyle = AMBER; g.beginPath(); g.arc(r.x + r.w / 2, r.y + r.h / 2, Math.min(r.w, r.h) / 2, 0, 7); g.fill() }
+function cup(g, r, p) { const k = Math.min(r.w / 200, r.h / 180); g.save(); g.translate(r.x + r.w / 2 - 100 * k, r.y + r.h / 2 - 82 * k); g.scale(k, k); g.lineWidth = 15; g.strokeStyle = CREAM; g.beginPath(); g.arc(152, 88, 23, -1.5, 1.7); g.stroke(); g.fillStyle = CREAM; g.beginPath(); g.moveTo(36, 54); g.lineTo(150, 54); g.bezierCurveTo(150, 118, 132, 142, 93, 142); g.bezierCurveTo(54, 142, 36, 118, 36, 54); g.fill(); g.fillStyle = '#3a2413'; g.beginPath(); g.ellipse(93, 55, 57, 10, 0, 0, 7); g.fill(); g.fillStyle = CREAM; rr(g, 22, 150, 142, 11, 6); g.fill(); g.lineWidth = 6; g.lineCap = 'round'; g.strokeStyle = INK; for (const i of [0, 1, 2]) { g.beginPath(); for (let y = 0; y < 34; y += 2) g.lineTo(68 + i * 25 + Math.sin(y * .19 + p * 7 + i) * 4, 34 - y); g.stroke() } g.restore() }
+function card(n) { return (g, r) => { g.fillStyle = [INK, GREEN, RUST][n]; rr(g, r.x, r.y, r.w, r.h, 16); g.fill(); g.save(); g.clip(); g.fillStyle = [AMBER, CREAM, INK][n]; const c = [r.x + r.w * .5, r.y + r.h * .46], z = Math.min(r.w, r.h) * .27; if (n === 0) { g.beginPath(); g.arc(...c, z, 0, 7); g.fill() } else if (n === 1) { for (let i = 0; i < 5; i++) { const h = z * [.8, 1.6, 1.1, 2, 1.3][i]; g.fillRect(c[0] - z + i * z * .44, c[1] - h / 2, z * .26, h) } } else { g.beginPath(); g.moveTo(c[0] - z * .7, c[1] - z); g.lineTo(c[0] + z, c[1]); g.lineTo(c[0] - z * .7, c[1] + z); g.fill() } g.restore(); g.font = `500 ${Math.min(r.h * .1, 17)}px 'Geist Mono'`; g.fillStyle = CREAM; g.textBaseline = 'alphabetic'; g.fillText(`scene-${n + 1}.html`, r.x + 16, r.y + r.h - 15) } }
+function codecard(g, r, p) { g.fillStyle = '#241e18'; rr(g, r.x, r.y, r.w, r.h, 16); g.fill(); const L = [[0, .5, AMBER], [1, .62, CREAM], [1, .4, '#7ccf9b'], [2, .5, CREAM], [2, .34, '#e88a4c'], [1, .2, CREAM], [0, .1, AMBER], [0, .44, '#8a7d6b']]; L.forEach(([ind, w, c], i) => { const k = out((p * 1.6 - i * .09) * 3), h = r.h / 11; g.fillStyle = c; rr(g, r.x + r.w * (.08 + ind * .07), r.y + h * (1.2 + i * 1.13), Math.max(1, r.w * w * k), h * .42, h * .2); g.fill() }) }
+function blade(g, r) { g.save(); g.translate(r.x + r.w / 2, r.y + r.h / 2); g.rotate(-.09); g.fillStyle = INK; g.fillRect(-r.w / 2, -r.h * .16, r.w, r.h * .32); g.restore() }
+function mark(g, r) { const k = Math.min(r.w / 43, r.h / 40); g.save(); g.translate(r.x + (r.w - 43 * k) / 2 - 10 * k, r.y + (r.h - 40 * k) / 2 - 12 * k); g.scale(k, k); g.fillStyle = AMBER; g.fill(new Path2D('M10 12h9v40h-9zM42 12h11L35 32l18 20H42L25 32z')); g.restore() }
+
+function drawFilm(g, t, settled = false) {
+  const [W, H] = size(), s = at(t), lt = settled ? s.len * .97 : t - s.start
+  g.save(); g.fillStyle = LIGHTS[s.light][1]; g.fillRect(0, 0, W, H)
+  if (s.cam && !settled) { const k = 1 + s.cam[3] * out((lt - s.cam[0]) / s.cam[1]); g.translate(W / 2, H / 2); g.scale(k, k); g.translate(-W / 2, -H / 2) }
+  for (const p of s.parts) {
+    const a = settled ? 1 : clamp((lt - p.from) / .42); if (a <= 0) continue
+    const r = rect(p), e = settled ? 1 : EASE[s.ease](a), cx = r.x + r.w / 2, cy = r.y + r.h / 2
+    g.save(); g.globalAlpha = clamp(a * 5); g.translate(cx, cy + (1 - e) * H * .09); const k = p.lane === 'type' ? .86 + .14 * e : .7 + .3 * e; g.scale(k, k); g.translate(-cx, -cy)
+    p.draw(g, r, settled ? 1 : clamp((lt - p.from) / Math.max(.6, p.len))); g.restore()
+  }
+  g.restore()
+}
+
+/* ---------- pictures kept per Scene: the finished one, and a soft one behind the build ---------- */
+let pics = []
+const mk = (w, h) => Object.assign(document.createElement('canvas'), { width: w, height: h })
+function makePics() {
+  const [W, H] = size()
+  pics = SCENES.map((s) => { const c = mk(W, H); drawFilm(c.getContext('2d'), s.start, true); const b = mk(W / 4, H / 4), g = b.getContext('2d'); g.fillStyle = LIGHTS[s.light][1]; g.fillRect(0, 0, b.width, b.height); g.filter = 'blur(9px)'; g.drawImage(c, 0, 0, b.width, b.height); return { c, b } })
+}
+
+/* ---------- sound: made once, so the waveform is real ---------- */
+let buf, actx, node, muted = false, peaks = []
+async function makeSound() {
+  const sr = 32000, o = new OfflineAudioContext(1, Math.ceil(TOTAL * sr), sr), m = o.createGain(); m.gain.value = .7; m.connect(o.destination)
+  const hit = (t, f0, f1, d, v, type = 'sine') => { const x = o.createOscillator(), g = o.createGain(); x.type = type; x.frequency.setValueAtTime(f0, t); x.frequency.exponentialRampToValueAtTime(f1, t + d); g.gain.setValueAtTime(v, t); g.gain.exponentialRampToValueAtTime(.001, t + d); x.connect(g).connect(m); x.start(t); x.stop(t + d) }
+  const nb = o.createBuffer(1, sr, sr), nd = nb.getChannelData(0); let z = 7; for (let i = 0; i < sr; i++) { z = (z * 16807) % 2147483647; nd[i] = z / 1073741823 - 1 }
+  const noise = (t, d, v, f) => { const x = o.createBufferSource(), g = o.createGain(), h = o.createBiquadFilter(); x.buffer = nb; h.type = 'highpass'; h.frequency.value = f; g.gain.setValueAtTime(v, t); g.gain.exponentialRampToValueAtTime(.001, t + d); x.connect(h).connect(g).connect(m); x.start(t); x.stop(t + d) }
+  const notes = [55, 55, 65.4, 49]; for (let t = 0, i = 0; t < TOTAL - 1.7; t += .25, i++) { if (i % 2 === 0) hit(t, 150, 42, .22, .8); noise(t + .125, .05, .14, 7000); hit(t + .125, notes[(i >> 2) % 4] * 2, notes[(i >> 2) % 4] * 2, .16, .22, 'triangle') }
+  SCENES.forEach((s) => { noise(s.start, .28, .3, 1800); s.parts.forEach((p) => p.lane === 'type' && hit(s.start + p.from, 880, 620, .07, .16, 'triangle')) }); for (const f of [220, 277, 330, 440]) hit(SCENES.at(-1).start + .25, f, f, 1.6, .14, 'triangle')
+  buf = await o.startRendering(); const d = buf.getChannelData(0), n = 700; for (let i = 0; i < n; i++) { let a = 0; for (let j = (i / n * d.length) | 0, e = ((i + 1) / n * d.length) | 0; j < e; j += 4) a = Math.max(a, Math.abs(d[j])); peaks.push(a) } const mx = Math.max(...peaks); peaks = peaks.map((p) => p / mx)
+}
+function sound(on) { if (node) { try { node.stop() } catch {} node = null } if (!on || muted || !buf) return; node = actx.createBufferSource(); node.buffer = buf; node.connect(actx.destination); node.start(0, now) }
+
+/* ---------- modes: empty -> press -> build -> back -> play / pause ---------- */
+let mode = 'empty', now = 0, wall = 0, clock = 0
+const PRESS = .55, BACK = .6, BUILD = () => (S.crew === 'live' ? 46 : 6.2)
+let sceneWall = [] // wall seconds each Scene starts at while building
+const curveT = (p) => TOTAL * (.62 * p + .38 * p * p)
+function setMode(m) {
+  mode = m; wall = 0; sound(false)
+  if (m === 'press') { actx.resume(); now = 0; burst() }
+  if (m === 'build') { now = 0; const n = 2000, D = BUILD(); sceneWall = SCENES.map((s) => { for (let i = 0; i <= n; i++) if (curveT(i / n) >= s.start) return (i / n) * D }); sceneWall.push(D) }
+  if (m === 'back') backFrom = now
+  if (m === 'play') sound(true)
+  paintState()
+}
+let backFrom = 0
+const building = () => mode === 'build' || mode === 'press', done = () => mode === 'play' || mode === 'pause' || mode === 'back'
+const seen = () => (done() ? TOTAL : now)
+function step(dt) {
+  wall += dt; clock += dt
+  if (mode === 'press' && wall > PRESS) setMode('build')
+  else if (mode === 'build') { now = curveT(clamp(wall / BUILD())); if (wall >= BUILD() + .25) setMode('back') }
+  else if (mode === 'back') { now = backFrom * (1 - out(wall / BACK)); if (wall > BACK) { now = 0; setMode('play') } }
+  else if (mode === 'play') { now += dt; if (now >= TOTAL) { now = TOTAL - .001; setMode('pause') } }
+}
+/* A Part's own clock while building: arrives over D seconds of wall time, one after another. 0 waiting .. 1 landed */
+function landing(s, i) {
+  const a = sceneWall[s.i], w = sceneWall[s.i + 1] - a, n = s.parts.length, live = S.crew === 'live', gap = live ? w * .8 / n : Math.min(.075, w * .5 / n), D = live ? .7 : Math.min(.3, w * .52)
+  return { k: clamp((wall - a - i * gap) / D), since: wall - a - i * gap - D, all: clamp((wall - a - (n - 1) * gap - D) / .12) }
+}
+
+/* ---------- stage ---------- */
+let fk = 1, fr = { x: 0, y: 0 } // film px -> window px
+const held = [] // boxes and cursors in window px, rebuilt each frame
+function drawStage() {
+  const c = $('film'), g = c.getContext('2d'), [W, H] = size(), s = at(now); g.setTransform(c.width / W, 0, 0, c.height / H, 0, 0); held.length = 0
+  if (mode === 'empty' || mode === 'press') { g.fillStyle = '#050403'; g.fillRect(0, 0, W, H); return }
+  if (mode !== 'build') return drawFilm(g, now)
+  const pic = pics[s.i], all = landing(s, 0).all, B = S.stage === 'b'
+  if (!B) g.drawImage(pic.c, 0, 0)
+  else {
+    const solid = LIGHTS[s.light][1]; g.fillStyle = solid; g.fillRect(0, 0, W, H); g.globalAlpha = .55; g.imageSmoothingQuality = 'high'; g.drawImage(pic.b, 0, 0, W, H); g.globalAlpha = 1
+  }
+  s.parts.forEach((p, i) => {
+    const L = landing(s, i), r = rect(p), pad = 10, box = { x: r.x - pad, y: r.y - pad, w: r.w + 2 * pad, h: r.h + 2 * pad }, side = i % 2 ? 1 : -1
+    const wait = L.k <= 0
+    const q = clamp(L.k), live = Math.exp(-5.2 * q) * (1 + 5.2 * q) * (1 - q * q * q), swing = Math.exp(-4.2 * q) * Math.cos(7.5 * q) * (1 - q), dx = B ? live * W * .3 * side : 0, dy = B ? live * H * (.22 + .1 * (i % 3)) * (i % 3 === 1 ? -1 : 1) : 0, rot = B ? swing * .24 * -side : 0, grow = B ? 1 + live * .06 : 1 + live * .22
+    if (B && all < 1 && !p.quiet && !wait) {
+      const x = clamp(box.x, 0, W), y = clamp(box.y, 0, H), w = Math.min(box.w, W - x), h = Math.min(box.h, H - y)
+      g.save(); g.translate(x + w / 2 + dx, y + h / 2 + dy); g.rotate(rot); g.scale(grow, grow); g.globalAlpha = clamp(L.k * 6); if (live > .02) { g.shadowColor = 'rgb(0 0 0 / .4)'; g.shadowBlur = 30 * live; g.shadowOffsetY = 14 * live } g.drawImage(pic.c, x, y, w, h, -w / 2, -h / 2, w, h); g.restore()
+    }
+    held.push({ p, i, box, k: wait ? 0 : L.k, dx, dy, rot, grow, fade: 1 - clamp(L.since / .16) })
+  })
+  if (B && all > 0) { g.globalAlpha = all; g.drawImage(pic.c, 0, 0); g.globalAlpha = 1 }
+}
+const toWin = (x, y) => [fr.x + x * fk, fr.y + y * fk]
+
+/* ---------- Timeline ---------- */
+const LANES = [['scenes', 25], ['layout', 21], ['type', 21], ['camera', 21], ['light', 21], ['moves', 17], ['sound', 40]]
+let tlr, laneY = {}, X0 = 76, pps = 1
+const mix = (hex, k) => { const n = parseInt(hex.slice(1), 16), f = (v) => Math.round(lerp(v, 255, k)); return `rgb(${f(n >> 16)} ${f((n >> 8) & 255)} ${f(n & 255)})` }
+const shade = (hex, k) => { const n = parseInt(hex.slice(1), 16), f = (v) => Math.round(v * k); return `rgb(${f(n >> 16)} ${f((n >> 8) & 255)} ${f(n & 255)})` }
+const born = new Map(), shut = new Map() // clip -> clock when it was grabbed / finished
+const lane = {} // lane -> the clip its cursor is pulling
+function drawTimeline() {
+  const c = $('lanes'), g = c.getContext('2d'), w = tlr.width, h = tlr.height, lim = seen(); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, w, h); pps = (w - X0 - 14) / TOTAL
+  g.font = "10px 'Geist Mono'"; g.textBaseline = 'middle'
+  for (let t = 0; t <= TOTAL; t += .5) { const x = X0 + t * pps; g.fillStyle = C.frame; g.fillRect(x, t % 1 ? 11 : 7, 1, t % 1 ? 4 : 8); if (t % 2 === 0) { g.fillStyle = C.dim; g.fillText(t + 's', x + 4, 8) } }
+  const free = h - 20 - 8, sum = LANES.reduce((a, l) => a + l[1] + 3, 0), kk = Math.min(1.25, free / sum); let y = 20
+  for (const [name, hh0] of LANES) {
+    const hh = hh0 * kk; laneY[name] = tlr.top + y + hh / 2
+    g.fillStyle = C.well; g.fillRect(X0, y, w - X0 - 14, hh); const col = C[name] || C.muted
+    g.fillStyle = col; g.beginPath(); g.arc(12, y + hh / 2, 2.5, 0, 7); g.fill(); g.fillStyle = C.muted; g.font = "11px 'Geist'"; g.fillText(name, 21, y + hh / 2 + .5)
+    const clip = (a, b, label, scene) => {
+      if (a >= lim) return; const e = Math.min(b, lim), x = X0 + a * pps, ww = Math.max(3, (e - a) * pps - 2), fresh = mode === 'build' ? clamp(1 - (now - b) / .45) : 0, under = done() && mode !== 'back' && now >= a && now < b, lit = Math.max(fresh * .75, under ? .42 : 0)
+      const id = name + a, old = born.has(id) ? clock - born.get(id) : 9, sy = mode === 'build' ? 1 - .62 * Math.exp(-10 * old) * Math.cos(19 * old) : 1, gl = shut.has(id) ? (clock - shut.get(id)) / .42 : 9
+      g.save(); g.translate(0, y + hh / 2); g.scale(1, sy); g.translate(0, -y - hh / 2); g.save(); rr(g, x, y + 1, ww, hh - 2, 4); g.fillStyle = lit ? mix(col, lit) : shade(col, .74); g.globalAlpha = lit ? 1 : .86; g.fill(); g.globalAlpha = 1; g.clip()
+      let tx = x + 6; if (scene) { const p = pics[scene.i].c, th = hh - 6, tw = th * Math.min(1.8, p.width / p.height); if (ww > tw + 8) { g.drawImage(p, x + 3, y + 3, tw, th); tx = x + tw + 8 } }
+      g.fillStyle = '#14110e'; g.font = "600 10.5px 'Geist'"; if (g.measureText(label).width < ww - (tx - x) - 3) g.fillText(label, tx, y + hh / 2 + .5)
+      if (gl < 1) { const q = x + ww + 20 - (ww + 60) * out(gl), G = g.createLinearGradient(q - 22, 0, q + 22, 0); G.addColorStop(0, 'rgb(255 255 255 / 0)'); G.addColorStop(.5, `rgb(255 255 255 / ${.6 * (1 - gl)})`); G.addColorStop(1, 'rgb(255 255 255 / 0)'); g.fillStyle = G; g.fillRect(x, y, ww, hh) }
+      g.restore()
+      g.strokeStyle = mix(col, .35 + lit * .5); g.lineWidth = 1; rr(g, x + .5, y + 1.5, ww - 1, hh - 3, 4); g.stroke(); g.restore()
+      const k = cur['t-' + name]; if (mode === 'build' && b > now && k && !k.docked) { // the edge gives a little where it is being pulled
+        const pull = clamp(k.x - tlr.left - (x + ww) + 1, 0, 30), m = clamp(k.y - tlr.top, y + 4, y + hh - 4); if (pull > 1.5) { g.fillStyle = mix(col, lit); g.beginPath(); g.moveTo(x + ww - 3, y + 3); g.quadraticCurveTo(x + ww + pull * .35, m - 3, x + ww + pull, m); g.quadraticCurveTo(x + ww + pull * .35, m + 3, x + ww - 3, y + hh - 3); g.fill() } }
+    }
+    if (name === 'scenes') SCENES.forEach((s) => clip(s.start, s.end, s.name, s))
+    else if (name === 'moves') SCENES.forEach((s) => s.all.forEach((p, i) => [0, .2, .42].forEach((d, j) => { const t = s.start + p.from + d; if (t < lim && t < s.end) { const near = Math.abs(now - t) < .09 && mode !== 'empty'; g.fillStyle = C[p.lane]; g.beginPath(); g.arc(X0 + t * pps, y + hh * (.3 + .2 * ((i + j) % 3)), near ? 4 : 2.4, 0, 7); g.fill() } })))
+    else if (name === 'sound') { const n = peaks.length, ww = w - X0 - 14; for (let x = 0; x < ww; x += 3) { const t = x / pps; if (t > lim) break; const p = peaks[(x / ww * n) | 0] || 0, a = Math.max(1.5, p * (hh - 6)); g.fillStyle = Math.abs(t - now) < .12 && mode !== 'empty' ? mix(col, .6) : shade(col, .86); g.fillRect(X0 + x, y + (hh - a) / 2, 2, a) } }
+    else SCENES.forEach((s) => s.all.forEach((p) => p.lane === name && !overlapped(s, p) && clip(s.start + p.from, Math.min(s.end, s.start + p.from + p.len), p.label)))
+    y += hh + 3
+  }
+  if (mode !== 'empty') { const x = X0 + now * pps; const long = building() ? 0 : mode === 'back' ? out(wall / .4) : 1; g.fillStyle = '#fff'; if (long) g.fillRect(x - .75, 6, 1.5, (h - 12) * long); // no line while the Crew works; it drops down when they are done
+    rr(g, x - 5, 1, 10, 9, 2.5); g.fill() }
+}
+// Parts of one kind that overlap share the row: the later one starts where it starts, the earlier is cut short
+const overlapped = (s, p) => p.quiet
+SCENES.forEach((s) => ['type', 'layout'].forEach((l) => { const ps = s.parts.filter((p) => p.lane === l && !p.quiet).sort((a, b) => a.from - b.from); ps.forEach((p, i) => { if (ps[i + 1]) p.len = ps[i + 1].from - p.from }) }))
+
+/* ---------- the Crew: bodies with weight, and a sprung dock they live in ---------- */
+const cur = {}, DOCK = CREW.map(() => ({ x: 0, y: 0, vx: 0, vy: 0, s: 1, sv: 0, bx: 0, by: 0, warm: 0 }))
+// how each one moves: stiffness, damping (under 1 overshoots a little), curve of its path, hover speed
+const BODY = { scenes: [1.05, .82, .3, .8], layout: [.9, .76, -.42, .7], type: [1.18, .68, .38, 1.25], camera: [.74, .92, -.5, .5], light: [1, .7, .5, 1], sound: [1.12, .62, -.34, 1.4], code: [1.2, .8, .26, 1.1], review: [.78, .88, -.46, .6] }
+const add = (id, job, n) => (cur[id] = { id, job, n, lane: id[0] === 't', x: 0, y: 0, vx: 0, vy: 0, gx: 0, gy: 0, gvx: 0, gvy: 0, gain: 1, ang: 0, av: 0, st: 0, m: 1, press: 0, pv: 0, tx: 0, ty: 0, tvx: 0, tvy: 0, tr: 0, side: 1, docked: true, homing: false, wait: 0, hold: 0, age: 0, trail: [] })
+;['t-scenes', 't-layout', 't-type', 't-camera', 't-light', 't-sound', 's-layout', 's-type', 's-camera', 's-light', 'code', 'review'].forEach((id, n) => add(id, id.replace(/^[ts]-/, ''), n))
+const list = Object.values(cur), rings = [], bits = [], mouse = { x: -999, y: -999 }
+addEventListener('pointermove', (e) => { mouse.x = e.clientX; mouse.y = e.clientY })
+let ring = 9, tapped = new Set(), beatAt = -1, hopAt = 2.5
+const smooth = (a, b, x) => { const k = clamp((x - a) / (b - a)); return k * k * (3 - 2 * k) }
+const wrap = (a) => a - Math.PI * 2 * Math.round(a / (Math.PI * 2))
+const keyAt = () => { const r = $('keycap').getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2] }
+function burst() { ring = 0; born.clear(); shut.clear(); for (const k in lane) delete lane[k]; tapped = new Set(); beatAt = -1; list.forEach((c) => { c.wait = .03 + c.n * .021; c.hold = 0; c.fan = (c.n / list.length) * Math.PI * 2 - 1.2 }) }
+const mid = (el, fx = .5, fy = .5) => { const r = el.getBoundingClientRect(); return [r.left + r.width * fx, r.top + r.height * fy] }
+function tap(id, power = 1, mark = true) { // a press: the arrow dips, the tag kicks, the spot answers
+  const c = cur[id]; if (!c || c.docked || c.homing) return
+  c.pv += 15 * power; c.tvy += 210 * power; c.av += (c.n % 2 ? 1 : -1) * 3.4 * power
+  if (mark) { rings.push({ x: c.x, y: c.y, t: 0, job: c.job, r: 9 + 12 * power }); if (power >= 1) for (let i = 0; i < 6; i++) { const a = i / 6 * 6.283 + c.n, v = 190 + 90 * ((i * 7 + c.n) % 3); bits.push({ x: c.x, y: c.y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 60, t: 0, job: c.job }) } }
+}
+const grab = (name, a, b) => { const l = lane[name]; if (l && !l.done) shut.set(name + l.a, clock); lane[name] = { a, b, t: clock }; born.set(name + a, clock) }
+/* a Lane cursor at work, as an offset from the playhead: pulls its clip in strokes, floats loose when there is none */
+function workLane(j) {
+  const i = CREW.indexOf(j), f = clock * (S.crew === 'live' ? .55 : 1)
+  if (j === 'sound') { const p = peaks[clamp((now / TOTAL * peaks.length) | 0, 0, peaks.length - 1)] || 0; return [4 + 5 * Math.sin(f * 3.1), 5 - 24 * Math.min(1, p * 1.15)] } // rides the wave
+  const l = lane[j]; if (!l || l.done) return [30 + 9 * (i % 3) + 8 * Math.sin(f * 2.1 + i * 1.9), 1 + 5 * Math.sin(f * 2.9 + i * 2.3)]
+  const age = clock - l.t; if (age < .12) return [-7, 0]
+  const u = ((age - .12) / (.5 + .07 * (i % 4))) % 1, pull = u < .62 ? smooth(0, .62, u) : 1 - smooth(.62, 1, u) // long pull, quick let-back
+  return [1 + (15 + 3 * (i % 3)) * pull, 3 * Math.sin(u * 6.283 + i)]
+}
+function events() {
+  if (mode !== 'build') return
+  const once = (k, f) => { if (!tapped.has(k)) { tapped.add(k); f() } }
+  for (const s of SCENES) { if (s.start > now) break; once('s' + s.i, () => { grab('scenes', s.start, s.end); tap('t-scenes', .7); tap('s-light', .8); tap('review', .6, false) }); s.all.forEach((p, i) => { if (s.start + p.from <= now && !p.quiet) once(`${s.i}-${i}`, () => { grab(p.lane, s.start + p.from, Math.min(s.end, s.start + p.from + p.len)); tap('t-' + p.lane, .5) }) }) }
+  for (const [n, l] of Object.entries(lane)) if (l.b <= now + .01 && !l.done) { l.done = clock; shut.set(n + l.a, clock); const c = cur['t-' + n]; if (!c.docked) { c.vx += 260; c.vy -= 120 } } // let go
+  held.forEach((h) => { if (h.k >= 1 && !h.p.quiet) once(`h${at(now).i}-${h.i}`, () => tap('s-' + h.p.lane, 1)) })
+  const b = Math.floor(now / .5); if (b !== beatAt) { beatAt = b; tap('t-sound', .4, false) }
+}
+/* where each one wants to be: [x, y, 1 at work / 0 go home] */
+function targets() {
+  const s = at(now), live = S.crew === 'live', calm = mode !== 'build' && mode !== 'press', px = tlr.left + X0 + now * pps + 3
+  for (const c of list) {
+    const [k, j] = c.id.split('-'); let g = [c.x, c.y, 0]
+    if (mode === 'press') { const [x, y] = keyAt(); g = [x + Math.cos(c.fan) * 230, y + Math.sin(c.fan) * 135, 1] }
+    else if (calm) { if (mode === 'play' && c.id === 't-sound') { const [ox, oy] = workLane('sound'); g = [px + ox, laneY.sound - 2 + oy, 1] }; if (mode === 'play' && c.id === 'review') g = [...mid($('log'), .52, .84), 1] }
+    else if (c.lane) { const [ox, oy] = workLane(j); g = [px + ox, laneY[j] - 2 + oy, !live || j === 'scenes' || j === 'sound' || s.all.some((p) => p.lane === j) ? 1 : 0] }
+    else if (k === 's') {
+      const own = held.filter((h) => h.p.lane === j && !h.p.quiet), h = own.filter((h) => h.k > 0 && h.k < 1).at(-1) || own.find((h) => h.k <= 0) || own.at(-1)
+      if (h) { const cx = h.box.x + h.box.w / 2 + h.dx, cy = h.box.y + h.box.h / 2 + h.dy, a = h.rot, x = h.box.w / 2 * h.grow, y = h.box.h / 2 * h.grow, off = h.k >= 1 ? 7 : 0, q = toWin(cx + x * Math.cos(a) - y * Math.sin(a) + off, cy + x * Math.sin(a) + y * Math.cos(a) + off); const [W, H] = size(); g = [clamp(q[0], fr.x + 8, fr.x + W * fk - 4), clamp(q[1], fr.y + 8, fr.y + H * fk - 14), 1] }
+      else if (j === 'light') g = [...mid($('sw').children[s.light], .6, .6), 1]
+      else if (j === 'camera') { const [W, H] = size(), z = clock * (live ? .5 : 1.5); g = [...toWin(W * (.8 + .06 * Math.cos(z)), H * (.13 + .05 * Math.sin(z * 2))), !live || s.camera ? 1 : 0] }
+      else g = live ? [c.x, c.y, 0] : [...toWin(size()[0] * .12, size()[1] * (j === 'type' ? .9 : .84)), 1]
+    } else if (j === undefined && k === 'code') { const b = $('src').getBoundingClientRect(); g = [b.left + caret.x, clamp(caret.y, b.top + 10, b.bottom - 12), 1] }
+    else if (k === 'review') g = [...mid($('log'), .5 + .16 * Math.sin(s.i * 2.1), .8 - .14 * (s.i % 3)), 1]
+    c.goal = g
+  }
+}
+function moveDock(dt) {
+  const r = $('dots').getBoundingClientRect(), n = Math.max(1, Math.ceil(dt / .004)), h = dt / n
+  if ((hopAt -= dt) < 0) { hopAt = 1.6 + 2.4 * Math.abs(Math.sin(clock * 7.3)); const i = Math.floor(clock * 3.7) % 8; if (list.every((c) => c.docked)) { DOCK[i].vy -= 105; DOCK[i].sv += 1.2 } } // now and then one hops
+  DOCK.forEach((d, i) => { d.bx = r.left + 6 + i * 16; d.by = r.top + r.height / 2 })
+  for (let k = 0; k < n; k++) DOCK.forEach((d, i) => {
+    const L = DOCK[i - 1], R = DOCK[i + 1], own = list.filter((c) => c.job === CREW[i]), full = own.filter((c) => c.docked).length / own.length, md = Math.hypot(mouse.x - d.bx, mouse.y - d.by), lean = md < 90 ? (1 - md / 90) * 5 / (md || 1) : 0
+    const ax = 560 * (lean * (mouse.x - d.bx) - d.x) - 13 * d.vx + 420 * ((L ? L.x - d.x : 0) + (R ? R.x - d.x : 0)), ay = 560 * (lean * (mouse.y - d.by) - d.y) - 13 * d.vy + 300 * ((L ? L.y - d.y : 0) + (R ? R.y - d.y : 0))
+    d.vx += ax * h; d.vy += ay * h; d.x += d.vx * h; d.y += d.vy * h
+    d.sv += (640 * ((full ? .62 + .38 * full : 0) - d.s) - 19 * d.sv) * h; d.s += d.sv * h; d.warm += ((full < 1 ? 1 : 0) - d.warm) * (1 - Math.exp(-h * (full < 1 ? 9 : 1.3)))
+  })
+}
+const home = (c) => DOCK[CREW.indexOf(c.job)]
+function moveCrew(dt) {
+  if (!dt) return
+  events(); targets(); moveDock(dt); const live = S.crew === 'live' && mode === 'build', n = Math.max(1, Math.ceil(dt / .004)), h = dt / n
+  for (const c of list) {
+    const d = home(c), [w0, z0, bend, hov] = BODY[c.job]; let [gx, gy, on] = c.goal
+    if (c.docked) {
+      c.x = d.bx + d.x; c.y = d.by + d.y; if (!on || (c.wait -= dt) > 0) continue
+      const a = Math.PI * (.62 + .16 * Math.sin(c.n * 2.4)), v = 620 + 60 * (c.n % 4) // leave: out of the dock, down and to the left, and the dock kicks back
+      Object.assign(c, { docked: false, homing: false, vx: Math.cos(a) * v, vy: Math.sin(a) * v, gain: 0, age: 0, m: 1, tx: c.x, ty: c.y, tvx: 0, tvy: 0, ang: 0, av: 0, trail: [], gx, gy, gvx: 0, gvy: 0 }); d.vy -= 150; d.vx += 70; d.sv -= 5
+    }
+    c.age += dt
+    if (!on && !c.homing) { c.homing = true; c.hold = live ? .15 : c.n * .055; c.sx = c.x; c.sy = c.y; c.gain = 0 }
+    if (on && c.homing) { c.homing = false; c.gain = .1 }
+    const waiting = c.homing && (c.hold -= dt) > 0
+    if (waiting) { gx = c.sx; gy = c.sy } else if (c.homing) { gx = d.bx + d.x; gy = d.by + d.y }
+    const f = clock * hov, ha = waiting || !c.homing ? (c.lane ? .9 : 2.4) : 0; if (!c.lane) gx += ha * (Math.sin(f * 1.9 + c.n * 2) + .5 * Math.sin(f * 3.3 + c.n)); gy += ha * (Math.sin(f * 1.5 + c.n * 1.3) + .4 * Math.sin(f * 4.1 + c.n * 3)) // never quite still
+    const jump = Math.hypot(gx - c.gx, gy - c.gy), far = Math.hypot(gx - c.x, gy - c.y)
+    if (jump > 110) { c.gvx = c.gvy = 0; if (far > 160) c.gain = Math.min(c.gain, .22) } else { c.gvx = lerp(c.gvx, (gx - c.gx) / dt, .5); c.gvy = lerp(c.gvy, (gy - c.gy) / dt, .5) }
+    c.gx = gx; c.gy = gy
+    const fly = c.homing && !waiting, w = w0 * (fly ? 8.6 : mode === 'press' ? 11 : live ? (c.lane ? 13 : 7.5) : c.lane ? 23 : 25), z = fly ? .86 : z0, up = fly ? 5 : mode === 'press' ? 9 : live ? 5 : 17, curl = c.lane && !fly && mode !== 'press' ? 0 : bend * (fly ? 1.25 : 1)
+    let px = 0, py = 0 // keep out of each other's way, and out of the user's
+    if (!fly) { if (!c.lane) for (const o of list) if (o !== c && !o.docked && !o.lane) { const x = c.x - o.x, y = c.y - o.y, q = Math.hypot(x, y) || 1; if (q < 72) { const p = (1 - q / 72) * 5200; px += x / q * p; py += y / q * p } }
+      const x = c.x - mouse.x, y = c.y - mouse.y, q = Math.hypot(x, y) || 1; if (q < 80) { const p = (1 - q / 80) * (c.lane ? 9000 : 15000); px += x / q * p; py += y / q * p } }
+    const tw = c.tw || 40; c.side += ((c.x + 14 + tw > innerWidth - 6 ? -1 : 1) - c.side) * (1 - Math.exp(-dt * 16))
+    for (let i = 0; i < n; i++) {
+      c.gain += (1 - c.gain) * (1 - Math.exp(-h * up)); const X = gx - c.x, Y = gy - c.y, K = w * w * c.gain, near = Math.min(1, Math.hypot(X, Y) / 260)
+      c.vx += (K * (X - Y * curl * near) - 2 * z * w * (c.vx - c.gvx) + px) * h; c.vy += (K * (Y + X * curl * near) - 2 * z * w * (c.vy - c.gvy) + py) * h; c.x += c.vx * h; c.y += c.vy * h
+      const sp = Math.hypot(c.vx, c.vy), long = fly || mode === 'press' || c.age < .5, b = long ? smooth(350, 1300, sp) : .32 * smooth(1000, 3000, sp), flat = Math.PI * 2 * Math.round(c.ang / (Math.PI * 2)), head = Math.atan2(c.vy, c.vx)
+      const want = flat + b * wrap(head + 2.356 - flat) + (1 - b) * clamp((c.vx - (c.lane ? now && mode === 'build' ? pps * 2 : 0 : 0)) * (c.lane ? .0016 : .0004), -.38, .38) // fast: point where it flies. slow: lean into the move
+      c.av += (520 * (want - c.ang) - 25 * c.av) * h; c.ang += c.av * h
+      c.pv += (-900 * c.press - 34 * c.pv) * h; c.press += c.pv * h
+      const ax = c.x + (c.side > 0 ? 1 : -1) * (c.lane ? 15 : 11), ay = c.y + (c.lane ? 1 : 13); c.tvx += (900 * (ax - c.tx) - 27 * (c.tvx - c.vx * .55)) * h; c.tvy += (900 * (ay - c.ty) - 27 * (c.tvy - c.vy * .55)) * h; c.tx += c.tvx * h; c.ty += c.tvy * h
+      const ox = c.tx - ax, oy = c.ty - ay, o = Math.hypot(ox, oy); const far = c.lane ? 6 : 13; if (o > far) { c.tx = ax + ox / o * far; c.ty = ay + oy / o * far }
+      if (i % 2 === 0) c.trail.unshift([c.x, c.y])
+    }
+    const keep = Math.round((fly || mode === 'press' ? .2 : .11) / (h * 2)); c.trail.length = Math.min(c.trail.length, keep)
+    const sp = Math.hypot(c.vx, c.vy), dd = Math.hypot(c.x - d.bx, c.y - d.by); c.st = lerp(c.st, clamp(sp / 5200, 0, .34), 1 - Math.exp(-dt * 22)); c.tr = lerp(c.tr, clamp((c.tx - c.x - (c.lane ? 15 : 11) * c.side) * .016, -.3, .3), 1 - Math.exp(-dt * 20))
+    c.m = c.homing || c.age < .6 ? 1 - smooth(10, 105, dd) : c.m * Math.exp(-dt * 14)
+    if (fly && dd < 9) { d.vx += clamp(c.vx * .3, -230, 230); d.vy += clamp(c.vy * .3, -190, 190); d.sv += 9; rings.push({ x: d.bx, y: d.by, t: 0, job: c.job, r: 13 }); Object.assign(c, { docked: true, homing: false, wait: c.n * .021, trail: [] }) }
+  }
+  for (const a of [rings, bits]) for (let i = a.length; i--;) if ((a[i].t += dt) > .42) a.splice(i, 1)
+  for (const b of bits) { const k = Math.exp(-dt * 6.5); b.vx *= k; b.vy = b.vy * k + 420 * dt; b.x += b.vx * dt; b.y += b.vy * dt }
+}
+function ribbon(g, c) { // one tapered stroke behind a fast cursor
+  const T = c.trail, n = T.length, sp = Math.hypot(c.vx, c.vy), a = smooth(300, 1500, sp); if (n < 5 || a < .02) return
+  const e = T[n - 1], L = [], R = [], W = 3.4 + 1.4 * c.m; if (Math.hypot(e[0] - c.x, e[1] - c.y) < 6) return
+  for (let i = 0; i < n; i++) { const p = T[Math.max(0, i - 1)], q = T[Math.min(n - 1, i + 1)], x = q[0] - p[0], y = q[1] - p[1], l = Math.hypot(x, y) || 1, r = W * Math.pow(1 - i / (n - 1), 1.35); L.push([T[i][0] - y / l * r, T[i][1] + x / l * r]); R.unshift([T[i][0] + y / l * r, T[i][1] - x / l * r]) }
+  const col = C[c.job], G = g.createLinearGradient(c.x, c.y, e[0], e[1]); G.addColorStop(0, col); G.addColorStop(1, col + '00'); g.globalAlpha = .72 * a; g.fillStyle = G; g.beginPath(); for (const p of [...L, ...R]) g.lineTo(p[0], p[1]); g.closePath(); g.fill()
+}
+function drawDock(g) {
+  DOCK.forEach((d, i) => { const col = C[CREW[i]], x = d.bx + d.x, y = d.by + d.y, sp = clamp(Math.hypot(d.vx, d.vy) / 900, 0, .3), a = Math.atan2(d.vy, d.vx), b = 1 + .055 * Math.sin(clock * 1.7 - i * .6)
+    g.globalAlpha = .3 + .4 * d.warm; g.strokeStyle = col; g.lineWidth = 1.2; g.beginPath(); g.arc(d.bx, d.by, 5, 0, 7); g.stroke() // the empty seat
+    if (d.s > .03) { g.save(); g.translate(x, y); g.rotate(a); g.scale(1 + sp, 1 - sp * .7); g.globalAlpha = .62 + .38 * d.warm; g.fillStyle = col; g.beginPath(); g.arc(0, 0, 5.6 * Math.min(1.5, d.s) * b, 0, 7); g.fill(); g.restore() } })
+  g.globalAlpha = 1
+}
+function drawCrew() {
+  const o = $('over'), g = o.getContext('2d'); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, innerWidth, innerHeight); drawDock(g)
+  if (ring < .6) { const r = $('keycap').getBoundingClientRect(); for (let i = 0; i < 5; i++) { const k = out((ring - i * .035) / .5), d = 8 + k * (150 - i * 22); if (ring < i * .035) continue; g.globalAlpha = (1 - clamp(ring / .5)) * .8; g.strokeStyle = C.accent; g.lineWidth = 1.5; rr(g, r.left - d, r.top - d * .62, r.width + 2 * d, r.height + d * 1.24, 12 + d * .4); g.stroke() } g.globalAlpha = 1 }
+  // boxes
+  if (mode === 'build') for (const h of held) if (h.k > 0 && h.fade > 0 && !h.p.quiet) { const [cx, cy] = toWin(h.box.x + h.box.w / 2 + h.dx, h.box.y + h.box.h / 2 + h.dy), w = h.box.w * fk * h.grow, hh = h.box.h * fk * h.grow; g.save(); g.beginPath(); const [ax, ay] = toWin(0, 0); g.rect(ax, ay, size()[0] * fk, size()[1] * fk); g.clip(); g.translate(cx, cy); g.rotate(h.rot); g.globalAlpha = h.fade * clamp(h.k * 6); for (const [col, lw] of [['rgb(0 0 0 / .45)', 3], [C[h.p.lane], 1.4]]) { g.strokeStyle = col; g.lineWidth = lw; g.strokeRect(-w / 2, -hh / 2, w, hh) } g.fillStyle = '#fff'; g.strokeStyle = C[h.p.lane]; g.lineWidth = 1.3; for (const [a, b] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { g.fillRect(a * w / 2 - 3, b * hh / 2 - 3, 6, 6); g.strokeRect(a * w / 2 - 3, b * hh / 2 - 3, 6, 6) } g.restore() }
+  g.font = "600 11px 'Geist'"; g.textBaseline = 'middle'
+  for (const r of rings) { const k = out(r.t / .42); g.globalAlpha = (1 - r.t / .42) * .8; g.strokeStyle = C[r.job]; g.lineWidth = 2 * (1 - k) + .5; g.beginPath(); g.arc(r.x, r.y, 3 + r.r * k, 0, 7); g.stroke() }
+  for (const b of bits) { g.globalAlpha = 1 - b.t / .42; g.strokeStyle = C[b.job]; g.lineWidth = 1.7; g.lineCap = 'round'; g.beginPath(); g.moveTo(b.x, b.y); g.lineTo(b.x - b.vx * .022, b.y - b.vy * .022); g.stroke() }
+  for (const c of list) if (!c.docked) ribbon(g, c)
+  for (const c of list) {
+    if (c.docked) continue
+    const col = C[c.job], tw = (c.tw = g.measureText(c.job).width + 13), head = Math.atan2(c.vy, c.vx), k = 1 - c.m
+    if (k > .3) { // name tag: its own weight, swings behind
+      const w = tw * k, x = c.side > 0 ? c.tx : c.tx - w; g.save(); g.translate(c.side > 0 ? c.tx : c.tx, c.ty); g.rotate(c.tr); g.globalAlpha = k * .3; g.fillStyle = '#000'; const X = lerp(-w, 0, (c.side + 1) / 2); rr(g, X, 1, w, 18.5, 5); g.fill(); g.globalAlpha = k; g.fillStyle = col; rr(g, X, 0, w, 18, 5); g.fill(); g.clip(); g.fillStyle = '#14110e'; g.fillText(c.job, X + 6.5, 9.5); g.restore() }
+    g.save(); g.translate(c.x, c.y); g.rotate(head); g.scale(1 + c.st, 1 - c.st * .45); g.rotate(-head)
+    if (c.m > .02) { g.globalAlpha = c.m; g.fillStyle = col; g.beginPath(); g.arc(0, 0, 5.6, 0, 7); g.fill() }
+    if (k > .02) { const s = k * (1 - .3 * clamp(c.press, -.5, 1)); g.rotate(c.ang); g.globalAlpha = k; arrow(g, 0, 0, .95 * s, mix(col, .45)) }
+    g.restore()
+  }
+  g.globalAlpha = 1
+}
+
+/* ---------- panels ---------- */
+const caret = { x: 60, y: 0 }
+let blocks = [], logAll = []
+function buildPanels() {
+  $('dots').innerHTML = CREW.map((c) => `<i style="--c:var(--${c})"></i>`).join('')
+  $('roster').innerHTML = CREW.map((c) => `<div>${c}<i style="--c:var(--${c})"></i></div>`).join('')
+  $('sw').innerHTML = LIGHTS.map((l) => `<i style="--c:${l[1]}"></i>`).join('')
+  $('pre').innerHTML = Object.keys(EASE).map((e) => `<span>${e}</span>`).join('')
+  $('sl').innerHTML = ['Move', 'Scale', 'Tilt', 'Hold'].map((l) => `<div><span>${l}</span><div class="bar"><i></i><b></b></div><span></span></div>`).join('')
+  let n = 0; $('srcin').innerHTML = SCENES.map((s) => { const L = [`<s>&lt;!-- ${s.file} --&gt;</s>`, `TOTAL = <u>${s.len}</u>`, 'PARTS = [', ...s.all.map((p) => `  ${p.lane}(<em>'${p.label}'</em>, <u>${p.from}</u>, <u>${+(p.from + p.len).toFixed(2)}</u>)`), ']', `renderAt = (t) => draw(PARTS, t, <em>'${s.ease}'</em>)`, '']; return `<div class="blk">${L.map((l) => `<div class="ln" n="${++n}">${l}</div>`).join('')}</div>` }).join('')
+  blocks = [...document.querySelectorAll('.blk')].map((b) => ({ b, top: b.offsetTop, h: b.offsetHeight, lines: [...b.children] }))
+  logAll = SCENES.flatMap((s) => [[s.start, 'scenes', `cut ${s.start.toFixed(2)}`], [s.start + .02, 'light', LIGHTS[s.light][0]], ...s.parts.map((p) => [s.start + p.from, p.lane, `${p.label} placed`]), ...(s.camera ? [[s.start + s.cam[0], 'camera', s.cam[2]]] : []), [s.start + s.len * .6, 'code', `${s.file} written`], [s.start + s.len * .75, 'sound', 'on the beat'], [s.start + s.len * .9, 'review', `${s.name} ok`]].sort((a, b) => a[0] - b[0]))
+  const art = SCENES.flatMap((s) => s.parts.filter((p) => p.lane === 'layout' && !p.quiet).map((p) => [s, p])).slice(0, 12)
+  $('assets').innerHTML = ''; art.forEach(([s, p]) => { const b = document.createElement('button'), c = mk(80, 80), g = c.getContext('2d'); b.className = 'tile'; b.title = p.label; b.s = s; b.p = p; const r = rect(p), k = 66 / Math.max(r.w, r.h), pic = pics[s.i].c; g.fillStyle = LIGHTS[s.light][1]; g.fillRect(0, 0, 80, 80); g.drawImage(pic, r.x, r.y, r.w, r.h, 40 - r.w * k / 2, 40 - r.h * k / 2, r.w * k, r.h * k); b.append(c); b.onclick = () => seek(s.start + s.len * .8); $('assets').append(b) })
+  for (let i = art.length; i < 12; i++) $('assets').append(Object.assign(document.createElement('div'), { className: 'tile' }))
+  $('thumbs').innerHTML = ''; SCENES.forEach((s) => { const b = document.createElement('button'), p = pics[s.i].c, c = mk(p.width / 8, p.height / 8); c.getContext('2d').drawImage(p, 0, 0, c.width, c.height); b.className = 'tile'; b.title = s.name; b.s = s; b.append(c); b.onclick = () => seek(s.start + s.len * .8); $('thumbs').append(b) })
+}
+let shownScene = -2, shownLog = -1, vals = [0, 0, 0, 0], scroll = 0
+const setText = (el, t) => { if (el.textContent !== t) el.textContent = t }
+function paintPanels(dt) {
+  const s = at(now), on = mode !== 'empty' && mode !== 'press', lim = seen(), lt = now - s.start, key = on ? s.i : -1
+  const f = Math.floor(now * 60 + 1e-6); setText($('tc'), `${String(f / 60 | 0).padStart(2, '0')}:${String(f % 60).padStart(2, '0')}`); setText($('tag'), `frame ${String(f).padStart(4, '0')} / ${Math.round(TOTAL * 60)}`)
+  for (const b of $('assets').children) if (b.p) { b.classList.toggle('in', lim > b.s.start + b.p.from); b.classList.toggle('on', on && b.s === s && lt >= b.p.from) }
+  for (const b of $('thumbs').children) { b.classList.toggle('in', lim > b.s.start + b.s.len * .3); b.classList.toggle('on', on && b.s === s) }
+  if (key !== shownScene) {
+    shownScene = key; blocks.forEach((b, i) => b.b.classList.toggle('on', i === key)); [...$('sw').children].forEach((e, i) => e.classList.toggle('on', on && i === s.light)); $('sw').classList.toggle('in', on)
+    ;[...$('pre').children].forEach((e) => e.classList.toggle('on', on && e.textContent === s.ease)); setText($('preset'), on ? s.ease : ''); setText($('file'), on ? s.file : 'Code'); setText($('sceneof'), on ? `${s.i + 1} of ${SCENES.length}, ${s.name}` : ''); setText($('partsof'), on ? s.name : '')
+    $('rows').innerHTML = on ? s.all.map((p) => `<div><i class="dot" style="--c:var(--${p.lane})"></i><span>${p.label}</span><span>${(s.start + p.from).toFixed(2)}</span></div>`).join('') : ''
+    $('chips').innerHTML = on ? ['scenes ' + s.name, ...s.parts.slice(0, 2).map((p) => p.lane + ' ' + p.label)].map((c) => { const [j, ...r] = c.split(' '); return `<span><i style="--c:var(--${j})"></i>${j} <b>${r.join(' ')}</b></span>` }).join('') : ''
+  }
+  if (on) [...$('rows').children].forEach((e, i) => { const p = s.all[i], a = lt >= p.from; e.classList.toggle('done', a); e.classList.toggle('on', a && lt < p.from + Math.min(p.len, .5)) })
+  // code types itself while building
+  if (on) { const b = blocks[s.i], h = $('src').clientHeight, want = Math.max(0, b.top - (b.h > h - 40 ? 0 : 26)); scroll += (want - scroll) * Math.min(1, dt * 14); $('srcin').style.transform = `translateY(${-scroll}px)`; const p = done() ? 1 : clamp((wall - sceneWall[s.i]) / ((sceneWall[s.i + 1] - sceneWall[s.i]) * .85)), n = p * (b.lines.length - 1); blocks.forEach((k) => k.lines.forEach((l, i) => { const v = done() || k !== b ? (done() || k.top < b.top ? '' : 'hidden') : i <= n ? '' : 'hidden'; if (l.style.visibility !== v) l.style.visibility = v })); const li = Math.min(b.lines.length - 2, n | 0), top = $('src').getBoundingClientRect().top; caret.y = top + b.top - scroll + li * 17 + 12; caret.x = 44 + Math.min(200, (n % 1) * 190) }
+  else blocks.forEach((k) => k.lines.forEach((l) => (l.style.visibility = 'hidden')))
+  // motion
+  const cv = $('curve'), g = cv.getContext('2d'), w = cv.width / dpr, h = cv.height / dpr; g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, w, h); g.strokeStyle = C.hair; g.lineWidth = 1; for (let i = 1; i < 4; i++) { g.beginPath(); g.moveTo(w * i / 4, 0); g.lineTo(w * i / 4, h); g.moveTo(0, h * i / 4); g.lineTo(w, h * i / 4); g.stroke() }
+  if (on) { const fn = EASE[s.ease], Y = (p) => h * .86 - fn(p) * h * .58, X = (p) => 9 + p * (w - 18); g.strokeStyle = C.accent; g.lineWidth = 2; g.beginPath(); for (let i = 0; i <= 60; i++) g.lineTo(X(i / 60), Y(i / 60)); g.stroke(); const last = s.parts.filter((p) => lt >= p.from).at(-1), p = clamp(last ? (lt - last.from) / .42 : 0); g.fillStyle = C.dim; g.fillRect(X(p), 0, 1, h); g.fillStyle = '#fff'; g.beginPath(); g.arc(X(p) + .5, Y(p), 4, 0, 7); g.fill() }
+  const goal = on ? [40 + (s.i * 37) % 55, 30 + (s.i * 53) % 60, 20 + (s.i * 29) % 50, 25 + (s.i * 41) % 65] : [0, 0, 0, 0]; [...$('sl').children].forEach((e, i) => { vals[i] += (goal[i] - vals[i]) * Math.min(1, dt * 13); const [bar, num] = [e.children[1], e.children[2]]; bar.children[0].style.transform = `scaleX(${vals[i] / 100})`; bar.children[1].style.left = vals[i] + '%'; setText(num, String(Math.round(vals[i]))) })
+  const upto = done() ? (mode === 'back' ? logAll.length : logAll.length) : on ? logAll.filter((l) => l[0] <= now).length : 0
+  if (upto !== shownLog) { shownLog = upto; $('lines').innerHTML = logAll.slice(Math.max(0, upto - 16), upto).map((l) => `<div><b style="--c:var(--${l[1]})">${l[1]}</b><span>${l[2]}</span></div>`).join('') }
+}
+function paintNow() { // what is being placed right now, on the Stage itself
+  const show = mode === 'build', s = at(now), h = show ? held.filter((x) => x.k > 0 && !x.p.quiet).slice(-2) : [], t = show ? [['scenes', s.name], ...h.map((x) => [x.p.lane, x.p.label])].map(([j, l]) => `<span><i style="--c:var(--${j})"></i>${j} <b>${l}</b></span>`).join('') : ''
+  if (paintNow.last !== t) $('now').innerHTML = paintNow.last = t
+}
+function paintState() {
+  const live = S.crew === 'live', M = { empty: ['empty', 'Crew ready', 'NO SCENES'], press: ['assembling', 'Crew working', 'REPLAY'], build: live ? ['live', 'Agent working', 'LIVE'] : ['assembling', 'Crew working', 'REPLAY, BUILDING'], back: ['assembling', 'Crew working', 'BACK TO 00:00'], play: ['saved', 'Crew watching', 'PLAYING'], pause: ['saved', 'Crew idle', 'PAUSED'] }[mode]
+  setText($('state'), M[0]); setText($('crewtext'), M[1]); setText($('mode'), M[2]); $('empty').classList.toggle('gone', mode !== 'empty' && mode !== 'press'); $('keycap').classList.toggle('down', mode === 'press'); $('tag').style.display = mode === 'empty' ? 'none' : ''; $('badge').style.display = building() ? 'block' : 'none'; setText($('badge').lastChild, S.crew === 'live' ? 'Agent working' : 'Replay, crew building')
+  const lit = (i) => (building() || mode === 'back' ? true : mode === 'play' ? CREW[i] === 'sound' || CREW[i] === 'review' : false); [...$('dots').children].forEach((d, i) => d.classList.toggle('off', !lit(i))); [...$('roster').children].forEach((d, i) => d.classList.toggle('off', !lit(i))); $('play').innerHTML = svg(mode === 'play' ? 'pause' : 'play')
+}
+
+/* ---------- style screen: three templates that really play, each picture a function of t ---------- */
+const spring = (t, w = 13, z = .5) => (t <= 0 ? 0 : 1 - Math.exp(-z * w * t) * Math.cos(w * Math.sqrt(1 - z * z) * t)), ease3 = (t, a, d) => 1 - Math.pow(1 - clamp((t - a) / d), 3)
+const say = (g, s, x, y, size, color, font = "'Archivo Black'", align = 'center', max = 330) => { g.font = `${size}px ${font}`; const w = g.measureText(s).width; if (w > max) g.font = `${size * max / w}px ${font}`; g.fillStyle = color; g.textAlign = align; g.textBaseline = 'middle'; g.fillText(s, x, y); g.textAlign = 'left' }
+const mug = (g, body, rim) => { g.lineWidth = 17; g.strokeStyle = body; g.beginPath(); g.arc(72, 6, 30, -1.35, 1.35); g.stroke(); g.fillStyle = body; g.beginPath(); g.moveTo(-74, -58); g.lineTo(74, -58); g.bezierCurveTo(70, 34, 52, 72, 0, 72); g.bezierCurveTo(-52, 72, -70, 34, -74, -58); g.fill(); g.fillStyle = rim; g.beginPath(); g.ellipse(0, -58, 74, 17, 0, 0, 7); g.fill() }
+function paper(g, t) { // 360 x 640, 4 s
+  g.fillStyle = '#efe6d2'; g.fillRect(0, 0, 360, 640); g.fillStyle = 'rgb(120 96 60 / .1)'; for (let i = 0; i < 150; i++) g.fillRect((i * 97.3) % 360, (i * 53.9) % 640, 1 + i % 2, 1)
+  const kick = 1 + .035 * Math.exp(-7 * Math.max(0, t - .75)) * (t > .75) + .03 * Math.exp(-7 * Math.max(0, t - 2.4)) * (t > 2.4); g.save(); g.translate(180, 320); g.scale(kick, kick); g.translate(-180, -320)
+  if (t < 2.4) {
+    const d = spring(t - .5, 11, .62); g.fillStyle = '#1f6b46'; g.beginPath(); g.arc(180, 392, 128 * d, 0, 7); g.fill()
+    g.save(); g.translate(180, 392); g.rotate(t * .5); g.strokeStyle = '#17140f'; g.lineWidth = 2.4; g.lineCap = 'round'; g.setLineDash([.1, 9]); g.beginPath(); g.ellipse(0, 0, 160 * d, 152 * d, 0, 0, 7); g.stroke(); g.restore()
+    g.globalAlpha = ease3(t, .1, .3); say(g, 'every morning needs', 180, 112 - 12 * (1 - ease3(t, .1, .4)), 24, '#17140f', "'Geist'"); g.globalAlpha = 1
+    const k = spring(t - .7, 12, .5); if (k > .01) { g.save(); g.translate(180, 196); g.rotate(-.05 * k); g.scale(k, k); say(g, 'ritual', 0, 0, 112, '#1f6b46', 'Georgia'); g.restore() }
+    const u = spring(t - .95, 10, .58); g.save(); g.translate(180, 700 - 300 * u); g.rotate(.14 * (1 - u) + .025 * Math.sin(t * 2.2)); g.scale(1.22, 1.22); g.shadowColor = 'rgb(40 28 10 / .35)'; g.shadowBlur = 16; g.shadowOffsetY = 10; g.strokeStyle = '#fbf7ec'; g.lineWidth = 16; g.lineJoin = 'round'; mug(g, '#fbf7ec', '#fbf7ec'); g.shadowColor = 'transparent'; g.save(); g.scale(.88, .88); mug(g, '#26231f', '#0f0d0b'); g.fillStyle = 'rgb(255 255 255 / .5)'; for (let y = -30; y < 62; y += 9) for (let x = -58; x < 52; x += 9) { const r = 3.1 * clamp((x + 62) / 110) * (1 - clamp((y - 20) / 60) * .8); if (r > .5 && Math.abs(x) < 66 - Math.max(0, y) * .55) { g.beginPath(); g.arc(x + (y / 9 % 2 ? 4 : 0), y, r, 0, 7); g.fill() } } g.restore(); g.restore()
+  } else { // the picture is cut in half
+    const c = t - 2.4, a = ease3(c, .12, .5); g.fillStyle = '#1f6b46'; g.fillRect(0, 0, 360, 640)
+    for (const s of [-1, 1]) { g.save(); g.translate(180 + s * 66 * a, 330 + s * 26 * a); g.rotate(s * .09 * a); g.beginPath(); if (s < 0) { g.moveTo(-160, -170); g.lineTo(30, -170); g.lineTo(-30, 170); g.lineTo(-160, 170) } else { g.moveTo(30, -170); g.lineTo(160, -170); g.lineTo(160, 170); g.lineTo(-30, 170) } g.closePath(); g.shadowColor = 'rgb(0 0 0 / .35)'; g.shadowBlur = 18; g.shadowOffsetY = 8; g.fillStyle = '#efe6d2'; g.fill(); g.shadowColor = 'transparent'; g.clip(); g.scale(1.35, 1.35); mug(g, '#26231f', '#0f0d0b'); g.restore() }
+    g.strokeStyle = '#efe6d2'; g.lineWidth = 3; g.setLineDash([9, 8]); g.globalAlpha = 1 - a; g.beginPath(); g.moveTo(216, 130); g.lineTo(216 - 72 * ease3(c, 0, .16), 130 + 400 * ease3(c, 0, .16)); g.stroke(); g.setLineDash([]); g.globalAlpha = 1
+    const k = spring(c - .4, 12, .5); if (k > .01) { g.save(); g.translate(180, 88); g.scale(k, k); say(g, 'cut the noise', 0, 0, 62, '#efe6d2', 'Georgia'); g.restore() } }
+  g.restore()
+}
+function puck(g, x, y, r, a, rim = '#f4f3ef', core = '#17171a') { g.save(); g.translate(x, y); g.fillStyle = rim; g.beginPath(); g.arc(0, 0, r, 0, 7); g.fill(); g.fillStyle = core; g.beginPath(); g.arc(0, 0, r * .74, 0, 7); g.fill(); g.rotate(a); g.strokeStyle = 'rgb(255 255 255 / .2)'; g.lineWidth = r * .025; for (let i = 1; i < 6; i++) { g.beginPath(); g.arc(0, 0, r * .12 * i, 0, 4.4); g.stroke() } g.fillStyle = rim; g.beginPath(); g.arc(0, 0, r * .13, 0, 7); g.fill(); g.restore() }
+function launch(g, t) {
+  const Y = '#f2cf2e', K = '#0d0d0f', P = '#f4f3ef', cut = t < 1 ? 0 : t < 2 ? 1 : t < 3.1 ? 2 : 3, u = t - [0, 1, 2, 3.1][cut]
+  g.fillStyle = [K, Y, P, K][cut]; g.fillRect(0, 0, 360, 640)
+  if (cut === 0) { const z = 3.4 - 2.2 * ease3(u, 0, .85); puck(g, 180 + 90 * (1 - ease3(u, 0, .8)), 320, 105 * z, -u * 2.4) ; if (u > .55) say(g, 'hear it.', 180, 560, 40, P, "'Geist'") }
+  if (cut === 1) { for (let i = 0; i < 5; i++) say(g, 'LOUD', 180 + (i % 2 ? 1 : -1) * 260 * (1 - ease3(u, i * .04, .3)), 70 + i * 125, 150, i === 2 ? K : 'rgb(13 13 15 / .13)', undefined, 'center', 350); puck(g, 180, 320, 92 * spring(u - .12, 13, .5), u * 3, K, '#2a2a2e'); }
+  if (cut === 2) { say(g, 'ZER', 30, 128, 92, K, undefined, 'left', 220); puck(g, 296, 126, 42 * spring(u - .1, 14, .45), u * 4, K, '#33333a'); say(g, 'noise', 30, 214, 78, K, 'Georgia', 'left'); ['40 hour battery', 'folds flat', 'one button'].forEach((s, i) => { const a = u - .3 - i * .2, k = spring(a, 15, .55); if (a < 0) return; const y = 350 + i * 74; g.fillStyle = Y; rr(g, 30, y - 19, 38 * k, 38 * k, 9); g.fill(); g.strokeStyle = K; g.lineWidth = 5; g.lineCap = g.lineJoin = 'round'; const q = clamp((a - .1) / .16); g.beginPath(); g.moveTo(39, y); if (q > 0) { g.lineTo(39 + 7 * Math.min(1, q * 2), y + 7 * Math.min(1, q * 2)); if (q > .5) g.lineTo(46 + 13 * (q * 2 - 1), y + 7 - 15 * (q * 2 - 1)) } g.stroke(); g.globalAlpha = ease3(a, .04, .2); say(g, s, 84 + 14 * (1 - ease3(a, .04, .25)), y, 25, K, "'Geist'", 'left'); g.globalAlpha = 1 }) }
+  if (cut === 3) { puck(g, 180, 270, 118 * (1 + .03 * Math.sin(u * 6)), u * 1.6); const k = spring(u - .15, 13, .5); g.save(); g.translate(180, 480); g.scale(k, k); g.fillStyle = Y; rr(g, -108, -29, 216, 58, 29); g.fill(); say(g, 'Get yours', 0, 1, 27, K, "'Geist'"); g.restore() }
+}
+const lo = document.createElement('canvas'); lo.width = 90; lo.height = 160
+function pixel(g0, t) { // drawn at 90 x 160, shown big and sharp
+  const g = lo.getContext('2d'), px = (c, x, y, w, h) => { g.fillStyle = c; g.fillRect(Math.round(x), Math.round(y), w, h) }, f = Math.floor(t * 9)
+  px('#171436', 0, 0, 90, 160); for (let i = 0; i < 26; i++) if ((i + (f >> 2)) % 7) px(i % 3 ? '#6f69b8' : '#e9e6ff', (i * 37) % 90, (i * 23) % 62, 1, 1); px('#f3e6a8', 68, 10, 9, 9); px('#171436', 66, 9, 6, 7)
+  for (let i = 0; i < 9; i++) { const h = 18 + (i * 29) % 27, x = i * 14 - (t * 5) % 14; px('#262152', x, 104 - h, 12, h); for (let k = 0; k < h - 6; k += 5) if ((i * 3 + k + (f >> 3)) % 4) px('#e8c65a', x + 2 + (k % 2) * 5, 107 - h + k, 2, 2) }
+  px('#3b3278', 0, 104, 90, 56); px('#5a4fae', 0, 104, 90, 2); for (let i = 0; i < 8; i++) px('#4a4094', (i * 15 - t * 26 % 15), 112, 8, 1)
+  const step = t < 2 ? 0 : 1, u = t % 2, d = Math.round(14 * (1 - spring(u, 14, .5))); px('#0d0b22', 9, 17 - d, 74, 21); px('#fbf8ff', 8, 15 - d, 74, 21); g.font = '10px "Geist Mono"'; g.textBaseline = 'top'
+  const tiles = [0, 1, 2]; tiles.forEach((i) => { const on = t > .7 + i * .42 + step * 0, y = 46; px('#0d0b22', 11 + i * 24, y + 1, 20, 20); px(on ? '#7fe0b0' : '#5a4fae', 10 + i * 24, y - (on && t < .8 + i * .42 ? 2 : 0), 20, 20); if (on) for (const [a, b] of [[5, 10], [6, 11], [7, 12], [8, 13], [9, 12], [10, 11], [11, 10], [12, 9], [13, 8], [14, 7]]) px('#14322a', 10 + i * 24 + a, y + b - 1, 2, 2) })
+  const x = 12 + clamp(t / 2.4) * 34, cheer = t > 2.4, y = 78 + (cheer ? -Math.abs(Math.round(Math.sin(t * 9) * 5)) : f % 2), leg = !cheer && f % 2; px('#f7efe0', x, y, 20, 17); px('#f7efe0', x + 20, y + 4, 4, 2); px('#f7efe0', x + 22, y + 6, 2, 5); px('#f7efe0', x + 20, y + 11, 3, 2); px('#7a4a26', x + 1, y, 18, 3); px('#1b1838', x + 6, y + 7, 2, 3); px('#1b1838', x + 13, y + 7, 2, 3); px('#e88a8a', x + 4, y + 11, 2, 1); px('#e88a8a', x + 15, y + 11, 2, 1); px('#1b1838', x + 9, y + 11, 3, 1); px('#f7efe0', x + 4 + (leg ? 1 : 0), y + 17, 3, 5); px('#f7efe0', x + 13 - (leg ? 1 : 0), y + 17, 3, 5); if (cheer) { px('#f7efe0', x - 3, y - 2, 2, 7); px('#f7efe0', x + 21, y - 5, 2, 7) }
+  for (let i = 0; i < 3; i++) px('#fff', x + 5 + i * 4, y - 5 - ((f + i * 2) % 5), 1, 2)
+  px('#0d0b22', 7, 124, 78, 19); px('#f0d95c', 6, 122, 78, 19)
+  g0.imageSmoothingEnabled = false; g0.drawImage(lo, 0, 0, 360, 640); g0.imageSmoothingEnabled = true; say(g0, step ? 'STEP 2' : 'STEP 1', 180, (25 - d) * 4, 40, '#171436', "'Geist Mono'"); const W = (step ? ['now', 'press', 'record'] : ['first,', 'plug', 'it in']), n = Math.min(2, (u / .5) | 0); say(g0, W[n], 180, 131.5 * 4, 46, '#171436', "'Archivo Black'")
+}
+const TPL = [
+  { name: 'Paper Cutout', draw: paper, still: 2.1, say: 'Torn paper, one colour and one huge word at a time. Calm, warm, handmade.', best: 'Stories, tips, quotes', fill: 'Your words and up to 4 photos', pal: ['#efe6d2', '#1f6b46', '#17140f'] },
+  { name: 'Product Launch', draw: launch, still: 1.7, say: 'Big type, hard cuts, one bright colour. The product is always moving.', best: 'Ads, launches, shops', fill: 'Product photo, 3 benefits, button text', pal: ['#0d0d0f', '#f2cf2e', '#f4f3ef'] },
+  { name: 'Pixel Explainer', draw: pixel, still: 1.75, say: 'A small pixel cup walks people through it, one step at a time.', best: 'How-tos, lessons', fill: 'Your steps, one line each', pal: ['#171436', '#f0d95c', '#7fe0b0', '#fbf8ff'] },
+]
+let picked = 0, hover = -1; const tplT = TPL.map((t) => t.still)
+$('reel').innerHTML = TPL.map((t, i) => `<button class="tpl" data-i="${i}"><canvas width="720" height="1280"></canvas><span>${t.name}<em>placeholder</em></span></button>`).join('')
+$('libtpl').innerHTML = TPL.map((t) => `<canvas width="180" height="320" title="${t.name}"></canvas>`).join('')
+const tiles = [...$('reel').children]
+const paintTile = (c, i, t) => { const g = c.getContext('2d'); g.setTransform(c.width / 360, 0, 0, c.width / 360, 0, 0); g.save(); g.beginPath(); g.rect(0, 0, 360, 640); g.clip(); TPL[i].draw(g, t); g.restore() }
+function choose(i) { picked = i; const t = TPL[i]; tiles.forEach((e, k) => { e.classList.toggle('on', k === i); e.setAttribute('aria-pressed', k === i) }); $('gname').textContent = t.name; $('gsay').textContent = t.say; $('gfill').textContent = t.fill; $('pals').innerHTML = t.pal.map((c) => `<i style="--c:${c}"></i>`).join('') }
+tiles.forEach((e, i) => { e.onclick = () => choose(i); e.ondblclick = () => useStyle(); e.onmouseenter = () => { hover = i; if (i !== picked) tplT[i] = 0 }; e.onmouseleave = () => { hover = -1; if (i !== picked) { tplT[i] = TPL[i].still; paintTile(e.firstChild, i, tplT[i]) } } })
+function openPick(on) { $('pick').classList.toggle('open', on); if (on) { if (mode !== 'empty') setMode('empty'); tplT[picked] = 0 } document.querySelectorAll('#s-screen button').forEach((b) => b.classList.toggle('on', (b.dataset.v === 'style') === on)) }
+function useStyle() { openPick(false); setText($('state'), TPL[picked].name + ' style') }
+$('use').onclick = $('blank').onclick = useStyle; $('blank').onclick = () => openPick(false)
+document.querySelectorAll('#lib [data-lib]').forEach((b) => (b.onclick = () => { $('lib').classList.toggle('tpls', b.dataset.lib === 'tpls'); document.querySelectorAll('#lib [data-lib]').forEach((x) => x.classList.toggle('on', x === b)) }))
+;[...$('libtpl').children].forEach((c, i) => (c.onclick = () => { choose(i); openPick(true) }))
+;[['style', 'Pick a style'], ['editor', 'Editor']].forEach(([id, label]) => { const b = document.createElement('button'); b.textContent = label; b.dataset.v = id; b.onclick = () => { b.blur(); openPick(id === 'style') }; $('s-screen').append(b) })
+addEventListener('keydown', (e) => { if (!$('pick').classList.contains('open')) return; e.stopImmediatePropagation(); const d = { ArrowRight: 1, ArrowLeft: -1 }[e.key]; if (d) { choose((picked + d + 3) % 3); tplT[picked] = 0 } else if (e.key === 'Enter') { e.preventDefault(); useStyle() } }, true)
+function drawPick(dt) { if (!$('pick').classList.contains('open')) return; TPL.forEach((_, i) => { if (i !== picked && i !== hover) { if (tplT[i] !== TPL[i].still) { tplT[i] = TPL[i].still; paintTile(tiles[i].firstChild, i, tplT[i]) } return } tplT[i] = (tplT[i] + dt) % 4.2; paintTile(tiles[i].firstChild, i, Math.min(3.99, tplT[i])) }) }
+
+/* ---------- controls ---------- */
+const seek = (t) => { if (building()) return; if (mode !== 'pause') setMode('pause'); now = clamp(t, 0, TOTAL - .001); paintState() }
+const press = () => mode === 'empty' && setMode('press'), replay = () => { setMode('empty') }
+$('keycap').onclick = press; $('replay').onclick = replay
+$('play').onclick = () => { if (building() || mode === 'back') return; if (mode === 'play') setMode('pause'); else { if (now > TOTAL - .05) now = 0; setMode('play') } }
+$('prev').onclick = () => seek(SCENES[Math.max(0, at(now - .05).i - (now - at(now).start < .1 ? 0 : 0))].start); $('next').onclick = () => seek((SCENES[at(now).i + 1] || at(now)).start)
+$('mute').onclick = () => { muted = !muted; $('mute').innerHTML = svg(muted ? 'speaker-mute' : 'speaker-1'); if (mode === 'play') sound(true) }
+let drag = false; const scrub = (e) => seek((e.clientX - tlr.left - X0) / pps); $('lanes').onpointerdown = (e) => { drag = true; $('lanes').setPointerCapture(e.pointerId); scrub(e) }; $('lanes').onpointermove = (e) => drag && scrub(e); $('lanes').onpointerup = () => (drag = false)
+addEventListener('keydown', (e) => { if (e.key === 'Enter' && mode === 'empty') { e.preventDefault(); press() } else if (e.code === 'Space') { e.preventDefault(); $('play').click() } else if (e.key === 'r') replay() })
+document.querySelectorAll('[data-tab]').forEach((b) => (b.onclick = () => { $('log').classList.toggle('notes', b.dataset.tab === 'notes'); document.querySelectorAll('[data-tab]').forEach((x) => x.classList.toggle('on', x === b)) }))
+const MENUS = { File: ['New from template...', 'Open folder...|O', 'Recent Projects', '-', 'Add files to Library...', 'Save as template...', '-', 'Export...|E', 'Settings...|,'], Edit: ['Undo|Z', 'Redo|Y', '-', 'New Note|N', 'Pencil Note|P', 'Copy Fix prompt'], Scene: ['Next Scene', 'Previous Scene', '-', 'Copy "add Parts" prompt', 'Delete Scene...'], Sound: ['Add audio to Timeline...', 'Mute|M'], Crew: ['Replay build|R', '-', 'Connect your agent', 'Show live cursors', 'Guide'] }
+$('menus').innerHTML = Object.entries(MENUS).map(([k, v]) => `<div class="menu"><button>${k}</button><div class="drop">${v.map((i) => (i === '-' ? '<hr>' : `<button>${i.split('|')[0]}<kbd>${i.split('|')[1] || ''}</kbd></button>`)).join('')}</div></div>`).join('')
+const close = () => document.querySelectorAll('.menu.open').forEach((m) => m.classList.remove('open'))
+document.querySelectorAll('.menu').forEach((m) => { m.firstChild.onclick = (e) => { e.stopPropagation(); const o = m.classList.contains('open'); close(); m.classList.toggle('open', !o) }; m.onmouseenter = () => { if (document.querySelector('.menu.open')) { close(); m.classList.add('open') } } }); addEventListener('click', (e) => { if (e.target.closest('.drop')?.textContent && e.target.textContent.startsWith('Replay build')) replay(); if (e.target.closest('.drop') && e.target.textContent.startsWith('New from')) openPick(true); close() })
+
+const OPTS = { film: [['wide', '16:9'], ['tall', '9:16']], stage: [['a', 'A boxes'], ['b', 'B pieces']], look: [['ink', 'Ink'], ['slate', 'Slate']], crew: [['replay', 'Replay'], ['live', 'Live speed']] }
+for (const [k, v] of Object.entries(OPTS)) v.forEach(([id, label]) => { const b = document.createElement('button'); b.textContent = label; b.dataset.v = id; b.onclick = () => { S[k] = id; b.blur(); apply(); replay() }; $('s-' + k).append(b) })
+let dpr = 1
+function fit() {
+  dpr = Math.min(2, devicePixelRatio || 1); const [W, H] = size()
+  if (S.film === 'tall') { const h = document.querySelector('main').clientHeight - 38; root.style.setProperty('--stage-w', Math.round(Math.min(h * W / H + 14, innerWidth * .36)) + 'px') }
+  const w = $('wrap').getBoundingClientRect(); fk = Math.min(w.width / W, w.height / H); const c = $('film'); c.width = Math.round(W * fk * dpr); c.height = Math.round(H * fk * dpr); c.style.width = W * fk + 'px'; c.style.height = H * fk + 'px'; const b = c.getBoundingClientRect(); fr = { x: b.left, y: b.top }
+  const cv = $('curve'); const r0 = cv.getBoundingClientRect(); cv.width = r0.width * dpr; cv.height = r0.height * dpr
+  const l = $('lanes'); tlr = l.getBoundingClientRect(); l.width = tlr.width * dpr; l.height = tlr.height * dpr; const o = $('over'); o.width = innerWidth * dpr; o.height = innerHeight * dpr
+}
+function apply() {
+  root.dataset.film = S.film; root.dataset.look = S.look; for (const k of ['well', 'frame', 'hair', 'dim', 'muted', 'accent', ...CREW]) C[k] = css(k)
+  for (const k of Object.keys(OPTS)) [...$('s-' + k).children].forEach((b) => b.classList.toggle('on', b.dataset.v === S[k])); history.replaceState(null, '', `?film=${S.film}&stage=${S.stage}&look=${S.look}`)
+  S.film === 'tall' ? $('rosterbox').before($('lightbox')) : $('lib').append($('lightbox'))
+  makePics(); buildPanels(); fit(); shownScene = -2; shownLog = -1; $('spec').textContent = S.film === 'wide' ? '1920 x 1080, 60 fps' : '1080 x 1920, 60 fps'; $('tot').textContent = `/ ${String(TOTAL | 0).padStart(2, '0')}:${String(Math.round(TOTAL % 1 * 60)).padStart(2, '0')}`; paintState()
+}
+function frame(dt) { step(dt); if (ring < 1) ring += dt; drawStage(); drawTimeline(); paintPanels(dt); paintNow(); moveCrew(dt); drawCrew(); drawPick(dt) }
+addEventListener('resize', fit)
+;(async () => {
+  await Promise.all(["100px 'Archivo Black'", "500 20px 'Geist'", "600 20px 'Geist'", "500 20px 'Geist Mono'"].map((f) => document.fonts.load(f, 'KapeCut'))); await makeSound(); actx = new AudioContext(); apply(); TPL.forEach((t, i) => { paintTile(tiles[i].firstChild, i, t.still); paintTile($('libtpl').children[i], i, t.still) }); choose(0); openPick(q.get('screen') === 'style' || (!q.has('step') && !q.has('screen')))
+  window.proto = { tile: (i, t) => paintTile(tiles[i].firstChild, i, t), head: () => tlr.left + X0 + now * pps, crew: () => list, frame, press, setMode, seek, get s() { return { mode, now, wall } } }
+  if (q.has('step')) return // the checker steps time by hand
+  let last = performance.now(); const loop = (t) => { frame(Math.min(.05, (t - last) / 1000)); last = t; requestAnimationFrame(loop) }; requestAnimationFrame(loop)
+})()
+</script>
+</body>
+</html>
