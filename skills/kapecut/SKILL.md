@@ -19,6 +19,8 @@ Do this first, before any job here or in fix-notes.md, when the user's prompt na
 
 2. **Handshake.** Write `.kapecut/agent.json` in the Project folder: `{ "version": 1, "connected": "<now, ISO 8601>" }`. Create the `.kapecut` folder when it is missing. Then delete `.kapecut/claude.json` when it is there (an older KapeCut's handshake), so the Project keeps one. KapeCut then shows the Agent as connected. Done when `agent.json` is written and `claude.json` is gone.
 
+While you work, say what you did in the [activity log](#activity-log): the user watches it happen in KapeCut.
+
 Then, with no `project.json` in the folder, go on with the steps below. With one, the video exists: ask the user what to change, follow fix-notes.md for Notes and [Add Parts to an older Project](#add-parts-to-an-older-project) when asked for Parts, [Restyle a film](#restyle-a-film) when asked to redraw it in its new Style, and for anything else edit the Scenes and `project.json` as the steps below describe, ending with the still check (step 6) and the final check (step 7).
 
 ## Steps
@@ -42,7 +44,7 @@ Then, with no `project.json` in the folder, go on with the steps below. With one
 
 4. **project.json.** Write it in the Project folder (shape below).
 
-5. **Scenes.** For each Scene in the plan, copy `starter-2d.html` from this skill's folder (with a Style, its closest example instead, see [Style](#style)) to the Project folder under the Scene's file name (`scene-1.html`, `scene-2.html`, ...), set the canvas `width` and `height` to the Design size, set `window.TOTAL` to its length, replace the drawing in `renderAt` with what the plan says happens, and write `window.PARTS` to match it (below). Keep the starter's `?t=` and `?scale=` handling. Done when every Scene in `project.json` exists as a file.
+5. **Scenes.** For each Scene in the plan, copy `starter-2d.html` from this skill's folder (with a Style, its closest example instead, see [Style](#style)) to the Project folder under the Scene's file name (`scene-1.html`, `scene-2.html`, ...), set the canvas `width` and `height` to the Design size, set `window.TOTAL` to its length, replace the drawing in `renderAt` with what the plan says happens, and write `window.PARTS` to match it (below). Keep the starter's `?t=` and `?scale=` handling. After each Scene you save, add its lines to the [activity log](#activity-log). Done when every Scene in `project.json` exists as a file.
 
 6. **Still check.** Check every Scene yourself before handing over (method below). Fix what is wrong and check again. Done when you have looked at a still at the start (`t=0`), the middle and the last Frame (`t = TOTAL - 1/fps`; Export never draws `t = TOTAL`) of every Scene, plus one at each beat you animated, and each one shows the Scene as planned: nothing clipped or off-canvas, text readable, nothing blank except a fade you planned, and with `platforms` set, every text, logo and face inside the safe zone. A still that is all background where the plan shows something means the drawing or `window.ready` failed; the starter writes a failed `ready` on the page.
 
@@ -109,6 +111,24 @@ window.PARTS = [
 - `color` (optional): the colour of a `light` Part, as hex (`#f0a726`).
 
 List what a viewer would notice, usually 2 to 8 Parts, and at most 200: a line of captions is one Part, not one per word. The list draws nothing: `renderAt` does. So use the same numbers in both, ideally the same constants, and change the list whenever you change the drawing, the timing or `TOTAL`. KapeCut skips a Part it cannot read and still plays the Scene; the final check names it and says why.
+
+## Activity log
+
+KapeCut shows your work as you do it: a named cursor goes to each Part you made. Right after you save a file, add one line per step to `.kapecut/activity.jsonl` in the Project folder, all lines of one save in one command:
+
+```sh
+cat >> .kapecut/activity.jsonl <<'END'
+{"agent":"type","action":"placed","scene":"scene-3.html","lane":"type","label":"friends","at":1.2}
+{"agent":"camera","action":"pushed in","scene":"scene-3.html","lane":"camera","label":"push in","at":0}
+END
+```
+
+- One JSON object per line, UTF-8. Only ever add to the end; never rewrite the file.
+- `agent`: who does that job: `layout`, `type`, `camera` or `light` for a Part on that Lane, `scenes` for the Scene list, `code` for shared scripts and clean-up, `sound` for an Audio file (`label` is its file name), `review` for a check or a Note.
+- `action`: what you did, a word or three, in the past: `placed`, `made bigger`, `slowed down`.
+- `scene`, `lane`, `label`, `at`: the Part, exactly as in `window.PARTS` (`at` is its `from`). Leave out what does not apply.
+
+One line per Part you added or changed, no more: say only what you did. KapeCut works the same without the file, so when a line cannot be written, go on.
 
 ## Style
 
