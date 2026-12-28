@@ -10,7 +10,7 @@
 .ln { position: relative; height: 17px; /* LINE in code-ui.ts */ padding-left: 44px; white-space: pre; }
 /* The number and the cut line's note are drawn, not text: they are never selected or copied. */
 .ln::before { content: attr(data-n); position: absolute; left: 0; width: 34px; text-align: right; color: var(--dim); opacity: 0.7; }
-.more::before { content: attr(data-more); margin-left: 1ch; color: var(--accent); }
+.more::before { content: attr(data-more); margin-left: 1ch; color: var(--dim); }
 /* A line the last save changed: a tint that fades by itself. */
 .ln::after { content: ''; position: absolute; inset: 0; border-left: 2px solid var(--accent); background: var(--code-changed); opacity: 0; pointer-events: none; transition: opacity var(--dur-m) var(--ease-out); }
 .ln.changed::after { opacity: 1; }

@@ -50,6 +50,12 @@ that works on it.
 - Dark sets them and Glass uses the same. Coffee and Light set their own, deeper, so they show on a pale ground. System
   follows Dark or Light. `src/renderer/styles/crew-colours.test.ts` holds both ratios.
 
+## Code
+
+The Code panel (#71) is coloured in quiet tones, never the Lane and Crew colours: plain text `--muted`, tags and keywords
+`--text`, comments `--dim`, strings and numbers `--code-value` (the theme's accent mixed into `--muted`). Lines a save
+changed carry `--code-changed`, a faint tint of the accent, and an accent edge for about two seconds.
+
 ## Themes
 
 Settings > Appearance > Theme picks Dark (the default), Light, Coffee, Glass or System (#114, #19, #20). System is

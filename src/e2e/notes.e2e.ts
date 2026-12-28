@@ -97,7 +97,8 @@ test('done Notes: Claude marks one live, the user marks and undoes, a filter hid
   await expect(items.nth(0).locator('.pin.done svg')).toBeVisible({ timeout: 1000 })
   await expect(items.nth(0)).toHaveClass(/done/)
   await expect(items).toHaveCount(2)
-  expect(await fetched()).toEqual(['GET /project/notes.json']) // the Notes reloaded, no Scene did
+  // The Notes reloaded, no Scene did. b.html is the Code panel's one read: Edit went to the Note's Frame.
+  expect(await fetched()).toEqual(['GET /project/b.html', 'GET /project/notes.json'])
   await expect(page.locator('#note-pop textarea')).toHaveValue('Warmer, more orange')
   await page.keyboard.press('Enter')
   await expect.poll(() => readNotes(dir)?.notes.map((n: { done: boolean; text: string }) => [n.text, n.done])).toEqual([

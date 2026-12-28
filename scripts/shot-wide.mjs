@@ -126,6 +126,7 @@ try {
     await page.locator('#strips .badge').waitFor({ state: 'detached', timeout: 15_000 })
 
     const crew = scene(...FILM[2])
+    await page.locator('#code .changed').first().waitFor({ state: 'detached' }) // the fix above
     writeFileSync(join(dir, 'crew.html'), crew.replace('480)', '520)').replace('900 260px', '900 300px'))
     await page.locator('#code .changed').first().waitFor()
     await page.waitForTimeout(600)
