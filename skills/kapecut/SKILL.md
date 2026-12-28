@@ -42,7 +42,7 @@ Then, with no `project.json` in the folder, go on with the steps below. With one
 
 4. **project.json.** Write it in the Project folder (shape below).
 
-5. **Scenes.** For each Scene in the plan, copy `starter-2d.html` from this skill's folder to the Project folder under the Scene's file name (`scene-1.html`, `scene-2.html`, ...), set the canvas `width` and `height` to the Design size, set `window.TOTAL` to its length, and replace the drawing in `renderAt` with what the plan says happens. Keep the starter's `?t=` and `?scale=` handling. Done when every Scene in `project.json` exists as a file.
+5. **Scenes.** For each Scene in the plan, copy `starter-2d.html` from this skill's folder to the Project folder under the Scene's file name (`scene-1.html`, `scene-2.html`, ...), set the canvas `width` and `height` to the Design size, set `window.TOTAL` to its length, replace the drawing in `renderAt` with what the plan says happens, and write `window.PARTS` to match it (below). Keep the starter's `?t=` and `?scale=` handling. Done when every Scene in `project.json` exists as a file.
 
 6. **Still check.** Check every Scene yourself before handing over (method below). Fix what is wrong and check again. Done when you have looked at a still at the start (`t=0`), the middle and the last Frame (`t = TOTAL - 1/fps`; Export never draws `t = TOTAL`) of every Scene, plus one at each beat you animated, and each one shows the Scene as planned: nothing clipped or off-canvas, text readable, nothing blank except a fade you planned, and with the safe zone on, every text, logo and face inside it. A still that is all background where the plan shows something means the drawing or `window.ready` failed; the starter writes a failed `ready` on the page.
 
@@ -81,7 +81,29 @@ Every Scene page follows it (ADR 0001 in the KapeCut repo). The starter already 
 - 3D (three.js): copy a local `three/build/three.cjs` (three 0.185 or older: from 0.186 that file is a stub that loads the ES module) into the Project wrapped as a classic script (`(function(){var exports={}; <three.cjs> ; window.THREE=exports})()`), so `TOTAL` and `renderAt` still exist at page load and the file needs no web request. Render with `new THREE.WebGLRenderer({ alpha: true, preserveDrawingBuffer: true })` sized to the canvas, then `drawImage` its canvas onto `#c` inside `renderAt` and draw 2D text over it. A perspective camera at distance `(H/2)/tan(fov/2)` makes one unit one Design pixel at z = 0, so 3D objects line up with 2D text. Several classic scripts share one global scope: a Scene `const` with the same name as a helper function (`back`, `text`) throws "already been declared" and blanks the Scene, so check stills for page errors.
 - A video the user gave you (a speaker, b-roll): copy it into the Project folder and draw it through KapeCut's helper, never a `<video>` element (it draws black in Export). `<script src="/kc-video.js"></script>` before the Scene's script, then `const speaker = kcVideo('speaker.mp4')` (a path relative to the page), add `speaker.ready` to `window.ready` (after it, `speaker.duration`, `.width` and `.height` are set), and in `renderAt` `ctx.drawImage(await speaker.frameAt(t), x, y, w, h)`. `frameAt(t)` gives a canvas with the video's picture at `t` exactly, upright, in any order; draw it in the same `renderAt` before asking that video for another, and never keep it, as KapeCut redraws it on the next call. Past the video's end it holds the last picture. Its sound never plays or exports: give the user's audio as an Audio file. Pick the source time yourself (`frameAt(t + 2)` starts 2 s in). Outside KapeCut the helper does not load: see the final check.
 - `window.EVENTS` (optional): `[{ name, t }]`, the beats where a sound effect belongs. KapeCut does not read it yet; it is for the person adding sound.
+- `window.PARTS` (optional for KapeCut, write it in every Scene): what is in the Scene and when. See [Parts](#parts).
 - `?t=<seconds>`: the page draws that one Frame by itself. `?scale=<n>` draws it `n` times the Design size. The still check uses both; an Export at a resolution other than the Design size passes `?scale=` too, so draw in Design size coordinates after `ctx.scale(scale, scale)` as the starter does.
+
+## Parts
+
+KapeCut's Timeline shows each Part of a Scene as a clip, so the user sees the headline, the camera push and the colour change inside it. List them beside `window.TOTAL`, after it is set:
+
+```js
+window.PARTS = [
+  { lane: 'type', label: 'Press one key', from: 0.32, to: 1.22, box: { x: 240, y: 730, w: 1440, h: 162 }, ease: 'pop' },
+  { lane: 'camera', label: 'push in', from: 0, to: 0.9, ease: 'settle' },
+  { lane: 'light', label: 'amber', from: 0, to: 1.25, color: '#f0a726' },
+]
+```
+
+- `lane`: `type` for words, `layout` for pictures, shapes, cards and video, `camera` for a move of the whole frame (push, pan, shake), `light` for the ground colour or mood.
+- `label`: a short name the user would say, one line of plain text: the words themselves for `type`, what it is for the rest. KapeCut cuts it at 60 characters.
+- `from`, `to`: Scene time in seconds, from when it starts to come in until it is gone. `to` is after `from`, and both are inside the Scene.
+- `box` (optional): where it rests once it is in, `{ x, y, w, h }` in Design size pixels, close around it. Leave it out for `camera` and `light`.
+- `ease` (optional): how it comes in. `pop` is quick and shoots past its place, `spring` does so more softly, `settle` arrives fast and stops without shooting past, `calm` slows down gently. Leave it out when none fits.
+- `color` (optional): the colour of a `light` Part, as hex (`#f0a726`).
+
+List what a viewer would notice, usually 2 to 8 Parts, and at most 200: a line of captions is one Part, not one per word. The list draws nothing: `renderAt` does. So use the same numbers in both, ideally the same constants, and change the list whenever you change the drawing, the timing or `TOTAL`. KapeCut skips a Part it cannot read and still plays the Scene; the final check names it and says why.
 
 ## Talking-head styles
 
@@ -119,7 +141,7 @@ A still hides JavaScript errors: a Scene that throws draws a blank canvas, and a
 node <this skill folder>/check-scenes.mjs <project folder> [<stills folder>] [--at=<t>,<t>...]
 ```
 
-- It prints `PASS` or `FAIL` per Scene, with each error under a failing one: a page error, a console error, a `window.ready` that rejects or hangs past 15 s, a broken Scene contract, a `renderAt` that throws or never returns, a Scene or Audio file that is missing or outside the Project folder. It exits 1 when any Scene fails. Done when every Scene passes and it exits 0.
+- It prints `PASS` or `FAIL` per Scene, with each error under a failing one: a page error, a console error, a `window.ready` that rejects or hangs past 15 s, a broken Scene contract, a bad Part in `window.PARTS` (named, with the reason), a `renderAt` that throws or never returns, a Scene or Audio file that is missing or outside the Project folder. It exits 1 when any Scene fails. Done when every Scene passes and it exits 0.
 - It needs Playwright (`npm install playwright` in the Project folder, or `npm install -g playwright`) and drives your Chrome or Edge, so no browser download. It writes a start, middle and end still of each Scene (`scene-1-start.png`, ...), and one at each `--at=` Scene time (`--at=1.2,2.4` writes `scene-1-t1.2.png`, ...), to the stills folder, a folder outside the Project, or a new temp folder when you leave it out (the checker prints which); look at them as in the still check.
-- Without Playwright it says how to install it and runs the still check with logging instead: it fails a Scene on an `Uncaught` error at `t=0` or a "window.ready failed", and catches less: a `window.ready` that hangs still passes, and a Scene that draws a video fails until Playwright is installed. Install Playwright and run it again when you can.
+- Without Playwright it says how to install it and runs the still check with logging instead: it fails a Scene on an `Uncaught` error at `t=0` or a "window.ready failed", and catches less: a `window.ready` that hangs or a bad Part still passes, and a Scene that draws a video fails until Playwright is installed. Install Playwright and run it again when you can.
 - With Playwright, a Scene that draws a video (`kcVideo`) passes: the checker loads `kc-video-stand-in.js` from this skill's folder in place of KapeCut's helper.

@@ -27,7 +27,6 @@
 /* The rows share the height: at their smallest every Lane fits (docs/design/editor-layout.md), with room to spare the
    Scenes and the sound grow, with too many Audio files they scroll. */
 .tl-track { position: relative; min-height: 100%; display: flex; flex-direction: column; gap: 3px; cursor: pointer; touch-action: none; user-select: none; }
-#part-lanes:empty { display: none; } /* no gap for it either */
 .tl-track [data-lane] { border-radius: 4px; background: color-mix(in srgb, var(--bg) 45%, transparent); }
 .ruler { flex: none; position: relative; height: 16px; }
 .ruler span { position: absolute; top: 0; padding-left: 4px; font: 500 10px/var(--lead-label) var(--mono); color: var(--dim); white-space: nowrap; }

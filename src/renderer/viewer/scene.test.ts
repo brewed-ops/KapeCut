@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { openScene, type SceneWindow } from './scene'
+import { openScene, sceneParts, type SceneWindow } from './scene'
 
 // A Scene window as ADR 0001 defines it: canvas#c, renderAt, ready, TOTAL.
 function fakeScene(canvas: { width: number; height: number } | null) {
@@ -119,5 +119,19 @@ describe('openScene', () => {
     fontsLoaded()
     await opened
     expect(s.drawn).toEqual([0])
+  })
+})
+
+describe('sceneParts', () => {
+  const win = (scene: Partial<SceneWindow>) => ({ ...fakeScene(null).win, ...scene }) as SceneWindow
+
+  it('gives the Parts the Scene lists, held inside its length', () => {
+    expect(sceneParts(win({ PARTS: [{ lane: 'type', label: 'hi', from: 0, to: 9 }, 'bad'] }), 3, size)).toEqual([{ lane: 'type', label: 'hi', from: 0, to: 3 }])
+    expect(sceneParts(win({}), 3, size)).toEqual([])
+  })
+
+  it('a window.PARTS that throws when read gives none', () => {
+    const throws = Object.defineProperty(win({}), 'PARTS', { get: () => { throw new Error('boom') } }) // prettier-ignore
+    expect(sceneParts(throws, 3, size)).toEqual([])
   })
 })

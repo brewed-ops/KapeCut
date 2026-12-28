@@ -3,7 +3,8 @@
 // Writes: empty.png (no Project), set-up.png (an empty folder), wide.png and wide-{light,coffee,glass,system}.png,
 // playing.png, notes.png (a point and a span), scene-error.png, audio.png (12 Audio files) and audio-end.png (its last
 // lanes), code-changed.png (a save just marked its lines), code-long.png (a cut line, scrolled down) and code-gone.png
-// (the Scene's file deleted), long.png (30 Scenes), not-connected.png, small.png (1000 x 600), win32.png (the app's own window buttons).
+// (the Scene's file deleted), long.png (30 Scenes), not-connected.png, small.png (1000 x 600), parts-zoom.png
+// (zoomed in, a clip focused), parts-hidden.png, parts-odd.png (long labels, overlaps, slivers, 200 Parts), win32.png (the app's own window buttons).
 import { _electron as electron } from '@playwright/test'
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -19,9 +20,16 @@ const empty = mkdtempSync(join(tmpdir(), 'kapecut-wide-empty-'))
 const userData = mkdtempSync(join(tmpdir(), 'kapecut-wide-user-'))
 
 const FILM = [['empty', '#12100e', '#f6f2ea', 1.3], ['key', '#f0a726', '#12100e', 1.2], ['crew', '#f4ecd8', '#12100e', 1.6], ['beat', '#12100e', '#ecc94b', 1.4], ['cup', '#1f5a44', '#f6f2ea', 1.7], ['pages', '#f4ecd8', '#c8502c', 1.5], ['code', '#1b1815', '#7ccf9b', 1.3], ['cut', '#c8502c', '#f6f2ea', 0.9], ['logo', '#12100e', '#f0a726', 2]]
-const scene = (word, bg, ink, total) => `<!doctype html><canvas id="c" width="1920" height="1080"></canvas><script>
+const partsOf = (word, bg, total) => [
+  { lane: 'light', label: bg, from: 0, to: total, color: bg },
+  { lane: 'type', label: word, from: 0.1, to: total * 0.8, box: { x: 130, y: 280, w: 900, h: 260 }, ease: 'pop' },
+  { lane: 'type', label: 'gets to work', from: total * 0.5, to: total - 0.05 },
+  ...(total > 1.3 ? [{ lane: 'layout', label: 'keycap', from: 0.3, to: total - 0.1 }, { lane: 'camera', label: 'push in', from: 0, to: total * 0.6, ease: 'settle' }] : []),
+]
+const scene = (word, bg, ink, total, parts = partsOf(word, bg, total)) => `<!doctype html><canvas id="c" width="1920" height="1080"></canvas><script>
 const g = document.getElementById('c').getContext('2d')
 window.TOTAL = ${total}
+window.PARTS = ${JSON.stringify(parts)}
 window.renderAt = (t) => {
   g.fillStyle = '${bg}'; g.fillRect(0, 0, 1920, 1080)
   g.fillStyle = '${ink}'; g.font = '900 260px Helvetica'; g.fillText('${word}', 130 + 60 * t, 480)
@@ -143,6 +151,27 @@ try {
     await shoot(page, 'code-gone')
     writeFileSync(join(dir, 'crew.html'), crew)
     await page.locator('#strips .badge').waitFor({ state: 'detached', timeout: 15_000 })
+
+    for (let i = 0; i < 3; i++) await page.locator('#zoom-in').click()
+    await page.locator('#part-lanes button[aria-current]').first().focus()
+    await shoot(page, 'parts-zoom')
+    await page.locator('#zoom-fit').click()
+    await page.locator('#part-lanes-toggle').click()
+    await shoot(page, 'parts-hidden')
+    await page.locator('#part-lanes-toggle').click()
+    const odd = [
+      ...Array.from({ length: 196 }, (_, i) => ({ lane: 'light', label: `n${i}`, from: i * 0.008, to: i * 0.008 + 0.008 })),
+      { lane: 'type', label: '<b>A label that goes on</b> and on well past the end of any clip', from: 0, to: 1.6 },
+      { lane: 'type', label: 'over it', from: 0.8, to: 1.2 },
+      { lane: 'layout', label: 'a sliver', from: 0.5, to: 0.501 },
+      { lane: 'camera', label: 'long', from: 0, to: 99 },
+    ]
+    writeFileSync(join(dir, 'crew.html'), scene(...FILM[2], odd))
+    await page.locator('#part-lanes button', { hasText: 'over it' }).waitFor({ timeout: 15_000 })
+    await page.waitForTimeout(300)
+    await shoot(page, 'parts-odd')
+    writeFileSync(join(dir, 'crew.html'), scene(...FILM[2]))
+    await page.locator('#part-lanes button', { hasText: 'over it' }).waitFor({ state: 'detached', timeout: 15_000 })
 
     const sounds = Array.from({ length: 12 }, (_, i) => `sound-${i + 1}.wav`)
     for (const f of sounds) writeFileSync(join(dir, f), wav(2))
