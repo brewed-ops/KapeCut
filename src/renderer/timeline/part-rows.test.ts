@@ -1,9 +1,10 @@
 import { expect, test } from 'vitest'
 import { filmParts, type FilmPart, type Part, type PartLane } from '../viewer/parts'
+import { sceneLayout } from '../viewer/scene-layout'
 import { partRows } from './part-rows'
 
 const part = (label: string, from: number, to: number, lane: PartLane = 'type'): Part => ({ lane, label, from, to })
-const film = (...scenes: Part[][]) => filmParts(scenes.map((parts, i) => ({ file: `${i}.html`, start: i * 10, end: i * 10 + 10, parts })), 30)
+const film = (...scenes: Part[][]) => filmParts(sceneLayout(scenes.map((_, i) => ({ file: `${i}`, total: 10 })), 30), (file) => scenes[+file], 30)
 /** Each Part as "label row/rows of its Lane". */
 const rows = (parts: FilmPart[]) => {
   const placed = partRows(parts)

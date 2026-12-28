@@ -18,6 +18,9 @@ the one whose place it takes. Main refuses unless project.json still lists both 
 meanwhile is never shuffled by a stale page, while an edit that moved neither is kept. It refuses during an Export too.
 `scenes` is written the same way as `audio`. No Note is written: a Note finds its Scene by file name (ADR 0003).
 
+**Entries of `scenes` may be objects** (ADR 0013): both edits above move or take out the whole entry, and a Scene's page goes
+to the trash only with its last one.
+
 **A fourth exception: where the video will be posted (#88).** `platforms`, written the same way as `audio` (ADR 0012).
 
 **The values of Parts are not in it.** What the user changes inside a Scene goes to `edits.json`, a file only the app writes (ADR 0015).

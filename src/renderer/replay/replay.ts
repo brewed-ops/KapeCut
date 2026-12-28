@@ -301,7 +301,7 @@ export function replayAt(plan: Plan, s: number): Show {
   // On the way back the Stage holds the last Frame, then waits on the first: no film in fast reverse
   const time = step === 'press' ? 0 : step === 'build' ? timeAt(s, T) : step === 'back' ? T * (1 - out(back / BACK)) : min(T, s - PLAY_AT)
   const stage = step !== 'back' ? time : back < BACK / 2 && !still ? T : 0
-  const scene = max(0, film.scenes.filter((x) => x.start <= stage + 1e-9).length - 1)
+  const scene = film.scenes.reduce((last, x, i) => (x.start <= stage + 1e-9 && x.end > x.start ? i : last), 0) // one that is off has no time
   const on = scenes[scene]
   const pieces = step === 'build' ? on.pieces.map((p) => pieceAt(plan, p, s)) : []
   const built = step === 'back' || step === 'play'

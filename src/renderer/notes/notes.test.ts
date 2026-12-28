@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { projectTime, timeIn } from '../viewer/project-time'
+import { sceneLayout } from '../viewer/scene-layout'
 import { addNote, crossedApart, sceneIndex, notesOnScene, deleteNote, editNote, mergeNotes, parseNotes, readNotes, spanAt, spanOf, type NotesFile } from './notes'
 
 const at = { scene: 'a.html', sceneTime: 0.2, time: 0.2, frame: 6 }
@@ -41,10 +41,10 @@ describe('notes.json', () => {
 
   describe('a span follows its start Scene on re-order', () => {
     // Three Scenes of 15 Frames at 30 fps. The span covers a.html Frames 10 to 14 and b.html Frames 0 to 4: the a to b cut.
-    const order = (...scenes: string[]) => ({ scenes, pt: projectTime(scenes.map(() => 0.5), 30) })
+    const order = (...scenes: string[]) => sceneLayout(scenes.map((file) => ({ file, total: 0.5 })), 30)
     type Span = { scene: string; sceneTime: number; range: { start: number; end: number }; scenes?: string[] }
     const crossing: Span = { scene: 'a.html', sceneTime: 10 / 30, range: { start: 10 / 30, end: 20 / 30 }, scenes: ['a.html', 'b.html'] }
-    const where = (note: Span, { scenes, pt }: ReturnType<typeof order>) => spanAt(note.range, timeIn(sceneIndex(note, scenes), note.sceneTime, pt))
+    const where = (note: Span, layout: ReturnType<typeof order>) => spanAt(note.range, layout.noteTime(note))
 
     it('moves with its start Scene and keeps its length', () => {
       const moved = where(crossing, order('c.html', 'a.html', 'b.html'))
@@ -97,6 +97,15 @@ describe('notes.json', () => {
       expect(ns(2)).toEqual([5])
       expect(ns(1)).toEqual([2, 4]) // a span that ends in b.html (3) stays with its start Scene
       expect(ns(3)).toEqual([7])
+    })
+
+    it('deleting a Strip of a split Scene keeps the Notes, but for a span drawn over the cut from that very Strip', () => {
+      const entries = [{ file: 'a.html', to: 1 }, { file: 'x.html', off: true }, { file: 'a.html', from: 1 }, 'b.html']
+      const span = (n: number, sceneTime: number) => ({ n, scene: 'a.html', scenes: ['a.html', 'b.html'], sceneTime })
+      const ns = (i: number) => notesOnScene([{ n: 1, scene: 'a.html', sceneTime: 2 }, span(2, 1.8), span(3, 0.5), { n: 4, scene: 'x.html' }], i, entries).map((x) => x.n)
+      expect(ns(2)).toEqual([2])
+      expect(ns(0)).toEqual([3])
+      expect(ns(1)).toEqual([4]) // off, but its page goes with it
     })
 
     it('stores the Scenes it crossed, and a file without them still opens', () => {

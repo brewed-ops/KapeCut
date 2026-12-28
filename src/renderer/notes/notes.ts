@@ -1,3 +1,5 @@
+import { stripOf, type SceneEntry } from '../viewer/strips'
+
 /**
  * notes.json, the hand-off file between the user and Claude (spec #9). Coordinates are Design-size pixels.
  * `next` is the number the next Note gets, kept in the file so a deleted Note's number is never handed out again.
@@ -10,31 +12,58 @@ export type Range = { start: number; end: number }
 export const spanOf = (a: number, b: number, fps: number): Range => ({ start: Math.min(a, b) / fps, end: (Math.max(a, b) + 1) / fps })
 /** A span as drawn (`range`), moved to start at `start`: it keeps its length (ADR 0003). */
 export const spanAt = (range: Range, start: number): Range => ({ start, end: start + range.end - range.start })
-// Where Scenes `run` sit next to each other, in that order, in `order`; -1 when nowhere.
-const runAt = (run: string[], order: string[]) => order.findIndex((_, i) => run.every((s, k) => order[i + k] === s))
+type OnScene = Pick<Note, 'scene' | 'scenes'>
+/** The files of the Strips in play order, null for one that is off: it is nobody's neighbour. */
+export type Order = readonly (string | null)[]
+// The Strips the crossed Scenes of a span over a cut start on, best first: where they still follow each other, one Strip
+// each; then where they do with the Strips of a split Scene taken as one, the Strip nearest the cut first.
+function runs(scenes: string[], order: Order) {
+  const on = order.flatMap((file, i) => (file === null ? [] : [{ file, strips: [i] }]))
+  const at = (list: typeof on, run: string[]) => list.filter((_, i) => run.every((s, k) => list[i + k]?.file === s)).flatMap((g) => g.strips)
+  const joined = on.reduce<typeof on>((all, { file, strips }) => {
+    const last = all.at(-1)
+    if (last?.file === file) last.strips.unshift(...strips)
+    else all.push({ file, strips: [...strips] })
+    return all
+  }, [])
+  return [...at(on, scenes), ...(scenes.some((s) => s !== scenes[0]) ? at(joined, onceEach(scenes)) : [])]
+}
+/** The files without the repeats that follow each other: a split Scene is still one Scene. */
+export const onceEach = (files: string[]) => files.filter((f, i) => f !== files[i - 1])
 /**
  * A span over a cut whose Scenes (`scenes`) are no longer next to each other, in that order, anywhere in `order` (a
  * Project may list one Scene file twice). Also true when one of them is gone, or `scenes` no longer starts at `scene`.
  */
-export const crossedApart = ({ scene, scenes }: Pick<Note, 'scene' | 'scenes'>, order: string[]) =>
-  !!scenes && (scenes[0] !== scene || runAt(scenes, order) < 0)
+export const crossedApart = ({ scene, scenes }: OnScene, order: Order) => !!scenes && (scenes[0] !== scene || !runs(scenes, order).length)
 /**
- * Where a Note's Scene is in `order`; -1 when it is gone. A span over a cut takes the copy its crossed Scenes still follow,
- * so a Scene listed twice keeps it on the cut it was drawn on; any other Note takes the first copy.
- * shortcut: when the crossed Scenes repeat as a whole, the first run wins; store the Scene's index if that bites.
+ * The Strips a Note may be on, best first; none when its Scene is gone or off. A span over a cut takes the copy its
+ * crossed Scenes still follow, so a Scene listed twice keeps it on the cut it was drawn on; any other Note takes the first copy.
+ * shortcut: when the crossed Scenes repeat as a whole, the first run wins; store the Strip's index if that bites.
  */
-export function sceneIndex(note: Pick<Note, 'scene' | 'scenes'>, order: string[]) {
-  const run = note.scenes && !crossedApart(note, order) ? runAt(note.scenes, order) : -1
-  return run >= 0 ? run : order.indexOf(note.scene)
+export function noteStrips(note: OnScene, order: Order): number[] {
+  if (note.scenes && !crossedApart(note, order)) return runs(note.scenes, order)
+  return order.flatMap((f, i) => (f === note.scene ? [i] : []))
+}
+/** Where a Note's Scene is in `order`: the first Strip it may be on that `shows` its moment, else the first; -1 when it is gone. */
+export function sceneIndex(note: OnScene, order: Order, shows: (i: number) => boolean = () => true) {
+  const strips = noteStrips(note, order)
+  return strips.find(shows) ?? strips[0] ?? -1
 }
 /**
- * The Notes that go with Scene `index` of `order` when it is deleted: Marked on it, or a span that starts in it. When
- * `order` lists that page again elsewhere, the page stays, and so do its Notes: only a span over a cut drawn from this
- * copy goes.
+ * The Notes that go with entry `index` of `entries` when it is deleted: Marked on its Scene, or a span that starts in it.
+ * When `entries` lists that page again elsewhere, the page stays, and so do its Notes: only a span over a cut drawn from
+ * this copy goes.
  */
-export const notesOnScene = <N extends Pick<Note, 'scene' | 'scenes'>>(notes: N[], index: number, order: string[]) => {
-  const listedAgain = order.filter((f) => f === order[index]).length > 1
-  return notes.filter((n) => sceneIndex(n, order) === index && (!listedAgain || (!!n.scenes && !crossedApart(n, order))))
+export function notesOnScene<N extends OnScene & Partial<Pick<Note, 'sceneTime'>>>(notes: N[], index: number, entries: SceneEntry[]) {
+  const strips = entries.map(stripOf)
+  const { file } = strips[index]
+  if (strips.filter((s) => s.file === file).length === 1) return notes.filter((n) => n.scene === file)
+  const order = strips.map((s) => (s.off ? null : s.file))
+  const shows = (t = 0) => (i: number) => {
+    const { from = 0, to = Infinity, hold } = strips[i]
+    return hold === undefined ? from <= t && t < to : hold === t
+  }
+  return notes.filter((n) => n.scenes && !crossedApart(n, order) && sceneIndex(n, order, shows(n.sceneTime)) === index)
 }
 export type Note = {
   n: number

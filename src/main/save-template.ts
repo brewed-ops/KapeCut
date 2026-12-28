@@ -6,6 +6,7 @@ import { fileKind } from '../renderer/files/kind'
 import { cardText, readCardOnly, type Template } from '../renderer/style/template'
 import { parseProject, type Size } from '../renderer/viewer/project'
 import { editKey, readEdits } from '../renderer/viewer/edits'
+import { fileOf } from '../renderer/viewer/strips'
 import { staysUnder } from './file-under'
 import { remuxArgs } from './mix'
 import { move, writeAtomic } from './owned-writes'
@@ -37,7 +38,7 @@ const readText = (file: string) => readFile(file, 'utf8')
 
 const readFilm = async (project: string) => {
   const film = parseProject(JSON.parse(await readText(join(project, 'project.json'))))
-  return { ...film, scenes: [...new Set(film.scenes)] }
+  return { ...film, scenes: [...new Set(film.scenes.map(fileOf))] } // whole Scenes: how the film cuts them is not part of a look
 }
 const sizeOf = async (project: string, file: string) => {
   const found = await stat(join(project, file)).catch(() => null)

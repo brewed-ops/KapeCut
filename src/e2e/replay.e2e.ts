@@ -58,7 +58,7 @@ const key = (page: Page) => page.locator('#replay-stage .key')
 const out = (page: Page) => page.evaluate((ids) => ids.filter((id) => (window as unknown as Hooked).kapecutCrew.at(id)), CURSORS.map((c) => c.id))
 /** The clips that show, with how far: strips, then Parts. */
 const clips = (page: Page) =>
-  page.locator('#strips > div, #part-lanes button').evaluateAll((all) => all.filter((el) => getComputedStyle(el).visibility !== 'hidden').map((el) => `${el.textContent}${(el as HTMLElement).style.clipPath ? ' growing' : ''}`))
+  page.locator('#strips > div, #part-lanes button').evaluateAll((all) => all.filter((el) => getComputedStyle(el).visibility !== 'hidden').map((el) => `${(el.querySelector('span') ?? el).textContent}${(el as HTMLElement).style.clipPath ? ' growing' : ''}`))
 /** How tall the playhead's line is drawn, of its whole height. */
 const line = (page: Page) =>
   page.locator('#playhead').evaluate((el) => {

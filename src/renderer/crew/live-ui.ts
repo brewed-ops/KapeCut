@@ -26,8 +26,10 @@ type Follow = {
   film(): Film
   /** Where the last save changed a Scene's code, undefined while the Code panel shows another file. */
   code(scene: string): DOMRect | undefined
-  /** Each Scene in Project time, and the film's Parts, as the Timeline shows them. */
+  /** Each Strip in Project time, and the film's Parts, as the Timeline shows them. */
   rows(): { file: string; start: number; end: number }[]
+  /** Where the film shows Scene time t of a Scene, in Project time; NaN while it does not. */
+  timeOf(scene: string, t: number): number
   parts(): FilmPart[]
   /** Where a Part's clip is, undefined while the Timeline draws none. */
   clip(part: FilmPart): Rect | undefined
@@ -67,7 +69,7 @@ const tile = (file: string) => {
  * all; the log and the header work either way.
  */
 export function wireLive(opened: number, cursors: boolean) {
-  let follow: Follow = { film: () => ({ scenes: [], audio: [] }), code: () => undefined, rows: () => [], parts: () => [], clip: () => undefined, stage: () => ({ size: { w: 1, h: 1 } }) }
+  let follow: Follow = { film: () => ({ scenes: [], audio: [] }), code: () => undefined, rows: () => [], timeOf: () => NaN, parts: () => [], clip: () => undefined, stage: () => ({ size: { w: 1, h: 1 } }) }
 
   /** The end of a Part's clip, in its own row. Before the Scene has the Part, and with the Lanes hidden: its moment there. */
   const clipEnd = (t: Extract<Target, { on: 'part' }>): Goal | undefined => {
@@ -79,11 +81,12 @@ export function wireLive(opened: number, cursors: boolean) {
       return middle({ ...clip, left: x, right: x }, $('tl-scroll'))
     }
     const rows = follow.rows()
-    const i = rows.findIndex((r) => r.file === t.scene)
+    const time = part ? part.start : t.at === undefined ? NaN : follow.timeOf(t.scene, t.at)
+    const showing = part ? part.scene : rows.findIndex((r) => r.file === t.scene && r.start <= time && time < r.end)
+    const i = showing < 0 ? rows.findIndex((r) => r.file === t.scene) : showing
     const strip = $('strips').children[i]?.getBoundingClientRect()
     if (!strip) return tile(t.scene) // not in the film yet
-    const at = part?.from ?? t.at
-    const x = strip.left + strip.width * (at === undefined ? 0.5 : clamp(at / (rows[i].end - rows[i].start || 1)))
+    const x = strip.left + strip.width * (Number.isFinite(time) ? clamp((time - rows[i].start) / (rows[i].end - rows[i].start || 1)) : 0.5)
     const { top, bottom } = lane?.getBoundingClientRect() ?? strip
     const place = middle({ left: x, right: x, top, bottom }, $('tl-scroll'))
     return place && { ...place, clip: part ? undefined : null } // nothing to hold yet: it floats there
