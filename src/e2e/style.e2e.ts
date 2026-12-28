@@ -54,7 +54,7 @@ test('from the wall to an Agent\'s first Scene: the shipped stand-in becomes the
     expect(await connectPrompt(app, page)).toContain('This Project has a Style, "Stand-in": read `style/style.md`')
 
     // What SKILL.md tells the Agent to do: start from an example, its shared files now under style/.
-    writeFileSync(join(dir, 'scene-1.html'), readFileSync(join(dir, 'style/examples/scene-1.html'), 'utf8').replace('../motion.js', 'style/motion.js').replaceAll('Just a stand-in', 'Fresh bread'))
+    writeFileSync(join(dir, 'scene-1.html'), readFileSync(join(dir, 'style/examples/scene-1.html'), 'utf8').replaceAll('src="../', 'src="style/').replaceAll('Just a stand-in', 'Fresh bread'))
     writeFileSync(join(dir, 'project.json'), JSON.stringify({ size: { w: 1080, h: 1920 }, fps: 30, scenes: ['scene-1.html'] }))
     await expect(page.locator('#export')).toBeEnabled({ timeout: 15_000 })
     await expect(page.locator('#pick')).toBeHidden()
@@ -151,7 +151,7 @@ function film(style = true) {
   const dir = temp('film')
   if (style) cpSync('skills/templates/stand-in', join(dir, 'style'), { recursive: true })
   const scene = readFileSync('skills/templates/stand-in/examples/scene-1.html', 'utf8')
-  writeFileSync(join(dir, 'a.html'), scene.replace('../motion.js', 'style/motion.js'))
+  writeFileSync(join(dir, 'a.html'), scene.replaceAll('src="../', 'src="style/'))
   writeFileSync(join(dir, 'b.html'), '<canvas id="c" width="1080" height="1920"></canvas><script>window.TOTAL = 1; window.renderAt = () => {}</script>')
   writeFileSync(join(dir, 'project.json'), JSON.stringify({ name: 'Film', size: { w: 1080, h: 1920 }, fps: 30, scenes: ['a.html', 'b.html'] }))
   if (!style) writeFileSync(join(dir, 'a.html'), readFileSync(join(dir, 'b.html')))

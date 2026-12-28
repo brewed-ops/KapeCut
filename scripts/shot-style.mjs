@@ -90,7 +90,7 @@ try {
     const project = join(work, name)
     mkdirSync(project)
     cpSync('skills/templates/stand-in', join(project, 'style'), { recursive: true })
-    for (const n of [1, 2, 3]) writeFileSync(join(project, `scene-${n}.html`), readFileSync(`skills/templates/stand-in/examples/scene-${n}.html`, 'utf8').replace('../motion.js', 'style/motion.js'))
+    for (const n of [1, 2, 3]) writeFileSync(join(project, `scene-${n}.html`), readFileSync(`skills/templates/stand-in/examples/scene-${n}.html`, 'utf8').replaceAll('src="../', 'src="style/'))
     writeFileSync(join(project, 'project.json'), JSON.stringify({ name, size: { w: 1080, h: 1920 }, fps: 30, scenes: [1, 2, 3].map((n) => `scene-${n}.html`) }))
     const app = await electron.launch({ args: ['.', `--user-data-dir=${join(work, 'user')}`], env: { ...process.env, KAPECUT_PROJECT: project, KAPECUT_TEMPLATES: templates } })
     try {

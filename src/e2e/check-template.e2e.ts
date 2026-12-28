@@ -93,7 +93,7 @@ test('a format it claims but breaks fails, by Scene and format', () => {
   // Drawn for a tall picture only: in a wide or square one these words sit under its edge.
   t.edit('examples/scene-1.html', 'y: H / 2 - S * 0.093', 'y: 1500')
   // The box says it fits; the words themselves run out of the side in every shape but the wide one.
-  t.edit('examples/scene-3.html', 'motion.words(g, t, closing)', "motion.words(g, t, { ...closing, text: 'Yours goes here and goes on' })")
+  t.edit('examples/scene-3.html', 'motion.words(g, t, closing)', "motion.words(g, t, { ...closing, w: 4000, text: 'Yours goes here and goes on' })")
   const { code, out } = check(t.dir)
   expect(out).toMatch(/FAIL examples\/scene-1\.html: in 16:9, .*"Just a stand-in".*outside the 1920x1080 picture/)
   expect(out).toMatch(/FAIL examples\/scene-1\.html: in 1:1, /)
