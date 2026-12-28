@@ -13,10 +13,10 @@
       const { g, W, H, S } = motion.page()
       const left = W / 2 - S * 0.38
       const lines = ['One line here', 'One more here', 'And a third'].flatMap((text, i) => {
-        const [from, middle] = [0.1 + i * 0.3, H / 2 + (i - 1) * S * 0.2 - S * 0.034]
+        const [from, middle] = [0.1 + i * 0.3, H / 2 + (i - 1) * S * 0.2 - S * 0.035]
         return [
           { id: `marker-${i + 1}`, lane: 'layout', label: `marker ${i + 1}`, from, x: left, y: middle - S * 0.035, w: S * 0.05, h: S * 0.07, color: '#3f6f8f', ease: 'settle' },
-          { id: `line-${i + 1}`, lane: 'type', text, from: from + 0.08, x: left + S * 0.1, y: middle - S * 0.055, w: S * 0.62, h: S * 0.11, size: S * 0.095, color: '#1d1c1a', ease: 'settle' },
+          { id: `line-${i + 1}`, lane: 'type', text, from: from + 0.08, x: left + S * 0.1, y: middle - S * 0.0542, w: S * 0.62, h: S * 0.11, size: S * 0.095, color: '#1d1c1a', ease: 'settle' },
         ]
       })
 
