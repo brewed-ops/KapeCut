@@ -38,6 +38,7 @@ const bridge = {
     removeRecent: (dir: string): Promise<string[]> => ipcRenderer.invoke('project:remove-recent', dir),
     // Resolves true when project.json had changed on disk since the app last wrote it: read it again.
     setAudio: (list: unknown): Promise<boolean> => ipcRenderer.invoke('project:audio', list),
+    setPlatforms: (list: string[]): Promise<boolean> => ipcRenderer.invoke('project:platforms', list),
     // Main checks the Scene is still `file` at `index` in project.json, and refuses the last one. Resolves to the list it
     // took the Scene from.
     deleteScene: (index: number, file: string): Promise<string[]> => ipcRenderer.invoke('project:delete-scene', index, file),

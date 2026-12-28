@@ -42,6 +42,14 @@ describe('parseProject', () => {
     expect(() => parseProject({ name: 7, size: { w: 1080, h: 1920 }, scenes: ['a.html'] })).toThrow(/name/)
   })
 
+  it('reads the optional platforms it will be posted on; an older Project has none', () => {
+    const film = { size: { w: 1080, h: 1920 }, scenes: ['a.html'] }
+    expect(parseProject({ ...film, platforms: ['youtube-shorts', 'tiktok'] }).platforms).toEqual(['tiktok', 'youtube-shorts'])
+    expect(parseProject({ ...film, platforms: [] }).platforms).toEqual([])
+    expect(parseProject(film).platforms).toBeUndefined()
+    expect(() => parseProject({ ...film, platforms: ['myspace'] })).toThrow(/"platforms" must be a list of tiktok/)
+  })
+
   it('rejects a Project with no Scenes', () => {
     expect(() => parseProject({ size: { w: 1080, h: 1920 }, scenes: [] })).toThrow(/Scene/)
   })

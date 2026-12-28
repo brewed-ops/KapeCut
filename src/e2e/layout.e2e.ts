@@ -294,6 +294,7 @@ test('no Project open: the window is the first step alone, and Open folder opens
   const dir = project(192, 108)
   const { app, page } = await launch({ waitForExport: false })
   try {
+    await page.setViewportSize({ width: 1440, height: 900 }) // on a small window Notes is a tab behind Code, and CI screens are small
     await expect(page.locator('#stage .error')).toContainText('Open a Project folder', { timeout: 15_000 })
     for (const panel of ['.side', '.notes', '#timeline', '#connect-bar']) await expect(page.locator(panel), panel).toBeHidden()
     const [view, first] = await Promise.all([box(page, '#view'), box(page, '#stage .error')])
