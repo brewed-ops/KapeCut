@@ -1,10 +1,11 @@
 /* The Part Lanes on the Timeline (#72): rows of clips between the Scene strips and the Audio lanes. The rows are the track's
    own flex items, so all Lanes share its height; #part-lanes is empty, and takes no room, while they are hidden. */
 #part-lanes { display: contents; }
-#part-lanes > [data-lane] { flex: 1 0 18px; max-height: 24px; position: relative; overflow: hidden; }
+/* --rows: as many as the Lane has Parts on at once (part-rows.ts). One is 18 to 24 px, each more adds 15 to 21. */
+#part-lanes > [data-lane] { flex: var(--rows) 0 calc(var(--rows) * 15px + 3px); max-height: calc(var(--rows) * 21px + 3px); position: relative; overflow: hidden; }
 /* A clip keeps its Lane's colour as it is, so its label stays readable; the one under the playhead is lighter, with a line
-   under it, as the camera's colour is near white already. Later ones lie on top, and the edge shows where. */
-#part-lanes button { position: absolute; top: 1px; bottom: 1px; padding: 0; border: 0; border-radius: 4px; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--lane) 65%, var(--on-crew)); background: var(--lane); color: var(--on-crew); overflow: hidden; text-align: left; cursor: pointer; }
+   under it, as the camera's colour is near white already. */
+#part-lanes button { position: absolute; top: calc(100% / var(--rows) * var(--row) + 1px); height: calc(100% / var(--rows) - 2px); padding: 0; border: 0; border-radius: 4px; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--lane) 65%, var(--on-crew)); background: var(--lane); color: var(--on-crew); overflow: hidden; text-align: left; cursor: pointer; }
 #part-lanes button[aria-current] { background: color-mix(in srgb, var(--lane) 50%, white); box-shadow: inset 0 -2px 0 var(--on-crew); }
 #part-lanes button:focus-visible { outline: 2px solid var(--on-crew); outline-offset: -3px; }
 #part-lanes button:active:not(:disabled) { scale: none; filter: brightness(var(--press-tone)); }

@@ -328,6 +328,7 @@ async function openProject(dir: string, opened: Project & { name: string }, path
     code: code.touched,
     rows: () => layout.rows(),
     parts: () => film,
+    clip: (part) => tl.clipBox(part),
     stage: () => ({ scene: shown?.file, size: project.size }),
   })
   $('note-tools').hidden = false
@@ -365,6 +366,7 @@ async function openProject(dir: string, opened: Project & { name: string }, path
     size: project.size,
     film: () => ({ duration: layout.duration, scenes: layout.rows(), parts: film }),
     lanes: () => decoded,
+    clip: tl.clipBox,
     ready: () => !projectError && !viewerPaused,
     showAll: tl.showAll,
     keepTabs: panels.keep,

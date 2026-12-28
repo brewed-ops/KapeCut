@@ -109,11 +109,6 @@ test('two clips of one Lane that overlap each get a grab of their own, and the l
   expect(born[1] - born[0]).toBeLessThan(0.25)
 })
 
-test('a clip hidden under a later one is lit only as far as it shows', () => {
-  const f = film({ parts: [part('type', 1, 6), part('type', 3, 8)] })
-  expect(planReplay(f).clips[2]).toMatchObject({ start: 1, end: 6, shows: 3 })
-})
-
 test('a film of an hour with thousands of Parts: every clip is there at the end, the cursors stay calm', () => {
   const n = 3600
   const long = film({

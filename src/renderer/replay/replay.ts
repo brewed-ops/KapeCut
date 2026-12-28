@@ -64,13 +64,13 @@ export type Show = {
   goals: Partial<Record<CursorId, Spot>>
 }
 export type Tap = { id: CursorId; s: number; power: number; mark?: boolean }
-type Clip = { lane: Lane; start: number; end: number; shows: number; label: string; born: number; done: number }
+type Clip = { lane: Lane; start: number; end: number; label: string; born: number; done: number }
 type Hold = { from: number; clip: string | null }
 type PiecePlan = { part: number; n: number; from: number; to: number }
 export type Plan = {
   film: Film
   still: boolean
-  /** The Scene strips, then the Parts. shows: where the last bit of it that no later clip covers ends. born, done: when it is grabbed and let go. */
+  /** The Scene strips, then the Parts. born, done: when it is grabbed and let go. */
   clips: Clip[]
   lines: { s: number; member: Member; did: string }[]
   /** Each Scene's seconds on the Stage, its pieces, and when the true Frame takes over. */
@@ -100,20 +100,6 @@ const timeAt = (s: number, T: number) => {
 }
 /** The second the playhead gets to a time of the film. */
 const wall = (t: number, T: number) => PRESS + BUILD * clamp((sqrt(0.3844 + 1.52 * clamp(t / T)) - 0.62) / 0.76)
-
-/** Where the last bit of a clip that no later one covers ends. `later`: those after it on its Lane, by start. */
-function visibleEnd(clip: Clip, later: Clip[], from: number) {
-  let end = clip.end
-  for (let again = true; again; ) {
-    again = false
-    for (let i = from; i < later.length && later[i].start < clip.end; i++) {
-      if (later[i].start >= end || later[i].end < end) continue
-      end = later[i].start
-      again = true
-    }
-  }
-  return max(clip.start, end)
-}
 
 /** Which clip a Lane's cursor has in hand: the one grabbed last of those not done. Never one for less than HOLD. */
 const HOLD = 0.15
@@ -145,7 +131,7 @@ function holdsOf(clips: { name: string; born: number; done: number }[]): Hold[] 
 export function planReplay(film: Film, still = false): Plan {
   const { duration: T, scenes, parts, sounds } = film
   const at = (t: number) => wall(t, T)
-  const clip = (lane: Lane, start: number, end: number, label: string): Clip => ({ lane, start, end, shows: end, label, born: at(start), done: at(end) })
+  const clip = (lane: Lane, start: number, end: number, label: string): Clip => ({ lane, start, end, label, born: at(start), done: at(end) })
   const clips = [...scenes.map((s) => clip('scenes', s.start, s.end, s.file)), ...parts.map((p) => clip(p.lane, p.start, p.end, p.label))]
   const holds: Plan['holds'] = {}
   const taps: Tap[] = []
@@ -153,10 +139,8 @@ export function planReplay(film: Film, still = false): Plan {
   for (const lane of ['scenes', ...PART_LANES] as const) {
     const own = clips.map((c, i) => ({ c, i })).filter(({ c }) => c.lane === lane)
     if (!own.length) continue
-    const row = own.map(({ c }) => c)
     let last = -1
-    for (const [k, c] of row.entries()) {
-      c.shows = visibleEnd(c, row, k + 1)
+    for (const { c } of own) {
       // Two that start together open one after the other, but none waits long or misses its own time
       c.born = max(c.born, min(last + 0.16, c.born + 0.3, (c.born + c.done) / 2))
       last = c.born

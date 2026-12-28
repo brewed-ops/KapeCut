@@ -100,11 +100,10 @@ test('several lines at once: each has its log line, and one member goes to its P
   await withApp(async ({ page, say }) => {
     const went = await follow(page, 'timeline-type')
     say(line('type', 'headline') + line('camera', 'push in') + line('type', 'caption'))
-    // The headline lies half under the caption: its end is where it goes out of sight
-    await went(async () => {
-      const [under, over] = [await boxOf(clip(page, 'headline')), await boxOf(clip(page, 'caption'))]
-      return { x: over.x - 6, y: under.y + under.height / 2 }
-    })
+    // The headline and the caption are on together, a row each: the cursor goes to the end of each in its own row
+    const [first, second] = [await boxOf(clip(page, 'headline')), await boxOf(clip(page, 'caption'))]
+    expect(second.y).toBeGreaterThanOrEqual(first.y + first.height)
+    await went(end(page, 'headline'))
     await rests(page, 'timeline-type', end(page, 'caption'))
     await rests(page, 'timeline-camera', end(page, 'push in'))
     expect(await log(page)).toEqual(['type placed "headline" in one.html', 'camera placed "push in" in one.html', 'type placed "caption" in one.html'])
