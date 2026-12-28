@@ -15,6 +15,9 @@
   --crew-scenes: #958cf0; --crew-layout: #cdbb94; --crew-type: #ecc94b; --crew-camera: #efe9dc;
   --crew-light: #e88a4c; --crew-sound: #7ccf9b; --crew-code: #a9b6ee; --crew-review: #6cc0c4;
   --on-crew: #12100e; /* text on any of the eight, in every theme */
+  /* The Code panel (#71): the rest of its text is --text, --muted and --dim. Mixed from each theme's own tokens. */
+  --code-value: color-mix(in srgb, var(--accent) 45%, var(--muted)); /* strings and numbers */
+  --code-changed: color-mix(in srgb, var(--accent) 16%, transparent); /* over a line a save changed */
   --scrim: rgb(8 7 6 / 0.6); /* behind a modal panel (Settings) */
   --shadow: 0 18px 50px rgb(0 0 0 / 0.5); /* under a floating panel */
   --grain-blend: overlay; /* how the grain tile lies on --bg */
