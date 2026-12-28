@@ -3,9 +3,10 @@
 // Writes: empty.png (no Project), set-up.png (an empty folder), wide.png and wide-{light,coffee,glass,system}.png,
 // playing.png, notes.png (a point and a span), scene-error.png, audio.png (12 Audio files) and audio-end.png (its last
 // lanes), library.png (a tile of each kind, one with the mouse on it), scene-drag.png (a Scene dragged: where it lands),
-// long.png (30 Scenes) and laptop.png (the same at 1280 x 720, both grids scrolled), not-connected.png, small.png
-// (1000 x 600), parts-zoom.png (zoomed in, a clip focused), parts-hidden.png, parts-odd.png (long labels, overlaps,
-// slivers, 200 Parts), win32.png (the app's own window buttons).
+// code-changed.png (a save just marked its lines), code-long.png (a cut line, scrolled down) and code-gone.png (the
+// Scene's file deleted), long.png (30 Scenes) and laptop.png (the same at 1280 x 720, both grids scrolled),
+// not-connected.png, small.png (1000 x 600), parts-zoom.png (zoomed in, a clip focused), parts-hidden.png, parts-odd.png
+// (long labels, overlaps, slivers, 200 Parts), win32.png (the app's own window buttons).
 import { _electron as electron } from '@playwright/test'
 import { copyFileSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -151,6 +152,25 @@ try {
     await page.waitForTimeout(400)
     await shoot(page, 'scene-error')
     writeFileSync(join(dir, 'crew.html'), scene(...FILM[2]))
+    await page.locator('#strips .badge').waitFor({ state: 'detached', timeout: 15_000 })
+
+    const crew = scene(...FILM[2])
+    await page.locator('#code .changed').first().waitFor({ state: 'detached' }) // the fix above
+    writeFileSync(join(dir, 'crew.html'), crew.replace('480)', '520)').replace('900 260px', '900 300px'))
+    await page.locator('#code .changed').first().waitFor()
+    await page.waitForTimeout(600)
+    await shoot(page, 'code-changed')
+    writeFileSync(join(dir, 'crew.html'), crew + '\n' + Array.from({ length: 5000 }, (_, i) => `<!-- line ${i} --><p class="${'wide '.repeat(i === 2500 ? 400 : 2)}">`).join('\n'))
+    await page.locator('#code .changed').first().waitFor()
+    await page.locator('#code .changed').first().waitFor({ state: 'detached' })
+    await page.locator('#code-text').evaluate((el) => ((el.scrollTop = 2503 * 17), (el.scrollLeft = el.scrollWidth)))
+    await page.waitForTimeout(400)
+    await shoot(page, 'code-long')
+    rmSync(join(dir, 'crew.html'))
+    await page.locator('#code-problem').waitFor()
+    await page.waitForTimeout(400)
+    await shoot(page, 'code-gone')
+    writeFileSync(join(dir, 'crew.html'), crew)
     await page.locator('#strips .badge').waitFor({ state: 'detached', timeout: 15_000 })
 
     for (let i = 0; i < 3; i++) await page.locator('#zoom-in').click()

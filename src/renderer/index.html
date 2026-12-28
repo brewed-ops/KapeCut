@@ -168,7 +168,11 @@
       </form>
       </div>
       <!-- The Code panel (#71): code/code-ui.ts, code/code.css. While it is hidden, Notes takes its room. -->
-      <section class="window" id="code" hidden></section>
+      <section class="window" id="code" aria-label="Code" hidden>
+        <div class="titlebar"><span class="title">Code</span><span class="eyebrow" id="code-file"></span><span class="eyebrow note">read only</span></div>
+        <p id="code-problem" role="status" hidden></p>
+        <div id="code-text" tabindex="0" role="group" aria-label="The Scene's code, read only"><div id="code-lines"></div></div>
+      </section>
       <aside class="window notes">
         <div class="titlebar"><span class="title">Notes</span><span class="eyebrow" id="notes-told" role="status"></span><span class="eyebrow file">notes.json</span><button id="hide-done" class="filter" aria-pressed="false" aria-label="Hide done Notes" title="Hide done Notes"><svg data-icon="eye-off"></svg></button></div>
         <p id="notes-empty" hidden>No Notes yet. Pause on a Frame, press <b>N</b>, then click or drag on the picture, or drag on the Timeline for a span (<b>[</b> and <b>]</b> by keyboard). <b>P</b> draws on the picture.</p>
