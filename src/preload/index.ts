@@ -3,6 +3,7 @@ import type { EditRole, MenuModel } from '../main/menu'
 import type { Settings, Theme } from '../main/settings'
 import type { Checks, Media } from '../main/setup-checks'
 import type { UpdateStatus } from '../main/update-status'
+import type { Activity } from '../renderer/crew/activity'
 import type { Reference } from '../renderer/style/reference'
 import type { ListedTemplate, Style } from '../renderer/style/template'
 
@@ -112,6 +113,10 @@ const bridge = {
       ipcRenderer.on('updates:status', (_e, s: UpdateStatus) => cb(s))
       void ipcRenderer.invoke('updates:status').then(cb)
     },
+  },
+  activity: {
+    read: (from: number | null): Promise<Activity> => ipcRenderer.invoke('activity:read', from),
+    onAdded: (cb: () => void) => void ipcRenderer.on('activity-added', () => cb()),
   },
   onFileSaved: (cb: (file: string, own: boolean, copied: boolean) => void) => void ipcRenderer.on('file-saved', (_e, file: string, own: boolean, copied: boolean) => cb(file, own, copied)),
   notes: {

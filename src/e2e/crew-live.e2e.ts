@@ -239,6 +239,14 @@ test('in a small window, where the panels are tabs of one column, a cursor goes 
   })
 })
 
+test('with the Templates in front of the Library, a cursor for a file in it goes to the Library tab', async () => {
+  await withApp(async ({ page, save }) => {
+    await tab(page, 'Templates').click()
+    save('img/logo.svg', '<svg xmlns="http://www.w3.org/2000/svg" width="8" height="8"/>')
+    await on(page, 'stage-layout', '#templates [role="tab"][aria-controls="files"]')
+  })
+})
+
 test('live cursors turn off in the Crew menu, the log goes on, and the next launch remembers', async () => {
   const userData = mkdtempSync(join(tmpdir(), 'kapecut-live-user-'))
   try {
