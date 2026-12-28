@@ -88,6 +88,7 @@ const LIST = [
     items: [
       { id: 'connect', label: 'Connect your agent' },
       { id: 'live-cursors', label: 'Live cursors' },
+      { id: 'replay-build', label: 'Replay build', keys: ['R'] },
       { id: 'guide', label: 'Guide' },
     ],
   },
@@ -123,12 +124,16 @@ export function provide(some: Partial<Record<CommandId, Command>>) {
 
 const can = (c: Command | undefined) => !!c && (c.enabled?.() ?? true) && (!c.items || c.items().length > 0)
 
+let ask = (_id: string) => true
+/** Asked before a command runs, from a menu or its key; false drops it. For a Replay build, which has the window meanwhile. */
+export const askFirst = (f: typeof ask) => void (ask = f)
+
 /** Runs a command from a menu; nothing when it, or the row picked, is greyed or gone. */
 export function runCommand(id: string, arg?: string) {
   const c = commands[id]
   if (!c || !can(c)) return
   if (c.items && !c.items().some((r) => r.arg === arg && r.enabled !== false)) return
-  c.run(arg)
+  if (ask(id)) c.run(arg)
 }
 
 /** Whether a command wants this press; one not provided yet leaves it alone. */
@@ -138,8 +143,8 @@ export const takesKey = (id: CommandId, e: KeyboardEvent) => !!commands[id] && (
 export function runKey(id: CommandId, e?: KeyboardEvent) {
   const c = commands[id]
   if (e?.repeat && !rows.find((r) => r.id === id)?.repeat) return // holding Space would flicker play / pause
-  if (can(c)) c?.run(undefined, e)
-  else c?.refused?.()
+  if (!can(c)) c?.refused?.()
+  else if (ask(id)) c?.run(undefined, e)
 }
 
 // Keys named by their place, so they answer whatever the layout or Shift makes of them. Any other key is its character.

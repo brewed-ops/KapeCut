@@ -13,6 +13,7 @@
 @import '../style/templates-tab.css';
 @import '../panels/panels.css';
 @import '../zone/zone.css';
+@import '../replay/replay.css';
 
 /* [hidden] wins over every display rule, ID rules too (#95). Layered !important beats unlayered !important, and a
    transition still runs over it, so a fade-out with display allow-discrete keeps fading. */

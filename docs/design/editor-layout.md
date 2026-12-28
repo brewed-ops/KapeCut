@@ -27,6 +27,10 @@ the wide one. A new size in project.json reloads the page into the other window 
 - **Timeline**, 252 px: a 32 px row with the time, transport and Replay build, then the ruler and the Lanes in this
   order: scenes, layout, type, camera, light, moves, sound. The ruler and playhead are the only scrubber.
   The Part Lanes (layout, type, camera, light) show once a Scene has Parts; the Parts button beside the zoom hides them.
+- **Replay build** (#78): the button, the Crew menu or R empties the window and shows one key. Pressed, the Crew builds the finished film
+  again in 7.6 s whatever its length (press 0.55 s, build 6.2 s, a rest of 0.25 s, back 0.6 s), then it plays. The long playhead line is
+  gone while they work and drops down when they are done. Escape, a save, an Export or another command puts the window back as it was.
+  `replay/replay.ts` says what is on screen when; `replay/replay-ui.ts` draws it.
 - **Crew log** and **Notes** are two tabs of one panel (#76). It opens on Notes when the Project has some; N and P open Notes.
 - **Code** is read only. **Motion** shows the easing of the current Part, the last one that came in, as a curve; the dot goes
   along it from the Part's start to its end, as a Part does not say how long its easing takes. With none given it says so.
