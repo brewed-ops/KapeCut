@@ -199,6 +199,22 @@ test('a save makes new pictures', async () => {
   })
 })
 
+test('R while the film plays starts over, with the pictures it has', async () => {
+  await withFilm({ 'one.html': scene() }, async (page) => {
+    await start(page)
+    const at = 3.2 // the headline is in its place, the block is not
+    await pass(page, at)
+    const first = await colours(page, HEAD, BLOCK)
+    await pass(page, 7.7 - at)
+    await expect(page.locator('#main')).toHaveAttribute('data-replay', 'play')
+    await expect(page.locator('#replay-stage .film')).toBeHidden()
+    await start(page)
+    await pass(page, at)
+    expect(await colours(page, HEAD, BLOCK)).toEqual(first)
+    expect(near(first[0], WHITE)).toBe(true)
+  })
+})
+
 test('with reduced motion a piece fades in where it belongs', async () => {
   await withFilm({ 'one.html': scene({ block: '#00ff00' }) }, async (page) => {
     await page.emulateMedia({ reducedMotion: 'reduce' })

@@ -97,7 +97,8 @@ export function wireReplay(o: Wiring) {
     const aside = [...main.querySelectorAll<HTMLElement>(ASIDE)].filter((el) => !el.inert)
 
     let s: number | null = null // seconds since the key, null before it
-    let step: Show['step'] | 'empty' = 'empty'
+    type Step = Show['step'] | 'empty'
+    let step: Step = 'empty'
     let show = replayAt(plan, 0)
     let pictures: Pictures | null = null // null until they are made: no key before that
     const scenery = wireStage(layer, plan, o.size)
@@ -400,17 +401,27 @@ export function wireReplay(o: Wiring) {
       g.globalAlpha = 1
     }
 
-    const setStep = (next: typeof step) => {
+    const setStep = (next: Step) => {
       step = next
+      if (next === 'press' || next === 'build') crew.setPace(next)
+      if (next === 'play') crew.setPace('live')
+    }
+    // What a new step changes in the page: only from draw(), or the Crew's own text waits for the new styles
+    let posed: Step | null = null
+    const pose = () => {
+      const next = (posed = step)
       main.dataset.replay = next
       state.textContent = WORDS[next]
       badge.hidden = next === 'empty' || next === 'play'
       key.classList.toggle('down', next !== 'empty')
-      if (next === 'press' || next === 'build') crew.setPace(next)
-      if (next === 'play') crew.setPace('live')
       for (const el of aside) el.inert = next !== 'play'
+      if (next !== 'play') return
+      tr.seek(0)
+      void o.drawn().then(() => over || step !== 'play' || scenery.clear()) // the first Frame's picture stays until the film has drawn it
+      tr.play()
     }
     const draw = () => {
+      if (posed !== step) pose()
       // The film's own clock draws it once it plays
       if (step !== 'play' && Math.abs(tr.time - show.stage) > 1e-9 && !(show.stage >= tr.end && tr.time === tr.end)) tr.seek(show.stage)
       cover.style.opacity = String(show.cover)
@@ -435,9 +446,6 @@ export function wireReplay(o: Wiring) {
         if (step !== 'play' && next.step === 'play') {
           show = replayAt(plan, PLAY_AT)
           setStep('play')
-          tr.seek(0)
-          void o.drawn().then(() => over || step !== 'play' || scenery.clear()) // the first Frame's picture stays until the film has drawn it
-          tr.play()
           return goalsOf()
         }
         if (step === 'play' && !tr.playing) {

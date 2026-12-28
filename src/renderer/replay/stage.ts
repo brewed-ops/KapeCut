@@ -118,6 +118,7 @@ export function wireStage(layer: HTMLElement, plan: Plan, size: Size) {
     },
     clear() {
       film.hidden = true
+      drawn = named = ''
       film.width = film.height = 0
       chips.replaceChildren()
     },
