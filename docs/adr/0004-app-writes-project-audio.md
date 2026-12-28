@@ -20,6 +20,8 @@ meanwhile is never shuffled by a stale page, while an edit that moved neither is
 
 **A fourth exception: where the video will be posted (#88).** `platforms`, written the same way as `audio` (ADR 0012).
 
+**The values of Parts are not in it.** What the user changes inside a Scene goes to `edits.json`, a file only the app writes (ADR 0015).
+
 **Every edit can be undone (#91).** Main keeps one list of steps for the open Project (`src/main/undo-list.ts`), beside
 the writes, so it outlives a page reload, runs in step with writes still on their way and ends when a Project opens. A
 step holds what the edit changed on disk, from what to what (`src/main/changes.ts`), never the file. Undo reads the file

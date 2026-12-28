@@ -109,9 +109,10 @@ function serve(req: Request) {
   // Vite answers a stylesheet with CSS only when Accept says text/css, else with a JS module. Forwarding every header breaks the page load.
   if (!inProject && devUrl)
     return net.fetch(devUrl + pathname + search, { headers: { accept: req.headers.get('accept') ?? '*/*' } })
-  const file = inProject
-    ? projectDir && fileUnder(projectDir, pathname.slice('/project'.length))
-    : fileUnder(rendererDir, pathname)
+  // A Scene's copy is there for when it is opened alone; here it always gets this KapeCut's (ADR 0015).
+  const helper = inProject && pathname.endsWith('/kc-parts.js') && join(SKILL_FROM, 'kc-parts.js')
+  const inFolder = () => (inProject ? projectDir && fileUnder(projectDir, pathname.slice('/project'.length)) : fileUnder(rendererDir, pathname))
+  const file = helper || inFolder()
   const notFound = () => new Response('Not found', { status: 404 })
   // net.fetch rejects on a missing file; turn that into a 404 the page can read. One that is there but cannot be read (a
   // folder, locked mid-write) is a 500, so a Project with a project.json never looks like Set-up state.

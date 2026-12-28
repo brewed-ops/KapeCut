@@ -9,6 +9,7 @@ Agent can read it. The style screen lists the folders it finds there: adding a T
   style.md           the guide, for the Agent: colours, type, layout, motion, pace, what to avoid
   examples/*.html    finished Scenes with Parts (ADR 0009)
   motion.js          the motion helper those Scenes load; it finds the fonts beside itself
+  kc-parts.js        a copy of the one in skills/kapecut (ADR 0015), so the examples open alone
   fonts/             optional, each with its licence
   project.json       lists the examples as a film
   clip.mp4           that film, exported by KapeCut, small and silent (up to 8 MB)
@@ -34,6 +35,25 @@ one that only holds a place. The filters on the wall are the `kinds` of the card
 **The folder is a Project.** Its examples open in KapeCut, pass the final check and export with the tools a film has, so the
 clip is what the Agent gets, not a picture of it (`npm run template:clip -- <folder>`). Examples load `../motion.js`:
 that path holds in the Template, in the Template opened as a Project, and in `style/` of a user's Project.
+
+**The motion helper takes Parts.** `kcParts` holds the values, `motion.js` the moves. A move is given a Part as the drawing gets it and
+reads everything from there, so what the user changes by hand shows in every Template alike:
+
+```js
+window.renderAt = kcParts(
+  [
+    { id: 'paper', lane: 'light', label: 'paper', from: 0, color: '#e9e6df' },
+    { id: 'line', lane: 'type', text: 'Just a stand-in', from: 0.15, x: left, y: top, w: S * 0.76, h: S * 0.11, size: S * 0.105, color: '#1d1c1a', ease: 'settle' },
+  ],
+  (t, { paper, line }) => {
+    motion.ground(g, t, paper)
+    motion.words(g, t, line)
+  },
+)
+```
+
+A move's own measured curve stands for the one `ease` name its examples give; for any other name, picked by the user, it uses
+`part.enter(s)`. A move ends when its Part does (`part.on`).
 
 **Ready means checked.** `npm run template:check -- <folder>` runs the reader below and the final check in every format the
 card claims, looks at the Parts, the fonts' licences and stray files, then makes the clip and the still. How to make a

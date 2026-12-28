@@ -1,5 +1,6 @@
+import type { SceneEdits } from './edits'
 import { readEvents, type Beat } from './events'
-import { readParts, type Part } from './parts'
+import { plainLine, readParts, type Part } from './parts'
 import { scaleSize, type Size } from './project'
 
 /** The parts of a Scene page's window we use (ADR 0001). */
@@ -10,6 +11,7 @@ export type SceneWindow = {
   renderAt?: (t: number) => unknown
   PARTS?: unknown // ADR 0009
   EVENTS?: unknown // ADR 0001
+  kcParts?: { live?: { set(edits: SceneEdits): void; problems: unknown } } // ADR 0015: there once the Scene gave it its Parts
 }
 
 const TIMEOUT_MS = 15_000
@@ -33,9 +35,23 @@ export async function openScene(win: SceneWindow, size: Size, t = 0, scale = 1):
 /** The Parts of a Scene that opened, `total` s long. Whatever its list holds or throws, only its Parts are lost (ADR 0009). */
 export function sceneParts(win: SceneWindow, total: number, size: Size): Part[] {
   try {
-    return readParts(win.PARTS, { total, size }).parts
+    return readParts(win.PARTS, { total, size, ids: !!win.kcParts?.live }).parts
   } catch {
     return [] // reading window.PARTS itself threw
+  }
+}
+
+/**
+ * Gives an open Scene the user's edits, all of them; its next renderAt and window.PARTS have them. Returns what it skipped,
+ * a line each. A Scene that takes no values (ADR 0015) stays as it is.
+ */
+export function setEdits(win: SceneWindow, edits: SceneEdits): string[] {
+  try {
+    const live = win.kcParts?.live
+    live?.set(edits)
+    return Array.from((live?.problems ?? []) as string[]).slice(0, 200).map((line) => plainLine(line, 200)).filter(Boolean)
+  } catch {
+    return [] // the Scene put something else in its place
   }
 }
 

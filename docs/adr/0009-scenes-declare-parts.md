@@ -18,6 +18,9 @@ window.PARTS = [
 **The list says what the Scene does; it does not drive it.** `renderAt` stays the only source of pixels, so a list that is
 wrong makes a wrong clip, never a wrong Frame. The Agent keeps the two in step.
 
+A Scene whose Parts can be edited by hand does not write the list: `kcParts` makes it from the values it draws with, and each Part
+has an `id` (ADR 0015).
+
 **The list is untrusted**, as a Scene can come from anyone:
 
 - One bad field makes a bad Part: it is skipped whole, so no panel has to handle half a Part. The rest stay.

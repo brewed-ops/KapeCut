@@ -1,7 +1,8 @@
 import { parseProject, projectUrl, type Audio, type Project, type Size } from './viewer/project'
 import { filmBeats, type Beat } from './viewer/events'
 import { filmParts, type FilmPart, type Part } from './viewer/parts'
-import { openScene, sceneBeats, sceneParts, type SceneWindow } from './viewer/scene'
+import { createEdits, type Edits } from './viewer/edits'
+import { openScene, sceneBeats, sceneParts, setEdits, type SceneWindow } from './viewer/scene'
 import { createTransport } from './viewer/transport'
 import { frameAt, frameCount } from './viewer/project-time'
 import { sceneLayout } from './viewer/scene-layout'
@@ -123,7 +124,7 @@ function showName(name: string, detail = '') {
 }
 
 // total: unknown until it first opens. drawError: its renderAt threw, kept until a draw passes (error: it failed to open).
-type Slot = { file: string; frame: HTMLIFrameElement; total?: number; error?: string; drawError?: string; thumb?: string; parts?: Part[]; beats?: Beat[] }
+type Slot = { file: string; frame: HTMLIFrameElement; total?: number; error?: string; drawError?: string; thumb?: string; parts?: Part[]; beats?: Beat[]; skipped?: string[] }
 
 // A small copy of the Scene canvas as it is now, longest side 192 px (sharp at 2x in the 96 px list slot).
 function thumbOf(c: HTMLCanvasElement) {
@@ -153,6 +154,43 @@ async function openProject(dir: string, opened: Project & { name: string }, path
   let shown: Slot | undefined // the Scene page on screen
   let draws = 0 // bumped per draw, so a slow async draw never shows its page over a later one
   const win = (slot: Slot) => slot.frame.contentWindow as unknown as SceneWindow
+  // The values the user changed by hand (ADR 0015). A Scene asks for its own as it opens; its page here or in an Export.
+  const handEdits = createEdits()
+  const giveEdits = (href: string) => {
+    const { pathname } = new URL(href)
+    if (pathname.startsWith('/project/')) return { size: project.size, edits: handEdits.of(decodeURIComponent(pathname.slice('/project/'.length))) }
+  }
+  /** Hands an open Scene its edits as they are now, and reads its Parts again. */
+  const applyEdits = (slot: Slot) => {
+    if (slot.error || slot.total === undefined) return
+    slot.skipped = setEdits(win(slot), handEdits.of(slot.file))
+    slot.parts = sceneParts(win(slot), slot.total, project.size)
+  }
+  /** Shows values that are not saved yet, over the saved ones, on the Frame on screen; null takes them off. False during an Export. */
+  const preview = (next: Edits | null) => {
+    if (exporting || exportQueued) return false
+    handEdits.preview(next)
+    for (const slot of slots.values()) applyEdits(slot)
+    void Promise.resolve(render(tr.time)).catch(() => {}) // the Stage says what a Scene threw
+    return true
+  }
+  Object.assign(window, { kapecutEdits: Object.assign(giveEdits, { preview }) })
+  let editsBroken: string[] = []
+  const readEditsFile = async () => {
+    const res = await fetch('/project/edits.json', { cache: 'no-store' })
+    editsBroken = res.ok || res.status === 404 ? handEdits.read(res.ok ? await res.text() : '') : ['edits.json could not be read. Save it again'] // the last good ones stay
+  }
+  // Said in the Library's line, and only when it is news: every reload comes by here.
+  let editsSaid = ''
+  const sayEdits = () => {
+    const lost = handEdits.left([...slots.values()].map((s) => ({ file: s.file, ids: s.error ? undefined : (s.parts ?? []).flatMap((p) => p.id ?? []) })))
+    const skipped = [...slots.values()].flatMap((s) => (s.skipped ?? []).map((line) => `${s.file}: ${line}`))
+    const all = [...editsBroken, ...(skipped.length ? [`Some of your changes were skipped. ${skipped.join('. ')}`] : []), ...(lost.length ? [`Kept, but their Part is gone: ${lost.join(', ')}`] : [])]
+    const line = all.join('. ').slice(0, 600)
+    if (line === editsSaid) return
+    if (line || $('files-status').textContent === editsSaid) files.say(line)
+    editsSaid = line
+  }
   // The Scene's output canvas (ADR 0001), as the DOM element, so it can be drawn from. null when the page has none.
   const canvasOf = (slot: Slot) => win(slot).document.getElementById('c') as unknown as HTMLCanvasElement | null
   const slotAt = (t: number) => {
@@ -202,14 +240,19 @@ async function openProject(dir: string, opened: Project & { name: string }, path
       )
       const w = win(slot)
       const total = (slot.total = (await openScene(w, project.size, t)).total)
-      slot.parts = sceneParts(w, total, project.size)
       slot.beats = sceneBeats(w, total)
       slot.error = slot.drawError = undefined
+      applyEdits(slot) // again: a drag may have gone on while it opened
     } catch (e) {
       slot.error = `${slot.file}: ${errorText(e)}`
-      slot.thumb = slot.parts = slot.beats = undefined // no picture, Parts or beats the Scene no longer draws
+      slot.thumb = slot.parts = slot.beats = slot.skipped = undefined // no picture, Parts or beats the Scene no longer draws
       return
     }
+    await snap(slot, t)
+  }
+
+  /** Makes a Scene's thumbnail and draws its Scene time t again. */
+  const snap = async (slot: Slot, t: number) => {
     // The thumbnail is the Scene's middle Frame, drawn by the Scene itself, then back to the Frame on screen. With a sync
     // renderAt all of it runs before the next paint (awaits are microtasks), so no flash and a WebGL buffer is still there.
     // shortcut: an async renderAt can flash the middle Frame on screen; capture off screen if a real Scene shows it.
@@ -429,6 +472,7 @@ async function openProject(dir: string, opened: Project & { name: string }, path
         around.set(film)
         zone.draw()
         scenes.render() // even after a throw: a stale list would seek by an old Scene index
+        sayEdits()
         menusChanged()
         notes.renderList() // new Scene lengths and order: flags and labels
         tl.scenes(
@@ -457,7 +501,7 @@ async function openProject(dir: string, opened: Project & { name: string }, path
 
   wireUndo({ paused: () => viewerPaused, inTurn: scenes.inTurn, changed: () => queueSave('project.json'), say: files.say })
 
-  let queue = reload(sync())
+  let queue = readEditsFile().then(() => reload(sync()))
   // One reload at a time; saves landing meanwhile collapse into one pass over every file saved.
   const saved = new Set<string>()
   const applySaves = async () => {
@@ -485,7 +529,16 @@ async function openProject(dir: string, opened: Project & { name: string }, path
       void files.refresh() // the Scenes it leaves out and the Audio files it adds
     }
     const fresh = sync()
-    const others = changed.filter((f) => f !== 'project.json')
+    const others = changed.filter((f) => f !== 'project.json' && f !== 'edits.json')
+    if (changed.includes('edits.json')) {
+      await readEditsFile()
+      const { slot: now, sceneTime } = slotAt(tr.time)
+      for (const slot of slots.values()) {
+        if (slot.error || slot.total === undefined || others.includes(slot.file)) continue // it opens below
+        applyEdits(slot)
+        await snap(slot, slot === now ? sceneTime : 0)
+      }
+    }
     if (changed.includes('project.json') || others.some(isAudio)) void loadAudio(!others.some(isAudio))
     // A saved file no Scene is named after (a script, an image) may be used by any Scene. Dotfiles and .git
     // (editor swap files, git) are not. Folders never arrive: watchProject drops them.

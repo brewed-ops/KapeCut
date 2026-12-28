@@ -23,9 +23,9 @@ function film(name, n, style = true) {
   const dir = join(work, name)
   mkdirSync(dir)
   const scenes = Array.from({ length: n }, (_, i) => `scene-${i + 1}.html`)
-  scenes.forEach((f, i) => writeFileSync(join(dir, f), readFileSync(`${SAMPLE}/examples/scene-${(i % 3) + 1}.html`, 'utf8').replace('../motion.js', style ? 'style/motion.js' : 'motion.js')))
+  scenes.forEach((f, i) => writeFileSync(join(dir, f), readFileSync(`${SAMPLE}/examples/scene-${(i % 3) + 1}.html`, 'utf8').replaceAll('src="../', style ? 'src="style/' : 'src="')))
   if (style) cpSync(SAMPLE, join(dir, 'style'), { recursive: true })
-  else for (const f of ['motion.js', 'fonts']) cpSync(join(SAMPLE, f), join(dir, f), { recursive: true })
+  else for (const f of ['kc-parts.js', 'motion.js', 'fonts']) cpSync(join(SAMPLE, f), join(dir, f), { recursive: true })
   if (style) {
     execFileSync('ffmpeg', ['-v', 'error', '-f', 'lavfi', '-i', 'testsrc=s=600x800', '-frames:v', '1', join(dir, 'shopfront in the morning.jpg')], { timeout: 30_000 })
     writeFileSync(join(dir, 'photo.html'), `<canvas id="c" width="1080" height="1920"></canvas><script src="style/motion.js"></script><script>

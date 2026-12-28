@@ -11,6 +11,7 @@
   <body>
     <!-- Design size: set width and height to project.json's size {w, h}. Everything below reads them from here. -->
     <canvas id="c" width="1080" height="1920"></canvas>
+    <script src="kc-parts.js"></script>
     <script>
       // KapeCut Scene (ADR 0001). Every pixel comes from Scene time t alone: same t, same picture.
       const c = document.getElementById('c')
@@ -26,41 +27,38 @@
       const g = c.getContext('2d')
       g.scale(scale, scale)
 
+      const S = Math.min(W, H) // size by the short side, so the layout holds at 9:16, 16:9 and 1:1
+
       window.TOTAL = 3 // seconds
       window.EVENTS = [{ name: 'title-in', t: 0.2 }] // optional beats for sound effects
-      // What is in this Scene and when, in Scene time: KapeCut's Timeline shows it. Keep it true to renderAt.
-      const S = Math.min(W, H)
-      window.PARTS = [
-        { lane: 'type', label: 'TITLE', from: 0.2, to: window.TOTAL - 0.1, box: { x: W / 2 - S * 0.18, y: H / 2 - S * 0.07, w: S * 0.36, h: S * 0.14 }, ease: 'calm' },
-        { lane: 'layout', label: 'bar', from: 0.5, to: window.TOTAL - 0.1, box: { x: W / 2 - S * 0.2, y: H / 2 + S * 0.1, w: S * 0.4, h: S * 0.015 }, ease: 'calm' },
-        { lane: 'light', label: 'ink', from: 0, to: window.TOTAL, color: '#12100e' },
-      ]
       window.ready = document.fonts.ready // add every font, image and asset this Scene waits on
 
-      const clamp = (x) => Math.min(1, Math.max(0, x))
-      const easeOut = (x) => 1 - (1 - x) ** 3
-      // 0 before start, 1 after start + dur, eased between: the building block of every move.
-      const tween = (t, start, dur) => easeOut(clamp((t - start) / dur))
-
-      window.renderAt = (t) => {
-        const s = S // size by the short side so the layout holds at 9:16, 16:9 and 1:1
-        const show = tween(t, 0.2, 0.6) * (1 - tween(t, window.TOTAL - 0.5, 0.4))
-
+      // What is in this Scene: each Part's words, times, place, size, colour and easing are here and nowhere else. The user
+      // can change them by hand in KapeCut, so the drawing takes them from what it is given: title.x, never a number again.
+      const parts = [
+        { id: 'ground', lane: 'light', label: 'ink', from: 0, color: '#12100e' },
+        { id: 'title', lane: 'type', text: 'TITLE', from: 0.2, to: 2.9, x: W / 2 - S * 0.2, y: H / 2 - S * 0.07, w: S * 0.4, h: S * 0.14, size: S * 0.12, color: '#f6f2ea', ease: 'calm' },
+        { id: 'bar', lane: 'layout', label: 'bar', from: 0.5, to: 2.9, x: W / 2 - S * 0.2, y: H / 2 + S * 0.1, w: S * 0.4, h: S * 0.015, color: '#f0a726', ease: 'calm' },
+      ]
+      window.renderAt = kcParts(parts, (t, { ground, title, bar }) => {
         g.globalAlpha = 1
-        g.fillStyle = '#12100e'
-        g.fillRect(0, 0, W, H)
+        g.clearRect(0, 0, W, H)
+        g.fillStyle = ground.color
+        if (ground.on) g.fillRect(0, 0, W, H)
 
-        g.globalAlpha = show
-        g.fillStyle = '#f6f2ea'
-        g.font = `900 ${Math.round(s * 0.12)}px sans-serif`
+        // enter(s): 0 to 1 over the Part's first s seconds, by its ease. leave(s): 1 to 0 over its last s seconds.
+        g.globalAlpha = Math.min(1, title.enter(0.6) * title.leave(0.4))
+        g.fillStyle = title.color
+        g.font = `900 ${title.size}px sans-serif`
         g.textAlign = 'center'
         g.textBaseline = 'middle'
-        g.fillText('TITLE', W / 2, H / 2 + (1 - tween(t, 0.2, 0.6)) * s * 0.05)
+        g.fillText(title.text, title.x + title.w / 2, title.y + title.h / 2 + (1 - title.enter(0.6)) * title.size * 0.4)
 
-        const bar = tween(t, 0.5, 0.6) * s * 0.4
-        g.fillStyle = '#f0a726'
-        g.fillRect(W / 2 - bar / 2, H / 2 + s * 0.1, bar, s * 0.015)
-      }
+        g.globalAlpha = bar.leave(0.4)
+        g.fillStyle = bar.color
+        const w = bar.w * bar.enter(0.6)
+        g.fillRect(bar.x + (bar.w - w) / 2, bar.y, w, bar.h)
+      })
 
       // ?t= shows one Frame on its own, for checking a Scene outside KapeCut.
       if (query.has('t'))

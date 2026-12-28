@@ -89,6 +89,21 @@ test('the stage holds the Style and the picked Scenes, their shared files re-poi
   expect(all(dir).map((f) => readFileSync(join(dir, f), 'utf8'))).toEqual(before)
 })
 
+test('the hand edits of the picked Scenes go along under their new names (ADR 0015); a Style brings none of its own', async () => {
+  const dir = film()
+  write(dir, {
+    'edits.json': JSON.stringify({ version: 1, scenes: { 'sub/c.html': { title: { x: 4 } }, 'b.html': { title: { x: 5 } } } }),
+    'style/edits.json': JSON.stringify({ version: 1, scenes: { 'examples/old.html': {} } }),
+  })
+  const stage = await stageTemplate(temp('own'), dir, pick({ scenes: ['a.html', 'sub/c.html'] }), { 'a.html': ['edits.json'] }, free)
+  expect(JSON.parse(readFileSync(join(stage.dir, 'edits.json'), 'utf8'))).toEqual({ version: 1, scenes: { 'examples/sub/c.html': { title: { x: 4 } } } })
+  expect(all(stage.dir)).not.toContain('examples/edits.json')
+  const plain = await stageTemplate(temp('own'), dir, pick(), {}, free)
+  expect(all(plain.dir)).not.toContain('edits.json')
+  plain.asked('edits.json') // each page looks for it
+  expect(plain.lost()).toEqual([])
+})
+
 test('what the user did not tick stays out, and is not called lost; a file the Scenes ask for by a name nobody could find is', async () => {
   const dir = film()
   const stage = await stageTemplate(temp('own'), dir, pick({ scenes: ['a.html', 'b.html'] }), {}, free)
