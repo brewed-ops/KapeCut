@@ -36,6 +36,8 @@ export function holdLock(file, log = console.log) {
       old = statSync(file).mtimeMs < Date.now() - 2 * 3600_000 // its pid may now belong to another process
     } catch {} // released between the two calls: try again
     // An empty file (pid 0) is a holder that has not written yet: wait. Junk or a dead or old holder: take it over.
+    // The holder started this script (the Template checker's e2e runs template-clip.mjs): it waits for us, so go on under its lock.
+    if (pid && String(pid) === process.env.KAPECUT_E2E_LOCK) return () => {}
     if (!Number.isInteger(pid) || (pid && (!alive(pid) || old))) rmSync(file, { force: true })
     else {
       if (!said && pid) log(`Waiting for another KapeCut e2e or shot run to finish (pid ${pid}, ${file})`)
@@ -49,6 +51,7 @@ export default function readyEnv() {
   const root = fileURLToPath(new URL('..', import.meta.url))
   const gitDir = execFileSync('git', ['rev-parse', '--git-common-dir'], { cwd: root, encoding: 'utf8' }).trim()
   const release = holdLock(resolve(root, gitDir, 'kapecut-e2e.lock'))
+  process.env.KAPECUT_E2E_LOCK ??= String(process.pid) // for the scripts this run starts
   const home = mkdtempSync(join(tmpdir(), 'kapecut-home-'))
   cpSync(fileURLToPath(new URL('../skills/kapecut', import.meta.url)), join(home, '.claude', 'skills', 'kapecut'), { recursive: true })
   const bin = join(home, 'bin')

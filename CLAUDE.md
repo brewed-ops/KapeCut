@@ -51,3 +51,4 @@ Matt Pocock's loop (plugin `mattpocock-skills`, user-wide):
 
 In `docs/agents/`: `issue-tracker.md` (GitHub Issues via `gh`), `triage-labels.md` (the five defaults), `domain.md`
 (single-context).
+Making a Template from a video (`npm run template:video`, `npm run template:check`): follow `template-from-video.md` there.
