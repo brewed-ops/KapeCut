@@ -26,10 +26,12 @@ import { wireScenes } from './scenes/scenes-ui'
 import { wireTimeline } from './timeline/timeline-ui'
 import { wireCode } from './code/code-ui'
 import { wireCrew } from './crew/crew-ui'
+import { wireTabs } from './panels/tabs'
 
 fillIcons()
 wireMenus()
 wireCrew()
+const panels = wireTabs()
 Object.assign(window, { kapecutVideo: openVideo }) // what a Scene's /kc-video.js calls (ADR 0007)
 const stage = $('stage')
 const well = $('stage-well')
@@ -116,6 +118,15 @@ function thumbOf(c: HTMLCanvasElement) {
   const t = Object.assign(document.createElement('canvas'), { width: Math.round(c.width * k), height: Math.round(c.height * k) })
   t.getContext('2d')!.drawImage(c, 0, 0, t.width, t.height)
   return t.toDataURL()
+}
+
+// The Project time over the page's own reload for a new Design size or fps; taken once, so any other open starts at 0.
+const KEPT_TIME = 'kept-time'
+const keepTime = (dir: string, time: number) => sessionStorage.setItem(KEPT_TIME, JSON.stringify({ dir, time }))
+function takeTime(dir: string): number {
+  const kept = JSON.parse(sessionStorage.getItem(KEPT_TIME) ?? 'null')
+  sessionStorage.removeItem(KEPT_TIME)
+  return kept?.dir === dir ? kept.time : 0
 }
 
 /** paths: the Session file's and the shipped SKILL.md's, which the fix prompt names. */
@@ -249,13 +260,14 @@ async function openProject(dir: string, opened: Project & { name: string }, path
   for (const id of ['clock', 'transport']) $(id).hidden = false
   $('tl-title').hidden = true // the time takes its place
   $('main').style.setProperty('--film', String(project.size.w / project.size.h)) // the shape of a Scene's small picture
+  $('main').classList.toggle('tall', project.size.h > project.size.w) // the film's size picks the window (panels/panels.css)
   $('spec').textContent = `${project.size.w} x ${project.size.h}, ${project.fps} fps`
   const code = wireCode(projectUrl)
   $('note-tools').hidden = false
   $('timeline').hidden = false
   new ResizeObserver(() => slots.forEach((s) => fit(project.size, s.frame))).observe(well)
   const audio = createAudio(new AudioContext()) // one per page: switching Projects reloads the page
-  const tr = wireTransport(project.fps, render, audio)
+  const tr = wireTransport(project.fps, render, audio, takeTime(dir))
   const tl = wireTimeline(project.fps, tr, { list: () => project.audio, edit: (list) => void saveAudio(list) })
   // A Note finds its Frame by Scene + Scene time, so it stays put when Claude re-orders the Scenes; a span by its start.
   const notes = wireNotes({
@@ -274,6 +286,7 @@ async function openProject(dir: string, opened: Project & { name: string }, path
     pause: () => tr.pause(),
     paused: () => viewerPaused,
     seek: (t) => (tr.pause(), tr.seek(t)),
+    show: () => panels.show('notes'),
     changed: tl.layoutNotes,
     copyPrompt: (open) => copyPrompt(fixPrompt({ project: dir, ...paths, open })),
   })
@@ -400,7 +413,7 @@ async function openProject(dir: string, opened: Project & { name: string }, path
         const next = (await readProject(dir))!
         if (next === SET_UP) throw new Error(`No project.json in ${folderName(dir)}`) // deleted: the last good Project keeps playing
         // shortcut: a new Design size or fps reopens the page; rebuild in place if that turns out common.
-        if (next.size.w !== project.size.w || next.size.h !== project.size.h || next.fps !== project.fps) return location.reload()
+        if (next.size.w !== project.size.w || next.size.h !== project.size.h || next.fps !== project.fps) return keepTime(dir, tr.time), location.reload()
         project = writing || audioWrites || edits !== audioEdits ? { ...next, audio: project.audio } : next
         projectError = undefined
         projectState = 'ready'
@@ -686,7 +699,7 @@ async function openForExport(size: Size, files: string[], resolution: ExportReso
 /** A Scene's renderAt threw: render has shown its Scene error already. */
 class SceneThrew extends Error {}
 
-function wireTransport(fps: number, render: (t: number) => unknown, audio: ReturnType<typeof createAudio>) {
+function wireTransport(fps: number, render: (t: number) => unknown, audio: ReturnType<typeof createAudio>, start: number) {
   const scrub = $('scrub') as HTMLInputElement
   const play = $('play')
   const [time, total, frameNo, state] = ['time', 'total', 'frame-no', 'play-state'].map($)
@@ -706,6 +719,7 @@ function wireTransport(fps: number, render: (t: number) => unknown, audio: Retur
   const tr = createTransport({
     fps,
     total: 0,
+    start,
     // A suspended context's clock stands still, so scheduling now would start the sound late: wait, then join in.
     onPlay: (t) => (audio.context.state === 'suspended' ? void audio.context.resume().then(() => tr.playing && audio.play(tr.time)) : audio.play(t)),
     onStop: () => audio.stop(),

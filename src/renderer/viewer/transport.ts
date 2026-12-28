@@ -3,6 +3,8 @@ import { frameAt, frameCount } from './project-time'
 type Options = {
   fps: number
   total: number
+  /** The time it opens at: 0 unless given. */
+  start?: number
   /** Draws the Frame at time t (the viewer passes Project time). Also the place to refresh labels: it runs on every change. */
   draw: (t: number) => unknown
   /** Playback started at time t (the Audio follows it). */
@@ -14,8 +16,7 @@ type Options = {
 }
 
 /** Play / pause, scrub and Frame step over `total` seconds (the viewer's whole Project). Frame f is at f / fps. */
-export function createTransport({ fps, total, draw, onPlay, onStop, now = () => performance.now(), raf = requestAnimationFrame }: Options) {
-  let time = 0
+export function createTransport({ fps, total, start: time = 0, draw, onPlay, onStop, now = () => performance.now(), raf = requestAnimationFrame }: Options) {
   let run = 0 // bumped on every play / pause so a stale animation frame stops itself
   let reloading = false // the Scene page is being replaced; drawing into it now would hit a half-loaded page
   const lastFrame = () => Math.max(0, frameCount(total, fps) - 1)

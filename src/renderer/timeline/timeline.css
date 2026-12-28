@@ -10,7 +10,9 @@
 #play-state.playing { color: var(--text); }
 #play-state.playing::before { background: var(--accent); }
 #spec { font: 500 11px/var(--lead-label) var(--mono); letter-spacing: var(--track-mono); color: var(--dim); white-space: nowrap; }
-@media (max-width: 1200px) {
+/* By the panel's own width: the tall window's Timeline is narrower than the wide one's. */
+.timeline { container: timeline / inline-size; }
+@container timeline (width < 930px) {
   #spec { display: none; }
 }
 .zoom { display: flex; gap: var(--control-gap); }
