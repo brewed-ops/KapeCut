@@ -5,6 +5,16 @@ import { createCrew, CURSORS, MEMBERS, settled, step, tap, type CursorId, type G
 /** A place in window px, or a function asked for it on every Frame, for one that moves. null from it sends the cursor home. */
 type Place = Goal | (() => Goal | null)
 
+/** Whoever takes the cursors over for a while (a Replay build, #78). What is sent meanwhile waits until it lets them go. */
+export type Cast = {
+  /** Every Frame, before the Crew moves: the seconds since the last one, and back where each cursor goes. */
+  step(seconds: number): World['goals']
+  /** After it moved, under the cursors, on the canvas over the window. */
+  paint(g: CanvasRenderingContext2D): void
+  /** Last: what it changes in the page. Changed any earlier, the canvases' text would wait for its new styles. */
+  draw(): void
+}
+
 let state = createCrew()
 let pace: Pace = 'live'
 let pointer: Point | null = null
@@ -13,6 +23,7 @@ let last = 0
 let held = false
 let frames = 0
 let scriptMs = 0
+let cast: Cast | null = null
 const places = new Map<CursorId, Place>()
 
 /** The Crew's cursors: say where each should be, and how they get there is motion.ts. */
@@ -35,10 +46,15 @@ export const crew = {
   setPace(p: Pace) {
     pace = p
   },
-  /** Where a cursor is now, so a clip's end can stretch toward it. null while it is home. */
+  /** Gives every cursor to one caller, on the Crew's own clock; null gives them back. */
+  cast(c: Cast | null) {
+    cast = c
+    wake()
+  },
+  /** Where a cursor is drawn now, so a clip's end can stretch toward it. null while it is home. */
   at(id: CursorId): Point | null {
     const c = state.cursors[CURSORS.findIndex((k) => k.id === id)]
-    return c.docked ? null : { x: c.x, y: c.y }
+    return c.docked ? null : { x: c.x + c.vx * state.rest, y: c.y + c.vy * state.rest }
   },
   /** Stops its own clock: from then on only frame() moves the Crew. false gives the clock back. */
   hold(on: boolean) {
@@ -69,7 +85,7 @@ function loop(now: number) {
 
 const calm = matchMedia('(prefers-reduced-motion: reduce)')
 /** With everyone home, only the dock's breathing is left: not worth a Frame in the background or with reduced motion. */
-const needed = () => places.size > 0 || !settled(state) || (document.hasFocus() && !calm.matches)
+const needed = () => !!cast || places.size > 0 || !settled(state) || (document.hasFocus() && !calm.matches)
 
 /** Sizes a canvas to its box at the screen's sharpness, and clears it. */
 function fresh(canvas: HTMLCanvasElement, w: number, h: number) {
@@ -97,16 +113,21 @@ function frame(seconds: number) {
   const dock = $('crew-dock').getBoundingClientRect()
   const seats = MEMBERS.map((_, i) => ({ x: FIRST + i * GAP, y: dock.height / 2 }))
   const view = { w: innerWidth, h: innerHeight }
-  const goals: World['goals'] = {}
-  for (const [id, place] of places) goals[id] = typeof place === 'function' ? place() : place
   const style = look()
+  const goals: World['goals'] = cast ? cast.step(seconds) : {}
+  if (!cast) for (const [id, place] of places) goals[id] = typeof place === 'function' ? place() : place
   const dots = fresh($('crew-dots') as HTMLCanvasElement, dock.width, dock.height)
   const tags = tagWidths(dots, style)
   state = step(state, { goals, seats: seats.map((s) => ({ x: s.x + dock.x, y: s.y + dock.y })), pointer, view, pace, still: calm.matches, tags }, seconds)
   drawDock(dots, state, seats, style)
   const layer = $('crew-layer') as HTMLCanvasElement
-  layer.hidden = !state.rings.length && !state.sparks.length && state.cursors.every((c) => c.docked)
-  if (!layer.hidden) drawCursors(fresh(layer, view.w, view.h), state, view, tags, style)
+  layer.hidden = !cast && !state.rings.length && !state.sparks.length && state.cursors.every((c) => c.docked)
+  if (!layer.hidden) {
+    const g = fresh(layer, view.w, view.h)
+    cast?.paint(g)
+    drawCursors(g, state, view, tags, style)
+  }
+  cast?.draw()
   frames++
   scriptMs = performance.now() - started
 }

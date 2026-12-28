@@ -34,6 +34,7 @@ import { wireTemplatesTab } from './style/templates-tab'
 import { wireReference } from './style/reference-ui'
 import { wireTabs } from './panels/tabs'
 import { wireNow } from './now/now-ui'
+import { wireReplay } from './replay/replay-ui'
 import type { Style } from './style/template'
 import { wireZone } from './zone/zone-ui'
 
@@ -233,7 +234,7 @@ async function openProject(dir: string, opened: Project & { name: string }, path
     scenes.mark(scene)
     $('scene-name').textContent = slot.file
     $('scene-count').textContent = `${scene + 1} of ${project.scenes.length}`
-    code.at(slot.file, sceneTime)
+    if (!replay.running()) code.at(slot.file, sceneTime) // a replay shows the code it types over the panel
     around.at(t, scene)
     notes.draw()
     zone.at(frameAt(t, project.fps))
@@ -314,6 +315,18 @@ async function openProject(dir: string, opened: Project & { name: string }, path
     copyPrompt: (open) => copyPrompt(fixPrompt({ project: dir, ...paths, open })),
   })
   tl.showNotes(notes)
+  // Before this page's own listeners for saves, so a save ends a replay first.
+  const replay = wireReplay({
+    tr,
+    size: project.size,
+    film: () => ({ duration: layout.duration, scenes: layout.rows(), parts: film }),
+    lanes: () => decoded,
+    ready: () => !projectError && !viewerPaused,
+    showAll: tl.showAll,
+    keepTabs: panels.keep,
+    front: panels.show,
+    urlOf: projectUrl,
+  })
   const zone = wireZone({
     size: project.size,
     platforms: () => project.platforms ?? [],
@@ -401,8 +414,9 @@ async function openProject(dir: string, opened: Project & { name: string }, path
   }
 
   // Reloads the given Scene pages and keeps the Project time; the Scene on screen reopens at its own Scene time.
-  const reload = (list: Slot[]) =>
-    tr.reload(async (t) => {
+  const reload = (list: Slot[]) => {
+    replay.stop()
+    return tr.reload(async (t) => {
       try {
         const { slot, sceneTime } = slotAt(t)
         await Promise.all(list.map((s) => load(s, s === slot ? sceneTime : 0)))
@@ -423,6 +437,7 @@ async function openProject(dir: string, opened: Project & { name: string }, path
       }
       return { total: layout.duration }
     })
+  }
 
   const scenes = wireScenes({
     fps: project.fps,
