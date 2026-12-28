@@ -77,6 +77,12 @@ export function wireSelect(o: {
     changed()
   }
 
+  // What was picked other than by the thing with the focus: that lets go of it, or Delete and the arrows would work on it.
+  const letGo = () => {
+    const el = document.activeElement
+    if (el instanceof HTMLElement && el.closest('#strips, #lanes')) el.blur()
+  }
+
   let said = false // the message showing is one of these: the next edit that goes well clears it
   const say = (text: string) => ((said = !!text), o.say(text))
   /** Makes an edit and picks `then`. False: it was refused, and why is said. */
@@ -103,7 +109,9 @@ export function wireSelect(o: {
   }
   const add = (verb: string, what: Clip, at: { index: number; time: number }) => {
     const { change, selected } = placed(o.film(), what, at)
-    if (make(named(verb, what.scenes.length, what.audio.length), change, selected) && selected.sound.length) o.reveal(selected.sound[0])
+    if (!make(named(verb, what.scenes.length, what.audio.length), change, selected)) return
+    letGo()
+    if (selected.sound.length) o.reveal(selected.sound[0])
   }
   const paste = async () => {
     if (!clip) return

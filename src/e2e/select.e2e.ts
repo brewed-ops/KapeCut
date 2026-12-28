@@ -171,7 +171,7 @@ test('copy, cut, paste, duplicate and remove, by key and by menu, for Strips and
       states.push(read(dir))
     }
     const { scenes, audio } = START
-    const later = (list: typeof audio, by: number) => list.map((a) => ({ ...a, start: expect.closeTo(a.start + by, 5) as number }))
+    const later = (list: typeof audio, by: number) => list.map((a) => ({ ...a, start: expect.closeTo(a.start + by, 5) as unknown as number }))
     await open(page, 'Edit')
     for (const name of ['Cut', 'Copy', 'Paste', 'Duplicate', 'Remove from the Timeline']) await expect(item(page, name)).toHaveAttribute('aria-disabled', 'true')
     await page.keyboard.press('Escape')
@@ -296,7 +296,7 @@ test('copying text stays copying text, in a field and marked in the window, and 
       const g = globalThis as unknown as { copies: number; reads: number }
       Object.assign(g, { copies: 0, reads: 0 })
       BrowserWindow.getAllWindows()[0].webContents.copy = () => void g.copies++
-      clipboard.readText = () => (g.reads++, JSON.stringify({ scenes: ['a.html'], audio: [] }))
+      clipboard.readText = (() => (g.reads++, JSON.stringify({ scenes: ['a.html'], audio: [] }))) as unknown as typeof clipboard.readText
     })
     const count = () => app.evaluate(() => { const { copies, reads } = globalThis as unknown as { copies: number; reads: number }; return [copies, reads] })
     await page.keyboard.press('ControlOrMeta+v') // nothing copied here yet

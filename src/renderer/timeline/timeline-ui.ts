@@ -77,6 +77,15 @@ export function wireTimeline(fps: number, tr: ReturnType<typeof createTransport>
     )
     placeLabels()
   }
+  /** The block that had the focus gets it back after a relayout: the one of the same file, wherever that went, else the one in its place. */
+  const refocus = (blocks: Element[]) => {
+    const files = (list: Element[]) => list.map((el) => (el as HTMLElement).dataset.file)
+    const was = files(blocks)
+    const at = blocks.findIndex((el) => el.contains(document.activeElement))
+    if (at < 0) return () => -1
+    const nth = was.slice(0, at).filter((f) => f === was[at]).length
+    return (now: Element[]) => files(now).flatMap((f, i) => (f === was[at] ? [i] : []))[nth] ?? Math.min(at, now.length - 1)
+  }
   // What is picked, as it shows and as it is read out. What is drawn may be behind the lists: only what is still there counts.
   const picked = (kind: Kind, i: number, file: string | undefined) => select.is(kind, i, file) && select.has(kind, i)
   const mark = () => {
@@ -112,7 +121,7 @@ export function wireTimeline(fps: number, tr: ReturnType<typeof createTransport>
         return tick
       }),
     )
-    const onStrip = [...strips.children].indexOf(document.activeElement as Element) // a relayout keeps the focus
+    const onStrip = refocus([...strips.children])
     stop = Math.max(0, Math.min(stop, list.length - 1))
     strips.replaceChildren(
       ...list.map((s, i) => {
@@ -121,6 +130,7 @@ export function wireTimeline(fps: number, tr: ReturnType<typeof createTransport>
         el.style.width = `${Math.max(0, (s.end - s.start) * px - 4)}px`
         if (s.thumb) el.style.backgroundImage = `url("${s.thumb}")`
         if (i === current) el.setAttribute('aria-current', 'true')
+        el.dataset.file = s.file
         el.setAttribute('role', 'option')
         el.setAttribute('aria-keyshortcuts', 'Enter Delete')
         el.tabIndex = i === stop ? 0 : -1
@@ -144,15 +154,17 @@ export function wireTimeline(fps: number, tr: ReturnType<typeof createTransport>
         return el
       }),
     )
-    if (onStrip >= 0) focusStrip(Math.min(onStrip, list.length - 1))
+    const strip = onStrip([...strips.children])
+    if (strip >= 0) focusStrip(strip)
     parts.layout(px)
     parts.at(now, duration)
     layoutNotes()
-    const focused = [...lanes.children].findIndex((row) => row.contains(document.activeElement)) // a relayout keeps it
+    const onLane = refocus([...lanes.children])
     lanes.replaceChildren(
       ...waves.map(({ lane, wave }, i) => {
         const row = document.createElement('div')
         row.dataset.lane = 'sound'
+        row.dataset.file = lane.file
         const remove = row.appendChild(Object.assign(document.createElement('button'), { className: 'remove', title: 'Remove from the Timeline (Delete)' }))
         remove.innerHTML = icon('dismiss')
         remove.setAttribute('aria-label', `Remove ${lane.file} from the Timeline`)
@@ -172,7 +184,7 @@ export function wireTimeline(fps: number, tr: ReturnType<typeof createTransport>
         return row
       }),
     )
-    ;(lanes.children[focused]?.querySelector('.lane') as HTMLElement | null)?.focus({ preventScroll: true })
+    ;(lanes.children[onLane([...lanes.children])]?.querySelector('.lane') as HTMLElement | null)?.focus({ preventScroll: true })
     if (lanes.children[dropped]) {
       lanes.children[dropped].scrollIntoView({ block: 'nearest' })
       dropped = -1

@@ -91,7 +91,7 @@ Each entry of `scenes` is a Strip: one place of a Scene in the film. A plain fil
 - `off`: `true` leaves it out of the film and the Export. Its page stays.
 - `join`: `{ "kind": "fade", "length": 0.4 }`, how it comes in from the one before. KapeCut keeps it and does not draw it yet, so never tell the user it fades.
 
-**Keep them.** The user cuts the film by hand, and these objects are that work. Read `project.json` again right before you change it, and carry every object over whole, in its place, when you add, remove or reorder Scenes. Change one only when the user asks for it ("make that shorter", "slow this down"): a change of that object is then the right answer, with no edit of the Scene. Write new Scenes as plain names.
+**Keep them.** The user cuts the film by hand, and these objects are that work. Read `project.json` again right before you change it, and carry every object over whole, in its place, when you add, remove or reorder Scenes. Change one only when the user asks for it ("make that shorter", "slow this down"): a change of that object is then the right answer, with no edit of the Scene. Write new Scenes as plain names. A Scene page in the folder that `scenes` does not list may be one the user took out of the film: leave the page, and put it back only when asked.
 
 **When you change a Scene that has Strips**, keep each thing at the Scene time it had, since the Strips point at those times. Where the times have to move, set `from`, `to` and `hold` to the same moments as before and tell the user. A Scene made shorter than its Strip still plays; KapeCut marks that Strip "Too short", and the final check warns about it: put it right or tell the user.
 
