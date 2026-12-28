@@ -17,7 +17,7 @@ const scene = `<canvas id="c"></canvas><script>
   const exporting = () => parent.document.getElementById('export-label').textContent === 'Cancel'
   window.renderAt = async (t) => { if (location.pathname.endsWith('c.html') && t === 0.2 && exporting()) { window.held = true; await gate } }
 </script>`
-const START = { name: 'Undo', size: { w: 108, h: 192 }, fps: 30, scenes: ['a.html', 'b.html', 'c.html'], audio: [{ file: 'tone.wav', start: 0 }], mine: { kept: true } }
+const START = { name: 'Undo', size: { w: 108, h: 192 }, fps: 30, scenes: ['a.html', 'b.html', 'c.html'], audio: [{ file: 'tone.wav', start: 0, volume: 1 }], mine: { kept: true } }
 function project() {
   const dir = mkdtempSync(join(tmpdir(), 'kapecut-undo-'))
   writeFileSync(join(dir, 'project.json'), JSON.stringify(START))

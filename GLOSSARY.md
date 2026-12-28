@@ -124,7 +124,7 @@ A fast, staged showing of a finished Project being put together by the Crew, sta
 _Avoid_: live build, simulation
 
 **Template**:
-A ready-made look for a whole video that the user picks by watching it play: a written guide, finished example Scenes and what the user has to bring. One folder each (ADR 0011). KapeCut ships some; a user can save their own.
+A ready-made look for a whole video that the user picks by watching it play: a written guide, finished example Scenes and what the user has to bring. One folder each (ADR 0011). KapeCut ships some; File > Save as Template keeps a film's look as one of the user's own, in app data, marked "Yours" on the wall.
 _Avoid_: theme (that is KapeCut's own colours), preset, skin
 
 **Style**:
@@ -154,6 +154,9 @@ The text Scene > **Copy Parts prompt** copies, offered while some Scene has no P
 
 **Restyle prompt**:
 The text the Templates tab's **Restyle prompt** and Scene > **Copy Restyle prompt** copy, for a film with a Style: where the KapeCut instructions are, the Project folder, the Session file to check, the Style and the Scenes, and that the Agent redraws those Scenes and keeps the words, order, lengths, times, Parts, Notes and sound.
+
+**Style prompt**:
+The text the Save as Template window's **Copy prompt** copies for a film with no guide or no motion helper: where the KapeCut instructions are, the Project folder, the Session file to check, the Scenes, and that the Agent writes the missing files from them and changes no Scene.
 
 **Setup prompt**:
 The text the Setup window's **Copy Prompt** copies, while an Agent is found: each missing tool with its row's install command for this OS, for the Agent to run, then a Re-check. Each row also has its own **Run** button, which opens a terminal with the command typed in for the user to watch.

@@ -1,4 +1,5 @@
 import type { EditRole, MenuModel, RunFromMenu } from '../main/menu'
+import type { FilmLook, Loaded, Pick } from '../main/save-template'
 import type { Settings, Theme } from '../main/settings'
 import type { Taken } from '../main/project-files'
 import type { Checks, Media } from '../main/setup-checks'
@@ -9,7 +10,7 @@ import type { ListedTemplate, Style } from './style/template'
 import type { Audio, Project } from './viewer/project'
 
 /** The keys of project.json the page may change by itself (EDITABLE in src/main/project-files.ts). */
-export type Editable = Partial<Pick<Project, 'audio' | 'platforms'>>
+export type Editable = { audio?: Project['audio']; platforms?: Project['platforms'] }
 
 /** What main offers the app page (src/preload/index.ts). */
 export type Bridge = {
@@ -47,6 +48,22 @@ export type Bridge = {
     use(id: string, sure: boolean): Promise<'done' | 'edited'>
     /** The open Project's Style as it is on disk now, null without one. */
     style(): Promise<Style | null>
+    /** The user's own only (#85). rename throws on a name that is taken; delete moves the folder to the OS trash. */
+    rename(id: string, name: string): Promise<void>
+    delete(id: string): Promise<void>
+  }
+  /** Saves the open film's look as a Template of the user's own (#85). The Project is only read. */
+  saveTemplate: {
+    look(loaded: Loaded): Promise<FilmLook>
+    /** Puts the picked Scenes and the Style in a hidden folder, whose pages then answer at /saving/<page>. left: by Scene, the
+     *  pictures and footage the user did not take. */
+    begin(pick: Pick, loaded: Loaded): Promise<{ scenes: { file: string; page: string }[]; left: Record<string, string[]> }>
+    /** The clip, as exportVideo streams it. */
+    write(data: Uint8Array, position: number): Promise<void>
+    /** Makes the clip and the still, checks the whole and puts it on the list. A failure leaves nothing. */
+    finish(stillAt: number): Promise<void>
+    /** Stops at any point and leaves nothing. Resolves to the Project files its Scenes asked for and did not get. */
+    abort(): Promise<string[]>
   }
   /** The open Project's files ('/'-separated). choose copies picked files in and resolves to a message. */
   files: {

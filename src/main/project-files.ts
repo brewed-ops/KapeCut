@@ -110,6 +110,7 @@ export function saveEdit(dir: string, edit: unknown): Promise<boolean> {
     const keys = Object.keys(to ?? {}) as Editable[]
     if (typeof name !== 'string' || !name || name.length > 60 || !keys.length || !keys.every((k) => EDITABLE.includes(k))) throw new Error('That is not an edit KapeCut can make')
     let wanted = true // the file then says what the page shows
+    const step: Step | undefined = list && { list, name, hold: typeof hold === 'string' ? hold : undefined }
     const stale = await editProject(
       dir,
       (json) => {
@@ -123,6 +124,8 @@ export function saveEdit(dir: string, edit: unknown): Promise<boolean> {
           // The list as parseProject reads it, what the file left out (a volume) filled in and what it says more kept.
           const [raw, read] = [json[k], has[k] as unknown[] | undefined]
           const now = !Array.isArray(raw) ? raw : raw.length !== read?.length ? read : raw.map((e, i) => (typeof e === 'object' ? { ...e, ...(read[i] as object) } : e))
+          // Not part of the edit, so undo leaves it: taking a volume of 1 back out would count as a change to that sound.
+          if (step && now !== raw) step.before = { ...step.before ?? json, [k]: now }
           const { value, left } = applyChanges(now, changes, (e, i) => (typeof e === 'object' ? read![i] : e))
           if (left) throw new Error('Your Agent changed the same thing meanwhile, so yours was not saved. Look at it, then try again')
           next[k] = value
@@ -131,7 +134,7 @@ export function saveEdit(dir: string, edit: unknown): Promise<boolean> {
         wanted = keys.every((k) => same(then[k], want[k]))
         return next
       },
-      list && { list, name, hold: typeof hold === 'string' ? hold : undefined },
+      step,
     )
     return stale || !wanted
   })
@@ -269,12 +272,14 @@ function queued<T>(job: () => Promise<T>) {
 }
 
 const PROJECT = 'project.json'
+/** What Undo gets a write as. before: the file before it, when that is not just what was on disk. */
+type Step = { list: UndoList; name: string; hold?: string; before?: Record<string, unknown> }
 
 /**
  * project.json as it is on disk now, changed by `change` (null: leave it), written whole once parseProject takes the
  * result. step: what Undo gets it as, once written. Returns whether the file had changed since the app's own last write.
  */
-async function editProject(dir: string, change: (json: Record<string, unknown>) => Record<string, unknown> | null, step?: { list: UndoList; name: string; hold?: string }) {
+async function editProject(dir: string, change: (json: Record<string, unknown>) => Record<string, unknown> | null, step?: Step) {
   const file = join(dir, PROJECT)
   if (!staysUnder(dir, file)) throw new Error('project.json links outside the Project')
   const before = await readFile(file, 'utf8').catch(() => '')
@@ -292,6 +297,6 @@ async function editProject(dir: string, change: (json: Record<string, unknown>) 
   const text = JSON.stringify(next, null, 2) + '\n'
   if (Buffer.byteLength(text) > MAX_PROJECT_JSON) throw new Error('project.json would be too large')
   await writeOwned(file, text)
-  step?.list.add(step.name, { [PROJECT]: json }, { [PROJECT]: JSON.parse(text) }, step.hold)
+  step?.list.add(step.name, { [PROJECT]: step.before ?? json }, { [PROJECT]: JSON.parse(text) }, step.hold)
   return stale
 }

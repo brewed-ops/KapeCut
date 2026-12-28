@@ -341,7 +341,7 @@ describe('saveEdit, from what the page showed', () => {
 })
 
 describe('takeStep', () => {
-  const START = { ...PROJECT, scenes: ['a.html', 'b.html', 'c.html'], audio: [{ file: 'a.wav', start: 0 }] }
+  const START = { ...PROJECT, scenes: ['a.html', 'b.html', 'c.html'], audio: [{ file: 'a.wav', start: 0, volume: 1 }] }
   const sound = (file: string, start: number) => ({ file, start, volume: 1 })
   const film = () => {
     const dir = project(START)
@@ -398,6 +398,15 @@ describe('takeStep', () => {
     expect(await takeStep(dir, 'undo')).toEqual({ name: 'Change platforms', kept: 'none' })
     const { platforms: _, ...rest } = now
     expect(read(dir)).toEqual(rest)
+  })
+
+  it('a volume the list left out is filled in by the first edit and is no part of it', async () => {
+    const dir = project({ ...START, audio: [{ file: 'a.wav', start: 0 }, { file: 'b.wav', start: 1 }] })
+    openUndoList(dir)
+    await writeAudio(dir, [sound('a.wav', 2), sound('b.wav', 1)])
+    writeFileSync(join(dir, 'project.json'), JSON.stringify({ ...read(dir), audio: [sound('a.wav', 2), { ...sound('b.wav', 1), volume: 0.4 }] }))
+    expect(await takeStep(dir, 'undo')).toEqual({ name: 'Move sound', kept: 'none' })
+    expect(read(dir).audio).toEqual([sound('a.wav', 0), { ...sound('b.wav', 1), volume: 0.4 }])
   })
 
   it('a step that would leave a film the app cannot open is not taken', async () => {
