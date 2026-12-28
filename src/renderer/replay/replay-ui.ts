@@ -364,7 +364,7 @@ export function wireReplay(o: Wiring) {
         const b = c && hand && c.to < plan.clips[i].end && box(i)
         if (!b) continue
         const end = b.x + b.w
-        const pull = clamp(hand!.x - end + 1, 0, 30)
+        const pull = clamp(hand!.x - end + 1, 0, Math.min(30, b.w * 1.5)) // one just grabbed has little to give
         if (pull < 1.5) continue
         const m = clamp(hand!.y, b.y + 4, b.y + b.h - 4)
         const half = (b.h / 2 - 3) * Math.min(1, c.open)

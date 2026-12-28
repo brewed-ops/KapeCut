@@ -26,7 +26,7 @@ main:not([data-replay]) #replay-state, [data-replay] #play-state { display: none
 /* Not there yet, or not part of it: Notes and the safe zone wait for the film to play. */
 [data-replay]:not([data-replay='play']) :is(#marks, #zone, #note-lane > *), [data-replay] :is(#code-text, #code-problem, #crew-lines, #crew-empty) { visibility: hidden; }
 :is([data-replay='empty'], [data-replay='press']) :is(#on-screen, #scene-name, #scene-count, #motion-curve, #motion-none, #motion-about, #motion-ease, #part-list, #code-file, .lanes .remove), [data-replay='build'] .lanes .remove { visibility: hidden; }
-:is(#scene-list, #file-list) > li > * { transition: opacity var(--dur-fast) var(--ease-out); }
+[data-replay] :is(#scene-list, #file-list) > li > * { transition: opacity var(--dur-fast) var(--ease-out); }
 :is(#scene-list, #file-list) > .replay-waits > *, #scene-list:has(> :first-child.replay-waits)::before { opacity: 0; }
 #scene-list > .replay-waits { border-radius: var(--tile-radius); outline: 1px solid var(--frame); outline-offset: -1px; }
 #swatches > .replay-waits { opacity: 0.25; }

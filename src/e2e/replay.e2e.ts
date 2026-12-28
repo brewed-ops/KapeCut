@@ -96,7 +96,7 @@ async function arrange(page: Page) {
   await page.evaluate(() => {
     document.querySelector('#code-text')!.scrollTop = 120
     document.querySelector('#tl-scroll')!.scrollLeft = 333
-    const line = document.querySelector('#code-text .ln[data-n="12"]')!
+    const line = document.querySelector('#code-text .ln[data-n="20"]')!
     document.getSelection()!.selectAllChildren(line)
   })
   await page.locator('#zoom-fit').focus()
