@@ -103,6 +103,14 @@ _Avoid_: agents, bots, swarm
 A fast, staged showing of a finished Project being put together by the Crew, started by the user and labelled as a replay. Never the Agent's work as it happens.
 _Avoid_: live build, simulation
 
+**Template**:
+A ready-made look for a whole video that the user picks by watching it play: a written guide, finished example Scenes and what the user has to bring. KapeCut ships some; a user can save their own.
+_Avoid_: theme (that is KapeCut's own colours), preset, skin
+
+**Style**:
+The copy of a Template, or of the look of a user's own reference, inside one Project, which the Agent follows for every Scene. A Project has at most one.
+_Avoid_: theme, brand kit
+
 **Setup window**:
 What KapeCut shows instead of the editor, on any launch where ffmpeg 4.4+, an Agent or Chrome/Edge is missing. Nothing opens until Re-check finds them all. About this computer, never a Project: not the Set-up state.
 _Avoid_: onboarding, installer, wizard
@@ -149,6 +157,7 @@ The set of Pixel KAPE pictures (poses, mouth shapes, blinks) that Scenes can pla
 
 - A **Project** has one **Design size** and one fps, and contains one or more **Scenes** in order
 - A **Scene** has zero or more **Parts**, each on the **Lane** of its kind
+- A **Project** has at most one **Style**, usually copied from a **Template**
 - A **Scene** is drawn as **Frames**, each picked by **Scene time**
 - An **Export** produces one MP4 at one **Export resolution**
 - A **Project** has at most one **Voice**
