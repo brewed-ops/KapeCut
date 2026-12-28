@@ -4,6 +4,8 @@
 export const FORMATS = ['9:16', '16:9', '1:1']
 /** Every Template has these, whatever its look; its fonts/ are its own business. */
 export const FILES = ['style.md', 'project.json', 'motion.js', 'clip.mp4', 'still.jpg']
+/** Those only KapeCut's Export makes, when a Style is saved as a Template: a Style an Agent wrote has none. */
+export const MADE = ['clip.mp4', 'still.jpg']
 // The style screen may load dozens of each.
 const MAX_MB = { 'clip.mp4': 8, 'still.jpg': 1 }
 /** The longest texts, in characters. */

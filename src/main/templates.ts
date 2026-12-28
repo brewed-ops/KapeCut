@@ -12,7 +12,7 @@ const errorText = (e: unknown) => (e instanceof Error ? e.message : String(e))
 const MAX_FILES = 500 // of one Template: a wrong folder dropped in must not be walked whole
 
 /** Every file of a Template folder by its '/'-separated path, with its size. Hidden files and links are left out. */
-async function filesOf(dir: string) {
+export async function filesOf(dir: string) {
   const files: Record<string, number> = {}
   let count = 0
   const walk = async (at: string) => {
@@ -30,7 +30,7 @@ async function filesOf(dir: string) {
   return files
 }
 
-async function readCard(dir: string): Promise<unknown> {
+export async function readCard(dir: string): Promise<unknown> {
   const size = (await lstat(join(dir, CARD)).catch(() => null))?.size
   if (size === undefined) throw new Error(`${CARD} is missing`)
   if (size > MAX_CARD) throw new Error(`${CARD} is over 64 KB`)
@@ -66,6 +66,11 @@ async function stage(root: string, id: unknown, project: string) {
   if (typeof id !== 'string' || !(await folders(root)).includes(id)) throw new Error('That Template is not there any more')
   const from = join(root, id)
   const { files } = await open(from).catch((e) => Promise.reject(new Error(`The Template cannot be used: ${errorText(e)}`)))
+  return stageFrom(from, files, project)
+}
+
+/** Copies these files of a folder into a new hidden folder of the Project, and returns its path. */
+export async function stageFrom(from: string, files: string[], project: string) {
   const tmp = join(project, `.kapecut-style-${process.pid}-${Date.now()}`) // main's watcher knows the name (index.ts)
   await mkdir(tmp)
   try {
@@ -86,13 +91,15 @@ const there = async (path: string) => !!(await lstat(path).catch(() => null))
  * Copies the Template folder `id` of root into the Project as its Style. A Project that has anything by that name keeps it:
  * the copy is refused. It is made beside its place and renamed in, so no Agent ever reads half a Style.
  */
-export async function copyTemplate(root: string, id: unknown, project: string): Promise<void> {
+export const copyTemplate = (root: string, id: unknown, project: string): Promise<void> => putNew(() => stage(root, id, project), project)
+
+async function putNew(make: () => Promise<string>, project: string) {
   const to = join(project, STYLE)
   const free = async () => {
     if (await there(to)) throw new Error(`This Project already has something called ${STYLE}. Rename or move it, then pick again`)
   }
   await free()
-  const tmp = await stage(root, id, project)
+  const tmp = await make()
   try {
     await free() // made meanwhile
     markCopied(to) // first: the watcher may report its files before the move is known to be done
@@ -146,12 +153,17 @@ let changing: Promise<unknown> = Promise.resolve()
  * failure at any step puts the old one back. Meanwhile it is called style-old, so that is its name in the trash and
  * putting it back from there never meets the new one. One change at a time.
  */
-export function changeStyle(root: string, id: unknown, project: string, trash: (path: string) => Promise<void>, sure: boolean): Promise<'done' | 'edited'> {
+export const changeStyle = (root: string, id: unknown, project: string, trash: Trash, sure: boolean) => putStyle(() => stage(root, id, project), root, project, trash, sure)
+
+export type Trash = (path: string) => Promise<void>
+
+/** changeStyle for a Style from anywhere: make puts it whole in a hidden folder of the Project (stageFrom) and returns its path. */
+export function putStyle(make: () => Promise<string>, root: string, project: string, trash: Trash, sure: boolean): Promise<'done' | 'edited'> {
   const run = changing.then(async () => {
     const to = join(project, STYLE)
-    if (!(await readStyle(project))) return copyTemplate(root, id, project).then(() => 'done' as const)
+    if (!(await readStyle(project))) return putNew(make, project).then(() => 'done' as const)
     if (!sure && !(await untouched(root, to).catch(() => false))) return 'edited' as const
-    const tmp = await stage(root, id, project)
+    const tmp = await make()
     let old = join(project, `${STYLE}-old`)
     for (let i = 2; await there(old); i++) old = join(project, `${STYLE}-old-${i}`)
     // Both are the app's own change, not the Agent's: before the moves, as the watcher may report them first.

@@ -1,4 +1,5 @@
-// The prompts KapeCut copies for the Agent: the Connect prompt, the Fix prompts, the Parts prompt and the Restyle prompt (GLOSSARY).
+// The prompts KapeCut copies for the Agent: the Connect prompt, the Fix prompts, the Parts prompt, the Restyle prompt and the Reference prompt (GLOSSARY).
+import { REFERENCE, type Reference } from '../style/reference'
 import type { Style } from '../style/template'
 import { HANDSHAKE } from './status'
 
@@ -85,3 +86,18 @@ ${checkFirst(project, session)}
 This Project has a new Style, ${style.name ? `"${visible(style.name)}", ` : ''}in \`style/style.md\`. Redraw these Scenes in it: ${scenes.map(visible).join(', ')}. They were drawn in another look, so one that loads a file of the old Style may not draw until you have redone it.
 Only the look and the way things move change. Keep every word, the order of the Scenes, the length of each one (window.TOTAL), when each thing comes in and goes, the Parts (window.PARTS) and window.EVENTS, and my own pictures and videos. Leave project.json, notes.json, the notes folder, the sound files and the style folder as they are.
 End with the final check, and tell me what you could not keep.`
+
+/**
+ * The Reference prompt (GLOSSARY): what the user's own video or picture leads to (#84). The Agent sees the stills KapeCut
+ * made, writes a Style beside them and one sample Scene, and waits. It says itself what must not come over and where to stop.
+ */
+export const referencePrompt = ({ project, session, skill, kind, style }: { project: string; session: string; skill: string; kind: Reference['kind']; style: Style | null }) =>
+  `${readFirst(skill)}, then follow "Style from a reference" in them.
+${checkFirst(project, session)}
+${
+  kind === 'video'
+    ? `I like how a video looks and moves. Stills from it are in \`${REFERENCE}/\` in the Project folder, and \`reference.json\` there lists each with its time.`
+    : `I like how a picture looks. It is in \`${REFERENCE}/\` in the Project folder. A picture has no motion: choose one that fits the look, and tell me it is your own choice.`
+} Write a Style from ${kind === 'video' ? 'them' : 'it'} in \`${REFERENCE}/style/\`, in the shape of a Template, with one sample Scene in its examples.
+Take the look${kind === 'video' ? ' and the motion' : ''} only: no logos, no people, no footage, and no words or names from it, in any file. The words in the sample are your own.
+${style ? 'This Project already has a Style in `style/`. Leave it as it is: KapeCut replaces it when I say yes to the sample.\n' : ''}Stop after that one sample Scene and wait for my yes. Until then make no other Scene and change nothing else in the Project.`

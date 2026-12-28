@@ -8,6 +8,8 @@ export type ListedTemplate = Template & { id: string }
 
 /** card: the parsed template.json, untrusted. files: every file of the folder by its path, with its size in bytes. Never throws. */
 export const readTemplate: (card: unknown, files: Record<string, number>) => { template: Template | null; problems: string[] } = rules.readTemplate
+/** The files of a Template that a Style an Agent wrote does not have. */
+export const MADE: string[] = rules.MADE
 /** The name on a card, whatever the rest of it holds, or '' without one. */
 export const cardName = (card: unknown): string => rules.line((card as { name?: unknown } | null)?.name, rules.MAX_TEXT.name)
 /** A Project's Style. name: null when it has no card, as one made by hand may not. */

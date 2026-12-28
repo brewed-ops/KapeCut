@@ -12,6 +12,7 @@ import { addRecent, removeRecent } from './recent-projects'
 import { ownNotesWrite, writeNoteImage, writeNotes } from './notes-files'
 import { ownCopy, ownLanded, ownTemp, ownWrite } from './owned-writes'
 import { copyIn, deleteScene, listFiles, moveScene, readDrop, writeAudio, writePlatforms } from './project-files'
+import { handleReference } from './reference-ipc'
 import { writeSession } from './session-file'
 import { changeStyle, listTemplates, readStyle } from './templates'
 import { handleUpdates } from './updates'
@@ -187,6 +188,7 @@ app.whenReady().then(() => {
   protocol.handle('kapecut', serve)
   handleProjectFiles()
   handleTemplates()
+  handleReference({ project: () => projectDir, templates: TEMPLATES, trash: (p) => shell.trashItem(p), busy: exporting })
   // Text only, size capped: the page copies the prompts it builds. Scenes cannot reach the bridge (ADR 0003).
   handle('clipboard:write', (_e, text: unknown) => {
     if (typeof text !== 'string' || text.length > MAX_CLIPBOARD) throw new Error('Nothing to copy, or too much')

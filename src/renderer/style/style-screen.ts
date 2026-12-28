@@ -1,5 +1,6 @@
 import { kapecut } from '../bridge'
 import { $, errorText, toast } from '../dom'
+import { offerReference } from './reference-ui'
 import type { Style } from './template'
 import { useTemplate } from './use-template'
 import { createWall, wallHtml } from './wall'
@@ -25,6 +26,7 @@ const PAGE = `
     </div>
     <button class="primary" id="pick-use">Use this style</button>
     <p id="pick-status" role="status"></p>
+    <div id="pick-own"></div>
     <button id="pick-blank">Start without a style</button>
   </div>`
 
@@ -89,6 +91,7 @@ export function wireStyleScreen(closed: (style: Style | null) => void) {
   }
 
   use.addEventListener('click', useStyle)
+  offerReference($('pick-own'), null, () => !screen.hidden && close())
   $('pick-blank').addEventListener('click', close)
   // On the window, so the keys work before anything on the screen has the focus. The menus and a panel over it keep theirs.
   window.addEventListener('keydown', (e) => {
