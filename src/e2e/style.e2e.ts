@@ -183,6 +183,8 @@ test('the Templates tab marks the Style, changes it, leaves the Scenes alone and
     await expect(page.locator('#templates .tile[aria-selected="true"] .name')).toHaveText('Stand-in') // starts on it
     await expect(page.locator('#templates-use')).toBeHidden() // nothing to change to
     await expect.poll(() => page.locator('#templates video.on').count()).toBe(1)
+    // The check is painted over the clip, which joins the picture after it.
+    expect(await page.locator('#templates .now').evaluate((el) => Number(getComputedStyle(el).zIndex))).toBeGreaterThan(0)
 
     const before = filesOf(dir)
     await page.locator('#templates').getByRole('option', { name: 'Neon' }).click()
@@ -286,12 +288,13 @@ test('sixty Templates in the tab: all reachable in the smallest window, nothing 
     const options = page.locator('#templates').getByRole('option')
     await expect(options).toHaveCount(60)
     const column = await boxOf(page.locator('#templates'))
-    const wide = await page.locator('#templates').evaluate((el) => [...el.querySelectorAll('*')].filter((c) => !c.closest('.now') && c.getBoundingClientRect().right > el.getBoundingClientRect().right + 0.5).map((c) => c.className))
+    const wide = await page.locator('#templates').evaluate((el) => [...el.querySelectorAll('*')].filter((c) => !c.closest('.now') && !c.closest('.kinds button') && /* its row scrolls */ c.getBoundingClientRect().right > el.getBoundingClientRect().right + 0.5).map((c) => c.className))
     expect(wide).toEqual([])
     const use = await boxOf(page.getByRole('button', { name: 'Use this Style' }))
     expect(use.y + use.height).toBeLessThanOrEqual(column.y + column.height)
     const area = await boxOf(page.locator('#templates-scroll'))
-    expect(area.height).toBeGreaterThan(100) // room for a tile
+    const first = await boxOf(options.first().locator('.pic'))
+    expect(area.y + area.height - first.y).toBeGreaterThan(60) // more than half a tile shows before any scroll
     await page.mouse.move(area.x + area.width / 2, area.y + area.height / 2)
     await page.mouse.wheel(0, 100_000)
     await expect(options.last()).toBeInViewport()

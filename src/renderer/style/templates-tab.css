@@ -26,7 +26,7 @@ main > .side { display: grid; grid-template-columns: minmax(0, 1fr); } /* .windo
 #templates .tpl-wall .name { font-size: 11px; line-height: var(--lead-label); }
 #templates .tpl-wall .tag { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 /* The Project's Style: a check on its picture, read out as words. */
-.tpl-wall .now { position: absolute; top: 5px; right: 5px; display: grid; place-items: center; width: 18px; height: 18px; border-radius: 50%; background: var(--accent); color: var(--bg); }
+.tpl-wall .now { z-index: 1; /* over the clip, which comes later */ position: absolute; top: 5px; right: 5px; display: grid; place-items: center; width: 18px; height: 18px; border-radius: 50%; background: var(--accent); color: var(--bg); }
 .tpl-wall .now svg { width: var(--control-icon-small); height: var(--control-icon-small); }
 .tpl-wall .now span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 .tpl-foot { flex: none; display: grid; gap: 6px; padding: 7px 9px 9px; border-top: 1px solid var(--frame); }
@@ -36,4 +36,11 @@ main > .side { display: grid; grid-template-columns: minmax(0, 1fr); } /* .windo
 #templates-status:empty { display: none; }
 #templates:has(#templates-status:not(:empty)) .about { display: none; }
 .tpl-foot .primary { display: flex; align-items: center; justify-content: center; gap: var(--control-gap); width: 100%; padding: 0 6px; }
+/* A short window keeps its height for the tiles: the kinds in one row that scrolls, the line cut to two. */
+@media (max-height: 760px) {
+  #templates .kinds { flex-wrap: nowrap; overflow: auto hidden; scrollbar-width: none; }
+  #templates .kinds button { flex: none; }
+  #templates .count { display: none; }
+  #templates-line { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+}
 @media (max-height: 760px) { .tpl-foot .about, #templates:has(#templates-status:not(:empty)) #templates-line { display: none; } }
