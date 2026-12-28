@@ -299,8 +299,7 @@ test('opening another Project while the save dialog is open is refused', async (
   })
   await page.locator('#export').click()
   await expect.poll(() => app.evaluate(() => (globalThis as any).asked)).toBe(true) // past the Scene reopen, at the dialog
-  await page.locator('#projects > summary').click()
-  await page.locator('#open-folder').click()
+  await page.keyboard.press('ControlOrMeta+o') // File > Open folder is greyed by now; its key still says why
   await expect(page.locator('#export-status')).toHaveText('Cancel the Export before opening another Project')
   expect(await app.evaluate(() => (globalThis as any).opened)).toBe(0)
   await app.close()
@@ -321,8 +320,7 @@ test('an Export still queued behind a Scene reload already refuses opening anoth
   const frame = page.locator('iframe[data-scene="s0.html"]')
   await expect.poll(() => frame.evaluate((f: HTMLIFrameElement) => typeof (f.contentWindow as any).openGate).catch(() => null)).toBe('function')
   await page.locator('#export').click()
-  await page.locator('#projects > summary').click()
-  await page.locator('#open-folder').click()
+  await page.keyboard.press('ControlOrMeta+o') // File > Open folder is greyed by now; its key still says why
   await expect(page.locator('#export-status')).toHaveText('Cancel the Export before opening another Project')
   expect(await app.evaluate(() => (globalThis as any).opened)).toBe(0)
   await frame.evaluate((f: HTMLIFrameElement) => (f.contentWindow as any).openGate())

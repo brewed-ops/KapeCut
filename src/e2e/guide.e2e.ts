@@ -1,8 +1,9 @@
-import { expect, test } from '@playwright/test'
+import { expect, test, type ElectronApplication } from '@playwright/test'
 import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { launch } from './launch'
+import { native, pick } from './menu'
 
 // Best effort: Electron's helper processes can hold the profile a moment past close on Windows (connect.e2e.ts).
 const cleanUp = (root: string) => {
@@ -22,19 +23,21 @@ const seenOnDisk = (userData: string) => {
 }
 
 // ready-env marks the Guide seen for every other launch (KAPECUT_GUIDE_SEEN=1); '' gives a real first launch.
+const guideReady = (app: ElectronApplication) => async () => (await native(app, 'Crew')).find((i) => i.label === 'Guide')?.enabled ?? false
+
 const firstLaunch = { KAPECUT_GUIDE_SEEN: '' }
 
-test('the Guide opens by itself on the first launch only; the header button opens it again', async () => {
+test('the Guide opens by itself on the first launch only; the Crew menu opens it again', async () => {
   const root = mkdtempSync(join(tmpdir(), 'kapecut-guide-'))
   const userData = join(root, 'user')
   try {
     let { app, page } = await launch({ userData, env: firstLaunch, waitForExport: false })
     const guide = () => page.locator('#guide-panel') // the page of the launch running now
     await expect(guide()).toBeVisible({ timeout: 15_000 })
-    // Six steps, each naming the real button it points at.
+    // Six steps, each naming the real button or menu item it points at.
     const steps = guide().locator('ol > li')
     await expect(steps).toHaveCount(6)
-    for (const [i, label] of ['Open folder', 'Connect your agent', 'Scenes', 'Note', 'Copy Prompt', 'Export'].entries())
+    for (const [i, label] of ['Open folder...', 'Connect your agent', 'Scenes', 'Note', 'Copy Prompt', 'Export'].entries())
       await expect(steps.nth(i).locator('.button-name')).toHaveText(label)
     // Kept in settings.json before the app closes, so the relaunch below reads it.
     await expect.poll(() => seenOnDisk(userData), { timeout: 15_000 }).toBe(true)
@@ -43,10 +46,10 @@ test('the Guide opens by itself on the first launch only; the header button open
     await app.close()
 
     ;({ app, page } = await launch({ userData, env: firstLaunch, waitForExport: false }))
-    // The Guide button is enabled once the launch has decided whether to open it.
-    await expect(page.locator('#guide')).toBeEnabled({ timeout: 15_000 })
+    // The Guide item is enabled once the launch has decided whether to open it.
+    await expect.poll(guideReady(app), { timeout: 15_000 }).toBe(true)
     await expect(guide()).toBeHidden()
-    await page.locator('#guide').click()
+    await pick(page, 'Crew', 'Guide')
     await expect(guide()).toBeVisible()
     // A short window: the steps scroll inside the panel, so the last one is reachable.
     await page.setViewportSize({ width: 1000, height: 420 })
@@ -81,7 +84,7 @@ test('on a first launch the Guide waits for the Setup window to close, not openi
       const setup = page.getByRole('dialog', { name: /KapeCut needs/ })
       await expect(setup.locator('#setup-status')).toHaveText(/Update it, or Re-check to go on/)
       // Enabled once the launch has decided about the Guide: it stays shut while Setup shows.
-      await expect(page.locator('#guide')).toBeEnabled({ timeout: 15_000 })
+      await expect.poll(guideReady(app), { timeout: 15_000 }).toBe(true)
       await expect(page.locator('#guide-panel')).toBeHidden()
       await setup.getByRole('button', { name: 'Re-check' }).click()
       await expect(setup).toBeHidden()
@@ -107,8 +110,6 @@ test('the model warning sits on the empty editor and beside Connect your agent',
     mkdirSync(folder)
     ;({ app, page } = await launch({ project: folder, waitForExport: false }))
     await expect(page.locator('#connect')).toBeVisible({ timeout: 15_000 })
-    // A narrow viewer drops the line (app.css): CI's screen is smaller, so pin the window wide.
-    await page.setViewportSize({ width: 1440, height: 900 })
     await expect(page.locator('#connect + #connect-warning')).toBeVisible()
     await expect(page.locator('#connect-warning')).toHaveText(warning)
     await app.close()

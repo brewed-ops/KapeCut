@@ -7,8 +7,8 @@ import { join } from 'node:path'
 
 // Motion foundation (#77): every button kind answers a press with the motion tokens, and reduced motion moves nothing.
 
-// One of each kind: main amber, labelled, icon-only, small in-row, and the Projects menu's summary.
-const KINDS = ['#export', '#play', '#zoom-fit', '#zoom-in', '#file-list li:not([draggable]) button', '#projects summary']
+// One of each kind: main amber, labelled, icon-only, small in-row, and a window menu.
+const KINDS = ['#export', '#play', '#zoom-fit', '#zoom-in', '#file-list li:not([draggable]) button', '#menus > .menu > button']
 // These darken instead of shrinking: a full-width Scene row, a draggable Audio row's button, a window caption button
 // (not on macOS, which hides them for its own traffic lights).
 const TONE_KINDS = ['#scene-list li > button:first-child', '#file-list li[draggable] button', ...(process.platform === 'darwin' ? [] : ['#win-min'])]

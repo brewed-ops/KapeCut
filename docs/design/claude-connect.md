@@ -2,8 +2,9 @@
 
 Picked by Kenneth on the plan canvas [PLAN-claude-connect.html](PLAN-claude-connect.html) (open it in a browser and
 click through the seven steps). Built from his sketch of 2026-11-23 ([sketch-2026-11-23.png](sketch-2026-11-23.png)).
-The flow and the picks stand. Its layout is the window the app has until #68 lands; the new one is in
-[editor-layout.md](editor-layout.md).
+The flow and the picks stand, but not where things sit: the layout, the header and the left column are now in
+[editor-layout.md](editor-layout.md) (#68). Open folder and Settings are in the File menu; Connect is under the Stage until
+the Agent is connected, then in the Crew menu.
 
 ## The flow
 
@@ -29,18 +30,3 @@ The flow and the picks stand. Its layout is the window the app has until #68 lan
 | Notes and Pencil | **Labelled buttons** with their key, in the viewer title bar beside Connect Claude |
 | Copy Prompt covers | **Open Notes only**; disabled when none are open |
 | Window frame | **Frameless**: KapeCut's header is the title bar (drag area), with its own minimise / maximise / close; the File/Edit menu bar is hidden, its shortcuts still work |
-
-## Layout (1440 x 900)
-
-- Grid (#66): left column 240 px, viewer 1fr, Notes 290 px. The left column runs from under the header to the window's
-  bottom. The viewer and Notes share the top row; the Timeline sits under both, right of the left column.
-- Left column: Files window (title, Project folder path, list); Scenes window; Settings card (framed, icon + label,
-  opens the Settings panel, a modal over the editor). Lists scroll with thin frame-coloured scrollbars.
-- Viewer window fills the middle column; the Scene picture is fitted at its aspect ratio and centred inside it, the
-  transport bar at the window's foot.
-- Header (right of the logo): Projects menu, Project name / Design size / fps, Claude status pill, Export resolution,
-  Export, window buttons.
-- Viewer title bar: Connect Claude via Prompt (amber main button until connected, then "Claude connected, copy
-  again"), Note (N), Pencil (P).
-- Notes window: list, then Copy Prompt at its foot (amber when Notes are open, with the open count).
-- Timeline at the bottom, under viewer and Notes, beside the left column. Footer encoder row moves into Settings.

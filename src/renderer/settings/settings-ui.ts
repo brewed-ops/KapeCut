@@ -13,30 +13,22 @@ export const showSettingsRecent = (recent: HTMLElement[]) =>
   $('settings-recent').replaceChildren(...(recent.length ? recent : [Object.assign(document.createElement('span'), { textContent: 'None yet' })]))
 
 /**
- * The Settings row at the foot of the left column and its modal panel (#114): General (idle minutes, recent Projects,
+ * Settings, File > Settings, a modal panel (#114): General (idle minutes, recent Projects,
  * buttons the caller built), Appearance (the theme), Setup (the encoder and tool checks) and Updates (the version, the
  * launch check's result and its one button). Values are saved in settings.json by main, which checks them.
  */
 export function wireSettings(recent: HTMLElement[], settings: Settings) {
   let { idleMinutes, theme } = settings
-  const button = $('settings') as HTMLButtonElement
   const panel = $('settings-panel') as HTMLDialogElement
   const input = $('idle-minutes') as HTMLInputElement
   const say = (text: string) => ($('settings-status').textContent = text)
   const open = () => {
     say('') // an old refusal is not news
     panel.showModal()
-    button.setAttribute('aria-expanded', 'true')
   }
-  button.addEventListener('click', open)
   provide({ settings: { run: open } })
-  button.disabled = false // disabled in index.html: a click before this listener was lost (#150)
-  // However it closes (Escape, a click outside, Close, a recent Project), focus goes back to the row. A click outside
-  // (closedby="any") blurs the idle minutes, which saves what was typed, like any field.
-  panel.addEventListener('close', () => {
-    button.setAttribute('aria-expanded', 'false')
-    button.focus()
-  })
+  // However it closes (Escape, a click outside, Close, a recent Project), focus goes back to what had it. A click
+  // outside (closedby="any") blurs the idle minutes, which saves what was typed, like any field.
   $('settings-close').addEventListener('click', () => panel.close())
   // Escape wherever focus is; capture, so it runs first and is the only thing Escape does (a Note being added stays).
   // It drops what was typed, so the blur saves nothing.
@@ -52,7 +44,7 @@ export function wireSettings(recent: HTMLElement[], settings: Settings) {
     true,
   )
   // Typing in the panel is not the transport's or the Notes' keys (the panel takes focus from a click on its text).
-  panel.addEventListener('keydown', (e) => e.stopPropagation())
+  panel.addEventListener('keydown', (e) => panel.open && e.stopPropagation()) // not while it fades out, still holding the focus
 
   const nav = [...panel.querySelectorAll<HTMLButtonElement>('nav button')]
   for (const b of nav)

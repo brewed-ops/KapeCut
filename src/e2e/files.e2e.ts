@@ -82,9 +82,9 @@ test('Files sits above the Scenes with the Project folder path; Note and Pencil 
       await expect(page.locator(`#${id}`)).toHaveAttribute('aria-keyshortcuts', key) // the key is in the tooltip, not on the button
     }
     await fits()
-    // A small app window: the labels give way (still in the titles), nothing is clipped.
+    // The smallest app window: the Stage still has room for the labels (#68), nothing is clipped.
     await page.setViewportSize({ width: 1000, height: 600 })
-    await expect(page.locator('#note .label')).toBeHidden()
+    await expect(page.locator('#note .label')).toBeVisible()
     await fits()
 
     // N and P still pick them.

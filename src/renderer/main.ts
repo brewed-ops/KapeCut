@@ -1,19 +1,18 @@
-import { LAST_SCENE, parseProject, type Audio, type Project, type Size } from './viewer/project'
+import { parseProject, type Audio, type Project, type Size } from './viewer/project'
 import { openScene, type SceneWindow } from './viewer/scene'
 import { createTransport } from './viewer/transport'
 import { frameAt, frameCount } from './viewer/project-time'
 import { sceneLayout } from './viewer/scene-layout'
-import { follow, rubberband, rulerTicks, unrubberband, zoomAt, zoomed } from './viewer/timeline'
-import { createAudio, loadLanes, peaks, wavePath, type Lane } from './viewer/audio'
+import { createAudio, loadLanes, type Lane } from './viewer/audio'
 import { canEncodeVideo, exportVideo } from './export/export-video'
 import { DEFAULT_RESOLUTION, exportResolutions, type ExportResolution } from './export/resolution'
 import { wireNotes } from './notes/notes-ui'
-import { AUDIO_FILE_TYPE, wireFiles } from './files/files-ui'
+import { wireFiles } from './files/files-ui'
 import { fileKind } from './files/kind'
 import { kapecut } from './bridge'
 import { $, errorText, lockConfirm, toast } from './dom'
 import { connectPrompt, fixPrompt, sceneFixPrompt } from './agent/connect-prompt'
-import { wireAgentStatus } from './agent/status-ui'
+import { isConnected, wireAgentStatus } from './agent/status-ui'
 import { showSettingsRecent, wireSettings } from './settings/settings-ui'
 import { wireGuide } from './guide/guide-ui'
 import { fillIcons, icon } from './icons'
@@ -22,22 +21,17 @@ import { ffmpegDetail } from './setup/setup'
 import { openVideo } from './video/kc-video'
 import { menusChanged, provide } from './menus/commands'
 import { wireMenus } from './menus/menus-ui'
+import { wireScenes } from './scenes/scenes-ui'
+import { wireTimeline } from './timeline/timeline-ui'
+import { wireCode } from './code/code-ui'
+import { wireCrew } from './crew/crew-ui'
 
 fillIcons()
 wireMenus()
+wireCrew()
 Object.assign(window, { kapecutVideo: openVideo }) // what a Scene's /kc-video.js calls (ADR 0007)
 const stage = $('stage')
-const view = $('view')
-const sceneList = $('scene-list')
-// The list's one highlight (app.css #scene-list::before) slides to the current row, so it survives the list's rebuild.
-const placeHighlight = () => {
-  const row = sceneList.querySelector('[aria-current]')?.parentElement
-  if (!row) return
-  sceneList.style.setProperty('--current-y', `${row.offsetTop}px`)
-  sceneList.style.setProperty('--current-h', `${row.offsetHeight}px`)
-}
-// A row that changes size after (a thumbnail landing, fonts, zoom) moves the rows under it: renderSceneList observes each.
-const rowSizes = new ResizeObserver(placeHighlight)
+const well = $('stage-well')
 
 // An overlay, so the Scene frame survives and a later save can still reload it. fix: what its Copy fix prompt copies.
 // Same label: updated in place, since the viewer redraws it on every Frame and a new button would drop a click or focus.
@@ -59,18 +53,13 @@ function showError(message: string, label: string, fix?: string) {
   copy.onclick = () => copyPrompt(fix)
 }
 
-// Fit the Scene's Design size into the viewer without changing its aspect ratio.
+// Fit the Scene's Design size into the Stage without changing its aspect ratio.
 function fit(size: Size, frame: HTMLIFrameElement) {
-  const border = 3 // .window frame, 1.5px each side
-  // Title bar and transport bar: the window fills its cell (#66), so its own height says nothing about the stage's room.
-  // Every other child of the window counts: an overlay added there must go inside the stage or #view instead.
-  const chrome = [...stage.parentElement!.children].reduce((h, el) => (el === stage ? h : h + (el as HTMLElement).offsetHeight), border)
-  const k = Math.max(0, Math.min((view.clientWidth - border) / size.w, (view.clientHeight - chrome) / size.h))
+  const k = Math.min(well.clientWidth / size.w, well.clientHeight / size.h)
   stage.style.width = `${size.w * k}px`
   stage.style.height = `${size.h * k}px`
   frame.style.transform = `scale(${k})`
 }
-
 
 // The frameless window's own buttons (the header is the title bar).
 $('win-min').onclick = () => void kapecut.window.minimize()
@@ -216,14 +205,10 @@ async function openProject(dir: string, opened: Project & { name: string }, path
     const { slot, sceneTime, scene } = slotAt(t)
     tl.at(t, scene)
     const me = ++draws
-    const item = sceneList.children[scene]?.firstElementChild
-    if (item && !item.hasAttribute('aria-current')) {
-      sceneList.querySelector('[aria-current]')?.removeAttribute('aria-current')
-      item.setAttribute('aria-current', 'true')
-      placeHighlight()
-      menusChanged() // Previous and Next Scene
-    }
+    scenes.mark(scene)
     $('scene-name').textContent = slot.file
+    $('scene-count').textContent = `${scene + 1} of ${project.scenes.length}`
+    code.at(slot.file, sceneTime)
     notes.draw()
     const problem = slot.error ?? slot.drawError
     if (projectError) showError(projectError, 'Project error')
@@ -259,10 +244,13 @@ async function openProject(dir: string, opened: Project & { name: string }, path
 
   showName(project.name, ` · ${project.fps} fps`)
   const listed = listResolutions(project) // a new Design size or fps reloads the page, so once per open
-  $('transport').hidden = false
+  for (const id of ['clock', 'transport']) $(id).hidden = false
+  $('tl-title').hidden = true // the time takes its place
+  $('spec').textContent = `${project.size.w} x ${project.size.h}, ${project.fps} fps`
+  const code = wireCode()
   $('note-tools').hidden = false
   $('timeline').hidden = false
-  new ResizeObserver(() => slots.forEach((s) => fit(project.size, s.frame))).observe(view)
+  new ResizeObserver(() => slots.forEach((s) => fit(project.size, s.frame))).observe(well)
   const audio = createAudio(new AudioContext()) // one per page: switching Projects reloads the page
   const tr = wireTransport(project.fps, render, audio)
   const tl = wireTimeline(project.fps, tr, { list: () => project.audio, edit: (list) => void saveAudio(list) })
@@ -371,7 +359,7 @@ async function openProject(dir: string, opened: Project & { name: string }, path
         await Promise.all(list.map((s) => load(s, s === slot ? sceneTime : 0)))
       } finally {
         retime() // even after a throw: the list, Notes and Timeline show the lengths and errors the Scenes have now
-        renderSceneList() // even after a throw: a stale list would seek by an old Scene index
+        scenes.render() // even after a throw: a stale list would seek by an old Scene index
         menusChanged()
         notes.renderList() // new Scene lengths and order: flags and labels
         tl.scenes(
@@ -382,88 +370,16 @@ async function openProject(dir: string, opened: Project & { name: string }, path
       return { total: layout.duration }
     })
 
-  // Rebuilt after every reload; render() then marks the current Scene. Clicking a Scene seeks to its first Frame.
-  // The rebuild marks the playhead's Scene itself, so the highlight never drops out (and stays right if a reload threw
-  // and render() does not follow); a changed row slides there.
-  const renderSceneList = () => {
-    const current = layout.locate(tr.time).scene
-    const rows = layout.rows()
-    sceneList.replaceChildren(
-      ...rows.map(({ file, start, len, error }, i) => {
-        const { thumb } = slots.get(file)!
-        const item = document.createElement('li')
-        item.innerHTML =
-          '<button><img alt=""><span class="text"><span class="name"></span><span class="eyebrow"></span><span class="badge" hidden>' + icon('error-circle') + 'Scene error</span></span></button>'
-        const button = item.firstElementChild as HTMLButtonElement
-        if (thumb) button.querySelector('img')!.src = thumb
-        button.querySelector('.name')!.textContent = `${String(i + 1).padStart(2, '0')}  ${file}`
-        button.querySelector('.eyebrow')!.textContent = `${len.toFixed(2)}s · ${frameCount(len, project.fps)} F`
-        button.querySelector<HTMLElement>('.badge')!.hidden = !error
-        button.addEventListener('click', () => (tr.pause(), tr.seek(start)))
-        if (i === current) button.setAttribute('aria-current', 'true')
-        // Shown on the row's hover or focus (app.css). Off for the last Scene and while an Export runs (pauseViewer).
-        const del = item.appendChild(Object.assign(document.createElement('button'), { className: 'del', innerHTML: icon('delete') }))
-        del.setAttribute('aria-label', `Delete Scene ${file}`)
-        del.setAttribute('aria-keyshortcuts', 'Delete Backspace')
-        setTrash(del, rows.length)
-        del.addEventListener('click', () => askDelete(i, file))
-        return item
-      }),
-    )
-    placeHighlight() // rows may have changed height (a Scene error badge)
-    rowSizes.disconnect()
-    for (const li of sceneList.children) rowSizes.observe(li, { box: 'border-box' }) // the row's whole height, padding too
-  }
-
-  // Deleting a Scene (#17): main takes it out of project.json and trashes its page, then the page re-reads project.json
-  // and drops the Scene's Notes. Both writes are the app's own, so neither is Claude activity.
-  const confirmDelete = $('delete-scene') as HTMLDialogElement
-  const deleteStatus = $('delete-scene-status')
-  const [okDelete, cancelDelete] = ['delete-scene-ok', 'delete-scene-cancel'].map($) as HTMLButtonElement[]
-  let deleting: { index: number; file: string } | undefined
-  // file: the row's own, so a list about to redraw after Claude's re-order never names another Scene.
-  const askDelete = (index: number, file: string) => {
-    if (document.querySelector('dialog[open]')) return // a Delete key pressed while a confirm is open (focus on body as main works) retargets nothing
-    if (project.scenes[index] !== file) return // the list redraws in a moment
-    const n = notes.onScene(index, project.scenes).length
-    deleting = { index, file }
-    $('delete-scene-text').textContent = `Delete ${file}${n ? ` and its ${n} Note${n === 1 ? '' : 's'}` : ''}?`
-    // Refused up front when it could not finish: main would refuse a broken project.json, and Notes that cannot be
-    // written could not go with their Scene.
-    const why = projectError ? 'project.json has an error. Fix it, save, then try again' : notes.writable() ? '' : 'notes.json could not be read, so its Notes could not go with it. Fix notes.json first'
-    deleteStatus.textContent = why
-    confirmDelete.showModal()
-    okDelete.disabled = !!why
-  }
-  cancelDelete.addEventListener('click', () => confirmDelete.close())
-  okDelete.addEventListener('click', async () => {
-    const d = deleting
-    if (!d) return
-    let order: string[]
-    lockConfirm(confirmDelete, true) // so its answer lands in it, for the Scene it names
-    try {
-      order = await kapecut.project.deleteScene(d.index, d.file)
-    } catch (e) {
-      deleteStatus.textContent = errorText(e) // still open: Delete can be tried again
-      queueSave('project.json') // the list as main left it, whatever went wrong
-      return
-    } finally {
-      lockConfirm(confirmDelete, false)
-    }
-    deleting = undefined
-    confirmDelete.close()
-    queueSave('project.json')
-    void notes.dropScene(d.index, order) // the order main checked, so a Claude re-order meanwhile picks no other Scene's Notes
-  })
-  // The current Scene, or by key (Delete, Backspace on a Mac keyboard) a focused Scene row. Its trash button opens the
-  // confirm, so a disabled one (the last Scene, an Export) does nothing.
-  const focusedRow = (e: KeyboardEvent) => (e.target as Element).closest?.('#scene-list > li')
-  provide({
-    'delete-scene': {
-      run: (_row, e) => ((e && focusedRow(e)) ?? sceneList.querySelector('[aria-current]')?.parentElement)?.querySelector<HTMLButtonElement>('.del')?.click(),
-      enabled: () => !viewerPaused && project.scenes.length > 1,
-      takesKey: (e) => !e.shiftKey && (e.target === document.body || !!focusedRow(e)),
-    },
+  const scenes = wireScenes({
+    fps: project.fps,
+    rows: () => layout.rows().map((r) => ({ ...r, thumb: slots.get(r.file)!.thumb })),
+    order: () => project.scenes,
+    current: () => layout.locate(tr.time).scene,
+    seek: (t) => (tr.pause(), tr.seek(t)),
+    paused: () => viewerPaused,
+    broken: () => !!projectError,
+    notes,
+    changed: () => queueSave('project.json'),
   })
 
   let queue = reload(sync())
@@ -524,6 +440,7 @@ async function openProject(dir: string, opened: Project & { name: string }, path
     exportQueued = true
     tr.pause()
     pauseViewer(true)
+    scenes.lock()
     // In the reload queue, so a save waits for the Export instead of swapping the Scene page under it.
     queue = queue
       .catch(() => {})
@@ -539,7 +456,7 @@ async function openProject(dir: string, opened: Project & { name: string }, path
           resolution,
         )
       })
-      .finally(() => (pauseViewer(false), tr.seek(tr.time))) // the viewer shows the transport's Frame again
+      .finally(() => (pauseViewer(false), scenes.lock(), tr.seek(tr.time))) // the viewer shows the transport's Frame again
   }
   await Promise.all([queue, listed])
   exportButton.disabled = false
@@ -609,13 +526,7 @@ function pauseViewer(on: boolean) {
   // Full speed even when hidden or minimised, from the click: the queued Scene reloads and the reopen run in it too (#51).
   kapecut.export.setRunning(on).catch((e) => console.warn('[kapecut] Could not set the window\'s full speed for the Export:', e)) // main's begin refuses it then
   for (const id of ['play', 'back', 'fwd', 'note', 'pen']) ($(id) as HTMLButtonElement).disabled = on
-  for (const b of sceneList.querySelectorAll<HTMLButtonElement>('.del')) setTrash(b, sceneList.children.length)
   menusChanged()
-}
-/** A Scene row's trash, of `scenes` rows: off, saying why, for the last Scene and while an Export runs (main refuses both too). */
-function setTrash(b: HTMLButtonElement, scenes: number) {
-  b.disabled = viewerPaused || scenes < 2
-  b.title = scenes < 2 ? LAST_SCENE : viewerPaused ? 'Delete Scenes once the Export is done' : 'Delete Scene (Delete)'
 }
 const refuse = (why: string) => void ((exportButton.disabled = false), (exportStatus.textContent = why))
 provide({
@@ -771,12 +682,17 @@ class SceneThrew extends Error {}
 function wireTransport(fps: number, render: (t: number) => unknown, audio: ReturnType<typeof createAudio>) {
   const scrub = $('scrub') as HTMLInputElement
   const play = $('play')
-  const [time, frameNo] = [$('time'), $('frame-no')]
+  const [time, total, frameNo, state] = ['time', 'total', 'frame-no', 'play-state'].map($)
   scrub.step = String(1 / fps)
+  const showPlaying = (on: boolean) => {
+    play.classList.toggle('playing', on)
+    play.setAttribute('aria-label', on ? 'Pause' : 'Play')
+    state.classList.toggle('playing', on)
+    state.textContent = on ? 'Playing' : 'Paused'
+  }
   const fail = (t: number, e: unknown) => {
     tr.pause()
-    play.classList.remove('playing') // an async failure lands after draw already set the icon
-    play.setAttribute('aria-label', 'Play')
+    showPlaying(false) // an async failure lands after draw already set the icon
     if (!(e instanceof SceneThrew)) showError(`Drawing ${t.toFixed(2)}s failed: ${errorText(e)}`, 'Error')
   }
   let wasPlaying = false
@@ -796,9 +712,9 @@ function wireTransport(fps: number, render: (t: number) => unknown, audio: Retur
       scrub.max = String(tr.end)
       scrub.value = String(t)
       time.textContent = `${t.toFixed(2)}s`
+      total.textContent = `/ ${tr.end.toFixed(2)}s`
       frameNo.textContent = `F ${tr.frame}`
-      play.classList.toggle('playing', tr.playing)
-      play.setAttribute('aria-label', tr.playing ? 'Pause' : 'Play')
+      showPlaying(tr.playing)
       if (tr.playing !== wasPlaying) menusChanged()
       wasPlaying = tr.playing
     },
@@ -818,402 +734,7 @@ function wireTransport(fps: number, render: (t: number) => unknown, audio: Retur
 }
 
 
-type Strip = { file: string; start: number; end: number; thumb?: string; error: boolean } // start, end in Project time
-const PLAYHEAD_HALF = 7 // px: half the playhead's widest part, its 12 px head, plus a pixel
-const WAVE_PER_SECOND = 50 // waveform buckets per second of audio: sharp enough at the Timeline's usual zooms
-
-// The Timeline: one strip per Scene in Project time under a ruler and a lane of Note markers, one lane per Audio
-// file under them. Click or drag anywhere seeks (while adding a Note, a drag also picks a span); zoom by the buttons,
-// + / - or Ctrl + wheel. Playing or seeking from elsewhere scrolls it to keep the playhead in view.
-// Audio lanes move by drag or arrow keys (a Frame a press) and leave by their remove button or Delete; an audio file
-// dragged from the Files panel lands at the drop's Frame. `audio` is project.json's list as the page has it, and the way to change it.
-function wireTimeline(fps: number, tr: ReturnType<typeof createTransport>, audio: { list(): Audio[]; edit(list: Audio[]): void }) {
-  const [scroll, track, ruler, noteLane, strips, lanes, playhead, dropAt] = ['tl-scroll', 'tl-track', 'ruler', 'note-lane', 'strips', 'lanes', 'playhead', 'drop-at'].map($)
-  const pad = () => parseFloat(getComputedStyle(scroll).paddingLeft) // .tl-scroll pads both sides alike
-  const MAX_PPS = 40 * frameCount(1, fps) // zoomed all the way in, a Frame is 40 px wide
-  let pps: number | null = null // px per second; null fits the whole Project in view
-  let duration = 0
-  let list: Strip[] = []
-  let waves: { lane: Lane; wave?: { d: string; n: number } }[] = []
-  const waveOf = new WeakMap<AudioBuffer, { d: string; n: number }>()
-  // A Timeline block's name, and a short Error badge (it must fit a narrow strip).
-  const label = (el: HTMLElement, text: string, error: boolean) => {
-    el.append(Object.assign(document.createElement('span'), { textContent: text }))
-    if (error) el.append(Object.assign(document.createElement('span'), { className: 'badge', textContent: 'Error' }))
-  }
-  let now = 0
-  let current = -1
-  let settles: { i: number; file: string }[] = [] // lanes let go off their rest, springing back across relayouts
-  let dropped = -1 // the lane a drop adds, scrolled into view once it is drawn: past the Timeline's cap it lands under the fold (#56)
-  // Lanes held by a drag (one per pointer), and whether a layout waits for the last to let go: a relayout would replace
-  // a held block, and its pointer capture and drag with it (a save landing mid-drag, #130).
-  let lanesHeld = 0
-  let layoutPending = false
-  // px per second and seconds the Timeline is drawn at: pointers, Notes and the playhead go by what shows, not a layout
-  // to come.
-  let drawn = 0
-  let drawnLength = 0
-  let notes: ReturnType<typeof wireNotes> | undefined
-  const fit = () => (duration ? Math.max(0, scroll.clientWidth - 2 * pad()) / duration : 0)
-  const k = () => drawn
-
-  // Only layout() calls this.
-  const drawTimeline = () => {
-    const px = (drawn = pps ?? fit())
-    drawnLength = duration
-    track.style.width = `${duration * px}px`
-    ruler.replaceChildren(
-      ...rulerTicks(duration, px).map(({ t, label }) => {
-        const tick = Object.assign(document.createElement('span'), { textContent: label })
-        tick.style.left = `${t * px}px`
-        if (t > 0 && (duration - t) * px < 24) tick.className = 'end' // centred, it would hang past the track's end
-        return tick
-      }),
-    )
-    strips.replaceChildren(
-      ...list.map((s, i) => {
-        const el = document.createElement('div')
-        el.style.left = `${s.start * px + 2}px`
-        el.style.width = `${Math.max(0, (s.end - s.start) * px - 4)}px`
-        if (s.thumb) el.style.backgroundImage = `url("${s.thumb}")`
-        if (i === current) el.setAttribute('aria-current', 'true')
-        label(el, s.file, s.error)
-        return el
-      }),
-    )
-    layoutNotes()
-    const focused = [...lanes.children].findIndex((row) => row.contains(document.activeElement)) // a relayout keeps it
-    lanes.replaceChildren(
-      ...waves.map(({ lane, wave }, i) => {
-        const row = document.createElement('div')
-        const remove = row.appendChild(Object.assign(document.createElement('button'), { className: 'remove', title: 'Remove from the Timeline (Delete)' }))
-        remove.innerHTML = icon('dismiss')
-        remove.setAttribute('aria-label', `Remove ${lane.file} from the Timeline`)
-        remove.addEventListener('pointerdown', (e) => e.stopPropagation()) // the track would seek
-        remove.addEventListener('click', () => removeLane(i, lane.file))
-        const el = row.appendChild(laneControl(lane, i))
-        const text = lane.error ?? lane.file
-        // Starting at or after the video's end it is never heard; it spans the row so it and its error stay visible.
-        const late = lane.start >= duration
-        const length = late ? duration : (lane.buffer?.duration ?? duration - lane.start) // a bad file runs to the end, so its error shows
-        const left = late ? 0 : lane.start * px
-        el.style.left = remove.style.left = `${left}px`
-        el.style.width = `${length * px}px`
-        if (wave && !late)
-          el.innerHTML = `<svg viewBox="0 -1 ${wave.n} 2" width="${length * px}" preserveAspectRatio="none" aria-hidden="true"><path d="${wave.d}" /></svg>`
-        label(el, late ? `${text} · starts at ${lane.start}s, after the video ends` : text, !!lane.error)
-        return row
-      }),
-    )
-    ;(lanes.children[focused]?.querySelector('.lane') as HTMLElement | null)?.focus({ preventScroll: true })
-    if (lanes.children[dropped]) {
-      lanes.children[dropped].scrollIntoView({ block: 'nearest' })
-      dropped = -1
-    }
-    playhead.style.left = `${Math.min(now, duration) * px}px`
-  }
-  // Moves an Audio lane's row (its block and remove button) by px; 0 takes it back to its start.
-  const shiftRow = (row: Element | null | undefined, px: number) => {
-    for (const c of row?.children ?? []) (c as HTMLElement).style.translate = px ? `${px}px` : ''
-  }
-  // Lays the Timeline out anew. A lane let go off its rest (`settles`) starts its new row where the old one shows,
-  // mid-spring included, and springs back from there: its own edit lays the Timeline out more than once.
-  const layout = () => {
-    if (lanesHeld) return void (layoutPending = true)
-    const laneAt = (i: number) => lanes.children[i]?.querySelector<HTMLElement>('.lane')
-    const shown = settles.map(({ i, file }) => {
-      const old = laneAt(i)
-      return old?.getAttribute('aria-label') === `${file} start` ? old.getBoundingClientRect().left : undefined
-    })
-    drawTimeline()
-    settles = settles.filter((s, n) => {
-      const el = waves[s.i]?.lane.file === s.file ? laneAt(s.i) : null
-      const back = shown[n] === undefined || !el ? 0 : shown[n]! - el.getBoundingClientRect().left
-      if (Math.abs(back) < 0.5) return false // settled, or laid out without it
-      const row = el!.parentElement!
-      row.classList.add('held')
-      shiftRow(row, back)
-      row.getBoundingClientRect() // the spring's start is laid out before it is let go
-      row.classList.remove('held')
-      shiftRow(row, 0)
-      springsOut(el!, s)
-      return true
-    })
-  }
-  // Springs lane i back across relayouts from where it shows (replacing any spring it had).
-  const settleLane = (i: number, file: string) => {
-    const s = { i, file }
-    settles = [...settles.filter((x) => x.i !== i), s]
-    return s
-  }
-  // Its spring done (the block's move, not a press's scale), a later edit moves the lane in one step.
-  const springsOut = (el: HTMLElement, s: { i: number; file: string }) => {
-    el.ontransitionend = (e) => void (e.propertyName === 'translate' && (settles = settles.filter((x) => x !== s)))
-  }
-  // A lane acts on its index only while the list still has its file there: a re-read may change the list before the
-  // lanes are laid out anew.
-  const removeLane = (i: number, file: string) => {
-    if (audio.list()[i]?.file === file) audio.edit(audio.list().filter((_, j) => j !== i))
-  }
-  const moveLane = (i: number, file: string, start: number) => {
-    settles = settles.filter((s) => s.i !== i) // a key press moves in one step
-    start = Math.max(0, start)
-    const a = audio.list()[i]
-    if (a?.file === file && a.start !== start) audio.edit(audio.list().map((a, j) => (j === i ? { ...a, start } : a)))
-  }
-  // Lane i's start in the list, a save while it was held included; else the start its block was laid out at.
-  const listedStart = (i: number, lane: Lane) => {
-    const a = audio.list()[i]
-    return a?.file === lane.file ? a.start : lane.start
-  }
-  // One Audio file's block: a slider over its start, in Frames. Dragging previews by transform and writes on release.
-  const laneControl = (lane: Lane, i: number) => {
-    const el = Object.assign(document.createElement('div'), { className: 'lane', tabIndex: 0, title: 'Drag or arrow keys to move, Delete to remove' })
-    el.setAttribute('role', 'slider')
-    el.setAttribute('aria-label', `${lane.file} start`)
-    el.setAttribute('aria-valuemin', '0')
-    el.setAttribute('aria-valuenow', String(lane.start))
-    el.setAttribute('aria-valuetext', `${lane.start.toFixed(2)}s`)
-    el.setAttribute('aria-keyshortcuts', 'ArrowLeft ArrowRight Delete')
-    // over: px the block shows past the Timeline's start (rubber-band), which it springs back from on release. far: it
-    // went NEAR px or more, so it is a drag, not a click.
-    let drag: { x: number; to: number; over: number; far: boolean } | null = null
-    // The one pointer dragging this block (counted in lanesHeld): another on it, or a capture on a child (a pen's other
-    // button) bubbling here, is ignored.
-    let heldBy: number | null = null
-    el.addEventListener('pointerdown', (e) => {
-      if (e.button !== 0) return
-      e.stopPropagation() // the track would seek
-      if (heldBy !== null) return
-      el.setPointerCapture(e.pointerId)
-      heldBy = e.pointerId
-      lanesHeld++
-      el.focus({ preventScroll: true })
-      const row = el.parentElement!
-      // Where the block shows, mid-spring included: held (app.css) stops it there, and the drag carries on from it.
-      const live = el.getBoundingClientRect().left - (row.getBoundingClientRect().left + el.offsetLeft)
-      row.classList.add('held')
-      shiftRow(row, live)
-      const shown = lane.start * k() + live // px the block's start shows at
-      drag = { x: e.clientX - ((shown < 0 ? unrubberband(shown, pad()) : shown) - lane.start * k()), to: lane.start, over: 0, far: false }
-    })
-    el.addEventListener('pointermove', (e) => {
-      if (!drag || e.pointerId !== heldBy || !k()) return
-      const dx = e.clientX - drag.x
-      const px = lane.start * k() + dx // where the block's start would be
-      // A click (under NEAR px) moves nothing, so a start Claude set between Frames is not snapped by it.
-      drag.to = Math.abs(dx) < NEAR ? lane.start : Math.max(0, frameAt(px / k(), fps) / fps)
-      drag.over = Math.abs(dx) >= NEAR && px < 0 ? rubberband(px, pad()) : 0
-      drag.far ||= Math.abs(dx) >= NEAR
-      shiftRow(el.parentElement, (drag.to - lane.start) * k() + drag.over)
-    })
-    el.addEventListener('pointerup', (e) => {
-      // Nothing to write (a click, or let go where the list has it): it springs back below.
-      if (!drag || e.pointerId !== heldBy || !drag.far || drag.to === listedStart(i, lane)) return
-      moveLane(i, lane.file, drag.to)
-      if (listedStart(i, lane) !== drag.to || audio.list()[i]?.file !== lane.file) return // refused: it springs back below
-      // Moved: this block holds where it shows until its own edit lays the lanes out anew (after saveAudio's await,
-      // with whatever came meanwhile: loadLanes never rejects), and past the start the new block springs back from
-      // there. A layout held back by the drag is dropped: run now, it would jump the block back to its old start.
-      if (drag.over) settleLane(i, lane.file) // moveLane dropped any spring it had
-      drag = null
-      layoutPending = false
-    })
-    el.addEventListener('lostpointercapture', (e) => {
-      if (e.pointerId !== heldBy) return
-      heldBy = null
-      el.parentElement?.classList.remove('held')
-      // Off its rest (refused, rubber-banded, let go where it is): a layout during its spring starts the new block where
-      // it shows. Settled with no layout, the spring is done.
-      if (drag && Math.abs(el.getBoundingClientRect().left - (el.parentElement!.getBoundingClientRect().left + el.offsetLeft)) >= 0.5) {
-        springsOut(el, settleLane(i, lane.file))
-      }
-      if (drag) shiftRow(el.parentElement, 0) // springs back from where it shows
-      drag = null
-      if (--lanesHeld || !layoutPending) return
-      layoutPending = false
-      layout()
-    })
-    el.addEventListener('keydown', (e) => {
-      // The list's start, not this block's: a held key presses again before the lanes are laid out anew.
-      const start = audio.list()[i]?.start ?? lane.start
-      // The Frame before or after the start (a start between Frames goes to the nearest one that way).
-      if (e.key === 'Delete') removeLane(i, lane.file)
-      else if (e.key === 'ArrowLeft') moveLane(i, lane.file, (frameCount(start, fps) - 1) / fps)
-      else if (e.key === 'ArrowRight') moveLane(i, lane.file, (frameAt(start, fps) + 1) / fps)
-      else return
-      e.preventDefault()
-      e.stopPropagation() // not the transport's Frame step
-    })
-    return el
-  }
-  // A marker per Note at its time, a bar across a span; clicking one jumps to its Note.
-  const layoutNotes = () => {
-    const px = k()
-    noteLane.replaceChildren(
-      ...(notes?.markers() ?? []).map(({ n, done, start, end, draft }) => {
-        const [a, b] = [start, end ?? start].map((t) => Math.min(t, drawnLength) * px) // a Note past the end waits at it
-        const el = Object.assign(document.createElement('button'), { className: end === undefined ? 'marker' : 'span', textContent: String(n) })
-        el.classList.toggle('done', done)
-        el.classList.toggle('draft', !!draft)
-        el.style.left = `${a}px`
-        if (end !== undefined) el.style.width = `${b - a}px`
-        el.setAttribute('aria-label', `Note ${n}${end === undefined ? '' : ', span'}${done ? ', done' : ''}`)
-        el.addEventListener('pointerdown', (e) => e.stopPropagation()) // the track would seek to the click, not the Note
-        el.addEventListener('click', () => (tr.pause(), tr.seek(start)))
-        return el
-      }),
-    )
-  }
-  const zoom = (by: number | null, at?: number) => {
-    // Dropped, like a seek: the pointer belongs to the drag, and the scroll needs a layout that waits for it.
-    if (lanesHeld) return
-    const [from, left] = [k(), scroll.scrollLeft] // read before the relayout clamps the scroll
-    pps = by === null ? null : zoomed(pps, by, fit(), MAX_PPS)
-    settles = [] // the lanes move to the new zoom in one step
-    layout()
-    const x = at === undefined ? undefined : at - scroll.getBoundingClientRect().left
-    // Under the pointer the time stays put; else the playhead goes to the middle.
-    scroll.scrollLeft = x === undefined || !from ? now * k() + pad() - scroll.clientWidth / 2 : zoomAt(x, left, from, k(), pad())
-  }
-  const refit = () => {
-    if (pps !== null && pps <= fit()) pps = null // the view outgrew this zoom: fit, so the track still fills it
-    layout()
-  }
-  let dragX: number | null = null // cursor x while dragging on the Timeline, else null
-  // While adding a Note: the Frame and screen x a drag started at, and whether it has moved NEAR px (else a click).
-  let span: { from: number; x: number; far: boolean } | null = null
-  const NEAR = 4
-  const seekAt = (x: number) => {
-    if (!k()) return // no length or no room: every x would be time 0 / 0
-    const r = scroll.getBoundingClientRect()
-    x = Math.min(Math.max(x, r.left), r.right) // past an edge, the playhead waits at that edge while the view scrolls
-    tr.pause()
-    tr.seek(frameAt((x - track.getBoundingClientRect().left) / k(), fps) / fps) // seek lands on a Frame
-  }
-
-  track.addEventListener('pointerdown', (e) => {
-    if (e.button !== 0) return
-    track.setPointerCapture(e.pointerId)
-    track.classList.add('held') // held (app.css): the playhead is at the pointer at once, mid-settle too
-    dragX = e.clientX
-    seekAt(e.clientX)
-    if (notes?.picksSpan()) span = { from: tr.frame, x: e.clientX, far: false }
-  })
-  track.addEventListener('pointerup', () => {
-    if (span?.far) notes?.spanDone(span.from, tr.frame)
-    else if (span) notes?.spanCancel() // a click only seeks
-    span = null
-  })
-  track.addEventListener('lostpointercapture', () => {
-    if (span) notes?.spanCancel() // taken back by the OS before pointerup
-    dragX = span = null
-    track.classList.remove('held')
-    playhead.style.translate = '' // springs back to the end it was pulled past
-  })
-  track.addEventListener('pointermove', (e) => {
-    if (dragX === null) return
-    // Past an edge, moving further out scrolls by as much as the cursor moved, so off-screen time is reachable.
-    const r = scroll.getBoundingClientRect()
-    const dx = e.clientX - dragX
-    dragX = e.clientX
-    if (e.clientX > r.right) scroll.scrollLeft += Math.max(0, Math.min(dx, e.clientX - r.right)) // only the part past the edge
-    else if (e.clientX < r.left) scroll.scrollLeft += Math.min(0, Math.max(dx, e.clientX - r.left))
-    seekAt(e.clientX)
-    // Past an end of the Timeline that is in view, the playhead (waiting at the first or last Frame) follows a little,
-    // held back the further it goes. Its line and head stay inside the view's padding, so it never widens what the view
-    // scrolls.
-    const t = track.getBoundingClientRect()
-    const past = (e.clientX > t.right && t.right <= r.right) || (e.clientX < t.left && t.left >= r.left)
-    const rest = t.left + tr.time * k()
-    // Room up to the padding's far edge, or the view's edge when less of the padding is in view.
-    const room = (e.clientX > t.right ? Math.min(t.right + pad(), r.right) - rest : rest - Math.max(t.left - pad(), r.left)) - PLAYHEAD_HALF
-    playhead.style.translate = past ? `${rubberband(e.clientX - rest, Math.max(0, room))}px` : ''
-    if (span && (span.far ||= Math.abs(e.clientX - span.x) >= NEAR)) notes?.spanDraft(span.from, tr.frame)
-  })
-  $('zoom-in').addEventListener('click', () => zoom(2))
-  $('zoom-out').addEventListener('click', () => zoom(0.5))
-  $('zoom-fit').addEventListener('click', () => zoom(null))
-  // An audio file from the Files panel over the Timeline: an amber line marks the Frame it would start at.
-  const timeline = scroll.parentElement!
-  const dropTime = (x: number) => Math.min(Math.max(0, frameAt((x - track.getBoundingClientRect().left) / k(), fps) / fps), tr.end)
-  const endDrop = () => ((dropAt.hidden = true), timeline.classList.remove('dropping'))
-  scroll.addEventListener('dragover', (e) => {
-    if (!e.dataTransfer?.types.includes(AUDIO_FILE_TYPE) || !k()) return
-    e.preventDefault()
-    e.dataTransfer.dropEffect = 'copy'
-    dropAt.hidden = false
-    dropAt.style.left = `${dropTime(e.clientX) * k()}px`
-    timeline.classList.add('dropping')
-  })
-  scroll.addEventListener('dragleave', (e) => !scroll.contains(e.relatedTarget as Node | null) && endDrop())
-  document.addEventListener('dragend', endDrop) // dropped elsewhere, or Esc
-  scroll.addEventListener('drop', (e) => {
-    const file = e.dataTransfer?.getData(AUDIO_FILE_TYPE)
-    endDrop()
-    if (!file || !k()) return
-    e.preventDefault()
-    e.stopPropagation() // not a drop of files from disk
-    dropped = audio.list().length
-    audio.edit([...audio.list(), { file, start: dropTime(e.clientX), volume: 1 }])
-  })
-  scroll.addEventListener(
-    'wheel',
-    (e) => {
-      if (!e.ctrlKey) return
-      e.preventDefault() // the Timeline's zoom, not a scroll (the page itself never zooms, #52)
-      zoom(2 ** (-e.deltaY / 100), e.clientX) // a wheel notch (100) doubles or halves; a trackpad pinch's small steps zoom smoothly
-    },
-    { passive: false },
-  )
-  provide({ 'zoom-in': { run: () => zoom(2) }, 'zoom-out': { run: () => zoom(0.5) }, 'zoom-fit': { run: () => zoom(null) } })
-  new ResizeObserver(refit).observe(scroll)
-
-  return {
-    layoutNotes,
-    /** The Notes whose markers the lane shows and whose drags pick spans. */
-    showNotes(n: ReturnType<typeof wireNotes>) {
-      notes = n
-      layoutNotes()
-    },
-    /** New Scene lengths or thumbnails, after a reload. */
-    scenes(next: Strip[], total: number) {
-      ;[list, duration] = [next, total]
-      refit()
-    },
-    /** New Audio files, decoded or failed. The waveform is worked out here once, not on every zoom. */
-    lanes(next: Lane[]) {
-      waves = next.map((lane) => {
-        const { buffer } = lane
-        if (!buffer) return { lane }
-        // One pass over the samples per decode (a 3 min stereo file is ~16M samples, tens of ms), not per zoom or edit.
-        let wave = waveOf.get(buffer)
-        if (!wave) {
-          const p = peaks(Array.from({ length: buffer.numberOfChannels }, (_, c) => buffer.getChannelData(c)), Math.ceil(buffer.duration * WAVE_PER_SECOND))
-          waveOf.set(buffer, (wave = { d: wavePath(p), n: p.length }))
-        }
-        return { lane, wave }
-      })
-      layout()
-    },
-    /** Project time t is on screen, in Scene `scene`. */
-    at(t: number, scene: number) {
-      const moved = t !== now // a redraw at the same time (after a save or an Export) leaves the user's scroll alone
-      now = t
-      const x = Math.min(t, drawnLength) * k()
-      playhead.style.left = `${x}px`
-      if (scene !== current) {
-        strips.children[current]?.removeAttribute('aria-current')
-        strips.children[scene]?.setAttribute('aria-current', 'true')
-        current = scene
-      }
-      // Any move but a drag on the Timeline itself (the cursor holds the playhead there) brings the playhead into view.
-      if (moved && dragX === null) scroll.scrollLeft = follow(x + pad(), scroll.scrollLeft, scroll.clientWidth)
-    },
-  }
-}
-
-// Set-up state (GLOSSARY): the folder has no project.json yet. Files works; Scenes, Timeline, Export, Note and Pencil wait
+// Set-up state (GLOSSARY): the folder has no project.json yet. The Library works; Scenes, Timeline, Export, Note and Pencil wait
 // for Claude to write it.
 function showSetUp(dir: string) {
   showName(folderName(dir), ' · set up')
@@ -1234,12 +755,10 @@ function showSetUp(dir: string) {
 // Switching Projects reloads the page from main, so every open starts from a clean page.
 async function switchProject(open: () => Promise<string | undefined>) {
   if (exporting || exportQueued) return void (exportStatus.textContent = 'Cancel the Export before opening another Project')
-  ;($('projects') as HTMLDetailsElement).open = false
   const problem = await open().catch(errorText)
   if (problem) exportStatus.textContent = problem
 }
 const chooseProject = () => switchProject(kapecut.project.choose)
-$('open-folder').addEventListener('click', chooseProject)
 window.addEventListener('dragover', (e) => e.preventDefault()) // without it a drop navigates the window to the file
 // A drop anywhere: one folder opens as a Project, files are copied into the open one (the Files panel says what happened).
 window.addEventListener('drop', async (e) => {
@@ -1247,12 +766,11 @@ window.addEventListener('drop', async (e) => {
   const files = [...(e.dataTransfer?.files ?? [])]
   if (!files.length) return
   if (!checked) return void ($('setup-status').textContent = 'Install what is missing first, then drop it again')
-  ;($('projects') as HTMLDetailsElement).open = false
   const message = await kapecut.project.drop(files, !exporting && !exportQueued).catch(errorText)
   if (message) ($('files').hidden ? exportStatus : $('files-status')).textContent = message
 })
 
-// Listed twice: the Projects menu and Settings.
+// Settings' list; File > Recent Projects draws its own from recentNow.
 const recentButtons = (recent: string[]) =>
   recent.map((dir) => {
     const item = Object.assign(document.createElement('button'), { innerHTML: icon('history'), title: dir })
@@ -1260,22 +778,10 @@ const recentButtons = (recent: string[]) =>
     item.addEventListener('click', () => switchProject(() => kapecut.project.openRecent(dir)))
     return item
   })
-// The Projects menu's rows: each with an X (#18) that asks before taking the Project off the list.
-const recentRows = (recent: string[]) =>
-  recentButtons(recent).map((item, i) => {
-    const name = folderName(recent[i])
-    const x = Object.assign(document.createElement('button'), { className: 'del', innerHTML: icon('dismiss'), title: 'Remove from Recent Projects' })
-    x.setAttribute('aria-label', `Remove ${name} from Recent Projects`)
-    x.addEventListener('click', () => askRemove(recent[i]))
-    const row = document.createElement('div')
-    row.append(item, x)
-    return row
-  })
 let recentNow: string[] | undefined // the list as it is now, so Settings, if it starts later, draws no stale one
 const showRecentLists = (recent: string[]) => {
   recentNow = recent
   menusChanged()
-  $('recent').replaceChildren(...recentRows(recent))
   showSettingsRecent(recentButtons(recent))
 }
 // The warning: the folder stays on disk, and an open Project stays open. Main checks dir is on the list.
@@ -1295,7 +801,6 @@ okRemove.addEventListener('click', async () => {
   try {
     showRecentLists(await kapecut.project.removeRecent(removing))
     confirmRemove.close()
-    ;($('recent').querySelector('button') ?? $('open-folder')).focus() // its X is gone with its row
   } catch (e) {
     $('remove-recent-status').textContent = errorText(e) // still open: Remove can be tried again
   } finally {
@@ -1306,7 +811,6 @@ okRemove.addEventListener('click', async () => {
 let checked = false
 const ready = wireSetup().then(() => {
   checked = true
-  ;($('open-folder') as HTMLButtonElement).disabled = false
   const enabled = () => !exporting && !exportQueued
   const items = () => (recentNow ?? []).map((dir) => ({ arg: dir, label: folderName(dir) }))
   provide({
@@ -1327,7 +831,6 @@ state
   .then(async ({ current, recent, session, skill, opened }) => {
     recentNow ??= recent
     menusChanged()
-    $('recent').replaceChildren(...recentRows(recent))
     const project = await readProject(current).catch((e) => {
       showError(errorText(e), 'Project error')
       kapecut.onFileSaved(reopenOn)
@@ -1339,8 +842,9 @@ state
       projectState = project === SET_UP ? 'set-up' : project ? 'ready' : 'error'
       const connect = () => copyPrompt(connectPrompt({ project: current, session, skill, state: projectState }))
       $('connect').addEventListener('click', connect)
-      provide({ connect: { run: connect } })
+      provide({ connect: { run: connect, label: () => (isConnected() ? 'Agent connected, copy again' : 'Connect your agent') } })
     }
+    if (project) $('main').classList.add('open') // the panels around the Stage
     if (project === SET_UP) return showSetUp(current!)
     if (project) return openProject(current!, project, { session, skill }).catch((e) => showError(errorText(e), 'Project error'))
     if (project === null) {

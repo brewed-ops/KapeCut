@@ -233,10 +233,10 @@ app.whenReady().then(() => {
     // The header is the title bar (drag region) with the app's own window buttons. The application menu (menu.ts)
     // is hidden with the frame but on a Mac, and its undo / copy / paste / reload / devtools shortcuts work everywhere.
     titleBarStyle: 'hidden',
-    // macOS keeps its traffic lights on a hidden title bar: on the gutter (24 px, tokens.css) and centred on the
-    // header's controls, while the app hides its own buttons (app.css, data-platform from the preload).
+    // macOS keeps its traffic lights on a hidden title bar: at the header's inset (14 px, --header-pad in
+    // tokens.css) and centred in its 40 px, while the app hides its own buttons (app.css, data-platform from the preload).
     // active: Glass's vibrancy stays blurred while another app has focus.
-    ...(process.platform === 'darwin' && { trafficLightPosition: { x: 24, y: 27 }, visualEffectState: 'active' }),
+    ...(process.platform === 'darwin' && { trafficLightPosition: { x: 14, y: 13 }, visualEffectState: 'active' }),
     title: 'KapeCut',
     // Window and taskbar icon (docs/design/logo.md). The .ico carries the hand-checked 16-48 px sizes, a PNG would be
     // shrunk from 256. out/main/ -> repo root, in dev and in the build.

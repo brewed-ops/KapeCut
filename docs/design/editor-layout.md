@@ -5,7 +5,9 @@ Replaces the layout approved on 2026-11-22 and the grid, left column and header 
 `editor.html` and switch Film between 16:9 and 9:16. It is throwaway code: copy the feel and the numbers, not the code.
 Its numbers are at a 1440 x 900 screen, where its own 38 px strip at the foot leaves the window 862 px.
 
-This is the target. The app keeps the old window until #68 (wide) and #70 (9:16, small windows) land.
+The wide window is built (#68); every film uses it until #70 adds the tall one and the small windows. A panel that is
+not built yet takes no room: without Code, Motion and Crew log, Notes has the whole right column. Before a Project is
+open the Stage is alone and says what to do first.
 
 The film's size picks the window by itself: 9:16 gets the tall one, 16:9 and 1:1 the wide one.
 
@@ -66,6 +68,18 @@ swatches sit under Motion.
 |---|---|
 | Where a Note is typed | **Popover at the Mark**, beside the Frame |
 | Export | **Popover under the Export button**, 720p / 1080p / 1440p / 4K with pixel sizes, unsupported sizes greyed with the reason |
+
+## Where each part goes
+
+Every area has its own folder in `src/renderer/` for its code and its styles, so tickets do not meet in `main.ts` and
+`app.css`. A style file is already imported by `app.css`; a hook is already called.
+
+| Ticket | Place | Files |
+|---|---|---|
+| #69 Library tiles, Scenes grid | `#files` and `.scenes` in `.side` | `files/files-ui.ts`, `library/library.css`, `scenes/scenes-ui.ts`, `scenes/scenes.css` |
+| #71 Code | `#code` in `main`; once it is not hidden, Notes drops to the bottom row | `code/code-ui.ts`, `code/code.css` |
+| #72 Part Lanes | `#part-lanes` between the Scenes and the sound; a row with `data-lane` gets its name at the left | `timeline/part-lanes.ts`, `timeline/part-lanes.css` |
+| #75 Crew dock, cursors | `#crew-dock` in the header; a layer over the window | `crew/crew-ui.ts`, `crew/crew.css` |
 
 The empty state (no Project open) and the Scene error state are part of the layout too. Sizes and colours come from
 `tokens.css`; where the Lane and Crew colours may go is in [look.md](look.md#lane-and-crew-colours).

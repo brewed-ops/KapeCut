@@ -11,7 +11,7 @@ One self-contained page that can draw any moment of itself on request, given a t
 _Avoid_: clip, slide, composition
 
 **Scene error**:
-Why a Scene cannot draw: it failed to open (no `renderAt`, wrong canvas size) or threw while drawing. The viewer shows either on a SCENE ERROR overlay. One that failed to open is also badged in the Scene list and on the Timeline, and Export refuses until it is fixed.
+Why a Scene cannot draw: it failed to open (no `renderAt`, wrong canvas size) or threw while drawing. The Stage shows either on a SCENE ERROR overlay. One that failed to open is also badged in the Scene list and on the Timeline, and Export refuses until it is fixed.
 _Avoid_: crash, broken Scene
 
 **Scene time**:
@@ -64,15 +64,19 @@ one that never opened holds 1 s so its error shows in place. A Scene still loadi
 _Avoid_: timeline (that is the strip), track
 
 **Timeline**:
-The strip under the viewer that lays out the whole Project in Project time: one strip per Scene, one lane per Audio file, a marker per Note.
+The panel under the Library and the Stage that lays out the whole Project in Project time: one strip per Scene, one Lane per Audio file, a marker per Note. Its bar holds the time and the transport.
 _Avoid_: track view, sequence
 
 **Playhead**:
 The marker on the Timeline at the Project time on screen. Dragging it seeks. It is a picture of Project time, not a time itself.
 _Avoid_: cursor, scrubber
 
+**Stage**:
+The panel in the middle that shows the picture at the Project time on screen, fitted and centred. Its title row names the Scene and holds Note and Pencil.
+_Avoid_: viewer, preview, canvas
+
 **Scene list**:
-The sidebar listing every Scene in order with a thumbnail, its name and its length.
+The list under the Library: every Scene in order with a thumbnail, its name and its length.
 _Avoid_: playlist, shot list
 
 **Audio file**:
@@ -84,8 +88,8 @@ A video in the Project folder that a Scene draws, one exact picture per Frame, t
 _Avoid_: clip, footage, media
 
 **Files**:
-The panel above the Scene list, under the Project folder path, showing every file in the Project folder except project.json, the Notes and the Scene pages, each labelled with its kind (audio, image, video, font, other). A file dropped anywhere on the window is copied into the Project and shows here; an audio file drags onto the Timeline to become an Audio file of the Project. Other kinds sit here for Scenes to use by their path.
-_Avoid_: media, bin, assets, library
+The list in the Library, at the top of the left column under the Project folder path, showing every file in the Project folder except project.json, the Notes and the Scene pages, each labelled with its kind (audio, image, video, font, other). A file dropped anywhere on the window is copied into the Project and shows here; an audio file drags onto the Timeline to become an Audio file of the Project. Other kinds sit here for Scenes to use by their path.
+_Avoid_: media, bin, assets
 
 **Set-up state**:
 A Project folder opened before it has a project.json: Files works, the Scene list and Timeline wait for the Agent, Export is off.
@@ -135,7 +139,7 @@ _Avoid_: Claude status, presence, online
 How long without activity before the Agent status turns idle: 15 minutes by default, set in Settings as idle minutes (1 to 120).
 
 **Settings**:
-The app-wide options, in a panel the Settings row at the foot of the left column opens: General (idle minutes, recent Projects), Appearance (the Theme), Setup (the encoder and tool checks) and Updates. Kept in `settings.json` in KapeCut's app data folder, beside the recent Projects list.
+The app-wide options, in a panel File > Settings opens: General (idle minutes, recent Projects), Appearance (the Theme), Setup (the encoder and tool checks) and Updates. Kept in `settings.json` in KapeCut's app data folder, beside the recent Projects list.
 
 **Theme**:
 The app's palette: Dark (the default), Light (cool grey-white), Coffee (cream and amber), Glass (dark, see-through to the desktop), or System (Dark or Light, whichever the OS uses, followed live). Set in Settings > Appearance. Scenes are not themed.
@@ -144,11 +148,11 @@ The app's palette: Dark (the default), Light (cool grey-white), Coffee (cream an
 A newer published GitHub Release of KapeCut, found by the check at launch or Check for updates in Settings > Updates. Windows and Linux download and install it there in two clicks; the Mac opens its Release page (ADR 0006).
 
 **Guide**:
-The short step panel the header's Guide button opens: open a folder, connect your Agent, watch the Scenes arrive, reorder them and pin Notes, copy the Fix prompt, Export. Opens by itself on the first launch only.
+The short step panel Crew > Guide opens: open a folder, connect your Agent, watch the Scenes arrive, reorder them and pin Notes, copy the Fix prompt, Export. Opens by itself on the first launch only.
 _Avoid_: tutorial, tour, onboarding
 
 **Recent Projects**:
-The Projects listed under Open folder in the Projects menu. Removing one takes it off the list only; the folder is never touched.
+The Projects File > Recent Projects lists. File > Remove from Recent Projects takes one off the list only; the folder is never touched.
 
 **Mascot kit**:
 The set of Pixel KAPE pictures (poses, mouth shapes, blinks) that Scenes can place and lip-sync.

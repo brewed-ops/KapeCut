@@ -1,5 +1,6 @@
 import { kapecut } from '../bridge'
 import { $ } from '../dom'
+import { menusChanged } from '../menus/commands'
 import { agentStatus, HANDSHAKES, IDLE_MS } from './status'
 
 const LABEL = { none: 'Agent not connected', active: 'Agent active', idle: 'Agent idle' }
@@ -11,6 +12,9 @@ const exists = (file: string) => fetch(`/project/${file}`, { method: 'HEAD', cac
 const hasHandshake = async () => (await Promise.all(HANDSHAKES.map(exists))).includes(true)
 
 let idleMs = IDLE_MS
+let connected = false
+/** True once the Agent's handshake is in the open Project. */
+export const isConnected = () => connected
 let redraw = () => {} // the pill's own redraw, once it is wired
 
 /** Sets the idle time (Settings), before or after the pill is wired; a wired pill follows at once. */
@@ -20,14 +24,14 @@ export function setIdleMinutes(minutes: number) {
 }
 
 /**
- * The header's Agent status pill for the open Project (ADR 0005), and the face of the Connect button. Activity is every
+ * The header's Agent status pill for the open Project (ADR 0005), and the Connect bar under the Stage, shown until
+ * the Agent is connected. Activity is every
  * file event main forwards that the app did not write itself, and pointer, key or wheel input in the window (Scene
  * frames take none). opened: which open of the Project this is, so the page's own reloads (Set-up state turning into
  * the editor) keep the last activity, and opening the Project again starts idle.
  */
 export async function wireAgentStatus(opened: number) {
   const pill = $('agent-status')
-  const connect = $('connect')
   // One face per state, stacked, so a change cross-fades in place (app.css); the live text stays the one label read out.
   $('agent-status-faces').replaceChildren(
     ...Object.entries(FACE).map(([face, label]) => {
@@ -38,7 +42,6 @@ export async function wireAgentStatus(opened: number) {
   )
   const key = `agent-activity:${opened}`
   let last = Number(sessionStorage.getItem(key)) || -Infinity
-  let connected = false
   let timer: ReturnType<typeof setTimeout> | undefined
   const show = () => {
     const now = Date.now()
@@ -48,8 +51,8 @@ export async function wireAgentStatus(opened: number) {
     if (pill.dataset.s === status) return // the live region speaks only on a change
     pill.dataset.s = status
     $('agent-status-text').textContent = pill.title = LABEL[status]
-    connect.classList.toggle('primary', !connected)
-    connect.setAttribute('aria-label', connected ? 'Agent connected, copy again' : 'Connect your agent')
+    $('connect-bar').hidden = connected
+    menusChanged() // Crew names it by the same state
   }
   const activity = () => {
     last = Date.now()
@@ -75,5 +78,5 @@ export async function wireAgentStatus(opened: number) {
   setInterval(show, 60_000) // also catches a timer the OS held back while asleep
   redraw = show
   show()
-  pill.hidden = connect.hidden = $('connect-warning').hidden = false // only now: never a flash of the wrong state before the check
+  pill.hidden = false // only now: never a flash of the wrong state before the check
 }

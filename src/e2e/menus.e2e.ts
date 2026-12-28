@@ -1,5 +1,6 @@
 import { expect, test, type ElectronApplication, type Page } from '@playwright/test'
 import { launch } from './launch'
+import { item, native, open, openSettings, pick, top } from './menu'
 import { wav } from './wav'
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -35,27 +36,6 @@ const cleanUp = (...dirs: string[]) => {
     }
 }
 
-const top = (page: Page, menu: string) => page.locator('#menus').getByRole('menuitem', { name: menu, exact: true })
-const open = async (page: Page, menu: string) => {
-  await top(page, menu).click()
-  return page.getByRole('menu', { name: menu, exact: true })
-}
-// An item's name is its label; its key is aria-keyshortcuts, not part of the name.
-const item = (page: Page, name: string) =>
-  page.locator('#menus').getByRole('menuitem', { name, exact: true }).or(page.locator('#menus').getByRole('menuitemcheckbox', { name, exact: true }))
-/** Picks an item, and a row of its list. */
-async function pick(page: Page, menu: string, name: string, row?: string) {
-  await open(page, menu)
-  await item(page, name).click()
-  if (row) await page.getByRole('menu', { name, exact: true }).getByText(row, { exact: true }).click()
-  await expect(page.locator('#menus [role="menu"]')).toHaveCount(0)
-}
-type Native = { label: string; enabled: boolean; checked: boolean; role?: string; rows?: string[] }
-const native = (app: ElectronApplication, menu: string) =>
-  app.evaluate(({ Menu }, menu) => {
-    const items = Menu.getApplicationMenu()?.items.find((i) => i.label === menu)?.submenu?.items ?? []
-    return items.filter((i) => i.type !== 'separator').map((i) => ({ label: i.label, enabled: i.enabled, checked: i.checked, role: i.role, rows: i.submenu?.items.map((r) => r.label) }) as Native)
-  }, menu)
 /** Clicks a native menu item, as the Mac menu bar does. byKey: its accelerator was pressed. */
 const clickNative = (app: ElectronApplication, menu: string, label: string, byKey = false) =>
   app.evaluate(({ Menu }, [menu, label, byKey]) => {
@@ -270,7 +250,7 @@ test('an action that cannot run now is greyed, in the window and in the native m
     await page.locator('#note-cancel').click()
     const canPlay = async () => (await native(app, 'Scene')).find((i) => i.label === 'Play')?.enabled
     await expect.poll(canPlay).toBe(true)
-    await page.locator('#settings').click()
+    await openSettings(page)
     await expect.poll(canPlay).toBe(false)
     await page.keyboard.press('Escape')
     await expect.poll(canPlay).toBe(true)
@@ -335,7 +315,7 @@ test('the shortcuts run their commands, and none fires while typing', async () =
     // A panel's own keys are not the editor's.
     await page.keyboard.press('m')
     await page.keyboard.press('Escape')
-    await expect(page.locator('#settings')).toBeFocused() // until then the closing panel has the keys
+    await expect(page.locator('#settings-panel')).toBeHidden() // until then the closing panel has the keys
     await expect(page.locator('#mute')).toHaveAttribute('aria-pressed', 'true')
 
     await page.keyboard.press('n')

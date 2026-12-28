@@ -66,7 +66,7 @@ test('every text role takes its tracking and leading from the type tokens, and a
     })
     expect(await offTokens(page)).toEqual([])
     // The edit reached the page: 0.21em on the 11px time.
-    await expect(page.locator('#time')).toHaveCSS('letter-spacing', '2.31px')
+    await expect(page.locator('#time')).toHaveCSS('letter-spacing', '3.15px')
   } finally {
     await app.close()
     rmSync(dir, { recursive: true, force: true, maxRetries: 10 })

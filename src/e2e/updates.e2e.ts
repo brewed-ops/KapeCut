@@ -6,6 +6,7 @@ import type { AddressInfo } from 'node:net'
 import { homedir, tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { launch } from './launch'
+import { openSettings } from './menu'
 
 const current = JSON.parse(readFileSync(resolve('package.json'), 'utf8')).version as string
 const installer = Buffer.from('not a real installer')
@@ -30,7 +31,7 @@ test('Settings > Updates: the launch check, Check for updates, and the next step
   writeFileSync(config, `provider: generic\nurl: http://127.0.0.1:${(server.address() as AddressInfo).port}/\nupdaterCacheDirName: ${cacheDir}\n`)
   const { app, page } = await launch({ env: { KAPECUT_UPDATE_CONFIG: config }, waitForExport: false })
   try {
-    await page.getByRole('button', { name: 'Settings', exact: true }).click()
+    await openSettings(page)
     const panel = page.getByRole('dialog', { name: 'Settings' })
     await panel.getByRole('navigation').getByRole('button', { name: 'Updates' }).click()
     await expect(panel.locator('#settings-title')).toHaveText('Updates')

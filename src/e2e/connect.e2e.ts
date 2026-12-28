@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test'
 import { launch } from './launch'
+import { pick } from './menu'
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -57,8 +58,7 @@ test('opening a Project writes the Session file; Connect your agent copies the C
     await app.evaluate(({ dialog }, filePath) => {
       dialog.showOpenDialog = (async () => ({ canceled: false, filePaths: [filePath] })) as typeof dialog.showOpenDialog
     }, built)
-    await page.locator('#projects summary').click()
-    await page.locator('#open-folder').click()
+    await pick(page, 'File', 'Open folder...')
     await expect.poll(() => readSession(userData)).toEqual({ version: 1, project: built })
     await expect(page.locator('#export')).toBeEnabled()
     await page.getByRole('button', { name: 'Connect your agent' }).click()

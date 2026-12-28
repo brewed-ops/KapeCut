@@ -1,8 +1,8 @@
-import { readFileSync } from 'node:fs'
 import { expect, test } from 'vitest'
+import { appCss } from './all-css'
 
 // #95: one base-layer rule hides [hidden]; per-element copies and :not([hidden]) guards must not come back.
-const app = readFileSync(new URL('./app.css', import.meta.url), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '')
+const app = appCss()
 const BASE = /@layer base\s*\{\s*\[hidden\]\s*\{\s*display:\s*none\s*!important;\s*\}\s*\}/
 const rules = [...app.replace(BASE, '').matchAll(/([^{}]+)\{([^{}]*)\}/g)].map((m) => ({ selector: m[1].trim(), body: m[2] }))
 const sets = (body: string, re: RegExp) => body.split(';').some((d) => re.test(d))

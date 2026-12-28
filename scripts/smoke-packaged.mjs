@@ -50,7 +50,8 @@ try {
   mkdirSync('.scratch', { recursive: true })
   for (const theme of ['dark', 'light', 'coffee', 'glass']) {
     // Through Settings, as a user picks it (the page's bridge is taken once, by the app)
-    await page.locator('#settings').click()
+    await page.locator('#menus').getByRole('menuitem', { name: 'File', exact: true }).click()
+    await page.locator('#menus').getByRole('menuitem', { name: 'Settings...', exact: true }).click()
     await page.locator('#settings-panel nav button[data-section="appearance"]').click()
     await page.locator(`input[name="theme"][value="${theme}"]`).click()
     await page.keyboard.press('Escape')

@@ -1,5 +1,6 @@
 import { expect, test, type ElectronApplication, type Page } from '@playwright/test'
 import { launch } from './launch'
+import { item, open, openSettings, pick } from './menu'
 import { mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -26,8 +27,21 @@ const answerDialog = (app: ElectronApplication, dir: string) =>
 
 async function openViaDialog(app: ElectronApplication, page: Page, dir: string) {
   await answerDialog(app, dir)
-  await page.locator('#projects summary').click()
-  await page.locator('#open-folder').click()
+  await pick(page, 'File', 'Open folder...')
+}
+
+// The names File > Recent Projects lists.
+async function recents(page: Page) {
+  await open(page, 'File')
+  await item(page, 'Recent Projects').click()
+  const names = await page.getByRole('menu', { name: 'Recent Projects', exact: true }).locator('.label').allTextContents()
+  await page.keyboard.press('Escape')
+  return names
+}
+async function noRecents(page: Page) {
+  await open(page, 'File')
+  for (const name of ['Recent Projects', 'Remove from Recent Projects']) await expect(item(page, name)).toHaveAttribute('aria-disabled', 'true')
+  await page.keyboard.press('Escape')
 }
 
 // Top-left pixel of the Scene canvas, or null while no Scene is drawn.
@@ -89,9 +103,8 @@ test('empty state, clear project.json errors, recent Projects, last Project reop
 
   ;({ app, page } = await launch({ userData })) // reopens Alpha
   await expect.poll(() => pixel(page)).toEqual([255, 0, 0])
-  await page.locator('#projects summary').click()
-  await expect(page.locator('#recent > div')).toHaveText(['Alpha', 'Broken', 'Empty'])
-  await page.locator('#recent').getByRole('button', { name: 'Empty', exact: true }).click()
+  expect(await recents(page)).toEqual(['Alpha', 'Broken', 'Empty'])
+  await pick(page, 'File', 'Recent Projects', 'Empty')
   await expect(page.locator('.set-up')).toBeVisible()
 
   // Writing the missing files opens the Project without the user reopening it.
@@ -200,46 +213,30 @@ test('removing a recent Project takes it off the list for good, leaves its folde
   writeFileSync(join(userData, 'recent-projects.json'), JSON.stringify([a, b, gone]))
   let { page, app } = await launch({ userData }) // reopens Alpha, the first on the list
   await expect.poll(() => pixel(page)).toEqual([255, 0, 0])
-  await page.locator('#projects summary').click()
-  const row = (name: string) => page.locator('#recent > div', { hasText: name })
-  const x = (name: string) => row(name).getByRole('button', { name: `Remove ${name} from Recent Projects` })
-  // Unseen until its row is hovered or the list has focus, but always in the Tab order.
-  const opacity = (name: string) => row(name).locator('.del').evaluate((el) => getComputedStyle(el).opacity)
-  await expect.poll(() => opacity('Beta')).toBe('0')
-  await row('Beta').hover()
-  await expect.poll(() => opacity('Beta')).toBe('1')
-  // Shift+Tab back into the menu from the next control reaches the last row's X first (#18). The pointer leaves the row.
-  await page.locator('#guide').hover()
-  await expect.poll(() => opacity('Beta')).toBe('0')
-  await page.locator('#guide').focus()
-  await page.keyboard.press('Shift+Tab')
-  await expect(x('Beta')).toBeFocused()
-  await expect.poll(() => opacity('Beta')).toBe('1')
-  await page.keyboard.press('Shift+Tab')
-  await expect(row('Beta').getByRole('button', { name: 'Beta', exact: true })).toBeFocused()
+  expect(await recents(page)).toEqual(['Alpha', 'Beta'])
+  const remove = (name: string) => pick(page, 'File', 'Remove from Recent Projects', name)
 
   // Cancel keeps it.
-  await x('Beta').click()
+  await remove('Beta')
   const warn = page.getByRole('dialog', { name: 'Remove from Recent Projects' })
+  await expect(warn).toContainText('Remove Beta from the list?')
   await expect(warn).toContainText('The folder and its files stay on disk.')
   await warn.getByRole('button', { name: 'Cancel' }).click()
   await expect(warn).toBeHidden()
-  await expect(page.locator('#recent > div')).toHaveText(['Alpha', 'Beta'])
+  expect(await recents(page)).toEqual(['Alpha', 'Beta'])
 
-  await row('Beta').hover()
-  await x('Beta').click()
+  await remove('Beta')
   await warn.getByRole('button', { name: 'Remove', exact: true }).click()
   await expect(warn).toBeHidden()
-  await expect(page.locator('#recent > div')).toHaveText(['Alpha'])
-  await expect(row('Alpha').getByRole('button', { name: 'Alpha', exact: true })).toBeFocused() // not the gone X
+  expect(await recents(page)).toEqual(['Alpha'])
   // The open Project too, by keyboard: Space presses Remove (not Play behind it), and the Project stays open.
-  await x('Alpha').click()
+  await remove('Alpha')
   await warn.getByRole('button', { name: 'Remove', exact: true }).focus()
   await page.keyboard.press('Space')
-  await expect(page.locator('#recent > div')).toHaveCount(0)
-  await expect(page.locator('#open-folder')).toBeFocused()
+  await expect(warn).toBeHidden()
+  await noRecents(page)
   await expect(page.locator('#play')).toHaveAttribute('aria-label', 'Play')
-  await page.locator('#settings').click()
+  await openSettings(page)
   await expect(page.locator('#settings-recent')).toHaveText('None yet')
   await page.keyboard.press('Escape')
   await expect.poll(() => pixel(page)).toEqual([255, 0, 0])
@@ -252,7 +249,7 @@ test('removing a recent Project takes it off the list for good, leaves its folde
   // Still gone after a relaunch, so nothing reopens.
   ;({ page, app } = await launch({ project: '', userData, waitForExport: false }))
   await expect(page.locator('.error')).toContainText('Open a Project folder')
-  await expect(page.locator('#recent > div')).toHaveCount(0)
+  await noRecents(page)
   // Opening a Project keeps the gone folder's entry too.
   await openViaDialog(app, page, b)
   await expect.poll(() => pixel(page)).toEqual([0, 0, 255])

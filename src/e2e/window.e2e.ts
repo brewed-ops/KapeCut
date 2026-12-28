@@ -49,7 +49,7 @@ test('frameless window: the header drags, its own buttons (not on macOS) minimis
     const region = (sel: string) => page.locator(sel).evaluate((el) => getComputedStyle(el).getPropertyValue('-webkit-app-region'))
     expect(await region('header')).toBe('drag')
     const captions = process.platform === 'darwin' ? [] : ['#win-min', '#win-max', '#win-close'] // hidden on macOS
-    for (const sel of ['#projects', '#projects .menu', '#export-status', '#resolution', '#export', ...captions])
+    for (const sel of ['#menus', '#export-status', '#resolution', '#export', ...captions])
       expect(await region(sel), sel).toBe('no-drag')
     // An Export error in the header can be selected and copied.
     expect(await page.locator('#export-status').evaluate((el) => getComputedStyle(el).userSelect)).toBe('text')
@@ -156,13 +156,13 @@ test('macOS: the native window buttons sit on the header line, clear of the logo
       app.evaluate(({ BrowserWindow }, on) => BrowserWindow.getAllWindows()[0].emit(on ? 'enter-full-screen' : 'leave-full-screen'), on)
     const logoX = () => page.locator('header h1').boundingBox().then((b) => b?.x).catch(() => null) // reload-safe
     await fullScreen(true)
-    await expect.poll(logoX).toBe(24) // --gutter
+    await expect.poll(logoX).toBe(14) // --header-pad
     await fullScreen(false)
     await expect.poll(logoX).toBe(logo.x)
     // A Project switch reloads the page, in full screen too: the page asks main at first paint.
     await app.evaluate(({ BrowserWindow }) => (BrowserWindow.getAllWindows()[0].isFullScreen = () => true))
     await page.reload()
-    await expect.poll(logoX).toBe(24)
+    await expect.poll(logoX).toBe(14)
   } finally {
     await app.close()
     cleanUp(dir)

@@ -2,6 +2,7 @@ import { expect, test } from '@playwright/test'
 import { findAgent, findOnPath, withInstallDirs } from '../main/setup-checks'
 import { HOST, terminalArgv } from '../main/terminal'
 import { launch } from './launch'
+import { item, open } from './menu'
 import { copyFileSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import { homedir, tmpdir } from 'node:os'
 import { basename, delimiter, dirname, join, resolve } from 'node:path'
@@ -44,8 +45,9 @@ test('with ffmpeg and every Agent off PATH the Setup window blocks Open folder; 
       await expect(agent.locator('code')).toBeVisible()
       await expect(setup.locator('li[data-check="skill"]')).toHaveClass(/\bok\b/) // the env's temp home has it
       await expect(setup.locator('#setup-prompt')).toHaveAttribute('hidden', '') // no Agent to run it
-      await page.locator('#projects summary').click()
-      await expect(page.locator('#open-folder')).toBeDisabled()
+      await open(page, 'File')
+      await expect(item(page, 'Open folder...')).toHaveAttribute('aria-disabled', 'true')
+      await page.keyboard.press('Escape')
       // A drop says why nothing opened.
       await page.evaluate(() => {
         const dt = new DataTransfer()
@@ -57,9 +59,11 @@ test('with ffmpeg and every Agent off PATH the Setup window blocks Open folder; 
       await app.evaluate(({ dialog }, filePath) => {
         dialog.showOpenDialog = (async () => ({ canceled: false, filePaths: [filePath] })) as typeof dialog.showOpenDialog
       }, dir)
-      // Past the page's gate, then the button as it was.
-      await page.locator('#open-folder').evaluate((b: HTMLButtonElement) => ((b.disabled = false), b.click(), (b.disabled = true)))
-      await expect(page.locator('#export-status')).toHaveText('Install what the Setup window lists first')
+      // Past the page's gate, as the page would ask.
+      const answer = await app.evaluate(({ BrowserWindow, ipcMain }) =>
+        (ipcMain as unknown as { _invokeHandlers: Map<string, (e: object) => unknown> })._invokeHandlers.get('project:choose')!({ senderFrame: BrowserWindow.getAllWindows()[0].webContents.mainFrame }),
+      )
+      expect(answer).toBe('Install what the Setup window lists first')
       // Checked after that round trip: a launch open would have written it (async) long before.
       expect(existsSync(join(root, 'user', 'session.json'))).toBe(false)
 
@@ -73,8 +77,8 @@ test('with ffmpeg and every Agent off PATH the Setup window blocks Open folder; 
       await expect(setup).toBeHidden()
       await expect(page).toHaveTitle('Alpha - KapeCut') // the launch Project opens once they pass
       expect(existsSync(join(root, 'user', 'session.json'))).toBe(true)
-      await page.locator('#projects summary').click()
-      await expect(page.locator('#open-folder')).toBeEnabled()
+      await open(page, 'File')
+      await expect(item(page, 'Open folder...')).toHaveAttribute('aria-disabled', 'false')
     } finally {
       await app.close().catch(() => {}) // a failed step leaves no hidden app holding the profile
     }
@@ -250,9 +254,9 @@ test('an outdated skill never blocks: Setup says so once, with Update skill, and
       await expect(setup.locator('li[data-check="skill"]')).toHaveClass(/\bopt\b/)
       await expect(setup.locator('li[data-check="skill"]').getByRole('button', { name: 'Update skill' })).toBeVisible()
       await expect(setup.locator('#setup-status')).toHaveText('Your KapeCut skill differs from this KapeCut. Update it, or Re-check to go on')
-      await page.locator('#projects summary').click() // in, not blocked: a Project may open
+      await open(page, 'File') // in, not blocked: a Project may open
 
-      await expect(page.locator('#open-folder')).toBeEnabled()
+      await expect(item(page, 'Open folder...')).toHaveAttribute('aria-disabled', 'false')
       await page.keyboard.press('Escape')
       await setup.getByRole('button', { name: 'Re-check' }).click()
       await expect(setup).toBeHidden()

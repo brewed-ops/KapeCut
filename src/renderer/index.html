@@ -11,16 +11,10 @@
       <h1><svg viewBox="10 12 43 40" aria-hidden="true"><path class="bar" d="M10 12h9v40h-9z" /><path d="M42 12h11L35 32l18 20H42L25 32z" /></svg>Kape<b>Cut</b></h1>
       <!-- File, Edit, Scene, Sound, Crew (#67): menus/menus-ui.ts -->
       <nav id="menus" role="menubar" aria-label="Menus"></nav>
-      <details id="projects">
-        <summary aria-label="Projects"><svg data-icon="folder-open"></svg><span class="label">Projects</span><svg data-icon="chevron-down"></svg></summary>
-        <div class="menu">
-          <button id="open-folder" disabled><svg data-icon="folder-open"></svg>Open folder</button>
-          <div id="recent" aria-label="Recent Projects"></div>
-        </div>
-      </details>
-      <button id="guide" aria-haspopup="dialog" aria-controls="guide-panel" aria-label="Guide" disabled><svg data-icon="question-circle"></svg><span class="label">Guide</span></button>
       <span id="project">No Project open</span>
       <span class="eyebrow" id="export-status" role="status"></span>
+      <!-- The Crew dock (#75) goes here: crew/crew-ui.ts, crew/crew.css -->
+      <div id="crew-dock" hidden></div>
       <span id="agent-status" role="status" hidden><i></i><span class="name" data-label="Agent" aria-hidden="true"></span><span class="faces" id="agent-status-faces" aria-hidden="true"></span><span id="agent-status-text"></span></span>
       <select id="resolution" aria-label="Export resolution" disabled></select>
       <button class="primary" id="export" disabled><span id="export-progress" aria-hidden="true" hidden></span><span id="export-label">Export</span><svg data-icon="export"></svg></button>
@@ -44,120 +38,111 @@
         </div>
       </section>
     </div>
-    <!-- Guide (#27): the first steps, each naming its real button. Opens by itself once, after Setup passes. guide/guide-ui.ts -->
+    <!-- Guide (#27): the first steps, each naming its real menu or button. Opens by itself once, after Setup passes. guide/guide-ui.ts -->
     <dialog id="guide-panel" class="window" aria-labelledby="guide-title" closedby="any" tabindex="-1">
       <div class="titlebar"><span class="title">Guide</span><button id="guide-close" aria-label="Close Guide"><svg data-icon="dismiss"></svg></button></div>
       <div class="body">
         <h2 id="guide-title">Six steps to <b>your first video.</b></h2>
         <ol>
-          <li><span class="eyebrow">01</span><p><b>Open a folder</b> with your brief and references: <span class="button-name"><svg data-icon="folder-open"></svg>Open folder</span> in the Projects menu, or drop the folder on the window.</p></li>
-          <li><span class="eyebrow">02</span><p><b>Connect your Agent:</b> <span class="button-name"><svg data-icon="plug-disconnected"></svg>Connect your agent</span> above the viewer copies the Connect prompt. Paste it into your Agent.</p></li>
-          <li><span class="eyebrow">03</span><p><b>Watch the Scenes arrive</b> in <span class="button-name">Scenes</span> as your Agent writes them, and play them in the viewer.</p></li>
+          <li><span class="eyebrow">01</span><p><b>Open a folder</b> with your brief and references: <span class="button-name">Open folder...</span> in the File menu, or drop the folder on the window.</p></li>
+          <li><span class="eyebrow">02</span><p><b>Connect your Agent:</b> <span class="button-name"><svg data-icon="plug-disconnected"></svg>Connect your agent</span> under the Stage copies the Connect prompt. Paste it into your Agent.</p></li>
+          <li><span class="eyebrow">03</span><p><b>Watch the Scenes arrive</b> in <span class="button-name">Scenes</span> as your Agent writes them, and play them on the Stage.</p></li>
           <li><span class="eyebrow">04</span><p><b>Drag Scenes to reorder them.</b> Pause on a Frame, press <span class="button-name"><svg data-icon="location"></svg>Note</span> and click the picture.</p></li>
           <li><span class="eyebrow">05</span><p><b>Copy the Fix prompt:</b> <span class="button-name"><svg data-icon="copy"></svg>Copy Prompt</span> under Notes. Paste it into your Agent to fix them.</p></li>
           <li><span class="eyebrow">06</span><p><b>Export</b> the MP4 with <span class="button-name">Export<svg data-icon="export"></svg></span> at the top right.</p></li>
         </ol>
       </div>
     </dialog>
+    <!-- App-wide options (#57), a modal panel (#114, docs/design/settings-reference.png). settings/settings-ui.ts -->
+    <dialog id="settings-panel" aria-label="Settings" closedby="any" tabindex="-1">
+      <nav aria-label="Settings sections">
+        <button data-section="general" aria-current="true">General</button>
+        <button data-section="appearance">Appearance</button>
+        <button data-section="setup">Setup</button>
+        <button data-section="updates">Updates</button>
+      </nav>
+      <div class="settings-main">
+        <div class="settings-head">
+          <span>Settings</span><span aria-hidden="true">/</span><b id="settings-title">General</b>
+          <button id="settings-close" aria-label="Close Settings"><svg data-icon="dismiss"></svg></button>
+        </div>
+        <div class="settings-body">
+          <section data-section="general">
+            <h2>Agent</h2>
+            <div class="card">
+              <div class="row">
+                <div><label for="idle-minutes">Idle minutes</label><p id="idle-hint">The Agent status turns idle after this long with no activity.</p></div>
+                <input id="idle-minutes" type="number" min="1" max="120" step="1" required aria-describedby="idle-hint" />
+              </div>
+            </div>
+            <h2>Projects</h2>
+            <div class="card">
+              <div class="row">
+                <div><span id="settings-recent-label">Recent Projects</span><p>Click one to open it.</p></div>
+                <div id="settings-recent" role="group" aria-labelledby="settings-recent-label"></div>
+              </div>
+            </div>
+          </section>
+          <section data-section="appearance" hidden>
+            <h2>Look</h2>
+            <div class="card">
+              <div class="row">
+                <div><span id="theme-label">Theme</span><p>Dark, cool light, warm coffee, see-through glass, or the same as the system (Dark or Light).</p></div>
+                <div class="segmented" role="radiogroup" aria-labelledby="theme-label">
+                  <label><input type="radio" name="theme" value="dark" />Dark</label>
+                  <label><input type="radio" name="theme" value="light" />Light</label>
+                  <label><input type="radio" name="theme" value="coffee" />Coffee</label>
+                  <label><input type="radio" name="theme" value="glass" />Glass</label>
+                  <label><input type="radio" name="theme" value="system" />System</label>
+                </div>
+              </div>
+            </div>
+          </section>
+          <section data-section="setup" hidden>
+            <h2>Encoder and tools</h2>
+            <div class="card">
+              <div class="row"><div><span>Checked at launch</span><p>The Setup window shows how to install what is missing.</p></div></div>
+              <p id="encoder">Checking encoder</p>
+            </div>
+          </section>
+          <section data-section="updates" hidden>
+            <h2>KapeCut</h2>
+            <div class="card">
+              <div class="row">
+                <div><span>Version <b id="app-version"></b></span><p id="update-text" role="status"></p></div>
+                <button class="primary" id="update-action" hidden></button>
+              </div>
+            </div>
+          </section>
+        </div>
+        <p id="settings-status" role="status"></p>
+      </div>
+    </dialog>
     <main id="main">
-      <div class="side">
+      <!-- Library (files/files-ui.ts, library/library.css) over the Scenes (scenes/scenes-ui.ts, scenes/scenes.css). -->
+      <div class="side window">
         <!-- Files dropped anywhere on the window are copied into the Project and listed here; audio drags onto the Timeline. -->
-        <aside class="window files" id="files" hidden>
+        <section class="files" id="files" hidden>
           <div class="titlebar">
-            <span class="title">Files</span>
+            <span class="title">Library</span>
             <button id="files-add" class="filter" aria-label="Add files to the Project" title="Add files (or drop them on the window)"><svg data-icon="add"></svg></button>
           </div>
           <p id="files-path"></p>
           <p id="files-status" role="status"></p>
           <p id="files-empty" hidden>Drop any file on the window to copy it into the Project. Drag audio onto the Timeline.</p>
           <ul id="file-list" aria-label="Files"></ul>
-        </aside>
-        <aside class="window scenes">
+        </section>
+        <section class="scenes">
           <div class="titlebar"><span class="title">Scenes</span></div>
           <p class="waiting" id="scenes-waiting" hidden>Your Agent writes the Scenes here once you connect it.</p>
           <ol id="scene-list" aria-label="Scenes"></ol>
-        </aside>
-        <!-- App-wide options (#57), a modal panel (#114, docs/design/settings-reference.png). settings/settings-ui.ts -->
-        <div class="settings">
-          <dialog id="settings-panel" aria-label="Settings" closedby="any" tabindex="-1">
-            <nav aria-label="Settings sections">
-              <button data-section="general" aria-current="true">General</button>
-              <button data-section="appearance">Appearance</button>
-              <button data-section="setup">Setup</button>
-              <button data-section="updates">Updates</button>
-            </nav>
-            <div class="settings-main">
-              <div class="settings-head">
-                <span>Settings</span><span aria-hidden="true">/</span><b id="settings-title">General</b>
-                <button id="settings-close" aria-label="Close Settings"><svg data-icon="dismiss"></svg></button>
-              </div>
-              <div class="settings-body">
-                <section data-section="general">
-                  <h2>Agent</h2>
-                  <div class="card">
-                    <div class="row">
-                      <div><label for="idle-minutes">Idle minutes</label><p id="idle-hint">The Agent status turns idle after this long with no activity.</p></div>
-                      <input id="idle-minutes" type="number" min="1" max="120" step="1" required aria-describedby="idle-hint" />
-                    </div>
-                  </div>
-                  <h2>Projects</h2>
-                  <div class="card">
-                    <div class="row">
-                      <div><span id="settings-recent-label">Recent Projects</span><p>Click one to open it.</p></div>
-                      <div id="settings-recent" role="group" aria-labelledby="settings-recent-label"></div>
-                    </div>
-                  </div>
-                </section>
-                <section data-section="appearance" hidden>
-                  <h2>Look</h2>
-                  <div class="card">
-                    <div class="row">
-                      <div><span id="theme-label">Theme</span><p>Dark, cool light, warm coffee, see-through glass, or the same as the system (Dark or Light).</p></div>
-                      <div class="segmented" role="radiogroup" aria-labelledby="theme-label">
-                        <label><input type="radio" name="theme" value="dark" />Dark</label>
-                        <label><input type="radio" name="theme" value="light" />Light</label>
-                        <label><input type="radio" name="theme" value="coffee" />Coffee</label>
-                        <label><input type="radio" name="theme" value="glass" />Glass</label>
-                        <label><input type="radio" name="theme" value="system" />System</label>
-                      </div>
-                    </div>
-                  </div>
-                </section>
-                <section data-section="setup" hidden>
-                  <h2>Encoder and tools</h2>
-                  <div class="card">
-                    <div class="row"><div><span>Checked at launch</span><p>The Setup window shows how to install what is missing.</p></div></div>
-                    <p id="encoder">Checking encoder</p>
-                  </div>
-                </section>
-                <section data-section="updates" hidden>
-                  <h2>KapeCut</h2>
-                  <div class="card">
-                    <div class="row">
-                      <div><span>Version <b id="app-version"></b></span><p id="update-text" role="status"></p></div>
-                      <button class="primary" id="update-action" hidden></button>
-                    </div>
-                  </div>
-                </section>
-              </div>
-              <p id="settings-status" role="status"></p>
-            </div>
-          </dialog>
-          <button id="settings" aria-expanded="false" aria-controls="settings-panel" disabled><svg data-icon="settings"></svg>Settings</button>
-        </div>
+        </section>
       </div>
       <div id="view">
       <section class="window">
         <div class="titlebar">
-          
-          <button class="primary connect" id="connect" aria-label="Connect your agent" title="Copies a prompt for your Agent naming this Project" hidden>
-            <!-- Two faces: .primary until the Agent's handshake exists (agent/status-ui.ts), then a check and "copy again". -->
-            <svg data-icon="plug-disconnected" class="off"></svg><span class="label off">Connect your agent</span>
-            <svg data-icon="plug-connected" class="on"></svg><span class="label on">Agent connected<span class="via">, copy again</span></span>
-          </button>
-          <span class="model-warning" id="connect-warning" hidden>Results depend on the AI model you use</span>
-          <span class="eyebrow" id="scene-name">Scene</span>
-          <!-- In the title bar, not the transport: a 9:16 viewer leaves the transport no room for them -->
+          <span class="title">Stage</span>
+          <span class="eyebrow" id="scene-name"></span>
           <span class="tools" id="note-tools" hidden>
             <button id="note" aria-label="Note" aria-pressed="false" aria-keyshortcuts="N" title="Note (N): click or drag on the Frame, drag on the Timeline for a span ([ and ] by keyboard), Enter marks the middle">
               <svg data-icon="location"></svg><span class="label">Note</span>
@@ -166,15 +151,13 @@
               <svg data-icon="pen"></svg><span class="label">Pencil</span>
             </button>
           </span>
+          <span class="eyebrow" id="scene-count"></span>
         </div>
-        <div class="stage" id="stage"><div class="marks" id="marks"></div><div class="paused" id="export-paused" role="status" hidden><span class="eyebrow">Exporting</span><p>Preview is paused until it finishes</p></div></div>
-        <div class="transport" id="transport" hidden>
-          <button id="back" aria-label="Previous Frame"><svg data-icon="previous-frame"></svg></button>
-          <button id="play" class="main" aria-label="Play"><svg data-icon="play.play pause.pause"></svg></button>
-          <button id="fwd" aria-label="Next Frame"><svg data-icon="next-frame"></svg></button>
-          <input id="scrub" type="range" min="0" value="0" aria-label="Project time" />
-          <span class="eyebrow" id="time">0.00s</span>
-          <span class="eyebrow" id="frame-no">F 0</span>
+        <div id="stage-well"><div class="stage" id="stage"><div class="marks" id="marks"></div><div class="paused" id="export-paused" role="status" hidden><span class="eyebrow">Exporting</span><p>Preview is paused until it finishes</p></div></div></div>
+        <!-- Until the Agent is connected (agent/status-ui.ts); from then on the Crew menu copies the prompt again. -->
+        <div id="connect-bar" hidden>
+          <button class="primary connect" id="connect" title="Copies a prompt for your Agent naming this Project"><svg data-icon="plug-disconnected"></svg>Connect your agent</button>
+          <span class="model-warning" id="connect-warning">Results depend on the AI model you use</span>
         </div>
       </section>
       <form class="pop" id="note-pop" hidden>
@@ -183,6 +166,8 @@
         <div class="row"><button type="button" id="note-cancel">Cancel</button><button class="primary">Save</button></div>
       </form>
       </div>
+      <!-- The Code panel (#71): code/code-ui.ts, code/code.css. While it is hidden, Notes takes its room. -->
+      <section class="window" id="code" hidden></section>
       <aside class="window notes">
         <div class="titlebar"><span class="title">Notes</span><span class="eyebrow" id="notes-told" role="status"></span><span class="eyebrow file">notes.json</span><button id="hide-done" class="filter" aria-pressed="false" aria-label="Hide done Notes" title="Hide done Notes"><svg data-icon="eye-off"></svg></button></div>
         <p id="notes-empty" hidden>No Notes yet. Pause on a Frame, press <b>N</b>, then click or drag on the picture, or drag on the Timeline for a span (<b>[</b> and <b>]</b> by keyboard). <b>P</b> draws on the picture.</p>
@@ -192,14 +177,22 @@
       </aside>
       <section class="window timeline" id="timeline" hidden>
         <div class="titlebar">
-          <span class="title">Timeline</span>
-          <span class="zoom" id="zoom">
+          <span class="title" id="tl-title">Timeline</span>
+          <span id="clock" hidden><span id="time">0.00s</span><span id="total"></span><span id="frame-no">F 0</span><span id="play-state">Paused</span></span>
+          <div class="transport" id="transport" hidden>
+            <button id="back" aria-label="Previous Frame"><svg data-icon="previous-frame"></svg></button>
+            <button id="play" aria-label="Play"><svg data-icon="play.play pause.pause"></svg></button>
+            <button id="fwd" aria-label="Next Frame"><svg data-icon="next-frame"></svg></button>
             <!-- one name; aria-pressed says the state (the toggle-button pattern). Shown when the Project has Audio files. -->
             <button id="mute" aria-label="Mute audio" aria-pressed="false" title="Mute audio (editor only)" hidden><svg data-icon="speaker-0 speaker-1.on speaker-mute.off"></svg></button>
+            <input id="scrub" type="range" min="0" value="0" aria-label="Project time" />
+          </div>
+          <span class="zoom" id="zoom">
             <button id="zoom-out" aria-label="Zoom out (-)"><svg data-icon="zoom-out"></svg></button>
             <button id="zoom-in" aria-label="Zoom in (+)"><svg data-icon="zoom-in"></svg></button>
             <button id="zoom-fit"><svg data-icon="zoom-fit"></svg>Fit</button>
           </span>
+          <span id="spec"></span>
         </div>
         <p class="tl-waiting" id="tl-waiting" hidden>The Timeline fills when your Agent writes the first Scene.</p>
         <div class="tl-scroll" id="tl-scroll">
@@ -207,6 +200,8 @@
             <div class="ruler" id="ruler"></div>
             <div class="note-lane" id="note-lane"></div>
             <div class="strips" id="strips"></div>
+            <!-- The Part Lanes (#72): timeline/part-lanes.ts, timeline/part-lanes.css -->
+            <div id="part-lanes"></div>
             <div class="lanes" id="lanes"></div>
             <div class="playhead" id="playhead"></div>
             <div class="drop-at" id="drop-at" hidden></div>
@@ -222,7 +217,7 @@
       <p id="delete-scene-status" role="status"></p>
       <div class="row"><button id="delete-scene-cancel">Cancel</button><button class="primary" id="delete-scene-ok"><svg data-icon="delete"></svg>Delete</button></div>
     </dialog>
-    <!-- The warning before a Project leaves Recent Projects (#18): the X on its row in the Projects menu opens it. main.ts -->
+    <!-- The warning before a Project leaves Recent Projects (#18): File > Remove from Recent Projects opens it. main.ts -->
     <dialog class="confirm" id="remove-recent" aria-labelledby="remove-recent-title" closedby="any">
       <h2 class="eyebrow" id="remove-recent-title">Remove from Recent Projects</h2>
       <p id="remove-recent-text"></p>

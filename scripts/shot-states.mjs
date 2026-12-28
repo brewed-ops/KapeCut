@@ -31,7 +31,7 @@
 // menu-{file,edit,scene,sound,crew}.png, menu-file-{light,coffee,glass}.png, menu-small.png (the minimum window) and
 // menu-empty.png (no Project: greyed): the window menus (#67), File and Sound with a list open.
 // guide.png and guide-min.png (a first launch: the Guide opens by itself; again at the minimum window), empty-editor.png
-// (the Guide closed: the empty editor's model warning line), guide-{light,coffee,glass}.png (the Guide from its header button).
+// (the Guide closed: the empty editor's model warning line), guide-{light,coffee,glass}.png (the Guide from the Crew menu).
 import { _electron as electron } from '@playwright/test'
 import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -67,6 +67,10 @@ const openMenu = async (page, menu, list) => {
   await page.locator('#menus').getByRole('menuitem', { name: menu, exact: true }).click()
   if (list) await page.locator('#menus').getByRole('menuitem', { name: list, exact: true }).hover()
   await page.waitForTimeout(100)
+}
+const pick = async (page, menu, name) => {
+  await openMenu(page, menu)
+  await page.locator('#menus').getByRole('menuitem', { name, exact: true }).click()
 }
 const closeMenu = (page) => page.locator('#menus').getByRole('menuitem', { name: 'File', exact: true }).press('Escape')
 const shoot = async (page, name) => (await page.screenshot({ path: join(out, `${name}.png`) }), console.log(join(out, `${name}.png`)))
@@ -187,7 +191,7 @@ try {
   await page.setViewportSize({ width: 1024, height: 768 })
   await page.waitForTimeout(300)
   await shoot(page, 'agent-active-narrow')
-  await page.getByRole('button', { name: 'Settings' }).click()
+  await pick(page, 'File', 'Settings...')
   await page.locator('#encoder b').first().waitFor({ state: 'attached' })
   await settled(page, '#settings-panel')
   await shoot(page, 'settings-narrow')
@@ -214,7 +218,6 @@ try {
   await page.setViewportSize({ width: 1440, height: 900 })
   await page.locator('#guide-close').click()
   await page.locator('#guide-panel').waitFor({ state: 'hidden' })
-  await page.locator('#guide').blur()
   await shoot(page, 'empty-editor')
   await openMenu(page, 'File')
   await shoot(page, 'menu-empty')
@@ -235,7 +238,7 @@ try {
   await page.waitForTimeout(500) // fonts and the ResizeObserver fit settle
   const shot = (name) => shoot(page, name)
   await shot('default')
-  // Kenneth's sketch proportions (docs/design/sketch-2026-11-23.png, #66): compare the grid side by side.
+  // A big window.
   await page.setViewportSize({ width: 1903, height: 1015 })
   await page.waitForTimeout(300)
   await shot('sketch-1903')
@@ -255,7 +258,7 @@ try {
       await shot(`settings-${section.toLowerCase()}-${theme}`)
     }
   }
-  await page.getByRole('button', { name: 'Settings' }).click()
+  await pick(page, 'File', 'Settings...')
   await page.locator('#encoder b').first().waitFor({ state: 'attached' })
   await settled(page, '#settings-panel')
   await settingsShots('dark')
@@ -290,12 +293,12 @@ try {
     await openMenu(page, 'File', 'Export size')
     await shot(`menu-file-${name}`)
     await closeMenu(page)
-    await page.getByRole('button', { name: 'Guide' }).click() // guide-{light,coffee,glass}.png (#27)
+    await pick(page, 'Crew', 'Guide') // guide-{light,coffee,glass}.png (#27)
     await settled(page, '#guide-panel')
     await shot(`guide-${name}`)
     await page.keyboard.press('Escape')
     await page.locator('#guide-panel').waitFor({ state: 'hidden' })
-    await page.getByRole('button', { name: 'Settings' }).click()
+    await pick(page, 'File', 'Settings...')
   }
   await page.getByRole('radio', { name: 'Dark' }).check() // the later shots as before, Settings on General
   await page.getByRole('dialog', { name: 'Settings' }).getByRole('navigation').getByRole('button', { name: 'General' }).click()
@@ -321,16 +324,12 @@ try {
   await page.getByRole('button', { name: 'Cancel' }).click()
   await page.mouse.move(0, 0)
 
-  // Removing a recent Project (#18): the row's X on hover, then the warning; cancelled, so the list stays.
-  await page.locator('#projects summary').click()
-  await page.locator('#recent > div').first().hover()
-  await page.waitForTimeout(200)
-  await shot('recent-remove-hover')
-  await page.locator('#recent .del').first().click()
+  // Removing a recent Project (#18): File > Remove from Recent Projects, then the warning; cancelled, so the list stays.
+  await openMenu(page, 'File', 'Remove from Recent Projects')
+  await page.getByRole('menu', { name: 'Remove from Recent Projects', exact: true }).getByRole('menuitem').first().click()
   await settled(page, '#remove-recent')
   await shot('recent-remove-warn')
   await page.locator('#remove-recent-cancel').click()
-  await page.locator('#projects summary').click()
   await page.mouse.move(0, 0)
 
   // Files: one of each kind beside click.wav, then an audio file dragged over the Timeline (the drop line at 3 s).
@@ -393,7 +392,7 @@ try {
   // The same Notes in Light, Coffee and Glass, then back to Dark with Settings on General, so the later shots stay as they were.
   const nav = (section) => page.getByRole('dialog', { name: 'Settings' }).getByRole('navigation').getByRole('button', { name: section }).click()
   const pickTheme = async (name) => {
-    await page.getByRole('button', { name: 'Settings' }).click()
+    await pick(page, 'File', 'Settings...')
     await nav('Appearance')
     await page.getByRole('radio', { name }).check()
     await page.locator(`html[data-theme="${name.toLowerCase()}"]`).waitFor({ state: 'attached' })

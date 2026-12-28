@@ -17,6 +17,7 @@
     "e2e": "electron-vite build && playwright test",
     "shot": "electron-vite build && node scripts/shot.mjs",
     "shot:states": "electron-vite build && node scripts/shot-states.mjs",
+    "shot:wide": "node scripts/shot-wide.mjs",
     "dist": "electron-vite build && electron-builder --publish never",
     "shot:readme": "electron-vite build && node scripts/readme-shot.mjs",
     "footage:demo": "electron-vite build && node scripts/demo-footage.mjs",

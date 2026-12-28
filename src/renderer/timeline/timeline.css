@@ -1,0 +1,111 @@
+/* Timeline (docs/design/editor-layout.md): one strip per Scene in Project time, ruler on top, amber playhead */
+.timeline > .titlebar { height: 32px; }
+.timeline.dropping { border-color: var(--accent); }
+/* The time, the length, the Frame and whether it plays (it says so in words, so the dot is not alone). */
+#clock { display: flex; align-items: baseline; gap: 7px; min-width: 0; font: 500 11px/var(--lead-label) var(--mono); letter-spacing: var(--track-mono); color: var(--dim); white-space: nowrap; }
+#time { color: var(--text); letter-spacing: var(--track-mono); font-size: 15px; font-weight: 600; line-height: var(--lead-label); font-variant-numeric: tabular-nums; }
+#frame-no { min-width: 6ch; margin-left: 5px; font-variant-numeric: tabular-nums; }
+#play-state { color: var(--dim); text-transform: uppercase; letter-spacing: var(--track-caps); font-size: 10px; line-height: var(--lead-label); }
+#play-state::before { content: ''; display: inline-block; width: 7px; height: 7px; margin-right: 6px; border-radius: 50%; background: var(--dim); }
+#play-state.playing { color: var(--text); }
+#play-state.playing::before { background: var(--accent); }
+#spec { font: 500 11px/var(--lead-label) var(--mono); letter-spacing: var(--track-mono); color: var(--dim); white-space: nowrap; }
+@media (max-width: 1200px) {
+  #spec { display: none; }
+}
+.zoom { display: flex; gap: var(--control-gap); }
+.zoom #zoom-fit { width: auto; padding: 0 var(--control-pad-x-small); font: 500 var(--control-font)/var(--lead-label) var(--sans); }
+.tl-scroll { flex: 1; min-height: 0; overflow-x: scroll; overflow-y: auto; padding: 6px 14px 12px; } /* always a sideways scrollbar, so zooming never changes the height; lanes scroll on a short window (#52) */
+.tl-scroll::-webkit-scrollbar { width: 8px; height: 8px; } /* width: a short window scrolls the lanes (#52) */
+.tl-scroll::-webkit-scrollbar-corner { background: none; }
+.tl-scroll::-webkit-scrollbar-thumb { background: var(--frame); border-radius: 4px; }
+.tl-track { position: relative; cursor: pointer; touch-action: none; user-select: none; }
+.ruler { position: relative; height: 22px; border-bottom: 1px solid var(--frame); }
+.ruler span { position: absolute; bottom: 4px; font: 500 10px/var(--lead-label) var(--mono); color: var(--dim); transform: translateX(-50%); white-space: nowrap; }
+.ruler span:first-child { transform: none; }
+.ruler span::after { content: ''; position: absolute; left: 50%; bottom: -5px; height: 4px; width: 1px; background: var(--frame); }
+.ruler span:first-child::after { left: 0; }
+.ruler span.end { transform: translateX(-100%); } /* a tick at the track's end stays inside it */
+.ruler span.end::after { left: 100%; }
+.strips { position: relative; height: 76px; margin-top: 8px; }
+.strips > div {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  border: 1px solid var(--frame);
+  border-radius: 8px;
+  background: var(--panel-2) repeat-x 0 0 / auto 100%; /* the Scene's thumbnail, repeated along the strip */
+  overflow: hidden;
+  display: flex; /* name left, badge right; on a narrow strip the name gives way */
+  gap: 6px;
+  align-items: flex-start;
+  padding: 4px 6px;
+}
+.strips > div[aria-current] { border-color: var(--accent); }
+.strips span, .lanes span { min-width: 0; overflow: hidden; text-overflow: ellipsis; padding: 1px 6px; border-radius: 4px; font: 500 10px/var(--lead-label) var(--mono); letter-spacing: var(--track-mono); color: var(--text); background: color-mix(in srgb, var(--bg) 70%, transparent); white-space: nowrap; }
+.strips .badge, .lanes .badge { flex: none; margin-left: auto; border: 1px solid var(--frame); color: var(--muted); }
+/* Audio lanes: one row per Audio file under the Scene strips. The row clips a file that runs past the video's end. */
+/* The name sits on a row of its own above the waveform, so it never hides the sound's start (#45). */
+/* Clipped on the right only: a block rubber-banding past the start (#78) shows in the view's 14 px padding. The clip
+   margin keeps what the row adds to the view's scroll inside that padding too. */
+.lanes > div { position: relative; height: 40px; margin-top: 6px; overflow: clip; overflow-clip-margin: 14px; clip-path: polygon(-14px 0, 100% 0, 100% 100%, -14px 100%); }
+.lanes .lane {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  border: 1.5px solid var(--frame);
+  border-radius: 8px;
+  background: var(--panel-2);
+  overflow: hidden;
+  display: flex;
+  gap: 6px;
+  align-items: flex-start;
+  padding: 2px 6px 0 28px; /* room for the remove button */
+  cursor: grab;
+  touch-action: none;
+}
+.lanes .lane:focus-visible { border-color: var(--accent); }
+.lanes .lane > svg { position: absolute; left: 0; top: 18px; height: calc(100% - 21px); fill: var(--dim); }
+.lanes span:not(.badge) { background: none; padding-left: 0; }
+/* A chip on the lane's name row (that row's height, not a control size) */
+.lanes > div > .remove { position: absolute; z-index: 1; top: 3px; margin-left: 3px; width: 20px; height: 14px; display: grid; place-items: center; padding: 0; border: 1px solid var(--frame); border-radius: 4px; background: var(--panel-2); color: var(--muted); cursor: pointer; }
+.lanes > div > .remove svg { width: 10px; height: 10px; }
+/* A block pulled past the start springs back on release; the remove button keeps its press spring (#78) */
+.lanes > div > * { transition: translate var(--dur-m) var(--ease-spring), scale var(--dur-s) var(--ease-spring); }
+/* Play / pause and mute: both glyphs stay drawn and cross-fade, so the swap reads at a glance (#78) */
+#play :is(.play, .pause), #mute :is(.on, .off) { transform-box: fill-box; transform-origin: center; transition: opacity var(--dur-fast) var(--ease-out), scale var(--dur-s) var(--ease-spring); }
+#play .pause, #play.playing .play { opacity: 0; scale: 0.5; }
+#play.playing .pause { opacity: 1; scale: 1; }
+/* The speaker body (speaker-0) stays drawn under both states, so only the waves and the cross fade. */
+#mute .off, #mute[aria-pressed='true'] .on { opacity: 0; }
+#mute[aria-pressed='true'] .off { opacity: 1; }
+#mute[aria-pressed='true'] { border-color: var(--accent); color: var(--accent); }
+.note-lane { position: relative; height: 20px; margin-top: 6px; }
+/* Note markers on the Timeline: sized to the Note lane, not a control size */
+.note-lane button {
+  position: absolute;
+  top: 1px;
+  height: 18px;
+  padding: 0;
+  border: 1.5px solid var(--accent);
+  border-radius: 9px;
+  background: var(--accent);
+  color: var(--bg);
+  font: 10px/var(--lead-label) var(--display);
+  cursor: pointer;
+}
+.note-lane .marker { width: 18px; margin-left: -9px; z-index: 1; } /* over a span bar it sits in */
+.note-lane .span { min-width: 18px; padding: 0 5px; text-align: left; background: color-mix(in srgb, var(--accent) 30%, transparent); color: var(--text); }
+/* Done Notes dim alike on the Timeline, the Frame and the list. > : a box's or stroke's own pin is not dimmed twice */
+.note-lane .done, .marks > .done, #note-list li.done .jump { opacity: 0.4; }
+.note-lane .draft { border-color: var(--text); pointer-events: none; }
+.note-lane .marker.draft { background: var(--text); }
+.note-lane button:focus-visible { outline: 1.5px solid var(--text); outline-offset: 2px; }
+.playhead { position: absolute; top: 0; bottom: 0; width: 2px; margin-left: -1px; background: var(--accent); pointer-events: none; }
+/* Pulled past an end of the Timeline it springs back on release (#78), critically damped: the drag carries no momentum.
+   Held, it follows the pointer with no transition. The playhead's 12 px head is PLAYHEAD_HALF in main.ts. */
+.playhead { transition: translate var(--dur-m) var(--ease-spring); }
+.tl-track.held .playhead, .lanes > .held > * { transition: none; }
+.playhead::before { content: ''; position: absolute; top: 0; left: -5px; border: 6px solid transparent; border-top-color: var(--accent); }
+.lanes .remove:focus-visible { outline: 1.5px solid var(--accent); outline-offset: 1px; }
+.drop-at { position: absolute; top: 0; bottom: 0; width: 0; border-left: 2px dashed var(--accent); pointer-events: none; }

@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test'
 import { launch } from './launch'
+import { item, open, pick } from './menu'
 import { existsSync, mkdirSync, mkdtempSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
@@ -82,17 +83,9 @@ test("the app's own writes never reach the page as activity; the handshake turns
 
     handshake(dir)
     await expect(pill).toHaveText('Agent active')
-    const connect = page.getByRole('button', { name: 'Agent connected, copy again' })
-    await expect(connect).toBeVisible()
-    await page.setViewportSize({ width: 1280, height: 800 }) // the CI screen is narrower: ", copy again" drops there (layout.e2e.ts)
-    await expect(connect.locator('.label.on .via')).toBeVisible()
-    await expect(connect.locator('svg.on')).toBeVisible() // the check, not the link (a narrow viewer shows only the icon)
-    await expect(connect.locator('svg.off')).toBeHidden()
-    // One colour: the plug's filled prongs match its amber outline.
-    const plug = await connect.locator('svg.on').evaluate((svg) => [getComputedStyle(svg).stroke, getComputedStyle(svg.querySelector('[fill="currentColor"]')!).fill])
-    expect(plug[1]).toBe(plug[0])
+    await expect(page.locator('#connect')).toBeHidden() // connected: the button gives the Stage back, the Crew menu copies again
     await app.evaluate(({ clipboard }) => clipboard.writeText(''))
-    await connect.click() // the same copy as before
+    await pick(page, 'Crew', 'Agent connected, copy again') // the same copy as before
     await expect(page.locator('#toast')).toBeVisible()
     expect(await app.evaluate(({ clipboard }) => clipboard.readText())).toContain(`Project folder (open in KapeCut now): ${dir}\n`)
 
@@ -120,19 +113,21 @@ test('a Project connected before agent.json (claude.json) opens connected: start
     const pill = page.getByRole('status').filter({ hasText: /^Agent / })
     await expect(pill).toBeVisible()
     await expect(pill).toHaveText('Agent idle')
-    await expect(page.getByRole('button', { name: 'Agent connected, copy again' })).toBeVisible()
+    await expect(page.locator('#connect')).toBeHidden()
+    await open(page, 'Crew')
+    await expect(item(page, 'Agent connected, copy again')).toBeVisible()
+    await page.keyboard.press('Escape')
 
     // Set-up state reloads into the editor when project.json lands: the activity survives that reload.
     build(dir)
     await expect(page.locator('#export')).toBeEnabled()
     await expect(pill).toHaveText('Agent active')
 
-    // Opened again (Projects menu): a fresh open, idle until the first activity.
+    // Opened again (File menu): a fresh open, idle until the first activity.
     await app.evaluate(({ dialog }, filePath) => {
       dialog.showOpenDialog = (async () => ({ canceled: false, filePaths: [filePath] })) as typeof dialog.showOpenDialog
     }, dir)
-    await page.locator('#projects summary').click()
-    await page.locator('#open-folder').click()
+    await pick(page, 'File', 'Open folder...')
     await expect.poll(() => page.locator('#agent-status').textContent().catch(() => null)).toBe('Agent idle')
     await app.close()
   } finally {

@@ -13,9 +13,9 @@ there as a variable before any UI uses it.
 - Text: cream `--text`, muted `--muted`, dim `--dim`.
 - Type: Archivo Black (`--display`) for headlines, heavy and tight; a clean sans (`--sans`) for body; mono
   (`--mono`) in small caps with wide tracking for eyebrows and labels.
-- Panels are windows: thin 1 to 2 px frame `--frame`, `--radius` corners, a title bar with three dots (first dot
-  amber) and a mono title. Windows may overlap.
-- Main button: solid amber, dark text, heavy caps, small arrow.
+- Panels: a thin 1 px `--frame` line, `--radius` (6 px) corners, a low title row with a small mono title in caps. No dots.
+  What floats over them (Settings, Guide, a confirm) has rounder corners, `--radius-float`, and a shadow.
+- Main button: solid amber, dark text, 6 px corners.
 - Pixel KAPE stands beside the windows, not inside a card.
 - Colour stays flat: no glow, no gradient on text, no second accent colour. The Lane and Crew colours are not accents.
 
@@ -88,5 +88,4 @@ Where the OS cannot blur (Linux, Windows before 11 22H2: `blurs` in `src/main/se
 reduced transparency, the window paints `--bg` under the same tint: solid ink, panels slightly see-through on it.
 
 Settings itself: `docs/design/settings-reference.png` is the structure it follows (left nav, `Settings / <section>`
-header with Close, cards of rows: label and one line left, control right), drawn in these tokens. It is the one panel
-without the three-dot title bar: a modal over the windows, not one of them.
+header with Close, cards of rows: label and one line left, control right), drawn in these tokens.

@@ -29,21 +29,16 @@ const CHECKS: [string, string, string][] = [
   ['#agent-status', 'columnGap', GAP],
   // The caption buttons: hidden on macOS, which shows its own traffic lights (window.e2e.ts).
   ...(process.platform === 'darwin' ? [] : ([['.win-buttons button', 'height', ICON_H], ['.win-buttons svg', 'width', ICON]] as [string, string, string][])),
-  ['#projects summary', 'height', H],
-  ['#projects summary', 'paddingLeft', PAD],
-  ['#projects summary svg', 'width', ICON],
-  ['#projects .menu button', 'height', H],
-  ['#projects .menu button:not(.del)', 'paddingLeft', PAD_S],
-  ['#recent .del', 'width', H], // a recent row's X (#18): square, its icon centred
-  ['#recent .del svg', 'width', 'var(--control-icon-small)'],
-  // viewer title bar and transport
-  ['#connect', 'height', H],
+  ['#menus > .menu > button', 'height', H],
+  ['#menus > .menu > button', 'paddingLeft', PAD_S],
+  // the Stage's large button and its title row (26 px, so its buttons are the in-row size)
+  ['#connect', 'height', 'var(--control-h-export)'],
   ['#connect', 'paddingLeft', PAD],
   ['#connect', 'fontSize', FONT],
   ['#connect svg', 'width', ICON],
-  ['#note', 'height', H],
-  ['#pen', 'height', H],
-  ['#note', 'paddingLeft', PAD],
+  ['#note', 'height', SMALL_H],
+  ['#pen', 'height', SMALL_H],
+  ['#note', 'paddingLeft', PAD_S],
   ['#note', 'columnGap', GAP],
   ['#note', 'fontSize', FONT],
   ['#note svg', 'width', ICON],
@@ -91,24 +86,20 @@ const CHECKS: [string, string, string][] = [
   ['#zoom-fit', 'fontSize', FONT],
   ['.zoom', 'columnGap', GAP],
   ['#zoom-in svg', 'width', ICON],
-  // Settings card and panel
-  ['#settings', 'height', `calc(${H} + 12px)`],
-  ['#settings', 'columnGap', GAP],
-  ['#settings', 'fontSize', FONT],
+  // Settings panel
   ['#settings-recent button', 'height', H],
   ['#settings-recent button', 'paddingLeft', PAD_S],
-  ['#settings svg', 'width', ICON],
   ['#idle-minutes', 'height', H],
   ['#idle-minutes', 'paddingLeft', PAD_S],
   ['#idle-minutes', 'fontSize', FONT],
 ]
 
-// The smallest window: the Agent status is only its dot, Connect only its icon.
+// The smallest window: the Agent status is only its dot, Connect is whole.
 const NARROW: [string, string, string][] = [
   ['#agent-status', 'height', H],
   ['#agent-status', 'width', H],
-  ['#connect', 'height', H],
-  ['#connect', 'paddingLeft', PAD_S],
+  ['#connect', 'height', 'var(--control-h-export)'],
+  ['#connect', 'paddingLeft', PAD],
 ]
 
 function project() {
@@ -122,10 +113,8 @@ function project() {
   return dir
 }
 
-// Every control drawn at once: the Projects menu, Settings and the Note popover open, a Files row and a Note listed.
+// Every control drawn at once: Settings and the Note popover open, a Files row and a Note listed.
 async function openEverything(page: Page) {
-  await page.locator('#projects summary').click()
-  await expect(page.locator('#projects .menu button').first()).toBeVisible()
   await page.locator('#note').click()
   await page.locator('#marks').click()
   await expect(page.locator('#note-cancel')).toBeVisible()
@@ -133,10 +122,9 @@ async function openEverything(page: Page) {
   await page.locator('#note-pop').evaluate((el) => Promise.all(el.getAnimations().map((a) => a.finished.catch(() => null))) /* a cancelled one rejects */)
   await expect(page.locator('#file-list button').first()).toBeVisible()
   await expect(page.locator('#note-list .acts button').first()).toBeVisible()
-  // The clicks after it closed the <details> menu: reopen it without a click. Settings last and without a click, as its
-  // modal panel blocks clicks on the rest and a click would close the Note popover.
+  // Settings last and without a click, as its modal panel blocks clicks on the rest and a click would close the Note
+  // popover.
   await page.evaluate(() => {
-    ;(document.querySelector('#projects') as HTMLDetailsElement).open = true
     document.querySelector<HTMLDialogElement>('#settings-panel')?.showModal()
   })
   // Popovers grow in (#80): measure them at rest, not mid-scale.
