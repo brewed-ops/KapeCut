@@ -13,8 +13,8 @@
       <nav id="menus" role="menubar" aria-label="Menus"></nav>
       <span id="project">No Project open</span>
       <span class="eyebrow" id="export-status" role="status"></span>
-      <!-- The Crew dock (#75) goes here: crew/crew-ui.ts, crew/crew.css -->
-      <div id="crew-dock" hidden></div>
+      <!-- The Crew's dock (#75): crew/crew-ui.ts, crew/crew.css -->
+      <div id="crew-dock" aria-hidden="true"><canvas id="crew-dots"></canvas></div>
       <span id="agent-status" role="status" hidden><i></i><span class="name" data-label="Agent" aria-hidden="true"></span><span class="faces" id="agent-status-faces" aria-hidden="true"></span><span id="agent-status-text"></span></span>
       <select id="resolution" aria-label="Export resolution" disabled></select>
       <button class="primary" id="export" disabled><span id="export-progress" aria-hidden="true" hidden></span><span id="export-label">Export</span><svg data-icon="export"></svg></button>
@@ -216,6 +216,8 @@
         </div>
       </section>
     </main>
+    <!-- The Crew's cursors, over the panels (#75): crew/crew-ui.ts -->
+    <canvas id="crew-layer" aria-hidden="true" hidden></canvas>
     <!-- The confirm before a Scene is deleted (#17): its trash icon or the Delete key opens it. Cancel comes first, so it takes the focus. main.ts -->
     <dialog class="confirm" id="delete-scene" aria-labelledby="delete-scene-title" closedby="any">
       <h2 class="eyebrow" id="delete-scene-title">Delete Scene</h2>

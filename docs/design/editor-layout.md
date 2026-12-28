@@ -81,7 +81,7 @@ Every area has its own folder in `src/renderer/` for its code and its styles, so
 | #69 Library tiles, Scenes grid | `#files` and `.scenes` in `.side` | `files/files-ui.ts`, `library/library.css`, `scenes/scenes-ui.ts`, `scenes/scenes.css` |
 | #71 Code | `#code` in `main`; once it is not hidden, Notes drops to the bottom row | `code/code-ui.ts`, `code/code.css` |
 | #72 Part Lanes | `#part-lanes` between the Scenes and the sound; a row with `data-lane` gets its name at the left | `timeline/part-lanes.ts`, `timeline/part-lanes.css` |
-| #75 Crew dock, cursors | `#crew-dock` in the header; a layer over the window | `crew/crew-ui.ts`, `crew/crew.css` |
+| #75 Crew dock, cursors | `#crew-dock` in the header; `#crew-layer` over the window. `crew.send(id, place)` sends a cursor | `crew/crew-ui.ts`, `crew/motion.ts` (the physics, pure), `crew/draw.ts`, `crew/crew.css`; shots: `node scripts/shot-crew.mjs` |
 
 The empty state (no Project open) and the Scene error state are part of the layout too. Sizes and colours come from
 `tokens.css`; where the Lane and Crew colours may go is in [look.md](look.md#lane-and-crew-colours).
