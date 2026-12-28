@@ -3,6 +3,7 @@ import { $, errorText, toast } from '../dom'
 import { icon } from '../icons'
 import { menusChanged, provide } from '../menus/commands'
 import { ownTemplateActions } from './own-template'
+import { offerReference } from './reference-ui'
 import type { ListedTemplate, Style } from './template'
 import { useTemplate } from './use-template'
 import { createWall, wallHtml } from './wall'
@@ -94,6 +95,7 @@ export function wireTemplatesTab(o: Options) {
   }
 
   use.addEventListener('click', change)
+  offerReference(panel.querySelector('.tpl-foot')!, panel, async (now) => (await refresh(), o.changed(now)))
   prompt.addEventListener('click', copy)
   panel.addEventListener('keydown', (e) => void wall.key(e)) // handled here, so the arrows and Space do not reach the transport
   provide({ 'restyle-prompt': { run: copy, enabled: () => !!style && o.scenes().length > 0 } })

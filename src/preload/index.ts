@@ -5,6 +5,7 @@ import type { Checks, Media } from '../main/setup-checks'
 import type { UpdateStatus } from '../main/update-status'
 import type { FilmLook, Loaded, Pick } from '../main/save-template'
 import type { Activity } from '../renderer/crew/activity'
+import type { Reference } from '../renderer/style/reference'
 import type { ListedTemplate, Style } from '../renderer/style/template'
 
 // The theme (#114) is on <html> before the page's first paint (read in step from main), and System follows the OS live.
@@ -63,6 +64,16 @@ const bridge = {
     write: (data: Uint8Array, position: number): Promise<void> => ipcRenderer.invoke('template:write', data, position),
     finish: (stillAt: number): Promise<void> => ipcRenderer.invoke('template:finish', stillAt),
     abort: (): Promise<string[]> => ipcRenderer.invoke('template:abort'),
+  },
+  // The user's own reference (#84). As with a drop on the window, only a real File has a path.
+  reference: {
+    get: (): Promise<Reference | null> => ipcRenderer.invoke('reference:get'),
+    take: (file: File): Promise<void> => ipcRenderer.invoke('reference:take', webUtils.getPathForFile(file)),
+    choose: (): Promise<boolean> => ipcRenderer.invoke('reference:choose'),
+    cancel: (): Promise<void> => ipcRenderer.invoke('reference:cancel'),
+    use: (sure: boolean): Promise<'done' | 'edited'> => ipcRenderer.invoke('reference:use', sure),
+    remove: (): Promise<void> => ipcRenderer.invoke('reference:remove'),
+    onProgress: (cb: (done: number) => void) => void ipcRenderer.on('reference:progress', (_e, done: number) => cb(done)),
   },
   files: {
     list: (): Promise<string[]> => ipcRenderer.invoke('files:list'),

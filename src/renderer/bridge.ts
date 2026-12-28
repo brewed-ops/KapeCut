@@ -4,6 +4,7 @@ import type { Settings, Theme } from '../main/settings'
 import type { Checks, Media } from '../main/setup-checks'
 import type { UpdateStatus } from '../main/update-status'
 import type { Activity } from './crew/activity'
+import type { Reference } from './style/reference'
 import type { ListedTemplate, Style } from './style/template'
 import type { Audio } from './viewer/project'
 import type { PlatformId } from './zone/zone'
@@ -55,6 +56,22 @@ export type Bridge = {
     finish(stillAt: number): Promise<void>
     /** Stops at any point and leaves nothing. Resolves to the Project files its Scenes asked for and did not get. */
     abort(): Promise<string[]>
+  }
+  /** The user's own reference (#84, ADR 0011), one job at a time, none during an Export. */
+  reference: {
+    /** As it is on disk now, null without one. */
+    get(): Promise<Reference | null>
+    /** Makes the stills of a dropped file, in place of the ones before. Throws what is wrong with it, or 'Cancelled'. */
+    take(file: File): Promise<void>
+    /** The same for a file from the open dialog. false: the user picked none. */
+    choose(): Promise<boolean>
+    cancel(): Promise<void>
+    /** Makes the Agent's Style the Project's. 'edited': as with a Template, ask and call again with sure. */
+    use(sure: boolean): Promise<'done' | 'edited'>
+    /** To the OS trash, the Agent's sample with it. */
+    remove(): Promise<void>
+    /** How far the stills are, 0 to 1. */
+    onProgress(cb: (done: number) => void): void
   }
   /** The open Project's files ('/'-separated). choose copies picked files in and resolves to a message. */
   files: {
