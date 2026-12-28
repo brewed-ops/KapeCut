@@ -68,7 +68,7 @@ try {
     await page.getByRole('button', { name: 'story', exact: true }).click()
     await page.waitForTimeout(700)
     await shoot(page, 'sixty-kind')
-    await page.locator('#pick-search').fill('nothing')
+    await page.locator('#pick-search').fill('zebra')
     await shoot(page, 'sixty-none')
     await page.locator('#pick-search').fill('')
     await page.getByRole('button', { name: 'All', exact: true }).click()
