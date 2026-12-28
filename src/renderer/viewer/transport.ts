@@ -24,6 +24,10 @@ export function createTransport({ fps, total, start: time = 0, draw, onPlay, onS
 
   const tr = {
     playing: false,
+    /** Scenes are loading, so a seek or a play would do nothing. */
+    get reloading() {
+      return reloading
+    },
     get time() {
       return time
     },

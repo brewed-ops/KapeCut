@@ -423,6 +423,23 @@ export function wireTimeline(fps: number, tr: ReturnType<typeof createTransport>
       })
       layout()
     },
+    /**
+     * The whole film in view with every Lane, for a Replay build. What it returns puts the user's zoom and Lanes back, runs
+     * `seek`, and with `whole` the scroll too.
+     */
+    showAll() {
+      const [zoom, left, top] = [pps, scroll.scrollLeft, scroll.scrollTop]
+      pps = null
+      parts.force(true)
+      layout()
+      return (seek: () => void, whole: boolean) => {
+        pps = zoom
+        parts.force(false)
+        layout()
+        seek()
+        if (whole) [scroll.scrollLeft, scroll.scrollTop] = [left, top]
+      }
+    },
     /** Project time t is on screen, in Scene `scene`. */
     at(t: number, scene: number) {
       const moved = t !== now // a redraw at the same time (after a save or an Export) leaves the user's scroll alone
