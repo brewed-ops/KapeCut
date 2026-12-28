@@ -45,7 +45,7 @@ const PEAKS_PER_SECOND = 20
 const CALM = ['mute', 'live-cursors', 'connect', 'guide', 'settings', 'fix-prompt', 'parts-prompt', 'restyle-prompt', 'copy', 'replay-build']
 /** What takes no click or key until the film plays. */
 const ASIDE = '.side, #note-tools, #connect-bar, #transport, #zoom, #tl-body, #code, #motion, #parts, #crew-log, #notes'
-const WORDS = { empty: 'Replay', press: 'Replay, crew building', build: 'Replay, crew building', back: 'Replay, back to the start', play: 'Replay, playing' } // up to the comma where there is no room for more
+const WORDS = { empty: 'Replay', press: 'Replay, crew building', build: 'Replay, crew building', back: 'Replay, back to the start', play: 'Replay, playing' }
 
 type Rect = { x: number; y: number; w: number; h: number }
 const rectOf = (el: Element | null | undefined): Rect | null => {
@@ -411,8 +411,7 @@ export function wireReplay(o: Wiring) {
     const pose = () => {
       const next = (posed = step)
       main.dataset.replay = next
-      const [first, more] = WORDS[next].split(',')
-      state.replaceChildren(first, Object.assign(document.createElement('span'), { className: 'more', textContent: more ? `,${more}` : '' }))
+      state.replaceChildren(Object.assign(document.createElement('span'), { textContent: WORDS[next] }))
       badge.hidden = next === 'empty' || next === 'play'
       key.classList.toggle('down', next !== 'empty')
       for (const el of aside) el.inert = next !== 'play'
@@ -502,7 +501,7 @@ export function wireReplay(o: Wiring) {
     const offerKey = (on: boolean) => {
       key.hidden = offer.hidden = !on
       wait.hidden = done.hidden = on
-      wait.textContent = on ? '' : 'Getting your film ready. Escape leaves.'
+      wait.textContent = on ? '' : 'Getting your film ready. Press Escape to leave.'
       done.textContent = ''
     }
     for (const el of [layer, codeBox, logBox]) el.hidden = false

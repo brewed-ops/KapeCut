@@ -6,7 +6,9 @@
 #replay:focus-visible { outline: 1.5px solid var(--accent); outline-offset: 1px; }
 [data-replay] #replay { border-color: var(--accent); color: var(--accent); }
 @container timeline (width < 800px) {
-  #replay .label, #replay-state .more { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  #replay-state span { display: none; }
+  #replay-state::after { content: 'Replay'; }
+  #replay .label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 }
 #replay-state { color: var(--text); text-transform: uppercase; letter-spacing: var(--track-caps); font-size: 10px; line-height: var(--lead-label); }
 [data-replay] #replay-state::before { content: ''; display: inline-block; width: 7px; height: 7px; margin-right: 6px; border-radius: 50%; background: var(--accent); }

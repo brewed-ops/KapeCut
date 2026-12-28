@@ -195,10 +195,9 @@ test('in the smallest window the Timeline says it is a replay, clear of the play
       await expect(page.locator('#main')).toHaveAttribute('data-replay', step)
       await expect(page.locator('#replay-state')).toBeVisible()
       const [words, back] = await page.evaluate(() => {
-        const range = document.createRange()
-        range.selectNodeContents(document.querySelector('#replay-state')!)
-        return [range.getBoundingClientRect().right, document.querySelector('#back')!.getBoundingClientRect().left]
+        return [document.querySelector('#replay-state')!.getBoundingClientRect().right, document.querySelector('#back')!.getBoundingClientRect().left]
       })
+      expect(words).toBeGreaterThan(0)
       expect(words).toBeLessThan(back)
     }
   }, { w: 108, h: 192 })
