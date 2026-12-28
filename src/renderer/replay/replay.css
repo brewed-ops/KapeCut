@@ -15,12 +15,21 @@ main:not([data-replay]) #replay-state, [data-replay] #play-state { display: none
 /* The Stage: empty but for the key, then the badge that says what this is. */
 #replay-stage { position: absolute; inset: 0; z-index: 1; pointer-events: none; } /* over the Note marks, under the cursors */
 #replay-stage .cover { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: 12px; background: var(--replay-stage); pointer-events: auto; }
+#replay-stage { container-type: size; }
+#replay-stage .film { position: absolute; inset: 0; width: 100%; height: 100%; }
+#replay-stage [hidden] { display: none; }
+#replay-stage .done { font: 11px/var(--lead-label) var(--mono); }
 #replay-stage .eyebrow { color: var(--replay-text); }
 #replay-stage p { margin: 0; color: var(--replay-dim); font-size: 13px; line-height: var(--lead-dense); }
 #replay-stage .key { padding: 12px 20px 13px; border: 0; border-radius: 8px; background: var(--keycap); box-shadow: 0 5px 0 var(--keycap-edge); color: var(--on-crew); font: 600 15px/var(--lead-label) var(--mono); cursor: pointer; }
 #replay-stage .key:focus-visible { outline: 2px solid var(--accent); outline-offset: 7px; }
 #replay-stage .key.down { translate: 0 4px; background: var(--accent); box-shadow: 0 1px 0 var(--keycap-edge); }
 #replay-stage .badge { position: absolute; top: 10px; right: 10px; display: flex; align-items: center; gap: 6px; padding: 4px 8px; border-radius: 4px; background: var(--zone-ring); color: var(--replay-text); font: 600 11px/var(--lead-label) var(--mono); white-space: nowrap; }
+#replay-stage .chips { position: absolute; top: 10px; left: 10px; display: flex; flex-direction: column; align-items: flex-start; gap: 4px; max-width: calc(100% - 20px); }
+#replay-stage .chips span { max-width: min(100%, 220px); padding: 4px 7px; border-radius: 4px; background: var(--zone-ring); color: var(--replay-dim); font: 10px/var(--lead-label) var(--mono); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#replay-stage .chips span::before { content: ''; display: inline-block; width: 6px; height: 6px; margin-right: 6px; border-radius: 50%; background: var(--lane); vertical-align: 1px; }
+#replay-stage .chips b { color: var(--replay-text); font-weight: 500; }
+@container (width < 460px) { #replay-stage .chips { top: 40px; } } /* under the badge: no room beside it */
 #replay-stage .badge::before { content: ''; width: 6px; height: 6px; border-radius: 50%; background: var(--accent); }
 
 /* Not there yet, or not part of it: Notes and the safe zone wait for the film to play. */

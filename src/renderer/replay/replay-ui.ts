@@ -8,11 +8,14 @@ import { peaks, type Lane as AudioLane } from '../viewer/audio'
 import { fullColour, PART_LANES } from '../viewer/parts'
 import type { Size } from '../viewer/project'
 import type { createTransport } from '../viewer/transport'
+import { makePictures, type Pictures } from './pictures'
 import { planReplay, PLAY_AT, replayAt, tapsIn, type ClipShow, type Film, type Plan, type Show, type Spot } from './replay'
+import { wireStage } from './stage'
 
 type Wiring = {
   tr: ReturnType<typeof createTransport>
   size: Size
+  fps: number
   film(): Pick<Film, 'duration' | 'scenes' | 'parts'>
   /** The Audio files as the Timeline has them, a row each. */
   lanes(): AudioLane[]
@@ -23,6 +26,10 @@ type Wiring = {
   /** Brings a panel to the front, by its id. */
   front(id: string): void
   urlOf(file: string): string
+  /** Draws a Scene's own page at a Scene time and gives its canvas. Throws when it cannot. */
+  frame(file: string, t: number): Promise<HTMLCanvasElement>
+  /** When the page the viewer draws has drawn its last. */
+  drawn(): Promise<unknown>
 }
 
 const LANES = ['scenes', ...PART_LANES] as const
@@ -58,9 +65,9 @@ export function wireReplay(o: Wiring) {
   const { tr } = o
   const [main, stage, button, state, track, scroll, playhead] = ['main', 'stage', 'replay', 'replay-state', 'tl-track', 'tl-scroll', 'playhead'].map($)
   const layer = Object.assign(document.createElement('div'), { id: 'replay-stage', hidden: true })
-  layer.innerHTML = `<div class="cover"><span class="eyebrow">Empty Stage</span><button class="key" aria-label="Return: replay the build">return \u21b5</button><p>to replay the build</p></div><span class="badge">${WORDS.build}</span>`
+  layer.innerHTML = `<canvas class="film" aria-hidden="true" hidden></canvas><div class="chips" aria-hidden="true"></div><div class="cover"><span class="eyebrow">Empty Stage</span><p class="wait" role="status"></p><p class="done" aria-hidden="true"></p><button class="key" aria-label="Return: replay the build">return \u21b5</button><p class="offer">to replay the build</p></div><span class="badge">${WORDS.build}</span>`
   stage.append(layer)
-  const [cover, key, badge] = ['.cover', '.key', '.badge'].map((s) => layer.querySelector<HTMLElement>(s)!)
+  const [cover, key, badge, wait, done, offer] = ['.cover', '.key', '.badge', '.wait', '.done', '.offer'].map((s) => layer.querySelector<HTMLElement>(s)!)
   const codeBox = Object.assign(document.createElement('div'), { className: 'replay-code', ariaHidden: 'true', hidden: true })
   const logBox = Object.assign(document.createElement('ol'), { className: 'replay-log', ariaHidden: 'true', hidden: true })
   $('code').append(codeBox)
@@ -68,6 +75,7 @@ export function wireReplay(o: Wiring) {
 
   let run: ReturnType<typeof begin> | null = null
   let running = false // from before begin() draws its first moment
+  let making: Promise<unknown> = Promise.resolve() // a Scene's page may still be drawing a picture after its replay ended
 
   /** Everything of one replay, from the empty window to the end. */
   function begin() {
@@ -90,6 +98,8 @@ export function wireReplay(o: Wiring) {
     let s: number | null = null // seconds since the key, null before it
     let step: Show['step'] | 'empty' = 'empty'
     let show = replayAt(plan, 0)
+    let pictures: Pictures | null = null // null until they are made: no key before that
+    const scenery = wireStage(layer, plan, o.size)
 
     /* The Timeline: its own clips, shown as far as they are built */
     let clips: HTMLElement[] = []
@@ -312,9 +322,11 @@ export function wireReplay(o: Wiring) {
     const css = getComputedStyle(document.documentElement)
     const [accent, ...lanes] = ['--accent', ...LANES.map((lane) => `--crew-${lane}`)].map((name) => css.getPropertyValue(name).trim())
     const colourOf = Object.fromEntries(LANES.map((lane, i) => [lane, lanes[i]]))
+    const ring = css.getPropertyValue('--zone-ring').trim()
     const paint = (g: CanvasRenderingContext2D) => {
       if (s === null || calm || step === 'play') return
       const at = where()
+      if (at.picture && pictures?.scenes[show.scene]) scenery.outline(g, show, at.picture, at.k, colourOf, ring)
       if (at.key && s < 0.8) {
         g.strokeStyle = accent
         g.lineWidth = 1.5
@@ -401,6 +413,9 @@ export function wireReplay(o: Wiring) {
       cover.style.visibility = show.cover ? '' : 'hidden'
       if (step === 'back') playhead.style.left = `${show.time * where().px}px` // the Stage has let go of it
       playhead.style.clipPath = show.line === 1 ? '' : `inset(0 -6px calc((100% - 10px) * ${1 - show.line}) -6px)`
+      const { picture } = where()
+      const sharp = Math.min(2, devicePixelRatio || 1)
+      if (picture && step !== 'play') scenery.paint(show, pictures, Math.round(picture.w * sharp), Math.round(picture.h * sharp))
       paintClips()
       paintTiles()
       paintLog()
@@ -417,6 +432,7 @@ export function wireReplay(o: Wiring) {
           show = replayAt(plan, PLAY_AT)
           setStep('play')
           tr.seek(0)
+          void o.drawn().then(() => over || step !== 'play' || scenery.clear()) // the first Frame's picture stays until the film has drawn it
           tr.play()
           return goalsOf()
         }
@@ -451,13 +467,40 @@ export function wireReplay(o: Wiring) {
       crew.home() // the live ones: they wait
       collect()
       draw()
-      key.focus({ preventScroll: true })
+      if (pictures) key.focus({ preventScroll: true })
+    }
+    // The pictures, then the key. One replay's at a time: a Scene has one canvas
+    const total = new Set(film.scenes.map((x) => x.file)).size
+    const getReady = async () => {
+      if (over) return
+      const wide = (where().picture?.w ?? o.size.w) * Math.min(2, devicePixelRatio || 1)
+      await o.drawn()
+      const made = await makePictures(film, o.size, o.fps, wide, o.frame, (n) => {
+        if (!over) done.textContent = `${n} of ${total} Scenes`
+        return !over
+      })
+      if (over) return made?.free()
+      pictures = made
+      offerKey(true)
+      geo = null // the key has a place now
+      if (!document.activeElement?.closest('[role="menu"], [role="menubar"], dialog')) key.focus({ preventScroll: true })
+    }
+    const offerKey = (on: boolean) => {
+      key.hidden = offer.hidden = !on
+      wait.hidden = done.hidden = on
+      wait.textContent = on ? '' : 'Getting your film ready. Escape leaves.'
+      done.textContent = ''
     }
     for (const el of [layer, codeBox, logBox]) el.hidden = false
     $('agent-status').toggleAttribute('data-replay', true)
     o.front('crew-log')
     if (matchMedia('(width < 1200px)').matches) o.front('code') // one column there: the code moves the most
+    offerKey(false)
     restart()
+    making = making.then(getReady).catch((e) => {
+      console.error('[kapecut] The pictures of a replay could not be made:', e)
+      if (!over) finish(true)
+    })
     for (let i = 0; i < AHEAD; i++) void prepare(i)
     crew.cast(cast)
 
@@ -467,13 +510,18 @@ export function wireReplay(o: Wiring) {
         return step
       },
       press() {
-        if (step !== 'empty') return
+        if (step !== 'empty' || !pictures) return
         s = 0
         setStep('press')
       },
+      /** Whether the Stage hides the film, so it need not draw. */
+      covers: () => step === 'empty' || scenery.covers(show, pictures),
+      ready: () => !!pictures,
       /** Takes everything of it off the window again. */
       clear() {
         over = true
+        scenery.clear()
+        pictures?.free()
         crew.cast(null)
         crew.setPace('live')
         seen.disconnect()
@@ -503,6 +551,8 @@ export function wireReplay(o: Wiring) {
     if (!run) return
     const { clear, before, tabsBack, viewBack } = run
     const time = whole ? before.time : tr.time
+    // A picture still on its way is drawn over the Frame below: once it is done, that Frame again
+    if (!run.ready()) void making.then(() => run || tr.seek(tr.time))
     tr.pause()
     clear()
     run = null
@@ -522,7 +572,7 @@ export function wireReplay(o: Wiring) {
   const can = () => o.ready() && !tr.reloading && o.film().duration > 0
   const refresh = () => ((button as HTMLButtonElement).disabled = !run && !can())
   const start = () => {
-    if (run) return run.restart()
+    if (run) return run.ready() ? run.restart() : undefined
     if (!can()) return
     if (!$('note-pop').hidden) return $('note-pop').querySelector('textarea')!.focus() // a Note half typed is not thrown away
     if ($('marks').classList.contains('adding')) for (const id of ['note', 'pen']) if ($(id).getAttribute('aria-pressed') === 'true') $(id).click()
@@ -558,6 +608,10 @@ export function wireReplay(o: Wiring) {
 
   return {
     running: () => running,
+    /** The Stage shows pictures over the film: its pages need not draw. */
+    covers: () => running && (run?.covers() ?? true),
+    /** When no Scene's page draws for a replay any more. */
+    settled: () => making,
     /** Ends it at once, with the film as it was. */
     stop,
   }

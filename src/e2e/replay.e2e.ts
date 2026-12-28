@@ -110,6 +110,7 @@ async function reach(page: Page, name: string, seconds: number) {
   await page.keyboard.press('r')
   await pass(page, 0.1)
   if (name !== 'empty') {
+    await expect(key(page)).toBeVisible() // the pictures are made first (#79)
     await page.keyboard.press('Enter')
     await pass(page, seconds)
   }
