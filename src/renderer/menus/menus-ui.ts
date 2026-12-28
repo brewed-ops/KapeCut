@@ -2,7 +2,7 @@ import type { MenuEntry, MenuModel, MenuRow } from '../../main/menu'
 import { kapecut } from '../bridge'
 import { $ } from '../dom'
 import { icon } from '../icons'
-import { commandFor, isTyping, menuModel, MENUS, runCommand, runKey, takesKey, watchMenus, type CommandId } from './commands'
+import { commandFor, isTyping, menuModel, MENUS, menusChanged, roleOf, runCommand, runKey, takesKey, watchMenus, type CommandId } from './commands'
 
 const MAC = document.documentElement.dataset.platform === 'darwin'
 type Item = Exclude<MenuEntry, { type: 'separator' }>
@@ -14,9 +14,10 @@ const isItem = (i: MenuEntry): i is Item => !('type' in i)
  */
 export function wireMenus() {
   const bar = $('menus')
-  let model: MenuModel = menuModel(MAC)
   let shown = -1 // which menu is open
   let before: HTMLElement | null = null // what had focus when it opened: a text field keeps its Undo and gets focus back
+  const typing = () => isTyping(shown < 0 ? document.activeElement : before)
+  let model: MenuModel = menuModel(MAC)
   const tops = MENUS.map(({ label }, n) => {
     const holder = Object.assign(document.createElement('div'), { className: 'menu' })
     const button = Object.assign(document.createElement('button'), { textContent: label, tabIndex: n ? -1 : 0 })
@@ -88,7 +89,7 @@ export function wireMenus() {
     menuBox()?.remove()
     tops[shown]?.setAttribute('aria-expanded', 'false')
     shown = n
-    model = menuModel(MAC)
+    model = menuModel(MAC, typing())
     const menu = box(model[n].label, 'drop')
     menu.append(...model[n].items.map((i) => (isItem(i) ? itemEl(i) : document.createElement('hr'))))
     tops[n].after(menu)
@@ -192,6 +193,8 @@ export function wireMenus() {
 
   // The native menu bar. Its accelerators are the page's shortcuts again, for a press the page never saw or left alone.
   kapecut.menu.onRun((id, arg, byKey) => {
+    const role = byKey && isTyping(document.activeElement) ? roleOf(id) : undefined
+    if (role) return void kapecut.menu.edit(role) // the field got the focus a moment ago: the native menu had yet to hear
     if (modal() || (byKey && isTyping(document.activeElement))) return
     if (byKey) runKey(id as CommandId)
     else runCommand(id, arg)
@@ -204,7 +207,8 @@ export function wireMenus() {
       const el = menuBox()?.querySelector<HTMLElement>(`:scope > [data-id="${i.id}"]`)
       if (el) paint(el, i)
     }
-  })
+  }, typing)
+  for (const type of ['focusin', 'focusout']) document.addEventListener(type, menusChanged) // Undo is the text's or the film's
   new MutationObserver((seen) => seen.some((m) => m.target instanceof HTMLDialogElement) && send()).observe(document.body, { subtree: true, attributeFilter: ['open'] })
 }
 

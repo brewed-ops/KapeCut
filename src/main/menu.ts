@@ -15,6 +15,7 @@ export type MenuEntry =
       key?: string
       /** The same key for the native menu: only one held with Ctrl or Cmd. */
       accelerator?: string
+      /** Set while the OS runs it. Undo and Redo have it only while text is typed: else they are the film's (#91). */
       role?: EditRole
       enabled: boolean
       checked?: boolean
@@ -31,13 +32,15 @@ const plain = (label: string) => label.replaceAll('&', '&&') // one & marks a mn
 /**
  * The native menu: the window menus' items, then what only the OS side has (the app menu, close or quit, reload, devtools,
  * the Window menu). Shown on a Mac; elsewhere hidden with the frame, where it still answers accelerators. No page zoom
- * (#52): zoomed, the panels left the picture no room.
+ * (#52): zoomed, the panels left the picture no room. sheet: a Mac's own open or save panel is over the window, and has
+ * undo for the text typed there.
  */
-export function menuTemplate(model: MenuModel, mac: boolean, run: RunFromMenu): MenuItemConstructorOptions[] {
+export function menuTemplate(model: MenuModel, mac: boolean, run: RunFromMenu, sheet = false): MenuItemConstructorOptions[] {
   const clicks = (id: string, arg?: string): MenuItemConstructorOptions['click'] => (_item, _win, e) => run(id, arg, !!e?.triggeredByAccelerator)
   const item = (i: MenuEntry): MenuItemConstructorOptions => {
     if ('type' in i) return { type: 'separator' }
-    if (i.role) return { role: i.role, label: i.label }
+    const role = i.role ?? (sheet ? (['undo', 'redo'] as const).find((r) => r === i.id) : undefined)
+    if (role) return { role, label: i.label }
     return {
       label: plain(i.label),
       enabled: i.enabled,

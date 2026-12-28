@@ -13,7 +13,7 @@ import { readActivity } from './activity-file'
 import { ACTIVITY } from '../renderer/crew/activity'
 import { ownNotesWrite, writeNoteImage, writeNotes } from './notes-files'
 import { ownCopy, ownLanded, ownTemp, ownWrite } from './owned-writes'
-import { copyIn, deleteScene, listFiles, moveScene, readDrop, writeAudio, writePlatforms } from './project-files'
+import { addFixed, copyIn, deleteScene, listFiles, moveScene, openUndoList, readDrop, saveEdit, takeStep, undoNames } from './project-files'
 import { writeSession } from './session-file'
 import { changeStyle, listTemplates, readStyle } from './templates'
 import { handleUpdates } from './updates'
@@ -62,6 +62,7 @@ function useProject(win: BrowserWindow, dir: string) {
   const watched = resolve(dir)
   projectDir = watched
   opens++
+  openUndoList(watched, (names) => win.isDestroyed() || win.webContents.send('project:undo-names', names))
   // Claude checks this file names the folder it works in before any job (ADR 0005). The Project still opens without it.
   writeSession(sessionFile(), watched).catch((e) => console.error('[kapecut] could not write the Session file:', e))
   stopWatch = watchProject(watched, (file) => {
@@ -142,15 +143,20 @@ async function checks() {
   return found
 }
 
-// No path from the page: notes.json, notes/note-<n>.png, project.json's audio, platforms and Scene lists in the open Project, and its file list.
+// No path from the page: notes.json, notes/note-<n>.png, project.json's audio, platforms and Scene lists (and their undo) in the open Project, and its file list.
 function handleProjectFiles() {
   const dir = () => projectDir ?? Promise.reject(new Error('No Project open'))
   handle('notes:write', async (_e, json: unknown) => writeNotes(await dir(), json))
   handle('notes:image', async (_e, n: unknown, png: unknown) => writeNoteImage(await dir(), n, png))
   handle('files:list', async () => listFiles(await dir()))
   handle('activity:read', (_e, from: unknown) => (projectDir ? readActivity(projectDir, from) : { lines: [], next: 0 }))
-  handle('project:audio', async (_e, list: unknown) => writeAudio(await dir(), list))
-  handle('project:platforms', async (_e, list: unknown) => writePlatforms(await dir(), list))
+  handle('project:edit', async (_e, edit: unknown) => saveEdit(await dir(), edit))
+  handle('project:undo-names', () => (projectDir ? undoNames(projectDir) : {}))
+  handle('project:take-step', async (_e, way: unknown) => {
+    if (way !== 'undo' && way !== 'redo') throw new Error('Only undo or redo')
+    if (exporting()) throw new Error(`${way === 'undo' ? 'Undo' : 'Redo'} once the Export is done`)
+    return takeStep(await dir(), way)
+  })
   // Not while an Export writes its file. The page turns the trash off for the whole Export, from the click on.
   handle('project:delete-scene', async (_e, index: unknown, file: unknown) => {
     if (exporting()) throw new Error('Delete Scenes once the Export is done')
@@ -168,7 +174,11 @@ function handleTemplates() {
   handle('templates:use', async (_e, id: unknown, sure: unknown) => {
     if (!projectDir) throw new Error('No Project open')
     if (exporting()) throw new Error('Change the Style once the Export is done')
-    return changeStyle(TEMPLATES, id, projectDir, (p) => shell.trashItem(p), sure === true)
+    const dir = projectDir
+    const done = await changeStyle(TEMPLATES, id, dir, (p) => shell.trashItem(p), sure === true)
+    // Not over a folder still in Set-up: no edit was made there yet.
+    if (done === 'done' && existsSync(join(dir, 'project.json'))) addFixed(dir, 'Change Style', 'To go back, pick the Style you had in the Templates tab, or take it out of the trash')
+    return done
   })
   handle('project:style', () => projectDir && readStyle(projectDir))
 }
@@ -279,13 +289,19 @@ app.whenReady().then(() => {
   })
   paintGround() // Glass blurs from the first frame
   // The page's menus as the native menu (#67), again on every change; until the page is up, only what main has itself.
-  const setMenu = (model: MenuModel) =>
+  let shown: MenuModel = []
+  let sheet = false // a Mac's open or save panel is over the window: Undo is for the text typed there
+  const setMenu = (model: MenuModel) => {
+    shown = model
     Menu.setApplicationMenu(
       Menu.buildFromTemplate(
-        menuTemplate(model, process.platform === 'darwin', (id, arg, byKey) => !win.isDestroyed() && win.webContents.send('menu:run', id, arg, byKey)),
+        menuTemplate(model, process.platform === 'darwin', (id, arg, byKey) => !win.isDestroyed() && win.webContents.send('menu:run', id, arg, byKey), sheet),
       ),
     )
+  }
   setMenu([])
+  win.on('sheet-begin', () => ((sheet = true), setMenu(shown)))
+  win.on('sheet-end', () => ((sheet = false), setMenu(shown)))
   handle('menu:set', (_e, model: MenuModel) => setMenu(model))
   handle('menu:edit', (_e, role: EditRole) => {
     if (EDIT_ROLES.includes(role)) win.webContents[role]()

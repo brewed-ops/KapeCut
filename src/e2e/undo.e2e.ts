@@ -1,0 +1,247 @@
+import { expect, test, type ElectronApplication, type Page } from '@playwright/test'
+import { answerSave, launch } from './launch'
+import { item, native, open, pick } from './menu'
+import { wav } from './wav'
+import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+
+// Undo and redo of the film's edits (#91): one list in main, taken by Mod+Z, the window's Edit menu and the native one.
+
+// Each 0.5 s. While an Export runs, its page of c.html holds its Frame at 0.2 s until openGate().
+const scene = `<canvas id="c"></canvas><script>
+  const k = Number(new URLSearchParams(location.search).get('scale') ?? 1)
+  Object.assign(document.getElementById('c'), { width: 2 * Math.round(54 * k), height: 2 * Math.round(96 * k) })
+  window.TOTAL = 0.5
+  let open; const gate = new Promise((r) => (open = r)); window.openGate = () => open()
+  const exporting = () => parent.document.getElementById('export-label').textContent === 'Cancel'
+  window.renderAt = async (t) => { if (location.pathname.endsWith('c.html') && t === 0.2 && exporting()) { window.held = true; await gate } }
+</script>`
+const START = { name: 'Undo', size: { w: 108, h: 192 }, fps: 30, scenes: ['a.html', 'b.html', 'c.html'], audio: [{ file: 'tone.wav', start: 0 }], mine: { kept: true } }
+function project() {
+  const dir = mkdtempSync(join(tmpdir(), 'kapecut-undo-'))
+  writeFileSync(join(dir, 'project.json'), JSON.stringify(START))
+  for (const s of START.scenes) writeFileSync(join(dir, s), scene)
+  for (const s of ['tone.wav', 'click.wav']) writeFileSync(join(dir, s), wav(0.4))
+  return dir
+}
+const read = (dir: string) => JSON.parse(readFileSync(join(dir, 'project.json'), 'utf8'))
+const save = (dir: string, json: unknown) => writeFileSync(join(dir, 'project.json'), JSON.stringify(json))
+const lane = (page: Page, i = 0) => page.locator('#lanes .lane').nth(i)
+const undo = (page: Page) => page.keyboard.press('ControlOrMeta+z')
+const redo = (page: Page) => page.keyboard.press('Shift+ControlOrMeta+z')
+/** What the first two items of Edit say, in the window and in the native menu bar. */
+const says = async (app: ElectronApplication, page: Page, ...labels: string[]) => {
+  await expect.poll(async () => (await native(app, 'Edit')).slice(0, 2).map((i) => i.label)).toEqual(labels)
+  const box = await open(page, 'Edit')
+  await expect(box.locator(':scope > [role^="menuitem"] > .label').nth(0)).toHaveText(labels[0])
+  await expect(box.locator(':scope > [role^="menuitem"] > .label').nth(1)).toHaveText(labels[1])
+  await page.keyboard.press('Escape')
+}
+const drag = async (page: Page, by: number) => {
+  const box = (await lane(page).boundingBox())!
+  const [x, y] = [box.x + 20, box.y + box.height / 2]
+  await page.mouse.move(x, y)
+  await page.mouse.down()
+  await page.mouse.move(x + by, y, { steps: 6 })
+}
+
+test('every edit is one step with its name: undo gives the file back, redo makes it again', async () => {
+  const dir = project()
+  const { app, page } = await launch({ project: dir })
+  try {
+    await says(app, page, 'Undo', 'Redo')
+    const states = [read(dir)]
+    const made = async (name: string) => {
+      await expect.poll(() => read(dir)).not.toEqual(states.at(-1))
+      await says(app, page, `Undo ${name}`, 'Redo')
+      states.push(read(dir))
+    }
+    await drag(page, 60)
+    await page.mouse.up()
+    await made('Move sound')
+    // A held arrow key: the first press, then its repeats.
+    await lane(page).focus()
+    const start = () => read(dir).audio[0].start
+    const from = start()
+    for (let i = 0; i < 5; i++) await page.keyboard.down('ArrowRight')
+    await page.keyboard.up('ArrowRight')
+    await expect.poll(start).toBeCloseTo(from + 5 / 30, 5)
+    await made('Move sound')
+    await pick(page, 'Sound', 'Add audio at the playhead', 'click.wav')
+    await made('Add sound')
+    await expect(lane(page, 1)).toBeVisible()
+    await lane(page).focus()
+    await page.keyboard.press('Delete')
+    await made('Remove sound')
+    await pick(page, 'Scene', 'Move Scene later')
+    await made('Move Scene')
+    await pick(page, 'Scene', 'Post to', 'TikTok')
+    await made('Change platforms')
+
+    for (const s of states.slice(0, -1).reverse()) {
+      await undo(page)
+      await expect.poll(() => read(dir)).toEqual(s)
+    }
+    await expect(page.locator('#scene-list li').first()).toHaveAttribute('data-file', 'a.html') // the page shows it too
+    await expect(lane(page)).toHaveAttribute('aria-valuenow', '0')
+    await expect(page.locator('#toast-text')).toHaveText('Undid Move sound')
+    await says(app, page, 'Undo', 'Redo Move sound')
+    for (const s of states.slice(1)) {
+      await redo(page)
+      await expect.poll(() => read(dir)).toEqual(s)
+    }
+    // Two quick ones, by key and then by menu.
+    await undo(page)
+    await undo(page)
+    await expect.poll(() => read(dir)).toEqual(states.at(-3))
+    await pick(page, 'Edit', 'Undo Remove sound')
+    await expect.poll(() => read(dir)).toEqual(states.at(-4))
+    await pick(page, 'Edit', 'Redo Remove sound')
+    await expect.poll(() => read(dir)).toEqual(states.at(-3))
+  } finally {
+    await app.close()
+  }
+})
+
+test('while text is typed the keys and both menus undo the typing, not the film', async () => {
+  const dir = project()
+  const { app, page } = await launch({ project: dir })
+  try {
+    await pick(page, 'Scene', 'Post to', 'TikTok')
+    await says(app, page, 'Undo Change platforms', 'Redo')
+    const edited = read(dir)
+    await page.keyboard.press('n')
+    await page.locator('#marks').click()
+    const text = page.locator('#note-pop textarea')
+    await text.pressSequentially('Bigger')
+    await expect.poll(async () => (await native(app, 'Edit')).slice(0, 2)).toMatchObject([{ label: 'Undo', role: 'undo' }, { label: 'Redo', role: 'redo' }])
+    await undo(page)
+    await expect(text).not.toHaveValue('Bigger')
+    await redo(page)
+    await expect(text).toHaveValue('Bigger')
+    await pick(page, 'Edit', 'Undo')
+    await expect(text).not.toHaveValue('Bigger')
+    // The native menu had not heard of the field yet: its item was still the film's.
+    await pick(page, 'Edit', 'Redo')
+    await expect(text).toHaveValue('Bigger')
+    await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].webContents.send('menu:run', 'undo', undefined, true))
+    await expect(text).not.toHaveValue('Bigger')
+    for (let i = 0; i < 4; i++) await undo(page) // nothing typed is left
+    expect(read(dir)).toEqual(edited)
+    await page.locator('#note-cancel').click()
+    await says(app, page, 'Undo Change platforms', 'Redo')
+    await undo(page)
+    await expect.poll(() => read(dir)).toEqual(START)
+  } finally {
+    await app.close()
+  }
+})
+
+test("what the Agent changed since is left alone and said; its other changes stay; an undo waits for a drag's end", async () => {
+  const dir = project()
+  const { app, page } = await launch({ project: dir })
+  const status = page.locator('#files-status')
+  try {
+    await pick(page, 'Scene', 'Post to', 'TikTok')
+    await says(app, page, 'Undo Change platforms', 'Redo')
+    await lane(page).focus()
+    await page.keyboard.press('ArrowRight')
+    await says(app, page, 'Undo Move sound', 'Redo')
+
+    await drag(page, 60)
+    await undo(page)
+    await expect(status).toHaveText('Let go of what you are dragging, then undo')
+    await page.mouse.move(0, 0)
+    await page.mouse.up() // far left: the start of the film
+    await expect.poll(() => read(dir).audio[0].start).toBe(0)
+    await undo(page)
+    await expect.poll(() => read(dir).audio[0].start).toBeCloseTo(1 / 30, 5)
+    await expect(status).toHaveText('')
+
+    // Undone right after a save the page has not read: main takes the file as it is.
+    const agent = { ...read(dir), name: 'By the Agent', scenes: ['b.html', 'a.html', 'c.html'], audio: [{ file: 'tone.wav', start: 1 }, { file: 'click.wav', start: 0.2 }] }
+    save(dir, agent)
+    await undo(page)
+    await expect(status).toContainText('Undo Move sound changed nothing: your Agent')
+    expect(read(dir)).toEqual(agent)
+    await says(app, page, 'Undo Change platforms', 'Redo Move sound') // the drag, undone before
+    await undo(page)
+    const { platforms: _, ...rest } = agent
+    await expect.poll(() => read(dir)).toEqual(rest)
+    await expect(page.locator('#lanes .lane')).toHaveCount(2)
+    await expect(page).toHaveTitle('By the Agent - KapeCut')
+  } finally {
+    await app.close()
+  }
+})
+
+test('the list outlives the page reloading itself, says what cannot be undone, and ends with the Project', async () => {
+  const dir = project()
+  const { app, page } = await launch({ project: dir })
+  try {
+    await lane(page).focus()
+    await page.keyboard.press('ArrowRight')
+    await says(app, page, 'Undo Move sound', 'Redo')
+    await page.evaluate(() => ((window as any).before = true))
+    save(dir, { ...read(dir), size: { w: 216, h: 384 } }) // a new Design size reloads the page
+    await expect.poll(() => page.evaluate(() => (window as any).before ?? 'new').catch(() => null)).toBe('new')
+    await expect(page.locator('#export')).toBeEnabled({ timeout: 15_000 })
+    await says(app, page, 'Undo Move sound', 'Redo')
+    save(dir, { ...read(dir), size: START.size })
+    await expect(page.locator('#spec')).toContainText('108 x 192')
+    await expect(page.locator('#export')).toBeEnabled({ timeout: 15_000 })
+
+    await pick(page, 'Scene', 'Delete Scene...')
+    await app.evaluate(({ shell }) => void (shell.trashItem = async () => {})) // the page stays out of the real trash
+    await page.locator('#delete-scene-ok').click()
+    await says(app, page, 'Cannot undo Delete Scene', 'Redo')
+    await undo(page)
+    await expect(page.locator('#files-status')).toContainText('Delete Scene cannot be undone. Its page is in the trash')
+    expect(read(dir).scenes).toEqual(['b.html', 'c.html'])
+    await says(app, page, 'Undo Move sound', 'Redo')
+    await undo(page)
+    await expect.poll(() => read(dir)).toEqual({ ...START, scenes: ['b.html', 'c.html'] })
+
+    await says(app, page, 'Undo', 'Redo Move sound')
+    await app.evaluate(({ dialog }, dir) => {
+      dialog.showOpenDialog = (async () => ({ canceled: false, filePaths: [dir] })) as typeof dialog.showOpenDialog
+    }, dir)
+    await pick(page, 'File', 'Open folder...') // the same one, opened again
+    await expect.poll(async () => (await native(app, 'Edit')).slice(0, 2).map((i) => i.label)).toEqual(['Undo', 'Redo'])
+    await expect(page.locator('#export')).toBeEnabled({ timeout: 15_000 })
+    await redo(page)
+    await undo(page)
+    expect(read(dir)).toEqual({ ...START, scenes: ['b.html', 'c.html'] })
+  } finally {
+    await app.close()
+  }
+})
+
+test('not while an Export runs, and it says why', async () => {
+  const dir = project()
+  const out = join(mkdtempSync(join(tmpdir(), 'kapecut-undo-out-')), 'out.mp4')
+  const { app, page } = await launch({ project: dir, onLaunch: answerSave(out) })
+  try {
+    await pick(page, 'Scene', 'Post to', 'TikTok')
+    await says(app, page, 'Undo Change platforms', 'Redo')
+    const edited = read(dir)
+    await page.locator('#export').click()
+    const held = () => page.evaluate(() => [...document.querySelectorAll('iframe')].some((f) => (f.contentWindow as any)?.held))
+    await expect.poll(held, { timeout: 15_000 }).toBe(true)
+    await says(app, page, 'Undo (once the Export is done)', 'Redo (once the Export is done)')
+    await open(page, 'Edit')
+    await expect(item(page, 'Undo (once the Export is done)')).toHaveAttribute('aria-disabled', 'true')
+    await page.keyboard.press('Escape')
+    await undo(page)
+    await expect(page.locator('#files-status')).toHaveText('Undo once the Export is done')
+    expect(read(dir)).toEqual(edited)
+    await page.evaluate(() => document.querySelectorAll('iframe').forEach((f) => (f.contentWindow as any)?.openGate?.()))
+    await expect(page.locator('#export-status')).toHaveText(/^Exported /, { timeout: 60_000 })
+    await says(app, page, 'Undo Change platforms', 'Redo')
+    await undo(page)
+    await expect.poll(() => read(dir)).toEqual(START)
+  } finally {
+    await app.close()
+  }
+})

@@ -1,6 +1,6 @@
 # 0004 The app writes only project.json's `audio` list (and moves and deletes Scenes); drops copy files in
 
-**project.json stays Claude's file, with four exceptions.** The Timeline adds, moves and removes Audio files, and those edits are `audio` in project.json. The page sends main the whole new list, never the file. Main reads project.json as it is on disk, refuses to write over one that is broken now, sets `audio`, runs the merged file through `parseProject`, checks every Audio file stays inside the Project after following links (`staysUnder`), and writes it with a temp file and rename (`writeOwned`, as for notes.json). Every other key stays as Claude wrote it; the file is re-indented. Writes run one after another, so the last edit wins.
+**project.json stays Claude's file, with four exceptions.** The Timeline adds, moves and removes Audio files, and those edits are `audio` in project.json. The page sends main the list as it had it and as it wants it, never the file. Main reads project.json as it is on disk, refuses to write over one that is broken now, writes only what differs between the two (so a save the page has not read yet is kept, and the edit is refused when that save changed the very same value), runs the merged file through `parseProject`, checks every Audio file stays inside the Project after following links (`staysUnder`), and writes it with a temp file and rename (`writeOwned`, as for notes.json). Every other key stays as Claude wrote it; the file is re-indented. Writes run one after another.
 
 **A second exception: deleting a Scene (#17).** The page sends main a Scene's index and file name, never a path. Main
 checks project.json still lists that file at that index, refuses the last Scene of a Project (and a delete while an
@@ -19,6 +19,16 @@ meanwhile is never shuffled by a stale page, while an edit that moved neither is
 `scenes` is written the same way as `audio`. No Note is written: a Note finds its Scene by file name (ADR 0003).
 
 **A fourth exception: where the video will be posted (#88).** `platforms`, written the same way as `audio` (ADR 0012).
+
+**Every edit can be undone (#91).** Main keeps one list of steps for the open Project (`src/main/undo-list.ts`), beside
+the writes, so it outlives a page reload, runs in step with writes still on their way and ends when a Project opens. A
+step holds what the edit changed on disk, from what to what (`src/main/changes.ts`), never the file. Undo reads the file
+as it is now and puts back each value that is still as the edit left it; one changed since stays, and the app says so.
+An entry of a list has no id: it is found by its file, then its values, then its place. Entries of the same file that
+were added or removed together (a split) go back all or not at all. A Scene moved to the trash and a changed Style cannot
+be undone: Undo says so once, then goes on to the edit before it. Notes are not in the list.
+A new kind of edit goes through `saveEdit` with a name and is then in the list; its key joins `EDITABLE` there and the
+page's `Editable` (`src/renderer/bridge.ts`).
 
 **Only external writes reload.** As with notes.json, main drops a watcher event when project.json holds exactly what the app last wrote. If the file had changed since the app's own last write (Claude edited it, or this is the first write of the session), the write still merges into Claude's version and main tells the page to read the file again, so Claude's change is not lost on screen. Shortcut, as in ADR 0003: a Claude write landing between main's read and its rename is overwritten.
 
