@@ -1,6 +1,6 @@
 import type { FilmPart } from '../viewer/parts'
 import type { Size } from '../viewer/project'
-import { frameCount } from '../viewer/project-time'
+import { frameAt, frameCount } from '../viewer/project-time'
 import { hasPiece } from './replay'
 
 /** Where a piece is cut from, in that picture's own pixels. */
@@ -21,7 +21,7 @@ const WAIT = 10_000 // ms for one Frame; a Scene that takes longer plays without
 /** The Scene times of one Scene's pictures: `whole` with as many of its pieces in place as ever are, the later the better, and one for each piece, which is `whole` if it is on then. */
 export function pictureTimes({ start, end }: { start: number; end: number }, own: readonly FilmPart[], fps: number) {
   const last = Math.max(0, frameCount(end - start, fps) - 1)
-  const rest = (from: number, to: number) => Math.min(last, Math.max(0, Math.floor((from + (to - from) * REST) * fps + 1e-6))) / fps
+  const rest = (from: number, to: number) => Math.min(last, frameAt(from + (to - from) * REST, fps)) / fps
   const pieces = own.filter(hasPiece)
   const cuts = [...new Set(pieces.flatMap((p) => [p.from, p.to]))].sort((a, b) => a - b)
   const spans = cuts.slice(1).map((to, i) => ({ from: cuts[i], to, on: pieces.filter((p) => p.from <= cuts[i] && p.to >= to).length }))

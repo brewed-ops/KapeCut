@@ -37,6 +37,7 @@ const LINE = 17 // px, the height of a .ln in code.css
 const CODE_LEFT = 44 // px, where its text starts
 const LOG_ROWS = 14
 const AHEAD = 4 // Scenes whose code is made ready before they come
+const FIRST = 40 // and before the key: with more, each is there too short to notice
 const CUT = 200 // characters of a line: more never fits the panel
 const DEEP = 300_000 // characters: colouring reads a file from its start, so code further in stays plain
 const PEAKS_PER_SECOND = 20
@@ -207,9 +208,11 @@ export function wireReplay(o: Wiring) {
     const paintLog = () => {
       const n = step === 'empty' ? 0 : show.log
       if (n === logged) return
+      if (n < logged) logBox.replaceChildren()
+      const from = Math.max(0, n - LOG_ROWS, logged < n ? logged : 0)
       logged = n
-      logBox.replaceChildren(
-        ...plan.lines.slice(Math.max(0, n - LOG_ROWS), n).map(({ member, did }) => {
+      logBox.append(
+        ...plan.lines.slice(from, n).map(({ member, did }) => {
           const row = document.createElement('li')
           const [dot, who, what] = ['i', 'b', 'span'].map((tag) => row.appendChild(document.createElement(tag)))
           dot.style.background = `var(--crew-${member})`
@@ -217,6 +220,7 @@ export function wireReplay(o: Wiring) {
           return row
         }),
       )
+      while (logBox.children.length > LOG_ROWS) logBox.firstElementChild!.remove()
     }
 
     const typed = new Map<number, Typed | null>() // null while its file is read
@@ -479,6 +483,7 @@ export function wireReplay(o: Wiring) {
         if (!over) done.textContent = `${n} of ${total} Scenes`
         return !over
       })
+      for (let i = 0; i < Math.min(FIRST, film.scenes.length) && !over; i++) await prepare(i)
       if (over) return made?.free()
       pictures = made
       offerKey(true)
@@ -501,7 +506,6 @@ export function wireReplay(o: Wiring) {
       console.error('[kapecut] The pictures of a replay could not be made:', e)
       if (!over) finish(true)
     })
-    for (let i = 0; i < AHEAD; i++) void prepare(i)
     crew.cast(cast)
 
     return {

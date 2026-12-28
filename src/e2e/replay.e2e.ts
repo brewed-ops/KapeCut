@@ -314,13 +314,14 @@ test('a film without Parts: scenes, code and sound build it', async () => {
   )
 })
 
-test('with reduced motion nothing flies: clips fade in whole, the Stage stays covered until the film is there', async () => {
+test('with reduced motion nothing flies: clips fade in whole, and the Stage opens (#79)', async () => {
   await withFilm(async ({ page }) => {
     await page.emulateMedia({ reducedMotion: 'reduce' })
     await reach(page, 'build', 3)
     expect(await out(page)).toEqual([])
     expect((await clips(page)).filter((c) => c.includes('growing'))).toEqual([])
-    await expect(page.locator('#replay-stage .cover')).toHaveCSS('opacity', '1')
+    await expect(page.locator('#replay-stage .cover')).toBeHidden()
+    await expect(page.locator('#replay-stage .film')).toBeVisible()
     await expect(page.locator('#replay-stage .badge')).toHaveText('Replay, crew building')
     await pass(page, 5)
     expect(await step(page)).toBe('play')
