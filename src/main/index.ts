@@ -13,7 +13,7 @@ import { ownNotesWrite, writeNoteImage, writeNotes } from './notes-files'
 import { ownCopy, ownLanded, ownTemp, ownWrite } from './owned-writes'
 import { copyIn, deleteScene, listFiles, moveScene, readDrop, writeAudio, writePlatforms } from './project-files'
 import { writeSession } from './session-file'
-import { copyTemplate, listTemplates, readStyle } from './templates'
+import { changeStyle, listTemplates, readStyle } from './templates'
 import { handleUpdates } from './updates'
 import { blurs, ground, readSettings, withIdleMinutes, withLiveCursors, withTheme, writeSettings, type Settings } from './settings'
 import { runInstall } from './terminal'
@@ -160,9 +160,10 @@ function handleProjectFiles() {
 // The style screen (ADR 0011). The page names a Template by its folder on the list, never by a path.
 function handleTemplates() {
   handle('templates:list', () => listTemplates(TEMPLATES, (line) => console.error(`[kapecut] ${line}`)))
-  handle('templates:use', async (_e, id: unknown) => {
+  handle('templates:use', async (_e, id: unknown, sure: unknown) => {
     if (!projectDir) throw new Error('No Project open')
-    await copyTemplate(TEMPLATES, id, projectDir)
+    if (exporting()) throw new Error('Change the Style once the Export is done')
+    return changeStyle(TEMPLATES, id, projectDir, (p) => shell.trashItem(p), sure === true)
   })
   handle('project:style', () => projectDir && readStyle(projectDir))
 }

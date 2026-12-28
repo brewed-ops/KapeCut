@@ -122,7 +122,7 @@
       <!-- Library (files/files-ui.ts, library/library.css) over the Scenes (scenes/scenes-ui.ts, scenes/scenes.css). -->
       <div class="side window">
         <!-- Files dropped anywhere on the window are copied into the Project and listed here; audio drags onto the Timeline. -->
-        <section class="files" id="files" hidden>
+        <section class="files" id="files" data-tab="Library" data-place="library" hidden>
           <div class="titlebar">
             <span class="title">Library</span>
             <button id="files-add" class="filter" aria-label="Add files to the Project" title="Add files (or drop them on the window)"><svg data-icon="add"></svg></button>
@@ -132,6 +132,8 @@
           <p id="files-empty" hidden>Drop any file on the window to copy it into the Project. Drag audio onto the Timeline.</p>
           <ul id="file-list" aria-label="Library"></ul>
         </section>
+        <!-- The Templates tab (#83): style/templates-tab.ts fills it, style/templates-tab.css -->
+        <section id="templates" aria-label="Templates" data-tab="Templates" data-place="library" hidden><div class="titlebar"><span class="title">Templates</span></div></section>
         <section class="scenes">
           <div class="titlebar"><span class="title">Scenes</span></div>
           <p class="waiting" id="scenes-waiting" hidden>Your Agent writes the Scenes here once you connect it.</p>
@@ -263,6 +265,14 @@
       <p class="detail">Its page moves to the trash.</p>
       <p id="delete-scene-status" role="status"></p>
       <div class="row"><button id="delete-scene-cancel">Cancel</button><button class="primary" id="delete-scene-ok"><svg data-icon="delete"></svg>Delete</button></div>
+    </dialog>
+    <!-- The question before a Style whose files were edited is replaced (#83). style/use-template.ts -->
+    <dialog class="confirm" id="replace-style" aria-labelledby="replace-style-title" closedby="any">
+      <h2 class="eyebrow" id="replace-style-title">Change the Style</h2>
+      <p id="replace-style-text"></p>
+      <p class="detail">Its files were edited, or KapeCut cannot tell. The style folder moves to the trash, edits and all.</p>
+      <p id="replace-style-status" role="status"></p>
+      <div class="row"><button id="replace-style-cancel">Cancel</button><button class="primary" id="replace-style-ok">Replace</button></div>
     </dialog>
     <!-- The warning before a Project leaves Recent Projects (#18): File > Remove from Recent Projects opens it. main.ts -->
     <dialog class="confirm" id="remove-recent" aria-labelledby="remove-recent-title" closedby="any">

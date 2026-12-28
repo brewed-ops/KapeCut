@@ -31,8 +31,10 @@ export type Bridge = {
   /** The style screen (ADR 0011). Main logs each Template it skips. */
   templates: {
     list(): Promise<ListedTemplate[]>
-    /** Copies a Template into the open Project as its Style. Throws when the Project has anything called style. */
-    use(id: string): Promise<void>
+    /** Makes a Template the open Project's Style; the one it has goes to the OS trash. 'edited': that one was changed by
+     *  hand, so nothing happened, ask the user and call again with sure. Throws when a style folder is there that is no
+     *  Style, or during an Export. */
+    use(id: string, sure: boolean): Promise<'done' | 'edited'>
     /** The open Project's Style as it is on disk now, null without one. */
     style(): Promise<Style | null>
   }

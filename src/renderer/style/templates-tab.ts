@@ -1,0 +1,115 @@
+import { kapecut } from '../bridge'
+import { $, errorText, toast } from '../dom'
+import { icon } from '../icons'
+import { menusChanged, provide } from '../menus/commands'
+import type { ListedTemplate, Style } from './template'
+import { useTemplate } from './use-template'
+import { createWall, wallHtml } from './wall'
+
+const PAGE = `
+  <p id="templates-now"></p>
+  <div class="tpl-scroll" id="templates-scroll">${wallHtml('templates')}</div>
+  <div class="tpl-foot">
+    <div id="templates-details"><b id="templates-name"></b><p id="templates-line"></p><p class="about" id="templates-good"></p><p class="about" id="templates-bring"></p></div>
+    <p id="templates-status" role="status"></p>
+    <button class="primary" id="templates-use"></button>
+    <button class="primary" id="templates-prompt" title="Copies a prompt for your Agent to redraw the Scenes in this Style">${icon('copy')}Restyle prompt</button>
+  </div>`
+
+type Options = {
+  /** The film's Scenes, none in the Set-up state. */
+  scenes(): string[]
+  copyPrompt(style: Style): unknown
+  /** Another Style is in the Project: its files are new on disk. */
+  changed(style: Style | null): unknown
+}
+
+/**
+ * The Templates tab beside the Library (#83): the style screen's wall in a narrow column, with the Project's Style marked.
+ * Using another one changes the Style only. KapeCut never redraws a Scene: the Restyle prompt has the user's Agent do it.
+ */
+export function wireTemplatesTab(o: Options) {
+  const panel = $('templates')
+  panel.insertAdjacentHTML('beforeend', PAGE)
+  const [use, prompt, status] = [$('templates-use') as HTMLButtonElement, $('templates-prompt'), $('templates-status')]
+  const front = () => !panel.hidden && !panel.classList.contains('behind')
+  let all: ListedTemplate[] | undefined // read when the tab first comes forward
+  let style: Style | null = null
+  let copying = false
+  // By name: the copy keeps its card. A Style made by hand, or from a Template that is gone, is on no tile.
+  const current = () => (style?.name ? all?.find((t) => t.name === style!.name) : undefined)
+
+  const foot = () => {
+    const t = wall.picked()
+    const now = !!t && t === current()
+    $('templates-details').hidden = !t
+    if (t) for (const [id, text] of Object.entries({ name: t.name, line: t.line, good: `Good for: ${t.goodFor}`, bring: `You bring: ${t.bring}` })) $(`templates-${id}`).textContent = text
+    use.hidden = !t || now
+    use.disabled = copying
+    use.textContent = style ? 'Change to this Style' : 'Use this Style'
+    prompt.hidden = !now || !o.scenes().length
+  }
+  const wall = createWall('templates', {
+    scroller: $('templates-scroll'),
+    showing: front,
+    none: 'No Templates were found.',
+    chose: () => ((status.textContent = ''), foot()),
+    use: () => change(),
+  })
+  let reads = 0 // the last read wins
+  const refresh = async () => {
+    const me = ++reads
+    const read = await kapecut.templates.style().catch(() => null)
+    if (me !== reads) return
+    style = read
+    $('templates-now').textContent = style ? `Style: ${style.name ?? 'in the style folder'}` : 'No Style yet'
+    wall.current(current())
+    foot()
+    menusChanged()
+  }
+  const change = async () => {
+    const t = wall.picked()
+    if (!t || copying || t === current()) return
+    use.disabled = copying = true
+    status.textContent = ''
+    try {
+      if (!(await useTemplate(t))) return
+      await refresh()
+      await o.changed(style)
+      if (o.scenes().length) status.textContent = 'Your Scenes are still in the old look and may not draw. Paste this into your Agent:'
+      else toast(`${t.name} is the Style of this Project`)
+    } catch (e) {
+      status.textContent = errorText(e)
+    } finally {
+      copying = false
+      foot()
+    }
+  }
+  const copy = async () => {
+    await refresh() // as it is on disk now
+    if (style) await o.copyPrompt(style)
+  }
+
+  use.addEventListener('click', change)
+  prompt.addEventListener('click', copy)
+  panel.addEventListener('keydown', (e) => void wall.key(e)) // handled here, so the arrows and Space do not reach the transport
+  provide({ 'restyle-prompt': { run: copy, enabled: () => !!style && o.scenes().length > 0 } })
+  kapecut.onFileSaved((file) => /^style(\/|$)/.test(file) && void refresh())
+
+  // tabs.ts brings the panel forward and back by its class: the clips play only while it is seen.
+  const seen = async () => {
+    if (front() && !all) {
+      all = []
+      all = await kapecut.templates.list().catch((e) => (console.error('[kapecut] The Templates could not be read:', e), []))
+      await refresh()
+      wall.fill(all, current())
+      wall.current(current())
+    } else if (front()) void refresh()
+    wall.direct()
+  }
+  let was = false
+  new MutationObserver(() => front() !== was && ((was = !was), void seen())).observe(panel, { attributeFilter: ['class', 'hidden'] })
+  panel.hidden = false
+  void refresh()
+  return { refresh }
+}

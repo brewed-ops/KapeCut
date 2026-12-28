@@ -1,8 +1,8 @@
 import { constants } from 'node:fs'
 import { copyFile, lstat, mkdir, readdir, readFile, rm, stat } from 'node:fs/promises'
-import { dirname, join } from 'node:path'
+import { basename, dirname, join, relative, sep } from 'node:path'
 import { cardName, readTemplate, type ListedTemplate, type Style, type Template } from '../renderer/style/template'
-import { forgetCopied, markCopied, moveInto } from './owned-writes'
+import { forgetCopied, markCopied, move, moveInto } from './owned-writes'
 
 /** Where a Project keeps its Style (ADR 0011). */
 const STYLE = 'style'
@@ -61,19 +61,11 @@ export async function listTemplates(root: string, say: (line: string) => void): 
   return read.filter((t) => typeof t !== 'string').sort((a, b) => a.name.localeCompare(b.name) || a.id.localeCompare(b.id))
 }
 
-/**
- * Copies the Template folder `id` of root into the Project as its Style. A Project that has anything by that name keeps it:
- * the copy is refused. It is made beside its place and renamed in, so no Agent ever reads half a Style.
- */
-export async function copyTemplate(root: string, id: unknown, project: string): Promise<void> {
+/** Copies the Template folder `id` of root whole into a new hidden folder of the Project, and returns its path. */
+async function stage(root: string, id: unknown, project: string) {
   if (typeof id !== 'string' || !(await folders(root)).includes(id)) throw new Error('That Template is not there any more')
   const from = join(root, id)
   const { files } = await open(from).catch((e) => Promise.reject(new Error(`The Template cannot be used: ${errorText(e)}`)))
-  const to = join(project, STYLE)
-  const free = async () => {
-    if (await lstat(to).catch(() => null)) throw new Error(`This Project already has something called ${STYLE}. Rename or move it, then pick again`)
-  }
-  await free()
   const tmp = join(project, `.kapecut-style-${process.pid}-${Date.now()}`) // main's watcher knows the name (index.ts)
   await mkdir(tmp)
   try {
@@ -81,14 +73,114 @@ export async function copyTemplate(root: string, id: unknown, project: string): 
       await mkdir(dirname(join(tmp, file)), { recursive: true })
       await copyFile(join(from, file), join(tmp, file), constants.COPYFILE_EXCL)
     }
+  } catch (e) {
+    await drop(tmp)
+    throw e
+  }
+  return tmp
+}
+const drop = (tmp: string) => rm(tmp, { recursive: true, force: true }).catch(() => {})
+const there = async (path: string) => !!(await lstat(path).catch(() => null))
+
+/**
+ * Copies the Template folder `id` of root into the Project as its Style. A Project that has anything by that name keeps it:
+ * the copy is refused. It is made beside its place and renamed in, so no Agent ever reads half a Style.
+ */
+export async function copyTemplate(root: string, id: unknown, project: string): Promise<void> {
+  const to = join(project, STYLE)
+  const free = async () => {
+    if (await there(to)) throw new Error(`This Project already has something called ${STYLE}. Rename or move it, then pick again`)
+  }
+  await free()
+  const tmp = await stage(root, id, project)
+  try {
     await free() // made meanwhile
     markCopied(to) // first: the watcher may report its files before the move is known to be done
     await moveInto(tmp, to).catch((e) => (forgetCopied(to, true), Promise.reject(e)))
     forgetCopied(to)
   } catch (e) {
-    await rm(tmp, { recursive: true, force: true }).catch(() => {})
+    await drop(tmp)
     throw e
   }
+}
+
+const LOOKED_AT = /^(\.DS_Store|Thumbs\.db|desktop\.ini)$/i // written by the OS when a folder is opened: no edit
+
+/** Every file of a Style, '/'-separated, hidden ones too. Null when it holds what no Template brings: a link, or far too much. */
+async function styleFiles(dir: string) {
+  if (!(await lstat(dir)).isDirectory()) return null // a link to a folder
+  const files: string[] = []
+  const all = await readdir(dir, { withFileTypes: true, recursive: true })
+  for (const d of all) {
+    if (d.isDirectory() || LOOKED_AT.test(d.name)) continue
+    if (!d.isFile() || files.length >= MAX_FILES) return null
+    files.push(relative(dir, join(d.parentPath, d.name)).split(sep).join('/'))
+  }
+  return files.sort()
+}
+
+/** Whether the Style is, byte for byte, a Template of root as it is now. Anything that cannot be compared is not. */
+async function untouched(root: string, style: string) {
+  const files = await styleFiles(style)
+  if (!files) return false
+  const same = async (id: string) => {
+    const from = join(root, id)
+    const sizes = await filesOf(from)
+    if (Object.keys(sizes).sort().join('\n') !== files.join('\n')) return false
+    for (const f of files) if ((await stat(join(style, f))).size !== sizes[f]) return false // cheap first: few get past it
+    for (const f of files) if (!(await readFile(join(from, f))).equals(await readFile(join(style, f)))) return false
+    return true
+  }
+  for (const id of await folders(root)) if (await same(id).catch(() => false)) return true
+  return false
+}
+
+let changing: Promise<unknown> = Promise.resolve()
+
+/**
+ * Makes the Template `id` the Project's Style, whatever Style it has now. The old one goes to the OS trash with `trash`
+ * (shell.trashItem), never erased; one that is not exactly a Template of root may hold the user's work, so without `sure`
+ * nothing changes and 'edited' comes back, to ask first. A `style` folder that is no Style is refused, as in copyTemplate.
+ *
+ * The new Style is whole on the disk before the old one moves, and the old one is trashed only once the new one stands: a
+ * failure at any step puts the old one back. Meanwhile it is called style-old, so that is its name in the trash and
+ * putting it back from there never meets the new one. One change at a time.
+ */
+export function changeStyle(root: string, id: unknown, project: string, trash: (path: string) => Promise<void>, sure: boolean): Promise<'done' | 'edited'> {
+  const run = changing.then(async () => {
+    const to = join(project, STYLE)
+    if (!(await readStyle(project))) return copyTemplate(root, id, project).then(() => 'done' as const)
+    if (!sure && !(await untouched(root, to).catch(() => false))) return 'edited' as const
+    const tmp = await stage(root, id, project)
+    let old = join(project, `${STYLE}-old`)
+    for (let i = 2; await there(old); i++) old = join(project, `${STYLE}-old-${i}`)
+    // Both are the app's own change, not the Agent's: before the moves, as the watcher may report them first.
+    for (const own of [to, old]) markCopied(own)
+    try {
+      await move(to, old)
+      try {
+        await move(tmp, to)
+        await trash(old).catch(async (e) => {
+          if (await there(old)) throw e
+        })
+      } catch (e) {
+        const back = async () => {
+          if (!(await there(tmp))) await move(to, tmp) // the new one was in already
+          await move(old, to)
+        }
+        await back().catch(() => Promise.reject(new Error(`${errorText(e)}. The old Style is in ${basename(old)}, in the Project`)))
+        throw e
+      }
+    } catch (e) {
+      await drop(tmp)
+      throw e
+    } finally {
+      for (const own of [to, old]) forgetCopied(own)
+    }
+    return 'done' as const
+  })
+  changing = run.catch(() => {})
+  return run
 }
 
 /** The Project's Style, null without one. Its guide is what makes it a Style: a folder of the user's own by that name is not. */

@@ -127,6 +127,10 @@ _Avoid_: theme (that is KapeCut's own colours), preset, skin
 The copy of a Template, or of the look of a user's own reference, inside one Project, which the Agent follows for every Scene: its `style` folder. A Project has at most one.
 _Avoid_: theme, brand kit
 
+**Templates tab**:
+The tab beside the Library with the same wall of Templates, the Project's Style marked with a check. Using another one changes the Style: the old one goes to the OS trash, after a question when its files were edited. The Scenes stay as they are until the Agent gets the Restyle prompt.
+_Avoid_: style picker, theme switcher
+
 **Style screen**:
 "Pick how it moves": the wall of Templates in the editor's place, where the picked one and the one under the pointer play. Shows by itself in Set-up state while the Project has no Style, and from File > New from template.
 _Avoid_: gallery, store, template picker
@@ -143,6 +147,9 @@ The text the Notes window's **Copy Prompt** copies: where the KapeCut instructio
 
 **Parts prompt**:
 The text Scene > **Copy Parts prompt** copies, offered while some Scene has no Parts: where the KapeCut instructions are, the Project folder, the Session file to check, those Scenes, and that the Agent adds Parts without changing the drawing.
+
+**Restyle prompt**:
+The text the Templates tab's **Restyle prompt** and Scene > **Copy Restyle prompt** copy, for a film with a Style: where the KapeCut instructions are, the Project folder, the Session file to check, the Style and the Scenes, and that the Agent redraws those Scenes and keeps the words, order, lengths, times, Parts, Notes and sound.
 
 **Setup prompt**:
 The text the Setup window's **Copy Prompt** copies, while an Agent is found: each missing tool with its row's install command for this OS, for the Agent to run, then a Re-check. Each row also has its own **Run** button, which opens a terminal with the command typed in for the user to watch.
@@ -180,7 +187,7 @@ The set of Pixel KAPE pictures (poses, mouth shapes, blinks) that Scenes can pla
 
 - A **Project** has one **Design size** and one fps, and contains one or more **Scenes** in order
 - A **Scene** has zero or more **Parts**, each on the **Lane** of its kind
-- A **Project** has at most one **Style**, usually copied from a **Template**
+- A **Project** has at most one **Style**, usually copied from a **Template**; changing it never changes a **Scene**
 - A **Scene** is drawn as **Frames**, each picked by **Scene time**
 - An **Export** produces one MP4 at one **Export resolution**
 - A **Project** has at most one **Voice**

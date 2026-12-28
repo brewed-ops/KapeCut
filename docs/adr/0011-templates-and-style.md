@@ -50,9 +50,21 @@ never changes a film's look.
 
 - `style/style.md` is what makes it a Style. Without a card it has no name but still counts, as an Agent may write one.
 - It is made under another name and renamed into place: no Agent reads half a Style.
-- Anything already called `style`, an empty folder included, is the user's: the copy is refused and says so.
+- Anything already called `style` that is no Style, an empty folder included, is the user's: the copy is refused and says so.
 - The Library shows it as one item. Its Scenes are not the film's: only the `project.json` at the Project's root is read.
 - The Connect prompt names it, read from the disk at the click. How to follow it is in SKILL.md, not in the prompt.
+
+**Changing the Style** (#83, `changeStyle`) is the same from the Templates tab and the style screen. The new Style is staged whole, the
+old one is renamed `style-old`, the new one is renamed in, and only then does the old one go to the OS trash. A failure at any
+step puts the old one back. It is trashed as `style-old`, so putting it back never meets the new one.
+
+- An untouched Style is one that is byte for byte a Template KapeCut has now. Any other was edited, or cannot be told apart from
+  one that was (no card, a link in it, a Template that a later KapeCut changed or dropped), so the user is asked first. No
+  record of where it came from is kept: it would be one more file to trust, and the files answer it.
+- The tab marks the Template with the name on the Style's card. A Style no Template has that name for is named above the wall.
+- KapeCut redraws no Scene. A Scene that loads `style/motion.js` gets the new one at once, so it may look wrong or not draw until
+  the Agent is done; the tab says so. The Restyle prompt has the Agent redraw the Scenes and keep words and times (SKILL.md,
+  "Restyle a film"). It can be copied at any time, as nothing tells whether a film was restyled.
 
 **Not in `skills/kapecut/`**: that folder is copied whole into `~/.claude/skills` and hashed at every launch. Dozens of clips
 would weigh on both, and each new Template would call the user's copy outdated.
@@ -60,4 +72,4 @@ would weigh on both, and each new Template would call the user's copy outdated.
 Considered: a list of Templates in the code (every new one a release change in two places); drawing the tiles from the
 example Scenes live (sixty pages in one window, and a broken one could take the wall down); a `style` entry in
 `project.json` (there is none yet when a Style is picked, and the Agent writes that file); replacing an older Style on a new
-pick (it may hold the user's edits: changing a Style is its own step).
+pick without a look at it (it may hold the user's edits: see below).

@@ -13,7 +13,7 @@ import { wireFiles } from './files/files-ui'
 import { fileKind } from './files/kind'
 import { kapecut } from './bridge'
 import { $, errorText, lockConfirm, toast } from './dom'
-import { connectPrompt, fixPrompt, partsPrompt, sceneFixPrompt } from './agent/connect-prompt'
+import { connectPrompt, fixPrompt, partsPrompt, restylePrompt, sceneFixPrompt } from './agent/connect-prompt'
 import { isConnected, wireAgentStatus } from './agent/status-ui'
 import { showSettingsRecent, wireSettings } from './settings/settings-ui'
 import { wireGuide } from './guide/guide-ui'
@@ -29,14 +29,18 @@ import { wireCode } from './code/code-ui'
 import { wireCrew } from './crew/crew-ui'
 import { wireLive } from './crew/live-ui'
 import { wireStyleScreen } from './style/style-screen'
+import { wireTemplatesTab } from './style/templates-tab'
 import { wireTabs } from './panels/tabs'
 import { wireNow } from './now/now-ui'
+import type { Style } from './style/template'
 import { wireZone } from './zone/zone-ui'
 
 fillIcons()
 wireMenus()
 wireCrew()
 const panels = wireTabs()
+// What a drop or File > Add files says is in the Library, which the Templates tab may be over.
+new MutationObserver(() => $('files-status').textContent && panels.show('files')).observe($('files-status'), { childList: true })
 Object.assign(window, { kapecutVideo: openVideo }) // what a Scene's /kc-video.js calls (ADR 0007)
 const stage = $('stage')
 const well = $('stage-well')
@@ -475,6 +479,11 @@ async function openProject(dir: string, opened: Project & { name: string }, path
     if (fileKind(file) === 'audio' && !isAudio(file)) return // a sound file off the Timeline: only the Library shows it
     queueSave(file)
   })
+  wireTemplatesTab({
+    scenes: () => project.scenes,
+    copyPrompt: (style) => copyPrompt(restylePrompt({ project: dir, ...paths, scenes: [...new Set(project.scenes)], style })),
+    changed: () => (void files.refresh(), queueSave('style/style.md')), // any Scene may load a file of the Style
+  })
   exportButton.onclick = () => {
     if (exporting) {
       exporting.abort()
@@ -796,11 +805,13 @@ function showSetUp(dir: string) {
   kapecut.onFileSaved((file) => reopenOn(file) || PROJECT_TMP.test(file) || void files.refresh(file))
   // The style screen comes first, unless the Project has its Style; what it picks shows under the Stage's text.
   const styleLine = stage.querySelector('.set-up')!.appendChild(Object.assign(document.createElement('p'), { className: 'eyebrow', hidden: true }))
-  newFromTemplate = wireStyleScreen((style) => {
+  const styled = (style: Style | null) => {
     styleLine.hidden = !style
     styleLine.textContent = style ? `Style: ${style.name ?? 'in the style folder'}` : ''
     void files.refresh()
-  })
+  }
+  const templates = wireTemplatesTab({ scenes: () => [], copyPrompt: () => {}, changed: styled })
+  newFromTemplate = wireStyleScreen((style) => (styled(style), void templates.refresh()))
   // A project.json written while the page read the folder sent its event before anyone listened: look once more.
   void fetch('/project/project.json', { method: 'HEAD', cache: 'no-store' }).then((r) => r.status !== 404 && location.reload())
 }

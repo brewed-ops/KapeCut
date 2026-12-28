@@ -33,7 +33,7 @@ const box = async (page: Page, selector: string) => {
   return b
 }
 const near = (got: number, want: number, slack = 1) => expect(Math.abs(got - want), `${got} vs ${want}`).toBeLessThanOrEqual(slack)
-const tabs = (page: Page) => page.getByRole('tab')
+const tabs = (page: Page) => page.locator('main > [data-tab]').getByRole('tab') // the side panels'; the Library's column has its own two
 const SMALL = { width: 1000, height: 600 }
 const FILMS = [['tall', 108, 192], ['wide', 192, 108]] as const
 

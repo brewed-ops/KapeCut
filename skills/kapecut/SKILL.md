@@ -19,7 +19,7 @@ Do this first, before any job here or in fix-notes.md, when the user's prompt na
 
 2. **Handshake.** Write `.kapecut/agent.json` in the Project folder: `{ "version": 1, "connected": "<now, ISO 8601>" }`. Create the `.kapecut` folder when it is missing. Then delete `.kapecut/claude.json` when it is there (an older KapeCut's handshake), so the Project keeps one. KapeCut then shows the Agent as connected. Done when `agent.json` is written and `claude.json` is gone.
 
-Then, with no `project.json` in the folder, go on with the steps below. With one, the video exists: ask the user what to change, follow fix-notes.md for Notes and [Add Parts to an older Project](#add-parts-to-an-older-project) when asked for Parts, and for anything else edit the Scenes and `project.json` as the steps below describe, ending with the still check (step 6) and the final check (step 7).
+Then, with no `project.json` in the folder, go on with the steps below. With one, the video exists: ask the user what to change, follow fix-notes.md for Notes and [Add Parts to an older Project](#add-parts-to-an-older-project) when asked for Parts, [Restyle a film](#restyle-a-film) when asked to redraw it in its new Style, and for anything else edit the Scenes and `project.json` as the steps below describe, ending with the still check (step 6) and the final check (step 7).
 
 ## Steps
 
@@ -133,6 +133,24 @@ For Scenes from before `window.PARTS`. The film must look exactly as it did: you
 3. **Stills after.** Run the same command with `<temp dir>/after` and the same `--at=`, then compare the two folders: `diff -r <temp dir>/before <temp dir>/after` (Windows: `fc /b before\*.png after\*.png`). No difference means the same pictures. A 3D Scene can come out a colour level apart in a few pixels from one run to the next, with no edit at all. So for a pair that differs, run the same command on `<temp dir>/original` two or three times more: when one of those runs gives your picture, it is that noise. Anything else is your edit: undo it. Done when every pair is the same picture, noise aside, and every Scene passes.
 
 4. **Hand over.** Tell the user which Parts each Scene has now, that the stills match, and every Scene's final check result.
+
+## Restyle a film
+
+The user changed the Style of a film that has its Scenes. You redraw every Scene in the new look; what the film says and when stays as it is.
+
+1. **Keep the old one.** Before any edit, copy the Project folder to `<temp dir>/original`. For each Scene the user named, write down from its code: every word on screen, `window.TOTAL`, when each thing comes in and goes, `window.PARTS`, `window.EVENTS`, and the user's own pictures and videos it draws. The Scenes may load files of the old Style from `style/` that are gone or do something else now, so do not count on a still of the old look: the code has the times. Done when you have that list for every Scene.
+
+2. **Learn the new look**: steps 1 and 2 of [Style](#style).
+
+3. **Redraw each Scene** from the closest example, as step 3 of [Style](#style) says, in the same file. Put in the words from your list, letter for letter, with nothing added, left out or shortened, and none of the example's. A line may break elsewhere. Keep `TOTAL` and `EVENTS` as they were, and give each thing the time it had: the guide decides how it comes in, your list when. Where the guide's pace does not fit the film's times, the film's times win. The user's pictures and videos stay in, at the same moments.
+
+4. **Parts.** Keep every Part with its `lane`, `label`, `from` and `to`; its `box`, `ease` and `color` follow the new drawing, and so does the `label` of a `light` Part ("paper" is no name for a dark wall). A Part the new look has no use for (a shape, a camera push) goes, and a thing the new look adds gets one. A Scene without Parts gets its list now.
+
+5. **Leave the rest.** `project.json`, `notes.json`, `notes/`, the sound files and `style/` stay byte for byte: `diff -r <temp dir>/original <project folder>` names only the Scenes, and shared scripts only they load (Windows: `fc /b`).
+
+6. **Check.** Compare every Scene with your list: words, `TOTAL`, times, Parts, `EVENTS`. Then the still check with the Style's step 5, at the times things come in, and the final check. Done when all of it matches and every Scene passes.
+
+7. **Hand over.** Tell the user what the new look changed in each Scene, anything you could not keep and why, and which open Notes now point at something that moved or is gone.
 
 ## Talking-head styles
 
