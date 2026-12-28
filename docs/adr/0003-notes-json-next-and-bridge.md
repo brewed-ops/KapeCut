@@ -21,6 +21,7 @@ twice, a span over a cut sits on the copy its `scenes` still follow, so it stays
 take the first copy, as before. `scenes` out of step with `scene` (a hand edit) flags the Note rather than making
 `notes.json` unreadable. Spans saved before #48 also move with their start Scene now, unflagged, since they have no
 `scenes`; only a few days of spans (#17) predate the rule.
+Since Strips (ADR 0013) a Note is placed by the Strip that shows its moment.
 Considered: rewriting `range` on disk after each re-order (an app write on every project.json change, racing Claude's
 own writes, and a `range` that no longer agrees with the Note's `time` and `frame`).
 

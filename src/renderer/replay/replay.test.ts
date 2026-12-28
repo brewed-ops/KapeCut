@@ -9,7 +9,7 @@ const BUILT = 6.75
 const BACK = 7
 
 const part = (lane: PartLane, start: number, end: number, more: Partial<FilmPart> = {}): FilmPart => ({
-  lane, label: `${lane} ${start}`, from: start, to: end, start, end, file: 'a.html', scene: 0, firstFrame: 0, endFrame: 1, ...more,
+  lane, label: `${lane} ${start}`, from: start, to: end, start, end, file: 'a.html', scene: 0, firstFrame: 0, endFrame: 1, begins: true, ...more,
 })
 const film = (more: Partial<Film> = {}): Film => ({
   size: { w: 1000, h: 500 },
@@ -215,4 +215,11 @@ test('with reduced motion clips fade in whole, nothing flies, and the Stage stay
   const shown = run(film(), true).map((f) => f.clips[0]?.shown ?? 0)
   expect(shown.some((x) => x > 0.2 && x < 0.8)).toBe(true)
   expect(at(BUILD + 0.5, film(), true).clips[0]!.to).toBe(4) // whole at once
+})
+
+test('a Strip that is off takes no time: the Stage is never on it (#90)', () => {
+  const scenes = [{ file: 'off.html', start: 0, end: 0 }, { file: 'a.html', start: 0, end: 10 }, { file: 'off.html', start: 10, end: 10 }]
+  const shown = run(film({ scenes, parts: [] }))
+  expect(new Set(shown.map((f) => f.scene))).toEqual(new Set([1]))
+  expect(there(shown.at(-1)!)).toBe(3) // its tab on the Timeline is there in the end
 })

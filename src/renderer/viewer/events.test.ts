@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { filmBeats, readEvents } from './events'
+import { sceneLayout } from './scene-layout'
 
 const hit = { name: 'hit', t: 0.5 }
 
@@ -39,7 +40,13 @@ describe('readEvents', () => {
 })
 
 it('filmBeats puts each beat at its Project time, Scene after Scene', () => {
-  expect(filmBeats([{ start: 0, beats: [hit] }, { start: 1, beats: [hit, { name: 'end', t: 2 }] }])).toEqual([
+  const beats = { a: [hit], b: [hit, { name: 'end', t: 2 }] }
+  expect(filmBeats(sceneLayout([{ file: 'a', total: 1 }, { file: 'b', total: 2 }], 30), (file) => beats[file as 'a' | 'b'])).toEqual([
     { name: 'hit', time: 0.5 }, { name: 'hit', time: 1.5 }, { name: 'end', time: 3 },
   ])
+})
+
+it('filmBeats leaves out a beat that is trimmed off, and has the one at a split once', () => {
+  const layout = sceneLayout([{ file: 'a', total: 2, to: 0.5, speed: 0.5 }, { file: 'a', total: 2, from: 0.5, to: 1.5 }, { file: 'a', total: 2, hold: 0.5, length: 1 }], 30)
+  expect(filmBeats(layout, () => [{ name: 'in', t: 0.25 }, hit, { name: 'gone', t: 1.8 }])).toEqual([{ name: 'in', time: 0.5 }, { name: 'hit', time: 1 }])
 })

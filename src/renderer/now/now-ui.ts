@@ -26,14 +26,14 @@ export function wireNow(fps: number, tall: boolean) {
       film = next
       for (const p of panels) p.set(film)
     },
-    /** Project time t is on screen, in Scene `scene`. Any order, any distance: nothing carries over from the last call. */
-    at(t: number, scene: number) {
+    /** Project time t is on screen: Strip `scene`, at `sceneTime` of its Scene. Any order, any distance: nothing carries over from the last call. */
+    at(t: number, scene: number, sceneTime: number) {
       const on = partsOn(film, frameAt(t, fps))
-      for (const p of panels) p.at(on, t, scene)
+      for (const p of panels) p.at(on, sceneTime, scene)
     },
   }
 }
-type Panel = { set(film: readonly FilmPart[]): void; at(on: FilmPart[], t: number, scene: number): void }
+type Panel = { set(film: readonly FilmPart[]): void; at(on: FilmPart[], sceneTime: number, scene: number): void }
 
 function onScreen(): Panel {
   const box = $('on-screen')
@@ -62,7 +62,7 @@ function motion(): Panel {
   let shown: FilmPart | null | undefined = null // null: nothing drawn yet
   return {
     set: (film) => void (panel.hidden = !film.length),
-    at(on, t) {
+    at(on, sceneTime) {
       const part = currentPart(on)
       if (part !== shown) {
         shown = part
@@ -75,8 +75,9 @@ function motion(): Panel {
         if (part) time.textContent = `${part.start.toFixed(2)}s to ${part.end.toFixed(2)}s`
       }
       if (!part?.ease) return
-      // A Part says when it starts and ends, not how long its easing takes, so the curve stands for the whole of it.
-      const { x, y } = pointOn(part.ease, Math.min(Math.max((t - part.start) / (part.end - part.start), 0), 1))
+      // A Part says when it starts and ends, not how long its easing takes, so the curve stands for the whole of it. By
+      // Scene time: a Strip may show only a piece of the Part.
+      const { x, y } = pointOn(part.ease, Math.min(Math.max((sceneTime - part.from) / (part.to - part.from), 0), 1))
       ;[dot.style.left, dot.style.top] = [`${x}%`, `${y}%`]
     },
   }
@@ -117,7 +118,7 @@ function partsList(): Panel {
       shown = -1
       panel.hidden = !film.length
     },
-    at(on, _t, scene) {
+    at(on, _sceneTime, scene) {
       if (scene !== shown) {
         shown = scene
         rows = film.filter((p) => p.scene === scene).map((part) => {

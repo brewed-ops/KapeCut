@@ -12,12 +12,12 @@ import { follow, rubberband, rulerTicks, unrubberband, zoomAt, zoomed } from '..
 import type { createTransport } from '../viewer/transport'
 import { wirePartLanes } from './part-lanes'
 
-/** A Scene as the Timeline draws it. */
-export type Strip = { file: string; start: number; end: number; thumb?: string; error: boolean } // start, end in Project time
+/** A Strip as the Timeline draws it: start, end in Project time, both its place when it is off. len: seconds it plays. problem: its Scene got shorter than it. */
+export type StripView = { file: string; start: number; end: number; len: number; off?: boolean; speed?: number; hold?: number; problem?: string; thumb?: string; error: boolean }
 const PLAYHEAD_HALF = 7 // px: half the playhead's widest part, its 12 px head, plus a pixel
 const WAVE_PER_SECOND = 50 // waveform buckets per second of audio: sharp enough at the Timeline's usual zooms
 
-// The Timeline: one strip per Scene in Project time under a ruler and a lane of Note markers, one lane per Audio
+// The Timeline: one block per Strip in Project time under a ruler and a lane of Note markers, one lane per Audio
 // file under them. Click or drag anywhere seeks (while adding a Note, a drag also picks a span); zoom by the buttons,
 // + / - or Ctrl + wheel. Playing or seeking from elsewhere scrolls it to keep the playhead in view.
 // Audio lanes move by drag or arrow keys (a Frame a press) and leave by their remove button or Delete; an audio file
@@ -29,7 +29,7 @@ export function wireTimeline(fps: number, tr: ReturnType<typeof createTransport>
   const MAX_PPS = 40 * frameCount(1, fps) // zoomed all the way in, a Frame is 40 px wide
   let pps: number | null = null // px per second; null fits the whole Project in view
   let duration = 0
-  let list: Strip[] = []
+  let list: StripView[] = []
   let waves: { lane: Lane; wave?: { d: string; n: number } }[] = []
   const waveOf = new WeakMap<AudioBuffer, { d: string; n: number }>()
   // A Timeline block's name, and a short Error badge (it must fit a narrow strip).
@@ -92,6 +92,22 @@ export function wireTimeline(fps: number, tr: ReturnType<typeof createTransport>
         if (s.thumb) el.style.backgroundImage = `url("${s.thumb}")`
         if (i === current) el.setAttribute('aria-current', 'true')
         label(el, s.file, s.error)
+        const changed = s.hold !== undefined ? ['Hold', 'holds one moment'] : (s.speed ?? 1) !== 1 ? [`${s.speed}x`, `at ${s.speed}x speed`] : undefined
+        el.title = [s.file, `${s.len.toFixed(2)}s`, changed?.[1], s.off && 'turned off'].filter(Boolean).join(', ') + (s.problem ? `\n${s.problem}` : '')
+        if (s.off) {
+          // It takes no time in the film: a tab on the cut it stands at, beside the ones that are off there too.
+          const before = list.slice(0, i).reverse().findIndex((x) => !x.off)
+          el.className = 'off'
+          el.style.left = `${s.start * px + ((before < 0 ? i : before) * 14 - 6)}px`
+          el.style.width = ''
+          el.setAttribute('role', 'img')
+          el.setAttribute('aria-label', el.title)
+          return el
+        }
+        const add = (className: string, textContent: string) => el.append(Object.assign(document.createElement('span'), { className, textContent }))
+        if (s.problem) add('badge', 'Too short')
+        if (changed) add('mark', changed[0])
+        add('len', `${s.len.toFixed(2)}s`)
         return el
       }),
     )
@@ -403,7 +419,7 @@ export function wireTimeline(fps: number, tr: ReturnType<typeof createTransport>
       layoutNotes()
     },
     /** New Scene lengths, thumbnails, Parts or beats, after a reload. */
-    scenes(next: Strip[], total: number, film: FilmPart[], beats: FilmBeat[]) {
+    scenes(next: StripView[], total: number, film: FilmPart[], beats: FilmBeat[]) {
       ;[list, duration] = [next, total]
       parts.set(film, beats)
       refit()
