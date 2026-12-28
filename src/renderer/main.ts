@@ -246,6 +246,7 @@ async function openProject(dir: string, opened: Project & { name: string }, path
   const listed = listResolutions(project) // a new Design size or fps reloads the page, so once per open
   for (const id of ['clock', 'transport']) $(id).hidden = false
   $('tl-title').hidden = true // the time takes its place
+  $('main').style.setProperty('--film', String(project.size.w / project.size.h)) // the shape of a Scene's small picture
   $('spec').textContent = `${project.size.w} x ${project.size.h}, ${project.fps} fps`
   const code = wireCode()
   $('note-tools').hidden = false
@@ -743,7 +744,7 @@ function showSetUp(dir: string) {
     '<div class="set-up"><h2>Drop your files in.<br><b>Your Agent builds the rest.</b></h2><p>Put pictures, PDFs and audio in the folder. Then click &ldquo;Connect your agent&rdquo; and paste the prompt into your Agent.</p></div>',
   )
   for (const id of ['scenes-waiting', 'timeline', 'tl-waiting', 'note-tools']) $(id).hidden = false
-  for (const id of ['tl-scroll', 'zoom']) $(id).hidden = true
+  for (const id of ['tl-body', 'zoom']) $(id).hidden = true
   for (const id of ['note', 'pen']) ($(id) as HTMLButtonElement).disabled = true
   $('files-empty').textContent = 'Empty folder. Copy pictures, PDFs, audio or fonts into it (or drop them on this window). They show here as they land.'
   const files = wireFiles({ dir, scenes: () => [], audio: () => [], place: () => files.say($('tl-waiting').textContent ?? '') })

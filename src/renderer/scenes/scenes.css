@@ -18,7 +18,7 @@
 }
 #scene-list .text { display: grid; min-width: 0; }
 #scene-list img { justify-self: center; max-width: 40px; max-height: 40px; border: 1px solid var(--frame); border-radius: 3px; }
-#scene-list img:not([src]) { width: 23px; height: 40px; background: var(--panel-2); }
+#scene-list img:not([src]) { width: min(40px, 40px * var(--film)); aspect-ratio: var(--film); background: var(--panel-2); }
 #scene-list .name { overflow: hidden; text-overflow: ellipsis; white-space: pre; }
 #scene-list .badge { display: inline-flex; align-items: center; gap: calc(var(--control-gap) / 2); white-space: nowrap; justify-self: start; margin-top: 2px; font: 500 9px/var(--lead-label) var(--mono); letter-spacing: var(--track-mono); color: var(--accent); }
 #scene-list .badge .ico { width: 1em; height: 1em; } /* the badge's own text size: it must fit the column with the text (#14) */

@@ -21,7 +21,7 @@ const WAVE_PER_SECOND = 50 // waveform buckets per second of audio: sharp enough
 // Audio lanes move by drag or arrow keys (a Frame a press) and leave by their remove button or Delete; an audio file
 // dragged from the Files panel lands at the drop's Frame. `audio` is project.json's list as the page has it, and the way to change it.
 export function wireTimeline(fps: number, tr: ReturnType<typeof createTransport>, audio: { list(): Audio[]; edit(list: Audio[]): void }) {
-  const [scroll, track, ruler, noteLane, strips, lanes, playhead, dropAt] = ['tl-scroll', 'tl-track', 'ruler', 'note-lane', 'strips', 'lanes', 'playhead', 'drop-at'].map($)
+  const [timeline, labels, scroll, track, ruler, noteLane, strips, lanes, playhead, dropAt] = ['timeline', 'tl-labels', 'tl-scroll', 'tl-track', 'ruler', 'note-lane', 'strips', 'lanes', 'playhead', 'drop-at'].map($)
   const pad = () => parseFloat(getComputedStyle(scroll).paddingLeft) // .tl-scroll pads both sides alike
   const MAX_PPS = 40 * frameCount(1, fps) // zoomed all the way in, a Frame is 40 px wide
   let pps: number | null = null // px per second; null fits the whole Project in view
@@ -51,6 +51,22 @@ export function wireTimeline(fps: number, tr: ReturnType<typeof createTransport>
   const fit = () => (duration ? Math.max(0, scroll.clientWidth - 2 * pad()) / duration : 0)
   const k = () => drawn
 
+  // Each row's name, at the left of the view: beside its row however far the Lanes are scrolled.
+  const placeLabels = () => void (labels.style.translate = `0 ${-scroll.scrollTop}px`)
+  const drawLabels = () => {
+    const top = track.getBoundingClientRect().top
+    labels.replaceChildren(
+      ...[...track.querySelectorAll<HTMLElement>('[data-lane]')].map((row) => {
+        const el = Object.assign(document.createElement('span'), { textContent: row.dataset.lane })
+        const r = row.getBoundingClientRect()
+        el.style.top = `${r.top - top}px`
+        el.style.height = `${r.height}px`
+        el.style.setProperty('--lane', `var(--crew-${row.dataset.lane}, var(--accent))`)
+        return el
+      }),
+    )
+    placeLabels()
+  }
   // Only layout() calls this.
   const drawTimeline = () => {
     const px = (drawn = pps ?? fit())
@@ -81,6 +97,7 @@ export function wireTimeline(fps: number, tr: ReturnType<typeof createTransport>
     lanes.replaceChildren(
       ...waves.map(({ lane, wave }, i) => {
         const row = document.createElement('div')
+        row.dataset.lane = 'sound'
         const remove = row.appendChild(Object.assign(document.createElement('button'), { className: 'remove', title: 'Remove from the Timeline (Delete)' }))
         remove.innerHTML = icon('dismiss')
         remove.setAttribute('aria-label', `Remove ${lane.file} from the Timeline`)
@@ -106,6 +123,7 @@ export function wireTimeline(fps: number, tr: ReturnType<typeof createTransport>
       dropped = -1
     }
     playhead.style.left = `${Math.min(now, duration) * px}px`
+    drawLabels()
   }
   // Moves an Audio lane's row (its block and remove button) by px; 0 takes it back to its start.
   const shiftRow = (row: Element | null | undefined, px: number) => {
@@ -330,7 +348,6 @@ export function wireTimeline(fps: number, tr: ReturnType<typeof createTransport>
   $('zoom-out').addEventListener('click', () => zoom(0.5))
   $('zoom-fit').addEventListener('click', () => zoom(null))
   // An audio file from the Files panel over the Timeline: an amber line marks the Frame it would start at.
-  const timeline = scroll.parentElement!
   const dropTime = (x: number) => Math.min(Math.max(0, frameAt((x - track.getBoundingClientRect().left) / k(), fps) / fps), tr.end)
   const endDrop = () => ((dropAt.hidden = true), timeline.classList.remove('dropping'))
   scroll.addEventListener('dragover', (e) => {
@@ -362,6 +379,8 @@ export function wireTimeline(fps: number, tr: ReturnType<typeof createTransport>
     { passive: false },
   )
   provide({ 'zoom-in': { run: () => zoom(2) }, 'zoom-out': { run: () => zoom(0.5) }, 'zoom-fit': { run: () => zoom(null) } })
+  scroll.addEventListener('scroll', placeLabels)
+  labels.parentElement!.addEventListener('wheel', (e) => !scroll.contains(e.target as Node) && (scroll.scrollTop += e.deltaY), { passive: true }) // over the names
   new ResizeObserver(refit).observe(scroll)
 
   return {

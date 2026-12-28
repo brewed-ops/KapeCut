@@ -43,7 +43,8 @@ body {
 :root[data-theme='light'] body { background: var(--wash), var(--bg); background-blend-mode: normal; }
 :root[data-theme='glass'] body { background: var(--tint); }
 :root[data-theme='glass'] .segmented { background: var(--tint); } /* a see-through well, not a solid hole in the card */
-:root:is([data-theme='light'], [data-theme='glass']) :is(.window, #agent-status, .pop, .toast) { backdrop-filter: var(--frost); box-shadow: inset 0 1px 0 var(--edge), var(--shadow); }
+:root:is([data-theme='light'], [data-theme='glass']) :is(.window, .pop, .toast) { backdrop-filter: var(--frost); box-shadow: inset 0 1px 0 var(--edge); }
+:root:is([data-theme='light'], [data-theme='glass']) :is(.pop, .toast) { box-shadow: inset 0 1px 0 var(--edge), var(--shadow); } /* these float; panels lie side by side */
 :root:is([data-theme='light'], [data-theme='glass']) :is(#settings-panel, #guide-panel) { background: var(--panel-2); backdrop-filter: var(--frost); }
 
 .eyebrow {
@@ -366,6 +367,7 @@ main .stage:not(:has(> iframe)) { width: 100%; height: 100%; aspect-ratio: auto;
 .set-up p { margin: 0 auto; max-width: 46ch; }
 /* The text and Connect under it stand together in the middle of the Stage. */
 #view:has(.set-up) #stage-well { flex: none; grid-template: none; margin-top: auto; }
+#view:has(.set-up):has(#connect-bar[hidden]) #stage-well { margin-bottom: auto; } /* connected: the text alone */
 #view:has(.set-up) .stage { height: auto; background: none; }
 #view:has(.set-up) #connect-bar { flex-direction: column; margin-bottom: auto; }
 
@@ -450,7 +452,7 @@ body:has(> #setup:not([hidden])) > main { visibility: hidden; }
 .tools button { width: auto; height: var(--control-h-small); padding: 0 var(--control-pad-x-small); gap: var(--control-gap); display: flex; align-items: center; font: 500 var(--control-font)/var(--lead-label) var(--sans); }
 .tools button[aria-pressed='true'] { border-color: var(--accent); color: var(--accent); }
 .tools button:disabled { opacity: 0.4; cursor: default; } /* Set-up state: no Frame to mark yet */
-.transport button:focus-visible, .tools button:focus-visible, .zoom button:focus-visible { outline: 1.5px solid var(--accent); outline-offset: 2px; }
+.transport button:focus-visible, .tools button:focus-visible, .zoom button:focus-visible { outline: 1.5px solid var(--accent); outline-offset: -1.5px; } /* inside: the title row is only 2 px taller */
 
 .pop {
   position: absolute;
@@ -492,7 +494,7 @@ body:has(> #setup:not([hidden])) > main { visibility: hidden; }
 .notes > p b { color: var(--text); }
 #notes-status:empty { display: none; }
 #notes-status { color: var(--accent); }
-#note-list { list-style: none; margin: 0; padding: 2px 5px 5px; display: grid; gap: 4px; align-content: start; overflow: auto; }
+#note-list { list-style: none; margin: 0; padding: 2px 5px 5px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px; align-content: start; overflow: auto; }
 #note-list li { border-radius: 5px; }
 #note-list li:hover, #note-list li.here { background: var(--panel-2); }
 #note-list .jump {
@@ -514,6 +516,13 @@ body:has(> #setup:not([hidden])) > main { visibility: hidden; }
 #note-list .said { overflow-wrap: anywhere; }
 #note-list .eyebrow { letter-spacing: var(--track-mono); text-transform: none; }
 .notes .acts { display: flex; gap: var(--control-gap); padding: 0 6px 7px 36px; }
+
+/* The narrowest Notes (a 1000 px window): the three buttons fit in words alone. */
+.notes { container-type: inline-size; }
+@container (max-width: 290px) {
+  .notes .acts { padding-left: 8px; }
+  .notes .acts .ico { display: none; }
+}
 
 /* Done Notes (#16): the pin turns into a check, the Note dims. A Note past its Scene's end says so in accent. */
 .pin.done svg { stroke-width: 3; }

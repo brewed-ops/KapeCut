@@ -143,7 +143,7 @@ for (const connected of [false, true]) {
 // #52: the Timeline kept its full height and the picture got what was left, down to nothing.
 test('smallest window, a tall Timeline: the window fits a 1080p laptop at 150%, the picture keeps its room, the Timeline scrolls', async () => {
   const dir = project(108, 192)
-  const files = ['a.wav', 'b.wav', 'c.wav']
+  const files = ['a.wav', 'b.wav', 'c.wav', 'd.wav', 'e.wav', 'f.wav'] // more than the Timeline has room for
   for (const f of files) writeFileSync(join(dir, f), wav(1))
   writeFileSync(join(dir, 'project.json'), JSON.stringify({ name: 'Layout', size: { w: 108, h: 192 }, fps: 30, scenes: ['a.html'], audio: files.map((file) => ({ file, start: 0, volume: 1 })) }))
   const { app, page } = await launch({ project: dir })
@@ -153,7 +153,7 @@ test('smallest window, a tall Timeline: the window fits a 1080p laptop at 150%, 
     await expect.poll(() => page.evaluate(() => innerWidth <= 1000 && innerHeight <= 600)).toBe(true)
     await expect(page.locator('#lanes > div')).toHaveCount(files.length)
     await expect(async () => {
-      // app.css keeps the viewer row 300 px: about 200 of it is picture under the title bar and transport.
+      // About 295 px is left for the Stage: at least 200 of it is picture, over Connect.
       const stage = await box(page, '#stage')
       expect(stage.height).toBeGreaterThanOrEqual(200)
       expect(await page.evaluate(() => document.documentElement.scrollHeight <= innerHeight)).toBe(true)
@@ -292,6 +292,59 @@ test('the window buttons of either system are clear of the menus, at the smalles
       }
       expect(menus.x + menus.width).toBeLessThan(exportButton.x)
     }
+  } finally {
+    await app.close()
+    rmSync(dir, { recursive: true, force: true, maxRetries: 10 })
+  }
+})
+
+test('the Timeline names each Lane beside its row, zoomed and scrolled too, and its bar says whether it plays', async () => {
+  const dir = project(192, 108)
+  const files = Array.from({ length: 6 }, (_, i) => `${'abcdef'[i]}.wav`)
+  for (const f of files) writeFileSync(join(dir, f), wav(1))
+  writeFileSync(join(dir, 'project.json'), JSON.stringify({ name: 'Layout', size: { w: 192, h: 108 }, fps: 30, scenes: ['a.html'], audio: files.map((file) => ({ file, start: 0, volume: 1 })) }))
+  const { app, page } = await launch({ project: dir })
+  try {
+    await page.setViewportSize({ width: 1440, height: 900 })
+    await expect(page.locator('#lanes > div')).toHaveCount(files.length)
+    await expect(page.locator('#tl-labels > *')).toHaveText(['notes', 'scenes', ...files.map(() => 'sound')])
+    const label = (i: number) => box(page, `#tl-labels > :nth-child(${i})`)
+    const middle = (b: { y: number; height: number }) => b.y + b.height / 2
+    const beside = async () => {
+      near(middle(await label(2)), middle(await box(page, '#strips')), 1)
+      near(middle(await label(8)), middle(await box(page, '#lanes > div:nth-child(6)')), 1)
+    }
+    await expect(beside).toPass({ timeout: 5000 })
+    const x = (await label(2)).x
+    expect(x + (await label(2)).width).toBeLessThanOrEqual((await box(page, '#strips > div')).x)
+    await page.locator('#zoom-in').click()
+    await page.locator('#zoom-in').click()
+    const scrolled = await page.locator('#tl-scroll').evaluate((el) => ((el.scrollLeft = 200), (el.scrollTop = 1000), [el.scrollLeft, el.scrollTop]))
+    for (const by of scrolled) expect(by).toBeGreaterThan(0)
+    await expect(beside).toPass({ timeout: 5000 })
+    expect((await label(2)).x).toBe(x) // it stays while the Lanes scroll sideways
+
+    await expect(page.locator('#play-state')).toHaveText('Paused')
+    await page.locator('#play').click()
+    await expect(page.locator('#play-state')).toHaveText('Playing')
+    await expect(page.locator('#play-state')).toHaveText('Paused', { timeout: 10_000 }) // the end
+  } finally {
+    await app.close()
+    rmSync(dir, { recursive: true, force: true, maxRetries: 10 })
+  }
+})
+
+test('Set-up state: what to do stays in the middle of the Stage once the Agent is connected', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'kapecut-layout-'))
+  mkdirSync(join(dir, '.kapecut'))
+  writeFileSync(join(dir, '.kapecut', 'agent.json'), JSON.stringify({ version: 1, connected: new Date().toISOString() }))
+  const { app, page } = await launch({ project: dir, waitForExport: false })
+  try {
+    await expect(page.locator('#agent-status')).toBeVisible({ timeout: 15_000 })
+    await expect(page.locator('#connect-bar')).toBeHidden()
+    await expect(page.locator('.notes')).toBeHidden() // no Frame to put a Note on yet
+    const [view, text] = await Promise.all([box(page, '#view'), box(page, '.set-up')])
+    near(text.y + text.height / 2, view.y + view.height / 2, 20) // the title row is above it
   } finally {
     await app.close()
     rmSync(dir, { recursive: true, force: true, maxRetries: 10 })

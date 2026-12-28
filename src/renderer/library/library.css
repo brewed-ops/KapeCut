@@ -2,7 +2,7 @@
    disk are over the window (they land here) and on the Timeline while an audio file is over it. */
 .files .titlebar .filter { margin-left: auto; }
 .files > p { margin: 0; padding: 4px 9px 0; color: var(--muted); font-size: 11px; line-height: var(--lead-dense); overflow-wrap: anywhere; }
-#files-path { padding-top: 0; font: 500 10px/var(--lead-label) var(--mono); color: var(--dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#files-path { flex: none; padding-top: 0; font: 500 10px/var(--lead-label) var(--mono); color: var(--dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 #files-status:empty { display: none; }
 #files-status { color: var(--accent); }
 #file-list { list-style: none; margin: 0; padding: 4px 4px 6px; display: grid; gap: 1px; align-content: start; overflow: auto; }

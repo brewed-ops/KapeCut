@@ -195,16 +195,20 @@
           <span id="spec"></span>
         </div>
         <p class="tl-waiting" id="tl-waiting" hidden>The Timeline fills when your Agent writes the first Scene.</p>
-        <div class="tl-scroll" id="tl-scroll">
-          <div class="tl-track" id="tl-track">
-            <div class="ruler" id="ruler"></div>
-            <div class="note-lane" id="note-lane"></div>
-            <div class="strips" id="strips"></div>
-            <!-- The Part Lanes (#72): timeline/part-lanes.ts, timeline/part-lanes.css -->
-            <div id="part-lanes"></div>
-            <div class="lanes" id="lanes"></div>
-            <div class="playhead" id="playhead"></div>
-            <div class="drop-at" id="drop-at" hidden></div>
+        <div class="tl-body" id="tl-body">
+          <!-- The Lanes' names, one beside each row with data-lane; timeline-ui.ts writes them. -->
+          <div class="tl-labels" id="tl-labels"></div>
+          <div class="tl-scroll" id="tl-scroll">
+            <div class="tl-track" id="tl-track">
+              <div class="ruler" id="ruler"></div>
+              <div class="note-lane" id="note-lane" data-lane="notes"></div>
+              <div class="strips" id="strips" data-lane="scenes"></div>
+              <!-- The Part Lanes (#72): timeline/part-lanes.ts, timeline/part-lanes.css -->
+              <div id="part-lanes"></div>
+              <div class="lanes" id="lanes"></div>
+              <div class="playhead" id="playhead"></div>
+              <div class="drop-at" id="drop-at" hidden></div>
+            </div>
           </div>
         </div>
       </section>
