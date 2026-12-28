@@ -20,9 +20,12 @@ function project(w: number, h: number) {
 
 const near = (got: number, want: number, slack = 1) => expect(Math.abs(got - want), `${got} vs ${want}`).toBeLessThanOrEqual(slack)
 const box = async (page: Page, selector: string) => {
-  const b = await page.locator(selector).boundingBox()
-  if (!b) throw new Error(`${selector} is not on screen`)
-  return b
+  for (let tries = 0; tries < 20; tries++) {
+    const b = await page.locator(selector).boundingBox()
+    if (b) return b
+    await page.waitForTimeout(50) // the Timeline replaces its rows' names on each layout: one read on its way out has no box
+  }
+  throw new Error(`${selector} is not on screen`)
 }
 
 async function expectWideGrid(page: Page, width: number, height: number) {
