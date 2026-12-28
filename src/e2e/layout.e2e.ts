@@ -235,9 +235,11 @@ test('1280 wide, 9:16: Connect shows its full label on the Stage, clear of the p
     expect(await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].getMinimumSize())).toEqual([1000, 600])
     await page.setViewportSize({ width: 1280, height: 800 })
     await expect(page.locator('#connect')).toHaveText('Connect your agent')
-    const [connect, picture, view] = await Promise.all([box(page, '#connect'), box(page, '#stage'), box(page, '#view')])
-    expect(connect.y).toBeGreaterThanOrEqual(picture.y + picture.height)
-    expect(connect.y + connect.height).toBeLessThanOrEqual(view.y + view.height)
+    await expect(async () => {
+      const [connect, picture, view] = await Promise.all([box(page, '#connect'), box(page, '#stage'), box(page, '#view')])
+      expect(connect.y).toBeGreaterThanOrEqual(picture.y + picture.height)
+      expect(connect.y + connect.height).toBeLessThanOrEqual(view.y + view.height)
+    }).toPass({ timeout: 5000 }) // fit() runs on the resize
 
     // Thin scrollbars in the frame colour, not the white platform default.
     for (const list of ['#scene-list', '#file-list', '#note-list']) {

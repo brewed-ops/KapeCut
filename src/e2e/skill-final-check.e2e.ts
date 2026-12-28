@@ -66,6 +66,20 @@ test('the checker passes good Scenes and fails broken ones, with the error and e
   expect(code).toBe(1)
 })
 
+test('the checker names each bad Part of a Scene and why, and passes good ones (ADR 0009)', () => {
+  const dir = project({
+    'parts.html': scene("window.TOTAL = 2; window.renderAt = () => {}; window.PARTS = [{ lane: 'type', label: 'headline', from: 0.2, to: 1, box: { x: 0, y: 0, w: 1080, h: 200 }, ease: 'pop' }]"),
+    'bad-parts.html': scene("window.TOTAL = 2; window.renderAt = () => {}; window.PARTS = [{ lane: 'type', label: 'good', from: 0, to: 1 }, { lane: 'text', label: 'headline', from: 0, to: 1 }, { lane: 'light', label: 'late', from: 2.5, to: 3 }]"),
+    'parts-throw.html': scene("window.TOTAL = 2; window.renderAt = () => {}; Object.defineProperty(window, 'PARTS', { get() { throw new Error('boom') } })"),
+  })
+  const { code, out } = run(resolve('skills/kapecut/check-scenes.mjs'), dir)
+  expect(out).toContain('PASS parts.html')
+  expect(out).toMatch(/FAIL bad-parts\.html\r?\n {2}Part 2 "headline": lane must be one of layout, type, camera, light\r?\n {2}Part 3 "late": it is outside the Scene, which is 2 s long\r?\n/)
+  expect(out).toMatch(/FAIL parts-throw\.html\r?\n {2}PARTS could not be read/)
+  expect(out).toContain('2 failed')
+  expect(code).toBe(1)
+})
+
 test('without Playwright the checker says how to install it and runs the still check', () => {
   test.setTimeout(300_000) // up to 30 s a Scene in the fallback
   // A copy of the skill outside the repo, run from outside it: no node_modules resolves Playwright.

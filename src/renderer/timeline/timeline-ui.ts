@@ -4,6 +4,7 @@ import { icon } from '../icons'
 import { provide } from '../menus/commands'
 import type { wireNotes } from '../notes/notes-ui'
 import { peaks, wavePath, type Lane } from '../viewer/audio'
+import type { FilmPart } from '../viewer/parts'
 import type { Audio } from '../viewer/project'
 import { frameAt, frameCount } from '../viewer/project-time'
 import { follow, rubberband, rulerTicks, unrubberband, zoomAt, zoomed } from '../viewer/timeline'
@@ -34,7 +35,8 @@ export function wireTimeline(fps: number, tr: ReturnType<typeof createTransport>
     el.append(Object.assign(document.createElement('span'), { textContent: text }))
     if (error) el.append(Object.assign(document.createElement('span'), { className: 'badge', textContent: 'Error' }))
   }
-  const parts = wirePartLanes()
+  const goTo = (part: FilmPart) => (tr.pause(), tr.seek(part.firstFrame / fps))
+  const parts = wirePartLanes(fps, { goTo, changed: () => layout() })
   let now = 0
   let current = -1
   let settles: { i: number; file: string }[] = [] // lanes let go off their rest, springing back across relayouts
@@ -91,7 +93,8 @@ export function wireTimeline(fps: number, tr: ReturnType<typeof createTransport>
         return el
       }),
     )
-    parts.layout(px, duration)
+    parts.layout(px)
+    parts.at(now, duration)
     layoutNotes()
     const focused = [...lanes.children].findIndex((row) => row.contains(document.activeElement)) // a relayout keeps it
     lanes.replaceChildren(
@@ -294,6 +297,7 @@ export function wireTimeline(fps: number, tr: ReturnType<typeof createTransport>
     layout()
   }
   let dragX: number | null = null // cursor x while dragging on the Timeline, else null
+  let clipX: number | null = null // cursor x of a press on a Part's clip, until it has moved NEAR px (then it is a drag)
   // While adding a Note: the Frame and screen x a drag started at, and whether it has moved NEAR px (else a click).
   let span: { from: number; x: number; far: boolean } | null = null
   const NEAR = 4
@@ -309,8 +313,11 @@ export function wireTimeline(fps: number, tr: ReturnType<typeof createTransport>
     if (e.button !== 0) return
     track.setPointerCapture(e.pointerId)
     track.classList.add('held') // held (app.css): the playhead is at the pointer at once, mid-settle too
+    // A press on a Part goes to its start; while adding a Note it picks the time under the pointer, as anywhere else.
+    const part = notes?.picksSpan() ? undefined : parts.partAt(e.target)
+    if (part) (goTo(part), (clipX = e.clientX))
     dragX = e.clientX
-    seekAt(e.clientX)
+    if (!part) seekAt(e.clientX)
     if (notes?.picksSpan()) span = { from: tr.frame, x: e.clientX, far: false }
   })
   track.addEventListener('pointerup', () => {
@@ -320,12 +327,13 @@ export function wireTimeline(fps: number, tr: ReturnType<typeof createTransport>
   })
   track.addEventListener('lostpointercapture', () => {
     if (span) notes?.spanCancel() // taken back by the OS before pointerup
-    dragX = span = null
+    dragX = clipX = span = null
     track.classList.remove('held')
     playhead.style.translate = '' // springs back to the end it was pulled past
   })
   track.addEventListener('pointermove', (e) => {
-    if (dragX === null) return
+    if (dragX === null || (clipX !== null && Math.abs(e.clientX - clipX) < NEAR)) return
+    clipX = null
     // Past an edge, moving further out scrolls by as much as the cursor moved, so off-screen time is reachable.
     const r = scroll.getBoundingClientRect()
     const dx = e.clientX - dragX
@@ -390,9 +398,10 @@ export function wireTimeline(fps: number, tr: ReturnType<typeof createTransport>
       notes = n
       layoutNotes()
     },
-    /** New Scene lengths or thumbnails, after a reload. */
-    scenes(next: Strip[], total: number) {
+    /** New Scene lengths, thumbnails or Parts, after a reload. */
+    scenes(next: Strip[], total: number, film: FilmPart[]) {
       ;[list, duration] = [next, total]
+      parts.set(film)
       refit()
     },
     /** New Audio files, decoded or failed. The waveform is worked out here once, not on every zoom. */
@@ -416,7 +425,7 @@ export function wireTimeline(fps: number, tr: ReturnType<typeof createTransport>
       now = t
       const x = Math.min(t, drawnLength) * k()
       playhead.style.left = `${x}px`
-      parts.at(t)
+      parts.at(t, duration)
       if (scene !== current) {
         strips.children[current]?.removeAttribute('aria-current')
         strips.children[scene]?.setAttribute('aria-current', 'true')
