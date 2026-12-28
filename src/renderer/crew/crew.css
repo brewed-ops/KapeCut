@@ -1,1 +1,6 @@
-/* The Crew dock in the header and the Crew cursors over the window (#75). #crew-dock is hidden until then. */
+/* The Crew's dock in the header and its cursors over the window (#75). Both are canvases: crew-ui.ts moves and draws them. */
+#crew-dock { align-self: stretch; width: 148px; } /* eight dots 16 px apart, with room for the outer two to bounce */
+#crew-dots { display: block; width: 100%; height: 100%; }
+/* Over the panels, under what floats: the window menus, the Note popover and the drop overlay have a higher z-index, and
+   a modal dialog is in the top layer. It never takes a click. */
+#crew-layer { position: fixed; inset: 0; z-index: 1; width: 100%; height: 100%; pointer-events: none; }
