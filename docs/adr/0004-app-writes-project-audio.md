@@ -24,6 +24,8 @@ meanwhile is never shuffled by a stale page, while an edit that moved neither is
 app gives each one it makes an `id`, so an edit finds it after the Agent renamed it; one the Agent writes may have none. A
 film without markers has no such key, and nothing the app does adds it but the first marker.
 
+**The values of Parts are not in it.** What the user changes inside a Scene goes to `edits.json`, a file only the app writes (ADR 0015).
+
 **Every edit can be undone (#91).** Main keeps one list of steps for the open Project (`src/main/undo-list.ts`), beside
 the writes, so it outlives a page reload, runs in step with writes still on their way and ends when a Project opens. A
 step holds what the edit changed on disk, from what to what (`src/main/changes.ts`), never the file. Undo reads the file

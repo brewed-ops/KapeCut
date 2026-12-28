@@ -72,13 +72,17 @@ reserves the font's name, ship the maker's own file, not one you cut down.
 
 `skills/templates/<id>/`, as ADR 0011 lists it. Read `skills/templates/stand-in/` for the shape, not for the look.
 
-1. `motion.js`: the measured moves, one function each, all from Scene time.
-2. `examples/`: 3 to 6 Scenes that together show every move and layout, each with its Parts (SKILL.md, Parts). Only the
+1. `kc-parts.js`: copy it from `skills/kapecut/`, unchanged.
+2. `motion.js`: the measured moves, one function each, `move(g, t, part)`. Words, place, size, colour, start, end and easing come
+   from `part` (ADR 0011), never from a number of its own: sizes inside a move are parts of `part.size`, `part.w` or `part.h`.
+   Give the measured curve one of the four `ease` names, the closest, and use `part.enter(s)` for the other three. Where a
+   move goes back out, use `part.leave(s)`; draw nothing while `part.on` is false.
+3. `examples/`: 3 to 6 Scenes that together show every move and layout, each made with `kcParts` (SKILL.md, Parts). Only the
    `<canvas>` tag holds the size. Everything else is worked out from `W`, `H` and `S`, as the Agent changes that tag for
    another format, and so does the checker. Give the clip the source's pace.
-3. `style.md`: the guide, with the headings Colours, Type, Layout, Motion, Pace and Avoid. **Numbers, not adjectives**:
+4. `style.md`: the guide, with the headings Colours, Type, Layout, Motion, Pace and Avoid. **Numbers, not adjectives**:
    "words rise 0.05 S in 0.5 s, `1 - (1 - x) ** 4`, 0.1 s apart", never "smooth and lively". Then a line per example.
-4. `project.json`, in the first format of the card. `template.json`: claim only formats you looked at.
+5. `project.json`, in the first format of the card. `template.json`: claim only formats you looked at.
 
 A picture an example needs is one you drew. Huge words cropped by the edge on purpose are a `layout` Part: the checker
 fails a `type` Part that is cut off.
@@ -92,6 +96,9 @@ npm run template:check -- skills/templates/<id> [still at, seconds]
 It says `READY`, or one `FAIL <file>: <why>` per problem. Fix each at its cause and run it again. When nothing is wrong it
 makes `clip.mp4` and `still.jpg` from the examples, so run it after the last edit of any file. Then open the stills it
 names, in every format: it finds cut off words, not an ugly picture.
+
+Then try the hand edits: put an `edits.json` in a copy of the folder that changes the words, place, size, colour, start and easing of
+every Part, run `check-scenes.mjs` on it, and look at the stills. Each change must show, and nothing else may move.
 
 ## 6. Compare
 

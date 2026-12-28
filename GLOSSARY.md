@@ -59,8 +59,12 @@ Seconds from the start of the first Scene. The Scenes follow each other in order
 _Avoid_: global time, timecode
 
 **Part**:
-One named thing inside a Scene that starts and ends at a Scene time: a headline, a picture, a camera push. A Scene says which Parts it has, in `window.PARTS` (ADR 0009); one that does not still plays. On the Timeline a Part is a clip, which brightens while the playhead is on it.
+One named thing inside a Scene that starts and ends at a Scene time: a headline, a picture, a camera push. A Scene says which Parts it has, in `window.PARTS` (ADR 0009); one that does not still plays. A Part with an `id` in a Scene made with `kcParts` can be edited by hand. On the Timeline a Part is a clip, which brightens while the playhead is on it.
 _Avoid_: layer, clip, element, track
+
+**Hand edit**:
+A value of a Part the user changed in KapeCut: its start, end, words, place, size, colour or easing. Kept in `edits.json`, which only KapeCut writes, and it wins over the Scene's own value (ADR 0015).
+_Avoid_: override, tweak
 
 **Lane**:
 One row of the Timeline, holding one kind of Part or one Audio file. The Part Lanes are layout, type, camera and light, in that order, with the moves Lane under them: a dot where each Part starts and at each beat of `window.EVENTS`. One button hides them.

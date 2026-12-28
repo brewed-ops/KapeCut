@@ -18,13 +18,15 @@ export function wirePartLanes(fps: number, { goTo, changed }: { goTo(part: FilmP
   let parts: FilmPart[] = []
   let beats: FilmBeat[] = []
   let open = true // the user's choice; with no Parts there is nothing to show either way
+  let forced = false // a Replay build shows them whatever the choice
   let stale = false // the clips are drawn from an older list, or shown when they should not be
   let clips: { part: FilmPart; el: HTMLElement; on: boolean }[] = []
 
   const draw = () => {
     stale = false
-    moves.set(open ? parts : [], open ? beats : [])
-    clips = (open ? parts : []).map((part) => {
+    const seen = open || forced
+    moves.set(seen ? parts : [], seen ? beats : [])
+    clips = (seen ? parts : []).map((part) => {
       const el = Object.assign(document.createElement('button'), { title: `${part.label}, ${part.start.toFixed(2)}s to ${part.end.toFixed(2)}s` })
       el.append(Object.assign(document.createElement('span'), { textContent: part.label })) // a Scene's own words: text, never markup
       el.addEventListener('click', (e) => e.detail === 0 && goTo(part)) // Enter; a press is the track's (partAt)
@@ -59,7 +61,12 @@ export function wirePartLanes(fps: number, { goTo, changed }: { goTo(part: FilmP
       show()
     },
     /** Whether they show, so a drag may catch on them. */
-    shown: () => open,
+    shown: () => open || forced,
+    /** A Replay build shows every Lane, then gives the user's choice back; drawn on the next layout. */
+    force(on: boolean) {
+      if (!open) stale = true
+      forced = on
+    },
     /** The Timeline is laid out: Project time t is t * px from the track's left. */
     layout(px: number) {
       if (stale) draw()

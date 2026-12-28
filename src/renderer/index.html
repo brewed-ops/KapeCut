@@ -215,7 +215,7 @@
       <section class="window timeline" id="timeline" hidden>
         <div class="titlebar">
           <span class="title" id="tl-title">Timeline</span>
-          <span id="clock" hidden><span id="time">0.00s</span><span id="total"></span><span id="frame-no">F 0</span><span id="play-state">Paused</span></span>
+          <span id="clock" hidden><span id="time">0.00s</span><span id="total"></span><span id="frame-no">F 0</span><span id="play-state">Paused</span><span id="replay-state" role="status"></span></span>
           <div class="transport" id="transport" hidden>
             <button id="back" aria-label="Previous Frame"><svg data-icon="previous-frame"></svg></button>
             <button id="play" aria-label="Play"><svg data-icon="play.play pause.pause"></svg></button>
@@ -224,6 +224,8 @@
             <button id="mute" aria-label="Mute audio" aria-pressed="false" title="Mute audio (editor only)" hidden><svg data-icon="speaker-0 speaker-1.on speaker-mute.off"></svg></button>
             <input id="scrub" type="range" min="0" value="0" aria-label="Project time" />
           </div>
+          <!-- Replay build (#78): replay/replay-ui.ts, replay/replay.css -->
+          <button id="replay" title="Replay build (R): watch the Crew build this film" aria-keyshortcuts="R" disabled><svg data-icon="history"></svg><span class="label">Replay build</span></button>
           <span class="zoom" id="zoom">
             <!-- shown when a Scene has Parts -->
             <button id="part-lanes-toggle" aria-pressed="true" title="Show or hide the Part Lanes" hidden>Parts</button>

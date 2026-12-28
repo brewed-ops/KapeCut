@@ -1,4 +1,4 @@
-import { spawn } from 'node:child_process'
+import { execFile, spawn, type ChildProcess } from 'node:child_process'
 import { lstat, mkdir, open, readdir, readFile, rename, rm, rmdir, stat, writeFile } from 'node:fs/promises'
 import { basename, join } from 'node:path'
 import { MADE, readTemplate } from '../renderer/style/template'
@@ -50,15 +50,32 @@ function readerOf(head: Buffer): { reader: string; picture: boolean } | 'heic' |
   return null
 }
 
+/**
+ * Ends a program at once, with what it started. On Windows the ffmpeg on PATH is often a small launcher (Chocolatey, Scoop):
+ * ending that alone leaves the real one at work, holding our pipes and the file.
+ */
+function end(p: ChildProcess) {
+  if (process.platform !== 'win32') return void p.kill('SIGKILL')
+  execFile('taskkill', ['/pid', String(p.pid), '/t', '/f'], { windowsHide: true }, (e) => e && p.kill('SIGKILL'))
+}
+
 /** Runs ffmpeg or ffprobe to its end. each: its output as it comes. Rejects with its last words, or once stop says so, after it is gone. */
 function run(tool: string, args: string[], o: { stop: AbortSignal; cwd?: string; each?: (data: Buffer) => void }) {
   return new Promise<void>((done, fail) => {
-    const p = spawn(tool, args, { cwd: o.cwd, windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'], signal: o.stop, killSignal: 'SIGKILL' })
+    if (o.stop.aborted) return fail(new Error('stopped'))
+    const p = spawn(tool, args, { cwd: o.cwd, windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] })
+    const stop = () => end(p)
+    if (p.pid !== undefined) o.stop.addEventListener('abort', stop, { once: true })
     let said = ''
     p.stdout.on('data', (d: Buffer) => o.each?.(d))
     p.stderr.on('data', (d: Buffer) => (said = (said + d).slice(-2000)))
-    p.on('error', (e) => p.pid === undefined && fail(new Error(`Could not run ${tool}: ${e.message}`))) // a stop ends in close too
-    p.on('close', (code) => (o.stop.aborted ? fail(new Error('stopped')) : code === 0 ? done() : fail(new Error(said.trim().split('\n').pop() || `${tool} failed (${code})`))))
+    p.on('error', (e) => p.pid === undefined && fail(new Error(`Could not run ${tool}: ${e.message}`)))
+    p.on('close', (code) => {
+      o.stop.removeEventListener('abort', stop)
+      if (o.stop.aborted) fail(new Error('stopped'))
+      else if (code === 0) done()
+      else fail(new Error(said.trim().split('\n').pop() || `${tool} failed (${code})`))
+    })
   })
 }
 

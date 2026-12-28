@@ -9,14 +9,17 @@ import { execSync, spawnSync } from 'node:child_process'
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { homedir, tmpdir } from 'node:os'
-import { delimiter, dirname, join, resolve } from 'node:path'
+import { delimiter, dirname, join, relative, resolve } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
+import './kc-parts.js' // puts kcParts on globalThis
 import { covered, readPlatforms } from './safe-zones.mjs'
 
 const HERE = dirname(fileURLToPath(import.meta.url))
 const STAND_IN = join(HERE, 'kc-video-stand-in.js')
 // KapeCut's own reader of window.PARTS (ADR 0009), run inside the Scene's page, where the list is.
 const READ_PARTS = readFileSync(join(HERE, 'read-parts.mjs'), 'utf8').replace(/^export /gm, '')
+// What gives a Scene's Parts their values (ADR 0015): this copy runs in the check, as KapeCut runs its own.
+const HELPER = join(HERE, 'kc-parts.js')
 const LIMIT = 15_000 // KapeCut waits this long for window.ready
 
 const quit = (message) => {
@@ -54,6 +57,22 @@ const zoneWarnings = (parts) =>
     const names = by.map((p) => `${p.name} (${p.sides.join(', ')})`).join(' and ')
     return by.length ? [`type Part "${label}" reaches into what ${names} cover${by.length > 1 ? '' : 's'}`] : []
   })
+// The values the user changed by hand in KapeCut. What is wrong there is the user's or KapeCut's, so it never fails a Scene.
+const editsFile = join(dir, 'edits.json')
+const { scenes: edits, problems: editProblems } = globalThis.kcParts.readEdits(existsSync(editsFile) ? readFileSync(editsFile, 'utf8') : '')
+/** A Scene's path as edits.json has it. */
+const editKey = (file) => String(file).split('/').filter((p) => p && p !== '.').join('/')
+const lost = (id, file) => `edits.json: "${id}" in ${file} changes nothing, as its Part is gone. It is kept`
+/** Is each kc-parts.js the Scene loads there, and the one of this folder? Without it the page cannot be opened alone. */
+function checkHelper(urls, errors, warnings) {
+  const text = (path) => readFileSync(path, 'utf8').replaceAll('\r', '')
+  for (const url of urls) {
+    const path = fileURLToPath(url)
+    const name = relative(dir, path).replaceAll('\\', '/')
+    if (!existsSync(path)) errors.push(`${name} is missing: copy kc-parts.js from this skill's folder there`)
+    else if (text(path) !== text(HELPER)) warnings.push(`${name} is not the copy in this skill's folder, which KapeCut uses: copy it again`)
+  }
+}
 // KapeCut's rule (parseProject): every file project.json names stays inside the Project folder.
 const outside = (f) => typeof f !== 'string' || !f || f.startsWith('/') || f.includes('\\') || f.split('/').includes('..')
 
@@ -77,16 +96,20 @@ function findPlaywright() {
   }
 }
 
-async function checkScene(browser, url, out, warnings) {
+async function checkScene(browser, url, out, warnings, file) {
   const page = await browser.newPage()
   const errors = []
   // KapeCut's /kc-video.js is not there outside KapeCut: the stand-in draws the video, and the load error is expected.
   await page.addInitScript({ path: STAND_IN })
+  await page.addInitScript({ path: HELPER })
+  const mine = Object.hasOwn(edits, editKey(file)) ? edits[editKey(file)] : {}
+  await page.addInitScript((given) => void (window.kapecutEdits = () => given), { size, edits: mine })
   page.on('pageerror', (e) => errors.push(e.message))
-  page.on('console', (m) => m.type() === 'error' && !m.location().url.endsWith('/kc-video.js') && errors.push(m.text()))
+  page.on('console', (m) => m.type() === 'error' && !/\/kc-(video|parts)\.js$/.test(m.location().url) && errors.push(m.text()))
   // Each runs in the page, so each builds its own timeout: page.evaluate takes no closures.
   try {
     await page.goto(url)
+    checkHelper(await page.evaluate(() => [...document.scripts].map((s) => s.src.replace(/[?#].*/, '')).filter((src) => /^file:.*\/kc-parts\.js$/.test(src))), errors, warnings)
     // What KapeCut checks before the first Frame.
     const total = await page.evaluate(
       async ({ w, h, limit }) => {
@@ -105,12 +128,14 @@ async function checkScene(browser, url, out, warnings) {
     const { parts, problems } = await page.evaluate(`(() => {
       ${READ_PARTS}
       try {
-        return readParts(window.PARTS, ${JSON.stringify({ total, size })})
+        return readParts(window.PARTS, { ...${JSON.stringify({ total, size })}, ids: !!window.kcParts?.live })
       } catch {
         return { parts: [], problems: ['PARTS could not be read'] } // reading window.PARTS itself threw
       }
     })()`)
     errors.push(...problems)
+    const live = await page.evaluate(() => window.kcParts?.live && { problems: window.kcParts.live.problems, gone: window.kcParts.live.gone })
+    warnings.push(...(live?.problems ?? []).map((p) => `edits.json: ${p}`), ...(live?.gone ?? Object.keys(mine)).map((id) => lost(id, file)))
     warnings.push(...zoneWarnings(parts))
     const end = Math.max(0, total - 1 / fps)
     for (const [name, t] of [['start', 0], ['middle', total / 2], ['end', end], ...at.map((t) => [`t${t}`, t])]) {
@@ -188,13 +213,15 @@ for (const [i, file] of scenes.entries()) {
   const path = join(dir, String(file))
   const warnings = []
   // One Scene per page, a new page each time, so one Scene's globals never hide another's missing function.
-  const errors = outside(file) ? [`${file} must be a file inside the Project folder`] : !existsSync(path) ? [`${file} is missing`] : browser ? await checkScene(browser, pathToFileURL(path).href, join(out, `scene-${i + 1}`), warnings) : stillCheck(exe, pathToFileURL(path).href)
+  const errors = outside(file) ? [`${file} must be a file inside the Project folder`] : !existsSync(path) ? [`${file} is missing`] : browser ? await checkScene(browser, pathToFileURL(path).href, join(out, `scene-${i + 1}`), warnings, file) : stillCheck(exe, pathToFileURL(path).href)
   if (errors.length) failed++
   console.log(`${errors.length ? 'FAIL' : 'PASS'} ${file}`)
   for (const e of errors) console.log(`  ${e}`)
   for (const w of warnings) console.log(`  warning: ${w}`)
 }
 await browser?.close()
+for (const p of editProblems) console.log(`warning: ${p}`)
+for (const file of Object.keys(edits)) if (!scenes.some((s) => editKey(s) === file)) for (const id of Object.keys(edits[file])) console.log(`warning: ${lost(id, file)}`)
 // A listed Audio file that is missing stops the Export.
 for (const a of Array.isArray(project.audio) ? project.audio : []) {
   const file = a?.file

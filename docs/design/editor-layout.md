@@ -29,6 +29,10 @@ the wide one. A new size in project.json reloads the page into the other window 
   Between the ruler and the Notes is a row for the markers (#95), there while the film has one; the rows then stand 2 px apart
   instead of 3, so every Lane still fits. The ruler itself is left free for the range (#93).
   The Part Lanes (layout, type, camera, light) show once a Scene has Parts; the Parts button beside the zoom hides them.
+- **Replay build** (#78): the button, the Crew menu or R empties the window and shows one key. Pressed, the Crew builds the finished film
+  again in 7.6 s whatever its length (press 0.55 s, build 6.2 s, a rest of 0.25 s, back 0.6 s), then it plays. The long playhead line is
+  gone while they work and drops down when they are done. Escape, a save, an Export or another command puts the window back as it was.
+  `replay/replay.ts` says what is on screen when; `replay/replay-ui.ts` draws it.
 - **Crew log** and **Notes** are two tabs of one panel (#76). It opens on Notes when the Project has some; N and P open Notes.
 - **Code** is read only. **Motion** shows the easing of the current Part, the last one that came in, as a curve; the dot goes
   along it from the Part's start to its end, as a Part does not say how long its easing takes. With none given it says so.
@@ -90,6 +94,7 @@ Every area has its own folder in `src/renderer/` for its code and its styles, so
 | #71 Code (built) | `#code` in `main`; once it is not hidden, Notes drops to the bottom row. `wireCode` returns `line(n)`, where a line is in the window, and `reveal(n)` | `code/code-ui.ts`, `code/code.css` |
 | #72 Part Lanes | `#part-lanes` between the Scenes and the sound; a row with `data-lane` gets its name at the left | `timeline/part-lanes.ts`, `timeline/part-lanes.css` |
 | #75 Crew dock, cursors | `#crew-dock` in the header; `#crew-layer` over the window. `crew.send(id, place)` sends a cursor | `crew/crew-ui.ts`, `crew/motion.ts` (the physics, pure), `crew/draw.ts`, `crew/crew.css`; shots: `node scripts/shot-crew.mjs` |
+| #78 Replay build | `#replay` in the Timeline's title row; while one runs `main` has `data-replay` with its step. The Crew's cursors are its own through `crew.cast(...)`. `pieces` and `whole` of `replayAt()` are for the pieces on the Stage (#79) | `replay/replay.ts` (pure), `replay/replay-ui.ts`, `replay/replay.css`; shots: `node scripts/shot-replay.mjs` (`--clip` for an mp4) |
 | #83 Templates tab (built) | `#templates` in `.side`, a tab beside `#files` (`data-place="library"`) | `style/templates-tab.ts`, `style/templates-tab.css`, the wall both share in `style/wall.ts`; shots: `npm run shot:style` |
 | #76 Crew live, Crew log | `#crew-log`, a tab of the Notes place. `steps.ts` (pure) says which save moves whom where; `live-ui.ts` finds the places and takes a Step from any source with `take(step)`; `activity.ts` (pure) reads the Agent's own lines (#77, ADR 0010) | `crew/steps.ts`, `crew/activity.ts`, `crew/live-ui.ts`, `crew/crew.css`; shots: `node scripts/shot-live.mjs` |
 | #80 Style screen (built) | `#pick`, in the place of `main` | `style/style-screen.ts`, `style/style-screen.css`; shots: `npm run shot:style` |
