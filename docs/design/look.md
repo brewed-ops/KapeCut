@@ -9,7 +9,7 @@ there as a variable before any UI uses it.
 - Ground: warm ink `--bg` with the fine grain tile (`src/renderer/styles/grain.png`) over it. Panels one step
   lighter: `--panel`, `--panel-2`.
 - One accent: amber `--accent`. Used on the main action, the key words of a headline, the active file or tab, and
-  small mono labels. Nothing else is coloured.
+  small mono labels. Nothing else is coloured, with one exception: [Lane and Crew colours](#lane-and-crew-colours).
 - Text: cream `--text`, muted `--muted`, dim `--dim`.
 - Type: Archivo Black (`--display`) for headlines, heavy and tight; a clean sans (`--sans`) for body; mono
   (`--mono`) in small caps with wide tracking for eyebrows and labels.
@@ -17,10 +17,38 @@ there as a variable before any UI uses it.
   amber) and a mono title. Windows may overlap.
 - Main button: solid amber, dark text, heavy caps, small arrow.
 - Pixel KAPE stands beside the windows, not inside a card.
-- Colour stays flat: no glow, no gradient on text, no second accent colour.
+- Colour stays flat: no glow, no gradient on text, no second accent colour. The Lane and Crew colours are not accents.
 
 A working page in this exact look, with the tokens and the grain tile embedded:
 `C:\Users\kvill\Downloads\matt-pocock-skills-map.html` (Kenneth's machine).
+
+## Lane and Crew colours
+
+The one exception to "one accent" (#66): eight muted colours, one per Crew member. A Lane has the colour of the member
+that works on it.
+
+| Token | Lane | Crew member |
+|---|---|---|
+| `--crew-scenes` | scenes | scenes |
+| `--crew-layout` | layout | layout |
+| `--crew-type` | type | type |
+| `--crew-camera` | camera | camera |
+| `--crew-light` | light | light |
+| `--crew-sound` | sound | sound |
+| `--crew-code` | none | code |
+| `--crew-review` | none | review |
+
+- **Allowed on**: Lanes (clips, waves, dots, and the same dot beside a Part's name in the Stage header or Parts list),
+  the Crew (dock, cursors, name tags, trails, boxes, the dot beside a Crew log line) and Light swatches. Nowhere else:
+  not on buttons, menus, focus, selection, the playhead or code colouring.
+- A Light swatch shows the film's own colour, from the `color` of a `light` Part, not one of these tokens.
+- The moves Lane has no colour of its own: each dot takes the colour of its Part's Lane.
+- Text on any of the eight is `--on-crew`, dark in every theme, at 4.5:1 or better. That holds for the token as it is:
+  a clip at rest is not darkened under its label, and the one under the playhead gets lighter.
+- They are fills, not text colours: 3:1 on `--bg`, too low for small text in Coffee and Light. A name beside a dot
+  stays `--text` or `--muted`.
+- Dark sets them and Glass uses the same. Coffee and Light set their own, deeper, so they show on a pale ground. System
+  follows Dark or Light. `src/renderer/styles/crew-colours.test.ts` holds both ratios.
 
 ## Themes
 
@@ -36,7 +64,8 @@ The preload sets `data-theme` on `<html>` before the first paint, and main paint
 
 The same tokens again under `:root[data-theme='coffee']` in `tokens.css`: warm paper `--bg`, panels a step lighter
 (`--panel`) and darker (`--panel-2`), ink `--text`. The grain stays, lighter (`--grain-blend`: soft-light instead of
-overlay). Nothing else changes: same type, same single amber.
+overlay). The Lane and Crew colours deepen. Nothing else changes: same type,
+same single amber.
 
 - The amber darkens (`#965400`) so it reads as text at 5:1 on the paper and still carries `--bg` text on the main
   button.
@@ -45,7 +74,7 @@ overlay). Nothing else changes: same type, same single amber.
 ### Light
 
 `:root[data-theme='light']`: cool grey-white, frosted panels over a white wash, no grain, kept exactly as 0.0.1 shipped
-it. The one exception to the single amber: its one accent is blue (`#0066cc`, 5:1 on its `--bg`).
+it. Its one accent is blue instead of amber (`#0066cc`, 5:1 on its `--bg`).
 
 ### Glass
 
