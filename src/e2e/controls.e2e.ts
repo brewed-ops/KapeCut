@@ -165,7 +165,7 @@ test('every control takes its size from the control-size tokens, and a token cha
   const { app, page } = await launch({ project: dir, userData })
   try {
     await expectNarrow(page)
-    await page.setViewportSize({ width: 1440, height: 900 })
+    await page.setViewportSize({ width: 1920, height: 1080 }) // room for the icons in the Stage's title row (#73)
     await openEverything(page)
     // Compact, but a mouse still hits them: the issue's sizes.
     const tokens = { h: '28px', 'h-export': '32px', 'h-icon': '26px', 'h-small': '22px', 'pad-x': '12px', 'pad-x-small': '8px', gap: '6px', icon: '14px', 'icon-small': '12px', font: '12px' }

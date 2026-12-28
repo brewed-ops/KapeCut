@@ -130,7 +130,7 @@ for (const [shape, w, h, connected] of [['9:16', 108, 192, false], ['9:16', 108,
       mkdirSync(dirname(join(dir, HANDSHAKE)), { recursive: true })
       writeFileSync(join(dir, HANDSHAKE), JSON.stringify({ version: 1, connected: new Date().toISOString() }))
     }
-    const { app, page } = await launch({ project: dir })
+    const { app, page } = await launch({ realSize: true, project: dir })
     try {
       // Asks for 1x1 and gets the window's minimum size: the narrowest a user can make it, not only its page.
       await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setSize(1, 1))
@@ -181,7 +181,7 @@ test('smallest window, a tall Timeline: the window fits a 1080p laptop at 150%, 
   const files = ['a.wav', 'b.wav', 'c.wav', 'd.wav', 'e.wav', 'f.wav'] // more than the Timeline has room for
   for (const f of files) writeFileSync(join(dir, f), wav(1))
   writeFileSync(join(dir, 'project.json'), JSON.stringify({ name: 'Layout', size: { w: 108, h: 192 }, fps: 30, scenes: ['a.html'], audio: files.map((file) => ({ file, start: 0, volume: 1 })) }))
-  const { app, page } = await launch({ project: dir })
+  const { app, page } = await launch({ realSize: true, project: dir })
   try {
     await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setSize(1, 1))
     // 600 high: fits 1920x1080 at 150%, which leaves 1280x672 under the taskbar.
