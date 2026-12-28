@@ -1,5 +1,6 @@
 import { kapecut } from '../bridge'
 import { $ } from '../dom'
+import { provide } from '../menus/commands'
 
 /**
  * The header's Guide button and its panel (#27). Called once Setup has passed: with seen false (the first launch) the
@@ -13,6 +14,7 @@ export function wireGuide(seen: boolean) {
     panel.focus() // the panel, not the first control: no focus ring on Close
   }
   button.addEventListener('click', open)
+  provide({ guide: { run: open } })
   $('guide-close').addEventListener('click', () => panel.close())
   panel.addEventListener('close', () => button.focus())
   // Keys in the panel are not the transport's or the Notes' (Space, N), as in Settings.

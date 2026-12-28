@@ -75,10 +75,12 @@ body:has(.files.dropping) header { -webkit-app-region: no-drag; }
 #agent-status[data-s='none'] [data-face='none'], #agent-status[data-s='active'] [data-face='active'], #agent-status[data-s='active'] i::after,
 #agent-status[data-s='idle'] [data-face='idle'], #agent-status[data-s='idle'] i::before { opacity: 1; }
 #agent-status-text { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+header:has(#export-status:not(:empty)) :is(#projects, #guide) .label { display: none; } /* a message needs the room, and the menus name both */
 /* A small window: only the dot, so the header never scrolls. */
 @media (max-width: 1180px) {
   #agent-status { width: var(--control-h); padding: 0; justify-content: center; }
   #agent-status :is(.faces, .name) { display: none; }
+  :is(#projects summary, #guide) .label { display: none; } /* room for the menus, which name both */
 }
 .win-buttons { align-self: center; display: flex; gap: 2px; } /* they end on the panels' right edge; caption buttons sit nearly touching, like the OS's own */
 .win-buttons button { width: calc(var(--control-h-icon) + 8px); /* caption buttons run wider than tall */ height: var(--control-h-icon); display: grid; place-items: center; padding: 0; border: 0; border-radius: 8px; background: none; color: var(--muted); cursor: pointer; }
@@ -108,6 +110,27 @@ body:has(.files.dropping) header { -webkit-app-region: no-drag; }
 #resolution option:disabled { color: var(--dim); }
 /* The pages an Export draws from: laid out at the Export resolution, never seen. */
 iframe.export { position: fixed; top: 0; left: 0; border: 0; visibility: hidden; pointer-events: none; }
+
+/* File, Edit, Scene, Sound, Crew (#67). An item's own check, key or arrow sits at its ends; a list opens beside its item. */
+#menus { align-self: center; display: flex; -webkit-app-region: no-drag; }
+#menus > .menu { position: relative; }
+#menus button { height: var(--control-h); border: 0; border-radius: 8px; background: none; color: var(--text); font: 500 13px/var(--lead-label) var(--sans); white-space: nowrap; cursor: pointer; }
+#menus > .menu > button { padding: 0 var(--control-pad-x-small); color: var(--muted); }
+#menus > .menu > button:is(:hover, [aria-expanded='true']) { background: var(--panel-2); color: var(--text); }
+#menus button:focus-visible { outline: 1.5px solid var(--accent); outline-offset: -1.5px; }
+#menus :is(.drop, .list) { position: absolute; z-index: 2; min-width: 220px; padding: 6px; background: var(--panel-2); border: 1.5px solid var(--frame); border-radius: 12px; box-shadow: var(--shadow); }
+#menus .drop { top: calc(100% + 8px); left: 0; }
+#menus .list { left: calc(100% - 6px); max-width: 320px; max-height: 50dvh; overflow: auto; scrollbar-width: thin; scrollbar-color: var(--frame) transparent; }
+#menus [role='menu'] > button { display: flex; align-items: center; gap: var(--control-gap); width: 100%; padding: 0 var(--control-pad-x-small); text-align: left; }
+#menus [role='menu'] > button:is(:focus, [aria-expanded='true']) { background: var(--panel); outline: none; }
+#menus [role='menu'] > button:focus-visible { outline: 1.5px solid var(--accent); }
+#menus [role='menu'] > button[aria-disabled='true'] { color: var(--dim); opacity: 0.6; cursor: default; scale: none; filter: none; }
+#menus .label { flex: 1; overflow: hidden; text-overflow: ellipsis; }
+#menus kbd { margin-left: 18px; color: var(--dim); font: 500 11px/var(--lead-label) var(--mono); }
+#menus .more { rotate: -90deg; color: var(--dim); }
+#menus .check { color: var(--accent); visibility: hidden; }
+#menus [aria-checked='true'] .check { visibility: visible; }
+#menus hr { margin: 6px var(--control-pad-x-small); border: 0; border-top: 1.5px solid var(--frame); }
 
 /* Projects: a pill button, then a divider, then the open Project's name (its size and fps dimmed). */
 #projects { position: relative; align-self: center; }

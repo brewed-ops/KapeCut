@@ -1,0 +1,99 @@
+import { beforeEach, expect, test, vi } from 'vitest'
+
+// A fresh list per test: commands.ts holds one registry for the page.
+let c: typeof import('./commands')
+beforeEach(async () => {
+  vi.resetModules()
+  c = await import('./commands')
+})
+
+const press = (key: string, code: string, more: Partial<KeyboardEvent> = {}) =>
+  ({ key, code, ctrlKey: false, metaKey: false, altKey: false, shiftKey: false, repeat: false, ...more }) as KeyboardEvent
+const entry = (id: string, mac = false) => c.menuModel(mac).flatMap((m) => m.items).find((i) => 'id' in i && i.id === id)
+
+test('the five menus, every item greyed until its part of the app provides it', () => {
+  const model = c.menuModel(false)
+  expect(model.map((m) => m.label)).toEqual(['File', 'Edit', 'Scene', 'Sound', 'Crew'])
+  const ids = model.flatMap((m) => m.items).flatMap((i) => ('id' in i ? [i.id] : []))
+  expect(new Set(ids).size).toBe(ids.length)
+  expect(entry('export')).toMatchObject({ label: 'Export...', enabled: false })
+  let ready = true
+  c.provide({ export: { run: () => {}, enabled: () => ready } })
+  expect(entry('export')).toMatchObject({ enabled: true })
+  ready = false
+  expect(entry('export')).toMatchObject({ enabled: false })
+})
+
+test('each item shows its key as this OS writes it; only keys with Ctrl or Cmd become native accelerators', () => {
+  expect(entry('open-folder')).toMatchObject({ key: 'Ctrl+O', accelerator: 'CmdOrCtrl+O' })
+  expect(entry('open-folder', true)).toMatchObject({ key: '\u2318O' })
+  expect(entry('note')).toMatchObject({ key: 'N' })
+  expect(entry('note')).not.toHaveProperty('accelerator')
+})
+
+test('a key press finds its command: letters by key, the rest by place on the keyboard, Ctrl or Cmd by OS', () => {
+  const id = (e: KeyboardEvent, mac = false) => c.commandFor(e, mac)
+  expect(id(press('n', 'KeyN'))).toBe('note')
+  expect(id(press('N', 'KeyN', { shiftKey: true }))).toBe('note')
+  expect(id(press(' ', 'Space'))).toBe('play')
+  expect(id(press('+', 'Equal', { shiftKey: true }))).toBe('zoom-in')
+  expect(id(press('-', 'NumpadSubtract'))).toBe('zoom-out')
+  expect(id(press('Backspace', 'Backspace'))).toBe('delete-scene')
+  expect(id(press('o', 'KeyO', { ctrlKey: true }))).toBe('open-folder')
+  expect(id(press('o', 'KeyO', { metaKey: true }))).toBeUndefined()
+  expect(id(press('o', 'KeyO', { metaKey: true }), true)).toBe('open-folder')
+  expect(id(press('n', 'KeyN', { ctrlKey: true }))).toBeUndefined()
+  expect(id(press('=', 'Equal', { ctrlKey: true }))).toBeUndefined() // the page never zooms (#52)
+  expect(id(press('z', 'KeyZ', { ctrlKey: true }))).toBeUndefined() // the OS's own, in text fields
+})
+
+test('no key belongs to two commands', () => {
+  const keys = c.MENUS.flatMap((m) => m.items).flatMap((i) => (i === '-' ? [] : [...(i.keys ?? [])]))
+  expect(new Set(keys).size).toBe(keys.length)
+})
+
+test('a greyed command never runs; its key may say why instead', () => {
+  const [run, refused] = [vi.fn(), vi.fn()]
+  c.provide({ note: { run, refused, enabled: () => false } })
+  c.runCommand('note')
+  expect(run).not.toHaveBeenCalled()
+  expect(refused).not.toHaveBeenCalled()
+  c.runKey('note', press('n', 'KeyN'))
+  expect(run).not.toHaveBeenCalled()
+  expect(refused).toHaveBeenCalledOnce()
+})
+
+test('a held key repeats only the commands that step', () => {
+  const [play, next] = [vi.fn(), vi.fn()]
+  c.provide({ play: { run: play }, 'next-frame': { run: next } })
+  c.runKey('play', press(' ', 'Space', { repeat: true }))
+  c.runKey('next-frame', press('ArrowRight', 'ArrowRight', { repeat: true }))
+  expect(play).not.toHaveBeenCalled()
+  expect(next).toHaveBeenCalledOnce()
+})
+
+test('a list item opens its rows, is greyed while it has none, and runs only a row it has that is not greyed', () => {
+  const run = vi.fn()
+  let rows = [{ arg: '/a', label: 'a' }, { arg: '/b', label: 'b', enabled: false }]
+  c.provide({ recent: { run, items: () => rows } })
+  expect(entry('recent')).toMatchObject({ enabled: true, items: [{ arg: '/a', label: 'a', enabled: true }, { arg: '/b', enabled: false }] })
+  c.runCommand('recent', '/a')
+  c.runCommand('recent', '/b')
+  c.runCommand('recent', '/gone')
+  c.runCommand('recent')
+  expect(run.mock.calls.map(([arg]) => arg)).toEqual(['/a'])
+  rows = []
+  expect(entry('recent')).toMatchObject({ enabled: false })
+})
+
+test('watchers hear of a change once per batch, and only when the menus really differ', async () => {
+  const seen = vi.fn()
+  c.watchMenus(false, seen)
+  await vi.waitFor(() => expect(seen).toHaveBeenCalledOnce())
+  c.provide({ guide: { run: () => {} } })
+  c.menusChanged()
+  await vi.waitFor(() => expect(seen).toHaveBeenCalledTimes(2))
+  c.menusChanged()
+  await new Promise((r) => setTimeout(r))
+  expect(seen).toHaveBeenCalledTimes(2)
+})

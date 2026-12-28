@@ -1,0 +1,361 @@
+import { expect, test, type ElectronApplication, type Page } from '@playwright/test'
+import { launch } from './launch'
+import { wav } from './wav'
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { basename, join } from 'node:path'
+
+// The File, Edit, Scene, Sound and Crew menus (#67): one list of commands behind the window's menus, the native menu bar
+// and the shortcuts (src/renderer/menus/commands.ts).
+
+const scene = `<canvas id="c"></canvas><script>
+  const k = Number(new URLSearchParams(location.search).get('scale') ?? 1)
+  Object.assign(document.getElementById('c'), { width: 2 * Math.round(54 * k), height: 2 * Math.round(96 * k) })
+  window.TOTAL = 0.5
+  window.renderAt = () => {}
+</script>`
+
+// Three 0.5 s Scenes (cuts at Frames 15 and 30), tone.wav in the folder and off the Timeline, one open and one done Note.
+function project(scenes = ['a.html', 'b.html', 'c.html']) {
+  const dir = mkdtempSync(join(tmpdir(), 'kapecut-menus-'))
+  writeFileSync(join(dir, 'project.json'), JSON.stringify({ name: 'Menus', size: { w: 108, h: 192 }, fps: 30, scenes }))
+  for (const s of scenes) writeFileSync(join(dir, s), scene)
+  writeFileSync(join(dir, 'tone.wav'), wav(1))
+  const T = '2026-11-23T10:00:00.000Z'
+  const note = (n: number, done: boolean) => ({ n, text: `Note ${n}`, done, scene: 'a.html', sceneTime: 0, time: 0, frame: 0, point: { x: 50, y: 50 }, created: T, updated: T })
+  writeFileSync(join(dir, 'notes.json'), JSON.stringify({ version: 1, next: 3, notes: [note(1, false), note(2, true)] }))
+  return dir
+}
+const cleanUp = (...dirs: string[]) => {
+  for (const d of dirs)
+    try {
+      rmSync(d, { recursive: true, force: true, maxRetries: 10 })
+    } catch {
+      // Electron's helpers can hold a profile a moment past close: left for the OS
+    }
+}
+
+const top = (page: Page, menu: string) => page.locator('#menus').getByRole('menuitem', { name: menu, exact: true })
+const open = async (page: Page, menu: string) => {
+  await top(page, menu).click()
+  return page.getByRole('menu', { name: menu, exact: true })
+}
+// An item's name is its label; its key is aria-keyshortcuts, not part of the name.
+const item = (page: Page, name: string) =>
+  page.locator('#menus').getByRole('menuitem', { name, exact: true }).or(page.locator('#menus').getByRole('menuitemcheckbox', { name, exact: true }))
+/** Picks an item, and a row of its list. */
+async function pick(page: Page, menu: string, name: string, row?: string) {
+  await open(page, menu)
+  await item(page, name).click()
+  if (row) await page.getByRole('menu', { name, exact: true }).getByText(row, { exact: true }).click()
+  await expect(page.locator('#menus [role="menu"]')).toHaveCount(0)
+}
+type Native = { label: string; enabled: boolean; checked: boolean; role?: string; rows?: string[] }
+const native = (app: ElectronApplication, menu: string) =>
+  app.evaluate(({ Menu }, menu) => {
+    const items = Menu.getApplicationMenu()?.items.find((i) => i.label === menu)?.submenu?.items ?? []
+    return items.filter((i) => i.type !== 'separator').map((i) => ({ label: i.label, enabled: i.enabled, checked: i.checked, role: i.role, rows: i.submenu?.items.map((r) => r.label) }) as Native)
+  }, menu)
+/** Clicks a native menu item, as the Mac menu bar does. byKey: its accelerator was pressed. */
+const clickNative = (app: ElectronApplication, menu: string, label: string, byKey = false) =>
+  app.evaluate(({ Menu }, [menu, label, byKey]) => {
+    const i = Menu.getApplicationMenu()?.items.find((i) => i.label === menu)?.submenu?.items.find((i) => i.label === label)
+    if (!i) throw new Error(`${menu} > ${label} is not in the native menu`)
+    ;(i.click as (e: object) => void)({ triggeredByAccelerator: byKey })
+  }, [menu, label, byKey] as const)
+const stubOpen = (app: ElectronApplication, filePaths: string[]) =>
+  app.evaluate(({ dialog }, filePaths) => {
+    dialog.showOpenDialog = (async () => ({ canceled: !filePaths.length, filePaths })) as typeof dialog.showOpenDialog
+  }, filePaths)
+const frame = (page: Page) => page.locator('#frame-no')
+
+test('every action runs from a menu', async () => {
+  const dir = project()
+  const [userData, other, src] = ['user', 'other', 'src'].map((n) => mkdtempSync(join(tmpdir(), `kapecut-menus-${n}-`)))
+  writeFileSync(join(userData, 'recent-projects.json'), JSON.stringify([other]))
+  writeFileSync(join(src, 'logo.png'), 'png')
+  const { app, page } = await launch({ project: dir, userData })
+  const had = await app.evaluate(({ clipboard }) => clipboard.readText())
+  const copied = () => app.evaluate(({ clipboard }) => clipboard.readText())
+  try {
+    // Scene
+    await pick(page, 'Scene', 'Next Frame')
+    await expect(frame(page)).toHaveText('F 1')
+    await pick(page, 'Scene', 'Previous Frame')
+    await expect(frame(page)).toHaveText('F 0')
+    await pick(page, 'Scene', 'Next Scene')
+    await expect(page.locator('#scene-name')).toHaveText('b.html')
+    await expect(frame(page)).toHaveText('F 15')
+    await pick(page, 'Scene', 'Previous Scene')
+    await expect(frame(page)).toHaveText('F 0')
+    await pick(page, 'Scene', 'Play')
+    await expect(frame(page)).toHaveText('F 44') // to the end
+    const width = () => page.locator('#tl-track').evaluate((el) => el.getBoundingClientRect().width)
+    const fit = await width()
+    await pick(page, 'Scene', 'Zoom in on the Timeline')
+    await expect.poll(width).toBeGreaterThan(fit * 1.2) // up to its 40 px a Frame
+    await pick(page, 'Scene', 'Zoom out of the Timeline')
+    await expect.poll(width).toBeLessThan(fit * 1.1)
+    await pick(page, 'Scene', 'Zoom in on the Timeline')
+    await pick(page, 'Scene', 'Fit the Timeline')
+    await expect.poll(width).toBeLessThan(fit * 1.1)
+    await pick(page, 'Scene', 'Delete Scene...')
+    await expect(page.locator('#delete-scene-text')).toHaveText('Delete c.html?') // the Scene on screen
+    await page.locator('#delete-scene-cancel').click()
+
+    // Sound
+    await pick(page, 'Sound', 'Add audio at the playhead', 'tone.wav')
+    await expect(page.locator('#lanes > div')).toHaveCount(1)
+    await pick(page, 'Sound', 'Mute audio')
+    await expect(page.locator('#mute')).toHaveAttribute('aria-pressed', 'true')
+    await open(page, 'Sound')
+    await expect(item(page, 'Mute audio')).toHaveAttribute('aria-checked', 'true')
+    await page.keyboard.press('Escape')
+
+    // Edit
+    await pick(page, 'Edit', 'New Note')
+    await expect(page.locator('#note')).toHaveAttribute('aria-pressed', 'true')
+    await pick(page, 'Edit', 'Pencil Note')
+    await expect(page.locator('#pen')).toHaveAttribute('aria-pressed', 'true')
+    await page.keyboard.press('Escape')
+    await pick(page, 'Edit', 'Hide done Notes')
+    await expect(page.locator('#note-list li')).toHaveCount(1)
+    await pick(page, 'Edit', 'Copy Fix prompt')
+    await expect.poll(copied).toContain('fix-notes.md')
+
+    // Crew
+    await pick(page, 'Crew', 'Connect your agent')
+    await expect.poll(copied).not.toContain('fix-notes.md')
+    expect(await copied()).toContain(basename(dir))
+    await pick(page, 'Crew', 'Guide')
+    await expect(page.locator('#guide-panel')).toBeVisible()
+    await page.locator('#guide-close').click()
+
+    // File
+    await pick(page, 'File', 'Settings...')
+    await expect(page.locator('#settings-panel')).toBeVisible()
+    await page.locator('#settings-close').click()
+    await pick(page, 'File', 'Export size', '720p')
+    await expect(page.locator('#resolution')).toHaveValue('720p')
+    await stubOpen(app, [join(src, 'logo.png')])
+    await pick(page, 'File', 'Add files...')
+    await expect.poll(() => existsSync(join(dir, 'logo.png'))).toBe(true)
+    await app.evaluate(({ dialog }) => {
+      dialog.showSaveDialog = (async () => ((globalThis as any).saves = ((globalThis as any).saves ?? 0) + 1, { canceled: true })) as unknown as typeof dialog.showSaveDialog
+    })
+    await pick(page, 'File', 'Export...')
+    await expect.poll(() => app.evaluate(() => (globalThis as any).saves), { timeout: 15_000 }).toBe(1)
+    await expect(page.locator('#export')).toBeEnabled()
+    await pick(page, 'File', 'Remove from Recent Projects', basename(other))
+    await expect(page.locator('#remove-recent-text')).toContainText(basename(other))
+    await page.locator('#remove-recent-cancel').click()
+    await pick(page, 'File', 'Recent Projects', basename(other))
+    await expect(page.locator('.set-up')).toBeVisible({ timeout: 15_000 })
+    await stubOpen(app, [dir])
+    await pick(page, 'File', 'Open folder...')
+    await expect(page.locator('#project')).toContainText('Menus', { timeout: 15_000 })
+  } finally {
+    await app.evaluate(({ clipboard }, text) => clipboard.writeText(text), had).catch(() => {})
+    await app.close()
+    cleanUp(dir, userData, other, src)
+  }
+})
+
+test('menus open by click or key, move with the arrows, follow the mouse once open, and Escape gives focus back', async () => {
+  const dir = project()
+  const { app, page } = await launch({ project: dir })
+  try {
+    await expect(page.locator('#menus').getByRole('menuitem')).toHaveText(['File', 'Edit', 'Scene', 'Sound', 'Crew'])
+    // Nothing opens on hover alone.
+    await top(page, 'File').hover()
+    await expect(page.getByRole('menu')).toHaveCount(0)
+    const file = await open(page, 'File')
+    await expect(file).toBeVisible()
+    await expect(top(page, 'File')).toHaveAttribute('aria-expanded', 'true')
+    await top(page, 'Scene').hover()
+    await expect(file).toHaveCount(0)
+    await expect(page.getByRole('menu', { name: 'Scene' })).toBeVisible()
+    await top(page, 'Scene').click() // a second click shuts it
+    await expect(page.getByRole('menu')).toHaveCount(0)
+    await open(page, 'Scene')
+    await page.mouse.click(5, 500) // so does a click elsewhere
+    await expect(page.getByRole('menu')).toHaveCount(0)
+
+    // From a control: Escape goes back to it, and the menu's keys never reach the editor.
+    await page.locator('#hide-done').focus()
+    await open(page, 'Scene')
+    await page.keyboard.press('ArrowDown')
+    await expect(item(page, 'Play')).toBeFocused()
+    await page.keyboard.press('ArrowDown')
+    await expect(item(page, 'Previous Frame')).toBeFocused()
+    await page.keyboard.press('ArrowUp')
+    await page.keyboard.press('ArrowUp') // round to the last
+    await expect(item(page, 'Fit the Timeline')).toBeFocused()
+    await page.keyboard.press('ArrowRight')
+    await expect(item(page, 'Add audio at the playhead')).toBeFocused()
+    // A list opens to the right, the left arrow shuts it.
+    await page.keyboard.press('ArrowRight')
+    await expect(page.getByRole('menuitem', { name: 'tone.wav' })).toBeFocused()
+    await page.keyboard.press('ArrowLeft')
+    await expect(item(page, 'Add audio at the playhead')).toBeFocused()
+    await page.keyboard.press('ArrowLeft')
+    await expect(item(page, 'Play')).toBeFocused()
+    await page.keyboard.press('n')
+    await expect(page.locator('#note')).toHaveAttribute('aria-pressed', 'false')
+    await page.keyboard.press('Escape')
+    await expect(page.getByRole('menu')).toHaveCount(0)
+    await expect(page.locator('#hide-done')).toBeFocused()
+    await expect(frame(page)).toHaveText('F 0')
+
+    // By keyboard alone: from the menu's own button and back to it.
+    await top(page, 'File').focus()
+    await page.keyboard.press('ArrowRight')
+    await expect(top(page, 'Edit')).toBeFocused()
+    await page.keyboard.press('Enter')
+    await page.keyboard.press('Escape')
+    await expect(top(page, 'Edit')).toBeFocused()
+    await page.keyboard.press('ArrowRight')
+    await page.keyboard.press('Space')
+    await page.keyboard.press('ArrowDown')
+    await page.keyboard.press('ArrowDown')
+    await page.keyboard.press('Enter') // Next Frame
+    await expect(page.getByRole('menu')).toHaveCount(0)
+    await expect(frame(page)).toHaveText('F 1')
+  } finally {
+    await app.close()
+    cleanUp(dir)
+  }
+})
+
+test('an action that cannot run now is greyed, in the window and in the native menu bar', async () => {
+  const greyed = async (page: Page, menu: string, name: string, on = true) => {
+    await open(page, menu)
+    await expect(item(page, name), `${menu} > ${name}`).toHaveAttribute('aria-disabled', String(on))
+    await page.keyboard.press('Escape')
+  }
+  let { app, page } = await launch({ waitForExport: false })
+  const dir = project(['a.html'])
+  try {
+    // No Project: a folder can be opened, nothing else.
+    await expect(page.locator('#stage .error')).toBeVisible({ timeout: 15_000 })
+    await greyed(page, 'File', 'Open folder...', false)
+    for (const [menu, name] of [['File', 'Export...'], ['File', 'Add files...'], ['Edit', 'New Note'], ['Edit', 'Undo'], ['Scene', 'Play'], ['Sound', 'Mute audio'], ['Crew', 'Connect your agent']])
+      await greyed(page, menu, name)
+    await expect.poll(async () => (await native(app, 'File')).find((i) => i.label === 'Export...')?.enabled).toBe(false)
+    // A greyed item does nothing and leaves its menu open.
+    await open(page, 'Crew')
+    await item(page, 'Connect your agent').click({ force: true })
+    await expect(page.getByRole('menu', { name: 'Crew' })).toBeVisible()
+    await app.close()
+
+    ;({ app, page } = await launch({ project: dir }))
+    await greyed(page, 'Scene', 'Delete Scene...') // the last Scene
+    await greyed(page, 'Scene', 'Next Scene')
+    await greyed(page, 'Scene', 'Play', false)
+    await greyed(page, 'File', 'Cancel Export')
+    await greyed(page, 'Sound', 'Mute audio') // no Audio file on the Timeline
+    // Undo and its like need a text field: the one being typed in gets them, and keeps its focus.
+    await page.keyboard.press('n')
+    await page.locator('#marks').click()
+    const text = page.locator('#note-pop textarea')
+    await text.pressSequentially('Bigger')
+    await greyed(page, 'Edit', 'New Note') // one is being typed
+    await greyed(page, 'Edit', 'Undo', false)
+    await expect(text).toBeFocused()
+    await pick(page, 'Edit', 'Undo')
+    await expect(text).not.toHaveValue('Bigger')
+    await pick(page, 'Edit', 'Redo')
+    await expect(text).toHaveValue('Bigger')
+    // Under a modal panel the native menu bar still shows, so it greys too.
+    await page.locator('#note-cancel').click()
+    const canPlay = async () => (await native(app, 'Scene')).find((i) => i.label === 'Play')?.enabled
+    await expect.poll(canPlay).toBe(true)
+    await page.locator('#settings').click()
+    await expect.poll(canPlay).toBe(false)
+    await page.keyboard.press('Escape')
+    await expect.poll(canPlay).toBe(true)
+  } finally {
+    await app.close()
+    cleanUp(dir)
+  }
+})
+
+test('the native menu bar holds the same items and runs the same commands', async () => {
+  const dir = project()
+  const { app, page } = await launch({ project: dir })
+  try {
+    for (const menu of ['File', 'Edit', 'Scene', 'Sound', 'Crew']) {
+      const box = await open(page, menu)
+      const shown = await box.locator(':scope > [role^="menuitem"] > .label').allTextContents()
+      expect(shown.length).toBeGreaterThan(1)
+      // File ends with the OS's own Close or Quit, which the window has as buttons.
+      await expect.poll(async () => (await native(app, menu)).filter((i) => !/^(close|quit)$/.test(i.role ?? '')).map((i) => i.label)).toEqual(shown)
+      await page.keyboard.press('Escape')
+    }
+    expect((await native(app, 'Sound'))[0].rows).toEqual(['tone.wav'])
+    await clickNative(app, 'Scene', 'Next Scene')
+    await expect(frame(page)).toHaveText('F 15')
+    await clickNative(app, 'Edit', 'Hide done Notes')
+    await expect(page.locator('#note-list li')).toHaveCount(1)
+    await expect.poll(async () => (await native(app, 'Edit')).find((i) => i.label === 'Hide done Notes')?.checked).toBe(true)
+    // An accelerator the native menu caught while the user types changes nothing; a click still works.
+    await page.keyboard.press('n')
+    await page.locator('#marks').click()
+    await expect(page.locator('#note-pop textarea')).toBeFocused()
+    await clickNative(app, 'File', 'Settings...', true)
+    await clickNative(app, 'Scene', 'Next Scene') // sent after it, so the one before has been through the page
+    await expect(frame(page)).toHaveText('F 30')
+    await expect(page.locator('#settings-panel')).toBeHidden()
+    await clickNative(app, 'File', 'Settings...')
+    await expect(page.locator('#settings-panel')).toBeVisible()
+  } finally {
+    await app.close()
+    cleanUp(dir)
+  }
+})
+
+test('the shortcuts run their commands, and none fires while typing', async () => {
+  const dir = project()
+  const { app, page } = await launch({ project: dir })
+  try {
+    await stubOpen(app, [])
+    await app.evaluate(({ dialog }) => {
+      const was = dialog.showOpenDialog
+      dialog.showOpenDialog = ((...a: Parameters<typeof was>) => ((globalThis as any).asked = ((globalThis as any).asked ?? 0) + 1, was(...a))) as typeof was
+    })
+    const asked = () => app.evaluate(() => (globalThis as any).asked ?? 0)
+    await pick(page, 'Sound', 'Add audio at the playhead', 'tone.wav')
+    await expect(page.locator('#mute')).toBeVisible()
+    await page.keyboard.press('m')
+    await expect(page.locator('#mute')).toHaveAttribute('aria-pressed', 'true')
+    await page.keyboard.press('ControlOrMeta+o')
+    await expect.poll(asked).toBe(1)
+    await page.keyboard.press('ControlOrMeta+,')
+    await expect(page.locator('#settings-panel')).toBeVisible()
+    // A panel's own keys are not the editor's.
+    await page.keyboard.press('m')
+    await page.keyboard.press('Escape')
+    await expect(page.locator('#settings')).toBeFocused() // until then the closing panel has the keys
+    await expect(page.locator('#mute')).toHaveAttribute('aria-pressed', 'true')
+
+    await page.keyboard.press('n')
+    await page.locator('#marks').click()
+    const text = page.locator('#note-pop textarea')
+    const width = await page.locator('#tl-track').evaluate((el) => el.getBoundingClientRect().width)
+    await text.pressSequentially('no pm m+-')
+    for (const key of ['ArrowRight', 'ControlOrMeta+o', 'ControlOrMeta+e', 'ControlOrMeta+,', 'Backspace']) await page.keyboard.press(key)
+    await expect(text).toHaveValue('no pm m+')
+    await expect(page.locator('#mute')).toHaveAttribute('aria-pressed', 'true')
+    await expect(page.locator('#pen')).toHaveAttribute('aria-pressed', 'false')
+    await expect(page.locator('#settings-panel')).toBeHidden()
+    await expect(page.locator('#delete-scene')).toBeHidden()
+    await expect(page.locator('#export-status')).toHaveText('')
+    await expect(frame(page)).toHaveText('F 0')
+    expect(await page.locator('#tl-track').evaluate((el) => el.getBoundingClientRect().width)).toBe(width)
+    expect(await asked()).toBe(1)
+    expect(JSON.parse(readFileSync(join(dir, 'project.json'), 'utf8')).scenes).toHaveLength(3)
+  } finally {
+    await app.close()
+    cleanUp(dir)
+  }
+})

@@ -7,6 +7,7 @@ import { APP_URL, handle, isAppPage, on } from './app-sender'
 import { fileUnder } from './file-under'
 import { watchProject } from './watch-project'
 import { exporting, handleExport } from './export'
+import { EDIT_ROLES, menuTemplate, type EditRole, type MenuModel } from './menu'
 import { addRecent, removeRecent } from './recent-projects'
 import { ownNotesWrite, writeNoteImage, writeNotes } from './notes-files'
 import { ownLanded, ownTemp, ownWrite } from './owned-writes'
@@ -229,8 +230,8 @@ app.whenReady().then(() => {
     minWidth: 1000,
     minHeight: 600,
     backgroundColor: ground(settings.theme, nativeTheme.shouldUseDarkColors),
-    // The header is the title bar (drag region) with the app's own window buttons. The default application menu stays
-    // set, hidden with the frame, so its undo / copy / paste / reload / devtools shortcuts keep working.
+    // The header is the title bar (drag region) with the app's own window buttons. The application menu (menu.ts)
+    // is hidden with the frame but on a Mac, and its undo / copy / paste / reload / devtools shortcuts work everywhere.
     titleBarStyle: 'hidden',
     // macOS keeps its traffic lights on a hidden title bar: on the gutter (24 px, tokens.css) and centred on the
     // header's controls, while the app hides its own buttons (app.css, data-platform from the preload).
@@ -243,11 +244,20 @@ app.whenReady().then(() => {
     webPreferences: { preload: join(__dirname, '../preload/index.js') },
   })
   paintGround() // Glass blurs from the first frame
+  // The page's menus as the native menu (#67), again on every change; until the page is up, only what main has itself.
+  const setMenu = (model: MenuModel) =>
+    Menu.setApplicationMenu(
+      Menu.buildFromTemplate(
+        menuTemplate(model, process.platform === 'darwin', (id, arg, byKey) => !win.isDestroyed() && win.webContents.send('menu:run', id, arg, byKey)),
+      ),
+    )
+  setMenu([])
+  handle('menu:set', (_e, model: MenuModel) => setMenu(model))
+  handle('menu:edit', (_e, role: EditRole) => {
+    if (EDIT_ROLES.includes(role)) win.webContents[role]()
+  })
   // Page zoom stays 1 (#52): zoomed, the panels left the picture no room, and Chromium kept the zoom in the profile.
-  // The menu's zoom items go (Ctrl+plus / minus / 0); Electron leaves Ctrl+wheel and pinch to the page, whose
-  // Timeline zooms itself.
-  for (const item of Menu.getApplicationMenu()?.items.flatMap((i) => i.submenu?.items ?? []) ?? [])
-    if (['zoomin', 'zoomout', 'resetzoom'].includes(item.role ?? '')) item.visible = item.enabled = false
+  // The menu has no zoom items; Electron leaves Ctrl+wheel and pinch to the page, whose Timeline zooms itself.
   win.webContents.on('did-navigate', () => win.webContents.setZoomFactor(1)) // before the page lays out at a saved zoom
   win.on('focus', paintGround) // nativeTheme sends no event when the OS's reduce transparency setting changes
   // Scenes share the app page's origin: none may send the window off it or open another one with a fresh bridge (#126).

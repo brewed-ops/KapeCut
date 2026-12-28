@@ -9,14 +9,16 @@
   <body>
     <header>
       <h1><svg viewBox="10 12 43 40" aria-hidden="true"><path class="bar" d="M10 12h9v40h-9z" /><path d="M42 12h11L35 32l18 20H42L25 32z" /></svg>Kape<b>Cut</b></h1>
+      <!-- File, Edit, Scene, Sound, Crew (#67): menus/menus-ui.ts -->
+      <nav id="menus" role="menubar" aria-label="Menus"></nav>
       <details id="projects">
-        <summary><svg data-icon="folder-open"></svg>Projects<svg data-icon="chevron-down"></svg></summary>
+        <summary aria-label="Projects"><svg data-icon="folder-open"></svg><span class="label">Projects</span><svg data-icon="chevron-down"></svg></summary>
         <div class="menu">
           <button id="open-folder" disabled><svg data-icon="folder-open"></svg>Open folder</button>
           <div id="recent" aria-label="Recent Projects"></div>
         </div>
       </details>
-      <button id="guide" aria-haspopup="dialog" aria-controls="guide-panel" disabled><svg data-icon="question-circle"></svg>Guide</button>
+      <button id="guide" aria-haspopup="dialog" aria-controls="guide-panel" aria-label="Guide" disabled><svg data-icon="question-circle"></svg><span class="label">Guide</span></button>
       <span id="project">No Project open</span>
       <span class="eyebrow" id="export-status" role="status"></span>
       <span id="agent-status" role="status" hidden><i></i><span class="name" data-label="Agent" aria-hidden="true"></span><span class="faces" id="agent-status-faces" aria-hidden="true"></span><span id="agent-status-text"></span></span>

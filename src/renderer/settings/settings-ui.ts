@@ -3,6 +3,7 @@ import { kapecut } from '../bridge'
 import { setIdleMinutes } from '../agent/status-ui'
 import { $, errorText } from '../dom'
 import { icon } from '../icons'
+import { provide } from '../menus/commands'
 import { probeH264 } from '../viewer/probe'
 import { osOf, setupRows } from '../setup/setup'
 import { updateView, type Run } from './updates'
@@ -22,11 +23,13 @@ export function wireSettings(recent: HTMLElement[], settings: Settings) {
   const panel = $('settings-panel') as HTMLDialogElement
   const input = $('idle-minutes') as HTMLInputElement
   const say = (text: string) => ($('settings-status').textContent = text)
-  button.addEventListener('click', () => {
+  const open = () => {
     say('') // an old refusal is not news
     panel.showModal()
     button.setAttribute('aria-expanded', 'true')
-  })
+  }
+  button.addEventListener('click', open)
+  provide({ settings: { run: open } })
   button.disabled = false // disabled in index.html: a click before this listener was lost (#150)
   // However it closes (Escape, a click outside, Close, a recent Project), focus goes back to the row. A click outside
   // (closedby="any") blurs the idle minutes, which saves what was typed, like any field.

@@ -1,6 +1,7 @@
 import { kapecut } from '../bridge'
 import { $, errorText, HOLD } from '../dom'
 import { icon } from '../icons'
+import { menusChanged, provide } from '../menus/commands'
 import type { Size } from '../viewer/project'
 import { frameAt } from '../viewer/project-time'
 import type { SceneLayout } from '../viewer/scene-layout'
@@ -181,6 +182,7 @@ export function wireNotes(o: Options) {
     if (getComputedStyle(pop).opacity === '0') pop.hidden = true
     draft = editing = undefined
     setAdding(false) // also takes the draft span off the Timeline
+    menusChanged()
   }
   const toggle = (mode: 'note' | 'pen') => {
     if (adding === mode) return setAdding(false)
@@ -211,6 +213,7 @@ export function wireNotes(o: Options) {
     $('note-pop-title').textContent = title
     text.value = value
     text.focus()
+    menusChanged()
   }
   const label = (n: number, at: Pick<Here, 'scene' | 'sceneTime'>, m: Mark) =>
     `Note ${n} · ${at.scene} · ${at.sceneTime.toFixed(2)}s · ${kindOf(m)}` +
@@ -336,6 +339,13 @@ export function wireNotes(o: Options) {
   $('note-cancel').addEventListener('click', closePop)
   noteBtn.addEventListener('click', () => toggle('note'))
   penBtn.addEventListener('click', () => toggle('pen'))
+  const canAdd = () => !o.paused() && readable && !popOpen()
+  provide({
+    note: { run: () => toggle('note'), enabled: canAdd, refused: () => toggle('note') }, // toggle says why not
+    pen: { run: () => toggle('pen'), enabled: canAdd, refused: () => toggle('pen') },
+    'hide-done': { run: () => hideBtn.click(), checked: () => hideDone },
+    'fix-prompt': { run: () => copyBtn.click(), enabled: () => !copyBtn.disabled },
+  })
 
   const toDesign = (e: PointerEvent): Point => {
     const r = marks.getBoundingClientRect()
@@ -382,7 +392,7 @@ export function wireNotes(o: Options) {
     draw()
   })
 
-  // The transport's own keys (space, arrows) live in main.ts and skip a focused textarea, so typing a Note never plays.
+  // N, P and the transport's keys are commands (menus/commands.ts), which skip a focused textarea, so typing a Note never plays.
   window.addEventListener('keydown', (e) => {
     if (e.target === text) {
       if (e.key === 'Enter' && !e.shiftKey) (e.preventDefault(), pop.requestSubmit())
@@ -390,8 +400,6 @@ export function wireNotes(o: Options) {
       return
     }
     if (e.key === 'Escape' && (adding || popOpen())) return closePop()
-    const mode = ({ n: 'note', p: 'pen' } as const)[e.key.toLowerCase() as 'n' | 'p']
-    if (mode && !e.ctrlKey && !e.metaKey && !e.altKey && !popOpen()) return (e.preventDefault(), toggle(mode))
     // Keyboard spans: [ on the first Frame, the arrows to the last, ] there.
     if (e.key === '[' && adding === 'note') return (keyFrom = o.frame()), draw()
     if (e.key === ']' && keyFrom !== undefined) return place({ range: spanOf(keyFrom, o.frame(), o.fps) })
@@ -457,6 +465,7 @@ export function wireNotes(o: Options) {
     )
     draw()
     o.changed()
+    menusChanged()
   }
   const copyLabel = () => {
     const open = readable ? openNotes().length : 0 // an unreadable notes.json has no count to trust

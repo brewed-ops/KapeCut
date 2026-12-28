@@ -1,4 +1,5 @@
 import { contextBridge, ipcRenderer, webUtils } from 'electron'
+import type { EditRole, MenuModel } from '../main/menu'
 import type { Settings, Theme } from '../main/settings'
 import type { Checks, Media } from '../main/setup-checks'
 import type { UpdateStatus } from '../main/update-status'
@@ -54,6 +55,12 @@ const bridge = {
       ipcRenderer.on('window:maximized', (_e, maximized: boolean) => cb(maximized))
       void ipcRenderer.invoke('window:is-maximized').then(cb)
     },
+  },
+  menu: {
+    set: (model: MenuModel): Promise<void> => ipcRenderer.invoke('menu:set', model),
+    edit: (role: EditRole): Promise<void> => ipcRenderer.invoke('menu:edit', role),
+    onRun: (cb: (id: string, arg: string | undefined, byKey: boolean) => void) =>
+      void ipcRenderer.on('menu:run', (_e, id: string, arg: string | undefined, byKey: boolean) => cb(id, arg, byKey)),
   },
   tools: (): Promise<Checks> => ipcRenderer.invoke('tools'),
   // True once every check has passed in this run: a page reload (a Project switch) skips the Setup window.

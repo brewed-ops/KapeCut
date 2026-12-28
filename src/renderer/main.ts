@@ -20,8 +20,11 @@ import { fillIcons, icon } from './icons'
 import { wireSetup } from './setup/setup-ui'
 import { ffmpegDetail } from './setup/setup'
 import { openVideo } from './video/kc-video'
+import { menusChanged, provide } from './menus/commands'
+import { wireMenus } from './menus/menus-ui'
 
 fillIcons()
+wireMenus()
 Object.assign(window, { kapecutVideo: openVideo }) // what a Scene's /kc-video.js calls (ADR 0007)
 const stage = $('stage')
 const view = $('view')
@@ -218,6 +221,7 @@ async function openProject(dir: string, opened: Project & { name: string }, path
       sceneList.querySelector('[aria-current]')?.removeAttribute('aria-current')
       item.setAttribute('aria-current', 'true')
       placeHighlight()
+      menusChanged() // Previous and Next Scene
     }
     $('scene-name').textContent = slot.file
     notes.draw()
@@ -288,6 +292,7 @@ async function openProject(dir: string, opened: Project & { name: string }, path
     const on = mute.getAttribute('aria-pressed') !== 'true'
     mute.setAttribute('aria-pressed', String(on))
     audio.mute(on)
+    menusChanged()
   })
   // (Re)decodes every Audio file; keep: only files not decoded yet (a moved or removed lane, a project.json edit). A
   // later call wins, so two quick saves never land out of order; a keep call that overtakes a full one decodes in full,
@@ -309,6 +314,7 @@ async function openProject(dir: string, opened: Project & { name: string }, path
     audio.setLanes(lanes)
     if (tr.playing) audio.play(tr.time) // decoded while playing: join in at the Frame on screen
     mute.hidden = !lanes.length
+    menusChanged()
     tl.lanes(lanes)
   }
   const isAudio = (file: string) => project.audio.some((a) => a.file === file)
@@ -317,7 +323,23 @@ async function openProject(dir: string, opened: Project & { name: string }, path
     dir,
     scenes: () => project.scenes,
     audio: () => project.audio.map((a) => a.file),
-    place: (file) => saveAudio([...project.audio, { file, start: frameAt(tr.time, project.fps) / project.fps, volume: 1 }]),
+    place: (file) => place(file),
+  })
+  const place = (file: string) => saveAudio([...project.audio, { file, start: frameAt(tr.time, project.fps) / project.fps, volume: 1 }])
+  // The first Frame of the Scene before (-1) or after (1) the one on screen; undefined past either end.
+  const sceneStart = (by: number) => layout.rows()[layout.locate(tr.time).scene + by]?.start
+  const toScene = (by: number) => () => {
+    const start = sceneStart(by)
+    if (start !== undefined) (tr.pause(), tr.seek(start))
+  }
+  provide({
+    'previous-scene': { run: toScene(-1), enabled: () => sceneStart(-1) !== undefined },
+    'next-scene': { run: toScene(1), enabled: () => sceneStart(1) !== undefined },
+    'add-audio': {
+      run: (file) => file && place(file),
+      items: () => files.files().filter((f) => fileKind(f) === 'audio').map((f) => ({ arg: f, label: f })),
+    },
+    mute: { run: () => mute.click(), enabled: () => !mute.hidden, checked: () => mute.getAttribute('aria-pressed') === 'true' },
   })
   // The Timeline's edits: shown at once, then written to project.json by main, which merges them into the file on disk.
   // A re-read keeps the page's own list when an edit was being written or was made while it read: the disk it read may
@@ -350,6 +372,7 @@ async function openProject(dir: string, opened: Project & { name: string }, path
       } finally {
         retime() // even after a throw: the list, Notes and Timeline show the lengths and errors the Scenes have now
         renderSceneList() // even after a throw: a stale list would seek by an old Scene index
+        menusChanged()
         notes.renderList() // new Scene lengths and order: flags and labels
         tl.scenes(
           layout.rows().map(({ file, start, end, error }) => ({ file, start, end, thumb: slots.get(file)!.thumb, error: !!error })),
@@ -432,14 +455,15 @@ async function openProject(dir: string, opened: Project & { name: string }, path
     queueSave('project.json')
     void notes.dropScene(d.index, order) // the order main checked, so a Claude re-order meanwhile picks no other Scene's Notes
   })
-  // Delete (Backspace on a Mac keyboard) on a focused Scene row, or on the current Scene when nothing has focus. Its trash
-  // button opens the confirm, so a disabled one (the last Scene, an Export) does nothing.
-  window.addEventListener('keydown', (e) => {
-    if ((e.key !== 'Delete' && e.key !== 'Backspace') || e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey || e.shiftKey) return
-    const row = e.target === document.body ? sceneList.querySelector('[aria-current]')?.parentElement : (e.target as Element).closest?.('#scene-list > li')
-    if (!row) return
-    e.preventDefault()
-    row.querySelector<HTMLButtonElement>('.del')?.click()
+  // The current Scene, or by key (Delete, Backspace on a Mac keyboard) a focused Scene row. Its trash button opens the
+  // confirm, so a disabled one (the last Scene, an Export) does nothing.
+  const focusedRow = (e: KeyboardEvent) => (e.target as Element).closest?.('#scene-list > li')
+  provide({
+    'delete-scene': {
+      run: (_row, e) => ((e && focusedRow(e)) ?? sceneList.querySelector('[aria-current]')?.parentElement)?.querySelector<HTMLButtonElement>('.del')?.click(),
+      enabled: () => !viewerPaused && project.scenes.length > 1,
+      takesKey: (e) => !e.shiftKey && (e.target === document.body || !!focusedRow(e)),
+    },
   })
 
   let queue = reload(sync())
@@ -540,9 +564,12 @@ async function listResolutions(project: Project) {
   // None usable: the default stays picked, greyed out, and preflight says why on Export.
   picker.value = (usable.find((r) => r.label === DEFAULT_RESOLUTION) ?? usable[0])?.label ?? DEFAULT_RESOLUTION
   picker.disabled = false
+  menusChanged()
 }
+picker.addEventListener('change', menusChanged)
 
 const exportButton = $('export') as HTMLButtonElement
+new MutationObserver(menusChanged).observe(exportButton, { attributeFilter: ['disabled'] })
 const exportLabel = $('export-label')
 const exportStatus = $('export-status')
 // Fills the Export button while Frames encode: a transform, so the bar never re-lays out the header.
@@ -571,6 +598,7 @@ function setExporting<C extends AbortController | null>(ctl: C) {
   picker.disabled = !!ctl
   $('export-paused').hidden = !ctl // render() draws nothing from here (#123), so the stage says why
   exporting = ctl
+  menusChanged()
   return ctl
 }
 // From the Export click until it ends or is refused (#123): play, step, their keys and new Notes are off. Seeks still
@@ -582,6 +610,7 @@ function pauseViewer(on: boolean) {
   kapecut.export.setRunning(on).catch((e) => console.warn('[kapecut] Could not set the window\'s full speed for the Export:', e)) // main's begin refuses it then
   for (const id of ['play', 'back', 'fwd', 'note', 'pen']) ($(id) as HTMLButtonElement).disabled = on
   for (const b of sceneList.querySelectorAll<HTMLButtonElement>('.del')) setTrash(b, sceneList.children.length)
+  menusChanged()
 }
 /** A Scene row's trash, of `scenes` rows: off, saying why, for the last Scene and while an Export runs (main refuses both too). */
 function setTrash(b: HTMLButtonElement, scenes: number) {
@@ -589,6 +618,15 @@ function setTrash(b: HTMLButtonElement, scenes: number) {
   b.title = scenes < 2 ? LAST_SCENE : viewerPaused ? 'Delete Scenes once the Export is done' : 'Delete Scene (Delete)'
 }
 const refuse = (why: string) => void ((exportButton.disabled = false), (exportStatus.textContent = why))
+provide({
+  export: { run: () => exportButton.click(), enabled: () => !exporting && !exportButton.disabled },
+  'cancel-export': { run: () => exportButton.click(), enabled: () => !!exporting && !exportButton.disabled },
+  'export-size': {
+    run: (size) => ((picker.value = size!), menusChanged()),
+    enabled: () => !picker.disabled,
+    items: () => resolutions.map((r) => ({ arg: r.label, label: `${r.label}${r.unsupported ? ` · ${r.unsupported}` : ''}`, enabled: !r.unsupported, checked: r.label === picker.value })),
+  },
+})
 // Set while Frames encode. A save that lands then waits in the reload queue; the status says so, or it looks lost.
 let encoding: { done: number; savesWaiting: boolean } | null = null
 const showProgress = (e: typeof encoding) => {
@@ -741,6 +779,7 @@ function wireTransport(fps: number, render: (t: number) => unknown, audio: Retur
     play.setAttribute('aria-label', 'Play')
     if (!(e instanceof SceneThrew)) showError(`Drawing ${t.toFixed(2)}s failed: ${errorText(e)}`, 'Error')
   }
+  let wasPlaying = false
   const tr = createTransport({
     fps,
     total: 0,
@@ -760,6 +799,8 @@ function wireTransport(fps: number, render: (t: number) => unknown, audio: Retur
       frameNo.textContent = `F ${tr.frame}`
       play.classList.toggle('playing', tr.playing)
       play.setAttribute('aria-label', tr.playing ? 'Pause' : 'Play')
+      if (tr.playing !== wasPlaying) menusChanged()
+      wasPlaying = tr.playing
     },
   })
   const toggle = () => (tr.toggle(), tr.seek(tr.time)) // seek refreshes the play icon
@@ -767,15 +808,11 @@ function wireTransport(fps: number, render: (t: number) => unknown, audio: Retur
   $('back').addEventListener('click', () => tr.step(-1))
   $('fwd').addEventListener('click', () => tr.step(1))
   scrub.addEventListener('input', () => (tr.pause(), tr.seek(Number(scrub.value))))
-  window.addEventListener('keydown', (e) => {
-    if (e.target instanceof HTMLTextAreaElement) return // typing a Note
-    if ((e.target as Element).closest?.('dialog[open]')) return // a confirm's own buttons take Space
-    if (e.code === 'Space' && (e.target as Element).closest?.('.error')) return // so do an error's
-    const action = { Space: toggle, ArrowLeft: () => tr.step(-1), ArrowRight: () => tr.step(1) }[e.code]
-    if (!action) return
-    e.preventDefault() // stops a focused button or slider from also acting on the key
-    if (viewerPaused) return // an Export runs
-    if (!(e.code === 'Space' && e.repeat)) action() // holding space would flicker play / pause
+  const enabled = () => !viewerPaused // an Export runs
+  provide({
+    play: { run: toggle, enabled, label: () => (tr.playing ? 'Pause' : 'Play'), takesKey: (e) => !(e.target as Element).closest?.('.error') }, // an error's own button takes Space
+    'previous-frame': { run: () => tr.step(-1), enabled },
+    'next-frame': { run: () => tr.step(1), enabled },
   })
   return tr
 }
@@ -1129,12 +1166,7 @@ function wireTimeline(fps: number, tr: ReturnType<typeof createTransport>, audio
     },
     { passive: false },
   )
-  window.addEventListener('keydown', (e) => {
-    const by = { Equal: 2, NumpadAdd: 2, Minus: 0.5, NumpadSubtract: 0.5 }[e.code]
-    // Ctrl + / - is not the Timeline's (the page itself never zooms, #52); typing in a text field never zooms.
-    const typing = e.target instanceof HTMLTextAreaElement || (e.target instanceof HTMLInputElement && e.target.type !== 'range')
-    if (by && !e.ctrlKey && !e.metaKey && !e.altKey && !typing) zoom(by)
-  })
+  provide({ 'zoom-in': { run: () => zoom(2) }, 'zoom-out': { run: () => zoom(0.5) }, 'zoom-fit': { run: () => zoom(null) } })
   new ResizeObserver(refit).observe(scroll)
 
   return {
@@ -1239,9 +1271,10 @@ const recentRows = (recent: string[]) =>
     row.append(item, x)
     return row
   })
-let recentNow: string[] | undefined // the list since a remove, so Settings, if it starts later, draws no stale one
+let recentNow: string[] | undefined // the list as it is now, so Settings, if it starts later, draws no stale one
 const showRecentLists = (recent: string[]) => {
   recentNow = recent
+  menusChanged()
   $('recent').replaceChildren(...recentRows(recent))
   showSettingsRecent(recentButtons(recent))
 }
@@ -1274,6 +1307,13 @@ let checked = false
 const ready = wireSetup().then(() => {
   checked = true
   ;($('open-folder') as HTMLButtonElement).disabled = false
+  const enabled = () => !exporting && !exportQueued
+  const items = () => (recentNow ?? []).map((dir) => ({ arg: dir, label: folderName(dir) }))
+  provide({
+    'open-folder': { run: chooseProject, enabled, refused: chooseProject }, // switchProject says why not
+    recent: { run: (dir) => switchProject(() => kapecut.project.openRecent(dir!)), enabled, items },
+    'remove-recent': { run: (dir) => askRemove(dir!), items },
+  })
 })
 const state = ready.then(() => kapecut.project.state())
 // Settings works even when the Project state cannot be read: the encoder status matters most then.
@@ -1285,6 +1325,8 @@ void Promise.all([state.catch(() => ({ recent: [] })), settingsNow]).then(([{ re
 void settingsNow.then((s) => wireGuide(s.guideSeen)).catch((e) => console.error('[kapecut] Guide could not start:', e))
 state
   .then(async ({ current, recent, session, skill, opened }) => {
+    recentNow ??= recent
+    menusChanged()
     $('recent').replaceChildren(...recentRows(recent))
     const project = await readProject(current).catch((e) => {
       showError(errorText(e), 'Project error')
@@ -1295,9 +1337,9 @@ state
     if (current) {
       void wireAgentStatus(opened) // shows Connect once it knows which face it has
       projectState = project === SET_UP ? 'set-up' : project ? 'ready' : 'error'
-      $('connect').addEventListener('click', () =>
-        copyPrompt(connectPrompt({ project: current, session, skill, state: projectState })),
-      )
+      const connect = () => copyPrompt(connectPrompt({ project: current, session, skill, state: projectState }))
+      $('connect').addEventListener('click', connect)
+      provide({ connect: { run: connect } })
     }
     if (project === SET_UP) return showSetUp(current!)
     if (project) return openProject(current!, project, { session, skill }).catch((e) => showError(errorText(e), 'Project error'))

@@ -1,3 +1,4 @@
+import type { EditRole, MenuModel, RunFromMenu } from '../main/menu'
 import type { Settings, Theme } from '../main/settings'
 import type { Checks, Media } from '../main/setup-checks'
 import type { UpdateStatus } from '../main/update-status'
@@ -34,6 +35,13 @@ export type Bridge = {
     close(): Promise<void>
     /** Called with the current state, then on every change. */
     onMaximized(cb: (maximized: boolean) => void): void
+  }
+  /** The native menu bar (#67): shows the window menus' items; onRun hears its clicks and accelerators. */
+  menu: {
+    set(model: MenuModel): Promise<void>
+    /** Undo, copy and the like in the focused text field. */
+    edit(role: EditRole): Promise<void>
+    onRun(cb: RunFromMenu): void
   }
   /** The Setup window's checks (#89), also listed in Settings. */
   tools(): Promise<Checks>

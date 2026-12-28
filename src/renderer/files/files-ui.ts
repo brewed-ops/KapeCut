@@ -1,6 +1,7 @@
 import { kapecut } from '../bridge'
 import { $, errorText, HOLD } from '../dom'
 import { icon, type IconName } from '../icons'
+import { menusChanged, provide } from '../menus/commands'
 import { fileKind, MAX_LISTED, type Kind } from './kind'
 
 /** Drag data of an audio file in the Files panel: its path in the Project. */
@@ -46,6 +47,7 @@ export function wireFiles(opts: { dir: string; scenes: () => string[]; audio: ()
       prev = li
     }
     empty.hidden = all.length > 0
+    menusChanged() // Sound lists the audio files
   }
   const row = (file: string) => {
     const kind = fileKind(file)
@@ -77,7 +79,9 @@ export function wireFiles(opts: { dir: string; scenes: () => string[]; audio: ()
     }
     return item
   }
-  $('files-add').addEventListener('click', () => kapecut.files.choose().then((m) => (m && say(m), refresh()), (e) => say(errorText(e))))
+  const choose = () => kapecut.files.choose().then((m) => (m && say(m), refresh()), (e) => say(errorText(e)))
+  $('files-add').addEventListener('click', choose)
+  provide({ 'add-files': { run: choose } })
 
   // Files from disk dropped anywhere land here, so the panel shows the drop state while they are over the window.
   const fromDisk = (e: DragEvent) => !!e.dataTransfer?.types.includes('Files')
@@ -85,5 +89,7 @@ export function wireFiles(opts: { dir: string; scenes: () => string[]; audio: ()
   window.addEventListener('dragleave', (e) => !e.relatedTarget && panel.classList.remove('dropping')) // left the window
   window.addEventListener('drop', () => panel.classList.remove('dropping'))
   void refresh()
-  return { refresh, say }
+  /** The files listed now. */
+  const files = () => [...(listed ?? [])]
+  return { refresh, say, files }
 }
