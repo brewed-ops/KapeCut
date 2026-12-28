@@ -212,6 +212,28 @@ test('a film without a Style says what is missing and gives the Agent a prompt; 
   }
 })
 
+test('a film of Strips saves its whole Scenes, each once', async () => {
+  const [dir, user] = [film(), temp('user')]
+  const json = JSON.parse(readFileSync(join(dir, 'project.json'), 'utf8'))
+  writeFileSync(join(dir, 'project.json'), JSON.stringify({ ...json, scenes: [{ file: 'photo.html', to: 0.2 }, { file: 'talk.html', speed: 2 }, { file: 'photo.html', from: 0.5, off: true }] }))
+  const { app, page } = await launch({ project: dir, userData: user })
+  try {
+    await pick(page, 'File', 'Save as Template...')
+    await page.locator('#save-template-name').fill('Cut')
+    await expect(dialog(page).getByRole('checkbox', { name: 'photo.html', exact: true })).toHaveCount(1)
+    for (const file of [/photo\.jpg/, /talk\.mp4/]) await dialog(page).getByRole('checkbox', { name: file }).check()
+    await saveButton(page).click()
+    await expect(dialog(page)).toBeHidden({ timeout: 60_000 })
+    const made = join(user, 'templates', 'cut')
+    expect(JSON.parse(readFileSync(join(made, 'project.json'), 'utf8')).scenes).toEqual(['examples/photo.html', 'examples/talk.html'])
+    const length = execFileSync('ffprobe', ['-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', join(made, 'clip.mp4')], { encoding: 'utf8', timeout: 30_000 })
+    expect(Number(length)).toBeCloseTo(1.5, 1) // 1 s of the photo and 0.5 s of the footage, whatever the film plays of them
+  } finally {
+    await app.close()
+    cleanUp(dir, user)
+  }
+})
+
 test('Stop leaves nothing and the window as it was; no other Project opens meanwhile', async () => {
   const [dir, user] = [film(), temp('user')]
   const own = join(user, 'templates')

@@ -229,3 +229,13 @@ test('renaming changes the name on the card only', async () => {
   await expect(renameTemplate(own, 'gone', 'X')).rejects.toThrow('not there any more')
   expect(existsSync(join(own, 'gone'))).toBe(false)
 })
+
+test('a film of Strips gives its whole Scenes, each once', async () => {
+  const dir = film()
+  const json = JSON.parse(readFileSync(join(dir, 'project.json'), 'utf8'))
+  writeFileSync(join(dir, 'project.json'), JSON.stringify({ ...json, scenes: [{ file: 'a.html', to: 1 }, 'b.html', { file: 'a.html', from: 1, speed: 2 }] }))
+  expect((await lookAtFilm(dir, {})).media.find((m) => m.file === 'my photo.jpg')!.scenes).toEqual(['a.html'])
+  const stage = await stageTemplate(temp('own'), dir, pick(), {}, free)
+  expect(stage.scenes).toEqual([{ file: 'a.html', page: 'examples/a.html' }])
+  expect(JSON.parse(readFileSync(join(stage.dir, 'project.json'), 'utf8')).scenes).toEqual(['examples/a.html'])
+})

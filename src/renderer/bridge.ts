@@ -8,7 +8,7 @@ import type { UpdateStatus } from '../main/update-status'
 import type { Activity } from './crew/activity'
 import type { Reference } from './style/reference'
 import type { ListedTemplate, Style } from './style/template'
-import type { Audio, Project } from './viewer/project'
+import type { Audio, Project, SceneEntry } from './viewer/project'
 
 /** The keys of project.json the page may change by itself (EDITABLE in src/main/project-files.ts). */
 export type Editable = { audio?: Project['audio']; platforms?: Project['platforms']; markers?: Project['markers'] }
@@ -36,7 +36,7 @@ export type Bridge = {
     onUndoNames(cb: (names: UndoNames) => void): void
     /** Takes Scene `index` (named `file`) out of project.json and moves its page to the OS trash. Throws on the last Scene,
      *  when the list on disk no longer has `file` there, or during an Export. Resolves to the list it took the Scene from. */
-    deleteScene(index: number, file: string): Promise<string[]>
+    deleteScene(index: number, file: string): Promise<SceneEntry[]>
     /** Moves Scene `from` to the place of Scene `to` in project.json. Throws when either is no longer there, or during an Export. */
     moveScene(from: { index: number; file: string }, to: { index: number; file: string }): Promise<void>
   }

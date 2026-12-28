@@ -48,7 +48,7 @@ Then, with no `project.json` in the folder, go on with the steps below, or with 
 
 6. **Still check.** Check every Scene yourself before handing over (method below). Fix what is wrong and check again. Done when you have looked at a still at the start (`t=0`), the middle and the last Frame (`t = TOTAL - 1/fps`; Export never draws `t = TOTAL`) of every Scene, plus one at each beat you animated, and each one shows the Scene as planned: nothing clipped or off-canvas, text readable, nothing blank except a fade you planned, and with `platforms` set, every text, logo and face inside the safe zone. A still that is all background where the plan shows something means the drawing or `window.ready` failed; the starter writes a failed `ready` on the page.
 
-7. **Final check.** After your last edit to any file, a shared script or stylesheet included, run the final check (method below) on the Project. Fix what fails and run it again. A `warning:` about the safe zone does not fail a Scene: move that text inside, or tell the user why it stays. Done when every Scene passes.
+7. **Final check.** After your last edit to any file, a shared script or stylesheet included, run the final check (method below) on the Project. Fix what fails and run it again. A `warning:` does not fail a Scene. About the safe zone: move that text inside, or tell the user why it stays. About a Strip: see [Strips](#strips). Done when every Scene passes.
 
 8. **Hand over.** Tell the user the Project folder path, the Scene plan with lengths, every Scene with its final check result, and to open the folder in KapeCut (the "Open folder" button, or drop the folder on the window).
 
@@ -65,13 +65,38 @@ Then, with no `project.json` in the folder, go on with the steps below, or with 
 
 - `size`: the Design size from step 1. Positive even numbers.
 - `fps`: 30 or 60, the user's answer from step 1.
-- `scenes`: at least one file name, in play order. Paths stay inside the Project folder, forward slashes only (`scenes/intro.html` is fine, `../x.html` is refused).
+- `scenes`: at least one file name, in play order. An entry may also be an object that says which part of the Scene plays, see [Strips](#strips). Paths stay inside the Project folder, forward slashes only (`scenes/intro.html` is fine, `../x.html` is refused).
 - `name`: optional, shown in KapeCut's title bar and used as the export file name.
 - `platforms`: where it will be posted, from step 1: any of `tiktok`, `instagram-reels`, `facebook-reels`, `youtube-shorts`; `[]` when the user wants none. The user can change it in KapeCut, so read it again before you edit Scenes. When it is missing from a 9:16 Project, ask.
 - `audio`: optional, a list of Audio files the user supplied, `[{ "file": "music.mp3", "start": 0, "volume": 0.8 }]`. `file` follows the same path rule as `scenes`; `start` is seconds of Project time (0 or more); `volume` is 0 to 1 and defaults to 1. Each gets a lane on KapeCut's Timeline, plays with the Scenes and is mixed into the Export's one AAC track at its start and volume (cut where the video ends). A listed file that is missing stops the Export, so list only files that are in the folder.
 - `markers`: optional, moments the user marked on KapeCut's Timeline, `[{ "id": "m1", "time": 4.5, "name": "the drop" }]`. `time` is seconds of Project time (0 or more), counted from the start of the first Scene, so a marker does not move with a Scene; `name` may be missing. They are for you and the user to talk about a moment ("start the headline at the drop"): work out which Scene plays there and the Scene time in it. They are never drawn and never exported. They are the user's: keep the list as it is, `id` included, unless the user asks you to add, name, move or remove one. One you add needs no `id`.
 
 KapeCut names the key it refuses when the file is invalid, and shows it in place of the video.
+
+## Strips
+
+Each entry of `scenes` is a Strip: one place of a Scene in the film. A plain file name plays the whole Scene. An object plays a part of it, at its own speed; the Scene's code stays as it is, and one Scene may have several:
+
+```json
+"scenes": [
+  "scene-1.html",
+  { "file": "scene-2.html", "from": 0.4, "to": 2.1, "speed": 1.5 },
+  { "file": "scene-2.html", "hold": 2.1, "length": 1 },
+  { "file": "scene-3.html", "off": true }
+]
+```
+
+- `from`, `to`: Scene time in seconds, where it starts and stops. Left out: the Scene's own start and end, so a longer `TOTAL` makes the Strip longer too.
+- `speed`: 0.25 to 4. At 2 the part takes half its time in the film.
+- `hold`, `length`: shows the one moment `hold` for `length` seconds, in place of `from`, `to` and `speed`.
+- `off`: `true` leaves it out of the film and the Export. Its page stays.
+- `join`: `{ "kind": "fade", "length": 0.4 }`, how it comes in from the one before. KapeCut keeps it and does not draw it yet, so never tell the user it fades.
+
+**Keep them.** The user cuts the film by hand, and these objects are that work. Read `project.json` again right before you change it, and carry every object over whole, in its place, when you add, remove or reorder Scenes. Change one only when the user asks for it ("make that shorter", "slow this down"): a change of that object is then the right answer, with no edit of the Scene. Write new Scenes as plain names.
+
+**When you change a Scene that has Strips**, keep each thing at the Scene time it had, since the Strips point at those times. Where the times have to move, set `from`, `to` and `hold` to the same moments as before and tell the user. A Scene made shorter than its Strip still plays; KapeCut marks that Strip "Too short", and the final check warns about it: put it right or tell the user.
+
+In the film a Scene lasts what its Strips say, not `TOTAL`: `(to - from) / speed`, rounded up to whole Frames.
 
 ## Safe zone
 
@@ -284,6 +309,6 @@ node <this skill folder>/check-scenes.mjs <project folder> [<stills folder>] [--
 ```
 
 - It prints `PASS` or `FAIL` per Scene, with each error under a failing one: a page error, a console error, a `window.ready` that rejects or hangs past 15 s, a broken Scene contract, a bad Part (named, with the reason; with `kcParts` also one without an `id` or with one that is taken), a missing `kc-parts.js`, a `renderAt` that throws or never returns, a Scene or Audio file that is missing or outside the Project folder. It exits 1 when any Scene fails. Done when every Scene passes and it exits 0.
-- It needs Playwright (`npm install playwright` in the Project folder, or `npm install -g playwright`) and drives your Chrome or Edge, so no browser download. It writes a start, middle and end still of each Scene (`scene-1-start.png`, ...), and one at each `--at=` Scene time (`--at=1.2,2.4` writes `scene-1-t1.2.png`, ...), to the stills folder, a folder outside the Project, or a new temp folder when you leave it out (the checker prints which); look at them as in the still check.
+- It needs Playwright (`npm install playwright` in the Project folder, or `npm install -g playwright`) and drives your Chrome or Edge, so no browser download. It writes a start, middle and end still of each Scene (`scene-1-start.png`, ...), the same of what each [Strip](#strips) object shows (`strip-2-start.png`, numbered as in `scenes`), and one at each `--at=` Scene time (`--at=1.2,2.4` writes `scene-1-t1.2.png`, ...), to the stills folder, a folder outside the Project, or a new temp folder when you leave it out (the checker prints which); look at them as in the still check.
 - Without Playwright it says how to install it and runs the still check with logging instead: it fails a Scene on an `Uncaught` error at `t=0` or a "window.ready failed", and catches less: a `window.ready` that hangs or a bad Part still passes, and a Scene that draws a video fails until Playwright is installed. Install Playwright and run it again when you can.
 - With Playwright, a Scene that draws a video (`kcVideo`) passes: the checker loads `kc-video-stand-in.js` from this skill's folder in place of KapeCut's helper.

@@ -58,6 +58,29 @@ test('a Scene drawing a Video file through kc-video.js exports its picture at ev
   }
 })
 
+test('a Video file keeps to Scene time in a sped up, a slowed and a held Strip, on the Stage and in the Export (ADR 0013)', async () => {
+  const dir = videoProject(5.5)
+  const file = 'one.html'
+  writeFileSync(join(dir, 'project.json'), JSON.stringify({ size: { w: 320, h: 240 }, fps: 30, scenes: [{ file, from: 4, to: 4.4, speed: 2 }, { file, hold: 1 / 30, length: 0.1 }, { file, from: 1, to: 1.1, speed: 0.5 }] }))
+  const pictures = [120, 122, 124, 126, 128, 130, 1, 1, 1, 30, 30, 31, 31, 32, 32]
+  const out = join(mkdtempSync(join(tmpdir(), 'kapecut-e2e-out-')), 'out.mp4')
+  try {
+    const { app, page } = await launch({ project: dir, onLaunch: answerSave(out) })
+    for (const [f, n] of pictures.entries()) {
+      await seek(page, f)
+      await expect.poll(async () => channel((await scenePixel(page)) ?? []), `F ${f}`).toBe(n % 3)
+    }
+    await page.locator('#export').click()
+    await expect(page.locator('#export-status')).toHaveText(/^Exported /, { timeout: 60_000 })
+    await app.close()
+    const raw = ffmpeg(['-i', out, '-vf', 'crop=2:2:0:0', '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-'])
+    expect(Array.from({ length: raw.length / 12 }, (_, n) => channel([...raw.subarray(n * 12, n * 12 + 3)]))).toEqual(pictures.map((n) => n % 3))
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+    rmSync(join(out, '..'), { recursive: true, force: true })
+  }
+})
+
 test('the viewer draws the Video file picture at a scrubbed time: forward, a jump past 3 s, back, past the end', async () => {
   const dir = videoProject(5.5)
   try {

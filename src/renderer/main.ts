@@ -4,8 +4,9 @@ import { filmParts, type FilmPart, type Part } from './viewer/parts'
 import { createEdits, type Edits } from './viewer/edits'
 import { openScene, sceneBeats, sceneParts, setEdits, type SceneWindow } from './viewer/scene'
 import { createTransport } from './viewer/transport'
-import { frameAt, frameCount } from './viewer/project-time'
-import { sceneLayout } from './viewer/scene-layout'
+import { frameAt } from './viewer/project-time'
+import { sceneLayout, type SceneState } from './viewer/scene-layout'
+import { fileOf, stripOf } from './viewer/strips'
 import { createAudio, loadLanes, type Lane } from './viewer/audio'
 import { canEncodeVideo, exportVideo } from './export/export-video'
 import { DEFAULT_RESOLUTION, exportResolutions, type ExportResolution } from './export/resolution'
@@ -123,11 +124,12 @@ function showName(name: string, detail = '') {
   $('project').replaceChildren(name, Object.assign(document.createElement('span'), { textContent: detail })) // the detail dimmed
 }
 
-// total: unknown until it first opens. drawError: its renderAt threw, kept until a draw passes (error: it failed to open).
-type Slot = { file: string; frame: HTMLIFrameElement; total?: number; error?: string; drawError?: string; thumb?: string; parts?: Part[]; beats?: Beat[]; skipped?: string[] }
+// A Scene's page, one however many Strips it has. total: unknown until it first opens. drawError: its renderAt threw, kept
+// until a draw passes (error: it failed to open). thumbs: its pictures by Scene time, '' for one that could not be taken.
+type Slot = { file: string; frame: HTMLIFrameElement; total?: number; error?: string; drawError?: string; thumbs?: Map<number, string>; parts?: Part[]; beats?: Beat[]; skipped?: string[] }
 
 // A small copy of the Scene canvas as it is now, longest side 192 px (sharp at 2x in the 96 px list slot).
-function thumbOf(c: HTMLCanvasElement) {
+function smallCopy(c: HTMLCanvasElement) {
   const k = 192 / Math.max(c.width, c.height)
   const t = Object.assign(document.createElement('canvas'), { width: Math.round(c.width * k), height: Math.round(c.height * k) })
   t.getContext('2d')!.drawImage(c, 0, 0, t.width, t.height)
@@ -197,8 +199,11 @@ async function openProject(dir: string, opened: Project & { name: string }, path
     const at = layout.locate(t)
     return { ...at, slot: slots.get(at.file)! }
   }
-  // The slots are the adapter: they feed each Scene's length or error into the layout.
-  const retime = () => (layout = sceneLayout(project.scenes.map((f) => slots.get(f)!), project.fps))
+  // The slots are the adapter: they feed each Scene's length or error into the layout, once per Strip.
+  const states = (): SceneState[] => project.scenes.map((entry) => ({ ...stripOf(entry), total: slots.get(fileOf(entry))!.total, error: slots.get(fileOf(entry))!.error }))
+  const retime = () => (layout = sceneLayout(states(), project.fps))
+  const pages = () => [...new Set(project.scenes.map(fileOf))]
+  const thumbOf = (i: number) => slots.get(fileOf(project.scenes[i]))?.thumbs?.get(layout.middle(i))
   const show = (slot: Slot) => {
     shown?.frame.classList.remove('current')
     slot.frame.classList.add('current')
@@ -207,9 +212,9 @@ async function openProject(dir: string, opened: Project & { name: string }, path
 
   /** Matches the Scene pages to project.json: drops removed Scenes, adds new ones. Returns the new ones. */
   const sync = () => {
-    for (const [file, slot] of slots) if (!project.scenes.includes(file)) (slot.frame.remove(), slots.delete(file))
+    for (const [file, slot] of slots) if (!pages().includes(file)) (slot.frame.remove(), slots.delete(file))
     if (shown && !slots.has(shown.file)) shown = undefined
-    const fresh = [...new Set(project.scenes)]
+    const fresh = pages()
       .filter((f) => !slots.has(f))
       .map((file) => {
         const frame = Object.assign(document.createElement('iframe'), { width: String(project.size.w), height: String(project.size.h) })
@@ -241,31 +246,39 @@ async function openProject(dir: string, opened: Project & { name: string }, path
       const w = win(slot)
       const total = (slot.total = (await openScene(w, project.size, t)).total)
       slot.beats = sceneBeats(w, total)
-      slot.error = slot.drawError = undefined
+      slot.error = slot.drawError = slot.thumbs = undefined
       applyEdits(slot) // again: a drag may have gone on while it opened
     } catch (e) {
       slot.error = `${slot.file}: ${errorText(e)}`
-      slot.thumb = slot.parts = slot.beats = slot.skipped = undefined // no picture, Parts or beats the Scene no longer draws
-      return
+      slot.thumbs = slot.parts = slot.beats = slot.skipped = undefined // no picture, Parts or beats the Scene no longer draws
     }
-    await snap(slot, t)
   }
 
-  /** Makes a Scene's thumbnail and draws its Scene time t again. */
-  const snap = async (slot: Slot, t: number) => {
-    // The thumbnail is the Scene's middle Frame, drawn by the Scene itself, then back to the Frame on screen. With a sync
-    // renderAt all of it runs before the next paint (awaits are microtasks), so no flash and a WebGL buffer is still there.
+  // Takes the pictures a Scene's Strips have not got yet, then draws Project time t again on the page that shows it.
+  const takeThumbs = async (slot: Slot, t: number) => {
+    if (slot.error || slot.total === undefined) return
+    const had = slot.thumbs
+    slot.thumbs = new Map(project.scenes.flatMap((entry, i) => (fileOf(entry) === slot.file ? [[layout.middle(i), had?.get(layout.middle(i))] as [number, string]] : [])))
+    const missing = [...slot.thumbs.keys()].filter((at) => slot.thumbs!.get(at) === undefined)
+    if (!missing.length) return
+    // A Strip's thumbnail is the middle of what it shows, drawn by the Scene itself, then back to the Frame on screen. With
+    // a sync renderAt all of it runs before the next paint (awaits are microtasks), so no flash and a WebGL buffer is still there.
     // shortcut: an async renderAt can flash the middle Frame on screen; capture off screen if a real Scene shows it.
     // A failed capture (tainted canvas) costs only the thumbnail: the Scene itself plays and exports.
-    try {
-      const w = win(slot)
-      await w.renderAt!(slot.total! / 2)
-      const canvas = canvasOf(slot)
-      slot.thumb = canvas ? thumbOf(canvas) : undefined
-      await w.renderAt!(Math.min(t, slot.total!))
-    } catch {
-      slot.thumb = undefined
+    const w = win(slot)
+    for (const at of missing) {
+      try {
+        await w.renderAt!(at)
+        const canvas = canvasOf(slot)
+        slot.thumbs.set(at, canvas ? smallCopy(canvas) : '')
+      } catch {
+        slot.thumbs.set(at, '')
+      }
     }
+    try {
+      const now = slotAt(t)
+      await w.renderAt!(now.slot === slot ? now.sceneTime : 0)
+    } catch {} // the next draw says so, on the Stage
   }
 
   const showSceneError = (scene: string, error: string) =>
@@ -279,7 +292,7 @@ async function openProject(dir: string, opened: Project & { name: string }, path
     $('scene-name').textContent = slot.file
     $('scene-count').textContent = `${scene + 1} of ${project.scenes.length}`
     if (!replay.running()) code.at(slot.file, sceneTime) // a replay shows the code it types over the panel
-    around.at(t, scene)
+    around.at(t, scene, sceneTime)
     notes.draw()
     zone.at(frameAt(t, project.fps))
     const problem = slot.error ?? slot.drawError
@@ -324,9 +337,10 @@ async function openProject(dir: string, opened: Project & { name: string }, path
   const code = wireCode(projectUrl)
   const around = wireNow(project.fps, project.size.h > project.size.w)
   live.follow({
-    film: () => ({ scenes: project.scenes, audio: project.audio.map((a) => a.file) }),
+    film: () => ({ scenes: pages(), audio: project.audio.map((a) => a.file) }),
     code: code.touched,
     rows: () => layout.rows(),
+    timeOf: (scene, sceneTime) => layout.noteTime({ scene, sceneTime }),
     parts: () => film,
     stage: () => ({ scene: shown?.file, size: project.size }),
   })
@@ -414,13 +428,18 @@ async function openProject(dir: string, opened: Project & { name: string }, path
   void loadAudio()
   const files = wireFiles({
     dir,
-    scenes: () => project.scenes,
+    scenes: pages,
     audio: () => project.audio.map((a) => a.file),
     place: (file) => place(file),
   })
   const place = (file: string) => saveEdit('Add sound', { audio: [...project.audio, { file, start: frameAt(tr.time, project.fps) / project.fps, volume: 1 }] })
   // The first Frame of the Scene before (-1) or after (1) the one on screen; undefined past either end.
-  const sceneStart = (by: number) => layout.rows()[layout.locate(tr.time).scene + by]?.start
+  const sceneStart = (by: number) => {
+    const rows = layout.rows()
+    let i = layout.locate(tr.time).scene + by
+    while (rows[i] && rows[i].end <= rows[i].start) i += by // one that is off has no Frame to go to
+    return rows[i]?.start
+  }
   const toScene = (by: number) => () => {
     const start = sceneStart(by)
     if (start !== undefined) (tr.pause(), tr.seek(start))
@@ -469,9 +488,11 @@ async function openProject(dir: string, opened: Project & { name: string }, path
       try {
         const { slot, sceneTime } = slotAt(t)
         await Promise.all(list.map((s) => load(s, s === slot ? sceneTime : 0)))
+        retime() // what each Strip shows now, which its picture is of
+        await Promise.all([...slots.values()].map((s) => takeThumbs(s, t)))
       } finally {
         retime() // even after a throw: the list, Notes and Timeline show the lengths and errors the Scenes have now
-        film = filmParts(layout.rows().map((r) => ({ ...r, parts: slots.get(r.file)!.parts ?? [] })), project.fps)
+        film = filmParts(layout, (file) => slots.get(file)!.parts ?? [], project.fps)
         around.set(film)
         zone.draw()
         scenes.render() // even after a throw: a stale list would seek by an old Scene index
@@ -479,10 +500,10 @@ async function openProject(dir: string, opened: Project & { name: string }, path
         menusChanged()
         notes.renderList() // new Scene lengths and order: flags and labels
         tl.scenes(
-          layout.rows().map(({ file, start, end, error }) => ({ file, start, end, thumb: slots.get(file)!.thumb, error: !!error })),
+          layout.rows().map((r, i) => ({ ...r, thumb: thumbOf(i), error: !!r.error })),
           layout.duration,
           film,
-          filmBeats(layout.rows().map((r) => ({ start: r.start, beats: slots.get(r.file)!.beats ?? [] }))),
+          filmBeats(layout, (file) => slots.get(file)!.beats ?? []),
         )
       }
       return { total: layout.duration }
@@ -491,7 +512,7 @@ async function openProject(dir: string, opened: Project & { name: string }, path
 
   const scenes = wireScenes({
     fps: project.fps,
-    rows: () => layout.rows().map((r) => ({ ...r, thumb: slots.get(r.file)!.thumb })),
+    rows: () => layout.rows().map((r, i) => ({ ...r, thumb: thumbOf(i) })),
     order: () => project.scenes,
     current: () => layout.locate(tr.time).scene,
     time: () => tr.time,
@@ -536,11 +557,11 @@ async function openProject(dir: string, opened: Project & { name: string }, path
     const others = changed.filter((f) => f !== 'project.json' && f !== 'edits.json')
     if (changed.includes('edits.json')) {
       await readEditsFile()
-      const { slot: now, sceneTime } = slotAt(tr.time)
       for (const slot of slots.values()) {
         if (slot.error || slot.total === undefined || others.includes(slot.file)) continue // it opens below
         applyEdits(slot)
-        await snap(slot, slot === now ? sceneTime : 0)
+        slot.thumbs = undefined
+        await takeThumbs(slot, tr.time)
       }
     }
     if (changed.includes('project.json') || others.some(isAudio)) void loadAudio(!others.some(isAudio))
@@ -571,21 +592,21 @@ async function openProject(dir: string, opened: Project & { name: string }, path
     queueSave(file)
   })
   const templates = wireTemplatesTab({
-    scenes: () => project.scenes,
-    copyPrompt: (style) => copyPrompt(restylePrompt({ project: dir, ...paths, scenes: [...new Set(project.scenes)], style })),
+    scenes: pages,
+    copyPrompt: (style) => copyPrompt(restylePrompt({ project: dir, ...paths, scenes: pages(), style })),
     changed: () => (void files.refresh(), queueSave('style/style.md')), // any Scene may load a file of the Style
   })
   wireSaveTemplate({
     size: project.size,
     fps: project.fps,
-    scenes: () => layout.rows().map(({ file, error }) => {
-      const { frame, thumb, parts } = slots.get(file)!
-      return { file, error, thumb, loaded: loadedBy(frame), colors: (parts ?? []).flatMap((p) => (p.lane === 'light' && p.color ? [p.color] : [])) }
+    scenes: () => layout.rows().map(({ file, error }, i) => {
+      const { frame, parts } = slots.get(file)!
+      return { file, error, thumb: thumbOf(i), loaded: loadedBy(frame), colors: (parts ?? []).flatMap((p) => (p.lane === 'light' && p.color ? [p.color] : [])) }
     }),
     free: () => !exporting && !exportButton.disabled,
-    open: (pages, url, signal) => openForExport(project.size, pages, { ...project.size, scale: 1 }, signal, url),
+    open: (files, url, signal) => openForExport(project.size, files, { ...project.size, scale: 1 }, signal, url),
     busy: (on) => ((exportQueued = exportButton.disabled = on), tr.pause(), pauseViewer(on)),
-    copyPrompt: (missing) => copyPrompt(stylePrompt({ project: dir, ...paths, scenes: [...new Set(project.scenes)], missing })),
+    copyPrompt: (missing) => copyPrompt(stylePrompt({ project: dir, ...paths, scenes: pages(), missing })),
     saved: () => templates.reread(),
   })
   exportButton.onclick = () => {
@@ -609,8 +630,8 @@ async function openProject(dir: string, opened: Project & { name: string }, path
         if (!resolution) return refuse('Pick an Export resolution')
         return exportProject(
           project,
-          // The length the viewer lays out; a broken Scene has no page, so Export refuses it.
-          layout.rows().map(({ file, len, error }) => ({ file, frame: error ? null : slots.get(file)!.frame, total: len })),
+          states(),
+          (file) => slots.get(file)!.frame,
           resolution,
         )
       })
@@ -704,7 +725,8 @@ const showProgress = (e: typeof encoding) => {
   exportStatus.textContent = `Exporting ${Math.floor(e.done * 100)}%${e.savesWaiting ? ' · saves apply after Export' : ''}`
 }
 
-type ExportPages = { scenes: { canvas: HTMLCanvasElement; renderAt: (t: number) => unknown; total: number }[]; close: () => void }
+// By Scene file. total: the length the page itself reports.
+type ExportPages = { scenes: Map<string, { canvas: HTMLCanvasElement; renderAt: (t: number) => unknown; total: number }>; close: () => void }
 
 // A Scene page's output canvas and renderAt (ADR 0001), or null when it has lost either.
 function drawable(frame: HTMLIFrameElement, total: number) {
@@ -714,21 +736,23 @@ function drawable(frame: HTMLIFrameElement, total: number) {
 }
 
 /**
- * Exports every Scene, in Project time order, as one MP4 at the given Export resolution. `frame` is the viewer's page
- * for that Scene, null when it has a Scene error.
+ * Exports the film as one MP4 at the given Export resolution. strips: as the viewer lays them out. frameOf: the viewer's
+ * page for a Scene. One that is off is not needed, so it may be broken.
  */
-async function exportProject(project: Project & { name: string }, list: { file: string; frame: HTMLIFrameElement | null; total: number }[], resolution: ExportResolution) {
-  const broken = list.find((s) => !s.frame || !drawable(s.frame, s.total))
+async function exportProject(project: Project & { name: string }, strips: SceneState[], frameOf: (file: string) => HTMLIFrameElement, resolution: ExportResolution) {
+  const list = [...new Map(strips.filter((s) => !s.off).map((s) => [s.file, s])).values()] // each Scene once
+  const broken = list.find((s) => s.error || s.total === undefined || !drawable(frameOf(s.file), s.total))
   if (broken) return refuse(`Scene ${broken.file} is not open. Fix its Scene error, save, then Export`)
   exportButton.disabled = true // no second Export while the checks and the save dialog are open
   const ctl = setExporting(new AbortController()) // from here a Project switch is refused, the checks and save dialog included
   let path: string | null = null
   let pages: ExportPages | undefined
+  let layout = sceneLayout([], project.fps)
   try {
     if (await preflight(project, resolution)) {
       // At the Design size the viewer's own pages draw the Export, as they already are; any other size opens each Scene
       // again at ?scale=. Either way every page is open before the first Frame, so a save never lands mid-file.
-      if (resolution.scale === 1) pages = { scenes: list.map((s) => drawable(s.frame!, s.total)!), close: () => {} }
+      if (resolution.scale === 1) pages = { scenes: new Map(list.map((s) => [s.file, drawable(frameOf(s.file), s.total!)!])), close: () => {} }
       else {
         exportStatus.textContent = `Opening Scenes at ${resolution.w}x${resolution.h}`
         exportLabel.textContent = 'Cancel' // a Scene may take up to 15 s to open
@@ -740,7 +764,9 @@ async function exportProject(project: Project & { name: string }, list: { file: 
         if (exportStatus.textContent?.startsWith('Opening Scenes')) exportStatus.textContent = ''
       }
       // Checked before the save dialog, so the user never picks a file for nothing. The lengths are the pages' own.
-      if (!pages.scenes.some((s) => frameCount(s.total, project.fps) > 0)) throw new Error('The video has no length. Set window.TOTAL in a Scene, save, then Export')
+      layout = sceneLayout(strips.map((s) => ({ ...s, total: pages!.scenes.get(s.file)?.total })), project.fps)
+      if (!list.length) throw new Error('Every Scene is turned off, so there is nothing to export')
+      if (!layout.frames) throw new Error('The video has no length. Set window.TOTAL in a Scene, save, then Export')
       path = await kapecut.export.begin(project.name.replace(/[\\/:*?"<>|]/g, '-') + '.mp4', project.audio) // a name Windows accepts
     }
   } catch (e) {
@@ -760,7 +786,8 @@ async function exportProject(project: Project & { name: string }, list: { file: 
     exportProgress.style.transform = 'scaleX(0)'
     exportProgress.hidden = false
     await exportVideo({
-      scenes: pages.scenes,
+      layout,
+      page: (file) => pages!.scenes.get(file)!,
       fps: project.fps,
       sink: kapecut.export,
       signal: ctl.signal,
@@ -806,7 +833,7 @@ async function openForExport(size: Size, files: string[], resolution: Size & { s
   // Cancel stops the wait at once; a page still opening is removed and its own timeout settles unseen.
   const cancelled = new Promise<never>((_, fail) => signal.addEventListener('abort', () => fail(new Error('Export cancelled')), { once: true }))
   const open = async () => {
-    const scenes = []
+    const scenes: ExportPages['scenes'] = new Map()
     for (const file of files) {
       signal.throwIfAborted()
       const frame = Object.assign(document.createElement('iframe'), { className: 'export', width: String(resolution.w), height: String(resolution.h) })
@@ -822,7 +849,7 @@ async function openForExport(size: Size, files: string[], resolution: Size & { s
       )
       const scene = drawable(frame, total)
       if (!scene) throw new Error(`${file}: Scene lost its canvas#c or renderAt`)
-      scenes.push(scene)
+      scenes.set(file, scene)
     }
     return scenes
   }
@@ -833,7 +860,6 @@ async function openForExport(size: Size, files: string[], resolution: Size & { s
     throw e
   }
 }
-
 
 /** The Project files a Scene page has loaded, by its own record. */
 function loadedBy(frame: HTMLIFrameElement) {

@@ -1,4 +1,5 @@
 import { expect, it } from 'vitest'
+import { sceneLayout, type SceneState } from '../viewer/scene-layout'
 import { drawEachFrame } from './draw-each-frame'
 
 // Scenes that log each draw as "<name> draw <Scene time>"; add logs "add <name> <video time> <duration>".
@@ -8,7 +9,10 @@ function recorder(lengths: Record<string, number>) {
   return { log, scenes, add: async (s: { name: string }, t: number, d: number) => void log.push(`add ${s.name} ${t} ${d}`) }
 }
 const run = (r: ReturnType<typeof recorder>, onProgress: (p: number) => void = () => {}, signal = new AbortController().signal) =>
-  drawEachFrame({ scenes: r.scenes, fps: 30, add: r.add, signal, onProgress })
+  film(r, r.scenes.map(({ name: file, total }) => ({ file, total })), onProgress, signal)
+// Strips of the recorder's Scenes, each drawn on the one page it has.
+const film = (r: ReturnType<typeof recorder>, strips: SceneState[], onProgress: (p: number) => void = () => {}, signal = new AbortController().signal) =>
+  drawEachFrame<(typeof r.scenes)[number]>({ layout: sceneLayout(strips, 30), page: (file) => r.scenes.find((s) => s.name === file)!, fps: 30, add: r.add, signal, onProgress })
 
 it('draws then encodes every Frame at its exact Scene time, TOTAL x fps of them', async () => {
   const r = recorder({ a: 0.1 })
@@ -42,6 +46,15 @@ it('skips a Scene of length 0, as the viewer does', async () => {
   const r = recorder({ a: 0, b: 0.05 })
   await run(r)
   expect(r.log.filter((l) => l.startsWith('add'))).toEqual(['add b 0 0.03333333333333333', 'add b 0.03333333333333333 0.03333333333333333'])
+})
+
+it('draws the moments each Strip shows: trimmed, sped up, held, off, on the one page its Scene has', async () => {
+  const r = recorder({ a: 1, b: 1 })
+  const [a, b] = [{ file: 'a', total: 1 }, { file: 'b', total: 1 }]
+  await film(r, [{ ...a, from: 0.5, to: 0.6 }, { ...b, off: true }, { ...b, to: 0.2, speed: 2 }, { ...a, hold: 0.3, length: 0.05 }])
+  const drawn = r.log.filter((l) => l.includes('draw')).map((l) => l.split(' draw '))
+  expect(drawn.map(([name]) => name).join('')).toBe('aaabbbaa')
+  ;[0.5, 0.5333, 0.5667, 0, 0.0667, 0.1333, 0.3, 0.3].forEach((t, i) => expect(+drawn[i][1]).toBeCloseTo(t, 3))
 })
 
 it('stops before the next Frame once cancelled, in any Scene', async () => {

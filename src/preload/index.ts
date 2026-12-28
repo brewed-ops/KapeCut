@@ -9,6 +9,7 @@ import type { FilmLook, Loaded, Pick } from '../main/save-template'
 import type { Activity } from '../renderer/crew/activity'
 import type { Reference } from '../renderer/style/reference'
 import type { ListedTemplate, Style } from '../renderer/style/template'
+import type { SceneEntry } from '../renderer/viewer/project'
 
 // The theme (#114) is on <html> before the page's first paint (read in step from main), and System follows the OS live.
 // So is the platform: on a Mac the header gives way to the OS's own window buttons from the first frame.
@@ -53,7 +54,7 @@ const bridge = {
     },
     // Main checks the Scene is still `file` at `index` in project.json, and refuses the last one. Resolves to the list it
     // took the Scene from.
-    deleteScene: (index: number, file: string): Promise<string[]> => ipcRenderer.invoke('project:delete-scene', index, file),
+    deleteScene: (index: number, file: string): Promise<SceneEntry[]> => ipcRenderer.invoke('project:delete-scene', index, file),
     // Main checks both Scenes are still where the page has them.
     moveScene: (from: { index: number; file: string }, to: { index: number; file: string }): Promise<void> => ipcRenderer.invoke('project:move-scene', from, to),
   },

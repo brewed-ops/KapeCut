@@ -4,6 +4,7 @@ import { basename, join } from 'node:path'
 import { MADE, readTemplate } from '../renderer/style/template'
 import type { Reference, Sample, Still } from '../renderer/style/reference'
 import { parseProject } from '../renderer/viewer/project'
+import { fileOf } from '../renderer/viewer/strips'
 import { staysUnder } from './file-under'
 import { forgetCopied, markCopied, move } from './owned-writes'
 import { filesOf, putStyle, readCard, stageFrom, type Trash } from './templates'
@@ -306,8 +307,9 @@ async function readSample(dir: string): Promise<Sample | null> {
   let film: Pick<Sample, 'scene' | 'size'> = { scene: null, size: null }
   try {
     const { scenes, size } = parseProject(JSON.parse(await readFile(join(dir, 'project.json'), 'utf8')))
-    if (!Object.hasOwn(files, scenes[0])) throw new Error(`it names ${scenes[0]}, which is not there`)
-    film = { scene: `${HOME}/${FOLDER}/${DRAFT}/${scenes[0]}`, size }
+    const page = fileOf(scenes[0])
+    if (!Object.hasOwn(files, page)) throw new Error(`it names ${page}, which is not there`)
+    film = { scene: `${HOME}/${FOLDER}/${DRAFT}/${page}`, size }
   } catch (e) {
     problems.push(`project.json: ${errorText(e)}`)
   }

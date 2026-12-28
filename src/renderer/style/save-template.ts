@@ -4,7 +4,7 @@ import { $, errorText, toast } from '../dom'
 import { exportVideo } from '../export/export-video'
 import { menusChanged, provide } from '../menus/commands'
 import { scaleSize, type Size } from '../viewer/project'
-import { frameCount } from '../viewer/project-time'
+import { sceneLayout } from '../viewer/scene-layout'
 import { MAX_LINE, MAX_NAME } from './template'
 
 const MANY = 6 // Scenes: more than this make a long clip, so only the first ones start picked
@@ -43,8 +43,8 @@ type Options = {
   scenes(): FilmScene[]
   /** Not while an Export runs or waits. */
   free(): boolean
-  /** Opens pages out of sight at the Design size, as an Export does. A failure starts with the page's name and a colon. */
-  open(pages: string[], url: (page: string) => string, signal: AbortSignal): Promise<{ scenes: Drawn[]; close(): void }>
+  /** Opens pages out of sight at the Design size, as an Export does, by page. A failure starts with the page's name and a colon. */
+  open(pages: string[], url: (page: string) => string, signal: AbortSignal): Promise<{ scenes: Map<string, Drawn>; close(): void }>
   /** A save runs: nothing else may Export or change the Project. */
   busy(on: boolean): void
   copyPrompt(missing: string[]): unknown
@@ -164,22 +164,24 @@ export function wireSaveTemplate(o: Options) {
       const small = Object.assign(document.createElement('canvas'), { width: w, height: h })
       const g = small.getContext('2d')!
       g.imageSmoothingQuality = 'high'
-      const lengths = pages.scenes.map((s) => frameCount(s.total, o.fps) / o.fps)
-      const total = lengths.reduce((a, b) => a + b, 0)
+      // Whole Scenes, whatever part of them the film plays.
+      const layout = sceneLayout([...pages.scenes].map(([file, { total }]) => ({ file, total })), o.fps)
+      const total = layout.duration
       await exportVideo({
         // Drawn at the Design size and made small here, so a Scene that knows no ?scale= does as well.
-        scenes: pages.scenes.map((s, i) => ({
+        layout,
+        page: (page) => ({
           canvas: small,
-          total: s.total,
           renderAt: async (t) => {
+            const s = pages.scenes.get(page)!
             try {
               await s.renderAt(t)
             } catch (e) {
-              throw new Error(`${scenes[i].page}: ${errorText(e)}`)
+              throw new Error(`${page}: ${errorText(e)}`)
             }
             g.drawImage(s.canvas, 0, 0, w, h)
           },
-        })),
+        }),
         fps: o.fps,
         sink: kapecut.saveTemplate,
         signal,
@@ -187,9 +189,8 @@ export function wireSaveTemplate(o: Options) {
         bitrate: Math.min(MAX_BITRATE, Math.floor(CLIP_BITS / total)),
       })
       // The middle of the Scene at the middle of the film, as its picture in the Scenes grid: never a cut or an empty start.
-      let start = 0
-      const mid = lengths.find((len) => (start += len) >= total / 2) ?? total
-      return start - mid / 2
+      const mid = layout.rows().find((r) => r.end >= total / 2)
+      return mid ? (mid.start + mid.end) / 2 : total / 2
     } finally {
       pages.close()
     }

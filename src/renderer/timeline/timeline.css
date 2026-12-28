@@ -53,6 +53,19 @@
 .strips > div[style*='url(']::before { content: ''; flex: none; height: 100%; aspect-ratio: var(--film); max-width: 36%; border-radius: 2px; background-image: inherit; background-size: auto 100%; }
 .strips > div[aria-current] { background-color: color-mix(in srgb, var(--crew-scenes) 50%, white); }
 .strips span { min-width: 0; overflow: hidden; text-overflow: ellipsis; padding: 0 2px; font: 600 11px/var(--lead-label) var(--sans); white-space: nowrap; }
+.strips > div:not(.off) { container-type: inline-size; }
+/* What was changed (its speed, a hold), then its length where there is room beside the name. */
+.strips .mark { flex: none; padding: 0 5px; border-radius: 4px; background: color-mix(in srgb, var(--on-crew) 18%, transparent); }
+.strips .len { flex: none; margin-left: auto; font: 500 10px/var(--lead-label) var(--mono); }
+.strips .badge ~ .len, .strips .mark ~ .len { margin-left: 0; }
+.strips .mark { margin-left: auto; }
+.strips .badge ~ .mark { margin-left: 0; }
+@container (width < 150px) {
+  .strips .len { display: none; }
+}
+/* Turned off: it takes no time, so it is a dimmed tab on the cut it stands at. */
+.strips > .off { z-index: 1; width: 12px; padding: 0; border: 1px solid var(--crew-scenes); background: repeating-linear-gradient(135deg, var(--panel-2) 0 3px, color-mix(in srgb, var(--crew-scenes) 45%, var(--panel-2)) 3px 5px) !important; }
+.strips > .off::before, .strips > .off > * { display: none; }
 .lanes span { min-width: 0; overflow: hidden; text-overflow: ellipsis; padding: 1px 6px 1px 0; font: 500 10px/var(--lead-label) var(--mono); letter-spacing: var(--track-mono); color: var(--text); white-space: nowrap; }
 .strips .badge, .lanes .badge { flex: none; margin-left: auto; padding: 0 5px; border: 1px solid var(--frame); border-radius: 4px; background: var(--bg); color: var(--text); font: 500 10px/var(--lead-label) var(--mono); }
 /* Audio lanes: one row per Audio file under the Scene strips. The row clips a file that runs past the video's end. */

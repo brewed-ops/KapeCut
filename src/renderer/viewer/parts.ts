@@ -1,5 +1,6 @@
 import { frameCount } from './project-time'
 import type { Size } from './project'
+import type { SceneLayout } from './scene-layout'
 // @ts-expect-error plain JS: it ships in the skill's folder, where the final check runs the same rules
 import * as rules from '../../../skills/kapecut/read-parts.mjs'
 
@@ -18,20 +19,23 @@ export const plainLine: (text: unknown, max?: number) => string = rules.plainLin
 export const readParts: (list: unknown, scene: { total: number; size: Size; ids?: boolean }) => { parts: Part[]; problems: string[] } = rules.readParts
 
 /**
- * A Part placed in the film. from, to: Scene time, as the Scene gave them. start, end: the same in Project time. It is
- * on at whole-video Frame f while firstFrame <= f < endFrame: one Frame or more, all of them its own Scene's.
+ * A Part placed in the film, once in each Strip that shows some of it (ADR 0013). from, to: Scene time, as the Scene gave
+ * them. scene: the Strip's place in project.json's `scenes`. start, end: what that Strip shows of it, in Project time.
+ * begins: it starts there; false when the Strip comes in later. It is on at whole-video Frame f while firstFrame <= f <
+ * endFrame: one Frame or more, all of them its own Strip's.
  */
-export type FilmPart = Part & { file: string; scene: number; start: number; end: number; firstFrame: number; endFrame: number }
+export type FilmPart = Part & { file: string; scene: number; start: number; end: number; begins: boolean; firstFrame: number; endFrame: number }
 
-/** Every Part of the film in Project time: Scene by Scene, in each by start (the later one is drawn on top). */
-export const filmParts = (scenes: { file: string; start: number; end: number; parts: readonly Part[] }[], fps: number): FilmPart[] =>
-  scenes.flatMap((s, scene) =>
-    [...s.parts]
+/** Every Part of the film in Project time: Strip by Strip, in each by start (the later one is drawn on top). partsOf: a Scene's own list. */
+export const filmParts = (layout: SceneLayout, partsOf: (file: string) => readonly Part[], fps: number): FilmPart[] =>
+  layout.rows().flatMap(({ file, start }, scene) =>
+    [...partsOf(file)]
       .sort((a, b) => a.from - b.from)
-      .map((part) => {
-        const [start, end] = [s.start + part.from, Math.min(s.start + part.to, s.end)]
-        const endFrame = frameCount(end, fps)
-        return { ...part, file: s.file, scene, start, end, firstFrame: Math.min(frameCount(start, fps), endFrame - 1), endFrame }
+      .flatMap((part) => {
+        const shown = layout.spanIn(scene, part.from, part.to)
+        if (!shown) return []
+        const endFrame = Math.max(frameCount(shown.end, fps), frameCount(start, fps) + 1)
+        return [{ ...part, file, scene, ...shown, firstFrame: Math.min(frameCount(shown.start, fps), endFrame - 1), endFrame }]
       }),
   )
 
@@ -41,7 +45,7 @@ export const partsOn = (film: readonly FilmPart[], frame: number) => film.filter
 /** The Part the Motion panel shows, of those on: the last one started. Of some that start together, one that gives its easing. */
 export function currentPart(on: readonly FilmPart[]): FilmPart | undefined {
   const last = on.at(-1)
-  return [...on].reverse().find((p) => p.start === last!.start && p.ease) ?? last
+  return [...on].reverse().find((p) => p.from === last!.from && p.ease) ?? last
 }
 
 /** A Part's colour with six digits, so #f00 and #ff0000 are one. */

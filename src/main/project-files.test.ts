@@ -309,6 +309,47 @@ describe('moveScene', () => {
   })
 })
 
+describe('a film with Strips (ADR 0013)', () => {
+  const cut = { file: 'b.html', from: 0.4, to: 2.1, speed: 1.5, join: { kind: 'fade', length: 0.4 } }
+  const held = { file: 'b.html', hold: 2.1, length: 1 }
+  const off = { file: 'c.html', off: true }
+  const strips = () => {
+    const dir = project({ ...PROJECT, scenes: ['a.html', cut, held, off], mine: 'kept' })
+    for (const f of ['a.html', 'b.html', 'c.html']) writeFileSync(join(dir, f), f)
+    return dir
+  }
+  const at = (index: number, file: string) => ({ index, file })
+
+  it('every edit keeps each entry whole', async () => {
+    const dir = strips()
+    await writeAudio(dir, [{ file: 'a.wav', start: 2, volume: 1 }])
+    expect(read(dir).scenes).toEqual(['a.html', cut, held, off])
+    await moveScene(dir, at(1, 'b.html'), at(3, 'c.html'))
+    expect(read(dir).scenes).toEqual(['a.html', held, off, cut])
+    await expect(moveScene(dir, at(1, 'c.html'), at(3, 'b.html'))).rejects.toThrow('The Scene order changed')
+  })
+
+  it('an entry that says nothing more than its file is written as a plain name', async () => {
+    const dir = project({ ...PROJECT, scenes: [{ file: 'a.html', off: false }, { file: 'b.html', speed: 1 }, off] })
+    await writeAudio(dir, [])
+    expect(read(dir).scenes).toEqual(['a.html', 'b.html', off])
+  })
+
+  it('deleting a Strip keeps its page while another one shows it, and a failed move puts the whole entry back', async () => {
+    const dir = strips()
+    const trashed: string[] = []
+    const trash = async (path: string) => void (trashed.push(path), rmSync(path))
+    expect(await deleteScene(dir, 1, 'b.html', trash)).toEqual(['a.html', cut, held, off])
+    expect([read(dir).scenes, trashed]).toEqual([['a.html', held, off], []])
+    const busy = async () => Promise.reject(new Error('The trash is busy'))
+    await expect(deleteScene(dir, 1, 'b.html', busy)).rejects.toThrow('busy')
+    await expect(deleteScene(dir, 2, 'c.html', busy)).rejects.toThrow('busy')
+    expect(read(dir).scenes).toEqual(['a.html', held, off])
+    await deleteScene(dir, 1, 'b.html', trash)
+    expect([read(dir).scenes, trashed]).toEqual([['a.html', off], [join(dir, 'b.html')]])
+  })
+})
+
 describe('saveEdit, from what the page showed', () => {
   const sound = (file: string, start: number, more = {}) => ({ file, start, volume: 1, ...more })
 
