@@ -19,7 +19,7 @@ Do this first, before any job here or in fix-notes.md, when the user's prompt na
 
 2. **Handshake.** Write `.kapecut/agent.json` in the Project folder: `{ "version": 1, "connected": "<now, ISO 8601>" }`. Create the `.kapecut` folder when it is missing. Then delete `.kapecut/claude.json` when it is there (an older KapeCut's handshake), so the Project keeps one. KapeCut then shows the Agent as connected. Done when `agent.json` is written and `claude.json` is gone.
 
-Then, with no `project.json` in the folder, go on with the steps below. With one, the video exists: ask the user what to change, follow fix-notes.md for Notes, and for anything else edit the Scenes and `project.json` as the steps below describe, ending with the still check (step 6) and the final check (step 7).
+Then, with no `project.json` in the folder, go on with the steps below. With one, the video exists: ask the user what to change, follow fix-notes.md for Notes and [Add Parts to an older Project](#add-parts-to-an-older-project) when asked for Parts, and for anything else edit the Scenes and `project.json` as the steps below describe, ending with the still check (step 6) and the final check (step 7).
 
 ## Steps
 
@@ -104,6 +104,18 @@ window.PARTS = [
 - `color` (optional): the colour of a `light` Part, as hex (`#f0a726`).
 
 List what a viewer would notice, usually 2 to 8 Parts, and at most 200: a line of captions is one Part, not one per word. The list draws nothing: `renderAt` does. So use the same numbers in both, ideally the same constants, and change the list whenever you change the drawing, the timing or `TOTAL`. KapeCut skips a Part it cannot read and still plays the Scene; the final check names it and says why.
+
+## Add Parts to an older Project
+
+For Scenes from before `window.PARTS`. The film must look exactly as it did: you describe what the Scene draws and leave the drawing alone.
+
+1. **Stills before.** Read each Scene the user named, and the shared scripts it draws with, and note the Scene times where something comes in, moves or leaves. Before any edit, run the final check (below) with a new stills folder outside the Project and those times: `check-scenes.mjs <project folder> <temp dir>/before --at=0.6,1.1,1.9`. Done when you have looked at the stills. A Scene that fails already was broken before you came: tell the user, and leave it as it is.
+
+2. **Add the list.** Write `window.PARTS` in each of those Scenes, right after `window.TOTAL` is set, as [Parts](#parts) says. Take the times from the code: `from` is when a thing starts to come in, `to` when it is gone, or `TOTAL` when it stays. Take each `box` from the code and check it on a still. Add only that list, with plain numbers: no code moved into constants, no reformatting, no fix you noticed on the way (tell the user about it instead), no other file changed. Done when every Scene the user named has its list.
+
+3. **Stills after.** Run the same command with `<temp dir>/after` and the same `--at=`, then compare the two folders: `diff -r <temp dir>/before <temp dir>/after` (Windows: `fc /b before\*.png after\*.png`). No difference means the same pictures. For a pair that differs, look at both; if your edit did it, undo that. A Scene that draws differently on two runs of the same file did so before too: say so. Done when every pair is the same picture and every Scene passes.
+
+4. **Hand over.** Tell the user which Parts each Scene has now, that the stills match, and every Scene's final check result.
 
 ## Talking-head styles
 
