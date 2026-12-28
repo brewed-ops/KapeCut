@@ -137,7 +137,8 @@ test('the drop overlay fades and scales in from the window on --dur-m, and a lea
       const r = el.getBoundingClientRect()
       return document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)?.id
     })).toBe('drop-overlay')
-    await page.waitForTimeout(400)
+    // Well on its way in, however slowly this machine draws: the way back takes as long as the way in did.
+    await expect.poll(() => overlay.evaluate((el) => Number(getComputedStyle(el).opacity)), { timeout: 10_000 }).toBeGreaterThan(0.3)
     await drag(page, 'dragleave')
     // Still on screen, fading back from its live value, not snapped to either end.
     await expect(overlay).toBeVisible()
