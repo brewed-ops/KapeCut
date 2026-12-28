@@ -34,6 +34,8 @@ type Options = {
   seek(t: number): void
   /** The Notes or the span being drawn changed: the Timeline redraws its marks. */
   changed(): void
+  /** Brings the Notes to the front of the panels they share a place with. */
+  show(): void
   /** Copies the fix prompt for these open Notes, by number. True once it is on the clipboard. */
   copyPrompt(open: number[]): Promise<boolean>
 }
@@ -190,6 +192,7 @@ export function wireNotes(o: Options) {
     if (!readable) return say('Notes are off until notes.json can be read')
     if (popOpen()) return
     o.pause()
+    o.show()
     setAdding(mode)
   }
 
@@ -202,15 +205,17 @@ export function wireNotes(o: Options) {
     const was = popAt
     popAt = `${x},${y}`
     pop.hidden = false
+    $('note-pop-title').textContent = title // before it is measured: a long one takes two lines
     const left = Math.max(0, Math.min(x + 20, view.width - pop.offsetWidth))
-    const top = Math.max(0, Math.min(y + 14, view.height - pop.offsetHeight))
+    const [low, above] = [view.height - pop.offsetHeight, y - 14 - pop.offsetHeight]
+    // No room under a Mark it cannot stand beside: over it, so the Mark still shows.
+    const top = y + 14 > low && left < x + 20 && above >= 0 ? above : Math.max(0, Math.min(y + 14, low))
     // Mid-shrink at the same Mark it reverses from the live scale; at another Mark it is hidden first (the read
     // applies it), so it grows from there instead of jumping across.
     if (pop.classList.contains('closing') && was !== popAt) (pop.hidden = true), pop.offsetWidth, (pop.hidden = false)
     pop.classList.remove('closing')
     pop.inert = false
     Object.assign(pop.style, { left: `${left}px`, top: `${top}px`, transformOrigin: `${x - left}px ${y - top}px` })
-    $('note-pop-title').textContent = title
     text.value = value
     text.focus()
     menusChanged()

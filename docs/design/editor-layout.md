@@ -5,11 +5,12 @@ Replaces the layout approved on 2026-11-22 and the grid, left column and header 
 `editor.html` and switch Film between 16:9 and 9:16. It is throwaway code: copy the feel and the numbers, not the code.
 Its numbers are at a 1440 x 900 screen, where its own 38 px strip at the foot leaves the window 862 px.
 
-The wide window is built (#68); every film uses it until #70 adds the tall one and the small windows. A panel that is
-not built yet takes no room: without Motion, Code (#71) has the height of the Stage; without the Crew log, Notes has the bottom row. Before a Project is
-open the Stage is alone and says what to do first.
+Both windows and the small ones are built (#68, #70). A panel that is not built yet takes no room: without Motion, Code (#71)
+has the height of the Stage, and in the tall window Motion's column is gone; without Parts, Notes has its whole column.
+Before a Project is open the Stage is alone and says what to do first.
 
-The film's size picks the window by itself: 9:16 gets the tall one, 16:9 and 1:1 the wide one.
+The film's size picks the window by itself: 9:16 (any film taller than wide) gets the tall one, 16:9 and 1:1
+the wide one. A new size in project.json reloads the page into the other window at the same Project time.
 
 ## Both windows
 
@@ -61,7 +62,9 @@ swatches sit under Motion.
 - At 1440 x 900 the Timeline shows every Lane without scrolling. With more Audio files it scrolls, and the ruler and
   Scene strips scroll with the Lanes: a sticky ruler would show Lanes through Light and Glass's see-through panels.
 - The Library and the Scenes grid scroll when full.
-- Below about 1200 px wide, Code, Motion and Crew log share one column as tabs.
+- Below 1200 px wide the side panels (Parts, Code, Motion, Crew log, Notes) share one column as tabs: right of the Stage at
+  the window's full height in the wide window (280 px), between the Library and the Stage in the tall one. N brings Notes
+  forward.
 - The smallest window is 1000 x 600. The Stage, the transport and at least three Lanes stay usable there.
 
 ## Kept from the first layout
@@ -83,6 +86,14 @@ Every area has its own folder in `src/renderer/` for its code and its styles, so
 | #72 Part Lanes | `#part-lanes` between the Scenes and the sound; a row with `data-lane` gets its name at the left | `timeline/part-lanes.ts`, `timeline/part-lanes.css` |
 | #75 Crew dock, cursors | `#crew-dock` in the header; `#crew-layer` over the window. `crew.send(id, place)` sends a cursor | `crew/crew-ui.ts`, `crew/motion.ts` (the physics, pure), `crew/draw.ts`, `crew/crew.css`; shots: `node scripts/shot-crew.mjs` |
 | #80 Style screen (built) | `#pick`, in the place of `main` | `style/style-screen.ts`, `style/style-screen.css`; shots: `npm run shot:style` |
+| #70 Both grids, tabs | the direct children of `main`; `.tall` on `main` is the tall window | `panels/panels.css` (where each panel goes), `panels/tabs.ts`; shots: `npm run shot:sizes` |
+| #73 Parts, Motion | `#parts` (unhide it in the tall window only) and `#motion`, empty and hidden until then | their places are in `panels/panels.css` |
+
+**How a panel joins the tabs.** It is a `.window` directly in `main` with an `id`, a `.titlebar` with a `.title`, and `data-tab="Name"`.
+That puts it in the small window's column, in page order. `data-place="log"` too makes it share the place of Notes in every
+window: the Crew log is `<section class="window" id="crew-log" data-tab="Crew log" data-place="log">` before `#notes`. While
+it is `hidden` it has no tab. The first one in page order is in front until the user picks another or code calls
+`panels.show(id)`. A panel behind keeps its size and scroll, unseen.
 
 ## Style screen
 

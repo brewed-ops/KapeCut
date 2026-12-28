@@ -167,13 +167,17 @@
         <div class="row"><button type="button" id="note-cancel">Cancel</button><button class="primary">Save</button></div>
       </form>
       </div>
+      <!-- The side panels: panels/panels.css places them, panels/tabs.ts makes tabs of those in one place. Tabs keep this order.
+           Parts (tall window only) and Motion wait for #73. -->
+      <section class="window" id="parts" aria-label="Parts" data-tab="Parts" hidden><div class="titlebar"><span class="title">Parts</span></div></section>
       <!-- The Code panel (#71): code/code-ui.ts, code/code.css. While it is hidden, Notes takes its room. -->
-      <section class="window" id="code" aria-label="Code" hidden>
+      <section class="window" id="code" aria-label="Code" data-tab="Code" hidden>
         <div class="titlebar"><span class="title">Code</span><span class="eyebrow" id="code-file"></span><span class="eyebrow note">read only</span></div>
         <p id="code-problem" role="status" hidden></p>
         <div id="code-text" tabindex="0" role="group" aria-label="The Scene's code, read only"><div id="code-lines"></div></div>
       </section>
-      <aside class="window notes">
+      <section class="window" id="motion" aria-label="Motion" data-tab="Motion" hidden><div class="titlebar"><span class="title">Motion</span></div></section>
+      <aside class="window notes" id="notes" aria-label="Notes" data-tab="Notes" data-place="log">
         <div class="titlebar"><span class="title">Notes</span><span class="eyebrow" id="notes-told" role="status"></span><span class="eyebrow file">notes.json</span><button id="hide-done" class="filter" aria-pressed="false" aria-label="Hide done Notes" title="Hide done Notes"><svg data-icon="eye-off"></svg></button></div>
         <p id="notes-empty" hidden>No Notes yet. Pause on a Frame, press <b>N</b>, then click or drag on the picture, or drag on the Timeline for a span (<b>[</b> and <b>]</b> by keyboard). <b>P</b> draws on the picture.</p>
         <p id="notes-status" role="status"></p>

@@ -28,6 +28,7 @@ test.afterEach(() => Promise.all(profiles.splice(0).map((d) => rm(d, { recursive
 
 async function open(dir: string, userData: string) {
   const { app, page } = await launch({ project: dir, userData })
+  await page.setViewportSize({ width: 1280, height: 800 }) // a small screen (macOS CI) opens a window under 1200 px, where Notes is a tab
   // On CI's small screen the OS shrinks the window after it opens: wait for the Frame to stop moving, or a stroke drawn
   // mid-resize lands off its target (#68: "37 vs 40").
   const box = () => page.locator('#marks').boundingBox().then((b) => JSON.stringify(b))

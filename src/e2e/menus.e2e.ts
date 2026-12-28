@@ -146,6 +146,7 @@ test('menus open by click or key, move with the arrows, follow the mouse once op
   const dir = project()
   const { app, page } = await launch({ project: dir })
   try {
+    await page.setViewportSize({ width: 1280, height: 800 }) // a small screen (macOS CI) opens a window under 1200 px, where Notes is a tab
     await expect(page.locator('#menus').getByRole('menuitem')).toHaveText(['File', 'Edit', 'Scene', 'Sound', 'Crew'])
     // Nothing opens on hover alone.
     await top(page, 'File').hover()
