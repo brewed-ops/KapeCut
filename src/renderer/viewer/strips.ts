@@ -1,0 +1,30 @@
+// @ts-expect-error plain JS: it ships in the skill's folder, where the final check runs the same rules
+import * as rules from '../../../skills/kapecut/strips.mjs'
+
+// The Strips (ADR 0013): what an entry of project.json's `scenes` may say. Where each one sits in the film, and which
+// moment of its Scene a Frame shows, is sceneLayout's to answer (scene-layout.ts): ask there, never compute it from these.
+export type Join = { kind: 'fade'; length: number }
+/**
+ * One place of a Scene on the Timeline. from, to, hold: Scene time. to left out: the Scene's own end. hold: shows that one
+ * moment for `length` seconds, instead of from, to and speed. off: takes no time in the film. join: how it comes in, kept
+ * but not drawn yet.
+ */
+export type Strip = { file: string; from?: number; to?: number; speed?: number; hold?: number; length?: number; off?: boolean; join?: Join }
+/** An entry as project.json has it: a plain file name when it says nothing more. */
+export type SceneEntry = string | Strip
+
+export const MIN_SPEED: number = rules.MIN_SPEED
+export const MAX_SPEED: number = rules.MAX_SPEED
+/** Entry `i` of `scenes`, untrusted, as an object. Throws a message for the user that names it. */
+export const readStrip: (entry: unknown, i: number) => Strip = rules.readStrip
+/** The entry to write: back to a plain name when it says nothing more than its file. Every edit of `scenes` goes through it. */
+export const plainEntry: (entry: SceneEntry) => SceneEntry = rules.plainEntry
+export const stripOf = (entry: SceneEntry): Strip => (typeof entry === 'string' ? { file: entry } : entry)
+export const fileOf = (entry: SceneEntry) => stripOf(entry).file
+
+/** For sceneLayout: how a Strip plays, once the length of its Scene is known (strips.mjs says what each field is). */
+export type Play = { from: number; end: number; speed: number; len: number; frames: number; toEnd: boolean; problem?: string }
+export const playStrip: (strip: Strip, total: number, fps: number) => Play = rules.playStrip
+export const momentAt: (play: Play, into: number, fps: number) => number = rules.momentAt
+export const intoStrip: (play: Play, t: number) => number = rules.intoStrip
+export const showsMoment: (play: Play, t: number, fps: number) => boolean = rules.showsMoment

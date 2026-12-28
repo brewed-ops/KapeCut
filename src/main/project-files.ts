@@ -2,7 +2,8 @@ import { constants, statSync } from 'node:fs'
 import { copyFile, lstat, readdir, readFile, realpath, stat } from 'node:fs/promises'
 import { basename, extname, join, relative, resolve, sep } from 'node:path'
 import { isDeepStrictEqual as same } from 'node:util'
-import { LAST_SCENE, parseProject } from '../renderer/viewer/project'
+import { LAST_SCENE, parseProject, type SceneEntry } from '../renderer/viewer/project'
+import { fileOf, plainEntry } from '../renderer/viewer/strips'
 import { applyChanges, changesBetween } from './changes'
 import { staysUnder } from './file-under'
 import { forgetCopied, lastOwnWrite, markCopied, markLanded, ownLanded, writeOwned } from './owned-writes'
@@ -91,7 +92,7 @@ export const undoNames = (dir: string): UndoNames => listOf(dir)?.names() ?? {}
 export const addFixed = (dir: string, name: string, why: string) => listOf(dir)?.addFixed(name, why)
 
 /** What the page may change in project.json through saveEdit. A new kind of edit adds its key here. */
-const EDITABLE = ['audio', 'platforms'] as const
+const EDITABLE = ['audio', 'platforms', 'markers'] as const
 type Editable = (typeof EDITABLE)[number]
 
 /**
@@ -191,22 +192,22 @@ export function takeStep(dir: string, way: 'undo' | 'redo'): Promise<Taken | nul
  * must still be `file` at `index` (the page's list may be older). Refuses the last Scene of a Project. A page another
  * entry still names (also as ./a.html, or A.html where names ignore case) stays, and only a plain .html file is moved: a
  * hand-edited list naming notes.json, a folder or a link only loses the entry. Moving the page is the app's own change,
- * not Claude's. Queued with saveEdit. Resolves to the Scene list it took the Scene from, so the page matches the
+ * not Claude's. Queued with saveEdit. Resolves to the entries it took the Scene from, so the page matches the
  * Scene's Notes against the order main checked.
  */
-export function deleteScene(dir: string, index: unknown, file: unknown, trash: (path: string) => Promise<void>): Promise<string[]> {
+export function deleteScene(dir: string, index: unknown, file: unknown, trash: (path: string) => Promise<void>): Promise<SceneEntry[]> {
   const list = listOf(dir)
   return queued(async () => {
-    let order: string[] = []
+    let order: SceneEntry[] = []
     let page = ''
     await editProject(dir, (json) => {
       const { scenes } = parseProject(json)
-      if (!Number.isInteger(index) || typeof file !== 'string' || scenes[index as number] !== file) throw new Error('The Scene list changed. Close this, then try again')
+      if (typeof file !== 'string' || !isAt(scenes, index, file)) throw new Error('The Scene list changed. Close this, then try again')
       if (scenes.length < 2) throw new Error(LAST_SCENE)
       const left = scenes.filter((_, i) => i !== index)
       // shortcut: case is ignored on every OS but Linux, so a case-sensitive Mac volume keeps a page it could trash.
       const key = (f: string) => (process.platform === 'linux' ? resolve(dir, f) : resolve(dir, f).toLowerCase())
-      page = left.some((f) => key(f) === key(file)) ? '' : join(dir, file)
+      page = left.some((s) => key(fileOf(s)) === key(file)) ? '' : join(dir, file)
       if (page && !staysUnder(dir, page)) throw new Error(`Scene ${file} is outside the Project`)
       order = scenes
       return { ...json, scenes: left }
@@ -230,8 +231,9 @@ export function deleteScene(dir: string, index: unknown, file: unknown, trash: (
         // as it is now. If even that fails the page re-reads the file.
         const back = (json: Record<string, unknown>) => {
           const { scenes } = parseProject(json)
-          const at = index === 0 ? 0 : scenes.indexOf(order[(index as number) - 1]) + 1 || Math.min(index as number, scenes.length)
-          return { ...json, scenes: [...scenes.slice(0, at), file as string, ...scenes.slice(at)] }
+          const before = JSON.stringify(order[(index as number) - 1]) // its settings too: a Scene may be there more than once
+          const at = index === 0 ? 0 : scenes.findIndex((s) => JSON.stringify(s) === before) + 1 || Math.min(index as number, scenes.length)
+          return { ...json, scenes: [...scenes.slice(0, at), order[index as number], ...scenes.slice(at)] }
         }
         await editProject(dir, back).catch((err) => console.error('[kapecut] could not put the Scene back in project.json:', err))
         throw e
@@ -254,7 +256,7 @@ export function moveScene(dir: string, from: unknown, to: unknown): Promise<void
       const scenes = [...parseProject(json).scenes]
       const [a, b] = [from, to].map((at) => {
         const { index, file } = (at ?? {}) as { index?: unknown; file?: unknown }
-        if (!Number.isInteger(index) || typeof file !== 'string' || scenes[index as number] !== file) throw new Error('The Scene order changed meanwhile. Try again')
+        if (!isAt(scenes, index, file)) throw new Error('The Scene order changed meanwhile. Try again')
         return index as number
       })
       scenes.splice(b, 0, ...scenes.splice(a, 1))
@@ -262,6 +264,9 @@ export function moveScene(dir: string, from: unknown, to: unknown): Promise<void
     }, list && { list, name: 'Move Scene' })
   })
 }
+
+/** Whether entry `index` of `scenes` is a Strip of `file`, as the page has it. */
+const isAt = (scenes: SceneEntry[], index: unknown, file: unknown) => Number.isInteger(index) && !!scenes[index as number] && fileOf(scenes[index as number]) === file
 
 const expiry = new Map<string, NodeJS.Timeout>() // per trashed page: when its own-change mark is forgotten
 
@@ -277,7 +282,8 @@ type Step = { list: UndoList; name: string; hold?: string; before?: Record<strin
 
 /**
  * project.json as it is on disk now, changed by `change` (null: leave it), written whole once parseProject takes the
- * result. step: what Undo gets it as, once written. Returns whether the file had changed since the app's own last write.
+ * result. An entry of `scenes` that says nothing more than its file is written as a plain name (ADR 0013). step: what Undo
+ * gets it as, once written. Returns whether the file had changed since the app's own last write.
  */
 async function editProject(dir: string, change: (json: Record<string, unknown>) => Record<string, unknown> | null, step?: Step) {
   const file = join(dir, PROJECT)
@@ -293,8 +299,8 @@ async function editProject(dir: string, change: (json: Record<string, unknown>) 
   const stale = before !== lastOwnWrite(file)
   const next = change(json)
   if (!next) return stale
-  parseProject(next)
-  const text = JSON.stringify(next, null, 2) + '\n'
+  const { scenes } = parseProject(next)
+  const text = JSON.stringify({ ...next, scenes: scenes.map(plainEntry) }, null, 2) + '\n'
   if (Buffer.byteLength(text) > MAX_PROJECT_JSON) throw new Error('project.json would be too large')
   await writeOwned(file, text)
   step?.list.add(step.name, { [PROJECT]: step.before ?? json }, { [PROJECT]: JSON.parse(text) }, step.hold)

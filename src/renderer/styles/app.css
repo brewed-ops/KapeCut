@@ -7,6 +7,8 @@
 @import '../timeline/timeline.css';
 @import '../timeline/part-lanes.css';
 @import '../timeline/moves-lane.css';
+@import '../timeline/markers.css';
+@import '../timeline/snapping.css';
 @import '../now/now.css';
 @import '../crew/crew.css';
 @import '../style/style-screen.css';

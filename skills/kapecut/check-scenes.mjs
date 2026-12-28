@@ -1,9 +1,9 @@
 #!/usr/bin/env node
 // The skill's final check: node check-scenes.mjs <project folder> [<stills folder>] [--at=<t>,<t>...] [--same-as=<original folder>] [--only=<scene>]
-// Loads each Scene of project.json by itself in a headless Chrome or Edge, as KapeCut would, and prints PASS or FAIL
+// Loads each Scene of project.json once, by itself in a headless Chrome or Edge, as KapeCut would, and prints PASS or FAIL
 // per Scene with its errors, and a warning per type Part under what a chosen platform covers. Exits 1 when any Scene fails, 2 on a usage error, an unreadable Project or no browser.
 // With Playwright it also writes start, middle and end stills of each Scene to the stills folder (default: a new temp
-// folder), plus one at each --at Scene time. Without it, it prints how to install it and runs the still check
+// folder), the same of what each Strip shows that plays only a part of its Scene, and one at each --at Scene time. Without it, it prints how to install it and runs the still check
 // fallback, which catches less.
 // --same-as: a Scene also fails when any Frame, its length, times or beats are not those of the same Scene in that copy of the
 // Project, and each value of its Parts is tried (same-film.mjs). Needs Playwright.
@@ -17,6 +17,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url'
 import './kc-parts.js' // puts kcParts on globalThis
 import { covered, readPlatforms } from './safe-zones.mjs'
 import { sameFilm, tryParts } from './same-film.mjs'
+import { momentAt, plainEntry, playStrip, readStrip } from './strips.mjs'
 
 const HERE = dirname(fileURLToPath(import.meta.url))
 const STAND_IN = join(HERE, 'kc-video-stand-in.js')
@@ -55,8 +56,16 @@ if (original) readProject(original)
 if (original === dir) quit('--same-as must be a copy made before the edits, not the Project itself')
 const { size, fps, scenes } = project ?? {}
 if (!size || !fps || !Array.isArray(scenes) || !scenes.length) quit('project.json needs size, fps and scenes')
+// The Strips (ADR 0013). KapeCut refuses the whole file for a bad one, so nothing else is worth checking first.
+let strips = []
+try {
+  strips = scenes.map(readStrip)
+} catch (e) {
+  quit(e.message)
+}
+const files = [...new Set(strips.map((s) => s.file))]
 const only = argv.find((a) => a.startsWith('--only='))?.slice(7)
-if (only !== undefined && !scenes.includes(only)) quit(`--only: project.json has no Scene ${only}`)
+if (only !== undefined && !files.includes(only)) quit(`--only: project.json has no Scene ${only}`)
 // Where it will be posted (ADR 0012). None picked: nothing to warn about.
 let platforms = []
 try {
@@ -136,7 +145,8 @@ async function openScene(browser, folder, file) {
 
 let parts = 0
 let editable = 0
-async function checkScene(browser, url, out, warnings, file, lines) {
+/** own: the Strips of this Scene that say more than its name, as { n, strip }, n counted from 1. */
+async function checkScene(browser, url, out, own, warnings, file, lines) {
   const page = await newPage(browser, file)
   const mine = editsOf(file)
   const errors = []
@@ -174,13 +184,21 @@ async function checkScene(browser, url, out, warnings, file, lines) {
     warnings.push(...(live?.problems ?? []).map((p) => `edits.json: ${p}`), ...(live?.gone ?? Object.keys(mine)).map((id) => lost(id, file)))
     warnings.push(...zoneWarnings(listed))
     const end = Math.max(0, total - 1 / fps)
-    for (const [name, t] of [['start', 0], ['middle', total / 2], ['end', end], ...at.map((t) => [`t${t}`, t])]) {
+    const stills = [['start', 0], ['middle', total / 2], ['end', end], ...at.map((t) => [`t${t}`, t])].map(([name, t]) => [`${out}-${name}`, t])
+    for (const { n, strip } of own) {
+      const play = playStrip(strip, total, fps)
+      if (play.problem) warnings.push(`its Strip, number ${n} in the film: ${play.problem}`)
+      const last = play.frames - 1
+      const shown = [['start', 0], ['middle', Math.floor(last / 2)], ['end', last]].map(([name, f]) => [name, momentAt(play, f / fps, fps)])
+      if (!strip.off) stills.push(...shown.map(([name, t]) => [join(dirname(out), `strip-${n}-${name}`), t]))
+    }
+    for (const [path, t] of stills) {
       const draw = ({ t, limit }) => {
         const late = new Promise((_, reject) => setTimeout(() => reject(new Error(`renderAt(${t}) never returned (waited ${limit / 1000}s)`)), limit))
         return Promise.race([window.renderAt(t), late])
       }
       await page.evaluate(draw, { t, limit: LIMIT })
-      await page.locator('#c').screenshot({ path: `${out}-${name}.png` })
+      await page.locator('#c').screenshot({ path: `${path}.png` })
     }
     if (original && !existsSync(join(original, file))) errors.push('is not in the original, so there is nothing to compare with')
     else if (original) {
@@ -262,13 +280,15 @@ if (pw) {
 }
 
 let failed = 0
-for (const [i, file] of scenes.entries()) {
+for (const file of files) {
   if (only !== undefined && file !== only) continue
-  const path = join(dir, String(file))
+  const i = strips.findIndex((s) => s.file === file)
+  const own = strips.flatMap((strip, k) => (strip.file === file && typeof plainEntry(strip) !== 'string' ? [{ n: k + 1, strip }] : []))
+  const path = join(dir, file)
   const warnings = []
   const lines = []
   // One Scene per page, a new page each time, so one Scene's globals never hide another's missing function.
-  const errors = outside(file) ? [`${file} must be a file inside the Project folder`] : !existsSync(path) ? [`${file} is missing`] : browser ? await checkScene(browser, pathToFileURL(path).href, join(out, `scene-${i + 1}`), warnings, file, lines) : stillCheck(exe, pathToFileURL(path).href)
+  const errors = outside(file) ? [`${file} must be a file inside the Project folder`] : !existsSync(path) ? [`${file} is missing`] : browser ? await checkScene(browser, pathToFileURL(path).href, join(out, `scene-${i + 1}`), own, warnings, file, lines) : stillCheck(exe, pathToFileURL(path).href)
   if (errors.length) failed++
   console.log(`${errors.length ? 'FAIL' : 'PASS'} ${file}`)
   for (const line of [...errors, ...lines]) console.log(`  ${line}`)
@@ -277,7 +297,7 @@ for (const [i, file] of scenes.entries()) {
 await browser?.close()
 await steady?.close()
 for (const p of editProblems) console.log(`warning: ${p}`)
-for (const file of Object.keys(edits)) if (!scenes.some((s) => editKey(s) === file)) for (const id of Object.keys(edits[file])) console.log(`warning: ${lost(id, file)}`)
+for (const file of Object.keys(edits)) if (!files.some((f) => editKey(f) === file)) for (const id of Object.keys(edits[file])) console.log(`warning: ${lost(id, file)}`)
 // A listed Audio file that is missing stops the Export.
 for (const a of Array.isArray(project.audio) ? project.audio : []) {
   const file = a?.file
@@ -286,5 +306,5 @@ for (const a of Array.isArray(project.audio) ? project.audio : []) {
 }
 if (original) console.log(`${editable} of ${parts} Parts can be edited`)
 if (browser) console.log(`Stills (start, middle, end of each Scene): ${out}`)
-console.log(failed ? `${failed} failed` : only !== undefined ? `${only} passes. The other Scenes were not looked at` : `All ${scenes.length} Scenes pass`)
+console.log(failed ? `${failed} failed` : only !== undefined ? `${only} passes. The other Scenes were not looked at` : `All ${files.length} Scenes pass`)
 process.exitCode = failed ? 1 : 0

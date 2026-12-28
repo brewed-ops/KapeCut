@@ -10,6 +10,18 @@ _Avoid_: workspace, timeline
 One self-contained page that can draw any moment of itself on request, given a time in seconds. A Project plays its Scenes in order.
 _Avoid_: clip, slide, composition
 
+**Strip**:
+One place of a Scene in the film, saying which part of the Scene plays there and how fast: an entry of `scenes` in project.json (ADR 0013). A Scene may have several. A plain file name is a Strip that plays the whole Scene.
+_Avoid_: clip, segment, shot, track
+
+**Hold**:
+A Strip that shows one moment of its Scene for a while.
+_Avoid_: freeze frame, still (that is a picture for checking)
+
+**Join**:
+How a Strip comes in from the one before, when that is not a hard cut. Kept in project.json, not drawn yet.
+_Avoid_: transition, effect
+
 **Scene error**:
 Why a Scene cannot draw: it failed to open (no `renderAt`, wrong canvas size) or threw while drawing. The Stage shows either on a SCENE ERROR overlay. One that failed to open is also marked in the Scenes grid and on the Timeline, and Export refuses until it is fixed.
 _Avoid_: crash, broken Scene
@@ -71,24 +83,32 @@ One row of the Timeline, holding one kind of Part or one Audio file. The Part La
 _Avoid_: track, layer
 
 **Scene layout**:
-Where each Scene sits in Project time, given the lengths the Scenes report. A broken Scene keeps its last good length;
+Where each Strip sits in Project time and which moment of its Scene each Frame shows, given the lengths the Scenes report. The one place that knows. A broken Scene keeps its last good length;
 one that never opened holds 1 s so its error shows in place. A Scene still loading has no Frames yet.
-_Avoid_: timeline (that is the strip), track
+_Avoid_: timeline (that is the panel), track
 
 **Timeline**:
-The panel under the Library and the Stage that lays out the whole Project in Project time: one strip per Scene, one Lane per kind of Part, one Lane per Audio file, a marker per Note. Its bar holds the time and the transport.
+The panel under the Library and the Stage that lays out the whole Project in Project time: its Strips, one Lane per kind of Part, one Lane per Audio file, a numbered pin per Note, a row for the **Markers**. Its bar holds the time and the transport.
 _Avoid_: track view, sequence
 
 **Playhead**:
-The marker on the Timeline at the Project time on screen. Dragging it seeks. It is a picture of Project time, not a time itself.
+The line on the Timeline at the Project time on screen. Dragging it seeks. It is a picture of Project time, not a time itself.
 _Avoid_: cursor, scrubber
+
+**Marker**:
+A moment of the film the user marked, with a name or without one, in `markers` in project.json. It is a Project time, so it stays where it is when Scenes move. On the Timeline only: never in a Scene's picture, a Note's or an Export.
+_Avoid_: cue, bookmark, flag, pin (that is a Note's number)
+
+**Snapping**:
+A dragged edge on the Timeline catching on what is within a few screen pixels: the playhead, a cut, the start or end of a clip or an Audio file, a beat or a Marker. A line names what it caught on. On until the user turns it off, on this computer; Alt (Option) skips it while it is held.
+_Avoid_: magnet, sticky
 
 **Stage**:
 The panel in the middle that shows the picture at the Project time on screen, fitted and centred. Its title row names the Scene and holds Note and Pencil.
 _Avoid_: viewer, preview, canvas
 
 **Scenes grid**:
-The thumbnails under the Library, one per Scene in order, the current one outlined. A Scene moves to another place in the order by drag or by keyboard, and its Notes go with it.
+The thumbnails under the Library, one per Strip in order, the current one outlined. A Scene moves to another place in the order by drag or by keyboard, and its Notes go with it.
 _Avoid_: Scene list, playlist, shot list
 
 **Audio file**:
@@ -199,7 +219,7 @@ The short step panel Crew > Guide opens: open a folder, connect your Agent, watc
 _Avoid_: tutorial, tour, onboarding
 
 **Undo**:
-Taking back the newest edit the app made to the Project's film: a sound moved, added or removed, a Scene moved, the Platforms picked. Edit > Undo names it ("Undo Move sound"); Redo makes it again. One drag or one held key is one edit. What the Agent changed since stays as the Agent has it. The list of edits ends when a Project opens. Notes, the Style and a deleted Scene are not undone. While text is typed, Undo is for the typing.
+Taking back the newest edit the app made to the Project's film: a sound moved, added or removed, a Scene moved, the Platforms picked, a Marker added, named, moved or removed. Edit > Undo names it ("Undo Move sound"); Redo makes it again. One drag or one held key is one edit. What the Agent changed since stays as the Agent has it. The list of edits ends when a Project opens. Notes, the Style and a deleted Scene are not undone. While text is typed, Undo is for the typing.
 _Avoid_: history, revert
 
 **Recent Projects**:
@@ -211,6 +231,7 @@ The set of Pixel KAPE pictures (poses, mouth shapes, blinks) that Scenes can pla
 ## Relationships
 
 - A **Project** has one **Design size** and one fps, and contains one or more **Scenes** in order
+- A **Scene** has one or more **Strips**; its page is opened once
 - A **Scene** has zero or more **Parts**, each on the **Lane** of its kind
 - A **Project** has at most one **Style**, usually copied from a **Template**; changing it never changes a **Scene**
 - A **Scene** is drawn as **Frames**, each picked by **Scene time**
@@ -219,7 +240,8 @@ The set of Pixel KAPE pictures (poses, mouth shapes, blinks) that Scenes can pla
 - A **Project** is posted on zero or more **Platforms**; together they leave one **Safe zone**
 - A **Note** belongs to one **Project** and has exactly one **Mark**
 - A **Project** has zero or more **Audio files**, each placed in **Project time**
-- The **Timeline** and the **Scenes grid** both show the same ordered **Scenes**
+- A **Project** has zero or more **Markers**, each at one **Project time**
+- The **Timeline** and the **Scenes grid** both show the same ordered **Strips**
 - A **Scene** draws zero or more **Video files**, each at a time it derives from **Scene time**
 - Deleting a **Scene** deletes the **Notes** whose **Mark** is on it or whose span starts in it; the last **Scene** of a **Project** cannot be deleted
 - The **Library** shows what is in the **Project** folder; an audio file from the **Library** placed on the **Timeline** is an **Audio file**
@@ -228,6 +250,7 @@ The set of Pixel KAPE pictures (poses, mouth shapes, blinks) that Scenes can pla
 
 - "Render" was used for both drawing one Frame and producing the MP4. Resolved: **Export** is the MP4, render is one Frame.
 - "Mark" was banned as a word for a Note. Resolved: a **Note** is the remark, a **Mark** is what it is pinned to.
+- "Marker" named a Note's number on the Timeline. Resolved: a **Marker** is a moment the user marked and named; a Note has a pin.
 - "Claude" named both the product and whatever AI the user runs. Resolved: the **Agent** is any tool the user runs; "Claude" only for Claude Code itself.
 - "Light" named the cream theme and "Glass" the cool grey one. Resolved: cream is **Coffee**, cool grey is **Light**, **Glass** is the see-through one.
 - A Note's span was "Scene time". Resolved: spans are in **Project time**, so one span can cross a cut. It still follows its start Scene when Scenes are re-ordered (ADR 0003, #48).

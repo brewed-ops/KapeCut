@@ -511,6 +511,15 @@ try {
   writeFileSync(projectFile, original)
   await page.locator('#note-list li.flagged').waitFor({ state: 'detached', timeout: 15_000 })
 
+  // Strips (ADR 0013): trimmed, sped up, held, off, and one its Scene got too short for.
+  const b = { file: 'b.html' }
+  writeFileSync(projectFile, JSON.stringify({ ...JSON.parse(original), scenes: [{ file: 'a.html', to: 1.2 }, { ...b, speed: 1.5 }, { file: 'c.html', off: true }, { ...b, hold: 1, length: 0.8 }, { ...b, from: 1, to: 9 }] }))
+  await page.locator('#strips .badge').waitFor({ timeout: 15_000 })
+  await page.waitForTimeout(500)
+  await shot('strips')
+  writeFileSync(projectFile, original)
+  await page.locator('#strips .badge').waitFor({ state: 'detached', timeout: 15_000 })
+
   // 12 Audio files, one lane each, at 1080p (#56): the Timeline stops at its cap and scrolls, the viewer keeps the rest.
   const sfx = Array.from({ length: 12 }, (_, i) => `sfx-${i}.wav`)
   for (const f of sfx) cpSync(join(dir, 'click.wav'), join(dir, f))

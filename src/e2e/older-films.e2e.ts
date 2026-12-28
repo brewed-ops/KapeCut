@@ -88,11 +88,15 @@ test('--same-as passes a film with the same pictures and says what can be change
   const before = film({ 'a.html': OLD, 'b.html': OLD, 'c.html': BARE })
   // b.html gives a color its drawing does not read.
   const after = film({ 'a.html': made(), 'b.html': made().replace('card.color;', `'#ff0000';`), 'c.html': BARE })
+  // A Strip that plays a part of a Scene (ADR 0013): the Scene is compared whole, and its hand edits are not lost.
+  writeFileSync(join(after, 'project.json'), JSON.stringify({ size: SIZE, fps: 30, scenes: [{ file: 'a.html', from: 0.2 }, 'b.html', 'c.html'] }))
+  writeFileSync(join(after, 'edits.json'), JSON.stringify({ version: 1, scenes: { 'a.html': { card: {} } } }))
   const { code, out } = check(after, `--same-as=${before}`)
   expect(out).toMatch(/PASS a\.html\r?\n {2}same picture as the original in all 30 Frames\r?\n {2}card: from, to, x, y, w, h, color can be changed\r?\n/)
   expect(out).toMatch(/PASS b\.html\r?\n {2}same picture.*\r?\n {2}card: from, to, x, y, w, h can be changed\r?\n {2}warning: card: changing its color changes nothing in the picture/)
   expect(out).toMatch(/PASS c\.html\r?\n {2}same picture.*\r?\n {2}warning: no Part can be edited: the Scene does not use kcParts/)
   expect(out).toContain('2 of 2 Parts can be edited')
+  expect(out).not.toContain('its Part is gone')
   expect(code).toBe(0)
 })
 
