@@ -1,5 +1,7 @@
+// @ts-expect-error plain JS: it ships in the skill's folder
+import { plainLine } from '../../../skills/kapecut/read-parts.mjs'
 import { fileKind } from '../files/kind'
-import { oneLine, PART_LANES, type PartLane } from '../viewer/parts'
+import { PART_LANES, type PartLane } from '../viewer/parts'
 import { outside } from '../viewer/project'
 import { MEMBERS, type Member } from './motion'
 import type { Moves, Step } from './steps'
@@ -41,12 +43,12 @@ export function splitLines(bytes: Uint8Array): { lines: string[]; used: number }
 export function lineStep(text: string): Step | undefined {
   const given = text.length > MAX_LINE ? undefined : parse(text)
   const member = MEMBERS.find((m) => m === given?.agent)
-  const action = oneLine(given?.action)
+  const action: string = plainLine(given?.action)
   if (!given || !member || !action) return
   const scene = given.scene ?? undefined
   if (scene !== undefined && (typeof scene !== 'string' || !scene || outside(scene))) return
-  const label = oneLine(given.label) || undefined
-  const did = [action, label && `"${label}"`, scene && `${member === 'scenes' ? '' : 'in '}${oneLine(scene)}`].filter(Boolean).join(' ')
+  const label: string | undefined = plainLine(given.label) || undefined
+  const did = [action, label && `"${label}"`, scene && `${member === 'scenes' ? '' : 'in '}${plainLine(scene)}`].filter(Boolean).join(' ')
   const step = (file: string, moves: Moves): Step => ({ line: true, file, member, did, moves })
   if (member === 'sound') {
     const file = label && !outside(label) && fileKind(label) === 'audio' ? label : undefined

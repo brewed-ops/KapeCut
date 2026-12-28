@@ -63,7 +63,7 @@ One named thing inside a Scene that starts and ends at a Scene time: a headline,
 _Avoid_: layer, clip, element, track
 
 **Lane**:
-One row of the Timeline, holding one kind of Part or one Audio file. The Part Lanes are layout, type, camera and light, in that order; one button hides them.
+One row of the Timeline, holding one kind of Part or one Audio file. The Part Lanes are layout, type, camera and light, in that order, with the moves Lane under them: a dot where each Part starts and at each beat of `window.EVENTS`. One button hides them.
 _Avoid_: track, layer
 
 **Scene layout**:

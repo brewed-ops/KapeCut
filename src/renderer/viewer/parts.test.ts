@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { filmParts, readParts, type Part } from './parts'
+import { currentPart, filmParts, lightColours, partsOn, readParts, type Part } from './parts'
 
 const scene = { total: 3, size: { w: 1920, h: 1080 } }
 const headline = { lane: 'type', label: 'Press one key', from: 0.32, to: 1.22 }
@@ -101,5 +101,37 @@ describe('filmParts', () => {
     expect(frames(part(0, 3))).toEqual([30, 120])
     expect(frames(part(0.51, 0.52))).toEqual([45, 46]) // between two Frames
     expect(frames(part(2.99, 3))).toEqual([119, 120]) // after the Scene's last Frame starts
+  })
+})
+
+describe('what is on at a Frame', () => {
+  const at = (...parts: Part[]) => filmParts([{ file: 'a.html', start: 0, end: 3, parts }, { file: 'b.html', start: 3, end: 4, parts: [{ lane: 'type', label: 'next', from: 0, to: 1 }] }], 30)
+  const camera: Part = { lane: 'camera', label: 'push in', from: 0, to: 2, ease: 'settle' }
+  const light: Part = { lane: 'light', label: 'amber', from: 0, to: 3, color: '#f0a726' }
+  const word: Part = { lane: 'type', label: 'word', from: 0.5, to: 1 }
+
+  it('lists the Parts on, the last one started at the end', () => {
+    const on = (frame: number) => partsOn(at(camera, light, word), frame).map((p) => p.label)
+    expect(on(0)).toEqual(['push in', 'amber'])
+    expect(on(15)).toEqual(['push in', 'amber', 'word'])
+    expect(on(30)).toEqual(['push in', 'amber'])
+    expect(on(89)).toEqual(['amber'])
+    expect(on(90)).toEqual(['next'])
+    expect(on(120)).toEqual([])
+  })
+
+  it('the current Part is the last one started; of those that start together, one that gives its easing', () => {
+    const current = (frame: number) => currentPart(partsOn(at(camera, light, word), frame))?.label
+    expect(current(0)).toBe('push in')
+    expect(current(15)).toBe('word')
+    expect(current(75)).toBe('amber')
+    expect(current(120)).toBeUndefined()
+  })
+
+  it('lists each colour of the light Parts once, in film order, with the name it had first', () => {
+    const colour = (label: string, color?: string): Part => ({ lane: 'light', label, from: 0, to: 1, color })
+    expect(lightColours(at(light, colour('red', '#f00'), colour('mood'), colour('red again', '#ff0000'), { ...word, color: '#123456' }, colour('gold', '#f0a726')))).toEqual([
+      { color: '#f0a726', label: 'amber' }, { color: '#ff0000', label: 'red' },
+    ])
   })
 })

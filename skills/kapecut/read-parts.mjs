@@ -9,8 +9,8 @@ export const MAX_PARTS = 200
 /** The longest label, in characters. */
 export const MAX_LABEL = 60
 
-/** Anyone's text as one line of plain text: no control characters, none that turn the reading direction of what follows, cut short. */
-export function oneLine(text) {
+/** One short line of plain text ('' when it is no text): no control characters, and none that turn the reading direction of what follows. */
+export const plainLine = (text) => {
   if (typeof text !== 'string') return ''
   const chars = [...text.slice(0, 1000).replace(/[\u202a-\u202e\u2066-\u2069]/g, '').replace(/[\s\u0000-\u001f\u007f-\u009f]+/g, ' ').trim()]
   return chars.length > MAX_LABEL ? `${chars.slice(0, MAX_LABEL - 3).join('')}...` : chars.join('')
@@ -32,7 +32,7 @@ export function readParts(list, { total, size }) {
   const add = (given, named) => {
     if (typeof given !== 'object' || !given) return 'must be an object'
     const { lane, label: text, from, to, box, ease, color } = given // each read once: a getter could answer differently next time
-    const label = oneLine(text)
+    const label = plainLine(text)
     if (!label) return 'label must be text'
     named(label)
     if (!PART_LANES.includes(lane)) return `lane must be one of ${PART_LANES.join(', ')}`

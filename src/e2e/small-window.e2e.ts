@@ -64,7 +64,7 @@ for (const [shape, w, h] of FILMS) {
       await expect(notes).toBeHidden()
 
       await page.setViewportSize({ width: 1199, height: 700 })
-      await expect(tabs(page)).toHaveText(['Code', 'Crew log', 'Notes'])
+      await expect(tabs(page)).toHaveText(shape === 'tall' ? ['Parts', 'Code', 'Motion', 'Crew log', 'Notes'] : ['Code', 'Motion', 'Crew log', 'Notes'])
       await page.getByRole('tab', { name: 'Code' }).click()
       await expect(code).toBeVisible()
       await expect(notes).toBeHidden()
@@ -78,7 +78,7 @@ for (const [shape, w, h] of FILMS) {
 
       // The arrows move between the tabs, not the film.
       const time = await page.locator('#time').textContent()
-      for (let i = 0; i < 2; i++) await page.keyboard.press('ArrowLeft') // past the Crew log
+      for (let i = 0; i < 3; i++) await page.keyboard.press('ArrowLeft') // past the Crew log and Motion
       await expect(code).toBeVisible()
       await expect(page.getByRole('tab', { name: 'Code' })).toBeFocused()
       expect(await page.locator('#time').textContent()).toBe(time)
@@ -99,7 +99,7 @@ for (const [shape, w, h] of FILMS) {
         const [stage, scroll] = [await box(page, '#stage'), await box(page, '#tl-scroll')]
         expect(Math.max(stage.width, stage.height)).toBeGreaterThanOrEqual(shape === 'tall' ? 420 : 350)
         const rows = await page.locator('#tl-track > [data-lane], #part-lanes > [data-lane]').evaluateAll((els) => els.map((el) => el.getBoundingClientRect().bottom))
-        expect(rows.filter((bottom) => bottom <= scroll.y + scroll.height).length).toBe(6) // notes, scenes and four Part Lanes
+        expect(rows.filter((bottom) => bottom <= scroll.y + scroll.height).length).toBe(7) // notes, scenes, four Part Lanes and moves
       }).toPass({ timeout: 5000 }) // fit() runs on the resize
       // The Stage says which Scene it is, in full.
       expect(await page.locator('#scene-name').evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true)

@@ -1,0 +1,36 @@
+// @ts-expect-error plain JS: it ships in the skill's folder, where the final check runs the same rules
+import { plainLine } from '../../../skills/kapecut/read-parts.mjs'
+
+// The beats of the Scenes: what a Scene's window.EVENTS may hold, and when each one is in the film. As untrusted as PARTS
+// (ADR 0009), and read the same way.
+/** A beat as KapeCut keeps it: a checked copy. t: Scene time. */
+export type Beat = { name: string; t: number }
+/** A beat placed in the film. time: Project time. */
+export type FilmBeat = { name: string; time: number }
+
+const MAX_EVENTS = 200 // of one Scene
+
+/** A Scene's window.EVENTS, untrusted, to its good beats by time. A bad one, or one outside the Scene, is skipped. Never throws. */
+export function readEvents(list: unknown, total: number): Beat[] {
+  const beats: Beat[] = []
+  try {
+    if (!Array.isArray(list)) return beats
+    const count = Math.min(list.length, MAX_EVENTS)
+    for (let i = 0; i < count; i++) {
+      try {
+        const { name: text, t } = list[i] // each read once: a getter could answer differently next time
+        const name: string = plainLine(text)
+        if (name && typeof t === 'number' && t >= 0 && t <= total) beats.push({ name, t })
+      } catch {
+        // null, or a getter that throws: only this beat is lost
+      }
+    }
+  } catch {
+    // a Proxy that throws: the beats read so far stay
+  }
+  return beats.sort((a, b) => a.t - b.t)
+}
+
+/** Every beat of the film in Project time, Scene by Scene. */
+export const filmBeats = (scenes: { start: number; beats: readonly Beat[] }[]): FilmBeat[] =>
+  scenes.flatMap((s) => s.beats.map(({ name, t }) => ({ name, time: s.start + t })))

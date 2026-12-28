@@ -1,0 +1,41 @@
+/* What follows the current Part (#73, now-ui.ts). A name has its Lane's dot before it; the name itself keeps its text colour. */
+.dotted::before { content: ''; display: inline-block; width: 6px; height: 6px; margin-right: 6px; border-radius: 50%; background: var(--lane); vertical-align: 1px; }
+
+/* The Stage's title row: the Parts after the Scene. It takes what the Scene's name and the tools leave; a name that does not
+   fit there wraps out of sight, whole. */
+#on-screen { flex: 1 1 0; min-width: 0; height: calc(1em * var(--lead-label)); display: flex; flex-wrap: wrap; gap: 0 10px; overflow: hidden; color: var(--muted); font: 500 11px/var(--lead-label) var(--sans); }
+#on-screen > span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* The tall window's row, and a small one's: the title and the icons give their room to the Part's name. */
+@container (width < 520px) {
+  #view :is(.title, .tools .ico) { display: none; }
+}
+@container (width < 340px) {
+  #on-screen { visibility: hidden; } /* it still pushes the tools right */
+}
+
+/* Motion: the curve, then whose it is. */
+#motion-ease { margin-left: auto; color: var(--accent); }
+#motion-curve { flex: 1; min-height: 40px; position: relative; margin: 0 9px; border-radius: 4px; background: var(--bg); overflow: hidden; }
+#motion-curve svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+#motion-curve path { fill: none; vector-effect: non-scaling-stroke; }
+#motion-rest { stroke: var(--frame); stroke-dasharray: 3 4; }
+#motion-line { stroke: var(--accent); stroke-width: 2; stroke-linejoin: round; }
+#motion-dot { position: absolute; width: 9px; height: 9px; margin: -4.5px 0 0 -4.5px; border-radius: 50%; background: var(--text); }
+#motion-none { flex: 1; display: grid; place-content: center; margin: 0 9px; border-radius: 4px; background: var(--bg); color: var(--dim); font-size: 12px; line-height: var(--lead-dense); text-align: center; }
+#motion-about { flex: none; display: flex; gap: 10px; min-height: 28px; align-items: center; padding: 0 9px; }
+#motion-about b, #part-list b { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; color: var(--text); font: 500 12px/var(--lead-label) var(--sans); white-space: nowrap; }
+#motion-time, #part-list span { flex: none; color: var(--dim); font: 500 11px/var(--lead-label) var(--mono); font-variant-numeric: tabular-nums; }
+.tall :is(#motion-curve, #motion-none) { flex: 0 0 104px; }
+
+/* Light: the film's own colours, at the foot of the Library column or under Motion. */
+#light { flex: none; }
+.side > #light { margin-top: auto; }
+#swatches { list-style: none; margin: 0; padding: 2px 9px 9px; max-height: 82px; overflow: auto; display: grid; grid-template-columns: repeat(5, 1fr); gap: 5px; }
+#swatches > li { height: 20px; border-radius: 4px; box-shadow: inset 0 0 0 1px var(--frame); }
+#swatches > [aria-current] { outline: 2px solid var(--text); outline-offset: 1px; }
+
+/* Parts, in the tall window: those of the Scene on screen, the ones on now in full. */
+#part-list { flex: 1; min-height: 0; overflow: auto; list-style: none; margin: 0; padding: 0 9px 8px; }
+#part-list > li { display: flex; align-items: center; gap: 8px; height: 22px; opacity: 0.55; }
+#part-list > [aria-current] { opacity: 1; }
+#parts-none { margin: 0; padding: 4px 9px; color: var(--dim); font-size: 12px; line-height: var(--lead-dense); }

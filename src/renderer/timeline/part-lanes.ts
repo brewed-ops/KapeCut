@@ -1,23 +1,29 @@
 import { $ } from '../dom'
 import { menusChanged, provide } from '../menus/commands'
+import type { FilmBeat } from '../viewer/events'
 import { PART_LANES, type FilmPart } from '../viewer/parts'
 import { frameAt, frameCount } from '../viewer/project-time'
+import { wireMovesLane } from './moves-lane'
 
 /**
  * The Part Lanes (#72, ADR 0009): a row per kind of Part in #part-lanes, between the Scene strips and the Audio lanes,
  * with a clip per Part. Shown once a Scene has Parts, until the user hides them. A row with data-lane="<name>" gets its
  * label at the Timeline's left from timeline-ui.ts. Their styles are part-lanes.css.
+ * The moves Lane under them comes and goes with them; a film with beats but no Parts has it alone.
  * goTo: shows a clip's first Frame. changed: the rows came or went, so the Timeline lays out anew.
  */
 export function wirePartLanes(fps: number, { goTo, changed }: { goTo(part: FilmPart): void; changed(): void }) {
   const [box, button] = [$('part-lanes'), $('part-lanes-toggle')]
+  const moves = wireMovesLane()
   let parts: FilmPart[] = []
+  let beats: FilmBeat[] = []
   let open = true // the user's choice; with no Parts there is nothing to show either way
   let stale = false // the clips are drawn from an older list, or shown when they should not be
   let clips: { part: FilmPart; el: HTMLElement; on: boolean }[] = []
 
   const draw = () => {
     stale = false
+    moves.set(open ? parts : [], open ? beats : [])
     clips = (open ? parts : []).map((part) => {
       const el = Object.assign(document.createElement('button'), { title: `${part.label}, ${part.start.toFixed(2)}s to ${part.end.toFixed(2)}s` })
       el.append(Object.assign(document.createElement('span'), { textContent: part.label })) // a Scene's own words: text, never markup
@@ -35,25 +41,27 @@ export function wirePartLanes(fps: number, { goTo, changed }: { goTo(part: FilmP
       }),
     )
   }
+  const any = () => parts.length + beats.length > 0
   const show = () => {
     stale = true
-    button.hidden = !parts.length
+    button.hidden = !any()
     button.setAttribute('aria-pressed', String(open))
     menusChanged()
   }
   const toggle = () => ((open = !open), show(), changed())
   button.addEventListener('click', toggle)
-  provide({ 'part-lanes': { run: toggle, enabled: () => parts.length > 0, checked: () => open && parts.length > 0 } })
+  provide({ 'part-lanes': { run: toggle, enabled: any, checked: () => open && any() } })
 
   return {
-    /** The film's Parts, new after a reload; drawn on the next layout. */
-    set(next: FilmPart[]) {
-      parts = next
+    /** The film's Parts and beats, new after a reload; drawn on the next layout. */
+    set(next: FilmPart[], hits: FilmBeat[]) {
+      ;[parts, beats] = [next, hits]
       show()
     },
     /** The Timeline is laid out: Project time t is t * px from the track's left. */
     layout(px: number) {
       if (stale) draw()
+      moves.layout(px)
       for (const { part, el } of clips) {
         el.style.left = `${part.start * px}px`
         el.style.width = `${Math.max(3, (part.end - part.start) * px - 2)}px` // a gap before the next one
@@ -61,6 +69,7 @@ export function wirePartLanes(fps: number, { goTo, changed }: { goTo(part: FilmP
     },
     /** Project time t of a film `duration` s long is on screen; called on every draw. The clips on now brighten. */
     at(t: number, duration: number) {
+      moves.at(t)
       const frame = Math.min(frameAt(t, fps), frameCount(duration, fps) - 1)
       for (const c of clips) {
         const on = c.part.firstFrame <= frame && frame < c.part.endFrame

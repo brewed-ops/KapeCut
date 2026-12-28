@@ -53,7 +53,7 @@ test('each Part is a clip on its Lane at its Project time, also after a reorder 
     expect(await lanes(page).evaluateAll((els) => els.map((el) => [(el as HTMLElement).dataset.lane, el.textContent]))).toEqual([
       ['layout', ''], ['type', 'headline'], ['camera', 'push in'], ['light', 'amber'],
     ])
-    await expect(page.locator('#tl-labels span')).toHaveText(['notes', 'scenes', 'layout', 'type', 'camera', 'light', 'sound'])
+    await expect(page.locator('#tl-labels span')).toHaveText(['notes', 'scenes', 'layout', 'type', 'camera', 'light', 'moves', 'sound'])
     await expect.poll(() => times(page, 'headline', 3)).toEqual([1.5, 2])
     expect(await times(page, 'push in', 3)).toEqual([1, 1.8])
     expect(await times(page, 'amber', 3)).toEqual([1, 3])

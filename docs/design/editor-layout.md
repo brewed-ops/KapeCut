@@ -5,8 +5,8 @@ Replaces the layout approved on 2026-11-22 and the grid, left column and header 
 `editor.html` and switch Film between 16:9 and 9:16. It is throwaway code: copy the feel and the numbers, not the code.
 Its numbers are at a 1440 x 900 screen, where its own 38 px strip at the foot leaves the window 862 px.
 
-Both windows and the small ones are built (#68, #70). A panel that is not built yet takes no room: without Motion, Code (#71)
-has the height of the Stage, and in the tall window Motion's column is gone; without Parts, Notes has its whole column.
+Both windows and the small ones are built (#68, #70). A panel with nothing to show takes no room. While the film has no Parts, Code (#71)
+has the height of the Stage, in the tall window Motion's column is gone, and Notes has its whole column.
 Before a Project is open the Stage is alone and says what to do first.
 
 The film's size picks the window by itself: 9:16 (any film taller than wide) gets the tall one, 16:9 and 1:1
@@ -22,14 +22,15 @@ the wide one. A new size in project.json reloads the page into the other window 
   current Scene has a `--text` outline, a broken one a dashed amber frame.
 - **Templates** (#83) is a tab beside the Library: the Style's name, search and kinds, the wall two tiles across, and the picked one
   with its button at the foot. In front it takes the room the Library leaves to the Scenes; under 760 px high it takes the Scenes' too.
-- **Stage**: the title row names what is on screen now (Scene and last Parts, each with its Lane dot). The picture is
+- **Stage**: the title row names what is on screen now (Scene and last two Parts, the newest first, each with its Lane dot). The picture is
   fitted and centred.
 - **Timeline**, 252 px: a 32 px row with the time, transport and Replay build, then the ruler and the Lanes in this
   order: scenes, layout, type, camera, light, moves, sound. The ruler and playhead are the only scrubber.
   The Part Lanes (layout, type, camera, light) show once a Scene has Parts; the Parts button beside the zoom hides them.
 - **Crew log** and **Notes** are two tabs of one panel (#76). It opens on Notes when the Project has some; N and P open Notes.
-- **Code** is read only. **Motion** shows the curve of the current Part. The prototype's Motion sliders are not built
-  until hand editing exists.
+- **Code** is read only. **Motion** shows the easing of the current Part, the last one that came in, as a curve; the dot goes
+  along it from the Part's start to its end, as a Part does not say how long its easing takes. With none given it says so.
+  The prototype's Motion sliders are not built until hand editing exists.
 
 ## Wide: 16:9 and 1:1
 
@@ -91,7 +92,7 @@ Every area has its own folder in `src/renderer/` for its code and its styles, so
 | #76 Crew live, Crew log | `#crew-log`, a tab of the Notes place. `steps.ts` (pure) says which save moves whom where; `live-ui.ts` finds the places and takes a Step from any source with `take(step)`; `activity.ts` (pure) reads the Agent's own lines (#77, ADR 0010) | `crew/steps.ts`, `crew/activity.ts`, `crew/live-ui.ts`, `crew/crew.css`; shots: `node scripts/shot-live.mjs` |
 | #80 Style screen (built) | `#pick`, in the place of `main` | `style/style-screen.ts`, `style/style-screen.css`; shots: `npm run shot:style` |
 | #70 Both grids, tabs | the direct children of `main`; `.tall` on `main` is the tall window | `panels/panels.css` (where each panel goes), `panels/tabs.ts`; shots: `npm run shot:sizes` |
-| #73 Parts, Motion | `#parts` (unhide it in the tall window only) and `#motion`, empty and hidden until then | their places are in `panels/panels.css` |
+| #73 What follows the current Part (built) | `#motion`, `#parts` (tall window only), `#light`, `#on-screen` in the Stage's title row; `#moves` under the Part Lanes. `wireNow` returns `set(film)` and `at(t, scene)`: the time comes from outside | `now/now-ui.ts`, `now/now.css`; `timeline/moves-lane.ts`, `timeline/moves-lane.css`; the curves are `viewer/ease.ts` |
 | #88 Where it will be posted, safe zone | `#post-to` in the Stage's title row (just "Post to" when the row is under 520 px), `#zone-pop` under it, `#zone` over the picture and under the Note marks | `zone/zone-ui.ts`, `zone/zone.css`; the numbers: `skills/kapecut/safe-zones.mjs` |
 
 **How a panel joins the tabs.** It is a `.window` directly in `main` with an `id`, a `.titlebar` with a `.title`, and `data-tab="Name"`.

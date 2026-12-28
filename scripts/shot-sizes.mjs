@@ -1,6 +1,6 @@
 // Screenshots of both windows (docs/design/editor-layout.md) at 1440 x 900, 1280 x 720 and 1000 x 600: a 9:16 and a 16:9
 // film with Parts, a sound and two Notes. Usage: npm run shot:sizes -- [outDir]   (default: test-results/sizes). Build first.
-// Writes: {tall,wide}-{1440,1280,1000}.png, -1000-notes.png (the Notes tab), -1000-note.png (a Note being typed),
+// Writes: {tall,wide}-{1440,1280,1000}.png, -1000-motion.png and -1000-notes.png (those tabs), -1000-note.png (a Note being typed),
 // -1000-not-connected.png, and tall-1440-{light,coffee,glass}.png.
 import { _electron as electron } from '@playwright/test'
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
@@ -25,6 +25,7 @@ window.PARTS = [
   { lane: 'layout', label: 'keycap', from: 0.3, to: ${total - 0.1} },
   { lane: 'camera', label: 'push in', from: 0, to: ${total * 0.6}, ease: 'settle' },
 ]
+window.EVENTS = [{ name: 'hit', t: 0.1 }, { name: 'out', t: ${total * 0.8} }]
 window.renderAt = (t) => {
   g.fillStyle = '${bg}'; g.fillRect(0, 0, ${w}, ${h})
   g.fillStyle = '${ink}'; g.font = '900 ${Math.round(w / 5)}px Helvetica'; g.fillText('${word}', ${w / 10} + 40 * t, ${h / 2})
@@ -66,6 +67,8 @@ async function shootFilm(shape, w, h) {
       await page.setViewportSize({ width, height })
       await shoot(width)
     }
+    await page.getByRole('tab', { name: 'Motion' }).click()
+    await shoot('1000-motion')
     await page.getByRole('tab', { name: 'Notes' }).click()
     await shoot('1000-notes')
     await page.keyboard.press('n')

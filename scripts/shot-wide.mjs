@@ -5,7 +5,7 @@
 // lanes), library.png (a tile of each kind, one with the mouse on it), scene-drag.png (a Scene dragged: where it lands),
 // code-changed.png (a save just marked its lines), code-long.png (a cut line, scrolled down) and code-gone.png (the
 // Scene's file deleted), long.png (30 Scenes) and laptop.png (the same at 1280 x 720, both grids scrolled),
-// not-connected.png, small.png (1000 x 600), parts-zoom.png (zoomed in, a clip focused), parts-hidden.png, parts-odd.png
+// not-connected.png, small.png (1000 x 600), parts-zoom.png (zoomed in, a clip focused), motion.png (a Part's easing on its curve), parts-hidden.png, parts-odd.png
 // (long labels, overlaps, slivers, 200 Parts), win32.png (the app's own window buttons).
 import { _electron as electron } from '@playwright/test'
 import { copyFileSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
@@ -32,6 +32,7 @@ const scene = (word, bg, ink, total, parts = partsOf(word, bg, total)) => `<!doc
 const g = document.getElementById('c').getContext('2d')
 window.TOTAL = ${total}
 window.PARTS = ${JSON.stringify(parts)}
+window.EVENTS = [{ name: 'hit', t: 0.1 }, { name: 'out', t: ${total * 0.8} }]
 window.renderAt = (t) => {
   g.fillStyle = '${bg}'; g.fillRect(0, 0, 1920, 1080)
   g.fillStyle = '${ink}'; g.font = '900 260px Helvetica'; g.fillText('${word}', 130 + 60 * t, 480)
@@ -174,6 +175,10 @@ try {
     writeFileSync(join(dir, 'crew.html'), crew)
     await page.locator('#strips .badge').waitFor({ state: 'detached', timeout: 15_000 })
 
+    await seek(page, 2.7)
+    await page.waitForTimeout(400)
+    await shoot(page, 'motion')
+    await seek(page, 2.766)
     for (let i = 0; i < 3; i++) await page.locator('#zoom-in').click()
     await page.locator('#part-lanes button[aria-current]').first().focus()
     await shoot(page, 'parts-zoom')

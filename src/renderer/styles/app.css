@@ -6,6 +6,8 @@
 @import '../code/code.css';
 @import '../timeline/timeline.css';
 @import '../timeline/part-lanes.css';
+@import '../timeline/moves-lane.css';
+@import '../now/now.css';
 @import '../crew/crew.css';
 @import '../style/style-screen.css';
 @import '../style/templates-tab.css';

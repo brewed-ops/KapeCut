@@ -11,11 +11,9 @@ export type Part = { lane: PartLane; label: string; from: number; to: number; bo
 
 /** The Lanes of the Parts, in the Timeline's order. */
 export const PART_LANES: readonly PartLane[] = rules.PART_LANES
+export const PART_EASES: readonly PartEase[] = rules.PART_EASES
 /** A Scene's window.PARTS, untrusted, to its good Parts in the list's order, and a line for each bad one. Never throws. */
 export const readParts: (list: unknown, scene: { total: number; size: Size }) => { parts: Part[]; problems: string[] } = rules.readParts
-
-/** Anyone's text as a label shows it: one short line of plain text, '' for anything else. */
-export const oneLine: (text: unknown) => string = rules.oneLine
 
 /**
  * A Part placed in the film. from, to: Scene time, as the Scene gave them. start, end: the same in Project time. It is
@@ -34,3 +32,21 @@ export const filmParts = (scenes: { file: string; start: number; end: number; pa
         return { ...part, file: s.file, scene, start, end, firstFrame: Math.min(frameCount(start, fps), endFrame - 1), endFrame }
       }),
   )
+
+/** The Parts on at whole-video Frame `frame`, the last one started at the end. */
+export const partsOn = (film: readonly FilmPart[], frame: number) => film.filter((p) => p.firstFrame <= frame && frame < p.endFrame)
+
+/** The Part the Motion panel shows, of those on: the last one started. Of some that start together, one that gives its easing. */
+export function currentPart(on: readonly FilmPart[]): FilmPart | undefined {
+  const last = on.at(-1)
+  return [...on].reverse().find((p) => p.start === last!.start && p.ease) ?? last
+}
+
+/** A Part's colour with six digits, so #f00 and #ff0000 are one. */
+export const fullColour = (color: string) => (color.length === 4 ? color.replace(/[0-9a-f]/g, '$&$&') : color)
+/** The film's colours: each colour of a light Part once, in film order, with the name it had first. */
+export const lightColours = (film: readonly FilmPart[]) => {
+  const names = new Map<string, string>()
+  for (const { lane, color, label } of film) if (lane === 'light' && color && !names.has(fullColour(color))) names.set(fullColour(color), label)
+  return [...names].map(([color, label]) => ({ color, label }))
+}

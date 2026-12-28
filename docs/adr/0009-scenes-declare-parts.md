@@ -34,6 +34,9 @@ machine with Node alone.
 **A bad Part fails the final check**, though the Scene plays: a clip that is missing without a word is a fault nobody
 finds. The check names the Part by number and label, and the reason. Its fallback without Playwright does not read Parts.
 
+`window.EVENTS` (ADR 0001) is as untrusted and read the same way (`src/renderer/viewer/events.ts`, #73): a bad beat, or one
+outside its Scene, is skipped, and the first 200 are read. The final check does not name a bad beat.
+
 Considered: finding Parts by watching what a Scene draws (a canvas has only pixels, and a guess would be wrong without
 saying so); a list in `project.json` (away from the code it describes, and two files to save for one change); a copy of the
 rules in the checker (the two would drift).

@@ -42,7 +42,8 @@ that works on it.
   the Crew (dock, cursors, name tags, trails, boxes, the dot beside a Crew log line) and Light swatches. Nowhere else:
   not on buttons, menus, focus, selection, the playhead or code colouring.
 - A Light swatch shows the film's own colour, from the `color` of a `light` Part, not one of these tokens.
-- The moves Lane has no colour of its own: each dot takes the colour of its Part's Lane.
+- The moves Lane has no colour of its own: each dot takes the colour of its Part's Lane, and a beat of
+  `window.EVENTS` the sound's, as that is where a sound effect belongs.
 - Text on any of the eight is `--on-crew`, dark in every theme, at 4.5:1 or better. That holds for the token as it is:
   a clip at rest is not darkened under its label, and the one under the playhead gets lighter.
 - They are fills, not text colours: 3:1 on `--bg`, too low for small text in Coffee and Light. A name beside a dot
