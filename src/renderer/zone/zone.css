@@ -1,0 +1,30 @@
+/* Where it will be posted, and that app's safe zone over the picture (#88): zone-ui.ts */
+.zone { position: absolute; inset: 0; pointer-events: none; }
+.zone svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.zone .shade { fill: var(--zone-shade); fill-rule: evenodd; }
+.zone .edge { fill: none; stroke: var(--zone-edge); stroke-width: 1.5; stroke-dasharray: 5 4; vector-effect: non-scaling-stroke; }
+.zone .reaches { position: absolute; border: 2px solid var(--accent); box-shadow: 0 0 0 1.5px var(--zone-ring), inset 0 0 0 1.5px var(--zone-ring); } /* the ring: seen on a film in the accent's own colour */
+.zone .reaches span { position: absolute; bottom: 100%; left: -2px; padding: 2px 5px; background: var(--accent); box-shadow: 0 0 0 1.5px var(--zone-ring); color: var(--bg); font: 600 10px/var(--lead-label) var(--sans); white-space: nowrap; }
+.zone .reaches.end span { left: auto; right: -2px; }
+
+.tools #post-to.on { color: var(--accent); }
+#zone-pop { top: calc(var(--title-h) + 4px); right: 8px; background: linear-gradient(var(--panel-2) 0 0), var(--bg); } /* solid where a theme's panels are not: the film is under it */
+#zone-pop:focus { outline: none; } /* it takes focus only when it holds no box to tick */
+#zone-platforms { display: grid; gap: 2px; }
+#zone-platforms label { display: flex; align-items: center; gap: var(--control-gap); min-height: var(--control-h-small); color: var(--text); font: 500 13px/var(--lead-label) var(--sans); cursor: pointer; }
+#zone-platforms input { margin: 0; accent-color: var(--accent); }
+#zone-platforms input:focus-visible { outline: 1.5px solid var(--accent); outline-offset: 2px; }
+#zone-platforms small { margin-left: auto; color: var(--dim); font-size: 11px; line-height: var(--lead-label); }
+#zone-platforms .show { margin-top: 6px; padding-top: 8px; border-top: 1px solid var(--frame); }
+#zone-platforms:empty { display: none; }
+#zone-pop p { margin: 0; color: var(--muted); font-size: 12px; line-height: var(--lead-dense); }
+
+/* The tall window's title row: no room for an app's name, then none for the count either, so the Scene's name stays whole. */
+#post-to .short { display: none; }
+@container (width < 520px) {
+  #post-to-now { display: none; }
+  #post-to .short { display: inline; }
+}
+@container (width < 400px) {
+  #scene-count { display: none; }
+}

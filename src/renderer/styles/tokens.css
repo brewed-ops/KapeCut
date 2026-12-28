@@ -19,6 +19,10 @@
   --code-value: color-mix(in srgb, var(--accent) 45%, var(--muted)); /* strings and numbers */
   --code-changed: color-mix(in srgb, var(--accent) 16%, transparent); /* over a line a save changed */
   --scrim: rgb(8 7 6 / 0.6); /* behind a modal panel (Settings) */
+  /* The safe zone (#88): over a film of any colour, so the same in every theme */
+  --zone-shade: rgb(8 7 6 / 0.55);
+  --zone-edge: rgb(246 242 234 / 0.8);
+  --zone-ring: rgb(8 7 6 / 0.85);
   --shadow: 0 18px 50px rgb(0 0 0 / 0.5); /* under a floating panel */
   --grain-blend: overlay; /* how the grain tile lies on --bg */
   --radius-card: 12px; /* a card of rows inside a panel (Settings) */

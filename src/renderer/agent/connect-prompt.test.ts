@@ -12,9 +12,9 @@ Before any work, read C:\\Users\\me\\AppData\\Roaming\\kapecut\\session.json and
 Then write .kapecut/agent.json in the Project so KapeCut shows you as connected.
 `
 
-it('in Set-up state asks the format, safe zone and fps before the video', () => {
+it('in Set-up state asks the format, where it will be posted and the fps before the video', () => {
   expect(connectPrompt({ ...at, state: 'set-up' })).toBe(
-    head + 'Ask me the format (9:16, 16:9, 1:1), safe zone on or off, and 30 or 60 fps, then ask what the video is about and build the Scenes.',
+    head + 'Ask me the format (9:16, 16:9, 1:1), for 9:16 where I will post it (TikTok, Instagram Reels, Facebook Reels, YouTube Shorts, one or several), and 30 or 60 fps, then ask what the video is about and build the Scenes.',
   )
 })
 

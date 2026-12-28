@@ -80,6 +80,28 @@ test('the checker names each bad Part of a Scene and why, and passes good ones (
   expect(code).toBe(1)
 })
 
+test('a type Part under what a chosen platform covers is a warning, never a failure (ADR 0012)', () => {
+  test.setTimeout(300_000) // three checker runs
+  const part = (lane: string, label: string, y: number) => `{ lane: '${lane}', label: '${label}', from: 0, to: 1, box: { x: 200, y: ${y}, w: 640, h: 200 } }`
+  // 900: inside every platform's box but across TikTok's wider right side. 100: under the top of both. A picture may go there.
+  const dir = project({
+    'zone.html': scene(`window.TOTAL = 2; window.renderAt = () => {}; window.PARTS = [${part('type', 'free', 500)}, ${part('type', 'low', 900)}, ${part('type', 'high', 100)}, ${part('layout', 'photo', 100)}]`),
+  })
+  const set = (platforms: unknown) => writeFileSync(join(dir, 'project.json'), JSON.stringify({ size: { w: 1080, h: 1920 }, fps: 30, scenes: ['zone.html'], platforms }))
+  const check = () => run(resolve('skills/kapecut/check-scenes.mjs'), dir)
+  set(['tiktok', 'youtube-shorts'])
+  const { code, out } = check()
+  expect(out).toMatch(/PASS zone\.html\r?\n {2}warning: type Part "low" reaches into what TikTok \(right\) covers\r?\n {2}warning: type Part "high" reaches into what TikTok \(top\) and YouTube Shorts \(top\) cover\r?\n/)
+  expect(out.match(/warning:/g)).toHaveLength(2)
+  expect(code).toBe(0)
+  set(undefined) // an older Project
+  expect(check().out).not.toContain('warning:')
+  set(['myspace']) // KapeCut refuses it too
+  const bad = check()
+  expect(bad.out).toContain('project.json: "platforms" must be a list of tiktok')
+  expect(bad.code).toBe(2)
+})
+
 test('without Playwright the checker says how to install it and runs the still check', () => {
   test.setTimeout(300_000) // up to 30 s a Scene in the fallback
   // A copy of the skill outside the repo, run from outside it: no node_modules resolves Playwright.

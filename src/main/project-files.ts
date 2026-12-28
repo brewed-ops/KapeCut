@@ -2,6 +2,7 @@ import { constants, statSync } from 'node:fs'
 import { copyFile, lstat, readdir, readFile, realpath, stat } from 'node:fs/promises'
 import { basename, extname, join, relative, resolve, sep } from 'node:path'
 import { LAST_SCENE, parseProject } from '../renderer/viewer/project'
+import { readPlatforms } from '../renderer/zone/zone'
 import { staysUnder } from './file-under'
 import { lastOwnWrite, markLanded, ownLanded, writeOwned } from './owned-writes'
 import { MAX_LISTED } from '../renderer/files/kind'
@@ -84,6 +85,11 @@ export function writeAudio(dir: string, list: unknown): Promise<boolean> {
       return { ...json, audio }
     }),
   )
+}
+
+/** Sets project.json's `platforms`, where the video will be posted (ADR 0012), merged and queued like writeAudio. Returns as it does. */
+export function writePlatforms(dir: string, list: unknown): Promise<boolean> {
+  return queued(() => editProject(dir, (json) => ({ ...json, platforms: readPlatforms(list) })))
 }
 
 /**

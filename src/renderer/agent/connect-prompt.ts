@@ -2,7 +2,7 @@
 import { HANDSHAKE } from './status'
 
 const NEXT = {
-  'set-up': 'Ask me the format (9:16, 16:9, 1:1), safe zone on or off, and 30 or 60 fps, then ask what the video is about and build the Scenes.',
+  'set-up': 'Ask me the format (9:16, 16:9, 1:1), for 9:16 where I will post it (TikTok, Instagram Reels, Facebook Reels, YouTube Shorts, one or several), and 30 or 60 fps, then ask what the video is about and build the Scenes.',
   ready: 'project.json is set. Ask me what to work on in the video.',
   error: 'project.json has an error, shown in KapeCut. Fix it first, then ask me what to work on in the video.',
 }
