@@ -359,3 +359,20 @@ test('the shortcuts run their commands, and none fires while typing', async () =
     cleanUp(dir)
   }
 })
+
+test('a long Export message shares the header with the menus: Export stays in the window, the Project name on screen', async () => {
+  const dir = project()
+  const { app, page } = await launch({ project: dir })
+  try {
+    await page.locator('#export-status').evaluate((el) => (el.textContent = `Exported /Users/someone/${'averylongfoldername'.repeat(6)}/out.mp4`))
+    for (const width of [1440, 1000]) {
+      await page.setViewportSize({ width, height: 700 })
+      const right = () => page.locator('#export').evaluate((el) => innerWidth - el.getBoundingClientRect().right)
+      await expect.poll(right, { message: `${width}` }).toBeGreaterThanOrEqual(0)
+      expect((await page.locator('#project').boundingBox())!.width, `${width}`).toBeGreaterThan(40)
+    }
+  } finally {
+    await app.close()
+    cleanUp(dir)
+  }
+})

@@ -30,7 +30,7 @@ body {
   color: var(--text);
   font: 15px/var(--lead-body) var(--sans);
   display: grid;
-  grid-template-rows: auto 1fr;
+  grid-template: auto 1fr / minmax(0, 1fr); /* a header wider than the window never widens the panels */
 }
 /* Light and Glass (tokens.css): the wash or tint in place of grain, and every floating surface frosts what is under it. */
 :root[data-theme='light'] body { background: var(--wash), var(--bg); background-blend-mode: normal; }
@@ -53,6 +53,7 @@ header h1 b { color: var(--accent); font-weight: inherit; }
 header h1 svg { height: 0.72em; width: auto; margin-right: 0.4em; fill: var(--accent); }
 header h1 .bar { fill: var(--text); }
 header #export-status { margin-left: auto; color: var(--muted); }
+header #export-status:not(:empty) { flex-shrink: 20; min-width: 120px; overflow-wrap: anywhere; } /* a long path gives way first, then the Project's name */
 header > :not(#export-status, #project) { flex-shrink: 0; white-space: nowrap; } /* a long status wraps, the controls never do */
 /* The header is the window's title bar (frameless window): it drags the window, its controls do not. */
 header { -webkit-app-region: drag; user-select: none; }
@@ -80,7 +81,10 @@ header:has(#export-status:not(:empty)) :is(#projects, #guide) .label { display: 
 @media (max-width: 1180px) {
   #agent-status { width: var(--control-h); padding: 0; justify-content: center; }
   #agent-status :is(.faces, .name) { display: none; }
-  :is(#projects summary, #guide) .label { display: none; } /* room for the menus, which name both */
+  /* Room for the menus (#67), which name Projects and Guide. */
+  header { gap: 8px; }
+  :is(#projects summary, #guide) .label, #projects summary .ico + .label + .ico { display: none; }
+  #menus > .menu > button { padding-inline: var(--control-gap); }
 }
 .win-buttons { align-self: center; display: flex; gap: 2px; } /* they end on the panels' right edge; caption buttons sit nearly touching, like the OS's own */
 .win-buttons button { width: calc(var(--control-h-icon) + 8px); /* caption buttons run wider than tall */ height: var(--control-h-icon); display: grid; place-items: center; padding: 0; border: 0; border-radius: 8px; background: none; color: var(--muted); cursor: pointer; }
@@ -118,7 +122,7 @@ iframe.export { position: fixed; top: 0; left: 0; border: 0; visibility: hidden;
 #menus > .menu > button { padding: 0 var(--control-pad-x-small); color: var(--muted); }
 #menus > .menu > button:is(:hover, [aria-expanded='true']) { background: var(--panel-2); color: var(--text); }
 #menus button:focus-visible { outline: 1.5px solid var(--accent); outline-offset: -1.5px; }
-#menus :is(.drop, .list) { position: absolute; z-index: 2; min-width: 220px; padding: 6px; background: var(--panel-2); border: 1.5px solid var(--frame); border-radius: 12px; box-shadow: var(--shadow); }
+#menus :is(.drop, .list) { position: absolute; z-index: 2; min-width: 220px; padding: 6px; background: linear-gradient(var(--panel-2) 0 0), var(--bg); /* solid where a theme's panels are not */ border: 1.5px solid var(--frame); border-radius: 12px; box-shadow: var(--shadow); }
 #menus .drop { top: calc(100% + 8px); left: 0; }
 #menus .list { left: calc(100% - 6px); max-width: 320px; max-height: 50dvh; overflow: auto; scrollbar-width: thin; scrollbar-color: var(--frame) transparent; }
 #menus [role='menu'] > button { display: flex; align-items: center; gap: var(--control-gap); width: 100%; padding: 0 var(--control-pad-x-small); text-align: left; }
@@ -142,7 +146,7 @@ iframe.export { position: fixed; top: 0; left: 0; border: 0; visibility: hidden;
 #guide:disabled { opacity: 0.4; cursor: default; }
 #guide:focus-visible { outline: 1.5px solid var(--accent); outline-offset: 2px; }
 #projects[open] summary { border-color: var(--accent); color: var(--accent); }
-#project { align-self: center; color: var(--text); font: 600 13px/var(--lead-label) var(--sans); }
+#project { align-self: center; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text); font: 600 13px/var(--lead-label) var(--sans); }
 #project span { font: 500 11.5px/var(--lead-label) var(--mono); letter-spacing: var(--track-mono); color: var(--dim); }
 #projects .menu {
   position: absolute;

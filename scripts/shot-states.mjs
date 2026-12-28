@@ -28,6 +28,8 @@
 // setup-window-prompt.png and setup-window-prompt-copied.png (an Agent found, ffmpeg missing: Copy Prompt beside
 // Re-check, then clicked: its toast), setup-window-stale.png (all pass, the skill copy edited: the notice),
 // setup-window-mac.png (a Mac with nothing installed: Homebrew first, Run on each row).
+// menu-{file,edit,scene,sound,crew}.png, menu-file-{light,coffee,glass}.png, menu-small.png (the minimum window) and
+// menu-empty.png (no Project: greyed): the window menus (#67), File and Sound with a list open.
 // guide.png and guide-min.png (a first launch: the Guide opens by itself; again at the minimum window), empty-editor.png
 // (the Guide closed: the empty editor's model warning line), guide-{light,coffee,glass}.png (the Guide from its header button).
 import { _electron as electron } from '@playwright/test'
@@ -60,6 +62,13 @@ const keepClipboard = async (app, copy) => {
     await app.evaluate(({ clipboard }, text) => clipboard.writeText(text), had)
   }
 }
+// Opens a window menu, and the list of one of its items.
+const openMenu = async (page, menu, list) => {
+  await page.locator('#menus').getByRole('menuitem', { name: menu, exact: true }).click()
+  if (list) await page.locator('#menus').getByRole('menuitem', { name: list, exact: true }).hover()
+  await page.waitForTimeout(100)
+}
+const closeMenu = (page) => page.locator('#menus').getByRole('menuitem', { name: 'File', exact: true }).press('Escape')
 const shoot = async (page, name) => (await page.screenshot({ path: join(out, `${name}.png`) }), console.log(join(out, `${name}.png`)))
 // Mid-animation is not a state: wait until the element's transitions (and its children's) have run out.
 const settled = (page, selector) => page.locator(selector).evaluate((el) => Promise.all(el.getAnimations({ subtree: true }).map((a) => a.finished.catch(() => {})))) // a cancelled one rejects
@@ -90,43 +99,45 @@ try {
 // Only ready-env's dummy Agent on PATH: ffmpeg missing, so Copy Prompt shows (setup-window-prompt.png), then its click
 // (setup-window-prompt-copied.png).
 // shortcut: off Windows main appends Homebrew's dirs to PATH, so a brew ffmpeg hides this state (and setup-window.png's
-// ffmpeg row); shoot it on Windows, or point those dirs elsewhere when a Mac shoots it.
-const agentOnlyData = mkdtempSync(join(tmpdir(), 'kapecut-shot-'))
-const agentOnly = await electron.launch({
-  args: ['.', `--user-data-dir=${agentOnlyData}`],
-  env: { ...process.env, KAPECUT_PROJECT: '', [pathKey]: process.env.KAPECUT_DUMMY_BIN },
-})
-try {
-  const page = await agentOnly.firstWindow()
-  await page.setViewportSize({ width: 1440, height: 900 })
-  await page.locator('#setup-prompt:not([hidden])').waitFor({ timeout: 30_000 })
-  await page.waitForTimeout(1000) // fonts settle
-  await shoot(page, 'setup-window-prompt') // also warms capture: a window's first shot took 3 s, past the toast's HOLD
-  await keepClipboard(agentOnly, async () => {
-    await page.locator('#setup-prompt').click()
-    await page.locator('#toast', { hasText: 'Prompt copied' }).waitFor()
-    await shoot(page, 'setup-window-prompt-copied')
+// ffmpeg row): only Windows shoots it and the next one.
+if (process.platform === 'win32') {
+  const agentOnlyData = mkdtempSync(join(tmpdir(), 'kapecut-shot-'))
+  const agentOnly = await electron.launch({
+    args: ['.', `--user-data-dir=${agentOnlyData}`],
+    env: { ...process.env, KAPECUT_PROJECT: '', [pathKey]: process.env.KAPECUT_DUMMY_BIN },
   })
-} finally {
-  await agentOnly.close()
-  rmSync(agentOnlyData, { recursive: true, force: true, maxRetries: 10 })
-}
+  try {
+    const page = await agentOnly.firstWindow()
+    await page.setViewportSize({ width: 1440, height: 900 })
+    await page.locator('#setup-prompt:not([hidden])').waitFor({ timeout: 30_000 })
+    await page.waitForTimeout(1000) // fonts settle
+    await shoot(page, 'setup-window-prompt') // also warms capture: a window's first shot took 3 s, past the toast's HOLD
+    await keepClipboard(agentOnly, async () => {
+      await page.locator('#setup-prompt').click()
+      await page.locator('#toast', { hasText: 'Prompt copied' }).waitFor()
+      await shoot(page, 'setup-window-prompt-copied')
+    })
+  } finally {
+    await agentOnly.close()
+    rmSync(agentOnlyData, { recursive: true, force: true, maxRetries: 10 })
+  }
 
-// The same empty PATH as a Mac sees it (navigator.platform faked, main finds no brew on Windows): Homebrew first, then
-// the brew rows, each with Run (setup-window-mac.png).
-const macData = mkdtempSync(join(tmpdir(), 'kapecut-shot-'))
-const mac = await electron.launch({ args: ['.', `--user-data-dir=${macData}`], env: { ...process.env, KAPECUT_PROJECT: '', [pathKey]: '' } })
-try {
-  const page = await mac.firstWindow()
-  await page.setViewportSize({ width: 1440, height: 900 })
-  await page.addInitScript(() => Object.defineProperty(navigator, 'platform', { get: () => 'MacIntel' }))
-  await page.reload()
-  await page.locator('#setup li[data-check="brew"]').waitFor({ timeout: 30_000 })
-  await page.waitForTimeout(1000) // fonts settle
-  await shoot(page, 'setup-window-mac')
-} finally {
-  await mac.close()
-  rmSync(macData, { recursive: true, force: true, maxRetries: 10 })
+  // The same empty PATH as a Mac sees it (navigator.platform faked, main finds no brew on Windows): Homebrew first, then
+  // the brew rows, each with Run (setup-window-mac.png).
+  const macData = mkdtempSync(join(tmpdir(), 'kapecut-shot-'))
+  const mac = await electron.launch({ args: ['.', `--user-data-dir=${macData}`], env: { ...process.env, KAPECUT_PROJECT: '', [pathKey]: '' } })
+  try {
+    const page = await mac.firstWindow()
+    await page.setViewportSize({ width: 1440, height: 900 })
+    await page.addInitScript(() => Object.defineProperty(navigator, 'platform', { get: () => 'MacIntel' }))
+    await page.reload()
+    await page.locator('#setup li[data-check="brew"]').waitFor({ timeout: 30_000 })
+    await page.waitForTimeout(1000) // fonts settle
+    await shoot(page, 'setup-window-mac')
+  } finally {
+    await mac.close()
+    rmSync(macData, { recursive: true, force: true, maxRetries: 10 })
+  }
 }
 
 // Every check passing but the skill copy edited: the once-a-launch notice over the editor (setup-window-stale.png).
@@ -205,6 +216,8 @@ try {
   await page.locator('#guide-panel').waitFor({ state: 'hidden' })
   await page.locator('#guide').blur()
   await shoot(page, 'empty-editor')
+  await openMenu(page, 'File')
+  await shoot(page, 'menu-empty')
 } finally {
   await first.close()
   rmSync(firstData, { recursive: true, force: true, maxRetries: 10 })
@@ -230,6 +243,9 @@ try {
   await page.setViewportSize({ width: 1000, height: 600 })
   await page.waitForTimeout(300)
   await shot('small-window')
+  await openMenu(page, 'File', 'Export size')
+  await shot('menu-small')
+  await closeMenu(page)
   await page.setViewportSize({ width: 1440, height: 900 })
   await page.waitForTimeout(300)
   // Settings (#114): each section, in Dark, Light, Coffee and Glass, and the editor in each but Dark.
@@ -271,6 +287,9 @@ try {
     await settled(page, '#settings-panel')
     await page.locator('#settings-panel').waitFor({ state: 'hidden' })
     await shot(`default-${name}`)
+    await openMenu(page, 'File', 'Export size')
+    await shot(`menu-file-${name}`)
+    await closeMenu(page)
     await page.getByRole('button', { name: 'Guide' }).click() // guide-{light,coffee,glass}.png (#27)
     await settled(page, '#guide-panel')
     await shot(`guide-${name}`)
@@ -283,8 +302,17 @@ try {
   await page.keyboard.press('Escape')
   await page.locator('#settings-panel').waitFor({ state: 'hidden' })
 
+  // The window menus (#67).
+  for (const [menu, list] of [['File', 'Recent Projects'], ['Edit'], ['Scene'], ['Sound', 'Add audio at the playhead'], ['Crew']]) {
+    await openMenu(page, menu, list)
+    await shot(`menu-${menu.toLowerCase()}`)
+    await closeMenu(page)
+  }
+  await page.mouse.move(0, 0)
+
   // Deleting a Scene (#17): a row's trash on hover, then the confirm naming it; cancelled, so the later shots keep b.html.
   await page.locator('#scene-list > li').nth(1).hover()
+  await page.locator('#scene-list > li').nth(1).locator('button').first().focus() // shows the trash too: on a Mac the hover alone did not land here
   await page.waitForTimeout(200)
   await shot('scene-delete-hover')
   await page.getByRole('button', { name: 'Delete Scene b.html' }).click()
