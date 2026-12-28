@@ -2,7 +2,7 @@ import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'n
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, expect, it } from 'vitest'
-import { BACKGROUND, blurs, CLEAR, ground, readSettings, withIdleMinutes, withLiveCursors, withTheme, writeSettings, type Settings } from './settings'
+import { BACKGROUND, blurs, CLEAR, ground, readSettings, withIdleMinutes, withLiveCursors, withSnapping, withTheme, writeSettings, type Settings } from './settings'
 
 it("the window's ground is --bg of each palette in tokens.css", () => {
   const tokens = readFileSync(new URL('../renderer/styles/tokens.css', import.meta.url), 'utf8')
@@ -93,6 +93,17 @@ it('keeps live cursors turned off, and says nothing while they are on', () => {
   }
   expect(withLiveCursors(off, true)).toEqual(DEFAULTS)
   for (const bad of [undefined, 1, 'false']) expect(() => withLiveCursors(DEFAULTS, bad)).toThrow()
+})
+
+it('keeps snapping turned off, and says nothing while it is on', () => {
+  const file = join(folder(), 'settings.json')
+  const off = withSnapping(DEFAULTS, false)
+  for (const [saved, snappingOff] of [[off, true], [withSnapping(off, true), undefined], [{ ...DEFAULTS, snappingOff: 'yes' }, undefined]] as const) {
+    writeFileSync(file, JSON.stringify({ version: 2, ...saved }))
+    expect(readSettings(file)).toEqual({ ...DEFAULTS, snappingOff })
+  }
+  expect(withSnapping(off, true)).toEqual(DEFAULTS)
+  for (const bad of [undefined, 1, 'false']) expect(() => withSnapping(DEFAULTS, bad)).toThrow()
 })
 
 it('writes the Settings whole, with no temp file left', async () => {

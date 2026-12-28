@@ -77,6 +77,8 @@ export function wirePartLanes(fps: number, { goTo, changed }: { goTo(part: FilmP
       ;[parts, beats] = [next, hits]
       show()
     },
+    /** Whether they show, so a drag may catch on them. */
+    shown: () => open || forced,
     /** A Replay build shows every Lane, then gives the user's choice back; drawn on the next layout. */
     force(on: boolean) {
       if (!open) stale = true

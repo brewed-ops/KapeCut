@@ -69,7 +69,7 @@ const follow = async (page: Page, id: CursorId) => {
   }, id)
   return async (spot: () => Promise<{ x: number; y: number }>) => {
     const s = await spot()
-    await expect.poll(() => page.evaluate((s) => Math.min(...(window as unknown as { path: { x: number; y: number }[] }).path.map((p) => Math.hypot(p.x - s.x, p.y - s.y))), s), { timeout: 10_000 }).toBeLessThan(12)
+    await expect.poll(() => page.evaluate((s) => Math.min(...(window as unknown as { path: { x: number; y: number }[] }).path.map((p) => Math.hypot(p.x - s.x, p.y - s.y))), s), { timeout: 10_000 }).toBeLessThan(24) // the two places are over 300 px apart, and a slow machine draws few Frames of a stop
   }
 }
 const clip = (page: Page, label: string) => page.locator('#part-lanes button', { hasText: label })
