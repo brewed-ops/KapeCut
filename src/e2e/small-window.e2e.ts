@@ -108,18 +108,20 @@ for (const [shape, w, h] of FILMS) {
 
       const marks = await box(page, '#marks')
       await page.keyboard.press('n')
-      await page.mouse.click(marks.x + marks.width * 0.75, marks.y + marks.height * 0.75) // low: the popover has to move up
+      await page.mouse.click(marks.x + marks.width * 0.75, marks.y + marks.height * 0.9) // low: no room for the popover under it
       await page.locator('#note-pop textarea').fill('Here')
+      await page.locator('#note-pop').evaluate((el) => Promise.all(el.getAnimations().map((a) => a.finished))) // full size
       const [pop, view] = [await box(page, '#note-pop'), await box(page, '#view')]
       expect(pop.x).toBeGreaterThanOrEqual(view.x - 1)
       expect(pop.x + pop.width).toBeLessThanOrEqual(view.x + view.width + 1)
       expect(pop.y + pop.height).toBeLessThanOrEqual(view.y + view.height + 1)
+      expect(pop.y + pop.height).toBeLessThan(marks.y + marks.height * 0.9) // above its Mark, not over it
       await page.keyboard.press('Enter')
       await expect(page.locator('#note-list .said')).toHaveText('Here')
       await expect(page.locator('#note-list .said')).toBeVisible()
       const { point } = JSON.parse(readFileSync(join(dir, 'notes.json'), 'utf8')).notes[0]
       near(point.x, w * 0.75)
-      near(point.y, h * 0.75)
+      near(point.y, h * 0.9)
     })
   })
 }
