@@ -111,6 +111,10 @@ _Avoid_: Claude (except for what only Claude Code has), AI, bot, model
 The eight named cursors that show the Agent's work by job: scenes, layout, type, camera, light, sound, code and review. A job, not a count of AIs: one Agent may do all eight, and one member may show two cursors.
 _Avoid_: agents, bots, swarm
 
+**Crew log**:
+The list of what the Crew did, a line per file the Agent saved, beside Notes as a tab of the same panel. KapeCut's own saves get no line.
+_Avoid_: history, activity feed
+
 **Replay build**:
 A fast, staged showing of a finished Project being put together by the Crew, started by the user and labelled as a replay. Never the Agent's work as it happens.
 _Avoid_: live build, simulation
@@ -147,7 +151,7 @@ The text the Setup window's **Copy Prompt** copies, while an Agent is found: eac
 `session.json` in KapeCut's app data folder, naming the Project open now. The Agent reads it to check it is working on that Project (ADR 0005).
 
 **Agent status**:
-What the header pill shows: not connected, active or idle. Connected once the Agent has written its handshake (`.kapecut/agent.json`); idle after the idle time with no activity in the Project or the app.
+What the header says beside the Crew's dock: not connected, active or idle, and "Agent working" in its place while the Crew shows what the Agent saves. Connected once the Agent has written its handshake (`.kapecut/agent.json`); idle after the idle time with no activity in the Project or the app.
 _Avoid_: Claude status, presence, online
 
 **Idle time**:

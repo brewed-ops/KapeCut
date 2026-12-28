@@ -25,7 +25,7 @@ the wide one. A new size in project.json reloads the page into the other window 
 - **Timeline**, 252 px: a 32 px row with the time, transport and Replay build, then the ruler and the Lanes in this
   order: scenes, layout, type, camera, light, moves, sound. The ruler and playhead are the only scrubber.
   The Part Lanes (layout, type, camera, light) show once a Scene has Parts; the Parts button beside the zoom hides them.
-- **Crew log** and **Notes** are two tabs of one panel.
+- **Crew log** and **Notes** are two tabs of one panel (#76). It opens on Notes when the Project has some; N and P open Notes.
 - **Code** is read only. **Motion** shows the easing of the current Part, the last one that came in, as a curve; the dot goes
   along it from the Part's start to its end, as a Part does not say how long its easing takes. With none given it says so.
   The prototype's Motion sliders are not built until hand editing exists.
@@ -86,6 +86,7 @@ Every area has its own folder in `src/renderer/` for its code and its styles, so
 | #71 Code (built) | `#code` in `main`; once it is not hidden, Notes drops to the bottom row. `wireCode` returns `line(n)`, where a line is in the window, and `reveal(n)` | `code/code-ui.ts`, `code/code.css` |
 | #72 Part Lanes | `#part-lanes` between the Scenes and the sound; a row with `data-lane` gets its name at the left | `timeline/part-lanes.ts`, `timeline/part-lanes.css` |
 | #75 Crew dock, cursors | `#crew-dock` in the header; `#crew-layer` over the window. `crew.send(id, place)` sends a cursor | `crew/crew-ui.ts`, `crew/motion.ts` (the physics, pure), `crew/draw.ts`, `crew/crew.css`; shots: `node scripts/shot-crew.mjs` |
+| #76 Crew live, Crew log | `#crew-log`, a tab of the Notes place. `steps.ts` (pure) says which save moves whom where; `live-ui.ts` finds the places and takes a Step from any source with `take(step)` | `crew/steps.ts`, `crew/live-ui.ts`, `crew/crew.css`; shots: `node scripts/shot-live.mjs` |
 | #80 Style screen (built) | `#pick`, in the place of `main` | `style/style-screen.ts`, `style/style-screen.css`; shots: `npm run shot:style` |
 | #70 Both grids, tabs | the direct children of `main`; `.tall` on `main` is the tall window | `panels/panels.css` (where each panel goes), `panels/tabs.ts`; shots: `npm run shot:sizes` |
 | #73 What follows the current Part (built) | `#motion`, `#parts` (tall window only), `#light`, `#on-screen` in the Stage's title row; `#moves` under the Part Lanes. `wireNow` returns `set(film)` and `at(t, scene)`: the time comes from outside | `now/now-ui.ts`, `now/now.css`; `timeline/moves-lane.ts`, `timeline/moves-lane.css`; the curves are `viewer/ease.ts` |
@@ -93,9 +94,9 @@ Every area has its own folder in `src/renderer/` for its code and its styles, so
 
 **How a panel joins the tabs.** It is a `.window` directly in `main` with an `id`, a `.titlebar` with a `.title`, and `data-tab="Name"`.
 That puts it in the small window's column, in page order. `data-place="log"` too makes it share the place of Notes in every
-window: the Crew log is `<section class="window" id="crew-log" data-tab="Crew log" data-place="log">` before `#notes`. While
+window, as the Crew log does before `#notes`. While
 it is `hidden` it has no tab. The first one in page order is in front until the user picks another or code calls
-`panels.show(id)`. A panel behind keeps its size and scroll, unseen.
+`panels.show(id)`; `panels.prefer(id)` makes one the first of its own place, which small windows ignore. A panel behind keeps its size and scroll, unseen.
 
 ## Style screen
 

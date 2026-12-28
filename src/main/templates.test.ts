@@ -2,6 +2,7 @@ import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSyn
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect, test } from 'vitest'
+import { ownCopy } from './owned-writes'
 import { copyTemplate, listTemplates, readStyle } from './templates'
 
 const temp = (name: string) => mkdtempSync(join(tmpdir(), `kapecut-${name}-`))
@@ -106,4 +107,15 @@ test('a Style is its guide: one without a good card has no name', async () => {
   expect(await readStyle(project)).toEqual({ name: null })
   writeFileSync(join(project, 'style', 'template.json'), JSON.stringify({ name: 'My\nlook' }))
   expect(await readStyle(project)).toEqual({ name: 'My look' }) // the rest of the card does not matter here
+})
+
+test('the Style copied in is the app\'s own, file by file (#76); a folder of the user\'s by that name is not', async () => {
+  const [root, project, mine] = [temp('templates'), temp('project'), temp('project')]
+  template(root, 'paper')
+  await copyTemplate(root, 'paper', project)
+  for (const f of ['style', 'style/style.md', 'style/examples/scene-1.html']) expect(ownCopy(join(project, f)), f).toBe(true)
+  expect(ownCopy(join(project, 'style-2.md'))).toBe(false)
+  mkdirSync(join(mine, 'style'))
+  await expect(copyTemplate(root, 'paper', mine)).rejects.toThrow()
+  expect(ownCopy(join(mine, 'style/style.md'))).toBe(false)
 })

@@ -2,7 +2,7 @@ import { constants } from 'node:fs'
 import { copyFile, lstat, mkdir, readdir, readFile, rm, stat } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 import { cardName, readTemplate, type ListedTemplate, type Style, type Template } from '../renderer/style/template'
-import { moveInto } from './owned-writes'
+import { forgetCopied, markCopied, moveInto } from './owned-writes'
 
 /** Where a Project keeps its Style (ADR 0011). */
 const STYLE = 'style'
@@ -82,7 +82,9 @@ export async function copyTemplate(root: string, id: unknown, project: string): 
       await copyFile(join(from, file), join(tmp, file), constants.COPYFILE_EXCL)
     }
     await free() // made meanwhile
-    await moveInto(tmp, to)
+    markCopied(to) // first: the watcher may report its files before the move is known to be done
+    await moveInto(tmp, to).catch((e) => (forgetCopied(to, true), Promise.reject(e)))
+    forgetCopied(to)
   } catch (e) {
     await rm(tmp, { recursive: true, force: true }).catch(() => {})
     throw e

@@ -75,6 +75,8 @@ export type Bridge = {
     get(): Promise<Settings>
     setIdleMinutes(n: number): Promise<number>
     setTheme(t: Theme): Promise<Theme>
+    /** Whether the Crew's cursors fly for what the Agent saves (#76). */
+    setLiveCursors(on: boolean): Promise<boolean>
     /** Keeps the Guide seen, so it never opens by itself again (#27). */
     markGuideSeen(): Promise<boolean>
   }
@@ -89,8 +91,9 @@ export type Bridge = {
     /** Called with the current status, then on every change. */
     onStatus(cb: (s: UpdateStatus) => void): void
   }
-  /** own: the app wrote it itself (an Export's MP4), so it is not Claude activity. */
-  onFileSaved(cb: (file: string, own: boolean) => void): void
+  /** own: the app wrote it itself (an Export's MP4), so it is not Claude activity. copied: the user added it through the
+   *  app (a drop, Add files): activity, but not the Agent's work. */
+  onFileSaved(cb: (file: string, own: boolean, copied: boolean) => void): void
   notes: {
     write(json: string): Promise<void>
     image(n: number, png: Uint8Array | null): Promise<void>

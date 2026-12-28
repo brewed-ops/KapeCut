@@ -4,3 +4,15 @@
 /* Over the panels, under what floats: the window menus, the Note popover and the drop overlay have a higher z-index, and
    a modal dialog is in the top layer. It never takes a click. */
 #crew-layer { position: fixed; inset: 0; z-index: 1; width: 100%; height: 100%; pointer-events: none; }
+
+/* The Crew log (#76). */
+#crew-empty { margin: 0; padding: 8px 10px 0; color: var(--muted); font-size: 13px; line-height: var(--lead-dense); }
+/* Newest at the foot, where the eye stays. A name is plain text beside its dot: the Crew colours are too low for small text. */
+#crew-lines { flex: 1; min-height: 0; display: flex; flex-direction: column; overflow: auto; scrollbar-width: thin; scrollbar-color: var(--frame) transparent; }
+#crew-lines:focus-visible { outline: 1.5px solid var(--accent); outline-offset: -1.5px; }
+#crew-list { list-style: none; margin: auto 0 0; padding: 4px 10px 8px; }
+#crew-list li { display: grid; grid-template-columns: 7px 46px minmax(0, 1fr) auto; align-items: center; gap: 8px; height: 20px; color: var(--text); font: 11px/var(--lead-label) var(--mono); white-space: nowrap; }
+#crew-list i { width: 7px; height: 7px; border-radius: 50%; }
+#crew-list b { font-weight: 400; color: var(--muted); }
+#crew-list span { overflow: hidden; text-overflow: ellipsis; }
+#crew-list time { color: var(--dim); }

@@ -86,6 +86,7 @@ const LIST = [
     label: 'Crew',
     items: [
       { id: 'connect', label: 'Connect your agent' },
+      { id: 'live-cursors', label: 'Live cursors' },
       { id: 'guide', label: 'Guide' },
     ],
   },

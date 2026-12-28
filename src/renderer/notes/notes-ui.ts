@@ -36,6 +36,8 @@ type Options = {
   changed(): void
   /** Brings the Notes to the front of the panels they share a place with. */
   show(): void
+  /** The Project opened with Notes in it: they come before the Crew log. */
+  prefer(): void
   /** Copies the fix prompt for these open Notes, by number. True once it is on the clipboard. */
   copyPrompt(open: number[]): Promise<boolean>
 }
@@ -187,12 +189,12 @@ export function wireNotes(o: Options) {
     menusChanged()
   }
   const toggle = (mode: 'note' | 'pen') => {
+    o.show() // the Note lands there, and so does why it cannot
     if (adding === mode) return setAdding(false)
     if (o.paused()) return tell(PAUSED)
     if (!readable) return say('Notes are off until notes.json can be read')
     if (popOpen()) return
     o.pause()
-    o.show()
     setAdding(mode)
   }
 
@@ -422,6 +424,7 @@ export function wireNotes(o: Options) {
     list.replaceChildren(
       ...shown().map((note) => {
         const li = document.createElement('li')
+        li.dataset.n = String(note.n)
         li.innerHTML =
           '<button class="jump"><span class="pin"></span><span class="text"><span class="said"></span><span class="eyebrow"></span></span></button>' +
           `<div class="acts"><button class="done"></button><button class="edit">${icon('edit')}Edit</button><button class="del">${icon('delete')}Delete</button></div>`
@@ -494,23 +497,29 @@ export function wireNotes(o: Options) {
     }),
   )
 
-  /** notes.json from disk: at open, and each time someone else (Claude) writes it. Queued behind any write. */
-  const reload = () =>
-    (writing = writing.then(async () => {
+  /** notes.json from disk: at open, and each time someone else (Claude) writes it. Queued behind any write. Resolves to
+   * the Notes, by number, it newly marks done. */
+  const reload = () => {
+    const read = writing.then(async () => {
+      const open = readable ? openNotes() : []
       try {
         const disk = await readNotes()
         // Merged like a write (the user owns the list and text, Claude the done it changed), so an open edit keeps its
         // Note. At open, or after an unreadable file, there is nothing of the user's to keep: the file is taken as is.
         file = readable ? mergeNotes(file, file, disk) : parseNotes(disk)
-        if (!readable) say('') // clears only the read error, never a save error still true
+        if (!readable) (say(''), file.notes.length && o.prefer()) // clears only the read error, never a save error still true
         readable = true
       } catch (e) {
         readable = false
         say(`notes.json could not be read (${errorText(e)}). Fix or move it; Notes stay off until then`)
       }
       renderList()
-    }))
-  reload()
+      return open.filter((n) => file.notes.some((x) => x.n === n && x.done))
+    })
+    writing = read
+    return read
+  }
+  void reload()
 
   return {
     draw,
