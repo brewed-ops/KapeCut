@@ -12,7 +12,7 @@ import { wireFiles } from './files/files-ui'
 import { fileKind } from './files/kind'
 import { kapecut } from './bridge'
 import { $, errorText, lockConfirm, toast } from './dom'
-import { connectPrompt, fixPrompt, sceneFixPrompt } from './agent/connect-prompt'
+import { connectPrompt, fixPrompt, partsPrompt, sceneFixPrompt } from './agent/connect-prompt'
 import { isConnected, wireAgentStatus } from './agent/status-ui'
 import { showSettingsRecent, wireSettings } from './settings/settings-ui'
 import { wireGuide } from './guide/guide-ui'
@@ -336,7 +336,10 @@ async function openProject(dir: string, opened: Project & { name: string }, path
     const start = sceneStart(by)
     if (start !== undefined) (tr.pause(), tr.seek(start))
   }
+  // The Scenes that opened and list no Parts, each once. One that did not open is not known to have none.
+  const withoutParts = () => [...slots.values()].filter((s) => s.total !== undefined && !s.error && !s.parts?.length).map((s) => s.file)
   provide({
+    'parts-prompt': { run: () => copyPrompt(partsPrompt({ project: dir, ...paths, scenes: withoutParts() })), enabled: () => withoutParts().length > 0 },
     'previous-scene': { run: toScene(-1), enabled: () => sceneStart(-1) !== undefined },
     'next-scene': { run: toScene(1), enabled: () => sceneStart(1) !== undefined },
     'add-audio': {
