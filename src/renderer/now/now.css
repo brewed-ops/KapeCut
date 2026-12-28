@@ -5,6 +5,10 @@
    fit there wraps out of sight, whole. */
 #on-screen { flex: 1 1 0; min-width: 0; height: calc(1em * var(--lead-label)); display: flex; flex-wrap: wrap; gap: 0 10px; overflow: hidden; color: var(--muted); font: 500 11px/var(--lead-label) var(--sans); }
 #on-screen > span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* The tall window's row, and a small one's: the title and the icons give their room to the Part's name. */
+@container (width < 520px) {
+  main:has(> #motion:not([hidden])) :is(#view .title, .tools .ico) { display: none; }
+}
 @container (width < 340px) {
   #on-screen { visibility: hidden; } /* it still pushes the tools right */
 }
