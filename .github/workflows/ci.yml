@@ -13,8 +13,9 @@ jobs:
       fail-fast: false
       matrix:
         os: [windows-latest, macos-latest]
+        part: [1, 2, 3] # of the e2e files: all of them in one job came to 18 minutes on the Mac
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 20 # a run takes 5 to 8; the 6 h default let a hung Mac e2e bill ~2 h (#141)
+    timeout-minutes: 20 # a part takes about 8; the 6 h default let a hung Mac e2e bill ~2 h (#141)
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
@@ -28,11 +29,12 @@ jobs:
         run: choco install ffmpeg -y --no-progress
       - if: runner.os == 'macOS'
         run: brew install ffmpeg
-      - run: npm test
-      - run: npm run e2e
+      - if: matrix.part == 1
+        run: npm test
+      - run: npm run e2e -- --shard=${{ matrix.part }}/3
       - if: failure() || cancelled() # a job past timeout-minutes ends cancelled, not failed
         uses: actions/upload-artifact@v4
         with:
-          name: e2e-results-${{ matrix.os }}
+          name: e2e-results-${{ matrix.os }}-${{ matrix.part }}
           path: test-results
           if-no-files-found: ignore
