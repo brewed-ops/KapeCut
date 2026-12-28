@@ -318,7 +318,7 @@ describe('saveEdit, from what the page showed', () => {
     await writePlatforms(dir, []) // from here on only another's save makes the file newer than the page
     writeFileSync(join(dir, 'project.json'), JSON.stringify({ ...PROJECT, audio: [{ file: 'a.wav', start: 0, mine: 1 }, { file: 'b.wav', start: 1, volume: 0.2 }, { file: 'c.wav', start: 4 }] }))
     expect(await saveEdit(dir, { name: 'Move sound', from, to: { audio: [sound('a.wav', 2), sound('b.wav', 1)] } })).toBe(true)
-    expect(read(dir)).toEqual({ ...PROJECT, audio: [{ file: 'a.wav', start: 2, mine: 1 }, { file: 'b.wav', start: 1, volume: 0.2 }, { file: 'c.wav', start: 4 }] })
+    expect(read(dir)).toEqual({ ...PROJECT, audio: [{ file: 'a.wav', start: 2, volume: 1, mine: 1 }, { file: 'b.wav', start: 1, volume: 0.2 }, { file: 'c.wav', start: 4, volume: 1 }] })
     // The page still has its old list: the write is the app's own, but not all the page shows is so.
     expect(await saveEdit(dir, { name: 'Remove sound', from: { audio: [sound('a.wav', 2), sound('b.wav', 1)] }, to: { audio: [sound('a.wav', 2)] } }).catch((e) => e.message)).toMatch('changed the same thing')
     expect(await saveEdit(dir, { name: 'Move sound', from: { audio: [sound('a.wav', 2)] }, to: { audio: [sound('a.wav', 3)] } })).toBe(true)

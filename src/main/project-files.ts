@@ -120,9 +120,9 @@ export function saveEdit(dir: string, edit: unknown): Promise<boolean> {
         for (const k of keys) {
           const changes = changesBetween(was[k], want[k])
           if (!changes) continue
-          // The file may leave out what parseProject fills in: entries are compared as it reads them, changed as they are.
+          // The list as parseProject reads it, what the file left out (a volume) filled in and what it says more kept.
           const [raw, read] = [json[k], has[k] as unknown[] | undefined]
-          const now = Array.isArray(raw) && raw.length !== read?.length ? read : raw
+          const now = !Array.isArray(raw) ? raw : raw.length !== read?.length ? read : raw.map((e, i) => (typeof e === 'object' ? { ...e, ...(read[i] as object) } : e))
           const { value, left } = applyChanges(now, changes, (e, i) => (typeof e === 'object' ? read![i] : e))
           if (left) throw new Error('Your Agent changed the same thing meanwhile, so yours was not saved. Look at it, then try again')
           next[k] = value
