@@ -69,6 +69,7 @@ const launch = async (folder) => {
 const closed = async (folder, ready, name) => {
   const { app, page } = await launch(folder)
   try {
+    if (folder) await page.locator('#pick-blank').click({ timeout: 30_000 }) // past the style screen (shot-style.mjs)
     await page.locator(ready).waitFor({ timeout: 30_000 })
     await page.waitForTimeout(700) // fonts settle
     await shoot(page, name)

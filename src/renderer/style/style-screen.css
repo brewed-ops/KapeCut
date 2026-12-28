@@ -1,0 +1,56 @@
+/* The style screen (#80): the Templates on the left, what the picked one brings on the right. It stands in the editor's
+   place, which is hidden meanwhile (style-screen.ts). */
+body > #pick { grid-area: 2 / 1; }
+body:has(> #pick.open) > main { visibility: hidden; }
+#pick { min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) clamp(260px, 23vw, 330px); gap: 34px; padding: 22px 34px 20px 44px; }
+#pick h2 { margin: 0; font: 22px/var(--lead-display) var(--display); letter-spacing: var(--track-display); }
+#pick #pick-title { font-size: 38px; line-height: var(--lead-display); }
+#pick p { margin: 0; color: var(--muted); font-size: 13px; line-height: var(--lead-body); }
+#pick .wall { min-height: 0; display: flex; flex-direction: column; }
+#pick .wall > p { margin-top: 6px; }
+#pick .finder { flex: none; display: flex; align-items: center; gap: 12px; margin-top: 14px; }
+#pick .kinds { flex: 1; min-width: 0; display: flex; flex-wrap: wrap; gap: 2px; margin-left: calc(-1 * var(--control-pad-x-small)); }
+#pick .kinds button { height: var(--control-h-icon); padding: 0 var(--control-pad-x-small); border: 0; border-radius: var(--radius); background: none; color: var(--muted); font: 500 12px/var(--lead-label) var(--sans); cursor: pointer; }
+#pick .kinds button:hover { color: var(--text); }
+#pick .kinds button[aria-pressed='true'] { background: var(--panel-2); color: var(--accent); }
+#pick .count { flex: none; color: var(--dim); font: 500 11px/var(--lead-label) var(--mono); letter-spacing: var(--track-mono); }
+#pick-search { flex: none; width: 170px; height: var(--control-h); padding: 0 var(--control-pad-x-small); border: 1px solid var(--frame); border-radius: var(--radius); background: var(--panel); color: var(--text); font: 500 var(--control-font)/var(--lead-label) var(--sans); }
+#pick-search::placeholder { color: var(--dim); }
+
+/* The wall. Tiles of one height, each as wide as its film's shape, so every format sits in the same rows. */
+#pick-wall { container-type: inline-size; position: relative; flex: 1; min-height: 0; margin: 12px 0 0 -8px; padding: 8px; display: flex; flex-wrap: wrap; align-content: start; gap: 16px 14px; overflow: hidden auto; scrollbar-width: thin; scrollbar-color: var(--frame) transparent; --tile-h: clamp(180px, 30vh, 320px); --rest: 0.95; }
+#pick-wall:empty { display: none; }
+#pick.few #pick-wall { --tile-h: 62vh; --rest: 0.86; }
+#pick .tile { display: grid; grid-template-rows: auto auto; gap: 8px; outline: none; cursor: pointer; }
+#pick .pic { position: relative; height: min(var(--tile-h), calc(100cqw / (var(--shape)))); aspect-ratio: var(--shape); border-radius: 5px; overflow: hidden; transform-origin: 0 100%; scale: var(--rest); transition: scale var(--dur-m) var(--ease-spring); }
+#pick .pic > :is(img, video) { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+#pick .pic video { pointer-events: none; } /* one taken away under the pointer would read as the pointer leaving the wall */
+#pick .pic video:not(.on) { opacity: 0; }
+#pick .tile[aria-selected='true'] .pic { scale: 1; outline: 2px solid var(--accent); outline-offset: 3px; }
+#pick .tile:focus-visible .pic { outline-width: 3px; }
+#pick .label { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; width: 0; min-width: 100%; }
+#pick .name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); font: 600 13px/var(--lead-label) var(--sans); }
+#pick .tile[aria-selected='true'] .name { color: var(--text); }
+#pick .tag { flex: none; color: var(--dim); font: 400 11px/var(--lead-label) var(--mono); }
+#pick #pick-none { margin: 40px 0; text-align: center; }
+
+/* What the picked one brings. */
+#pick .gets { min-height: 0; overflow: auto; display: flex; flex-direction: column; padding-top: 8px; scrollbar-width: thin; scrollbar-color: var(--frame) transparent; }
+#pick-name { overflow-wrap: anywhere; }
+#pick #pick-line { margin-top: 8px; }
+#pick dl { display: grid; grid-template-columns: 92px minmax(0, 1fr); margin: 18px 0 16px; border-top: 1px solid var(--frame); font-size: 12px; line-height: var(--lead-dense); }
+#pick :is(dt, dd) { margin: 0; padding: 9px 0; border-bottom: 1px solid var(--frame); }
+#pick dt { padding-right: 10px; font-weight: 600; }
+#pick dd { color: var(--muted); }
+#pick-colors { display: flex; height: 24px; border-radius: 4px; overflow: hidden; outline: 1px solid var(--frame); outline-offset: -1px; }
+#pick-colors i { flex: 1; }
+#pick-colors i:first-child { flex: 2.4; }
+#pick-use { flex: none; align-self: stretch; height: 40px; margin: 16px 3px 0; font-size: 14px; line-height: var(--lead-label); }
+#pick #pick-status { margin-top: 10px; color: var(--accent); }
+#pick-blank { flex: none; align-self: flex-start; margin: auto 0 0; padding: 12px 0 4px; border: 0; background: none; color: var(--muted); font: 500 13px/var(--lead-label) var(--sans); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+#pick-blank:hover { color: var(--text); }
+#pick :is(.kinds button, #pick-search, #pick-blank):focus-visible { outline: 1.5px solid var(--accent); outline-offset: 1px; }
+@media (max-height: 760px) {
+  #pick { padding-top: 12px; padding-bottom: 14px; }
+  #pick #pick-title { font-size: 28px; line-height: var(--lead-display); }
+}

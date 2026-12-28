@@ -3,6 +3,7 @@ import type { EditRole, MenuModel } from '../main/menu'
 import type { Settings, Theme } from '../main/settings'
 import type { Checks, Media } from '../main/setup-checks'
 import type { UpdateStatus } from '../main/update-status'
+import type { ListedTemplate, Style } from '../renderer/style/template'
 
 // The theme (#114) is on <html> before the page's first paint (read in step from main), and System follows the OS live.
 // So is the platform: on a Mac the header gives way to the OS's own window buttons from the first frame.
@@ -42,6 +43,12 @@ const bridge = {
     deleteScene: (index: number, file: string): Promise<string[]> => ipcRenderer.invoke('project:delete-scene', index, file),
     // Main checks both Scenes are still where the page has them.
     moveScene: (from: { index: number; file: string }, to: { index: number; file: string }): Promise<void> => ipcRenderer.invoke('project:move-scene', from, to),
+  },
+  templates: {
+    list: (): Promise<ListedTemplate[]> => ipcRenderer.invoke('templates:list'),
+    // Main takes only a folder on its own list, and never writes over anything in the Project.
+    use: (id: string): Promise<void> => ipcRenderer.invoke('templates:use', id),
+    style: (): Promise<Style | null> => ipcRenderer.invoke('project:style'),
   },
   files: {
     list: (): Promise<string[]> => ipcRenderer.invoke('files:list'),
