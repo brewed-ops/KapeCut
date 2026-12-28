@@ -207,6 +207,9 @@ test('the Scene menu copies a prompt that adds Parts, only while some Scene has 
       writeFileSync(join(dir, 'new.html'), scene(1)) // the Agent took them out
       await expect(clip(page, 'headline')).toHaveCount(2)
       await offered(true)
+      writeFileSync(join(dir, 'new.html'), '<canvas id="c" width="1" height="1"></canvas>') // breaks after it had opened
+      await expect(page.locator('#strips .badge')).toHaveCount(2)
+      await offered(false)
       save(['old.html', 'older.html'])
       await expect(page.locator('#strips > div')).toHaveCount(2)
       await offered(false)
