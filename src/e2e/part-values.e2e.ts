@@ -150,7 +150,8 @@ test('Export, at the Design size and at another, a page alone and the final chec
 
   const { chromium } = await import('@playwright/test')
   const alone = async (args: string[]) => {
-    const browser = await chromium.launch({ channel: 'chrome', args }).catch(() => chromium.launch({ channel: 'msedge', args }))
+    const env = { ...process.env, USERPROFILE: home, HOME: home } as Record<string, string> // no browser starts on Windows without the real one
+    const browser = await chromium.launch({ channel: 'chrome', args, env }).catch(() => chromium.launch({ channel: 'msedge', args, env }))
     try {
       const page = await browser.newPage()
       await page.goto(`${pathToFileURL(join(dir, 'a.html')).href}?scale=0.5`)
