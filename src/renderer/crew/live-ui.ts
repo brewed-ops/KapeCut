@@ -5,7 +5,6 @@ import { MAX_LISTED } from '../files/kind'
 import { menusChanged, provide } from '../menus/commands'
 import { crew } from './crew-ui'
 import { clamp, MEMBERS, type CursorId, type Member, type Point } from './motion'
-import { wireTabs } from './panel-tabs'
 import { gather, savedStep, type Film, type Step, type Target } from './steps'
 
 const SOON = 120 // ms a save waits for the ones that come with it
@@ -36,6 +35,12 @@ const inList = (list: string, file: string) => {
   const tile = $(list).querySelector(`:scope > [data-file="${CSS.escape(file)}"]`)
   return tile ? middle(tile.getBoundingClientRect(), $(list)) : undefined
 }
+/** The tab of a panel that sits behind another: what is on it now is not to be seen. */
+const tabOf = (panel: string) => {
+  if (!$(panel).classList.contains('behind')) return
+  const tab = [...document.querySelectorAll(`[role="tab"][aria-controls="${panel}"]`)].find((t) => t.checkVisibility({ visibilityProperty: true }))
+  return tab && middle(tab.getBoundingClientRect(), tab)
+}
 /** A file's tile: in the Library, or among the Scenes. */
 const tile = (file: string) => inList('file-list', file) ?? inList('scene-list', file)
 
@@ -46,7 +51,6 @@ const tile = (file: string) => inList('file-list', file) ?? inList('scene-list',
  */
 export function wireLive(opened: number, cursors: boolean) {
   let follow: Follow = { film: () => ({ scenes: [], audio: [] }), code: () => undefined }
-  wireTabs()
 
   // Asked on every Frame: the Timeline and the lists are drawn anew while a save loads, and scroll.
   const where = (t: Target): Point | undefined => {
@@ -56,12 +60,14 @@ export function wireLive(opened: number, cursors: boolean) {
       const el = 'scene' in t ? strips.find((s) => name(s) === t.scene) : (strips.find((s) => !t.newTo.includes(name(s))) ?? strips.find((s) => s.hasAttribute('aria-current')))
       return middle(el?.getBoundingClientRect(), $('tl-scroll'))
     }
-    if (t.on === 'code') return middle(follow.code(t.scene), $('code-text'), 0.6) ?? tile(t.scene)
+    if (t.on === 'code') {
+      const lines = follow.code(t.scene)
+      return lines ? (tabOf('code') ?? middle(lines, $('code-text'), 0.6)) : tile(t.scene)
+    }
     if (t.on === 'sound') return middle($('lanes').querySelector(`[aria-label="${CSS.escape(`${t.file} start`)}"]`)?.getBoundingClientRect(), $('tl-scroll')) ?? tile(t.file)
     if (t.on === 'note') {
-      if ($('notes-panel').hidden) return middle($('notes-tab').getBoundingClientRect(), $('notes-tab'))
       const row = t.n === undefined ? undefined : $('note-list').querySelector(`:scope > [data-n="${t.n}"]`)
-      return middle(row?.getBoundingClientRect(), $('note-list')) ?? middle($('notes-panel').getBoundingClientRect(), $('notes-panel'))
+      return tabOf('notes') ?? middle(row?.getBoundingClientRect(), $('note-list')) ?? middle($('notes').getBoundingClientRect(), $('notes'))
     }
     return tile(t.file)
   }
@@ -104,7 +110,7 @@ export function wireLive(opened: number, cursors: boolean) {
     },
   })
 
-  const list = $('crew-log')
+  const list = $('crew-list')
   const scroll = $('crew-lines')
   let lines: Line[] = []
   const log = (more: Line[]) => {

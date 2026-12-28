@@ -1,0 +1,59 @@
+/* The editor's grid (docs/design/editor-layout.md). The film's size picks the window: main.ts sets .tall for one taller than
+   wide. .open comes with an open Project; before that the Stage alone says what to do first. A panel that is `hidden` takes no
+   room. */
+main { min-height: 0; display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr); gap: 5px; padding: 0 var(--gutter) var(--gutter); }
+main:not(.open) > :is(.side, [data-tab], .timeline) { display: none; }
+
+/* Wide, 16:9 and 1:1: the Stage in the middle, the Timeline under it and the Library, the side panels on the right. */
+main.open { grid-template: minmax(0, 1.18fr) minmax(0, 0.92fr) var(--timeline-h) / 154px minmax(0, 1fr) clamp(280px, 21.7vw, 312px); }
+main.open > .side { grid-area: 1 / 1 / span 2; }
+main.open > #view { grid-area: 1 / 2 / span 2; }
+main.open > .timeline { grid-area: 3 / 1 / auto / span 2; }
+/* Set-up state: no Frame to put a Note on yet, so no Notes. */
+main.open:has(.set-up) { grid-template-columns: 154px minmax(0, 1fr); }
+main.open:has(.set-up) > .notes { display: none; }
+
+/* Tall, 9:16: the Stage on the right at full height, as wide as its picture needs, the side panels between it and the Library. */
+main.tall {
+  --stage-h: calc(100dvh - var(--header-h) - var(--gutter) - var(--title-h) - 7px); /* less its title row, border and the 5 px under the picture */
+  --stage-w: min(36vw, calc(var(--stage-h) * var(--film) + 12px));
+  grid-template: minmax(0, 1fr) minmax(0, 1.2fr) var(--timeline-h) / 154px minmax(0, 0.9fr) minmax(0, 1.25fr) 224px var(--stage-w);
+}
+main.tall > #view { grid-area: 1 / -2 / -1 / -1; }
+main.tall > .timeline { grid-column-end: -2; }
+
+@media (width >= 1200px) {
+  /* Code over Motion over Notes */
+  main.open > #code { grid-area: 1 / 3; }
+  main.open > #motion { grid-area: 2 / 3; }
+  main.open > [data-place='log'] { grid-area: 3 / 3; }
+  main.open:has(> #motion[hidden]) > #code { grid-row: 1 / span 2; }
+  main.open:has(> #code[hidden]) > [data-place='log'] { grid-row: 1 / -1; }
+  /* Parts over Notes, then Code, then Motion */
+  main.tall:has(> #motion[hidden]) { grid-template-columns: 154px minmax(0, 0.9fr) minmax(0, 1.25fr) var(--stage-w); }
+  main.tall > #parts { grid-area: 1 / 2; }
+  main.tall > #code { grid-area: 1 / 3 / span 2; }
+  main.tall > #motion { grid-area: 1 / 4 / span 2; }
+  main.tall > [data-place='log'], main.tall:has(> #code[hidden]) > [data-place='log'] { grid-area: 2 / 2; }
+  main.tall:has(> #parts[hidden]) > [data-place='log'] { grid-row: 1 / span 2; }
+}
+/* A small window: the side panels are tabs of one column (tabs.ts has the same width). */
+@media (width < 1200px) {
+  main.open > [data-tab] { grid-area: 1 / 3 / -1; }
+  main.tall { grid-template-columns: 154px minmax(0, 1fr) var(--stage-w); }
+  main.tall > [data-tab] { grid-area: 1 / 2 / span 2; }
+}
+
+/* Tabs in a panel's title row, in the place of its title. A panel behind keeps its size and its scroll, unseen. */
+.behind { visibility: hidden; }
+.tabbed > .titlebar .title, .tabs:empty { display: none; }
+.tabs { flex: none; display: flex; gap: 2px; margin-left: -6px; } /* the first name, not its button, starts where a title does */
+/* A narrow title row keeps the names: what is on screen on the Stage, the tabs on a panel. */
+:is(#view, .tabbed) .titlebar { container-type: inline-size; }
+.tabbed > .titlebar .eyebrow { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@container (width < 340px) {
+  #view .title, .tools .ico, .tabbed > .titlebar .note { display: none; }
+}
+.tabs button { height: var(--control-h-small); padding: 0 6px; border: 0; border-radius: 4px; background: none; color: var(--dim); font: 500 10px/var(--lead-label) var(--mono); letter-spacing: var(--track-caps); text-transform: uppercase; white-space: nowrap; cursor: pointer; }
+.tabs button:hover, .tabs [aria-selected='true'] { color: var(--text); }
+.tabs button:focus-visible { outline: 1.5px solid var(--accent); outline-offset: -1.5px; }

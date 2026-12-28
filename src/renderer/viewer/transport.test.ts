@@ -25,6 +25,13 @@ function setup(total = 3, fps = 30) {
 }
 
 describe('transport', () => {
+  it('starts at the time it is given, once the length is known', async () => {
+    const drawn: number[] = []
+    const tr = createTransport({ fps: 30, total: 0, start: 1.5, draw: (t) => void drawn.push(t), raf: () => {} })
+    await tr.reload(async (t) => (drawn.push(t), { total: 3 }))
+    expect(drawn).toEqual([1.5, 1.5])
+  })
+
   it('steps exactly one Frame and draws Frame f at f / fps', () => {
     const { tr, drawn } = setup()
     tr.step(1)

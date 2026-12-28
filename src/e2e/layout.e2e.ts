@@ -7,8 +7,8 @@ import { HANDSHAKE } from '../renderer/agent/status'
 import { wav } from './wav'
 import { dragAudio } from './drag-audio'
 
-// The wide window (docs/design/editor-layout.md, #68): Library and Scenes left, the Stage in the middle, the Timeline under
-// both, Code over Notes right.
+// The two windows (docs/design/editor-layout.md). Wide (#68): Library and Scenes left, the Stage in the middle, the Timeline
+// under both, Code over Notes right. Tall (#70): the Stage right at full height. Small windows: small-window.e2e.ts.
 
 // A one-Scene Project at Design size w x h. No Agent handshake unless a test writes one (Connect shows its amber main face).
 function project(w: number, h: number) {
@@ -20,9 +20,12 @@ function project(w: number, h: number) {
 
 const near = (got: number, want: number, slack = 1) => expect(Math.abs(got - want), `${got} vs ${want}`).toBeLessThanOrEqual(slack)
 const box = async (page: Page, selector: string) => {
-  const b = await page.locator(selector).boundingBox()
-  if (!b) throw new Error(`${selector} is not on screen`)
-  return b
+  for (let tries = 0; tries < 20; tries++) {
+    const b = await page.locator(selector).boundingBox()
+    if (b) return b
+    await page.waitForTimeout(50) // the Timeline replaces its rows' names on each layout: one read on its way out has no box
+  }
+  throw new Error(`${selector} is not on screen`)
 }
 
 async function expectWideGrid(page: Page, width: number, height: number) {
@@ -58,21 +61,48 @@ async function expectWideGrid(page: Page, width: number, height: number) {
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true)
 }
 
-for (const [label, w, h] of [['9:16', 108, 192], ['16:9', 192, 108]] as const) {
-  test(`${label}: Library left, Timeline under it and the Stage, Code over Notes right, the picture centred`, async () => {
+// The tall window (#70): the Stage at full height on the right, Notes and Code between it and the Library, the Timeline
+// under those three.
+async function expectTallGrid(page: Page, width: number, height: number) {
+  const [side, view, well, stage, timeline, code, notes] = await Promise.all(['.side', '#view', '#stage-well', '#stage', '#timeline', '#code', '.notes'].map((s) => box(page, s)))
+  near(side.x, 8)
+  near(side.y, 40)
+  near(side.width, 154)
+  near(view.x + view.width, width - 8)
+  near(view.y, 40)
+  near(view.y + view.height, height - 8)
+  expect(view.width).toBeLessThanOrEqual(width * 0.36 + 1)
+  near(notes.x, side.x + side.width + 5)
+  near(code.x, notes.x + notes.width + 5)
+  near(code.x + code.width, view.x - 5)
+  near(code.width / notes.width, 1.25 / 0.9, 0.02)
+  for (const panel of [code, notes]) (near(panel.y, 40), near(panel.height, side.height))
+  near(timeline.x, 8)
+  near(timeline.x + timeline.width, view.x - 5)
+  near(timeline.y, side.y + side.height + 5)
+  near(timeline.height, 252)
+  near(timeline.y + timeline.height, height - 8)
+  near(stage.x + stage.width / 2, well.x + well.width / 2)
+  near(stage.y + stage.height / 2, well.y + well.height / 2)
+  near(Math.max(stage.width / well.width, stage.height / well.height), 1, 0.01)
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true)
+}
+
+for (const [label, w, h, expectGrid] of [['9:16', 108, 192, expectTallGrid], ['16:9', 192, 108, expectWideGrid], ['1:1', 108, 108, expectWideGrid]] as const) {
+  test(`${label} opens in the ${expectGrid === expectTallGrid ? 'tall' : 'wide'} window, the picture centred, a Note where it was clicked`, async () => {
     const dir = project(w, h)
     const { app, page } = await launch({ project: dir })
     try {
       for (const size of [{ width: 1280, height: 800 }, { width: 1903, height: 1015 }, { width: 1440, height: 900 }]) {
         await page.setViewportSize(size)
-        await expect(() => expectWideGrid(page, size.width, size.height)).toPass({ timeout: 5000 }) // fit() runs on the resize
+        await expect(() => expectGrid(page, size.width, size.height)).toPass({ timeout: 5000 }) // fit() runs on the resize
       }
       // The picture under the marks is the Scene page, at its aspect ratio.
       const [marks, frame] = await Promise.all([box(page, '#marks'), box(page, '#stage iframe.current')])
       for (const k of ['x', 'y', 'width', 'height'] as const) near(frame[k], marks[k])
       near(marks.width / marks.height, w / h, 0.02)
 
-      // A click at a known picture point lands on that Design-size point, in the wide window.
+      // A click at a known picture point lands on that Design-size point.
       await page.keyboard.press('n')
       await page.mouse.click(marks.x + marks.width * 0.25, marks.y + marks.height * 0.75)
       await page.locator('#note-pop textarea').fill('Here')
@@ -92,9 +122,9 @@ for (const [label, w, h] of [['9:16', 108, 192], ['16:9', 192, 108]] as const) {
 }
 
 // CI fonts render wider than local (#55), so this runs on every CI run at the smallest window the app allows.
-for (const connected of [false, true]) {
-  test(`smallest window, Agent ${connected ? 'connected' : 'not connected'}: no header, title-bar or panel-foot control overflows, wraps or leaves the window`, async () => {
-    const dir = project(108, 192)
+for (const [shape, w, h, connected] of [['9:16', 108, 192, false], ['9:16', 108, 192, true], ['16:9', 192, 108, false], ['16:9', 192, 108, true]] as const) {
+  test(`smallest window, ${shape}, Agent ${connected ? 'connected' : 'not connected'}: no header, title-bar or panel-foot control overflows, wraps or leaves the window`, async () => {
+    const dir = project(w, h)
     if (connected) {
       mkdirSync(dirname(join(dir, HANDSHAKE)), { recursive: true })
       writeFileSync(join(dir, HANDSHAKE), JSON.stringify({ version: 1, connected: new Date().toISOString() }))
@@ -106,8 +136,7 @@ for (const connected of [false, true]) {
       await expect.poll(() => page.evaluate(() => innerWidth <= 1000 && innerHeight <= 600)).toBe(true)
       await expect(page.locator('#agent-status')).toBeVisible() // the Agent check has reported
       await expect(page.locator('#connect')).toBeVisible({ visible: !connected })
-      await page.locator('#notes-tab').click() // Notes is a tab beside the Crew log
-      const bars = (['header', '#files .titlebar', '.scenes .titlebar', '#view .titlebar', '#connect-bar', '#code .titlebar', '.notes .titlebar', '#notes-foot', '#timeline .titlebar']).filter((b) => !connected || b !== '#connect-bar')
+      const bars = (['header', '#files .titlebar', '.scenes .titlebar', '#view .titlebar', '#connect-bar', '#code .titlebar', '#crew-log .titlebar', '.notes .titlebar', '#notes-foot', '#timeline .titlebar']).filter((b) => !connected || b !== '#connect-bar')
       await expect(async () => {
         const bad = await page.evaluate((bars) => {
           const found: string[] = []
@@ -274,6 +303,7 @@ test('no Project open: the window is the first step alone, and Open folder opens
     }, dir)
     await page.getByRole('button', { name: 'Open folder' }).click()
     await expect(page.locator('#export')).toBeEnabled({ timeout: 15_000 })
+    await page.getByRole('tab', { name: 'Notes' }).click() // beside the Crew log
     for (const panel of ['.side', '.notes', '#timeline']) await expect(page.locator(panel), panel).toBeVisible()
   } finally {
     await app.close()

@@ -5,21 +5,14 @@
    a modal dialog is in the top layer. It never takes a click. */
 #crew-layer { position: fixed; inset: 0; z-index: 1; width: 100%; height: 100%; pointer-events: none; }
 
-/* The Crew log and Notes, two tabs of one panel (#76). */
-.tabs { flex: none; display: flex; gap: 2px; margin-left: calc(-1 * var(--control-gap)); }
-.tabs button { height: var(--control-h-small); padding: 0 var(--control-gap); border: 0; border-radius: 5px; background: none; color: var(--dim); font: 500 10px/var(--lead-label) var(--mono); letter-spacing: var(--track-caps); text-transform: uppercase; cursor: pointer; }
-.tabs button:hover { color: var(--muted); }
-.tabs button[aria-selected='true'] { color: var(--text); }
-.notes .tabs button:focus-visible { outline-offset: -1.5px; } /* the panel's edge would cut it */
-#notes-tab[data-open]:not([data-open=''])::after { content: ' ' attr(data-open); } /* how many are open */
-.titlebar:has(#crew-tab[aria-selected='true']) > :not(.tabs) { display: none; } /* the rest of the row is the Notes' */
-#crew-panel, #notes-panel { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+/* The Crew log (#76). */
+#crew-empty { margin: 0; padding: 8px 10px 0; color: var(--muted); font-size: 13px; line-height: var(--lead-dense); }
 /* Newest at the foot, where the eye stays. A name is plain text beside its dot: the Crew colours are too low for small text. */
 #crew-lines { flex: 1; min-height: 0; display: flex; flex-direction: column; overflow: auto; scrollbar-width: thin; scrollbar-color: var(--frame) transparent; }
 #crew-lines:focus-visible { outline: 1.5px solid var(--accent); outline-offset: -1.5px; }
-#crew-log { list-style: none; margin: auto 0 0; padding: 4px 10px 8px; }
-#crew-log li { display: grid; grid-template-columns: 7px 46px minmax(0, 1fr) auto; align-items: center; gap: 8px; height: 20px; color: var(--text); font: 11px/var(--lead-label) var(--mono); white-space: nowrap; }
-#crew-log i { width: 7px; height: 7px; border-radius: 50%; }
-#crew-log b { font-weight: 400; color: var(--muted); }
-#crew-log span { overflow: hidden; text-overflow: ellipsis; }
-#crew-log time { color: var(--dim); }
+#crew-list { list-style: none; margin: auto 0 0; padding: 4px 10px 8px; }
+#crew-list li { display: grid; grid-template-columns: 7px 46px minmax(0, 1fr) auto; align-items: center; gap: 8px; height: 20px; color: var(--text); font: 11px/var(--lead-label) var(--mono); white-space: nowrap; }
+#crew-list i { width: 7px; height: 7px; border-radius: 50%; }
+#crew-list b { font-weight: 400; color: var(--muted); }
+#crew-list span { overflow: hidden; text-overflow: ellipsis; }
+#crew-list time { color: var(--dim); }

@@ -62,6 +62,7 @@ const spy = async (page: Page) => {
   })
   return () => page.evaluate(() => (window as unknown as { sent: string[] }).sent)
 }
+const tab = (page: Page, name: string) => page.getByRole('tab', { name, exact: true })
 const log = (page: Page) => page.locator('#crew-log li').evaluateAll((all) => all.map((li) => [li.querySelector('b')!.textContent, li.querySelector('span')!.textContent].join(' ')))
 const working = (page: Page) => page.locator('#agent-status [data-face="working"]')
 
@@ -70,7 +71,7 @@ test('each save sends the right cursor to the right place, with a line in the lo
   await withApp(async ({ page, save }) => {
     expect(await out(page)).toEqual([])
     await expect(working(page)).toHaveCSS('opacity', '0')
-    await page.locator('#notes-tab').click() // the review cursor goes to the Note in its list
+    await tab(page, 'Notes').click() // the review cursor goes to the Note in its list
 
     save('one.html', scene('blue')) // on screen: code goes to the line that changed
     await on(page, 'code', '#code .ln[data-n="4"]')
@@ -92,7 +93,7 @@ test('each save sends the right cursor to the right place, with a line in the lo
     save('project.json', film(['one.html', 'three.html', 'two.html']))
     await on(page, 'timeline-scenes', '#strips > div:nth-child(2)') // the Scene it adds
 
-    await page.locator('#crew-tab').click()
+    await tab(page, 'Crew log').click()
     await expect.poll(() => log(page)).toEqual(['scenes saved one.html', 'scenes saved two.html', 'sound saved voice.wav', 'layout saved img/logo.svg', 'review marked Note 2 done', 'layout saved three.html', 'scenes saved project.json'])
     await expect.poll(() => out(page), { timeout: 20_000 }).toEqual([])
     await expect(working(page)).toHaveCSS('opacity', '0')
@@ -153,12 +154,12 @@ test('many saves at once are one move per member, to the newest; a temp file tha
 
 test('the log and Notes are tabs of one panel: N opens Notes, a Project with Notes opens on them', async () => {
   await withApp(async ({ page, save }) => {
-    const [crewTab, notesTab] = [page.getByRole('tab', { name: /^Crew log/ }), page.getByRole('tab', { name: /^Notes/ })]
+    const [crewTab, notesTab] = [tab(page, 'Crew log'), tab(page, 'Notes')]
     await expect(crewTab).toHaveAttribute('aria-selected', 'true')
-    await expect(page.locator('#notes-panel')).toBeHidden()
+    await expect(page.locator('#notes')).toBeHidden()
     await page.keyboard.press('n')
     await expect(notesTab).toHaveAttribute('aria-selected', 'true')
-    await expect(page.locator('#crew-panel')).toBeHidden()
+    await expect(page.locator('#crew-log')).toBeHidden()
     await page.locator('#marks').click()
     await page.locator('#note-pop textarea').fill('Bigger')
     await page.keyboard.press('Enter')
@@ -168,18 +169,29 @@ test('the log and Notes are tabs of one panel: N opens Notes, a Project with Not
     await notesTab.focus()
     await page.keyboard.press('ArrowLeft')
     await expect(crewTab).toBeFocused()
-    await expect(page.locator('#crew-panel')).toBeVisible()
+    await expect(page.locator('#crew-log')).toBeVisible()
     await expect(page.locator('#frame-no')).toHaveText('F 0')
 
     // With the log open, review goes to the Notes tab. The log outlives a reload of the page, and nothing flies again.
     save('notes.json', JSON.stringify({ version: 1, next: 9, notes: [note(1, true)] }))
-    await on(page, 'review', '#notes-tab')
+    await on(page, 'review', '#crew-log [aria-controls="notes"]')
     save('project.json', film(['one.html', 'two.html']).replace('"fps":30', '"fps":60'))
     await expect(page.locator('#project')).toContainText('60 fps', { timeout: 15_000 })
     await expect(page.locator('#export')).toBeEnabled({ timeout: 15_000 })
     await expect(notesTab).toHaveAttribute('aria-selected', 'true') // it has a Note now
     expect(await log(page)).toEqual(['review marked Note 1 done', 'scenes saved project.json'])
     expect(await out(page)).toEqual([])
+  })
+})
+
+test('in a small window, where the panels are tabs of one column, a cursor goes to the tab of what is behind', async () => {
+  await withApp(async ({ page, save }) => {
+    await page.setViewportSize({ width: 1000, height: 600 })
+    await tab(page, 'Crew log').click()
+    save('one.html', scene('blue'))
+    await on(page, 'code', '#crew-log [aria-controls="code"]')
+    await tab(page, 'Code').click()
+    await on(page, 'code', '#code .ln[data-n="4"]')
   })
 })
 

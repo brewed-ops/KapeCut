@@ -28,6 +28,7 @@ test.afterEach(() => Promise.all(profiles.splice(0).map((d) => rm(d, { recursive
 
 async function open(dir: string, userData: string) {
   const { app, page } = await launch({ project: dir, userData })
+  await page.setViewportSize({ width: 1280, height: 800 }) // a small screen (macOS CI) opens a window under 1200 px, where Notes is a tab
   // On CI's small screen the OS shrinks the window after it opens: wait for the Frame to stop moving, or a stroke drawn
   // mid-resize lands off its target (#68: "37 vs 40").
   const box = () => page.locator('#marks').boundingBox().then((b) => JSON.stringify(b))
@@ -135,7 +136,7 @@ test('done Notes: Claude marks one live, the user marks and undoes, a filter hid
   await expect(page.locator('#note-lane .marker')).toHaveText(['1']) // the Timeline hides it too
   await page.getByRole('button', { name: 'Set Note 1 done' }).click() // now every Note is done and hidden
   await expect(items).toHaveCount(0)
-  await page.locator('#notes-tab').click() // beside the Crew log, which shows first without Notes
+  await page.getByRole('tab', { name: 'Notes', exact: true }).click() // beside the Crew log, which shows first without Notes
   await expect(page.locator('#notes-empty')).toBeVisible()
   await expect(page.locator('#notes-empty')).toContainText('Every Note is done')
   await page.locator('#hide-done').click()
@@ -186,7 +187,7 @@ test('point and box Notes: notes.json, PNGs, pins on their Frame, list jump, edi
   const dir = twoScenes()
   const userData = profile()
   let { app, page } = await open(dir, userData)
-  await page.locator('#notes-tab').click() // beside the Crew log, which shows first without Notes
+  await page.getByRole('tab', { name: 'Notes', exact: true }).click() // beside the Crew log, which shows first without Notes
   await expect(page.locator('#notes-empty')).toBeVisible()
   await page.evaluate(() => {
     ;(window as any).loads = 0
@@ -327,7 +328,7 @@ test('pencil stroke and span Notes: notes.json shapes, stroke on Frame and PNG, 
   const dir = twoScenes()
   const userData = profile()
   let { app, page } = await open(dir, userData)
-  await page.locator('#notes-tab').click() // beside the Crew log, which shows first without Notes
+  await page.getByRole('tab', { name: 'Notes', exact: true }).click() // beside the Crew log, which shows first without Notes
   await expect(page.locator('#notes-empty')).toBeVisible()
 
   // Pencil stroke on Frame 5 (a.html), started with P.

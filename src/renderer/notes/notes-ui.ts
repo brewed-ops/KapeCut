@@ -2,7 +2,6 @@ import { kapecut } from '../bridge'
 import { $, errorText, HOLD } from '../dom'
 import { icon } from '../icons'
 import { menusChanged, provide } from '../menus/commands'
-import { offerNotes, showTab } from '../crew/panel-tabs'
 import type { Size } from '../viewer/project'
 import { frameAt } from '../viewer/project-time'
 import type { SceneLayout } from '../viewer/scene-layout'
@@ -35,6 +34,10 @@ type Options = {
   seek(t: number): void
   /** The Notes or the span being drawn changed: the Timeline redraws its marks. */
   changed(): void
+  /** Brings the Notes to the front of the panels they share a place with. */
+  show(): void
+  /** The Project opened with Notes in it: they come before the Crew log. */
+  prefer(): void
   /** Copies the fix prompt for these open Notes, by number. True once it is on the clipboard. */
   copyPrompt(open: number[]): Promise<boolean>
 }
@@ -186,7 +189,7 @@ export function wireNotes(o: Options) {
     menusChanged()
   }
   const toggle = (mode: 'note' | 'pen') => {
-    showTab('notes') // the Note lands there, and so does why it cannot
+    o.show() // the Note lands there, and so does why it cannot
     if (adding === mode) return setAdding(false)
     if (o.paused()) return tell(PAUSED)
     if (!readable) return say('Notes are off until notes.json can be read')
@@ -204,15 +207,17 @@ export function wireNotes(o: Options) {
     const was = popAt
     popAt = `${x},${y}`
     pop.hidden = false
+    $('note-pop-title').textContent = title // before it is measured: a long one takes two lines
     const left = Math.max(0, Math.min(x + 20, view.width - pop.offsetWidth))
-    const top = Math.max(0, Math.min(y + 14, view.height - pop.offsetHeight))
+    const [low, above] = [view.height - pop.offsetHeight, y - 14 - pop.offsetHeight]
+    // No room under a Mark it cannot stand beside: over it, so the Mark still shows.
+    const top = y + 14 > low && left < x + 20 && above >= 0 ? above : Math.max(0, Math.min(y + 14, low))
     // Mid-shrink at the same Mark it reverses from the live scale; at another Mark it is hidden first (the read
     // applies it), so it grows from there instead of jumping across.
     if (pop.classList.contains('closing') && was !== popAt) (pop.hidden = true), pop.offsetWidth, (pop.hidden = false)
     pop.classList.remove('closing')
     pop.inert = false
     Object.assign(pop.style, { left: `${left}px`, top: `${top}px`, transformOrigin: `${x - left}px ${y - top}px` })
-    $('note-pop-title').textContent = title
     text.value = value
     text.focus()
     menusChanged()
@@ -473,7 +478,6 @@ export function wireNotes(o: Options) {
   const copyLabel = () => {
     const open = readable ? openNotes().length : 0 // an unreadable notes.json has no count to trust
     copyBtn.disabled = !readable || !open
-    $('notes-tab').dataset.open = open ? String(open) : ''
     const shows = copied?.of === openNotes().join() && !copyBtn.disabled // the open Notes changed or none are left: the count wins
     copyBtn.classList.toggle('copied', shows)
     copyBtn.querySelector('span')!.textContent = shows ? 'Copied' : `Copy Prompt${open ? ` · ${open} open` : ''}`
@@ -503,7 +507,7 @@ export function wireNotes(o: Options) {
         // Merged like a write (the user owns the list and text, Claude the done it changed), so an open edit keeps its
         // Note. At open, or after an unreadable file, there is nothing of the user's to keep: the file is taken as is.
         file = readable ? mergeNotes(file, file, disk) : parseNotes(disk)
-        if (!readable) (say(''), file.notes.length && offerNotes()) // clears only the read error, never a save error still true
+        if (!readable) (say(''), file.notes.length && o.prefer()) // clears only the read error, never a save error still true
         readable = true
       } catch (e) {
         readable = false

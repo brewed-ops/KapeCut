@@ -167,25 +167,28 @@
         <div class="row"><button type="button" id="note-cancel">Cancel</button><button class="primary">Save</button></div>
       </form>
       </div>
+      <!-- The side panels: panels/panels.css places them, panels/tabs.ts makes tabs of those in one place. Tabs keep this order.
+           Parts (tall window only) and Motion wait for #73. -->
+      <section class="window" id="parts" aria-label="Parts" data-tab="Parts" hidden><div class="titlebar"><span class="title">Parts</span></div></section>
       <!-- The Code panel (#71): code/code-ui.ts, code/code.css. While it is hidden, Notes takes its room. -->
-      <section class="window" id="code" aria-label="Code" hidden>
+      <section class="window" id="code" aria-label="Code" data-tab="Code" hidden>
         <div class="titlebar"><span class="title">Code</span><span class="eyebrow" id="code-file"></span><span class="eyebrow note">read only</span></div>
         <p id="code-problem" role="status" hidden></p>
         <div id="code-text" tabindex="0" role="group" aria-label="The Scene's code, read only"><div id="code-lines"></div></div>
       </section>
-      <aside class="window notes">
-        <div class="titlebar"><div class="tabs" role="tablist" aria-label="Crew log and Notes"><button id="crew-tab" role="tab" aria-selected="true" aria-controls="crew-panel">Crew log</button><button id="notes-tab" role="tab" aria-selected="false" aria-controls="notes-panel" tabindex="-1">Notes</button></div><span class="eyebrow" id="notes-told" role="status"></span><span class="eyebrow file">notes.json</span><button id="hide-done" class="filter" aria-pressed="false" aria-label="Hide done Notes" title="Hide done Notes"><svg data-icon="eye-off"></svg></button></div>
-        <!-- The Crew log (#76): crew/live-ui.ts; the tabs: crew/panel-tabs.ts -->
-        <div id="crew-panel" role="tabpanel" aria-labelledby="crew-tab">
-          <p id="crew-empty">Each file your Agent saves gets a line here.</p>
-          <div id="crew-lines" role="log" aria-label="Crew log" tabindex="0"><ol id="crew-log"></ol></div>
-        </div>
-        <div id="notes-panel" role="tabpanel" aria-labelledby="notes-tab" hidden>
+      <section class="window" id="motion" aria-label="Motion" data-tab="Motion" hidden><div class="titlebar"><span class="title">Motion</span></div></section>
+      <!-- The Crew log (#76): crew/live-ui.ts -->
+      <section class="window" id="crew-log" aria-label="Crew log" data-tab="Crew log" data-place="log">
+        <div class="titlebar"><span class="title">Crew log</span></div>
+        <p id="crew-empty">Each file your Agent saves gets a line here.</p>
+        <div id="crew-lines" role="log" aria-label="Crew log" tabindex="0"><ol id="crew-list"></ol></div>
+      </section>
+      <aside class="window notes" id="notes" aria-label="Notes" data-tab="Notes" data-place="log">
+        <div class="titlebar"><span class="title">Notes</span><span class="eyebrow" id="notes-told" role="status"></span><span class="eyebrow file">notes.json</span><button id="hide-done" class="filter" aria-pressed="false" aria-label="Hide done Notes" title="Hide done Notes"><svg data-icon="eye-off"></svg></button></div>
         <p id="notes-empty" hidden>No Notes yet. Pause on a Frame, press <b>N</b>, then click or drag on the picture, or drag on the Timeline for a span (<b>[</b> and <b>]</b> by keyboard). <b>P</b> draws on the picture.</p>
         <p id="notes-status" role="status"></p>
         <ol id="note-list" aria-label="Notes"></ol>
         <div id="notes-foot" hidden><button class="primary" id="copy-prompt" title="Copies a prompt for your Agent to fix the open Notes"><svg data-icon="copy-checkmark" class="ok"></svg><svg data-icon="copy" class="icon"></svg><span>Copy Prompt</span></button></div>
-        </div>
       </aside>
       <section class="window timeline" id="timeline" hidden>
         <div class="titlebar">
