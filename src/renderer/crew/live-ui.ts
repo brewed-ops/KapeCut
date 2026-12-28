@@ -113,8 +113,13 @@ export function wireLive(opened: number, cursors: boolean) {
   const list = $('crew-list')
   const scroll = $('crew-lines')
   let lines: Line[] = []
+  let atEnd = true // scrolled up to read: it stays there
+  const toEnd = () => void (atEnd && (scroll.scrollTop = scroll.scrollHeight))
+  scroll.addEventListener('scroll', () => {
+    if (scroll.clientHeight) atEnd = scroll.scrollTop + scroll.clientHeight >= scroll.scrollHeight - 4
+  })
+  new ResizeObserver(toEnd).observe(scroll) // also when its tab comes to the front
   const log = (more: Line[]) => {
-    const atEnd = scroll.scrollTop + scroll.clientHeight >= scroll.scrollHeight - 4 // scrolled up to read: it stays there
     lines = [...lines, ...more].slice(-MAX_LINES)
     list.append(
       ...more.slice(-MAX_LINES).map(({ member, did, time }) => {
@@ -128,7 +133,7 @@ export function wireLive(opened: number, cursors: boolean) {
     )
     while (list.children.length > MAX_LINES) list.firstElementChild!.remove()
     $('crew-empty').hidden = lines.length > 0
-    if (atEnd) scroll.scrollTop = scroll.scrollHeight
+    toEnd()
   }
   const lineOf = ({ member, did }: Step): Line => ({ member, did, time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }) })
 

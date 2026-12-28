@@ -184,6 +184,32 @@ test('the log and Notes are tabs of one panel: N opens Notes, a Project with Not
   })
 })
 
+test('the log stays on its newest line behind Notes and in a new window size; scrolled up to read, it stays there', async () => {
+  await withApp(async ({ page, save }) => {
+    const lines = page.locator('#crew-lines')
+    const gap = () => lines.evaluate((el) => Math.round(el.scrollHeight - el.clientHeight - el.scrollTop))
+    const rows = async (n: number) => expect.poll(async () => (await log(page)).length, { timeout: 10_000 }).toBe(n)
+    await tab(page, 'Notes').click()
+    for (let i = 10; i < 30; i++) save(`f${i}.txt`, 'x')
+    await rows(20)
+    await tab(page, 'Crew log').click()
+    await expect.poll(gap).toBeLessThanOrEqual(1)
+    // Every line fits in the small window's one column, so nothing is scrolled there; back in the wide one they do not
+    const over = () => lines.evaluate((el) => el.scrollHeight - el.clientHeight)
+    await page.setViewportSize({ width: 1000, height: 600 })
+    await expect.poll(over).toBe(0)
+    await page.setViewportSize({ width: 1440, height: 900 })
+    await expect.poll(over).toBeGreaterThan(40)
+    await expect.poll(gap).toBeLessThanOrEqual(1)
+
+    await lines.evaluate((el) => (el.scrollTop = 40))
+    await page.waitForTimeout(100) // its scroll event comes with the next Frame
+    save('more.txt', 'x')
+    await rows(21)
+    expect(await lines.evaluate((el) => el.scrollTop)).toBe(40)
+  })
+})
+
 test('in a small window, where the panels are tabs of one column, a cursor goes to the tab of what is behind', async () => {
   await withApp(async ({ page, save }) => {
     await page.setViewportSize({ width: 1000, height: 600 })
