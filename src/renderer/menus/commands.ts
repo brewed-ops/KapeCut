@@ -62,10 +62,10 @@ const LIST = [
       { id: 'next-scene', label: 'Next Scene' },
       { id: 'delete-scene', label: 'Delete Scene...', keys: ['Delete', 'Backspace'] },
       '-',
+      { id: 'part-lanes', label: 'Show Part Lanes' },
       { id: 'zoom-in', label: 'Zoom in on the Timeline', keys: ['+'], repeat: true },
       { id: 'zoom-out', label: 'Zoom out of the Timeline', keys: ['-'], repeat: true },
       { id: 'zoom-fit', label: 'Fit the Timeline' },
-      { id: 'part-lanes', label: 'Show Part Lanes' },
     ],
   },
   {
