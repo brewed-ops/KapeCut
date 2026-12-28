@@ -31,10 +31,10 @@ const draw = (t) => {
 window.renderAt = ${gated ? 'async (t) => { await window.gate; draw(t) }' : 'draw'}
 </script>`
 
-async function withFilm(files: Record<string, string>, run: (page: Page, dir: string) => Promise<void>) {
+async function withFilm(files: Record<string, string>, run: (page: Page, dir: string) => Promise<void>, size = { w: 192, h: 108 }) {
   const dir = mkdtempSync(join(tmpdir(), 'kapecut-replay-stage-'))
   for (const [name, html] of Object.entries(files)) writeFileSync(join(dir, name), html)
-  writeFileSync(join(dir, 'project.json'), JSON.stringify({ name: 'Replay', size: { w: 192, h: 108 }, fps: 30, scenes: Object.keys(files), audio: [] }))
+  writeFileSync(join(dir, 'project.json'), JSON.stringify({ name: 'Replay', size, fps: 30, scenes: Object.keys(files), audio: [] }))
   const { app, page } = await launch({ project: dir })
   try {
     await page.setViewportSize({ width: 1440, height: 900 })
@@ -183,6 +183,25 @@ test('the key waits for the pictures: the Stage says so, Escape leaves, and the 
     // The page behind is back at its own Frame, not the picture's: the red line has no length at 0 s
     await expect.poll(() => page.evaluate(() => [...(document.querySelector<HTMLIFrameElement>('#stage iframe.current')!.contentDocument!.querySelector('canvas')!).getContext('2d')!.getImageData(20, 106, 1, 1).data])).toEqual([16, 32, 64, 255])
   })
+})
+
+test('in the smallest window the Timeline says it is a replay, clear of the play buttons, for a tall film too', async () => {
+  const tall = scene({ parts: '' }).replace('width="192" height="108"', 'width="108" height="192"')
+  await withFilm({ 'one.html': tall }, async (page) => {
+    await page.setViewportSize({ width: 1000, height: 700 })
+    await start(page)
+    for (const [wait, step] of [[1, 'build'], [6.2, 'back']] as const) {
+      await pass(page, wait)
+      await expect(page.locator('#main')).toHaveAttribute('data-replay', step)
+      await expect(page.locator('#replay-state')).toBeVisible()
+      const [words, back] = await page.evaluate(() => {
+        const range = document.createRange()
+        range.selectNodeContents(document.querySelector('#replay-state')!)
+        return [range.getBoundingClientRect().right, document.querySelector('#back')!.getBoundingClientRect().left]
+      })
+      expect(words).toBeLessThan(back)
+    }
+  }, { w: 108, h: 192 })
 })
 
 test('a save makes new pictures', async () => {

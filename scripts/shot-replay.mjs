@@ -24,7 +24,7 @@ const g = document.getElementById('c').getContext('2d')
 window.TOTAL = ${total}
 window.PARTS = [
   { lane: 'light', label: '${bg}', from: 0, to: ${total}, color: '${bg}' },
-  { lane: 'type', label: '${word}', from: 0.1, to: ${total * 0.8}, ease: 'pop', box: { x: ${w * 0.1}, y: ${h * 0.35}, w: ${w * 0.7}, h: ${h * 0.2} } },
+  { lane: 'type', label: '${word}', from: 0.1, to: ${total * 0.8}, ease: 'pop', box: { x: ${w * 0.09}, y: ${h / 2 - w * 0.14}, w: ${w * 0.72}, h: ${w * 0.19} } },
   { lane: 'type', label: 'second line', from: ${total * 0.45}, to: ${total}, box: { x: ${w * 0.1}, y: ${h * 0.6}, w: ${w * 0.4}, h: ${h * 0.1} } },
   { lane: 'layout', label: 'keycap', from: 0.3, to: ${total - 0.1}, box: { x: ${w * 0.6}, y: ${h * 0.6}, w: ${w * 0.3}, h: ${h * 0.25} } },
   { lane: 'camera', label: 'push in', from: 0, to: ${total * 0.6}, ease: 'settle' },
@@ -104,13 +104,23 @@ async function shootFilm(shape, w, h) {
         await page.setViewportSize(look === 'small' ? { width: 1000, height: 700 } : { width: 1440, height: 900 })
         await page.evaluate((theme) => (document.documentElement.dataset.theme = theme), look === 'small' ? 'dark' : look)
         await page.waitForTimeout(300)
-        if (look !== 'small') {
-          await page.keyboard.press('Escape')
+        await page.keyboard.press('Escape')
+        await page.evaluate(() => { for (let i = 0; i < 300; i++) window.kapecutCrew.frame(1 / 60) }) // the last cursors go home
+        if (look === 'small') {
+          // One Scene slow to draw: the Stage says it is getting ready
+          await page.evaluate(() => {
+            const w = document.querySelectorAll('#stage iframe')[3].contentWindow
+            const draw = w.renderAt
+            w.renderAt = async (t) => (await new Promise((r) => setTimeout(r, 1500)), (w.renderAt = draw)(t))
+          })
           await page.keyboard.press('r')
-          await page.locator('#replay-stage .key').waitFor()
-          at = 0
-          await page.locator('#replay-stage .key').click()
-        }
+          await page.waitForTimeout(700)
+          await page.screenshot({ path: join(out, `${shape}-getting-ready.png`) })
+        } else await page.keyboard.press('r')
+        await page.locator('#replay-stage .key').waitFor()
+        await page.screenshot({ path: join(out, `${shape}-${look}-key.png`) })
+        at = 0
+        await page.locator('#replay-stage .key').click()
         for (const s of LOOKS) (await to(s), await page.screenshot({ path: join(out, `${shape}-${look}-${s.toFixed(2)}.png`) }))
       }
     } else if (clip) for (let i = 0; i <= END * 30; i++) (await to(i / 30), await page.screenshot({ path: join(frames, `${String(shots++).padStart(4, '0')}.jpg`), type: 'jpeg', quality: 90 }))

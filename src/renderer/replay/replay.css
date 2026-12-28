@@ -6,7 +6,7 @@
 #replay:focus-visible { outline: 1.5px solid var(--accent); outline-offset: 1px; }
 [data-replay] #replay { border-color: var(--accent); color: var(--accent); }
 @container timeline (width < 800px) {
-  #replay .label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  #replay .label, #replay-state .more { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 }
 #replay-state { color: var(--text); text-transform: uppercase; letter-spacing: var(--track-caps); font-size: 10px; line-height: var(--lead-label); }
 [data-replay] #replay-state::before { content: ''; display: inline-block; width: 7px; height: 7px; margin-right: 6px; border-radius: 50%; background: var(--accent); }
@@ -22,7 +22,7 @@ main:not([data-replay]) #replay-state, [data-replay] #play-state { display: none
 #replay-stage p { margin: 0; color: var(--replay-dim); font-size: 13px; line-height: var(--lead-dense); }
 #replay-stage .key { padding: 12px 20px 13px; border: 0; border-radius: 8px; background: var(--keycap); box-shadow: 0 5px 0 var(--keycap-edge); color: var(--on-crew); font: 600 15px/var(--lead-label) var(--mono); cursor: pointer; }
 #replay-stage .key:focus-visible { outline: 2px solid var(--accent); outline-offset: 7px; }
-#replay-stage .key.down { translate: 0 4px; background: var(--accent); box-shadow: 0 1px 0 var(--keycap-edge); }
+#replay-stage .key.down { translate: 0 4px; background: var(--accent); color: var(--bg); box-shadow: 0 1px 0 var(--keycap-edge); }
 #replay-stage .badge { position: absolute; top: 10px; right: 10px; display: flex; align-items: center; gap: 6px; padding: 4px 8px; border-radius: 4px; background: var(--zone-ring); color: var(--replay-text); font: 600 11px/var(--lead-label) var(--mono); white-space: nowrap; }
 #replay-stage .chips { position: absolute; top: 10px; left: 10px; display: flex; flex-direction: column; align-items: flex-start; gap: 4px; max-width: calc(100% - 20px); }
 #replay-stage .chips span { max-width: min(100%, 220px); padding: 4px 7px; border-radius: 4px; background: var(--zone-ring); color: var(--replay-dim); font: 10px/var(--lead-label) var(--mono); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
