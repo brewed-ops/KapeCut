@@ -127,6 +127,10 @@ _Avoid_: theme (that is KapeCut's own colours), preset, skin
 The copy of a Template, or of the look of a user's own reference, inside one Project, which the Agent follows for every Scene: its `style` folder. A Project has at most one.
 _Avoid_: theme, brand kit
 
+**Reference**:
+The user's own video or picture whose look they want, in the Project as hidden still pictures only (ADR 0011). The Agent writes a Style from them, with one sample Scene that the user says yes or no to in KapeCut. A Project has at most one.
+_Avoid_: inspiration, source video, moodboard
+
 **Templates tab**:
 The tab beside the Library with the same wall of Templates, the Project's Style marked with a check. Using another one changes the Style: the old one goes to the OS trash, after a question when its files were edited. The Scenes stay as they are until the Agent gets the Restyle prompt.
 _Avoid_: style picker, theme switcher
@@ -150,6 +154,9 @@ The text Scene > **Copy Parts prompt** copies, offered while some Scene has no P
 
 **Restyle prompt**:
 The text the Templates tab's **Restyle prompt** and Scene > **Copy Restyle prompt** copy, for a film with a Style: where the KapeCut instructions are, the Project folder, the Session file to check, the Style and the Scenes, and that the Agent redraws those Scenes and keeps the words, order, lengths, times, Parts, Notes and sound.
+
+**Reference prompt**:
+The text "Copy the prompt" copies once a Reference has its stills: where the KapeCut instructions are, the Project folder, the Session file to check, where the stills are, that only the look and motion are taken, and that the Agent stops after one sample Scene.
 
 **Setup prompt**:
 The text the Setup window's **Copy Prompt** copies, while an Agent is found: each missing tool with its row's install command for this OS, for the Agent to run, then a Re-check. Each row also has its own **Run** button, which opens a terminal with the command typed in for the user to watch.

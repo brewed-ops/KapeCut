@@ -8,6 +8,7 @@
 .own-entry.ready { border: 1.5px solid var(--accent); }
 .own-over { outline: 2px dashed var(--accent); outline-offset: -2px; }
 #pick-own { flex: none; margin: 14px 3px 0; }
+@media (max-height: 760px) { #pick-own { margin-top: 8px; } #pick-own .own-entry { padding: 6px 12px; } }
 .tpl-foot .own-entry { padding: 6px 8px; gap: 0 6px; font-size: 11px; line-height: var(--lead-dense); }
 .tpl-foot .own-entry svg { grid-row: 1; width: var(--control-icon); height: var(--control-icon); }
 .tpl-foot .own-entry span { display: none; }

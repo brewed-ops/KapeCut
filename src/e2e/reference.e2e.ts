@@ -88,7 +88,7 @@ test('on the style screen: a dropped video becomes stills, the prompt, a sample 
 
     // The Agent writes; the sample shows by itself and is no Scene of the film.
     writeDraft(dir)
-    await expect(entry).toContainText('Look at the sample')
+    await expect(entry).toContainText('See the sample')
     await entry.click()
     const frame = own(page).locator('#own-sample iframe')
     await expect(frame).toBeVisible()

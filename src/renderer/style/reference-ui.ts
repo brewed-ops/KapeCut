@@ -64,9 +64,9 @@ const SAY: Record<View, (r: Reference | null) => { title: string; text: string; 
 
 /** The entries say where things stand, so the user finds the sample again. */
 const ENTRY: Record<'empty' | 'stills' | 'sample', [string, string]> = {
-  empty: ['Use your own video or picture', 'Drop it here or click. Your Agent copies its look.'],
-  stills: ['Your own reference', 'Its stills are ready for your Agent'],
-  sample: ['Look at the sample', 'Your Agent made one Scene in your look'],
+  empty: ['Use your own look', 'Drop a video or picture, or click'],
+  stills: ['Your reference', 'Its stills wait for your Agent'],
+  sample: ['See the sample', 'Your Agent made one Scene in it'],
 }
 const stateOf = (r: Reference | null) => (r?.sample ? 'sample' : r ? 'stills' : 'empty')
 
@@ -74,7 +74,7 @@ function draw() {
   for (const { button } of entries) {
     const [name, about] = ENTRY[stateOf(now)]
     button.querySelector('b')!.textContent = name
-    button.querySelector('span')!.textContent = about
+    button.querySelector('span')!.textContent = button.title = about // the tab has room for the name only
     button.classList.toggle('ready', stateOf(now) === 'sample')
   }
   const say = SAY[view](now)
@@ -122,7 +122,7 @@ async function drawSample(again = false) {
   const me = ++plays
   box.replaceChildren()
   if (!sample?.scene || !sample.size) return
-  const scale = Math.min(1, 560 / sample.size.w, 400 / sample.size.h)
+  const scale = Math.min(1, 560 / sample.size.w, Math.max(160, Math.min(400, innerHeight - 290)) / sample.size.h) // its buttons stay in the smallest window
   const { w, h } = scaleSize(sample.size, scale)
   const frame = Object.assign(document.createElement('iframe'), { width: String(w), height: String(h), title: 'The sample Scene', tabIndex: -1 })
   try {
