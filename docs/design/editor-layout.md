@@ -91,6 +91,7 @@ Every area has its own folder in `src/renderer/` for its code and its styles, so
 | #80 Style screen (built) | `#pick`, in the place of `main` | `style/style-screen.ts`, `style/style-screen.css`; shots: `npm run shot:style` |
 | #70 Both grids, tabs | the direct children of `main`; `.tall` on `main` is the tall window | `panels/panels.css` (where each panel goes), `panels/tabs.ts`; shots: `npm run shot:sizes` |
 | #73 Parts, Motion | `#parts` (unhide it in the tall window only) and `#motion`, empty and hidden until then | their places are in `panels/panels.css` |
+| #88 Where it will be posted, safe zone | `#post-to` in the Stage's title row (just "Post to" when the row is under 520 px), `#zone-pop` under it, `#zone` over the picture and under the Note marks | `zone/zone-ui.ts`, `zone/zone.css`; the numbers: `skills/kapecut/safe-zones.mjs` |
 
 **How a panel joins the tabs.** It is a `.window` directly in `main` with an `id`, a `.titlebar` with a `.title`, and `data-tab="Name"`.
 That puts it in the small window's column, in page order. `data-place="log"` too makes it share the place of Notes in every

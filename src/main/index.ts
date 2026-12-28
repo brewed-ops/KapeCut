@@ -11,7 +11,7 @@ import { EDIT_ROLES, menuTemplate, type EditRole, type MenuModel } from './menu'
 import { addRecent, removeRecent } from './recent-projects'
 import { ownNotesWrite, writeNoteImage, writeNotes } from './notes-files'
 import { ownLanded, ownTemp, ownWrite } from './owned-writes'
-import { copyIn, deleteScene, listFiles, moveScene, readDrop, writeAudio } from './project-files'
+import { copyIn, deleteScene, listFiles, moveScene, readDrop, writeAudio, writePlatforms } from './project-files'
 import { writeSession } from './session-file'
 import { changeStyle, listTemplates, readStyle } from './templates'
 import { handleUpdates } from './updates'
@@ -138,13 +138,14 @@ async function checks() {
   return found
 }
 
-// No path from the page: notes.json, notes/note-<n>.png, project.json's audio and Scene lists in the open Project, and its file list.
+// No path from the page: notes.json, notes/note-<n>.png, project.json's audio, platforms and Scene lists in the open Project, and its file list.
 function handleProjectFiles() {
   const dir = () => projectDir ?? Promise.reject(new Error('No Project open'))
   handle('notes:write', async (_e, json: unknown) => writeNotes(await dir(), json))
   handle('notes:image', async (_e, n: unknown, png: unknown) => writeNoteImage(await dir(), n, png))
   handle('files:list', async () => listFiles(await dir()))
   handle('project:audio', async (_e, list: unknown) => writeAudio(await dir(), list))
+  handle('project:platforms', async (_e, list: unknown) => writePlatforms(await dir(), list))
   // Not while an Export writes its file. The page turns the trash off for the whole Export, from the click on.
   handle('project:delete-scene', async (_e, index: unknown, file: unknown) => {
     if (exporting()) throw new Error('Delete Scenes once the Export is done')

@@ -2,7 +2,7 @@ import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync,
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { copyIn, deleteScene, listFiles, moveScene, readDrop, writeAudio } from './project-files'
+import { copyIn, deleteScene, listFiles, moveScene, readDrop, writeAudio, writePlatforms } from './project-files'
 import { MAX_LISTED } from '../renderer/files/kind'
 import { ownLanded, ownWrite } from './owned-writes'
 
@@ -143,6 +143,24 @@ describe('writeAudio', () => {
     const dir = project()
     await Promise.all([1, 2, 3, 4].map((s) => writeAudio(dir, [{ file: 'a.wav', start: s, volume: 1 }])))
     expect(read(dir).audio[0].start).toBe(4)
+  })
+})
+
+describe('writePlatforms', () => {
+  it("writes only project.json's platforms, keeping every other key, and says to re-read a file that changed", async () => {
+    const dir = project()
+    expect(await writePlatforms(dir, ['youtube-shorts', 'tiktok'])).toBe(true)
+    expect(read(dir)).toEqual({ ...PROJECT, platforms: ['tiktok', 'youtube-shorts'] })
+    expect(ownWrite(join(dir, 'project.json'))).toBe(true)
+    expect(await writePlatforms(dir, [])).toBe(false)
+    expect(read(dir)).toEqual({ ...PROJECT, platforms: [] })
+  })
+
+  it('refuses a platform it does not know; the file is untouched', async () => {
+    const dir = project()
+    await expect(writePlatforms(dir, ['myspace'])).rejects.toThrow('"platforms" must be a list of')
+    await expect(writePlatforms(dir, undefined)).rejects.toThrow('"platforms" must be a list of')
+    expect(read(dir)).toEqual(PROJECT)
   })
 })
 

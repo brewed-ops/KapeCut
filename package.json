@@ -23,6 +23,8 @@
     "shot:readme": "electron-vite build && node scripts/readme-shot.mjs",
     "footage:demo": "electron-vite build && node scripts/demo-footage.mjs",
     "shot:style": "electron-vite build && node scripts/shot-style.mjs",
+    "template:check": "electron-vite build && node scripts/check-template.mjs",
+    "template:video": "node scripts/template-video.mjs",
     "template:clip": "electron-vite build && node scripts/template-clip.mjs",
     "smoke:packaged": "node scripts/smoke-packaged.mjs"
   },

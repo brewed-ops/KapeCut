@@ -35,6 +35,10 @@ one that only holds a place. The filters on the wall are the `kinds` of the card
 clip is what the Agent gets, not a picture of it (`npm run template:clip -- <folder>`). Examples load `../motion.js`:
 that path holds in the Template, in the Template opened as a Project, and in `style/` of a user's Project.
 
+**Ready means checked.** `npm run template:check -- <folder>` runs the reader below and the final check in every format the
+card claims, looks at the Parts, the fonts' licences and stray files, then makes the clip and the still. How to make a
+Template from a video: `docs/agents/template-from-video.md`. Both are for this repo, so neither is in the skill users get.
+
 **One reader**: `skills/kapecut/read-template.mjs`, given the parsed card and the files' sizes, touching no disk and
 importing nothing, so a checker runs the same rules with Node alone (as ADR 0009). Users add folders by hand, so nothing in
 one is trusted: text is one plain line and cut, one bad field makes the whole Template bad, links and hidden files are

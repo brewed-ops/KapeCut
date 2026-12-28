@@ -153,16 +153,23 @@
             <button id="pen" aria-label="Pencil Note" aria-pressed="false" aria-keyshortcuts="P" title="Pencil Note (P): draw on the Frame">
               <svg data-icon="pen"></svg><span class="label">Pencil</span>
             </button>
+            <button id="post-to" aria-haspopup="dialog" aria-expanded="false" aria-label="Where it will be posted" title="Where it will be posted, and that app's safe zone (S)" disabled><span id="post-to-now">Post to</span><span class="short">Post to</span></button>
           </span>
           <span class="eyebrow" id="scene-count"></span>
         </div>
-        <div id="stage-well"><div class="stage" id="stage"><div class="marks" id="marks"></div><div class="paused" id="export-paused" role="status" hidden><span class="eyebrow">Exporting</span><p>Preview is paused until it finishes</p></div></div></div>
+        <div id="stage-well"><div class="stage" id="stage"><div class="zone" id="zone" aria-hidden="true" hidden></div><div class="marks" id="marks"></div><div class="paused" id="export-paused" role="status" hidden><span class="eyebrow">Exporting</span><p>Preview is paused until it finishes</p></div></div></div>
         <!-- Until the Agent is connected (agent/status-ui.ts); from then on the Crew menu copies the prompt again. -->
         <div id="connect-bar" hidden>
           <button class="primary connect" id="connect" title="Copies a prompt for your Agent naming this Project"><svg data-icon="plug-disconnected"></svg>Connect your agent</button>
           <span class="model-warning" id="connect-warning">Results depend on the AI model you use</span>
         </div>
       </section>
+      <!-- Where it will be posted (#88): zone/zone-ui.ts, zone/zone.css -->
+      <div class="pop" id="zone-pop" role="dialog" aria-labelledby="zone-title" tabindex="-1" hidden>
+        <span class="eyebrow" id="zone-title">Where will you post it?</span>
+        <div id="zone-platforms"></div>
+        <p id="zone-why">Shades what each app covers. A guide only: the apps publish these numbers for ads, not for normal posts.</p>
+      </div>
       <form class="pop" id="note-pop" hidden>
         <span class="eyebrow" id="note-pop-title"></span>
         <textarea aria-label="Note text" required></textarea>

@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // The skill's final check: node check-scenes.mjs <project folder> [<stills folder>] [--at=<t>,<t>...]
 // Loads each Scene of project.json by itself in a headless Chrome or Edge, as KapeCut would, and prints PASS or FAIL
-// per Scene with its errors. Exits 1 when any Scene fails, 2 on a usage error, an unreadable Project or no browser.
+// per Scene with its errors, and a warning per type Part under what a chosen platform covers. Exits 1 when any Scene fails, 2 on a usage error, an unreadable Project or no browser.
 // With Playwright it also writes start, middle and end stills of each Scene to the stills folder (default: a new temp
 // folder), plus one at each --at Scene time. Without it, it prints how to install it and runs the still check
 // fallback, which catches less.
@@ -11,6 +11,7 @@ import { createRequire } from 'node:module'
 import { homedir, tmpdir } from 'node:os'
 import { delimiter, dirname, join, resolve } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
+import { covered, readPlatforms } from './safe-zones.mjs'
 
 const HERE = dirname(fileURLToPath(import.meta.url))
 const STAND_IN = join(HERE, 'kc-video-stand-in.js')
@@ -39,6 +40,20 @@ try {
 }
 const { size, fps, scenes } = project ?? {}
 if (!size || !fps || !Array.isArray(scenes) || !scenes.length) quit('project.json needs size, fps and scenes')
+// Where it will be posted (ADR 0012). None picked: nothing to warn about.
+let platforms = []
+try {
+  if (project.platforms !== undefined) platforms = readPlatforms(project.platforms)
+} catch (e) {
+  quit(e.message)
+}
+/** A warning per type Part that reaches into what a platform covers. Never a failure: the numbers are a guide. */
+const zoneWarnings = (parts) =>
+  parts.flatMap(({ lane, label, box }) => {
+    const by = lane === 'type' && box ? covered(box, platforms, size) : []
+    const names = by.map((p) => `${p.name} (${p.sides.join(', ')})`).join(' and ')
+    return by.length ? [`type Part "${label}" reaches into what ${names} cover${by.length > 1 ? '' : 's'}`] : []
+  })
 // KapeCut's rule (parseProject): every file project.json names stays inside the Project folder.
 const outside = (f) => typeof f !== 'string' || !f || f.startsWith('/') || f.includes('\\') || f.split('/').includes('..')
 
@@ -62,7 +77,7 @@ function findPlaywright() {
   }
 }
 
-async function checkScene(browser, url, out) {
+async function checkScene(browser, url, out, warnings) {
   const page = await browser.newPage()
   const errors = []
   // KapeCut's /kc-video.js is not there outside KapeCut: the stand-in draws the video, and the load error is expected.
@@ -87,15 +102,16 @@ async function checkScene(browser, url, out) {
       { ...size, limit: LIMIT },
     )
     // KapeCut skips a bad Part and plays the Scene; here it fails, so it gets fixed.
-    const { problems } = await page.evaluate(`(() => {
+    const { parts, problems } = await page.evaluate(`(() => {
       ${READ_PARTS}
       try {
         return readParts(window.PARTS, ${JSON.stringify({ total, size })})
       } catch {
-        return { problems: ['PARTS could not be read'] } // reading window.PARTS itself threw
+        return { parts: [], problems: ['PARTS could not be read'] } // reading window.PARTS itself threw
       }
     })()`)
     errors.push(...problems)
+    warnings.push(...zoneWarnings(parts))
     const end = Math.max(0, total - 1 / fps)
     for (const [name, t] of [['start', 0], ['middle', total / 2], ['end', end], ...at.map((t) => [`t${t}`, t])]) {
       const draw = ({ t, limit }) => {
@@ -161,7 +177,7 @@ if (pw) {
   if (!browser) quit('Playwright found no browser to launch: install Google Chrome, or run npx playwright install chromium')
   out = outArg ? resolve(outArg) : mkdtempSync(join(tmpdir(), 'kapecut-stills-'))
 } else {
-  console.log('Playwright is not installed, so this runs the still check fallback. It catches less: no console.error, Scene contract, PARTS, renderAt or hanging window.ready checks.')
+  console.log('Playwright is not installed, so this runs the still check fallback. It catches less: no console.error, Scene contract, PARTS, safe zone, renderAt or hanging window.ready checks.')
   console.log('For the full check: npm install playwright, in the Project folder or with -g, then run this again. It uses your Chrome or Edge.')
   exe = findBrowser()
   if (!exe) quit('No Chrome or Edge found for the still check: install Google Chrome or Microsoft Edge')
@@ -170,11 +186,13 @@ if (pw) {
 let failed = 0
 for (const [i, file] of scenes.entries()) {
   const path = join(dir, String(file))
+  const warnings = []
   // One Scene per page, a new page each time, so one Scene's globals never hide another's missing function.
-  const errors = outside(file) ? [`${file} must be a file inside the Project folder`] : !existsSync(path) ? [`${file} is missing`] : browser ? await checkScene(browser, pathToFileURL(path).href, join(out, `scene-${i + 1}`)) : stillCheck(exe, pathToFileURL(path).href)
+  const errors = outside(file) ? [`${file} must be a file inside the Project folder`] : !existsSync(path) ? [`${file} is missing`] : browser ? await checkScene(browser, pathToFileURL(path).href, join(out, `scene-${i + 1}`), warnings) : stillCheck(exe, pathToFileURL(path).href)
   if (errors.length) failed++
   console.log(`${errors.length ? 'FAIL' : 'PASS'} ${file}`)
   for (const e of errors) console.log(`  ${e}`)
+  for (const w of warnings) console.log(`  warning: ${w}`)
 }
 await browser?.close()
 // A listed Audio file that is missing stops the Export.
