@@ -2,7 +2,7 @@ import { constants } from 'node:fs'
 import { copyFile, lstat, mkdir, readdir, readFile, rm, stat } from 'node:fs/promises'
 import { basename, dirname, join, relative, sep } from 'node:path'
 import { cardName, readTemplate, type ListedTemplate, type Style, type Template } from '../renderer/style/template'
-import { markLanded, move, moveInto, ownLanded } from './owned-writes'
+import { forgetCopied, markCopied, move, moveInto } from './owned-writes'
 
 /** Where a Project keeps its Style (ADR 0011). */
 const STYLE = 'style'
@@ -95,7 +95,9 @@ export async function copyTemplate(root: string, id: unknown, project: string): 
   const tmp = await stage(root, id, project)
   try {
     await free() // made meanwhile
-    await moveInto(tmp, to)
+    markCopied(to) // first: the watcher may report its files before the move is known to be done
+    await moveInto(tmp, to).catch((e) => (forgetCopied(to, true), Promise.reject(e)))
+    forgetCopied(to)
   } catch (e) {
     await drop(tmp)
     throw e
@@ -152,18 +154,16 @@ export function changeStyle(root: string, id: unknown, project: string, trash: (
     const tmp = await stage(root, id, project)
     let old = join(project, `${STYLE}-old`)
     for (let i = 2; await there(old); i++) old = join(project, `${STYLE}-old-${i}`)
+    // Both are the app's own change, not the Agent's: before the moves, as the watcher may report them first.
+    for (const own of [to, old]) markCopied(own)
     try {
       await move(to, old)
       try {
         await move(tmp, to)
-        // Its leaving is the app's own change, not the Agent's (index.ts asks ownLanded). An event that never comes leaves no mark.
-        markLanded(old)
-        setTimeout(() => ownLanded(old), 10_000).unref()
         await trash(old).catch(async (e) => {
           if (await there(old)) throw e
         })
       } catch (e) {
-        ownLanded(old)
         const back = async () => {
           if (!(await there(tmp))) await move(to, tmp) // the new one was in already
           await move(old, to)
@@ -174,6 +174,8 @@ export function changeStyle(root: string, id: unknown, project: string, trash: (
     } catch (e) {
       await drop(tmp)
       throw e
+    } finally {
+      for (const own of [to, old]) forgetCopied(own)
     }
     return 'done' as const
   })

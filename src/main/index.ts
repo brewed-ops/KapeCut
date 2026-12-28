@@ -10,12 +10,12 @@ import { exporting, handleExport } from './export'
 import { EDIT_ROLES, menuTemplate, type EditRole, type MenuModel } from './menu'
 import { addRecent, removeRecent } from './recent-projects'
 import { ownNotesWrite, writeNoteImage, writeNotes } from './notes-files'
-import { ownLanded, ownTemp, ownWrite } from './owned-writes'
+import { ownCopy, ownLanded, ownTemp, ownWrite } from './owned-writes'
 import { copyIn, deleteScene, listFiles, moveScene, readDrop, writeAudio, writePlatforms } from './project-files'
 import { writeSession } from './session-file'
 import { changeStyle, listTemplates, readStyle } from './templates'
 import { handleUpdates } from './updates'
-import { blurs, ground, readSettings, withIdleMinutes, withTheme, writeSettings, type Settings } from './settings'
+import { blurs, ground, readSettings, withIdleMinutes, withLiveCursors, withTheme, writeSettings, type Settings } from './settings'
 import { runInstall } from './terminal'
 import { allPass, installSkill, mediaChecks, refreshPath, runChecks, skillState, withInstallDirs, type Checks } from './setup-checks'
 
@@ -69,7 +69,7 @@ function useProject(win: BrowserWindow, dir: string) {
     // The rest of the app's own writes: temp files, Note pictures, an Export's or a Style copy's scratch. Not Claude activity (ADR 0005).
     if (ownTemp(file) || /^notes\/note-\d+\.png$/.test(file) || /(^|\/)\.kapecut-(export|style)-/.test(file)) return
     // An Export's MP4 saved in the Project: Files lists it, but it is the app's own (own = true, not Claude activity).
-    if (!win.isDestroyed()) win.webContents.send('file-saved', file, ownLanded(join(watched, file)))
+    if (!win.isDestroyed()) win.webContents.send('file-saved', file, ownLanded(join(watched, file)), ownCopy(join(watched, file)))
   })
 }
 
@@ -239,6 +239,7 @@ app.whenReady().then(() => {
     paintGround()
     return theme
   })
+  handle('settings:live-cursors', async (_e, on: unknown) => !(await save(withLiveCursors(settings, on))).cursorsOff) // the Crew menu (#76)
   // The Guide opened by itself once (#27): never again.
   handle('settings:guide-seen', async () => (await save({ ...settings, guideSeen: true })).guideSeen)
   // Read in step by the preload, so the page has its theme before it first paints (#114).

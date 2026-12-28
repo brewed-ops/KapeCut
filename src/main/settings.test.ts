@@ -2,7 +2,7 @@ import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'n
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, expect, it } from 'vitest'
-import { BACKGROUND, blurs, CLEAR, ground, readSettings, withIdleMinutes, withTheme, writeSettings, type Settings } from './settings'
+import { BACKGROUND, blurs, CLEAR, ground, readSettings, withIdleMinutes, withLiveCursors, withTheme, writeSettings, type Settings } from './settings'
 
 it("the window's ground is --bg of each palette in tokens.css", () => {
   const tokens = readFileSync(new URL('../renderer/styles/tokens.css', import.meta.url), 'utf8')
@@ -82,6 +82,17 @@ it('keeps the Guide seen only as true; anything else is not seen yet', () => {
     writeFileSync(file, JSON.stringify({ version: 2, idleMinutes: 9, theme: 'dark', guideSeen }))
     expect(readSettings(file).guideSeen, String(guideSeen)).toBe(seen)
   }
+})
+
+it('keeps live cursors turned off, and says nothing while they are on', () => {
+  const file = join(folder(), 'settings.json')
+  const off = withLiveCursors(DEFAULTS, false)
+  for (const [saved, cursorsOff] of [[off, true], [withLiveCursors(off, true), undefined], [{ ...DEFAULTS, cursorsOff: 'yes' }, undefined]] as const) {
+    writeFileSync(file, JSON.stringify({ version: 2, ...saved }))
+    expect(readSettings(file)).toEqual({ ...DEFAULTS, cursorsOff })
+  }
+  expect(withLiveCursors(off, true)).toEqual(DEFAULTS)
+  for (const bad of [undefined, 1, 'false']) expect(() => withLiveCursors(DEFAULTS, bad)).toThrow()
 })
 
 it('writes the Settings whole, with no temp file left', async () => {

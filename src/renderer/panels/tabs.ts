@@ -10,6 +10,7 @@ const SMALL = matchMedia('(width < 1200px)') // the same width as in panels.css
 export function wireTabs() {
   const panels = [...$('main').querySelectorAll<HTMLElement>(':scope > [data-tab], .side > [data-tab]')]
   const front: HTMLElement[] = [] // the last one brought forward first
+  let preferred: HTMLElement | undefined
   // The Library's column (#83) is there in every window, so its two tabs never join the side panels'.
   const placeOf = (panel: HTMLElement) => (SMALL.matches && panel.dataset.place !== 'library' ? 'side' : (panel.dataset.place ?? panel.id))
   const rows = new Map(
@@ -24,7 +25,7 @@ export function wireTabs() {
   const draw = () => {
     for (const panel of panels) {
       const shared = panels.filter((p) => !p.hidden && placeOf(p) === placeOf(panel))
-      const first = front.find((p) => shared.includes(p)) ?? shared[0]
+      const first = front.find((p) => shared.includes(p)) ?? (SMALL.matches ? undefined : shared.find((p) => p === preferred)) ?? shared[0]
       const tabbed = shared.length > 1 && !panel.hidden
       panel.classList.toggle('tabbed', tabbed)
       panel.classList.toggle('behind', tabbed && panel !== first)
@@ -64,5 +65,7 @@ export function wireTabs() {
   return {
     /** Brings a panel to the front of its place, by its id. It takes no focus. */
     show: (id: string) => show($(id)),
+    /** Makes a panel the first of its own place until the user picks one there. In a small window the first in page order stays. */
+    prefer: (id: string) => ((preferred = $(id)), draw()),
   }
 }

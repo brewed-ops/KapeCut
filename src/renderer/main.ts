@@ -26,6 +26,7 @@ import { wireScenes } from './scenes/scenes-ui'
 import { wireTimeline } from './timeline/timeline-ui'
 import { wireCode } from './code/code-ui'
 import { wireCrew } from './crew/crew-ui'
+import { wireLive } from './crew/live-ui'
 import { wireStyleScreen } from './style/style-screen'
 import { wireTemplatesTab } from './style/templates-tab'
 import { wireTabs } from './panels/tabs'
@@ -136,7 +137,7 @@ function takeTime(dir: string): number {
 }
 
 /** paths: the Session file's and the shipped SKILL.md's, which the fix prompt names. */
-async function openProject(dir: string, opened: Project & { name: string }, paths: { session: string; skill: string }) {
+async function openProject(dir: string, opened: Project & { name: string }, paths: { session: string; skill: string }, live: ReturnType<typeof wireLive>) {
   let project = opened
   let projectError: string | undefined // project.json broke after opening; the last good Scene order keeps playing
   // shortcut: every Scene page stays loaded, so the next one is always preloaded; keep only current + next if long Projects use too much memory.
@@ -270,6 +271,7 @@ async function openProject(dir: string, opened: Project & { name: string }, path
   $('main').classList.toggle('tall', project.size.h > project.size.w) // the film's size picks the window (panels/panels.css)
   $('spec').textContent = `${project.size.w} x ${project.size.h}, ${project.fps} fps`
   const code = wireCode(projectUrl)
+  live.follow({ film: () => ({ scenes: project.scenes, audio: project.audio.map((a) => a.file) }), code: code.touched })
   $('note-tools').hidden = false
   $('timeline').hidden = false
   new ResizeObserver(() => slots.forEach((s) => fit(project.size, s.frame))).observe(well)
@@ -294,6 +296,7 @@ async function openProject(dir: string, opened: Project & { name: string }, path
     paused: () => viewerPaused,
     seek: (t) => (tr.pause(), tr.seek(t)),
     show: () => panels.show('notes'),
+    prefer: () => panels.prefer('notes'),
     changed: tl.layoutNotes,
     copyPrompt: (open) => copyPrompt(fixPrompt({ project: dir, ...paths, open })),
   })
@@ -459,7 +462,7 @@ async function openProject(dir: string, opened: Project & { name: string }, path
   }
   kapecut.onFileSaved((file, own) => {
     // Notes never change a Scene. Main sends notes.json only when someone else (Claude) wrote it.
-    if (file === 'notes.json') return void notes.reload()
+    if (file === 'notes.json') return void notes.reload().then((done) => live.saved(file, done))
     if (/^notes(\.json\.|\/note-\d+\.png)/.test(file)) return // the Notes' pictures, and temp files of a notes.json write
     if (PROJECT_TMP.test(file)) return // temp files of the app's own project.json write
     void files.refresh(file) // a file added, changed or deleted
@@ -895,6 +898,7 @@ state
       // A fix saved while the page read it sent its event before anyone listened: read once more, reopen if it changed.
       void readProject(current).then(() => location.reload(), () => {})
     })
+    const live = wireLive(opened, !(await settingsNow.catch(() => null))?.cursorsOff)
     if (current) {
       void wireAgentStatus(opened) // shows Connect once it knows which face it has
       projectState = project === SET_UP ? 'set-up' : project ? 'ready' : 'error'
@@ -905,7 +909,7 @@ state
     }
     if (project) $('main').classList.add('open') // the panels around the Stage
     if (project === SET_UP) return showSetUp(current!)
-    if (project) return openProject(current!, project, { session, skill }).catch((e) => showError(errorText(e), 'Project error'))
+    if (project) return openProject(current!, project, { session, skill }, live).catch((e) => showError(errorText(e), 'Project error'))
     if (project === null) {
       showError('Open a Project folder, or drop one on the window.', 'No Project')
       const open = Object.assign(document.createElement('button'), { className: 'primary', innerHTML: icon('folder-open') + 'Open folder' })

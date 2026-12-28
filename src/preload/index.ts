@@ -86,6 +86,7 @@ const bridge = {
     get: (): Promise<Settings> => ipcRenderer.invoke('settings:get'),
     setIdleMinutes: (n: number): Promise<number> => ipcRenderer.invoke('settings:idle-minutes', n),
     setTheme: async (t: Theme): Promise<Theme> => ((theme = await ipcRenderer.invoke('settings:theme', t)), paint(), theme),
+    setLiveCursors: (on: boolean): Promise<boolean> => ipcRenderer.invoke('settings:live-cursors', on),
     markGuideSeen: (): Promise<boolean> => ipcRenderer.invoke('settings:guide-seen'),
   },
   // Nothing takes a URL or a version: main acts on the status it holds (src/main/updates.ts).
@@ -101,7 +102,7 @@ const bridge = {
       void ipcRenderer.invoke('updates:status').then(cb)
     },
   },
-  onFileSaved: (cb: (file: string, own: boolean) => void) => void ipcRenderer.on('file-saved', (_e, file: string, own: boolean) => cb(file, own)),
+  onFileSaved: (cb: (file: string, own: boolean, copied: boolean) => void) => void ipcRenderer.on('file-saved', (_e, file: string, own: boolean, copied: boolean) => cb(file, own, copied)),
   notes: {
     write: (json: string): Promise<void> => ipcRenderer.invoke('notes:write', json),
     // null deletes the picture.

@@ -136,7 +136,7 @@ test('a Project connected before agent.json (claude.json) opens connected: start
   }
 })
 
-test('the pill cross-fades between not connected, active and idle, and its dot and label never move', async () => {
+test('the status cross-fades between not connected, active and idle, and its label never moves; a small window shows it as a dot', async () => {
   const root = mkdtempSync(join(tmpdir(), 'kapecut-e2e-'))
   try {
     const dir = join(root, 'Built')
@@ -148,23 +148,38 @@ test('the pill cross-fades between not connected, active and idle, and its dot a
     await expect(pill).toHaveAttribute('data-s', 'none')
     // The fonts load after the first paint and would widen the label under the test: wait for them.
     await page.evaluate(() => document.fonts.ready)
-    // Where the dot and the visible label sit, and how much of each state's look shows (0 to 1).
+    // Where the status and the visible label sit, and how much of each state's look shows (0 to 1).
     const read = () =>
       pill.evaluate((el) => {
         const box = (e: Element) => {
           const r = e.getBoundingClientRect()
           return [r.left, r.top, r.width, r.height].map(Math.round).join(',')
         }
-        const dot = el.querySelector('i')!
         const faces = Object.fromEntries([...el.querySelectorAll<HTMLElement>('[data-face]')].map((f) => [f.dataset.face, Number(getComputedStyle(f).opacity)]))
         // Every face in the one place: the labels sit on top of each other, not side by side or stacked in rows.
         const stacked = new Set([...el.querySelectorAll('[data-face]')].map(box))
-        return { at: [box(el), box(dot), ...stacked].join(' '), amber: Number(getComputedStyle(dot, '::after').opacity), faces }
+        return { at: [box(el), ...stacked].join(' '), faces }
       })
     const rest = await read()
-    expect(rest.faces).toEqual({ none: 1, active: 0, idle: 0 })
-    expect(rest.amber).toBe(0)
-    expect(rest.at.split(' ')).toHaveLength(3) // pill, dot, one box for all three faces
+    expect(rest.faces).toEqual({ none: 1, active: 0, idle: 0, working: 0 })
+    expect(rest.at.split(' ')).toHaveLength(2) // the status, one box for every face
+    // The dot of a small window, in the state's own colour
+    const dot = async (token: string) => {
+      await page.setViewportSize({ width: 1000, height: 600 })
+      const want = await page.evaluate((t) => {
+        const probe = document.body.appendChild(document.createElement('i'))
+        probe.style.color = `var(${t})`
+        const c = getComputedStyle(probe).color
+        probe.remove()
+        return c
+      }, token)
+      await expect(pill.locator('i')).toBeVisible()
+      await expect(pill.locator('i')).toHaveCSS('background-color', want)
+      await expect(pill.locator('.faces')).toBeHidden()
+      await page.setViewportSize({ width: 1440, height: 900 })
+      await expect(pill.locator('i')).toBeHidden()
+    }
+    await dot('--bad')
 
     // A long --dur-s (a value no rule hard-codes) holds the cross-fade still enough to see both faces at once.
     await page.evaluate(() => document.documentElement.style.setProperty('--dur-s', '4s'))
@@ -174,21 +189,21 @@ test('the pill cross-fades between not connected, active and idle, and its dot a
     const between = (v: number) => v > 0 && v < 1
     await expect.poll(async () => {
       const mid = await read()
-      return mid.at === rest.at && [mid.faces.none, mid.faces.active, mid.amber].every(between)
+      return mid.at === rest.at && [mid.faces.none, mid.faces.active].every(between)
     }).toBe(true)
     await page.evaluate(() => document.documentElement.style.removeProperty('--dur-s'))
-    await expect.poll(async () => (await read()).faces).toEqual({ none: 0, active: 1, idle: 0 })
-    expect((await read()).amber).toBe(1)
+    await expect.poll(async () => (await read()).faces).toEqual({ none: 0, active: 1, idle: 0, working: 0 })
     expect((await read()).at).toBe(rest.at)
+    await dot('--ok')
 
-    // Idle: the dot goes dim again, nothing moves.
+    // Idle: nothing moves.
     await page.clock.install()
     await page.keyboard.press('Shift') // activity, timed on the installed clock
     await page.clock.fastForward(16 * 60_000)
     await expect(pill).toHaveAttribute('data-s', 'idle')
-    await expect.poll(async () => (await read()).faces).toEqual({ none: 0, active: 0, idle: 1 })
-    expect((await read()).amber).toBe(0)
+    await expect.poll(async () => (await read()).faces).toEqual({ none: 0, active: 0, idle: 1, working: 0 })
     expect((await read()).at).toBe(rest.at)
+    await dot('--warn')
     await expect(pill).toHaveText('Agent idle') // one label for screen readers, not all three
     await app.close()
   } finally {

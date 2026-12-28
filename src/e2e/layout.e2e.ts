@@ -137,7 +137,7 @@ for (const [shape, w, h, connected] of [['9:16', 108, 192, false], ['9:16', 108,
       await expect.poll(() => page.evaluate(() => innerWidth <= 1000 && innerHeight <= 600)).toBe(true)
       await expect(page.locator('#agent-status')).toBeVisible() // the Agent check has reported
       await expect(page.locator('#connect')).toBeVisible({ visible: !connected })
-      const bars = (['header', '#files .titlebar', '.scenes .titlebar', '#view .titlebar', '#connect-bar', '#code .titlebar', '.notes .titlebar', '#notes-foot', '#timeline .titlebar']).filter((b) => !connected || b !== '#connect-bar')
+      const bars = (['header', '#files .titlebar', '.scenes .titlebar', '#view .titlebar', '#connect-bar', '#code .titlebar', '#crew-log .titlebar', '.notes .titlebar', '#notes-foot', '#timeline .titlebar']).filter((b) => !connected || b !== '#connect-bar')
       await expect(async () => {
         const bad = await page.evaluate((bars) => {
           const found: string[] = []
@@ -305,6 +305,7 @@ test('no Project open: the window is the first step alone, and Open folder opens
     }, dir)
     await page.getByRole('button', { name: 'Open folder' }).click()
     await expect(page.locator('#export')).toBeEnabled({ timeout: 15_000 })
+    await page.getByRole('tab', { name: 'Notes' }).click() // beside the Crew log
     for (const panel of ['.side', '.notes', '#timeline']) await expect(page.locator(panel), panel).toBeVisible()
   } finally {
     await app.close()

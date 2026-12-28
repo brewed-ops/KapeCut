@@ -2,6 +2,7 @@ import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSyn
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect, test } from 'vitest'
+import { ownCopy } from './owned-writes'
 import { changeStyle, copyTemplate, listTemplates, readStyle } from './templates'
 
 const temp = (name: string) => mkdtempSync(join(tmpdir(), `kapecut-${name}-`))
@@ -108,6 +109,17 @@ test('a Style is its guide: one without a good card has no name', async () => {
   expect(await readStyle(project)).toEqual({ name: 'My look' }) // the rest of the card does not matter here
 })
 
+test('the Style copied in is the app\'s own, file by file (#76); a folder of the user\'s by that name is not', async () => {
+  const [root, project, mine] = [temp('templates'), temp('project'), temp('project')]
+  template(root, 'paper')
+  await copyTemplate(root, 'paper', project)
+  for (const f of ['style', 'style/style.md', 'style/examples/scene-1.html']) expect(ownCopy(join(project, f)), f).toBe(true)
+  expect(ownCopy(join(project, 'style-2.md'))).toBe(false)
+  mkdirSync(join(mine, 'style'))
+  await expect(copyTemplate(root, 'paper', mine)).rejects.toThrow()
+  expect(ownCopy(join(mine, 'style/style.md'))).toBe(false)
+})
+
 /** Two Templates, a Project with the first as its Style, and a trash that keeps what it is given by its name. */
 async function styled() {
   const [root, project, bin] = [temp('templates'), temp('project'), temp('bin')]
@@ -128,6 +140,7 @@ test('changing an untouched Style puts the new one in whole and the old one in t
   expect(readdirSync(project)).toEqual(['style'])
   expect(readdirSync(bin)).toEqual(['style-old']) // so Put Back never lands on the new one
   expect(readFileSync(join(bin, 'style-old', 'style.md'), 'utf8')).toBe('paper style.md')
+  for (const f of ['style/style.md', 'style-old']) expect(ownCopy(join(project, f)), f).toBe(true) // not the Agent's work (#76)
 })
 
 test('a Project without a Style gets one the same way; a style folder that is no Style is never trashed', async () => {
