@@ -136,6 +136,7 @@ test('an Audio lane dragged past the start rubber-bands with no transition, then
     await page.mouse.up()
     await expect(page.locator('#lanes .lane')).not.toHaveAttribute('aria-valuenow', '0') // laid out anew at its new start
     await expect.poll(async () => await laneX(page)).toBeGreaterThan(row.x + 20)
+    await expect.poll(() => page.locator('#lanes .lane').evaluate((el) => el.getAnimations().length)).toBe(0) // at rest: a press aimed at a block still springing misses it
     await setToken(page, '--dur-m', '3s')
     const from = await box(page, '#lanes .lane')
     await page.mouse.move(from.x + 60, from.y + from.height / 2)
