@@ -267,7 +267,13 @@ async function openProject(dir: string, opened: Project & { name: string }, path
   $('main').classList.toggle('tall', project.size.h > project.size.w) // the film's size picks the window (panels/panels.css)
   $('spec').textContent = `${project.size.w} x ${project.size.h}, ${project.fps} fps`
   const code = wireCode(projectUrl)
-  live.follow({ film: () => ({ scenes: project.scenes, audio: project.audio.map((a) => a.file) }), code: code.touched })
+  live.follow({
+    film: () => ({ scenes: project.scenes, audio: project.audio.map((a) => a.file) }),
+    code: code.touched,
+    rows: () => layout.rows(),
+    parts: () => film,
+    stage: () => ({ scene: shown?.file, size: project.size }),
+  })
   $('note-tools').hidden = false
   $('timeline').hidden = false
   new ResizeObserver(() => slots.forEach((s) => fit(project.size, s.frame))).observe(well)

@@ -16,8 +16,8 @@ export const projectUrl = (file: string) => `/project/${file.split('/').map(enco
 export const scaleSize = (size: Size, k: number): Size => ({ w: 2 * Math.round((size.w * k) / 2), h: 2 * Math.round((size.h * k) / 2) })
 
 const even = (n: unknown) => Number.isInteger(n) && (n as number) > 0 && (n as number) % 2 === 0
-// A path that could leave the Project folder; every file project.json names is served from inside it.
-const outside = (f: string) => f.startsWith('/') || f.includes('\\') || f.split('/').includes('..')
+/** A path that could leave the Project folder; every file project.json names is served from inside it. */
+export const outside = (f: string) => f.startsWith('/') || f.includes('\\') || f.split('/').includes('..')
 const isNumber = (n: unknown): n is number => typeof n === 'number' && Number.isFinite(n)
 
 /** Validates a parsed project.json. Throws with a message fit to show the user. */

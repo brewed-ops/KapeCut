@@ -3,23 +3,34 @@ import { kapecut } from '../bridge'
 import { $, errorText } from '../dom'
 import { MAX_LISTED } from '../files/kind'
 import { menusChanged, provide } from '../menus/commands'
+import type { FilmPart } from '../viewer/parts'
+import type { Size } from '../viewer/project'
+import { lineStep } from './activity'
 import { crew } from './crew-ui'
-import { clamp, MEMBERS, type CursorId, type Member, type Point } from './motion'
-import { gather, savedStep, type Film, type Step, type Target } from './steps'
+import { clamp, MEMBERS, type CursorId, type Goal, type Point } from './motion'
+import { gather, inSight, meet, nextBeat, partOf, quiet, savedStep, type Film, type Past, type Step, type Target } from './steps'
 
 const SOON = 120 // ms a save waits for the ones that come with it
 const BEAT = 900 // ms between two moves, so a run of saves is a few flights, not a swarm
 const QUIET = 10_000 // ms without a step, then a cursor goes home
 const MAX_LINES = 200
 const NEAR = 14 // px from its place, drift included: it has arrived
+const TAG = 74 // px a name tag takes beside its arrow, so on the last clips it stays off the panel next door
+const HOLD = 1600 // ms a cursor works the end of a clip it has come to, then it rests there
 
-type Line = { member: Member; did: string; time: string }
+/** A Step in the log. time: '' for one from before the Project opened, which nobody saw happen. */
+type Line = Past & { time: string }
 type Rect = Pick<DOMRect, 'left' | 'top' | 'right' | 'bottom'>
 type Follow = {
   /** The files the film names now. */
   film(): Film
   /** Where the last save changed a Scene's code, undefined while the Code panel shows another file. */
   code(scene: string): DOMRect | undefined
+  /** Each Scene in Project time, and the film's Parts, as the Timeline shows them. */
+  rows(): { file: string; start: number; end: number }[]
+  parts(): FilmPart[]
+  /** The Scene on the Stage, and its Design size. */
+  stage(): { scene?: string; size: Size }
 }
 
 /** The middle of what shows of a thing in the box it scrolls in; the box's nearest edge once it is scrolled away. */
@@ -45,15 +56,49 @@ const tabOf = (panel: string) => {
 const tile = (file: string) => inList('file-list', file) ?? inList('scene-list', file)
 
 /**
- * The Crew, live (#76): each file the Agent saves sends a cursor to it and adds a line to the Crew log. steps.ts says who
- * goes where, crew-ui.ts flies them. opened: which open of the Project this is, so the log outlives the page's own
- * reloads. cursors: whether they fly at all; the log and the header work either way.
+ * The Crew, live: each file the Agent saves (#76) and each line it adds to the activity log (#77) sends a cursor out and
+ * adds a line to the Crew log. activity.ts reads the lines, steps.ts says who goes where, crew-ui.ts flies them.
+ * opened: which open of the Project this is, so the log outlives the page's own reloads. cursors: whether they fly at
+ * all; the log and the header work either way.
  */
 export function wireLive(opened: number, cursors: boolean) {
-  let follow: Follow = { film: () => ({ scenes: [], audio: [] }), code: () => undefined }
+  let follow: Follow = { film: () => ({ scenes: [], audio: [] }), code: () => undefined, rows: () => [], parts: () => [], stage: () => ({ size: { w: 1, h: 1 } }) }
+
+  /** The end of a Part's clip, as far as it shows. Before the Scene has the Part, and with the Lanes hidden: its moment there. */
+  const clipEnd = (t: Extract<Target, { on: 'part' }>): Goal | undefined => {
+    const part = partOf(follow.parts(), t)
+    const lane = $('part-lanes').querySelector(`:scope > [data-lane="${t.lane}"]`)
+    if (part && lane) {
+      const row = follow.parts().filter((p) => p.lane === t.lane) // the clips' own order, the later ones on top
+      const n = row.indexOf(part)
+      const over = row.slice(n + 1).filter((p) => p.scene === part.scene).length
+      const [clip, ...others] = [...lane.querySelectorAll(':scope > button')].slice(n, n + 1 + over).map((el) => el.getBoundingClientRect())
+      if (clip) {
+        const { left, right } = inSight(clip, others)
+        const x = Math.max((left + right) / 2, Math.min(right - 6, $('tl-scroll').getBoundingClientRect().right - TAG))
+        return middle({ left: x, right: x, top: clip.top, bottom: clip.bottom }, $('tl-scroll'))
+      }
+    }
+    const rows = follow.rows()
+    const i = rows.findIndex((r) => r.file === t.scene)
+    const strip = $('strips').children[i]?.getBoundingClientRect()
+    if (!strip) return tile(t.scene) // not in the film yet
+    const at = part?.from ?? t.at
+    const x = strip.left + strip.width * (at === undefined ? 0.5 : clamp(at / (rows[i].end - rows[i].start || 1)))
+    const { top, bottom } = lane?.getBoundingClientRect() ?? strip
+    const place = middle({ left: x, right: x, top, bottom }, $('tl-scroll'))
+    return place && { ...place, clip: part ? undefined : null } // nothing to hold yet: it floats there
+  }
 
   // Asked on every Frame: the Timeline and the lists are drawn anew while a save loads, and scroll.
-  const where = (t: Target): Point | undefined => {
+  // undefined: not there just now. null: no place for it at all, so the cursor stays home.
+  const where = (t: Target): Goal | null | undefined => {
+    if (t.on === 'part') return clipEnd(t)
+    if (t.on === 'box') {
+      const [{ scene, size }, stage] = [follow.stage(), $('stage').getBoundingClientRect()]
+      const box = scene === t.scene ? partOf(follow.parts(), t)?.box : undefined
+      return box && stage.width ? { x: stage.left + ((box.x + box.w * 0.94) / size.w) * stage.width, y: stage.top + ((box.y + box.h * 0.8) / size.h) * stage.height } : null
+    }
     if (t.on === 'strip') {
       const strips = [...$('strips').children]
       const name = (el: Element) => el.firstElementChild?.textContent ?? ''
@@ -72,16 +117,18 @@ export function wireLive(opened: number, cursors: boolean) {
     return tile(t.file)
   }
   const fly = (id: CursorId, target: Target) => {
-    let last: Point | undefined // kept while the thing is being drawn anew
-    let landed = false
+    let last: Goal | null = null // kept while the thing is being drawn anew
+    let landed = 0
     crew.send(id, () => {
-      last = where(target) ?? last
+      const now = where(target)
+      if (now !== undefined) last = now
       const at = crew.at(id)
-      if (!landed && last && at && Math.hypot(at.x - last.x, at.y - last.y) < NEAR) {
-        landed = true
+      if (!landed && last && last.clip !== null && at && Math.hypot(at.x - last.x, at.y - last.y) < NEAR) {
+        landed = performance.now()
         crew.tap(id)
       }
-      return last ?? null
+      // At a clip it takes hold and pulls at its end for a moment, as in a Replay build, then it lets go
+      return last && target.on === 'part' && last.clip === undefined && landed && performance.now() - landed < HOLD ? { ...last, clip: 'end' } : last
     })
   }
 
@@ -135,26 +182,37 @@ export function wireLive(opened: number, cursors: boolean) {
     $('crew-empty').hidden = lines.length > 0
     toEnd()
   }
-  const lineOf = ({ member, did }: Step): Line => ({ member, did, time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }) })
+  /** Takes a line out of the log again: a save the Agent's own line tells now. */
+  const forget = (step: Past) => {
+    const i = lines.indexOf(step as Line)
+    if (i < 0) return
+    lines.splice(i, 1)
+    list.children[i].remove()
+  }
+  const lineOf = (step: Past): Line => ({ ...step, time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }) })
 
-  let pending: Step[] = []
+  let read: Promise<unknown> = Promise.resolve() // one read of the activity log at a time
+  let pending: Past[] = []
   let done: number[] = [] // the Notes marked done by the saves waiting
   let timer: ReturnType<typeof setTimeout> | undefined
   let working: ReturnType<typeof setTimeout> | undefined
   let moved = -Infinity
   const act = async () => {
-    const steps = pending
+    const known = new Set(pending) // what comes while it waits is not in that list yet
     // An Agent's temp file is gone by now, a deleted file too: neither was a save.
     const listed = await kapecut.files.list().catch(() => [])
     const there = new Set(listed)
     const cut = !listed.length || listed.length > MAX_LISTED // unread or cut short: every file counts as there
-    pending = pending.slice(steps.length)
-    done = []
-    const now = gather(steps.filter((s) => cut || there.has(s.file) || s.file === 'project.json' || s.file === 'notes.json'))
+    await read // the lines from before this open come first
+    const steps = nextBeat(pending.filter((s) => known.has(s)))
+    pending = pending.filter((s) => !steps.includes(s))
+    if (!pending.some((s) => s.file === 'notes.json')) done = []
+    const now = gather(steps.filter((s) => s.line || cut || there.has(s.file) || s.file === 'project.json' || s.file === 'notes.json'))
     timer = undefined
+    const some = now.lines.length > 0 || Object.keys(now.moves).length > 0
+    if (some) moved = performance.now()
     if (pending.length) schedule()
-    if (!now.lines.length) return
-    moved = performance.now()
+    if (!some) return
     log(now.lines.map(lineOf))
     showWorking(true)
     clearTimeout(working)
@@ -169,7 +227,10 @@ export function wireLive(opened: number, cursors: boolean) {
   const schedule = () => (timer ??= setTimeout(() => void act(), Math.max(SOON, moved + BEAT - performance.now())))
   /** One thing the Agent did, from any source. */
   const take = (step: Step) => {
-    pending.push(step)
+    const { step: now, told } = meet({ ...step, at: Date.now() }, [...lines, ...pending])
+    pending = pending.map((s) => (told.includes(s) ? quiet(s, [now]) : s))
+    told.forEach(forget)
+    pending.push(now)
     schedule()
   }
   const saved = (file: string, marked: number[] = []) => {
@@ -181,14 +242,33 @@ export function wireLive(opened: number, cursors: boolean) {
   kapecut.onFileSaved((file, own, copied) => void (own || copied || file === 'notes.json' || saved(file)))
 
   // The page reloads by itself (Set-up state turning into the editor, a new film size): the log comes back, nothing flies.
+  // So does the place in the activity log it was read to, so no line comes twice.
   const key = `crew-log:${opened}`
-  addEventListener('pagehide', () => sessionStorage.setItem(key, JSON.stringify([...lines, ...gather(pending).lines.map(lineOf)])))
+  let next: number | null = null
+  addEventListener('pagehide', () => {
+    const kept = [...lines, ...gather(pending).lines.map(lineOf)].map(({ moves: _, ...line }) => line)
+    sessionStorage.setItem(key, JSON.stringify({ lines: kept, next }))
+  })
   try {
-    const old: unknown = JSON.parse(sessionStorage.getItem(key) ?? '[]')
-    if (Array.isArray(old)) log(old.filter((l) => MEMBERS.includes(l?.member) && [l.did, l.time].every((s) => typeof s === 'string')))
+    const old = JSON.parse(sessionStorage.getItem(key) ?? '{}')
+    if (Array.isArray(old.lines)) log(old.lines.filter((l: Line) => MEMBERS.includes(l?.member) && [l.did, l.time, l.file].every((s) => typeof s === 'string') && typeof l.at === 'number').map((l: Line) => ({ ...l, moves: {} })))
+    if (Number.isSafeInteger(old.next) && old.next >= 0) next = old.next
   } catch {
     // a Scene shares this storage and may have written anything there
   }
+
+  // The lines there before the Project opened fill the log and move nothing; only what is added after them is work.
+  const readOn = async () => {
+    const first = next === null
+    const got = await kapecut.activity.read(next)
+    next = got.next
+    const steps = got.lines.slice(-MAX_LINES).flatMap((l) => lineStep(l) ?? [])
+    if (first) log(steps.map((s) => ({ ...s, at: 0, time: '' })))
+    else steps.forEach(take)
+  }
+  const readMore = () => (read = read.then(readOn).catch((e) => console.warn('[kapecut] The activity log could not be read:', e)))
+  kapecut.activity.onAdded(() => void readMore())
+  void readMore()
 
   return {
     /** The editor is up: its film, and its Code panel. */

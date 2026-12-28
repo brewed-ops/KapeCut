@@ -14,6 +14,9 @@ export const PART_LANES: readonly PartLane[] = rules.PART_LANES
 /** A Scene's window.PARTS, untrusted, to its good Parts in the list's order, and a line for each bad one. Never throws. */
 export const readParts: (list: unknown, scene: { total: number; size: Size }) => { parts: Part[]; problems: string[] } = rules.readParts
 
+/** Anyone's text as a label shows it: one short line of plain text, '' for anything else. */
+export const oneLine: (text: unknown) => string = rules.oneLine
+
 /**
  * A Part placed in the film. from, to: Scene time, as the Scene gave them. start, end: the same in Project time. It is
  * on at whole-video Frame f while firstFrame <= f < endFrame: one Frame or more, all of them its own Scene's.

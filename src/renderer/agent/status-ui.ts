@@ -16,10 +16,14 @@ let connected = false
 /** True once the Agent's handshake is in the open Project. */
 export const isConnected = () => connected
 let redraw = () => {} // the status's own redraw, once it is wired
+let active = () => {} // and what counts as activity
 
 /** "Agent working" in place of the status, while the Crew shows what the Agent saves (#76). The live text keeps the status: the
  * Crew log reads out the work. */
-export const showWorking = (on: boolean) => void $('agent-status').toggleAttribute('data-working', on)
+export const showWorking = (on: boolean) => {
+  if (on) active() // a line in the activity log is no saved file, but it is work
+  $('agent-status').toggleAttribute('data-working', on)
+}
 
 /** Sets the idle time (Settings), before or after the status is wired; then it follows at once. */
 export function setIdleMinutes(minutes: number) {
@@ -81,6 +85,7 @@ export async function wireAgentStatus(opened: number) {
   await check()
   setInterval(show, 60_000) // also catches a timer the OS held back while asleep
   redraw = show
+  active = activity
   show()
   box.hidden = false // only now: never a flash of the wrong state before the check
 }

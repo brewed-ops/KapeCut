@@ -2,10 +2,11 @@
 // the watcher and the page are the app's own; only the Crew's clock is held, so each picture is a known moment.
 // Usage: node scripts/shot-live.mjs [outDir]   (default: test-results/live). Build first. The film is made in a temp folder.
 // Writes: idle.png, scene-{0.15,0.35,0.60,2.00}.png (a Scene saved: scenes and code), sound.png, library.png, note.png
-// (a Note marked done), burst.png (14 saves at once), home-*.png (after the quiet spell), log-{light,coffee,glass}.png and
+// (a Note marked done), burst.png (14 saves at once), lines-{0.4,1.0,3.0}.png (the Agent's own lines, #77: two Parts that are
+// there, and one still to come, which its cursor waits for), home-*.png (after the quiet spell), log-{light,coffee,glass}.png and
 // small.png (1000 x 600).
 import { _electron as electron } from '@playwright/test'
-import { copyFileSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { appendFileSync, copyFileSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import readyEnv from './ready-env.mjs'
@@ -96,6 +97,13 @@ try {
   await logged(19)
   await pass(2)
   await shoot('burst')
+  const say = (agent, label, scene, at) => JSON.stringify({ agent, action: 'placed', scene, lane: agent, label, at }) + '\n'
+  appendFileSync(join(dir, '.kapecut/activity.jsonl'), say('type', 'ship', 'scene-4.html', 0.2) + say('camera', 'push in', 'scene-4.html', 0) + say('layout', 'stamp', 'scene-4.html', 0.8))
+  await logged(22)
+  for (const [t, step] of [[0.4, 0.4], [1, 0.6], [3, 2]]) {
+    await pass(step)
+    await shoot(`lines-${t.toFixed(1)}`)
+  }
   for (const name of ['light', 'coffee', 'glass', 'dark']) {
     await page.locator(`input[name="theme"][value="${name}"]`).evaluate((el) => el.click())
     await page.waitForTimeout(300)
