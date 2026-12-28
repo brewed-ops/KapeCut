@@ -67,5 +67,14 @@ export function wireTabs() {
     show: (id: string) => show($(id)),
     /** Makes a panel the first of its own place until the user picks one there. In a small window the first in page order stays. */
     prefer: (id: string) => ((preferred = $(id)), draw()),
+    /** Remembers which panels are in front; what it returns puts them back. */
+    keep() {
+      const [was, first] = [[...front], preferred]
+      return () => {
+        front.splice(0, front.length, ...was)
+        preferred = first
+        draw()
+      }
+    },
   }
 }
