@@ -92,7 +92,7 @@ export const undoNames = (dir: string): UndoNames => listOf(dir)?.names() ?? {}
 export const addFixed = (dir: string, name: string, why: string) => listOf(dir)?.addFixed(name, why)
 
 /** What the page may change in project.json through saveEdit. A new kind of edit adds its key here. */
-const EDITABLE = ['audio', 'platforms', 'scenes'] as const
+const EDITABLE = ['audio', 'platforms', 'markers', 'scenes'] as const
 type Editable = (typeof EDITABLE)[number]
 
 /**

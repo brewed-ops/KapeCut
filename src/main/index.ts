@@ -18,7 +18,7 @@ import { handleReference } from './reference-ipc'
 import { writeSession } from './session-file'
 import { handleTemplates, serveTemplates } from './template-bridge'
 import { handleUpdates } from './updates'
-import { blurs, ground, readSettings, withIdleMinutes, withLiveCursors, withTheme, writeSettings, type Settings } from './settings'
+import { blurs, ground, readSettings, withIdleMinutes, withLiveCursors, withSnapping, withTheme, writeSettings, type Settings } from './settings'
 import { runInstall } from './terminal'
 import { allPass, installSkill, mediaChecks, refreshPath, runChecks, skillState, withInstallDirs, type Checks } from './setup-checks'
 
@@ -145,7 +145,7 @@ async function checks() {
   return found
 }
 
-// No path from the page: notes.json, notes/note-<n>.png, project.json's audio, platforms and Scene lists (and their undo) in the open Project, and its file list.
+// No path from the page: notes.json, notes/note-<n>.png, project.json's audio, platforms, markers and Scene lists (and their undo) in the open Project, and its file list.
 function handleProjectFiles() {
   const dir = () => projectDir ?? Promise.reject(new Error('No Project open'))
   handle('notes:write', async (_e, json: unknown) => writeNotes(await dir(), json))
@@ -250,6 +250,7 @@ app.whenReady().then(() => {
     return theme
   })
   handle('settings:live-cursors', async (_e, on: unknown) => !(await save(withLiveCursors(settings, on))).cursorsOff) // the Crew menu (#76)
+  handle('settings:snapping', async (_e, on: unknown) => !(await save(withSnapping(settings, on))).snappingOff) // the Timeline's Snap button (#95)
   // The Guide opened by itself once (#27): never again.
   handle('settings:guide-seen', async () => (await save({ ...settings, guideSeen: true })).guideSeen)
   // Read in step by the preload, so the page has its theme before it first paints (#114).

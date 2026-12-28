@@ -372,7 +372,10 @@ async function openProject(dir: string, opened: Project & { name: string }, path
     say: (text) => files.say(text),
     reveal: (i) => tl.reveal(i),
   })
-  const tl = wireTimeline(project.fps, tr, { list: () => project.audio, edit: (name, audio, hold) => void saveEdit(name, { audio }, hold) }, select)
+  const tl = wireTimeline(project.fps, tr, { list: () => project.audio, edit: (name, audio, hold) => void saveEdit(name, { audio }, hold) }, {
+    list: () => project.markers ?? [],
+    edit: (name, markers, hold) => void saveEdit(name, { markers }, hold),
+  }, select)
   // A Note finds its Frame by Scene + Scene time, so it stays put when Claude re-orders the Scenes; a span by its start.
   const notes = wireNotes({
     size: project.size,
@@ -566,6 +569,7 @@ async function openProject(dir: string, opened: Project & { name: string }, path
   const saved = new Set<string>()
   const applySaves = async () => {
     const changed = [...saved]
+    const order = JSON.stringify(project.scenes)
     saved.clear()
     if (changed.includes('project.json')) {
       try {
@@ -575,7 +579,7 @@ async function openProject(dir: string, opened: Project & { name: string }, path
         // shortcut: a new Design size or fps reopens the page; rebuild in place if that turns out common.
         if (next.size.w !== project.size.w || next.size.h !== project.size.h || next.fps !== project.fps) return keepTime(dir, tr.time), location.reload()
         const busy = writing || writes || made !== edits
-        project = busy ? { ...next, audio: project.audio, platforms: project.platforms, scenes: project.scenes } : next
+        project = busy ? { ...next, audio: project.audio, platforms: project.platforms, markers: project.markers, scenes: project.scenes } : next
         if (busy && writes) behind = true
         else if (busy) queueSave('project.json')
         projectError = undefined
@@ -603,7 +607,10 @@ async function openProject(dir: string, opened: Project & { name: string }, path
     // A saved file no Scene is named after (a script, an image) may be used by any Scene. Dotfiles and .git
     // (editor swap files, git) are not. Folders never arrive: watchProject drops them.
     const shared = others.some((f) => !slots.has(f) && !isAudio(f) && !/(^|\/)\./.test(f))
+    // Nothing new to open: a film that plays goes on (a marker put in while it plays has project.json read again).
+    const goesOn = tr.playing && !shared && !fresh.length && !others.some((f) => slots.has(f)) && JSON.stringify(project.scenes) === order
     await reload(shared ? [...slots.values()] : [...new Set([...fresh, ...others.filter((f) => slots.has(f)).map((f) => slots.get(f)!)])])
+    if (goesOn && !viewerPaused) tr.play()
   }
   const queueSave = (file: string) => {
     if (encoding && !encoding.savesWaiting) showProgress(Object.assign(encoding, { savesWaiting: true }))

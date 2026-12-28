@@ -34,7 +34,10 @@ test('each item shows its key as this OS writes it; only keys with Ctrl or Cmd b
 test('a key press finds its command: letters by key, the rest by place on the keyboard, Ctrl or Cmd by OS', () => {
   const id = (e: KeyboardEvent, mac = false) => c.commandFor(e, mac)
   expect(id(press('n', 'KeyN'))).toBe('note')
-  expect(id(press('N', 'KeyN', { shiftKey: true }))).toBe('note')
+  expect(id(press('P', 'KeyP', { shiftKey: true }))).toBe('pen') // Shift counts only where a command names it
+  expect(id(press('N', 'KeyN', { shiftKey: true }))).toBe('snapping')
+  expect(id(press('M', 'KeyM', { shiftKey: true }))).toBe('marker')
+  expect(id(press('m', 'KeyM'))).toBe('mute')
   expect(id(press(' ', 'Space'))).toBe('play')
   expect(id(press('+', 'Equal', { shiftKey: true }))).toBe('zoom-in')
   expect(id(press('-', 'NumpadSubtract'))).toBe('zoom-out')

@@ -160,6 +160,27 @@ test('sounds picked together move together, by drag, arrow and nudge, each one s
     await expect(page.locator('#files-status')).toContainText('only sounds are nudged')
   }))
 
+test('sounds dragged together catch by any end of any of them, never on one another, and keep their distance', () =>
+  withFilm(async (page, dir) => {
+    const starts = () => read(dir).audio.map((a) => a.start)
+    await lane(page, 1).click()
+    await lane(page, 0).click({ modifiers: ['Shift'] })
+    const b = (await lane(page, 0).boundingBox())!
+    const pps = (await page.locator('#tl-track').boundingBox())!.width / 3.5
+    const to = (by: number, px: number) => page.mouse.move(b.x + 20 + by * pps + px, b.y + b.height / 2, { steps: 5 })
+    await page.mouse.move(b.x + 20, b.y + b.height / 2)
+    await page.mouse.down()
+    await to(0.7, 3) // the first where the second was: that one has moved on
+    await expect(page.locator('#snap-at')).toBeHidden()
+    await to(0.9, -5) // the second one's end at the cut at 2.5 s
+    await expect(page.locator('#snap-at')).toHaveText('Cut')
+    await page.mouse.up()
+    await expect(page.locator('#snap-at')).toBeHidden()
+    await expect.poll(starts).toEqual([expect.closeTo(1.4, 5), expect.closeTo(2.1, 5)])
+    await undo(page)
+    await expect.poll(starts).toEqual([0.5, 1.2])
+  }))
+
 test('copy, cut, paste, duplicate and remove, by key and by menu, for Strips and sounds: each is one undo step', () =>
   withFilm(async (page, dir) => {
     const states: unknown[] = [read(dir)]
