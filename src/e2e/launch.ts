@@ -13,9 +13,14 @@ export interface LaunchOptions {
   env?: Record<string, string>
   /** Wait until Export is enabled, that is every Scene has opened. Off for a launch with no Scenes to open. */
   waitForExport?: boolean
+  /** Leave the window as big as the OS made it. Left out, the page is SIZE on every machine: a CI screen is smaller. */
+  realSize?: boolean
   /** Runs right after launch, before the window: dialog stubs, stderr listeners. */
   onLaunch?: (app: ElectronApplication) => unknown
 }
+
+/** The page of every test that sets no other size: the content of the app's first window. */
+const SIZE = { width: 1280, height: 900 }
 
 /** An onLaunch that answers the native save dialog, which cannot be clicked, with filePath. */
 export const answerSave = (filePath: string) => (app: ElectronApplication) =>
@@ -59,7 +64,7 @@ async function trace(app: ElectronApplication) {
 
 // The one place e2e launches the app (#97). The Setup checks run before any Project opens (#89), so the ready wait is
 // 15 s: 5 s flaked under load (#78, #94).
-export async function launch({ project = '', userData, env = {}, waitForExport = true, onLaunch }: LaunchOptions = {}) {
+export async function launch({ project = '', userData, env = {}, waitForExport = true, realSize, onLaunch }: LaunchOptions = {}) {
   const dir = userData ?? mkdtempSync(join(tmpdir(), 'kapecut-user-'))
   // Electron's helper processes can hold the profile a moment past close on Windows: then it is left for the OS.
   const drop = () => void (userData || rm(dir, { recursive: true, force: true, maxRetries: 10 }).catch(() => {}))
@@ -72,6 +77,7 @@ export async function launch({ project = '', userData, env = {}, waitForExport =
     await onLaunch?.(app) // first: its stderr listeners miss nothing
     await trace(app)
     const page = await app.firstWindow()
+    if (!realSize) await page.setViewportSize(SIZE)
     if (waitForExport) await expect(page.locator('#export')).toBeEnabled({ timeout: 15_000 })
     return { app, page }
   } catch (e) {
