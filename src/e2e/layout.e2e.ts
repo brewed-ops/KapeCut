@@ -8,7 +8,7 @@ import { wav } from './wav'
 import { dragAudio } from './drag-audio'
 
 // The wide window (docs/design/editor-layout.md, #68): Library and Scenes left, the Stage in the middle, the Timeline under
-// both, Notes right.
+// both, Code over Notes right.
 
 // A one-Scene Project at Design size w x h. No Agent handshake unless a test writes one (Connect shows its amber main face).
 function project(w: number, h: number) {
@@ -26,7 +26,7 @@ const box = async (page: Page, selector: string) => {
 }
 
 async function expectWideGrid(page: Page, width: number, height: number) {
-  const [header, side, view, well, stage, timeline, notes] = await Promise.all(['header', '.side', '#view', '#stage-well', '#stage', '#timeline', '.notes'].map((s) => box(page, s)))
+  const [header, side, view, well, stage, timeline, code, notes] = await Promise.all(['header', '.side', '#view', '#stage-well', '#stage', '#timeline', '#code', '.notes'].map((s) => box(page, s)))
   near(header.height, 40)
   // Panels 8 px from the window's edge and 5 px apart.
   near(side.x, 8)
@@ -44,8 +44,12 @@ async function expectWideGrid(page: Page, width: number, height: number) {
   near(timeline.y, view.y + view.height + 5)
   near(timeline.height, 252)
   near(timeline.y + timeline.height, height - 8)
-  // Nothing sits under Notes yet, so it takes its whole column.
-  near(notes.y, side.y)
+  // Code takes the height of the Stage, Notes the bottom row.
+  near(code.x, notes.x)
+  near(code.y, side.y)
+  near(code.width, notes.width)
+  near(code.height, view.height)
+  near(notes.y, timeline.y)
   near(notes.y + notes.height, height - 8)
   // The picture is centred in the Stage and as big as it allows, on one axis.
   near(stage.x + stage.width / 2, well.x + well.width / 2)
@@ -55,7 +59,7 @@ async function expectWideGrid(page: Page, width: number, height: number) {
 }
 
 for (const [label, w, h] of [['9:16', 108, 192], ['16:9', 192, 108]] as const) {
-  test(`${label}: Library left, Timeline under it and the Stage, Notes right, the picture centred`, async () => {
+  test(`${label}: Library left, Timeline under it and the Stage, Code over Notes right, the picture centred`, async () => {
     const dir = project(w, h)
     const { app, page } = await launch({ project: dir })
     try {
@@ -102,7 +106,7 @@ for (const connected of [false, true]) {
       await expect.poll(() => page.evaluate(() => innerWidth <= 1000 && innerHeight <= 600)).toBe(true)
       await expect(page.locator('#agent-status')).toBeVisible() // the Agent check has reported
       await expect(page.locator('#connect')).toBeVisible({ visible: !connected })
-      const bars = (['header', '#files .titlebar', '.scenes .titlebar', '#view .titlebar', '#connect-bar', '.notes .titlebar', '#notes-foot', '#timeline .titlebar']).filter((b) => !connected || b !== '#connect-bar')
+      const bars = (['header', '#files .titlebar', '.scenes .titlebar', '#view .titlebar', '#connect-bar', '#code .titlebar', '.notes .titlebar', '#notes-foot', '#timeline .titlebar']).filter((b) => !connected || b !== '#connect-bar')
       await expect(async () => {
         const bad = await page.evaluate((bars) => {
           const found: string[] = []

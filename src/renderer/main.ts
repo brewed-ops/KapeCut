@@ -248,7 +248,7 @@ async function openProject(dir: string, opened: Project & { name: string }, path
   $('tl-title').hidden = true // the time takes its place
   $('main').style.setProperty('--film', String(project.size.w / project.size.h)) // the shape of a Scene's small picture
   $('spec').textContent = `${project.size.w} x ${project.size.h}, ${project.fps} fps`
-  const code = wireCode()
+  const code = wireCode(projectUrl)
   $('note-tools').hidden = false
   $('timeline').hidden = false
   new ResizeObserver(() => slots.forEach((s) => fit(project.size, s.frame))).observe(well)

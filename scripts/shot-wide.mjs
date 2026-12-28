@@ -2,7 +2,8 @@
 // Usage: npm run shot:wide -- [outDir]   (default: test-results/wide). Build first. The film is made here, in a temp folder.
 // Writes: empty.png (no Project), set-up.png (an empty folder), wide.png and wide-{light,coffee,glass,system}.png,
 // playing.png, notes.png (a point and a span), scene-error.png, audio.png (12 Audio files) and audio-end.png (its last
-// lanes), long.png (30 Scenes), not-connected.png, small.png (1000 x 600), win32.png (the app's own window buttons).
+// lanes), code-changed.png (a save just marked its lines), code-long.png (a cut line, scrolled down) and code-gone.png
+// (the Scene's file deleted), long.png (30 Scenes), not-connected.png, small.png (1000 x 600), win32.png (the app's own window buttons).
 import { _electron as electron } from '@playwright/test'
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -122,6 +123,24 @@ try {
     await page.waitForTimeout(400)
     await shoot(page, 'scene-error')
     writeFileSync(join(dir, 'crew.html'), scene(...FILM[2]))
+    await page.locator('#strips .badge').waitFor({ state: 'detached', timeout: 15_000 })
+
+    const crew = scene(...FILM[2])
+    writeFileSync(join(dir, 'crew.html'), crew.replace('480)', '520)').replace('900 260px', '900 300px'))
+    await page.locator('#code .changed').first().waitFor()
+    await page.waitForTimeout(600)
+    await shoot(page, 'code-changed')
+    writeFileSync(join(dir, 'crew.html'), crew + '\n' + Array.from({ length: 5000 }, (_, i) => `<!-- line ${i} --><p class="${'wide '.repeat(i === 2500 ? 400 : 2)}">`).join('\n'))
+    await page.locator('#code .changed').first().waitFor()
+    await page.locator('#code .changed').first().waitFor({ state: 'detached' })
+    await page.locator('#code-text').evaluate((el) => ((el.scrollTop = 2503 * 17), (el.scrollLeft = el.scrollWidth)))
+    await page.waitForTimeout(400)
+    await shoot(page, 'code-long')
+    rmSync(join(dir, 'crew.html'))
+    await page.locator('#code-problem').waitFor()
+    await page.waitForTimeout(400)
+    await shoot(page, 'code-gone')
+    writeFileSync(join(dir, 'crew.html'), crew)
     await page.locator('#strips .badge').waitFor({ state: 'detached', timeout: 15_000 })
 
     const sounds = Array.from({ length: 12 }, (_, i) => `sound-${i + 1}.wav`)

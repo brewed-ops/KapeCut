@@ -1,1 +1,20 @@
 /* The Code panel (#71). #code is hidden until it has code to show; app.css gives it its place in the grid. */
+#code .titlebar .title { flex: none; }
+#code-file { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#code .titlebar .note { flex: none; margin-left: auto; }
+#code-text { flex: 1; min-height: 0; overflow: auto; scrollbar-width: thin; scrollbar-color: var(--frame) transparent; font: 11px/var(--lead-body) var(--mono); color: var(--muted); cursor: text; }
+#code-text:focus-visible { outline: 1.5px solid var(--accent); outline-offset: -1.5px; }
+/* As wide as the longest line, whichever blocks have their lines yet: the sideways scroll never jumps. */
+#code-lines { width: calc(var(--columns) * 1ch + 44px + 12px); min-width: 100%; tab-size: 2; }
+#code-lines > div { contain: strict; }
+.ln { position: relative; height: 17px; /* LINE in code-ui.ts */ padding-left: 44px; white-space: pre; }
+/* The number and the cut line's note are drawn, not text: they are never selected or copied. */
+.ln::before { content: attr(data-n); position: absolute; left: 0; width: 34px; text-align: right; color: var(--dim); opacity: 0.7; }
+.more::before { content: attr(data-more); margin-left: 1ch; color: var(--accent); }
+/* A line the last save changed: a tint that fades by itself. */
+.ln::after { content: ''; position: absolute; inset: 0; border-left: 2px solid var(--accent); background: var(--code-changed); opacity: 0; pointer-events: none; transition: opacity var(--dur-m) var(--ease-out); }
+.ln.changed::after { opacity: 1; }
+::highlight(code-comment) { color: var(--dim); }
+::highlight(code-word) { color: var(--text); }
+::highlight(code-value) { color: var(--code-value); }
+#code-problem { margin: 0; padding: 4px 9px; color: var(--dim); font-size: 12px; line-height: var(--lead-dense); overflow-wrap: anywhere; }
