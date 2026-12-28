@@ -30,6 +30,7 @@ import { wireCrew } from './crew/crew-ui'
 import { wireStyleScreen } from './style/style-screen'
 import { wireTabs } from './panels/tabs'
 import { wireNow } from './now/now-ui'
+import { wireZone } from './zone/zone-ui'
 
 fillIcons()
 wireMenus()
@@ -228,6 +229,7 @@ async function openProject(dir: string, opened: Project & { name: string }, path
     code.at(slot.file, sceneTime)
     around.at(t, scene)
     notes.draw()
+    zone.at(frameAt(t, project.fps))
     const problem = slot.error ?? slot.drawError
     if (projectError) showError(projectError, 'Project error')
     else if (problem) showSceneError(slot.file, problem)
@@ -297,6 +299,12 @@ async function openProject(dir: string, opened: Project & { name: string }, path
     copyPrompt: (open) => copyPrompt(fixPrompt({ project: dir, ...paths, open })),
   })
   tl.showNotes(notes)
+  const zone = wireZone({
+    size: project.size,
+    platforms: () => project.platforms ?? [],
+    pick: (platforms) => void saveEdit({ platforms }, () => kapecut.project.setPlatforms(platforms)),
+    film: () => film,
+  })
   const mute = $('mute')
   mute.addEventListener('click', () => {
     const on = mute.getAttribute('aria-pressed') !== 'true'
@@ -354,25 +362,26 @@ async function openProject(dir: string, opened: Project & { name: string }, path
     },
     mute: { run: () => mute.click(), enabled: () => !mute.hidden, checked: () => mute.getAttribute('aria-pressed') === 'true' },
   })
-  // The Timeline's edits: shown at once, then written to project.json by main, which merges them into the file on disk.
-  // A re-read keeps the page's own list when an edit was being written or was made while it read: the disk it read may
+  // The app's edits (the Timeline's, where it will be posted): shown at once, then written to project.json by main, which
+  // merges them into the file on disk.
+  // A re-read keeps the page's own values when an edit was being written or was made while it read: the disk it read may
   // hold an older edit.
-  let audioWrites = 0
-  let audioEdits = 0
-  const saveAudio = async (list: Audio[]) => {
+  let writes = 0
+  let edits = 0
+  const saveAudio = (list: Audio[]) => saveEdit({ audio: list }, () => kapecut.project.setAudio(list), () => (void loadAudio(true), void files.refresh()))
+  const saveEdit = async (change: Partial<Project>, write: () => Promise<boolean>, shown = () => {}) => {
     if (projectError) return files.say('project.json has an error. Fix it, save, then try again') // main would refuse it too
-    project = { ...project, audio: list }
-    void loadAudio(true)
-    void files.refresh()
-    audioEdits++
-    audioWrites++
+    project = { ...project, ...change }
+    shown()
+    edits++
+    writes++
     try {
-      if (await kapecut.project.setAudio(list)) queueSave('project.json') // changed on disk meanwhile: take it whole
+      if (await write()) queueSave('project.json') // changed on disk meanwhile: take it whole
     } catch (e) {
       files.say(errorText(e))
       queueSave('project.json') // the list on disk comes back
     } finally {
-      audioWrites--
+      writes--
     }
   }
 
@@ -386,6 +395,7 @@ async function openProject(dir: string, opened: Project & { name: string }, path
         retime() // even after a throw: the list, Notes and Timeline show the lengths and errors the Scenes have now
         film = filmParts(layout.rows().map((r) => ({ ...r, parts: slots.get(r.file)!.parts ?? [] })), project.fps)
         around.set(film)
+        zone.draw()
         scenes.render() // even after a throw: a stale list would seek by an old Scene index
         menusChanged()
         notes.renderList() // new Scene lengths and order: flags and labels
@@ -420,12 +430,12 @@ async function openProject(dir: string, opened: Project & { name: string }, path
     saved.clear()
     if (changed.includes('project.json')) {
       try {
-        const [writing, edits] = [audioWrites, audioEdits]
+        const [writing, made] = [writes, edits]
         const next = (await readProject(dir))!
         if (next === SET_UP) throw new Error(`No project.json in ${folderName(dir)}`) // deleted: the last good Project keeps playing
         // shortcut: a new Design size or fps reopens the page; rebuild in place if that turns out common.
         if (next.size.w !== project.size.w || next.size.h !== project.size.h || next.fps !== project.fps) return keepTime(dir, tr.time), location.reload()
-        project = writing || audioWrites || edits !== audioEdits ? { ...next, audio: project.audio } : next
+        project = writing || writes || made !== edits ? { ...next, audio: project.audio, platforms: project.platforms } : next
         projectError = undefined
         projectState = 'ready'
       } catch (e) {
@@ -433,6 +443,7 @@ async function openProject(dir: string, opened: Project & { name: string }, path
         projectState = 'error'
       }
       showName(project.name, ` · ${project.fps} fps`)
+      zone.draw()
       void files.refresh() // the Scenes it leaves out and the Audio files it adds
     }
     const fresh = sync()

@@ -51,6 +51,12 @@ that works on it.
 - Dark sets them and Glass uses the same. Coffee and Light set their own, deeper, so they show on a pale ground. System
   follows Dark or Light. `src/renderer/styles/crew-colours.test.ts` holds both ratios.
 
+## Safe zone
+
+The zone (#88) lies over a film of any colour, so `--zone-shade` and `--zone-edge` are the same in every theme: a dark
+veil and a dashed cream line. A Part that reaches under it has a solid accent frame between two dark lines
+(`--zone-ring`), so it shows on an amber film too; a Note's box is dashed.
+
 ## Code
 
 The Code panel (#71) is coloured in quiet tones, never the Lane and Crew colours: plain text `--muted`, tags and keywords

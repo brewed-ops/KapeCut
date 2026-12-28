@@ -35,6 +35,14 @@ _Avoid_: render (reserved for drawing a single Frame)
 The output size chosen at Export time (720p, 1080p, 1440p, 4K). Scales the Design size; never changes the aspect ratio.
 _Avoid_: preset, quality
 
+**Platform**:
+An app the video will be posted on: TikTok, Instagram Reels, Facebook Reels or YouTube Shorts. A Project names one, several or none, in `platforms`.
+_Avoid_: channel, destination, network
+
+**Safe zone**:
+The part of a 9:16 Frame that all the Project's Platforms leave free of their own buttons and captions. The Stage shades the rest, never the Export. A guide: the Platforms publish the numbers for ads only (ADR 0012).
+_Avoid_: safe area, margins, title safe
+
 **Voice**:
 An optional narration track made with the user's own ElevenLabs account. A Project works without one.
 
@@ -172,6 +180,7 @@ The set of Pixel KAPE pictures (poses, mouth shapes, blinks) that Scenes can pla
 - A **Scene** is drawn as **Frames**, each picked by **Scene time**
 - An **Export** produces one MP4 at one **Export resolution**
 - A **Project** has at most one **Voice**
+- A **Project** is posted on zero or more **Platforms**; together they leave one **Safe zone**
 - A **Note** belongs to one **Project** and has exactly one **Mark**
 - A **Project** has zero or more **Audio files**, each placed in **Project time**
 - The **Timeline** and the **Scenes grid** both show the same ordered **Scenes**

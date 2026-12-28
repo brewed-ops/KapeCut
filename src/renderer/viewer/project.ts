@@ -1,7 +1,10 @@
+import { readPlatforms, type PlatformId } from '../zone/zone'
+
 export type Size = { w: number; h: number }
 /** An Audio file: `file` inside the Project folder, played from `start` (Project time) at `volume` 0..1. */
 export type Audio = { file: string; start: number; volume: number }
-export type Project = { name?: string; size: Size; fps: 30 | 60; scenes: string[]; audio: Audio[] }
+/** platforms: where it will be posted; left out until someone picked, in KapeCut or with the Agent. */
+export type Project = { name?: string; size: Size; fps: 30 | 60; scenes: string[]; audio: Audio[]; platforms?: PlatformId[] }
 
 /** Why the last Scene of a Project stays: main's refusal and its trash's tooltip (#17). */
 export const LAST_SCENE = 'The last Scene of a Project cannot be deleted'
@@ -19,7 +22,7 @@ const isNumber = (n: unknown): n is number => typeof n === 'number' && Number.is
 
 /** Validates a parsed project.json. Throws with a message fit to show the user. */
 export function parseProject(json: any): Project {
-  const { name, size, fps = 30, scenes, audio = [] } = json ?? {}
+  const { name, size, fps = 30, scenes, audio = [], platforms } = json ?? {}
   if (name !== undefined && (typeof name !== 'string' || !name.trim())) throw new Error('project.json: "name" must be non-empty text')
   if (!even(size?.w) || !even(size?.h)) throw new Error('project.json: size {w, h} must be positive even numbers')
   if (fps !== 30 && fps !== 60) throw new Error(`project.json: fps must be 30 or 60, got ${fps}`)
@@ -27,7 +30,7 @@ export function parseProject(json: any): Project {
   const bad = scenes.find(outside)
   if (bad) throw new Error(`project.json: Scene "${bad}" must be a file inside the Project folder`)
   if (!Array.isArray(audio)) throw new Error('project.json: "audio" must be a list of {file, start, volume}')
-  return { name, size: { w: size.w, h: size.h }, fps, scenes, audio: audio.map(parseAudio) }
+  return { name, size: { w: size.w, h: size.h }, fps, scenes, audio: audio.map(parseAudio), platforms: platforms === undefined ? undefined : readPlatforms(platforms) }
 }
 
 function parseAudio(a: any, i: number): Audio {
