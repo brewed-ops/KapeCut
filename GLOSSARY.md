@@ -129,6 +129,9 @@ The text the "Connect your agent" button copies: where the KapeCut instructions 
 **Fix prompt**:
 The text the Notes window's **Copy Prompt** copies: where the KapeCut instructions are, the Project folder, the Session file to check, fix-notes.md and the open Notes by number (never their text). The SCENE ERROR overlay's **Copy fix prompt** copies one for a Scene error: the same first lines, then the Scene file and the error text.
 
+**Parts prompt**:
+The text Scene > **Copy Parts prompt** copies, offered while some Scene has no Parts: where the KapeCut instructions are, the Project folder, the Session file to check, those Scenes, and that the Agent adds Parts without changing the drawing.
+
 **Setup prompt**:
 The text the Setup window's **Copy Prompt** copies, while an Agent is found: each missing tool with its row's install command for this OS, for the Agent to run, then a Re-check. Each row also has its own **Run** button, which opens a terminal with the command typed in for the user to watch.
 

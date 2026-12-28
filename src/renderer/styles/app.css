@@ -90,6 +90,7 @@ body:has(.files.dropping) header { -webkit-app-region: no-drag; }
   #agent-status { width: var(--control-h); padding: 0; justify-content: center; }
   #agent-status :is(.faces, .name) { display: none; }
   header { gap: 8px; }
+  header #export-status:not(:empty) { min-width: 72px; } /* the Crew's dock and Windows' buttons leave the Project's name no room otherwise */
   #menus > .menu > button { padding-inline: var(--control-gap); }
 }
 .win-buttons { align-self: center; display: flex; gap: 2px; } /* caption buttons sit nearly touching, like the OS's own */

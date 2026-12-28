@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type ElectronApplication, type Page } from '@playwright/test'
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -16,7 +16,7 @@ const PARTS = `[
 const scene = (total: number, parts = '') =>
   `<canvas id="c" width="192" height="108"></canvas><script>window.TOTAL = ${total}; window.renderAt = () => {}; ${parts && `window.PARTS = ${parts}`}</script>`
 
-async function withFilm(scenes: Record<string, string>, run: (page: Page, save: (scenes: string[]) => void, dir: string) => Promise<void>) {
+async function withFilm(scenes: Record<string, string>, run: (page: Page, save: (scenes: string[]) => void, dir: string, app: ElectronApplication) => Promise<void>) {
   const dir = mkdtempSync(join(tmpdir(), 'kapecut-parts-'))
   const save = (order: string[]) =>
     writeFileSync(join(dir, 'project.json'), JSON.stringify({ name: 'Parts', size: { w: 192, h: 108 }, fps: 30, scenes: order, audio: [{ file: 'tone.wav', start: 0 }] }))
@@ -27,7 +27,7 @@ async function withFilm(scenes: Record<string, string>, run: (page: Page, save: 
   try {
     await page.setViewportSize({ width: 1440, height: 900 })
     await expect(page.locator('#lanes .lane > svg')).toHaveCount(1)
-    await run(page, save, dir)
+    await run(page, save, dir, app)
   } finally {
     await app.close()
     rmSync(dir, { recursive: true, force: true, maxRetries: 10 })
@@ -177,4 +177,44 @@ test('a hostile or broken list costs only its bad Parts: every Scene plays and l
       await expect(page.locator('.error')).toHaveCount(0)
     },
   )
+})
+
+test('the Scene menu copies a prompt that adds Parts, only while some Scene has none, naming those Scenes', async () => {
+  await withFilm({ 'old.html': scene(1), 'new.html': scene(1, PARTS), 'older.html': scene(1), 'broken.html': '<canvas id="c" width="1" height="1"></canvas>' }, async (page, save, dir, app) => {
+    const had = await app.evaluate(({ clipboard }) => clipboard.readText())
+    const copied = () => app.evaluate(({ clipboard }) => clipboard.readText())
+    const offered = async (yes: boolean) => {
+      await open(page, 'Scene')
+      await expect(item(page, 'Copy Parts prompt')).toHaveAttribute('aria-disabled', String(!yes))
+      await page.keyboard.press('Escape')
+    }
+    try {
+      await pick(page, 'Scene', 'Copy Parts prompt')
+      await expect(page.locator('#toast')).toHaveText('Prompt copied')
+      // A Scene that did not open is not named: whether it has Parts is unknown.
+      await expect.poll(copied).toContain('These Scenes have no Parts: old.html, older.html. ')
+      expect(await copied()).toContain(`Project folder (open in KapeCut now): ${dir}\n`)
+      expect(await copied()).toMatch(/SKILL\.md`[\s\S]*session\.json and confirm/)
+
+      writeFileSync(join(dir, 'old.html'), scene(1, PARTS))
+      await expect(clip(page, 'headline')).toHaveCount(2)
+      await pick(page, 'Scene', 'Copy Parts prompt')
+      await expect.poll(copied).toContain('These Scenes have no Parts: older.html. ')
+      writeFileSync(join(dir, 'older.html'), scene(1, PARTS))
+      await expect(clip(page, 'headline')).toHaveCount(3)
+      await offered(false)
+
+      writeFileSync(join(dir, 'new.html'), scene(1)) // the Agent took them out
+      await expect(clip(page, 'headline')).toHaveCount(2)
+      await offered(true)
+      writeFileSync(join(dir, 'new.html'), '<canvas id="c" width="1" height="1"></canvas>') // breaks after it had opened
+      await expect(page.locator('#strips .badge')).toHaveCount(2)
+      await offered(false)
+      save(['old.html', 'older.html'])
+      await expect(page.locator('#strips > div')).toHaveCount(2)
+      await offered(false)
+    } finally {
+      await app.evaluate(({ clipboard }, text) => clipboard.writeText(text), had)
+    }
+  })
 })

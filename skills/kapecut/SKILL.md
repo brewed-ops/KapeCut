@@ -19,7 +19,7 @@ Do this first, before any job here or in fix-notes.md, when the user's prompt na
 
 2. **Handshake.** Write `.kapecut/agent.json` in the Project folder: `{ "version": 1, "connected": "<now, ISO 8601>" }`. Create the `.kapecut` folder when it is missing. Then delete `.kapecut/claude.json` when it is there (an older KapeCut's handshake), so the Project keeps one. KapeCut then shows the Agent as connected. Done when `agent.json` is written and `claude.json` is gone.
 
-Then, with no `project.json` in the folder, go on with the steps below. With one, the video exists: ask the user what to change, follow fix-notes.md for Notes, and for anything else edit the Scenes and `project.json` as the steps below describe, ending with the still check (step 6) and the final check (step 7).
+Then, with no `project.json` in the folder, go on with the steps below. With one, the video exists: ask the user what to change, follow fix-notes.md for Notes and [Add Parts to an older Project](#add-parts-to-an-older-project) when asked for Parts, and for anything else edit the Scenes and `project.json` as the steps below describe, ending with the still check (step 6) and the final check (step 7).
 
 ## Steps
 
@@ -116,6 +116,18 @@ A Project with `style/style.md` has a Style: the look and motion the user picked
 5. **Compare** at the still check: put your stills beside the example stills. Same colours, same type and sizes, same amount of empty room, same way in and out. Fix what stands apart.
 
 A brief may need a Scene no example shows (a chart, a photo): build it from the same parts, in the same motion. Leave the `style` folder as it is: its Scenes are not part of the film, and `scenes` in `project.json` never names them. A few Styles come without some of these files; follow what is there.
+
+## Add Parts to an older Project
+
+For Scenes from before `window.PARTS`. The film must look exactly as it did: you describe what the Scene draws and leave the drawing alone.
+
+1. **Stills before.** Read each Scene the user named, and the shared scripts it draws with, and note the Scene times where something comes in, moves or leaves. Before any edit, copy the Project folder to `<temp dir>/original`, and run the final check (below) with a new stills folder outside the Project and those times: `check-scenes.mjs <project folder> <temp dir>/before --at=0.6,1.1,1.9`. Done when you have looked at the stills. A Scene that fails already was broken before you came: tell the user, and leave it as it is.
+
+2. **Add the list.** Write `window.PARTS` in each of those Scenes, right after `window.TOTAL` is set, as [Parts](#parts) says. Take the times from the code: `from` is when a thing starts to come in, `to` when it is gone, or `TOTAL` when it stays. Take each `box` from the code and check it on a still. Add only that list, with plain numbers: no code moved into constants, no reformatting, no fix you noticed on the way (tell the user about it instead), no other file changed. Done when every Scene the user named has its list.
+
+3. **Stills after.** Run the same command with `<temp dir>/after` and the same `--at=`, then compare the two folders: `diff -r <temp dir>/before <temp dir>/after` (Windows: `fc /b before\*.png after\*.png`). No difference means the same pictures. A 3D Scene can come out a colour level apart in a few pixels from one run to the next, with no edit at all. So for a pair that differs, run the same command on `<temp dir>/original` two or three times more: when one of those runs gives your picture, it is that noise. Anything else is your edit: undo it. Done when every pair is the same picture, noise aside, and every Scene passes.
+
+4. **Hand over.** Tell the user which Parts each Scene has now, that the stills match, and every Scene's final check result.
 
 ## Talking-head styles
 
