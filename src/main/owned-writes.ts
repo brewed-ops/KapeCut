@@ -25,12 +25,17 @@ export const ownLanded = (file: string) => landed.delete(resolve(file))
 export async function writeAtomic(file: string, data: string | Uint8Array) {
   const tmp = `${file}.${process.pid}-${++seq}.tmp`
   await writeFile(tmp, data)
+  await moveInto(tmp, file)
+}
+
+/** Renames tmp to its real name with that retry. Given up, it removes tmp (a file or a folder) and throws. */
+export async function moveInto(tmp: string, to: string) {
   for (let i = 0; ; i++) {
     try {
-      return await rename(tmp, file)
+      return await rename(tmp, to)
     } catch (e) {
       if (i >= 40 || !['EPERM', 'EBUSY', 'EACCES'].includes((e as NodeJS.ErrnoException).code ?? '')) {
-        await rm(tmp, { force: true })
+        await rm(tmp, { recursive: true, force: true })
         throw e
       }
       await sleep(25)

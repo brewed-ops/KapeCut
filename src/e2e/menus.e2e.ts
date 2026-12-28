@@ -1,6 +1,6 @@
 import { expect, test, type ElectronApplication, type Page } from '@playwright/test'
 import { launch } from './launch'
-import { item, native, open, openSettings, pick, top } from './menu'
+import { item, native, open, openSettings, pick, top, startWithoutStyle } from './menu'
 import { wav } from './wav'
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -130,6 +130,7 @@ test('every action runs from a menu', async () => {
     await expect(page.locator('#remove-recent-text')).toContainText(basename(other))
     await page.locator('#remove-recent-cancel').click()
     await pick(page, 'File', 'Recent Projects', basename(other))
+    await startWithoutStyle(page)
     await expect(page.locator('.set-up')).toBeVisible({ timeout: 15_000 })
     await stubOpen(app, [dir])
     await pick(page, 'File', 'Open folder...')

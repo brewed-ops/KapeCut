@@ -3,7 +3,7 @@ import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } f
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { launch } from './launch'
-import { native, pick } from './menu'
+import { native, pick, startWithoutStyle } from './menu'
 
 // Best effort: Electron's helper processes can hold the profile a moment past close on Windows (connect.e2e.ts).
 const cleanUp = (root: string) => {
@@ -109,6 +109,7 @@ test('the model warning sits on the empty editor and beside Connect your agent',
     const folder = join(root, 'Lumen')
     mkdirSync(folder)
     ;({ app, page } = await launch({ project: folder, waitForExport: false }))
+    await startWithoutStyle(page)
     await expect(page.locator('#connect')).toBeVisible({ timeout: 15_000 })
     await expect(page.locator('#connect + #connect-warning')).toBeVisible()
     await expect(page.locator('#connect-warning')).toHaveText(warning)

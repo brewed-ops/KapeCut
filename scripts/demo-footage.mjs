@@ -109,6 +109,7 @@ try {
   })
   await page.reload()
   await page.setViewportSize({ width: W, height: H })
+  await page.locator('#pick-blank').click({ timeout: 30_000 }) // past the style screen
   await page.locator('.set-up').waitFor({ timeout: 30_000 })
   await flash(page, 'sync')
   await hold(page, 1000)

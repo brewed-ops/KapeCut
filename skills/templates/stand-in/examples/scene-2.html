@@ -1,0 +1,37 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="UTF-8" />
+    <title>Three lines</title>
+    <style>html, body { margin: 0; } canvas { display: block; }</style>
+  </head>
+  <body>
+    <canvas id="c" width="1080" height="1920"></canvas>
+    <script src="../motion.js?v=1"></script>
+    <script>
+      const { g, W, H, S } = motion.page()
+      const [PAPER, INK, BLUE] = ['#e9e6df', '#1d1c1a', '#3f6f8f']
+      const LINES = ['One line here', 'One more here', 'And a third']
+      const left = W / 2 - S * 0.38
+      const row = (i) => ({ x: left, y: H / 2 + (i - 1) * S * 0.2, start: 0.1 + i * 0.3 })
+
+      window.TOTAL = 2.4
+      window.PARTS = [
+        { lane: 'light', label: 'paper', from: 0, to: 2.4, color: PAPER },
+        ...LINES.map((label, i) => ({ lane: 'type', label, from: row(i).start, to: 2.4, box: { x: left + S * 0.1, y: row(i).y - S * 0.08, w: S * 0.62, h: S * 0.11 }, ease: 'settle' })),
+        { lane: 'layout', label: 'markers', from: 0.1, to: 2.4, box: { x: left, y: row(0).y - S * 0.07, w: S * 0.05, h: S * 0.47 }, ease: 'settle' },
+      ]
+      window.renderAt = (t) => {
+        g.fillStyle = PAPER
+        g.fillRect(0, 0, W, H)
+        LINES.forEach((text, i) => {
+          const { x, y, start } = row(i)
+          motion.block(g, t, { x, y: y - S * 0.07, w: S * 0.05, h: S * 0.07, color: BLUE, start })
+          motion.words(g, t, { text, x: x + S * 0.1, y, size: S * 0.095, color: INK, start: start + 0.08 })
+        })
+      }
+      window.ready = motion.ready
+      motion.still()
+    </script>
+  </body>
+</html>

@@ -1,4 +1,5 @@
 // The prompts KapeCut copies for the Agent: the Connect prompt and the Fix prompts (GLOSSARY).
+import type { Style } from '../style/template'
 import { HANDSHAKE } from './status'
 
 const NEXT = {
@@ -29,14 +30,17 @@ const readFirst = (skill: string) =>
 
 /**
  * The Connect prompt (GLOSSARY): what "Connect your agent" copies. It points at the shipped instructions, names the
- * Project folder and the Session file the Agent checks first (ADR 0005), then what to do for the folder's state: set it
- * up, work on the video, or fix project.json.
+ * Project folder and the Session file the Agent checks first (ADR 0005), its Style when it has one (ADR 0011), then what to
+ * do for the folder's state: set it up, work on the video, or fix project.json.
  */
-export const connectPrompt = ({ project, session, skill, state }: { project: string; session: string; skill: string; state: keyof typeof NEXT }) =>
+export const connectPrompt = ({ project, session, skill, state, style }: { project: string; session: string; skill: string; state: keyof typeof NEXT; style?: Style | null }) =>
   `${readFirst(skill)}.
 ${checkFirst(project, session)}
 Then write ${HANDSHAKE} in the Project so KapeCut shows you as connected.
-${NEXT[state]}`
+${style ? followStyle(style) : ''}${NEXT[state]}`
+
+const followStyle = ({ name }: Style) =>
+  `This Project has a Style${name ? `, "${oneLine(name)}"` : ''}: read \`style/style.md\` in the Project folder and follow the Style part of the instructions in every Scene.\n`
 
 const checkFirst = (project: string, session: string) => `Project folder (open in KapeCut now): ${oneLine(project)}
 Before any work, read ${oneLine(session)} and confirm its "project" is this folder. If it is not, stop, tell me KapeCut has a different Project open and ask me which folder to work in.`

@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test'
 import { launch } from './launch'
-import { pick } from './menu'
+import { pick, startWithoutStyle } from './menu'
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -35,6 +35,7 @@ test('opening a Project writes the Session file; Connect your agent copies the C
 
     const { app, page } = await launch({ project: empty, userData, waitForExport: false })
     await expect.poll(() => readSession(userData)).toEqual({ version: 1, project: empty })
+    await startWithoutStyle(page)
     await expect(page.locator('.set-up')).toBeVisible()
     await expect(page.locator('#notes-foot')).toBeHidden() // no Notes before Scenes: no Copy Prompt, no empty foot
 
@@ -92,6 +93,7 @@ test('a Session file that cannot be written still opens the Project', async () =
       waitForExport: false,
       onLaunch: (app) => app.process().stderr?.on('data', (d: Buffer) => (stderr += String(d))),
     })
+    await startWithoutStyle(page)
     await expect(page.locator('.set-up')).toBeVisible()
     await expect.poll(() => stderr, { timeout: 15_000 }).toContain('could not write the Session file')
     await app.close()

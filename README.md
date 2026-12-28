@@ -104,6 +104,9 @@ from the 2D canvas starter (`skills/kapecut/starter-2d.html`), and checks every 
 Any Agent that reads and writes files can follow them: KapeCut ships the folder, and **Connect your agent** and
 **Copy Prompt** copy prompts that open with its path ([ADR 0008](docs/adr/0008-any-agent-via-prompt-pointer.md)).
 
+`skills/templates/` holds the Templates of the style screen, one folder each: a guide, example Scenes and a clip. Adding a
+folder adds a Template ([ADR 0011](docs/adr/0011-templates-and-style.md)).
+
 For Claude Code, the Setup window also installs it into `~/.claude/skills/kapecut` (**Install skill**), and offers **Update skill** whenever
 your copy differs from this checkout's, by a hash of every file. Update asks first, since it replaces the whole folder.
 

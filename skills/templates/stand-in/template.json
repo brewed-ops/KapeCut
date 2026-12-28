@@ -1,0 +1,11 @@
+{
+  "version": 1,
+  "name": "Stand-in",
+  "line": "Not a real style: plain paper, plain words, one block of colour. It is here until the first real Templates are in.",
+  "kinds": ["stand-in"],
+  "goodFor": "Trying the way from a Template to a first Scene",
+  "bring": "Your words, one short line per Scene",
+  "colors": ["#e9e6df", "#1d1c1a", "#3f6f8f"],
+  "formats": ["9:16", "16:9", "1:1"],
+  "standIn": true
+}

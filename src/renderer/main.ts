@@ -26,6 +26,7 @@ import { wireScenes } from './scenes/scenes-ui'
 import { wireTimeline } from './timeline/timeline-ui'
 import { wireCode } from './code/code-ui'
 import { wireCrew } from './crew/crew-ui'
+import { wireStyleScreen } from './style/style-screen'
 
 fillIcons()
 wireMenus()
@@ -755,6 +756,13 @@ function showSetUp(dir: string) {
   $('files-empty').textContent = 'Empty folder. Copy pictures, PDFs, audio or fonts into it (or drop them on this window). They show here as they land.'
   const files = wireFiles({ dir, scenes: () => [], audio: () => [], place: () => files.say($('tl-waiting').textContent ?? '') })
   kapecut.onFileSaved((file) => reopenOn(file) || PROJECT_TMP.test(file) || void files.refresh(file))
+  // The style screen comes first, unless the Project has its Style; what it picks shows under the Stage's text.
+  const styleLine = stage.querySelector('.set-up')!.appendChild(Object.assign(document.createElement('p'), { className: 'eyebrow', hidden: true }))
+  newFromTemplate = wireStyleScreen((style) => {
+    styleLine.hidden = !style
+    styleLine.textContent = style ? `Style: ${style.name ?? 'in the style folder'}` : ''
+    void files.refresh()
+  })
   // A project.json written while the page read the folder sent its event before anyone listened: look once more.
   void fetch('/project/project.json', { method: 'HEAD', cache: 'no-store' }).then((r) => r.status !== 404 && location.reload())
 }
@@ -766,6 +774,9 @@ async function switchProject(open: () => Promise<string | undefined>) {
   if (problem) exportStatus.textContent = problem
 }
 const chooseProject = () => switchProject(kapecut.project.choose)
+// A video starts from a Template in a folder without Scenes: the open one, or one asked for, which then shows the wall by
+// itself. showSetUp puts the wall here.
+let newFromTemplate: () => unknown = chooseProject
 window.addEventListener('dragover', (e) => e.preventDefault()) // without it a drop navigates the window to the file
 // A drop anywhere: one folder opens as a Project, files are copied into the open one (the Library says what happened).
 window.addEventListener('drop', async (e) => {
@@ -774,7 +785,7 @@ window.addEventListener('drop', async (e) => {
   if (!files.length) return
   if (!checked) return void ($('setup-status').textContent = 'Install what is missing first, then drop it again')
   const message = await kapecut.project.drop(files, !exporting && !exportQueued).catch(errorText)
-  if (message) ($('files').hidden ? exportStatus : $('files-status')).textContent = message
+  if (message) ($('files').hidden || !$('pick').hidden ? exportStatus : $('files-status')).textContent = message
 })
 
 // Settings' list; File > Recent Projects draws its own from recentNow.
@@ -821,6 +832,7 @@ const ready = wireSetup().then(() => {
   const enabled = () => !exporting && !exportQueued
   const items = () => (recentNow ?? []).map((dir) => ({ arg: dir, label: folderName(dir) }))
   provide({
+    'new-from-template': { run: () => newFromTemplate(), enabled },
     'open-folder': { run: chooseProject, enabled, refused: chooseProject }, // switchProject says why not
     recent: { run: (dir) => switchProject(() => kapecut.project.openRecent(dir!)), enabled, items },
     'remove-recent': { run: (dir) => askRemove(dir!), items },
@@ -847,7 +859,8 @@ state
     if (current) {
       void wireAgentStatus(opened) // shows Connect once it knows which face it has
       projectState = project === SET_UP ? 'set-up' : project ? 'ready' : 'error'
-      const connect = () => copyPrompt(connectPrompt({ project: current, session, skill, state: projectState }))
+      // The Style is read at the click: the user or the Agent may have changed its folder. Unreadable, the rest still copies.
+      const connect = async () => copyPrompt(connectPrompt({ project: current, session, skill, state: projectState, style: await kapecut.templates.style().catch(() => null) }))
       $('connect').addEventListener('click', connect)
       provide({ connect: { run: connect, label: () => (isConnected() ? 'Agent connected, copy again' : 'Connect your agent') } })
     }

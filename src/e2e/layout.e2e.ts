@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test'
 import { launch } from './launch'
+import { startWithoutStyle } from './menu'
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
@@ -346,6 +347,7 @@ test('Set-up state: what to do stays in the middle of the Stage once the Agent i
   writeFileSync(join(dir, '.kapecut', 'agent.json'), JSON.stringify({ version: 1, connected: new Date().toISOString() }))
   const { app, page } = await launch({ project: dir, waitForExport: false })
   try {
+    await startWithoutStyle(page)
     await expect(page.locator('#agent-status')).toBeVisible({ timeout: 15_000 })
     await expect(page.locator('#connect-bar')).toBeHidden()
     await expect(page.locator('.notes')).toBeHidden() // no Frame to put a Note on yet

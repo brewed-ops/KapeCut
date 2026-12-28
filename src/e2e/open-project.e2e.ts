@@ -1,6 +1,6 @@
 import { expect, test, type ElectronApplication, type Page } from '@playwright/test'
 import { launch } from './launch'
-import { item, open, openSettings, pick } from './menu'
+import { item, open, openSettings, pick, startWithoutStyle } from './menu'
 import { mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -93,6 +93,7 @@ test('empty state, clear project.json errors, recent Projects, last Project reop
   await expect(page).toHaveTitle('KapeCut')
 
   await openViaDialog(app, page, empty)
+  await startWithoutStyle(page)
   await expect(page.locator('.set-up')).toBeVisible()
   await openViaDialog(app, page, broken)
   await expect(page.locator('.error')).toContainText('project.json is not valid JSON')
@@ -105,6 +106,7 @@ test('empty state, clear project.json errors, recent Projects, last Project reop
   await expect.poll(() => pixel(page)).toEqual([255, 0, 0])
   expect(await recents(page)).toEqual(['Alpha', 'Broken', 'Empty'])
   await pick(page, 'File', 'Recent Projects', 'Empty')
+  await startWithoutStyle(page)
   await expect(page.locator('.set-up')).toBeVisible()
 
   // Writing the missing files opens the Project without the user reopening it.
@@ -158,6 +160,7 @@ test('an empty folder opens in Set-up state: Files live, Scenes and Timeline wai
   const dir = join(root, 'Lumen')
   mkdirSync(dir)
   const { app, page } = await launch({ project: dir, userData: join(root, 'user'), waitForExport: false })
+  await startWithoutStyle(page)
   await expect(page.locator('.set-up')).toBeVisible()
   await expect(page.locator('.set-up')).toContainText('Drop your files in.Your Agent builds the rest.')
   await expect(page.locator('.error')).toBeHidden()

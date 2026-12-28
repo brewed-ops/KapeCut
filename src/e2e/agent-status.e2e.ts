@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test'
 import { launch } from './launch'
-import { item, open, pick } from './menu'
+import { item, open, pick, startWithoutStyle } from './menu'
 import { existsSync, mkdirSync, mkdtempSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
@@ -109,6 +109,7 @@ test('a Project connected before agent.json (claude.json) opens connected: start
     mkdirSync(dir)
     handshake(dir, OLD_HANDSHAKE)
     const { app, page } = await launch({ project: dir, userData: join(root, 'user'), waitForExport: false })
+    await startWithoutStyle(page)
     await expect(page.locator('.set-up')).toBeVisible()
     const pill = page.getByRole('status').filter({ hasText: /^Agent / })
     await expect(pill).toBeVisible()

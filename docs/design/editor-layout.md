@@ -82,6 +82,14 @@ Every area has its own folder in `src/renderer/` for its code and its styles, so
 | #71 Code (built) | `#code` in `main`; once it is not hidden, Notes drops to the bottom row. `wireCode` returns `line(n)`, where a line is in the window, and `reveal(n)` | `code/code-ui.ts`, `code/code.css` |
 | #72 Part Lanes | `#part-lanes` between the Scenes and the sound; a row with `data-lane` gets its name at the left | `timeline/part-lanes.ts`, `timeline/part-lanes.css` |
 | #75 Crew dock, cursors | `#crew-dock` in the header; `#crew-layer` over the window. `crew.send(id, place)` sends a cursor | `crew/crew-ui.ts`, `crew/motion.ts` (the physics, pure), `crew/draw.ts`, `crew/crew.css`; shots: `node scripts/shot-crew.mjs` |
+| #80 Style screen (built) | `#pick`, in the place of `main` | `style/style-screen.ts`, `style/style-screen.css`; shots: `npm run shot:style` |
+
+## Style screen
+
+Reference: "Pick a style" in the prototype. Its three tall tiles are one row of a wall that scrolls: tiles share one height and are
+as wide as their film's shape, so every format sits in the same rows. Up to three stand at 62% of the window's height, as in
+the prototype; more are 30%, with the kinds and the search above them. The picked tile is a little larger and has
+the accent outline. The right column, 260 to 330 px, says what the picked one brings.
 
 The empty state (no Project open) and the Scene error state are part of the layout too. Sizes and colours come from
 `tokens.css`; where the Lane and Crew colours may go is in [look.md](look.md#lane-and-crew-colours).
