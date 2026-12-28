@@ -66,6 +66,8 @@ export function wireScenes(o: Options) {
       ...rows.map(({ file, start, end, len, off, problem, error, thumb }, i) => {
         const item = document.createElement('li')
         item.dataset.file = file
+        item.classList.toggle('off', !!off)
+        item.classList.toggle('short', !!problem && !error)
         item.innerHTML =
           '<button><img alt="" draggable="false"><span class="text"><span class="name"></span><span class="eyebrow"></span></span><span class="badge" hidden>' + icon('error-circle') + '<span>Scene error</span></span></button>'
         const button = item.firstElementChild as HTMLButtonElement

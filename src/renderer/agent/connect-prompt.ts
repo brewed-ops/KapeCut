@@ -1,4 +1,4 @@
-// The prompts KapeCut copies for the Agent: the Connect prompt, the Fix prompts, the Parts prompt and the Restyle prompt (GLOSSARY).
+// The prompts KapeCut copies for the Agent: the Connect prompt, the Fix prompts, the Parts prompt, the Restyle prompt and the Style prompt (GLOSSARY).
 import type { Style } from '../style/template'
 import { HANDSHAKE } from './status'
 
@@ -85,3 +85,15 @@ ${checkFirst(project, session)}
 This Project has a new Style, ${style.name ? `"${visible(style.name)}", ` : ''}in \`style/style.md\`. Redraw these Scenes in it: ${scenes.map(visible).join(', ')}. They were drawn in another look, so one that loads a file of the old Style may not draw until you have redone it.
 Only the look and the way things move change. Keep every word, the order of the Scenes, the length of each one (window.TOTAL), when each thing comes in and goes, the Parts (window.PARTS) and window.EVENTS, and my own pictures and videos. Leave project.json, notes.json, the notes folder, the sound files and the style folder as they are.
 End with the final check, and tell me what you could not keep.`
+
+/**
+ * The Style prompt (GLOSSARY): what Save as Template copies when the film has no guide or no motion helper. The Agent writes down
+ * the look the film has already; it changes no Scene.
+ */
+export const stylePrompt = ({ project, session, skill, scenes, missing }: { project: string; session: string; skill: string; scenes: string[]; missing: string[] }) =>
+  `${readFirst(skill)}, above all "The Scene contract" and "Style" in them.
+${checkFirst(project, session)}
+I want to save the look of this film as a Template. Write ${missing.map((f) => `\`${f}\``).join(' and ')} from the Scenes as they are: ${scenes.map(visible).join(', ')}. If a style folder is there already, keep every other file in it.
+${missing.includes('style/style.md') ? `\`style/style.md\` is the guide another Agent follows to make new Scenes in this look. Give it these headings: Colours (hex), Type (font, sizes as parts of the short side), Layout, Motion (how things come in and go, with times and easing), Pace, Avoid. Use numbers from the code, not adjectives. Leave out what the film says: only its look.
+` : ''}${missing.includes('style/motion.js') ? `\`style/motion.js\` is one classic script that puts the moves of these Scenes in one object called motion: easing, how words and pictures come in, the canvas at ?scale=. No imports. It finds any file it needs beside itself through document.currentScript.src, so put the fonts these Scenes use in \`style/fonts/\` with their licences.
+` : ''}Change no Scene and no other file of the film. Tell me when both are there.`

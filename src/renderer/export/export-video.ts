@@ -1,4 +1,4 @@
-import { canEncodeVideo as canEncode, Mp4OutputFormat, Output, QUALITY_HIGH, StreamTarget, VideoSample, VideoSampleSource } from 'mediabunny'
+import { canEncodeVideo as canEncode, Mp4OutputFormat, Output, Quality, QUALITY_HIGH, StreamTarget, VideoSample, VideoSampleSource } from 'mediabunny'
 import type { SceneLayout } from '../viewer/scene-layout'
 import { drawEachFrame, type Scene } from './draw-each-frame'
 
@@ -17,10 +17,12 @@ export async function exportVideo(opts: {
   sink: Sink
   signal: AbortSignal
   onProgress: (done: number) => void
+  /** Bits a second, for a small file. Left out: high quality. */
+  bitrate?: number
 }) {
   const target = new StreamTarget(new WritableStream({ write: (c) => opts.sink.write(c.data, c.position) }), { chunked: true })
   const output = new Output({ format: new Mp4OutputFormat(), target })
-  const video = new VideoSampleSource({ codec: 'avc', quality: QUALITY_HIGH })
+  const video = new VideoSampleSource({ codec: 'avc', quality: opts.bitrate ? new Quality({ bitrate: opts.bitrate }) : QUALITY_HIGH })
   output.addVideoTrack(video, { frameRate: opts.fps })
   await output.start()
   try {

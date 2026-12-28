@@ -68,3 +68,7 @@
 #scene-list li:not(.dragging):is(:hover, :has(:focus-visible)) .del { visibility: visible; }
 #scene-list .del:hover:not(:disabled) { background: var(--panel-2); color: var(--text); }
 #scene-list .del:disabled { color: var(--dim); cursor: default; }
+/* A Strip whose Scene got too short still has its picture: only the mark, in the corner the trash leaves free. */
+#scene-list > .short .badge { inset: auto auto 0 0; border-style: solid; }
+/* Turned off: not in the film. */
+#scene-list > .off img { opacity: 0.35; }

@@ -53,6 +53,8 @@ Strips of a split Scene count as one Scene, and one that is off is nobody's neig
 **Parts and beats** show once in every Strip that shows them, cut to what it shows; on a hold a Part is on for all of it, and
 a beat is not. A Part a Strip comes in the middle of has a clip there, but no dot in the moves Lane: it does not start there.
 
+**A Template saved from a film** (ADR 0011) takes the whole Scenes, each once: how a film is cut is not part of its look.
+
 Considered: a separate file for the cuts (two lists to keep in one order, and the Agent already reads this one); an id per
 Strip (nothing needs one yet: the app names a Strip by place and file, and main checks both before it writes); a cut written into
 the Scene's code (the user's work would be lost in the next save).
