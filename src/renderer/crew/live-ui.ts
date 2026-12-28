@@ -53,7 +53,10 @@ const tabOf = (panel: string) => {
   return tab && middle(tab.getBoundingClientRect(), tab)
 }
 /** A file's tile: in the Library, or among the Scenes. */
-const tile = (file: string) => inList('file-list', file) ?? inList('scene-list', file)
+const tile = (file: string) => {
+  const listed = $('file-list').querySelector(`:scope > [data-file="${CSS.escape(file)}"]`)
+  return (listed && tabOf('files')) ?? inList('file-list', file) ?? inList('scene-list', file)
+}
 
 /**
  * The Crew, live: each file the Agent saves (#76) and each line it adds to the activity log (#77) sends a cursor out and
