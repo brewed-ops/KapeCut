@@ -1,7 +1,8 @@
 import { parseProject, projectUrl, type Audio, type Project, type Size } from './viewer/project'
 import { filmBeats, type Beat } from './viewer/events'
 import { filmParts, type FilmPart, type Part } from './viewer/parts'
-import { openScene, sceneBeats, sceneParts, type SceneWindow } from './viewer/scene'
+import { createEdits, type Edits } from './viewer/edits'
+import { openScene, sceneBeats, sceneParts, setEdits, type SceneWindow } from './viewer/scene'
 import { createTransport } from './viewer/transport'
 import { frameAt } from './viewer/project-time'
 import { sceneLayout, type SceneState } from './viewer/scene-layout'
@@ -12,9 +13,9 @@ import { DEFAULT_RESOLUTION, exportResolutions, type ExportResolution } from './
 import { wireNotes } from './notes/notes-ui'
 import { wireFiles } from './files/files-ui'
 import { fileKind } from './files/kind'
-import { kapecut } from './bridge'
+import { kapecut, type Editable } from './bridge'
 import { $, errorText, lockConfirm, toast } from './dom'
-import { connectPrompt, fixPrompt, partsPrompt, restylePrompt, sceneFixPrompt, stylePrompt } from './agent/connect-prompt'
+import { connectPrompt, fixPrompt, partsPrompt, referencePrompt, restylePrompt, sceneFixPrompt, stylePrompt } from './agent/connect-prompt'
 import { isConnected, wireAgentStatus } from './agent/status-ui'
 import { showSettingsRecent, wireSettings } from './settings/settings-ui'
 import { wireGuide } from './guide/guide-ui'
@@ -24,6 +25,7 @@ import { ffmpegDetail } from './setup/setup'
 import { openVideo } from './video/kc-video'
 import { menusChanged, provide } from './menus/commands'
 import { wireMenus } from './menus/menus-ui'
+import { wireUndo } from './menus/undo-ui'
 import { wireScenes } from './scenes/scenes-ui'
 import { wireTimeline } from './timeline/timeline-ui'
 import { wireCode } from './code/code-ui'
@@ -32,8 +34,10 @@ import { wireLive } from './crew/live-ui'
 import { wireStyleScreen } from './style/style-screen'
 import { wireSaveTemplate } from './style/save-template'
 import { wireTemplatesTab } from './style/templates-tab'
+import { wireReference } from './style/reference-ui'
 import { wireTabs } from './panels/tabs'
 import { wireNow } from './now/now-ui'
+import { wireReplay } from './replay/replay-ui'
 import type { Style } from './style/template'
 import { wireZone } from './zone/zone-ui'
 
@@ -122,7 +126,7 @@ function showName(name: string, detail = '') {
 
 // A Scene's page, one however many Strips it has. total: unknown until it first opens. drawError: its renderAt threw, kept
 // until a draw passes (error: it failed to open). thumbs: its pictures by Scene time, '' for one that could not be taken.
-type Slot = { file: string; frame: HTMLIFrameElement; total?: number; error?: string; drawError?: string; thumbs?: Map<number, string>; parts?: Part[]; beats?: Beat[] }
+type Slot = { file: string; frame: HTMLIFrameElement; total?: number; error?: string; drawError?: string; thumbs?: Map<number, string>; parts?: Part[]; beats?: Beat[]; skipped?: string[] }
 
 // A small copy of the Scene canvas as it is now, longest side 192 px (sharp at 2x in the 96 px list slot).
 function smallCopy(c: HTMLCanvasElement) {
@@ -152,6 +156,43 @@ async function openProject(dir: string, opened: Project & { name: string }, path
   let shown: Slot | undefined // the Scene page on screen
   let draws = 0 // bumped per draw, so a slow async draw never shows its page over a later one
   const win = (slot: Slot) => slot.frame.contentWindow as unknown as SceneWindow
+  // The values the user changed by hand (ADR 0015). A Scene asks for its own as it opens; its page here or in an Export.
+  const handEdits = createEdits()
+  const giveEdits = (href: string) => {
+    const { pathname } = new URL(href)
+    if (pathname.startsWith('/project/')) return { size: project.size, edits: handEdits.of(decodeURIComponent(pathname.slice('/project/'.length))) }
+  }
+  /** Hands an open Scene its edits as they are now, and reads its Parts again. */
+  const applyEdits = (slot: Slot) => {
+    if (slot.error || slot.total === undefined) return
+    slot.skipped = setEdits(win(slot), handEdits.of(slot.file))
+    slot.parts = sceneParts(win(slot), slot.total, project.size)
+  }
+  /** Shows values that are not saved yet, over the saved ones, on the Frame on screen; null takes them off. False during an Export. */
+  const preview = (next: Edits | null) => {
+    if (exporting || exportQueued) return false
+    handEdits.preview(next)
+    for (const slot of slots.values()) applyEdits(slot)
+    void Promise.resolve(render(tr.time)).catch(() => {}) // the Stage says what a Scene threw
+    return true
+  }
+  Object.assign(window, { kapecutEdits: Object.assign(giveEdits, { preview }) })
+  let editsBroken: string[] = []
+  const readEditsFile = async () => {
+    const res = await fetch('/project/edits.json', { cache: 'no-store' })
+    editsBroken = res.ok || res.status === 404 ? handEdits.read(res.ok ? await res.text() : '') : ['edits.json could not be read. Save it again'] // the last good ones stay
+  }
+  // Said in the Library's line, and only when it is news: every reload comes by here.
+  let editsSaid = ''
+  const sayEdits = () => {
+    const lost = handEdits.left([...slots.values()].map((s) => ({ file: s.file, ids: s.error ? undefined : (s.parts ?? []).flatMap((p) => p.id ?? []) })))
+    const skipped = [...slots.values()].flatMap((s) => (s.skipped ?? []).map((line) => `${s.file}: ${line}`))
+    const all = [...editsBroken, ...(skipped.length ? [`Some of your changes were skipped. ${skipped.join('. ')}`] : []), ...(lost.length ? [`Kept, but their Part is gone: ${lost.join(', ')}`] : [])]
+    const line = all.join('. ').slice(0, 600)
+    if (line === editsSaid) return
+    if (line || $('files-status').textContent === editsSaid) files.say(line)
+    editsSaid = line
+  }
   // The Scene's output canvas (ADR 0001), as the DOM element, so it can be drawn from. null when the page has none.
   const canvasOf = (slot: Slot) => win(slot).document.getElementById('c') as unknown as HTMLCanvasElement | null
   const slotAt = (t: number) => {
@@ -204,12 +245,12 @@ async function openProject(dir: string, opened: Project & { name: string }, path
       )
       const w = win(slot)
       const total = (slot.total = (await openScene(w, project.size, t)).total)
-      slot.parts = sceneParts(w, total, project.size)
       slot.beats = sceneBeats(w, total)
       slot.error = slot.drawError = slot.thumbs = undefined
+      applyEdits(slot) // again: a drag may have gone on while it opened
     } catch (e) {
       slot.error = `${slot.file}: ${errorText(e)}`
-      slot.thumbs = slot.parts = slot.beats = undefined // no picture, Parts or beats the Scene no longer draws
+      slot.thumbs = slot.parts = slot.beats = slot.skipped = undefined // no picture, Parts or beats the Scene no longer draws
     }
   }
 
@@ -250,7 +291,7 @@ async function openProject(dir: string, opened: Project & { name: string }, path
     scenes.mark(scene)
     $('scene-name').textContent = slot.file
     $('scene-count').textContent = `${scene + 1} of ${project.scenes.length}`
-    code.at(slot.file, sceneTime)
+    if (!replay.running()) code.at(slot.file, sceneTime) // a replay shows the code it types over the panel
     around.at(t, scene, sceneTime)
     notes.draw()
     zone.at(frameAt(t, project.fps))
@@ -308,7 +349,7 @@ async function openProject(dir: string, opened: Project & { name: string }, path
   new ResizeObserver(() => slots.forEach((s) => fit(project.size, s.frame))).observe(well)
   const audio = createAudio(new AudioContext()) // one per page: switching Projects reloads the page
   const tr = wireTransport(project.fps, render, audio, takeTime(dir))
-  const tl = wireTimeline(project.fps, tr, { list: () => project.audio, edit: (list) => void saveAudio(list) })
+  const tl = wireTimeline(project.fps, tr, { list: () => project.audio, edit: (name, audio, hold) => void saveEdit(name, { audio }, hold) })
   // A Note finds its Frame by Scene + Scene time, so it stays put when Claude re-orders the Scenes; a span by its start.
   const notes = wireNotes({
     size: project.size,
@@ -332,10 +373,22 @@ async function openProject(dir: string, opened: Project & { name: string }, path
     copyPrompt: (open) => copyPrompt(fixPrompt({ project: dir, ...paths, open })),
   })
   tl.showNotes(notes)
+  // Before this page's own listeners for saves, so a save ends a replay first.
+  const replay = wireReplay({
+    tr,
+    size: project.size,
+    film: () => ({ duration: layout.duration, scenes: layout.rows(), parts: film }),
+    lanes: () => decoded,
+    ready: () => !projectError && !viewerPaused,
+    showAll: tl.showAll,
+    keepTabs: panels.keep,
+    front: panels.show,
+    urlOf: projectUrl,
+  })
   const zone = wireZone({
     size: project.size,
     platforms: () => project.platforms ?? [],
-    pick: (platforms) => void saveEdit({ platforms }, () => kapecut.project.setPlatforms(platforms)),
+    pick: (platforms) => void saveEdit('Change platforms', { platforms }),
     film: () => film,
   })
   const mute = $('mute')
@@ -376,7 +429,7 @@ async function openProject(dir: string, opened: Project & { name: string }, path
     audio: () => project.audio.map((a) => a.file),
     place: (file) => place(file),
   })
-  const place = (file: string) => saveAudio([...project.audio, { file, start: frameAt(tr.time, project.fps) / project.fps, volume: 1 }])
+  const place = (file: string) => saveEdit('Add sound', { audio: [...project.audio, { file, start: frameAt(tr.time, project.fps) / project.fps, volume: 1 }] })
   // The first Frame of the Scene before (-1) or after (1) the one on screen; undefined past either end.
   const sceneStart = (by: number) => {
     const rows = layout.rows()
@@ -400,32 +453,35 @@ async function openProject(dir: string, opened: Project & { name: string }, path
     },
     mute: { run: () => mute.click(), enabled: () => !mute.hidden, checked: () => mute.getAttribute('aria-pressed') === 'true' },
   })
-  // The app's edits (the Timeline's, where it will be posted): shown at once, then written to project.json by main, which
-  // merges them into the file on disk.
+  // The way in for every edit the app makes to project.json (#91): shown at once, then written by main, which puts only
+  // what changed into the file on disk and gives it to Undo by its name. hold: the same for each write of one held key.
   // A re-read keeps the page's own values when an edit was being written or was made while it read: the disk it read may
-  // hold an older edit.
+  // hold an older edit. It then reads once more after the last write (behind), for what else had changed.
   let writes = 0
   let edits = 0
-  const saveAudio = (list: Audio[]) => saveEdit({ audio: list }, () => kapecut.project.setAudio(list), () => (void loadAudio(true), void files.refresh()))
-  const saveEdit = async (change: Partial<Project>, write: () => Promise<boolean>, shown = () => {}) => {
+  let behind = false
+  const saveEdit = async (name: string, change: Editable, hold?: string) => {
     if (projectError) return files.say('project.json has an error. Fix it, save, then try again') // main would refuse it too
+    const from = Object.fromEntries(Object.keys(change).map((k) => [k, project[k as keyof Editable]])) as Editable
     project = { ...project, ...change }
-    shown()
+    if (change.audio) (void loadAudio(true), void files.refresh())
     edits++
     writes++
     try {
-      if (await write()) queueSave('project.json') // changed on disk meanwhile: take it whole
+      if (await kapecut.project.edit({ name, from, to: change, hold })) queueSave('project.json') // changed on disk meanwhile: take it whole
     } catch (e) {
       files.say(errorText(e))
       queueSave('project.json') // the list on disk comes back
     } finally {
       writes--
+      if (!writes && behind) ((behind = false), queueSave('project.json'))
     }
   }
 
   // Reloads the given Scene pages and keeps the Project time; the Scene on screen reopens at its own Scene time.
-  const reload = (list: Slot[]) =>
-    tr.reload(async (t) => {
+  const reload = (list: Slot[]) => {
+    replay.stop()
+    return tr.reload(async (t) => {
       try {
         const { slot, sceneTime } = slotAt(t)
         await Promise.all(list.map((s) => load(s, s === slot ? sceneTime : 0)))
@@ -437,6 +493,7 @@ async function openProject(dir: string, opened: Project & { name: string }, path
         around.set(film)
         zone.draw()
         scenes.render() // even after a throw: a stale list would seek by an old Scene index
+        sayEdits()
         menusChanged()
         notes.renderList() // new Scene lengths and order: flags and labels
         tl.scenes(
@@ -448,6 +505,7 @@ async function openProject(dir: string, opened: Project & { name: string }, path
       }
       return { total: layout.duration }
     })
+  }
 
   const scenes = wireScenes({
     fps: project.fps,
@@ -462,7 +520,9 @@ async function openProject(dir: string, opened: Project & { name: string }, path
     changed: () => queueSave('project.json'),
   })
 
-  let queue = reload(sync())
+  wireUndo({ paused: () => viewerPaused, inTurn: scenes.inTurn, changed: () => queueSave('project.json'), say: files.say })
+
+  let queue = readEditsFile().then(() => reload(sync()))
   // One reload at a time; saves landing meanwhile collapse into one pass over every file saved.
   const saved = new Set<string>()
   const applySaves = async () => {
@@ -475,7 +535,10 @@ async function openProject(dir: string, opened: Project & { name: string }, path
         if (next === SET_UP) throw new Error(`No project.json in ${folderName(dir)}`) // deleted: the last good Project keeps playing
         // shortcut: a new Design size or fps reopens the page; rebuild in place if that turns out common.
         if (next.size.w !== project.size.w || next.size.h !== project.size.h || next.fps !== project.fps) return keepTime(dir, tr.time), location.reload()
-        project = writing || writes || made !== edits ? { ...next, audio: project.audio, platforms: project.platforms } : next
+        const busy = writing || writes || made !== edits
+        project = busy ? { ...next, audio: project.audio, platforms: project.platforms } : next
+        if (busy && writes) behind = true
+        else if (busy) queueSave('project.json')
         projectError = undefined
         projectState = 'ready'
       } catch (e) {
@@ -487,7 +550,16 @@ async function openProject(dir: string, opened: Project & { name: string }, path
       void files.refresh() // the Scenes it leaves out and the Audio files it adds
     }
     const fresh = sync()
-    const others = changed.filter((f) => f !== 'project.json')
+    const others = changed.filter((f) => f !== 'project.json' && f !== 'edits.json')
+    if (changed.includes('edits.json')) {
+      await readEditsFile()
+      for (const slot of slots.values()) {
+        if (slot.error || slot.total === undefined || others.includes(slot.file)) continue // it opens below
+        applyEdits(slot)
+        slot.thumbs = undefined
+        await takeThumbs(slot, tr.time)
+      }
+    }
     if (changed.includes('project.json') || others.some(isAudio)) void loadAudio(!others.some(isAudio))
     // A saved file no Scene is named after (a script, an image) may be used by any Scene. Dotfiles and .git
     // (editor swap files, git) are not. Folders never arrive: watchProject drops them.
@@ -973,6 +1045,7 @@ state
       provide({ connect: { run: connect, label: () => (isConnected() ? 'Agent connected, copy again' : 'Connect your agent') } })
     }
     if (project) $('main').classList.add('open') // the panels around the Stage
+    if (current && project) wireReference(async ({ kind }) => copyPrompt(referencePrompt({ project: current, session, skill, kind, style: await kapecut.templates.style().catch(() => null) })))
     if (project === SET_UP) return showSetUp(current!)
     if (project) return openProject(current!, project, { session, skill }, live).catch((e) => showError(errorText(e), 'Project error'))
     if (project === null) {

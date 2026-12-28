@@ -71,8 +71,12 @@ Seconds from the start of the first Scene. The Scenes follow each other in order
 _Avoid_: global time, timecode
 
 **Part**:
-One named thing inside a Scene that starts and ends at a Scene time: a headline, a picture, a camera push. A Scene says which Parts it has, in `window.PARTS` (ADR 0009); one that does not still plays. On the Timeline a Part is a clip, which brightens while the playhead is on it.
+One named thing inside a Scene that starts and ends at a Scene time: a headline, a picture, a camera push. A Scene says which Parts it has, in `window.PARTS` (ADR 0009); one that does not still plays. A Part with an `id` in a Scene made with `kcParts` can be edited by hand. On the Timeline a Part is a clip, which brightens while the playhead is on it.
 _Avoid_: layer, clip, element, track
+
+**Hand edit**:
+A value of a Part the user changed in KapeCut: its start, end, words, place, size, colour or easing. Kept in `edits.json`, which only KapeCut writes, and it wins over the Scene's own value (ADR 0015).
+_Avoid_: override, tweak
 
 **Lane**:
 One row of the Timeline, holding one kind of Part or one Audio file. The Part Lanes are layout, type, camera and light, in that order, with the moves Lane under them: a dot where each Part starts and at each beat of `window.EVENTS`. One button hides them.
@@ -143,6 +147,10 @@ _Avoid_: theme (that is KapeCut's own colours), preset, skin
 The copy of a Template, or of the look of a user's own reference, inside one Project, which the Agent follows for every Scene: its `style` folder. A Project has at most one.
 _Avoid_: theme, brand kit
 
+**Reference**:
+The user's own video or picture whose look they want, in the Project as hidden still pictures only (ADR 0011). The Agent writes a Style from them, with one sample Scene that the user says yes or no to in KapeCut. A Project has at most one.
+_Avoid_: inspiration, source video, moodboard
+
 **Templates tab**:
 The tab beside the Library with the same wall of Templates, the Project's Style marked with a check. Using another one changes the Style: the old one goes to the OS trash, after a question when its files were edited. The Scenes stay as they are until the Agent gets the Restyle prompt.
 _Avoid_: style picker, theme switcher
@@ -166,6 +174,9 @@ The text Scene > **Copy Parts prompt** copies, offered while some Scene has no P
 
 **Restyle prompt**:
 The text the Templates tab's **Restyle prompt** and Scene > **Copy Restyle prompt** copy, for a film with a Style: where the KapeCut instructions are, the Project folder, the Session file to check, the Style and the Scenes, and that the Agent redraws those Scenes and keeps the words, order, lengths, times, Parts, Notes and sound.
+
+**Reference prompt**:
+The text "Copy the prompt" copies once a Reference has its stills: where the KapeCut instructions are, the Project folder, the Session file to check, where the stills are, that only the look and motion are taken, and that the Agent stops after one sample Scene.
 
 **Style prompt**:
 The text the Save as Template window's **Copy prompt** copies for a film with no guide or no motion helper: where the KapeCut instructions are, the Project folder, the Session file to check, the Scenes, and that the Agent writes the missing files from them and changes no Scene.
@@ -195,6 +206,10 @@ A newer published GitHub Release of KapeCut, found by the check at launch or Che
 **Guide**:
 The short step panel Crew > Guide opens: open a folder, connect your Agent, watch the Scenes arrive, reorder them and pin Notes, copy the Fix prompt, Export. Opens by itself on the first launch only.
 _Avoid_: tutorial, tour, onboarding
+
+**Undo**:
+Taking back the newest edit the app made to the Project's film: a sound moved, added or removed, a Scene moved, the Platforms picked. Edit > Undo names it ("Undo Move sound"); Redo makes it again. One drag or one held key is one edit. What the Agent changed since stays as the Agent has it. The list of edits ends when a Project opens. Notes, the Style and a deleted Scene are not undone. While text is typed, Undo is for the typing.
+_Avoid_: history, revert
 
 **Recent Projects**:
 The Projects File > Recent Projects lists. File > Remove from Recent Projects takes one off the list only; the folder is never touched.

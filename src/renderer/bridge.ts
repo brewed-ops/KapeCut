@@ -1,12 +1,17 @@
 import type { EditRole, MenuModel, RunFromMenu } from '../main/menu'
 import type { FilmLook, Loaded, Pick } from '../main/save-template'
 import type { Settings, Theme } from '../main/settings'
+import type { Taken } from '../main/project-files'
 import type { Checks, Media } from '../main/setup-checks'
+import type { UndoNames } from '../main/undo-list'
 import type { UpdateStatus } from '../main/update-status'
 import type { Activity } from './crew/activity'
+import type { Reference } from './style/reference'
 import type { ListedTemplate, Style } from './style/template'
-import type { Audio, SceneEntry } from './viewer/project'
-import type { PlatformId } from './zone/zone'
+import type { Audio, Project, SceneEntry } from './viewer/project'
+
+/** The keys of project.json the page may change by itself (EDITABLE in src/main/project-files.ts). */
+export type Editable = { audio?: Project['audio']; platforms?: Project['platforms'] }
 
 /** What main offers the app page (src/preload/index.ts). */
 export type Bridge = {
@@ -20,10 +25,15 @@ export type Bridge = {
     openRecent(dir: string): Promise<string | undefined>
     /** Takes `dir` off Recent Projects, never touching the folder. Throws when it is not on the list. Resolves to the list. */
     removeRecent(dir: string): Promise<string[]>
-    /** Writes project.json's audio list. True: the file had changed on disk, read it again. */
-    setAudio(list: Audio[]): Promise<boolean>
-    /** Writes project.json's platforms, where the video will be posted. Resolves as setAudio. */
-    setPlatforms(list: PlatformId[]): Promise<boolean>
+    /** Writes one edit into project.json, which Undo then has by `name`: what differs between `from`, the keys as the page
+     *  had them, and `to`. hold: shared by the writes of one held key, which are one step. True: the file has more than
+     *  the page knows, read it again. Throws when someone else changed the same value meanwhile. */
+    edit(edit: { name: string; from: Editable; to: Editable; hold?: string }): Promise<boolean>
+    /** Undoes the newest edit or makes the last one undone again, after every write on its way; null: there is none.
+     *  Read project.json again after. Throws during an Export. */
+    takeStep(way: 'undo' | 'redo'): Promise<Taken | null>
+    /** Called with what Undo and Redo would take now, then on every change. */
+    onUndoNames(cb: (names: UndoNames) => void): void
     /** Takes Scene `index` (named `file`) out of project.json and moves its page to the OS trash. Throws on the last Scene,
      *  when the list on disk no longer has `file` there, or during an Export. Resolves to the list it took the Scene from. */
     deleteScene(index: number, file: string): Promise<SceneEntry[]>
@@ -55,6 +65,22 @@ export type Bridge = {
     finish(stillAt: number): Promise<void>
     /** Stops at any point and leaves nothing. Resolves to the Project files its Scenes asked for and did not get. */
     abort(): Promise<string[]>
+  }
+  /** The user's own reference (#84, ADR 0011), one job at a time, none during an Export. */
+  reference: {
+    /** As it is on disk now, null without one. */
+    get(): Promise<Reference | null>
+    /** Makes the stills of a dropped file, in place of the ones before. Throws what is wrong with it, or 'Cancelled'. */
+    take(file: File): Promise<void>
+    /** The same for a file from the open dialog. false: the user picked none. */
+    choose(): Promise<boolean>
+    cancel(): Promise<void>
+    /** Makes the Agent's Style the Project's. 'edited': as with a Template, ask and call again with sure. */
+    use(sure: boolean): Promise<'done' | 'edited'>
+    /** To the OS trash, the Agent's sample with it. */
+    remove(): Promise<void>
+    /** How far the stills are, 0 to 1. */
+    onProgress(cb: (done: number) => void): void
   }
   /** The open Project's files ('/'-separated). choose copies picked files in and resolves to a message. */
   files: {

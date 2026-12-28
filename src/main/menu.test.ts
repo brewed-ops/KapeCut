@@ -47,3 +47,12 @@ test('the app keeps reload, devtools and its close or quit; nothing zooms the pa
   }
   expect(menuTemplate(model, true, () => {})[0].role).toBe('appMenu')
 })
+
+test('Undo of the film is an item with its key; under a Mac\'s own open or save panel it is the panel\'s text', () => {
+  const run = vi.fn()
+  const film: MenuModel = [{ label: 'Edit', items: [{ id: 'undo', label: 'Undo Move sound', key: '\u2318Z', accelerator: 'CmdOrCtrl+Z', enabled: true }] }]
+  const [undo] = sub(menuTemplate(film, true, run), 'Edit')
+  expect(undo).toMatchObject({ label: 'Undo Move sound', accelerator: 'CmdOrCtrl+Z', enabled: true })
+  expect(undo).not.toHaveProperty('role')
+  expect(sub(menuTemplate(film, true, run, true), 'Edit')[0]).toEqual({ role: 'undo', label: 'Undo Move sound' })
+})

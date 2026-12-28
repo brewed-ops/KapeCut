@@ -2,7 +2,7 @@ import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync,
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { copyIn, deleteScene, listFiles, moveScene, readDrop, writeAudio, writePlatforms } from './project-files'
+import { addFixed, copyIn, deleteScene, listFiles, moveScene, openUndoList, readDrop, saveEdit, takeStep, undoNames } from './project-files'
 import { MAX_LISTED } from '../renderer/files/kind'
 import { ownCopy, ownLanded, ownWrite } from './owned-writes'
 
@@ -14,6 +14,8 @@ function project(json: unknown = PROJECT) {
   return dir
 }
 const read = (dir: string) => JSON.parse(readFileSync(join(dir, 'project.json'), 'utf8'))
+const writeAudio = (dir: string, audio: unknown) => saveEdit(dir, { name: 'Move sound', to: { audio } })
+const writePlatforms = (dir: string, platforms: unknown) => saveEdit(dir, { name: 'Change platforms', to: { platforms } })
 
 describe('copyIn', () => {
   it('copies any file into the Project; a name clash gets a suffix and never overwrites', async () => {
@@ -94,7 +96,7 @@ describe('listFiles', () => {
   it("lists every file in the Project but the app's own, hidden folders and anything behind a link", async () => {
     const dir = project()
     for (const d of ['img', 'notes', '.git', 'node_modules']) mkdirSync(join(dir, d))
-    for (const f of ['a.html', 'click.wav', 'img/logo.png', 'notes.json', 'notes/note-1.png', '.git/HEAD', 'node_modules/x.js', '.swp', 'project.json.12-3.tmp', 'notes.json.12-4.tmp'])
+    for (const f of ['a.html', 'click.wav', 'img/logo.png', 'notes.json', 'notes/note-1.png', '.git/HEAD', 'node_modules/x.js', '.swp', 'project.json.12-3.tmp', 'notes.json.12-4.tmp', 'edits.json', 'edits.json.12-5.tmp'])
       writeFileSync(join(dir, f), 'x')
     const out = temp('outside')
     writeFileSync(join(out, 'secret.txt'), 'x')
@@ -109,7 +111,7 @@ describe('listFiles', () => {
   }, 30_000) // 2005 files on Windows passed the 5 s default under a full parallel run (1 in 3, #82)
 })
 
-describe('writeAudio', () => {
+describe('saveEdit, a sound', () => {
   it("writes only project.json's audio list, keeping every other key", async () => {
     const dir = project()
     await writeAudio(dir, [{ file: 'a.wav', start: 1.5, volume: 1, junk: 1 }])
@@ -157,7 +159,7 @@ describe('writeAudio', () => {
   })
 })
 
-describe('writePlatforms', () => {
+describe('saveEdit, the platforms', () => {
   it("writes only project.json's platforms, keeping every other key, and says to re-read a file that changed", async () => {
     const dir = project()
     expect(await writePlatforms(dir, ['youtube-shorts', 'tiktok'])).toBe(true)
@@ -345,5 +347,156 @@ describe('a film with Strips (ADR 0013)', () => {
     expect(read(dir).scenes).toEqual(['a.html', held, off])
     await deleteScene(dir, 1, 'b.html', trash)
     expect([read(dir).scenes, trashed]).toEqual([['a.html', off], [join(dir, 'b.html')]])
+  })
+})
+
+describe('saveEdit, from what the page showed', () => {
+  const sound = (file: string, start: number, more = {}) => ({ file, start, volume: 1, ...more })
+
+  it('changes only what the edit changed: a save the page has not seen is kept, and the page told to read again', async () => {
+    const dir = project({ ...PROJECT, audio: [{ file: 'a.wav', start: 0, mine: 1 }, { file: 'b.wav', start: 1 }] })
+    const from = { audio: [sound('a.wav', 0), sound('b.wav', 1)] }
+    await writePlatforms(dir, []) // from here on only another's save makes the file newer than the page
+    writeFileSync(join(dir, 'project.json'), JSON.stringify({ ...PROJECT, audio: [{ file: 'a.wav', start: 0, mine: 1 }, { file: 'b.wav', start: 1, volume: 0.2 }, { file: 'c.wav', start: 4 }] }))
+    expect(await saveEdit(dir, { name: 'Move sound', from, to: { audio: [sound('a.wav', 2), sound('b.wav', 1)] } })).toBe(true)
+    expect(read(dir)).toEqual({ ...PROJECT, audio: [{ file: 'a.wav', start: 2, volume: 1, mine: 1 }, { file: 'b.wav', start: 1, volume: 0.2 }, { file: 'c.wav', start: 4, volume: 1 }] })
+    // The page still has its old list: the write is the app's own, but not all the page shows is so.
+    expect(await saveEdit(dir, { name: 'Remove sound', from: { audio: [sound('a.wav', 2), sound('b.wav', 1)] }, to: { audio: [sound('a.wav', 2)] } }).catch((e) => e.message)).toMatch('changed the same thing')
+    expect(await saveEdit(dir, { name: 'Move sound', from: { audio: [sound('a.wav', 2)] }, to: { audio: [sound('a.wav', 3)] } })).toBe(true)
+    expect(read(dir).audio.map((a: { start: number }) => a.start)).toEqual([3, 1, 4])
+  })
+
+  it('refuses when that very value was changed meanwhile; the file and the list of edits stay as they are', async () => {
+    const dir = project({ ...PROJECT, audio: [sound('a.wav', 5)] })
+    const before = readFileSync(join(dir, 'project.json'), 'utf8')
+    await expect(saveEdit(dir, { name: 'Move sound', from: { audio: [sound('a.wav', 0)] }, to: { audio: [sound('a.wav', 1)] } })).rejects.toThrow('changed the same thing')
+    expect(readFileSync(join(dir, 'project.json'), 'utf8')).toBe(before)
+    expect(undoNames(dir)).toEqual({})
+  })
+
+  it('takes only the keys the app may write, and a name', async () => {
+    const dir = project()
+    for (const bad of [{ name: 'x', to: { size: { w: 2, h: 2 } } }, { name: 'x', to: {} }, { name: '', to: { audio: [] } }, { name: 'x' }, null]) await expect(saveEdit(dir, bad)).rejects.toThrow('not an edit')
+    expect(read(dir)).toEqual(PROJECT)
+  })
+})
+
+describe('takeStep', () => {
+  const START = { ...PROJECT, scenes: ['a.html', 'b.html', 'c.html'], audio: [{ file: 'a.wav', start: 0, volume: 1 }] }
+  const sound = (file: string, start: number) => ({ file, start, volume: 1 })
+  const film = () => {
+    const dir = project(START)
+    openUndoList(dir)
+    return dir
+  }
+  const at = (index: number, file: string) => ({ index, file })
+  const EDITS: Record<string, (dir: string) => Promise<unknown>> = {
+    'Move sound': (dir) => writeAudio(dir, [sound('a.wav', 2)]),
+    'Add sound': (dir) => writeAudio(dir, [sound('a.wav', 0), sound('b.wav', 1)]),
+    'Remove sound': (dir) => writeAudio(dir, []),
+    'Move Scene': (dir) => moveScene(dir, at(0, 'a.html'), at(2, 'c.html')),
+    'Change platforms': (dir) => writePlatforms(dir, ['tiktok']),
+  }
+
+  it.each(Object.entries(EDITS))('%s: undo gives the file back what it held, redo what the edit made', async (_name, edit) => {
+    const dir = film()
+    await edit(dir)
+    const made = read(dir)
+    expect(made).not.toEqual(START)
+    expect(await takeStep(dir, 'undo')).toMatchObject({ kept: 'none' })
+    expect(read(dir)).toEqual(START)
+    expect(ownWrite(join(dir, 'project.json'))).toBe(true)
+    await takeStep(dir, 'redo')
+    expect(read(dir)).toEqual(made)
+  })
+
+  it('all of them, back to the start and forward again', async () => {
+    const dir = film()
+    const states = [read(dir)]
+    for (const edit of Object.values(EDITS)) states.push((await edit(dir), read(dir)))
+    for (const s of states.slice(0, -1).reverse()) expect((await takeStep(dir, 'undo'), read(dir))).toEqual(s)
+    expect(await takeStep(dir, 'undo')).toBeNull()
+    for (const s of states.slice(1)) expect((await takeStep(dir, 'redo'), read(dir))).toEqual(s)
+    expect(await takeStep(dir, 'redo')).toBeNull()
+  })
+
+  it('waits for a write on its way, and two at once take two steps', async () => {
+    const dir = film()
+    const all = [writeAudio(dir, [sound('a.wav', 1)]), writeAudio(dir, [sound('a.wav', 2)]), takeStep(dir, 'undo'), takeStep(dir, 'undo')]
+    await Promise.all(all)
+    expect(read(dir)).toEqual(START)
+    expect(undoNames(dir)).toEqual({ redo: { name: 'Move sound' } })
+  })
+
+  it('leaves alone what was changed outside since, says how much, and keeps the rest that was written there', async () => {
+    const dir = film()
+    await writePlatforms(dir, ['tiktok'])
+    await writeAudio(dir, [sound('a.wav', 2)])
+    const now = { ...read(dir), name: 'New name', audio: [sound('a.wav', 7), sound('b.wav', 1)] }
+    writeFileSync(join(dir, 'project.json'), JSON.stringify(now))
+    expect(await takeStep(dir, 'undo')).toEqual({ name: 'Move sound', kept: 'all' })
+    expect(read(dir)).toEqual(now)
+    expect(await takeStep(dir, 'undo')).toEqual({ name: 'Change platforms', kept: 'none' })
+    const { platforms: _, ...rest } = now
+    expect(read(dir)).toEqual(rest)
+  })
+
+  it('a volume the list left out is filled in by the first edit and is no part of it', async () => {
+    const dir = project({ ...START, audio: [{ file: 'a.wav', start: 0 }, { file: 'b.wav', start: 1 }] })
+    openUndoList(dir)
+    await writeAudio(dir, [sound('a.wav', 2), sound('b.wav', 1)])
+    writeFileSync(join(dir, 'project.json'), JSON.stringify({ ...read(dir), audio: [sound('a.wav', 2), { ...sound('b.wav', 1), volume: 0.4 }] }))
+    expect(await takeStep(dir, 'undo')).toEqual({ name: 'Move sound', kept: 'none' })
+    expect(read(dir).audio).toEqual([sound('a.wav', 0), { ...sound('b.wav', 1), volume: 0.4 }])
+  })
+
+  it('a step that would leave a film the app cannot open is not taken', async () => {
+    const dir = film()
+    writeFileSync(join(dir, 'project.json'), JSON.stringify({ ...START, audio: [] }))
+    await writeAudio(dir, [sound('a.wav', 0)])
+    await writeAudio(dir, [])
+    symlinkSync(temp('outside'), join(dir, 'a.wav'), 'junction') // the sound now leads out of the Project
+    expect(await takeStep(dir, 'undo')).toEqual({ name: 'Move sound', kept: 'all' })
+    expect(read(dir).audio).toEqual([])
+  })
+
+  it('a failed write leaves the step on the list, and a failed edit adds none', async () => {
+    const dir = film()
+    await writeAudio(dir, [sound('a.wav', 2)])
+    const good = readFileSync(join(dir, 'project.json'), 'utf8')
+    writeFileSync(join(dir, 'project.json'), '{ nope')
+    await expect(takeStep(dir, 'undo')).rejects.toThrow('project.json has an error')
+    await expect(writeAudio(dir, [])).rejects.toThrow('project.json has an error')
+    expect(undoNames(dir)).toEqual({ undo: { name: 'Move sound' } })
+    writeFileSync(join(dir, 'project.json'), good)
+    await takeStep(dir, 'undo')
+    expect(read(dir)).toEqual(START)
+  })
+
+  it('a deleted Scene cannot be undone and says so; one whose move to the trash failed is no step', async () => {
+    const dir = film()
+    writeFileSync(join(dir, 'b.html'), 'b')
+    await writeAudio(dir, [sound('a.wav', 2)])
+    await deleteScene(dir, 1, 'b.html', () => Promise.reject(new Error('busy'))).catch(() => {})
+    expect(undoNames(dir)).toEqual({ undo: { name: 'Move sound' } })
+    await deleteScene(dir, 1, 'b.html', async (p) => rmSync(p))
+    expect(undoNames(dir).undo).toMatchObject({ name: 'Delete Scene', cannot: expect.stringContaining('trash') })
+    expect(await takeStep(dir, 'undo')).toMatchObject({ name: 'Delete Scene', cannot: expect.stringContaining('trash') })
+    expect(read(dir).scenes).toEqual(['a.html', 'c.html'])
+    await takeStep(dir, 'undo')
+    expect(read(dir)).toEqual({ ...START, scenes: ['a.html', 'c.html'] })
+  })
+
+  it('opening a Project, the same one too, starts a new list; an edit still on its way joins neither', async () => {
+    const dir = film()
+    const late = writeAudio(dir, [sound('a.wav', 2)])
+    const seen: unknown[] = []
+    openUndoList(dir, (names) => seen.push(names))
+    await late
+    expect(undoNames(dir)).toEqual({})
+    expect(seen).toEqual([])
+    addFixed(dir, 'Change Style', 'why')
+    expect(seen).toEqual([{ undo: { name: 'Change Style', cannot: 'why' } }])
+    expect(undoNames(temp('other'))).toEqual({})
   })
 })

@@ -59,6 +59,23 @@ test('Alt with an arrow moves a Scene, and the bare arrow still steps a Frame', 
   expect(entry('move-later')).not.toHaveProperty('accelerator')
 })
 
+test('Undo and Redo are the text field\'s while text is typed, and the film\'s once it has code for them', () => {
+  const find = (typing: boolean, id = 'undo') => c.menuModel(true, typing).flatMap((m) => m.items).find((i) => 'id' in i && i.id === id)
+  expect(find(false)).toMatchObject({ label: 'Undo', role: 'undo', enabled: false }) // no Project open
+  c.provide({ undo: { run: () => {}, label: () => 'Undo Move sound' }, redo: { run: () => {}, enabled: () => false } })
+  expect(find(false)).toMatchObject({ label: 'Undo Move sound', accelerator: 'CmdOrCtrl+Z', enabled: true })
+  expect(find(false)).not.toHaveProperty('role')
+  expect(find(false, 'redo')).toMatchObject({ key: '\u21e7\u2318Z', accelerator: 'Shift+CmdOrCtrl+Z', enabled: false })
+  expect(find(true)).toMatchObject({ label: 'Undo', role: 'undo' })
+  expect(find(false, 'copy')).toMatchObject({ role: 'copy' })
+  const id = (e: KeyboardEvent) => c.commandFor(e, false)
+  expect(id(press('z', 'KeyZ', { ctrlKey: true }))).toBe('undo')
+  expect(id(press('Z', 'KeyZ', { ctrlKey: true }))).toBe('undo') // Caps Lock
+  expect(id(press('Z', 'KeyZ', { ctrlKey: true, shiftKey: true }))).toBe('redo')
+  expect(id(press('z', 'KeyZ'))).toBeUndefined()
+  expect(id(press('c', 'KeyC', { ctrlKey: true }))).toBeUndefined()
+})
+
 test('no key belongs to two commands', () => {
   const keys = c.MENUS.flatMap((m) => m.items).flatMap((i) => (i === '-' ? [] : [...(i.keys ?? [])]))
   expect(new Set(keys).size).toBe(keys.length)

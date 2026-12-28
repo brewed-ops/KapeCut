@@ -55,6 +55,23 @@ const rests = (page: Page, id: CursorId, spot: () => Promise<{ x: number; y: num
     expect(p, `${id} is out`).not.toBeNull()
     expect(Math.hypot(p!.x - s.x, p!.y - s.y), `${id} at ${JSON.stringify(p)}, not ${JSON.stringify(s)}`).toBeLessThan(12)
   }).toPass({ timeout: 10_000 })
+/** From now on, whether the cursor has been within a few px of a spot. Noted in the page on every Frame: a stop of under a second is over before a slow machine asks. */
+const follow = async (page: Page, id: CursorId) => {
+  await page.evaluate((id) => {
+    const w = window as unknown as Hooked & { path: { x: number; y: number }[] }
+    w.path = []
+    const note = () => {
+      const p = w.kapecutCrew.at(id)
+      if (p) w.path.push({ x: p.x, y: p.y })
+      requestAnimationFrame(note)
+    }
+    note()
+  }, id)
+  return async (spot: () => Promise<{ x: number; y: number }>) => {
+    const s = await spot()
+    await expect.poll(() => page.evaluate((s) => Math.min(...(window as unknown as { path: { x: number; y: number }[] }).path.map((p) => Math.hypot(p.x - s.x, p.y - s.y))), s), { timeout: 10_000 }).toBeLessThan(12)
+  }
+}
 const clip = (page: Page, label: string) => page.locator('#part-lanes button', { hasText: label })
 /** The right end of a clip, and a point of the 192 x 108 picture on the Stage. */
 const end = (page: Page, label: string) => async () => (await boxOf(clip(page, label)).then((b) => ({ x: b.x + b.width - 6, y: b.y + b.height / 2 })))
@@ -81,9 +98,10 @@ test('a line sends the member to the Part: its clip, and its place on the Stage 
 
 test('several lines at once: each has its log line, and one member goes to its Parts in turn', async () => {
   await withApp(async ({ page, say }) => {
+    const went = await follow(page, 'timeline-type')
     say(line('type', 'headline') + line('camera', 'push in') + line('type', 'caption'))
     // The headline lies half under the caption: its end is where it goes out of sight
-    await rests(page, 'timeline-type', async () => {
+    await went(async () => {
       const [under, over] = [await boxOf(clip(page, 'headline')), await boxOf(clip(page, 'caption'))]
       return { x: over.x - 6, y: under.y + under.height / 2 }
     })

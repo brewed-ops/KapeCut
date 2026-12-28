@@ -17,7 +17,7 @@ const cleanUp = (...dirs: string[]) => {
     }
 }
 const STAND_IN = 'skills/templates/stand-in'
-const inStyle = (n: number) => readFileSync(`${STAND_IN}/examples/scene-${n}.html`, 'utf8').replace('../motion.js', 'style/motion.js')
+const inStyle = (n: number) => readFileSync(`${STAND_IN}/examples/scene-${n}.html`, 'utf8').replaceAll('src="../', 'src="style/')
 /** A Scene that cannot draw without its picture. */
 const PHOTO = `<canvas id="c" width="1080" height="1920"></canvas><script src="style/motion.js"></script><script>
   const { g, W, H } = motion.page()
@@ -131,7 +131,7 @@ test('a film\'s look is saved, stands on the wall, and its examples draw in anot
     await page.getByRole('button', { name: 'Use this style' }).click()
     await expect(page.locator('.set-up')).toContainText('Style: Bakery look')
     // As SKILL.md has an Agent start: an example, its shared file now under style/, its picture beside it.
-    writeFileSync(join(second, 'one.html'), readFileSync(join(second, 'style/examples/scene-1.html'), 'utf8').replace('../motion.js', 'style/motion.js'))
+    writeFileSync(join(second, 'one.html'), readFileSync(join(second, 'style/examples/scene-1.html'), 'utf8').replaceAll('src="../', 'src="style/'))
     writeFileSync(join(second, 'project.json'), JSON.stringify({ size: { w: 1080, h: 1920 }, fps: 30, scenes: ['one.html'] }))
     await expect(page.locator('#export')).toBeEnabled({ timeout: 15_000 })
     await expect(page.locator('.error')).toHaveCount(0)

@@ -243,6 +243,8 @@ export function wireScenes(o: Options) {
 
   return {
     render,
+    /** Runs a job in turn with the Scene moves asked for, so an undo never overtakes one. */
+    inTurn: (job: () => Promise<unknown>) => (moves = moves.then(job).catch((e) => void (status.textContent = errorText(e)))),
     /** Scene `scene` is on screen. */
     mark(scene: number) {
       const item = sceneList.children[scene]?.firstElementChild

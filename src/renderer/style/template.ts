@@ -8,6 +8,8 @@ export type ListedTemplate = Template & { id: string; own: boolean }
 
 /** card: the parsed template.json, untrusted. files: every file of the folder by its path, with its size in bytes. Never throws. */
 export const readTemplate: (card: unknown, files: Record<string, number>) => { template: Template | null; problems: string[] } = rules.readTemplate
+/** The files of a Template that a Style an Agent wrote does not have. */
+export const MADE: string[] = rules.MADE
 /** The card alone, checked as if the files beside it were fine; null when it is not a good one. */
 export const readCardOnly = (card: unknown): Template | null => readTemplate(card, Object.fromEntries([...rules.FILES, 'examples/a.html'].map((f: string) => [f, 1]))).template
 /** What a user types for a card: one plain line, cut at the card's own length. */

@@ -47,6 +47,25 @@ describe('readParts', () => {
     expect(read(bad, headline)).toEqual({ parts: [headline], problems: [problem] })
   })
 
+  it('keeps the ids of a Scene that kcParts drives, and names a Part without one or with one taken (ADR 0015)', () => {
+    const ids = (...list: unknown[]) => readParts(list, { ...scene, ids: true })
+    const [a, b] = [{ ...headline, id: 'title' }, { ...headline, label: 'bar', id: 'bar' }]
+    expect(ids(a, b)).toEqual({ parts: [a, b], problems: [] })
+    // Each still shows as a clip, only without the id.
+    expect(ids(a, headline, { ...b, id: 'title' }, { ...b, id: 'a b' })).toEqual({
+      parts: [a, headline, { ...headline, label: 'bar' }, { ...headline, label: 'bar' }],
+      problems: [
+        'Part 2 "Press one key": has no id, so it cannot be edited',
+        'Part 3 "bar": has the id "title" of another Part: give each its own',
+        'Part 4 "bar": id must be letters, digits, - or _, at most 60',
+      ],
+    })
+  })
+
+  it('takes no id from a Scene that writes its own list: nothing there can be edited, and nothing is wrong', () => {
+    expect(read({ ...headline, id: 'title' }, { ...headline, id: 7 }, { ...headline, id: 'title' })).toEqual({ parts: [headline, headline, headline], problems: [] })
+  })
+
   it('holds times inside the Scene and a box inside the picture', () => {
     expect(read({ ...headline, from: -1, to: 99, box: { x: -100, y: 1000, w: 300, h: 1e300 } }).parts).toEqual([
       { ...headline, from: 0, to: 3, box: { x: 0, y: 1000, w: 200, h: 80 } },
