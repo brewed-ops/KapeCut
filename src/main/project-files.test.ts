@@ -2,7 +2,7 @@ import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync,
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { addFixed, copyIn, deleteScene, listFiles, moveScene, openUndoList, readDrop, saveEdit, takeStep, undoNames } from './project-files'
+import { addFixed, copyIn, deleteScene, listFiles, moveScene, openUndoList, readDrop, saveEdit, takeStep, trashPage, undoNames } from './project-files'
 import { MAX_LISTED } from '../renderer/files/kind'
 import { ownCopy, ownLanded, ownWrite } from './owned-writes'
 
@@ -271,6 +271,35 @@ describe('deleteScene', () => {
   })
 })
 
+describe('trashPage', () => {
+  it('moves a page that is not in the film to the trash as an app-owned change, and says undo cannot bring it back', async () => {
+    const dir = project()
+    openUndoList(dir)
+    const before = readFileSync(join(dir, 'project.json'), 'utf8')
+    writeFileSync(join(dir, 'spare.html'), 'x')
+    const trashed: string[] = []
+    await trashPage(dir, 'spare.html', async (p) => void (trashed.push(p), rmSync(p)))
+    expect(trashed).toEqual([join(dir, 'spare.html')])
+    expect(ownLanded(join(dir, 'spare.html'))).toBe(true)
+    expect(undoNames(dir).undo).toMatchObject({ name: 'Delete Scene', cannot: expect.stringContaining('trash') })
+    expect(readFileSync(join(dir, 'project.json'), 'utf8')).toBe(before)
+  })
+
+  it('refuses a page the film shows, whatever its case, and anything that is no page inside the Project; nothing is trashed', async () => {
+    const dir = project({ ...PROJECT, scenes: [{ file: 'a.html', off: true }] })
+    for (const f of ['a.html', 'b.txt']) writeFileSync(join(dir, f), 'x')
+    mkdirSync(join(dir, 'folder.html'))
+    symlinkSync(temp('outside'), join(dir, 'link'), 'junction')
+    const trash = async () => Promise.reject(new Error('trashed'))
+    for (const f of ['a.html', './a.html', ...(process.platform === 'linux' ? [] : ['A.html'])]) await expect(trashPage(dir, f, trash)).rejects.toThrow('is in the film')
+    for (const f of ['b.txt', 'gone.html', 'folder.html', '../x.html', 'link/x.html', '', 7]) await expect(trashPage(dir, f, trash)).rejects.toThrow('is not a Scene page of this Project')
+    writeFileSync(join(dir, 'spare.html'), 'x')
+    openUndoList(dir)
+    await expect(trashPage(dir, 'spare.html', trash)).rejects.toThrow('trashed')
+    expect([undoNames(dir), ownLanded(join(dir, 'spare.html'))]).toEqual([{}, false])
+  })
+})
+
 describe('moveScene', () => {
   const four = () => project({ ...PROJECT, scenes: ['a.html', 'b.html', 'c.html', 'd.html'], mine: 'kept' })
   const at = (index: unknown, file: unknown) => ({ index, file })
@@ -396,6 +425,8 @@ describe('takeStep', () => {
     'Remove sound': (dir) => writeAudio(dir, []),
     'Move Scene': (dir) => moveScene(dir, at(0, 'a.html'), at(2, 'c.html')),
     'Change platforms': (dir) => writePlatforms(dir, ['tiktok']),
+    'Remove 2 things': (dir) => saveEdit(dir, { name: 'Remove 2 things', to: { scenes: read(dir).scenes.slice(1), audio: [] } }),
+    'Duplicate Scene': (dir) => saveEdit(dir, { name: 'Duplicate Scene', to: { scenes: read(dir).scenes.flatMap((s: unknown) => [s, s]) } }),
   }
 
   it.each(Object.entries(EDITS))('%s: undo gives the file back what it held, redo what the edit made', async (_name, edit) => {
@@ -485,6 +516,22 @@ describe('takeStep', () => {
     expect(read(dir).scenes).toEqual(['a.html', 'c.html'])
     await takeStep(dir, 'undo')
     expect(read(dir)).toEqual({ ...START, scenes: ['a.html', 'c.html'] })
+  })
+
+  it('a Scene deleted while another Strip keeps its page is one step like any other, and so is an entry with no page to trash', async () => {
+    const dir = project({ ...START, scenes: ['a.html', { file: 'b.html', from: 1 }, 'b.html', 'gone.html'] })
+    openUndoList(dir)
+    writeFileSync(join(dir, 'b.html'), 'b')
+    const before = read(dir)
+    const trashed: string[] = []
+    const trash = async (p: string) => void trashed.push(p)
+    await deleteScene(dir, 1, 'b.html', trash)
+    await deleteScene(dir, 2, 'gone.html', trash)
+    expect([read(dir).scenes, trashed]).toEqual([['a.html', 'b.html'], []])
+    expect(undoNames(dir)).toEqual({ undo: { name: 'Remove Scene' } })
+    await takeStep(dir, 'undo')
+    await takeStep(dir, 'undo')
+    expect(read(dir)).toEqual(before)
   })
 
   it('opening a Project, the same one too, starts a new list; an edit still on its way joins neither', async () => {

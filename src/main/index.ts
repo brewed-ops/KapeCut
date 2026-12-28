@@ -13,7 +13,7 @@ import { readActivity } from './activity-file'
 import { ACTIVITY } from '../renderer/crew/activity'
 import { ownNotesWrite, writeNoteImage, writeNotes } from './notes-files'
 import { ownCopy, ownLanded, ownTemp, ownWrite } from './owned-writes'
-import { copyIn, deleteScene, listFiles, moveScene, openUndoList, readDrop, saveEdit, takeStep, undoNames } from './project-files'
+import { copyIn, deleteScene, listFiles, moveScene, openUndoList, readDrop, saveEdit, takeStep, trashPage, undoNames } from './project-files'
 import { handleReference } from './reference-ipc'
 import { writeSession } from './session-file'
 import { handleTemplates, serveTemplates } from './template-bridge'
@@ -152,7 +152,10 @@ function handleProjectFiles() {
   handle('notes:image', async (_e, n: unknown, png: unknown) => writeNoteImage(await dir(), n, png))
   handle('files:list', async () => listFiles(await dir()))
   handle('activity:read', (_e, from: unknown) => (projectDir ? readActivity(projectDir, from) : { lines: [], next: 0 }))
-  handle('project:edit', async (_e, edit: unknown) => saveEdit(await dir(), edit))
+  handle('project:edit', async (_e, edit: unknown) => {
+    if (exporting() && (edit as { to?: { scenes?: unknown } } | null)?.to?.scenes) throw new Error('Change the Scenes once the Export is done')
+    return saveEdit(await dir(), edit)
+  })
   handle('project:undo-names', () => (projectDir ? undoNames(projectDir) : {}))
   handle('project:take-step', async (_e, way: unknown) => {
     if (way !== 'undo' && way !== 'redo') throw new Error('Only undo or redo')
@@ -163,6 +166,10 @@ function handleProjectFiles() {
   handle('project:delete-scene', async (_e, index: unknown, file: unknown) => {
     if (exporting()) throw new Error('Delete Scenes once the Export is done')
     return deleteScene(await dir(), index, file, (p) => shell.trashItem(p))
+  })
+  handle('project:trash-page', async (_e, file: unknown) => {
+    if (exporting()) throw new Error('Delete Scenes once the Export is done')
+    return trashPage(await dir(), file, (p) => shell.trashItem(p))
   })
   handle('project:move-scene', async (_e, from: unknown, to: unknown) => {
     if (exporting()) throw new Error('Move Scenes once the Export is done')

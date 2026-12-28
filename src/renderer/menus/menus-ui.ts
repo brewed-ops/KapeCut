@@ -212,5 +212,15 @@ export function wireMenus() {
   new MutationObserver((seen) => seen.some((m) => m.target instanceof HTMLDialogElement) && send()).observe(document.body, { subtree: true, attributeFilter: ['open'] })
 }
 
-// Behind a modal panel nothing of the editor answers, so its items say so. The text actions still work in its fields.
-const greyAll = (model: MenuModel): MenuModel => model.map((m) => ({ ...m, items: m.items.map((i) => (isItem(i) ? { ...i, enabled: false } : i)) }))
+// Behind a modal panel nothing of the editor answers, so its items say so. The text actions still work in it: Cut, Copy and
+// the like are the text's there, also when nothing is typed (a message marked with the mouse).
+const TEXT = ['cut', 'copy', 'paste', 'selectAll']
+const greyAll = (model: MenuModel): MenuModel =>
+  model.map((m) => ({
+    ...m,
+    items: m.items.map((i) => {
+      if (!isItem(i)) return i
+      const role = roleOf(i.id)
+      return { ...i, enabled: false, ...(role && TEXT.includes(role) && { role }) }
+    }),
+  }))

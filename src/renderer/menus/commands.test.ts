@@ -76,6 +76,32 @@ test('Undo and Redo are the text field\'s while text is typed, and the film\'s o
   expect(id(press('c', 'KeyC', { ctrlKey: true }))).toBeUndefined()
 })
 
+test('Remove has the keys of Delete Scene while it can run and wants the press; else they are Delete Scene\'s', () => {
+  let [picked, here] = [true, true]
+  const id = (e = press('Backspace', 'Backspace')) => c.commandFor(e, true)
+  expect(id()).toBe('delete-scene')
+  c.provide({ remove: { run: () => {}, enabled: () => picked, takesKey: () => here } })
+  expect([id(), id(press('Delete', 'Delete'))]).toEqual(['remove', 'remove'])
+  here = false
+  expect(id()).toBe('delete-scene')
+  ;[picked, here] = [false, true]
+  expect(id()).toBe('delete-scene')
+  expect(entry('remove')).toMatchObject({ key: 'Delete', enabled: false })
+})
+
+test('comma and full stop nudge, ten Frames with Shift, whatever Shift makes of them; Ctrl and comma stays Settings', () => {
+  const id = (e: KeyboardEvent) => c.commandFor(e, false)
+  expect(id(press(',', 'Comma'))).toBe('nudge-back')
+  expect(id(press('.', 'Period'))).toBe('nudge-on')
+  expect(id(press('<', 'Comma', { shiftKey: true }))).toBe('nudge-back-10')
+  expect(id(press(':', 'Period', { shiftKey: true }))).toBe('nudge-on-10') // a German keyboard
+  expect(id(press('.', 'Comma', { shiftKey: true }))).toBe('nudge-on') // a French one, where the full stop needs Shift
+  expect(id(press(',', 'Comma', { ctrlKey: true }))).toBe('settings')
+  expect(entry('nudge-back-10', true)).toMatchObject({ key: '\u21e7,' })
+  expect(id(press('d', 'KeyD', { ctrlKey: true }))).toBe('duplicate')
+  expect(id(press('Escape', 'Escape'))).toBe('select-none')
+})
+
 test('no key belongs to two commands', () => {
   const keys = c.MENUS.flatMap((m) => m.items).flatMap((i) => (i === '-' ? [] : [...(i.keys ?? [])]))
   expect(new Set(keys).size).toBe(keys.length)
