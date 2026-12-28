@@ -1,8 +1,8 @@
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, symlinkSync, truncateSync, writeFileSync } from 'node:fs'
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmSync, symlinkSync, truncateSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect, test } from 'vitest'
-import { copyTemplate, listTemplates, readStyle } from './templates'
+import { changeStyle, copyTemplate, listTemplates, readStyle } from './templates'
 
 const temp = (name: string) => mkdtempSync(join(tmpdir(), `kapecut-${name}-`))
 const CARD = { version: 1, name: 'Paper', line: 'Torn paper.', kinds: ['story'], goodFor: 'Tips', bring: 'Words', colors: ['#fff'], formats: ['9:16'] }
@@ -106,4 +106,96 @@ test('a Style is its guide: one without a good card has no name', async () => {
   expect(await readStyle(project)).toEqual({ name: null })
   writeFileSync(join(project, 'style', 'template.json'), JSON.stringify({ name: 'My\nlook' }))
   expect(await readStyle(project)).toEqual({ name: 'My look' }) // the rest of the card does not matter here
+})
+
+/** Two Templates, a Project with the first as its Style, and a trash that keeps what it is given by its name. */
+async function styled() {
+  const [root, project, bin] = [temp('templates'), temp('project'), temp('bin')]
+  template(root, 'paper', { name: 'Paper' })
+  template(root, 'neon', { name: 'Neon' })
+  await copyTemplate(root, 'paper', project)
+  const trash = async (path: string) => renameSync(path, join(bin, path.split(/[\\/]/).pop()!))
+  const text = (file: string) => readFileSync(join(project, 'style', file), 'utf8')
+  return { root, project, bin, trash, text }
+}
+
+test('changing an untouched Style puts the new one in whole and the old one in the trash', async () => {
+  const { root, project, bin, trash, text } = await styled()
+  writeFileSync(join(project, 'style', '.DS_Store'), 'Finder made this') // looking at a folder is no edit
+  expect(await changeStyle(root, 'neon', project, trash, false)).toBe('done')
+  expect(await readStyle(project)).toEqual({ name: 'Neon' })
+  expect(text('examples/scene-1.html')).toBe('neon examples/scene-1.html')
+  expect(readdirSync(project)).toEqual(['style'])
+  expect(readdirSync(bin)).toEqual(['style-old']) // so Put Back never lands on the new one
+  expect(readFileSync(join(bin, 'style-old', 'style.md'), 'utf8')).toBe('paper style.md')
+})
+
+test('a Project without a Style gets one the same way; a style folder that is no Style is never trashed', async () => {
+  const { root, trash, bin } = await styled()
+  const [bare, own] = [temp('project'), temp('project')]
+  expect(await changeStyle(root, 'neon', bare, trash, false)).toBe('done')
+  expect(await readStyle(bare)).toEqual({ name: 'Neon' })
+  mkdirSync(join(own, 'style'))
+  writeFileSync(join(own, 'style', 'mine.css'), 'mine')
+  await expect(changeStyle(root, 'neon', own, trash, true)).rejects.toThrow('already has something called style')
+  expect(readFileSync(join(own, 'style', 'mine.css'), 'utf8')).toBe('mine')
+  expect(readdirSync(bin)).toEqual([])
+})
+
+const edits: [string, (style: string) => void][] = [
+  ['a changed file', (d) => writeFileSync(join(d, 'style.md'), 'paper style.mD')], // the same size
+  ['an added file', (d) => writeFileSync(join(d, 'logo.svg'), '<svg/>')],
+  ['an added hidden file', (d) => writeFileSync(join(d, '.notes'), 'x')],
+  ['a removed file', (d) => rmSync(join(d, 'motion.js'))],
+  ['no card', (d) => rmSync(join(d, 'template.json'))],
+  ['a card no Template has', (d) => writeFileSync(join(d, 'template.json'), JSON.stringify({ ...CARD, name: 'My own' }))],
+]
+test.each(edits)('a Style with %s is only replaced once the user said so', async (_what, edit) => {
+  const { root, project, bin, trash } = await styled()
+  edit(join(project, 'style'))
+  const before = readdirSync(join(project, 'style'))
+  expect(await changeStyle(root, 'neon', project, trash, false)).toBe('edited')
+  expect(readdirSync(join(project, 'style'))).toEqual(before)
+  expect([readdirSync(project), readdirSync(bin)]).toEqual([['style'], []])
+  expect(await changeStyle(root, 'neon', project, trash, true)).toBe('done')
+  expect(await readStyle(project)).toEqual({ name: 'Neon' })
+  expect(readdirSync(join(bin, 'style-old'))).toEqual(before)
+})
+
+test('a trash that refuses leaves the old Style in its place', async () => {
+  const { root, project, text } = await styled()
+  await expect(changeStyle(root, 'neon', project, () => Promise.reject(new Error('No trash here')), false)).rejects.toThrow('No trash here')
+  expect(text('style.md')).toBe('paper style.md')
+  expect(readdirSync(project)).toEqual(['style'])
+})
+
+test('a Template that cannot be copied leaves the old Style in its place, never in the trash', async () => {
+  const { root, project, bin, trash, text } = await styled()
+  template(root, 'bad', { version: 9 })
+  for (const id of ['bad', 'gone', '../paper', 7]) await expect(changeStyle(root, id, project, trash, true)).rejects.toThrow()
+  expect(text('style.md')).toBe('paper style.md')
+  expect([readdirSync(project), readdirSync(bin)]).toEqual([['style'], []])
+})
+
+test.skipIf(process.platform === 'win32' || process.getuid?.() === 0)('a copy that stops half way leaves the old Style in its place', async () => {
+  const { root, project, bin, trash, text } = await styled()
+  chmodSync(join(root, 'neon', 'motion.js'), 0o000)
+  await expect(changeStyle(root, 'neon', project, trash, false)).rejects.toThrow()
+  expect(text('style.md')).toBe('paper style.md')
+  expect([readdirSync(project), readdirSync(bin)]).toEqual([['style'], []])
+})
+
+test('a style-old of the user\'s own is left alone', async () => {
+  const { root, project, bin, trash } = await styled()
+  mkdirSync(join(project, 'style-old'))
+  await changeStyle(root, 'neon', project, trash, false)
+  expect(readdirSync(project).sort()).toEqual(['style', 'style-old'])
+  expect(readdirSync(bin)).toEqual(['style-old-2'])
+})
+
+test('two changes at once run one after the other', async () => {
+  const { root, project, bin, trash } = await styled()
+  expect(await Promise.all(['neon', 'paper'].map((id) => changeStyle(root, id, project, async (p) => (await trash(p), renameSync(join(bin, 'style-old'), join(bin, `${id}-took`))), false)))).toEqual(['done', 'done'])
+  expect(await readStyle(project)).toEqual({ name: 'Paper' })
+  expect(readdirSync(bin).sort()).toEqual(['neon-took', 'paper-took'])
 })

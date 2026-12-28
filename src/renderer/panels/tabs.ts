@@ -8,9 +8,10 @@ const SMALL = matchMedia('(width < 1200px)') // the same width as in panels.css
  * One with `hidden` has no tab. Each panel's title row holds the tabs of its place, and only the panel in front is seen.
  */
 export function wireTabs() {
-  const panels = [...$('main').querySelectorAll<HTMLElement>(':scope > [data-tab]')]
+  const panels = [...$('main').querySelectorAll<HTMLElement>(':scope > [data-tab], .side > [data-tab]')]
   const front: HTMLElement[] = [] // the last one brought forward first
-  const placeOf = (panel: HTMLElement) => (SMALL.matches ? 'side' : (panel.dataset.place ?? panel.id))
+  // The Library's column (#83) is there in every window, so its two tabs never join the side panels'.
+  const placeOf = (panel: HTMLElement) => (SMALL.matches && panel.dataset.place !== 'library' ? 'side' : (panel.dataset.place ?? panel.id))
   const rows = new Map(
     panels.map((panel) => {
       const row = Object.assign(document.createElement('div'), { className: 'tabs', role: 'tablist', ariaLabel: 'Panels' })

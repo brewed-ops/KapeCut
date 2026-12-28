@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { boxOf } from './box'
 import { launch } from './launch'
-import { pick, startWithoutStyle } from './menu'
+import { item, open, pick, startWithoutStyle } from './menu'
 // @ts-expect-error plain JS, shared with the shot script
 import { manyTemplates } from '../../scripts/many-templates.mjs'
 
@@ -132,6 +132,180 @@ test('a folder of the user\'s called style is never written into', async () => {
   } finally {
     await app.close()
     cleanUp(dir)
+  }
+})
+
+// The Templates tab (#83).
+const tab = (page: Page, name: string) => page.getByRole('tab', { name, exact: true })
+const inUse = (page: Page) => page.locator('#templates .tile:has(.now) .name')
+const clip = (app: ElectronApplication) => app.evaluate(({ clipboard }) => clipboard.readText())
+/** Moves what main trashes into bin instead of the machine's own trash. */
+const trashInto = (app: ElectronApplication, bin: string) =>
+  app.evaluate(({ shell }, bin) => {
+    const { renameSync } = process.getBuiltinModule('node:fs')
+    const { basename, join } = process.getBuiltinModule('node:path')
+    shell.trashItem = async (path) => renameSync(path, join(bin, basename(path)))
+  }, bin)
+/** A film of two Scenes drawn with the shipped stand-in, one of them loading its motion helper. */
+function film(style = true) {
+  const dir = temp('film')
+  if (style) cpSync('skills/templates/stand-in', join(dir, 'style'), { recursive: true })
+  const scene = readFileSync('skills/templates/stand-in/examples/scene-1.html', 'utf8')
+  writeFileSync(join(dir, 'a.html'), scene.replace('../motion.js', 'style/motion.js'))
+  writeFileSync(join(dir, 'b.html'), '<canvas id="c" width="1080" height="1920"></canvas><script>window.TOTAL = 1; window.renderAt = () => {}</script>')
+  writeFileSync(join(dir, 'project.json'), JSON.stringify({ name: 'Film', size: { w: 1080, h: 1920 }, fps: 30, scenes: ['a.html', 'b.html'] }))
+  if (!style) writeFileSync(join(dir, 'a.html'), readFileSync(join(dir, 'b.html')))
+  return dir
+}
+/** The stand-in and one more Template, whose motion helper has none of the stand-in's functions. */
+function twoTemplates() {
+  const root = temp('two')
+  for (const id of ['stand-in', 'neon']) cpSync('skills/templates/stand-in', join(root, id), { recursive: true })
+  const card = JSON.parse(readFileSync(join(root, 'neon', 'template.json'), 'utf8'))
+  writeFileSync(join(root, 'neon', 'template.json'), JSON.stringify({ ...card, name: 'Neon', standIn: false }))
+  writeFileSync(join(root, 'neon', 'motion.js'), 'const neon = {}')
+  return root
+}
+const filesOf = (dir: string) => Object.fromEntries(['a.html', 'b.html', 'project.json'].map((f) => [f, readFileSync(join(dir, f), 'utf8')]))
+
+test('the Templates tab marks the Style, changes it, leaves the Scenes alone and copies the prompt that redraws them', async () => {
+  const [root, dir, bin] = [twoTemplates(), film(), temp('bin')]
+  const { app, page } = await launch({ project: dir, env: { KAPECUT_TEMPLATES: root }, onLaunch: (app) => trashInto(app, bin) })
+  try {
+    await expect(page.locator('#file-list')).toBeVisible() // the Library is in front
+    await expect(page.locator('#templates')).not.toBeVisible()
+    await tab(page, 'Templates').click()
+    await expect(page.locator('#file-list')).not.toBeVisible()
+    await expect(page.locator('#templates-now')).toHaveText('Style: Stand-in')
+    await expect(inUse(page)).toHaveText('Stand-in')
+    await expect(page.locator('#templates .tile[aria-selected="true"] .name')).toHaveText('Stand-in') // starts on it
+    await expect(page.locator('#templates-use')).toBeHidden() // nothing to change to
+    await expect.poll(() => page.locator('#templates video.on').count()).toBe(1)
+
+    const before = filesOf(dir)
+    await page.locator('#templates').getByRole('option', { name: 'Neon' }).click()
+    await page.getByRole('button', { name: 'Change to this Style' }).click()
+    await expect(inUse(page)).toHaveText('Neon')
+    await expect(page.locator('#templates-now')).toHaveText('Style: Neon')
+    await expect(page.locator('#replace-style')).toBeHidden() // untouched: nothing to ask
+    await expect(page.locator('#templates-status')).toContainText('still in the old look')
+    expect(JSON.parse(readFileSync(join(dir, 'style', 'template.json'), 'utf8')).name).toBe('Neon')
+    expect(readFileSync(join(bin, 'style-old', 'motion.js'), 'utf8')).toBe(readFileSync('skills/templates/stand-in/motion.js', 'utf8'))
+    expect(filesOf(dir)).toEqual(before) // KapeCut redraws nothing
+    // The Scene that used the old helper is loaded again, so the Stage says the truth about it.
+    await expect(page.locator('#scene-list > li').first().locator('.badge')).toBeVisible()
+
+    await page.getByRole('button', { name: 'Restyle prompt' }).click()
+    await expect.poll(() => clip(app)).toContain('new Style, "Neon", in `style/style.md`. Redraw these Scenes in it: a.html, b.html.')
+    await app.evaluate(({ clipboard }) => clipboard.writeText(''))
+    await tab(page, 'Library').click()
+    await pick(page, 'Scene', 'Copy Restyle prompt')
+    await expect.poll(() => clip(app)).toContain('"Neon"')
+    await expect(page.locator('#templates video')).toHaveCount(0) // unseen, nothing plays
+  } finally {
+    await app.close()
+    cleanUp(root, dir, bin)
+  }
+})
+
+test('an edited Style is replaced only after the question; a trash that refuses keeps it', async () => {
+  const [root, dir, bin] = [twoTemplates(), film(), temp('bin')]
+  writeFileSync(join(dir, 'style', 'style.md'), 'My own rules')
+  const { app, page } = await launch({ project: dir, env: { KAPECUT_TEMPLATES: root }, onLaunch: (app) => app.evaluate(({ shell }) => void (shell.trashItem = () => Promise.reject(new Error('No trash here')))) })
+  try {
+    await tab(page, 'Templates').click()
+    await page.locator('#templates').getByRole('option', { name: 'Neon' }).click()
+    const ask = page.locator('#replace-style')
+    const change = page.getByRole('button', { name: 'Change to this Style' })
+    const guide = () => readFileSync(join(dir, 'style', 'style.md'), 'utf8')
+    await change.click()
+    await expect(ask).toBeVisible()
+    await expect(ask.getByRole('button', { name: 'Cancel' })).toBeFocused()
+    await page.keyboard.press('Escape')
+    await expect(ask).toBeHidden()
+    expect(guide()).toBe('My own rules')
+    await expect(inUse(page)).toHaveText('Stand-in')
+
+    await change.click()
+    await ask.getByRole('button', { name: 'Replace' }).click()
+    await expect(page.locator('#replace-style-status')).toContainText('No trash here')
+    expect(guide()).toBe('My own rules')
+    await trashInto(app, bin)
+    await ask.getByRole('button', { name: 'Replace' }).click()
+    await expect(ask).toBeHidden()
+    await expect(inUse(page)).toHaveText('Neon')
+    expect(readFileSync(join(bin, 'style-old', 'style.md'), 'utf8')).toBe('My own rules')
+  } finally {
+    await app.close()
+    cleanUp(root, dir, bin)
+  }
+})
+
+test('a film without a Style picks one in the tab by keyboard; a style folder that is no Style stays', async () => {
+  const [root, dir] = [twoTemplates(), film(false)]
+  mkdirSync(join(dir, 'style'))
+  writeFileSync(join(dir, 'style', 'mine.css'), 'mine')
+  const { app, page } = await launch({ project: dir, env: { KAPECUT_TEMPLATES: root } })
+  try {
+    await open(page, 'Scene')
+    await expect(item(page, 'Copy Restyle prompt')).toHaveAttribute('aria-disabled', 'true')
+    await page.keyboard.press('Escape')
+    await tab(page, 'Library').focus()
+    await page.keyboard.press('ArrowRight')
+    await expect(tab(page, 'Templates')).toBeFocused()
+    await expect(page.locator('#templates-now')).toHaveText('No Style yet')
+    await expect(inUse(page)).toHaveCount(0)
+    await page.locator('#templates .tile[aria-selected="true"]').focus()
+    await page.keyboard.press('ArrowRight')
+    await expect(page.locator('#templates-name')).toHaveText('Stand-in')
+    await expect(page.locator('#frame-no')).toHaveText('F 0') // the arrow was the wall's, not the transport's
+    await page.keyboard.press('Enter')
+    await expect(page.locator('#templates-status')).toContainText('already has something called style')
+    expect(readFileSync(join(dir, 'style', 'mine.css'), 'utf8')).toBe('mine')
+
+    rmSync(join(dir, 'style'), { recursive: true })
+    await page.getByRole('button', { name: 'Use this Style' }).click()
+    await expect(inUse(page)).toHaveText('Stand-in')
+    await expect(page.getByRole('button', { name: 'Restyle prompt' })).toBeVisible()
+    expect(existsSync(join(dir, 'style', 'style.md'))).toBe(true)
+  } finally {
+    await app.close()
+    cleanUp(root, dir)
+  }
+})
+
+test('sixty Templates in the tab: all reachable in the smallest window, nothing wider than the column', async () => {
+  test.setTimeout(120_000)
+  const [root, dir]: string[] = [manyTemplates(60), film(false)]
+  const { app, page } = await launch({ project: dir, env: { KAPECUT_TEMPLATES: root } })
+  try {
+    await page.setViewportSize({ width: 1000, height: 600 })
+    await tab(page, 'Templates').click()
+    const options = page.locator('#templates').getByRole('option')
+    await expect(options).toHaveCount(60)
+    const column = await boxOf(page.locator('#templates'))
+    const wide = await page.locator('#templates').evaluate((el) => [...el.querySelectorAll('*')].filter((c) => !c.closest('.now') && c.getBoundingClientRect().right > el.getBoundingClientRect().right + 0.5).map((c) => c.className))
+    expect(wide).toEqual([])
+    const use = await boxOf(page.getByRole('button', { name: 'Use this Style' }))
+    expect(use.y + use.height).toBeLessThanOrEqual(column.y + column.height)
+    const area = await boxOf(page.locator('#templates-scroll'))
+    expect(area.height).toBeGreaterThan(100) // room for a tile
+    await page.mouse.move(area.x + area.width / 2, area.y + area.height / 2)
+    await page.mouse.wheel(0, 100_000)
+    await expect(options.last()).toBeInViewport()
+    await options.last().click()
+    await expect(page.locator('#templates-name')).toHaveText('Test 60')
+    await page.locator('#templates-search').fill('number 09')
+    await expect(options).toHaveCount(1)
+    await expect(page.locator('#templates-name')).toHaveText('Test 09')
+    // What the Library has to say brings it forward.
+    await app.evaluate(({ dialog }, file) => void (dialog.showOpenDialog = (async () => ({ canceled: false, filePaths: [file] })) as typeof dialog.showOpenDialog), join(process.cwd(), 'LICENSE'))
+    await pick(page, 'File', 'Add files...')
+    await expect(page.locator('#files-status')).toBeVisible()
+    await expect(page.locator('#files-status')).toContainText('Added LICENSE')
+  } finally {
+    await app.close()
+    cleanUp(root, dir)
   }
 })
 

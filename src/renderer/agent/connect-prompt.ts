@@ -1,4 +1,4 @@
-// The prompts KapeCut copies for the Agent: the Connect prompt, the Fix prompts and the Parts prompt (GLOSSARY).
+// The prompts KapeCut copies for the Agent: the Connect prompt, the Fix prompts, the Parts prompt and the Restyle prompt (GLOSSARY).
 import type { Style } from '../style/template'
 import { HANDSHAKE } from './status'
 
@@ -74,3 +74,14 @@ export const partsPrompt = ({ project, session, skill, scenes }: { project: stri
 ${checkFirst(project, session)}
 These Scenes have no Parts: ${scenes.map(visible).join(', ')}. Add window.PARTS to each and change nothing else: the drawing and the timing stay exactly as they are.
 Take stills of each Scene before your first edit and again after, at the same Scene times, and compare them: every pair must be the same picture. End with the final check.`
+
+/**
+ * The Restyle prompt (GLOSSARY): what the Templates tab and Scene > Copy Restyle prompt copy for a film with a Style. KapeCut
+ * never redraws a Scene, so this is all that changes a film's look. It says itself what has to stay.
+ */
+export const restylePrompt = ({ project, session, skill, scenes, style }: { project: string; session: string; skill: string; scenes: string[]; style: Style }) =>
+  `${readFirst(skill)}, then follow "Restyle a film" in them.
+${checkFirst(project, session)}
+This Project has a new Style, ${style.name ? `"${visible(style.name)}", ` : ''}in \`style/style.md\`. Redraw these Scenes in it: ${scenes.map(visible).join(', ')}. They were drawn in another look, so one that loads a file of the old Style may not draw until you have redone it.
+Only the look and the way things move change. Keep every word, the order of the Scenes, the length of each one (window.TOTAL), when each thing comes in and goes, the Parts (window.PARTS) and window.EVENTS, and my own pictures and videos. Leave project.json, notes.json, the notes folder, the sound files and the style folder as they are.
+End with the final check, and tell me what you could not keep.`

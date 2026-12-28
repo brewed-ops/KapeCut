@@ -46,8 +46,8 @@ const bridge = {
   },
   templates: {
     list: (): Promise<ListedTemplate[]> => ipcRenderer.invoke('templates:list'),
-    // Main takes only a folder on its own list, and never writes over anything in the Project.
-    use: (id: string): Promise<void> => ipcRenderer.invoke('templates:use', id),
+    // Main takes only a folder on its own list. The old Style goes to the trash; an edited one only when sure.
+    use: (id: string, sure: boolean): Promise<'done' | 'edited'> => ipcRenderer.invoke('templates:use', id, sure),
     style: (): Promise<Style | null> => ipcRenderer.invoke('project:style'),
   },
   files: {

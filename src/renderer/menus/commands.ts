@@ -66,6 +66,7 @@ const LIST = [
       { id: 'delete-scene', label: 'Delete Scene...', keys: ['Delete', 'Backspace'] },
       '-',
       { id: 'parts-prompt', label: 'Copy Parts prompt' },
+      { id: 'restyle-prompt', label: 'Copy Restyle prompt' },
       { id: 'part-lanes', label: 'Show Part Lanes' },
       { id: 'zoom-in', label: 'Zoom in on the Timeline', keys: ['+'], repeat: true },
       { id: 'zoom-out', label: 'Zoom out of the Timeline', keys: ['-'], repeat: true },
