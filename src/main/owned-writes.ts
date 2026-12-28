@@ -42,14 +42,21 @@ export async function writeAtomic(file: string, data: string | Uint8Array) {
 
 /** Renames tmp to its real name with that retry. Given up, it removes tmp (a file or a folder) and throws. */
 export async function moveInto(tmp: string, to: string) {
+  try {
+    await move(tmp, to)
+  } catch (e) {
+    await rm(tmp, { recursive: true, force: true })
+    throw e
+  }
+}
+
+/** Renames with that retry. Given up, it throws and leaves both as they are. */
+export async function move(from: string, to: string) {
   for (let i = 0; ; i++) {
     try {
-      return await rename(tmp, to)
+      return await rename(from, to)
     } catch (e) {
-      if (i >= 40 || !['EPERM', 'EBUSY', 'EACCES'].includes((e as NodeJS.ErrnoException).code ?? '')) {
-        await rm(tmp, { recursive: true, force: true })
-        throw e
-      }
+      if (i >= 40 || !['EPERM', 'EBUSY', 'EACCES'].includes((e as NodeJS.ErrnoException).code ?? '')) throw e
       await sleep(25)
     }
   }
