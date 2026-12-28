@@ -524,6 +524,8 @@ body:has(> #setup:not([hidden])) > main { visibility: hidden; }
 @container (max-width: 290px) {
   .notes .acts { padding-left: 8px; }
   .notes .acts .ico { display: none; }
+}
+@container (max-width: 262px) {
   .notes .titlebar .file { display: none; } /* the two tabs take its room */
   #hide-done { margin-left: auto; }
   #notes-told:not(:empty) ~ #hide-done { margin-left: 0; }

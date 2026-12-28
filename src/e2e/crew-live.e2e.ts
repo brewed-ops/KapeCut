@@ -52,6 +52,16 @@ const on = async (page: Page, id: CursorId, selector: string) =>
     expect(p, `${id} is out`).not.toBeNull()
     expect([p!.x > b.x - 6, p!.x < b.x + b.width + 6, p!.y > b.y - 6, p!.y < b.y + b.height + 6], `${id} on ${selector}`).toEqual([true, true, true, true])
   }).toPass({ timeout: 8000 })
+/** Every place a cursor is sent to from now on. */
+const spy = async (page: Page) => {
+  await page.evaluate(() => {
+    const w = window as unknown as Hooked & { sent: string[] }
+    w.sent = []
+    const send = w.kapecutCrew.send
+    w.kapecutCrew.send = (id, place) => (w.sent.push(id), send(id, place))
+  })
+  return () => page.evaluate(() => (window as unknown as { sent: string[] }).sent)
+}
 const log = (page: Page) => page.locator('#crew-log li').evaluateAll((all) => all.map((li) => [li.querySelector('b')!.textContent, li.querySelector('span')!.textContent].join(' ')))
 const working = (page: Page) => page.locator('#agent-status [data-face="working"]')
 
@@ -118,23 +128,26 @@ test("KapeCut's own saves move nothing: a Note, its done, a Scene moved, a file 
 
 test('many saves at once are one move per member, to the newest; a temp file that is gone again is nothing', async () => {
   await withApp(async ({ page, dir, save }) => {
-    // Every new place a cursor is sent to
-    await page.evaluate(() => {
-      const w = window as unknown as Hooked & { sent: string[] }
-      w.sent = []
-      const send = w.kapecutCrew.send
-      w.kapecutCrew.send = (id, place) => (w.sent.push(id), send(id, place))
-    })
+    const sent = await spy(page)
     for (let i = 10; i < 40; i++) save(`f${i}.txt`, 'x')
     save('one.html.tmp.1', 'x')
     rmSync(join(dir, 'one.html.tmp.1'))
     save('one.html', scene('blue'))
     save('two.html', scene('blue'))
     await expect.poll(async () => (await log(page)).length, { timeout: 10_000 }).toBe(32)
-    const sent = await page.evaluate(() => (window as unknown as { sent: string[] }).sent)
-    for (const id of new Set(sent)) expect(sent.filter((s) => s === id).length, id).toBeLessThanOrEqual(2) // the OS may report them in two goes
+    const ids = await sent()
+    for (const id of new Set(ids)) expect(ids.filter((s) => s === id).length, id).toBeLessThanOrEqual(2) // the OS may report them in two goes
     await expect.poll(async () => (await out(page)).sort()).toEqual(['code', 'stage-layout', 'timeline-scenes'])
     expect((await log(page)).join()).not.toContain('tmp')
+
+    // A long run of saves is a flight now and then, not one for each
+    const before = (await sent()).length
+    for (let i = 0; i < 16; i++) {
+      save(`run${i}.txt`, 'x')
+      await page.waitForTimeout(150)
+    }
+    await expect.poll(async () => (await log(page)).length).toBe(48)
+    expect((await sent()).length - before).toBeLessThanOrEqual(5)
   })
 })
 
@@ -178,9 +191,10 @@ test('live cursors turn off in the Crew menu, the log goes on, and the next laun
       await expect.poll(() => out(page)).toEqual(['stage-layout'])
       await pick(page, 'Crew', 'Live cursors')
       await expect.poll(() => out(page)).toEqual([]) // home at once
+      const sent = await spy(page)
       save('b.txt', 'x')
       await expect.poll(() => log(page)).toEqual(['layout saved a.txt', 'layout saved b.txt'])
-      expect(await out(page)).toEqual([])
+      expect(await sent()).toEqual([])
       await expect.poll(() => JSON.parse(readFileSync(join(userData, 'settings.json'), 'utf8')).cursorsOff).toBe(true)
     }, undefined, userData)
     await withApp(async ({ page, save }) => {
@@ -188,9 +202,10 @@ test('live cursors turn off in the Crew menu, the log goes on, and the next laun
       await expect(item(page, 'Live cursors')).toHaveAttribute('aria-checked', 'false')
       await page.keyboard.press('Escape')
       await page.keyboard.press('Escape')
+      const sent = await spy(page)
       save('c.txt', 'x')
       await expect.poll(() => log(page)).toEqual(['layout saved c.txt'])
-      expect(await out(page)).toEqual([])
+      expect(await sent()).toEqual([])
       await pick(page, 'Crew', 'Live cursors')
       save('d.txt', 'x')
       await expect.poll(() => out(page)).toEqual(['stage-layout'])
