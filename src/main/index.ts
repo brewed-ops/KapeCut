@@ -16,7 +16,7 @@ import { ownCopy, ownLanded, ownTemp, ownWrite } from './owned-writes'
 import { copyIn, deleteScene, listFiles, moveScene, readDrop, writeAudio, writePlatforms } from './project-files'
 import { handleReference } from './reference-ipc'
 import { writeSession } from './session-file'
-import { changeStyle, listTemplates, readStyle } from './templates'
+import { handleTemplates, serveTemplates } from './template-bridge'
 import { handleUpdates } from './updates'
 import { blurs, ground, readSettings, withIdleMinutes, withLiveCursors, withTheme, writeSettings, type Settings } from './settings'
 import { runInstall } from './terminal'
@@ -93,16 +93,16 @@ function openProject(win: BrowserWindow, dir: string) {
 
 // The Templates the app ships, one folder each, beside the Agent's instructions and unpacked like them (ADR 0011).
 // KAPECUT_TEMPLATES (set by the e2e tests and shots) names another folder of them.
-const TEMPLATES = resolve(process.env.KAPECUT_TEMPLATES || join(__dirname, '../../skills/templates'))
+// The user's own (#85) are in app data: outside every Project, and no update touches them.
+const templates = {
+  shipped: resolve(process.env.KAPECUT_TEMPLATES || join(__dirname, '../../skills/templates')),
+  own: join(app.getPath('userData'), 'templates'),
+}
 
 function serve(req: Request) {
   const { pathname, search } = new URL(req.url)
-  // Of a Template the page reads only what a tile shows; the rest reaches a Project by the copy.
-  if (/^\/templates\/[^/]+\/(clip\.mp4|still\.jpg)$/.test(pathname)) {
-    const media = fileUnder(TEMPLATES, pathname.slice('/templates'.length))
-    const missing = () => new Response('Not found', { status: 404 })
-    return media ? net.fetch(pathToFileURL(media).href).catch(missing) : missing()
-  }
+  const template = serveTemplates(templates, pathname)
+  if (template) return template
   const devUrl = process.env.ELECTRON_RENDERER_URL
   const inProject = pathname.startsWith('/project/')
   // Vite answers a stylesheet with CSS only when Accept says text/css, else with a JS module. Forwarding every header breaks the page load.
@@ -163,17 +163,6 @@ function handleProjectFiles() {
   })
 }
 
-// The style screen (ADR 0011). The page names a Template by its folder on the list, never by a path.
-function handleTemplates() {
-  handle('templates:list', () => listTemplates(TEMPLATES, (line) => console.error(`[kapecut] ${line}`)))
-  handle('templates:use', async (_e, id: unknown, sure: unknown) => {
-    if (!projectDir) throw new Error('No Project open')
-    if (exporting()) throw new Error('Change the Style once the Export is done')
-    return changeStyle(TEMPLATES, id, projectDir, (p) => shell.trashItem(p), sure === true)
-  })
-  handle('project:style', () => projectDir && readStyle(projectDir))
-}
-
 /** Copies files into the open Project; says what was added and what was refused. */
 async function copyAll(paths: string[]) {
   const dir = projectDir
@@ -192,8 +181,8 @@ async function copyAll(paths: string[]) {
 app.whenReady().then(() => {
   protocol.handle('kapecut', serve)
   handleProjectFiles()
-  handleTemplates()
-  handleReference({ project: () => projectDir, templates: TEMPLATES, trash: (p) => shell.trashItem(p), busy: exporting })
+  handleTemplates(templates, () => projectDir)
+  handleReference({ project: () => projectDir, known: [templates.shipped, templates.own], trash: (p) => shell.trashItem(p), busy: exporting })
   // Text only, size capped: the page copies the prompts it builds. Scenes cannot reach the bridge (ADR 0003).
   handle('clipboard:write', (_e, text: unknown) => {
     if (typeof text !== 'string' || text.length > MAX_CLIPBOARD) throw new Error('Nothing to copy, or too much')

@@ -1,5 +1,6 @@
 import { kapecut } from '../bridge'
 import { $, errorText, toast } from '../dom'
+import { ownTemplateActions } from './own-template'
 import { offerReference } from './reference-ui'
 import type { Style } from './template'
 import { useTemplate } from './use-template'
@@ -51,6 +52,7 @@ export function wireStyleScreen(closed: (style: Style | null) => void) {
     wall.direct()
     closed(await kapecut.templates.style().catch(() => null))
   }
+  const own = ownTemplateActions($('pick-details'), () => open())
   const useStyle = async () => {
     const t = wall.picked()
     if (!t || copying) return
@@ -74,6 +76,7 @@ export function wireStyleScreen(closed: (style: Style | null) => void) {
     chose: (t) => {
       $('pick-details').hidden = !t
       use.disabled = !t || copying
+      own(t)
       $('pick-status').textContent = ''
       if (!t) return
       const said = { name: t.name, line: t.line, good: t.goodFor, bring: t.bring, formats: t.formats.join(', ') }

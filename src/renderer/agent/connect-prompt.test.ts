@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest'
-import { connectPrompt, fixPrompt, partsPrompt, referencePrompt, restylePrompt, sceneFixPrompt } from './connect-prompt'
+import { connectPrompt, fixPrompt, partsPrompt, referencePrompt, restylePrompt, sceneFixPrompt, stylePrompt } from './connect-prompt'
 
 const at = {
   project: 'D:\\Videos\\Lumen',
@@ -128,7 +128,18 @@ it('the reference prompt leaves the Style the Project has to KapeCut', () => {
   expect(referencePrompt({ ...at, kind: 'video', style: null })).not.toContain('already has a Style')
 })
 
+it('the Style prompt asks for what is missing only, and says no Scene changes', () => {
+  const both = stylePrompt({ ...at, scenes: ['a.html', 'b\n.html'], missing: ['style/style.md', 'style/motion.js'] })
+  expect(both).toContain('Write `style/style.md` and `style/motion.js` from the Scenes as they are: a.html, b?.html.')
+  expect(both).toContain('Colours (hex)')
+  expect(both).toContain('document.currentScript.src')
+  expect(both).toContain('Change no Scene')
+  const guide = stylePrompt({ ...at, scenes: ['a.html'], missing: ['style/style.md'] })
+  expect(guide).not.toContain('motion.js')
+  expect(guide).toContain('Colours (hex)')
+})
+
 it('no prompt names a particular Agent or a skill install', () => {
-  for (const prompt of [referencePrompt({ ...at, kind: 'picture', style: { name: null } }), connectPrompt({ ...at, state: 'ready' }), fixPrompt({ ...at, open: [1] }), sceneFixPrompt({ ...at, scene: 'a.html', error: 'x' }), partsPrompt({ ...at, scenes: ['a.html'] }), restylePrompt({ ...at, scenes: ['a.html'], style: { name: 'Paper' } })])
+  for (const prompt of [referencePrompt({ ...at, kind: 'picture', style: { name: null } }), connectPrompt({ ...at, state: 'ready' }), fixPrompt({ ...at, open: [1] }), sceneFixPrompt({ ...at, scene: 'a.html', error: 'x' }), partsPrompt({ ...at, scenes: ['a.html'] }), restylePrompt({ ...at, scenes: ['a.html'], style: { name: 'Paper' } }), stylePrompt({ ...at, scenes: ['a.html'], missing: ['style/style.md', 'style/motion.js'] })])
     expect(prompt.replace(at.skill, '')).not.toMatch(/claude|skill/i)
 })

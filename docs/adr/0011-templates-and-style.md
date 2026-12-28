@@ -91,6 +91,21 @@ question and trash included. Until then a film keeps its Style, so a sample nobo
 Such a Style has all a Template has but `clip.mp4` and `still.jpg` (`MADE` in the reader), which come from an Export.
 `check-style.mjs` in the skill runs the same reader for the Agent.
 
+**A user's own Templates** (#85, `src/main/save-template.ts`) are folders of the same shape in `templates/` in app data: outside
+every Project, and no update touches them. The page knows one as `own:<folder>`, so a shipped folder of the same name never
+clashes, and only those can be renamed or deleted (to the OS trash). Two Templates never get one name, as the tab knows the
+Style in use by it. A film keeps its copy, old name included, when its Template is renamed or deleted.
+
+- **Files.** The Style's files go to the Template's root. The rest of the Project keeps its shape under `examples/`, so only paths
+  into `style/` are rewritten (`style/motion.js` becomes `../motion.js`), in the copy. What a Scene uses is found in its text and
+  in what its page has loaded. Sound and Notes never go. Pictures and footage are asked for one by one: the user's start unticked,
+  a picture that is part of the Style starts ticked.
+- **Proof.** The clip is drawn from the Template's own staged folder (`/saving/`), not from the film, so a Scene that needs its
+  Project fails there and then, by name. A Project file the staged Scenes ask for and nobody left out stops the save.
+- **Whole or not at all.** All of it is made in a hidden folder that no list shows, read by the one reader, then renamed. A failure,
+  a Stop, a reload or a crash leaves no Template.
+- A film with no guide or no motion helper cannot be saved: the window says which, and copies the Style prompt.
+
 **Not in `skills/kapecut/`**: that folder is copied whole into `~/.claude/skills` and hashed at every launch. Dozens of clips
 would weigh on both, and each new Template would call the user's copy outdated.
 

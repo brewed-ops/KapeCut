@@ -2,6 +2,7 @@ import { kapecut } from '../bridge'
 import { $, errorText, toast } from '../dom'
 import { icon } from '../icons'
 import { menusChanged, provide } from '../menus/commands'
+import { ownTemplateActions } from './own-template'
 import { offerReference } from './reference-ui'
 import type { ListedTemplate, Style } from './template'
 import { useTemplate } from './use-template'
@@ -49,7 +50,9 @@ export function wireTemplatesTab(o: Options) {
     use.disabled = copying
     use.textContent = style ? 'Change to this Style' : 'Use this Style'
     prompt.hidden = !now || !o.scenes().length
+    own(t)
   }
+  const own = ownTemplateActions($('templates-details'), () => reread())
   const wall = createWall('templates', {
     scroller: $('templates-scroll'),
     showing: front,
@@ -98,6 +101,15 @@ export function wireTemplatesTab(o: Options) {
   provide({ 'restyle-prompt': { run: copy, enabled: () => !!style && o.scenes().length > 0 } })
   kapecut.onFileSaved((file) => /^style(\/|$)/.test(file) && void refresh())
 
+  /** The Templates on disk are others now (#85). The picked one stays picked. */
+  const reread = async () => {
+    if (!all) return // never read yet
+    const was = wall.picked()?.id
+    all = await kapecut.templates.list()
+    await refresh()
+    wall.fill(all, all.find((t) => t.id === was) ?? current())
+    wall.current(current())
+  }
   // tabs.ts brings the panel forward and back by its class: the clips play only while it is seen.
   const seen = async () => {
     if (front() && !all) {
@@ -113,5 +125,5 @@ export function wireTemplatesTab(o: Options) {
   new MutationObserver(() => front() !== was && ((was = !was), void seen())).observe(panel, { attributeFilter: ['class', 'hidden'] })
   panel.hidden = false
   void refresh()
-  return { refresh }
+  return { refresh, reread }
 }

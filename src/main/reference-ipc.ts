@@ -5,9 +5,9 @@ import type { Trash } from './templates'
 
 /**
  * The user's own reference (#84): the page's side of reference.ts, one job at a time. A path comes from the preload, which
- * takes it from a real OS drop only (ADR 0004), or from the open dialog. busy: an Export runs.
+ * takes it from a real OS drop only (ADR 0004), or from the open dialog. busy: an Export runs. known: where Templates are.
  */
-export function handleReference(o: { project: () => string | null; templates: string; trash: Trash; busy: () => boolean }) {
+export function handleReference(o: { project: () => string | null; known: string[]; trash: Trash; busy: () => boolean }) {
   let job: AbortController | undefined
   const project = () => {
     const dir = o.project()
@@ -51,6 +51,6 @@ export function handleReference(o: { project: () => string | null; templates: st
     return true
   })
   handle('reference:cancel', () => job?.abort())
-  handle('reference:use', (_e, sure: unknown) => useReference(project(), o.templates, o.trash, sure === true))
+  handle('reference:use', (_e, sure: unknown) => useReference(project(), o.known, o.trash, sure === true))
   handle('reference:remove', () => removeReference(project(), o.trash))
 }

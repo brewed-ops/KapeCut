@@ -229,7 +229,7 @@ describe('the Style the Agent writes from the stills', () => {
     expect((await readReference(project))?.sample).toEqual({ name: 'Mine', scene: '.kapecut/reference/style/examples/scene-1.html', size: { w: 1080, h: 1920 }, problems: [] })
     expect(await readStyle(project)).toBeNull()
     expect(await listFiles(project)).toEqual([])
-    expect(await useReference(project, root, trash(bin), false)).toBe('done')
+    expect(await useReference(project, [root], trash(bin), false)).toBe('done')
     expect(await readStyle(project)).toEqual({ name: 'Mine' })
     expect(readFileSync(join(project, 'style', 'style.md'), 'utf8')).toBe('# New')
     expect(existsSync(join(ref, 'style'))).toBe(false) // moved, so nothing asks again
@@ -241,12 +241,24 @@ describe('the Style the Agent writes from the stills', () => {
     const { project, bin, root } = drafted()
     mkdirSync(join(project, 'style'))
     writeFileSync(join(project, 'style', 'style.md'), '# Old')
-    expect(await useReference(project, root, trash(bin), false)).toBe('edited')
+    expect(await useReference(project, [root], trash(bin), false)).toBe('edited')
     expect(readFileSync(join(project, 'style', 'style.md'), 'utf8')).toBe('# Old')
     expect((await readReference(project))?.sample).not.toBeNull()
-    expect(await useReference(project, root, trash(bin), true)).toBe('done')
+    expect(await useReference(project, [root], trash(bin), true)).toBe('done')
     expect(readFileSync(join(project, 'style', 'style.md'), 'utf8')).toBe('# New')
     expect(readFileSync(join(bin, readdirSync(bin)[0], 'style.md'), 'utf8')).toBe('# Old')
+  })
+
+  test('a Style that is a Template of the user\'s own, unedited, is not asked about (#85)', async () => {
+    const { project, bin, root } = drafted()
+    const own = temp('own')
+    for (const dir of [join(own, 'mine'), join(project, 'style')]) {
+      mkdirSync(dir)
+      writeFileSync(join(dir, 'style.md'), '# Mine')
+    }
+    expect(await useReference(project, [root], trash(bin), false)).toBe('edited')
+    expect(await useReference(project, [root, own], trash(bin), false)).toBe('done')
+    expect(readFileSync(join(own, 'mine', 'style.md'), 'utf8')).toBe('# Mine')
   })
 
   test('one that lacks what a Template has is refused, and says what is missing', async () => {
@@ -261,12 +273,12 @@ describe('the Style the Agent writes from the stills', () => {
     for (const [change, why] of lacking) {
       const { project, bin, root } = drafted(change)
       expect((await readReference(project))?.sample?.problems.join('; ')).toMatch(why)
-      await expect(useReference(project, root, trash(bin), true)).rejects.toThrow(why)
+      await expect(useReference(project, [root], trash(bin), true)).rejects.toThrow(why)
       expect(existsSync(join(project, 'style'))).toBe(false)
     }
     const { project, bin, root } = drafted({ 'examples/scene-1.html': null })
     expect((await readReference(project))?.sample).toBeNull()
-    await expect(useReference(project, root, trash(bin), true)).rejects.toThrow('not made the sample Scene yet')
+    await expect(useReference(project, [root], trash(bin), true)).rejects.toThrow('not made the sample Scene yet')
   })
 
   test('the checker an Agent runs says the same, with Node alone', () => {
@@ -281,7 +293,7 @@ describe('the Style the Agent writes from the stills', () => {
 
   test('removed, the reference goes to the trash and the Style stays', async () => {
     const { project, bin, root, ref } = drafted()
-    await useReference(project, root, trash(bin), false)
+    await useReference(project, [root], trash(bin), false)
     await removeReference(project, trash(bin))
     expect(existsSync(ref)).toBe(false)
     expect(readdirSync(join(project, '.kapecut'))).toEqual([])

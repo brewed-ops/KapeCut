@@ -91,8 +91,8 @@ export function openVideo(url: string): Video {
   // shortcut: reads the whole file into memory; fine for files of tens of MB, stream by range for long Video files.
   async function load() {
     const { protocol, host, pathname } = new URL(url)
-    // The fetch goes through serve(), whose fileUnder keeps it in the Project folder; this keeps it a Project file.
-    if (protocol !== 'kapecut:' || host !== 'app' || !pathname.startsWith('/project/'))
+    // The fetch goes through serve(), whose fileUnder keeps it in the Project folder; this keeps it a Project file, or one of the Template being saved (#85).
+    if (protocol !== 'kapecut:' || host !== 'app' || !/^\/(project|saving)\//.test(pathname))
       throw new Error(`kcVideo: ${url} is not a file in the Project folder`)
     const res = await fetch(url, { cache: 'no-store' })
     if (!res.ok) throw new Error(`kcVideo: ${pathname} answered ${res.status}`)

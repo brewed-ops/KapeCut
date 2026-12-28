@@ -13,7 +13,7 @@ import { wireFiles } from './files/files-ui'
 import { fileKind } from './files/kind'
 import { kapecut } from './bridge'
 import { $, errorText, lockConfirm, toast } from './dom'
-import { connectPrompt, fixPrompt, partsPrompt, referencePrompt, restylePrompt, sceneFixPrompt } from './agent/connect-prompt'
+import { connectPrompt, fixPrompt, partsPrompt, referencePrompt, restylePrompt, sceneFixPrompt, stylePrompt } from './agent/connect-prompt'
 import { isConnected, wireAgentStatus } from './agent/status-ui'
 import { showSettingsRecent, wireSettings } from './settings/settings-ui'
 import { wireGuide } from './guide/guide-ui'
@@ -29,6 +29,7 @@ import { wireCode } from './code/code-ui'
 import { wireCrew } from './crew/crew-ui'
 import { wireLive } from './crew/live-ui'
 import { wireStyleScreen } from './style/style-screen'
+import { wireSaveTemplate } from './style/save-template'
 import { wireTemplatesTab } from './style/templates-tab'
 import { wireReference } from './style/reference-ui'
 import { wireTabs } from './panels/tabs'
@@ -486,10 +487,23 @@ async function openProject(dir: string, opened: Project & { name: string }, path
     if (fileKind(file) === 'audio' && !isAudio(file)) return // a sound file off the Timeline: only the Library shows it
     queueSave(file)
   })
-  wireTemplatesTab({
+  const templates = wireTemplatesTab({
     scenes: () => project.scenes,
     copyPrompt: (style) => copyPrompt(restylePrompt({ project: dir, ...paths, scenes: [...new Set(project.scenes)], style })),
     changed: () => (void files.refresh(), queueSave('style/style.md')), // any Scene may load a file of the Style
+  })
+  wireSaveTemplate({
+    size: project.size,
+    fps: project.fps,
+    scenes: () => layout.rows().map(({ file, error }) => {
+      const { frame, thumb, parts } = slots.get(file)!
+      return { file, error, thumb, loaded: loadedBy(frame), colors: (parts ?? []).flatMap((p) => (p.lane === 'light' && p.color ? [p.color] : [])) }
+    }),
+    free: () => !exporting && !exportButton.disabled,
+    open: (pages, url, signal) => openForExport(project.size, pages, { ...project.size, scale: 1 }, signal, url),
+    busy: (on) => ((exportQueued = exportButton.disabled = on), tr.pause(), pauseViewer(on)),
+    copyPrompt: (missing) => copyPrompt(stylePrompt({ project: dir, ...paths, scenes: [...new Set(project.scenes)], missing })),
+    saved: () => templates.reread(),
   })
   exportButton.onclick = () => {
     if (exporting) {
@@ -701,8 +715,9 @@ async function preflight(project: Project, resolution: ExportResolution) {
  * the Export resolution rather than upscaling. Each page reads its Scene file as it is now. close() removes them.
  * shortcut: every Scene has two pages while exporting (WebGL Scenes hold two contexts each; Chromium keeps about 16);
  * open one at a time during the encode if long WebGL Projects lose contexts, once saves can be held back for it.
+ * url: where a page is, when it is not the film's own (a Template being saved, #85).
  */
-async function openForExport(size: Size, files: string[], resolution: ExportResolution, signal: AbortSignal): Promise<ExportPages> {
+async function openForExport(size: Size, files: string[], resolution: Size & { scale: number }, signal: AbortSignal, url = projectUrl): Promise<ExportPages> {
   const frames: HTMLIFrameElement[] = []
   const close = () => frames.forEach((f) => f.remove())
   // Cancel stops the wait at once; a page still opening is removed and its own timeout settles unseen.
@@ -716,7 +731,7 @@ async function openForExport(size: Size, files: string[], resolution: ExportReso
       frames.push(frame)
       document.body.append(frame)
       const loaded = new Promise((r) => frame.addEventListener('load', r, { once: true }))
-      frame.src = `${projectUrl(file)}?scale=${resolution.scale}&v=${Date.now()}` // ?v=: never a cached copy from before a save
+      frame.src = `${url(file)}?scale=${resolution.scale}&v=${Date.now()}` // ?v=: never a cached copy from before a save
       await loaded
       // One at a time, so each Scene gets openScene's whole 15 s however many there are.
       const { total } = await openScene(frame.contentWindow as unknown as SceneWindow, size, 0, resolution.scale).catch((e) =>
@@ -736,6 +751,12 @@ async function openForExport(size: Size, files: string[], resolution: ExportReso
   }
 }
 
+
+/** The Project files a Scene page has loaded, by its own record. */
+function loadedBy(frame: HTMLIFrameElement) {
+  const all = frame.contentWindow?.performance.getEntriesByType('resource') ?? []
+  return all.map((e) => new URL(e.name).pathname).filter((p) => p.startsWith('/project/')).map((p) => decodeURIComponent(p.slice('/project/'.length)))
+}
 
 /** A Scene's renderAt threw: render has shown its Scene error already. */
 class SceneThrew extends Error {}

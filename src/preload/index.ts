@@ -3,6 +3,7 @@ import type { EditRole, MenuModel } from '../main/menu'
 import type { Settings, Theme } from '../main/settings'
 import type { Checks, Media } from '../main/setup-checks'
 import type { UpdateStatus } from '../main/update-status'
+import type { FilmLook, Loaded, Pick } from '../main/save-template'
 import type { Activity } from '../renderer/crew/activity'
 import type { Reference } from '../renderer/style/reference'
 import type { ListedTemplate, Style } from '../renderer/style/template'
@@ -52,6 +53,17 @@ const bridge = {
     // Main takes only a folder on its own list. The old Style goes to the trash; an edited one only when sure.
     use: (id: string, sure: boolean): Promise<'done' | 'edited'> => ipcRenderer.invoke('templates:use', id, sure),
     style: (): Promise<Style | null> => ipcRenderer.invoke('project:style'),
+    // Main refuses any Template but the user's own.
+    rename: (id: string, name: string): Promise<void> => ipcRenderer.invoke('templates:rename', id, name),
+    delete: (id: string): Promise<void> => ipcRenderer.invoke('templates:delete', id),
+  },
+  // Main reads the open Project and writes only its own folder of Templates.
+  saveTemplate: {
+    look: (loaded: Loaded): Promise<FilmLook> => ipcRenderer.invoke('template:look', loaded),
+    begin: (pick: Pick, loaded: Loaded): Promise<{ scenes: { file: string; page: string }[]; left: Record<string, string[]> }> => ipcRenderer.invoke('template:begin', pick, loaded),
+    write: (data: Uint8Array, position: number): Promise<void> => ipcRenderer.invoke('template:write', data, position),
+    finish: (stillAt: number): Promise<void> => ipcRenderer.invoke('template:finish', stillAt),
+    abort: (): Promise<string[]> => ipcRenderer.invoke('template:abort'),
   },
   // The user's own reference (#84). As with a drop on the window, only a real File has a path.
   reference: {

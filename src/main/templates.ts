@@ -9,7 +9,7 @@ const STYLE = 'style'
 const CARD = 'template.json'
 const MAX_CARD = 64 * 1024
 const errorText = (e: unknown) => (e instanceof Error ? e.message : String(e))
-const MAX_FILES = 500 // of one Template: a wrong folder dropped in must not be walked whole
+export const MAX_FILES = 500 // of one Template: a wrong folder dropped in must not be walked whole
 
 /** Every file of a Template folder by its '/'-separated path, with its size. Hidden files and links are left out. */
 export async function filesOf(dir: string) {
@@ -43,7 +43,7 @@ export async function readCard(dir: string): Promise<unknown> {
 }
 
 /** One Template folder: its checked card and its files. Throws what is wrong with it. */
-async function open(dir: string): Promise<{ template: Template; files: string[] }> {
+export async function openTemplate(dir: string): Promise<{ template: Template; files: string[] }> {
   const [card, files] = [await readCard(dir), await filesOf(dir)]
   const { template, problems } = readTemplate(card, files)
   if (!template) throw new Error(problems.join('; '))
@@ -54,18 +54,39 @@ async function open(dir: string): Promise<{ template: Template; files: string[] 
 const folders = async (root: string) => (await readdir(root, { withFileTypes: true })).filter((d) => d.isDirectory() && !d.name.startsWith('.')).map((d) => d.name).sort()
 
 /** The good Templates in root, by name. say gets a line for each one skipped. */
-export async function listTemplates(root: string, say: (line: string) => void): Promise<ListedTemplate[]> {
+export async function listTemplates(root: string, say: (line: string) => void): Promise<Omit<ListedTemplate, 'own'>[]> {
   const ids = await folders(root).catch((e) => (say(`No Templates could be read: ${errorText(e)}`), []))
-  const read = await Promise.all(ids.map((id) => open(join(root, id)).then(({ template }) => ({ ...template, id }), (e) => `Template "${id}" skipped: ${errorText(e)}`)))
+  const read = await Promise.all(ids.map((id) => openTemplate(join(root, id)).then(({ template }) => ({ ...template, id }), (e) => `Template "${id}" skipped: ${errorText(e)}`)))
   for (const problem of read) if (typeof problem === 'string') say(problem)
   return read.filter((t) => typeof t !== 'string').sort((a, b) => a.name.localeCompare(b.name) || a.id.localeCompare(b.id))
+}
+
+/** Where Templates are: KapeCut's own, which an update replaces, and the user's, in app data (#85). */
+export type Roots = { shipped: string; own: string }
+const OWN = 'own:' // before the folder's name in the id of one of the user's: a folder of the same name may be in both
+
+/** The folder an id of the list stands for, as its root and its name there. Null for anything that is not one plain name. */
+export function templateAt(roots: Roots, id: unknown): [root: string, folder: string] | null {
+  if (typeof id !== 'string') return null
+  const own = id.startsWith(OWN)
+  const folder = own ? id.slice(OWN.length) : id
+  return !folder || folder.startsWith('.') || /[\\/:]/.test(folder) ? null : [own ? roots.own : roots.shipped, folder]
+}
+
+/** Every good Template, the user's own first. Theirs are of the kind "yours" too, so the wall can show them alone. */
+export async function listAllTemplates({ shipped, own }: Roots, say: (line: string) => void): Promise<ListedTemplate[]> {
+  const mine = (await there(own)) ? await listTemplates(own, say) : [] // none saved yet
+  return [
+    ...mine.map((t) => ({ ...t, id: OWN + t.id, own: true, kinds: [...new Set([...t.kinds, 'yours'])] })),
+    ...(await listTemplates(shipped, say)).map((t) => ({ ...t, own: false })),
+  ]
 }
 
 /** Copies the Template folder `id` of root whole into a new hidden folder of the Project, and returns its path. */
 async function stage(root: string, id: unknown, project: string) {
   if (typeof id !== 'string' || !(await folders(root)).includes(id)) throw new Error('That Template is not there any more')
   const from = join(root, id)
-  const { files } = await open(from).catch((e) => Promise.reject(new Error(`The Template cannot be used: ${errorText(e)}`)))
+  const { files } = await openTemplate(from).catch((e) => Promise.reject(new Error(`The Template cannot be used: ${errorText(e)}`)))
   return stageFrom(from, files, project)
 }
 
@@ -148,21 +169,22 @@ let changing: Promise<unknown> = Promise.resolve()
  * Makes the Template `id` the Project's Style, whatever Style it has now. The old one goes to the OS trash with `trash`
  * (shell.trashItem), never erased; one that is not exactly a Template of root may hold the user's work, so without `sure`
  * nothing changes and 'edited' comes back, to ask first. A `style` folder that is no Style is refused, as in copyTemplate.
+ * known: every root an untouched Style may have come from.
  *
  * The new Style is whole on the disk before the old one moves, and the old one is trashed only once the new one stands: a
  * failure at any step puts the old one back. Meanwhile it is called style-old, so that is its name in the trash and
  * putting it back from there never meets the new one. One change at a time.
  */
-export const changeStyle = (root: string, id: unknown, project: string, trash: Trash, sure: boolean) => putStyle(() => stage(root, id, project), root, project, trash, sure)
+export const changeStyle = (root: string, id: unknown, project: string, trash: Trash, sure: boolean, known = [root]) => putStyle(() => stage(root, id, project), known, project, trash, sure)
 
 export type Trash = (path: string) => Promise<void>
 
 /** changeStyle for a Style from anywhere: make puts it whole in a hidden folder of the Project (stageFrom) and returns its path. */
-export function putStyle(make: () => Promise<string>, root: string, project: string, trash: Trash, sure: boolean): Promise<'done' | 'edited'> {
+export function putStyle(make: () => Promise<string>, known: string[], project: string, trash: Trash, sure: boolean): Promise<'done' | 'edited'> {
   const run = changing.then(async () => {
     const to = join(project, STYLE)
     if (!(await readStyle(project))) return putNew(make, project).then(() => 'done' as const)
-    if (!sure && !(await untouched(root, to).catch(() => false))) return 'edited' as const
+    if (!sure && !(await Promise.all(known.map((r) => untouched(r, to).catch(() => false)))).some(Boolean)) return 'edited' as const
     const tmp = await make()
     let old = join(project, `${STYLE}-old`)
     for (let i = 2; await there(old); i++) old = join(project, `${STYLE}-old-${i}`)

@@ -299,9 +299,9 @@ async function readSample(dir: string): Promise<Sample | null> {
 
 /**
  * The user said yes: the Agent's Style becomes the Project's, by the same way as a Template (changeStyle): 'edited' means
- * the one it has may hold the user's work, so ask and call again with sure. root: the Templates, to know that.
+ * the one it has may hold the user's work, so ask and call again with sure. known: where Templates are, to know that.
  */
-export async function useReference(project: string, root: string, trash: Trash, sure: boolean): Promise<'done' | 'edited'> {
+export async function useReference(project: string, known: string[], trash: Trash, sure: boolean): Promise<'done' | 'edited'> {
   const draft = join(home(project), FOLDER, DRAFT)
   const ready = async () => {
     const sample = (await readReference(project))?.sample
@@ -309,7 +309,7 @@ export async function useReference(project: string, root: string, trash: Trash, 
     if (sample.problems.length) throw new Error(`The Style is not whole yet: ${sample.problems.join('; ')}`)
     return stageFrom(draft, Object.keys(await filesOf(draft)), project)
   }
-  const done = await putStyle(ready, root, project, trash, sure)
+  const done = await putStyle(ready, known, project, trash, sure)
   if (done === 'done') await rm(draft, { recursive: true, force: true, maxRetries: 5 }).catch((e) => console.error('[kapecut] The Style draft stays:', e)) // it is in style/ now
   return done
 }
