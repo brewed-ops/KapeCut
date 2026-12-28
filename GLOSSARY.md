@@ -11,7 +11,7 @@ One self-contained page that can draw any moment of itself on request, given a t
 _Avoid_: clip, slide, composition
 
 **Scene error**:
-Why a Scene cannot draw: it failed to open (no `renderAt`, wrong canvas size) or threw while drawing. The Stage shows either on a SCENE ERROR overlay. One that failed to open is also badged in the Scene list and on the Timeline, and Export refuses until it is fixed.
+Why a Scene cannot draw: it failed to open (no `renderAt`, wrong canvas size) or threw while drawing. The Stage shows either on a SCENE ERROR overlay. One that failed to open is also marked in the Scenes grid and on the Timeline, and Export refuses until it is fixed.
 _Avoid_: crash, broken Scene
 
 **Scene time**:
@@ -75,9 +75,9 @@ _Avoid_: cursor, scrubber
 The panel in the middle that shows the picture at the Project time on screen, fitted and centred. Its title row names the Scene and holds Note and Pencil.
 _Avoid_: viewer, preview, canvas
 
-**Scene list**:
-The list under the Library: every Scene in order with a thumbnail, its name and its length.
-_Avoid_: playlist, shot list
+**Scenes grid**:
+The thumbnails under the Library, one per Scene in order, the current one outlined. A Scene moves to another place in the order by drag or by keyboard, and its Notes go with it.
+_Avoid_: Scene list, playlist, shot list
 
 **Audio file**:
 A sound file a Project places at a start (Project time) with a volume. Played with the Scenes and mixed into the Export.
@@ -87,12 +87,12 @@ _Avoid_: track, clip
 A video in the Project folder that a Scene draws, one exact picture per Frame, through KapeCut's `kc-video.js` (ADR 0007). Its picture only: its sound is not played or exported.
 _Avoid_: clip, footage, media
 
-**Files**:
-The list in the Library, at the top of the left column under the Project folder path, showing every file in the Project folder except project.json, the Notes and the Scene pages, each labelled with its kind (audio, image, video, font, other). A file dropped anywhere on the window is copied into the Project and shows here; an audio file drags onto the Timeline to become an Audio file of the Project. Other kinds sit here for Scenes to use by their path.
-_Avoid_: media, bin, assets
+**Library**:
+The panel at the top of the left column, with the Project folder's path and a tile for every file in the Project folder except project.json, the Notes and the Scene pages. Images and videos show their picture, audio its wave, the rest an icon and their name. A file dropped anywhere on the window is copied into the Project and shows here; an audio file drags onto the Timeline to become an Audio file of the Project. Other kinds sit here for Scenes to use by their path.
+_Avoid_: Files, media, bin, assets
 
 **Set-up state**:
-A Project folder opened before it has a project.json: Files works, the Scene list and Timeline wait for the Agent, Export is off.
+A Project folder opened before it has a project.json: the Library works, the Scenes grid and Timeline wait for the Agent, Export is off.
 _Avoid_: empty project, new project
 
 **Agent**:
@@ -167,10 +167,10 @@ The set of Pixel KAPE pictures (poses, mouth shapes, blinks) that Scenes can pla
 - A **Project** has at most one **Voice**
 - A **Note** belongs to one **Project** and has exactly one **Mark**
 - A **Project** has zero or more **Audio files**, each placed in **Project time**
-- The **Timeline** and the **Scene list** both show the same ordered **Scenes**
+- The **Timeline** and the **Scenes grid** both show the same ordered **Scenes**
 - A **Scene** draws zero or more **Video files**, each at a time it derives from **Scene time**
 - Deleting a **Scene** deletes the **Notes** whose **Mark** is on it or whose span starts in it; the last **Scene** of a **Project** cannot be deleted
-- **Files** lists what is in the **Project** folder; an audio file from **Files** placed on the **Timeline** is an **Audio file**
+- The **Library** shows what is in the **Project** folder; an audio file from the **Library** placed on the **Timeline** is an **Audio file**
 
 ## Flagged ambiguities
 

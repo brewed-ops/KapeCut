@@ -1,7 +1,7 @@
 import { kapecut } from '../bridge'
 import { $, errorText, lockConfirm } from '../dom'
 import { icon } from '../icons'
-import { menusChanged, provide } from '../menus/commands'
+import { menusChanged, provide, type Command } from '../menus/commands'
 import type { wireNotes } from '../notes/notes-ui'
 import { LAST_SCENE } from '../viewer/project'
 import { frameCount } from '../viewer/project-time'
@@ -14,54 +14,77 @@ type Options = {
   order(): string[]
   /** Which Scene the playhead is in. */
   current(): number
+  /** Project time on screen. */
+  time(): number
   seek(t: number): void
   /** True while an Export runs. */
   paused(): boolean
   /** True while project.json has an error: main would refuse to write it. */
   broken(): boolean
   notes: ReturnType<typeof wireNotes>
-  /** project.json was written, or its write failed: read it again. */
-  changed(): void
+  /** project.json was written, or its write failed: read it again. Settles once the page shows it. */
+  changed(): Promise<unknown>
 }
 
-/** The Scenes of the Project, under the Library: click one to go to its first Frame, delete one with its trash. */
+const SCENE_TYPE = 'application/x-kapecut-scene' // drag data of a Scene tile, so nothing else takes it for a file
+
+/**
+ * The Scenes of the Project, a grid of their pictures under the Library: click one to go to its first Frame, drag it (or
+ * Alt and an arrow key) to another place in the order, delete it with its trash.
+ */
 export function wireScenes(o: Options) {
   const sceneList = $('scene-list')
-  // The list's one highlight (scenes.css #scene-list::before) slides to the current row, so it survives the list's rebuild.
+  const status = $('scenes-status')
+  // The grid's one outline (scenes.css #scene-list::before) slides to the current tile, so it survives the grid's rebuild.
   const placeHighlight = () => {
-    const row = sceneList.querySelector('[aria-current]')?.parentElement
-    if (!row) return
-    sceneList.style.setProperty('--current-y', `${row.offsetTop}px`)
-    sceneList.style.setProperty('--current-h', `${row.offsetHeight}px`)
+    const tile = sceneList.querySelector('[aria-current]')?.parentElement
+    if (!tile) return
+    for (const [name, px] of [['x', tile.offsetLeft], ['y', tile.offsetTop], ['w', tile.offsetWidth], ['h', tile.offsetHeight]]) sceneList.style.setProperty(`--current-${name}`, `${px}px`)
   }
-  // A row that changes size after (a thumbnail landing, fonts, zoom) moves the rows under it: render observes each.
-  const rowSizes = new ResizeObserver(placeHighlight)
+  // A tile that changes size after (the window, a scrollbar) moves the ones after it: render observes each.
+  const tileSizes = new ResizeObserver(placeHighlight)
+  const tiles = () => [...sceneList.children] as HTMLElement[]
+  const tileOf = (el: EventTarget | null) => (el instanceof Element ? el.closest<HTMLElement>('#scene-list > li') : null)
 
-  /** A Scene row's trash, of `scenes` rows: off, saying why, for the last Scene and while an Export runs (main refuses both too). */
+  /** A Scene tile's trash, of `scenes` tiles: off, saying why, for the last Scene and while an Export runs (main refuses both too). */
   const setTrash = (b: HTMLButtonElement, scenes: number) => {
     b.disabled = o.paused() || scenes < 2
     b.title = scenes < 2 ? LAST_SCENE : o.paused() ? 'Delete Scenes once the Export is done' : 'Delete Scene (Delete)'
   }
 
+  let landing: number | undefined // where the focused tile is after the next rebuild, once it was moved
   // Rebuilt after every reload; mark() then marks the current Scene. Clicking a Scene seeks to its first Frame.
-  // The rebuild marks the playhead's Scene itself, so the highlight never drops out (and stays right if a reload threw
-  // and mark() does not follow); a changed row slides there.
+  // The rebuild marks the playhead's Scene itself, so the outline never drops out (and stays right if a reload threw
+  // and mark() does not follow); a moved tile's slides there. The focus stays with its Scene.
   const render = () => {
     const current = o.current()
     const rows = o.rows()
+    const focused = tileOf(document.activeElement)
+    const was = focused ? tiles().indexOf(focused) : -1
     sceneList.replaceChildren(
       ...rows.map(({ file, start, len, error, thumb }, i) => {
         const item = document.createElement('li')
+        item.dataset.file = file
         item.innerHTML =
-          '<button><img alt=""><span class="text"><span class="name"></span><span class="eyebrow"></span><span class="badge" hidden>' + icon('error-circle') + 'Scene error</span></span></button>'
+          '<button><img alt="" draggable="false"><span class="text"><span class="name"></span><span class="eyebrow"></span></span><span class="badge" hidden>' + icon('error-circle') + '<span>Scene error</span></span></button>'
         const button = item.firstElementChild as HTMLButtonElement
         if (thumb) button.querySelector('img')!.src = thumb
+        const long = `${len.toFixed(2)}s · ${frameCount(len, o.fps)} F`
+        button.querySelector<HTMLElement>('.text')!.dataset.n = String(i + 1)
         button.querySelector('.name')!.textContent = `${String(i + 1).padStart(2, '0')}  ${file}`
-        button.querySelector('.eyebrow')!.textContent = `${len.toFixed(2)}s · ${frameCount(len, o.fps)} F`
+        button.querySelector('.eyebrow')!.textContent = long
         button.querySelector<HTMLElement>('.badge')!.hidden = !error
+        button.title = error ? `Scene error: ${error}` : `${i + 1}  ${file}\n${long}`
         button.addEventListener('click', () => o.seek(start))
         if (i === current) button.setAttribute('aria-current', 'true')
-        // Shown on the row's hover or focus (scenes.css). Off for the last Scene and while an Export runs (lock).
+        item.draggable = !o.paused()
+        item.addEventListener('dragstart', (e) => {
+          e.dataTransfer!.setData(SCENE_TYPE, file)
+          e.dataTransfer!.effectAllowed = 'move'
+          dragged = { index: i, file }
+          item.classList.add('dragging')
+        })
+        // Shown on the tile's hover or focus (scenes.css). Off for the last Scene and while an Export runs (lock).
         const del = item.appendChild(Object.assign(document.createElement('button'), { className: 'del', innerHTML: icon('delete') }))
         del.setAttribute('aria-label', `Delete Scene ${file}`)
         del.setAttribute('aria-keyshortcuts', 'Delete Backspace')
@@ -70,10 +93,95 @@ export function wireScenes(o: Options) {
         return item
       }),
     )
-    placeHighlight() // rows may have changed height (a Scene error badge)
-    rowSizes.disconnect()
-    for (const li of sceneList.children) rowSizes.observe(li, { box: 'border-box' }) // the row's whole height, padding too
+    if (focused) {
+      const same = (i: number) => rows[i]?.file === focused.dataset.file
+      const at = [landing ?? was, rows.findIndex((_, i) => same(i))].find(same)
+      if (at !== undefined) tiles()[at].querySelector('button')!.focus()
+    }
+    landing = undefined
+    placeHighlight()
+    tileSizes.disconnect()
+    for (const li of sceneList.children) tileSizes.observe(li, { box: 'border-box' })
   }
+
+  // Moving a Scene (#69): main writes the order into project.json, then the page re-reads it. One at a time, each once
+  // the page shows the one before, so quick key presses all count. `find` says from where to where, asked at its turn.
+  let moves: Promise<unknown> = Promise.resolve()
+  const move = (find: () => { from: number; to: number; file?: string }) => {
+    moves = moves.then(async () => {
+      const order = o.order()
+      const { from, to, file = order[from] } = find()
+      if (from === to || !order[from] || !order[to] || o.paused()) return
+      status.textContent = ''
+      // What is on screen stays on screen, wherever its Scene goes.
+      const [time, on] = [o.time(), o.current()]
+      const into = time - o.rows()[on].start
+      const places = order.map((_, i) => i)
+      places.splice(to, 0, ...places.splice(from, 1))
+      try {
+        await kapecut.project.moveScene({ index: from, file }, { index: to, file: order[to] })
+      } catch (e) {
+        status.textContent = errorText(e)
+        return void (await o.changed()) // the order as it is on disk
+      }
+      if (tiles().indexOf(tileOf(document.activeElement)!) === from) landing = to
+      await o.changed()
+      tiles()[to]?.scrollIntoView({ block: 'nearest' })
+      const now = o.rows()[places.indexOf(on)]
+      if (o.time() === time && now?.file === order[on]) o.seek(now.start + into)
+    }).catch((e) => void (status.textContent = errorText(e)))
+  }
+  // The keys move the focused Scene, the menu the one on screen, which is also what greys its items.
+  const step = (by: 1 | -1): Command => {
+    const go = (byKey: boolean) =>
+      move(() => {
+        const focused = byKey ? tiles().indexOf(tileOf(document.activeElement)!) : -1
+        const from = focused >= 0 ? focused : o.current()
+        return { from, to: from + by }
+      })
+    return {
+      run: (_row, e) => go(!!e),
+      refused: () => go(true), // greyed for the Scene on screen, but the focused one may still move
+      enabled: () => !o.paused() && !!o.order()[o.current() + by],
+    }
+  }
+
+  let dragged: { index: number; file: string } | undefined
+  const panel = sceneList.parentElement!
+  /** The tile nearest the pointer, whether the Scene would land after it, and its place in the order then. */
+  const landAt = ({ clientX: x, clientY: y }: DragEvent) => {
+    const far = tiles().map((li) => {
+      const r = li.getBoundingClientRect()
+      return { r, d: Math.hypot(Math.max(r.left - x, 0, x - r.right), Math.max(r.top - y, 0, y - r.bottom)) }
+    })
+    const near = far.reduce((best, { d }, i) => (d < far[best].d ? i : best), 0)
+    const after = x > (far[near].r.left + far[near].r.right) / 2
+    const gap = near + (after ? 1 : 0) // counted with the Scene still in its old place
+    return { near, after, to: gap > dragged!.index ? gap - 1 : gap }
+  }
+  const clearDrop = () => sceneList.querySelectorAll('.drop-before, .drop-after').forEach((li) => li.classList.remove('drop-before', 'drop-after'))
+  panel.addEventListener('dragover', (e) => {
+    if (!dragged || !e.dataTransfer?.types.includes(SCENE_TYPE)) return
+    e.preventDefault()
+    e.dataTransfer.dropEffect = 'move'
+    clearDrop()
+    const { near, after, to } = landAt(e)
+    if (to !== dragged.index) tiles()[near].classList.add(after ? 'drop-after' : 'drop-before')
+  })
+  panel.addEventListener('dragleave', (e) => !panel.contains(e.relatedTarget as Node | null) && clearDrop())
+  panel.addEventListener('drop', (e) => {
+    if (!dragged || !e.dataTransfer?.types.includes(SCENE_TYPE)) return
+    e.preventDefault()
+    const { index: from, file } = dragged
+    const { to } = landAt(e)
+    move(() => ({ from, file, to }))
+  })
+  // Dropped anywhere, or Esc. The next drag starts clean even when a rebuild took the dragged tile away mid-drag.
+  document.addEventListener('dragend', () => {
+    dragged = undefined
+    clearDrop()
+    sceneList.querySelector('.dragging')?.classList.remove('dragging')
+  })
 
   // Deleting a Scene (#17): main takes it out of project.json and trashes its page, then the page re-reads project.json
   // and drops the Scene's Notes. Both writes are the app's own, so neither is Claude activity.
@@ -81,7 +189,7 @@ export function wireScenes(o: Options) {
   const deleteStatus = $('delete-scene-status')
   const [okDelete, cancelDelete] = ['delete-scene-ok', 'delete-scene-cancel'].map($) as HTMLButtonElement[]
   let deleting: { index: number; file: string } | undefined
-  // file: the row's own, so a list about to redraw after Claude's re-order never names another Scene.
+  // file: the tile's own, so a grid about to redraw after an Agent's re-order never names another Scene.
   const askDelete = (index: number, file: string) => {
     if (document.querySelector('dialog[open]')) return // a Delete key pressed while a confirm is open (focus on body as main works) retargets nothing
     if (o.order()[index] !== file) return // the list redraws in a moment
@@ -105,24 +213,25 @@ export function wireScenes(o: Options) {
       order = await kapecut.project.deleteScene(d.index, d.file)
     } catch (e) {
       deleteStatus.textContent = errorText(e) // still open: Delete can be tried again
-      o.changed() // the list as main left it, whatever went wrong
+      void o.changed() // the list as main left it, whatever went wrong
       return
     } finally {
       lockConfirm(confirmDelete, false)
     }
     deleting = undefined
     confirmDelete.close()
-    o.changed()
+    void o.changed()
     void o.notes.dropScene(d.index, order) // the order main checked, so a Claude re-order meanwhile picks no other Scene's Notes
   })
-  // The current Scene, or by key (Delete, Backspace on a Mac keyboard) a focused Scene row. Its trash button opens the
+  // The current Scene, or by key (Delete, Backspace on a Mac keyboard) a focused Scene tile. Its trash button opens the
   // confirm, so a disabled one (the last Scene, an Export) does nothing.
-  const focusedRow = (e: KeyboardEvent) => (e.target as Element).closest?.('#scene-list > li')
   provide({
+    'move-earlier': step(-1),
+    'move-later': step(1),
     'delete-scene': {
-      run: (_row, e) => ((e && focusedRow(e)) ?? sceneList.querySelector('[aria-current]')?.parentElement)?.querySelector<HTMLButtonElement>('.del')?.click(),
+      run: (_row, e) => ((e && tileOf(e.target)) ?? sceneList.querySelector('[aria-current]')?.parentElement)?.querySelector<HTMLButtonElement>('.del')?.click(),
       enabled: () => !o.paused() && o.order().length > 1,
-      takesKey: (e) => !e.shiftKey && (e.target === document.body || !!focusedRow(e)),
+      takesKey: (e) => !e.shiftKey && (e.target === document.body || !!tileOf(e.target)),
     },
   })
 
@@ -137,8 +246,9 @@ export function wireScenes(o: Options) {
       placeHighlight()
       menusChanged() // Previous and Next Scene
     },
-    /** An Export started or ended: the trash buttons follow. */
+    /** An Export started or ended: the trash buttons and dragging follow. */
     lock() {
+      for (const li of tiles()) li.draggable = !o.paused()
       for (const b of sceneList.querySelectorAll<HTMLButtonElement>('.del')) setTrash(b, sceneList.children.length)
     },
   }

@@ -47,6 +47,18 @@ test('a key press finds its command: letters by key, the rest by place on the ke
   expect(id(press('z', 'KeyZ', { ctrlKey: true }))).toBeUndefined() // the OS's own, in text fields
 })
 
+test('Alt with an arrow moves a Scene, and the bare arrow still steps a Frame', () => {
+  const id = (e: KeyboardEvent, mac = false) => c.commandFor(e, mac)
+  expect(id(press('ArrowLeft', 'ArrowLeft', { altKey: true }))).toBe('move-earlier')
+  expect(id(press('ArrowRight', 'ArrowRight', { altKey: true }), true)).toBe('move-later')
+  expect(id(press('ArrowLeft', 'ArrowLeft'))).toBe('previous-frame')
+  expect(id(press('n', 'KeyN', { altKey: true }))).toBeUndefined()
+  expect(id(press('ArrowLeft', 'ArrowLeft', { altKey: true, ctrlKey: true }))).toBeUndefined()
+  expect(entry('move-earlier')).toMatchObject({ label: 'Move Scene earlier', key: 'Alt+\u2190' })
+  expect(entry('move-later', true)).toMatchObject({ label: 'Move Scene later', key: '\u2325\u2192' })
+  expect(entry('move-later')).not.toHaveProperty('accelerator')
+})
+
 test('no key belongs to two commands', () => {
   const keys = c.MENUS.flatMap((m) => m.items).flatMap((i) => (i === '-' ? [] : [...(i.keys ?? [])]))
   expect(new Set(keys).size).toBe(keys.length)

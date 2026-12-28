@@ -2,7 +2,7 @@ import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync,
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { copyIn, deleteScene, listFiles, readDrop, writeAudio } from './project-files'
+import { copyIn, deleteScene, listFiles, moveScene, readDrop, writeAudio } from './project-files'
 import { MAX_LISTED } from '../renderer/files/kind'
 import { ownLanded, ownWrite } from './owned-writes'
 
@@ -237,5 +237,43 @@ describe('deleteScene', () => {
     await expect(deleteScene(dir, 1, 'link/x.html', trash)).rejects.toThrow('outside the Project')
     expect(read(dir).scenes).toEqual(['a.html', 'link/x.html'])
     expect(trashed).toEqual([])
+  })
+})
+
+describe('moveScene', () => {
+  const four = () => project({ ...PROJECT, scenes: ['a.html', 'b.html', 'c.html', 'd.html'], mine: 'kept' })
+  const at = (index: unknown, file: unknown) => ({ index, file })
+
+  it('puts a Scene in the place of another, later or earlier, keeping every other key, as an app-owned write', async () => {
+    const dir = four()
+    await moveScene(dir, at(0, 'a.html'), at(2, 'c.html'))
+    expect(read(dir)).toEqual({ ...PROJECT, scenes: ['b.html', 'c.html', 'a.html', 'd.html'], mine: 'kept' })
+    await moveScene(dir, at(3, 'd.html'), at(0, 'b.html'))
+    expect(read(dir).scenes).toEqual(['d.html', 'b.html', 'c.html', 'a.html'])
+    expect(ownWrite(join(dir, 'project.json'))).toBe(true)
+  })
+
+  it("keeps an Agent's edit made meanwhile, and refuses when it moved either Scene", async () => {
+    const dir = four()
+    const edit = (scenes: string[]) => writeFileSync(join(dir, 'project.json'), JSON.stringify({ ...PROJECT, scenes }))
+    edit(['a.html', 'b.html', 'c.html', 'd.html', 'new.html'])
+    await moveScene(dir, at(0, 'a.html'), at(1, 'b.html'))
+    expect(read(dir).scenes).toEqual(['b.html', 'a.html', 'c.html', 'd.html', 'new.html'])
+    edit(['new.html', 'a.html', 'b.html', 'c.html'])
+    const before = readFileSync(join(dir, 'project.json'), 'utf8')
+    await expect(moveScene(dir, at(0, 'a.html'), at(1, 'b.html'))).rejects.toThrow('The Scene order changed')
+    await expect(moveScene(dir, at(1, 'a.html'), at(3, 'd.html'))).rejects.toThrow('The Scene order changed')
+    for (const bad of [at('1', 'a.html'), at(1.5, undefined), at(9, undefined), at('length', 4), null])
+      await expect(moveScene(dir, bad, at(3, 'c.html'))).rejects.toThrow('The Scene order changed')
+    expect(readFileSync(join(dir, 'project.json'), 'utf8')).toBe(before)
+  })
+
+  it('refuses a broken project.json, and runs one after another with the other edits', async () => {
+    const dir = four()
+    await Promise.all([moveScene(dir, at(0, 'a.html'), at(3, 'd.html')), writeAudio(dir, [{ file: 'a.wav', start: 2, volume: 1 }]), moveScene(dir, at(0, 'b.html'), at(1, 'c.html'))])
+    expect(read(dir).scenes).toEqual(['c.html', 'b.html', 'd.html', 'a.html'])
+    expect(read(dir).audio).toHaveLength(1)
+    writeFileSync(join(dir, 'project.json'), '{ nope')
+    await expect(moveScene(dir, at(0, 'c.html'), at(1, 'b.html'))).rejects.toThrow('project.json has an error')
   })
 })
