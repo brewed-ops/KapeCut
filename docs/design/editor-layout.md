@@ -1,27 +1,71 @@
-# Editor layout (approved 2026-11-22, ticket #10)
+# Editor layout (the agent editor, #65)
 
-Picked by Kenneth on the plan canvas [PLAN-editor.html](PLAN-editor.html) (open it in a browser, pick
-"A. Everything open" to see the approved mock in every state).
+Replaces the layout approved on 2026-11-22 and the grid, left column and header of
+[claude-connect.md](claude-connect.md). The reference is the prototype on branch `prototype/agent-editor`: open its
+`editor.html` and switch Film between 16:9 and 9:16. It is throwaway code: copy the feel and the numbers, not the code.
+Its numbers are at a 1440 x 900 screen, where its own 38 px strip at the foot leaves the window 862 px.
+
+This is the target. The app keeps the old window until #68 (wide) and #70 (9:16, small windows) land.
+
+The film's size picks the window by itself: 9:16 gets the tall one, 16:9 and 1:1 the wide one.
+
+## Both windows
+
+- Header, 40 px: logo, the File, Edit, Scene, Sound and Crew menus, Project name. On the right the Crew dock (eight
+  dots) with its status, then Export in amber.
+- Panels sit 5 px apart, 8 px from the window's edge: thin `--frame` line, 6 px corners, a 26 px title row with a small
+  mono title. No three-dot title bar.
+- **Library** column, 154 px: Library tiles, 4 across, then the Scenes grid.
+- **Stage**: the title row names what is on screen now (Scene and last Parts, each with its Lane dot). The picture is
+  fitted and centred.
+- **Timeline**, 252 px: a 32 px row with the time, transport and Replay build, then the ruler and the Lanes in this
+  order: scenes, layout, type, camera, light, moves, sound. The ruler and playhead are the only scrubber.
+- **Crew log** and **Notes** are two tabs of one panel.
+- **Code** is read only. **Motion** shows the curve of the current Part. The prototype's Motion sliders are not built
+  until hand editing exists.
+
+## Wide: 16:9 and 1:1
+
+```
+| Library | Stage                | Code     |
+| Scenes  |                      |----------|
+| Light   |                      | Motion   |
+|--------------------------------|----------|
+| Timeline                       | Crew log |
+```
+
+Columns 154 px, the rest, 312 px. Code and Motion share the height above the Timeline at 1.18 to 0.92. Scenes grid 3
+across. The Light swatches sit at the foot of the Library column.
+
+## Tall: 9:16
+
+```
+| Library | Parts    | Code      | Motion | Stage |
+| Scenes  |----------|           | Light  |       |
+|         | Crew log |           |        |       |
+|------------------------------------------|       |
+| Timeline                                 |       |
+```
+
+Columns 154 px, 0.9 share, 1.25 share, 224 px, then the Stage at the window's full height under the header, as wide as
+its picture needs and at most 36% of the window. Parts and Crew log share their column at 1 to 1.2. **Parts** lists the
+current Scene's Parts with their start times; only this window has it. Scenes grid 5 across, each tile 9:16. The Light
+swatches sit under Motion.
+
+## Sizes
+
+- At 1440 x 900 the Timeline shows every Lane without scrolling. With more Audio files it scrolls, and the ruler and
+  Scene strips scroll with the Lanes: a sticky ruler would show Lanes through Light and Glass's see-through panels.
+- The Library and the Scenes grid scroll when full.
+- Below about 1200 px wide, Code, Motion and Crew log share one column as tabs.
+- The smallest window is 1000 x 600. The Stage, the transport and at least three Lanes stay usable there.
+
+## Kept from the first layout
 
 | Choice | Pick |
 |---|---|
-| Direction | **A. Everything open**: Scene list left, viewer centre, Notes list right, Timeline across the bottom |
-| Timeline | **Tall**: bigger Scene strips, one lane per Audio file (two shown) |
 | Where a Note is typed | **Popover at the Mark**, beside the Frame |
 | Export | **Popover under the Export button**, 720p / 1080p / 1440p / 4K with pixel sizes, unsupported sizes greyed with the reason |
 
-Superseded grid (2026-11-23, #66): the left column now runs the full height and the Timeline sits beside it, under
-the viewer and Notes; the viewer window fills its column with the picture centred. See
-[claude-connect.md](claude-connect.md) and [sketch-2026-11-23.png](sketch-2026-11-23.png).
-
-The Timeline grows with its lanes up to `--timeline-cap` (40% of the window's height), then scrolls them; the viewer
-keeps the rest, never less than 300 px (#52, #56). Scrolling the lanes takes the ruler and Scene strips with them: a
-sticky ruler would show lanes through Light and Glass's see-through panels.
-
-Every UI ticket of #9 (#13 Scene list, #14 Timeline, #15 / #17 Notes, #18 audio lanes, #4 Export picker) builds
-its part of this mock. Sizes in the mock are at a 1440 x 900 window and come from `tokens.css`; the empty state
-(no Project open) and the Scene error state are part of the layout too.
-
-Header: logo, Project name with Design size / fps / Scene count, Open Project, encoder status, amber EXPORT.
-Viewer title bar: Scene number + file, reload status. Transport: back, play, forward, Note (key N), mute,
-Project time / total, Frame number, Scene + Scene time.
+The empty state (no Project open) and the Scene error state are part of the layout too. Sizes and colours come from
+`tokens.css`; where the Lane and Crew colours may go is in [look.md](look.md#lane-and-crew-colours).

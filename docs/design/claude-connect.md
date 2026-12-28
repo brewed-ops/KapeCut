@@ -2,8 +2,8 @@
 
 Picked by Kenneth on the plan canvas [PLAN-claude-connect.html](PLAN-claude-connect.html) (open it in a browser and
 click through the seven steps). Built from his sketch of 2026-11-23 ([sketch-2026-11-23.png](sketch-2026-11-23.png)).
-Replaces the grid, the left column and the header of [editor-layout.md](editor-layout.md); the Notes list and the
-Timeline's insides stay as approved there.
+The flow and the picks stand. Its layout is the window the app has until #68 lands; the new one is in
+[editor-layout.md](editor-layout.md).
 
 ## The flow
 
