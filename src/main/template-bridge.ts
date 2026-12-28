@@ -1,10 +1,12 @@
 import { net, shell, type WebContents } from 'electron'
+import { existsSync } from 'node:fs'
 import { open, stat, type FileHandle } from 'node:fs/promises'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { handle } from './app-sender'
 import { exporting } from './export'
 import { fileUnder } from './file-under'
+import { addFixed } from './project-files'
 import { dropOldStages, dropStage, encodedIn, finishTemplate, lookAtFilm, renameTemplate, stageTemplate, type Loaded, type Pick, type Stage } from './save-template'
 import { changeStyle, listAllTemplates, readStyle, templateAt, type Roots } from './templates'
 
@@ -68,7 +70,10 @@ export function handleTemplates(roots: Roots, projectDir: () => string | null) {
     const dir = project()
     if (exporting()) throw new Error('Change the Style once the Export is done')
     const [root, folder] = templateAt(roots, id) ?? [shipped, '']
-    return changeStyle(root, folder, dir, (p) => shell.trashItem(p), sure === true, [shipped, own])
+    const done = await changeStyle(root, folder, dir, (p) => shell.trashItem(p), sure === true, [shipped, own])
+    // Not over a folder still in Set-up: no edit was made there yet.
+    if (done === 'done' && existsSync(join(dir, 'project.json'))) addFixed(dir, 'Change Style', 'To go back, pick the Style you had in the Templates tab, or take it out of the trash')
+    return done
   })
   handle('templates:rename', async (_e, id: unknown, name: unknown) => {
     const folder = mine(id)

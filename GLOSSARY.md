@@ -191,6 +191,10 @@ A newer published GitHub Release of KapeCut, found by the check at launch or Che
 The short step panel Crew > Guide opens: open a folder, connect your Agent, watch the Scenes arrive, reorder them and pin Notes, copy the Fix prompt, Export. Opens by itself on the first launch only.
 _Avoid_: tutorial, tour, onboarding
 
+**Undo**:
+Taking back the newest edit the app made to the Project's film: a sound moved, added or removed, a Scene moved, the Platforms picked. Edit > Undo names it ("Undo Move sound"); Redo makes it again. One drag or one held key is one edit. What the Agent changed since stays as the Agent has it. The list of edits ends when a Project opens. Notes, the Style and a deleted Scene are not undone. While text is typed, Undo is for the typing.
+_Avoid_: history, revert
+
 **Recent Projects**:
 The Projects File > Recent Projects lists. File > Remove from Recent Projects takes one off the list only; the folder is never touched.
 
