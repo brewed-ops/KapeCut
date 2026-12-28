@@ -117,6 +117,7 @@ export function createWall(id: string, o: { scroller: HTMLElement; showing(): bo
     $(`${id}-finder`).hidden = all.length < 2 // nothing to find
     picked = first && all.find((t) => t.id === first.id)
     draw()
+    if (picked) tiles.get(picked.id)!.scrollIntoView({ block: 'nearest' })
   }
   /** Marks the Template the Project's Style came from, or none. */
   const current = (t: ListedTemplate | undefined) => {

@@ -10,7 +10,7 @@ const PAGE = `
   <p id="templates-now"></p>
   <div class="tpl-scroll" id="templates-scroll">${wallHtml('templates')}</div>
   <div class="tpl-foot">
-    <div id="templates-details"><b id="templates-name"></b><p id="templates-line"></p><p class="more" id="templates-good"></p><p class="more" id="templates-bring"></p></div>
+    <div id="templates-details"><b id="templates-name"></b><p id="templates-line"></p><p class="about" id="templates-good"></p><p class="about" id="templates-bring"></p></div>
     <p id="templates-status" role="status"></p>
     <button class="primary" id="templates-use"></button>
     <button class="primary" id="templates-prompt" title="Copies a prompt for your Agent to redraw the Scenes in this Style">${icon('copy')}Restyle prompt</button>
@@ -76,7 +76,7 @@ export function wireTemplatesTab(o: Options) {
       if (!(await useTemplate(t))) return
       await refresh()
       await o.changed(style)
-      if (o.scenes().length) status.textContent = 'Your Scenes are still in the old look, and may not draw. Paste this prompt into your Agent to redraw them.'
+      if (o.scenes().length) status.textContent = 'Your Scenes are still in the old look and may not draw. Paste this into your Agent:'
       else toast(`${t.name} is the Style of this Project`)
     } catch (e) {
       status.textContent = errorText(e)

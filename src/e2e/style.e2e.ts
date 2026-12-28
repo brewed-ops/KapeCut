@@ -174,7 +174,9 @@ test('the Templates tab marks the Style, changes it, leaves the Scenes alone and
   try {
     await expect(page.locator('#file-list')).toBeVisible() // the Library is in front
     await expect(page.locator('#templates')).not.toBeVisible()
+    const row = await boxOf(page.locator('#files .titlebar'))
     await tab(page, 'Templates').click()
+    expect(await boxOf(page.locator('#templates .titlebar'))).toEqual(row) // in the Library's place, not under it
     await expect(page.locator('#file-list')).not.toBeVisible()
     await expect(page.locator('#templates-now')).toHaveText('Style: Stand-in')
     await expect(inUse(page)).toHaveText('Stand-in')

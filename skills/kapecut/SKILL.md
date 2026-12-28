@@ -139,7 +139,7 @@ The user changed the Style of a film that has its Scenes. You redraw every Scene
 
 3. **Redraw each Scene** from the closest example, as step 3 of [Style](#style) says, in the same file. Put in the words from your list, letter for letter, with nothing added, left out or shortened, and none of the example's. A line may break elsewhere. Keep `TOTAL` and `EVENTS` as they were, and give each thing the time it had: the guide decides how it comes in, your list when. Where the guide's pace does not fit the film's times, the film's times win. The user's pictures and videos stay in, at the same moments.
 
-4. **Parts.** Keep every Part with its `lane`, `label`, `from` and `to`; its `box`, `ease` and `color` follow the new drawing. A Part the new look has no use for (a shape, a camera push) goes, and a thing the new look adds gets one. A Scene without Parts gets its list now.
+4. **Parts.** Keep every Part with its `lane`, `label`, `from` and `to`; its `box`, `ease` and `color` follow the new drawing, and so does the `label` of a `light` Part ("paper" is no name for a dark wall). A Part the new look has no use for (a shape, a camera push) goes, and a thing the new look adds gets one. A Scene without Parts gets its list now.
 
 5. **Leave the rest.** `project.json`, `notes.json`, `notes/`, the sound files and `style/` stay byte for byte: `diff -r <temp dir>/original <project folder>` names only the Scenes, and shared scripts only they load (Windows: `fc /b`).
 
