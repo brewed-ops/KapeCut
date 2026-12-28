@@ -56,12 +56,13 @@ test('a new size in project.json switches the window and keeps the current time'
 for (const [shape, w, h] of FILMS) {
   test(`${shape}: under 1200 px the side panels are tabs of one column`, async () => {
     await withFilm(w, h, { width: 1200, height: 700 }, async (page) => {
-      const [code, notes] = [page.locator('#code'), page.locator('.notes')]
+      const [code, motion, notes] = [page.locator('#code'), page.locator('#motion'), page.locator('.notes')]
       await expect(tabs(page)).toHaveCount(0)
       for (const panel of [code, notes]) await expect(panel).toBeVisible()
 
       await page.setViewportSize({ width: 1199, height: 700 })
-      await expect(tabs(page)).toHaveText(['Code', 'Notes'])
+      await expect(tabs(page)).toHaveText(shape === 'tall' ? ['Parts', 'Code', 'Motion', 'Notes'] : ['Code', 'Motion', 'Notes'])
+      if (shape === 'tall') await page.getByRole('tab', { name: 'Code' }).click() // Parts comes first there
       await expect(code).toBeVisible()
       await expect(notes).toBeHidden()
       const place = await box(page, '#code')
@@ -75,8 +76,8 @@ for (const [shape, w, h] of FILMS) {
       // The arrows move between the tabs, not the film.
       const time = await page.locator('#time').textContent()
       await page.keyboard.press('ArrowLeft')
-      await expect(code).toBeVisible()
-      await expect(page.getByRole('tab', { name: 'Code' })).toBeFocused()
+      await expect(motion).toBeVisible()
+      await expect(page.getByRole('tab', { name: 'Motion' })).toBeFocused()
       expect(await page.locator('#time').textContent()).toBe(time)
 
       // N brings the Notes up, so the Note is seen landing.
@@ -95,7 +96,7 @@ for (const [shape, w, h] of FILMS) {
         const [stage, scroll] = [await box(page, '#stage'), await box(page, '#tl-scroll')]
         expect(Math.max(stage.width, stage.height)).toBeGreaterThanOrEqual(shape === 'tall' ? 420 : 350)
         const rows = await page.locator('#tl-track > [data-lane], #part-lanes > [data-lane]').evaluateAll((els) => els.map((el) => el.getBoundingClientRect().bottom))
-        expect(rows.filter((bottom) => bottom <= scroll.y + scroll.height).length).toBe(6) // notes, scenes and four Part Lanes
+        expect(rows.filter((bottom) => bottom <= scroll.y + scroll.height).length).toBe(7) // notes, scenes, four Part Lanes and moves
       }).toPass({ timeout: 5000 }) // fit() runs on the resize
       // The Stage says which Scene it is, in full.
       expect(await page.locator('#scene-name').evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true)

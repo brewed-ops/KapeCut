@@ -4,6 +4,7 @@ import { icon } from '../icons'
 import { provide } from '../menus/commands'
 import type { wireNotes } from '../notes/notes-ui'
 import { peaks, wavePath, type Lane } from '../viewer/audio'
+import type { FilmBeat } from '../viewer/events'
 import type { FilmPart } from '../viewer/parts'
 import type { Audio } from '../viewer/project'
 import { frameAt, frameCount } from '../viewer/project-time'
@@ -398,10 +399,10 @@ export function wireTimeline(fps: number, tr: ReturnType<typeof createTransport>
       notes = n
       layoutNotes()
     },
-    /** New Scene lengths, thumbnails or Parts, after a reload. */
-    scenes(next: Strip[], total: number, film: FilmPart[]) {
+    /** New Scene lengths, thumbnails, Parts or beats, after a reload. */
+    scenes(next: Strip[], total: number, film: FilmPart[], beats: FilmBeat[]) {
       ;[list, duration] = [next, total]
-      parts.set(film)
+      parts.set(film, beats)
       refit()
     },
     /** New Audio files, decoded or failed. The waveform is worked out here once, not on every zoom. */

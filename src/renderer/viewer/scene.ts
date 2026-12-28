@@ -1,3 +1,4 @@
+import { readEvents, type Beat } from './events'
 import { readParts, type Part } from './parts'
 import { scaleSize, type Size } from './project'
 
@@ -8,6 +9,7 @@ export type SceneWindow = {
   TOTAL?: number
   renderAt?: (t: number) => unknown
   PARTS?: unknown // ADR 0009
+  EVENTS?: unknown // ADR 0001
 }
 
 const TIMEOUT_MS = 15_000
@@ -34,6 +36,15 @@ export function sceneParts(win: SceneWindow, total: number, size: Size): Part[] 
     return readParts(win.PARTS, { total, size }).parts
   } catch {
     return [] // reading window.PARTS itself threw
+  }
+}
+
+/** The beats of a Scene that opened, `total` s long, on the same terms. */
+export function sceneBeats(win: SceneWindow, total: number): Beat[] {
+  try {
+    return readEvents(win.EVENTS, total)
+  } catch {
+    return [] // reading window.EVENTS itself threw
   }
 }
 

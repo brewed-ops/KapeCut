@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { openScene, sceneParts, type SceneWindow } from './scene'
+import { openScene, sceneBeats, sceneParts, type SceneWindow } from './scene'
 
 // A Scene window as ADR 0001 defines it: canvas#c, renderAt, ready, TOTAL.
 function fakeScene(canvas: { width: number; height: number } | null) {
@@ -133,5 +133,10 @@ describe('sceneParts', () => {
   it('a window.PARTS that throws when read gives none', () => {
     const throws = Object.defineProperty(win({}), 'PARTS', { get: () => { throw new Error('boom') } }) // prettier-ignore
     expect(sceneParts(throws, 3, size)).toEqual([])
+  })
+  it('its window.EVENTS on the same terms', () => {
+    expect(sceneBeats(win({ EVENTS: [{ name: 'hit', t: 1 }, 'bad', { name: 'gone', t: 9 }] }), 3)).toEqual([{ name: 'hit', t: 1 }])
+    const throws = Object.defineProperty(win({}), 'EVENTS', { get: () => { throw new Error('boom') } }) // prettier-ignore
+    expect(sceneBeats(throws, 3)).toEqual([])
   })
 })

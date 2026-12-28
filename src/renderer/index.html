@@ -138,12 +138,18 @@
           <p id="scenes-status" role="status"></p>
           <ol id="scene-list" aria-label="Scenes"></ol>
         </section>
+        <!-- The film's colours (#73): now/now-ui.ts, which puts them under Motion in the tall window. -->
+        <section id="light" hidden>
+          <div class="titlebar"><span class="title">Light</span></div>
+          <ul id="swatches" aria-label="Light"></ul>
+        </section>
       </div>
       <div id="view">
       <section class="window">
         <div class="titlebar">
           <span class="title">Stage</span>
           <span class="eyebrow" id="scene-name"></span>
+          <span id="on-screen"></span>
           <span class="tools" id="note-tools" hidden>
             <button id="note" aria-label="Note" aria-pressed="false" aria-keyshortcuts="N" title="Note (N): click or drag on the Frame, drag on the Timeline for a span ([ and ] by keyboard), Enter marks the middle">
               <svg data-icon="location"></svg><span class="label">Note</span>
@@ -168,15 +174,22 @@
       </form>
       </div>
       <!-- The side panels: panels/panels.css places them, panels/tabs.ts makes tabs of those in one place. Tabs keep this order.
-           Parts (tall window only) and Motion wait for #73. -->
-      <section class="window" id="parts" aria-label="Parts" data-tab="Parts" hidden><div class="titlebar"><span class="title">Parts</span></div></section>
+           Parts (tall window only) and Motion (#73): now/now-ui.ts, now/now.css. Hidden while the film has no Parts. -->
+      <section class="window" id="parts" aria-label="Parts" data-tab="Parts" hidden><div class="titlebar"><span class="title">Parts</span></div>
+        <p id="parts-none" hidden>This Scene lists no Parts.</p>
+        <ol id="part-list" aria-label="Parts of this Scene"></ol>
+      </section>
       <!-- The Code panel (#71): code/code-ui.ts, code/code.css. While it is hidden, Notes takes its room. -->
       <section class="window" id="code" aria-label="Code" data-tab="Code" hidden>
         <div class="titlebar"><span class="title">Code</span><span class="eyebrow" id="code-file"></span><span class="eyebrow note">read only</span></div>
         <p id="code-problem" role="status" hidden></p>
         <div id="code-text" tabindex="0" role="group" aria-label="The Scene's code, read only"><div id="code-lines"></div></div>
       </section>
-      <section class="window" id="motion" aria-label="Motion" data-tab="Motion" hidden><div class="titlebar"><span class="title">Motion</span></div></section>
+      <section class="window" id="motion" aria-label="Motion" data-tab="Motion" hidden><div class="titlebar"><span class="title">Motion</span><span class="eyebrow" id="motion-ease"></span></div>
+        <div id="motion-curve" hidden><svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"></svg><i id="motion-dot"></i></div>
+        <p id="motion-none"></p>
+        <div id="motion-about"><span id="motion-time"></span></div>
+      </section>
       <aside class="window notes" id="notes" aria-label="Notes" data-tab="Notes" data-place="log">
         <div class="titlebar"><span class="title">Notes</span><span class="eyebrow" id="notes-told" role="status"></span><span class="eyebrow file">notes.json</span><button id="hide-done" class="filter" aria-pressed="false" aria-label="Hide done Notes" title="Hide done Notes"><svg data-icon="eye-off"></svg></button></div>
         <p id="notes-empty" hidden>No Notes yet. Pause on a Frame, press <b>N</b>, then click or drag on the picture, or drag on the Timeline for a span (<b>[</b> and <b>]</b> by keyboard). <b>P</b> draws on the picture.</p>
@@ -216,6 +229,8 @@
               <div class="strips" id="strips" data-lane="scenes"></div>
               <!-- The Part Lanes (#72): timeline/part-lanes.ts, timeline/part-lanes.css -->
               <div id="part-lanes"></div>
+              <!-- The moves Lane (#73): timeline/moves-lane.ts, timeline/moves-lane.css -->
+              <div id="moves" hidden></div>
               <div class="lanes" id="lanes"></div>
               <div class="playhead" id="playhead"></div>
               <div class="drop-at" id="drop-at" hidden></div>

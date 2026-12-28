@@ -1,0 +1,5 @@
+/* The moves Lane (#73): a dot where a Part starts or a beat hits. Its label's dot is plain, as each move has its own colour. */
+#moves { flex: 1 0 14px; max-height: 17px; position: relative; } /* not clipped: the dot at 0 hangs half over its start */
+#moves > i { position: absolute; width: 5px; height: 5px; margin: -2.5px 0 0 -2.5px; border-radius: 50%; background: var(--lane); transition: scale var(--dur-fast) var(--ease-out); }
+#moves > .now { scale: 1.6; z-index: 1; }
+.tl-labels { --crew-moves: var(--dim); }

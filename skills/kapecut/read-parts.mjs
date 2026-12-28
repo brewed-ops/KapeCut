@@ -9,6 +9,13 @@ export const MAX_PARTS = 200
 /** The longest label, in characters. */
 export const MAX_LABEL = 60
 
+/** One short line of plain text ('' when it is no text): no control characters, and none that turn the reading direction of what follows. */
+export const plainLine = (text) => {
+  if (typeof text !== 'string') return ''
+  const chars = [...text.slice(0, 1000).replace(/[\u202a-\u202e\u2066-\u2069]/g, '').replace(/[\s\u0000-\u001f\u007f-\u009f]+/g, ' ').trim()]
+  return chars.length > MAX_LABEL ? `${chars.slice(0, MAX_LABEL - 3).join('')}...` : chars.join('')
+}
+
 /**
  * The good Parts of a Scene's list, in its order, and what is wrong with the others, one line each. The list is
  * untrusted: this never throws, and what it returns is a copy holding checked values only. Times are held inside the
@@ -21,17 +28,11 @@ export function readParts(list, { total, size }) {
   const problems = []
   const isNumber = (n) => typeof n === 'number' && Number.isFinite(n)
   const hold = (n, max) => Math.min(Math.max(n, 0), max)
-  // One line of plain text: no control characters, and none that turn the reading direction of what follows.
-  const line = (text) => {
-    if (typeof text !== 'string') return ''
-    const chars = [...text.slice(0, 1000).replace(/[\u202a-\u202e\u2066-\u2069]/g, '').replace(/[\s\u0000-\u001f\u007f-\u009f]+/g, ' ').trim()]
-    return chars.length > MAX_LABEL ? `${chars.slice(0, MAX_LABEL - 3).join('')}...` : chars.join('')
-  }
   /** Adds the Part, or returns why not. */
   const add = (given, named) => {
     if (typeof given !== 'object' || !given) return 'must be an object'
     const { lane, label: text, from, to, box, ease, color } = given // each read once: a getter could answer differently next time
-    const label = line(text)
+    const label = plainLine(text)
     if (!label) return 'label must be text'
     named(label)
     if (!PART_LANES.includes(lane)) return `lane must be one of ${PART_LANES.join(', ')}`

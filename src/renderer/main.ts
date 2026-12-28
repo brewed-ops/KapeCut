@@ -1,6 +1,7 @@
 import { parseProject, projectUrl, type Audio, type Project, type Size } from './viewer/project'
+import { filmBeats, type Beat } from './viewer/events'
 import { filmParts, type FilmPart, type Part } from './viewer/parts'
-import { openScene, sceneParts, type SceneWindow } from './viewer/scene'
+import { openScene, sceneBeats, sceneParts, type SceneWindow } from './viewer/scene'
 import { createTransport } from './viewer/transport'
 import { frameAt, frameCount } from './viewer/project-time'
 import { sceneLayout } from './viewer/scene-layout'
@@ -27,6 +28,7 @@ import { wireTimeline } from './timeline/timeline-ui'
 import { wireCode } from './code/code-ui'
 import { wireCrew } from './crew/crew-ui'
 import { wireTabs } from './panels/tabs'
+import { wireNow } from './now/now-ui'
 
 fillIcons()
 wireMenus()
@@ -110,7 +112,7 @@ function showName(name: string, detail = '') {
 }
 
 // total: unknown until it first opens. drawError: its renderAt threw, kept until a draw passes (error: it failed to open).
-type Slot = { file: string; frame: HTMLIFrameElement; total?: number; error?: string; drawError?: string; thumb?: string; parts?: Part[] }
+type Slot = { file: string; frame: HTMLIFrameElement; total?: number; error?: string; drawError?: string; thumb?: string; parts?: Part[]; beats?: Beat[] }
 
 // A small copy of the Scene canvas as it is now, longest side 192 px (sharp at 2x in the 96 px list slot).
 function thumbOf(c: HTMLCanvasElement) {
@@ -190,10 +192,11 @@ async function openProject(dir: string, opened: Project & { name: string }, path
       const w = win(slot)
       const total = (slot.total = (await openScene(w, project.size, t)).total)
       slot.parts = sceneParts(w, total, project.size)
+      slot.beats = sceneBeats(w, total)
       slot.error = slot.drawError = undefined
     } catch (e) {
       slot.error = `${slot.file}: ${errorText(e)}`
-      slot.thumb = slot.parts = undefined // no picture and no Parts the Scene no longer draws
+      slot.thumb = slot.parts = slot.beats = undefined // no picture, Parts or beats the Scene no longer draws
       return
     }
     // The thumbnail is the Scene's middle Frame, drawn by the Scene itself, then back to the Frame on screen. With a sync
@@ -222,6 +225,7 @@ async function openProject(dir: string, opened: Project & { name: string }, path
     $('scene-name').textContent = slot.file
     $('scene-count').textContent = `${scene + 1} of ${project.scenes.length}`
     code.at(slot.file, sceneTime)
+    around.at(t, scene)
     notes.draw()
     const problem = slot.error ?? slot.drawError
     if (projectError) showError(projectError, 'Project error')
@@ -263,6 +267,7 @@ async function openProject(dir: string, opened: Project & { name: string }, path
   $('main').classList.toggle('tall', project.size.h > project.size.w) // the film's size picks the window (panels/panels.css)
   $('spec').textContent = `${project.size.w} x ${project.size.h}, ${project.fps} fps`
   const code = wireCode(projectUrl)
+  const around = wireNow(project.fps, project.size.h > project.size.w)
   $('note-tools').hidden = false
   $('timeline').hidden = false
   new ResizeObserver(() => slots.forEach((s) => fit(project.size, s.frame))).observe(well)
@@ -379,6 +384,7 @@ async function openProject(dir: string, opened: Project & { name: string }, path
       } finally {
         retime() // even after a throw: the list, Notes and Timeline show the lengths and errors the Scenes have now
         film = filmParts(layout.rows().map((r) => ({ ...r, parts: slots.get(r.file)!.parts ?? [] })), project.fps)
+        around.set(film)
         scenes.render() // even after a throw: a stale list would seek by an old Scene index
         menusChanged()
         notes.renderList() // new Scene lengths and order: flags and labels
@@ -386,6 +392,7 @@ async function openProject(dir: string, opened: Project & { name: string }, path
           layout.rows().map(({ file, start, end, error }) => ({ file, start, end, thumb: slots.get(file)!.thumb, error: !!error })),
           layout.duration,
           film,
+          filmBeats(layout.rows().map((r) => ({ start: r.start, beats: slots.get(r.file)!.beats ?? [] }))),
         )
       }
       return { total: layout.duration }
