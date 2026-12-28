@@ -61,6 +61,11 @@ async function film(w, h, run) {
     for (const d of [dir, userData]) rmSync(d, { recursive: true, force: true, maxRetries: 10 })
   }
 }
+/** A shot of something caught: without its line the drag was lost, and the picture would show nothing of it. */
+const caught = async (page, shoot, name) => {
+  await shoot(name)
+  if (await page.locator('#snap-at').isHidden()) throw new Error(`${name}.png: no snap line`)
+}
 const back = async (page) => (await page.mouse.move(0, 5, { steps: 3 }), await page.mouse.up(), await page.waitForTimeout(400))
 try {
   await film(1920, 1080, async (page, shoot, { drag, xOf, at }) => {
@@ -70,21 +75,21 @@ try {
     await shoot('name')
     await page.keyboard.press('Escape')
     await drag(7)
-    await shoot('snap')
+    await caught(page, shoot, 'snap')
     for (const theme of ['light', 'coffee', 'glass', 'dark']) {
       await page.locator(`input[name="theme"][value="${theme}"]`).evaluate((el) => el.click())
-      if (theme !== 'dark') await shoot(theme)
+      if (theme !== 'dark') await caught(page, shoot, theme)
     }
     await back(page)
     await drag(9)
-    await shoot('snap-end')
+    await caught(page, shoot, 'snap-end')
     await back(page)
     await page.keyboard.press('n')
     const y = (await at('#strips')).y + 6
     await page.mouse.move((await xOf(1.5)) + 3, y)
     await page.mouse.down()
     await page.mouse.move((await xOf(6)) + 5, y, { steps: 6 })
-    await shoot('span')
+    await caught(page, shoot, 'span')
     await page.keyboard.press('Escape')
     await page.mouse.up()
     await page.locator('#snap').click()
