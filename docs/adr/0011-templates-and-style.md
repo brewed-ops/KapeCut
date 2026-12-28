@@ -1,0 +1,59 @@
+# 0011 A Template is a folder, the Style is its copy
+
+A Template is one folder in `skills/templates/`, beside the Agent's instructions and shipped unpacked like them, so any
+Agent can read it. The style screen lists the folders it finds there: adding a Template is adding a folder.
+
+```
+<folder>/
+  template.json      the card, for the style screen
+  style.md           the guide, for the Agent: colours, type, layout, motion, pace, what to avoid
+  examples/*.html    finished Scenes with Parts (ADR 0009)
+  motion.js          the motion helper those Scenes load; it finds the fonts beside itself
+  fonts/             optional, each with its licence
+  project.json       lists the examples as a film
+  clip.mp4           that film, exported by KapeCut, small and silent (up to 8 MB)
+  still.jpg          one Frame of the clip (up to 1 MB)
+```
+
+```json
+{
+  "version": 1,
+  "name": "Paper Cutout",
+  "line": "Torn paper, one colour and one huge word at a time.",
+  "kinds": ["story", "how-to"],
+  "goodFor": "Stories, tips, quotes",
+  "bring": "Your words and up to 4 photos",
+  "colors": ["#efe6d2", "#1f6b46"],
+  "formats": ["9:16", "1:1"]
+}
+```
+
+All of it is required but `fonts/`. The first of `formats` (`9:16`, `16:9`, `1:1`) is the clip's. `"standIn": true` marks
+one that only holds a place. The filters on the wall are the `kinds` of the cards; nothing in the app names one.
+
+**The folder is a Project.** Its examples open in KapeCut, pass the final check and export with the tools a film has, so the
+clip is what the Agent gets, not a picture of it (`npm run template:clip -- <folder>`). Examples load `../motion.js`:
+that path holds in the Template, in the Template opened as a Project, and in `style/` of a user's Project.
+
+**One reader**: `skills/kapecut/read-template.mjs`, given the parsed card and the files' sizes, touching no disk and
+importing nothing, so a checker runs the same rules with Node alone (as ADR 0009). Users add folders by hand, so nothing in
+one is trusted: text is one plain line and cut, one bad field makes the whole Template bad, links and hidden files are
+left out. A bad Template is skipped and named in the log with every reason; the rest show. `src/main/templates.ts` does the
+disk side and takes the folder of Templates as an argument.
+
+**The Style is `style/` in the Project**, a whole copy of the folder, so it goes where the Project goes and a later KapeCut
+never changes a film's look.
+
+- `style/style.md` is what makes it a Style. Without a card it has no name but still counts, as an Agent may write one.
+- It is made under another name and renamed into place: no Agent reads half a Style.
+- Anything already called `style`, an empty folder included, is the user's: the copy is refused and says so.
+- The Library shows it as one item. Its Scenes are not the film's: only the `project.json` at the Project's root is read.
+- The Connect prompt names it, read from the disk at the click. How to follow it is in SKILL.md, not in the prompt.
+
+**Not in `skills/kapecut/`**: that folder is copied whole into `~/.claude/skills` and hashed at every launch. Dozens of clips
+would weigh on both, and each new Template would call the user's copy outdated.
+
+Considered: a list of Templates in the code (every new one a release change in two places); drawing the tiles from the
+example Scenes live (sixty pages in one window, and a broken one could take the wall down); a `style` entry in
+`project.json` (there is none yet when a Style is picked, and the Agent writes that file); replacing an older Style on a new
+pick (it may hold the user's edits: changing a Style is its own step).

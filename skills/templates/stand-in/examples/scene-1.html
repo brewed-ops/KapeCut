@@ -1,0 +1,34 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="UTF-8" />
+    <title>Opening line</title>
+    <style>html, body { margin: 0; } canvas { display: block; }</style>
+  </head>
+  <body>
+    <canvas id="c" width="1080" height="1920"></canvas>
+    <script src="../motion.js?v=1"></script>
+    <script>
+      const { g, W, H, S } = motion.page()
+      const [PAPER, INK, BLUE] = ['#e9e6df', '#1d1c1a', '#3f6f8f']
+      const left = W / 2 - S * 0.38
+      const line = { x: left, y: H / 2, size: S * 0.105 }
+      const bar = { x: left, y: H / 2 + S * 0.08, w: S * 0.24, h: S * 0.03 }
+
+      window.TOTAL = 2
+      window.PARTS = [
+        { lane: 'light', label: 'paper', from: 0, to: 2, color: PAPER },
+        { lane: 'type', label: 'Just a stand-in', from: 0.15, to: 2, box: { x: left, y: line.y - S * 0.085, w: S * 0.76, h: S * 0.11 }, ease: 'settle' },
+        { lane: 'layout', label: 'bar', from: 0.5, to: 2, box: bar, ease: 'settle' },
+      ]
+      window.renderAt = (t) => {
+        g.fillStyle = PAPER
+        g.fillRect(0, 0, W, H)
+        motion.words(g, t, { ...line, text: 'Just a stand-in', color: INK, start: 0.15 })
+        motion.block(g, t, { ...bar, color: BLUE, start: 0.5 })
+      }
+      window.ready = motion.ready
+      motion.still()
+    </script>
+  </body>
+</html>

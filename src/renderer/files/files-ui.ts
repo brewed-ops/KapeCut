@@ -12,8 +12,9 @@ export const AUDIO_FILE_TYPE = 'application/x-kapecut-audio'
 
 // Every Kind, so a new one in kind.ts fails typecheck here until it has an icon.
 const KIND_ICON: Record<Kind, IconName> = { audio: 'music-note-2', video: 'video', image: 'image', font: 'document', other: 'document' }
+const STYLE = 'style' // the Style's one tile
 /** The icon over a file's name: its kind, or code for a page that is not a Scene. */
-const kindIcon = (file: string, kind: Kind) => icon(/\.html?$/i.test(file) ? 'code' : KIND_ICON[kind], 'kind-icon')
+const kindIcon = (file: string, kind: Kind) => icon(file === STYLE ? 'folder-open' : /\.html?$/i.test(file) ? 'code' : KIND_ICON[kind], 'kind-icon')
 
 const WAVE_BUCKETS = 48 // of a tile's wave, about one per pixel
 
@@ -110,7 +111,10 @@ export function wireFiles(opts: { dir: string; scenes: () => string[]; audio: ()
     const inFolder = read ?? []
     if (inFolder.length > MAX_LISTED) say(`The Project folder holds more files than the Library lists (${MAX_LISTED})`)
     const scenes = new Set(opts.scenes())
-    const all = [...new Set([...inFolder.slice(0, MAX_LISTED), ...opts.audio()])].filter((f) => !scenes.has(f)).sort()
+    // The Style (ADR 0011) is one item, its guide says it is one; a folder of the user's own by that name lists its files.
+    const shown = inFolder.slice(0, MAX_LISTED)
+    const folded = shown.includes('style/style.md') ? [STYLE, ...shown.filter((f) => !f.startsWith('style/'))] : shown
+    const all = [...new Set([...folded, ...opts.audio()])].filter((f) => !scenes.has(f)).sort()
     // Tiles already listed stay in place (moving a node would restart its entry motion); a file the last list lacked
     // enters with motion (library.css #file-list li.new).
     const had = listed

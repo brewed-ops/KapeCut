@@ -22,6 +22,8 @@
     "dist": "electron-vite build && electron-builder --publish never",
     "shot:readme": "electron-vite build && node scripts/readme-shot.mjs",
     "footage:demo": "electron-vite build && node scripts/demo-footage.mjs",
+    "shot:style": "electron-vite build && node scripts/shot-style.mjs",
+    "template:clip": "electron-vite build && node scripts/template-clip.mjs",
     "smoke:packaged": "node scripts/smoke-packaged.mjs"
   },
   "dependencies": {
@@ -50,6 +52,7 @@
     "files": [
       "out/**",
       "skills/kapecut/**",
+      "skills/templates/**",
       "resources/logo/**"
     ],
     "win": {

@@ -1,0 +1,32 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="UTF-8" />
+    <title>Closing block</title>
+    <style>html, body { margin: 0; } canvas { display: block; }</style>
+  </head>
+  <body>
+    <canvas id="c" width="1080" height="1920"></canvas>
+    <script src="../motion.js?v=1"></script>
+    <script>
+      const { g, W, H, S } = motion.page()
+      const [PAPER, BLUE] = ['#e9e6df', '#3f6f8f']
+      const card = { x: W / 2 - S * 0.4, y: H / 2 - S * 0.2, w: S * 0.8, h: S * 0.4 }
+
+      window.TOTAL = 2
+      window.PARTS = [
+        { lane: 'light', label: 'paper', from: 0, to: 2, color: PAPER },
+        { lane: 'layout', label: 'block', from: 0.05, to: 2, box: card, ease: 'settle' },
+        { lane: 'type', label: 'Yours goes here', from: 0.45, to: 2, box: { x: card.x + S * 0.05, y: H / 2 - S * 0.06, w: S * 0.7, h: S * 0.12 }, ease: 'settle' },
+      ]
+      window.renderAt = (t) => {
+        g.fillStyle = PAPER
+        g.fillRect(0, 0, W, H)
+        motion.block(g, t, { ...card, color: BLUE, start: 0.05 })
+        motion.words(g, t, { text: 'Yours goes here', x: card.x + S * 0.06, y: H / 2 + S * 0.033, size: S * 0.09, color: PAPER, start: 0.45 })
+      }
+      window.ready = motion.ready
+      motion.still()
+    </script>
+  </body>
+</html>

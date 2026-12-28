@@ -28,3 +28,8 @@ export const native = (app: ElectronApplication, menu: string) =>
     const items = Menu.getApplicationMenu()?.items.find((i) => i.label === menu)?.submenu?.items ?? []
     return items.filter((i) => i.type !== 'separator').map((i) => ({ label: i.label, enabled: i.enabled, checked: i.checked, role: i.role, rows: i.submenu?.items.map((r) => r.label) }) as Native)
   }, menu)
+/** A folder with no Scenes opens on the style screen (#80): this goes on to the Set-up state behind it. */
+export async function startWithoutStyle(page: Page) {
+  await page.getByRole('button', { name: 'Start without a style' }).click({ timeout: 15_000 })
+  await expect(page.locator('#pick')).toBeHidden()
+}
