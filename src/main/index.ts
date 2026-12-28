@@ -11,8 +11,9 @@ import { EDIT_ROLES, menuTemplate, type EditRole, type MenuModel } from './menu'
 import { addRecent, removeRecent } from './recent-projects'
 import { ownNotesWrite, writeNoteImage, writeNotes } from './notes-files'
 import { ownCopy, ownLanded, ownTemp, ownWrite } from './owned-writes'
-import { copyIn, deleteScene, listFiles, moveScene, readDrop, writeAudio } from './project-files'
+import { copyIn, deleteScene, listFiles, moveScene, readDrop, writeAudio, writePlatforms } from './project-files'
 import { writeSession } from './session-file'
+import { copyTemplate, listTemplates, readStyle } from './templates'
 import { handleUpdates } from './updates'
 import { blurs, ground, readSettings, withIdleMinutes, withLiveCursors, withTheme, writeSettings, type Settings } from './settings'
 import { runInstall } from './terminal'
@@ -65,8 +66,8 @@ function useProject(win: BrowserWindow, dir: string) {
     // The app's own notes.json writes never reach the page, so they reload nothing (no loop with Claude's writes).
     if (file === 'notes.json' && ownNotesWrite(watched)) return
     if (file === 'project.json' && ownWrite(join(watched, 'project.json'))) return // the Timeline's own edits
-    // The rest of the app's own writes: temp files, Note pictures, an Export's scratch. Not Claude activity (ADR 0005).
-    if (ownTemp(file) || /^notes\/note-\d+\.png$/.test(file) || /(^|\/)\.kapecut-export-/.test(file)) return
+    // The rest of the app's own writes: temp files, Note pictures, an Export's or a Style copy's scratch. Not Claude activity (ADR 0005).
+    if (ownTemp(file) || /^notes\/note-\d+\.png$/.test(file) || /(^|\/)\.kapecut-(export|style)-/.test(file)) return
     // An Export's MP4 saved in the Project: Files lists it, but it is the app's own (own = true, not Claude activity).
     if (!win.isDestroyed()) win.webContents.send('file-saved', file, ownLanded(join(watched, file)), ownCopy(join(watched, file)))
   })
@@ -85,8 +86,18 @@ function openProject(win: BrowserWindow, dir: string) {
   win.webContents.reload()
 }
 
+// The Templates the app ships, one folder each, beside the Agent's instructions and unpacked like them (ADR 0011).
+// KAPECUT_TEMPLATES (set by the e2e tests and shots) names another folder of them.
+const TEMPLATES = resolve(process.env.KAPECUT_TEMPLATES || join(__dirname, '../../skills/templates'))
+
 function serve(req: Request) {
   const { pathname, search } = new URL(req.url)
+  // Of a Template the page reads only what a tile shows; the rest reaches a Project by the copy.
+  if (/^\/templates\/[^/]+\/(clip\.mp4|still\.jpg)$/.test(pathname)) {
+    const media = fileUnder(TEMPLATES, pathname.slice('/templates'.length))
+    const missing = () => new Response('Not found', { status: 404 })
+    return media ? net.fetch(pathToFileURL(media).href).catch(missing) : missing()
+  }
   const devUrl = process.env.ELECTRON_RENDERER_URL
   const inProject = pathname.startsWith('/project/')
   // Vite answers a stylesheet with CSS only when Accept says text/css, else with a JS module. Forwarding every header breaks the page load.
@@ -127,13 +138,14 @@ async function checks() {
   return found
 }
 
-// No path from the page: notes.json, notes/note-<n>.png, project.json's audio and Scene lists in the open Project, and its file list.
+// No path from the page: notes.json, notes/note-<n>.png, project.json's audio, platforms and Scene lists in the open Project, and its file list.
 function handleProjectFiles() {
   const dir = () => projectDir ?? Promise.reject(new Error('No Project open'))
   handle('notes:write', async (_e, json: unknown) => writeNotes(await dir(), json))
   handle('notes:image', async (_e, n: unknown, png: unknown) => writeNoteImage(await dir(), n, png))
   handle('files:list', async () => listFiles(await dir()))
   handle('project:audio', async (_e, list: unknown) => writeAudio(await dir(), list))
+  handle('project:platforms', async (_e, list: unknown) => writePlatforms(await dir(), list))
   // Not while an Export writes its file. The page turns the trash off for the whole Export, from the click on.
   handle('project:delete-scene', async (_e, index: unknown, file: unknown) => {
     if (exporting()) throw new Error('Delete Scenes once the Export is done')
@@ -143,6 +155,16 @@ function handleProjectFiles() {
     if (exporting()) throw new Error('Move Scenes once the Export is done')
     return moveScene(await dir(), from, to)
   })
+}
+
+// The style screen (ADR 0011). The page names a Template by its folder on the list, never by a path.
+function handleTemplates() {
+  handle('templates:list', () => listTemplates(TEMPLATES, (line) => console.error(`[kapecut] ${line}`)))
+  handle('templates:use', async (_e, id: unknown) => {
+    if (!projectDir) throw new Error('No Project open')
+    await copyTemplate(TEMPLATES, id, projectDir)
+  })
+  handle('project:style', () => projectDir && readStyle(projectDir))
 }
 
 /** Copies files into the open Project; says what was added and what was refused. */
@@ -163,6 +185,7 @@ async function copyAll(paths: string[]) {
 app.whenReady().then(() => {
   protocol.handle('kapecut', serve)
   handleProjectFiles()
+  handleTemplates()
   // Text only, size capped: the page copies the prompts it builds. Scenes cannot reach the bridge (ADR 0003).
   handle('clipboard:write', (_e, text: unknown) => {
     if (typeof text !== 'string' || text.length > MAX_CLIPBOARD) throw new Error('Nothing to copy, or too much')

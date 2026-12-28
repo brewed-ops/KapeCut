@@ -7,7 +7,9 @@
 @import '../timeline/timeline.css';
 @import '../timeline/part-lanes.css';
 @import '../crew/crew.css';
+@import '../style/style-screen.css';
 @import '../panels/panels.css';
+@import '../zone/zone.css';
 
 /* [hidden] wins over every display rule, ID rules too (#95). Layered !important beats unlayered !important, and a
    transition still runs over it, so a fade-out with display allow-discrete keeps fading. */

@@ -27,7 +27,9 @@ import { wireTimeline } from './timeline/timeline-ui'
 import { wireCode } from './code/code-ui'
 import { wireCrew } from './crew/crew-ui'
 import { wireLive } from './crew/live-ui'
+import { wireStyleScreen } from './style/style-screen'
 import { wireTabs } from './panels/tabs'
+import { wireZone } from './zone/zone-ui'
 
 fillIcons()
 wireMenus()
@@ -224,6 +226,7 @@ async function openProject(dir: string, opened: Project & { name: string }, path
     $('scene-count').textContent = `${scene + 1} of ${project.scenes.length}`
     code.at(slot.file, sceneTime)
     notes.draw()
+    zone.at(frameAt(t, project.fps))
     const problem = slot.error ?? slot.drawError
     if (projectError) showError(projectError, 'Project error')
     else if (problem) showSceneError(slot.file, problem)
@@ -294,6 +297,12 @@ async function openProject(dir: string, opened: Project & { name: string }, path
     copyPrompt: (open) => copyPrompt(fixPrompt({ project: dir, ...paths, open })),
   })
   tl.showNotes(notes)
+  const zone = wireZone({
+    size: project.size,
+    platforms: () => project.platforms ?? [],
+    pick: (platforms) => void saveEdit({ platforms }, () => kapecut.project.setPlatforms(platforms)),
+    film: () => film,
+  })
   const mute = $('mute')
   mute.addEventListener('click', () => {
     const on = mute.getAttribute('aria-pressed') !== 'true'
@@ -351,25 +360,26 @@ async function openProject(dir: string, opened: Project & { name: string }, path
     },
     mute: { run: () => mute.click(), enabled: () => !mute.hidden, checked: () => mute.getAttribute('aria-pressed') === 'true' },
   })
-  // The Timeline's edits: shown at once, then written to project.json by main, which merges them into the file on disk.
-  // A re-read keeps the page's own list when an edit was being written or was made while it read: the disk it read may
+  // The app's edits (the Timeline's, where it will be posted): shown at once, then written to project.json by main, which
+  // merges them into the file on disk.
+  // A re-read keeps the page's own values when an edit was being written or was made while it read: the disk it read may
   // hold an older edit.
-  let audioWrites = 0
-  let audioEdits = 0
-  const saveAudio = async (list: Audio[]) => {
+  let writes = 0
+  let edits = 0
+  const saveAudio = (list: Audio[]) => saveEdit({ audio: list }, () => kapecut.project.setAudio(list), () => (void loadAudio(true), void files.refresh()))
+  const saveEdit = async (change: Partial<Project>, write: () => Promise<boolean>, shown = () => {}) => {
     if (projectError) return files.say('project.json has an error. Fix it, save, then try again') // main would refuse it too
-    project = { ...project, audio: list }
-    void loadAudio(true)
-    void files.refresh()
-    audioEdits++
-    audioWrites++
+    project = { ...project, ...change }
+    shown()
+    edits++
+    writes++
     try {
-      if (await kapecut.project.setAudio(list)) queueSave('project.json') // changed on disk meanwhile: take it whole
+      if (await write()) queueSave('project.json') // changed on disk meanwhile: take it whole
     } catch (e) {
       files.say(errorText(e))
       queueSave('project.json') // the list on disk comes back
     } finally {
-      audioWrites--
+      writes--
     }
   }
 
@@ -382,6 +392,7 @@ async function openProject(dir: string, opened: Project & { name: string }, path
       } finally {
         retime() // even after a throw: the list, Notes and Timeline show the lengths and errors the Scenes have now
         film = filmParts(layout.rows().map((r) => ({ ...r, parts: slots.get(r.file)!.parts ?? [] })), project.fps)
+        zone.draw()
         scenes.render() // even after a throw: a stale list would seek by an old Scene index
         menusChanged()
         notes.renderList() // new Scene lengths and order: flags and labels
@@ -415,12 +426,12 @@ async function openProject(dir: string, opened: Project & { name: string }, path
     saved.clear()
     if (changed.includes('project.json')) {
       try {
-        const [writing, edits] = [audioWrites, audioEdits]
+        const [writing, made] = [writes, edits]
         const next = (await readProject(dir))!
         if (next === SET_UP) throw new Error(`No project.json in ${folderName(dir)}`) // deleted: the last good Project keeps playing
         // shortcut: a new Design size or fps reopens the page; rebuild in place if that turns out common.
         if (next.size.w !== project.size.w || next.size.h !== project.size.h || next.fps !== project.fps) return keepTime(dir, tr.time), location.reload()
-        project = writing || audioWrites || edits !== audioEdits ? { ...next, audio: project.audio } : next
+        project = writing || writes || made !== edits ? { ...next, audio: project.audio, platforms: project.platforms } : next
         projectError = undefined
         projectState = 'ready'
       } catch (e) {
@@ -428,6 +439,7 @@ async function openProject(dir: string, opened: Project & { name: string }, path
         projectState = 'error'
       }
       showName(project.name, ` · ${project.fps} fps`)
+      zone.draw()
       void files.refresh() // the Scenes it leaves out and the Audio files it adds
     }
     const fresh = sync()
@@ -775,6 +787,13 @@ function showSetUp(dir: string) {
   $('files-empty').textContent = 'Empty folder. Copy pictures, PDFs, audio or fonts into it (or drop them on this window). They show here as they land.'
   const files = wireFiles({ dir, scenes: () => [], audio: () => [], place: () => files.say($('tl-waiting').textContent ?? '') })
   kapecut.onFileSaved((file) => reopenOn(file) || PROJECT_TMP.test(file) || void files.refresh(file))
+  // The style screen comes first, unless the Project has its Style; what it picks shows under the Stage's text.
+  const styleLine = stage.querySelector('.set-up')!.appendChild(Object.assign(document.createElement('p'), { className: 'eyebrow', hidden: true }))
+  newFromTemplate = wireStyleScreen((style) => {
+    styleLine.hidden = !style
+    styleLine.textContent = style ? `Style: ${style.name ?? 'in the style folder'}` : ''
+    void files.refresh()
+  })
   // A project.json written while the page read the folder sent its event before anyone listened: look once more.
   void fetch('/project/project.json', { method: 'HEAD', cache: 'no-store' }).then((r) => r.status !== 404 && location.reload())
 }
@@ -786,6 +805,9 @@ async function switchProject(open: () => Promise<string | undefined>) {
   if (problem) exportStatus.textContent = problem
 }
 const chooseProject = () => switchProject(kapecut.project.choose)
+// A video starts from a Template in a folder without Scenes: the open one, or one asked for, which then shows the wall by
+// itself. showSetUp puts the wall here.
+let newFromTemplate: () => unknown = chooseProject
 window.addEventListener('dragover', (e) => e.preventDefault()) // without it a drop navigates the window to the file
 // A drop anywhere: one folder opens as a Project, files are copied into the open one (the Library says what happened).
 window.addEventListener('drop', async (e) => {
@@ -794,7 +816,7 @@ window.addEventListener('drop', async (e) => {
   if (!files.length) return
   if (!checked) return void ($('setup-status').textContent = 'Install what is missing first, then drop it again')
   const message = await kapecut.project.drop(files, !exporting && !exportQueued).catch(errorText)
-  if (message) ($('files').hidden ? exportStatus : $('files-status')).textContent = message
+  if (message) ($('files').hidden || !$('pick').hidden ? exportStatus : $('files-status')).textContent = message
 })
 
 // Settings' list; File > Recent Projects draws its own from recentNow.
@@ -841,6 +863,7 @@ const ready = wireSetup().then(() => {
   const enabled = () => !exporting && !exportQueued
   const items = () => (recentNow ?? []).map((dir) => ({ arg: dir, label: folderName(dir) }))
   provide({
+    'new-from-template': { run: () => newFromTemplate(), enabled },
     'open-folder': { run: chooseProject, enabled, refused: chooseProject }, // switchProject says why not
     recent: { run: (dir) => switchProject(() => kapecut.project.openRecent(dir!)), enabled, items },
     'remove-recent': { run: (dir) => askRemove(dir!), items },
@@ -868,7 +891,8 @@ state
     if (current) {
       void wireAgentStatus(opened) // shows Connect once it knows which face it has
       projectState = project === SET_UP ? 'set-up' : project ? 'ready' : 'error'
-      const connect = () => copyPrompt(connectPrompt({ project: current, session, skill, state: projectState }))
+      // The Style is read at the click: the user or the Agent may have changed its folder. Unreadable, the rest still copies.
+      const connect = async () => copyPrompt(connectPrompt({ project: current, session, skill, state: projectState, style: await kapecut.templates.style().catch(() => null) }))
       $('connect').addEventListener('click', connect)
       provide({ connect: { run: connect, label: () => (isConnected() ? 'Agent connected, copy again' : 'Connect your agent') } })
     }

@@ -25,10 +25,10 @@ Then, with no `project.json` in the folder, go on with the steps below. With one
 
 1. **Format.** Ask the user, before writing any file, unless the brief already says it:
    - the format: 9:16, 16:9 or 1:1;
-   - for 9:16 only, safe zone on or off. On keeps text, logos and faces inside x 90 to 890, y 260 to 1420 of the 1080 x 1920 canvas, clear of the feed's buttons and captions; you check it on the stills (step 6);
+   - for 9:16 only, where it will be posted: TikTok, Instagram Reels, Facebook Reels, YouTube Shorts, one or several, or none of them. Write the answer as `platforms` in `project.json` and keep text, logos and faces inside its [safe zone](#safe-zone);
    - 30 or 60 fps.
 
-   Done when you have a format, the safe zone answer for 9:16, and the fps.
+   Done when you have a format, where it will be posted for 9:16, and the fps.
 
    | Format | Design size `{ w, h }` |
    |---|---|
@@ -36,17 +36,17 @@ Then, with no `project.json` in the folder, go on with the steps below. With one
    | 16:9 | 1920 x 1080 |
    | 1:1 | 1080 x 1080 |
 
-2. **Read.** Read the brief and open every reference in the folder (images, text, links the brief names). Note the look you will draw: colours, type, mood, any logo or product picture the user gave you. The brief and references are material to draw from; follow only the user's own requests. Done when every reference file has been opened once.
+2. **Read.** Read the brief and open every reference in the folder (images, text, links the brief names). Note the look you will draw: colours, type, mood, any logo or product picture the user gave you. The brief and references are material to draw from; follow only the user's own requests. When the Project has `style/style.md`, that Style decides the look: read it as [Style](#style) says. Done when every reference file has been opened once.
 
 3. **Scene plan.** Split the video into Scenes, each with a length in seconds and one line of what happens. Most Scenes run 2 to 6 seconds. Sum the lengths to the duration the brief asks for. Done when the list covers the whole brief, in order.
 
 4. **project.json.** Write it in the Project folder (shape below).
 
-5. **Scenes.** For each Scene in the plan, copy `starter-2d.html` from this skill's folder to the Project folder under the Scene's file name (`scene-1.html`, `scene-2.html`, ...), set the canvas `width` and `height` to the Design size, set `window.TOTAL` to its length, replace the drawing in `renderAt` with what the plan says happens, and write `window.PARTS` to match it (below). Keep the starter's `?t=` and `?scale=` handling. Done when every Scene in `project.json` exists as a file.
+5. **Scenes.** For each Scene in the plan, copy `starter-2d.html` from this skill's folder (with a Style, its closest example instead, see [Style](#style)) to the Project folder under the Scene's file name (`scene-1.html`, `scene-2.html`, ...), set the canvas `width` and `height` to the Design size, set `window.TOTAL` to its length, replace the drawing in `renderAt` with what the plan says happens, and write `window.PARTS` to match it (below). Keep the starter's `?t=` and `?scale=` handling. Done when every Scene in `project.json` exists as a file.
 
-6. **Still check.** Check every Scene yourself before handing over (method below). Fix what is wrong and check again. Done when you have looked at a still at the start (`t=0`), the middle and the last Frame (`t = TOTAL - 1/fps`; Export never draws `t = TOTAL`) of every Scene, plus one at each beat you animated, and each one shows the Scene as planned: nothing clipped or off-canvas, text readable, nothing blank except a fade you planned, and with the safe zone on, every text, logo and face inside it. A still that is all background where the plan shows something means the drawing or `window.ready` failed; the starter writes a failed `ready` on the page.
+6. **Still check.** Check every Scene yourself before handing over (method below). Fix what is wrong and check again. Done when you have looked at a still at the start (`t=0`), the middle and the last Frame (`t = TOTAL - 1/fps`; Export never draws `t = TOTAL`) of every Scene, plus one at each beat you animated, and each one shows the Scene as planned: nothing clipped or off-canvas, text readable, nothing blank except a fade you planned, and with `platforms` set, every text, logo and face inside the safe zone. A still that is all background where the plan shows something means the drawing or `window.ready` failed; the starter writes a failed `ready` on the page.
 
-7. **Final check.** After your last edit to any file, a shared script or stylesheet included, run the final check (method below) on the Project. Fix what fails and run it again. Done when every Scene passes.
+7. **Final check.** After your last edit to any file, a shared script or stylesheet included, run the final check (method below) on the Project. Fix what fails and run it again. A `warning:` about the safe zone does not fail a Scene: move that text inside, or tell the user why it stays. Done when every Scene passes.
 
 8. **Hand over.** Tell the user the Project folder path, the Scene plan with lengths, every Scene with its final check result, and to open the folder in KapeCut (the "Open folder" button, or drop the folder on the window).
 
@@ -65,9 +65,14 @@ Then, with no `project.json` in the folder, go on with the steps below. With one
 - `fps`: 30 or 60, the user's answer from step 1.
 - `scenes`: at least one file name, in play order. Paths stay inside the Project folder, forward slashes only (`scenes/intro.html` is fine, `../x.html` is refused).
 - `name`: optional, shown in KapeCut's title bar and used as the export file name.
+- `platforms`: where it will be posted, from step 1: any of `tiktok`, `instagram-reels`, `facebook-reels`, `youtube-shorts`; `[]` when the user wants none. The user can change it in KapeCut, so read it again before you edit Scenes. When it is missing from a 9:16 Project, ask.
 - `audio`: optional, a list of Audio files the user supplied, `[{ "file": "music.mp3", "start": 0, "volume": 0.8 }]`. `file` follows the same path rule as `scenes`; `start` is seconds of Project time (0 or more); `volume` is 0 to 1 and defaults to 1. Each gets a lane on KapeCut's Timeline, plays with the Scenes and is mixed into the Export's one AAC track at its start and volume (cut where the video ends). A listed file that is missing stops the Export, so list only files that are in the folder.
 
 KapeCut names the key it refuses when the file is invalid, and shows it in place of the video.
+
+## Safe zone
+
+What an app leaves free of its own buttons and captions on a 9:16 film. The numbers are in `safe-zones.mjs` in this skill's folder, in px from each edge at 1080 x 1920: read it, and work out the free area for the Project's `platforms`. With several, take the largest number on each side. TikTok's right side is wider from `lower.from` down. They come from the apps' ad rules, so call them a guide to the user, never a guarantee. Pictures and grounds still fill the whole canvas.
 
 ## The Scene contract
 
@@ -105,6 +110,18 @@ window.PARTS = [
 
 List what a viewer would notice, usually 2 to 8 Parts, and at most 200: a line of captions is one Part, not one per word. The list draws nothing: `renderAt` does. So use the same numbers in both, ideally the same constants, and change the list whenever you change the drawing, the timing or `TOTAL`. KapeCut skips a Part it cannot read and still plays the Scene; the final check names it and says why.
 
+## Style
+
+A Project with `style/style.md` has a Style: the look and motion the user picked by watching it play. Every Scene follows it, also the ones you add or change later.
+
+1. **Read the guide**, `style/style.md`, whole: colours, type, layout, how things enter and leave, pace, what to avoid. It wins over your own taste and over the look of the references. Where the user asks for something else, the user wins.
+2. **Open the examples**, every Scene in `style/examples/`, in code and as stills (`node <this skill folder>/check-scenes.mjs <project folder>/style <stills folder>` takes them). The guide says what the look is; the examples show how it is drawn.
+3. **Start each Scene from the closest example.** Copy it to the Project folder, point its shared files at the Style (`../motion.js` becomes `style/motion.js`), and set the canvas to this film's Design size. Keep its numbers for easing, durations, sizes and spacing, and use the Style's motion helper and fonts instead of your own.
+4. **Never reuse the words of an example**, nor its subject, names or numbers. They are filler. Every word on screen comes from the user's brief. When the brief leaves something out, ask, or leave it out.
+5. **Compare** at the still check: put your stills beside the example stills. Same colours, same type and sizes, same amount of empty room, same way in and out. Fix what stands apart.
+
+A brief may need a Scene no example shows (a chart, a photo): build it from the same parts, in the same motion. Leave the `style` folder as it is: its Scenes are not part of the film, and `scenes` in `project.json` never names them. A few Styles come without some of these files; follow what is there.
+
 ## Add Parts to an older Project
 
 For Scenes from before `window.PARTS`. The film must look exactly as it did: you describe what the Scene draws and leave the drawing alone.
@@ -121,7 +138,7 @@ For Scenes from before `window.PARTS`. The film must look exactly as it did: you
 
 When the user gives a video of someone talking to camera, build the Scenes around the speaker. Draw the speaker with `frameAt(t)` as the bottom layer, cropped to cover the canvas (scale by `Math.max(W / speaker.width, H / speaker.height)`, centre it, keep the face in the safe zone), then draw on top. Time every word and beat from the script the user gave or from the Voice's word timings; without either, ask. Three styles, alone or mixed across Scenes:
 
-- **Word-by-word captions.** One short line at a time, centred low in the safe zone (around y 1200 to 1400 for 9:16), heavy type with a dark outline or a soft shadow so it reads on any frame. Each word appears on its spoken time, and the word being said gets the accent colour or a rounded highlight behind it; the words before it stay white. Keep 2 to 4 words on screen, then clear the line and start the next.
+- **Word-by-word captions.** One short line at a time, low in the safe zone (its last line just above the covered bottom), centred in the free width, heavy type with a dark outline or a soft shadow so it reads on any frame. Each word appears on its spoken time, and the word being said gets the accent colour or a rounded highlight behind it; the words before it stay white. Keep 2 to 4 words on screen, then clear the line and start the next.
 - **Punch-in zooms with kinetic type.** On each key line, scale the speaker up 1.15 to 1.4 around the face over 0.15 to 0.3 s, ease out, hold, and ease back (or cut back hard on the next beat). Pair each punch with one or two words set huge across the frame: they pop in with a quick overshoot scale, a slide or a letter-by-letter reveal, sit for the beat and leave before the next. Vary the move so no two beats look the same.
 - **Motion-design layout around the speaker.** The speaker sits in a shape, not full frame: a rounded frame or a circle that slides or scales in, a split with the speaker on one half and a product picture, a list or a number on the other, shapes and lines that draw in around the frame on the beats. A lower third names the speaker or the point: a bar that wipes in from the side, the text a beat later, out again after 3 to 4 s.
 

@@ -1,0 +1,14 @@
+// @ts-expect-error plain JS: it ships in the skill's folder, so a checker can run the same rules with Node alone
+import * as rules from '../../../skills/kapecut/read-template.mjs'
+
+/** A Template's card, checked (ADR 0011). colors: lower case hex. formats: the first is its clip's. */
+export type Template = { name: string; line: string; kinds: string[]; goodFor: string; bring: string; colors: string[]; formats: ('9:16' | '16:9' | '1:1')[]; standIn: boolean }
+/** A Template as the style screen gets it. id: its folder's name. */
+export type ListedTemplate = Template & { id: string }
+
+/** card: the parsed template.json, untrusted. files: every file of the folder by its path, with its size in bytes. Never throws. */
+export const readTemplate: (card: unknown, files: Record<string, number>) => { template: Template | null; problems: string[] } = rules.readTemplate
+/** The name on a card, whatever the rest of it holds, or '' without one. */
+export const cardName = (card: unknown): string => rules.line((card as { name?: unknown } | null)?.name, rules.MAX_TEXT.name)
+/** A Project's Style. name: null when it has no card, as one made by hand may not. */
+export type Style = { name: string | null }

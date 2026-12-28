@@ -35,6 +35,14 @@ _Avoid_: render (reserved for drawing a single Frame)
 The output size chosen at Export time (720p, 1080p, 1440p, 4K). Scales the Design size; never changes the aspect ratio.
 _Avoid_: preset, quality
 
+**Platform**:
+An app the video will be posted on: TikTok, Instagram Reels, Facebook Reels or YouTube Shorts. A Project names one, several or none, in `platforms`.
+_Avoid_: channel, destination, network
+
+**Safe zone**:
+The part of a 9:16 Frame that all the Project's Platforms leave free of their own buttons and captions. The Stage shades the rest, never the Export. A guide: the Platforms publish the numbers for ads only (ADR 0012).
+_Avoid_: safe area, margins, title safe
+
 **Voice**:
 An optional narration track made with the user's own ElevenLabs account. A Project works without one.
 
@@ -88,11 +96,11 @@ A video in the Project folder that a Scene draws, one exact picture per Frame, t
 _Avoid_: clip, footage, media
 
 **Library**:
-The panel at the top of the left column, with the Project folder's path and a tile for every file in the Project folder except project.json, the Notes and the Scene pages. Images and videos show their picture, audio its wave, the rest an icon and their name. A file dropped anywhere on the window is copied into the Project and shows here; an audio file drags onto the Timeline to become an Audio file of the Project. Other kinds sit here for Scenes to use by their path.
+The panel at the top of the left column, with the Project folder's path and a tile for every file in the Project folder except project.json, the Notes and the Scene pages; the Style is one tile. Images and videos show their picture, audio its wave, the rest an icon and their name. A file dropped anywhere on the window is copied into the Project and shows here; an audio file drags onto the Timeline to become an Audio file of the Project. Other kinds sit here for Scenes to use by their path.
 _Avoid_: Files, media, bin, assets
 
 **Set-up state**:
-A Project folder opened before it has a project.json: the Library works, the Scenes grid and Timeline wait for the Agent, Export is off.
+A Project folder opened before it has a project.json: the Library works, the Scenes grid and Timeline wait for the Agent, Export is off. The Style screen comes first.
 _Avoid_: empty project, new project
 
 **Agent**:
@@ -112,19 +120,23 @@ A fast, staged showing of a finished Project being put together by the Crew, sta
 _Avoid_: live build, simulation
 
 **Template**:
-A ready-made look for a whole video that the user picks by watching it play: a written guide, finished example Scenes and what the user has to bring. KapeCut ships some; a user can save their own.
+A ready-made look for a whole video that the user picks by watching it play: a written guide, finished example Scenes and what the user has to bring. One folder each (ADR 0011). KapeCut ships some; a user can save their own.
 _Avoid_: theme (that is KapeCut's own colours), preset, skin
 
 **Style**:
-The copy of a Template, or of the look of a user's own reference, inside one Project, which the Agent follows for every Scene. A Project has at most one.
+The copy of a Template, or of the look of a user's own reference, inside one Project, which the Agent follows for every Scene: its `style` folder. A Project has at most one.
 _Avoid_: theme, brand kit
+
+**Style screen**:
+"Pick how it moves": the wall of Templates in the editor's place, where the picked one and the one under the pointer play. Shows by itself in Set-up state while the Project has no Style, and from File > New from template.
+_Avoid_: gallery, store, template picker
 
 **Setup window**:
 What KapeCut shows instead of the editor, on any launch where ffmpeg 4.4+, an Agent or Chrome/Edge is missing. Nothing opens until Re-check finds them all. About this computer, never a Project: not the Set-up state.
 _Avoid_: onboarding, installer, wizard
 
 **Connect prompt**:
-The text the "Connect your agent" button copies: where the KapeCut instructions are, the Project folder, the Session file to check, and what to ask the user first.
+The text the "Connect your agent" button copies: where the KapeCut instructions are, the Project folder, the Session file to check, its Style when it has one, and what to ask the user first.
 
 **Fix prompt**:
 The text the Notes window's **Copy Prompt** copies: where the KapeCut instructions are, the Project folder, the Session file to check, fix-notes.md and the open Notes by number (never their text). The SCENE ERROR overlay's **Copy fix prompt** copies one for a Scene error: the same first lines, then the Scene file and the error text.
@@ -172,6 +184,7 @@ The set of Pixel KAPE pictures (poses, mouth shapes, blinks) that Scenes can pla
 - A **Scene** is drawn as **Frames**, each picked by **Scene time**
 - An **Export** produces one MP4 at one **Export resolution**
 - A **Project** has at most one **Voice**
+- A **Project** is posted on zero or more **Platforms**; together they leave one **Safe zone**
 - A **Note** belongs to one **Project** and has exactly one **Mark**
 - A **Project** has zero or more **Audio files**, each placed in **Project time**
 - The **Timeline** and the **Scenes grid** both show the same ordered **Scenes**

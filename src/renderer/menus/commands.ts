@@ -21,6 +21,7 @@ const LIST = [
   {
     label: 'File',
     items: [
+      { id: 'new-from-template', label: 'New from template...' },
       { id: 'open-folder', label: 'Open folder...', keys: ['Mod+O'] },
       { id: 'recent', label: 'Recent Projects' },
       { id: 'remove-recent', label: 'Remove from Recent Projects' },
@@ -63,6 +64,9 @@ const LIST = [
       { id: 'move-earlier', label: 'Move Scene earlier', keys: ['Alt+ArrowLeft'] },
       { id: 'move-later', label: 'Move Scene later', keys: ['Alt+ArrowRight'] },
       { id: 'delete-scene', label: 'Delete Scene...', keys: ['Delete', 'Backspace'] },
+      '-',
+      { id: 'post-to', label: 'Post to' },
+      { id: 'safe-zone', label: 'Show safe zone', keys: ['S'] },
       '-',
       { id: 'parts-prompt', label: 'Copy Parts prompt' },
       { id: 'part-lanes', label: 'Show Part Lanes' },

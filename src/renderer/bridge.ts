@@ -2,7 +2,9 @@ import type { EditRole, MenuModel, RunFromMenu } from '../main/menu'
 import type { Settings, Theme } from '../main/settings'
 import type { Checks, Media } from '../main/setup-checks'
 import type { UpdateStatus } from '../main/update-status'
+import type { ListedTemplate, Style } from './style/template'
 import type { Audio } from './viewer/project'
+import type { PlatformId } from './zone/zone'
 
 /** What main offers the app page (src/preload/index.ts). */
 export type Bridge = {
@@ -18,11 +20,21 @@ export type Bridge = {
     removeRecent(dir: string): Promise<string[]>
     /** Writes project.json's audio list. True: the file had changed on disk, read it again. */
     setAudio(list: Audio[]): Promise<boolean>
+    /** Writes project.json's platforms, where the video will be posted. Resolves as setAudio. */
+    setPlatforms(list: PlatformId[]): Promise<boolean>
     /** Takes Scene `index` (named `file`) out of project.json and moves its page to the OS trash. Throws on the last Scene,
      *  when the list on disk no longer has `file` there, or during an Export. Resolves to the list it took the Scene from. */
     deleteScene(index: number, file: string): Promise<string[]>
     /** Moves Scene `from` to the place of Scene `to` in project.json. Throws when either is no longer there, or during an Export. */
     moveScene(from: { index: number; file: string }, to: { index: number; file: string }): Promise<void>
+  }
+  /** The style screen (ADR 0011). Main logs each Template it skips. */
+  templates: {
+    list(): Promise<ListedTemplate[]>
+    /** Copies a Template into the open Project as its Style. Throws when the Project has anything called style. */
+    use(id: string): Promise<void>
+    /** The open Project's Style as it is on disk now, null without one. */
+    style(): Promise<Style | null>
   }
   /** The open Project's files ('/'-separated). choose copies picked files in and resolves to a message. */
   files: {

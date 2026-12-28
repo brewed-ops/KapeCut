@@ -127,6 +127,24 @@ test("KapeCut's own saves move nothing: a Note, its done, a Scene moved, a file 
   })
 })
 
+test('the Style copied in from the wall is no save of the Agent: the log in the editor has only what came after', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'kapecut-live-'))
+  const { app, page } = await launch({ project: dir, waitForExport: false })
+  try {
+    await page.getByRole('button', { name: 'Use this style' }).click({ timeout: 15_000 })
+    await expect(page.locator('.set-up')).toContainText('Style:')
+    await page.waitForTimeout(1500) // its events are in by now
+    writeFileSync(join(dir, 'one.html'), scene('red'))
+    writeFileSync(join(dir, 'project.json'), JSON.stringify({ size: { w: 192, h: 108 }, fps: 30, scenes: ['one.html'] }))
+    await expect(page.locator('#export')).toBeEnabled({ timeout: 15_000 })
+    await expect.poll(() => log(page)).toContain('layout saved one.html')
+    expect((await log(page)).join()).not.toContain('style')
+  } finally {
+    await app.close()
+    rmSync(dir, { recursive: true, force: true, maxRetries: 10 })
+  }
+})
+
 test('many saves at once are one move per member, to the newest; a temp file that is gone again is nothing', async () => {
   await withApp(async ({ page, dir, save }) => {
     const sent = await spy(page)

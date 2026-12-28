@@ -1,6 +1,6 @@
 import { rename, rm, writeFile } from 'node:fs/promises'
 import { readFileSync, statSync } from 'node:fs'
-import { resolve } from 'node:path'
+import { dirname, resolve } from 'node:path'
 import { setTimeout as sleep } from 'node:timers/promises'
 
 let seq = 0
@@ -14,14 +14,17 @@ export const markLanded = (file: string) => void landed.add(resolve(file))
 /** True once for a file markLanded named, then forgotten. */
 export const ownLanded = (file: string) => landed.delete(resolve(file))
 
-// Files the app copied into the Project for the user. A long copy sends several events, so a name stays for a moment.
+// Files and folders the app copied into the Project for the user. A long copy sends several events, so a name stays for a moment.
 const copied = new Set<string>()
 export const markCopied = (file: string) => void copied.add(resolve(file))
 /** The copy ended: its last event is still on its way. now: it never happened. */
 export const forgetCopied = (file: string, now = false) =>
   now ? void copied.delete(resolve(file)) : void setTimeout(() => copied.delete(resolve(file)), 2000).unref()
-/** True for a file the app is copying in, or just did. */
-export const ownCopy = (file: string) => copied.has(resolve(file))
+/** True for a file the app is copying in, or just did, alone or in a folder. */
+export const ownCopy = (file: string): boolean => {
+  const at = resolve(file)
+  return copied.has(at) || (dirname(at) !== at && ownCopy(dirname(at)))
+}
 
 /**
  * Temp file, then rename: a crash mid-write never leaves a half-written file where Claude reads it. Each write has its
@@ -34,12 +37,17 @@ export const ownCopy = (file: string) => copied.has(resolve(file))
 export async function writeAtomic(file: string, data: string | Uint8Array) {
   const tmp = `${file}.${process.pid}-${++seq}.tmp`
   await writeFile(tmp, data)
+  await moveInto(tmp, file)
+}
+
+/** Renames tmp to its real name with that retry. Given up, it removes tmp (a file or a folder) and throws. */
+export async function moveInto(tmp: string, to: string) {
   for (let i = 0; ; i++) {
     try {
-      return await rename(tmp, file)
+      return await rename(tmp, to)
     } catch (e) {
       if (i >= 40 || !['EPERM', 'EBUSY', 'EACCES'].includes((e as NodeJS.ErrnoException).code ?? '')) {
-        await rm(tmp, { force: true })
+        await rm(tmp, { recursive: true, force: true })
         throw e
       }
       await sleep(25)

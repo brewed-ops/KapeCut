@@ -1,0 +1,135 @@
+import { $ } from '../dom'
+import { menusChanged, provide } from '../menus/commands'
+import type { FilmPart } from '../viewer/parts'
+import type { Size } from '../viewer/project'
+import { covered, freeOutline, isNineSixteen, PLATFORMS, type PlatformId } from './zone'
+
+const SVG = 'http://www.w3.org/2000/svg'
+
+/**
+ * Where the video will be posted (#88, ADR 0012): the picker beside the Stage and in the Scene menu, and the safe zone,
+ * a layer over the picture that shades what those apps cover and marks each type Part that reaches into it. It is page
+ * furniture: a Scene's canvas, so its thumbnail, a Note's picture and the Export, never has it. Styles: zone.css.
+ * platforms: project.json's, as the page has it. pick: a new choice, to show and to write. film: every Part.
+ */
+export function wireZone(o: { size: Size; platforms(): readonly PlatformId[]; pick(ids: PlatformId[]): void; film(): readonly FilmPart[] }) {
+  const [layer, button, now, pop, list] = ['zone', 'post-to', 'post-to-now', 'zone-pop', 'zone-platforms'].map($)
+  const { w, h } = o.size
+  const fits = isNineSixteen(o.size)
+  let open = true // the user's choice for this sitting; with no platform there is nothing to show either way
+
+  const svg = document.createElementNS(SVG, 'svg')
+  svg.setAttribute('viewBox', `0 0 ${w} ${h}`) // Design size pixels, so it follows the picture at any window size
+  svg.setAttribute('preserveAspectRatio', 'none')
+  const [shade, edge] = ['shade', 'edge'].map((name) => {
+    const path = document.createElementNS(SVG, 'path')
+    path.setAttribute('class', name)
+    svg.append(path)
+    return path
+  })
+  layer.append(svg)
+
+  const toggle = (id: PlatformId) => {
+    const ids = o.platforms()
+    open = true // a new pick is meant to be seen
+    o.pick(PLATFORMS.map((p) => p.id).filter((p) => ids.includes(p) !== (p === id)))
+    draw() // also when it was refused: the ticks go back to what is so
+  }
+  const tick = (text: string, change: () => void) => {
+    const label = document.createElement('label')
+    const box = Object.assign(document.createElement('input'), { type: 'checkbox' })
+    box.addEventListener('change', change)
+    label.append(box, text)
+    return { label, box }
+  }
+  const ticks = PLATFORMS.map((p) => {
+    const t = tick(p.name, () => toggle(p.id))
+    if (p.secondHand) t.label.append(Object.assign(document.createElement('small'), { textContent: 'second-hand numbers' }))
+    t.label.title = `${p.source} (${p.date})`
+    return { id: p.id, ...t }
+  })
+  const flip = () => ((open = !open), draw())
+  const showing = tick('Show safe zone (S)', flip)
+  showing.label.className = 'show'
+  if (fits) list.append(...ticks.map((t) => t.label), showing.label)
+  else {
+    const shape = w === h ? '1:1' : Math.abs(w / h - 16 / 9) < 0.005 ? '16:9' : `${w} x ${h}`
+    $('zone-why').textContent = `This film is ${shape}. Safe zones are for 9:16 films, which these apps show full screen under their buttons and captions.`
+  }
+
+  const close = (back = false) => {
+    pop.hidden = true
+    button.setAttribute('aria-expanded', 'false')
+    if (back) button.focus()
+  }
+  const show = () => {
+    pop.hidden = false
+    button.setAttribute('aria-expanded', 'true')
+    ;(pop.querySelector('input') ?? pop).focus()
+  }
+  button.addEventListener('click', () => (pop.hidden ? show() : close()))
+  pop.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') close(true)
+    else if (e.key !== ' ') return // Space ticks the box in focus, it does not play
+    e.stopPropagation()
+  })
+  document.addEventListener('pointerdown', (e) => !pop.contains(e.target as Node) && !button.contains(e.target as Node) && close(), true)
+  pop.addEventListener('focusout', (e) => e.relatedTarget instanceof Node && !pop.contains(e.relatedTarget) && e.relatedTarget !== button && close()) // Tab
+
+  let marked = '' // the marks now, so a Frame that changes none of them touches nothing
+  let frame = 0
+  const mark = () => {
+    const ids = o.platforms()
+    const reaching = layer.hidden ? [] : o.film().flatMap((p) => {
+      if (p.lane !== 'type' || !p.box || frame < p.firstFrame || frame >= p.endFrame) return []
+      const by = covered(p.box, ids, o.size)
+      return by.length ? [{ box: p.box, text: `Covered by ${by.map((b) => b.name).join(', ')}` }] : []
+    })
+    const next = JSON.stringify(reaching)
+    if (next === marked) return
+    marked = next
+    layer.querySelectorAll('.reaches').forEach((el) => el.remove())
+    for (const { box, text } of reaching) {
+      const el = Object.assign(document.createElement('div'), { className: 'reaches' })
+      el.classList.toggle('end', box.x + box.w / 2 > w / 2) // its text keeps to the side with room
+      Object.assign(el.style, { left: `${(box.x / w) * 100}%`, top: `${(box.y / h) * 100}%`, width: `${(box.w / w) * 100}%`, height: `${(box.h / h) * 100}%` })
+      el.append(Object.assign(document.createElement('span'), { textContent: text }))
+      layer.append(el)
+    }
+  }
+
+  const draw = () => {
+    const ids = o.platforms()
+    const any = fits && ids.length > 0
+    const names = PLATFORMS.filter((p) => ids.includes(p.id)).map((p) => p.name)
+    layer.hidden = !any || !open
+    const outline = any ? `M${freeOutline(ids, o.size).join('L')}Z` : ''
+    shade.setAttribute('d', outline && `M0 0H${w}V${h}H0Z${outline}`) // the whole picture less the free area (evenodd)
+    edge.setAttribute('d', outline)
+    now.textContent = !any ? 'Post to' : names.length > 1 ? `${names.length} apps` : names[0]
+    button.setAttribute('aria-label', `Where it will be posted${any ? `: ${names.join(', ')}` : ''}`)
+    button.classList.toggle('on', !layer.hidden)
+    for (const t of ticks) t.box.checked = ids.includes(t.id)
+    showing.box.checked = any && open
+    showing.box.disabled = !any
+    mark()
+    menusChanged()
+  }
+  ;(button as HTMLButtonElement).disabled = false
+  const some = () => fits && o.platforms().length > 0
+  provide({
+    'post-to': { run: (id) => toggle(id as PlatformId), items: () => (fits ? PLATFORMS.map((p) => ({ arg: p.id, label: p.name, checked: o.platforms().includes(p.id) })) : []) },
+    'safe-zone': { run: flip, enabled: some, checked: () => some() && open, refused: show }, // the picker says why there is none
+  })
+  draw()
+
+  return {
+    /** The platforms changed, or the film's Parts. */
+    draw,
+    /** Whole-video Frame `f` is on screen. */
+    at(f: number) {
+      frame = f
+      mark()
+    },
+  }
+}

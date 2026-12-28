@@ -51,7 +51,7 @@ main.tall > .timeline { grid-column-end: -2; }
 /* A narrow title row keeps the names: what is on screen on the Stage, the tabs on a panel. */
 :is(#view, .tabbed) .titlebar { container-type: inline-size; }
 .tabbed > .titlebar .eyebrow { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-@container (width < 340px) {
+@container (width < 400px) {
   #view .title, .tools .ico, .tabbed > .titlebar .note { display: none; }
 }
 .tabs button { height: var(--control-h-small); padding: 0 6px; border: 0; border-radius: 4px; background: none; color: var(--dim); font: 500 10px/var(--lead-label) var(--mono); letter-spacing: var(--track-caps); text-transform: uppercase; white-space: nowrap; cursor: pointer; }

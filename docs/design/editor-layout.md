@@ -86,14 +86,23 @@ Every area has its own folder in `src/renderer/` for its code and its styles, so
 | #72 Part Lanes | `#part-lanes` between the Scenes and the sound; a row with `data-lane` gets its name at the left | `timeline/part-lanes.ts`, `timeline/part-lanes.css` |
 | #75 Crew dock, cursors | `#crew-dock` in the header; `#crew-layer` over the window. `crew.send(id, place)` sends a cursor | `crew/crew-ui.ts`, `crew/motion.ts` (the physics, pure), `crew/draw.ts`, `crew/crew.css`; shots: `node scripts/shot-crew.mjs` |
 | #76 Crew live, Crew log | `#crew-log`, a tab of the Notes place. `steps.ts` (pure) says which save moves whom where; `live-ui.ts` finds the places and takes a Step from any source with `take(step)` | `crew/steps.ts`, `crew/live-ui.ts`, `crew/crew.css`; shots: `node scripts/shot-live.mjs` |
+| #80 Style screen (built) | `#pick`, in the place of `main` | `style/style-screen.ts`, `style/style-screen.css`; shots: `npm run shot:style` |
 | #70 Both grids, tabs | the direct children of `main`; `.tall` on `main` is the tall window | `panels/panels.css` (where each panel goes), `panels/tabs.ts`; shots: `npm run shot:sizes` |
 | #73 Parts, Motion | `#parts` (unhide it in the tall window only) and `#motion`, empty and hidden until then | their places are in `panels/panels.css` |
+| #88 Where it will be posted, safe zone | `#post-to` in the Stage's title row (just "Post to" when the row is under 520 px), `#zone-pop` under it, `#zone` over the picture and under the Note marks | `zone/zone-ui.ts`, `zone/zone.css`; the numbers: `skills/kapecut/safe-zones.mjs` |
 
 **How a panel joins the tabs.** It is a `.window` directly in `main` with an `id`, a `.titlebar` with a `.title`, and `data-tab="Name"`.
 That puts it in the small window's column, in page order. `data-place="log"` too makes it share the place of Notes in every
 window, as the Crew log does before `#notes`. While
 it is `hidden` it has no tab. The first one in page order is in front until the user picks another or code calls
 `panels.show(id)`; `panels.prefer(id)` makes one the first of its own place, which small windows ignore. A panel behind keeps its size and scroll, unseen.
+
+## Style screen
+
+Reference: "Pick a style" in the prototype. Its three tall tiles are one row of a wall that scrolls: tiles share one height and are
+as wide as their film's shape, so every format sits in the same rows. Up to three stand at 62% of the window's height, as in
+the prototype; more are 30%, with the kinds and the search above them. The picked tile is a little larger and has
+the accent outline. The right column, 260 to 330 px, says what the picked one brings.
 
 The empty state (no Project open) and the Scene error state are part of the layout too. Sizes and colours come from
 `tokens.css`; where the Lane and Crew colours may go is in [look.md](look.md#lane-and-crew-colours).

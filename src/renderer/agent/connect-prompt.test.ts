@@ -12,9 +12,9 @@ Before any work, read C:\\Users\\me\\AppData\\Roaming\\kapecut\\session.json and
 Then write .kapecut/agent.json in the Project so KapeCut shows you as connected.
 `
 
-it('in Set-up state asks the format, safe zone and fps before the video', () => {
+it('in Set-up state asks the format, where it will be posted and the fps before the video', () => {
   expect(connectPrompt({ ...at, state: 'set-up' })).toBe(
-    head + 'Ask me the format (9:16, 16:9, 1:1), safe zone on or off, and 30 or 60 fps, then ask what the video is about and build the Scenes.',
+    head + 'Ask me the format (9:16, 16:9, 1:1), for 9:16 where I will post it (TikTok, Instagram Reels, Facebook Reels, YouTube Shorts, one or several), and 30 or 60 fps, then ask what the video is about and build the Scenes.',
   )
 })
 
@@ -26,6 +26,14 @@ it('with a broken project.json asks the Agent to fix it first', () => {
   expect(connectPrompt({ ...at, state: 'error' })).toBe(
     head + 'project.json has an error, shown in KapeCut. Fix it first, then ask me what to work on in the video.',
   )
+})
+
+it('names the Style of the Project when there is one, before what to do next', () => {
+  const next = 'project.json is set. Ask me what to work on in the video.'
+  const line = 'read `style/style.md` in the Project folder and follow the Style part of the instructions in every Scene.'
+  expect(connectPrompt({ ...at, state: 'ready', style: { name: 'Paper Cutout' } })).toBe(`${head}This Project has a Style, "Paper Cutout": ${line}\n${next}`)
+  expect(connectPrompt({ ...at, state: 'ready', style: { name: null } })).toBe(`${head}This Project has a Style: ${line}\n${next}`)
+  expect(connectPrompt({ ...at, state: 'ready', style: null })).toBe(head + next)
 })
 
 it('a folder name cannot add lines of its own to the prompt', () => {
