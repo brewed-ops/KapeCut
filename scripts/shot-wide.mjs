@@ -131,7 +131,7 @@ try {
     await page.setViewportSize(WIDE)
 
     for (const f of ['voice.wav', 'not-a-picture.png']) writeFileSync(join(dir, f), f === 'voice.wav' ? wav(4) : f)
-    await page.locator('#file-list li[data-file="voice.wav"] .pic path').waitFor()
+    await page.locator('#file-list li[data-file="voice.wav"] .pic path').first().waitFor()
     await page.locator('#file-list li[data-file="beat.wav"]').hover()
     await page.waitForTimeout(500)
     await shoot(page, 'library')

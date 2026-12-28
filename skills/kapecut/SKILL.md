@@ -232,7 +232,7 @@ For Scenes from before `window.PARTS`. The film must look exactly as it did: you
 
 For Scenes from before `kcParts`, with a `window.PARTS` they write themselves or with none. You rewrite how they get their values, so the user can edit their Parts by hand. The film stays the same film: every Frame the same picture, pixel by pixel.
 
-1. **Keep the old one.** Before any edit, copy the Project folder to `<temp dir>/original`, and run the check of step 5 once. A Scene that fails or differs now does so without you: tell the user, and leave it as it is.
+1. **Keep the old one.** Before any edit, copy the Project folder to `<temp dir>/original`, and run the [final check](#final-check) once. A Scene that fails now does so without you: tell the user, and leave it as it is.
 
 2. **Find the Parts.** Read each Scene the user named and the shared scripts it draws with. A Scene with a `window.PARTS` keeps every Part of it, with its `lane`, `label`, `from` and `to`; its box may move to where the thing is drawn. One without gets its Parts as [Parts](#parts) says. Give each an `id` that is not in `edits.json` for that Scene.
 
@@ -255,7 +255,7 @@ For Scenes from before `kcParts`, with a `window.PARTS` they write themselves or
    node <this skill folder>/check-scenes.mjs <project folder> <temp dir>/after --same-as=<temp dir>/original
    ```
 
-   It draws every Frame of both films and compares all their pixels, so one pixel off fails, with the Scene times where it is. It also compares `window.TOTAL`, `window.EVENTS` and the times of the Parts there were, and changes each value of each Part to see whether the picture follows. While you work on one Scene, add `--only=<scene file>`; a 3D Scene takes a minute or more, so give the command time. Look at the stills too, but do not compare their files: they are drawn with the graphics card, which can give one Scene a colour level apart from run to run. This comparison draws without it. A `warning:` that a value changes nothing means the drawing does not read it: use it, or leave it out of the list. Done when a run without `--only` passes every Scene and no such warning is left that you cannot explain.
+   It draws every Frame of both films and compares all their pixels, so one pixel off fails, with the Scene times where it is. It also compares `window.TOTAL`, `window.EVENTS` and the times of the Parts there were, and changes each value of each Part to see whether the picture follows. While you work on one Scene, add `--only=<scene file>`. A flat film takes seconds, a 3D Scene several minutes, as it is drawn without the graphics card: run that in the background and wait for it to end. Look at the stills too, but do not compare their files: they are drawn with the graphics card, which can give one Scene a colour level apart from run to run. This comparison draws without it. A `warning:` that a value changes nothing means the drawing does not read it: use it, or leave it out of the list. Done when every Scene has passed after your last edit, in one run or with a run for each, and no such warning is left that you cannot explain.
 
 6. **Leave the rest.** `diff -rq <temp dir>/original <project folder>` names only the Scenes, `kc-parts.js`, shared scripts only the Scenes load, and `.kapecut` (Windows: `fc /b`). `project.json`, `edits.json`, `notes.json`, `notes/`, the sound files and `style/` are byte for byte what they were.
 
