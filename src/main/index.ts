@@ -1,4 +1,4 @@
-import { app, BrowserWindow, clipboard, dialog, Menu, nativeTheme, net, protocol, shell } from 'electron'
+import { app, BrowserWindow, clipboard, dialog, Menu, nativeTheme, net, protocol, screen, shell } from 'electron'
 import { existsSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { join, resolve } from 'node:path'
@@ -294,6 +294,13 @@ app.whenReady().then(() => {
   win.webContents.on('did-navigate-in-page', (_e, url, isMainFrame) => isMainFrame && back(url))
   if (hidden) {
     win.setIgnoreMouseEvents(true)
+    // On a Mac the user's own mouse still reaches the page as it passes over: one move with no button down ends a test's
+    // drag. A real one is where the system's cursor is; the tests' own are not.
+    if (process.platform === 'darwin')
+      win.webContents.on('before-mouse-event', (e, { globalX = NaN, globalY = NaN }) => {
+        const at = screen.getCursorScreenPoint()
+        if (Math.abs(globalX - at.x) < 2 && Math.abs(globalY - at.y) < 2) e.preventDefault()
+      })
     win.showInactive()
   }
   handle('window:minimize', () => win.minimize())
