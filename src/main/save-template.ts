@@ -258,7 +258,10 @@ const ffmpeg = (args: string[], signal: AbortSignal) =>
   )
 
 /** The folder name for a Template's name: plain letters any OS takes. The name itself is on the card. */
-const slug = (name: string) => name.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'template'
+const slug = (name: string) => {
+  const plain = name.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'template'
+  return /^(con|prn|aux|nul|com\d|lpt\d)$/.test(plain) ? `${plain}-template` : plain // Windows keeps these names for itself
+}
 
 /**
  * Makes the clip and the still (the Frame at stillAt seconds) from what the page encoded, reads the whole as the wall will,

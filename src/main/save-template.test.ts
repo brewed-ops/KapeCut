@@ -158,6 +158,12 @@ async function save(own: string, dir: string, more: Partial<Pick> = {}) {
   return finishTemplate(own, stage, 0.5, new AbortController().signal)
 }
 
+test('a name Windows keeps for itself is no folder name', async () => {
+  const own = temp('own')
+  await save(own, film(), { name: 'Con' })
+  expect(readdirSync(own)).toEqual(['con-template'])
+})
+
 test('a finished one is on the list as the user\'s own, beside a shipped one in a folder of the same name, and works in another Project', async () => {
   const [dir, own, shipped, second] = [film(), temp('own'), temp('shipped'), temp('second')]
   await save(own, dir, { name: 'Caf\u00e9 / look' })
