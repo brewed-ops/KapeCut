@@ -345,12 +345,14 @@ test('a long Export message shares the header with the menus: Export stays in th
   const { app, page } = await launch({ project: dir })
   try {
     await page.locator('#export-status').evaluate((el) => (el.textContent = `Exported /Users/someone/${'averylongfoldername'.repeat(6)}/out.mp4`))
-    for (const width of [1440, 1000]) {
-      await page.setViewportSize({ width, height: 700 })
-      const right = () => page.locator('#export').evaluate((el) => innerWidth - el.getBoundingClientRect().right)
-      await expect.poll(right, { message: `${width}` }).toBeGreaterThanOrEqual(0)
-      expect((await page.locator('#project').boundingBox())!.width, `${width}`).toBeGreaterThan(40)
-    }
+    for (const platform of ['darwin', 'win32']) // each has its own window buttons beside the header's controls
+      for (const width of [1440, 1000]) {
+        await page.evaluate((p) => (document.documentElement.dataset.platform = p), platform)
+        await page.setViewportSize({ width, height: 700 })
+        const right = () => page.locator('#export').evaluate((el) => innerWidth - el.getBoundingClientRect().right)
+        await expect.poll(right, { message: `${platform} ${width}` }).toBeGreaterThanOrEqual(0)
+        expect((await page.locator('#project').boundingBox())!.width, `${platform} ${width}`).toBeGreaterThan(40)
+      }
   } finally {
     await app.close()
     cleanUp(dir)
