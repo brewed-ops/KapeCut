@@ -8,10 +8,11 @@ is flaky locally and fails on CI is a real bug, not noise.
 ## Launching
 
 Every spec launches through `launch(opts)` in `src/e2e/launch.ts`, which returns `{ app, page }`:
-`launch({ project?, userData?, env?, waitForExport? = true, onLaunch? })`. It passes args `'.'` plus
+`launch({ project?, userData?, env?, waitForExport? = true, realSize?, onLaunch? })`. It passes args `'.'` plus
 `--user-data-dir` (a temp folder removed on close, unless you pass `userData` to keep one across launches), env
 `{ ...process.env, KAPECUT_PROJECT: project, ...env }`, and waits 15 s for Export to enable. Pass
-`waitForExport: false` for a launch with no Scenes to open. `onLaunch(app)` runs before the window: stubs such as
+`waitForExport: false` for a launch with no Scenes to open. The page is 1280 x 900 on every machine, as a CI screen
+is smaller than yours; a test of another size sets it with `page.setViewportSize`, one of the real window passes `realSize: true`. `onLaunch(app)` runs before the window: stubs such as
 `answerSave(out)` for the save dialog, and stderr listeners. `src/e2e/launch-env.test.ts` (Vitest) fails on any
 `electron.launch` outside the helper and the shot scripts, and on any launch whose env does not start with
 `...process.env`.
