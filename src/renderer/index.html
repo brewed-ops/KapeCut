@@ -229,6 +229,7 @@
           <span class="zoom" id="zoom">
             <!-- shown when a Scene has Parts -->
             <button id="part-lanes-toggle" aria-pressed="true" title="Show or hide the Part Lanes" hidden>Parts</button>
+            <button id="snap" aria-pressed="true" aria-keyshortcuts="Shift+N" title="Snapping (Shift+N): what you drag on the Timeline catches on cuts, clips, beats, markers and the playhead. Hold Alt (Option on a Mac) to skip it">Snap</button>
             <button id="zoom-out" aria-label="Zoom out (-)"><svg data-icon="zoom-out"></svg></button>
             <button id="zoom-in" aria-label="Zoom in (+)"><svg data-icon="zoom-in"></svg></button>
             <button id="zoom-fit"><svg data-icon="zoom-fit"></svg>Fit</button>
@@ -242,6 +243,8 @@
           <div class="tl-scroll" id="tl-scroll">
             <div class="tl-track" id="tl-track">
               <div class="ruler" id="ruler"></div>
+              <!-- The markers (#95): timeline/markers.ts, timeline/markers.css -->
+              <div class="marker-lane" id="marker-lane" hidden></div>
               <div class="note-lane" id="note-lane" data-lane="notes"></div>
               <div class="strips" id="strips" data-lane="scenes"></div>
               <!-- The Part Lanes (#72): timeline/part-lanes.ts, timeline/part-lanes.css -->
@@ -251,11 +254,19 @@
               <div class="lanes" id="lanes"></div>
               <div class="playhead" id="playhead"></div>
               <div class="drop-at" id="drop-at" hidden></div>
+              <!-- What a drag caught on (#95): timeline/snapping.ts, timeline/snapping.css -->
+              <div class="snap-at" id="snap-at" aria-hidden="true" hidden><span id="snap-label"></span></div>
             </div>
           </div>
         </div>
       </section>
     </main>
+    <!-- A marker's name (#95), over the marker: timeline/markers.ts -->
+    <form class="pop" id="marker-pop" popover aria-labelledby="marker-pop-title">
+      <span class="eyebrow" id="marker-pop-title"></span>
+      <input type="text" aria-label="Marker name" placeholder="Name" maxlength="60" autocomplete="off" spellcheck="false" />
+      <div class="row"><button type="button" id="marker-remove">Remove</button><button class="primary">Save</button></div>
+    </form>
     <!-- The style screen (#80), in the editor's place: style/style-screen.ts fills it, style/style-screen.css -->
     <section id="pick" aria-labelledby="pick-title" hidden></section>
     <!-- The Crew's cursors, over the panels (#75): crew/crew-ui.ts -->

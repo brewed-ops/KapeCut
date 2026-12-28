@@ -88,12 +88,20 @@ one that never opened holds 1 s so its error shows in place. A Scene still loadi
 _Avoid_: timeline (that is the panel), track
 
 **Timeline**:
-The panel under the Library and the Stage that lays out the whole Project in Project time: its Strips, one Lane per kind of Part, one Lane per Audio file, a marker per Note. Its bar holds the time and the transport.
+The panel under the Library and the Stage that lays out the whole Project in Project time: its Strips, one Lane per kind of Part, one Lane per Audio file, a numbered pin per Note, a row for the **Markers**. Its bar holds the time and the transport.
 _Avoid_: track view, sequence
 
 **Playhead**:
-The marker on the Timeline at the Project time on screen. Dragging it seeks. It is a picture of Project time, not a time itself.
+The line on the Timeline at the Project time on screen. Dragging it seeks. It is a picture of Project time, not a time itself.
 _Avoid_: cursor, scrubber
+
+**Marker**:
+A moment of the film the user marked, with a name or without one, in `markers` in project.json. It is a Project time, so it stays where it is when Scenes move. On the Timeline only: never in a Scene's picture, a Note's or an Export.
+_Avoid_: cue, bookmark, flag, pin (that is a Note's number)
+
+**Snapping**:
+A dragged edge on the Timeline catching on what is within a few screen pixels: the playhead, a cut, the start or end of a clip or an Audio file, a beat or a Marker. A line names what it caught on. On until the user turns it off, on this computer; Alt (Option) skips it while it is held.
+_Avoid_: magnet, sticky
 
 **Stage**:
 The panel in the middle that shows the picture at the Project time on screen, fitted and centred. Its title row names the Scene and holds Note and Pencil.
@@ -208,7 +216,7 @@ The short step panel Crew > Guide opens: open a folder, connect your Agent, watc
 _Avoid_: tutorial, tour, onboarding
 
 **Undo**:
-Taking back the newest edit the app made to the Project's film: a sound moved, added or removed, a Scene moved, the Platforms picked. Edit > Undo names it ("Undo Move sound"); Redo makes it again. One drag or one held key is one edit. What the Agent changed since stays as the Agent has it. The list of edits ends when a Project opens. Notes, the Style and a deleted Scene are not undone. While text is typed, Undo is for the typing.
+Taking back the newest edit the app made to the Project's film: a sound moved, added or removed, a Scene moved, the Platforms picked, a Marker added, named, moved or removed. Edit > Undo names it ("Undo Move sound"); Redo makes it again. One drag or one held key is one edit. What the Agent changed since stays as the Agent has it. The list of edits ends when a Project opens. Notes, the Style and a deleted Scene are not undone. While text is typed, Undo is for the typing.
 _Avoid_: history, revert
 
 **Recent Projects**:
@@ -229,6 +237,7 @@ The set of Pixel KAPE pictures (poses, mouth shapes, blinks) that Scenes can pla
 - A **Project** is posted on zero or more **Platforms**; together they leave one **Safe zone**
 - A **Note** belongs to one **Project** and has exactly one **Mark**
 - A **Project** has zero or more **Audio files**, each placed in **Project time**
+- A **Project** has zero or more **Markers**, each at one **Project time**
 - The **Timeline** and the **Scenes grid** both show the same ordered **Strips**
 - A **Scene** draws zero or more **Video files**, each at a time it derives from **Scene time**
 - Deleting a **Scene** deletes the **Notes** whose **Mark** is on it or whose span starts in it; the last **Scene** of a **Project** cannot be deleted
@@ -238,6 +247,7 @@ The set of Pixel KAPE pictures (poses, mouth shapes, blinks) that Scenes can pla
 
 - "Render" was used for both drawing one Frame and producing the MP4. Resolved: **Export** is the MP4, render is one Frame.
 - "Mark" was banned as a word for a Note. Resolved: a **Note** is the remark, a **Mark** is what it is pinned to.
+- "Marker" named a Note's number on the Timeline. Resolved: a **Marker** is a moment the user marked and named; a Note has a pin.
 - "Claude" named both the product and whatever AI the user runs. Resolved: the **Agent** is any tool the user runs; "Claude" only for Claude Code itself.
 - "Light" named the cream theme and "Glass" the cool grey one. Resolved: cream is **Coffee**, cool grey is **Light**, **Glass** is the see-through one.
 - A Note's span was "Scene time". Resolved: spans are in **Project time**, so one span can cross a cut. It still follows its start Scene when Scenes are re-ordered (ADR 0003, #48).
