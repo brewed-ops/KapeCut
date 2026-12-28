@@ -17,7 +17,8 @@ The film's size picks the window by itself: 9:16 gets the tall one, 16:9 and 1:1
   dots) with its status, then Export in amber.
 - Panels sit 5 px apart, 8 px from the window's edge: thin `--frame` line, 6 px corners, a 26 px title row with a small
   mono title. No three-dot title bar.
-- **Library** column, 154 px: Library tiles, 4 across, then the Scenes grid.
+- **Library** column, 154 px: Library tiles, 4 across (a tile that shows a name is two wide), then the Scenes grid. The
+  current Scene has a `--text` outline, a broken one a dashed amber frame.
 - **Stage**: the title row names what is on screen now (Scene and last Parts, each with its Lane dot). The picture is
   fitted and centred.
 - **Timeline**, 252 px: a 32 px row with the time, transport and Replay build, then the ruler and the Lanes in this

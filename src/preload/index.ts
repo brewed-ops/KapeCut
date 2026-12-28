@@ -40,6 +40,8 @@ const bridge = {
     // Main checks the Scene is still `file` at `index` in project.json, and refuses the last one. Resolves to the list it
     // took the Scene from.
     deleteScene: (index: number, file: string): Promise<string[]> => ipcRenderer.invoke('project:delete-scene', index, file),
+    // Main checks both Scenes are still where the page has them.
+    moveScene: (from: { index: number; file: string }, to: { index: number; file: string }): Promise<void> => ipcRenderer.invoke('project:move-scene', from, to),
   },
   files: {
     list: (): Promise<string[]> => ipcRenderer.invoke('files:list'),

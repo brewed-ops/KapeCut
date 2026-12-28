@@ -8,10 +8,10 @@ import { join } from 'node:path'
 // value no rule hard-codes (7 s) first, so a rule that ignores the token fails (#71's lesson), and the long run keeps
 // the transition in flight while it is read.
 
-// Three 320x240 Scenes; the middle one holds its Frame at t = 1 (load draws 0, the thumbnail 1.5) until the test lets it go.
+// Four 320x240 Scenes, so the grid has a second row; the second one holds its Frame at t = 1 (load draws 0, the thumbnail 1.5) until the test lets it go.
 function project() {
   const dir = mkdtempSync(join(tmpdir(), 'kapecut-motion81-'))
-  writeFileSync(join(dir, 'project.json'), JSON.stringify({ name: 'Motion', size: { w: 320, h: 240 }, fps: 30, scenes: ['a.html', 'b.html', 'c.html'] }))
+  writeFileSync(join(dir, 'project.json'), JSON.stringify({ name: 'Motion', size: { w: 320, h: 240 }, fps: 30, scenes: ['a.html', 'b.html', 'c.html', 'd.html'] }))
   const scene = (gate: boolean) => `<canvas id="c"></canvas><script>
     const k = Number(new URLSearchParams(location.search).get('scale') ?? 1)
     const c = document.getElementById('c')
@@ -24,7 +24,7 @@ function project() {
   </script>`
   writeFileSync(join(dir, 'a.html'), scene(false))
   writeFileSync(join(dir, 'b.html'), scene(true))
-  writeFileSync(join(dir, 'c.html'), scene(false))
+  for (const f of ['c.html', 'd.html']) writeFileSync(join(dir, f), scene(false))
   writeFileSync(join(dir, 'notes.txt'), 'a Files row')
   return dir
 }
@@ -73,14 +73,15 @@ test('the current Scene highlight slides to the new row on the --dur-l spring, b
     await token(page, '--dur-l', '7s')
     const list = page.locator('#scene-list')
     expect(await list.evaluate((el) => getComputedStyle(el, '::before').transitionDuration)).toMatch(/^7s/)
-    await page.locator('#scene-list li > button:first-child').nth(2).click() // the rows never move, only the highlight
+    await page.locator('#scene-list li > button:first-child').nth(3).click() // the tiles never move, only the highlight
     await expect.poll(() => running(page, '#scene-list', '::before')).toEqual(['translate'])
     await finish(page)
     const at = await list.evaluate((el) => ({
       translate: getComputedStyle(el, '::before').translate,
+      left: (el.querySelector('[aria-current]')!.parentElement as HTMLElement).offsetLeft,
       top: (el.querySelector('[aria-current]')!.parentElement as HTMLElement).offsetTop,
     }))
-    expect(at.translate).toBe(`0px ${at.top}px`)
+    expect(at.translate).toBe(`${at.left}px ${at.top}px`)
     // A row above that grows later (a thumbnail landing, fonts) pushes the current row down: the highlight follows.
     // A style rule, not an inline style, so a reload that rebuilds the rows (slow CI) keeps it.
     await page.evaluate(() => document.head.append(Object.assign(document.createElement('style'), { textContent: '#scene-list > li:first-child img { margin-top: 40px }' })))

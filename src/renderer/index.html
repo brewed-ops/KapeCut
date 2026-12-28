@@ -47,7 +47,7 @@
           <li><span class="eyebrow">01</span><p><b>Open a folder</b> with your brief and references: <span class="button-name">Open folder...</span> in the File menu, or drop the folder on the window.</p></li>
           <li><span class="eyebrow">02</span><p><b>Connect your Agent:</b> <span class="button-name"><svg data-icon="plug-disconnected"></svg>Connect your agent</span> under the Stage copies the Connect prompt. Paste it into your Agent.</p></li>
           <li><span class="eyebrow">03</span><p><b>Watch the Scenes arrive</b> in <span class="button-name">Scenes</span> as your Agent writes them, and play them on the Stage.</p></li>
-          <li><span class="eyebrow">04</span><p><b>Drag Scenes to reorder them.</b> Pause on a Frame, press <span class="button-name"><svg data-icon="location"></svg>Note</span> and click the picture.</p></li>
+          <li><span class="eyebrow">04</span><p><b>Drag Scenes to reorder them</b> (or Alt and an arrow key). Pause on a Frame, press <span class="button-name"><svg data-icon="location"></svg>Note</span> and click the picture.</p></li>
           <li><span class="eyebrow">05</span><p><b>Copy the Fix prompt:</b> <span class="button-name"><svg data-icon="copy"></svg>Copy Prompt</span> under Notes. Paste it into your Agent to fix them.</p></li>
           <li><span class="eyebrow">06</span><p><b>Export</b> the MP4 with <span class="button-name">Export<svg data-icon="export"></svg></span> at the top right.</p></li>
         </ol>
@@ -130,11 +130,12 @@
           <p id="files-path"></p>
           <p id="files-status" role="status"></p>
           <p id="files-empty" hidden>Drop any file on the window to copy it into the Project. Drag audio onto the Timeline.</p>
-          <ul id="file-list" aria-label="Files"></ul>
+          <ul id="file-list" aria-label="Library"></ul>
         </section>
         <section class="scenes">
           <div class="titlebar"><span class="title">Scenes</span></div>
           <p class="waiting" id="scenes-waiting" hidden>Your Agent writes the Scenes here once you connect it.</p>
+          <p id="scenes-status" role="status"></p>
           <ol id="scene-list" aria-label="Scenes"></ol>
         </section>
       </div>

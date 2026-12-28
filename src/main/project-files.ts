@@ -141,6 +141,26 @@ export function deleteScene(dir: string, index: unknown, file: unknown, trash: (
   })
 }
 
+/**
+ * Moves the Scene `from` in project.json's `scenes` to the place Scene `to` has, the Scenes between closing up. Each is
+ * { index, file } as the page has them, and both must still be there, so an Agent's edit meanwhile is kept or, when it
+ * moved either one, the move is refused. Queued with writeAudio.
+ */
+export function moveScene(dir: string, from: unknown, to: unknown): Promise<void> {
+  return queued(async () => {
+    await editProject(dir, (json) => {
+      const scenes = [...parseProject(json).scenes]
+      const [a, b] = [from, to].map((at) => {
+        const { index, file } = (at ?? {}) as { index?: unknown; file?: unknown }
+        if (!Number.isInteger(index) || typeof file !== 'string' || scenes[index as number] !== file) throw new Error('The Scene order changed meanwhile. Try again')
+        return index as number
+      })
+      scenes.splice(b, 0, ...scenes.splice(a, 1))
+      return { ...json, scenes }
+    })
+  })
+}
+
 const expiry = new Map<string, NodeJS.Timeout>() // per trashed page: when its own-change mark is forgotten
 
 function queued<T>(job: () => Promise<T>) {

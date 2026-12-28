@@ -11,7 +11,7 @@ import { EDIT_ROLES, menuTemplate, type EditRole, type MenuModel } from './menu'
 import { addRecent, removeRecent } from './recent-projects'
 import { ownNotesWrite, writeNoteImage, writeNotes } from './notes-files'
 import { ownLanded, ownTemp, ownWrite } from './owned-writes'
-import { copyIn, deleteScene, listFiles, readDrop, writeAudio } from './project-files'
+import { copyIn, deleteScene, listFiles, moveScene, readDrop, writeAudio } from './project-files'
 import { writeSession } from './session-file'
 import { handleUpdates } from './updates'
 import { blurs, ground, readSettings, withIdleMinutes, withTheme, writeSettings, type Settings } from './settings'
@@ -138,6 +138,10 @@ function handleProjectFiles() {
   handle('project:delete-scene', async (_e, index: unknown, file: unknown) => {
     if (exporting()) throw new Error('Delete Scenes once the Export is done')
     return deleteScene(await dir(), index, file, (p) => shell.trashItem(p))
+  })
+  handle('project:move-scene', async (_e, from: unknown, to: unknown) => {
+    if (exporting()) throw new Error('Move Scenes once the Export is done')
+    return moveScene(await dir(), from, to)
   })
 }
 

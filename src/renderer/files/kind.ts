@@ -1,4 +1,4 @@
-/** Files lists at most this many; a bigger Project folder says so. */
+/** The Library lists at most this many; a bigger Project folder says so. */
 export const MAX_LISTED = 2000
 
 export type Kind = 'audio' | 'image' | 'video' | 'font' | 'other'
@@ -10,5 +10,5 @@ const KINDS: [Kind, RegExp][] = [
   ['font', /\.(woff2?|ttf|otf)$/i],
 ]
 
-/** What a file in the Project is, by its extension: the label the Files panel shows. Only audio goes on the Timeline. */
+/** What a file in the Project is, by its extension: the label the Library shows. Only audio goes on the Timeline. */
 export const fileKind = (file: string): Kind => KINDS.find(([, ext]) => ext.test(file))?.[0] ?? 'other'

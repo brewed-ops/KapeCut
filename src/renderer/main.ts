@@ -1,4 +1,4 @@
-import { parseProject, type Audio, type Project, type Size } from './viewer/project'
+import { parseProject, projectUrl, type Audio, type Project, type Size } from './viewer/project'
 import { filmParts, type FilmPart, type Part } from './viewer/parts'
 import { openScene, sceneParts, type SceneWindow } from './viewer/scene'
 import { createTransport } from './viewer/transport'
@@ -117,7 +117,6 @@ function thumbOf(c: HTMLCanvasElement) {
   t.getContext('2d')!.drawImage(c, 0, 0, t.width, t.height)
   return t.toDataURL()
 }
-const projectUrl = (file: string) => `/project/${file.split('/').map(encodeURIComponent).join('/')}`
 
 /** paths: the Session file's and the shipped SKILL.md's, which the fix prompt names. */
 async function openProject(dir: string, opened: Project & { name: string }, paths: { session: string; skill: string }) {
@@ -384,6 +383,7 @@ async function openProject(dir: string, opened: Project & { name: string }, path
     rows: () => layout.rows().map((r) => ({ ...r, thumb: slots.get(r.file)!.thumb })),
     order: () => project.scenes,
     current: () => layout.locate(tr.time).scene,
+    time: () => tr.time,
     seek: (t) => (tr.pause(), tr.seek(t)),
     paused: () => viewerPaused,
     broken: () => !!projectError,
@@ -426,17 +426,18 @@ async function openProject(dir: string, opened: Project & { name: string }, path
     if (encoding && !encoding.savesWaiting) showProgress(Object.assign(encoding, { savesWaiting: true }))
     if (!saved.size) queue = queue.catch(() => {}).then(applySaves).catch((e) => showError(errorText(e), 'Project error'))
     saved.add(file)
+    return queue
   }
   kapecut.onFileSaved((file, own) => {
     // Notes never change a Scene. Main sends notes.json only when someone else (Claude) wrote it.
     if (file === 'notes.json') return void notes.reload()
     if (/^notes(\.json\.|\/note-\d+\.png)/.test(file)) return // the Notes' pictures, and temp files of a notes.json write
     if (PROJECT_TMP.test(file)) return // temp files of the app's own project.json write
-    void files.refresh() // a file added, changed or deleted
+    void files.refresh(file) // a file added, changed or deleted
     // A deleted Scene's page leaving: its own project.json reload drops it, so reloading it now would flash its error.
     // An Export's MP4 (own too) still reloads, as a Scene may draw it.
     if (own && fileKind(file) !== 'video') return
-    if (fileKind(file) === 'audio' && !isAudio(file)) return // a sound file off the Timeline: only the Files panel shows it
+    if (fileKind(file) === 'audio' && !isAudio(file)) return // a sound file off the Timeline: only the Library shows it
     queueSave(file)
   })
   exportButton.onclick = () => {
@@ -756,7 +757,7 @@ function showSetUp(dir: string) {
   for (const id of ['note', 'pen']) ($(id) as HTMLButtonElement).disabled = true
   $('files-empty').textContent = 'Empty folder. Copy pictures, PDFs, audio or fonts into it (or drop them on this window). They show here as they land.'
   const files = wireFiles({ dir, scenes: () => [], audio: () => [], place: () => files.say($('tl-waiting').textContent ?? '') })
-  kapecut.onFileSaved((file) => reopenOn(file) || PROJECT_TMP.test(file) || void files.refresh())
+  kapecut.onFileSaved((file) => reopenOn(file) || PROJECT_TMP.test(file) || void files.refresh(file))
   // A project.json written while the page read the folder sent its event before anyone listened: look once more.
   void fetch('/project/project.json', { method: 'HEAD', cache: 'no-store' }).then((r) => r.status !== 404 && location.reload())
 }
@@ -769,7 +770,7 @@ async function switchProject(open: () => Promise<string | undefined>) {
 }
 const chooseProject = () => switchProject(kapecut.project.choose)
 window.addEventListener('dragover', (e) => e.preventDefault()) // without it a drop navigates the window to the file
-// A drop anywhere: one folder opens as a Project, files are copied into the open one (the Files panel says what happened).
+// A drop anywhere: one folder opens as a Project, files are copied into the open one (the Library says what happened).
 window.addEventListener('drop', async (e) => {
   e.preventDefault()
   const files = [...(e.dataTransfer?.files ?? [])]

@@ -2,7 +2,7 @@
 // Usage: npm run shot:states -- [outDir]   (default: test-results/states). Works on a copy of examples/three-scenes.
 // Writes: default.png (with the click.wav Audio lane, its name above the waveform; the narrow viewer's Scene name),
 // small-window.png (the minimum window: the Timeline shrinks and scrolls, the picture keeps its room),
-// files.png (the Files panel, one file of each kind), files-copied.png (a row's path copied: its check), drop-overlay.png (files from disk over the window), export-progress.png
+// files.png (the Library, one file of each kind), files-copied.png (a tile's path copied: its check), drop-overlay.png (files from disk over the window), export-progress.png
 // (the stage paused: "Exporting", play and step off)
 // and exported.png (Export filling its button, then done: the amber status), timeline-drop.png (an audio file dragged over the Timeline), notes-done.png (a done Note: check, dimmed; Copy Prompt amber, 2 open),
 // notes-done-{light,coffee,glass}.png (the same in Light, Coffee and Glass: its marks on that theme's accent, #125),
@@ -12,7 +12,7 @@
 // with SCENE ERROR and its Copy fix prompt on the stage), scene-error-copied.png (Copy fix prompt clicked: the toast),
 // audio-broken.png (a missing Audio file errors on its own lane), many-lanes.png and many-lanes-scrolled.png (12 Audio
 // lanes at 1920x1080: the Timeline stops at its cap, then its lanes scrolled to the last),
-// narrow.png (15 Scenes: narrow strips, a Scene list that scrolls), notes-long.png (15 Notes: the list scrolls, Copy
+// narrow.png (15 Scenes: narrow strips, a full Scenes grid), notes-long.png (15 Notes: the list scrolls, Copy
 // Prompt stays at the foot), note-pop.png (a point Note's popover open at its Mark), stroke-draft.png (a pencil stroke
 // waiting for its text), notes.png (a done point Note, a span across a cut, a stroke: Frame marks and Timeline markers),
 // span-flagged.png (Scenes re-ordered to b, c, a: the span moved with a.html and is flagged, its cut is gone),
@@ -23,7 +23,7 @@
 // settings-update-{off,idle,checking,latest,available,downloading,ready,out,error}.png (each Update status, as main sends it;
 // out is the Mac's),
 // default-{light,coffee,glass}.png (the editor in Light, Coffee and Glass; Glass shot hidden shows no desktop behind it). default.png opens with a handshake: idle pill.
-// scene-delete-hover.png (a Scene row's trash on hover) and scene-delete-confirm.png (its confirm, then cancelled).
+// scene-delete-hover.png (a Scene tile's trash on hover) and scene-delete-confirm.png (its confirm, then cancelled).
 // setup-window.png and setup-window-pass.png (the Setup window: ffmpeg, an Agent and the skill missing, then all set),
 // setup-window-prompt.png and setup-window-prompt-copied.png (an Agent found, ffmpeg missing: Copy Prompt beside
 // Re-check, then clicked: its toast), setup-window-stale.png (all pass, the skill copy edited: the notice),
@@ -313,7 +313,7 @@ try {
   }
   await page.mouse.move(0, 0)
 
-  // Deleting a Scene (#17): a row's trash on hover, then the confirm naming it; cancelled, so the later shots keep b.html.
+  // Deleting a Scene (#17): a tile's trash on hover, then the confirm naming it; cancelled, so the later shots keep b.html.
   await page.locator('#scene-list > li').nth(1).hover()
   await page.locator('#scene-list > li').nth(1).locator('button').first().focus() // shows the trash too: on a Mac the hover alone did not land here
   await page.waitForTimeout(200)
@@ -332,7 +332,7 @@ try {
   await page.locator('#remove-recent-cancel').click()
   await page.mouse.move(0, 0)
 
-  // Files: one of each kind beside click.wav, then an audio file dragged over the Timeline (the drop line at 3 s).
+  // The Library: one of each kind beside click.wav, then an audio file dragged over the Timeline (the drop line at 3 s).
   mkdirSync(join(dir, 'img'))
   for (const [f, body] of [['img/logo.png', 'png'], ['Geist-Black.woff2', 'font'], ['intro.mp4', 'mp4'], ['lines.json', '{}']]) writeFileSync(join(dir, f), body)
   await page.locator('#file-list li[data-file="lines.json"]').waitFor({ timeout: 15_000 })
@@ -524,7 +524,7 @@ try {
   await page.setViewportSize({ width: 1440, height: 900 })
   writeFileSync(projectFile, original)
   await page.locator('#lanes > div').nth(1).waitFor({ state: 'detached', timeout: 15_000 })
-  for (const f of sfx) rmSync(join(dir, f), { recursive: true, force: true, maxRetries: 10 }) // the later shots' Files panel as before; retries need recursive
+  for (const f of sfx) rmSync(join(dir, f), { recursive: true, force: true, maxRetries: 10 }) // the later shots' Library as before; retries need recursive
 
   writeFileSync(join(dir, 'b.html'), '<canvas id="c" width="300" height="300"></canvas><script>window.TOTAL=2;window.renderAt=()=>{}</script>')
   await page.locator('#strips .badge').waitFor({ timeout: 15_000 })

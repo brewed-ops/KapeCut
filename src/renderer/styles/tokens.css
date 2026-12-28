@@ -37,7 +37,8 @@
   --control-h: 28px; /* labelled controls */
   --control-h-export: 32px;
   --control-h-icon: 26px; /* icon-only, square */
-  --control-h-small: 22px; /* in-row buttons: Files rows, list filters, a Note's actions */
+  --control-h-small: 22px; /* in-row buttons: Library tiles, list filters, a Note's actions */
+  --control-h-tile: 14px; /* a Scene tile's trash: in its corner, clear of its middle */
   --control-pad-x: 12px;
   --control-pad-x-small: 8px; /* menus, inputs, in-row buttons, Fit */
   --control-gap: 6px;

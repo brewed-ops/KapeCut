@@ -21,6 +21,8 @@ export type Bridge = {
     /** Takes Scene `index` (named `file`) out of project.json and moves its page to the OS trash. Throws on the last Scene,
      *  when the list on disk no longer has `file` there, or during an Export. Resolves to the list it took the Scene from. */
     deleteScene(index: number, file: string): Promise<string[]>
+    /** Moves Scene `from` to the place of Scene `to` in project.json. Throws when either is no longer there, or during an Export. */
+    moveScene(from: { index: number; file: string }, to: { index: number; file: string }): Promise<void>
   }
   /** The open Project's files ('/'-separated). choose copies picked files in and resolves to a message. */
   files: {

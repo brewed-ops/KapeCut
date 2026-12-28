@@ -10,7 +10,7 @@ import type { EditRole, MenuEntry, MenuModel } from '../../main/menu'
 type Row = {
   id: string
   label: string
-  /** The first is shown. 'Mod' is Cmd on a Mac, Ctrl elsewhere; the rest are names in PLACES or a character. */
+  /** The first is shown. 'Mod' is Cmd on a Mac, Ctrl elsewhere, 'Alt' the Mac's Option; the rest are names in PLACES or a character. */
   keys?: readonly string[]
   /** Held down, its key runs it again and again. */
   repeat?: true
@@ -60,6 +60,8 @@ const LIST = [
       '-',
       { id: 'previous-scene', label: 'Previous Scene' },
       { id: 'next-scene', label: 'Next Scene' },
+      { id: 'move-earlier', label: 'Move Scene earlier', keys: ['Alt+ArrowLeft'] },
+      { id: 'move-later', label: 'Move Scene later', keys: ['Alt+ArrowRight'] },
       { id: 'delete-scene', label: 'Delete Scene...', keys: ['Delete', 'Backspace'] },
       '-',
       { id: 'parts-prompt', label: 'Copy Parts prompt' },
@@ -148,10 +150,10 @@ const PLACES: Record<string, string[]> = {
 /** The command a key press asks for. The OS answers the text actions' keys itself. */
 export function commandFor(e: KeyboardEvent, mac: boolean): CommandId | undefined {
   const [mod, other] = mac ? [e.metaKey, e.ctrlKey] : [e.ctrlKey, e.metaKey]
-  if (other || e.altKey) return
+  if (other) return
   const pressed = (key: string) => {
-    const bare = key.replace('Mod+', '')
-    return mod === (bare !== key) && (PLACES[bare]?.includes(e.code) ?? e.key.toLowerCase() === bare.toLowerCase())
+    const bare = key.replace(/^(Mod|Alt)\+/, '')
+    return mod === key.startsWith('Mod+') && e.altKey === key.startsWith('Alt+') && (PLACES[bare]?.includes(e.code) ?? e.key.toLowerCase() === bare.toLowerCase())
   }
   return rows.find((r) => !r.role && r.keys?.some(pressed))?.id as CommandId | undefined
 }
@@ -160,7 +162,7 @@ export function commandFor(e: KeyboardEvent, mac: boolean): CommandId | undefine
 export const isTyping = (el: EventTarget | null) =>
   el instanceof HTMLTextAreaElement || (el instanceof HTMLInputElement && !['range', 'radio', 'checkbox', 'button'].includes(el.type))
 
-const MAC_KEYS: Record<string, string> = { Mod: '\u2318', Shift: '\u21e7', Delete: '\u232b' }
+const MAC_KEYS: Record<string, string> = { Mod: '\u2318', Shift: '\u21e7', Alt: '\u2325', Delete: '\u232b' }
 const ARROWS: Record<string, string> = { ArrowLeft: '\u2190', ArrowRight: '\u2192' }
 const keyText = (key: string, mac: boolean) => {
   const parts = key.split(/\+(?=.)/).map((k) => ARROWS[k] ?? (mac ? MAC_KEYS[k] : k === 'Mod' ? 'Ctrl' : undefined) ?? k)

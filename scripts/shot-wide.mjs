@@ -2,11 +2,13 @@
 // Usage: npm run shot:wide -- [outDir]   (default: test-results/wide). Build first. The film is made here, in a temp folder.
 // Writes: empty.png (no Project), set-up.png (an empty folder), wide.png and wide-{light,coffee,glass,system}.png,
 // playing.png, notes.png (a point and a span), scene-error.png, audio.png (12 Audio files) and audio-end.png (its last
-// lanes), code-changed.png (a save just marked its lines), code-long.png (a cut line, scrolled down) and code-gone.png
-// (the Scene's file deleted), long.png (30 Scenes), not-connected.png, small.png (1000 x 600), parts-zoom.png
-// (zoomed in, a clip focused), parts-hidden.png, parts-odd.png (long labels, overlaps, slivers, 200 Parts), win32.png (the app's own window buttons).
+// lanes), library.png (a tile of each kind, one with the mouse on it), scene-drag.png (a Scene dragged: where it lands),
+// code-changed.png (a save just marked its lines), code-long.png (a cut line, scrolled down) and code-gone.png (the
+// Scene's file deleted), long.png (30 Scenes) and laptop.png (the same at 1280 x 720, both grids scrolled),
+// not-connected.png, small.png (1000 x 600), parts-zoom.png (zoomed in, a clip focused), parts-hidden.png, parts-odd.png
+// (long labels, overlaps, slivers, 200 Parts), win32.png (the app's own window buttons).
 import { _electron as electron } from '@playwright/test'
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { copyFileSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import readyEnv from './ready-env.mjs'
@@ -47,7 +49,8 @@ const wav = (seconds) => {
   return b
 }
 writeFileSync(join(dir, 'beat.wav'), wav(12))
-for (const f of ['logo.png', 'brief.pdf', 'Geist-Black.woff2', 'lines.json']) writeFileSync(join(dir, f), f)
+for (const f of ['logo.png', 'mark.png']) copyFileSync(resolve('resources/logo/kapecut-256.png'), join(dir, f))
+for (const f of ['brief.pdf', 'Geist-Black.woff2', 'lines.json']) writeFileSync(join(dir, f), f)
 const project = (scenes, audio) => writeFileSync(join(dir, 'project.json'), JSON.stringify({ name: 'one_key', size: { w: 1920, h: 1080 }, fps: 60, scenes, audio }))
 const SCENES = FILM.map(([word]) => `${word}.html`)
 const BEAT = [{ file: 'beat.wav', start: 0 }]
@@ -125,6 +128,24 @@ try {
     await page.evaluate((p) => (document.documentElement.dataset.platform = p), process.platform)
     await page.setViewportSize(WIDE)
 
+    for (const f of ['voice.wav', 'not-a-picture.png']) writeFileSync(join(dir, f), f === 'voice.wav' ? wav(4) : f)
+    await page.locator('#file-list li[data-file="voice.wav"] .pic path').waitFor()
+    await page.locator('#file-list li[data-file="beat.wav"]').hover()
+    await page.waitForTimeout(500)
+    await shoot(page, 'library')
+    const [from, to] = [await page.locator('#scene-list > li').nth(1).boundingBox(), await page.locator('#scene-list > li').nth(5).boundingBox()]
+    await page.mouse.move(from.x + 10, from.y + 18)
+    await page.mouse.down()
+    await page.mouse.move(from.x + 18, from.y + 18, { steps: 3 })
+    await page.mouse.move(to.x + 8, to.y + 12, { steps: 4 })
+    await page.mouse.move(to.x + 9, to.y + 12) // a dragover arrives with the move after it
+    await page.locator('#scene-list > .drop-before').waitFor({ state: 'attached' })
+    await page.waitForTimeout(100)
+    await shoot(page, 'scene-drag')
+    await page.keyboard.press('Escape')
+    await page.mouse.move(0, 0)
+    await page.mouse.up()
+
     writeFileSync(join(dir, 'crew.html'), '<canvas id="c" width="300" height="300"></canvas><script>window.TOTAL=1.6;window.renderAt=()=>{}</script>')
     await page.locator('#strips .badge').waitFor({ timeout: 15_000 })
     await seek(page, 2.766)
@@ -187,6 +208,15 @@ try {
     await page.locator('#strips > div').nth(29).waitFor({ timeout: 15_000 })
     await page.waitForTimeout(1200)
     await shoot(page, 'long')
+    await page.setViewportSize({ width: 1280, height: 720 })
+    for (const list of ['#file-list', '#scene-list']) {
+      await page.locator(list).hover()
+      await page.mouse.wheel(0, 5000)
+      await page.waitForTimeout(200)
+    }
+    await page.mouse.move(0, 0)
+    await page.waitForTimeout(300)
+    await shoot(page, 'laptop')
   } finally {
     await app.close()
   }
