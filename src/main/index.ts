@@ -9,6 +9,8 @@ import { watchProject } from './watch-project'
 import { exporting, handleExport } from './export'
 import { EDIT_ROLES, menuTemplate, type EditRole, type MenuModel } from './menu'
 import { addRecent, removeRecent } from './recent-projects'
+import { readActivity } from './activity-file'
+import { ACTIVITY } from '../renderer/crew/activity'
 import { ownNotesWrite, writeNoteImage, writeNotes } from './notes-files'
 import { ownCopy, ownLanded, ownTemp, ownWrite } from './owned-writes'
 import { copyIn, deleteScene, listFiles, moveScene, readDrop, writeAudio, writePlatforms } from './project-files'
@@ -66,6 +68,8 @@ function useProject(win: BrowserWindow, dir: string) {
     // The app's own notes.json writes never reach the page, so they reload nothing (no loop with Claude's writes).
     if (file === 'notes.json' && ownNotesWrite(watched)) return
     if (file === 'project.json' && ownWrite(join(watched, 'project.json'))) return // the Timeline's own edits
+    // The activity log (ADR 0010) is no file of the film: only the Crew hears of it, and reads what was added.
+    if (file === ACTIVITY) return void (win.isDestroyed() || win.webContents.send('activity-added'))
     // The rest of the app's own writes: temp files, Note pictures, an Export's or a Style copy's scratch. Not Claude activity (ADR 0005).
     if (ownTemp(file) || /^notes\/note-\d+\.png$/.test(file) || /(^|\/)\.kapecut-(export|style)-/.test(file)) return
     // An Export's MP4 saved in the Project: Files lists it, but it is the app's own (own = true, not Claude activity).
@@ -144,6 +148,7 @@ function handleProjectFiles() {
   handle('notes:write', async (_e, json: unknown) => writeNotes(await dir(), json))
   handle('notes:image', async (_e, n: unknown, png: unknown) => writeNoteImage(await dir(), n, png))
   handle('files:list', async () => listFiles(await dir()))
+  handle('activity:read', (_e, from: unknown) => (projectDir ? readActivity(projectDir, from) : { lines: [], next: 0 }))
   handle('project:audio', async (_e, list: unknown) => writeAudio(await dir(), list))
   handle('project:platforms', async (_e, list: unknown) => writePlatforms(await dir(), list))
   // Not while an Export writes its file. The page turns the trash off for the whole Export, from the click on.

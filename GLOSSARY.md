@@ -112,8 +112,12 @@ The eight named cursors that show the Agent's work by job: scenes, layout, type,
 _Avoid_: agents, bots, swarm
 
 **Crew log**:
-The list of what the Crew did, a line per file the Agent saved, beside Notes as a tab of the same panel. KapeCut's own saves get no line.
+The list of what the Crew did, a line per file the Agent saved or per line of its **Activity log**, beside Notes as a tab of the same panel. KapeCut's own saves get no line.
 _Avoid_: history, activity feed
+
+**Activity log**:
+`.kapecut/activity.jsonl` in the Project, where the Agent adds one line per step, so the Crew goes to the exact Part (ADR 0010). An extra: without it the Crew follows the saves.
+_Avoid_: Crew log (that is the panel), session log
 
 **Replay build**:
 A fast, staged showing of a finished Project being put together by the Crew, started by the user and labelled as a replay. Never the Agent's work as it happens.

@@ -2,6 +2,7 @@ import type { EditRole, MenuModel, RunFromMenu } from '../main/menu'
 import type { Settings, Theme } from '../main/settings'
 import type { Checks, Media } from '../main/setup-checks'
 import type { UpdateStatus } from '../main/update-status'
+import type { Activity } from './crew/activity'
 import type { ListedTemplate, Style } from './style/template'
 import type { Audio } from './viewer/project'
 import type { PlatformId } from './zone/zone'
@@ -92,6 +93,13 @@ export type Bridge = {
     open(): Promise<void>
     /** Called with the current status, then on every change. */
     onStatus(cb: (s: UpdateStatus) => void): void
+  }
+  /** The activity log (ADR 0010). */
+  activity: {
+    /** The lines added since byte `from`; null: those already there. */
+    read(from: number | null): Promise<Activity>
+    /** Called when the file changed: added to, shortened or deleted. */
+    onAdded(cb: () => void): void
   }
   /** own: the app wrote it itself (an Export's MP4), so it is not Claude activity. copied: the user added it through the
    *  app (a drop, Add files): activity, but not the Agent's work. */

@@ -38,7 +38,7 @@ const win = (app: ElectronApplication) =>
 
 test('frameless window: the header drags, its own buttons (not on macOS) minimise, maximise and close, the menu keeps its shortcuts', async () => {
   const dir = oneScene()
-  const { app, page } = await launch({ project: dir })
+  const { app, page } = await launch({ realSize: true, project: dir })
   try {
     // No native title bar or menu bar, but the menu is still set, so its accelerators work.
     const start = await win(app)
@@ -136,7 +136,7 @@ test('frameless window: the header drags, its own buttons (not on macOS) minimis
 test('macOS: the native window buttons sit on the header line, clear of the logo, and the app hides its own', async () => {
   test.skip(process.platform !== 'darwin', 'the traffic lights are macOS only')
   const dir = oneScene()
-  const { app, page } = await launch({ project: dir })
+  const { app, page } = await launch({ realSize: true, project: dir })
   try {
     await expect(page.locator('.win-buttons')).toBeHidden()
     // The header lines up on its text baseline: measure once the bundled fonts have loaded.
@@ -172,7 +172,7 @@ test('macOS: the native window buttons sit on the header line, clear of the logo
 test('caption buttons: hover lifts them onto the panel step, a press darkens them, neither moves them', async () => {
   test.skip(process.platform === 'darwin', 'macOS shows its own traffic lights instead')
   const dir = oneScene()
-  const { app, page } = await launch({ project: dir })
+  const { app, page } = await launch({ realSize: true, project: dir })
   try {
     // Values no rule hard-codes, so a button that ignores the tokens shows (#71's lesson). The blocker keeps the
     // presses from acting (Close would close the window).
@@ -212,13 +212,13 @@ test('page zoom stays 1: a zoom kept in the profile is reset, Ctrl+plus / minus 
   const dir = oneScene()
   const userData = mkdtempSync(join(tmpdir(), 'kapecut-zoom-'))
   const zoom = (app: ElectronApplication) => app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].webContents.getZoomFactor())
-  let { app, page } = await launch({ project: dir, userData })
+  let { app, page } = await launch({ realSize: true, project: dir, userData })
   try {
     // A zoom from an older KapeCut, saved in the profile on close.
     await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].webContents.setZoomFactor(1.5))
     await app.close()
     expect(readFileSync(join(userData, 'Preferences'), 'utf8')).toMatch(/per_host_zoom_levels.*:2\.22/) // level 2.22 = 1.5x, kept for the relaunch
-    ;({ app, page } = await launch({ project: dir, userData }))
+    ;({ app, page } = await launch({ realSize: true, project: dir, userData }))
     await expect.poll(() => zoom(app)).toBe(1)
 
     // No menu item zooms the page: macOS key equivalents go through the native menu, which sendInputEvent never reaches.
