@@ -57,6 +57,17 @@ export function findOnPath(name: string, env: Env = process.env) {
   return null
 }
 
+// Agents KapeCut got the newest of (Connect your AI). An older copy from npm or Homebrew may stand before it on PATH and would be found again and again.
+let fresh: readonly Agent[] = []
+/** Which those are; given, from now on. Settings keep them. */
+export const makersFirst = (agents = fresh) => (fresh = agents)
+/** An Agent's program: the maker's own copy when KapeCut renewed it, else the first on PATH. */
+export function findProgram(name: Agent, env: Env = process.env) {
+  if (!fresh.includes(name)) return findOnPath(name, env)
+  const dir = process.platform !== 'win32' ? join(env.HOME ?? homedir(), '.local/bin') : name === 'codex' ? join(env.LOCALAPPDATA ?? '', 'Programs\\OpenAI\\Codex\\bin') : join(env.USERPROFILE ?? homedir(), '.local\\bin')
+  return findOnPath(name, { PATH: dir, PATHEXT: env.PATHEXT }) ?? findOnPath(name, env)
+}
+
 export const findAgent = (env: Env = process.env) => AGENTS.find((a) => findOnPath(a, env)) ?? null
 
 // Off Windows a program must carry the execute bit: a 0644 file left by a broken install is not one.

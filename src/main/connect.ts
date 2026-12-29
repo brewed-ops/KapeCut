@@ -5,7 +5,7 @@ import { join, win32 } from 'node:path'
 import type { Os } from '../renderer/setup/setup'
 import { endAll, endSignIn } from './agent-run'
 import { itsEnv, launchLine, OFFLINE, type AgentName } from './agents'
-import { findOnPath } from './setup-checks'
+import { findProgram, makersFirst } from './setup-checks'
 import { HOST } from './terminal'
 
 // Connect your AI (#112, ADR 0016): installs an Agent with its maker's own installer and runs its own sign-in, both without a
@@ -94,7 +94,7 @@ function run(line: Line, env: Env, stdin: 'ignore' | 'pipe', on?: (text: string)
 
 /** What an Agent on this computer is ready for. Only its status command runs, and that changes nothing. */
 export async function stateOf(agent: AgentName, env: Env = process.env): Promise<State> {
-  const program = findOnPath(agent, env)
+  const program = findProgram(agent, env)
   if (!program) return 'missing'
   const asked = run(launchLine(program, STATUS[agent], HOST, env), itsEnv(env), 'ignore')
   const late = setTimeout(() => asked.child()?.kill('SIGKILL'), 30_000)
@@ -167,7 +167,8 @@ export function connectAgent(o: { agent: AgentName; again: boolean; renew?: bool
       if (gaveUp) return 'install'
       if (code !== 0) return whyNot('install', words)
       await o.refresh()
-      return findOnPath(o.agent, env) ? null : 'install'
+      if (o.renew) makersFirst([...new Set([...makersFirst(), o.agent])])
+      return findProgram(o.agent, env) ? null : 'install'
     } finally {
       end = undefined
       try {
@@ -180,7 +181,7 @@ export function connectAgent(o: { agent: AgentName; again: boolean; renew?: bool
 
   const signIn = async (): Promise<Problem | null> => {
     if (!o.online()) return 'offline'
-    const program = findOnPath(o.agent, env)
+    const program = findProgram(o.agent, env)
     if (!program) return 'install'
     on({ kind: 'signing-in' })
     // Its input stays open and empty: it may wait there for a code, which KapeCut never asks for or passes on.
