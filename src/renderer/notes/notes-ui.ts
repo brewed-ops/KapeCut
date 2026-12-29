@@ -20,7 +20,12 @@ type Write = { next: NotesFile; image?: [number, Uint8Array | null]; enters?: { 
 /** A Note on the Timeline: a marker at `start`, or a bar to `end` for a span. In Project time. */
 export type TimelineMarker = { n: number; done: boolean; start: number; end?: number; draft?: boolean }
 
+/** A Note half typed as its page went, kept with the window for the next page of the same Project. frame: its picture, a data URL. */
+type Kept = { text: string; editing?: number; here: Here & Pick<Note, 'scenes'>; mark: Mark; size: Size; frame?: string }
+
 type Options = {
+  /** The Project folder: a Note half typed is this one's alone. */
+  dir: string
   size: Size
   fps: number
   /** The Frame at Project time t, by default the one on screen. */
@@ -203,6 +208,58 @@ export function wireNotes(o: Options) {
     setAdding(mode)
   }
 
+  /** The popover holds text no save has: only its own Cancel or Escape throws that away. */
+  const unsaved = () => {
+    const said = text.value.trim()
+    return popOpen() && !!said && said !== file.notes.find((n) => n.n === editing)?.text
+  }
+  // The page also goes by itself: a new size or fps, another Project, a reload.
+  const KEPT = `note-draft ${o.dir}`
+  window.addEventListener('pagehide', () => {
+    const note = file.notes.find((n) => n.n === editing)
+    if (!unsaved() || !(draft || note)) return
+    const { scene, sceneTime, time, frame, scenes } = draft?.here ?? note!
+    const { point, box, stroke, range } = draft?.mark ?? note!
+    const kept: Kept = { text: text.value, editing, here: { scene, sceneTime, time, frame, scenes }, mark: { point, box, stroke, range } as Mark, size: o.size }
+    try {
+      sessionStorage.setItem(KEPT, JSON.stringify({ ...kept, frame: draft?.frame?.toDataURL('image/jpeg', 0.92) }))
+    } catch {
+      sessionStorage.setItem(KEPT, JSON.stringify(kept)) // a picture too big to keep, or one the page may not read: the text matters more
+    }
+  })
+  /** Puts such a Note back as it was being typed, on its own Frame. For once the Scenes and the Notes are there. */
+  const resume = async () => {
+    await writing
+    const json = sessionStorage.getItem(KEPT)
+    if (!json || popOpen()) return
+    const { text: said, here: was, size, frame, ...kept } = JSON.parse(json) as Kept
+    const [x, y] = [w / size.w, h / size.h]
+    const to = (p: Point): Point => ({ x: Math.round(p.x * x), y: Math.round(p.y * y) })
+    const { point, box, stroke, range } = kept.mark
+    const mark = (point ? { point: to(point) } : box ? { box: { ...to(box), w: Math.round(box.w * x), h: Math.round(box.h * y) } } : stroke ? { stroke: stroke.map(to) } : { range }) as Mark
+    const here = { ...was, frame: frameAt(was.time, o.fps) }
+    const picture = frame ? await pictureOf(frame).catch(() => null) : null
+    sessionStorage.removeItem(KEPT)
+    const at = o.layout().noteTime({ ...here, ...mark })
+    if (Number.isFinite(at)) o.seek(at)
+    const note = file.notes.find((n) => n.n === kept.editing)
+    if (note) editing = note.n
+    else {
+      draft = { here, mark, frame: picture }
+      span = mark.range
+      o.changed()
+      showDraft(mark)
+    }
+    openPop(label(note?.n ?? file.next, here, mark), said, anchor(mark))
+  }
+  const pictureOf = async (url: string) => {
+    const img = Object.assign(new Image(), { src: url })
+    await img.decode()
+    const out = Object.assign(document.createElement('canvas'), { width: w, height: h })
+    out.getContext('2d')!.drawImage(img, 0, 0, w, h)
+    return out
+  }
+
   // The popover sits beside the Mark, kept inside the viewer, and grows out of the Mark.
   const openPop = (title: string, value: string, at: Point) => {
     const view = pop.parentElement!.getBoundingClientRect()
@@ -307,8 +364,9 @@ export function wireNotes(o: Options) {
         // mid-write, so that window is likeliest right then.
         const merged = mergeNotes(file, mine.next, await readNotes())
         await kapecut.notes.write(JSON.stringify(merged, null, 2) + '\n')
-        if (n && png === null) await kapecut.notes.image(n, null)
-        file = merged
+        file = merged // on disk from here on, whatever becomes of the picture
+        // A picture that stays is of no Note: its number is never given again.
+        if (n && png === null) await kapecut.notes.image(n, null).catch((e) => console.warn(`[kapecut] Could not delete notes/note-${n}.png:`, e))
         ok = true
         fresh = mine.enters
         say('')
@@ -464,6 +522,7 @@ export function wireNotes(o: Options) {
         }
         jump.addEventListener('click', jumpTo)
         edit.addEventListener('click', () => {
+          if (unsaved()) return (text.focus(), tell('Save it first'))
           closePop()
           jumpTo()
           editing = note.n
@@ -530,6 +589,7 @@ export function wireNotes(o: Options) {
 
   return {
     draw,
+    resume,
     reload,
     renderList,
     /** False while notes.json is unread or unreadable: every save would be refused. */

@@ -73,6 +73,7 @@ test('one run at a time; Stop lets the next one start', async () => {
   await call('agent:start', 'claude', 'x')
   await heard('started')
   expect(agent.busy()).toBe(true)
+  expect(agent.working()).toBe('Claude')
   await expect(call('agent:start', 'claude', 'x')).rejects.toThrow('still working')
   await call('agent:stop')
   expect(agent.busy()).toBe(false)

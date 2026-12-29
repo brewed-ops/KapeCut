@@ -3,7 +3,7 @@ import { boxesOf } from './box'
 import { launch } from './launch'
 import { pick } from './menu'
 import { pngPixel } from './scene-pixel'
-import { existsSync, mkdtempSync, readdirSync, readFileSync, realpathSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, writeFileSync } from 'node:fs'
 import { rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -316,6 +316,113 @@ test('point and box Notes: notes.json, PNGs, pins on their Frame, list jump, edi
   await expect(page.locator('#frame-no')).toHaveText('F 10')
   await expect(page.locator('#marks > .pin')).toHaveText('3')
   await app.close()
+})
+
+test('a deleted Note stays deleted when its picture cannot be', async () => {
+  const dir = twoScenes()
+  const { app, page } = await open(dir, profile())
+  try {
+    const add = async (text: string) => {
+      await page.keyboard.press('n')
+      await page.mouse.click(...(await onFrame(page, 50, 60)))
+      await page.locator('#note-pop textarea').fill(text)
+      await page.keyboard.press('Enter')
+      await expect(page.locator('#note-pop')).toBeHidden()
+    }
+    await add('one')
+    // A folder in the picture's place refuses the delete on every OS, as a picture held open does on Windows (notes-files.test.ts).
+    const picture = join(dir, 'notes/note-1.png')
+    await rm(picture)
+    mkdirSync(join(picture, 'held'), { recursive: true })
+    await page.getByRole('button', { name: 'Delete Note 1' }).click()
+    await expect.poll(() => readNotes(dir).notes).toEqual([])
+    await expect(page.locator('#note-list li')).toHaveCount(0)
+    await expect(page.locator('#notes-status')).toHaveText('')
+    await add('two')
+    expect(readNotes(dir).notes.map((n: { n: number; text: string }) => [n.n, n.text])).toEqual([[2, 'two']])
+  } finally {
+    await app.close()
+  }
+})
+
+test('a half-typed Note outlives Edit on another, a new size and another Project, and shows up in no other film', async () => {
+  const [dir, other] = [twoScenes(), twoScenes()]
+  const { app, page } = await open(dir, profile())
+  const box = page.locator('#note-pop textarea')
+  const at = (f: number) => expect(page.locator('#frame-no')).toHaveText(`F ${f}`)
+  const go = async (to: string) => {
+    await app.evaluate(({ dialog }, to) => {
+      dialog.showOpenDialog = (async () => ({ canceled: false, filePaths: [to] })) as typeof dialog.showOpenDialog
+    }, to)
+    await page.evaluate(() => ((window as any).before = true))
+    await pick(page, 'File', 'Open folder...')
+    await fresh()
+  }
+  const fresh = async () => {
+    await expect.poll(() => page.evaluate(() => (window as any).before ?? 'new').catch(() => null)).toBe('new')
+    await expect(page.locator('#export')).toBeEnabled({ timeout: 15_000 })
+  }
+  const save = (more: object) => writeFileSync(join(dir, 'project.json'), JSON.stringify({ size: { w: 200, h: 200 }, fps: 30, scenes: ['a.html', 'b.html'], ...more }))
+  try {
+    await seekFrame(page, 5)
+    await page.keyboard.press('n')
+    await page.mouse.click(...(await onFrame(page, 50, 60)))
+    await box.fill('First')
+    await page.keyboard.press('Enter')
+    await expect(page.locator('#note-pop')).toBeHidden()
+
+    // Edit on another Note: the text stays, with the focus and a word on why.
+    await seekFrame(page, 20)
+    await page.keyboard.press('n')
+    await page.mouse.click(...(await onFrame(page, 100, 100)))
+    await box.fill('Half a thou')
+    await page.getByRole('button', { name: 'Edit Note 1' }).click()
+    await expect(box).toHaveValue('Half a thou')
+    await expect(box).toBeFocused()
+    await expect(page.locator('#notes-told')).toHaveText('Save it first')
+    expect(await page.locator('#notes-told').evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0) // all of it shows
+    if (process.env.KAPECUT_WALK) await page.screenshot({ path: join(process.env.KAPECUT_WALK, 'note-kept.png') })
+    await at(20)
+
+    // The Agent changes the size and the fps: the page opens anew, the Note is still being typed.
+    await page.evaluate(() => ((window as any).before = true))
+    save({ size: { w: 400, h: 400 }, fps: 60 })
+    await fresh()
+    await expect(box).toBeVisible()
+    await expect(box).toHaveValue('Half a thou')
+    await expect(box).toBeFocused()
+    if (process.env.KAPECUT_WALK) await page.screenshot({ path: join(process.env.KAPECUT_WALK, 'note-back.png') })
+
+    // Another Project has none of it; back in this one it is there again.
+    await go(other)
+    await expect(page.locator('#note-pop')).toBeHidden()
+    await go(dir)
+    await expect(box).toHaveValue('Half a thou')
+    await box.fill('Half a thought')
+    await page.keyboard.press('Enter')
+    await expect(page.locator('#note-pop')).toBeHidden()
+    // On the same spot and moment of the new film, with the picture the user marked.
+    expect(readNotes(dir).notes[1]).toMatchObject({ n: 2, text: 'Half a thought', scene: 'b.html', point: { x: 200, y: 200 }, frame: 40, image: 'notes/note-2.png' })
+    expect(readNotes(dir).notes[1].sceneTime).toBeCloseTo(5 / 30, 5)
+    expect(existsSync(join(dir, 'notes/note-2.png'))).toBe(true)
+    expect(readNotes(other)).toBeNull()
+
+    // An edit half made is one too, and once saved nothing comes back.
+    await page.getByRole('button', { name: 'Edit Note 1' }).click()
+    await box.fill('First, but bigger')
+    await page.evaluate(() => ((window as any).before = true))
+    save({})
+    await fresh()
+    await expect(box).toHaveValue('First, but bigger')
+    await page.keyboard.press('Enter')
+    await expect.poll(() => readNotes(dir).notes.map((n: { n: number; text: string }) => [n.n, n.text])).toEqual([[1, 'First, but bigger'], [2, 'Half a thought']])
+    await page.evaluate(() => ((window as any).before = true))
+    save({ fps: 60 })
+    await fresh()
+    await expect(page.locator('#note-pop')).toBeHidden()
+  } finally {
+    await app.close()
+  }
 })
 
 // Screen x of Project time t on the Timeline, and a y on its Scene strips.

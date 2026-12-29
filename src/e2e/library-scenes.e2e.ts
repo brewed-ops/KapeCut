@@ -224,6 +224,53 @@ test("a move that cannot be written says why: a project.json with an error, an A
   })
 })
 
+test('a page saved in two writes is offered under the Scenes, also when a newer save overtakes the second', async () => {
+  const dir = project(2)
+  await withApp(dir, async (page, app) => {
+    const rows = page.locator('#spare-list li')
+    writeFileSync(join(dir, 'new.html'), '<canvas id="c"></canvas>') // half of it: no Scene yet
+    await expect(tile(page, 'new.html')).toBeVisible()
+    await expect(rows).toHaveCount(0)
+    // Every list asked for since the second write comes only once a newer save has asked for its own.
+    await app.evaluate(({ ipcMain }) => {
+      const all = (ipcMain as unknown as { _invokeHandlers: Map<string, (...a: unknown[]) => unknown> })._invokeHandlers
+      const list = all.get('files:list')!
+      const waiting: (() => void)[] = []
+      let held = true
+      all.set('files:list', async (...a) => {
+        const files = (await list(...a)) as string[]
+        if (files.includes('words.txt')) held = false
+        if (held) await new Promise<void>((go) => waiting.push(go))
+        for (const go of waiting.splice(0)) go()
+        return files
+      })
+      ;(globalThis as { waits?: () => number }).waits = () => waiting.length
+    })
+    writeFileSync(join(dir, 'new.html'), sceneHtml('#ff00ff'))
+    await expect.poll(() => app.evaluate(() => (globalThis as { waits?: () => number }).waits!())).toBeGreaterThan(0)
+    writeFileSync(join(dir, 'words.txt'), 'something else')
+    await expect(tile(page, 'words.txt')).toBeVisible()
+    await expect(rows).toHaveCount(1)
+    await expect(rows).toContainText('new.html')
+  })
+})
+
+test('a page that could not be read when it was saved is looked at again with the next save', async () => {
+  const dir = project(2)
+  await withApp(dir, async (page) => {
+    await page.evaluate(() => {
+      const w = window as any
+      const fetch = w.fetch
+      w.fetch = (url: string, init?: RequestInit) => (String(url).endsWith('new.html') && !w.readable ? Promise.resolve(new Response('Cannot read', { status: 500 })) : fetch(url, init))
+    })
+    writeFileSync(join(dir, 'new.html'), sceneHtml('#ff00ff'))
+    await expect(tile(page, 'new.html')).toBeVisible()
+    await page.evaluate(() => ((window as any).readable = true))
+    writeFileSync(join(dir, 'words.txt'), 'something else')
+    await expect(page.locator('#spare-list li')).toContainText('new.html')
+  })
+})
+
 test('while an Export runs no Scene moves', async () => {
   const dir = project(2)
   await withApp(dir, async (page, app) => {

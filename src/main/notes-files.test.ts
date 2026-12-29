@@ -1,3 +1,4 @@
+import { execFileSync } from 'node:child_process'
 import { existsSync, mkdtempSync, readdirSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -18,6 +19,17 @@ describe('Notes files', () => {
     expect(readdirSync(dir).concat(readdirSync(join(dir, 'notes')))).toEqual(['notes', 'notes.json', 'note-3.png'])
     await writeNoteImage(dir, 3, null)
     expect(existsSync(join(dir, 'notes/note-3.png'))).toBe(false)
+  })
+
+  // A Mac's locked file refuses the delete as Windows does while a scanner or the user's AI reads the picture.
+  it.runIf(process.platform === 'darwin')('waits for a picture that is locked for a moment before it deletes it', async () => {
+    const dir = project()
+    await writeNoteImage(dir, 1, PNG)
+    const file = join(dir, 'notes/note-1.png')
+    execFileSync('chflags', ['uchg', file])
+    setTimeout(() => execFileSync('chflags', ['nouchg', file]), 300)
+    await writeNoteImage(dir, 1, null)
+    expect(existsSync(file)).toBe(false)
   })
 
   it('two writes at once never mix: the file is one of them, whole', async () => {

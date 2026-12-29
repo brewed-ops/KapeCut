@@ -290,7 +290,8 @@ export type Bridge = {
     /** range: the Project time the video shows, when that is not the whole film. */
     begin(defaultName: string, audio: ExportSound[], range?: Range): Promise<string | null>
     write(data: Uint8Array, position: number): Promise<void>
-    finish(): Promise<void>
+    /** Resolves to the file it wrote: beside the one the user picked, under a free name, when that one is locked. */
+    finish(): Promise<string>
     abort(): Promise<void>
     /** Opens the folder of the last exported file with the file picked. false: that file is gone. */
     show(): Promise<boolean>

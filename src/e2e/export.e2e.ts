@@ -164,6 +164,36 @@ test('after an Export the header names the file and its button opens the folder 
   }
 })
 
+// A folder of that name refuses the film on every OS, as a file does on Windows while another app has it open (place-export.test.ts).
+test('a file that cannot be replaced costs nobody the film: it is beside it, and the header, its button and one sentence say so', async () => {
+  const dir = project(0.2)
+  const folder = mkdtempSync(join(tmpdir(), 'kapecut-out-'))
+  const [out, beside] = ['film.mp4', 'film-2.mp4'].map((f) => join(folder, f))
+  mkdirSync(join(out, 'in use'), { recursive: true })
+  const { app, page } = await launch({ project: dir, onLaunch: answerSave(out) })
+  try {
+    await app.evaluate(({ shell }) => {
+      const g = globalThis as { shown?: string[] }
+      g.shown = []
+      shell.showItemInFolder = (path) => void g.shown!.push(path)
+    })
+    await page.locator('#export').click()
+    await expect(page.locator('#export-status')).toHaveText('Exported film-2.mp4', { timeout: 60_000 })
+    await expect(page.locator('#export-status')).toHaveAttribute('title', beside)
+    await expect(page.locator('#export-show')).toHaveAccessibleDescription(beside)
+    await expect(page.locator('#files-status')).toHaveText('film.mp4 is locked or open in another app, so your new film is beside it as film-2.mp4')
+    await expect(page.locator('#files-status')).toBeInViewport()
+    if (process.env.KAPECUT_WALK) await page.screenshot({ path: join(process.env.KAPECUT_WALK, 'export-beside.png') })
+    await page.locator('#export-show').click()
+    await expect.poll(() => app.evaluate(() => (globalThis as { shown?: string[] }).shown)).toEqual([beside])
+    expect(readdirSync(folder).sort()).toEqual(['film-2.mp4', 'film.mp4'])
+    expect(probe(beside).streams[0].nb_read_frames).toBe('6')
+  } finally {
+    await app.close()
+    for (const d of [dir, folder]) rmSync(d, { recursive: true, force: true, maxRetries: 10 })
+  }
+})
+
 test('Export resolution: all four listed, 1080p by default; 720p draws the Scene at 720x1280', async () => {
   const dir = project(1)
   const out = join(dir, 'out.mp4')
@@ -249,6 +279,86 @@ for (const [where, w, h, drawer] of [['Design size', 1080, 1920, 'scene'], ['ano
     expect(scratchLeft(dirname(out))).toEqual([])
   })
 }
+
+// What a native question said, and its answer: it cannot be clicked. held: it stays open until answered() is called.
+const answerAsk = (app: ElectronApplication, response: number, held = false) =>
+  app.evaluate(({ dialog }, [response, held]) => {
+    const g = globalThis as { asked?: { message: string }[]; answer?: () => void }
+    g.asked = []
+    dialog.showMessageBox = (async (_win: unknown, q: NonNullable<typeof g.asked>[number]) => (g.asked!.push(q), held && (await new Promise<void>((r) => (g.answer = r))), { response, checkboxChecked: false })) as unknown as typeof dialog.showMessageBox
+  }, [response, held] as const)
+const answered = (app: ElectronApplication) => app.evaluate(() => (globalThis as { answer?: () => void }).answer!())
+const asked = (app: ElectronApplication) => app.evaluate(() => (globalThis as { asked?: { message: string }[] }).asked!.map((q) => q.message))
+const reloads = (app: ElectronApplication) =>
+  app.evaluate(({ Menu }) => Menu.getApplicationMenu()!.items.find((i) => i.label === 'View')!.submenu!.items.filter((i) => /reload/i.test(i.role ?? '')).map((i) => i.enabled))
+/** An Export that stands still at a third. */
+async function heldExport(film = scenes([3])) {
+  writeFileSync(join(film, 's0.html'), heldScene())
+  const out = join(mkdtempSync(join(tmpdir(), 'kapecut-out-')), 'out.mp4')
+  writeFileSync(out, 'the user already had this file')
+  const { app, page } = await launch({ project: film, onLaunch: answerSave(out) })
+  const frame = page.locator('iframe[data-export="s0.html"]')
+  const begin = async () => {
+    await page.locator('#export').click()
+    await expect.poll(() => frame.evaluate((f: HTMLIFrameElement) => (f.contentWindow as any).held), { timeout: 15_000 }).toBe(true)
+  }
+  return { app, page, out, begin, go: () => frame.evaluate((f: HTMLIFrameElement) => (f.contentWindow as any).openGate()) }
+}
+const leaves = (app: ElectronApplication, how: 'close' | 'quit') => app.evaluate(({ app, BrowserWindow }, how) => void (how === 'quit' ? setTimeout(() => app.quit()) : BrowserWindow.getAllWindows()[0].close()), how)
+
+test('closing or quitting while an Export runs asks once, and Keep working leaves it to finish; Reload is off until then', async () => {
+  const { app, page, out, begin, go } = await heldExport()
+  try {
+    expect(await reloads(app)).toEqual([true, true])
+    await begin()
+    expect(await reloads(app)).toEqual([false, false])
+    await answerAsk(app, 1, true)
+    await leaves(app, 'close')
+    await leaves(app, 'close') // pressed twice: still one question
+    await leaves(app, 'quit')
+    await app.evaluate(() => new Promise((r) => setTimeout(r, 50))) // the quit is behind a timer
+    await expect.poll(() => asked(app)).toEqual(['The Export is not done yet. Stop it and close KapeCut?'])
+    await answered(app)
+    await leaves(app, 'quit')
+    await expect.poll(async () => (await asked(app)).length).toBe(2)
+    await go()
+    await expect(page.locator('#export-status')).toHaveText('Exported out.mp4', { timeout: 60_000 })
+    expect(probe(out).streams[0].nb_read_frames).toBe('90')
+    expect(await reloads(app)).toEqual([true, true])
+    // Nothing to lose: no question.
+    const closed = app.waitForEvent('close')
+    await leaves(app, 'quit').catch(() => {})
+    await closed
+  } finally {
+    await app.close().catch(() => {})
+  }
+})
+
+for (const how of ['close', 'quit'] as const)
+  test(`Stop and close ends the Export and KapeCut (${how}): no half file, and the one the user had is as it was`, async () => {
+    const { app, out, begin } = await heldExport()
+    await begin()
+    await answerAsk(app, 0)
+    const closed = app.waitForEvent('close')
+    await leaves(app, how).catch(() => {})
+    await closed
+    expect(readFileSync(out, 'utf8')).toBe('the user already had this file')
+    expect(scratchLeft(dirname(out))).toEqual([])
+  })
+
+test('when the computer shuts down nobody is asked', async () => {
+  const { app, out, begin } = await heldExport()
+  await begin()
+  await answerAsk(app, 1) // asked, it would stay open
+  const closed = app.waitForEvent('close')
+  await app.evaluate(({ app, powerMonitor, BrowserWindow }) => {
+    if (process.platform === 'win32') BrowserWindow.getAllWindows()[0].emit('session-end', {})
+    else powerMonitor.emit('shutdown', {})
+    setTimeout(() => app.quit())
+  }).catch(() => {})
+  await closed
+  expect(scratchLeft(dirname(out))).toEqual([])
+})
 
 test('missing ffmpeg gives a clear message', async () => {
   const dir = project(1)

@@ -93,14 +93,16 @@ export function wireReplay(o: Wiring) {
     const calm = matchMedia('(prefers-reduced-motion: reduce)').matches
     // The rows of the Audio files that are heard; a file that failed or starts after the end has none
     // A clip's voice is one row however often it is cut: it comes in with its first piece.
-    const heard = o.lanes().filter((lane, i, all) => all.findIndex((l) => l.entry === lane.entry) === i).flatMap((lane) => {
+    const all = o.lanes()
+    const heard = all.filter((lane, i) => all.findIndex((l) => l.entry === lane.entry) === i).flatMap((lane) => {
       const row = lane.entry!
       const { file, start, buffer } = lane
       const { from, len } = playSound(lane, buffer?.duration ?? 0)
       if (!buffer || !len || start >= film.duration) return []
       const at = (t: number) => Math.round(t * buffer.sampleRate)
       const channels = Array.from({ length: buffer.numberOfChannels }, (_, c) => buffer.getChannelData(c).subarray(at(from), at(from + len)))
-      return [{ row, sound: { name: file, start, end: start + len, peaks: peaks(channels, Math.ceil(len * PEAKS_PER_SECOND)) } }]
+      const pieces = all.filter((l) => l.entry === row).map((l) => ({ start: l.start, end: l.start + playSound(l, buffer.duration).len }))
+      return [{ row, pieces, sound: { name: file, start, end: start + len, peaks: peaks(channels, Math.ceil(len * PEAKS_PER_SECOND)) } }]
     })
     const plan: Plan = planReplay({ ...film, size: o.size, sounds: heard.map((h) => h.sound) }, calm)
 
@@ -122,6 +124,7 @@ export function wireReplay(o: Wiring) {
     let painted: (ClipShow | null | undefined)[] = []
     let dots: { el: HTMLElement; time: number; on?: boolean }[] = []
     let sounds: HTMLElement[] = []
+    let blocks: { el: HTMLElement; start: number; end: number }[] = [] // of those rows: a clip's voice has one for each of its pieces
     let soundTo = -1
     const collect = () => {
       const rows = new Map([...$('part-lanes').children].map((row) => [(row as HTMLElement).dataset.lane, [...row.children] as HTMLElement[]]))
@@ -134,6 +137,7 @@ export function wireReplay(o: Wiring) {
       painted = []
       dots = ([...$('moves').children] as HTMLElement[]).map((el) => ({ el, time: (parseFloat(el.style.left) / track.clientWidth) * film.duration }))
       sounds = heard.map(({ row }) => $('lanes').children[row] as HTMLElement)
+      blocks = heard.flatMap(({ pieces }, i) => [...(sounds[i]?.querySelectorAll<HTMLElement>('.lane') ?? [])].flatMap((el, n) => (pieces[n] ? [{ el, ...pieces[n] }] : [])))
       soundTo = -1
       geo = null
     }
@@ -198,10 +202,7 @@ export function wireReplay(o: Wiring) {
         const on = step !== 'empty' && step !== 'press' && d.time <= to + 1e-6
         if (d.on !== on) d.el.style.visibility = (d.on = on) ? '' : 'hidden'
       }
-      for (const [i, row] of sounds.entries()) {
-        const el = row?.querySelector<HTMLElement>('.lane')
-        if (!el) continue
-        const { start, end } = plan.film.sounds[i]
+      for (const { el, start, end } of blocks) {
         el.style.visibility = to > start ? '' : 'hidden'
         // Fades in whole with reduced motion; else its wave is drawn out as the playhead goes
         if (calm) el.style.opacity = to >= film.duration ? '' : String(clamp((to - start) / (0.04 * film.duration)))
@@ -565,7 +566,7 @@ export function wireReplay(o: Wiring) {
         logBox.replaceChildren()
         for (const el of aside) el.inert = false
         for (const el of main.querySelectorAll('.replay-waits')) el.classList.remove('replay-waits')
-        for (const el of [...clips, ...dots.map((d) => d.el), ...sounds.map((row) => row?.querySelector<HTMLElement>('.lane'))]) for (const p of ['visibility', 'clip-path', 'transform', 'opacity', '--lit']) el?.style.removeProperty(p)
+        for (const el of [...clips, ...dots.map((d) => d.el), ...blocks.map((b) => b.el)]) for (const p of ['visibility', 'clip-path', 'transform', 'opacity', '--lit']) el?.style.removeProperty(p)
         playhead.style.clipPath = ''
         $('agent-status').removeAttribute('data-replay')
         $('code-file').textContent = before.file

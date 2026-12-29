@@ -200,6 +200,8 @@ export function handleAgent(o: { project: () => string | null; data: string; rea
   }
   return {
     busy: () => !!now,
+    /** The name of the Agent at work, as the user knows it. */
+    working: () => now && CALLED[now.agent],
     /** Aborted once the user stops the run at work. */
     stopping: () => now?.signal,
     ready,

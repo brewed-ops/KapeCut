@@ -54,7 +54,7 @@ export async function stillOf(file: string, side = 96) {
  * `dir`, the Project folder, shows under the title. spare: which of these files are Scene pages that are not in the film: the
  * Scenes grid lists those too. changed: the file just saved. It hears of every new list.
  */
-export function wireFiles(opts: { dir: string; scenes: () => string[]; audio: () => string[]; place: (file: string) => void; spare?: { find(files: string[], changed?: string): Promise<string[]>; show(files: string[]): void } }) {
+export function wireFiles(opts: { dir: string; scenes: () => string[]; audio: () => string[]; place: (file: string) => void; spare?: { find(files: string[]): Promise<string[]>; show(files: string[]): void } }) {
   const [panel, list, status, empty, path] = ['files', 'file-list', 'files-status', 'files-empty', 'files-path'].map($)
   panel.hidden = false
   path.textContent = path.title = opts.dir
@@ -111,7 +111,7 @@ export function wireFiles(opts: { dir: string; scenes: () => string[]; audio: ()
     if (me !== refreshes) return
     const inFolder = read ?? []
     if (inFolder.length > MAX_LISTED) say(`The Project folder holds more files than the Library lists (${MAX_LISTED})`)
-    const spare = (await opts.spare?.find(inFolder.slice(0, MAX_LISTED), changed)) ?? []
+    const spare = (await opts.spare?.find(inFolder.slice(0, MAX_LISTED))) ?? []
     if (me !== refreshes) return
     if (read) opts.spare?.show(spare)
     const scenes = new Set(opts.scenes())

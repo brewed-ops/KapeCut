@@ -711,6 +711,7 @@ async function openProject(dir: string, opened: Project & { name: string }, path
   select.watch(() => (around.again(), lookPast()))
   // A Note finds its Frame by Scene + Scene time, so it stays put when Claude re-orders the Scenes; a span by its start.
   const notes = wireNotes({
+    dir,
     size: project.size,
     fps: project.fps,
     here: (t = tr.time) => {
@@ -858,11 +859,14 @@ async function openProject(dir: string, opened: Project & { name: string }, path
   // The Scene pages in the folder that no Strip shows. Every Scene has a renderAt (ADR 0001), a page without one is some other file.
   // The Style's own examples are not the film's. Each page is read once, and again when it was saved.
   const isScene = new Map<string, Promise<boolean>>()
-  const findSpare = async (listed: string[], changed?: string) => {
-    if (changed) isScene.delete(changed)
+  const findSpare = async (listed: string[]) => {
     const found = listed.filter((f) => /\.html?$/i.test(f) && !f.startsWith('style/') && !pages().includes(f))
-    const read = (f: string) => fetch(projectUrl(f), { cache: 'no-store' }).then(async (r) => r.ok && /\brenderAt\b/.test(await r.text()), () => false)
-    for (const f of found) if (!isScene.has(f)) isScene.set(f, read(f))
+    const read = (f: string) => {
+      const is: Promise<boolean> = fetch(projectUrl(f), { cache: 'no-store' }).then((r) => (r.ok ? r.text() : Promise.reject(new Error(r.statusText)))).then((page) => /\brenderAt\b/.test(page))
+        .catch(() => (isScene.get(f) === is && isScene.delete(f), false)) // not known: asked again next time
+      isScene.set(f, is)
+    }
+    for (const f of found) if (!isScene.has(f)) read(f)
     const are = await Promise.all(found.map((f) => isScene.get(f)!))
     return found.filter((f, i) => are[i] && !pages().includes(f))
   }
@@ -997,6 +1001,7 @@ async function openProject(dir: string, opened: Project & { name: string }, path
   if (sessionStorage.getItem(FIRST_SCENE) === dir && document.activeElement === document.body) $('stage-well').focus()
   sessionStorage.removeItem(FIRST_SCENE)
   let queue = Promise.all([readEditsFile(), readWordsFile()]).then(() => reload(sync(), first ? carried.nothing() : undefined))
+  void queue.then(notes.resume, () => {}) // a queue that failed says so itself
   // One reload at a time; saves landing meanwhile collapse into one pass over every file saved.
   const saved = new Set<string>()
   let byOthers = false // some of them were not KapeCut's own
@@ -1064,6 +1069,7 @@ async function openProject(dir: string, opened: Project & { name: string }, path
     if (file === 'notes.json') return void notes.reload().then((done) => live.saved(file, done))
     if (/^notes(\.json\.|\/note-\d+\.png)/.test(file)) return // the Notes' pictures, and temp files of a notes.json write
     if (PROJECT_TMP.test(file)) return // the Agent's too: what it renames them to is what counts
+    isScene.delete(file) // here, as a newer save may overtake this refresh before it looks for Scenes
     void files.refresh(file) // a file added, changed or deleted
     // A deleted Scene's page leaving: its own project.json reload drops it, so reloading it now would flash its error.
     // An Export's MP4 (own too) still reloads, as a Scene may draw it.
@@ -1224,6 +1230,7 @@ const exportProgress = $('export-progress')
 // Done is the one status in amber, whichever code wrote the text before or after it.
 const EXPORTED = 'Exported '
 const GONE = 'That file is gone. Export it again'
+let besideSaid = '' // why the last film is not in the file the user picked, as the Library's line has it
 const exportShow = $('export-show') as HTMLButtonElement
 exportShow.textContent = document.documentElement.dataset.platform === 'darwin' ? 'Show in Finder' : 'Show in folder'
 new MutationObserver(() => {
@@ -1387,10 +1394,13 @@ async function exportProject(project: Omit<Project, 'audio'> & { name: string; a
     encoding = null
     ctl.signal.throwIfAborted()
     exportStatus.textContent = 'Finishing MP4'
-    await kapecut.export.finish()
-    exportStatus.textContent = EXPORTED + path.replace(/^.*[\\/]/, '')
-    exportStatus.title = path
-    exportShow.setAttribute('aria-description', path)
+    const [picked, at] = [path, await kapecut.export.finish()]
+    const nameOf = (file: string) => file.replace(/^.*[\\/]/, '')
+    const why = at === picked ? '' : `${nameOf(picked)} is locked or open in another app, so your new film is beside it as ${nameOf(at)}`
+    exportStatus.textContent = EXPORTED + nameOf(at)
+    exportStatus.title = at
+    if (why || $('files-status').textContent === besideSaid) $('files-status').textContent = besideSaid = why
+    exportShow.setAttribute('aria-description', at)
   } catch (e) {
     await kapecut.export.abort().catch(() => {}) // the status below matters more than a leftover temp file
     exportStatus.textContent = ctl.signal.aborted ? 'Export cancelled' : `Export failed: ${errorText(e)}`
