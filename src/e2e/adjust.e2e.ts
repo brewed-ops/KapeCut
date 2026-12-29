@@ -83,7 +83,7 @@ test('T held over an end says it rolls; the drag moves the cut, one gets longer 
     await expect.poll(() => read(dir)).toEqual(START)
 
     // By the start of the later one too, up to where that has no more to show.
-    await expect.poll(async () => (await boxOf(strip(page, 1))).width).toBeCloseTo((await boxOf(strip(page, 0))).width, 0)
+    await expect.poll(async () => (await boxOf(strip(page, 1))).width).toBeCloseTo(b.width, 0) // drawn as it was: the three are as long
     await hold(page, 't', 1, 'start', -0.8)
     await expect(strip(page, 1)).toHaveClass(/stop/)
     await expect(readout(page)).toHaveText('0.50s | 1.50s  -0.50s')
