@@ -48,7 +48,7 @@ it('the fix prompt points at the instructions, then fix-notes.md, the Session fi
   expect(fixPrompt({ ...at, open: [1, 3, 4] })).toBe(`I'm using KapeCut. Read the KapeCut instructions at \`C:\\Program Files\\KapeCut\\resources\\app\\skills\\kapecut\\SKILL.md\` first, over any older copy you have installed, then follow fix-notes.md next to it.
 Project folder (open in KapeCut now): D:\\Videos\\Lumen
 Before any work, read C:\\Users\\me\\AppData\\Roaming\\kapecut\\session.json and confirm its "project" is this folder. If it is not, stop, tell me KapeCut has a different Project open and ask me which folder to work in.
-Fix these open Notes in notes.json: 1, 3, 4. Check each with a still, then mark them done with mark-done.mjs.`)
+Fix these open Notes in notes.json: 1, 3, 4. What I set by hand in KapeCut stays as it is, in project.json and edits.json. Change one of those only where I ask for that. Check each with a still, then mark them done with mark-done.mjs.`)
 })
 
 it('a folder name cannot add lines of its own to the fix prompt', () => {
@@ -109,7 +109,7 @@ it('the restyle prompt names the Style and the Scenes, and says everything that 
 Project folder (open in KapeCut now): D:\\Videos\\Lumen
 Before any work, read C:\\Users\\me\\AppData\\Roaming\\kapecut\\session.json and confirm its "project" is this folder. If it is not, stop, tell me KapeCut has a different Project open and ask me which folder to work in.
 This Project has a new Style, "Paper Cutout", in \`style/style.md\`. Redraw these Scenes in it: hook.html, scenes/cta.html. They were drawn in another look, so one that loads a file of the old Style may not draw until you have redone it.
-Only the look and the way things move change. Keep every word, the order of the Scenes, the length of each one (window.TOTAL), when each thing comes in and goes, the Parts (window.PARTS) and window.EVENTS, and my own pictures and videos. Leave project.json, notes.json, the notes folder, the sound files and the style folder as they are.
+Only the look and the way things move change. Keep every word, the order of the Scenes, the length of each one (window.TOTAL), when each thing comes in and goes, the Parts (window.PARTS) and window.EVENTS, and my own pictures and videos. What I set by hand in KapeCut stays as it is, in project.json and edits.json. Change one of those only where I ask for that. Leave project.json, edits.json, notes.json, the notes folder, the sound files and the style folder as they are.
 End with the final check, and tell me what you could not keep.`)
   expect(restylePrompt({ ...at, scenes: ['a.html'], style: { name: null } })).toContain('This Project has a new Style, in `style/style.md`.')
 })

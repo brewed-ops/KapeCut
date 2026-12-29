@@ -29,6 +29,7 @@ import { wireMenus } from './menus/menus-ui'
 import { inTurn } from './menus/turn'
 import { wireUndo } from './menus/undo-ui'
 import { wireScenes } from './scenes/scenes-ui'
+import { wireHandLost } from './timeline/hand-lost-ui'
 import { wirePartEdits } from './timeline/part-edits'
 import { wireSelect } from './timeline/select-ui'
 import { wireTimeline } from './timeline/timeline-ui'
@@ -677,7 +678,9 @@ async function openProject(dir: string, opened: Project & { name: string }, path
     trashed: () => void files.refresh(),
   })
 
-  wireUndo({ paused: () => viewerPaused, inTurn: scenes.inTurn, changed: () => (void queueSave('edits.json'), queueSave('project.json')), say: files.say })
+  const reread = () => (void queueSave('edits.json'), queueSave('project.json'))
+  wireUndo({ paused: () => viewerPaused, inTurn: scenes.inTurn, changed: reread, say: files.say })
+  wireHandLost({ inTurn: scenes.inTurn, changed: reread, say: files.say })
 
   let queue = readEditsFile().then(() => reload(sync()))
   // One reload at a time; saves landing meanwhile collapse into one pass over every file saved.

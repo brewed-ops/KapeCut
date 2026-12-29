@@ -74,6 +74,19 @@ Then, with no `project.json` in the folder, go on with the steps below, or with 
 
 KapeCut names the key it refuses when the file is invalid, and shows it in place of the video.
 
+## What is the user's
+
+What the user set by hand in KapeCut is theirs, and it wins over yours. Keep it through every job: Notes, a Restyle, new Scenes, a tidy-up. **The one reason to change it is that the user asks for that change**, in words or in a Note ("make that shorter"). Then change it, really, and only what they asked for.
+
+| Where | The user's | When they ask you to change it |
+|---|---|---|
+| `scenes` in `project.json` | every object, and the order ([Strips](#strips)) | change that object |
+| `audio` | cuts, fades, and any place or volume you did not write yourself ([Sounds](#sounds)) | change that field |
+| `markers`, `platforms`, `soundFollows` | all of it | change that key |
+| `edits.json` | all of it ([Hand edits](#hand-edits)) | run `change-hand-edit.mjs`, never write the file |
+
+Read `project.json` again right before each change to it and change that text, never write back a version you read earlier: the user may have edited it since. When a save of yours changes a hand edit, KapeCut tells the user and offers to put it back, so say at hand-over which ones you changed and that it was their request.
+
 ## Strips
 
 Each entry of `scenes` is a Strip: one place of a Scene in the film. A plain file name plays the whole Scene. An object plays a part of it, at its own speed; the Scene's code stays as it is, and one Scene may have several:
@@ -196,10 +209,19 @@ A Scene from before `kcParts` writes `window.PARTS` itself, a list of `{ lane, l
 
 ### Hand edits
 
-`edits.json` in the Project holds what the user changed by hand, by Scene and Part `id`. Only KapeCut writes it: never create, change or delete it. Its values win over yours, in KapeCut, in the Export and in your stills.
+`edits.json` in the Project holds what the user changed by hand, by Scene and Part `id`. KapeCut writes it: never create, write or delete it yourself. Its values win over yours, in KapeCut, in the Export and in your stills.
 
 - Read it before you change a Scene. Work with the values the user sees, not the ones in your list.
-- When you are asked to change a value that is in it, change yours and tell the user that their own change still covers it.
+- When the user asks for a change of a value that is in it, a change in the Scene shows nothing. Change that one value there, with this skill's script (Node 18 or later):
+
+  ```sh
+  node <this skill folder>/change-hand-edit.mjs <project folder> scene-1.html headline to 1.8
+  node <this skill folder>/change-hand-edit.mjs <project folder> scene-1.html headline color --take-out
+  ```
+
+  One value for each run. The first sets it, the second takes it out, so that the Scene's own value shows again: do that when the user wants yours back. It prints what the value was; any other answer means nothing was written, and says why. Quote words and colours for the shell (`'#f0a726'`). The user can undo it in KapeCut.
+- A value that is not in `edits.json` is yours: change it in the Scene. "Make it shorter" with only `from` set by hand is a change of `to` in the Scene.
+- Never take an edit out because it is in your way, or because your drawing would look better without it: tell the user.
 - When you take a Part out or give it another `id`, its edits do nothing any more. The final check lists them: tell the user.
 
 ## Activity log
@@ -317,13 +339,13 @@ The user changed the Style of a film that has its Scenes. You redraw every Scene
 
 3. **Redraw each Scene** from the closest example, as step 3 of [Style](#style) says, in the same file. Put in the words from your list, letter for letter, with nothing added, left out or shortened, and none of the example's. A line may break elsewhere. Keep `TOTAL` and `EVENTS` as they were, and give each thing the time it had: the guide decides how it comes in, your list when. Where the guide's pace does not fit the film's times, the film's times win. The user's pictures and videos stay in, at the same moments.
 
-4. **Parts.** Keep every Part with its `id`, `lane`, `label`, `from` and `to`; its `box`, `ease` and `color` follow the new drawing, and so does the `label` of a `light` Part ("paper" is no name for a dark wall). A Part the new look has no use for (a shape, a camera push) goes, and a thing the new look adds gets one. A Scene without Parts gets its list now.
+4. **Parts.** What the user set by hand stays: read `edits.json`, whose values lie over the new look too, and take none out ([What is the user's](#what-is-the-users)). Keep every Part with its `id`, `lane`, `label`, `from` and `to`; its `box`, `ease` and `color` follow the new drawing, and so does the `label` of a `light` Part ("paper" is no name for a dark wall). A Part the new look has no use for (a shape, a camera push) goes, and a thing the new look adds gets one. A Scene without Parts gets its list now.
 
 5. **Leave the rest.** `project.json`, `edits.json`, `notes.json`, `notes/`, the sound files and `style/` stay byte for byte: `diff -r <temp dir>/original <project folder>` names only the Scenes, and shared scripts only they load (Windows: `fc /b`).
 
 6. **Check.** Compare every Scene with your list: words, `TOTAL`, times, Parts, `EVENTS`. Then the still check with the Style's step 5, at the times things come in, and the final check. Done when all of it matches and every Scene passes.
 
-7. **Hand over.** Tell the user what the new look changed in each Scene, anything you could not keep and why, and which open Notes now point at something that moved or is gone.
+7. **Hand over.** Tell the user what the new look changed in each Scene, which of their hand edits lie over it (a colour they set may not suit the new look, and is theirs to change), anything you could not keep and why, and which open Notes now point at something that moved or is gone.
 
 ## Talking-head styles
 
