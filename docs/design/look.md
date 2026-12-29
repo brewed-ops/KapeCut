@@ -51,6 +51,19 @@ that works on it.
 - Dark sets them and Glass uses the same. Coffee and Light set their own, deeper, so they show on a pale ground. System
   follows Dark or Light. `src/renderer/styles/crew-colours.test.ts` holds both ratios.
 
+## The Crew at work
+
+What a cursor does (#118) is in its tag, beside its name, in the same type: at most a few words, never a second box.
+
+- Everything a cursor carries moves by springs, never on a fixed-length curve: it lags the hand, leans and stretches with
+  speed, and settles once. Long clips lean less, heavy ones slow the hand.
+- What is carried is lifted by a shadow (`--lift`), not by a colour. It stays as readable as it was.
+- The tag stays clear of the clip in hand and inside the Timeline, and turns to the left where it would run out of it.
+- A colour that changes soaks in without a swing, as one that shot past would flash.
+- Reduce motion: nothing travels. The change is there, and the cursor stands beside it with its words.
+- A Replay build names what is being placed, and that it is a replay, in the Stage's title row: nothing is written over the
+  picture, whose first line is often a big title.
+
 ## Selection
 
 What is picked on the Timeline (#94) has a 2 px `--accent` line with a dark one (`--on-crew`) inside it, so it shows on every Lane

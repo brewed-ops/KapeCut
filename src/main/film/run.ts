@@ -217,4 +217,4 @@ async function takeHand(project: string, edited: () => void): Promise<string> {
 }
 
 /** What an event of the AI's program is for the page: only the first begins a Run, and only the last ends it. */
-export const inner = (e: AgentEvent) => e.kind === 'says' || e.kind === 'does'
+export const inner = (e: AgentEvent) => e.kind === 'says' || e.kind === 'does' || e.kind === 'begins'

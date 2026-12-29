@@ -71,9 +71,13 @@ export function wireReplay(o: Wiring) {
   const { tr } = o
   const [main, stage, button, state, track, scroll, playhead] = ['main', 'stage', 'replay', 'replay-state', 'tl-track', 'tl-scroll', 'playhead'].map($)
   const layer = Object.assign(document.createElement('div'), { id: 'replay-stage', hidden: true })
-  layer.innerHTML = `<canvas class="film" aria-hidden="true" hidden></canvas><div class="chips" aria-hidden="true"></div><div class="cover"><span class="eyebrow">Empty Stage</span><p class="wait" role="status"></p><p class="done" aria-hidden="true"></p><button class="key" aria-label="Return: replay the build">return \u21b5</button><p class="offer">to replay the build</p></div><span class="badge">${WORDS.build}</span>`
+  layer.innerHTML = `<canvas class="film" aria-hidden="true" hidden></canvas><div class="cover"><span class="eyebrow">Empty Stage</span><p class="wait" role="status"></p><p class="done" aria-hidden="true"></p><button class="key" aria-label="Return: replay the build">return \u21b5</button><p class="offer">to replay the build</p></div>`
   stage.append(layer)
-  const [cover, key, badge, wait, done, offer] = ['.cover', '.key', '.badge', '.wait', '.done', '.offer'].map((s) => layer.querySelector<HTMLElement>(s)!)
+  // Which piece is being placed, and that this is a replay: in the Stage's title row, never over the picture
+  const now = Object.assign(document.createElement('div'), { id: 'replay-now' })
+  now.innerHTML = '<div class="chips" aria-hidden="true"></div><span class="badge">Replay<span>, crew building</span></span>'
+  $('note-tools').parentElement!.append(now)
+  const [cover, key, wait, done, offer] = ['.cover', '.key', '.wait', '.done', '.offer'].map((s) => layer.querySelector<HTMLElement>(s)!)
   const codeBox = Object.assign(document.createElement('div'), { className: 'replay-code', ariaHidden: 'true', hidden: true })
   const logBox = Object.assign(document.createElement('ol'), { className: 'replay-log', ariaHidden: 'true', hidden: true })
   $('code').append(codeBox)
@@ -111,7 +115,7 @@ export function wireReplay(o: Wiring) {
     let step: Step = 'empty'
     let show = replayAt(plan, 0)
     let pictures: Pictures | null = null // null until they are made: no key before that
-    const scenery = wireStage(layer, plan, o.size)
+    const scenery = wireStage(layer, now.querySelector<HTMLElement>('.chips')!, plan, o.size)
 
     /* The Timeline: its own clips, shown as far as they are built */
     let clips: HTMLElement[] = []
@@ -430,7 +434,6 @@ export function wireReplay(o: Wiring) {
       const next = (posed = step)
       main.dataset.replay = next
       state.replaceChildren(Object.assign(document.createElement('span'), { textContent: WORDS[next] }))
-      badge.hidden = next === 'empty' || next === 'play'
       key.classList.toggle('down', next !== 'empty')
       for (const el of aside) el.inert = next !== 'play'
       if (next !== 'play') return

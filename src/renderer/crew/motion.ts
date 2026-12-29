@@ -3,6 +3,8 @@
  * state out, the clock from outside; nothing here knows a window. crew-ui.ts feeds it and draw.ts draws it.
  * The numbers are the approved feel of the prototype: change one only beside a frame by frame look at the old motion.
  */
+import { copyLoad, createLoad, moveLoad, type Load, type LoadGoal } from './load'
+
 export const MEMBERS = ['scenes', 'layout', 'type', 'camera', 'light', 'sound', 'code', 'review'] as const
 export type Member = (typeof MEMBERS)[number]
 
@@ -22,6 +24,10 @@ export type Goal = Point & {
    * its end along in strokes. null: nothing to hold, so it floats loose just ahead. Left out: it goes to x and y.
    */
   clip?: string | null
+  /** Its name tag stands over the arrow, clear of the names in the row it works on (#118). */
+  above?: boolean
+  /** Its name tag stays left of this, in window px: what is beyond is read by the user. Left out: the window's own edge. */
+  edge?: number
 }
 /** live: calm, as the Agent works. press and build: the two fast steps of a Replay build. */
 export type Pace = 'live' | 'press' | 'build'
@@ -38,6 +44,10 @@ export type World = {
   still: boolean
   /** How wide each member's name tag is. */
   tags: readonly number[]
+  /** How wide the tag of one that says what it does is (#118). */
+  wide?: Partial<Record<CursorId, number>>
+  /** What is carried or on its way to its place, by name (#118): load.ts. One that is no longer in here is gone. */
+  loads?: Readonly<Record<string, LoadGoal>>
 }
 
 type Body = Point & { vx: number; vy: number }
@@ -73,6 +83,9 @@ export type Cursor = Body & {
   /** The name tag's own weight. side: 1 hangs right of the arrow, -1 left. */
   tag: Body & { turn: number }
   side: number
+  /** How wide the tag is now, and 1 while it stands over the arrow. */
+  wide: number
+  above: number
   clip: string | null | undefined
   since: number
   /** Where it has just been, newest first. */
@@ -92,6 +105,7 @@ export type Crew = {
   dock: readonly Dot[]
   rings: readonly Ring[]
   sparks: readonly Spark[]
+  loads: Readonly<Record<string, Load>>
 }
 
 /** One fixed step: a whole number of them fits a Frame at 60, 120 and 240 Hz. */
@@ -100,6 +114,8 @@ const H = 1 / 240
 export const MARK = 0.42
 /** The name tag's height. */
 export const TAG_H = 18
+/** How far over the tip a tag stands that is above its arrow: clear of the Strip the tip is on. */
+const ABOVE = 15
 
 // Each member's character: stiffness, damping (under 1 overshoots a little), curve of its path, speed of its drift
 const BODY: Record<Member, readonly [number, number, number, number]> = {
@@ -138,20 +154,22 @@ export const createCrew = (): Crew => ({
   hop: 2.5,
   cursors: CURSORS.map((c, n) => ({
     ...c, ...body(), docked: true, homing: false, hold: 0, wait: stagger(n), age: 0, aim: body(), goal: body(), gain: 1, trip: 0,
-    turn: 0, turning: 0, stretch: 0, press: 0, pressing: 0, dot: 1, shown: 1, tag: { ...body(), turn: 0 }, side: 1, clip: undefined, since: 0, trail: [],
+    turn: 0, turning: 0, stretch: 0, press: 0, pressing: 0, dot: 1, shown: 1, tag: { ...body(), turn: 0 }, side: 1, wide: 0, above: 0, clip: undefined, since: 0, trail: [],
   })),
   dock: MEMBERS.map(() => ({ ...body(), size: 1, sizing: 0, warm: 0 })),
   rings: [],
   sparks: [],
+  loads: {},
 })
 
-type Draft = Omit<Crew, 'cursors' | 'dock' | 'rings' | 'sparks'> & { cursors: Cursor[]; dock: Dot[]; rings: Ring[]; sparks: Spark[] }
+type Draft = Omit<Crew, 'cursors' | 'dock' | 'rings' | 'sparks' | 'loads'> & { loads: Record<string, Load>; cursors: Cursor[]; dock: Dot[]; rings: Ring[]; sparks: Spark[] }
 const draft = (c: Crew): Draft => ({
   ...c,
   cursors: c.cursors.map((k) => ({ ...k, aim: { ...k.aim }, goal: { ...k.goal }, tag: { ...k.tag } })),
   dock: c.dock.map((d) => ({ ...d })),
   rings: c.rings.map((r) => ({ ...r })),
   sparks: c.sparks.map((s) => ({ ...s })),
+  loads: Object.fromEntries(Object.entries(c.loads).map(([name, k]) => [name, copyLoad(k)])),
 })
 
 /** The Crew some seconds later, in the world as it is now. */
@@ -159,6 +177,9 @@ export function step(crew: Crew, world: World, seconds: number): Crew {
   const s = draft(crew)
   s.still = world.still
   if (world.still) return hold(s, world, seconds)
+  const goals = world.loads ?? {}
+  for (const name in s.loads) if (!goals[name]) delete s.loads[name]
+  for (const name in goals) s.loads[name] ??= createLoad(goals[name])
   let left = s.rest + seconds
   // The hair keeps 1/60 s at four steps, whatever its last digit. A goal moves evenly from step to step, not once a Frame.
   for (; left > H - 1e-6; left -= H) tick(s, world, min(1, H / left))
@@ -227,7 +248,8 @@ const place = (p: Body, x: number, y: number) => Object.assign(p, { x, y, vx: 0,
 function tick(s: Draft, w: World, part: number) {
   s.time += H
   moveDock(s, w)
-  s.cursors.forEach((c, n) => moveCursor(s, w, c, n, part))
+  const backs = moveLoads(s, w)
+  s.cursors.forEach((c, n) => moveCursor(s, w, c, n, part, backs?.[c.id]))
   for (const m of [...s.rings, ...s.sparks]) m.t += H
   s.rings = s.rings.filter((r) => r.t < MARK)
   s.sparks = s.sparks.filter((b) => b.t < MARK)
@@ -238,6 +260,20 @@ function tick(s: Draft, w: World, part: number) {
     b.x += b.vx * H
     b.y += b.vy * H
   }
+}
+
+/** What is carried, each a step on. Returns how it pulls at the hands. */
+function moveLoads(s: Draft, w: World) {
+  if (!w.loads) return
+  const backs: Partial<Record<CursorId, Point>> = {}
+  for (const name in s.loads) {
+    const g = w.loads[name]
+    const c = g.by && s.cursors[IDS.indexOf(g.by)]
+    const lead = g.along !== undefined && s.loads[g.along] ? { load: s.loads[g.along], rest: w.loads[g.along].rest } : undefined
+    const back = moveLoad(s.loads[name], g, c && !c.docked ? c : null, lead, H)
+    if (g.by && g.way === 'hand') backs[g.by] = back
+  }
+  return backs
 }
 
 /** How much of a member is home, 0 to 1: of its cursors out on this trip, or due to go, the share that sits here. */
@@ -275,7 +311,7 @@ function moveDock(s: Draft, w: World) {
   })
 }
 
-function moveCursor(s: Draft, w: World, c: Cursor, n: number, part: number) {
+function moveCursor(s: Draft, w: World, c: Cursor, n: number, part: number, back?: Point) {
   const goal = w.goals[c.id]
   const dot = s.dock[c.member]
   const seat = w.seats[c.member]
@@ -361,6 +397,7 @@ function moveCursor(s: Draft, w: World, c: Cursor, n: number, part: number) {
     px += (x / q) * (1 - q / reach) * force
     py += (y / q) * (1 - q / reach) * force
   }
+  if (back) [px, py] = [back.x, back.y]
   if (!fly) {
     if (!c.lane) for (const o of s.cursors) if (o !== c && !o.docked && !o.lane) shy(o, 72, 5200)
     if (w.pointer) shy(w.pointer, 80, c.lane ? 9000 : 15000)
@@ -393,7 +430,11 @@ function moveCursor(s: Draft, w: World, c: Cursor, n: number, part: number) {
 
   // The name tag hangs on its own spring and swings behind, never far
   const t = c.tag
-  const [ax, ay] = [c.x + (c.side > 0 ? hx : -hx), c.y + hy]
+  const wide = w.wide?.[c.id] ?? w.tags[c.member]
+  c.wide ||= wide
+  c.wide += (wide - c.wide) * ease(13)
+  c.above += ((goal?.above ? 1 : 0) - c.above) * ease(11)
+  const [ax, ay] = [c.x + (c.side > 0 ? hx : -hx), c.y + mix(hy, -TAG_H - ABOVE, c.above)]
   t.vx += (900 * (ax - t.x) - 27 * (t.vx - c.vx * 0.55)) * H
   t.vy += (900 * (ay - t.y) - 27 * (t.vy - c.vy * 0.55)) * H
   t.x += t.vx * H
@@ -405,7 +446,7 @@ function moveCursor(s: Draft, w: World, c: Cursor, n: number, part: number) {
     t.y = ay + ((t.y - ay) / slack) * reach
   }
   t.turn += (clamp((t.x - c.x - hx * c.side) * 0.016, -0.3, 0.3) - t.turn) * ease(20)
-  c.side += ((c.x + 14 + w.tags[c.member] > w.view.w - 6 ? -1 : 1) - c.side) * ease(16)
+  c.side += ((c.x + 14 + wide > (goal?.edge ?? w.view.w - 6) ? -1 : 1) - c.side) * ease(16)
 
   if (round(s.time / H) % 2 === 0) c.trail = [[c.x, c.y] as const, ...c.trail.slice(0, round((sweep ? 0.2 : 0.11) / (2 * H)) - 1)]
   const out = hypot(c.x - seat.x, c.y - seat.y)
@@ -426,6 +467,7 @@ function hold(s: Draft, w: World, seconds: number): Crew {
   s.rest = 0
   s.rings = []
   s.sparks = []
+  s.loads = {}
   const fade = seconds / 0.16
   for (const c of s.cursors) {
     const goal = w.goals[c.id]
@@ -433,9 +475,10 @@ function hold(s: Draft, w: World, seconds: number): Crew {
       const [x, y] = inside(goal, w.view)
       if (c.docked || hypot(x - c.x, y - c.y) > 110) c.shown = 0 // it does not fly there: it shows up there
       const [hx, hy] = hang(c)
-      const side = x + 14 + w.tags[c.member] > w.view.w - 6 ? -1 : 1
-      Object.assign(c, { ...body(), x, y, docked: false, homing: false, age: 9, gain: 1, trip: 0, turn: 0, turning: 0, stretch: 0, press: 0, pressing: 0, dot: 0, side, clip: undefined, trail: [], shown: min(1, c.shown + fade) })
-      c.tag = { ...body(), x: x + hx * side, y: y + hy, turn: 0 }
+      const wide = w.wide?.[c.id] ?? w.tags[c.member]
+      const side = x + 14 + wide > (goal.edge ?? w.view.w - 6) ? -1 : 1
+      Object.assign(c, { ...body(), x, y, docked: false, homing: false, age: 9, gain: 1, trip: 0, turn: 0, turning: 0, stretch: 0, press: 0, pressing: 0, dot: 0, side, wide, above: goal.above ? 1 : 0, clip: undefined, trail: [], shown: min(1, c.shown + fade) })
+      c.tag = { ...body(), x: x + hx * side, y: y + (goal.above ? -TAG_H - ABOVE : hy), turn: 0 }
       place(c.aim, x, y)
       place(c.goal, x, y)
     } else if (!c.docked) {

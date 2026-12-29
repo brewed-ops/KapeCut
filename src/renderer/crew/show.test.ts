@@ -1,0 +1,232 @@
+import { expect, test } from 'vitest'
+import { changesOf, type FilmNow, type PartNow, type StripNow } from './changes'
+import { boxOf } from './load'
+import { createCrew, CURSORS, MEMBERS, step, tap, type CursorId } from './motion'
+import { blend, createShow, plan, typing, type Places, type Shown, type Thing } from './show'
+
+// A save carried out by the Crew (#118), without a window: a Timeline of 100 px a second at 0, 600, and a Stage of 960 x 540 at 200, 40.
+
+const strip = (key: string, start: number, end: number): StripNow => ({ key, file: `scenes/${key}.html`, start, end })
+const part = (key: string, from: number, to: number, more: Partial<PartNow> = {}): PartNow => ({ key, strip: 'a', file: 'scenes/a.html', id: key, lane: 'type', label: key, from, to, ...more })
+const film = (strips: StripNow[], parts: PartNow[] = []): FilmNow => ({ strips, parts, sounds: [] })
+const rows = { strip: [0, 40], layout: [50, 70], type: [80, 100], camera: [110, 130], light: [140, 160], sound: [170, 190] } as const
+const things = (f: FilmNow): Thing[] => [
+  ...f.strips.map((s): Thing => ({ key: s.key, lane: 'strip', label: s.key, box: { l: s.start * 100, r: s.end * 100, t: rows.strip[0], b: rows.strip[1] } })),
+  ...f.parts.map((p): Thing => {
+    const at = f.strips.find((s) => s.key === p.strip)!.start
+    return { key: p.key, lane: p.lane, label: p.label, strip: p.strip, box: { l: (at + p.from) * 100, r: (at + p.to) * 100, t: rows[p.lane][0], b: rows[p.lane][1] } }
+  }),
+]
+
+function theatre({ still = false, shown = false } = {}) {
+  let crew = createCrew()
+  let now: Thing[] = []
+  let parts: PartNow[] = []
+  const seats = MEMBERS.map((_, i) => ({ x: 1100 + i * 16, y: 20 }))
+  const cursor = (id: CursorId) => crew.cursors[CURSORS.findIndex((c) => c.id === id)]
+  const at: Places = {
+    track: () => ({ x: 0, y: 600 }),
+    thing: (key) => now.find((t) => t.key === key),
+    stage: () => (shown ? { x: 200, y: 40, k: 0.5, w: 960, h: 540 } : null),
+    shown: (key): Shown | undefined => {
+      const p = shown && parts.find((q) => q.key === key)
+      return p ? { part: p, live: true } : undefined
+    },
+    tile: () => ({ l: 20, r: 100, t: 300, b: 345 }),
+    swatch: () => undefined,
+    seat: (id) => seats[CURSORS.find((c) => c.id === id)!.member],
+    cursor: (id) => (cursor(id).docked ? null : cursor(id)),
+    load: (name) => crew.loads[name],
+    tap: (id, power, mark) => void (crew = tap(crew, id, power, mark)),
+    still: () => still,
+  }
+  const show = createShow(at)
+  return {
+    show,
+    cursor,
+    load: (name: string) => crew.loads[name],
+    save(before: FilmNow, after: FilmNow) {
+      const was = new Map(things(before).map((t) => [t.key, t]))
+      now = things(after)
+      parts = after.parts
+      return show.save(before, after, changesOf(before, after), was, now)
+    },
+    /** Frames until it is over. Returns how many seconds that took. */
+    run(most = 12, seen: (t: number) => void = () => {}) {
+      let t = 0
+      while (t < most && !show.over) {
+        const goals = show.step(1 / 60)
+        crew = step(crew, { goals, seats, pointer: null, view: { w: 1440, h: 900 }, pace: 'live', still, tags: MEMBERS.map(() => 48), loads: show.loads() }, 1 / 60)
+        seen((t += 1 / 60))
+      }
+      return t
+    },
+  }
+}
+
+test('a Scene that changed places is taken there by the scenes cursor, and ends exactly in its place', () => {
+  const s = theatre()
+  const [a, b] = [film([strip('a', 0, 3), strip('b', 3, 5), strip('c', 5, 7)]), film([strip('c', 0, 2), strip('a', 2, 5), strip('b', 5, 7)])]
+  expect(s.save(a, b).told).toEqual(['Moved “c”'])
+  let [held, last] = [0, NaN]
+  let jump = 0
+  const took = s.run(12, () => {
+    const load = s.load('c')
+    if (!load) return
+    const x = boxOf(load).l
+    if (s.show.drawn.get('c')?.goal.way === 'hand') held = Math.max(held, Math.abs(s.cursor('timeline-scenes').x - x))
+    if (Number.isFinite(last)) jump = Math.max(jump, Math.abs(x - last))
+    last = x
+  })
+  expect(held).toBeGreaterThan(5)
+  expect(held).toBeLessThan(260) // in the hand all the way
+  expect(jump).toBeLessThan(60) // px in a Frame: it never leaps
+  expect(Math.abs(last)).toBeLessThan(1)
+  expect(took).toBeLessThan(6)
+  expect(s.show.drawn.size).toBe(0)
+})
+
+test('a clip starts where it was seen, not where it is going', () => {
+  const s = theatre()
+  s.save(film([strip('a', 0, 5)], [part('one', 0, 1)]), film([strip('a', 0, 5)], [part('one', 2, 3)]))
+  expect(s.show.loads().one).toMatchObject({ from: { l: 0, r: 100 }, rest: { l: 200, r: 300 }, way: 'wait' })
+})
+
+test('a new length is pulled by its end', () => {
+  const s = theatre()
+  s.save(film([strip('a', 0, 5)], [part('one', 0, 1)]), film([strip('a', 0, 5)], [part('one', 0, 3)]))
+  let other = 0
+  s.run(12, () => {
+    const load = s.load('one')
+    if (load) other = Math.max(other, Math.abs(load.l.x))
+  })
+  expect(other).toBeLessThan(1) // the end nobody holds stays
+  expect(s.show.over).toBe(true)
+})
+
+test('new words are typed in the picture and on the clip, then the film has its own again', () => {
+  const s = theatre({ shown: true })
+  const words = (text: string) => part('one', 0, 3, { label: text, values: { x: 100, y: 100, w: 600, h: 120, text } })
+  s.save(film([strip('a', 0, 5)], [words('First pour')]), film([strip('a', 0, 5)], [words('First light')]))
+  const seen = new Set<unknown>()
+  expect(s.run(12, () => seen.add(s.show.values.get('one')?.now.text))).toBeLessThan(5)
+  expect(seen).toContain('First pour')
+  expect(seen).toContain('First ')
+  expect(seen).toContain('First light')
+  expect(s.show.values.size).toBe(0)
+  expect(s.show.labels.size).toBe(0)
+})
+
+test('a piece of the picture is taken to its new place and grows on the way, a colour soaks in, and both end soon', () => {
+  const s = theatre({ shown: true })
+  const at = (x: number, w: number, color: string) => film([strip('a', 0, 5)], [part('one', 0, 3, { lane: 'layout', values: { x, y: 100, w, h: 120, color } })])
+  s.save(at(100, 200, '#000000'), at(900, 400, '#ffffff'))
+  const seen: { x: number; w: number; color?: string }[] = []
+  const took = s.run(12, () => {
+    s.show.pictureOf('one', { x: 100, y: 100, w: 200, h: 120 }, { x: 900, y: 100, w: 400, h: 120 })
+    const now = s.show.values.get('one')?.now
+    if (now) seen.push(now as never), (seen[seen.length - 1] = { ...seen.at(-1)! })
+  })
+  expect(took).toBeLessThan(6)
+  expect(seen[0]).toMatchObject({ x: 100, w: 200, color: '#000000' })
+  expect(seen.some((v) => v.x > 300 && v.x < 700 && v.w > 210 && v.w < 390)).toBe(true)
+  expect(seen.some((v) => v.color && !['#000000', '#ffffff'].includes(v.color))).toBe(true)
+  expect(s.show.over).toBe(true)
+})
+
+test('a Scene taken out leaves in the hand, and the ones after it move up', () => {
+  const s = theatre()
+  s.save(film([strip('a', 0, 3), strip('b', 3, 5), strip('c', 5, 7)]), film([strip('a', 0, 3), strip('c', 3, 5)]))
+  expect([...s.show.drawn.keys()].sort()).toEqual(['c', 'gone b'])
+  expect(s.run()).toBeLessThan(6)
+  expect(s.show.over).toBe(true)
+})
+
+test('a Scene taken out while another is still set down: both are done soon', () => {
+  for (const between of [0.2, 0.7, 1.4, 2.1, 2.8]) {
+    const s = theatre()
+    const inside = (key: string) => ['1', '2'].map((n) => part(`${key}${n}`, 0, 1, { strip: key, file: `scenes/${key}.html` }))
+    const one = film([strip('a', 0, 3), strip('b', 3, 5), strip('c', 5, 7)], ['a', 'b', 'c'].flatMap(inside))
+    const two = film([...one.strips, strip('d', 7, 9)], [...one.parts, ...inside('d')])
+    s.save(one, two)
+    s.run(between)
+    s.save(two, film([strip('a', 0, 3), strip('c', 3, 5), strip('d', 5, 7)], ['a', 'c', 'd'].flatMap(inside)))
+    const took = s.run()
+    expect([between, took < 6.5, [...s.show.drawn.keys()]]).toEqual([between, true, []])
+  }
+})
+
+test('a new Scene comes from its tile, and its Parts open once it lies there', () => {
+  const s = theatre()
+  const b = part('two', 0, 1, { strip: 'b', file: 'scenes/b.html' })
+  s.save(film([strip('a', 0, 3)]), film([strip('a', 0, 3), strip('b', 3, 5)], [b]))
+  expect(s.show.loads().b.from).toEqual({ l: 20, r: 100, t: -300, b: -255 })
+  let early = 0
+  s.run(12, () => {
+    if (s.show.drawn.get('b')?.goal.way === 'hand') early = Math.max(early, s.load('two')?.open.x ?? 0)
+  })
+  expect(early).toBeLessThan(0.01)
+  expect(s.show.over).toBe(true)
+})
+
+test('a big save is summed up: six by hand, the rest together, all of it in some seconds', () => {
+  const s = theatre()
+  const many = (by: number) => film([strip('a', 0, 12)], Array.from({ length: 30 }, (_, i) => part(`p${i}`, (i % 10) + by, (i % 10) + 0.6 + by, { lane: (['type', 'layout', 'camera'] as const)[i % 3] })))
+  const { told, more } = s.save(many(0), many(0.3))
+  expect(told).toHaveLength(6)
+  expect(more).toBe(24)
+  expect(s.run()).toBeLessThan(8)
+  expect(s.show.over).toBe(true)
+})
+
+test('a new save in the middle takes over from where things are', () => {
+  const s = theatre()
+  const at = (from: number) => film([strip('a', 0, 9)], [part('one', from, from + 1)])
+  s.save(at(0), at(4))
+  s.run(1.5)
+  const was = s.load('one').l.x
+  s.save(at(4), at(7))
+  s.run(1 / 60)
+  expect(Math.abs(s.load('one').l.x - was)).toBeLessThan(25)
+  expect(s.show.loads().one.rest.l).toBe(700)
+  let last = 0
+  s.run(12, () => (last = s.load('one')?.l.x ?? last))
+  expect(last).toBeCloseTo(700, 0)
+})
+
+test('ended early, nothing is left of it', () => {
+  const s = theatre()
+  s.save(film([strip('a', 0, 5)], [part('one', 0, 1)]), film([strip('a', 0, 5)], [part('one', 2, 3)]))
+  s.run(0.5)
+  s.show.end()
+  expect(s.show.over).toBe(true)
+  expect(s.show.loads()).toEqual({})
+})
+
+test('with reduced motion nothing is put back: who did what stands there for a moment', () => {
+  const s = theatre({ still: true })
+  s.save(film([strip('a', 0, 5)], [part('one', 0, 1)]), film([strip('a', 0, 5)], [part('one', 2, 3)]))
+  expect(s.show.drawn.size).toBe(0)
+  s.run(0.5)
+  expect(s.show.says()).toEqual({ 'timeline-type': 'moving “one”' })
+  expect(s.cursor('timeline-type')).toMatchObject({ x: 260, y: 690 })
+})
+
+test('the plan names each change once, in plain words', () => {
+  const [a, b] = [film([strip('a', 0, 5)], [part('one', 0, 1, { color: '#ff0000' })]), film([strip('a', 0, 5)], [part('one', 0, 2, { color: '#00ff00' })])]
+  expect(plan(changesOf(a, b), a, b, () => false).acts.map((x) => [x.id, x.says, x.told])).toEqual([
+    ['timeline-type', 'making “one” longer', 'Made “one” longer'],
+    ['stage-light', 'changing the colour', 'Changed the colour of “one”'],
+  ])
+})
+
+test('typing goes back to where the words part, and never takes long', () => {
+  expect(typing('cat', 'cup')).toEqual(['ca', 'c', 'cu', 'cup'])
+  expect(typing('', 'x'.repeat(500)).length).toBeLessThan(27)
+  expect(typing('same', 'same')).toEqual(['same'])
+})
+
+test('a colour on its way passes between the two', () => {
+  expect(blend('#000000', '#ffffff', 0.5)).toBe('#808080')
+  expect(blend('#fff', '#000000', 1)).toBe('#000000')
+})

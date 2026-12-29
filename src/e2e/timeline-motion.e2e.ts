@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test'
 import { boxOf } from './box'
 import { launch } from './launch'
+import { pick } from './menu'
 import { wav } from './wav'
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -151,6 +152,7 @@ test('an Audio lane dragged past the start rubber-bands with no transition, then
     // Settled, a later edit (Claude moves it to 1 s) lands in one step: no spring left over from the drag.
     await expect.poll(() => page.locator('#lanes .lane').evaluate((el) => el.getAnimations().length), { timeout: 10_000 }).toBe(0) // the 3 s spring ran out
     await setToken(page, '--dur-m', '3s')
+    await pick(page, 'Crew', 'Live cursors') // off: with them on, the Crew carries a save of the Agent there (#118)
     const file = join(dir, 'project.json')
     writeFileSync(file, JSON.stringify({ ...JSON.parse(readFileSync(file, 'utf8')), audio: [{ file: 'tone.wav', start: 1, volume: 1 }] }))
     await expect(page.locator('#lanes .lane')).toHaveAttribute('aria-valuenow', '1')
@@ -271,6 +273,7 @@ test('rubber-banded and let go with no save, its spring done: a later edit moves
     await page.mouse.up()
     await expect.poll(() => page.locator('#lanes .lane').evaluate((el) => el.getAnimations().length)).toBe(0) // sprung back
     await setToken(page, '--dur-m', '3s')
+    await pick(page, 'Crew', 'Live cursors') // off: with them on, the Crew carries a save of the Agent there (#118)
     const file = join(dir, 'project.json')
     writeFileSync(file, JSON.stringify({ ...JSON.parse(readFileSync(file, 'utf8')), audio: [{ file: 'tone.wav', start: 1, volume: 1 }] }))
     await expect(page.locator('#lanes .lane')).toHaveAttribute('aria-valuenow', '1')

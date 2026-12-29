@@ -8,9 +8,8 @@ import type { Plan, Show } from './replay'
  * The Stage of a Replay build (#79): the pieces fly in over a soft picture of their Scene, then the true Frame. All of it
  * comes from pictures.ts and is placed by replay.ts, whose numbers the cursors go by too.
  */
-export function wireStage(layer: HTMLElement, plan: Plan, size: Size) {
+export function wireStage(layer: HTMLElement, chips: HTMLElement, plan: Plan, size: Size) {
   const film = layer.querySelector<HTMLCanvasElement>('.film')!
-  const chips = layer.querySelector<HTMLElement>('.chips')!
   const g = film.getContext('2d')
   if (!g) throw new Error('No 2D canvas for the Stage')
   let drawn = ''
@@ -77,7 +76,9 @@ export function wireStage(layer: HTMLElement, plan: Plan, size: Size) {
       named = text
       chips.replaceChildren(
         ...names.map(([member, label]) => {
-          const chip = Object.assign(document.createElement('span'), { textContent: `${member} ` })
+          const chip = document.createElement('span')
+          chip.append(Object.assign(document.createElement('i'), { textContent: `${member} ` }))
+          chip.className = 'dotted'
           chip.style.setProperty('--lane', `var(--crew-${member})`)
           chip.append(Object.assign(document.createElement('b'), { textContent: label })) // a Scene's own words: text, never markup
           return chip

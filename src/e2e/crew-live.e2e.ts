@@ -51,7 +51,7 @@ const on = async (page: Page, id: CursorId, selector: string) =>
     const [p, b] = [await page.evaluate((id) => (window as unknown as Hooked).kapecutCrew.at(id), id), await boxOf(page.locator(selector))]
     expect(p, `${id} is out`).not.toBeNull()
     expect([p!.x > b.x - 6, p!.x < b.x + b.width + 6, p!.y > b.y - 6, p!.y < b.y + b.height + 6], `${id} on ${selector}`).toEqual([true, true, true, true])
-  }).toPass({ timeout: 8000 })
+  }).toPass({ timeout: 8000, intervals: [100] })
 /** Every place a cursor is sent to from now on. */
 const spy = async (page: Page) => {
   await page.evaluate(() => {

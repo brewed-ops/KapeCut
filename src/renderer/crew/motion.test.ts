@@ -305,3 +305,13 @@ test('step and tap leave the state they are given alone', () => {
   for (let i = 0; i < 90; i++) c = step(freeze(tap(freeze(c), 'code')), i < 60 ? w : world(), 1 / 60)
   expect(c.time).toBeCloseTo(1.5)
 })
+
+test('a tag stays left of the edge its goal names, and over its arrow when asked to (#118)', () => {
+  const goal = { x: 700, y: 400 }
+  const free = at(run(createCrew(), world({ goals: { 'timeline-scenes': goal } }), 3), 'timeline-scenes')
+  const kept = at(run(createCrew(), world({ goals: { 'timeline-scenes': { ...goal, edge: 740, above: true } } }), 3), 'timeline-scenes')
+  expect(tagBox(free, 48, VIEW).x + tagBox(free, 48, VIEW).left + 48).toBeGreaterThan(740)
+  const box = tagBox(kept, 48, VIEW)
+  expect(box.x + box.left + 48).toBeLessThan(740)
+  expect(box.y).toBeLessThan(kept.y - 18)
+})
