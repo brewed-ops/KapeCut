@@ -88,7 +88,7 @@ test('cuts, moves and sounds are measured from the Frames, within a Frame of the
 })
 
 test('the stand-in measures as its own code says', { timeout: 120_000 }, () => {
-  const clip = 'skills/templates/stand-in/clip.mp4'
+  const clip = 'src/e2e/fixtures/templates/stand-in/clip.mp4'
   const all = JSON.parse(run('measure', clip, '--json').out)
   expect(all.frames).toBe(192) // 2 + 2.4 + 2 s
   expect(all.cuts.map((c: { frame: number }) => c.frame)).toEqual([60, 132])
@@ -116,7 +116,7 @@ test('measure says it in words, in Frames and in seconds, and owns up to a move 
   expect(known.out).toMatch(/Cuts: 2\r?\n.*Frame 60 +2\.000 s/)
   expect(known.out).toMatch(/slides .*300 px.*out-3/)
   expect(known.out).not.toMatch(/not clear/)
-  const mixed = run('measure', 'skills/templates/stand-in/clip.mp4') // a marker and its line overlap
+  const mixed = run('measure', 'src/e2e/fixtures/templates/stand-in/clip.mp4') // a marker and its line overlap
   expect(mixed.out).toMatch(/not clear.*--box=\d+,\d+,\d+,\d+/)
 })
 

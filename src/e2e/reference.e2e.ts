@@ -57,7 +57,7 @@ const trashInto = (app: ElectronApplication, bin: string) =>
 /** What an Agent writes: a whole Style named Mine beside the stills, but for what only KapeCut makes. */
 function writeDraft(project: string) {
   const to = join(project, '.kapecut', 'reference', 'style')
-  cpSync('skills/templates/stand-in', to, { recursive: true })
+  cpSync('src/e2e/fixtures/templates/stand-in', to, { recursive: true })
   for (const f of ['clip.mp4', 'still.jpg']) rmSync(join(to, f))
   const card = JSON.parse(readFileSync(join(to, 'template.json'), 'utf8'))
   writeFileSync(join(to, 'template.json'), JSON.stringify({ ...card, name: 'Mine', standIn: undefined }))
@@ -118,9 +118,9 @@ test('on the style screen: a dropped video becomes stills, the prompt, a sample 
 
 test('in the Templates tab of a film with a Style: a wrong file says so, the old Style stays until the yes and is asked about', async () => {
   const [dir, bin] = [temp('film'), temp('bin')]
-  cpSync('skills/templates/stand-in', join(dir, 'style'), { recursive: true })
+  cpSync('src/e2e/fixtures/templates/stand-in', join(dir, 'style'), { recursive: true })
   writeFileSync(join(dir, 'style', 'style.md'), 'My own rules')
-  writeFileSync(join(dir, 'a.html'), readFileSync('skills/templates/stand-in/examples/scene-1.html', 'utf8').replace('../motion.js', 'style/motion.js'))
+  writeFileSync(join(dir, 'a.html'), readFileSync('src/e2e/fixtures/templates/stand-in/examples/scene-1.html', 'utf8').replace('../motion.js', 'style/motion.js'))
   writeFileSync(join(dir, 'project.json'), JSON.stringify({ size: { w: 1080, h: 1920 }, fps: 30, scenes: ['a.html'] }))
   const { app, page } = await launch({ project: dir, onLaunch: (app) => trashInto(app, bin) })
   try {

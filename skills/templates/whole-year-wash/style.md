@@ -85,6 +85,8 @@ The video brings its own room: the laundrette, the bench and the lamp are not dr
 
 **KAPE.** `kape.js` draws it from the pictures in `kape/`. It is pixel art: 2 screen pixels to one of the art, 3 when the camera is at 1.5, never turned. The tubes light its hair, the drum its edges. KAPE and its art belong to BrewedOps and are not under the MIT License of the rest: keep it for films about KapeCut, and put the user's own video in for all others.
 
+**No video, and not a film about KapeCut.** Then nobody talks to the camera, and KAPE stays out. Draw the one the film is about: a customer, the maker, or the thing itself with two eyes. It is the one who wants to forget: it sits and does nothing, only its eyes go up at the ding. It has KAPE's place, size and light, and a new pose on the same Frames. KAPE is drawn in `room` of `motion.js`: copy that function into a script of your own and draw yours where it calls `kape.draw`. Draw it whole, down to where the picture or the table cuts it off, with both hands to be seen and the light on all of it: a body that goes dark under the chest looks unfinished. The pictures `jan` to `dec` may stay in a film about a year; the one photo that keeps its colour has to be drawn for this film.
+
 ## The examples
 
 - `examples/scene-1.html`: the wish, the photo and its two bubbles, into the lens.

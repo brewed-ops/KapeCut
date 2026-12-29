@@ -89,8 +89,8 @@ try {
   const film = async (name, templates, body) => {
     const project = join(work, name)
     mkdirSync(project)
-    cpSync('skills/templates/stand-in', join(project, 'style'), { recursive: true })
-    for (const n of [1, 2, 3]) writeFileSync(join(project, `scene-${n}.html`), readFileSync(`skills/templates/stand-in/examples/scene-${n}.html`, 'utf8').replaceAll('src="../', 'src="style/'))
+    cpSync('src/e2e/fixtures/templates/stand-in', join(project, 'style'), { recursive: true })
+    for (const n of [1, 2, 3]) writeFileSync(join(project, `scene-${n}.html`), readFileSync(`src/e2e/fixtures/templates/stand-in/examples/scene-${n}.html`, 'utf8').replaceAll('src="../', 'src="style/'))
     writeFileSync(join(project, 'project.json'), JSON.stringify({ name, size: { w: 1080, h: 1920 }, fps: 30, scenes: [1, 2, 3].map((n) => `scene-${n}.html`) }))
     const app = await electron.launch({ args: ['.', `--user-data-dir=${join(work, 'user')}`], env: { ...process.env, KAPECUT_PROJECT: project, KAPECUT_TEMPLATES: templates } })
     try {
@@ -107,7 +107,7 @@ try {
       await app.close()
     }
   }
-  await film('tab_one', '', async (page) => {
+  await film('tab_one', 'src/e2e/fixtures/templates', async (page) => {
     await shoot(page, 'tab-one')
     await small(page, 'tab-one-min')
   })

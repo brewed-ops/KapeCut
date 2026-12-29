@@ -4,6 +4,8 @@ Someone tells a true story from a place where stories are printed. The story is 
 
 Before any code, find: a story that is **true** (look it up, twice), the year it began and the year it ended, who wanted to stop what, and what the line is. It must be something that escapes: a smell, a song, a rumour, a kite string. Its name is one word of 4 to 7 letters.
 
+**No true story at hand.** When the user gave none and you cannot look one up, never make one up: no year, no king, no "in the old days". Print the user's own small one as if it were history. The newspaper carries what they told you in their words, the years become "one morning" and "the next day", and what cannot be stopped is their own thing: a smell, a song, the rain.
+
 Pages are drawn 1080 wide; other sizes are parts of the picture's short side `S`. Times are seconds.
 
 ## Colours
@@ -85,6 +87,8 @@ motion.speaker(null) // KAPE
 The video brings its own room, so the loft and the bench are not drawn; sit at a dark table, or move the last words above the head. With a cut-out of the speaker as a second video with nothing behind it, draw it in `front`, before the line: then the sheet hangs behind you, as it does behind KAPE. In Scenes 2 to 5 your voice goes on under the pictures. The men in blue ink stay drawings: change `motion.printed` to your own drawing if the film is not about KapeCut.
 
 **KAPE.** `kape.js` draws it from the pictures in `kape/`. It is pixel art: at rest a whole number of screen pixels to one of the art (3 at the bench), never turned. The low sun lights its left side. `pose` is `[[from, name], ...]`, one pose to each thing it says; the names are at the top of the file. KAPE and its art belong to BrewedOps and are not under the MIT License of the rest: keep it for films about KapeCut, and put the user's own video in for all others.
+
+**No video, and not a film about KapeCut.** Then nobody talks to the camera, and KAPE stays out. Draw the one the film is about: a customer, the maker, or the thing itself with two eyes. It is the one who has the thing that escapes: it holds it in Scene 1 and has it back in Scene 6. It has KAPE's place, size and light, and a new pose on the same Frames. KAPE is drawn in `loft` of `motion.js`: copy that function into a script of your own and draw yours where it calls `kape.draw`. Draw it whole, down to where the picture or the table cuts it off, with both hands to be seen and the light on all of it: a body that goes dark under the chest looks unfinished. `SAY` is the voice: leave it empty, and let the words come at their own times.
 
 ## The examples
 

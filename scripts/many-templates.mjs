@@ -25,7 +25,7 @@ export function manyTemplates(n) {
       return { format, color, base }
     }),
   )
-  const card = JSON.parse(readFileSync(resolve('skills/templates/stand-in/template.json'), 'utf8'))
+  const card = JSON.parse(readFileSync(resolve('src/e2e/fixtures/templates/stand-in/template.json'), 'utf8'))
   for (let i = 0; i < n; i++) {
     const no = String(i + 1).padStart(2, '0')
     // Mostly tall films, as the collection will be.
@@ -33,7 +33,7 @@ export function manyTemplates(n) {
     const picture = pictures.filter((p) => p.format === format)[i % COLORS.length]
     const dir = join(root, `test-${no}`)
     mkdirSync(dir)
-    cpSync(resolve('skills/templates/stand-in'), dir, { recursive: true })
+    cpSync(resolve('src/e2e/fixtures/templates/stand-in'), dir, { recursive: true })
     copyFileSync(`${picture.base}.mp4`, join(dir, 'clip.mp4'))
     copyFileSync(`${picture.base}.jpg`, join(dir, 'still.jpg'))
     const kinds = [KINDS[i % KINDS.length], ...(i % 4 === 0 ? ['ad'] : [])]

@@ -9,6 +9,8 @@ import { item, open, pick, startWithoutStyle } from './menu'
 import { manyTemplates } from '../../scripts/many-templates.mjs'
 
 // The style screen (#80, ADR 0011): a wall of Templates that play, and the copy of one in the Project, its Style.
+/** A collection of one placeholder: the shipped Templates come and go, and each is megabytes. */
+const KAPECUT_TEMPLATES = 'src/e2e/fixtures/templates'
 const temp = (name: string) => mkdtempSync(join(tmpdir(), `kapecut-${name}-`))
 // Best effort: Electron's helper processes can hold a folder a moment past close on Windows.
 const cleanUp = (...dirs: string[]) => {
@@ -34,9 +36,9 @@ const answerOpen = (app: ElectronApplication, dir: string) =>
     dialog.showOpenDialog = (async () => ({ canceled: false, filePaths: [dir] })) as typeof dialog.showOpenDialog
   }, dir)
 
-test('from the wall to an Agent\'s first Scene: the shipped stand-in becomes the Style, the prompt names it, the Scene draws with it', async () => {
+test('from the wall to an Agent\'s first Scene: the picked Template becomes the Style, the prompt names it, the Scene draws with it', async () => {
   const dir = temp('style')
-  const { app, page } = await launch({ project: dir, waitForExport: false })
+  const { app, page } = await launch({ project: dir, env: { KAPECUT_TEMPLATES }, waitForExport: false })
   try {
     await expect(page.getByRole('heading', { name: 'Pick how it moves.' })).toBeVisible({ timeout: 15_000 })
     await expect(page.locator('.set-up')).toBeHidden() // the editor waits behind it
@@ -47,7 +49,7 @@ test('from the wall to an Agent\'s first Scene: the shipped stand-in becomes the
 
     await expect(page.locator('#pick')).toBeHidden()
     await expect(page.locator('.set-up')).toContainText('Style: Stand-in')
-    expect(readFileSync(join(dir, 'style', 'style.md'), 'utf8')).toBe(readFileSync('skills/templates/stand-in/style.md', 'utf8'))
+    expect(readFileSync(join(dir, 'style', 'style.md'), 'utf8')).toBe(readFileSync('src/e2e/fixtures/templates/stand-in/style.md', 'utf8'))
     // The Library shows it as one item, and its Scenes are not the film's.
     await expect(page.locator('#file-list > li')).toHaveCount(1)
     await expect(page.locator('#file-list > li')).toHaveAttribute('data-file', 'style')
@@ -72,7 +74,7 @@ test('from the wall to an Agent\'s first Scene: the shipped stand-in becomes the
 test('Start without a style and Escape leave the folder as it was; New from template brings the wall back', async () => {
   const [dir, built] = [temp('plain'), temp('built')]
   cpSync('examples/three-scenes', built, { recursive: true })
-  const { app, page } = await launch({ project: dir, waitForExport: false })
+  const { app, page } = await launch({ project: dir, env: { KAPECUT_TEMPLATES }, waitForExport: false })
   try {
     await startWithoutStyle(page)
     await expect(page.locator('.set-up')).toBeVisible()
@@ -102,7 +104,7 @@ test('Start without a style and Escape leave the folder as it was; New from temp
 
 test('New from template with no Project open asks for the folder first', async () => {
   const dir = temp('fresh')
-  const { app, page } = await launch({ waitForExport: false })
+  const { app, page } = await launch({ env: { KAPECUT_TEMPLATES }, waitForExport: false })
   try {
     await expect(page.locator('#stage .error')).toContainText('Open a Project folder', { timeout: 15_000 })
     await expect(page.locator('#pick')).toBeHidden()
@@ -147,11 +149,11 @@ const trashInto = (app: ElectronApplication, bin: string) =>
     const { basename, join } = process.getBuiltinModule('node:path')
     shell.trashItem = async (path) => renameSync(path, join(bin, basename(path)))
   }, bin)
-/** A film of two Scenes drawn with the shipped stand-in, one of them loading its motion helper. */
+/** A film of two Scenes drawn with the stand-in, one of them loading its motion helper. */
 function film(style = true) {
   const dir = temp('film')
-  if (style) cpSync('skills/templates/stand-in', join(dir, 'style'), { recursive: true })
-  const scene = readFileSync('skills/templates/stand-in/examples/scene-1.html', 'utf8')
+  if (style) cpSync('src/e2e/fixtures/templates/stand-in', join(dir, 'style'), { recursive: true })
+  const scene = readFileSync('src/e2e/fixtures/templates/stand-in/examples/scene-1.html', 'utf8')
   writeFileSync(join(dir, 'a.html'), scene.replaceAll('src="../', 'src="style/'))
   writeFileSync(join(dir, 'b.html'), '<canvas id="c" width="1080" height="1920"></canvas><script>window.TOTAL = 1; window.renderAt = () => {}</script>')
   writeFileSync(join(dir, 'project.json'), JSON.stringify({ name: 'Film', size: { w: 1080, h: 1920 }, fps: 30, scenes: ['a.html', 'b.html'] }))
@@ -161,7 +163,7 @@ function film(style = true) {
 /** The stand-in and one more Template, whose motion helper has none of the stand-in's functions. */
 function twoTemplates() {
   const root = temp('two')
-  for (const id of ['stand-in', 'neon']) cpSync('skills/templates/stand-in', join(root, id), { recursive: true })
+  for (const id of ['stand-in', 'neon']) cpSync('src/e2e/fixtures/templates/stand-in', join(root, id), { recursive: true })
   const card = JSON.parse(readFileSync(join(root, 'neon', 'template.json'), 'utf8'))
   writeFileSync(join(root, 'neon', 'template.json'), JSON.stringify({ ...card, name: 'Neon', standIn: false }))
   writeFileSync(join(root, 'neon', 'motion.js'), 'const neon = {}')
@@ -195,7 +197,7 @@ test('the Templates tab marks the Style, changes it, leaves the Scenes alone and
     await expect(page.locator('#replace-style')).toBeHidden() // untouched: nothing to ask
     await expect(page.locator('#templates-status')).toContainText('still in the old look')
     expect(JSON.parse(readFileSync(join(dir, 'style', 'template.json'), 'utf8')).name).toBe('Neon')
-    expect(readFileSync(join(bin, 'style-old', 'motion.js'), 'utf8')).toBe(readFileSync('skills/templates/stand-in/motion.js', 'utf8'))
+    expect(readFileSync(join(bin, 'style-old', 'motion.js'), 'utf8')).toBe(readFileSync('src/e2e/fixtures/templates/stand-in/motion.js', 'utf8'))
     expect(filesOf(dir)).toEqual(before) // KapeCut redraws nothing
     // The Scene that used the old helper is loaded again, so the Stage says the truth about it.
     await expect(page.locator('#scene-list > li').first().locator('.badge')).toBeVisible()

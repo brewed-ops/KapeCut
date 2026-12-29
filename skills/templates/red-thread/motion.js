@@ -100,7 +100,7 @@ const motion = (() => {
       const px = ctx.createImageData(256, 256)
       for (let i = 0; i < 65536; i++) {
         const v = hash(i * 0.731) < 0.5 ? 0 : 255
-        px.data.set([v, v, v, 2 + hash(i * 1.37) * 11], i * 4)
+        px.data.set([v, v, v, 1 + hash(i * 1.37) * 5], i * 4)
       }
       ctx.putImageData(px, 0, 0)
     }

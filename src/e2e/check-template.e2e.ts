@@ -17,7 +17,7 @@ const temp = () => mkdtempSync(join(tmpdir(), 'kapecut-check-'))
 
 function template() {
   const dir = join(temp(), 'paper')
-  cpSync('skills/templates/stand-in', dir, { recursive: true })
+  cpSync('src/e2e/fixtures/templates/stand-in', dir, { recursive: true })
   const at = (file: string) => join(dir, file)
   return {
     dir,
@@ -193,7 +193,7 @@ test('what is not a Template folder says so', () => {
 })
 
 test('stills and compare put the asked Frames on sheets', () => {
-  const clip = 'skills/templates/stand-in/clip.mp4'
+  const clip = 'src/e2e/fixtures/templates/stand-in/clip.mp4'
   const stills = join(temp(), 'stills')
   expect(node('scripts/template-video.mjs', 'stills', clip, stills, '--from=0.1', '--to=0.4').code).toBe(0)
   const names = readdirSync(stills).sort()

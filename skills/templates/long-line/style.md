@@ -4,6 +4,8 @@ One line, from the first Frame to the last. It is drawn day by day, falls throug
 
 Before any code: find the row of numbers and its worst day. The day has to be real pain at the near scale (down to nothing) and hardly there at the far one. If it still looks bad after ten years, this is not the Template for it. Numbers that are made up have to look made up, as cups of coffee do; a real claim needs its source.
 
+**No numbers from the user.** Then the line counts something small that is clearly a story (cups, steps, stitches), with no money, no date and no figure that could be read as a fact about them. The fall, the pull and the dent work without a single number on the axis.
+
 Sizes below are parts of the picture's short side `S`. Times are seconds.
 
 ## Colours
@@ -92,6 +94,8 @@ The face goes in the middle of the space under the board, at 1.33, with 0.2 free
 Nothing cuts a person out of a video here, so the hair does not stand in front of the board, and `dent.` in `scene-5.html` would lie behind the whole video. Move the two `motion.title` calls from `between` to `front` there and keep them above the hair. The light of the street does not fall on a video: `place/` is not drawn, and the rain only when `wet` is more than 0. Set it to 0 if the video is dry. The sound of the video does not play: give it as an Audio file.
 
 **KAPE.** `kape.js` draws it from the pictures in `kape/`. It is pixel art: always a whole number of screen pixels to one of the art, never smoothed, stretched or turned. It moves by changing its pose on the Frame of a word or a pull. `pose` is `[[from, name], ...]`; the names are at the top of the file. The sky, the lamps and the line itself fall on it: `daylight` in `motion.js` holds where each stands and its colour, so change them with the place. KAPE belongs to BrewedOps and is not under the MIT License of the rest: keep it for films about KapeCut, and put the user's own video in for all others.
+
+**No video, and not a film about KapeCut.** Then nobody talks to the camera, and KAPE stays out. Draw the one the film is about: a customer, the maker, or the thing itself with two eyes. It is the one who had the bad day: it looks up at the line, takes hold of its end and pulls. It has KAPE's place, size and light, and a new pose on the same Frames. KAPE is drawn in `scene` of `motion.js`: copy that function into a script of your own and draw yours where it calls `kape.draw`. Draw it whole, down to where the picture or the table cuts it off, with both hands to be seen and the light on all of it: a body that goes dark under the chest looks unfinished. Without a voice there is no caption: leave `SAY` and its Part out, and let the large words tell it.
 
 ## The place
 
