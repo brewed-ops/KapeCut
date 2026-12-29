@@ -1,6 +1,6 @@
 # 0012 Safe zones: one file of numbers, shown as a guide
 
-A 9:16 film is posted under an app's own buttons and captions. The user picks the Platforms; KapeCut shades what they
+A 9:16 film is posted under an app's own buttons and captions. The user picks the Platforms; KapeCut can shade what they
 cover, and the Agent keeps text, logos and faces out of it.
 
 **One file holds the numbers: `skills/kapecut/safe-zones.mjs`.** The app bundles it (`src/renderer/zone/zone.ts`), the final
@@ -18,7 +18,14 @@ right side from y 840 down, and that step is drawn and checked as it is.
 
 **The choice is `platforms` in project.json**, a list of ids, so the Agent reads it where it reads the rest. Main writes it
 as it writes `audio` (ADR 0004). Left out means nobody was asked yet (an older Project); `[]` means none. An id KapeCut does
-not know is refused by name, like any other bad key. Whether the zone shows is not kept: it is on when a Project opens.
+not know is refused by name, like any other bad key.
+
+**Only the user's own toggle shows it, and it is off at first.** It used to be on when a Project opened and to come on with a pick. A user
+who had said where the film goes then saw lines and a veil over it, and took them for a part of the video. So a Platform is picked
+without anything being drawn, and one on/off, "Safe zone", turns the zone on: beside the Stage, in the picker, in the Scene menu and
+on S, all the same state. Nothing else does, not a Part that is moved and not the open picker. With no Platform picked it opens the picker, and
+shows from the pick made there. The choice is the user's and not the film's, so it is kept in the Settings (`safeZone`), for every
+Project and the next launch. While it shows, a label at its edge says "Safe zone - not in your video".
 
 **It is never in the film.** The zone is an element of the editor's page over the Scene's frame. Thumbnails, Note pictures
 and the Export read the Scene's own canvas, which has nothing of it.

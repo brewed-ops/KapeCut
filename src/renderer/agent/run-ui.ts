@@ -1,6 +1,8 @@
 import type { End } from '../../main/agents'
 import { kapecut } from '../bridge'
-import { connect, type Ask } from '../connect/connect-ui'
+import { ais, onAis, setAtWork } from '../connect/ais'
+import { another, connect, type Ask } from '../connect/connect-ui'
+import { nameOf, otherReady } from '../connect/words'
 import { $, errorText } from '../dom'
 import { waitTools } from '../video-tools/video-tools-ui'
 import { wireAsk } from './ask-ui'
@@ -9,12 +11,17 @@ import { isOurs, onOurs } from './ours'
 import { faultsSay, heard, lastedSays, leftSays, runSays, undone, type Next, type RunView } from './run-view'
 import { setRunning } from './status-ui'
 
-export const LABEL: Record<Next, string> = { 'go-on': 'Go on', 'sign-in': 'Sign in', update: 'Get the new one', another: 'Use another AI' }
+const LABEL: Record<Next, string> = { 'go-on': 'Go on', 'sign-in': 'Sign in', update: 'Get the new one', another: 'Use another AI' }
+/** The other AI by its name, when it is signed in. */
+export const labelOf = (next: Next, agent: RunView['agent']) => {
+  const other = next === 'another' && otherReady(ais(), agent)
+  return other ? `Use ${nameOf(other)}` : LABEL[next]
+}
 /** What connect() has to ask before the user goes on after a Run that ended so. */
 export const asked = (next: Next, agent: RunView['agent'], end: End): Ask | undefined => {
   if (next === 'sign-in') return { after: { agent, why: 'needs-sign-in' } }
   if (next === 'update') return { after: { agent, why: 'old' } }
-  if (next === 'another') return end.kind === 'failed' && end.reason === 'wrong-plan' ? { after: { agent, why: 'wrong-plan' } } : { change: true }
+  if (next === 'another') return end.kind === 'failed' && end.reason === 'wrong-plan' ? another(agent).to ? another(agent) : { after: { agent, why: 'wrong-plan' } } : another(agent)
 }
 
 export type RunOf = ReturnType<typeof wireRun>
@@ -49,7 +56,9 @@ export function wireRun(o: { prompt: () => string; film: () => boolean; broken: 
     stop.hidden = !working()
     document.body.toggleAttribute('data-running', working())
     setRunning(working())
-    const says = runSays(view, o.film(), asking.answer())
+    setAtWork('run', working() ? view.agent : null)
+    const other = !!otherReady(ais(), view.agent)
+    const says = runSays(view, o.film(), asking.answer(), other)
     const line = wrong || says.text
     if (text.textContent !== line) text.textContent = line // read out once per change
     did.textContent = view.end ? (view.end.about === 'film' && view.end.said) || '' : [view.did || (view.doing === 'ask' && asking.now()) || '', view.doing ? '' : progress(), lastedSays(Date.now() - view.from)].filter(Boolean).join(' · ')
@@ -57,12 +66,12 @@ export function wireRun(o: { prompt: () => string; film: () => boolean; broken: 
     shut.hidden = !view.end || !o.film()
     nameShut(undone(view.end))
     settle()
-    const key = `${view.run} ${says.next}`
+    const key = `${view.run} ${says.next} ${other}`
     if (buttons.dataset.key === key) return
     buttons.dataset.key = key
     buttons.replaceChildren(
       ...says.next.map((next, i) => {
-        const button = Object.assign(document.createElement('button'), { textContent: LABEL[next], className: i ? 'quiet' : 'primary' })
+        const button = Object.assign(document.createElement('button'), { textContent: labelOf(next, view!.agent), className: i ? 'quiet' : 'primary' })
         const { agent, end } = view!
         button.addEventListener('click', () => void again(button, asked(next, agent, end!)))
         return button
@@ -126,6 +135,7 @@ export function wireRun(o: { prompt: () => string; film: () => boolean; broken: 
     ;(stop as HTMLButtonElement).disabled = false
   })
   onOurs(draw)
+  onAis(() => view?.end && draw()) // the other one may be signed in by now
   shut.addEventListener('click', async () => {
     wrong = ''
     try {

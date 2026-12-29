@@ -1,5 +1,6 @@
 import type { AgentNews } from '../../main/agent-bridge'
 import { PLAN } from '../agent/film'
+import { isVideo } from '../new-project/follow'
 import type { CursorId } from './motion'
 import { pageName, short } from './show'
 
@@ -70,8 +71,8 @@ export function heardWork(was: Work | null, news: AgentNews, scenes: readonly st
     if (what === 'reads') {
       if (file === '.kapecut/brief.json') return says('reading your notes')
       if (file.startsWith('.kapecut/film/look/')) return says('looking at the film', now.home)
-      if (file.startsWith('footage/')) return { ...says('looking at your clips'), look: { id: 'stage-layout', file } }
-      if (file === '.kapecut/footage.json') return says('looking at your clips')
+      if (file.startsWith('footage/')) return { ...says(isVideo(file) ? 'looking at your clips' : 'looking at your files'), look: { id: 'stage-layout', file } }
+      if (file === '.kapecut/footage.json' || file.startsWith('.kapecut/small/')) return says('looking at your files')
       if (file.startsWith('style/')) return says('learning the look')
       if (isPage(file)) return { ...says(`reading “${short(pageName(file))}”`, scene(file)), page: { file, how: 'reads' } }
       return file === 'project.json' ? says('looking at the film', now.home) : now

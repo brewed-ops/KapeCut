@@ -43,7 +43,7 @@ try {
   const ask = (o) => page.evaluate((o) => void window.kapecutConnect(o), o)
 
   await ask({ change: true })
-  await title('Connect your AI')
+  await title('Pick your AI')
   await shoot('choose', true)
   pc.set('how-install', 'slow')
   await button(/^Claude/)
@@ -81,7 +81,7 @@ try {
   await page.waitForTimeout(700)
   await shoot('settings')
   await page.locator('#change-ai').click()
-  await title('Connect your AI')
+  await page.locator('.ai-list:popover-open').waitFor()
   await shoot('change')
 } finally {
   await app.close()

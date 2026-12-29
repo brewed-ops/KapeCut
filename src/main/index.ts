@@ -23,7 +23,7 @@ import { ownCopy, ownLanded, ownTemp, ownWrite } from './owned-writes'
 import { copyIn, deleteScene, keepOutside, listFiles, lookOutside, lostEdits, moveScene, openUndoList, putBack, readDrop, saveEdit, saveHandEdit, takeStep, trashPage, undoNames } from './project-files'
 import { newFolder, startProject } from './new-project'
 import { changeBrief, readBrief, saved } from './brief'
-import { isVideo } from './footage'
+import { isOwn, SMALL } from './footage'
 import { handleFootage } from './footage-ipc'
 import { flacPart } from './flac-part'
 import { ranged } from './ranged'
@@ -39,7 +39,7 @@ import type { Brief } from '../renderer/new-project/brief'
 import { writeSession } from './session-file'
 import { handleTemplates, serveTemplates } from './template-bridge'
 import { handleUpdates } from './updates'
-import { blurs, ground, readSettings, withIdleMinutes, withLiveCursors, withSnapping, withTheme, writeSettings, type Settings } from './settings'
+import { blurs, ground, readSettings, withIdleMinutes, withLiveCursors, withSafeZone, withSnapping, withTheme, writeSettings, type Settings } from './settings'
 import { runInstall } from './terminal'
 import { ABOUT, sourceFor, videoTools, type Source } from './video-tools'
 import { allPass, installSkill, makersFirst, mediaChecks, refreshPath, runChecks, skillState, withInstallDirs, withWindowsInstallDirs, type Checks } from './setup-checks'
@@ -118,7 +118,7 @@ function useProject(win: BrowserWindow, dir: string) {
     }
     // The activity log (ADR 0010) is no file of the film: only the Crew hears of it, and reads what was added.
     if (file === ACTIVITY) return void (win.isDestroyed() || win.webContents.send('activity-added'))
-    if (file.startsWith(`${FILM}/`) || file.startsWith(`${WAVES}/`)) return // what KapeCut keeps of a film in the making (#118), and of voices
+    if (file.startsWith(`${FILM}/`) || file.startsWith(`${WAVES}/`) || file.startsWith(`${SMALL}/`)) return // what KapeCut keeps of a film in the making (#118), of voices and of pictures
     // The rest of the app's own writes: temp files, Note pictures, an Export's or a Style copy's scratch. Not Claude activity (ADR 0005).
     if (ownTemp(file) || /^notes\/note-\d+\.png$/.test(file) || /(^|\/)\.kapecut-(export|style)-/.test(file)) return
     // An Export's MP4 saved in the Project: Files lists it, but it is the app's own (own = true, not Claude activity).
@@ -347,12 +347,12 @@ async function copyAll(all: string[], page: WebContents) {
   const added: string[] = []
   const refused: string[] = []
   const there: string[] = []
-  // A video, or a folder of them, comes in with its voice (#114); one that is in the Project already is only named.
+  // The user's clips, pictures, sounds and fonts, or a folder of them, come in as on the new Project's screen (#114); one that is in the Project already is only named, any other kind of file is copied.
   const root = realpathSync(dir) + sep
-  const videos: string[] = []
+  const own: string[] = []
   const paths: string[] = []
-  for (const path of all) ((await isVideo(path)) && !realpathSync(path).startsWith(root) ? videos : paths).push(path)
-  const said = videos.length ? await clips.take(page, videos).then(takenSays, (e: Error) => e.message) : ''
+  for (const path of all) ((await isOwn(path)) && !realpathSync(path).startsWith(root) ? own : paths).push(path)
+  const said = own.length ? await clips.take(page, own).then(takenSays, (e: Error) => e.message) : ''
   for (const path of paths) await copyIn(dir, path).then(({ name, copied }) => (copied ? added : there).push(name), (e) => refused.push(e.message))
   return [
     ...(said ? [said] : []),
@@ -426,6 +426,7 @@ app.whenReady().then(async () => {
   })
   handle('settings:live-cursors', async (_e, on: unknown) => !(await save(withLiveCursors(settings, on))).cursorsOff) // the Crew menu (#76)
   handle('settings:snapping', async (_e, on: unknown) => !(await save(withSnapping(settings, on))).snappingOff) // the Timeline's Snap button (#95)
+  handle('settings:safe-zone', async (_e, on: unknown) => (await save(withSafeZone(settings, on))).safeZone === true) // the toggle by the Stage (#88)
   // The Guide opened by itself once (#27): never again.
   handle('settings:guide-seen', async () => (await save({ ...settings, guideSeen: true })).guideSeen)
   // Read in step by the preload, so the page has its theme before it first paints (#114).

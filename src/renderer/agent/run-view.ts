@@ -18,7 +18,8 @@ function didSays({ what, file }: Extract<AgentNews, { kind: 'does' }>, doing?: D
   if (what === 'reads') {
     if (file === '.kapecut/brief.json') return 'Read what you wrote'
     if (file.startsWith('.kapecut/film/follow')) return 'Went through the video you follow'
-    if (file === '.kapecut/footage.json' || file.startsWith('footage/') || file.startsWith('.kapecut/film/clip')) return 'Looked at your clips'
+    if (file === '.kapecut/footage.json' || file.startsWith('footage/') || file.startsWith('.kapecut/small/')) return 'Looked at your files'
+    if (file.startsWith('.kapecut/film/clip')) return 'Looked at your clips'
     if (file.startsWith('style/')) return 'Learned the look you picked'
   }
   if (what === 'writes' && /^[^.].*\.html$/.test(file)) return `${doing ? 'Changed' : 'Drew'} “${titleOf(file)}”`
@@ -27,7 +28,7 @@ function didSays({ what, file }: Extract<AgentNews, { kind: 'does' }>, doing?: D
 }
 
 export function heard(view: RunView | null, news: AgentNews): RunView {
-  const now = view?.run === news.run ? view : { run: news.run, agent: news.agent, from: news.at, did: '', end: null }
+  const now = view?.run === news.run ? { ...view, agent: news.agent } : { run: news.run, agent: news.agent, from: news.at, did: '', end: null }
   if (news.kind === 'started' || news.kind === 'says' || news.kind === 'begins') return now // begun is not done
   if (news.kind === 'step') return { ...now, did: '', doing: news.doing === 'film' ? undefined : news.doing }
   if (news.kind === 'does') return { ...now, did: didSays(news, now.doing) || now.did }
@@ -35,18 +36,18 @@ export function heard(view: RunView | null, news: AgentNews): RunView {
 }
 
 const AT_WORK = { looks: () => 'KapeCut is checking your film.', fixes: (name: string) => `${name} is looking over your film.`, ask: (name: string) => `${name} is changing your film.` }
-/** film: whether there is a Scene to see. answer: what the AI said to the last thing that was asked for. */
-export function runSays({ agent, end, doing }: RunView, film: boolean, answer = ''): { text: string; next: Next[] } {
+/** film: whether there is a Scene to see. answer: what the AI said to the last thing that was asked for. other: the other AI is signed in. */
+export function runSays({ agent, end, doing }: RunView, film: boolean, answer = '', other = false): { text: string; next: Next[] } {
   const name = nameOf(agent)
   if (!end && doing) return { text: AT_WORK[doing](name), next: [] }
   if (!end) return { text: `${name} is making your film.`, next: [] }
   if (end.kind === 'done' && end.unchecked && film) return { text: `${end.about === 'ask' ? `${answer || 'Done.'} ` : ''}${leftSays('look')} Press Go on to check it.`, next: ['go-on'] }
   if (end.kind === 'done' && end.about === 'ask') return { text: answer || 'Done.', next: [] }
   if (end.kind === 'done') return film ? { text: 'Your film is ready. Watch it once before you post it.', next: [] } : { text: `${name} ended without a film. Press Go on to try once more.`, next: ['go-on'] }
-  return { text: end.message, next: nextAfter(end) }
+  return { text: end.message, next: nextAfter(end, other) }
 }
-/** The way on after a Run that did not get done. */
-export const nextAfter = (end: End): Next[] => (end.kind === 'needs-sign-in' ? ['sign-in'] : end.kind === 'plan-used-up' ? ['go-on', 'another'] : end.kind === 'failed' && end.reason === 'wrong-plan' ? ['another'] : end.kind === 'failed' && end.reason === 'old' ? ['update', 'another'] : end.kind === 'failed' && end.reason === 'settings' ? ['another', 'go-on'] : ['go-on'])
+/** The way on after a Run that did not get done. other: the other AI is signed in, so it can go on at once where this one cannot. */
+export const nextAfter = (end: End, other = false): Next[] => (end.kind === 'needs-sign-in' ? (other ? ['another', 'sign-in'] : ['sign-in']) : end.kind === 'plan-used-up' ? (other ? ['another', 'go-on'] : ['go-on', 'another']) : end.kind === 'failed' && end.reason === 'wrong-plan' ? ['another'] : end.kind === 'failed' && end.reason === 'old' ? ['update', 'another'] : end.kind === 'failed' && end.reason === 'settings' ? ['another', 'go-on'] : ['go-on'])
 
 export const lastedSays = (ms: number) => (ms < 60_000 ? '' : `${Math.floor(ms / 60_000)} min`)
 

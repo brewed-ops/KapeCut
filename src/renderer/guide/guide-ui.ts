@@ -37,14 +37,34 @@ const BY_HAND: { label: string; items: { label: string; keys: string[] }[] }[] =
  */
 export function wireGuide(seen: boolean) {
   const panel = $('guide-panel') as HTMLDialogElement
-  const open = () => {
+  const tabs = ['steps', 'keys'].map((name) => ({ tab: $(`guide-tab-${name}`), panel: $(`guide-${name}`) }))
+  const show = (at: number) => {
+    for (const [i, { tab, panel }] of tabs.entries()) {
+      tab.setAttribute('aria-selected', String(i === at))
+      tab.tabIndex = i === at ? 0 : -1
+      panel.hidden = i !== at
+    }
+    panel.querySelector('.body')!.scrollTop = 0
+  }
+  for (const [i, { tab }] of tabs.entries()) {
+    tab.addEventListener('click', () => show(i))
+    tab.addEventListener('keydown', (e) => {
+      const to = { ArrowRight: 1 - i, ArrowLeft: 1 - i, Home: 0, End: 1 }[e.key]
+      if (to === undefined || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return
+      e.preventDefault()
+      show(to)
+      tabs[to].tab.focus()
+    })
+  }
+  const open = (at = 0) => {
+    show(at)
     panel.showModal()
     panel.focus() // the panel, not the first control: no focus ring on Close
   }
   const keys = $('guide-keys')
   const [make, text] = [(tag: string) => document.createElement(tag), (tag: string, textContent: string) => Object.assign(document.createElement(tag), { textContent })]
   for (const { label, items } of [...BY_HAND, ...keyList(MAC)]) {
-    const list = make('ul')
+    const [group, list] = [make('div'), make('ul')]
     list.setAttribute('aria-label', label)
     for (const item of items) {
       const [row, names] = [make('li'), make('span')]
@@ -52,9 +72,10 @@ export function wireGuide(seen: boolean) {
       row.append(text('span', item.label), names)
       list.append(row)
     }
-    keys.append(text('h4', label), list)
+    group.append(text('h4', label), list)
+    keys.append(group)
   }
-  provide({ guide: { run: open }, keys: { run: () => (open(), keys.scrollIntoView()) } })
+  provide({ guide: { run: () => open() }, keys: { run: () => open(1) } })
   $('guide-close').addEventListener('click', () => panel.close())
   // Keys in the panel are not the transport's or the Notes' (Space, N), as in Settings.
   panel.addEventListener('keydown', (e) => panel.open && e.stopPropagation()) // not while it fades out, still holding the focus
