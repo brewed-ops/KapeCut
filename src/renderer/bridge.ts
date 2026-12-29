@@ -15,6 +15,7 @@ import type { Range } from './notes/notes'
 import type { Choice } from './new-project/choice'
 import type { Clip, FootageProgress, Into, Picked, Seen, Taken as TakenClips } from './footage/footage'
 import type { Brief } from './new-project/brief'
+import type { Study } from './new-project/teardown'
 import type { Reference } from './style/reference'
 import type { ListedTemplate, Style } from './style/template'
 import type { TimeShift } from './timeline/strip-edits'
@@ -107,8 +108,6 @@ export type Bridge = {
     take(file: File): Promise<void>
     /** The same for a file from the open dialog. false: the user picked none. */
     choose(): Promise<boolean>
-    /** The same for the video to follow, from the Project's copy of it. The brief then says it was studied. */
-    study(): Promise<void>
     cancel(): Promise<void>
     /** Makes the Agent's Style the Project's. 'edited': as with a Template, ask and call again with sure. */
     use(sure: boolean): Promise<'done' | 'edited'>
@@ -122,6 +121,18 @@ export type Bridge = {
   brief: {
     get(): Promise<Brief | null>
     set(told: { [K in 'way' | 'notes' | 'captions']?: Brief[K] }): Promise<void>
+  }
+  /** The study of the video to follow (#117, ADR 0019): measured, then described by the user's Agent. One at a time, only for a button
+   *  the user pressed. What is found is kept as it comes, and a start goes on from there. */
+  study: {
+    /** How it stands: the one at work, or what is on the disk of this very video. */
+    get(): Promise<Study>
+    /** Resolves once it began; the rest is news. Throws a sentence for the user when it cannot. */
+    start(agent: AgentName): Promise<void>
+    stop(): Promise<void>
+    /** Puts the moments found so far on the clipboard, as JSON. */
+    copy(): Promise<void>
+    onNews(cb: (study: Study) => void): void
   }
   /** The user's own clips (#114, ADR 0017), each with its voice as an Audio file. One job at a time, none during an Export. */
   footage: {

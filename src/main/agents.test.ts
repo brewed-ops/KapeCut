@@ -132,6 +132,12 @@ describe('how it is started', () => {
     const args = agentArgs('claude', 'win', 'C:\\s.json')
     expect(args[args.indexOf('--tools') + 1]).toBe('Read,Edit,Write,Glob,Grep')
   })
+  test('Claude that studies somebody else’s video reads and writes files, and can do nothing else', () => {
+    for (const os of ['mac', 'win'] as const) {
+      const args = agentArgs('claude', os, '/data/s.json', 'study')
+      expect(args[args.indexOf('--tools') + 1]).toBe('Read,Write')
+    }
+  })
   test('Claude’s settings: commands in the sandbox or not at all; it may read the instructions', () => {
     const s = claudeSettings('mac', ['/Apps/Kape [1]/skills/kapecut', '/data/session.json'], (p) => p.endsWith('kapecut'))
     expect(s.sandbox).toEqual({ enabled: true, failIfUnavailable: true, autoAllowBashIfSandboxed: true, allowUnsandboxedCommands: false })

@@ -16,10 +16,14 @@ export function refusedSays({ added, already, refused }: Taken) {
   return already.length === 1 ? `${already[0].name} is here already.` : 'These clips are here already.'
 }
 
-/** The line beside the button that goes on. adding: the box a video is coming into. */
-export function whySays({ follow, adding }: { follow: boolean; adding: Into | null }) {
+/** The line beside the button that goes on. adding: the box a video is coming into. seconds: how long the one to follow is. */
+export function whySays({ follow, adding, seconds = 0 }: { follow: boolean; adding: Into | null; seconds?: number }) {
   if (!follow) return adding === 'follow' ? 'Your video is coming in. You can write your notes meanwhile.' : 'Add the video to follow first.'
-  return adding === 'footage' ? 'Your clips are still coming in. You can go on.' : ''
+  if (adding === 'footage') return 'Your clips are still coming in. You can go on.'
+  if (seconds <= 90) return ''
+  // Measured with Claude: 10 s a moment. One lasts about 4.5 s where there are few cuts, and there are 120 at most (study/moments.ts).
+  const minutes = (Math.min(120, seconds / 4.5) * 10) / 60
+  return `Studying a video this long takes about ${Math.max(5, Math.round(minutes / 5) * 5)} minutes and uses more of your plan. A short part works as well.`
 }
 
 /** The box for files over neither, or pasted. follow: that one is taken. */

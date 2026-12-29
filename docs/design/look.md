@@ -75,6 +75,11 @@ veil and a dashed cream line. A Part that reaches under it has a solid accent fr
 On the Follow screen (#115) a box becomes the video dropped in it. What stands on it, names, lengths and buttons, is cream on a dark foot (`--film-foot`) in
 every theme, as it lies over a film of any colour. An empty box is a dashed `--dim` line on `--panel`, amber while a file is held over it.
 
+## The study of a video
+
+On the Study screen (#117) the bar is `--accent` on `--panel-2`, with a small dot that fades in and out while it works (still with Reduce motion) beside its words. The stills of the video light up from 20% as their Frames are
+measured. What was found stands on four Lanes in the colours of scenes, camera, type and sound, `--on-crew` on them; the times in the rows are `--accent`. What nobody is sure of is said in `--muted` after the words.
+
 ## A Run
 
 While KapeCut runs the user's AI (#119) a line stands under the Stage: a small `--accent` dot that fades in and out (still with Reduce motion), what is going on in `--text`,

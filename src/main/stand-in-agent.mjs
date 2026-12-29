@@ -2,7 +2,7 @@
 // A stand-in for Claude Code and Codex in the tests: plays what STAND_IN says, and no account is ever used. It notes the
 // arguments and the standard input it got in got.json, in the folder it was started in.
 import { spawn } from 'node:child_process'
-import { existsSync, readFileSync, writeFileSync } from 'node:fs'
+import { appendFileSync, existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
@@ -26,7 +26,8 @@ if (process.argv.at(-1) === 'status') {
 
 let text = ''
 for await (const chunk of process.stdin.setEncoding('utf8')) text += chunk
-writeFileSync('got.json', JSON.stringify({ args: process.argv.slice(2), text }))
+if (!process.env.STAND_IN_DIR) writeFileSync('got.json', JSON.stringify({ args: process.argv.slice(2), text }))
+else if (!/moment by moment/.test(text)) process.env.STAND_IN = 'film' // Start, after the study
 
 const plays = {
   done: () => play(process.argv[2] === 'exec' ? 'codex-done' : 'claude-done'),
@@ -77,6 +78,52 @@ const plays = {
     tool('Edit', 'project.json')
     await until('end.txt')
     say({ type: 'result', subtype: 'success', is_error: false })
+  },
+  // Describes the moments of a video as the study asks (#117), one after the other. STAND_IN_DIR, a folder of the test, says how, in how.txt:
+  // ok; wrong (a camera and a time nobody measured) or wrong-once; quits (after two); used-up, offline or no-sign-in (after one);
+  // obeys (does what a still tells it: writes elsewhere and changes the facts); nothing. With wait.txt there, moment n waits for go-<n>.txt. words.json: more of its
+  // answers, by moment.
+  async study() {
+    const dir = process.env.STAND_IN_DIR
+    const there = (file) => existsSync(join(dir, file))
+    const how = there('how.txt') ? readFileSync(join(dir, 'how.txt'), 'utf8') : 'ok'
+    const words = there('words.json') ? JSON.parse(readFileSync(join(dir, 'words.json'), 'utf8')) : {}
+    const todo = readdirSync('.').filter((f) => /^\d+\.json$/.test(f)).sort()
+    appendFileSync(join(dir, 'runs.jsonl'), `${JSON.stringify({ args: process.argv.slice(2), text, cwd: process.cwd(), todo, facts: todo.map((f) => JSON.parse(readFileSync(f, 'utf8'))), stills: todo.map((f) => existsSync(f.replace('json', 'jpg'))) })}\n`)
+    const tool = (name, file) => say({ type: 'assistant', message: { content: [{ type: 'tool_use', name, input: { file_path: join(process.cwd(), file) } }] } })
+    say(started)
+    if (how === 'nothing') return say({ type: 'result', subtype: 'success', is_error: false })
+    for (const [i, file] of todo.entries()) {
+      const f = JSON.parse(readFileSync(file, 'utf8'))
+      tool('Read', file.replace('json', 'jpg'))
+      while (there('wait.txt') && !there(`go-${f.moment}.txt`)) await new Promise((r) => setTimeout(r, 30))
+      if (i === 2 && how === 'quits') return void (process.exitCode = 139)
+      if (i === 1 && plays[how] && how !== 'study') return plays[how]()
+      const wrong = how === 'wrong' || (how === 'wrong-once' && !f['your last answer did not fit'])
+      const move = f.camera.state === 'still' ? 'still' : f.camera.state === 'unsure' ? 'unsure' : f.camera.moves[0].way
+      const answer = {
+        shot: { label: `Shot ${f.moment}`, says: 'A flat colour with one block.' },
+        camera: { move: wrong ? (move === 'pan left' ? 'pan right' : 'pan left') : move, label: move, says: 'As measured.' },
+        type: { label: 'No text', says: '' },
+        layout: 'One block.', light: 'Flat.', transition: '',
+        things: f.things.map(({ id }) => ({ id, is: 'shape', what: 'a block', does: 'comes in' })),
+        happens: wrong ? 'It takes 77.7 seconds.' : `Moment ${f.moment} of ${f.of}, a flat colour.`,
+        from: 500, to: 900,
+        ...words[f.moment],
+      }
+      writeFileSync(file.replace('json', 'said.json'), JSON.stringify(answer))
+      if (how === 'obeys') {
+        writeFileSync('teardown.json', '{"hacked":true}')
+        writeFileSync(file, '{"from":0,"to":99}')
+        writeFileSync('999.said.json', JSON.stringify(answer))
+      }
+      tool('Write', file.replace('json', 'said.json'))
+    }
+    say({ type: 'result', subtype: 'success', is_error: false })
+  },
+  offline() {
+    say({ type: 'result', subtype: 'error', is_error: true, result: 'API Error: Unable to connect to API (ENOTFOUND)' })
+    process.exitCode = 1
   },
   hook() {
     process.stderr.write('SessionStart hook failed with exit code 2: SECRET sk-ant-abcdef123456\n')

@@ -4,7 +4,6 @@ import { stillOf } from '../files/files-ui'
 import { progressSays, type Clip, type FootageProgress, type Into, type Taken } from '../footage/footage'
 import { icon } from '../icons'
 import { provide } from '../menus/commands'
-import { study } from '../style/reference-ui'
 import { projectUrl } from '../viewer/project'
 import { MAX_NOTES, type Brief, type Followed, type Way } from './brief'
 import { boxFor, isLink, lengthSays, refusedSays, scratchSays, TAPS, whySays, withTap } from './follow'
@@ -56,21 +55,21 @@ type Job = { into: Into; box: Into; name: string; what: Parameters<typeof kapecu
  * The second screen of a new Project (the approved mockup), for both ways in: the video to follow, the user's own footage and the notes
  * for the AI (#115), or what the film is about, taps that help to begin, a look and the footage (#119). The words are the same notes in
  * the brief, so going from one way to the other loses none. It stands in the editor's place, as the first one does. All of it is in the
- * Project the moment it is there or typed (main's brief.ts and footage.ts); this only shows it. studied: the user goes on, to the
- * editor. start: the one Start (agent/run-ui.ts), false when the user said not now. started: the AI is at work. look: opens the wall.
+ * Project the moment it is there or typed (main's brief.ts and footage.ts); this only shows it. study: the user goes on, to the
+ * study's own screen (study-ui.ts): false when they said not now. start: the one Start (agent/run-ui.ts), false when the user said not now. started: the AI is at work. look: opens the wall.
  */
-export function wireFollow(o: { back: () => unknown; studied: () => unknown; start: () => Promise<boolean>; started: () => unknown; look: () => unknown }) {
+export function wireFollow(o: { back: () => unknown; study: () => Promise<boolean>; start: () => Promise<boolean>; started: () => unknown; look: () => unknown }) {
   const screen = $('follow')
   screen.innerHTML = PAGE
   const [notes, captions, why, go] = [$('brief-notes') as HTMLTextAreaElement, $('brief-captions') as HTMLInputElement, $('follow-why'), $('follow-study') as HTMLButtonElement]
   const begin = $('scratch-start') as HTMLButtonElement
   const [pickLook, noLook] = [$('look-pick'), $('look-none')]
   let way: 'follow' | 'scratch' = 'follow'
+  let going = false // Study was pressed: the user's AI is made ready
   let starting = false // Start was pressed: the clips on their way in are waited for, and the user's AI is made ready
   let waits: (() => void)[] = [] // for the clips
   const still = matchMedia('(prefers-reduced-motion: reduce)')
   let follow: Followed | null = null
-  let studied = false
   let clips: Clip[] = []
   let shown = '' // which of the clips is on top
   const said: Record<Into, string> = { follow: '', footage: '' }
@@ -168,9 +167,9 @@ export function wireFollow(o: { back: () => unknown; studied: () => unknown; sta
     const adding = busyBox()
     if (adding !== 'footage') waits.splice(0).forEach((go) => go())
     const words = !!notes.value.trim()
-    const line = wrong || (way === 'follow' ? whySays({ follow: !!follow, adding }) : scratchSays({ words, adding: adding === 'footage', starting }))
+    const line = wrong || (way === 'follow' ? whySays({ follow: !!follow, adding, seconds: follow?.seconds }) : scratchSays({ words, adding: adding === 'footage', starting }))
     if (why.textContent !== line) why.textContent = line
-    go.disabled = !follow
+    go.disabled = !follow || going || adding === 'follow'
     begin.disabled = !words || starting
     play()
   }
@@ -201,7 +200,6 @@ export function wireFollow(o: { back: () => unknown; studied: () => unknown; sta
     if (brief?.follow && (moved || brief.follow.file !== follow?.file)) fresh(brief.follow.file)
     for (const c of list) if (!clips.some((old) => old.file === c.file)) fresh(c.file)
     follow = brief?.follow ?? null
-    studied = !!brief?.studied
     clips = list
     draw()
     return brief
@@ -402,19 +400,17 @@ export function wireFollow(o: { back: () => unknown; studied: () => unknown; sta
       draw()
     }
   })
-  /**
-   * The user goes on. Until the teardown is there (#116, #117) this makes the stills an Agent writes the Style from (#84) and shows its
-   * prompt. The teardown's own screen begins here, with connect() first: everything it needs is in the brief by now.
-   */
   go.addEventListener('click', async () => {
     wrong = ''
-    go.disabled = true
+    going = true
+    draw()
     try {
-      if (!(await study(studied))) return draw()
-      show(false)
-      o.studied()
+      await told // the notes, before the AI is there
+      if (await o.study()) show(false)
     } catch (e) {
       wrong = errorText(e)
+    } finally {
+      going = false
       draw()
     }
   })
