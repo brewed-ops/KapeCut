@@ -184,6 +184,27 @@ test("a clip's voice that is not in step with its picture fails its Scene; one t
   expect(code).toBe(1)
 })
 
+test('the stills show the captions of what was heard, and none when they are off (ADR 0023)', () => {
+  test.setTimeout(240_000)
+  const VOICE = 'footage/talk.voice.flac'
+  const still = (captions: unknown) => {
+    const dir = project({ 'talk.html': scene("const g = document.getElementById('c').getContext('2d'); window.TOTAL = 2; window.renderAt = kcParts([], () => { g.fillStyle = '#ff0000'; g.fillRect(0, 0, 1080, 1920) })", '<script src="kc-parts.js"></script>') })
+    cpSync('skills/kapecut/kc-parts.js', join(dir, 'kc-parts.js'))
+    for (const d of ['footage', '.kapecut']) mkdirSync(join(dir, d))
+    execFileSync('ffmpeg', ['-v', 'error', '-y', '-f', 'lavfi', '-i', 'sine=d=2', join(dir, VOICE)], { timeout: 30_000 })
+    writeFileSync(join(dir, '.kapecut/words.json'), JSON.stringify({ version: 1, clips: { [VOICE]: { bytes: readFileSync(join(dir, VOICE)).length, words: [['Good', 0.5, 1], ['morning.', 1, 1.6]] } } }))
+    writeFileSync(join(dir, 'project.json'), JSON.stringify({ size: { w: 1080, h: 1920 }, fps: 30, scenes: ['talk.html'], audio: [{ file: VOICE, scene: 'talk.html', start: 0, from: 0, to: 2 }], captions }))
+    const stills = mkdtempSync(join(tmpdir(), 'kapecut-stills-'))
+    const { out } = run(resolve('skills/kapecut/check-scenes.mjs'), dir, process.cwd(), [stills, '--at=1.2'])
+    expect(out).toContain('PASS talk.html')
+    // Of the still made small: how many of its points are not the red ground.
+    const rgb = execFileSync('ffmpeg', ['-v', 'error', '-i', join(stills, 'scene-1-t1.2.png'), '-vf', 'scale=108:192:flags=neighbor', '-f', 'rawvideo', '-pix_fmt', 'rgb24', 'pipe:1'], { timeout: 30_000 })
+    return Array.from({ length: 108 * 192 }, (_, i) => rgb[i * 3]).filter((red) => red < 200).length
+  }
+  expect(still({})).toBeGreaterThan(50)
+  expect(still(false)).toBe(0)
+})
+
 test('without Playwright the checker says how to install it and runs the still check', () => {
   test.setTimeout(300_000) // up to 30 s a Scene in the fallback
   // A copy of the skill outside the repo, run from outside it: no node_modules resolves Playwright.
