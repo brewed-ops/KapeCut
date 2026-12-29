@@ -10,7 +10,7 @@ import { copied, edited, keepsLocked, moved, nearestCut, placed, removed, type C
 import type { PartEdits } from './part-edits'
 import { all, count, follow, has, joined, KINDS, NONE, only, toggled, upTo, type Kind, type Lists, type Selection, type Thing } from './selection'
 import { faded, louder, pointAdded, pointAt, pointMoved, pointRemoved, slipped, split as splitSound, trimmed as trimmedSound, trimRange, type End } from './sound-edits'
-import { split, trimmed, unjoined, type Edge } from './strip-edits'
+import { split, trimmed, unjoined, type Edge, type Ripple } from './strip-edits'
 
 const MAC = document.documentElement.dataset.platform === 'darwin'
 type Keys = { shiftKey: boolean; ctrlKey: boolean; metaKey: boolean }
@@ -148,7 +148,7 @@ export function wireSelect(o: {
     const s = unlocked(now())
     const stay = now().sound.length - s.sound.length
     if (!s.strip.length && !s.sound.length) return say(LOCKED), false
-    if (s.strip.length === o.film().scenes.length) return say(`A film needs at least one Scene, so these were not ${verb === 'Cut' ? 'cut' : 'removed'}. Leave one of them out, then try again`), false
+    if (s.strip.length && o.film().scenes.every((entry, i) => s.strip.includes(i) || stripOf(entry).off)) return say(`A film needs at least one Scene${s.strip.length < o.film().scenes.length ? ' that is on' : ''}, so these were not ${verb === 'Cut' ? 'cut' : 'removed'}. Leave one of them out, then try again`), false
     const rows = o.rows()
     const cuts = [...s.strip].reverse().map((i) => ({ at: rows[i].start, by: rows[i].start - rows[i].end }))
     const alone = solo.sound.filter((i) => !s.sound.includes(i)).map((i) => i - s.sound.filter((j) => j < i).length)
@@ -514,6 +514,13 @@ export function wireSelect(o: {
       const next = join ? { ...stripOf(scenes[i]), join } : unjoined(scenes[i])
       return make(name, { scenes: scenes.map((s, j) => (j === i ? plainEntry(next) : s)) }, now(), { hold })
     },
+    film: o.film,
+    rows: o.rows,
+    time: o.time,
+    /** The Strip the playhead is on; -1 when the film has no Frames. */
+    under,
+    /** An edit whose `ripples`, the last in the film first, sounds and markers follow when they do. `then` is picked after it. False: refused, and why is said. */
+    change: (name: string, change: Partial<Film>, ripples: Ripple[], then: Selection, seek?: number) => make(name, edited(o.film(), ripples, () => change), then, { seek }),
     /** Sound i as it is now, if it is still that file. */
     sound: (i: number, file: string) => (o.film().audio[i]?.file === file ? o.film().audio[i] : undefined),
     /** Sound `i`, which a drag began on as `was`, becomes `next`. False: refused, and why is said. */

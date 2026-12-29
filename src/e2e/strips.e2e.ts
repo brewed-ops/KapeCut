@@ -92,6 +92,23 @@ for (const [where, w, h, exported] of [['the Design size', 1080, 1080, 1080], ['
     expect(scenesOf(dir)).toEqual(FILM) // opened, played and exported: nothing written
   })
 
+test('at the slowest and the fastest speed the Export has the very moments the Stage shows, a new one on every Frame', async () => {
+  const dir = project([{ file: 'a.html', to: 0.5, speed: 0.25 }, { file: 'a.html', hold: 0.5, length: 0.1 }, { file: 'a.html', from: 0.5, speed: 4 }], { w: 1080, h: 1080 })
+  const out = join(mkdtempSync(join(tmpdir(), 'kapecut-out-')), 'out.mp4')
+  const { app, page } = await launch({ project: dir, onLaunch: answerSave(out) })
+  try {
+    const ms = (from: number, n: number, speed: number) => Array.from({ length: n }, (_, k) => [0, Math.round((from + (k / 30) * speed) * 1000)])
+    const film = [...ms(0, 60, 0.25), ...ms(0.5, 3, 0), ...ms(0.5, 12, 4)] // 1.5 s at 4x: 11.25 Frames
+    await expect(page.locator('#total')).toHaveText(`/ ${((film.length - 1) / 30).toFixed(2)}s`)
+    expect((await onStage(page, film.length)).map(read)).toEqual(film)
+    await page.locator('#export').click()
+    await expect(page.locator('#export-status')).toHaveText(/^Exported /, { timeout: 60_000 })
+    expect(inFile(out, 1080).map(read)).toEqual(film)
+  } finally {
+    await app.close()
+  }
+})
+
 test('the Timeline and the Scenes grid say what each Strip is, with a picture of what it shows, its Parts and its beats', async () => {
   const PARTS = `window.PARTS = [{ lane: 'type', label: 'early', from: 0, to: 0.3 }, { lane: 'type', label: 'word', from: 0.7, to: 1.2 }]; window.EVENTS = [{ name: 'hit', t: 1 }, { name: 'gone', t: 1.5 }]`
   const { app, page } = await launch({ project: project(['b.html', { file: 'a.html', from: 0.5, to: 1.3, speed: 2 }, HELD, OFF, 'b.html'], { more: PARTS }) })
