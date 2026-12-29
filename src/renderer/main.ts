@@ -156,6 +156,7 @@ async function openProject(dir: string, opened: Project & { name: string }, path
   let layout = sceneLayout([], project.fps)
   let film: FilmPart[] = [] // every Part in Project time, new after each reload
   let shown: Slot | undefined // the Scene page on screen
+  let drawing: Promise<unknown> = Promise.resolve() // the last draw, done or not
   let draws = 0 // bumped per draw, so a slow async draw never shows its page over a later one
   const win = (slot: Slot) => slot.frame.contentWindow as unknown as SceneWindow
   // The values the user changed by hand (ADR 0015). A Scene asks for its own as it opens; its page here or in an Export.
@@ -311,6 +312,7 @@ async function openProject(dir: string, opened: Project & { name: string }, path
     else if (problem) showSceneError(slot.file, problem)
     else stage.querySelector('.error')?.remove()
     if (slot.error) return show(slot)
+    if (replay.covers()) return // pictures of the film hide it (#79)
     if (exporting) return // an Export may be drawing the viewer's own pages, so only the labels move
     // Only a throw from the Scene's own renderAt is a Scene error, at the Scene time it was given. Only the newest draw
     // decides it: an older one landing late says nothing about the Frame on screen.
@@ -334,6 +336,7 @@ async function openProject(dir: string, opened: Project & { name: string }, path
       failed(e)
     }
     const done = Promise.resolve(drawn).then(passed, failed)
+    drawing = done.catch(() => {})
     if (slot === shown) return done
     return done.then(() => me === draws && slot.frame.isConnected && show(slot))
   }
@@ -404,6 +407,7 @@ async function openProject(dir: string, opened: Project & { name: string }, path
   const replay = wireReplay({
     tr,
     size: project.size,
+    fps: project.fps,
     film: () => ({ duration: layout.duration, scenes: layout.rows(), parts: film }),
     lanes: () => decoded,
     clip: tl.clipBox,
@@ -412,6 +416,16 @@ async function openProject(dir: string, opened: Project & { name: string }, path
     keepTabs: panels.keep,
     front: panels.show,
     urlOf: projectUrl,
+    moment: (t) => layout.locate(t).sceneTime,
+    frame: async (file, t) => {
+      const slot = slots.get(file)!
+      if (slot.error) throw new Error(slot.error)
+      await win(slot).renderAt!(t)
+      const canvas = canvasOf(slot)
+      if (!canvas) throw new Error(`${file} has no canvas`)
+      return canvas
+    },
+    drawn: () => drawing,
   })
   const zone = wireZone({
     size: project.size,
@@ -664,6 +678,7 @@ async function openProject(dir: string, opened: Project & { name: string }, path
     // In the reload queue, so a save waits for the Export instead of swapping the Scene page under it.
     queue = queue
       .catch(() => {})
+      .then(replay.settled) // it may draw the same pages
       .then(() => {
         exportQueued = false // exportProject sets exporting from here, or refuses
         if (projectError) return refuse('project.json has an error. Fix it, save, then Export') // its Scene list is not the one on screen
