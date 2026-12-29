@@ -586,6 +586,7 @@ export function createShow(at: Places) {
         if (a.goal) goals[a.act.id] ??= a.goal
       }
       if (acts.every((a) => a.done)) letLoose()
+      for (const [key, { now }] of values) if (!Object.keys(now).length) values.delete(key) // the film's own again
       if (time > LONG + 1.2 * acts.length) clear()
       return goals
     },

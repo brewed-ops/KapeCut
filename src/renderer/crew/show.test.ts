@@ -109,12 +109,29 @@ test('new words are typed in the picture and on the clip, then the film has its 
   const words = (text: string) => part('one', 0, 3, { label: text, values: { x: 100, y: 100, w: 600, h: 120, text } })
   s.save(film([strip('a', 0, 5)], [words('First pour')]), film([strip('a', 0, 5)], [words('First light')]))
   const seen = new Set<unknown>()
-  s.run(12, () => seen.add(s.show.values.get('one')?.now.text))
+  expect(s.run(12, () => seen.add(s.show.values.get('one')?.now.text))).toBeLessThan(5)
   expect(seen).toContain('First pour')
   expect(seen).toContain('First ')
   expect(seen).toContain('First light')
   expect(s.show.values.size).toBe(0)
   expect(s.show.labels.size).toBe(0)
+})
+
+test('a piece of the picture is taken to its new place and grows on the way, a colour soaks in, and both end soon', () => {
+  const s = theatre({ shown: true })
+  const at = (x: number, w: number, color: string) => film([strip('a', 0, 5)], [part('one', 0, 3, { lane: 'layout', values: { x, y: 100, w, h: 120, color } })])
+  s.save(at(100, 200, '#000000'), at(900, 400, '#ffffff'))
+  const seen: { x: number; w: number; color?: string }[] = []
+  const took = s.run(12, () => {
+    s.show.pictureOf('one', { x: 100, y: 100, w: 200, h: 120 }, { x: 900, y: 100, w: 400, h: 120 })
+    const now = s.show.values.get('one')?.now
+    if (now) seen.push(now as never), (seen[seen.length - 1] = { ...seen.at(-1)! })
+  })
+  expect(took).toBeLessThan(6)
+  expect(seen[0]).toMatchObject({ x: 100, w: 200, color: '#000000' })
+  expect(seen.some((v) => v.x > 300 && v.x < 700 && v.w > 210 && v.w < 390)).toBe(true)
+  expect(seen.some((v) => v.color && !['#000000', '#ffffff'].includes(v.color))).toBe(true)
+  expect(s.show.over).toBe(true)
 })
 
 test('a Scene taken out leaves in the hand, and the ones after it move up', () => {
