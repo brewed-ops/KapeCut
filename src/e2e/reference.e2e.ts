@@ -4,7 +4,7 @@ import { cpSync, existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, wri
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { boxOf } from './box'
-import { toEditor, pick, startWithoutStyle } from './menu'
+import { pick, startWithoutStyle } from './menu'
 import { launch } from './launch'
 
 // The user's own video or picture as the look of the film (#84, ADR 0011): stills, the prompt, the Agent's sample, the yes.
@@ -110,7 +110,6 @@ test('on the style screen: a dropped video becomes stills, the prompt, a sample 
     await expect(own(page).locator('#own-title')).toHaveText('This is the look now.')
     await own(page).getByRole('button', { name: 'Done' }).click()
     await expect(page.locator('#pick')).toBeHidden()
-    await toEditor(page)
     await expect(page.locator('.set-up')).toContainText('Look: Mine')
     expect(existsSync(join(dir, '.kapecut', 'reference', 'style'))).toBe(false)
     await expect(page.locator('#file-list > li')).toHaveCount(1) // the Style, one item

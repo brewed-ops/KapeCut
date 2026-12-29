@@ -209,7 +209,7 @@ iframe.export { position: fixed; top: 0; left: 0; border: 0; visibility: hidden;
 #export-progress[hidden] { opacity: 0; }
 @starting-style { #export-progress { opacity: 0; } }
 header #export-status.done { color: var(--accent); }
-header #export-status:is(.done, .failed) { text-transform: none; letter-spacing: normal; } /* a sentence or a path, to be read */ /* Export done: the one amber status */
+header #export-status:is(.done, .failed) { text-transform: none; letter-spacing: var(--track-mono); } /* a sentence or a path, to be read */ /* Export done: the one amber status */
 .primary:disabled, .transport button:disabled { opacity: 0.4; cursor: default; } /* transport: an Export runs (#123) */
 .primary:focus-visible { outline: 2px solid var(--text); outline-offset: 3px; }
 
