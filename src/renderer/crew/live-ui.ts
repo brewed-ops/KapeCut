@@ -8,12 +8,14 @@ import type { Size } from '../viewer/project'
 import { lineStep } from './activity'
 import { crew } from './crew-ui'
 import { clamp, MEMBERS, type CursorId, type Goal, type Point } from './motion'
-import { createWander, heardWork, saysNow, type Rect as Room, type Work } from './work'
+import { createLines, createShifts, createWander, heardWork, saysNow, type Rect as Room, type Work } from './work'
 import { gather, meet, nextBeat, partOf, quiet, savedStep, type Film, type Past, type Step, type Target } from './steps'
 
 const SOON = 120 // ms a save waits for the ones that come with it
 const BEAT = 900 // ms between two moves, so a run of saves is a few flights, not a swarm
-const QUIET = 10_000 // ms without a step, then a cursor goes home
+const QUIET = 10_000 // ms without a step, then the header says so
+const STAY = 2000 // ms a cursor stays where it has come to: nobody stands about on the film (#118)
+const LOST = 5000 // ms it may take to get there
 const MAX_LINES = 200
 const NEAR = 14 // px from its place, drift included: it has arrived
 const TAG = 74 // px a name tag takes beside its arrow, so on the last clips it stays off the panel next door
@@ -129,16 +131,23 @@ export function wireLive(opened: number, cursors: boolean) {
       if (!landed && last && last.clip !== null && at && Math.hypot(at.x - last.x, at.y - last.y) < NEAR) {
         landed = performance.now()
         crew.tap(id)
+        if (homing.has(id)) stay(id, STAY)
       }
       // At a clip it takes hold and pulls at its end for a moment, as in a Replay build, then it lets go
       return last && target.on === 'part' && last.clip === undefined && landed && performance.now() - landed < HOLD ? { ...last, clip: 'end' } : last
     })
   }
 
-  // At work (#118): while the user's AI has a Run going, one cursor stays where that work is and says what it is.
+  // At work (#118): while the user's AI has a Run going, one or two cursors are where that work is and say what it is.
   let work: Work | null = null
-  let glance: ReturnType<typeof setTimeout> | undefined
-  const wander = createWander(Date.now() % 997, () => work && crew.tap(work.id, 0.45, false))
+  let looking: ReturnType<typeof setInterval> | undefined
+  const atWork = new Set<CursorId>()
+  const seed = Date.now() % 997
+  const wander = createWander(seed, () => atWork.has('timeline-scenes') && crew.tap('timeline-scenes', 0.45, false))
+  const along = createLines(seed)
+  const shifts = createShifts(seed)
+  /** Whether the Code panel shows this file, or any, where it can be seen. */
+  const showsCode = (file = follow.stage().scene) => !!file && !tabOf('code') && $('code-text').checkVisibility({ visibilityProperty: true }) && !!follow.code(file)
   /** The place of the work now, clear of every word there. */
   const room = (w: Work): Room | undefined => {
     const box = $('tl-scroll').getBoundingClientRect()
@@ -164,45 +173,61 @@ export function wireLive(opened: number, cursors: boolean) {
     const end = Math.min(r.right, box.right) - 14
     return { left: Math.max(box.left + 6, end - 90), right: Math.max(box.left + 8, end), top, bottom }
   }
-  const toWork = () => {
-    if (!work || !cursors) return
-    const { id } = work
+  const toWork = (id: CursorId) => {
+    atWork.add(id)
     crew.send(id, () => {
       if (!work) return null
-      crew.say(id, saysNow(work, Date.now()))
+      if (id === 'code') {
+        const r = $('code-text').getBoundingClientRect()
+        return r.width ? { ...along(performance.now(), { left: r.left + 34, right: r.right - 16, top: r.top, bottom: r.bottom - 14 }, crew.still()), edge: innerWidth } : null
+      }
       const r = room(work)
       return r ? { ...wander(performance.now(), r, crew.still()), above: !!$('strips').children.length || !!$('to-come-first').children.length, edge: $('timeline').getBoundingClientRect().right } : null
     })
   }
-  const leaveWork = (was: Work) => {
-    crew.say(was.id, null)
-    clearTimeout(homing.get(was.id))
-    homing.delete(was.id)
-    crew.home(was.id)
+  /** Who the work is with now is out, the others go home. One that is at a save just made comes when it is done there. */
+  const arrange = () => {
+    const now = work && cursors ? shifts(work, performance.now(), showsCode) : []
+    for (const id of atWork) {
+      if (now.includes(id)) continue
+      atWork.delete(id)
+      if (!homing.has(id)) (crew.say(id, null), crew.home(id))
+    }
+    for (const id of now) {
+      if (!atWork.has(id) && !homing.has(id)) toWork(id)
+      if (atWork.has(id)) crew.say(id, saysNow(work!, Date.now()))
+    }
   }
   const hear = (news: Parameters<typeof heardWork>[1]) => {
     const was = work
     work = heardWork(was, news, follow.film().scenes)
-    if (!work) return void (was && leaveWork(was))
-    if (!cursors) return
-    toWork()
-    if (!work.look || work.look === was?.look) return
+    if (!work) return void (clearInterval(looking), arrange())
+    if (!was) looking = setInterval(arrange, 300)
+    arrange()
+    if (!cursors || !work.look || work.look === was?.look) return
     const { id, file } = work.look
     if (!tile(file)) return
     crew.say(id, 'looking')
-    fly(id, { on: 'tile', file })
-    clearTimeout(glance)
-    clearTimeout(homing.get(id))
-    homing.set(id, setTimeout(() => goHome(id), QUIET / 2))
-    glance = setTimeout(() => crew.say(id, null), QUIET / 2)
+    out(id, { on: 'tile', file })
   }
 
   const homing = new Map<CursorId, ReturnType<typeof setTimeout>>()
   const goHome = (id: CursorId) => {
     clearTimeout(homing.get(id))
     homing.delete(id)
-    if (work?.id === id && cursors) return toWork()
+    if (atWork.has(id) && cursors) return toWork(id)
+    crew.say(id, null)
     crew.home(id)
+  }
+  /** Home, or back to its work, after so many ms. */
+  const stay = (id: CursorId, ms: number) => {
+    clearTimeout(homing.get(id))
+    homing.set(id, setTimeout(() => goHome(id), ms))
+  }
+  /** Out to something that was done, for a moment. */
+  const out = (id: CursorId, target: Target) => {
+    stay(id, LOST)
+    fly(id, target)
   }
   provide({
     'live-cursors': {
@@ -210,7 +235,7 @@ export function wireLive(opened: number, cursors: boolean) {
         const was = cursors
         cursors = !was
         if (!cursors) [...homing.keys()].forEach(goHome)
-        if (work) cursors ? toWork() : leaveWork(work)
+        arrange()
         menusChanged()
         try {
           cursors = await kapecut.settings.setLiveCursors(!was)
@@ -286,10 +311,8 @@ export function wireLive(opened: number, cursors: boolean) {
     working = setTimeout(() => showWorking(false), QUIET)
     if (!cursors) return
     for (const [id, target] of Object.entries(now.moves) as [CursorId, Target][]) {
-      if (work?.id === id) continue // it is there already, and what was saved is carried out by the show
-      clearTimeout(homing.get(id))
-      homing.set(id, setTimeout(() => goHome(id), QUIET))
-      fly(id, target)
+      if (id === 'timeline-scenes' && atWork.has(id)) continue // it is there already, and what was saved is carried out by the show
+      out(id, target)
     }
   }
   const schedule = () => (timer ??= setTimeout(() => void act(), Math.max(SOON, moved + BEAT - performance.now())))

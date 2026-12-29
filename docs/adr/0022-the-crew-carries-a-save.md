@@ -19,9 +19,14 @@ would take the playhead out of the user's hand.
 **One physics.** `motion.ts` steps cursors and what they carry together, 240 times a second, so a heavy clip pulls at the hand. The
 Timeline's clips stay their own elements with a transform. With nobody at work and no show, none of this runs.
 
-**At work between saves.** An AI may write for minutes before a save. Until then one cursor stays at the Scene that the Run's
-events name (ADR 0016), says what was heard for seven seconds and after that only that it goes on. With no Scene known it looks along
-the film. It never touches a clip as if it changed it.
+**At work between saves.** An AI may write for minutes before a save. Until then one or two cursors are at work, and only where the Run's
+events (ADR 0016) say: `scenes` at the Scene in hand, or the one a change was asked about, and `code` going along the lines of the page being read or
+written, when that is the one in the Code panel. With nothing heard they take turns, and with no Scene known `scenes` looks along the film. Their
+words are what was heard, for seven seconds or as long as a page is being written, and after that only that it goes on. They never touch a clip as
+if they changed it. Any other cursor goes home two seconds after it has come to its place: nobody stands about on the film.
+
+**Claude tells early what it writes** (`--include-partial-messages`, `begins`): the name of the file comes seconds, for a long page minutes, before
+the page. It costs no work of the AI, only small lines to read. Of them only that name is taken; the study of a video goes without.
 
 Considered: playing the show first and the film after (it would hold back what is on the disk, and Export with it); asking the AI
 to describe its changes (more calls, and it could be wrong); fixed-length moves (they cannot be taken over halfway).

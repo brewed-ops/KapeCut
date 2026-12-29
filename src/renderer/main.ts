@@ -1041,6 +1041,7 @@ async function openProject(dir: string, opened: Project & { name: string }, path
   })
   // Main asks for the AI, which cannot see its own film (#118): what is saved by then, and never in the middle of an Export.
   kapecut.agent.onFilm(async (ask, stopped) => {
+    byOthers = true // what is new by then is the AI's: the Crew goes on with what it carries
     await queueSave('project.json')
     while ((exporting || exportQueued) && !stopped()) await new Promise((r) => setTimeout(r, 500))
     if (projectError) return [{ file: 'project.json', total: null, frames: 0, faults: [{ kind: 'broken', scene: 'project.json', why: projectError }], notes: [], jumps: [], picture: null }]

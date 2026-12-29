@@ -119,6 +119,20 @@ describe('how it is started', () => {
     expect(args.join(' ')).not.toMatch(/dangerously|bypass|danger-full-access|yolo|full-auto/i)
     expect(args.join('')).not.toMatch(/["\r\n]/) // what a .cmd cannot be given safely
   })
+  test('Claude says which file it is about to write as soon as it knows, and once', () => {
+    const read = reader('claude', PROJECT)
+    const event = (event: object) => read({ type: 'stream_event', event })
+    const part = (partial_json: string) => event({ type: 'content_block_delta', index: 1, delta: { type: 'input_json_delta', partial_json } })
+    expect(event({ type: 'content_block_start', index: 1, content_block: { type: 'tool_use', name: 'Write', input: {} } })).toEqual([])
+    expect(part('{"file_path": "/films/Coffee & \\"Te')).toEqual([])
+    expect(part('a\\"/last-sip.html", "content": "<p>')).toEqual([{ kind: 'begins', what: 'writes', file: 'last-sip.html' }])
+    expect(part('{\\"file_path\\": \\"x\\"}')).toEqual([])
+    expect(event({ type: 'content_block_stop', index: 1 })).toEqual([])
+    expect(event({ type: 'content_block_delta', index: 0, delta: { type: 'text_delta', text: 'Hello' } })).toEqual([])
+    event({ type: 'content_block_start', index: 2, content_block: { type: 'tool_use', name: 'Write', input: {} } })
+    expect(event({ type: 'content_block_delta', index: 2, delta: { type: 'input_json_delta', partial_json: '{"file_path":"/etc/hosts",' } })).toEqual([]) // no file of the Project
+    for (const [job, on] of [['film', true], ['ask', true], ['look', true], ['study', false]] as const) expect(agentArgs('claude', 'mac', '/s.json', job).includes('--include-partial-messages')).toBe(on)
+  })
   test('Claude: edits in its folder only, nobody’s settings, servers or commands, and only the tools it needs', () => {
     const args = agentArgs('claude', 'mac', '/data/s.json')
     const after = (flag: string) => args[args.indexOf(flag) + 1]

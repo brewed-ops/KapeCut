@@ -16,6 +16,8 @@ export type AgentEvent =
   | { kind: 'started' }
   | { kind: 'says'; text: string }
   | { kind: 'does'; what: 'reads' | 'writes' | 'runs'; file: string | null }
+  /** It has begun to write this file; `does` follows once all of it is there. Only Claude tells. */
+  | { kind: 'begins'; what: 'writes'; file: string }
   | { kind: 'needs-sign-in'; message: string }
   | { kind: 'plan-used-up'; message: string; resets?: string }
   | { kind: 'done' }
@@ -99,8 +101,23 @@ export function reader(agent: AgentName, project: string): (line: unknown) => He
   const says = (text: unknown): Heard[] => (str(text).trim() ? [{ kind: 'says', text: scrub(str(text).trim()) }] : [])
 
   let resets: string | undefined
+  let writing: { index: unknown; json: string } | undefined // what a tool that writes was given so far, until its file is known
+  const begins = (event: Any): Heard[] => {
+    if (event.type === 'content_block_start') {
+      const { type, name } = obj(event.content_block)
+      writing = type === 'tool_use' && Object.hasOwn(TOOLS, str(name)) && TOOLS[name] === 'writes' ? { index: event.index, json: '' } : undefined
+    }
+    if (!writing || event.type !== 'content_block_delta' || event.index !== writing.index) return []
+    writing.json += str(obj(event.delta).partial_json)
+    const path = /^\s*\{\s*"(?:file|notebook)_path"\s*:\s*("(?:[^"\\]|\\.)*")/.exec(writing.json)
+    if (!path && writing.json.length < 4000) return []
+    writing = undefined // one look at the start of it: the rest is the file itself
+    const file = path && inProject(JSON.parse(path[1]))
+    return file ? [{ kind: 'begins', what: 'writes', file }] : []
+  }
   const claude = (line: Any): Heard[] => {
     if (line.type === 'system' && line.subtype === 'init') return [{ kind: 'started' }]
+    if (line.type === 'stream_event') return begins(obj(line.event))
     if (line.type === 'rate_limit_event') {
       const { status, resetsAt } = obj(line.rate_limit_info)
       const at = status === 'rejected' && Number.isFinite(resetsAt) ? new Date(resetsAt * 1000) : null
@@ -146,7 +163,7 @@ export function agentArgs(agent: AgentName, os: Os, settings: string, job: 'film
   if (agent === 'claude') {
     // Claude has no sandbox on Windows, so no command there could be kept in the Project: file tools only.
     const tools = job === 'study' ? 'Read,Write' : `Read,Edit,Write,Glob,Grep${os === 'win' ? '' : ',Bash'}`
-    return ['-p', '--output-format', 'stream-json', '--verbose', '--permission-mode', 'acceptEdits', '--tools', tools, '--setting-sources', '', '--settings', settings, '--strict-mcp-config', '--disable-slash-commands', '--no-chrome']
+    return ['-p', '--output-format', 'stream-json', '--verbose', ...(job === 'study' ? [] : ['--include-partial-messages']), '--permission-mode', 'acceptEdits', '--tools', tools, '--setting-sources', '', '--settings', settings, '--strict-mcp-config', '--disable-slash-commands', '--no-chrome']
   }
   const config = [
     'approval_policy=never', // what the sandbox refuses stays refused: nobody is there to say yes

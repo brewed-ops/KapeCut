@@ -211,7 +211,7 @@ A save of the Agent carried out by the Crew: each thing that changed is seen whe
 _Avoid_: animation, transition, Replay build (that one is staged)
 
 **At work**:
-What a cursor is while a **Run** goes on: out of its dock, at the Scene the Agent has in hand, with a few words of what was heard from it, also when nothing is saved for minutes.
+What one or two cursors are while a **Run** goes on: out of the dock, at the Scene or the page the Agent has in hand, with a few words of what was heard from it, also when nothing is saved for minutes.
 _Avoid_: busy, idle
 
 **Crew log**:
