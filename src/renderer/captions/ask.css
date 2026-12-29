@@ -12,7 +12,8 @@
 #follow[data-way='scratch'] .tell .captions-ask div { justify-content: start; }
 #follow[data-way='scratch'] .tell .captions-ask button { flex-grow: 0; }
 :is(.foot, .study-acts) > .captions-ask { display: flex; align-items: center; gap: 14px; }
-:is(.foot, .study-acts) > .captions-ask small, .foot:has(> .captions-ask) #follow-why { display: none; }
+.study-acts > .captions-ask small, .foot:has(> .captions-ask) :is(#follow-why, .sees) { display: none; }
+.foot > .captions-ask small { max-width: 34ch; }
 :is(.foot, .study-acts) > .captions-ask div { flex-wrap: nowrap; }
 .study-head:has(.captions-ask) { flex-wrap: wrap; }
 .study-acts:has(> .captions-ask) { margin-left: auto; }

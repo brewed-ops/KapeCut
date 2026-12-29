@@ -1,3 +1,4 @@
+import { seesSays } from '../connect/words'
 import { kapecut } from '../bridge'
 import { $, errorText } from '../dom'
 import { stillOf } from '../files/files-ui'
@@ -47,7 +48,7 @@ const PAGE = `
     <p class="under">Somebody else’s video? Using it is up to you.</p>
     <p class="under" id="no-footage">No footage? Then your AI draws everything.</p>
   </div>
-  <div class="foot"><button class="back">Back</button><p id="follow-why" role="status"></p><button class="primary" id="follow-study">Study the video</button><button class="primary" id="scratch-start">Start</button></div>`
+  <div class="foot"><button class="back">Back</button><p class="sees">${seesSays()}</p><p id="follow-why" role="status"></p><button class="primary" id="follow-study">Study the video</button><button class="primary" id="scratch-start">Start</button></div>`
 
 /** One lot of files on its way in. into: where main puts it; box: where it shows and ends up, which the user may change meanwhile. replaces: the clip that goes once it is there. */
 type Job = { into: Into; box: Into; name: string; what: Parameters<typeof kapecut.footage.take>[0]; replaces?: string; off?: boolean }

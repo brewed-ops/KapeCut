@@ -77,7 +77,8 @@ itself when you open a Project, 33 to 69 MB, and shows a line under the header u
 meanwhile. Without internet it says so: click **Try again** when you are back online.
 
 Captions from what you say in your clips need one more download, almost 600 MB. KapeCut asks you
-first, and gets nothing when you say no. It listens on your computer: your voice goes nowhere.
+first, and gets nothing when you say no. It listens on your computer, so the sound stays there. Your AI gets
+the words as text, and still pictures from your clips.
 
 Your film is made by your own AI: ChatGPT or Claude. KapeCut gets what it needs from its maker when you first press **Start**,
 and opens the sign-in page. Claude needs a paid plan; with ChatGPT a free account may be enough. What your AI does counts

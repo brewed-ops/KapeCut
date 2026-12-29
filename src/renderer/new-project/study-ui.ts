@@ -3,7 +3,7 @@ import { lastedSays, nextAfter } from '../agent/run-view'
 import { setRunning } from '../agent/status-ui'
 import { kapecut } from '../bridge'
 import { connect, type Ask } from '../connect/connect-ui'
-import { nameOf } from '../connect/words'
+import { nameOf, seesSays } from '../connect/words'
 import { captionsQuestion } from '../captions/ask-ui'
 import { $, errorText, HOLD } from '../dom'
 import { openVideo } from '../video/kc-video'
@@ -140,7 +140,7 @@ export function wireStudy(o: { back: () => unknown; start: () => Promise<boolean
     share.textContent = [working ? lastedSays(Date.now() - study.since) : '', `${Math.floor(most * 100)}%`].filter(Boolean).join(' · ')
     const line = wrong || (working || at === 'done' ? '' : study.wrong || (end && end.kind !== 'done' ? end.message : teardown ? 'What was found so far is kept.' : ''))
     if (why.textContent !== line) why.textContent = line // read out once per change
-    note.textContent = `Your video stays on this computer. ${name()} only sees still pictures from it.`
+    note.textContent = seesSays(name())
     back.hidden = working
     light()
     drawFound()
