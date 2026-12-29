@@ -1,0 +1,55 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="UTF-8" />
+    <title>A year</title>
+    <style>html, body { margin: 0; } canvas { display: block; }</style>
+  </head>
+  <body>
+    <canvas id="c" width="1080" height="1920"></canvas>
+    <script src="../kc-parts.js"></script>
+    <script src="../kape.js"></script>
+    <script src="../motion.js?v=1"></script>
+    <script>
+      const { W, H, S } = motion.page()
+      const { mix, spring, ring, smooth, out, into, clamp, hash, C } = motion
+      motion.speaker(null) // your own video instead of KAPE: motion.speaker(kcVideo('../speaker.mp4')), see style.md
+      const mid = H / 2
+      const SAY = [[0.1, 0.3, 'I'], [0.32, 0.66, 'spent', 1], [0.7, 0.8, 'a'], [0.82, 1.2, 'year', 1], [1.34, 1.66, 'looking'], [1.68, 1.8, 'for'], [1.9, 2.02, 'the'], [2.04, 2.34, 'best', 1], [2.38, 2.8, 'cup.', 1]]
+
+      window.TOTAL = 4.2
+      window.EVENTS = [{ name: 'year', t: 0.82 }, { name: 'cup', t: 2.4 }, { name: 'he tastes it', t: 2.96 }, { name: 'into the phone', t: 3.92 }]
+      window.renderAt = kcParts(
+        [
+          { id: 'speaker', lane: 'layout', label: 'the speaker', from: 0, x: 0, y: 0, w: W, h: H, color: C.yellow, startAt: 0 },
+          { id: 'spent', lane: 'type', text: 'I spent', from: 0.12, x: W / 2 + S * 0.085, y: mid + S * -0.02, w: S * 0.42, h: S * 0.081, size: S * 0.088, color: C.white },
+          { id: 'year', lane: 'type', text: 'a year', from: 0.8, x: W / 2 + S * 0.08, y: mid + S * 0.053, w: S * 0.41, h: S * 0.131, size: S * 0.142, color: C.yellow },
+          { id: 'looking', lane: 'type', text: 'looking for', from: 1.34, x: W / 2 + S * 0.085, y: mid + S * 0.18, w: S * 0.42, h: S * 0.066, size: S * 0.072, color: C.white },
+          { id: 'best', lane: 'type', text: 'the best', from: 1.92, x: W / 2 + S * 0.08, y: mid + S * 0.24, w: S * 0.4, h: S * 0.099, size: S * 0.108, color: C.white },
+          { id: 'cup', lane: 'type', text: 'cup.', from: 2.38, x: W / 2 + S * 0.065, y: mid + S * 0.335, w: S * 0.42, h: S * 0.193, size: S * 0.21, color: C.yellow },
+        ],
+        motion.film((g, u, p) => {
+          const { speaker, spent, year, looking, best, cup } = p
+          const all = [spent, year, looking, best, cup]
+          const hits = all.map((w) => w.from)
+          const DIVE = 3.62
+          const near = u >= 2.9 && u < 9 ? 1 : 0 // a cut inside the Scene: closer, for the sip
+          const dive = into((u - DIVE) / 0.58, 3)
+          const cam = motion.shake(u, [[year.from + 0.12, 0.006], [cup.from + 0.12, 0.013]])
+          motion.corner(g, u, speaker, {
+            eyes: near ? [W * 0.5, H * 0.46] : [W * 0.335 + S * 0.004 * u, H * 0.5],
+            cam: { ...cam, zoom: cam.zoom * (1 + 0.012 * u) * mix(1, 8, dive), x: cam.x - S * 0.04 * mix(1, 8, dive) * dive, y: cam.y - S * 0.275 * mix(1, 8, dive) * dive },
+            glow: near ? 0 : motion.shine(u, all),
+            act: {
+              pix: near ? 4 : 3, say: SAY, blink: [0.62, 1.86, 3.5],
+              pose: [[-9, 'idle'], [0.32, 'present'], [1.34, 'look-far'], [1.92, 'idle'], [2.9, 'mug-peek'], [3.24, 'idle'], [3.44, 'phone']],
+            },
+          })
+          if (!near) all.forEach((w) => motion.word(g, u, w, { hits }))
+        }),
+      )
+      window.ready = motion.ready
+      motion.still()
+    </script>
+  </body>
+</html>
