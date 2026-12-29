@@ -9,7 +9,7 @@ import { ranged } from './ranged'
 import { fileUnder } from './file-under'
 import { addFixed } from './project-files'
 import { dropOldStages, dropStage, encodedIn, finishTemplate, lookAtFilm, renameTemplate, stageTemplate, type Loaded, type Pick, type Stage } from './save-template'
-import { changeStyle, listAllTemplates, readStyle, templateAt, type Roots } from './templates'
+import { changeStyle, dropStyle, listAllTemplates, readStyle, templateAt, type Roots } from './templates'
 
 // What the page may do with Templates (ADR 0011): the wall, the Style, and the user's own (#85). The page names a Template by
 // its id on the list, and a file of the open film by its place in the Project; never a path.
@@ -75,6 +75,11 @@ export function handleTemplates(roots: Roots, projectDir: () => string | null) {
     // Not over a folder still in Set-up: no edit was made there yet.
     if (done === 'done' && existsSync(join(dir, 'project.json'))) addFixed(dir, 'Change Style', 'To go back, pick the Style you had in the Templates tab, or take it out of the trash')
     return done
+  })
+  handle('templates:none', async () => {
+    const dir = project()
+    if (exporting()) throw new Error('Change the Style once the Export is done')
+    await dropStyle(dir, (p) => shell.trashItem(p))
   })
   handle('templates:rename', async (_e, id: unknown, name: unknown) => {
     const folder = mine(id)

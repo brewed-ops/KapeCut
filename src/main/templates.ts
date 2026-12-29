@@ -217,6 +217,29 @@ export function putStyle(make: () => Promise<string>, known: string[], project: 
   return run
 }
 
+/** Takes the Style out of the Project, to the OS trash as style-old, so nothing is lost and putting it back meets no newer one. */
+export function dropStyle(project: string, trash: Trash): Promise<void> {
+  const run = changing.then(async () => {
+    if (!(await readStyle(project))) return
+    const from = join(project, STYLE)
+    let old = join(project, `${STYLE}-old`)
+    for (let i = 2; await there(old); i++) old = join(project, `${STYLE}-old-${i}`)
+    for (const own of [from, old]) markCopied(own) // the app's own change, not the Agent's
+    try {
+      await move(from, old)
+      await trash(old).catch(async (e) => {
+        if (!(await there(old))) return // it went all the same
+        await move(old, from)
+        throw e
+      })
+    } finally {
+      for (const own of [from, old]) forgetCopied(own)
+    }
+  })
+  changing = run.catch(() => {})
+  return run
+}
+
 /** The Project's Style, null without one. Its guide is what makes it a Style: a folder of the user's own by that name is not. */
 export async function readStyle(project: string): Promise<Style | null> {
   const dir = join(project, STYLE)

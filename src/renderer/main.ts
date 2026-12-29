@@ -19,7 +19,8 @@ import { wireFiles } from './files/files-ui'
 import { fileKind } from './files/kind'
 import { kapecut, type Editable, type ExportSound } from './bridge'
 import { $, errorText, lockConfirm, toast } from './dom'
-import { connectPrompt, editablePrompt, fixPrompt, partsPrompt, referencePrompt, restylePrompt, sceneFixPrompt, stylePrompt } from './agent/connect-prompt'
+import { connectPrompt, editablePrompt, filmPrompt, fixPrompt, partsPrompt, referencePrompt, restylePrompt, sceneFixPrompt, stylePrompt } from './agent/connect-prompt'
+import { wireRun, type RunOf } from './agent/run-ui'
 import { isConnected, wireAgentStatus } from './agent/status-ui'
 import { showSettingsRecent, wireSettings } from './settings/settings-ui'
 import { wireGuide } from './guide/guide-ui'
@@ -47,7 +48,7 @@ import { wireTemplatesTab } from './style/templates-tab'
 import { wireReference } from './style/reference-ui'
 import { wireTabs } from './panels/tabs'
 import { asChoice, FIRST, saysOf, shapeOf } from './new-project/choice'
-import type { Brief, Way } from './new-project/brief'
+import type { Brief } from './new-project/brief'
 import { wireFollow } from './new-project/follow-ui'
 import { wireNewProject } from './new-project/new-project-ui'
 import { wireNow } from './now/now-ui'
@@ -1192,6 +1193,7 @@ async function exportProject(project: Omit<Project, 'audio'> & { name: string; a
     encoding = { done: 0, savesWaiting: false }
     exportProgress.style.transform = 'scaleX(0)'
     exportProgress.hidden = false
+    document.body.toggleAttribute('data-exporting', true)
     await exportVideo({
       layout,
       page: (file) => pages!.scenes.get(file)!,
@@ -1212,6 +1214,7 @@ async function exportProject(project: Omit<Project, 'audio'> & { name: string; a
   } finally {
     encoding = null
     exportProgress.hidden = true
+    document.body.toggleAttribute('data-exporting', false)
     setExporting(null)
     exportLabel.textContent = 'Export'
     pages.close()
@@ -1345,13 +1348,21 @@ function wireTransport(fps: number, render: (t: number) => unknown, audio: Retur
 
 // Set-up state (GLOSSARY): the film has no Scenes yet. The Library works; Scenes, Timeline, Export, Note and Pencil wait
 // for the Agent. begun: what the user was asked first; without it the first screen of a new Project comes up. brief: what they
-// told it since: a Project begun with a video to follow goes on at that screen (#115).
-function showSetUp(dir: string, begun?: Start, brief?: Brief | null) {
+// told it since: a Project goes on at the second screen, for the way it was begun (#115, #119), until an Agent works on it.
+function showSetUp(dir: string, run: RunOf, begun?: Start, brief?: Brief | null) {
   showName(begun?.name ?? folderName(dir), ' · set up')
   stage.insertAdjacentHTML(
     'beforeend',
-    '<div class="set-up"><h2>Drop your files in.<br><b>Your Agent builds the rest.</b></h2><p>Put pictures, PDFs and audio in the folder. Then click &ldquo;Connect your agent&rdquo; and paste the prompt into your Agent.</p></div>',
+    '<div class="set-up"><h2 tabindex="-1">Drop your files in.<br><b>Your Agent builds the rest.</b></h2><p>Put pictures, PDFs and audio in the folder. Then click &ldquo;Connect your agent&rdquo; and paste the prompt into your Agent.</p></div>',
   )
+  // Once KapeCut runs the user's AI: that instead. How it goes stands under it (agent/run-ui.ts).
+  const showRun = () => {
+    if (!run.view()) return
+    stage.querySelector('.set-up h2')!.textContent = run.working() ? 'Making your film.' : 'No film yet.'
+    stage.querySelector('.set-up p')!.textContent = run.working() ? 'The first part shows here in a few minutes. You can do something else meanwhile.' : 'What you wrote is still there.'
+    $('scenes-waiting').textContent = 'Each part of your film shows here once it is made.'
+    $('tl-waiting').textContent = 'The Timeline fills with the first part of your film.'
+  }
   for (const id of ['scenes-waiting', 'timeline', 'tl-waiting', 'note-tools']) $(id).hidden = false
   for (const id of ['tl-body', 'zoom']) $(id).hidden = true
   for (const id of ['note', 'pen']) ($(id) as HTMLButtonElement).disabled = true
@@ -1367,7 +1378,12 @@ function showSetUp(dir: string, begun?: Start, brief?: Brief | null) {
     void files.refresh()
   }
   const templates = wireTemplatesTab({ scenes: () => [], copyPrompt: () => {}, changed: styled })
-  const wall = wireStyleScreen((style) => (styled(style), void templates.refresh()))
+  let way = brief?.way ?? (begun ? 'scratch' : null)
+  const wall = wireStyleScreen((style) => {
+    styled(style)
+    void templates.refresh()
+    if (way === 'scratch' && !run.view()) void follows.open('scratch', true) // the look is one of the things said there
+  })
   let last = FIRST // the answers on the first screen
   const showChosen = (start: Start) => {
     last = asChoice(start)
@@ -1379,39 +1395,47 @@ function showSetUp(dir: string, begun?: Start, brief?: Brief | null) {
     chosen.replaceChildren(saysOf(last), change)
     chosen.hidden = false
   }
-  const asks = wireNewProject(async ({ platforms, shape }, way) => {
+  const asks = wireNewProject(async ({ platforms, shape }, picked) => {
     showChosen({ size: shapeOf(shape).size, platforms: [...platforms] })
-    if (way === 'follow') return follows.open()
-    await keepWay(way)
-    if (way === 'agent') return $('connect').focus()
-    await wall.begin()
+    way = picked
+    if (way !== 'agent') {
+      await follows.open(way)
+      return way === 'scratch' && wallAsked ? newFromTemplate() : undefined
+    }
+    await kapecut.brief.set({ way }).catch((e) => console.error('[kapecut] How the Project was begun could not be saved:', e))
+    $('connect').focus()
   })
-  // From scratch is where a Project goes on without a brief: written only over another way, so nothing is left in the folder for it.
-  const keepWay = async (way: Way) =>
-    (way !== 'scratch' || (await kapecut.brief.get().catch(() => null))) && kapecut.brief.set({ way }).catch((e) => console.error('[kapecut] How the Project was begun could not be saved:', e))
   const toEditor = async () => styled(await kapecut.templates.style().catch(() => null))
-  const follows = wireFollow({ back: () => asks.open(last), studied: toEditor })
+  const follows = wireFollow({ back: () => asks.open(last), studied: toEditor, start: run.start, started: () => (stage.querySelector<HTMLElement>('.set-up h2')!.focus(), toEditor()), look: () => wall.open() })
   newFromTemplate = async () => {
-    if (asks.showing()) return asks.start('scratch')
-    if (follows.showing()) follows.hide(), await keepWay('scratch')
+    if (run.working()) return void (exportStatus.textContent = 'Your AI is at work on this film. Press Stop first')
+    if (asks.showing()) await asks.start('scratch')
+    if (asks.showing()) return // it says why not
+    if (follows.showing()) way = 'scratch', follows.hide()
     await wall.open()
   }
+  run.onChange(showRun)
+  showRun()
   if (begun) {
     showChosen(begun)
-    if (brief?.way === 'follow' && !brief.studied) void follows.open()
-    else if (brief?.way === 'follow' || brief?.way === 'agent') void toEditor() // they are past the questions
-    else void wall.begin()
+    if (run.view() || way === 'agent' || (way === 'follow' && brief?.studied)) void toEditor() // they are past the questions
+    else void follows.open(way === 'follow' ? way : 'scratch')
+    if (wallAsked) void newFromTemplate()
   }
   // A folder with a Style was begun in an older KapeCut: it goes on where it was.
-  else void kapecut.templates.style().catch(() => null).then((style) => (style ? wall.begin() : asks.open()))
+  else void kapecut.templates.style().catch(() => null).then((style) => (style ? styled(style) : asks.open()))
   // A project.json written while the page read the folder sent its event before anyone listened: look once more.
   const before = JSON.stringify(begun)
   void readProject(dir).then((now) => now === SET_UP || !now || (before && 'begun' in now && JSON.stringify(now.begun) === before) || location.reload(), () => location.reload())
 }
 
-// Switching Projects reloads the page from main, so every open starts from a clean page.
-async function switchProject(open: () => Promise<string | undefined>) {
+// Switching Projects reloads the page from main, so every open starts from a clean page. wall: it then shows the Templates.
+const WALL = 'wall-asked'
+const wallAsked = !!sessionStorage.getItem(WALL)
+sessionStorage.removeItem(WALL)
+async function switchProject(open: () => Promise<string | undefined>, wall = false) {
   if (exporting || exportQueued) return void (exportStatus.textContent = 'Cancel the Export before opening another Project')
+  sessionStorage[wall ? 'setItem' : 'removeItem'](WALL, '1')
   const problem = await open().catch(errorText)
   if (problem) exportStatus.textContent = problem
 }
@@ -1419,7 +1443,7 @@ const chooseProject = () => switchProject(kapecut.project.choose)
 const newProject = () => switchProject(kapecut.project.create)
 // A video starts from a Template in a folder without Scenes: the open one, or one asked for, which then shows the wall by
 // itself. showSetUp puts the wall here.
-let newFromTemplate: () => unknown = chooseProject
+let newFromTemplate: () => unknown = () => switchProject(kapecut.project.choose, true)
 window.addEventListener('dragover', (e) => e.preventDefault()) // without it a drop navigates the window to the file
 // A drop anywhere: one folder opens as a Project, files are copied into the open one, a video with its voice (the Library says what happened).
 window.addEventListener('drop', async (e) => {
@@ -1512,9 +1536,11 @@ state
       provide({ connect: { run: connect, label: () => (isConnected() ? 'Agent connected, copy again' : 'Connect your agent') } })
     }
     if (project) $('main').classList.add('open') // the panels around the Stage
+    const run = wireRun({ prompt: () => filmPrompt({ project: current!, skill }), film: () => projectState === 'ready' })
+    if (current) await run.ready.catch((e) => console.error('[kapecut] What your AI did could not be read:', e))
     if (current && project) wireReference(async ({ kind }) => copyPrompt(referencePrompt({ project: current, session, skill, kind, style: await kapecut.templates.style().catch(() => null), told: await told() })))
-    if (project === SET_UP) return showSetUp(current!)
-    if (project && 'begun' in project) return showSetUp(current!, project.begun, await kapecut.brief.get().catch(() => null))
+    if (project === SET_UP) return showSetUp(current!, run)
+    if (project && 'begun' in project) return showSetUp(current!, run, project.begun, await kapecut.brief.get().catch(() => null))
     if (project) return openProject(current!, project, { session, skill }, live).catch((e) => showError(errorText(e), 'Project error'))
     if (project === null) {
       showError('Start a new video. Open a Project folder, or drop one on the window, to go on with one you have.', 'No Project')

@@ -1,0 +1,26 @@
+/* What KapeCut says of a Run it started (#119): Stop in Export's place, a line under the Stage. The line gets the room of the Connect bar. */
+#run-stop { height: var(--control-h-export); padding: 0 18px; border: 0; border-radius: var(--radius); background: var(--panel-2); box-shadow: inset 0 0 0 1px var(--frame); color: var(--text); font: 600 13px/var(--lead-label) var(--sans); cursor: pointer; }
+#run-stop:hover { box-shadow: inset 0 0 0 1px var(--accent); }
+#run-stop:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+body[data-running]:not([data-exporting]) :is(#export, #resolution) { display: none; }
+#run-bar { flex: none; display: flex; align-items: center; justify-content: center; gap: 10px 12px; padding: 8px 14px 12px; }
+#run-bar p { margin: 0; color: var(--text); font: 600 14px/var(--lead-dense) var(--sans); text-wrap: balance; }
+#run-bar #run-did { color: var(--muted); font-weight: 400; font-size: 13px; line-height: var(--lead-dense); }
+#run-did:empty, #run-next:empty { display: none; }
+#run-bar > i { flex: none; align-self: flex-start; width: 8px; height: 8px; margin-top: 6px; border-radius: 50%; background: var(--accent); opacity: 1; transition: opacity var(--dur-l) var(--ease-out); }
+#run-bar[data-beat] > i { opacity: 0.25; }
+body:not([data-running]) #run-bar > i { display: none; }
+#run-next { flex: none; display: flex; flex-direction: column; align-items: center; gap: 4px; }
+#run-shut { flex: none; }
+#run-next .primary { height: 36px; padding: 0 18px; font-size: 14px; line-height: var(--lead-label); }
+#run-next .quiet { padding: 6px 0; border: 0; background: none; color: var(--muted); font: 400 14px/var(--lead-label) var(--sans); text-decoration: underline; text-underline-offset: 4px; cursor: pointer; }
+#run-shut { width: var(--control-h-icon); height: var(--control-h-icon); display: grid; place-items: center; padding: 0; border: 0; border-radius: var(--radius); background: none; color: var(--muted); cursor: pointer; }
+#run-shut svg { width: var(--control-icon); height: var(--control-icon); }
+:is(#run-shut, #run-next .quiet):hover { color: var(--text); }
+:is(#run-shut, #run-next .quiet):focus-visible { outline: 1.5px solid var(--accent); outline-offset: 2px; }
+#view:has(#run-bar.on) #connect-bar { display: none; }
+/* Before the first Scene it stands under the Stage's text, in the middle with it, as the Connect bar does. */
+#view:has(.set-up) #run-bar { flex-direction: column; margin-bottom: auto; text-align: center; }
+#view:has(.set-up) #run-bar > i { align-self: center; margin: 0; }
+main #view:has(.set-up):has(#run-bar.on) #stage-well { margin-bottom: 0; }
+body[data-running] .set-up .chosen button { display: none; } /* its answers are what the AI works from now */

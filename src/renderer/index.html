@@ -17,6 +17,8 @@
       <div id="crew-dock" aria-hidden="true"><canvas id="crew-dots"></canvas></div>
       <span id="agent-status" role="status" hidden><i></i><span class="name" data-label="Agent" aria-hidden="true"></span><span class="faces" id="agent-status-faces" aria-hidden="true"></span><span id="agent-status-text"></span></span>
       <select id="resolution" aria-label="Export resolution" disabled></select>
+      <!-- In Export's place while KapeCut runs the user's AI (#119): agent/run-ui.ts, agent/run.css -->
+      <button id="run-stop" title="Stop your AI. What it finished is kept" hidden>Stop</button>
       <button class="primary" id="export" disabled><span id="export-progress" aria-hidden="true" hidden></span><span id="export-label">Export</span><svg data-icon="export"></svg></button>
       <div class="win-buttons">
         <button id="win-min" aria-label="Minimise" title="Minimise"><svg data-icon="subtract"></svg></button>
@@ -180,6 +182,12 @@
         </div>
         <div id="stage-well"><div class="stage" id="stage"><!-- Two Scenes at once, at a join (#107): viewer/joins.ts --><canvas id="stage-join" aria-hidden="true" hidden></canvas><div class="zone" id="zone" aria-hidden="true" hidden></div><div class="part-stage" id="part-stage" role="group" aria-label="Parts on the Stage" aria-description="The arrow keys move the picked Part by a pixel, with Shift by ten. Enter types its words" hidden></div><div class="marks" id="marks"></div><div class="paused" id="export-paused" role="status" hidden><span class="eyebrow">Exporting</span><p>Preview is paused until it finishes</p></div></div></div>
         <!-- Until the Agent is connected (agent/status-ui.ts); from then on the Crew menu copies the prompt again. -->
+        <div id="run-bar" role="group" aria-label="Your AI" hidden>
+          <i aria-hidden="true"></i>
+          <div><p id="run-text" role="status"></p><p id="run-did"></p></div>
+          <div id="run-next"></div>
+          <button id="run-shut" aria-label="Close this message" title="Close"><svg data-icon="dismiss"></svg></button>
+        </div>
         <div id="connect-bar" hidden>
           <button class="primary connect" id="connect" title="Copies a prompt for your Agent naming this Project"><svg data-icon="plug-disconnected"></svg>Connect your agent</button>
           <span class="model-warning" id="connect-warning">Results depend on the AI model you use</span>

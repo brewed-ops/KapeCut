@@ -75,6 +75,11 @@ veil and a dashed cream line. A Part that reaches under it has a solid accent fr
 On the Follow screen (#115) a box becomes the video dropped in it. What stands on it, names, lengths and buttons, is cream on a dark foot (`--film-foot`) in
 every theme, as it lies over a film of any colour. An empty box is a dashed `--dim` line on `--panel`, amber while a file is held over it.
 
+## A Run
+
+While KapeCut runs the user's AI (#119) a line stands under the Stage: a small `--accent` dot that fades in and out (still with Reduce motion), what is going on in `--text`,
+what was done last in `--muted`. Stop takes Export's place in the header, quiet: `--panel-2` with a `--frame` line. The one button after a Run is the main amber one.
+
 ## Code
 
 The Code panel (#71) is coloured in quiet tones, never the Lane and Crew colours: plain text `--muted`, tags and keywords

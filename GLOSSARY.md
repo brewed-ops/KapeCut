@@ -239,7 +239,7 @@ _Avoid_: style picker, theme switcher
 _Avoid_: wizard, onboarding, start screen
 
 **Brief**:
-What the user told a new Project before any Agent came: how they start, notes for the AI, captions or not, and the **Video to follow**. Kept in `.kapecut/brief.json`, which KapeCut writes and the Agent reads (ADR 0018).
+What the user told a new Project before any Agent came: how they start, notes for the AI (from scratch: what the film is about), captions or not, and the **Video to follow**. Kept in `.kapecut/brief.json`, which KapeCut writes and the Agent reads (ADR 0018).
 _Avoid_: settings, prompt; its notes are not **Notes**, which are pinned on Frames
 
 **Video to follow**:
@@ -250,8 +250,20 @@ _Avoid_: reference (that is stills for a **Style**), inspiration, source
 "Drop in two videos.": the second screen of a new Project, after "Follow a video": a box for the Video to follow, one for the Clips, and the notes. All of it is kept as it is filled in; the Project opens there until the user goes on.
 _Avoid_: wizard, import dialog
 
+**From scratch screen**:
+"What is your video about?": the second screen of a new Project, after "From scratch": the user's own words, taps that add a beginning, a look or none, the Clips, and **Start**. The Project opens there until it has a Scene.
+_Avoid_: prompt screen, wizard
+
+**Start**:
+The one button that makes the film, for both ways in: it makes the user's AI ready when it is not (**Connect your AI**), then begins a **Run** with the film prompt. While it works the header has Stop in Export's place, and a line under the Stage says what the AI did last.
+_Avoid_: generate, build
+
+**Film prompt**:
+What Start gives the Agent: where the KapeCut instructions are and which files hold what the user told, picked and dropped. Never a word of the user. It says that nobody can answer.
+_Avoid_: Connect prompt (that one the user pastes, and it has the Agent ask)
+
 **Style screen**:
-"Pick how it moves": the wall of Templates in the editor's place, where the picked one and the one under the pointer play. Shows after "From scratch" on the New Project screen, and from File > New from template.
+"Pick how it moves": the wall of Templates in the editor's place, where the picked one and the one under the pointer play. Shows from the From scratch screen, where a look is optional, and from File > New from template.
 _Avoid_: gallery, store, template picker
 
 **Setup window**:
