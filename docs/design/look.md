@@ -61,6 +61,9 @@ What a cursor does (#118) is in its tag, beside its name, in the same type: at m
 - The tag stays clear of the clip in hand and inside the Timeline, and turns to the left where it would run out of it.
 - A colour that changes soaks in without a swing, as one that shot past would flash.
 - Reduce motion: nothing travels. The change is there, and the cursor stands beside it with its words.
+- Between two things heard a cursor rests where the last work was. It never wanders to look busy.
+- The Scene being written or checked has its Strip lit (`data-now`), also among the Scenes still to come.
+- "Follow your AI" stands in the bar under the picture, only once the user has taken over. The picture keeps its size.
 - A Replay build names what is being placed, and that it is a replay, in the Stage's title row: nothing is written over the
   picture, whose first line is often a big title.
 
@@ -118,7 +121,8 @@ is. Its list is a small floating panel, solid, over or under the control: a tick
 
 The Code panel (#71) is coloured in quiet tones, never the Lane and Crew colours: plain text `--muted`, tags and keywords
 `--text`, comments `--dim`, strings and numbers `--code-value` (the theme's accent mixed into `--muted`). Lines a save
-changed carry `--code-changed`, a faint tint of the accent, and an accent edge for about two seconds.
+changed carry `--code-changed`, a faint tint of the accent, and an accent edge for about two seconds. A page that is being
+written has the same colours and scrolls along, with the `code` cursor at its last letter.
 
 ## Themes
 

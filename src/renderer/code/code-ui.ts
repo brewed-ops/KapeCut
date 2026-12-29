@@ -2,10 +2,12 @@ import { kapecut } from '../bridge'
 import { $, HOLD } from '../dom'
 import { changedLines } from './changed-lines'
 import { colour, type Kind, type Piece } from './colour'
+import { createLiveCode } from './live-code'
 
 const LINE = 17 // px, the height of a .ln in code.css
 const BLOCK = 100 // lines drawn at a time
 const CUT = 1000 // characters of one line on screen: a minified library or a picture in a data: URL would stop the page
+const BROUGHT = 1.6 // s in which a page that came in all at once is written out
 const TRIES = 5 // a file its writer still holds (Windows) is a 500 for a moment
 
 // The colours are drawn over the text (code.css), so the page holds plain text only, whatever the file says.
@@ -35,6 +37,11 @@ export function wireCode(urlOf: (file: string) => string) {
   let changed = new Set<number>()
   let before: string[] | undefined // the lines before the marks on screen, so two quick saves mark both
   let marked: ReturnType<typeof setTimeout> | undefined
+  const note = panel.querySelector<HTMLElement>('.titlebar .note')!
+  const own = note.textContent
+  const calm = matchMedia('(prefers-reduced-motion: reduce)')
+  const live = createLiveCode($('code-live'), () => calm.matches)
+  let writing: { file: string; over?: string; base?: Promise<string>; text: string; saved?: true } | undefined // the page that is written over the one on screen
   let touched = 0 // the first line the last save changed, from 1; 0: none known
 
   const read = async (file: string) => {
@@ -152,12 +159,48 @@ export function wireCode(urlOf: (file: string) => string) {
     problem.textContent = failed
     problem.hidden = !failed
     view.hidden = !!failed
-    name.textContent = name.title = file
+    if (!writing) name.textContent = name.title = file
     panel.hidden = false
     if (failed) {
       shown = undefined
       body.replaceChildren()
     } else show(file, next)
+    settle()
+  }
+  const say = () => {
+    panel.toggleAttribute('data-writing', !!writing)
+    name.textContent = name.title = writing?.file ?? wanted
+    note.textContent = writing ? 'being written' : own
+  }
+  const drop = () => {
+    if (!writing) return
+    writing = undefined
+    live.hide()
+    say()
+    if (!wanted) panel.hidden = true // before the first Scene there is no other code
+  }
+  /** Once a page is written out and saved, and the panel has it, the file is what one sees, at the place where the writing ended. */
+  const settle = () => {
+    if (!writing?.saved || shown !== writing.file || !live.done()) return
+    const from = writing.over === undefined && !changed.size
+    drop()
+    if (from) (view.scrollTop = view.scrollHeight), draw()
+  }
+  const put = async (now: NonNullable<typeof writing>, within?: number) => {
+    const { text, over } = now
+    // An Edit is written at its place in the file as it is; when that is not found, by itself
+    const base = over === undefined ? '' : await (now.base ??= read(now.file).catch(() => ''))
+    if (now !== writing || text.length < now.text.length) return
+    const at = over ? base.indexOf(over) : -1
+    live.show({ before: at < 0 ? '' : base.slice(0, at), text, after: at < 0 ? '' : base.slice(at + over!.length) }, within)
+  }
+  /** Shows a page as it is written: its text so far, and for an Edit the words it takes the place of. */
+  const write = (file: string, text: string, over?: string, within?: number) => {
+    if (writing?.file !== file || writing.over !== over || !text.startsWith(writing.text)) writing = { file, over, text }
+    else writing.text = text
+    panel.hidden = false
+    say()
+    void put(writing, within)
   }
   // On its own, not in the viewer's reload queue: a slow Scene or an Export does not hold the code back.
   kapecut.onFileSaved((file) => file === wanted && void load(file))
@@ -200,6 +243,25 @@ export function wireCode(urlOf: (file: string) => string) {
   }
 
   return {
+    write,
+    /** All of that page is in the folder now. */
+    written(file: string) {
+      if (writing?.file !== file) return
+      writing.saved = true
+      const wait = setInterval(() => (writing?.saved ? settle() : clearInterval(wait)), 100)
+    },
+    /** A page that came in whole is written out quickly, so one sees what came. */
+    async bring(file: string) {
+      const text = await read(file).catch(() => '')
+      if (!text || writing) return
+      write(file, text, undefined, BROUGHT)
+      this.written(file)
+    },
+    /** Shows the code of the Scene on the Stage again. */
+    drop,
+    /** Where the last letter written is, undefined while nothing is being written or it cannot be seen. */
+    caret: () => (writing && $('code-live').checkVisibility({ visibilityProperty: true }) ? live.caret() : undefined),
+    writing: () => writing?.file,
     /** Scene page `file` is on screen at its own time `sceneTime`; called on every draw. */
     at(file: string, _sceneTime: number) {
       if (file !== wanted) void load((wanted = file))
@@ -208,6 +270,6 @@ export function wireCode(urlOf: (file: string) => string) {
     reveal,
     line,
     /** Where the last save changed `file`, its top line when that is not known; undefined while another file is shown. */
-    touched: (file: string) => (file === shown ? line(touched || 1) : undefined),
+    touched: (file: string) => (file === shown && !writing ? line(touched || 1) : undefined),
   }
 }

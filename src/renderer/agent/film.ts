@@ -45,6 +45,6 @@ export function toCome(plan: Plan, film: string[], end: number) {
     if (s.file ? film.includes(s.file) : i < film.length) return []
     const from = at
     at += s.seconds
-    return [{ n: i + 1, from, to: at, says: s.says }]
+    return [{ n: i + 1, from, to: at, says: s.says, ...(s.file && { file: s.file }) }]
   })
 }

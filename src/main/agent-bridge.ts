@@ -3,7 +3,7 @@ import { appendFileSync, mkdtempSync, realpathSync, rmSync, statSync, writeFileS
 import { homedir, tmpdir } from 'node:os'
 import { isAbsolute, join, relative } from 'node:path'
 import { runAgent, type Run } from './agent-run'
-import { agentArgs, agentEnv, CALLED, claudeSettings, effortEnv, failed, itsEnv, launchLine, logLine, readsLimited, realFolders, RUNNABLE, scrub, sharedTools, signInNames, toolFolders, type AgentEvent, type AgentName, type End, type Reach } from './agents'
+import { agentArgs, agentEnv, CALLED, claudeSettings, effortEnv, failed, itsEnv, launchLine, logLine, readsLimited, realFolders, RUNNABLE, scrub, sharedTools, signInNames, toolFolders, type AgentAside, type AgentEvent, type AgentName, type End, type Reach } from './agents'
 import { handle } from './app-sender'
 import { openAsks, putState, readState, scenesNow, type Asks } from './film/files'
 import { inner, work, type Job, type Work } from './film/run'
@@ -17,11 +17,12 @@ import { HOST } from './terminal'
  * and one end. `step`: what is done from here on; scene: the one a change is asked about. On the end: about: a film or only a change of
  * one; said: the AI's last words for the user; faults: what KapeCut still finds wrong in the film; unchecked: it could not look.
  */
-export type AgentNews = (AgentEvent | { kind: 'step'; doing: Doing; ask?: number; scene?: string }) & { run: number; n: number; at: number; agent: AgentName; about?: 'film' | 'ask'; said?: string; faults?: Fault[]; unchecked?: true }
+export type AgentNews = (AgentEvent | AgentAside | { kind: 'step'; doing: Doing; ask?: number; scene?: string }) & { run: number; n: number; at: number; agent: AgentName; about?: 'film' | 'ask'; said?: string; faults?: Fault[]; unchecked?: true }
 
 const MAX_TEXT = 256 * 1024
 const MAX_LOG = 256 * 1024
 const KEPT = 2000 // events a page loaded again hears
+const TOGETHER = 80 // ms of a page's text that go to the window as one
 
 const holds = (dir: string, path: string) => {
   const rel = relative(dir, path)
@@ -116,7 +117,7 @@ export function handleAgent(o: { project: () => string | null; data: string; rea
     return versions.get(key)!
   }
   /** Starts the program once in folder, a real path: all in it may be written, and nothing else. What it may read: ADR 0024. */
-  const begin = async ({ agent, program: named }: ReturnType<typeof ready>, folder: string, tmp: string, text: string, job: Job | 'study', on: (e: AgentEvent) => void): Promise<Run> => {
+  const begin = async ({ agent, program: named }: ReturnType<typeof ready>, folder: string, tmp: string, text: string, job: Job | 'study', on: (e: AgentEvent) => void, aside?: (a: AgentAside) => void): Promise<Run> => {
     const windows = HOST === 'win'
     const program = windows ? named : real(named) // Codex starts itself again inside its sandbox, where the links to it may not be there
     const programs = [program, ...['node', 'ffmpeg', 'ffprobe'].map((name) => findOnPath(name))]
@@ -124,7 +125,7 @@ export function handleAgent(o: { project: () => string | null; data: string; rea
     const limited = agent === 'codex' && readsLimited(HOST, await versionOf(agent, program), can)
     if (agent === 'claude') writeFileSync(settings, JSON.stringify(claudeSettings(HOST, can, signInNames(agent, process.env)), null, 2))
     const env = { ...agentEnv(agent, process.env, tmp, windows ? [] : realFolders(programs, homedir(), real)), ...effortEnv(job) } as NodeJS.ProcessEnv
-    return runAgent({ agent, program, args: agentArgs(agent, HOST, settings, job, limited ? can : undefined), env, project: folder, text, on: (e) => (log(agent, e), on(e)) })
+    return runAgent({ agent, program, args: agentArgs(agent, HOST, settings, job, limited ? can : undefined), env, project: folder, text, on: (e) => (log(agent, e), on(e)), aside })
   }
   const temp = () => real(mkdtempSync(join(tmpdir(), 'kapecut-run-')))
   const untemp = (tmp: string) => {
@@ -153,8 +154,32 @@ export function handleAgent(o: { project: () => string | null; data: string; rea
     const news: AgentNews[] = []
     past = { project: open, news }
     let n = 0
+    const numbered = (e: Unnumbered<AgentNews>) => ({ run: id, n: n++, at: Date.now(), agent, ...e }) as AgentNews
+    // The text of the page that is being written goes in batches. A page that loads meanwhile gets all of it so far, as the last thing it hears.
+    type Types = Extract<AgentAside, { kind: 'types' }>
+    let batch: Types | undefined
+    let soon: NodeJS.Timeout | undefined
+    const flush = () => {
+      clearTimeout(soon)
+      soon = undefined
+      if (!batch) return
+      const told = numbered(batch)
+      const last = news.at(-1)
+      if (last?.kind === 'types') news[news.length - 1] = { ...told, ...batch, text: last.text + batch.text, ...(last.over !== undefined && { over: last.over }) }
+      else news.push(told)
+      batch = undefined
+      o.tell(told)
+    }
+    const aside = (a: AgentAside) => {
+      if (stop.signal.aborted) return
+      if (a.kind !== 'types') return flush(), o.tell(numbered(a))
+      batch = batch ? { ...batch, text: batch.text + a.text } : a
+      soon ??= setTimeout(flush, TOGETHER)
+    }
     const tell = (e: Unnumbered<AgentNews>) => {
-      const told = { run: id, n: n++, at: Date.now(), agent, ...e } as AgentNews
+      flush()
+      if (news.at(-1)?.kind === 'types') news.pop() // it is all there: the file says it from now on
+      const told = numbered(e)
       news.push(told)
       if (news.length > KEPT) news.shift()
       o.tell(told)
@@ -167,7 +192,7 @@ export function handleAgent(o: { project: () => string | null; data: string; rea
       at = await begin(found(agent), project, tmp, text, job, (e) => {
         if (e.kind === 'says') said = e.text
         if (inner(e)) tell(e)
-      })
+      }, aside)
       if (stop.signal.aborted) await at.stop() // stopped while it was being started
       return { end: await at.ended, said }
     }

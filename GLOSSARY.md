@@ -219,8 +219,12 @@ A save of the Agent carried out by the Crew: each thing that changed is seen whe
 _Avoid_: animation, transition, Replay build (that one is staged)
 
 **At work**:
-What one or two cursors are while a **Run** goes on: out of the dock, at the Scene or the page the Agent has in hand, with a few words of what was heard from it, also when nothing is saved for minutes.
+What one cursor is while a **Run** goes on: out of the dock, at the Scene or the page the Agent has in hand, with a few words of what was heard from it. Between two things heard it rests there.
 _Avoid_: busy, idle
+
+**Following**:
+The Stage, the Code panel and the playhead going along with a **Run**: to the Scene in hand, and through each Scene that comes in. The user's first press, scroll, key or edit in the editor ends it; "Follow your AI" starts it again (ADR 0022).
+_Avoid_: auto-play, live mode; Follow (a way to begin a film, from a Reference video)
 
 **Crew log**:
 The list of what the Crew did, a line per file the Agent saved or per line of its **Activity log**, beside Notes as a tab of the same panel. KapeCut's own saves get no line.

@@ -45,11 +45,11 @@ function theatre({ still = false, shown = false } = {}) {
     show,
     cursor,
     load: (name: string) => crew.loads[name],
-    save(before: FilmNow, after: FilmNow) {
+    save(before: FilmNow, after: FilmNow, toured?: ReadonlySet<string>) {
       const was = new Map(things(before).map((t) => [t.key, t]))
       now = things(after)
       parts = after.parts
-      return show.save(before, after, changesOf(before, after), was, now)
+      return show.save(before, after, changesOf(before, after), was, now, toured)
     },
     /** Frames until it is over. Returns how many seconds that took. */
     run(most = 12, seen: (t: number) => void = () => {}) {
@@ -285,4 +285,21 @@ test('after a show that was too slow the next is short, until one gets to its en
   expect(second).toBeLessThan(first / 2)
   expect(next(60)).toBeGreaterThan(1) // it keeps up again, and is seen whole
   expect(next(10, true)).toBeCloseTo(first, 0)
+})
+
+test('the Parts of a Scene that is gone through wait for their turn, however long the way is, then all is as the film has it', () => {
+  const s = theatre()
+  s.save(film([]), film([strip('a', 0, 5)], [part('one', 0, 2), part('two', 1, 4)]), new Set(['a']))
+  expect(s.show.landed('a')).toBe(false)
+  s.run(14)
+  expect(s.show.landed('a')).toBe(true)
+  expect(s.show.over).toBe(false)
+  expect(['one', 'two'].map((k) => s.load(k).open.x)).toEqual([0, 0])
+  s.show.open(['one'])
+  s.run(1)
+  expect(s.show.drawn.has('two')).toBe(true)
+  expect(s.show.drawn.has('one')).toBe(false) // it lies there
+  s.show.open()
+  expect(s.run(3)).toBeLessThan(2)
+  expect(s.show.over).toBe(true)
 })

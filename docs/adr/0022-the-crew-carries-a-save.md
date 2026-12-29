@@ -13,8 +13,13 @@ was not made. At most six changes go by hand and three by one cursor; the rest m
 says how many. Only the Timeline, the Stage and the Scene's own `setEdits` values are used: a Part without values, along
 points, or in a Scene too slow to draw at each Frame is shown by its outline or on its clip.
 
-**The Stage does not move by itself.** A change is shown in the picture only when that moment is on screen and stands still. Going to it
-would take the playhead out of the user's hand.
+**The Stage goes along with the work, until the user takes over.** This was the other way round: a change was shown in the picture only when
+that moment was on screen, as going there would take the playhead out of the user's hand. In use that hid the work. The AI wrote the fourth
+Scene while the Stage stood on the first, and the user saw cursors moving but not what was made. So while a Run goes on, the Stage, the Code
+panel and the playhead go to the Scene in hand, and when a Scene lands the playhead goes through it (`tour.ts`) while the cursors place its
+Parts, each at a moment at which it shows. What was right about the old rule is kept as the way out: a press, a scroll, a key or an edit in the
+editor is the user's hand, and from then on nothing moves the playhead or the Code panel. "Follow your AI" under the picture starts it
+again. It is off with Live cursors off, and a save made with no Run going moves the playhead as little as before.
 
 **A film that plays has the computer to itself.** Play, at any speed, finishes what is being carried before the first picture is drawn, and
 sends every cursor home, also the one at work. While the film plays a save counts and is in the Crew log, but nobody carries it; the one at
@@ -28,14 +33,21 @@ with everything in its place, and the next is given only a quarter of a second u
 **One physics.** `motion.ts` steps cursors and what they carry together, 240 times a second, so a heavy clip pulls at the hand. The
 Timeline's clips stay their own elements with a transform. With nobody at work and no show, none of this runs.
 
-**At work between saves.** An AI may write for minutes before a save. Until then one or two cursors are at work, and only where the Run's
-events (ADR 0016) say: `scenes` at the Scene in hand, or the one a change was asked about, and `code` going along the lines of the page being read or
-written, when that is the one in the Code panel. With nothing heard they take turns, and with no Scene known `scenes` looks along the film. Their
-words are what was heard, for seven seconds or as long as a page is being written, and after that only that it goes on. They never touch a clip as
-if they changed it. Any other cursor goes home two seconds after it has come to its place: nobody stands about on the film.
+**At work between saves.** An AI may write for minutes before a save. Until then one cursor is where the Run's events (ADR 0016) say the work
+is: `scenes` at the Scene in hand, or the one a change was asked about, `code` at the last letter of the page being written, `review` at the Scene KapeCut
+checks. Between two events it rests where the last real work was and says what is true: "thinking", "running a command". It used to look along
+the film, go along the lines of code and take turns with a second cursor while nothing was heard. That was movement without news, and people read it as
+work on things nobody touched, so it is gone. Any other cursor goes home two seconds after it has come to its place: nobody stands
+about on the film.
 
-**Claude tells early what it writes** (`--include-partial-messages`, `begins`): the name of the file comes seconds, for a long page minutes, before
-the page. It costs no work of the AI, only small lines to read. Of them only that name is taken; the study of a video goes without.
+**Claude tells what it writes while it writes it** (`--include-partial-messages`). First comes the file's name (`begins`), then the text, letter by letter.
+KapeCut shows that text in the Code panel. It costs no work of the AI, only small lines to read. The text is an aside of the Run (`types`), not one of its
+events: it goes to the page in batches, at most 400,000 letters a page, only for a Scene's page, is shown as plain text and never run, and is
+never in the log. When the file is saved, the file is what counts. ChatGPT says nothing before the file is there. Its page is written out in under two
+seconds once it is saved, which is a way of showing it, not the time it took. The study of a video goes without both.
+
+**The check is seen.** While KapeCut looks the film over, the Strip of the Scene it is at is lit, and the bar says "Checking Scene 3 of 6". The number comes from
+the check asking for that Scene's page, so it cannot run ahead of the work.
 
 Considered: playing the show first and the film after (it would hold back what is on the disk, and Export with it); asking the AI
 to describe its changes (more calls, and it could be wrong); fixed-length moves (they cannot be taken over halfway).

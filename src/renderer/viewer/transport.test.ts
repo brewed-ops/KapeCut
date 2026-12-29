@@ -32,6 +32,21 @@ describe('transport', () => {
     expect(drawn).toEqual([1.5, 1.5])
   })
 
+  it('goes to a moment while Scenes load, and stands there once they are in', async () => {
+    const { tr, drawn } = setup(3)
+    let loaded = (_: { total: number }) => {}
+    const loading = tr.reload(() => new Promise((done) => (loaded = done)))
+    tr.seek(1)
+    expect(tr.time).toBe(0)
+    tr.goTo(4)
+    loaded({ total: 6 })
+    await loading
+    expect(tr.time).toBe(4)
+    expect(drawn.at(-1)).toBe(4)
+    tr.goTo(9)
+    expect(tr.frame).toBe(179) // the last one there is
+  })
+
   it('says that it starts before the first picture, at any speed, and not while Scenes load', async () => {
     const [heard, clock] = [[] as string[], fakeClock()]
     const tr = createTransport({ fps: 30, total: 3, draw: () => void heard.push('picture'), onStart: () => void heard.push(`start ${tr.playing}`), now: clock.now, raf: clock.raf })

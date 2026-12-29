@@ -1,3 +1,4 @@
+import type { AgentNews } from '../../main/agent-bridge'
 import { showWorking } from '../agent/status-ui'
 import { kapecut } from '../bridge'
 import { $, errorText } from '../dom'
@@ -8,7 +9,8 @@ import type { Size } from '../viewer/project'
 import { lineStep } from './activity'
 import { crew } from './crew-ui'
 import { clamp, MEMBERS, type CursorId, type Goal, type Point } from './motion'
-import { createLines, createShifts, createWander, heardWork, saysNow, type Rect as Room, type Work } from './work'
+import { pageName, short } from './show'
+import { atCheck, checkSays, heardWork, saysNow, sceneOf, type Check, type Work } from './work'
 import { gather, meet, nextBeat, partOf, quiet, savedStep, type Film, type Past, type Step, type Target } from './steps'
 
 const SOON = 120 // ms a save waits for the ones that come with it
@@ -19,6 +21,8 @@ const LOST = 5000 // ms it may take to get there
 const MAX_LINES = 200
 const NEAR = 14 // px from its place, drift included: it has arrived
 const TAG = 74 // px a name tag takes beside its arrow, so on the last clips it stays off the panel next door
+const FOLLOWS = 180 // ms in which a hand gets most of the way to the letter that is written
+const CALM = 700 // ms the Stage stays on a Scene while KapeCut checks them
 const HOLD = 1600 // ms a cursor works the end of a clip it has come to, then it rests there
 
 /** A Step in the log. time: '' for one from before the Project opened, which nobody saw happen. */
@@ -40,7 +44,16 @@ type Follow = {
   stage(): { scene?: string; size: Size }
   /** The film plays: nobody is out, all the computer can do is for its pictures. */
   playing(): boolean
+  /** Moves the playhead to this Scene, to a moment at which most of it shows. */
+  go(scene: string): void
+  /** The playhead is on its way through a Scene that came in; stay: it stops there. */
+  touring(): boolean
+  /** A save is being carried out: the Stage stays with it. */
+  carrying(): boolean
+  stay(): void
 }
+/** What the Code panel shows of a page that is being written (code/code-ui.ts). It is there before the film is. */
+type Pen = { write(file: string, text: string, over?: string): void; written(file: string): void; bring(file: string): unknown; drop(): void; caret(): DOMRect | undefined; writing(): string | undefined }
 
 /** The middle of what shows of a thing in the box it scrolls in; the box's nearest edge once it is scrolled away. */
 function middle(thing: Rect | undefined, box: Element, across = 0.5): Point | undefined {
@@ -74,7 +87,8 @@ const tile = (file: string) => {
  * all; the log and the header work either way.
  */
 export function wireLive(opened: number, cursors: boolean) {
-  let follow: Follow = { film: () => ({ scenes: [], audio: [] }), code: () => undefined, rows: () => [], timeOf: () => NaN, parts: () => [], clip: () => undefined, stage: () => ({ size: { w: 1, h: 1 } }), playing: () => false }
+  let follow: Follow = { film: () => ({ scenes: [], audio: [] }), code: () => undefined, rows: () => [], timeOf: () => NaN, parts: () => [], clip: () => undefined, stage: () => ({ size: { w: 1, h: 1 } }), playing: () => false, go: () => {}, touring: () => false, carrying: () => false, stay: () => {} }
+  let pen: Pen = { write: () => {}, written: () => {}, bring: () => {}, drop: () => {}, caret: () => undefined, writing: () => undefined }
 
   /** The end of a Part's clip, in its own row. Before the Scene has the Part, and with the Lanes hidden: its moment there. */
   const clipEnd = (t: Extract<Target, { on: 'part' }>): Goal | undefined => {
@@ -140,72 +154,135 @@ export function wireLive(opened: number, cursors: boolean) {
     })
   }
 
-  // At work (#118): while the user's AI has a Run going, one or two cursors are where that work is and say what it is.
+  // At work (#118): while the user's AI has a Run going, a cursor is where that work is and says what it is. Between two things heard it rests there.
   let work: Work | null = null
   let looking: ReturnType<typeof setInterval> | undefined
   const atWork = new Set<CursorId>()
-  const seed = Date.now() % 997
-  const wander = createWander(seed, () => atWork.has('timeline-scenes') && crew.tap('timeline-scenes', 0.45, false))
-  const along = createLines(seed)
-  const shifts = createShifts(seed)
-  /** Whether the Code panel shows this file, or any, where it can be seen. */
-  const showsCode = (file = follow.stage().scene) => !!file && !tabOf('code') && $('code-text').checkVisibility({ visibilityProperty: true }) && !!follow.code(file)
-  /** The place of the work now, clear of every word there. */
-  const room = (w: Work): Room | undefined => {
+  /** The Strip of the Scene in hand, or its place among those to come; without one, where the next Scene comes. */
+  const bench = (w: Work): Goal | null => {
     const box = $('tl-scroll').getBoundingClientRect()
     const strips = [...$('strips').children] as HTMLElement[]
-    const strip = w.bench.on === 'scene' ? strips.find((el) => el.dataset.file === (w.bench as { file: string }).file) : undefined
-    const inFilm = strips.filter((el) => !el.classList.contains('off'))
-    const r = (strip ?? inFilm.at(-1))?.getBoundingClientRect()
-    if (!r || !box.width) {
-      // No film yet: where its first Scene comes, or under the words that say there is none
-      const first = $('to-come-first').firstElementChild?.getBoundingClientRect()
-      if (first?.width) return { left: first.left + 12, right: first.right - 14, top: first.top + first.height * 0.45, bottom: first.top + first.height * 0.75 }
-      const [panel, waits] = [$('timeline').getBoundingClientRect(), $('tl-waiting').getBoundingClientRect()]
-      if (!panel.width) return
-      const top = Math.min(panel.bottom - 34, Math.max(waits.bottom + 16, panel.top + panel.height * 0.6))
-      return { left: panel.left + panel.width * 0.3, right: panel.left + panel.width * 0.6, top, bottom: Math.max(top, panel.bottom - 34) }
+    const file = sceneOf(w, follow.film().scenes)
+    const strip = strips.find((el) => el.dataset.file === file && !el.classList.contains('off'))
+    const edge = $('timeline').getBoundingClientRect().right
+    const on = (r: DOMRect, within: DOMRect): Goal => {
+      const [left, right] = [Math.max(r.left, within.left) + 10, Math.min(r.right, within.right) - 12]
+      return { x: clamp(left + Math.min((right - left) * 0.5, 90), within.left + 6, within.right - 12), y: r.top + r.height * 0.55, above: true, edge }
     }
-    const [top, bottom] = [r.top + r.height * 0.35, r.top + r.height * 0.7]
-    const all = w.bench.on === 'film' // from its first Strip to its last
-    const [left, right] = [Math.max((all ? inFilm[0].getBoundingClientRect() : r).left, box.left), Math.min(r.right, box.right)]
-    if ((strip || all) && right - left > 30) return { left: left + 12, right: right - 14, top, bottom }
-    if (box.right - r.right > 70) return { left: r.right + 12, right: Math.min(box.right - 20, r.right + 260), top, bottom }
-    // The film fills the view: the next Scene comes at its end
-    const end = Math.min(r.right, box.right) - 14
-    return { left: Math.max(box.left + 6, end - 90), right: Math.max(box.left + 8, end), top, bottom }
+    if (strip) return on(strip.getBoundingClientRect(), box)
+    const comes = [...document.querySelectorAll<HTMLElement>('#to-come:not([hidden]) > li, #to-come-first:not([hidden]) > li')]
+    const next = comes.find((el) => el.dataset.file === w.last) ?? comes[0]
+    const panel = $('timeline').getBoundingClientRect()
+    if (next) return on(next.getBoundingClientRect(), box.width ? box : panel)
+    const r = strips.filter((el) => !el.classList.contains('off')).at(-1)?.getBoundingClientRect()
+    if (r && box.width) return { x: Math.min(r.right + 14, box.right - 14), y: r.top + r.height * 0.55, above: true, edge }
+    if (!panel.width) return null
+    const waits = $('tl-waiting').getBoundingClientRect()
+    return { x: panel.left + panel.width * 0.4, y: Math.min(panel.bottom - 30, Math.max(waits.bottom + 24, panel.top + panel.height * 0.6)), edge }
   }
   const toWork = (id: CursorId) => {
     atWork.add(id)
+    let tip: (Point & { at: number }) | undefined // the last letter runs along its line many times a second: the hand is where it has been of late, and on it once it stands
     crew.send(id, () => {
       if (!work) return null
-      if (id === 'code') {
-        const r = $('code-text').getBoundingClientRect()
-        return r.width ? { ...along(performance.now(), { left: r.left + 34, right: r.right - 16, top: r.top, bottom: r.bottom - 14 }, crew.still()), edge: innerWidth } : null
-      }
-      const r = room(work)
-      return r ? { ...wander(performance.now(), r, crew.still()), above: !!$('strips').children.length || !!$('to-come-first').children.length, edge: $('timeline').getBoundingClientRect().right } : null
+      if (id !== 'code') return bench(work)
+      const [at, box, now] = [pen.caret(), $('code').getBoundingClientRect(), performance.now()]
+      if (!at) return null
+      const [x, y] = [clamp(at.x, box.left + 8, box.right - 10), clamp(at.y + 9, box.top + 30, box.bottom - 12)]
+      const k = tip ? 1 - Math.exp((tip.at - now) / FOLLOWS) : 1
+      tip = { x: tip ? tip.x + (x - tip.x) * k : x, y: tip ? tip.y + (y - tip.y) * k : y, at: now }
+      return { x: tip.x, y: tip.y, edge: innerWidth }
     })
   }
   /** Who the work is with now is out, the others go home. One that is at a save just made comes when it is done there. */
   const arrange = () => {
-    const now = work && cursors && !follow.playing() ? shifts(work, performance.now(), showsCode) : []
+    const writes = !!pen.caret()
+    const now: CursorId[] = !work || !cursors || follow.playing() ? [] : writes ? ['code'] : follow.touring() ? [] : [work.id]
     for (const id of atWork) {
       if (now.includes(id)) continue
       atWork.delete(id)
       if (!homing.has(id)) (crew.say(id, null), crew.home(id))
     }
     for (const id of now) {
+      if (id === 'code' && homing.has(id)) (clearTimeout(homing.get(id)), homing.delete(id)) // what is being written comes before a look back
       if (!atWork.has(id) && !homing.has(id)) toWork(id)
-      if (atWork.has(id)) crew.say(id, saysNow(work!, Date.now()))
+      if (atWork.has(id)) crew.say(id, id === 'code' ? `writing “${short(pageName(pen.writing() ?? ''))}”` : saysNow(work!, Date.now()))
     }
+    mark()
+    steer()
   }
-  const hear = (news: Parameters<typeof heardWork>[1]) => {
+  /** The Scene that is written or checked now is lit on the Timeline. */
+  const mark = () => {
+    const file = work && cursors ? (work.id === 'review' && work.bench.on === 'scene' ? work.bench.file : work.page?.how === 'writes' ? work.page.file : undefined) : undefined
+    for (const el of document.querySelectorAll<HTMLElement>('#strips > [data-file], #to-come > li, #to-come-first > li')) if (el.hasAttribute('data-now') !== (!!file && el.dataset.file === file)) el.toggleAttribute('data-now')
+  }
+
+  // The editor goes along with the work (ADR 0022), until the user looks at something else.
+  const [aside, again] = [$('follow-ai'), $('follow-ai-again')]
+  const kept = (run: number) => `not-following:${run}` // the page reloads for a film's first Scene
+  let following = true
+  let typed: { file: string; text: string; over?: string } | undefined // the page that is being written, all of it so far
+  const wrote = new Set<string>() // those one saw being written
+  const seen = (run: number) => `seen-written:${run}` // also before the page reloaded
+  const follows = () => !!work && following && cursors
+  const steer = () => {
+    aside.hidden = !work || !cursors || following
+    if (!follows() || follow.playing() || follow.carrying() || !work) return
+    if (work.id === 'review' && work.home.on === 'scene') return // a look at what one small change did
+    const scene = sceneOf(work, follow.film().scenes)
+    if (scene === went) return
+    // A check may be through a Scene in no time: the picture does not flicker along
+    if (work.id === 'review' && performance.now() - wentAt < CALM) return
+    if (scene) follow.go(scene)
+    ;[went, wentAt] = [scene, performance.now()]
+  }
+  let went: string | undefined // where it was taken last: within a Scene the playhead stays
+  let wentAt = -Infinity
+  const show = () => {
+    if (typed && follows() && !follow.playing()) {
+      if (!wrote.has(typed.file)) (wrote.add(typed.file), sessionStorage.setItem(seen(work!.run), [...wrote].join('\n')))
+      pen.write(typed.file, typed.text, typed.over)
+    } else if (!follows() || follow.playing()) pen.drop()
+  }
+  /** The user does something in the editor: it is theirs, and stays as they have it. */
+  const hand = () => {
+    if (!follows()) return
+    following = false
+    sessionStorage.setItem(kept(work!.run), '1')
+    follow.stay()
+    show()
+    arrange()
+  }
+  again.addEventListener('click', () => {
+    if (!work) return
+    following = true
+    sessionStorage.removeItem(kept(work.run))
+    went = undefined
+    show()
+    arrange()
+  })
+  const theirs = (e: Event) => {
+    const el = e.target instanceof Element ? e.target : null
+    if (el?.closest('#main') && !el.closest('#run-bar, #ask-bar')) hand()
+  }
+  for (const type of ['pointerdown', 'wheel']) addEventListener(type, theirs, { capture: true, passive: true })
+  addEventListener('keydown', (e) => {
+    if (['Tab', 'Escape', 'Shift', 'Control', 'Alt', 'Meta'].includes(e.key) || ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'c')) return
+    if (e.target === document.body) hand() // Space, an arrow, a key of the film
+    else theirs(e)
+  }, { capture: true })
+
+  const hear = (news: AgentNews) => {
     const was = work
     work = heardWork(was, news, follow.film().scenes)
-    if (!work) return void (clearInterval(looking), arrange())
+    if (work && was?.run !== work.run) [following, typed, went] = [!sessionStorage.getItem(kept(work.run)), undefined, undefined], wrote.clear(), sessionStorage.getItem(seen(work.run))?.split('\n').forEach((f) => wrote.add(f))
+    if (news.kind === 'begins') typed = undefined
+    if (news.kind === 'types') typed = { file: news.file, over: news.over ?? typed?.over, text: (typed?.file === news.file ? typed.text : '') + news.text }
+    if (news.kind === 'types') show()
+    if (news.kind === 'does' && news.what === 'writes' && typed && news.file === typed.file) (pen.written(typed.file), (typed = undefined))
+    if (!work) return void (clearInterval(looking), (typed = undefined), pen.writing() && !follow.touring() && pen.drop(), arrange())
     if (!was) looking = setInterval(arrange, 300)
-    arrange()
+    if (news.kind !== 'types') arrange()
     if (!cursors || !work.look || work.look === was?.look) return
     const { id, file } = work.look
     if (!tile(file)) return
@@ -238,6 +315,7 @@ export function wireLive(opened: number, cursors: boolean) {
         const was = cursors
         cursors = !was
         if (!cursors) [...homing.keys()].forEach(goHome)
+        show()
         arrange()
         menusChanged()
         try {
@@ -314,7 +392,10 @@ export function wireLive(opened: number, cursors: boolean) {
     working = setTimeout(() => showWorking(false), QUIET)
     if (!cursors) return
     for (const [id, target] of Object.entries(now.moves) as [CursorId, Target][]) {
-      if (id === 'timeline-scenes' && atWork.has(id)) continue // it is there already, and what was saved is carried out by the show
+      // In a Run the cursor at work is there already, and what was saved is carried out by the show, each Part in its turn
+      if (work && (id === 'timeline-scenes' || target.on === 'part' || target.on === 'box' || (target.on === 'tile' && /\.html?$/i.test(target.file)) || (id === 'code' && (follow.touring() || pen.writing())))) continue
+      if (work && target.on === 'tile') crew.say(id, `saving “${short(target.file.replace(/^.*\//, ''))}”`)
+      if (work && target.on === 'code') crew.say(id, `changed “${short(pageName(target.scene))}”`)
       out(id, target)
     }
   }
@@ -368,6 +449,26 @@ export function wireLive(opened: number, cursors: boolean) {
   return {
     /** The editor is up: its film, and its Code panel. */
     follow: (f: Follow) => void (follow = f),
+    /** The Code panel, which may be there before the editor is. */
+    pen(p: Pen) {
+      pen = p
+      show()
+    },
+    follows,
+    hand,
+    /** The playhead goes through a new Scene now: its code is seen too, quickly when nobody saw it being written. */
+    enters(file: string) {
+      went = file
+      if (!wrote.has(file) && !typed) void pen.bring(file)
+      wrote.add(file)
+    },
+    /** KapeCut checks the film for the AI and is at this Scene. */
+    checks(check: Check) {
+      if (!work) return
+      work = atCheck(work, check, Date.now())
+      arrange()
+      return checkSays(check)
+    },
     /** The Agent saved a file. done: the Notes it marked done, when it is notes.json. */
     saved,
     take,
@@ -375,6 +476,7 @@ export function wireLive(opened: number, cursors: boolean) {
     cursors: () => cursors,
     /** The film begins to play: all go home. Who is at work comes back once it stands still. */
     giveWay() {
+      pen.drop()
       arrange()
       ;[...homing.keys()].forEach(goHome)
     },
