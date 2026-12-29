@@ -8,7 +8,8 @@ import { crew, type Turn } from './crew-ui'
 import type { Look } from './draw'
 import { boxOf, type Box } from './load'
 import { MEMBERS, type CursorId, type Goal, type Member } from './motion'
-import { createShow, pageName, type Drawn, type Lane, type Shown, type Thing } from './show'
+import { createShow, pageName, short, type Drawn, type Lane, type Shown, type Thing } from './show'
+import { momentFor, planTour, tourAt, type Placed, type Tour } from './tour'
 
 /** What the Timeline has laid out, in its own order: a block per Strip, per Part it draws and per sound that is no clip's voice. */
 export type Laid = { /** The user drags something of it, so it is not laid out anew yet. */ held: boolean; px: number; track: HTMLElement; strips: HTMLElement[]; parts: { part: FilmPart; el: HTMLElement }[]; sounds: { sound: Sound; el: HTMLElement }[] }
@@ -28,6 +29,13 @@ type Film = {
   overlay(edits: SceneEdits | null): boolean
   /** Keeps the picture of now over the Stage. Returns what takes it off. */
   cover(): () => void
+  /** The editor follows the user's AI: the playhead may be moved to what it did. */
+  follows(): boolean
+  time(): number
+  /** Moves the playhead; resolves once the picture is drawn. */
+  go(time: number): Promise<unknown>
+  /** A new Scene is about to be gone through. */
+  enters(file: string): void
 }
 /** The film as it was before a save. */
 export type Before = { film: FilmNow; things: Map<string, Thing>; uncover: () => void }
@@ -35,6 +43,7 @@ export type Before = { film: FilmNow; things: Map<string, Thing>; uncover: () =>
 const LINGER = 1.1 // s a cursor stays where it let go, before it is called elsewhere
 const SLOW = 11 // ms a Scene may take to draw with the show; one that needs more shows its own picture
 const COVERED = 600 // ms the old picture may stay once the new film is there
+const HEAVY = 8 // ms: a Scene that takes longer to draw is shown at fewer moments on the way through it
 const HAIR = 0.25
 const { abs, max, min } = Math
 const said = (text: string) => text.replace(/\s+/g, ' ').trim()
@@ -64,6 +73,9 @@ export function wireShow(o: Film) {
   let coverBy = 0
   const touched = new Set<HTMLElement>()
   let words: Partial<Record<CursorId, string>> = {} // what each said last in this show: it says so until it is called elsewhere
+  // New Scenes that are gone through, one after the other (tour.ts), while the editor follows the AI
+  let tours: { key: string; file: string; tour?: Tour; t: number; opened: number; box?: { part: PartNow; since: number } }[] = []
+  let [went, drawing, restUntil] = [NaN, false, 0]
   const linger = new Map<CursorId, { goal: Goal; left: number }>()
   const pictures = new Map<string, HTMLImageElement>()
 
@@ -129,6 +141,63 @@ export function wireShow(o: Film) {
   }
   let inPicture = new Map<string, PartNow>()
   let pictureOf = ''
+
+  const placedIn = (strip: string): Placed[] => {
+    const rows = o.rows()
+    const drawable = o.parts().filter((p) => !rows[p.scene]?.error)
+    return film.parts.flatMap((p, i) => (p.strip === strip && drawable[i] ? [{ key: p.key, lane: p.lane, label: p.label, start: drawable[i].start, end: drawable[i].end }] : []))
+  }
+  /** The playhead goes there. Not at each Frame when the Scene is slow to draw. must: this moment is one to see. */
+  const go = (time: number, must = false) => {
+    const f = frameAt(time, o.fps)
+    if (f === went || (!must && (drawing || performance.now() < restUntil))) return
+    went = f
+    drawing = true
+    const from = performance.now()
+    void o.go(f / o.fps).then(() => (drawing = false))
+    const took = performance.now() - from
+    restUntil = took > HEAVY ? from + took * 5 : 0
+  }
+  /** One Frame of the way through a new Scene: the playhead, whose turn it is, and what comes in. */
+  const goThrough = (seconds: number, goals: Partial<Record<CursorId, Goal | null>>) => {
+    const now = tours[0]
+    if (!now) return
+    const strip = film.strips.find((s) => s.key === now.key)
+    if (!strip) return void tours.shift()
+    if (!now.tour) {
+      if (went !== went) go(strip.start, true)
+      if (!show.landed(now.key)) return
+      now.tour = planTour(strip, placedIn(now.key), o.fps, tours.length)
+      if (crew.still()) (go(now.tour.rest, true), show.open(now.tour.stops.flatMap((s) => s.keys)), (now.t = now.tour.lasts - 1.5), (now.opened = now.tour.stops.length))
+    }
+    now.t += seconds
+    const { stops } = now.tour
+    const at = tourAt(now.tour, now.t)
+    go(at.time, at.over)
+    const stop = stops[at.stop]
+    if (stop) {
+      const part = film.parts.find((p) => p.key === stop.keys[0])
+      const stage = stageNow
+      const thing = things.get(stop.keys[0])
+      const box = part && stage && part.box
+      const id = `${box ? 'stage' : 'timeline'}-${stop.lane}` as CursorId
+      const goal: Goal | null =
+        box ? { x: min(stage!.x + stage!.w - 10, stage!.x + (box.x + box.w * 0.94) * stage!.k), y: min(stage!.y + stage!.h - 16, stage!.y + (box.y + box.h * 0.85) * stage!.k), edge: scrollNow.right }
+        : thing ? { x: trackNow.x + min(thing.box.r - 6, thing.box.l + 120), y: trackNow.y + (thing.box.t + thing.box.b) / 2 }
+        : null
+      if (goal) (goals[id] ??= goal), (words[id] = `placing “${short(stop.label)}”`)
+      if (now.opened <= at.stop && now.t >= stop.at - 0.15) {
+        for (; now.opened <= at.stop; now.opened++) show.open(stops[now.opened].keys)
+        crew.tap(id, 0.7)
+        now.box = part && box ? { part, since: now.t } : undefined
+      }
+    }
+    if (!at.over) return
+    show.open(stops.flatMap((s) => s.keys))
+    tours.shift()
+    went = NaN
+    if (tours[0]) o.enters(tours[0].file)
+  }
 
   const show = createShow({
     track: () => trackNow,
@@ -276,18 +345,21 @@ export function wireShow(o: Film) {
   }
   /** The frame round a piece of the picture that is moved. */
   const outline = (g: CanvasRenderingContext2D, d: Drawn, name: string, look: Look, ring: string) => {
-    const [load, stage] = [crew.load(name), stageNow]
-    if (!load || !stage) return
-    const [b, lift] = [boxOf(load), max(0, min(1, load.lift.x * 1.4))]
-    if (lift < 0.02) return
+    const load = crew.load(name)
+    if (load) framed(g, boxOf(load), max(0, min(1, load.lift.x * 1.4)), load.turn.x, d.member!.replace(/^\w+-/, '') as Member, look, ring)
+  }
+  /** b: from the Stage's corner. */
+  const framed = (g: CanvasRenderingContext2D, b: Box, lift: number, turn: number, member: Member, look: Look, ring: string) => {
+    const stage = stageNow
+    if (!stage || lift < 0.02) return
     const [w, h] = [max(2, b.r - b.l), max(2, b.b - b.t)]
-    const colour = look.colours[MEMBERS.indexOf(d.member!.replace(/^\w+-/, '') as Member)]
+    const colour = look.colours[MEMBERS.indexOf(member)]
     g.save()
     g.beginPath()
     g.rect(stage.x, stage.y, stage.w, stage.h)
     g.clip()
     g.translate(stage.x + (b.l + b.r) / 2, stage.y + (b.t + b.b) / 2)
-    g.rotate(load.turn.x)
+    g.rotate(turn)
     g.globalAlpha = lift
     for (const [stroke, wide] of [[ring, 3], [colour, 1.5]] as const) {
       g.strokeStyle = stroke
@@ -327,6 +399,7 @@ export function wireShow(o: Film) {
   const finish = () => {
     if (!running) return
     running = false
+    tours = []
     show.end()
     paintTimeline()
     linger.clear()
@@ -349,6 +422,7 @@ export function wireShow(o: Film) {
         show.leavePicture()
       }
       const goals = show.step(seconds, real)
+      goThrough(seconds, goals)
       for (const [id, goal] of Object.entries(goals) as [CursorId, Goal | null][]) {
         if (!goal) continue
         // What is scrolled away is worked on from the edge of the Timeline, never over the panel beside it
@@ -374,12 +448,18 @@ export function wireShow(o: Film) {
         else if (d.as === 'piece') outline(g, d, name, look, ring)
         else if (d.as === 'drop') drop(g, d, name, look)
       }
+      const [on, k] = [tours[0], stageNow?.k ?? 1]
+      if (!on?.box) return
+      const [{ part, since }, b] = [on.box, on.box.part.box!]
+      const t = on.t - since
+      framed(g, { l: b.x * k, t: b.y * k, r: (b.x + b.w) * k, b: (b.y + b.h) * k }, min(1, t * 8, (0.75 - t) * 5), 0, part.lane, look, ring)
     },
     draw() {
       paintTimeline()
       paintStage()
       if (uncover && (overlaid || !show.values.size || performance.now() > coverBy)) (uncover(), (uncover = undefined))
-      if (show.late || (show.over && !linger.size)) finish()
+      if (show.late && tours.length) void o.go(planTour(film.strips.find((s) => s.key === tours.at(-1)!.key) ?? film.strips[0], placedIn(tours.at(-1)!.key), o.fps).rest)
+      if (show.late || (show.over && !linger.size && !tours.length)) finish()
     },
   }
   const start = () => {
@@ -408,13 +488,24 @@ export function wireShow(o: Film) {
     old = new Map(a.parts.map((p) => [names.get(p.key) ?? p.key, { ...p, key: names.get(p.key) ?? p.key }]))
     const seen = new Map([...before].map(([key, t]) => [names.get(key) ?? key, t]))
     if (!changes.length) return
+    const fresh = o.follows() ? b.strips.filter((s) => !s.off && changes.some((c) => c.on === 'strip' && c.kind === 'added' && c.key === s.key)) : []
+    if (fresh.length) {
+      if (!tours.length) (went = NaN), o.enters(fresh[0].file)
+      tours.push(...fresh.map(({ key, file }) => ({ key, file, t: 0, opened: 0 })))
+    } else if (o.follows() && !tours.length) {
+      // To the moment at which the most of what changed shows, in the first Scene that has some of it
+      const keys = new Set(changes.flatMap((c) => (c.on === 'part' && c.kind !== 'removed' ? [c.key] : [])))
+      const first = b.strips.find((s) => !s.off && b.parts.some((p) => p.strip === s.key && keys.has(p.key)))
+      const time = first && momentFor(placedIn(first.key).filter((p) => keys.has(p.key)), o.time(), o.fps)
+      if (time !== undefined && time !== o.time()) void o.go(time)
+    }
     measure()
     const on = o.standing()
     pictureOf = on ? `${on.scene} ${on.time}` : ''
     inPicture = onStage()
-    const did = show.save({ ...a, parts: [...old.values()] }, b, changes, seen, [...things.values()])
+    const did = show.save({ ...a, parts: [...old.values()] }, b, changes, seen, [...things.values()], new Set(fresh.map((s) => s.key)))
     tell(did)
-    if (!did.told.length) return
+    if (!did.told.length) return void (tours = tours.filter((t) => !fresh.some((s) => s.key === t.key)))
     start()
     paintTimeline()
   }
@@ -458,9 +549,16 @@ export function wireShow(o: Film) {
         return carry(was.film, was.things)
       }
       if (!running) return
-      if (!pending && abs(Math.log(px / by)) > 0.2) return finish() // another zoom; a window a little wider only moves the places
+      if (!pending && !tours.length && abs(Math.log(px / by)) > 0.2) return finish() // another zoom; a window a little wider only moves the places, and so does the plan of the film once a new Scene is in it
       show.laid([...things.values()])
       paintTimeline()
+    },
+    /** The playhead is on its way through a new Scene. */
+    touring: () => tours.length > 0,
+    /** The user looks at something else: the playhead stays where it is, and what came in is there. */
+    stay() {
+      tours = []
+      show.open()
     },
     /** What is true, now: the user takes over, or the film changes by another hand. */
     end() {

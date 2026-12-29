@@ -136,6 +136,37 @@ describe('how it is started', () => {
     expect(event({ type: 'content_block_delta', index: 2, delta: { type: 'input_json_delta', partial_json: '{"file_path":"/etc/hosts",' } })).toEqual([]) // no file of the Project
     for (const [job, on] of [['film', true], ['ask', true], ['look', true], ['study', false]] as const) expect(agentArgs('claude', 'mac', '/s.json', job).includes('--include-partial-messages')).toBe(on)
   })
+  test('the text of a page is told while Claude writes it: beside the events, only of Scene pages in the Project, and no more than fits', () => {
+    const told: object[] = []
+    const read = reader('claude', PROJECT, (a) => told.push(a))
+    let index = 0
+    const tool = (name: string, input: object, cut = 9) => {
+      const event = (event: object) => read({ type: 'stream_event', event })
+      event({ type: 'content_block_start', index: ++index, content_block: { type: 'tool_use', name, input: {} } })
+      const json = JSON.stringify(input)
+      const heard = Array.from({ length: Math.ceil(json.length / cut) }, (_, i) => event({ type: 'content_block_delta', index, delta: { type: 'input_json_delta', partial_json: json.slice(i * cut, (i + 1) * cut) } })).flat()
+      const typed = told.splice(0) as { file: string; text: string; over?: string }[]
+      return { heard, files: [...new Set(typed.map((t) => t.file))], text: typed.map((t) => t.text).join(''), overs: typed.map((t) => t.over).filter((o) => o !== undefined), pieces: typed.length }
+    }
+    const page = '<p class="a">\n\tCaffè</p>'
+    const wrote = tool('Write', { file_path: `${PROJECT}/a/pour.html`, content: page })
+    expect(wrote).toMatchObject({ heard: [{ kind: 'begins', what: 'writes', file: 'a/pour.html' }], files: ['a/pour.html'], text: page, overs: [] })
+    expect(wrote.pieces).toBeGreaterThan(2) // as it comes, not at the end
+    expect(tool('Edit', { replace_all: false, file_path: `${PROJECT}/pour.html`, old_string: 'red\n', new_string: 'blue' })).toMatchObject({ text: 'blue', overs: ['red\n'] })
+    expect(tool('Write', { content: page, file_path: `${PROJECT}/pour.html` })).toMatchObject({ text: page, files: ['pour.html'] }) // the other way round
+    for (const file of ['/etc/hosts.html', `${PROJECT}/project.json`, `${PROJECT}/.kapecut/x.html`, `${PROJECT}/style/a.html`]) expect(tool('Write', { file_path: file, content: page }).pieces, file).toBe(0)
+    expect(tool('Read', { file_path: `${PROJECT}/pour.html` }).pieces).toBe(0)
+    expect(tool('Write', { file_path: `${PROJECT}/pour.html`, content: 'x'.repeat(900_000) }, 50_000).text).toHaveLength(400_000)
+  })
+  test('it is told when a command is over and the AI thinks on', () => {
+    const told: object[] = []
+    reader('claude', PROJECT, (a) => told.push(a))({ type: 'stream_event', event: { type: 'message_start', message: {} } })
+    const read = reader('codex', PROJECT, (a) => told.push(a))
+    read({ type: 'item.started', item: { type: 'command_execution' } })
+    expect(told).toEqual([{ kind: 'thinks' }])
+    read({ type: 'item.completed', item: { type: 'command_execution' } })
+    expect(told).toHaveLength(2)
+  })
   test('Claude: edits in its folder only, nobody’s settings, servers or commands, and only the tools it needs', () => {
     const args = agentArgs('claude', 'mac', '/data/s.json')
     const after = (flag: string) => args[args.indexOf(flag) + 1]

@@ -34,6 +34,7 @@ export function wireRun(o: { prompt: () => string; film: () => boolean; broken: 
   const working = () => !!view && !view.end
   let left: Left = null // what was not done when KapeCut closed
   let progress: () => string = () => ''
+  let checks = '' // which Scene KapeCut is checking
   const asking = wireAsk({ working, changed: () => draw() })
 
   /** leaves: closing it also says that the film stays as it is. */
@@ -52,7 +53,7 @@ export function wireRun(o: { prompt: () => string; film: () => boolean; broken: 
     const says = runSays(view, o.film(), asking.answer())
     const line = wrong || says.text
     if (text.textContent !== line) text.textContent = line // read out once per change
-    did.textContent = view.end ? (view.end.about === 'film' && view.end.said) || '' : [view.did || (view.doing === 'ask' && asking.now()) || '', view.doing ? '' : progress(), lastedSays(Date.now() - view.from)].filter(Boolean).join(' · ')
+    did.textContent = view.end ? (view.end.about === 'film' && view.end.said) || '' : [view.did || (view.doing === 'ask' && asking.now()) || '', view.doing === 'looks' ? checks : view.doing ? '' : progress(), lastedSays(Date.now() - view.from)].filter(Boolean).join(' · ')
     faults.textContent = view.end?.kind === 'done' ? faultsSay(view.end.faults) : ''
     shut.hidden = !view.end || !o.film()
     nameShut(undone(view.end))
@@ -144,6 +145,8 @@ export function wireRun(o: { prompt: () => string; film: () => boolean; broken: 
   /** Resolves once a Run from before this page was heard. */
   const ready = kapecut.agent.onNews((news) => {
     if (view?.run !== news.run) wrong = ''
+    if (news.kind === 'types' || news.kind === 'thinks') return // for the Crew (crew/live-ui.ts)
+    checks = ''
     view = heard(view, news)
     draw()
     changed()
@@ -164,6 +167,7 @@ export function wireRun(o: { prompt: () => string; film: () => boolean; broken: 
     making: () => (view ? (view.end ? view.end.kind !== 'done' && view.end.about !== 'ask' && !closed() : !view.doing) : left === 'film'),
     /** How far the film is, beside what was done last. */
     progress: (says: typeof progress) => ((progress = says), draw()),
+    checks: (says: string) => ((checks = says), draw()),
     writing: asking.writing, where: asking.where, /** Called on all news, one listener. */ onChange: (cb: () => void) => void (changed = cb),
   }
 }

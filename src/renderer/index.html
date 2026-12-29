@@ -204,6 +204,7 @@
         <div id="run-bar" role="group" aria-label="Your AI" hidden>
           <i aria-hidden="true"></i>
           <div id="run-says"><button id="run-all" aria-expanded="false" aria-controls="run-says" hidden>Read all</button><p id="run-text" role="status"></p><p id="run-faults"></p><p id="run-did"></p></div>
+          <div id="follow-ai" hidden><span id="follow-why">You took over.</span><button id="follow-again" aria-describedby="follow-why" title="Show what your AI is doing now">Follow your AI</button></div>
           <div id="run-next"></div>
           <button id="run-shut" aria-label="Close this message" title="Close"><svg data-icon="dismiss"></svg></button>
         </div>
@@ -250,6 +251,7 @@
         <div class="titlebar"><span class="title">Code</span><span class="eyebrow" id="code-file"></span><span class="eyebrow note">read only</span></div>
         <p id="code-problem" role="status" hidden></p>
         <div id="code-text" tabindex="0" role="group" aria-label="The Scene's code, read only"><div id="code-lines"></div></div>
+        <div id="code-live" aria-hidden="true" hidden></div>
       </section>
       <section class="window" id="motion" aria-label="Motion" data-tab="Motion" hidden><div class="titlebar"><span class="title">Motion</span><span class="eyebrow" id="motion-ease"></span></div>
         <div id="motion-curve" hidden><svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"></svg><i id="motion-dot"></i></div>

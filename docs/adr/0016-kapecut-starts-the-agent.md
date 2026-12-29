@@ -8,7 +8,7 @@ started by hand. There is still no server and no account of ours.
 **What it does.** One **Run** at a time, only after the user pressed a button. `agents.ts` knows each program's flags and reads its
 lines, `agent-run.ts` starts and ends it, `agent-bridge.ts` is the page's side. The unmodified program is found on PATH and started
 without a window. Its JSON lines become seven events of ours: started, says, does, needs sign-in, plan used up, done, failed. The
-last four end a Run, and exactly one of them does. The page gives an Agent's name and a text; never a path, a flag or a program.
+last four end a Run, and exactly one of them does. Beside them goes what a page being written says so far, which is no event (ADR 0022). The page gives an Agent's name and a text; never a path, a flag or a program.
 
 **The text is data.** It goes in on standard input, so no command line has it, and slash commands are off in Claude. An npm install on
 Windows is a `.cmd`, which only `cmd.exe` runs: that line holds fixed flags and one path of ours, each quoted and escaped.
