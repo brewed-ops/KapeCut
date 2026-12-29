@@ -1,0 +1,137 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="UTF-8" />
+    <title>Notes</title>
+    <style>html, body { margin: 0; } canvas { display: block; }</style>
+  </head>
+  <body>
+    <canvas id="c" width="1080" height="1920"></canvas>
+    <script src="../kc-parts.js"></script>
+    <script src="../three.js"></script>
+    <script src="../motion.js?v=1"></script>
+    <script>
+      const { W, H, S } = motion.page()
+      const { mix, smooth, out, into, clamp, spring, ring, along, way, C } = motion
+      const said = (id, text, from, to, size = 0.105) => ({ id, lane: 'type', text, from, to, x: W / 2 - S * 0.45, y: H / 2 + S * 0.31, w: S * 0.9, h: S * 0.15, size: S * size, color: '#ffffff', ease: 'pop' })
+      const box = { x: W / 2 - S * 0.28, y: H / 2 - S * 0.43, w: S * 0.56, h: S * 0.66 }
+
+      const note = (id, text, from, to, color) => ({ id, lane: 'type', text, from, to, x: W / 2 - S * 0.46, y: H / 2 - S * 0.78, w: S * 0.92, h: S * 0.33, size: S * 0.3, color })
+      const job = (id, text, from, to) => ({ id, lane: 'type', text, from, to, x: W / 2 - S * 0.4, y: H / 2 + S * 0.485, w: S * 0.8, h: S * 0.075, size: S * 0.04, color: C.ink })
+      window.TOTAL = 7.9
+      window.EVENTS = [{ name: 'click', t: 0.35 }, { name: 'stretch', t: 0.75 }, { name: 'slam', t: 2.1 }, { name: 'click', t: 2.4 }, { name: 'horns', t: 2.65 }, { name: 'click', t: 4.35 }, { name: 'bow', t: 4.85 }, { name: 'click', t: 6.1 }, { name: 'hat', t: 6.62 }]
+      window.renderAt = kcParts(
+        [
+          { id: 'ground', lane: 'light', label: 'ground', from: 0, color: C.mint },
+          { id: 'yellow', lane: 'light', label: 'first note', from: 0.35, color: C.yellow },
+          { id: 'red', lane: 'light', label: 'second note', from: 2.4, color: C.red },
+          { id: 'pink', lane: 'light', label: 'third note', from: 4.35, color: C.pink },
+          { id: 'blue', lane: 'light', label: 'fourth note', from: 6.1, color: C.blue },
+          note('taller', 'Taller', 0.35, 2.9, '#d99a10'),
+          note('scarier', 'Scarier', 2.4, 4.85, '#a82a1b'),
+          note('cuter', 'Cuter', 4.35, 6.6, '#df6f8e'),
+          note('serious', 'Serious', 6.1, 7.9, '#234c9f'),
+          job('job1', 'Pulling its head up', 0.5, 2.3),
+          job('job2', 'Adding horns', 2.55, 4.25),
+          job('job3', 'Tying a bow', 4.5, 6.0),
+          job('job4', 'Finding a tie', 6.25, 7.86),
+          said('up', 'Too high.', 1.2, 2.1),
+          said('boo', 'boo.', 3.42, 4.25, 0.085),
+          said('help', 'Help me.', 5.15, 6.0),
+          said('busy', 'I have a meeting.', 6.85, 7.86),
+          { id: 'ghost', lane: 'layout', label: 'the ghost', from: 0, ...box, homeX: box.x, homeY: box.y, homeW: box.w, homeH: box.h, color: C.white },
+        ],
+        motion.film({
+          back: (g, u, p) => {
+            const [A, B, D, E] = [p.yellow.from, p.red.from, p.pink.from, p.blue.from]
+            const at = (t, x, y, c) => [t, ...motion.spot(x, y), c]
+            const floods = [at(A, 0.86, 1.0, p.yellow.color), at(B, 0.8, 1.7, p.red.color), at(D, -0.75, 1.5, p.pink.color), at(E, 0.8, 0.5, p.blue.color)]
+            const pop = (from, i, n, right = true) => spring(u - from - 0.1 - (right ? n - 1 - i : i) * 0.028, 330, 15)
+            const words = {
+              1: () => {
+                // the crown runs into the word and takes the middle letters along
+                const lift = along(u, [[0, 0], [A + 0.42, 0.55, 90, 9], [B - 0.3, 0, 260, 15]])
+                motion.note(g, u, p.taller, (i, n) => {
+                  const k = pop(A, i, n)
+                  const mid = 1 - ((i - (n - 1) / 2) / ((n - 1) / 2)) ** 2
+                  return { sx: Math.min(1, k) * (1 - 0.12 * lift), sy: k * (1 + lift * (0.25 + 0.6 * mid)), y: -0.1 * lift * mid, r: 0.05 * ring(u - A - 0.45 - i * 0.03, 11, 3) }
+                })
+              },
+              2: () => motion.note(g, u, p.scarier, (i, n) => {
+                const k = pop(B, i, n)
+                const f = Math.floor(u * 15)
+                const cold = smooth((u - B - 0.4) / 0.3) * (1 - smooth((u - B - 1.0) / 0.1))
+                return { sx: Math.min(1.1, k), sy: k * (1 + 0.16 * (i % 2 ? 1 : -1) * smooth((u - B - 0.2) / 0.2) * (1 - smooth((u - B - 1.02) / 0.12))), x: cold * 0.018 * (motion.hash(f + i) - 0.5), y: cold * 0.03 * (motion.hash(f * 3 + i) - 0.5), r: cold * 0.1 * (motion.hash(i + 2) - 0.5) + 0.12 * ring(u - B - 1.02, 16, 5) * (i - 3) * 0.4 }
+              }),
+              3: () => motion.note(g, u, p.cuter, (i, n) => {
+                const k = pop(D, i, n, false)
+                const beat = Math.max(0, Math.sin((u - D) * 7.4 - i * 0.55)) ** 3 * 0.12 * smooth((u - D - 0.4) / 0.3)
+                return { sx: k + beat, sy: k + beat * 1.2, r: 0.06 * Math.sin((u - D) * 3.7 - i * 0.7), y: -beat * 0.2 }
+              }),
+              4: () => motion.note(g, u, p.serious, (i, n) => {
+                // each letter comes to attention
+                const s = u - E - 0.12 - (n - 1 - i) * 0.05
+                return { sx: s > 0 ? 1 : 0, sy: clamp(spring(s, 700, 30), 0, 1.1), r: 0 }
+              }),
+            }
+            motion.ground(g, u, p.ground, floods, (i) => words[i]?.())
+          },
+          actors: (u, p) => {
+            const [A, B, D, E] = [p.yellow.from, p.red.from, p.pink.from, p.blue.from]
+            const SLAM = B - 0.3
+            const BOO = p.boo.from
+            const long = along(u, [[0, 1], [A + 0.4, 1.52, 90, 9], [SLAM, 1, 300, 12]])
+            const breath = smooth((u - B - 0.45) / 0.45) * (1 - smooth((u - BOO + 0.05) / 0.08))
+            const land = ring(u - D - 0.5, 20, 6.5) * 0.2 + ring(u - E - 0.52, 20, 6.5) * 0.24
+            const sy = long * (1 + 0.012 * Math.sin((u + 4.9) * 2.6)) * (1 + 0.16 * breath) - land - 0.2 * ring(u - BOO, 20, 7) * 0.5
+            const sx = (1 + 0.14 * breath) / Math.sqrt(Math.max(0.4, sy / (1 + 0.16 * breath)))
+            const tower = smooth((u - A - 0.7) / 0.3) * (1 - smooth((u - SLAM) / 0.1))
+            const horns = spring(u - B - 0.2, 420, 13) * (1 - smooth((u - D - 0.1) / 0.1))
+            const cute = clamp(spring(u - D - 0.16, 260, 12), 0, 1.4) * (1 - clamp(spring(u - E - 0.12, 300, 20)))
+            const grim = clamp(spring(u - E - 0.2, 300, 20))
+            const cam = { far: along(u, [[0, 7.11], [A + 0.4, 9.2, 60, 14], [SLAM, 7.3, 120, 20], [B + 0.5, 6.7, 40, 13], [D, 7.3, 80, 18], [D + 0.7, 6.9, 20, 9], [E, 7.7, 80, 18]]), y: along(u, [[0, 0.5], [A + 0.4, 0.82, 60, 14], [SLAM, 0.5, 160, 18], [E, 0.6, 60, 14]]) - 0.03 * ring(u - SLAM, 30, 9) }
+            const c = way(u, [[0, 0, 0.86, 1.04, 0.9], [0.1, A, 0.86, 1.0, 0.8], [A + 0.08, A + 0.4, 0.08, 1.5, 0.3], [A + 0.42, A + 0.85, 0.12, 2.42, 0.3], [A + 0.95, A + 1.3, 0.85, 2.3, 0.6], [SLAM - 0.35, SLAM - 0.12, 0.05, 2.7, 0.3], [SLAM - 0.1, SLAM + 0.03, 0.05, 1.42, 0.3], [SLAM + 0.08, B, 0.8, 1.7, 0.5], [B + 0.05, B + 0.2, -0.22, 1.5, 0.4], [B + 0.24, B + 0.32, 0.27, 1.5, 0.4], [B + 0.45, B + 0.9, 0.92, 1.5, 0.7], [D - 0.45, D, -0.75, 1.5, 0.6], [D + 0.08, D + 0.5, 0.36, 1.5, 0.45], [D + 0.6, D + 1, 0.95, 1.35, 0.7], [E - 0.35, E, 0.8, 0.5, 0.8], [E + 0.08, E + 0.5, 0.1, 1.72, 0.3], [E + 0.55, E + 0.75, 0.06, 0.7, 0.9], [E + 0.85, E + 1.3, 0.92, 1.0, 0.85]])
+            const press = [A, SLAM, B, B + 0.2, B + 0.32, D, D + 0.5, E, E + 0.75].reduce((s, at) => s + Math.exp(-(((u - at) / 0.05) ** 2)), 0)
+            const actor = {
+              yaw: along(u, [[0, 0.13], [A + 0.9, -0.1, 60, 12], [B, 0.1, 60, 12], [BOO + 0.1, -0.32, 160, 16], [D, 0, 90, 14], [E + 1, 0.22, 60, 12]]),
+              roll: along(u, [[0, 0], [D + 0.6, 0.1, 60, 9], [E, 0, 90, 14]]),
+              body: {
+                sx, sz: sx, sy, hem: 1 + 0.3 * breath,
+                bend: 0.075 * tower * Math.sin((u - A) * 4.4) + 0.03 * ring(u - SLAM, 15, 4) + 0.05 * ring(u - B - 0.2, 14, 4),
+                lean: 0.1 * breath - 0.05 * tower, belly: 0.12 * breath,
+                dents: [{ x: 0.05, y: 1.45, z: 0.1, r: 0.35, px: 0, py: -0.3 * Math.exp(-(((u - SLAM - 0.02) / 0.05) ** 2)), pz: 0 }],
+              },
+              seed: 10.29, color: p.ghost.color, blush: 1 + 0.7 * cute,
+              look: [along(u, [[0, 0.8], [A + 0.45, 0, 200, 20], [A + 1.0, -0.5, 120, 18], [SLAM + 0.15, 0.6, 160, 18], [B + 0.15, -0.7, 220, 22], [B + 0.3, 0.7, 220, 22], [B + 0.5, 0, 160, 18], [BOO + 0.12, 1, 200, 20], [D + 0.2, 0.2, 120, 18], [E + 0.2, 0, 160, 18], [E + 1.0, 0.9, 160, 18]]), along(u, [[0, 0.3], [A + 0.45, 0.9, 200, 20], [A + 0.9, -1, 160, 18], [SLAM + 0.2, 0.6, 160, 18], [B + 0.5, 0, 160, 18], [D + 0.25, 0.45, 120, 18], [E + 0.2, 0, 160, 18]])],
+              eyes: {
+                size: 1 + 0.15 * smooth((u - A - 0.4) / 0.15) * (1 - smooth((u - SLAM) / 0.1)) + 0.62 * cute,
+                open: motion.blink(u, [SLAM - 0.02, SLAM + 0.22, BOO + 0.42, D + 0.12, D + 1.25, E + 0.5]),
+                lid: along(u, [[0, 0.42], [A + 0.3, 0, 200, 22], [SLAM + 0.3, 0.4, 200, 22], [B + 0.45, 0.3, 200, 22], [BOO, 0.36, 200, 22], [D, 0, 200, 22], [E + 0.55, 0.46, 200, 22]]),
+                stern: along(u, [[0, 0.7], [B + 0.45, 1, 200, 22], [BOO, 0, 200, 22], [E + 0.55, 0.25, 200, 22]]),
+              },
+              mouth: {
+                w: along(u, [[0, 0.075], [A + 0.42, 0.07, 300, 18], [SLAM, 0.09, 300, 18], [SLAM + 0.3, 0.07, 200, 20], [B + 0.5, 0.17, 160, 18], [BOO, 0.035, 500, 28], [BOO + 0.2, 0.06, 200, 20], [D + 0.2, 0.05, 300, 16], [E + 0.3, 0.07, 200, 20]]),
+                o: along(u, [[0, 0.012], [A + 0.42, 0.11, 300, 18], [A + 1.1, 0.05, 200, 20], [SLAM + 0.3, 0.012, 200, 20], [B + 0.5, 0.15, 160, 18], [BOO, 0.04, 500, 28], [BOO + 0.22, 0.012, 300, 24], [D + 0.2, 0.05, 300, 16], [E + 0.3, 0.02, 200, 20], [E + 0.8, 0.05, 300, 20], [E + 0.95, 0.02, 300, 20], [E + 1.1, 0.05, 300, 20], [E + 1.25, 0.015, 300, 20]]),
+                smile: along(u, [[0, -0.03], [A + 0.42, 0, 200, 20], [SLAM + 0.3, -0.03, 200, 20], [B + 0.4, 0, 200, 20], [D + 0.7, -0.03, 100, 16]]),
+              },
+              paws: [0, 1].map((i) => ({ y: 0.22 * tower * (0.7 + 0.3 * Math.sin(u * 9 + i * 3)) + 0.42 * breath + 0.3 * cute, x: (i ? 1 : -1) * (0.1 * tower + 0.06 * breath) - (i ? 1 : -1) * 0.3 * cute, z: 0.24 * cute + 0.2 * breath })),
+              wear: { horn: horns, fang: spring(u - B - 0.42, 420, 14) * (1 - smooth((u - D - 0.1) / 0.1)), bow: spring(u - D - 0.46, 380, 13) * (1 - smooth((u - E - 0.08) / 0.1)), hat: u > E + 0.4 ? 1 : 0, beard: spring(u - E - 0.72, 380, 14), tie: spring(u - E - 0.86, 380, 14) },
+            }
+            // the hat comes from above and sits down hard
+            const drop = clamp((u - E - 0.36) / 0.16)
+            if (drop < 1 && drop > 0) actor.wear.hat = { k: 1, fly: [0, 1.6 * (1 - drop * drop), 0], turn: 0 }
+            else if (drop <= 0) actor.wear.hat = 0
+            const floods = [[A, 0, 0, p.yellow.color], [B, 0, 0, p.red.color], [D, 0, 0, p.pink.color], [E, 0, 0, p.blue.color]]
+            return { ground: motion.floodColor(u, p.ground.color, floods), camera: cam, actors: [motion.follow(p.ghost, actor)], hand: { x: c[0], y: c[1] + 0.015 * Math.sin(u * 3), z: c[2], size: 1 - 0.1 * press, roll: 0.12 + 0.1 * press, yaw: -0.35, pitch: 0.3 + 0.2 * press } }
+          },
+          front: (g, u, p) => {
+            for (const k of [p.job1, p.job2, p.job3, p.job4]) motion.pill(g, u, k)
+            for (const k of [p.up, p.boo, p.help, p.busy]) motion.says(g, u, k)
+          },
+        }),
+      )
+      window.ready = motion.ready
+      motion.still()
+    </script>
+  </body>
+</html>
