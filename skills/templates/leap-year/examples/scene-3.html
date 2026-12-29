@@ -1,0 +1,30 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="UTF-8" />
+    <title>And another</title>
+    <style>html, body { margin: 0; } canvas { display: block; }</style>
+  </head>
+  <body>
+    <canvas id="c" width="1920" height="1080"></canvas>
+    <script src="../kc-parts.js"></script>
+    <script src="../wispy.js"></script>
+    <script src="../motion.js?v=1"></script>
+    <script>
+      const { W, H, S } = motion.page()
+      window.TOTAL = 8.2
+      window.EVENTS = [{ name: 'rise', t: 1.7 }, { name: 'back', t: 4.8 }, { name: 'home', t: 5.75 }, { name: 'sleep', t: 6.8 }]
+      window.renderAt = kcParts(
+        [
+          { id: 'old', lane: 'layout', label: 'the year that ends', from: 0, text: '2026' },
+          { id: 'year', lane: 'layout', label: 'the year that comes', from: 0, text: '2027', color: '#e2562a' },
+          { id: 'months', lane: 'layout', label: 'the words behind the mountains', from: 0, text: 'JAN FEB MAR APR MAY JUN JUL AUG SEP OCT NOV DEC' },
+          { id: 'line', lane: 'type', text: 'One more lap.', from: 3.05, to: 4.75, x: W / 2 - S * 0.5, y: H * 0.855, w: S, h: S * 0.09, size: S * 0.068, color: '#ffe9d2' },
+        ],
+        motion.year(15.8),
+      )
+      window.ready = motion.ready
+      motion.still()
+    </script>
+  </body>
+</html>

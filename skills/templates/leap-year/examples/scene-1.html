@@ -1,0 +1,29 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="UTF-8" />
+    <title>The year stops</title>
+    <style>html, body { margin: 0; } canvas { display: block; }</style>
+  </head>
+  <body>
+    <canvas id="c" width="1920" height="1080"></canvas>
+    <script src="../kc-parts.js"></script>
+    <script src="../wispy.js"></script>
+    <script src="../motion.js?v=1"></script>
+    <script>
+      const { W, H, S } = motion.page()
+      window.TOTAL = 8.2
+      window.EVENTS = [{ name: 'wake', t: 0.7 }, { name: 'jam', t: 4.75 }, { name: 'stomp', t: 5.95 }, { name: 'leap', t: 7.35 }, { name: 'in', t: 8.05 }]
+      window.renderAt = kcParts(
+        [
+          { id: 'old', lane: 'layout', label: 'the year that ends', from: 0, text: '2026' },
+          { id: 'year', lane: 'layout', label: 'the year that comes', from: 0, text: '2027', color: '#e2562a' },
+          { id: 'months', lane: 'layout', label: 'the words behind the mountains', from: 0, text: 'JAN FEB MAR APR MAY JUN JUL AUG SEP OCT NOV DEC' },
+        ],
+        motion.year(0),
+      )
+      window.ready = motion.ready
+      motion.still()
+    </script>
+  </body>
+</html>
