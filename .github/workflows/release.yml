@@ -36,8 +36,8 @@ jobs:
       - name: The Mac update feed names the universal dmg
         if: runner.os == 'macOS'
         run: grep -q -- '-universal\.dmg' release/latest-mac.yml
-      # The packaged app opens and gets to the editor. Export waits on ffmpeg, a Setup requirement neither runner image
-      # has.
+      # The packaged app opens and gets to the editor. Neither runner image has ffmpeg: installed here, so the app
+      # does not fetch its own (ADR 0019).
       - if: runner.os == 'Windows'
         run: choco install ffmpeg -y --no-progress
       - if: runner.os == 'macOS'

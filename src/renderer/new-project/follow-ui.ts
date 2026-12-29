@@ -5,6 +5,7 @@ import { progressSays, type Clip, type FootageProgress, type Into, type Taken } 
 import { icon } from '../icons'
 import { provide } from '../menus/commands'
 import { study } from '../style/reference-ui'
+import { waitTools } from '../video-tools/video-tools-ui'
 import { projectUrl } from '../viewer/project'
 import { MAX_NOTES, type Brief, type Followed, type Way } from './brief'
 import { boxFor, isLink, lengthSays, refusedSays, scratchSays, TAPS, whySays, withTap } from './follow'
@@ -392,6 +393,7 @@ export function wireFollow(o: { back: () => unknown; studied: () => unknown; sta
         await new Promise<void>((go) => waits.push(go))
         if (said.footage) return // a clip did not come in: the box says why, and the user decides
       }
+      if (clips.length) await waitTools((text) => ((wrong = text), draw())) // the AI looks into the clips with them
       if (!starting || !(await o.start())) return
       show(false)
       o.started()

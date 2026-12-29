@@ -71,18 +71,18 @@ test('a file that was changed since is never used: they are fetched again', asyn
   writeFileSync(join(first.dir, `ffmpeg${EXE}`), 'something else')
   const { tools, env, bin, dir } = computer()
   await tools.look()
-  expect([tools.state().kind, env.PATH]).toEqual(['missing', bin])
+  expect([tools.state().kind, env.PATH, existsSync(dir)]).toEqual(['missing', dir + delimiter + bin, false]) // the changed one is gone, the place is kept
   await tools.ready()
   expect(readFileSync(join(dir, `ffmpeg${EXE}`), 'utf8')).toContain('stand-in')
 })
 
 test.skipIf(WIN)("the user's own wins when it is new enough and has all; too old or without an encoder it does not", async () => {
   for (const [version, lacks, kind] of [['7.1', [], 'ready'], ['4.4', [], 'ready'], ['4.2', [], 'missing'], ['7.1', ['libx264'], 'missing'], ['7.1', ['lut3d'], 'missing'], ['7.1', ['hevc'], 'missing']] as const) {
-    const { tools, env, bin } = computer()
+    const { tools, env, bin, dir } = computer()
     own(bin, version, [...lacks])
     await tools.look()
     expect([version, lacks, tools.state().kind]).toEqual([version, lacks, kind])
-    expect(env.PATH).toBe(bin)
+    expect(env.PATH).toBe(kind === 'ready' ? bin : dir + delimiter + bin)
   }
   const { tools, bin } = computer()
   own(bin)
@@ -91,23 +91,24 @@ test.skipIf(WIN)("the user's own wins when it is new enough and has all; too old
   expect(tools.state().kind).toBe('missing')
 })
 
-test('ours never counts as the user’s own, though PATH has it from an app that started this one', async () => {
-  const { dir } = computer()
-  const { tools, env, bin } = computer()
+test.skipIf(WIN)('ours never counts as the user’s own, though PATH has it from an app that started this one', async () => {
+  const { tools, env, bin, dir } = computer()
+  mkdirSync(dir, { recursive: true })
+  own(dir) // able, but not the file it should be
   env.PATH = dir + delimiter + bin
   await tools.look()
-  expect(env.PATH).toBe(bin)
+  expect([tools.state().kind, env.PATH, existsSync(dir)]).toEqual(['missing', dir + delimiter + bin, false])
 })
 
 test('what is not the file it should be is thrown away and never run', async () => {
   server.set('other')
   const works = vi.fn(async () => true)
-  const { tools, left, env, bin } = computer({ works })
+  const { tools, left } = computer({ works })
   void tools.ready()
   await until(() => tools.state().kind === 'problem')
   expect(tools.state()).toEqual({ kind: 'problem', why: 'failed' })
   expect(works).not.toHaveBeenCalled()
-  expect([left(), env.PATH]).toEqual([[], bin])
+  expect(left()).toEqual([])
 })
 
 test('a program in the archive with another hash is never run, whatever the archive says', async () => {
@@ -143,6 +144,14 @@ test('without internet it says so, who waits goes on waiting, and one more try f
   void tools.begin()
   await waiting
   expect(got).toHaveBeenCalled()
+})
+
+test('looking again, as Settings does, leaves what went wrong and its button', async () => {
+  const { tools } = computer({ online: () => false })
+  void tools.ready()
+  await until(() => tools.state().kind === 'problem')
+  await tools.look()
+  expect(tools.state()).toEqual({ kind: 'problem', why: 'offline' })
 })
 
 test('a connection that breaks half way counts as no internet and leaves nothing', async () => {
@@ -195,10 +204,10 @@ test('no room on the disk: it says so before it fetches anything', async () => {
 })
 
 test('a system that refuses the program: it says so and keeps nothing', async () => {
-  const { tools, left, env, bin } = computer({ works: async () => false })
+  const { tools, left } = computer({ works: async () => false })
   void tools.ready()
   await until(() => tools.state().kind === 'problem')
-  expect([tools.state(), left(), env.PATH]).toEqual([{ kind: 'problem', why: 'blocked' }, [], bin])
+  expect([tools.state(), left()]).toEqual([{ kind: 'problem', why: 'blocked' }, []])
 })
 
 test('what a KapeCut that was killed left half is cleared; what another one is still at stays', async () => {

@@ -27,6 +27,7 @@ import { wireGuide } from './guide/guide-ui'
 import { fillIcons, icon } from './icons'
 import { wireSetup } from './setup/setup-ui'
 import { ffmpegDetail } from './setup/setup'
+import { toolsWait, waitTools, wireVideoTools } from './video-tools/video-tools-ui'
 import { wireFootage } from './footage/footage-ui'
 import { nearest, openVideo } from './video/kc-video'
 import { menusChanged, provide } from './menus/commands'
@@ -1155,6 +1156,13 @@ async function exportProject(project: Omit<Project, 'audio'> & { name: string; a
   // Each clip's voice where these Strips show it (ADR 0017): main only gets sounds in Project time.
   const sounds = () => placedSounds(project.audio, layout.strips(), (file) => project.audio.find((a) => a.file === file)?.length)
   try {
+    if (toolsWait()) {
+      exportLabel.textContent = 'Cancel'
+      exportButton.disabled = false
+      await waitTools((text) => (exportStatus.textContent = text), ctl.signal)
+      exportLabel.textContent = 'Export'
+      exportButton.disabled = true
+    }
     if (await preflight(project, sounds(), resolution)) {
       // At the Design size the viewer's own pages draw the Export, as they already are; any other size opens each Scene
       // again at ?scale=. Either way every page is open before the first Frame, so a save never lands mid-file.
@@ -1494,6 +1502,7 @@ okRemove.addEventListener('click', async () => {
 })
 // Nothing opens until the Setup window's checks pass (#89): Open folder, drops and recent Projects wait for it.
 let checked = false
+wireVideoTools()
 const ready = wireSetup().then(() => {
   checked = true
   const enabled = () => !exporting && !exportQueued

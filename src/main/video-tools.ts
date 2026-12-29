@@ -63,6 +63,9 @@ export const SOURCES: Record<'darwin-arm64' | 'darwin-x64' | 'win32-x64', Source
 }
 export const sourceFor = (platform: string = process.platform, arch: string = process.arch): Source | undefined => (SOURCES as Record<string, Source>)[`${platform}-${arch}`]
 
+/** Where their licence and source code are, for Settings. */
+export const ABOUT = { licence: 'https://www.gnu.org/licenses/gpl-3.0.html', source: `https://github.com/jellyfin/jellyfin-ffmpeg/tree/v${VERSION}` }
+
 /** What KapeCut asks of ffmpeg, by the list each is in: convert.ts, footage.ts, mix.ts, reference.ts, save-template.ts, study/, and the contact sheet of SKILL.md (tile). */
 export const NEEDS = {
   encoders: ['libx264', 'aac', 'flac', 'mjpeg', 'png'],
@@ -255,8 +258,10 @@ export function videoTools(o: {
       const PATH = others().join(delimiter)
       if (!source || (await ownWill({ ...env, PATH }))) return (env.PATH = PATH), set({ kind: 'ready' })
       if (await whole(dir)) return use()
-      env.PATH = PATH
-      if (!job) set({ kind: 'missing' })
+      // One that is not what it should be goes. The folder is on PATH before anything is in it: an Agent started meanwhile finds them as they land.
+      const gone = await rm(dir, { recursive: true, force: true, maxRetries: 5 }).then(() => true, () => false)
+      env.PATH = gone ? [dir, ...others()].join(delimiter) : PATH
+      if (state.kind === 'ready') set({ kind: 'missing' }) // else what the last try came to stays said
     })())
 
   /** Fetches them unless they are there or on their way. */

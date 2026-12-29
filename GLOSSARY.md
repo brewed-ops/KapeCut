@@ -267,8 +267,12 @@ _Avoid_: Connect prompt (that one the user pastes, and it has the Agent ask)
 _Avoid_: gallery, store, template picker
 
 **Setup window**:
-What KapeCut shows instead of the editor, on any launch where ffmpeg 4.4+ or Chrome/Edge is missing. Nothing opens until Re-check finds them. A missing Agent is only named there and holds nothing back. About this computer, never a Project: not the Set-up state.
+What KapeCut shows instead of the editor, on a launch where ffmpeg 4.4+ is missing and KapeCut has no build of it to fetch (Linux). Nothing opens until Re-check finds it. A missing Agent or browser is only named there and holds nothing back. About this computer, never a Project: not the Set-up state.
 _Avoid_: onboarding, installer, wizard
+
+**Video tools**:
+ffmpeg and ffprobe, in words for the user. The user's own when they can do all KapeCut needs, else the ones KapeCut fetches by itself into its app data folder (ADR 0019). What needs them waits and goes on by itself.
+_Avoid_: ffmpeg, codec, dependency (on screen; Settings > Setup names FFmpeg for its licence)
 
 **Connect prompt**:
 The text the "Connect your agent" button copies: where the KapeCut instructions are, the Project folder, the Session file to check, its Style when it has one, and what to ask the user first.

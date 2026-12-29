@@ -56,6 +56,6 @@ export async function measureVideo(file: string, o: { signal: AbortSignal; progr
   if (last && 'failed' in last && last.failed === 'long') throw new Error(`${name} is over ${MAX_MINUTES} minutes. Cut out the part you like and use that`)
   const why = crash ?? (last && 'failed' in last ? last.text : 'it ended without a word')
   console.error(`[kapecut] A video could not be measured: ${why instanceof Error ? why.message : why}`)
-  if (/^Could not run/.test(String(why))) throw new Error('KapeCut needs ffmpeg to study a video. Install it in Setup, then try again')
+  if (/^Could not run/.test(String(why))) throw new Error('The video tools are not here yet, so the video cannot be studied. Try again in a moment')
   throw new Error(`${name} is broken: ffmpeg cannot read a video from it`)
 }

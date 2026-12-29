@@ -8,6 +8,7 @@ import type { Settings, Theme } from '../main/settings'
 import type { Lost } from '../main/hand-wins'
 import type { Taken } from '../main/project-files'
 import type { Checks, Media } from '../main/setup-checks'
+import type { ToolsState } from '../main/video-tools'
 import type { UndoNames } from '../main/undo-list'
 import type { UpdateStatus } from '../main/update-status'
 import type { Activity } from './crew/activity'
@@ -170,7 +171,15 @@ export type Bridge = {
   tools(): Promise<Checks>
   /** True once every check has passed in this run, so a page reload skips the Setup window. */
   setupPassed(): Promise<boolean>
-  /** ffmpeg and ffprobe only, for Export. */
+  /** ffmpeg and ffprobe, the user's own or KapeCut's (#121). begin: fetches them when they are missing. about: opens the page of their licence or source code. */
+  videoTools: {
+    state(): Promise<ToolsState>
+    begin(): Promise<void>
+    stop(): Promise<void>
+    about(what: 'licence' | 'source'): Promise<void>
+    onNews(cb: (state: ToolsState) => void): void
+  }
+  /** ffmpeg and ffprobe only, for Export. Waits until they are there. */
   media(): Promise<Media>
   /** The checks again, after re-reading PATH from the registry on Windows (an install since launch). */
   recheckTools(): Promise<Checks>

@@ -29,6 +29,7 @@ import { handleTemplates, serveTemplates } from './template-bridge'
 import { handleUpdates } from './updates'
 import { blurs, ground, readSettings, withIdleMinutes, withLiveCursors, withSnapping, withTheme, writeSettings, type Settings } from './settings'
 import { runInstall } from './terminal'
+import { ABOUT, sourceFor, videoTools, type Source } from './video-tools'
 import { allPass, installSkill, mediaChecks, refreshPath, runChecks, skillState, withInstallDirs, withWindowsInstallDirs, type Checks } from './setup-checks'
 
 process.env.PATH = process.platform === 'win32' ? withWindowsInstallDirs(process.env.PATH ?? '', process.env) : withInstallDirs(process.env.PATH ?? '', homedir())
@@ -72,6 +73,7 @@ function useProject(win: BrowserWindow, dir: string) {
   const watched = resolve(dir)
   projectDir = watched
   opens++
+  void tools.begin() // fetched while the user answers the first questions, so nobody has to wait
   const tell = (channel: string) => (news: unknown) => win.isDestroyed() || win.webContents.send(channel, news)
   openUndoList(watched, tell('project:undo-names'), tell('project:lost-edits'))
   void lookOutside(watched)
@@ -120,6 +122,36 @@ const templates = {
   own: join(app.getPath('userData'), 'templates'),
 }
 
+// ffmpeg and ffprobe (#121). KAPECUT_TOOLS_SOURCE (the tests and shots, never the installed app): where to fetch them instead, so no test
+// loads the real ones; none: as if there were none for this computer; ignoreOwn: as if the user had none.
+const test = !app.isPackaged && process.env.KAPECUT_TOOLS_SOURCE ? (JSON.parse(process.env.KAPECUT_TOOLS_SOURCE) as Source & { none?: boolean; ignoreOwn?: boolean }) : undefined
+const toolsSource = test ? (test.none ? undefined : test) : sourceFor()
+const tools = videoTools({
+  dir: join(app.getPath('userData'), 'video-tools'),
+  source: toolsSource,
+  licences: join(__dirname, '../../resources/licences'),
+  fetch: (url, init) => net.fetch(String(url), init), // Chromium's: it knows the computer's proxy
+  online: () => net.isOnline(),
+  tell: (state) => BrowserWindow.getAllWindows().forEach((w) => w.isDestroyed() || w.webContents.send('video-tools:news', state)),
+  ignoreOwn: test?.ignoreOwn,
+})
+function handleVideoTools() {
+  handle('video-tools:state', () => tools.state())
+  handle('video-tools:begin', () => tools.begin())
+  handle('video-tools:stop', () => tools.stop())
+  handle('video-tools:about', (_e, what: unknown) => {
+    if (what === 'licence' || what === 'source') void shell.openExternal(ABOUT[what])
+  })
+  handle('tools:media', async () => {
+    await tools.ready()
+    const found = await mediaChecks()
+    if (found.ffmpeg && found.ffprobe) return found
+    await tools.look() // taken off the computer since KapeCut opened
+    await tools.ready()
+    return mediaChecks()
+  })
+}
+
 async function serve(req: Request) {
   const { pathname, search } = new URL(req.url)
   const template = serveTemplates(templates, pathname, req.headers.get('range'))
@@ -163,7 +195,8 @@ const skillTo = () => join(homedir(), '.claude', 'skills', 'kapecut') // per cal
 let passed = false
 let onPass = () => {} // runs once, on the first pass
 async function checks() {
-  const found = await runChecks(SKILL_FROM, skillTo())
+  await tools.look() // first: it decides which ffmpeg the checks find
+  const found = await runChecks(SKILL_FROM, skillTo(), !!toolsSource)
   if (!passed && allPass(found)) (passed = true), onPass() // once in, in: Export's own ffmpeg check never shuts Projects
   return found
 }
@@ -243,9 +276,10 @@ async function copyAll(all: string[], page: WebContents) {
 app.whenReady().then(() => {
   protocol.handle('kapecut', serve)
   handleProjectFiles()
-  handleTemplates(templates, () => projectDir)
-  handleReference({ project: () => projectDir, known: [templates.shipped, templates.own], trash: (p) => shell.trashItem(p), busy: exporting })
-  clips = handleFootage({ project: () => projectDir, trash: (p) => shell.trashItem(p), busy: exporting })
+  handleVideoTools()
+  handleTemplates(templates, () => projectDir, tools.ready)
+  handleReference({ project: () => projectDir, known: [templates.shipped, templates.own], trash: (p) => shell.trashItem(p), busy: exporting, tools })
+  clips = handleFootage({ project: () => projectDir, trash: (p) => shell.trashItem(p), busy: exporting, tools })
   // Text only, size capped: the page copies the prompts it builds. Scenes cannot reach the bridge (ADR 0003).
   handle('clipboard:write', (_e, text: unknown) => {
     if (typeof text !== 'string' || text.length > MAX_CLIPBOARD) throw new Error('Nothing to copy, or too much')
@@ -259,7 +293,6 @@ app.whenReady().then(() => {
     return found
   })
   handle('tools:passed', () => passed)
-  handle('tools:media', mediaChecks)
   handle('tools:recheck', async () => (await refreshPath(), checks()))
   handle('tools:run', (_e, id: unknown) => runInstall(id))
   handleExport(() => projectDir)
@@ -459,9 +492,9 @@ let kept = false
 // With KapeCut closed no Project is open: Claude finds no Session file and stops, instead of trusting the last one.
 app.on('will-quit', (e) => {
   // The Agent and all it started end first: they would go on writing with nobody watching. Then this runs again.
-  if (agent?.busy() || connecting?.busy()) {
+  if (agent?.busy() || connecting?.busy() || tools.busy()) {
     e.preventDefault()
-    return void Promise.all([agent?.stop(), connecting?.stop()]).finally(() => app.quit())
+    return void Promise.all([agent?.stop(), connecting?.stop(), tools.stop()]).finally(() => app.quit())
   }
   // The last words of the notes, and a clip on its way: stopped, and what it left half gone.
   if (!kept) {

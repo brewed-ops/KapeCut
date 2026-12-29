@@ -2,6 +2,7 @@ import type { End } from '../../main/agents'
 import { kapecut } from '../bridge'
 import { connect, type Ask } from '../connect/connect-ui'
 import { $, errorText } from '../dom'
+import { waitTools } from '../video-tools/video-tools-ui'
 import { heard, lastedSays, runSays, type Next, type RunView } from './run-view'
 import { setRunning } from './status-ui'
 
@@ -53,6 +54,7 @@ export function wireRun(o: { prompt: () => string; film: () => boolean }) {
   let changed = () => {}
   const again = async (button: HTMLButtonElement, ask?: Ask) => {
     button.disabled = true
+    if ((await kapecut.footage.list().catch(() => [])).length) await waitTools((text) => ((wrong = text), draw())) // the AI looks into the clips with them
     await start(ask).catch((e) => ((wrong = `${errorText(e)}.`), draw()))
     button.disabled = false
   }
