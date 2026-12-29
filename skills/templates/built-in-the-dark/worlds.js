@@ -890,7 +890,7 @@ const worlds = (() => {
   const doorBody = (d) => {
     const m = model(d.body?.thing ?? d.shape, d.body?.color ?? d.color)
     const s = sizeOf(m)
-    m.scale.setScalar(2.1 / Math.max(s[0], s[1]))
+    m.scale.setScalar(Math.min(2.6 / Math.max(s[0], s[1]), 4.2 / (s[0] + s[1])))
     if (d.shape === 'bean') m.rotation.z = -0.42
     return m
   }
@@ -1146,7 +1146,7 @@ const worlds = (() => {
     w.actors = group(w.figure)
     if (n === 2) {
       if (film.friend) { w.friend = cutout(film.friend, VH * 0.52); w.figure.position.set(wx(43), wy(50), 0); w.friend.position.set(wx(59.5), wy(62.5), 0.35); w.actors.add(w.friend) }
-      else w.figure.position.set(wx(50), wy(52), 0)
+      else w.figure.position.set(wx(50), wy(47), 0)
       const m = model(film.items[1], film.items[1].color)
       m.scale.setScalar(3.4 / Math.max(sizeOf(m)[1], sizeOf(m)[0] * 0.8))
       w.sample = group(m)
