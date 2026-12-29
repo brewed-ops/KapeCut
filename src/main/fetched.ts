@@ -69,6 +69,8 @@ export function fetched(o: Net & {
   let job: { stop: AbortController; ended: Promise<void> } | undefined
   let looking: Promise<void> | undefined
   const waiting = new Set<() => void>()
+  let wanted = 0 // how many wait for the look, to fetch after it
+  let stops = 0
 
   const set = (next: FetchState) => {
     state = next
@@ -194,10 +196,12 @@ export function fetched(o: Net & {
       if (state.kind === 'ready') set({ kind: 'missing' }) // else what the last try came to stays said
     })())
 
-  /** Fetches them unless they are there or on their way. */
-  async function begin() {
-    await (looking ?? look())
-    if (job || state.kind === 'ready') return
+  /** Fetches them unless they are there or on their way. A stop, or a signal that gives up, also holds while it still looks: that can take seconds. */
+  async function begin(signal?: AbortSignal) {
+    const before = stops
+    wanted++
+    await (looking ?? look()).finally(() => wanted--)
+    if (job || state.kind === 'ready' || stops !== before || signal?.aborted) return
     const stop = new AbortController()
     set({ kind: 'getting', done: 0 })
     const ended = get(stop.signal).then(
@@ -214,12 +218,12 @@ export function fetched(o: Net & {
 
   return {
     look,
-    begin,
+    begin: () => begin(),
     state: () => state,
     /** Resolves once they can be used, and has them fetched when they are not there. Trouble does not end the wait: the user tries again. signal: gives up. */
     async ready(signal?: AbortSignal) {
       if (signal?.aborted) throw new Error('Stopped')
-      await begin()
+      await begin(signal)
       if (state.kind === 'ready') return
       await new Promise<void>((done, fail) => {
         const gone = () => (waiting.delete(go), fail(new Error('Stopped')))
@@ -232,6 +236,8 @@ export function fetched(o: Net & {
     busy: () => !!job,
     /** Resolves once nothing half is left, or only what the next try goes on with. */
     async stop() {
+      stops++
+      if (wanted && !job && state.kind !== 'ready') set({ kind: 'stopped' })
       job?.stop.abort()
       await job?.ended
     },

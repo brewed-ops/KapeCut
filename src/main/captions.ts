@@ -138,7 +138,7 @@ export function captionWords(o: { project: () => string | null; tools: Fetched; 
     wants = now
     waits = files.length > 0
     if (!wants.wanted) void stopJob()
-    else if (waits && !job && o.tools.state().kind === 'ready' && !failed && stopped !== project) begin()
+    else if (waits && !job && o.tools.state().kind === 'ready' && failed?.project !== project && stopped !== project) begin()
     tell()
   }
 
@@ -178,7 +178,7 @@ export function captionWords(o: { project: () => string | null; tools: Fetched; 
     },
     /** For the AI, which gets the words: waits for them a while, and never for the download. */
     async soon(most: number, stop: AbortSignal) {
-      if (!job || o.tools.state().kind !== 'ready') return
+      if (!job || o.tools.state().kind !== 'ready' || stop.aborted) return
       let timer: ReturnType<typeof setTimeout> | undefined
       await new Promise<void>((done) => (waiting.push(done), (timer = setTimeout(done, most)), stop.addEventListener('abort', () => done(), { once: true })))
       clearTimeout(timer)
