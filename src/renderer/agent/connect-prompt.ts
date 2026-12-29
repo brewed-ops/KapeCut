@@ -36,11 +36,14 @@ const readFirst = (skill: string) =>
  * Project folder and the Session file the Agent checks first (ADR 0005), its Style when it has one (ADR 0011), then what to
  * do for the folder's state: set it up, work on the video, or fix project.json.
  */
-export const connectPrompt = ({ project, session, skill, state, style }: { project: string; session: string; skill: string; state: keyof typeof NEXT; style?: Style | null }) =>
+export const connectPrompt = ({ project, session, skill, state, style, told }: { project: string; session: string; skill: string; state: keyof typeof NEXT; style?: Style | null; told?: boolean }) =>
   `${readFirst(skill)}.
 ${checkFirst(project, session)}
 Then write ${HANDSHAKE} in the Project so KapeCut shows you as connected.
-${style ? followStyle(style) : ''}${NEXT[state]}`
+${told ? TOLD : ''}${style ? followStyle(style) : ''}${NEXT[state]}`
+
+/** Told: the user filled in the brief (#115), so whatever prompt they give an Agent, it hears of it. */
+const TOLD = `What I told KapeCut about this video is in \`.kapecut/brief.json\`: read it first and follow "What the user told KapeCut" in the instructions. Ask me only what it does not say.\n`
 
 const followStyle = ({ name }: Style) =>
   `This Project has a Style${name ? `, "${oneLine(name)}"` : ''}: read \`style/style.md\` in the Project folder and follow the Style part of the instructions in every Scene.\n`
@@ -106,10 +109,10 @@ End with the final check, and tell me what you could not keep.`
  * The Reference prompt (GLOSSARY): what the user's own video or picture leads to (#84). The Agent sees the stills KapeCut
  * made, writes a Style beside them and one sample Scene, and waits. It says itself what must not come over and where to stop.
  */
-export const referencePrompt = ({ project, session, skill, kind, style }: { project: string; session: string; skill: string; kind: Reference['kind']; style: Style | null }) =>
+export const referencePrompt = ({ project, session, skill, kind, style, told }: { project: string; session: string; skill: string; kind: Reference['kind']; style: Style | null; told?: boolean }) =>
   `${readFirst(skill)}, then follow "Style from a reference" in them.
 ${checkFirst(project, session)}
-${
+${told ? TOLD : ''}${
   kind === 'video'
     ? `I like how a video looks and moves. Stills from it are in \`${REFERENCE}/\` in the Project folder, and \`reference.json\` there lists each with its time.`
     : `I like how a picture looks. It is in \`${REFERENCE}/\` in the Project folder. A picture has no motion: choose one that fits the look, and tell me it is your own choice.`

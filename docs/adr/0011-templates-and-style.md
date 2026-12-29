@@ -105,6 +105,9 @@ stills of it and the Agent writes the Style from those.
 - One reference at a time. The stills stay for as long as the user wants, as the Agent may look again; the next reference or
   "Remove the stills" sends the whole folder to the OS trash, a Style draft with it.
 
+**The video to follow is another thing** (#115, ADR 0018): it is copied, whole, to `.kapecut/follow/`, because every Frame of it is measured and
+that may go on after a restart. Its name is still kept nowhere in the Project. Not in `reference/`, which goes to the trash with each new reference.
+
 **The Agent never touches `style/`.** It writes beside the stills, stops after one sample Scene, and the user sees that Scene play in
 KapeCut. "Use this Style" is the yes: KapeCut checks the draft with the one reader, then puts it in by the way of `changeStyle`,
 question and trash included. Until then a film keeps its Style, so a sample nobody likes costs nothing and no Scene breaks.

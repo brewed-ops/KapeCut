@@ -1,0 +1,68 @@
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { expect, test } from 'vitest'
+import { changeBrief, readBrief, saved } from './brief'
+
+const temp = () => mkdtempSync(join(tmpdir(), 'kapecut-brief-'))
+const file = (project: string) => join(project, '.kapecut', 'brief.json')
+const followed = { file: '.kapecut/follow/video.mp4', voice: null, seconds: 8, width: 1080, height: 1920 }
+
+test('a Project nobody told anything has no brief, and reading it writes nothing', async () => {
+  const project = temp()
+  expect(await readBrief(project)).toBeNull()
+  expect(existsSync(join(project, '.kapecut'))).toBe(false)
+})
+
+test('what the user tells is kept, each thing by itself, in one plain file for the Agent', async () => {
+  const project = temp()
+  await changeBrief(project, { way: 'follow', captions: true })
+  await changeBrief(project, { notes: 'My shop is "Kape Corner".\nWe open at 7.' })
+  expect(JSON.parse(readFileSync(file(project), 'utf8'))).toEqual({ version: 1, way: 'follow', notes: 'My shop is "Kape Corner".\nWe open at 7.', captions: true, follow: null })
+  await changeBrief(project, { captions: false })
+  expect(await readBrief(project)).toEqual({ way: 'follow', notes: 'My shop is "Kape Corner".\nWe open at 7.', captions: false, follow: null })
+})
+
+test('captions the user was never asked about are not in it', async () => {
+  const project = temp()
+  await changeBrief(project, { way: 'agent' })
+  expect(JSON.parse(readFileSync(file(project), 'utf8'))).toEqual({ version: 1, way: 'agent', notes: '', follow: null })
+})
+
+test('letters typed one right after the other are all there once saved() is done', async () => {
+  const project = temp()
+  for (let i = 1; i <= 30; i++) void changeBrief(project, { notes: 'x'.repeat(i) })
+  await saved()
+  expect((await readBrief(project))!.notes).toBe('x'.repeat(30))
+})
+
+test('only what it knows is kept, and very long notes are cut', async () => {
+  const project = temp()
+  await changeBrief(project, { way: 'sideways', notes: 5, captions: 'yes', more: 1 } as never)
+  expect(await readBrief(project)).toEqual({ way: null, notes: '', follow: null })
+  await changeBrief(project, { notes: 'a'.repeat(20_000) })
+  expect((await readBrief(project))!.notes).toHaveLength(5000)
+})
+
+test('a file anyone wrote names no video outside its folder, nor one that is gone', async () => {
+  const project = temp()
+  mkdirSync(join(project, '.kapecut', 'follow'), { recursive: true })
+  writeFileSync(join(project, 'mine.mp4'), 'x')
+  const write = (follow: object) => writeFileSync(file(project), JSON.stringify({ version: 1, way: 'follow', notes: 'a', follow }))
+  for (const bad of ['mine.mp4', '.kapecut/follow/../../mine.mp4', '.kapecut/follow/gone.mp4']) {
+    write({ ...followed, file: bad })
+    expect(await readBrief(project), bad).toEqual({ way: 'follow', notes: 'a', follow: null })
+  }
+  writeFileSync(join(project, followed.file), 'x')
+  write(followed)
+  expect((await readBrief(project))!.follow).toEqual(followed)
+  writeFileSync(file(project), 'broken')
+  expect(await readBrief(project)).toBeNull()
+})
+
+test.skipIf(process.platform === 'win32')('a hidden folder that links outside the Project is not written to', async () => {
+  const [project, other] = [temp(), temp()]
+  symlinkSync(other, join(project, '.kapecut'))
+  await expect(changeBrief(project, { notes: 'a' })).rejects.toThrow('links outside the Project')
+  expect(existsSync(join(other, 'brief.json'))).toBe(false)
+})

@@ -1,7 +1,8 @@
 import { app, BrowserWindow, dialog, type WebContents } from 'electron'
-import type { Seen, Taken } from '../renderer/footage/footage'
+import { basename } from 'node:path'
+import type { Into, Picked, Seen, Taken } from '../renderer/footage/footage'
 import { handle } from './app-sender'
-import { readFootage, removeFootage, takeFootage } from './footage'
+import { moveClip, readFootage, removeFootage, takeFootage } from './footage'
 import type { Trash } from './templates'
 
 const LOOK = 60_000 // ms the page has to open a clip and draw two pictures of it
@@ -13,13 +14,20 @@ const LOOK = 60_000 // ms the page has to open a clip and draw two pictures of i
  */
 export function handleFootage(o: { project: () => string | null; trash: Trash; busy: () => boolean }) {
   let job: AbortController | undefined
+  let ended: Promise<unknown> = Promise.resolve()
+  let picks = 0
+  let picked: { id: number; paths: string[] }[] = [] // by the open dialog, until the page has them taken
   let asks = 0
   const waiting = new Map<number, { done: (seen: Seen) => void; fail: (e: Error) => void }>()
 
-  const project = () => {
+  const open = () => {
     const dir = o.project()
     if (!dir) throw new Error('Open a Project first, then add your clips')
     if (o.busy()) throw new Error('Add clips once the Export is done')
+    return dir
+  }
+  const project = () => {
+    const dir = open()
     if (job) throw new Error('KapeCut is still copying clips. Add more when it is done')
     return dir
   }
@@ -36,7 +44,7 @@ export function handleFootage(o: { project: () => string | null; trash: Trash; b
       waiting.delete(id)
     }
   }
-  const take = async (page: WebContents, paths: string[]): Promise<Taken> => {
+  const take = async (page: WebContents, paths: string[], into: Into = 'footage'): Promise<Taken> => {
     const dir = project()
     const mine = (job = new AbortController())
     const stop = () => mine.abort()
@@ -46,7 +54,9 @@ export function handleFootage(o: { project: () => string | null; trash: Trash; b
     app.once('before-quit', stop)
     const tell = (channel: string, ...news: unknown[]) => page.isDestroyed() || page.send(channel, ...news)
     try {
-      return await takeFootage(dir, paths, { signal: mine.signal, check: check(page), progress: (p) => tell('footage:progress', p) })
+      const work = takeFootage(dir, paths, { signal: mine.signal, check: check(page), progress: (p) => tell('footage:progress', p), into, trash: o.trash })
+      ended = work.catch(() => {})
+      return await work
     } finally {
       job = undefined
       app.off('before-quit', stop)
@@ -59,28 +69,37 @@ export function handleFootage(o: { project: () => string | null; trash: Trash; b
     const dir = o.project()
     return dir ? readFootage(dir) : []
   })
-  handle('footage:take', (e, paths: unknown) => {
-    if (!Array.isArray(paths) || !paths.length || !paths.every((p) => typeof p === 'string' && p)) throw new Error('Drop videos or a folder from disk')
-    return take(e.sender, paths)
+  const asInto = (into: unknown): Into => (into === 'follow' ? 'follow' : 'footage')
+  handle('footage:take', (e, what: unknown, into: unknown) => {
+    const pick = picked.find((p) => p.id === what)
+    if (pick) picked = picked.filter((p) => p !== pick)
+    const paths = pick ? pick.paths : what
+    if (!Array.isArray(paths) || !paths.length || !paths.every((p) => typeof p === 'string' && p)) throw new Error('This is not a file on your computer. Save it first, then drop it here')
+    return take(e.sender, paths, asInto(into))
   })
-  handle('footage:choose', async (e) => {
-    project()
+  handle('footage:pick', async (e, into: unknown, one: unknown): Promise<Picked | null> => {
+    open()
+    const follow = asInto(into) === 'follow'
     const win = BrowserWindow.fromWebContents(e.sender)
     if (!win) return null
     // Only a Mac's dialog picks files and folders in one.
     const pick = await dialog.showOpenDialog(win, {
-      title: 'Pick your clips',
-      properties: ['openFile', 'multiSelections', ...(process.platform === 'darwin' ? (['openDirectory'] as const) : [])],
+      title: follow ? 'Pick the video to follow' : 'Pick your clips',
+      properties: ['openFile', ...(follow || one === true ? [] : ['multiSelections' as const, ...(process.platform === 'darwin' ? (['openDirectory'] as const) : [])])],
       filters: [{ name: 'Videos', extensions: ['mp4', 'mov', 'm4v', 'webm', 'mkv', 'avi', 'wmv', 'flv', 'mpg', 'mpeg', 'mts', 'm2ts', '3gp'] }, { name: 'All files', extensions: ['*'] }],
     })
-    return pick.canceled || !pick.filePaths.length ? null : take(e.sender, pick.filePaths)
+    if (pick.canceled || !pick.filePaths.length) return null
+    picked.push({ id: ++picks, paths: pick.filePaths })
+    return { id: picks, name: basename(pick.filePaths[0]) }
   })
   handle('footage:stop', () => job?.abort())
-  handle('footage:remove', (_e, file: unknown) => removeFootage(project(), file, o.trash))
+  // Also while others are still copied: each waits for its turn at the lists.
+  handle('footage:remove', (_e, file: unknown) => removeFootage(open(), file, o.trash))
+  handle('footage:move', (_e, file: unknown) => moveClip(open(), file))
   handle('footage:checked', (_e, id: unknown, seen: Seen | null, why: unknown) => {
     const ask = waiting.get(id as number)
     if (seen && [seen.seconds, seen.width, seen.height].every((n) => Number.isFinite(n) && n > 0)) ask?.done({ seconds: seen.seconds, width: seen.width, height: seen.height })
     else ask?.fail(new Error(typeof why === 'string' && why ? why : 'KapeCut cannot play it'))
   })
-  return take
+  return { take, busy: () => !!job, ended: () => ended }
 }

@@ -1,8 +1,9 @@
 import { createReadStream, createWriteStream } from 'node:fs'
 import { lstat, mkdir, open, readdir, readFile, rename, rm, rmdir, stat, statfs } from 'node:fs/promises'
-import { basename, extname, join } from 'node:path'
+import { basename, extname, join, resolve } from 'node:path'
 import { pipeline } from 'node:stream/promises'
-import type { Clip, FootageProgress, Seen, Taken } from '../renderer/footage/footage'
+import type { Clip, FootageProgress, Into, Seen, Taken } from '../renderer/footage/footage'
+import { FOLLOW, hiddenHome, inLine, putBrief, readBrief } from './brief'
 import { staysUnder } from './file-under'
 import { forgetCopied, markCopied, move, writeAtomic } from './owned-writes'
 import { makeReady, roomFor, type Picture } from './convert'
@@ -19,6 +20,7 @@ const LIST = 'footage.json'
 const STAGED = 'footage-new-'
 const MAX_BYTES = 4 * 2 ** 30
 const MAX_MINUTES = 20 // the app holds a whole voice in memory: some 23 MB a minute
+const MAX_FOLLOW = 10 // minutes: every Frame of it is looked at (#116)
 const MAX_CLIPS = 500
 const MARGIN = 200 * 2 ** 20 // bytes left free on the disk
 const VOICE_RATE = 200_000 // bytes a second, the most a voice takes on the disk
@@ -76,8 +78,8 @@ async function videosIn(folder: string): Promise<string[]> {
 }
 
 const home = (project: string) => {
-  for (const dir of [join(project, HOME), join(project, FOLDER)]) if (!staysUnder(project, dir)) throw new Error(`${basename(dir)} links outside the Project`)
-  return join(project, HOME)
+  for (const dir of [FOLDER, FOLLOW]) if (!staysUnder(project, join(project, dir))) throw new Error(`${dir} links outside the Project`)
+  return hiddenHome(project)
 }
 
 async function readKept(project: string): Promise<Kept[]> {
@@ -107,14 +109,71 @@ const writeKept = (project: string, clips: Kept[]) => {
 export const readFootage = async (project: string): Promise<Clip[]> => (await readKept(project)).map(asClip)
 
 /** Takes a clip and its voice out of the Project, to the OS trash. The user's own file is somewhere else and stays. */
-export async function removeFootage(project: string, file: unknown, trash: Trash) {
-  const kept = await readKept(project)
-  const clip = kept.find((c) => c.file === file)
-  if (!clip) throw new Error(`${file} is not one of your clips`)
-  await trash(join(project, clip.file))
-  if (clip.voice) await trash(join(project, clip.voice))
-  await writeKept(project, kept.filter((c) => c !== clip))
+export const removeFootage = (project: string, file: unknown, trash: Trash) =>
+  inLine(async () => {
+    const kept = await readKept(project)
+    const clip = kept.find((c) => c.file === file)
+    if (!clip) throw new Error(`${file} is not one of your clips`)
+    await trash(join(project, clip.file))
+    if (clip.voice) await trash(join(project, clip.voice))
+    await writeKept(project, kept.filter((c) => c !== clip))
+  })
+
+// What the user's own file of a video to follow is called, by where its copy is: for when it turns out to be a clip. Only until
+// KapeCut closes, as nothing in the Project may say it (ADR 0011).
+const called = new Map<string, Pick<Kept, 'name' | 'size' | 'when'>>()
+
+/** Moves a video and its voice into a folder of the Project, under the first name like `base` that is free. The voice goes first: a clip in the Library has its voice. */
+async function land(project: string, folder: string, base: string, video: string, voice: string | null): Promise<Pick<Clip, 'file' | 'voice'>> {
+  await mkdir(join(project, folder), { recursive: true })
+  for (let n = 1; n < 1000; n++) {
+    const name = `${folder}/${n === 1 ? base : `${base}-${n}`}`
+    const to = { file: name + extname(video), voice: `${name}.voice.flac` }
+    if ((await Promise.all([to.file, to.voice].map((p) => there(join(project, p))))).some(Boolean)) continue
+    const own = [to.file, ...(voice ? [to.voice] : [])].map((p) => join(project, p))
+    own.forEach(markCopied)
+    try {
+      if (voice) await move(voice, own[1])
+      await move(video, own[0]).catch(async (e) => {
+        if (voice) await move(own[1], voice)
+        throw e
+      })
+    } finally {
+      own.forEach((p) => forgetCopied(p))
+    }
+    return { file: to.file, voice: voice && to.voice }
+  }
+  throw new Unusable('too many files have its name')
 }
+const moved = (project: string, folder: string, base: string, { file, voice }: Pick<Clip, 'file' | 'voice'>) => land(project, folder, base, join(project, file), voice && join(project, voice))
+
+/**
+ * Puts a clip that went into the wrong box into the other one (#115): the very same files, nothing is copied. One of the user's
+ * clips becomes the video to follow, and the one that was there takes its place; the video to follow becomes a clip.
+ */
+export const moveClip = (project: string, file: unknown) =>
+  inLine(async () => {
+    home(project)
+    const [kept, brief] = [await readKept(project), await readBrief(project)]
+    const old = brief?.follow
+    const clip = kept.find((c) => c.file === file)
+    if (!clip && old?.file !== file) throw new Error('This clip is not there any more')
+    if (clip && clip.seconds > MAX_FOLLOW * 60 + 1) throw new Error(`${clip.name} is over ${MAX_FOLLOW} minutes. Use a shorter video to follow`)
+    // Each step leaves both of them on a list, so whatever stops it loses neither.
+    if (old) {
+      const as = called.get(resolve(project, old.file)) ?? { name: basename(old.file) }
+      kept.push({ ...old, ...(await moved(project, FOLDER, plainName(as.name, 'mov').base, old)), ...as })
+      await writeKept(project, kept)
+    }
+    let follow = null
+    if (clip) {
+      const { name, size, when, ...rest } = clip
+      follow = { ...rest, ...(await moved(project, FOLLOW, 'video', clip)) }
+      called.set(resolve(project, follow.file), { name, size, when })
+    }
+    await putBrief(project, { follow, studied: undefined })
+    if (clip) await writeKept(project, kept.filter((c) => c !== clip))
+  })
 
 /** The picture of a clip (null: none), its length in seconds (0: not known), and which sound to take. */
 async function probe(file: string, input: string[], stop: AbortSignal) {
@@ -151,6 +210,9 @@ type Options = {
   check: (file: string, stop: AbortSignal) => Promise<Seen>
   /** Free bytes on the Project's disk. */
   room?: () => Promise<number>
+  /** follow: the one video to follow, into the hidden folder and the brief. The one before goes to the trash once it is there. */
+  into?: Into
+  trash?: Trash
 }
 
 /**
@@ -163,12 +225,14 @@ export async function takeFootage(project: string, paths: string[], o: Options):
   const room = o.room ?? (async () => ((s) => s.bavail * s.bsize)(await statfs(project)))
   const done: Taken = { added: [], already: [], refused: [], stopped: false }
   const dir = home(project)
-  const kept = await readKept(project)
+  const follow = o.into === 'follow'
+  if (follow && paths.length !== 1) throw new Error('Pick one video to follow. Your own clips go in Your footage')
 
   const todo: Found[] = []
   for (const path of paths) {
     const name = basename(path)
     const found = await stat(path).catch(() => null)
+    if (follow && found?.isDirectory()) return { ...done, refused: [{ name, why: 'it is a folder. Pick one video' }] }
     const videos = found?.isDirectory() ? await videosIn(path).catch(() => []) : [path]
     if (!videos.length) done.refused.push({ name, why: 'there is no video in this folder' })
     for (const video of videos) {
@@ -178,7 +242,7 @@ export async function takeFootage(project: string, paths: string[], o: Options):
   }
   if (todo.length > MAX_CLIPS) throw new Error(`That is over ${MAX_CLIPS} clips. Add them in smaller groups`)
 
-  const [isNew, noFolder] = [!(await there(dir)), !(await there(join(project, FOLDER)))]
+  const [isNew, noFolder, noFollow] = [!(await there(dir)), !(await there(join(project, FOLDER))), !(await there(join(project, FOLLOW)))]
   for (const left of isNew ? [] : await readdir(dir)) if (left.startsWith(STAGED)) await rm(join(dir, left), { recursive: true, force: true }) // KapeCut was killed half way
   const tmp = join(dir, `${STAGED}${process.pid}-${Date.now()}`)
   const total = todo.reduce((sum, f) => sum + f.size, 0) || 1
@@ -188,18 +252,16 @@ export async function takeFootage(project: string, paths: string[], o: Options):
     for (const [i, f] of todo.entries()) {
       if (o.signal.aborted) break
       // Never back, whatever a file turns out to be.
-      const progress = (part: number, making = false) => o.progress({ name: f.name, at: i + 1, of: todo.length, done: (high = Math.max(high, Math.min(1, (before + f.size * part) / total))), ...(making && { making }) })
+      const progress = (part: number, making = false) => o.progress({ name: f.name, at: i + 1, of: todo.length, done: (high = Math.max(high, Math.min(1, (before + f.size * part) / total))), ...(making && { making }), ...(follow && { follow }) })
       progress(0)
       try {
         // One that came with the Project from a computer that plays more kinds is taken again, and made ready here.
         let same: Kept | undefined
-        for (const c of kept) if (!same && c.name === f.name && c.size === f.size && c.when === f.when && (await o.check(c.file, o.signal).then(() => true, () => false))) same = c
+        for (const c of follow ? [] : await readKept(project)) if (!same && c.name === f.name && c.size === f.size && c.when === f.when && (await o.check(c.file, o.signal).then(() => true, () => false))) same = c
         if (o.signal.aborted) break
         if (same) done.already.push(asClip(same))
         else {
-          const clip = await takeOne(project, f, tmp, { ...o, room, progress })
-          kept.push({ ...clip, size: f.size, when: f.when })
-          await writeKept(project, kept)
+          const clip = await takeOne(project, f, tmp, { ...o, room, progress, into: o.into ?? 'footage' })
           done.added.push(clip)
         }
       } catch (e) {
@@ -215,6 +277,7 @@ export async function takeFootage(project: string, paths: string[], o: Options):
     }
   } finally {
     // Only when nothing else is in them.
+    if (noFollow) await rmdir(join(project, FOLLOW)).catch(() => {})
     if (isNew) await rmdir(dir).catch(() => {})
     if (noFolder) await rmdir(join(project, FOLDER)).catch(() => {})
   }
@@ -222,7 +285,7 @@ export async function takeFootage(project: string, paths: string[], o: Options):
 }
 
 /** Makes one clip and its voice in tmp, then moves both into footage/. */
-async function takeOne(project: string, f: Found, tmp: string, o: Omit<Required<Options>, 'progress'> & { progress: (part: number, making?: boolean) => void }): Promise<Clip> {
+async function takeOne(project: string, f: Found, tmp: string, o: Omit<Options, 'progress' | 'room'> & { room: () => Promise<number> } & { progress: (part: number, making?: boolean) => void }): Promise<Clip> {
   if (f.gone) throw new Unusable('it is not there any more')
   if (!f.size) throw new Unusable('it is empty')
   if (f.size > MAX_BYTES) throw new Unusable('it is over 4 GB. Use a shorter clip')
@@ -243,7 +306,10 @@ async function takeOne(project: string, f: Found, tmp: string, o: Omit<Required<
   }
   const info = await probe(f.path, [...input, '-i'], o.signal).catch(broken)
   if (!info.picture) throw new Unusable(info.sound ? 'it has only sound, no picture' : 'it has no picture')
-  if (info.seconds > MAX_MINUTES * 60) throw new Unusable(`it is over ${MAX_MINUTES} minutes. Use a shorter clip`)
+  const follow = o.into === 'follow'
+  const [most, what] = follow ? [MAX_FOLLOW, 'video'] : [MAX_MINUTES, 'clip']
+  const tooLong = `it is over ${most} minutes. Use a shorter ${what}`
+  if (info.seconds > most * 60 + 1) throw new Unusable(tooLong)
   if ((await o.room()) < (opens ? f.size : roomFor(info.picture)) + (info.sound ? info.seconds * VOICE_RATE : 0) + MARGIN) throw new Unusable(FULL)
 
   const { base, ext: own } = plainName(f.name, kind.reader)
@@ -314,29 +380,23 @@ async function takeOne(project: string, f: Found, tmp: string, o: Omit<Required<
     }
     o.progress(0.95)
     if (o.signal.aborted) throw new Error('stopped')
-    if (seen.seconds > MAX_MINUTES * 60 + 1) throw new Unusable(`it is over ${MAX_MINUTES} minutes. Use a shorter clip`) // the header said less, or nothing
-
-    await mkdir(join(project, FOLDER), { recursive: true })
-    for (let n = 1; n < 1000; n++) {
-      const name = n === 1 ? base : `${base}-${n}`
-      const [file, voice] = [`${FOLDER}/${name}${ext}`, sound && `${FOLDER}/${name}.voice.flac`]
-      const taken = [file, `${FOLDER}/${name}.voice.flac`].map((p) => there(join(project, p)))
-      if ((await Promise.all(taken)).some(Boolean)) continue
-      const own = [file, ...(voice ? [voice] : [])].map((p) => join(project, p))
-      own.forEach(markCopied)
-      try {
-        // The voice first: a clip in the Library has its voice.
-        if (sound) await move(sound, own[1])
-        await move(video, own[0]).catch(async (e) => {
-          if (sound) await rm(own[1], { force: true })
-          throw e
-        })
-      } finally {
-        own.forEach((p) => forgetCopied(p))
-      }
-      return { file, voice, name: f.name, ...seen }
-    }
-    throw new Unusable('too many files have its name')
+    if (seen.seconds > most * 60 + 1) throw new Unusable(tooLong) // the header said less, or nothing
+    const looks = seen
+    const from = { size: f.size, when: f.when, name: f.name }
+    if (!follow)
+      return await inLine(async () => {
+        const clip: Clip = { ...(await land(project, FOLDER, base, video, sound)), name: f.name, ...looks }
+        await writeKept(project, [...(await readKept(project)), { ...clip, ...from }])
+        return clip
+      })
+    return await inLine(async () => {
+      const old = (await readBrief(project))?.follow
+      const made = { ...(await land(project, FOLLOW, 'video', video, sound)), ...looks }
+      called.set(resolve(project, made.file), from)
+      await putBrief(project, { follow: made, studied: undefined })
+      for (const path of old ? [old.file, old.voice] : []) if (path) await o.trash?.(join(project, path)).catch((e) => console.error('[kapecut] The video that was followed before stays:', e))
+      return { ...made, name: f.name }
+    })
   } finally {
     forgetCopied(tmp)
   }

@@ -1,10 +1,11 @@
 import { execFileSync, spawnSync } from 'node:child_process'
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, statSync, symlinkSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs'
 import { ALL_FORMATS, BufferSource, EncodedPacketSink, Input } from 'mediabunny'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { beforeAll, describe, expect, test } from 'vitest'
-import { readFootage, removeFootage, takeFootage, type FootageProgress } from './footage'
+import { readBrief } from './brief'
+import { moveClip, readFootage, removeFootage, takeFootage, type FootageProgress } from './footage'
 import { ownCopy } from './owned-writes'
 import { listFiles } from './project-files'
 
@@ -311,5 +312,87 @@ describe.skipIf(skip)('taking the clips of the user', { timeout: 60_000 }, () =>
     expect(await readFootage(project)).toEqual([])
     writeFileSync(join(project, '.kapecut', 'footage.json'), 'broken')
     expect(await readFootage(project)).toEqual([])
+  })
+
+  // The video to follow (#115): the same copy, in the hidden folder.
+  const follow = (project: string, path: string, more: object = {}) => run(project, [path], { into: 'follow', trash: async (p: string) => rmSync(p), ...more } as object)
+  const followed = async (project: string) => (await readBrief(project))?.follow ?? null
+  const hidden = (project: string) => (existsSync(join(project, '.kapecut', 'follow')) ? readdirSync(join(project, '.kapecut', 'follow')).sort() : [])
+
+  test('the video to follow is kept out of the Library, and nothing in the Project says what it was called', async () => {
+    const project = temp('project')
+    const got = await follow(project, at('talk.mp4'))
+    expect(got).toMatchObject({ refused: [], stopped: false })
+    expect(await followed(project)).toEqual({ file: '.kapecut/follow/video.mp4', voice: '.kapecut/follow/video.voice.flac', seconds: 3, width: 64, height: 48 })
+    expect(hidden(project)).toEqual(['video.mp4', 'video.voice.flac'])
+    expect(await listFiles(project)).toEqual([])
+    expect(await readFootage(project)).toEqual([])
+    expect(readFileSync(join(project, '.kapecut', 'brief.json'), 'utf8')).not.toContain('talk')
+  })
+
+  test('another video to follow takes the place of the first once it is there; one that cannot be used leaves the first', async () => {
+    const project = temp('project')
+    await follow(project, at('talk.mp4'))
+    expect((await follow(project, at('text.mp4'))).refused).toEqual([{ name: 'text.mp4', why: 'it is not a video' }])
+    expect(hidden(project)).toEqual(['video.mp4', 'video.voice.flac'])
+    await follow(project, at('quiet.mp4'))
+    expect(await followed(project)).toMatchObject({ file: '.kapecut/follow/video-2.mp4', voice: null })
+    expect(hidden(project)).toEqual(['video-2.mp4'])
+  })
+
+  test('one video is followed, of 10 minutes at most', async () => {
+    const project = temp('project')
+    await expect(run(project, [at('talk.mp4'), at('quiet.mp4')], { into: 'follow' } as object)).rejects.toThrow('one video')
+    const day = temp('day')
+    writeFileSync(join(day, 'a.mp4'), readFileSync(at('talk.mp4')))
+    expect((await follow(project, day)).refused).toMatchObject([{ why: 'it is a folder. Pick one video' }])
+    expect((await follow(project, at('talk.mp4'), { check: async () => ({ width: 64, height: 48, seconds: 700 }) })).refused).toMatchObject([{ why: 'it is over 10 minutes. Use a shorter video' }])
+    expect(existsSync(join(project, '.kapecut'))).toBe(false)
+  })
+
+  test('a clip in the wrong box moves over with its voice: the same file, not a new copy, and its name comes back', async () => {
+    const project = temp('project')
+    await run(project, [at('talk.mp4'), at('quiet.mp4')])
+    const inode = statSync(join(project, 'footage/talk.mp4')).ino
+    await moveClip(project, 'footage/talk.mp4')
+    expect(await followed(project)).toEqual({ file: '.kapecut/follow/video.mp4', voice: '.kapecut/follow/video.voice.flac', seconds: 3, width: 64, height: 48 })
+    expect(statSync(join(project, '.kapecut/follow/video.mp4')).ino).toBe(inode)
+    expect(inside(project)).toEqual(['quiet.mp4'])
+    await moveClip(project, '.kapecut/follow/video.mp4')
+    expect(await followed(project)).toBeNull()
+    expect((await readFootage(project)).map((c) => [c.file, c.name])).toEqual([['footage/quiet.mp4', 'quiet.mp4'], ['footage/talk.mp4', 'talk.mp4']])
+    expect(statSync(join(project, 'footage/talk.mp4')).ino).toBe(inode)
+    expect((await run(project, [at('talk.mp4')])).already).toHaveLength(1) // still known as the same clip
+  })
+
+  test('both in the wrong box: one move changes them over', async () => {
+    const project = temp('project')
+    await follow(project, at('talk.mp4'))
+    await run(project, [at('quiet.mp4')])
+    await moveClip(project, 'footage/quiet.mp4')
+    expect(await followed(project)).toMatchObject({ voice: null })
+    expect(hidden(project)).toHaveLength(1)
+    expect(await readFootage(project)).toMatchObject([{ file: 'footage/talk.mp4', voice: 'footage/talk.voice.flac', name: 'talk.mp4' }])
+  })
+
+  test('a clip too long to follow stays where it is, and so does one that is not there', async () => {
+    const project = temp('project')
+    await run(project, [at('talk.mp4')], { check: async () => ({ width: 64, height: 48, seconds: 700 }) })
+    await expect(moveClip(project, 'footage/talk.mp4')).rejects.toThrow('talk.mp4 is over 10 minutes')
+    await expect(moveClip(project, 'footage/gone.mp4')).rejects.toThrow('not there any more')
+    expect(inside(project)).toEqual(['talk.mp4', 'talk.voice.flac'])
+  })
+
+  test('a clip can be taken out or moved while others are still coming in', async () => {
+    const project = temp('project')
+    await run(project, [at('talk.mp4')])
+    let first = true
+    const check = async (file: string) => {
+      if (first && file.includes('footage-new-')) (first = false), await moveClip(project, 'footage/talk.mp4')
+      return { width: 64, height: 48, seconds: 3 }
+    }
+    await run(project, [at('quiet.mp4')], { check })
+    expect((await readFootage(project)).map((c) => c.name)).toEqual(['quiet.mp4'])
+    expect(await followed(project)).not.toBeNull()
   })
 })
