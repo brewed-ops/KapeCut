@@ -7,6 +7,9 @@
 .strips .edge.start::after { left: 2px; }
 .strips .edge.end::after { right: 2px; }
 .strips .edge:hover::after { opacity: 0.55; }
+/* F held (#98, strip-tool.ts): every end shows that a drag changes the speed. A hold has none, so its ends stay as they are. */
+[data-tool='speed'] .strips > div:not(:has(> .mark:not(.speed))) > .edge { width: min(9px, 25cqi); cursor: col-resize; }
+[data-tool='speed'] .strips > div:not(:has(> .mark:not(.speed))) > .edge::after { opacity: 1; width: 5px; border-radius: 0; background: repeating-linear-gradient(90deg, var(--on-crew) 0 1.5px, transparent 1.5px 3.5px); }
 .strips .edge.picked::after, .strips > .trimming .edge::after { opacity: 1; }
 .strips > :has(> .edge.end:is(:hover, .picked)) > .len { transform: translateX(-5px); } /* clear of the bar */
 /* In hand it lies over its neighbours; the film closes up once it is let go. At its Scene's own start or end it gives a little. */

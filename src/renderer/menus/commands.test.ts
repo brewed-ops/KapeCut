@@ -114,6 +114,12 @@ test('the brackets are found by their place, as Alt makes other signs of them; a
   expect(entry('trim-start', true)).toMatchObject({ key: '\u2325[' })
 })
 
+test('V turns a Scene off, H holds, Shift with F asks for a speed; F alone is held for a drag, so it is no command', () => {
+  const id = (e: KeyboardEvent) => c.commandFor(e, true)
+  expect([id(press('v', 'KeyV')), id(press('h', 'KeyH')), id(press('F', 'KeyF', { shiftKey: true })), id(press('f', 'KeyF'))]).toEqual(['scene-off', 'hold', 'speed', undefined])
+  expect(id(press('v', 'KeyV', { metaKey: true }))).not.toBe('scene-off') // Paste
+})
+
 test('no key belongs to two commands', () => {
   const keys = c.MENUS.flatMap((m) => m.items).flatMap((i) => (i === '-' ? [] : [...(i.keys ?? [])]))
   expect(new Set(keys).size).toBe(keys.length)

@@ -1,7 +1,7 @@
 import { frameCount } from '../viewer/project-time'
-import { playStrip, stripOf, type SceneEntry, type Strip } from '../viewer/strips'
+import { MAX_SPEED, MIN_SPEED, momentAt, playStrip, stripOf, type SceneEntry, type Strip } from '../viewer/strips'
 
-// Trimming and splitting a Strip (#96), counted in Frames of the film. Only its entry changes, never the Scene's page, so
+// Trimming and splitting a Strip (#96), its speed and a hold (#98), counted in Frames of the film. Only its entry changes, never the Scene's page, so
 // what was trimmed off is still there. total: the length of its Scene.
 
 /** An end of a Strip. */
@@ -63,6 +63,50 @@ export function split(entry: SceneEntry, total: number, fps: number, at: number)
   if (at <= 0 || at >= frames) return
   const { join: _, ...second } = strip // how it comes in is the first one's
   return [trimmed(strip, total, fps, 'end', at - frames), trimmed(second, total, fps, 'start', at)]
+}
+
+/** The entry at another speed, over the same moments. undefined: a hold has none. */
+export function atSpeed(entry: SceneEntry, speed: number): Strip | undefined {
+  const { speed: _, ...rest } = stripOf(entry)
+  if (rest.hold === undefined) return speed === 1 ? rest : { ...rest, speed }
+}
+
+/** The Scene seconds a Strip goes through, 0 for one that shows a single moment. */
+const spanOf = (entry: SceneEntry, total: number, fps: number) => {
+  const { from, end } = playStrip(stripOf(entry), total, fps)
+  return end - from
+}
+/** How many Frames it may last: least at the highest speed, most at the lowest. undefined: no time passes in it. */
+export function speedReach(entry: SceneEntry, total: number, fps: number) {
+  const span = spanOf(entry, total, fps)
+  return span > 0 ? { least: Math.max(1, frameCount(span / MAX_SPEED, fps)), most: Math.max(1, frameCount(span / MIN_SPEED, fps)) } : undefined
+}
+
+/** The entry at the speed that makes it last `frames` Frames, or as near as it goes. Ask speedReach first. */
+export function lasting(entry: SceneEntry, total: number, fps: number, frames: number): Strip {
+  const strip = stripOf(entry)
+  const span = spanOf(entry, total, fps)
+  const { least, most } = speedReach(entry, total, fps)!
+  const at = (speed: number) => frameCount(span / speed, fps)
+  // The speed it has, then its own, then the ends of the range: each lasts a Frame's worth of lengths, so it wins over one worked out.
+  if (frames === at(strip.speed ?? 1)) return strip
+  if (frames === at(1)) return atSpeed(strip, 1)!
+  if (frames <= least) return atSpeed(strip, MAX_SPEED)!
+  if (frames >= most) return atSpeed(strip, MIN_SPEED)!
+  const speed = tidy(span / (frames / fps))
+  return atSpeed(strip, at(speed) > frames ? tidy(speed + 1e-8) : speed)! // rounded down it can last a Frame more
+}
+
+/** The entry with its Frame `at` held for `length` seconds before it goes on. hold: which of the Strips that is. undefined: it is a hold, or has no such Frame. */
+export function heldAt(entry: SceneEntry, total: number, fps: number, at: number, length: number): { strips: Strip[]; hold: number } | undefined {
+  const strip = stripOf(entry)
+  const play = playStrip(strip, total, fps)
+  if (!play.speed || at < 0 || at >= play.frames) return
+  const hold: Strip = { file: strip.file, hold: momentAt(play, at / fps, fps), length } // the very number that Frame shows
+  const halves = split(strip, total, fps, at)
+  if (halves) return { strips: [halves[0], hold, halves[1]], hold: 1 }
+  const { join, ...rest } = strip // how it comes in is now the hold's
+  return { strips: [join ? { ...hold, join } : hold, rest], hold: 0 }
 }
 
 /** Times that follow the film: from the edit on they move with it. One inside what was taken out waits at the cut. */

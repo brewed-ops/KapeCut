@@ -283,6 +283,8 @@
               <div class="playhead" id="playhead"></div>
               <!-- How long, and by how much that changed, at an end that is dragged or picked (#96): timeline/edge-drag.ts, timeline/trim.css -->
               <div class="edge-at" id="edge-at" aria-hidden="true" hidden></div>
+              <!-- Beside a picked Scene that is off (#98): timeline/pace.ts, timeline/pace.css -->
+              <button class="turn-on" id="turn-on" title="Puts it back in the film (V)" hidden></button>
               <div class="drop-at" id="drop-at" hidden></div>
               <div class="tl-around" id="tl-around" hidden></div>
               <!-- What a drag caught on (#95): timeline/snapping.ts, timeline/snapping.css -->
@@ -297,6 +299,13 @@
       <span class="eyebrow" id="marker-pop-title"></span>
       <input type="text" aria-label="Marker name" placeholder="Name" maxlength="60" autocomplete="off" spellcheck="false" />
       <div class="row"><button type="button" id="marker-remove">Remove</button><button class="primary">Save</button></div>
+    </form>
+    <!-- How fast a Scene plays (#98), over the Scene: timeline/pace.ts, timeline/pace.css -->
+    <form class="pop" id="speed-pop" popover novalidate aria-labelledby="speed-title">
+      <span class="eyebrow" id="speed-title"></span>
+      <div class="row"><input type="number" min="0.25" max="4" step="0.05" aria-label="Speed" aria-describedby="speed-says" autocomplete="off" /><span>x</span><span id="speed-says" role="status"></span><button class="primary">Set</button></div>
+      <div class="row" role="group" aria-label="Common speeds"><button type="button" data-speed="0.25">0.25x</button><button type="button" data-speed="0.5">0.5x</button><button type="button" data-speed="1">1x</button><button type="button" data-speed="2">2x</button><button type="button" data-speed="4">4x</button></div>
+      <p>Under 1 is slower, over 1 is faster. Or hold F and drag an end of the Scene.</p>
     </form>
     <!-- The style screen (#80), in the editor's place: style/style-screen.ts fills it, style/style-screen.css -->
     <section id="pick" aria-labelledby="pick-title" hidden></section>
