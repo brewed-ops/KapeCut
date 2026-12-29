@@ -85,6 +85,9 @@ measured. What was found stands on four Lanes in the colours of scenes, camera, 
 While KapeCut runs the user's AI (#119) a line stands under the Stage: a small `--accent` dot that fades in and out (still with Reduce motion), what is going on in `--text`,
 what was done last in `--muted`. Stop takes Export's place in the header, quiet: `--panel-2` with a `--frame` line. The one button after a Run is the main amber one.
 
+The picture keeps its size while the AI works, answers and works again: the line has room for two lines of words, always. An answer is in normal weight, and what does not fit opens with **Read all**, which
+makes room by itself; a fault comes before what the AI said. "Noted" stands in the room under the box. Only what the user does (a long request, Read all, closing the line) moves the picture.
+
 Under that line is the box for a change (#118), one row that grows with the words, at most 640 px wide: "N asked" quiet and underlined, the field on `--panel-2`,
 Ask in amber. What was asked and answered opens over it. It is there for a film begun in KapeCut. Scenes still to come are dashed outlines in the Scenes colour,
 with no fill, after the last Scene on the Timeline, or in its place before the first.
@@ -140,3 +143,7 @@ header with Close, cards of rows: label and one line left, control right), drawn
 Drawn by `kc-parts.js`, in the film's colours and not the app's. One plate behind both rows, 86% solid, corners 0.3 of the letters' size; letters
 700 and 5.8% of the film's shorter side, smaller only when a word would not fit; the word being said in the accent. No motion: they are read, not
 watched. The line under the header is the video tools' own, a second row when both are there.
+
+The line under the header while the download runs says its size, and that the film is made without captions when it is stopped. Its button is **Stop download**, as the study has a Stop of its own. After that
+nothing is fetched until the user presses **Get it**.
+

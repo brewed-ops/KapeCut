@@ -48,6 +48,7 @@ export function wireRun(o: { prompt: () => string; film: () => boolean; ours: ()
     did.textContent = view.end ? (view.end.about === 'film' && view.end.said) || '' : [view.did || (view.doing === 'ask' && asking.now()) || '', view.doing ? '' : progress(), lastedSays(Date.now() - view.from)].filter(Boolean).join(' · ')
     faults.textContent = view.end?.kind === 'done' ? faultsSay(view.end.faults) : ''
     shut.hidden = !view.end || !o.film()
+    settle()
     const key = `${view.run} ${says.next}`
     if (buttons.dataset.key === key) return
     buttons.dataset.key = key
@@ -68,11 +69,31 @@ export function wireRun(o: { prompt: () => string; film: () => boolean; ours: ()
     text.textContent = wrong || leftSays(left!)
     did.textContent = faults.textContent = ''
     shut.hidden = true
+    settle()
     if (buttons.dataset.key === 'left') return
     buttons.dataset.key = 'left'
     const button = Object.assign(document.createElement('button'), { textContent: LABEL['go-on'], className: 'primary' })
     button.addEventListener('click', () => void again(button))
     buttons.replaceChildren(button)
+  }
+  // What the AI said has two lines under the picture, so the picture keeps its size (run.css). More of it on a click.
+  const [box, all] = [$('run-says'), $('run-all')]
+  const fit = () => {
+    const open = box.classList.contains('open')
+    all.hidden = true
+    all.hidden = !open && box.scrollHeight <= box.clientHeight + 1
+    all.textContent = open ? 'Show less' : 'Read all'
+    all.setAttribute('aria-expanded', String(open))
+  }
+  all.addEventListener('click', () => (box.classList.toggle('open'), (box.scrollTop = 0), fit(), all.focus()))
+  new ResizeObserver(fit).observe(box)
+  let said = ''
+  const settle = () => {
+    const now = [view?.run, text.textContent, faults.textContent, view?.end && did.textContent].join('\n')
+    if (now !== said) (said = now), box.classList.remove('open')
+    bar.classList.toggle('steady', !!view && !wrong && (!view.end || view.end.kind === 'done'))
+    bar.classList.toggle('answer', view?.end?.kind === 'done' && view.end.about === 'ask' && !wrong)
+    fit()
   }
   let changed = () => {}
   const again = async (button: HTMLButtonElement, ask?: Ask) => {

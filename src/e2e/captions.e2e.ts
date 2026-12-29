@@ -62,7 +62,7 @@ test('a film with captions says the size first; got, they stand in the film as P
     await expect(line(page)).toContainText(/^Captions need a download of \d+ MB, only this once\./)
     server.set('slow')
     await get(page, 'Get it').click()
-    await expect(line(page)).toContainText('Getting what captions need')
+    await expect(line(page)).toContainText(/Getting \d+ MB for captions.*made without them/)
     await get(page, 'Stop').click()
     await expect(get(page, 'Get it')).toBeVisible()
     server.set('fine')
