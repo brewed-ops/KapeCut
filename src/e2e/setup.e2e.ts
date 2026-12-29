@@ -219,24 +219,31 @@ test('the optional skill: Install skill copies it while another check fails; a c
   }
 })
 
+/**
+ * A PATH of bin and this machine's ffmpeg and ffprobe, with no Agent this machine has. A tool beside a real Agent (Claude Code
+ * shares ~/.local/bin with ffmpeg on a dev machine) is copied in; any other is used where it is, as Chocolatey's on Windows is a
+ * small program that finds the real one from its own folder, and a copy of that runs nothing.
+ */
+function withMedia(bin: string) {
+  const dirs = [bin]
+  for (const tool of ['ffmpeg', 'ffprobe'].map((t) => findOnPath(t))) {
+    if (!tool) throw new Error('ffmpeg and ffprobe must be on PATH for this test')
+    if (findAgent({ ...process.env, PATH: dirname(tool) })) copyFileSync(realpathSync(tool), join(bin, basename(tool)))
+    else dirs.push(dirname(tool))
+  }
+  return dirs.join(delimiter)
+}
+
 test('only a non-Claude Agent on PATH and no skill: Setup passes', async () => {
   test.skip(process.platform === 'linux', 'Linux finds Chrome or Edge on PATH, which this test cuts down')
   const root = mkdtempSync(join(tmpdir(), 'kapecut-e2e-'))
   try {
-    // PATH: a fake codex and the machine's ffmpeg and ffprobe, so no Claude Code this machine has is found. A tool beside
-    // a real Agent (Claude Code shares ~/.local/bin with ffmpeg on a dev machine) is copied in instead of its folder.
     // shortcut: off Windows main also appends the Homebrew and ~/.local/bin dirs, so a Mac with a real claude there
     // passes on it, not codex; CI Macs have none.
     const bin = join(root, 'bin')
     mkdirSync(bin)
     writeFileSync(join(bin, process.platform === 'win32' ? 'codex.cmd' : 'codex'), '', { mode: 0o755 })
-    const dirs = [bin]
-    for (const tool of ['ffmpeg', 'ffprobe'].map((t) => findOnPath(t))) {
-      if (!tool) throw new Error('ffmpeg and ffprobe must be on PATH for this test')
-      if (findAgent({ ...process.env, PATH: dirname(tool) })) copyFileSync(realpathSync(tool), join(bin, basename(tool)))
-      else dirs.push(dirname(tool))
-    }
-    const path = dirs.join(delimiter)
+    const path = withMedia(bin)
     const home = join(root, 'home') // no skill in it
     const { app, page } = await launch({ userData: join(root, 'user'), env: { USERPROFILE: home, HOME: home, [PATH_KEY]: path }, waitForExport: false })
     try {
@@ -257,11 +264,7 @@ test('with no Agent at all Setup passes, and a new Project can be made', async (
   try {
     const bin = join(root, 'bin')
     mkdirSync(bin)
-    for (const tool of ['ffmpeg', 'ffprobe'].map((t) => findOnPath(t))) {
-      if (!tool) throw new Error('ffmpeg and ffprobe must be on PATH for this test')
-      copyFileSync(realpathSync(tool), join(bin, basename(tool)))
-    }
-    const { app, page } = await launch({ userData: join(root, 'user'), env: { [PATH_KEY]: bin }, waitForExport: false })
+    const { app, page } = await launch({ userData: join(root, 'user'), env: { [PATH_KEY]: withMedia(bin) }, waitForExport: false })
     try {
       await app.evaluate(({ app }, dir) => app.setPath('videos', dir), root)
       await page.getByRole('button', { name: 'New project' }).click({ timeout: 15_000 })

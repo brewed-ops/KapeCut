@@ -3,7 +3,7 @@ import { mkdtempSync, readdirSync, rmSync, statSync } from 'node:fs'
 import { homedir, tmpdir } from 'node:os'
 import { join, win32 } from 'node:path'
 import type { Os } from '../renderer/setup/setup'
-import { endAll } from './agent-run'
+import { endAll, endSignIn } from './agent-run'
 import { itsEnv, launchLine, OFFLINE, type AgentName } from './agents'
 import { findOnPath } from './setup-checks'
 import { HOST } from './terminal'
@@ -185,11 +185,11 @@ export function connectAgent(o: { agent: AgentName; again: boolean; online: () =
     on({ kind: 'signing-in' })
     // Its input stays open and empty: it may wait there for a code, which KapeCut never asks for or passes on.
     const work = run(launchLine(program, LOGIN[o.agent], HOST, env), itsEnv(env), 'pipe')
-    // The program alone, never all it started: that may be the user's browser. (An npm install on Windows leaves its own child
-    // waiting until its page is given up.)
+    // The program alone, never all it started: that may be the user's browser.
     end = async () => {
       const p = work.child()
       if (!p || p.exitCode !== null || p.signalCode) return
+      if (HOST === 'win') return void (await endSignIn(p, o.agent), await work.ended)
       p.kill('SIGTERM')
       const late = setTimeout(() => p.kill('SIGKILL'), 1500)
       await work.ended

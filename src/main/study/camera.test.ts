@@ -17,8 +17,8 @@ const ease = (t: number) => ((x) => x * x * (3 - 2 * x))(Math.min(1, Math.max(0,
 const hand = (f: number): At => ({ x: 0.006 * Math.sin(f / 2.8) + 0.003 * Math.sin(f / 1.2), y: 0.004 * Math.sin(f / 2.1 + 1) + 0.002 * Math.sin(f / 0.9), turn: 0.3 * Math.sin(f / 3.7) })
 
 /** The camera of a film of one shot. */
-const cameraOf = async (frames: number, draw: (f: number) => Float32Array) => {
-  const m = await measure({ file: await film(join(dir, `${++made}.mp4`), frames, draw) }, { stop: never })
+const cameraOf = async (frames: number, draw: (f: number) => Float32Array, crf?: number) => {
+  const m = await measure({ file: await film(join(dir, `${++made}.mp4`), frames, draw, { crf }) }, { stop: never })
   expect(m.cuts).toEqual([])
   return m.scenes[0].camera
 }
@@ -47,14 +47,16 @@ test.each([
   expect(Math.abs(moves[0].long - known.long)).toBeLessThanOrEqual(8)
 })
 
-test('a whip pan of 8 Frames, smeared as a real one', LONG, async () => {
+// Other pictures too: with one, how it is written (the ffmpeg of this computer) decides which of its Frames can be followed.
+test.each([[3, 23], [3, 18], [7, 23], [11, 27]])('a whip pan of 8 Frames, smeared as a real one (photo %i, crf %i)', LONG, async (seed, crf) => {
+  const over = photo(seed)
   const { moves } = await cameraOf(80, (f) => {
     const t = (f - 40) / 8
-    return shoot(ground, { x: -0.6 + 1.2 * ease(t) }, { x: t > 0 && t < 1 ? (0.6 * 6 * t * (1 - t)) / 8 : 0, y: 0 })
-  })
+    return shoot(over, { x: -0.6 + 1.2 * ease(t) }, { x: t > 0 && t < 1 ? (0.6 * 6 * t * (1 - t)) / 8 : 0, y: 0 })
+  }, crf)
   expect(moves).toHaveLength(1)
   expect(moves[0]).toMatchObject({ kind: 'pan', way: 'right', whip: true })
-  expect(Math.abs(moves[0].size - 1.2)).toBeLessThan(0.1)
+  expect(Math.abs(moves[0].size - 1.2)).toBeLessThan(0.05)
   expect(Math.abs(moves[0].start - 40)).toBeLessThanOrEqual(1.5)
 })
 

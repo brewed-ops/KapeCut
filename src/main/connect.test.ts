@@ -153,6 +153,23 @@ test('again: a new sign-in though the program says it is signed in', async () =>
   expect(await begin('codex', { again: true }).job.ended).toBe('ready')
 })
 
+test('Not now ends the sign-in and what an npm install puts around it, but not the browser it opened', async () => {
+  pc.has('codex')
+  pc.set('how-login', 'browser')
+  const { job, until } = begin('codex')
+  await until('signing-in')
+  const file = join(pc.home, 'pids.json')
+  await vi.waitFor(() => expect(JSON.parse(readFileSync(file, 'utf8'))).toHaveProperty('browser'), 20_000)
+  const { own, browser } = JSON.parse(readFileSync(file, 'utf8'))
+  try {
+    await job.stop()
+    await vi.waitFor(() => expect(() => process.kill(own, 0)).toThrow(), 5000)
+    expect(() => process.kill(browser, 0)).not.toThrow()
+  } finally {
+    process.kill(browser, 'SIGKILL')
+  }
+})
+
 test('Not now ends what runs, and says stopped', async () => {
   pc.has('codex')
   const signing = begin('codex')

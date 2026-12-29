@@ -253,7 +253,7 @@ test('the trim keys and menu cut the picked Parts at the playhead, as one step; 
     await seek(page, 1.2)
     await page.keyboard.press('Alt+BracketLeft')
     await expect.poll(() => edits(dir)).toEqual({ card: { from: 1.2 }, bar: { from: 1.2 } })
-    expect(await undoName(app)).toBe('Undo Trim 2 Parts')
+    await expect.poll(() => undoName(app)).toBe('Undo Trim 2 Parts') // the menu hears of it after the file
     await undo(page)
     await expect.poll(() => edits(dir) ?? {}).toEqual({})
     await clip(page, 'card').click()

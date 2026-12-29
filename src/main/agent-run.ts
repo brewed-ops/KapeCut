@@ -82,6 +82,34 @@ export async function endAll(p: ChildProcess | undefined) {
   await all.kill()
 }
 
+/** Every process on Windows, [] when there is no answer in time. since: when it began, as a number was perhaps another's before. */
+const windowsProcesses = () =>
+  new Promise<{ pid: number; parent: number; since: number; name: string }[]>((done) => {
+    const powershell = win32.join(process.env.SystemRoot ?? 'C:\\Windows', 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe')
+    const ask = 'Get-CimInstance Win32_Process | ForEach-Object { "$($_.ProcessId) $($_.ParentProcessId) $(if ($_.CreationDate) { $_.CreationDate.Ticks } else { 0 }) $($_.Name)" }'
+    execFile(powershell, ['-NoProfile', '-NonInteractive', '-Command', ask], { windowsHide: true, timeout: 10_000, maxBuffer: 2 ** 24 }, (e, out) =>
+      done(e ? [] : String(out).split('\n').flatMap((l) => {
+        const [, pid, parent, since, name] = /^(\d+) (\d+) (\d+) (.+?)\s*$/.exec(l) ?? []
+        return name ? [{ pid: +pid, parent: +parent, since: +since, name: name.toLowerCase() }] : []
+      })),
+    )
+  })
+
+/**
+ * Ends a sign-in on Windows: the program, and what an npm install puts between it and us (cmd, then node), which taskkill alone
+ * would do too, but with it the user's browser, when the sign-in opened that. So only programs of these names.
+ */
+export async function endSignIn(p: ChildProcess, agent: AgentName) {
+  const all = await windowsProcesses()
+  const own = [p.pid!]
+  for (const pid of own) {
+    const since = all.find((r) => r.pid === pid)?.since ?? 0
+    own.push(...all.filter((r) => r.parent === pid && r.since >= since && !own.includes(r.pid) && ['cmd.exe', 'node.exe', `${agent}.exe`].includes(r.name)).map((r) => r.pid))
+  }
+  p.kill('SIGKILL')
+  for (const pid of own.slice(1)) signal(pid, 'SIGKILL')
+}
+
 export type Run = {
   /** Ends the program and all it started. Resolves once they are gone and the last event is out. */
   stop: () => Promise<void>
