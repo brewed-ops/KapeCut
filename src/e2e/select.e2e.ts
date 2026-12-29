@@ -251,8 +251,11 @@ test('copy, cut, paste, duplicate and remove, by key and by menu, for Strips and
       await undo(page)
       await expect.poll(() => read(dir)).toEqual(s)
     }
-    // All of the film cannot go.
+    // All of the film cannot go. The page redraws after the file is back: not until then is all of it there to pick.
+    await expect(page.locator('#strips > div')).toHaveCount(4)
+    await expect(lane(page, 1)).toHaveAttribute('aria-valuenow', String(audio[1].start))
     await page.keyboard.press('ControlOrMeta+a')
+    await isPicked(page, [0, 1, 2, 3], [0, 1], '4 Scenes and 2 sounds selected')
     await page.keyboard.press('Delete')
     await expect(page.locator('#files-status')).toContainText('A film needs at least one Scene')
     expect(read(dir)).toEqual(states[0])

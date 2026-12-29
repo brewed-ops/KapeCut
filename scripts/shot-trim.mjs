@@ -112,7 +112,7 @@ try {
     await page.keyboard.press('ControlOrMeta+b')
     await page.locator('#strips > div').nth(2).waitFor()
     await shoot('split')
-    await page.keyboard.press(']')
+    await page.keyboard.press('Shift+BracketRight')
     await page.keyboard.press('Shift+Comma')
     await shoot('picked')
     await page.locator('#menus').getByRole('menuitem', { name: 'Edit', exact: true }).click()

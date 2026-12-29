@@ -378,7 +378,7 @@ async function openProject(dir: string, opened: Project & { name: string }, path
     },
     time: () => tr.time,
     seek: (t) => (tr.pause(), tr.seek(t)),
-    length: (file) => decoded.find((l) => l.file === file)?.buffer?.duration,
+    duration: (file) => decoded.find((l) => l.file === file)?.buffer?.duration,
     edit: (name, change, hold, seek) => void saveEdit(name, change, hold, seek),
     paused: () => viewerPaused,
     busy: () => notes.busy(),
@@ -464,7 +464,14 @@ async function openProject(dir: string, opened: Project & { name: string }, path
   let audioLoads = 0
   let decoded: Lane[] = []
   let fullPending = false
-  const loadAudio = async (keep = false) => {
+  let audioReady: Promise<void> = Promise.resolve() // the newest load
+  const loadAudio = (keep = false) => (audioReady = decodeAudio(keep))
+  /** The Audio files as the Export gets them, each with the length the app plays it at, so a piece and its fades end alike. */
+  const exportSounds = async () => {
+    await audioReady
+    return project.audio.map((a) => ({ ...a, length: decoded.find((l) => l.file === a.file)?.buffer?.duration }))
+  }
+  const decodeAudio = async (keep: boolean) => {
     keep &&= !fullPending
     if (!keep) fullPending = true
     const me = ++audioLoads
@@ -474,7 +481,8 @@ async function openProject(dir: string, opened: Project & { name: string }, path
     if (me !== audioLoads) return
     if (!keep) fullPending = false
     for (const l of fresh) have.set(l.file, l)
-    const lanes = (decoded = list.map((a) => ({ ...have.get(a.file)!, ...a })))
+    // Only the sound itself is shared: two entries of one file have each their own cut and fades.
+    const lanes = (decoded = list.map((a) => ({ ...a, buffer: have.get(a.file)!.buffer, error: have.get(a.file)!.error })))
     audio.setLanes(lanes)
     if (tr.playing) audio.play(tr.time) // decoded while playing: join in at the Frame on screen
     mute.hidden = !lanes.length
@@ -712,13 +720,14 @@ async function openProject(dir: string, opened: Project & { name: string }, path
     queue = queue
       .catch(() => {})
       .then(replay.settled) // it may draw the same pages
-      .then(() => {
+      .then(async () => {
+        const audio = await exportSounds()
         exportQueued = false // exportProject sets exporting from here, or refuses
         if (projectError) return refuse('project.json has an error. Fix it, save, then Export') // its Scene list is not the one on screen
         const resolution = resolutions.find((r) => r.label === picker.value)
         if (!resolution) return refuse('Pick an Export resolution')
         return exportProject(
-          project,
+          { ...project, audio },
           states(),
           (file) => slots.get(file)!.frame,
           resolution,

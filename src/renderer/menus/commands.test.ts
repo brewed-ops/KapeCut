@@ -105,6 +105,15 @@ test('comma and full stop nudge, ten Frames with Shift, whatever Shift makes of 
   expect(id(press('Escape', 'Escape'))).toBe('select-none')
 })
 
+test('the brackets are found by their place, as Alt makes other signs of them; alone they slip, with Alt they trim', () => {
+  const id = (e: KeyboardEvent) => c.commandFor(e, true)
+  expect(id(press('\u201c', 'BracketLeft', { altKey: true }))).toBe('trim-start') // what a Mac makes of Option and [
+  expect(id(press('\u2018', 'BracketRight', { altKey: true }))).toBe('trim-end')
+  expect([id(press('[', 'BracketLeft')), id(press('\u00fc', 'BracketLeft'))]).toEqual(['slip-back', 'slip-back'])
+  expect(id(press('b', 'KeyB', { metaKey: true }))).toBe('split')
+  expect(entry('trim-start', true)).toMatchObject({ key: '\u2325[' })
+})
+
 test('no key belongs to two commands', () => {
   const keys = c.MENUS.flatMap((m) => m.items).flatMap((i) => (i === '-' ? [] : [...(i.keys ?? [])]))
   expect(new Set(keys).size).toBe(keys.length)
@@ -158,8 +167,9 @@ test('watchers hear of a change once per batch, and only when the menus really d
 
 test('the square brackets answer by place, as Option makes other characters of them on a Mac', () => {
   const id = (e: KeyboardEvent, mac = false) => c.commandFor(e, mac)
-  expect(id(press('[', 'BracketLeft'))).toBe('pick-start')
-  expect(id(press(']', 'BracketRight'))).toBe('pick-end')
+  expect(id(press('{', 'BracketLeft', { shiftKey: true }))).toBe('pick-start')
+  expect(id(press('\u00dc', 'BracketLeft', { shiftKey: true }))).toBe('pick-start') // a German keyboard
+  expect(id(press('}', 'BracketRight', { shiftKey: true }))).toBe('pick-end')
   expect(id(press('\u201c', 'BracketLeft', { altKey: true }), true)).toBe('trim-start')
   expect(id(press(']', 'BracketRight', { altKey: true }))).toBe('trim-end')
   expect(id(press('b', 'KeyB', { metaKey: true }), true)).toBe('split')

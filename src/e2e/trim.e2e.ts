@@ -170,11 +170,39 @@ test('split and trim at the playhead, by key and by menu, for what is selected o
     await expect.poll(() => read(dir).scenes).toEqual([{ file: 'a.html', to: 1 }, { file: 'b.html', from: 0.5, to: 1.5 }, 'c.html'])
   }))
 
-test('no mouse: [ and ] pick an end, comma and full stop trim it by a Frame, ten with Shift; a held key is one step', () =>
+test('a Scene and a sound selected together are cut together, in one step; a sound that follows goes along as it was cut', () =>
+  withFilm(async (page, dir) => {
+    const both = async () => {
+      await strip(page, 2).click()
+      await page.locator('#lanes .lane').nth(1).click({ position: { x: 20, y: 6 }, modifiers: ['ControlOrMeta'] })
+      await expect(page.locator('#tl-selected')).toHaveText('1 Scene and 1 sound selected')
+      await seek(page, 4.7)
+    }
+    const at = (n: number) => expect.closeTo(n, 5)
+    await both()
+    await page.keyboard.press('ControlOrMeta+b')
+    await expect.poll(() => read(dir).scenes).toEqual(['a.html', 'b.html', { file: 'c.html', to: at(0.7) }, { file: 'c.html', from: at(0.7) }])
+    expect(read(dir).audio).toEqual([START.audio[0], { ...START.audio[1], to: at(0.2) }, { ...START.audio[1], start: at(4.7), from: at(0.2) }])
+    await expect(page.locator('#tl-selected')).toHaveText('1 Scene and 2 sounds selected')
+    await undo(page)
+    await expect.poll(() => read(dir)).toEqual(START)
+    await expect(strip(page, 3)).toHaveCount(0)
+
+    await page.getByRole('button', { name: 'Sound follows', exact: true }).click()
+    await expect.poll(() => read(dir).soundFollows).toBe(true)
+    await both()
+    await page.keyboard.press('Alt+BracketLeft')
+    await expect.poll(() => read(dir).scenes[2]).toEqual({ file: 'c.html', from: at(0.7) })
+    expect(read(dir).audio[1]).toEqual({ ...START.audio[1], start: at(4), from: at(0.2) }) // still heard with the same picture
+    await undo(page)
+    await expect.poll(() => read(dir)).toEqual({ ...START, soundFollows: true })
+  }))
+
+test('no mouse: Shift with [ or ] picks an end, comma and full stop trim it by a Frame, ten with Shift; a held key is one step', () =>
   withFilm(async (page, dir) => {
     await strip(page, 1).focus()
     await page.keyboard.press('Enter')
-    await page.keyboard.press(']')
+    await page.keyboard.press('Shift+BracketRight')
     await expect(page.locator('#edge-at')).toHaveText('2.00s  +0.00s')
     await expect(page.locator('#tl-selected')).toContainText('End of b.html, 2.00s long')
     await expect.poll(() => onStage(page)).toEqual(['b.html', near(59 / 30)])
@@ -192,7 +220,7 @@ test('no mouse: [ and ] pick an end, comma and full stop trim it by a Frame, ten
     await expect(page.locator('#edge-at')).toHaveText('2.00s  +0.00s')
     await page.keyboard.press('.')
     await expect(page.locator('#files-status')).toContainText('This is where b.html ends')
-    await page.keyboard.press('[')
+    await page.keyboard.press('Shift+BracketLeft')
     await page.keyboard.press('Shift+Period')
     await expect.poll(() => read(dir).scenes[1]).toEqual({ file: 'b.html', from: expect.closeTo(1 / 3, 5) })
     await expect.poll(() => onStage(page)).toEqual(['b.html', near(1 / 3)])

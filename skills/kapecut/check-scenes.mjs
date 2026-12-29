@@ -17,6 +17,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url'
 import './kc-parts.js' // puts kcParts on globalThis
 import { covered, readPlatforms } from './safe-zones.mjs'
 import { sameFilm, tryParts } from './same-film.mjs'
+import { playSound, readCut } from './sounds.mjs'
 import { momentAt, plainEntry, playStrip, readStrip } from './strips.mjs'
 
 const HERE = dirname(fileURLToPath(import.meta.url))
@@ -56,10 +57,11 @@ if (original) readProject(original)
 if (original === dir) quit('--same-as must be a copy made before the edits, not the Project itself')
 const { size, fps, scenes } = project ?? {}
 if (!size || !fps || !Array.isArray(scenes) || !scenes.length) quit('project.json needs size, fps and scenes')
-// The Strips (ADR 0013). KapeCut refuses the whole file for a bad one, so nothing else is worth checking first.
+// The Strips (ADR 0013) and the cuts of the sounds. KapeCut refuses the whole file for a bad one, so nothing else is worth checking first.
 let strips = []
 try {
   strips = scenes.map(readStrip)
+  if (Array.isArray(project.audio)) project.audio.forEach((a, i) => a && readCut(a, `project.json: audio[${i}]`))
 } catch (e) {
   quit(e.message)
 }
@@ -298,11 +300,21 @@ await browser?.close()
 await steady?.close()
 for (const p of editProblems) console.log(`warning: ${p}`)
 for (const file of Object.keys(edits)) if (!files.some((f) => editKey(f) === file)) for (const id of Object.keys(edits[file])) console.log(`warning: ${lost(id, file)}`)
-// A listed Audio file that is missing stops the Export.
+/** Seconds a sound file lasts, by the ffprobe that comes with the ffmpeg an Export needs; undefined without it. */
+function lengthOf(path) {
+  const r = spawnSync('ffprobe', ['-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', path], { encoding: 'utf8', timeout: 15_000, windowsHide: true })
+  return Number(r.stdout) || undefined
+}
+// A listed Audio file that is missing stops the Export. One that got shorter than its cut plays less, or nothing.
 for (const a of Array.isArray(project.audio) ? project.audio : []) {
   const file = a?.file
   const problem = outside(file) ? 'must be a file inside the Project folder' : !existsSync(join(dir, file)) ? 'is missing' : null
   if (problem) failed++, console.log(`FAIL audio ${file}\n  ${file} ${problem}`)
+  else if (a.from || a.to !== undefined) {
+    const length = lengthOf(join(dir, file))
+    const short = length && playSound(a, length).problem
+    if (short) console.log(`warning: audio ${file}: ${short}`)
+  }
 }
 if (original) console.log(`${editable} of ${parts} Parts can be edited`)
 if (browser) console.log(`Stills (start, middle, end of each Scene): ${out}`)
