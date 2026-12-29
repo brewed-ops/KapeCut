@@ -23,8 +23,8 @@ export type Seen = Pick<Clip, 'seconds' | 'width' | 'height'>
 /** What came of adding clips, or the video to follow, whose `file` is in the hidden folder. why: reads on after the name and a colon. */
 export type Taken = { added: Clip[]; already: Clip[]; refused: { name: string; why: string }[]; stopped: boolean }
 
-/** at: which clip of how many. done: 0 to 1 over all of them, never back. making: this computer cannot play it, so a copy it can is being made. follow: it is the video to follow. */
-export type FootageProgress = { name: string; at: number; of: number; done: number; making?: boolean; follow?: boolean }
+/** at: which clip of how many. done: 0 to 1 over all of them, never back. waiting: for the video tools (#121). making: this computer cannot play it, so a copy it can is being made. follow: it is the video to follow. */
+export type FootageProgress = { name: string; at: number; of: number; done: number; waiting?: boolean; making?: boolean; follow?: boolean }
 
 /** What came of adding clips, for the user. */
 export function takenSays({ added, already, refused, stopped }: Taken): string {
@@ -37,4 +37,4 @@ export function takenSays({ added, already, refused, stopped }: Taken): string {
   ].join('. ')
 }
 
-export const progressSays = ({ name, at, of, making }: FootageProgress) => `${making ? 'Making ready' : 'Copying'} ${of > 1 ? `${at} of ${of}: ` : ''}${name}${making ? '. This takes longer' : ''}`
+export const progressSays = ({ name, at, of, making, waiting }: FootageProgress) => waiting ? `Waiting for the video tools, then it adds ${of > 1 ? `${of} files` : name}` : `${making ? 'Making ready' : 'Copying'} ${of > 1 ? `${at} of ${of}: ` : ''}${name}${making ? '. This takes longer' : ''}`

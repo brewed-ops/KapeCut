@@ -2,12 +2,13 @@ import { app, BrowserWindow, dialog, type IpcMainInvokeEvent } from 'electron'
 import { handle } from './app-sender'
 import { readReference, removeReference, takeReference, useReference } from './reference'
 import type { Trash } from './templates'
+import type { VideoTools } from './video-tools'
 
 /**
  * The user's own reference (#84): the page's side of reference.ts, one job at a time. A path comes from the preload, which
  * takes it from a real OS drop only (ADR 0004), or from the open dialog. busy: an Export runs. known: where Templates are.
  */
-export function handleReference(o: { project: () => string | null; known: string[]; trash: Trash; busy: () => boolean }) {
+export function handleReference(o: { project: () => string | null; known: string[]; trash: Trash; busy: () => boolean; tools: VideoTools }) {
   let job: AbortController | undefined
   const project = () => {
     const dir = o.project()
@@ -25,6 +26,7 @@ export function handleReference(o: { project: () => string | null; known: string
     e.sender.once('did-navigate', stop)
     app.once('before-quit', stop)
     try {
+      await o.tools.ready(mine.signal).catch(() => Promise.reject(new Error('Cancelled')))
       await takeReference(dir, file, { signal: mine.signal, trash: o.trash, progress: (done) => !e.sender.isDestroyed() && e.sender.send('reference:progress', done) })
     } finally {
       job = undefined

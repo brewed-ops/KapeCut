@@ -119,6 +119,8 @@ export function wireSettings(recent: HTMLElement[], settings: Settings) {
   })
   void kapecut.updates.version().then((v) => ($('app-version').textContent = `v${v}`))
 
+  for (const b of $('ffmpeg-about').querySelectorAll('button')) b.addEventListener('click', () => void kapecut.videoTools.about(b.dataset.about as 'licence' | 'source'))
+
   const encoder = $('encoder')
   Promise.all([probeH264(), kapecut.tools()]).then(
     ([h264, tools]) => {

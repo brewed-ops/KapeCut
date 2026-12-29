@@ -13,6 +13,8 @@ const SKILL = resolve('skills/kapecut')
 const PATH_KEY = Object.keys(process.env).find((k) => k.toUpperCase() === 'PATH') ?? 'PATH' // Windows spells it Path
 // Off Windows main appends the usual install dirs to PATH: an ffmpeg there is found whatever PATH the launch gets.
 const ffmpegAppended = process.platform !== 'win32' && withInstallDirs('', homedir()).split(':').some((d) => existsSync(join(d, 'ffmpeg')))
+// As if KapeCut had no video tools for this computer, as on Linux: elsewhere it fetches them and nothing is held back (#121, video-tools.e2e.ts).
+const NONE = { KAPECUT_TOOLS_SOURCE: '{"none":true}' }
 const FFMPEG_APPENDED = 'main finds the ffmpeg in an install dir it appends to PATH'
 
 // Best effort: Electron's helper processes can hold the profile a moment past close on Windows.
@@ -40,7 +42,7 @@ test('with ffmpeg and every Agent off PATH the Setup window blocks Open folder; 
     mkdirSync(dir)
     writeFileSync(join(dir, 'project.json'), JSON.stringify({ name: 'Alpha', size: { w: 200, h: 200 }, fps: 30, scenes: ['a.html'] }))
     writeFileSync(join(dir, 'a.html'), '<canvas id="c" width="200" height="200"></canvas><script>window.TOTAL = 1; window.renderAt = () => {}</script>')
-    const { app, page } = await launch({ project: dir, userData: join(root, 'user'), env: { [PATH_KEY]: '' }, waitForExport: false })
+    const { app, page } = await launch({ project: dir, userData: join(root, 'user'), env: { ...NONE, [PATH_KEY]: '' }, waitForExport: false })
     try {
       const setup = page.getByRole('dialog', { name: /KapeCut needs/ })
       await expect(setup).toBeVisible()
@@ -101,7 +103,7 @@ test('with an Agent found and ffmpeg missing, Copy Prompt copies the ffmpeg comm
   if (!bin) throw new Error('KAPECUT_DUMMY_BIN is unset: run through playwright.config.ts, whose globalSetup (scripts/ready-env.mjs) sets it')
   const root = mkdtempSync(join(tmpdir(), 'kapecut-e2e-'))
   try {
-    const { app, page } = await launch({ userData: join(root, 'user'), env: { [PATH_KEY]: bin }, waitForExport: false })
+    const { app, page } = await launch({ userData: join(root, 'user'), env: { ...NONE, [PATH_KEY]: bin }, waitForExport: false })
     const had = await app.evaluate(({ clipboard }) => clipboard.readText()) // the user's clipboard, given back after
     try {
       const setup = page.getByRole('dialog', { name: /KapeCut needs/ })
@@ -168,7 +170,7 @@ test('the optional skill: Install skill copies it while another check fails; a c
   const home = join(root, 'home')
   const installed = join(home, '.claude', 'skills', 'kapecut')
   // Both launches: ffmpeg missing keeps the window up, so the skill row and its button show.
-  const asHome = { userData: join(root, 'user'), env: { USERPROFILE: home, HOME: home, [PATH_KEY]: bin }, waitForExport: false }
+  const asHome = { userData: join(root, 'user'), env: { ...NONE, USERPROFILE: home, HOME: home, [PATH_KEY]: bin }, waitForExport: false }
   try {
     let { app, page } = await launch(asHome)
     try {
@@ -297,6 +299,27 @@ test('an outdated skill never blocks: Setup says so once, with Update skill, and
       await setup.getByRole('button', { name: 'Re-check' }).click()
       await expect(setup).toBeHidden()
       expect(readFileSync(join(home, '.claude', 'skills', 'kapecut', 'SKILL.md'), 'utf8')).toBe('my own edit')
+    } finally {
+      await app.close().catch(() => {})
+    }
+  } finally {
+    cleanUp(root)
+  }
+})
+
+test('an outdated skill with a new Project open: Setup is in front of its first screen, and Re-check goes on to it', async () => {
+  const root = mkdtempSync(join(tmpdir(), 'kapecut-e2e-'))
+  try {
+    const project = join(root, 'Film') // empty: it opens on "Where will you post it?"
+    mkdirSync(project)
+    const { app, page } = await launch({ project, userData: join(root, 'user'), env: oldSkill(root), waitForExport: false })
+    try {
+      const setup = page.getByRole('dialog', { name: /KapeCut needs/ })
+      await expect(page.locator('#new')).toHaveClass(/\bopen\b/, { timeout: 15_000 }) // it has opened behind
+      await expect(page.locator('#new')).toBeHidden()
+      await setup.getByRole('button', { name: 'Re-check' }).click({ timeout: 5_000 })
+      await expect(setup).toBeHidden()
+      await expect(page.getByRole('heading', { name: 'Where will you post it?' })).toBeVisible()
     } finally {
       await app.close().catch(() => {})
     }
