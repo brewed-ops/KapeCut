@@ -5,6 +5,11 @@ import * as rules from '../../../skills/kapecut/strips.mjs'
 export const frameCount: (len: number, fps: number) => number = rules.frameCount
 /** The Frame showing at time t. */
 export const frameAt: (t: number, fps: number) => number = rules.frameAt
+/** Time t moved to the Frame nearest to it, when that is no more than `within` Frames away. */
+export function onFrame(t: number, fps: number, within = 1) {
+  const f = Math.round(t * fps)
+  return Math.abs(t * fps - f) <= within ? f / fps : t
+}
 
 /**
  * Lays Scenes of the given lengths (seconds) end to end in Project time. For sceneLayout, which knows what a Strip shows.

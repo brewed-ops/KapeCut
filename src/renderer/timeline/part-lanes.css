@@ -7,6 +7,21 @@
    under it, as the camera's colour is near white already. */
 #part-lanes button { position: absolute; top: calc(100% / var(--rows) * var(--row) + 1px); height: calc(100% / var(--rows) - 2px); padding: 0; border: 0; border-radius: 4px; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--lane) 65%, var(--on-crew)); background: var(--lane); color: var(--on-crew); overflow: hidden; text-align: left; cursor: pointer; }
 #part-lanes button[aria-current] { background: color-mix(in srgb, var(--lane) 50%, white); box-shadow: inset 0 -2px 0 var(--on-crew); }
+/* A Part that can be edited (#102): grabbed by its middle or either end. Changed by hand, it has a small dark dot. */
+#part-lanes .editable { cursor: grab; }
+#part-lanes button > i { position: absolute; top: 0; bottom: 0; width: min(7px, 30%); cursor: ew-resize; }
+#part-lanes i.from { left: 0; }
+#part-lanes i.to { right: 0; }
+#part-lanes i:hover { background: color-mix(in srgb, var(--on-crew) 35%, transparent); }
+#part-lanes .edited::before { content: ''; position: absolute; top: 3px; right: 9px; width: 5px; height: 5px; border-radius: 50%; background: var(--on-crew); }
+#part-lanes .edited span { padding-right: 18px; }
+#part-lanes .picked { z-index: 1; }
+#part-lanes .picked::after { content: ''; position: absolute; inset: 0; border: 2px solid var(--accent); border-radius: inherit; box-shadow: inset 0 0 0 1.5px var(--on-crew); pointer-events: none; }
+.tl-track[data-part-drag='whole'], [data-part-drag='whole'] :is(button, i) { cursor: grabbing !important; }
+.tl-track[data-part-drag='end'], [data-part-drag='end'] :is(button, i) { cursor: ew-resize !important; }
+/* What a drag of a Part has to say, over the foot of the Timeline */
+.part-note { position: absolute; z-index: 3; bottom: 14px; left: 50%; translate: -50% 0; display: flex; align-items: center; gap: 10px; width: max-content; max-width: calc(100% - 28px); padding: 6px 10px; border: 1px solid var(--frame); border-radius: var(--radius); background: var(--panel-2); box-shadow: var(--shadow); color: var(--text); font: 500 12px/var(--lead-dense) var(--sans); }
+.part-note button { flex: none; height: var(--control-h-small); padding: 0 var(--control-pad-x-small); border: 1px solid var(--frame); border-radius: var(--radius); background: none; color: var(--text); font: 500 var(--control-font)/var(--lead-label) var(--sans); cursor: pointer; }
 #part-lanes button:focus-visible { outline: 2px solid var(--on-crew); outline-offset: -3px; }
 #part-lanes button:active:not(:disabled) { scale: none; filter: brightness(var(--press-tone)); }
 #part-lanes button span { display: block; padding: 0 6px; overflow: hidden; text-overflow: ellipsis; font: 600 11px/var(--lead-label) var(--sans); white-space: nowrap; }

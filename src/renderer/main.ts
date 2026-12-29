@@ -1,8 +1,8 @@
 import { parseProject, projectUrl, type Audio, type Project, type SceneEntry, type Size } from './viewer/project'
 import { filmBeats, type Beat } from './viewer/events'
 import { filmParts, type FilmPart, type Part } from './viewer/parts'
-import { createEdits, type Edits } from './viewer/edits'
-import { openScene, sceneBeats, sceneParts, setEdits, type SceneWindow } from './viewer/scene'
+import { createEdits, editKey, type EditChanges, type Edits } from './viewer/edits'
+import { openScene, ownValues, partTimes, sceneBeats, sceneParts, setEdits, type SceneWindow } from './viewer/scene'
 import { createTransport } from './viewer/transport'
 import { frameAt } from './viewer/project-time'
 import { sceneLayout, type SceneState } from './viewer/scene-layout'
@@ -27,6 +27,7 @@ import { menusChanged, provide } from './menus/commands'
 import { wireMenus } from './menus/menus-ui'
 import { wireUndo } from './menus/undo-ui'
 import { wireScenes } from './scenes/scenes-ui'
+import { wirePartEdits } from './timeline/part-edits'
 import { wireSelect } from './timeline/select-ui'
 import { wireTimeline } from './timeline/timeline-ui'
 import { wireCode } from './code/code-ui'
@@ -126,8 +127,9 @@ function showName(name: string, detail = '') {
 }
 
 // A Scene's page, one however many Strips it has. total: unknown until it first opens. drawError: its renderAt threw, kept
-// until a draw passes (error: it failed to open). thumbs: its pictures by Scene time, '' for one that could not be taken.
-type Slot = { file: string; frame: HTMLIFrameElement; total?: number; error?: string; drawError?: string; thumbs?: Map<number, string>; parts?: Part[]; beats?: Beat[]; skipped?: string[] }
+// until a draw passes (error: it failed to open). thumbs: its pictures by Scene time, '' for one that could not be taken. given: the hand edits they
+// were taken with.
+type Slot = { file: string; frame: HTMLIFrameElement; total?: number; error?: string; drawError?: string; thumbs?: Map<number, string>; given?: string; parts?: Part[]; beats?: Beat[]; skipped?: string[] }
 
 // A small copy of the Scene canvas as it is now, longest side 192 px (sharp at 2x in the 96 px list slot).
 function smallCopy(c: HTMLCanvasElement) {
@@ -169,20 +171,64 @@ async function openProject(dir: string, opened: Project & { name: string }, path
   const applyEdits = (slot: Slot) => {
     if (slot.error || slot.total === undefined) return
     slot.skipped = setEdits(win(slot), handEdits.of(slot.file))
-    slot.parts = sceneParts(win(slot), slot.total, project.size)
+    const [edits, own] = [handEdits.of(slot.file), ownValues(win(slot))]
+    const isEdited = (id: string) => Object.hasOwn(edits, id) && Object.hasOwn(own, id) && Object.keys(edits[id]).some((name) => name in own[id])
+    slot.parts = sceneParts(win(slot), slot.total, project.size).map((p) => (p.id && isEdited(p.id) ? { ...p, edited: true } : p))
+  }
+  const givenNow = (slot: Slot) => JSON.stringify(handEdits.of(slot.file))
+  /** Shows the hand edits as they are now everywhere, on the Frame on screen: the Stage, the clips and what follows the Parts. */
+  const showEdits = () => {
+    for (const slot of slots.values()) applyEdits(slot)
+    if (tr.reloading) return // it ends with all of this
+    setFilm()
+    tl.parts(film)
+    void Promise.resolve(render(tr.time)).catch(() => {}) // the Stage says what a Scene threw
+  }
+  const setFilm = () => {
+    film = filmParts(layout, (file) => slots.get(file)!.parts ?? [], project.fps)
+    around.set(film)
+    zone.draw()
   }
   /** Shows values that are not saved yet, over the saved ones, on the Frame on screen; null takes them off. False during an Export. */
   const preview = (next: Edits | null) => {
     if (exporting || exportQueued) return false
     handEdits.preview(next)
-    for (const slot of slots.values()) applyEdits(slot)
-    void Promise.resolve(render(tr.time)).catch(() => {}) // the Stage says what a Scene threw
+    showEdits()
+    if (!next && [...slots.values()].some((s) => s.given !== undefined && s.given !== givenNow(s))) void queueSave('edits.json') // a picture was taken mid-drag
     return true
   }
   Object.assign(window, { kapecutEdits: Object.assign(giveEdits, { preview }) })
+  // The way in for every edit of a Part (#102): shown at once, then written into edits.json by main, which gives it to Undo by
+  // its name. The file is read again after the last write, as main may have refused one. hold: as in saveEdit.
+  let [handWrites, handMade] = [0, 0]
+  let handSaid = '' // why one was not made; the next that is made clears it
+  const sayHand = (text: string) => files.say((handSaid = text))
+  const saveHandEdit = async (name: string, given: EditChanges, hold?: string) => {
+    if (projectError) return preview(null), sayHand('project.json has an error. Fix it, save, then try again')
+    // A value that is the Scene's own again is no change by hand.
+    const changes = Object.fromEntries(Object.entries(given).map(([file, parts]) => {
+      const slot = [...slots.values()].find((s) => editKey(s.file) === file)
+      const own = slot ? ownValues(win(slot)) : {}
+      return [file, Object.fromEntries(Object.entries(parts).map(([id, values]) => [id, Object.fromEntries(Object.entries(values).map(([k, v]) => [k, v === own[id]?.[k as keyof typeof values] ? null : v]))]))]
+    })) as EditChanges
+    handEdits.change(changes)
+    showEdits()
+    handMade++
+    handWrites++
+    try {
+      await kapecut.project.editParts({ name, changes, hold })
+      if (handSaid && $('files-status').textContent === handSaid) sayHand('')
+    } catch (e) {
+      sayHand(errorText(e))
+    } finally {
+      if (!--handWrites) void queueSave('edits.json')
+    }
+  }
   let editsBroken: string[] = []
   const readEditsFile = async () => {
+    const made = handMade
     const res = await fetch('/project/edits.json', { cache: 'no-store' })
+    if (handWrites || made !== handMade) return // older than what the page has; it is read again after the last write
     editsBroken = res.ok || res.status === 404 ? handEdits.read(res.ok ? await res.text() : '') : ['edits.json could not be read. Save it again'] // the last good ones stay
   }
   // Said in the Library's line, and only when it is news: every reload comes by here.
@@ -273,6 +319,7 @@ async function openProject(dir: string, opened: Project & { name: string }, path
     slot.thumbs = new Map(laid.flatMap((entry, i) => (fileOf(entry) === slot.file ? [[layout.middle(i), had?.get(layout.middle(i))] as [number, string]] : [])))
     const missing = [...slot.thumbs.keys()].filter((at) => slot.thumbs!.get(at) === undefined)
     if (!missing.length) return
+    slot.given = givenNow(slot)
     // A Strip's thumbnail is the middle of what it shows, drawn by the Scene itself, then back to the Frame on screen. With
     // a sync renderAt all of it runs before the next paint (awaits are microtasks), so no flash and a WebGL buffer is still there.
     // shortcut: an async renderAt can flash the middle Frame on screen; capture off screen if a real Scene shows it.
@@ -364,9 +411,22 @@ async function openProject(dir: string, opened: Project & { name: string }, path
   new ResizeObserver(() => slots.forEach((s) => fit(project.size, s.frame))).observe(well)
   const audio = createAudio(new AudioContext()) // one per page: switching Projects reloads the page
   const tr = wireTransport(project.fps, render, audio, takeTime(dir))
+  const hand = wirePartEdits({
+    fps: project.fps,
+    film: () => film,
+    times: (part) => partTimes(win(slots.get(part.file)!), part.id!),
+    clock: (i) => layout.clock(i),
+    strips: (file) => laid.filter((s) => editKey(fileOf(s)) === file && !stripOf(s).off).length,
+    saved: handEdits.saved,
+    show: preview,
+    save: (name, changes, hold) => void saveHandEdit(name, changes, hold),
+    paused: () => viewerPaused,
+    say: sayHand,
+  })
   const select = wireSelect({
     fps: project.fps,
     film: () => project,
+    parts: hand,
     rows: () => sceneLayout(statesOf(project.scenes), project.fps).rows(),
     time: () => tr.time,
     length: (file) => decoded.find((l) => l.file === file)?.buffer?.duration,
@@ -379,7 +439,7 @@ async function openProject(dir: string, opened: Project & { name: string }, path
   const tl = wireTimeline(project.fps, tr, { list: () => project.audio, edit: (name, audio, hold) => void saveEdit(name, { audio }, hold) }, {
     list: () => project.markers ?? [],
     edit: (name, markers, hold) => void saveEdit(name, { markers }, hold),
-  }, select)
+  }, select, hand)
   // A Note finds its Frame by Scene + Scene time, so it stays put when Claude re-orders the Scenes; a span by its start.
   const notes = wireNotes({
     size: project.size,
@@ -548,9 +608,7 @@ async function openProject(dir: string, opened: Project & { name: string }, path
         await Promise.all([...slots.values()].map((s) => takeThumbs(s, t)))
       } finally {
         retime() // even after a throw: the list, Notes and Timeline show the lengths and errors the Scenes have now
-        film = filmParts(layout, (file) => slots.get(file)!.parts ?? [], project.fps)
-        around.set(film)
-        zone.draw()
+        setFilm()
         scenes.render() // even after a throw: a stale list would seek by an old Scene index
         sayEdits()
         menusChanged()
@@ -581,7 +639,7 @@ async function openProject(dir: string, opened: Project & { name: string }, path
     trashed: () => void files.refresh(),
   })
 
-  wireUndo({ paused: () => viewerPaused, inTurn: scenes.inTurn, changed: () => queueSave('project.json'), say: files.say })
+  wireUndo({ paused: () => viewerPaused, inTurn: scenes.inTurn, changed: () => (void queueSave('edits.json'), queueSave('project.json')), say: files.say })
 
   let queue = readEditsFile().then(() => reload(sync()))
   // One reload at a time; saves landing meanwhile collapse into one pass over every file saved.
@@ -618,6 +676,7 @@ async function openProject(dir: string, opened: Project & { name: string }, path
       for (const slot of slots.values()) {
         if (slot.error || slot.total === undefined || others.includes(slot.file)) continue // it opens below
         applyEdits(slot)
+        if (slot.given === givenNow(slot)) continue
         slot.thumbs = undefined
         await takeThumbs(slot, tr.time)
       }

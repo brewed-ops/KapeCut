@@ -1,5 +1,5 @@
 import { crossedApart, noteStrips, onceEach, type Note, type Range } from '../notes/notes'
-import { frameCount, projectTime } from './project-time'
+import { frameCount, onFrame, projectTime } from './project-time'
 import { intoStrip, momentAt, playStrip, showsMoment, type Play, type Strip } from './strips'
 
 // A broken Scene keeps its last good length, so later Scenes do not move. shortcut: one that never opened holds 1 s so its
@@ -88,6 +88,18 @@ export function sceneLayout(reported: SceneState[], fps: number) {
       const dust = 1e-6 // two that meet do not overlap
       if (to <= from || (to - from < dust && b - a >= dust)) return
       return { start: start + intoStrip(play, from), end: Math.min(start + intoStrip(play, to), pt.sceneEnd(i)), begins: a > play.from - dust }
+    },
+    /**
+     * How time passes in Strip i, to move something in it: start, end: its place in the film. until: the Scene time it plays to.
+     * at: the Scene time at a Project time; of: the other way. Both go on past its ends. undefined when it has no Frames or
+     * holds one moment, where no time passes.
+     */
+    clock(i: number) {
+      const play = inFilm(i)
+      if (!play?.speed) return
+      const [start, end] = [pt.sceneStart(i), pt.sceneEnd(i)]
+      const at = (t: number) => play.from + onFrame(t - start, fps, 1e-6) * play.speed // on a Frame, the very number momentAt gives
+      return { start, end, until: play.end, speed: play.speed, at, of: (t: number) => start + intoStrip(play, t) }
     },
     /** The Scene time in the middle of what Strip i shows, for its picture; also when it is off. */
     middle: (i: number) => (plays[i] ? (plays[i].from + plays[i].end) / 2 : 0),

@@ -45,6 +45,8 @@ const bridge = {
     // Main takes only the keys it lists, and writes what differs between from and to. Resolves true when project.json has
     // more than the page knows: read it again.
     edit: (edit: { name: string; from: object; to: object; hold?: string }): Promise<boolean> => ipcRenderer.invoke('project:edit', edit),
+    // Main checks each value, and writes edits.json only when it can read the one there.
+    editParts: (edit: { name: string; changes: object; hold?: string }): Promise<void> => ipcRenderer.invoke('project:edit-parts', edit),
     takeStep: (way: 'undo' | 'redo'): Promise<Taken | null> => ipcRenderer.invoke('project:take-step', way),
     // Called with what Undo and Redo would take now, then on every change.
     onUndoNames: (cb: (names: UndoNames) => void) => {

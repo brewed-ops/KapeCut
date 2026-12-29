@@ -75,6 +75,20 @@ Scene whose file is missing and warns about one that differs.
 None of these fails the final check, as the Agent may not touch the file. A Part without an id, or with one that is taken, does,
 but only in a Scene that uses the helper. It still plays and shows as a clip, only not one to edit; the first Part with an id has it.
 
+**How KapeCut writes it** (#102). `saveHandEdit` in `src/main/project-files.ts` is the one way in: values by Scene file and
+Part `id`, null for one that is put back. It checks each by the helper's own rules, changes only those in the file as it is on
+disk, writes it whole and gives Undo one step. It shares the queue and the list of `project.json`'s edits, so undo takes them in
+the order they were made, and one step may span both files (a sound and a Part nudged together).
+
+- With no edits left the file stays, with an empty `scenes`: KapeCut never deletes it.
+- A value set by hand to what the Scene itself gives is taken out: it changes nothing, and would hide the Agent's next one.
+- The page shows a drag through `preview`, over the saved values, and reads the file again after its last write.
+
+**Times by hand.** A drag is in film time and saved in Scene time, by the cut and speed of the Strip it is made in
+(`clock` in scene-layout.ts, `part-times.ts`). An end goes no further than that Strip shows. A whole Part may run out past
+the end of its Scene and keeps its length there, so it comes back whole; it never starts before its Scene. A saved time is cut
+down to a millionth of a second and never up, or a Part would come a Frame late. On a hold no time passes, so nothing moves there.
+
 **Points over time** (#106) need no new format. A value may be `{ "points": [[t, value, ease], ...] }` in place of a number, with
 `t` in seconds from the Part's own `from`, so that points move with it. The helper works out the number for each Frame, and as the
 drawing gets its values per Frame, no Scene changes. A KapeCut from before that skips the value by name and keeps the rest.

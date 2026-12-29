@@ -1,17 +1,18 @@
 /**
  * What is picked on the Timeline (#94), one selection for every kind of thing on it. A thing is its place in its own list:
- * a Strip its index in project.json's `scenes`, a sound its index in `audio`. A new kind is one more word in KINDS and
+ * a Strip its index in project.json's `scenes`, a sound its index in `audio`, a Part its index in the film's Parts that can
+ * be edited, by name (part-edits.ts). A new kind is one more word in KINDS and
  * its list in Lists; what a kind can do is up to the commands (select-ui.ts), which ask for the kinds they know.
  */
-export const KINDS = ['strip', 'sound'] as const
+export const KINDS = ['strip', 'sound', 'part'] as const
 export type Kind = (typeof KINDS)[number]
 export type Thing = { kind: Kind; at: number }
 /** Per kind the places picked, in order. anchor: where a Shift+click counts from. */
 export type Selection = Readonly<Record<Kind, readonly number[]>> & { readonly anchor?: Thing }
-/** The lists the places are in, as project.json has them. */
+/** The lists the places are in, as project.json (or for Parts the Scenes) has them. */
 export type Lists = Readonly<Record<Kind, readonly unknown[]>>
 
-export const NONE: Selection = { strip: [], sound: [] }
+export const NONE: Selection = { strip: [], sound: [], part: [] }
 export const has = (s: Selection, kind: Kind, at: number) => s[kind].includes(at)
 export const count = (s: Selection) => KINDS.reduce((n, kind) => n + s[kind].length, 0)
 const sorted = (places: Iterable<number>) => [...new Set(places)].sort((a, b) => a - b)
@@ -28,7 +29,7 @@ export function upTo(s: Selection, kind: Kind, at: number): Selection {
   const [a, b] = sorted([s.anchor.at, at])
   return { ...s, [kind]: Array.from({ length: (b ?? a) - a + 1 }, (_, i) => a + i) }
 }
-export const all = (lists: Lists): Selection => ({ strip: [...lists.strip.keys()], sound: [...lists.sound.keys()] })
+export const all = (lists: Lists): Selection => ({ strip: [...lists.strip.keys()], sound: [...lists.sound.keys()], part: [...lists.part.keys()] })
 export function joined(s: Selection, things: Iterable<Thing>): Selection {
   const more = [...things]
   return { ...s, ...Object.fromEntries(KINDS.map((kind) => [kind, sorted([...s[kind], ...more.filter((t) => t.kind === kind).map((t) => t.at)])])) }

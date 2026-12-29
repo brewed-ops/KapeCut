@@ -8,6 +8,7 @@ import type { UpdateStatus } from '../main/update-status'
 import type { Activity } from './crew/activity'
 import type { Reference } from './style/reference'
 import type { ListedTemplate, Style } from './style/template'
+import type { EditChanges } from './viewer/edits'
 import type { Audio, Project, SceneEntry } from './viewer/project'
 
 /** The keys of project.json the page may change by itself (EDITABLE in src/main/project-files.ts). */
@@ -29,8 +30,11 @@ export type Bridge = {
      *  had them, and `to`. hold: shared by the writes of one held key, which are one step. True: the file has more than
      *  the page knows, read it again. Throws when someone else changed the same value meanwhile. */
     edit(edit: { name: string; from: Editable; to: Editable; hold?: string }): Promise<boolean>
+    /** Writes one edit of the Parts' values into edits.json (ADR 0015); null puts a value back. Undo has it by `name`, hold as in
+     *  edit. Throws when that file cannot be read, or during an Export. */
+    editParts(edit: { name: string; changes: EditChanges; hold?: string }): Promise<void>
     /** Undoes the newest edit or makes the last one undone again, after every write on its way; null: there is none.
-     *  Read project.json again after. Throws during an Export. */
+     *  Read project.json and edits.json again after. Throws during an Export. */
     takeStep(way: 'undo' | 'redo'): Promise<Taken | null>
     /** Called with what Undo and Redo would take now, then on every change. */
     onUndoNames(cb: (names: UndoNames) => void): void
