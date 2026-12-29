@@ -84,6 +84,23 @@ describe.skipIf(skip)('remuxArgs', () => {
     expect(peak(out, 2.05, 3)).toBeLessThan(-60)
   }, 30_000)
 
+  it('follows the volume points, 200 of them too, and a muted sound is silent', () => {
+    // Loud and near silent by turns every 0.05 s, each for the two middle quarters of its turn.
+    const points = Array.from({ length: 200 }, (_, i) => ({ time: i * 0.025 + 0.006 * (i % 2 ? 1 : 0), volume: Math.floor((i + 1) / 2) % 2 ? 0.1 : 1 }))
+    const out = mixInto('points.mp4', [{ file: 'long.wav', start: 0, volume: 0.3, points, length: 10 }, { file: 'tone.wav', start: 0, volume: 1, muted: true }])
+    for (const at of [0, 60, 100]) {
+      const turn = at * 0.025
+      expect(peak(out, turn + 0.002, turn + 0.022)).toBeGreaterThan(-20)
+      expect(peak(out, turn + 0.035, turn + 0.045)).toBeLessThan(-28)
+    }
+    const slope = mixInto('slope.mp4', [{ file: 'long.wav', start: 0, volume: 1, points: [{ time: 0.5, volume: 1 }, { time: 2.5, volume: 0 }], length: 10 }])
+    expect(peak(slope, 1.49, 1.51)).toBeCloseTo(-18 - 6, 0)
+    expect(peak(slope, 2.6, 3)).toBeLessThan(-60)
+    // Windows takes 32767 characters in all.
+    expect(remuxArgs('a.mp4', [{ file: 'long.wav', path: 'long.wav', start: 0, volume: 1, points, length: 10 }], 'b.mp4').join(' ').length).toBeLessThan(16_000)
+    expect(peak(mixInto('muted.mp4', [{ file: 'tone.wav', start: 0, volume: 1, muted: true }]), 0, 3)).toBeLessThan(-60)
+  }, 30_000)
+
   it('the two halves of a split are the whole again, to the sample', () => {
     const at = 1.2345678
     const pcm = (file: string) => execFileSync('ffmpeg', ['-v', 'error', '-i', file, '-f', 's16le', '-'], { maxBuffer: 1 << 24 })

@@ -1,4 +1,4 @@
-import { constants, lstatSync, statSync } from 'node:fs'
+import { constants, existsSync, lstatSync, statSync } from 'node:fs'
 import { copyFile, lstat, readdir, readFile, realpath, stat } from 'node:fs/promises'
 import { basename, extname, join, relative, resolve, sep } from 'node:path'
 import { isDeepStrictEqual as same } from 'node:util'
@@ -7,7 +7,8 @@ import { withChanges } from '../renderer/viewer/edits'
 import { fileOf, plainEntry } from '../renderer/viewer/strips'
 import { followed, type Ripple } from '../renderer/timeline/strip-edits'
 import { applyChanges, changesBetween } from './changes'
-import { EDITS, readHandEdits, readHandChange, writeHandEdits } from './hand-edits'
+import { EDITS, readHandEdits, readHandChange, writeHandEdits, type HandEdits } from './hand-edits'
+import { createHandWins, type HandWins, type Lost } from './hand-wins'
 import { staysUnder } from './file-under'
 import { forgetCopied, lastOwnWrite, markCopied, markLanded, ownLanded, writeOwned } from './owned-writes'
 import { createUndoList, type UndoList, type UndoNames } from './undo-list'
@@ -83,16 +84,84 @@ let writing: Promise<unknown> = Promise.resolve()
 
 // The open Project's edits (#91). Kept here and not in the page, so they outlive its reloads and are taken in step with
 // the writes. A call holds the list it began with: an edit still being written when another Project opens joins no list.
-let edits: { dir: string; list: UndoList } | undefined
-/** Starts an empty list for a Project just opened. changed: hears what Undo and Redo would take, on each change. */
-export function openUndoList(dir: string, changed: (names: UndoNames) => void = () => {}) {
+let edits: { dir: string; list: UndoList; hand: HandWins } | undefined
+/** Starts an empty list for a Project just opened. changed: hears what Undo and Redo would take, on each change. lost: hears
+ *  which hand edits a save from outside took (hand-wins.ts); it knows them once lookOutside has read the files. */
+export function openUndoList(dir: string, changed: (names: UndoNames) => void = () => {}, lost: (lost: Lost[]) => void = () => {}) {
   const list: UndoList = createUndoList((names) => edits?.list === list && changed(names)) // a list that ended is quiet
-  edits = { dir, list }
+  const hand: HandWins = createHandWins({
+    there: (file) => staysUnder(dir, join(dir, file)) && existsSync(join(dir, file)),
+    fits(key, entry) {
+      try {
+        return !!parseProject({ size: { w: 2, h: 2 }, scenes: ['a.html'], [key]: [entry] })
+      } catch {
+        return false
+      }
+    },
+    changed: (all) => edits?.hand === hand && lost(all),
+  })
+  edits = { dir, list, hand }
 }
 const listOf = (dir: string) => (edits?.dir === dir ? edits.list : undefined)
 export const undoNames = (dir: string): UndoNames => listOf(dir)?.names() ?? {}
 /** Something the list cannot take back was done: Undo says so, and why, before it goes on to the edit under it. */
 export const addFixed = (dir: string, name: string, why: string) => listOf(dir)?.addFixed(name, why)
+
+const handOf = (dir: string) => (edits?.dir === dir ? edits.hand : undefined)
+export const lostEdits = (dir: string): Lost[] => handOf(dir)?.lost() ?? []
+
+/** edits.json as it is now. asStep: a hand edit someone else changed in it is a step for Undo, as the Agent has a script for
+ *  that (ADR 0015); not while an edit or an undo of the user's own is being made, which would then be under it. */
+async function readParts(dir: string, asStep = false) {
+  const [now, before] = [await readHandEdits(dir), lastParts.get(dir)]
+  lastParts.set(dir, now)
+  if (handOf(dir)?.see('parts', now.scenes) && before && asStep) listOf(dir)?.add('Change by your Agent', { [EDITS]: before }, { [EDITS]: now })
+  return now
+}
+async function writeParts(dir: string, next: HandEdits) {
+  await writeHandEdits(dir, next)
+  lastParts.set(dir, next)
+  handOf(dir)?.wrote('parts', next.scenes)
+}
+const lastParts = new Map<string, HandEdits>()
+
+/** Someone else saved project.json or edits.json, or the Project just opened: looks for hand edits that are gone. A file that is
+ *  broken now is left for its next save. Queued with the writes, so no edit on its way counts as someone else's. */
+export function lookOutside(dir: string): Promise<void> {
+  return queued(async () => {
+    await editProject(dir, () => null).catch(() => {})
+    await readParts(dir, true).catch(() => {})
+  })
+}
+
+/** Puts every hand edit back that saves from outside took, in one step, and keeps all else they saved. */
+export function putBack(dir: string): Promise<void> {
+  const [list, hand] = [listOf(dir), handOf(dir)]
+  return queued(async () => {
+    const lost = hand?.lost().some((l) => l.kind === 'part')
+    const parts = lost ? await readParts(dir) : undefined // throws when it could not be written either
+    let before: Record<string, unknown> = {}
+    let after: Record<string, unknown> = {}
+    let nextParts: HandEdits | undefined
+    await editProject(dir, (json) => {
+      const back = hand?.back()
+      if (!back) throw new Error('There is nothing to put back: that is gone, or it is as you had it')
+      const { parts: scenes, ...lists } = back
+      if (parts && scenes) nextParts = { ...parts, scenes }
+      const next = { ...json, ...lists, ...(lists.scenes && { scenes: (lists.scenes as SceneEntry[]).map(plainEntry) }) } // as it is written
+      openable(dir, next)
+      before = { [PROJECT]: json, ...(nextParts && { [EDITS]: parts }) }
+      after = { [PROJECT]: next, ...(nextParts && { [EDITS]: nextParts }) }
+      return Object.keys(lists).length ? next : null
+    })
+    if (nextParts) await writeParts(dir, nextParts)
+    hand?.keep() // what could not come back was said
+    list?.add('Put hand edits back', before, after)
+  })
+}
+
+/** The user is fine with what the saves from outside changed. */
+export const keepOutside = (dir: string): Promise<void> => queued(async () => handOf(dir)?.keep())
 
 /** What the page may change in project.json through saveEdit. A new kind of edit adds its key here. */
 const EDITABLE = ['audio', 'platforms', 'markers', 'scenes', 'soundFollows'] as const
@@ -161,10 +230,10 @@ export function saveHandEdit(dir: string, edit: unknown): Promise<void> {
   const list = listOf(dir)
   return queued(async () => {
     const { name, changes, hold } = readHandChange(edit)
-    const before = await readHandEdits(dir)
+    const before = await readParts(dir)
     const after = { ...before, scenes: withChanges(before.scenes, changes) }
     if (same(before, after)) return
-    await writeHandEdits(dir, after)
+    await writeParts(dir, after)
     list?.add(name, { [EDITS]: before }, { [EDITS]: after }, hold)
   })
 }
@@ -186,7 +255,7 @@ export function takeStep(dir: string, way: 'undo' | 'redo'): Promise<Taken | nul
     if (step.cannot !== undefined) return step.done(), { name, cannot: step.cannot }
     let kept: 'none' | 'some' | 'all' = 'none'
     let [before, after]: unknown[] = []
-    const hand = step.files.includes(EDITS) ? await readHandEdits(dir) : undefined
+    const hand = step.files.includes(EDITS) ? await readParts(dir) : undefined
     let handNext = hand
     await editProject(dir, (json) => {
       before = after = { [PROJECT]: json, ...(hand && { [EDITS]: hand }) }
@@ -204,7 +273,7 @@ export function takeStep(dir: string, way: 'undo' | 'redo'): Promise<Taken | nul
       if (hand) handNext = (value as { [EDITS]: typeof hand })[EDITS]
       return same(next, json) ? null : next
     })
-    if (handNext && !same(handNext, hand)) await writeHandEdits(dir, handNext)
+    if (handNext && !same(handNext, hand)) await writeParts(dir, handNext)
     step.done(before, after)
     return { name, kept }
   })
@@ -375,12 +444,14 @@ async function editProject(dir: string, change: (json: Record<string, unknown>) 
     throw new Error('project.json has an error. Fix it, save, then try again')
   }
   const stale = before !== lastOwnWrite(file)
+  handOf(dir)?.see('project', json)
   const next = change(json)
   if (!next) return stale
   const { scenes } = parseProject(next)
   const text = JSON.stringify({ ...next, scenes: scenes.map(plainEntry) }, null, 2) + '\n'
   if (Buffer.byteLength(text) > MAX_PROJECT_JSON) throw new Error('project.json would be too large')
   await writeOwned(file, text)
+  handOf(dir)?.wrote('project', JSON.parse(text))
   if (step && !step.skip) step.list.add(step.name, { [PROJECT]: step.before ?? json }, { [PROJECT]: JSON.parse(text) }, step.hold)
   return stale
 }

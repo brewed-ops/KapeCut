@@ -29,6 +29,7 @@ import { wireMenus } from './menus/menus-ui'
 import { inTurn } from './menus/turn'
 import { wireUndo } from './menus/undo-ui'
 import { wireScenes } from './scenes/scenes-ui'
+import { wireHandLost } from './timeline/hand-lost-ui'
 import { wirePartEdits } from './timeline/part-edits'
 import { wireSelect } from './timeline/select-ui'
 import { wireTimeline } from './timeline/timeline-ui'
@@ -450,6 +451,10 @@ async function openProject(dir: string, opened: Project & { name: string }, path
     busy: () => notes.busy(),
     say: (text) => files.say(text),
     reveal: (i) => tl.reveal(i),
+    solo: (places) => {
+      audio.setSolo(places)
+      if (tr.sounds) audio.play(tr.time)
+    },
   })
   const tl = wireTimeline(project.fps, tr, { list: () => project.audio, edit: (name, audio, hold) => void saveEdit(name, { audio }, hold) }, {
     list: () => project.markers ?? [],
@@ -613,7 +618,7 @@ async function openProject(dir: string, opened: Project & { name: string }, path
     for (const l of fresh) have.set(l.file, l)
     // Only the sound itself is shared: two entries of one file have each their own cut and fades.
     const lanes = (decoded = list.map((a) => ({ ...a, buffer: have.get(a.file)!.buffer, error: have.get(a.file)!.error })))
-    audio.setLanes(lanes)
+    audio.setLanes(lanes, select.solo())
     if (tr.sounds) audio.play(tr.time) // decoded while playing: join in at the Frame on screen
     mute.hidden = !lanes.length
     menusChanged()
@@ -746,7 +751,9 @@ async function openProject(dir: string, opened: Project & { name: string }, path
     trashed: () => void files.refresh(),
   })
 
-  wireUndo({ paused: () => viewerPaused, inTurn: scenes.inTurn, changed: () => (void queueSave('edits.json'), queueSave('project.json')), say: files.say })
+  const reread = () => (void queueSave('edits.json'), queueSave('project.json'))
+  wireUndo({ paused: () => viewerPaused, inTurn: scenes.inTurn, changed: reread, say: files.say })
+  wireHandLost({ inTurn: scenes.inTurn, changed: reread, say: files.say })
 
   let queue = readEditsFile().then(() => reload(sync()))
   // One reload at a time; saves landing meanwhile collapse into one pass over every file saved.

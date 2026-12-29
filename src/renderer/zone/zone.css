@@ -7,6 +7,7 @@
 .zone .reaches span { position: absolute; bottom: 100%; left: -2px; padding: 2px 5px; background: var(--accent); box-shadow: 0 0 0 1.5px var(--zone-ring); color: var(--bg); font: 600 10px/var(--lead-label) var(--sans); white-space: nowrap; }
 .zone .reaches.end span { left: auto; right: -2px; }
 
+.tools #post-to { flex: none; white-space: nowrap; } /* a long Scene name gives way, not this */
 .tools #post-to.on { color: var(--accent); }
 #zone-pop { top: calc(var(--title-h) + 4px); right: 8px; background: linear-gradient(var(--panel-2) 0 0), var(--bg); } /* solid where a theme's panels are not: the film is under it */
 #zone-pop:focus { outline: none; } /* it takes focus only when it holds no box to tick */

@@ -3,8 +3,8 @@
 Extends ADR 0009. There the list said what a Scene draws and the Agent kept the two in step. For a Part that can be edited by
 hand, one list has to drive both, and what the user changes has to survive the Agent's next save.
 
-**Two files, two owners.** The Agent writes the Scene, with its own values. Only KapeCut writes `edits.json`, beside
-`project.json`, and it holds only what the user changed:
+**Two files, two owners.** The Agent writes the Scene, with its own values. KapeCut writes `edits.json`, beside
+`project.json`, and it holds only what the user changed (one script changes a value there for the user, see below):
 
 ```json
 {
@@ -110,10 +110,32 @@ pixels. It draws them without the graphics card: with it, an untouched Scene cam
 next in 62 of 75 Frames, so no real difference could be told from noise. The same run changes each value of each Part and looks
 whether the picture follows, as a value the drawing never reads is a control that does nothing.
 
-**Not solved here:** a beat in `window.EVENTS` does not move with a Part. And when the user asks the Agent to change a value they
-set by hand, the Agent changes the Scene and has to say that the edit still covers it.
+**A hand edit wins, unless the user asks for the change** (#105). Then it really changes, whoever they ask.
 
-Considered: the Agent writing the edits' file too (both would write one file, and a save would lose a drag); edits in `project.json`
+- For a Part the Agent runs `skills/kapecut/change-hand-edit.mjs`: it sets or takes out exactly one value that is in `edits.json`
+  already, checks it by the helper's rules and writes the file whole. A value that is not there is the Agent's own and
+  changes in the Scene. The script refuses what it cannot read, as KapeCut does.
+- KapeCut takes that as any save from outside, and Undo has it as "Change by your Agent".
+- For a Strip, a sound or a marker the Agent changes `project.json`, which it writes anyway. There one save can also lose hand
+  edits unseen: most often the Agent writes back a version it read before the user's last edit.
+
+**Every save from outside is compared** (`src/main/hand-wins.ts`), of both files. KapeCut keeps the film twice: with the hand edits
+and without them. The difference is what the user did; what of it the new file does not have is lost. It looks at every
+field by its name, so a new field of a Strip or a sound needs no line there.
+
+- The app cannot know whether the user asked for it. So one line over the Lanes says what is not as they set it, blames
+  nobody, and has two answers: "Put mine back" and "Keep it". It is one line however much was lost, and stays until it is
+  answered or an undo makes it untrue. Kept, it is a hand edit no more, and is not brought up again.
+- Putting back is one step for Undo over both files. It sets only the values that were lost and keeps all else that was saved, also in
+  the same entry; where the two do not go together (a cut and a hold), the user's whole entry comes back.
+- The film without hand edits is not on disk, so when a Project opens it is worked out: a Strip's settings, a sound's cut and fades,
+  every marker and all of `edits.json` count as the user's. A sound's place and volume and the order of the Scenes count only
+  once they were changed in KapeCut since then, as the Agent sets those too. What was saved while KapeCut was closed is not compared.
+
+**Not solved here:** a beat in `window.EVENTS` does not move with a Part.
+
+Considered: the Agent writing the edits' file freely (both would write one file, and a save would lose a drag; the script is a few
+milliseconds wide and touches one value); a list of hand edits in `project.json` (the Agent would lose it with the rest); edits in `project.json`
 (the Agent's file); objects whose values change in place (a `const x = title.x` at the top would go stale only during a drag, the
 hardest kind of mistake to see); the helper moving and scaling what a Part draws by itself (it cannot change words, colour or
 times, and applies twice when the drawing also reads `x`).

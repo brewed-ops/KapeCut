@@ -1,0 +1,189 @@
+import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { describe, expect, it } from 'vitest'
+import { keepOutside, lookOutside, lostEdits, openUndoList, putBack, saveEdit, saveHandEdit, takeStep, undoNames } from './project-files'
+
+// What becomes of a hand edit when a save from outside changes or drops it (#105).
+const A = { file: 'a.html', from: 0.4, to: 2.1 }
+const MUSIC = { file: 'music.mp3', start: 0, volume: 0.6 }
+const START = { size: { w: 200, h: 200 }, fps: 30, scenes: ['a.html', 'b.html', 'c.html'], audio: [MUSIC] }
+type Json = Record<string, any>
+
+async function project(json: Json = START, edits?: Json) {
+  const dir = mkdtempSync(join(tmpdir(), 'kapecut-wins-'))
+  for (const f of ['a.html', 'b.html', 'c.html', 'music.mp3', 'voice.wav']) writeFileSync(join(dir, f), 'x')
+  writeFileSync(join(dir, 'project.json'), JSON.stringify(json))
+  if (edits) writeFileSync(join(dir, 'edits.json'), JSON.stringify({ version: 1, scenes: edits }))
+  openUndoList(dir)
+  await lookOutside(dir)
+  const read = (): Json => JSON.parse(readFileSync(join(dir, 'project.json'), 'utf8'))
+  return {
+    dir,
+    read,
+    parts: (): Json => JSON.parse(readFileSync(join(dir, 'edits.json'), 'utf8')).scenes,
+    hand: (to: Json) => saveEdit(dir, { name: 'By hand', from: Object.fromEntries(Object.keys(to).map((k) => [k, read()[k]])), to }),
+    agent: (json: Json) => (writeFileSync(join(dir, 'project.json'), JSON.stringify({ ...read(), ...json })), lookOutside(dir)),
+    agentParts: (scenes: Json) => (writeFileSync(join(dir, 'edits.json'), JSON.stringify({ version: 1, scenes })), lookOutside(dir)),
+    lost: () => lostEdits(dir),
+  }
+}
+
+describe('a save from outside', () => {
+  it('that keeps every hand edit says nothing, whatever else it changes', async () => {
+    const p = await project()
+    await p.hand({ scenes: [A, 'b.html', 'c.html'] })
+    await p.agent({ name: 'New', scenes: ['new.html', 'c.html', A, 'b.html'], audio: [{ ...MUSIC, volume: 0.2 }] })
+    expect(p.lost()).toEqual([])
+  })
+
+  it('from an Agent that read the file too early: all of it is named, and comes back as one step beside the rest it saved', async () => {
+    const p = await project()
+    await p.hand({ scenes: [A, 'b.html', 'c.html'] })
+    await p.hand({ scenes: [A, 'c.html'] })
+    await p.hand({ audio: [{ ...MUSIC, start: 2 }, { file: 'voice.wav', start: 1, volume: 1 }] })
+    await p.agent({ name: 'New', scenes: ['a.html', 'b.html', 'c.html', 'd.html'], audio: [{ ...MUSIC, volume: 0.3 }] })
+    expect(p.lost()).toEqual([
+      { kind: 'scene', name: 'a.html', what: ['from', 'to'] },
+      { kind: 'scene', name: 'b.html', what: 'back' },
+      { kind: 'sound', name: 'music.mp3', what: ['start'] },
+      { kind: 'sound', name: 'voice.wav', what: 'dropped' },
+    ])
+    const theirs = p.read()
+    await putBack(p.dir)
+    expect(p.read()).toMatchObject({ name: 'New', scenes: [A, 'c.html', 'd.html'], audio: [{ ...MUSIC, start: 2, volume: 0.3 }, { file: 'voice.wav', start: 1 }] })
+    expect(p.lost()).toEqual([])
+    expect(await takeStep(p.dir, 'undo')).toMatchObject({ name: 'Put hand edits back', kept: 'none' })
+    expect(p.read()).toEqual(theirs)
+    expect(p.lost()).toEqual([]) // the user took it back: no reason to ask again
+  })
+
+  it('covers a field nobody knew when this was written', async () => {
+    const p = await project()
+    await p.hand({ scenes: [{ ...A, join: { kind: 'fade', length: 0.4 } }, 'b.html', 'c.html'] })
+    await p.agent({ scenes: [A, 'b.html', 'c.html'] })
+    expect(p.lost()).toEqual([{ kind: 'scene', name: 'a.html', what: ['join'] }])
+  })
+
+  it('a cut from an earlier day counts too; the sound values an Agent may have set do not', async () => {
+    const p = await project({ ...START, scenes: [A, 'b.html'], audio: [{ ...MUSIC, from: 3 }] })
+    await p.agent({ scenes: ['a.html', 'b.html'], audio: [{ file: 'music.mp3', start: 5, volume: 1 }] })
+    expect(p.lost()).toEqual([{ kind: 'scene', name: 'a.html', what: ['from', 'to'] }, { kind: 'sound', name: 'music.mp3', what: ['from'] }])
+  })
+
+  it('a split Scene made one again gets both pieces back', async () => {
+    const p = await project()
+    const pieces = [{ file: 'a.html', to: 1 }, { file: 'a.html', from: 1 }]
+    await p.hand({ scenes: [...pieces, 'b.html', 'c.html'] })
+    await p.agent({ scenes: ['new.html', 'a.html', 'b.html', 'c.html'] })
+    await putBack(p.dir)
+    expect(p.read().scenes).toEqual(['new.html', ...pieces, 'b.html', 'c.html'])
+  })
+
+  it('an order made by hand comes back, with a Scene the Agent added in its place', async () => {
+    const p = await project()
+    await p.hand({ scenes: ['c.html', 'a.html', 'b.html'] })
+    await p.agent({ scenes: ['a.html', 'new.html', 'b.html', 'c.html'] })
+    expect(p.lost()).toEqual([{ kind: 'scene', name: 'c.html', what: 'moved' }])
+    await putBack(p.dir)
+    expect(p.read().scenes).toEqual(['c.html', 'a.html', 'new.html', 'b.html'])
+  })
+
+  it('values that do not go together with the new ones go back as the whole entry', async () => {
+    const p = await project()
+    await p.hand({ scenes: [A, 'b.html', 'c.html'] })
+    await p.agent({ scenes: [{ file: 'a.html', hold: 1, length: 2 }, 'b.html', 'c.html'] })
+    await putBack(p.dir)
+    expect(p.read().scenes[0]).toEqual(A)
+  })
+
+  it('kept as it is, it is not asked about again, while the other hand edits still count', async () => {
+    const p = await project()
+    await p.hand({ scenes: [A, { file: 'b.html', speed: 2 }, 'c.html'] })
+    await p.agent({ scenes: [{ ...A, to: 1 }, { file: 'b.html', speed: 2 }, 'c.html'] })
+    expect(p.lost()).toEqual([{ kind: 'scene', name: 'a.html', what: ['to'] }])
+    await keepOutside(p.dir)
+    expect(p.lost()).toEqual([])
+    await p.agent({ scenes: [{ ...A, to: 1 }, 'b.html', 'c.html'], name: 'Next' })
+    expect(p.lost()).toEqual([{ kind: 'scene', name: 'b.html', what: ['speed'] }])
+  })
+
+  it('unanswered, it stays through more saves and edits, and gathers what else is lost', async () => {
+    const p = await project()
+    await p.hand({ scenes: [A, { file: 'b.html', speed: 2 }, 'c.html'] })
+    await p.agent({ scenes: ['a.html', { file: 'b.html', speed: 2 }, 'c.html'] })
+    await p.hand({ audio: [{ ...MUSIC, start: 1 }] })
+    await p.agent({ scenes: ['a.html', 'b.html', 'c.html'] })
+    expect(p.lost().map((l) => l.name)).toEqual(['a.html', 'b.html'])
+    await p.hand({ scenes: [{ file: 'a.html', from: 0.4, to: 1.5 }, 'b.html', 'c.html'] }) // set again by hand: that is theirs now
+    expect(p.lost().map((l) => l.name)).toEqual(['b.html'])
+    await putBack(p.dir)
+    expect(p.read()).toMatchObject({ scenes: [{ file: 'a.html', from: 0.4, to: 1.5 }, { file: 'b.html', speed: 2 }, 'c.html'], audio: [{ start: 1 }] })
+  })
+
+  it('an entry whose file is gone is named and cannot come back', async () => {
+    const p = await project({ ...START, scenes: ['a.html', { file: 'gone.html', speed: 2 }] })
+    await p.agent({ scenes: ['a.html'] })
+    expect(p.lost()).toEqual([{ kind: 'scene', name: 'gone.html', what: 'dropped', gone: true }])
+    await expect(putBack(p.dir)).rejects.toThrow('nothing to put back')
+    expect(p.read().scenes).toEqual(['a.html'])
+  })
+
+  it('that breaks project.json loses nothing: the next good one is compared', async () => {
+    const p = await project()
+    await p.hand({ scenes: [A, 'b.html', 'c.html'] })
+    writeFileSync(join(p.dir, 'project.json'), '{ "scenes": [')
+    await lookOutside(p.dir)
+    expect(p.lost()).toEqual([])
+    writeFileSync(join(p.dir, 'project.json'), JSON.stringify(START))
+    await lookOutside(p.dir)
+    expect(p.lost()).toHaveLength(1)
+  })
+
+  it('markers are the user\'s too', async () => {
+    const p = await project()
+    await p.hand({ markers: [{ id: 'm1', time: 1, name: 'drop' }] })
+    await p.agent({ markers: undefined })
+    expect(p.lost()).toEqual([{ kind: 'marker', name: 'drop', what: 'dropped' }])
+    await putBack(p.dir)
+    expect(p.read().markers).toEqual([{ id: 'm1', time: 1, name: 'drop' }])
+  })
+})
+
+describe('a save of edits.json from outside', () => {
+  const HAND = { 'a.html': { title: { x: 5, color: '#fff' }, card: { from: 1 } } }
+
+  it('is named by Part and value, and Undo takes it back', async () => {
+    const p = await project(START, HAND)
+    await p.agentParts({ 'a.html': { title: { x: 9, color: '#fff' }, card: { from: 1 } } })
+    expect(p.lost()).toEqual([{ kind: 'part', name: 'title', in: 'a.html', what: ['x'] }])
+    expect(undoNames(p.dir)).toEqual({ undo: { name: 'Change by your Agent' } })
+    await takeStep(p.dir, 'undo')
+    expect(p.parts()).toEqual(HAND)
+    expect(p.lost()).toEqual([])
+  })
+
+  it('goes back in one step with what project.json lost', async () => {
+    const p = await project(START, HAND)
+    await p.hand({ scenes: [A, 'b.html', 'c.html'] })
+    await saveHandEdit(p.dir, { name: 'Move Part', changes: { 'b.html': { logo: { y: 3 } } } })
+    await p.agent({ scenes: START.scenes })
+    await p.agentParts({ 'c.html': { theirs: { x: 1 } } })
+    await putBack(p.dir)
+    expect(p.read().scenes[0]).toEqual(A)
+    expect(p.parts()).toEqual({ ...HAND, 'b.html': { logo: { y: 3 } }, 'c.html': { theirs: { x: 1 } } })
+    await takeStep(p.dir, 'undo')
+    expect(p.read().scenes[0]).toBe('a.html')
+    expect(p.parts()).toEqual({ 'c.html': { theirs: { x: 1 } } })
+  })
+
+  it('a time put back never crosses the new one beside it', async () => {
+    const p = await project(START, { 'a.html': { title: { from: 1, to: 2 } } })
+    await p.agentParts({ 'a.html': { title: { from: 0, to: 0.5 } } })
+    await keepOutside(p.dir)
+    await saveHandEdit(p.dir, { name: 'Trim Part', changes: { 'a.html': { title: { from: 0.4 } } } })
+    await p.agentParts({ 'a.html': { title: { from: 0.1, to: 0.3 } } })
+    await putBack(p.dir)
+    expect(p.parts()).toEqual({ 'a.html': { title: { from: 0.4, to: 0.5 } } })
+  })
+})
