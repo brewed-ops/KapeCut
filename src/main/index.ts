@@ -16,6 +16,7 @@ import { ACTIVITY } from '../renderer/crew/activity'
 import { ownNotesWrite, writeNoteImage, writeNotes } from './notes-files'
 import { ownCopy, ownLanded, ownTemp, ownWrite } from './owned-writes'
 import { copyIn, deleteScene, keepOutside, listFiles, lookOutside, lostEdits, moveScene, openUndoList, putBack, readDrop, saveEdit, saveHandEdit, takeStep, trashPage, undoNames } from './project-files'
+import { newFolder, startProject } from './new-project'
 import { handleReference } from './reference-ipc'
 import { writeSession } from './session-file'
 import { handleTemplates, serveTemplates } from './template-bridge'
@@ -165,6 +166,7 @@ function handleProjectFiles() {
   handle('notes:image', async (_e, n: unknown, png: unknown) => writeNoteImage(await dir(), n, png))
   handle('files:list', async () => listFiles(await dir()))
   handle('activity:read', (_e, from: unknown) => (projectDir ? readActivity(projectDir, from) : { lines: [], next: 0 }))
+  handle('project:start', async (_e, choice: unknown) => startProject(await dir(), choice))
   handle('project:edit', async (_e, edit: unknown) => {
     if (exporting() && (edit as { to?: { scenes?: unknown } } | null)?.to?.scenes) throw new Error('Change the Scenes once the Export is done')
     return saveEdit(await dir(), edit)
@@ -418,6 +420,8 @@ app.whenReady().then(() => {
     const pick = await dialog.showOpenDialog(win, { title: 'Open a Project folder', properties: ['openDirectory'] })
     if (!pick.canceled && pick.filePaths[0]) return openProject(win, pick.filePaths[0])
   })
+  // A new Project needs no folder of the user's choosing: one in Videos (Movies on a Mac). Its page then asks the rest (#113).
+  handle('project:new', () => openProject(win, newFolder(join(app.getPath('videos'), 'KapeCut'))))
   // The keyboard's way to add Files: the same copy as a drop.
   handle('files:choose', async () => {
     const pick = await dialog.showOpenDialog(win, { title: 'Add files to the Project', properties: ['openFile', 'multiSelections'] })

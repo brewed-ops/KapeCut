@@ -18,6 +18,11 @@ it('in Set-up state asks the format, where it will be posted and the fps before 
   )
 })
 
+it('once the user picked the size in KapeCut, keeps that and asks only for the rest', () => {
+  const prompt = connectPrompt({ ...at, state: 'started' })
+  expect(prompt).toBe(head + 'project.json has the size I picked, where I will post it when I said so, and no Scenes yet: keep my choices. Ask me 30 or 60 fps and what the video is about, then build the Scenes and list them in it.')
+})
+
 it('for a built Project keeps project.json and asks what to work on', () => {
   expect(connectPrompt({ ...at, state: 'ready' })).toBe(head + 'project.json is set. Ask me what to work on in the video.')
 })

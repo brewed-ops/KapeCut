@@ -129,8 +129,9 @@ export function findBrowser(env: Env = process.env) {
   return BROWSERS_LINUX.some((b) => findOnPath(b, env))
 }
 
-/** Every check passed: the Setup window lets the user in. The skill is an optional extra for Claude Code (ADR 0008). */
-export const allPass = (c: Checks) => c.ffmpeg && c.ffprobe && !!c.agent && c.browser
+/** Every check passed: the Setup window lets the user in. An Agent is not one: KapeCut connects it when it is needed (#112).
+ *  The skill is an optional extra for Claude Code (ADR 0008). */
+export const allPass = (c: Checks) => c.ffmpeg && c.ffprobe && c.browser
 
 // No shell, the same way Export spawns ffmpeg, so a found ffmpeg is one Export can run (an ffmpeg.cmd would not be).
 // 30 s: a first run after boot can wait on the virus scanner, and a timeout would lock the editor as "not on PATH".

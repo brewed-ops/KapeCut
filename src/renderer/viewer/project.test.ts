@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
-import { parseProject } from './project'
+import { parseProject, parseStart } from './project'
 
 describe('parseProject', () => {
   it('reads Design size, fps and Scenes', () => {
@@ -111,6 +111,15 @@ describe('parseProject', () => {
     for (const [item, msg] of bad)
       expect(() => parseProject({ size: { w: 1080, h: 1920 }, scenes: ['a.html'], audio: [item] }), JSON.stringify(item)).toThrow(msg)
     expect(() => parseProject({ size: { w: 1080, h: 1920 }, scenes: ['a.html'], audio: 'a.mp3' })).toThrow(/"audio"/)
+  })
+
+  it('a Project before its first Scene has a size and maybe Platforms; one with Scenes is no start, a bad one says why', () => {
+    const size = { w: 1920, h: 1080 }
+    expect(parseStart({ size, fps: 30, platforms: ['youtube'], scenes: [] })).toEqual({ size, platforms: ['youtube'] })
+    expect(parseStart({ name: 'Bakery', size, scenes: [] })).toEqual({ name: 'Bakery', size })
+    for (const json of [{ size, scenes: ['a.html'] }, { size }, null, 7]) expect(parseStart(json), JSON.stringify(json)).toBeNull()
+    expect(() => parseStart({ size: { w: 1, h: 2 }, scenes: [] })).toThrow(/size/)
+    expect(() => parseStart({ size, platforms: ['myspace'], scenes: [] })).toThrow(/platforms/)
   })
 
   it('still accepts examples/hello unchanged', () => {

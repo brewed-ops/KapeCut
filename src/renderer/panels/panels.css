@@ -12,6 +12,7 @@ main.open > .timeline { grid-area: 3 / 1 / auto / span 2; }
 /* Set-up state: no Frame to put a Note on yet, so no Notes. */
 main.open:has(.set-up) { grid-template-columns: 154px minmax(0, 1fr); }
 main.open:has(.set-up) > .notes { display: none; }
+main.tall.open:has(.set-up):has(> #motion) { grid-template-columns: 154px minmax(0, 1fr) var(--stage-w); } /* no Code or Motion yet */
 
 /* Tall, 9:16: the Stage on the right at full height, as wide as its picture needs, the side panels between it and the Library. */
 main.tall {

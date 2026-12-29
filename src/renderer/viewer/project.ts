@@ -12,6 +12,9 @@ export type Marker = { id?: string; time: number; name?: string }
 /** scenes: the Strips in play order, as project.json has them (ADR 0013). platforms: where it will be posted; left out until someone picked, in KapeCut or with the Agent. markers: left out until there is one. soundFollows: sounds and markers move with the Scenes before them. */
 export type Project = { name?: string; size: Size; fps: 30 | 60; scenes: SceneEntry[]; audio: Audio[]; platforms?: PlatformId[]; markers?: Marker[]; soundFollows?: boolean }
 
+/** What a Project has before its first Scene: what the first screen of a new one was told (#113). */
+export type Start = Pick<Project, 'name' | 'size' | 'platforms'>
+
 /** Why the last Scene of a Project stays: main's refusal and its trash's tooltip (#17). */
 export const LAST_SCENE = 'The last Scene of a Project cannot be deleted'
 /** Why Scene `index` stays: it is the last one, or the last that is on. undefined: it can go. */
@@ -29,13 +32,22 @@ const even = (n: unknown) => Number.isInteger(n) && (n as number) > 0 && (n as n
 export const outside = (f: string) => f.startsWith('/') || f.includes('\\') || f.split('/').includes('..')
 const isNumber = (n: unknown): n is number => typeof n === 'number' && Number.isFinite(n)
 
+export const NO_SCENES = 'project.json: "scenes" must list at least one Scene file name'
+
+/** A project.json that has no Scenes yet (`"scenes": []`), or null for any other. Throws as parseProject does. */
+export function parseStart(json: any): Start | null {
+  if (!Array.isArray(json?.scenes) || json.scenes.length) return null
+  const { name, size, platforms } = parseProject({ ...json, scenes: ['none.html'] }) // the rest of it is checked as ever
+  return { ...(name && { name }), size, ...(platforms && { platforms }) }
+}
+
 /** Validates a parsed project.json. Throws with a message fit to show the user. */
 export function parseProject(json: any): Project {
   const { name, size, fps = 30, scenes, audio = [], platforms, markers, soundFollows } = json ?? {}
   if (name !== undefined && (typeof name !== 'string' || !name.trim())) throw new Error('project.json: "name" must be non-empty text')
   if (!even(size?.w) || !even(size?.h)) throw new Error('project.json: size {w, h} must be positive even numbers')
   if (fps !== 30 && fps !== 60) throw new Error(`project.json: fps must be 30 or 60, got ${fps}`)
-  if (!Array.isArray(scenes) || !scenes.length) throw new Error('project.json: "scenes" must list at least one Scene file name')
+  if (!Array.isArray(scenes) || !scenes.length) throw new Error(NO_SCENES)
   scenes.forEach(readStrip)
   const bad = scenes.map(fileOf).find(outside)
   if (bad) throw new Error(`project.json: Scene "${bad}" must be a file inside the Project folder`)

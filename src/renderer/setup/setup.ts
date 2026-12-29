@@ -41,7 +41,8 @@ export function setupRows(c: Checks, os: Os): Row[] {
   const rows: Row[] = [
     tool('ffmpeg', 'ffmpeg 4.4+', c.ffmpeg && c.ffprobe, ffmpegDetail(c), FFMPEG[os]),
     // With none found, Claude Code is the suggested install (ADR 0008).
-    tool('agent', c.agent ? 'Agent' : AGENT_NAMES.claude, !!c.agent, c.agent ? `${AGENT_NAMES[c.agent]} on PATH` : `No Agent on PATH. Also works: ${OTHERS}`, CLAUDE[os]),
+    // Optional: who has none connects one inside KapeCut when it is needed (connect/connect-ui.ts, #113).
+    { ...tool('agent', c.agent ? 'Agent' : AGENT_NAMES.claude, !!c.agent, c.agent ? `${AGENT_NAMES[c.agent]} on PATH` : `No Agent on PATH. Also works: ${OTHERS}`, CLAUDE[os]), optional: true },
     {
       id: 'skill',
       name: 'KapeCut skill',

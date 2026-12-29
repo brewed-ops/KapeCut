@@ -56,3 +56,12 @@ it('reads the list of a project.json, and says what is wrong with a bad one', ()
   expect(() => readPlatforms('tiktok')).toThrow('project.json: "platforms" must be a list of tiktok, instagram-reels, facebook-reels, youtube-shorts')
   expect(() => readPlatforms(['myspace'])).toThrow('"platforms" must be a list of')
 })
+
+it('YouTube is for wide films: a Platform with no numbers, so it shades nothing in any shape', () => {
+  expect(readPlatforms(['youtube', 'tiktok'])).toEqual(['tiktok', 'youtube'])
+  for (const size of [SIZE, { w: 1920, h: 1080 }]) {
+    expect(freeArea(['youtube'], size)).toEqual([])
+    expect(covered({ x: 0, y: 0, w: 10, h: 10 }, ['youtube'], size)).toEqual([])
+  }
+  expect(free('tiktok', 'youtube')).toEqual(free('tiktok'))
+})

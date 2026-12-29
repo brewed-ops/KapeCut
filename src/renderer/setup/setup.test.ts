@@ -30,7 +30,8 @@ test('any listed Agent passes and is named; with none, Claude Code is the sugges
     name: 'Claude Code',
     detail: 'No Agent on PATH. Also works: Codex, OpenCode, Gemini CLI, Grok CLI, Cursor Agent',
   })
-  for (const agent of AGENTS) expect(allPass({ ...ALL, agent }), agent).toBe(true)
+  for (const agent of [...AGENTS, null]) expect(allPass({ ...ALL, agent }), String(agent)).toBe(true) // none never blocks: KapeCut connects one later (#113)
+  expect(row({ agent: null }, 'agent').optional).toBe(true)
 })
 
 test('the ffmpeg row says which: missing, too old (naming its version) or nameless', () => {
@@ -48,10 +49,11 @@ test('the skill row is optional: Install when missing, Update when the copy diff
 
 test("main's gate and the rows agree on every single failure", () => {
   const pass = (c: Checks) => passes(setupRows(c, 'win'))
-  const fails: Partial<Checks>[] = [{ ffmpeg: false }, { ffprobe: false }, { agent: null }, { browser: false }]
+  const fails: Partial<Checks>[] = [{ ffmpeg: false }, { ffprobe: false }, { browser: false }]
   expect([allPass(ALL), pass(ALL)]).toEqual([true, true])
   for (const f of fails) expect([allPass({ ...ALL, ...f }), pass({ ...ALL, ...f })], JSON.stringify(f)).toEqual([false, false])
   for (const skill of ['missing', 'outdated'] as const) expect([allPass({ ...ALL, skill }), pass({ ...ALL, skill })], skill).toEqual([true, true])
+  expect([allPass({ ...ALL, agent: null }), pass({ ...ALL, agent: null })]).toEqual([true, true])
 })
 
 test('the setup prompt names each missing tool with its command for this OS, and asks for a Re-check after', () => {

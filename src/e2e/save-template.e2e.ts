@@ -4,7 +4,7 @@ import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, 
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { launch } from './launch'
-import { item, open, pick } from './menu'
+import { fromScratch, item, open, pick } from './menu'
 
 // Save as Template (#85, ADR 0011): a film's look as the user's own Template, in app data, on the wall and in the tab.
 const temp = (name: string) => mkdtempSync(join(tmpdir(), `kapecut-${name}-`))
@@ -124,6 +124,7 @@ test('a film\'s look is saved, stands on the wall, and its examples draw in anot
   const next = await launch({ project: second, userData: user, waitForExport: false, onLaunch: (app) => trashInto(app, bin) })
   try {
     const { page } = next
+    await fromScratch(page)
     const mine = page.locator('#pick').getByRole('option', { name: 'Bakery look' })
     await expect(mine).toBeVisible({ timeout: 15_000 })
     await expect(page.locator('#pick [role="option"] .name')).toHaveText(['Bakery look', 'Stand-in'])

@@ -72,11 +72,11 @@ The output size chosen at Export time (720p, 1080p, 1440p, 4K). Scales the Desig
 _Avoid_: preset, quality
 
 **Platform**:
-An app the video will be posted on: TikTok, Instagram Reels, Facebook Reels or YouTube Shorts. A Project names one, several or none, in `platforms`.
+An app the video will be posted on: TikTok, Instagram Reels, Facebook Reels or YouTube Shorts for a tall film, YouTube for a wide one. A Project names one, several or none, in `platforms`.
 _Avoid_: channel, destination, network
 
 **Safe zone**:
-The part of a 9:16 Frame that all the Project's Platforms leave free of their own buttons and captions. The Stage shades the rest, never the Export. A guide: the Platforms publish the numbers for ads only (ADR 0012).
+The part of a 9:16 Frame that all the Project's Platforms leave free of their own buttons and captions. YouTube, and any other shape, has none: no numbers are published. The Stage shades the rest, never the Export. A guide: the Platforms publish the numbers for ads only (ADR 0012).
 _Avoid_: safe area, margins, title safe
 
 **Voice**:
@@ -179,7 +179,7 @@ The panel at the top of the left column, with the Project folder's path and a ti
 _Avoid_: Files, media, bin, assets
 
 **Set-up state**:
-A Project folder opened before it has a project.json: the Library works, the Scenes grid and Timeline wait for the Agent, Export is off. The Style screen comes first.
+A Project folder opened before it has a Scene: no project.json yet, or one with the size and Platforms and an empty `scenes`. The Library works, the Scenes grid and Timeline wait for the Agent, Export is off. The New Project screen comes first.
 _Avoid_: empty project, new project
 
 **Agent**:
@@ -226,12 +226,16 @@ _Avoid_: inspiration, source video, moodboard
 The tab beside the Library with the same wall of Templates, the Project's Style marked with a check. Using another one changes the Style: the old one goes to the OS trash, after a question when its files were edited. The Scenes stay as they are until the Agent gets the Restyle prompt.
 _Avoid_: style picker, theme switcher
 
+**New Project screen**:
+"Where will you post it?": the Platforms, the size and the way to start, in the editor's place, beside a small film in the picked shape. Shows in a folder with no project.json and no Style, and from **Change** in Set-up state. Following a video, starting from scratch or using your own agent writes the choice into project.json; a Project with Scenes never shows it.
+_Avoid_: wizard, onboarding, start screen
+
 **Style screen**:
-"Pick how it moves": the wall of Templates in the editor's place, where the picked one and the one under the pointer play. Shows by itself in Set-up state while the Project has no Style, and from File > New from template.
+"Pick how it moves": the wall of Templates in the editor's place, where the picked one and the one under the pointer play. Shows after "From scratch" on the New Project screen, and from File > New from template.
 _Avoid_: gallery, store, template picker
 
 **Setup window**:
-What KapeCut shows instead of the editor, on any launch where ffmpeg 4.4+, an Agent or Chrome/Edge is missing. Nothing opens until Re-check finds them all. About this computer, never a Project: not the Set-up state.
+What KapeCut shows instead of the editor, on any launch where ffmpeg 4.4+ or Chrome/Edge is missing. Nothing opens until Re-check finds them. A missing Agent is only named there and holds nothing back. About this computer, never a Project: not the Set-up state.
 _Avoid_: onboarding, installer, wizard
 
 **Connect prompt**:

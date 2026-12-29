@@ -12,6 +12,7 @@ import type { UndoNames } from '../main/undo-list'
 import type { UpdateStatus } from '../main/update-status'
 import type { Activity } from './crew/activity'
 import type { Range } from './notes/notes'
+import type { Choice } from './new-project/choice'
 import type { Reference } from './style/reference'
 import type { ListedTemplate, Style } from './style/template'
 import type { TimeShift } from './timeline/strip-edits'
@@ -31,6 +32,10 @@ export type Bridge = {
      *  of a Project this is (a reload keeps it). */
     state(): Promise<{ current: string | null; recent: string[]; session: string; skill: string; opened: number }>
     choose(): Promise<string | undefined>
+    /** Makes an empty folder for a new video and opens it (#113). Resolves as choose does; throws when it cannot be made. */
+    create(): Promise<string | undefined>
+    /** Writes the size and the Platforms into the open Project's project.json. Throws when it has a film. */
+    start(choice: Choice): Promise<void>
     /** A drop on the window: one folder opens as a Project, files are copied into the open one. Resolves to a message. */
     drop(files: File[], mayOpen: boolean): Promise<string | undefined>
     openRecent(dir: string): Promise<string | undefined>

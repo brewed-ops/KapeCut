@@ -174,6 +174,7 @@ const setUp = await electron.launch({ args: ['.', `--user-data-dir=${userData}`]
 try {
   const page = await setUp.firstWindow()
   await page.setViewportSize({ width: 1440, height: 900 })
+  await page.locator("#new [data-way='scratch']").click({ timeout: 30_000 }) // past the first screen of a new Project
   await page.locator('#pick-blank').click({ timeout: 30_000 }) // past the style screen
   await page.locator('.set-up').waitFor({ timeout: 30_000 })
   await page.waitForTimeout(1000) // fonts settle

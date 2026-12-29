@@ -32,9 +32,9 @@ const PAGE = `
   </div>`
 
 /**
- * The style screen (#80): a wall of the Templates on this computer, over the editor of a Project with no Scenes yet. It
- * opens by itself while the Project has no Style. Using one has main copy it into the Project. closed: called whenever the
- * screen leaves, with the Style the Project has then. Returns what File > New from template does here: open the wall.
+ * The style screen (#80): a wall of the Templates on this computer, over the editor of a Project with no Scenes yet.
+ * Using one has main copy it into the Project. closed: called whenever the screen leaves, with the Style the Project has
+ * then. open: what File > New from template does here. begin: the same, but only while the Project has no Style.
  */
 export function wireStyleScreen(closed: (style: Style | null) => void) {
   const screen = $('pick')
@@ -104,7 +104,9 @@ export function wireStyleScreen(closed: (style: Style | null) => void) {
     void close()
   })
 
-  show(true) // the editor never flashes up before the wall
-  void kapecut.templates.style().catch(() => null).then((style) => (style ? close() : open()))
-  return open
+  const begin = async () => {
+    show(true) // the editor never flashes up before the wall
+    await ((await kapecut.templates.style().catch(() => null)) ? close() : open())
+  }
+  return { open, begin }
 }
