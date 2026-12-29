@@ -480,7 +480,8 @@ async function openProject(dir: string, opened: Project & { name: string }, path
     tl.thumbs(all)
     scenes.thumbs(all)
   }
-  // Has the pictures taken that a Scene's Strips have not got yet. Nothing waits for them: until they are there the last one shows.
+  const FIRST_LATE = 2000 // ms
+  // Has the pictures taken that a Scene's Strips have not got yet. Once the film is open nothing waits for them: until they are there the last one shows.
   const takeThumbs = async (slot: Slot, t: number) => {
     if (slot.error || slot.total === undefined) return
     const had = slot.thumbs
@@ -506,7 +507,7 @@ async function openProject(dir: string, opened: Project & { name: string }, path
         const now = slotAt(t)
         if (now.slot === slot) await draw(slot, now.sceneTime) // one that is not on screen is drawn again before it shows
       } catch {} // the next draw says so, on the Stage
-      void Promise.all(taken).then(put)
+      await Promise.race([Promise.all(taken).then(put), new Promise((r) => setTimeout(r, FIRST_LATE))]) // a film opens with its pictures, unless they take long
     }
     if (!begun) return here(t)
     void smallApart(slot, missing, wanted).then((apart) => {

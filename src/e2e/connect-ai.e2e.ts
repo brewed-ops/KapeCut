@@ -145,7 +145,7 @@ test('a run that ended for the account goes to the sign-in or the other choice; 
       await dialog.getByRole('button', { name: 'Not now' }).click()
       await wentOn(page, null)
       await expect(dialog).toBeHidden()
-      expect(calls(pc.home)).toMatch(/^codex login$/m)
+      await expect.poll(() => calls(pc.home)).toMatch(/^codex login$/m)
     } finally {
       await app.close()
     }
