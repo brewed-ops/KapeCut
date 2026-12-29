@@ -31,7 +31,7 @@
 // setup-window-mac.png (a Mac with nothing installed: Homebrew first, Run on each row).
 // menu-{file,edit,scene,sound,crew}.png, menu-file-{light,coffee,glass}.png, menu-small.png (the minimum window) and
 // menu-empty.png (no Project: greyed): the window menus (#67), File and Sound with a list open.
-// guide.png and guide-min.png (a first launch: the Guide opens by itself; again at the minimum window), empty-editor.png
+// guide.png, guide-min.png and guide-keys.png (a first launch: the Guide opens by itself; at the minimum window; its keys), empty-editor.png
 // (the Guide closed: the empty editor's model warning line), guide-{light,coffee,glass}.png (the Guide from the Crew menu).
 // markers.png, volume.png (a sound picked: its volume line and points), joins.png (a dip picked, its window), stage-edit.png (a Part
 // picked, its times changed by hand) and range.png (In and Out set, Loop on): editing on the Timeline and the Stage (#109).
@@ -222,6 +222,8 @@ try {
   await page.waitForTimeout(300)
   await shoot(page, 'guide-min')
   await page.setViewportSize({ width: 1440, height: 900 })
+  await page.getByRole('tab', { name: 'Keys' }).click()
+  await shoot(page, 'guide-keys')
   await page.locator('#guide-close').click()
   await page.locator('#guide-panel').waitFor({ state: 'hidden' })
   await shoot(page, 'empty-editor')

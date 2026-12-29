@@ -157,6 +157,8 @@ test('it catches on the middle, the edges and the safe zone, with a line that sa
     await expect.poll(() => edits(dir)).toEqual({ dot: { x: 0, y: 800 } })
   })
   await withFilm(async (page, dir) => {
+    await page.keyboard.press('s') // off until the user turns it on
+    await expect(page.locator('#zone')).toBeVisible()
     await drag(page, [900, 150], [905, 1204], 1080) // its foot by TikTok's 1260, clear of the wider right side it cannot reach
     await expect(guides(page).filter({ hasText: 'Safe zone' })).toHaveCount(1)
     await page.mouse.up()

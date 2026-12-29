@@ -11,7 +11,9 @@ it('says in plain words the last thing the AI really did', () => {
   expect(did()).toBe('')
   expect(did({ kind: 'does', what: 'reads', file: '.kapecut/brief.json' })).toBe('Read what you wrote')
   expect(did({ kind: 'does', what: 'reads', file: 'style/style.md' })).toBe('Learned the look you picked')
-  expect(did({ kind: 'does', what: 'reads', file: '.kapecut/footage.json' })).toBe('Looked at your clips')
+  expect(did({ kind: 'does', what: 'reads', file: '.kapecut/footage.json' })).toBe('Looked at your files')
+  expect(did({ kind: 'does', what: 'reads', file: '.kapecut/small/logo.png.jpg' })).toBe('Looked at your files')
+  expect(did({ kind: 'does', what: 'reads', file: '.kapecut/film/clip-1.jpg' })).toBe('Looked at your clips')
   expect(did(writes('the-first-cup.html'))).toBe('Drew “the first cup”')
 })
 

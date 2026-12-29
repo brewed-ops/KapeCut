@@ -38,7 +38,7 @@ const words = (page: Page) => page.getByRole('textbox', { name: 'What is your vi
 const start = (page: Page) => page.getByRole('button', { name: 'Start', exact: true })
 const tap = (page: Page, name: string) => page.getByRole('group', { name: 'Not sure what to write? Tap one.' }).getByRole('button', { name })
 const look = (page: Page) => page.getByRole('group', { name: 'Look' })
-const footage = (page: Page) => page.getByRole('group', { name: 'Your footage', exact: true })
+const footage = (page: Page) => page.getByRole('group', { name: 'Your files', exact: true })
 const status = (page: Page) => page.locator('#run-text')
 const brief = (dir: string) => JSON.parse(readFileSync(join(dir, '.kapecut', 'brief.json'), 'utf8'))
 const got = (dir: string) => (existsSync(join(dir, 'got.json')) ? JSON.parse(readFileSync(join(dir, 'got.json'), 'utf8')) : null)
@@ -68,7 +68,7 @@ test('taps and typing by keyboard: words are only ever added, one Undo takes a t
       // Tab goes as the eye does, to the end and Start.
       for (let i = 0; i < 6; i++) await page.keyboard.press('Tab')
       await expect(tap(page, 'Funny')).toBeFocused()
-      for (const next of [look(page).getByRole('button'), footage(page).getByRole('button', { name: 'Your footage' }), page.getByRole('button', { name: 'Back' }), page.getByRole('button', { name: /^Your AI: / }), start(page)]) {
+      for (const next of [look(page).getByRole('button'), footage(page).getByRole('button', { name: 'Add your files' }), page.getByRole('button', { name: 'Back' }), page.getByRole('button', { name: /^Your AI: / }), start(page)]) {
         await page.keyboard.press('Tab')
         await expect(next).toBeFocused()
       }
@@ -119,10 +119,10 @@ test('a look is picked on the wall and taken out again; the footage is optional 
       Object.assign(globalThis, { letGo: () => ((page.send = send), held.forEach((a) => send(...(a as [string])))) })
     }, clip)
     await expect(footage(page)).toContainText('Only if you have some.')
-    await footage(page).getByRole('button', { name: 'Your footage' }).click()
-    await expect(page.locator('#follow-why')).toHaveText('Your clips are still coming in. You can press Start.')
+    await footage(page).getByRole('button', { name: 'Add your files' }).click()
+    await expect(page.locator('#follow-why')).toHaveText('Your files are still coming in. You can press Start.')
     await start(page).click()
-    await expect(page.locator('#follow-why')).toHaveText('Your film starts when your clips are in.')
+    await expect(page.locator('#follow-why')).toHaveText('Your film starts when your files are in.')
     expect(got(dir)).toBeNull()
     await app.evaluate(() => (globalThis as unknown as { letGo: () => void }).letGo())
     await expect(page.locator('#follow')).toBeHidden({ timeout: 15_000 })

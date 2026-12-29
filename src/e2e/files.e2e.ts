@@ -111,13 +111,17 @@ test('Files lists the Project with kinds and follows the folder; a file dropped 
     writeFileSync(join(src, 'Geist.woff2'), 'font')
     writeFileSync(join(src, 'data.json'), '{}')
 
-    // On the Scenes panel, then the viewer: copied, a clash gets a suffix, never a "not a folder" refusal.
+    // On the Scenes panel, then the viewer: copied, the same one again is said to be there, another of that name gets a suffix, never a "not a folder" refusal.
     await dropFiles(page, '#scene-list', [join(src, 'beep.wav')])
-    await expect(names(page)).toHaveText(['beep.wav', 'img/logo.png', 'sub/old.wav', 'tone.wav'])
-    expect(readFileSync(join(dir, 'beep.wav'))).toEqual(wav(1))
+    await expect(names(page)).toHaveText(['footage/beep.wav', 'img/logo.png', 'sub/old.wav', 'tone.wav'], { timeout: 15_000 })
+    expect(readFileSync(join(dir, 'footage/beep.wav'))).toEqual(wav(1))
     await dropFiles(page, '#stage', [join(src, 'beep.wav')])
-    await expect(names(page)).toHaveText(['beep-2.wav', 'beep.wav', 'img/logo.png', 'sub/old.wav', 'tone.wav'])
-    await expect(page.locator('#files-status')).toHaveText('Added beep-2.wav')
+    await expect(page.locator('#files-status')).toHaveText('beep.wav is in the Project already')
+    mkdirSync(join(src, 'other'))
+    writeFileSync(join(src, 'other', 'beep.wav'), wav(2))
+    await dropFiles(page, '#stage', [join(src, 'other', 'beep.wav')])
+    await expect(names(page)).toHaveText(['footage/beep-2.wav', 'footage/beep.wav', 'img/logo.png', 'sub/old.wav', 'tone.wav'])
+    await expect(page.locator('#files-status')).toHaveText('Added beep.wav')
     await expect(page.locator('#export-status')).toBeEmpty()
     expect(await sceneKept(page)).toBe(true) // a sound file is not used by any Scene, so it reloads none
 

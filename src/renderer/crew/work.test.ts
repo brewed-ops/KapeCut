@@ -16,6 +16,7 @@ test('it says what the AI really did', () => {
   const says = (e: AgentEvent) => hear({ kind: 'started' }, e)?.says
   expect(says(does('reads', '.kapecut/brief.json'))).toBe('reading your notes')
   expect(says(does('reads', 'footage/pour.mp4'))).toBe('looking at your clips')
+  expect(says(does('reads', '.kapecut/small/logo.png.jpg'))).toBe('looking at your files')
   expect(says(does('writes', 'scenes/first-pour.html'))).toBe('drawing “first pour”')
   expect(says(does('writes', 'project.json'))).toBe('changing the film')
   expect(says(does('runs', null))).toBe('running a command')

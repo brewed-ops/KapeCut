@@ -246,7 +246,7 @@ header #export-status.done { flex-shrink: 1; overflow: hidden; text-overflow: el
 @starting-style { :is(#settings-panel, #guide-panel)[open]::backdrop { opacity: 0; } }
 /* Guide (#27): a window over the editor, in the Settings panel's motion; the steps are numbered rows, each naming its
    button as a chip drawn like the control. */
-#guide-panel { border-radius: var(--radius-float); width: min(560px, calc(100vw - 96px)); max-height: calc(100dvh - 96px); max-width: none; margin: auto; padding: 0; color: var(--text); box-shadow: var(--shadow); }
+#guide-panel { border-radius: var(--radius-float); width: min(1040px, calc(100vw - 48px)); height: min(850px, calc(100dvh - 48px)); max-height: none; max-width: none; margin: auto; padding: 0; color: var(--text); box-shadow: var(--shadow); }
 #guide-panel:not([open]) { display: none; } /* .window's display: flex would outrank the closed dialog's none; the exit still fades first (allow-discrete) */
 #guide-panel:focus { outline: none; } /* it takes focus only to keep keys from the editor; Close shows its own */
 #guide-panel::backdrop { background: var(--scrim); }
@@ -255,8 +255,8 @@ header #export-status.done { flex-shrink: 1; overflow: hidden; text-overflow: el
 #guide-close:hover { background: var(--panel-2); color: var(--text); }
 #guide-close:focus-visible { outline: 1.5px solid var(--accent); outline-offset: -1.5px; }
 #guide-panel .body { overflow: auto; } /* the steps scroll in a short window; the rest as the Setup window's body and headline */
-#guide-panel ol { list-style: none; margin: 0; padding: 0; border-top: 1.5px solid var(--frame); }
-#guide-panel li { display: grid; grid-template-columns: 36px minmax(0, 1fr); align-items: baseline; padding: 12px 0; border-bottom: 1.5px solid var(--frame); }
+#guide-panel ol { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0 28px; }
+#guide-panel li { display: grid; align-content: start; gap: 6px; padding: 14px 0; border-top: 1.5px solid var(--frame); }
 #guide-panel li .eyebrow { color: var(--accent); }
 #guide-panel li p { margin: 0; color: var(--muted); font-size: 13px; line-height: var(--lead-body); }
 #guide-panel li p > b { color: var(--text); font-weight: 600; }
@@ -407,7 +407,7 @@ body > :is(#setup, main) { grid-area: 2 / 1; }
 body:has(> #setup:not([hidden])) > :is(main, section) { visibility: hidden; } /* a section: a screen of a new Project or the wall. An old skill leaves Setup up with a Project open */
 #setup { min-height: 0; overflow: auto; display: grid; place-items: center; padding: 8px 28px 20px; }
 #setup .window { width: min(640px, 100%); }
-:is(#setup, #guide-panel) .body { display: grid; gap: 14px; padding: 24px 28px; }
+#setup .body { display: grid; gap: 14px; padding: 24px 28px; }
 :is(#setup, #guide-panel) h2 { margin: 0; font: 24px/var(--lead-display) var(--display); letter-spacing: var(--track-display); }
 :is(#setup, #guide-panel) h2 b { color: var(--accent); font-weight: inherit; }
 #setup .body > p { margin: 0; color: var(--muted); font-size: 13px; line-height: var(--lead-dense); }

@@ -1,11 +1,12 @@
 // Screenshots of the second screen of a new Project (#115). Usage: npm run build && node scripts/shot-follow.mjs [outDir]   (default: test-results/follow)
 // Writes, each in dark and light, at 1280 x 900 and at 1000 x 600 (-min): empty, focus (by keyboard), aim (a file held over a box), copying and making (a video on its way in), refused, one (a
-// video in each box), full (three clips, notes), more (a clip on its way in over the others); what the button leads to is in shot-study.mjs. The videos are drawn here.
+// video in each box), full (three clips, one of each other kind of file, notes), more (a clip on its way in over the others); what the button leads to is in shot-study.mjs. The videos are drawn here.
 import { _electron as electron } from '@playwright/test'
 import { execFileSync } from 'node:child_process'
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
+import { ownFiles } from './own-files.mjs'
 import readyEnv from './ready-env.mjs'
 
 delete process.env.ELECTRON_RUN_AS_NODE // VS Code's terminal sets it to 1, and Electron then starts as plain Node
@@ -40,7 +41,7 @@ try {
   }
   const box = (id) => page.locator(`[data-box="${id}"]`)
   const add = async (id, button, files) => {
-    await app.evaluate(({ dialog }, filePaths) => void (dialog.showOpenDialog = async () => ({ canceled: false, filePaths })), files.map((f) => join(src, f)))
+    await app.evaluate(({ dialog }, filePaths) => void (dialog.showOpenDialog = async () => ({ canceled: false, filePaths })), files.map((f) => resolve(src, f)))
     await box(id).locator(button).click()
     await page.waitForFunction((id) => document.querySelector(`[data-box="${id}"]:not(.busy)`), id, { timeout: 60_000 })
   }
@@ -62,14 +63,12 @@ try {
   await add('follow', '.drop', ['nice-video.mp4'])
   await add('footage', '.drop', ['morning-coffee.mp4'])
   await all('one')
-  await add('footage', '.more', ['at-the-counter.mp4', 'opening-day.mp4'])
+  await add('footage', '.act', ['at-the-counter.mp4', 'opening-day.mp4', ...ownFiles(src)])
   await page.locator('#brief-notes').fill('My shop is Kape Corner. Use brown and cream. We open at 7.')
   await all('full')
   await progress({ name: 'at-the-counter.mov', at: 2, of: 5, done: 0.62, making: true })
   await all('more')
   await progress(null)
-  await page.locator('.clips button').nth(1).click()
-  await shoot('wide-clip')
 } finally {
   await app.close()
   dropEnv()

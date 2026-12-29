@@ -76,7 +76,7 @@ An app the video will be posted on: TikTok, Instagram Reels, Facebook Reels or Y
 _Avoid_: channel, destination, network
 
 **Safe zone**:
-The part of a 9:16 Frame that all the Project's Platforms leave free of their own buttons and captions. YouTube, and any other shape, has none: no numbers are published. The Stage shades the rest, never the Export. A guide: the Platforms publish the numbers for ads only (ADR 0012).
+The part of a 9:16 Frame that all the Project's Platforms leave free of their own buttons and captions. YouTube, and any other shape, has none: no numbers are published. The Stage shades the rest while the user has **Safe zone** turned on, which is off at first and kept on this computer; never the Export. A guide: the Platforms publish the numbers for ads only (ADR 0012).
 _Avoid_: safe area, margins, title safe
 
 **Narration**:
@@ -163,6 +163,10 @@ _Avoid_: track, clip
 A video of the user's own, copied into the Project's `footage` folder (ADR 0017), or made ready there when this computer cannot play its kind. A Scene draws it as a **Video file**; its sound is its **Voice**.
 _Avoid_: asset, media, upload
 
+**Your files**:
+What the user gives a film to be used in it: Clips, and pictures, a logo, sounds and fonts, added in a new Project or in the Library. Copied into `footage` and listed in `.kapecut/footage.json` (ADR 0017), each picture and font with a small picture of it for the Agent. A picture is used as it is; a sound becomes an **Audio file** once the film plays it.
+_Avoid_: assets, media, uploads
+
 **Voice**:
 The sound of a **Clip** as an **Audio file** that names its Scene. It has its start in Scene time and is heard wherever a **Strip** shows that Scene, so it is always with its picture: it moves, is cut and goes away with the Scene, and is silent on a **Hold**.
 _Avoid_: linked audio, original sound
@@ -187,7 +191,7 @@ A video in the Project folder that a Scene draws, one exact picture per Frame, t
 _Avoid_: clip, footage, media
 
 **Library**:
-The panel at the top of the left column, with the Project folder's path and a tile for every file in the Project folder except project.json, the Notes and the Scene pages; the Style is one tile. Images and videos show their picture, audio its wave, the rest an icon and their name. A file dropped anywhere on the window is copied into the Project and shows here; an audio file drags onto the Timeline to become an Audio file of the Project. Other kinds sit here for Scenes to use by their path.
+The panel at the top of the left column, with the Project folder's path and a tile for every file in the Project folder except project.json, the Notes and the Scene pages; the Style is one tile. Images and videos show their picture, audio its wave, the rest an icon and their name. A file dropped anywhere on the window, or picked with +, is copied into the Project and shows here, one of **Your files** in `footage`; an audio file drags onto the Timeline to become an Audio file of the Project. Other kinds sit here for Scenes to use by their path.
 _Avoid_: Files, media, bin, assets
 
 **Set-up state**:
@@ -259,11 +263,11 @@ What the user told a new Project before any Agent came: how they start, notes fo
 _Avoid_: settings, prompt; its notes are not **Notes**, which are pinned on Frames
 
 **Video to follow**:
-A video whose timing, look and motion the film takes, copied to a hidden folder of the Project and never part of the film. At most one. In the interface it stands beside "Your footage", the user's own **Clips**.
+A video whose timing, look and motion the film takes, copied to a hidden folder of the Project and never part of the film. At most one. In the interface it stands beside **Your files**.
 _Avoid_: reference (that is stills for a **Style**), inspiration, source
 
 **Follow screen**:
-"Drop in two videos.": the second screen of a new Project, after "Follow a video": a box for the Video to follow, one for the Clips, and the notes. All of it is kept as it is filled in; the Project opens there until the user goes on.
+"Drop in a video and your files.": the second screen of a new Project, after "Follow a video": a box for the Video to follow, one for **Your files**, and the notes. All of it is kept as it is filled in; the Project opens there until the user goes on.
 _Avoid_: wizard, import dialog
 
 **Film plan**:
@@ -288,7 +292,7 @@ _Avoid_: scene (that is a page of the film), segment, beat
 _Avoid_: analysis, progress dialog
 
 **From scratch screen**:
-"What is your video about?": the second screen of a new Project, after "From scratch": the user's own words, taps that add a beginning, a look or none, the Clips, and **Start**. The Project opens there until it has a Scene.
+"What is your video about?": the second screen of a new Project, after "From scratch": the user's own words, taps that add a beginning, a look or none, **Your files**, and **Start**. The Project opens there until it has a Scene.
 _Avoid_: prompt screen, wizard
 
 **Start**:
@@ -358,7 +362,7 @@ The app's palette: Dark (the default), Light (cool grey-white), Coffee (cream an
 A newer published GitHub Release of KapeCut, found by the check at launch or Check for updates in Settings > Updates. Windows and Linux download and install it there in two clicks; the Mac opens its Release page (ADR 0006).
 
 **Guide**:
-The short step panel Crew > Guide opens: the whole way from New project to Export, for both ways in, each step naming its real button. Under the steps is the list of every key, which Crew > Keys goes to. Opens by itself on the first launch only.
+The wide panel Crew > Guide opens, with two tabs. Steps: the whole way from New project to Export, for both ways in, each step naming its real button. Keys: the list of every key, which Crew > Keys opens. Opens by itself on the first launch only.
 _Avoid_: tutorial, tour, onboarding
 
 **Undo**:

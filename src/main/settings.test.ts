@@ -2,7 +2,7 @@ import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'n
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, expect, it } from 'vitest'
-import { BACKGROUND, blurs, CLEAR, ground, readSettings, withIdleMinutes, withLiveCursors, withSnapping, withTheme, writeSettings, type Settings } from './settings'
+import { BACKGROUND, blurs, CLEAR, ground, readSettings, withIdleMinutes, withLiveCursors, withSafeZone, withSnapping, withTheme, writeSettings, type Settings } from './settings'
 
 it("the window's ground is --bg of each palette in tokens.css", () => {
   const tokens = readFileSync(new URL('../renderer/styles/tokens.css', import.meta.url), 'utf8')
@@ -93,6 +93,17 @@ it('keeps live cursors turned off, and says nothing while they are on', () => {
   }
   expect(withLiveCursors(off, true)).toEqual(DEFAULTS)
   for (const bad of [undefined, 1, 'false']) expect(() => withLiveCursors(DEFAULTS, bad)).toThrow()
+})
+
+it('keeps the safe zone turned on, and says nothing while it is off, as it is at first', () => {
+  const file = join(mkdtempSync(join(tmpdir(), 'kapecut-settings-')), 'settings.json')
+  const on = withSafeZone(DEFAULTS, true)
+  for (const [saved, safeZone] of [[on, true], [withSafeZone(on, false), undefined], [{ ...DEFAULTS, safeZone: 'yes' }, undefined]] as const) {
+    writeFileSync(file, JSON.stringify({ version: 2, ...saved }))
+    expect(readSettings(file)).toEqual({ ...DEFAULTS, safeZone })
+  }
+  expect(withSafeZone(on, false)).toEqual(DEFAULTS)
+  for (const bad of [undefined, 1, 'true']) expect(() => withSafeZone(DEFAULTS, bad)).toThrow()
 })
 
 it('keeps snapping turned off, and says nothing while it is on', () => {

@@ -11,7 +11,7 @@ test('what came of adding clips is said in a few words, each refused one with it
     .toBe('Added 2 clips. Not added: c.mp4: it is empty; d.jpg: it is a picture, not a video')
   expect(takenSays(taken({ already: [clip('a.mp4')] }))).toBe('a.mp4 is in the Project already')
   expect(takenSays(taken({ already: ['a', 'b'].map(clip) }))).toBe('2 clips are in the Project already')
-  expect(takenSays(taken({ stopped: true }))).toBe('Stopped. No clip was added')
+  expect(takenSays(taken({ stopped: true }))).toBe('Stopped. Nothing was added')
   expect(takenSays(taken({ added: [clip('a.mp4')], stopped: true }))).toBe('Stopped. Added a.mp4')
 })
 
