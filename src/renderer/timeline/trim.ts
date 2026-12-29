@@ -18,6 +18,8 @@ export type TrimFilm = {
   follows(): boolean
   /** The Stage shows this Scene time of Strip `scene` until null, whatever the playhead is on. */
   peek(at: { scene: number; file: string; sceneTime: number } | null): void
+  /** Small pictures of a Scene at these times, '' for one it could not draw, none while it cannot be asked; then the Stage shows `at`, as peek has it. */
+  pictures(at: { scene: number; file: string; sceneTime: number }, times: readonly number[]): Promise<string[]>
   pause(): void
 }
 

@@ -30,6 +30,14 @@ _Avoid_: disabled, hidden, muted (that is sound), removed (then no Strip is left
 Moving an end of a Strip, by drag or by key, so it starts later or ends sooner. What is trimmed off stays in the Scene and can be pulled out again; the film closes up by itself.
 _Avoid_: cut (that takes what is selected away), crop
 
+**Roll**:
+Moving the cut between two Strips: one gets longer as the other gets shorter, so the film keeps its length and sounds and Markers stay. T held and a drag of an end, or Alt with comma and full stop on a picked end. A Strip that is off is passed over.
+_Avoid_: trim (that changes how long the film is), join
+
+**Slide**:
+Moving a Strip as it is between its two neighbours, which give and take, so the film keeps its length. U held and a drag, or Alt with comma and full stop on a picked Strip. The first and the last Strip of the film have only one neighbour, so they do not slide.
+_Avoid_: slip, reorder (that changes who the neighbours are)
+
 **Split**:
 Making one Strip two at the playhead, which together show what it did, Frame for Frame.
 _Avoid_: cut, blade, razor
@@ -148,7 +156,7 @@ A sound file a Project places at a start (Project time) with a volume: the whole
 _Avoid_: track, clip
 
 **Slip**:
-Playing another piece of an Audio file, as long, in the same place of the film.
+Playing another piece of an Audio file, or other moments of a Scene, as long, in the same place of the film. A Hold that is slipped holds another moment. Y held and a drag slips a Strip, with its first and last Frame shown.
 _Avoid_: slide (that moves a thing between its neighbours), offset
 
 **Volume point**:
@@ -262,7 +270,7 @@ The short step panel Crew > Guide opens: open a folder, connect your Agent, watc
 _Avoid_: tutorial, tour, onboarding
 
 **Undo**:
-Taking back the newest edit the app made to the Project's film, or a hand edit of a Part the Agent changed: a Part moved, trimmed or put back, hand edits put back, a sound moved, added, removed, trimmed, split, slipped, faded, muted, locked or its volume changed, a Scene trimmed, split, moved, removed, pasted, held, turned off or on or given another speed, a **Join** added, changed or removed, Sound follows turned on or off, the Platforms picked, a Marker added, named, moved or removed. Edit > Undo names it ("Undo Move sound"); Redo makes it again. One drag or one held key is one edit. What the Agent changed since stays as the Agent has it. The list of edits ends when a Project opens. Notes, the Style and a deleted Scene are not undone. While text is typed, Undo is for the typing.
+Taking back the newest edit the app made to the Project's film, or a hand edit of a Part the Agent changed: a Part moved, trimmed or put back, hand edits put back, a sound moved, added, removed, trimmed, split, slipped, faded, muted, locked or its volume changed, a Scene trimmed, split, rolled, slipped, slid, moved, removed, pasted, held, turned off or on or given another speed, a **Join** added, changed or removed, Sound follows turned on or off, the Platforms picked, a Marker added, named, moved or removed. Edit > Undo names it ("Undo Move sound"); Redo makes it again. One drag or one held key is one edit. What the Agent changed since stays as the Agent has it. The list of edits ends when a Project opens. Notes, the Style and a deleted Scene are not undone. While text is typed, Undo is for the typing.
 _Avoid_: history, revert
 
 **Recent Projects**:

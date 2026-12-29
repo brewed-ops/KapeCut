@@ -12,6 +12,7 @@ import { frameAt, frameCount } from '../viewer/project-time'
 import { playSound } from '../viewer/sounds'
 import { follow, rubberband, rulerTicks, unrubberband, zoomAt, zoomed } from '../viewer/timeline'
 import type { createTransport } from '../viewer/transport'
+import { wireAdjust } from './adjust-ui'
 import { wireEdgeDrag } from './edge-drag'
 import { wireJoins, type JoinFilm } from './join-ui'
 import { wireMarkers } from './markers'
@@ -27,7 +28,7 @@ import type { Catch, SnapPoint } from './snap'
 import { wireSnapping } from './snapping'
 import { wireSoundDrags } from './sound-drags'
 import type { Edge } from './strip-edits'
-import { wireStripTool } from './strip-tool'
+import { takesWhole, wireStripTool } from './strip-tool'
 import { readoutOf, wireTrim, type TrimFilm } from './trim'
 
 /** A Strip as the Timeline draws it: start, end in Project time, both its place when it is off. len: seconds it plays. problem: its Scene got shorter than it. */
@@ -114,16 +115,22 @@ export function wireTimeline(fps: number, tr: ReturnType<typeof createTransport>
   const edges = wireEdgeDrag({ fps, track, scroll, snapping, scale: k, held: holdLayout })
   const pace = wirePace({ fps, select, strips, scroll, pause: () => tr.pause() })
   const trim = wireTrim({ fps, strips, drag: edges, select, film: trims, scale: k, layout: () => (layoutPending = true), setSpeed: pace.setSpeed })
+  const adjusts = wireAdjust({ fps, strips, drag: edges, select, film: trims, scale: k, layout: () => (layoutPending = true) })
   const tool = wireStripTool({
     track,
     strips,
     busy: () => lanesHeld > 0,
-    hint(_tool, end) {
-      const s = list[[...strips.children].indexOf(end.parentElement!)]
-      if (s) edges.show((end.classList.contains('start') ? s.start : s.end) * k(), s.hold !== undefined ? 'A hold has no speed: drag for its length' : `Drag to change speed, ${speedText(s.speed)} now`)
+    hint(tool, end) {
+      const i = [...strips.children].findIndex((el) => el.contains(end))
+      const s = list[i]
+      if (!s || !select.is('strip', i, s.file)) return
+      if (takesWhole(tool)) edges.show(((s.start + s.end) / 2) * k(), adjusts.hint(tool, i, 'end'))
+      else if (tool === 'roll') edges.show((end.classList.contains('start') ? s.start : s.end) * k(), adjusts.hint(tool, i, edgeOf(end)))
+      else edges.show((end.classList.contains('start') ? s.start : s.end) * k(), s.hold !== undefined ? 'A hold has no speed: drag for its length' : `Drag to change speed, ${speedText(s.speed)} now`)
     },
-    idle: () => markEnd(),
+    idle: () => (adjusts.idle(), markEnd()),
   })
+  const edgeOf = (el: Element): Edge => (el.classList.contains('start') ? 'start' : 'end')
   const joins = wireJoins({ fps, strips, track, drag: edges, select, film: { scenes: trims.scenes, cuts: trims.cuts, time: () => tr.time }, scale: k, layout: () => (layoutPending = true), adding: () => !!notes?.picksSpan() })
   const soundDrags = wireSoundDrags({ fps, scale: k, end: () => drawnLength, snapping, select, hold: holdLayout, free: () => !lanesHeld, saved: () => (layoutPending = false) })
   const markers = wireMarkers({
@@ -289,6 +296,7 @@ export function wireTimeline(fps: number, tr: ReturnType<typeof createTransport>
         el.tabIndex = i === stop ? 0 : -1
         el.addEventListener('keydown', (e) => stripKey(e, i, s.file))
         label(el, s.file, s.error)
+        const name = el.querySelector('span')!
         const changed = s.hold !== undefined ? ['Hold', 'holds one moment'] : (s.speed ?? 1) !== 1 ? [speedText(s.speed), `at ${speedText(s.speed)} speed`] : undefined
         el.title = [s.file, `${s.len.toFixed(2)}s`, changed?.[1], s.off && 'turned off'].filter(Boolean).join(', ') + (s.problem ? `\n${s.problem}` : '')
         if (s.off) {
@@ -300,12 +308,13 @@ export function wireTimeline(fps: number, tr: ReturnType<typeof createTransport>
           el.setAttribute('aria-label', el.title)
           return el
         }
+        name.title = `${el.title}\nHold Y and drag to slip it, U to slide it`
         const add = (className: string, textContent: string) => el.append(Object.assign(document.createElement('span'), { className, textContent }))
         if (s.problem) add('badge', 'Too short')
         if (s.hold !== undefined) add('mark', 'Hold')
         else el.append(speedChip(i, s))
         add('len', `${s.len.toFixed(2)}s`)
-        for (const edge of ['start', 'end']) el.append(Object.assign(document.createElement('span'), { className: `edge ${edge}`, title: `Drag to trim the ${edge} of ${s.file}${s.hold === undefined ? '. Hold F and drag to change its speed' : ''}` }))
+        for (const edge of ['start', 'end']) el.append(Object.assign(document.createElement('span'), { className: `edge ${edge}`, title: `Drag to trim the ${edge} of ${s.file}${s.hold === undefined ? '. Hold F and drag to change its speed' : ''}. Hold T and drag to roll the cut` }))
         return el
       }),
     )
@@ -649,7 +658,10 @@ export function wireTimeline(fps: number, tr: ReturnType<typeof createTransport>
     if (!notes?.picksSpan() && !on.closest('#ruler, #marker-lane, #note-lane')) {
       const adds = select.adds(e)
       const end = !adds && strip && on.closest('.edge')
-      if (end && trim(e, strip.i, (end.classList.contains('start') ? 'start' : 'end') as Edge, list[strip.i], (e) => (seekAt(e.clientX), select.is('strip', strip.i, strip.file) && select.click('strip', strip.i, NO_KEYS)), list[strip.i].hold === undefined ? tool.now() : 'trim')) return
+      const held = tool.now()
+      const click = (e: PointerEvent) => (seekAt(e.clientX), strip && select.is('strip', strip.i, strip.file) && select.click('strip', strip.i, NO_KEYS))
+      if (!adds && strip && (takesWhole(held) || (held === 'roll' && end))) return adjusts.start(held, e, strip.i, end ? edgeOf(end) : 'end', click)
+      if (end && trim(e, strip.i, edgeOf(end), list[strip.i], click, list[strip.i].hold === undefined ? held : 'trim')) return
       if (adds) return around.start(e, true, () => (strip ? select.click('strip', strip.i, e) : part?.id && select.click('part', hand.at(part), e)))
       if (part?.id) return partDrag.start(e, part, parts.endAt(on))
       // Free room in a Lane: a click goes there and lets go of what was picked.
