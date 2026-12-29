@@ -39,10 +39,15 @@ async function speaksIn(file: string, seconds: number, stop: AbortSignal) {
   return loud
 }
 
+/** Takes KapeCut's own files of these names out of the film's hidden folder. */
+async function dropFrom(project: string, own: RegExp) {
+  for (const f of await readdir(filmPath(project, '')).catch(() => [])) if (own.test(f)) await rm(filmPath(project, f), { force: true, maxRetries: 5 })
+}
+
 /** One picture of each of the user's clips, Frames of it in order of time, when somebody speaks in it and, once KapeCut heard it, what. An AI cannot watch or hear one. Those past MOST_SEEN are named only: each picture is time before the AI starts and one more it has to read. */
 export async function prepareClips(project: string, stop: AbortSignal) {
   const found = await readFootage(project)
-  if (!found.length) return
+  if (!found.length) return dropFrom(project, /^clip(s\.json|-\d+\.jpg)$/) // the user took them all out: no AI looks for them
   const clips = []
   const words = await wordsIn(project)
   const saysOf = (voice: string | null) => (voice && Object.hasOwn(words, voice) ? { says: linesOfWords(words[voice], { w: 1080, h: 1920 }).map((l) => ({ from: l[0][1], to: l.at(-1)![2], text: l.map(([w]) => w).join(' ') })) } : {})
@@ -77,8 +82,8 @@ export async function prepareClips(project: string, stop: AbortSignal) {
 export async function dropOldPlan(project: string, film?: object) {
   if (!(await noScenes(project))) return
   if (film && JSON.stringify(await readJson(filmPath(project, 'follow.json'))) === JSON.stringify(film)) return
-  const old = (await readdir(filmPath(project, '')).catch(() => [])).filter((f) => /^follow(-\d+)?\.json$/.test(f))
-  for (const file of [...old.map((f) => filmPath(project, f)), join(project, PLAN)]) await rm(file, { force: true, maxRetries: 5 })
+  await dropFrom(project, /^follow(-\d+)?\.json$/)
+  await rm(join(project, PLAN), { force: true, maxRetries: 5 })
 }
 
 /** The plan of a film that follows a video, null for any other. */
