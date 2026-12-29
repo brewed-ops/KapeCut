@@ -12,6 +12,11 @@ export type Clip = {
   height: number
 }
 
+/** How many clips the AI gets pictures of (film/prepare.ts). It knows of the others. */
+export const MOST_SEEN = 12
+/** What the user has to know of that before Start, '' when it sees them all. */
+export const unseenSays = (clips: number) => (clips > MOST_SEEN ? `Your AI sees pictures of your first ${MOST_SEEN} clips. Of the ${clips === MOST_SEEN + 1 ? 'last one' : `other ${clips - MOST_SEEN}`} it only knows the name, the length and what is said.` : '')
+
 /** Where a video of the user's goes: among their own clips, or as the one the film follows (#115). */
 export type Into = 'footage' | 'follow'
 /** What the open dialog picked. Main keeps the paths; id: for take. */

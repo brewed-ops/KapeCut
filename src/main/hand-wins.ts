@@ -158,7 +158,10 @@ export function createHandWins(o: { there(file: string): boolean; fits(key: List
     const side = (s: 'base' | 'mine') => Object.fromEntries(Object.entries(all).map(([k, v]) => [k, v[s]])) as unknown as Film
     return { base: side('base'), mine: side('mine'), lost: Object.values(all).flatMap((v) => v.lost) }
   }
-  const lost = () => merge(state.base, state.mine, state.known, o.there).lost
+  let round: Pick<State, 'base' | 'known'> | undefined // the film as a round of the AI's found it, with what the user did since
+  /** taken: only what this round took. What was gone before it stays the user's to decide: it may be what they asked for. */
+  const all = (taken = false) => merge((taken && round ? round : state).base, taken && round ? round.known : state.mine, state.known, o.there)
+  const lost = (taken = false) => all(taken).lost
   let told = '[]'
   const tell = () => {
     const now = lost()
@@ -194,6 +197,7 @@ export function createHandWins(o: { there(file: string): boolean; fits(key: List
     /** The app wrote a file: an edit by hand. What was lost before it stays lost, but for what this edit set anew. */
     wrote(file: 'project' | 'parts', json: Obj) {
       const known = { ...state.known, ...partOf(file, json) }
+      if (round) round = { ...round, known: merge(state.known, known, round.known).mine }
       const mine = same(state.mine, state.known) ? known : merge(state.known, known, state.mine).mine
       state = { ...state, mine, known }
       tell()
@@ -203,9 +207,11 @@ export function createHandWins(o: { there(file: string): boolean; fits(key: List
       state = { ...state, mine: state.known }
       tell()
     },
+    /** A round of the AI's begins, or is over (false). */
+    round: (on: boolean) => void (round = on ? { base: state.base, known: state.known } : undefined),
     /** What to write to have every lost hand edit back that can be, only the lists that change; null when none can. */
-    back(): Partial<Film> | null {
-      const { mine, lost } = merge(state.base, state.mine, state.known, o.there)
+    back(taken = false): Partial<Film> | null {
+      const { mine, lost } = all(taken)
       if (!lost.some((l) => !l.gone)) return null
       return Object.fromEntries(Object.entries(mine).filter(([k, v]) => !same(v, state.known[k as List])))
     },

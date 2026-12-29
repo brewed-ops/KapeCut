@@ -4,12 +4,12 @@ import type { Ask, Doing, Fault, FilmList, Look, Seen } from '../../renderer/age
 import { freeArea, readPlatforms, type PlatformId } from '../../renderer/zone/zone'
 import { frameNear } from '../../renderer/viewer/project-time'
 import type { AgentEvent, End } from '../agents'
-import { readBrief } from '../brief'
-import { lookOutside, lostEdits, putBack, saveCaptions, saveHandEdit } from '../project-files'
+import { changeBrief, readBrief } from '../brief'
+import { roundBegins, roundEnds, saveCaptions, saveHandEdit } from '../project-files'
 import { readHandEdits } from '../hand-edits'
 import { FILM, filmPath, putFile, putJson, putState, readJson, readState, scenesNow, type Asks, type State } from './files'
 import { cutsOff, type Planned } from './plan'
-import { planFor, prepareClips, takeHelper } from './prepare'
+import { dropOldPlan, planFor, prepareClips, takeHelper } from './prepare'
 
 // One press of Start, Go on or Ask, from the first to the last thing the AI does for it (#118, ADR 0020). The AI cannot see what it draws
 // (no browser starts inside its sandbox, and on Windows it has no commands), so KapeCut draws the film, checks it and hands over pictures and faults.
@@ -35,8 +35,8 @@ export type Work = {
   asks: Asks
   stop: AbortSignal
 }
-/** faults: what is still wrong. */
-export type Over = { end: End; said: string; faults: Fault[] }
+/** faults: what is still wrong. unchecked: the page could not look at the film, so nobody knows. */
+export type Over = { end: End; said: string; faults: Fault[]; unchecked?: true }
 
 const DONE: End = { kind: 'done' }
 
@@ -51,69 +51,74 @@ export async function work(o: Work, prompt: string | null): Promise<Over> {
   const follow = await planFor(project).catch((e) => (console.error('[kapecut] What happens in the video to follow could not be read:', e), null))
 
   if (prompt !== null) {
-    // Go on: a film that was made already is only looked at, and one that is ready is left alone when something else waits.
+    // Go on: a film that was made already is only looked at. An older KapeCut did not write down that a change of one was not looked at yet.
     const made = kept && kept.step !== 'film' && (await scenesNow(project)).length > 0
-    if (!made || (kept.step === 'done' && !asks.next())) {
+    if (made) {
+      if (kept.step !== 'look') await put({ changed: true })
+    } else {
       await put({ step: 'film', faults: [] })
       await ready(o, follow)
       o.stop.throwIfAborted()
-      const { end, said: last } = await o.round('film', prompt)
+      const { end, said: last } = await round('film', prompt)
       if (end.kind !== 'done') return over(end)
       said = last
       if (!(await scenesNow(project)).length) return over(DONE)
-      await keepMine(project)
       await captionsAsTold(project)
       await put({ step: 'look' })
     }
   }
 
   for (;;) {
-    const changed: string[] = []
     for (let ask = asks.next(); ask; ask = asks.next()) {
       o.stop.throwIfAborted()
       await asks.change(ask.id, { state: 'working' })
       o.doing('ask', ask)
       // Stopped before it even began, or ended in any other way: it waits again, never lost.
       const back = () => asks.change(ask.id, { state: 'waiting' })
+      const captions = await captionsNow(project)
       const { end, said: last } = await askPrompt(o, ask).then((text) => o.round('ask', text)).catch(async (e) => (await back(), Promise.reject(e)))
       if (end.kind !== 'done') {
         await back()
         return over(end)
       }
+      await put({ changed: true })
+      await tellCaptions(project, captions)
       const problem = await takeHand(project, o.edited)
       await asks.change(ask.id, { state: 'done', answer: problem || last || 'Done.' })
-      changed.push(ask.text)
     }
-    if (state.step === 'look') {
-      const end = await lookOver(LOOKS.film, true)
-      if (end) return over(end)
-      await put({ step: 'done' })
-    } else if (changed.length) {
-      const end = await lookOver(LOOKS.ask, false)
-      if (end) return over(end)
-    }
-    if (!asks.next()) return over(DONE)
+    const how = state.step === 'look' ? await lookOver(LOOKS.film, true) : state.changed ? await lookOver(LOOKS.ask, false) : 'looked'
+    if (typeof how === 'object') return over(how)
+    if (!asks.next()) return { ...over(DONE), ...(how === 'not looked' && { unchecked: true }) }
   }
 
-  /** all: the AI sees every Scene, else only when there is a fault that was not there before. Resolves to how it ended when it was not done. */
-  async function lookOver(rounds: number, all: boolean): Promise<End | undefined> {
+  /** A round in which nobody asked for a change of the user's own: what the AI took of it comes back (ADR 0015), however the round ended. */
+  async function round(job: 'film' | 'look', text: string) {
+    await roundBegins(project)
+    try {
+      return await o.round(job, text)
+    } finally {
+      if (await roundEnds(project).catch((e) => (console.error('[kapecut] Hand edits could not be put back:', e), false))) o.edited()
+    }
+  }
+
+  /** all: the AI sees every Scene, else only when there is a fault that was not there before. Resolves to how it ended when it was not done. What is to be done next changes only once it is. */
+  async function lookOver(rounds: number, all: boolean): Promise<End | 'looked' | 'not looked'> {
+    const whole = state.step === 'look' || state.step === 'done' // else Scenes are missing, and their cuts with them
     const known = new Set(state.faults.map(same))
     for (let i = 0; ; i++) {
       o.stop.throwIfAborted()
       if (all || i) o.doing('looks')
       const seen = await o.look({ jumps: follow ? follow.plan.map((s) => s.cuts) : [], pictures: true })
       o.stop.throwIfAborted()
-      if (!seen) return // the page could not: the film is as it is, and nothing is said of it
-      const faults = [...seen.flatMap((s) => s.faults), ...(follow ? cutFaults(follow, seen) : [])]
-      await put({ faults })
+      if (!seen) return 'not looked' // the page could not: it is still to be done
+      const faults = [...seen.flatMap((s) => s.faults), ...(follow && whole ? cutFaults(follow, seen) : [])]
       const news = all ? faults : faults.filter((f) => !known.has(same(f)))
-      if (i >= rounds || (!news.length && (!all || i))) return
+      if (i >= rounds || (!news.length && (!all || i))) return await put({ faults, changed: undefined, ...(all && { step: 'done' }) }), 'looked'
       await layOut(project, seen, faults, all && !i ? null : new Set(news.map((f) => f.scene)))
       o.doing('fixes')
-      const { end, said: last } = await o.round('look', await instructions(o.skill, 'look.md', `This is look ${i + 1} of at most ${rounds}.${news.length ? ` KapeCut found ${news.length} fault${news.length > 1 ? 's' : ''}.` : ' KapeCut found no fault.'}${all ? '' : ' Only a small change was asked for: put right what it broke, skip step 3, and end with one short sentence.'}`))
+      const { end, said: last } = await round('look', await instructions(o.skill, 'look.md', `This is look ${i + 1} of at most ${rounds}.${news.length ? ` KapeCut found ${news.length} fault${news.length > 1 ? 's' : ''}.` : ' KapeCut found no fault.'}${all ? '' : ' Only a small change was asked for: put right what it broke, skip step 3, and end with one short sentence.'}`))
       if (end.kind !== 'done') return end
       if (all && last) said = last
-      await keepMine(project)
     }
   }
 }
@@ -125,21 +130,27 @@ async function ready(o: Work, follow: Awaited<ReturnType<typeof planFor>>) {
     console.error(`[kapecut] ${what} could not be laid ready:`, e)
   }
   if (o.skill) await takeHelper(o.project, o.skill).catch(failed('The Parts helper'))
+  await dropOldPlan(o.project, follow?.film).catch(failed('What was worked out for an earlier video'))
   await follow?.write().catch(failed('The video to follow'))
   await o.heard?.(o.stop).catch(failed('What is said in the clips'))
   await prepareClips(o.project, o.stop).catch(failed('The clips'))
-}
-
-/** Nobody asked for a change of the user's own while a film is made or looked over: what the AI took of it comes back (ADR 0015). */
-async function keepMine(project: string) {
-  await lookOutside(project)
-  if (lostEdits(project).length) await putBack(project).catch((e) => console.error('[kapecut] Hand edits could not be put back:', e))
 }
 
 /** Captions are on or off as the user said, whatever the AI made of it (#120). */
 async function captionsAsTold(project: string) {
   const told = (await readBrief(project))?.captions
   if (told !== undefined) await saveCaptions(project, told).catch((e) => console.error('[kapecut] The captions could not be turned on or off:', e))
+}
+
+/** null: project.json cannot be read now. */
+const captionsNow = async (project: string): Promise<string | null> => {
+  const json = await readJson(join(project, 'project.json'))
+  return json && (JSON.stringify(json.captions) ?? '')
+}
+/** A change that turned the captions on or off is the user's newer word on them. was: captionsNow before it. */
+async function tellCaptions(project: string, was: string | null) {
+  const now = await captionsNow(project)
+  if (now !== null && was !== null && now !== was && (await readBrief(project))) await changeBrief(project, { captions: now.startsWith('{') }).catch((e) => console.error('[kapecut] What was said of the captions could not be kept:', e))
 }
 
 function cutFaults({ plan, fps }: { plan: Planned[]; fps: number }, seen: Seen[]): Fault[] {

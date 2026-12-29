@@ -1,5 +1,5 @@
 import { existsSync } from 'node:fs'
-import { readFile } from 'node:fs/promises'
+import { readdir, readFile, rm } from 'node:fs/promises'
 import { join } from 'node:path'
 import { PLAN } from '../../renderer/agent/film'
 import { readBrief } from '../brief'
@@ -7,6 +7,7 @@ import { readFootage } from '../footage'
 import { run } from '../study/ffmpeg'
 import { sourceOf } from '../study/study'
 import { readTeardown } from '../teardown'
+import { MOST_SEEN } from '../../renderer/footage/footage'
 import { linesOfWords } from '../../renderer/captions/captions'
 import { wordsIn } from '../captions'
 import { FILM, filmPath, putFile, putJson, readJson } from './files'
@@ -15,7 +16,6 @@ import { digestOf, planOf, type Planned } from './plan'
 // What KapeCut lays ready before the AI starts on a film (#118), so it neither works that out nor needs a command for it.
 
 const SIDE = 270 // pixels, the shorter side of one still of a clip
-const MOST_CLIPS = 12
 const SHORTEST = 0.25 // seconds somebody must speak to count
 
 /** The Parts helper beside the Scenes: on Windows the AI could only copy it by writing all of it out. */
@@ -39,13 +39,14 @@ async function speaksIn(file: string, seconds: number, stop: AbortSignal) {
   return loud
 }
 
-/** One picture of each of the user's clips, Frames of it in order of time, when somebody speaks in it and, once KapeCut heard it, what. An AI cannot watch or hear one. */
+/** One picture of each of the user's clips, Frames of it in order of time, when somebody speaks in it and, once KapeCut heard it, what. An AI cannot watch or hear one. Those past MOST_SEEN are named only: each picture is time before the AI starts and one more it has to read. */
 export async function prepareClips(project: string, stop: AbortSignal) {
-  const found = (await readFootage(project)).slice(0, MOST_CLIPS)
+  const found = await readFootage(project)
   if (!found.length) return
   const clips = []
   const words = await wordsIn(project)
-  for (const [i, { file, voice, seconds, width, height }] of found.entries()) {
+  const saysOf = (voice: string | null) => (voice && Object.hasOwn(words, voice) ? { says: linesOfWords(words[voice], { w: 1080, h: 1920 }).map((l) => ({ from: l[0][1], to: l.at(-1)![2], text: l.map(([w]) => w).join(' ') })) } : {})
+  for (const [i, { file, voice, seconds, width, height }] of found.slice(0, MOST_SEEN).entries()) {
     const wide = width > height
     const count = Math.max(4, Math.min(12, Math.round(seconds / 1.5)))
     const times = Array.from({ length: count }, (_, n) => Math.round(((n + 0.5) * seconds * 100) / count) / 100)
@@ -60,29 +61,41 @@ export async function prepareClips(project: string, stop: AbortSignal) {
       const out = filmPath(project, picture)
       await putJson(project, 'clips.json', { version: 1, clips }) // makes the folder
       await run('ffmpeg', ['-v', 'error', '-y', '-nostdin', ...times.flatMap((t) => ['-ss', String(t), ...input, '-i', join(project, file)]), '-filter_complex', `${scaled};${times.map((_, n) => `[s${n}]`).join('')}xstack=inputs=${count}:layout=${spots}:fill=white`, '-frames:v', '1', '-q:v', '4', out], { stop, behind: true })
-      clips.push({ file, voice, seconds, width, height, picture: `${FILM}/${picture}`, times, ...(voice && { ...(Object.hasOwn(words, voice) && { says: linesOfWords(words[voice], { w: 1080, h: 1920 }).map((l) => ({ from: l[0][1], to: l.at(-1)![2], text: l.map(([w]) => w).join(' ') })) }), speaks: await speaksIn(join(project, voice), seconds, stop) }) })
+      clips.push({ file, voice, seconds, width, height, picture: `${FILM}/${picture}`, times, ...saysOf(voice), ...(voice && { speaks: await speaksIn(join(project, voice), seconds, stop) }) })
     } catch (e) {
       stop.throwIfAborted()
       console.error('[kapecut] A clip could not be shown to the AI:', e)
       clips.push({ file, voice, seconds, width, height }) // it is still there to use
     }
   }
-  await putJson(project, 'clips.json', { version: 1, clips })
+  const rest = found.slice(MOST_SEEN).map(({ file, voice, seconds, width, height }) => ({ file, voice, seconds, width, height, ...saysOf(voice) }))
+  await putJson(project, 'clips.json', { version: 1, clips: [...clips, ...rest], ...(rest.length && { withoutPicture: rest.length }) })
+}
+
+/** While the film has no Scenes: takes away what was worked out for an earlier video, or an earlier idea, so no AI follows that. film: the overview of the video to follow
+ *  now. When it is the same one its plan stays, with the names the AI gave it. */
+export async function dropOldPlan(project: string, film?: object) {
+  const has = await readJson(join(project, 'project.json'))
+  if (has?.scenes?.length || (!has && existsSync(join(project, 'project.json')))) return
+  if (film && JSON.stringify(await readJson(filmPath(project, 'follow.json'))) === JSON.stringify(film)) return
+  const old = (await readdir(filmPath(project, '')).catch(() => [])).filter((f) => /^follow(-\d+)?\.json$/.test(f))
+  for (const file of [...old.map((f) => filmPath(project, f)), join(project, PLAN)]) await rm(file, { force: true, maxRetries: 5 })
 }
 
 /** The plan of a film that follows a video, null for any other. */
-export async function planFor(project: string): Promise<{ plan: Planned[]; fps: number; write: () => Promise<void> } | null> {
+export async function planFor(project: string): Promise<{ plan: Planned[]; fps: number; film: object; write: () => Promise<void> } | null> {
   const brief = await readBrief(project)
   if (brief?.way !== 'follow' || !brief.studied || !brief.follow) return null
   const teardown = await readTeardown(project, join(project, brief.follow.file))
   if (!teardown?.done) return null
   const fps = (await readJson(join(project, 'project.json')))?.fps === 60 ? 60 : 30
   const plan = planOf(teardown, fps)
+  const { film, scenes } = digestOf(teardown, plan)
   return {
     plan,
     fps,
+    film,
     write: async () => {
-      const { film, scenes } = digestOf(teardown, plan)
       await putJson(project, 'follow.json', film)
       for (const s of scenes) await putJson(project, `follow-${s.scene}.json`, s)
       // How long each will be shows at once; the AI gives them names.

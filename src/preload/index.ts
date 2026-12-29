@@ -217,6 +217,7 @@ const bridge = {
     ask: (agent: AgentName, text: string, scene?: string, sceneTime?: number): Promise<'now' | 'waits'> => ipcRenderer.invoke('agent:ask', agent, text, scene, sceneTime),
     dropAsk: (id: number): Promise<void> => ipcRenderer.invoke('agent:drop-ask', id),
     left: (): Promise<Left> => ipcRenderer.invoke('agent:left'),
+    leave: (): Promise<void> => ipcRenderer.invoke('agent:leave'),
     onAsks: (cb: (all: Ask[]) => void) => {
       let heard = false // a change is newer than the answer to the first ask
       ipcRenderer.on('agent:asks', (_e, all: Ask[]) => ((heard = true), cb(all)))

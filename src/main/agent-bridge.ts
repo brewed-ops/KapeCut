@@ -4,7 +4,7 @@ import { isAbsolute, join, relative } from 'node:path'
 import { runAgent, type Run } from './agent-run'
 import { agentArgs, agentEnv, CALLED, claudeSettings, effortEnv, failed, logLine, RUNNABLE, scrub, type AgentEvent, type AgentName, type End } from './agents'
 import { handle } from './app-sender'
-import { openAsks, readState, scenesNow, type Asks } from './film/files'
+import { openAsks, putState, readState, scenesNow, type Asks } from './film/files'
 import { inner, work, type Job, type Work } from './film/run'
 import { MAX_ASK, type Ask, type Doing, type Fault, type Left } from '../renderer/agent/film'
 import { findOnPath } from './setup-checks'
@@ -14,9 +14,9 @@ import { HOST } from './terminal'
  * An event as the page hears it. run: which one since KapeCut opened. n: its place in the run, from 0. at: ms, as Date.now().
  * One run is all that a press of a button led to, though the AI's program may be started several times for it (film/run.ts): it has one `started`
  * and one end. `step`: what is done from here on; scene: the one a change is asked about. On the end: about: a film or only a change of
- * one; said: the AI's last words for the user; faults: what KapeCut still finds wrong in the film.
+ * one; said: the AI's last words for the user; faults: what KapeCut still finds wrong in the film; unchecked: it could not look.
  */
-export type AgentNews = (AgentEvent | { kind: 'step'; doing: Doing; ask?: number; scene?: string }) & { run: number; n: number; at: number; agent: AgentName; about?: 'film' | 'ask'; said?: string; faults?: Fault[] }
+export type AgentNews = (AgentEvent | { kind: 'step'; doing: Doing; ask?: number; scene?: string }) & { run: number; n: number; at: number; agent: AgentName; about?: 'film' | 'ask'; said?: string; faults?: Fault[]; unchecked?: true }
 
 const MAX_TEXT = 256 * 1024
 const MAX_LOG = 256 * 1024
@@ -73,8 +73,18 @@ export function handleAgent(o: { project: () => string | null; data: string; rea
     const project = o.project()
     if (!project || now) return null
     const [state, asks] = [await readState(project), await asksOf(project)]
-    if (state && state.step !== 'done' && (await scenesNow(project)).length) return state.step
-    return asks.next() ? 'asks' : null
+    const film = !!state && (await scenesNow(project)).length > 0
+    if (film && (state.step === 'film' || state.step === 'look')) return state.step
+    return asks.next() ? 'asks' : film && state.changed ? 'look' : null
+  })
+  /** The user closed the line about what is left: the film is as they want it. No file of it changes, and nothing is made by itself. */
+  handle('agent:leave', async () => {
+    const project = o.project()
+    if (!project || now) return
+    const [state, asks] = [await readState(project), await asksOf(project)]
+    if (now) return
+    if (asks.next()) await asks.leave()
+    if (state) await putState(project, { ...state, step: state.step === 'film' ? 'left' : state.step === 'look' ? 'done' : state.step, changed: undefined })
   })
   handle('agent:drop-ask', async (_e, id: unknown) => {
     const project = o.project()
@@ -147,7 +157,7 @@ export function handleAgent(o: { project: () => string | null; data: string; rea
           { project: open, skill: o.skill, round, asks, stop: stop.signal, heard: o.heard, look: async (look) => (await o.page?.look(look)) ?? null, list: async () => (await o.page?.list()) ?? null, edited: () => o.edited?.(), doing: (doing, ask) => tell({ kind: 'step', doing, ...(ask && { ask: ask.id, ...(ask.scene && { scene: ask.scene }) }) }) },
           prompt,
         )
-        last = { ...over.end, ...(o.skill && { ...about, ...(over.said && { said: over.said }), ...(over.faults.length && { faults: over.faults }) }) }
+        last = { ...over.end, ...(o.skill && { ...about, ...(over.said && { said: over.said }), ...(over.faults.length && { faults: over.faults }), ...(over.unchecked && { unchecked: true as const }) }) }
       } catch (e) {
         if (!stop.signal.aborted) {
           console.error('[kapecut] The run ended:', e)

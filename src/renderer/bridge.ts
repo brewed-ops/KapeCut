@@ -250,6 +250,8 @@ export type Bridge = {
     dropAsk(id: number): Promise<void>
     /** What was left undone when KapeCut closed, null while a run is at work. */
     left(): Promise<Left>
+    /** The user wants the film as it is: nothing is left undone any more. No file of the film changes. */
+    leave(): Promise<void>
     /** Called with all that was asked of this film, then on every change. */
     onAsks(cb: (all: Ask[]) => void): void
     /** For main, which can draw no Scene: answers what it asks about the film. stopped: nobody waits for the answer any more. */

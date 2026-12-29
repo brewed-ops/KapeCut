@@ -136,17 +136,35 @@ export function lookOutside(dir: string): Promise<void> {
   })
 }
 
-/** Puts every hand edit back that saves from outside took, in one step, and keeps all else they saved. */
-export function putBack(dir: string): Promise<void> {
+/** A round in which nobody asked for a change of the user's own begins (film/run.ts). */
+export async function roundBegins(dir: string) {
+  await lookOutside(dir)
+  await queued(async () => handOf(dir)?.round(true))
+}
+/** It is over: what it took of the user's own comes back. Resolves to whether there was any. */
+export async function roundEnds(dir: string): Promise<boolean> {
+  await lookOutside(dir)
+  const hand = handOf(dir)
+  try {
+    if (!hand?.back(true)) return false
+    await putBack(dir, true)
+    return true
+  } finally {
+    hand?.round(false)
+  }
+}
+
+/** Puts every hand edit back that saves from outside took, in one step, and keeps all else they saved. taken: only what this round of the AI's took. */
+export function putBack(dir: string, taken = false): Promise<void> {
   const [list, hand] = [listOf(dir), handOf(dir)]
   return edited(async () => {
-    const lost = hand?.lost().some((l) => l.kind === 'part')
+    const lost = hand?.lost(taken).some((l) => l.kind === 'part')
     const parts = lost ? await readParts(dir) : undefined // throws when it could not be written either
     let before: Record<string, unknown> = {}
     let after: Record<string, unknown> = {}
     let nextParts: HandEdits | undefined
     await editProject(dir, (json) => {
-      const back = hand?.back()
+      const back = hand?.back(taken)
       if (!back) throw new Error('There is nothing to put back: that is gone, or it is as you had it')
       const { parts: scenes, ...lists } = back
       if (parts && scenes) nextParts = { ...parts.edits, scenes }
@@ -156,7 +174,7 @@ export function putBack(dir: string): Promise<void> {
       after = { [PROJECT]: next, ...(nextParts && { [EDITS]: nextParts }) }
       return Object.keys(lists).length ? next : null
     }, undefined, async () => void (nextParts && (await writeParts(dir, nextParts, parts!.text))))
-    hand?.keep() // what could not come back was said
+    if (!taken) hand?.keep() // what could not come back was said
     list?.add('Put hand edits back', before, after)
   })
 }
