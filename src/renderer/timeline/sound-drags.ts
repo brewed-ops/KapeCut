@@ -28,7 +28,7 @@ const svg = (tag: string, className: string) => {
  * when it lets go, as one step; Escape, or the OS taking the pointer back, leaves the sound as it was. The keys for the same are
  * commands (select-ui.ts), what each does is sound-edits.ts. Styles: sound-edits.css.
  * scale: px a second takes. end: seconds the film lasts as drawn. hold: the Timeline waits with a new layout while one goes on.
- * free: false while another drag has it. saved: the block stays as the drag left it until its own edit lays the Lanes out.
+ * free: false while another drag has it. saved: an edit was made, so a layout that waits from before it is dropped; the block stays as the drag left it until its own comes.
  */
 export function wireSoundDrags(o: { fps: number; scale(): number; end(): number; snapping: Snapping; select: Select; hold(on: boolean): void; free(): boolean; saved(): void }) {
   /** Puts the block of a sound where `a` has it. Its wave is of the whole file and stands still, whatever piece the block shows. */
@@ -42,17 +42,17 @@ export function wireSoundDrags(o: { fps: number; scale(): number; end(): number;
     if (wave) wave.style.left = `${-from * px}px`
     const sizes = { len, shown: Math.min(len, o.end() - a.start), in: fadeIn, out: fadeOut }
     for (const [name, seconds] of Object.entries(sizes)) el.style.setProperty(`--${name}`, `${seconds * px}px`)
-    drawVolume(el, a, { from, len }, px)
+    drawVolume(el, a, { from, len }, px, duration)
   }
-  /** The volume line and its points: across from where the piece starts, down from full to silent. */
-  const drawVolume = (el: HTMLElement, a: Audio, play: { from: number; len: number }, px: number) => {
-    const volume = el.querySelector<HTMLElement>('.volume')
-    if (!volume) return
+  /** The volume line, in the wave's own drawing (as many units wide as it has buckets, from -1 full to 1 silent), and its points. */
+  const drawVolume = (el: HTMLElement, a: Audio, play: { from: number; len: number }, px: number, duration: number) => {
+    const wave = el.querySelector<SVGSVGElement>('.volume')
+    if (!wave) return
+    wave.classList.toggle('plain', !a.points && a.volume === 1)
     const line = volumeLine(a, play)
-    volume.classList.toggle('plain', !a.points && a.volume === 1)
-    volume.firstElementChild!.setAttribute('viewBox', `0 0 ${play.len * px} 1`)
-    const d = [...line, { time: play.len, gain: line.at(-1)!.gain }].map((p, i) => `${i ? 'L' : 'M'}${(p.time * px).toFixed(2)} ${(1 - p.gain).toFixed(4)}`).join('')
-    for (const path of volume.querySelectorAll('path')) path.setAttribute('d', d)
+    const unit = wave.viewBox.baseVal.width / duration // a second
+    const corners = [...line, { time: play.len, gain: line.at(-1)!.gain }].map((p) => `${((play.from + p.time) * unit).toFixed(3)},${(1 - 2 * p.gain).toFixed(4)}`).join(' ')
+    for (const el of wave.querySelectorAll('polyline')) el.setAttribute('points', corners)
     for (const point of el.querySelectorAll<HTMLElement>('.point')) {
       const { time, volume } = a.points![Number(point.dataset.n)]
       point.style.left = `${(time - play.from) * px}px`
@@ -108,12 +108,13 @@ export function wireSoundDrags(o: { fps: number; scale(): number; end(): number;
     const drags = [[trim('start'), 'Trim sound'], [trim('end'), 'Trim sound'], [fade('start'), 'Fade sound'], [fade('end'), 'Fade sound'], [slip, 'Slip sound']] as const
 
     const shade = (end: End) => Object.assign(document.createElement('i'), { className: `fade ${end}` })
-    const volume = Object.assign(document.createElement('div'), { className: 'volume', title: LINE })
-    const drawing = volume.appendChild(svg('svg', ''))
-    drawing.setAttribute('preserveAspectRatio', 'none')
-    drawing.setAttribute('aria-hidden', 'true')
-    drawing.append(svg('path', 'edge'), svg('path', 'line'))
-    el.append(shade('start'), shade('end'), volume)
+    const volume = el.querySelector<SVGSVGElement>(':scope > svg')!
+    volume.classList.add('volume')
+    const edge = svg('polyline', 'edge') // what takes the press
+    edge.append(svg('title', ''))
+    edge.firstElementChild!.textContent = LINE
+    volume.append(edge, svg('polyline', 'line'))
+    el.append(shade('start'), shade('end'))
     if (sound.locked) return
 
     type Change = (by: number, e: PointerEvent, up: number) => Audio
@@ -122,7 +123,7 @@ export function wireSoundDrags(o: { fps: number; scale(): number; end(): number;
      * A handle's drag. up: how far it went up, in px, less with Shift. moves: whether the pointer went far enough to change
      * something. What it returns begins one that another press led to, from where that was.
      */
-    const wire = (grip: HTMLElement, change: Change, name: string, moves: (dx: number, dy: number) => boolean = sideways) => {
+    const wire = (grip: HTMLElement | SVGSVGElement, change: Change, name: string, moves: (dx: number, dy: number) => boolean = sideways) => {
       let drag: { id: number; x: number; y: number; last: number; up: number; far: boolean; next: Audio; saved?: boolean } | undefined
       const begin = (id: number, x: number, y: number) => {
         grip.setPointerCapture(id)
@@ -134,7 +135,7 @@ export function wireSoundDrags(o: { fps: number; scale(): number; end(): number;
           grip.releasePointerCapture(id)
         }
       }
-      grip.addEventListener('pointermove', (e) => {
+      grip.addEventListener('pointermove', (e: PointerEvent) => {
         if (e.pointerId !== drag?.id || !o.scale()) return
         const [dx, dy] = [e.clientX - drag.x, e.clientY - drag.y]
         drag.up += (drag.last - e.clientY) * (e.shiftKey ? 0.2 : 1)
@@ -147,15 +148,17 @@ export function wireSoundDrags(o: { fps: number; scale(): number; end(): number;
       grip.addEventListener('pointerup', (e) => {
         if (e.pointerId !== drag?.id) return
         if (!drag.far) o.select.click('sound', i, e) // one of many: now it alone
-        else if (JSON.stringify(drag.next) !== JSON.stringify(sound)) drag.saved = o.select.changeSound(i, sound, drag.next, name)
+        else if (JSON.stringify(drag.next) !== JSON.stringify(sound)) {
+          drag.saved = o.select.changeSound(i, sound, drag.next, name)
+          if (drag.saved) o.saved() // now: its own layout may come before the pointer is let go, and that one counts
+        }
       })
       grip.addEventListener('lostpointercapture', (e) => {
         if (e.pointerId !== drag?.id) return
         const { saved } = drag
         drag = cancel = undefined
         o.snapping.end()
-        if (saved) o.saved()
-        else place(row, sound, duration)
+        if (!saved) place(row, sound, duration)
         el.querySelector('.level')?.remove()
         row.classList.remove('held', 'editing')
         o.hold(false)
@@ -182,7 +185,7 @@ export function wireSoundDrags(o: { fps: number; scale(): number; end(): number;
     }
 
     const save = (next: Audio | undefined, name: string) => next && o.select.changeSound(i, sound, next, name)
-    const full = () => volume.clientHeight || 1 // px from silent to full
+    const full = () => volume.getBoundingClientRect().height || 1 // px from silent to full
     const shift = (dx: number, dy: number) => sideways(dx) || Math.abs(dy) >= RISE
     for (const [n, p] of (sound.points ?? []).entries()) {
       if (p.time < from - 1e-6 || p.time > from + len + 1e-6) continue // not in the piece that plays
@@ -225,7 +228,7 @@ export function wireSoundDrags(o: { fps: number; scale(): number; end(): number;
     let onLine = false
     let waiting = false // for which way it goes
     el.addEventListener('pointerdown', (e) => {
-      onLine = volume.contains(e.target as Node)
+      onLine = e.target === edge
       taken = onLine && e.button === 0 && !o.select.adds(e) && o.select.is('sound', i, lane.file) ? { id: e.pointerId, x: e.clientX, y: e.clientY } : undefined
       waiting = !!taken
     })

@@ -73,8 +73,11 @@ try {
     await drag({ x: p.x + 4, y: p.y + 4 }, 20, 6, 'point')
     const v = await music.locator('.volume').boundingBox()
     await drag({ x: p.x + 160, y: v.y + 0.75 * v.height }, 0, -6, 'line')
-    await page.locator('[data-sound="0"] [data-key="solo"]').click()
-    await page.locator('[data-sound="2"] [data-key="solo"]').click()
+    for (const i of [0, 2]) {
+      const solo = page.locator(`[data-sound="${i}"] [data-key="solo"]`)
+      await solo.focus() // brings its Lane into view
+      await solo.press('Enter')
+    }
     await shoot('solo')
     for (const theme of ['light', 'coffee', 'glass', 'dark']) {
       await page.locator(`input[name="theme"][value="${theme}"]`).evaluate((el) => el.click())

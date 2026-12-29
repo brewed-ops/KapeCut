@@ -246,6 +246,18 @@ test('mute is kept in the Project, one step; solo is not, says so on its Lane, a
     await expect(item(page, 'Solo selected sounds (listening only)')).toHaveAttribute('aria-checked', 'true')
   }))
 
+test('Tab reaches the switches of a Lane under the fold and brings that Lane into view, its name still beside it', () =>
+  withFilm(Array.from({ length: 10 }, (_, i) => ({ ...PLAIN, start: i / 10 })), async (page) => {
+    await page.locator('[data-sound="0"] button').first().focus()
+    for (let i = 0; i < 29; i++) await page.keyboard.press('Tab')
+    await expect(page.locator('[data-sound="9"] [data-key="locked"]')).toBeFocused()
+    await expect.poll(async () => {
+      const [row, name, view] = [await boxOf(page.locator('#lanes > div').nth(9)), await boxOf(page.locator('#tl-labels [data-sound="9"]')), await boxOf(page.locator('#tl-scroll'))]
+      return Math.abs(row.y - name.y) < 1 && row.y + row.height <= view.y + view.height + 1
+    }).toBe(true)
+    expect(await page.locator('#tl-body').evaluate((el) => el.scrollTop)).toBe(0)
+  }))
+
 test('what plays is what is exported, points, fades and mute alike, and a solo that is on is not in it', async () => {
   const dir = project([
     { ...PLAIN, start: 0.2, from: 0.5, fadeIn: 0.8, points: [{ time: 0.6, volume: 0.9 }, { time: 1.2, volume: 0.2 }, { time: 1.6, volume: 0.2 }, { time: 2.2, volume: 0.7 }] },

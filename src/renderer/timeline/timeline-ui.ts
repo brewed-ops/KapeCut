@@ -25,7 +25,7 @@ import { wireSoundDrags } from './sound-drags'
 export type StripView = { file: string; start: number; end: number; len: number; off?: boolean; speed?: number; hold?: number; problem?: string; thumb?: string; error: boolean }
 const NO_KEYS = { shiftKey: false, ctrlKey: false, metaKey: false }
 const PLAYHEAD_HALF = 7 // px: half the playhead's widest part, its 12 px head, plus a pixel
-const SAYS = 200 // px: room for what a soloed Lane says of the Export
+const SAYS = 224 // px: room for what a soloed Lane says of the Export
 const WAVE_PER_SECOND = 50 // waveform buckets per second of audio: sharp enough at the Timeline's usual zooms
 
 // The Timeline: one block per Strip in Project time under a ruler and a lane of Note markers, one lane per Audio
@@ -673,6 +673,14 @@ export function wireTimeline(fps: number, tr: ReturnType<typeof createTransport>
   )
   provide({ 'zoom-in': { run: () => zoom(2) }, 'zoom-out': { run: () => zoom(0.5) }, 'zoom-fit': { run: () => zoom(null) } })
   scroll.addEventListener('scroll', placeLabels)
+  // A switch that gets the focus by key may be of a Lane under the fold.
+  labels.addEventListener('focusin', (e) => {
+    const i = (e.target as HTMLElement).closest<HTMLElement>('[data-sound]')?.dataset.sound
+    if (i === undefined) return
+    const left = scroll.scrollLeft
+    lanes.children[Number(i)]?.scrollIntoView({ block: 'nearest' })
+    scroll.scrollLeft = left // the time in view stays
+  })
   labels.parentElement!.addEventListener('wheel', (e) => !scroll.contains(e.target as Node) && (scroll.scrollTop += e.deltaY), { passive: true }) // over the names
   new ResizeObserver(refit).observe(scroll)
 
