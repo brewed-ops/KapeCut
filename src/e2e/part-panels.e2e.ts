@@ -150,7 +150,7 @@ test('Motion shows the easing of the current Part with a dot on its curve, and s
     await expect(none).toHaveText('No Part is on now.')
     await expect(name).toBeHidden()
 
-    expect(await page.locator('#motion :is(input, button, [role="slider"])').count()).toBe(0) // no sliders yet
+    expect(await page.locator('#motion :is(input, button:not(#motion-editable), [role="slider"])').count()).toBe(0) // no sliders yet, only the offer to make a Part editable (#104)
     save('a.html', 2, '')
     save('b.html', 1, '')
     await expect(page.locator('#motion')).toBeHidden() // a film without Parts has the window it had
