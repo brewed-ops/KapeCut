@@ -335,9 +335,14 @@ app.whenReady().then(() => {
   win.webContents.on('did-navigate-in-page', (_e, url, isMainFrame) => isMainFrame && back(url))
   if (hidden) {
     win.setIgnoreMouseEvents(true)
-    // On a Mac the user's own mouse passing over still reaches the page as a leave, which ends a test's drag. The tests'
-    // own mouse never sends one.
-    win.webContents.on('before-mouse-event', (e, { type }) => type === 'mouseLeave' && e.preventDefault())
+    // On a Mac the user's own mouse passing over still reaches the page: as a leave, or, as it comes in, as a move with no
+    // button. Either takes the pointer from a test's drag, which then does nothing. The tests' own mouse never leaves, and
+    // its moves name the button it holds.
+    let held = false
+    win.webContents.on('before-mouse-event', (e, { type, button }) => {
+      if (type === 'mouseDown' || type === 'mouseUp') held = type === 'mouseDown'
+      else if (type === 'mouseLeave' || (type === 'mouseMove' && held && (button as string) === 'none')) e.preventDefault()
+    })
     win.showInactive()
   }
   handle('window:minimize', () => win.minimize())

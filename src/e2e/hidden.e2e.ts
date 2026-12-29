@@ -47,3 +47,43 @@ test('under e2e the window is see-through, click-through, out of Alt+Tab and nev
     await app.close()
   }
 })
+
+test("on a Mac the user's own mouse coming over the window takes no drag from the tests' mouse", async () => {
+  test.skip(process.env.KAPECUT_HIDDEN !== '1', 'windows shown on purpose (KAPECUT_HIDDEN=0)')
+  test.skip(process.platform !== 'darwin', 'only macOS tells a click-through window of the mouse over it')
+  const { app, page } = await launch({ waitForExport: false })
+  try {
+    // The window goes to the resting cursor, not the cursor to the window: macOS sends the same event.
+    const put = (over: boolean) =>
+      app.evaluate(({ BrowserWindow, screen }, over) => {
+        const w = BrowserWindow.getAllWindows()[0]
+        const [at, { width, height }] = [screen.getCursorScreenPoint(), w.getBounds()]
+        w.setPosition(over ? Math.round(at.x - width / 2) : at.x + 60, Math.round(at.y - height / 2))
+        const b = w.getBounds()
+        return at.x > b.x && at.x < b.x + b.width && at.y > b.y && at.y < b.y + b.height
+      }, over)
+    await app.evaluate(({ BrowserWindow }) => {
+      const seen = ((globalThis as unknown as { strays: number[] }).strays = [])
+      BrowserWindow.getAllWindows()[0].webContents.on('before-mouse-event', (_e, m) => void ((m.button as string) === 'none' && seen.push(m.x as never)))
+    })
+    await page.evaluate(() => {
+      const [root, w] = [document.documentElement, window as unknown as { heard: string[] }]
+      w.heard = []
+      root.addEventListener('pointerdown', (e) => root.setPointerCapture(e.pointerId), true)
+      for (const type of ['lostpointercapture', 'pointermove', 'pointerup'] as const) root.addEventListener(type, (e) => w.heard.push(`${type} ${e.buttons}`), true)
+    })
+    await put(false)
+    await page.mouse.move(300, 300)
+    await page.mouse.down()
+    await page.evaluate(() => void ((window as unknown as { heard: string[] }).heard = []))
+    const strays = () => app.evaluate(() => (globalThis as unknown as { strays: number[] }).strays.length)
+    const before = await strays()
+    test.skip(!(await put(true)), 'the cursor is where no window can be, as in the menu bar')
+    await expect.poll(strays).toBeGreaterThan(before) // it did come over
+    await page.mouse.move(400, 300)
+    await page.mouse.up()
+    expect(await page.evaluate(() => (window as unknown as { heard: string[] }).heard)).toEqual(['pointermove 1', 'pointerup 0', 'lostpointercapture 0'])
+  } finally {
+    await app.close()
+  }
+})
