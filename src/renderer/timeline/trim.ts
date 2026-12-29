@@ -24,6 +24,7 @@ export type TrimFilm = {
 }
 
 const change = (s: number) => `${s < 0 ? '-' : '+'}${Math.abs(s).toFixed(2)}s`
+/** How long something is, or the time it is at, and how much that changed. */
 export const readoutOf = (len: number, was: number) => `${len.toFixed(2)}s  ${change(len - was)}`
 
 /**

@@ -192,7 +192,7 @@ test('the last Scene that is on cannot be deleted, by its trash, key or menu, an
   const { app, page } = await launch({ project: dir })
   try {
     const why = 'A film needs at least one Scene that is on. Turn another one on first'
-    const del = rows(page).nth(0).getByRole('button', { name: 'Delete Scene a.html' })
+    const del = rows(page).nth(0).locator('.del')
     await rows(page).nth(0).hover()
     await expect(del).toBeDisabled()
     await expect(del).toHaveAttribute('title', why)

@@ -28,6 +28,8 @@ main.tall > .timeline { grid-column-end: -2; }
   main.open > #motion { grid-area: 2 / 3; }
   main.open > [data-place='log'] { grid-area: 3 / 3; }
   main.open:has(> #motion[hidden]) > #code { grid-row: 1 / span 2; }
+  /* The controls of a picked Part (#103) take what they need of the Code's room */
+  main.open:not(.tall):has(> #motion.picked) { grid-template-rows: minmax(0, 0.62fr) minmax(0, 1.48fr) var(--timeline-h); }
   main.open:has(> #code[hidden]) > [data-place='log'] { grid-row: 1 / -1; }
   /* Parts over Notes, then Code, then Motion */
   main.tall:has(> #motion[hidden]) { grid-template-columns: 154px minmax(0, 0.9fr) minmax(0, 1.25fr) var(--stage-w); }

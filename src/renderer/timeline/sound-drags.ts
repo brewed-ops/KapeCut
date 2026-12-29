@@ -4,8 +4,11 @@ import type { Audio } from '../viewer/project'
 import { gainAt, playSound, volumeLine } from '../viewer/sounds'
 import type { Select } from './select-ui'
 import type { SnapPoint } from './snap'
+import type { EdgeDrag } from './edge-drag'
+import { onEscape } from './escape'
 import type { Snapping } from './snapping'
 import { faded, lineMoved, pointAdded, pointMoved, pointRange, pointRemoved, slipped, slipRange, trimmed, trimRange, type End } from './sound-edits'
+import { readoutOf } from './trim'
 
 const NEAR = 4 // px: a press that moves less is a click
 const GRIPS = [
@@ -31,7 +34,7 @@ const svg = (tag: string, className: string) => {
  * scale: px a second takes. end: seconds the film lasts as drawn. hold: the Timeline waits with a new layout while one goes on.
  * free: false while another drag has it. saved: an edit was made, so a layout that waits from before it is dropped; the block stays as the drag left it until its own comes.
  */
-export function wireSoundDrags(o: { fps: number; scale(): number; end(): number; snapping: Snapping; select: Select; hold(on: boolean): void; free(): boolean; saved(): void }) {
+export function wireSoundDrags(o: { fps: number; edges: EdgeDrag; scale(): number; end(): number; snapping: Snapping; select: Select; hold(on: boolean): void; free(): boolean; saved(): void }) {
   /** Puts the block of a sound where `a` has it. Its wave is of the whole file and stands still, whatever piece the block shows. */
   const place = (row: HTMLElement, a: Audio, duration: number) => {
     const px = o.scale()
@@ -69,9 +72,6 @@ export function wireSoundDrags(o: { fps: number; scale(): number; end(): number;
   }
 
   let held = '' // the press of a key on a volume point: its writes are one step, also as each layout draws the point anew
-  let cancel: (() => void) | undefined // of the drag going on
-  // First, so Escape does nothing else.
-  window.addEventListener('keydown', (e) => e.key === 'Escape' && cancel && (e.preventDefault(), e.stopImmediatePropagation(), cancel()), true)
 
   /** The fades and the volume line of sound i's block, and its handles unless it is locked. hit: seconds into its file of its loudest beat, which a slip catches by. */
   const grips = (row: HTMLElement, lane: Lane, i: number, hit: number | undefined) => {
@@ -119,6 +119,16 @@ export function wireSoundDrags(o: { fps: number; scale(): number; end(): number;
     el.append(shade('start'), shade('end'))
     if (sound.locked) return
 
+    /** What the readout says of a drag, and where; the volume has its own, beside the pointer. */
+    const saysOf = (a: Audio, name: string): [number, string] | undefined => {
+      const [is, was] = [playSound(a, duration), playSound(sound, duration)]
+      const at = (time: number) => (a.start + time) * o.scale()
+      if (name === 'Trim sound') return [at(a.start === sound.start ? is.len : 0), readoutOf(is.len, was.len)]
+      if (name === 'Slip sound') return [at(is.len / 2), `From ${readoutOf(is.from, was.from)}`]
+      if (name !== 'Fade sound') return
+      const end = is.fadeOut !== was.fadeOut
+      return [at(end ? is.len - is.fadeOut : is.fadeIn), `Fade ${(end ? is.fadeOut : is.fadeIn).toFixed(2)}s`]
+    }
     type Change = (by: number, e: PointerEvent, up: number) => Audio
     const sideways = (dx: number) => Math.abs(dx) >= NEAR
     /**
@@ -128,15 +138,23 @@ export function wireSoundDrags(o: { fps: number; scale(): number; end(): number;
     const wire = (at: HTMLElement | SVGSVGElement, change: Change, name: string, moves: (dx: number, dy: number) => boolean = sideways) => {
       const grip = at as HTMLElement // both hear the same events
       let drag: { id: number; x: number; y: number; last: number; up: number; far: boolean; next: Audio; saved?: boolean } | undefined
+      const over = () => {
+        const saved = drag?.saved
+        drag = undefined
+        onEscape()
+        o.snapping.end()
+        o.edges.hide()
+        if (!saved) place(row, sound, duration)
+        el.querySelector('.level')?.remove()
+        row.classList.remove('held', 'editing')
+        o.hold(false)
+      }
       const begin = (id: number, x: number, y: number) => {
         grip.setPointerCapture(id)
         o.hold(true)
         row.classList.add('held', 'editing')
         drag = { id, x, y, last: y, up: 0, far: false, next: sound }
-        cancel = () => {
-          if (drag) drag.far = false
-          grip.releasePointerCapture(id)
-        }
+        onEscape(over)
       }
       grip.addEventListener('pointermove', (e) => {
         if (e.pointerId !== drag?.id || !o.scale()) return
@@ -147,6 +165,8 @@ export function wireSoundDrags(o: { fps: number; scale(): number; end(): number;
         if (!drag.far) return
         drag.next = moves(dx, dy) ? change(dx / o.scale(), e, drag.up) : (o.snapping.end(), sound)
         place(row, drag.next, duration)
+        const says = saysOf(drag.next, name)
+        if (says) o.edges.show(...says, el)
       })
       grip.addEventListener('pointerup', (e) => {
         if (e.pointerId !== drag?.id) return
@@ -156,16 +176,7 @@ export function wireSoundDrags(o: { fps: number; scale(): number; end(): number;
           if (drag.saved) o.saved() // now: its own layout may come before the pointer is let go, and that one counts
         }
       })
-      grip.addEventListener('lostpointercapture', (e) => {
-        if (e.pointerId !== drag?.id) return
-        const { saved } = drag
-        drag = cancel = undefined
-        o.snapping.end()
-        if (!saved) place(row, sound, duration)
-        el.querySelector('.level')?.remove()
-        row.classList.remove('held', 'editing')
-        o.hold(false)
-      })
+      grip.addEventListener('lostpointercapture', (e) => e.pointerId === drag?.id && over())
       return begin
     }
     /** Has a press on the handle begin its drag. */

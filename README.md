@@ -1,7 +1,7 @@
 # KapeCut
 
 **A motion design and video editor made for Claude Code.** You describe the video; Claude Code writes every Scene as
-code; you review it, point at what to change, and export an MP4. No AI image or video model, no keyframes to drag.
+code; you review it, change it by hand or point at what to change, and export an MP4. No AI image or video model.
 
 ![KapeCut with a three-Scene promo open: the Scenes grid, the viewer on the product shot, the Timeline with a sound effect lane, and the Notes Claude is working through](docs/images/kapecut.png)
 
@@ -22,13 +22,17 @@ spot to fix, or get an MP4 out. KapeCut supplies those parts:
 - **Point instead of describe.** Pause, press **N** and click the spot, draw a path with **P**, or mark a span on the
   Timeline. Then **Copy Prompt** and paste it into Claude Code. Claude reads each Note's Frame and position, fixes the
   Scene, checks it with a still and ticks the Note off while you watch.
+- **Adjust it by hand.** On the Timeline, trim, split, roll, slip and slide Scenes, change their speed, hold a Frame, join
+  two with a fade; cut, fade and mix the sound. Move, trim and size the Parts inside a Scene, change their words and
+  colours, or give them a path. Undo takes any of it back, and Claude Code keeps what you set. Every key is in
+  **Crew > Keys**.
 - **Export without a render farm.** MP4 (H.264) at 720p, 1080p, 1440p or 4K. The same code that draws the preview
   draws the export, so what you approved is what you get.
 - **Yours to edit.** A Project is a plain folder: `project.json`, the Scene pages, your files and `notes.json`. Open it
   in any editor, put it in git, hand it to someone else.
 
 Good for short-form ads, explainers, kinetic type, product promos and social cut-downs: anything where you'd rather
-direct than keyframe.
+direct than draw every move yourself.
 
 ## Install
 

@@ -118,3 +118,25 @@ test('the model warning sits on the empty editor and beside Connect your agent',
     cleanUp(root)
   }
 })
+
+test('Crew > Keys opens the Guide at its list of keys: those of the menus, and those held or pressed on a picked thing', async () => {
+  const { app, page } = await launch({ waitForExport: false })
+  try {
+    await pick(page, 'Crew', 'Keys')
+    const keys = page.locator('#guide-keys')
+    await expect(keys.getByRole('heading', { name: 'Keys', exact: true })).toBeInViewport()
+    const row = (says: string) => keys.locator('li', { hasText: says }).locator('kbd')
+    await expect(row('Split at the playhead')).toHaveText([process.platform === 'darwin' ? '\u2318B' : 'Ctrl+B'])
+    await expect(row('Slip sound a Frame earlier')).toHaveText(['['])
+    await expect(row('Add or remove a point of the Part here')).toHaveCount(1)
+    await expect(row('its speed')).toHaveText(['F'])
+    await expect(row('no snapping')).toHaveCount(1)
+    await expect(keys).toContainText('grip at the foot of a sound')
+    // All of it is reached by the wheel.
+    await keys.hover()
+    await page.mouse.wheel(0, 9000)
+    await expect(keys.locator('li').last()).toBeInViewport({ ratio: 1 })
+  } finally {
+    await app.close()
+  }
+})

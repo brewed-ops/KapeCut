@@ -298,3 +298,20 @@ test('all of it is in the Scene menu with its key, and what cannot be done is gr
     await expect(loop(page)).toHaveAttribute('aria-pressed', 'true')
   })
 })
+
+test('a drag of the range says how long it is, and Escape puts it back', async () => {
+  await withFilm(async (page) => {
+    await mark(page, 30, 59)
+    const b = await boxOf(edge(page, 'end'))
+    await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2)
+    await page.mouse.down()
+    await page.mouse.move(b.x + b.width / 2 + (await xOf(page, 30)) - (await xOf(page, 0)), b.y + b.height / 2, { steps: 5 })
+    await range(page, 30, 90)
+    await expect(page.locator('#edge-at')).toHaveText('2.00s  +1.00s')
+    await page.keyboard.press('Escape')
+    await expect(page.locator('#edge-at')).toBeHidden()
+    await range(page, 30, 60)
+    await page.mouse.up()
+    await range(page, 30, 60)
+  })
+})

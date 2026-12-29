@@ -1,6 +1,7 @@
 // Smoke test of the packaged app on Windows or macOS (npm run dist first): fresh home, empty PATH -> Setup shows the
 // optional skill -> Install skill copies it out of the package -> PATH back, Re-check -> the editor opens examples/hello
 // -> the Connect prompt points at the packaged SKILL.md -> shot in each theme. Usage: npm run smoke:packaged
+// Another build, as one for this Mac's processor alone: node scripts/smoke-packaged.mjs <path to the .app or .exe>
 // shortcut: Windows and macOS only; Linux CI would need a virtual display.
 import { _electron as electron } from '@playwright/test'
 import { execFileSync } from 'node:child_process'
@@ -11,7 +12,8 @@ import readyEnv from './ready-env.mjs'
 
 delete process.env.ELECTRON_RUN_AS_NODE
 // electron-builder unpacks to win-unpacked, or mac-universal holding the .app
-const exe = resolve(process.platform === 'darwin' ? 'release/mac-universal/KapeCut.app/Contents/MacOS/KapeCut' : 'release/win-unpacked/KapeCut.exe')
+const given = process.argv[2]
+const exe = resolve(given ? (given.endsWith('.app') ? join(given, 'Contents/MacOS/KapeCut') : given) : process.platform === 'darwin' ? 'release/mac-universal/KapeCut.app/Contents/MacOS/KapeCut' : 'release/win-unpacked/KapeCut.exe')
 const done = readyEnv() // dummy Agent on PATH, temp home WITH the skill
 const home = process.env.HOME // ready-env points HOME and USERPROFILE at the same temp home
 rmSync(join(home, '.claude'), { recursive: true, force: true }) // now the skill is missing
@@ -26,9 +28,10 @@ const app = await electron.launch({
   args: [`--user-data-dir=${userData}`],
   env: { ...process.env, KAPECUT_PROJECT: resolve('examples/hello'), [pathKey]: '' },
 })
+const had = await app.evaluate(({ clipboard }) => clipboard.readText()) // given back at the end
 try {
   // The runner is Apple silicon, so only the binary itself shows the Intel half is there (#16)
-  if (process.platform === 'darwin') ok(execFileSync('lipo', ['-archs', exe], { encoding: 'utf8' }).trim().split(' ').sort().join(' ') === 'arm64 x86_64', 'the Mac app runs on Intel and Apple silicon')
+  if (process.platform === 'darwin' && !given) ok(execFileSync('lipo', ['-archs', exe], { encoding: 'utf8' }).trim().split(' ').sort().join(' ') === 'arm64 x86_64', 'the Mac app runs on Intel and Apple silicon')
   const page = await app.firstWindow()
   ok((await app.evaluate(({ app }) => app.isPackaged)), 'runs as the packaged app')
   const install = page.getByRole('button', { name: 'Install skill' })
@@ -61,6 +64,7 @@ try {
 } catch (e) {
   ok(false, String(e))
 } finally {
+  await app.evaluate(({ clipboard }, text) => clipboard.writeText(text), had).catch(() => {})
   await app.close()
   rmSync(userData, { recursive: true, force: true })
   done()

@@ -1,6 +1,35 @@
 import { kapecut } from '../bridge'
 import { $ } from '../dom'
-import { provide } from '../menus/commands'
+import { keyList, provide } from '../menus/commands'
+
+const MAC = document.documentElement.dataset.platform === 'darwin'
+const [ALT, MOD] = MAC ? ['Option', 'Cmd'] : ['Alt', 'Ctrl']
+// The keys no menu can show: held in a drag, or pressed on the thing that was clicked.
+const BY_HAND: { label: string; items: { label: string; keys: string[] }[] }[] = [
+  {
+    label: 'Held in a drag',
+    items: [
+      { label: 'Drag an end of a Scene to change its speed', keys: ['F'] },
+      { label: 'Drag an end of a Scene to roll the cut', keys: ['T'] },
+      { label: 'Drag a Scene to slip it', keys: ['Y'] },
+      { label: 'Drag a Scene to slide it', keys: ['U'] },
+      { label: 'Drag with no snapping', keys: [ALT] },
+      { label: 'Put it back while you drag', keys: ['Escape'] },
+      { label: 'Click, or drag around things, to add them to what is selected', keys: ['Shift', MOD] },
+    ],
+  },
+  {
+    label: 'On what you clicked',
+    items: [
+      { label: 'Go along the Scenes, a Frame at a time for a sound, a marker, a point or an end of the range', keys: ['\u2190', '\u2192'] },
+      { label: 'Move a Part on the Stage, ten times as far with Shift', keys: ['\u2190', '\u2192', '\u2191', '\u2193'] },
+      { label: 'Select a Scene, a sound or a Part, type the words of a Part on the Stage', keys: ['Enter'] },
+      { label: 'Name a marker', keys: ['F2'] },
+      { label: 'Take a marker or a point out', keys: ['Delete', 'Backspace'] },
+      { label: 'Slip a sound: drag the grip at the foot of a sound', keys: [] },
+    ],
+  },
+]
 
 /**
  * The Guide, Crew > Guide (#27). Called once Setup has passed: with seen false (the first launch) the
@@ -12,7 +41,20 @@ export function wireGuide(seen: boolean) {
     panel.showModal()
     panel.focus() // the panel, not the first control: no focus ring on Close
   }
-  provide({ guide: { run: open } })
+  const keys = $('guide-keys')
+  const [make, text] = [(tag: string) => document.createElement(tag), (tag: string, textContent: string) => Object.assign(document.createElement(tag), { textContent })]
+  for (const { label, items } of [...BY_HAND, ...keyList(MAC)]) {
+    const list = make('ul')
+    list.setAttribute('aria-label', label)
+    for (const item of items) {
+      const [row, names] = [make('li'), make('span')]
+      names.append(...item.keys.map((k) => text('kbd', k)))
+      row.append(text('span', item.label), names)
+      list.append(row)
+    }
+    keys.append(text('h4', label), list)
+  }
+  provide({ guide: { run: open }, keys: { run: () => (open(), keys.scrollIntoView()) } })
   $('guide-close').addEventListener('click', () => panel.close())
   // Keys in the panel are not the transport's or the Notes' (Space, N), as in Settings.
   panel.addEventListener('keydown', (e) => panel.open && e.stopPropagation()) // not while it fades out, still holding the focus

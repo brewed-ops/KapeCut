@@ -186,6 +186,25 @@ export function wirePartEdits(o: {
       const changes = nudged(held as HeldPart[], frames, o.fps)
       if (Object.keys(changes).length) save(name, changes, key)
     },
+    /** Has the Parts at `places` start or end at Project time t, those that can. False: none of them. */
+    trim(places: readonly number[], edge: 'start' | 'end', t: number) {
+      if (!mayEdit()) return true // why is said
+      const changes: EditChanges = {}
+      let n = 0
+      for (const at of places) {
+        // In the Strip at t, when that shows it.
+        const part = clips(at).find((p) => { const c = o.clock(p.scene); return !!c && t > c.start - 1e-6 && t < c.end + 1e-6 })
+        const held = part && hold(at, part.scene)
+        if (!held) continue
+        const move = partMove([held], edge === 'start' ? 'from' : 'to', o.fps)
+        const by = t - move.edges(0)[0]
+        if (Math.abs(by) < 1e-6 || !move.fits(by)) continue
+        for (const [file, values] of Object.entries(move.changes(by))) changes[file] = { ...changes[file], ...values }
+        n++
+      }
+      if (n) save(n > 1 ? `Trim ${n} Parts` : 'Trim Part', changes)
+      return n > 0
+    },
     /** Those of `places` the user changed. */
     edited: (places: readonly number[]) => places.filter((at) => clips(at).some((p) => p.edited)),
     /** Takes out every value the user set of these Parts, so that they are as their Scene has them. */

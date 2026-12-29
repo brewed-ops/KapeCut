@@ -393,7 +393,12 @@ export function wireSelect(o: {
   const atPlayhead = (what: 'split' | Edge): Command => ({
     run: () => {
       const s = now()
-      if (s.part.length && !s.strip.length && !s.sound.length) return say('A Part is cut together with its Scene. Select the Scene, or nothing, then try again')
+      if (s.part.length && !s.strip.length && !s.sound.length) {
+        if (what === 'split') return say('A Part is cut together with its Scene. Select the Scene, or nothing, then try again')
+        if (!o.parts.trim(s.part, what, frameTime())) say(`That Part cannot ${what} at the playhead. Move the playhead, then try again`)
+        else if (said) say('')
+        return
+      }
       const kinds: (keyof typeof cuts)[] = s.sound.length ? (s.strip.length ? ['sound', 'strip'] : ['sound']) : ['strip']
       const [then, n] = [{ strip: s.strip, sound: s.sound, part: s.part }, { strip: 0, sound: 0 }]
       let [change, seek, why]: [Partial<Film>, number | undefined, string] = [{}, undefined, '']
