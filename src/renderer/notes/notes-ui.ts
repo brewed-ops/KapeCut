@@ -522,7 +522,7 @@ export function wireNotes(o: Options) {
         }
         jump.addEventListener('click', jumpTo)
         edit.addEventListener('click', () => {
-          if (unsaved()) return (text.focus(), tell('Save or cancel this Note first'))
+          if (unsaved()) return (text.focus(), tell('Save this first'))
           closePop()
           jumpTo()
           editing = note.n

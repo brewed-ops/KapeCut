@@ -379,7 +379,7 @@ test('a half-typed Note outlives Edit on another, a new size and another Project
     await page.getByRole('button', { name: 'Edit Note 1' }).click()
     await expect(box).toHaveValue('Half a thou')
     await expect(box).toBeFocused()
-    await expect(page.locator('#notes-told')).toHaveText('Save or cancel this Note first')
+    await expect(page.locator('#notes-told')).toHaveText('Save this first')
     if (process.env.KAPECUT_WALK) await page.screenshot({ path: join(process.env.KAPECUT_WALK, 'note-kept.png') })
     await at(20)
 
@@ -390,6 +390,7 @@ test('a half-typed Note outlives Edit on another, a new size and another Project
     await expect(box).toBeVisible()
     await expect(box).toHaveValue('Half a thou')
     await expect(box).toBeFocused()
+    if (process.env.KAPECUT_WALK) await page.screenshot({ path: join(process.env.KAPECUT_WALK, 'note-back.png') })
 
     // Another Project has none of it; back in this one it is there again.
     await go(other)
