@@ -1,10 +1,10 @@
-import { app, BrowserWindow, dialog, type WebContents } from 'electron'
+import { app, BrowserWindow, dialog, shell, type WebContents } from 'electron'
 import { execFile, spawn, type ChildProcess } from 'node:child_process'
-import { mkdtemp, open, rename, rm, writeFile, type FileHandle } from 'node:fs/promises'
+import { access, mkdtemp, open, rm, writeFile, type FileHandle } from 'node:fs/promises'
 import { basename, dirname, join } from 'node:path'
 import { handle } from './app-sender'
 import { audioInputs, filterFromFile, readRange, remuxArgs, type AudioInput, type Range } from './mix'
-import { markLanded, ownLanded } from './owned-writes'
+import { placeExport } from './place-export'
 import { ffmpegVersion } from './setup-checks'
 
 type Job = { target: string; scratch: string; file: FileHandle; dir: string; audio: AudioInput[]; range?: Range; ffmpeg?: ChildProcess }
@@ -13,8 +13,11 @@ type Job = { target: string; scratch: string; file: FileHandle; dir: string; aud
 // and mixes in the Audio files, and only a finished remux is renamed over <target>, so cancelling never touches a file
 // the user already had.
 let job: Job | null = null
+let placing: Promise<string> | null = null // a finished film on its way to its place: no cancel stops it any more
+let written: string | null = null // the file the last finished Export made: the only one export:show opens a folder for
 let fullSpeed: WebContents | null = null // the page an Export runs in, unthrottled meanwhile
 let run = 0 // bumped each time an Export starts or stops running: a reload keeps the WebContents, so it tells pages apart
+let turned = () => {} // exporting() may have changed
 const part = (j: Job) => join(j.scratch, 'encoded.mp4')
 const remuxed = (j: Job) => join(j.scratch, 'remuxed.mp4')
 
@@ -24,6 +27,7 @@ function discard() {
   if (!job) return discarding
   const { scratch, file, ffmpeg } = job
   job = null
+  turned()
   ffmpeg?.kill()
   return (discarding = (async () => {
     await file.close().catch(() => {})
@@ -67,9 +71,14 @@ const version = () =>
 const NO_TOOLS = 'the video tools could not be started. Restart KapeCut, then export again'
 
 /** Whether an Export is writing: quitting now would throw it away. */
-export const exporting = () => job !== null
+export const exporting = () => job !== null || placing !== null
 
-export function handleExport(projectDir: () => string | null) {
+/** Before the app quits: the scratch files go, and a finished film gets its place first. */
+export const endExport = () => Promise.allSettled([discard(), placing])
+
+/** changed: exporting() may be another now. */
+export function handleExport(projectDir: () => string | null, changed = () => {}) {
+  turned = changed
   // The Audio files as ffmpeg inputs. Throws naming a missing file, or when this ffmpeg cannot mix.
   async function checkAudio(audio: unknown) {
     const dir = projectDir()
@@ -81,7 +90,6 @@ export function handleExport(projectDir: () => string | null) {
   // Before the Scenes open at another size, which can take a while, so a missing file is reported first.
   handle('export:check', (_e, audio: unknown) => checkAudio(audio).then(() => {}))
   const discardNow = () => void discard().catch((e) => console.warn('[kapecut] Could not remove the Export scratch folder:', e))
-  app.on('before-quit', discardNow) // best effort: don't leave scratch files behind when the app closes mid-Export
   handle('export:begin', async (e, defaultName: string, audio: unknown, part: unknown) => {
     // A page reloaded or crashed during an await here has dropped this Export, and a newer one may run.
     const mine = run
@@ -111,6 +119,7 @@ export function handleExport(projectDir: () => string | null) {
         throw err
       }
       job = { target, scratch, file, dir, audio: inputs, range }
+      turned()
     } catch (err) {
       await rm(scratch, { recursive: true, force: true })
       throw err
@@ -128,17 +137,25 @@ export function handleExport(projectDir: () => string | null) {
       await current.file.close()
       await remux(current)
       if (job !== current) throw new Error('Export cancelled')
-      job = null // past the point of no return: a late cancel must not undo a replaced target
+      // past the point of no return: a late cancel must not undo a replaced target
+      placing = placeExport(current.scratch, remuxed(current), current.target)
+      job = null
     } catch (err) {
       if (job === current) await discard() // cancelled meanwhile: discard already ran
       throw err
     }
     try {
-      markLanded(current.target) // before the rename: the watcher may report it first
-      await rename(remuxed(current), current.target).catch((err) => (ownLanded(current.target), Promise.reject(err)))
+      return (written = await placing!)
     } finally {
-      await rm(current.scratch, { recursive: true, force: true })
+      placing = null
+      turned()
     }
+  })
+  // Takes nothing from the page: a Scene shares its origin. false: the file is not there any more.
+  handle('export:show', async () => {
+    if (!written || !(await access(written).then(() => true, () => false))) return false
+    shell.showItemInFolder(written)
+    return true
   })
   handle('export:abort', discard)
   // A hidden, minimised or covered window throttles timers and stops frames, so the Scenes stall mid-Export (#51).

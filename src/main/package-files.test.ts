@@ -43,3 +43,13 @@ test('no shipped Template only holds a place', () => {
   const cards = readdirSync('skills/templates').map((d) => JSON.parse(readFileSync(`skills/templates/${d}/template.json`, 'utf8')))
   expect(cards.filter((c) => c.standIn).map((c) => c.name)).toEqual([])
 })
+
+// The fonts are in the app, and their licence has to go wherever they go.
+test('KapeCut’s own licence and that of each font are in the package', () => {
+  const at = 'src/renderer/styles/fonts'
+  const licences = readdirSync(at).filter((f) => f.startsWith('OFL-'))
+  expect(licences.length).toBeGreaterThan(0)
+  for (const font of readdirSync(at).filter((f) => f.endsWith('.woff2'))) expect(licences.some((l) => font.toLowerCase().startsWith(l.slice(4, -4))), font).toBe(true)
+  for (const f of licences) expect(readFileSync(`resources/licences/fonts/${f}`, 'utf8')).toBe(readFileSync(`${at}/${f}`, 'utf8'))
+  expect(pkg.build.files).toContain('LICENSE')
+})

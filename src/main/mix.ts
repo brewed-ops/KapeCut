@@ -80,6 +80,7 @@ function pieceOf(a: AudioInput) {
 /**
  * ffmpeg args that copy the encoded H.264 into out (faststart, BT.709 tags) and, when there is audio, mix every file, cut and
  * faded, at its start and volume into one AAC track cut to the video's length. No audio: video only.
+ * A sound file can only be read itself: one that is really a list of addresses opens none of them.
  * range: the seconds of the film the video shows, when not all of it; the finished mix is cut to it.
  */
 export function remuxArgs(encoded: string, audio: AudioInput[], out: string, range?: Range) {
@@ -105,7 +106,7 @@ export function remuxArgs(encoded: string, audio: AudioInput[], out: string, ran
   // By sample: a Frame is a whole number of them at 30 and 60 fps.
   const cut = range ? `,atrim=start_sample=${samples(range.start)}:end_sample=${samples(range.end)},asetpts=N/SR/TB` : ''
   const mix = `${audio.map((_, i) => `[a${i}]`).join('')}amix=inputs=${audio.length}:normalize=0,asetpts=N/SR/TB,apad${cut}[mix]`
-  return [...head, ...audio.flatMap((a) => ['-i', a.path]), '-filter_complex', [...lanes, mix].join(';'),
+  return [...head, ...audio.flatMap((a) => ['-protocol_whitelist', 'file', '-i', a.path]), '-filter_complex', [...lanes, mix].join(';'),
     '-map', '0:v', '-map', '[mix]', ...video, '-c:a', 'aac', '-b:a', '192k', '-shortest', ...tail]
 }
 

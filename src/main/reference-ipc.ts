@@ -1,6 +1,7 @@
 import { app, BrowserWindow, dialog, type IpcMainInvokeEvent } from 'electron'
 import { handle } from './app-sender'
 import { readReference, removeReference, takeReference, useReference } from './reference'
+import { styleChanged } from './template-bridge'
 import type { Trash } from './templates'
 import type { VideoTools } from './video-tools'
 
@@ -53,7 +54,12 @@ export function handleReference(o: { project: () => string | null; known: string
     return true
   })
   handle('reference:cancel', () => job?.abort())
-  handle('reference:use', (_e, sure: unknown) => useReference(project(), o.known, o.trash, sure === true))
+  handle('reference:use', async (_e, sure: unknown) => {
+    const dir = project()
+    const done = await useReference(dir, o.known, o.trash, sure === true)
+    if (done === 'done') styleChanged(dir, 'Change Style')
+    return done
+  })
   handle('reference:remove', async () => {
     const dir = project()
     await removeReference(dir, o.trash)

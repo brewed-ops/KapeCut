@@ -1,22 +1,23 @@
+import { execFile } from 'node:child_process'
 import { appendFileSync, mkdtempSync, realpathSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { homedir, tmpdir } from 'node:os'
 import { isAbsolute, join, relative } from 'node:path'
 import { runAgent, type Run } from './agent-run'
-import { agentArgs, agentEnv, CALLED, claudeSettings, effortEnv, failed, logLine, RUNNABLE, scrub, type AgentEvent, type AgentName, type End } from './agents'
+import { agentArgs, agentEnv, CALLED, claudeSettings, effortEnv, failed, itsEnv, launchLine, logLine, readsLimited, realFolders, RUNNABLE, scrub, sharedTools, signInNames, toolFolders, type AgentEvent, type AgentName, type End, type Reach } from './agents'
 import { handle } from './app-sender'
-import { openAsks, readState, scenesNow, type Asks } from './film/files'
+import { openAsks, putState, readState, scenesNow, type Asks } from './film/files'
 import { inner, work, type Job, type Work } from './film/run'
 import { MAX_ASK, type Ask, type Doing, type Fault, type Left } from '../renderer/agent/film'
-import { findOnPath } from './setup-checks'
+import { findOnPath, findProgram } from './setup-checks'
 import { HOST } from './terminal'
 
 /**
  * An event as the page hears it. run: which one since KapeCut opened. n: its place in the run, from 0. at: ms, as Date.now().
  * One run is all that a press of a button led to, though the AI's program may be started several times for it (film/run.ts): it has one `started`
  * and one end. `step`: what is done from here on; scene: the one a change is asked about. On the end: about: a film or only a change of
- * one; said: the AI's last words for the user; faults: what KapeCut still finds wrong in the film.
+ * one; said: the AI's last words for the user; faults: what KapeCut still finds wrong in the film; unchecked: it could not look.
  */
-export type AgentNews = (AgentEvent | { kind: 'step'; doing: Doing; ask?: number; scene?: string }) & { run: number; n: number; at: number; agent: AgentName; about?: 'film' | 'ask'; said?: string; faults?: Fault[] }
+export type AgentNews = (AgentEvent | { kind: 'step'; doing: Doing; ask?: number; scene?: string }) & { run: number; n: number; at: number; agent: AgentName; about?: 'film' | 'ask'; said?: string; faults?: Fault[]; unchecked?: true }
 
 const MAX_TEXT = 256 * 1024
 const MAX_LOG = 256 * 1024
@@ -62,7 +63,7 @@ export function handleAgent(o: { project: () => string | null; data: string; rea
     }
   }
 
-  handle('agent:found', () => RUNNABLE.filter((a) => findOnPath(a)))
+  handle('agent:found', () => RUNNABLE.filter((a) => findProgram(a)))
   handle('agent:news', () => (past && past.project === o.project() ? past.news : []))
   handle('agent:stop', () => now?.stop())
   handle('agent:asks', async () => {
@@ -73,8 +74,18 @@ export function handleAgent(o: { project: () => string | null; data: string; rea
     const project = o.project()
     if (!project || now) return null
     const [state, asks] = [await readState(project), await asksOf(project)]
-    if (state && state.step !== 'done' && (await scenesNow(project)).length) return state.step
-    return asks.next() ? 'asks' : null
+    const film = !!state && (await scenesNow(project)).length > 0
+    if (film && (state.step === 'film' || state.step === 'look')) return state.step
+    return asks.next() ? 'asks' : film && state.changed ? 'look' : null
+  })
+  /** The user closed the line about what is left: the film is as they want it. No file of it changes, and nothing is made by itself. */
+  handle('agent:leave', async () => {
+    const project = o.project()
+    if (!project || now) return
+    const [state, asks] = [await readState(project), await asksOf(project)]
+    if (now) return
+    if (asks.next()) await asks.leave()
+    if (state) await putState(project, { ...state, step: state.step === 'film' ? 'left' : state.step === 'look' ? 'done' : state.step, changed: undefined })
   })
   handle('agent:drop-ask', async (_e, id: unknown) => {
     const project = o.project()
@@ -85,20 +96,36 @@ export function handleAgent(o: { project: () => string | null; data: string; rea
     const agent = RUNNABLE.find((a) => a === name)
     if (!agent) throw new Error('KapeCut cannot start that AI')
     if (now) throw new Error(`${CALLED[now.agent]} is still working`)
-    const program = findOnPath(agent)
+    const program = findProgram(agent)
     if (!program) throw new Error(`${CALLED[agent]} is not installed on this computer`)
     return { agent, program }
   }
-  /** Starts the program once in folder, a real path: all in it may be written, and nothing else. */
-  const begin = ({ agent, program }: ReturnType<typeof ready>, folder: string, tmp: string, text: string, job: Job | 'study', on: (e: AgentEvent) => void): Run => {
-    const settings = join(o.data, 'claude-settings.json')
-    const reads = job === 'study' ? [] : o.reads
-    if (agent === 'claude') writeFileSync(settings, JSON.stringify(claudeSettings(HOST, reads.map(real), (p) => !!statSync(p, { throwIfNoEntry: false })?.isDirectory()), null, 2))
-    return runAgent({ agent, program, args: agentArgs(agent, HOST, settings, job), env: { ...agentEnv(process.env, tmp), ...effortEnv(job) } as NodeJS.ProcessEnv, project: folder, text, on: (e) => (log(agent, e), on(e)) })
+  const settings = join(o.data, 'claude-settings.json') // there while Claude runs: it names the Project
+  const versions = new Map<string, Promise<string>>()
+  /** What `--version` says, '' when it says nothing. Asked once for each program: a new version has a path or a time of its own. */
+  const versionOf = (agent: AgentName, program: string) => {
+    const key = `${program} ${statSync(program, { throwIfNoEntry: false })?.mtimeMs}`
+    if (!versions.has(key)) {
+      const { file, args, options } = launchLine(program, ['--version'], HOST, process.env)
+      versions.set(key, new Promise((done) => execFile(file, args, { ...options, encoding: 'utf8', env: itsEnv(agent, process.env) as NodeJS.ProcessEnv, timeout: 20_000 }, (e, out) => done(e ? '' : out))))
+    }
+    return versions.get(key)!
+  }
+  /** Starts the program once in folder, a real path: all in it may be written, and nothing else. What it may read: ADR 0024. */
+  const begin = async ({ agent, program: named }: ReturnType<typeof ready>, folder: string, tmp: string, text: string, job: Job | 'study', on: (e: AgentEvent) => void): Promise<Run> => {
+    const windows = HOST === 'win'
+    const program = windows ? named : real(named) // Codex starts itself again inside its sandbox, where the links to it may not be there
+    const programs = [program, ...['node', 'ffmpeg', 'ffprobe'].map((name) => findOnPath(name))]
+    const can: Reach = { project: folder, tmp, reads: (job === 'study' ? [] : o.reads).map(real), tools: windows ? [] : [...toolFolders(programs, homedir(), real), ...(agent === 'codex' ? sharedTools() : [])] }
+    const limited = agent === 'codex' && readsLimited(HOST, await versionOf(agent, program), can)
+    if (agent === 'claude') writeFileSync(settings, JSON.stringify(claudeSettings(HOST, can, signInNames(agent, process.env)), null, 2))
+    const env = { ...agentEnv(agent, process.env, tmp, windows ? [] : realFolders(programs, homedir(), real)), ...effortEnv(job) } as NodeJS.ProcessEnv
+    return runAgent({ agent, program, args: agentArgs(agent, HOST, settings, job, limited ? can : undefined), env, project: folder, text, on: (e) => (log(agent, e), on(e)) })
   }
   const temp = () => real(mkdtempSync(join(tmpdir(), 'kapecut-run-')))
   const untemp = (tmp: string) => {
     try {
+      rmSync(settings, { force: true })
       rmSync(tmp, { recursive: true, force: true, maxRetries: 5 })
     } catch (e) {
       console.error('[kapecut] an Agent’s temp folder stays:', e)
@@ -132,10 +159,11 @@ export function handleAgent(o: { project: () => string | null; data: string; rea
     const round: Work['round'] = async (job, text) => {
       stop.signal.throwIfAborted()
       let said = ''
-      at = begin(who, project, tmp, text, job, (e) => {
+      at = await begin(who, project, tmp, text, job, (e) => {
         if (e.kind === 'says') said = e.text
         if (inner(e)) tell(e)
       })
+      if (stop.signal.aborted) await at.stop() // stopped while it was being started
       return { end: await at.ended, said }
     }
     const all = (async () => {
@@ -147,7 +175,7 @@ export function handleAgent(o: { project: () => string | null; data: string; rea
           { project: open, skill: o.skill, round, asks, stop: stop.signal, heard: o.heard, look: async (look) => (await o.page?.look(look)) ?? null, list: async () => (await o.page?.list()) ?? null, edited: () => o.edited?.(), doing: (doing, ask) => tell({ kind: 'step', doing, ...(ask && { ask: ask.id, ...(ask.scene && { scene: ask.scene }) }) }) },
           prompt,
         )
-        last = { ...over.end, ...(o.skill && { ...about, ...(over.said && { said: over.said }), ...(over.faults.length && { faults: over.faults }) }) }
+        last = { ...over.end, ...(o.skill && { ...about, ...(over.said && { said: over.said }), ...(over.faults.length && { faults: over.faults }), ...(over.unchecked && { unchecked: true as const }) }) }
       } catch (e) {
         if (!stop.signal.aborted) {
           console.error('[kapecut] The run ended:', e)
@@ -190,15 +218,22 @@ export function handleAgent(o: { project: () => string | null; data: string; rea
   }
   return {
     busy: () => !!now,
+    /** The name of the Agent at work, as the user knows it. */
+    working: () => now && CALLED[now.agent],
     /** Aborted once the user stops the run at work. */
     stopping: () => now?.signal,
     ready,
     /** A run for the study of a video (#117), in a folder made for it, outside the Project. The page hears nothing of it as a run: no film comes of it. */
     study: (agent: AgentName, folder: string, text: string, on: (e: AgentEvent) => void): { ended: Promise<End> } => {
       const tmp = temp()
+      const stop = new AbortController()
       const run = begin(ready(agent), real(folder), tmp, text, 'study', on)
-      now = { agent, stop: run.stop }
-      return { ended: run.ended.then((end) => (untemp(tmp), (now = undefined), end)) }
+      const ended = run
+        .then(async (r) => (stop.signal.aborted && (await r.stop()), r.ended))
+        .catch((e) => (console.error('[kapecut] The study could not start:', e), failed(agent, 'crashed')))
+        .then((end) => (untemp(tmp), (now = undefined), end))
+      now = { agent, stop: async () => (stop.abort(), await (await run.catch(() => null))?.stop(), await ended) }
+      return { ended }
     },
     /** Ends the run, for good, and all it started. */
     stop,

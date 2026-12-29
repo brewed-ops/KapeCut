@@ -4,7 +4,7 @@ import { delimiter, join } from 'node:path'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import type { AgentName } from './agents'
 import { connectAgent, INSTALLERS, installLine, readStatus, stateOf, whyNot, type Connecting, type Progress } from './connect'
-import { findOnPath } from './setup-checks'
+import { findOnPath, findProgram, makersFirst } from './setup-checks'
 import { standInComputer } from './stand-in-connect'
 
 // Every program and installer here is a stand-in: no account, no network.
@@ -113,6 +113,30 @@ test.skipIf(!MAC).each([['offline', 'offline'], ['blocked', 'blocked'], ['broken
   const { job, heard } = begin('codex')
   expect(await job.ended).toBe(why)
   expect(heard.some((h) => h.kind === 'signing-in')).toBe(false)
+})
+
+test.skipIf(!MAC)('the new one is used, also when an old one from elsewhere stands before it on PATH, and after KapeCut was opened again', async () => {
+  pc.has('claude')
+  pc.signedIn('claude')
+  makersFirst([])
+  try {
+    expect(findProgram('claude', env)).toBe(join(pc.bin, 'claude'))
+    pc.set('how-install', 'blocked')
+    expect(await begin('claude', { renew: true }).job.ended).toBe('blocked')
+    expect(findProgram('claude', env)).toBe(join(pc.bin, 'claude'))
+    pc.set('how-install', '')
+    expect(await begin('claude', { renew: true }).job.ended).toBe('ready')
+    const fresh = join(pc.home, '.local', 'bin', 'claude')
+    expect(findProgram('claude', env)).toBe(fresh)
+    const kept = makersFirst()
+    expect(kept).toEqual(['claude'])
+    makersFirst([]), makersFirst(kept)
+    expect(findProgram('claude', env)).toBe(fresh)
+    rmSync(fresh)
+    expect(findProgram('claude', env)).toBe(join(pc.bin, 'claude')) // taken off again
+  } finally {
+    makersFirst([])
+  }
 })
 
 test('no internet: nothing is started, and a sign-in that waits ends', async () => {

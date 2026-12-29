@@ -45,6 +45,11 @@ const decode = (text: string) => {
   }
 }
 
+/** The Style is a folder in the trash now: Undo says so, and does not take back the edit before it. Not over a folder still in Set-up: no edit was made there yet. */
+export function styleChanged(dir: string, name: 'Change Style' | 'Remove Style') {
+  if (existsSync(join(dir, 'project.json'))) addFixed(dir, name, 'To go back, pick the Style you had in the Templates tab, or take it out of the trash')
+}
+
 /** ready: resolves once the video tools can be used. */
 export function handleTemplates(roots: Roots, projectDir: () => string | null, ready: (signal: AbortSignal) => Promise<void>) {
   const { own, shipped } = roots
@@ -73,14 +78,15 @@ export function handleTemplates(roots: Roots, projectDir: () => string | null, r
     if (exporting()) throw new Error('Change the Style once the Export is done')
     const [root, folder] = templateAt(roots, id) ?? [shipped, '']
     const done = await changeStyle(root, folder, dir, (p) => shell.trashItem(p), sure === true, [shipped, own])
-    // Not over a folder still in Set-up: no edit was made there yet.
-    if (done === 'done' && existsSync(join(dir, 'project.json'))) addFixed(dir, 'Change Style', 'To go back, pick the Style you had in the Templates tab, or take it out of the trash')
+    if (done === 'done') styleChanged(dir, 'Change Style')
     return done
   })
   handle('templates:none', async () => {
     const dir = project()
     if (exporting()) throw new Error('Change the Style once the Export is done')
+    const had = await readStyle(dir)
     await dropStyle(dir, (p) => shell.trashItem(p))
+    if (had) styleChanged(dir, 'Remove Style')
   })
   handle('templates:rename', async (_e, id: unknown, name: unknown) => {
     const folder = mine(id)

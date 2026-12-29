@@ -1,5 +1,6 @@
 import type { SpawnOptions } from 'node:child_process'
-import { posix, win32 } from 'node:path'
+import { existsSync, readdirSync, realpathSync } from 'node:fs'
+import { dirname, join, posix, relative, sep, win32 } from 'node:path'
 import type { Os } from '../renderer/setup/setup'
 
 // The Agents KapeCut can start itself (ADR 0016): how each is started, and what its stream of JSON lines says as the few
@@ -157,9 +158,9 @@ export function reader(agent: AgentName, project: string): (line: unknown) => He
  * The flags. All fixed but settings, a file of KapeCut's own: the job itself goes in on standard input. Nothing of the owner's
  * settings is loaded: their lists of extra folders, allowed commands and servers would add to ours and let a run write
  * elsewhere. Their sign-in stays. job 'study' (#117): it looks at pictures of somebody else's video and writes what it sees, so it gets
- * what that takes and no more.
+ * what that takes and no more. limits: what Codex may reach, for a version that can be told (readsLimited).
  */
-export function agentArgs(agent: AgentName, os: Os, settings: string, job: 'film' | 'look' | 'ask' | 'study' = 'film'): string[] {
+export function agentArgs(agent: AgentName, os: Os, settings: string, job: 'film' | 'look' | 'ask' | 'study' = 'film', limits?: Reach): string[] {
   if (agent === 'claude') {
     // Claude has no sandbox on Windows, so no command there could be kept in the Project: file tools only.
     const tools = job === 'study' ? 'Read,Write' : `Read,Edit,Write,Glob,Grep${os === 'win' ? '' : ',Bash'}`
@@ -167,27 +168,96 @@ export function agentArgs(agent: AgentName, os: Os, settings: string, job: 'film
   }
   const config = [
     'approval_policy=never', // what the sandbox refuses stays refused: nobody is there to say yes
-    'sandbox_workspace_write.exclude_slash_tmp=true', // it has a temp folder of its own (agentEnv)
+    // It has a temp folder of its own (agentEnv). A profile and --sandbox do not go together: with both, the profile is passed over.
+    ...(limits ? ['default_permissions=kapecut', `permissions.kapecut.filesystem=${codexReach(limits)}`] : ['sandbox_workspace_write.exclude_slash_tmp=true']),
+    'project_doc_max_bytes=0', // an AGENTS.md in the Project may be a stranger's
+    'shell_environment_policy.ignore_default_excludes=false', // its commands do not get names with KEY, SECRET or TOKEN
     // These work outside the sandbox. By -c, as an unknown name there is no error in an older version.
     ...['hooks', 'apps', 'plugins', 'browser_use', 'computer_use'].map((f) => `features.${f}=false`),
     // The sandbox that asks for no administrator: the newest where Windows has it.
     ...(os === 'win' ? ['features.prefer_mxc=true', 'windows.sandbox=unelevated'] : []),
     ...(job === 'ask' ? ['model_reasoning_effort=low'] : []), // a small change needs no long thought
   ]
-  return ['exec', '--json', '--sandbox', 'workspace-write', '--skip-git-repo-check', '--ignore-user-config', '--ignore-rules', '--color', 'never', ...config.flatMap((c) => ['-c', c]), '-']
+  return ['exec', '--json', ...(limits ? [] : ['--sandbox', 'workspace-write']), '--skip-git-repo-check', '--ignore-user-config', '--ignore-rules', '--color', 'never', ...config.flatMap((c) => ['-c', c]), '-']
 }
 
-/** The settings Claude runs with. reads: what it may read outside the Project (the instructions, the Session file). */
-export function claudeSettings(os: Os, reads: string[], isFolder: (path: string) => boolean) {
+/**
+ * What an Agent may reach on the disk (ADR 0024), beside what the system itself needs. writes: the Project and the temp folder of the run.
+ * reads: the instructions. tools: where the programs are that it and its commands start (toolFolders).
+ */
+export type Reach = { project: string; tmp: string; reads: string[]; tools: string[] }
+
+// The Project by its name for the folder it is started in: a path with [ ] or * in it is read as a pattern, and refused.
+const codexReach = ({ tmp, reads, tools }: Reach) =>
+  `{${[[':minimal', 'read'], ...[...reads, ...tools].map((p) => [p, 'read']), [tmp, 'write']].map((l) => l.map((v) => JSON.stringify(v)).join('=')).join(',')},":workspace_roots"={"."="write"}}`
+
+/** Where these programs really are, when that is in the home folder. */
+export const realFolders = (programs: (string | null)[], home: string, real: (path: string) => string = realpathSync) =>
+  [...new Set(programs.flatMap((p) => (p ? [dirname(real(p))] : [])))].filter((dir) => dir.startsWith(home + sep))
+
+/** Homebrew's and MacPorts' programs, which are not of the system. Not all they keep: their `var` has databases, their `etc` settings. */
+export function sharedTools(tops = ['/opt/homebrew', '/usr/local', '/home/linuxbrew/.linuxbrew', '/opt/local']): string[] {
+  const own = /^(bin|sbin|opt|Cellar|Caskroom|Frameworks|lib|libexec|share)$/
+  const inside = (dir: string, name: RegExp) => {
+    try {
+      return readdirSync(dir).filter((d) => name.test(d)).map((d) => join(dir, d))
+    } catch {
+      return [] // not on this computer
+    }
+  }
+  const system = ['/System/Library/OpenSSL', '/etc/ssl'].filter((d) => existsSync(d)) // without its settings Node does not start
+  return [...system, ...tops.flatMap((top) => [...inside(top, own), ...inside(join(top, 'etc'), /^(openssl|ca-certificates|fonts$)/)])]
+}
+
+/** Codex knows permission profiles from 0.138 on. On Windows they are not tried yet, so there it runs as before (ADR 0024). version: what `codex --version` says. */
+export function readsLimited(os: Os, version: string, { tmp, reads, tools }: Reach) {
+  const [, major, minor] = /(\d+)\.(\d+)\.\d+/.exec(version) ?? []
+  return os !== 'win' && (Number(major) > 0 || Number(minor) >= 138) && ![tmp, ...reads, ...tools].some((p) => /[[\]*?]/.test(p))
+}
+
+/**
+ * The settings Claude runs with. Its file tools ask before they read outside the Project, and nobody is there to say yes, so only the instructions
+ * are named. Its commands keep out of the home folder but for `can`; a version that does not know a name here passes over it. own: the names in
+ * its environment that no command gets. (blockReadsOutsideWorkingDirectories would do for both, but then Claude refuses most commands with node or a variable.)
+ */
+export function claudeSettings(os: Os, can: Reach, own: string[] = []) {
   const rule = (path: string) => {
     const from = os === 'win' ? path.replace(/^([a-z]):/i, (_, d: string) => `/${d.toLowerCase()}`).replaceAll('\\', '/') : path
-    return `Read(/${from.replace(/[[\]*?!\\]/g, '\\$&')}${isFolder(path) ? '/**' : ''})`
+    return `Read(/${from.replace(/[[\]*?!\\]/g, '\\$&')}/**)`
   }
   return {
-    permissions: { allow: reads.map(rule), blockWritesOutsideWorkingDirectories: true, disableBypassPermissionsMode: 'disable' },
+    permissions: { allow: can.reads.map(rule), blockWritesOutsideWorkingDirectories: true, disableBypassPermissionsMode: 'disable' },
     disableAllHooks: true,
-    ...(os !== 'win' && { sandbox: { enabled: true, failIfUnavailable: true, autoAllowBashIfSandboxed: true, allowUnsandboxedCommands: false } }),
+    ...(os !== 'win' && {
+      sandbox: {
+        enabled: true,
+        failIfUnavailable: true,
+        autoAllowBashIfSandboxed: true,
+        allowUnsandboxedCommands: false,
+        filesystem: { denyRead: ['~/'], allowRead: [can.project, can.tmp, ...can.reads, ...can.tools] },
+        credentials: { envVars: own.map((name) => ({ name, mode: 'deny' })) },
+      },
+    }),
   }
+}
+
+/**
+ * The folders in the home folder that these programs need to start, each a real path. A version manager's hidden folder (.nvm, .volta) counts
+ * whole, as its programs are small ones that look for the real one there; else the folder of the program, or the one that holds its `bin`.
+ */
+export function toolFolders(programs: (string | null)[], home: string, real: (path: string) => string = realpathSync): string[] {
+  const found = new Set<string>()
+  for (const program of programs)
+    for (const path of program ? [program, real(program)] : []) {
+      const parts = relative(home, path).split(sep)
+      if (parts[0] === '..' || parts.length < 2 || relative(home, path) === path) continue
+      const folder = dirname(path)
+      const shared = ['.local', '.config', '.cache', '.claude', '.codex'].includes(parts[0])
+      const above = dirname(folder)
+      if (parts[0].startsWith('.') && !shared) found.add(join(home, parts[0]))
+      else found.add(/[\\/](bin|shims)$/.test(folder) && ![home, join(home, '.local')].includes(above) ? above : folder)
+    }
+  return [...found]
 }
 
 /**
@@ -197,14 +267,50 @@ export function claudeSettings(os: Os, reads: string[], isFolder: (path: string)
 export const effortEnv = (job: 'film' | 'look' | 'ask' | 'study') => (job === 'study' ? {} : { CLAUDE_CODE_EFFORT_LEVEL: job === 'ask' ? 'low' : 'medium' })
 
 type Env = Record<string, string | undefined>
-// Ours (Electron would start as plain Node), and those of a Claude session KapeCut itself was started from.
-const NOT_ITS = /^(ELECTRON_|KAPECUT_|CLAUDECODE$|CLAUDE_PID$|CLAUDE_CODE_(ENTRYPOINT|EXECPATH|SESSION|CHILD|MESSAGING|STARTER))/
+// All an Agent gets of the user's environment (ADR 0024): what programs need to start, find their files and reach the internet. A key or token
+// for something else stays here. Windows writes names in any case.
+const ITS = new RegExp(
+  `^(${[
+    'PATH|HOME|USER|LOGNAME|SHELL|TERM|COLORTERM|LANG|LANGUAGE|LC_\\w+|TZ|TMPDIR|TMP|TEMP|PWD|__CF_USER_TEXT_ENCODING|XDG_\\w+',
+    'PATHEXT|USERPROFILE|USERNAME|USERDOMAIN|HOMEDRIVE|HOMEPATH|APPDATA|LOCALAPPDATA|PROGRAMDATA|ALLUSERSPROFILE|PUBLIC|PROGRAMFILES(\\(X86\\))?|PROGRAMW6432|COMMONPROGRAMFILES(\\(X86\\))?|COMMONPROGRAMW6432',
+    'SYSTEMROOT|SYSTEMDRIVE|WINDIR|COMSPEC|OS|COMPUTERNAME|NUMBER_OF_PROCESSORS|PROCESSOR_\\w+|PSMODULEPATH',
+    'DISPLAY|WAYLAND_DISPLAY|DBUS_SESSION_BUS_ADDRESS|BROWSER', // Linux: the sign-in page and where a sign-in is kept
+    '(HTTPS?|ALL|NO|FTP)_PROXY|SSL_CERT_(FILE|DIR)|CURL_CA_BUNDLE|REQUESTS_CA_BUNDLE|GIT_SSL_CAINFO|NODE_EXTRA_CA_CERTS|NODE_USE_SYSTEM_CA|NODE_OPTIONS',
+    '(NVM|FNM|VOLTA|ASDF|MISE|NODENV|BUN|PNPM|HOMEBREW)_(DIR|BIN|HOME|DATA_DIR|ROOT|INSTALL|PREFIX|MULTISHELL_PATH)', // where a version manager has the programs
+    'STAND_IN(_DIR|_STREAMS|_HOME)?', // our tests' own Agent
+  ].join('|')})$`,
+  'i',
+)
+// Each Agent's own: a sign-in by key, a company's address, where it keeps its files. A cloud account goes along only when Claude is told to use it.
+const OWN: Record<AgentName, RegExp> = { claude: /^(ANTHROPIC|CLAUDE)_/i, codex: /^(OPENAI|CODEX)_/i }
+const CLOUD: [flag: string, names: RegExp][] = [
+  ['CLAUDE_CODE_USE_BEDROCK', /^AWS_/i],
+  ['CLAUDE_CODE_USE_MANTLE', /^AWS_/i],
+  ['CLAUDE_CODE_USE_VERTEX', /^(GOOGLE_|GCLOUD_|CLOUDSDK_|CLOUD_ML_|VERTEX_)/i],
+  ['CLAUDE_CODE_USE_FOUNDRY', /^AZURE_/i],
+]
+// Those of a Claude session KapeCut itself was started from.
+const NOT_ITS = /^(CLAUDE_PID|CLAUDE_CODE_(ENTRYPOINT|EXECPATH|SESSION\w*|CHILD\w*|MESSAGING\w*|STARTER\w*))$/
 
-export const itsEnv = (env: Env): Env => Object.fromEntries(Object.entries(env).filter(([name]) => !NOT_ITS.test(name)))
+const clouds = (agent: AgentName, env: Env) => (agent === 'claude' ? CLOUD.filter(([flag]) => env[flag] && !/^(0|false)$/i.test(env[flag])).map(([, names]) => names) : [])
 
-/** tmp: a folder of this run alone, so what it needs beside the Project is not the whole temp folder. */
-export const agentEnv = (env: Env, tmp: string): Env => ({
-  ...itsEnv(env),
+export function itsEnv(agent: AgentName, env: Env): Env {
+  const names = [ITS, OWN[agent], ...clouds(agent, env)]
+  return {
+    ...Object.fromEntries(Object.entries(env).filter(([name]) => !NOT_ITS.test(name) && names.some((n) => n.test(name)))),
+    NoDefaultCurrentDirectoryInExePath: '1', // Windows: a plain name is looked for on PATH only, never in the folder it works in, which is the Project
+  }
+}
+
+/** The names an Agent signs in with, which its commands have no use for. */
+export const signInNames = (agent: AgentName, env: Env) =>
+  Object.keys(itsEnv(agent, env)).filter((name) => (OWN[agent].test(name) && /KEY|TOKEN|SECRET|PASSWORD|HEADERS|CREDENTIAL/i.test(name)) || clouds(agent, env).some((n) => n.test(name)))
+
+/** tmp: a folder of this run alone, so what it needs beside the Project is not the whole temp folder. first: folders to
+ *  look for programs in before the user's own, off Windows: a version manager's folder on PATH may be a link its commands cannot follow. */
+export const agentEnv = (agent: AgentName, env: Env, tmp: string, first: string[] = []): Env => ({
+  ...itsEnv(agent, env),
+  ...(first.length && { PATH: [...first, env.PATH].join(':') }),
   TMPDIR: tmp,
   TMP: tmp,
   TEMP: tmp,

@@ -6,7 +6,7 @@ import type { Doing, Fault, Left } from './film'
 // What the user is told of a Run (ADR 0016), from its news. Pure; run-ui.ts shows it.
 
 /** did: the last thing the AI did that says something to the user, '' before the first. from: ms, when it began. doing: left out while it makes the film. */
-export type RunView = { run: number; agent: AgentName; from: number; did: string; end: (End & Pick<AgentNews, 'about' | 'said' | 'faults' | 'at'>) | null; doing?: Exclude<Doing, 'film'> }
+export type RunView = { run: number; agent: AgentName; from: number; did: string; end: (End & Pick<AgentNews, 'about' | 'said' | 'faults' | 'at' | 'unchecked'>) | null; doing?: Exclude<Doing, 'film'> }
 /** What the user may do after a Run: the same again, sign in, get the newest one, or with another AI. */
 export type Next = 'go-on' | 'sign-in' | 'update' | 'another'
 
@@ -40,6 +40,7 @@ export function runSays({ agent, end, doing }: RunView, film: boolean, answer = 
   const name = nameOf(agent)
   if (!end && doing) return { text: AT_WORK[doing](name), next: [] }
   if (!end) return { text: `${name} is making your film.`, next: [] }
+  if (end.kind === 'done' && end.unchecked && film) return { text: `${end.about === 'ask' ? `${answer || 'Done.'} ` : ''}${leftSays('look')} Press Go on to check it.`, next: ['go-on'] }
   if (end.kind === 'done' && end.about === 'ask') return { text: answer || 'Done.', next: [] }
   if (end.kind === 'done') return film ? { text: 'Your film is ready. Watch it once before you post it.', next: [] } : { text: `${name} ended without a film. Press Go on to try once more.`, next: ['go-on'] }
   return { text: end.message, next: nextAfter(end) }
@@ -64,5 +65,7 @@ export function faultsSay(faults: Fault[] = []) {
   if (!all.length) return ''
   return `${all.slice(0, 2).join(' ')}${all.length > 2 ? ` And ${all.length - 2} more like that.` : ''} Ask for it below, or change it by hand.`
 }
+/** Whether something is left undone after a Run: closing the line about it then means the film stays as it is. */
+export const undone = (end: RunView['end']) => !!end && (end.kind !== 'done' || !!end.unchecked)
 /** What KapeCut finds undone as it opens. */
 export const leftSays = (left: Exclude<Left, null>) => (left === 'asks' ? 'A change you asked for is still to be made.' : left === 'look' ? 'Your film was not checked to the end.' : 'Your film is not finished yet.')

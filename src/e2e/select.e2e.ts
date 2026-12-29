@@ -1,4 +1,5 @@
 import { expect, test, type ElectronApplication, type Locator, type Page } from '@playwright/test'
+import { boxOf } from './box'
 import { launch } from './launch'
 import { item, open, pick } from './menu'
 import { wav } from './wav'
@@ -65,7 +66,7 @@ test('click, Shift, Mod, a drag around things, Select all and Escape; it is read
     await isPicked(page, [0, 1, 2, 3], [0, 1], '4 Scenes and 2 sounds selected')
 
     // From free room in the second sound's Lane up over the first: only what the box touches. The playhead stays.
-    const [first, second] = [(await lane(page, 0).boundingBox())!, (await lane(page, 1).boundingBox())!]
+    const [first, second] = [await boxOf(lane(page, 0)), await boxOf(lane(page, 1))]
     const at = await page.locator('#frame-no').textContent()
     const drag = async (to: { x: number; y: number }) => {
       await page.mouse.move(first.x + 5, second.y + second.height / 2)
@@ -80,7 +81,7 @@ test('click, Shift, Mod, a drag around things, Select all and Escape; it is read
     await isPicked(page, [], [0], '1 sound selected')
     await expect(page.locator('#frame-no')).toHaveText(at!)
     // Escape in the middle of one gives back what was picked.
-    const s = (await strip(page, 0).boundingBox())!
+    const s = await boxOf(strip(page, 0))
     await drag({ x: s.x + 5, y: s.y + 5 })
     await isPicked(page, [0], [0], '1 Scene and 1 sound selected')
     await page.keyboard.press('Escape')
@@ -112,16 +113,16 @@ test('sounds picked together move together, by drag, arrow and nudge, each one s
     const drag = async (i: number, by: number) => {
       await drawn()
       await expect.poll(() => lane(page, i).evaluate((el) => el.getAnimations().length)).toBe(0)
-      const b = (await lane(page, i).boundingBox())!
+      const b = await boxOf(lane(page, i))
       await page.mouse.move(b.x + 40, b.y + b.height / 2)
       await page.mouse.down()
       await page.mouse.move(b.x + 40 + by, b.y + b.height / 2, { steps: 6 })
     }
     await lane(page, 0).click()
     await lane(page, 1).click({ modifiers: ['Shift'] })
-    const other = (await lane(page, 0).boundingBox())!.x
+    const other = (await boxOf(lane(page, 0))).x
     await drag(1, 90)
-    expect((await lane(page, 0).boundingBox())!.x).toBeGreaterThan(other + 60) // it shows while they move
+    expect((await boxOf(lane(page, 0))).x).toBeGreaterThan(other + 60) // it shows while they move
     await page.mouse.up()
     await expect.poll(starts).not.toEqual([0.5, 1.2])
     const [a, b] = starts()
@@ -173,7 +174,7 @@ test('sounds dragged together catch by any end of any of them, never on one anot
     const starts = () => read(dir).audio.map((a) => a.start)
     await lane(page, 1).click()
     await lane(page, 0).click({ modifiers: ['Shift'] })
-    const b = (await lane(page, 0).boundingBox())!
+    const b = await boxOf(lane(page, 0))
     const pps = (await page.locator('#tl-track').boundingBox())!.width / 3.5
     const to = (by: number, px: number) => page.mouse.move(b.x + 20 + by * pps + px, b.y + b.height / 2, { steps: 5 })
     await page.mouse.move(b.x + 20, b.y + b.height / 2)
@@ -410,11 +411,11 @@ test('a sound dragged while the Agent saves the list in another order is the one
   withFilm(async (page, dir) => {
     const [first, second] = [{ ...sound('x.wav', 0.5), to: 0.2 }, { ...sound('x.wav', 0.7), from: 0.2 }]
     await page.locator('#snap').click()
-    const b = await lane(page, 1).boundingBox()
+    const b = await boxOf(lane(page, 1))
     const px = (await page.locator('#tl-track').boundingBox())!.width / 3.5
-    await page.mouse.move(b!.x + b!.width / 2, b!.y + b!.height / 2)
+    await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2)
     await page.mouse.down()
-    await page.mouse.move(b!.x + b!.width / 2 + px, b!.y + b!.height / 2, { steps: 6 })
+    await page.mouse.move(b.x + b.width / 2 + px, b.y + b.height / 2, { steps: 6 })
     save(dir, { ...START, name: 'By the Agent', audio: [second, first] })
     await expect(page).toHaveTitle('By the Agent - KapeCut')
     await page.mouse.up()
@@ -422,11 +423,11 @@ test('a sound dragged while the Agent saves the list in another order is the one
     // Gone meanwhile: that is said, and nothing moves.
     await lane(page, 0).hover()
     await page.mouse.down()
-    await page.mouse.move(b!.x + 300, b!.y, { steps: 6 })
+    await page.mouse.move(b.x + 300, b.y, { steps: 6 })
     save(dir, { ...START, audio: [first] })
     await expect(page).toHaveTitle('Select - KapeCut')
     await page.mouse.up()
-    await expect(page.locator('#files-status')).toContainText('Your Agent changed x.wav while you dragged')
+    await expect(page.locator('#files-status')).toContainText('Your AI changed x.wav while you dragged')
     expect(read(dir).audio).toEqual([first])
   }, { audio: [{ ...sound('x.wav', 0.5), to: 0.2 }, { ...sound('x.wav', 0.7), from: 0.2 }] }))
 

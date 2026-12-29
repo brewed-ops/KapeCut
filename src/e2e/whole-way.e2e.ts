@@ -2,7 +2,7 @@ import { expect, test, type ElectronApplication, type Page } from '@playwright/t
 import { execFileSync } from 'node:child_process'
 import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { delimiter, join, resolve } from 'node:path'
+import { basename, delimiter, join, resolve } from 'node:path'
 import { standInSpeech } from '../main/stand-in-speech'
 import { answerSave, launch } from './launch'
 import { native, pick } from './menu'
@@ -121,7 +121,7 @@ async function film(on: On) {
   await seen('settings')
   await page.keyboard.press('Escape')
   await button(page, 'Export').click()
-  await expect(page.locator('#export-status')).toHaveText(`Exported ${out}`, { timeout: 60_000 })
+  await expect(page.locator('#export-status')).toHaveText(`Exported ${basename(out)}`, { timeout: 60_000 })
   expect(readFileSync(out).subarray(4, 8).toString()).toBe('ftyp')
   await seen('exported')
   expect(existsSync(join(dir, 'first-pour.html'))).toBe(true)
@@ -259,7 +259,7 @@ test('all of it with the keyboard alone and with nothing moving: the focus is al
     await fine('a change')
     await to('Export')
     await page.keyboard.press('Enter')
-    await expect(page.locator('#export-status')).toHaveText(`Exported ${out}`, { timeout: 60_000 })
+    await expect(page.locator('#export-status')).toHaveText(`Exported ${basename(out)}`, { timeout: 60_000 })
     await fine('exported')
   })
 })

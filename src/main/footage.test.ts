@@ -395,4 +395,17 @@ describe.skipIf(skip)('taking the clips of the user', { timeout: 60_000 }, () =>
     expect((await readFootage(project)).map((c) => c.name)).toEqual(['quiet.mp4'])
     expect(await followed(project)).not.toBeNull()
   })
+
+  test.skipIf(process.platform === 'win32')('a clip or a voice that is a link to a file outside the Project is not one of its clips', async () => {
+    const project = temp('project')
+    await run(project, [at('talk.mp4'), at('quiet.mp4')])
+    const other = temp('elsewhere')
+    writeFileSync(join(other, 'private.mp4'), 'x')
+    rmSync(join(project, 'footage/quiet.mp4'))
+    symlinkSync(join(other, 'private.mp4'), join(project, 'footage/quiet.mp4'))
+    expect((await readFootage(project)).map((c) => c.name)).toEqual(['talk.mp4'])
+    rmSync(join(project, 'footage/talk.voice.flac'))
+    symlinkSync(join(other, 'private.mp4'), join(project, 'footage/talk.voice.flac'))
+    expect(await readFootage(project)).toEqual([])
+  })
 })

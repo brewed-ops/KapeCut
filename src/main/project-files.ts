@@ -1,4 +1,4 @@
-import { constants, existsSync, lstatSync, statSync } from 'node:fs'
+import { constants, existsSync, readFileSync, lstatSync, statSync } from 'node:fs'
 import { copyFile, lstat, readdir, realpath, stat } from 'node:fs/promises'
 import { basename, extname, join, relative, resolve, sep } from 'node:path'
 import { isDeepStrictEqual as same } from 'node:util'
@@ -90,6 +90,14 @@ let edits: { dir: string; list: UndoList; hand: HandWins } | undefined
 export function openUndoList(dir: string, changed: (names: UndoNames) => void = () => {}, lost: (lost: Lost[]) => void = () => {}) {
   const list: UndoList = createUndoList((names) => edits?.list === list && changed(names)) // a list that ended is quiet
   const hand: HandWins = createHandWins({
+    ai() {
+      try {
+        const { scenes } = JSON.parse(readFileSync(join(dir, BY_AI), 'utf8'))
+        return Array.isArray(scenes) ? scenes.filter((s) => typeof s?.file === 'string') : []
+      } catch {
+        return [] // no Run noted any: all of it counts as the user's
+      }
+    },
     there: (file) => staysUnder(dir, join(dir, file)) && existsSync(join(dir, file)),
     fits(key, entry) {
       try {
@@ -136,17 +144,41 @@ export function lookOutside(dir: string): Promise<void> {
   })
 }
 
-/** Puts every hand edit back that saves from outside took, in one step, and keeps all else they saved. */
-export function putBack(dir: string): Promise<void> {
+/** Where a Run notes which settings of the Scenes the AI wrote: on disk they look like the user's own. */
+export const BY_AI = '.kapecut/film/by-ai.json'
+export async function scenesByAi(dir: string) {
+  await lookOutside(dir)
+  return handOf(dir)?.ai()
+}
+/** A round in which nobody asked for a change of the user's own begins (film/run.ts). empty: the film has no Scenes yet. */
+export async function roundBegins(dir: string, empty: boolean) {
+  await lookOutside(dir)
+  await queued(async () => handOf(dir)?.round(true, empty))
+}
+/** It is over: what it took of the user's own comes back. Resolves to whether there was any. */
+export async function roundEnds(dir: string): Promise<boolean> {
+  await lookOutside(dir)
+  const hand = handOf(dir)
+  try {
+    if (!hand?.back(true)) return false
+    await putBack(dir, true)
+    return true
+  } finally {
+    hand?.round(false)
+  }
+}
+
+/** Puts every hand edit back that saves from outside took, in one step, and keeps all else they saved. taken: only what this round of the AI's took. */
+export function putBack(dir: string, taken = false): Promise<void> {
   const [list, hand] = [listOf(dir), handOf(dir)]
   return edited(async () => {
-    const lost = hand?.lost().some((l) => l.kind === 'part')
+    const lost = hand?.lost(taken).some((l) => l.kind === 'part')
     const parts = lost ? await readParts(dir) : undefined // throws when it could not be written either
     let before: Record<string, unknown> = {}
     let after: Record<string, unknown> = {}
     let nextParts: HandEdits | undefined
     await editProject(dir, (json) => {
-      const back = hand?.back()
+      const back = hand?.back(taken)
       if (!back) throw new Error('There is nothing to put back: that is gone, or it is as you had it')
       const { parts: scenes, ...lists } = back
       if (parts && scenes) nextParts = { ...parts.edits, scenes }
@@ -156,7 +188,7 @@ export function putBack(dir: string): Promise<void> {
       after = { [PROJECT]: next, ...(nextParts && { [EDITS]: nextParts }) }
       return Object.keys(lists).length ? next : null
     }, undefined, async () => void (nextParts && (await writeParts(dir, nextParts, parts!.text))))
-    hand?.keep() // what could not come back was said
+    if (!taken) hand?.keep() // what could not come back was said
     list?.add('Put hand edits back', before, after)
   })
 }

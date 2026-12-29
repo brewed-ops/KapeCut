@@ -11,10 +11,23 @@ export type SceneWindow = {
   renderAt?: (t: number) => unknown
   PARTS?: unknown // ADR 0009
   EVENTS?: unknown // ADR 0001
+  ReportingObserver?: typeof ReportingObserver
   kcParts?: { live?: { set(edits: SceneEdits): void; captions?(parts: object[]): void; problems: unknown; own: unknown } } // ADR 0015: there once the Scene gave it its Parts
 }
 
 const TIMEOUT_MS = 15_000
+
+/** Why a Scene that asked for something on the internet does not work, undefined when it did not (ADR 0024). The browser keeps what it refused for whoever asks later. */
+export function askedOutside(win: SceneWindow): Error | undefined {
+  try {
+    if (!win.ReportingObserver) return
+    const refused = new win.ReportingObserver(() => {}, { types: ['csp-violation'], buffered: true })
+    refused.observe()
+    const from = refused.takeRecords().map((r) => String((r.body as { blockedURL?: unknown } | null)?.blockedURL ?? '')).filter((url) => /^(https?|wss?):/.test(url))
+    refused.disconnect()
+    if (from.length) return new Error(`This Scene needs something from the internet (${plainLine([...new Set(from.map((url) => new URL(url).host))].join(', '), 120)}). KapeCut opens only files that are in the Project. Save it in the Project folder and have the Scene use that file.`)
+  } catch {} // the Scene put something else in its place
+}
 
 /** Waits for the Scene, checks its canvas against the Design size at the page's ?scale=, draws Scene time t. Gives up after 15 s. */
 export async function openScene(win: SceneWindow, size: Size, t = 0, scale = 1): Promise<{ total: number }> {
@@ -26,7 +39,10 @@ export async function openScene(win: SceneWindow, size: Size, t = 0, scale = 1):
     )
   })
   try {
-    return await Promise.race([show(win, size, t, scale), timeout])
+    const opened = await Promise.race([show(win, size, t, scale), timeout]).catch((e) => Promise.reject(askedOutside(win) ?? e))
+    const outside = askedOutside(win)
+    if (outside) throw outside
+    return opened
   } finally {
     clearTimeout(timer)
   }

@@ -86,7 +86,7 @@ step puts the old one back. It is trashed as `style-old`, so putting it back nev
   the Agent is done; the tab says so. The Restyle prompt has the Agent redraw the Scenes and keep words and times (SKILL.md,
   "Restyle a film"). It can be copied at any time, as nothing tells whether a film was restyled.
 
-**Taking the Style out** (#119, `dropStyle`): "Let the AI pick" on the From scratch screen moves it to the OS trash as `style-old`, without a
+**Taking the Style out** (#119, `dropStyle`): "Let your AI pick" on the From scratch screen moves it to the OS trash as `style-old`, without a
 question: the film has no Scene yet, and nothing is lost.
 
 **A Style from the user's own video or picture** (#84, `src/main/reference.ts`). Many Agents cannot watch a video, so KapeCut makes
@@ -112,7 +112,7 @@ stills of it and the Agent writes the Style from those.
 that may go on after a restart. Its name is still kept nowhere in the Project. Not in `reference/`, which goes to the trash with each new reference.
 
 **The Agent never touches `style/`.** It writes beside the stills, stops after one sample Scene, and the user sees that Scene play in
-KapeCut. "Use this Style" is the yes: KapeCut checks the draft with the one reader, then puts it in by the way of `changeStyle`,
+KapeCut. "Use this look" is the yes: KapeCut checks the draft with the one reader, then puts it in by the way of `changeStyle`,
 question and trash included. Until then a film keeps its Style, so a sample nobody likes costs nothing and no Scene breaks.
 Such a Style has all a Template has but `clip.mp4` and `still.jpg` (`MADE` in the reader), which come from an Export.
 `check-style.mjs` in the skill runs the same reader for the Agent.

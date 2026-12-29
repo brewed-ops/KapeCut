@@ -53,7 +53,8 @@ const orGone = (tmp: string, moving: Promise<void>) =>
 export class SavedMeanwhile extends Error {}
 /** Whether another app has the file open, as Windows says it. */
 const isOpen = (e: unknown) => ['EPERM', 'EBUSY', 'EACCES'].includes((e as NodeJS.ErrnoException).code ?? '')
-async function retried<T>(job: () => T | Promise<T>) {
+/** Does it again for about a second while another app has the file open. */
+export async function retried<T>(job: () => T | Promise<T>) {
   for (let i = 0; ; i++) {
     try {
       return await job()

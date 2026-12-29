@@ -6,7 +6,7 @@ import { waitTools } from '../video-tools/video-tools-ui'
 import { wireAsk } from './ask-ui'
 import type { Left } from './film'
 import { isOurs, onOurs } from './ours'
-import { faultsSay, heard, lastedSays, leftSays, runSays, type Next, type RunView } from './run-view'
+import { faultsSay, heard, lastedSays, leftSays, runSays, undone, type Next, type RunView } from './run-view'
 import { setRunning } from './status-ui'
 
 export const LABEL: Record<Next, string> = { 'go-on': 'Go on', 'sign-in': 'Sign in', update: 'Get the new one', another: 'Use another AI' }
@@ -30,15 +30,21 @@ export function wireRun(o: { prompt: () => string; film: () => boolean; broken: 
   let view: RunView | null = null
   let wrong = '' // why it could not start
   const seen = (run: number) => `run-seen:${run}` // the user closed the line about it
+  const closed = () => !!view && !!sessionStorage.getItem(seen(view.run))
   const working = () => !!view && !view.end
   let left: Left = null // what was not done when KapeCut closed
   let progress: () => string = () => ''
   const asking = wireAsk({ working, changed: () => draw() })
 
+  /** leaves: closing it also says that the film stays as it is. */
+  const nameShut = (leaves: boolean) => {
+    shut.title = leaves ? 'Close, and leave the film as it is' : 'Close'
+    shut.setAttribute('aria-label', leaves ? shut.title : 'Close this message')
+  }
   const draw = () => {
     asking.show(working() || (o.film() && (isOurs() || !!view)))
     if (!view) return drawLeft()
-    bar.hidden = !!view.end && !wrong && (!!sessionStorage.getItem(seen(view.run)) || (view.end.kind === 'done' && view.end.about !== 'ask' && o.broken())) // no "ready" under a film that does not open
+    bar.hidden = !!view.end && !wrong && (closed() || (view.end.kind === 'done' && view.end.about !== 'ask' && o.broken())) // no "ready" under a film that does not open
     bar.classList.toggle('on', !bar.hidden)
     stop.hidden = !working()
     document.body.toggleAttribute('data-running', working())
@@ -49,6 +55,7 @@ export function wireRun(o: { prompt: () => string; film: () => boolean; broken: 
     did.textContent = view.end ? (view.end.about === 'film' && view.end.said) || '' : [view.did || (view.doing === 'ask' && asking.now()) || '', view.doing ? '' : progress(), lastedSays(Date.now() - view.from)].filter(Boolean).join(' · ')
     faults.textContent = view.end?.kind === 'done' ? faultsSay(view.end.faults) : ''
     shut.hidden = !view.end || !o.film()
+    nameShut(undone(view.end))
     settle()
     const key = `${view.run} ${says.next}`
     if (buttons.dataset.key === key) return
@@ -69,7 +76,8 @@ export function wireRun(o: { prompt: () => string; film: () => boolean; broken: 
     if (bar.hidden) return
     text.textContent = wrong || leftSays(left!)
     did.textContent = faults.textContent = ''
-    shut.hidden = true
+    shut.hidden = !o.film()
+    nameShut(!!left)
     settle()
     if (buttons.dataset.key === 'left') return
     buttons.dataset.key = 'left'
@@ -118,7 +126,18 @@ export function wireRun(o: { prompt: () => string; film: () => boolean; broken: 
     ;(stop as HTMLButtonElement).disabled = false
   })
   onOurs(draw)
-  shut.addEventListener('click', () => (view && sessionStorage.setItem(seen(view.run), '1'), draw()))
+  shut.addEventListener('click', async () => {
+    wrong = ''
+    try {
+      if (view ? undone(view.end) : left) await kapecut.agent.leave()
+      if (view) sessionStorage.setItem(seen(view.run), '1')
+      left = null
+    } catch (e) {
+      wrong = `${errorText(e)}.`
+    }
+    draw()
+    changed() // nothing is still to come
+  })
   setInterval(() => working() && draw(), 10_000) // the minutes
   const calm = matchMedia('(prefers-reduced-motion: reduce)')
   setInterval(() => bar.toggleAttribute('data-beat', working() && !calm.matches && !bar.hasAttribute('data-beat')), 900) // alive, also through a long wait
@@ -142,7 +161,7 @@ export function wireRun(o: { prompt: () => string; film: () => boolean; broken: 
     },
     start, working, ready, view: () => view,
     /** The film is not all there yet: it is being made, or that was cut short. */
-    making: () => (view ? (view.end ? view.end.kind !== 'done' && view.end.about !== 'ask' : !view.doing) : left === 'film'),
+    making: () => (view ? (view.end ? view.end.kind !== 'done' && view.end.about !== 'ask' && !closed() : !view.doing) : left === 'film'),
     /** How far the film is, beside what was done last. */
     progress: (says: typeof progress) => ((progress = says), draw()),
     writing: asking.writing, where: asking.where, /** Called on all news, one listener. */ onChange: (cb: () => void) => void (changed = cb),

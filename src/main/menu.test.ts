@@ -48,6 +48,12 @@ test('the app keeps reload, devtools and its close or quit; nothing zooms the pa
   expect(menuTemplate(model, true, () => {})[0].role).toBe('appMenu')
 })
 
+test('nothing reloads the page while an Export runs', () => {
+  const off = (exporting: boolean) => sub(menuTemplate(model, true, () => {}, false, exporting), 'View').filter((i) => i.enabled === false).map((i) => i.role)
+  expect(off(false)).toEqual([])
+  expect(off(true)).toEqual(['reload', 'forceReload'])
+})
+
 test('Undo of the film is an item with its key; under a Mac\'s own open or save panel it is the panel\'s text', () => {
   const run = vi.fn()
   const film: MenuModel = [{ label: 'Edit', items: [{ id: 'undo', label: 'Undo Move sound', key: '\u2318Z', accelerator: 'CmdOrCtrl+Z', enabled: true }] }]

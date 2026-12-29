@@ -11,7 +11,7 @@ it is about the app, not one video, and a Project shared by someone else must no
 
 **The handshake says Claude is connected.** Right after the check Claude writes `.kapecut/claude.json` in the Project
 (`{ version: 1, connected }`, an ISO time). The dot folder keeps it out of Files and out of the Project's own content.
-KapeCut shows "Claude connected" once the file exists, also when the Project is opened again later.
+KapeCut shows the AI as connected ("AI active", "AI idle") once the file exists, also when the Project is opened again later.
 
 **Activity is the folder watch.** Once connected, any change in the Project that the app did not write itself (the
 same events that reload Scenes and Files), and any input in the app window, set the status to active. With neither for

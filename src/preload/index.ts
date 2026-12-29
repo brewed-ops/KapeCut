@@ -217,6 +217,7 @@ const bridge = {
     ask: (agent: AgentName, text: string, scene?: string, sceneTime?: number): Promise<'now' | 'waits'> => ipcRenderer.invoke('agent:ask', agent, text, scene, sceneTime),
     dropAsk: (id: number): Promise<void> => ipcRenderer.invoke('agent:drop-ask', id),
     left: (): Promise<Left> => ipcRenderer.invoke('agent:left'),
+    leave: (): Promise<void> => ipcRenderer.invoke('agent:leave'),
     onAsks: (cb: (all: Ask[]) => void) => {
       let heard = false // a change is newer than the answer to the first ask
       ipcRenderer.on('agent:asks', (_e, all: Ask[]) => ((heard = true), cb(all)))
@@ -268,8 +269,11 @@ const bridge = {
     check: (audio: unknown): Promise<void> => ipcRenderer.invoke('export:check', audio),
     begin: (defaultName: string, audio: unknown, range?: unknown): Promise<string | null> => ipcRenderer.invoke('export:begin', defaultName, audio, range),
     write: (data: Uint8Array, position: number): Promise<void> => ipcRenderer.invoke('export:write', data, position),
-    finish: (): Promise<void> => ipcRenderer.invoke('export:finish'),
+    // The file main wrote: another one than the user picked when that is locked.
+    finish: (): Promise<string> => ipcRenderer.invoke('export:finish'),
     abort: (): Promise<void> => ipcRenderer.invoke('export:abort'),
+    // Main opens the folder of the file it wrote last. false: that file is gone.
+    show: (): Promise<boolean> => ipcRenderer.invoke('export:show'),
     setRunning: (on: boolean): Promise<void> => ipcRenderer.invoke('export:running', on),
   },
 }

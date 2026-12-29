@@ -13,7 +13,7 @@ jobs:
       fail-fast: false
       matrix:
         os: [windows-latest, macos-latest]
-        part: [1, 2, 3, 4] # of the e2e files: a third of them, with the unit tests, came to 20 minutes on a slow Mac
+        part: [1, 2, 3, 4, 5] # of the e2e files: a quarter of them, with the unit tests, came to 20 minutes on a slow Mac
     runs-on: ${{ matrix.os }}
     timeout-minutes: 20 # a part takes about 8; the 6 h default let a hung Mac e2e bill ~2 h (#141)
     steps:
@@ -31,7 +31,7 @@ jobs:
         run: brew install ffmpeg
       - if: matrix.part == 1
         run: npm test
-      - run: npm run e2e -- --shard=${{ matrix.part }}/4
+      - run: npm run e2e -- --shard=${{ matrix.part }}/5
       - if: failure() || cancelled() # a job past timeout-minutes ends cancelled, not failed
         uses: actions/upload-artifact@v4
         with:

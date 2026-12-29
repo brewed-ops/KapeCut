@@ -11,7 +11,7 @@ export function captionsQuestion(o: { wrong: (e: unknown) => void }) {
   const asks = 'Captions from what you say?'
   el.setAttribute('role', 'group')
   el.setAttribute('aria-label', asks)
-  el.innerHTML = `<p aria-hidden="true">${asks}</p><div><button></button><button>No captions</button></div><small>Your words stay on this computer.</small>`
+  el.innerHTML = `<p aria-hidden="true">${asks}</p><div><button></button><button>No captions</button></div><small>KapeCut listens on this computer. Your AI gets the words as text.</small>`
   const [yes, no] = el.querySelectorAll('button')
   let answer: boolean | undefined
   let saving = 0

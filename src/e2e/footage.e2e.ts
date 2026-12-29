@@ -236,6 +236,7 @@ test('whatever is done to a Scene on the Timeline, its voice goes along; what wo
     await seek(page, 2)
     await page.keyboard.press('h')
     await expect(page.locator('#strips > div')).toHaveCount(5)
+    await expect.poll(() => read(dir).scenes.length).toBe(5) // on the disk too: before that, scenes[1] is a file name
     const hold = (read(dir).scenes[1] as { length: number }).length
     await hears(page, [[0, 0, 2], [2 + hold, 2, 2], [4 + hold, 0, 4], [8 + hold, 0, 4]])
     await undo(page)

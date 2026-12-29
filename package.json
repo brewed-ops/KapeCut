@@ -57,7 +57,8 @@
       "skills/kapecut/**",
       "skills/templates/**",
       "resources/logo/**",
-      "resources/licences/**"
+      "resources/licences/**",
+      "LICENSE"
     ],
     "win": {
       "target": "nsis",

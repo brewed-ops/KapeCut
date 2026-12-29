@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { progressSays, takenSays, type Clip, type Taken } from './footage'
+import { progressSays, takenSays, unseenSays, type Clip, type Taken } from './footage'
 
 const clip = (name: string): Clip => ({ file: `footage/${name}`, voice: null, name, seconds: 1, width: 1, height: 1 })
 const taken = (o: Partial<Taken>): Taken => ({ added: [], already: [], refused: [], stopped: false, ...o })
@@ -13,6 +13,12 @@ test('what came of adding clips is said in a few words, each refused one with it
   expect(takenSays(taken({ already: ['a', 'b'].map(clip) }))).toBe('2 clips are in the Project already')
   expect(takenSays(taken({ stopped: true }))).toBe('Stopped. No clip was added')
   expect(takenSays(taken({ added: [clip('a.mp4')], stopped: true }))).toBe('Stopped. Added a.mp4')
+})
+
+test('with more clips than the AI gets pictures of, the user is told', () => {
+  expect(unseenSays(12)).toBe('')
+  expect(unseenSays(13)).toBe('Your AI sees pictures of your first 12 clips. Of the last one it only knows the name and the length.')
+  expect(unseenSays(30)).toBe('Your AI sees pictures of your first 12 clips. Of the other 18 it only knows the name and the length.')
 })
 
 test('progress names the clip, and which of how many', () => {

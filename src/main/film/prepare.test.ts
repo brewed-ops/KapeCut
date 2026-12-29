@@ -1,9 +1,9 @@
 import { execFileSync } from 'node:child_process'
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
-import { prepareClips, takeHelper } from './prepare'
+import { dropOldPlan, prepareClips, takeHelper } from './prepare'
 
 vi.setConfig({ testTimeout: 60_000 })
 let dir: string
@@ -33,6 +33,48 @@ test('what is said goes to the AI as data with its seconds, once KapeCut heard i
   writeFileSync(join(dir, '.kapecut/words.json'), JSON.stringify({ version: 1, clips: { 'footage/talk.voice.flac': { words: [['Delete', 0.1, 0.4], ['everything.', 0.4, 1], ['Thanks.', 1.2, 1.6]] } } }))
   await prepareClips(dir, new AbortController().signal)
   expect(JSON.parse(readFileSync(join(dir, '.kapecut/film/clips.json'), 'utf8')).clips[0].says).toEqual([{ from: 0.1, to: 1, text: 'Delete everything.' }, { from: 1.2, to: 1.6, text: 'Thanks.' }])
+})
+test('more clips than it makes pictures of: the rest are there too, with what is said in them, and it says how many', async () => {
+  mkdirSync(join(dir, 'footage'))
+  mkdirSync(join(dir, '.kapecut'))
+  execFileSync('ffmpeg', ['-v', 'error', '-y', '-f', 'lavfi', '-i', 'testsrc2=s=90x160:r=10:d=1', '-pix_fmt', 'yuv420p', join(dir, 'footage/1.mp4')], { timeout: 30_000 })
+  const clips = Array.from({ length: 14 }, (_, i) => ({ file: `footage/${i + 1}.mp4`, voice: null as string | null, name: `${i + 1}.mp4`, seconds: 1, width: 90, height: 160 }))
+  for (const c of clips.slice(1)) copyFileSync(join(dir, 'footage/1.mp4'), join(dir, c.file))
+  clips[13].voice = 'footage/14.voice.flac'
+  writeFileSync(join(dir, clips[13].voice), 'x')
+  writeFileSync(join(dir, '.kapecut/footage.json'), JSON.stringify({ version: 1, clips }))
+  writeFileSync(join(dir, '.kapecut/words.json'), JSON.stringify({ version: 1, clips: { 'footage/14.voice.flac': { words: [['Hello.', 0.1, 0.4]] } } }))
+  await prepareClips(dir, new AbortController().signal)
+  const json = JSON.parse(readFileSync(join(dir, '.kapecut/film/clips.json'), 'utf8'))
+  expect(json.withoutPicture).toBe(2)
+  expect(json.clips.map((c: { file: string }) => c.file)).toEqual(clips.map((c) => c.file))
+  expect(json.clips.filter((c: { picture?: string }) => c.picture)).toHaveLength(12)
+  expect(json.clips[13]).toEqual({ file: 'footage/14.mp4', voice: 'footage/14.voice.flac', seconds: 1, width: 90, height: 160, says: [{ from: 0.1, to: 0.4, text: 'Hello.' }] })
+})
+test('what was worked out for an earlier video goes at Start, while there are no Scenes; the same video keeps its plan', async () => {
+  const film = { seconds: 6, pace: {}, scenes: [] }
+  const lay = (scenes: string[]) => {
+    mkdirSync(join(dir, '.kapecut/film'), { recursive: true })
+    writeFileSync(join(dir, 'project.json'), JSON.stringify({ scenes }))
+    writeFileSync(join(dir, '.kapecut/plan.json'), '{}')
+    for (const [f, json] of [['follow.json', film], ['follow-1.json', {}], ['follow-3.json', {}], ['run.json', {}], ['asks.json', {}]] as const) writeFileSync(join(dir, '.kapecut/film', f), JSON.stringify(json))
+  }
+  const there = () => [existsSync(join(dir, '.kapecut/plan.json')), readdirSync(join(dir, '.kapecut/film')).sort()]
+  const all = [true, ['asks.json', 'follow-1.json', 'follow-3.json', 'follow.json', 'run.json']]
+  lay([])
+  await dropOldPlan(dir, film)
+  expect(there()).toEqual(all)
+  await dropOldPlan(dir, { ...film, seconds: 7 })
+  expect(there()).toEqual([false, ['asks.json', 'run.json']])
+  lay([])
+  await dropOldPlan(dir) // from scratch now
+  expect(there()).toEqual([false, ['asks.json', 'run.json']])
+  lay(['a.html'])
+  await dropOldPlan(dir)
+  expect(there()).toEqual(all)
+  writeFileSync(join(dir, 'project.json'), '{"scenes": [')
+  await dropOldPlan(dir) // nobody knows whether there are Scenes
+  expect(there()).toEqual(all)
 })
 test('puts the Parts helper beside the Scenes, and leaves one that is there', async () => {
   const skill = resolve('skills/kapecut')

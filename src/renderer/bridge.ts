@@ -250,6 +250,8 @@ export type Bridge = {
     dropAsk(id: number): Promise<void>
     /** What was left undone when KapeCut closed, null while a run is at work. */
     left(): Promise<Left>
+    /** The user wants the film as it is: nothing is left undone any more. No file of the film changes. */
+    leave(): Promise<void>
     /** Called with all that was asked of this film, then on every change. */
     onAsks(cb: (all: Ask[]) => void): void
     /** For main, which can draw no Scene: answers what it asks about the film. stopped: nobody waits for the answer any more. */
@@ -288,8 +290,11 @@ export type Bridge = {
     /** range: the Project time the video shows, when that is not the whole film. */
     begin(defaultName: string, audio: ExportSound[], range?: Range): Promise<string | null>
     write(data: Uint8Array, position: number): Promise<void>
-    finish(): Promise<void>
+    /** Resolves to the file it wrote: beside the one the user picked, under a free name, when that one is locked. */
+    finish(): Promise<string>
     abort(): Promise<void>
+    /** Opens the folder of the last exported file with the file picked. false: that file is gone. */
+    show(): Promise<boolean>
     /** true from the Export click until it ends: the window then keeps full speed even when hidden or minimised. */
     setRunning(on: boolean): Promise<void>
   }

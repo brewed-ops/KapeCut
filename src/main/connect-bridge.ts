@@ -1,16 +1,16 @@
 import { RUNNABLE, type AgentName } from './agents'
 import { handle } from './app-sender'
 import { connectAgent, stateOf, usedOf, type Connecting, type Problem, type Progress, type State } from './connect'
-import { refreshPath } from './setup-checks'
+import { makersFirst, refreshPath } from './setup-checks'
 
 /** used: the one KapeCut starts, null while none is ready. The user's pick counts even when another is ready. */
 export type Connected = { used: AgentName | null; picked: AgentName | null; states: Record<AgentName, State> }
 
 /**
  * The page's side of Connect your AI (#112): it names an Agent, never a program, a command or a link. pick keeps the user's
- * choice in Settings. done: the sign-in is over, so KapeCut comes back in front of the browser.
+ * choice in Settings, renewed which ones KapeCut got the newest of. done: the sign-in is over, so KapeCut comes back in front of the browser.
  */
-export function handleConnect(o: { picked: () => AgentName | undefined; pick: (agent: AgentName) => Promise<unknown>; online: () => boolean; tell: (p: Progress) => void; done: () => void }) {
+export function handleConnect(o: { picked: () => AgentName | undefined; pick: (agent: AgentName) => Promise<unknown>; renewed: (agents: AgentName[]) => Promise<unknown>; online: () => boolean; tell: (p: Progress) => void; done: () => void }) {
   let now: Connecting | undefined
   const stop = async () => {
     await now?.stop()
@@ -43,6 +43,7 @@ export function handleConnect(o: { picked: () => AgentName | undefined; pick: (a
     now = job
     const how = await job.ended
     if (now === job) now = undefined
+    if (renew === true) await o.renewed(RUNNABLE.filter((a) => makersFirst().includes(a)))
     if (how === 'ready') {
       await o.pick(agent)
       if (signedIn) o.done()

@@ -134,7 +134,7 @@ test('the points stay with their moment of the sound: trimmed, slipped and split
     await page.keyboard.press('Alt+BracketLeft')
     await expect(points(page)).toHaveCount(1) // the first is outside the piece now
     expect(Math.abs((await x(0)) - was)).toBeLessThan(1)
-    expect(sounds(dir)[0]).toEqual({ ...PLAIN, start: 3, from: 2, points: kept })
+    await expect.poll(() => sounds(dir)[0]).toEqual({ ...PLAIN, start: 3, from: 2, points: kept })
     await page.keyboard.press('BracketRight') // a Frame later is heard later
     await expect.poll(async () => (await x(0)) - was).toBeGreaterThan(2)
     await undo(page)
@@ -143,7 +143,7 @@ test('the points stay with their moment of the sound: trimmed, slipped and split
     await seek(page, 3.5)
     await page.keyboard.press('ControlOrMeta+b')
     await expect(page.locator('#lanes .lane')).toHaveCount(2)
-    expect(sounds(dir).map((a) => a.points)).toEqual([kept, kept])
+    await expect.poll(() => sounds(dir).map((a) => a.points)).toEqual([kept, kept])
     expect(Math.abs((await x(0, 1)) - was)).toBeLessThan(1)
   }))
 

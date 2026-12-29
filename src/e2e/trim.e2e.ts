@@ -296,7 +296,7 @@ test("an Agent's save during a drag loses neither", () =>
     save(dir, { ...START, scenes: ['a.html', 'c.html'] })
     await expect(page).toHaveTitle('Trim - KapeCut')
     await page.mouse.up()
-    await expect(page.locator('#files-status')).toContainText('Your Agent changed b.html while you dragged')
+    await expect(page.locator('#files-status')).toContainText('Your AI changed b.html while you dragged')
     await expect(page.locator('#strips > div')).toHaveCount(2)
     expect(read(dir).scenes).toEqual(['a.html', 'c.html'])
   }))
