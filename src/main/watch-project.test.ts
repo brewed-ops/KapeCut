@@ -31,6 +31,18 @@ describe('watchProject', () => {
     expect(seen).toEqual(['scenes/a.html'])
   })
 
+  // Windows names nothing when more is saved at once than fits its list.
+  it('reports every file of many saved at once', async () => {
+    dir = mkdtempSync(join(tmpdir(), 'kapecut-'))
+    const seen = new Set<string>()
+    stop = watchProject(dir, (file) => seen.add(file), 50)
+    await new Promise((r) => setTimeout(r, 50))
+    const files = Array.from({ length: 300 }, (_, i) => `a folder with a long name/${'long-'.repeat(20)}${i}.html`)
+    mkdirSync(join(dir, 'a folder with a long name'))
+    for (const file of files) writeFileSync(join(dir, file), 'x')
+    await until(() => files.every((f) => seen.has(f)), 10_000)
+  })
+
   it('does not throw when the Project folder is missing', () => {
     dir = join(tmpdir(), 'kapecut-missing-' + Date.now())
     expect(() => (stop = watchProject(dir, () => {}))).not.toThrow()

@@ -1,6 +1,7 @@
 import { kapecut } from '../bridge'
 import { $, errorText, toast } from '../dom'
 import { icon } from '../icons'
+import { onTools, toolsWait } from '../video-tools/video-tools-ui'
 import { openScene, type SceneWindow } from '../viewer/scene'
 import { projectUrl, scaleSize } from '../viewer/project'
 import { REFERENCE, type Reference, type Sample } from './reference'
@@ -43,7 +44,7 @@ const SAY: Record<View, (r: Reference | null) => { title: string; text: string; 
     main: 'Choose a file',
     close: 'Cancel',
   }),
-  working: () => ({ title: 'Making stills.', text: 'More of them where the picture changes.', close: 'Cancel' }),
+  working: () => ({ title: 'Making stills.', text: toolsWait() || 'More of them where the picture changes.', close: 'Cancel' }),
   stills: (r) => ({
     title: r!.kind === 'video' ? `${count(r!.stills.length)}, ready for your Agent.` : 'The picture is ready for your Agent.',
     text: 'Copy the prompt and paste it into your Agent. It makes one sample Scene, which you see here, and waits for your yes before it makes more.',
@@ -212,6 +213,7 @@ export function wireReference(copy: typeof copyPrompt) {
     e.preventDefault() // Escape stops the work; the dialog then says where things stand
     void kapecut.reference.cancel()
   })
+  onTools(() => view === 'working' && draw())
   dialog.addEventListener('close', () => {
     failed = ''
     if (view === 'used') view = stateOf(now)

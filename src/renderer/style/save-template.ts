@@ -4,6 +4,7 @@ import { $, errorText, toast } from '../dom'
 import { exportVideo } from '../export/export-video'
 import { menusChanged, provide } from '../menus/commands'
 import { scaleSize, type Size } from '../viewer/project'
+import { toolsWait } from '../video-tools/video-tools-ui'
 import { sceneLayout } from '../viewer/scene-layout'
 import { MAX_LINE, MAX_NAME } from './template'
 
@@ -210,7 +211,7 @@ export function wireSaveTemplate(o: Options) {
       ctl.signal.throwIfAborted()
       const stillAt = await makeClip(staged.scenes, ctl.signal)
       ctl.signal.throwIfAborted()
-      progress('Finishing', 1)
+      progress(toolsWait() || 'Finishing', 1)
       await kapecut.saveTemplate.finish(stillAt)
       done = true
     } catch (e) {

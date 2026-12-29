@@ -30,6 +30,9 @@ const HELPER = join(HERE, 'kc-parts.js')
 // What draws a join (ADR 0013), run in a page of the check.
 const JOINS = readFileSync(join(HERE, 'joins.mjs'), 'utf8').replace(/^export /gm, '')
 const LIMIT = 15_000 // KapeCut waits this long for window.ready
+// Where KapeCut keeps the ffmpeg and ffprobe it fetched (src/main/video-tools.ts): not on the PATH of an Agent started outside it.
+const DATA = { win32: process.env.APPDATA, darwin: join(homedir(), 'Library', 'Application Support') }[process.platform] ?? process.env.XDG_CONFIG_HOME ?? join(homedir(), '.config')
+const OWN_TOOLS = join(DATA, 'KapeCut', 'video-tools')
 
 const quit = (message) => {
   writeSync(2, `${message}\n`) // sync: process.exit can cut off an async write to a pipe (macOS)
@@ -386,10 +389,13 @@ await browser?.close()
 await steady?.close()
 for (const p of editProblems) console.log(`warning: ${p}`)
 for (const file of Object.keys(edits)) if (!files.some((f) => editKey(f) === file)) for (const id of Object.keys(edits[file])) console.log(`warning: ${lost(id, file)}`)
-/** Seconds a sound file lasts, by the ffprobe that comes with the ffmpeg an Export needs; undefined without it. */
+/** Seconds a sound file lasts, by the ffprobe on PATH or KapeCut's own; undefined without one. */
 function lengthOf(path) {
-  const r = spawnSync('ffprobe', ['-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', path], { encoding: 'utf8', timeout: 15_000, windowsHide: true })
-  return Number(r.stdout) || undefined
+  const args = ['-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', path]
+  for (const ffprobe of ['ffprobe', join(OWN_TOOLS, 'ffprobe')]) {
+    const r = spawnSync(ffprobe, args, { encoding: 'utf8', timeout: 15_000, windowsHide: true })
+    if (Number(r.stdout)) return Number(r.stdout)
+  }
 }
 // A listed Audio file that is missing stops the Export. One that got shorter than its cut plays less, or nothing.
 for (const a of Array.isArray(project.audio) ? project.audio : []) {

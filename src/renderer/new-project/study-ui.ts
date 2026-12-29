@@ -6,6 +6,7 @@ import { connect, type Ask } from '../connect/connect-ui'
 import { nameOf } from '../connect/words'
 import { $, errorText, HOLD } from '../dom'
 import { openVideo } from '../video/kc-video'
+import { onTools, toolsWait } from '../video-tools/video-tools-ui'
 import { projectUrl } from '../viewer/project'
 import { barSays, LANES, NO_STUDY, notSure, shareOf, timeSays, type Study } from './teardown'
 import type { Moment } from '../../main/study/shape'
@@ -132,7 +133,7 @@ export function wireStudy(o: { back: () => unknown; start: () => Promise<boolean
     if (title.textContent !== heading) title.textContent = heading
     most = Math.max(most, shareOf(study))
     bar.value = most
-    const text = barSays(study, name())
+    const text = (working && toolsWait()) || barSays(study, name())
     if (says.textContent !== text) says.textContent = bar.title = text
     bar.setAttribute('aria-valuetext', `${Math.floor(most * 100)}%, ${text}`)
     share.textContent = [working ? lastedSays(Date.now() - study.since) : '', `${Math.floor(most * 100)}%`].filter(Boolean).join(' · ')
@@ -202,6 +203,7 @@ export function wireStudy(o: { back: () => unknown; start: () => Promise<boolean
   }
 
   kapecut.study.onNews(hear)
+  onTools(() => !screen.hidden && draw())
   const calm = matchMedia('(prefers-reduced-motion: reduce)')
   setInterval(() => {
     const beat = !screen.hidden && study.working

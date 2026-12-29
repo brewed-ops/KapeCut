@@ -12,9 +12,9 @@ test('app.css hides [hidden] once, in the base layer', () => {
   expect(rules.filter((r) => r.selector.includes('[hidden]') && sets(r.body, /^\s*display\s*:/)).map((r) => r.selector)).toEqual([])
 })
 
-test('no rule guards with :not([hidden]), except the editor hiding behind Setup', () => {
+test('no rule guards with :not([hidden]), except the editor and the screens over it hiding behind Setup', () => {
   const guarded = rules.filter((r) => r.selector.includes(':not([hidden])')).map((r) => r.selector)
-  expect(guarded).toEqual(['body:has(> #setup:not([hidden])) > main'])
+  expect(guarded).toEqual(['body:has(> #setup:not([hidden])) > :is(main, section)'])
 })
 
 // An unlayered display !important still loses to the base rule, so it could only look like it shows a hidden element.

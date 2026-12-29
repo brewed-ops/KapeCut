@@ -69,7 +69,9 @@ export class Camera {
       const fresh = this.keyOf(this.before)
       let near = this.look(fresh, this.last, NONE)
       let pan: Pan | null = null
-      if (near.doubt !== 'flat' && ((near.match ?? 0) < 0.5 || near.doubt)) {
+      // Flat by the blur of a whip pan, or as it always was: then what moves may be one thing on a plain ground.
+      const rich = this.rich > this.seen - 12
+      if (near.doubt === 'flat' ? rich : (near.match ?? 0) < 0.5 || near.doubt) {
         pan = this.pan()
         for (const guess of [...(pan ? [pan.shift] : []), ...ZOOMS]) {
           const other = this.look(fresh, guess, guess)
@@ -78,7 +80,8 @@ export class Camera {
         }
       }
       // Too blurred for its small spots, as in a whip pan, but as a whole it is clearly the same picture, further along.
-      if (near.doubt && pan && pan.alike > 0.85 && this.rich > this.seen - 12) near = { shift: pan.shift, doubt: null, match: pan.alike }
+      if (near.doubt && pan && pan.alike > 0.85 && rich) near = { shift: pan.shift, doubt: null, match: pan.alike }
+      else if (near.doubt === 'lost') this.rich = 0 // another picture: that the one before had detail says nothing about it
       if (!near.doubt || got.doubt) {
         got = near.doubt && (got.match ?? 0) > (near.match ?? 0) ? got : near
         if (got === near) {
@@ -371,30 +374,54 @@ export class Camera {
     return of.length >= 4 ? { shift: best, of } : null
   }
 
-  /** Where the picture may have gone when it is not near: the best shift on the smallest copy. */
+  /**
+   * Where the picture may have gone when it is not near: the best shift on the smallest copy, then made exact on the finer ones. A pixel
+   * of the smallest is 8 of the picture: a whip pan is a few such steps added up, and its size would be off by a tenth.
+   */
   private pan(): Pan | null {
     const l = LEVELS - 1
-    const [{ w, h, px: a }, b] = [this.before[l], this.now[l].px]
+    const { w, h } = this.before[l]
     let [best, bx, by] = [0.3, 0, 0]
     const [mx, my] = [Math.floor(w * 0.6), Math.floor(h * 0.5)]
     for (let dy = -my; dy <= my; dy++)
       for (let dx = -mx; dx <= mx; dx++) {
-        let [n, sa, sb, saa, sbb, sab] = [0, 0, 0, 0, 0, 0]
-        for (let y = Math.max(0, -dy); y < Math.min(h, h - dy); y += 2)
-          for (let x = Math.max(0, -dx), i = y * w + x, j = (y + dy) * w + x + dx; x < Math.min(w, w - dx); x++, i++, j++) {
-            const [p, q] = [a[i], b[j]]
-            n++
-            sa += p
-            sb += q
-            saa += p * p
-            sbb += q * q
-            sab += p * q
-          }
-        const [va, vb] = [saa - (sa * sa) / n, sbb - (sb * sb) / n]
-        const alike = va > n * 9 && vb > n * 9 ? (sab - (sa * sb) / n) / Math.sqrt(va * vb) : 0
+        const alike = this.alike(l, dx, dy)
         if (alike > best) [best, bx, by] = [alike, dx, dy]
       }
-    return bx || by ? { shift: { a: 1, b: 0, tx: bx * 2 ** l, ty: by * 2 ** l }, alike: best } : null
+    if (!bx && !by) return null
+    let [x, y] = [bx, by]
+    for (let fine = l - 1; fine > 0; fine--) {
+      const [cx, cy] = [2 * x, 2 * y]
+      let most = -1
+      for (let dy = cy - 2; dy <= cy + 2; dy++)
+        for (let dx = cx - 2; dx <= cx + 2; dx++) {
+          const alike = this.alike(fine, dx, dy)
+          if (alike > most) [most, x, y] = [alike, dx, dy]
+        }
+    }
+    // Between two pixels: the top of the curve through the best and those beside it.
+    const top = (a: number, b: number, c: number) => (a + c < 2 * b ? Math.max(-0.5, Math.min(0.5, (a - c) / (2 * (a - 2 * b + c)))) : 0)
+    const at = (dx: number, dy: number) => this.alike(1, x + dx, y + dy)
+    const mid = at(0, 0)
+    return { shift: { a: 1, b: 0, tx: 2 * (x + top(at(-1, 0), mid, at(1, 0))), ty: 2 * (y + top(at(0, -1), mid, at(0, 1))) }, alike: best }
+  }
+
+  /** How alike the Frame before and this one are on one level, -1 to 1, with this one moved back by dx, dy. 0 where there is nothing to compare. */
+  private alike(l: number, dx: number, dy: number) {
+    const [{ w, h, px: a }, b] = [this.before[l], this.now[l].px]
+    let [n, sa, sb, saa, sbb, sab] = [0, 0, 0, 0, 0, 0]
+    for (let y = Math.max(0, -dy); y < Math.min(h, h - dy); y += 2)
+      for (let x = Math.max(0, -dx), i = y * w + x, j = (y + dy) * w + x + dx; x < Math.min(w, w - dx); x++, i++, j++) {
+        const [p, q] = [a[i], b[j]]
+        n++
+        sa += p
+        sb += q
+        saa += p * p
+        sbb += q * q
+        sab += p * q
+      }
+    const [va, vb] = [saa - (sa * sa) / n, sbb - (sb * sb) / n]
+    return va > n * 9 && vb > n * 9 ? (sab - (sa * sb) / n) / Math.sqrt(va * vb) : 0
   }
 }
 
