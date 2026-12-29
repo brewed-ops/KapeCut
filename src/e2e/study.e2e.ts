@@ -66,7 +66,7 @@ test('rows come as they are found, both views say the same, and Start comes last
     await expect(page.getByRole('heading', { name: 'Ready to make yours.' })).toBeVisible({ timeout: 15_000 })
     await expect(says(page)).toHaveText(/^3 shots.* found$/)
     await expect(rows(page)).toHaveCount(3)
-    await expect(page.getByText('Your videos stay on this computer. Claude gets what you write, your photos and logo, still pictures from your videos and, for captions, the words you say in them.')).toBeVisible()
+    await expect(page.getByText('Your videos and sounds stay on this computer. Claude gets what you write, your photos and logo, still pictures from your videos and, for captions, the words you say in them.')).toBeVisible()
 
     await button(page, 'JSON').click()
     await expect(rows(page).first()).toBeHidden()

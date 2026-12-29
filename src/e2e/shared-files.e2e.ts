@@ -97,3 +97,36 @@ test('a saved Scene that is not on screen draws nothing on the one that is', asy
     rmSync(dir, { recursive: true, force: true, maxRetries: 10 })
   }
 })
+
+test('after a save the editor waits for no small picture: the playhead moves while one is still being made', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'kapecut-e2e-'))
+  // Opened small, as for its picture on the Timeline, this Scene never gets done.
+  const scene = (color: string) => `<canvas id="c" width="200" height="200"></canvas><script>
+    const k = Number(new URLSearchParams(location.search).get('scale') ?? 1)
+    const c = Object.assign(document.getElementById('c'), { width: 2 * Math.round(100 * k), height: 2 * Math.round(100 * k) })
+    const g = c.getContext('2d')
+    window.TOTAL = 1
+    window.renderAt = (t) => {
+      if (new URLSearchParams(location.search).has('scale') && (window.small = true)) return new Promise(() => {})
+      g.fillStyle = t < 0.5 ? '${color}' : '#00ff00'
+      g.fillRect(0, 0, c.width, c.height)
+    }
+  </script>`
+  writeFileSync(join(dir, 'project.json'), JSON.stringify({ size: { w: 200, h: 200 }, fps: 30, scenes: ['a.html'] }))
+  writeFileSync(join(dir, 'a.html'), scene('#ff0000'))
+  const { app, page } = await launch({ project: dir })
+  try {
+    await expect.poll(() => pixel(page)).toEqual([255, 0, 0])
+    const strip = page.locator('#strips > div').first()
+    await expect(strip).toHaveAttribute('style', /background-image/)
+    writeFileSync(join(dir, 'a.html'), scene('#0000ff'))
+    await expect.poll(() => pixel(page)).toEqual([0, 0, 255])
+    await expect.poll(() => page.evaluate(() => [...document.querySelectorAll('iframe')].some((f) => (f.contentWindow as Window & { small?: boolean }).small))).toBe(true)
+    await page.locator('#scrub').evaluate((el: HTMLInputElement) => ((el.step = 'any'), (el.value = '0.8'), el.dispatchEvent(new Event('input'))))
+    await expect.poll(() => pixel(page), { timeout: 3000 }).toEqual([0, 255, 0])
+    await expect(strip).toHaveAttribute('style', /background-image/) // the last one, until there is another
+  } finally {
+    await app.close()
+    rmSync(dir, { recursive: true, force: true, maxRetries: 10 })
+  }
+})

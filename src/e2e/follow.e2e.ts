@@ -176,7 +176,7 @@ test('a video in the wrong box moves over with one click, the same file; both wr
     await expect(follow(page).getByRole('button', { name: 'Video to follow' })).toBeVisible()
     await letGo(app)
     await expect.poll(() => clips(dir), { timeout: 15_000 }).toEqual(['nice.mp4', 'shop.mp4'])
-    expect(brief(dir).follow).toBeNull()
+    await expect.poll(() => brief(dir).follow).toBeNull() // written after the clip has moved
   })
 })
 

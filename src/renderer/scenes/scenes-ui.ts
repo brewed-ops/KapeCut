@@ -309,6 +309,10 @@ export function wireScenes(o: Options) {
 
   return {
     render,
+    /** The pictures of the Scenes in the list, as they come in. */
+    thumbs(all: (string | undefined)[]) {
+      all.forEach((thumb, i) => thumb && sceneList.children[i]?.querySelector('img')?.setAttribute('src', thumb))
+    },
     /** The Scene pages of the folder that are not in the film. */
     spare(list: { file: string; thumb?: string }[]) {
       if (JSON.stringify(list) !== JSON.stringify(spares)) ((spares = list), drawSpares(), menusChanged())
