@@ -13,7 +13,7 @@ import { readActivity } from './activity-file'
 import { ACTIVITY } from '../renderer/crew/activity'
 import { ownNotesWrite, writeNoteImage, writeNotes } from './notes-files'
 import { ownCopy, ownLanded, ownTemp, ownWrite } from './owned-writes'
-import { copyIn, deleteScene, listFiles, moveScene, openUndoList, readDrop, saveEdit, takeStep, trashPage, undoNames } from './project-files'
+import { copyIn, deleteScene, listFiles, moveScene, openUndoList, readDrop, saveEdit, saveHandEdit, takeStep, trashPage, undoNames } from './project-files'
 import { handleReference } from './reference-ipc'
 import { writeSession } from './session-file'
 import { handleTemplates, serveTemplates } from './template-bridge'
@@ -69,7 +69,7 @@ function useProject(win: BrowserWindow, dir: string) {
   stopWatch = watchProject(watched, (file) => {
     // The app's own notes.json writes never reach the page, so they reload nothing (no loop with Claude's writes).
     if (file === 'notes.json' && ownNotesWrite(watched)) return
-    if (file === 'project.json' && ownWrite(join(watched, 'project.json'))) return // the Timeline's own edits
+    if ((file === 'project.json' || file === 'edits.json') && ownWrite(join(watched, file))) return // the Timeline's own edits
     // The activity log (ADR 0010) is no file of the film: only the Crew hears of it, and reads what was added.
     if (file === ACTIVITY) return void (win.isDestroyed() || win.webContents.send('activity-added'))
     // The rest of the app's own writes: temp files, Note pictures, an Export's or a Style copy's scratch. Not Claude activity (ADR 0005).
@@ -145,7 +145,7 @@ async function checks() {
   return found
 }
 
-// No path from the page: notes.json, notes/note-<n>.png, project.json's audio, platforms, markers and Scene lists (and their undo) in the open Project, and its file list.
+// No path from the page: notes.json, notes/note-<n>.png, project.json's audio, platforms, markers and Scene lists and edits.json (and their undo) in the open Project, and its file list.
 function handleProjectFiles() {
   const dir = () => projectDir ?? Promise.reject(new Error('No Project open'))
   handle('notes:write', async (_e, json: unknown) => writeNotes(await dir(), json))
@@ -155,6 +155,10 @@ function handleProjectFiles() {
   handle('project:edit', async (_e, edit: unknown) => {
     if (exporting() && (edit as { to?: { scenes?: unknown } } | null)?.to?.scenes) throw new Error('Change the Scenes once the Export is done')
     return saveEdit(await dir(), edit)
+  })
+  handle('project:edit-parts', async (_e, edit: unknown) => {
+    if (exporting()) throw new Error('Change the Parts once the Export is done')
+    return saveHandEdit(await dir(), edit)
   })
   handle('project:undo-names', () => (projectDir ? undoNames(projectDir) : {}))
   handle('project:take-step', async (_e, way: unknown) => {

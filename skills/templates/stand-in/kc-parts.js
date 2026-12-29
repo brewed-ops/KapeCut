@@ -194,5 +194,5 @@ globalThis.kcParts ??= (() => {
       return draw(t, now)
     }
   }
-  return Object.assign(kcParts, { EASES, readEdits })
+  return Object.assign(kcParts, { EASES, VALUES, readEdits })
 })()

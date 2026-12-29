@@ -12,9 +12,10 @@ import { partRows } from './part-rows'
  * Parts, until the user hides them. An element with data-lane="<name>" gets its label at the Timeline's left from
  * timeline-ui.ts. Their styles are part-lanes.css.
  * The moves Lane under them comes and goes with them; a film with beats but no Parts has it alone.
- * goTo: shows a clip's first Frame. changed: the rows came or went, so the Timeline lays out anew.
+ * A clip of a Part that can be edited has an end to grab at either side; part-drag.ts moves it.
+ * goTo: shows a clip's first Frame and picks it, from the keyboard. picked: whether it is. changed: the rows came or went, so the Timeline lays out anew.
  */
-export function wirePartLanes(fps: number, { goTo, changed }: { goTo(part: FilmPart): void; changed(): void }) {
+export function wirePartLanes(fps: number, { goTo, changed, picked }: { goTo(part: FilmPart, e: MouseEvent): void; changed(): void; picked(part: FilmPart): boolean }) {
   const [box, button] = [$('part-lanes'), $('part-lanes-toggle')]
   const moves = wireMovesLane()
   let parts: FilmPart[] = []
@@ -23,30 +24,58 @@ export function wirePartLanes(fps: number, { goTo, changed }: { goTo(part: FilmP
   let forced = false // a Replay build shows them whatever the choice
   let stale = false // the clips are drawn from an older list, or shown when they should not be
   // next: when the one after it in its row starts
-  let clips: { part: FilmPart; el: HTMLElement; on: boolean; row: number; rows: number; next: number }[] = []
+  let clips: { part: FilmPart; key: string; el: HTMLElement; on: boolean; row: number; rows: number; next: number }[] = []
   let clipOf = new Map<FilmPart, (typeof clips)[number]>()
+  // While Parts are dragged each clip stays in its row, and each Lane as high as it is: nothing jumps under the pointer.
+  let kept: { rows: Map<string, number>; lanes: Map<string, number> } | undefined
+  /** What names a clip from one list to the next: its Strip and its Part. */
+  const keysOf = (list: readonly FilmPart[]) => {
+    const seen = new Map<string, number>()
+    return list.map((p) => {
+      const name = p.id ? `${p.scene} #${p.id}` : `${p.scene} ${p.lane} ${p.label}`
+      const n = seen.get(name) ?? 0
+      seen.set(name, n + 1)
+      return p.id ? name : `${name} ${n}`
+    })
+  }
+  const mark = () => {
+    for (const { part, el } of clips) {
+      const on = !!part.id && picked(part)
+      el.classList.toggle('picked', on)
+      const says = [on && 'selected', part.edited && 'changed by hand'].filter(Boolean).join(', ')
+      if (says) el.setAttribute('aria-description', says)
+      else el.removeAttribute('aria-description')
+    }
+  }
 
   const draw = () => {
     stale = false
     const seen = open || forced
     moves.set(seen ? parts : [], seen ? beats : [])
     const placed = partRows(parts)
-    clips = (seen ? parts : []).map((part) => {
-      const { row, rows } = placed.get(part)!
-      const el = Object.assign(document.createElement('button'), { title: `${part.label}, ${part.start.toFixed(2)}s to ${part.end.toFixed(2)}s` })
+    const keys = keysOf(parts)
+    const focused = clips.find((c) => c.el === document.activeElement)?.key
+    clips = (seen ? parts : []).map((part, i) => {
+      const key = keys[i]
+      // One that a drag brings into another Strip has no row yet: it waits in the first.
+      const { row, rows } = kept ? { row: kept.rows.get(key) ?? 0, rows: kept.lanes.get(part.lane) ?? 1 } : placed.get(part)!
+      const el = Object.assign(document.createElement('button'), { title: `${part.label}, ${part.start.toFixed(2)}s to ${part.end.toFixed(2)}s${part.edited ? '\nChanged by hand. Edit > Put Part back takes that out' : ''}` })
       el.append(Object.assign(document.createElement('span'), { textContent: part.label })) // a Scene's own words: text, never markup
-      el.addEventListener('click', (e) => e.detail === 0 && goTo(part)) // Enter; a press is the track's (partAt)
+      if (part.id) el.append(...(['from', 'to'] as const).map((end) => Object.assign(document.createElement('i'), { className: end })))
+      el.classList.toggle('editable', !!part.id)
+      el.classList.toggle('edited', !!part.edited)
+      el.addEventListener('click', (e) => e.detail === 0 && goTo(part, e)) // Enter; a press is the track's (partAt)
       // A press never takes the focus, so Space still plays; what had it lets go, as for a press anywhere on the track.
       el.addEventListener('mousedown', (e) => (e.preventDefault(), (document.activeElement as HTMLElement | null)?.blur()))
       el.style.setProperty('--row', String(row))
-      return { part, el, on: false, row, rows, next: Infinity }
+      return { part, key, el, on: false, row, rows, next: Infinity }
     })
     clipOf = new Map(clips.map((c) => [c.part, c]))
     const last = new Map<string, (typeof clips)[number]>()
     for (const c of clips) {
       const key = `${c.part.lane} ${c.row}`
       const before = last.get(key)
-      if (before) before.next = c.part.start
+      if (before && !kept) before.next = c.part.start
       last.set(key, c)
     }
     box.replaceChildren(
@@ -54,11 +83,13 @@ export function wirePartLanes(fps: number, { goTo, changed }: { goTo(part: FilmP
         const row = document.createElement('div')
         row.dataset.lane = lane
         const own = clips.filter((c) => c.part.lane === lane)
-        row.style.setProperty('--rows', String(own[0]?.rows ?? 1))
+        row.style.setProperty('--rows', String(kept?.lanes.get(lane) ?? own[0]?.rows ?? 1))
         row.append(...own.map((c) => c.el)) // in film order, so Tab goes by time
         return row
       }),
     )
+    mark()
+    if (focused) clips.find((c) => c.key === focused)?.el.focus({ preventScroll: true })
   }
   const any = () => parts.length + beats.length > 0
   const show = () => {
@@ -77,6 +108,16 @@ export function wirePartLanes(fps: number, { goTo, changed }: { goTo(part: FilmP
       ;[parts, beats] = [next, hits]
       show()
     },
+    /** Parts are being dragged, or no more. */
+    hold(on: boolean) {
+      kept = on ? { rows: new Map(clips.map((c) => [c.key, c.row])), lanes: new Map(clips.map((c) => [c.part.lane, c.rows])) } : undefined
+      stale = true
+    },
+    /** Another selection. */
+    mark,
+    clips: () => clips,
+    /** The end of a clip a press is on, if it is on one. */
+    endAt: (target: Element) => (['from', 'to'] as const).find((end) => target.matches(`#part-lanes i.${end}`)),
     /** Whether they show, so a drag may catch on them. */
     shown: () => open || forced,
     /** A Replay build shows every Lane, then gives the user's choice back; drawn on the next layout. */

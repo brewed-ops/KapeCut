@@ -13,6 +13,8 @@ import { follow, rubberband, rulerTicks, unrubberband, zoomAt, zoomed } from '..
 import type { createTransport } from '../viewer/transport'
 import { wireMarkers } from './markers'
 import { wireMarquee } from './marquee'
+import { wirePartDrag } from './part-drag'
+import { partName, type PartEdits } from './part-edits'
 import { wirePartLanes } from './part-lanes'
 import { wireRange } from './range-ui'
 import type { Select } from './select-ui'
@@ -38,7 +40,7 @@ const WAVE_PER_SECOND = 50 // waveform buckets per second of audio: sharp enough
 // around; what is picked, and the commands on it, is `select` (select-ui.ts). Sounds picked together move together.
 // The handles on a sound's block, which trim, fade and slip it, are sound-drags.ts.
 type Edits<T> = { list(): T[]; edit(name: string, list: T[], hold?: string): void }
-export function wireTimeline(fps: number, tr: ReturnType<typeof createTransport>, audio: Edits<Audio>, marks: Edits<Marker>, select: Select, dir: string) {
+export function wireTimeline(fps: number, tr: ReturnType<typeof createTransport>, audio: Edits<Audio>, marks: Edits<Marker>, select: Select, hand: PartEdits, dir: string) {
   const [timeline, labels, scroll, track, ruler, noteLane, strips, lanes, playhead, dropAt] = ['timeline', 'tl-labels', 'tl-scroll', 'tl-track', 'ruler', 'note-lane', 'strips', 'lanes', 'playhead', 'drop-at'].map($)
   const pad = () => parseFloat(getComputedStyle(scroll).paddingLeft) // .tl-scroll pads both sides alike
   const MAX_PPS = 40 * frameCount(1, fps) // zoomed all the way in, a Frame is 40 px wide
@@ -56,7 +58,11 @@ export function wireTimeline(fps: number, tr: ReturnType<typeof createTransport>
     if (error) el.append(Object.assign(document.createElement('span'), { className: 'badge', textContent: 'Error' }))
   }
   const goTo = (part: FilmPart) => (tr.pause(), tr.seek(part.firstFrame / fps))
-  const parts = wirePartLanes(fps, { goTo, changed: () => layout() })
+  const parts = wirePartLanes(fps, {
+    goTo: (part, e) => (goTo(part), part.id && select.click('part', hand.at(part), e)),
+    changed: () => layout(),
+    picked: (part) => select.has('part', hand.at(part)),
+  })
   let film: FilmPart[] = []
   let beats: FilmBeat[] = []
   let now = 0
@@ -85,7 +91,7 @@ export function wireTimeline(fps: number, tr: ReturnType<typeof createTransport>
       ...markers.points(),
       ...(parts.shown() ? beats : []).map((b) => ({ time: b.time, label: `Beat: ${b.name}`, of: 'beat' })),
       ...waves.flatMap(({ lane }, i) => (lengthOf(lane) ? ends(lane.file, `sound ${i}`, lane.start, lane.start + lengthOf(lane)!) : [])),
-      ...(parts.shown() ? film : []).flatMap((p, i) => ends(p.label, `part ${i}`, p.start, p.end)),
+      ...(parts.shown() ? film : []).flatMap((p, i) => ends(p.label, `part ${p.id ? partName(p) : i}`, p.start, p.end)),
     ]
     return all.filter((p) => p.time <= duration)
   }
@@ -191,7 +197,7 @@ export function wireTimeline(fps: number, tr: ReturnType<typeof createTransport>
     const on = { muted: !!lane.muted, locked: !!lane.locked, solo: select.solo().includes(i) }
     for (const b of labels.querySelectorAll<HTMLElement>(`[data-sound="${i}"] button`)) b.setAttribute('aria-pressed', String(on[b.dataset.key as keyof typeof on]))
   }
-  select.watch(mark)
+  select.watch(() => (mark(), parts.mark()))
   /** A sound as it is read out: where it starts, which piece of the file plays, its fades, its volume, and its Lane's mute and lock. */
   const saysOf = (lane: Lane) => {
     const s = (n: number) => `${n.toFixed(2)}s`
@@ -529,11 +535,13 @@ export function wireTimeline(fps: number, tr: ReturnType<typeof createTransport>
   }
   let dragX: number | null = null // cursor x while dragging on the Timeline, else null
   let clipX: number | null = null // cursor x of a press on a Part's clip, until it has moved NEAR px (then it is a drag)
+  let locked: FilmPart | null = null // the Part under that press, until it is dragged and says that it cannot be
   // While adding a Note: the time and screen x a drag started at, what it caught on there, whether it has moved NEAR px (else
   // a click), and the first and last Frame it covers.
   let span: { from: number; x: number; caught?: Catch; far: boolean; frames: [number, number] } | null = null
   let pressed: { i: number; file: string; x: number } | null = null // a press on a Strip, until it moves NEAR px: then it is a click
   const NEAR = 4
+  const partDrag = wirePartDrag({ track, scale: k, snapping, select, hand, goTo, pause: () => tr.pause(), held: (on) => (parts.hold(on), holdLayout(on)) })
   const around = wireMarquee({
     track,
     scroll,
@@ -542,6 +550,7 @@ export function wireTimeline(fps: number, tr: ReturnType<typeof createTransport>
     things: () => [
       ...[...strips.children].map((el, at) => ({ kind: 'strip' as const, at, el, file: list[at]?.file })),
       ...[...lanes.children].map((row, at) => ({ kind: 'sound' as const, at, el: row.querySelector('.lane')!, file: waves[at]?.lane.file })),
+      ...parts.clips().filter(({ part }) => part.id).map(({ part, el }) => ({ kind: 'part' as const, at: hand.at(part), el, file: partName(part) })),
     ].filter((t) => select.is(t.kind, t.at, t.file)),
   })
   // A press never gives a Strip the focus, so the arrows still step a Frame; what had it lets go, as for a press anywhere on the track.
@@ -577,21 +586,23 @@ export function wireTimeline(fps: number, tr: ReturnType<typeof createTransport>
 
   track.addEventListener('pointerdown', (e) => {
     if (e.button !== 0) return
+    hand.hush()
     track.setPointerCapture(e.pointerId)
     const on = e.target as Element
     const i = [...strips.children].findIndex((el) => el.contains(on))
     const strip = i >= 0 && select.is('strip', i, list[i]?.file) ? { i, file: list[i].file, x: e.clientX } : null
+    const part = notes?.picksSpan() ? undefined : parts.partAt(on)
     if (!notes?.picksSpan() && !on.closest('#ruler, #marker-lane, #note-lane')) {
       const adds = select.adds(e)
-      if (adds) return around.start(e, true, () => strip && select.click('strip', strip.i, e))
+      if (adds) return around.start(e, true, () => (strip ? select.click('strip', strip.i, e) : part?.id && select.click('part', hand.at(part), e)))
+      if (part?.id) return partDrag.start(e, part, parts.endAt(on))
       // Free room in a Lane: a click goes there and lets go of what was picked.
       if (!on.closest('#strips, #part-lanes button')) return around.start(e, false, () => (seekAt(e.clientX), select.clear()))
       pressed = strip
     }
     track.classList.add('held') // held (app.css): the playhead is at the pointer at once, mid-settle too
-    // A press on a Part goes to its start; while adding a Note it picks the time under the pointer, as anywhere else.
-    const part = notes?.picksSpan() ? undefined : parts.partAt(e.target)
-    if (part) (goTo(part), (clipX = e.clientX))
+    // A press on a Part nobody can edit goes to its start, and a drag from there scrubs; while adding a Note it picks the time under the pointer, as anywhere else.
+    if (part) (goTo(part), (clipX = e.clientX), (locked = part))
     dragX = e.clientX
     if (!part) seekAt(e.clientX)
     if (notes?.picksSpan() && k()) span = { from: Math.max(0, timeAt(e.clientX)), x: e.clientX, caught: snapping.find([timeAt(e.clientX)], e, inSpan), far: false, frames: [tr.frame, tr.frame] }
@@ -604,7 +615,7 @@ export function wireTimeline(fps: number, tr: ReturnType<typeof createTransport>
   })
   track.addEventListener('lostpointercapture', () => {
     if (span) notes?.spanCancel() // taken back by the OS before pointerup
-    dragX = clipX = span = pressed = null
+    dragX = clipX = span = pressed = locked = null
     snapping.end()
     track.classList.remove('held')
     playhead.style.translate = '' // springs back to the end it was pulled past
@@ -612,6 +623,7 @@ export function wireTimeline(fps: number, tr: ReturnType<typeof createTransport>
   track.addEventListener('pointermove', (e) => {
     if (dragX === null || (clipX !== null && Math.abs(e.clientX - clipX) < NEAR)) return
     clipX = null
+    if (locked) (hand.locked(locked), (locked = null))
     if (pressed && Math.abs(e.clientX - pressed.x) >= NEAR) pressed = null
     // Past an edge, moving further out scrolls by as much as the cursor moved, so off-screen time is reachable.
     const r = scroll.getBoundingClientRect()
@@ -702,6 +714,14 @@ export function wireTimeline(fps: number, tr: ReturnType<typeof createTransport>
       ;[list, duration, film, beats] = [next, total, nextParts, nextBeats]
       parts.set(film, beats)
       refit()
+    },
+    /** The Parts with other values, mid-drag too: only their clips are drawn then. */
+    parts(next: FilmPart[]) {
+      parts.set((film = next), beats)
+      if (!lanesHeld) return layout()
+      layoutPending = true
+      parts.layout(k())
+      parts.at(now, duration)
     },
     /** New Audio files, decoded or failed. The waveform is worked out here once, not on every zoom. */
     lanes(next: Lane[]) {

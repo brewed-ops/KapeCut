@@ -11,7 +11,7 @@ export type SceneWindow = {
   renderAt?: (t: number) => unknown
   PARTS?: unknown // ADR 0009
   EVENTS?: unknown // ADR 0001
-  kcParts?: { live?: { set(edits: SceneEdits): void; problems: unknown } } // ADR 0015: there once the Scene gave it its Parts
+  kcParts?: { live?: { set(edits: SceneEdits): void; problems: unknown; own: unknown } } // ADR 0015: there once the Scene gave it its Parts
 }
 
 const TIMEOUT_MS = 15_000
@@ -39,6 +39,23 @@ export function sceneParts(win: SceneWindow, total: number, size: Size): Part[] 
   } catch {
     return [] // reading window.PARTS itself threw
   }
+}
+
+/** The values a Scene itself gives each Part that can be edited, by id (ADR 0015). */
+export function ownValues(win: SceneWindow): SceneEdits {
+  try {
+    return structuredClone((win.kcParts?.live?.own ?? {}) as SceneEdits)
+  } catch {
+    return {}
+  }
+}
+
+/** When a Part that can be edited starts and ends, edits included: as the Scene has it, also outside the Scene. */
+export function partTimes(win: SceneWindow, id: string): { from: number; to: number } | undefined {
+  try {
+    const { from, to } = (win.PARTS as { id?: unknown; from: unknown; to: unknown }[]).find((p) => p.id === id)!
+    if (typeof from === 'number' && typeof to === 'number' && from < to) return { from, to }
+  } catch {}
 }
 
 /**

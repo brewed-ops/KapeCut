@@ -123,7 +123,8 @@ export function wireSoundDrags(o: { fps: number; scale(): number; end(): number;
      * A handle's drag. up: how far it went up, in px, less with Shift. moves: whether the pointer went far enough to change
      * something. What it returns begins one that another press led to, from where that was.
      */
-    const wire = (grip: HTMLElement | SVGSVGElement, change: Change, name: string, moves: (dx: number, dy: number) => boolean = sideways) => {
+    const wire = (at: HTMLElement | SVGSVGElement, change: Change, name: string, moves: (dx: number, dy: number) => boolean = sideways) => {
+      const grip = at as HTMLElement // both hear the same events
       let drag: { id: number; x: number; y: number; last: number; up: number; far: boolean; next: Audio; saved?: boolean } | undefined
       const begin = (id: number, x: number, y: number) => {
         grip.setPointerCapture(id)
@@ -135,7 +136,7 @@ export function wireSoundDrags(o: { fps: number; scale(): number; end(): number;
           grip.releasePointerCapture(id)
         }
       }
-      grip.addEventListener('pointermove', (e: PointerEvent) => {
+      grip.addEventListener('pointermove', (e) => {
         if (e.pointerId !== drag?.id || !o.scale()) return
         const [dx, dy] = [e.clientX - drag.x, e.clientY - drag.y]
         drag.up += (drag.last - e.clientY) * (e.shiftKey ? 0.2 : 1)

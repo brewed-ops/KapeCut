@@ -49,5 +49,5 @@ test('a locked sound is still there, as it was: moved, changed or gone it is not
   expect(keepsLocked([locked, other], [other, locked, other])).toBe(true)
   for (const after of [[], [{ ...locked, start: 2 }], [{ ...locked, volume: 0.5 }], [{ file: 'a.wav', start: 1, volume: 1 }]]) expect(keepsLocked([locked], after)).toBe(false)
   expect(keepsLocked([locked, locked], [locked])).toBe(false)
-  expect(copied({ scenes: [], audio: [locked] }, { strip: [], sound: [0] }, []).audio).toEqual([{ file: 'a.wav', start: 0, volume: 1 }])
+  expect(copied({ scenes: [], audio: [locked] }, only('sound', 0), []).audio).toEqual([{ file: 'a.wav', start: 0, volume: 1 }])
 })

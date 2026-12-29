@@ -11,12 +11,35 @@ export type PartEdit = { from?: number; to?: number; x?: number; y?: number; w?:
 export type SceneEdits = Record<string, PartEdit>
 /** Edits by Scene file, as `scenes` in edits.json. */
 export type Edits = Record<string, SceneEdits>
+/** What one edit sets, by Scene file and Part id; null puts that value back to the Scene's own. */
+export type EditChanges = Record<string, Record<string, { [K in keyof PartEdit]: PartEdit[K] | null }>>
 
-const rules = (globalThis as unknown as { kcParts: { EASES: Record<PartEase, (p: number) => number>; readEdits(text: string): { scenes: Edits; problems: string[] } } }).kcParts
-export const { EASES, readEdits } = rules
+type Rules = {
+  EASES: Record<PartEase, (p: number) => number>
+  /** What a value may be, by its name: the test, and what it needs when that fails. */
+  VALUES: ReadonlyMap<string, readonly [(value: unknown) => boolean, string]>
+  readEdits(text: string): { scenes: Edits; problems: string[] }
+}
+const rules = (globalThis as unknown as { kcParts: Rules }).kcParts
+export const { EASES, VALUES, readEdits } = rules
 
 /** A Scene's path as edits.json has it: from the Project folder, without ./ or a doubled /. */
 export const editKey = (file: string) => file.split('/').filter((p) => p && p !== '.').join('/')
+
+/** The edits with these changes made, what they do not name kept as it is. A Part or Scene with no value left goes. */
+export function withChanges(edits: Edits, changes: EditChanges): Edits {
+  const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v)
+  const put = (into: Record<string, unknown>, named: Record<string, unknown>, make: (was: Record<string, unknown>, change: any) => unknown) => {
+    const next = { ...into }
+    for (const [name, change] of Object.entries(named)) {
+      const value = make(Object.hasOwn(into, name) && isObject(into[name]) ? into[name] : {}, change)
+      if (value === null || (isObject(value) && !Object.keys(value).length)) delete next[name]
+      else next[name] = value
+    }
+    return next
+  }
+  return put(edits, changes, (scene, parts) => put(scene, parts, (part, values) => put(part, values, (_was, value) => value))) as Edits
+}
 
 /** The open Project's edits. */
 export function createEdits() {
@@ -30,6 +53,11 @@ export function createEdits() {
       saved = scenes
       return problems
     },
+    /** Makes an edit that is on its way to the file. A drag that showed it is over. */
+    change(changes: EditChanges) {
+      saved = withChanges(saved, changes)
+      draft = null
+    },
     /** Lays values over the saved ones until the next call; null takes them off. */
     preview: (next: Edits | null) => void (draft = next && structuredClone(next)),
     /** A Scene's edits as they show now: a copy, as it goes to the Scene. */
@@ -38,6 +66,8 @@ export function createEdits() {
       const now = Object.entries(above).map(([id, values]) => [id, { ...(Object.hasOwn(below, id) ? below[id] : {}), ...values }])
       return structuredClone({ ...below, ...Object.fromEntries(now) })
     },
+    /** A Scene's saved edits, without a drag's. */
+    saved: (file: string): SceneEdits => structuredClone(at(saved, editKey(file))),
     /** The saved edits that change nothing, as their Part or Scene is not in the film. scenes: the film's, with the ids each has; none for one that did not open, whose edits say nothing yet. */
     left: (scenes: { file: string; ids?: string[] }[]) =>
       Object.entries(saved).flatMap(([file, parts]) => {

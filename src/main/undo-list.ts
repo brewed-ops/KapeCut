@@ -34,11 +34,16 @@ export function createUndoList(changed: (names: UndoNames) => void = () => {}) {
       steps.redo = []
       const last = steps.undo.at(-1)
       if (hold && last?.cannot === undefined && last?.hold === hold && last.name === name) {
-        // From where the key press began, with what others wrote meanwhile left out of it.
-        const start = applyChanges(before, reversed(last.changes))
+        // From where the key press began, with what others wrote meanwhile left out of it. A file this write did not touch
+        // stays in the step as it is: one key may move things of two files.
+        const files = Object.entries('keys' in last.changes ? last.changes.keys : {})
+        const isMine = ([file]: [string, unknown]) => Object.hasOwn(before as object, file)
+        const start = applyChanges(before, reversed({ keys: Object.fromEntries(files.filter(isMine)) }))
         if (!start.left) {
           steps.undo.pop()
-          changes = changesBetween(start.value, after)
+          const now = changesBetween(start.value, after)
+          const keys = { ...Object.fromEntries(files.filter((f) => !isMine(f))), ...(now && 'keys' in now ? now.keys : {}) }
+          changes = Object.keys(keys).length ? { keys } : undefined
         }
       }
       if (changes) push({ name, changes, hold })
@@ -53,7 +58,7 @@ export function createUndoList(changed: (names: UndoNames) => void = () => {}) {
     /**
      * The step to take now. apply gives the files with it taken back (or made again), and how many values someone else
      * had changed, which stay. done: that is on disk, so the other way now has exactly what it changed (nothing, when all
-     * of it stayed). One that cannot be undone only has done, for once the user was told.
+     * of it stayed). One that cannot be undone only has done, for once the user was told. files: the names of those it changed.
      */
     next(way: Way) {
       const step = steps[way].at(-1)
@@ -69,7 +74,7 @@ export function createUndoList(changed: (names: UndoNames) => void = () => {}) {
       }
       if (step.cannot !== undefined) return { name: step.name, cannot: step.cannot, done }
       const changes = way === 'undo' ? reversed(step.changes) : step.changes
-      return { name: step.name, cannot: undefined, apply: (files: unknown) => applyChanges(files, changes), done }
+      return { name: step.name, cannot: undefined, files: Object.keys('keys' in changes ? changes.keys : {}), apply: (files: unknown) => applyChanges(files, changes), done }
     },
   }
 }
