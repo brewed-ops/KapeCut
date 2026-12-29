@@ -146,9 +146,10 @@ type State = { base: Film; mine: Film; known: Film }
  * The hand edits of the open Project. known: the files as last seen. mine: with every hand edit. base: without them. What the
  * files hold as a Project opens tells hand edits from the Agent's only in part: a Strip's cut, a sound's cut and fades, every
  * marker and all of edits.json are the user's, while a sound's place and volume are only once they are changed here.
+ * ai: the Scene entries as the AI wrote them, when a Run noted that: what still is so is not the user's.
  * fits: whether project.json can have this entry. changed: hears what is lost, on each change.
  */
-export function createHandWins(o: { there(file: string): boolean; fits(key: List, entry: Obj): boolean; changed(lost: Lost[]): void }) {
+export function createHandWins(o: { ai?(): Obj[]; there(file: string): boolean; fits(key: List, entry: Obj): boolean; changed(lost: Lost[]): void }) {
   const none: Film = { scenes: [], audio: [], markers: [], parts: {} }
   let state: State = { base: none, mine: none, known: none }
   const met = new Set<string>()
@@ -168,8 +169,14 @@ export function createHandWins(o: { there(file: string): boolean; fits(key: List
     if (told !== (told = JSON.stringify(now))) o.changed(now)
   }
   const kept = (o: Obj) => Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined)) // a clip's voice is cut by the Agent, as its picture is
+  const byAi = (ai: Obj[]) => (entry: unknown) => {
+    if (typeof entry === 'string') return entry
+    const file = fileOf(entry as string)
+    const own = Object.entries(entry as Obj).filter(([k, v]) => k !== 'file' && ai.some((a) => a.file === file && same(a[k], v)))
+    return own.length ? { file, ...Object.fromEntries(own) } : file
+  }
   const first = (film: Partial<Film>): Partial<Film> => ({
-    ...(film.scenes && { scenes: film.scenes.map((e) => fileOf(e as string)) }),
+    ...(film.scenes && { scenes: film.scenes.map(byAi(o.ai?.() ?? [])) }),
     ...(film.audio && { audio: film.audio.map((e) => (({ file, start, volume = 1, scene, part, from, to }) => ({ file, start, volume, ...(scene !== undefined && kept({ scene, part, from, to })) }))(e as Obj)) }),
     ...(film.markers && { markers: [] }),
     ...(film.parts && { parts: {} }),
@@ -207,8 +214,13 @@ export function createHandWins(o: { there(file: string): boolean; fits(key: List
       state = { ...state, mine: state.known }
       tell()
     },
-    /** A round of the AI's begins, or is over (false). */
-    round: (on: boolean) => void (round = on ? { base: state.base, known: state.known } : undefined),
+    /** A round of the AI's begins, or is over (false). empty: the film has no Scenes yet, so all that comes is the AI's. */
+    round(on: boolean, empty = false) {
+      if (empty) met.add('project')
+      round = on ? { base: state.base, known: state.known } : undefined
+    },
+    /** The Scene entries as the AI wrote them, those that say more than a file. */
+    ai: () => state.base.scenes.filter(isObject),
     /** What to write to have every lost hand edit back that can be, only the lists that change; null when none can. */
     back(taken = false): Partial<Film> | null {
       const { mine, lost } = all(taken)

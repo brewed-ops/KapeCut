@@ -10,7 +10,7 @@ import { readTeardown } from '../teardown'
 import { MOST_SEEN } from '../../renderer/footage/footage'
 import { linesOfWords } from '../../renderer/captions/captions'
 import { wordsIn } from '../captions'
-import { FILM, filmPath, putFile, putJson, readJson } from './files'
+import { FILM, filmPath, noScenes, putFile, putJson, readJson } from './files'
 import { digestOf, planOf, type Planned } from './plan'
 
 // What KapeCut lays ready before the AI starts on a film (#118), so it neither works that out nor needs a command for it.
@@ -75,8 +75,7 @@ export async function prepareClips(project: string, stop: AbortSignal) {
 /** While the film has no Scenes: takes away what was worked out for an earlier video, or an earlier idea, so no AI follows that. film: the overview of the video to follow
  *  now. When it is the same one its plan stays, with the names the AI gave it. */
 export async function dropOldPlan(project: string, film?: object) {
-  const has = await readJson(join(project, 'project.json'))
-  if (has?.scenes?.length || (!has && existsSync(join(project, 'project.json')))) return
+  if (!(await noScenes(project))) return
   if (film && JSON.stringify(await readJson(filmPath(project, 'follow.json'))) === JSON.stringify(film)) return
   const old = (await readdir(filmPath(project, '')).catch(() => [])).filter((f) => /^follow(-\d+)?\.json$/.test(f))
   for (const file of [...old.map((f) => filmPath(project, f)), join(project, PLAN)]) await rm(file, { force: true, maxRetries: 5 })

@@ -105,6 +105,36 @@ test('what a look takes of the user’s own is put back and shown, also what the
   expect(edited).toBe(1)
   expect(lostEdits(project)).toEqual([])
 })
+const JOIN = { join: { kind: 'fade', length: 0.5 } }
+const reopen = async () => (openUndoList(project), await lookOutside(project))
+test('what the AI wrote itself is no hand edit, also after KapeCut was opened again; a hand edit from before that still is', async () => {
+  put('project.json', { size: { w: 1080, h: 1920 }, scenes: [] })
+  await reopen()
+  ai.film = async () => {
+    film({ scenes: ['a.html', { file: 'b.html', to: 1.5, ...JOIN }] })
+  }
+  await start()
+  await saveEdit(project, { name: 'Trim', from: { scenes: read('project.json').scenes }, to: { scenes: [{ file: 'a.html', from: 0, to: 1 }, { file: 'b.html', to: 1.5, ...JOIN }] } })
+  await reopen()
+  ai.ask = () => film({ scenes: [{ file: 'a.html', from: 0, to: 1 }, 'b.html'] })
+  await press({ ask: 'no fades' })
+  await lookOutside(project)
+  expect(lostEdits(project)).toEqual([]) // no line about something they never set
+  await reopen()
+  ai.ask = () => film({ scenes: ['a.html', 'b.html'] })
+  await press({ ask: 'red title' })
+  await lookOutside(project)
+  expect(lostEdits(project)).toMatchObject([{ kind: 'scene', name: 'a.html', what: expect.arrayContaining(['to']) }])
+})
+test('a film with no note of what the AI wrote: a fade that was asked away stays away through the look', async () => {
+  put('.kapecut/film/run.json', { version: 1, step: 'look', faults: [] })
+  film({ scenes: ['a.html', { file: 'b.html', ...JOIN }] })
+  await reopen()
+  ai.ask = () => film({ scenes: ['a.html', 'b.html'] })
+  await press({ ask: 'no fades' })
+  expect(rounds).toEqual(['ask', 'look'])
+  expect(read('project.json').scenes).toEqual(['a.html', 'b.html'])
+})
 test.each([[true, 'no captions', false], [false, 'add captions', {}]] as const)('captions told %s, then "%s": the later word holds when the film goes on', async (told, ask, captions) => {
   put('.kapecut/brief.json', { version: 1, way: 'scratch', notes: 'Coffee', captions: told })
   put('.kapecut/film/run.json', { version: 1, step: 'film', faults: [] })

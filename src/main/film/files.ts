@@ -33,6 +33,12 @@ export async function readJson(path: string): Promise<any> {
   }
 }
 
+/** Whether the film surely has no Scenes yet: a project.json that cannot be read may have some. */
+export async function noScenes(project: string) {
+  const file = join(project, 'project.json')
+  const json = await readJson(file)
+  return json ? !json.scenes?.length : !existsSync(file)
+}
 /** The files of the Scenes in the film now, none while project.json cannot be read. */
 export async function scenesNow(project: string): Promise<string[]> {
   const list = (await readJson(join(project, 'project.json')))?.scenes

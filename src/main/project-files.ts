@@ -1,4 +1,4 @@
-import { constants, existsSync, lstatSync, statSync } from 'node:fs'
+import { constants, existsSync, readFileSync, lstatSync, statSync } from 'node:fs'
 import { copyFile, lstat, readdir, realpath, stat } from 'node:fs/promises'
 import { basename, extname, join, relative, resolve, sep } from 'node:path'
 import { isDeepStrictEqual as same } from 'node:util'
@@ -90,6 +90,14 @@ let edits: { dir: string; list: UndoList; hand: HandWins } | undefined
 export function openUndoList(dir: string, changed: (names: UndoNames) => void = () => {}, lost: (lost: Lost[]) => void = () => {}) {
   const list: UndoList = createUndoList((names) => edits?.list === list && changed(names)) // a list that ended is quiet
   const hand: HandWins = createHandWins({
+    ai() {
+      try {
+        const { scenes } = JSON.parse(readFileSync(join(dir, BY_AI), 'utf8'))
+        return Array.isArray(scenes) ? scenes.filter((s) => typeof s?.file === 'string') : []
+      } catch {
+        return [] // no Run noted any: all of it counts as the user's
+      }
+    },
     there: (file) => staysUnder(dir, join(dir, file)) && existsSync(join(dir, file)),
     fits(key, entry) {
       try {
@@ -136,10 +144,16 @@ export function lookOutside(dir: string): Promise<void> {
   })
 }
 
-/** A round in which nobody asked for a change of the user's own begins (film/run.ts). */
-export async function roundBegins(dir: string) {
+/** Where a Run notes which settings of the Scenes the AI wrote: on disk they look like the user's own. */
+export const BY_AI = '.kapecut/film/by-ai.json'
+export async function scenesByAi(dir: string) {
   await lookOutside(dir)
-  await queued(async () => handOf(dir)?.round(true))
+  return handOf(dir)?.ai()
+}
+/** A round in which nobody asked for a change of the user's own begins (film/run.ts). empty: the film has no Scenes yet. */
+export async function roundBegins(dir: string, empty: boolean) {
+  await lookOutside(dir)
+  await queued(async () => handOf(dir)?.round(true, empty))
 }
 /** It is over: what it took of the user's own comes back. Resolves to whether there was any. */
 export async function roundEnds(dir: string): Promise<boolean> {

@@ -5,9 +5,9 @@ import { freeArea, readPlatforms, type PlatformId } from '../../renderer/zone/zo
 import { frameNear } from '../../renderer/viewer/project-time'
 import type { AgentEvent, End } from '../agents'
 import { changeBrief, readBrief } from '../brief'
-import { roundBegins, roundEnds, saveCaptions, saveHandEdit } from '../project-files'
+import { roundBegins, roundEnds, saveCaptions, saveHandEdit, scenesByAi } from '../project-files'
 import { readHandEdits } from '../hand-edits'
-import { FILM, filmPath, putFile, putJson, putState, readJson, readState, scenesNow, type Asks, type State } from './files'
+import { FILM, filmPath, noScenes, putFile, putJson, putState, readJson, readState, scenesNow, type Asks, type State } from './files'
 import { cutsOff, type Planned } from './plan'
 import { dropOldPlan, planFor, prepareClips, takeHelper } from './prepare'
 
@@ -83,6 +83,7 @@ export async function work(o: Work, prompt: string | null): Promise<Over> {
       }
       await put({ changed: true })
       await tellCaptions(project, captions)
+      await noteByAi(project)
       const problem = await takeHand(project, o.edited)
       await asks.change(ask.id, { state: 'done', answer: problem || last || 'Done.' })
     }
@@ -93,11 +94,12 @@ export async function work(o: Work, prompt: string | null): Promise<Over> {
 
   /** A round in which nobody asked for a change of the user's own: what the AI took of it comes back (ADR 0015), however the round ended. */
   async function round(job: 'film' | 'look', text: string) {
-    await roundBegins(project)
+    await roundBegins(project, await noScenes(project))
     try {
       return await o.round(job, text)
     } finally {
       if (await roundEnds(project).catch((e) => (console.error('[kapecut] Hand edits could not be put back:', e), false))) o.edited()
+      await noteByAi(project)
     }
   }
 
@@ -142,6 +144,11 @@ async function captionsAsTold(project: string) {
   if (told !== undefined) await saveCaptions(project, told).catch((e) => console.error('[kapecut] The captions could not be turned on or off:', e))
 }
 
+/** So a cut or a fade the AI wrote is not taken for one of the user's after KapeCut was closed. */
+const noteByAi = async (project: string) => {
+  const scenes = await scenesByAi(project)
+  if (scenes) await putJson(project, 'by-ai.json', { version: 1, scenes }).catch((e) => console.error('[kapecut] What the AI wrote could not be noted:', e))
+}
 /** null: project.json cannot be read now. */
 const captionsNow = async (project: string): Promise<string | null> => {
   const json = await readJson(join(project, 'project.json'))
