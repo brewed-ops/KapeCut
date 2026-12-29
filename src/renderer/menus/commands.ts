@@ -16,6 +16,8 @@ type Row = {
   repeat?: true
   /** The OS runs it in the focused text field, its key included. With code of its own (Undo, Redo), that runs elsewhere. */
   role?: EditRole
+  /** It has that command's keys too, and goes first while it can run and wants the press (takesKey). */
+  instead?: string
 }
 const LIST = [
   {
@@ -45,7 +47,15 @@ const LIST = [
       { id: 'cut', label: 'Cut', keys: ['Mod+X'], role: 'cut' },
       { id: 'copy', label: 'Copy', keys: ['Mod+C'], role: 'copy' },
       { id: 'paste', label: 'Paste', keys: ['Mod+V'], role: 'paste' },
+      { id: 'duplicate', label: 'Duplicate', keys: ['Mod+D'] },
+      { id: 'remove', label: 'Remove from the Timeline', instead: 'delete-scene' },
       { id: 'select-all', label: 'Select all', keys: ['Mod+A'], role: 'selectAll' },
+      { id: 'select-none', label: 'Select nothing', keys: ['Escape'] },
+      '-',
+      { id: 'nudge-back', label: 'Nudge a Frame earlier', keys: [','], repeat: true },
+      { id: 'nudge-on', label: 'Nudge a Frame later', keys: ['.'], repeat: true },
+      { id: 'nudge-back-10', label: 'Nudge 10 Frames earlier', keys: ['Shift+Comma'], repeat: true },
+      { id: 'nudge-on-10', label: 'Nudge 10 Frames later', keys: ['Shift+Period'], repeat: true },
       '-',
       { id: 'note', label: 'New Note', keys: ['N'] },
       { id: 'pen', label: 'Pencil Note', keys: ['P'] },
@@ -161,6 +171,9 @@ const PLACES: Record<string, string[]> = {
   ArrowRight: ['ArrowRight'],
   Delete: ['Delete'],
   Backspace: ['Backspace'],
+  Escape: ['Escape'],
+  Comma: ['Comma'],
+  Period: ['Period'],
   '+': ['Equal', 'NumpadAdd'],
   '-': ['Minus', 'NumpadSubtract'],
 }
@@ -175,8 +188,11 @@ export function commandFor(e: KeyboardEvent, mac: boolean): CommandId | undefine
     const bare = key.replace(/^(Mod|Alt)\+/, '')
     return mod === key.startsWith('Mod+') && e.altKey === key.startsWith('Alt+') && (PLACES[bare]?.includes(e.code) ?? e.key.toLowerCase() === bare.toLowerCase())
   }
-  const find = (shift: boolean) => rows.find((r) => (!r.role || commands[r.id]) && r.keys?.some(pressed(shift)))?.id as CommandId | undefined
-  return (e.shiftKey && find(true)) || find(false) // Shift counts only where a command names it: + needs it on some keyboards
+  const find = (shift: boolean) => rows.find((r) => (!r.role || commands[r.id]) && r.keys?.some(pressed(shift)))?.id
+  // Shift counts only where a command names it: + needs it on some keyboards, and the full stop on a French one.
+  const id = (e.shiftKey && !/^[,.]$/.test(e.key) && find(true)) || find(false)
+  const first = id && rows.find((r) => r.instead === id && can(commands[r.id]) && takesKey(r.id as CommandId, e))
+  return (first ? first.id : id) as CommandId | undefined
 }
 
 /** Whether a key pressed on this element is text being typed. */
@@ -184,9 +200,10 @@ export const isTyping = (el: EventTarget | null) =>
   el instanceof HTMLTextAreaElement || (el instanceof HTMLInputElement && !['range', 'radio', 'checkbox', 'button'].includes(el.type))
 
 const MAC_KEYS: Record<string, string> = { Mod: '\u2318', Shift: '\u21e7', Alt: '\u2325', Delete: '\u232b' }
+const SIGNS: Record<string, string> = { Comma: ',', Period: '.' }
 const ARROWS: Record<string, string> = { ArrowLeft: '\u2190', ArrowRight: '\u2192' }
 const keyText = (key: string, mac: boolean) => {
-  const parts = key.split(/\+(?=.)/).map((k) => ARROWS[k] ?? (mac ? MAC_KEYS[k] : k === 'Mod' ? 'Ctrl' : undefined) ?? k)
+  const parts = key.split(/\+(?=.)/).map((k) => ARROWS[k] ?? SIGNS[k] ?? (mac ? MAC_KEYS[k] : k === 'Mod' ? 'Ctrl' : undefined) ?? k)
   return parts.join(mac ? '' : '+')
 }
 
@@ -197,7 +214,7 @@ export const menuModel = (mac: boolean, typing = false): MenuModel =>
     items: m.items.map((i): MenuEntry => {
       if (i === '-') return { type: 'separator' }
       const c = i.role && typing ? undefined : commands[i.id]
-      const key = i.keys?.[0]
+      const key = (i.keys ?? rows.find((r) => r.id === i.instead)?.keys)?.[0]
       return {
         id: i.id,
         label: c?.label?.() ?? i.label,

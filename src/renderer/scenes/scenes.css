@@ -72,3 +72,15 @@
 #scene-list > .short .badge { inset: auto auto 0 0; border-style: solid; }
 /* Turned off: not in the film. */
 #scene-list > .off img { opacity: 0.35; }
+/* The pages that are not in the film (#94): a row each under the grid, which keeps the most of the room. */
+#spare-scenes { flex: none; max-height: 40%; display: flex; flex-direction: column; margin-top: auto; padding: 5px 0 6px; border-top: 1px solid var(--frame); }
+#spare-scenes h3 { margin: 0 9px 3px; color: var(--dim); }
+#spare-list { min-height: 0; margin: 0; padding: 0 6px 0 9px; list-style: none; overflow: auto; }
+#spare-list li { display: flex; align-items: center; gap: 4px; height: calc(var(--control-h-small) + 4px); }
+#spare-list img { flex: none; height: 18px; max-width: 30px; aspect-ratio: var(--film); border-radius: 2px; background: var(--panel-2); outline: 1px solid var(--frame); outline-offset: -1px; opacity: 0.6; }
+#spare-list .name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); font: 500 11px/var(--lead-label) var(--sans); }
+#spare-list button { flex: none; width: var(--control-h-small); height: var(--control-h-small); display: grid; place-items: center; padding: 0; border: 0; border-radius: 4px; background: none; color: var(--muted); cursor: pointer; }
+#spare-list button .ico { width: var(--control-icon-small); height: var(--control-icon-small); }
+#spare-list button:hover:not(:disabled) { background: var(--panel-2); color: var(--text); }
+#spare-list button:disabled { color: var(--dim); cursor: default; }
+#spare-list button:focus-visible { outline: 1.5px solid var(--accent); outline-offset: -1px; }

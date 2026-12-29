@@ -1,4 +1,4 @@
-import { constants, statSync } from 'node:fs'
+import { constants, lstatSync, statSync } from 'node:fs'
 import { copyFile, lstat, readdir, readFile, realpath, stat } from 'node:fs/promises'
 import { basename, extname, join, relative, resolve, sep } from 'node:path'
 import { isDeepStrictEqual as same } from 'node:util'
@@ -92,7 +92,7 @@ export const undoNames = (dir: string): UndoNames => listOf(dir)?.names() ?? {}
 export const addFixed = (dir: string, name: string, why: string) => listOf(dir)?.addFixed(name, why)
 
 /** What the page may change in project.json through saveEdit. A new kind of edit adds its key here. */
-const EDITABLE = ['audio', 'platforms', 'markers'] as const
+const EDITABLE = ['audio', 'platforms', 'markers', 'scenes'] as const
 type Editable = (typeof EDITABLE)[number]
 
 /**
@@ -186,13 +186,41 @@ export function takeStep(dir: string, way: 'undo' | 'redo'): Promise<Taken | nul
   })
 }
 
+// shortcut: case is ignored on every OS but Linux, so a case-sensitive Mac volume keeps a page it could trash.
+const sameFile = (dir: string, a: string, b: string) => {
+  const key = (f: string) => (process.platform === 'linux' ? resolve(dir, f) : resolve(dir, f).toLowerCase())
+  return key(a) === key(b)
+}
+/** Only a plain .html file inside the Project is a page to move: never notes.json, a folder or a link. */
+const isPage = (dir: string, path: string) => /\.html?$/i.test(path) && staysUnder(dir, path) && !!lstatSync(path, { throwIfNoEntry: false })?.isFile()
+
+/** Moves a page to the OS trash with `trash`, as the app's own change and not the Agent's. */
+async function movePage(dir: string, page: string, trash: (path: string) => Promise<void>) {
+  // Marked before the move (the watcher may report it first) by every name the watcher may use: as listed, and as it
+  // is on disk (B.html in the list may be b.html; a linked folder has a real path). Forgotten after a while, so an
+  // event that never comes leaves no mark behind.
+  const names = [...new Set([page, join(dir, relative(await realpath(dir), await realpath(page)))])]
+  for (const p of names) {
+    markLanded(p)
+    clearTimeout(expiry.get(p)) // an earlier delete's timer must not clear this mark
+    expiry.set(p, setTimeout(() => (ownLanded(p), expiry.delete(p)), 10_000).unref())
+  }
+  try {
+    await trash(page)
+  } catch (e) {
+    for (const p of names) ownLanded(p) // never moved: the next change to it is not the app's
+    throw e
+  }
+}
+const IN_TRASH = 'Its page is in the trash. To get it back, take it out of the trash and ask your Agent to put it in the film'
+
 /**
  * Takes Scene `index` out of project.json's `scenes`, then moves its page to the OS trash with `trash`
  * (shell.trashItem), never erasing it. A failed move puts the Scene back in its place, so the page stays listed. The Scene
  * must still be `file` at `index` (the page's list may be older). Refuses the last Scene of a Project. A page another
  * entry still names (also as ./a.html, or A.html where names ignore case) stays, and only a plain .html file is moved: a
- * hand-edited list naming notes.json, a folder or a link only loses the entry. Moving the page is the app's own change,
- * not Claude's. Queued with saveEdit. Resolves to the entries it took the Scene from, so the page matches the
+ * hand-edited list naming notes.json, a folder or a link only loses the entry. When no page went, Undo has it as any other
+ * edit. Queued with saveEdit. Resolves to the entries it took the Scene from, so the page matches the
  * Scene's Notes against the order main checked.
  */
 export function deleteScene(dir: string, index: unknown, file: unknown, trash: (path: string) => Promise<void>): Promise<SceneEntry[]> {
@@ -200,33 +228,26 @@ export function deleteScene(dir: string, index: unknown, file: unknown, trash: (
   return queued(async () => {
     let order: SceneEntry[] = []
     let page = ''
+    const step: Step | undefined = list && { list, name: 'Remove Scene' }
     await editProject(dir, (json) => {
       const { scenes } = parseProject(json)
       if (typeof file !== 'string' || !isAt(scenes, index, file)) throw new Error('The Scene list changed. Close this, then try again')
       if (scenes.length < 2) throw new Error(LAST_SCENE)
       const left = scenes.filter((_, i) => i !== index)
-      // shortcut: case is ignored on every OS but Linux, so a case-sensitive Mac volume keeps a page it could trash.
-      const key = (f: string) => (process.platform === 'linux' ? resolve(dir, f) : resolve(dir, f).toLowerCase())
-      page = left.some((s) => key(fileOf(s)) === key(file)) ? '' : join(dir, file)
-      if (page && !staysUnder(dir, page)) throw new Error(`Scene ${file} is outside the Project`)
+      const path = join(dir, file)
+      if (!left.some((s) => sameFile(dir, fileOf(s), file))) {
+        if (!staysUnder(dir, path)) throw new Error(`Scene ${file} is outside the Project`)
+        if (isPage(dir, path)) page = path
+      }
+      if (step && page) step.skip = true // the trash has no undo
       order = scenes
       return { ...json, scenes: left }
-    })
+    }, step)
     // Checked again right before the move: the page may have become a link since.
-    if (page && /\.html?$/i.test(page) && (await lstat(page).catch(() => null))?.isFile() && staysUnder(dir, page)) {
-      // Marked before the move (the watcher may report it first) by every name the watcher may use: as listed, and as it
-      // is on disk (B.html in the list may be b.html; a linked folder has a real path). Forgotten after a while, so an
-      // event that never comes leaves no mark behind.
-      const names = [...new Set([page, join(dir, relative(await realpath(dir), await realpath(page)))])]
-      for (const p of names) {
-        markLanded(p)
-        clearTimeout(expiry.get(p)) // an earlier delete's timer must not clear this mark
-        expiry.set(p, setTimeout(() => (ownLanded(p), expiry.delete(p)), 10_000).unref())
-      }
+    if (page && isPage(dir, page)) {
       try {
-        await trash(page)
+        await movePage(dir, page, trash)
       } catch (e) {
-        for (const p of names) ownLanded(p) // never moved: the next change to it is not the app's
         // The Scene comes back after the Scene it followed (first when it led, or that one is gone too), into project.json
         // as it is now. If even that fails the page re-reads the file.
         const back = (json: Record<string, unknown>) => {
@@ -239,8 +260,22 @@ export function deleteScene(dir: string, index: unknown, file: unknown, trash: (
         throw e
       }
     }
-    list?.addFixed('Delete Scene', page ? 'Its page is in the trash. To get it back, take it out of the trash and ask your Agent to put it in the film' : 'To get it back, ask your Agent to put it in the film again')
+    if (page) list?.addFixed('Delete Scene', IN_TRASH)
     return order
+  })
+}
+
+/** Moves the page `file`, which no entry of `scenes` names (one that is off counts), to the OS trash. Queued with saveEdit. */
+export function trashPage(dir: string, file: unknown, trash: (path: string) => Promise<void>): Promise<void> {
+  const list = listOf(dir)
+  return queued(async () => {
+    if (typeof file !== 'string' || !file || !isPage(dir, join(dir, file))) throw new Error(`${file || 'That'} is not a Scene page of this Project`)
+    await editProject(dir, (json) => {
+      if (parseProject(json).scenes.some((s) => sameFile(dir, fileOf(s), file))) throw new Error(`${file} is in the film. Take it out of the film first`)
+      return null // only read, for a check against the film as it is now
+    })
+    await movePage(dir, join(dir, file), trash)
+    list?.addFixed('Delete Scene', IN_TRASH)
   })
 }
 
@@ -277,8 +312,9 @@ function queued<T>(job: () => Promise<T>) {
 }
 
 const PROJECT = 'project.json'
-/** What Undo gets a write as. before: the file before it, when that is not just what was on disk. */
-type Step = { list: UndoList; name: string; hold?: string; before?: Record<string, unknown> }
+/** What Undo gets a write as. before: the file before it, when that is not just what was on disk. skip: it turned
+ *  out to be no step. */
+type Step = { list: UndoList; name: string; hold?: string; before?: Record<string, unknown>; skip?: boolean }
 
 /**
  * project.json as it is on disk now, changed by `change` (null: leave it), written whole once parseProject takes the
@@ -303,6 +339,6 @@ async function editProject(dir: string, change: (json: Record<string, unknown>) 
   const text = JSON.stringify({ ...next, scenes: scenes.map(plainEntry) }, null, 2) + '\n'
   if (Buffer.byteLength(text) > MAX_PROJECT_JSON) throw new Error('project.json would be too large')
   await writeOwned(file, text)
-  step?.list.add(step.name, { [PROJECT]: step.before ?? json }, { [PROJECT]: JSON.parse(text) }, step.hold)
+  if (step && !step.skip) step.list.add(step.name, { [PROJECT]: step.before ?? json }, { [PROJECT]: JSON.parse(text) }, step.hold)
   return stale
 }

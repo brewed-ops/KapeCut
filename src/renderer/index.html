@@ -139,6 +139,10 @@
           <p class="waiting" id="scenes-waiting" hidden>Your Agent writes the Scenes here once you connect it.</p>
           <p id="scenes-status" role="status"></p>
           <ol id="scene-list" aria-label="Scenes"></ol>
+          <div id="spare-scenes" hidden>
+            <h3 class="eyebrow" id="spare-title">Not in the film</h3>
+            <ul id="spare-list" aria-labelledby="spare-title"></ul>
+          </div>
         </section>
         <!-- The film's colours (#73): now/now-ui.ts, which puts them under Motion in the tall window. -->
         <section id="light" hidden>
@@ -237,6 +241,7 @@
           <span id="spec"></span>
         </div>
         <p class="tl-waiting" id="tl-waiting" hidden>The Timeline fills when your Agent writes the first Scene.</p>
+        <p id="tl-selected" role="status"></p>
         <div class="tl-body" id="tl-body">
           <!-- The Lanes' names, one beside each row with data-lane; timeline-ui.ts writes them. -->
           <div class="tl-labels" id="tl-labels"></div>
@@ -246,7 +251,7 @@
               <!-- The markers (#95): timeline/markers.ts, timeline/markers.css -->
               <div class="marker-lane" id="marker-lane" hidden></div>
               <div class="note-lane" id="note-lane" data-lane="notes"></div>
-              <div class="strips" id="strips" data-lane="scenes"></div>
+              <div class="strips" id="strips" data-lane="scenes" role="listbox" aria-label="Scenes on the Timeline" aria-multiselectable="true" aria-orientation="horizontal"></div>
               <!-- The Part Lanes (#72): timeline/part-lanes.ts, timeline/part-lanes.css -->
               <div id="part-lanes"></div>
               <!-- The moves Lane (#73): timeline/moves-lane.ts, timeline/moves-lane.css -->
@@ -254,6 +259,7 @@
               <div class="lanes" id="lanes"></div>
               <div class="playhead" id="playhead"></div>
               <div class="drop-at" id="drop-at" hidden></div>
+              <div class="tl-around" id="tl-around" hidden></div>
               <!-- What a drag caught on (#95): timeline/snapping.ts, timeline/snapping.css -->
               <div class="snap-at" id="snap-at" aria-hidden="true" hidden><span id="snap-label"></span></div>
             </div>

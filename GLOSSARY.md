@@ -95,6 +95,14 @@ _Avoid_: track view, sequence
 The line on the Timeline at the Project time on screen. Dragging it seeks. It is a picture of Project time, not a time itself.
 _Avoid_: cursor, scrubber
 
+**Selection**:
+What is picked on the Timeline, one or many: Strips and sounds together. Cut, Copy, Paste, Duplicate, Remove and Nudge work on it. When another list of Scenes or sounds is saved it stays on the same things; one that is gone, or cannot be told from its twin, is let go.
+_Avoid_: highlight, focus (that is where the keyboard is)
+
+**Not in the film**:
+A Scene's page in the Project folder that no Strip shows. The rows under the Scenes grid list them: put one back in, or move it to the trash after a question. Removing a Strip from the Timeline leaves its page so.
+_Avoid_: unused, deleted, orphan
+
 **Marker**:
 A moment of the film the user marked, with a name or without one, in `markers` in project.json. It is a Project time, so it stays where it is when Scenes move. On the Timeline only: never in a Scene's picture, a Note's or an Export.
 _Avoid_: cue, bookmark, flag, pin (that is a Note's number)
@@ -216,7 +224,7 @@ The short step panel Crew > Guide opens: open a folder, connect your Agent, watc
 _Avoid_: tutorial, tour, onboarding
 
 **Undo**:
-Taking back the newest edit the app made to the Project's film: a sound moved, added or removed, a Scene moved, the Platforms picked, a Marker added, named, moved or removed. Edit > Undo names it ("Undo Move sound"); Redo makes it again. One drag or one held key is one edit. What the Agent changed since stays as the Agent has it. The list of edits ends when a Project opens. Notes, the Style and a deleted Scene are not undone. While text is typed, Undo is for the typing.
+Taking back the newest edit the app made to the Project's film: a sound moved, added or removed, a Scene moved, removed or pasted, the Platforms picked, a Marker added, named, moved or removed. Edit > Undo names it ("Undo Move sound"); Redo makes it again. One drag or one held key is one edit. What the Agent changed since stays as the Agent has it. The list of edits ends when a Project opens. Notes, the Style and a deleted Scene are not undone. While text is typed, Undo is for the typing.
 _Avoid_: history, revert
 
 **Recent Projects**:
@@ -240,7 +248,8 @@ The set of Pixel KAPE pictures (poses, mouth shapes, blinks) that Scenes can pla
 - A **Project** has zero or more **Markers**, each at one **Project time**
 - The **Timeline** and the **Scenes grid** both show the same ordered **Strips**
 - A **Scene** draws zero or more **Video files**, each at a time it derives from **Scene time**
-- Deleting a **Scene** deletes the **Notes** whose **Mark** is on it or whose span starts in it; the last **Scene** of a **Project** cannot be deleted
+- Removing a **Strip** from the **Timeline** deletes nothing: its page and its **Notes** stay
+- Deleting a **Scene** moves its page to the trash and deletes the **Notes** whose **Mark** is on it or whose span starts in it; the last **Scene** of a **Project** cannot be deleted
 - The **Library** shows what is in the **Project** folder; an audio file from the **Library** placed on the **Timeline** is an **Audio file**
 
 ## Flagged ambiguities

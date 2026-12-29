@@ -547,6 +547,8 @@ export function wireNotes(o: Options) {
         for (const n of ok ? gone.filter((n) => n.image) : []) await kapecut.notes.image(n.n, null).catch((e) => say(`Could not delete notes/note-${n.n}.png: ${errorText(e)}`))
       })
     },
+    /** A Note is being put in or typed. */
+    busy: () => !!adding || popOpen(),
     /** A drag on the Timeline picks a span instead of only seeking. */
     picksSpan: () => adding === 'note' && !popOpen(),
     /** A Timeline drag is over Frames a to b. Ignored once Note mode is left (Escape, N) mid-drag. */
