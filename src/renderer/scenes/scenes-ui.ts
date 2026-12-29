@@ -3,7 +3,7 @@ import { $, errorText, lockConfirm } from '../dom'
 import { icon } from '../icons'
 import { menusChanged, provide, type Command } from '../menus/commands'
 import type { wireNotes } from '../notes/notes-ui'
-import { LAST_SCENE, type SceneEntry } from '../viewer/project'
+import { LAST_SCENE, whyKept, type SceneEntry } from '../viewer/project'
 import { frameCount } from '../viewer/project-time'
 import { fileOf } from '../viewer/strips'
 import type { Ripple } from '../timeline/strip-edits'
@@ -55,12 +55,14 @@ export function wireScenes(o: Options) {
   const tiles = () => [...sceneList.children] as HTMLElement[]
   const tileOf = (el: EventTarget | null) => (el instanceof Element ? el.closest<HTMLElement>('#scene-list > li') : null)
 
-  /** A Scene tile's trash, of `scenes` tiles: off, saying why, for the last Scene and while an Export runs (main refuses both too). */
-  const setTrash = (b: HTMLButtonElement, scenes: number) => {
-    b.disabled = o.paused() || scenes < 2
-    b.title = scenes < 2 ? LAST_SCENE : o.paused() ? 'Delete Scenes once the Export is done' : 'Delete Scene (Delete)'
+  /** The trash of tile i: off, saying why, for the last Scene, the last that is on, and while an Export runs (main refuses them too). */
+  const setTrash = (b: HTMLButtonElement, rows: { off?: boolean }[], i: number) => {
+    const kept = whyKept(rows, i)
+    b.disabled = o.paused() || !!kept
+    b.title = kept ?? (o.paused() ? 'Delete Scenes once the Export is done' : 'Delete Scene (Delete)')
   }
 
+  let keptSaid = '' // why the last delete was refused, until the list changes
   let landing: number | undefined // where the focused tile is after the next rebuild, once it was moved
   // Rebuilt after every reload; mark() then marks the current Scene. Clicking a Scene seeks to its first Frame.
   // The rebuild marks the playhead's Scene itself, so the outline never drops out (and stays right if a reload threw
@@ -101,7 +103,7 @@ export function wireScenes(o: Options) {
         const del = item.appendChild(Object.assign(document.createElement('button'), { className: 'del', innerHTML: icon('delete') }))
         del.setAttribute('aria-label', `Delete Scene ${file}`)
         del.setAttribute('aria-keyshortcuts', 'Delete Backspace')
-        setTrash(del, rows.length)
+        setTrash(del, rows, i)
         del.addEventListener('click', () => askDelete(i, file))
         if (off) {
           const on = item.appendChild(Object.assign(document.createElement('button'), { className: 'on', innerHTML: icon('eye-off'), title: o.paused() ? 'Once the Export is done' : 'Turned off, so it is not in the film. Click to turn it on', disabled: o.paused() }))
@@ -117,6 +119,7 @@ export function wireScenes(o: Options) {
       if (at !== undefined) tiles()[at].querySelector('button')!.focus()
     }
     landing = undefined
+    if (keptSaid && status.textContent === keptSaid) status.textContent = keptSaid = ''
     placeHighlight()
     tileSizes.disconnect()
     for (const li of sceneList.children) tileSizes.observe(li, { box: 'border-box' })
@@ -254,12 +257,18 @@ export function wireScenes(o: Options) {
     if (order.filter((e) => fileOf(e) === d.file).length < 2) void o.notes.dropScene(...within(d.index, d.file, order))
   })
   // The current Scene, or by key (Delete, Backspace on a Mac keyboard) a focused Scene tile. Its trash button opens the
-  // confirm, so a disabled one (the last Scene, an Export) does nothing.
+  // confirm; a disabled one (the last Scene, the last that is on) says why.
+  const pressTrash = (e?: KeyboardEvent) => {
+    const del = ((e && tileOf(e.target)) ?? sceneList.querySelector('[aria-current]')?.parentElement)?.querySelector<HTMLButtonElement>('.del')
+    if (del?.disabled) status.textContent = keptSaid = del.title
+    else del?.click()
+  }
   provide({
     'move-earlier': step(-1),
     'move-later': step(1),
     'delete-scene': {
-      run: (_row, e) => ((e && tileOf(e.target)) ?? sceneList.querySelector('[aria-current]')?.parentElement)?.querySelector<HTMLButtonElement>('.del')?.click(),
+      run: (_row, e) => pressTrash(e),
+      refused: () => o.order().length < 2 && (status.textContent = keptSaid = LAST_SCENE),
       enabled: () => !o.paused() && o.order().length > 1,
       takesKey: (e) => !e.shiftKey && (e.target === document.body || !!tileOf(e.target)),
     },
@@ -316,7 +325,8 @@ export function wireScenes(o: Options) {
     /** An Export started or ended: the trash buttons and dragging follow. */
     lock() {
       for (const li of tiles()) li.draggable = !o.paused()
-      for (const b of sceneList.querySelectorAll<HTMLButtonElement>('.del')) setTrash(b, sceneList.children.length)
+      const rows = o.rows()
+      sceneList.querySelectorAll<HTMLButtonElement>('.del').forEach((b, i) => setTrash(b, rows, i))
       for (const b of sceneList.querySelectorAll<HTMLButtonElement>('.on')) b.disabled = o.paused()
       drawSpares()
     },

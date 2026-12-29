@@ -233,6 +233,16 @@ describe('deleteScene', () => {
     expect(readFileSync(join(dir, 'project.json'), 'utf8')).toBe(JSON.stringify(PROJECT))
   })
 
+  it('refuses the last Scene that is on, whatever is off beside it; one that is off goes', async () => {
+    const dir = three()
+    writeFileSync(join(dir, 'project.json'), JSON.stringify({ ...PROJECT, scenes: [{ file: 'a.html', off: true }, 'b.html', { file: 'c.html', off: true }] }))
+    trashed.length = 0
+    await expect(deleteScene(dir, 1, 'b.html', trash)).rejects.toThrow('A film needs at least one Scene that is on')
+    expect(trashed).toEqual([])
+    await deleteScene(dir, 0, 'a.html', trash)
+    expect(read(dir).scenes).toEqual(['b.html', { file: 'c.html', off: true }])
+  })
+
   it('a failed move puts the Scene back after the Scene it followed, keeping an edit Claude made meanwhile; a page another entry names as ./a.html or A.html stays', async () => {
     const dir = three()
     // While the trash works, Claude drops a.html and adds d.html: [a, b] is left of the delete, so [b, d] on disk.

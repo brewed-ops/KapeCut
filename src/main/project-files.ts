@@ -2,9 +2,9 @@ import { constants, existsSync, lstatSync, statSync } from 'node:fs'
 import { copyFile, lstat, readdir, readFile, realpath, stat } from 'node:fs/promises'
 import { basename, extname, join, relative, resolve, sep } from 'node:path'
 import { isDeepStrictEqual as same } from 'node:util'
-import { LAST_SCENE, parseProject, type SceneEntry } from '../renderer/viewer/project'
+import { parseProject, whyKept, type SceneEntry } from '../renderer/viewer/project'
 import { withChanges } from '../renderer/viewer/edits'
-import { fileOf, plainEntry } from '../renderer/viewer/strips'
+import { fileOf, plainEntry, stripOf } from '../renderer/viewer/strips'
 import { followed, withJoins, type Ripple } from '../renderer/timeline/strip-edits'
 import { applyChanges, changesBetween } from './changes'
 import { EDITS, readHandEdits, readHandChange, writeHandEdits, type HandEdits } from './hand-edits'
@@ -310,7 +310,7 @@ const IN_TRASH = 'Its page is in the trash. To get it back, take it out of the t
 /**
  * Takes Scene `index` out of project.json's `scenes`, then moves its page to the OS trash with `trash`
  * (shell.trashItem), never erasing it. A failed move puts the Scene back in its place, so the page stays listed. The Scene
- * must still be `file` at `index` (the page's list may be older). Refuses the last Scene of a Project. A page another
+ * must still be `file` at `index` (the page's list may be older). Refuses the last Scene of a Project, and the last that is on. A page another
  * entry still names (also as ./a.html, or A.html where names ignore case) stays, and only a plain .html file is moved: a
  * hand-edited list naming notes.json, a folder or a link only loses the entry. When no page went, Undo has it as any other
  * edit. Queued with saveEdit. cut: the film time that goes with it, which only the page knows; the sounds and markers after it
@@ -330,7 +330,8 @@ export function deleteScene(dir: string, index: unknown, file: unknown, trash: (
     await editProject(dir, (json) => {
       const { scenes } = parseProject(json)
       if (typeof file !== 'string' || !isAt(scenes, index, file)) throw new Error('The Scene list changed. Close this, then try again')
-      if (scenes.length < 2) throw new Error(LAST_SCENE)
+      const kept = whyKept(scenes.map(stripOf), index as number)
+      if (kept) throw new Error(kept)
       const places = scenes.flatMap((_, i) => (i === index ? [] : [i]))
       left = withJoins(scenes, places.map((i) => scenes[i]), places)
       const path = join(dir, file)

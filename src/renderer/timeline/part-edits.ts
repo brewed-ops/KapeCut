@@ -53,13 +53,28 @@ export function wirePartEdits(o: {
   prompt.addEventListener('click', () => (runCommand('editable-prompt'), hush()))
 
   // The same list while it names the same Parts, so the selection knows when it is another one.
+  // Worked out once for each film: it is asked for every Part, on every picture (#108).
   let names: string[] = []
+  let of: readonly FilmPart[] | undefined
+  let places = new Map<FilmPart, number>()
   const list = () => {
-    const now = [...new Set(o.film().filter((p) => p.id).map(partName))]
+    const film = o.film()
+    if (film === of) return names
+    of = film
+    const first = new Map<string, number>()
+    places = new Map()
+    for (const p of film) {
+      if (!p.id) continue
+      const name = partName(p)
+      if (!first.has(name)) first.set(name, first.size)
+      places.set(p, first.get(name)!)
+    }
+    const now = [...first.keys()]
     if (now.length !== names.length || now.some((n, i) => n !== names[i])) names = now
     return names
   }
-  const clips = (at: number) => o.film().filter((p) => p.id && partName(p) === list()[at])
+  const placeOf = (part: FilmPart) => (part.id ? (list(), places.get(part) ?? names.indexOf(partName(part))) : -1) // one of an older film is found by its name
+  const clips = (at: number) => o.film().filter((p) => p.id && placeOf(p) === at)
   /** A Part as it is moved: in Strip `scene` when that shows it, else in the first where time passes. */
   const hold = (at: number, scene?: number): HeldPart | undefined => {
     const all = clips(at)
@@ -130,11 +145,11 @@ export function wirePartEdits(o: {
 
   return {
     list,
-    at: (part: FilmPart) => (part.id ? list().indexOf(partName(part)) : -1),
+    at: placeOf,
     /** Begins a move of the Parts at `places` by the clip that was grabbed, or of one end of it. undefined: not now, and why is said. */
     grab(part: FilmPart, places: readonly number[], end?: PartEnd) {
       if (!mayEdit()) return
-      const own = list().indexOf(partName(part))
+      const own = placeOf(part)
       const held = [own, ...(end ? [] : places.filter((at) => at !== own))].map((at) => hold(at, part.scene))
       if (held.some((p) => !p)) return void still()
       return partMove(held as HeldPart[], end, o.fps)
@@ -156,7 +171,7 @@ export function wirePartEdits(o: {
     togglePointAt: (at: number) => clips(at)[0] && togglePoint(clips(at)[0]),
     /** Shows the Frame of a point, in this clip or in another of the same Part. */
     goToPoint(part: FilmPart, t: number) {
-      const all = clips(list().indexOf(partName(part))).sort((a, b) => Number(b.scene === part.scene) - Number(a.scene === part.scene))
+      const all = clips(placeOf(part)).sort((a, b) => Number(b.scene === part.scene) - Number(a.scene === part.scene))
       const point = all.flatMap((p) => p.points ?? []).find((p) => Math.abs(p.t - t) < 1e-6)
       if (point) o.seek(point.time)
       else o.say('This point is not on screen: that moment is cut off. Pull the end of the Part or its Scene out to see it')

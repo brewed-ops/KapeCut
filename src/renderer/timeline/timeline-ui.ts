@@ -151,12 +151,12 @@ export function wireTimeline(fps: number, tr: ReturnType<typeof createTransport>
   // Each row's name, at the left of the view: beside its row however far the Lanes are scrolled. A Lane of several rows
   // has it at the first, and it stays in view while any of them is.
   let tall: { el: HTMLElement; top: number; room: number }[] = []
-  const placeLabels = () => {
-    labels.style.translate = $('loop').style.translate = `0 ${-scroll.scrollTop}px`
-    for (const { el, top, room } of tall) el.style.translate = `0 ${Math.min(Math.max(0, scroll.scrollTop - top), room)}px`
+  const placeLabels = (down = scroll.scrollTop) => {
+    labels.style.translate = $('loop').style.translate = `0 ${-down}px`
+    for (const { el, top, room } of tall) el.style.translate = `0 ${Math.min(Math.max(0, down - top), room)}px`
   }
   const drawLabels = () => {
-    const top = track.getBoundingClientRect().top
+    const [top, down] = [track.getBoundingClientRect().top, scroll.scrollTop]
     tall = []
     const had = document.activeElement?.closest<HTMLElement>('.switches button')
     const [hadRow, hadKey] = [had?.closest<HTMLElement>('[data-sound]')?.dataset.sound, had?.dataset.key]
@@ -180,7 +180,7 @@ export function wireTimeline(fps: number, tr: ReturnType<typeof createTransport>
     )
     waves.forEach(({ lane }, i) => markLane(i, lane))
     if (had) labels.querySelector<HTMLElement>(`[data-sound="${hadRow}"] [data-key="${hadKey}"]`)?.focus({ preventScroll: true })
-    placeLabels()
+    placeLabels(down)
   }
   /** The block that had the focus gets it back after a relayout: the one of the same file, wherever that went, else the one in its place. */
   const refocus = (blocks: Element[]) => {
@@ -321,7 +321,6 @@ export function wireTimeline(fps: number, tr: ReturnType<typeof createTransport>
     )
     const strip = onStrip([...strips.children])
     if (strip >= 0) focusStrip(strip)
-    joins.layout(list)
     parts.layout(px)
     parts.at(now, duration)
     markers.layout()
@@ -379,6 +378,7 @@ export function wireTimeline(fps: number, tr: ReturnType<typeof createTransport>
     }
     playhead.style.left = `${Math.min(now, duration) * px}px`
     mark()
+    joins.layout(list) // it reads where the Strips are, so after all that moves them: each look in between has the page laid out once more
     drawLabels()
     markEnd()
     pace.mark()
@@ -758,7 +758,7 @@ export function wireTimeline(fps: number, tr: ReturnType<typeof createTransport>
     { passive: false },
   )
   provide({ 'zoom-in': { run: () => zoom(2) }, 'zoom-out': { run: () => zoom(0.5) }, 'zoom-fit': { run: () => zoom(null) } })
-  scroll.addEventListener('scroll', placeLabels)
+  scroll.addEventListener('scroll', () => placeLabels())
   // A switch that gets the focus by key may be of a Lane under the fold.
   labels.addEventListener('focusin', (e) => {
     const i = (e.target as HTMLElement).closest<HTMLElement>('[data-sound]')?.dataset.sound

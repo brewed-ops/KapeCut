@@ -1,10 +1,11 @@
 import { app, BrowserWindow, dialog, type WebContents } from 'electron'
 import { execFile, spawn, type ChildProcess } from 'node:child_process'
-import { mkdtemp, open, rename, rm, type FileHandle } from 'node:fs/promises'
+import { mkdtemp, open, rename, rm, writeFile, type FileHandle } from 'node:fs/promises'
 import { basename, dirname, join } from 'node:path'
 import { handle } from './app-sender'
-import { audioInputs, readRange, remuxArgs, type AudioInput, type Range } from './mix'
+import { audioInputs, filterFromFile, readRange, remuxArgs, type AudioInput, type Range } from './mix'
 import { markLanded, ownLanded } from './owned-writes'
+import { ffmpegVersion } from './setup-checks'
 
 type Job = { target: string; scratch: string; file: FileHandle; dir: string; audio: AudioInput[]; range?: Range; ffmpeg?: ChildProcess }
 
@@ -34,9 +35,11 @@ function discard() {
 async function remux(current: Job) {
   // Checked again here: a file deleted while Frames encoded stops the Export with its name, not an ffmpeg error.
   const audio = await audioInputs(current.dir, current.audio)
+  const { args, filter } = filterFromFile(remuxArgs(part(current), audio, remuxed(current), current.range), await version(), join(current.scratch, 'filter.txt'))
+  if (filter && job === current) await writeFile(join(current.scratch, 'filter.txt'), filter)
   if (job !== current) throw new Error('Export cancelled')
   // No shell: paths come from the user and must not be parsed by cmd.exe.
-  const ffmpeg = (current.ffmpeg = spawn('ffmpeg', remuxArgs(part(current), audio, remuxed(current), current.range), { windowsHide: true }))
+  const ffmpeg = (current.ffmpeg = spawn('ffmpeg', args, { windowsHide: true }))
   let err = ''
   ffmpeg.stderr.on('data', (d) => (err += d))
   return new Promise<void>((done, fail) => {
@@ -55,6 +58,9 @@ const canMix = () =>
   new Promise<boolean>((done) =>
     execFile('ffmpeg', ['-hide_banner', '-h', 'filter=amix'], { windowsHide: true, timeout: 5000 }, (err, out) => done(!err && /\bnormalize\b/.test(out))),
   )
+
+const version = () =>
+  new Promise<string>((done) => execFile('ffmpeg', ['-version'], { windowsHide: true, timeout: 5000 }, (_err, out) => done(ffmpegVersion(String(out ?? '')) ?? 'unknown')))
 
 /** Whether an Export is writing: quitting now would throw it away. */
 export const exporting = () => job !== null

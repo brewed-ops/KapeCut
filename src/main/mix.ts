@@ -107,3 +107,18 @@ export function remuxArgs(encoded: string, audio: AudioInput[], out: string, ran
   return [...head, ...audio.flatMap((a) => ['-i', a.path]), '-filter_complex', [...lanes, mix].join(';'),
     '-map', '0:v', '-map', '[mix]', ...video, '-c:a', 'aac', '-b:a', '192k', '-shortest', ...tail]
 }
+
+const LONG = 8_000 // characters: Windows takes 32,767 on a command line, the paths of the sounds among them
+
+/**
+ * The same args with a long filter in `file` instead: write `filter` there before ffmpeg runs. version: what `ffmpeg -version` names.
+ * ffmpeg 7 reads an option from a file as -/option; before it there was -filter_complex_script, which later ones no longer know.
+ * Both work in between, so a build named by its day or its count of changes need not be told apart to the day.
+ */
+export function filterFromFile(args: string[], version: string, file: string): { args: string[]; filter?: string } {
+  const at = args.indexOf('-filter_complex')
+  if (at < 0 || args[at + 1].length < LONG) return { args }
+  const [, day, count, major] = /^(?:(\d{4}-\d\d)-\d\d|N-(\d+)|n?(\d+))/.exec(version) ?? []
+  const old = day ? day < '2024-07' : count ? +count < 115_000 : major ? +major < 7 : false
+  return { args: [...args.slice(0, at), old ? '-filter_complex_script' : '-/filter_complex', file, ...args.slice(at + 2)], filter: args[at + 1] }
+}

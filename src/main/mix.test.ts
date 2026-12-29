@@ -1,9 +1,10 @@
 import { execFileSync, spawnSync } from 'node:child_process'
-import { mkdtempSync, rmSync } from 'node:fs'
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import { audioInputs, readRange, remuxArgs, type AudioInput } from './mix'
+import { audioInputs, filterFromFile, readRange, remuxArgs, type AudioInput } from './mix'
+import { ffmpegVersion } from './setup-checks'
 
 // Real ffmpeg, as Export runs it. CI installs it before Vitest; a machine without it skips these, CI never does.
 const skip = !process.env.CI && !!spawnSync('ffmpeg', ['-version'], { windowsHide: true }).error
@@ -101,6 +102,21 @@ describe.skipIf(skip)('remuxArgs', () => {
     expect(peak(mixInto('muted.mp4', [{ file: 'tone.wav', start: 0, volume: 1, muted: true }]), 0, 3)).toBeLessThan(-60)
   }, 30_000)
 
+  it('a mix longer than Windows takes on a command line comes from a file, and sounds as it did', () => {
+    // Four sounds of 200 points: loud for the first second, then near silent, as each has it.
+    const points = Array.from({ length: 200 }, (_, i) => ({ time: i * 0.0151234, volume: i * 0.0151234 < 1 ? 0.25 + (i % 7) * 0.000123 : 0.01 + (i % 7) * 0.000123 }))
+    const audio = Array.from({ length: 4 }, (): AudioInput => ({ file: 'long.wav', path: join(dir, 'long.wav'), start: 0, volume: 1, points, length: 10 }))
+    const args = remuxArgs(video, audio, join(dir, 'file.mp4'))
+    expect(args.join(' ').length).toBeGreaterThan(32_767)
+    const file = join(dir, 'filter.txt')
+    const long = filterFromFile(args, ffmpegVersion(ff(['-version']).toString())!, file)
+    expect(long.args.join(' ').length).toBeLessThan(2_000)
+    writeFileSync(file, long.filter!)
+    ff(long.args)
+    expect(peak(join(dir, 'file.mp4'), 0.1, 0.9)).toBeCloseTo(-18, 0) // four at a quarter
+    expect(peak(join(dir, 'file.mp4'), 1.2, 2.8)).toBeLessThan(-40)
+  }, 30_000)
+
   it('the two halves of a split are the whole again, to the sample', () => {
     const at = 1.2345678
     const pcm = (file: string) => execFileSync('ffmpeg', ['-v', 'error', '-i', file, '-f', 's16le', '-'], { maxBuffer: 1 << 24 })
@@ -193,5 +209,25 @@ describe.skipIf(skip)('audioInputs', () => {
       await expect(audioInputs(dir, [{ file: 'tone.wav', start: 0, volume: 1, ...bad }])).rejects.toThrow('Audio file tone.wav')
     await expect(audioInputs(dir, 'tone.wav')).rejects.toThrow()
     await expect(audioInputs(dir, [{ start: 0, volume: 1 }])).rejects.toThrow('Audio must list {file, start, volume}')
+  })
+})
+
+describe('filterFromFile', () => {
+  const args = (filter: string) => ['-i', 'a.mp4', '-filter_complex', filter, 'b.mp4']
+  const long = 'x'.repeat(20_000)
+  const option = (version: string) => filterFromFile(args(long), version, 'f.txt').args[2]
+
+  it('asks for the file as that ffmpeg takes it: a new way from 7 on, and the old way is gone by 9', () => {
+    for (const v of ['7.0', '7.1.1-full_build-www.gyan.dev', 'n7.0.2', '8.0', '9.1', '10.0', 'unknown']) expect([v, option(v)]).toEqual([v, '-/filter_complex'])
+    for (const v of ['4.4', '4.4.2-0ubuntu0.22.04.1', '5.1', '6.1.1-3ubuntu5', 'n6.1']) expect([v, option(v)]).toEqual([v, '-filter_complex_script'])
+    // Builds of a day, by their date or their count of changes.
+    for (const v of ['2025-03-01-git-1234567-full_build', 'N-118000-gabcdef']) expect([v, option(v)]).toEqual([v, '-/filter_complex'])
+    for (const v of ['2023-01-05-git-1234567', 'N-109000-gabcdef']) expect([v, option(v)]).toEqual([v, '-filter_complex_script'])
+  })
+
+  it('leaves a short filter, and a video with no sound, on the command line', () => {
+    expect(filterFromFile(args('[0:a]anull'), '9.1', 'f.txt')).toEqual({ args: args('[0:a]anull') })
+    expect(filterFromFile(['-i', 'a.mp4', 'b.mp4'], '9.1', 'f.txt')).toEqual({ args: ['-i', 'a.mp4', 'b.mp4'] })
+    expect(filterFromFile(args(long), '9.1', 'f.txt')).toEqual({ args: ['-i', 'a.mp4', '-/filter_complex', 'f.txt', 'b.mp4'], filter: long })
   })
 })
