@@ -88,6 +88,7 @@ const motion = (() => {
       ctx.save()
       ctx.setTransform(scale, 0, 0, scale, 0, 0)
       ctx.clearRect(0, 0, W, H)
+      gloss = null
       draw(ctx, u, parts)
       ctx.restore()
     }
@@ -136,6 +137,29 @@ const motion = (() => {
     }
     return cam
   }
+  /** A floor that shines: what stands above y is seen in it, upside down, and goes out over `long`. In the camera's own places. */
+  const shine = (g, y, long, k) => {
+    const m = g.getTransform()
+    const c = sheet('shine', Math.ceil(main.canvas.width / 3), Math.ceil(main.canvas.height / 3))
+    const s = c.getContext('2d')
+    const small = new DOMMatrix([c.width / main.canvas.width, 0, 0, c.height / main.canvas.height, 0, 0])
+    s.globalCompositeOperation = 'copy'
+    s.setTransform(small.multiply(m).multiply(new DOMMatrix([1, 0, 0, -1, 0, 2 * y])).multiply(m.inverse()))
+    s.drawImage(g.canvas, 0, 0)
+    s.globalCompositeOperation = 'destination-in'
+    s.setTransform(small.multiply(m))
+    const f = s.createLinearGradient(0, y, 0, y + long)
+    f.addColorStop(0, `rgba(0,0,0,${k})`)
+    f.addColorStop(1, 'rgba(0,0,0,0)')
+    s.fillStyle = f
+    s.fillRect(-9 * S, y, 18 * S, 9 * S)
+    g.save()
+    g.setTransform(1, 0, 0, 1, 0, 0)
+    g.imageSmoothingQuality = 'high'
+    g.drawImage(c, 0, 0, main.canvas.width, main.canvas.height)
+    g.restore()
+  }
+  let gloss = null // set by a paper with `full`: { g, y }, until the camera has drawn what stands on it
   const camera = (g, { x = 0, y = 0, r = 0, zoom = 1 }, draw, [cx, cy] = [W / 2, H / 2]) => {
     g.save()
     g.translate(cx + x, cy + y)
@@ -143,6 +167,7 @@ const motion = (() => {
     g.scale(zoom, zoom)
     g.translate(-cx, -cy)
     draw()
+    if (!dry && gloss?.g === g) shine(g, gloss.y, S * 0.6, 0.26), (gloss = null)
     g.restore()
   }
   const put = (g, x, y, r, sx, sy, draw) => {
@@ -155,9 +180,10 @@ const motion = (() => {
   }
 
   // ---- grounds ----
-  /** Paper in one light from above. */
+  /** Paper in one light from above. `full: true` on its Part, and `floor`, where things stand: the floor shines down to the lower edge. */
   const paper = (g, u, part) => {
     if (dry || u < part.from) return
+    if (part.full) gloss = { g, y: part.floor ?? H / 2 + S * 0.28 }
     const k = g.createLinearGradient(0, 0, 0, H)
     k.addColorStop(0, blend(part.color, '#ffffff', 0.35))
     k.addColorStop(0.55, part.color)

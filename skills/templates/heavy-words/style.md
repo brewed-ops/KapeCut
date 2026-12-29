@@ -40,6 +40,8 @@ Left aligned, 0.075 from the left edge, up to 0.85 wide. Set the lines so close 
 - Leave room at the right end of a word for the actor to stand. It may cover a stamped word on its way, never at rest.
 - The dark half has depth: cards that wait below, each smaller and dimmer, splinters near and far that drift.
 
+**For an app (9:16 with `platforms`).** Only what has to be read, and the actor's face, goes into the free area. Do not make the world smaller to fit in: a word may be set in shorter lines, but the block still fills the free area from side to side, the attacker still comes in over the edge, and the notes still pile up from edge to edge. Give the Part `paper` `full: true`, and `floor`, the y at which things stand: then the floor shines, and what stands on it is seen upside down in it, down to the lower edge.
+
 ## Motion
 
 Everything is a push from something else. Nothing fades in, nothing slides in by itself.

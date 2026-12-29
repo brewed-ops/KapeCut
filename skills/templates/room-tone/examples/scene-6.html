@@ -40,7 +40,7 @@
           const eyes = [W / 2, mix(H * 0.565, speaker.y + S * 0.35, back) - S * 0.2 * up]
           const on = u >= OPEN + 0.1
           const hum = on ? 0.35 * smooth((u - OPEN - 0.1) / 0.4) : 0
-          const fridgeBox = { ...stack }
+          const [fridgeBox] = motion.stack(stack, [1])
           const cam = motion.shake(u, [[DROP, 0.02], [CATCH, 0.004]])
           cam.zoom *= 1 + 0.03 * (1 - back)
           motion.camera(g, cam, () => {
