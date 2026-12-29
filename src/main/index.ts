@@ -169,11 +169,12 @@ const words = captionWords({
   ...ears,
   tell: (news) => toPage('captions:news', news),
   heard: () => toPage('captions:heard'),
+  turned: () => toPage('file-saved', 'project.json', false, false),
 })
 function handleCaptions() {
   handle('captions:state', () => words.state())
-  handle('captions:begin', () => words.begin())
-  handle('captions:stop', () => words.stop())
+  handle('captions:begin', () => words.answer(true))
+  handle('captions:stop', () => words.answer(false, true))
   handle('captions:seen', () => words.seen())
 }
 
@@ -254,7 +255,8 @@ function handleProjectFiles() {
   // Only what the user tells: which video is followed and whether it was studied is main's to say.
   handle('brief:set', async (_e, told: unknown) => {
     const { way, notes, captions } = (told ?? {}) as Partial<Brief>
-    await changeBrief(await dir(), { ...(way !== undefined && { way }), ...(notes !== undefined && { notes }), ...(captions !== undefined && { captions }) })
+    await changeBrief(await dir(), { ...(way !== undefined && { way }), ...(notes !== undefined && { notes }) })
+    if (typeof captions === 'boolean') await words.answer(captions)
   })
   handle('project:edit', async (_e, edit: unknown) => {
     if (exporting() && (edit as { to?: { scenes?: unknown } } | null)?.to?.scenes) throw new Error('Change the Scenes once the Export is done')

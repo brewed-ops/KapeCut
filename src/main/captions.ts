@@ -2,10 +2,11 @@ import { stat } from 'node:fs/promises'
 import { join } from 'node:path'
 import { MB, type CaptionsNews } from '../renderer/captions/says'
 import { readWords, WORDS, type Heard, type Words } from '../renderer/captions/captions'
-import { hiddenHome, readBrief } from './brief'
+import { changeBrief, hiddenHome, readBrief } from './brief'
 import type { Fetched } from './fetched'
 import { putFile, readJson } from './film/files'
 import { readFootage } from './footage'
+import { saveCaptions } from './project-files'
 import { run } from './study/ffmpeg'
 
 // Hears what is said in the user's clips (#120, ADR 0023), one clip after the other in the background, and keeps the words in the Project. The page
@@ -16,11 +17,12 @@ const RATE = 16_000
 /** What was heard in the Project so far, by sound file. Anyone can write that file: checked. */
 export const wordsIn = async (project: string): Promise<Words> => readWords(JSON.stringify(await readJson(join(project, WORDS))))
 
-/** Whether this Project has captions: its film says so, or the user did and no film says otherwise. */
+const isLook = (captions: unknown): captions is object => typeof captions === 'object' && captions !== null
+/** Whether this Project has captions: its film says so, or the user did and no film says otherwise. told: what the user answered, absent before they were asked. */
 export async function wantsCaptions(project: string) {
   const has = (await readJson(join(project, 'project.json')))?.captions
-  const film = typeof has === 'object' && has !== null
-  return { film, wanted: film || (has === undefined && (await readBrief(project))?.captions === true) }
+  const told = (await readBrief(project))?.captions
+  return { film: isLook(has), told, wanted: isLook(has) || (has === undefined && told === true) }
 }
 
 /** The sound as the ears take it: 16 kHz, one channel, 16 bits. */
@@ -35,19 +37,23 @@ export type Hear = (sound: Uint8Array, stop: AbortSignal, progress: (done: numbe
 
 /**
  * tools: what hears. video: resolves once ffmpeg can be used. hear: one sound, in a process of its own; over: no more of them for now.
- * tell: every change, for the page. heard: there are new words in the Project.
+ * tell: every change, for the page. heard: there are new words in the Project. turned: the film's captions were turned on or off here.
  */
-export function captionWords(o: { project: () => string | null; tools: Fetched; bytes: number; video: (stop: AbortSignal) => Promise<void>; hear: Hear; over: () => void; tell: (news: CaptionsNews) => void; heard: () => void }) {
+export function captionWords(o: { project: () => string | null; tools: Fetched; bytes: number; video: (stop: AbortSignal) => Promise<void>; hear: Hear; over: () => void; tell: (news: CaptionsNews) => void; heard: () => void; turned: () => void }) {
   let job: { project: string; stop: AbortController; ended: Promise<void> } | undefined
   let hearing: number | null = null
   let failed: { project: string; files: Set<string> } | undefined // not tried again by itself
   let silent = false // said once, when the last clip was heard
   let stopped: string | undefined // the Project it was stopped in: it does not begin again by itself
-  let wants = { film: false, wanted: false }
+  let offers = false // stopped by the line's own button, which can still take that back
+  let was: { project: string; look: object } | undefined // how the captions looked that a Stop took out
+  let answers: Promise<unknown> = Promise.resolve()
+  const NONE = { film: false, told: undefined as boolean | undefined, wanted: false }
+  let wants = NONE
   let waits = false // there are clips to hear
   let waiting: (() => void)[] = []
 
-  const state = (): CaptionsNews => ({ tools: o.tools.state(), size: MB(o.bytes), ...wants, waits, hearing, failed: !!failed && failed.project === o.project() && failed.files.size > 0, silent })
+  const state = (): CaptionsNews => ({ tools: o.tools.state(), size: MB(o.bytes), ...wants, stopped: offers && stopped === o.project(), waits, hearing, failed: !!failed && failed.project === o.project() && failed.files.size > 0, silent })
   const tell = () => o.tell(state())
 
   /** The voices nobody listened to yet. A clip that took the place of another one by its name has another size. */
@@ -127,7 +133,7 @@ export function captionWords(o: { project: () => string | null; tools: Fetched; 
   async function look() {
     const project = o.project()
     if (!project) return
-    const [now, files] = await Promise.all([wantsCaptions(project), left(project)]).catch(() => [{ film: false, wanted: false }, []] as const)
+    const [now, files] = await Promise.all([wantsCaptions(project), left(project)]).catch(() => [NONE, []] as const)
     if (project !== o.project()) return
     wants = now
     waits = files.length > 0
@@ -136,15 +142,39 @@ export function captionWords(o: { project: () => string | null; tools: Fetched; 
     tell()
   }
 
+  /** The film itself, once there is one. Captions that are on screen already stay. */
+  async function turn(project: string, on: boolean) {
+    const json = await readJson(join(project, 'project.json'))
+    if (!Array.isArray(json?.scenes) || !json.scenes.length || isLook(json.captions) === on) return
+    if (!on && Object.keys(await wordsIn(project)).length) return
+    if (!on) was = { project, look: json.captions }
+    await saveCaptions(project, on, was?.project === project ? was.look : {})
+    o.turned()
+  }
+
   return {
     state,
     tell,
     look,
     begin,
-    /** The user pressed the button that makes the film: what they were told the size of is fetched now, when there is something to hear. Not after Stop: the film is made without. */
+    /**
+     * The user's answer, kept in the brief: a Yes fetches at once, a No fetches nothing. One after the other: the last one counts.
+     * line: a No by the Stop of the line under the header, which then offers them once more.
+     */
+    answer: (on: boolean, line = false) =>
+      (answers = answers.catch(() => {}).then(async () => {
+        const project = o.project()
+        if (!project) return
+        await changeBrief(project, { captions: on })
+        if (!on) (stopped = project), (offers = line), await Promise.all([stopJob(), o.tools.stop()])
+        await turn(project, on)
+        if (on) begin()
+        await look()
+      })),
+    /** The film is being made: goes on with what the user said Yes to, when there is something to hear. Without that nothing is fetched. */
     async want() {
       await look()
-      if (wants.wanted && waits && stopped !== o.project()) begin()
+      if (wants.wanted && wants.told && waits && stopped !== o.project()) begin()
     },
     /** For the AI, which gets the words: waits for them a while, and never for the download. */
     async soon(most: number, stop: AbortSignal) {
@@ -155,7 +185,7 @@ export function captionWords(o: { project: () => string | null; tools: Fetched; 
     },
     seen: () => ((silent = false), tell()),
     busy: () => !!job,
-    /** The download's Stop: nothing is fetched or heard until the user asks again. */
+    /** KapeCut closes: no answer of the user's. */
     async stop() {
       stopped = o.project() ?? undefined
       await Promise.all([stopJob(), o.tools.stop()])

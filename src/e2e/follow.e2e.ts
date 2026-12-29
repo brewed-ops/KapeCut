@@ -109,7 +109,7 @@ test('a drop, a click and a paste fill the boxes, each with its picture, length 
     await expect(follow(page)).toContainText('4 seconds', { timeout: 15_000 })
     await expect.poll(() => colour(page, 'follow')).toBe('red')
     await expect(study(page)).toBeEnabled()
-    expect(brief(dir)).toEqual({ version: 1, way: 'follow', notes: '', captions: true, follow: { file: '.kapecut/follow/video.mp4', voice: '.kapecut/follow/video.voice.flac', seconds: 4, width: 90, height: 160 } })
+    expect(brief(dir)).toEqual({ version: 1, way: 'follow', notes: '', follow: { file: '.kapecut/follow/video.mp4', voice: '.kapecut/follow/video.voice.flac', seconds: 4, width: 90, height: 160 } })
 
     await answerOpen(app, 'talk.mp4')
     await footage(page).getByRole('button', { name: 'Your footage' }).click()
@@ -195,13 +195,13 @@ test('while a video comes in the rest can be filled in, Stop ends it, and quitti
 
       await dropOn(page, 'Video to follow', 'nice.mp4')
       await expect(follow(page)).toContainText('Copying nice.mp4')
-      await page.getByLabel('Captions from what I say').uncheck()
+      await page.getByRole('button', { name: 'No captions' }).click()
       await page.getByLabel('Notes for the AI').pressSequentially('We open at 7')
     },
     async (page, dir) => {
       await expect(page.locator('#follow')).toBeVisible({ timeout: 15_000 })
       await expect(page.getByLabel('Notes for the AI')).toHaveValue('We open at 7')
-      await expect(page.getByLabel('Captions from what I say')).not.toBeChecked()
+      await expect(page.getByRole('button', { name: 'No captions' })).toHaveAttribute('aria-pressed', 'true')
       await expect(footage(page)).toContainText('2 seconds')
       await expect(follow(page).getByRole('button', { name: 'Video to follow' })).toBeVisible()
       expect(readdirSync(join(dir, '.kapecut')).sort()).toEqual(['brief.json', 'footage.json']) // nothing half
@@ -238,10 +238,8 @@ test('all of it by keyboard; what cannot be used is said in the box; a link and 
       document.activeElement!.dispatchEvent(new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true }))
     })
     await expect(footage(page).getByRole('status')).toHaveText('KapeCut cannot get a video from a link. Save the video first, then drop the file here.')
-    for (const name of ['Notes for the AI', 'Captions from what I say']) {
-      await page.keyboard.press('Tab')
-      await expect(page.getByLabel(name)).toBeFocused()
-    }
+    await page.keyboard.press('Tab')
+    await expect(page.getByLabel('Notes for the AI')).toBeFocused()
     await page.keyboard.press('Tab')
     await expect(page.getByRole('button', { name: 'Back' })).toBeFocused()
     await page.keyboard.press('Tab')

@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest'
 import type { FetchState } from '../../main/fetched'
-import { choiceSays, lineSays, type CaptionsNews } from './says'
+import { lineSays, yesSays, type CaptionsNews } from './says'
 
 const news = (more: Partial<CaptionsNews> = {}): CaptionsNews => ({ tools: { kind: 'ready' }, size: 584, wanted: true, film: true, waits: true, hearing: null, failed: false, silent: false, ...more })
 const ALL: FetchState[] = [{ kind: 'missing' }, { kind: 'getting', done: 0.3 }, { kind: 'stopped' }, ...(['offline', 'full', 'blocked', 'failed'] as const).map((why): FetchState => ({ kind: 'problem', why }))]
@@ -11,12 +11,11 @@ test('says nothing when no captions are wanted, or all is done', () => {
   expect(lineSays(news({ tools: { kind: 'missing' }, waits: false }))).toBeNull()
 })
 
-test('the size is said before the download, and by the choice itself', () => {
+test('the size is said before the download, and by the Yes itself', () => {
   expect(lineSays(news({ tools: { kind: 'missing' } }))).toEqual({ text: 'Captions need a download of 584 MB, only this once.', button: 'Get it', does: 'begin' })
-  expect(lineSays(news({ tools: { kind: 'missing' }, film: false }))).toBeNull() // the choice is still open
-  expect(choiceSays(news({ tools: { kind: 'missing' } }), { on: true, clips: 1 })).toContain('584 MB')
-  expect(choiceSays(news(), { on: true, clips: 1 })).not.toContain('MB')
-  expect(choiceSays(news({ tools: { kind: 'missing' } }), { on: false, clips: 1 })).toBe('')
+  expect(lineSays(news({ tools: { kind: 'missing' }, film: false }))).toBeNull() // the Yes said it
+  expect(yesSays(news({ tools: { kind: 'missing' } }))).toBe('Yes, get them (584 MB, once)')
+  expect(yesSays(news())).toBe('Yes')
 })
 
 test('every state of it has one short line with one step at most', () => {
@@ -32,5 +31,5 @@ test('while it is fetched, and after Stop, it says what becomes of the film with
   const [getting, stopped] = [{ kind: 'getting', done: 0.3 }, { kind: 'stopped' }].map((tools) => news({ tools: tools as FetchState, film: false }))
   expect(lineSays(getting)!.text).toBe('Getting 584 MB for captions, only once. Stop it, and your film is made without them.')
   expect(lineSays(stopped)).toEqual({ text: 'No captions for now. They need 584 MB, only once. You can add them later too.', button: 'Get it', does: 'begin' })
-  expect(choiceSays(stopped, { on: true, clips: 1 })).toBe('You stopped the download, so your film gets no captions for now.')
+  expect(lineSays({ ...stopped, wanted: false, stopped: true })).toEqual(lineSays(stopped)) // Stop is a No, and this is where it can be taken back
 })

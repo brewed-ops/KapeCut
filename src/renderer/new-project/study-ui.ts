@@ -4,6 +4,7 @@ import { setRunning } from '../agent/status-ui'
 import { kapecut } from '../bridge'
 import { connect, type Ask } from '../connect/connect-ui'
 import { nameOf } from '../connect/words'
+import { captionsQuestion } from '../captions/ask-ui'
 import { $, errorText, HOLD } from '../dom'
 import { openVideo } from '../video/kc-video'
 import { onTools, toolsWait } from '../video-tools/video-tools-ui'
@@ -170,7 +171,9 @@ export function wireStudy(o: { back: () => unknown; start: () => Promise<boolean
     )
     if (focused) acts.querySelector('button')!.focus() // the one that had it is gone
   }
+  const captions = captionsQuestion({ wrong: (e) => ((wrong = `Your answer could not be saved: ${errorText(e)}`), draw()) })
   const film_ = async () => {
+    if (!(await captions.settled(acts))) return // a clip that came in after Study was pressed
     if (!(await o.start())) return
     show(false)
     o.started()
@@ -179,7 +182,7 @@ export function wireStudy(o: { back: () => unknown; start: () => Promise<boolean
   const show = (on: boolean) => {
     screen.hidden = !on
     screen.classList.toggle('open', on)
-    if (!on) return
+    if (!on) return captions.leave()
     draw()
     void drawStrip()
   }

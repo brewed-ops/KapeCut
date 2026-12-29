@@ -7,7 +7,7 @@ body:has(> #follow.open) > main { visibility: hidden; }
 #follow h2 { flex: none; margin: 0; color: var(--text); font: 44px/var(--lead-display) var(--display); letter-spacing: var(--track-display); outline: none; }
 #follow .boxes { flex: 1; min-height: 0; display: grid; grid-template: minmax(0, 1fr) auto / minmax(0, 1fr) minmax(0, 1fr) minmax(0, 290px); gap: 12px 22px; }
 #follow button { cursor: pointer; }
-#follow :is(button, textarea, input):focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+#follow :is(button, textarea):focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 
 #follow .box { position: relative; min-width: 0; min-height: 0; display: flex; flex-direction: column; justify-content: flex-end; border: 1.5px dashed var(--dim); border-radius: 12px; background: var(--panel); overflow: hidden; transition: translate var(--dur-s) var(--ease-spring), scale var(--dur-s) var(--ease-spring); }
 #follow .box:has(> .drop:hover) { background: var(--panel-2); translate: 0 -3px; }
@@ -63,17 +63,11 @@ body:has(> #follow.open) > main { visibility: hidden; }
 #follow .tell > label:first-child { color: var(--text); font: 600 15px/var(--lead-label) var(--sans); }
 #follow textarea { flex: 1; min-height: 0; width: 100%; padding: 13px; border: 1px solid var(--frame); border-radius: 8px; background: var(--panel); color: var(--text); font: 400 15px/var(--lead-body) var(--sans); resize: none; }
 #follow textarea::placeholder { color: var(--dim); opacity: 1; }
-#follow .captions { flex: none; margin-top: 3px; color: var(--muted); font-size: 14px; line-height: var(--lead-dense); }
-#follow .captions label { display: flex; align-items: center; gap: 10px; cursor: pointer; }
-#follow .captions p { margin: 2px 0 0 26px; font-size: 13px; line-height: var(--lead-dense); }
-#follow .captions p:empty { display: none; }
-#follow .captions input { flex: none; width: 16px; height: 16px; margin: 0; accent-color: var(--accent); }
 
 /* From scratch (#119): the words take the room, the footage stands beside them. */
 #follow :is(.help, .look) { display: none; }
 #follow[data-way='scratch'] { max-height: 780px; }
 #follow[data-way='scratch'] :is([data-box='follow'], .swap, .under, #notes-label) { display: none; }
-#follow[data-way='scratch']:not(.voices) .captions { display: none; }
 #follow[data-way='scratch'] .boxes { grid-template: minmax(0, 1fr) / minmax(0, 1fr) minmax(0, 320px); gap: 28px; }
 #follow[data-way='scratch'] .tell { gap: 0; }
 #follow[data-way='scratch'] textarea { padding: 16px 18px; font-size: 18px; line-height: var(--lead-body); }
