@@ -1,0 +1,21 @@
+/* A sound's block (#99): its fades over the wave, and the handles to trim, fade and slip it (sound-drags.ts, which sets the sizes
+   --len, --shown (up to where the film ends), --in and --out). The wave lies under its name, 14 px down (timeline.css). */
+.lane > .fade, .lane > .grip { position: absolute; }
+/* The part a fade takes away is shaded, with the line it follows. */
+.lane > .fade { top: 14px; bottom: 2px; pointer-events: none; }
+.lane > .fade.start { left: 0; width: var(--in); background: linear-gradient(to bottom right, var(--fade-shade) calc(50% - 1px), var(--text) calc(50% - 1px) calc(50% + 0.5px), transparent calc(50% + 0.5px)); }
+.lane > .fade.end { left: calc(var(--len) - var(--out)); width: var(--out); background: linear-gradient(to bottom left, var(--fade-shade) calc(50% - 1px), var(--text) calc(50% - 1px) calc(50% + 0.5px), transparent calc(50% + 0.5px)); }
+.lanes .lane { --fade-shade: color-mix(in srgb, var(--panel-2) 72%, transparent); }
+/* The handles come with the pointer, the focus or the selection, so a film at rest stays calm. */
+.lane > .grip { opacity: 0; transition: opacity var(--dur-fast) var(--ease-out); touch-action: none; }
+.lanes > :is(:hover, :focus-within, .picked, .editing) > .lane > .grip { opacity: 1; }
+.lane > .trim { top: 0; bottom: 0; width: min(7px, var(--shown) / 4); cursor: ew-resize; background: color-mix(in srgb, var(--crew-sound) 70%, transparent); }
+.lane > .trim.start { left: 0; }
+.lane > .trim.end { left: calc(var(--shown) - min(7px, var(--shown) / 4)); }
+/* A dot at the corner the fade is pulled from, clear of the trim handle and the remove button. A long fade ends on the slip handle:
+   the dot lies over it, as the handle still shows at both sides of the dot. */
+.lane > .fade-grip { z-index: 1; top: 14px; width: 10px; height: 10px; border: 1.5px solid var(--bg); border-radius: 50%; background: var(--text); cursor: ew-resize; }
+.lane > .fade-grip.start { left: clamp(8px, var(--in) - 5px, var(--shown) - 18px); }
+.lane > .fade-grip.end { left: clamp(8px, var(--len) - var(--out) - 5px, var(--shown) - 18px); }
+.lane > .slip { left: calc(var(--shown) / 2 - 13px); bottom: 2px; width: 26px; height: 11px; border: 1px solid var(--frame); border-radius: 4px; background: var(--panel-2); cursor: grab; }
+.lane > .slip::before { content: ''; position: absolute; inset: 2px 5px; background: linear-gradient(90deg, var(--muted) 1px, transparent 1px 4px); background-size: 4px 100%; }

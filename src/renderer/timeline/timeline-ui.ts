@@ -3,11 +3,12 @@ import { AUDIO_FILE_TYPE } from '../files/files-ui'
 import { icon } from '../icons'
 import { provide } from '../menus/commands'
 import type { wireNotes } from '../notes/notes-ui'
-import { peaks, wavePath, type Lane } from '../viewer/audio'
+import { peaks, strongestHit, wavePath, type Lane } from '../viewer/audio'
 import type { FilmBeat } from '../viewer/events'
 import type { FilmPart } from '../viewer/parts'
 import type { Audio, Marker } from '../viewer/project'
 import { frameAt, frameCount } from '../viewer/project-time'
+import { playSound } from '../viewer/sounds'
 import { follow, rubberband, rulerTicks, unrubberband, zoomAt, zoomed } from '../viewer/timeline'
 import type { createTransport } from '../viewer/transport'
 import { wireMarkers } from './markers'
@@ -17,6 +18,7 @@ import type { Select } from './select-ui'
 import type { Kind } from './selection'
 import type { Catch, SnapPoint } from './snap'
 import { wireSnapping } from './snapping'
+import { wireSoundDrags } from './sound-drags'
 
 /** A Strip as the Timeline draws it: start, end in Project time, both its place when it is off. len: seconds it plays. problem: its Scene got shorter than it. */
 export type StripView = { file: string; start: number; end: number; len: number; off?: boolean; speed?: number; hold?: number; problem?: string; thumb?: string; error: boolean }
@@ -32,6 +34,7 @@ const WAVE_PER_SECOND = 50 // waveform buckets per second of audio: sharp enough
 // press it came from (the writes of one held key are one step). `marks` is the same for its markers (markers.ts).
 // A click picks a Strip or a sound, a drag from free room in a Lane (or anywhere under the ruler with Shift or Mod) all it goes
 // around; what is picked, and the commands on it, is `select` (select-ui.ts). Sounds picked together move together.
+// The handles on a sound's block, which trim, fade and slip it, are sound-drags.ts.
 type Edits<T> = { list(): T[]; edit(name: string, list: T[], hold?: string): void }
 export function wireTimeline(fps: number, tr: ReturnType<typeof createTransport>, audio: Edits<Audio>, marks: Edits<Marker>, select: Select) {
   const [timeline, labels, scroll, track, ruler, noteLane, strips, lanes, playhead, dropAt] = ['timeline', 'tl-labels', 'tl-scroll', 'tl-track', 'ruler', 'note-lane', 'strips', 'lanes', 'playhead', 'drop-at'].map($)
@@ -40,8 +43,11 @@ export function wireTimeline(fps: number, tr: ReturnType<typeof createTransport>
   let pps: number | null = null // px per second; null fits the whole Project in view
   let duration = 0
   let list: StripView[] = []
-  let waves: { lane: Lane; wave?: { d: string; n: number } }[] = []
-  const waveOf = new WeakMap<AudioBuffer, { d: string; n: number }>()
+  let waves: { lane: Lane; wave?: Wave }[] = []
+  type Wave = { d: string; p: number[] }
+  const waveOf = new WeakMap<AudioBuffer, Wave>()
+  /** Seconds a sound plays of its file; undefined while that is not known. */
+  const lengthOf = (lane: Lane) => (lane.buffer ? playSound(lane, lane.buffer.duration).len : undefined)
   // A Timeline block's name, and a short Error badge (it must fit a narrow strip).
   const label = (el: HTMLElement, text: string, error: boolean) => {
     el.append(Object.assign(document.createElement('span'), { textContent: text }))
@@ -76,7 +82,7 @@ export function wireTimeline(fps: number, tr: ReturnType<typeof createTransport>
       { time: duration, label: 'End of the film', of: 'cut' },
       ...markers.points(),
       ...(parts.shown() ? beats : []).map((b) => ({ time: b.time, label: `Beat: ${b.name}`, of: 'beat' })),
-      ...waves.flatMap(({ lane }, i) => (lane.buffer ? ends(lane.file, `sound ${i}`, lane.start, lane.start + lane.buffer.duration) : [])),
+      ...waves.flatMap(({ lane }, i) => (lengthOf(lane) ? ends(lane.file, `sound ${i}`, lane.start, lane.start + lengthOf(lane)!) : [])),
       ...(parts.shown() ? film : []).flatMap((p, i) => ends(p.label, `part ${i}`, p.start, p.end)),
     ]
     return all.filter((p) => p.time <= duration)
@@ -88,6 +94,7 @@ export function wireTimeline(fps: number, tr: ReturnType<typeof createTransport>
     layoutPending = false
     layout()
   }
+  const soundDrags = wireSoundDrags({ fps, scale: k, end: () => drawnLength, snapping, select, hold: holdLayout, free: () => !lanesHeld, saved: () => (layoutPending = false) })
   const markers = wireMarkers({
     fps,
     tr,
@@ -142,10 +149,17 @@ export function wireTimeline(fps: number, tr: ReturnType<typeof createTransport>
       if (!lane) return
       const on = picked('sound', i, lane.file)
       row.classList.toggle('picked', on)
-      row.querySelector('.lane')!.setAttribute('aria-valuetext', `${lane.start.toFixed(2)}s${on ? ', selected' : ''}`)
+      row.querySelector('.lane')!.setAttribute('aria-valuetext', `${saysOf(lane)}${on ? ', selected' : ''}`)
     })
   }
   select.watch(mark)
+  /** A sound as it is read out: where it starts, which piece of the file plays and its fades. */
+  const saysOf = (lane: Lane) => {
+    const s = (n: number) => `${n.toFixed(2)}s`
+    const { from, len, fadeIn, fadeOut } = playSound(lane, lane.buffer?.duration ?? Infinity)
+    const cut = lane.from !== undefined || lane.to !== undefined
+    return [s(lane.start), cut && Number.isFinite(len) && `plays ${s(from)} to ${s(from + len)} of the file`, fadeIn && `fades in for ${s(fadeIn)}`, fadeOut && `fades out for ${s(fadeOut)}`].filter(Boolean).join(', ')
+  }
   let stop = 0 // the Strip Tab goes to; the arrows go on from there
   const focusStrip = (i: number) => {
     const el = strips.children[i] as HTMLElement | undefined
@@ -219,16 +233,25 @@ export function wireTimeline(fps: number, tr: ReturnType<typeof createTransport>
         remove.addEventListener('pointerdown', (e) => e.stopPropagation()) // the track would seek
         remove.addEventListener('click', () => removeLane(i, lane.file))
         const el = row.appendChild(laneControl(lane, i))
-        const text = lane.error ?? lane.file
+        const play = lane.buffer && playSound(lane, lane.buffer.duration)
+        const silent = play && !play.len // cut to a piece its file does not have
+        const text = lane.error ?? (silent ? `${lane.file}: ${play.problem}` : lane.file)
+        if (play?.problem) el.title += `\n${play.problem}`
         // Starting at or after the video's end it is never heard; it spans the row so it and its error stay visible.
         const late = lane.start >= duration
-        const length = late ? duration : (lane.buffer?.duration ?? duration - lane.start) // a bad file runs to the end, so its error shows
+        const length = late ? duration : (play?.len || duration - lane.start) // a bad file runs to the end, so its error shows
         const left = late ? 0 : lane.start * px
         el.style.left = remove.style.left = `${left}px`
         el.style.width = `${length * px}px`
-        if (wave && !late)
-          el.innerHTML = `<svg viewBox="0 -1 ${wave.n} 2" width="${length * px}" preserveAspectRatio="none" aria-hidden="true"><path d="${wave.d}" /></svg>`
-        label(el, late ? `${text} · starts at ${lane.start}s, after the video ends` : text, !!lane.error)
+        if (wave && play?.len && !late)
+          el.innerHTML = `<svg viewBox="0 -1 ${wave.p.length} 2" width="${lane.buffer!.duration * px}" preserveAspectRatio="none" aria-hidden="true"><path d="${wave.d}" /></svg>`
+        label(el, late ? `${text} · starts at ${lane.start}s, after the video ends` : text, !!lane.error || !!silent)
+        if (wave && play?.len && !late) {
+          const bucket = lane.buffer!.duration / wave.p.length
+          const hit = strongestHit(wave.p, Math.round(play.from / bucket), Math.round((play.from + play.len) / bucket))
+          soundDrags.grips(row, lane, i, hit && hit * bucket)
+          soundDrags.place(row, lane, lane.buffer!.duration)
+        }
         return row
       }),
     )
@@ -315,7 +338,7 @@ export function wireTimeline(fps: number, tr: ReturnType<typeof createTransport>
     el.setAttribute('aria-label', `${lane.file} start`)
     el.setAttribute('aria-valuemin', '0')
     el.setAttribute('aria-valuenow', String(lane.start))
-    el.setAttribute('aria-valuetext', `${lane.start.toFixed(2)}s`)
+    el.setAttribute('aria-valuetext', saysOf(lane))
     el.setAttribute('aria-keyshortcuts', 'Enter ArrowLeft ArrowRight Delete')
     // over: px the block shows past the Timeline's start (rubber-band), which it springs back from on release. far: it
     // went NEAR px or more, so it is a drag, not a click.
@@ -357,8 +380,8 @@ export function wireTimeline(fps: number, tr: ReturnType<typeof createTransport>
       const start = least()
       // Every end of every sound that moves can catch, this one's first. off: seconds from this one's start.
       const offs = [i, ...group.filter((n) => n !== i)].flatMap((n) => {
-        const { start, buffer } = waves[n].lane
-        return [start - lane.start, ...(buffer ? [start - lane.start + buffer.duration] : [])]
+        const [{ start }, length] = [waves[n].lane, lengthOf(waves[n].lane)]
+        return [start - lane.start, ...(length ? [start - lane.start + length] : [])]
       })
       const near = Math.abs(dx) < NEAR
       const mine = new Set(group.map((n) => `sound ${n}`))
@@ -623,7 +646,7 @@ export function wireTimeline(fps: number, tr: ReturnType<typeof createTransport>
         let wave = waveOf.get(buffer)
         if (!wave) {
           const p = peaks(Array.from({ length: buffer.numberOfChannels }, (_, c) => buffer.getChannelData(c)), Math.ceil(buffer.duration * WAVE_PER_SECOND))
-          waveOf.set(buffer, (wave = { d: wavePath(p), n: p.length }))
+          waveOf.set(buffer, (wave = { d: wavePath(p), p }))
         }
         return { lane, wave }
       })

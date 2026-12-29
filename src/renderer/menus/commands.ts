@@ -49,6 +49,9 @@ const LIST = [
       { id: 'paste', label: 'Paste', keys: ['Mod+V'], role: 'paste' },
       { id: 'duplicate', label: 'Duplicate', keys: ['Mod+D'] },
       { id: 'remove', label: 'Remove from the Timeline', instead: 'delete-scene' },
+      { id: 'split', label: 'Split at the playhead', keys: ['Mod+B'] },
+      { id: 'trim-start', label: 'Trim start to the playhead', keys: ['Alt+BracketLeft'] },
+      { id: 'trim-end', label: 'Trim end to the playhead', keys: ['Alt+BracketRight'] },
       { id: 'select-all', label: 'Select all', keys: ['Mod+A'], role: 'selectAll' },
       { id: 'select-none', label: 'Select nothing', keys: ['Escape'] },
       '-',
@@ -96,6 +99,11 @@ const LIST = [
     items: [
       { id: 'add-audio', label: 'Add audio at the playhead' },
       { id: 'mute', label: 'Mute audio', keys: ['M'] },
+      '-',
+      { id: 'slip-back', label: 'Slip sound a Frame earlier', keys: ['BracketLeft'], repeat: true },
+      { id: 'slip-on', label: 'Slip sound a Frame later', keys: ['BracketRight'], repeat: true },
+      { id: 'fade-in', label: 'Fade in up to the playhead' },
+      { id: 'fade-out', label: 'Fade out from the playhead' },
     ],
   },
   {
@@ -174,6 +182,8 @@ const PLACES: Record<string, string[]> = {
   Escape: ['Escape'],
   Comma: ['Comma'],
   Period: ['Period'],
+  BracketLeft: ['BracketLeft'],
+  BracketRight: ['BracketRight'],
   '+': ['Equal', 'NumpadAdd'],
   '-': ['Minus', 'NumpadSubtract'],
 }
@@ -200,7 +210,7 @@ export const isTyping = (el: EventTarget | null) =>
   el instanceof HTMLTextAreaElement || (el instanceof HTMLInputElement && !['range', 'radio', 'checkbox', 'button'].includes(el.type))
 
 const MAC_KEYS: Record<string, string> = { Mod: '\u2318', Shift: '\u21e7', Alt: '\u2325', Delete: '\u232b' }
-const SIGNS: Record<string, string> = { Comma: ',', Period: '.' }
+const SIGNS: Record<string, string> = { Comma: ',', Period: '.', BracketLeft: '[', BracketRight: ']' }
 const ARROWS: Record<string, string> = { ArrowLeft: '\u2190', ArrowRight: '\u2192' }
 const keyText = (key: string, mac: boolean) => {
   const parts = key.split(/\+(?=.)/).map((k) => ARROWS[k] ?? SIGNS[k] ?? (mac ? MAC_KEYS[k] : k === 'Mod' ? 'Ctrl' : undefined) ?? k)
