@@ -1,0 +1,9 @@
+{"type":"thread.started","thread_id":"thread"}
+{"type":"turn.started"}
+{"type":"item.completed","item":{"id":"item_0","type":"agent_message","text":"I’ll write `hello.txt`, then run `ls`.","phase":"commentary"}}
+{"type":"item.started","item":{"id":"item_0","type":"tool_call","tool":"exec"}}
+{"type":"item.started","item":{"id":"item_0","type":"command_execution","command":"/bin/zsh -lc 'printf hello > hello.txt && ls'","exit_code":null,"status":"in_progress"}}
+{"type":"item.completed","item":{"id":"item_0","type":"command_execution","command":"/bin/zsh -lc 'printf hello > hello.txt && ls'","exit_code":0,"status":"completed"}}
+{"type":"item.completed","item":{"id":"item_0","type":"tool_call","tool":"exec"}}
+{"type":"item.completed","item":{"id":"item_0","type":"agent_message","text":"done","phase":"final_answer"}}
+{"type":"turn.completed"}

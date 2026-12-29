@@ -3,6 +3,7 @@ import { existsSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:
 import { homedir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
+import { handleAgent } from './agent-bridge'
 import { APP_URL, handle, isAppPage, on } from './app-sender'
 import { fileUnder } from './file-under'
 import { watchProject } from './watch-project'
@@ -84,10 +85,14 @@ function useProject(win: BrowserWindow, dir: string) {
   })
 }
 
+// The Agent KapeCut started, if any (ADR 0016). It works on the open Project only.
+let agent: ReturnType<typeof handleAgent> | undefined
+
 // A fresh page per Project, so nothing of the old one (Scene frame, transport, listeners) survives.
-function openProject(win: BrowserWindow, dir: string) {
+async function openProject(win: BrowserWindow, dir: string) {
   if (!passed) return 'Install what the Setup window lists first'
   if (!isFolder(dir)) return `${dir} is not a folder KapeCut can open`
+  if (agent && !(await agent.leave())) return 'Your AI is still working on this film'
   useProject(win, dir)
   try {
     writeFileSync(recentFile(), JSON.stringify(addRecent(savedRecent(), projectDir!)))
@@ -350,6 +355,16 @@ app.whenReady().then(() => {
   win.on('leave-full-screen', () => sendFullScreen(false))
   on('window:full-screen-now', (e) => (e.returnValue = win.isFullScreen()))
   handleUpdates(win.webContents)
+  agent = handleAgent({
+    project: () => projectDir,
+    data: app.getPath('userData'),
+    reads: [SKILL_FROM, sessionFile()],
+    tell: (news) => win.isDestroyed() || win.webContents.send('agent:news', news),
+    ask: async (name) => {
+      const ask: Electron.MessageBoxOptions = { type: 'question', buttons: ['Stop and close', 'Keep working'], defaultId: 1, cancelId: 1, message: `${name} is still working on this film. Stop it and close the film?`, detail: 'What it finished is kept.' }
+      return (await dialog.showMessageBox(win, ask)).response === 0
+    },
+  })
   // KAPECUT_PROJECT (set by the e2e tests) wins over the last opened Project.
   const start = [process.env.KAPECUT_PROJECT, readRecent()[0]].find(isFolder)
   if (start) onPass = () => useProject(win, start)
@@ -397,7 +412,12 @@ app.whenReady().then(() => {
 
 app.on('window-all-closed', () => app.quit())
 // With KapeCut closed no Project is open: Claude finds no Session file and stops, instead of trusting the last one.
-app.on('will-quit', () => {
+app.on('will-quit', (e) => {
+  // The Agent and all it started end first: they would go on writing with nobody watching. Then this runs again.
+  if (agent?.busy()) {
+    e.preventDefault()
+    return void agent.stop().finally(() => app.quit())
+  }
   try {
     rmSync(sessionFile(), { force: true })
   } catch (e) {

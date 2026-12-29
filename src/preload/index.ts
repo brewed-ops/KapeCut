@@ -1,4 +1,6 @@
 import { contextBridge, ipcRenderer, webUtils } from 'electron'
+import type { AgentNews } from '../main/agent-bridge'
+import type { AgentName } from '../main/agents'
 import type { EditRole, MenuModel } from '../main/menu'
 import type { Settings, Theme } from '../main/settings'
 import type { Lost } from '../main/hand-wins'
@@ -148,6 +150,22 @@ const bridge = {
     onStatus: (cb: (s: UpdateStatus) => void) => {
       ipcRenderer.on('updates:status', (_e, s: UpdateStatus) => cb(s))
       void ipcRenderer.invoke('updates:status').then(cb)
+    },
+  },
+  // Only an Agent's name and a text: main picks the program, its flags and the folder (ADR 0016).
+  agent: {
+    found: (): Promise<AgentName[]> => ipcRenderer.invoke('agent:found'),
+    start: (agent: AgentName, text: string): Promise<void> => ipcRenderer.invoke('agent:start', agent, text),
+    stop: (): Promise<void> => ipcRenderer.invoke('agent:stop'),
+    onNews: (cb: (news: AgentNews) => void) => {
+      let early: AgentNews[] | null = [] // came before the answer to the first ask, which may have them too
+      ipcRenderer.on('agent:news', (_e, news: AgentNews) => (early ? void early.push(news) : cb(news)))
+      void ipcRenderer.invoke('agent:news').then((past: AgentNews[]) => {
+        const last = past.at(-1)
+        const newer = early!.filter((e) => !last || e.run > last.run || (e.run === last.run && e.n > last.n))
+        early = null
+        for (const news of [...past, ...newer]) cb(news)
+      })
     },
   },
   activity: {
