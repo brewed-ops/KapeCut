@@ -1,4 +1,4 @@
-import type { SceneEdits } from './edits'
+import { VALUES, type PartEdit, type SceneEdits } from './edits'
 import { readEvents, type Beat } from './events'
 import { plainLine, readParts, type Part } from './parts'
 import { scaleSize, type Size } from './project'
@@ -56,6 +56,18 @@ export function partTimes(win: SceneWindow, id: string): { from: number; to: num
     const { from, to } = (win.PARTS as { id?: unknown; from: unknown; to: unknown }[]).find((p) => p.id === id)!
     if (typeof from === 'number' && typeof to === 'number' && from < to) return { from, to }
   } catch {}
+}
+
+/** A Part's values as they show now: what its Scene gives, with the edits kc-parts.js took over it. Only the ones it gives are there. */
+export function partValues(win: SceneWindow, id: string, own: PartEdit, edit: PartEdit = {}): PartEdit {
+  const now: Record<string, unknown> = { ...own }
+  for (const name of Object.keys(own)) if (Object.hasOwn(edit, name) && VALUES.get(name)?.[0](edit[name as keyof PartEdit])) now[name] = edit[name as keyof PartEdit]
+  try {
+    // Times and boxes are taken or refused together, which only the Scene knows.
+    const part = (win.PARTS as { id?: unknown; from: unknown; to: unknown; box?: object }[]).find((p) => p.id === id)!
+    for (const [name, value] of Object.entries({ from: part.from, to: part.to, ...part.box })) if (Object.hasOwn(own, name) && VALUES.get(name)?.[0](value)) now[name] = value
+  } catch {}
+  return now
 }
 
 /**

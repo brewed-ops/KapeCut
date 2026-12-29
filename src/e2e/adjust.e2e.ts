@@ -282,3 +282,45 @@ test("an Agent's save during a drag: the edit goes where its Scenes went, or is 
     await says(page, 'Your Agent changed b.html or a Scene beside it while you dragged')
     expect(read(dir).scenes).toEqual(other)
   }))
+
+test('beside a join: its cut rolls, its Scenes slip and slide from anywhere, and the join keeps the length asked for', () => {
+  const join = { kind: 'fade', length: 0.6 }
+  const [J, K] = [{ ...B, join }, { ...C, join }]
+  return withFilm(async (page, dir) => {
+    const band = (i: number) => page.locator(`#joins > [data-at="${i}"]`)
+    const long = async (i: number, s: number) => expect.poll(async () => ((await boxOf(band(i))).width / (await boxOf(page.locator('#tl-track'))).width) * 3).toBeCloseTo(s, 1)
+    await long(1, 0.6)
+    // With T held the press goes past the join's own bar, at the foot, to the end of the Scene.
+    const [b, track] = [await boxOf(strip(page, 0)), await boxOf(page.locator('#tl-track'))]
+    const foot = b.y + b.height - 4
+    await page.mouse.move(b.x + b.width - 3, foot)
+    await page.keyboard.down('t')
+    await expect(readout(page)).toHaveText('Drag to roll the cut: one gets longer, the other shorter')
+    await page.mouse.down()
+    await page.keyboard.up('t')
+    await page.keyboard.down('Alt')
+    const was = await boxOf(band(1))
+    await page.mouse.move(b.x + b.width - 3 - (track.width / 3) * 0.5, foot, { steps: 6 })
+    await page.keyboard.up('Alt')
+    await expect(readout(page)).toHaveText('0.50s | 1.50s  -0.50s')
+    expect(was.x - (await boxOf(band(1))).x).toBeCloseTo(track.width / 6, -1) // it goes along
+    await page.mouse.up()
+    await expect.poll(() => read(dir).scenes).toEqual([{ ...A, to: at(1) }, { file: 'b.html', to: 1.5, join }, K])
+    await long(1, 14 / 30) // half of what is left of a.html, on each side
+    await undo(page)
+    await expect.poll(() => read(dir).scenes).toEqual([A, J, K])
+    await long(1, 0.6)
+
+    await hold(page, 'y', 1, 'middle', -0.3)
+    await expect(page.locator('#slip-ends figcaption')).toHaveText(['First 0.80s', 'Last 1.77s'])
+    await page.mouse.up()
+    await expect.poll(() => read(dir).scenes).toEqual([A, { ...J, from: at(0.8), to: at(1.8) }, K])
+    await undo(page)
+    await expect.poll(() => read(dir).scenes).toEqual([A, J, K])
+    await hold(page, 'u', 1, 'middle', 0.3)
+    await page.mouse.up()
+    await expect.poll(() => read(dir).scenes).toEqual([{ ...A, to: at(1.8) }, J, { ...K, from: at(0.8) }])
+    await long(1, 0.6)
+    await rest(page, dir)
+  }, { scenes: [A, J, K] })
+})

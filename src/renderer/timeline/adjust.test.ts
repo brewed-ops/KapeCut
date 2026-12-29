@@ -131,6 +131,19 @@ test('a Scene that has not opened, or got shorter than its Strip, is named, and 
   expect(of('slip', [A, short], 1)).toMatch(/b\.html got shorter/)
 })
 
+test('a join on a cut it moves keeps the length asked for, and shows shorter only where there is no room', () => {
+  const join = { kind: 'fade' as const, length: 0.5 }
+  const film = [A, { ...B, join }, { ...C, join }]
+  const shown = (scenes: SceneEntry[]) => sceneLayout(states(scenes), FPS).cuts().map((c) => Math.round((c.end - c.start) * FPS))
+  // A roll to the left leaves A 15 Frames, half of which is 7 on each side of the cut.
+  for (const [how, i, by, long] of [['roll', 0, 6, [15, 15]], ['roll', 0, -15, [14, 15]], ['slip', 1, 9, [15, 15]], ['slide', 1, 6, [15, 15]], ['slide', 1, -15, [14, 15]]] as const) {
+    const it = can(how, film, i).to(by)
+    expect(it.by).toBe(by)
+    expect(it.scenes.map((s) => stripOf(s).join), how).toEqual([undefined, join, join])
+    expect(shown(it.scenes), `${how} by ${by}`).toEqual(long)
+  }
+})
+
 test('a join, a speed and all else a Strip says stay', () => {
   const more = { speed: 2, join: { kind: 'fade' as const, length: 0.2 } }
   const film = [A, { ...B, ...more }, { ...C, ...more }]

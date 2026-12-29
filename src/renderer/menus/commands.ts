@@ -101,6 +101,8 @@ const LIST = [
       { id: 'speed', label: 'Speed...', keys: ['Shift+F'], edits: true },
       { id: 'hold', label: 'Hold the picture at the playhead', keys: ['H'], edits: true },
       { id: 'scene-off', label: 'Turn Scene off', keys: ['V'], edits: true },
+      { id: 'join', label: 'Join at the cut', edits: true },
+      { id: 'join-fade', label: 'Cross fade at the cut', keys: ['Shift+J'], edits: true },
       '-',
       // A Frame at a time, ten with Shift. One key rolls the cut that is picked, or with no end picked slides the Scene.
       { id: 'roll-back', label: 'Roll the cut a Frame earlier', keys: ['Alt+Comma', 'Shift+Alt+Comma'], repeat: true, edits: true },

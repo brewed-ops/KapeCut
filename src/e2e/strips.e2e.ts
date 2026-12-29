@@ -33,7 +33,7 @@ const read = (columns: number[]) => {
 const CUT = { file: 'a.html', from: 0.4, to: 1.3, speed: 1.5 } // 0.6 s
 const HELD = { file: 'b.html', hold: 0.7, length: 0.2 }
 const OFF = { file: 'b.html', off: true }
-const FILM = [{ file: 'a.html', to: 0.31 }, CUT, OFF, HELD, 'b.html', { file: 'a.html', from: 1.7, speed: 0.33, join: { kind: 'fade', length: 0.2 } }]
+const FILM = [{ file: 'a.html', to: 0.31 }, CUT, OFF, HELD, 'b.html', { file: 'a.html', from: 1.7, speed: 0.33 }]
 
 function project(scenes: unknown[], { w = 320, h = 240, a = 2, more = '' } = {}) {
   const dir = mkdtempSync(join(tmpdir(), 'kapecut-e2e-'))

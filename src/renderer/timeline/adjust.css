@@ -18,6 +18,10 @@
 [data-tool='slide'] .strips > div:not(.off):hover { box-shadow: inset 0 0 0 2px var(--crew-scenes), inset 0 0 0 4px var(--on-crew); }
 .strips > .giving .len { visibility: hidden; }
 
+/* A join (#107) and the tabs go along with their cut, over the blocks; while a key is held a press goes past a join to the Scene. */
+.strips.adjusting > .off, .strips.adjusting ~ .joins { z-index: 3; }
+:is([data-tool='roll'], [data-tool='slip'], [data-tool='slide']) .joins * { pointer-events: none; }
+
 /* The first and the last Frame of a slip, over its Scene. */
 #slip-ends { position: fixed; inset: auto; margin: 0; padding: 6px; border: 1px solid var(--accent); border-radius: var(--radius); background: linear-gradient(var(--panel-2) 0 0), var(--bg); color: var(--text); pointer-events: none; }
 #slip-ends:popover-open { display: flex; gap: 6px; }

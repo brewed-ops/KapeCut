@@ -1,0 +1,37 @@
+/* The picked Part on the Stage (#103): stage-edit.ts. Over a film of any colour, so every line has a dark one on both sides, as
+   the safe zone's marks do; a corner is cream in every theme. Nothing here is wider than the picture, which cuts off what is. */
+.part-stage { position: absolute; inset: 0; outline: none; touch-action: none; user-select: none; }
+.part-stage.grab { cursor: move; }
+.part-stage .frames { position: absolute; inset: 0; pointer-events: none; }
+.part-stage :is(.frame, .over) { position: absolute; pointer-events: none; }
+.part-stage .frame { border: 1.5px solid var(--accent); box-shadow: 0 0 0 1px var(--zone-ring), inset 0 0 0 1px var(--zone-ring); }
+.part-stage .over { border: 1px solid var(--stage-handle); box-shadow: 0 0 0 1px var(--zone-ring), inset 0 0 0 1px var(--zone-ring); }
+.part-stage .past { border-style: dashed; }
+/* A corner: 10 px to see, 22 to hit. Placed by its middle. */
+.part-stage .handle { position: absolute; width: 22px; height: 22px; margin: -11px 0 0 -11px; }
+.part-stage .handle::before { content: ''; position: absolute; inset: 6px; border: 1.5px solid var(--accent); border-radius: 2px; background: var(--stage-handle); box-shadow: 0 0 0 1px var(--zone-ring); }
+.part-stage :is(.nw, .se), .part-stage:is([data-drag='nw'], [data-drag='se']) { cursor: nwse-resize; }
+.part-stage :is(.ne, .sw), .part-stage:is([data-drag='ne'], [data-drag='sw']) { cursor: nesw-resize; }
+.part-stage[data-drag='whole'] { cursor: grabbing; }
+.part-stage:focus-visible.has .handle::before { background: var(--accent); border-color: var(--stage-handle); } /* the arrow keys move it */
+.part-stage:focus-visible:not(.has) { outline: 2px solid var(--accent); outline-offset: -2px; }
+/* Its name, and which one of those that lie there */
+.part-stage .tag { position: absolute; display: flex; align-items: center; max-width: calc(100% - 4px); border-radius: 3px; background: var(--accent); box-shadow: 0 0 0 1px var(--zone-ring); color: var(--bg); font: 600 11px/var(--lead-label) var(--sans); font-variant-numeric: tabular-nums; pointer-events: none; }
+.part-stage .name { min-width: 0; padding: 3px 6px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.part-stage .next { flex: none; padding: 3px 6px; border: 0; border-left: 1px solid color-mix(in srgb, var(--bg) 40%, transparent); background: none; color: inherit; font: inherit; white-space: nowrap; cursor: pointer; pointer-events: auto; }
+.part-stage .next:focus-visible { outline: 1.5px solid var(--bg); outline-offset: -2px; }
+/* What a drag caught on */
+.part-stage .guide { position: absolute; background: var(--accent); box-shadow: 0 0 0 1px var(--zone-ring); pointer-events: none; }
+.part-stage .guide.x { top: 0; bottom: 0; width: 2px; }
+.part-stage .guide.y { left: 0; right: 0; height: 2px; }
+.part-stage .guide span { position: absolute; padding: 2px 5px; border-radius: 3px; background: var(--zone-ring); color: var(--stage-handle); font: 600 10px/var(--lead-label) var(--sans); white-space: nowrap; }
+.part-stage .x span { top: 8px; left: 6px; }
+.part-stage .x.low span { top: auto; bottom: 8px; }
+.part-stage .x.back span { left: auto; right: 6px; }
+.part-stage .y span { left: 8px; top: 6px; }
+.part-stage .y.back span { top: auto; bottom: 6px; }
+#main[data-replay] .part-stage { visibility: hidden; } /* the Crew has the Stage (#78) */
+.stage-copy { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+
+#words-pop { background: linear-gradient(var(--panel-2) 0 0), var(--bg); } /* solid where a theme's panels are not: the film is under it */
+#words-past { margin: 0; color: var(--accent); font-size: 12px; line-height: var(--lead-dense); }

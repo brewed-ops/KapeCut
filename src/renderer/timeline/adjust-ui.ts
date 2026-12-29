@@ -129,6 +129,7 @@ export function wireAdjust(o: { fps: number; strips: HTMLElement; drag: EdgeDrag
       const draw = (frames: number, over: number) => {
         const px = o.scale()
         const along = (frames / fps) * px + over
+        strips.classList.add('adjusting')
         for (const j of places) {
           const el = block(j)
           if (!el) continue
@@ -145,6 +146,7 @@ export function wireAdjust(o: { fps: number; strips: HTMLElement; drag: EdgeDrag
           Object.assign(el.style, { left: `${left + 2}px`, width: `${Math.max(4, right - left - 4)}px` })
         }
         for (let j = places[0]; j < places.at(-1)!; j++) if (!places.includes(j)) block(j)!.style.translate = `${along}px` // the tabs of those that are off, on their cut
+        if (how !== 'slip') for (const j of places.slice(1)) document.querySelector<HTMLElement>(`#joins > [data-at="${j}"]`)?.style.setProperty('translate', `${along}px`) // and the join there
       }
       drag.start(e, {
         time,
@@ -188,6 +190,7 @@ export function wireAdjust(o: { fps: number; strips: HTMLElement; drag: EdgeDrag
         click,
         end(dropped) {
           if (last === undefined) return
+          strips.classList.remove('adjusting')
           void pair(null)
           film.peek(null)
           if (!dropped) o.layout()

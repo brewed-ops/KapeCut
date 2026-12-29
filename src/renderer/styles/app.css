@@ -10,12 +10,15 @@
 @import '../timeline/markers.css';
 @import '../timeline/snapping.css';
 @import '../timeline/trim.css';
+@import '../timeline/join.css';
 @import '../timeline/pace.css';
 @import '../timeline/adjust.css';
 @import '../timeline/range.css';
 @import '../timeline/sound-edits.css';
 @import '../timeline/hand-lost.css';
 @import '../now/now.css';
+@import '../now/part-controls.css';
+@import '../stage/stage-edit.css';
 @import '../crew/crew.css';
 @import '../style/style-screen.css';
 @import '../style/templates-tab.css';
@@ -319,7 +322,7 @@ header #export-status.done { color: var(--accent); } /* Export done: the one amb
 
 /* fit() sets the real size; this fallback keeps an error visible when no Scene ever loads */
 .stage { width: min(360px, 70vw); aspect-ratio: 9 / 16; flex: none; position: relative; overflow: hidden; border-radius: 2px; background: var(--panel-2); }
-.stage iframe { position: absolute; top: 0; left: 0; border: 0; transform-origin: 0 0; pointer-events: none; } /* keeps keyboard focus in the app, so the transport keys work */
+.stage :is(iframe, #stage-join) { position: absolute; top: 0; left: 0; border: 0; transform-origin: 0 0; pointer-events: none; } /* keeps keyboard focus in the app, so the transport keys work */
 .stage iframe:not(.current) { visibility: hidden; } /* preloaded Scenes stay laid out, so they can draw before a cut */
 /* Nothing to fit yet (no Project, project.json broken, Set-up state): the message has the whole Stage. */
 main .stage:not(:has(> iframe)) { width: 100%; height: 100%; aspect-ratio: auto; }

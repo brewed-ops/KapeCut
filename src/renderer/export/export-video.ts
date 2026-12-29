@@ -1,5 +1,6 @@
 import { canEncodeVideo as canEncode, Mp4OutputFormat, Output, Quality, QUALITY_HIGH, StreamTarget, VideoSample, VideoSampleSource } from 'mediabunny'
 import type { Frames } from '../timeline/range'
+import { createMixer } from '../viewer/joins'
 import type { SceneLayout } from '../viewer/scene-layout'
 import { drawEachFrame, type Scene } from './draw-each-frame'
 
@@ -8,7 +9,7 @@ export const canEncodeVideo = (width: number, height: number, fps: number) =>
   canEncode('avc', { width, height, frameRate: fps, quality: QUALITY_HIGH })
 
 type Sink = { write(data: Uint8Array, position: number): Promise<void> }
-type OpenScene = Scene & { canvas: CanvasImageSource }
+type OpenScene = Scene & { canvas: HTMLCanvasElement }
 
 /** Encodes every Frame of the film, drawn on its open Scenes, to one H.264 stream in MP4 (ADR 0002) and streams the bytes to sink. */
 export async function exportVideo(opts: {
@@ -28,9 +29,11 @@ export async function exportVideo(opts: {
   const video = new VideoSampleSource({ codec: 'avc', quality: opts.bitrate ? new Quality({ bitrate: opts.bitrate }) : QUALITY_HIGH })
   output.addVideoTrack(video, { frameRate: opts.fps })
   await output.start()
+  const mixer = createMixer()
   try {
     await drawEachFrame({
       ...opts,
+      mix: async (mix, page) => ({ canvas: await mixer(mix, page), renderAt: () => {} }),
       // The canvas lives in the Scene's iframe; mediabunny's CanvasSource rejects other-realm canvases, VideoFrame does not.
       add: async (scene, t, d) => {
         const frame = new VideoFrame(scene.canvas, { timestamp: 0 })

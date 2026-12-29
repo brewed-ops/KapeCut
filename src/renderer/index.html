@@ -167,7 +167,7 @@
           </span>
           <span class="eyebrow" id="scene-count"></span>
         </div>
-        <div id="stage-well"><div class="stage" id="stage"><div class="zone" id="zone" aria-hidden="true" hidden></div><div class="marks" id="marks"></div><div class="paused" id="export-paused" role="status" hidden><span class="eyebrow">Exporting</span><p>Preview is paused until it finishes</p></div></div></div>
+        <div id="stage-well"><div class="stage" id="stage"><!-- Two Scenes at once, at a join (#107): viewer/joins.ts --><canvas id="stage-join" aria-hidden="true" hidden></canvas><div class="zone" id="zone" aria-hidden="true" hidden></div><div class="part-stage" id="part-stage" role="group" aria-label="Parts on the Stage" aria-description="The arrow keys move the picked Part by a pixel, with Shift by ten. Enter types its words" hidden></div><div class="marks" id="marks"></div><div class="paused" id="export-paused" role="status" hidden><span class="eyebrow">Exporting</span><p>Preview is paused until it finishes</p></div></div></div>
         <!-- Until the Agent is connected (agent/status-ui.ts); from then on the Crew menu copies the prompt again. -->
         <div id="connect-bar" hidden>
           <button class="primary connect" id="connect" title="Copies a prompt for your Agent naming this Project"><svg data-icon="plug-disconnected"></svg>Connect your agent</button>
@@ -180,6 +180,13 @@
         <div id="zone-platforms"></div>
         <p id="zone-why">Shades what each app covers. A guide only: the apps publish these numbers for ads, not for normal posts.</p>
       </div>
+      <!-- The words of a Part, typed beside it on the Stage (#103): stage/stage-edit.ts, stage/stage-edit.css -->
+      <form class="pop" id="words-pop" aria-labelledby="words-title" hidden>
+        <span class="eyebrow" id="words-title">Words</span>
+        <textarea aria-label="Words" spellcheck="false"></textarea>
+        <p id="words-past" role="status" hidden>They go past their box.</p>
+        <div class="row"><button type="button" id="words-cancel">Cancel</button><button class="primary">Done</button></div>
+      </form>
       <form class="pop" id="note-pop" hidden>
         <span class="eyebrow" id="note-pop-title"></span>
         <textarea aria-label="Note text" required></textarea>
@@ -202,6 +209,8 @@
         <div id="motion-curve" hidden><svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"></svg><i id="motion-dot"></i></div>
         <p id="motion-none"></p>
         <div id="motion-about"><span id="motion-time"></span></div>
+        <!-- With a Part picked its controls come here (#103): now/part-controls.ts, now/part-controls.css -->
+        <p id="motion-pick" hidden>Click it on the Stage or its clip on the Timeline to change it.</p>
         <!-- A Part from before kcParts (#104) -->
         <div id="motion-locked" hidden><span>This Part cannot be edited by hand yet. Your Agent can change that.</span><button id="motion-editable" title="Copies a prompt for your Agent: it makes the Parts of this film editable and keeps the picture">Copy prompt</button></div>
       </section>
@@ -235,7 +244,7 @@
           <span class="zoom" id="zoom">
             <!-- shown when a Scene has Parts -->
             <button id="part-lanes-toggle" aria-pressed="true" title="Show or hide the Part Lanes" hidden>Parts</button>
-            <button id="snap" aria-pressed="true" aria-keyshortcuts="Shift+N" title="Snapping (Shift+N): what you drag on the Timeline catches on cuts, clips, beats, markers and the playhead. Hold Alt (Option on a Mac) to skip it">Snap</button>
+            <button id="snap" aria-pressed="true" aria-keyshortcuts="Shift+N" title="Snapping (Shift+N): what you drag on the Timeline catches on cuts, clips, beats, markers and the playhead, and a Part on the Stage on its middle, its edges and the safe zone. Hold Alt (Option on a Mac) to skip it">Snap</button>
             <button id="sound-follows" aria-label="Sound follows" aria-pressed="false" title="Sound follows: when you trim, add or remove a Scene, the sounds and markers after it move with it. Off, they stay where they are"><svg data-icon="music-note-2"></svg></button>
             <button id="zoom-out" aria-label="Zoom out (-)"><svg data-icon="zoom-out"></svg></button>
             <button id="zoom-in" aria-label="Zoom in (+)"><svg data-icon="zoom-in"></svg></button>
@@ -266,6 +275,8 @@
               <div class="marker-lane" id="marker-lane" hidden></div>
               <div class="note-lane" id="note-lane" data-lane="notes"></div>
               <div class="strips" id="strips" data-lane="scenes" role="listbox" aria-label="Scenes on the Timeline" aria-multiselectable="true" aria-orientation="horizontal"></div>
+              <!-- The joins between Scenes (#107): timeline/join-ui.ts, timeline/join.css -->
+              <div class="joins" id="joins"></div>
               <!-- The Part Lanes (#72): timeline/part-lanes.ts, timeline/part-lanes.css -->
               <div id="part-lanes"></div>
               <!-- The moves Lane (#73): timeline/moves-lane.ts, timeline/moves-lane.css -->
@@ -291,6 +302,13 @@
       <input type="text" aria-label="Marker name" placeholder="Name" maxlength="60" autocomplete="off" spellcheck="false" />
       <div class="row"><button type="button" id="marker-remove">Remove</button><button class="primary">Save</button></div>
     </form>
+    <!-- What a join is (#107), over it: timeline/join-ui.ts -->
+    <div class="pop" id="join-pop" popover role="dialog" aria-labelledby="join-pop-title">
+      <span class="eyebrow" id="join-pop-title"></span>
+      <select id="join-kind" aria-label="Kind of join"></select>
+      <label hidden>Colour<input type="color" id="join-colour" /></label>
+      <div class="row"><button type="button" id="join-remove">Remove</button></div>
+    </div>
     <!-- How fast a Scene plays (#98), over the Scene: timeline/pace.ts, timeline/pace.css -->
     <form class="pop" id="speed-pop" popover novalidate aria-labelledby="speed-title">
       <span class="eyebrow" id="speed-title"></span>

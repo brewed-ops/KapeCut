@@ -83,6 +83,8 @@ export function wirePartEdits(o: {
       if (changes) inAll(changes)
     },
     save,
+    /** False while an Export runs, and why is said. */
+    mayEdit,
     /** Moves the Parts at `places` by whole Frames. */
     nudge(places: readonly number[], frames: number, name: string, key?: string) {
       if (!mayEdit()) return

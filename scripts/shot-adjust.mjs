@@ -1,6 +1,6 @@
 // Screenshots of roll, slip and slide (#97). Usage: node scripts/shot-adjust.mjs [outDir]   (default: test-results/adjust).
 // Build first. Writes {roll,slip,slide}-hint.png (its key held over a Scene), {roll,slip,slide}.png (in hand), slip-stop.png (no more to
-// show), refused.png (the last Scene cannot slide), {light,coffee,glass}.png (a slip in each theme), small.png (1000 x 600), menu.png, tall.png (9:16).
+// show), refused.png (the last Scene cannot slide), join-hint.png and join.png (a roll of a cut with a join), {light,coffee,glass}.png (a slip in each theme), small.png (1000 x 600), menu.png, tall.png (9:16).
 import { _electron as electron } from '@playwright/test'
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -23,7 +23,7 @@ async function film(w, h, run) {
   const [dir, userData] = ['film', 'user'].map((n) => mkdtempSync(join(tmpdir(), `kapecut-adjust-${n}-`)))
   for (const [file, bg] of [['return.html', '#f0a726'], ['cup.html', '#f4ecd8'], ['steam.html', '#7ccf9b']]) writeFileSync(join(dir, file), scene(w, h, bg))
   const cut = (file) => ({ file, from: 1, to: 4.5 })
-  const scenes = [cut('return.html'), { file: 'steam.html', off: true }, cut('cup.html'), { file: 'cup.html', hold: 3, length: 1.5 }, cut('steam.html')]
+  const scenes = [cut('return.html'), { file: 'steam.html', off: true }, cut('cup.html'), { file: 'cup.html', hold: 3, length: 1.5 }, { ...cut('steam.html'), join: { kind: 'fade', length: 0.8 } }]
   writeFileSync(join(dir, 'project.json'), JSON.stringify({ name: 'one_key', size: { w, h }, fps: 30, scenes, markers: [{ id: 'm1', time: 1.5, name: 'first beat' }] }))
   const app = await electron.launch({ args: ['.', `--user-data-dir=${userData}`], env: { ...process.env, KAPECUT_PROJECT: dir } })
   try {
@@ -63,6 +63,7 @@ try {
     await drag('y', 2, 300, { name: 'slip-stop' })
     await drag('u', 2, 60, { hint: 'slide-hint', name: 'slide' })
     await drag('u', 4, 0, { hint: 'refused' })
+    await drag('t', 3, 40, { end: true, hint: 'join-hint', name: 'join' })
     for (const name of ['light', 'coffee', 'glass', 'dark']) (await theme(page, name), name === 'dark' || (await drag('y', 2, -60, { name })))
     await page.locator('#strips > div').nth(2).click({ position: { x: 60, y: 10 } })
     await page.locator('#menus').getByRole('menuitem', { name: 'Scene', exact: true }).click()

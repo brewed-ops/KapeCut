@@ -5,7 +5,7 @@ import { isDeepStrictEqual as same } from 'node:util'
 import { LAST_SCENE, parseProject, type SceneEntry } from '../renderer/viewer/project'
 import { withChanges } from '../renderer/viewer/edits'
 import { fileOf, plainEntry } from '../renderer/viewer/strips'
-import { followed, type Ripple } from '../renderer/timeline/strip-edits'
+import { followed, withJoins, type Ripple } from '../renderer/timeline/strip-edits'
 import { applyChanges, changesBetween } from './changes'
 import { EDITS, readHandEdits, readHandChange, writeHandEdits, type HandEdits } from './hand-edits'
 import { createHandWins, type HandWins, type Lost } from './hand-wins'
@@ -322,6 +322,7 @@ export function deleteScene(dir: string, index: unknown, file: unknown, trash: (
   const { at, by } = (cut ?? { at: 0, by: 0 }) as Ripple
   return queued(async () => {
     let order: SceneEntry[] = []
+    let left: SceneEntry[] = []
     let page = ''
     if (!Number.isFinite(at) || !Number.isFinite(by)) throw new Error('That is not an edit KapeCut can make')
     let along: [unknown, unknown] | undefined // the sounds and markers before and after it
@@ -330,7 +331,8 @@ export function deleteScene(dir: string, index: unknown, file: unknown, trash: (
       const { scenes } = parseProject(json)
       if (typeof file !== 'string' || !isAt(scenes, index, file)) throw new Error('The Scene list changed. Close this, then try again')
       if (scenes.length < 2) throw new Error(LAST_SCENE)
-      const left = scenes.filter((_, i) => i !== index)
+      const places = scenes.flatMap((_, i) => (i === index ? [] : [i]))
+      left = withJoins(scenes, places.map((i) => scenes[i]), places)
       const path = join(dir, file)
       if (!left.some((s) => sameFile(dir, fileOf(s), file))) {
         if (!staysUnder(dir, path)) throw new Error(`Scene ${file} is outside the Project`)
@@ -354,7 +356,9 @@ export function deleteScene(dir: string, index: unknown, file: unknown, trash: (
           const before = JSON.stringify(order[(index as number) - 1]) // its settings too: a Scene may be there more than once
           const at = index === 0 ? 0 : scenes.findIndex((s) => JSON.stringify(s) === before) + 1 || Math.min(index as number, scenes.length)
           const undone = along && changesBetween(along[1], along[0])
-          return { ...(undone ? (applyChanges(json, undone).value as typeof json) : json), scenes: [...scenes.slice(0, at), order[index as number], ...scenes.slice(at)] }
+          // Nothing else changed: the list as it was, with the join that went with this Scene.
+          const whole = same(scenes, left.map(plainEntry)) && order
+          return { ...(undone ? (applyChanges(json, undone).value as typeof json) : json), scenes: whole || [...scenes.slice(0, at), order[index as number], ...scenes.slice(at)] }
         }
         await editProject(dir, back).catch((err) => console.error('[kapecut] could not put the Scene back in project.json:', err))
         throw e

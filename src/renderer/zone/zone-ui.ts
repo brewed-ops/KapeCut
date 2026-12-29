@@ -3,7 +3,7 @@ import { menusChanged, provide } from '../menus/commands'
 import { inTurn } from '../menus/turn'
 import type { FilmPart } from '../viewer/parts'
 import type { Size } from '../viewer/project'
-import { covered, freeOutline, isNineSixteen, PLATFORMS, type PlatformId } from './zone'
+import { covered, freeArea, freeOutline, isNineSixteen, PLATFORMS, type PlatformId } from './zone'
 
 const SVG = 'http://www.w3.org/2000/svg'
 
@@ -128,6 +128,8 @@ export function wireZone(o: { size: Size; platforms(): readonly PlatformId[]; pi
   return {
     /** The platforms changed, or the film's Parts. */
     draw,
+    /** What the platforms leave free, from the top down, while the zone shows. */
+    free: () => (layer.hidden ? undefined : freeArea(o.platforms(), o.size)),
     /** Whole-video Frame `f` is on screen. */
     at(f: number) {
       frame = f

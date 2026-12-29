@@ -43,7 +43,7 @@ Making one Strip two at the playhead, which together show what it did, Frame for
 _Avoid_: cut, blade, razor
 
 **Join**:
-How a Strip comes in from the one before, when that is not a hard cut. Kept in project.json, not drawn yet.
+How a Strip comes in from the one before, when that is not a hard cut: a cross fade, a dip to a colour, a push or a wipe, over a few Frames around the cut (ADR 0013). The film keeps its length: both Scenes play on into what was trimmed off there, or hold their outer Frame. At most half of each Strip. It goes when either of its two Scenes is taken out.
 _Avoid_: transition, effect
 
 **Scene error**:
@@ -99,7 +99,7 @@ One named thing inside a Scene that starts and ends at a Scene time: a headline,
 _Avoid_: layer, clip, element, track
 
 **Hand edit**:
-A value of a Part the user changed in KapeCut: its start, end, words, place, size, colour or easing. Kept in `edits.json`, and it wins over the Scene's own value (ADR 0015). What the user did to a Strip, a sound or a marker is one too, in `project.json`. The Agent changes a hand edit only when the user asks. When a save from outside changed or dropped one, a line over the Lanes says which, with Put mine back and Keep it. It shows in every Strip of the Scene. A clip with one has a small dark dot; Edit > Put Part back takes it out.
+A value of a Part the user changed in KapeCut: its start, end, words, place, size, colour or easing. Kept in `edits.json`, and it wins over the Scene's own value (ADR 0015). What the user did to a Strip, a sound or a marker is one too, in `project.json`. The Agent changes a hand edit only when the user asks. When a save from outside changed or dropped one, a line over the Lanes says which, with Put mine back and Keep it. It shows in every Strip of the Scene. A clip with one has a small dark dot; Edit > Put Part back takes it out, and in the Motion panel each value has a button that does.
 _Avoid_: override, tweak
 
 **Lane**:
@@ -144,7 +144,7 @@ A dragged edge on the Timeline catching on what is within a few screen pixels: t
 _Avoid_: magnet, sticky
 
 **Stage**:
-The panel in the middle that shows the picture at the Project time on screen, fitted and centred. Its title row names the Scene and holds Note and Pencil.
+The panel in the middle that shows the picture at the Project time on screen, fitted and centred. Its title row names the Scene and holds Note and Pencil. A click on it picks a Part, the same as on the Timeline; what is drawn over the picture is never in a still or an Export.
 _Avoid_: viewer, preview, canvas
 
 **Scenes grid**:
@@ -270,7 +270,7 @@ The short step panel Crew > Guide opens: open a folder, connect your Agent, watc
 _Avoid_: tutorial, tour, onboarding
 
 **Undo**:
-Taking back the newest edit the app made to the Project's film, or a hand edit of a Part the Agent changed: a Part moved, trimmed or put back, hand edits put back, a sound moved, added, removed, trimmed, split, slipped, faded, muted, locked or its volume changed, a Scene trimmed, split, rolled, slipped, slid, moved, removed, pasted, held, turned off or on or given another speed, Sound follows turned on or off, the Platforms picked, a Marker added, named, moved or removed. Edit > Undo names it ("Undo Move sound"); Redo makes it again. One drag or one held key is one edit. What the Agent changed since stays as the Agent has it. The list of edits ends when a Project opens. Notes, the Style and a deleted Scene are not undone. While text is typed, Undo is for the typing.
+Taking back the newest edit the app made to the Project's film, or a hand edit of a Part the Agent changed: a Part moved, trimmed or put back, hand edits put back, a sound moved, added, removed, trimmed, split, slipped, faded, muted, locked or its volume changed, a Scene trimmed, split, rolled, slipped, slid, moved, removed, pasted, held, turned off or on or given another speed, a **Join** added, changed or removed, Sound follows turned on or off, the Platforms picked, a Marker added, named, moved or removed. Edit > Undo names it ("Undo Move sound"); Redo makes it again. One drag or one held key is one edit. What the Agent changed since stays as the Agent has it. The list of edits ends when a Project opens. Notes, the Style and a deleted Scene are not undone. While text is typed, Undo is for the typing.
 _Avoid_: history, revert
 
 **Recent Projects**:

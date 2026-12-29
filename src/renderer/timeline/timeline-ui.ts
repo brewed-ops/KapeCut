@@ -14,6 +14,7 @@ import { follow, rubberband, rulerTicks, unrubberband, zoomAt, zoomed } from '..
 import type { createTransport } from '../viewer/transport'
 import { wireAdjust } from './adjust-ui'
 import { wireEdgeDrag } from './edge-drag'
+import { wireJoins, type JoinFilm } from './join-ui'
 import { wireMarkers } from './markers'
 import { wireMarquee } from './marquee'
 import { speedText, wirePace } from './pace'
@@ -46,9 +47,10 @@ const WAVE_PER_SECOND = 50 // waveform buckets per second of audio: sharp enough
 // A click picks a Strip or a sound, a drag from free room in a Lane (or anywhere under the ruler with Shift or Mod) all it goes
 // around; what is picked, and the commands on it, is `select` (select-ui.ts). Sounds picked together move together.
 // Either end of a Strip drags (trim.ts, over edge-drag.ts); `trims` is what that asks of the film.
+// The joins between Strips, over their cuts, are join-ui.ts.
 // The handles on a sound's block, which trim, fade and slip it, are sound-drags.ts.
 type Edits<T> = { list(): T[]; edit(name: string, list: T[], hold?: string): void }
-export function wireTimeline(fps: number, tr: ReturnType<typeof createTransport>, audio: Edits<Audio>, marks: Edits<Marker>, select: Select, trims: TrimFilm, hand: PartEdits, dir: string) {
+export function wireTimeline(fps: number, tr: ReturnType<typeof createTransport>, audio: Edits<Audio>, marks: Edits<Marker>, select: Select, trims: TrimFilm & Pick<JoinFilm, 'cuts'>, hand: PartEdits, dir: string) {
   const [timeline, labels, scroll, track, ruler, noteLane, strips, lanes, playhead, dropAt] = ['timeline', 'tl-labels', 'tl-scroll', 'tl-track', 'ruler', 'note-lane', 'strips', 'lanes', 'playhead', 'drop-at'].map($)
   const pad = () => parseFloat(getComputedStyle(scroll).paddingLeft) // .tl-scroll pads both sides alike
   const MAX_PPS = 40 * frameCount(1, fps) // zoomed all the way in, a Frame is 40 px wide
@@ -67,7 +69,7 @@ export function wireTimeline(fps: number, tr: ReturnType<typeof createTransport>
   }
   const goTo = (part: FilmPart) => (tr.pause(), tr.seek(part.firstFrame / fps))
   const parts = wirePartLanes(fps, {
-    goTo: (part, e) => (goTo(part), part.id && select.click('part', hand.at(part), e)),
+    goTo: (part, e) => (goTo(part), part.id ? select.click('part', hand.at(part), e) : select.clear()),
     changed: () => layout(),
     picked: (part) => select.has('part', hand.at(part)),
   })
@@ -129,6 +131,7 @@ export function wireTimeline(fps: number, tr: ReturnType<typeof createTransport>
     idle: () => (adjusts.idle(), markEnd()),
   })
   const edgeOf = (el: Element): Edge => (el.classList.contains('start') ? 'start' : 'end')
+  const joins = wireJoins({ fps, strips, track, drag: edges, select, film: { scenes: trims.scenes, cuts: trims.cuts, time: () => tr.time }, scale: k, layout: () => (layoutPending = true), adding: () => !!notes?.picksSpan() })
   const soundDrags = wireSoundDrags({ fps, scale: k, end: () => drawnLength, snapping, select, hold: holdLayout, free: () => !lanesHeld, saved: () => (layoutPending = false) })
   const markers = wireMarkers({
     fps,
@@ -317,6 +320,7 @@ export function wireTimeline(fps: number, tr: ReturnType<typeof createTransport>
     )
     const strip = onStrip([...strips.children])
     if (strip >= 0) focusStrip(strip)
+    joins.layout(list)
     parts.layout(px)
     parts.at(now, duration)
     markers.layout()
@@ -665,8 +669,8 @@ export function wireTimeline(fps: number, tr: ReturnType<typeof createTransport>
       pressed = strip
     }
     track.classList.add('held') // held (app.css): the playhead is at the pointer at once, mid-settle too
-    // A press on a Part nobody can edit goes to its start, and a drag from there scrubs; while adding a Note it picks the time under the pointer, as anywhere else.
-    if (part) (goTo(part), (clipX = e.clientX), (locked = part))
+    // A press on a Part nobody can edit goes to its start and lets go of what was picked, so the Motion panel is about this one; a drag from there scrubs; while adding a Note it picks the time under the pointer, as anywhere else.
+    if (part) (goTo(part), select.clear(), (clipX = e.clientX), (locked = part))
     dragX = e.clientX
     if (!part) seekAt(e.clientX)
     if (notes?.picksSpan() && k()) span = { from: Math.max(0, timeAt(e.clientX)), x: e.clientX, caught: snapping.find([timeAt(e.clientX)], e, inSpan), far: false, frames: [tr.frame, tr.frame] }
@@ -766,6 +770,7 @@ export function wireTimeline(fps: number, tr: ReturnType<typeof createTransport>
     layoutNotes,
     /** What Loop and an Export of the range go by (range-ui.ts). */
     range,
+    snapping,
     /** Where a Part's clip is in the window (part-lanes.ts). */
     clipBox: parts.clipBox,
     /** The Notes whose markers the lane shows and whose drags pick spans. */
