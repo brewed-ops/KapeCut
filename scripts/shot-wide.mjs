@@ -6,7 +6,7 @@
 // code-changed.png (a save just marked its lines), code-long.png (a cut line, scrolled down) and code-gone.png (the
 // Scene's file deleted), long.png (30 Scenes) and laptop.png (the same at 1280 x 720, both grids scrolled),
 // not-connected.png, small.png (1000 x 600), parts-zoom.png (zoomed in, a clip focused), motion.png (a Part's easing on its curve, and the offer to make it editable), parts-hidden.png, parts-odd.png
-// (long labels, overlaps, slivers, 200 Parts), win32.png (the app's own window buttons).
+// (long labels, three rows of Parts that are on together, slivers, 200 Parts), win32.png (the app's own window buttons).
 import { _electron as electron } from '@playwright/test'
 import { copyFileSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -187,9 +187,10 @@ try {
     await shoot(page, 'parts-hidden')
     await page.locator('#part-lanes-toggle').click()
     const odd = [
-      ...Array.from({ length: 196 }, (_, i) => ({ lane: 'light', label: `n${i}`, from: i * 0.008, to: i * 0.008 + 0.008 })),
+      ...Array.from({ length: 195 }, (_, i) => ({ lane: 'light', label: `n${i}`, from: i * 0.008, to: i * 0.008 + 0.008 })),
       { lane: 'type', label: '<b>A label that goes on</b> and on well past the end of any clip', from: 0, to: 1.6 },
       { lane: 'type', label: 'over it', from: 0.8, to: 1.2 },
+      { lane: 'type', label: 'with it', from: 0.8, to: 1.6 },
       { lane: 'layout', label: 'a sliver', from: 0.5, to: 0.501 },
       { lane: 'camera', label: 'long', from: 0, to: 99 },
     ]

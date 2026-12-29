@@ -122,6 +122,83 @@ test('a clip under the playhead brightens, a click goes to its start, a drag fro
   })
 })
 
+test('Parts on together get a row each: every clip shows, takes a click and keeps its row at any zoom, scroll and time', async () => {
+  const together = `[
+    { lane: 'type', label: 'headline', from: 0.5, to: 1.5 },
+    { lane: 'type', label: 'caption', from: 0.5, to: 2 },
+    { lane: 'type', label: 'after it', from: 1.5, to: 1.9 },
+    { lane: 'camera', label: 'push in', from: 0, to: 1 },
+    { lane: 'camera', label: 'pull out', from: 1, to: 2 },
+    ...Array.from({ length: 60 }, (_, i) => ({ lane: 'light', label: 'n' + i, from: i * 0.004, to: i * 0.004 + (i % 3 ? 0.004 : 0.009) })),
+  ]`
+  await withFilm({ 'a.html': scene(1, PARTS), 'b.html': scene(2, together) }, async (page) => {
+    // Every clip's row in its Lane, how many clips lie on another, and whether each name is beside its Lane's first row
+    const read = () => page.evaluate(() => {
+      const names = [...document.querySelectorAll('#tl-labels span')]
+      const [rows, beside]: [string[], boolean[]] = [[], []]
+      let covered = 0
+      for (const lane of document.querySelectorAll<HTMLElement>('#part-lanes > [data-lane]')) {
+        const l = lane.getBoundingClientRect()
+        const clips = [...lane.querySelectorAll('button')].map((el) => ({ label: el.textContent, r: el.getBoundingClientRect() }))
+        const high = clips.length ? clips[0].r.height + 2 : l.height
+        for (const { label, r } of clips) rows.push(`${label} ${Math.round((r.top - l.top - 1) / high)}`)
+        for (const [i, a] of clips.entries()) for (const b of clips.slice(i + 1)) if (Math.min(a.r.right, b.r.right) - Math.max(a.r.left, b.r.left) > 0.05 && Math.min(a.r.bottom, b.r.bottom) - Math.max(a.r.top, b.r.top) > 0.05) covered++
+        const n = names.find((el) => el.textContent === lane.dataset.lane)!.getBoundingClientRect()
+        beside.push(Math.abs(n.top - l.top) < 1 && Math.abs(n.height - high) < 1)
+      }
+      const track = document.querySelector('#tl-track')!.getBoundingClientRect()
+      const line = document.querySelector('#playhead')!.getBoundingClientRect()
+      return { rows, covered, beside, line: Math.abs(line.height - track.height) < 1 }
+    })
+    const first = await read()
+    expect(first).toMatchObject({ covered: 0, beside: [true, true, true, true], line: true })
+    expect(first.rows.filter((r) => !/^n\d/.test(r))).toEqual(['headline 0', 'headline 0', 'caption 1', 'after it 0', 'push in 0', 'push in 0', 'pull out 0', 'amber 0'])
+    for (const [label, f] of [['headline', 'F 45'], ['caption', 'F 45'], ['after it', 'F 75']]) {
+      await clip(page, label).last().click() // a click lands on it: nothing covers it
+      await expect(frame(page)).toHaveText(f)
+    }
+    // Lanes with one row are as high as they were
+    const [type, camera] = [await boxOf(lanes(page).nth(1)), await boxOf(lanes(page).nth(2))]
+    expect(camera.height).toBeGreaterThanOrEqual(17.5)
+    expect(camera.height).toBeLessThanOrEqual(24.5)
+    expect(type.height).toBeGreaterThanOrEqual(32.5)
+
+    for (let i = 0; i < 6; i++) {
+      await page.locator('#zoom-in').click()
+      expect(await read(), `zoom ${i + 1}`).toEqual(first)
+    }
+    await page.locator('#tl-scroll').evaluate((el) => (el.scrollLeft = 0))
+    expect(await read()).toEqual(first)
+    await page.locator('#zoom-fit').click()
+    await page.keyboard.press('Space')
+    await expect(frame(page)).toHaveText('F 89', { timeout: 15_000 }) // played to the end
+    expect(await read()).toEqual(first)
+  })
+})
+
+test('a Lane of very many rows scrolls, its name stays in view, and its last clip can be clicked', async () => {
+  await withFilm({ 'a.html': scene(2, `Array.from({ length: 60 }, (_, i) => ({ lane: 'type', label: 'word ' + (i + 1), from: i * 0.02, to: 2 }))`) }, async (page) => {
+    const name = page.locator('#tl-labels span', { hasText: 'type' })
+    const view = await boxOf(page.locator('#tl-scroll'))
+    await page.mouse.move(view.x + 300, view.y + 100)
+    await page.mouse.wheel(0, 400)
+    await expect.poll(() => page.locator('#tl-scroll').evaluate((el) => el.scrollTop)).toBe(400)
+    const [label, lane] = [await boxOf(name), await boxOf(lanes(page).nth(1))]
+    expect(lane.height).toBeGreaterThan(890)
+    expect(lane.y).toBeLessThan(view.y - 100)
+    expect(label.y).toBeGreaterThanOrEqual(view.y - 1)
+    expect(label.y).toBeLessThan(view.y + 20)
+    await page.mouse.wheel(0, 5000)
+    await clip(page, 'word 60').click()
+    await expect(frame(page)).toHaveText('F 36') // 59 * 0.02 s is F 35.4
+    await expect(page.locator('#lanes .lane')).toBeInViewport() // and the sound under it is reached
+    await expect.poll(async () => { // the name leaves with its Lane's last row
+      const [n, l] = [await boxOf(name), await boxOf(lanes(page).nth(1))]
+      return n.y + n.height - l.y - l.height
+    }).toBeLessThan(1)
+  })
+})
+
 test('one button hides and shows the Part Lanes; they open by themselves once a Scene has Parts', async () => {
   await withFilm({ 'a.html': scene(1) }, async (page, _save, dir) => {
     await expect(toggle(page)).toBeHidden()

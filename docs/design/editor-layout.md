@@ -29,6 +29,8 @@ the wide one. A new size in project.json reloads the page into the other window 
   Between the ruler and the Notes is a row for the markers (#95), there while the film has one; the rows then stand 2 px apart
   instead of 3, so every Lane still fits. The ruler itself is left free for the range (#93).
   The Part Lanes (layout, type, camera, light) show once a Scene has Parts; the Parts button beside the zoom hides them.
+  Parts of one Lane that are on together get a row of it each (`timeline/part-rows.ts`, #92): one row is 18 to 24 px, each more adds 15 to 21.
+  The Lane's name is at its first row and stays in view while the Lane scrolls.
 - **Replay build** (#78): the button, the Crew menu or R empties the window and shows one key. Pressed, the Crew builds the finished film
   again in 7.6 s whatever its length (press 0.55 s, build 6.2 s, a rest of 0.25 s, back 0.6 s), then it plays. The long playhead line is
   gone while they work and drops down when they are done. Escape, a save, an Export or another command puts the window back as it was.
@@ -68,7 +70,7 @@ swatches sit under Motion.
 
 ## Sizes
 
-- At 1440 x 900 the Timeline shows every Lane without scrolling. With more Audio files it scrolls, and the ruler and
+- At 1440 x 900 the Timeline shows every Lane without scrolling. With more Audio files, or Lanes of several rows, it scrolls, and the ruler and
   Scene strips scroll with the Lanes: a sticky ruler would show Lanes through Light and Glass's see-through panels.
 - The Library and the Scenes grid scroll when full.
 - Below 1200 px wide the side panels (Parts, Code, Motion, Crew log, Notes) share one column as tabs: right of the Stage at
@@ -92,7 +94,7 @@ Every area has its own folder in `src/renderer/` for its code and its styles, so
 |---|---|---|
 | #69 Library tiles, Scenes grid | `#files` and `.scenes` in `.side` | `files/files-ui.ts`, `library/library.css`, `scenes/scenes-ui.ts`, `scenes/scenes.css` |
 | #71 Code (built) | `#code` in `main`; once it is not hidden, Notes drops to the bottom row. `wireCode` returns `line(n)`, where a line is in the window, and `reveal(n)` | `code/code-ui.ts`, `code/code.css` |
-| #72 Part Lanes | `#part-lanes` between the Scenes and the sound; a row with `data-lane` gets its name at the left | `timeline/part-lanes.ts`, `timeline/part-lanes.css` |
+| #72 Part Lanes, #92 their rows | `#part-lanes` between the Scenes and the sound; a row with `data-lane` gets its name at the left | `timeline/part-lanes.ts` (`partAt`: which clip a press is on; `clipBox`: where a Part's clip is), `timeline/part-rows.ts` (pure), `timeline/part-lanes.css` |
 | #75 Crew dock, cursors | `#crew-dock` in the header; `#crew-layer` over the window. `crew.send(id, place)` sends a cursor | `crew/crew-ui.ts`, `crew/motion.ts` (the physics, pure), `crew/draw.ts`, `crew/crew.css`; shots: `node scripts/shot-crew.mjs` |
 | #78 Replay build | `#replay` in the Timeline's title row; while one runs `main` has `data-replay` with its step. The Crew's cursors are its own through `crew.cast(...)`. `pieces` and `whole` of `replayAt()` are for the pieces on the Stage (#79) | `replay/replay.ts` (pure), `replay/replay-ui.ts`, `replay/replay.css`; shots: `node scripts/shot-replay.mjs` (`--clip` for an mp4) |
 | #83 Templates tab (built) | `#templates` in `.side`, a tab beside `#files` (`data-place="library"`) | `style/templates-tab.ts`, `style/templates-tab.css`, the wall both share in `style/wall.ts`; shots: `npm run shot:style` |
@@ -101,6 +103,7 @@ Every area has its own folder in `src/renderer/` for its code and its styles, so
 | #84 Own look (built) | an entry in `#pick .gets` and one in `#templates .tpl-foot`, and the dialog `#own` | `style/reference-ui.ts`, `style/reference.css`; shots: `node scripts/shot-reference.mjs` |
 | #70 Both grids, tabs | the direct children of `main`; `.tall` on `main` is the tall window | `panels/panels.css` (where each panel goes), `panels/tabs.ts`; shots: `npm run shot:sizes` |
 | #73 What follows the current Part (built) | `#motion`, `#parts` (tall window only), `#light`, `#on-screen` in the Stage's title row; `#moves` under the Part Lanes. `wireNow` returns `set(film)` and `at(t, scene)`: the time comes from outside | `now/now-ui.ts`, `now/now.css`; `timeline/moves-lane.ts`, `timeline/moves-lane.css`; the curves are `viewer/ease.ts` |
+| #94 Selection, pages not in the film | what is picked is drawn on `#strips` and `#lanes`; `#tl-around` is the drag around things; `#spare-scenes` under the Scenes grid | `timeline/selection.ts` and `timeline/film-edits.ts` (pure), `timeline/select-ui.ts` (the commands), `timeline/marquee.ts`; shots: `node scripts/shot-select.mjs` |
 | #95 Markers, snapping (built) | `#marker-lane` under the ruler, `#marker-pop` for a name; `#snap` beside the zoom, `#snap-at` the line. A drag on the Timeline asks `snapping.catchAt(edges, event, { not, fits })` on each move and calls `snapping.end()` after | `timeline/markers.ts`, `timeline/markers.css`; `timeline/snap.ts` (pure), `timeline/snapping.ts`, `timeline/snapping.css`; shots: `node scripts/shot-markers.mjs` |
 | #88 Where it will be posted, safe zone | `#post-to` in the Stage's title row (just "Post to" when the row is under 520 px), `#zone-pop` under it, `#zone` over the picture and under the Note marks | `zone/zone-ui.ts`, `zone/zone.css`; the numbers: `skills/kapecut/safe-zones.mjs` |
 

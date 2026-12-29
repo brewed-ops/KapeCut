@@ -1,4 +1,4 @@
-import { parseProject, projectUrl, type Audio, type Project, type Size } from './viewer/project'
+import { parseProject, projectUrl, type Audio, type Project, type SceneEntry, type Size } from './viewer/project'
 import { filmBeats, type Beat } from './viewer/events'
 import { filmParts, type FilmPart, type Part } from './viewer/parts'
 import { createEdits, type Edits } from './viewer/edits'
@@ -27,6 +27,7 @@ import { menusChanged, provide } from './menus/commands'
 import { wireMenus } from './menus/menus-ui'
 import { wireUndo } from './menus/undo-ui'
 import { wireScenes } from './scenes/scenes-ui'
+import { wireSelect } from './timeline/select-ui'
 import { wireTimeline } from './timeline/timeline-ui'
 import { wireCode } from './code/code-ui'
 import { wireCrew } from './crew/crew-ui'
@@ -148,6 +149,7 @@ function takeTime(dir: string): number {
 /** paths: the Session file's and the shipped SKILL.md's, which the fix prompt names. */
 async function openProject(dir: string, opened: Project & { name: string }, paths: { session: string; skill: string }, live: ReturnType<typeof wireLive>) {
   let project = opened
+  let laid = project.scenes // the Strips the page has laid out: project.scenes, but for the moment between an edit of them and its sync()
   let projectError: string | undefined // project.json broke after opening; the last good Scene order keeps playing
   // shortcut: every Scene page stays loaded, so the next one is always preloaded; keep only current + next if long Projects use too much memory.
   const slots = new Map<string, Slot>()
@@ -200,10 +202,12 @@ async function openProject(dir: string, opened: Project & { name: string }, path
     return { ...at, slot: slots.get(at.file)! }
   }
   // The slots are the adapter: they feed each Scene's length or error into the layout, once per Strip.
-  const states = (): SceneState[] => project.scenes.map((entry) => ({ ...stripOf(entry), total: slots.get(fileOf(entry))!.total, error: slots.get(fileOf(entry))!.error }))
+  const statesOf = (scenes: SceneEntry[]): SceneState[] => scenes.map((entry) => ({ ...stripOf(entry), total: slots.get(fileOf(entry))?.total, error: slots.get(fileOf(entry))?.error }))
+  const states = () => statesOf(laid)
   const retime = () => (layout = sceneLayout(states(), project.fps))
-  const pages = () => [...new Set(project.scenes.map(fileOf))]
-  const thumbOf = (i: number) => slots.get(fileOf(project.scenes[i]))?.thumbs?.get(layout.middle(i))
+  const pages = () => [...new Set(laid.map(fileOf))]
+  const lastSeen = new Map<string, string>() // the picture of a page that left the film, for the Scenes grid
+  const thumbOf = (i: number) => slots.get(fileOf(laid[i]))?.thumbs?.get(layout.middle(i))
   const show = (slot: Slot) => {
     shown?.frame.classList.remove('current')
     slot.frame.classList.add('current')
@@ -212,7 +216,14 @@ async function openProject(dir: string, opened: Project & { name: string }, path
 
   /** Matches the Scene pages to project.json: drops removed Scenes, adds new ones. Returns the new ones. */
   const sync = () => {
-    for (const [file, slot] of slots) if (!pages().includes(file)) (slot.frame.remove(), slots.delete(file))
+    laid = project.scenes
+    for (const [file, slot] of slots) {
+      if (pages().includes(file)) continue
+      const thumb = [...(slot.thumbs?.values() ?? [])].find(Boolean)
+      if (thumb) lastSeen.set(file, thumb)
+      slot.frame.remove()
+      slots.delete(file)
+    }
     if (shown && !slots.has(shown.file)) shown = undefined
     const fresh = pages()
       .filter((f) => !slots.has(f))
@@ -258,7 +269,7 @@ async function openProject(dir: string, opened: Project & { name: string }, path
   const takeThumbs = async (slot: Slot, t: number) => {
     if (slot.error || slot.total === undefined) return
     const had = slot.thumbs
-    slot.thumbs = new Map(project.scenes.flatMap((entry, i) => (fileOf(entry) === slot.file ? [[layout.middle(i), had?.get(layout.middle(i))] as [number, string]] : [])))
+    slot.thumbs = new Map(laid.flatMap((entry, i) => (fileOf(entry) === slot.file ? [[layout.middle(i), had?.get(layout.middle(i))] as [number, string]] : [])))
     const missing = [...slot.thumbs.keys()].filter((at) => slot.thumbs!.get(at) === undefined)
     if (!missing.length) return
     // A Strip's thumbnail is the middle of what it shows, drawn by the Scene itself, then back to the Frame on screen. With
@@ -290,7 +301,7 @@ async function openProject(dir: string, opened: Project & { name: string }, path
     const me = ++draws
     scenes.mark(scene)
     $('scene-name').textContent = slot.file
-    $('scene-count').textContent = `${scene + 1} of ${project.scenes.length}`
+    $('scene-count').textContent = `${scene + 1} of ${laid.length}`
     if (!replay.running()) code.at(slot.file, sceneTime) // a replay shows the code it types over the panel
     around.at(t, scene, sceneTime)
     notes.draw()
@@ -342,6 +353,7 @@ async function openProject(dir: string, opened: Project & { name: string }, path
     rows: () => layout.rows(),
     timeOf: (scene, sceneTime) => layout.noteTime({ scene, sceneTime }),
     parts: () => film,
+    clip: (part) => tl.clipBox(part),
     stage: () => ({ scene: shown?.file, size: project.size }),
   })
   $('note-tools').hidden = false
@@ -349,10 +361,22 @@ async function openProject(dir: string, opened: Project & { name: string }, path
   new ResizeObserver(() => slots.forEach((s) => fit(project.size, s.frame))).observe(well)
   const audio = createAudio(new AudioContext()) // one per page: switching Projects reloads the page
   const tr = wireTransport(project.fps, render, audio, takeTime(dir))
+  const select = wireSelect({
+    fps: project.fps,
+    film: () => project,
+    rows: () => sceneLayout(statesOf(project.scenes), project.fps).rows(),
+    time: () => tr.time,
+    length: (file) => decoded.find((l) => l.file === file)?.buffer?.duration,
+    edit: (name, change, hold) => void saveEdit(name, change, hold),
+    paused: () => viewerPaused,
+    busy: () => notes.busy(),
+    say: (text) => files.say(text),
+    reveal: (i) => tl.reveal(i),
+  })
   const tl = wireTimeline(project.fps, tr, { list: () => project.audio, edit: (name, audio, hold) => void saveEdit(name, { audio }, hold) }, {
     list: () => project.markers ?? [],
     edit: (name, markers, hold) => void saveEdit(name, { markers }, hold),
-  })
+  }, select)
   // A Note finds its Frame by Scene + Scene time, so it stays put when Claude re-orders the Scenes; a span by its start.
   const notes = wireNotes({
     size: project.size,
@@ -382,6 +406,7 @@ async function openProject(dir: string, opened: Project & { name: string }, path
     size: project.size,
     film: () => ({ duration: layout.duration, scenes: layout.rows(), parts: film }),
     lanes: () => decoded,
+    clip: tl.clipBox,
     ready: () => !projectError && !viewerPaused,
     showAll: tl.showAll,
     keepTabs: panels.keep,
@@ -426,11 +451,23 @@ async function openProject(dir: string, opened: Project & { name: string }, path
   }
   const isAudio = (file: string) => project.audio.some((a) => a.file === file)
   void loadAudio()
+  // The Scene pages in the folder that no Strip shows. Every Scene has a renderAt (ADR 0001), a page without one is some other file.
+  // The Style's own examples are not the film's. Each page is read once, and again when it was saved.
+  const isScene = new Map<string, Promise<boolean>>()
+  const findSpare = async (listed: string[], changed?: string) => {
+    if (changed) isScene.delete(changed)
+    const found = listed.filter((f) => /\.html?$/i.test(f) && !f.startsWith('style/') && !pages().includes(f))
+    const read = (f: string) => fetch(projectUrl(f), { cache: 'no-store' }).then(async (r) => r.ok && /\brenderAt\b/.test(await r.text()), () => false)
+    for (const f of found) if (!isScene.has(f)) isScene.set(f, read(f))
+    const are = await Promise.all(found.map((f) => isScene.get(f)!))
+    return found.filter((f, i) => are[i] && !pages().includes(f))
+  }
   const files = wireFiles({
     dir,
     scenes: pages,
     audio: () => project.audio.map((a) => a.file),
     place: (file) => place(file),
+    spare: { find: findSpare, show: (list) => scenes.spare(list.map((file) => ({ file, thumb: lastSeen.get(file) }))) },
   })
   const place = (file: string) => saveEdit('Add sound', { audio: [...project.audio, { file, start: frameAt(tr.time, project.fps) / project.fps, volume: 1 }] })
   // The first Frame of the Scene before (-1) or after (1) the one on screen; undefined past either end.
@@ -471,6 +508,8 @@ async function openProject(dir: string, opened: Project & { name: string }, path
     const from = Object.fromEntries(Object.keys(change).map((k) => [k, project[k as keyof Editable]])) as Editable
     project = { ...project, ...change }
     if (change.audio) (void loadAudio(true), void files.refresh())
+    // In the queue, as an open Scene page must not go while a reload waits for it.
+    if (change.scenes) queue = queue.catch(() => {}).then(() => reload(sync())).then(() => files.refresh()).catch((e) => showError(errorText(e), 'Project error'))
     edits++
     writes++
     try {
@@ -524,6 +563,8 @@ async function openProject(dir: string, opened: Project & { name: string }, path
     broken: () => !!projectError,
     notes,
     changed: () => queueSave('project.json'),
+    putIn: select.putIn,
+    trashed: () => void files.refresh(),
   })
 
   wireUndo({ paused: () => viewerPaused, inTurn: scenes.inTurn, changed: () => queueSave('project.json'), say: files.say })
@@ -543,7 +584,7 @@ async function openProject(dir: string, opened: Project & { name: string }, path
         // shortcut: a new Design size or fps reopens the page; rebuild in place if that turns out common.
         if (next.size.w !== project.size.w || next.size.h !== project.size.h || next.fps !== project.fps) return keepTime(dir, tr.time), location.reload()
         const busy = writing || writes || made !== edits
-        project = busy ? { ...next, audio: project.audio, platforms: project.platforms, markers: project.markers } : next
+        project = busy ? { ...next, audio: project.audio, platforms: project.platforms, markers: project.markers, scenes: project.scenes } : next
         if (busy && writes) behind = true
         else if (busy) queueSave('project.json')
         projectError = undefined

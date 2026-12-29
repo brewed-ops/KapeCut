@@ -79,9 +79,13 @@ export function wireMenus() {
     closeList()
     const list = box(i.label, 'list')
     list.append(...i.items.map(itemEl))
-    list.style.top = `${el.offsetTop}px`
     el.setAttribute('aria-expanded', 'true')
     el.after(list)
+    // Beside its item and inside the window, counted from where 0, 0 is: a blurred bar moves that.
+    list.style.left = list.style.top = '0'
+    const [zero, item, menu] = [list, el, el.parentElement!].map((b) => b.getBoundingClientRect())
+    list.style.left = `${menu.right - 6 - zero.left}px`
+    list.style.top = `${Math.min(item.top, innerHeight - zero.height - 8) - zero.top}px`
   }
   const show = (n: number) => {
     if (shown < 0) before = document.activeElement instanceof HTMLElement ? document.activeElement : null
@@ -92,6 +96,7 @@ export function wireMenus() {
     model = menuModel(MAC, typing())
     const menu = box(model[n].label, 'drop')
     menu.append(...model[n].items.map((i) => (isItem(i) ? itemEl(i) : document.createElement('hr'))))
+    menu.addEventListener('scroll', closeList) // it stands still while its item goes
     tops[n].after(menu)
     tops[n].setAttribute('aria-expanded', 'true')
     focusTop(n)
@@ -212,5 +217,15 @@ export function wireMenus() {
   new MutationObserver((seen) => seen.some((m) => m.target instanceof HTMLDialogElement) && send()).observe(document.body, { subtree: true, attributeFilter: ['open'] })
 }
 
-// Behind a modal panel nothing of the editor answers, so its items say so. The text actions still work in its fields.
-const greyAll = (model: MenuModel): MenuModel => model.map((m) => ({ ...m, items: m.items.map((i) => (isItem(i) ? { ...i, enabled: false } : i)) }))
+// Behind a modal panel nothing of the editor answers, so its items say so. The text actions still work in it: Cut, Copy and
+// the like are the text's there, also when nothing is typed (a message marked with the mouse).
+const TEXT = ['cut', 'copy', 'paste', 'selectAll']
+const greyAll = (model: MenuModel): MenuModel =>
+  model.map((m) => ({
+    ...m,
+    items: m.items.map((i) => {
+      if (!isItem(i)) return i
+      const role = roleOf(i.id)
+      return { ...i, enabled: false, ...(role && TEXT.includes(role) && { role }) }
+    }),
+  }))

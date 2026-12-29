@@ -1,4 +1,4 @@
-import { app, BrowserWindow, clipboard, dialog, Menu, nativeTheme, net, protocol, screen, shell } from 'electron'
+import { app, BrowserWindow, clipboard, dialog, Menu, nativeTheme, net, protocol, shell } from 'electron'
 import { existsSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { join, resolve } from 'node:path'
@@ -13,7 +13,7 @@ import { readActivity } from './activity-file'
 import { ACTIVITY } from '../renderer/crew/activity'
 import { ownNotesWrite, writeNoteImage, writeNotes } from './notes-files'
 import { ownCopy, ownLanded, ownTemp, ownWrite } from './owned-writes'
-import { copyIn, deleteScene, listFiles, moveScene, openUndoList, readDrop, saveEdit, takeStep, undoNames } from './project-files'
+import { copyIn, deleteScene, listFiles, moveScene, openUndoList, readDrop, saveEdit, takeStep, trashPage, undoNames } from './project-files'
 import { handleReference } from './reference-ipc'
 import { writeSession } from './session-file'
 import { handleTemplates, serveTemplates } from './template-bridge'
@@ -152,7 +152,10 @@ function handleProjectFiles() {
   handle('notes:image', async (_e, n: unknown, png: unknown) => writeNoteImage(await dir(), n, png))
   handle('files:list', async () => listFiles(await dir()))
   handle('activity:read', (_e, from: unknown) => (projectDir ? readActivity(projectDir, from) : { lines: [], next: 0 }))
-  handle('project:edit', async (_e, edit: unknown) => saveEdit(await dir(), edit))
+  handle('project:edit', async (_e, edit: unknown) => {
+    if (exporting() && (edit as { to?: { scenes?: unknown } } | null)?.to?.scenes) throw new Error('Change the Scenes once the Export is done')
+    return saveEdit(await dir(), edit)
+  })
   handle('project:undo-names', () => (projectDir ? undoNames(projectDir) : {}))
   handle('project:take-step', async (_e, way: unknown) => {
     if (way !== 'undo' && way !== 'redo') throw new Error('Only undo or redo')
@@ -163,6 +166,10 @@ function handleProjectFiles() {
   handle('project:delete-scene', async (_e, index: unknown, file: unknown) => {
     if (exporting()) throw new Error('Delete Scenes once the Export is done')
     return deleteScene(await dir(), index, file, (p) => shell.trashItem(p))
+  })
+  handle('project:trash-page', async (_e, file: unknown) => {
+    if (exporting()) throw new Error('Delete Scenes once the Export is done')
+    return trashPage(await dir(), file, (p) => shell.trashItem(p))
   })
   handle('project:move-scene', async (_e, from: unknown, to: unknown) => {
     if (exporting()) throw new Error('Move Scenes once the Export is done')
@@ -308,13 +315,9 @@ app.whenReady().then(() => {
   win.webContents.on('did-navigate-in-page', (_e, url, isMainFrame) => isMainFrame && back(url))
   if (hidden) {
     win.setIgnoreMouseEvents(true)
-    // On a Mac the user's own mouse still reaches the page as it passes over: one move with no button down ends a test's
-    // drag. A real one is where the system's cursor is; the tests' own are not.
-    if (process.platform === 'darwin')
-      win.webContents.on('before-mouse-event', (e, { globalX = NaN, globalY = NaN }) => {
-        const at = screen.getCursorScreenPoint()
-        if (Math.abs(globalX - at.x) < 2 && Math.abs(globalY - at.y) < 2) e.preventDefault()
-      })
+    // On a Mac the user's own mouse passing over still reaches the page as a leave, which ends a test's drag. The tests'
+    // own mouse never sends one.
+    win.webContents.on('before-mouse-event', (e, { type }) => type === 'mouseLeave' && e.preventDefault())
     win.showInactive()
   }
   handle('window:minimize', () => win.minimize())

@@ -25,13 +25,18 @@ type Options = {
   notes: ReturnType<typeof wireNotes>
   /** project.json was written, or its write failed: read it again. Settles once the page shows it. */
   changed(): Promise<unknown>
+  /** Puts a page that is not in the film back in, near the playhead. */
+  putIn(file: string): void
+  /** Such a page went to the trash. */
+  trashed(): void
 }
 
 const SCENE_TYPE = 'application/x-kapecut-scene' // drag data of a Scene tile, so nothing else takes it for a file
 
 /**
  * The Scenes of the Project, a grid of their pictures under the Library: click one to go to its first Frame, drag it (or
- * Alt and an arrow key) to another place in the order, delete it with its trash.
+ * Alt and an arrow key) to another place in the order, delete it with its trash. Under it the pages that are not in the film:
+ * put one back in, or delete it.
  */
 export function wireScenes(o: Options) {
   const sceneList = $('scene-list')
@@ -193,15 +198,22 @@ export function wireScenes(o: Options) {
   const confirmDelete = $('delete-scene') as HTMLDialogElement
   const deleteStatus = $('delete-scene-status')
   const [okDelete, cancelDelete] = ['delete-scene-ok', 'delete-scene-cancel'].map($) as HTMLButtonElement[]
+  const detail = confirmDelete.querySelector('.detail')!
   let deleting: { index: number; file: string } | undefined
-  // file: the tile's own, so a grid about to redraw after an Agent's re-order never names another Scene.
+  /** A Scene's place in the order, and that order: one that is not in the film counts as if it came last, so all its Notes are its own. */
+  const within = (index: number, file: string, order: SceneEntry[]): [number, SceneEntry[]] => (index < 0 ? [order.length, [...order, file]] : [index, order])
+  // index: -1 for a page that is not in the film. file: the tile's own, so a grid about to redraw after an Agent's re-order never names another Scene.
   const askDelete = (index: number, file: string) => {
     if (document.querySelector('dialog[open]')) return // a Delete key pressed while a confirm is open (focus on body as main works) retargets nothing
-    const entry = o.order()[index]
-    if (!entry || fileOf(entry) !== file) return // the list redraws in a moment
-    const n = o.notes.onScene(index, o.order()).length
+    const inFilm = o.order().map(fileOf)
+    const spare = index < 0
+    if (spare ? inFilm.includes(file) : inFilm[index] !== file) return // the list redraws in a moment
+    // Another place in the film shows this page too: only this one goes, which can be undone, so the Notes stay.
+    const shared = inFilm.filter((f) => f === file).length > 1
+    const n = shared ? 0 : o.notes.onScene(...within(index, file, o.order())).length
     deleting = { index, file }
-    $('delete-scene-text').textContent = `Delete ${file}${n ? ` and its ${n} Note${n === 1 ? '' : 's'}` : ''}?`
+    $('delete-scene-text').textContent = shared ? `Take ${file} out of the film here?` : `Delete ${file}${n ? ` and its ${n} Note${n === 1 ? '' : 's'}` : ''}?`
+    detail.textContent = shared ? 'Its page and its Notes stay, as the film shows this Scene in another place too. Undo brings it back.' : 'Its page moves to the trash.'
     // Refused up front when it could not finish: main would refuse a broken project.json, and Notes that cannot be
     // written could not go with their Scene.
     const why = o.broken() ? 'project.json has an error. Fix it, save, then try again' : o.notes.writable() ? '' : 'notes.json could not be read, so its Notes could not go with it. Fix notes.json first'
@@ -216,7 +228,8 @@ export function wireScenes(o: Options) {
     let order: SceneEntry[]
     lockConfirm(confirmDelete, true) // so its answer lands in it, for the Scene it names
     try {
-      order = await kapecut.project.deleteScene(d.index, d.file)
+      if (d.index < 0) (await kapecut.project.trashPage(d.file), (order = o.order()))
+      else order = await kapecut.project.deleteScene(d.index, d.file)
     } catch (e) {
       deleteStatus.textContent = errorText(e) // still open: Delete can be tried again
       void o.changed() // the list as main left it, whatever went wrong
@@ -226,8 +239,10 @@ export function wireScenes(o: Options) {
     }
     deleting = undefined
     confirmDelete.close()
-    void o.changed()
-    void o.notes.dropScene(d.index, order) // the order main checked, so a Claude re-order meanwhile picks no other Scene's Notes
+    if (d.index < 0) o.trashed()
+    else void o.changed()
+    // The order main checked, so a Claude re-order meanwhile picks no other Scene's Notes.
+    if (order.filter((e) => fileOf(e) === d.file).length < 2) void o.notes.dropScene(...within(d.index, d.file, order))
   })
   // The current Scene, or by key (Delete, Backspace on a Mac keyboard) a focused Scene tile. Its trash button opens the
   // confirm, so a disabled one (the last Scene, an Export) does nothing.
@@ -241,8 +256,43 @@ export function wireScenes(o: Options) {
     },
   })
 
+  // The pages that are not in the film. Rows and not tiles: a name says more than a picture that may be missing.
+  const [spareBox, spareList] = [$('spare-scenes'), $('spare-list')]
+  let spares: { file: string; thumb?: string }[] = []
+  const drawSpares = () => {
+    const focused = [...spareList.querySelectorAll('button')].indexOf(document.activeElement as HTMLButtonElement)
+    spareBox.hidden = !spares.length
+    spareList.replaceChildren(
+      ...spares.map(({ file, thumb }) => {
+        const item = document.createElement('li')
+        item.dataset.file = file
+        item.title = `${file}\nNot in the film`
+        const img = Object.assign(document.createElement('img'), { alt: '', draggable: false })
+        if (thumb) img.src = thumb
+        const button = (name: 'add' | 'delete', label: string, title: string, run: () => void) => {
+          const b = Object.assign(document.createElement('button'), { innerHTML: icon(name), title: o.paused() ? 'Once the Export is done' : title, disabled: o.paused() })
+          b.setAttribute('aria-label', label)
+          b.addEventListener('click', run)
+          return b
+        }
+        item.append(
+          img,
+          Object.assign(document.createElement('span'), { className: 'name', textContent: file }),
+          button('add', `Put ${file} back in the film`, 'Put it back in the film, at the cut nearest to the playhead', () => o.putIn(file)),
+          button('delete', `Delete Scene ${file}`, 'Delete Scene: its page moves to the trash', () => askDelete(-1, file)),
+        )
+        return item
+      }),
+    )
+    if (focused >= 0) spareList.querySelectorAll('button')[focused]?.focus()
+  }
+
   return {
     render,
+    /** The Scene pages of the folder that are not in the film. */
+    spare(list: { file: string; thumb?: string }[]) {
+      if (JSON.stringify(list) !== JSON.stringify(spares)) ((spares = list), drawSpares())
+    },
     /** Runs a job in turn with the Scene moves asked for, so an undo never overtakes one. */
     inTurn: (job: () => Promise<unknown>) => (moves = moves.then(job).catch((e) => void (status.textContent = errorText(e)))),
     /** Scene `scene` is on screen. */
@@ -258,6 +308,7 @@ export function wireScenes(o: Options) {
     lock() {
       for (const li of tiles()) li.draggable = !o.paused()
       for (const b of sceneList.querySelectorAll<HTMLButtonElement>('.del')) setTrash(b, sceneList.children.length)
+      drawSpares()
     },
   }
 }

@@ -133,3 +133,12 @@
 .playhead::before { content: ''; position: absolute; top: 0; left: -4px; width: 10px; height: 10px; border-radius: 3px; background: var(--text); }
 .lanes .remove:focus-visible { outline: 1.5px solid var(--accent); outline-offset: 1px; }
 .drop-at { position: absolute; top: 0; bottom: 0; width: 0; border-left: 2px dashed var(--accent); pointer-events: none; }
+/* What is picked (#94): a line in the accent with a dark one inside it, so it shows on the Strips' and the sounds' colours in every
+   theme, and is not told by colour alone. The Strip under the playhead stays lighter as well. */
+.strips > div[aria-selected='true']::after, .lanes > .picked > .lane::after { content: ''; position: absolute; inset: 0; border: 2px solid var(--accent); border-radius: inherit; box-shadow: inset 0 0 0 1.5px var(--on-crew); pointer-events: none; }
+.strips > div:focus-visible { outline: 1.5px solid var(--text); outline-offset: 1px; }
+.strips > .off[aria-selected='true'] { border-color: var(--accent); outline: 1px solid var(--accent); }
+/* The drag around things */
+.tl-around { position: absolute; z-index: 2; border: 1px solid var(--accent); border-radius: 2px; background: color-mix(in srgb, var(--accent) 14%, transparent); pointer-events: none; }
+/* Read out only: the lines above say it to the eye. */
+#tl-selected { position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip-path: inset(50%); }
