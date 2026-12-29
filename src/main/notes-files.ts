@@ -2,7 +2,7 @@ import { mkdir, rm } from 'node:fs/promises'
 import { join } from 'node:path'
 import { parseNotes } from '../renderer/notes/notes'
 import { staysUnder } from './file-under'
-import { ownWrite, writeAtomic, writeOwned } from './owned-writes'
+import { ownWrite, retried, writeAtomic, writeOwned } from './owned-writes'
 
 const MAX_NOTES_JSON = 5 * 2 ** 20
 const MAX_NOTE_PNG = 64 * 2 ** 20 // a 4K Frame PNG is well under this
@@ -23,7 +23,7 @@ export async function writeNoteImage(dir: string, n: unknown, png: unknown) {
   if (!Number.isSafeInteger(n) || (n as number) < 1) throw new Error('Bad Note number')
   const file = join(dir, 'notes', `note-${n}.png`)
   if (!staysUnder(dir, join(dir, 'notes'))) throw new Error('The notes folder links outside the Project')
-  if (png === null) return rm(file, { force: true })
+  if (png === null) return retried(() => rm(file, { force: true }))
   const isPng = png instanceof Uint8Array && png.length <= MAX_NOTE_PNG && PNG_SIGNATURE.every((b, i) => png[i] === b)
   if (!isPng) throw new Error('Note picture is not a PNG')
   await mkdir(join(dir, 'notes'), { recursive: true })

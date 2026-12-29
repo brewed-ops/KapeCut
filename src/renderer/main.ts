@@ -711,6 +711,7 @@ async function openProject(dir: string, opened: Project & { name: string }, path
   select.watch(() => (around.again(), lookPast()))
   // A Note finds its Frame by Scene + Scene time, so it stays put when Claude re-orders the Scenes; a span by its start.
   const notes = wireNotes({
+    dir,
     size: project.size,
     fps: project.fps,
     here: (t = tr.time) => {
@@ -1000,6 +1001,7 @@ async function openProject(dir: string, opened: Project & { name: string }, path
   if (sessionStorage.getItem(FIRST_SCENE) === dir && document.activeElement === document.body) $('stage-well').focus()
   sessionStorage.removeItem(FIRST_SCENE)
   let queue = Promise.all([readEditsFile(), readWordsFile()]).then(() => reload(sync(), first ? carried.nothing() : undefined))
+  void queue.then(notes.resume, () => {}) // a queue that failed says so itself
   // One reload at a time; saves landing meanwhile collapse into one pass over every file saved.
   const saved = new Set<string>()
   let byOthers = false // some of them were not KapeCut's own
