@@ -80,8 +80,9 @@ try {
 }
 /** A warning per type Part that reaches into what a platform covers. Never a failure: the numbers are a guide. */
 const zoneWarnings = (parts) =>
-  parts.flatMap(({ lane, label, box }) => {
-    const by = lane === 'type' && box ? covered(box, platforms, size) : []
+  parts.flatMap(({ lane, label, box, places }) => {
+    const all = lane !== 'type' || !box ? [] : places ?? [box]
+    const by = all.map((b) => covered(b, platforms, size)).find((by) => by.length) ?? []
     const names = by.map((p) => `${p.name} (${p.sides.join(', ')})`).join(' and ')
     return by.length ? [`type Part "${label}" reaches into what ${names} cover${by.length > 1 ? '' : 's'}`] : []
   })
@@ -235,6 +236,12 @@ async function checkScene(browser, url, out, own, warnings, file, lines) {
     errors.push(...problems)
     const live = await page.evaluate(() => window.kcParts?.live && { problems: window.kcParts.live.problems, gone: window.kcParts.live.gone })
     warnings.push(...(live?.problems ?? []).map((p) => `edits.json: ${p}`), ...(live?.gone ?? Object.keys(mine)).map((id) => lost(id, file)))
+    // One with points is looked at where it is in each Frame: its box in the list is all it goes over.
+    const isMoving = (id) => ['x', 'y', 'w', 'h'].some((n) => typeof mine[id]?.[n] === 'object')
+    for (const part of platforms.length ? listed.filter((p) => p.id && isMoving(p.id)) : []) {
+      const count = Math.ceil((part.to - part.from) * fps)
+      part.places = await page.evaluate(({ id, from, count, fps }) => Array.from({ length: count }, (_, f) => window.kcParts.live.at(id, from + f / fps)).map(({ x, y, w, h }) => ({ x, y, w, h })), { id: part.id, from: part.from, count, fps })
+    }
     warnings.push(...zoneWarnings(listed))
     const end = Math.max(0, total - 1 / fps)
     const stills = [['start', 0], ['middle', total / 2], ['end', end], ...at.map((t) => [`t${t}`, t])].map(([name, t]) => [`${out}-${name}`, t])

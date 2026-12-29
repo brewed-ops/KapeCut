@@ -51,6 +51,15 @@ test('an end the Strip has cut off is taken from where the clip ends, and stays 
   expect(values(partMove([part(0.2, 2.9, cut)], 'to', FPS), -0.5)).toEqual({ title: { to: 1.5 } })
 })
 
+test('trimmed at the start its points stay on their moment; moved, or trimmed at the end, they stay as they are (#106)', () => {
+  const moving = { x: { points: [[0, 10], [0.5, 20, 'even']] as [number, number, 'even'?][] } }
+  const held = { ...part(1, 2), moving }
+  expect(values(partMove([held], 'from', FPS), 0.2)).toEqual({ title: { from: 1.2, x: { points: [[-0.2, 10], [0.3, 20, 'even']] } } })
+  expect(values(partMove([{ ...part(1, 2, { speed: 2 }), moving }], 'from', FPS), 0.1)).toEqual({ title: { from: 1.2, x: { points: [[-0.2, 10], [0.3, 20, 'even']] } } })
+  expect(values(partMove([held], 'to', FPS), -0.2)).toEqual({ title: { to: 1.8 } })
+  expect(values(partMove([held], undefined, FPS), 0.2)).toEqual({ title: { from: 1.2, to: 2.2 } })
+})
+
 test('Parts moved together keep their distance, and all stop where the first one must', () => {
   const move = partMove([part(1, 2), part(0.5, 0.8, {}, 'bar')], undefined, FPS)
   expect(values(move, -9)).toEqual({ title: { from: 0.5, to: 1.5 }, bar: { from: 0, to: 0.3 } })

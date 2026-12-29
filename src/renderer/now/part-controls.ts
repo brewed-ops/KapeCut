@@ -2,12 +2,17 @@ import { icon } from '../icons'
 import { inTurn } from '../menus/turn'
 import { wireWords } from '../stage/words'
 import type { PartEdits } from '../timeline/part-edits'
-import { EASES, editKey, VALUES, type PartEdit } from '../viewer/edits'
+import { EASES, editKey, VALUES, type MovingName, type PartEdit, type PartValues } from '../viewer/edits'
 import { fullColour, PART_EASES, type FilmPart, type PartEase } from '../viewer/parts'
 import type { Size } from '../viewer/project'
+import { pointTimes } from '../timeline/point-edits'
+import { pointRow } from './point-controls'
 
 type Name = keyof PartEdit
-const FIELDS = [['x', 'Left'], ['y', 'Top'], ['w', 'Width'], ['h', 'Height'], ['size', 'Text']] as const
+// Its value, its name, how many of what is shown one is, what an edit of it is called, and what it says.
+type Field = readonly [key: MovingName, title: string, scale: number, edit: string, says?: string]
+const BOX: readonly Field[] = [['x', 'Left', 1, 'Move Part'], ['y', 'Top', 1, 'Move Part'], ['w', 'Width', 1, 'Size Part'], ['h', 'Height', 1, 'Size Part'], ['size', 'Text', 1, 'Size words', 'How large its letters are, in pixels of the film']]
+const LOOKS: readonly Field[] = [['turn', 'Turn', 1, 'Turn Part', 'In degrees, to the right'], ['opacity', 'Opacity', 100, 'Fade Part', 'How much of it is seen, in percent: 0 is not at all']]
 const MAX_COLOURS = 12
 const RUN = 1000 // ms a dot takes along its curve
 const STILL = matchMedia('(prefers-reduced-motion: reduce)')
@@ -33,8 +38,9 @@ const svgOf = (tag: string, attributes: Record<string, string>) => {
 export function partControls(o: {
   size: Size
   hand: PartEdits
-  /** A Part's values as they show now, and as its Scene gives them. */
-  values(part: FilmPart): PartEdit | undefined
+  /** A Part's values as they show now, the same with their points over time, and as its Scene gives them. */
+  values(part: FilmPart): PartValues | undefined
+  given(part: FilmPart): PartEdit | undefined
   own(part: FilmPart): PartEdit | undefined
   /** Every colour the film has, in its order. */
   colours(): string[]
@@ -70,7 +76,7 @@ export function partControls(o: {
     back.addEventListener('click', () => keep(`Put back ${title.toLowerCase()}`, Object.fromEntries(names.map((n) => [n, null]))))
     el.append(head, ...controls)
     update.push(() => {
-      const [now, own] = [o.values(part!)!, o.own(part!)!]
+      const [now, own] = [o.given(part!)!, o.own(part!)!]
       const edited = names.filter((n) => own[n] !== undefined && now[n] !== own[n])
       back.hidden = !edited.length // and lets the focus go: in a field Undo would be the field's own
       back.title = `Changed by hand. Put back the Scene's own: ${names.map((n) => own[n]).filter((v) => v !== undefined).join(', ')}`
@@ -88,32 +94,33 @@ export function partControls(o: {
     row('Words', ['text'], both)
   }
 
-  const numbers = (own: PartEdit) => {
-    const grid = make('div', 'numbers')
-    const given = FIELDS.filter(([key]) => own[key] !== undefined)
-    for (const [key, title] of given) {
+  const numbers = (own: PartEdit, fields: readonly Field[], name: string) => {
+    const grid = make('div', fields === LOOKS ? 'numbers looks' : 'numbers')
+    const given = fields.filter(([key]) => own[key] !== undefined)
+    for (const [key, title, scale, edit, says] of given) {
       const label = make('label', '', title)
       const field = Object.assign(make('input'), { type: 'number', step: '1' })
-      if (key === 'size') label.title = 'How large its letters are, in pixels of the film'
+      if (says) label.title = says
       label.append(field)
       let press = ''
       const read = (): PartEdit | undefined => {
-        const value = field.valueAsNumber
-        const now: PartEdit = { ...o.values(part!), [key]: value }
-        const there = key === 'size' || (now.x! < o.size.w && now.y! < o.size.h && now.x! + now.w! > 0 && now.y! + now.h! > 0) // else the Scene refuses it
+        const value = field.valueAsNumber / scale
+        const now: PartValues = { ...o.values(part!), [key]: value }
+        // One that goes along a path may start or end outside.
+        const there = !BOX.slice(0, 4).some(([k]) => k === key) || pointTimes(o.given(part!)!, 'place').length > 1 || (now.x! < o.size.w && now.y! < o.size.h && now.x! + now.w! > 0 && now.y! + now.h! > 0) // else the Scene refuses it
         return there && VALUES.get(key)![0](value) ? { [key]: value } : undefined
       }
-      const fill = () => (field.value = String(Math.round(o.values(part!)![key]! * 100) / 100))
+      const fill = () => (field.value = String(Math.round(o.values(part!)![key]! * scale * 100) / 100))
       field.addEventListener('input', () => {
         const now = read()
         if (now) show(now)
       })
       field.addEventListener('change', () => {
         const now = read()
-        if (now) return keep(key === 'size' ? 'Size words' : key === 'w' || key === 'h' ? 'Size Part' : 'Move Part', now, press || undefined)
+        if (now) return keep(edit, now, press || undefined)
         drop()
         fill()
-        hand.say(`${title} was not changed: that number is too large or too small, or puts the Part outside the picture`)
+        hand.say(`${title} was not changed: that number is too large or too small${key === 'turn' || key === 'opacity' ? '' : ', or puts the Part outside the picture'}`)
       })
       field.addEventListener('keydown', (e) => {
         if (/^Arrow(Up|Down)$/.test(e.key)) press = e.repeat && press ? press : crypto.randomUUID() // a held arrow is one step
@@ -128,7 +135,7 @@ export function partControls(o: {
       update.push(() => document.activeElement === field && trying ? undefined : fill())
       grid.append(label)
     }
-    if (given.length) row(own.x === undefined ? 'Size' : 'Place', given.map(([key]) => key), grid)
+    if (given.length) row(name, given.map(([key]) => key), grid)
   }
 
   const colour = () => {
@@ -262,9 +269,15 @@ export function partControls(o: {
           away.append(make('span', '', 'Not on screen now.'), go)
           box.append(away)
           if (own.text !== undefined) words()
-          numbers(own)
+          numbers(own, BOX, own.x === undefined ? 'Size' : 'Place')
+          numbers(own, LOOKS, 'Look')
           if (own.color !== undefined) colour()
           if (own.ease !== undefined) easing()
+          if ([...BOX, ...LOOKS].some(([key]) => own[key] !== undefined)) {
+            const points = pointRow(hand, () => part!)
+            box.append(points.el)
+            update.push(points.update)
+          }
           if (!box.querySelector('.row')) box.append(make('p', '', 'Its Scene gives this Part no words, place, colour or easing to change. Its times are on the Timeline.'))
         } else if (count > 1) box.append(make('p', '', `${count} Parts are picked. Drag one of them on the Stage, or use the arrow keys there, to move them together.`))
         refresh()

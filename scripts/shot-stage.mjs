@@ -1,7 +1,7 @@
 // Screenshots of a Part changed on the Stage and in the Motion panel (#103). Usage: node scripts/shot-stage.mjs [outDir]
 // (default: test-results/stage). Build first. Writes per window (wide, tall, small, small-tall): <window>-picked, -drag (caught
 // on two lines), -corner, -words (typed in place, past their box), -panel (the rest of the panel); from the wide one also
-// two.png, under.png, thin.png, whole.png, bright.png, off.png (not on screen) and {light,coffee,glass}.png.
+// path.png (points, one on screen), path-between.png, path-panel.png, two.png, under.png, thin.png, whole.png, bright.png, off.png (not on screen) and {light,coffee,glass}.png.
 import { _electron as electron } from '@playwright/test'
 import { cpSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -22,7 +22,7 @@ window.renderAt = kcParts([
   { id: 'back', lane: 'light', label: 'background', from: 0, x: 0, y: 0, w: ${w}, h: ${h}, color: '#201c18' },
   { id: 'card', lane: 'layout', label: 'card', from: 0, x: ${w * 0.1}, y: ${h * 0.25}, w: ${w * 0.8}, h: ${h * 0.5}, color: '#f4ecd8', ease: 'settle' },
   { id: 'title', lane: 'type', text: 'Fresh bread', from: 0, to: 3, x: ${w / 2 - 340 * s}, y: ${h / 2 - 130 * s}, w: ${680 * s}, h: ${130 * s}, size: ${Math.round(110 * s)}, color: '#201c18', ease: 'pop' },
-  { id: 'price', lane: 'type', text: 'from 7 am', from: 0, x: ${w / 2 - 170 * s}, y: ${h / 2 + 40 * s}, w: ${340 * s}, h: ${80 * s}, size: ${Math.round(66 * s)}, color: '#b5541c', ease: 'spring' },
+  { id: 'price', lane: 'type', text: 'from 7 am', from: 0, x: ${w / 2 - 170 * s}, y: ${h / 2 + 40 * s}, w: ${340 * s}, h: ${80 * s}, size: ${Math.round(66 * s)}, turn: 0, opacity: 1, color: '#b5541c', ease: 'spring' },
   { id: 'rule', lane: 'layout', label: 'rule', from: 0, x: ${w * 0.3}, y: ${h / 2 + 170 * s}, w: ${w * 0.4}, h: 4, color: '#b5541c' },
 ], (t, { back, card, title, price, rule }) => {
   for (const p of [back, card, rule]) { g.fillStyle = p.color; g.fillRect(p.x, p.y, p.w, p.h) }
@@ -92,6 +92,22 @@ try {
     await shoot('two')
     await clip(page, 'rule')
     await shoot('thin')
+    const seek = (t) => page.locator('#scrub').evaluate((el, t) => ((el.step = 'any'), (el.value = String(t)), el.dispatchEvent(new Event('input'))), t)
+    await clip(page, 'from 7 am')
+    await page.locator('#part-controls .kinds').getByRole('button', { name: 'Place' }).click()
+    for (const [t, y, x] of [[1.5, 0.75, 0.3], [3, 0.3, 0.75]]) {
+      await seek(t)
+      const f = await page.locator('#part-stage .frame').boundingBox()
+      await hold(page, [f.x + f.width / 2, f.y + f.height / 2], await at(page, x, y))
+      await page.mouse.up()
+    }
+    await shoot('path')
+    await page.locator('#part-controls').evaluate((el) => el.scrollTo(0, 9999))
+    await shoot('path-panel')
+    await seek(2)
+    await shoot('path-between')
+    await page.locator('#part-controls').evaluate((el) => el.scrollTo(0, 0))
+    await seek(0)
     await clip(page, 'background')
     await shoot('whole')
     await page.getByLabel('Colour as a hex code').fill('#ffffff')

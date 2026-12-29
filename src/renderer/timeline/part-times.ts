@@ -1,9 +1,10 @@
-import type { EditChanges } from '../viewer/edits'
+import type { EditChanges, PartEdit } from '../viewer/edits'
 import { frameAt, frameCount, onFrame } from '../viewer/project-time'
 import type { SceneLayout } from '../viewer/scene-layout'
+import { shiftedPoints } from './point-edits'
 
-/** A Part being moved: its own times as its Scene has them, which may lie outside what shows, and the clock of the Strip it is moved in. */
-export type HeldPart = { file: string; id: string; from: number; to: number; clock: NonNullable<ReturnType<SceneLayout['clock']>> }
+/** A Part being moved: its own times as its Scene has them, which may lie outside what shows, and the clock of the Strip it is moved in. moving: its values, for the points in them. */
+export type HeldPart = { file: string; id: string; from: number; to: number; moving?: PartEdit; clock: NonNullable<ReturnType<SceneLayout['clock']>> }
 export type PartEnd = 'from' | 'to'
 
 const DUST = 1e-3 // Frames: this near to one, a time is on it, as saved times are cut to a millionth of a second
@@ -16,6 +17,7 @@ const neat = (t: number) => Math.min(t, Math.floor(t * 1e6 + 1e-3) / 1e6)
  * one that was grabbed.
  * Whole: none starts before its Scene does, and a Frame of each still shows in its Strip; it may run out past the Scene's end.
  * An end: no further than its Strip shows, and a Frame of the Part stays.
+ * Its points (#106) count from its start: moved whole they go with it, and when only the start moves they stay on their moment.
  */
 export function partMove(parts: readonly HeldPart[], end: PartEnd | undefined, fps: number) {
   const frame = 1 / fps
@@ -54,7 +56,7 @@ export function partMove(parts: readonly HeldPart[], end: PartEnd | undefined, f
       for (const p of held) {
         const { clock } = p
         const at = (t: number) => Math.max(0, neat(clock.at(t + by)))
-        const now = !end ? { from: at(p.start), to: at(p.stop) } : end === 'from' ? { from: at(p.left) } : { to: Math.min(at(p.right), clock.until) }
+        const now = !end ? { from: at(p.start), to: at(p.stop) } : end === 'from' ? { from: at(p.left), ...(p.moving && shiftedPoints(p.moving, at(p.left) - p.from)) } : { to: Math.min(at(p.right), clock.until) }
         changes[p.file] = { ...changes[p.file], [p.id]: now }
       }
       return changes

@@ -31,3 +31,9 @@
 #part-lanes [data-lane='light'] { --lane: var(--crew-light); }
 .zoom :is(#part-lanes-toggle, #snap) { width: auto; padding: 0 var(--control-pad-x-small); font: 500 var(--control-font)/var(--lead-label) var(--sans); }
 .zoom :is(#part-lanes-toggle, #snap)[aria-pressed='true'] { border-color: var(--accent); color: var(--accent); }
+#part-lanes button:has(> .point) span { padding-left: 22px; } /* the first point stands before the name */
+/* The points of a Part (#106): a small diamond each, at the foot of its clip, clear of its name. The one at the playhead is amber. */
+#part-lanes button > .point { z-index: 1; top: auto; bottom: -1px; width: 12px; height: 12px; margin-left: -6px; background: none; cursor: ew-resize; outline: none; }
+#part-lanes button > .point::before { content: ''; position: absolute; inset: 3px; border-radius: 1px; background: var(--on-crew); rotate: 45deg; }
+#part-lanes button > .point:is(:hover, .here)::before { background: var(--accent); box-shadow: 0 0 0 1px var(--on-crew); }
+#part-lanes button > .point:focus::before { background: var(--accent); box-shadow: 0 0 0 1.5px var(--on-crew), 0 0 0 2.5px var(--text); }

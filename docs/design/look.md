@@ -61,6 +61,9 @@ On the Stage (#103) a picked Part has a thin `--accent` frame between two dark l
 colour, with corners in `--stage-handle`, the same cream in every theme. Its name stands under it. The frame is dashed when its words
 go past the box, and the tag says so. A line it catches on runs over the whole picture with its name: Middle, Edge, Safe zone.
 
+The way a Part with points goes (#106) is a dashed `--accent` line on a dark one, with a diamond in `--stage-handle` for each point; the one on
+screen is filled with the accent. On its clip each point is a small `--on-crew` diamond at the foot, clear of the name.
+
 ## Safe zone
 
 The zone (#88) lies over a film of any colour, so `--zone-shade` and `--zone-edge` are the same in every theme: a dark

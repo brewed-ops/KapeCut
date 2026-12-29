@@ -6,6 +6,8 @@ import { frameAt, frameCount } from '../viewer/project-time'
 import { wireMovesLane } from './moves-lane'
 import { partRows } from './part-rows'
 
+const CLEAR = 13 // px from an end of a clip to the middle of a point: a trim handle and half a point
+
 /**
  * The Part Lanes (#72, ADR 0009): a row per kind of Part in #part-lanes, between the Scene strips and the Audio lanes,
  * with a clip per Part; Parts of a Lane that are on together get a row of it each (part-rows.ts). Shown once a Scene has
@@ -54,13 +56,21 @@ export function wirePartLanes(fps: number, { goTo, changed, picked }: { goTo(par
     moves.set(seen ? parts : [], seen ? beats : [])
     const placed = partRows(parts)
     const keys = keysOf(parts)
-    const focused = clips.find((c) => c.el === document.activeElement)?.key
+    const active = document.activeElement
+    const focused = clips.find((c) => c.el.contains(active))?.key
+    const onPoint = active instanceof HTMLElement ? active.dataset.n : undefined
     clips = (seen ? parts : []).map((part, i) => {
       const key = keys[i]
       // One that a drag brings into another Strip has no row yet: it waits in the first.
       const { row, rows } = kept ? { row: kept.rows.get(key) ?? 0, rows: kept.lanes.get(part.lane) ?? 1 } : placed.get(part)!
       const el = Object.assign(document.createElement('button'), { title: `${part.label}, ${part.start.toFixed(2)}s to ${part.end.toFixed(2)}s${part.edited ? '\nChanged by hand. Edit > Put Part back takes that out' : ''}` })
       el.append(Object.assign(document.createElement('span'), { textContent: part.label })) // a Scene's own words: text, never markup
+      if (part.id) el.append(...(part.points ?? []).map(({ time }, n) => {
+        const point = Object.assign(document.createElement('i'), { className: 'point', tabIndex: -1, title: 'Point: drag to move it in time, double-click or Delete to take it out' })
+        point.dataset.n = String(n)
+        point.setAttribute('aria-label', `Point ${n + 1} of ${part.points!.length}, at ${time.toFixed(2)}s`)
+        return point
+      }))
       if (part.id) el.append(...(['from', 'to'] as const).map((end) => Object.assign(document.createElement('i'), { className: end })))
       el.classList.toggle('editable', !!part.id)
       el.classList.toggle('edited', !!part.edited)
@@ -89,7 +99,8 @@ export function wirePartLanes(fps: number, { goTo, changed, picked }: { goTo(par
       }),
     )
     mark()
-    if (focused) clips.find((c) => c.key === focused)?.el.focus({ preventScroll: true })
+    const again = focused && clips.find((c) => c.key === focused)?.el
+    if (again) (again.querySelector<HTMLElement>(`.point[data-n="${onPoint}"]`) ?? again).focus({ preventScroll: true })
   }
   const any = () => parts.length + beats.length > 0
   const show = () => {
@@ -116,6 +127,12 @@ export function wirePartLanes(fps: number, { goTo, changed, picked }: { goTo(par
     /** Another selection. */
     mark,
     clips: () => clips,
+    /** Which point of its clip a press is on, or has the focus. */
+    pointAt(target: Element | null) {
+      const point = target?.closest<HTMLElement>('#part-lanes .point')
+      return point ? Number(point.dataset.n) : undefined
+    },
+    focusPoint: (part: FilmPart, n: number) => clips.find((c) => c.part.id === part.id && c.part.file === part.file && c.part.scene === part.scene)?.el.querySelector<HTMLElement>(`.point[data-n="${n}"]`)?.focus({ preventScroll: true }),
     /** The end of a clip a press is on, if it is on one. */
     endAt: (target: Element) => (['from', 'to'] as const).find((end) => target.matches(`#part-lanes i.${end}`)),
     /** Whether they show, so a drag may catch on them. */
@@ -132,13 +149,17 @@ export function wirePartLanes(fps: number, { goTo, changed, picked }: { goTo(par
       for (const { part, el, next } of clips) {
         el.style.left = `${part.start * px}px`
         // A gap before the next one, and never so short that it is gone, unless the next one needs the room
-        el.style.width = `${Math.max(0, Math.min(Math.max(3, (part.end - part.start) * px - 2), (next - part.start) * px))}px`
+        const width = Math.max(0, Math.min(Math.max(3, (part.end - part.start) * px - 2), (next - part.start) * px))
+        el.style.width = `${width}px`
+        // One at an end stands clear of the handle that trims there.
+        el.querySelectorAll<HTMLElement>('.point').forEach((point, n) => (point.style.left = `${Math.min(Math.max(CLEAR, (part.points![n].time - part.start) * px), Math.max(width / 2, width - CLEAR))}px`))
       }
     },
     /** Project time t of a film `duration` s long is on screen; called on every draw. The clips on now brighten. */
     at(t: number, duration: number) {
       moves.at(t)
       const frame = Math.min(frameAt(t, fps), frameCount(duration, fps) - 1)
+      for (const c of clips) c.el.querySelectorAll('.point').forEach((point, n) => point.classList.toggle('here', Math.abs(c.part.points![n].time - t) < 0.49 / fps))
       for (const c of clips) {
         const on = c.part.firstFrame <= frame && frame < c.part.endFrame
         if (on === c.on) continue
@@ -160,3 +181,4 @@ export function wirePartLanes(fps: number, { goTo, changed, picked }: { goTo(par
     },
   }
 }
+export type PartLanes = ReturnType<typeof wirePartLanes>

@@ -1,8 +1,9 @@
 import { $ } from '../dom'
 import { runCommand } from '../menus/commands'
-import { editKey, VALUES, type EditChanges, type Edits, type SceneEdits } from '../viewer/edits'
+import { editKey, POINTED, VALUES, type EditChanges, type Edits, type MovingName, type PartEdit, type SceneEdits } from '../viewer/edits'
 import type { FilmPart } from '../viewer/parts'
 import type { SceneLayout } from '../viewer/scene-layout'
+import { kindsOf, pointAdded, pointNear, pointRemoved, pointTimes, setAt, type PointKind } from './point-edits'
 import { nudged, partMove, type HeldPart, type PartEnd } from './part-times'
 
 /** What a Part is called in the selection and by snapping: one name, however many Strips show it. */
@@ -12,6 +13,8 @@ export const partName = (part: { file: string; id?: string }) => `${editKey(part
  * The Parts as things to edit by hand (#102, ADR 0015): the Timeline's drags (part-drag.ts) and the commands (select-ui.ts) both
  * change them through here. show() is a change under way, on the Stage and the clips at once; save() keeps it, as one step
  * for Undo. A Part with an `id` can be edited, any other cannot, and locked() says so.
+ * A number for a value that has points (#106) is for the moment at the playhead, whoever sends it: the point there moves, or a new one
+ * is put there.
  */
 export function wirePartEdits(o: {
   fps: number
@@ -22,6 +25,11 @@ export function wirePartEdits(o: {
   clock: SceneLayout['clock']
   /** How many Strips in the film show this Scene. */
   strips(file: string): number
+  /** A Part's saved values, points and all, by Scene file and id. */
+  values(file: string, id: string): PartEdit | undefined
+  /** The Scene time at the playhead while that is on this Scene, and how much of it is half a Frame of film. */
+  here(file: string): { time: number; near: number } | undefined
+  seek(t: number): void
   /** The saved edits of a Scene. */
   saved(file: string): SceneEdits
   /** Shows values that are not saved; null takes them off. */
@@ -57,7 +65,7 @@ export function wirePartEdits(o: {
     const all = clips(at)
     const part = all.find((p) => p.scene === scene) ?? all.find((p) => o.clock(p.scene)) ?? all[0]
     const [times, clock] = [part && o.times(part), part && o.clock(part.scene)]
-    return times && clock && { file: editKey(part.file), id: part.id!, ...times, clock }
+    return times && clock && { file: editKey(part.file), id: part.id!, ...times, moving: o.values(editKey(part.file), part.id!), clock }
   }
   const mayEdit = () => !o.paused() || (o.say('Change the Parts once the Export is done'), false)
   const inAll = (changes: EditChanges) => {
@@ -65,7 +73,60 @@ export function wirePartEdits(o: {
     if (file) tell(`${file} is in the film ${o.strips(file)} times. This changes all of them.`)
   }
   const still = () => o.say('The Scene holds one moment here, so no time passes in which to move a Part')
-  const save = (name: string, changes: EditChanges, key?: string) => (o.save(name, changes, key), inAll(changes))
+  /** Where the playhead is in a Part, in seconds from its start; on: it is there then. near: half a Frame, so a point that close is the one here. */
+  const momentOf = (file: string, id: string) => {
+    const [values, here] = [o.values(file, id), o.here(file)]
+    if (!values || !here) return { s: 0, near: 0, on: false }
+    const s = here.time - values.from!
+    return { s, near: here.near, on: s > -1e-6 && s < values.to! - values.from! + 1e-6 }
+  }
+  /** The changes as they are kept: a number for a value with points is for the moment at the playhead. undefined: it is on no such moment, and that is said. */
+  const here = (changes: EditChanges): EditChanges | undefined => {
+    const next: EditChanges = {}
+    for (const [file, parts] of Object.entries(changes)) {
+      next[file] = {}
+      for (const [id, given] of Object.entries(parts)) {
+        const numbers = Object.fromEntries(Object.entries(given).filter(([name, v]) => name in POINTED && typeof v === 'number')) as Partial<Record<MovingName, number>>
+        const values = o.values(file, id)
+        next[file][id] = given
+        if (!values || !Object.keys(numbers).length) continue
+        const { s, near, on } = momentOf(file, id)
+        const set = setAt(values, numbers, s, near)
+        if (!on && Object.values(set).some((v) => typeof v === 'object')) return void o.say('This Part has points, so a change is for one moment of it. Put the playhead on the Part, then try again')
+        if (Object.entries(set).some(([name, v]) => !VALUES.get(name)![0](v))) return void o.say('This Part has as many points as it can have. Take one out first')
+        next[file][id] = { ...given, ...set }
+      }
+    }
+    return next
+  }
+  const keep = (name: string, changes: EditChanges, key?: string) => (o.save(name, changes, key), inAll(changes))
+  const save = (name: string, given: EditChanges, key?: string) => {
+    const changes = here(given)
+    if (changes) keep(name, changes, key)
+    else o.show(null)
+  }
+  const changeOf = (part: FilmPart, values: EditChanges[string][string]): EditChanges => ({ [editKey(part.file)]: { [part.id!]: values } })
+  /** Takes the point at t out. The number that the last one leaves is for the whole Part, so it is kept as it is. */
+  const removePoint = (part: FilmPart, t: number, kind?: PointKind) => {
+    const values = o.values(editKey(part.file), part.id!)
+    if (values && mayEdit()) keep('Remove point', changeOf(part, pointRemoved(values, t, kind)))
+  }
+  /** Puts a point at the playhead, or takes the one there out. No kind: of all that has points, else of the first the Part gives. */
+  const togglePoint = (part: FilmPart, kind?: PointKind) => {
+    const values = o.values(editKey(part.file), part.id!)
+    if (!values || !mayEdit()) return
+    const { s, near, on } = momentOf(editKey(part.file), part.id!)
+    if (!on) return o.say('Put the playhead on this Part, then try again')
+    const t = pointNear(values, s, near, kind)
+    if (t !== undefined) return removePoint(part, t, kind)
+    const given = kindsOf(values)
+    if (!given.length) return o.say('Its Scene gives this Part no place, size, turn or opacity, so there is nothing to put a point on')
+    const moving = given.filter((k) => pointTimes(values, k).length)
+    const kinds = kind ? [kind] : moving.length ? moving : [given[0]]
+    // Beside a point of another kind it is at that very time, so both are one dot.
+    const at = pointNear(values, s, near) ?? s
+    save('Add point', changeOf(part, Object.assign({}, ...kinds.map((k) => pointAdded(values, k, at, near)))))
+  }
 
   return {
     list,
@@ -78,11 +139,28 @@ export function wirePartEdits(o: {
       if (held.some((p) => !p)) return void still()
       return partMove(held as HeldPart[], end, o.fps)
     },
-    show(changes: EditChanges | null) {
-      o.show(changes as Edits | null) // a move sets values, it puts none back
+    show(given: EditChanges | null) {
+      const changes = given && here(given)
+      o.show((changes ?? null) as Edits | null) // a move sets values, it puts none back
       if (changes) inAll(changes)
     },
     save,
+    change: changeOf,
+    clock: o.clock,
+    /** A Part's values without a change under way, points and all. */
+    values: (part: FilmPart) => o.values(editKey(part.file), part.id!),
+    moment: (part: FilmPart) => momentOf(editKey(part.file), part.id!),
+    togglePoint,
+    removePoint,
+    /** The same for the Part at this place of the list. */
+    togglePointAt: (at: number) => clips(at)[0] && togglePoint(clips(at)[0]),
+    /** Shows the Frame of a point, in this clip or in another of the same Part. */
+    goToPoint(part: FilmPart, t: number) {
+      const all = clips(list().indexOf(partName(part))).sort((a, b) => Number(b.scene === part.scene) - Number(a.scene === part.scene))
+      const point = all.flatMap((p) => p.points ?? []).find((p) => Math.abs(p.t - t) < 1e-6)
+      if (point) o.seek(point.time)
+      else o.say('This point is not on screen: that moment is cut off. Pull the end of the Part or its Scene out to see it')
+    },
     /** False while an Export runs, and why is said. */
     mayEdit,
     /** Moves the Parts at `places` by whole Frames. */

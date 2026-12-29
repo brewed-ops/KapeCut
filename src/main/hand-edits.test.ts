@@ -100,6 +100,25 @@ describe('undo of a hand edit', () => {
     expect(undoNames(dir).undo?.name).toBe('Move Part') // still there for when it is whole again
   })
 
+  it('takes points as one value: back whole, or left whole when someone else changed one of them (#106)', async () => {
+    const [one, two, theirs] = [[[0, 10, 'smooth']], [[0, 10, 'smooth'], [1, 90, 'pop']], [[0, 10, 'smooth'], [1, 40, 'pop']]].map((points) => ({ points }))
+    const dir = project()
+    const x = () => read(dir).scenes['a.html']?.title?.x
+    await move(dir, { x: one })
+    await move(dir, { x: two })
+    await takeStep(dir, 'undo')
+    expect(x()).toEqual(one)
+    await takeStep(dir, 'undo')
+    expect(x()).toBeUndefined()
+    await takeStep(dir, 'redo')
+    await takeStep(dir, 'redo')
+    expect(x()).toEqual(two)
+    writeFileSync(join(dir, 'edits.json'), JSON.stringify({ version: 1, scenes: { 'a.html': { title: { x: theirs } } } }))
+    expect(await takeStep(dir, 'undo')).toMatchObject({ kept: expect.stringMatching(/some|all/) })
+    expect(x()).toEqual(theirs)
+    await expect(move(dir, { x: { points: [[1, 5], [0, 5]] } })).rejects.toThrow(/x must be a number.*not saved/)
+  })
+
   it('writes of one held key are one step, also when it moves a sound and a Part', async () => {
     const dir = project()
     writeFileSync(join(dir, 'x.wav'), '')

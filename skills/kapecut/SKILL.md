@@ -193,6 +193,7 @@ Copy `kc-parts.js` from this skill's folder into the Project, beside the Scenes,
 - `text`: the words of a `type` Part. Every other Part has a `label` instead: a short name the user would say. A line of captions is one Part, not one per word.
 - `x`, `y`, `w`, `h`: where it rests once it is in, in Design size pixels, close around it. Draw inside that box and nowhere else. Leave all four out for `camera`, for `light`, and for a Part that fills the picture whatever its box says (a wipe, a flood of colour).
 - `size`: the font size of its words. `color`: its main colour, as hex.
+- `turn`: degrees clockwise about the middle of its box, 0 at rest. `opacity`: how much of it is seen, 0 to 1, on top of its way in and out. Give a Part these two only when the drawing uses them, as `starter-2d.html` does: then the user can turn and fade it, also over time.
 - `ease`: how it comes in. `pop` is quick and shoots past its place, `spring` does so more softly, `settle` arrives fast and stops without shooting past, `calm` slows down gently.
 - Anything else you need (`zoom` above) goes in too and comes back as it is.
 
@@ -227,6 +228,10 @@ A Scene from before `kcParts` writes `window.PARTS` itself, a list of `{ lane, l
   ```
 
   One value for each run. The first sets it, the second takes it out, so that the Scene's own value shows again: do that when the user wants yours back. It prints what the value was; any other answer means nothing was written, and says why. Quote words and colours for the shell (`'#f0a726'`). The user can undo it in KapeCut.
+- **Points.** A place, size, `turn` or `opacity` there may be `{ "points": [[0, 100, "smooth"], [1.2, 640, "calm"]] }`: a path the user made. Each point is seconds from the Part's own `from`, the value then, and how it is got to (`even`, `smooth` or a Part's `ease`). Your drawing gets the number for each Frame, so there is nothing to do in the Scene. Keep your own list to plain numbers.
+  - The points count from `from`. Change when a Part starts and its whole path goes with it: say so, and when the path should stay where it was, take the difference off each time.
+  - Asked to change the path ("end further left"), run the script with all the points of that value, in order of time, at most 200: `... headline x '{"points":[[0,100,"smooth"],[1.2,400,"calm"]]}'`. `x` and `y` are one path: keep their times the same.
+  - Asked for "no movement", give the script one number or `--take-out`. One number for a value with points takes the whole path away, so do that only when asked.
 - A value that is not in `edits.json` is yours: change it in the Scene. "Make it shorter" with only `from` set by hand is a change of `to` in the Scene.
 - Never take an edit out because it is in your way, or because your drawing would look better without it: tell the user.
 - When you take a Part out or give it another `id`, its edits do nothing any more. The final check lists them: tell the user.

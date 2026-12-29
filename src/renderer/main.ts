@@ -1,8 +1,8 @@
 import { parseProject, projectUrl, type Audio, type Project, type SceneEntry, type Size } from './viewer/project'
 import { filmBeats, type Beat } from './viewer/events'
 import { filmParts, fullColour, partsOn, type FilmPart, type Part } from './viewer/parts'
-import { createEdits, editKey, type EditChanges, type Edits } from './viewer/edits'
-import { openScene, ownValues, partTimes, partValues, sceneBeats, sceneParts, setEdits, type SceneWindow } from './viewer/scene'
+import { createEdits, editKey, merge, valuesAt, type EditChanges, type Edits, type SceneEdits } from './viewer/edits'
+import { openScene, ownValues, partTimes, sceneBeats, sceneParts, setEdits, type SceneWindow } from './viewer/scene'
 import { createTransport, MAX_SPEED } from './viewer/transport'
 import { frameAt } from './viewer/project-time'
 import { createSmooth } from './viewer/smooth'
@@ -33,6 +33,7 @@ import { wireUndo } from './menus/undo-ui'
 import { wireScenes } from './scenes/scenes-ui'
 import { wireHandLost } from './timeline/hand-lost-ui'
 import { wirePartEdits } from './timeline/part-edits'
+import { pointTimes } from './timeline/point-edits'
 import { wireSelect } from './timeline/select-ui'
 import { wireTimeline } from './timeline/timeline-ui'
 import { wireCode } from './code/code-ui'
@@ -183,7 +184,11 @@ async function openProject(dir: string, opened: Project & { name: string }, path
     slot.skipped = setEdits(win(slot), handEdits.of(slot.file))
     const [edits, own] = [handEdits.of(slot.file), ownValues(win(slot))]
     const isEdited = (id: string) => Object.hasOwn(edits, id) && Object.hasOwn(own, id) && Object.keys(edits[id]).some((name) => name in own[id])
-    slot.parts = sceneParts(win(slot), slot.total, project.size).map((p) => (p.id && isEdited(p.id) ? { ...p, edited: true } : p))
+    slot.parts = sceneParts(win(slot), slot.total, project.size).map((p) => {
+      if (!p.id || !isEdited(p.id)) return p
+      const moves = pointTimes(merge(own[p.id], edits[p.id], { total: slot.total!, size: project.size }))
+      return { ...p, edited: true as const, ...(moves.length && { moves }) }
+    })
   }
   const givenNow = (slot: Slot) => JSON.stringify(handEdits.of(slot.file))
   /** Shows the hand edits as they are now everywhere, on the Frame on screen: the Stage, the clips and what follows the Parts. */
@@ -193,6 +198,11 @@ async function openProject(dir: string, opened: Project & { name: string }, path
     setFilm()
     tl.parts(film)
     void Promise.resolve(render(tr.time)).catch(() => {}) // the Stage says what a Scene threw
+  }
+  /** A Part's values with these edits of its Scene, points and all. */
+  const givenOf = (slot: Slot | undefined, id: string, edits: SceneEdits) => {
+    const own = slot?.total === undefined || slot.error ? undefined : ownValues(win(slot))[id]
+    return own && merge(own, edits[id] ?? {}, { total: slot!.total!, size: project.size })
   }
   const setFilm = () => {
     film = filmParts(layout, (file) => slots.get(file)!.parts ?? [], project.fps)
@@ -509,6 +519,13 @@ async function openProject(dir: string, opened: Project & { name: string }, path
     times: (part) => partTimes(win(slots.get(part.file)!), part.id!),
     clock: (i) => layout.clock(i),
     strips: (file) => laid.filter((s) => editKey(fileOf(s)) === file && !stripOf(s).off).length,
+    values: (file, id) => givenOf([...slots.values()].find((s) => editKey(s.file) === file), id, handEdits.saved(file)),
+    here: (file) => {
+      const at = layout.locate(tr.time)
+      if (at.file === undefined || editKey(at.file) !== file) return
+      return { time: at.sceneTime, near: (0.49 * (layout.clock(at.scene)?.speed ?? 1)) / project.fps }
+    },
+    seek: (t) => (tr.pause(), tr.seek(t)),
     saved: handEdits.saved,
     show: preview,
     save: (name, changes, hold) => void saveHandEdit(name, changes, hold),
@@ -563,15 +580,17 @@ async function openProject(dir: string, opened: Project & { name: string }, path
   }, hand, dir)
   // The picked Part (#103): its controls in the Motion panel, and its frame on the Stage. Both change it through `hand`.
   const ownOf = (part: FilmPart) => (part.id && slots.has(part.file) ? ownValues(win(slots.get(part.file)!))[part.id] : undefined)
+  const allOf = (part: FilmPart) => (part.id ? givenOf(slots.get(part.file), part.id, handEdits.of(part.file)) : undefined)
   const valuesOf = (part: FilmPart) => {
-    const own = ownOf(part)
-    return own && partValues(win(slots.get(part.file)!), part.id!, own, handEdits.of(part.file)[part.id!])
+    const [values, at] = [allOf(part), peeking ?? layout.locate(tr.time)]
+    return values && valuesAt(values, at.file === part.file ? at.sceneTime - values.from! : 0)
   }
   const isPicked = (part: FilmPart) => !!part.id && select.has('part', hand.at(part))
   const around = wireNow(project.fps, project.size.h > project.size.w, isPicked, {
     size: project.size,
     hand,
     values: valuesOf,
+    given: allOf,
     own: ownOf,
     colours: () => [...new Set(film.flatMap((p) => (p.color ? [fullColour(p.color)] : [])))],
     goTo: (part) => (tr.pause(), tr.seek(Math.floor((part.firstFrame + part.endFrame) / 2) / project.fps)),
@@ -586,6 +605,8 @@ async function openProject(dir: string, opened: Project & { name: string }, path
       return partsOn(film, frameAt(tr.time, project.fps)).filter((p) => p.scene === scene)
     },
     values: valuesOf,
+    given: allOf,
+    fps: project.fps,
     snaps: (e) => tl.snapping.catches(e),
     free: () => zone.free(),
     playing: () => tr.playing || !!peeking,
@@ -598,7 +619,7 @@ async function openProject(dir: string, opened: Project & { name: string }, path
   let lookSoon: ReturnType<typeof setTimeout> | undefined
   const lookPast = () => {
     const [part, more] = [...new Map(film.filter(isPicked).map((p) => [`${p.file} ${p.id}`, p])).values()]
-    const values = part && !more ? valuesOf(part) : undefined
+    const values = part && !more ? allOf(part) : undefined
     const key = values?.text === undefined ? '' : JSON.stringify([part.file, part.id, values])
     if (key === looked) return
     clearTimeout(lookSoon)
@@ -622,7 +643,7 @@ async function openProject(dir: string, opened: Project & { name: string }, path
       applyEdits(slot) // what they are by now
       await Promise.resolve(render(tr.time)).catch(() => {})
       const [now] = film.filter(isPicked)
-      if (now && JSON.stringify([now.file, now.id, valuesOf(now)]) === key) tell(past)
+      if (now && JSON.stringify([now.file, now.id, allOf(now)]) === key) tell(past)
     }, 120)
   }
   select.watch(() => (around.again(), lookPast()))
@@ -679,7 +700,13 @@ async function openProject(dir: string, opened: Project & { name: string }, path
     size: project.size,
     platforms: () => project.platforms ?? [],
     pick: (platforms) => void saveEdit('Change platforms', { platforms }),
-    film: () => film,
+    // One that goes along a path is marked where it is now, not all it goes over.
+    film: () => film.map((p) => {
+      const v = p.moves && p.box && valuesOf(p)
+      if (!v) return p
+      const [left, top, right, bottom] = [Math.max(0, v.x!), Math.max(0, v.y!), Math.min(project.size.w, v.x! + v.w!), Math.min(project.size.h, v.y! + v.h!)]
+      return { ...p, box: right > left && bottom > top ? { x: left, y: top, w: right - left, h: bottom - top } : undefined }
+    }),
   })
   const mute = $('mute')
   mute.addEventListener('click', () => {

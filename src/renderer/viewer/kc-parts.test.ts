@@ -114,8 +114,16 @@ describe('edits nobody can trust', () => {
     [{ text: 'a'.repeat(501) }, 'title: text must be'],
     [{ text: 'a\u202eb' }, 'title: text must be'],
     [{ text: ['a'] }, 'title: text must be'],
-    [{ x: { points: [[0, 10]] } }, 'title: x must be a number'],
-    [{ turn: 5 }, 'title: "turn" is no value this KapeCut knows'],
+    [{ x: { points: [] } }, 'title: x must be a number'],
+    [{ x: { points: [[1, 10], [1, 20]] } }, 'title: x must be a number'], // two at one time
+    [{ x: { points: [[0, 10], [1, 1e9]] } }, 'title: x must be a number'],
+    [{ x: { points: [[0, 10, 'constructor']] } }, 'title: x must be a number'],
+    [{ x: { points: [[0, 10]], more: 1 } }, 'title: x must be a number'],
+    [{ x: { points: Array.from({ length: 201 }, (_, i) => [i, 10]) } }, 'title: x must be a number'],
+    [{ text: { points: [[0, 10]] } }, 'title: text must be'],
+    [{ x: { points: [[0, 5000], [1, 6000]] } }, 'title: x, y, w and h put it outside the picture'],
+    [{ glow: 5 }, 'title: "glow" is no value this KapeCut knows'],
+    [{ turn: 5 }, 'title: the Scene gives it no turn'],
     [{ from: 1.5, to: 1 }, 'title: from and to'],
     [{ from: 2.5 }, 'title: from and to'], // after its end
     [{ x: 5000 }, 'title: x, y, w and h put it outside the picture'],
@@ -140,6 +148,48 @@ describe('edits nobody can trust', () => {
     expect([...live.gone]).toEqual(['old', '__proto__'])
     expect(at(1).title).toMatchObject({ y: 200, text: '<img onerror=boom()>${x}' }) // words, drawn as they are
     expect(({} as Drawn).x).toBeUndefined()
+  })
+})
+
+describe('points over time (#106)', () => {
+  const moving = (x: unknown, more: object = {}) => open([{ ...TITLE, turn: 0, opacity: 1 }], { edits: { title: { x: { points: x }, ...more } } })
+
+  it('gives the value between two points, counted from the Part\'s own start, and holds the first and the last', () => {
+    const { at, live } = moving([[0.5, 100], [1, 300]]) // Scene time 1 and 1.5
+    expect([0.6, 1, 1.25, 1.5, 1.9].map((t) => at(t).title.x)).toEqual([100, 100, 200, 300, 300])
+    live.set({ title: { from: 1, x: { points: [[0.5, 100], [1, 300]] } } })
+    expect([at(1.5).title.x, at(1.75).title.x]).toEqual([100, 200]) // they moved with it
+    expect(at(1).title.y).toBe(200)
+  })
+
+  it('gets to a point by that point\'s easing, and is exactly there at its time', () => {
+    const { at, live } = moving([[0, 0], [1, 100, 'smooth']])
+    expect([at(0.75).title.x, at(1).title.x]).toEqual([15.625, 50]) // 3p2 - 2p3
+    for (const ease of ['even', 'smooth', 'spring', 'pop', 'settle', 'calm']) {
+      live.set({ title: { x: { points: [[0, 0], [1, 100, ease]] } } })
+      expect(at(1.4999999).title.x).toBeCloseTo(100, 3) // no jump at the end
+      expect([at(0.5).title.x, at(1.5).title.x]).toEqual([0, 100])
+    }
+  })
+
+  it('turns and fades, and never goes past what a value may be', () => {
+    const { at } = moving([[0, 100]], { turn: { points: [[0, 0], [1, 90]] }, opacity: { points: [[0, 0], [1, 1, 'pop']] } })
+    expect(at(1).title.turn).toBe(45)
+    for (let t = 0.5; t < 2; t += 0.02) expect(at(t).title.opacity).toBeLessThanOrEqual(1)
+  })
+
+  it('may fly in from outside the picture; window.PARTS has the whole stretch it goes over', () => {
+    const { live, parts } = moving([[0, -900], [1, 100]])
+    expect(live.problems).toHaveLength(0)
+    expect(parts()[0].box).toEqual({ x: -900, y: 200, w: 1800, h: 120 })
+    expect(live.at('title', 1)).toMatchObject({ x: -400, y: 200, w: 800 })
+  })
+
+  it('a turn or an opacity that is no plain number was the Scene\'s own affair before, and stays so', () => {
+    const { at, live } = open([{ ...TITLE, turn: 'left', opacity: 7 }])
+    expect(at(1).title).toMatchObject({ turn: 'left', opacity: 7 })
+    expect(Object.keys(live.own.title)).not.toContain('turn')
+    expect(Object.keys(live.own.title)).not.toContain('opacity')
   })
 })
 

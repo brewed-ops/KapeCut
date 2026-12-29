@@ -36,10 +36,14 @@ function likeness(a: unknown, b: unknown) {
 /** What changed from `from` to `to`; undefined when nothing did. */
 export const changesBetween = (from: unknown, to: unknown): Changes | undefined => between(from, to, false)
 
+/** A value of a Part with points over time (ADR 0015): one value, as half of someone else's points between ours would be a path nobody made. */
+const isPoints = (v: unknown) => isObject(v) && Array.isArray(v.points) && Object.keys(v).length === 1
+
 // inEntry: a value that comes or goes inside an entry (a join, a list of points) is one value. Elsewhere an object or
 // list that was not there counts as an empty one, so what someone else put in it since is kept.
 function between(from: unknown, to: unknown, inEntry: boolean): Changes | undefined {
   if (same(from, to)) return
+  if (isPoints(from) || isPoints(to)) return { from, to }
   const without = from === undefined ? { without: 'from' as const } : to === undefined ? { without: 'to' as const } : {}
   const both = (is: (v: unknown) => boolean) => (is(from) && is(to)) || (!inEntry && ((from === undefined && is(to)) || (to === undefined && is(from))))
   if (both(Array.isArray)) return { list: entriesBetween((from ?? []) as unknown[], (to ?? []) as unknown[]), ...without }

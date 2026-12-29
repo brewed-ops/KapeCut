@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { ownValues, partValues, type SceneWindow } from '../viewer/scene'
+import { merge } from '../viewer/edits'
+import { ownValues, type SceneWindow } from '../viewer/scene'
 import { past, reachOf } from './spill'
 
 const picture = (w: number, h: number, ink: [number, number][] = []) => {
@@ -38,6 +39,6 @@ describe('the values of a Part as they show', () => {
   } as unknown as SceneWindow
   it('are its own, the good edits over them, and only those it gives', () => {
     const own = ownValues(win).title
-    expect(partValues(win, 'title', own, { text: 'Yo', size: -1, color: '#fff', x: -9, from: 0.5 })).toEqual({ from: 0.5, to: 2, x: -9, y: 2, w: 30, h: 4, text: 'Yo', size: 5 })
+    expect(merge(own, { text: 'Yo', size: -1, color: '#fff', x: -9, from: 0.5 }, { total: 2, size: { w: 100, h: 100 } })).toEqual({ from: 0.5, to: 2, x: -9, y: 2, w: 30, h: 4, text: 'Yo', size: 5 })
   })
 })

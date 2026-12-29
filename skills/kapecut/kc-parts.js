@@ -10,6 +10,8 @@
 // Each Part the drawing gets has the values above as they are now, and: on (is t inside from and to), enter(s) (0 to 1, its
 // way in over s seconds by its ease) and leave(s) (1 to 0, over the last s seconds before to). window.PARTS is made here.
 //
+// The user may give a place, a size, a turn or an opacity points over time; the drawing gets the number it is at t.
+//
 // One file for all who need the rules: a Scene loads it as a classic script, KapeCut and check-scenes.mjs import it. So it
 // has no import or export and touches the page only inside kcParts.
 globalThis.kcParts ??= (() => {
@@ -20,27 +22,37 @@ globalThis.kcParts ??= (() => {
     settle: (p) => 1 - Math.exp(-6.5 * p) * (1 + 3 * p),
     calm: (p) => 1 - (1 - p) ** 3,
   }
+  /** How a value gets to one of its points from the one before. */
+  const POINT_EASES = { even: (p) => p, smooth: (p) => p * p * (3 - 2 * p), ...EASES }
+  /** The values that may have points over time, and the least and the most each can be. turn: degrees clockwise. */
+  const POINTED = { x: [-20000, 20000], y: [-20000, 20000], w: [1, 20000], h: [1, 20000], size: [1, 20000], turn: [-3600, 3600], opacity: [0, 1] }
+  const MAX_POINTS = 200 // of one value
   const MAX_FILE = 2 ** 20 // characters of edits.json
   const MAX_TEXT = 500
   const MAX_LISTED = 200 // problems and lost edits
   const BOX = ['x', 'y', 'w', 'h']
 
+  const isObject = (v) => typeof v === 'object' && v !== null && !Array.isArray(v)
   const number = (min, max) => [(v) => typeof v === 'number' && v >= min && v <= max, `a number from ${min} to ${max}`]
+  /** Such a number, or { points: [[t, number, ease], ...] }: t in seconds from the Part's own from, in order; ease may be left out. */
+  const pointed = ([min, max]) => {
+    const [test, needs] = number(min, max)
+    const [isTime] = number(-3600, 3600)
+    const isEase = (e) => e === undefined || (typeof e === 'string' && Object.hasOwn(POINT_EASES, e))
+    const isPoint = (p, before) => Array.isArray(p) && (p.length === 2 || p.length === 3) && isTime(p[0]) && !(before && p[0] <= before[0]) && test(p[1]) && isEase(p[2])
+    const isPoints = (v) => isObject(v) && Object.keys(v).length === 1 && Array.isArray(v.points) && v.points.length > 0 && v.points.length <= MAX_POINTS && v.points.every((p, i) => isPoint(p, v.points[i - 1]))
+    return [(v) => test(v) || isPoints(v), `${needs}, or 1 to ${MAX_POINTS} points in order of time`]
+  }
   /** What a Part's value may be, by name: the test, and what to say when it fails. An edit of any other name is skipped. */
   const VALUES = new Map([
     ['from', number(0, 3600)],
     ['to', number(0, 3600)],
-    ['x', number(-20000, 20000)],
-    ['y', number(-20000, 20000)],
-    ['w', number(1, 20000)],
-    ['h', number(1, 20000)],
-    ['size', number(1, 20000)],
+    ...Object.entries(POINTED).map(([name, range]) => [name, pointed(range)]),
     // No control characters but a new line, and none that turn the reading direction.
     ['text', [(v) => typeof v === 'string' && v.length <= MAX_TEXT && !/[\u0000-\u0009\u000b-\u001f\u007f-\u009f\u202a-\u202e\u2066-\u2069]/.test(v), `plain text, at most ${MAX_TEXT} characters`]],
     ['color', [(v) => typeof v === 'string' && /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.test(v), 'a hex colour, like #f0a726']],
     ['ease', [(v) => typeof v === 'string' && Object.hasOwn(EASES, v), `one of ${Object.keys(EASES).join(', ')}`]],
   ])
-  const isObject = (v) => typeof v === 'object' && v !== null && !Array.isArray(v)
   /** A name out of the file, fit for one line of a message. */
   const named = (key) => key.slice(0, 60).replace(/[\u0000-\u001f\u007f-\u009f\u202a-\u202e\u2066-\u2069]/g, ' ')
 
@@ -109,8 +121,57 @@ globalThis.kcParts ??= (() => {
     }
   }
 
+  /** A Part's values s seconds after its from, each one with points as the number it is then. */
+  const valuesAt = (values, s) => {
+    const now = { ...values }
+    for (const [name, [min, max]] of Object.entries(POINTED)) {
+      if (!isObject(values[name]) || !Array.isArray(values[name].points)) continue
+      const { points } = values[name]
+      const next = points.findIndex((p) => p[0] > s)
+      const [a, b] = next < 0 ? [points.at(-1)] : next === 0 ? [points[0]] : [points[next - 1], points[next]]
+      const ease = POINT_EASES[b?.[2]] ?? POINT_EASES.even
+      // Over ease(1), as some curves end a hair beside 1 and the value would jump there.
+      now[name] = b ? Math.min(max, Math.max(min, a[1] + ((b[1] - a[1]) * ease((s - a[0]) / (b[0] - a[0]))) / ease(1))) : a[1]
+    }
+    return now
+  }
+  /** The least and the most a value is over time. */
+  const span = (v) => (isObject(v) && Array.isArray(v.points) ? [Math.min(...v.points.map((p) => p[1])), Math.max(...v.points.map((p) => p[1]))] : [v, v])
+  /** The box around all the places a Part goes to. */
+  const around = ({ x, y, w, h }) => {
+    if (![x, y, w, h].some(isObject)) return { x, y, w, h }
+    const [[left, right], [top, bottom], [, wide], [, high]] = [x, y, w, h].map(span)
+    return { x: left, y: top, w: right + wide - left, h: bottom + high - top }
+  }
+
+  /** Whether a Scene gives a Part this value. One that had a turn or an opacity of its own kind before these had a meaning keeps it to itself. */
+  const gives = (own, name) => own[name] !== undefined && (!['turn', 'opacity'].includes(name) || VALUES.get(name)[0](own[name]))
+  /** A Part's values with its edit over them. note: hears what was skipped and why. size: of the film, when it is known. */
+  const merge = (own, edit, { total, size }, note = () => {}) => {
+    if (!isObject(edit)) return note('must be an object'), own
+    const good = {}
+    for (const [name, value] of Object.entries(edit)) {
+      const [test, needs] = VALUES.get(name) ?? []
+      if (!test) note(`"${named(name)}" is no value this KapeCut knows`)
+      else if (!gives(own, name)) note(`the Scene gives it no ${name}, so there is none to change`)
+      else if (!test(value)) note(`${name} must be ${needs}`)
+      else good[name] = value
+    }
+    const now = { ...own, ...good }
+    const undo = (names, why) => {
+      if (!names.some((n) => n in good)) return
+      note(why)
+      for (const n of names) now[n] = own[n]
+    }
+    if (!(now.from < now.to && now.from < total)) undo(['from', 'to'], `from and to must be in order and inside the Scene, which is ${total} s long`)
+    const all = around(now) // one that moves may start or end outside the picture
+    if (size && !(all.x < size.w && all.y < size.h && all.x + all.w > 0 && all.y + all.h > 0)) undo(BOX, 'x, y, w and h put it outside the picture')
+    return now
+  }
+
   /** What the drawing gets of a Part at t. */
-  const partAt = (v, t, total) => {
+  const partAt = (given, t, total) => {
+    const v = valuesAt(given, t - given.from)
     const on = t >= v.from && (t < v.to || v.to >= total)
     const way = (left, s) => Math.min(1, Math.max(0, left / Math.min(s, v.to - v.from)))
     const enter = (s = 0.5) => {
@@ -133,35 +194,18 @@ globalThis.kcParts ??= (() => {
     let values // the Scene's Parts with the edits over them, in the list's order
     let parts // window.PARTS
 
-    /** One Part's values with its edit over them. note: hears what was skipped and why. */
-    const merge = (own, edit, note) => {
-      if (!isObject(edit)) return note('must be an object'), own
-      const good = {}
-      for (const [name, value] of Object.entries(edit)) {
-        const [test, needs] = VALUES.get(name) ?? []
-        if (!test) note(`"${named(name)}" is no value this KapeCut knows`)
-        else if (own[name] === undefined) note(`the Scene gives it no ${name}, so there is none to change`)
-        else if (!test(value)) note(`${name} must be ${needs}`)
-        else good[name] = value
-      }
-      const now = { ...own, ...good }
-      const undo = (names, why) => {
-        if (!names.some((n) => n in good)) return
-        note(why)
-        for (const n of names) now[n] = own[n]
-      }
-      if (!(now.from < now.to && now.from < total)) undo(['from', 'to'], `from and to must be in order and inside the Scene, which is ${total} s long`)
-      if (size && !(now.x < size.w && now.y < size.h && now.x + now.w > 0 && now.y + now.h > 0)) undo(BOX, 'x, y, w and h put it outside the picture')
-      return now
-    }
-
     const live = {
       /** Each Part's own values, by id: what can be changed, and what it goes back to. */
-      own: Object.fromEntries([...byId].map(([id, part]) => [id, Object.fromEntries([...VALUES.keys()].filter((n) => part[n] !== undefined).map((n) => [n, part[n]]))])),
+      own: Object.fromEntries([...byId].map(([id, part]) => [id, Object.fromEntries([...VALUES.keys()].filter((n) => gives(part, n)).map((n) => [n, part[n]]))])),
       /** What was skipped of the edits, a line each. */
       problems: [],
       /** The ids of edits whose Part this Scene has not. */
       gone: [],
+      /** A Part's values at Scene time t, as the drawing gets them; undefined for an id this Scene has not. */
+      at(id, t) {
+        const v = values[scene.indexOf(byId.get(id))]
+        return v && valuesAt(v, t - v.from)
+      },
       /** Takes this Scene's edits, all of them, in place of the last ones. The next renderAt and window.PARTS have them. */
       set(edits) {
         const all = new Map(isObject(edits) ? Object.entries(edits) : [])
@@ -169,11 +213,11 @@ globalThis.kcParts ??= (() => {
         live.gone = [...all.keys()].filter((id) => !byId.has(id)).slice(0, MAX_LISTED)
         values = scene.map((own) => {
           if (byId.get(own.id) !== own || !all.has(own.id)) return own
-          return merge(own, all.get(own.id), (why) => live.problems.length < MAX_LISTED && live.problems.push(`${own.id}: ${why}`))
+          return merge(own, all.get(own.id), { total, size }, (why) => live.problems.length < MAX_LISTED && live.problems.push(`${own.id}: ${why}`))
         })
         parts = Object.freeze(
           values.map(({ id, lane, label, text, from, to, x, y, w, h, ease, color }) => {
-            const box = [x, y, w, h].some((n) => n !== undefined) ? { x, y, w, h } : undefined
+            const box = [x, y, w, h].some((n) => n !== undefined) ? around({ x, y, w, h }) : undefined
             return Object.freeze({ id, lane, label: label ?? (text || id), from, to, box, ease, color })
           }),
         )
@@ -194,5 +238,5 @@ globalThis.kcParts ??= (() => {
       return draw(t, now)
     }
   }
-  return Object.assign(kcParts, { EASES, VALUES, readEdits })
+  return Object.assign(kcParts, { EASES, POINT_EASES, POINTED, VALUES, readEdits, merge, valuesAt })
 })()

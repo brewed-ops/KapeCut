@@ -59,6 +59,7 @@ const LIST = [
       { id: 'nudge-on', label: 'Nudge a Frame later', keys: ['.'], repeat: true, edits: true },
       { id: 'nudge-back-10', label: 'Nudge 10 Frames earlier', keys: ['Shift+Comma'], repeat: true, edits: true },
       { id: 'nudge-on-10', label: 'Nudge 10 Frames later', keys: ['Shift+Period'], repeat: true, edits: true },
+      { id: 'part-point', label: 'Add or remove a point of the Part here', keys: ['Shift+K'], edits: true },
       { id: 'part-back', label: "Put Part back to the Scene's values", edits: true },
       '-',
       { id: 'split', label: 'Split at the playhead', keys: ['Mod+B'], edits: true },
