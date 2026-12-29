@@ -35,6 +35,16 @@ ones to ffmpeg (`src/main/mix.ts`), and the final check reads the same rules. Th
 so a piece without `to` and its fade end at the same moment in both. A new thing that changes loudness goes into `gainPoints` there, nowhere
 else. A sound cut past the end of its file plays nothing: its Lane says so, and it stops no Export.
 
+**Its volume over time, mute and lock (#100).** `points`, a list of `{ time, volume }`, `muted` and `locked`, each left out until used. `time` is
+seconds into the file, as `from` and `to` are, so a trim, a slip or a split leaves the points alone and each stays with what was heard
+when it was set. Both halves of a split keep all of them: each half sounds as before, and an end pulled back out finds its line again. While there are points
+they are the volume and `volume` is not used; the last one to go leaves its own there. `gainPoints` makes one list of points, volume and fades together, and a
+muted sound's is silence. A fade over a slope is a curve, drawn there as eight straight pieces. ffmpeg refuses an expression nested 100 deep, so
+`gainText` looks for its piece by halves.
+Lock is a rule for the app's own edits: every edit of the sounds goes through `make` in `select-ui.ts`, which refuses a list in which a
+locked entry changed or is gone (`keepsLocked`). Undo is not held by it, and mute and lock themselves are free. Solo is only in the page
+(`select.solo()`, `audio.setSolo`), so no Export can hold it.
+
 **The values of Parts are not in it.** What the user changes inside a Scene goes to `edits.json`, a file only the app writes (ADR 0015).
 
 **Every edit can be undone (#91).** Main keeps one list of steps for the open Project (`src/main/undo-list.ts`), beside

@@ -68,9 +68,9 @@ Then, with no `project.json` in the folder, go on with the steps below, or with 
 - `scenes`: at least one file name, in play order. An entry may also be an object that says which part of the Scene plays, see [Strips](#strips). Paths stay inside the Project folder, forward slashes only (`scenes/intro.html` is fine, `../x.html` is refused).
 - `name`: optional, shown in KapeCut's title bar and used as the export file name.
 - `platforms`: where it will be posted, from step 1: any of `tiktok`, `instagram-reels`, `facebook-reels`, `youtube-shorts`; `[]` when the user wants none. The user can change it in KapeCut, so read it again before you edit Scenes. When it is missing from a 9:16 Project, ask.
-- `audio`: optional, a list of Audio files the user supplied, `[{ "file": "music.mp3", "start": 0, "volume": 0.8 }]`. `file` follows the same path rule as `scenes`; `start` is seconds of Project time (0 or more); `volume` is 0 to 1 and defaults to 1. Each gets a lane on KapeCut's Timeline, plays with the Scenes and is mixed into the Export's one AAC track at its start and volume (cut where the video ends). An entry may also play a piece of the file and fade, see [Sounds](#sounds). A listed file that is missing stops the Export, so list only files that are in the folder.
+- `audio`: optional, a list of Audio files the user supplied, `[{ "file": "music.mp3", "start": 0, "volume": 0.8 }]`. `file` follows the same path rule as `scenes`; `start` is seconds of Project time (0 or more); `volume` is 0 to 1 and defaults to 1. Each gets a lane on KapeCut's Timeline, plays with the Scenes and is mixed into the Export's one AAC track at its start and volume (cut where the video ends). An entry may also play a piece of the file, fade, have volume points, be muted or be locked, see [Sounds](#sounds). A listed file that is missing stops the Export, so list only files that are in the folder.
 - `markers`: optional, moments the user marked on KapeCut's Timeline, `[{ "id": "m1", "time": 4.5, "name": "the drop" }]`. `time` is seconds of Project time (0 or more), counted from the start of the first Scene, so a marker does not move with a Scene by itself; `name` may be missing. They are for you and the user to talk about a moment ("start the headline at the drop"): work out which Scene plays there and the Scene time in it. They are never drawn and never exported. They are the user's: keep the list as it is, `id` included, unless the user asks you to add, name, move or remove one. One you add needs no `id`.
-- `soundFollows`: optional, the user's switch "Sound follows" in KapeCut. `true`: when they trim, add or remove a Scene, KapeCut moves the sounds and markers after it along. It changes nothing by itself, so your own edits move no sound. Keep it as it is.
+- `soundFollows`: optional, the user's switch "Sound follows" in KapeCut. `true`: when they trim, add or remove a Scene, KapeCut moves the sounds and markers after it along, except locked sounds. It changes nothing by itself, so your own edits move no sound. Keep it as it is.
 
 KapeCut names the key it refuses when the file is invalid, and shows it in place of the video.
 
@@ -101,22 +101,26 @@ In the film a Scene lasts what its Strips say, not `TOTAL`: `(to - from) / speed
 
 ## Sounds
 
-Each entry of `audio` is one sound on the Timeline. It plays its whole file, or the piece of it that the user cut out by hand, and may fade:
+Each entry of `audio` is one sound on the Timeline. It plays its whole file, or the piece of it that the user cut out by hand, and may fade, change its volume over time, be muted or be locked:
 
 ```json
 "audio": [
   { "file": "music.mp3", "start": 0, "volume": 0.6, "from": 12.5, "to": 30, "fadeIn": 0.5, "fadeOut": 2 },
-  { "file": "voice.wav", "start": 1.2 }
+  { "file": "voice.wav", "start": 1.2, "locked": true },
+  { "file": "rain.wav", "start": 0, "muted": true, "points": [{ "time": 1, "volume": 0.8 }, { "time": 1.5, "volume": 0.2 }] }
 ]
 ```
 
 - `from`, `to`: seconds into the sound file, where it starts and stops playing. Left out: the file's own start and end. `start` stays the Project time at which it is first heard, so with `from: 12.5` second 12.5 of the file is heard at `start`.
 - `fadeIn`, `fadeOut`: seconds. The fade in runs from the start of the piece, the fade out up to its end, in a straight line. Two that do not both fit get shorter alike.
-- Two entries of one file are one sound the user split: they keep their order and belong together.
+- `points`: how loud the sound is over time, `time` in seconds into the sound file (not the film, not the piece) in rising order, `volume` 0 to 1. A straight line between two, level before the first and after the last. The fades go over it. **While there are points, `volume` is not used**: to make such a sound quieter, scale every point.
+- `muted: true`: not heard, and not in the Export either. Its file must still be there. Never unmute it, and never read it as a sound that is not needed: leave the entry in the list.
+- `locked: true`: the user does not want this sound touched. Change nothing in the entry, do not remove it, and keep its file as it is. When the user asks for a change to it, say it is locked and ask whether to unlock it. Never lock a sound yourself unless asked.
+- Two entries of one file the user split: they keep their order and belong together.
 
-**Keep them.** Like the [Strips](#strips), these are the user's work by hand. Read `project.json` again right before you change it and carry every entry over whole, with all its fields, in its place. Change `from`, `to` or a fade only when the user asks for it ("start the music later in the song", "fade it out"): then changing that field is the right answer, never cutting the sound file itself. Leave the fields out of a sound you add, unless asked. To trim the start of a sound and keep the rest where it is, raise `start` and `from` by the same amount.
+**Keep them.** Like the [Strips](#strips), these are the user's work by hand. Read `project.json` again right before you change it and carry every entry over whole, with all its fields, in its place. Change `from`, `to`, a fade, a point or `volume` only when the user asks for it ("start the music later in the song", "fade it out", "music down while they speak"): then changing that field is the right answer, never cutting the sound file itself. Leave the fields out of a sound you add, unless asked. To trim the start of a sound and keep the rest where it is, raise `start` and `from` by the same amount; the points stay as they are. In KapeCut the user can also listen to one sound alone (solo): that is never in the file and does not change the Export.
 
-**When you replace a sound file**, its `from` and `to` still point at the old times: set them to the same moments in the new file, or tell the user. A file shorter than its cut plays less, or nothing; the final check warns about it.
+**When you replace a sound file**, its `from`, `to` and `points` still have the old times: set them to the same moments in the new file, or tell the user. A file shorter than its cut plays less, or nothing; the final check warns about it.
 
 ## Safe zone
 
