@@ -127,6 +127,9 @@ function holdsOf(clips: { name: string; born: number; done: number }[]): Hold[] 
   return calm
 }
 
+/** The Parts that fly in as pieces of the picture. */
+export const hasPiece = (p: FilmPart) => !!p.box && (p.lane === 'layout' || p.lane === 'type')
+
 /** Everything about a replay that does not change while it runs. */
 export function planReplay(film: Film, still = false): Plan {
   const { duration: T, scenes, parts, sounds } = film
@@ -152,7 +155,7 @@ export function planReplay(film: Film, still = false): Plan {
   const stage = scenes.map((s, i) => {
     const [from, to] = [at(s.start), at(s.end)]
     const long = to - from
-    const own = parts.map((p, part) => ({ p, part })).filter(({ p }) => p.scene === i && p.box && (p.lane === 'layout' || p.lane === 'type'))
+    const own = parts.map((p, part) => ({ p, part })).filter(({ p }) => p.scene === i && hasPiece(p))
     // However short the Scene, all of it is in place and shown whole before it ends
     const [fly, gap, whole, spare] = [min(0.3, 0.45 * long), min(0.075, (0.35 * long) / (own.length || 1)), min(0.12, 0.15 * long), min(0.04, 0.05 * long)]
     const pieces = own.map(({ p, part }, n) => {
@@ -300,14 +303,14 @@ export function replayAt(plan: Plan, s: number): Show {
   const back = s - BACK_AT
   // On the way back the Stage holds the last Frame, then waits on the first: no film in fast reverse
   const time = step === 'press' ? 0 : step === 'build' ? timeAt(s, T) : step === 'back' ? T * (1 - out(back / BACK)) : min(T, s - PLAY_AT)
-  const stage = step !== 'back' ? time : back < BACK / 2 && !still ? T : 0
+  const stage = step !== 'back' ? time : back < BACK / 2 ? T : 0
   const scene = film.scenes.reduce((last, x, i) => (x.start <= stage + 1e-9 && x.end > x.start ? i : last), 0) // one that is off has no time
   const on = scenes[scene]
   const pieces = step === 'build' ? on.pieces.map((p) => pieceAt(plan, p, s)) : []
   const built = step === 'back' || step === 'play'
   return {
     step, time, stage, scene, pieces,
-    cover: step === 'press' ? 1 : still ? (step === 'build' ? 1 : step === 'back' ? 1 - clamp(back / 0.3) : 0) : 1 - clamp((s - PRESS) / 0.22),
+    cover: step === 'press' ? 1 : 1 - clamp((s - PRESS) / 0.22),
     line: step === 'play' ? 1 : step === 'back' ? out((back - 0.3) / 0.3) : 0,
     clips: clips.map((_, i) => clipAt(plan, i, s, built ? T : time)),
     scenesIn: clips.filter((c) => c.lane === 'scenes' && c.born <= s).length,
