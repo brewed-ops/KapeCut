@@ -1,0 +1,113 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="UTF-8" />
+    <title>Ten rules, then one</title>
+    <style>html, body { margin: 0; } canvas { display: block; }</style>
+  </head>
+  <body>
+    <canvas id="c" width="1080" height="1920"></canvas>
+    <script src="../kc-parts.js"></script>
+    <script src="../kape.js"></script>
+    <script src="../motion.js"></script>
+    <script>
+      const { W, H, S } = motion.page()
+      const { mix, spring, ring, smooth, out, into, clamp, hash, C } = motion
+      motion.speaker(null) // your own video instead of KAPE: motion.speaker(kcVideo('../speaker.mp4')), see style.md
+      const [FIRST, STEP] = [S * 0.425, S * 0.107] // where the first rule lies on the board, and how far each one is from the next
+      const rule = (n, text, slot, from, to) => ({ id: `rule-${n}`, lane: 'type', text, num: String(n).padStart(2, '0'), from, to, x: S * 0.0625, y: FIRST + STEP * slot, w: S * 0.875, h: S * 0.096, size: S * 0.05, color: C.ink })
+      const SAY = [[0.12, 0.45, 'Heat it.'], [0.72, 1.05, 'Bloom it.'], [1.22, 1.5, 'Pour it.'], [1.6, 1.86, 'Never stir.'], [1.92, 2.12, 'Unless'], [2.14, 2.36, 'you do.'], [4.1, 4.42, 'No.', 1], [4.78, 5.0, 'No.', 1], [5.2, 5.6, 'No no no.', 1], [5.95, 6.25, 'Nope.', 1], [6.72, 6.95, 'This'], [6.97, 7.4, 'one.', 1]]
+      const IN = [0.35, 0.95, 1.42, 1.8, 2.1, 2.34, 2.54] // rules 4 to 10 land
+      const CUTS = { 10: 4.4, 9: 4.8, 8: 5.05, 7: 5.23, 6: 5.38, 5: 5.52, 4: 5.66, 2: 5.96, 1: 6.12 } // the red pen goes through them
+
+      window.TOTAL = 7.9
+      window.EVENTS = [...IN.map((t, i) => ({ name: `rule ${i + 4} lands`, t })), ...Object.entries(CUTS).map(([n, t]) => ({ name: `rule ${n} struck out`, t })), { name: 'ring around the last one', t: 6.98 }]
+      window.renderAt = kcParts(
+        [
+          { id: 'title', lane: 'type', text: 'How To Make', from: -1, x: S * 0.07, y: S * 0.17, w: S * 0.86, h: S * 0.098, size: S * 0.086, color: C.ink },
+          { id: 'title-2', lane: 'type', text: '*Great* Coffee', from: -1, x: S * 0.07, y: S * 0.255, w: S * 0.86, h: S * 0.13, size: S * 0.112, color: C.ink },
+          rule(1, 'Buy a better grinder', 0, -1),
+          rule(2, 'Weigh every bean', 1, -1),
+          rule(3, 'Use *fresh* beans', 2, -1),
+          rule(4, 'Heat water to 94\u00b0', 3, IN[0] - 0.18),
+          rule(5, 'Bloom for 30 seconds', 4, IN[1] - 0.18),
+          rule(6, 'Pour in slow circles', 5, IN[2] - 0.18),
+          rule(7, 'Never stir', 6, IN[3] - 0.18),
+          rule(8, 'Unless you stir', 7, IN[4] - 0.18),
+          rule(9, 'Buy a better kettle', 8, IN[5] - 0.18),
+          rule(10, 'Start over', 9, IN[6] - 0.18),
+          { id: 'mark', lane: 'light', label: 'the red pen', from: 4.3, x: S * 0.05, y: S * 0.41, w: S * 0.72, h: S * 0.022, color: C.red },
+          { id: 'caption', lane: 'type', text: 'the word that is said', from: 0, x: W / 2 - S * 0.4, y: S * 0.9, w: S * 0.8, h: S * 0.06, size: S * 0.056, color: C.ink },
+          { id: 'speaker', lane: 'layout', label: 'the speaker', from: 0, x: S * 0.0625, y: S * 0.86, w: S * 0.875, h: S * 0.8, color: C.lamp, startAt: 6.4 },
+        ],
+        motion.film((g, u, p) => {
+          const rules = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((n) => p[`rule-${n}`])
+          const land = (n) => (n < 4 ? -9 : rules[n - 1].from + 0.18)
+          const gone = (n, v = u) => (CUTS[n] === undefined ? 0 : spring(v - CUTS[n] - 0.17, 260, 17))
+          const come = (n, v = u) => (n < 4 ? 1 : spring(v - land(n), 420, 19))
+          // how far the board reaches down: what has landed, less what was struck out
+          const reach = (v) => S * 0.43 + STEP * rules.reduce((sum, _, i) => sum + come(i + 1, v) - gone(i + 1, v), 0)
+          const at = motion.split(reach(u))
+          const word = motion.split(Math.max(reach(u), reach(u + 0.17))).caption // the word gets out of the way before the rule is there
+          const RING = 6.98
+          const cam = motion.shake(u, [...IN.map((t, i) => [t, 0.006 + i * 0.0014]), ...Object.values(CUTS).map((t) => [t + 0.1, 0.004, 0])])
+          const dive = into((u - 7.32) / 0.58, 2.6)
+          cam.zoom *= 1 + 4.4 * dive
+          const up = STEP * (gone(1) + gone(2))
+          motion.camera(g, cam, () => {
+            motion.board(g, H)
+            const hits = [...IN.map((t) => [t, 0.6]), ...Object.values(CUTS).map((t) => [t + 0.05, -0.3])]
+            motion.title(g, u, p.title, { hits })
+            motion.title(g, u, p['title-2'], { hits })
+            motion.pen(g, [[S * 0.21, S * 0.384], [S * 0.31, S * 0.38], [S * 0.46, S * 0.392]], 1, S * 0.015, p.mark.color, 2)
+            const shift = (n) => (n === 3 ? -up : n === 2 ? 0 : 0)
+            const draw = (n) => {
+              const r = rules[n - 1]
+              if (u < r.from) return
+              const k = n < 4 ? 1 : into((u - r.from) / 0.18, 1.6)
+              const cut = CUTS[n]
+              const s = cut === undefined ? 0 : u - cut - 0.13
+              const way = n % 2 ? 1 : -1
+              // struck out, it hangs on one end for a moment, then drops past the speaker
+              const swing = s > 0 ? way * (9 * spring(s, 160, 7) + 150 * Math.max(0, s - 0.1) ** 1.6 * (0.5 + hash(n))) : 0
+              const fall = s > 0.08 ? S * 4.6 * (s - 0.08) ** 2 - S * 0.25 * (s - 0.08) : 0
+              if (fall > H) return
+              const rock = n === 3 || s <= 0 ? 0.35 * ring(u - Math.max(...IN.filter((t) => t <= u), -9), 30, 8) * (n % 2 ? 1 : -1) : 0
+              const pose = { x: (1 - k) * W * 1.05 - (n > 3 ? S * 0.012 * ring(u - land(n), 34, 12) : 0) + (s > 0.08 ? way * S * 0.5 * (s - 0.08) : 0), y: fall + shift(n), r: swing + rock }
+              const lit = cut === undefined ? 0 : clamp((u - cut) / 0.1)
+              motion.rule(g, r, pose, { dim: lit * 0.75, hot: lit * 0.8, gleam: n > 3 ? (u - land(n)) / 0.6 : -1 })
+              if (cut !== undefined && u > cut - 0.04) {
+                motion.put(g, r.x + r.w / 2 + pose.x, r.y + r.h / 2 + pose.y, pose.r, 1, 1, () => {
+                  const [a, b] = way > 0 ? [-0.46, 0.4] : [0.42, -0.44]
+                  motion.pen(g, [[r.w * a, r.h * 0.16 * way], [0, -r.h * 0.06], [r.w * b, -r.h * 0.2 * way]], out((u - cut + 0.04) / 0.17, 2), p.mark.h * 1.1, p.mark.color, n)
+                })
+              }
+            }
+            const loose = (n) => CUTS[n] !== undefined && u > CUTS[n] + 0.13
+            for (let n = 1; n <= 10; n++) if (!loose(n)) draw(n)
+            const silent = smooth((u - 2.6) / 0.2)
+            const free = smooth((u - 4.2) / 1.6)
+            motion.scene(g, u, p.speaker, {
+              ...at,
+              over: Math.max(at.over, 0),
+              room: { z: 1.6, x: 0.5, y: 0.4 },
+              act: {
+                pix: 4, say: SAY,
+                blink: [0.1, 3.05, 3.62, 6.6],
+                pose: [[-9, 'look-up'], [0.12, 'present'], [IN[0] + 0.05, 'whoa'], [0.72, 'point'], [IN[1] + 0.05, 'whoa'], [1.24, 'idle'], [IN[2] + 0.05, 'whoa'], [IN[6] + 0.1, 'idle'], [4.1, 'finger-wag'], [4.42, 'point-up'], [4.78, 'point'], [5.05, 'point-up'], [5.23, 'present'], [5.38, 'point'], [5.52, 'point-up'], [5.66, 'point'], [5.96, 'finger-wag'], [6.12, 'point'], [6.45, 'hips'], [6.72, 'point-up']],
+              },
+              light: { dark: 0.72 * at.tight * silent * (1 - free) + 0.35 * at.tight * (1 - silent), board: 1 - 0.7 * at.tight, red: 0.5 * smooth((u - 4.35) / 0.1) * (1 - smooth((u - 6.2) / 0.4)) },
+            })
+            motion.caption(g, u, { ...p.caption, y: word.y - p.caption.h / 2 }, SAY, word.k)
+            for (let n = 10; n >= 1; n--) if (loose(n)) draw(n)
+            const r = rules[2]
+            const [sx, sy, sw, sh] = motion.spot(r)
+            if (u > RING) motion.pen(g, motion.ringed(sx, sy - up, sw, sh, 1), out((u - RING) / 0.36, 2), p.mark.h * 0.62, p.mark.color, 4)
+          }, [mix(W / 2, S * 0.318, smooth((u - 7.05) / 0.4)), mix(H / 2, FIRST + S * 0.12, smooth((u - 7.05) / 0.4))])
+        }),
+      )
+      window.ready = motion.ready
+      motion.still()
+    </script>
+  </body>
+</html>

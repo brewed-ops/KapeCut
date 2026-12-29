@@ -1,0 +1,10 @@
+{
+  "version": 1,
+  "name": "One rule",
+  "line": "A black board fills up with rules and squeezes the speaker to a sliver, until a red pen strikes out all but one.",
+  "kinds": ["tips", "talking", "opinion", "social"],
+  "goodFor": "Cutting through too much advice, from one person",
+  "bring": "A video of you talking, up to ten short rules, and the one that matters",
+  "colors": ["#050506", "#1d1e21", "#ffffff", "#e3132c", "#ffb066", "#2fb9c6"],
+  "formats": ["9:16"]
+}
