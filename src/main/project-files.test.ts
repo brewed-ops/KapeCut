@@ -196,6 +196,26 @@ describe('deleteScene', () => {
     expect(ownLanded(join(dir, 'b.html'))).toBe(true) // its watcher event is the app's own, not Claude activity
   })
 
+  it('takes the sounds and markers after it along when sound follows the Scenes, and gives them back when the page would not go', async () => {
+    const film = (soundFollows?: boolean) => {
+      const dir = three()
+      const json = { ...PROJECT, scenes: ['a.html', 'b.html', 'c.html'], audio: [{ file: 'a.wav', start: 0 }, { file: 'b.wav', start: 2.5, mine: 1 }], markers: [{ time: 1.5 }, { time: 4, name: 'end' }], ...(soundFollows && { soundFollows }) }
+      writeFileSync(join(dir, 'project.json'), JSON.stringify(json))
+      return { dir, json }
+    }
+    const cut = { at: 1, by: -1 }
+    const on = film(true)
+    await deleteScene(on.dir, 1, 'b.html', trash, cut)
+    expect(read(on.dir)).toEqual({ ...on.json, scenes: ['a.html', 'c.html'], audio: [{ file: 'a.wav', start: 0 }, { file: 'b.wav', start: 1.5, mine: 1 }], markers: [{ time: 1 }, { time: 3, name: 'end' }] })
+    const off = film()
+    await deleteScene(off.dir, 1, 'b.html', trash, cut)
+    expect(read(off.dir)).toEqual({ ...off.json, scenes: ['a.html', 'c.html'] })
+    const stuck = film(true)
+    await expect(deleteScene(stuck.dir, 1, 'b.html', async () => Promise.reject(new Error('busy')), cut)).rejects.toThrow('busy')
+    expect(read(stuck.dir)).toEqual(stuck.json)
+    for (const bad of [{ at: 'x', by: 1 }, { at: 0, by: NaN }, 7]) await expect(deleteScene(stuck.dir, 1, 'b.html', trash, bad)).rejects.toThrow('not an edit')
+  })
+
   it('refuses the last Scene, a Scene the list no longer has at that place, and a broken project.json; nothing changes', async () => {
     const dir = project()
     writeFileSync(join(dir, 'a.html'), 'a')
@@ -427,6 +447,9 @@ describe('takeStep', () => {
     'Change platforms': (dir) => writePlatforms(dir, ['tiktok']),
     'Remove 2 things': (dir) => saveEdit(dir, { name: 'Remove 2 things', to: { scenes: read(dir).scenes.slice(1), audio: [] } }),
     'Duplicate Scene': (dir) => saveEdit(dir, { name: 'Duplicate Scene', to: { scenes: read(dir).scenes.flatMap((s: unknown) => [s, s]) } }),
+    'Split Scene': (dir) => saveEdit(dir, { name: 'Split Scene', to: { scenes: read(dir).scenes.flatMap((s: unknown, i: number) => (i === 1 ? [{ file: s, to: 0.5 }, { file: s, from: 0.5 }] : [s])) } }),
+    'Trim Scene': (dir) => saveEdit(dir, { name: 'Trim Scene', to: { scenes: [...read(dir).scenes.slice(0, -1), { file: read(dir).scenes.at(-1), from: 0.2 }], audio: [sound('a.wav', 3)] } }),
+    'Sound follows': (dir) => saveEdit(dir, { name: 'Sound follows', from: {}, to: { soundFollows: true } }),
     'Add marker': (dir) => saveEdit(dir, { name: 'Add marker', from: {}, to: { markers: [{ id: 'm1', time: 1 }] } }),
   }
 

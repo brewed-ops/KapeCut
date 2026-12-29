@@ -1,4 +1,5 @@
 import { $ } from '../dom'
+import { inTurn } from '../menus/turn'
 import type { PartEdits } from '../timeline/part-edits'
 import type { Select } from '../timeline/select-ui'
 import { editKey, type EditChanges, type PartEdit } from '../viewer/edits'
@@ -38,6 +39,7 @@ export function wireStageEdit(o: {
   snaps(e: { altKey: boolean }): boolean
   /** The safe zone's free area while it shows. */
   free(): readonly Rect[] | undefined
+  /** It plays, or a trim has it show another Frame: nothing is drawn over it. */
   playing(): boolean
   pause(): void
   /** A Note is being put in. */
@@ -303,8 +305,7 @@ export function wireStageEdit(o: {
   let press = '' // the key press going on: what it moves is one step
   layer.addEventListener('keydown', (e) => {
     if (e.target !== layer || e.altKey || e.ctrlKey || e.metaKey || o.busy() || drag) return
-    const held = picked()
-    if (!held.length) return
+    if (!picked().length) return
     const way = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key]
     if (!way && e.key !== 'Enter') return
     e.preventDefault() // the arrows step no Frame
@@ -313,9 +314,14 @@ export function wireStageEdit(o: {
     if (!way) return type()
     if (!e.repeat) press = crypto.randomUUID()
     const far = e.shiftKey ? 10 : 1
-    const by = shifted(held.map((p) => p.box), way[0] * far, way[1] * far, size)
-    const changes = changesOf(held, movedTo(by.dx, by.dy))
-    if (Object.keys(changes).length) hand.save(held.length > 1 ? `Move ${held.length} Parts` : 'Move Part', changes, press)
+    const hold = press
+    inTurn(() => {
+      const held = picked()
+      if (!held.length) return
+      const by = shifted(held.map((p) => p.box), way[0] * far, way[1] * far, size)
+      const changes = changesOf(held, movedTo(by.dx, by.dy))
+      if (Object.keys(changes).length) hand.save(held.length > 1 ? `Move ${held.length} Parts` : 'Move Part', changes, hold)
+    })
   })
 
   // Words typed in place: the picture has them as they come, the field stands beside them.
@@ -324,7 +330,11 @@ export function wireStageEdit(o: {
   const said = (text: string): EditChanges => ({ [editKey(typing!.file)]: { [typing!.id!]: { text } } })
   const words = wireWords(field, {
     show: (text) => typing && hand.show(said(text)),
-    keep: (text) => typing && hand.save('Change words', said(text)),
+    keep: (text) => {
+      if (!typing) return
+      const changes = said(text)
+      inTurn(() => hand.save('Change words', changes))
+    },
     drop: () => void hand.show(null),
     done: () => close(),
   })

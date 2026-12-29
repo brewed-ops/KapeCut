@@ -1,4 +1,5 @@
 import { icon } from '../icons'
+import { inTurn } from '../menus/turn'
 import { wireWords } from '../stage/words'
 import type { PartEdits } from '../timeline/part-edits'
 import { EASES, editKey, VALUES, type PartEdit } from '../viewer/edits'
@@ -53,7 +54,8 @@ export function partControls(o: {
   const keep = (name: string, values: Parameters<typeof change>[0], hold?: string) => {
     trying = false
     if (!hand.mayEdit()) return hand.show(null)
-    hand.save(name, change(values), hold)
+    const changes = change(values)
+    inTurn(() => hand.save(name, changes, hold))
   }
   const drop = () => ((trying = false), hand.show(null))
   const { hand } = o

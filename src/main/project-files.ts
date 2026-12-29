@@ -5,6 +5,7 @@ import { isDeepStrictEqual as same } from 'node:util'
 import { LAST_SCENE, parseProject, type SceneEntry } from '../renderer/viewer/project'
 import { withChanges } from '../renderer/viewer/edits'
 import { fileOf, plainEntry } from '../renderer/viewer/strips'
+import { followed, type Ripple } from '../renderer/timeline/strip-edits'
 import { applyChanges, changesBetween } from './changes'
 import { EDITS, readHandEdits, readHandChange, writeHandEdits } from './hand-edits'
 import { staysUnder } from './file-under'
@@ -94,7 +95,7 @@ export const undoNames = (dir: string): UndoNames => listOf(dir)?.names() ?? {}
 export const addFixed = (dir: string, name: string, why: string) => listOf(dir)?.addFixed(name, why)
 
 /** What the page may change in project.json through saveEdit. A new kind of edit adds its key here. */
-const EDITABLE = ['audio', 'platforms', 'markers', 'scenes'] as const
+const EDITABLE = ['audio', 'platforms', 'markers', 'scenes', 'soundFollows'] as const
 type Editable = (typeof EDITABLE)[number]
 
 /**
@@ -243,14 +244,18 @@ const IN_TRASH = 'Its page is in the trash. To get it back, take it out of the t
  * must still be `file` at `index` (the page's list may be older). Refuses the last Scene of a Project. A page another
  * entry still names (also as ./a.html, or A.html where names ignore case) stays, and only a plain .html file is moved: a
  * hand-edited list naming notes.json, a folder or a link only loses the entry. When no page went, Undo has it as any other
- * edit. Queued with saveEdit. Resolves to the entries it took the Scene from, so the page matches the
+ * edit. Queued with saveEdit. cut: the film time that goes with it, which only the page knows; the sounds and markers after it
+ * follow when the Project says so. Resolves to the entries it took the Scene from, so the page matches the
  * Scene's Notes against the order main checked.
  */
-export function deleteScene(dir: string, index: unknown, file: unknown, trash: (path: string) => Promise<void>): Promise<SceneEntry[]> {
+export function deleteScene(dir: string, index: unknown, file: unknown, trash: (path: string) => Promise<void>, cut?: unknown): Promise<SceneEntry[]> {
   const list = listOf(dir)
+  const { at, by } = (cut ?? { at: 0, by: 0 }) as Ripple
   return queued(async () => {
     let order: SceneEntry[] = []
     let page = ''
+    if (!Number.isFinite(at) || !Number.isFinite(by)) throw new Error('That is not an edit KapeCut can make')
+    let along: [unknown, unknown] | undefined // the sounds and markers before and after it
     const step: Step | undefined = list && { list, name: 'Remove Scene' }
     await editProject(dir, (json) => {
       const { scenes } = parseProject(json)
@@ -264,7 +269,9 @@ export function deleteScene(dir: string, index: unknown, file: unknown, trash: (
       }
       if (step && page) step.skip = true // the trash has no undo
       order = scenes
-      return { ...json, scenes: left }
+      const next = json.soundFollows && by ? follow(json, { at, by }) : {}
+      along = [Object.fromEntries(Object.keys(next).map((k) => [k, json[k]])), next]
+      return { ...json, ...next, scenes: left }
     }, step)
     // Checked again right before the move: the page may have become a link since.
     if (page && isPage(dir, page)) {
@@ -277,7 +284,8 @@ export function deleteScene(dir: string, index: unknown, file: unknown, trash: (
           const { scenes } = parseProject(json)
           const before = JSON.stringify(order[(index as number) - 1]) // its settings too: a Scene may be there more than once
           const at = index === 0 ? 0 : scenes.findIndex((s) => JSON.stringify(s) === before) + 1 || Math.min(index as number, scenes.length)
-          return { ...json, scenes: [...scenes.slice(0, at), order[index as number], ...scenes.slice(at)] }
+          const undone = along && changesBetween(along[1], along[0])
+          return { ...(undone ? (applyChanges(json, undone).value as typeof json) : json), scenes: [...scenes.slice(0, at), order[index as number], ...scenes.slice(at)] }
         }
         await editProject(dir, back).catch((err) => console.error('[kapecut] could not put the Scene back in project.json:', err))
         throw e
@@ -286,6 +294,17 @@ export function deleteScene(dir: string, index: unknown, file: unknown, trash: (
     if (page) list?.addFixed('Delete Scene', IN_TRASH)
     return order
   })
+}
+
+/** The sounds and markers of project.json after the film got longer or shorter before them. */
+const follow = (json: Record<string, unknown>, cut: Ripple) => {
+  const moved = (key: 'audio' | 'markers', time: string) => {
+    const list = json[key] as Record<string, unknown>[] | undefined
+    if (!list) return {}
+    const times = followed(list.map((e) => e[time] as number), cut)
+    return { [key]: list.map((e, i) => ({ ...e, [time]: times[i] })) }
+  }
+  return { ...moved('audio', 'start'), ...moved('markers', 'time') }
 }
 
 /** Moves the page `file`, which no entry of `scenes` names (one that is off counts), to the OS trash. Queued with saveEdit. */

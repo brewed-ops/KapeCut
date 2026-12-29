@@ -18,7 +18,7 @@ const nesting = (s: string) => (s.match(/[([{]/g)?.length ?? 0) - (s.match(/[)\]
 
 // Every e2e launches through src/e2e/launch.ts (#97); the shot scripts launch on their own, as they call readyEnv()
 // themselves and have no expect to wait with.
-const LAUNCHERS = ['src/e2e/launch.ts', 'scripts/template-clip.mjs', 'scripts/shot-style.mjs', 'scripts/shot-reference.mjs', 'scripts/shot-save-template.mjs', 'scripts/shot-zone.mjs', 'scripts/shot-select.mjs', 'scripts/shot-sound.mjs', 'scripts/shot-markers.mjs', 'scripts/shot-range.mjs', 'scripts/shot-parts.mjs', 'scripts/shot-stage.mjs', 'scripts/shot.mjs', 'scripts/shot-states.mjs', 'scripts/shot-wide.mjs', 'scripts/shot-sizes.mjs', 'scripts/shot-crew.mjs', 'scripts/shot-live.mjs', 'scripts/shot-replay.mjs', 'scripts/readme-shot.mjs', 'scripts/demo-footage.mjs', 'scripts/smoke-packaged.mjs']
+const LAUNCHERS = ['src/e2e/launch.ts', 'scripts/template-clip.mjs', 'scripts/shot-style.mjs', 'scripts/shot-reference.mjs', 'scripts/shot-save-template.mjs', 'scripts/shot-zone.mjs', 'scripts/shot-select.mjs', 'scripts/shot-sound.mjs', 'scripts/shot-markers.mjs', 'scripts/shot-trim.mjs', 'scripts/shot-parts.mjs', 'scripts/shot-stage.mjs', 'scripts/shot-range.mjs', 'scripts/shot.mjs', 'scripts/shot-states.mjs', 'scripts/shot-wide.mjs', 'scripts/shot-sizes.mjs', 'scripts/shot-crew.mjs', 'scripts/shot-live.mjs', 'scripts/shot-replay.mjs', 'scripts/readme-shot.mjs', 'scripts/demo-footage.mjs', 'scripts/smoke-packaged.mjs']
 
 test('only the launch helper and the shot scripts launch Electron, each spreading process.env first in its own env', () => {
   // shortcut: matches electron.launch( / _electron.launch( by name; a file importing _electron with no such call fails

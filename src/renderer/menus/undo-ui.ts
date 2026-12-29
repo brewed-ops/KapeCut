@@ -2,6 +2,7 @@ import type { UndoNames } from '../../main/undo-list'
 import { kapecut } from '../bridge'
 import { errorText, toast } from '../dom'
 import { menusChanged, provide, type Command } from './commands'
+import { takeTurn } from './turn'
 
 type Way = 'undo' | 'redo'
 
@@ -14,7 +15,7 @@ export function wireUndo(o: {
   /** True while an Export runs. */
   paused(): boolean
   /** Runs a job after the Scene moves asked for before it. */
-  inTurn(job: () => Promise<unknown>): unknown
+  inTurn(job: () => Promise<unknown>): Promise<unknown>
   /** project.json was written: read it again. Settles once the page shows it. */
   changed(): Promise<unknown>
   /** Says why something did not happen, until the next message. */
@@ -46,7 +47,7 @@ export function wireUndo(o: {
     const run = () => {
       if (o.paused()) return say(wait(Verb))
       if (held) return say(`Let go of what you are dragging, then ${way}`)
-      o.inTurn(() => take().catch((e) => say(errorText(e))))
+      takeTurn(() => o.inTurn(() => take().catch((e) => say(errorText(e)))))
     }
     return {
       run,

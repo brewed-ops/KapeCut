@@ -197,6 +197,7 @@ test('a corner sizes it: a card freely, words with their letters, Shift the othe
     await near('words', { w: 600, h: 180, size: 150 })
     await undo(page)
     await expect.poll(() => edits(dir).words).toBeUndefined()
+    await expect(control(page, 'Width')).toHaveValue('400') // the page has it too, so the corner is where it was
     await pull('se', 200, 0, true)
     await near('words', { w: 600 })
     expect(edits(dir).words).not.toHaveProperty('size')
@@ -217,6 +218,17 @@ test('the arrow keys move it by a pixel, with Shift by ten, and step Frames agai
     await undo(page) // the held key is one step
     await expect.poll(() => edits(dir)).toEqual({ dot: { x: 851, y: 110 } })
     await expect.poll(() => undoName(app)).toBe('Undo Move Part')
+    // One pressed right after an undo, before the page has it, goes on from where that puts it.
+    await page.evaluate((mac) => {
+      const press = (key: string, code: string, more = {}) => document.activeElement!.dispatchEvent(new KeyboardEvent('keydown', { key, code, bubbles: true, cancelable: true, ...more }))
+      press('z', 'KeyZ', mac ? { metaKey: true } : { ctrlKey: true })
+      press('ArrowRight', 'ArrowRight')
+    }, process.platform === 'darwin')
+    await expect.poll(() => edits(dir)).toEqual({ dot: { x: 852 } })
+    await undo(page)
+    await expect.poll(() => edits(dir)).toEqual({ dot: { x: 851 } })
+    await page.keyboard.press('Shift+ArrowDown')
+    await expect.poll(() => edits(dir)).toEqual({ dot: { x: 851, y: 110 } })
     await page.keyboard.press('Delete')
     await expect(page.locator('#files-status')).toHaveText(/A Part belongs to its Scene/)
     await page.keyboard.press('Escape')

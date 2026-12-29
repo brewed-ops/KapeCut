@@ -42,6 +42,13 @@ describe('parseProject', () => {
     expect(() => parseProject({ name: 7, size: { w: 1080, h: 1920 }, scenes: ['a.html'] })).toThrow(/name/)
   })
 
+  it('reads whether sound follows the Scenes; an older Project does not say', () => {
+    const film = { size: { w: 1080, h: 1920 }, scenes: ['a.html'] }
+    expect(parseProject(film).soundFollows).toBeUndefined()
+    expect([true, false].map((soundFollows) => parseProject({ ...film, soundFollows }).soundFollows)).toEqual([true, false])
+    expect(() => parseProject({ ...film, soundFollows: 'yes' })).toThrow('project.json: "soundFollows" must be true or false')
+  })
+
   it('reads the optional platforms it will be posted on; an older Project has none', () => {
     const film = { size: { w: 1080, h: 1920 }, scenes: ['a.html'] }
     expect(parseProject({ ...film, platforms: ['youtube-shorts', 'tiktok'] }).platforms).toEqual(['tiktok', 'youtube-shorts'])

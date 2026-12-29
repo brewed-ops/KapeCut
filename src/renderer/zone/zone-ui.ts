@@ -1,5 +1,6 @@
 import { $ } from '../dom'
 import { menusChanged, provide } from '../menus/commands'
+import { inTurn } from '../menus/turn'
 import type { FilmPart } from '../viewer/parts'
 import type { Size } from '../viewer/project'
 import { covered, freeArea, freeOutline, isNineSixteen, PLATFORMS, type PlatformId } from './zone'
@@ -29,12 +30,13 @@ export function wireZone(o: { size: Size; platforms(): readonly PlatformId[]; pi
   })
   layer.append(svg)
 
-  const toggle = (id: PlatformId) => {
-    const ids = o.platforms()
-    open = true // a new pick is meant to be seen
-    o.pick(PLATFORMS.map((p) => p.id).filter((p) => ids.includes(p) !== (p === id)))
-    draw() // also when it was refused: the ticks go back to what is so
-  }
+  const toggle = (id: PlatformId) =>
+    inTurn(() => {
+      const ids = o.platforms()
+      open = true // a new pick is meant to be seen
+      o.pick(PLATFORMS.map((p) => p.id).filter((p) => ids.includes(p) !== (p === id)))
+      draw() // also when it was refused: the ticks go back to what is so
+    })
   const tick = (text: string, change: () => void) => {
     const label = document.createElement('label')
     const box = Object.assign(document.createElement('input'), { type: 'checkbox' })

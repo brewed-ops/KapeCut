@@ -200,15 +200,18 @@ test('audio dragged from Files onto the Timeline lands at the drop Frame and pla
     expect(offset).toBeLessThan(0.25)
     await page.keyboard.press('Space')
 
-    // Drag the lane right by 0.2 s: its start moves to a Frame there. Far left clamps at 0.
+    // Drag the lane right by 0.2 s: its start moves to a Frame there. Far left clamps at 0. Alt: what lies between two
+    // Frames near it does not catch it (snapping.e2e.ts).
     // A short window (the macOS CI screen) scrolls the lanes, and this one may sit under the Timeline's fold (#52).
     await lane(page, 1).scrollIntoViewIfNeeded()
     const box = await boxOf(lane(page, 1))
     const pps = (await page.locator('#tl-track').boundingBox())!.width / 1.5
     await page.mouse.move(box.x + 40, box.y + box.height / 2)
     await page.mouse.down()
+    await page.keyboard.down('Alt')
     await page.mouse.move(box.x + 40 + 0.2 * pps, box.y + box.height / 2, { steps: 4 })
     await page.mouse.up()
+    await page.keyboard.up('Alt')
     await expect.poll(() => audioOf(dir)[1].start).toBeCloseTo(1.2, 1)
     expect(Math.abs(audioOf(dir)[1].start * 30 - Math.round(audioOf(dir)[1].start * 30))).toBeLessThan(1e-6)
     const moved = await boxOf(lane(page, 1))

@@ -164,3 +164,30 @@ test('watchers hear of a change once per batch, and only when the menus really d
   await new Promise((r) => setTimeout(r))
   expect(seen).toHaveBeenCalledTimes(2)
 })
+
+test('the square brackets answer by place, as Option makes other characters of them on a Mac', () => {
+  const id = (e: KeyboardEvent, mac = false) => c.commandFor(e, mac)
+  expect(id(press('{', 'BracketLeft', { shiftKey: true }))).toBe('pick-start')
+  expect(id(press('\u00dc', 'BracketLeft', { shiftKey: true }))).toBe('pick-start') // a German keyboard
+  expect(id(press('}', 'BracketRight', { shiftKey: true }))).toBe('pick-end')
+  expect(id(press('\u201c', 'BracketLeft', { altKey: true }), true)).toBe('trim-start')
+  expect(id(press(']', 'BracketRight', { altKey: true }))).toBe('trim-end')
+  expect(id(press('b', 'KeyB', { metaKey: true }), true)).toBe('split')
+  expect(entry('trim-start')).toMatchObject({ key: 'Alt+[' })
+  expect(entry('split')).toMatchObject({ key: 'Ctrl+B', accelerator: 'CmdOrCtrl+B' })
+})
+
+test('behind an undo on its way an edit waits its turn; what only picks, plays or shows runs at once', async () => {
+  const ran: string[] = []
+  c.provide({ split: { run: () => ran.push('split') }, 'select-none': { run: () => ran.push('select-none') }, play: { run: () => ran.push('play') } })
+  let done = () => {}
+  const undo = new Promise<void>((r) => (done = r)).then(() => ran.push('undone'))
+  const { takeTurn } = await import('./turn') // the one commands.ts has
+  takeTurn(() => undo)
+  c.runKey('split', press('b', 'KeyB', { ctrlKey: true }))
+  c.runKey('select-none', press('Escape', 'Escape'))
+  c.runCommand('play')
+  done()
+  await vi.waitFor(() => expect(ran).toHaveLength(4))
+  expect(ran).toEqual(['select-none', 'play', 'undone', 'split'])
+})

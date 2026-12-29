@@ -1,17 +1,33 @@
-import type { Audio, SceneEntry } from '../viewer/project'
+import type { Audio, Marker, SceneEntry } from '../viewer/project'
 import { NONE, type Selection } from './selection'
+import { followed, type Ripple } from './strip-edits'
 
 // The commands on what is picked (#94), as changes to project.json's lists. Strips follow each other, so the film closes
-// up by itself; sounds are at their own time and stay there.
-export type Film = { scenes: SceneEntry[]; audio: Audio[] }
-/** Where a Strip is in the film, in Project time. */
-export type Row = { start: number; end: number }
+// up by itself; sounds and markers are at their own time and stay there, unless the Project has them follow (edited).
+export type Film = { scenes: SceneEntry[]; audio: Audio[]; markers?: Marker[]; soundFollows?: boolean }
+/** Where a Strip is in the film, in Project time. total: its Scene's length, once that is known. */
+export type Row = { start: number; end: number; total?: number }
 /** What was copied. A sound's start counts from where the first Strip began, or without one from the first sound; it may be under 0. */
-export type Clip = Film
+export type Clip = Pick<Film, 'scenes' | 'audio'>
 
 const tidy = (t: number) => Math.round(t * 1e6) / 1e6 // 0.7 + 0.1 is 0.7999...
 const without = <T>(list: T[], places: readonly number[]) => list.filter((_, i) => !places.includes(i))
 const lists = (film: Partial<Film>, s: Pick<Selection, 'strip' | 'sound'>): Partial<Film> => ({ ...(s.strip.length && { scenes: film.scenes }), ...(s.sound.length && { audio: film.audio }) })
+
+/**
+ * An edit of a film whose sounds and markers first went along with `ripples`, the last in the film first, when they follow
+ * the Scenes. What the edit itself puts in stays where it puts it.
+ */
+export function edited(film: Film, ripples: Ripple[], edit: (film: Film) => Partial<Film>): Partial<Film> {
+  if (!film.soundFollows) return edit(film)
+  const go = (times: number[]) => ripples.filter((r) => r.by).reduce(followed, times)
+  const [starts, times] = [go(film.audio.map((a) => a.start)), go((film.markers ?? []).map((m) => m.time))]
+  const along = {
+    ...(film.audio.some((a, i) => a.start !== starts[i]) && { audio: film.audio.map((a, i) => ({ ...a, start: starts[i] })) }),
+    ...(film.markers?.some((m, i) => m.time !== times[i]) && { markers: film.markers.map((m, i) => ({ ...m, time: times[i] })) }),
+  }
+  return { ...along, ...edit({ ...film, ...along }) }
+}
 
 /** The film without what is picked: only the lists that change. */
 export const removed = (film: Film, s: Selection) => lists({ scenes: without(film.scenes, s.strip), audio: without(film.audio, s.sound) }, s)

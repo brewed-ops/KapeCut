@@ -1,17 +1,21 @@
 import { kapecut, type Editable } from '../bridge'
 import { $, toast } from '../dom'
 import { menusChanged, provide, type Command } from '../menus/commands'
-import { projectUrl, type Audio } from '../viewer/project'
+import { inTurn } from '../menus/turn'
+import { projectUrl, type Audio, type SceneEntry } from '../viewer/project'
 import { frameAt, frameCount } from '../viewer/project-time'
 import { playSound } from '../viewer/sounds'
-import { fileOf } from '../viewer/strips'
-import { copied, moved, nearestCut, placed, removed, type Clip, type Film, type Row } from './film-edits'
+import { fileOf, plainEntry } from '../viewer/strips'
+import { copied, edited, moved, nearestCut, placed, removed, type Clip, type Film, type Row } from './film-edits'
 import type { PartEdits } from './part-edits'
 import { all, count, follow, has, joined, KINDS, NONE, only, toggled, upTo, type Kind, type Lists, type Selection, type Thing } from './selection'
-import { faded, slipped, split, trimmed, trimRange, type End } from './sound-edits'
+import { faded, slipped, split as splitSound, trimmed as trimmedSound, trimRange, type End } from './sound-edits'
+import { split, trimmed, type Edge } from './strip-edits'
 
 const MAC = document.documentElement.dataset.platform === 'darwin'
 type Keys = { shiftKey: boolean; ctrlKey: boolean; metaKey: boolean }
+/** What Split and the trims to the playhead do to what is picked of one kind: the lists it changes, the places picked then and how many things it cut, or why not. */
+type Cut = { change: Partial<Film>; places: readonly number[]; n: number; seek?: number } | string
 const some = (n: number, one: string) => (n === 1 ? one : `${n} ${one}s`)
 /** What an edit of these is called, for Undo: "Remove Scene", "Move 2 sounds". */
 const named = (verb: string, strips: number, sounds: number, parts = 0) => {
@@ -26,8 +30,8 @@ const marked = () => {
 
 /**
  * The selection of the Timeline and the commands on it (#94): Cut, Copy, Paste at the playhead, Duplicate, Remove, Nudge,
- * Select all and nothing. timeline-ui.ts and marquee.ts tell it of clicks and drags and draw what is picked. While text is
- * typed the same items and keys are the text's own (commands.ts).
+ * Select all and nothing; Split and the trims at the playhead, and the picked end of a Strip (#96); Slip and Fade of a sound (#99). timeline-ui.ts and
+ * marquee.ts tell it of clicks and drags and draw what is picked. While text is typed the same items and keys are the text's own (commands.ts).
  * A copy is kept here, in the page, until it reloads: nothing is written to the system's clipboard, and what lies there is never read.
  */
 export function wireSelect(o: {
@@ -36,14 +40,16 @@ export function wireSelect(o: {
   film(): Film
   /** The Parts, and the way to change them. */
   parts: PartEdits
-  /** Where the Strips of that very list are. */
-  rows(): Row[]
+  /** Where the Strips of that very list are, or would be with these Scenes. */
+  rows(scenes?: SceneEntry[]): Row[]
   /** Project time on screen. */
   time(): number
   /** Seconds a sound file is long, once it is decoded. */
   duration(file: string): number | undefined
-  /** The way in for an edit; film() has it at once, unless it was refused. */
-  edit(name: string, change: Editable, hold?: string): void
+  /** The way in for an edit; film() has it at once, unless it was refused. seek: go there once the page shows it. */
+  edit(name: string, change: Editable, hold?: string, seek?: number): void
+  /** Shows Project time t, not playing. */
+  seek(t: number): void
   /** True while an Export runs. */
   paused(): boolean
   /** Escape is for something else now: a Note being put in. */
@@ -59,13 +65,17 @@ export function wireSelect(o: {
   let clip: Clip | undefined
   const watchers: (() => void)[] = []
   const line = $('tl-selected')
+  let end: { edge: Edge; was: number } | undefined // the end of the one Strip picked that the nudge keys trim, and how long that was then
 
+  /** Where the one Strip is that is picked, with nothing else. */
+  const edgeStrip = (s: Selection) => (s.strip.length === 1 && count(s) === 1 ? o.rows()[s.strip[0]] : undefined)
   const changed = () => {
     const what = ([['strip', 'Scene'], ['sound', 'sound'], ['part', 'Part']] as const).flatMap(([kind, one]) => {
       const n = picked[kind].length
       return n ? [`${n} ${one}${n === 1 ? '' : 's'}`] : []
     })
-    const text = what.length ? `${[what.slice(0, -1).join(', '), what.at(-1)].filter(Boolean).join(' and ')} selected` : line.textContent ? 'Nothing selected' : ''
+    const on = end && edgeStrip(picked)
+    const text = on ? `${end!.edge === 'start' ? 'Start' : 'End'} of ${fileOf(o.film().scenes[picked.strip[0]])}, ${(on.end - on.start).toFixed(2)}s long. Comma and full stop trim it` : what.length ? `${[what.slice(0, -1).join(', '), what.at(-1)].filter(Boolean).join(' and ')} selected` : line.textContent ? 'Nothing selected' : ''
     if (line.textContent !== text) line.textContent = text
     for (const f of watchers) f()
     menusChanged()
@@ -83,6 +93,7 @@ export function wireSelect(o: {
   }
   const set = (next: Selection) => {
     now()
+    end = undefined
     picked = next
     changed()
   }
@@ -96,12 +107,13 @@ export function wireSelect(o: {
   let said = false // the message showing is one of these: the next edit that goes well clears it
   const say = (text: string) => ((said = !!text), o.say(text))
   /** Makes an edit and picks `then`. False: it was refused, and why is said. */
-  const make = (name: string, change: Partial<Film>, then: Selection, hold?: string) => {
+  const make = (name: string, change: Partial<Film>, then: Selection, { hold, seek, keepEnd }: { hold?: string; seek?: number; keepEnd?: boolean } = {}) => {
     if (change.scenes && o.paused()) return say('Change the Scenes once the Export is done'), false
-    o.edit(name, change, hold)
+    o.edit(name, change, hold, seek)
     const film = o.film()
     if ((change.scenes && film.scenes !== change.scenes) || (change.audio && film.audio !== change.audio)) return false
     seen = lists()
+    if (!keepEnd) end = undefined
     picked = then
     if (said) say('')
     changed()
@@ -117,15 +129,23 @@ export function wireSelect(o: {
     if (onlyParts()) return false
     const s = now()
     if (s.strip.length === o.film().scenes.length) return say(`A film needs at least one Scene, so these were not ${verb === 'Cut' ? 'cut' : 'removed'}. Leave one of them out, then try again`), false
-    return make(named(verb, s.strip.length, s.sound.length), removed(o.film(), s), NONE)
+    const rows = o.rows()
+    const cuts = [...s.strip].reverse().map((i) => ({ at: rows[i].start, by: rows[i].start - rows[i].end }))
+    return make(named(verb, s.strip.length, s.sound.length), edited(o.film(), cuts, (film) => removed(film, s)), NONE)
   }
   const copy = () => {
     clip = copied(o.film(), now(), o.rows())
     menusChanged()
   }
   const add = (verb: string, what: Clip, at: { index: number; time: number }) => {
-    const { change, selected } = placed(o.film(), what, at)
+    const film = o.film()
+    const { selected } = placed(film, what, at)
+    const [before, after] = [o.rows(), what.scenes.length ? o.rows(placed(film, what, at).change.scenes) : []]
+    const by = (after.at(-1)?.end ?? 0) - (before.at(-1)?.end ?? 0)
+    const change = edited(film, what.scenes.length ? [{ at: at.time, by }] : [], (film) => placed(film, what, at).change)
     if (!make(named(verb, what.scenes.length, what.audio.length), change, selected)) return
+    const unknown = film.soundFollows && what.scenes.find((_, i) => after[at.index + i].total === undefined)
+    if (unknown) say(`${fileOf(unknown)} was not open yet, so the sound after it stayed where it is. Move the sound if it should follow`)
     letGo()
     if (selected.sound.length) o.reveal(selected.sound[0])
   }
@@ -138,7 +158,7 @@ export function wireSelect(o: {
     const gone = files.filter((_, i) => !there[i])
     if (gone.length) return say(`Not pasted: ${gone.join(', ')} ${gone.length === 1 ? 'is' : 'are'} no longer in the Project folder`)
     // Strips have no gap to go into: they go in at the cut nearest to the playhead.
-    add('Paste', what, what.scenes.length ? nearestCut(o.rows(), o.time()) : { index: 0, time: frameAt(o.time(), o.fps) / o.fps })
+    inTurn(() => add('Paste', what, what.scenes.length ? nearestCut(o.rows(), o.time()) : { index: 0, time: frameAt(o.time(), o.fps) / o.fps }))
   }
   /** The copies come right after what is picked: Strips after the last of them, sounds where the last one ends. */
   const duplicate = () => {
@@ -152,14 +172,16 @@ export function wireSelect(o: {
   /** Moves the sounds of `s` together, so that the one at `lead` starts at `to`. False when nothing moved. */
   const moveSounds = (places: readonly number[], lead: number, to: number, hold?: string, name = named('Move', 0, places.length)) => {
     const audio = moved(o.film(), places, lead, to)
-    return !!audio && make(name, { audio }, now(), hold)
+    return !!audio && make(name, { audio }, now(), { hold })
   }
   let hold = '' // the key press going on
   const nudge = (frames: number): Command => ({
-    enabled: () => now().sound.length + now().part.length > 0,
-    refused: () => now().strip.length && say('Scenes follow each other with no gap, so only sounds are nudged, and Parts inside a Scene. Alt with an arrow key moves a Scene'),
+    enabled: () => now().sound.length + now().part.length > 0 || !!edge(),
+    refused: () => now().strip.length && say('Scenes follow each other with no gap, so only sounds are nudged, and Parts inside a Scene. Press Shift+[ or Shift+] first to trim the start or the end of a Scene; Alt with an arrow key moves one'),
     run: (_row, e) => {
       if (!e?.repeat) hold = crypto.randomUUID()
+      const on = edge()
+      if (on) return void trim(on.at, on.edge, frames, { hold: e && hold, keepEnd: true })
       const { audio } = o.film()
       const { sound, part } = now()
       // Both kinds go as one step: the same name and the same press. A menu's pick is a press of its own.
@@ -173,14 +195,14 @@ export function wireSelect(o: {
     },
   })
 
-  // Trim, split, slip and fade (#99) of the sounds picked. What each does to one sound is sound-edits.ts.
+  // Slip and fade (#99) of the sounds picked, and what Split and the trims do to them. What each does to one sound is sound-edits.ts.
   const frameTime = () => frameAt(o.time(), o.fps) / o.fps
-  /** `change` gives what a sound becomes, undefined when it cannot. False: none of them could, which is left to the caller to say. */
-  const editSounds = (verb: string, change: (a: Audio, duration: number) => Audio[] | undefined, hold?: string) => {
+  /** The sounds picked, each as what `change` gives: undefined when it cannot. undefined: none of them could, which is left to the caller to say. */
+  const soundsAs = (film: Film, change: (a: Audio, duration: number) => Audio[] | undefined) => {
     const s = now()
     const [audio, sound]: [Audio[], number[]] = [[], []]
     let n = 0
-    for (const [i, a] of o.film().audio.entries()) {
+    for (const [i, a] of film.audio.entries()) {
       const duration = s.sound.includes(i) ? o.duration(a.file) : undefined
       const next = duration === undefined ? undefined : change(a, duration)
       if (next) n++
@@ -189,8 +211,12 @@ export function wireSelect(o: {
         audio.push(b)
       }
     }
-    if (n) make(named(verb, 0, n), { audio }, { strip: s.strip, sound, part: s.part }, hold)
-    return n > 0
+    return n ? { change: { audio }, places: sound, n } : undefined
+  }
+  const editSounds = (verb: string, change: (a: Audio, duration: number) => Audio[] | undefined, hold?: string) => {
+    const cut = soundsAs(o.film(), change)
+    if (cut) make(named(verb, 0, cut.n), cut.change, { ...now(), sound: cut.places, anchor: undefined }, { hold })
+    return !!cut
   }
   /** A command on the sounds picked. why: said when none of them can do it. */
   const onSounds = (run: (e?: KeyboardEvent) => boolean, why: string): Command => ({
@@ -198,18 +224,11 @@ export function wireSelect(o: {
     refused: () => say('Click a sound on the Timeline first, then try again'),
     run: (_row, e) => void (run(e) || say(why)),
   })
-  const splitSounds = () => editSounds('Split', (a, d) => split(a, d, frameTime()))
-  const trimSounds = (end: End) => () =>
-    editSounds('Trim', (a, d) => {
-      const [time, [least, most]] = [frameTime(), trimRange(a, d, end, 1 / o.fps)]
-      const now = a.start + (end === 'start' ? 0 : playSound(a, d).len)
-      return time < least - 1e-6 || time > most + 1e-6 || Math.abs(time - now) < 1e-6 ? undefined : [trimmed(a, d, end, time, 1 / o.fps)]
-    })
   const fadeSounds = (end: End) => () =>
     editSounds('Fade', (a, d) => {
       const [time, film] = [frameTime(), o.rows().at(-1)?.end ?? 0]
       // A fade out after the film ends is not heard: the sound then ends with the film.
-      const b = end === 'end' && a.start + playSound(a, d).len > film + 1e-6 && a.start < film ? trimmed(a, d, 'end', film, 1 / o.fps) : a
+      const b = end === 'end' && a.start + playSound(a, d).len > film + 1e-6 && a.start < film ? trimmedSound(a, d, 'end', film, 1 / o.fps) : a
       const stop = b.start + playSound(b, d).len
       return time < b.start - 1e-6 || time > stop + 1e-6 ? undefined : [faded(b, d, end, end === 'start' ? time - b.start : stop - time)]
     })
@@ -222,6 +241,108 @@ export function wireSelect(o: {
   }
   const [offSound, noMore] = ['Put the playhead on the sound you picked, then try again', 'This sound has no more on that side. Trim it first, then slip it']
 
+  /** The end that is picked, and the Strip it is of; gone once anything else is picked. */
+  const edge = () => {
+    const s = now()
+    return end && edgeStrip(s) ? { ...end, at: s.strip[0] } : undefined
+  }
+  const under = () => {
+    const f = frameAt(o.time(), o.fps)
+    return o.rows().findIndex((r) => frameAt(r.start, o.fps) <= f && f < frameAt(r.end, o.fps))
+  }
+  const cannotOpen = (i: number) => `${fileOf(o.film().scenes[i])} has not opened, so it cannot be trimmed or split yet`
+  /** Strip i with one end `by` Frames later (under 0: earlier), as far as it goes, and what follows the Scenes. A text: why nothing would change. */
+  const trimOf = (i: number, edge: Edge, by: number, film = o.film()): Cut => {
+    const row = o.rows()[i]
+    if (row.total === undefined) return cannotOpen(i)
+    if (row.end <= row.start) return `${fileOf(film.scenes[i])} is turned off or empty, so there is nothing to trim`
+    const next = trimmed(film.scenes[i], row.total, o.fps, edge, by)
+    const same = JSON.stringify(plainEntry(next)) === JSON.stringify(plainEntry(film.scenes[i]))
+    if (same) return (by < 0) === (edge === 'start') ? `This is where ${fileOf(film.scenes[i])} ${edge === 'start' ? 'starts' : 'ends'}: nothing is trimmed off there` : 'A Scene keeps at least one Frame. To take it out, remove it'
+    return entryAt(i, next, edge, film)
+  }
+  /** Strip i as `next`, whose `edge` moved: what it adds or takes is at that end. */
+  const entryAt = (i: number, next: SceneEntry, edge: Edge, film = o.film()): Exclude<Cut, string> => {
+    const scenes = film.scenes.map((s, j) => (j === i ? plainEntry(next) : s))
+    const [was, is] = [o.rows()[i], o.rows(scenes)[i]]
+    const by = is.end - is.start - (was.end - was.start)
+    const at = edge === 'start' ? was.start : Math.min(was.end, is.end)
+    return { change: edited(film, [{ at, by }], () => ({ scenes })), places: now().strip, n: 1, seek: edge === 'start' ? is.start : is.end - 1 / o.fps }
+  }
+  const trim = (i: number, edge: Edge, by: number, more: { hold?: string; keepEnd?: boolean }) => {
+    const cut = trimOf(i, edge, by)
+    if (typeof cut === 'string') return say(cut), false
+    return make('Trim Scene', cut.change, now(), { ...more, seek: cut.seek })
+  }
+
+  /**
+   * What the commands at the playhead do, a function for each kind of thing: `places` are those picked, none when nothing is;
+   * with nothing picked they are the Strip's. The sounds are cut first, so `film` has them cut as the Scenes take them along.
+   */
+  const cuts: Record<'strip' | 'sound', (film: Film, places: readonly number[], what: 'split' | Edge) => Cut> = {
+    sound(film, _places, what) {
+      const time = frameTime()
+      if (what === 'split') return soundsAs(film, (a, d) => splitSound(a, d, time)) ?? offSound
+      const cut = soundsAs(film, (a, d) => {
+        const [least, most] = trimRange(a, d, what, 1 / o.fps)
+        const now = a.start + (what === 'start' ? 0 : playSound(a, d).len)
+        return time < least - 1e-6 || time > most + 1e-6 || Math.abs(time - now) < 1e-6 ? undefined : [trimmedSound(a, d, what, time, 1 / o.fps)]
+      })
+      return cut ?? `That sound cannot ${what} at the playhead. Move the playhead, then try again`
+    },
+    strip(film, places, what) {
+      const i = under()
+      if (i < 0 || (places.length && !places.includes(i))) return 'The playhead is not on the Scene you selected. Move it there, or select nothing, then try again'
+      const { start, end, total } = o.rows()[i]
+      if (total === undefined) return cannotOpen(i)
+      const into = frameAt(o.time(), o.fps) - frameAt(start, o.fps)
+      if (!into) return what === 'start' ? `${fileOf(film.scenes[i])} already starts at the playhead` : 'The playhead is on the first Frame of this Scene. Move it later, then try again'
+      if (what === 'start') return trimOf(i, 'start', into, film)
+      if (what === 'end') return { ...(trimOf(i, 'end', into - frameCount(end - start, o.fps), film) as Exclude<Cut, string>), seek: undefined }
+      const halves = split(film.scenes[i], total, o.fps, into)!
+      const later = places.map((n) => (n >= i ? n + 1 : n)) // of the two the second is picked: the one at the playhead
+      return { change: { scenes: film.scenes.flatMap((s, j) => (j === i ? halves.map(plainEntry) : [s])) }, places: later, n: 1 }
+    },
+  }
+  const atPlayhead = (what: 'split' | Edge): Command => ({
+    run: () => {
+      const s = now()
+      if (s.part.length && !s.strip.length && !s.sound.length) return say('A Part is cut together with its Scene. Select the Scene, or nothing, then try again')
+      const kinds: (keyof typeof cuts)[] = s.sound.length ? (s.strip.length ? ['sound', 'strip'] : ['sound']) : ['strip']
+      const [then, n] = [{ strip: s.strip, sound: s.sound, part: s.part }, { strip: 0, sound: 0 }]
+      let [change, seek, why]: [Partial<Film>, number | undefined, string] = [{}, undefined, '']
+      for (const kind of kinds) {
+        const cut = cuts[kind]({ ...o.film(), ...change }, s[kind], what)
+        if (typeof cut === 'string') {
+          why = cut
+          continue
+        }
+        change = { ...change, ...cut.change }
+        then[kind] = [...cut.places]
+        n[kind] = cut.n
+        seek ??= cut.seek
+      }
+      if (!n.strip && !n.sound) return say(why)
+      make(named(what === 'split' ? 'Split' : 'Trim', n.strip, n.sound), change, then, { seek })
+    },
+  })
+  const pickEdge = (which: Edge): Command => ({
+    checked: () => edge()?.edge === which,
+    run: () => {
+      const s = now()
+      const i = edgeStrip(s) ? s.strip[0] : under()
+      const row = o.rows()[i]
+      if (!row) return
+      if (edge()?.edge === which) return (end = undefined), changed()
+      if (row.end <= row.start) return say(`${fileOf(o.film().scenes[i])} is turned off, so it has no ${which} in the film`)
+      set(only('strip', i))
+      end = { edge: which, was: row.end - row.start }
+      o.seek(which === 'start' ? row.start : row.end - 1 / o.fps)
+      if (said) say('')
+      changed()
+    },
+  })
+
   const any = () => count(now()) > 0
   provide({
     copy: { run: () => (marked() ? kapecut.menu.edit('copy') : onlyParts() || (copy(), toast('Copied'))), enabled: () => marked() || any() },
@@ -231,9 +352,6 @@ export function wireSelect(o: {
     remove: { run: () => remove('Remove'), enabled: any, takesKey: (e) => !e.shiftKey && (e.target === document.body || $('timeline').contains(e.target as Node) || e.target === $('part-stage')) },
     'select-all': { run: () => set(all(lists())) },
     'select-none': { run: () => set(NONE), enabled: any, takesKey: () => any() && !o.busy() && !$('main').dataset.replay && !document.querySelector(':popover-open') },
-    split: onSounds(splitSounds, offSound),
-    'trim-start': onSounds(trimSounds('start'), 'That sound cannot start at the playhead. Move the playhead, then try again'),
-    'trim-end': onSounds(trimSounds('end'), 'That sound cannot end at the playhead. Move the playhead, then try again'),
     'slip-back': onSounds(slipSounds(-1), noMore),
     'slip-on': onSounds(slipSounds(1), noMore),
     'fade-in': onSounds(fadeSounds('start'), offSound),
@@ -242,6 +360,11 @@ export function wireSelect(o: {
     'nudge-on': nudge(1),
     'nudge-back-10': nudge(-10),
     'nudge-on-10': nudge(10),
+    split: atPlayhead('split'),
+    'trim-start': atPlayhead('start'),
+    'trim-end': atPlayhead('end'),
+    'pick-start': pickEdge('start'),
+    'pick-end': pickEdge('end'),
     'part-back': {
       run: () => {
         const parts = o.parts.edited(now().part)
@@ -275,6 +398,11 @@ export function wireSelect(o: {
     set,
     clear: () => count(now()) && set(NONE),
     moveSounds,
+    /** The end of a Strip the nudge keys trim, once one is picked, and how long the Strip was then. */
+    edge,
+    /** Strip i as `next`, whose `edge` was dragged. False: refused, and why is said. */
+    trimTo: (i: number, next: SceneEntry, edge: Edge) => make('Trim Scene', entryAt(i, next, edge).change, now()),
+    say,
     /** Sound `i`, which a drag began on as `was`, becomes `next`. False: refused, and why is said. */
     changeSound(i: number, was: Audio, next: Audio, name: string) {
       const { audio } = o.film()

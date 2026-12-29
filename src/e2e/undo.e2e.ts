@@ -246,3 +246,34 @@ test('not while an Export runs, and it says why', async () => {
     await app.close()
   }
 })
+
+test('an edit made right after an undo waits for it, then lands: nobody is blamed', async () => {
+  const dir = project()
+  const { app, page } = await launch({ project: dir })
+  // Both keys in one go: a hand on the keyboard can be faster than the file and the page's next look at it.
+  const quick = (...keys: { key: string; code: string; shiftKey?: boolean; metaKey?: boolean; ctrlKey?: boolean }[]) => page.evaluate((keys) => { for (const k of keys) document.activeElement!.dispatchEvent(new KeyboardEvent('keydown', { ...k, bubbles: true, cancelable: true })) }, keys)
+  const z = { key: 'z', code: 'KeyZ', ...(process.platform === 'darwin' ? { metaKey: true } : { ctrlKey: true }) }
+  const start = () => read(dir).audio[0].start
+  try {
+    await lane(page).focus()
+    for (const n of [1, 2, 3]) {
+      await page.keyboard.press('ArrowRight')
+      await expect.poll(start).toBeCloseTo(n / 30, 5)
+    }
+    // The lane's own key: from where the undo put it.
+    await quick(z, { key: 'ArrowLeft', code: 'ArrowLeft' })
+    await expect.poll(start).toBeCloseTo(1 / 30, 5)
+    // A command of the menus, between two undos: each in its turn. 1 -> 2 (undo of the last) -> 12 -> 2.
+    await expect(lane(page)).toHaveAttribute('aria-valuenow', String(start()))
+    await lane(page).press('Enter')
+    await quick(z, { key: '>', code: 'Period', shiftKey: true })
+    await expect.poll(start).toBeCloseTo(12 / 30, 5)
+    await expect(lane(page)).toHaveAttribute('aria-valuenow', String(start()))
+    await quick({ key: '.', code: 'Period' }, z, { key: '.', code: 'Period' }, z)
+    await says(app, page, 'Undo Move sound', 'Redo Move sound')
+    await expect.poll(start).toBeCloseTo(12 / 30, 5)
+    await expect(page.locator('#files-status')).not.toContainText('Agent')
+  } finally {
+    await app.close()
+  }
+})
