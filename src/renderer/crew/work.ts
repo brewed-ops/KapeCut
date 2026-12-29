@@ -19,13 +19,15 @@ export const FRESH = 7000
 const ENDS = ['needs-sign-in', 'plan-used-up', 'done', 'failed']
 const isPage = (file: string) => /^[^.].*\.html?$/i.test(file) && !file.startsWith('style/')
 
-/** The one Scene a line of the AI names, by its file or as people say it. None, or more than one: undefined. */
+/** The one Scene a line of the AI names: by its file, or else as people say it. None, or more than one: undefined. */
 export function named(text: string, scenes: readonly string[]): string | undefined {
+  const pages = new Set(text.match(/[\w./-]+\.html?\b/gi)?.map((p) => scenes.find((s) => s === p || s.endsWith(`/${p}`)) ?? p)) // also one that is not there yet
+  if (pages.size) return pages.size === 1 ? [...pages][0] : undefined
   const plain = (s: string) => ` ${s.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim()} `
   const said = plain(text)
   const found = scenes.filter((file) => {
     const name = plain(pageName(file))
-    return text.includes(file) || (name.trim().length > 3 && said.includes(name))
+    return name.trim().length > 3 && said.includes(name)
   })
   return found.length === 1 ? found[0] : undefined
 }

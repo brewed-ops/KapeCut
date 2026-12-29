@@ -351,7 +351,10 @@ export function wireShow(o: Film) {
         if (!goal) continue
         // What is scrolled away is worked on from the edge of the Timeline, never over the panel beside it
         const s = scrollNow
-        if (id.startsWith('timeline-') && goal.y > s.top && goal.y < s.bottom) goal.x = max(s.left + 6, min(s.right - 12, goal.x))
+        if (id.startsWith('timeline-') && goal.y > s.top && goal.y < s.bottom) {
+          goal.x = max(s.left + 6, min(s.right - 12, goal.x))
+          goal.edge = s.right
+        }
         linger.set(id, { goal, left: LINGER })
       }
       for (const [id, stays] of linger) if (!goals[id]) (stays.left -= seconds) > 0 ? (goals[id] = stays.goal) : linger.delete(id)

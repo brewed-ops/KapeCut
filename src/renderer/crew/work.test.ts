@@ -32,6 +32,8 @@ test('a line that names two Scenes, or none, names no place', () => {
   expect(named('First pour, then basil', SCENES)).toBeUndefined()
   expect(named('All good', SCENES)).toBeUndefined()
   expect(named('scenes/basil.html is next', SCENES)).toBe('scenes/basil.html')
+  expect(named('basil.html is next', SCENES)).toBe('scenes/basil.html')
+  expect(named('New last Scene, last-sip.html, with the cup from first pour', SCENES)).toBe('last-sip.html')
 })
 
 test('words of a while ago are not said as if they were now', () => {

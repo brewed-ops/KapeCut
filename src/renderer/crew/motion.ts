@@ -26,6 +26,8 @@ export type Goal = Point & {
   clip?: string | null
   /** Its name tag stands over the arrow, clear of the names in the row it works on (#118). */
   above?: boolean
+  /** Its name tag stays left of this, in window px: what is beyond is read by the user. Left out: the window's own edge. */
+  edge?: number
 }
 /** live: calm, as the Agent works. press and build: the two fast steps of a Replay build. */
 export type Pace = 'live' | 'press' | 'build'
@@ -444,7 +446,7 @@ function moveCursor(s: Draft, w: World, c: Cursor, n: number, part: number, back
     t.y = ay + ((t.y - ay) / slack) * reach
   }
   t.turn += (clamp((t.x - c.x - hx * c.side) * 0.016, -0.3, 0.3) - t.turn) * ease(20)
-  c.side += ((c.x + 14 + wide > w.view.w - 6 ? -1 : 1) - c.side) * ease(16)
+  c.side += ((c.x + 14 + wide > (goal?.edge ?? w.view.w - 6) ? -1 : 1) - c.side) * ease(16)
 
   if (round(s.time / H) % 2 === 0) c.trail = [[c.x, c.y] as const, ...c.trail.slice(0, round((sweep ? 0.2 : 0.11) / (2 * H)) - 1)]
   const out = hypot(c.x - seat.x, c.y - seat.y)
@@ -474,7 +476,7 @@ function hold(s: Draft, w: World, seconds: number): Crew {
       if (c.docked || hypot(x - c.x, y - c.y) > 110) c.shown = 0 // it does not fly there: it shows up there
       const [hx, hy] = hang(c)
       const wide = w.wide?.[c.id] ?? w.tags[c.member]
-      const side = x + 14 + wide > w.view.w - 6 ? -1 : 1
+      const side = x + 14 + wide > (goal.edge ?? w.view.w - 6) ? -1 : 1
       Object.assign(c, { ...body(), x, y, docked: false, homing: false, age: 9, gain: 1, trip: 0, turn: 0, turning: 0, stretch: 0, press: 0, pressing: 0, dot: 0, side, wide, above: goal.above ? 1 : 0, clip: undefined, trail: [], shown: min(1, c.shown + fade) })
       c.tag = { ...body(), x: x + hx * side, y: y + (goal.above ? -TAG_H - ABOVE : hy), turn: 0 }
       place(c.aim, x, y)

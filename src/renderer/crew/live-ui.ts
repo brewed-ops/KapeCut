@@ -18,7 +18,6 @@ const MAX_LINES = 200
 const NEAR = 14 // px from its place, drift included: it has arrived
 const TAG = 74 // px a name tag takes beside its arrow, so on the last clips it stays off the panel next door
 const BACK = 2600 // ms the one at work looks at what was saved, then it goes on
-const SAYS = 190 // px a tag with words takes, so it stays off the Stage beside the Timeline
 const HOLD = 1600 // ms a cursor works the end of a clip it has come to, then it rests there
 
 /** A Step in the log. time: '' for one from before the Project opened, which nobody saw happen. */
@@ -156,10 +155,11 @@ export function wireLive(opened: number, cursors: boolean) {
     }
     const [top, bottom] = [r.top + r.height * 0.35, r.top + r.height * 0.7]
     const [left, right] = [Math.max(r.left, box.left), Math.min(r.right, box.right)]
-    const most = box.right - SAYS
-    if (strip && right - left > 30) return { left: Math.min(left + 12, most), right: Math.min(right - 14, most), top, bottom }
-    if (r.right + 12 < most) return { left: r.right + 12, right: Math.min(most, r.right + 260), top, bottom }
-    return { left: Math.max(box.left + 6, most - 60), right: Math.max(box.left + 8, most), top, bottom }
+    if (strip && right - left > 30) return { left: left + 12, right: right - 14, top, bottom }
+    if (box.right - r.right > 70) return { left: r.right + 12, right: Math.min(box.right - 20, r.right + 260), top, bottom }
+    // The film fills the view: the next Scene comes at its end
+    const end = Math.min(r.right, box.right) - 14
+    return { left: Math.max(box.left + 6, end - 90), right: Math.max(box.left + 8, end), top, bottom }
   }
   const toWork = () => {
     if (!work || !cursors) return
@@ -168,7 +168,7 @@ export function wireLive(opened: number, cursors: boolean) {
       if (!work) return null
       crew.say(id, saysNow(work, Date.now()))
       const r = room(work)
-      return r ? { ...wander(performance.now(), r, crew.still()), above: !!$('strips').children.length } : null
+      return r ? { ...wander(performance.now(), r, crew.still()), above: !!$('strips').children.length, edge: $('timeline').getBoundingClientRect().right } : null
     })
   }
   const leaveWork = (was: Work) => {
