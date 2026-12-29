@@ -29,3 +29,9 @@ outside KapeCut.
 The fonts in src/renderer/styles/fonts (Archivo Black, Geist, Geist Mono) are under
 the SIL Open Font License 1.1, not the MIT License; their licence texts are the
 OFL-*.txt files beside them.
+
+FFmpeg (the programs ffmpeg and ffprobe) is not part of KapeCut and not under the MIT
+License. KapeCut fetches a build of it when a computer has none that will do, and runs
+it as a separate program. That build is under the GNU General Public License, version 3
+or later: resources/licences/FFMPEG.txt says which build, where it comes from and where
+its source code is, and GPL-3.0.txt beside it is the licence.
