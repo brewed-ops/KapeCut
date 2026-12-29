@@ -2,7 +2,7 @@ import { app, BrowserWindow, dialog, type WebContents } from 'electron'
 import { basename } from 'node:path'
 import type { Into, Look, Opens, Picked, Taken } from '../renderer/footage/footage'
 import { handle } from './app-sender'
-import { moveClip, needTools, readAssets, readFootage, removeFootage, takeFootage } from './footage'
+import { guessOlder, moveClip, needTools, readAssets, readFootage, removeFootage, setVoice, takeFootage } from './footage'
 import type { Trash } from './templates'
 import type { VideoTools } from './video-tools'
 import { voiceWave } from './voice-wave'
@@ -20,6 +20,7 @@ export function handleFootage(o: { project: () => string | null; trash: Trash; b
   let picks = 0
   let picked: { id: number; paths: string[] }[] = [] // by the open dialog, until the page has them taken
   let asks = 0
+  let guessing: Promise<unknown> | undefined // sounds that came in with an older KapeCut
   const waiting = new Map<number, { kind: Opens; done: (seen: Look) => void; fail: (e: Error) => void }>()
 
   const open = () => {
@@ -77,6 +78,7 @@ export function handleFootage(o: { project: () => string | null; trash: Trash; b
   })
   handle('footage:files', () => {
     const dir = o.project()
+    if (dir && !guessing && o.tools.state().kind === 'ready') guessing = guessOlder(dir, new AbortController().signal).catch((e) => console.error('[kapecut] The sounds of this Project could not be looked at:', e)).finally(() => (guessing = undefined))
     return dir ? readAssets(dir) : []
   })
   const asInto = (into: unknown): Into => (into === 'follow' ? 'follow' : 'footage')
@@ -105,6 +107,12 @@ export function handleFootage(o: { project: () => string | null; trash: Trash; b
   handle('footage:stop', () => job?.abort())
   // Also while others are still copied: each waits for its turn at the lists.
   handle('footage:remove', (_e, file: unknown) => removeFootage(open(), file, o.trash))
+  // The page and the captions hear of it as of any change of that file.
+  handle('footage:voice', (_e, file: unknown, voice: unknown) => {
+    const dir = o.project()
+    if (!dir) throw new Error('No Project open')
+    return setVoice(dir, file, voice)
+  })
   handle('footage:wave', (_e, file: unknown) => {
     const dir = o.project()
     return dir ? voiceWave(dir, file, o.tools.state().kind === 'ready') : null

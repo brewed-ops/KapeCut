@@ -1,6 +1,6 @@
 import { execFileSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync, statSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync, statSync, utimesSync } from 'node:fs'
 import { createServer, type ServerResponse } from 'node:http'
 import type { AddressInfo } from 'node:net'
 import { tmpdir } from 'node:os'
@@ -57,6 +57,14 @@ function clip(name: string, seconds = 1) {
   writeFileSync(join(project, `footage/${name}.mp4`), 'x')
   execFileSync('ffmpeg', ['-v', 'error', '-y', '-f', 'lavfi', '-i', `sine=d=${seconds}`, join(project, `footage/${name}.voice.flac`)])
   writeFileSync(list, JSON.stringify({ version: 1, clips: [...clips, { file: `footage/${name}.mp4`, voice: `footage/${name}.voice.flac`, name, seconds, width: 90, height: 160 }] }))
+}
+/** A sound file of the user's, as KapeCut puts one in. */
+function sound(name: string, voice: boolean, tone = 'sine=d=1') {
+  const list = join(project, '.kapecut/footage.json')
+  const { clips = [], files = [] } = existsSync(list) ? JSON.parse(readFileSync(list, 'utf8')) : {}
+  const file = `footage/${name}`
+  execFileSync('ffmpeg', ['-v', 'error', '-y', '-f', 'lavfi', '-i', tone, join(project, file)])
+  writeFileSync(list, JSON.stringify({ version: 1, clips, files: [...files.filter((f: { file: string }) => f.file !== file), { kind: 'sound', file, name, seconds: 1, voice }] }))
 }
 const film = (captions?: unknown) => writeFileSync(join(project, 'project.json'), JSON.stringify({ size: { w: 90, h: 160 }, scenes: ['a.html'], ...(captions !== undefined && { captions }) }))
 const brief = (captions: boolean) => writeFileSync(join(project, '.kapecut/brief.json'), JSON.stringify({ version: 1, way: 'scratch', notes: '', captions }))
@@ -334,4 +342,56 @@ test('the AI waits a while for words that are on their way, never for the downlo
   await until(() => (go(), !words.busy()))
   await waited
   expect(Object.keys(await wordsIn(project))).toHaveLength(1)
+})
+
+test('a sound file that is a voice is heard as a clip is, and music is not', async () => {
+  sound('my-voice.m4a', true), sound('song.wav', false), film({}), brief(true)
+  const { words } = open(async () => [['Hello', 0, 1]])
+  await words.want()
+  await until(() => !words.busy() && !words.state().waits)
+  expect(await wordsIn(project)).toEqual({ 'footage/my-voice.m4a': [['Hello', 0, 1]] })
+  expect(words.state()).toMatchObject({ sounds: true, waits: false })
+  expect(words.state().voiceless).toBeUndefined()
+})
+
+test('another recording under the same name is heard again, of the same size too; the same one with a new time is not', async () => {
+  sound('voice.wav', true), film({}), brief(true)
+  let tries = 0
+  const { words } = open(async () => [[`take ${++tries}`, 0, 1]])
+  const heardNow = async () => (await words.look(), await until(() => !words.busy() && !words.state().waits), (await wordsIn(project))['footage/voice.wav'][0][0])
+  await words.want()
+  expect(await heardNow()).toBe('take 1')
+  const { size } = statSync(join(project, 'footage/voice.wav'))
+  utimesSync(join(project, 'footage/voice.wav'), 1, 1)
+  expect(await heardNow()).toBe('take 1')
+  sound('voice.wav', true, 'sine=f=900:d=1')
+  expect(statSync(join(project, 'footage/voice.wav')).size).toBe(size)
+  expect(await heardNow()).toBe('take 2')
+})
+
+test('said to be music, its words go; a voice again, it is heard again', async () => {
+  sound('talk.wav', true), film({}), brief(true)
+  const { words } = open(async () => [['Hello', 0, 1]])
+  await words.want()
+  await until(() => !words.busy() && !words.state().waits)
+  sound('talk.wav', false)
+  const before = heard.length
+  await words.look()
+  expect([await wordsIn(project), heard.length, words.state().voiceless]).toEqual([{}, before + 1, true])
+  words.seen()
+  expect(words.state().voiceless).toBeUndefined()
+  sound('talk.wav', true)
+  await words.look()
+  await until(() => !words.busy())
+  expect(Object.keys(await wordsIn(project))).toEqual(['footage/talk.wav'])
+})
+
+test('a film that was to have captions against the user\'s No says so, until they read it or ask for them', async () => {
+  sound('talk.wav', true), film(), brief(false)
+  const { words } = open()
+  await words.look()
+  words.refuse()
+  expect(lineSays(words.state())!.text).toMatch(/^Your film has no captions/)
+  words.seen()
+  expect(lineSays(words.state())).toBeNull()
 })

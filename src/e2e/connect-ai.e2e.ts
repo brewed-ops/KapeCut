@@ -100,7 +100,7 @@ test('two choices; the sign-in page closed, opened again and done; no internet; 
       await settings.getByRole('button', { name: 'Change' }).click()
       await list.getByRole('menuitemradio', { name: /^Claude/ }).click()
       await expect(settings.locator('#your-ai')).toHaveText('Claude, signed in', { timeout: 15_000 })
-      expect(JSON.parse(readFileSync(join(root, 'user', 'settings.json'), 'utf8')).agent).toBe('claude')
+      await expect.poll(() => JSON.parse(readFileSync(join(root, 'user', 'settings.json'), 'utf8')).agent).toBe('claude')
     } finally {
       await app.close()
     }

@@ -11,6 +11,7 @@ import { putFile } from './film/files'
 import { fontName, kindOf, looksOwn, PLAYS, SOUND_EXT, svgWhole, whyNot, type Kind } from './footage-kinds'
 import { readerOf, run } from './reference'
 import type { Trash } from './templates'
+import { isVoice, LOOKED_AT, RATE, traitsOf } from './voice-or-music'
 import { dropWave, voiceWave } from './voice-wave'
 
 export type { Clip, FootageProgress } from '../renderer/footage/footage'
@@ -80,8 +81,8 @@ const home = (project: string) => {
   return hiddenHome(project)
 }
 
-/** An Asset and the file it was made from. */
-type KeptAsset = Asset & { size?: number; when?: number }
+/** An Asset and the file it was made from. music: it was looked at, and is no voice. */
+type KeptAsset = Asset & { size?: number; when?: number; music?: true }
 type List = { clips: Kept[]; files: KeptAsset[] }
 /** What is on the list and still on the disk. */
 async function readList(project: string): Promise<List> {
@@ -101,7 +102,7 @@ async function readList(project: string): Promise<List> {
       const base = { file: f.file, name: f.name, ...(Number.isFinite(f.size) && { size: f.size }), ...(Number.isFinite(f.when) && { when: f.when }) }
       const small = (await is(smallOf(f.file))) && { small: smallOf(f.file) }
       if (f.kind === 'image' && [f.width, f.height].every(Number.isFinite)) list.files.push({ kind: 'image', ...base, width: f.width, height: f.height, clear: f.clear === true, ...(f.logo === true && { logo: true }), ...small })
-      if (f.kind === 'sound' && Number.isFinite(f.seconds)) list.files.push({ kind: 'sound', ...base, seconds: f.seconds })
+      if (f.kind === 'sound' && Number.isFinite(f.seconds)) list.files.push({ kind: 'sound', ...base, seconds: f.seconds, ...(f.voice === true && { voice: true }), ...(f.voice === false && { music: true }) })
       if (f.kind === 'font' && typeof f.family === 'string') list.files.push({ kind: 'font', ...base, family: f.family, ...small })
     }
     return list
@@ -112,20 +113,72 @@ async function readList(project: string): Promise<List> {
 const readKept = async (project: string) => (await readList(project)).clips
 const smallOf = (file: string) => `${SMALL}/${basename(file)}.jpg`
 const asClip = ({ file, voice, name, seconds, width, height }: Kept): Clip => ({ file, voice, name, seconds, width, height })
-const asAsset = ({ size, when, ...asset }: KeptAsset): Asset => asset
+const asAsset = ({ size, when, music, ...asset }: KeptAsset): Asset => asset
+/** As it is on the disk, where the AI reads it: a sound that was looked at says `voice` either way. */
+const written = ({ music, ...file }: KeptAsset) => (music ? { ...file, voice: false } : file)
 /** Writes the part of the list that changed; the other stays as it is. */
 const writeKept = async (project: string, clips?: Kept[], files?: KeptAsset[]) => {
   const now = await readList(project)
   const [c, f] = [clips ?? now.clips, files ?? now.files]
   const file = join(home(project), LIST)
   markCopied(file)
-  return writeAtomic(file, JSON.stringify({ version: 1, clips: c, ...(f.length && { files: f }) }, null, 2) + '\n').finally(() => forgetCopied(file))
+  return writeAtomic(file, JSON.stringify({ version: 1, clips: c, ...(f.length && { files: f.map(written) }) }, null, 2) + '\n').finally(() => forgetCopied(file))
 }
 
 /** The clips of the Project that are still on the disk, in the order they came. */
 export const readFootage = async (project: string): Promise<Clip[]> => (await readKept(project)).map(asClip)
 /** The pictures, sounds and fonts of the user's that are, in the order they came. */
 export const readAssets = async (project: string): Promise<Asset[]> => (await readList(project)).files.map(asAsset)
+
+/** Every voice of the user's own in the Project: that of each clip, and each sound file somebody speaks in. What is heard for captions. */
+export async function readVoices(project: string): Promise<{ file: string; name: string; seconds: number; clip: boolean }[]> {
+  const { clips, files } = await readList(project)
+  return [
+    ...clips.flatMap(({ voice, name, seconds }) => (voice ? [{ file: voice, name, seconds, clip: true }] : [])),
+    ...files.flatMap((f) => (f.kind === 'sound' && f.voice ? [{ file: f.file, name: f.name, seconds: f.seconds, clip: false }] : [])),
+  ]
+}
+
+/** The user says whether a sound is their voice or music. That stands, whatever KapeCut would guess. */
+export const setVoice = (project: string, file: unknown, voice: unknown) =>
+  inLine(async () => {
+    const { files } = await readList(project)
+    const sound = files.find((f) => f.file === file)
+    if (sound?.kind !== 'sound' || typeof voice !== 'boolean') throw new Error('This sound is not there any more')
+    await writeKept(project, undefined, files.map((f) => (f === sound ? asSpoken(sound, voice) : f)))
+  })
+const asSpoken = ({ voice: _, music: __, ...sound }: KeptAsset & { kind: 'sound' }, voice: boolean): KeptAsset => ({ ...sound, ...(voice ? { voice: true } : { music: true }) })
+
+/** Whether somebody speaks in a sound, by its first seconds. Never throws: one that cannot be looked at is music. */
+async function guessed(path: string, reader: string, name: string, stop: AbortSignal, take = 0) {
+  const got: Buffer[] = []
+  try {
+    await run('ffmpeg', ['-v', 'error', '-nostdin', '-protocol_whitelist', 'file', '-f', reader, '-t', String(LOOKED_AT), '-i', path, '-map', `0:a:${take}`, '-ac', '1', '-ar', String(RATE), '-f', 's16le', 'pipe:1'], { stop, each: (d) => got.push(d) })
+    const all = new Uint8Array(Buffer.concat(got))
+    return isVoice(await traitsOf(new Int16Array(all.buffer, 0, all.length >> 1)), name)
+  } catch (e) {
+    stop.throwIfAborted()
+    console.error('[kapecut] A sound could not be looked at:', e instanceof Error ? e.message : e)
+    return false
+  }
+}
+/** The same for the sounds an older KapeCut took in. True: something is new. The caller runs one at a time. */
+export async function guessOlder(project: string, stop: AbortSignal): Promise<boolean> {
+  let news = false
+  for (const f of (await readList(project)).files) {
+    if (f.kind !== 'sound' || f.voice || f.music) continue
+    const kind = await kindOf(join(project, f.file))
+    const voice = !!kind && 'reader' in kind && (await guessed(join(project, f.file), kind.reader, f.name, stop))
+    await inLine(async () => {
+      const { files } = await readList(project)
+      const now = files.find((o) => o.file === f.file)
+      if (now?.kind !== 'sound' || now.voice || now.music) return // the user was quicker
+      await writeKept(project, undefined, files.map((o) => (o === now ? asSpoken(now, voice) : o)))
+      news = true
+    })
+  }
+  return news
+}
 
 /** Takes a clip and its voice, or another file of the user's, out of the Project, to the OS trash. The user's own file is somewhere else and stays. */
 export const removeFootage = (project: string, file: unknown, trash: Trash) =>
@@ -338,7 +391,7 @@ async function takeAsset(project: string, f: Found, kind: Exclude<Kind, { what: 
     await mkdir(tmp, { recursive: true })
     let name = kind.what === 'sound' ? `file${SOUND_EXT[kind.reader] ?? '.bin'}` : `file.${kind.ext}`
     await copyTo(f, join(tmp, name), o.signal, (part) => o.progress(0.5 * part))
-    let asset: Asset
+    let asset: KeptAsset
     let small: Uint8Array | undefined
     if (kind.what === 'sound') {
       const input = ['-protocol_whitelist', 'file', '-f', kind.reader, '-i']
@@ -364,8 +417,9 @@ async function takeAsset(project: string, f: Found, kind: Exclude<Kind, { what: 
       }).catch(broken)
       if (seconds < 0.02) throw new Unusable('there is no sound in it')
       if (seconds > MAX_SOUND_MINUTES * 60 + 1) throw new Unusable(tooLong)
+      const voice = await guessed(join(tmp, name), kind.reader, f.name, o.signal, info.take)
       if (!keep) name = 'ready.flac'
-      asset = { kind: 'sound', file: '', name: f.name, seconds: Math.round(seconds * 1000) / 1000 }
+      asset = asSpoken({ kind: 'sound', file: '', name: f.name, seconds: Math.round(seconds * 1000) / 1000 }, voice)
     } else {
       if (kind.what === 'image' && kind.ext === 'svg' && !(await svgWhole(join(tmp, name)))) throw new Unusable('a part of it is in another file. Save it as a PNG, then add that')
       if (kind.what === 'image' && kind.ext === 'heic') {
@@ -401,7 +455,7 @@ async function takeAsset(project: string, f: Found, kind: Exclude<Kind, { what: 
       asset.file = file
       if (small && asset.kind !== 'sound') await putFile(join(home(project), 'small', basename(smallOf(file))), small).then(() => Object.assign(asset, { small: smallOf(file) }), (e) => console.error('[kapecut] A small picture could not be kept:', e))
       await writeKept(project, undefined, [...(await readList(project)).files, { ...asset, size: f.size, when: f.when }])
-      return asset
+      return asAsset(asset)
     })
   } finally {
     forgetCopied(tmp)

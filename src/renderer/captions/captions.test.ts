@@ -1,4 +1,6 @@
 import { expect, test } from 'vitest'
+import { sceneLayout } from '../viewer/scene-layout'
+import type { Strip } from '../viewer/strips'
 import { captionParts, linesOfWords, readStyle, type Heard } from './captions'
 
 const TALL = { w: 1080, h: 1920 }
@@ -80,4 +82,47 @@ test('the style is the film\'s own, and is put right where it could not be read'
   expect(p.rows).toHaveLength(1)
   expect(p.y).toBeGreaterThan(500)
   expect(p.y).toBeLessThan(900)
+})
+
+/** A film at 30 fps of these Scenes, as sceneLayout lays it out: [file, its length, what its Strip says]. */
+const strips = (...all: [string, number, Partial<Strip>?][]) => sceneLayout(all.map(([file, total, more]) => ({ file, total, ...more })), 30).strips()
+const REC = 'footage/my-voice.m4a'
+const count = { [REC]: said('one two three. four five six. seven eight nine.') } // 0, 0.9 and 1.8 s
+const at = (file: string, film: ReturnType<typeof strips>, sound: object = {}) => make([{ file: REC, start: 0, ...sound }], count, { file, strips: film }).map((p) => [p.text, +p.from.toFixed(2)])
+
+test('a recording with its own place in the film has its words in every Scene it is heard in, in that Scene\'s time', () => {
+  const film = strips(['a.html', 1], ['b.html', 1], ['c.html', 3])
+  expect(at('a.html', film)).toEqual([['one two three.', 0]])
+  expect(at('b.html', film)).toEqual([['four five six.', 0], ['seven', 0.8]]) // from 1 s of the film on
+  expect(at('c.html', film)).toEqual([['eight nine.', 0.1]])
+  expect(at('a.html', film, { start: 0.5 })).toEqual([['one two', 0.5]])
+  expect(at('b.html', film, { start: 1.2, from: 0.9, to: 1.8 })).toEqual([['four five six.', 0.2]])
+  expect(make([{ file: REC, start: 0 }], count, { file: 'a.html' })).toEqual([]) // nobody knows where it is
+})
+
+test('it stays with the voice when a Scene is moved, trimmed, slowed down or turned off', () => {
+  expect(at('a.html', strips(['b.html', 0.9], ['a.html', 1]))).toEqual([['four five six.', 0]])
+  expect(at('a.html', strips(['b.html', 0.9], ['a.html', 3, { from: 1 }]))).toEqual([['four five six.', 1], ['seven eight nine.', 1.9]])
+  expect(at('a.html', strips(['b.html', 0.9, { off: true }], ['a.html', 0.9]))).toEqual([['one two three.', 0]])
+  // At half its speed a second of the film is half a second of the Scene, and the marked word goes along.
+  const [, slow] = make([{ file: REC, start: 0 }], count, { file: 'a.html', strips: strips(['a.html', 1, { speed: 0.5 }]) })
+  expect([slow.text, slow.from, slow.words[1][0]]).toEqual(['four five six.', expect.closeTo(0.45), expect.closeTo(0.6)])
+})
+
+test('a Scene that is only split has the same captions; shown twice, or on a hold, it has none that would be wrong', () => {
+  const whole = make([{ file: REC, start: 0 }], count, { file: 'a.html', strips: strips(['a.html', 3]) })
+  const cut = make([{ file: REC, start: 0 }], count, { file: 'a.html', strips: strips(['a.html', 3, { to: 0.5 }], ['a.html', 3, { from: 0.5 }]) })
+  expect(cut.map((p) => [p.id, p.text, +p.from.toFixed(3)])).toEqual(whole.map((p) => [p.id, p.text, +p.from.toFixed(3)]))
+  expect(at('a.html', strips(['a.html', 1], ['a.html', 1]))).toEqual([])
+  // Held on second 0.9 for a second: what is said meanwhile is nowhere, and what comes after is not there early.
+  const held = make([{ file: REC, start: 0 }], count, { file: 'a.html', strips: strips(['a.html', 3, { to: 0.9 }], ['a.html', 3, { hold: 0.9, length: 0.9 }], ['a.html', 3, { from: 0.9 }]) })
+  expect(held.map((p) => p.text)).toEqual(['one two three.', 'seven eight nine.'])
+  expect(held.filter((p) => p.from <= 0.9 && p.to > 0.9)).toEqual([])
+})
+
+test('a word right on a cut is in the Scene that starts there, and in no other', () => {
+  const words = { [REC]: [['one', 0, 0.4], ['two', 0.8, 1.2], ['three', 1.3, 1.7]] as Heard }
+  const texts = (audio: object[], film?: ReturnType<typeof strips>) => ['a.html', 'b.html'].map((file) => make(audio, words, { file, strips: film }).map((p) => p.text).join(' '))
+  expect(texts([{ file: REC, start: 0 }], strips(['a.html', 1], ['b.html', 1]))).toEqual(['one', 'two three'])
+  expect(texts([{ file: REC, scene: 'a.html', start: 0, from: 0, to: 1 }, { file: REC, scene: 'b.html', start: 0, from: 1, to: 2 }])).toEqual(['one', 'two three'])
 })

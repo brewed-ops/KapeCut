@@ -1,4 +1,4 @@
-// Captions: the words KapeCut heard in the user's clips, as Parts of the Scene that has the voice (#120, ADR 0023). KapeCut and
+// Captions: the words KapeCut heard in the user's clips and voice recordings, as Parts of the Scenes the voice is heard in (#120, ADR 0023). KapeCut and
 // check-scenes.mjs both run this file. kc-parts.js draws them. Its types are in src/renderer/captions/captions.ts.
 import { PLATFORMS, freeArea, isNineSixteen } from './safe-zones.mjs'
 import { isVoiceOf } from './sounds.mjs'
@@ -108,22 +108,55 @@ function rowsOf(size, platforms) {
 const STAYS = 0.6 // seconds a line stays after its last word, when no other one comes
 const idOf = (file, from) => `says-${file.replace(/.*\//, '').replace(/(\.voice)?\.\w+$/, '').replace(/[^\w-]/g, '-').slice(0, 36)}-${Math.round(from * 1000)}`
 
+const EPS = 1e-6
+/** The Scene times two Strips both show, or a hold shows in the middle of the other. */
+const meet = (a, b) => Math.min(a.end, b.end) - Math.max(a.from, b.from) > EPS || (!b.speed && b.from > a.from + EPS && b.from < a.end - EPS)
+/**
+ * The pieces of a sound heard while the Scene `file` is on screen: from Scene time `start` on, seconds `from` to `to` of the sound file, `rate`
+ * seconds of the Scene to one of the sound. One that names its Scene is in Scene time already (ADR 0017). Any other has its place in the film, so it is
+ * worked out from what each Strip shows. None on a hold, where no Scene time passes, and none in a Strip whose moments the film shows twice: a Scene
+ * has one caption at a time, and the voice says other words there each time.
+ */
+function piecesIn(a, file, strips) {
+  const [start, from, to] = [a.start ?? 0, a.from ?? 0, a.to ?? Infinity]
+  if (a.scene !== undefined) return typeof a.scene === 'string' && isVoiceOf(a, file) ? [{ start, from, to, rate: 1 }] : []
+  const own = strips.filter((s) => s.play && isVoiceOf({ scene: s.file }, file))
+  const pieces = []
+  for (const s of own) {
+    const { play } = s
+    if (!play.speed || own.some((o) => o !== s && meet(play, o.play))) continue
+    const [a, b] = [Math.max(s.start, start), Math.min(s.start + (play.end - play.from) / play.speed, start + to - from)]
+    if (b - a < EPS) continue
+    // The Frame of a hold there is the last of what was said before it.
+    const late = own.some((o) => !o.play.speed && Math.abs(o.play.from - play.from) < EPS) ? 1e-3 : 0
+    const piece = { start: play.from + (a - s.start) * play.speed + late, from: from + a - start, to: from + b - start, rate: play.speed }
+    const last = pieces.at(-1)
+    // A Scene that was split and is still in one piece is one, so no line is cut there.
+    const on = last && last.rate === piece.rate && Math.abs(last.to - piece.from) < EPS && Math.abs(last.start + (last.to - last.from) * last.rate - piece.start) < EPS
+    if (on) last.to = piece.to
+    else pieces.push(piece)
+  }
+  return pieces
+}
+
 /**
  * The captions of the Scene `file`, as Parts for kcParts, in Scene time: a line is where its voice is, whatever the Strips show of the Scene.
- * audio: project.json's. words: by sound file. captions: project.json's. The Scene's length is not known here: kcParts cuts them at it.
+ * audio: project.json's. words: by sound file. captions: project.json's. strips: the film's, as placedSounds takes them. The Scene's length is not known here: kcParts cuts them at it.
  */
-export function captionParts({ file, audio, words, size, platforms, captions }) {
+export function captionParts({ file, audio, words, size, platforms, captions, strips = [] }) {
   const style = readStyle(captions)
   if (!style || !Array.isArray(audio)) return []
   const lines = audio.flatMap((a) => {
-    if (!isObject(a) || typeof a.scene !== 'string' || !isVoiceOf(a, file) || a.muted || a.volume === 0 || !Object.hasOwn(words, a.file)) return []
-    const [start, from, to] = [a.start ?? 0, a.from ?? 0, a.to ?? Infinity]
-    return linesOfWords(words[a.file], size).flatMap((line) => {
-      const heard = line.filter(([, b, e]) => (b + e) / 2 > from && (b + e) / 2 < to)
+    if (!isObject(a) || a.muted || a.volume === 0 || !Object.hasOwn(words, a.file)) return []
+    const pieces = piecesIn(a, file, strips)
+    if (!pieces.length) return []
+    return linesOfWords(words[a.file], size).flatMap((line) => pieces.flatMap(({ start, from, to, rate }) => {
+      // By its middle, and one right on a cut goes with what comes after it: in one Scene, never in both or in none.
+      const heard = line.filter(([, b, e]) => (b + e) / 2 > from - EPS && (b + e) / 2 < to - EPS)
       if (!heard.length) return []
-      const at = (t) => start + Math.min(Math.max(t, from), to) - from
+      const at = (t) => start + (Math.min(Math.max(t, from), to) - from) * rate
       return [{ id: idOf(a.file, line[0][1]), text: heard.map(([w]) => w).join(' '), from: at(heard[0][1]), to: at(heard.at(-1)[2] + STAYS), words: heard.map(([, b, e]) => [at(b), at(e)]) }]
-    })
+    }))
   }).sort((a, b) => a.from - b.from)
   const place = rowsOf(size, platforms ?? [])
   const own = Object.entries(style.scenes).find(([name]) => isVoiceOf({ scene: name }, file))?.[1]

@@ -3,14 +3,15 @@ import { join } from 'node:path'
 import { MB, type CaptionsNews } from '../renderer/captions/says'
 import { readWords, WORDS, type Heard, type Words } from '../renderer/captions/captions'
 import { changeBrief, hiddenHome, readBrief } from './brief'
-import type { Fetched } from './fetched'
+import { hashOf, type Fetched } from './fetched'
 import { putFile, readJson } from './film/files'
-import { readFootage } from './footage'
+import { readAssets, readVoices } from './footage'
+import { kindOf } from './footage-kinds'
 import { saveCaptions } from './project-files'
 import { run } from './study/ffmpeg'
 
-// Hears what is said in the user's clips (#120, ADR 0023), one clip after the other in the background, and keeps the words in the Project. The page
-// makes captions of them. Nothing waits for it for long: words that come late show late.
+// Hears what is said in the user's clips and in the sound files that are a voice (#120, ADR 0023), one after the other in the background, and keeps
+// the words in the Project. The page makes captions of them. Nothing waits for it for long: words that come late show late.
 
 const RATE = 16_000
 
@@ -28,10 +29,27 @@ export async function wantsCaptions(project: string) {
 /** The sound as the ears take it: 16 kHz, one channel, 16 bits. */
 async function soundOf(file: string, stop: AbortSignal) {
   const got: Buffer[] = []
-  await run('ffmpeg', ['-v', 'error', '-nostdin', '-protocol_whitelist', 'file', '-f', 'flac', '-i', file, '-vn', '-ac', '1', '-ar', String(RATE), '-f', 's16le', 'pipe:1'], { stop, behind: true, each: (d) => got.push(d) })
+  const kind = await kindOf(file)
+  if (!kind || !('reader' in kind)) throw new Error('This is no sound')
+  await run('ffmpeg', ['-v', 'error', '-nostdin', '-protocol_whitelist', 'file', '-f', kind.reader, '-i', file, '-vn', '-ac', '1', '-ar', String(RATE), '-f', 's16le', 'pipe:1'], { stop, behind: true, each: (d) => got.push(d) })
   const all = Buffer.concat(got)
   return all.subarray(0, all.length & ~1)
 }
+
+/** What was heard in one file. when, sha: of the file then, absent from an older KapeCut. */
+type Kept = { bytes?: number; when?: number; sha?: string; words: Heard }
+const same = new Map<string, boolean>() // files whose time changed, compared once
+/** Whether this is still the file that was heard: another one may have its name, and even its size. */
+async function isSame(path: string, had: Kept, { size, mtimeMs }: { size: number; mtimeMs: number }) {
+  if (had.bytes !== size) return false
+  if (!had.sha || had.when === mtimeMs) return true
+  const key = `${path} ${mtimeMs} ${had.sha}`
+  if (!same.has(key)) same.set(key, (await hashOf(path).catch(() => had.sha)) === had.sha)
+  return same.get(key)!
+}
+
+/** All of these were heard, and there is not a word in them. */
+export const nobodySpeaks = (voices: { file: string }[], words: Words) => voices.every(({ file }) => Object.hasOwn(words, file) && !words[file].length)
 
 export type Hear = (sound: Uint8Array, stop: AbortSignal, progress: (done: number) => void) => Promise<Heard>
 
@@ -49,27 +67,44 @@ export function captionWords(o: { project: () => string | null; tools: Fetched; 
   let was: { project: string; look: object } | undefined // how the captions looked that a Stop took out
   let answers: Promise<unknown> = Promise.resolve()
   const NONE = { film: false, told: undefined as boolean | undefined, wanted: false }
+  let sounds = false // a voice is a sound file, not a clip's
+  let voiceless = false // the film has captions, and no file has a voice for them
+  let read: string | undefined // the Project in which the user read that
+  let refused: string | undefined // the Project whose film was to have captions, and the user had said No
   let wants = NONE
   let waits = false // there are clips to hear
   let waiting: (() => void)[] = []
 
-  const state = (): CaptionsNews => ({ tools: o.tools.state(), size: MB(o.bytes), ...wants, stopped: offers && stopped === o.project(), waits, hearing, failed: !!failed && failed.project === o.project() && failed.files.size > 0, silent })
+  const state = (): CaptionsNews => ({ ...(sounds && { sounds }), ...(voiceless && read !== o.project() && { voiceless }), ...(refused && refused === o.project() && !wants.film && { refused: true as const }), tools: o.tools.state(), size: MB(o.bytes), ...wants, stopped: offers && stopped === o.project(), waits, hearing, failed: !!failed && failed.project === o.project() && failed.files.size > 0, silent })
   const tell = () => o.tell(state())
 
-  /** The voices nobody listened to yet. A clip that took the place of another one by its name has another size. */
+  /** The voices nobody listened to yet. What was heard in a file that is another one now, or is music after all, goes. */
   async function left(project: string) {
-    const has = (await readJson(join(project, WORDS)))?.clips ?? {}
-    const files: { file: string; bytes: number }[] = []
-    for (const { voice } of await readFootage(project)) {
-      const bytes = voice && (await stat(join(project, voice)).catch(() => null))?.size
-      if (voice && bytes && has[voice]?.bytes !== bytes && !(failed?.project === project && failed.files.has(voice))) files.push({ file: voice, bytes })
+    const has: Record<string, Kept | undefined> = (await readJson(join(project, WORDS)))?.clips ?? {}
+    const files: string[] = []
+    const old = (await readAssets(project)).filter((f) => f.kind === 'sound' && !f.voice && has[f.file]).map((f) => f.file)
+    for (const { file } of await readVoices(project)) {
+      const found = await stat(join(project, file)).catch(() => null)
+      if (!found?.size || (has[file] && (await isSame(join(project, file), has[file], found)))) continue
+      if (has[file]?.bytes !== undefined) old.push(file)
+      if (!(failed?.project === project && failed.files.has(file))) files.push(file)
     }
+    if (old.length) await change(project, (clips) => {
+        for (const file of old) if (JSON.stringify(clips[file]) === JSON.stringify(has[file])) delete clips[file] // unless it was heard anew meanwhile
+      }), o.heard()
     return files
   }
-  async function keep(project: string, file: string, bytes: number, words: Heard) {
-    const path = join(hiddenHome(project), WORDS.replace(/.*\//, ''))
-    const clips = (await readJson(path))?.clips ?? {}
-    await putFile(path, `${JSON.stringify({ version: 1, clips: { ...clips, [file]: { bytes, words } } })}\n`)
+  let writing: Promise<unknown> = Promise.resolve()
+  /** One after the other: each reads what is there, changes it and writes it back. */
+  const change = (project: string, how: (clips: Record<string, Kept | undefined>) => void) => {
+    const mine = writing.then(async () => {
+      const path = join(hiddenHome(project), WORDS.replace(/.*\//, ''))
+      const clips = (await readJson(path))?.clips ?? {}
+      how(clips)
+      await putFile(path, `${JSON.stringify({ version: 1, clips })}\n`)
+    })
+    writing = mine.catch(() => {})
+    return mine
   }
 
   async function work(project: string, stop: AbortSignal) {
@@ -77,7 +112,8 @@ export function captionWords(o: { project: () => string | null; tools: Fetched; 
     await o.video(stop)
     let count = 0
     for (let next = await left(project); next.length; next = await left(project)) {
-      const [{ file, bytes }] = next
+      const [file] = next
+      const path = join(project, file)
       const all = count + next.length
       const at = (done: number) => {
         const now = Math.floor((100 * (count + done)) / all) / 100
@@ -85,10 +121,12 @@ export function captionWords(o: { project: () => string | null; tools: Fetched; 
       }
       at(0)
       try {
-        const words = await o.hear(await soundOf(join(project, file), stop), stop, at)
+        const [{ size: bytes, mtimeMs: when }, sha] = [await stat(path), await hashOf(path)]
+        const words = await o.hear(await soundOf(path, stop), stop, at)
         stop.throwIfAborted()
-        await keep(project, file, bytes, words)
         count++
+        if (!(await readVoices(project)).some((v) => v.file === file)) continue // it was said to be music meanwhile
+        await change(project, (clips) => (clips[file] = { bytes, when, sha, words }))
         if (words.length) o.heard()
       } catch (e) {
         stop.throwIfAborted()
@@ -97,9 +135,8 @@ export function captionWords(o: { project: () => string | null; tools: Fetched; 
         failed.files.add(file)
       }
     }
-    const clips = await readFootage(project)
-    const words = await wordsIn(project)
-    if (count && clips.every((c) => !c.voice || (Object.hasOwn(words, c.voice) && !words[c.voice].length))) silent = true
+    const voices = await readVoices(project)
+    if (count && voices.length && nobodySpeaks(voices, await wordsIn(project))) silent = true
   }
 
   /** Listens to what is left, once there is something to listen with. Fetches it when it is not there: only after the user was told how large it is. */
@@ -133,10 +170,12 @@ export function captionWords(o: { project: () => string | null; tools: Fetched; 
   async function look() {
     const project = o.project()
     if (!project) return
-    const [now, files] = await Promise.all([wantsCaptions(project), left(project)]).catch(() => [NONE, []] as const)
+    const [now, files, voices, words] = await Promise.all([wantsCaptions(project), left(project), readVoices(project)]).then(async (all) => [...all, await wordsIn(project)] as const).catch(() => [NONE, [], [], {}] as const) // the words once those that are of no use are gone
     if (project !== o.project()) return
     wants = now
     waits = files.length > 0
+    sounds = voices.some((v) => !v.clip)
+    voiceless = now.film && !voices.length && !Object.values(words).some((w) => w.length)
     if (!wants.wanted) void stopJob()
     else if (waits && !job && o.tools.state().kind === 'ready' && failed?.project !== project && stopped !== project) begin()
     tell()
@@ -166,6 +205,7 @@ export function captionWords(o: { project: () => string | null; tools: Fetched; 
         const project = o.project()
         if (!project) return
         await changeBrief(project, { captions: on })
+        refused = undefined
         if (!on) (stopped = project), (offers = line), await Promise.all([stopJob(), o.tools.stop()])
         await turn(project, on)
         if (on) begin()
@@ -183,7 +223,9 @@ export function captionWords(o: { project: () => string | null; tools: Fetched; 
       await new Promise<void>((done) => (waiting.push(done), (timer = setTimeout(done, most)), stop.addEventListener('abort', () => done(), { once: true })))
       clearTimeout(timer)
     },
-    seen: () => ((silent = false), tell()),
+    seen: () => ((silent = false), (refused = undefined), (read = o.project() ?? undefined), tell()),
+    /** The film was to have captions, as somebody asked for in words, and the user's own No took them out: it is said. */
+    refuse: () => ((refused = o.project() ?? undefined), tell()),
     busy: () => !!job,
     /** KapeCut closes: no answer of the user's. */
     async stop() {

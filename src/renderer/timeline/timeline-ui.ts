@@ -950,6 +950,14 @@ export function wireTimeline(fps: number, tr: ReturnType<typeof createTransport>
       parts.set(film, beats)
       refit()
     },
+    /** The pictures of the Strips, as they come in. */
+    thumbs(all: (string | undefined)[]) {
+      list = list.map((s, i) => ({ ...s, thumb: all[i] }))
+      list.forEach(({ thumb }, i) => {
+        const el = strips.children[i] as HTMLElement | undefined
+        if (el && !el.classList.contains('off')) el.style.backgroundImage = thumb ? `url("${thumb}")` : ''
+      })
+    },
     /** Scenes that are still to come after the film. */
     toCome(next: Coming[]) {
       tail = next.length ? next.at(-1)!.to - next[0].from : 0

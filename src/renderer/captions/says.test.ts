@@ -33,3 +33,11 @@ test('while it is fetched, and after Stop, it says what becomes of the film with
   expect(lineSays(stopped)).toEqual({ text: 'No captions for now. They need 584 MB, only once. You can add them later too.', button: 'Get it', does: 'begin' })
   expect(lineSays({ ...stopped, wanted: false, stopped: true })).toEqual(lineSays(stopped)) // Stop is a No, and this is where it can be taken back
 })
+
+test('with a sound file among the voices it says files; captions that cannot be there are said in one line', () => {
+  expect(lineSays(news({ hearing: 0.5, sounds: true }))!.text).toBe('Listening to your files for the captions. You can go on meanwhile.')
+  expect(lineSays(news({ waits: false, silent: true, sounds: true }))!.text).toBe('Nobody speaks in your files, so there are no captions.')
+  const cannot = [lineSays(news({ waits: false, voiceless: true })), lineSays(news({ wanted: false, film: false, told: false, refused: true }))]
+  expect(cannot.map((l) => l!.text)).toEqual(['No captions: there is no voice in your files. Is one your voice? Say so in the Library.', 'Your film has no captions, as you said No to them. You can still ask for them.'])
+  for (const l of cannot) expect([l!.does, l!.text.length < 100]).toEqual(['seen', true])
+})
