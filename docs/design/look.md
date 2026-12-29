@@ -57,6 +57,10 @@ What is picked on the Timeline (#94) has a 2 px `--accent` line with a dark one 
 colour in every theme. The Strip under the playhead is lighter, picked or not. A drag around things is a thin accent box.
 A Part changed by hand (#102) has a small dot in `--on-crew` at its top right: quiet, and not told by colour alone.
 
+On the Stage (#103) a picked Part has a thin `--accent` frame between two dark lines (`--zone-ring`), so it shows on a film of any
+colour, with corners in `--stage-handle`, the same cream in every theme. Its name stands under it. The frame is dashed when its words
+go past the box, and the tag says so. A line it catches on runs over the whole picture with its name: Middle, Edge, Safe zone.
+
 ## Safe zone
 
 The zone (#88) lies over a film of any colour, so `--zone-shade` and `--zone-edge` are the same in every theme: a dark

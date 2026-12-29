@@ -66,7 +66,7 @@ export function wireTimeline(fps: number, tr: ReturnType<typeof createTransport>
   }
   const goTo = (part: FilmPart) => (tr.pause(), tr.seek(part.firstFrame / fps))
   const parts = wirePartLanes(fps, {
-    goTo: (part, e) => (goTo(part), part.id && select.click('part', hand.at(part), e)),
+    goTo: (part, e) => (goTo(part), part.id ? select.click('part', hand.at(part), e) : select.clear()),
     changed: () => layout(),
     picked: (part) => select.has('part', hand.at(part)),
   })
@@ -653,8 +653,8 @@ export function wireTimeline(fps: number, tr: ReturnType<typeof createTransport>
       pressed = strip
     }
     track.classList.add('held') // held (app.css): the playhead is at the pointer at once, mid-settle too
-    // A press on a Part nobody can edit goes to its start, and a drag from there scrubs; while adding a Note it picks the time under the pointer, as anywhere else.
-    if (part) (goTo(part), (clipX = e.clientX), (locked = part))
+    // A press on a Part nobody can edit goes to its start and lets go of what was picked, so the Motion panel is about this one; a drag from there scrubs; while adding a Note it picks the time under the pointer, as anywhere else.
+    if (part) (goTo(part), select.clear(), (clipX = e.clientX), (locked = part))
     dragX = e.clientX
     if (!part) seekAt(e.clientX)
     if (notes?.picksSpan() && k()) span = { from: Math.max(0, timeAt(e.clientX)), x: e.clientX, caught: snapping.find([timeAt(e.clientX)], e, inSpan), far: false, frames: [tr.frame, tr.frame] }
@@ -754,6 +754,7 @@ export function wireTimeline(fps: number, tr: ReturnType<typeof createTransport>
     layoutNotes,
     /** What Loop and an Export of the range go by (range-ui.ts). */
     range,
+    snapping,
     /** Where a Part's clip is in the window (part-lanes.ts). */
     clipBox: parts.clipBox,
     /** The Notes whose markers the lane shows and whose drags pick spans. */

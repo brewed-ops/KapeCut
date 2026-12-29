@@ -91,7 +91,7 @@ One named thing inside a Scene that starts and ends at a Scene time: a headline,
 _Avoid_: layer, clip, element, track
 
 **Hand edit**:
-A value of a Part the user changed in KapeCut: its start, end, words, place, size, colour or easing. Kept in `edits.json`, and it wins over the Scene's own value (ADR 0015). What the user did to a Strip, a sound or a marker is one too, in `project.json`. The Agent changes a hand edit only when the user asks. When a save from outside changed or dropped one, a line over the Lanes says which, with Put mine back and Keep it. It shows in every Strip of the Scene. A clip with one has a small dark dot; Edit > Put Part back takes it out.
+A value of a Part the user changed in KapeCut: its start, end, words, place, size, colour or easing. Kept in `edits.json`, and it wins over the Scene's own value (ADR 0015). What the user did to a Strip, a sound or a marker is one too, in `project.json`. The Agent changes a hand edit only when the user asks. When a save from outside changed or dropped one, a line over the Lanes says which, with Put mine back and Keep it. It shows in every Strip of the Scene. A clip with one has a small dark dot; Edit > Put Part back takes it out, and in the Motion panel each value has a button that does.
 _Avoid_: override, tweak
 
 **Lane**:
@@ -136,7 +136,7 @@ A dragged edge on the Timeline catching on what is within a few screen pixels: t
 _Avoid_: magnet, sticky
 
 **Stage**:
-The panel in the middle that shows the picture at the Project time on screen, fitted and centred. Its title row names the Scene and holds Note and Pencil.
+The panel in the middle that shows the picture at the Project time on screen, fitted and centred. Its title row names the Scene and holds Note and Pencil. A click on it picks a Part, the same as on the Timeline; what is drawn over the picture is never in a still or an Export.
 _Avoid_: viewer, preview, canvas
 
 **Scenes grid**:

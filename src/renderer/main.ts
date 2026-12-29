@@ -1,8 +1,8 @@
 import { parseProject, projectUrl, type Audio, type Project, type SceneEntry, type Size } from './viewer/project'
 import { filmBeats, type Beat } from './viewer/events'
-import { filmParts, type FilmPart, type Part } from './viewer/parts'
+import { filmParts, fullColour, partsOn, type FilmPart, type Part } from './viewer/parts'
 import { createEdits, editKey, type EditChanges, type Edits } from './viewer/edits'
-import { openScene, ownValues, partTimes, sceneBeats, sceneParts, setEdits, type SceneWindow } from './viewer/scene'
+import { openScene, ownValues, partTimes, partValues, sceneBeats, sceneParts, setEdits, type SceneWindow } from './viewer/scene'
 import { createTransport, MAX_SPEED } from './viewer/transport'
 import { frameAt } from './viewer/project-time'
 import type { Frames } from './timeline/range'
@@ -42,6 +42,8 @@ import { wireTemplatesTab } from './style/templates-tab'
 import { wireReference } from './style/reference-ui'
 import { wireTabs } from './panels/tabs'
 import { wireNow } from './now/now-ui'
+import { goesPast } from './stage/spill'
+import { wireStageEdit } from './stage/stage-edit'
 import { wireReplay } from './replay/replay-ui'
 import type { Style } from './style/template'
 import { wireZone } from './zone/zone-ui'
@@ -193,6 +195,8 @@ async function openProject(dir: string, opened: Project & { name: string }, path
     film = filmParts(layout, (file) => slots.get(file)!.parts ?? [], project.fps)
     around.set(film)
     zone.draw()
+    stageEdit.draw()
+    lookPast()
   }
   /** Shows values that are not saved yet, over the saved ones, on the Frame on screen; null takes them off. False during an Export. */
   const preview = (next: Edits | null) => {
@@ -359,6 +363,8 @@ async function openProject(dir: string, opened: Project & { name: string }, path
     $('scene-count').textContent = `${scene + 1} of ${laid.length}`
     if (!replay.running()) code.at(slot.file, sceneTime) // a replay shows the code it types over the panel
     around.at(t, scene, sceneTime)
+    stageEdit.draw()
+    if (!tr.playing) lookPast()
     notes.draw()
     zone.at(frameAt(t, project.fps))
     const problem = slot.error ?? slot.drawError
@@ -403,7 +409,6 @@ async function openProject(dir: string, opened: Project & { name: string }, path
   $('main').classList.toggle('tall', project.size.h > project.size.w) // the film's size picks the window (panels/panels.css)
   $('spec').textContent = `${project.size.w} x ${project.size.h}, ${project.fps} fps`
   const code = wireCode(projectUrl)
-  const around = wireNow(project.fps, project.size.h > project.size.w)
   live.follow({
     film: () => ({ scenes: pages(), audio: project.audio.map((a) => a.file) }),
     code: code.touched,
@@ -464,6 +469,69 @@ async function openProject(dir: string, opened: Project & { name: string }, path
     },
     pause: () => tr.pause(),
   }, hand, dir)
+  // The picked Part (#103): its controls in the Motion panel, and its frame on the Stage. Both change it through `hand`.
+  const ownOf = (part: FilmPart) => (part.id && slots.has(part.file) ? ownValues(win(slots.get(part.file)!))[part.id] : undefined)
+  const valuesOf = (part: FilmPart) => {
+    const own = ownOf(part)
+    return own && partValues(win(slots.get(part.file)!), part.id!, own, handEdits.of(part.file)[part.id!])
+  }
+  const isPicked = (part: FilmPart) => !!part.id && select.has('part', hand.at(part))
+  const around = wireNow(project.fps, project.size.h > project.size.w, isPicked, {
+    size: project.size,
+    hand,
+    values: valuesOf,
+    own: ownOf,
+    colours: () => [...new Set(film.flatMap((p) => (p.color ? [fullColour(p.color)] : [])))],
+    goTo: (part) => (tr.pause(), tr.seek(Math.floor((part.firstFrame + part.endFrame) / 2) / project.fps)),
+  })
+  const stageEdit = wireStageEdit({
+    size: project.size,
+    hand,
+    select,
+    parts: () => {
+      const { scene } = layout.locate(tr.time)
+      return partsOn(film, frameAt(tr.time, project.fps)).filter((p) => p.scene === scene)
+    },
+    values: valuesOf,
+    snaps: (e) => tl.snapping.catches(e),
+    free: () => zone.free(),
+    playing: () => tr.playing || !!peeking,
+    pause: () => tr.pause(),
+    busy: () => notes.busy(),
+    chose: () => panels.show('motion'),
+  })
+  // Whether the words of the picked Part still fit is looked up on its own page, a moment after they last changed.
+  let looked = ''
+  let lookSoon: ReturnType<typeof setTimeout> | undefined
+  const lookPast = () => {
+    const [part, more] = [...new Map(film.filter(isPicked).map((p) => [`${p.file} ${p.id}`, p])).values()]
+    const values = part && !more ? valuesOf(part) : undefined
+    const key = values?.text === undefined ? '' : JSON.stringify([part.file, part.id, values])
+    if (key === looked) return
+    clearTimeout(lookSoon)
+    const tell = (past: boolean) => ((looked = key), stageEdit.past(past ? part : undefined), around.past(past ? part : undefined))
+    if (!key || !handEdits.of(part.file)[part.id!]) return tell(false) // as its Scene has it
+    lookSoon = setTimeout(async () => {
+      if (key === looked) return
+      const slot = slots.get(part.file)
+      const canvas = slot && canvasOf(slot)
+      if (!slot || !canvas || slot.error || slot.drawError || peeking || tr.playing || tr.reloading || viewerPaused || exporting || replay.running()) return
+      // Only a Scene that waits while it draws is seen at it: the picture that was there covers it meanwhile.
+      const cover = () => {
+        if (slot !== shown) return () => {}
+        const copy = Object.assign(document.createElement('canvas'), { className: 'stage-copy', width: canvas.width, height: canvas.height })
+        copy.getContext('2d')!.drawImage(canvas, 0, 0)
+        slot.frame.after(copy)
+        return () => copy.remove()
+      }
+      const past = await goesPast(win(slot), canvas, { id: part.id!, edits: handEdits.of(part.file), size: project.size, total: slot.total!, cover })
+      applyEdits(slot) // what they are by now
+      await Promise.resolve(render(tr.time)).catch(() => {})
+      const [now] = film.filter(isPicked)
+      if (now && JSON.stringify([now.file, now.id, valuesOf(now)]) === key) tell(past)
+    }, 120)
+  }
+  select.watch(() => (around.again(), lookPast()))
   // A Note finds its Frame by Scene + Scene time, so it stays put when Claude re-orders the Scenes; a span by its start.
   const notes = wireNotes({
     size: project.size,
@@ -484,6 +552,7 @@ async function openProject(dir: string, opened: Project & { name: string }, path
     show: () => panels.show('notes'),
     prefer: () => panels.prefer('notes'),
     changed: tl.layoutNotes,
+    turned: () => stageEdit.draw(),
     copyPrompt: (open) => copyPrompt(fixPrompt({ project: dir, ...paths, open })),
   })
   tl.showNotes(notes)
