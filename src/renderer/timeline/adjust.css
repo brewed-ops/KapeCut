@@ -1,0 +1,25 @@
+/* Roll, slip and slide (#97). While its key is held (strip-tool.ts) every Scene shows which one a drag will do. */
+/* T: a bar at each end, both sides of the cut under the pointer full. */
+[data-tool='roll'] .strips .edge { width: min(9px, 25cqi); cursor: col-resize; }
+[data-tool='roll'] .strips .edge::after { opacity: 0.5; width: 4px; }
+[data-tool='roll'] .strips .edge.rolls::after { opacity: 1; width: 5px; }
+/* Y: film perforation along the block, as its picture moves and it does not. */
+:is([data-tool='slip'], [data-tool='slide']) .strips .speed { pointer-events: none; } /* a press on it is one on the Scene */
+[data-tool='slip'] .strips > div:not(.off), [data-tool='slip'] .strips .edge { cursor: ew-resize; }
+[data-tool='slip'] .strips > div:not(.off)::after, .strips > .slipping::after {
+  content: ''; position: absolute; inset: 0; pointer-events: none; opacity: 0.45;
+  background: repeating-linear-gradient(90deg, var(--on-crew) 0 5px, transparent 5px 10px) 0 0 / 100% 3px no-repeat, repeating-linear-gradient(90deg, var(--on-crew) 0 5px, transparent 5px 10px) 0 100% / 100% 3px no-repeat;
+}
+[data-tool='slip'] .strips > div:not(.off):hover::after, .strips > .slipping::after { opacity: 1; }
+/* U: the whole block is what moves. */
+[data-tool='slide'] .strips > div:not(.off), [data-tool='slide'] .strips .edge { cursor: grab; }
+[data-tool='slide'] .strips > div:not(.off) { box-shadow: inset 0 0 0 1px var(--on-crew); }
+[data-tool='slide'] .strips > div:not(.off):hover { box-shadow: inset 0 0 0 3px var(--on-crew); }
+.strips > .giving .len { visibility: hidden; }
+
+/* The first and the last Frame of a slip, over its Scene. */
+#slip-ends { position: fixed; inset: auto; margin: 0; padding: 6px; border: 1px solid var(--accent); border-radius: var(--radius); background: linear-gradient(var(--panel-2) 0 0), var(--bg); color: var(--text); pointer-events: none; }
+#slip-ends:popover-open { display: flex; gap: 6px; }
+#slip-ends figure { margin: 0; }
+#slip-ends img { display: block; height: 96px; border-radius: 3px; }
+#slip-ends figcaption { margin-top: 4px; font: 600 11px/var(--lead-label) var(--mono); font-variant-numeric: tabular-nums; }

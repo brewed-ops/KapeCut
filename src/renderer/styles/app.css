@@ -11,6 +11,7 @@
 @import '../timeline/snapping.css';
 @import '../timeline/trim.css';
 @import '../timeline/pace.css';
+@import '../timeline/adjust.css';
 @import '../timeline/range.css';
 @import '../timeline/sound-edits.css';
 @import '../timeline/hand-lost.css';
