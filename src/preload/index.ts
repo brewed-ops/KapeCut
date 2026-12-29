@@ -270,6 +270,8 @@ const bridge = {
     write: (data: Uint8Array, position: number): Promise<void> => ipcRenderer.invoke('export:write', data, position),
     finish: (): Promise<void> => ipcRenderer.invoke('export:finish'),
     abort: (): Promise<void> => ipcRenderer.invoke('export:abort'),
+    // Main opens the folder of the file it wrote last. false: that file is gone.
+    show: (): Promise<boolean> => ipcRenderer.invoke('export:show'),
     setRunning: (on: boolean): Promise<void> => ipcRenderer.invoke('export:running', on),
   },
 }

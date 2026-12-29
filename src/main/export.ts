@@ -1,6 +1,6 @@
-import { app, BrowserWindow, dialog, type WebContents } from 'electron'
+import { app, BrowserWindow, dialog, shell, type WebContents } from 'electron'
 import { execFile, spawn, type ChildProcess } from 'node:child_process'
-import { mkdtemp, open, rename, rm, writeFile, type FileHandle } from 'node:fs/promises'
+import { access, mkdtemp, open, rename, rm, writeFile, type FileHandle } from 'node:fs/promises'
 import { basename, dirname, join } from 'node:path'
 import { handle } from './app-sender'
 import { audioInputs, filterFromFile, readRange, remuxArgs, type AudioInput, type Range } from './mix'
@@ -13,6 +13,7 @@ type Job = { target: string; scratch: string; file: FileHandle; dir: string; aud
 // and mixes in the Audio files, and only a finished remux is renamed over <target>, so cancelling never touches a file
 // the user already had.
 let job: Job | null = null
+let written: string | null = null // the file the last finished Export made: the only one export:show opens a folder for
 let fullSpeed: WebContents | null = null // the page an Export runs in, unthrottled meanwhile
 let run = 0 // bumped each time an Export starts or stops running: a reload keeps the WebContents, so it tells pages apart
 const part = (j: Job) => join(j.scratch, 'encoded.mp4')
@@ -136,9 +137,16 @@ export function handleExport(projectDir: () => string | null) {
     try {
       markLanded(current.target) // before the rename: the watcher may report it first
       await rename(remuxed(current), current.target).catch((err) => (ownLanded(current.target), Promise.reject(err)))
+      written = current.target
     } finally {
       await rm(current.scratch, { recursive: true, force: true })
     }
+  })
+  // Takes nothing from the page: a Scene shares its origin. false: the file is not there any more.
+  handle('export:show', async () => {
+    if (!written || !(await access(written).then(() => true, () => false))) return false
+    shell.showItemInFolder(written)
+    return true
   })
   handle('export:abort', discard)
   // A hidden, minimised or covered window throttles timers and stops frames, so the Scenes stall mid-Export (#51).

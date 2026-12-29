@@ -2,7 +2,7 @@ import { expect, test, type Page } from '@playwright/test'
 import { execFileSync } from 'node:child_process'
 import { chmodSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { delimiter, join, resolve } from 'node:path'
+import { basename, delimiter, join, resolve } from 'node:path'
 import { standInSpeech } from '../main/stand-in-speech'
 import { answerSave, launch } from './launch'
 
@@ -79,7 +79,7 @@ test('a film with captions says the size first; got, they stand in the film as P
 
     // Exported, the plate is dark over the red ground while somebody speaks, and not before.
     await page.locator('#export').click()
-    await expect(page.locator('#export-status')).toHaveText(`Exported ${out}`, { timeout: 60_000 })
+    await expect(page.locator('#export-status')).toHaveText(`Exported ${basename(out)}`, { timeout: 60_000 })
     const { box } = all[0]
     const red = (t: number) => ffmpeg('-ss', String(t), '-i', out, '-frames:v', '1', '-vf', `scale=${SIZE.w}:${SIZE.h},crop=4:4:${box.x + box.w / 2}:${box.y + box.h / 2 - 14},scale=1:1`, '-f', 'rawvideo', '-pix_fmt', 'rgb24', 'pipe:1')[0]
     expect(red(0.5)).toBeGreaterThan(200)

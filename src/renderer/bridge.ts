@@ -290,6 +290,8 @@ export type Bridge = {
     write(data: Uint8Array, position: number): Promise<void>
     finish(): Promise<void>
     abort(): Promise<void>
+    /** Opens the folder of the last exported file with the file picked. false: that file is gone. */
+    show(): Promise<boolean>
     /** true from the Export click until it ends: the window then keeps full speed even when hidden or minimised. */
     setRunning(on: boolean): Promise<void>
   }

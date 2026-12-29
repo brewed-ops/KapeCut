@@ -13,6 +13,8 @@
       <nav id="menus" role="menubar" aria-label="Menus"></nav>
       <span id="project">No Project open</span>
       <span class="eyebrow" id="export-status" role="status"></span>
+      <!-- After an Export: the folder with the file in it. main.ts names it as this OS does -->
+      <button id="export-show" hidden></button>
       <!-- The Crew's dock (#75): crew/crew-ui.ts, crew/crew.css -->
       <div id="crew-dock" aria-hidden="true"><canvas id="crew-dots"></canvas></div>
       <span id="agent-status" role="status" hidden><i></i><span class="name" data-label="AI" aria-hidden="true"></span><span class="faces" id="agent-status-faces" aria-hidden="true"></span><span id="agent-status-text"></span></span>
@@ -60,7 +62,7 @@
           <li><span class="eyebrow">06</span><p><b>Ask for a change:</b> write it in the box under the picture, for example "make the title bigger". Or pause, press <span class="button-name"><svg data-icon="location"></svg>Note</span> and click the spot, then <span class="button-name">Ask your AI</span> under Notes.</p></li>
           <li><span class="eyebrow">07</span><p><b>Move things by hand:</b> on the Timeline, drag Scenes, sounds and Parts by their middle or their ends. <span class="button-name">Undo</span> in the Edit menu takes any of it back.</p></li>
           <li><span class="eyebrow">08</span><p><b>Check where you post it:</b> <span class="button-name">Post to</span> above the picture draws the safe zone, the part the app's own buttons do not cover. Keep words inside it.</p></li>
-          <li><span class="eyebrow">09</span><p><b>Export</b> the finished video with <span class="button-name">Export<svg data-icon="export"></svg></span> at the top right.</p></li>
+          <li><span class="eyebrow">09</span><p><b>Export</b> the finished video with <span class="button-name">Export<svg data-icon="export"></svg></span> at the top right. The button beside its name then shows you the file.</p></li>
         </ol>
         <h3>Good to know</h3>
         <ul class="tips">
