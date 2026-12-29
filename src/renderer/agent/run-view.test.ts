@@ -42,6 +42,19 @@ it('ends in one plain sentence and what to do next', () => {
   expect(end({ kind: 'plan-used-up', message: 'x' }).next).toEqual(['go-on', 'another'])
 })
 
+it('the other AI comes first when it is signed in and the one that worked cannot go on', () => {
+  const next = (e: AgentEvent) => runSays(news({ kind: 'started' }, e), true, '', true).next
+  expect(next({ kind: 'plan-used-up', message: 'x' })).toEqual(['another', 'go-on'])
+  expect(next({ kind: 'needs-sign-in', message: 'x' })).toEqual(['another', 'sign-in'])
+  expect(next({ kind: 'failed', reason: 'wrong-plan', message: 'x' })).toEqual(['another'])
+  expect(next({ kind: 'failed', reason: 'stopped', message: 'x' })).toEqual(['go-on'])
+})
+
+it('names the AI that is at work now, also when another one took over within the run', () => {
+  const view = heard(news({ kind: 'started' }), { run: 1, n: 1, at: 5, agent: 'codex', kind: 'step', doing: 'ask' })
+  expect(runSays(view, true).text).toBe('ChatGPT is changing your film.')
+})
+
 it('a film nobody could check is not called ready', () => {
   const end = (about: 'film' | 'ask') => news({ kind: 'started' }, { kind: 'done', about, unchecked: true } as AgentEvent)
   expect(runSays(end('film'), true)).toEqual({ text: 'Your film was not checked to the end. Press Go on to check it.', next: ['go-on'] })

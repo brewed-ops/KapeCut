@@ -23,7 +23,7 @@ Watch the [demo film](docs/media/kapecut-demo.mp4) (77 s, with sound).
    - **Your files**, for both: photos, a logo, music, clips, fonts. Drop them in, a whole folder too, or add them later in the
      Library. Your AI uses them as they are.
 3. **Captions**, if you talk in your clips. KapeCut asks once.
-4. **Start.** The first time you pick your AI and sign in on its maker's page. KapeCut never sees your password.
+4. **Start.** The AI that will do the work is named beside it, and **Change** takes the other one. The first time you sign in on its maker's page. KapeCut never sees your password.
 5. **Watch it being built.** Each part shows up as soon as it is done. KapeCut then checks the film and has your AI put
    right what is wrong.
 6. **Ask for a change** in the box under the picture, or press **N**, click the spot and write a Note there.
@@ -84,7 +84,7 @@ the words as text, still pictures from your clips, and your photos and logo.
 
 Your film is made by your own AI: ChatGPT or Claude. KapeCut gets what it needs from its maker when you first press **Start**,
 and opens the sign-in page. Claude needs a paid plan; with ChatGPT a free account may be enough. What your AI does counts
-towards your plan. **Settings > General** says which one is in use, **Settings > Setup** lists everything KapeCut looks for.
+towards your plan. The name beside **Start** and **Ask** says which one is in use, as **Settings > General** does, **Settings > Setup** lists everything KapeCut looks for.
 
 ## Run from source
 

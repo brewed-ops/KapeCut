@@ -1,5 +1,6 @@
 import type { AgentName } from '../../main/agents'
-import type { Problem, Progress } from '../../main/connect'
+import type { Problem, Progress, State } from '../../main/connect'
+import type { Connected } from '../../main/connect-bridge'
 
 // What Connect your AI says (#112), in plain words: no program, terminal or command is named.
 
@@ -16,6 +17,22 @@ export const CHOICES: { agent: AgentName; name: string; needs: string }[] = [
 ]
 export const nameOf = (agent: AgentName) => CHOICES.find((c) => c.agent === agent)!.name
 export const readOn = new Date(`${READ}T00:00:00Z`).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' })
+
+const NOT: Record<Exclude<State, 'ready'>, string> = { missing: 'not signed in', 'signed-out': 'not signed in', 'wrong-plan': 'needs another plan' }
+/** The control that names the AI that will work. now: null while nobody knows yet. not: why that one cannot start. */
+export function pickSays(now: Connected | null): { name: string; not?: string; act: 'Change' | 'Pick' | 'Connect' } {
+  if (!now) return { name: 'Your AI', act: 'Pick' }
+  if (now.used) return { name: nameOf(now.used), act: 'Change' }
+  if (now.picked) return { name: nameOf(now.picked), not: NOT[now.states[now.picked] as keyof typeof NOT] ?? NOT.missing, act: 'Change' }
+  return CHOICES.some((c) => now.states[c.agent] === 'ready') ? { name: 'Not picked yet', act: 'Pick' } : { name: 'None connected yet', act: 'Connect' }
+}
+/** The rows of its list. on: the one in use. */
+export const listSays = (now: Connected | null) =>
+  CHOICES.map(({ agent, name }) => ({ agent, name, state: !now ? 'Checking' : now.states[agent] === 'ready' ? 'Signed in' : 'Connect', on: !!now && (now.picked ?? now.used) === agent }))
+/** The other one, when it can start at once. */
+export const otherReady = (now: Connected | null, agent: AgentName) => CHOICES.find((c) => c.agent !== agent && now?.states[c.agent] === 'ready')?.agent ?? null
+/** After a pick while one works. '' when nothing changes for what is being made. */
+export const switchedSays = (to: AgentName, atWork: AgentName | null) => (atWork && atWork !== to ? `${nameOf(to)} works from the next thing you ask for.` : '')
 
 /** What goes to the maker of the user's AI, for beside Start. By what main lays ready (film/prepare.ts) and what the AI can open. */
 export const seesSays = (name = 'Your AI') => `Your videos stay on this computer. ${name} gets what you write, your photos and logo, still pictures from your videos and, for captions, the words you say in them.`

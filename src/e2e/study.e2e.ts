@@ -159,7 +159,7 @@ test('by keyboard, and it fits every window the app allows', async () => {
     await study(page).click()
     await expect(button(page, 'Start')).toBeVisible({ timeout: 40_000 })
     await page.locator('#study-title').focus()
-    for (const name of ['Start', 'What happens', 'JSON', 'Copy JSON']) {
+    for (const name of ['Your AI: Claude. Change', 'Start', 'What happens', 'JSON', 'Copy JSON']) {
       await page.keyboard.press('Tab')
       await expect(button(page, name)).toBeFocused()
     }
@@ -167,7 +167,7 @@ test('by keyboard, and it fits every window the app allows', async () => {
     await expect(page.getByRole('group', { name: 'What was found' })).toBeFocused()
     await page.keyboard.press('Tab')
     await expect(button(page, 'Back')).toBeFocused()
-    for (const [width, height] of [[1000, 600], [1199, 700], [1280, 900], [1920, 1080]]) {
+    for (const [width, height] of [[800, 600], [1000, 600], [1199, 700], [1280, 900], [1920, 1080]]) {
       await page.setViewportSize({ width, height })
       expect(await page.locator('#study').evaluate((el) => [el.scrollHeight <= el.clientHeight, el.scrollWidth <= el.clientWidth]), `${width}x${height}`).toEqual([true, true])
       expect(await page.locator('#study .study-found').evaluate((el) => el.clientHeight), `${width}x${height}`).toBeGreaterThan(100)

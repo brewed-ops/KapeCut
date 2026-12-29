@@ -1,8 +1,9 @@
 import type { Settings, Theme } from '../../main/settings'
 import { kapecut } from '../bridge'
 import { setIdleMinutes } from '../agent/status-ui'
-import { connect } from '../connect/connect-ui'
-import { nameOf } from '../connect/words'
+import { ais, lookAis, onAis } from '../connect/ais'
+import { opensAis } from '../connect/pick-ui'
+import { pickSays } from '../connect/words'
 import { $, errorText } from '../dom'
 import { icon } from '../icons'
 import { provide } from '../menus/commands'
@@ -29,21 +30,19 @@ export function wireSettings(recent: HTMLElement[], settings: Settings) {
     panel.showModal()
     void showAi()
   }
-  // Which AI KapeCut starts (#112). Asked on each opening, as the user may have signed out elsewhere.
+  // Which AI KapeCut starts (#112): what was known last, asked again on each opening, as the user may have signed out elsewhere.
   const change = $('change-ai') as HTMLButtonElement
-  const showAi = async () => {
-    const now = await kapecut.connect.look().catch(() => null)
-    const { used, picked } = now ?? { used: null, picked: null }
-    const not = picked && now!.states[picked] === 'wrong-plan' ? 'needs another plan' : 'not signed in'
-    $('your-ai').textContent = used ? `${nameOf(used)}, signed in` : picked ? `${nameOf(picked)}, ${not}` : 'None connected yet'
-    change.textContent = used ? 'Change' : 'Connect'
+  const drawAi = () => {
+    const now = ais()
+    if (!now) return
+    const { name, not, act } = pickSays(now)
+    $('your-ai').textContent = now.used ? `${name}, signed in` : not ? `${name}, ${not}` : name
+    change.textContent = act
   }
-  change.addEventListener('click', async () => {
-    change.disabled = true // it asks each program first
-    await connect({ change: true }).finally(() => (change.disabled = false))
-    change.focus()
-    void showAi()
-  })
+  const showAi = () => lookAis().catch((e) => ($('your-ai').textContent = `KapeCut could not look: ${errorText(e)}`))
+  opensAis(change, { says: say })
+  onAis(drawAi)
+  drawAi()
   provide({ settings: { run: open } })
   // However it closes (Escape, a click outside, Close, a recent Project), focus goes back to what had it. A click
   // outside (closedby="any") blurs the idle minutes, which saves what was typed, like any field.
