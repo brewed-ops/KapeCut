@@ -54,7 +54,7 @@ breaks for whoever steers their AI by a variable of another name: a line in `ITS
 **On Windows** a plain program name is looked for on PATH only, never first in the folder it works in, which is the Project.
 
 **Try it again with each new version** of the two programs: `node scripts/check-ai-reads.mjs`. It starts the installed ones with KapeCut's own flags against a
-server of its own, so no model and no account is used, and says what was reached. Tried on 2026-12-30 with Claude Code 2.1.358 and Codex 0.178.0.
+server of its own, so no model and no account is used, and says what was reached. Tried on 2026-12-30 with Claude Code 2.1.358 and Codex 0.178.0, 0.138.0 (all as in the table) and 0.137.0 (runs, and reads all).
 
 Considered: Scenes on an origin of their own. The app draws, checks and exports them by calling into the page (ADR 0001, 0002), at every Frame: all of that would become messages.
 Considered: a mark in each request instead of one question for the folder. A Scene of the same folder could press Ask as well, so the folder is what has to be trusted.
