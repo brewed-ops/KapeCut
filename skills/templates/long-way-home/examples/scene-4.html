@@ -31,7 +31,9 @@
         motion.film((g, u, p) => {
           const { ground, count, cups, folder, not, one } = p
           const [IN, BURST] = [0.34, 1.62]
+          const [fx0, fy0] = [folder.x + folder.w / 2, folder.y + folder.h / 2]
           if (!motion.dry) (g.fillStyle = ground.color), g.fillRect(-W, -H, W * 3, H * 3)
+          motion.spread(g, smooth((u - IN) / 1.1), fx0, fy0) // it goes out from the last cup as it drops in
           const [fx, fy, fw] = [folder.x + folder.w / 2, folder.y + folder.h, folder.w]
           const rise = spring(u + 0.02, 120, 15)
           const swell = smooth((u - 0.8) / 0.78)

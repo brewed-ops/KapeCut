@@ -561,13 +561,28 @@ const motion = (() => {
     })
   }
 
+  /**
+   * Light that spreads over a pale ground from a place, as when something lands there: k 0 to 1. What it has not reached is in the shade.
+   * A pale picture never comes at once after a dark one; that would be a flash.
+   */
+  const spread = (g, k, x, y) => {
+    if (dry || k >= 1) return
+    const far = Math.hypot(W, H) * 1.25
+    const r = mix(0, far + H * 0.6, k)
+    const l = g.createRadialGradient(x, y, Math.max(0, r - H * 0.6), x, y, Math.max(1, r))
+    l.addColorStop(0, 'rgba(46,50,62,0)')
+    l.addColorStop(1, 'rgba(46,50,62,.44)')
+    g.fillStyle = l
+    g.fillRect(-W, -H, W * 3, H * 3)
+  }
+
   const still = () => {
     const t = new URLSearchParams(location.search).get('t')
     if (t !== null) window.ready.then(() => window.renderAt(Number(t)), (e) => (document.body.textContent = `window.ready failed: ${e}`))
   }
   const motion = {
     ready: face.load(), page, film, C, RAD, clamp, mix, smooth, out, into, hash, spring, enter, ring, blend, shake, camera, put, shadow, text, wide, fit, letters, mark, sheet, PICTURES,
-    art, seat, star, word, shine, speaker, corner, photo, crowd, lie, pin, map, spot, trace, line, walker, phone, folder, still,
+    art, seat, star, word, shine, speaker, corner, photo, crowd, lie, pin, map, spot, trace, line, walker, phone, folder, spread, still,
     get dry() { return dry }, get live() { return live }, get now() { return now },
   }
   return motion

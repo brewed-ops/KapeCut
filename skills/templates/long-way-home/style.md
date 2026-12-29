@@ -39,6 +39,7 @@ The phone is 0.62 wide with its words over it. On the map the walker stands at 0
 - **Into things**: the camera goes through the phone in the hand (0.58, `x ** 3`), out of the screen on the other side (0.62), into the first picture of the list, and that picture falls onto the map.
 - **The list**: thrown by a thumb, runs down with `exp(-4.2 t)`.
 - **The walk**: 0.42 from stop to stop, a step each 0.09, then 0.5 of rest. The line grows out of the shoes. A picture swings on its pin by 16 degrees and dies at 3.4.
+- **Onto the pale desk**: the camera tilts down off the map in 0.45, and the desk is in the shade. Its light spreads from where the last picture drops in, in 1.1 (`motion.spread`). Never let a pale ground come at once after a dark one.
 - **The folder**: gulps the last picture, swells for 0.8, shivers, and bursts. 61 pictures fly in 0.5 to 0.85 until nothing of the ground is left.
 - **The rise**: from the walker to the whole map in 1.7, `x ** 2.1`: slow for a second, then all at once. It stops on the last word, and a light runs once round the drawing.
 - **The landing**: the line leaves the paper in 0.8, `x ** 2.4`, the room comes up behind it, it closes round the real thing, rings once and runs out.

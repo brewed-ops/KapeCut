@@ -38,9 +38,9 @@ The machine from near fills the picture; its mouth is 0.68 wide. The photo that 
 - **Into the lens**: the photo grows from 0.7 to 2.7 of the width in 0.8, `x ** 2.4`, and in the next Scene it falls from the lens into the drum.
 - **The door**: 0.34, `x ** 2.2`, with a knock of 0.022. It opens in 0.55.
 - **The drum**: gets faster all the time: 260 degrees for each second squared from near, 90 in the room.
-- **The storm**: `motion.storm`. 132 photos and 84 more in the last seconds, each 1.7 to 2.7 long on its way: out of the drum, once round the one on the bench, then past the lens in the last quarter. Each turns about its own middle.
+- **The storm**: `motion.storm`. 132 photos and 84 more in the last seconds, each 1.7 to 2.7 long, the last ones half a second longer on its way: out of the drum, once round the one on the bench, then past the lens in the last quarter. Each turns about its own middle.
 - **The months**: they roll like the drum, 0.2 each. January stays 0.7, December 0.2: `6.6 * (1 - (1 - n / 12) ** 1.35)`.
-- **The washing**: colours begin to run at 3.9 and are gone at 6.9. First the colour, then the picture.
+- **The washing**: colours begin to run at 3.9 and are gone at 6.9. First the colour, then the picture. Each photo pales in its own time; if all change in the same Frame, the picture flashes.
 - **The ding**: all stops within 0.12, the light comes back in 0.1. 1.0 of nothing. Then each photo hangs on for up to 0.34 more and falls; the rest of the drum snows down.
 - **Blur**: `motion.film` around every Scene. The face changes from Frame to Frame and never blurs.
 

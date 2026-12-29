@@ -319,7 +319,7 @@ const motion = (() => {
   const photo = (g, name, w, { washed = 0, soft = false, someone = false } = {}) => {
     if (dry) return mark(g, -w / 2, -w / 2), mark(g, w / 2, w / 2)
     const k = w / SIDE
-    g.drawImage(print(name, Math.round(washed * 5) / 5, soft, someone), -w / 2 - 40 * k, -w / 2 - 40 * k, w + 80 * k, w + 80 * k)
+    g.drawImage(print(name, Math.round(washed * 12) / 12, soft, someone), -w / 2 - 40 * k, -w / 2 - 40 * k, w + 80 * k, w + 80 * k)
   }
 
   // ---- the laundrette ----
@@ -422,12 +422,12 @@ const motion = (() => {
     const late = i >= MANY
     const m = late ? 10 + (i % 2) : Math.floor((i / MANY) * 12)
     const born = late ? mix(4.7, END - 0.25, ((i - MANY) / LAST) ** 0.8) : mix(BEAT(m), m < 11 ? BEAT(m + 1) : END + 0.7, (i / MANY) * 12 - m) - Math.min(1.15, 0.15 + 0.4 * m)
-    return { i, m, born, a: i * 2.399, far: 0.82 + 0.5 * hash(i * 1.7), size: 190 + 90 * hash(i * 3.3), turn: (hash(i * 5.1) - 0.5) * 2, flips: 1.5 + 2.5 * hash(i * 7.7), hangs: 0.7 + 0.8 * hash(i * 2.9), floor: hash(i * 9.3), someone: i % 2 === 1 }
+    return { i, m, late, born, a: i * 2.399, far: 0.82 + 0.5 * hash(i * 1.7), size: 190 + 90 * hash(i * 3.3), turn: (hash(i * 5.1) - 0.5) * 2, flips: 1.5 + 2.5 * hash(i * 7.7), hangs: 0.7 + 0.8 * hash(i * 2.9), floor: hash(i * 9.3), someone: i % 2 === 1 }
   })
   const DEEP = 3.9 // from the lens to the bench, in the same measure as z
   /** Where a photo is, t seconds into the storm: { x, y, z, s, r, yaw }, or null. */
   const flight = (p, t) => {
-    const life = 2.7 - 0.09 * p.m
+    const life = 2.7 - 0.09 * p.m + (p.late ? 0.75 : 0)
     const k = (t - p.born) / life
     if (k <= 0 || k >= 1) return null
     // out of the drum, round the one on the bench, then past the lens
@@ -439,7 +439,7 @@ const motion = (() => {
   }
   /**
    * The photos of the storm at t. behind: only those behind the speaker, or only those before them. fall: seconds since they were let go.
-   * white: 0 to 1, washed; on its own it follows t.
+   * white: 0 to 1, washed; on its own it follows t. Each photo pales in its own time: all at once would be a flash.
    */
   const storm = (g, t, { behind, fall = -1, white = clamp((t - 3.9) / 3.0) } = {}) => {
     const all = PIECES.map((p) => [p, flight(p, t)]).filter(([, f]) => f && f.z > 0 === behind).sort((a, b) => b[1].z - a[1].z)
@@ -464,7 +464,7 @@ const motion = (() => {
         } else r += p.turn * 90 * q
         if (y > 2500) continue
       }
-      put(g, x, y, r, Math.abs(yaw), flat, () => photo(g, MONTHS[p.m], w, { washed: white, soft: f.z < -1.7, someone: p.someone }))
+      put(g, x, y, r, Math.abs(yaw), flat, () => photo(g, MONTHS[p.m], w, { washed: clamp(white * 1.4 - 0.4 * hash(p.i * 6.1)), soft: f.z < -1.7, someone: p.someone }))
     }
   }
 

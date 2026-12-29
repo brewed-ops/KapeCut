@@ -49,6 +49,9 @@
           const at = motion.spot(share)
           const on = [W / 2 - side * S * 0.17, H * 0.8]
           const cam = motion.shake(u, STOPS.map((s) => [s.t + 0.1, 0.007]))
+          // at the end the camera tilts down, off the map, to the desk where the folder will lie
+          const tilt = smooth((u - 5.2) / 0.45)
+          cam.y -= H * tilt
           const running = u > next.t - RUN && u < next.t
           // pose and side are set once a Frame: a picture that turns round inside the Frame would be seen twice
           const goal = STOPS.findLast((s, i) => !i || motion.now >= s.t - RUN)
@@ -58,7 +61,7 @@
             motion.map(g, { at, on, zoom, turn: 2.4 * side + 0.5 * Math.sin(u), dark: 0.26 }, (g, z) => {
               motion.line(g, share, 13)
               STOPS.forEach((s, i) => {
-                if (i > now) return
+                if (i > now || (i === 5 && u > 5.2)) return // the last one is on its way to the folder
                 const [x, y] = motion.spot(s.at)
                 const born = i ? s.t - 0.06 : -1
                 const j = i ? spring(u - born, 260, 17) : 1
@@ -81,17 +84,27 @@
               })
             })
           })
+          if (tilt > 0) {
+            const edge = H * (1 - tilt)
+            if (motion.dry) motion.mark(g, W / 2, edge)
+            else {
+              motion.shadow(g, W / 2, edge, W * 2.4, S * 0.16, 0.6, '24,14,6')
+              g.fillStyle = C.pale
+              g.fillRect(-W, edge, W * 3, H * 2)
+              g.fillStyle = 'rgba(46,50,62,.44)' // in the shade still
+              g.fillRect(-W, edge, W * 3, H * 2)
+            }
+          }
+          // the last cup is taken off its pin and thrown at the folder
+          if (u > 5.2) {
+            const q = smooth((u - 5.2) / 0.47)
+            motion.put(g, mix(W * 0.345, W / 2, q), mix(H * 0.293, H * 0.4, q), mix(3, -12, q), 1, 1, () => motion.photo(g, 'late', S * mix(0.63, 0.74, q)))
+          }
           STOPS.forEach((s, i) => {
             const [a, b] = [p[`too-${i + 1}`], p[`why-${i + 1}`]]
-            const away = i < 5 ? STOPS[i + 1].t - RUN + 0.06 : 5.36
+            const away = i < 5 ? STOPS[i + 1].t - RUN + 0.06 : 5.2
             for (const w of [a, b]) motion.word(g, u, w, { hits: [a.from, b.from], away, dir: [i % 2 ? 1 : -1, i === 5 ? -0.6 : 0] })
           })
-          // the last cup is taken off its pin and thrown at the folder
-          if (u > 5.3) {
-            const q = into((u - 5.3) / 0.4, 1.8)
-            if (!motion.dry) (g.fillStyle = C.pale), (g.globalAlpha = smooth((u - 5.46) / 0.2)), g.fillRect(0, 0, W, H), (g.globalAlpha = 1)
-            motion.put(g, mix(W * 0.4, W / 2, q), mix(H * 0.43, H * 0.4, q), -12 * q, 1, 1, () => motion.photo(g, 'late', S * mix(0.6, 0.74, q)))
-          }
         }),
       )
       window.ready = motion.ready

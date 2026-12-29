@@ -16,7 +16,7 @@
       const k1 = S / 1080
       motion.speaker(null) // your own video instead of KAPE: motion.speaker(kcVideo('../speaker.mp4')), see style.md
       const mid = H / 2
-      const COPY = 'By order of the king nobody in the land may roast coffee at home. Whoever wants to roast must hold a paper with the royal seal, and few will get one. The smell of fresh coffee in a street is from today a thing the law takes note of. Beer, says the king, was good enough for his fathers, and he himself was brought up on beer soup. The beans will be sold ready roasted, at a price the king sets.'
+      const COPY = 'By order of the king nobody in the land may roast coffee at home. Whoever wants to roast must hold a paper with the royal seal, and few will get one. The smell of fresh coffee in a street is from today a thing the law takes note of. The roasting of coffee now belongs to the king alone. Former soldiers will be paid to walk the streets and to smell out who still does it at home. The beans will be sold ready roasted, at a price the king sets.'
       const run = motion.way([[330, 1900], [300, 1700], [345, 1560], [530, 1500], [541, 1380], [538, 1262], [420, 1236], [140, 1240], [40, 1160], [34, 900], [44, 640], [120, 566], [420, 548], [760, 560], [1010, 545], [1050, 480], [960, 470], [930, 540], [1010, 640], [1040, 760]])
 
       window.TOTAL = 4.4
@@ -41,7 +41,7 @@
             p.fillStyle = C.ink
             for (const [y, h] of [[142, 3], [150, 9], [1218, 3], [1870, 3]]) p.fillRect(56, y, 968, h)
             motion.column(p, COPY, 56, 632, 440, 30, C.ink, 1200)
-            for (const x of [56, 556]) motion.column(p, x < 100 ? COPY.slice(COPY.indexOf('Whoever')) : COPY.slice(COPY.indexOf('Beer')), x, 1268, 468, 30, C.ink, 1860)
+            for (const x of [56, 556]) motion.column(p, x < 100 ? COPY.slice(COPY.indexOf('Whoever')) : COPY.slice(COPY.indexOf('Former')), x, 1268, 468, 30, C.ink, 1860)
             p.fillRect(539, 1240, 2, 620)
             // the picture: one of the king's men, cut in wood
             p.fillStyle = C.cream

@@ -88,7 +88,7 @@ The video brings its own room, so the loft and the bench are not drawn; sit at a
 
 ## The examples
 
-The story is that of the coffee sniffers of Prussia: from 1781 only the king's own roasters could sell roasted coffee, about 400 old soldiers were paid to smell who roasted at home, and in 1787, after the king's death, it was over.
+The story is that of the coffee sniffers of Prussia: from 1781 only the king's own roasters could sell roasted coffee, about 400 old soldiers were paid to smell who roasted at home, and in 1787, after the king's death, it was over. The number is not the same everywhere: Wikipedia says about 400, another page says 200 at the outset. The film shows the first one; say "about 400" when you tell it.
 
 - `examples/scene-1.html`: the claim on the sheet, the smell leaves the cup, into the paper.
 - `examples/scene-2.html`: along the small print, the headline, the man in the picture.
