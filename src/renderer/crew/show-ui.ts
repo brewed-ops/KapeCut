@@ -63,6 +63,7 @@ export function wireShow(o: Film) {
   let uncover: (() => void) | undefined
   let coverBy = 0
   const touched = new Set<HTMLElement>()
+  let words: Partial<Record<CursorId, string>> = {} // what each said last in this show: it says so until it is called elsewhere
   const linger = new Map<CursorId, { goal: Goal; left: number }>()
   const pictures = new Map<string, HTMLImageElement>()
 
@@ -329,6 +330,7 @@ export function wireShow(o: Film) {
     show.end()
     paintTimeline()
     linger.clear()
+    words = {}
     if (overlaid) (overlaid = ''), o.overlay(null)
     uncover?.()
     uncover = undefined
@@ -361,7 +363,10 @@ export function wireShow(o: Film) {
       return goals
     },
     loads: show.loads,
-    says: show.says,
+    says() {
+      const now = show.says()
+      return (words = Object.fromEntries([...linger.keys()].flatMap((id) => (now[id] ?? words[id] ? [[id, now[id] ?? words[id]]] : []))))
+    },
     paint(g, look) {
       const ring = getComputedStyle(document.documentElement).getPropertyValue('--zone-ring').trim()
       for (const [name, d] of show.drawn) {

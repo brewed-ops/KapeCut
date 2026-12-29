@@ -206,6 +206,14 @@ _Avoid_: login, authenticate; the Connect prompt is another thing
 One job the Agent does because the user pressed a button: KapeCut starts the user's own Claude Code or Codex in the Project folder, hears what it does and can stop it (ADR 0016). One at a time. In the interface it is "your AI", "Claude" or "ChatGPT".
 _Avoid_: session, task, process
 
+**Show**:
+A save of the Agent carried out by the Crew: each thing that changed is seen where it was and is taken to where it is now (ADR 0021). Only what really changed, after it changed: the film never waits for it.
+_Avoid_: animation, transition, Replay build (that one is staged)
+
+**At work**:
+What a cursor is while a **Run** goes on: out of its dock, at the Scene the Agent has in hand, with a few words of what was heard from it, also when nothing is saved for minutes.
+_Avoid_: busy, idle
+
 **Crew log**:
 The list of what the Crew did, a line per file the Agent saved or per line of its **Activity log**, beside Notes as a tab of the same panel. KapeCut's own saves get no line.
 _Avoid_: history, activity feed

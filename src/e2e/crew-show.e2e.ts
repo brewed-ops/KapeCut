@@ -86,6 +86,24 @@ test('the user takes over: a press on the Timeline ends it with the film as it i
   })
 })
 
+test('files of one save that come one after the other join into one show, which ends soon', async () => {
+  await withApp(async ({ page, save }) => {
+    save('one.html', scene(0.9, 'first'))
+    save('two.html', scene(0.6, 'second'))
+    await page.waitForTimeout(60)
+    save('four.html', scene(0.2, 'fourth'))
+    save('project.json', film(['one.html', 'three.html', 'two.html', 'four.html']))
+    await expect(says(page)).toContainText('Added “four”')
+    await page.waitForTimeout(400)
+    save('project.json', film(['one.html', 'two.html', 'four.html']))
+    await expect(says(page)).toContainText('Took “three” out')
+    await expect(showing(page)).toHaveCount(0, { timeout: 9000 }) // well before the most a show may last
+    expect((await names(page)).map(([file]) => file)).toEqual(['one.html', 'two.html', 'four.html'])
+    await expect(page.locator('#part-lanes [data-lane="type"] button')).toHaveText(['first', 'second', 'fourth'])
+    expect(await left(page)).toBe(0)
+  })
+})
+
 test('while a Run goes on a cursor is at work, also with no save for long; at its end it goes home', async () => {
   test.setTimeout(60_000)
   await withApp(async ({ page, app }) => {

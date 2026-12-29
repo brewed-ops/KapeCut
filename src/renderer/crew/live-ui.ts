@@ -17,7 +17,6 @@ const QUIET = 10_000 // ms without a step, then a cursor goes home
 const MAX_LINES = 200
 const NEAR = 14 // px from its place, drift included: it has arrived
 const TAG = 74 // px a name tag takes beside its arrow, so on the last clips it stays off the panel next door
-const BACK = 2600 // ms the one at work looks at what was saved, then it goes on
 const HOLD = 1600 // ms a cursor works the end of a clip it has come to, then it rests there
 
 /** A Step in the log. time: '' for one from before the Project opened, which nobody saw happen. */
@@ -184,8 +183,7 @@ export function wireLive(opened: number, cursors: boolean) {
     work = heardWork(was, news, follow.film().scenes)
     if (!work) return void (was && leaveWork(was))
     if (!cursors) return
-    // On its way to a save it has just made it is left alone; it comes back by itself
-    if (!was || !homing.has(work.id)) toWork()
+    toWork()
     if (!work.look || work.look === was?.look) return
     const { id, file } = work.look
     if (!tile(file)) return
@@ -286,8 +284,9 @@ export function wireLive(opened: number, cursors: boolean) {
     working = setTimeout(() => showWorking(false), QUIET)
     if (!cursors) return
     for (const [id, target] of Object.entries(now.moves) as [CursorId, Target][]) {
+      if (work?.id === id) continue // it is there already, and what was saved is carried out by the show
       clearTimeout(homing.get(id))
-      homing.set(id, setTimeout(() => goHome(id), work?.id === id ? BACK : QUIET))
+      homing.set(id, setTimeout(() => goHome(id), QUIET))
       fly(id, target)
     }
   }
