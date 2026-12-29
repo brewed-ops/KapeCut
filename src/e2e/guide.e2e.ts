@@ -75,18 +75,18 @@ test('the Guide opens by itself on the first launch only; the Crew menu opens it
 test('on a first launch the Guide waits for the Setup window to close, not opening over it', async () => {
   const root = mkdtempSync(join(tmpdir(), 'kapecut-guide-'))
   try {
-    // An outdated skill lets the app in while the Setup window stays to say so, until Re-check (setup.e2e.ts).
+    // An outdated skill lets the app in while the Setup window stays to say so, until Go on (setup.e2e.ts).
     const home = join(root, 'home')
     cpSync(resolve('skills/kapecut'), join(home, '.claude', 'skills', 'kapecut'), { recursive: true })
     writeFileSync(join(home, '.claude', 'skills', 'kapecut', 'SKILL.md'), 'my own edit')
     const { app, page } = await launch({ userData: join(root, 'user'), env: { ...firstLaunch, USERPROFILE: home, HOME: home }, waitForExport: false })
     try {
-      const setup = page.getByRole('dialog', { name: /KapeCut needs/ })
-      await expect(setup.locator('#setup-status')).toHaveText(/Update it, or Re-check to go on/)
+      const setup = page.getByRole('dialog', { name: 'An update for your AI.' })
+      await expect(setup.locator('#setup-about')).toContainText('Nothing is missing.')
       // Enabled once the launch has decided about the Guide: it stays shut while Setup shows.
       await expect.poll(guideReady(app), { timeout: 15_000 }).toBe(true)
       await expect(page.locator('#guide-panel')).toBeHidden()
-      await setup.getByRole('button', { name: 'Re-check' }).click()
+      await setup.getByRole('button', { name: 'Go on' }).click()
       await expect(setup).toBeHidden()
       await expect(page.locator('#guide-panel')).toBeVisible()
     } finally {

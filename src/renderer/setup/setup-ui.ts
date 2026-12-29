@@ -19,6 +19,10 @@ export function wireSetup(): Promise<void> {
   const status = $('setup-status')
   const recheck = $('setup-recheck') as HTMLButtonElement
   const copyPrompt = $('setup-prompt') as HTMLButtonElement
+  const words = [$('setup-title'), $('setup-about'), recheck.querySelector('span')!]
+  const missing = words.map((w) => w.innerHTML)
+  // Nothing is missing, only the skill is not this KapeCut's: then the window is not about tools.
+  const STALE = ['An update for <b>your AI.</b>', 'Nothing is missing. The KapeCut skill your AI loads is not the one of this KapeCut. Update it, or go on as it is.', 'Go on']
   let prompt: string | null = null
   // This window's first page has checked: a reload (Project switch) never checks again. Survives reloads, not restarts.
   const seen = !!sessionStorage.getItem('kapecut-setup-seen')
@@ -52,9 +56,11 @@ export function wireSetup(): Promise<void> {
       list.replaceChildren(...rows.map((r) => row(r, brewFirst && !!r.command?.startsWith('brew '))))
       prompt = setupPrompt(rows, os)
       copyPrompt.hidden = !prompt
+      const only = rows.every((r) => r.ok || r.skill === 'outdated')
+      if (!only || stale) words.forEach((w, i) => (w.innerHTML = (only ? STALE : missing)[i]))
       open()
       if (!pass) return say('')
-      if (stale) return (toldStale = true), done(), say('Your KapeCut skill differs from this KapeCut. Update it, or Re-check to go on')
+      if (stale) return (toldStale = true), done(), say(only ? '' : 'Your KapeCut skill differs from this KapeCut. Update it, or Re-check to go on')
       say('All set')
       recheck.hidden = true
       done() // in at once (a drop now opens); the window stays a moment to show it

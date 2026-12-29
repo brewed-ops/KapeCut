@@ -15,6 +15,7 @@ import type { UpdateStatus } from '../main/update-status'
 import type { FilmLook, Loaded, Pick } from '../main/save-template'
 import type { CaptionsNews } from '../renderer/captions/says'
 import type { Activity } from '../renderer/crew/activity'
+import type { VoiceWave } from '../renderer/viewer/voices'
 import type { Clip, FootageProgress, Into, Picked, Seen, Taken as TakenClips } from '../renderer/footage/footage'
 import type { Brief } from '../renderer/new-project/brief'
 import type { Study } from '../renderer/new-project/teardown'
@@ -133,6 +134,7 @@ const bridge = {
     move: (file: string): Promise<void> => ipcRenderer.invoke('footage:move', file),
     stop: (): Promise<void> => ipcRenderer.invoke('footage:stop'),
     remove: (file: string): Promise<void> => ipcRenderer.invoke('footage:remove', file),
+    wave: (file: string): Promise<VoiceWave | null> => ipcRenderer.invoke('footage:wave', file),
     onProgress: (cb: (p: FootageProgress | null) => void) => void ipcRenderer.on('footage:progress', (_e, p: FootageProgress | null) => cb(p)),
     onCheck: (look: (file: string) => Promise<Seen>) =>
       void ipcRenderer.on('footage:check', (_e, id: number, file: string) =>

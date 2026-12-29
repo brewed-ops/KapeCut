@@ -280,7 +280,7 @@ test('with no Agent at all Setup passes, and a new Project can be made', async (
   }
 })
 
-test('an outdated skill never blocks: Setup says so once, with Update skill, and Re-check goes on', async () => {
+test('an outdated skill never blocks: Setup says so once, with Update skill, and Go on goes on', async () => {
   const root = mkdtempSync(join(tmpdir(), 'kapecut-e2e-'))
   try {
     const home = join(root, 'home')
@@ -288,15 +288,15 @@ test('an outdated skill never blocks: Setup says so once, with Update skill, and
     writeFileSync(join(home, '.claude', 'skills', 'kapecut', 'SKILL.md'), 'my own edit')
     const { app, page } = await launch({ userData: join(root, 'user'), env: { USERPROFILE: home, HOME: home }, waitForExport: false })
     try {
-      const setup = page.getByRole('dialog', { name: /KapeCut needs/ })
+      const setup = page.getByRole('dialog', { name: 'An update for your AI.' })
       await expect(setup.locator('li[data-check="skill"]')).toHaveClass(/\bopt\b/)
       await expect(setup.locator('li[data-check="skill"]').getByRole('button', { name: 'Update skill' })).toBeVisible()
-      await expect(setup.locator('#setup-status')).toHaveText('Your KapeCut skill differs from this KapeCut. Update it, or Re-check to go on')
+      await expect(setup.locator('#setup-about')).toContainText('Nothing is missing.')
       await open(page, 'File') // in, not blocked: a Project may open
 
       await expect(item(page, 'Open folder...')).toHaveAttribute('aria-disabled', 'false')
       await page.keyboard.press('Escape')
-      await setup.getByRole('button', { name: 'Re-check' }).click()
+      await setup.getByRole('button', { name: 'Go on' }).click()
       await expect(setup).toBeHidden()
       expect(readFileSync(join(home, '.claude', 'skills', 'kapecut', 'SKILL.md'), 'utf8')).toBe('my own edit')
     } finally {
@@ -307,17 +307,17 @@ test('an outdated skill never blocks: Setup says so once, with Update skill, and
   }
 })
 
-test('an outdated skill with a new Project open: Setup is in front of its first screen, and Re-check goes on to it', async () => {
+test('an outdated skill with a new Project open: Setup is in front of its first screen, and Go on goes on to it', async () => {
   const root = mkdtempSync(join(tmpdir(), 'kapecut-e2e-'))
   try {
     const project = join(root, 'Film') // empty: it opens on "Where will you post it?"
     mkdirSync(project)
     const { app, page } = await launch({ project, userData: join(root, 'user'), env: oldSkill(root), waitForExport: false })
     try {
-      const setup = page.getByRole('dialog', { name: /KapeCut needs/ })
+      const setup = page.getByRole('dialog', { name: 'An update for your AI.' })
       await expect(page.locator('#new')).toHaveClass(/\bopen\b/, { timeout: 15_000 }) // it has opened behind
       await expect(page.locator('#new')).toBeHidden()
-      await setup.getByRole('button', { name: 'Re-check' }).click({ timeout: 5_000 })
+      await setup.getByRole('button', { name: 'Go on' }).click({ timeout: 5_000 })
       await expect(setup).toBeHidden()
       await expect(page.getByRole('heading', { name: 'Where will you post it?' })).toBeVisible()
     } finally {
@@ -350,7 +350,7 @@ test('a long status line wraps beside the buttons, never into them: Copy Prompt 
   try {
     const { page, app } = await launch({ userData: join(root, 'user'), env: oldSkill(root), waitForExport: false }) // the Setup window stays
     try {
-      const setup = page.getByRole('dialog', { name: /KapeCut needs/ })
+      const setup = page.getByRole('dialog', { name: 'An update for your AI.' })
       await expect(setup).toBeVisible()
       const prompt = setup.locator('#setup-prompt')
       await prompt.evaluate((b: HTMLButtonElement) => (b.hidden = false)) // shown while an Agent is found: both buttons share the row

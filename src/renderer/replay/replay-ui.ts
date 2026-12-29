@@ -4,7 +4,7 @@ import { crew } from '../crew/crew-ui'
 import { clamp, type CursorId, type Goal, type World } from '../crew/motion'
 import { $ } from '../dom'
 import { askFirst, menusChanged, provide } from '../menus/commands'
-import { peaks, type PlacedLane } from '../viewer/audio'
+import { partOf, peaks, secondsOf, type PlacedLane } from '../viewer/audio'
 import { playSound } from '../viewer/sounds'
 import { fullColour, PART_LANES, type FilmPart } from '../viewer/parts'
 import type { Size } from '../viewer/project'
@@ -96,12 +96,14 @@ export function wireReplay(o: Wiring) {
     const all = o.lanes()
     const heard = all.filter((lane, i) => all.findIndex((l) => l.entry === lane.entry) === i).flatMap((lane) => {
       const row = lane.entry!
-      const { file, start, buffer } = lane
-      const { from, len } = playSound(lane, buffer?.duration ?? 0)
-      if (!buffer || !len || start >= film.duration) return []
-      const at = (t: number) => Math.round(t * buffer.sampleRate)
+      const { file, start } = lane
+      const { from, len } = playSound(lane, secondsOf(lane) ?? 0)
+      const part = partOf(lane, { from, len })
+      if (!part || !len || start >= film.duration) return []
+      const { buffer } = part
+      const at = (t: number) => Math.round((t - part.at) * buffer.sampleRate)
       const channels = Array.from({ length: buffer.numberOfChannels }, (_, c) => buffer.getChannelData(c).subarray(at(from), at(from + len)))
-      const pieces = all.filter((l) => l.entry === row).map((l) => ({ start: l.start, end: l.start + playSound(l, buffer.duration).len }))
+      const pieces = all.filter((l) => l.entry === row).map((l) => ({ start: l.start, end: l.start + playSound(l, secondsOf(l) ?? 0).len }))
       return [{ row, pieces, sound: { name: file, start, end: start + len, peaks: peaks(channels, Math.ceil(len * PEAKS_PER_SECOND)) } }]
     })
     const plan: Plan = planReplay({ ...film, size: o.size, sounds: heard.map((h) => h.sound) }, calm)

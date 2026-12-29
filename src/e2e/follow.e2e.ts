@@ -191,7 +191,7 @@ test('while a video comes in the rest can be filled in, Stop ends it, and quitti
       await expect(footage(page)).not.toContainText('Next')
       await follow(page).getByRole('button', { name: 'Stop' }).click()
       await expect(follow(page).getByRole('button', { name: 'Video to follow' })).toBeVisible()
-      expect(readdirSync(join(dir, '.kapecut')).sort()).toEqual(['brief.json', 'footage.json'])
+      expect(readdirSync(join(dir, '.kapecut')).sort()).toEqual(['brief.json', 'footage.json', 'waves'])
 
       await dropOn(page, 'Video to follow', 'nice.mp4')
       await expect(follow(page)).toContainText('Copying nice.mp4')
@@ -204,7 +204,7 @@ test('while a video comes in the rest can be filled in, Stop ends it, and quitti
       await expect(page.getByRole('button', { name: 'No captions' })).toHaveAttribute('aria-pressed', 'true')
       await expect(footage(page)).toContainText('2 seconds')
       await expect(follow(page).getByRole('button', { name: 'Video to follow' })).toBeVisible()
-      expect(readdirSync(join(dir, '.kapecut')).sort()).toEqual(['brief.json', 'footage.json']) // nothing half
+      expect(readdirSync(join(dir, '.kapecut')).sort()).toEqual(['brief.json', 'footage.json', 'waves']) // nothing half
 
       // Back and on again.
       await page.getByRole('button', { name: 'Back' }).click()

@@ -20,10 +20,11 @@ const WAVE_BUCKETS = 48 // of a tile's wave, about one per pixel
 
 /** An audio file's whole wave, its loudest sample as tall as the tile, so a quiet file shows one too. */
 async function waveOf(file: string) {
+  const voice = await kapecut.footage.wave(file).catch(() => null)
   // Its own low rate, a third of the samples: this is only looked at. shortcut: decodes the whole file, as the Timeline does.
-  const [{ buffer, error }] = await loadLanes(new OfflineAudioContext(1, 1, 16_000), [{ file, start: 0, volume: 1 }], projectUrl)
-  if (!buffer) throw new Error(error)
-  const p = peaks(Array.from({ length: buffer.numberOfChannels }, (_, c) => buffer.getChannelData(c)), WAVE_BUCKETS)
+  const [{ buffer, error }] = voice ? [{ buffer: undefined, error: undefined }] : await loadLanes(new OfflineAudioContext(1, 1, 16_000), [{ file, start: 0, volume: 1 }], projectUrl)
+  if (!voice && !buffer) throw new Error(error)
+  const p = peaks(voice ? [Float32Array.from(voice.peaks)] : Array.from({ length: buffer!.numberOfChannels }, (_, c) => buffer!.getChannelData(c)), WAVE_BUCKETS)
   const top = Math.max(...p) || 1
   const wave = { d: wavePath(p.map((v) => v / top)), n: p.length }
   return `<svg viewBox="0 -1 ${wave.n} 2" preserveAspectRatio="none" aria-hidden="true"><path d="${wave.d}" /></svg>`

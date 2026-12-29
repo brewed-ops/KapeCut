@@ -25,7 +25,9 @@ import { newFolder, startProject } from './new-project'
 import { changeBrief, readBrief, saved } from './brief'
 import { isVideo } from './footage'
 import { handleFootage } from './footage-ipc'
+import { flacPart } from './flac-part'
 import { ranged } from './ranged'
+import { WAVES } from './voice-wave'
 import { captionWords } from './captions'
 import { earsProcess } from './ears-process'
 import { ENGINE, MODEL, speechFor, speechTools, VOICE } from './speech-tools'
@@ -112,7 +114,7 @@ function useProject(win: BrowserWindow, dir: string) {
     }
     // The activity log (ADR 0010) is no file of the film: only the Crew hears of it, and reads what was added.
     if (file === ACTIVITY) return void (win.isDestroyed() || win.webContents.send('activity-added'))
-    if (file.startsWith(`${FILM}/`)) return // what KapeCut keeps of a film in the making (#118)
+    if (file.startsWith(`${FILM}/`) || file.startsWith(`${WAVES}/`)) return // what KapeCut keeps of a film in the making (#118), and of voices
     // The rest of the app's own writes: temp files, Note pictures, an Export's or a Style copy's scratch. Not Claude activity (ADR 0005).
     if (ownTemp(file) || /^notes\/note-\d+\.png$/.test(file) || /(^|\/)\.kapecut-(export|style)-/.test(file)) return
     // An Export's MP4 saved in the Project: Files lists it, but it is the app's own (own = true, not Claude activity).
@@ -222,7 +224,7 @@ function handleVideoTools() {
 }
 
 async function serve(req: Request) {
-  const { pathname, search } = new URL(req.url)
+  const { pathname, search, searchParams } = new URL(req.url)
   const template = serveTemplates(templates, pathname, req.headers.get('range'))
   if (template) return template
   const devUrl = process.env.ELECTRON_RENDERER_URL
@@ -239,6 +241,11 @@ async function serve(req: Request) {
   // folder, locked mid-write) is a 500, so a Project with a project.json never looks like Set-up state.
   const failed = () => (existsSync(file!) ? new Response('Cannot read', { status: 500 }) : notFound())
   if (!file) return notFound()
+  // Some seconds of a clip's voice (voices.ts).
+  if (inProject && /\.voice\.flac$/.test(pathname) && searchParams.has('from')) {
+    const cut = await flacPart(file, Number(searchParams.get('from')), Number(searchParams.get('to')))
+    return cut ? new Response(new Uint8Array(cut.data), { headers: { 'x-from': String(cut.at), 'cache-control': 'no-store' } }) : failed()
+  }
   // Part of a long Video file (kc-video.ts).
   const part = inProject && (await ranged(file, req.headers.get('range')))
   if (part) return part
