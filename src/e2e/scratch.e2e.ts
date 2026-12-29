@@ -68,7 +68,7 @@ test('taps and typing by keyboard: words are only ever added, one Undo takes a t
       // Tab goes as the eye does, to the end and Start.
       for (let i = 0; i < 6; i++) await page.keyboard.press('Tab')
       await expect(tap(page, 'Funny')).toBeFocused()
-      for (const next of [look(page).getByRole('button'), footage(page).getByRole('button', { name: 'Your footage' }), page.getByRole('button', { name: 'Back' }), start(page)]) {
+      for (const next of [look(page).getByRole('button'), footage(page).getByRole('button', { name: 'Your footage' }), page.getByRole('button', { name: 'Back' }), page.getByRole('button', { name: /^Your AI: / }), start(page)]) {
         await page.keyboard.press('Tab')
         await expect(next).toBeFocused()
       }

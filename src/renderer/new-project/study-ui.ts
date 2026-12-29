@@ -1,9 +1,11 @@
-import { asked, LABEL } from '../agent/run-ui'
+import { asked, labelOf } from '../agent/run-ui'
 import { lastedSays, nextAfter } from '../agent/run-view'
 import { setRunning } from '../agent/status-ui'
 import { kapecut } from '../bridge'
+import { ais, onAis, setAtWork } from '../connect/ais'
 import { connect, type Ask } from '../connect/connect-ui'
-import { nameOf, seesSays } from '../connect/words'
+import { aiControl } from '../connect/pick-ui'
+import { nameOf, otherReady, seesSays } from '../connect/words'
 import { captionsQuestion } from '../captions/ask-ui'
 import { $, errorText, HOLD } from '../dom'
 import { openVideo } from '../video/kc-video'
@@ -140,12 +142,14 @@ export function wireStudy(o: { back: () => unknown; start: () => Promise<boolean
     share.textContent = [working ? lastedSays(Date.now() - study.since) : '', `${Math.floor(most * 100)}%`].filter(Boolean).join(' · ')
     const line = wrong || (working || at === 'done' ? '' : study.wrong || (end && end.kind !== 'done' ? end.message : teardown ? 'What was found so far is kept.' : ''))
     if (why.textContent !== line) why.textContent = line // read out once per change
-    note.textContent = seesSays(name())
+    const next_ = working ? study.agent : (ais()?.used ?? null)
+    note.textContent = seesSays(next_ ? nameOf(next_) : undefined)
     back.hidden = working
     light()
     drawFound()
 
-    const next = working ? 'stop' : at === 'done' ? 'start' : end && end.kind !== 'done' ? nextAfter(end).join(' ') : study.wrong ? 'again' : 'go-on'
+    const ways = end && end.kind !== 'done' ? nextAfter(end, !!study.agent && !!otherReady(ais(), study.agent)).map((n) => ({ n, label: labelOf(n, study.agent!) })) : []
+    const next = working ? 'stop' : at === 'done' ? 'start' : ways.length ? ways.map((w) => w.label).join(' ') : study.wrong ? 'again' : 'go-on'
     if (acts.dataset.next === next) return
     const focused = acts.contains(document.activeElement)
     acts.dataset.next = next
@@ -165,8 +169,8 @@ export function wireStudy(o: { back: () => unknown; start: () => Promise<boolean
         ? [button('Stop', kapecut.study.stop, true)]
         : at === 'done'
           ? [button('Start', film_)]
-          : end && end.kind !== 'done'
-            ? nextAfter(end).map((n, i) => button(LABEL[n], () => begin(asked(n, study.agent!, end)), i > 0))
+          : ways.length
+            ? ways.map(({ n, label }, i) => button(label, () => begin(asked(n, study.agent!, end!)), i > 0))
             : [button(study.wrong ? 'Try again' : 'Go on', () => begin())]),
     )
     if (focused) acts.querySelector('button')!.focus() // the one that had it is gone
@@ -188,8 +192,10 @@ export function wireStudy(o: { back: () => unknown; start: () => Promise<boolean
   }
   const hear = (news: Study) => {
     if (news.at === 'measuring' && !news.frames) most = 0 // from the start again: another video, or none measured yet
+    if (study.working && !news.working) wrong = '' // from when another AI counts is no news any more
     study = news
     setRunning(study.working && study.at === 'describing')
+    setAtWork('study', study.working ? study.agent : null)
     if (!screen.hidden) draw()
   }
   /** Makes the user's AI ready, then studies the video, from where it stopped. False: not now. */
@@ -205,6 +211,8 @@ export function wireStudy(o: { back: () => unknown; start: () => Promise<boolean
     return true
   }
 
+  acts.before(aiControl({ says: (text) => ((wrong = text), draw()) }))
+  onAis(() => !screen.hidden && draw())
   kapecut.study.onNews(hear)
   onTools(() => !screen.hidden && draw())
   const calm = matchMedia('(prefers-reduced-motion: reduce)')

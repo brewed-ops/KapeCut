@@ -4,7 +4,7 @@ import { homedir, tmpdir } from 'node:os'
 import { join, win32 } from 'node:path'
 import type { Os } from '../renderer/setup/setup'
 import { endAll, endSignIn } from './agent-run'
-import { itsEnv, launchLine, OFFLINE, type AgentName } from './agents'
+import { itsEnv, launchLine, OFFLINE, RUNNABLE, type AgentName } from './agents'
 import { findProgram, makersFirst } from './setup-checks'
 import { HOST } from './terminal'
 
@@ -103,10 +103,10 @@ export async function stateOf(agent: AgentName, env: Env = process.env): Promise
   return said.started ? readStatus(agent, said) : 'missing'
 }
 
-/** The user's pick when it is ready; without a pick, the first that is. */
+/** The user's pick when it is ready; without a pick, the only one that is. Of two that are ready the user picks: never in silence. */
 export function usedOf(picked: AgentName | null, states: Record<AgentName, State>): AgentName | null {
-  const order: AgentName[] = picked ? [picked] : ['codex', 'claude'] // as the dialog lists them
-  return order.find((a) => states[a] === 'ready') ?? null
+  const ready = RUNNABLE.filter((a) => states[a] === 'ready' && (!picked || a === picked))
+  return ready.length === 1 ? ready[0] : null
 }
 
 /** Bytes in the files under dirs. One that goes meanwhile counts as nothing. */

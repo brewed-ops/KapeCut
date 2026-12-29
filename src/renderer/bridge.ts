@@ -264,12 +264,14 @@ export type Bridge = {
      *  already is told. */
     onNews(cb: (news: AgentNews) => void): Promise<void>
   }
-  /** For connect/connect-ui.ts alone (#112): anything else asks its connect(). */
+  /** For connect/ alone (#112): anything else asks its connect(). */
   connect: {
     /** Asks each program whether it is signed in, so it takes a moment. */
     look(): Promise<Connected>
     /** Installs it when needed (renew: also when it is there, for the newest) and signs in. An earlier one still at work ends first, as 'stopped'. */
     begin(agent: AgentName, again: boolean, renew: boolean): Promise<'ready' | Problem | 'stopped'>
+    /** Keeps the user's pick of one that is signed in. */
+    use(agent: AgentName): Promise<void>
     stop(): Promise<void>
     onProgress(cb: (p: Progress) => void): void
   }

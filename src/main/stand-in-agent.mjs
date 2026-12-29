@@ -7,7 +7,15 @@ import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 const streams = process.env.STAND_IN_STREAMS ?? join(dirname(fileURLToPath(import.meta.url)), 'agent-streams')
-const say = (line) => process.stdout.write(`${typeof line === 'string' ? line : JSON.stringify(line)}\n`)
+const CODEX = process.argv[2] === 'exec'
+/** What Claude would say, in Codex's words when it plays that one. What it has no word for is left out. */
+const inCodex = (line) => {
+  if (line.type === 'system') return { type: 'thread.started', thread_id: 'x' }
+  if (line.type === 'result' && !line.is_error) return { type: 'turn.completed', usage: {} }
+  const said = line.type === 'assistant' && line.message.content.find((c) => c.type === 'text')
+  return said ? { type: 'item.completed', item: { id: 'x', type: 'agent_message', text: said.text } } : line
+}
+const say = (line) => process.stdout.write(`${typeof line === 'string' ? line : JSON.stringify(CODEX && !Array.isArray(line) ? inCodex(line) : line)}\n`)
 const play = (name) => process.stdout.write(readFileSync(join(streams, `${name}.jsonl`)))
 const started = { type: 'system', subtype: 'init' }
 const wait = (ms) => new Promise((r) => setTimeout(r, ms))
@@ -34,6 +42,8 @@ if (process.argv.at(-1) === 'status') {
   else process.stderr.write('Logged in using ChatGPT\n')
   process.exit(0)
 }
+
+if (process.argv.at(-1) === '--version') process.exit(0) // it says nothing, and does not wait for a job
 
 let text = ''
 for await (const chunk of process.stdin.setEncoding('utf8')) text += chunk

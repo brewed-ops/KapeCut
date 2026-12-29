@@ -9,6 +9,7 @@ body:has(> #study.open) > main { visibility: hidden; }
 #study :is(button, .study-found):focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 #study .study-head { display: flex; align-items: center; justify-content: space-between; gap: 24px; min-height: 50px; }
 #study h2 { margin: 0; color: var(--text); font: 44px/var(--lead-display) var(--display); letter-spacing: var(--track-display); outline: none; }
+#study .ai-pick { margin-left: auto; }
 #study .study-acts { flex: none; display: flex; flex-direction: row-reverse; align-items: center; gap: 18px; }
 #study .study-acts .primary { height: 46px; padding: 0 24px; font-size: 15px; line-height: var(--lead-label); }
 #study .study-acts .quiet { height: 46px; padding: 0 22px; border: 0; border-radius: var(--radius); background: var(--panel-2); box-shadow: inset 0 0 0 1px var(--frame); color: var(--text); font: 600 15px/var(--lead-label) var(--sans); }

@@ -46,7 +46,8 @@ const STOPPED = (agent: AgentName) => failed(agent, 'stopped')
  * skill: the folder of the instructions. page: draws and lists the film. heard: waits a while for what is said in the clips. told: what was asked for changed. edited: KapeCut changed edits.json.
  */
 export function handleAgent(o: { project: () => string | null; data: string; reads: string[]; tell: (news: AgentNews) => void; ask: (name: string) => Promise<boolean>; studying?: () => boolean; skill?: string; page?: Pick<Work, 'look' | 'list'>; heard?: Work['heard']; told?: (asks: Ask[]) => void; edited?: () => void }) {
-  let now: { agent: AgentName; stop: () => Promise<unknown>; signal?: AbortSignal } | undefined
+  /** later: who does what was asked while a run is at work, by the number of the ask: the AI the user had picked by then. */
+  let now: { agent: AgentName; stop: () => Promise<unknown>; signal?: AbortSignal; later?: Map<number, AgentName> } | undefined
   let count = 0
   let past: { project: string; news: AgentNews[] } | undefined
   let asked: { project: string; asks: Promise<Asks> } | undefined
@@ -97,6 +98,9 @@ export function handleAgent(o: { project: () => string | null; data: string; rea
     const agent = RUNNABLE.find((a) => a === name)
     if (!agent) throw new Error('KapeCut cannot start that AI')
     if (now) throw new Error(`${CALLED[now.agent]} is still working`)
+    return found(agent)
+  }
+  const found = (agent: AgentName) => {
     const program = findProgram(agent)
     if (!program) throw new Error(`${CALLED[agent]} is not installed on this computer`)
     return { agent, program }
@@ -142,14 +146,15 @@ export function handleAgent(o: { project: () => string | null; data: string; rea
     if ([homedir(), o.data].some((dir) => holds(project, real(dir)))) throw new Error('This film lies loose among your other files, where your AI must not work. Make a new one with File > New project')
     return { open, project }
   }
-  /** One run, as the page knows it. prompt: for the film; null: only what was asked for. */
-  const go = (who: ReturnType<typeof ready>, { open, project }: ReturnType<typeof place>, prompt: string | null) => {
+  /** One run, as the page knows it. first: the AI it begins with. prompt: for the film; null: only what was asked for. */
+  const go = (first: AgentName, { open, project }: ReturnType<typeof place>, prompt: string | null, later = new Map<number, AgentName>()) => {
+    let agent = first // at work now
     const tmp = temp()
     const id = ++count
     const news: AgentNews[] = []
     past = { project: open, news }
     let n = 0
-    const numbered = (e: Unnumbered<AgentNews>) => ({ run: id, n: n++, at: Date.now(), agent: who.agent, ...e }) as AgentNews
+    const numbered = (e: Unnumbered<AgentNews>) => ({ run: id, n: n++, at: Date.now(), agent, ...e }) as AgentNews
     // The text of the page that is being written goes in batches. A page that loads meanwhile gets all of it so far, as the last thing it hears.
     type Types = Extract<AgentAside, { kind: 'types' }>
     let batch: Types | undefined
@@ -184,7 +189,7 @@ export function handleAgent(o: { project: () => string | null; data: string; rea
     const round: Work['round'] = async (job, text) => {
       stop.signal.throwIfAborted()
       let said = ''
-      at = await begin(who, project, tmp, text, job, (e) => {
+      at = await begin(found(agent), project, tmp, text, job, (e) => {
         if (e.kind === 'says') said = e.text
         if (inner(e)) tell(e)
       }, aside)
@@ -192,35 +197,41 @@ export function handleAgent(o: { project: () => string | null; data: string; rea
       return { end: await at.ended, said }
     }
     const all = (async () => {
-      let last: Unnumbered<AgentNews> = STOPPED(who.agent)
+      let last: Unnumbered<AgentNews> | undefined
       const about = { about: prompt === null ? ('ask' as const) : ('film' as const) }
       try {
         const asks = await asksOf(open)
         const over = await work(
-          { project: open, skill: o.skill, round, asks, stop: stop.signal, heard: o.heard, look: async (look) => (await o.page?.look(look)) ?? null, list: async () => (await o.page?.list()) ?? null, edited: () => o.edited?.(), doing: (doing, ask) => tell({ kind: 'step', doing, ...(ask && { ask: ask.id, ...(ask.scene && { scene: ask.scene }) }) }) },
+          { project: open, skill: o.skill, round, asks, stop: stop.signal, heard: o.heard, look: async (look) => (await o.page?.look(look)) ?? null, list: async () => (await o.page?.list()) ?? null, edited: () => o.edited?.(), doing: (doing, ask) => {
+            if (ask) agent = later.get(ask.id) ?? first
+            if (now) now.agent = agent
+            tell({ kind: 'step', doing, ...(ask && { ask: ask.id, ...(ask.scene && { scene: ask.scene }) }) })
+          } },
           prompt,
         )
         last = { ...over.end, ...(o.skill && { ...about, ...(over.said && { said: over.said }), ...(over.faults.length && { faults: over.faults }), ...(over.unchecked && { unchecked: true as const }) }) }
       } catch (e) {
         if (!stop.signal.aborted) {
           console.error('[kapecut] The run ended:', e)
-          last = failed(who.agent, 'crashed', scrub(e instanceof Error ? e.message : String(e)).slice(0, 300))
+          last = failed(agent, 'crashed', scrub(e instanceof Error ? e.message : String(e)).slice(0, 300))
         }
       }
       untemp(tmp)
       now = undefined
+      last ??= STOPPED(agent)
       tell(last)
       // One that was asked for in the very moment the run ended would wait for nothing.
-      if (last.kind === 'done' && (await asksOf(open)).next() && !now && o.project() === open) go(who, { open, project }, null)
+      const next = last.kind === 'done' && (await asksOf(open)).next()
+      if (next && !now && o.project() === open) go(later.get(next.id) ?? agent, { open, project }, null, later)
     })()
-    now = { agent: who.agent, signal: stop.signal, stop: async () => (stop.abort(), await at?.stop(), await all) }
+    now = { agent, later, signal: stop.signal, stop: async () => (stop.abort(), await at?.stop(), await all) }
     tell({ kind: 'started' })
   }
   handle('agent:start', (_e, name: unknown, text: unknown) => {
     if (!RUNNABLE.some((a) => a === name)) throw new Error('KapeCut cannot start that AI')
     if (typeof text !== 'string' || !text.trim() || text.length > MAX_TEXT) throw new Error('Nothing to do, or too much text')
     const where = place()
-    go(ready(name), where, text)
+    go(ready(name).agent, where, text)
   })
   /** Keeps what the user asks for, then has the AI do it: now, or once it is done with what it is at. */
   handle('agent:ask', async (_e, name: unknown, text: unknown, scene: unknown, sceneTime: unknown): Promise<'now' | 'waits'> => {
@@ -229,12 +240,15 @@ export function handleAgent(o: { project: () => string | null; data: string; rea
     const where = place()
     const who = now ? null : ready(name)
     const asks = await asksOf(where.open)
-    await asks.add({ text: text.trim(), ...(typeof scene === 'string' && scene && { scene: scene.slice(0, 300), ...(Number.isFinite(sceneTime) && { sceneTime: Math.round(Number(sceneTime) * 100) / 100 }) }) })
+    const kept = asks.add({ text: text.trim(), ...(typeof scene === 'string' && scene && { scene: scene.slice(0, 300), ...(Number.isFinite(sceneTime) && { sceneTime: Math.round(Number(sceneTime) * 100) / 100 }) }) })
+    const picked = RUNNABLE.find((a) => a === name)
+    if (picked) now?.later?.set(asks.all().at(-1)!.id, picked)
+    await kept
     if (now || !who) {
-      if (!now && who === null) go(ready(name), where, null) // the one it waited for ended meanwhile
+      if (!now && who === null) go(ready(name).agent, where, null) // the one it waited for ended meanwhile
       return 'waits'
     }
-    go(who, where, null)
+    go(who.agent, where, null)
     return 'now'
   })
 

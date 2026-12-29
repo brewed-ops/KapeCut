@@ -24,3 +24,34 @@
 #connect-ai-later { padding: 0 2px; border: 0; background: none; color: var(--muted); font: 400 14px/var(--lead-label) var(--sans); text-decoration: underline; text-underline-offset: 4px; cursor: pointer; }
 #connect-ai-later:hover { color: var(--text); }
 #connect-ai button:not(.primary):focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+#connect-ai h2 { outline: none; }
+
+/* Which AI works, beside Start, Study and Ask, and its list (pick-ui.ts). The list lies in the top layer, so no panel cuts it off. */
+.ai-pick { flex: none; min-width: 0; }
+.ai-pick > button { display: flex; align-items: center; gap: 12px; height: 36px; padding: 0 4px; border: 0; border-radius: var(--radius); background: none; color: var(--text); font: 400 13px/var(--lead-label) var(--sans); text-align: left; white-space: nowrap; cursor: pointer; }
+.ai-pick span { display: grid; gap: 2px; }
+.ai-pick small { color: var(--muted); font-size: 11px; line-height: var(--lead-label); }
+.ai-pick b { font-weight: 600; }
+.ai-pick u { color: var(--muted); text-underline-offset: 4px; }
+.ai-pick > button:hover u { color: var(--text); }
+.ai-pick > button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+/* A narrow column: the words that are asked need the room, so the control stands in a low row over them. */
+#ask-bar { container-type: inline-size; }
+@container (width < 420px) {
+  #ask-bar .ai-pick { margin-left: auto; }
+  #ask-bar .ai-pick > button, #ask-bar #ask-past { height: 24px; }
+  #ask-bar .ai-pick span { display: flex; align-items: baseline; gap: 6px; }
+  #ask-bar .ai-pick small { font-size: 13px; line-height: var(--lead-label); }
+  #ask-bar #ask-text { flex-basis: calc(100% - 90px); }
+}
+.ai-list { position: fixed; inset: auto; width: 250px; margin: 0; gap: 0; padding: 6px; border-width: 1px; border-radius: var(--radius-float); background: linear-gradient(var(--panel) 0 0), var(--bg); color: var(--text); } /* solid: words lie under it */
+.ai-list:not(:popover-open) { display: none; }
+.ai-list [role='menu'] { display: grid; }
+.ai-list [role='menu'] > button { display: grid; grid-template-columns: 16px 1fr auto; align-items: center; gap: 10px; height: 40px; padding: 0 10px; border: 0; border-radius: var(--radius); background: none; color: var(--text); font: 400 14px/var(--lead-label) var(--sans); text-align: left; cursor: pointer; }
+.ai-list [role='menu'] > button:is(:hover, :focus) { background: var(--panel-2); }
+.ai-list svg { width: 16px; height: 16px; color: var(--accent); }
+.ai-list [aria-checked='false'] svg { visibility: hidden; }
+.ai-list b { font-weight: 600; }
+.ai-list em { color: var(--muted); font-size: 13px; font-style: normal; line-height: var(--lead-label); }
+.ai-list p { margin: 4px 10px 8px; color: var(--muted); font: 400 12px/var(--lead-dense) var(--sans); }
+.ai-list p:empty { display: none; }

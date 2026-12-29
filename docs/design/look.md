@@ -108,6 +108,11 @@ Under that line is the box for a change (#118), one row that grows with the word
 Ask in amber. What was asked and answered opens over it. It is there for a film begun in KapeCut. Scenes still to come are dashed outlines in the Scenes colour,
 with no fill, after the last Scene on the Timeline, or in its place before the first.
 
+## Which AI works
+
+Beside Start, Study and Ask, in one form: "Your AI" small in `--muted` over its name in `--text`, then Change, quiet and underlined. Never amber: the main button beside it
+is. Its list is a small floating panel, solid, over or under the control: a tick in `--accent` on the one in use, and Signed in or Connect at the right in `--muted`.
+
 ## Code
 
 The Code panel (#71) is coloured in quiet tones, never the Lane and Crew colours: plain text `--muted`, tags and keywords

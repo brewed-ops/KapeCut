@@ -203,7 +203,7 @@ The eight named cursors that show the Agent's work by job: scenes, layout, type,
 _Avoid_: agents, bots, swarm
 
 **Connect your AI**:
-The window that makes Claude Code or Codex ready for a **Run**: it installs it with its maker's own installer and opens its maker's sign-in page. Shown only while none is ready, or when the user changes it in Settings.
+The window that makes Claude Code or Codex ready for a **Run**: it installs it with its maker's own installer and opens its maker's sign-in page. Shown while the AI in use is not ready, or when both are and the user has not picked one yet. Which one is used is seen and changed beside Start, Study and Ask, and in Settings.
 _Avoid_: login, authenticate; the Connect prompt is another thing
 
 **Run**:

@@ -1,3 +1,4 @@
+import { aiControl } from '../connect/pick-ui'
 import { seesSays } from '../connect/words'
 import { kapecut } from '../bridge'
 import { $, errorText } from '../dom'
@@ -69,6 +70,7 @@ export function wireFollow(o: { back: () => unknown; study: () => Promise<boolea
   screen.querySelector('.tell')!.append(captions.el)
   const [pickLook, noLook] = [$('look-pick'), $('look-none')]
   const foot = screen.querySelector<HTMLElement>('.foot')!
+  go.before(aiControl({ says: (text) => ((wrong = text), draw()) }))
   let way: 'follow' | 'scratch' = 'follow'
   let going = false // Study was pressed: the user's AI is made ready
   let starting: AbortController | null = null // Start was pressed: the clips on their way in are waited for, and the user's AI is made ready. Aborted by Back
