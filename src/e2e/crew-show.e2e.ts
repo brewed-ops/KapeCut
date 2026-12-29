@@ -266,6 +266,40 @@ test('the film comes first: Play ends a show before the next picture, and while 
   })
 })
 
+test('on a computer too slow for it the Timeline is true again soon, and the next show is short', async () => {
+  await withApp(async ({ page, save }) => {
+    // 5 pictures a second, however fast this computer is
+    await page.evaluate(() => {
+      const own = window.requestAnimationFrame.bind(window)
+      window.requestAnimationFrame = (draw) => window.setTimeout(() => own(draw), 190)
+    })
+    const lasts = async (scenes: string[]) => {
+      const time = page.evaluate(
+        () =>
+          new Promise<number>((done) => {
+            const track = document.getElementById('tl-track')!
+            let from = 0
+            const look = new MutationObserver(() => {
+              if (track.classList.contains('crew-show')) from ||= performance.now()
+              else if (from) (look.disconnect(), done(performance.now() - from))
+            })
+            look.observe(track, { attributeFilter: ['class'] })
+          }),
+      )
+      save('project.json', film(scenes))
+      const ms = await time
+      expect(await left(page)).toBe(0)
+      expect((await names(page)).map(([file]) => file)).toEqual(scenes)
+      const xs = (await names(page)).map(([, x]) => x)
+      expect(xs).toEqual([...xs].sort((a, b) => a - b)) // each in its true place
+      return ms
+    }
+    expect(await lasts(['three.html', 'one.html', 'two.html'])).toBeLessThan(4000) // 11 s before
+    expect(await lasts(['one.html', 'two.html', 'three.html'])).toBeLessThan(1500)
+    await expect.poll(() => page.evaluate(() => document.querySelector<HTMLElement>('#crew-layer')!.hidden), { timeout: 15_000 }).toBe(true) // everyone home
+  })
+})
+
 test('with reduced motion the change is just there, with who did it', async () => {
   await withApp(async ({ page, save }) => {
     save('one.html', scene(1.2, 'one word'))

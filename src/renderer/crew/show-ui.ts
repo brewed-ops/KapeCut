@@ -339,7 +339,7 @@ export function wireShow(o: Film) {
     crew.turn(null)
   }
   const turn: Turn = {
-    step(seconds) {
+    step(seconds, real) {
       measure()
       const on = o.standing()
       const now = on ? `${on.scene} ${on.time}` : ''
@@ -348,7 +348,7 @@ export function wireShow(o: Film) {
         inPicture = onStage()
         show.leavePicture()
       }
-      const goals = show.step(seconds)
+      const goals = show.step(seconds, real)
       for (const [id, goal] of Object.entries(goals) as [CursorId, Goal | null][]) {
         if (!goal) continue
         // What is scrolled away is worked on from the edge of the Timeline, never over the panel beside it
@@ -379,7 +379,7 @@ export function wireShow(o: Film) {
       paintTimeline()
       paintStage()
       if (uncover && (overlaid || !show.values.size || performance.now() > coverBy)) (uncover(), (uncover = undefined))
-      if (show.over && !linger.size) finish()
+      if (show.late || (show.over && !linger.size)) finish()
     },
   }
   const start = () => {

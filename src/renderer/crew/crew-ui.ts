@@ -17,8 +17,8 @@ export type Cast = {
 
 /** A save being carried out (#118). It has only the cursors it names; the others go on as they were sent. */
 export type Turn = {
-  /** Every Frame, before the Crew moves. */
-  step(seconds: number): World['goals']
+  /** Every Frame, before the Crew moves. `real` is more than `seconds` when the computer is too slow for the motion. */
+  step(seconds: number, real: number): World['goals']
   loads(): World['loads']
   says(): Words
   /** After it moved, under the cursors, on the canvas over the window. */
@@ -112,7 +112,8 @@ function wake() {
 
 function loop(now: number) {
   running = 0
-  frame(Math.min(0.05, Math.max(0, now - last) / 1000)) // after a stall it carries on, it does not leap
+  const real = Math.max(0, now - last) / 1000
+  frame(Math.min(0.05, real), real) // after a stall it carries on, it does not leap
   last = now
   if (!running && needed()) running = requestAnimationFrame(loop) // one asked for in the Frame itself is this one
 }
@@ -143,14 +144,14 @@ const memberOf = (id: CursorId) => CURSORS.find((c) => c.id === id)!.member
 const FIRST = 18 // the first seat's centre in the dock, then one every 16 px (crew.css has the width)
 const GAP = 16
 
-function frame(seconds: number) {
+function frame(seconds: number, real = seconds) {
   const started = performance.now()
   const dock = $('crew-dock').getBoundingClientRect()
   const seats = MEMBERS.map((_, i) => ({ x: FIRST + i * GAP, y: dock.height / 2 }))
   const view = { w: innerWidth, h: innerHeight }
   const style = look()
   const goals: World['goals'] = cast ? cast.step(seconds) : {}
-  const taken = cast ? {} : (turn?.step(seconds) ?? {})
+  const taken = cast ? {} : (turn?.step(seconds, real) ?? {})
   if (!cast) for (const [id, place] of places) if (!taken[id]) goals[id] = typeof place === 'function' ? place() : place
   Object.assign(goals, taken)
   const says: Words = cast ? {} : { ...words, ...turn?.says() }

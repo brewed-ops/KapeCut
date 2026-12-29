@@ -22,6 +22,9 @@ work is back when the film stands still. A show costs little script but has the 
 computer the film lost pictures to that: with the processor at a sixth, and other programs busy, it once showed 5 to 23 of them a second. Giving way only once
 pictures are lost was considered: by then they are lost, and what one sees would depend on the computer.
 
+**A slow computer sees the truth, not slow motion.** A show that falls a second behind the clock, its one longest stall not counted, is over at once
+with everything in its place, and the next is given only a quarter of a second until one gets to its end again.
+
 **One physics.** `motion.ts` steps cursors and what they carry together, 240 times a second, so a heavy clip pulls at the hand. The
 Timeline's clips stay their own elements with a transform. With nobody at work and no show, none of this runs.
 

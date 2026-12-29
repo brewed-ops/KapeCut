@@ -61,6 +61,19 @@ function theatre({ still = false, shown = false } = {}) {
       }
       return t
     },
+    /** The same on a computer that draws so many pictures a second, `stall` seconds late with one of them: the seconds on the wall. */
+    watch(fps: number, stall = 0, seen: () => void = () => {}) {
+      let t = 0
+      for (let n = 0; t < 30 && !show.over; n++) {
+        const real = 1 / fps + (n === 15 ? stall : 0)
+        const seconds = Math.min(0.05, real) // as crew-ui.ts has it
+        const goals = show.step(seconds, real)
+        crew = step(crew, { goals, seats, pointer: null, view: { w: 1440, h: 900 }, pace: 'live', still, tags: MEMBERS.map(() => 48), loads: show.loads() }, seconds)
+        seen()
+        t += real
+      }
+      return t
+    },
   }
 }
 
@@ -229,4 +242,47 @@ test('typing goes back to where the words part, and never takes long', () => {
 test('a colour on its way passes between the two', () => {
   expect(blend('#000000', '#ffffff', 0.5)).toBe('#808080')
   expect(blend('#fff', '#000000', 1)).toBe('#000000')
+})
+
+// On a slow computer (#118)
+const [here, there] = [film([strip('a', 0, 3), strip('b', 3, 5), strip('c', 5, 7)]), film([strip('c', 0, 2), strip('a', 2, 5), strip('b', 5, 7)])]
+const watched = (fps: number) => {
+  const s = theatre()
+  s.save(here, there)
+  return s.watch(fps)
+}
+
+test('a computer that cannot keep up shows what is true about a second later than one that can, at the latest', () => {
+  const full = watched(60)
+  expect(full).toBeGreaterThan(1)
+  for (const fps of [20, 10, 5, 2]) expect(watched(fps), `${fps} pictures a second`).toBeLessThan(full + 1.6)
+  expect(watched(20)).toBeCloseTo(full, 0) // it keeps up: not cut short
+})
+
+test('one stall, however long, neither ends a show nor makes it leap', () => {
+  const [s, calm] = [theatre(), theatre()]
+  const ways: number[][] = [[], []]
+  ;[s, calm].forEach((it, i) => {
+    it.save(here, there)
+    it.watch(20, i ? 0 : 4, () => {
+      const load = it.load('c')
+      if (load) ways[i].push(boxOf(load).l)
+    })
+  })
+  expect(ways[0].length).toBeGreaterThan(20)
+  expect(ways[0]).toEqual(ways[1])
+})
+
+test('after a show that was too slow the next is short, until one gets to its end again', () => {
+  const s = theatre()
+  const next = (fps: number, back = false) => {
+    s.save(...(back ? ([there, here] as const) : ([here, there] as const)))
+    return s.watch(fps)
+  }
+  const first = next(10)
+  const second = next(10, true)
+  expect(second).toBeLessThan(0.8)
+  expect(second).toBeLessThan(first / 2)
+  expect(next(60)).toBeGreaterThan(1) // it keeps up again, and is seen whole
+  expect(next(10, true)).toBeCloseTo(first, 0)
 })
