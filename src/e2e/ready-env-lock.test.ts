@@ -39,9 +39,9 @@ test.each([
   const file = lockFile()
   writeFileSync(file, holder())
   if (ageSeconds) utimesSync(file, Date.now() / 1000 - ageSeconds, Date.now() / 1000 - ageSeconds)
-  const start = Date.now()
-  holdLock(file, () => {})()
-  expect(Date.now() - start).toBeLessThan(500)
+  const said: string[] = []
+  holdLock(file, (m: string) => said.push(m))()
+  expect(said).toEqual([]) // it says so when it waits
 })
 
 test('a script started by the run that holds the lock goes on under it, and leaves it in place', () => {
