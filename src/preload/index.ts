@@ -1,6 +1,7 @@
 import { contextBridge, ipcRenderer, webUtils } from 'electron'
 import type { EditRole, MenuModel } from '../main/menu'
 import type { Settings, Theme } from '../main/settings'
+import type { Lost } from '../main/hand-wins'
 import type { Taken } from '../main/project-files'
 import type { Checks, Media } from '../main/setup-checks'
 import type { UndoNames } from '../main/undo-list'
@@ -54,6 +55,14 @@ const bridge = {
       ipcRenderer.on('project:undo-names', (_e, names: UndoNames) => ((heard = true), cb(names)))
       void ipcRenderer.invoke('project:undo-names').then((names) => heard || cb(names))
     },
+    // Called with the hand edits a save from outside took, then on every change.
+    onLostEdits: (cb: (lost: Lost[]) => void) => {
+      let heard = false
+      ipcRenderer.on('project:lost-edits', (_e, lost: Lost[]) => ((heard = true), cb(lost)))
+      void ipcRenderer.invoke('project:lost-edits').then((lost) => heard || cb(lost))
+    },
+    putBack: (): Promise<void> => ipcRenderer.invoke('project:put-back'),
+    keepOutside: (): Promise<void> => ipcRenderer.invoke('project:keep-outside'),
     // Main checks the Scene is still `file` at `index` in project.json, and refuses the last one. Resolves to the list it
     // took the Scene from.
     deleteScene: (index: number, file: string, cut: { at: number; by: number }): Promise<SceneEntry[]> => ipcRenderer.invoke('project:delete-scene', index, file, cut),

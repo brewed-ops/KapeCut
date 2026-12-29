@@ -47,6 +47,9 @@ const followStyle = ({ name }: Style) =>
 const checkFirst = (project: string, session: string) => `Project folder (open in KapeCut now): ${oneLine(project)}
 Before any work, read ${oneLine(session)} and confirm its "project" is this folder. If it is not, stop, tell me KapeCut has a different Project open and ask me which folder to work in.`
 
+/** For every prompt that has the Agent work on a film the user may have edited (#105). */
+const KEEP_MINE = 'What I set by hand in KapeCut stays as it is, in project.json and edits.json. Change one of those only where I ask for that.'
+
 /**
  * The fix prompt (GLOSSARY): what Copy Prompt in the Notes window copies. Same instructions, Project folder and Session
  * file check as the Connect prompt, then fix-notes.md for the open Notes, by number only: Note text stays in notes.json.
@@ -54,7 +57,7 @@ Before any work, read ${oneLine(session)} and confirm its "project" is this fold
 export const fixPrompt = ({ project, session, skill, open }: { project: string; session: string; skill: string; open: number[] }) =>
   `${readFirst(skill)}, then follow fix-notes.md next to it.
 ${checkFirst(project, session)}
-Fix these open Notes in notes.json: ${open.join(', ')}. Check each with a still, then mark them done with mark-done.mjs.`
+Fix these open Notes in notes.json: ${open.join(', ')}. ${KEEP_MINE} Check each with a still, then mark them done with mark-done.mjs.`
 
 /**
  * The Fix prompt for a Scene error (GLOSSARY): what Copy fix prompt on the SCENE ERROR overlay copies. Same instructions
@@ -95,7 +98,7 @@ export const restylePrompt = ({ project, session, skill, scenes, style }: { proj
   `${readFirst(skill)}, then follow "Restyle a film" in them.
 ${checkFirst(project, session)}
 This Project has a new Style, ${style.name ? `"${visible(style.name)}", ` : ''}in \`style/style.md\`. Redraw these Scenes in it: ${scenes.map(visible).join(', ')}. They were drawn in another look, so one that loads a file of the old Style may not draw until you have redone it.
-Only the look and the way things move change. Keep every word, the order of the Scenes, the length of each one (window.TOTAL), when each thing comes in and goes, the Parts (window.PARTS) and window.EVENTS, and my own pictures and videos. Leave project.json, notes.json, the notes folder, the sound files and the style folder as they are.
+Only the look and the way things move change. Keep every word, the order of the Scenes, the length of each one (window.TOTAL), when each thing comes in and goes, the Parts (window.PARTS) and window.EVENTS, and my own pictures and videos. ${KEEP_MINE} Leave project.json, edits.json, notes.json, the notes folder, the sound files and the style folder as they are.
 End with the final check, and tell me what you could not keep.`
 
 /**

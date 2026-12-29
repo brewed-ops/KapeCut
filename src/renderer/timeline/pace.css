@@ -9,7 +9,7 @@
   .strips .speed:not(.mark) { display: none; } /* the menu and Shift+F have it */
 }
 .strips > .trimming > .speed { visibility: hidden; } /* the readout has the new one */
-[data-tool='speed'] .strips > div > :is(.len, .speed:nth-last-child(3)) { transform: translateX(-7px); } /* clear of the bars */
+[data-tool='speed'] .strips > div > :is(.len, .speed) { transform: translateX(-7px); } /* clear of the bars */
 
 #speed-pop { position: fixed; inset: auto; margin: 0; width: 288px; color: var(--text); background: linear-gradient(var(--panel-2) 0 0), var(--bg); } /* solid, as #marker-pop */
 #speed-pop:not(:popover-open) { display: none; }

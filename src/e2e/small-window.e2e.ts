@@ -53,6 +53,18 @@ test('a new size in project.json switches the window and keeps the current time'
   })
 })
 
+test('in the smallest window a long Scene name is cut short and "Post to" stays on one line', async () => {
+  await withFilm(108, 192, SMALL, async (page, dir) => {
+    writeFileSync(join(dir, 'a-very-long-opening-title.html'), scene(108, 192))
+    writeFileSync(join(dir, 'project.json'), JSON.stringify({ name: 'Small', size: { w: 108, h: 192 }, fps: 30, scenes: ['a-very-long-opening-title.html'] }))
+    await expect(page.locator('#scene-name')).toHaveText('a-very-long-opening-title.html', { timeout: 15_000 })
+    const lines = await page.locator('#post-to .short').evaluate((el) => el.getClientRects().length)
+    expect(lines).toBe(1)
+    const [tools, bar] = [await box(page, '#post-to'), await box(page, '#view .titlebar')]
+    expect(tools.x + tools.width).toBeLessThanOrEqual(bar.x + bar.width)
+  })
+})
+
 for (const [shape, w, h] of FILMS) {
   test(`${shape}: under 1200 px the side panels are tabs of one column`, async () => {
     await withFilm(w, h, { width: 1200, height: 700 }, async (page) => {

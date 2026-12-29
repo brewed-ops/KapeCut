@@ -16,6 +16,7 @@
 // Prompt stays at the foot), note-pop.png (a point Note's popover open at its Mark), stroke-draft.png (a pencil stroke
 // waiting for its text), notes.png (a done point Note, a span across a cut, a stroke: Frame marks and Timeline markers),
 // span-flagged.png (Scenes re-ordered to b, c, a: the span moved with a.html and is flagged, its cut is gone),
+// hand-lost.png (a save from outside took hand edits: which, Keep it, Put mine back),
 // setup.png and setup-files.png (Set-up state: an empty folder, then four files copied in), prompt-copied.png (Connect
 // your agent clicked: the "Prompt copied" toast), agent-active.png and agent-active-narrow.png (the Agent's handshake lands:
 // the pill turns active, Connect reads "copy again"; again at 1024 px wide), settings-narrow.png (Settings open at 1024 px,
@@ -519,6 +520,12 @@ try {
   await shot('strips')
   writeFileSync(projectFile, original)
   await page.locator('#strips .badge').waitFor({ state: 'detached', timeout: 15_000 })
+  // Those cuts are gone in that save (#105): the line that says so, over the Lanes.
+  await page.locator('#hand-lost').waitFor({ timeout: 15_000 })
+  await page.waitForTimeout(300)
+  await shot('hand-lost')
+  await page.getByRole('button', { name: 'Keep it' }).click()
+  await page.locator('#hand-lost').waitFor({ state: 'hidden' })
 
   // 12 Audio files, one lane each, at 1080p (#56): the Timeline stops at its cap and scrolls, the viewer keeps the rest.
   const sfx = Array.from({ length: 12 }, (_, i) => `sfx-${i}.wav`)
