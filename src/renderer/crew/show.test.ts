@@ -142,6 +142,20 @@ test('a Scene taken out leaves in the hand, and the ones after it move up', () =
   expect(s.show.over).toBe(true)
 })
 
+test('a Scene taken out while another is still set down: both are done soon', () => {
+  for (const between of [0.2, 0.7, 1.4, 2.1, 2.8]) {
+    const s = theatre()
+    const inside = (key: string) => ['1', '2'].map((n) => part(`${key}${n}`, 0, 1, { strip: key, file: `scenes/${key}.html` }))
+    const one = film([strip('a', 0, 3), strip('b', 3, 5), strip('c', 5, 7)], ['a', 'b', 'c'].flatMap(inside))
+    const two = film([...one.strips, strip('d', 7, 9)], [...one.parts, ...inside('d')])
+    s.save(one, two)
+    s.run(between)
+    s.save(two, film([strip('a', 0, 3), strip('c', 3, 5), strip('d', 5, 7)], ['a', 'c', 'd'].flatMap(inside)))
+    const took = s.run()
+    expect([between, took < 6.5, [...s.show.drawn.keys()]]).toEqual([between, true, []])
+  }
+})
+
 test('a new Scene comes from its tile, and its Parts open once it lies there', () => {
   const s = theatre()
   const b = part('two', 0, 1, { strip: 'b', file: 'scenes/b.html' })

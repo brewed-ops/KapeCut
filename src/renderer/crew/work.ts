@@ -9,7 +9,9 @@ import { pageName, short } from './show'
 export type Bench =
   /** A Scene's Strip. */
   | { on: 'scene'; file: string }
-  /** Where the next Scene will be: the free end of the Timeline, or the Timeline while there is no film. */
+  /** The film, no Scene of it known: anywhere along the Strips. */
+  | { on: 'film' }
+  /** Where the next Scene will be: the free end of the Timeline. */
   | { on: 'space' }
 /** says: what it is doing. at: ms, when that was heard. goes: what it says once that is a while ago. look: a file another cursor looks at meanwhile. */
 export type Work = { run: number; id: CursorId; bench: Bench; says: string; at: number; goes: string; look?: { id: CursorId; file: string } }
@@ -35,12 +37,12 @@ export function named(text: string, scenes: readonly string[]): string | undefin
 /** After one more event; null while no Run goes on. scenes: the files of the film now. */
 export function heardWork(was: Work | null, news: AgentNews, scenes: readonly string[]): Work | null {
   if (ENDS.includes(news.kind)) return null
-  const now: Work = was?.run === news.run ? { ...was, look: undefined } : { run: news.run, id: 'timeline-scenes', bench: { on: 'space' }, says: 'getting to work', at: news.at, goes: 'working on your film' }
+  const now: Work = was?.run === news.run ? { ...was, look: undefined } : { run: news.run, id: 'timeline-scenes', bench: { on: 'film' }, says: 'getting to work', at: news.at, goes: 'working on your film' }
   const says = (text: string, bench: Bench = now.bench): Work => ({ ...now, bench, says: text, at: news.at, goes: bench.on === 'scene' ? `working on “${short(pageName(bench.file))}”` : 'working on your film' })
   const scene = (file: string): Bench => (scenes.includes(file) ? { on: 'scene', file } : { on: 'space' })
   if (news.kind === 'says') {
     const file = named(news.text, scenes)
-    return file ? says(`working on “${short(pageName(file))}”`, scene(file)) : now
+    return file ? says(`working on “${short(pageName(file))}”`, scene(file)) : says('working on your film', { on: 'film' })
   }
   if (news.kind === 'does') {
     const { what, file } = news
@@ -52,14 +54,14 @@ export function heardWork(was: Work | null, news: AgentNews, scenes: readonly st
       if (file === '.kapecut/footage.json') return says('looking at your clips')
       if (file.startsWith('style/')) return says('learning the look')
       if (isPage(file)) return says(`reading “${short(pageName(file))}”`, scene(file))
-      return file === 'project.json' ? says('looking at the film') : now
+      return file === 'project.json' ? says('looking at the film', { on: 'film' }) : now
     }
     if (isPage(file)) return says(`drawing “${short(pageName(file))}”`, scene(file))
-    return file === 'project.json' || file === 'edits.json' ? says('changing the film') : now
+    return file === 'project.json' || file === 'edits.json' ? says('changing the film', { on: 'film' }) : now
   }
   // Which Scene a change is about, and what KapeCut itself does meanwhile, once main tells it: more than AgentNews has here
   const { scene: about, doing } = news as { scene?: unknown; doing?: unknown }
-  if (doing === 'looks') return says('looking at the film')
+  if (doing === 'looks') return says('looking at the film', { on: 'film' })
   if (typeof about === 'string' && scenes.includes(about)) return says(`working on “${short(pageName(about))}”`, scene(about))
   return now
 }

@@ -145,7 +145,8 @@ export function wireLive(opened: number, cursors: boolean) {
     const box = $('tl-scroll').getBoundingClientRect()
     const strips = [...$('strips').children] as HTMLElement[]
     const strip = w.bench.on === 'scene' ? strips.find((el) => el.dataset.file === (w.bench as { file: string }).file) : undefined
-    const r = (strip ?? strips.filter((el) => !el.classList.contains('off')).at(-1))?.getBoundingClientRect()
+    const inFilm = strips.filter((el) => !el.classList.contains('off'))
+    const r = (strip ?? inFilm.at(-1))?.getBoundingClientRect()
     if (!r || !box.width) {
       // No film yet: under the words that say so
       const [panel, waits] = [$('timeline').getBoundingClientRect(), $('tl-waiting').getBoundingClientRect()]
@@ -154,8 +155,9 @@ export function wireLive(opened: number, cursors: boolean) {
       return { left: panel.left + panel.width * 0.3, right: panel.left + panel.width * 0.6, top, bottom: Math.max(top, panel.bottom - 34) }
     }
     const [top, bottom] = [r.top + r.height * 0.35, r.top + r.height * 0.7]
-    const [left, right] = [Math.max(r.left, box.left), Math.min(r.right, box.right)]
-    if (strip && right - left > 30) return { left: left + 12, right: right - 14, top, bottom }
+    const all = w.bench.on === 'film' // from its first Strip to its last
+    const [left, right] = [Math.max((all ? inFilm[0].getBoundingClientRect() : r).left, box.left), Math.min(r.right, box.right)]
+    if ((strip || all) && right - left > 30) return { left: left + 12, right: right - 14, top, bottom }
     if (box.right - r.right > 70) return { left: r.right + 12, right: Math.min(box.right - 20, r.right + 260), top, bottom }
     // The film fills the view: the next Scene comes at its end
     const end = Math.min(r.right, box.right) - 14

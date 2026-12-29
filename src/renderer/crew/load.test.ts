@@ -67,3 +67,10 @@ test('with reduced motion nothing is carried', () => {
 test('one that waits closed is closed from its first Frame on', () => {
   expect(run(createCrew(), world({ loads: loads({ way: 'wait', open: 0 }) }), 0.1).loads.clip.open.x).toBe(0)
 })
+
+test('one taken up anew while it still swings open comes to lie there too', () => {
+  const opening = run(createCrew(), world({ loads: loads({ way: 'rest', open: 1 }) }), 0.15)
+  expect(Math.abs(opening.loads.clip.open.x - 1)).toBeGreaterThan(0.01)
+  const c = run(opening, world({ loads: loads({ way: 'rest', calm: true }) }), 2.5)
+  expect(lies(c.loads.clip, { from, rest, origin, way: 'rest' })).toBe(true)
+})

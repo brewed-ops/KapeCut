@@ -8,7 +8,7 @@ const hear = (...events: AgentEvent[]) => events.reduce<Work | null>((w, e, n) =
 const does = (what: 'reads' | 'writes' | 'runs', file: string | null): AgentEvent => ({ kind: 'does', what, file })
 
 test('a cursor is at work from the start of the Run to its end', () => {
-  expect(hear({ kind: 'started' })).toMatchObject({ id: 'timeline-scenes', bench: { on: 'space' }, says: 'getting to work' })
+  expect(hear({ kind: 'started' })).toMatchObject({ id: 'timeline-scenes', bench: { on: 'film' }, says: 'getting to work' })
   expect(hear({ kind: 'started' }, { kind: 'done' })).toBeNull()
 })
 
@@ -26,6 +26,15 @@ test('it goes to the Scene the work is about, and to the free end for one that i
   expect(hear({ kind: 'started' }, does('reads', 'scenes/basil.html'))?.bench).toEqual({ on: 'scene', file: 'scenes/basil.html' })
   expect(hear({ kind: 'started' }, does('writes', 'scenes/new.html'))?.bench).toEqual({ on: 'space' })
   expect(hear({ kind: 'started' }, { kind: 'says', text: 'Now I shorten the first pour a little.' })?.bench).toEqual({ on: 'scene', file: 'scenes/first-pour.html' })
+})
+
+test('once it speaks of something else, the last Scene is not named any more', () => {
+  const drew = [{ kind: 'started' }, does('writes', 'scenes/first-pour.html')] as AgentEvent[]
+  const work = hear(...drew, { kind: 'says', text: 'Last sip: I write the new page.' })!
+  expect(work.bench).toEqual({ on: 'film' })
+  expect(saysNow(work, work.at)).toBe('working on your film')
+  expect(hear(...drew, does('writes', 'project.json'))).toMatchObject({ bench: { on: 'film' }, says: 'changing the film' })
+  expect(hear(...drew, { kind: 'says', text: 'Next is last-sip.html' })?.bench).toEqual({ on: 'space' })
 })
 
 test('a line that names two Scenes, or none, names no place', () => {

@@ -55,7 +55,7 @@ export function moveLoad(k: Load, g: LoadGoal, hand: (Point & { vx: number; vy: 
   const heavy = sqrt(g.mass ?? 1)
   const held = g.way === 'hand' && !!hand
   const back = { x: 0, y: 0 }
-  if (g.open !== undefined) pull(k.open, g.open, 21, g.open ? 0.46 : 1, h)
+  pull(k.open, g.open ?? 1, 21, g.open === 0 ? 1 : 0.46, h)
   pull(k.lift, held ? 1 : 0, held ? 20 : 25, held ? 0.62 : 0.36, h)
   const wide = max(1, k.r.x - k.l.x)
   // Long things turn less: their ends would sweep over the rows beside them
