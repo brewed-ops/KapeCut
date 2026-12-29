@@ -43,6 +43,12 @@ stop, a full disk or a clip that cannot be used leaves nothing. The user's own f
 `.kapecut/footage.json`, which the app writes and an Agent reads.
 The page reads a Video file piece by piece, so a clip of gigabytes is not held in memory.
 
+**Only what is heard is decoded.** Decoded, a voice takes up to 23 MB a minute, and a film may use 3 seconds of a clip of 20 minutes. So when a clip comes in
+KapeCut works out how long its voice is and how its wave looks, and keeps that in `.kapecut/waves/`; for a clip an older KapeCut took in it does so the first
+time the film opens. The page decodes the seconds the Strips show with 5 more on both sides, so most trims are heard at once; past that it decodes
+more and the voice joins in. Main cuts those seconds out of the FLAC as they are (`src/main/flac-part.ts`): no program runs for it. A voice
+with the same sound in both channels is held as one. A file that KapeCut did not make, is damaged or cannot be cut for sure is decoded whole, as any other sound.
+
 **Made ready, not refused.** Phones record HEVC, often in HDR, and older cameras many other kinds. When the app's decoder on this computer
 does not play a clip, ffmpeg makes one that it does (`src/main/convert.ts`): H.264, 8 bit, BT.709, upright, square pixels, every picture at its own time,
 a key picture each 30 so scrubbing stays quick. Only what ffmpeg cannot read is refused.

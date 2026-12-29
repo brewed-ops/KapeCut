@@ -3,6 +3,7 @@ import { execFileSync } from 'node:child_process'
 import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { asVoice } from '../renderer/viewer/voices'
 import { launch } from './launch'
 
 // A clip's voice may be long and the film use little of it: only what is heard is decoded (voices.ts). The voices here are noise, so a
@@ -134,3 +135,16 @@ test('a voice that another program changed plays as it is now; one that is damag
     await expect(page.locator('#export')).toBeEnabled()
     same(await heard(page), 0, samples('other.flac', 10, 13))
   }))
+
+test('its length is to the sample what the browser gives the whole file, whatever the sound card: the Export goes by it', async () => {
+  noise('odd.flac', 3, 7.01234)
+  await open([cut('a.html', 1, 3)], async (page) => {
+    const [samples, ...got] = await page.evaluate(async () => {
+      const file = await (await fetch('/project/footage/me.voice.flac')).arrayBuffer()
+      const lengths = []
+      for (const rate of [48000, 44100, 96000, 16000]) lengths.push((await new OfflineAudioContext(2, 1, rate).decodeAudioData(file.slice(0))).duration)
+      return [Math.round(lengths[0] * 48000), ...lengths]
+    })
+    expect(got).toEqual([48000, 44100, 96000, 16000].map((to) => asVoice({ samples, rate: 48000, peaks: [] }, to).seconds))
+  }, 'odd.flac')
+})

@@ -836,6 +836,8 @@ async function openProject(dir: string, opened: Project & { name: string }, path
     await audioReady
     return project.audio.map((a) => ({ ...a, length: lengthOfSound(a.file) }))
   }
+  let isThere = () => {}
+  const filmThere = new Promise<void>((done) => (isThere = done)) // every Scene did, or could not: until then nothing else takes the page's time
   let filling: Promise<unknown> = Promise.resolve()
   /** Has every voice decoded where it is heard now, one call after the other. True: some of it was not yet. */
   const fill = () => {
@@ -865,6 +867,8 @@ async function openProject(dir: string, opened: Project & { name: string }, path
     for (const l of fresh) have.set(l.file, l)
     // Only the sound itself is shared: two entries of one file have each their own cut and fades.
     const lanes = (decoded = list.map((a) => ({ ...a, buffer: have.get(a.file)!.buffer, voice: have.get(a.file)!.voice, error: have.get(a.file)!.error })))
+    await filmThere
+    if (me !== audioLoads) return
     tl.lanes(lanes)
     await fill()
     if (me !== audioLoads) return
@@ -1017,6 +1021,7 @@ async function openProject(dir: string, opened: Project & { name: string }, path
   if (sessionStorage.getItem(FIRST_SCENE) === dir && document.activeElement === document.body) $('stage-well').focus()
   sessionStorage.removeItem(FIRST_SCENE)
   let queue = Promise.all([readEditsFile(), readWordsFile()]).then(() => reload(sync(), first ? carried.nothing() : undefined))
+  void queue.then(isThere, isThere)
   // One reload at a time; saves landing meanwhile collapse into one pass over every file saved.
   const saved = new Set<string>()
   let byOthers = false // some of them were not KapeCut's own

@@ -7,6 +7,7 @@ import { playSound } from './sounds'
 export const WAVE_PER_SECOND = 50 // waveform buckets per second of audio: sharp enough at the Timeline's usual zooms
 const MARGIN = 5 // seconds decoded on each side of what is heard, so most trims have their sound at once
 const SLICE = 30 // seconds decoded at a time: what the decoder needs for itself stays small
+const AHEAD = 4 // slices on their way at once
 const EPS = 1e-3
 
 /** What main says of a voice. samples: of one channel, `rate` a second. peaks: the loudest of each bucket, 0 to 32768. */
@@ -36,6 +37,10 @@ export function missingSpans(pieces: Span[], { parts, seconds }: Pick<Voice, 'pa
   return spans
 }
 
+function alike(a: Float32Array, b: Float32Array) {
+  for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return false
+  return true
+}
 /** Decodes seconds `from` to `to` of a voice. One channel when both are the same, as most voices are: that sounds the same and takes half. */
 export async function decodePart(ctx: BaseAudioContext, url: string, rate: number, [from, to]: Span): Promise<Part> {
   const slice = async (a: number, b: number): Promise<Part> => {
@@ -46,17 +51,29 @@ export async function decodePart(ctx: BaseAudioContext, url: string, rate: numbe
   }
   // At another rate each slice is worked out anew at its ends, which could be heard where two meet: then it is one.
   const step = rate === ctx.sampleRate ? SLICE : Infinity
-  const first = await slice(from, Math.min(to, from + step))
+  const slices = step === Infinity ? 1 : Math.max(1, Math.ceil((to - from) / step))
+  const coming: Promise<Part>[] = []
+  const nth = (i: number) => {
+    while (coming.length < Math.min(slices, i + AHEAD)) {
+      const n = coming.length
+      coming.push(slice(from + (n ? n * step : 0), n + 1 < slices ? from + (n + 1) * step : to))
+      coming[n].catch(() => {}) // it is told of when its turn comes
+    }
+    const mine = coming[i]
+    delete coming[i] // its sound is copied below: nothing holds it after
+    return mine ?? Promise.reject(new Error('could not be read'))
+  }
+  const first = await nth(0)
   const { at } = first
   const length = step === Infinity ? first.buffer.length : Math.max(first.buffer.length, Math.ceil((to - at) * ctx.sampleRate - EPS))
   let whole: AudioBuffer | undefined
   let done = 0 // samples
-  for (let next = first; ; ) {
+  for (let [next, n] = [first, 1]; ; next = await nth(n++)) {
     const { buffer } = next
     const skip = Math.round((at - next.at) * ctx.sampleRate) + done // the slice begins with a block that is there already
     if (skip < 0 || skip >= buffer.length) throw new Error('could not be read')
     const channels = Array.from({ length: buffer.numberOfChannels }, (_, c) => buffer.getChannelData(c).subarray(skip, skip + length - done))
-    const same = channels.every((c) => c === channels[0] || c.every((v, i) => v === channels[0][i]))
+    const same = channels.every((c) => alike(c, channels[0]))
     if (!whole || (!same && whole.numberOfChannels === 1)) {
       const had: AudioBuffer | undefined = whole
       whole = ctx.createBuffer(same ? 1 : channels.length, length, ctx.sampleRate)
@@ -65,8 +82,6 @@ export async function decodePart(ctx: BaseAudioContext, url: string, rate: numbe
     for (let c = 0; c < whole.numberOfChannels; c++) whole.copyToChannel(channels[c] ?? channels[0], c, done)
     done += channels[0].length
     if (done >= length) return { at, buffer: whole }
-    const second = at + done / ctx.sampleRate
-    next = await slice(second, Math.min(to, second + step))
   }
 }
 
