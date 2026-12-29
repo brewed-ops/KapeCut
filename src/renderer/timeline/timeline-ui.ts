@@ -468,6 +468,7 @@ export function wireTimeline(fps: number, tr: ReturnType<typeof createTransport>
   }
   // Lays the Timeline out anew. A lane let go off its rest (`settles`) starts its new row where the old one shows,
   // mid-spring included, and springs back from there: its own edit lays the Timeline out more than once.
+  let onLaid = () => {}
   const layout = () => {
     if (lanesHeld) return void (layoutPending = true)
     const laneAt = (i: number) => lanes.children[i]?.querySelector<HTMLElement>('.lane')
@@ -476,6 +477,7 @@ export function wireTimeline(fps: number, tr: ReturnType<typeof createTransport>
       return old?.getAttribute('aria-label') === `${file} start` ? old.getBoundingClientRect().left : undefined
     })
     drawTimeline()
+    onLaid()
     settles = settles.filter((s, n) => {
       const el = waves[s.i]?.lane.file === s.file ? laneAt(s.i) : null
       const back = shown[n] === undefined || !el ? 0 : shown[n]! - el.getBoundingClientRect().left
@@ -912,6 +914,19 @@ export function wireTimeline(fps: number, tr: ReturnType<typeof createTransport>
     snapping,
     /** Where a Part's clip is in the window (part-lanes.ts). */
     clipBox: parts.clipBox,
+    /** Its blocks as they are laid out, for the Crew to carry (#118), and who is told when they are laid out anew. */
+    laid: () => ({
+      held: lanesHeld > 0,
+      px: k(),
+      track,
+      strips: [...strips.children] as HTMLElement[],
+      parts: parts.clips(),
+      sounds: waves.flatMap(({ lane }, i) => {
+        const el = isVoice(lane) ? null : lanes.children[i]?.querySelector<HTMLElement>('.lane')
+        return el ? [{ sound: lane, el }] : []
+      }),
+    }),
+    onLaid: (told: () => void) => void (onLaid = told),
     /** The Notes whose markers the lane shows and whose drags pick spans. */
     showNotes(n: ReturnType<typeof wireNotes>) {
       notes = n

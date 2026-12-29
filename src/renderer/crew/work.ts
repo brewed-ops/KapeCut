@@ -1,0 +1,90 @@
+import type { AgentNews } from '../../main/agent-bridge'
+import type { CursorId } from './motion'
+import { pageName, short } from './show'
+
+/**
+ * What the user's AI is at right now, from the news of its Run (#118): which cursor works where, and in which few words. Only
+ * what was really heard; between two events it says no more than that it goes on. Pure: live-ui.ts finds the place in the window.
+ */
+export type Bench =
+  /** A Scene's Strip. */
+  | { on: 'scene'; file: string }
+  /** Where the next Scene will be: the free end of the Timeline, or the Timeline while there is no film. */
+  | { on: 'space' }
+/** says: what it is doing. at: ms, when that was heard. goes: what it says once that is a while ago. look: a file another cursor looks at meanwhile. */
+export type Work = { run: number; id: CursorId; bench: Bench; says: string; at: number; goes: string; look?: { id: CursorId; file: string } }
+
+/** ms the words of one event stay. */
+export const FRESH = 7000
+const ENDS = ['needs-sign-in', 'plan-used-up', 'done', 'failed']
+const isPage = (file: string) => /^[^.].*\.html?$/i.test(file) && !file.startsWith('style/')
+
+/** The one Scene a line of the AI names, by its file or as people say it. None, or more than one: undefined. */
+export function named(text: string, scenes: readonly string[]): string | undefined {
+  const plain = (s: string) => ` ${s.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim()} `
+  const said = plain(text)
+  const found = scenes.filter((file) => {
+    const name = plain(pageName(file))
+    return text.includes(file) || (name.trim().length > 3 && said.includes(name))
+  })
+  return found.length === 1 ? found[0] : undefined
+}
+
+/** After one more event; null while no Run goes on. scenes: the files of the film now. */
+export function heardWork(was: Work | null, news: AgentNews, scenes: readonly string[]): Work | null {
+  if (ENDS.includes(news.kind)) return null
+  const now: Work = was?.run === news.run ? { ...was, look: undefined } : { run: news.run, id: 'timeline-scenes', bench: { on: 'space' }, says: 'getting to work', at: news.at, goes: 'working on your film' }
+  const says = (text: string, bench: Bench = now.bench): Work => ({ ...now, bench, says: text, at: news.at, goes: bench.on === 'scene' ? `working on “${short(pageName(bench.file))}”` : 'working on your film' })
+  const scene = (file: string): Bench => (scenes.includes(file) ? { on: 'scene', file } : { on: 'space' })
+  if (news.kind === 'says') {
+    const file = named(news.text, scenes)
+    return file ? says(`working on “${short(pageName(file))}”`, scene(file)) : now
+  }
+  if (news.kind === 'does') {
+    const { what, file } = news
+    if (what === 'runs') return says('running a command')
+    if (!file) return now
+    if (what === 'reads') {
+      if (file === '.kapecut/brief.json') return says('reading your notes')
+      if (file.startsWith('footage/')) return { ...says('looking at your clips'), look: { id: 'stage-layout', file } }
+      if (file === '.kapecut/footage.json') return says('looking at your clips')
+      if (file.startsWith('style/')) return says('learning the look')
+      if (isPage(file)) return says(`reading “${short(pageName(file))}”`, scene(file))
+      return file === 'project.json' ? says('looking at the film') : now
+    }
+    if (isPage(file)) return says(`drawing “${short(pageName(file))}”`, scene(file))
+    return file === 'project.json' || file === 'edits.json' ? says('changing the film') : now
+  }
+  // Which Scene a change is about, and what KapeCut itself does meanwhile, once main tells it: more than AgentNews has here
+  const { scene: about, doing } = news as { scene?: unknown; doing?: unknown }
+  if (doing === 'looks') return says('looking at the film')
+  if (typeof about === 'string' && scenes.includes(about)) return says(`working on “${short(pageName(about))}”`, scene(about))
+  return now
+}
+
+export const saysNow = (work: Work, now: number) => (now - work.at < FRESH ? work.says : work.goes)
+
+export type Rect = { left: number; top: number; right: number; bottom: number }
+/**
+ * Where in its place a hand at work is: it looks here, then there, stays for a moment, now and then it presses. Uneven in time
+ * and in place, and no round of it comes back. Asked on every Frame with the ms; touch is called for a press.
+ */
+export function createWander(seed: number, touch: () => void) {
+  let [n, next, spot] = [seed * 17, -Infinity, { x: 0.5, y: 0.5 }]
+  const uneven = () => {
+    const x = Math.sin(++n * 91.7 + 3.1) * 43758.5453
+    return x - Math.floor(x)
+  }
+  return (now: number, rect: Rect, still: boolean) => {
+    const [w, h] = [rect.right - rect.left, rect.bottom - rect.top]
+    if (!still && now >= next) {
+      // Mostly a little further, sometimes to the other end of it
+      const far = uneven() < 0.22 ? 1 : Math.min(1, 90 / Math.max(1, w))
+      const to = spot.x + (uneven() - 0.5) * 2 * far
+      spot = { x: to < 0 ? -to : to > 1 ? 2 - to : to, y: uneven() }
+      if (next > 0 && uneven() < 0.4) touch()
+      next = now + 700 + 2600 * uneven() ** 1.6
+    }
+    return { x: rect.left + w * Math.min(1, Math.max(0, spot.x)), y: rect.top + h * spot.y }
+  }
+}

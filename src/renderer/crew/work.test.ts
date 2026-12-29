@@ -1,0 +1,55 @@
+import { expect, test } from 'vitest'
+import type { AgentNews } from '../../main/agent-bridge'
+import type { AgentEvent } from '../../main/agents'
+import { createWander, heardWork, named, saysNow, type Work } from './work'
+
+const SCENES = ['scenes/first-pour.html', 'scenes/basil.html']
+const hear = (...events: AgentEvent[]) => events.reduce<Work | null>((w, e, n) => heardWork(w, { run: 1, n, at: 1000 * n, agent: 'claude', ...e } as AgentNews, SCENES), null)
+const does = (what: 'reads' | 'writes' | 'runs', file: string | null): AgentEvent => ({ kind: 'does', what, file })
+
+test('a cursor is at work from the start of the Run to its end', () => {
+  expect(hear({ kind: 'started' })).toMatchObject({ id: 'timeline-scenes', bench: { on: 'space' }, says: 'getting to work' })
+  expect(hear({ kind: 'started' }, { kind: 'done' })).toBeNull()
+})
+
+test('it says what the AI really did', () => {
+  const says = (e: AgentEvent) => hear({ kind: 'started' }, e)?.says
+  expect(says(does('reads', '.kapecut/brief.json'))).toBe('reading your notes')
+  expect(says(does('reads', 'footage/pour.mp4'))).toBe('looking at your clips')
+  expect(says(does('writes', 'scenes/first-pour.html'))).toBe('drawing “first pour”')
+  expect(says(does('writes', 'project.json'))).toBe('changing the film')
+  expect(says(does('runs', null))).toBe('running a command')
+  expect(says(does('reads', null))).toBe('getting to work') // outside the Project: nothing to say
+})
+
+test('it goes to the Scene the work is about, and to the free end for one that is not there yet', () => {
+  expect(hear({ kind: 'started' }, does('reads', 'scenes/basil.html'))?.bench).toEqual({ on: 'scene', file: 'scenes/basil.html' })
+  expect(hear({ kind: 'started' }, does('writes', 'scenes/new.html'))?.bench).toEqual({ on: 'space' })
+  expect(hear({ kind: 'started' }, { kind: 'says', text: 'Now I shorten the first pour a little.' })?.bench).toEqual({ on: 'scene', file: 'scenes/first-pour.html' })
+})
+
+test('a line that names two Scenes, or none, names no place', () => {
+  expect(named('First pour, then basil', SCENES)).toBeUndefined()
+  expect(named('All good', SCENES)).toBeUndefined()
+  expect(named('scenes/basil.html is next', SCENES)).toBe('scenes/basil.html')
+})
+
+test('words of a while ago are not said as if they were now', () => {
+  const work = hear({ kind: 'started' }, does('writes', 'scenes/basil.html'))!
+  expect(saysNow(work, 2000)).toBe('drawing “basil”')
+  expect(saysNow(work, 60_000)).toBe('working on “basil”')
+})
+
+test('a hand at work stays in its place and never goes the same round twice', () => {
+  const wander = createWander(1, () => {})
+  const rect = { left: 100, right: 400, top: 10, bottom: 40 }
+  const spots: string[] = []
+  for (let t = 0; t < 120_000; t += 50) {
+    const p = wander(t, rect, false)
+    expect(p.x >= 100 && p.x <= 400 && p.y >= 10 && p.y <= 40).toBe(true)
+    const spot = `${p.x.toFixed(1)} ${p.y.toFixed(1)}`
+    if (spots.at(-1) !== spot) spots.push(spot)
+  }
+  expect(spots.length).toBeGreaterThan(30)
+  expect(new Set(spots).size).toBe(spots.length)
+})

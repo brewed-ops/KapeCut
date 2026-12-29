@@ -1,0 +1,118 @@
+import { expect, test, type ElectronApplication, type Page } from '@playwright/test'
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import type { crew } from '../renderer/crew/crew-ui'
+import type { CursorId } from '../renderer/crew/motion'
+import { launch } from './launch'
+
+// A save of the Agent carried out by the Crew, and a cursor at work while a Run goes on (#118). What moves how is show.test.ts;
+// here: the real page shows it, ends with the film as it is on the disk, and gives way to the user at once.
+
+type Hooked = Window & { kapecutCrew: typeof crew }
+const scene = (from: number, word = 'one', color = '#d04020') => `<canvas id="c" width="192" height="108"></canvas>
+<script>
+window.TOTAL = 2
+window.PARTS = [{ lane: 'type', label: '${word}', from: ${from}, to: ${from + 0.6} }, { lane: 'light', label: 'glow', from: 0, to: 2, color: '${color}' }]
+window.renderAt = () => {}
+</script>`
+const film = (scenes: string[]) => JSON.stringify({ name: 'Show', size: { w: 192, h: 108 }, fps: 30, scenes })
+
+async function withApp(run: (at: { page: Page; app: ElectronApplication; save: (file: string, text: string) => void }) => Promise<void>, calm = false) {
+  const dir = mkdtempSync(join(tmpdir(), 'kapecut-show-'))
+  const save = (file: string, text: string) => writeFileSync(join(dir, file), text)
+  for (const f of ['one', 'two', 'three']) save(`${f}.html`, scene(0.2, `${f} word`))
+  save('project.json', film(['one.html', 'two.html', 'three.html']))
+  const { app, page } = await launch({ project: dir })
+  try {
+    await page.setViewportSize({ width: 1280, height: 900 })
+    if (calm) await page.emulateMedia({ reducedMotion: 'reduce' })
+    await expect(page.locator('#part-lanes button')).toHaveCount(6)
+    await run({ page, app, save })
+  } finally {
+    await app.close()
+    rmSync(dir, { recursive: true, force: true, maxRetries: 10 })
+  }
+}
+const names = (page: Page) => page.locator('#strips > div').evaluateAll((all) => all.map((el) => [(el as HTMLElement).dataset.file, Math.round(el.getBoundingClientRect().left)] as const))
+const at = (page: Page, id: CursorId) => page.evaluate((id) => (window as unknown as Hooked).kapecutCrew.at(id), id)
+const showing = (page: Page) => page.locator('.crew-show')
+/** What a show leaves on the clips: nothing. */
+const left = (page: Page) => page.locator('#strips > div, #part-lanes button').evaluateAll((all) => all.filter((el) => (el as HTMLElement).style.transform || (el as HTMLElement).style.visibility || el.classList.contains('carried')).length)
+const says = (page: Page) => page.locator('#crew-says')
+
+test('a Scene that changed places is seen going there, and ends where the film has it', async () => {
+  await withApp(async ({ page, save }) => {
+    const before = await names(page)
+    await page.evaluate(() => (window as unknown as Hooked).kapecutCrew.hold(true))
+    save('project.json', film(['three.html', 'one.html', 'two.html']))
+    await expect(showing(page)).toHaveCount(1)
+    await page.evaluate(() => (window as unknown as Hooked).kapecutCrew.frame(1 / 60))
+    // The film is the new one already, and each Scene is still seen where it was
+    expect(Object.fromEntries(await names(page))).toEqual(Object.fromEntries(before))
+    expect((await names(page)).map(([file]) => file)).toEqual(['three.html', 'one.html', 'two.html'])
+    await expect(says(page)).toHaveText('The Crew: Moved “three”.')
+    const seen = await page.evaluate(() => {
+      const { kapecutCrew } = window as unknown as Hooked
+      const xs: number[] = []
+      for (let i = 0; i < 480 && document.querySelector('.crew-show'); i++) {
+        kapecutCrew.frame(1 / 60)
+        xs.push(document.querySelector('#strips > div')!.getBoundingClientRect().left)
+      }
+      return xs
+    })
+    await expect(showing(page)).toHaveCount(0)
+    expect(new Set(seen.map(Math.round)).size).toBeGreaterThan(15) // on the way, not there in one step
+    expect(await left(page)).toBe(0)
+    expect((await names(page))[0][1]).toBe(before[0][1])
+  })
+})
+
+test('the user takes over: a press on the Timeline ends it with the film as it is', async () => {
+  await withApp(async ({ page, save }) => {
+    save('one.html', scene(1.2, 'one word'))
+    await expect(showing(page)).toHaveCount(1)
+    const ruler = (await page.locator('#ruler').boundingBox())!
+    await page.mouse.click(ruler.x + ruler.width / 2, ruler.y + 4)
+    await expect(showing(page)).toHaveCount(0)
+    expect(await left(page)).toBe(0)
+    // Another save in the middle of a show, then nothing: the last one is what is there
+    save('one.html', scene(0.4, 'one word'))
+    await expect(showing(page)).toHaveCount(1)
+    save('one.html', scene(0.9, 'other word'))
+    await expect(showing(page)).toHaveCount(0, { timeout: 15_000 })
+    expect(await left(page)).toBe(0)
+    await expect(page.locator('#part-lanes [data-lane="type"] button').first()).toHaveText('other word')
+  })
+})
+
+test('while a Run goes on a cursor is at work, also with no save for long; at its end it goes home', async () => {
+  test.setTimeout(60_000)
+  await withApp(async ({ page, app }) => {
+    let n = 0
+    const news = (e: object) => app.evaluate(({ BrowserWindow }, e) => BrowserWindow.getAllWindows()[0].webContents.send('agent:news', e), { run: 1, n: n++, at: Date.now(), agent: 'claude', ...e })
+    await news({ kind: 'started' })
+    await expect.poll(() => at(page, 'timeline-scenes'), { timeout: 2000 }).not.toBeNull()
+    await news({ kind: 'does', what: 'reads', file: 'two.html' })
+    const two = (await page.locator('#strips > div').nth(1).boundingBox())!
+    const there = async () => {
+      const p = await at(page, 'timeline-scenes')
+      return !!p && p.x > two.x - 8 && p.x < two.x + two.width + 8 && p.y > two.y - 8 && p.y < two.y + two.height + 8
+    }
+    await expect.poll(there).toBe(true)
+    await page.waitForTimeout(11_000) // longer than a cursor without work stays out
+    expect(await there()).toBe(true)
+    await news({ kind: 'done' })
+    await expect.poll(() => at(page, 'timeline-scenes'), { timeout: 5000 }).toBeNull()
+  })
+})
+
+test('with reduced motion the change is just there, with who did it', async () => {
+  await withApp(async ({ page, save }) => {
+    save('one.html', scene(1.2, 'one word'))
+    await expect(says(page)).toHaveText('The Crew: Moved “one word”.')
+    expect(await left(page)).toBe(0)
+    await expect.poll(() => at(page, 'timeline-type')).not.toBeNull()
+    await expect(showing(page)).toHaveCount(0, { timeout: 10_000 })
+  }, true)
+})

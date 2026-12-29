@@ -8,6 +8,7 @@ import type { Size } from '../viewer/project'
 import { lineStep } from './activity'
 import { crew } from './crew-ui'
 import { clamp, MEMBERS, type CursorId, type Goal, type Point } from './motion'
+import { createWander, heardWork, saysNow, type Rect as Room, type Work } from './work'
 import { gather, meet, nextBeat, partOf, quiet, savedStep, type Film, type Past, type Step, type Target } from './steps'
 
 const SOON = 120 // ms a save waits for the ones that come with it
@@ -16,6 +17,8 @@ const QUIET = 10_000 // ms without a step, then a cursor goes home
 const MAX_LINES = 200
 const NEAR = 14 // px from its place, drift included: it has arrived
 const TAG = 74 // px a name tag takes beside its arrow, so on the last clips it stays off the panel next door
+const BACK = 2600 // ms the one at work looks at what was saved, then it goes on
+const SAYS = 190 // px a tag with words takes, so it stays off the Stage beside the Timeline
 const HOLD = 1600 // ms a cursor works the end of a clip it has come to, then it rests there
 
 /** A Step in the log. time: '' for one from before the Project opened, which nobody saw happen. */
@@ -134,10 +137,69 @@ export function wireLive(opened: number, cursors: boolean) {
     })
   }
 
+  // At work (#118): while the user's AI has a Run going, one cursor stays where that work is and says what it is.
+  let work: Work | null = null
+  let glance: ReturnType<typeof setTimeout> | undefined
+  const wander = createWander(Date.now() % 997, () => work && crew.tap(work.id, 0.45, false))
+  /** The place of the work now, clear of every word there. */
+  const room = (w: Work): Room | undefined => {
+    const box = $('tl-scroll').getBoundingClientRect()
+    const strips = [...$('strips').children] as HTMLElement[]
+    const strip = w.bench.on === 'scene' ? strips.find((el) => el.dataset.file === (w.bench as { file: string }).file) : undefined
+    const r = (strip ?? strips.filter((el) => !el.classList.contains('off')).at(-1))?.getBoundingClientRect()
+    if (!r || !box.width) {
+      // No film yet: under the words that say so
+      const [panel, waits] = [$('timeline').getBoundingClientRect(), $('tl-waiting').getBoundingClientRect()]
+      if (!panel.width) return
+      const top = Math.min(panel.bottom - 34, Math.max(waits.bottom + 16, panel.top + panel.height * 0.6))
+      return { left: panel.left + panel.width * 0.3, right: panel.left + panel.width * 0.6, top, bottom: Math.max(top, panel.bottom - 34) }
+    }
+    const [top, bottom] = [r.top + r.height * 0.35, r.top + r.height * 0.7]
+    const [left, right] = [Math.max(r.left, box.left), Math.min(r.right, box.right)]
+    const most = box.right - SAYS
+    if (strip && right - left > 30) return { left: Math.min(left + 12, most), right: Math.min(right - 14, most), top, bottom }
+    if (r.right + 12 < most) return { left: r.right + 12, right: Math.min(most, r.right + 260), top, bottom }
+    return { left: Math.max(box.left + 6, most - 60), right: Math.max(box.left + 8, most), top, bottom }
+  }
+  const toWork = () => {
+    if (!work || !cursors) return
+    const { id } = work
+    crew.send(id, () => {
+      if (!work) return null
+      crew.say(id, saysNow(work, Date.now()))
+      const r = room(work)
+      return r ? { ...wander(performance.now(), r, crew.still()), above: !!$('strips').children.length } : null
+    })
+  }
+  const leaveWork = (was: Work) => {
+    crew.say(was.id, null)
+    clearTimeout(homing.get(was.id))
+    homing.delete(was.id)
+    crew.home(was.id)
+  }
+  const hear = (news: Parameters<typeof heardWork>[1]) => {
+    const was = work
+    work = heardWork(was, news, follow.film().scenes)
+    if (!work) return void (was && leaveWork(was))
+    if (!cursors) return
+    // On its way to a save it has just made it is left alone; it comes back by itself
+    if (!was || !homing.has(work.id)) toWork()
+    if (!work.look || work.look === was?.look) return
+    const { id, file } = work.look
+    if (!tile(file)) return
+    crew.say(id, 'looking')
+    fly(id, { on: 'tile', file })
+    clearTimeout(glance)
+    clearTimeout(homing.get(id))
+    homing.set(id, setTimeout(() => goHome(id), QUIET / 2))
+    glance = setTimeout(() => crew.say(id, null), QUIET / 2)
+  }
+
   const homing = new Map<CursorId, ReturnType<typeof setTimeout>>()
   const goHome = (id: CursorId) => {
     clearTimeout(homing.get(id))
     homing.delete(id)
+    if (work?.id === id && cursors) return toWork()
     crew.home(id)
   }
   provide({
@@ -146,6 +208,7 @@ export function wireLive(opened: number, cursors: boolean) {
         const was = cursors
         cursors = !was
         if (!cursors) [...homing.keys()].forEach(goHome)
+        if (work) cursors ? toWork() : leaveWork(work)
         menusChanged()
         try {
           cursors = await kapecut.settings.setLiveCursors(!was)
@@ -222,7 +285,7 @@ export function wireLive(opened: number, cursors: boolean) {
     if (!cursors) return
     for (const [id, target] of Object.entries(now.moves) as [CursorId, Target][]) {
       clearTimeout(homing.get(id))
-      homing.set(id, setTimeout(() => goHome(id), QUIET))
+      homing.set(id, setTimeout(() => goHome(id), work?.id === id ? BACK : QUIET))
       fly(id, target)
     }
   }
@@ -269,6 +332,7 @@ export function wireLive(opened: number, cursors: boolean) {
     else steps.forEach(take)
   }
   const readMore = () => (read = read.then(readOn).catch((e) => console.warn('[kapecut] The activity log could not be read:', e)))
+  void kapecut.agent.onNews(hear).catch((e) => console.error('[kapecut] What your AI does could not be heard:', e))
   kapecut.activity.onAdded(() => void readMore())
   void readMore()
 
@@ -278,5 +342,7 @@ export function wireLive(opened: number, cursors: boolean) {
     /** The Agent saved a file. done: the Notes it marked done, when it is notes.json. */
     saved,
     take,
+    /** Whether the user wants them to fly. */
+    cursors: () => cursors,
   }
 }
