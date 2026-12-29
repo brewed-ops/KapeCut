@@ -384,6 +384,16 @@ describe('a film with Strips (ADR 0013)', () => {
     expect(read(dir).scenes).toEqual(['a.html', 'b.html', off])
   })
 
+  it('a join goes with the Scene before it, and comes back with it when the trash refuses the page', async () => {
+    const dir = strips()
+    const busy = async () => Promise.reject(new Error('The trash is busy'))
+    await expect(deleteScene(dir, 0, 'a.html', busy)).rejects.toThrow('busy')
+    expect(read(dir).scenes).toEqual(['a.html', cut, held, off])
+    await deleteScene(dir, 0, 'a.html', async () => {})
+    const { join: _, ...hard } = cut
+    expect(read(dir).scenes).toEqual([hard, held, off])
+  })
+
   it('deleting a Strip keeps its page while another one shows it, and a failed move puts the whole entry back', async () => {
     const dir = strips()
     const trashed: string[] = []

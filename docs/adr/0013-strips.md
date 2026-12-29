@@ -20,8 +20,8 @@ in project.json is a **Strip**: one place of a Scene in the film, saying which p
   Any other entry is written back exactly as it was.
 - A bad entry is refused by number, file and field. A field KapeCut does not know is refused too: a typo such as `spede`
   would otherwise play the wrong film without a word. An older KapeCut refuses every film with an object in `scenes`.
-- **`join` is accepted and kept, not drawn yet** (#107 draws it). Only `fade` is known; a new kind is added to `JOINS` with
-  the code that draws it. Until then the Timeline and the Agent's instructions never say that it fades.
+- `join`: how the Strip comes in from the one before it, over `length` seconds: `fade`, `dip` (with a `color`, black left out),
+  `push` or `wipe` (with a `side`, the right left out). See Joins below. A new kind is added to `JOINS` with the code that draws it.
 
 **One place knows which moment a Frame shows: `sceneLayout`** (`src/renderer/viewer/scene-layout.ts`). It takes the entries
 with the lengths the Scenes report and answers for the Stage, the Export, Notes, Parts, beats and thumbnails. The rules for
@@ -37,6 +37,23 @@ one Strip are in `skills/kapecut/strips.mjs`, plain JS without imports, because 
 - The value depends on the Frame's number inside its Strip only, not on where the Strip starts, so Stage and Export ask a
   Scene for the very same number. While playing, a time between two Frames is asked for as it is, but never past the end.
 - The Export lays the film out again from the lengths its own pages report.
+
+**Joins (#107).** A join lies around its cut, `length` rounded up to Frames, half on each side and the odd one after the cut, so
+the film keeps its length and no Note, Part, sound or cut moves. It takes at most half of each Strip: two joins never meet, and a
+short Strip is still seen by itself. The entry keeps the length that was asked for, so a join that a trim made shorter gets it
+back. During a join each Strip plays on past its end, at its own speed, into what was trimmed off; where its Scene has no more,
+the first or last Frame holds. There is none at the start of the film, or beside a Scene that did not open.
+
+- `sceneLayout.mixAt(t)` says which two moments a Frame shows and how far the join is; `locate(t)` still names one Strip, the one
+  whose side of the cut it is, and everything that is about one Scene goes by that. `skills/kapecut/joins.mjs` turns the two
+  pictures into one. The Stage, the Export and the final check's stills all draw with it.
+- **One page may have to give both moments** (a split Scene joined to itself). So the two are drawn one after the other, and each
+  is copied onto the join's own canvas in the task that drew it, as a WebGL canvas is empty later (ADR 0001). A dip draws one Scene
+  only. On the Stage that canvas lies over the pages. One join is drawn at a time: a time asked for meanwhile comes next, the newest only.
+- **Too much for the computer.** The Stage counts the Frames of a join it showed while playing. Under 70% it says so, once for the
+  two Scenes. The Export waits for every draw, so it is right however long that takes.
+- **An edit in the app keeps a join while it is still between the same two Scenes.** Taking either of them out, or putting another
+  between them, takes the join along; half of a split Scene is still that Scene. Moving a Scene keeps its whole entry, join and all.
 
 **A page is opened once**, however many Strips its Scene has, in the viewer and in the Export. A Scene that is only off is
 opened in the viewer (its picture, turning it on at once) and not in the Export, so a broken one does not stop it.
@@ -54,6 +71,9 @@ Strips of a split Scene count as one Scene, and one that is off is nobody's neig
 a beat is not. A Part a Strip comes in the middle of has a clip there, but no dot in the moves Lane: it does not start there.
 
 **A Template saved from a film** (ADR 0011) takes the whole Scenes, each once: how a film is cut is not part of its look.
+
+Considered for joins: Strips that overlap in the film, so it gets shorter by each join (every sound, marker and Note after it
+would move); a list of joins beside `scenes` (two lists to keep in one order).
 
 Considered: a separate file for the cuts (two lists to keep in one order, and the Agent already reads this one); an id per
 Strip (nothing needs one yet: the app names a Strip by place and file, and main checks both before it writes); a cut written into

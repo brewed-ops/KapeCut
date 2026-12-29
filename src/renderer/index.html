@@ -167,7 +167,7 @@
           </span>
           <span class="eyebrow" id="scene-count"></span>
         </div>
-        <div id="stage-well"><div class="stage" id="stage"><div class="zone" id="zone" aria-hidden="true" hidden></div><div class="marks" id="marks"></div><div class="paused" id="export-paused" role="status" hidden><span class="eyebrow">Exporting</span><p>Preview is paused until it finishes</p></div></div></div>
+        <div id="stage-well"><div class="stage" id="stage"><!-- Two Scenes at once, at a join (#107): viewer/joins.ts --><canvas id="stage-join" aria-hidden="true" hidden></canvas><div class="zone" id="zone" aria-hidden="true" hidden></div><div class="marks" id="marks"></div><div class="paused" id="export-paused" role="status" hidden><span class="eyebrow">Exporting</span><p>Preview is paused until it finishes</p></div></div></div>
         <!-- Until the Agent is connected (agent/status-ui.ts); from then on the Crew menu copies the prompt again. -->
         <div id="connect-bar" hidden>
           <button class="primary connect" id="connect" title="Copies a prompt for your Agent naming this Project"><svg data-icon="plug-disconnected"></svg>Connect your agent</button>
@@ -264,6 +264,8 @@
               <div class="marker-lane" id="marker-lane" hidden></div>
               <div class="note-lane" id="note-lane" data-lane="notes"></div>
               <div class="strips" id="strips" data-lane="scenes" role="listbox" aria-label="Scenes on the Timeline" aria-multiselectable="true" aria-orientation="horizontal"></div>
+              <!-- The joins between Scenes (#107): timeline/join-ui.ts, timeline/join.css -->
+              <div class="joins" id="joins"></div>
               <!-- The Part Lanes (#72): timeline/part-lanes.ts, timeline/part-lanes.css -->
               <div id="part-lanes"></div>
               <!-- The moves Lane (#73): timeline/moves-lane.ts, timeline/moves-lane.css -->
@@ -287,6 +289,13 @@
       <input type="text" aria-label="Marker name" placeholder="Name" maxlength="60" autocomplete="off" spellcheck="false" />
       <div class="row"><button type="button" id="marker-remove">Remove</button><button class="primary">Save</button></div>
     </form>
+    <!-- What a join is (#107), over it: timeline/join-ui.ts -->
+    <div class="pop" id="join-pop" popover role="dialog" aria-labelledby="join-pop-title">
+      <span class="eyebrow" id="join-pop-title"></span>
+      <select id="join-kind" aria-label="Kind of join"></select>
+      <label hidden>Colour<input type="color" id="join-colour" /></label>
+      <div class="row"><button type="button" id="join-remove">Remove</button></div>
+    </div>
     <!-- The style screen (#80), in the editor's place: style/style-screen.ts fills it, style/style-screen.css -->
     <section id="pick" aria-labelledby="pick-title" hidden></section>
     <!-- The Crew's cursors, over the panels (#75): crew/crew-ui.ts -->

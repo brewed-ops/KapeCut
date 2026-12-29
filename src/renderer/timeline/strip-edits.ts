@@ -1,5 +1,5 @@
 import { frameCount } from '../viewer/project-time'
-import { playStrip, stripOf, type SceneEntry, type Strip } from '../viewer/strips'
+import { fileOf, playStrip, stripOf, type SceneEntry, type Strip } from '../viewer/strips'
 
 // Trimming and splitting a Strip (#96), counted in Frames of the film. Only its entry changes, never the Scene's page, so
 // what was trimmed off is still there. total: the length of its Scene.
@@ -63,6 +63,23 @@ export function split(entry: SceneEntry, total: number, fps: number, at: number)
   if (at <= 0 || at >= frames) return
   const { join: _, ...second } = strip // how it comes in is the first one's
   return [trimmed(strip, total, fps, 'end', at - frames), trimmed(second, total, fps, 'start', at)]
+}
+
+/** The entry coming in with a hard cut. */
+export function unjoined(entry: SceneEntry): SceneEntry {
+  if (typeof entry === 'string' || !entry.join) return entry
+  const { join: _, ...rest } = entry
+  return rest
+}
+
+/**
+ * The Scenes after an edit took out or put in some, with the joins that still mean what they did (#107): a join is
+ * between two Scenes, so it goes when the one before it is another now. Half of a split Scene is still that Scene; one that is
+ * off is nobody's neighbour. was: where in `before` each entry of `after` was, undefined for one put in, whose join is as it should be.
+ */
+export function withJoins(before: readonly SceneEntry[], after: readonly SceneEntry[], was: readonly (number | undefined)[]): SceneEntry[] {
+  const last = (list: readonly SceneEntry[], i: number) => list.slice(0, i).reduce<string | undefined>((file, e) => (stripOf(e).off ? file : fileOf(e)), undefined)
+  return after.map((entry, i) => (was[i] === undefined || last(after, i) === last(before, was[i]!) ? entry : unjoined(entry)))
 }
 
 /** Times that follow the film: from the edit on they move with it. One inside what was taken out waits at the cut. */

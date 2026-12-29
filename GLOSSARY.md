@@ -27,7 +27,7 @@ Making one Strip two at the playhead, which together show what it did, Frame for
 _Avoid_: cut, blade, razor
 
 **Join**:
-How a Strip comes in from the one before, when that is not a hard cut. Kept in project.json, not drawn yet.
+How a Strip comes in from the one before, when that is not a hard cut: a cross fade, a dip to a colour, a push or a wipe, over a few Frames around the cut (ADR 0013). The film keeps its length: both Scenes play on into what was trimmed off there, or hold their outer Frame. At most half of each Strip. It goes when either of its two Scenes is taken out.
 _Avoid_: transition, effect
 
 **Scene error**:
@@ -247,7 +247,7 @@ The short step panel Crew > Guide opens: open a folder, connect your Agent, watc
 _Avoid_: tutorial, tour, onboarding
 
 **Undo**:
-Taking back the newest edit the app made to the Project's film: a Part moved, trimmed or put back, a sound moved, added, removed, trimmed, split, slipped or faded, a Scene trimmed, split, moved, removed or pasted, Sound follows turned on or off, the Platforms picked, a Marker added, named, moved or removed. Edit > Undo names it ("Undo Move sound"); Redo makes it again. One drag or one held key is one edit. What the Agent changed since stays as the Agent has it. The list of edits ends when a Project opens. Notes, the Style and a deleted Scene are not undone. While text is typed, Undo is for the typing.
+Taking back the newest edit the app made to the Project's film: a Part moved, trimmed or put back, a sound moved, added, removed, trimmed, split, slipped or faded, a Scene trimmed, split, moved, removed or pasted, a **Join** added, changed or removed, Sound follows turned on or off, the Platforms picked, a Marker added, named, moved or removed. Edit > Undo names it ("Undo Move sound"); Redo makes it again. One drag or one held key is one edit. What the Agent changed since stays as the Agent has it. The list of edits ends when a Project opens. Notes, the Style and a deleted Scene are not undone. While text is typed, Undo is for the typing.
 _Avoid_: history, revert
 
 **Recent Projects**:

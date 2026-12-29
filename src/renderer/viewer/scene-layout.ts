@@ -1,6 +1,7 @@
 import { crossedApart, noteStrips, onceEach, type Note, type Range } from '../notes/notes'
 import { frameCount, onFrame, projectTime } from './project-time'
-import { intoStrip, momentAt, playStrip, showsMoment, type Play, type Strip } from './strips'
+import type { Mix } from './joins'
+import { intoStrip, joinFrames, joinProgress, momentAt, momentPast, playStrip, showsMoment, type Play, type Strip } from './strips'
 
 // A broken Scene keeps its last good length, so later Scenes do not move. shortcut: one that never opened holds 1 s so its
 // error shows in place; revisit if the Timeline needs to mark that length as unknown.
@@ -27,6 +28,14 @@ export function sceneLayout(reported: SceneState[], fps: number) {
   /** How Strip i plays, undefined when it has no Frames in the film. */
   const inFilm = (i: number) => (pt.sceneEnd(i) > pt.sceneStart(i) ? plays[i] : undefined)
   const shows = (i: number, t: number) => !!inFilm(i) && showsMoment(plays[i]!, t, fps)
+
+  // Every cut between two Strips: into Strip `scene` from the one before it in the film, in whole-video Frames. frames: what
+  // the join there has on each side, none when it has no join or no room for one.
+  const cuts = scenes.flatMap(({ join }, i) => {
+    const before = inFilm(i) ? plays.slice(0, i).reduce((last, _, j) => (inFilm(j) ? j : last), -1) : -1
+    if (before < 0) return []
+    return [{ scene: i, before, join, frames: joinFrames(join?.length ?? 0, plays[before]!.frames, plays[i]!.frames, fps), cut: pt.frameAt(pt.sceneStart(i)) }]
+  })
 
   /** The Strip a Note is on: the first that shows its moment, else the one that comes nearest to it. -1: none has Frames. */
   const stripFor = (note: Moment) => {
@@ -60,6 +69,25 @@ export function sceneLayout(reported: SceneState[], fps: number) {
       const { scene, sceneTime: into } = pt.locate(t)
       return { scene, file: scenes[scene]?.file, sceneTime: plays[scene] ? momentAt(plays[scene], into, fps) : into }
     },
+    /**
+     * The two moments a join shows at Project time t and how far it is; undefined where one Scene shows by itself, which
+     * locate names. The Stage and the Export both draw this (joins.ts). None beside a Scene that is not open: its error shows.
+     */
+    mixAt(t: number): Mix | undefined {
+      t = Math.min(Math.max(t, 0), pt.timeOf(pt.lastFrame))
+      const f = pt.frameAt(t)
+      const on = cuts.find((c) => c.cut - c.frames.before <= f && f < c.cut + c.frames.after)
+      if (!on?.join) return
+      const [a, b] = [scenes[on.before], scenes[on.scene]]
+      if (a.error || b.error || a.total === undefined || b.total === undefined) return
+      const side = (i: number) => ({ scene: i, file: scenes[i].file, sceneTime: momentPast(plays[i]!, scenes[i].total!, t - pt.sceneStart(i), fps) })
+      return { join: on.join, p: joinProgress(on.frames, t - pt.timeOf(on.cut), fps), out: side(on.before), in: side(on.scene) }
+    },
+    /**
+     * The cuts in the film, in Project time: into Strip `scene` from Strip `before`. start, end: of the join there, both the cut
+     * when nothing is drawn. most: the Frames a join could have; one that asks for more is shorter than its entry says.
+     */
+    cuts: () => cuts.map(({ scene, before, join, frames, cut }) => ({ scene, before, join, cut: pt.timeOf(cut), start: pt.timeOf(cut - frames.before), end: pt.timeOf(cut + frames.after), most: frames.most })),
     /**
      * One row per Strip, in order: where it sits and the seconds it plays (len; one that is off keeps the len it would
      * have, and sits nowhere). problem: what the user should know when its Scene got shorter than the Strip.
@@ -146,4 +174,5 @@ export function sceneLayout(reported: SceneState[], fps: number) {
   }
 }
 
+export type SceneCut = ReturnType<SceneLayout['cuts']>[number]
 export type SceneLayout = ReturnType<typeof sceneLayout>
