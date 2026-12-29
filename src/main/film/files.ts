@@ -50,6 +50,14 @@ export async function readState(project: string): Promise<State | null> {
 }
 export const putState = (project: string, state: State) => putJson(project, 'run.json', { version: 1, ...state })
 
+/** What waits for the AI in a folder that is not open yet, the first of it. */
+export async function waitingAsk(project: string): Promise<string | undefined> {
+  try {
+    const asks = (await readJson(filmPath(project, 'asks.json')))?.asks
+    return Array.isArray(asks) ? asks.find((a) => typeof a?.text === 'string' && a.text && a.state !== 'done')?.text : undefined
+  } catch {} // it leads out of the folder: opening it says so
+}
+
 const KEPT = 100
 /** What was asked for on one Project, oldest first. A change that was at work when KapeCut closed waits again. */
 export async function openAsks(project: string, changed: (all: Ask[]) => void) {
