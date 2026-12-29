@@ -1386,7 +1386,9 @@ function showSetUp(dir: string, begun?: Start, brief?: Brief | null) {
     if (way === 'agent') return $('connect').focus()
     await wall.begin()
   })
-  const keepWay = (way: Way) => kapecut.brief.set({ way }).catch((e) => console.error('[kapecut] How the Project was begun could not be saved:', e))
+  // From scratch is where a Project goes on without a brief: written only over another way, so nothing is left in the folder for it.
+  const keepWay = async (way: Way) =>
+    (way !== 'scratch' || (await kapecut.brief.get().catch(() => null))) && kapecut.brief.set({ way }).catch((e) => console.error('[kapecut] How the Project was begun could not be saved:', e))
   const toEditor = async () => styled(await kapecut.templates.style().catch(() => null))
   const follows = wireFollow({ back: () => asks.open(last), studied: toEditor })
   newFromTemplate = async () => {
