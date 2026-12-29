@@ -6,6 +6,7 @@ import type { Checks, Media } from '../main/setup-checks'
 import type { UndoNames } from '../main/undo-list'
 import type { UpdateStatus } from '../main/update-status'
 import type { Activity } from './crew/activity'
+import type { Range } from './notes/notes'
 import type { Reference } from './style/reference'
 import type { ListedTemplate, Style } from './style/template'
 import type { Audio, Project, SceneEntry } from './viewer/project'
@@ -161,7 +162,8 @@ export type Bridge = {
   export: {
     /** Throws naming a missing Audio file, or when ffmpeg cannot mix. */
     check(audio: ExportSound[]): Promise<void>
-    begin(defaultName: string, audio: ExportSound[]): Promise<string | null>
+    /** range: the Project time the video shows, when that is not the whole film. */
+    begin(defaultName: string, audio: ExportSound[], range?: Range): Promise<string | null>
     write(data: Uint8Array, position: number): Promise<void>
     finish(): Promise<void>
     abort(): Promise<void>

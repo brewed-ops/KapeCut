@@ -14,6 +14,7 @@ import type { createTransport } from '../viewer/transport'
 import { wireMarkers } from './markers'
 import { wireMarquee } from './marquee'
 import { wirePartLanes } from './part-lanes'
+import { wireRange } from './range-ui'
 import type { Select } from './select-ui'
 import type { Kind } from './selection'
 import type { Catch, SnapPoint } from './snap'
@@ -37,7 +38,7 @@ const WAVE_PER_SECOND = 50 // waveform buckets per second of audio: sharp enough
 // around; what is picked, and the commands on it, is `select` (select-ui.ts). Sounds picked together move together.
 // The handles on a sound's block, which trim, fade and slip it, are sound-drags.ts.
 type Edits<T> = { list(): T[]; edit(name: string, list: T[], hold?: string): void }
-export function wireTimeline(fps: number, tr: ReturnType<typeof createTransport>, audio: Edits<Audio>, marks: Edits<Marker>, select: Select) {
+export function wireTimeline(fps: number, tr: ReturnType<typeof createTransport>, audio: Edits<Audio>, marks: Edits<Marker>, select: Select, dir: string) {
   const [timeline, labels, scroll, track, ruler, noteLane, strips, lanes, playhead, dropAt] = ['timeline', 'tl-labels', 'tl-scroll', 'tl-track', 'ruler', 'note-lane', 'strips', 'lanes', 'playhead', 'drop-at'].map($)
   const pad = () => parseFloat(getComputedStyle(scroll).paddingLeft) // .tl-scroll pads both sides alike
   const MAX_PPS = 40 * frameCount(1, fps) // zoomed all the way in, a Frame is 40 px wide
@@ -108,11 +109,13 @@ export function wireTimeline(fps: number, tr: ReturnType<typeof createTransport>
     held: holdLayout,
   })
 
+  const range = wireRange({ fps, tr, key: dir, frames: () => frameCount(duration, fps), scale: k, snapping, adding: () => !!notes?.picksSpan() })
+
   // Each row's name, at the left of the view: beside its row however far the Lanes are scrolled. A Lane of several rows
   // has it at the first, and it stays in view while any of them is.
   let tall: { el: HTMLElement; top: number; room: number }[] = []
   const placeLabels = () => {
-    labels.style.translate = `0 ${-scroll.scrollTop}px`
+    labels.style.translate = $('loop').style.translate = `0 ${-scroll.scrollTop}px`
     for (const { el, top, room } of tall) el.style.translate = `0 ${Math.min(Math.max(0, scroll.scrollTop - top), room)}px`
   }
   const drawLabels = () => {
@@ -256,6 +259,7 @@ export function wireTimeline(fps: number, tr: ReturnType<typeof createTransport>
     parts.layout(px)
     parts.at(now, duration)
     markers.layout()
+    range.layout()
     layoutNotes()
     const onLane = refocus([...lanes.children])
     const onPoint = soundDrags.pointWithFocus()
@@ -674,6 +678,8 @@ export function wireTimeline(fps: number, tr: ReturnType<typeof createTransport>
 
   return {
     layoutNotes,
+    /** What Loop and an Export of the range go by (range-ui.ts). */
+    range,
     /** Where a Part's clip is in the window (part-lanes.ts). */
     clipBox: parts.clipBox,
     /** The Notes whose markers the lane shows and whose drags pick spans. */

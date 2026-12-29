@@ -1,0 +1,19 @@
+/* The range (#93), over the ruler: a tint with a bar at its top that moves it, and an edge outside each end, so that one Frame
+   still has both. Under the bar the ruler seeks as everywhere. */
+.range { position: absolute; top: 0; height: 16px; background: color-mix(in srgb, var(--accent) 20%, transparent); pointer-events: none; }
+.range > * { position: absolute; top: 0; pointer-events: auto; touch-action: none; }
+.range-grab { left: 0; right: 0; height: 7px; cursor: grab; }
+.range-grab::before { content: ''; position: absolute; inset: 0 0 auto; height: 3px; background: var(--accent); }
+.range-grab:active { cursor: grabbing; }
+.range-edge { width: 8px; height: 16px; background: var(--accent); cursor: ew-resize; }
+.range-edge::after { content: ''; position: absolute; left: 3.5px; top: 5px; width: 1px; height: 6px; background: var(--bg); }
+#range-start { right: 100%; border-radius: 4px 0 0 4px; }
+#range-end { left: 100%; border-radius: 0 4px 4px 0; }
+.range-edge:focus-visible { outline: 1.5px solid var(--text); outline-offset: 1px; }
+[data-replay]:not([data-replay='play']) .range { visibility: hidden; }
+
+/* Loop stands at the ruler's left, in the names' column: the title row has no room to spare. It scrolls with the ruler. */
+#loop { position: absolute; z-index: 1; top: 0; left: 8px; height: 16px; padding: 0 6px; border: 1px solid var(--frame); border-radius: 4px; background: none; color: var(--muted); font: 500 11px/var(--lead-label) var(--sans); cursor: pointer; }
+#loop:hover { background: var(--panel-2); color: var(--text); }
+#loop[aria-pressed='true'] { border-color: var(--accent); color: var(--accent); }
+#loop:focus-visible { outline: 1.5px solid var(--accent); outline-offset: 1px; }

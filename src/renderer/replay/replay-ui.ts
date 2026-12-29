@@ -47,7 +47,7 @@ const CUT = 200 // characters of a line: more never fits the panel
 const DEEP = 300_000 // characters: colouring reads a file from its start, so code further in stays plain
 const PEAKS_PER_SECOND = 20
 /** Commands that change nothing of what a replay shows. */
-const CALM = ['mute', 'live-cursors', 'connect', 'guide', 'settings', 'fix-prompt', 'parts-prompt', 'editable-prompt', 'restyle-prompt', 'copy', 'select-all', 'replay-build']
+const CALM = ['mute', 'loop', 'live-cursors', 'connect', 'guide', 'settings', 'fix-prompt', 'parts-prompt', 'editable-prompt', 'restyle-prompt', 'copy', 'select-all', 'replay-build']
 /** What takes no click or key until the film plays. */
 const ASIDE = '.side, #note-tools, #connect-bar, #transport, #zoom, #tl-body, #code, #motion, #parts, #crew-log, #notes'
 const WORDS = { empty: 'Replay', press: 'Replay, crew building', build: 'Replay, crew building', back: 'Replay, back to the start', play: 'Replay, playing' }
@@ -614,7 +614,7 @@ export function wireReplay(o: Wiring) {
   askFirst((id) => {
     if (!run || CALM.includes(id)) return true
     // Space, and the Frame steps, are the film's own once it plays: the replay sees it stop. Before that Space is the key.
-    if (run.step === 'play' && ['play', 'previous-frame', 'next-frame'].includes(id)) return true
+    if (run.step === 'play' && ['play', 'stop', 'previous-frame', 'next-frame'].includes(id)) return true
     if (id === 'play') return run.press(), false
     stop()
     return true
