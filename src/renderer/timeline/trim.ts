@@ -1,11 +1,13 @@
 import type { SceneEntry } from '../viewer/project'
 import { frameAt, frameCount } from '../viewer/project-time'
-import { fileOf, playStrip } from '../viewer/strips'
+import { fileOf, playStrip, stripOf } from '../viewer/strips'
 import type { EdgeDrag } from './edge-drag'
 import type { Select } from './select-ui'
 import { placeIn } from './selection'
 import type { SnapPoint } from './snap'
-import { reach, trimmed, withEdge, type Edge } from './strip-edits'
+import { speedText } from './pace'
+import { lasting, reach, speedReach, trimmed, withEdge, type Edge } from './strip-edits'
+import type { StripTool } from './strip-tool'
 
 /** What a trim needs of the film as the page has it. */
 export type TrimFilm = {
@@ -23,21 +25,25 @@ const change = (s: number) => `${s < 0 ? '-' : '+'}${Math.abs(s).toFixed(2)}s`
 export const readoutOf = (len: number, was: number) => `${len.toFixed(2)}s  ${change(len - was)}`
 
 /**
- * Dragging an end of a Strip (#96). Only its block follows the pointer; the film closes up once it is let go. film.peek has the
+ * Dragging an end of a Strip: a trim (#96), or its speed (#98), where it shows the same moments in more or less time. Only its block follows the pointer; the film closes up once it is let go. film.peek has the
  * Stage show the first or the last Frame it would keep. A save that lands meanwhile is kept: the end is set on the Strip as it is then.
  */
-export function wireTrim(o: { fps: number; strips: HTMLElement; drag: EdgeDrag; select: Select; film: TrimFilm; scale(): number; layout(): void }) {
+export function wireTrim(o: { fps: number; strips: HTMLElement; drag: EdgeDrag; select: Select; film: TrimFilm; scale(): number; layout(): void; setSpeed(places: number[], speed: number): boolean }) {
   const { fps, strips, drag, select, film } = o
   /** Begins one from a press on end `edge` of Strip i, drawn from start to end. False: it cannot be trimmed. click: it never moved. */
-  return (e: PointerEvent, i: number, edge: Edge, { start, end }: { start: number; end: number }, click: (e: PointerEvent) => void) => {
+  return (e: PointerEvent, i: number, edge: Edge, { start, end }: { start: number; end: number }, click: (e: PointerEvent) => void, tool: StripTool = 'trim') => {
     const before = film.scenes()
     const entry = before[i]
     const file = fileOf(entry)
     const total = film.total(file)
     if (total === undefined) return false
     const time = edge === 'start' ? start : end
-    const { least, most } = reach(entry, total, fps, edge)
-    const at = (t: number) => trimmed(entry, total, fps, edge, frameAt(t - time + 0.5 / fps, fps)) // the nearest
+    const by = (t: number) => frameAt(t - time + 0.5 / fps, fps) // the nearest
+    const speeds = tool === 'speed' ? speedReach(entry, total, fps) : undefined
+    if (tool === 'speed' && !speeds) return select.say(`${file} got shorter than this piece of it, so there is no speed to change. Pull its start back first`), true
+    const frames = frameCount(end - start, fps)
+    const { least, most } = !speeds ? reach(entry, total, fps, edge) : edge === 'end' ? { least: speeds.least - frames, most: speeds.most - frames } : { least: frames - speeds.most, most: frames - speeds.least }
+    const at = (t: number) => (speeds ? lasting(entry, total, fps, frames + (edge === 'end' ? by(t) : -by(t))) : trimmed(entry, total, fps, edge, by(t)))
     // Once let go, what is after it in the film goes elsewhere, so it is no place to catch on; nor is the end it had.
     const stays = (p: SnapPoint) => (/^(cut|beat|part)/.test(p.of) || (film.follows() && /^(sound|marker)/.test(p.of)) ? p.time > start + 1e-6 && p.time < end - 1e-6 : edge === 'end' || p.time > start + 1e-6)
     let moved = false
@@ -57,16 +63,18 @@ export function wireTrim(o: { fps: number; strips: HTMLElement; drag: EdgeDrag; 
           el.classList.toggle('stop', !!over)
           Object.assign(el.style, { left: `${left + 2}px`, width: `${Math.max(4, right - left - 4)}px` })
         }
-        const play = playStrip(at(t) as Exclude<SceneEntry, string>, total, fps)
+        const strip = at(t)
+        const play = playStrip(strip, total, fps)
         film.peek({ scene: i, file, sceneTime: edge === 'start' ? play.from : play.from + ((play.frames - 1) / fps) * play.speed })
-        return readoutOf(play.frames / fps, frameCount(end - start, fps) / fps)
+        return `${speeds ? `${speedText(strip.speed)}  ` : ''}${readoutOf(play.frames / fps, frames / fps)}`
       },
       drop(t) {
         const now = film.scenes()
         const place = now === before ? i : placeIn(before, now, i)
-        const next = place !== undefined && withEdge(now[place], at(t), edge)
+        if (speeds && place !== undefined && o.setSpeed([place], at(t).speed ?? 1)) return true
+        const next = !speeds && place !== undefined && withEdge(now[place], at(t), edge)
         if (next) return select.trimTo(place, next, edge)
-        select.say(`Your Agent changed ${file} while you dragged, so it was not trimmed. Look at it, then try again`)
+        if (!speeds || place === undefined || stripOf(now[place]).hold !== undefined) select.say(`Your Agent changed ${file} while you dragged, so ${speeds ? 'its speed is as it was' : 'it was not trimmed'}. Look at it, then try again`)
         return false
       },
       click,

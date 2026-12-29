@@ -2,7 +2,7 @@ import { describe, expect, test } from 'vitest'
 import { plainEntry, type SceneEntry } from '../viewer/strips'
 import { sceneLayout } from '../viewer/scene-layout'
 import { stripOf } from '../viewer/strips'
-import { followed, reach, split, trimmed, withEdge } from './strip-edits'
+import { atSpeed, followed, heldAt, lasting, reach, speedReach, split, trimmed, withEdge } from './strip-edits'
 
 const FPS = 30
 const TOTAL = 2
@@ -90,4 +90,47 @@ test('a drag that began before a save sets its own end only', () => {
   expect(withEdge({ file: 'a.html', from: 0.3 }, trimmed({ file: 'a.html', from: 0.3 }, TOTAL, FPS, 'start', -99), 'start')).toEqual({ file: 'a.html' })
   expect(withEdge({ file: 'a.html', to: 0.1 }, like, 'start')).toBeUndefined()
   expect(withEdge({ file: 'a.html', hold: 1, length: 1 }, like, 'start')).toBeUndefined()
+})
+
+describe('speed', () => {
+  test('a Strip lasts as many Frames as asked for, over the same moments, from 4x to 0.25x', () => {
+    for (const fps of [24, 30, 60])
+      for (const [name, entry] of KINDS) {
+        const { least, most } = speedReach(entry, TOTAL, fps)!
+        for (let n = least; n <= most; n++) {
+          const strip = lasting(entry, TOTAL, fps, n)
+          const row = sceneLayout([{ ...strip, total: TOTAL }], fps)
+          expect(row.frames, `${name}, ${n} of ${least} to ${most} at ${fps} fps`).toBe(n)
+          expect({ ...stripOf(entry), speed: strip.speed }).toEqual({ ...strip, speed: strip.speed })
+        }
+        expect([lasting(entry, TOTAL, fps, least - 5).speed, lasting(entry, TOTAL, fps, most + 5).speed]).toEqual([4, 0.25])
+      }
+  })
+  test('back at its own length it is the plain name it was', () => {
+    expect(plainEntry(lasting('a.html', TOTAL, FPS, 30))).toEqual({ file: 'a.html', speed: 2 })
+    expect(plainEntry(lasting({ file: 'a.html', speed: 2 }, TOTAL, FPS, 60))).toBe('a.html')
+    expect(lasting({ file: 'a.html', from: 0.5, speed: 2 }, TOTAL, FPS, 45)).toEqual({ file: 'a.html', from: 0.5 })
+    expect(lasting({ file: 'a.html', speed: 1.7 }, TOTAL, FPS, 36)).toEqual({ file: 'a.html', speed: 1.7 }) // as long as it is
+  })
+  test('typed, it is what was typed, and 1 leaves nothing behind; a hold has none', () => {
+    expect(atSpeed('a.html', 1.33)).toEqual({ file: 'a.html', speed: 1.33 })
+    expect(atSpeed({ file: 'a.html', from: 0.5, speed: 3 }, 1)).toEqual({ file: 'a.html', from: 0.5 })
+    expect(atSpeed({ file: 'a.html', hold: 1, length: 1 }, 2)).toBeUndefined()
+    expect(speedReach({ file: 'a.html', hold: 1, length: 1 }, TOTAL, FPS)).toBeUndefined()
+    expect(speedReach({ file: 'a.html', from: 5 }, TOTAL, FPS)).toBeUndefined() // its Scene got shorter: nothing to stretch
+  })
+})
+
+test('a hold goes in at a Frame: the film shows that Frame longer, and is otherwise what it was', () => {
+  for (const [name, entry] of KINDS) {
+    const was = moments(entry)
+    for (const at of [0, 1, 9, was.length - 1]) {
+      const { strips, hold } = heldAt(entry, TOTAL, FPS, at, 0.5)!
+      expect(moments(...strips), `${name} at ${at}`).toEqual([...was.slice(0, at), ...Array(15).fill(was[at]), ...was.slice(at)])
+      expect(strips[hold]).toMatchObject({ file: 'a.html', length: 0.5 })
+    }
+  }
+  const join = { kind: 'fade' as const, length: 0.2 }
+  expect(heldAt({ file: 'a.html', speed: 2, join }, TOTAL, FPS, 0, 1)!.strips).toEqual([{ file: 'a.html', hold: 0, length: 1, join }, { file: 'a.html', speed: 2 }]) // it comes in as the Scene did
+  expect(heldAt({ file: 'a.html', hold: 1, length: 1 }, TOTAL, FPS, 5, 1)).toBeUndefined()
 })
