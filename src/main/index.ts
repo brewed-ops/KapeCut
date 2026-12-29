@@ -467,7 +467,7 @@ app.whenReady().then(() => {
   win.on('leave-full-screen', () => sendFullScreen(false))
   on('window:full-screen-now', (e) => (e.returnValue = win.isFullScreen()))
   handleUpdates(win.webContents)
-  const page = askPage(win.webContents, () => agent?.stopping())
+  const page = askPage(win.webContents, () => agent?.stopping(), exporting)
   agent = handleAgent({
     project: () => projectDir,
     data: app.getPath('userData'),

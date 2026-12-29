@@ -2,13 +2,13 @@ import type { WebContents } from 'electron'
 import { FAULTS, type Fault, type FilmList, type Look, type PageAsk, type Seen } from '../../renderer/agent/film'
 import { handle } from '../app-sender'
 
-const LONGEST = { look: 8 * 60_000, list: 20_000 } // ms
+const LONGEST = { look: 8 * 60_000, list: 20_000 } // ms, without those an Export takes: the page waits for it
 
 /**
  * What main asks the page about the film (#118): to draw and check it, or to list what is in it. Only the page can draw a Scene. A page that
  * loads meanwhile (the first Scene came in) is given what still waits.
  */
-export function askPage(page: WebContents, stop: () => AbortSignal | undefined) {
+export function askPage(page: WebContents, stop: () => AbortSignal | undefined, exporting: () => boolean) {
   let count = 0
   const waiting = new Map<number, { ask: PageAsk; done: (answer: unknown) => void }>()
   let errors: { file: string; text: string }[] = []
@@ -20,14 +20,19 @@ export function askPage(page: WebContents, stop: () => AbortSignal | undefined) 
     if (level === 'error' && file && errors.length < 50) errors.push({ file: decodeURIComponent(file), text: message.slice(0, 300) })
   })
   const ask = async (what: PageAsk): Promise<unknown> => {
-    if (page.isDestroyed()) return null
+    const stopped = stop()
+    if (page.isDestroyed() || stopped?.aborted) return null // one that is stopped already says so to nobody
     const id = ++count
-    const late = AbortSignal.any([AbortSignal.timeout(LONGEST[what.kind]), ...[stop()].filter((s) => !!s)])
+    const slow = new AbortController()
+    let left = LONGEST[what.kind]
+    const clock = setInterval(() => exporting() || (left -= 1000) > 0 || slow.abort(), 1000)
+    const late = AbortSignal.any([slow.signal, ...(stopped ? [stopped] : [])])
     const answer = await new Promise<unknown>((done) => {
       waiting.set(id, { ask: what, done })
       late.addEventListener('abort', () => done(null), { once: true })
       page.send('film:ask', id, what)
     })
+    clearInterval(clock)
     waiting.delete(id)
     if (late.aborted && !page.isDestroyed()) page.send('film:drop', id)
     return answer
