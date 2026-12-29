@@ -8,12 +8,15 @@
 @container (width < 110px) {
   .strips .speed:not(.mark) { display: none; } /* the menu and Shift+F have it */
 }
-.strips > :has(> .edge.end:is(:hover, .picked)) > .speed:nth-last-child(4) { margin-right: 6px; }
+.strips > .trimming > .speed { visibility: hidden; } /* the readout has the new one */
+[data-tool='speed'] .strips > div > :is(.len, .speed:nth-last-child(3)) { transform: translateX(-7px); } /* clear of the bars */
 
-#speed-pop { position: fixed; inset: auto; margin: 0; width: 264px; color: var(--text); background: linear-gradient(var(--panel-2) 0 0), var(--bg); } /* solid, as #marker-pop */
+#speed-pop { position: fixed; inset: auto; margin: 0; width: 288px; color: var(--text); background: linear-gradient(var(--panel-2) 0 0), var(--bg); } /* solid, as #marker-pop */
 #speed-pop:not(:popover-open) { display: none; }
 #speed-pop .row { gap: 6px; }
 #speed-pop input { width: 74px; height: var(--control-h); padding: 0 var(--control-pad-x-small); border: 1.5px solid var(--accent); border-radius: 8px; background: var(--panel-2); color: var(--text); font: 500 13px/var(--lead-label) var(--sans); font-variant-numeric: tabular-nums; }
+#speed-pop input { appearance: textfield; } /* no small arrows: the arrow keys step it */
+#speed-pop input::-webkit-inner-spin-button { display: none; }
 #speed-pop input:focus-visible { outline: none; }
 #speed-pop.refused input { border-style: dashed; }
 #speed-says { flex: 1; color: var(--muted); font: 500 12px/var(--lead-label) var(--sans); font-variant-numeric: tabular-nums; }
