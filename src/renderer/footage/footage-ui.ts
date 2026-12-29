@@ -34,7 +34,7 @@ export function wireFootage() {
       return await look(file)
     } catch (e) {
       console.error(`[kapecut] A clip does not play: ${e instanceof Error ? e.message : e}`)
-      throw new Error('KapeCut cannot play this kind of video. Save it as an MP4 first')
+      throw new Error('KapeCut cannot play this kind of video')
     }
   })
 }

@@ -18,4 +18,5 @@ test('what came of adding clips is said in a few words, each refused one with it
 test('progress names the clip, and which of how many', () => {
   expect(progressSays({ name: 'beach.mp4', at: 1, of: 1, done: 0.4 })).toBe('Copying beach.mp4')
   expect(progressSays({ name: 'beach.mp4', at: 2, of: 5, done: 0.4 })).toBe('Copying 2 of 5: beach.mp4')
+  expect(progressSays({ name: 'beach.mov', at: 2, of: 5, done: 0.4, making: true })).toBe('Making ready 2 of 5: beach.mov. This takes longer')
 })

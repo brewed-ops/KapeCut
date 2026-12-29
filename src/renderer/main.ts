@@ -27,7 +27,7 @@ import { fillIcons, icon } from './icons'
 import { wireSetup } from './setup/setup-ui'
 import { ffmpegDetail } from './setup/setup'
 import { wireFootage } from './footage/footage-ui'
-import { openVideo } from './video/kc-video'
+import { nearest, openVideo } from './video/kc-video'
 import { menusChanged, provide } from './menus/commands'
 import { wireMenus } from './menus/menus-ui'
 import { inTurn } from './menus/turn'
@@ -62,7 +62,6 @@ const panels = wireTabs()
 // What a drop or File > Add files says is in the Library, which the Templates tab may be over.
 new MutationObserver(() => $('files-status').textContent && panels.show('files')).observe($('files-status'), { childList: true })
 wireFootage()
-Object.assign(window, { kapecutVideo: openVideo }) // what a Scene's /kc-video.js calls (ADR 0007)
 const stage = $('stage')
 const well = $('stage-well')
 
@@ -232,6 +231,7 @@ async function openProject(dir: string, opened: Project & { name: string }, path
     if (!next && [...slots.values()].some((s) => s.given !== undefined && s.given !== givenNow(s))) void queueSave('edits.json') // a picture was taken mid-drag
     return true
   }
+  Object.assign(window, { kapecutVideo: (url: string) => openVideo(url, nearest(project.fps)) }) // what a Scene's /kc-video.js calls (ADR 0007, 0017)
   Object.assign(window, { kapecutEdits: Object.assign(giveEdits, { preview }) })
   // The way in for every edit of a Part (#102): shown at once, then written into edits.json by main, which gives it to Undo by
   // its name. The file is read again after the last write, as main may have refused one. hold: as in saveEdit.

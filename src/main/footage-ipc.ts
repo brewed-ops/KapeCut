@@ -71,7 +71,7 @@ export function handleFootage(o: { project: () => string | null; trash: Trash; b
     const pick = await dialog.showOpenDialog(win, {
       title: 'Pick your clips',
       properties: ['openFile', 'multiSelections', ...(process.platform === 'darwin' ? (['openDirectory'] as const) : [])],
-      filters: [{ name: 'Videos', extensions: ['mp4', 'mov', 'm4v', 'webm', 'mkv'] }, { name: 'All files', extensions: ['*'] }],
+      filters: [{ name: 'Videos', extensions: ['mp4', 'mov', 'm4v', 'webm', 'mkv', 'avi', 'wmv', 'flv', 'mpg', 'mpeg', 'mts', 'm2ts', '3gp'] }, { name: 'All files', extensions: ['*'] }],
     })
     return pick.canceled || !pick.filePaths.length ? null : take(e.sender, pick.filePaths)
   })

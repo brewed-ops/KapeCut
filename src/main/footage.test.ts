@@ -1,5 +1,6 @@
 import { execFileSync, spawnSync } from 'node:child_process'
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, statSync, symlinkSync, writeFileSync } from 'node:fs'
+import { ALL_FORMATS, BufferSource, EncodedPacketSink, Input } from 'mediabunny'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { beforeAll, describe, expect, test } from 'vitest'
@@ -95,7 +96,7 @@ describe.skipIf(skip)('taking the clips of the user', { timeout: 60_000 }, () =>
 
   test('what cannot be used is named with the reason, and the others go on', async () => {
     const project = temp('project')
-    const got = await run(project, [at('text.mp4'), at('empty.mov'), at('half.mp4'), at('sound.m4a'), at('photo.jpg'), at('gone.mp4'), at('stream.ts'), at('talk.mp4')])
+    const got = await run(project, [at('text.mp4'), at('empty.mov'), at('half.mp4'), at('sound.m4a'), at('photo.jpg'), at('gone.mp4'), at('talk.mp4')])
     expect(got.added.map((c) => c.name)).toEqual(['talk.mp4'])
     expect(got.refused).toEqual([
       { name: 'text.mp4', why: 'it is not a video' },
@@ -104,18 +105,73 @@ describe.skipIf(skip)('taking the clips of the user', { timeout: 60_000 }, () =>
       { name: 'sound.m4a', why: 'it has only sound, no picture' },
       { name: 'photo.jpg', why: 'it is a picture, not a video' },
       { name: 'gone.mp4', why: 'it is not there any more' },
-      { name: 'stream.ts', why: 'KapeCut cannot play this kind of video. Save it as an MP4 first' },
     ])
     expect(inside(project)).toEqual(['talk.mp4', 'talk.voice.flac'])
     expect(left(project)).toEqual([])
   })
 
-  test('one the app cannot play is refused with what the app says, and leaves nothing', async () => {
+  /** What ffprobe says of the picture in a file, and when each of its pictures starts, read as the app reads it. */
+  const picture = async (file: string) => {
+    const { streams } = JSON.parse(String(execFileSync('ffprobe', ['-v', 'error', '-select_streams', 'v:0', '-show_entries', 'stream=codec_name,pix_fmt,width,height,color_space,color_transfer,color_primaries:stream_side_data=rotation', '-of', 'json', file])))
+    const track = await new Input({ source: new BufferSource(readFileSync(file)), formats: ALL_FORMATS }).getPrimaryVideoTrack()
+    const times: number[] = []
+    for await (const packet of new EncodedPacketSink(track!).packets()) times.push(packet.timestamp)
+    return { ...streams[0], times: times.sort((a, b) => a - b) }
+  }
+  /** An app that plays only what KapeCut made ready. */
+  const plays = (asked: string[] = []) => async (file: string) => {
+    asked.push(file)
+    if (!/ready\.mp4$/.test(file)) throw new Error('KapeCut cannot play this kind of video')
+    return { width: 48, height: 64, seconds: 3 }
+  }
+
+  test('one the app cannot play is made ready: upright, plain colours, every picture at its own time', async () => {
+    const project = temp('project')
+    // As a phone writes it: HEVC, 10 bit HLG, turned, uneven times, and a start that is not 0.
+    ff(...flashes('30', 3), '-vf', "select='eq(n,0)+eq(mod(n,30),0)+gt(random(1),0.4)',format=yuv420p10le", '-fps_mode', 'vfr', '-c:v', 'libx265', '-x265-params', 'log-level=error:colorprim=bt2020:transfer=arib-std-b67:colormatrix=bt2020nc', '-color_primaries', 'bt2020', '-color_trc', 'arib-std-b67', '-colorspace', 'bt2020nc', '-tag:v', 'hvc1', '-c:a', 'aac', at('flat.mov'))
+    ff('-display_rotation', '90', '-i', at('flat.mov'), '-c', 'copy', at('phone.mov'))
+    const [asked, says]: [string[], FootageProgress[]] = [[], []]
+    const got = await run(project, [at('phone.mov')], { check: plays(asked), progress: (p) => says.push(p) })
+    expect(got.refused).toEqual([])
+    expect(got.added).toEqual([{ file: 'footage/phone.mp4', voice: 'footage/phone.voice.flac', name: 'phone.mov', seconds: 3, width: 48, height: 64 }])
+    const [was, is] = [await picture(at('phone.mov')), await picture(join(project, 'footage/phone.mp4'))]
+    expect(is).toMatchObject({ codec_name: 'h264', pix_fmt: 'yuv420p', width: 48, height: 64, color_space: 'bt709', color_transfer: 'bt709', color_primaries: 'bt709' })
+    expect(is.side_data_list).toBeUndefined()
+    expect(is.times).toHaveLength(was.times.length)
+    is.times.forEach((t: number, i: number) => expect(Math.abs(t - was.times[i]), `picture ${i}`).toBeLessThan(0.002))
+    expect(clicks(join(project, 'footage/phone.voice.flac')).map((t) => Math.round(t * 100) / 100)).toEqual([0, 1, 2])
+    expect(asked).toHaveLength(2)
+    expect(says.some((p) => p.making)).toBe(true)
+    expect(says.map((p) => p.done)).toEqual(says.map((p) => p.done).sort((a, b) => a - b))
+    expect(left(project)).toEqual([])
+  })
+
+  test('kinds the app has no reader for are made ready too, picture and voice from the same second 0', async () => {
+    const project = temp('project')
+    ff('-i', at('talk.mp4'), '-c:v', 'mpeg4', '-c:a', 'pcm_s16le', at('old.avi'))
+    ff('-i', at('talk.mp4'), '-c:v', 'wmv2', '-c:a', 'wmav2', at('old.wmv'))
+    ff('-i', at('talk.mp4'), '-c:v', 'mpeg2video', '-c:a', 'mp2', at('old.mpg'))
+    const names = ['stream.ts', 'old.avi', 'old.wmv', 'old.mpg']
+    const got = await run(project, names.map(at), { check: plays() })
+    expect(got.refused).toEqual([])
+    expect(got.added.map((c) => c.name)).toEqual(names)
+    for (const { file, voice, name } of got.added) {
+      const { times } = await picture(join(project, file))
+      const white = execFileSync('ffmpeg', ['-v', 'error', '-i', join(project, file), '-fps_mode', 'passthrough', '-vf', 'scale=1:1:flags=area,format=gray', '-f', 'rawvideo', '-'])
+      const flash = [...white].flatMap((v, i) => (v > 128 && !(white[i - 1] > 128) ? [times[i]] : []))
+      const heard = clicks(join(project, voice!))
+      expect(flash, name).toHaveLength(3)
+      expect(heard.length, name).toBeGreaterThan(1) // some lose the very first moment of their sound
+      for (const t of heard) expect(Math.min(...flash.map((f) => Math.abs(f - t))), `${name}: ${flash} and ${heard}`).toBeLessThan(1 / 30) // a stream.ts cannot say that its AAC sound starts 21 ms early
+    }
+  })
+
+  test('one that does not play even then is refused with what the app says, and leaves nothing', async () => {
     const project = temp('project')
     const asked: string[] = []
     const check = async (file: string) => {
       asked.push(file)
-      if (asked.length === 1) throw new Error('KapeCut cannot play this kind of video')
+      if (asked.length < 3) throw new Error('KapeCut cannot play this kind of video')
       return { width: 48, height: 64, seconds: 2.5 }
     }
     const got = await run(project, [at('quiet.mp4'), at('talk.mp4')], { check })
@@ -123,6 +179,31 @@ describe.skipIf(skip)('taking the clips of the user', { timeout: 60_000 }, () =>
     expect(got.added).toMatchObject([{ name: 'talk.mp4', width: 48, height: 64, seconds: 2.5 }]) // as the app sees it: upright
     expect(asked.every((f) => f.startsWith('.kapecut/'))).toBe(true) // before it is in the Library
     expect(inside(project)).toEqual(['talk.mp4', 'talk.voice.flac'])
+  })
+
+  test('stopped while a clip is made ready: nothing is left', async () => {
+    const project = temp('project')
+    ff('-f', 'lavfi', '-i', 'testsrc2=s=1280x720:r=30:d=20', ...h264, at('long.mp4'))
+    const stop = new AbortController()
+    const got = await run(project, [at('long.mp4')], { signal: stop.signal, check: plays(), progress: (p) => p.making && p.done > 0.45 && stop.abort() })
+    expect(got).toMatchObject({ added: [], refused: [], stopped: true })
+    expect(readdirSync(project)).toEqual([])
+  })
+
+  test('no room for the copy that is made ready is said too, and leaves nothing', async () => {
+    const project = temp('project')
+    let asked = 0
+    const got = await run(project, [at('quiet.mp4')], { check: plays(), room: async () => (asked++ ? 1000 : 1e12) })
+    expect(got.refused).toEqual([{ name: 'quiet.mp4', why: 'the disk is full. Make some room, then add it again' }])
+    expect(readdirSync(project)).toEqual([])
+  })
+
+  test('a clip that is in the Project but does not play here, as after a move to another computer, is taken again and made ready', async () => {
+    const project = temp('project')
+    await run(project, [at('quiet.mp4')])
+    const got = await run(project, [at('quiet.mp4')], { check: plays() })
+    expect(got).toMatchObject({ already: [], added: [{ file: 'footage/quiet-2.mp4' }] })
+    expect((await run(project, [at('quiet.mp4')], { check: async (f) => (f === 'footage/quiet-2.mp4' ? { width: 1, height: 1, seconds: 1 } : plays()(f)) })).already).toMatchObject([{ file: 'footage/quiet-2.mp4' }])
   })
 
   test('a folder gives its videos, also from folders in it; other files in it are passed over', async () => {

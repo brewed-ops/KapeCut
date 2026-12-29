@@ -79,7 +79,7 @@ _Avoid_: channel, destination, network
 The part of a 9:16 Frame that all the Project's Platforms leave free of their own buttons and captions. YouTube, and any other shape, has none: no numbers are published. The Stage shades the rest, never the Export. A guide: the Platforms publish the numbers for ads only (ADR 0012).
 _Avoid_: safe area, margins, title safe
 
-**Voice**:
+**Narration**:
 An optional narration track made with the user's own ElevenLabs account. A Project works without one.
 
 **Note**:
@@ -107,7 +107,7 @@ Where a Part is, how large, how turned or how much seen at one moment of it, set
 _Avoid_: keyframe, waypoint, node
 
 **Lane**:
-A strip across the Timeline, holding one kind of Part or one Audio file. Parts of one Lane that are on together get a row of it each, so no clip hides another. The Part Lanes are layout, type, camera and light, in that order, with the moves Lane under them: a dot where each Part starts and at each beat of `window.EVENTS`. One button hides them.
+A strip across the Timeline, holding one kind of Part or one Audio file; **Voices** that are never heard at the same time share one. Parts of one Lane that are on together get a row of it each, so no clip hides another. The Part Lanes are layout, type, camera and light, in that order, with the moves Lane under them: a dot where each Part starts and at each beat of `window.EVENTS`. One button hides them.
 _Avoid_: track, layer
 
 **Scene layout**:
@@ -116,7 +116,7 @@ one that never opened holds 1 s so its error shows in place. A Scene still loadi
 _Avoid_: timeline (that is the panel), track
 
 **Timeline**:
-The panel under the Library and the Stage that lays out the whole Project in Project time: its Strips, one Lane per kind of Part, one Lane per Audio file, a numbered pin per Note, a row for the **Markers**. Its bar holds the time and the transport.
+The panel under the Library and the Stage that lays out the whole Project in Project time: its Strips, one Lane per kind of Part, the Lanes of its Audio files, a numbered pin per Note, a row for the **Markers**. Its bar holds the time and the transport.
 _Avoid_: track view, sequence
 
 **Playhead**:
@@ -160,7 +160,7 @@ A sound file a Project places at a start (Project time) with a volume: the whole
 _Avoid_: track, clip
 
 **Clip**:
-A video of the user's own, copied into the Project's `footage` folder (ADR 0017). A Scene draws it as a **Video file**; its sound is its **Voice**.
+A video of the user's own, copied into the Project's `footage` folder (ADR 0017), or made ready there when this computer cannot play its kind. A Scene draws it as a **Video file**; its sound is its **Voice**.
 _Avoid_: asset, media, upload
 
 **Voice**:
@@ -176,7 +176,7 @@ How loud an Audio file is at one moment of it; between two the volume goes in a 
 _Avoid_: keyframe, automation, envelope
 
 **Mute, Solo, Lock**:
-The three switches of an Audio file's Lane. Mute: not heard, in the Export neither. Lock: no edit changes, moves or removes it, though it can be muted and copied. Both are kept in the Project and can be undone. Solo: only the soloed ones are heard here, for listening; it is not saved and the Export stays the same.
+The three switches of an Audio file's Lane. Mute: not heard, in the Export neither. Lock: no edit changes, moves or removes it, though it can be muted and copied. Both are kept in the Project and can be undone. Solo: only the soloed ones are heard here, for listening; it is not saved and the Export stays the same. In a Lane that several **Voices** share they are for all of them, and show half when only some are; one alone is picked and switched from the Sound menu.
 
 **Video file**:
 A video in the Project folder that a Scene draws, one exact picture per Frame, through KapeCut's `kc-video.js` (ADR 0007). Its picture only: its sound is not played or exported. The sound of the user's own is there as a **Voice**.
@@ -311,7 +311,8 @@ The set of Pixel KAPE pictures (poses, mouth shapes, blinks) that Scenes can pla
 - A **Project** has at most one **Style**, usually copied from a **Template**; changing it never changes a **Scene**
 - A **Scene** is drawn as **Frames**, each picked by **Scene time**
 - An **Export** produces one MP4 at one **Export resolution**
-- A **Project** has at most one **Voice**
+- A **Project** has at most one **Narration**
+- A **Clip** has at most one **Voice**
 - A **Project** is posted on zero or more **Platforms**; together they leave one **Safe zone**
 - A **Note** belongs to one **Project** and has exactly one **Mark**
 - A **Project** has zero or more **Audio files**, each placed in **Project time**

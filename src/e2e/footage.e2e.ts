@@ -27,9 +27,10 @@ test.beforeAll(() => {
   clip(at('uneven.mp4'), { more: ",select='eq(n,0)+eq(mod(n,30),15)+eq(mod(n,30),16)+gt(random(1),0.5)'" })
   clip(at('ntsc.mp4'), { rate: '30000/1001', every: 1.001 })
   ffmpeg('-i', at('flat.mp4'), '-an', '-c', 'copy', at('quiet.mp4'))
-  // A codec no part of the app can play, whole in every other way.
+  // A codec no part of the app can play, whole in every other way: ffmpeg reads it.
   ffmpeg('-i', at('flat.mp4'), '-an', '-c:v', 'mpeg2video', at('old.mov'))
   writeFileSync(at('words.mp4'), 'no video')
+  writeFileSync(at('half.mp4'), readFileSync(at('flat.mp4')).subarray(0, 2000))
 })
 test.afterAll(() => rmSync(src, { recursive: true, force: true, maxRetries: 10 }))
 
@@ -67,7 +68,7 @@ async function dropFiles(page: Page, paths: string[]) {
 const answerOpen = (app: ElectronApplication, paths: string[]) =>
   app.evaluate(({ dialog }, filePaths) => void (dialog.showOpenDialog = (async () => ({ canceled: false, filePaths })) as typeof dialog.showOpenDialog), paths)
 
-test('clips dropped on the window come in with their voice, upright; the ones that cannot are named and why, and the rest go on', async () => {
+test('clips dropped on the window come in with their voice, upright; one KapeCut cannot play is made ready; the ones that are no video are named', async () => {
   const dir = project()
   const { app, page } = await launch({ project: dir })
   try {
@@ -75,15 +76,15 @@ test('clips dropped on the window come in with their voice, upright; the ones th
       const seen: string[] = ((window as any).seen = [])
       new MutationObserver(() => document.getElementById('footage-copy')!.hidden || seen.push(document.getElementById('footage-name')!.textContent!)).observe(document.getElementById('footage-copy')!, { subtree: true, childList: true, attributes: true })
     })
-    await dropFiles(page, ['turned.mov', 'words.mp4', 'uneven.mp4', 'old.mov', 'quiet.mp4'].map(at))
-    await expect(status(page)).toContainText('Added 3 clips. Not added: old.mov: KapeCut cannot play this kind of video. Save it as an MP4 first', { timeout: 30_000 })
+    await dropFiles(page, ['turned.mov', 'words.mp4', 'uneven.mp4', 'old.mov', 'half.mp4', 'quiet.mp4'].map(at))
+    await expect(status(page)).toContainText('Added 4 clips. Not added: half.mp4: it is broken or not complete', { timeout: 30_000 })
     // What is no video by what is in it is copied as any other file.
     await expect(status(page)).toContainText('Added words.mp4')
     await expect(page.locator('#footage-copy')).toBeHidden()
-    expect(await page.evaluate(() => [...new Set((window as any).seen)])).toEqual(['Copying 1 of 4: turned.mov', 'Copying 2 of 4: uneven.mp4', 'Copying 3 of 4: old.mov', 'Copying 4 of 4: quiet.mp4'])
-    expect(readdirSync(join(dir, 'footage')).sort()).toEqual(['quiet.mp4', 'turned.mov', 'turned.voice.flac', 'uneven.mp4', 'uneven.voice.flac'])
+    expect(await page.evaluate(() => [...new Set((window as any).seen)])).toEqual(['Copying 1 of 5: turned.mov', 'Copying 2 of 5: uneven.mp4', 'Copying 3 of 5: old.mov', 'Making ready 3 of 5: old.mov. This takes longer', 'Copying 4 of 5: half.mp4', 'Copying 5 of 5: quiet.mp4'])
+    expect(readdirSync(join(dir, 'footage')).sort()).toEqual(['old.mp4', 'quiet.mp4', 'turned.mov', 'turned.voice.flac', 'uneven.mp4', 'uneven.voice.flac'])
     const { clips } = JSON.parse(readFileSync(join(dir, '.kapecut', 'footage.json'), 'utf8'))
-    expect(clips).toMatchObject([{ file: 'footage/turned.mov', width: 120, height: 160, seconds: 4 }, { file: 'footage/uneven.mp4', width: 160, height: 120 }, { file: 'footage/quiet.mp4', voice: null }])
+    expect(clips).toMatchObject([{ file: 'footage/turned.mov', width: 120, height: 160, seconds: 4 }, { file: 'footage/uneven.mp4', width: 160, height: 120 }, { file: 'footage/old.mp4', name: 'old.mov', width: 160, height: 120, seconds: 4 }, { file: 'footage/quiet.mp4', voice: null }])
     await expect(page.locator('#file-list li[data-file="footage/turned.mov"]')).toBeVisible()
 
     // A folder, from the dialog.
@@ -94,8 +95,21 @@ test('clips dropped on the window come in with their voice, upright; the ones th
     await answerOpen(app, [folder])
     await page.locator('#files-add').click()
     await expect(status(page)).toHaveText('Added ntsc.mp4', { timeout: 30_000 })
-    expect(JSON.parse(readFileSync(join(dir, '.kapecut', 'footage.json'), 'utf8')).clips[3]).toMatchObject({ file: 'footage/ntsc.mp4', voice: 'footage/ntsc.voice.flac' })
+    expect(JSON.parse(readFileSync(join(dir, '.kapecut', 'footage.json'), 'utf8')).clips[4]).toMatchObject({ file: 'footage/ntsc.mp4', voice: 'footage/ntsc.voice.flac' })
     expect(readdirSync(dir)).not.toContain('list.txt')
+  } finally {
+    await app.close()
+    rmSync(dir, { recursive: true, force: true, maxRetries: 10 })
+  }
+})
+
+test('a clip another computer played but this one cannot is named on the Stage, with what to do', async () => {
+  const dir = project({}, { 'old.html': scene('footage/old.mov') })
+  mkdirSync(join(dir, 'footage'))
+  cpSync(at('old.mov'), join(dir, 'footage', 'old.mov'))
+  const { app, page } = await launch({ project: dir })
+  try {
+    await expect(page.locator('#stage .error')).toContainText('This computer cannot play old.mov. Add the clip again and KapeCut makes one that plays here')
   } finally {
     await app.close()
     rmSync(dir, { recursive: true, force: true, maxRetries: 10 })
@@ -267,6 +281,55 @@ test('whatever is done to a Scene on the Timeline, its voice goes along; what wo
     await hears(page, [[4, 0, 4], [8, 0, 4]])
     await undo(page)
     await expect.poll(() => read(dir)).toEqual(first)
+  }))
+
+test('voices that do not meet share one Timeline row, one that does and music have their own; the switches of a row are for all in it', () =>
+  film(async (page, dir) => {
+    ffmpeg('-f', 'lavfi', '-i', 'sine=d=3', join(dir, 'music.wav'))
+    const first = read(dir)
+    const audio = [first.audio![0], { file: 'music.wav', start: 0, volume: 1 }, ...first.audio!.slice(1), { ...first.audio![0], start: 1 }]
+    writeFileSync(join(dir, 'project.json'), JSON.stringify({ ...first, audio }))
+    const lanes = page.locator('#lanes > div')
+    await expect(lanes).toHaveCount(5)
+    await expect(page.locator('#lanes .lane > svg')).toHaveCount(5)
+    const tops = () => lanes.evaluateAll((rows) => rows.map((r) => Math.round(r.getBoundingClientRect().top)))
+    const [a, music, b, c, again] = await tops()
+    expect([b, c]).toEqual([a, a])
+    expect(new Set([a, music, again]).size).toBe(3)
+    // One ground for a row: a second one would lie over the first voice as if it were muted.
+    expect(await lanes.evaluateAll((rows) => rows.map((r) => getComputedStyle(r).backgroundColor === 'rgba(0, 0, 0, 0)'))).toEqual([false, false, true, true, false])
+    // The rows share the room there is: none is off the panel while all fit at their smallest.
+    const [track, last] = [await boxOf(page.locator('.tl-scroll')), await boxOf(lanes.nth(4))]
+    expect(last.height).toBeGreaterThanOrEqual(34)
+    expect(last.height).toBeLessThanOrEqual(110)
+    expect(last.height > 40 && last.y + last.height > track.y + track.height).toBe(false)
+    const press = (key: string, row = 0) => page.locator(`#tl-labels [data-sound="${[0, 1, 4][row]}"] [data-key="${key}"]`)
+    await expect(page.locator('#tl-labels [data-sound]')).toHaveCount(3)
+    await expect(press('muted')).toHaveAttribute('aria-label', 'Mute the 3 voices in this row')
+
+    // All in the row, then none.
+    const muted = () => read(dir).audio!.map((s) => !!(s as { muted?: boolean }).muted)
+    await press('muted').click()
+    await expect.poll(muted).toEqual([true, false, true, true, false])
+    await expect(press('muted')).toHaveAttribute('aria-pressed', 'true')
+    await expect(press('muted', 1)).toHaveAttribute('aria-pressed', 'false')
+    await undo(page)
+    await expect.poll(muted).toEqual([false, false, false, false, false])
+
+    // One of them: a click on its block reaches it, wherever it is in the row.
+    await lanes.nth(3).locator('.lane').click({ position: { x: 30, y: 8 } })
+    await expect(lanes.nth(3).locator('.lane')).toHaveAttribute('aria-pressed', 'true')
+    await expect(lanes.nth(0).locator('.lane')).toHaveAttribute('aria-pressed', 'false')
+    await pick(page, 'Sound', 'Mute selected sounds')
+    await expect.poll(muted).toEqual([false, false, false, true, false])
+    await expect(press('muted')).toHaveAttribute('aria-pressed', 'mixed')
+    await press('muted').click() // some are: now all
+    await expect.poll(muted).toEqual([true, false, true, true, false])
+    await press('muted').click()
+    await expect.poll(muted).toEqual([false, false, false, false, false])
+    await press('solo').click()
+    await expect(press('solo')).toHaveAttribute('aria-pressed', 'true')
+    await hears(page, [[0, 0, 4], [4, 0, 4], [8, 0, 4]])
   }))
 
 test('a Part that shows a clip with its voice stays at its time and says why; with the voice picked, a split cuts the Scene', async () => {

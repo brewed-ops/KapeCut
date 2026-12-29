@@ -543,10 +543,11 @@ export function wireSelect(o: {
     },
     /** The sounds listened to alone, by their place. */
     solo: () => (now(), solo.sound),
-    /** One Lane's own switch, whatever is picked. */
-    lane(i: number, key: 'muted' | 'locked' | 'solo') {
-      if (key === 'solo') listen([i], !has((now(), solo), 'sound', i))
-      else flag([i], key, !o.film().audio[i][key])
+    /** A row's own switch, whatever is picked: of its one sound, or of all the voices that share it. On, unless all of them have it. */
+    lane(places: readonly number[], key: 'muted' | 'locked' | 'solo') {
+      now()
+      if (key === 'solo') listen(places, !places.every((i) => has(solo, 'sound', i)))
+      else flag(places, key, !places.every((i) => o.film().audio[i][key]))
     },
     /** The end of a Strip the nudge keys trim, once one is picked, and how long the Strip was then. */
     edge,

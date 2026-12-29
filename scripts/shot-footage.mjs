@@ -1,6 +1,6 @@
 // Screenshots of the user's own clips (#114, ADR 0017). Usage: node scripts/shot-footage.mjs [outDir]   (default: test-results/footage).
-// Build first. Writes, each in dark and light: copying (the line with its bar and Stop), added (two clips in, two refused by name),
-// timeline (their voices under the Scenes, the second one cut in two), picked (a voice picked and moved: why it stays); and small.png
+// Build first. Writes, each in dark and light: copying (the line with its bar and Stop), making (one KapeCut cannot play is made ready), added (three clips in, one refused by name),
+// timeline (their voices in one row under the Scenes, the second one cut in two, and music in its own), mixed (one of two voices in the row muted), picked (a voice picked and moved: why it stays); and small.png
 // (1000 x 600, copying). The clips are drawn here.
 import { _electron as electron } from '@playwright/test'
 import { execFileSync } from 'node:child_process'
@@ -47,6 +47,8 @@ try {
   const progress = (p) => app.evaluate(({ BrowserWindow }, p) => BrowserWindow.getAllWindows()[0].webContents.send('footage:progress', p), p)
   await progress({ name: 'at-the-counter.mov', at: 2, of: 5, done: 0.37 })
   await both('copying')
+  await progress({ name: 'at-the-counter.mov', at: 2, of: 5, done: 0.52, making: true })
+  await both('making')
   await win.setViewportSize({ width: 1000, height: 600 })
   await shoot('small')
   await win.setViewportSize({ width: 1440, height: 900 })
@@ -59,10 +61,17 @@ try {
 
   for (const [f, clip] of [['a.html', 'morning-coffee.mp4'], ['b.html', 'at-the-counter.mov']]) writeFileSync(join(dir, f), page(clip))
   const voice = (name, scene) => ({ file: `footage/${name}.voice.flac`, scene, start: 0, volume: 1 })
-  save({ scenes: ['a.html', { file: 'b.html', to: 2.4 }, { file: 'b.html', from: 3.6 }], audio: [voice('morning-coffee', 'a.html'), voice('at-the-counter', 'b.html')] })
+  ffmpeg('-f', 'lavfi', '-i', "aevalsrc='0.3*sin(440*t)*(0.6+0.4*sin(3*t))':d=9", join(dir, 'music.wav'))
+  const cut = (muted) => save({ scenes: ['a.html', { file: 'b.html', to: 2.4 }, { file: 'b.html', from: 3.6 }], audio: [voice('morning-coffee', 'a.html'), { ...voice('at-the-counter', 'b.html'), ...(muted && { muted }) }, { file: 'music.wav', start: 0, volume: 0.4 }] })
+  cut(false)
   await win.locator('#strips > div').nth(2).waitFor({ timeout: 30_000 })
   await win.locator('#lanes .voice .lane > svg').nth(2).waitFor({ timeout: 30_000 })
   await both('timeline')
+  cut(true)
+  await win.locator('#tl-labels [aria-pressed="mixed"]').waitFor()
+  await both('mixed')
+  cut(false)
+  await win.locator('#tl-labels [aria-pressed="mixed"]').waitFor({ state: 'detached' })
   await win.locator('#lanes .lane').nth(1).click({ position: { x: 60, y: 8 } })
   await win.keyboard.press('ArrowRight')
   await both('picked')

@@ -18,8 +18,8 @@ export type Seen = Pick<Clip, 'seconds' | 'width' | 'height'>
 /** What came of adding clips. why: reads on after the name and a colon. */
 export type Taken = { added: Clip[]; already: Clip[]; refused: { name: string; why: string }[]; stopped: boolean }
 
-/** at: which clip of how many. done: 0 to 1 over all of them, never back. */
-export type FootageProgress = { name: string; at: number; of: number; done: number }
+/** at: which clip of how many. done: 0 to 1 over all of them, never back. making: this computer cannot play it, so a copy it can is being made. */
+export type FootageProgress = { name: string; at: number; of: number; done: number; making?: boolean }
 
 /** What came of adding clips, for the user. */
 export function takenSays({ added, already, refused, stopped }: Taken): string {
@@ -32,4 +32,4 @@ export function takenSays({ added, already, refused, stopped }: Taken): string {
   ].join('. ')
 }
 
-export const progressSays = ({ name, at, of }: FootageProgress) => `Copying ${of > 1 ? `${at} of ${of}: ` : ''}${name}`
+export const progressSays = ({ name, at, of, making }: FootageProgress) => `${making ? 'Making ready' : 'Copying'} ${of > 1 ? `${at} of ${of}: ` : ''}${name}${making ? '. This takes longer' : ''}`

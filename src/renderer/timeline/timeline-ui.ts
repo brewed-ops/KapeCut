@@ -15,6 +15,7 @@ import type { createTransport } from '../viewer/transport'
 import { wireAdjust } from './adjust-ui'
 import { wireEdgeDrag } from './edge-drag'
 import { wireJoins, type JoinFilm } from './join-ui'
+import { soundRows } from './sound-rows'
 import { wireMarkers } from './markers'
 import { wireMarquee } from './marquee'
 import { speedText, wirePace } from './pace'
@@ -166,7 +167,7 @@ export function wireTimeline(fps: number, tr: ReturnType<typeof createTransport>
     const [hadRow, hadKey] = [had?.closest<HTMLElement>('[data-sound]')?.dataset.sound, had?.dataset.key]
     const sounds = [...lanes.children]
     labels.replaceChildren(
-      ...[...track.querySelectorAll<HTMLElement>('[data-lane]:not([hidden])')].map((row) => {
+      ...[...track.querySelectorAll<HTMLElement>('[data-lane]:not([hidden])')].flatMap((row) => {
         const el = Object.assign(document.createElement('span'), { textContent: row.dataset.lane })
         const r = row.getBoundingClientRect()
         el.style.top = `${r.top - top}px`
@@ -175,6 +176,8 @@ export function wireTimeline(fps: number, tr: ReturnType<typeof createTransport>
         if (high < r.height) tall.push({ el, top: r.top - top, room: r.height - high })
         el.style.setProperty('--lane', `var(--crew-${row.dataset.lane}, var(--accent))`)
         const sound = sounds.indexOf(row)
+        // Voices that share a row have one name and one set of switches, at the first of them.
+        if (sound >= 0 && sharing(sound)[0] !== sound) return []
         if (sound >= 0) {
           el.dataset.sound = String(sound)
           el.append(laneSwitches(sound))
@@ -182,7 +185,7 @@ export function wireTimeline(fps: number, tr: ReturnType<typeof createTransport>
         return el
       }),
     )
-    waves.forEach(({ lane }, i) => markLane(i, lane))
+    waves.forEach((_, i) => markLane(i))
     if (had) labels.querySelector<HTMLElement>(`[data-sound="${hadRow}"] [data-key="${hadKey}"]`)?.focus({ preventScroll: true })
     placeLabels(down)
   }
@@ -210,7 +213,7 @@ export function wireTimeline(fps: number, tr: ReturnType<typeof createTransport>
       row.querySelector<HTMLElement>('.solo-says')!.hidden = !solo
       if (isVoice(lane)) row.querySelector('.lane')!.setAttribute('aria-pressed', String(on))
       else row.querySelector('.lane')!.setAttribute('aria-valuetext', `${saysOf(lane)}${solo ? ', solo for listening only' : ''}${on ? ', selected' : ''}`)
-      markLane(i, lane)
+      markLane(i)
     })
   }
   // The switches of a sound's Lane, under its name (#100). Letters, as editors have them; the words are in the label.
@@ -219,22 +222,29 @@ export function wireTimeline(fps: number, tr: ReturnType<typeof createTransport>
     ['solo', 'S', 'Solo', 'hear only this one here. For listening only: the Export stays the same'],
     ['locked', 'L', 'Lock', 'nothing moves, changes or removes this sound'],
   ] as const
+  let rows: number[] = [] // the row each sound is drawn in (sound-rows.ts)
+  /** The sounds in the row of sound i, itself among them. */
+  const sharing = (i: number) => rows.flatMap((row, n) => (row === rows[i] ? [n] : []))
   const laneSwitches = (i: number) => {
     const box = Object.assign(document.createElement('div'), { className: 'switches' })
+    const own = sharing(i).map((n) => ({ n, file: waves[n].lane.file }))
+    const many = own.length > 1 && `the ${own.length} voices in this row`
     for (const [key, letter, word, says] of SWITCHES) {
-      const b = box.appendChild(Object.assign(document.createElement('button'), { title: `${word}: ${says}` }))
+      const b = box.appendChild(Object.assign(document.createElement('button'), { title: `${word}${many ? ` ${many}` : ''}: ${says}${many ? '. For one of them, click it and use the Sound menu' : ''}` }))
       ;[b.dataset.key, b.dataset.letter] = [key, letter]
-      b.setAttribute('aria-label', `${word} ${waves[i].lane.file}`)
-      b.addEventListener('click', () => {
-        const { file } = waves[i].lane
-        inTurn(() => select.is('sound', i, file) && select.lane(i, key))
-      })
+      b.setAttribute('aria-label', `${word} ${many || own[0].file}`)
+      b.addEventListener('click', () => inTurn(() => own.every(({ n, file }) => select.is('sound', n, file)) && select.lane(own.map(({ n }) => n), key)))
     }
     return box
   }
-  const markLane = (i: number, lane: Lane) => {
-    const on = { muted: !!lane.muted, locked: !!lane.locked, solo: select.solo().includes(i) }
-    for (const b of labels.querySelectorAll<HTMLElement>(`[data-sound="${i}"] button`)) b.setAttribute('aria-pressed', String(on[b.dataset.key as keyof typeof on]))
+  /** The switches of the row that sound i is the first of: pressed when all in it are, half when some. */
+  const markLane = (i: number) => {
+    const solo = select.solo()
+    const is = { muted: (n: number) => !!waves[n].lane.muted, locked: (n: number) => !!waves[n].lane.locked, solo: (n: number) => solo.includes(n) }
+    for (const b of labels.querySelectorAll<HTMLElement>(`[data-sound="${i}"] button`)) {
+      const on = sharing(i).map(is[b.dataset.key as keyof typeof is])
+      b.setAttribute('aria-pressed', on.every(Boolean) ? 'true' : on.some(Boolean) ? 'mixed' : 'false')
+    }
   }
   // The end of a Strip picked for the keys, with how long the Strip is and how much that changed.
   const markEnd = () => {
@@ -333,10 +343,14 @@ export function wireTimeline(fps: number, tr: ReturnType<typeof createTransport>
     layoutNotes()
     const onLane = refocus([...lanes.children])
     const onPoint = soundDrags.pointWithFocus()
+    rows = soundRows(waves.map(({ lane }) => ({ voice: isVoice(lane), pieces: isVoice(lane) ? audio.placed(lane).map((p) => ({ start: p.start, end: p.start + (p.to ?? 0) - (p.from ?? 0) })) : [] })))
+    lanes.style.setProperty('--rows', String(Math.max(1, ...rows.map((row) => row + 1))))
     lanes.replaceChildren(
       ...waves.map(({ lane, wave }, i) => {
         const row = document.createElement('div')
         row.dataset.lane = 'sound'
+        row.style.gridArea = `${Math.max(0, rows[i]) + 1} / 1`
+        row.classList.toggle('shares', sharing(i)[0] !== i)
         row.dataset.file = lane.file
         row.classList.toggle('muted', !!lane.muted)
         row.classList.toggle('locked', !!lane.locked)
@@ -444,6 +458,7 @@ export function wireTimeline(fps: number, tr: ReturnType<typeof createTransport>
     }
     row.append(says)
     says.style.left = `${Math.max(0, blocks[0].start * px + 4)}px`
+    says.style.maxWidth = `${((blocks[0].to ?? 0) - (blocks[0].from ?? 0)) * px - 8}px` // another voice may come right after
   }
   /** px into its row a block rests at. Not offsetLeft: that is a whole number, and half a pixel off would look like a drag to spring back from. */
   const restOf = (block: HTMLElement) => parseFloat(block.style.left) || 0
