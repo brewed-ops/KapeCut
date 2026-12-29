@@ -40,7 +40,7 @@ Four layers, from far to near. Everything belongs to one of them:
 | The speaker | feet on the floor, 0.93 of the height down | stays |
 | Near | the table with the cup, words before the speaker | 0.5 to the right |
 
-The foot of the number is always a little behind the hair. Words behind the speaker stand so that the head hides a third of them at most: if a word cannot be read any more, it goes higher or to the front. Words in front stand on the legs or the chest, never on the eyes.
+The foot of the number is always a little behind the hair, and no more than its foot: three quarters of it can be read in every shot. A figure with a hat or high hair moves the number up by as much. A line that has to stand above the number (posting places need the top free) goes in front, on the legs, instead of pushing the number down. Words behind the speaker stand so that the head hides a third of them at most: if a word cannot be read any more, it goes higher or to the front. Words in front stand on the legs or the chest, never on the eyes.
 
 ## Motion
 
@@ -60,7 +60,7 @@ The foot of the number is always a little behind the hair. Words behind the spea
 
 - A light on anything but the number. It glows because it is the lamp; words and frames never do.
 - A number that only stands there. If it changes, the light on the floor, the plants and the speaker changes with it.
-- Words on the eyes, and two serif words at once except in the one sentence of the film.
+- Words on the eyes or the mouth, and two serif words at once except in the one sentence of the film.
 - Photos that do not belong: twelve of the same thing from different sides are the joke.
 - A full flash more than three times a second.
 

@@ -694,7 +694,7 @@ const motion = (() => {
       const turned = from[i] === to[i] ? 0 : r
       const [a, b] = [Number(from[i]), Number(to[i])]
       for (let n = -1; n <= 2; n++) {
-        const ch = n === 0 ? from[i] : n === 1 ? to[i] : Number.isNaN(a + b) ? '' : String((n < 0 ? a + 9 : b + 1) % 10)
+        const ch = n === 0 ? from[i] : n === 1 ? to[i] : Number.isNaN(a + b) || from[i] === ' ' ? '' : String((n < 0 ? a + 9 : b + 1) % 10)
         const q = (n - turned) * 58 * RAD
         if (Math.abs(q) > 1.5) continue
         g.save()
@@ -817,6 +817,32 @@ const motion = (() => {
       g.fillStyle = '#ffffff'
       g.fillText(text, 10, 436)
     })
+  })
+  /** The largest hole in the letters of a word (in an O, an R): its middle in parts of the word's picture from its lower left, r in parts of its height. */
+  const hole = (text) => once('hole' + text, () => {
+    const art = word(text.trim())
+    const [w, h] = [Math.ceil(art.width / 3), Math.ceil(art.height / 3)]
+    const small = Object.assign(document.createElement('canvas'), { width: w, height: h }).getContext('2d')
+    small.drawImage(art, 0, 0, w, h)
+    const { data } = small.getImageData(0, 0, w, h)
+    const seen = new Uint8Array(w * h)
+    for (let i = 0; i < w * h; i++) if (data[i * 4 + 3] > 127) seen[i] = 1
+    let best = null
+    for (let i = 0; i < w * h; i++) {
+      if (seen[i]) continue
+      const todo = [i]
+      seen[i] = 1
+      let [x0, x1, y0, y1, n] = [w, 0, h, 0, 0]
+      while (todo.length) {
+        const c = todo.pop()
+        const [x, y] = [c % w, Math.floor(c / w)]
+        ;[x0, x1, y0, y1, n] = [Math.min(x0, x), Math.max(x1, x), Math.min(y0, y), Math.max(y1, y), n + 1]
+        for (const [a, b] of [[x - 1, y], [x + 1, y], [x, y - 1], [x, y + 1]]) if (a >= 0 && b >= 0 && a < w && b < h && !seen[b * w + a]) (seen[b * w + a] = 1), todo.push(b * w + a)
+      }
+      if (x0 === 0 || y0 === 0 || x1 === w - 1 || y1 === h - 1) continue // open to the outside
+      if (n > 40 && n > (best?.n ?? 0)) best = { n, x: (x0 + x1 + 1) / 2 / w, y: 1 - (y0 + y1 + 1) / 2 / h, r: Math.min(x1 - x0 + 1, y1 - y0 + 1) / 2 / h }
+    }
+    return best
   })
   const behind = (text, asp, y, h) => {
     const art = word(text.trim())
@@ -1035,7 +1061,12 @@ const motion = (() => {
       const edge = 0.009 * (q.h / RING.h)
       const live = q.dawn
       const grow = smooth((u - AT.quiet) / 4)
-      const land = live ? { ...LANDS.dawn, sunX: 0.735, sunR: 0.043, sunY: mix(0.2, 0.635, smooth((u - AT.quiet - 0.4) / 3.1)), glow: mix(0.3, 0.8, grow), stars: mix(0.9, 0, grow), top: blend('#0d1c40', '#2f6296', grow), mid: blend('#3d5588', '#e58f74', grow), low: blend('#e58a6c', '#ffd58c', grow), farLit: blend('#b98390', '#ffb890', grow), snowC: blend('#d9b4bc', '#ffe6cc', grow), midLit: blend('#565276', '#b8787a', grow), groundLit: blend('#3a3048', '#8a5a58', grow), haze: blend('#a5748a', '#ffb888', grow) } : i < 12 ? YEAR[n] : { ...YEAR[(n * 5 + 3) % 12], seed: 80 + i }
+      // the sun comes up inside the hole of a letter, when the new word is not a year with a zero in the usual place
+      const gap = live && mine.actor ? hole(p.year.text) : null
+      const stands = gap && behind(p.year.text, asp, 0.42, 0.4)
+      const sun = gap ? { sunX: ((stands.x + gap.x * stands.w) * 1.778) / asp, sunR: Math.min(0.043, gap.r * stands.h * 0.86) } : { sunX: 0.735, sunR: 0.043 }
+      const sunTop = gap ? stands.y + gap.y * stands.h : 0.635
+      const land = live ? { ...LANDS.dawn, ...sun, sunY: mix(0.2, sunTop, smooth((u - AT.quiet - 0.4) / 3.1)), glow: mix(0.3, 0.8, grow), stars: mix(0.9, 0, grow), top: blend('#0d1c40', '#2f6296', grow), mid: blend('#3d5588', '#e58f74', grow), low: blend('#e58a6c', '#ffd58c', grow), farLit: blend('#b98390', '#ffb890', grow), snowC: blend('#d9b4bc', '#ffe6cc', grow), midLit: blend('#565276', '#b8787a', grow), groundLit: blend('#3a3048', '#8a5a58', grow), haze: blend('#a5748a', '#ffb888', grow) } : i < 12 ? YEAR[n] : { ...YEAR[(n * 5 + 3) % 12], seed: 80 + i }
       const rise = live ? smoother((u - AT.rise) / 1.5) : 1
       const text = live ? p.year.text : (months[i < 12 ? n : (n * 5 + 3) % 12] ?? '')
       const h = live ? 0.4 : 0.36

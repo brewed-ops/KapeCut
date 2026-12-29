@@ -27,7 +27,7 @@ Year Sans (Schibsted Grotesk), 800 on the drums, 850 behind the mountains, 650 f
 
 - A word in a picture stands **behind** its mountains and trees and in front of its sky: 0.36 of the picture's height, its foot at 0.42, at 0.55 when round trees stand before it. 3 or 4 capital letters.
 - The new number does the same at 0.4, and is the only word that moves by itself.
-- The line: 0.068, one, at most 4 words, in the ground of the last picture.
+- The line: 0.068, one, at most 4 words, in the ground of the last picture. It is the only place that says what the film is about, so it holds for 3 seconds at least, also when the user gave a name for it; one of the twelve words says it too.
 - No captions. If the story needs one, the pictures are wrong.
 
 ## Layout

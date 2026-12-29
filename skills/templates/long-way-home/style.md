@@ -27,7 +27,7 @@ Yellow is the line's colour. Nothing else in a picture is yellow, only what belo
 - Beside the speaker: 3 to 5 lines, each its own size. Small words 0.07 to 0.09 white, the ones that count 0.14 to 0.21 yellow, the last one largest.
 - A verdict on the map: "Too" 0.13 white, its reason 0.275 yellow below it.
 - Alone: 0.3 white over 0.43 yellow. At the end 0.15 over 0.38.
-- Sentence case and a full stop at the end of what is said. Two sizes next to each other differ by at least 1.4 times.
+- Sentence case and a full stop at the end of what is said. Two sizes next to each other differ by at least 1.4 times. The tail of a g, p or y does not touch the line below: a small word between two larger ones needs its own height free, or stands beside one of them.
 
 ## Layout
 
