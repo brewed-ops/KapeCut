@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { boxOf } from './box'
 import { answerSave, launch } from './launch'
-import { native, pick as pickItem } from './menu'
+import { item, native, open, pick as pickItem } from './menu'
 import { pngPixel } from './scene-pixel'
 
 // A Part changed on the Stage and in the Motion panel (#103). The card holds the words; the dot is apart from both and gives no
@@ -452,6 +452,7 @@ test('a Part that cannot be edited says so and offers the prompt; a Replay build
 
     await seek(page, 3.5)
     await click(page, 300, 200)
+    await expect(page.locator('#part-note')).toBeVisible()
     await expect(page.locator('#part-note')).toContainText('"old" cannot be moved by hand yet')
     await expect(page.locator('#part-note-prompt')).toBeVisible()
     await expect(page.locator('#motion-locked')).toBeVisible()
@@ -488,3 +489,51 @@ for (const [w, h] of [[1600, 900], [1080, 1920]] as const)
         }
       }
     }, { w, h }))
+
+for (const way of ['the menu', 'the key, in a drag'] as const)
+  test(`an Export asked for by ${way} while a value is not kept yet has what is saved, and the Stage shows that`, async () => {
+    const out = join(mkdtempSync(join(tmpdir(), 'kapecut-stage-out-')), 'out.mp4')
+    await withFilm(async (page, dir, app) => {
+      await click(page, 150, 250)
+      await expect(control(page, 'Left')).toHaveValue('100')
+      if (way === 'the menu') {
+        await control(page, 'Left').fill('300') // typed, not left
+        await expect.poll(() => pixel(page, 950, 650)).toEqual(RED)
+        await app.evaluate(({ Menu }) => Menu.getApplicationMenu()!.items.find((i) => i.label === 'File')!.submenu!.items.find((i) => i.label === 'Export...')!.click())
+      } else {
+        await drag(page, [150, 250], [350, 250])
+        await expect.poll(() => pixel(page, 950, 650)).toEqual(RED)
+        await page.keyboard.press('ControlOrMeta+e')
+        await page.mouse.up()
+      }
+      await expect(page.locator('#export-status')).toHaveText(/^Exported /, { timeout: 60_000 })
+      const x = edits(dir)?.card?.x ?? 100
+      if (way === 'the menu') expect(x).toBe(300) // typed words are kept, as when the field is left
+      await expect(control(page, 'Left')).toHaveValue(String(x))
+      const has = x > 200 ? RED : GROUND
+      await expect.poll(() => pixel(page, 950, 650)).toEqual(has)
+      const film = [...execFileSync('ffmpeg', ['-v', 'error', '-i', out, '-frames:v', '1', '-vf', 'scale=1600:900,crop=2:2:950:650', '-pix_fmt', 'rgb24', '-f', 'rawvideo', '-'], { timeout: 30_000 }).subarray(0, 3)]
+      expect(film.map((v, i) => Math.abs(v - has[i]) < 30)).toEqual([true, true, true])
+    }, { onLaunch: answerSave(out) })
+    rmSync(out, { force: true })
+  })
+
+test('Edit the Part, in the Edit menu, opens the Motion panel at the first field of the picked Part', () =>
+  withFilm(async (page, dir) => {
+    await open(page, 'Edit')
+    await expect(item(page, 'Edit the Part')).toHaveAttribute('aria-disabled', 'true')
+    await page.keyboard.press('Escape')
+    await clip(page, 'dot').click()
+    await page.setViewportSize({ width: 1000, height: 600 }) // the side panels share one column as tabs
+    await page.getByRole('tab', { name: 'Notes' }).click()
+    await expect(page.locator('#motion')).toBeHidden()
+    await pickItem(page, 'Edit', 'Edit the Part')
+    await expect(control(page, 'Left')).toBeFocused()
+    await page.keyboard.press('ControlOrMeta+a')
+    await page.keyboard.type('900')
+    await page.keyboard.press('Enter')
+    await expect.poll(() => edits(dir)).toEqual({ dot: { x: 900 } })
+    await clip(page, 'Hello').click()
+    await pickItem(page, 'Edit', 'Edit the Part')
+    await expect(control(page, 'Words')).toBeFocused()
+  }))

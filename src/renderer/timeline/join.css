@@ -3,7 +3,7 @@
 .joins { position: absolute; left: 0; right: 0; z-index: 1; pointer-events: none; }
 .joins > .join { position: absolute; top: 0; bottom: 0; }
 .joins > .join:not(.add)::before { content: ''; position: absolute; inset: 0; border: 1px solid var(--on-crew); border-radius: 3px; background: linear-gradient(to top right, color-mix(in srgb, var(--on-crew) 55%, transparent) 50%, transparent 50.5%); opacity: 0.6; }
-.joins .bar { position: absolute; left: 0; right: 0; bottom: 0; height: 11px; padding: 0 6px; overflow: hidden; border: 0; border-radius: 3px; background: var(--on-crew); color: var(--crew-scenes); font: 600 9px/var(--lead-label) var(--sans); text-align: center; white-space: nowrap; cursor: pointer; pointer-events: auto; container-type: inline-size; }
+.joins .bar { position: absolute; left: 0; right: 0; bottom: 0; height: var(--control-h-join); padding: 0 6px; overflow: hidden; border: 0; border-radius: 3px; background: var(--on-crew); color: var(--crew-scenes); font: 600 9px/var(--lead-label) var(--sans); text-align: center; white-space: nowrap; cursor: pointer; pointer-events: auto; container-type: inline-size; }
 /* What a Strip says at its right stays clear of the band over its end. */
 .strips > [style*='--join'] { padding-right: calc(var(--join) + 2px); }
 .joins .bar span { display: block; overflow: hidden; text-overflow: ellipsis; }
@@ -11,14 +11,14 @@
 @container (width < 56px) {
   .joins .bar span { display: none; }
 }
-.joins i { position: absolute; bottom: 0; width: min(6px, 34%); height: 11px; cursor: ew-resize; pointer-events: auto; }
+.joins i { position: absolute; bottom: 0; width: min(6px, 34%); height: var(--control-h-join); cursor: ew-resize; pointer-events: auto; }
 .joins i.start { left: 0; }
 .joins i.end { right: 0; }
 .joins i::after { content: ''; position: absolute; inset: 2px 2px; border-radius: 1px; background: var(--crew-scenes); }
 .joins > .picked::before, .joins > .dragged::before { border: 2px solid var(--accent) !important; opacity: 1 !important; }
 .joins .bar:focus-visible { outline: 1.5px solid var(--text); outline-offset: 1px; }
 /* A cut without one: a small handle, there while the pointer is over the Scenes. */
-.joins > .add > .bar { left: -6px; right: auto; width: 12px; height: 9px; padding: 0; border: 1px solid var(--crew-scenes); opacity: 0; cursor: ew-resize; }
+.joins > .add > .bar { left: -6px; right: auto; width: 12px; height: var(--control-h-join-add); padding: 0; border: 1px solid var(--crew-scenes); opacity: 0; cursor: ew-resize; }
 .tl-track:has(> :is(#strips, #joins):hover) .add > .bar, .joins > .add:is(.dragged, :hover) > .bar { opacity: 1; }
 .joins > .add.dragged::before { content: ''; position: absolute; inset: 0; border-radius: 3px; background: color-mix(in srgb, var(--on-crew) 45%, transparent); }
 .joins > .add.dragged > .bar { opacity: 0; }

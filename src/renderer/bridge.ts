@@ -10,7 +10,7 @@ import type { Activity } from './crew/activity'
 import type { Range } from './notes/notes'
 import type { Reference } from './style/reference'
 import type { ListedTemplate, Style } from './style/template'
-import type { Ripple } from './timeline/strip-edits'
+import type { TimeShift } from './timeline/strip-edits'
 import type { EditChanges } from './viewer/edits'
 import type { Audio, Project, SceneEntry } from './viewer/project'
 
@@ -54,7 +54,7 @@ export type Bridge = {
     /** Takes Scene `index` (named `file`) out of project.json and moves its page to the OS trash. Throws on the last Scene,
      *  when the list on disk no longer has `file` there, or during an Export. Resolves to the list it took the Scene from.
      *  cut: the film time that goes with it, which sounds and markers follow when the Project says so. */
-    deleteScene(index: number, file: string, cut: Ripple): Promise<SceneEntry[]>
+    deleteScene(index: number, file: string, cut: TimeShift): Promise<SceneEntry[]>
     /** Moves a Scene's page that is not in the film to the OS trash. Throws when it is in it, or during an Export. */
     trashPage(file: string): Promise<void>
     /** Moves Scene `from` to the place of Scene `to` in project.json. Throws when either is no longer there, or during an Export. */

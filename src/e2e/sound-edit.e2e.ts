@@ -70,6 +70,7 @@ test('trim by either end: it catches, the wave stands still, and each drag is on
     // The start, to 3 px before the playhead at 2 s: it catches there.
     await seek(page, 2)
     await pull(page, '.trim.start', px - 3)
+    await expect(page.locator('#snap-at')).toBeVisible()
     await expect(page.locator('#snap-at')).toHaveText('Playhead')
     expect(Math.abs((await waveX(page)) - still)).toBeLessThan(1)
     await page.mouse.up()
@@ -151,6 +152,7 @@ test('a slip moves the wave under a block that stays, and its hit catches on a c
     expect(sounds(dir)[0].start).toBe(4)
     await expect.poll(async () => (await waveX(page)) - wave).toBeGreaterThan(px / 3)
     await pull(page, '.slip', -px / 2 + 4)
+    await expect(page.locator('#snap-at')).toBeVisible()
     await expect(page.locator('#snap-at')).toHaveText('Cut')
     await page.mouse.up()
     await expect.poll(() => sounds(dir)[0].from).toBeCloseTo(1, 1)
@@ -249,6 +251,7 @@ test('a drag of a sound says the time and the change; Escape in the middle of a 
     await page.mouse.move(b.x + 100, b.y + b.height / 2)
     await page.mouse.down()
     await page.mouse.move(b.x + 100 + 2 * px, b.y + b.height / 2, { steps: 6 })
+    await expect(says).toBeVisible()
     await expect(says).toHaveText('3.00s  +2.00s')
     await page.keyboard.press('Escape')
     await expect(says).toBeHidden()
@@ -258,10 +261,35 @@ test('a drag of a sound says the time and the change; Escape in the middle of a 
     expect(sounds(dir)).toEqual([PLAIN])
     for (const [grip, by, text] of [['.trim.end', -1, '3.00s  -1.00s'], ['.trim.start', 1, '3.00s  -1.00s'], ['.fade-grip.start', 0.5, 'Fade 0.50s']] as const) {
       await pull(page, grip, by * px)
+      await expect(says).toBeVisible()
       await expect(says).toHaveText(text)
       await page.keyboard.press('Escape')
       await page.mouse.up()
       await expect(says).toBeHidden()
     }
     expect(sounds(dir)).toEqual([PLAIN])
+  }))
+
+test('while a Note is put in, [ and ] are the ends of its span: what is picked is not slipped', () =>
+  withFilm([{ ...PLAIN, from: 1, to: 2 }], async (page, dir) => {
+    const was = readFileSync(join(dir, 'project.json'), 'utf8')
+    const slips = async () => {
+      await page.keyboard.press('n')
+      await expect(page.locator('#note')).toHaveAttribute('aria-pressed', 'true')
+      for (const key of ['[', ']']) await page.keyboard.press(key)
+      await expect(page.locator('#note-pop')).toBeVisible()
+      await page.keyboard.press('Escape')
+      await page.keyboard.press('Escape')
+      await expect(page.locator('#note')).toHaveAttribute('aria-pressed', 'false')
+    }
+    await lane(page).click({ position: { x: 40, y: 8 } })
+    await slips()
+    const b = await boxOf(page.locator('#strips > div').first())
+    await page.mouse.click(b.x + b.width / 2, b.y + b.height / 2)
+    await slips()
+    await page.waitForTimeout(300)
+    expect(readFileSync(join(dir, 'project.json'), 'utf8')).toBe(was)
+    await lane(page).click({ position: { x: 40, y: 8 } })
+    await page.keyboard.press(']') // and is again once it is over
+    await become(page, dir, [{ from: 1 - 1 / 30, to: 2 - 1 / 30 }])
   }))

@@ -105,7 +105,7 @@ const folderName = (dir: string) => dir.split(/[\\/]/).filter(Boolean).pop() ?? 
 const SET_UP = 'set-up'
 // What the Connect prompt asks the Agent to do; follows project.json breaking and being fixed under an open Project.
 let projectState: Parameters<typeof connectPrompt>[0]['state'] = 'error'
-const PROJECT_TMP = /^project\.json\..*\.tmp$/ // temp files of a project.json write, before its rename
+const PROJECT_TMP = /^(project|edits)\.json\..*\.tmp$/ // temp files of a write of either, before its rename
 // Writing or fixing project.json opens the Project. shortcut: a fresh page, as no Scene is open yet to keep.
 const reopenOn = (file: string) => file === 'project.json' && (location.reload(), true)
 
@@ -211,9 +211,9 @@ async function openProject(dir: string, opened: Project & { name: string }, path
     stageEdit.draw()
     lookPast()
   }
-  /** Shows values that are not saved yet, over the saved ones, on the Frame on screen; null takes them off. False during an Export. */
+  /** Shows values that are not saved yet, over the saved ones, on the Frame on screen; null takes them off. False during an Export, which has what is saved. */
   const preview = (next: Edits | null) => {
-    if (exporting || exportQueued) return false
+    if (next && (exporting || exportQueued)) return false
     handEdits.preview(next)
     showEdits()
     if (!next && [...slots.values()].some((s) => s.given !== undefined && s.given !== givenNow(s))) void queueSave('edits.json') // a picture was taken mid-drag
@@ -614,6 +614,13 @@ async function openProject(dir: string, opened: Project & { name: string }, path
     busy: () => notes.busy(),
     chose: () => panels.show('motion'),
   })
+  provide({
+    'part-edit': {
+      run: () => (panels.show('motion'), around.edit()),
+      enabled: () => select.now().part.length === 1,
+      refused: () => files.say('Click one Part on the Timeline or the Stage first, then try again'),
+    },
+  })
   // Whether the words of the picked Part still fit is looked up on its own page, a moment after they last changed.
   let looked = ''
   let lookSoon: ReturnType<typeof setTimeout> | undefined
@@ -766,7 +773,7 @@ async function openProject(dir: string, opened: Project & { name: string }, path
     place: (file) => inTurn(() => place(file)),
     spare: { find: findSpare, show: (list) => scenes.spare(list.map((file) => ({ file, thumb: lastSeen.get(file) }))) },
   })
-  const place = (file: string) => saveEdit('Add sound', { audio: [...project.audio, { file, start: frameAt(tr.time, project.fps) / project.fps, volume: 1 }] })
+  const place = (file: string) => select.addSound(file, frameAt(tr.time, project.fps) / project.fps)
   // The first Frame of the Scene before (-1) or after (1) the one on screen; undefined past either end.
   const sceneStart = (by: number) => {
     const rows = layout.rows()
@@ -940,7 +947,7 @@ async function openProject(dir: string, opened: Project & { name: string }, path
     // Notes never change a Scene. Main sends notes.json only when someone else (Claude) wrote it.
     if (file === 'notes.json') return void notes.reload().then((done) => live.saved(file, done))
     if (/^notes(\.json\.|\/note-\d+\.png)/.test(file)) return // the Notes' pictures, and temp files of a notes.json write
-    if (PROJECT_TMP.test(file)) return // temp files of the app's own project.json write
+    if (PROJECT_TMP.test(file)) return // the Agent's too: what it renames them to is what counts
     void files.refresh(file) // a file added, changed or deleted
     // A deleted Scene's page leaving: its own project.json reload drops it, so reloading it now would flash its error.
     // An Export's MP4 (own too) still reloads, as a Scene may draw it.
@@ -984,6 +991,8 @@ async function openProject(dir: string, opened: Project & { name: string }, path
   $('export-what-cancel').onclick = () => what.close()
   $('export-film').onclick = () => (what.close(), startExport())
   const startExport = (range?: Frames) => {
+    ;(document.activeElement as HTMLElement | null)?.blur() // a field of the Motion panel keeps what was typed in it
+    preview(null) // and a drag going on is not in the film
     exportButton.disabled = true
     exportQueued = true
     tr.pause()

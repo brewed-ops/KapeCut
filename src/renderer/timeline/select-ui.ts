@@ -2,6 +2,7 @@ import { kapecut, type Editable } from '../bridge'
 import { $, toast } from '../dom'
 import { menusChanged, provide, type Command } from '../menus/commands'
 import { inTurn } from '../menus/turn'
+import type { EditChanges } from '../viewer/edits'
 import { projectUrl, type Audio, type SceneEntry } from '../viewer/project'
 import { frameAt, frameCount } from '../viewer/project-time'
 import { playSound } from '../viewer/sounds'
@@ -10,7 +11,7 @@ import { copied, edited, keepsLocked, moved, nearestCut, placed, removed, type C
 import type { PartEdits } from './part-edits'
 import { all, count, follow, has, joined, KINDS, NONE, only, toggled, upTo, type Kind, type Lists, type Selection, type Thing } from './selection'
 import { faded, louder, pointAdded, pointAt, pointMoved, pointRemoved, slipped, split as splitSound, trimmed as trimmedSound, trimRange, type End } from './sound-edits'
-import { split, trimmed, unjoined, type Edge, type Ripple } from './strip-edits'
+import { split, trimmed, unjoined, type Edge, type TimeShift } from './strip-edits'
 
 const MAC = document.documentElement.dataset.platform === 'darwin'
 type Keys = { shiftKey: boolean; ctrlKey: boolean; metaKey: boolean }
@@ -446,8 +447,8 @@ export function wireSelect(o: {
     remove: { run: () => (isAlone() ? byItself!.remove() : remove('Remove')), enabled: () => any() || isAlone(), takesKey: (e) => !e.shiftKey && (e.target === document.body || $('timeline').contains(e.target as Node) || e.target === $('part-stage')) },
     'select-all': { run: () => set(all(lists())) },
     'select-none': { run: () => set(NONE), enabled: () => any() || isAlone(), takesKey: () => (any() || isAlone()) && !o.busy() && !$('main').dataset.replay && !document.querySelector(':popover-open') },
-    'slip-back': onSounds(slipSounds(-1), noMore),
-    'slip-on': onSounds(slipSounds(1), noMore),
+    'slip-back': { ...onSounds(slipSounds(-1), noMore), takesKey: () => !o.busy() }, // [ and ] are a Note's while one is put in
+    'slip-on': { ...onSounds(slipSounds(1), noMore), takesKey: () => !o.busy() },
     'fade-in': onSounds(fadeSounds('start'), offSound),
     'fade-out': onSounds(fadeSounds('end'), offSound),
     louder: onSounds(turn(LEVEL), 'This sound is at its loudest'),
@@ -498,8 +499,22 @@ export function wireSelect(o: {
     /** A drag around things: these, and what `kept` had. */
     around: (things: Thing[], kept: Selection) => set(joined(kept, things)),
     set,
-    clear: () => count(now()) && set(NONE),
+    clear: () => (count(now()) || isAlone()) && set(NONE),
+    busy: o.busy,
+    addSound: (file: string, start: number) => make('Add sound', { audio: [...o.film().audio, { file, start, volume: 1 }] }, now(), { keepEnd: true }),
+    /** Sound i goes, whatever is picked; that stays picked. */
+    removeSound(i: number) {
+      const rest = (places: readonly number[]) => places.filter((n) => n !== i).map((n) => (n > i ? n - 1 : n))
+      const s = now()
+      return make('Remove sound', { audio: o.film().audio.filter((_, n) => n !== i) }, { ...s, sound: rest(s.sound), anchor: undefined }, { keepEnd: true, solo: rest(solo.sound) })
+    },
     moveSounds,
+    /** Moves sounds and Parts together, as one step: the sound at `lead` to `to`, the Parts by `changes`, which are of `parts` of them. */
+    moveBoth(sounds: readonly number[], lead: number, to: number, parts: number, changes: EditChanges) {
+      const [name, press] = [named('Move', 0, unlocked({ ...NONE, sound: sounds }).sound.length, parts), crypto.randomUUID()]
+      o.parts.save(name, changes, press)
+      return moveSounds(sounds, lead, to, press, name)
+    },
     /** The sounds listened to alone, by their place. */
     solo: () => (now(), solo.sound),
     /** One Lane's own switch, whatever is picked. */
@@ -525,8 +540,8 @@ export function wireSelect(o: {
     time: o.time,
     /** The Strip the playhead is on; -1 when the film has no Frames. */
     under,
-    /** An edit whose `ripples`, the last in the film first, sounds and markers follow when they do. `then` is picked after it. False: refused, and why is said. */
-    change: (name: string, change: Partial<Film>, ripples: Ripple[], then: Selection, seek?: number, more: { hold?: string; keepEnd?: boolean } = {}) => make(name, edited(o.film(), ripples, () => change), then, { ...more, seek }),
+    /** An edit whose `shifts`, the last in the film first, sounds and markers follow when they do. `then` is picked after it. False: refused, and why is said. */
+    change: (name: string, change: Partial<Film>, shifts: TimeShift[], then: Selection, seek?: number, more: { hold?: string; keepEnd?: boolean } = {}) => make(name, edited(o.film(), shifts, () => change), then, { ...more, seek }),
     /** Sound i as it is now, if it is still that file. */
     sound: (i: number, file: string) => (o.film().audio[i]?.file === file ? o.film().audio[i] : undefined),
     /** Sound `i`, which a drag began on as `was`, becomes `next`. False: refused, and why is said. */

@@ -1,12 +1,14 @@
 import { $ } from '../dom'
 import { provide, type Command } from '../menus/commands'
+import { whoSince } from '../menus/turn'
 import { frameAt } from '../viewer/project-time'
-import { fileOf, playStrip, stripOf, type Strip } from '../viewer/strips'
+import { endMoments } from '../viewer/scene-layout'
+import { fileOf, stripOf, type Strip } from '../viewer/strips'
 import { adjust, type How } from './adjust'
 import type { EdgeDrag } from './edge-drag'
 import type { Select } from './select-ui'
 import { placeIn } from './selection'
-import type { SnapPoint } from './snap'
+import { inScenes, type SnapPoint } from './snap'
 import type { Edge } from './strip-edits'
 import type { TrimFilm } from './trim'
 
@@ -25,11 +27,7 @@ export function wireAdjust(o: { fps: number; strips: HTMLElement; drag: EdgeDrag
   const { fps, strips, drag, select, film } = o
   const find = (how: How, i: number, edge?: Edge) => adjust(how, film.scenes(), select.rows(), i, fps, edge)
   const block = (i: number) => strips.children[i] as HTMLElement | undefined
-  /** The Scene times of the first and the last Frame a Strip shows. */
-  const ends = (strip: Strip, total: number) => {
-    const { from, speed, frames } = playStrip(strip, total, fps)
-    return [from, from + ((frames - 1) / fps) * speed] as const
-  }
+  const ends = (strip: Strip, total: number) => endMoments(strip, total, fps)
 
   // The first and the last Frame of a slip. One pair is drawn at a time, then the newest asked for.
   const pop = $('slip-ends')
@@ -99,8 +97,8 @@ export function wireAdjust(o: { fps: number; strips: HTMLElement; drag: EdgeDrag
   provide({
     'roll-back': { ...step('roll', -1), ...roll },
     'roll-on': { ...step('roll', 1), ...roll },
-    'slip-scene-back': { ...step('slip', -1), enabled: one },
-    'slip-scene-on': { ...step('slip', 1), enabled: one },
+    'slip-scene-back': { ...step('slip', -1), enabled: one, takesKey: () => !select.busy() }, // [ and ] are a Note's while one is put in
+    'slip-scene-on': { ...step('slip', 1), enabled: one, takesKey: () => !select.busy() },
     'slide-back': { ...step('slide', -1), ...slide },
     'slide-on': { ...step('slide', 1), ...slide },
   })
@@ -124,7 +122,8 @@ export function wireAdjust(o: { fps: number; strips: HTMLElement; drag: EdgeDrag
       const time = how === 'roll' && edge === 'end' ? end : start
       const by = (t: number) => frameAt(t - time + 0.5 / fps, fps) // the nearest
       // Its neighbours' moments stay where they are in the film; the cuts it moves do not, nor what is inside a Scene that slides.
-      const goes = (p: SnapPoint) => /^(cut|beat|part)/.test(p.of) && p.time > time - 1e-6 && p.time < (how === 'slide' ? end : time) + 1e-6
+      const goes = (p: SnapPoint) => inScenes(p) && p.time > time - 1e-6 && p.time < (how === 'slide' ? end : time) + 1e-6
+      const who = whoSince()
       let last: number | undefined // Frames along, as it is drawn
       const draw = (frames: number, over: number) => {
         const px = o.scale()
@@ -180,11 +179,11 @@ export function wireAdjust(o: { fps: number; strips: HTMLElement; drag: EdgeDrag
           const now = film.scenes()
           const place = now === before ? i : placeIn(before, now, i)
           const again = place === undefined ? '' : find(how, place, edge)
-          // The Agent may have saved meanwhile: only the very Strips the drag was about, still side by side, are changed.
-          const same = typeof again === 'object' && again.places.length === places.length && again.places.every((p, n) => JSON.stringify(now[p]) === JSON.stringify(before[places[n]]))
+          // The Agent may have saved meanwhile: only the very Strips the drag was about, still side by side, are changed. What an undo the user asked for made of them is.
+          const same = typeof again === 'object' && again.places.length === places.length && (who() === 'Undo' || again.places.every((p, n) => JSON.stringify(now[p]) === JSON.stringify(before[places[n]])))
           const next = same && again.to(by(t))
           if (next && next.by === by(t)) return select.change(NAMES[how], { scenes: next.scenes }, [], select.now())
-          select.say(`Your Agent changed ${fileOf(before[i])} or a Scene beside it while you dragged, so your drag was not saved. Look at it, then try again`)
+          select.say(`${who()} changed ${fileOf(before[i])} or a Scene beside it while you dragged, so your drag was not saved. Look at it, then try again`)
           return false
         },
         click,

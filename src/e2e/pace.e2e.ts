@@ -53,12 +53,14 @@ test('F held, the ends say that a drag changes the speed; the drag shows it with
     await page.mouse.move(b.x + b.width - 3, b.y + 9)
     await expect(page.locator('#edge-at')).toBeHidden()
     await page.keyboard.down('f')
+    await expect(page.locator('#edge-at')).toBeVisible()
     await expect(page.locator('#edge-at')).toHaveText('Drag to change speed, 1x now')
     await page.keyboard.up('f')
     await expect(page.locator('#edge-at')).toBeHidden()
 
     await seek(page, 3)
     await hold(page, 1, 'end', -1, 'f')
+    await expect(page.locator('#edge-at')).toBeVisible()
     await expect(page.locator('#edge-at')).toHaveText('2x  1.00s  -1.00s')
     expect(read(dir)).toEqual(START)
     await page.mouse.up()
@@ -75,11 +77,13 @@ test('F held, the ends say that a drag changes the speed; the drag shows it with
 
     // As fast as it goes, and as slow, from the other end.
     await hold(page, 1, 'end', -2, 'f')
+    await expect(page.locator('#edge-at')).toBeVisible()
     await expect(page.locator('#edge-at')).toHaveText('4x  0.50s  -0.50s')
     await expect(strip(page, 1)).toHaveClass(/stop/)
     await page.keyboard.press('Escape')
     await page.mouse.up()
     await hold(page, 1, 'start', -9, 'f')
+    await expect(page.locator('#edge-at')).toBeVisible()
     await expect(page.locator('#edge-at')).toHaveText('0.25x  8.00s  +7.00s')
     await page.mouse.up()
     await expect.poll(() => read(dir).scenes[1]).toEqual({ file: 'b.html', speed: 0.25 })
@@ -91,6 +95,7 @@ test('F held, the ends say that a drag changes the speed; the drag shows it with
     await total(page, 6)
     // Without the key it is a trim, as ever.
     await hold(page, 1, 'end', -1)
+    await expect(page.locator('#edge-at')).toBeVisible()
     await expect(page.locator('#edge-at')).toHaveText('1.00s  -1.00s')
     await page.keyboard.press('Escape')
     await page.mouse.up()
@@ -163,9 +168,11 @@ test('a hold goes in at the playhead, is picked, and gets longer by its end; one
     const box = await boxOf(strip(page, 2))
     await page.mouse.move(box.x + box.width - 3, box.y + 9)
     await page.keyboard.down('f')
+    await expect(page.locator('#edge-at')).toBeVisible()
     await expect(page.locator('#edge-at')).toHaveText('A hold has no speed: drag for its length')
     await page.keyboard.up('f')
     await hold(page, 2, 'end', 0.5, 'f')
+    await expect(page.locator('#edge-at')).toBeVisible()
     await expect(page.locator('#edge-at')).toHaveText('1.50s  +0.50s')
     await page.mouse.up()
     await expect.poll(() => read(dir).scenes[2]).toEqual({ file: 'b.html', hold: 0.5, length: 1.5 })
@@ -280,3 +287,14 @@ test('at 0.25x and 4x the Stage plays every moment between two Frames, evenly, a
       played.forEach((t, i) => expect(Math.abs(t - played[0] - ((took[i + 1] - took[1]) / 1000) * speed)).toBeLessThan(0.05 * speed))
     }
   }, { scenes: [{ file: 'a.html', speed: 0.25 }, { file: 'b.html', speed: 4 }, 'c.html'] }))
+
+test('a typed speed is kept for its Scene when the next press picks a sound', () =>
+  withFilm(async (page, dir) => {
+    await strip(page, 1).click({ position: { x: 40, y: 8 } })
+    await page.keyboard.press('Shift+F')
+    await page.locator('#speed-pop').getByRole('spinbutton', { name: 'Speed' }).fill('2')
+    await page.locator('#lanes .lane').first().click()
+    await expect(page.locator('#speed-pop')).toBeHidden()
+    await expect.poll(() => read(dir).scenes).toEqual(['a.html', { file: 'b.html', speed: 2 }, 'c.html'])
+    await expect(page.locator('#tl-selected')).toHaveText('1 sound selected')
+  }))

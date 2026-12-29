@@ -6,9 +6,11 @@ export const KEPT_STEPS = 200
 /** What Undo and Redo would take now. cannot: that one cannot be undone, and why. */
 export type UndoNames = { undo?: { name: string; cannot?: string }; redo?: { name: string } }
 type Way = 'undo' | 'redo'
-/** changes: from before the edit to after it. hold: the key press it came from, while that is held. */
-type Edit = { name: string; changes: Changes; hold?: string; cannot?: undefined }
-type Fixed = { name: string; cannot: string }
+/** changes: from before the edit to after it. hold: the key press it came from, while that is held. under: what came after it that
+ *  changed the film and could not be undone. */
+type Edit = { name: string; changes: Changes; hold?: string; cannot?: undefined; under?: string }
+/** changed: it changed the film's files too, so an edit under it may find its own values gone. */
+type Fixed = { name: string; cannot: string; changed?: boolean }
 
 /**
  * The edits of the open Project, newest last, as one list of steps (#91). It holds what each edit changed and never
@@ -50,9 +52,9 @@ export function createUndoList(changed: (names: UndoNames) => void = () => {}) {
       changed(names())
     },
     /** Something was done that undo cannot take back. Undo says so once, then goes on to the edit before it. */
-    addFixed(name: string, cannot: string) {
+    addFixed(name: string, cannot: string, changesFilm = false) {
       steps.redo = []
-      push({ name, cannot })
+      push({ name, cannot, changed: changesFilm })
       changed(names())
     },
     /**
@@ -70,11 +72,12 @@ export function createUndoList(changed: (names: UndoNames) => void = () => {}) {
           if (way === 'undo') steps.redo.push({ name: step.name, changes: changesBetween(after, before)! })
           else push({ name: step.name, changes: changesBetween(before, after)! })
         }
+        if (step.cannot !== undefined && step.changed) for (const s of steps.undo) if (s.cannot === undefined) s.under = step.name
         changed(names())
       }
       if (step.cannot !== undefined) return { name: step.name, cannot: step.cannot, done }
       const changes = way === 'undo' ? reversed(step.changes) : step.changes
-      return { name: step.name, cannot: undefined, files: Object.keys('keys' in changes ? changes.keys : {}), apply: (files: unknown) => applyChanges(files, changes), done }
+      return { name: step.name, cannot: undefined, under: step.under, files: Object.keys('keys' in changes ? changes.keys : {}), apply: (files: unknown) => applyChanges(files, changes), done }
     },
   }
 }

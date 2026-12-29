@@ -11,6 +11,12 @@ export const BROKEN_LENGTH = 1
 export type SceneState = Strip & { total?: number; error?: string }
 type Moment = Pick<Note, 'scene' | 'scenes' | 'sceneTime'> & Partial<Pick<Note, 'time'>>
 
+/** The Scene times of the first and the last Frame a Strip shows, in the film or not in it yet. */
+export function endMoments(strip: Strip, total: number, fps: number) {
+  const play = playStrip(strip, total, fps)
+  return [play.from, momentAt(play, Math.max(0, play.frames - 1) / fps, fps)] as const
+}
+
 /**
  * Where each Strip sits in Project time and which moment of its Scene each Frame shows, given the lengths the Scenes
  * report (project.json order). The one place that knows (ADR 0013): the Stage, the Export, Notes, Parts, beats and

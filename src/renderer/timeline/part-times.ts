@@ -1,4 +1,4 @@
-import type { EditChanges, PartEdit } from '../viewer/edits'
+import type { EditChanges, MovingName, PartEdit } from '../viewer/edits'
 import { frameAt, frameCount, onFrame } from '../viewer/project-time'
 import type { SceneLayout } from '../viewer/scene-layout'
 import { shiftedPoints } from './point-edits'
@@ -64,6 +64,16 @@ export function partMove(parts: readonly HeldPart[], end: PartEnd | undefined, f
   }
 }
 export type PartMove = ReturnType<typeof partMove>
+
+/**
+ * What puts a Part's times back to its Scene's, and leaves the rest as it is. Its points go back with a start that was trimmed,
+ * so they stay on their moment (#106); of a Part that was moved whole they go along with it.
+ */
+export function timesBack(now: PartEdit, own: PartEdit): EditChanges[string][string] {
+  if (now.from === own.from || now.to !== own.to) return { from: null, to: null }
+  const points = Object.entries(shiftedPoints(now, own.from! - now.from!)) as [MovingName, PartEdit[MovingName]][]
+  return { from: null, to: null, ...Object.fromEntries(points.map(([n, v]) => [n, JSON.stringify(v) === JSON.stringify(own[n]) ? null : v])) }
+}
 
 /** What to save when Parts go `frames` Frames on together. */
 export const nudged = (parts: readonly HeldPart[], frames: number, fps: number) => {

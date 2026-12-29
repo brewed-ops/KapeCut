@@ -130,6 +130,7 @@ test('on the Timeline a dot moves in time with a readout, by keys too, and is ta
   withFilm(async (page, dir, app) => {
     await page.locator('#snap').click()
     await dragDot(page, 1, -1)
+    await expect(page.locator('#edge-at')).toBeVisible()
     await expect(page.locator('#edge-at')).toHaveText('1.00s  -1.00s')
     await page.keyboard.press('Escape')
     await page.mouse.up()
@@ -284,9 +285,25 @@ test('by key a point is put here and taken out; one the Agent changes is said, a
     await page.keyboard.press('Shift+K')
     await expect.poll(() => square(dir)).toEqual(MOVING)
     execFileSync('node', ['skills/kapecut/change-hand-edit.mjs', dir, 'a.html', 'square', 'x', '60'], { timeout: 20_000 })
+    await expect(page.locator('#hand-lost')).toBeVisible()
     await expect(page.locator('#hand-lost')).toContainText('square in a.html (place)')
     await expect.poll(() => pixel(page, 110, 150)).toEqual(GREEN)
     await page.getByRole('button', { name: 'Put mine back' }).click()
     await expect.poll(() => square(dir)).toEqual(MOVING)
     await expect.poll(() => pixel(page, 550, 150)).toEqual(GREEN)
   }, { edits: MOVING }))
+
+test('a clip too small for a point beside its ends is still taken by its middle', () =>
+  withFilm(async (page, dir) => {
+    await page.locator('#snap').click()
+    const at = await boxOf(clip(page))
+    expect(at.width).toBeLessThan(38)
+    await expect(dots(page)).toHaveCount(1)
+    await page.mouse.move(at.x + at.width / 2, at.y + at.height - 5)
+    await page.mouse.down()
+    await page.mouse.move(at.x + at.width / 2 + 60, at.y + at.height - 5, { steps: 5 })
+    await page.mouse.up()
+    await expect.poll(() => square(dir)?.from).toBeGreaterThan(1.05)
+    expect(square(dir).to - square(dir).from).toBeCloseTo(0.1, 3)
+    expect(square(dir).x.points).toEqual([[0.05, 300, 'smooth']])
+  }, { edits: { from: 1, to: 1.1, x: { points: [[0.05, 300, 'smooth']] }, y: { points: [[0.05, 100, 'smooth']] } } }))

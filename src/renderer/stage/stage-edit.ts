@@ -1,6 +1,7 @@
 import { $ } from '../dom'
 import { inTurn } from '../menus/turn'
 import type { PartEdits } from '../timeline/part-edits'
+import { NEAR, NO_KEYS, onEscape } from '../timeline/press'
 import type { Select } from '../timeline/select-ui'
 import { pathOf, setAt } from '../timeline/point-edits'
 import { editKey, valuesAt, type EditChanges, type MovingName, type PartEdit, type PartValues } from '../viewer/edits'
@@ -9,13 +10,11 @@ import type { Size } from '../viewer/project'
 import { around, CORNERS, hits, moved, neat, shifted, sized, type Corner, type Guide, type Rect } from './boxes'
 import { wireWords } from './words'
 
-const NEAR = 4 // px: a press that moves less is a click
 const THIN = 14 // px: a thinner box is clicked as if it were this thick
 const [HALF, APART] = [7, 24] // px: half a handle with its ring; the least between two
 const TWICE = 400 // ms: a second click this soon is a double click
 const DOT = 10 // px: half of what takes a press on a point
 const GAP = 11 // px between a box and its name
-const ALONE = { shiftKey: false, ctrlKey: false, metaKey: false }
 const ADD = { shiftKey: false, ctrlKey: true, metaKey: true }
 
 type Held = { part: FilmPart; at: number; box: Rect; size?: number }
@@ -80,7 +79,7 @@ export function wireStageEdit(o: {
   const dots = el('dots')
   layer.append(hover, frames, path, lines.x, lines.y, ...handles, dots, tag)
 
-  let drag: { id: number; x: number; y: number; far: boolean; corner?: Corner; adds: boolean; point?: number; held?: Held[]; was?: PartEdit; changes?: EditChanges; says?: string; guides: Guide[] } | undefined
+  let drag: { id: number; x: number; y: number; far: boolean; corner?: Corner; adds: boolean; point?: number; held?: Held[]; was?: PartEdit; changes?: EditChanges; says?: string; guides: Guide[]; free(): void } | undefined
   let pointer: { x: number; y: number } | undefined // over the Stage, in the window
   let under: { x: number; y: number; name: string } | undefined // where the last click was, and what it picked
   let clicked = -TWICE // when that was
@@ -115,7 +114,7 @@ export function wireStageEdit(o: {
     const found = allAt(e)
     return (deep && found.find((p) => p.at >= 0 && select.has('part', p.at))) || found[0]
   }
-  const pick = (at: number, keys: typeof ALONE, isDeep: boolean) => {
+  const pick = (at: number, keys: typeof NO_KEYS, isDeep: boolean) => {
     mine = true
     select.click('part', at, keys)
     mine = false
@@ -133,7 +132,7 @@ export function wireStageEdit(o: {
     const to = found[(at + 1) % found.length]
     if (!to) return
     under!.name = nameOf(to.part)
-    pick(to.at, ALONE, true)
+    pick(to.at, NO_KEYS, true)
   }
 
   const place = (at: HTMLElement, box: { x: number; y: number; w?: number; h?: number }) =>
@@ -268,6 +267,7 @@ export function wireStageEdit(o: {
   }
   const finish = () => {
     const was = drag
+    was?.free()
     drag = undefined
     delete layer.dataset.drag
     return was
@@ -283,7 +283,7 @@ export function wireStageEdit(o: {
     hand.hush()
     layer.focus({ preventScroll: true }) // a field of the panel keeps what was typed in it
     layer.setPointerCapture(e.pointerId)
-    drag = { id: e.pointerId, x: e.clientX, y: e.clientY, far: false, corner: (e.target as HTMLElement).dataset.corner as Corner | undefined, point: (e.target as HTMLElement).matches('.dot') ? Number((e.target as HTMLElement).dataset.t) : undefined, adds: select.adds(e), guides: [] }
+    drag = { id: e.pointerId, x: e.clientX, y: e.clientY, far: false, corner: (e.target as HTMLElement).dataset.corner as Corner | undefined, point: (e.target as HTMLElement).matches('.dot') ? Number((e.target as HTMLElement).dataset.t) : undefined, adds: select.adds(e), guides: [], free: onEscape(cancel) }
   })
   layer.addEventListener('pointermove', (e) => {
     pointer = { x: e.clientX, y: e.clientY }
@@ -297,7 +297,7 @@ export function wireStageEdit(o: {
         if (!target) return
         if (target.at < 0) return hand.locked(target.part)
         if (!hand.mayEdit()) return
-        if (!select.has('part', target.at)) pick(target.at, drag.adds ? ADD : ALONE, false)
+        if (!select.has('part', target.at)) pick(target.at, drag.adds ? ADD : NO_KEYS, false)
       } else if (!hand.mayEdit()) return
       o.pause()
       drag.held = picked()
@@ -335,18 +335,16 @@ export function wireStageEdit(o: {
     const words = twice ? allAt(at).find((p) => p.at >= 0 && o.values(p.part)?.text !== undefined) : undefined
     if (words) {
       under = { ...at, name: nameOf(words.part) }
-      pick(words.at, ALONE, false)
+      pick(words.at, NO_KEYS, false)
       return type()
     }
     if (again) return goUnder()
     under = { ...at, name: nameOf(target.part) }
-    pick(target.at, ALONE, false)
+    pick(target.at, NO_KEYS, false)
   })
   layer.addEventListener('lostpointercapture', () => drag && cancel()) // after a pointerup there is none left
   layer.addEventListener('pointerleave', () => ((pointer = undefined), draw()))
   next.addEventListener('click', (e) => (goUnder(), e.detail && layer.focus({ preventScroll: true }))) // by a mouse: the arrows are the Stage's
-  // First, so Escape does nothing else; the pointer is still down, and what it does from here is nothing.
-  window.addEventListener('keydown', (e) => e.key === 'Escape' && drag && (e.preventDefault(), e.stopImmediatePropagation(), cancel()), true)
 
   let press = '' // the key press going on: what it moves is one step
   layer.addEventListener('keydown', (e) => {

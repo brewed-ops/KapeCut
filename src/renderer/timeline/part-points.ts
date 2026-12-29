@@ -5,11 +5,11 @@ import type { EdgeDrag } from './edge-drag'
 import { partName, type PartEdits } from './part-edits'
 import type { PartLanes } from './part-lanes'
 import { pointMoved, pointTimes } from './point-edits'
+import { NO_KEYS } from './press'
 import type { Select } from './select-ui'
 import { readoutOf } from './trim'
 
 const TWICE = 400 // ms: a second click this soon is a double click
-const NO_KEYS = { shiftKey: false, ctrlKey: false, metaKey: false }
 
 /**
  * The points of a Part on its clip (#106): a dot each, for all that the Part has a point of at that time. A drag moves it in time,

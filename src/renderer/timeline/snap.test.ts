@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { snap, type SnapPoint } from './snap'
 
-const at = (time: number, label = 'Cut', of = 'cut'): SnapPoint => ({ time, label, of })
+const at = (time: number, label = 'Cut', of = 'cut'): SnapPoint => ({ time, label, kind: 'cut', of })
 
 describe('snap', () => {
   it('moves an edge onto a point within 8 px, and leaves it alone past that', () => {

@@ -6,11 +6,10 @@ import { frameAt, frameCount } from '../viewer/project-time'
 import type { createTransport } from '../viewer/transport'
 import type { SnapPoint } from './snap'
 import type { EdgeDrag } from './edge-drag'
-import { onEscape } from './escape'
+import { NEAR, onEscape } from './press'
 import type { Snapping } from './snapping'
 import { readoutOf } from './trim'
 
-const NEAR = 4 // px: a press that moves less is a click
 const FLAG = 12 // px: a marker with no room for its name still shows this much
 
 /**
@@ -95,6 +94,7 @@ export function wireMarkers(o: {
         o.edit('Add marker', [...o.list(), { id: `m${last + 1}`, time: tr.frame / fps }])
       },
     },
+    'remove-marker': { run: () => here() >= 0 && remove(here(), o.list()[here()]), enabled: () => here() >= 0 },
     'go-to-marker': {
       run: (i) => goTo(o.list()[Number(i)]),
       items: () => o.list().map((m, i) => ({ m, arg: String(i) })).sort((a, b) => a.m.time - b.m.time).map(({ m, arg }) => ({ arg, label: text(m) })),
@@ -108,10 +108,10 @@ export function wireMarkers(o: {
     el.append(Object.assign(document.createElement('span'), { textContent: m.name ?? '' }))
     el.setAttribute('aria-label', m.name ? `Marker ${text(m)}` : text(m))
     el.setAttribute('aria-keyshortcuts', 'Enter F2 ArrowLeft ArrowRight Delete')
-    let drag: { id: number; x: number; to: number; far: boolean } | undefined
+    let drag: { id: number; x: number; to: number; far: boolean; free(): void } | undefined
     const over = () => {
+      drag?.free()
       drag = undefined
-      onEscape()
       o.snapping.end()
       o.edges.hide()
       el.style.translate = ''
@@ -124,9 +124,8 @@ export function wireMarkers(o: {
       if (drag) return
       el.setPointerCapture(e.pointerId)
       dragged = false
-      drag = { id: e.pointerId, x: e.clientX, to: m.time, far: false }
+      drag = { id: e.pointerId, x: e.clientX, to: m.time, far: false, free: onEscape(() => ((dragged = true), over())) } // the click that comes of it goes nowhere
       o.held(true)
-      onEscape(() => ((dragged = true), over())) // the click that comes of it goes nowhere
     })
     el.addEventListener('pointermove', (e) => {
       if (e.pointerId !== drag?.id || !o.scale()) return
@@ -151,7 +150,7 @@ export function wireMarkers(o: {
     el.addEventListener('dblclick', () => askName(i))
     el.addEventListener('keydown', (e) => {
       if (!e.repeat) holding = crypto.randomUUID()
-      if (e.key === 'Delete' || e.key === 'Backspace') remove(i, m)
+      if (e.key === 'Delete' || e.key === 'Backspace') e.repeat || remove(i, m) // held, it would go on with the next one
       else if (e.key === 'F2') askName(i)
       else if (e.key === 'ArrowLeft') move(i, m, (at) => (frameCount(at, fps) - 1) / fps, holding)
       else if (e.key === 'ArrowRight') move(i, m, (at) => (frameAt(at, fps) + 1) / fps, holding)
@@ -163,7 +162,7 @@ export function wireMarkers(o: {
   }
 
   return {
-    points: (): SnapPoint[] => o.list().map((m, i) => ({ time: m.time, label: m.name ?? 'Marker', of: `marker ${i}` })),
+    points: (): SnapPoint[] => o.list().map((m, i) => ({ time: m.time, label: m.name ?? 'Marker', kind: 'marker', of: `marker ${i}` })),
     /** The Timeline is laid out: Project time t is t * scale() from the track's left. */
     layout() {
       const list = o.list()

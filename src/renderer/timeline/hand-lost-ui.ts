@@ -25,7 +25,7 @@ export function wireHandLost(o: {
     back.hidden = lost.every((l) => l.gone)
     bar.hidden = !lines.length
   })
-  const answer = (job: () => Promise<unknown>) => () => takeTurn(() => o.inTurn(() => job().catch((e) => o.say(errorText(e)))))
+  const answer = (job: () => Promise<unknown>) => () => takeTurn(() => o.inTurn(() => job().catch((e) => (o.say(errorText(e)), o.changed()))))
   back.onclick = answer(async () => {
     await kapecut.project.putBack()
     await o.changed()

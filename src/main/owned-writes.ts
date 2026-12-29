@@ -1,6 +1,6 @@
 import { rename, rm, writeFile } from 'node:fs/promises'
-import { readFileSync, statSync } from 'node:fs'
-import { dirname, resolve } from 'node:path'
+import { closeSync, fstatSync, openSync, readFileSync, renameSync, statSync } from 'node:fs'
+import { basename, dirname, resolve } from 'node:path'
 import { setTimeout as sleep } from 'node:timers/promises'
 
 let seq = 0
@@ -33,31 +33,103 @@ export const ownCopy = (file: string): boolean => {
  * side of notes.json, change-hand-edit.mjs beside it, and readNotes in src/renderer/notes/notes.ts (the read side) copy this retry, a 25 ms step for about
  * a second: change all four together. readNotes times its second on the clock, as each of its reads is a fetch that
  * can take 100+ ms (#29); a rename or write here is quick, so 41 steps are that second.
+ * was: what the file held when data was made from it; a save that landed since is not written over (SavedMeanwhile).
  */
-export async function writeAtomic(file: string, data: string | Uint8Array) {
+export async function writeAtomic(file: string, data: string | Uint8Array, was?: string) {
   const tmp = `${file}.${process.pid}-${++seq}.tmp`
   await writeFile(tmp, data)
-  await moveInto(tmp, file)
+  await orGone(tmp, was === undefined ? move(tmp, file) : moveOver(tmp, file, String(data), was))
 }
 
 /** Renames tmp to its real name with that retry. Given up, it removes tmp (a file or a folder) and throws. */
-export async function moveInto(tmp: string, to: string) {
-  try {
-    await move(tmp, to)
-  } catch (e) {
+export const moveInto = (tmp: string, to: string) => orGone(tmp, move(tmp, to))
+const orGone = (tmp: string, moving: Promise<void>) =>
+  moving.catch(async (e) => {
     await rm(tmp, { recursive: true, force: true })
+    throw e
+  })
+
+/** Someone else saved the file this names since it was read: what was made from it would take their save away. */
+export class SavedMeanwhile extends Error {}
+/** Whether another app has the file open, as Windows says it. */
+const isOpen = (e: unknown) => ['EPERM', 'EBUSY', 'EACCES'].includes((e as NodeJS.ErrnoException).code ?? '')
+async function retried<T>(job: () => T | Promise<T>) {
+  for (let i = 0; ; i++) {
+    try {
+      return await job()
+    } catch (e) {
+      if (i >= 40 || !isOpen(e)) throw e
+      await sleep(25)
+    }
+  }
+}
+const textNow = (file: string) => {
+  try {
+    return readFileSync(file, 'utf8')
+  } catch (e) {
+    if ((e as NodeJS.ErrnoException).code === 'ENOENT') return ''
     throw e
   }
 }
+const openElsewhere = (file: string) => (e: unknown) => {
+  throw isOpen(e) ? new Error(`${basename(file)} is open in another app or locked, so your change was not saved. Try again in a moment`) : e
+}
+/** What a file others save too holds, '' without one, with that retry. */
+export const readText = (file: string) => retried(() => textNow(file)).catch(openElsewhere(file))
+/** A file that cannot be read as it is may be half written. Throws SavedMeanwhile when it is another one a moment later. */
+export async function unlessHalf(file: string, text: string) {
+  await sleep(25)
+  if ((await readText(file)) !== text) throw new SavedMeanwhile(basename(file))
+}
 
 /** Renames with that retry. Given up, it throws and leaves both as they are. */
-export async function move(from: string, to: string) {
+export const move = (from: string, to: string) => retried(() => rename(from, to))
+
+/**
+ * Puts tmp, which holds `text`, in the place of `to` with that retry, unless `to` no longer holds `was`. A rename takes some
+ * 0.1 ms, in which someone else's save would still be lost, so both ways to save are looked for. A temp file and a rename show
+ * first as a change in the folder: it has to rest for a moment. A write straight into the file goes into the one that was
+ * replaced: that is read again after, and put back as they saved it.
+ */
+const moveOver = (tmp: string, to: string, text: string, was: string) =>
+  retried(async () => {
+    const saved = () => new SavedMeanwhile(basename(to))
+    const folder = () => statSync(dirname(to), { bigint: true }).mtimeNs
+    for (let i = 0, seen; i < 20 && seen !== (seen = folder()); i++) await sleep(4) // one that never rests is no reason to wait for ever
+    if (textNow(to) !== was) throw saved()
+    // Windows lets nobody replace a file that is open: no such save there, and this would stop the rename itself.
+    const old = was && process.platform !== 'win32' ? openSync(to, 'r') : undefined
+    const stamp = () => {
+      const { mtimeNs, size } = fstatSync(old!, { bigint: true })
+      return `${mtimeNs} ${size}`
+    }
+    try {
+      const before = old !== undefined && stamp()
+      if (textNow(to) !== was) throw saved()
+      renameSync(tmp, to)
+      if (!before) return
+      if (stamp() === before) await sleep(4) // it may be open already, and written in a moment
+      if (stamp() === before) return
+      for (let i = 0, seen; i < 20 && seen !== (seen = stamp()); i++) await sleep(4) // the rest of it
+      await writeAtomic(to, readFileSync(old!, 'utf8'), text)
+      throw saved()
+    } finally {
+      if (old !== undefined) closeSync(old)
+    }
+  })
+
+/**
+ * Runs an edit of files that others save too, from the start again when one of them saved meanwhile. After a few times it
+ * gives up: the file is as they have it, and the user is told that theirs was not saved.
+ */
+export async function overSaves<T>(edit: () => Promise<T>): Promise<T> {
   for (let i = 0; ; i++) {
     try {
-      return await rename(from, to)
+      return await edit()
     } catch (e) {
-      if (i >= 40 || !['EPERM', 'EBUSY', 'EACCES'].includes((e as NodeJS.ErrnoException).code ?? '')) throw e
-      await sleep(25)
+      if (!(e instanceof SavedMeanwhile)) throw e
+      if (i >= 5) throw new Error(`${e.message} was saved again and again by your Agent or another app, so your change was not saved. Try again in a moment`)
+      await sleep(20 * i)
     }
   }
 }
@@ -68,11 +140,11 @@ export async function move(from: string, to: string) {
 const written = new Map<string, { last?: string; pending: Set<string> }>()
 
 /** writeAtomic, remembered so ownWrite can tell it from Claude's writes. */
-export async function writeOwned(file: string, text: string) {
+export async function writeOwned(file: string, text: string, was?: string) {
   const mine = written.get(file) ?? written.set(file, { pending: new Set() }).get(file)!
   mine.pending.add(text) // before the rename: the watcher may report it before writeAtomic returns
   try {
-    await writeAtomic(file, text)
+    await (was === undefined ? writeAtomic(file, text) : writeAtomic(file, text, was).catch(openElsewhere(file)))
     mine.last = text
   } finally {
     mine.pending.delete(text)
