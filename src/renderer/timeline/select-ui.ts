@@ -521,7 +521,7 @@ export function wireSelect(o: {
     /** The Strip the playhead is on; -1 when the film has no Frames. */
     under,
     /** An edit whose `ripples`, the last in the film first, sounds and markers follow when they do. `then` is picked after it. False: refused, and why is said. */
-    change: (name: string, change: Partial<Film>, ripples: Ripple[], then: Selection, seek?: number) => make(name, edited(o.film(), ripples, () => change), then, { seek }),
+    change: (name: string, change: Partial<Film>, ripples: Ripple[], then: Selection, seek?: number, more: { hold?: string; keepEnd?: boolean } = {}) => make(name, edited(o.film(), ripples, () => change), then, { ...more, seek }),
     /** Sound i as it is now, if it is still that file. */
     sound: (i: number, file: string) => (o.film().audio[i]?.file === file ? o.film().audio[i] : undefined),
     /** Sound `i`, which a drag began on as `was`, becomes `next`. False: refused, and why is said. */

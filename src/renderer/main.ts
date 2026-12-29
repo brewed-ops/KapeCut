@@ -350,6 +350,20 @@ async function openProject(dir: string, opened: Project & { name: string }, path
     }
   }
 
+  /** Small pictures of an open Scene at these times, '' for one that could not be taken. The page is left on the last of them. */
+  const smallAt = async (slot: Slot, times: readonly number[]) => {
+    const taken: string[] = []
+    for (const at of times) {
+      try {
+        await win(slot).renderAt!(at)
+        const canvas = canvasOf(slot)
+        taken.push(canvas ? smallCopy(canvas) : '')
+      } catch {
+        taken.push('')
+      }
+    }
+    return taken
+  }
   // Takes the pictures a Scene's Strips have not got yet, then draws Project time t again on the page that shows it.
   const takeThumbs = async (slot: Slot, t: number) => {
     if (slot.error || slot.total === undefined) return
@@ -363,15 +377,8 @@ async function openProject(dir: string, opened: Project & { name: string }, path
     // shortcut: an async renderAt can flash the middle Frame on screen; capture off screen if a real Scene shows it.
     // A failed capture (tainted canvas) costs only the thumbnail: the Scene itself plays and exports.
     const w = win(slot)
-    for (const at of missing) {
-      try {
-        await w.renderAt!(at)
-        const canvas = canvasOf(slot)
-        slot.thumbs.set(at, canvas ? smallCopy(canvas) : '')
-      } catch {
-        slot.thumbs.set(at, '')
-      }
-    }
+    const taken = await smallAt(slot, missing)
+    missing.forEach((at, i) => slot.thumbs?.set(at, taken[i]))
     try {
       const now = slotAt(t)
       await w.renderAt!(now.slot === slot ? now.sceneTime : 0)
@@ -557,6 +564,17 @@ async function openProject(dir: string, opened: Project & { name: string }, path
     peek: (at) => {
       peeking = at
       if (!tr.reloading) void Promise.resolve(render(tr.time)).catch(() => {}) // the Stage says what a Scene threw
+    },
+    pictures: async (at, times) => {
+      peeking = at
+      await drawing // a join copies the page as it is drawn (#107)
+      const slot = slots.get(at.file)
+      const taken = slot && !slot.error && !exporting && !tr.reloading && !replay.covers() ? await smallAt(slot, times) : []
+      if (tr.reloading) return taken
+      try {
+        await render(tr.time) // what `peeking` says by now: the drag may be over
+      } catch {} // the Stage says what a Scene threw
+      return taken
     },
     pause: () => tr.pause(),
   }, hand, dir)

@@ -14,6 +14,10 @@ export type Edged = {
   /** As far as it goes. */
   least: number
   most: number
+  /** Seconds from it to another edge that goes along, and catches too. */
+  also?: number
+  /** Where the readout stays, for a drag that moves no edge. */
+  says?: number
   /** What it does not catch on: what moves with it. */
   not?(point: SnapPoint): boolean
   /** It is at `time` now, on a Frame, shown `over` px further where it can go no more: draw it, and say what the readout reads. */
@@ -62,14 +66,16 @@ export function wireEdgeDrag(o: { fps: number; track: HTMLElement; scroll: HTMLE
     drag.last = e.clientX
     if (e.clientX > view.right) scroll.scrollLeft += Math.max(0, Math.min(moved, e.clientX - view.right))
     else if (e.clientX < view.left) scroll.scrollLeft += Math.min(0, Math.max(moved, e.clientX - view.left))
-    const { least, most, not, move } = drag.edge
+    const { least, most, also, not, move } = drag.edge
+    const offs = also === undefined ? [0] : [0, also]
     const at = (xOf(e) - drag.grab) / scale()
-    const caught = snapping.catchAt([at], e, { not, fits: (by) => at + by > least - 1e-6 && at + by < most + 1e-6 })
-    const time = Math.min(Math.max(frameAt((caught?.point.time ?? at) + 0.5 / fps, fps) / fps, least), most)
+    const caught = snapping.catchAt(offs.map((off) => at + off), e, { not, fits: (by) => at + by > least - 1e-6 && at + by < most + 1e-6 })
+    const time = Math.min(Math.max(frameAt((caught ? at + caught.by : at) + 0.5 / fps, fps) / fps, least), most)
     const past = caught ? 0 : at < least ? at - least : at > most ? at - most : 0
     const over = past && Math.sign(past) * rubberband(Math.abs(past) * scale(), SOFT)
     drag.time = time
-    show(time * scale() + over, move(time, over))
+    const text = move(time, over)
+    show((drag.edge.says ?? time) * scale() + over, text)
   })
   track.addEventListener('pointerup', (e) => {
     if (e.pointerId !== drag?.id) return
