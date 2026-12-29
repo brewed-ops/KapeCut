@@ -30,6 +30,11 @@ pictures are lost was considered: by then they are lost, and what one sees would
 **A slow computer sees the truth, not slow motion.** A show that falls a second behind the clock, its one longest stall not counted, is over at once
 with everything in its place, and the next is given only a quarter of a second until one gets to its end again.
 
+**A heavy Scene is drawn seldom.** A picture of some Scenes keeps the graphics card busy for a fifth of a second or more, and no Frame of the editor
+comes through meanwhile. The way through such a Scene is shown at fewer moments: after each one it rests four times as long as that one took, script and
+card together. A Scene that is saved is drawn once, for the Frame the Stage shows; when the AI says it saves a page, the Stage goes there a moment
+later, not to the old picture first.
+
 **One physics.** `motion.ts` steps cursors and what they carry together, 240 times a second, so a heavy clip pulls at the hand. The
 Timeline's clips stay their own elements with a transform. With nobody at work and no show, none of this runs.
 
@@ -46,8 +51,8 @@ events: it goes to the page in batches, at most 400,000 letters a page, only for
 never in the log. When the file is saved, the file is what counts. ChatGPT says nothing before the file is there. Its page is written out in under two
 seconds once it is saved, which is a way of showing it, not the time it took. The study of a video goes without both.
 
-**The check is seen.** While KapeCut looks the film over, the Strip of the Scene it is at is lit, and the bar says "Checking Scene 3 of 6". The number comes from
-the check asking for that Scene's page, so it cannot run ahead of the work.
+**The check is seen.** While KapeCut looks the film over, the Strip of the Scene it is at is lit, and the bar says "Checking Scene 3 of 6". The check runs
+in a window of its own (ADR 0021) and says so as a Scene's turn comes, so the number cannot run ahead of the work.
 
 Considered: playing the show first and the film after (it would hold back what is on the disk, and Export with it); asking the AI
 to describe its changes (more calls, and it could be wrong); fixed-length moves (they cannot be taken over halfway).

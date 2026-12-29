@@ -69,7 +69,9 @@ test('what the AI keeps for itself opens no Scene again; a file a Scene has aske
 test('a saved Scene that is not on screen draws nothing on the one that is', async () => {
   const dir = mkdtempSync(join(tmpdir(), 'kapecut-e2e-'))
   const put = (file: string, text: string) => writeFileSync(join(dir, file), text)
-  const paint = (color: string) => sceneHtml(`((g) => { window.draws = (window.draws ?? 0) + 1; g.fillStyle = "${color}"; g.fillRect(0, 0, 200, 200) })`)
+  const paint = (color: string) => sceneHtml(`((g) => { window.draws = (window.draws ?? 0) + 1; g.fillStyle = "${color}"; g.fillRect(0, 0, 200, 200) })`).replace('const g', `const k = Number(new URLSearchParams(location.search).get('scale') ?? 1)
+  Object.assign(document.getElementById('c'), { width: 2 * Math.round(100 * k), height: 2 * Math.round(100 * k) })
+  const g`)
   put('project.json', JSON.stringify({ size: { w: 200, h: 200 }, fps: 30, scenes: ['a.html', 'b.html'] }))
   put('a.html', paint('#ff0000'))
   put('b.html', paint('#00ff00'))
