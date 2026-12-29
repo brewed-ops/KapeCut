@@ -157,6 +157,8 @@ export function handleAgent(o: { project: () => string | null; data: string; rea
       untemp(tmp)
       now = undefined
       tell(last)
+      // One that was asked for in the very moment the run ended would wait for nothing.
+      if (last.kind === 'done' && (await asksOf(open)).next() && !now && o.project() === open) go(who, { open, project }, null)
     })()
     now = { agent: who.agent, signal: stop.signal, stop: async () => (stop.abort(), await at?.stop(), await all) }
     tell({ kind: 'started' })
