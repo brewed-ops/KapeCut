@@ -20,6 +20,7 @@ let asked: { url: string; range?: string }[]
 let held: ServerResponse[]
 let close: () => Promise<unknown>
 let files: Fixed[]
+let opened: ReturnType<typeof captionWords>[] = []
 let news: CaptionsNews[], heard: string[], over: number
 
 beforeEach(async () => {
@@ -44,6 +45,7 @@ beforeEach(async () => {
   close = () => (server.closeAllConnections(), new Promise((done) => server.close(done)))
 })
 afterEach(async () => {
+  await Promise.all(opened.splice(0).map((words) => words.stop())) // one still at work would hear the next test's clip
   await close()
   rmSync(root, { recursive: true, force: true, maxRetries: 5 })
 })
@@ -60,10 +62,12 @@ const film = (captions?: unknown) => writeFileSync(join(project, 'project.json')
 const brief = (captions: boolean) => writeFileSync(join(project, '.kapecut/brief.json'), JSON.stringify({ version: 1, way: 'scratch', notes: '', captions }))
 
 const makeTools = (more = {}) => speechTools({ dir: join(root, 'data', 'speech'), files, licences: resolve('resources/licences/speech'), fetch, online: () => true, tell: () => {}, ...more })
-function open(hear: Hear = async (sound) => [['Hello', 0, sound.length / 32_000]], more = {}) {
+/** A KapeCut with this test's Project open. at: says which one, when it opens another. */
+function open(hear: Hear = async (sound) => [['Hello', 0, sound.length / 32_000]], more = {}, at = ((mine) => () => mine)(project)) {
   let words: ReturnType<typeof captionWords>
   const tools = makeTools({ tell: () => words?.tell(), ...more })
-  words = captionWords({ project: () => project, tools, bytes: 584_000_000, video: async () => {}, hear, over: () => over++, tell: (n) => news.push(n), heard: () => heard.push('heard'), turned: () => {} })
+  words = captionWords({ project: at, tools, bytes: 584_000_000, video: async () => {}, hear, over: () => over++, tell: (n) => news.push(n), heard: () => heard.push('heard'), turned: () => {} })
+  opened.push(words)
   return { words, tools }
 }
 const until = (what: () => unknown) => vi.waitFor(() => expect(what()).toBeTruthy(), { timeout: 20_000, interval: 10 })
@@ -280,6 +284,34 @@ test('a clip that cannot be heard is said, the others are heard, and it is not t
   await until(() => words.state().failed && !words.busy())
   await words.look()
   expect([tries, words.busy(), Object.keys(await wordsIn(project))]).toEqual([2, false, ['footage/good.voice.flac']])
+})
+
+test('a clip that could not be heard in one Project does not keep the next one from being heard', async () => {
+  clip('bad'), film({}), brief(true)
+  let broken = true
+  const { words } = open(async () => {
+    if (broken) throw new Error('crashed')
+    return [['Yes', 0, 1]]
+  }, {}, () => project)
+  await words.want()
+  await until(() => words.state().failed && !words.busy())
+  broken = false
+  project = join(root, 'other')
+  for (const d of ['footage', '.kapecut']) mkdirSync(join(project, d), { recursive: true })
+  clip('good'), film({}), brief(true)
+  await words.look()
+  await until(() => heard.length)
+  expect(Object.keys(await wordsIn(project))).toEqual(['footage/good.voice.flac'])
+})
+
+test('stopped just before it waits for the words, the AI does not wait', async () => {
+  clip('talk'), film({}), brief(true)
+  const { words } = open((_sound, stop) => new Promise((_, fail) => stop.addEventListener('abort', () => fail(stop.reason))))
+  await words.want()
+  await until(() => words.state().hearing !== null)
+  const since = Date.now()
+  await words.soon(5000, AbortSignal.abort())
+  expect(Date.now() - since).toBeLessThan(2000)
 })
 
 test('the AI waits a while for words that are on their way, never for the download', async () => {
