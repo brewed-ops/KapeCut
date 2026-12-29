@@ -102,6 +102,8 @@ const LIST = [
       { id: 'speed', label: 'Speed...', keys: ['Shift+F'], edits: true },
       { id: 'hold', label: 'Hold the picture at the playhead', keys: ['H'], edits: true },
       { id: 'scene-off', label: 'Turn Scene off', keys: ['V'], edits: true },
+      { id: 'join', label: 'Join at the cut', edits: true },
+      { id: 'join-fade', label: 'Cross fade at the cut', keys: ['Shift+J'], edits: true },
       '-',
       { id: 'post-to', label: 'Post to', edits: true },
       { id: 'safe-zone', label: 'Show safe zone', keys: ['S'] },

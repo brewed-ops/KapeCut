@@ -3,13 +3,14 @@
 // Loads each Scene of project.json once, by itself in a headless Chrome or Edge, as KapeCut would, and prints PASS or FAIL
 // per Scene with its errors, and a warning per type Part under what a chosen platform covers. Exits 1 when any Scene fails, 2 on a usage error, an unreadable Project or no browser.
 // With Playwright it also writes start, middle and end stills of each Scene to the stills folder (default: a new temp
-// folder), the same of what each Strip shows that plays only a part of its Scene, and one at each --at Scene time. Without it, it prints how to install it and runs the still check
+// folder), the same of what each Strip shows that plays only a part of its Scene, one of the middle of each join between two
+// Strips, and one at each --at Scene time. Without it, it prints how to install it and runs the still check
 // fallback, which catches less.
 // --same-as: a Scene also fails when any Frame, its length, times or beats are not those of the same Scene in that copy of the
 // Project, and each value of its Parts is tried (same-film.mjs). Needs Playwright.
 // --only: looks at that one Scene, while you work on it. The last run is without it.
 import { execSync, spawnSync } from 'node:child_process'
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync, writeSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { homedir, tmpdir } from 'node:os'
 import { delimiter, dirname, join, relative, resolve } from 'node:path'
@@ -18,7 +19,7 @@ import './kc-parts.js' // puts kcParts on globalThis
 import { covered, readPlatforms } from './safe-zones.mjs'
 import { sameFilm, tryParts } from './same-film.mjs'
 import { playSound, readCut } from './sounds.mjs'
-import { momentAt, plainEntry, playStrip, readStrip } from './strips.mjs'
+import { joinFrames, joinProgress, momentAt, momentPast, plainEntry, playStrip, readStrip } from './strips.mjs'
 
 const HERE = dirname(fileURLToPath(import.meta.url))
 const STAND_IN = join(HERE, 'kc-video-stand-in.js')
@@ -26,6 +27,8 @@ const STAND_IN = join(HERE, 'kc-video-stand-in.js')
 const READ_PARTS = readFileSync(join(HERE, 'read-parts.mjs'), 'utf8').replace(/^export /gm, '')
 // What gives a Scene's Parts their values (ADR 0015): this copy runs in the check, as KapeCut runs its own.
 const HELPER = join(HERE, 'kc-parts.js')
+// What draws a join (ADR 0013), run in a page of the check.
+const JOINS = readFileSync(join(HERE, 'joins.mjs'), 'utf8').replace(/^export /gm, '')
 const LIMIT = 15_000 // KapeCut waits this long for window.ready
 
 const quit = (message) => {
@@ -146,6 +149,53 @@ async function openScene(browser, folder, file) {
   return page
 }
 
+const totals = new Map() // the length of each Scene that opened, by file
+/** Scene time t of a Scene as a picture (a data URL). */
+async function pictureOf(browser, file, t) {
+  const page = await openScene(browser, dir, file)
+  await page.evaluate(({ t, limit }) => Promise.race([window.renderAt(t), new Promise((_, no) => setTimeout(() => no(new Error(`renderAt(${t}) never returned`)), limit))]).then(() => {}), { t, limit: LIMIT })
+  const png = await page.locator('#c').screenshot()
+  await page.close()
+  return `data:image/png;base64,${png.toString('base64')}`
+}
+/** A still of the middle of each join, as KapeCut draws it, and what is wrong with a join. Never a failure: the film plays. */
+async function checkJoins(browser, out) {
+  if (strips.some((s) => s.join)) mkdirSync(out, { recursive: true })
+  const plays = strips.map((s) => (s.off || !totals.has(s.file) ? undefined : playStrip(s, totals.get(s.file), fps)))
+  for (const [i, { file, join: joined, off }] of strips.entries()) {
+    if (!joined || off || !plays[i]?.frames) continue
+    const say = (text) => console.log(`warning: the join into ${file}, number ${i + 1} in the film: ${text}`)
+    const before = strips.slice(0, i).reduce((last, s, j) => (s.off || plays[j]?.frames === 0 ? last : j), -1)
+    if (before < 0) say('no Scene comes before it, so nothing is drawn')
+    if (before < 0 || !plays[before]) continue
+    const frames = joinFrames(joined.length, plays[before].frames, plays[i].frames, fps)
+    const has = frames.before + frames.after
+    if (!has) say('one of the two Scenes has a single Frame there, so nothing is drawn')
+    else if (joined.length > (has + 1) / fps) say(`it is ${(has / fps).toFixed(2)}s long and not ${joined.length.toFixed(2)}s, as it takes at most half of each Scene`)
+    if (!has) continue
+    const at = (n, into) => momentPast(plays[n], totals.get(strips[n].file), into, fps)
+    try {
+      const pictures = { out: await pictureOf(browser, strips[before].file, at(before, plays[before].frames / fps)), in: await pictureOf(browser, file, at(i, 0)) }
+      const page = await browser.newPage()
+      const url = await page.evaluate(`(async () => {
+        ${JOINS}
+        const { pictures, joined, p, w, h } = ${JSON.stringify({ pictures, joined, p: joinProgress(frames, 0, fps), ...size })}
+        const g = Object.assign(document.createElement('canvas'), { width: w, height: h }).getContext('2d')
+        for (const step of joinSteps(joined, p)) {
+          const picture = Object.assign(new Image(), { src: pictures[step.side] })
+          await picture.decode()
+          paintStep(g, w, h, picture, step)
+        }
+        return g.canvas.toDataURL()
+      })()`)
+      await page.close()
+      writeFileSync(join(out, `join-${i + 1}-middle.png`), Buffer.from(url.split(',')[1], 'base64'))
+    } catch (e) {
+      say(`no still of it could be made (${String(e.message).split('\n')[0]})`)
+    }
+  }
+}
+
 let parts = 0
 let editable = 0
 /** own: the Strips of this Scene that say more than its name, as { n, strip }, n counted from 1. */
@@ -173,6 +223,7 @@ async function checkScene(browser, url, out, own, warnings, file, lines) {
       },
       { ...size, limit: LIMIT },
     )
+    totals.set(file, total)
     // KapeCut skips a bad Part and plays the Scene; here it fails, so it gets fixed.
     const { parts: listed, problems } = await page.evaluate(`(() => {
       ${READ_PARTS}
@@ -303,6 +354,7 @@ for (const file of files) {
   for (const line of [...errors, ...lines]) console.log(`  ${line}`)
   for (const w of warnings) console.log(`  warning: ${w}`)
 }
+if (browser && only === undefined) await checkJoins(browser, out)
 await browser?.close()
 await steady?.close()
 for (const p of editProblems) console.log(`warning: ${p}`)

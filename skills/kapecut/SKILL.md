@@ -96,7 +96,8 @@ Each entry of `scenes` is a Strip: one place of a Scene in the film. A plain fil
   "scene-1.html",
   { "file": "scene-2.html", "from": 0.4, "to": 2.1, "speed": 1.5 },
   { "file": "scene-2.html", "hold": 2.1, "length": 1 },
-  { "file": "scene-3.html", "off": true }
+  { "file": "scene-3.html", "off": true },
+  { "file": "scene-4.html", "join": { "kind": "fade", "length": 0.4 } }
 ]
 ```
 
@@ -104,7 +105,9 @@ Each entry of `scenes` is a Strip: one place of a Scene in the film. A plain fil
 - `speed`: 0.25 to 4. At 2 the part takes half its time in the film.
 - `hold`, `length`: shows the one moment `hold` for `length` seconds, in place of `from`, `to` and `speed`.
 - `off`: `true` leaves it out of the film and the Export. Its page stays.
-- `join`: `{ "kind": "fade", "length": 0.4 }`, how it comes in from the one before. KapeCut keeps it and does not draw it yet, so never tell the user it fades.
+- `join`: how it comes in from the one before, in place of a hard cut. `length` is in seconds. `kind`: `fade` (a cross fade), `dip` (down to a colour and up again; `"color": "#ffffff"`, black when left out), `push` (the new one pushes the old one out) or `wipe` (the new one is uncovered); the last two take `"side"`: `right` (when left out), `left`, `top` or `bottom`, where the new one comes from.
+
+A join lies around the cut, half on each side, and the film keeps its length. While it lasts both Scenes go on past their cut: the one before shows what comes after its `to`, the new one what comes before its `from`. Where a Scene has nothing there its first or last Frame holds still, so for a join in which both keep moving, trim both sides by half of `length` or more. A join takes at most half of each Scene, and is shorter than it says when that is not enough. Two entries of one Scene may be joined too. **Never draw a join into a Scene's code**, and add one only when the user asks for it.
 
 **Keep them.** The user cuts the film by hand, and these objects are that work. Read `project.json` again right before you change it, and carry every object over whole, in its place, when you add, remove or reorder Scenes. Change one only when the user asks for it ("make that shorter", "slow this down"): a change of that object is then the right answer, with no edit of the Scene. Write new Scenes as plain names. A Scene page in the folder that `scenes` does not list may be one the user took out of the film: leave the page, and put it back only when asked.
 
@@ -393,7 +396,7 @@ node <this skill folder>/check-scenes.mjs <project folder> [<stills folder>] [--
 ```
 
 - It prints `PASS` or `FAIL` per Scene, with each error under a failing one: a page error, a console error, a `window.ready` that rejects or hangs past 15 s, a broken Scene contract, a bad Part (named, with the reason; with `kcParts` also one without an `id` or with one that is taken), a missing `kc-parts.js`, a `renderAt` that throws or never returns, a Scene or Audio file that is missing or outside the Project folder. It exits 1 when any Scene fails. Done when every Scene passes and it exits 0.
-- It needs Playwright (`npm install playwright` in the Project folder, or `npm install -g playwright`) and drives your Chrome or Edge, so no browser download. It writes a start, middle and end still of each Scene (`scene-1-start.png`, ...), the same of what each [Strip](#strips) object shows (`strip-2-start.png`, numbered as in `scenes`), and one at each `--at=` Scene time (`--at=1.2,2.4` writes `scene-1-t1.2.png`, ...), to the stills folder, a folder outside the Project, or a new temp folder when you leave it out (the checker prints which); look at them as in the still check.
+- It needs Playwright (`npm install playwright` in the Project folder, or `npm install -g playwright`) and drives your Chrome or Edge, so no browser download. It writes a start, middle and end still of each Scene (`scene-1-start.png`, ...), the same of what each [Strip](#strips) object shows (`strip-2-start.png`, numbered as in `scenes`), the middle of each `join` as KapeCut draws it (`join-4-middle.png`, numbered the same way), and one at each `--at=` Scene time (`--at=1.2,2.4` writes `scene-1-t1.2.png`, ...), to the stills folder, a folder outside the Project, or a new temp folder when you leave it out (the checker prints which); look at them as in the still check.
 - With `--same-as=`, a copy of the Project from before your edits, a Scene also fails when any of its Frames is another picture, or its length, beats or Part times changed ([Make an older film editable](#make-an-older-film-editable)). It needs Playwright. `--only=` looks at one Scene of the film.
 - Without Playwright it says how to install it and runs the still check with logging instead: it fails a Scene on an `Uncaught` error at `t=0` or a "window.ready failed", and catches less: a `window.ready` that hangs or a bad Part still passes, and a Scene that draws a video fails until Playwright is installed. Install Playwright and run it again when you can.
 - With Playwright, a Scene that draws a video (`kcVideo`) passes: the checker loads `kc-video-stand-in.js` from this skill's folder in place of KapeCut's helper.

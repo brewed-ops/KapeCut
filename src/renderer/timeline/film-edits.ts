@@ -1,6 +1,6 @@
 import type { Audio, Marker, SceneEntry } from '../viewer/project'
 import { NONE, type Selection } from './selection'
-import { followed, type Ripple } from './strip-edits'
+import { followed, unjoined, withJoins, type Ripple } from './strip-edits'
 
 // The commands on what is picked (#94), as changes to project.json's lists. Strips follow each other, so the film closes
 // up by itself; sounds and markers are at their own time and stay there, unless the Project has them follow (edited).
@@ -30,12 +30,12 @@ export function edited(film: Film, ripples: Ripple[], edit: (film: Film) => Part
 }
 
 /** The film without what is picked: only the lists that change. */
-export const removed = (film: Film, s: Selection) => lists({ scenes: without(film.scenes, s.strip), audio: without(film.audio, s.sound) }, s)
+export const removed = (film: Film, s: Selection) => lists({ scenes: withJoins(film.scenes, without(film.scenes, s.strip), without([...film.scenes.keys()], s.strip)), audio: without(film.audio, s.sound) }, s)
 
 export function copied(film: Film, s: Selection, rows: Row[]): Clip {
   const sounds = s.sound.map((i) => film.audio[i])
   const from = s.strip.length ? (rows[s.strip[0]]?.start ?? 0) : Math.min(...sounds.map((a) => a.start))
-  return { scenes: s.strip.map((i) => film.scenes[i]), audio: sounds.map(({ locked: _, ...a }) => ({ ...a, start: tidy(a.start - from) })) } // a copy is free to go where it is put
+  return { scenes: s.strip.map((i) => (s.strip.includes(i - 1) ? film.scenes[i] : unjoined(film.scenes[i]))), audio: sounds.map(({ locked: _, ...a }) => ({ ...a, start: tidy(a.start - from) })) } // a copy is free to go where it is put
 }
 
 /** The film with a copy put in: its Strips at cut `index`, which is at `time`, its sounds from `time` on. What it put in is picked. */
@@ -43,7 +43,9 @@ export function placed(film: Film, clip: Clip, { index, time }: { index: number;
   const base = Math.max(time, ...clip.audio.map((a) => -a.start)) // none before the film starts
   const audio = clip.audio.map((a) => ({ ...a, start: tidy(base + a.start) }))
   const selected = { ...NONE, strip: clip.scenes.map((_, i) => index + i), sound: audio.map((_, i) => film.audio.length + i) }
-  return { change: lists({ scenes: [...film.scenes.slice(0, index), ...clip.scenes, ...film.scenes.slice(index)], audio: [...film.audio, ...audio] }, selected), selected }
+  const put = <T, U>(list: readonly T[], more: readonly U[]) => [...list.slice(0, index), ...more, ...list.slice(index)]
+  const scenes = withJoins(film.scenes, put(film.scenes, clip.scenes), put([...film.scenes.keys()], clip.scenes.map(() => undefined)))
+  return { change: lists({ scenes, audio: [...film.audio, ...audio] }, selected), selected }
 }
 
 /**

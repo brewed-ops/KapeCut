@@ -3,11 +3,12 @@ import * as rules from '../../../skills/kapecut/strips.mjs'
 
 // The Strips (ADR 0013): what an entry of project.json's `scenes` may say. Where each one sits in the film, and which
 // moment of its Scene a Frame shows, is sceneLayout's to answer (scene-layout.ts): ask there, never compute it from these.
-export type Join = { kind: 'fade'; length: number }
+/** How a Strip comes in from the one before it, over `length` seconds around their cut. color: of a dip, black left out. side: where a push or a wipe comes from, the right left out. */
+export type Join = { kind: 'fade' | 'dip' | 'push' | 'wipe'; length: number; color?: string; side?: Side }
+export type Side = 'right' | 'left' | 'top' | 'bottom'
 /**
  * One place of a Scene on the Timeline. from, to, hold: Scene time. to left out: the Scene's own end. hold: shows that one
- * moment for `length` seconds, instead of from, to and speed. off: takes no time in the film. join: how it comes in, kept
- * but not drawn yet.
+ * moment for `length` seconds, instead of from, to and speed. off: takes no time in the film. join: how it comes in.
  */
 export type Strip = { file: string; from?: number; to?: number; speed?: number; hold?: number; length?: number; off?: boolean; join?: Join }
 /** An entry as project.json has it: a plain file name when it says nothing more. */
@@ -28,3 +29,7 @@ export const playStrip: (strip: Strip, total: number, fps: number) => Play = rul
 export const momentAt: (play: Play, into: number, fps: number) => number = rules.momentAt
 export const intoStrip: (play: Play, t: number) => number = rules.intoStrip
 export const showsMoment: (play: Play, t: number, fps: number) => boolean = rules.showsMoment
+/** Where a join lies around its cut, how far it is, and what a Strip shows past its ends meanwhile. */
+export const joinFrames: (length: number, out: number, into: number, fps: number) => { before: number; after: number; most: number } = rules.joinFrames
+export const joinProgress: (frames: { before: number; after: number }, past: number, fps: number) => number = rules.joinProgress
+export const momentPast: (play: Play, total: number, into: number, fps: number) => number = rules.momentPast

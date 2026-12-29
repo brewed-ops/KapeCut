@@ -117,6 +117,23 @@ test('a type Part on a path is looked at where it is in each Frame, not in all i
   expect(code).toBe(0)
 })
 
+test('a join has a still of its middle, drawn as KapeCut draws it, and says when it cannot be as asked (ADR 0013)', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'kapecut-final-'))
+  for (const [f, colour] of [['a.html', '#f00'], ['b.html', '#00f']])
+    writeFileSync(join(dir, f), `<canvas id="c" width="64" height="64"></canvas><script>const g = c.getContext('2d'); window.TOTAL = 1; window.renderAt = () => { g.fillStyle = '${colour}'; g.fillRect(0, 0, 64, 64) }</script>`)
+  const fade = (length: number) => ({ kind: 'fade', length })
+  writeFileSync(join(dir, 'project.json'), JSON.stringify({ size: { w: 64, h: 64 }, fps: 30, scenes: [{ file: 'a.html', join: fade(0.2) }, { file: 'b.html', join: fade(0.1) }, { file: 'a.html', join: fade(3) }] }))
+  const stills = join(mkdtempSync(join(tmpdir(), 'kapecut-stills-')), 'new')
+  const { code, out } = run(resolve('skills/kapecut/check-scenes.mjs'), dir, process.cwd(), [stills])
+  expect(code).toBe(0)
+  expect(out).toContain('the join into a.html, number 1 in the film: no Scene comes before it, so nothing is drawn')
+  expect(out).toContain('the join into a.html, number 3 in the film: it is 1.00s long and not 3.00s, as it takes at most half of each Scene')
+  expect(out).not.toContain('number 2 in the film')
+  // Three Frames, the middle one half and half.
+  const [r, g, b] = execFileSync('ffmpeg', ['-v', 'error', '-i', join(stills, 'join-2-middle.png'), '-vf', 'scale=1:1', '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-'], { timeout: 30_000 })
+  for (const [is, want] of [[r, 128], [g, 0], [b, 128]]) expect(Math.abs(is - want)).toBeLessThan(4)
+})
+
 test('a Scene of several Strips is checked once, with stills of what each shows; one it got too short for is a warning (ADR 0013)', () => {
   test.setTimeout(300_000)
   const dir = project({ 'cut.html': scene('window.TOTAL = 2; window.renderAt = () => {}') })
