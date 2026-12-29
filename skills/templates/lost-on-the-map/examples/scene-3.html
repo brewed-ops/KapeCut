@@ -250,8 +250,9 @@
             show(excuses, EXCUSES[3], 9, 0.02)
             show(phone, [pin[0] + 0.012, pin[1] - 0.01], 9, -0.13)
             g.restore()
+            motion.shade(g, along([[0, 0.42], [0.5, 0], [5.15, 0], [5.45, 0.42]], u)) // and gets its light; the yellow goes back into it
           },
-          (u) => ({ soft: along([[0, 16], [0.7, 5], [4.9, 5], [5.5, 18]], u), dots: 0.55, bend: along([[0, 0.12], [0.8, 0.03], [5, 0.03], [5.5, 0.3]], u), focus: [0.5, 0.45], fade: clamp((u - 5.4) / 0.07), ink: '#f6cf1d' }),
+          (u) => ({ soft: along([[0, 16], [0.7, 5], [4.9, 5], [5.5, 18]], u), dots: 0.55, bend: along([[0, 0.12], [0.8, 0.03], [5, 0.03], [5.5, 0.3]], u), focus: [0.5, 0.45], fade: clamp((u - 5.4) / 0.07), ink: '#a88d18' }),
         ),
       )
       window.ready = motion.ready

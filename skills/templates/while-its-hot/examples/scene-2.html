@@ -45,7 +45,7 @@
           const n = SHOTS.findLastIndex((s) => now >= s.at - 1e-6)
           const shot = SHOTS[Math.max(0, n)]
           const s = Math.max(0, u - shot.at)
-          const flash = Math.max(...BRIGHT.map((t) => (now >= t - 1e-6 ? Math.exp(-(now - t) * 18) : 0))) * 0.85
+          const flash = motion.click(BRIGHT) * 0.85
           const long = (SHOTS[n + 1]?.at ?? 6.2) - shot.at
           const pan = S * mix(...shot.pan, smooth(s / long))
           const eye = [W * shot.eye[0], S * shot.eye[1]]

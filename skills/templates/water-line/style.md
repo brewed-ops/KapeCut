@@ -4,6 +4,8 @@ One world, cut open from the side: night sky, soil, a deep dry pit. At its botto
 
 Before any code, write in one sentence what the cup is in this film (a page a day, a coin, ten minutes of practice), what the boat is waiting for, and what makes the water sink for a while. All Scenes show the same pit from another height. Never leave it for another place.
 
+**Only a few words from the user.** Then find the small thing they do again and again (a jar filled, a stitch, a page, a coin) and say it in the teller's plain voice, as a tale: `A baker had a boat.` The water is always water; what it is poured from is theirs. The count under the pit counts plain nights, and the marks on the wall with it: no money, no customers, no years, nothing that could be read as a fact about them. The name is the one they gave, 3 to 8 letters, or the thing in one word.
+
 Sizes below are parts of the picture's short side `S`. In the world `y` is 0 at the rim and grows downwards: the shelf with the boat is at 2.02, the floor at 2.52. Times are seconds.
 
 ## Colours
@@ -62,11 +64,20 @@ Every cut keeps one thing in place: the pit, the water line, or the boat on it.
 - An actor who is told it was right. Show the boat float.
 - More than one lamp; a glow on anything else.
 - Rows of words, labels with lines, a chart of the count.
+- A word of the teller across the actor, the moon or a mark on the wall.
 - The pit empty of the boat: it is seen in every wide picture.
 
 ## The actor
 
-`wispy.js` draws Wispy, a small ghost, from its Part: place, size and turn. Its poses, paws, look and mouth are listed at the top of the file. Wispy belongs to BrewedOps and is not under the MIT License of the rest: keep it for films about Wispy. For another film put the user's own product or figure in the boat, through the `draw` of `motion.boat`: a phone, a parcel, a plant. The cup can be a coin or a page, as long as it falls and adds to the level.
+`wispy.js` draws Wispy, a small ghost of BrewedOps. Its art is not under the MIT License of the rest: keep it for films about Wispy. Every other film puts its own actor in. Write one script, `mine.js` beside the Scenes, that every Scene loads after `style/motion.js`, and call it right after `motion.page()`:
+
+```js
+motion.yours({ actor, cup })
+```
+
+`actor(g, { pose, since, now, look, blink, hands })` draws it in a box 200 wide and 186 high: its soles in the middle of the lower edge (100, 186), its body from 38 to 162, its eyes at 70, 64 and 130, 64. A person, an animal, or the thing itself with two eyes and two short legs. It stands on the rim at night, and in the boat you see it from the waist up, lit by the lamp: light skin, a pale or red or yellow top, not blue and not brown. Large head, one strong colour of its own, dark outlines 6 wide, no fine lines. `hands` says where its two hands are now, `{ L: [x, y], R: [x, y] }` in the same box: lead both arms from the shoulders (60, 122 and 140, 122) there, so that it really touches what it touches. `look` moves the pupils and the face. The film hops, leans, squashes and lights it: draw it upright, in one place, in plain colours, with no shadow and no light of your own. The poses it is given: `proud`, `idle`, `droopy`, `ready`, `squeeze`, `talk`, `fright`, `sleep`, `cheer`: at least other eyes, brows and another mouth for each. Hair, skin, clothes and colours are the same in every Scene.
+
+`cup(g, full)` draws what it pours from, in its right hand: the hand holds it at 0, 0, it is 40 wide and goes up to -34: a jar, a ladle, a can, a mug with a sign. The film tips it.
 
 ## The examples
 

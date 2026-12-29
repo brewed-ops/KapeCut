@@ -123,6 +123,7 @@
               motion.title(g, u, two, { face: { weight: 900, stretch: 100, track: -0.02 }, spread: 0.25, each: 0.24 })
             }
             g.restore()
+            motion.shade(g, 0.42 * dive) // the white comes in its own shadow
           },
           (u) => ({ soft: along([[0, 16], [0.45, 4], [DROP, 5], [DROP + 0.2, 14], [2.2, 5], [3.5, 5], [4, 22]], u), dots: u < DROP ? 0.35 : 0.8, bend: along([[DROP, 0.02], [DROP + 0.2, 0.2], [2.3, 0.03], [3.5, 0.03], [4, 0.3]], u), focus: [0.5, 0.5], flash: u >= 2.0 && u < 2.034 ? 1 : 0, fade: into((u - 3.85) / 0.15), ink: '#e9e7de' }),
         ),

@@ -45,7 +45,7 @@ The foot of the number is always a little behind the hair, and no more than its 
 ## Motion
 
 - **Behind**: words come out from behind the body, 0.72 of their size, on a spring (230, 22), 0.09 apart. **In front**: they come from the camera, 1.75 times as large, on a spring (340, 25). `motion.weave` does both, `near: true` is the front. They leave the way they came.
-- **A click**: the picture gets a third brighter for one Frame and is itself again after 0.15. The number shakes on its wires and loses degrees. A print springs out of the phone and flies to its place in the wall (90, 15).
+- **A click**: its light falls on the figure and on what is near the phone, up in 0.05 and down in 0.4 (`motion.click`). The sky, the ground and the picture as a whole stay nearly as dark as they were. The number shakes on its wires and loses degrees. A print springs out of the phone and flies to its place in the wall (90, 15).
 - **The storm**: the clicks get closer, from 0.62 apart down to 0.06. Only some of them flash, never more than three in a second: more can hurt people. The rest only add a print.
 - **The number** changes between two Frames and never blurs. Under 45 degrees it flickers.
 - **It goes out**: half a second of stutter, then dark for 1.3.
@@ -62,7 +62,7 @@ The foot of the number is always a little behind the hair, and no more than its 
 - A number that only stands there. If it changes, the light on the floor, the plants and the speaker changes with it.
 - Words on the eyes or the mouth, and two serif words at once except in the one sentence of the film.
 - Photos that do not belong: twelve of the same thing from different sides are the joke.
-- A full flash more than three times a second.
+- A flash that makes the whole picture bright, or one more than three times a second. Never lay white over the picture.
 
 ## The speaker
 

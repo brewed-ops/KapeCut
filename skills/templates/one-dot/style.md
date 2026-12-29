@@ -45,7 +45,7 @@ At most 21 letters in a line. Never more than one thought in the picture.
 - **The run**: the dot writes a line in 0.86, the next in 0.68, 0.5, 0.38, then laps of 0.27 down to 0.15. The actor follows 0.34 to 0.24 behind and shoulders the letters apart, 0.13 up and 0.085 down in turn; they swing back when it is gone. The lines lean by 0.16 with the speed.
 - **The full stop**: it drops in 0.22, then swells in three beats 0.44 apart (0.075, 0.17, 0.42), shoves the words out of the picture and is the night 0.36 after the last.
 - **The light**: `motion.lit` draws a thing only as bright as the light on it; `motion.lantern` puts the light inside the actor. It comes up on a slow spring (120, 9) that goes past 1 once.
-- **Morning**: the dot crouches, then the page opens from it in 0.62, slow first (`x ** 2.4`), and what was pale is ink.
+- **Morning**: the dot crouches, then the page opens from it in 0.62, slow first (`x ** 2.4`), and what was pale is ink. It opens in first light, grey, and gets its full light in the 0.3 s after: dark never turns to white at once.
 - **Camera**: 1.8 close on the first word, back to 1.08 as the dot falls. After that no more than 14%, and a knock of 0.004 to 0.03 for a hit.
 - **Blur**: `motion.film` around every Scene draws a fast Frame up to 32 times and averages. The lens is open for 0.02.
 

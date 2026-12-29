@@ -100,17 +100,21 @@ const motion = (() => {
       gl_FragColor = vec4(dev(col), 1.);
     }`
   const SOLID = `${COMMON}
-    uniform sampler2D A; uniform vec4 at; uniform vec4 pose; uniform vec4 state; uniform vec4 face; uniform vec3 bandc, core; uniform float grain, far;
+    uniform sampler2D A; uniform vec4 at; uniform vec4 pose; uniform vec4 state; uniform vec4 face; uniform vec3 bandc, core; uniform float grain, far; uniform sampler2D D, E; uniform float own, deep;
     float smin(float a, float b, float k){ float h = max(k - abs(a - b), 0.) / k; return min(a, b) - h * h * k * .25; }
     float seg(vec2 p, vec2 a, vec2 b){ vec2 d = b - a; return length(p - a - d * clamp(dot(p - a, d) / dot(d, d), 0., 1.)); }
     float tails(vec2 p){ float w = .018 * sin(time * 5. + p.x * 9.); return min(seg(p, vec2(.35, -.215), vec2(.50, -.285 + w)) - .017 - max(p.x - .35, 0.) * .10, seg(p, vec2(.35, -.205), vec2(.485, -.125 + w)) - .015 - max(p.x - .35, 0.) * .10); }
+    // a shape of the film's own: how far each point is from its edge, 1.5 wide, two bytes to a point
+    float dist(vec2 i){ vec4 t = texture2D(D, (clamp(i, vec2(0.), vec2(255.)) + .5) / 256.); return (t.r * 255. * 256. + t.g * 255.) / 65535. * 2. - 1.; }
+    float mine(vec2 p){ vec2 q = (p / 1.5 + .5) * 256. - .5, i = floor(q), f = q - i; float out_ = length(max(abs(p) - .745, 0.)); return mix(mix(dist(i), dist(i + vec2(1, 0)), f.x), mix(dist(i + vec2(0, 1)), dist(i + 1.), f.x), f.y) + out_; }
     // the ghost, 1 high, its middle at 0
     float shape(vec2 p){
+      if (own > .5) return mine(p);
       float dome = length(p - vec2(0., -.14)) - .36; float hw = .36 + .035 * clamp((p.y + .14) / .5, 0., 1.);
       float hem = .455 + .040 * cos(p.x / .375 * 6.2832 + 3.1416 + sin(time * 2.6) * .55) ; vec2 q = vec2(abs(p.x) - hw, (p.y - hem) * .86);
       float side = length(max(q + .06, 0.)) + min(max(q.x + .06, q.y + .06), 0.) - .06; float b = p.y < -.14 ? dome : side;
       float a = min(seg(p, vec2(-.38, .12), vec2(-.425, .185)), seg(p, vec2(.38, .12), vec2(.425, .185))) - .047; return smin(b, a, .055); }
-    float hi(vec2 p){ float d = shape(p); float t = clamp(-d / .30, 0., 1.); return .26 * sqrt(max(0., 1. - (1. - t) * (1. - t))); }
+    float hi(vec2 p){ float d = shape(p); float t = clamp(-d / deep, 0., 1.); return .26 * (deep / .30) * sqrt(max(0., 1. - (1. - t) * (1. - t))); }
     vec3 behind(vec2 P){ vec2 q = P * unit / size + .5; vec2 m = vec2(1.) - abs(1. - abs(mod(q, 2.)));  m = clamp(m, .001, .999); return lin(texture2D(A, vec2(m.x, 1. - m.y)).rgb); }
     void main(){
       vec2 px = vec2(gl_FragCoord.x, size.y - gl_FragCoord.y), P = (px - size * .5) / unit; vec3 col = lin(texture2D(A, vec2(px.x, size.y - px.y) / size).rgb);
@@ -138,13 +142,14 @@ const motion = (() => {
           pearl *= .80 + .32 * n.z; pearl += .5 * win + .12 * fr; g = mix(g, pearl, lv * .93 * step(.001, state.x));
           g += core * 1.6 * exp(-pow((e.y - mix(.62, -.66, state.x)) * 16., 2.)) * step(.001, state.x) * (1. - step(.999, state.x));
           // what makes it somebody
-          float see = state.y; float by = e.y + .185 + .020 * cos(e.x * 4.2); float b = smoothstep(.043, .037, abs(by)); vec3 bc = bandc * (.55 + .6 * n.z) + bandc * win; g = mix(g, mix(g * bandc * 3.2 + bandc * .12, bc, .35 + .6 * state.x), b * see);
+          if (own > .5) { vec4 pt = texture2D(E, clamp(e / 1.5 + .5, 0., 1.)); vec3 mc = lin(pt.rgb / max(pt.a, .001)) * (.72 + .36 * n.z) + .45 * win; g = mix(g, mc, pt.a * state.y * mix(.14, 1., lv * step(.001, state.x))); }
+          float see = state.y * (1. - own); float by = e.y + .185 + .020 * cos(e.x * 4.2); float b = smoothstep(.043, .037, abs(by)); vec3 bc = bandc * (.55 + .6 * n.z) + bandc * win; g = mix(g, mix(g * bandc * 3.2 + bandc * .12, bc, .35 + .6 * state.x), b * see);
           vec2 ey = vec2(abs(e.x - face.x * .5) - .128, e.y + .005 - face.y * .5) ; float op = max(face.z, .10); float ed = length(ey / vec2(.032, .055 * op)) - 1.; float eye = smoothstep(.06, -.06, ed * 1.); if (face.z < .16) { vec2 lid = ey + vec2(0., .016); float lr = length(lid); eye = smoothstep(.0085, .0055, abs(lr - .034)) * smoothstep(.40, .62, lid.y / max(lr, .001)); } 
           vec3 ink = vec3(.006, .005, .010); g = mix(g, ink, eye * see); vec2 gm = vec2(e.x - face.x * .5, e.y + .005 - face.y * .5); float gi = max(smoothstep(.0125, .0095, length(gm - vec2(-.136 + face.x * .1, -.022))), smoothstep(.0125, .0095, length(gm - vec2(.120 + face.x * .1, -.022)))); g = mix(g, vec3(1.), gi * see * step(.5, op));
           vec2 mo = e - vec2(face.x * .5, .058 + face.y * .5); float mr = length(mo - vec2(0., -.045 + .0 * face.w)); float mth = smoothstep(.0075, .0045, abs(mr - .055)) * smoothstep(.55, .72, (mo.y + .045) / max(mr, .001)); g = mix(g, ink, mth * see * face.w);
           col = mix(col, g, in_);
         }
-        float tk = smoothstep(w, -w, tl) * step(0., d) * at.w * state.y; col = mix(col, bandc * (.75 + .5 * smoothstep(.0, -.02, tl)) * mix(.55, 1., state.x), tk * mix(.8, 1., state.x));
+        float tk = smoothstep(w, -w, tl) * step(0., d) * at.w * state.y * (1. - own); col = mix(col, bandc * (.75 + .5 * smoothstep(.0, -.02, tl)) * mix(.55, 1., state.x), tk * mix(.8, 1., state.x));
       }
       vec2 z = P / vec2(size.x / size.y, 1.) ; col *= 1. - far * smoothstep(.35, .85, length(z));
       col = dev(col); col += (h1(px + fract(time * 3.1) * 71.) - .5) * grain; gl_FragColor = vec4(col, 1.);
@@ -185,6 +190,60 @@ const motion = (() => {
     gl.bindFramebuffer(gl.FRAMEBUFFER, screen.to)
     gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, screen.board, 0)
     gl.viewport(0, 0, c.width, c.height)
+    screen.shape = texture()
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 256, 256, 0, gl.RGBA, gl.UNSIGNED_BYTE, own.shape ? distances() : null)
+    for (const k of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER]) gl.texParameteri(gl.TEXTURE_2D, k, gl.NEAREST)
+    screen.look = texture(1, 1)
+  }
+  // ---- a clear one of this film's own ----
+  const own = {}
+  let deep = 0.3
+  /**
+   * What this film brings instead of Wispy. Call it once in every Scene, right after motion.page(), with the same things.
+   * shape: its outline, one SVG path, 1000 high, its middle at 0, 0, at most 1300 wide. Holes count (evenodd).
+   * look(g, { open, look, smile, now }): its colours and its face for the moments when the light is on, painted over that shape in the same
+   * measures. open: 0 to 1, how open its eyes are; look: [x, y], where they look; smile: 0 to 1.
+   */
+  const yours = (mine) => {
+    Object.assign(own, mine)
+    own.path = new Path2D(mine.shape)
+  }
+  /** How far each of 256 x 256 points is from the edge of the shape, under 0 inside, a little rounded, as two bytes each. */
+  const distances = () => {
+    const N = 256
+    const c = Object.assign(document.createElement('canvas'), { width: N, height: N })
+    const g = c.getContext('2d', { willReadFrequently: true })
+    g.setTransform(N / 1500, 0, 0, N / 1500, N / 2, N / 2)
+    g.fill(own.path, 'evenodd')
+    const alpha = g.getImageData(0, 0, N, N).data
+    const inside = Float32Array.from({ length: N * N }, (_, i) => alpha[i * 4 + 3] / 255)
+    // the way to the nearest point of the other side, one row at a time and then one column at a time
+    const far = (from) => {
+      const d = Float32Array.from(inside, (a) => (from(a) ? 0 : 1e6))
+      const line = (at) => {
+        const f = Array.from({ length: N }, (_, i) => d[at(i)])
+        for (let i = 0; i < N; i++) {
+          let best = f[i]
+          for (let k = 1; k * k < best && k < N; k++) best = Math.min(best, (f[i - k] ?? 1e6) + k * k, (f[i + k] ?? 1e6) + k * k)
+          d[at(i)] = best
+        }
+      }
+      for (let y = 0; y < N; y++) line((i) => y * N + i)
+      for (let x = 0; x < N; x++) line((i) => i * N + x)
+      return d
+    }
+    const [toIn, toOut] = [far((a) => a >= 0.5), far((a) => a < 0.5)]
+    let field = toIn.map((v, i) => (Math.sqrt(v) - Math.sqrt(toOut[i]) + (v > 0 ? -0.5 : 0.5)) * (1.5 / N))
+    // soft along its ridges, as poured glass is
+    for (let pass = 0; pass < 3; pass++)
+      for (const step of [1, N]) field = field.map((v, i) => (field[i - 2 * step] ?? v) * 0.1 + (field[i - step] ?? v) * 0.2 + v * 0.4 + (field[i + step] ?? v) * 0.2 + (field[i + 2 * step] ?? v) * 0.1)
+    deep = clamp(-field.reduce((a, b) => Math.min(a, b), 0) * 0.85, 0.06, 0.3)
+    const bytes = new Uint8Array(N * N * 4)
+    field.forEach((v, i) => {
+      const n = Math.round(clamp(v / 2 + 0.5) * 65535)
+      bytes.set([n >> 8, n & 255, 0, 255], i * 4)
+    })
+    return bytes
   }
   /** From the picture to the board, as the camera sees it: both in parts of S from the middle. And the way back. */
   const LENS = 2.4
@@ -269,6 +328,22 @@ const motion = (() => {
     gl.uniform4f(G.at('face'), o.look?.[0] ?? 0, o.look?.[1] ?? 0, o.open ?? 1, o.smile ?? 1)
     gl.uniform3f(G.at('bandc'), ...lin(o.band ?? C.red))
     gl.uniform3f(G.at('core'), ...lin(o.core ?? '#f07be8'))
+    gl.uniform1f(G.at('own'), own.shape ? 1 : 0)
+    gl.uniform1f(G.at('deep'), deep)
+    bind(3, screen.shape)
+    gl.uniform1i(G.at('D'), 3)
+    gl.uniform1i(G.at('E'), 4)
+    if (own.look && o.seen > 0) {
+      const f = sheet('look', 768, 768).getContext('2d')
+      f.setTransform(1, 0, 0, 1, 0, 0)
+      f.clearRect(0, 0, 768, 768)
+      f.setTransform(768 / 1500, 0, 0, 768 / 1500, 384, 384)
+      f.lineJoin = f.lineCap = 'round'
+      f.save()
+      own.look(f, { open: clamp(o.open ?? 1), look: (o.look ?? [0, 0]).map((v) => clamp(v * 20, -1, 1)), smile: o.smile ?? 1, now: u })
+      f.restore()
+      bind(4, screen.look, f.canvas)
+    } else bind(4, screen.look)
     gl.uniform1f(G.at('grain'), look.grain ?? 0.014)
     gl.uniform1f(G.at('far'), look.far ?? 0.35)
     gl.bindFramebuffer(gl.FRAMEBUFFER, null)
@@ -338,12 +413,45 @@ const motion = (() => {
     }
     return l
   }
+  /** The same in a shape of the film's own. When it opens over the picture its middle opens as a circle, so a thin shape clears it too. */
+  const dawnIn = (g, h, day) => {
+    const cut = sheet('dawn').getContext('2d')
+    const fill = (p, k) => {
+      p.save()
+      p.translate(W / 2, H / 2)
+      p.beginPath()
+      p.arc(0, 0, day ? Math.max(0, h * k - S) * 0.36 : 0, 0, 7)
+      p.fill()
+      p.scale((h * k) / 1000, (h * k) / 1000)
+      p.fill(own.path, 'evenodd')
+      p.restore()
+    }
+    const rims = [[1, '#c9f1f5'], [1.035, '#4f9fb8'], [1.1, C.navy], [1.2, C.night]]
+    const sky = g.createLinearGradient(0, H / 2 - h * 0.5, 0, H / 2 - h * 0.18)
+    for (const [at, color] of [[0, '#8fecec'], [0.35, '#74e8e8'], [1, C.paper]]) sky.addColorStop(at, color)
+    g.save()
+    g.filter = `blur(${h * 0.018 * scale}px)`
+    if (!day) for (const [k, color] of [[1.2, C.navy], [1.1, '#4f9fb8'], [1.035, '#c9f1f5'], [1, sky]]) (g.fillStyle = color), fill(g, k)
+    else
+      for (const [k, color] of rims) {
+        cut.setTransform(1, 0, 0, 1, 0, 0)
+        cut.globalCompositeOperation = 'source-over'
+        cut.fillStyle = color
+        cut.fillRect(0, 0, cut.canvas.width, cut.canvas.height)
+        cut.globalCompositeOperation = 'destination-out'
+        cut.setTransform(scale, 0, 0, scale, 0, 0)
+        fill(cut, k)
+        g.drawImage(cut.canvas, 0, 0, W, H)
+      }
+    g.restore()
+  }
   /**
    * The next Scene's day opens inside the clear one, in its own shape, and goes on opening over the cut: light never comes in one Frame.
    * h: how tall the opening is. Before the cut (day false) the day lies on the night; after it the night still stands round the day.
    */
   const dawn = (g, h, day = false) => {
     if (h <= 0) return
+    if (own.shape) return dawnIn(g, h, day)
     const shape = (k) => {
       const p = new Path2D()
       const half = new Path2D('M0 -.5C.2 -.5 .36 -.38 .36 -.12L.36 -.05C.44 .02 .5 .1 .46 .17C.43 .22 .38 .2 .365 .17L.38 .36C.36 .46 .28 .5 .2 .5C.1 .5 .08 .42 0 .42C-.08 .42 -.1 .5 -.2 .5C-.28 .5 -.36 .46 -.38 .36L-.365 .17C-.38 .2 -.43 .22 -.46 .17C-.5 .1 -.44 .02 -.36 -.05L-.36 -.12C-.36 -.38 -.2 -.5 0 -.5Z')
@@ -375,5 +483,5 @@ const motion = (() => {
     const t = new URLSearchParams(location.search).get('t')
     if (t !== null) window.ready.then(() => window.renderAt(Number(t)), (e) => (document.body.textContent = `window.ready failed: ${e}`))
   }
-  return { get ready() { return ready() }, page, film, still, C, clamp, mix, smooth, out, into, both, hash, spring, ringing, along, blend, rgb, spot, font, lay, say, dawn, line, get scale() { return scale } }
+  return { get ready() { return ready() }, page, film, yours, still, C, clamp, mix, smooth, out, into, both, hash, spring, ringing, along, blend, rgb, spot, font, lay, say, dawn, line, get scale() { return scale } }
 })()

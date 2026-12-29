@@ -512,6 +512,73 @@ const motion = (() => {
     const down = landed + crouch
     return { x: here.x, y: y(here, u), r: 0, sx: 1 + down * 0.7, sy: Math.max(0.3, 1 - down), air: 0 }
   }
+  // ---- an actor of this film's own, in Wispy's place ----
+  const mine = {}
+  const coat = (name, n) => {
+    const c = sheet(name, n, n)
+    if (c.width !== n) c.width = c.height = n
+    const p = c.getContext('2d')
+    p.setTransform(1, 0, 0, 1, 0, 0)
+    p.globalCompositeOperation = 'source-over'
+    p.globalAlpha = 1
+    p.clearRect(0, 0, n, n)
+    return p
+  }
+  /** Wispy, or the actor given to motion.yours, in the same box, with the same hops, lean and squash and the same light on it. */
+  const player = (g, u, part, act) => {
+    if (!mine.actor) return wispy.draw(g, u, part, act)
+    const at = wispy.where(u, part, act)
+    const [o, x, y] = [[0, 0], [1, 0], [0, 1]].map(at.out)
+    const [a, b, c, d] = [x[0] - o[0], x[1] - o[1], y[0] - o[0], y[1] - o[1]]
+    const back = ([X, Y]) => ((X -= o[0]), (Y -= o[1]), [(d * X - c * Y) / (a * d - b * c), (a * Y - b * X) / (a * d - b * c)])
+    const now = (list, value) => {
+      const i = Math.max(0, list.findLastIndex((k) => u >= k[0]))
+      return mix(value(list[Math.max(0, i - 1)]), value(list[i]), i ? smooth((u - list[i][0]) / 0.16) : 1)
+    }
+    const poses = Array.isArray(act.pose) ? act.pose : [[-9, act.pose ?? 'idle']]
+    const [since, pose] = poses.findLast((k) => u >= k[0]) ?? poses[0]
+    const looks = act.look ?? [[-9, 0, 0]]
+    const m = g.getTransform()
+    const n = 100 * Math.ceil(clamp(4.8 * Math.hypot(a, b) * Math.hypot(m.a, m.b), 2, 19))
+    const p = coat('actor', n)
+    p.scale(n / 480, n / 480)
+    p.translate(140, 190)
+    p.lineJoin = p.lineCap = 'round'
+    const hands = { L: back(at.paws.L), R: back(at.paws.R) }
+    p.save()
+    for (const side of ['L', 'R']) if (act.hold?.[side]) p.save(), p.translate(...hands[side]), act.hold[side](p), p.restore()
+    mine.actor(p, { pose, since: u - since, now: u, look: [now(looks, (k) => k[1]), now(looks, (k) => k[2])], blink: (act.blink ?? []).some((v) => u >= v && u < v + 0.12) || (u + (act.seed ?? 0) * 0.7) % 3.1 < 0.11, hands })
+    p.restore()
+    // the light of the place, and the shade on its other side
+    const lay = (color, k, lx, ly) => {
+      if (!(k > 0.01)) return
+      const f = p.createRadialGradient(100 + lx * 75, 104 + ly * 85, 6, 100 + lx * 75, 104 + ly * 85, 170)
+      f.addColorStop(0, color)
+      f.addColorStop(1, color + '00')
+      p.globalAlpha = clamp(k)
+      p.fillStyle = f
+      p.fillRect(-140, -190, 480, 480)
+    }
+    const { light, shade = 0 } = act
+    p.globalCompositeOperation = 'source-atop'
+    if (light) lay('#1c1630', shade * 0.75, -(light.x ?? 0), -(light.y ?? 1) * 0.6), lay(light.color, (light.k ?? 0.3) * 0.5, light.x ?? 0, light.y ?? 1)
+    g.save()
+    g.globalAlpha *= part.opacity ?? 1
+    g.transform(a, b, c, d, ...o)
+    g.drawImage(p.canvas, -140, -190, 480, 480)
+    g.restore()
+    return at
+  }
+  /**
+   * What this film brings instead of Wispy. Call it once in every Scene, right after motion.page(), with the same things.
+   * actor(g, { pose, since, now, look, blink, hands }): draws it in a box 200 wide and 186 high, its soles in the middle of the lower
+   * edge (100, 186), its body from 38 to 162, its eyes at (70, 64) and (130, 64). pose: the name the Scene gives for this moment, look:
+   * [x, y], where it looks, -1 to 1. hands: { L: [x, y], R: [x, y] }, where its hands are now: lead both arms there. The film moves,
+   * leans, squashes and lights it.
+   * arm: [line, skin], the colours of the one arm that comes up out of the heap.
+   */
+  const yours = (all) => Object.assign(mine, all)
+
   /** The actor from the feet that hops (or a Scene) gives, moved along when the user drags its Part (home: where the Scene has it). */
   const ghost = (g, u, part, feet, act = {}, home = part) => {
     if (u < part.from || u >= part.to) return null
@@ -531,7 +598,7 @@ const motion = (() => {
       mark(g, ...at.paws.R)
       return at
     }
-    return wispy.draw(g, u, part, all)
+    return player(g, u, part, all)
   }
 
   const still = () => {
@@ -539,7 +606,8 @@ const motion = (() => {
     if (t !== null) window.ready.then(() => window.renderAt(Number(t)), (e) => (document.body.textContent = `window.ready failed: ${e}`))
   }
   return {
-    ready: face.load(), page, film, C, RAD, clamp, mix, smooth, out, into, hash, spring, enter, ring, blend, shake, camera, put, paper, shadow, word, stamped, dropped, topOf, slip, note, shot, shatter, drift, deep, rollers, lay, setFont, hops, ghost, still, mark, sheet,
+    ready: face.load(), page, film, C, RAD, clamp, mix, smooth, out, into, hash, spring, enter, ring, blend, shake, camera, put, paper, shadow, word, stamped, dropped, topOf, slip, note, shot, shatter, drift, deep, rollers, lay, setFont, hops, ghost, yours, still, mark, sheet,
     get dry() { return dry },
+    get arm() { return mine.arm ?? [wispy.INK.line, wispy.INK.sheet] },
   }
 })()

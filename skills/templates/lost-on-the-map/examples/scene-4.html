@@ -84,10 +84,11 @@
               }
               if (slip) motion.slip(g, u, slip, x + slip.x - W / 2, y + slip.y - H * 0.45 + slip.h / 2, { color: slip.color, turn: i % 2 ? 0.025 : -0.03 })
             })
+            motion.shade(g, 0.42 * (1 - smooth(u / 0.5))) // the yellow comes out of the shadow
           },
           (u) => {
             const fast = Math.min(1, Math.abs(gone(u + 0.03) - gone(u - 0.03)) * 9)
-            return { soft: 5 + 12 * fast, bend: 0.03 + 0.12 * fast, shift: 2 + 3 * fast, focus: [0.5, 0.45], fade: 1 - clamp(u / 0.1), ink: '#f6cf1d' }
+            return { soft: 5 + 12 * fast, bend: 0.03 + 0.12 * fast, shift: 2 + 3 * fast, focus: [0.5, 0.45], fade: 1 - clamp(u / 0.1), ink: '#a88d18' }
           },
         ),
       )

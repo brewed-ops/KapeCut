@@ -4,6 +4,8 @@ Words are things with weight here, and one small actor has to deal with them. It
 
 Before any code, write the story in one sentence: who wants what, what falls on them, what breaks, what is left. If the actor could be taken out and the film still worked, the story is not there yet.
 
+**Only a few words from the user.** Then the promise is theirs in 3 to 5 short words, and what attacks is the ordinary thing in its way, that everybody in their place knows (`now`, `more`, `later`). The notes are what people really say to somebody like them, in their language, without names of persons, prices or claims. The card in the dark is one piece of their work: what it is, how long it takes (made up, plainly round), and what the work makes, line by line. The name is the one they gave; without one, the thing itself in one word.
+
 Sizes below are parts of the picture's short side `S`. Times are seconds.
 
 ## Colours
@@ -60,7 +62,7 @@ Everything is a push from something else. Nothing fades in, nothing slides in by
 
 22 to 25 s, five Scenes. Hits come 0.3 to 0.55 apart, then one hold of 1 s or more where nearly nothing moves. There are three holds: the finished line, the push against the big word, the heap with one paw. While it works the picture is quiet but never still: lines appear, minutes run. The break is at about two thirds of the way in, and it is the loudest thing in the film.
 
-Each cut has a reason you can see: the floor drops away and the next Scene has the fall; a shadow grows and the next Scene has what throws it; it leaps out at the top, the camera goes after it, and the name comes down with it. The last Frame is the actor at the lens, and so is the first.
+Each cut has a reason you can see: the floor drops away and the next Scene has the fall; a shadow grows and the next Scene has what throws it; it leaps out at the top, the camera goes after it, and the name comes down with it. The last Frame is the actor at the lens, and so is the first; it comes there out of the light, half dark, so the picture does not jump to white.
 
 ## Avoid
 
@@ -70,10 +72,18 @@ Each cut has a reason you can see: the floor drops away and the next Scene has t
 - A hold with nothing alive in it: it breathes, blinks, one thing still swings.
 - A glow on a word, sparks for joy, a second colour.
 - More than one break.
+- A dark picture that turns white within a few Frames: what is pale comes up out of its own shadow.
+- A word cut off by the edge while it can be read, or the actor at rest on a letter that is needed to read it.
 
 ## The actor
 
-`wispy.js` draws Wispy, a small ghost, from its Part: place, size, turn and the colour of its headband. Its poses, paws, look, mouth and outfits are listed at the top of the file. Wispy belongs to BrewedOps and is not under the MIT License of the rest: keep it for films about Wispy. For another film, put the user's own product in its place: anything that can be drawn as a function of the moment. `motion.hops` gives the feet of any actor (`x`, `y`, `r`, `sx`, `sy`); draw a box, a cup or a logo there and it gets the same weight. A thing without a face shows what it wants by leaning, crouching and turning.
+`wispy.js` draws Wispy, a small ghost of BrewedOps. Its art is not under the MIT License of the rest: keep it for films about Wispy. Every other film puts its own actor in. Write one script, `mine.js` beside the Scenes, that every Scene loads after `style/motion.js`, and call it right after `motion.page()`:
+
+```js
+motion.yours({ actor, arm: ['#3b2416', '#4f9a5a'] })
+```
+
+`actor(g, { pose, since, now, look, blink, hands })` draws it in a box 200 wide and 186 high: its soles in the middle of the lower edge (100, 186), its body from 38 to 162, its eyes at 70, 64 and 130, 64. A person, an animal, or the thing itself with two eyes and two short legs. It is 0.27 wide on pale paper and in the dark: it has to be seen on both, so not white and not blue. Large head, one strong colour of its own, dark outlines 6 wide, no fine lines. `hands` says where its two hands are now, `{ L: [x, y], R: [x, y] }` in the same box: lead both arms from the shoulders (60, 122 and 140, 122) there, so that it really touches what it touches. `look` moves the pupils and the face. The film hops, leans, squashes and lights it: draw it upright, in one place, in plain colours, with no shadow and no light of your own. The poses it is given: `fright`, `ready`, `proud`, `stern`, `strain`, `squeeze`, `cheer`, `idle`, `talk`, `droopy`: at least other eyes, brows and another mouth for each. Hair, skin, clothes and colours are the same in every Scene. In Scene 2 it stems both hands against the big word, in Scene 3 one arm comes up out of the heap: `arm` is its line and its sleeve.
 
 ## The examples
 
