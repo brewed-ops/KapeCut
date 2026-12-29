@@ -121,7 +121,7 @@ const motion = (() => {
       float where_ = smoothstep(.42, .7, n(u / 210. + 7.)) * .75 + .25; float mid = smoothstep(.04, .2, l) * (1. - smoothstep(.62, .95, l));
       col *= 1. - dots * smoothstep(2.2, 3.8, 5.2 * unit) * where_ * mid * (smoothstep(.25, .5, d) * .62 - .1);
       float cloth = (n(vec2(u.x / 1.6, u.y / 34.)) + n(vec2(u.x / 34., u.y / 1.6)) - 1.) * .5; float stain = n(u / 130.) * .6 + n(u / 41. + 9.) * .4 - .5;
-      col *= 1. + grain * (cloth * .22 + stain * .20); col += grain * ((h(px + fract(time * 7.31) * 91.) - .5) * .05 + .012 * stain);
+      col *= 1. + grain * (cloth * .22 + stain * .20); col += grain * ((h(px + fract(time * 7.31) * 91.) - .5) * .02 + .012 * stain);
       col = mix(col, abs(vec3(1., .82, .8) - vec3(l * .15 + col.r * .1, l * 1.6, l * 1.55)), flash);  // one Frame of the negative
       col *= 1. - .5 * smoothstep(.35, .95, length(a)); col = mix(col, ink, fade);
       gl_FragColor = vec4(col, 1.);
