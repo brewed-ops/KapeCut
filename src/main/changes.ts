@@ -56,7 +56,11 @@ function keysBetween(from: Obj, to: Obj, inEntry: boolean) {
   return keys
 }
 
-function entriesBetween(from: unknown[], to: unknown[]): Entry[] {
+/**
+ * Which entry of one list is which of the other. moved: its place in the order changed. gone and come: the places of those
+ * only one list has.
+ */
+export function pairsBetween(from: unknown[], to: unknown[]) {
   // The pairs that kept their order and look most alike together.
   const best = Array.from({ length: from.length + 1 }, () => new Array<number>(to.length + 1).fill(0))
   const alike = from.map((a) => to.map((b) => likeness(a, b)))
@@ -79,6 +83,11 @@ function entriesBetween(from: unknown[], to: unknown[]): Entry[] {
     gone.splice(gone.indexOf(i), 1)
     come.splice(come.indexOf(j), 1)
   }
+  return { pairs, gone, come, keptFrom, keptTo }
+}
+
+function entriesBetween(from: unknown[], to: unknown[]): Entry[] {
+  const { pairs, gone, come, keptFrom, keptTo } = pairsBetween(from, to)
   const side = (list: unknown[], other: unknown[], kept: Set<number>, at: number): Side => {
     const next = list.findIndex((_, n) => n > at && kept.has(n))
     return { value: list[at], at, twins: other.filter((e) => same(e, list[at])).length, ...(at && { prev: tagOf(list[at - 1]) }), ...(next > 0 && { next: tagOf(list[next]) }) }
