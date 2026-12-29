@@ -68,11 +68,24 @@ Then, with no `project.json` in the folder, go on with the steps below, or with 
 - `scenes`: at least one file name, in play order. An entry may also be an object that says which part of the Scene plays, see [Strips](#strips). Paths stay inside the Project folder, forward slashes only (`scenes/intro.html` is fine, `../x.html` is refused).
 - `name`: optional, shown in KapeCut's title bar and used as the export file name.
 - `platforms`: where it will be posted, from step 1: any of `tiktok`, `instagram-reels`, `facebook-reels`, `youtube-shorts`; `[]` when the user wants none. The user can change it in KapeCut, so read it again before you edit Scenes. When it is missing from a 9:16 Project, ask.
-- `audio`: optional, a list of Audio files the user supplied, `[{ "file": "music.mp3", "start": 0, "volume": 0.8 }]`. `file` follows the same path rule as `scenes`; `start` is seconds of Project time (0 or more); `volume` is 0 to 1 and defaults to 1. Each gets a lane on KapeCut's Timeline, plays with the Scenes and is mixed into the Export's one AAC track at its start and volume (cut where the video ends). An entry may also play a piece of the file and fade, see [Sounds](#sounds). A listed file that is missing stops the Export, so list only files that are in the folder.
+- `audio`: optional, a list of Audio files the user supplied, `[{ "file": "music.mp3", "start": 0, "volume": 0.8 }]`. `file` follows the same path rule as `scenes`; `start` is seconds of Project time (0 or more); `volume` is 0 to 1 and defaults to 1. Each gets a lane on KapeCut's Timeline, plays with the Scenes and is mixed into the Export's one AAC track at its start and volume (cut where the video ends). An entry may also play a piece of the file, fade, have volume points, be muted or be locked, see [Sounds](#sounds). A listed file that is missing stops the Export, so list only files that are in the folder.
 - `markers`: optional, moments the user marked on KapeCut's Timeline, `[{ "id": "m1", "time": 4.5, "name": "the drop" }]`. `time` is seconds of Project time (0 or more), counted from the start of the first Scene, so a marker does not move with a Scene by itself; `name` may be missing. They are for you and the user to talk about a moment ("start the headline at the drop"): work out which Scene plays there and the Scene time in it. They are never drawn and never exported. They are the user's: keep the list as it is, `id` included, unless the user asks you to add, name, move or remove one. One you add needs no `id`.
-- `soundFollows`: optional, the user's switch "Sound follows" in KapeCut. `true`: when they trim, add or remove a Scene, KapeCut moves the sounds and markers after it along. It changes nothing by itself, so your own edits move no sound. Keep it as it is.
+- `soundFollows`: optional, the user's switch "Sound follows" in KapeCut. `true`: when they trim, add or remove a Scene, KapeCut moves the sounds and markers after it along, except locked sounds. It changes nothing by itself, so your own edits move no sound. Keep it as it is.
 
 KapeCut names the key it refuses when the file is invalid, and shows it in place of the video.
+
+## What is the user's
+
+What the user set by hand in KapeCut is theirs, and it wins over yours. Keep it through every job: Notes, a Restyle, new Scenes, a tidy-up. **The one reason to change it is that the user asks for that change**, in words or in a Note ("make that shorter"). Then change it, really, and only what they asked for.
+
+| Where | The user's | When they ask you to change it |
+|---|---|---|
+| `scenes` in `project.json` | every object, and the order ([Strips](#strips)) | change that object |
+| `audio` | every field but a `start` or `volume` you wrote yourself ([Sounds](#sounds)) | change that field |
+| `markers`, `platforms`, `soundFollows` | all of it | change that key |
+| `edits.json` | all of it ([Hand edits](#hand-edits)) | run `change-hand-edit.mjs`, never write the file |
+
+Read `project.json` again right before each change to it and change that text, never write back a version you read earlier: the user may have edited it since. When a save of yours changes a hand edit, KapeCut tells the user and offers to put it back, so say at hand-over which ones you changed and that it was their request.
 
 ## Strips
 
@@ -104,22 +117,26 @@ In the film a Scene lasts what its Strips say, not `TOTAL`: `(to - from) / speed
 
 ## Sounds
 
-Each entry of `audio` is one sound on the Timeline. It plays its whole file, or the piece of it that the user cut out by hand, and may fade:
+Each entry of `audio` is one sound on the Timeline. It plays its whole file, or the piece of it that the user cut out by hand, and may fade, change its volume over time, be muted or be locked:
 
 ```json
 "audio": [
   { "file": "music.mp3", "start": 0, "volume": 0.6, "from": 12.5, "to": 30, "fadeIn": 0.5, "fadeOut": 2 },
-  { "file": "voice.wav", "start": 1.2 }
+  { "file": "voice.wav", "start": 1.2, "locked": true },
+  { "file": "rain.wav", "start": 0, "muted": true, "points": [{ "time": 1, "volume": 0.8 }, { "time": 1.5, "volume": 0.2 }] }
 ]
 ```
 
 - `from`, `to`: seconds into the sound file, where it starts and stops playing. Left out: the file's own start and end. `start` stays the Project time at which it is first heard, so with `from: 12.5` second 12.5 of the file is heard at `start`.
 - `fadeIn`, `fadeOut`: seconds. The fade in runs from the start of the piece, the fade out up to its end, in a straight line. Two that do not both fit get shorter alike.
-- Two entries of one file are one sound the user split: they keep their order and belong together.
+- `points`: how loud the sound is over time, `time` in seconds into the sound file (not the film, not the piece) in rising order, `volume` 0 to 1. A straight line between two, level before the first and after the last. The fades go over it. **While there are points, `volume` is not used**: to make such a sound quieter, scale every point.
+- `muted: true`: not heard, and not in the Export either. Its file must still be there. Never unmute it, and never read it as a sound that is not needed: leave the entry in the list.
+- `locked: true`: the user does not want this sound touched. Change nothing in the entry, do not remove it, and keep its file as it is. When the user asks for a change to it, say it is locked and ask whether to unlock it. Never lock a sound yourself unless asked.
+- Two entries of one file the user split: they keep their order and belong together.
 
-**Keep them.** Like the [Strips](#strips), these are the user's work by hand. Read `project.json` again right before you change it and carry every entry over whole, with all its fields, in its place. Change `from`, `to` or a fade only when the user asks for it ("start the music later in the song", "fade it out"): then changing that field is the right answer, never cutting the sound file itself. Leave the fields out of a sound you add, unless asked. To trim the start of a sound and keep the rest where it is, raise `start` and `from` by the same amount.
+**Keep them.** Like the [Strips](#strips), these are the user's work by hand. Read `project.json` again right before you change it and carry every entry over whole, with all its fields, in its place. Change `from`, `to`, a fade, a point or `volume` only when the user asks for it ("start the music later in the song", "fade it out", "music down while they speak"): then changing that field is the right answer, never cutting the sound file itself. Leave the fields out of a sound you add, unless asked. To trim the start of a sound and keep the rest where it is, raise `start` and `from` by the same amount; the points stay as they are. In KapeCut the user can also listen to one sound alone (solo): that is never in the file and does not change the Export.
 
-**When you replace a sound file**, its `from` and `to` still point at the old times: set them to the same moments in the new file, or tell the user. A file shorter than its cut plays less, or nothing; the final check warns about it.
+**When you replace a sound file**, its `from`, `to` and `points` still have the old times: set them to the same moments in the new file, or tell the user. A file shorter than its cut plays less, or nothing; the final check warns about it.
 
 ## Safe zone
 
@@ -199,10 +216,19 @@ A Scene from before `kcParts` writes `window.PARTS` itself, a list of `{ lane, l
 
 ### Hand edits
 
-`edits.json` in the Project holds what the user changed by hand, by Scene and Part `id`. Only KapeCut writes it: never create, change or delete it. Its values win over yours, in KapeCut, in the Export and in your stills.
+`edits.json` in the Project holds what the user changed by hand, by Scene and Part `id`. KapeCut writes it: never create, write or delete it yourself. Its values win over yours, in KapeCut, in the Export and in your stills.
 
 - Read it before you change a Scene. Work with the values the user sees, not the ones in your list.
-- When you are asked to change a value that is in it, change yours and tell the user that their own change still covers it.
+- When the user asks for a change of a value that is in it, a change in the Scene shows nothing. Change that one value there, with this skill's script (Node 18 or later):
+
+  ```sh
+  node <this skill folder>/change-hand-edit.mjs <project folder> scene-1.html headline to 1.8
+  node <this skill folder>/change-hand-edit.mjs <project folder> scene-1.html headline color --take-out
+  ```
+
+  One value for each run. The first sets it, the second takes it out, so that the Scene's own value shows again: do that when the user wants yours back. It prints what the value was; any other answer means nothing was written, and says why. Quote words and colours for the shell (`'#f0a726'`). The user can undo it in KapeCut.
+- A value that is not in `edits.json` is yours: change it in the Scene. "Make it shorter" with only `from` set by hand is a change of `to` in the Scene.
+- Never take an edit out because it is in your way, or because your drawing would look better without it: tell the user.
 - When you take a Part out or give it another `id`, its edits do nothing any more. The final check lists them: tell the user.
 
 ## Activity log
@@ -320,13 +346,13 @@ The user changed the Style of a film that has its Scenes. You redraw every Scene
 
 3. **Redraw each Scene** from the closest example, as step 3 of [Style](#style) says, in the same file. Put in the words from your list, letter for letter, with nothing added, left out or shortened, and none of the example's. A line may break elsewhere. Keep `TOTAL` and `EVENTS` as they were, and give each thing the time it had: the guide decides how it comes in, your list when. Where the guide's pace does not fit the film's times, the film's times win. The user's pictures and videos stay in, at the same moments.
 
-4. **Parts.** Keep every Part with its `id`, `lane`, `label`, `from` and `to`; its `box`, `ease` and `color` follow the new drawing, and so does the `label` of a `light` Part ("paper" is no name for a dark wall). A Part the new look has no use for (a shape, a camera push) goes, and a thing the new look adds gets one. A Scene without Parts gets its list now.
+4. **Parts.** What the user set by hand stays: read `edits.json`, whose values lie over the new look too, and take none out ([What is the user's](#what-is-the-users)). Keep every Part with its `id`, `lane`, `label`, `from` and `to`; its `box`, `ease` and `color` follow the new drawing, and so does the `label` of a `light` Part ("paper" is no name for a dark wall). A Part the new look has no use for (a shape, a camera push) goes, and a thing the new look adds gets one. A Scene without Parts gets its list now.
 
 5. **Leave the rest.** `project.json`, `edits.json`, `notes.json`, `notes/`, the sound files and `style/` stay byte for byte: `diff -r <temp dir>/original <project folder>` names only the Scenes, and shared scripts only they load (Windows: `fc /b`).
 
 6. **Check.** Compare every Scene with your list: words, `TOTAL`, times, Parts, `EVENTS`. Then the still check with the Style's step 5, at the times things come in, and the final check. Done when all of it matches and every Scene passes.
 
-7. **Hand over.** Tell the user what the new look changed in each Scene, anything you could not keep and why, and which open Notes now point at something that moved or is gone.
+7. **Hand over.** Tell the user what the new look changed in each Scene, which of their hand edits lie over it (a colour they set may not suit the new look, and is theirs to change), anything you could not keep and why, and which open Notes now point at something that moved or is gone.
 
 ## Talking-head styles
 

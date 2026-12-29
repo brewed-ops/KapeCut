@@ -13,7 +13,7 @@ import { readActivity } from './activity-file'
 import { ACTIVITY } from '../renderer/crew/activity'
 import { ownNotesWrite, writeNoteImage, writeNotes } from './notes-files'
 import { ownCopy, ownLanded, ownTemp, ownWrite } from './owned-writes'
-import { copyIn, deleteScene, listFiles, moveScene, openUndoList, readDrop, saveEdit, saveHandEdit, takeStep, trashPage, undoNames } from './project-files'
+import { copyIn, deleteScene, keepOutside, listFiles, lookOutside, lostEdits, moveScene, openUndoList, putBack, readDrop, saveEdit, saveHandEdit, takeStep, trashPage, undoNames } from './project-files'
 import { handleReference } from './reference-ipc'
 import { writeSession } from './session-file'
 import { handleTemplates, serveTemplates } from './template-bridge'
@@ -63,13 +63,18 @@ function useProject(win: BrowserWindow, dir: string) {
   const watched = resolve(dir)
   projectDir = watched
   opens++
-  openUndoList(watched, (names) => win.isDestroyed() || win.webContents.send('project:undo-names', names))
+  const tell = (channel: string) => (news: unknown) => win.isDestroyed() || win.webContents.send(channel, news)
+  openUndoList(watched, tell('project:undo-names'), tell('project:lost-edits'))
+  void lookOutside(watched)
   // Claude checks this file names the folder it works in before any job (ADR 0005). The Project still opens without it.
   writeSession(sessionFile(), watched).catch((e) => console.error('[kapecut] could not write the Session file:', e))
   stopWatch = watchProject(watched, (file) => {
     // The app's own notes.json writes never reach the page, so they reload nothing (no loop with Claude's writes).
     if (file === 'notes.json' && ownNotesWrite(watched)) return
-    if ((file === 'project.json' || file === 'edits.json') && ownWrite(join(watched, file))) return // the Timeline's own edits
+    if (file === 'project.json' || file === 'edits.json') {
+      if (ownWrite(join(watched, file))) return // the Timeline's own edits
+      void lookOutside(watched)
+    }
     // The activity log (ADR 0010) is no file of the film: only the Crew hears of it, and reads what was added.
     if (file === ACTIVITY) return void (win.isDestroyed() || win.webContents.send('activity-added'))
     // The rest of the app's own writes: temp files, Note pictures, an Export's or a Style copy's scratch. Not Claude activity (ADR 0005).
@@ -159,6 +164,12 @@ function handleProjectFiles() {
   handle('project:edit-parts', async (_e, edit: unknown) => {
     if (exporting()) throw new Error('Change the Parts once the Export is done')
     return saveHandEdit(await dir(), edit)
+  })
+  handle('project:lost-edits', () => (projectDir ? lostEdits(projectDir) : []))
+  handle('project:keep-outside', async () => keepOutside(await dir()))
+  handle('project:put-back', async () => {
+    if (exporting()) throw new Error('Put it back once the Export is done')
+    return putBack(await dir())
   })
   handle('project:undo-names', () => (projectDir ? undoNames(projectDir) : {}))
   handle('project:take-step', async (_e, way: unknown) => {

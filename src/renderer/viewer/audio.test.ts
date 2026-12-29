@@ -99,6 +99,17 @@ describe('createAudio', () => {
     expect(set).toEqual([['at', 0.25, 10], ['to', 0.5, 11], ['to', 0.5, 18], ['to', 0, 19]])
   })
 
+  it('solo plays only the sounds picked for it, by their place, and none picked plays all', () => {
+    const { ctx, sources } = fakeContext()
+    const audio = createAudio(ctx as unknown as AudioContext)
+    audio.setLanes([lane(0, 5, 0.1), lane(0, 5, 0.2), lane(0, 5, 0.3)], [1])
+    audio.play(0)
+    expect(sources.map((s) => s.volume)).toEqual([0.2])
+    audio.setSolo([])
+    audio.play(0)
+    expect(sources.slice(1).map((s) => s.volume)).toEqual([0.1, 0.2, 0.3])
+  })
+
   it('mute silences the editor and unmute brings it back', () => {
     const { ctx } = fakeContext()
     const audio = createAudio(ctx as unknown as AudioContext)

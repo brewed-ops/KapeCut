@@ -1,6 +1,7 @@
 import type { EditRole, MenuModel, RunFromMenu } from '../main/menu'
 import type { FilmLook, Loaded, Pick } from '../main/save-template'
 import type { Settings, Theme } from '../main/settings'
+import type { Lost } from '../main/hand-wins'
 import type { Taken } from '../main/project-files'
 import type { Checks, Media } from '../main/setup-checks'
 import type { UndoNames } from '../main/undo-list'
@@ -43,6 +44,13 @@ export type Bridge = {
     takeStep(way: 'undo' | 'redo'): Promise<Taken | null>
     /** Called with what Undo and Redo would take now, then on every change. */
     onUndoNames(cb: (names: UndoNames) => void): void
+    /** Called with the user's hand edits that a save from outside changed or dropped (#105), then on every change; none: []. */
+    onLostEdits(cb: (lost: Lost[]) => void): void
+    /** Puts all of them back in one step and keeps what else was saved. Read project.json and edits.json again after.
+     *  Throws during an Export. */
+    putBack(): Promise<void>
+    /** The film stays as saved, and those are no hand edits any more. */
+    keepOutside(): Promise<void>
     /** Takes Scene `index` (named `file`) out of project.json and moves its page to the OS trash. Throws on the last Scene,
      *  when the list on disk no longer has `file` there, or during an Export. Resolves to the list it took the Scene from.
      *  cut: the film time that goes with it, which sounds and markers follow when the Project says so. */
