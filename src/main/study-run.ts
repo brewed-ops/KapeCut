@@ -29,7 +29,7 @@ type Tell = (study: Study) => void
  */
 export async function studyVideo(project: string, agent: AgentName, o: { agents: Agents; signal: AbortSignal; tell: Tell; measure?: typeof measureVideo; ready?: (signal: AbortSignal) => Promise<void> }): Promise<void> {
   const follow = (await readBrief(project))?.follow
-  if (!follow) throw new Error('Add the video to follow first')
+  if (!follow) throw new Error('The video to follow is not there any more. Press Back and add it again')
   const file = join(project, follow.file)
   let study: Study = { ...NO_STUDY, at: 'measuring', working: true, agent, since: Date.now(), seconds: follow.seconds }
   const say = (more: Partial<Study>) => o.tell((study = { ...study, ...more }))

@@ -4,7 +4,7 @@ import { cpSync, existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, wri
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { boxOf } from './box'
-import { fromScratch, toEditor } from './menu'
+import { toEditor, pick, startWithoutStyle } from './menu'
 import { launch } from './launch'
 
 // The user's own video or picture as the look of the film (#84, ADR 0011): stills, the prompt, the Agent's sample, the yes.
@@ -68,11 +68,12 @@ test('on the style screen: a dropped video becomes stills, the prompt, a sample 
   const [dir, bin] = [temp('own'), temp('bin')]
   const { app, page } = await launch({ project: dir, waitForExport: false, onLaunch: (app) => trashInto(app, bin) })
   try {
-    await fromScratch(page)
-    const entry = page.locator('#pick .own-entry')
+    await startWithoutStyle(page) // "Use my own AI program": only there a look of one's own is a prompt to copy (#122)
+    await pick(page, 'File', 'New from template...')
+    const entry = page.locator('#pick .own-entry:visible')
     await expect(entry).toBeVisible({ timeout: 15_000 })
     await drop(page, entry, [video])
-    await expect(own(page).locator('#own-title')).toContainText('ready for your Agent', { timeout: 15_000 })
+    await expect(own(page).locator('#own-title')).toContainText('ready for your AI', { timeout: 15_000 })
     const stills = readdirSync(join(dir, '.kapecut', 'reference')).filter((f) => f.endsWith('.jpg'))
     await expect(own(page).locator('figure')).toHaveCount(stills.length)
     await expect(own(page).locator('figcaption').first()).toHaveText('0.0 s')
@@ -98,19 +99,19 @@ test('on the style screen: a dropped video becomes stills, the prompt, a sample 
     // In the smallest window its buttons are still in reach without a scroll.
     await page.setViewportSize({ width: 1000, height: 600 })
     await expect.poll(async () => (await boxOf(own(page))).height).toBeLessThan(552)
-    await expect(own(page).getByRole('button', { name: 'Use this Style' })).toBeInViewport({ ratio: 1 })
+    await expect(own(page).getByRole('button', { name: 'Use this look' })).toBeInViewport({ ratio: 1 })
     const first = await picture()
     await expect.poll(async () => (await picture()) !== first).toBe(true) // it plays
     await expect(page.locator('#scene-list > li')).toHaveCount(0)
     await expect(page.locator('#crew-list > li')).toHaveCount(0)
     expect(existsSync(join(dir, 'style'))).toBe(false) // nothing before the yes
 
-    await own(page).getByRole('button', { name: 'Use this Style' }).click()
-    await expect(own(page).locator('#own-title')).toHaveText('This is the Style now.')
+    await own(page).getByRole('button', { name: 'Use this look' }).click()
+    await expect(own(page).locator('#own-title')).toHaveText('This is the look now.')
     await own(page).getByRole('button', { name: 'Done' }).click()
     await expect(page.locator('#pick')).toBeHidden()
     await toEditor(page)
-    await expect(page.locator('.set-up')).toContainText('Style: Mine')
+    await expect(page.locator('.set-up')).toContainText('Look: Mine')
     expect(existsSync(join(dir, '.kapecut', 'reference', 'style'))).toBe(false)
     await expect(page.locator('#file-list > li')).toHaveCount(1) // the Style, one item
   } finally {
@@ -136,26 +137,26 @@ test('in the Templates tab of a film with a Style: a wrong file says so, the old
     await drop(page, own(page), [video, photo])
     await expect(own(page).locator('#own-status')).toContainText('Drop one video or picture')
     await drop(page, page.locator('#stage'), [photo]) // with the dialog open, all of the window is the place
-    await expect(own(page).locator('#own-title')).toHaveText('The picture is ready for your Agent.', { timeout: 15_000 })
-    await expect(own(page).locator('#own-detail')).toContainText('your Agent chooses the motion')
+    await expect(own(page).locator('#own-title')).toHaveText('The picture is ready for your AI.', { timeout: 15_000 })
+    await expect(own(page).locator('#own-detail')).toContainText('your AI chooses the motion')
     expect(readdirSync(dir).sort()).toEqual(['.kapecut', 'a.html', 'project.json', 'style'])
     await own(page).getByRole('button', { name: 'Copy the prompt' }).click()
     await expect.poll(() => clip(app)).toContain('This Project already has a Style in `style/`')
 
     writeDraft(dir)
-    await expect(own(page).locator('#own-title')).toHaveText("Your Agent's sample.")
+    await expect(own(page).locator('#own-title')).toHaveText("Your AI's sample.")
     expect(readFileSync(join(dir, 'style', 'style.md'), 'utf8')).toBe('My own rules')
-    await own(page).getByRole('button', { name: 'Use this Style' }).click()
+    await own(page).getByRole('button', { name: 'Use this look' }).click()
     const ask = page.locator('#replace-style')
-    await expect(ask).toContainText("Replace this Project's Style with Mine?")
+    await expect(ask).toContainText("Replace the look of your film with Mine?")
     await ask.getByRole('button', { name: 'Cancel' }).click()
     expect(readFileSync(join(dir, 'style', 'style.md'), 'utf8')).toBe('My own rules')
-    await own(page).getByRole('button', { name: 'Use this Style' }).click()
+    await own(page).getByRole('button', { name: 'Use this look' }).click()
     await ask.getByRole('button', { name: 'Replace' }).click()
-    await expect(own(page).locator('#own-title')).toHaveText('This is the Style now.')
+    await expect(own(page).locator('#own-title')).toHaveText('This is the look now.')
     expect(readFileSync(join(bin, 'style-old', 'style.md'), 'utf8')).toBe('My own rules')
     await own(page).getByRole('button', { name: 'Done' }).click()
-    await expect(page.locator('#templates-now')).toHaveText('Style: Mine')
+    await expect(page.locator('#templates-now')).toHaveText('Look: Mine')
     await expect(page.locator('#scene-list > li')).toHaveCount(1)
 
     // The stills stay until they are removed.
@@ -177,22 +178,24 @@ test('picked from the dialog, a long video can be cancelled and leaves nothing; 
   const { app, page } = await launch({ project: dir, waitForExport: false, onLaunch: (app) => trashInto(app, bin) })
   try {
     await answer(app, long)
-    await fromScratch(page)
-    await page.locator('#pick .own-entry').click({ timeout: 15_000 })
+    await startWithoutStyle(page) // "Use my own AI program": only there a look of one's own is a prompt to copy (#122)
+    await pick(page, 'File', 'New from template...')
+    await page.locator('#pick .own-entry:visible').click({ timeout: 15_000 })
     await own(page).getByRole('button', { name: 'Choose a file' }).click()
     await expect.poll(() => page.locator('#own-progress').evaluate((p: HTMLProgressElement) => p.value)).toBeGreaterThan(0)
     await own(page).getByRole('button', { name: 'Cancel' }).click()
     await expect(own(page).locator('#own-title')).toHaveText('Use a look you like.')
     await expect(own(page).locator('#own-status')).toBeHidden()
-    expect(readdirSync(dir)).toEqual(['project.json']) // only the first screen's choice (#113)
+    expect(readdirSync(dir).sort()).toEqual(['.kapecut', 'project.json']) // only the first screen's choice (#113)
+    expect(readdirSync(join(dir, '.kapecut'))).toEqual(['brief.json'])
 
     await answer(app, photo)
     await own(page).getByRole('button', { name: 'Choose a file' }).click()
-    await expect(own(page).locator('#own-title')).toHaveText('The picture is ready for your Agent.', { timeout: 15_000 })
+    await expect(own(page).locator('#own-title')).toHaveText('The picture is ready for your AI.', { timeout: 15_000 })
     writeDraft(dir)
     rmSync(join(dir, '.kapecut', 'reference', 'style', 'style.md'))
     await expect(own(page).locator('#own-status')).toContainText('Not whole yet: style.md is missing')
-    await expect(own(page).getByRole('button', { name: 'Use this Style' })).toBeDisabled()
+    await expect(own(page).getByRole('button', { name: 'Use this look' })).toBeDisabled()
     await page.keyboard.press('Escape')
     await expect(own(page)).toBeHidden()
     await expect(page.locator('#pick')).toBeVisible() // Escape was the dialog's

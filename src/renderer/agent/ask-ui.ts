@@ -50,24 +50,27 @@ export function wireAsk(o: { working: () => boolean; changed: () => void }) {
   text.value = sessionStorage.getItem(DRAFT) ?? '' // the page loads anew when the first Scene comes in
   ready()
 
-  const ask = async () => {
-    const words = text.value.trim()
-    if (!words || sending) return
-    const { scene, sceneTime } = on()
+  /** given: the words of a button (#122); else those in the box. True once it is kept. */
+  const ask = async (given?: string) => {
+    const words = given ?? text.value.trim()
+    if (!words || sending) return false
+    const { scene, sceneTime } = given ? {} : on()
     sending = true
     ready()
     says.textContent = ''
     try {
       const agent: AgentName | null = await connect()
-      if (!agent) return
+      if (!agent) return false
       const when = await kapecut.agent.ask(agent, words, scene, sceneTime)
-      if (text.value.trim() === words) text.value = ''
+      if (!given && text.value.trim() === words) text.value = ''
       draft()
       says.className = when === 'waits' ? 'noted' : ''
       says.textContent = when === 'waits' ? 'Noted. It comes next, after what is being made now.' : ''
+      return true
     } catch (e) {
       says.className = ''
       says.textContent = `${errorText(e)}.`
+      return false
     } finally {
       sending = false
       ready()
@@ -102,6 +105,7 @@ export function wireAsk(o: { working: () => boolean; changed: () => void }) {
   })
 
   return {
+    ask,
     show: (yes: boolean) => void (bar.hidden = !yes),
     /** What the AI said to the last one that is done. */
     answer: () => [...asks].reverse().find((a) => a.state === 'done')?.answer,

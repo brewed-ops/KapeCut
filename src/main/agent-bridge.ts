@@ -83,7 +83,7 @@ export function handleAgent(o: { project: () => string | null; data: string; rea
   /** What can go wrong before anything starts, in a sentence for the user. */
   const ready = (name: unknown) => {
     const agent = RUNNABLE.find((a) => a === name)
-    if (!agent) throw new Error('KapeCut cannot start that Agent')
+    if (!agent) throw new Error('KapeCut cannot start that AI')
     if (now) throw new Error(`${CALLED[now.agent]} is still working`)
     const program = findOnPath(agent)
     if (!program) throw new Error(`${CALLED[agent]} is not installed on this computer`)
@@ -111,7 +111,7 @@ export function handleAgent(o: { project: () => string | null; data: string; rea
     if (o.studying?.()) throw new Error('KapeCut is still studying your video')
     // All in it may be written: so no home folder and no whole disk.
     const project = real(open)
-    if ([homedir(), o.data].some((dir) => holds(project, real(dir)))) throw new Error('Give this film a folder of its own first')
+    if ([homedir(), o.data].some((dir) => holds(project, real(dir)))) throw new Error('This film lies loose among your other files, where your AI must not work. Make a new one with File > New project')
     return { open, project }
   }
   /** One run, as the page knows it. prompt: for the film; null: only what was asked for. */
@@ -164,7 +164,7 @@ export function handleAgent(o: { project: () => string | null; data: string; rea
     tell({ kind: 'started' })
   }
   handle('agent:start', (_e, name: unknown, text: unknown) => {
-    if (!RUNNABLE.some((a) => a === name)) throw new Error('KapeCut cannot start that Agent')
+    if (!RUNNABLE.some((a) => a === name)) throw new Error('KapeCut cannot start that AI')
     if (typeof text !== 'string' || !text.trim() || text.length > MAX_TEXT) throw new Error('Nothing to do, or too much text')
     const where = place()
     go(ready(name), where, text)

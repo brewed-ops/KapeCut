@@ -153,6 +153,14 @@ const plays = {
     say({ type: 'result', subtype: 'error', is_error: true, result: 'API Error: Unable to connect to API (ENOTFOUND)' })
     process.exitCode = 1
   },
+  old() {
+    process.stderr.write("error: unexpected argument '--json' found\n")
+    process.exitCode = 1
+  },
+  'wrong-plan'() {
+    say({ type: 'result', subtype: 'error', is_error: true, result: 'Your organization does not have access to Claude.' })
+    process.exitCode = 1
+  },
   hook() {
     process.stderr.write('SessionStart hook failed with exit code 2: SECRET sk-ant-abcdef123456\n')
     process.exitCode = 1

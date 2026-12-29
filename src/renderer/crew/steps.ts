@@ -45,8 +45,8 @@ export function savedStep(file: string, film: Film, done: number[] = []): Step |
   if (/(^|\/)(\.|node_modules\/)/.test(file)) return
   const step = (member: Member, moves: Moves, did = `saved ${file}`): Step => ({ file, member, did, moves })
   if (film.scenes.includes(file)) return step('scenes', { 'timeline-scenes': { on: 'strip', scene: file }, code: { on: 'code', scene: file } })
-  if (file === 'project.json') return step('scenes', { 'timeline-scenes': { on: 'strip', newTo: film.scenes } })
-  if (file === 'notes.json') return step('review', { review: { on: 'note', n: done.at(-1) } }, done.length ? `marked Note${done.length > 1 ? 's' : ''} ${done.join(', ')} done` : undefined)
+  if (file === 'project.json') return step('scenes', { 'timeline-scenes': { on: 'strip', newTo: film.scenes } }, 'changed the film')
+  if (file === 'notes.json') return step('review', { review: { on: 'note', n: done.at(-1) } }, done.length ? `marked Note${done.length > 1 ? 's' : ''} ${done.join(', ')} done` : 'changed the Notes')
   if (film.audio.includes(file) || fileKind(file) === 'audio') return step('sound', { 'timeline-sound': { on: 'sound', file } })
   return step('layout', { 'stage-layout': { on: 'tile', file } })
 }

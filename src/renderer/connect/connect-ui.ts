@@ -8,7 +8,7 @@ import { CHOICES, nameOf, problemView, progressView, readOn } from './words'
 // Connect your AI (#112), the one way in: connect(). What each step says is in words.ts, the work is main's.
 
 /** change: the user wants to pick, so ask even when one is ready. after: how a run ended that the account is to blame for. */
-export type Ask = { change?: boolean; after?: { agent: AgentName; why: 'needs-sign-in' | 'wrong-plan' } }
+export type Ask = { change?: boolean; after?: { agent: AgentName; why: 'needs-sign-in' | 'wrong-plan' | 'old' } }
 
 let open: Promise<AgentName | null> | undefined
 
@@ -38,6 +38,7 @@ function show(look: Connected, after: Ask['after']) {
   let ready: AgentName | null = null
   let turn = 0 // an answer to an earlier press says nothing any more
   let again: AgentName | null = null // the one whose sign-in did not count
+  let renew: AgentName | null = null // the one that is too old: its installer gets the newest
   let press = () => {}
 
   const say = (v: { title: string; text: string; status?: string; button?: string; step?: number }) => {
@@ -74,7 +75,7 @@ function show(look: Connected, after: Ask['after']) {
     }
     say({ title: nameOf(agent), text: 'One moment.' })
     later.focus()
-    const how = await kapecut.connect.begin(agent, again === agent).catch((e): Problem => (console.error('[kapecut]', errorText(e)), 'install'))
+    const how = await kapecut.connect.begin(agent, again === agent, renew === agent).catch((e): Problem => (console.error('[kapecut]', errorText(e)), 'install'))
     if (mine !== turn || how === 'stopped') return
     if (how === 'ready') return (ready = agent), dialog.close()
     fail(agent, how)
@@ -110,7 +111,8 @@ function show(look: Connected, after: Ask['after']) {
   window.addEventListener('keydown', escape, true)
 
   dialog.showModal()
-  if (after) again = after.agent
+  if (after?.why === 'old') renew = after.agent
+  else if (after) again = after.agent
   if (after?.why === 'wrong-plan') fail(after.agent, 'wrong-plan')
   else if (after) void begin(after.agent)
   else pick()

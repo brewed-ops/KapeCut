@@ -116,7 +116,7 @@ async function readParts(dir: string, asStep = false) {
   const [read, before] = [await readHandEdits(dir), lastParts.get(dir)]
   const now = read.edits
   lastParts.set(dir, now)
-  if (handOf(dir)?.see('parts', now.scenes) && before && asStep) listOf(dir)?.add('Change by your Agent', { [EDITS]: before }, { [EDITS]: now })
+  if (handOf(dir)?.see('parts', now.scenes) && before && asStep) listOf(dir)?.add('Change by your AI', { [EDITS]: before }, { [EDITS]: now })
   return read
 }
 /** was: the text `next` was made from. */
@@ -201,7 +201,7 @@ export function saveEdit(dir: string, edit: unknown): Promise<boolean> {
           // Not part of the edit, so undo leaves it: taking a volume of 1 back out would count as a change to that sound.
           if (step && now !== raw) step.before = { ...step.before ?? json, [k]: now }
           const { value, left } = applyChanges(now, changes, (e, i) => (typeof e === 'object' ? read![i] : e))
-          if (left) throw new Error('Your Agent changed the same thing meanwhile, so yours was not saved. Look at it, then try again')
+          if (left) throw new Error('Your AI changed the same thing meanwhile, so yours was not saved. Look at it, then try again')
           next[k] = value
         }
         const then = openable(dir, next)
@@ -321,7 +321,7 @@ async function movePage(dir: string, page: string, trash: (path: string) => Prom
   }
 }
 const trashed = new Set<string>() // the pages the app moved there, by their path
-const IN_TRASH = 'Its page is in the trash. To get it back, take it out of the trash and ask your Agent to put it in the film'
+const IN_TRASH = 'Its page is in the trash. To get it back, take it out of the trash and ask your AI to put it in the film'
 
 /**
  * Takes Scene `index` out of project.json's `scenes`, then moves its page to the OS trash with `trash`

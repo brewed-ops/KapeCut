@@ -1,5 +1,7 @@
 import { kapecut } from '../bridge'
 import { $, errorText, HOLD } from '../dom'
+import { ASK_LABELS } from '../agent/asks'
+import { isOurs, onOurs } from '../agent/ours'
 import { icon } from '../icons'
 import { menusChanged, provide } from '../menus/commands'
 import type { SceneEntry, Size } from '../viewer/project'
@@ -40,8 +42,8 @@ type Options = {
   show(): void
   /** The Project opened with Notes in it: they come before the Crew log. */
   prefer(): void
-  /** Copies the fix prompt for these open Notes, by number. True once it is on the clipboard. */
-  copyPrompt(open: number[]): Promise<boolean>
+  /** Has these open Notes fixed, by number: asks the user's AI, or copies the prompt for it. True once that is done. */
+  fix(open: number[]): Promise<boolean>
 }
 
 const PAUSED = 'Notes wait for the Export'
@@ -355,7 +357,7 @@ export function wireNotes(o: Options) {
     note: { run: () => toggle('note'), enabled: canAdd, refused: () => toggle('note') }, // toggle says why not
     pen: { run: () => toggle('pen'), enabled: canAdd, refused: () => toggle('pen') },
     'hide-done': { run: () => hideBtn.click(), checked: () => hideDone },
-    'fix-prompt': { run: () => copyBtn.click(), enabled: () => !copyBtn.disabled },
+    'fix-prompt': { run: () => copyBtn.click(), enabled: () => !copyBtn.disabled, label: () => (isOurs() ? ASK_LABELS.notes : 'Copy Fix prompt') },
   })
 
   const toDesign = (e: PointerEvent): Point => {
@@ -484,16 +486,17 @@ export function wireNotes(o: Options) {
     copyBtn.disabled = !readable || !open
     const shows = copied?.of === openNotes().join() && !copyBtn.disabled // the open Notes changed or none are left: the count wins
     copyBtn.classList.toggle('copied', shows)
-    copyBtn.querySelector('span')!.textContent = shows ? 'Copied' : `Copy Prompt${open ? ` · ${open} open` : ''}`
+    copyBtn.querySelector('span')!.textContent = shows ? (isOurs() ? 'Asked' : 'Copied') : `${isOurs() ? 'Ask your AI' : 'Copy Prompt'}${open ? ` · ${open} open` : ''}`
   }
 
+  onOurs(copyLabel)
   hideBtn.addEventListener('click', () => ((hideDone = !hideDone), renderList()))
   $('notes-foot').hidden = false
   // Queued behind any save, so a Done or Delete clicked just before is in the list it copies.
   copyBtn.addEventListener('click', () =>
     void writing.then(async () => {
       const open = openNotes()
-      if (!(await o.copyPrompt(open))) return
+      if (!(await o.fix(open))) return
       clearTimeout(copied?.until)
       copied = { until: setTimeout(() => ((copied = undefined), copyLabel()), HOLD), of: open.join() }
       copyBtn.classList.remove('copied'), copyBtn.offsetWidth // a second copy pops its check in again

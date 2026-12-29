@@ -31,10 +31,12 @@ it('ends in one plain sentence and what to do next', () => {
   const end = (e: AgentEvent, film = true) => runSays(news({ kind: 'started' }, e), film)
   expect(runSays(news({ kind: 'started' }), false)).toEqual({ text: 'Claude is making your film.', next: [] })
   expect(end({ kind: 'done' })).toEqual({ text: 'Your film is ready. Watch it once before you post it.', next: [] })
-  expect(end({ kind: 'done' }, false)).toEqual({ text: 'Claude ended without a film. Try again.', next: ['go-on'] })
+  expect(end({ kind: 'done' }, false)).toEqual({ text: 'Claude ended without a film. Press Go on to try once more.', next: ['go-on'] })
   expect(end({ kind: 'failed', reason: 'stopped', message: 'Claude was stopped. What it finished is kept.' })).toEqual({ text: 'Claude was stopped. What it finished is kept.', next: ['go-on'] })
   expect(end({ kind: 'needs-sign-in', message: 'Sign in to Claude to go on.' }).next).toEqual(['sign-in'])
   expect(end({ kind: 'failed', reason: 'wrong-plan', message: 'x' }).next).toEqual(['another'])
+  expect(end({ kind: 'failed', reason: 'old', message: 'x' }).next).toEqual(['update', 'another'])
+  expect(end({ kind: 'failed', reason: 'settings', message: 'x' }).next).toEqual(['another', 'go-on'])
   expect(end({ kind: 'plan-used-up', message: 'x' }).next).toEqual(['go-on', 'another'])
 })
 

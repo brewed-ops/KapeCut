@@ -27,7 +27,7 @@ const VOICE_RATE = 200_000 // bytes a second, the most a voice takes on the disk
 const VIDEO = /\.(mp4|mov|m4v|webm|mkv|avi|wmv|flv|mpg|mpeg|mts|m2ts|3gp)$/i
 
 const FULL = 'the disk is full. Make some room, then add it again'
-const NO_ENCODER = 'KapeCut cannot play this kind of video, and the ffmpeg on this computer cannot change it. Install the full ffmpeg, then add it again'
+const NO_ENCODER = 'KapeCut cannot play this kind of video, and the video tools on this computer cannot change it. Save it as an MP4 first, then add it again'
 /** Why one clip cannot be used, in the user's words. */
 class Unusable extends Error {}
 

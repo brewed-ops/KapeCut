@@ -2,7 +2,7 @@ import type { Checks } from '../../main/setup-checks'
 import { kapecut } from '../bridge'
 import { $, errorText, HOLD, toast } from '../dom'
 import { icon } from '../icons'
-import { osOf, passes, setupPrompt, setupRows, type Row } from './setup'
+import { AGENT_NAMES, osOf, passes, setupPrompt, setupRows, type Row } from './setup'
 
 // A row's icon and label by its class: passing, failing but optional (never blocks), or failing.
 const STATES = { ok: ['checkmark-circle', 'OK'], opt: ['add', 'Optional'], no: ['dismiss-circle', 'Missing'] } as const
@@ -67,12 +67,13 @@ export function wireSetup(): Promise<void> {
       li.dataset.check = r.id
       li.append(el('span', { className: 'eyebrow state', innerHTML: icon(mark) + label }), el('b', { textContent: r.name }), el('p', { textContent: r.detail }))
       if (r.command) {
+        const called = r.id === 'agent' ? AGENT_NAMES.claude : r.name // the one this command gets
         const copy = el('button', { innerHTML: icon('copy') + 'Copy', title: 'Copy the command, then run it in a terminal' })
-        copy.setAttribute('aria-label', `Copy the ${r.name} command`)
+        copy.setAttribute('aria-label', `Copy the ${called} command`)
         copy.addEventListener('click', () => kapecut.clipboard.write(r.command!).then(() => toast('Command copied'), (e) => say(errorText(e))))
         // The terminal shows the command running, for the user to answer a password or licence prompt.
         const run = el('button', { className: 'run', innerHTML: icon('play') + 'Run', title: 'Open a terminal running this command' })
-        run.setAttribute('aria-label', `Run the ${r.name} command`)
+        run.setAttribute('aria-label', `Run the ${called} command`)
         // One terminal per click: Run stays off once it opened one, until Re-check draws the rows again.
         const off = (on: boolean) => ((run.disabled = on), on ? (run.dataset.off = '') : delete run.dataset.off)
         if (waitsOnBrew) off(true), (run.title = 'Install Homebrew first, then Re-check')

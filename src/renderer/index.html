@@ -6,7 +6,7 @@
     <!-- Fonts ship inside the app (styles/fonts.css): no web font request. -->
     <link rel="stylesheet" href="./styles/app.css" />
   </head>
-  <body>
+  <body data-ours>
     <header>
       <h1><svg viewBox="10 12 43 40" aria-hidden="true"><path class="bar" d="M10 12h9v40h-9z" /><path d="M42 12h11L35 32l18 20H42L25 32z" /></svg>Kape<b>Cut</b></h1>
       <!-- File, Edit, Scene, Sound, Crew (#67): menus/menus-ui.ts -->
@@ -15,7 +15,7 @@
       <span class="eyebrow" id="export-status" role="status"></span>
       <!-- The Crew's dock (#75): crew/crew-ui.ts, crew/crew.css -->
       <div id="crew-dock" aria-hidden="true"><canvas id="crew-dots"></canvas></div>
-      <span id="agent-status" role="status" hidden><i></i><span class="name" data-label="Agent" aria-hidden="true"></span><span class="faces" id="agent-status-faces" aria-hidden="true"></span><span id="agent-status-text"></span></span>
+      <span id="agent-status" role="status" hidden><i></i><span class="name" data-label="AI" aria-hidden="true"></span><span class="faces" id="agent-status-faces" aria-hidden="true"></span><span id="agent-status-text"></span></span>
       <select id="resolution" aria-label="Export resolution" disabled></select>
       <!-- In Export's place while KapeCut runs the user's AI (#119): agent/run-ui.ts, agent/run.css -->
       <button id="run-stop" title="Stop your AI. What it finished is kept" hidden>Stop</button>
@@ -42,23 +42,32 @@
           <h2 id="setup-title">KapeCut needs <b>a few tools.</b></h2>
           <p>Install what is missing, then Re-check. KapeCut checks them on every launch.</p>
           <ul id="setup-list" aria-label="Checks"></ul>
-          <div class="row"><p id="setup-status" role="status"></p><button id="setup-prompt" title="Copy a prompt that has your Agent install what is missing" hidden><svg data-icon="copy"></svg>Copy Prompt</button><button class="primary" id="setup-recheck"><svg data-icon="arrow-clockwise"></svg>Re-check</button></div>
+          <div class="row"><p id="setup-status" role="status"></p><button id="setup-prompt" title="Copy a prompt that has your AI install what is missing" hidden><svg data-icon="copy"></svg>Copy Prompt</button><button class="primary" id="setup-recheck"><svg data-icon="arrow-clockwise"></svg>Re-check</button></div>
         </div>
       </section>
     </div>
-    <!-- Guide (#27): the first steps, each naming its real menu or button. Opens by itself once, after Setup passes. guide/guide-ui.ts -->
+    <!-- Guide (#27, #122): the whole way, each step naming its real menu or button. Opens by itself once, after Setup passes. guide/guide-ui.ts -->
     <dialog id="guide-panel" class="window" aria-labelledby="guide-title" closedby="any" tabindex="-1">
       <div class="titlebar"><span class="title">Guide</span><button id="guide-close" aria-label="Close Guide"><svg data-icon="dismiss"></svg></button></div>
       <div class="body">
-        <h2 id="guide-title">Six steps to <b>your first video.</b></h2>
+        <h2 id="guide-title">From an idea to <b>a finished video.</b></h2>
         <ol>
-          <li><span class="eyebrow">01</span><p><b>Open a folder</b> with your brief and references: <span class="button-name">Open folder...</span> in the File menu, or drop the folder on the window.</p></li>
-          <li><span class="eyebrow">02</span><p><b>Connect your Agent:</b> <span class="button-name"><svg data-icon="plug-disconnected"></svg>Connect your agent</span> under the Stage copies the Connect prompt. Paste it into your Agent.</p></li>
-          <li><span class="eyebrow">03</span><p><b>Watch the Scenes arrive</b> in <span class="button-name">Scenes</span> as your Agent writes them, and play them on the Stage.</p></li>
-          <li><span class="eyebrow">04</span><p><b>Change what you like by hand:</b> on the Timeline drag Scenes, sounds and Parts by their middle or their ends. Undo takes any of it back. For the rest, pause on a Frame, press <span class="button-name"><svg data-icon="location"></svg>Note</span> and click the picture.</p></li>
-          <li><span class="eyebrow">05</span><p><b>Copy the Fix prompt:</b> <span class="button-name"><svg data-icon="copy"></svg>Copy Prompt</span> under Notes. Paste it into your Agent to fix them.</p></li>
-          <li><span class="eyebrow">06</span><p><b>Export</b> the MP4 with <span class="button-name">Export<svg data-icon="export"></svg></span> at the top right.</p></li>
+          <li><span class="eyebrow">01</span><p><b>Start a video:</b> <span class="button-name">New project</span> in the File menu. Say where you will post it. KapeCut then sets the right size.</p></li>
+          <li><span class="eyebrow">02</span><p><b>Pick how to begin.</b> <span class="button-name">Follow a video</span> to drop in a video you like and your own clips. <span class="button-name">From scratch</span> to say in your own words what it is about.</p></li>
+          <li><span class="eyebrow">03</span><p><b>Add notes if you like:</b> your shop's name, your colours, how it should end. When you talk in your clips, KapeCut asks once if you want captions. Only after <span class="button-name">Yes</span> does it get what that needs, once, almost 600 MB.</p></li>
+          <li><span class="eyebrow">04</span><p><b>Let it look at the video you follow.</b> KapeCut finds its cuts, moves and colours, and shows you what it found. Nothing of that video goes into yours.</p></li>
+          <li><span class="eyebrow">05</span><p><b>Press</b> <span class="button-name">Start</span> and watch. The first time you pick your AI and sign in, in your browser. Then the Crew builds your film: each Scene shows up as soon as it is done.</p></li>
+          <li><span class="eyebrow">06</span><p><b>Ask for a change:</b> write it in the box under the picture, for example "make the title bigger". Or pause, press <span class="button-name"><svg data-icon="location"></svg>Note</span> and click the spot, then <span class="button-name">Ask your AI</span> under Notes.</p></li>
+          <li><span class="eyebrow">07</span><p><b>Move things by hand:</b> on the Timeline, drag Scenes, sounds and Parts by their middle or their ends. <span class="button-name">Undo</span> in the Edit menu takes any of it back.</p></li>
+          <li><span class="eyebrow">08</span><p><b>Check where you post it:</b> <span class="button-name">Post to</span> above the picture draws the safe zone, the part the app's own buttons do not cover. Keep words inside it.</p></li>
+          <li><span class="eyebrow">09</span><p><b>Export</b> the finished video with <span class="button-name">Export<svg data-icon="export"></svg></span> at the top right.</p></li>
         </ol>
+        <h3>Good to know</h3>
+        <ul class="tips">
+          <li><b>Templates</b> are ready-made looks. Pick one before you start, or give your film another one later in <span class="button-name">Templates</span>, beside Scenes.</li>
+          <li><span class="button-name">Replay build</span> shows the Crew putting your finished film together again. Nice to record.</li>
+          <li>You use another AI program beside KapeCut? <span class="button-name">Connect my AI program</span> in the Crew menu.</li>
+        </ul>
         <!-- Every key (#108): guide/guide-ui.ts fills it from the menus' own list -->
         <section id="guide-keys" aria-labelledby="guide-keys-title"><h3 id="guide-keys-title">Keys</h3></section>
       </div>
@@ -78,14 +87,14 @@
         </div>
         <div class="settings-body">
           <section data-section="general">
-            <h2>Agent</h2>
+            <h2>AI</h2>
             <div class="card">
               <div class="row">
                 <div><span>Your AI</span><p id="your-ai" role="status">Looking</p></div>
                 <button id="change-ai" aria-describedby="your-ai">Change</button>
               </div>
               <div class="row">
-                <div><label for="idle-minutes">Idle minutes</label><p id="idle-hint">The Agent status turns idle after this long with no activity.</p></div>
+                <div><label for="idle-minutes">Idle minutes</label><p id="idle-hint">The header says that your AI is idle after this long with no activity.</p></div>
                 <input id="idle-minutes" type="number" min="1" max="120" step="1" required aria-describedby="idle-hint" />
               </div>
             </div>
@@ -157,7 +166,7 @@
         <section id="templates" aria-label="Templates" data-tab="Templates" data-place="library" hidden><div class="titlebar"><span class="title">Templates</span></div></section>
         <section class="scenes">
           <div class="titlebar"><span class="title">Scenes</span></div>
-          <p class="waiting" id="scenes-waiting" hidden>Your Agent writes the Scenes here once you connect it.</p>
+          <p class="waiting" id="scenes-waiting" hidden>Your AI puts the Scenes here once you connect it.</p>
           <p id="scenes-status" role="status"></p>
           <ol id="scene-list" aria-label="Scenes"></ol>
           <div id="spare-scenes" hidden>
@@ -188,7 +197,7 @@
           </span>
           <span class="eyebrow" id="scene-count"></span>
         </div>
-        <div id="stage-well"><div class="stage" id="stage"><!-- Two Scenes at once, at a join (#107): viewer/joins.ts --><canvas id="stage-join" aria-hidden="true" hidden></canvas><div class="zone" id="zone" aria-hidden="true" hidden></div><div class="part-stage" id="part-stage" role="group" aria-label="Parts on the Stage" aria-description="The arrow keys move the picked Part by a pixel, with Shift by ten. Enter types its words" hidden></div><div class="marks" id="marks"></div><div class="paused" id="export-paused" role="status" hidden><span class="eyebrow">Exporting</span><p>Preview is paused until it finishes</p></div></div></div>
+        <div id="stage-well" tabindex="-1" role="group" aria-label="Your film"><div class="stage" id="stage"><!-- Two Scenes at once, at a join (#107): viewer/joins.ts --><canvas id="stage-join" aria-hidden="true" hidden></canvas><div class="zone" id="zone" aria-hidden="true" hidden></div><div class="part-stage" id="part-stage" role="group" aria-label="Parts on the Stage" aria-description="The arrow keys move the picked Part by a pixel, with Shift by ten. Enter types its words" hidden></div><div class="marks" id="marks"></div><div class="paused" id="export-paused" role="status" hidden><span class="eyebrow">Exporting</span><p>Preview is paused until it finishes</p></div></div></div>
         <!-- Until the Agent is connected (agent/status-ui.ts); from then on the Crew menu copies the prompt again. -->
         <div id="run-bar" role="group" aria-label="Your AI" hidden>
           <i aria-hidden="true"></i>
@@ -205,7 +214,7 @@
           <p id="ask-says" role="status"></p>
         </form>
         <div id="connect-bar" hidden>
-          <button class="primary connect" id="connect" title="Copies a prompt for your Agent naming this Project"><svg data-icon="plug-disconnected"></svg>Connect your agent</button>
+          <button class="primary connect" id="connect" title="Copies what your own AI program needs to work on this Project"><svg data-icon="plug-disconnected"></svg>Connect my AI program</button>
           <span class="model-warning" id="connect-warning">Results depend on the AI model you use</span>
         </div>
       </section>
@@ -247,12 +256,12 @@
         <!-- With a Part picked its controls come here (#103): now/part-controls.ts, now/part-controls.css -->
         <p id="motion-pick" hidden>Click it on the Stage or its clip on the Timeline to change it.</p>
         <!-- A Part from before kcParts (#104) -->
-        <div id="motion-locked" hidden><span>This Part cannot be edited by hand yet. Your Agent can change that.</span><button id="motion-editable" title="Copies a prompt for your Agent: it makes the Parts of this film editable and keeps the picture">Copy prompt</button></div>
+        <div id="motion-locked" hidden><span>This Part cannot be edited by hand yet. Your AI can change that.</span><button id="motion-editable" title="Your AI makes the Parts of this film editable and keeps the picture">Copy prompt</button></div>
       </section>
       <!-- The Crew log (#76): crew/live-ui.ts -->
       <section class="window" id="crew-log" aria-label="Crew log" data-tab="Crew log" data-place="log">
         <div class="titlebar"><span class="title">Crew log</span></div>
-        <p id="crew-empty">Each file your Agent saves gets a line here.</p>
+        <p id="crew-empty">Each file your AI saves gets a line here.</p>
         <div id="crew-lines" role="log" aria-label="Crew log" tabindex="0"><ol id="crew-list"></ol></div>
       </section>
       <aside class="window notes" id="notes" aria-label="Notes" data-tab="Notes" data-place="log">
@@ -260,7 +269,7 @@
         <p id="notes-empty" hidden>No Notes yet. Pause on a Frame, press <b>N</b>, then click or drag on the picture, or drag on the Timeline for a span (<b>[</b> and <b>]</b> by keyboard). <b>P</b> draws on the picture.</p>
         <p id="notes-status" role="status"></p>
         <ol id="note-list" aria-label="Notes"></ol>
-        <div id="notes-foot" hidden><button class="primary" id="copy-prompt" title="Copies a prompt for your Agent to fix the open Notes"><svg data-icon="copy-checkmark" class="ok"></svg><svg data-icon="copy" class="icon"></svg><span>Copy Prompt</span></button></div>
+        <div id="notes-foot" hidden><button class="primary" id="copy-prompt" title="Your AI fixes the open Notes"><svg data-icon="copy-checkmark" class="ok"></svg><svg data-icon="copy" class="icon"></svg><span>Copy Prompt</span></button></div>
       </aside>
       <section class="window timeline" id="timeline" hidden>
         <div class="titlebar">
@@ -287,7 +296,7 @@
           </span>
           <span id="spec"></span>
         </div>
-        <p class="tl-waiting" id="tl-waiting" hidden>The Timeline fills when your Agent writes the first Scene.</p>
+        <p class="tl-waiting" id="tl-waiting" hidden>The Timeline fills when your AI makes the first Scene.</p>
         <!-- The Scenes that are still to come (#118): timeline/to-come.ts; before the first one they stand here -->
         <ol id="to-come-first" aria-label="Scenes to come" hidden></ol>
         <p id="tl-selected" role="status"></p>
@@ -295,7 +304,7 @@
         <div role="status"><div id="hand-lost" hidden><span id="hand-lost-text"></span><button id="hand-lost-keep" title="Leaves the film as it was saved">Keep it</button><button id="hand-lost-back" title="Your own values again; everything else that was saved stays. Undo takes it back">Put mine back</button></div></div>
         <div class="tl-body" id="tl-body">
           <!-- What a drag of a Part has to say (#102): timeline/part-edits.ts, timeline/part-lanes.css -->
-          <div class="part-note" id="part-note" role="status" hidden><span id="part-note-text"></span><button id="part-note-prompt" title="Copies a prompt for your Agent: it makes the Parts of this film editable and keeps the picture">Copy prompt</button></div>
+          <div class="part-note" id="part-note" role="status" hidden><span id="part-note-text"></span><button id="part-note-prompt" title="Your AI makes the Parts of this film editable and keeps the picture">Copy prompt</button></div>
           <!-- The Lanes' names, one beside each row with data-lane; timeline-ui.ts writes them. -->
           <div class="tl-labels" id="tl-labels"></div>
           <button id="loop" aria-pressed="false" aria-keyshortcuts="Shift+L" title="Loop (Shift+L): plays the range again and again, or the whole film when there is none. I and O mark the range at the playhead">Loop</button>
@@ -383,7 +392,7 @@
     </dialog>
     <!-- The question before a Style whose files were edited is replaced (#83). style/use-template.ts -->
     <dialog class="confirm" id="replace-style" aria-labelledby="replace-style-title" closedby="any">
-      <h2 class="eyebrow" id="replace-style-title">Change the Style</h2>
+      <h2 class="eyebrow" id="replace-style-title">Change the look</h2>
       <p id="replace-style-text"></p>
       <p class="detail">Its files were edited, or KapeCut cannot tell. The style folder moves to the trash, edits and all.</p>
       <p id="replace-style-status" role="status"></p>

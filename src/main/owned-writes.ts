@@ -128,7 +128,7 @@ export async function overSaves<T>(edit: () => Promise<T>): Promise<T> {
       return await edit()
     } catch (e) {
       if (!(e instanceof SavedMeanwhile)) throw e
-      if (i >= 5) throw new Error(`${e.message} was saved again and again by your Agent or another app, so your change was not saved. Try again in a moment`)
+      if (i >= 5) throw new Error(`${e.message} was saved again and again by your AI or another app, so your change was not saved. Try again in a moment`)
       await sleep(20 * i)
     }
   }

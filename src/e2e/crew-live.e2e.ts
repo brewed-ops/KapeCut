@@ -94,7 +94,7 @@ test('each save sends the right cursor to the right place, with a line in the lo
     await on(page, 'timeline-scenes', '#strips > div:nth-child(2)') // the Scene it adds
 
     await tab(page, 'Crew log').click()
-    await expect.poll(() => log(page)).toEqual(['scenes saved one.html', 'scenes saved two.html', 'sound saved voice.wav', 'layout saved img/logo.svg', 'review marked Note 2 done', 'layout saved three.html', 'scenes saved project.json'])
+    await expect.poll(() => log(page)).toEqual(['scenes saved one.html', 'scenes saved two.html', 'sound saved voice.wav', 'layout saved img/logo.svg', 'review marked Note 2 done', 'layout saved three.html', 'scenes changed the film'])
     await expect.poll(() => out(page), { timeout: 20_000 }).toEqual([])
     await expect(working(page)).toHaveCSS('opacity', '0')
   }, [note(1), note(2)])
@@ -132,10 +132,10 @@ test('the Style copied in from the wall is no save of the Agent: the log in the 
   const { app, page } = await launch({ project: dir, waitForExport: false })
   try {
     await fromScratch(page)
-    await page.getByRole('button', { name: 'Use this style' }).click({ timeout: 15_000 })
+    await page.getByRole('button', { name: 'Use this look' }).click({ timeout: 15_000 })
     await expect(page.locator('#pick')).toBeHidden()
     await toEditor(page)
-    await expect(page.locator('.set-up')).toContainText('Style:')
+    await expect(page.locator('.set-up')).toContainText('Look:')
     await page.waitForTimeout(1500) // its events are in by now
     writeFileSync(join(dir, 'one.html'), scene('red'))
     writeFileSync(join(dir, 'project.json'), JSON.stringify({ size: { w: 192, h: 108 }, fps: 30, scenes: ['one.html'] }))
@@ -200,7 +200,7 @@ test('the log and Notes are tabs of one panel: N opens Notes, a Project with Not
     await expect(page.locator('#project')).toContainText('60 fps', { timeout: 15_000 })
     await expect(page.locator('#export')).toBeEnabled({ timeout: 15_000 })
     await expect(notesTab).toHaveAttribute('aria-selected', 'true') // it has a Note now
-    expect(await log(page)).toEqual(['review marked Note 1 done', 'scenes saved project.json'])
+    expect(await log(page)).toEqual(['review marked Note 1 done', 'scenes changed the film'])
     expect(await out(page)).toEqual([])
   })
 })

@@ -129,10 +129,10 @@ test('a film\'s look is saved, stands on the wall, and its examples draw in anot
     await expect(mine).toBeVisible({ timeout: 15_000 })
     await expect(page.locator('#pick [role="option"] .name')).toHaveText(['Bakery look', 'Stand-in'])
     await mine.click()
-    await page.getByRole('button', { name: 'Use this style' }).click()
+    await page.getByRole('button', { name: 'Use this look' }).click()
     await expect(page.locator('#pick')).toBeHidden()
     await toEditor(page)
-    await expect(page.locator('.set-up')).toContainText('Style: Bakery look')
+    await expect(page.locator('.set-up')).toContainText('Look: Bakery look')
     // As SKILL.md has an Agent start: an example, its shared file now under style/, its picture beside it.
     writeFileSync(join(second, 'one.html'), readFileSync(join(second, 'style/examples/scene-1.html'), 'utf8').replaceAll('src="../', 'src="style/'))
     writeFileSync(join(second, 'project.json'), JSON.stringify({ size: { w: 1080, h: 1920 }, fps: 30, scenes: ['one.html'] }))
@@ -150,7 +150,7 @@ test('a film\'s look is saved, stands on the wall, and its examples draw in anot
     await page.keyboard.press('Enter')
     await expect(page.locator('#rename-template')).toBeHidden()
     await expect(page.locator('#templates .tile[aria-selected="true"] .name')).toHaveText('Slow bread') // still the picked one
-    await expect(page.locator('#templates-now')).toHaveText('Style: Bakery look') // the film keeps its own copy
+    await expect(page.locator('#templates-now')).toHaveText('Look: Bakery look') // the film keeps its own copy
     expect(existsSync(join(second, 'style', 'style.md'))).toBe(true)
 
     await page.locator('#templates').getByRole('button', { name: 'Delete' }).click()
@@ -163,7 +163,7 @@ test('a film\'s look is saved, stands on the wall, and its examples draw in anot
     await expect(page.locator('#templates').getByRole('option')).toHaveCount(1)
     expect(readdirSync(own)).toEqual([])
     expect(readdirSync(bin)).toEqual(['bakery-look'])
-    await expect(page.locator('#templates-now')).toHaveText('Style: Bakery look')
+    await expect(page.locator('#templates-now')).toHaveText('Look: Bakery look')
     await expect(page.locator('.error')).toHaveCount(0)
   } finally {
     await next.app.close()
@@ -193,13 +193,13 @@ test('a film without a Style says what is missing and gives the Agent a prompt; 
   const { app, page } = await launch({ project: dir, userData: user })
   try {
     await pick(page, 'File', 'Save as Template...')
-    await expect(dialog(page)).toContainText('has no Style of its own yet')
+    await expect(dialog(page)).toContainText('is not written down yet')
     await expect(saveButton(page)).toBeHidden()
     await dialog(page).getByRole('button', { name: 'Copy prompt' }).click()
     await expect.poll(() => app.evaluate(({ clipboard }) => clipboard.readText())).toContain('Write `style/style.md` and `style/motion.js` from the Scenes as they are: scene-1.html, scene-2.html.')
     mkdirSync(join(dir, 'style'))
     writeFileSync(join(dir, 'style', 'motion.js'), 'const motion = {}')
-    await expect(dialog(page)).toContainText('has no guide')
+    await expect(dialog(page)).toContainText('how it looks (style/style.md)')
     writeFileSync(join(dir, 'style', 'style.md'), '# Quiet\n\nGround `#101010`.')
     await expect(page.locator('#save-template-name')).toBeVisible()
     await page.locator('#save-template-name').fill('Quiet')

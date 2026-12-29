@@ -166,7 +166,7 @@ test("what the Agent changed since is left alone and said; its other changes sta
     const agent = { ...read(dir), name: 'By the Agent', scenes: ['b.html', 'a.html', 'c.html'], audio: [{ file: 'tone.wav', start: 1 }, { file: 'click.wav', start: 0.2 }] }
     save(dir, agent)
     await undo(page)
-    await expect(status).toContainText('Undo Move sound changed nothing: your Agent')
+    await expect(status).toContainText('Undo Move sound changed nothing: your AI')
     expect(read(dir)).toEqual(agent)
     await says(app, page, 'Undo Change platforms', 'Redo Move sound') // the drag, undone before
     await undo(page)
@@ -274,7 +274,7 @@ test('an edit made right after an undo waits for it, then lands: nobody is blame
     await quick({ key: '.', code: 'Period' }, z, { key: '.', code: 'Period' }, z)
     await says(app, page, 'Undo Move sound', 'Redo Move sound')
     await expect.poll(start).toBeCloseTo(12 / 30, 5)
-    await expect(page.locator('#files-status')).not.toContainText('Agent')
+    await expect(page.locator('#files-status')).not.toContainText('your AI')
   } finally {
     await app.close()
   }

@@ -51,7 +51,7 @@ test('with ffmpeg and every Agent off PATH the Setup window blocks Open folder; 
       const agent = setup.locator('li[data-check="agent"]')
       await expect(agent).toHaveClass(/\bopt\b/) // KapeCut connects one later (#113)
       await expect(agent.locator('b')).toHaveText('Claude Code') // the suggested install, the others named
-      await expect(agent.locator('p')).toHaveText(/^No Agent on PATH\. Also works: Codex, OpenCode/)
+      await expect(agent.locator('p')).toHaveText('KapeCut gets it when you press Start')
       await expect(agent.locator('code')).toBeVisible()
       await expect(setup.locator('li[data-check="skill"]')).toHaveClass(/\bok\b/) // the env's temp home has it
       await expect(setup.locator('#setup-prompt')).toHaveAttribute('hidden', '') // no Agent to run it

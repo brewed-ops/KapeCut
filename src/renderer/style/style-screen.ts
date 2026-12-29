@@ -1,5 +1,7 @@
 import { kapecut } from '../bridge'
 import { $, errorText, toast } from '../dom'
+import { isOurs, onOurs } from '../agent/ours'
+import { icon } from '../icons'
 import { ownTemplateActions } from './own-template'
 import { offerReference } from './reference-ui'
 import type { Style } from './template'
@@ -11,7 +13,7 @@ const FEW = 3 // up to this many stand as tall as the window; more make rows tha
 const PAGE = `
   <div class="wall">
     <h2 id="pick-title">Pick how it moves.</h2>
-    <p>Your Agent follows this look for the whole video.</p>${wallHtml('pick')}
+    <p>Your AI follows this look for the whole video.</p>${wallHtml('pick')}
   </div>
   <div class="gets">
     <div id="pick-details">
@@ -21,11 +23,11 @@ const PAGE = `
         <dt>Good for</dt><dd id="pick-good"></dd>
         <dt>You bring</dt><dd id="pick-bring"></dd>
         <dt>Formats</dt><dd id="pick-formats"></dd>
-        <dt>Your Agent gets</dt><dd>A written guide, finished example Scenes, fonts and motion code</dd>
+        <dt>Your AI gets</dt><dd>A written guide, finished example Scenes, fonts and motion code</dd>
       </dl>
       <div id="pick-colors" aria-hidden="true"></div>
     </div>
-    <button class="primary" id="pick-use">Use this style</button>
+    <button class="primary" id="pick-use">Use this look</button>
     <p id="pick-status" role="status"></p>
     <div id="pick-own"></div>
     <button id="pick-blank">Back</button>
@@ -34,9 +36,9 @@ const PAGE = `
 /**
  * The style screen (#80): a wall of the Templates on this computer, over the editor of a Project with no Scenes yet.
  * Using one has main copy it into the Project. closed: called whenever the screen leaves, with the Style the Project has
- * then. open: from the From scratch screen (#119) and File > New from template.
+ * then. follow: a video of the user's own is what the film should look like. open: from the From scratch screen (#119) and File > New from template.
  */
-export function wireStyleScreen(closed: (style: Style | null) => void) {
+export function wireStyleScreen(closed: (style: Style | null) => void, follow: () => unknown) {
   const screen = $('pick')
   screen.innerHTML = PAGE
   const use = $('pick-use') as HTMLButtonElement
@@ -59,7 +61,7 @@ export function wireStyleScreen(closed: (style: Style | null) => void) {
     use.disabled = copying = true
     try {
       if (await useTemplate(t)) {
-        toast(`${t.name} is the Style of this Project`)
+        toast(`${t.name} is the look of your film now`)
         await close()
       }
     } catch (e) {
@@ -95,6 +97,10 @@ export function wireStyleScreen(closed: (style: Style | null) => void) {
 
   use.addEventListener('click', useStyle)
   offerReference($('pick-own'), null, () => !screen.hidden && close())
+  const instead = Object.assign(document.createElement('button'), { className: 'own-entry', innerHTML: `${icon('video')}<b>Follow a video</b><span>Have one you like? Your film moves like it.</span>` })
+  instead.addEventListener('click', () => (show(false), wall.direct(), follow()))
+  onOurs(() => (instead.hidden = !isOurs()))
+  $('pick-own').append(instead)
   $('pick-blank').addEventListener('click', close)
   // On the window, so the keys work before anything on the screen has the focus. The menus and a panel over it keep theirs.
   window.addEventListener('keydown', (e) => {

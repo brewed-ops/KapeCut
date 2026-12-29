@@ -42,9 +42,9 @@ test("the app's own writes never reach the page as activity; the handshake turns
     mkdirSync(dir)
     build(dir)
     const { app, page } = await launch({ project: dir, userData: join(root, 'user') })
-    const pill = page.getByRole('status').filter({ hasText: /^Agent / })
+    const pill = page.getByRole('status').filter({ hasText: /^AI / })
     await expect(pill).toBeVisible()
-    await expect(pill).toHaveText('Agent not connected')
+    await expect(pill).toHaveText('AI not connected')
 
     // Every file event main forwards to the page: each one is Agent activity.
     await app.evaluate(({ BrowserWindow }) => {
@@ -78,24 +78,24 @@ test("the app's own writes never reach the page as activity; the handshake turns
     writeFileSync(join(dir, 'later-2.txt'), 'x')
     await expect.poll(forwarded).toContain('later-2.txt')
     expect(await forwarded()).toEqual(['later.txt', 'out.mp4 (own)', 'later-2.txt'])
-    await expect(pill).toHaveText('Agent not connected') // activity alone never connects
-    await expect(page.getByRole('button', { name: 'Connect your agent' })).toBeVisible()
+    await expect(pill).toHaveText('AI not connected') // activity alone never connects
+    await expect(page.getByRole('button', { name: 'Connect my AI program' })).toBeVisible()
 
     handshake(dir)
-    await expect(pill).toHaveText('Agent active')
+    await expect(pill).toHaveText('AI active')
     await expect(page.locator('#connect')).toBeHidden() // connected: the button gives the Stage back, the Crew menu copies again
     await app.evaluate(({ clipboard }) => clipboard.writeText(''))
-    await pick(page, 'Crew', 'Agent connected, copy again') // the same copy as before
+    await pick(page, 'Crew', 'AI program connected, copy again') // the same copy as before
     await expect(page.locator('#toast')).toBeVisible()
     expect(await app.evaluate(({ clipboard }) => clipboard.readText())).toContain(`Project folder (open in KapeCut now): ${dir}\n`)
 
     rmSync(join(dir, HANDSHAKE))
-    await expect(pill).toHaveText('Agent not connected')
-    await expect(page.getByRole('button', { name: 'Connect your agent' })).toBeVisible()
+    await expect(pill).toHaveText('AI not connected')
+    await expect(page.getByRole('button', { name: 'Connect my AI program' })).toBeVisible()
     handshake(dir)
-    await expect(pill).toHaveText('Agent active')
+    await expect(pill).toHaveText('AI active')
     renameSync(join(dir, '.kapecut'), join(dir, '.gone')) // the folder goes (Explorer's delete is a move): one event, '.kapecut'
-    await expect(pill).toHaveText('Agent not connected')
+    await expect(pill).toHaveText('AI not connected')
     await app.close()
   } finally {
     cleanUp(root)
@@ -109,27 +109,27 @@ test('a Project connected before agent.json (claude.json) opens connected: start
     mkdirSync(dir)
     handshake(dir, OLD_HANDSHAKE)
     const { app, page } = await launch({ project: dir, userData: join(root, 'user'), waitForExport: false })
-    const pill = page.getByRole('status').filter({ hasText: /^Agent / })
+    const pill = page.getByRole('status').filter({ hasText: /^AI / })
     await expect(pill).toBeVisible()
-    await expect(pill).toHaveText('Agent idle')
+    await expect(pill).toHaveText('AI idle')
     await startWithoutStyle(page) // a click, so activity: after the idle check
     await expect(page.locator('.set-up')).toBeVisible()
     await expect(page.locator('#connect')).toBeHidden()
     await open(page, 'Crew')
-    await expect(item(page, 'Agent connected, copy again')).toBeVisible()
+    await expect(item(page, 'AI program connected, copy again')).toBeVisible()
     await page.keyboard.press('Escape')
 
     // Set-up state reloads into the editor when project.json lands: the activity survives that reload.
     build(dir)
     await expect(page.locator('#export')).toBeEnabled()
-    await expect(pill).toHaveText('Agent active')
+    await expect(pill).toHaveText('AI active')
 
     // Opened again (File menu): a fresh open, idle until the first activity.
     await app.evaluate(({ dialog }, filePath) => {
       dialog.showOpenDialog = (async () => ({ canceled: false, filePaths: [filePath] })) as typeof dialog.showOpenDialog
     }, dir)
     await pick(page, 'File', 'Open folder...')
-    await expect.poll(() => page.locator('#agent-status').textContent().catch(() => null)).toBe('Agent idle')
+    await expect.poll(() => page.locator('#agent-status').textContent().catch(() => null)).toBe('AI idle')
     await app.close()
   } finally {
     cleanUp(root)
@@ -204,7 +204,7 @@ test('the status cross-fades between not connected, active and idle, and its lab
     await expect.poll(async () => (await read()).faces).toEqual({ none: 0, active: 0, idle: 1, working: 0 })
     expect((await read()).at).toBe(rest.at)
     await dot('--warn')
-    await expect(pill).toHaveText('Agent idle') // one label for screen readers, not all three
+    await expect(pill).toHaveText('AI idle') // one label for screen readers, not all three
     await app.close()
   } finally {
     cleanUp(root)

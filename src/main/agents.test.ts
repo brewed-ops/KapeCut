@@ -90,7 +90,7 @@ test('a warning Claude gives on every run explains no failure', () => {
   expect(meaning('claude', '⚠ Sandboxed commands can’t read your SSH credentials by default. To allow one, add its path to the --settings file.')).toMatchObject({ reason: 'crashed', detail: undefined })
 })
 test('a message has plain words, the program’s own are the detail', () => {
-  expect(meaning('claude', 'PreToolUse hook blocked it')).toEqual({ kind: 'failed', reason: 'settings', message: expect.stringMatching(/^Claude .*settings or hooks/), detail: 'PreToolUse hook blocked it' })
+  expect(meaning('claude', 'PreToolUse hook blocked it')).toEqual({ kind: 'failed', reason: 'settings', message: expect.stringMatching(/^Claude .*the way it is set up on this computer/), detail: 'PreToolUse hook blocked it' })
   expect(meaning('codex', 'x')).toMatchObject({ message: expect.stringContaining('ChatGPT') })
 })
 

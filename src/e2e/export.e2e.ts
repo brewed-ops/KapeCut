@@ -187,7 +187,7 @@ test('missing ffmpeg gives a clear message', async () => {
   // Gone since launch (the Setup window keeps the editor shut while it is missing at launch).
   await app.evaluate(() => void (process.env.PATH = ''))
   await page.locator('#export').click()
-  await expect(page.locator('#export-status')).toHaveText('ffmpeg is not on PATH. Export encodes the MP4 with it. Install it, then restart KapeCut')
+  await expect(page.locator('#export-status')).toHaveText('The video tools are missing or too old. Get the newest ones, then restart KapeCut')
   await app.close()
   expect(existsSync(out)).toBe(false)
 })
@@ -390,7 +390,7 @@ test('an Audio file that is not sound stops Export with its name and leaves no f
   const out = join(mkdtempSync(join(tmpdir(), 'kapecut-out-')), 'out.mp4')
   const { app, page } = await launch({ project: dir, onLaunch: answerSave(out) })
   await page.locator('#export').click()
-  await expect(page.locator('#export-status')).toHaveText(/Audio file x\.wav\.old could not be read/, { timeout: 60_000 })
+  await expect(page.locator('#export-status')).toHaveText(/the sound x\.wav\.old could not be read/, { timeout: 60_000 })
   await app.close()
   expect(readdirSync(dirname(out))).toEqual([])
 })

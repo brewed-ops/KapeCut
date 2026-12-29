@@ -1,3 +1,4 @@
+import { isOurs, onOurs } from '../agent/ours'
 import { $ } from '../dom'
 import { runCommand } from '../menus/commands'
 import { editKey, POINTED, VALUES, type EditChanges, type Edits, type MovingName, type PartEdit, type SceneEdits } from '../viewer/edits'
@@ -52,6 +53,7 @@ export function wirePartEdits(o: {
     if (text.textContent !== line) text.textContent = line
     if (!offer) timer = setTimeout(hush, 6000) // one with a button stays until the next press on the Timeline
   }
+  onOurs(() => (prompt.textContent = isOurs() ? 'Ask your AI' : 'Copy prompt'))
   prompt.addEventListener('click', () => (runCommand('editable-prompt'), hush()))
 
   // The same list while it names the same Parts, so the selection knows when it is another one.
@@ -241,7 +243,7 @@ export function wirePartEdits(o: {
       if (Object.keys(changes).length) save(name, changes)
     },
     /** A Part nobody can edit was grabbed: says so, with the prompt that changes it. */
-    locked: (part: FilmPart) => tell(`"${part.label}" cannot be moved by hand yet. Copy this prompt for your Agent to change that.`, true),
+    locked: (part: FilmPart) => tell(`"${part.label}" cannot be moved by hand yet. Your AI can change that.`, true),
     hush,
     say: o.say,
   }

@@ -34,11 +34,11 @@ test('the Guide opens by itself on the first launch only; the Crew menu opens it
     let { app, page } = await launch({ userData, env: firstLaunch, waitForExport: false })
     const guide = () => page.locator('#guide-panel') // the page of the launch running now
     await expect(guide()).toBeVisible({ timeout: 15_000 })
-    // Six steps, each naming the real button or menu item it points at.
+    // The whole way, each step naming the real button or menu item it points at.
     const steps = guide().locator('ol > li')
-    await expect(steps).toHaveCount(6)
-    for (const [i, label] of ['Open folder...', 'Connect your agent', 'Scenes', 'Note', 'Copy Prompt', 'Export'].entries())
-      await expect(steps.nth(i).locator('.button-name')).toHaveText(label)
+    await expect(steps).toHaveCount(9)
+    for (const [i, labels] of [['New project'], ['Follow a video', 'From scratch'], ['Yes'], [], ['Start'], ['Note', 'Ask your AI'], ['Undo'], ['Post to'], ['Export']].entries())
+      await expect(steps.nth(i).locator('.button-name')).toHaveText(labels)
     // Kept in settings.json before the app closes, so the relaunch below reads it.
     await expect.poll(() => seenOnDisk(userData), { timeout: 15_000 }).toBe(true)
     await page.locator('#guide-close').click()
@@ -97,7 +97,7 @@ test('on a first launch the Guide waits for the Setup window to close, not openi
   }
 })
 
-test('the model warning sits on the empty editor and beside Connect your agent', async () => {
+test('the model warning sits on the empty editor and beside Connect my AI program', async () => {
   const warning = 'Results depend on the AI model you use'
   let { app, page } = await launch({ waitForExport: false })
   await expect(page.locator('#stage .error .model-warning')).toHaveText(warning, { timeout: 15_000 })
