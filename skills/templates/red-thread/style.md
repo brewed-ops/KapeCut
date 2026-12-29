@@ -60,6 +60,7 @@ The cuts are hard. What joins them is the thread: it leaves at a point and comes
 ## Avoid
 
 - A thread that wanders without a reason: it always goes to the next word or the next thing.
+- A loose end: a curl or a hook of thread in the empty dark reads as a mistake. Where the film ends it lies under the last word, or round it, and both its ends are on something or outside the picture.
 - A thing lit from the front, or a picture where all can be seen.
 - Two big words in one Scene, or a big word flat on top of the picture.
 - Words that fade or slide. They are switched on.
