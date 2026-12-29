@@ -56,7 +56,8 @@ the wide one. A new size in project.json reloads the page into the other window 
 | Timeline                       | Crew log |
 ```
 
-Columns 154 px, the rest, 312 px. Code and Motion share the height above the Timeline at 1.18 to 0.92. Scenes grid 3
+Columns 154 px, the rest, 312 px. Code and Motion share the height above the Timeline at 1.18 to 0.92. While a Part is picked
+its controls need more room: 0.62 to 1.48. Scenes grid 3
 across. The Light swatches sit at the foot of the Library column.
 
 ## Tall: 9:16

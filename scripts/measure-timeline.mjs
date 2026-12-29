@@ -81,11 +81,24 @@ try {
     /** One of these that is in view, near the middle. */
     const seen = async (sel, least) => {
       const at = await page.locator(sel).evaluateAll((els, { view, least }) => els.findIndex((el) => { const r = el.getBoundingClientRect(); return r.left > view.x + view.width * 0.35 && r.width >= least && r.right < view.x + view.width - 40 }), { view, least })
-      return box(sel, Math.max(0, at))
+      if (at < 0) throw new Error(`None of ${sel} is in view and ${least} px wide`)
+      return box(sel, at)
     }
-    let b = await seen('#part-lanes button.editable', 14)
+    /** The piece in view of the first one that has 80 px there: a sound is often longer than the view. Its Lane is scrolled to. */
+    const inside = async (sel) => {
+      const got = await page.locator(sel).evaluateAll((els, view) => {
+        const spot = (el) => { const r = el.getBoundingClientRect(), x = Math.max(r.left, view.x + 90); return { x, y: r.top, width: Math.min(r.right, view.x + view.width - 20) - x, height: r.height } }
+        const el = els.find((el) => spot(el).width >= 80)
+        if (!el) return
+        document.getElementById('tl-scroll').scrollTop += spot(el).y - (view.y + view.height / 2)
+        return spot(el)
+      }, view)
+      if (!got) throw new Error(`None of ${sel} is in view`)
+      return got
+    }
+    let b = await seen('#part-lanes button.editable:not(:has(.point))', 8) // a press on a point would take the point
     await measure(`${zoom}: drag a Part`, () => drag(b.x + b.width / 2, b.y + b.height / 2, 60, { shows: '#tl-track[data-part-drag]' }))
-    b = await seen('#lanes .lane', 40)
+    b = await inside('#lanes .lane')
     await measure(`${zoom}: drag a sound`, () => drag(b.x + b.width / 2, b.y + b.height / 2, 60, { shows: '#lanes .held' }))
     b = await seen('#strips > div:not(.off)', 20)
     await measure(`${zoom}: trim a Scene`, () => drag(b.x + b.width - 2, b.y + b.height / 2, 30, { shows: '#edge-at:not([hidden])' }))
