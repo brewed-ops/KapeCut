@@ -40,7 +40,11 @@ the wide one. A new size in project.json reloads the page into the other window 
 - **Crew log** and **Notes** are two tabs of one panel (#76). It opens on Notes when the Project has some; N and P open Notes.
 - **Code** is read only. **Motion** shows the easing of the current Part, the last one that came in, as a curve; the dot goes
   along it from the Part's start to its end, as a Part does not say how long its easing takes. With none given it says so.
-  The prototype's Motion sliders are not built until hand editing exists.
+  With one Part picked (#103) the panel is about that one and scrolls through its controls: words, place, colour, easing. There is
+  a control only for a value its Scene gives, so none does nothing. The curves are then four tiles, a dot running along each.
+- **A Part on the Stage** (#103): a click takes the smallest box there, a second click the one under it, and the "1 of 3" in its name
+  tag does the same. One picked on the Timeline, or got at from under another, is what a drag takes, whatever lies over it.
+  The arrow keys are the Part's while the Stage has the focus, which a click there gives it, and step Frames otherwise.
 
 ## Wide: 16:9 and 1:1
 
@@ -107,6 +111,7 @@ Every area has its own folder in `src/renderer/` for its code and its styles, so
 | #73 What follows the current Part (built) | `#motion`, `#parts` (tall window only), `#light`, `#on-screen` in the Stage's title row; `#moves` under the Part Lanes. `wireNow` returns `set(film)` and `at(t, scene)`: the time comes from outside | `now/now-ui.ts`, `now/now.css`; `timeline/moves-lane.ts`, `timeline/moves-lane.css`; the curves are `viewer/ease.ts` |
 | #94 Selection, pages not in the film | what is picked is drawn on `#strips` and `#lanes`; `#tl-around` is the drag around things; `#spare-scenes` under the Scenes grid | `timeline/selection.ts` and `timeline/film-edits.ts` (pure), `timeline/select-ui.ts` (the commands), `timeline/marquee.ts`; shots: `node scripts/shot-select.mjs` |
 | #95 Markers, snapping (built) | `#marker-lane` under the ruler, `#marker-pop` for a name; `#snap` beside the zoom, `#snap-at` the line. A drag on the Timeline asks `snapping.catchAt(edges, event, { not, fits })` on each move and calls `snapping.end()` after | `timeline/markers.ts`, `timeline/markers.css`; `timeline/snap.ts` (pure), `timeline/snapping.ts`, `timeline/snapping.css`; shots: `node scripts/shot-markers.mjs` |
+| #103 A Part on the Stage and its controls (built) | `#part-stage` over the picture, under the Note marks and over the zone; `#words-pop` for words typed in place; `#part-controls` in `#motion`. All of it changes a Part through `hand` in `timeline/part-edits.ts` | `stage/boxes.ts` (pure: hits, moves, sizes, catches), `stage/stage-edit.ts`, `stage/words.ts`, `stage/spill.ts` (words that go past their box), `stage/stage-edit.css`; `now/part-controls.ts`, `now/part-controls.css`; shots: `node scripts/shot-stage.mjs` |
 | #99 A sound's cut and fades (built) | the handles on a sound's block in `#lanes`: its ends trim, the dots at the corners fade, the grip at the bottom slips. The fades lie over the wave, which stands still under a trim | `timeline/sound-edits.ts` (pure), `timeline/sound-drags.ts`, `timeline/sound-edits.css`; the keys are in `timeline/select-ui.ts`; what is heard: `skills/kapecut/sounds.mjs`; shots: `node scripts/shot-sound.mjs` |
 | #88 Where it will be posted, safe zone | `#post-to` in the Stage's title row (just "Post to" when the row is under 520 px), `#zone-pop` under it, `#zone` over the picture and under the Note marks | `zone/zone-ui.ts`, `zone/zone.css`; the numbers: `skills/kapecut/safe-zones.mjs` |
 

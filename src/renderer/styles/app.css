@@ -12,6 +12,8 @@
 @import '../timeline/range.css';
 @import '../timeline/sound-edits.css';
 @import '../now/now.css';
+@import '../now/part-controls.css';
+@import '../stage/stage-edit.css';
 @import '../crew/crew.css';
 @import '../style/style-screen.css';
 @import '../style/templates-tab.css';

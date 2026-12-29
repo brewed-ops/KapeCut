@@ -34,6 +34,8 @@ type Options = {
   seek(t: number): void
   /** The Notes or the span being drawn changed: the Timeline redraws its marks. */
   changed(): void
+  /** busy() may have changed: a Note begins to be put in or typed, or is done. */
+  turned(): void
   /** Brings the Notes to the front of the panels they share a place with. */
   show(): void
   /** The Project opened with Notes in it: they come before the Crew log. */
@@ -176,6 +178,7 @@ export function wireNotes(o: Options) {
     marks.classList.toggle('adding', !!on)
     noteBtn.setAttribute('aria-pressed', String(on === 'note'))
     penBtn.setAttribute('aria-pressed', String(on === 'pen'))
+    o.turned()
   }
   const closePop = () => {
     // A hidden textarea keeps focus and would swallow the next N; hand focus back to the Note button.
@@ -220,6 +223,7 @@ export function wireNotes(o: Options) {
     Object.assign(pop.style, { left: `${left}px`, top: `${top}px`, transformOrigin: `${x - left}px ${y - top}px` })
     text.value = value
     text.focus()
+    o.turned()
     menusChanged()
   }
   const label = (n: number, at: Pick<Here, 'scene' | 'sceneTime'>, m: Mark) =>

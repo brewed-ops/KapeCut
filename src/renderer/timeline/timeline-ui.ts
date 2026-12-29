@@ -640,6 +640,7 @@ export function wireTimeline(fps: number, tr: ReturnType<typeof createTransport>
     layoutNotes,
     /** What Loop and an Export of the range go by (range-ui.ts). */
     range,
+    snapping,
     /** Where a Part's clip is in the window (part-lanes.ts). */
     clipBox: parts.clipBox,
     /** The Notes whose markers the lane shows and whose drags pick spans. */
