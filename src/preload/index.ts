@@ -253,6 +253,7 @@ const bridge = {
   connect: {
     look: (): Promise<Connected> => ipcRenderer.invoke('connect:look'),
     begin: (agent: AgentName, again: boolean, renew: boolean): Promise<'ready' | Problem | 'stopped'> => ipcRenderer.invoke('connect:begin', agent, again, renew),
+    use: (agent: AgentName): Promise<void> => ipcRenderer.invoke('connect:use', agent),
     stop: (): Promise<void> => ipcRenderer.invoke('connect:stop'),
     onProgress: (cb: (p: Progress) => void) => void ipcRenderer.on('connect:progress', (_e, p: Progress) => cb(p)),
   },

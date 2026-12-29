@@ -1,6 +1,7 @@
 import type { AgentName } from '../../main/agents'
 import { kapecut } from '../bridge'
 import { connect } from '../connect/connect-ui'
+import { aiControl } from '../connect/pick-ui'
 import { $, errorText } from '../dom'
 import type { Ask } from './film'
 
@@ -15,6 +16,7 @@ export function wireAsk(o: { working: () => boolean; changed: () => void }) {
   const [bar, log, list, past, says] = ['ask-bar', 'ask-log', 'ask-list', 'ask-past', 'ask-says'].map($)
   const text = $('ask-text') as HTMLTextAreaElement
   const send = $('ask-send') as HTMLButtonElement
+  text.before(aiControl({ says: (text) => ((says.className = text ? 'noted' : ''), (says.textContent = text)) }))
   let asks: Ask[] = []
   let on: () => { scene?: string; sceneTime?: number } = () => ({})
   let sending = false

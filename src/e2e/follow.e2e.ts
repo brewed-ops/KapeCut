@@ -243,6 +243,8 @@ test('all of it by keyboard; what cannot be used is said in the box; a link and 
     await page.keyboard.press('Tab')
     await expect(page.getByRole('button', { name: 'Back' })).toBeFocused()
     await page.keyboard.press('Tab')
+    await expect(page.getByRole('button', { name: /^Your AI: / })).toBeFocused()
+    await page.keyboard.press('Tab')
     await expect(study(page)).toBeFocused()
 
     // Beside the boxes, on the title: never into the Library as any file, never opened as a Project.

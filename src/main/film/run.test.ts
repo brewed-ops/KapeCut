@@ -50,11 +50,12 @@ beforeEach(() => {
   writeFileSync(join(project, 'project.json'), JSON.stringify({ size: { w: 1080, h: 1920 }, scenes: [] }))
   writeFileSync(join(project, 'stand-in.txt'), 'film')
   const stand = at('../stand-in-agent.mjs')
-  if (process.platform === 'win32') writeFileSync(join(bin, 'claude.cmd'), `@ECHO off\r\n"${process.execPath}" "${stand}" %*\r\n`)
-  else {
-    writeFileSync(join(bin, 'claude'), `#!/bin/sh\nexec "${process.execPath}" "${stand}" "$@"\n`)
-    chmodSync(join(bin, 'claude'), 0o755)
-  }
+  for (const name of ['claude', 'codex'])
+    if (process.platform === 'win32') writeFileSync(join(bin, `${name}.cmd`), `@ECHO off\r\n"${process.execPath}" "${stand}" %*\r\n`)
+    else {
+      writeFileSync(join(bin, name), `#!/bin/sh\nexec "${process.execPath}" "${stand}" "$@"\n`)
+      chmodSync(join(bin, name), 0o755)
+    }
   vi.stubEnv('PATH', bin)
   ;(asks = []), (edited = 0), (waited = 0)
   open()
@@ -138,6 +139,29 @@ test('asked for while the film is made: it waits, can be taken back, and is done
   expect(asks).toMatchObject([{ text: 'bigger', state: 'done' }])
   expect(steps()).toEqual(['ask', 'looks', 'fixes', 'looks'])
   expect(lines('changes.jsonl')).toHaveLength(1)
+})
+test('another AI picked while one works does what is asked from then on, and only that', async () => {
+  put('go-on.txt')
+  await call('agent:start', 'claude', 'Make the film')
+  await call('agent:ask', 'claude', 'bigger')
+  await call('agent:ask', 'codex', 'something else')
+  put('end.txt')
+  await ended()
+  const by = lines('changes.jsonl').map(({ args }) => (args[0] === 'exec' ? 'codex' : 'claude'))
+  expect(by).toEqual(['claude', 'codex'])
+  expect(news.filter((n) => n.kind === 'step' && n.doing === 'ask').map((n) => n.agent)).toEqual(['claude', 'codex'])
+  expect(new Set(news.map((n) => n.run)).size).toBe(1)
+})
+test('a plan that is used up: the other AI goes on with what waits', async () => {
+  await film()
+  await call('agent:ask', 'claude', 'used-up')
+  await until(() => news.at(-1)!.run === 2)
+  await ended()
+  put('plan-back.txt') // the stand-in is one program for both
+  await call('agent:start', 'codex', 'Make the film')
+  await until(() => asks[0].state === 'done')
+  await ended()
+  expect(lines('changes.jsonl').at(-1).args[0]).toBe('exec')
 })
 test('Stop, or a plan that is used up, keeps the request; Go on does only that', async () => {
   await film()
