@@ -1,0 +1,74 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="UTF-8" />
+    <title>Home</title>
+    <style>html, body { margin: 0; } canvas { display: block; }</style>
+  </head>
+  <body>
+    <canvas id="c" width="1080" height="1920"></canvas>
+    <script src="../kc-parts.js"></script>
+    <script src="../map.js"></script>
+    <script src="../motion.js?v=1"></script>
+    <script>
+      const { W, H, S } = motion.page()
+      const { mix, smooth, out, into, both, clamp, along, spring, ringing, C } = motion
+      const fly = motion.run('pictures/fly.webp', { count: 30, cols: 6, w: 320, h: 320 })
+      const home = motion.run('pictures/home.webp', { count: 72, cols: 9, w: 400, h: 400 })
+      // the way of the first Scene: now it is flown to its end
+      const WAY = motion.way([[0.752, 0.585], [0.80, 0.545], [0.86, 0.46], [0.905, 0.36], [0.945, 0.26], [1.0, 0.16]])
+      const GONE = 0.54
+      const LAND = 1.35
+
+      window.TOTAL = 4.3
+      window.EVENTS = [{ name: 'whoosh', t: 0.2 }, { name: 'land', t: LAND }, { name: 'word', t: LAND + 0.25 }, { name: 'end', t: 3.9 }]
+      window.renderAt = kcParts(
+        [
+          { id: 'map', lane: 'layout', label: 'the map', from: 0, color: C.red },
+          { id: 'trail', lane: 'layout', label: 'the red trail', from: 0, color: C.red },
+          { id: 'name', lane: 'type', text: 'WISPY', from: LAND + 0.2, x: W / 2 - S * 0.42, y: S * 0.3, w: S * 0.84, h: S * 0.3, size: S * 0.42, color: C.white },
+          { id: 'line', lane: 'type', text: 'Closer than you think.', from: LAND + 0.8, x: W / 2 - S * 0.4, y: S * 0.635, w: S * 0.8, h: S * 0.08, size: S * 0.066, color: C.white },
+          { id: 'seen', lane: 'type', text: '05:02  one snack', from: LAND + 1.35, x: S * 0.46, y: H / 2 + S * 0.5, w: S * 0.46, h: S * 0.09, size: S * 0.058, color: C.yellow },
+          { id: 'ghost', lane: 'layout', label: 'the ghost', from: 0 },
+        ],
+        motion.film(
+          (g, u, { map, trail, name, line, seen }) => {
+            const [x, y, zoom, turn] = along([[0, [0.87, 0.42, 2.6, 0.05]], [LAND + 0.1, [0.985, 0.125, 3.7, -0.02], (k) => both(k, 2.2)], [4.3, [0.985, 0.122, 3.95, 0]]], u)
+            const v = { x, y: y - 0.0, zoom, turn }
+            motion.chart(g, u, v, { isle: 0 })
+            // it is not where it lay
+            if (!motion.dry) motion.under(g, v, () => ((g.fillStyle = '#0d0d0d'), g.fill(motion.ring(window.MAP.isle[0]))))
+            const at = mix(0.12, 1, smooth(u / LAND))
+            motion.trail(g, v, WAY, 0, Math.max(GONE, at), { color: trail.color })
+            const [mx, my, a] = motion.on(WAY, at)
+            const [rx, ry] = motion.spot(v, motion.on(WAY, GONE))
+            const through = clamp((at - GONE) / 0.12)
+            if (through < 1) (g.globalAlpha = 1 - through), motion.circle(g, rx, ry, S * 0.13 * (v.zoom / 4) * (1 + through), S * 0.125 * (v.zoom / 4) * (1 + through), 1, { color: map.color, wide: S * 0.0075 }), (g.globalAlpha = 1)
+            const [px, py] = motion.spot(v, [mx, my])
+            const s = u - LAND
+            if (s < 0) motion.flyer(g, fly, u * 30, px, py - S * 0.012, S * 0.34 * mix(1.0, 0.7, smooth(u / LAND)), a, 0.8)
+            else if (!motion.dry) {
+              const size = S * 0.425
+              g.save()
+              g.globalAlpha = 0.6
+              g.fillStyle = '#000'
+              g.filter = `blur(${S * 0.012 * motion.scale}px)`
+              g.beginPath()
+              g.ellipse(px + S * 0.012, py + S * 0.012, size * 0.27, size * 0.075, 0, 0, 7)
+              g.fill()
+              g.restore()
+              home.draw(g, Math.min(71, s * 30 + 4), px - size / 2, py - size * 0.86, size, size)
+              motion.poof(g, s, px, py, S * 0.05, { n: 12, long: 0.6 })
+            }
+            motion.slip(g, u, seen, seen.x, seen.y + seen.h / 2, { color: seen.color, turn: -0.04 })
+            motion.title(g, u, name, { face: { weight: 900, stretch: 62, track: -0.02 }, spread: 0.35, each: 0.34 })
+            motion.typed(g, u, line, { face: { weight: 700, stretch: 100, track: -0.035 }, each: 0.028, block: C.yellow })
+          },
+          (u) => ({ soft: along([[0, 14], [LAND, 6]], u), bend: along([[0, 0.15], [LAND, 0.03]], u), focus: [0.5, 0.42], fade: 0 }),
+        ),
+      )
+      window.ready = motion.ready
+      motion.still()
+    </script>
+  </body>
+</html>

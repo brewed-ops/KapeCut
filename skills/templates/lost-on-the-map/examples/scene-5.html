@@ -1,0 +1,99 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="UTF-8" />
+    <title>It was the map</title>
+    <style>html, body { margin: 0; } canvas { display: block; }</style>
+  </head>
+  <body>
+    <canvas id="c" width="1080" height="1920"></canvas>
+    <script src="../kc-parts.js"></script>
+    <script src="../map.js"></script>
+    <script src="../motion.js?v=1"></script>
+    <script>
+      const { W, H, S } = motion.page()
+      const { mix, smooth, out, into, both, clamp, along, spring, ringing, C } = motion
+      const ROUND = (() => {
+        const t = window.MAP.trail, p = []
+        for (let i = 0; i < t.length; i += 2) p.push([t[i] / 1e4, t[i + 1] / 1e4])
+        const right = p.reduce((b, q, i) => (Math.hypot(q[0] - 0.735, q[1] - 0.66) < Math.hypot(p[b][0] - 0.735, p[b][1] - 0.66) ? i : b), 0)
+        const down = p[(right + 1) % p.length][1] > p[right][1]
+        const all = [...p.slice(right), ...p.slice(0, right)]
+        return motion.way(down ? all : [all[0], ...all.slice(1).reverse()], true)
+      })()
+      const LAST = motion.on(ROUND, 0.965)
+      const SEES = 2.35 // it opens its eyes
+      const UP = 3.55 // it gets up
+      const OFF = 4.45 // and is off
+
+      window.TOTAL = 5.1
+      window.EVENTS = [{ name: 'pull-out', t: 0.1 }, { name: 'join', t: 1.05 }, { name: 'eyes', t: SEES }, { name: 'tear', t: UP }, { name: 'whoosh', t: OFF }]
+      window.renderAt = kcParts(
+        [
+          { id: 'land', lane: 'layout', label: 'the land', from: 0, color: C.red },
+          { id: 'trail', lane: 'layout', label: 'the red trail', from: 0, color: C.red },
+          { id: 'wait', lane: 'type', text: 'WAIT.', from: -1, to: 0.4, x: W / 2 - S * 0.36, y: H * 0.45 + S * 0.13, w: S * 0.5, h: S * 0.09, size: S * 0.062, color: C.yellow },
+          { id: 'line-1', lane: 'type', text: 'WE WERE', from: 1.45, x: W / 2 - S * 0.42, y: S * 0.235, w: S * 0.84, h: S * 0.1, size: S * 0.108, color: C.white },
+          { id: 'line-2', lane: 'type', text: 'STANDING ON IT', from: SEES + 0.12, x: W / 2 - S * 0.42, y: S * 0.335, w: S * 0.84, h: S * 0.14, size: S * 0.17, color: '#ff2a22' },
+        ],
+        motion.film(
+          (g, u, { land, trail, wait, 'line-1': one, 'line-2': two }) => {
+            const p = both(u / 1.15, 3)
+            const v = { x: mix(LAST[0], 0.508, p), y: mix(LAST[1], 0.735, p), zoom: mix(3.7, 1.45, p) + 0.05 * smooth((u - 1.1) / 2.4), turn: 0.05 * (1 - p) * Math.sin(5.9), cy: mix(H * 0.45, H * 0.56, p) }
+            const hit = ringing(u - UP - 0.05, 30, 8) * S * 0.012
+            v.cy += hit
+            // it breathes a little, as land does not
+            const s = u - UP
+            const lift = s < 0 ? 0 : clamp(0.55 * spring(s, 15, 6), 0, 1)
+            const off = into((u - OFF) / 0.5, 2.6)
+            const crouch = smooth((u - OFF + 0.35) / 0.3) * (1 - clamp((u - OFF) / 0.12))
+            const old = 1 - smooth((u - 0.1) / 0.5)
+            motion.chart(g, u, v, { isle: s < 0 ? 1 : 0, words: 1 })
+            if (s >= 0 && !motion.dry) motion.under(g, v, () => {
+              // where it lay: a hole of its own shape
+              g.fillStyle = '#0d0d0d'
+              g.fill(motion.ring(window.MAP.isle[0]))
+              g.strokeStyle = 'rgba(255,255,255,.35)'
+              g.lineWidth = 0.0016
+              g.stroke(motion.ring(window.MAP.isle[0]))
+            })
+            const k = along([[0, 0.965], [1.05, 1, (q) => both(q, 2)]], u)
+            const shed = smooth(s / 0.25)
+            if (shed < 1) motion.trail(g, v, ROUND, 0, k, { color: trail.color, dots: 0, wide: 0.0062 + 0.004 * Math.exp(-Math.max(0, u - 1.05) * 6) * (u > 1.05 ? 1 : 0) })
+            const wide = u < SEES ? 0.02 : clamp(spring(u - SEES, 22, 8) * (Math.abs(u - 3.05) < 0.05 ? 0.1 : 1), 0, 1.15)
+            // eyes that were two lakes: shut, then open
+            const breath = 0.006 * Math.sin(u * 3.2) * smooth((u - 1.2) / 0.6)
+            g.save()
+            const [cx, cy] = motion.spot(v, [0.5, 1.03])
+            g.translate(cx, cy)
+            g.translate(off * W * 0.85, -off * H * 0.95 - lift * S * 0.03)
+            g.rotate(off * 0.5 + 0.05 * ringing(s, 13, 3.4) + 0.012 * Math.sin(u * 9) * lift)
+            const size = 1 + 0.10 * lift - off * 0.78
+            g.scale(size * (1 + breath + crouch * 0.07 - off * 0.12), size * (1 - breath * 1.4 - crouch * 0.13 + off * 0.3))
+            g.translate(-cx, -cy)
+            motion.mark(g, cx, cy)
+            motion.mark(g, cx, cy - S * 0.8)
+            motion.sleeper(g, v, { white: s < 0 ? 0 : smooth(s / 0.22), open: u < 1.15 ? 1 : u < 1.32 ? 1 - smooth((u - 1.15) / 0.15) : wide, up: s < 0 ? 0 : lift + off, look: along([[SEES, 0], [SEES + 0.25, -1], [SEES + 0.6, -1], [SEES + 0.8, 1], [UP - 0.2, 0], [OFF, 0], [OFF + 0.2, 1.5]], u), band: land.color })
+            g.restore()
+            if (old > 0) motion.chart(g, u, v, { isle: 1, lit: [{ id: 'band', color: land.color }, { id: 'c2', color: C.blue, k: old }, { id: 'p2', color: C.yellow, k: old }] })
+            if (old > 0) motion.trail(g, v, ROUND, 0, k, { color: trail.color, dots: 0 })
+            // where it was seen: the pins go as the line closes
+            if (!motion.dry) [0.1, 0.27, 0.44, 0.6, 0.72, 0.82, 0.9, 0.965].forEach((at, i) => {
+              const r = S * 0.013 * (1 - smooth((u - 1.0 - i * 0.05) / 0.2))
+              if (r <= 0) return
+              const [x, y] = motion.spot(v, motion.on(ROUND, at))
+              for (const [q, c] of [[r * 1.5, C.white], [r, trail.color]]) (g.fillStyle = c), g.beginPath(), g.arc(x, y, q, 0, 7), g.fill()
+              if (i === 7) motion.slip(g, u, wait, x + wait.x - W / 2, y + wait.y - H * 0.45 + wait.h / 2, { color: wait.color, turn: 0.025, gone: smooth(u / 0.3) })
+            })
+            const away = smooth((u - UP + 0.05) / 0.25)
+            motion.title(g, u, one, { spread: 0.35, gone: away })
+            motion.title(g, u, two, { spread: 0.4, gone: away })
+          },
+          (u) => ({ soft: along([[0, 6], [0.6, 14], [1.2, 5], [4.4, 5], [5.1, 9]], u), bend: along([[0, 0.03], [0.55, 0.18], [1.2, 0.03]], u), focus: [0.5, 0.52], flash: u >= SEES && u < SEES + 0.034 ? 1 : 0 }),
+        ),
+      )
+      window.ready = motion.ready
+      motion.still()
+    </script>
+  </body>
+</html>
