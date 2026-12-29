@@ -324,6 +324,24 @@ test('a drag let go while an undo is still on its way waits for it, then lands: 
     await expect.poll(() => read(dir).scenes).toEqual([{ file: 'a.html', to: expect.closeTo(1.5, 1) }, 'b.html', START.scenes[2]])
     await back()
 
+    // Two at once: the second begins while the first, let go, still waits for the undo
+    await page.mouse.click(a.x + a.width / 2, a.y + a.height / 2)
+    await page.keyboard.press('Shift+]')
+    await page.keyboard.press(',')
+    await expect.poll(() => read(dir).scenes[0]).toEqual({ file: 'a.html', to: expect.closeTo(2 - 1 / 30, 5) })
+    await page.waitForTimeout(700)
+    const [first, last] = [await strips(0), await strips(2)]
+    await undoAndDrag(first.x + first.width - 3, first.y + first.height / 2, -0.5 * px)
+    await page.mouse.move(last.x + last.width - 3, last.y + last.height / 2)
+    await page.mouse.down()
+    await page.mouse.move(last.x + last.width - 3 - 0.3 * px, last.y + last.height / 2, { steps: 3 })
+    await page.mouse.up()
+    await expect.poll(() => read(dir).scenes).toEqual([{ file: 'a.html', to: expect.closeTo(1.5, 1) }, 'b.html', { file: 'c.html', from: 0.5, to: expect.closeTo(1.2, 1) }])
+    await undo(page)
+    await expect.poll(() => read(dir).scenes[2]).toEqual(START.scenes[2])
+    await page.waitForTimeout(700)
+    await back()
+
     // A slip of a Scene that was just slipped
     const c = await strips(2)
     await page.mouse.click(c.x + c.width / 2, c.y + c.height / 2)
