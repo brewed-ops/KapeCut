@@ -92,7 +92,7 @@ async function readKept(project: string): Promise<Kept[]> {
     const own = (path: unknown) => typeof path === 'string' && /^footage\/[^/\\]+$/.test(path) && !/^footage\/\.+$/.test(path)
     const good = (c: Kept | null) => !!c && own(c.file) && (c.voice === null || own(c.voice)) && typeof c.name === 'string' && [c.seconds, c.width, c.height].every(Number.isFinite)
     const kept: Kept[] = []
-    for (const c of clips) if (good(c) && (await there(join(project, c.file))) && (!c.voice || (await there(join(project, c.voice))))) kept.push(c)
+    for (const c of clips) if (good(c) && [c.file, ...(c.voice ? [c.voice] : [])].every((p) => staysUnder(project, join(project, p))) && (await there(join(project, c.file))) && (!c.voice || (await there(join(project, c.voice))))) kept.push(c)
     return kept
   } catch {
     return [] // none yet, or not readable

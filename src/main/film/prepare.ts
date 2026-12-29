@@ -27,7 +27,7 @@ export async function takeHelper(project: string, skill: string) {
 /** When it is not silent, in seconds. */
 async function speaksIn(file: string, seconds: number, stop: AbortSignal) {
   let said = ''
-  await run('ffmpeg', ['-v', 'error', '-nostdin', '-i', file, '-af', 'silencedetect=noise=-38dB:d=0.35,ametadata=mode=print:file=-', '-f', 'null', '-'], { stop, behind: true, each: (d) => (said += d) })
+  await run('ffmpeg', ['-v', 'error', '-nostdin', '-protocol_whitelist', 'file', '-f', 'flac', '-i', file, '-af', 'silencedetect=noise=-38dB:d=0.35,ametadata=mode=print:file=-', '-f', 'null', '-'], { stop, behind: true, each: (d) => (said += d) })
   const quiet: [number, number][] = []
   for (const [, which, at] of said.matchAll(/silence_(start|end)=(-?[\d.]+)/g)) which === 'start' ? quiet.push([Math.max(0, Number(at)), seconds]) : quiet.length && (quiet.at(-1)![1] = Number(at))
   const loud: number[][] = []
