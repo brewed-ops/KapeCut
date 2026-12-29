@@ -1,0 +1,10 @@
+{
+  "version": 1,
+  "name": "Red thread",
+  "line": "Dark still lifes lit by one lamp. A red thread runs from word to word and cut to cut, until someone pulls it out.",
+  "kinds": ["teaser", "story", "app", "launch"],
+  "goodFor": "Naming a feeling people hide, then showing the small way out",
+  "bring": "A thought in 5 short lines, 4 or 5 things that stand for it, your product's name",
+  "colors": ["#0a0504", "#f1f08c", "#ff3a1c", "#a9bd3c", "#ffb07a", "#5a5560"],
+  "formats": ["16:9"]
+}

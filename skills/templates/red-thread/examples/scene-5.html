@@ -1,0 +1,147 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="UTF-8" />
+    <title>The pull</title>
+    <style>html, body { margin: 0; } canvas { display: block; }</style>
+  </head>
+  <body>
+    <canvas id="c" width="1920" height="1080"></canvas>
+    <script src="../kc-parts.js"></script>
+    <script src="../motion.js?v=1"></script>
+    <script>
+      const { W, H, S } = motion.page()
+      const { mix, smooth, out, into, clamp, along, ring, hash, C } = motion
+      const pull = motion.run('pull', { count: 150, cols: 3, rows: 3, w: 640, h: 640 })
+      // the leap needs more room: the same run, in larger pictures
+      const leap = motion.run('leap', { count: 18, cols: 3, rows: 3, w: 800, h: 800 })
+      // where its two paws are in each picture of the run, in parts of the picture
+      const PAWS = [[[0.1922,0.6107],[0.2764,0.6631]],[[0.1922,0.6103],[0.2764,0.6627]],[[0.1922,0.61],[0.2764,0.6624]],[[0.1922,0.6097],[0.2764,0.662]],[[0.1922,0.6093],[0.2764,0.6617]],[[0.1922,0.6091],[0.2764,0.6614]],[[0.1922,0.6088],[0.2764,0.6612]],[[0.1921,0.6086],[0.2764,0.661]],[[0.1921,0.6084],[0.2764,0.6608]],[[0.1921,0.6083],[0.2764,0.6606]],[[0.1921,0.6082],[0.2764,0.6605]],[[0.1921,0.6081],[0.2764,0.6605]],[[0.1921,0.6081],[0.2764,0.6604]],[[0.1921,0.6081],[0.2764,0.6605]],[[0.1921,0.6082],[0.2764,0.6605]],[[0.1921,0.6083],[0.2764,0.6606]],[[0.1921,0.6084],[0.2764,0.6607]],[[0.1921,0.6086],[0.2764,0.6609]],[[0.1922,0.6088],[0.2764,0.6611]],[[0.1922,0.609],[0.2764,0.6614]],[[0.1922,0.6093],[0.2764,0.6616]],[[0.1922,0.6096],[0.2764,0.662]],[[0.1922,0.6099],[0.2764,0.6623]],[[0.1922,0.6103],[0.2764,0.6626]],[[0.1882,0.6107],[0.2723,0.663]],[[0.1713,0.611],[0.2552,0.6634]],[[0.1566,0.6115],[0.2402,0.6638]],[[0.1495,0.6119],[0.233,0.6643]],[[0.1536,0.6123],[0.2372,0.6647]],[[0.2017,0.6127],[0.2861,0.6651]],[[0.251,0.6132],[0.3363,0.6656]],[[0.2777,0.6136],[0.3634,0.666]],[[0.2842,0.614],[0.37,0.6665]],[[0.2808,0.6145],[0.3665,0.6669]],[[0.2756,0.6149],[0.3612,0.6673]],[[0.2722,0.6152],[0.3578,0.6677]],[[0.271,0.6156],[0.3566,0.6681]],[[0.2711,0.616],[0.3567,0.6684]],[[0.2717,0.6163],[0.3572,0.6687]],[[0.2721,0.6166],[0.3576,0.669]],[[0.2478,0.6168],[0.333,0.6693]],[[0.2061,0.6171],[0.2905,0.6695]],[[0.1779,0.6173],[0.2619,0.6697]],[[0.1675,0.6174],[0.2513,0.6699]],[[0.168,0.6175],[0.2518,0.67]],[[0.172,0.6176],[0.2559,0.6701]],[[0.1733,0.6177],[0.2572,0.6702]],[[0.1561,0.6177],[0.2397,0.6702]],[[0.1372,0.6176],[0.2205,0.6701]],[[0.1266,0.6176],[0.2097,0.67]],[[0.1237,0.6174],[0.2068,0.6699]],[[0.1417,0.6173],[0.225,0.6698]],[[0.2146,0.6171],[0.2992,0.6696]],[[0.2776,0.6169],[0.3632,0.6694]],[[0.3077,0.6166],[0.3939,0.6691]],[[0.3126,0.6163],[0.3988,0.6688]],[[0.3065,0.616],[0.3927,0.6685]],[[0.2996,0.6157],[0.3857,0.6681]],[[0.2956,0.6153],[0.3816,0.6678]],[[0.2945,0.6149],[0.3805,0.6674]],[[0.2949,0.6145],[0.3808,0.667]],[[0.2956,0.6141],[0.3816,0.6665]],[[0.2883,0.6137],[0.3742,0.6661]],[[0.2427,0.6133],[0.3278,0.6657]],[[0.1998,0.6128],[0.2842,0.6652]],[[0.1779,0.6124],[0.2619,0.6648]],[[0.1733,0.612],[0.2573,0.6644]],[[0.1769,0.6115],[0.2608,0.6639]],[[0.1815,0.6111],[0.2655,0.6635]],[[0.1747,0.6107],[0.2587,0.6631]],[[0.1351,0.6103],[0.2183,0.6627]],[[0.0996,0.61],[0.1823,0.6624]],[[0.0822,0.6097],[0.1646,0.662]],[[0.0791,0.6093],[0.1614,0.6617]],[[0.0823,0.6091],[0.1647,0.6614]],[[0.0861,0.6088],[0.1686,0.6612]],[[0.0884,0.6086],[0.1709,0.661]],[[0.0891,0.6084],[0.1716,0.6608]],[[0.0889,0.6083],[0.1714,0.6606]],[[0.0996,0.6047],[0.1823,0.657]],[[0.1988,0.5736],[0.2833,0.6254]],[[0.3005,0.5418],[0.3867,0.5931]],[[0.3555,0.5246],[0.4426,0.5756]],[[0.3688,0.5205],[0.4561,0.5715]],[[0.3616,0.5229],[0.4489,0.5738]],[[0.3509,0.5264],[0.4379,0.5774]],[[0.3439,0.5287],[0.4309,0.5798]],[[0.3415,0.5297],[0.4284,0.5808]],[[0.3418,0.5298],[0.4287,0.5809]],[[0.3428,0.5298],[0.4298,0.5809]],[[0.3437,0.5298],[0.4306,0.5809]],[[0.344,0.53],[0.431,0.5811]],[[0.3452,0.5373],[0.4321,0.5885]],[[0.3518,0.5785],[0.4388,0.6304]],[[0.3579,0.6172],[0.4449,0.6696]],[[0.361,0.637],[0.4481,0.6898]],[[0.3617,0.6415],[0.4487,0.6943]],[[0.3612,0.6387],[0.4482,0.6915]],[[0.3605,0.635],[0.4476,0.6878]],[[0.3601,0.633],[0.4472,0.6857]],[[0.36,0.6326],[0.447,0.6853]],[[0.36,0.6332],[0.447,0.6859]],[[0.3601,0.634],[0.4471,0.6868]],[[0.3601,0.6347],[0.4472,0.6875]],[[0.3602,0.6352],[0.4472,0.688]],[[0.3602,0.6356],[0.4472,0.6884]],[[0.3601,0.6359],[0.4472,0.6887]],[[0.3601,0.6362],[0.4472,0.689]],[[0.3601,0.6365],[0.4472,0.6893]],[[0.3595,0.6213],[0.4619,0.6719]],[[0.3603,0.4886],[0.5995,0.5179]],[[0.3709,0.3646],[0.7453,0.372]],[[0.3849,0.3107],[0.8093,0.3078]],[[0.393,0.305],[0.8109,0.3005]],[[0.3889,0.3081],[0.8103,0.3052]],[[0.3828,0.3125],[0.8094,0.3119]],[[0.3791,0.315],[0.8089,0.3159]],[[0.3793,0.3167],[0.8059,0.3185]],[[0.38,0.3154],[0.8066,0.3175]],[[0.3808,0.3132],[0.8085,0.3154]],[[0.3814,0.3114],[0.81,0.3137]],[[0.3832,0.3136],[0.8087,0.3161]],[[0.3989,0.3321],[0.7906,0.3351]],[[0.4152,0.3519],[0.7717,0.3553]],[[0.4183,0.3559],[0.7679,0.3595]],[[0.3655,0.3184],[0.8268,0.3216]],[[0.3142,0.2709],[0.886,0.2726]],[[0.2884,0.2381],[0.9166,0.238]],[[0.2812,0.2275],[0.9248,0.2266]],[[0.2816,0.234],[0.9231,0.2329]],[[0.2829,0.2471],[0.9198,0.2464]],[[0.2832,0.2582],[0.9178,0.2576]],[[0.283,0.263],[0.9169,0.2621]],[[0.283,0.2618],[0.9161,0.2603]],[[0.2835,0.2574],[0.915,0.2551]],[[0.284,0.2527],[0.914,0.2497]],[[0.2842,0.2498],[0.9132,0.246]],[[0.2872,0.2796],[0.9072,0.2769]],[[0.3138,0.4465],[0.8696,0.4513]],[[0.348,0.5957],[0.8269,0.6039]],[[0.3661,0.6689],[0.8034,0.6743]],[[0.3698,0.6833],[0.7985,0.6875]],[[0.3676,0.671],[0.8016,0.6756]],[[0.3648,0.6546],[0.8056,0.6597]],[[0.3633,0.6442],[0.8078,0.6494]],[[0.3627,0.641],[0.8085,0.6461]],[[0.3625,0.6421],[0.8085,0.647]],[[0.3623,0.6445],[0.8086,0.6493]],[[0.362,0.6465],[0.8087,0.6512]],[[0.3618,0.6477],[0.8088,0.6523]]]
+      const SNAP = 2.62 // the last pull: the tangle gives, and it was one thread all along
+      const DROP = 4.12 // the thread is round its head: nothing holds the words up
+
+      window.TOTAL = 4.95
+      window.EVENTS = [{ name: 'pull', t: 0.86 }, { name: 'pull', t: 1.62 }, { name: 'snap', t: SNAP }, { name: 'land', t: 2.9 }, { name: 'tie', t: DROP }]
+      window.renderAt = kcParts(
+        [
+          { id: 'light', lane: 'light', label: 'the light', from: 0, color: '#ff9d6a' },
+          { id: 'thread', lane: 'layout', label: 'the thread', from: 0, color: C.red },
+          { id: 'it-was', lane: 'type', text: 'IT WAS', from: SNAP + 0.1, x: W / 2 - S * 0.72, y: H / 2 - S * 0.115, w: S * 0.4, h: S * 0.12, size: S * 0.13, color: C.green },
+          { id: 'only', lane: 'type', text: 'ONLY', from: SNAP + 0.28, x: W / 2 - S * 0.405, y: H / 2 - S * 0.115, w: S * 0.3, h: S * 0.12, size: S * 0.13, color: C.green },
+          { id: 'a-thread', lane: 'type', text: 'A THREAD', from: SNAP + 0.46, x: W / 2 - S * 0.175, y: H / 2 - S * 0.115, w: S * 0.5, h: S * 0.12, size: S * 0.13, color: C.green },
+          { id: 'ghost', lane: 'layout', label: 'the ghost', from: 0, x: W / 2 + S * 0.13, y: H / 2 - S * 0.33, w: S * 0.82, h: S * 0.82 },
+        ],
+        motion.film((g, u, { light, thread, 'it-was': itWas, only, 'a-thread': aThread, ghost }) => {
+          const frame = u * 30
+          const paw = (v, k) => {
+            const f = clamp(v * 30, 0, PAWS.length - 1)
+            const [a, b] = [PAWS[Math.floor(f)], PAWS[Math.min(PAWS.length - 1, Math.ceil(f))]]
+            return [0, 1].map((n) => (n ? ghost.y : ghost.x) + mix(a[k][n], b[k][n], f % 1) * (n ? ghost.h : ghost.w))
+          }
+          const [near, far] = [paw(u, 0), paw(u, 1)]
+          const floor = ghost.y + ghost.h * 0.8
+          // how much of the tangle is out: a little at the first pull, more at the second, the rest at the third
+          const k = along([[0.8, 0], [0.98, 0.16], [1.3, 0.13], [1.56, 0.13], [1.76, 0.42], [2.1, 0.37], [2.46, 0.37], [SNAP + 0.1, 1]], u, (p) => p * p * (3 - 2 * p))
+          const taut = clamp((u - SNAP - 0.04) / 0.08)
+          const s = u - SNAP - 0.1
+          const lineY = itWas.y + itWas.h * 0.96
+          const pluck = (x) => S * 0.05 * ring(s, 46, 3.4) * Math.sin(Math.PI * clamp((x + W * 0.05) / (near[0] + W * 0.05)))
+          const float = [mix(W / 2, W * 0.3, smooth((u - 0.05) / 0.75)), H * 0.5 + S * 0.012 * Math.sin(u * 2.2)]
+          const size = S * mix(0.115, 0.3, smooth((u - 0.05) / 0.75)) * (1 - 0.35 * k) * (1 + 0.02 * Math.sin(u * 9))
+          const lean = S * 0.05 * (ring(u - 0.86, 13, 4) + 1.5 * ring(u - 1.62, 13, 4))
+          const ball = motion.knot(float[0] + lean, float[1], size, 70)
+          const last = ball.length - 1
+          const line = ball.map((p, i) => {
+            const free = smooth((k * (last + 14) - i) / 14)
+            const along0 = i / Math.max(8, k * last)
+            const end = [mix(-W * 0.06, float[0] + lean + size * 0.7, 1 - smooth((k - 0.45) / 0.5)), mix(lineY, float[1], 1 - smooth((k - 0.45) / 0.5))]
+            const q = clamp(along0)
+            const sag = S * 0.05 * (1 - taut) * Math.sin(Math.PI * q) * (0.4 + 0.6 * Math.cos(u * 3))
+            const x = mix(near[0], end[0], q)
+            return [mix(p[0], x, free), mix(p[1], mix(near[1], end[1], taut > 0 ? smooth(q * 3) : q) + sag + pluck(x), free)]
+          })
+          // the end it holds, and what it has already hauled in, on the floor behind it
+          const slack = [[...far], [far[0] + S * 0.05, far[1] + S * 0.1], ...Array.from({ length: 40 }, (_, i) => [ghost.x + ghost.w * 0.72 + Math.cos(i * 1.9) * S * (0.05 + 0.06 * hash(i)), floor - S * 0.004 + Math.sin(i * 1.9) * S * 0.013 - i * S * 0.0006])]
+          const hauled = clamp(0.1 + k * 0.9)
+          const tie = clamp((u - DROP + 0.5) / 0.5)
+
+          if (!motion.dry) {
+            // a wall and a floor that only the thread and one lamp show
+            const hot = mix(0.5 + 0.1 * Math.sin(u * 7), 0.1, taut) + 0.9 * Math.exp(-Math.max(0, s + 0.06) * 5) * (s > -0.06 ? 1 : 0)
+            const [cx, cy] = taut > 0 ? [W * 0.42, lineY] : float
+            const wall = g.createRadialGradient(cx, cy, 0, cx, cy, S * 1.05)
+            wall.addColorStop(0, `rgba(196,26,8,${0.34 * hot})`)
+            wall.addColorStop(0.4, `rgba(110,10,4,${0.26 * hot})`)
+            wall.addColorStop(1, 'rgba(30,0,0,0)')
+            g.fillStyle = wall
+            g.fillRect(0, 0, W, H)
+            const [r, v, b] = motion.rgb(light.color)
+            const warm = mix(0.16, 0.5, smooth((u - 2.7) / 1.3))
+            const gx = ghost.x + ghost.w * 0.55
+            g.save()
+            g.translate(gx, floor)
+            g.scale(1, 0.2)
+            const pool = g.createRadialGradient(0, 0, 0, 0, 0, S * 0.62)
+            pool.addColorStop(0, `rgba(${r},${v},${b},${warm})`)
+            pool.addColorStop(0.45, `rgba(${r},${Math.round(v * 0.7)},${Math.round(b * 0.6)},${warm * 0.35})`)
+            pool.addColorStop(1, `rgba(${r},${v},${b},0)`)
+            g.fillStyle = pool
+            g.fillRect(-S, -S, S * 2, S * 2)
+            g.restore()
+          }
+          const shadowX = ghost.x + ghost.w * (0.52 + 0.1 * smooth((u - SNAP) / 0.25))
+          if (!motion.dry) {
+            const up = Math.sin(Math.PI * clamp((u - SNAP + 0.02) / 0.3))
+            g.save()
+            g.translate(shadowX, floor)
+            g.scale(1, 0.17)
+            const dark = g.createRadialGradient(0, 0, 0, 0, 0, S * 0.2)
+            dark.addColorStop(0, `rgba(4,0,0,${0.85 - 0.5 * up})`)
+            dark.addColorStop(1, 'rgba(4,0,0,0)')
+            g.fillStyle = dark
+            g.fillRect(-S * 0.3, -S * 0.3, S * 0.6, S * 0.6)
+            g.restore()
+          }
+          motion.thread(g, u, thread, slack, tie * 0.97, Math.max(tie, hauled), { whole: true, width: 0.75, shake: 0.4 })
+          const high = Math.round(frame) - 78
+          if (!motion.dry && high >= 0 && high < leap.count) leap.draw(g, high, ghost.x - ghost.w * 0.125, ghost.y - ghost.h * 0.125, ghost.w * 1.25, ghost.h * 1.25)
+          else if (!motion.dry) pull.draw(g, frame, ghost.x, ghost.y, ghost.w, ghost.h)
+          motion.mark(g, ...near)
+          // the words stand on the thread: they ride its swing, and fall when it goes
+          for (const p of [itWas, only, aThread]) {
+            const { letters, size: px, cap } = motion.lay(p)
+            letters.forEach((l, i) => {
+              const x = p.x + l.x + l.w / 2
+              const t = u - p.from - i * 0.025
+              if (t < 0 || l.char === ' ') return
+              const fall = u - DROP - 0.02 - (1 - x / W) * 0.2 - hash(i + p.x) * 0.05
+              const rise = 1 - (t < 0.05 ? 0.4 : 1) * Math.exp(-t * 13) * Math.cos(t * 26)
+              const y = lineY + pluck(x) + (fall > 0 ? fall * fall * S * 5.4 - fall * S * 0.5 : 0)
+              const turn = (hash(i * 3.3 + p.x) - 0.5) * (fall > 0 ? fall * 6 : 0) + ring(s - 0.02, 46, 3.4) * 0.05 * Math.cos((Math.PI * x) / near[0])
+              if (motion.dry) return motion.mark(g, x, y)
+              if (y > H + S * 0.2) return
+              g.save()
+              g.translate(x, y - S * 0.006)
+              g.rotate(turn)
+              g.scale(1, clamp(rise, 0.04, 1.4))
+              g.font = `${px}px 'Thread'`
+              g.fontStretch = 'normal'
+              g.fillStyle = C.ghost
+              g.globalAlpha = 0.7
+              g.fillText(l.char, -l.w / 2 - px * 0.03, 0)
+              g.globalAlpha = 1
+              g.fillStyle = t < 0.05 ? '#ffffff' : p.color
+              g.fillText(l.char, -l.w / 2, 0)
+              g.restore()
+            })
+          }
+          // it is drawn in by its near end when the ghost ties it
+          const away = clamp((u - DROP + 0.14) / 0.2)
+          motion.thread(g, u, thread, line, 0, 1 - into(away, 2), { whole: true, width: mix(0.95, 1.25, taut), shake: 0.6 })
+        }),
+      )
+      window.ready = motion.ready
+      motion.still()
+    </script>
+  </body>
+</html>
