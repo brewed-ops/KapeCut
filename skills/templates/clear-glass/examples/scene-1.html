@@ -1,0 +1,94 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="UTF-8" />
+    <title>Loud</title>
+    <style>html, body { margin: 0; } canvas { display: block; }</style>
+  </head>
+  <body>
+    <canvas id="c" width="1920" height="1080"></canvas>
+    <script src="../kc-parts.js"></script>
+    <script src="../motion.js?v=1"></script>
+    <script>
+      const { W, H, S } = motion.page()
+      const { mix, smooth, out, into, both, clamp, along, spring, ringing, hash, blend, C } = motion
+
+      const LEAP = 4.75 // the clear one comes at the lens, and the next Scene is seen through it
+      // what calls all day: who, what, the colour of its mark; where it stops, how near it hangs, when it comes
+      const NOTES = [
+        ['Mara', 'Are you there?', '#ff5a4d', -0.63, -0.33, 1.05, 0.95], ['Calendar', 'Moved to 9:00', '#e08a06', 0.57, -0.37, 1.15, 1.2], ['Team', '48 new messages', '#5fa8ff', -0.58, 0.30, 1.2, 1.42],
+        ['Reminder', 'Reply to the reply', '#8fc0d6', 0.62, 0.24, 1.0, 1.62], ['Bank', 'Card ends in 4 days', '#6fd08c', -0.04, -0.41, 0.8, 1.78], ['Leo', 'Quick question?', '#c46cf0', 0.09, 0.40, 0.95, 1.92],
+        ['Update', 'Restart now?', '#8fc0d6', -0.70, 0.02, 0.72, 2.04], ['Mara', '???', '#ff5a4d', 0.70, -0.08, 0.78, 2.14], ['Store', 'Only today', '#e08a06', -0.36, -0.20, 0.62, 2.24], ['Leo', 'Still there?', '#c46cf0', 0.40, 0.13, 0.6, 2.32],
+      ]
+
+      window.TOTAL = 5.2
+      window.EVENTS = [{ name: 'word', t: 0.25 }, ...NOTES.map((n) => ({ name: 'knock', t: n[6] + 0.12 })), { name: 'hush', t: 2.95 }, { name: 'leap', t: LEAP }]
+      window.renderAt = kcParts(
+        [
+          { id: 'light', lane: 'light', label: 'the light', from: 0, color: C.amber },
+          { id: 'line', lane: 'type', text: 'Your day is loud.', from: 0.2, x: W / 2 - S * 0.6, y: H / 2 - S * 0.09, w: S * 1.2, h: S * 0.18, size: S * 0.14, color: C.white },
+          { id: 'notes', lane: 'type', label: 'what calls', texts: NOTES.flatMap((n) => [n[0], n[1]]), from: 0.9, size: S * 0.036, color: C.white },
+          { id: 'ghost', lane: 'layout', label: 'the clear one', from: 2.7, x: W / 2 - S * 0.25, y: H / 2 - S * 0.25, w: S * 0.5, h: S * 0.5 },
+        ],
+        motion.film((u, { light, line, notes, ghost }) => {
+          const go = along([[2.7, -0.18], [3.55, 0.36, (k) => out(k, 2.2)], [4.35, 0.56], [LEAP, 0.5], [5.2, 0.5]], u)
+          const leap = into((u - LEAP) / 0.45, 3)
+          const x = W * go
+          const y = (ghost.y + ghost.h / 2) + S * 0.035 * Math.sin(u * 3.1) - S * 0.1 * Math.sin(clamp((u - 2.7) / 1.6) * Math.PI) + leap * S * 0.5
+          const calm = smooth((u - 3.0) / 1.5)
+          const panes = NOTES.map(([, , , px, py, near, t], i) => {
+            const s = u - t
+            const k = s < 0 ? 0 : spring(s, 13, 8.5)
+            const zoom = near * mix(2.7, 1, k)
+            // where the clear one has gone by, they hang still and dim
+            const passed = smooth((x - (W / 2 + px * S)) / (S * 0.18)) * clamp((u - 2.7) * 4)
+            const shake = (1 - passed) * (u > t + 0.4 ? 1 : 0) * S * 0.004
+            const [w, h] = [S * 0.42 * zoom, S * 0.125 * zoom]
+            return { x: W / 2 + px * S * mix(1.7, 1, k) - w / 2 + shake * Math.sin(u * 31 + i * 9), y: H / 2 + py * S * mix(1.7, 1, k) - h / 2 + shake * Math.cos(u * 27 + i * 5) + S * 0.008 * Math.sin(u * 1.3 + i), w, h, r: h * 0.28, frost: 0.035, tint: 0.55, lit: 0.12 * (1 - passed), k: s < 0 ? 0 : clamp(s / 0.12) * mix(1, 0.62, passed), turn: 0.02 * Math.sin(i * 7) * (1 - k * 0.5), i, zoom, passed, s }
+          })
+          return {
+            sky: { b: light.color, base: along([[0, 0.36], [0.9, 0.24], [2.6, 0.05], [4.6, 0.2]], u), tall: 0.52, wave: along([[0, 0.1], [2.4, 0.34], [4.6, 0.16]], u) },
+            back: (g) => motion.say(g, u, line, { weight: 600, each: 0.17 }),
+            panes,
+            front: (g) => {
+              for (const p of panes) {
+                if (p.k <= 0) continue
+                const [who, what] = [notes.texts[p.i * 2], notes.texts[p.i * 2 + 1]]
+                const z = p.zoom
+                g.save()
+                g.translate(p.x + p.w / 2, p.y + p.h / 2)
+                g.rotate(p.turn)
+                const blur = Math.abs(z - 1) * S * 0.006 + (p.zoom > 1.4 ? S * 0.004 : 0)
+                if (blur > S * 0.0012) g.filter = `blur(${blur * motion.scale}px)`
+                g.globalAlpha = p.k * mix(1, 0.6, p.passed)
+                const left = -p.w / 2 + p.h * 0.24
+                const m = p.h * 0.52
+                g.fillStyle = NOTES[p.i][2]
+                g.beginPath()
+                g.roundRect(left, -m / 2, m, m, m * 0.3)
+                g.fill()
+                motion.line(g, who?.[0] ?? '', left + m / 2, m * 0.2, m * 0.56, '#0b0c10', { weight: 700, align: 'center' })
+                motion.line(g, who ?? '', left + m + p.h * 0.2, -p.h * 0.055, notes.size * z * 0.86, notes.color, { weight: 600 })
+                motion.line(g, what ?? '', left + m + p.h * 0.2, p.h * 0.235, notes.size * z * 0.86, notes.color, { weight: 450, alpha: 0.72 })
+                // the number that goes up
+                if (p.passed < 0.5 && p.s > 0.5) {
+                  g.fillStyle = C.red
+                  g.beginPath()
+                  g.arc(p.w / 2 - p.h * 0.08, -p.h / 2 + p.h * 0.06, p.h * 0.17 * spring(p.s - 0.5, 18, 8), 0, 7)
+                  g.fill()
+                }
+                g.restore()
+              }
+            },
+            cam: { zoom: 1 + 0.05 * smooth(u / 4.6) + leap * 0.4, rx: 0.02 * Math.sin(u), ry: 0.05 * Math.sin(u * 0.8) },
+            glass: u > 2.65 ? { x: mix(x, W / 2, leap), y, h: ghost.h * (1 + leap * 11), lean: clamp((motion.along([[2.7, 0.3], [3.6, 0.05], [4.3, 0]], u))), turn: 0.05 * Math.sin(u * 2), seen: 0, fill: 0 } : null,
+            far: 0.35 * (1 - leap),
+            over: (g) => motion.dawn(g, S * along([[4.93, 0], [5.2, 1.0, Math.sqrt]], u)), // it brings the day in with it
+          }
+        }),
+      )
+      window.ready = motion.ready
+      motion.still()
+    </script>
+  </body>
+</html>

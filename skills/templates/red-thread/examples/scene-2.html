@@ -1,0 +1,92 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="UTF-8" />
+    <title>The hourglass</title>
+    <style>html, body { margin: 0; } canvas { display: block; }</style>
+  </head>
+  <body>
+    <canvas id="c" width="1920" height="1080"></canvas>
+    <script src="../kc-parts.js"></script>
+    <script src="../motion.js?v=1"></script>
+    <script>
+      const { W, H, S } = motion.page()
+      const { mix, smooth, out, clamp, along, arrive, hash, C } = motion
+      const glass = motion.plate('glass', ['key', 'rim', 'alb', 'nrm', 'dep'])
+      const door = motion.plate('door', ['dep'])
+      const CUT = 2.4
+      const look = (u) => ({ zoom: mix(1.24, 1.06, arrive(u)), x: mix(0.07, 0.005, arrive(u)), y: mix(0.03, -0.005, arrive(u)), shift: mix(-0.03, 0.012, arrive(u)), focus: 0.85 })
+      const rest = look(2.2)
+      const at = (x, y, z = 0.88) => motion.place(glass, rest, [x, y, z])
+      const small = (id, text, from, y) => ({ id, lane: 'type', text, from, to: CUT, x: W / 2 - S * 0.8, y: H / 2 + S * y, w: S * 0.3, h: S * 0.09, size: S * 0.092, color: C.green })
+
+      window.TOTAL = 3.1
+      window.EVENTS = [{ name: 'word', t: 0.06 }, { name: 'word', t: 0.26 }, { name: 'word', t: 0.46 }, { name: 'paint', t: 0.55 }, { name: 'heat', t: CUT }]
+      window.renderAt = kcParts(
+        [
+          { id: 'lamp', lane: 'light', label: 'the lamp', from: 0, to: CUT, color: '#ff9d58' },
+          { id: 'late', lane: 'type', text: 'LATE', from: 0.55, to: CUT, x: W / 2 - S * 0.6, y: H / 2 - S * 0.42, w: S * 1.1, h: S * 0.6, size: S * 0.8, color: C.wall },
+          small('but', 'BUT', 0.06, -0.37),
+          small('it', 'IT', 0.26, -0.27),
+          small('got', 'GOT', 0.46, -0.17),
+          { id: 'thread', lane: 'layout', label: 'the thread', from: 0, to: CUT, color: C.red },
+          { id: 'heat', lane: 'light', label: 'at the door, seen as heat', from: CUT, color: '#f65432' },
+          { id: 'dream', lane: 'layout', label: 'the thread goes out', from: CUT, color: '#39ff6a' },
+        ],
+        motion.film((g, u, { lamp, late, but, it, got, thread, heat, dream }) => {
+          if (u < CUT) {
+            const now = look(u)
+            const [a, b, c] = [but, it, got].map((p) => ({ x: p.x, y: p.y, w: motion.lay(p).wide, h: p.h }))
+            const neck = at(0.6945, 0.51)
+            const [rx, ry] = [S * 0.1, S * 0.026]
+            // where the last Scene let it go: in at the top, past each word, then three times round the neck of the glass
+            const way = [
+              [W * -0.02, H * 0.1], [a.x - S * 0.05, a.y + a.h * 0.2], [a.x + a.w * 0.5, a.y + a.h * 1.02], [a.x + a.w * 1.25, a.y + a.h * 0.6], [a.x + a.w * 0.7, a.y - S * 0.015], [b.x - S * 0.04, b.y + b.h * 0.3],
+              [b.x + b.w * 0.6, b.y + b.h * 1.02], [b.x + b.w * 1.5, b.y + b.h * 0.6], [c.x - S * 0.03, c.y + c.h * 0.4], [c.x + c.w * 0.5, c.y + c.h * 1.1], [c.x + c.w * 1.4, c.y + c.h * 1.0], [mix(c.x + c.w, neck[0], 0.6), neck[1] + S * 0.06],
+              ...Array.from({ length: 25 }, (_, i) => {
+                const t = Math.PI * (1 - i / 4) // on from the left, round the front first
+                return [neck[0] + Math.cos(t) * rx * (1 - i * 0.012), neck[1] + S * 0.03 - i * S * 0.0028 + Math.sin(t) * ry * -1 * -1, Math.sin(t) >= -0.05 ? 1 : -1]
+              }),
+              [neck[0] + S * 0.2, neck[1] - S * 0.12, 1], [neck[0] + S * 0.36, neck[1] - S * 0.02, 1], [W * 1.04, neck[1] - S * 0.2, 1],
+            ]
+            const head = along([[0, 0.1], [it.from, 0.25], [got.from, 0.36], [got.from + 0.35, 0.52], [1.35, 0.8], [2.05, 0.84], [CUT, 1]], u)
+            const tail = along([[0, 0], [it.from, 0.1], [got.from, 0.22], [got.from + 0.35, 0.36], [1.35, 0.52], [2.05, 0.53], [CUT, 0.9]], u)
+            // the lamp hangs, and somebody has just walked into it
+            const sway = Math.sin(u * 3.1 + 0.5) * Math.exp(-u * 0.55)
+            const wall = motion.wall(u, late, { zoom: now.zoom / rest.zoom, x: (rest.x - now.x) * now.zoom * W, y: (rest.y - now.y) * now.zoom * H, each: 0.1, blur: 0.016, gap: 0.035 })
+            motion.lit(g, u, glass, {
+              ...now, key: 0.95, lamp: [0.52 + sway * 0.12, 0.42, mix(0.5, 1.75, out(u / 0.7, 3)) + sway * 0.1], rim: 0.75, rimColor: '#ff9c86', words: wall, near: 0.5, color: late.color, flat: 0.62 + 0.1 * sway,
+              lights: motion.lights(glass, rest, thread, way, tail, head, { k: 0.05, z: 0.97 }),
+            })
+            motion.camera(g, now, rest, () => {
+              for (const p of [but, it, got]) motion.word(g, u, p)
+              // the sand still runs: grains that fall from the neck and hop off the heap
+              if (!motion.dry) {
+                for (let i = 0; i < 26; i++) {
+                  const s = (u * 1.7 + i / 26) % 1
+                  const hop = s > 0.8 ? (s - 0.8) / 0.2 : 0
+                  const x = neck[0] + S * (0.0035 * (hash(i) - 0.5) + hop * 0.03 * (hash(i * 3 + Math.floor(u * 1.7 + i / 26)) - 0.5))
+                  g.fillStyle = `rgba(255,${190 + 40 * hash(i)},140,${0.85 * (1 - hop)})`
+                  g.fillRect(x, neck[1] + S * 0.012 + S * 0.072 * Math.min(1, s / 0.8) ** 2 - S * 0.016 * Math.sin(hop * Math.PI), S * 0.0024, S * (0.003 + 0.007 * (1 - hop)))
+                }
+              }
+              motion.thread(g, u, thread, way, tail, head, { side: 'front' })
+              if (!motion.dry) g.globalAlpha = 0.28 // through the glass
+              motion.thread(g, u, thread, way, tail, head, { side: 'behind' })
+            })
+            return
+          }
+          const s = u - CUT
+          const now = { zoom: mix(1.02, 1.2, out(s / 0.9, 4)), x: mix(0, -0.03, out(s / 0.9, 4)), y: 0, shift: mix(-0.03, 0.01, out(s / 0.8, 4)), focus: 0.4 }
+          const p = (x, y) => motion.place(door, now, [x, y])
+          const way = [p(0.98, 0.8), p(0.8, 0.95), p(0.62, 0.78), p(0.56, 0.9), p(0.5, 0.76), p(0.4, 0.82), p(0.355, 0.6), p(0.385, 0.5), p(0.36, 0.42), p(0.345, 0.5)]
+          const [tail, head] = [clamp(s * 1.25 - 0.1), clamp(0.3 + s * 1.15)]
+          motion.lit(g, u, door, { ...now, mode: 'depth', gain: mix(0.4, 1.12, out(s / 0.5, 4)), lights: motion.lights(door, now, dream, way, tail, head, { k: 0.9 }) })
+          motion.thread(g, u, dream, way, tail, head)
+        }),
+      )
+      window.ready = motion.ready
+      motion.still()
+    </script>
+  </body>
+</html>

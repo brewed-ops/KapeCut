@@ -1,0 +1,24 @@
+{
+  "version": 1,
+  "name": "Lost on the map",
+  "line": "A dark printed map, a red trail and a search that jumps from clue to clue, until the camera pulls back and the map is the answer.",
+  "kinds": [
+    "story",
+    "explainer",
+    "teaser",
+    "travel"
+  ],
+  "goodFor": "Following something from place to place to a surprise",
+  "bring": "What went missing or set off, 4 to 8 places or steps, 3 numbers, your product's outline",
+  "colors": [
+    "#1b1b1b",
+    "#474747",
+    "#e8130f",
+    "#f6cf1d",
+    "#1557ef",
+    "#e6e4da"
+  ],
+  "formats": [
+    "9:16"
+  ]
+}

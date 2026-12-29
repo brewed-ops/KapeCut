@@ -1,0 +1,62 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="UTF-8" />
+    <title>The crowd</title>
+    <style>html, body { margin: 0; } canvas { display: block; }</style>
+  </head>
+  <body>
+    <canvas id="c" width="1920" height="1080"></canvas>
+    <script src="../kc-parts.js"></script>
+    <script src="../motion.js?v=1"></script>
+    <script>
+      const { W, H, S } = motion.page()
+      const { mix, smooth, out, clamp, along, arrive, C } = motion
+      const crowd = motion.plate('crowd', ['key', 'rim', 'alb', 'nrm', 'dep'])
+      const look = (u) => ({ zoom: mix(1.0, 1.17, arrive(u, 1.2)), x: mix(0, 0.03, arrive(u, 1.2)), y: mix(0.05, -0.005, arrive(u, 1.2)), shift: mix(-0.035, 0.02, arrive(u, 1.2)), focus: 0.55 })
+      const rest = look(2.6)
+      const small = (id, text, from, x, w = 0.4) => ({ id, lane: 'type', text, from, x: W / 2 + S * x, y: H / 2 - S * 0.3, w: S * w, h: S * 0.09, size: S * 0.092, color: C.green })
+
+      window.TOTAL = 2.9
+      window.EVENTS = [{ name: 'word', t: 0.12 }, { name: 'word', t: 0.42 }, { name: 'halo', t: 0.75 }, { name: 'word', t: 0.85 }, { name: 'word', t: 1.2 }]
+      window.renderAt = kcParts(
+        [
+          { id: 'lamp', lane: 'light', label: 'the one light', from: 0, color: '#ffb07a' },
+          { id: 'screens', lane: 'light', label: 'the light of the screens', from: 0, color: '#c4c8ff' },
+          small('and', 'AND', 0.12, -0.8),
+          small('nobody', 'NOBODY', 0.42, -0.6),
+          small('looked', 'LOOKED', 0.85, 0.27),
+          small('up', 'UP', 1.2, 0.56, 0.3),
+          { id: 'thread', lane: 'layout', label: 'the thread', from: 0, color: C.red },
+          { id: 'halo', lane: 'layout', label: 'the halo', from: 0.75, color: '#b6ff2e' },
+        ],
+        motion.film((g, u, { lamp, screens, and, nobody, looked, up, thread, halo }) => {
+          const now = look(u)
+          const [a, b, c, d] = [and, nobody, looked, up].map((p) => ({ x: p.x, y: p.y, w: motion.lay(p).wide, h: p.h }))
+          const crown = motion.place(crowd, rest, [0.508, 0.2, 0.62])
+          const ringAt = (t, r = 1) => [crown[0] + Math.cos(t) * S * 0.115 * r, crown[1] + Math.sin(t) * S * 0.03 * r]
+          const way = [
+            [-W * 0.02, H * 0.5], [a.x - S * 0.02, a.y + a.h * 1.3], [a.x + a.w * 0.8, a.y + a.h * 1.02], [a.x + a.w * 1.2, a.y + a.h * 0.3], [b.x + b.w * 0.2, b.y - S * 0.01], [b.x + b.w * 0.9, b.y + b.h * 0.95], [b.x + b.w * 0.4, b.y + b.h * 1.1], [b.x + b.w * 1.1, b.y + b.h * 0.7],
+            [crown[0] - S * 0.12, crown[1] - S * 0.09], [crown[0] + S * 0.14, crown[1] - S * 0.1], [c.x + c.w * 0.1, c.y + c.h * 1.05], [c.x + c.w * 1.0, c.y + c.h * 1.02], [d.x + d.w * 0.2, d.y - S * 0.02], [d.x + d.w * 1.2, d.y + d.h * 0.2], [d.x + d.w * 1.1, d.y + d.h * 1.1], [d.x - S * 0.02, d.y + d.h * 1.1], [W * 0.84, H * 0.1], [W * 1.03, H * 0.18],
+          ]
+          const head = along([[0, 0.08], [nobody.from, 0.32], [looked.from, 0.6], [up.from, 0.76], [1.75, 0.88], [2.55, 0.9], [2.9, 1]], u)
+          const tail = along([[0, 0], [nobody.from, 0.13], [looked.from, 0.4], [up.from, 0.58], [1.75, 0.74], [2.55, 0.845], [2.9, 0.95]], u)
+          const ringWay = Array.from({ length: 34 }, (_, i) => ringAt(2.4 + (i / 14) * Math.PI * 2, 1 + 0.03 * Math.sin(i * 1.7)))
+          const lift = clamp((u - halo.from) / 0.5)
+          const [ht, hh] = [along([[halo.from, 0], [halo.from + 0.5, 0.42], [2.9, 0.55]], u), along([[halo.from, 0], [halo.from + 0.5, 0.93], [2.9, 1]], u)]
+          motion.lit(g, u, crowd, {
+            ...now, key: 1.0 * smooth((u - 0.02) / 0.5), lamp: [0.51, 0.4, mix(0.3, 1.5, out(u / 1.1, 3))], rim: mix(0.4, 1.25, out(u / 0.8, 3)) * (1 + 0.05 * Math.sin(u * 9)), rimColor: screens.color,
+            lights: [...motion.lights(crowd, rest, thread, way, tail, head, { k: 0.035, z: 0.72 }), { x: 0.44, y: 0.21, z: 0.75, k: 0.028 * lift, color: halo.color }, { x: 0.58, y: 0.21, z: 0.75, k: 0.028 * lift, color: halo.color }],
+          })
+          motion.camera(g, now, rest, () => {
+            for (const p of [and, nobody, looked, up]) motion.word(g, u, p)
+            motion.thread(g, u, halo, ringWay, ht, hh, { whole: lift >= 1 })
+            motion.thread(g, u, thread, way, tail, head)
+          })
+        }),
+      )
+      window.ready = motion.ready
+      motion.still()
+    </script>
+  </body>
+</html>

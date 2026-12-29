@@ -1,0 +1,134 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="UTF-8" />
+    <title>Hours later</title>
+    <style>html, body { margin: 0; } canvas { display: block; }</style>
+  </head>
+  <body>
+    <canvas id="c" width="1080" height="1920"></canvas>
+    <script src="../kc-parts.js"></script>
+    <script src="../motion.js?v=1"></script>
+    <script>
+      const { W, H, S } = motion.page()
+      const { mix, smooth, out, into, both, clamp, along, spring, ringing, C } = motion
+      const face = motion.picture('pictures/face.webp')
+      const DROP = 1.62 // the ring grows and is a hole
+
+      window.TOTAL = 4.0
+      window.EVENTS = [{ name: 'type', t: 0.16 }, { name: 'pen', t: 0.85 }, { name: 'whoosh', t: DROP }, { name: 'photo', t: 2.0 }, { name: 'dive', t: 3.65 }]
+      window.renderAt = kcParts(
+        [
+          { id: 'paper', lane: 'layout', label: 'the paper', from: 0, color: C.paper },
+          { id: 'later', lane: 'type', text: '9 hours later', from: 0.16, x: W / 2 - S * 0.25, y: H / 2 - S * 0.06, w: S * 0.5, h: S * 0.1, size: S * 0.072, color: '#23211f' },
+          { id: 'ring', lane: 'layout', label: 'the red ring', from: 0.82, color: '#d4140f' },
+          { id: 'ground', lane: 'layout', label: 'the ground', from: DROP, color: '#d9ad22' },
+          { id: 'line-1', lane: 'type', text: 'HAS ANYBODY', from: 2.0, x: W / 2 - S * 0.4, y: H / 2 - S * 0.52, w: S * 0.8, h: S * 0.12, size: S * 0.128, color: C.white },
+          { id: 'line-2', lane: 'type', text: 'SEEN IT?', from: 2.65, x: W / 2 - S * 0.4, y: H / 2 + S * 0.375, w: S * 0.8, h: S * 0.12, size: S * 0.15, color: C.white },
+          { id: 'photo', lane: 'layout', label: 'the photo', from: 1.85, x: W / 2 - S * 0.3, y: H / 2 - S * 0.375, w: S * 0.6, h: S * 0.7 },
+        ],
+        motion.film(
+          (g, u, { paper, later, ring, ground, 'line-1': one, 'line-2': two, photo }) => {
+            const [cx, cy] = [later.x + later.w / 2, later.y + later.h / 2]
+            const fall = out(u / 0.5, 4) // the camera has come down on a sheet of paper
+            const push = 1 + 0.05 * u + 0.35 * into((u - 1.2) / (DROP + 0.3 - 1.2), 3)
+            const hole = into((u - DROP) / 0.2, 2) * 0.35 + out((u - DROP - 0.16) / 0.5, 4) * 0.65
+            const dive = into((u - 3.45) / 0.55, 4)
+            const [px, py] = [photo.x + photo.w * 0.5, photo.y + photo.h * 0.5]
+            g.save()
+            g.translate(W / 2, H / 2)
+            g.scale(1 + dive * 7, 1 + dive * 7)
+            g.translate(-W / 2 - (px - W / 2) * dive, -H / 2 - (py - H / 2) * dive)
+            motion.mark(g, W * 0.9, H * 0.8)
+
+            g.save()
+            g.translate(cx, cy + (1 - fall) * S * 0.9)
+            g.scale(push, push)
+            g.rotate(-0.012 * u)
+            g.translate(-cx, -cy)
+            motion.mark(g, cx, cy)
+            motion.paper(g, paper.color)
+            motion.shade(g, along([[0, 0.46], [0.1, 0.23], [0.42, 0]], u)) // and then it lies in the light
+            motion.typed(g, u, later, { face: { weight: 700, stretch: 75, track: -0.02 }, each: 0.032, block: '#23211f' })
+            motion.circle(g, cx, cy + S * 0.003, S * 0.215, S * 0.066, out((u - ring.from) / 0.42, 2), { color: ring.color, wide: S * 0.006, turns: 1.2 })
+            g.restore()
+
+            if (u > DROP - 0.03) {
+              // what the ring held opens: a dark hole in a yellow sheet
+              const r = [mix(S * 0.24, S * 0.6, hole), mix(S * 0.075, S * 0.72, hole)]
+              const turn = (1 - out((u - DROP) / 0.9, 4)) * 0.5
+              if (!motion.dry) {
+                g.save()
+                g.beginPath()
+                g.ellipse(cx, cy, mix(S * 0.25, S * 1.8, hole), mix(S * 0.08, S * 1.8, hole), 0, 0, 7)
+                g.clip()
+                motion.paper(g, ground.color, S * 0.02)
+                g.restore()
+                g.save()
+                g.beginPath()
+                for (let i = 0; i <= 180; i++) {
+                  const a = (i / 180) * Math.PI * 2
+                  const k = 1 + 0.007 * Math.sin(a * 23) * Math.sin(a * 7 + 1) + 0.004 * Math.sin(a * 61)
+                  g.lineTo(cx + Math.cos(a + turn) * r[0] * k, cy + Math.sin(a + turn) * r[1] * k)
+                }
+                g.shadowColor = 'rgba(80,20,0,.8)'
+                g.shadowBlur = S * 0.012 * motion.scale
+                g.fillStyle = '#1a1a1a'
+                g.fill()
+                g.restore()
+              }
+              // the photo hangs from its top edge, it was only just pinned there
+              const s = u - photo.from
+              if (s > 0) {
+                const come = out(s / 0.42, 4)
+                const swing = 0.32 * Math.exp(-3.2 * s) * Math.cos(s * 9.5) * (1 - dive) - 0.02 * (1 - dive)
+                g.save()
+                g.translate(photo.x + photo.w / 2 + (1 - come) * W * 0.9, photo.y + (1 - come) * S * 0.2)
+                g.rotate(swing)
+                motion.mark(g, 0, photo.h)
+                if (!motion.dry) {
+                  g.shadowColor = 'rgba(0,0,0,.6)'
+                  g.shadowBlur = S * 0.04 * motion.scale
+                  g.shadowOffsetY = S * 0.02 * motion.scale
+                  g.fillStyle = '#e9e7de'
+                  g.fillRect(-photo.w / 2, 0, photo.w, photo.h)
+                  g.shadowColor = 'transparent'
+                  const m = photo.w * 0.055
+                  const wall = g.createRadialGradient(0, photo.h * 0.42, 0, 0, photo.h * 0.42, photo.w * 0.75)
+                  wall.addColorStop(0, '#8d8d8a')
+                  wall.addColorStop(1, '#3a3a3a')
+                  g.fillStyle = wall
+                  g.fillRect(-photo.w / 2 + m, m, photo.w - 2 * m, photo.h - 2.6 * m)
+                  // it stands against a height chart
+                  g.fillStyle = 'rgba(20,20,20,.55)'
+                  g.font = `600 ${photo.w * 0.032}px 'Map Sans'`
+                  for (let i = 0; i < 9; i++) g.fillRect(-photo.w / 2 + m, m + photo.h * (0.06 + i * 0.095), photo.w - 2 * m, photo.w * 0.0035)
+                  g.save()
+                  g.beginPath()
+                  g.rect(-photo.w / 2 + m, m, photo.w - 2 * m, photo.h - 2.6 * m)
+                  g.clip()
+                  const size = photo.w * 0.98
+                  g.save()
+                  g.globalAlpha = 0.5
+                  g.filter = `brightness(0) blur(${size * 0.012 * motion.scale}px)`
+                  g.drawImage(face, -size / 2 + size * 0.05, photo.h * 0.11 + size * 0.02, size, size)
+                  g.restore()
+                  g.filter = 'grayscale(1) contrast(1.12) brightness(0.9)'
+                  g.drawImage(face, -size / 2, photo.h * 0.11, size, size)
+                  g.restore()
+                }
+                g.restore()
+              }
+              motion.title(g, u, one, { face: { weight: 900, stretch: 100, track: -0.02 }, spread: 0.3, each: 0.26 })
+              motion.title(g, u, two, { face: { weight: 900, stretch: 100, track: -0.02 }, spread: 0.25, each: 0.24 })
+            }
+            g.restore()
+          },
+          (u) => ({ soft: along([[0, 16], [0.45, 4], [DROP, 5], [DROP + 0.2, 14], [2.2, 5], [3.5, 5], [4, 22]], u), dots: u < DROP ? 0.35 : 0.8, bend: along([[DROP, 0.02], [DROP + 0.2, 0.2], [2.3, 0.03], [3.5, 0.03], [4, 0.3]], u), focus: [0.5, 0.5], flash: u >= 2.0 && u < 2.034 ? 1 : 0, fade: into((u - 3.85) / 0.15), ink: '#e9e7de' }),
+        ),
+      )
+      window.ready = motion.ready
+      motion.still()
+    </script>
+  </body>
+</html>

@@ -1,0 +1,107 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="UTF-8" />
+    <title>What can wait</title>
+    <style>html, body { margin: 0; } canvas { display: block; }</style>
+  </head>
+  <body>
+    <canvas id="c" width="1920" height="1080"></canvas>
+    <script src="../kc-parts.js"></script>
+    <script src="../motion.js?v=1"></script>
+    <script>
+      const { W, H, S } = motion.page()
+      const { mix, smooth, out, into, both, clamp, along, spring, ringing, hash, blend, C } = motion
+
+      const ROWS = [
+        ['Reply to Mara', 'now', 0.20, -0.16, 1], ['Quick question?', 'Friday', -0.24, 0.13, 0], ['48 new messages', 'read for you', 0.30, 0.10, 0],
+        ['Rent', 'paid', -0.18, -0.19, 1], ['Restart now?', 'tonight', 0.26, 0.17, 0], ['Only today', 'no', -0.28, -0.12, 0],
+      ]
+      const STEP = 0.36
+      const FIRST = 1.0
+      window.TOTAL = 5.3
+      window.EVENTS = [{ name: 'fall', t: 0 }, ...ROWS.map((_, i) => ({ name: 'tick', t: FIRST + i * STEP })), { name: 'close', t: 4.5 }]
+      window.renderAt = kcParts(
+        [
+          { id: 'light', lane: 'light', label: 'the light', from: 0, color: C.amber },
+          { id: 'rows', lane: 'type', label: 'the list', texts: ROWS.flatMap((r) => [r[0], r[1]]), from: 0, x: W * 0.47, y: H / 2 - S * 0.41, w: S * 0.78, h: S * 0.82, size: S * 0.045, color: C.white },
+          { id: 'line-1', lane: 'type', text: 'What can wait', from: 1.35, x: S * 0.13, y: H / 2 - S * 0.24, w: S * 0.72, h: S * 0.12, size: S * 0.105, align: 'left', color: C.white },
+          { id: 'line-2', lane: 'type', text: 'waits.', from: 3.2, x: S * 0.13, y: H / 2 - S * 0.12, w: S * 0.72, h: S * 0.12, size: S * 0.105, align: 'left', color: C.amber },
+          { id: 'ghost', lane: 'layout', label: 'the clear one', from: 0 },
+        ],
+        motion.film((u, { light, rows, 'line-1': one, 'line-2': two }) => {
+          const high = rows.h / 6
+          const cam = along([[0, [0.12, 0.95, 1.5]], [0.8, [0.06, 0.42, 1.0], (k) => out(k, 3)], [3.4, [0.03, 0.34, 1.03]], [4.5, [0.0, 0.26, 1.05]], [5.3, [0, 0, 1.0], (k) => both(k, 3)]], u)
+          const close = both((u - 4.45) / 0.8, 3)
+          // it goes down the list, a short stop at each
+          const at = along([[0, -1.75], [FIRST - 0.12, -0.2, (k) => out(k, 3)], ...ROWS.flatMap((_, i) => [[FIRST + i * STEP, i], [FIRST + i * STEP + 0.1, i + 0.14]]), [FIRST + 6 * STEP + 0.25, 5.9], [4.45, 5.6]], u)
+          const aside = both((u - FIRST - 6 * STEP - 0.12) / 0.7, 2) // done: it leaves the list alone
+          const gx = mix(mix(rows.x + rows.w * (0.5 + 0.17 * Math.sin(at * 1.6)), W * 0.29, aside), W / 2, close)
+          const gy = mix(mix(rows.y + high * (at + 0.5), H / 2 + S * 0.27, aside), H / 2, close)
+          const panes = ROWS.map(([, , dx, turn, must], i) => {
+            const k = spring(u - FIRST - i * STEP - 0.02, 15, 7)
+            const come = out((u + 0.16 - i * 0.04) / 0.62, 4)
+            const y = rows.y + high * i + high * 0.09
+            const full = { x: rows.x + dx * S * (1 - k) + (1 - come) * W * 0.8, y: y + (hash(i + 3) - 0.5) * high * 0.7 * (1 - k), w: rows.w, h: high * 0.82 }
+            // at the end they slide into one another, all in the middle
+            const [cw, ch] = [S * (0.62 + i * 0.17), S * (0.5 + i * 0.09)]
+            const p = { x: mix(full.x, W / 2 - cw / 2, close), y: mix(full.y, H / 2 - ch / 2, close), w: mix(full.w, cw, close), h: mix(full.h, ch, close) }
+            return { ...p, r: mix(high * 0.24, S * 0.2, close), frost: 0.04, tint: mix(0.6, 0.3, close), lit: 0.35 * Math.exp(-Math.max(0, u - FIRST - i * STEP) * 5) * (u > FIRST + i * STEP ? 1 : 0), turn: turn * (1 - k), k: clamp(come * 2) * mix(1, Math.max(0.24, 1 - i * 0.17), close), i, tick: k, must }
+          })
+          return {
+            sky: { b: light.color, base: along([[0, 0.42], [1, 0.3], [4.4, 0.26], [5.3, 0.36]], u), tall: 0.6, wave: 0.2, slant: along([[0, -0.4], [1, 0.38], [4.4, 0.3], [5.3, 0]], u), at: 11 },
+            back: (g) => {},
+            panes: [...panes].sort((a, b) => (close > 0 ? b.i - a.i : 0)),
+            front: (g) => {
+              for (const p of panes) {
+                const show = 1 - smooth(close * 3)
+                if (p.k <= 0 || show <= 0) continue
+                const [what, when] = [rows.texts[p.i * 2], rows.texts[p.i * 2 + 1]]
+                g.save()
+                g.translate(p.x + p.w / 2, p.y + p.h / 2)
+                g.rotate(p.turn)
+                g.globalAlpha = show * p.k
+                const t = clamp(p.tick)
+                const r = p.h * 0.19
+                const left = -p.w / 2 + p.h * 0.45
+                g.lineWidth = S * 0.0032
+                g.strokeStyle = blend('#7d8294', light.color, t)
+                g.fillStyle = light.color
+                g.beginPath()
+                g.arc(left, 0, r, 0, 7)
+                g.stroke()
+                g.beginPath()
+                g.arc(left, 0, r * clamp(p.tick, 0, 1.25), 0, 7)
+                g.fill()
+                if (t > 0.3) {
+                  g.strokeStyle = '#0b0c10'
+                  g.lineWidth = S * 0.005
+                  g.lineCap = g.lineJoin = 'round'
+                  g.beginPath()
+                  g.moveTo(left - r * 0.42, r * 0.04)
+                  g.lineTo(left - r * 0.08, r * 0.38)
+                  if (t > 0.6) g.lineTo(left + r * 0.45, -r * 0.34)
+                  g.stroke()
+                }
+                motion.line(g, what ?? '', left + p.h * 0.45, rows.size * 0.34, rows.size, rows.color, { weight: 600, alpha: p.must ? 1 : mix(1, 0.6, t) })
+                if (t > 0) motion.line(g, when ?? '', p.w / 2 - p.h * 0.35 + (1 - t) * S * 0.05, rows.size * 0.34, rows.size * 0.86, p.must ? light.color : '#aeb6c9', { weight: 500, alpha: t, align: 'right' })
+                g.restore()
+              }
+            },
+            cam: { rx: cam[0], ry: -cam[1], zoom: cam[2], rz: -0.02 * (1 - close) },
+            glass: { x: motion.spot({ rx: cam[0], ry: -cam[1], zoom: cam[2] }, [gx, gy])[0], y: gy + S * 0.01 * Math.sin(u * 3), h: S * 0.44, lean: 0.12 * Math.cos(at * 1.6) * (1 - close) * (1 - aside) + 0.35 * Math.sin(Math.PI * aside) * -1, turn: 0.08 * Math.sin(at * 1.6) * (1 - close), squash: 1 + 0.05 * Math.sin(at * 6.28) },
+            over: (g) => {
+              g.save()
+              const gone = smooth((u - 4.4) / 0.35)
+              motion.say(g, u, one, { each: 0.12, gone })
+              motion.say(g, u, two, { gone })
+              g.restore()
+            },
+          }
+        }),
+      )
+      window.ready = motion.ready
+      motion.still()
+    </script>
+  </body>
+</html>

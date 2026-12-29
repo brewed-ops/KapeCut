@@ -1,0 +1,111 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="UTF-8" />
+    <title>The start</title>
+    <style>html, body { margin: 0; } canvas { display: block; }</style>
+  </head>
+  <body>
+    <canvas id="c" width="1920" height="1080"></canvas>
+    <script src="../kc-parts.js"></script>
+    <script src="../motion.js?v=1"></script>
+    <script>
+      const { W, H, S } = motion.page()
+      const { mix, smooth, out, into, clamp, along, arrive, ring, C } = motion
+      const desk = motion.plate('desk', ['key', 'rim', 'alb', 'nrm', 'dep'])
+      const end = motion.run('end', { count: 102, cols: 3, rows: 3, w: 768, h: 734 })
+      const REGION = [0.6, 0.1, 0.4, 0.68] // where the run is in the plate: x, y, width, height
+      const PRESS = 1.22 // its paw is down on the key
+      const CUT = 3.35
+      const look = (u) => ({ zoom: mix(1.17, 1.05, arrive(u, 1.3)) - 0.02 * smooth((u - PRESS) / 0.5), x: mix(0.03, 0.02, arrive(u)), y: mix(0.03, 0.012, arrive(u)), shift: 0, focus: 0.6 })
+      const rest = look(2.6)
+      const glass = [[0.4262, 0.304], [0.7222, 0.302], [0.7285, 0.608], [0.4298, 0.6155]].map(([x, y]) => motion.place(desk, rest, [x, y, 0.62]))
+      const [gw, gh] = [Math.hypot(glass[1][0] - glass[0][0], glass[1][1] - glass[0][1]), Math.hypot(glass[3][0] - glass[0][0], glass[3][1] - glass[0][1])]
+
+      window.TOTAL = 5.3
+      window.EVENTS = [{ name: 'up', t: 0.12 }, { name: 'word', t: 0.6 }, { name: 'press', t: PRESS }, { name: 'word', t: PRESS + 0.02 }, { name: 'out', t: CUT }, { name: 'word', t: CUT + 0.35 }]
+      window.renderAt = kcParts(
+        [
+          { id: 'lamp', lane: 'light', label: 'the lamp', from: 0, to: CUT, color: '#ff9a48' },
+          { id: 'just', lane: 'type', text: 'SO JUST', from: 0.6, to: CUT, x: W / 2 - S * 0.62, y: H / 2 - S * 0.33, w: S * 0.5, h: S * 0.13, size: S * 0.15, color: C.green },
+          { id: 'start', lane: 'type', text: 'START', from: PRESS + 0.02, to: CUT, x: (glass[0][0] + glass[3][0]) / 2 + gw * 0.09, y: (glass[0][1] + glass[1][1]) / 2 + gh * 0.08, w: gw * 0.84, h: gh * 0.84, size: gh * 1.12, color: '#f4ffb4' },
+          { id: 'ghost', lane: 'layout', label: 'the ghost', from: 0, to: CUT },
+          { id: 'name', lane: 'type', text: 'WISPY', from: CUT + 0.35, x: W / 2 - S * 0.125, y: H / 2 - S * 0.06, w: S * 0.5, h: S * 0.12, size: S * 0.125, color: C.green },
+          { id: 'thread', lane: 'layout', label: 'the thread', from: CUT, color: C.red },
+        ],
+        motion.film((g, u, { lamp, just, start, ghost, name, thread }) => {
+          if (u < CUT) {
+            const now = look(u)
+            const lit = clamp((u - PRESS) / 0.12)
+            let key = desk.key
+            if (!motion.dry && ghost.on) {
+              // the run goes into the lamp's picture, with soft edges, so that all the light falls on both alike
+              const c = motion.sheet('stage', 1920, 1080)
+              const ctx = c.getContext('2d')
+              ctx.drawImage(desk.key, 0, 0, 1920, 1080)
+              const f = motion.sheet('piece', 768, 734)
+              const p = f.getContext('2d')
+              p.globalCompositeOperation = 'source-over'
+              p.clearRect(0, 0, 768, 734)
+              end.draw(p, u * 30, 0, 0, 768, 734)
+              p.globalCompositeOperation = 'destination-in'
+              for (const [x0, y0, x1, y1, far] of [[0, 0, 768, 0, 1], [0, 0, 0, 734, 0]]) { // the run ends where the picture ends on the right
+                const soft = p.createLinearGradient(x0, y0, x1, y1)
+                for (const [at, a] of [[0, 0], [0.05, 1], [0.95, 1], [1, far]]) soft.addColorStop(at, `rgba(0,0,0,${a})`)
+                p.fillStyle = soft
+                p.fillRect(0, 0, 768, 734)
+              }
+              ctx.drawImage(f, REGION[0] * 1920, REGION[1] * 1080, REGION[2] * 1920, REGION[3] * 1080)
+              key = c
+            }
+            const shock = Math.exp(-Math.max(0, u - PRESS) * 6) * (u >= PRESS ? 1 : 0)
+            motion.lit(g, u, desk, {
+              ...now, swap: { key }, key: mix(0.85, 1.12, lit) + 0.5 * shock, lamp: [0.13, 0.42, mix(0.9, 3, out(u / 0.5, 3))], rim: 0.1, rimColor: '#ff8f78',
+              lights: [{ x: 0.575, y: 0.5, z: 0.8, k: (0.075 + 0.16 * shock) * lit * (0.95 + 0.05 * Math.sin(u * 60)), color: '#dfe8c0' }],
+            })
+            const jolt = S * 0.006 * ring(u - PRESS, 60, 12)
+            g.save()
+            g.translate(0, jolt)
+            motion.camera(g, now, rest, () => {
+              motion.word(g, u, just)
+              g.save()
+              const lean = Math.atan2(glass[1][1] - glass[0][1], glass[1][0] - glass[0][0])
+              g.transform(1, Math.tan(lean), (glass[3][0] - glass[0][0]) / gh, 1, -((glass[3][0] - glass[0][0]) / gh) * (start.y + start.h / 2), -Math.tan(lean) * (start.x + start.w / 2))
+              motion.screen(g, u, { ...start, stretch: 1.04 }, { each: 0.018 })
+              if (!motion.dry && lit > 0) {
+                g.globalAlpha = 0.16 * lit
+                g.fillStyle = '#000'
+                for (let y = start.y - gh * 0.07; y < start.y + gh * 0.91; y += S * 0.0058) g.fillRect(start.x - gw * 0.085, y, gw * 0.99, S * 0.0024)
+                g.globalCompositeOperation = 'lighter'
+                g.globalAlpha = 0.8 * shock
+                g.fillStyle = '#e9ffd0'
+                g.fillRect(start.x - gw * 0.08, start.y - gh * 0.07, gw * 0.98, gh * 0.98)
+              }
+              g.restore()
+            })
+            g.restore()
+            return
+          }
+          // the lamp is off. One line is left: it comes in as at the start, ties a bow under the name, and rests
+          const s = u - CUT
+          if (!motion.dry) {
+            const k = g.createRadialGradient(W / 2, H / 2, 0, W / 2, H / 2, S * 1.1)
+            k.addColorStop(0, '#0f0c0c')
+            k.addColorStop(1, '#040303')
+            g.fillStyle = k
+            g.fillRect(0, 0, W, H)
+          }
+          const wide = motion.lay(name).wide
+          const [x, y] = [name.x, name.y + name.h * 1.12]
+          const way = [[-W * 0.04, H * 0.62], [W * 0.2, H * 0.66], [x - S * 0.12, y + S * 0.02], [x, y], [x + wide * 0.35, y + S * 0.004], [x + wide * 0.52, y], [x + wide * 0.7, y - S * 0.03], [x + wide * 0.78, y + S * 0.004], [x + wide * 0.62, y + S * 0.016], [x + wide * 0.46, y], [x + wide * 0.3, y - S * 0.03], [x + wide * 0.24, y + S * 0.006], [x + wide * 0.42, y + S * 0.014], [x + wide * 0.56, y + S * 0.002], [x + wide * 0.85, y + S * 0.03], [x + wide * 1.02, y + S * 0.016]]
+          const head = along([[0, 0.24], [0.35, 0.42], [0.95, 1], [9, 1]], s)
+          const from = along([[0, 0.06], [0.35, 0.2], [0.95, 0.42], [9, 0.42]], s)
+          motion.thread(g, u, thread, way, from, head, { whole: s > 0.95, shake: s > 1 ? 0.3 : 1 })
+          motion.word(g, u, name)
+        }),
+      )
+      window.ready = motion.ready
+      motion.still()
+    </script>
+  </body>
+</html>

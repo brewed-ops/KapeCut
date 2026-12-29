@@ -1,0 +1,43 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="UTF-8" />
+    <title>Somebody is on it</title>
+    <style>html, body { margin: 0; } canvas { display: block; }</style>
+  </head>
+  <body>
+    <canvas id="c" width="1920" height="1080"></canvas>
+    <script src="../kc-parts.js"></script>
+    <script src="../motion.js?v=1"></script>
+    <script>
+      const { W, H, S } = motion.page()
+      const { mix, smooth, out, into, both, clamp, along, spring, ringing, hash, blend, C } = motion
+
+      window.TOTAL = 4.17
+      window.EVENTS = [{ name: 'hush', t: 0 }, { name: 'glide', t: 0.6 }, { name: 'fall', t: 3.75 }]
+      window.renderAt = kcParts(
+        [
+          { id: 'light', lane: 'light', label: 'the light', from: 0, color: C.cyan },
+          { id: 'line', lane: 'type', text: 'Someone is already on it.', from: -0.15, x: W / 2 - S * 0.8, y: H / 2 - S * 0.1, w: S * 1.3, h: S * 0.2, size: S * 0.13, align: 'left', color: C.ink },
+          { id: 'ghost', lane: 'layout', label: 'the clear one', from: 0, x: W / 2 - S * 0.26, y: H / 2 - S * 0.26, w: S * 0.52, h: S * 0.52 },
+        ],
+        motion.film((u, { light, line, ghost }) => {
+          const x = along([[0, W * -0.06], [0.2, W * 0.0], [2.75, W * 0.935, (k) => both(k, 1.7)], [3.4, W * 0.925], [4.4, W * 0.91]], u)
+          const fall = into((u - 3.62) / 0.7, 3)
+          const crouch = Math.sin(clamp((u - 3.3) / 0.34) * Math.PI)
+          const speed = clamp((along([[0.3, 0], [1.4, 1], [2.75, 0]], u)))
+          return {
+            sky: { ground: C.paper, a: '#f3fbfd', b: light.color, c: '#dcb0f6', up: -1, base: along([[0, -0.1], [1.2, 0.10], [3.4, 0.04], [4.4, -0.75]], u), tall: 0.62, wave: 0.2 },
+            // blurred until it has gone over them: they are clear only behind it
+            back: (g) => motion.say(g, u, line, { weight: 600, each: 0.05, long: 0.7, sharp: (at) => smooth((x + S * 0.10 - at) / (S * 0.16)), gone: smooth((u - 3.75) / 0.4), shift: 0.1 }),
+            glass: { x, y: (ghost.y + ghost.h / 2) + S * 0.02 * Math.sin(u * 3.2) - S * 0.03 * crouch + fall * S * 1.15, h: ghost.h, lean: 0.22 * speed - 0.08 * ringing(u - 2.6, 9, 3), turn: 0.05 * Math.sin(u * 2.1), squash: 1 - 0.1 * crouch + 0.22 * fall },
+            over: (g) => u < 0.36 && motion.dawn(g, S * along([[0, 1.0], [0.1, 1.2], [0.36, 4.6, (k) => k * k]], u), true), // the day goes on opening
+            far: 0.12,
+          }
+        }),
+      )
+      window.ready = motion.ready
+      motion.still()
+    </script>
+  </body>
+</html>
