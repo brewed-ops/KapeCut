@@ -1,0 +1,98 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="UTF-8" />
+    <title>The King forbids</title>
+    <style>html, body { margin: 0; } canvas { display: block; }</style>
+  </head>
+  <body>
+    <canvas id="c" width="1080" height="1920"></canvas>
+    <script src="../kc-parts.js"></script>
+    <script src="../kape.js"></script>
+    <script src="../motion.js?v=1"></script>
+    <script>
+      const { W, H, S } = motion.page()
+      const { mix, spring, ring, smooth, out, into, clamp, hash, C } = motion
+      const k1 = S / 1080
+      motion.speaker(null) // your own video instead of KAPE: motion.speaker(kcVideo('../speaker.mp4')), see style.md
+      const mid = H / 2
+      const COPY = 'By order of the king nobody in the land may roast coffee at home. Whoever wants to roast must hold a paper with the royal seal, and few will get one. The smell of fresh coffee in a street is from today a thing the law takes note of. Beer, says the king, was good enough for his fathers, and he himself was brought up on beer soup. The beans will be sold ready roasted, at a price the king sets.'
+      const run = motion.way([[330, 1900], [300, 1700], [345, 1560], [530, 1500], [541, 1380], [538, 1262], [420, 1236], [140, 1240], [40, 1160], [34, 900], [44, 640], [120, 566], [420, 548], [760, 560], [1010, 545], [1050, 480], [960, 470], [930, 540], [1010, 640], [1040, 760]])
+
+      window.TOTAL = 4.4
+      window.EVENTS = [{ name: 'along the small print', t: 0.1 }, { name: 'the headline', t: 1.5 }, { name: 'the whole page', t: 2.4 }, { name: 'into the picture', t: 3.6 }]
+      window.renderAt = kcParts(
+        [
+          { id: 'date', lane: 'type', text: 'Berlin, 1781', from: -1, x: 60 * k1, y: 60 * k1, w: 960 * k1, h: 70 * k1, size: 58 * k1, color: C.ink },
+          { id: 'king', lane: 'type', text: 'The King forbids', from: -1, x: 56 * k1, y: 170 * k1, w: 968 * k1, h: 170 * k1, size: 150 * k1, color: C.ink },
+          { id: 'roasting', lane: 'type', text: 'home roasting.', from: -1, x: 56 * k1, y: 340 * k1, w: 968 * k1, h: 170 * k1, size: 170 * k1, color: C.blue },
+        ],
+        motion.film((g, u, p) => {
+          const { date, king, roasting } = p
+          const [UP, WIDE, DIVE] = [0.1, 1.15, 3.35]
+          const up = smooth((u - UP) / 1.5)
+          const wide = smooth((u - WIDE) / 1.3)
+          const dive = into((u - DIVE) / 1.05, 2.8)
+          // near and quick along the lines, then back until the page is whole
+          const zoom = (mix(mix(3.4, 2.1, up), 1.0, wide) + 0.02 * u) * mix(1, 7.5, dive)
+          const aim = [mix(mix(mix(400, 500, up), 540, wide), 785, out(dive * 2.4, 2)), mix(mix(mix(1560, 620, up), 940, wide), 865, out(dive * 2.4, 2))]
+          const page = motion.kept('news', 1080, 1900, (p) => {
+            motion.paper(p, 0, 0, 1080, 1900)
+            p.fillStyle = C.ink
+            for (const [y, h] of [[142, 3], [150, 9], [1218, 3], [1870, 3]]) p.fillRect(56, y, 968, h)
+            motion.column(p, COPY, 56, 632, 440, 30, C.ink, 1200)
+            for (const x of [56, 556]) motion.column(p, x < 100 ? COPY.slice(COPY.indexOf('Whoever')) : COPY.slice(COPY.indexOf('Beer')), x, 1268, 468, 30, C.ink, 1860)
+            p.fillRect(539, 1240, 2, 620)
+            // the picture: one of the king's men, cut in wood
+            p.fillStyle = C.cream
+            p.fillRect(530, 604, 494, 580)
+            p.strokeStyle = C.ink
+            p.lineWidth = 7
+            p.strokeRect(534, 608, 486, 572)
+            p.lineWidth = 2
+            p.strokeRect(546, 620, 462, 548)
+            p.save()
+            p.beginPath()
+            p.rect(546, 620, 462, 548)
+            p.clip()
+            p.strokeStyle = 'rgba(29,63,115,.55)'
+            for (let i = 0; i < 46; i++) (p.lineWidth = 1 + 3 * Math.abs(i - 23) / 23), p.beginPath(), p.moveTo(540, 626 + i * 12), p.lineTo(1014, 626 + i * 12), p.stroke()
+            motion.soldier(p, 'salute', 785, 865, 2)
+            p.restore()
+          }, 2)
+          const cam = motion.shake(u, [])
+          motion.camera(g, { ...cam, r: mix(mix(-9, -5, up), -1.2, wide) * (1 - dive), zoom: 1 }, () => {
+            g.translate(W / 2, H / 2)
+            g.scale(zoom * k1, zoom * k1)
+            g.translate(-aim[0], -aim[1])
+            if (motion.dry) return motion.marks(g, 0, 0, 1080, 1900)
+            // the bench under it
+            g.fillStyle = '#4a2c17'
+            g.fillRect(-2000, -2000, 5000, 6000)
+            motion.shadow(g, 560, 980, 1700, 2500, 0.8, '20,10,4')
+            g.imageSmoothingQuality = 'high'
+            g.drawImage(page, 0, 0, 1080, 1900)
+            g.save()
+            g.scale(1 / k1, 1 / k1)
+            motion.press(g, u, date, { weight: motion.PEN })
+            motion.press(g, u, king)
+            motion.press(g, u, roasting)
+            g.restore()
+            motion.ink(g, run, 0.06 + 0.94 * smooth((u + 0.1) / 2.2), 13)
+          })
+          // the lens is near: the upper and the lower edge are out of focus while it moves along
+          const soft = (1 - wide) * 0.9
+          if (soft > 0.02 && !motion.dry) for (const [y0, y1] of [[0, H * 0.3], [H, H * 0.68]]) {
+            const f = g.createLinearGradient(0, y0, 0, y1)
+            f.addColorStop(0, `rgba(58,34,16,${0.62 * soft})`)
+            f.addColorStop(1, 'rgba(58,34,16,0)')
+            g.fillStyle = f
+            g.fillRect(-W, Math.min(y0, y1), W * 3, Math.abs(y1 - y0))
+          }
+        }),
+      )
+      window.ready = motion.ready
+      motion.still()
+    </script>
+  </body>
+</html>
