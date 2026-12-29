@@ -1,10 +1,11 @@
 import { kapecut } from '../bridge'
 import { $ } from '../dom'
 import { menusChanged } from '../menus/commands'
+import { isOurs, onOurs } from './ours'
 import { agentStatus, HANDSHAKES, IDLE_MS } from './status'
 
-const LABEL = { none: 'Agent not connected', active: 'Agent active', idle: 'Agent idle' }
-/** What the header shows after its fixed "Agent": the state, short. */
+const LABEL = { none: 'AI not connected', active: 'AI active', idle: 'AI idle' }
+/** What the header shows after its fixed "AI": the state, short. */
 const FACE = { none: 'not connected', active: 'active', idle: 'idle', working: 'working' }
 
 // A file there but unreadable right now (mid-write) answers 500: it exists.
@@ -20,7 +21,7 @@ let redraw = () => {} // the status's own redraw, once it is wired
 let active = () => {} // and what counts as activity
 let rest = () => {} // and its end
 
-/** "Agent working" in place of the status, while the Crew shows what the Agent saves (#76). The live text keeps the status: the
+/** "AI working" in place of the status, while the Crew shows what the Agent saves (#76). The live text keeps the status: the
  * Crew log reads out the work. */
 export const showWorking = (on: boolean) => {
   if (on) active() // a line in the activity log is no saved file, but it is work
@@ -66,10 +67,12 @@ export async function wireAgentStatus(opened: number) {
     const status = running ? 'active' : agentStatus(connected, last, now, idleMs)
     clearTimeout(timer)
     if (status === 'active' && !running) timer = setTimeout(show, last + idleMs - now) // the exact idle moment
+    // A film begun here has nothing to connect by hand: KapeCut asks for the AI when it needs one.
+    box.hidden = status === 'none' && isOurs()
+    $('connect-bar').hidden = connected || running || isOurs()
     if (box.dataset.s === status) return // the live region speaks only on a change
     box.dataset.s = status
     $('agent-status-text').textContent = box.title = LABEL[status]
-    $('connect-bar').hidden = connected || running
     menusChanged() // Crew names it by the same state
   }
   const activity = () => {
@@ -97,6 +100,5 @@ export async function wireAgentStatus(opened: number) {
   redraw = show
   active = activity
   rest = () => (sessionStorage.removeItem(key), (last = -Infinity))
-  show()
-  box.hidden = false // only now: never a flash of the wrong state before the check
+  onOurs(show) // only now: never a flash of the wrong state before the check
 }

@@ -263,8 +263,8 @@ export type Bridge = {
   connect: {
     /** Asks each program whether it is signed in, so it takes a moment. */
     look(): Promise<Connected>
-    /** Installs it when needed and signs in. An earlier one still at work ends first, as 'stopped'. */
-    begin(agent: AgentName, again: boolean): Promise<'ready' | Problem | 'stopped'>
+    /** Installs it when needed (renew: also when it is there, for the newest) and signs in. An earlier one still at work ends first, as 'stopped'. */
+    begin(agent: AgentName, again: boolean, renew: boolean): Promise<'ready' | Problem | 'stopped'>
     stop(): Promise<void>
     onProgress(cb: (p: Progress) => void): void
   }

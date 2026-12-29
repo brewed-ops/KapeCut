@@ -23,7 +23,7 @@ export async function sourceOf(file: string): Promise<Source> {
   const { bytesRead } = await from.read(head, 0, head.length, 0).finally(() => from.close())
   const kind = readerOf(head.subarray(0, bytesRead))
   if (kind === 'heic' || kind?.picture) throw new Error(`${name} is a picture, not a video`)
-  if (!kind) throw new Error(`${name} is not a video KapeCut can read. Use an MP4, MOV or WebM`)
+  if (!kind) throw new Error(`${name} cannot be read. Use an MP4, MOV or WebM`)
   return { file, input: ['-protocol_whitelist', 'file', '-f', kind.reader] }
 }
 
@@ -64,5 +64,5 @@ export async function measureVideo(file: string, o: { signal: AbortSignal; progr
   const why = crash ?? (last && 'failed' in last ? last.text : 'it ended without a word')
   console.error(`[kapecut] A video could not be measured: ${why instanceof Error ? why.message : why}`)
   if (/^Could not run/.test(String(why))) throw new Error('The video tools are not here yet, so the video cannot be studied. Try again in a moment')
-  throw new Error(`${name} is broken: ffmpeg cannot read a video from it`)
+  throw new Error(`${name} is broken: KapeCut cannot read a video from it. Use another one`)
 }

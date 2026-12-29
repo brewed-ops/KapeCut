@@ -133,7 +133,7 @@ test('stopped, closed and with the plan used up it goes on from the last finishe
       for (const n of [2, 3]) writeFileSync(join(to, `go-${n}.txt`), '')
       writeFileSync(join(to, 'how.txt'), 'used-up')
       await button(page, 'Go on').click()
-      await expect(page.locator('#study-why')).toHaveText('Your Claude plan is used up for now. Go on when it is back, or use another plan.', { timeout: 15_000 })
+      await expect(page.locator('#study-why')).toHaveText('Your Claude plan is used up for now. Go on when it is back, or use another AI.', { timeout: 15_000 })
       await expect(page.locator('#study .study-acts button')).toHaveText(['Go on', 'Use another AI'])
       await expect(rows(page)).toHaveCount(2)
       writeFileSync(join(to, 'how.txt'), 'ok')

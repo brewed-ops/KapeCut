@@ -43,7 +43,7 @@ export async function toEditor(page: Page) {
     await expect(page.locator('#follow, .set-up').filter({ visible: true }).first()).toBeVisible()
   }
   if (await page.locator('#follow').isVisible()) await page.locator('#follow').getByRole('button', { name: 'Back' }).click()
-  if (await page.locator('#new').isVisible()) await page.getByRole('button', { name: 'Use my own agent' }).click()
+  if (await page.locator('#new').isVisible()) await page.getByRole('button', { name: 'Use my own AI program' }).click()
   await expect(page.locator('#new, #follow, #pick').filter({ visible: true })).toHaveCount(0)
 }
 export const startWithoutStyle = toEditor

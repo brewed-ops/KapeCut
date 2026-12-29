@@ -1,3 +1,4 @@
+import { isOurs, onOurs } from '../agent/ours'
 import { $ } from '../dom'
 import { runCommand } from '../menus/commands'
 import { currentPart, fullColour, lightColours, partsOn, type FilmPart } from '../viewer/parts'
@@ -66,6 +67,7 @@ function motion(isPicked: (part: FilmPart) => boolean, change: ReturnType<typeof
   const hint = $('motion-pick')
   $('motion-about').after(change.box)
   $('motion-editable').onclick = () => runCommand('editable-prompt')
+  onOurs(() => ($('motion-editable').textContent = isOurs() ? 'Ask your AI' : 'Copy prompt'))
   const [rest, line] = ['motion-rest', 'motion-line'].map((id) => Object.assign(document.createElementNS('http://www.w3.org/2000/svg', 'path'), { id }))
   rest.setAttribute('d', `M0 ${REST}H100`)
   curve.querySelector('svg')!.append(rest, line)

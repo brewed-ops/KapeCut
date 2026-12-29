@@ -18,7 +18,7 @@ test('project.json sends scenes to the Scene it adds', () => {
   expect(savedStep('project.json', film)).toEqual({
     file: 'project.json',
     member: 'scenes',
-    did: 'saved project.json',
+    did: 'changed the film',
     moves: { 'timeline-scenes': { on: 'strip', newTo: ['one.html', 'two.html'] } },
   })
 })
@@ -31,7 +31,7 @@ test('an audio file sends sound, whether the film plays it or not', () => {
 test('notes.json sends review to the Note it marks done', () => {
   expect(savedStep('notes.json', film, [2])).toMatchObject({ member: 'review', did: 'marked Note 2 done', moves: { review: { on: 'note', n: 2 } } })
   expect(savedStep('notes.json', film, [2, 5, 7])).toMatchObject({ did: 'marked Notes 2, 5, 7 done', moves: { review: { on: 'note', n: 7 } } })
-  expect(savedStep('notes.json', film)).toMatchObject({ did: 'saved notes.json', moves: { review: { on: 'note' } } })
+  expect(savedStep('notes.json', film)).toMatchObject({ did: 'changed the Notes', moves: { review: { on: 'note' } } })
 })
 
 test('any other file sends layout to its Library tile, a page that is not a Scene yet too', () => {

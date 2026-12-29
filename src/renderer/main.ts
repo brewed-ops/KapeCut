@@ -19,6 +19,8 @@ import { wireFiles } from './files/files-ui'
 import { fileKind } from './files/kind'
 import { kapecut, type Editable, type ExportSound } from './bridge'
 import { $, errorText, lockConfirm, toast } from './dom'
+import { ASK_LABELS, ASKS, brokenAsk } from './agent/asks'
+import { brokenSays, isOurs, onOurs, setOurs } from './agent/ours'
 import { connectPrompt, editablePrompt, filmPrompt, fixPrompt, partsPrompt, referencePrompt, restylePrompt, sceneFixPrompt, stylePrompt } from './agent/connect-prompt'
 import { wireRun, type RunOf } from './agent/run-ui'
 import { lookAt, watched } from './agent/look'
@@ -76,9 +78,14 @@ wireFootage()
 const stage = $('stage')
 const well = $('stage-well')
 
-// An overlay, so the Scene frame survives and a later save can still reload it. fix: what its Copy fix prompt copies.
+/** What the user can do about an error: in a film begun here a plain sentence and a request to their AI, else a prompt to copy. */
+type Fix = { plain: string; ask: string; prompt?: string }
+/** Asks the AI for it. Set once a Project is open. */
+let askAi: (request: string) => Promise<boolean> = async () => false
+
+// An overlay, so the Scene frame survives and a later save can still reload it. fix: what its button is for.
 // Same label: updated in place, since the viewer redraws it on every Frame and a new button would drop a click or focus.
-function showError(message: string, label: string, fix?: string) {
+function showError(message: string, label: string, fix?: Fix) {
   let error = stage.querySelector<HTMLElement>('.error')
   if (error?.dataset.label !== label) {
     error?.remove()
@@ -86,14 +93,17 @@ function showError(message: string, label: string, fix?: string) {
     error = stage.querySelector<HTMLElement>('.error')!
     error.dataset.label = error.querySelector('.eyebrow')!.textContent = label
   }
-  error.querySelector('p')!.textContent = message
+  const ours = isOurs()
+  const says = error.querySelector('p')!
+  says.textContent = ours && fix ? fix.plain : message
+  says.title = ours && fix ? message : ''
   let copy = error.querySelector<HTMLButtonElement>('.fix')
-  if (!fix) return copy?.remove()
+  if (!fix || (!ours && !fix.prompt)) return copy?.remove()
   if (!copy) {
-    copy = Object.assign(document.createElement('button'), { className: 'primary fix', innerHTML: icon('copy') + 'Copy fix prompt' })
+    copy = Object.assign(document.createElement('button'), { className: 'primary fix', innerHTML: ours ? 'Ask your AI to fix it' : icon('copy') + 'Copy fix prompt' })
     error.append(copy)
   }
-  copy.onclick = () => copyPrompt(fix)
+  copy.onclick = () => void (ours ? askAi(fix.ask) : copyPrompt(fix.prompt!))
 }
 
 // Fit the Scene's Design size into the Stage without changing its aspect ratio.
@@ -258,7 +268,7 @@ async function openProject(dir: string, opened: Project & { name: string }, path
   let handSaid = '' // why one was not made; the next that is made clears it
   const sayHand = (text: string) => files.say((handSaid = text))
   const saveHandEdit = async (name: string, given: EditChanges, hold?: string) => {
-    if (projectError) return preview(null), sayHand('project.json has an error. Fix it, save, then try again')
+    if (projectError) return preview(null), sayHand(brokenSays('try again'))
     // A value that is the Scene's own again is no change by hand.
     const changes = Object.fromEntries(Object.entries(given).map(([file, parts]) => {
       const slot = [...slots.values()].find((s) => editKey(s.file) === file)
@@ -429,7 +439,7 @@ async function openProject(dir: string, opened: Project & { name: string }, path
   }
 
   const showSceneError = (scene: string, error: string) =>
-    showError(error, 'Scene error', sceneFixPrompt({ project: dir, ...paths, scene, error }))
+    showError(error, 'Scene error', { plain: `“${titleOf(scene)}” does not play.`, ask: brokenAsk(scene, error), prompt: sceneFixPrompt({ project: dir, ...paths, scene, error }) })
   /** Draws the two moments of a join as one picture, one at a time: a time asked for meanwhile is drawn once this one is done. */
   const drawMix = async (mix: Mix, t: number, me: number, scene: Slot): Promise<unknown> => {
     let on = scene
@@ -490,7 +500,7 @@ async function openProject(dir: string, opened: Project & { name: string }, path
     notes.draw()
     zone.at(frameAt(t, project.fps))
     const problem = slot.error ?? slot.drawError
-    if (projectError) showError(projectError, 'Project error')
+    if (projectError) showError(projectError, 'Project error', projectFix(projectError))
     else if (problem) showSceneError(slot.file, problem)
     else stage.querySelector('.error')?.remove()
     if (slot.error) return show(slot)
@@ -721,7 +731,7 @@ async function openProject(dir: string, opened: Project & { name: string }, path
     prefer: () => panels.prefer('notes'),
     changed: tl.layoutNotes,
     turned: () => stageEdit.draw(),
-    copyPrompt: (open) => copyPrompt(fixPrompt({ project: dir, ...paths, open })),
+    fix: (open) => (isOurs() ? run.ask(ASKS.notes) : copyPrompt(fixPrompt({ project: dir, ...paths, open }))),
   })
   tl.showNotes(notes)
   // Before this page's own listeners for saves, so a save ends a replay first.
@@ -880,8 +890,8 @@ async function openProject(dir: string, opened: Project & { name: string }, path
   // Those with a Part nobody can edit (it has no id, ADR 0015), or with none: one prompt does both (#104).
   const notEditable = () => [...slots.values()].filter((s) => s.total !== undefined && !s.error && (!s.parts?.length || s.parts.some((p) => !p.id))).map((s) => s.file)
   provide({
-    'editable-prompt': { run: () => copyPrompt(editablePrompt({ project: dir, ...paths, scenes: notEditable() })), enabled: () => notEditable().length > 0 },
-    'parts-prompt': { run: () => copyPrompt(partsPrompt({ project: dir, ...paths, scenes: withoutParts() })), enabled: () => withoutParts().length > 0 },
+    'editable-prompt': { run: () => (isOurs() ? run.ask(ASKS.editable) : copyPrompt(editablePrompt({ project: dir, ...paths, scenes: notEditable() }))), enabled: () => notEditable().length > 0, label: () => (isOurs() ? ASK_LABELS.editable : 'Copy Editable Parts prompt') },
+    'parts-prompt': { run: () => copyPrompt(partsPrompt({ project: dir, ...paths, scenes: withoutParts() })), enabled: () => withoutParts().length > 0, gone: isOurs },
     'previous-scene': { run: toScene(-1), enabled: () => sceneStart(-1) !== undefined },
     'next-scene': { run: toScene(1), enabled: () => sceneStart(1) !== undefined },
     'add-audio': {
@@ -908,7 +918,7 @@ async function openProject(dir: string, opened: Project & { name: string }, path
   let edits = 0
   let behind = false
   const saveEdit = async (name: string, change: Editable, hold?: string, seek?: number) => {
-    if (projectError) return files.say('project.json has an error. Fix it, save, then try again') // main would refuse it too
+    if (projectError) return files.say(brokenSays('try again')) // main would refuse it too
     carried.end()
     const from = Object.fromEntries(Object.keys(change).map((k) => [k, project[k as keyof Editable]])) as Editable
     project = { ...project, ...change }
@@ -983,6 +993,8 @@ async function openProject(dir: string, opened: Project & { name: string }, path
 
   // The first Scene of a film the user's AI made: the Crew sets it down (#118). The page reloaded for it.
   const first = sessionStorage.getItem(FIRST_SCENE) === dir && live.cursors()
+  // The page is new, so what had the focus is gone: on the film, from where Tab goes on (#122).
+  if (sessionStorage.getItem(FIRST_SCENE) === dir && document.activeElement === document.body) $('stage-well').focus()
   sessionStorage.removeItem(FIRST_SCENE)
   let queue = Promise.all([readEditsFile(), readWordsFile()]).then(() => reload(sync(), first ? carried.nothing() : undefined))
   // One reload at a time; saves landing meanwhile collapse into one pass over every file saved.
@@ -1104,7 +1116,7 @@ async function openProject(dir: string, opened: Project & { name: string }, path
   void queue.catch(() => {}).then(() => (void showPlan(), playOnce()))
   const templates = wireTemplatesTab({
     scenes: pages,
-    copyPrompt: (style) => copyPrompt(restylePrompt({ project: dir, ...paths, scenes: pages(), style })),
+    redraw: (style) => (isOurs() ? run.ask(ASKS.redraw) : copyPrompt(restylePrompt({ project: dir, ...paths, scenes: pages(), style }))),
     changed: () => (void files.refresh(), queueSave('style/style.md')), // any Scene may load a file of the Style
   })
   wireSaveTemplate({
@@ -1117,7 +1129,7 @@ async function openProject(dir: string, opened: Project & { name: string }, path
     free: () => !exporting && !exportButton.disabled,
     open: (files, url, signal) => openForExport(project.size, files, { ...project.size, scale: 1 }, signal, url),
     busy: (on) => ((exportQueued = exportButton.disabled = on), tr.pause(), pauseViewer(on)),
-    copyPrompt: (missing) => copyPrompt(stylePrompt({ project: dir, ...paths, scenes: pages(), missing })),
+    write: (missing) => (isOurs() ? run.ask(ASKS.look) : copyPrompt(stylePrompt({ project: dir, ...paths, scenes: pages(), missing }))),
     saved: () => templates.reread(),
   })
   exportButton.onclick = () => {
@@ -1138,10 +1150,10 @@ async function openProject(dir: string, opened: Project & { name: string }, path
   $('export-what-cancel').onclick = () => what.close()
   $('export-film').onclick = () => (what.close(), startExport())
   const startExport = (range?: Frames) => {
-    ;(document.activeElement as HTMLElement | null)?.blur() // a field of the Motion panel keeps what was typed in it
+    if (document.activeElement !== exportButton) (document.activeElement as HTMLElement | null)?.blur() // a field of the Motion panel keeps what was typed in it
     preview(null) // and a drag going on is not in the film
     carried.end()
-    exportButton.disabled = true
+    exportOff(true)
     exportQueued = true
     tr.pause()
     pauseViewer(true)
@@ -1154,7 +1166,7 @@ async function openProject(dir: string, opened: Project & { name: string }, path
       .then(async () => {
         const audio = await exportSounds()
         exportQueued = false // exportProject sets exporting from here, or refuses
-        if (projectError) return refuse('project.json has an error. Fix it, save, then Export') // its Scene list is not the one on screen
+        if (projectError) return refuse(brokenSays('export')) // its Scene list is not the one on screen
         const resolution = resolutions.find((r) => r.label === picker.value)
         if (!resolution) return refuse('Pick an Export resolution')
         return exportProject(
@@ -1168,7 +1180,7 @@ async function openProject(dir: string, opened: Project & { name: string }, path
       .finally(() => (pauseViewer(false), scenes.lock(), tr.seek(tr.time))) // the viewer shows the transport's Frame again
   }
   await Promise.all([queue, listed])
-  exportButton.disabled = false
+  exportOff(false)
 }
 
 const picker = $('resolution') as HTMLSelectElement
@@ -1195,6 +1207,15 @@ async function listResolutions(project: Project) {
 picker.addEventListener('change', menusChanged)
 
 const exportButton = $('export') as HTMLButtonElement
+/** Off for a moment, a button loses the focus: it comes back with it, so Cancel is there for the keyboard (#122). */
+let exportHeld = false
+const exportOff = (off: boolean) => {
+  if (off) exportHeld ||= document.activeElement === exportButton
+  exportButton.disabled = off
+  if (off) return
+  if (exportHeld && document.activeElement === document.body) exportButton.focus()
+  exportHeld = false
+}
 new MutationObserver(menusChanged).observe(exportButton, { attributeFilter: ['disabled'] })
 const exportLabel = $('export-label')
 const exportStatus = $('export-status')
@@ -1202,8 +1223,14 @@ const exportStatus = $('export-status')
 const exportProgress = $('export-progress')
 // Done is the one status in amber, whichever code wrote the text before or after it.
 const EXPORTED = 'Exported '
-new MutationObserver(() => exportStatus.classList.toggle('done', !!exportStatus.textContent?.startsWith(EXPORTED))).observe(exportStatus, { childList: true })
+new MutationObserver(() => {
+  exportStatus.classList.toggle('done', !!exportStatus.textContent?.startsWith(EXPORTED))
+  exportStatus.classList.toggle('failed', !!exportStatus.textContent?.startsWith('Export failed'))
+}).observe(exportStatus, { childList: true })
 
+const titleOf = (page: string) => page.replace(/^.*\//, '').replace(/\.html$/, '').replace(/[-_]+/g, ' ')
+const projectFix = (error: string): Fix => ({ plain: 'Something in your film is broken, so it cannot be shown as it is now.', ask: brokenAsk('project.json', error) })
+onOurs(menusChanged)
 const COPY_FAILED = 'Could not copy the prompt: '
 // Connect and the fix prompt: a failed copy says why in the header's message line, beside the other "could not"
 // messages, and the next good copy clears it (only it, never an Export message).
@@ -1237,7 +1264,7 @@ function pauseViewer(on: boolean) {
   for (const id of ['play', 'back', 'fwd', 'note', 'pen']) ($(id) as HTMLButtonElement).disabled = on
   menusChanged()
 }
-const refuse = (why: string) => void ((exportButton.disabled = false), (exportStatus.textContent = why))
+const refuse = (why: string) => void ((exportOff(false)), (exportStatus.textContent = why))
 provide({
   export: { run: () => exportButton.click(), enabled: () => !exporting && !exportButton.disabled },
   'cancel-export': { run: () => exportButton.click(), enabled: () => !!exporting && !exportButton.disabled },
@@ -1273,7 +1300,7 @@ async function exportProject(project: Omit<Project, 'audio'> & { name: string; a
   const list = [...new Map(strips.filter((s) => !s.off).map((s) => [s.file, s])).values()] // each Scene once
   const broken = list.find((s) => s.error || s.total === undefined || !drawable(frameOf(s.file), s.total))
   if (broken) return refuse(`Scene ${broken.file} is not open. Fix its Scene error, save, then Export`)
-  exportButton.disabled = true // no second Export while the checks and the save dialog are open
+  exportOff(true) // no second Export while the checks and the save dialog are open
   const ctl = setExporting(new AbortController()) // from here a Project switch is refused, the checks and save dialog included
   let path: string | null = null
   let pages: ExportPages | undefined
@@ -1284,10 +1311,10 @@ async function exportProject(project: Omit<Project, 'audio'> & { name: string; a
     if (!toolsWait()) await kapecut.media() // gone since KapeCut opened: then it fetches them, and this waits too
     if (toolsWait()) {
       exportLabel.textContent = 'Cancel'
-      exportButton.disabled = false
+      exportOff(false)
       await waitTools((text) => (exportStatus.textContent = text), ctl.signal)
       exportLabel.textContent = 'Export'
-      exportButton.disabled = true
+      exportOff(true)
     }
     if (await preflight(project, sounds(), resolution)) {
       // At the Design size the viewer's own pages draw the Export, as they already are; any other size opens each Scene
@@ -1296,10 +1323,10 @@ async function exportProject(project: Omit<Project, 'audio'> & { name: string; a
       else {
         exportStatus.textContent = `Opening Scenes at ${resolution.w}x${resolution.h}`
         exportLabel.textContent = 'Cancel' // a Scene may take up to 15 s to open
-        exportButton.disabled = false
+        exportOff(false)
         pages = await openForExport(project.size, list.map((s) => s.file), resolution, ctl.signal)
         exportLabel.textContent = 'Export'
-        exportButton.disabled = true
+        exportOff(true)
         // Clears only its own line: a refusal shown meanwhile (a Project switch) stays.
         if (exportStatus.textContent?.startsWith('Opening Scenes')) exportStatus.textContent = ''
       }
@@ -1314,7 +1341,7 @@ async function exportProject(project: Omit<Project, 'audio'> & { name: string; a
   } catch (e) {
     exportStatus.textContent = ctl.signal.aborted ? 'Export cancelled' : `Export failed: ${errorText(e)}`
   } finally {
-    exportButton.disabled = false
+    exportOff(false)
     if (!path) {
       setExporting(null)
       exportLabel.textContent = 'Export'
@@ -1344,7 +1371,7 @@ async function exportProject(project: Omit<Project, 'audio'> & { name: string; a
     exportStatus.textContent = EXPORTED + path
   } catch (e) {
     await kapecut.export.abort().catch(() => {}) // the status below matters more than a leftover temp file
-    exportStatus.textContent = ctl.signal.aborted ? 'Export cancelled' : `Export failed: ${e instanceof Error ? e.message : e}`
+    exportStatus.textContent = ctl.signal.aborted ? 'Export cancelled' : `Export failed: ${errorText(e)}`
   } finally {
     encoding = null
     exportProgress.hidden = true
@@ -1359,9 +1386,9 @@ async function exportProject(project: Omit<Project, 'audio'> & { name: string; a
 async function preflight(project: Pick<Project, 'fps'>, sounds: Audio[], resolution: ExportResolution) {
   const say = (text: string) => ((exportStatus.textContent = text), false)
   const media = await kapecut.media()
-  if (!media.ffmpeg || !media.ffprobe) return say(`${ffmpegDetail(media)}. Install it, then restart KapeCut`)
+  if (!media.ffmpeg || !media.ffprobe) return say('The video tools are missing or too old. Get the newest ones, then restart KapeCut')
   await kapecut.export.check(sounds)
-  if (!(await canEncodeVideo(resolution.w, resolution.h, project.fps))) return say(`This machine cannot encode H.264 at ${resolution.w}x${resolution.h} ${project.fps} fps`)
+  if (!(await canEncodeVideo(resolution.w, resolution.h, project.fps))) return say(`This computer cannot make a video of ${resolution.w}x${resolution.h} at ${project.fps} fps. Pick a smaller size beside Export`)
   return true
 }
 
@@ -1506,7 +1533,7 @@ function showSetUp(dir: string, run: RunOf, begun?: Start, brief?: Brief | null)
   showName(begun?.name ?? folderName(dir), ' · set up')
   stage.insertAdjacentHTML(
     'beforeend',
-    '<div class="set-up"><h2 tabindex="-1">Drop your files in.<br><b>Your Agent builds the rest.</b></h2><p>Put pictures, PDFs and audio in the folder. Then click &ldquo;Connect your agent&rdquo; and paste the prompt into your Agent.</p></div>',
+    '<div class="set-up"><h2 tabindex="-1">Drop your files in.<br><b>Your AI builds the rest.</b></h2><p>Put pictures, PDFs and audio in the folder. Then click &ldquo;Connect my AI program&rdquo; and paste into that program what it copied.</p></div>',
   )
   // Once KapeCut runs the user's AI: that instead. How it goes stands under it (agent/run-ui.ts).
   const showRun = () => {
@@ -1536,16 +1563,16 @@ function showSetUp(dir: string, run: RunOf, begun?: Start, brief?: Brief | null)
   const styleLine = stage.querySelector('.set-up')!.appendChild(Object.assign(document.createElement('p'), { className: 'eyebrow', hidden: true }))
   const styled = (style: Style | null) => {
     styleLine.hidden = !style
-    styleLine.textContent = style ? `Style: ${style.name ?? 'in the style folder'}` : ''
+    styleLine.textContent = style ? `Look: ${style.name ?? 'your own'}` : ''
     void files.refresh()
   }
-  const templates = wireTemplatesTab({ scenes: () => [], copyPrompt: () => {}, changed: styled })
+  const templates = wireTemplatesTab({ scenes: () => [], redraw: () => {}, changed: styled })
   let way = brief?.way ?? (begun ? 'scratch' : null)
   const wall = wireStyleScreen((style) => {
     styled(style)
     void templates.refresh()
     if (way === 'scratch' && !run.view()) void follows.open('scratch', true) // the look is one of the things said there
-  })
+  }, () => ((way = 'follow'), follows.open('follow')))
   let last = FIRST // the answers on the first screen
   const showChosen = (start: Start) => {
     last = asChoice(start)
@@ -1560,6 +1587,7 @@ function showSetUp(dir: string, run: RunOf, begun?: Start, brief?: Brief | null)
   const asks = wireNewProject(async ({ platforms, shape }, picked) => {
     showChosen({ size: shapeOf(shape).size, platforms: [...platforms] })
     way = picked
+    setOurs(picked !== 'agent')
     if (way !== 'agent') {
       await follows.open(way)
       return way === 'scratch' && wallAsked ? newFromTemplate() : undefined
@@ -1702,15 +1730,25 @@ state
       // The Style is read at the click: the user or the Agent may have changed its folder. Unreadable, the rest still copies.
       const connect = async () => copyPrompt(connectPrompt({ project: current, session, skill, state: projectState, style: await kapecut.templates.style().catch(() => null), told: await told() }))
       $('connect').addEventListener('click', connect)
-      provide({ connect: { run: connect, label: () => (isConnected() ? 'Agent connected, copy again' : 'Connect your agent') } })
+      provide({ connect: { run: connect, label: () => (isConnected() ? 'AI program connected, copy again' : 'Connect my AI program') } })
     }
     if (project) $('main').classList.add('open') // the panels around the Stage
     // Begun on KapeCut's own screens; one the user makes with an Agent of their own keeps the prompts to copy.
     const way = current ? await kapecut.brief.get().then((b) => b?.way, () => undefined) : undefined
-    const ours = () => !!way && way !== 'agent'
-    const run = wireRun({ prompt: () => filmPrompt({ project: current!, skill }), film: () => projectState === 'ready', ours })
+    // A folder without Scenes is asked how to begin, unless it has a Style: that one was begun with an Agent in an older KapeCut.
+    setOurs(!current || (way ? way !== 'agent' : project === SET_UP ? !(await kapecut.templates.style().catch(() => null)) : !!project && 'begun' in project))
+    const run = wireRun({ prompt: () => filmPrompt({ project: current!, skill }), film: () => projectState === 'ready' || (!!current && projectState === 'error'), broken: () => projectState === 'error' }) // a broken one is there too
+    askAi = run.ask
     if (current) await run.ready.catch((e) => console.error('[kapecut] What your AI did could not be read:', e))
     if (current && project) wireReference(async ({ kind }) => copyPrompt(referencePrompt({ project: current, session, skill, kind, style: await kapecut.templates.style().catch(() => null), told: await told() })))
+    // The editor, which answers main for the AI, is not there for a broken film: say so at once, or the AI is kept waiting for minutes. Once it can be read the page reloads, and that one answers.
+    if (project === undefined)
+      kapecut.agent.onFilm(async (ask) => {
+        const why = await readProject(current).then(() => null, errorText)
+        if (why === null) return new Promise<never>(() => {})
+        return ask.kind === 'list' ? [] : [{ file: 'project.json', total: null, frames: 0, faults: [{ kind: 'broken', scene: 'project.json', why }], notes: [], jumps: [], picture: null }]
+      })
+    if (project === undefined) void readProject(current).catch((e) => showError(errorText(e), 'Project error', projectFix(errorText(e)))) // now that it is known who mends it
     if (project === SET_UP) return showSetUp(current!, run)
     if (project && 'begun' in project) return showSetUp(current!, run, project.begun, await kapecut.brief.get().catch(() => null))
     if (project) return openProject(current!, project, { session, skill }, live, run).catch((e) => showError(errorText(e), 'Project error'))

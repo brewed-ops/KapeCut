@@ -48,7 +48,7 @@ test('Settings opens as a modal panel: a section nav, a header naming the sectio
     await expect(title).toHaveText('General')
     await expect(section(page, 'General')).toHaveAttribute('aria-current', 'true')
     await expect(page.getByLabel('Idle minutes')).toBeVisible()
-    for (const [name, visible] of [['Appearance', 'Theme'], ['Setup', 'ffprobe'], ['General', 'Idle minutes']]) {
+    for (const [name, visible] of [['Appearance', 'Theme'], ['Setup', 'Video tools'], ['General', 'Idle minutes']]) {
       await section(page, name).click()
       await expect(title).toHaveText(name)
       await expect(section(page, name)).toHaveAttribute('aria-current', 'true')
@@ -58,10 +58,10 @@ test('Settings opens as a modal panel: a section nav, a header naming the sectio
 
     // Setup: the tool checks.
     await section(page, 'Setup').click()
-    for (const label of ['H.264 hardware', 'H.264 software', 'ffmpeg 4.4+', 'ffprobe', 'Agent', 'KapeCut skill', 'Chrome or Edge'])
+    for (const label of ['H.264 hardware', 'H.264 software', 'Video tools', 'Your AI', 'KapeCut skill', 'Chrome or Edge'])
       await expect(panel(page).locator('#encoder > span', { hasText: label })).toHaveText(new RegExp(`^${label.replace(/[.+]/g, '\\$&')} (yes|no)$`))
     // The Setup window let the editor open, so its checks all passed (scripts/ready-env.mjs).
-    for (const label of ['Agent', 'KapeCut skill', 'Chrome or Edge'])
+    for (const label of ['Your AI', 'KapeCut skill', 'Chrome or Edge'])
       await expect(panel(page).locator('#encoder > span', { hasText: label })).toHaveText(`${label} yes`)
     // The same fact the app finds: ffmpeg on the PATH it inherits from this process.
     const ffmpeg = (() => {
@@ -71,7 +71,7 @@ test('Settings opens as a modal panel: a section nav, a header naming the sectio
         return false
       }
     })()
-    await expect(panel(page).locator('#encoder > span', { hasText: /^ffmpeg/ })).toHaveText(`ffmpeg 4.4+ ${ffmpeg ? 'yes' : 'no'}`)
+    await expect(panel(page).locator('#encoder > span', { hasText: /^Video tools/ })).toHaveText(`Video tools ${ffmpeg ? 'yes' : 'no'}`)
 
     // Every way out returns focus to what had it.
     await page.keyboard.press('Escape')
@@ -109,7 +109,7 @@ test('Settings opens as a modal panel: a section nav, a header naming the sectio
     await expect(page.locator('.error')).toBeVisible()
     await openSettings(page)
     await section(page, 'Setup').click()
-    await expect(panel(page).locator('#encoder > span', { hasText: /^ffprobe/ })).toHaveText(/^ffprobe (yes|no)$/)
+    await expect(panel(page).locator('#encoder > span', { hasText: /^Video tools/ })).toHaveText(/^Video tools (yes|no)$/)
     await app.close()
   } finally {
     cleanUp(root)

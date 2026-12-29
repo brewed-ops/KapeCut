@@ -269,7 +269,7 @@ test('1280 wide, 9:16: Connect shows its full label on the Stage, clear of the p
     // The window never shrinks below the smallest size the layout is tested at (1000x600), where the transport would clip.
     expect(await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].getMinimumSize())).toEqual([1000, 600])
     await page.setViewportSize({ width: 1280, height: 800 })
-    await expect(page.locator('#connect')).toHaveText('Connect your agent')
+    await expect(page.locator('#connect')).toHaveText('Connect my AI program')
     await expect(async () => {
       const [connect, picture, view] = await Promise.all([box(page, '#connect'), box(page, '#stage'), box(page, '#view')])
       expect(connect.y).toBeGreaterThanOrEqual(picture.y + picture.height)

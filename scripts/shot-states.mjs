@@ -185,7 +185,7 @@ try {
   await page.waitForTimeout(300)
   await shoot(page, 'setup-files')
   await keepClipboard(setUp, async () => {
-    await page.getByRole('button', { name: 'Connect your agent' }).click()
+    await page.getByRole('button', { name: 'Connect my AI program' }).click()
     await page.locator('#toast').waitFor()
   })
   await shoot(page, 'prompt-copied')

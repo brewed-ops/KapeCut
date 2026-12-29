@@ -21,14 +21,14 @@ test('a missing tool shows the install command for this OS', () => {
   expect(row({ browser: false }, 'browser', osOf('MacIntel')).command).toBe('brew install --cask google-chrome')
 })
 
-test('any listed Agent passes and is named; with none, Claude Code is the suggested install and the rest are named', () => {
+test('any listed Agent passes and is named; with none, KapeCut gets one later', () => {
   expect(Object.keys(AGENT_NAMES)).toEqual(AGENTS) // one list: main finds them, the row names them
-  expect(row({ agent: 'codex' }, 'agent')).toMatchObject({ ok: true, name: 'Agent', detail: 'Codex on PATH' })
+  expect(row({ agent: 'codex' }, 'agent')).toMatchObject({ ok: true, name: 'Your AI', detail: 'Codex on PATH' })
   expect(row({ agent: 'cursor-agent' }, 'agent').detail).toBe('Cursor Agent on PATH')
   expect(row({ agent: null }, 'agent')).toMatchObject({
     ok: false,
-    name: 'Claude Code',
-    detail: 'No Agent on PATH. Also works: Codex, OpenCode, Gemini CLI, Grok CLI, Cursor Agent',
+    name: 'Your AI',
+    detail: 'KapeCut gets it when you press Start',
   })
   for (const agent of [...AGENTS, null]) expect(allPass({ ...ALL, agent }), String(agent)).toBe(true) // none never blocks: KapeCut connects one later (#113)
   expect(row({ agent: null }, 'agent').optional).toBe(true)
@@ -67,13 +67,13 @@ test('the setup prompt names each missing tool with its command for this OS, and
   const missing = { ffmpeg: false, ffmpegVersion: null, browser: false }
   expect(setupPrompt(setupRows({ ...ALL, ...missing }, 'win'), 'win')).toBe(`KapeCut needs these tools on this Windows computer. Run each install command in a terminal and check it worked:
 - ffmpeg 4.4+ (ffmpeg is not on PATH. Export encodes the MP4 with it): winget install Gyan.FFmpeg
-- Chrome or Edge (Not found. An Agent you start yourself checks its Scenes with it): winget install Google.Chrome
+- Chrome or Edge (Not found. An AI program you start yourself checks its Scenes with it): winget install Google.Chrome
 A tool that is there but too old: upgrade it and make sure the new one comes first on PATH.
 A command that stops for my password (sudo) or an agreement (winget): give it to me to run in my own terminal.
 When they are all installed, tell me to press Re-check in KapeCut's Setup window.`)
   const mac = setupPrompt(setupRows({ ...ALL, browser: false }, 'mac'), 'mac')!
   expect(mac).toContain('this macOS computer')
-  expect(mac).toContain('- Chrome or Edge (Not found. An Agent you start yourself checks its Scenes with it): brew install --cask google-chrome\n')
+  expect(mac).toContain('- Chrome or Edge (Not found. An AI program you start yourself checks its Scenes with it): brew install --cask google-chrome\n')
   expect(mac).not.toContain('ffmpeg')
   const linux = setupPrompt(setupRows({ ...ALL, ffprobe: false }, 'linux'), 'linux')!
   expect(linux).toContain('this Linux computer')

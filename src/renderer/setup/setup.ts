@@ -32,7 +32,6 @@ export function ffmpegDetail(c: Media) {
 
 /** How the Setup window names each of main's AGENTS (setup.test.ts holds the two lists equal). */
 export const AGENT_NAMES: Record<Agent, string> = { claude: 'Claude Code', codex: 'Codex', opencode: 'OpenCode', gemini: 'Gemini CLI', grok: 'Grok CLI', 'cursor-agent': 'Cursor Agent' }
-const OTHERS = (Object.keys(AGENT_NAMES) as Agent[]).filter((a) => a !== 'claude').map((a) => AGENT_NAMES[a]).join(', ')
 
 /** Every row ok or optional: the Setup window lets the user in (main's allPass, held equal in setup.test.ts). */
 export const passes = (rows: Row[]) => rows.every((r) => r.ok || r.optional)
@@ -45,7 +44,7 @@ export function setupRows(c: Checks, os: Os): Row[] {
       : tool('ffmpeg', 'ffmpeg 4.4+', c.ffmpeg && c.ffprobe, ffmpegDetail(c), FFMPEG[os]),
     // With none found, Claude Code is the suggested install (ADR 0008).
     // Optional: who has none connects one inside KapeCut when it is needed (connect/connect-ui.ts, #113).
-    { ...tool('agent', c.agent ? 'Agent' : AGENT_NAMES.claude, !!c.agent, c.agent ? `${AGENT_NAMES[c.agent]} on PATH` : `No Agent on PATH. Also works: ${OTHERS}`, CLAUDE[os]), optional: true },
+    { ...tool('agent', 'Your AI', !!c.agent, c.agent ? `${AGENT_NAMES[c.agent]} on PATH` : 'KapeCut gets it when you press Start', CLAUDE[os]), optional: true },
     {
       id: 'skill',
       name: 'KapeCut skill',
@@ -54,7 +53,7 @@ export function setupRows(c: Checks, os: Os): Row[] {
       detail: { current: 'In ~/.claude/skills, the same as this KapeCut', missing: 'Lets Claude Code load the KapeCut instructions as a skill', outdated: 'Your copy in ~/.claude/skills differs from this KapeCut' }[c.skill],
       skill: c.skill === 'current' ? undefined : c.skill,
     },
-    { ...tool('browser', 'Chrome or Edge', c.browser, c.browser ? 'Installed' : 'Not found. An Agent you start yourself checks its Scenes with it', BROWSER[os]), optional: true },
+    { ...tool('browser', 'Chrome or Edge', c.browser, c.browser ? 'Installed' : 'Not found. An AI program you start yourself checks its Scenes with it', BROWSER[os]), optional: true },
   ]
   // A Mac with a brew command to run but no brew: Homebrew first. Every Mac brew row's command starts with `brew `.
   if (os === 'mac' && !c.brew && rows.some((r) => r.command?.startsWith('brew ')))

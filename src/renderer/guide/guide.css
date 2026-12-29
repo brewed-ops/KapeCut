@@ -1,3 +1,7 @@
+#guide-panel .body > h3 { margin: 8px 0 0; font: 18px/var(--lead-display) var(--display); letter-spacing: var(--track-display); }
+#guide-panel .tips { margin: 0; padding: 0 0 0 16px; }
+#guide-panel .tips li { display: list-item; padding: 4px 0; border: 0; color: var(--muted); font-size: 13px; line-height: var(--lead-body); }
+#guide-panel .tips b { color: var(--text); font-weight: 600; }
 /* The list of keys under the Guide's steps (#108): guide-ui.ts */
 #guide-keys h3 { margin: 12px 0 0; font: 18px/var(--lead-display) var(--display); letter-spacing: var(--track-display); scroll-margin-top: 14px; }
 #guide-keys h4 { margin: 18px 0 4px; color: var(--accent); font: 500 11px/var(--lead-label) var(--mono); }

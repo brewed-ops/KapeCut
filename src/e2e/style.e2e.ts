@@ -27,7 +27,7 @@ const picked = (page: Page) => wall(page).locator('[aria-selected="true"] .name'
 const playing = (page: Page) => page.locator('#pick video').evaluateAll((all) => all.filter((v) => !(v as HTMLVideoElement).paused && (v as HTMLVideoElement).currentTime > 0).map((v) => v.closest('[role="option"]')!.querySelector('.name')!.textContent))
 const connectPrompt = async (app: ElectronApplication, page: Page) => {
   await app.evaluate(({ clipboard }) => clipboard.writeText(''))
-  await page.getByRole('button', { name: 'Connect your agent' }).click()
+  await page.getByRole('button', { name: 'Connect my AI program' }).click()
   await expect.poll(() => app.evaluate(({ clipboard }) => clipboard.readText())).toContain('Project folder')
   return app.evaluate(({ clipboard }) => clipboard.readText())
 }
@@ -46,11 +46,11 @@ test('from the wall to an Agent\'s first Scene: the picked Template becomes the 
     await expect(tile(page, 'Stand-in').locator('.tag')).toHaveText('Placeholder') // marked as one
     await tile(page, 'Stand-in').click()
     await expect.poll(() => playing(page)).toEqual(['Stand-in']) // the clip made from its examples
-    await page.getByRole('button', { name: 'Use this style' }).click()
+    await page.getByRole('button', { name: 'Use this look' }).click()
 
     await expect(page.locator('#pick')).toBeHidden()
     await toEditor(page) // back on the From scratch screen (#119), and on
-    await expect(page.locator('.set-up')).toContainText('Style: Stand-in')
+    await expect(page.locator('.set-up')).toContainText('Look: Stand-in')
     expect(readFileSync(join(dir, 'style', 'style.md'), 'utf8')).toBe(readFileSync('src/e2e/fixtures/templates/stand-in/style.md', 'utf8'))
     // The Library shows it as one item, and its Scenes are not the film's.
     await expect(page.locator('#file-list > li')).toHaveCount(1)
@@ -128,10 +128,10 @@ test('a folder of the user\'s called style is never written into', async () => {
   const { app, page } = await launch({ project: dir, waitForExport: false })
   try {
     await fromScratch(page)
-    await page.getByRole('button', { name: 'Use this style' }).click({ timeout: 15_000 })
+    await page.getByRole('button', { name: 'Use this look' }).click({ timeout: 15_000 })
     await expect(page.locator('#pick-status')).toContainText('already has something called style')
     await expect(page.locator('#pick')).toBeVisible()
-    await expect(page.getByRole('button', { name: 'Use this style' })).toBeEnabled()
+    await expect(page.getByRole('button', { name: 'Use this look' })).toBeEnabled()
     expect(readFileSync(join(dir, 'style', 'motion.js'), 'utf8')).toBe('mine')
     expect(existsSync(join(dir, 'style', 'style.md'))).toBe(false)
     await startWithoutStyle(page)
@@ -185,7 +185,7 @@ test('the Templates tab marks the Style, changes it, leaves the Scenes alone and
     await tab(page, 'Templates').click()
     expect(await boxOf(page.locator('#templates .titlebar'))).toEqual(row) // in the Library's place, not under it
     await expect(page.locator('#file-list')).not.toBeVisible()
-    await expect(page.locator('#templates-now')).toHaveText('Style: Stand-in')
+    await expect(page.locator('#templates-now')).toHaveText('Look: Stand-in')
     await expect(inUse(page)).toHaveText('Stand-in')
     await expect(page.locator('#templates .tile[aria-selected="true"] .name')).toHaveText('Stand-in') // starts on it
     await expect(page.locator('#templates-use')).toBeHidden() // nothing to change to
@@ -195,9 +195,9 @@ test('the Templates tab marks the Style, changes it, leaves the Scenes alone and
 
     const before = filesOf(dir)
     await page.locator('#templates').getByRole('option', { name: 'Neon' }).click()
-    await page.getByRole('button', { name: 'Change to this Style' }).click()
+    await page.getByRole('button', { name: 'Change to this look' }).click()
     await expect(inUse(page)).toHaveText('Neon')
-    await expect(page.locator('#templates-now')).toHaveText('Style: Neon')
+    await expect(page.locator('#templates-now')).toHaveText('Look: Neon')
     await expect(page.locator('#replace-style')).toBeHidden() // untouched: nothing to ask
     await expect(page.locator('#templates-status')).toContainText('still in the old look')
     expect(JSON.parse(readFileSync(join(dir, 'style', 'template.json'), 'utf8')).name).toBe('Neon')
@@ -227,7 +227,7 @@ test('an edited Style is replaced only after the question; a trash that refuses 
     await tab(page, 'Templates').click()
     await page.locator('#templates').getByRole('option', { name: 'Neon' }).click()
     const ask = page.locator('#replace-style')
-    const change = page.getByRole('button', { name: 'Change to this Style' })
+    const change = page.getByRole('button', { name: 'Change to this look' })
     const guide = () => readFileSync(join(dir, 'style', 'style.md'), 'utf8')
     await change.click()
     await expect(ask).toBeVisible()
@@ -264,7 +264,7 @@ test('a film without a Style picks one in the tab by keyboard; a style folder th
     await tab(page, 'Library').focus()
     await page.keyboard.press('ArrowRight')
     await expect(tab(page, 'Templates')).toBeFocused()
-    await expect(page.locator('#templates-now')).toHaveText('No Style yet')
+    await expect(page.locator('#templates-now')).toHaveText('No look yet')
     await expect(inUse(page)).toHaveCount(0)
     await page.locator('#templates .tile[aria-selected="true"]').focus()
     await page.keyboard.press('ArrowRight')
@@ -275,7 +275,7 @@ test('a film without a Style picks one in the tab by keyboard; a style folder th
     expect(readFileSync(join(dir, 'style', 'mine.css'), 'utf8')).toBe('mine')
 
     rmSync(join(dir, 'style'), { recursive: true })
-    await page.getByRole('button', { name: 'Use this Style' }).click()
+    await page.getByRole('button', { name: 'Use this look' }).click()
     await expect(inUse(page)).toHaveText('Stand-in')
     await expect(page.getByRole('button', { name: 'Restyle prompt' })).toBeVisible()
     expect(existsSync(join(dir, 'style', 'style.md'))).toBe(true)
@@ -297,7 +297,7 @@ test('sixty Templates in the tab: all reachable in the smallest window, nothing 
     const column = await boxOf(page.locator('#templates'))
     const wide = await page.locator('#templates').evaluate((el) => [...el.querySelectorAll('*')].filter((c) => !c.closest('.now') && !c.closest('.kinds button') && /* its row scrolls */ c.getBoundingClientRect().right > el.getBoundingClientRect().right + 0.5).map((c) => c.className))
     expect(wide).toEqual([])
-    const use = await boxOf(page.getByRole('button', { name: 'Use this Style' }))
+    const use = await boxOf(page.getByRole('button', { name: 'Use this look' }))
     expect(use.y + use.height).toBeLessThanOrEqual(column.y + column.height)
     const area = await boxOf(page.locator('#templates-scroll'))
     const first = await boxOf(options.first().locator('.pic'))
@@ -379,7 +379,7 @@ test('sixty Templates: kinds and search from their cards, two at most play, all 
     await expect(page.locator('#pick-name')).toHaveText('Test 09')
     await page.getByRole('searchbox').fill('nothing like it')
     await expect(page.locator('#pick-none')).toBeVisible()
-    await expect(page.getByRole('button', { name: 'Use this style' })).toBeDisabled()
+    await expect(page.getByRole('button', { name: 'Use this look' })).toBeDisabled()
     await page.keyboard.press('Escape') // clears the search first
     await expect(page.locator('#pick')).toBeVisible()
     await expect(wall(page).getByRole('option')).toHaveCount(9)

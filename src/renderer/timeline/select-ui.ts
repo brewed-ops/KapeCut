@@ -150,7 +150,7 @@ export function wireSelect(o: {
   /** Only Parts are picked, which the commands on whole things cannot take: says so. */
   const onlyParts = () => {
     const { strip, sound } = now()
-    return !strip.length && !sound.length && (say('A Part belongs to its Scene, so it cannot be cut, copied or removed here. Ask your Agent for that'), true)
+    return !strip.length && !sound.length && (say('A Part belongs to its Scene, so it cannot be cut, copied or removed here. Ask your AI for that'), true)
   }
   const remove = (verb: string) => {
     if (onlyParts()) return false

@@ -13,7 +13,7 @@ To fix Notes in a Project (the folder has a `notes.json`, or the user says "fix 
 
 ## Connect
 
-Do this first, before any job here or in fix-notes.md, when the user's prompt names the Session file (KapeCut's "Connect your agent" button copies such a prompt).
+Do this first, before any job here or in fix-notes.md, when the user's prompt names the Session file (KapeCut's "Connect my AI program" button copies such a prompt).
 
 1. **Check the Session file.** Read it: `session.json` in KapeCut's app data folder (`%APPDATA%\kapecut\session.json` on Windows), the path the prompt names. It is `{ "version": 1, "project": "<absolute folder path>" }`, the Project KapeCut has open now. Compare `project` with the Project folder you are about to work in, as full paths (on Windows ignore letter case and `\` versus `/`). When they differ, stop: tell the user KapeCut has another Project open (name it) and ask which folder to work in. When the file is missing, KapeCut is closed (it removes the file on quit) or could not write it: stop and ask the user to open the Project folder in KapeCut. Write nothing until they answer. Done when `project` is the Project folder.
 

@@ -167,7 +167,7 @@ describe('a save of edits.json from outside', () => {
     const p = await project(START, HAND)
     await p.agentParts({ 'a.html': { title: { x: 9, color: '#fff' }, card: { from: 1 } } })
     expect(p.lost()).toEqual([{ kind: 'part', name: 'title', in: 'a.html', what: ['x'] }])
-    expect(undoNames(p.dir)).toEqual({ undo: { name: 'Change by your Agent' } })
+    expect(undoNames(p.dir)).toEqual({ undo: { name: 'Change by your AI' } })
     await takeStep(p.dir, 'undo')
     expect(p.parts()).toEqual(HAND)
     expect(p.lost()).toEqual([])

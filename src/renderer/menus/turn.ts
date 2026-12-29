@@ -21,5 +21,5 @@ export const inTurn = (edit: () => unknown) => void (line ? takeTurn(edit) : edi
 /** Call it as a drag begins. What it returns says who changed the film since: an undo that was on its way then, else the Agent. */
 export function whoSince() {
   const was = landed
-  return () => (landed === was ? 'Your Agent' : 'Undo')
+  return () => (landed === was ? 'Your AI' : 'Undo')
 }

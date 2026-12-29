@@ -14,7 +14,7 @@ export async function replaceStyle(name: string, use: (sure: boolean) => Promise
   const dialog = $('replace-style') as HTMLDialogElement
   const [status, ok, cancel] = [$('replace-style-status'), $('replace-style-ok'), $('replace-style-cancel')]
   if (dialog.open) return false
-  $('replace-style-text').textContent = `Replace this Project's Style with ${name}?`
+  $('replace-style-text').textContent = `Replace the look of your film with ${name}?`
   status.textContent = ''
   dialog.showModal()
   return new Promise((answer) => {

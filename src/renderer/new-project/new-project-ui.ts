@@ -17,7 +17,7 @@ const PAGE = `
       <button data-way="follow"><b>Follow a video</b><span>Drop in a video you like and your own clips. No writing needed.</span></button>
       <button data-way="scratch"><b>From scratch</b><span>Say what you want in your own words.</span></button>
     </div>
-    <button class="own-agent" data-way="agent">Use my own agent</button>
+    <button class="own-agent" data-way="agent">Use my own AI program</button>
     <p id="new-status" role="alert"></p>
   </div>`
 

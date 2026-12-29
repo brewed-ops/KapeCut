@@ -151,7 +151,7 @@ test('lines from before the Project opened fill the log and move nothing; the pa
     save('project.json', JSON.stringify({ name: 'Lines', size: { w: 192, h: 108 }, fps: 60, scenes: ['one.html', 'two.html'] }))
     await expect(page.locator('#project')).toContainText('60 fps', { timeout: 15_000 })
     await expect(page.locator('#export')).toBeEnabled({ timeout: 15_000 })
-    const before = ['type placed "headline" in one.html', 'camera placed "push in" in one.html', 'type placed "caption" in one.html', 'scenes saved project.json']
+    const before = ['type placed "headline" in one.html', 'camera placed "push in" in one.html', 'type placed "caption" in one.html', 'scenes changed the film']
     expect(await log(page)).toEqual(before)
     expect(await out(page)).toEqual([])
     say(line('camera', 'push in'))

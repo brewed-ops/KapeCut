@@ -205,5 +205,5 @@ test('an Agent that writes nothing is not asked for ever; numbers changed by han
   expect(onDisk().moments[0].camera.state).toBe('still')
   expect(onDisk().moments.map((m) => m.to)).toEqual([0.8, 1.6, 2.4, 3.2])
   await changeBrief(project, { follow: null })
-  expect(await go()).toMatchObject({ working: false, wrong: 'Add the video to follow first.' })
+  expect(await go()).toMatchObject({ working: false, wrong: 'The video to follow is not there any more. Press Back and add it again.' })
 })

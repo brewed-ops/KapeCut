@@ -88,7 +88,7 @@ test('a character cut in two between reads is whole', async () => {
 })
 test('a hook that breaks the run gives a clear message, without the secret it printed', async () => {
   const end = await start('hook').run.ended
-  expect(end).toMatchObject({ kind: 'failed', reason: 'settings', message: expect.stringContaining('its own settings or hooks') })
+  expect(end).toMatchObject({ kind: 'failed', reason: 'settings', message: expect.stringContaining('the way it is set up on this computer') })
   expect(JSON.stringify(end)).not.toContain('sk-ant')
 })
 test('a program that is not there', async () => {
