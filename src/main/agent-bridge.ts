@@ -8,7 +8,7 @@ import { handle } from './app-sender'
 import { openAsks, putState, readState, scenesNow, type Asks } from './film/files'
 import { inner, work, type Job, type Work } from './film/run'
 import { MAX_ASK, type Ask, type Doing, type Fault, type Left } from '../renderer/agent/film'
-import { findProgram } from './setup-checks'
+import { findOnPath, findProgram } from './setup-checks'
 import { HOST } from './terminal'
 
 /**
