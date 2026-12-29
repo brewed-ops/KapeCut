@@ -1224,6 +1224,7 @@ const exportProgress = $('export-progress')
 // Done is the one status in amber, whichever code wrote the text before or after it.
 const EXPORTED = 'Exported '
 const GONE = 'That file is gone. Export it again'
+let besideSaid = '' // why the last film is not in the file the user picked, as the Library's line has it
 const exportShow = $('export-show') as HTMLButtonElement
 exportShow.textContent = document.documentElement.dataset.platform === 'darwin' ? 'Show in Finder' : 'Show in folder'
 new MutationObserver(() => {
@@ -1387,10 +1388,13 @@ async function exportProject(project: Omit<Project, 'audio'> & { name: string; a
     encoding = null
     ctl.signal.throwIfAborted()
     exportStatus.textContent = 'Finishing MP4'
-    await kapecut.export.finish()
-    exportStatus.textContent = EXPORTED + path.replace(/^.*[\\/]/, '')
-    exportStatus.title = path
-    exportShow.setAttribute('aria-description', path)
+    const [picked, at] = [path, await kapecut.export.finish()]
+    const nameOf = (file: string) => file.replace(/^.*[\\/]/, '')
+    const why = at === picked ? '' : `${nameOf(picked)} is locked or open in another app, so your new film is beside it as ${nameOf(at)}`
+    exportStatus.textContent = EXPORTED + nameOf(at)
+    exportStatus.title = at
+    if (why || $('files-status').textContent === besideSaid) $('files-status').textContent = besideSaid = why
+    exportShow.setAttribute('aria-description', at)
   } catch (e) {
     await kapecut.export.abort().catch(() => {}) // the status below matters more than a leftover temp file
     exportStatus.textContent = ctl.signal.aborted ? 'Export cancelled' : `Export failed: ${errorText(e)}`

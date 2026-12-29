@@ -164,6 +164,36 @@ test('after an Export the header names the file and its button opens the folder 
   }
 })
 
+// A folder of that name refuses the film on every OS, as a file does on Windows while another app has it open (place-export.test.ts).
+test('a file that cannot be replaced costs nobody the film: it is beside it, and the header, its button and one sentence say so', async () => {
+  const dir = project(0.2)
+  const folder = mkdtempSync(join(tmpdir(), 'kapecut-out-'))
+  const [out, beside] = ['film.mp4', 'film-2.mp4'].map((f) => join(folder, f))
+  mkdirSync(join(out, 'in use'), { recursive: true })
+  const { app, page } = await launch({ project: dir, onLaunch: answerSave(out) })
+  try {
+    await app.evaluate(({ shell }) => {
+      const g = globalThis as { shown?: string[] }
+      g.shown = []
+      shell.showItemInFolder = (path) => void g.shown!.push(path)
+    })
+    await page.locator('#export').click()
+    await expect(page.locator('#export-status')).toHaveText('Exported film-2.mp4', { timeout: 60_000 })
+    await expect(page.locator('#export-status')).toHaveAttribute('title', beside)
+    await expect(page.locator('#export-show')).toHaveAccessibleDescription(beside)
+    await expect(page.locator('#files-status')).toHaveText('film.mp4 is locked or open in another app, so your new film is beside it as film-2.mp4')
+    await expect(page.locator('#files-status')).toBeInViewport()
+    if (process.env.KAPECUT_WALK) await page.screenshot({ path: join(process.env.KAPECUT_WALK, 'export-beside.png') })
+    await page.locator('#export-show').click()
+    await expect.poll(() => app.evaluate(() => (globalThis as { shown?: string[] }).shown)).toEqual([beside])
+    expect(readdirSync(folder).sort()).toEqual(['film-2.mp4', 'film.mp4'])
+    expect(probe(beside).streams[0].nb_read_frames).toBe('6')
+  } finally {
+    await app.close()
+    for (const d of [dir, folder]) rmSync(d, { recursive: true, force: true, maxRetries: 10 })
+  }
+})
+
 test('Export resolution: all four listed, 1080p by default; 720p draws the Scene at 720x1280', async () => {
   const dir = project(1)
   const out = join(dir, 'out.mp4')

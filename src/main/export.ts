@@ -1,10 +1,10 @@
 import { app, BrowserWindow, dialog, shell, type WebContents } from 'electron'
 import { execFile, spawn, type ChildProcess } from 'node:child_process'
-import { access, mkdtemp, open, rename, rm, writeFile, type FileHandle } from 'node:fs/promises'
+import { access, mkdtemp, open, rm, writeFile, type FileHandle } from 'node:fs/promises'
 import { basename, dirname, join } from 'node:path'
 import { handle } from './app-sender'
 import { audioInputs, filterFromFile, readRange, remuxArgs, type AudioInput, type Range } from './mix'
-import { markLanded, ownLanded } from './owned-writes'
+import { placeExport } from './place-export'
 import { ffmpegVersion } from './setup-checks'
 
 type Job = { target: string; scratch: string; file: FileHandle; dir: string; audio: AudioInput[]; range?: Range; ffmpeg?: ChildProcess }
@@ -13,6 +13,7 @@ type Job = { target: string; scratch: string; file: FileHandle; dir: string; aud
 // and mixes in the Audio files, and only a finished remux is renamed over <target>, so cancelling never touches a file
 // the user already had.
 let job: Job | null = null
+let placing: Promise<string> | null = null // a finished film on its way to its place: no cancel stops it any more
 let written: string | null = null // the file the last finished Export made: the only one export:show opens a folder for
 let fullSpeed: WebContents | null = null // the page an Export runs in, unthrottled meanwhile
 let run = 0 // bumped each time an Export starts or stops running: a reload keeps the WebContents, so it tells pages apart
@@ -68,7 +69,7 @@ const version = () =>
 const NO_TOOLS = 'the video tools could not be started. Restart KapeCut, then export again'
 
 /** Whether an Export is writing: quitting now would throw it away. */
-export const exporting = () => job !== null
+export const exporting = () => job !== null || placing !== null
 
 export function handleExport(projectDir: () => string | null) {
   // The Audio files as ffmpeg inputs. Throws naming a missing file, or when this ffmpeg cannot mix.
@@ -129,17 +130,17 @@ export function handleExport(projectDir: () => string | null) {
       await current.file.close()
       await remux(current)
       if (job !== current) throw new Error('Export cancelled')
-      job = null // past the point of no return: a late cancel must not undo a replaced target
+      // past the point of no return: a late cancel must not undo a replaced target
+      placing = placeExport(current.scratch, remuxed(current), current.target)
+      job = null
     } catch (err) {
       if (job === current) await discard() // cancelled meanwhile: discard already ran
       throw err
     }
     try {
-      markLanded(current.target) // before the rename: the watcher may report it first
-      await rename(remuxed(current), current.target).catch((err) => (ownLanded(current.target), Promise.reject(err)))
-      written = current.target
+      return (written = await placing!)
     } finally {
-      await rm(current.scratch, { recursive: true, force: true })
+      placing = null
     }
   })
   // Takes nothing from the page: a Scene shares its origin. false: the file is not there any more.
