@@ -21,12 +21,16 @@ npm run template:video -- measure <video> > $work/measure.txt
 
 Open every sheet (`sheet-01.png`, ...): about 10 stills a second, each with its Frame and time. Then read `measure.txt`:
 
-- **Cuts**: a Frame that replaces most of what was on the picture. A word swapped for another in one Frame counts too.
+- **Cuts**: a Frame that replaces most of what was on the picture, or the middle of a fade from one picture to the next. A
+  word swapped for another in one Frame counts too.
 - **Moves**: from which Frame, how long, by how much, on which curve, and where. `long` is the whole curve. An ease-out
   looks finished well before its end, so counting Frames by eye gives a shorter time than the code needs.
+- **Camera**: what it does in each Scene.
 - **Sounds that start**, and the cut or move each one falls on. Music that never gets quiet hides some: listen too.
 
 Done when you have a list of its Scenes: from and to, and one line of what happens in each.
+
+The app measures the video a user follows with the same code, `src/main/study/`.
 
 ## 2. Read each move
 
@@ -47,8 +51,9 @@ npm run template:video -- measure <video> --box=118,320,400,90
   once. "New picture in only 8 of 15 Frames" means it is drawn in steps: keep the steps, they are the look.
 - A bounce, a spring that swings more than once, or a path that bends has no plain curve: `--json` has `progress`, how far
   it is in each Frame. Rebuild from that.
-- A camera move over a photo or footage changes the whole picture at once, and `measure` only tells when, not how much:
-  on two stills, compare the distance between the same two points.
+- **Camera** gives pan, tilt, zoom, turn and shake over a photo or footage, with size and curve. A pan and a tilt are the
+  camera's way: the picture goes the other. "Cannot be told" means what it says: on two stills, compare the distance between
+  the same two points.
 - A very slow change (a fade of 3 s, a slow light) can be missed: compare a still from the start of the Scene with its last.
 
 Done when each move has: what moves, from where, start, length, curve, what comes with it (fade, turn, blur), and how far
