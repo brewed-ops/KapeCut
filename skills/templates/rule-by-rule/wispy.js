@@ -550,7 +550,9 @@ const wispy = (() => {
     const eyes = shown(poses, t, 'eye')
     for (const [x, side] of [[70, -1], [130, 1]]) {
       const [X, Y, k] = turned(x, 64, look)
-      for (const [name, o] of Object.entries(eyes)) if (o > 0.02) set(g, X, Y, 0, k, 1, () => ((g.globalAlpha *= clamp(o)), EYES[name](g, side, lid)))
+      // one look at a time: it narrows, and the next one opens, as in a blink
+      const [name, o] = Object.entries(eyes).reduce((a, b) => (b[1] > a[1] ? b : a))
+      set(g, X, Y, 0, k, clamp(o * 2 - 1, 0.12, 1), () => EYES[name](g, side, lid))
     }
     for (const name of wear) FACE_WEAR[name]?.(g, look)
     const [X, Y, k] = turned(100, 96, look)
