@@ -4,17 +4,18 @@ import { icon } from '../icons'
 import { provide } from '../menus/commands'
 import { inTurn, whoSince } from '../menus/turn'
 import type { wireNotes } from '../notes/notes-ui'
-import { peaks, strongestHit, wavePath, type Lane } from '../viewer/audio'
+import { peaks, strongestHit, wavePath, type Lane, type PlacedLane } from '../viewer/audio'
 import type { FilmBeat } from '../viewer/events'
 import type { FilmPart } from '../viewer/parts'
 import type { Audio, Marker } from '../viewer/project'
 import { frameAt, frameCount } from '../viewer/project-time'
-import { playSound } from '../viewer/sounds'
+import { playSound, type Placed } from '../viewer/sounds'
 import { follow, rubberband, rulerTicks, unrubberband, zoomAt, zoomed } from '../viewer/timeline'
 import type { createTransport } from '../viewer/transport'
 import { wireAdjust } from './adjust-ui'
 import { wireEdgeDrag } from './edge-drag'
 import { wireJoins, type JoinFilm } from './join-ui'
+import { soundRows } from './sound-rows'
 import { wireMarkers } from './markers'
 import { wireMarquee } from './marquee'
 import { speedText, wirePace } from './pace'
@@ -32,6 +33,7 @@ import { wireSnapping } from './snapping'
 import { wireSoundDrags } from './sound-drags'
 import type { Edge } from './strip-edits'
 import { takesWhole, wireStripTool } from './strip-tool'
+import { isVoice } from './film-edits'
 import { readoutOf, wireTrim, type TrimFilm } from './trim'
 
 /** A Strip as the Timeline draws it: start, end in Project time, both its place when it is off. len: seconds it plays. problem: its Scene got shorter than it. */
@@ -52,7 +54,8 @@ const WAVE_PER_SECOND = 50 // waveform buckets per second of audio: sharp enough
 // The joins between Strips, over their cuts, are join-ui.ts.
 // The handles on a sound's block, which trim, fade and slip it, are sound-drags.ts.
 type Edits<T> = { list(): T[]; edit(name: string, list: T[], hold?: string): void }
-export function wireTimeline(fps: number, tr: ReturnType<typeof createTransport>, audio: Edits<Audio>, marks: Edits<Marker>, select: Select, trims: TrimFilm & Pick<JoinFilm, 'cuts'>, hand: PartEdits, dir: string) {
+// placed: where a sound is heard, in Project time (sounds.ts).
+export function wireTimeline(fps: number, tr: ReturnType<typeof createTransport>, audio: Edits<Audio> & { placed(sound: Audio): Placed[] }, marks: Edits<Marker>, select: Select, trims: TrimFilm & Pick<JoinFilm, 'cuts'>, hand: PartEdits, dir: string) {
   const [timeline, labels, scroll, track, ruler, noteLane, strips, lanes, playhead, dropAt] = ['timeline', 'tl-labels', 'tl-scroll', 'tl-track', 'ruler', 'note-lane', 'strips', 'lanes', 'playhead', 'drop-at'].map($)
   const pad = () => parseFloat(getComputedStyle(scroll).paddingLeft) // .tl-scroll pads both sides alike
   const MAX_PPS = 40 * frameCount(1, fps) // zoomed all the way in, a Frame is 40 px wide
@@ -102,7 +105,7 @@ export function wireTimeline(fps: number, tr: ReturnType<typeof createTransport>
       { time: duration, label: 'End of the film', kind: 'cut', of: 'cut' },
       ...markers.points(),
       ...(parts.shown() ? beats : []).map((b) => ({ time: b.time, label: `Beat: ${b.name}`, kind: 'beat' as const, of: 'beat' })),
-      ...waves.flatMap(({ lane }, i) => (lengthOf(lane) ? ends(lane.file, 'sound', `sound ${i}`, lane.start, lane.start + lengthOf(lane)!) : [])),
+      ...waves.flatMap(({ lane }, i) => (!isVoice(lane) && lengthOf(lane) ? ends(lane.file, 'sound', `sound ${i}`, lane.start, lane.start + lengthOf(lane)!) : [])),
       ...(parts.shown() ? film : []).flatMap((p, i) => ends(p.label, 'part', `part ${p.id ? partName(p) : i}`, p.start, p.end)),
     ]
     return all.filter((p) => p.time <= duration)
@@ -164,7 +167,7 @@ export function wireTimeline(fps: number, tr: ReturnType<typeof createTransport>
     const [hadRow, hadKey] = [had?.closest<HTMLElement>('[data-sound]')?.dataset.sound, had?.dataset.key]
     const sounds = [...lanes.children]
     labels.replaceChildren(
-      ...[...track.querySelectorAll<HTMLElement>('[data-lane]')].map((row) => {
+      ...[...track.querySelectorAll<HTMLElement>('[data-lane]:not([hidden])')].flatMap((row) => {
         const el = Object.assign(document.createElement('span'), { textContent: row.dataset.lane })
         const r = row.getBoundingClientRect()
         el.style.top = `${r.top - top}px`
@@ -173,6 +176,8 @@ export function wireTimeline(fps: number, tr: ReturnType<typeof createTransport>
         if (high < r.height) tall.push({ el, top: r.top - top, room: r.height - high })
         el.style.setProperty('--lane', `var(--crew-${row.dataset.lane}, var(--accent))`)
         const sound = sounds.indexOf(row)
+        // Voices that share a row have one name and one set of switches, at the first of them.
+        if (sound >= 0 && sharing(sound)[0] !== sound) return []
         if (sound >= 0) {
           el.dataset.sound = String(sound)
           el.append(laneSwitches(sound))
@@ -180,7 +185,7 @@ export function wireTimeline(fps: number, tr: ReturnType<typeof createTransport>
         return el
       }),
     )
-    waves.forEach(({ lane }, i) => markLane(i, lane))
+    waves.forEach((_, i) => markLane(i))
     if (had) labels.querySelector<HTMLElement>(`[data-sound="${hadRow}"] [data-key="${hadKey}"]`)?.focus({ preventScroll: true })
     placeLabels(down)
   }
@@ -206,8 +211,9 @@ export function wireTimeline(fps: number, tr: ReturnType<typeof createTransport>
       const solo = alone.includes(i)
       row.classList.toggle('unheard', !!lane.muted || (alone.length > 0 && !solo))
       row.querySelector<HTMLElement>('.solo-says')!.hidden = !solo
-      row.querySelector('.lane')!.setAttribute('aria-valuetext', `${saysOf(lane)}${solo ? ', solo for listening only' : ''}${on ? ', selected' : ''}`)
-      markLane(i, lane)
+      if (isVoice(lane)) row.querySelector('.lane')!.setAttribute('aria-pressed', String(on))
+      else row.querySelector('.lane')!.setAttribute('aria-valuetext', `${saysOf(lane)}${solo ? ', solo for listening only' : ''}${on ? ', selected' : ''}`)
+      markLane(i)
     })
   }
   // The switches of a sound's Lane, under its name (#100). Letters, as editors have them; the words are in the label.
@@ -216,22 +222,29 @@ export function wireTimeline(fps: number, tr: ReturnType<typeof createTransport>
     ['solo', 'S', 'Solo', 'hear only this one here. For listening only: the Export stays the same'],
     ['locked', 'L', 'Lock', 'nothing moves, changes or removes this sound'],
   ] as const
+  let rows: number[] = [] // the row each sound is drawn in (sound-rows.ts)
+  /** The sounds in the row of sound i, itself among them. */
+  const sharing = (i: number) => rows.flatMap((row, n) => (row === rows[i] ? [n] : []))
   const laneSwitches = (i: number) => {
     const box = Object.assign(document.createElement('div'), { className: 'switches' })
+    const own = sharing(i).map((n) => ({ n, file: waves[n].lane.file }))
+    const many = own.length > 1 && `the ${own.length} voices in this row`
     for (const [key, letter, word, says] of SWITCHES) {
-      const b = box.appendChild(Object.assign(document.createElement('button'), { title: `${word}: ${says}` }))
+      const b = box.appendChild(Object.assign(document.createElement('button'), { title: `${word}${many ? ` ${many}` : ''}: ${says}${many ? '. For one of them, click it and use the Sound menu' : ''}` }))
       ;[b.dataset.key, b.dataset.letter] = [key, letter]
-      b.setAttribute('aria-label', `${word} ${waves[i].lane.file}`)
-      b.addEventListener('click', () => {
-        const { file } = waves[i].lane
-        inTurn(() => select.is('sound', i, file) && select.lane(i, key))
-      })
+      b.setAttribute('aria-label', `${word} ${many || own[0].file}`)
+      b.addEventListener('click', () => inTurn(() => own.every(({ n, file }) => select.is('sound', n, file)) && select.lane(own.map(({ n }) => n), key)))
     }
     return box
   }
-  const markLane = (i: number, lane: Lane) => {
-    const on = { muted: !!lane.muted, locked: !!lane.locked, solo: select.solo().includes(i) }
-    for (const b of labels.querySelectorAll<HTMLElement>(`[data-sound="${i}"] button`)) b.setAttribute('aria-pressed', String(on[b.dataset.key as keyof typeof on]))
+  /** The switches of the row that sound i is the first of: pressed when all in it are, half when some. */
+  const markLane = (i: number) => {
+    const solo = select.solo()
+    const is = { muted: (n: number) => !!waves[n].lane.muted, locked: (n: number) => !!waves[n].lane.locked, solo: (n: number) => solo.includes(n) }
+    for (const b of labels.querySelectorAll<HTMLElement>(`[data-sound="${i}"] button`)) {
+      const on = sharing(i).map(is[b.dataset.key as keyof typeof is])
+      b.setAttribute('aria-pressed', on.every(Boolean) ? 'true' : on.some(Boolean) ? 'mixed' : 'false')
+    }
   }
   // The end of a Strip picked for the keys, with how long the Strip is and how much that changed.
   const markEnd = () => {
@@ -330,10 +343,14 @@ export function wireTimeline(fps: number, tr: ReturnType<typeof createTransport>
     layoutNotes()
     const onLane = refocus([...lanes.children])
     const onPoint = soundDrags.pointWithFocus()
+    rows = soundRows(waves.map(({ lane }) => ({ voice: isVoice(lane), pieces: isVoice(lane) ? audio.placed(lane).map((p) => ({ start: p.start, end: p.start + (p.to ?? 0) - (p.from ?? 0) })) : [] })))
+    lanes.style.setProperty('--rows', String(Math.max(1, ...rows.map((row) => row + 1))))
     lanes.replaceChildren(
       ...waves.map(({ lane, wave }, i) => {
         const row = document.createElement('div')
         row.dataset.lane = 'sound'
+        row.style.gridArea = `${Math.max(0, rows[i]) + 1} / 1`
+        row.classList.toggle('shares', sharing(i)[0] !== i)
         row.dataset.file = lane.file
         row.classList.toggle('muted', !!lane.muted)
         row.classList.toggle('locked', !!lane.locked)
@@ -343,6 +360,7 @@ export function wireTimeline(fps: number, tr: ReturnType<typeof createTransport>
         remove.setAttribute('aria-label', `Remove ${lane.file} from the Timeline`)
         remove.addEventListener('pointerdown', (e) => e.stopPropagation()) // the track would seek
         remove.addEventListener('click', () => inTurn(() => removeLane(i, lane.file)))
+        if (isVoice(lane)) return drawVoice(row, lane, wave, i, px), row
         const el = row.appendChild(laneControl(lane, i))
         const play = lane.buffer && playSound(lane, lane.buffer.duration)
         const silent = play && !play.len // cut to a piece its file does not have
@@ -355,7 +373,7 @@ export function wireTimeline(fps: number, tr: ReturnType<typeof createTransport>
         el.style.left = remove.style.left = `${left}px`
         el.style.width = `${length * px}px`
         if (wave && play?.len && !late)
-          el.innerHTML = `<svg viewBox="0 -1 ${wave.p.length} 2" width="${lane.buffer!.duration * px}" preserveAspectRatio="none" aria-hidden="true"><path d="${wave.d}" /></svg>`
+          el.innerHTML = waveSvg(wave, lane.buffer!.duration * px)
         label(el, late ? `${text} · starts at ${lane.start}s, after the video ends` : text, !!lane.error || !!silent)
         // Says what solo is where it is on: in the block, or beside one too short for it.
         const says = Object.assign(document.createElement('span'), { className: 'solo-says', textContent: 'Solo: the Export stays the same', hidden: true })
@@ -385,6 +403,62 @@ export function wireTimeline(fps: number, tr: ReturnType<typeof createTransport>
     markEnd()
     pace.mark()
     tool.show()
+  }
+  const waveSvg = (wave: Wave, width: number) => `<svg viewBox="0 -1 ${wave.p.length} 2" width="${width}" preserveAspectRatio="none" aria-hidden="true"><path d="${wave.d}" /></svg>`
+  /**
+   * A clip's voice (ADR 0017): a block wherever its Scene shows the clip, so it is never at another time than its picture. Its volume has
+   * handles; to move or trim it is to move or trim its Scene. Not in the film now, it has no row.
+   */
+  const drawVoice = (row: HTMLElement, lane: Lane, wave: Wave | undefined, i: number, px: number) => {
+    const pieces = audio.placed(lane)
+    row.hidden = !pieces.length
+    row.classList.add('voice')
+    const says = Object.assign(document.createElement('span'), { className: 'solo-says', textContent: 'Solo: the Export stays the same', hidden: true })
+    const blocks = pieces.length ? pieces : [{ ...lane, start: 0, to: 0 }]
+    for (const [n, piece] of blocks.entries()) {
+      const el = row.appendChild(Object.assign(document.createElement('div'), { className: 'lane', tabIndex: n ? -1 : 0, title: `The voice of a clip in ${lane.scene}. It goes with its picture: move or trim the Scene, and it comes along` }))
+      el.setAttribute('role', 'button')
+      el.setAttribute('aria-label', `${lane.file}, the voice of a clip in ${lane.scene}`)
+      el.setAttribute('aria-keyshortcuts', 'Enter Delete')
+      el.style.left = `${piece.start * px}px`
+      el.style.width = `${((piece.to ?? 0) - (piece.from ?? 0)) * px}px`
+      if (!n) row.querySelector<HTMLElement>('.remove')!.style.left = el.style.left
+      if (lane.buffer && wave) el.innerHTML = waveSvg(wave, lane.buffer.duration * px)
+      if (!n || lane.error) label(el, lane.error ?? lane.file, !!lane.error)
+      el.addEventListener('keydown', (e) => {
+        if (!select.is('sound', i, lane.file)) return
+        if (e.key === 'Delete' || e.key === 'Backspace') return void (picked('sound', i, lane.file) || select.click('sound', i, NO_KEYS))
+        const moves = e.key === 'ArrowLeft' || e.key === 'ArrowRight'
+        if (moves) select.moveSounds([i], i, 0)
+        else if (e.key === 'Enter') select.click('sound', i, e)
+        else return
+        e.preventDefault()
+        e.stopPropagation()
+      })
+      // A press picks it; a pull along the Timeline says why it stays.
+      let from: number | undefined
+      el.addEventListener('pointerdown', (e) => {
+        if (e.button !== 0) return
+        e.stopPropagation() // the track would seek
+        if (select.is('sound', i, lane.file)) select.click('sound', i, e)
+        el.focus({ preventScroll: true })
+        if (!lane.locked) from = e.clientX
+        el.setPointerCapture(e.pointerId)
+      })
+      el.addEventListener('pointermove', (e) => {
+        if (from === undefined || Math.abs(e.clientX - from) < NEAR) return
+        from = undefined
+        select.moveSounds([i], i, 0)
+      })
+      el.addEventListener('lostpointercapture', () => (from = undefined))
+      if (!lane.buffer || !wave) continue
+      const drawn = { ...piece, buffer: lane.buffer }
+      soundDrags.grips(row, drawn, i, undefined, audio.list()[i], el)
+      soundDrags.place(row, drawn, lane.buffer.duration, el)
+    }
+    row.append(says)
+    says.style.left = `${Math.max(0, blocks[0].start * px + 4)}px`
+    says.style.maxWidth = `${((blocks[0].to ?? 0) - (blocks[0].from ?? 0)) * px - 8}px` // another voice may come right after
   }
   /** px into its row a block rests at. Not offsetLeft: that is a whole number, and half a pixel off would look like a drag to spring back from. */
   const restOf = (block: HTMLElement) => parseFloat(block.style.left) || 0
@@ -433,8 +507,8 @@ export function wireTimeline(fps: number, tr: ReturnType<typeof createTransport>
   }
   /** The sounds that move with lane i: all that are picked, when it is one of them. */
   const groupOf = (i: number, file: string) => (picked('sound', i, file) ? select.now().sound : [i])
-  /** Those of them a drag moves: a locked one stays. */
-  const freeOf = (group: readonly number[]) => group.filter((n) => !audio.list()[n]?.locked)
+  /** Those of them a drag moves: a locked one stays, and a clip's voice, which is where its picture is. */
+  const freeOf = (group: readonly number[]) => group.filter((n) => !audio.list()[n]?.locked && !isVoice(audio.list()[n]))
   /** Where the ends of these sounds are, in seconds from `from`. */
   const endsOf = (group: readonly number[], laid: readonly { lane: Lane }[], from = 0) =>
     group.flatMap((n) => {
@@ -675,7 +749,7 @@ export function wireTimeline(fps: number, tr: ReturnType<typeof createTransport>
     select,
     things: () => [
       ...[...strips.children].map((el, at) => ({ kind: 'strip' as const, at, el, file: list[at]?.file })),
-      ...[...lanes.children].map((row, at) => ({ kind: 'sound' as const, at, el: row.querySelector('.lane')!, file: waves[at]?.lane.file })),
+      ...[...lanes.children].flatMap((row, at) => [...row.querySelectorAll('.lane')].map((el) => ({ kind: 'sound' as const, at, el, file: waves[at]?.lane.file }))),
       ...parts.clips().filter(({ part }) => part.id).map(({ part, el }) => ({ kind: 'part' as const, at: hand.at(part), el, file: partName(part) })),
     ].filter((t) => select.is(t.kind, t.at, t.file)),
   })

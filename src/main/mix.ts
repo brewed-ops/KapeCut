@@ -25,6 +25,7 @@ export async function audioInputs(dir: string, list: unknown): Promise<AudioInpu
     if (!isNumber(start) || start < 0 || !isNumber(volume) || volume < 0 || volume > 1) throw new Error(`Audio file ${file} has a bad start or volume`)
     if (length !== undefined && (!isNumber(length) || length < 0)) throw new Error(`Audio file ${file} has a bad length`)
     const cut = readCut(a, `Audio file ${file}: audio`)
+    if (cut.scene !== undefined) throw new Error(`Audio file ${file} has no place in the film yet`) // the page puts a clip's voice where its Scene is (ADR 0017)
     // The same containment rule that serves it to the editor: encode each part so fileUnder's decode gives the name back.
     const path = fileUnder(dir, '/' + file.split('/').map(encodeURIComponent).join('/'))
     if (!path) throw new Error(`Audio file ${file} must be inside the Project folder`)

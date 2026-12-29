@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import { gainAt, gainPoints, playSound, readCut } from './sounds'
+import { sceneLayout } from './scene-layout'
+import { gainAt, gainPoints, placedSounds, playSound, readCut } from './sounds'
+import { stripOf, type SceneEntry } from './strips'
 
 const sound = (more = {}) => ({ file: 'a.wav', volume: 1, ...more })
 const loud = (more: object, duration: number, ...times: number[]) => {
@@ -78,4 +80,56 @@ describe('readCut', () => {
   it('gives only what is there', () => expect(readCut({ file: 'a.wav', to: 2, other: 1 }, 'x')).toEqual({ to: 2 }))
   it.each([[{ from: -1 }, 'x.from'], [{ from: 2, to: 2 }, 'x.to'], [{ to: '3' }, 'x.to'], [{ fadeIn: null }, 'x.fadeIn'], [{ fadeOut: Infinity }, 'x.fadeOut']])('refuses %j by name', (entry, name) =>
     expect(() => readCut(entry, 'x')).toThrow(name))
+})
+
+// A clip's voice (ADR 0017): second 10 of the clip is on screen at Scene time 1, and it goes on for 4 seconds.
+describe('a clip\'s voice goes where its picture is', () => {
+  const FPS = 30
+  const voice = { file: 'me.flac', scene: 'a.html', start: 1, from: 10, to: 14, volume: 1 }
+  const totals: Record<string, number> = { 'a.html': 6, 'b.html': 2 }
+  const film = (...scenes: SceneEntry[]) => sceneLayout(scenes.map((s) => ({ ...stripOf(s), total: totals[stripOf(s).file] })), FPS)
+  const heard = (layout: ReturnType<typeof film>, sounds: object[] = [voice]) => placedSounds(sounds as never, layout.strips()).map(({ start, from = 0, to }) => [start, from, to!].map((n) => +n.toFixed(6)))
+
+  it('in a whole Scene, wherever that is in the film', () => {
+    expect(heard(film('a.html'))).toEqual([[1, 10, 14]])
+    expect(heard(film('b.html', 'a.html'))).toEqual([[3, 10, 14]])
+  })
+  it('trimmed, split, slipped and used twice with it, never a Frame off', () => {
+    expect(heard(film({ file: 'a.html', from: 2, to: 3 }))).toEqual([[0, 11, 12]])
+    expect(heard(film({ file: 'a.html', to: 2 }, 'b.html', { file: 'a.html', from: 2 }))).toEqual([[1, 10, 11], [4, 11, 14]])
+    expect(heard(film('a.html', 'a.html'))).toEqual([[1, 10, 14], [7, 10, 14]])
+  })
+  it('for every Frame of a cut film the voice is at the very second its picture is of', () => {
+    const layout = film({ file: 'a.html', from: 1.234567, to: 3.3 }, 'b.html', { file: 'a.html', hold: 2, length: 0.5 }, { file: 'a.html', from: 2 })
+    const pieces = placedSounds([voice] as never, layout.strips())
+    for (let f = 0; f < layout.frames; f++) {
+      const { file, sceneTime, scene } = layout.locate(f / FPS)
+      const piece = pieces.find((p) => p.start <= f / FPS + 1e-6 && f / FPS < p.start + p.to! - (p.from ?? 0) - 1e-6)
+      const speaks = file === 'a.html' && scene !== 2 && sceneTime >= 1 - 1e-6 && sceneTime < 5 - 1e-6
+      expect(!!piece, `Frame ${f}`).toBe(speaks)
+      if (piece) expect(Math.abs((piece.from ?? 0) + f / FPS - piece.start - (10 + sceneTime - 1)), `Frame ${f}`).toBeLessThan(1e-5)
+    }
+  })
+  it('silent on a hold, at another speed, turned off and out of the film', () => {
+    expect(heard(film({ file: 'a.html', hold: 2, length: 1 }))).toEqual([])
+    expect(heard(film({ file: 'a.html', speed: 2 }))).toEqual([])
+    expect(heard(film({ file: 'a.html', off: true }, 'b.html'))).toEqual([])
+    expect(heard(film('b.html'))).toEqual([])
+  })
+  it('a fade is at the voice\'s own ends, not at each cut, and the length of the file is the end without "to"', () => {
+    const { to: _, ...open } = voice
+    const layout = film({ file: 'a.html', to: 2 }, { file: 'a.html', from: 2 })
+    const [a, b] = placedSounds([{ ...open, fadeIn: 0.2, fadeOut: 0.3 }] as never, layout.strips(), () => 12.5)
+    expect([a.fadeIn, a.fadeOut, b.fadeIn, b.fadeOut]).toEqual([0.2, undefined, undefined, 0.3])
+    expect(b.to).toBeCloseTo(12.5)
+  })
+  it('other sounds stay as they are, and each piece says which entry it is of', () => {
+    const music = { file: 'music.mp3', start: 0.5, volume: 0.3 }
+    expect(placedSounds([music, voice] as never, film('a.html', 'a.html').strips()).map((s) => [s.file, s.start, s.entry])).toEqual([['music.mp3', 0.5, 0], ['me.flac', 1, 1], ['me.flac', 7, 1]])
+  })
+  it('is read with its Scene and Part, and a Part without a Scene is refused', () => {
+    expect(readCut({ scene: 'a.html', part: 'me' }, 'audio[0]')).toEqual({ scene: 'a.html', part: 'me' })
+    expect(() => readCut({ part: 'me' }, 'audio[0]')).toThrow('audio[0].part')
+    expect(() => readCut({ scene: 3 }, 'audio[0]')).toThrow('audio[0].scene')
+  })
 })

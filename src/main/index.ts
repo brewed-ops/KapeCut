@@ -1,7 +1,7 @@
-import { app, BrowserWindow, clipboard, dialog, Menu, nativeTheme, net, protocol, shell } from 'electron'
-import { existsSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
+import { app, BrowserWindow, clipboard, dialog, Menu, nativeTheme, net, protocol, shell, type WebContents } from 'electron'
+import { existsSync, readFileSync, realpathSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { homedir } from 'node:os'
-import { join, resolve } from 'node:path'
+import { join, resolve, sep } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { handleAgent } from './agent-bridge'
 import { handleConnect } from './connect-bridge'
@@ -17,7 +17,11 @@ import { ownNotesWrite, writeNoteImage, writeNotes } from './notes-files'
 import { ownCopy, ownLanded, ownTemp, ownWrite } from './owned-writes'
 import { copyIn, deleteScene, keepOutside, listFiles, lookOutside, lostEdits, moveScene, openUndoList, putBack, readDrop, saveEdit, saveHandEdit, takeStep, trashPage, undoNames } from './project-files'
 import { newFolder, startProject } from './new-project'
+import { isVideo } from './footage'
+import { handleFootage } from './footage-ipc'
+import { ranged } from './ranged'
 import { handleReference } from './reference-ipc'
+import { takenSays } from '../renderer/footage/footage'
 import { writeSession } from './session-file'
 import { handleTemplates, serveTemplates } from './template-bridge'
 import { handleUpdates } from './updates'
@@ -114,9 +118,9 @@ const templates = {
   own: join(app.getPath('userData'), 'templates'),
 }
 
-function serve(req: Request) {
+async function serve(req: Request) {
   const { pathname, search } = new URL(req.url)
-  const template = serveTemplates(templates, pathname)
+  const template = serveTemplates(templates, pathname, req.headers.get('range'))
   if (template) return template
   const devUrl = process.env.ELECTRON_RENDERER_URL
   const inProject = pathname.startsWith('/project/')
@@ -132,6 +136,9 @@ function serve(req: Request) {
   // folder, locked mid-write) is a 500, so a Project with a project.json never looks like Set-up state.
   const failed = () => (existsSync(file!) ? new Response('Cannot read', { status: 500 }) : notFound())
   if (!file) return notFound()
+  // Part of a long Video file (kc-video.ts).
+  const part = inProject && (await ranged(file, req.headers.get('range')))
+  if (part) return part
   const res = net.fetch(pathToFileURL(file).href)
   if (!inProject) return res.catch(failed)
   // Claude edits Project files under the open page: a reloaded Scene must refetch its shared kc.js, never reuse it (#115).
@@ -202,15 +209,23 @@ function handleProjectFiles() {
   })
 }
 
+let takeClips: ReturnType<typeof handleFootage>
 /** Copies files into the open Project; says what was added and what was refused. */
-async function copyAll(paths: string[]) {
+async function copyAll(all: string[], page: WebContents) {
   const dir = projectDir
   if (!dir) return 'Open a Project folder first, then drop files on it'
   const added: string[] = []
   const refused: string[] = []
   const there: string[] = []
+  // A video, or a folder of them, comes in with its voice (#114); one that is in the Project already is only named.
+  const root = realpathSync(dir) + sep
+  const videos: string[] = []
+  const paths: string[] = []
+  for (const path of all) ((await isVideo(path)) && !realpathSync(path).startsWith(root) ? videos : paths).push(path)
+  const clips = videos.length ? await takeClips(page, videos).then(takenSays, (e: Error) => e.message) : ''
   for (const path of paths) await copyIn(dir, path).then(({ name, copied }) => (copied ? added : there).push(name), (e) => refused.push(e.message))
   return [
+    ...(clips ? [clips] : []),
     ...(added.length ? [`Added ${added.join(', ')}`] : []),
     ...(there.length ? [`Already in the Project: ${there.join(', ')}`] : []),
     ...refused,
@@ -222,6 +237,7 @@ app.whenReady().then(() => {
   handleProjectFiles()
   handleTemplates(templates, () => projectDir)
   handleReference({ project: () => projectDir, known: [templates.shipped, templates.own], trash: (p) => shell.trashItem(p), busy: exporting })
+  takeClips = handleFootage({ project: () => projectDir, trash: (p) => shell.trashItem(p), busy: exporting })
   // Text only, size capped: the page copies the prompts it builds. Scenes cannot reach the bridge (ADR 0003).
   handle('clipboard:write', (_e, text: unknown) => {
     if (typeof text !== 'string' || text.length > MAX_CLIPBOARD) throw new Error('Nothing to copy, or too much')
@@ -404,7 +420,7 @@ app.whenReady().then(() => {
     } catch (e) {
       return (e as Error).message
     }
-    if ('copy' in drop) return copyAll(drop.copy)
+    if ('copy' in drop) return copyAll(drop.copy, win.webContents)
     return mayOpen === true ? openProject(win, drop.open) : 'Cancel the Export before opening another Project'
   })
   handle('project:open-recent', (_e, dir: string) =>
@@ -424,8 +440,8 @@ app.whenReady().then(() => {
   handle('project:new', () => openProject(win, newFolder(join(app.getPath('videos'), 'KapeCut'))))
   // The keyboard's way to add Files: the same copy as a drop.
   handle('files:choose', async () => {
-    const pick = await dialog.showOpenDialog(win, { title: 'Add files to the Project', properties: ['openFile', 'multiSelections'] })
-    return pick.canceled || !pick.filePaths.length ? '' : copyAll(pick.filePaths)
+    const pick = await dialog.showOpenDialog(win, { title: 'Add files to the Project', properties: ['openFile', 'multiSelections', ...(process.platform === 'darwin' ? (['openDirectory'] as const) : [])] })
+    return pick.canceled || !pick.filePaths.length ? '' : copyAll(pick.filePaths, win.webContents)
   })
   win.loadURL(APP_URL)
 })

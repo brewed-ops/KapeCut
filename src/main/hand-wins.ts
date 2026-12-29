@@ -164,9 +164,10 @@ export function createHandWins(o: { there(file: string): boolean; fits(key: List
     const now = lost()
     if (told !== (told = JSON.stringify(now))) o.changed(now)
   }
+  const kept = (o: Obj) => Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined)) // a clip's voice is cut by the Agent, as its picture is
   const first = (film: Partial<Film>): Partial<Film> => ({
     ...(film.scenes && { scenes: film.scenes.map((e) => fileOf(e as string)) }),
-    ...(film.audio && { audio: film.audio.map((e) => (({ file, start, volume = 1 }) => ({ file, start, volume }))(e as Obj)) }),
+    ...(film.audio && { audio: film.audio.map((e) => (({ file, start, volume = 1, scene, part, from, to }) => ({ file, start, volume, ...(scene !== undefined && kept({ scene, part, from, to })) }))(e as Obj)) }),
     ...(film.markers && { markers: [] }),
     ...(film.parts && { parts: {} }),
   })

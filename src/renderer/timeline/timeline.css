@@ -68,12 +68,13 @@
 .strips > .off::before, .strips > .off > * { display: none; }
 .lanes span { min-width: 0; overflow: hidden; text-overflow: ellipsis; padding: 1px 6px 1px 0; font: 500 10px/var(--lead-label) var(--mono); letter-spacing: var(--track-mono); color: var(--text); white-space: nowrap; }
 .strips .badge, .lanes .badge { flex: none; margin-left: auto; padding: 0 5px; border: 1px solid var(--frame); border-radius: 4px; background: var(--bg); color: var(--text); font: 500 10px/var(--lead-label) var(--mono); }
-/* Audio lanes: one row per Audio file under the Scene strips. The row clips a file that runs past the video's end. */
+/* Audio lanes: one row per Audio file under the Scene strips, one for voices that do not meet (sound-rows.ts). The row clips a file that runs past the video's end. */
 /* The name sits on a row of its own above the waveform, so it never hides the sound's start (#45). */
 /* Clipped on the right only: a block rubber-banding past the start (#78) shows in the view's 14 px padding. The clip
    margin keeps what the row adds to the view's scroll inside that padding too. */
-.lanes { flex: 1 0 auto; display: flex; flex-direction: column; gap: 3px; }
-.lanes > div { flex: 1 0 34px; max-height: 110px; position: relative; overflow: clip; overflow-clip-margin: 14px; clip-path: polygon(-14px 0, 100% 0, 100% 100%, -14px 100%); }
+.lanes { flex: 1 0 auto; display: grid; grid-template-columns: minmax(0, 1fr); grid-auto-rows: minmax(34px, 1fr); gap: 3px; max-height: calc(var(--rows, 1) * 113px - 3px); } /* a row is 110 px at most */
+.lanes > div { position: relative; overflow: clip; overflow-clip-margin: 14px; clip-path: polygon(-14px 0, 100% 0, 100% 100%, -14px 100%); }
+.lanes > .shares { background: none; } /* laid over the first voice of its row, whose ground they share */
 .lanes .lane {
   position: absolute;
   top: 0;

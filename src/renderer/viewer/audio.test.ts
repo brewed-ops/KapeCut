@@ -55,6 +55,23 @@ describe('createAudio', () => {
     expect(sources[1].stopped).toBe(true)
   })
 
+  it('says which Project time is heard now, by the clock of the sound card; nothing without a sound', () => {
+    const { ctx } = fakeContext()
+    // What leaves the speaker is 0.05 s behind, and was read 0.01 s ago.
+    const audio = createAudio(Object.assign(ctx, { outputLatency: 0.05, getOutputTimestamp: () => ({ contextTime: ctx.currentTime - 0.06, performanceTime: performance.now() - 10 }) }) as unknown as AudioContext)
+    expect(audio.heard()).toBeUndefined()
+    audio.setLanes([lane(0, 60)])
+    audio.play(3)
+    expect(audio.heard()).toBeCloseTo(3, 2)
+    ctx.currentTime += 20
+    expect(audio.heard()).toBeCloseTo(23, 2)
+    audio.stop()
+    expect(audio.heard()).toBeUndefined()
+    audio.setLanes([lane(0, 2)])
+    audio.play(30) // nothing plays from there on
+    expect(audio.heard()).toBeUndefined()
+  })
+
   it('skips a lane with no buffer (a bad file) and plays the others', () => {
     const { ctx, sources } = fakeContext()
     const audio = createAudio(ctx as unknown as AudioContext)

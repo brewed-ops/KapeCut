@@ -3,16 +3,21 @@ import { gainAt, gainPoints, playSound } from './sounds'
 
 /** An Audio file of the open Project: decoded (buffer) or failed (error), never both. */
 export type Lane = Audio & { buffer?: AudioBuffer; error?: string }
+/** One as it is heard, `start` in Project time. entry: its place in project.json's `audio`, which several pieces of a clip's voice share. */
+export type PlacedLane = Lane & { entry?: number }
 
 /** Plays the Audio files in step with the transport: play(t) schedules every file against Project time t, stop() silences. */
 export function createAudio(ctx: AudioContext) {
   const master = ctx.createGain()
   master.connect(ctx.destination)
-  let lanes: Lane[] = []
+  let lanes: PlacedLane[] = []
   let sources: AudioBufferSourceNode[] = []
-  let solo: readonly number[] = [] // places in lanes
+  let solo: readonly number[] = [] // places in project.json's `audio`
+
+  let begun: { t: number; at: number } | undefined // Project time t was due at the context's time `at`
 
   const stop = () => {
+    begun = undefined
     for (const s of sources) (s.stop(), s.disconnect())
     sources = []
   }
@@ -20,22 +25,20 @@ export function createAudio(ctx: AudioContext) {
     master,
     context: ctx,
     /** New lanes take effect on the next play(). only: as setSolo. */
-    setLanes(next: Lane[], only: readonly number[] = []) {
+    setLanes(next: PlacedLane[], only: readonly number[] = []) {
       ;[lanes, solo] = [next, only]
     },
     /** From the next play() on only these lanes are heard, none: all. For listening: the Export never asks this player. */
     setSolo(only: readonly number[]) {
       solo = only
     },
-    // shortcut: video runs on performance.now and audio on the sound card's clock, aligned only at play(); they part by
-    // a few ms a minute at most. Re-align during play if long Projects drift by ear.
     play(t: number) {
       stop()
       const now = ctx.currentTime
       const lag = ctx.outputLatency || 0 // a sample started now is heard this much later, when the video is further on
       for (const [i, sound] of lanes.entries()) {
         const { buffer, start } = sound
-        if (!buffer || (solo.length && !solo.includes(i))) continue
+        if (!buffer || (solo.length && !solo.includes(sound.entry ?? i))) continue
         const play = playSound(sound, buffer.duration)
         const into = t + lag - start // seconds into the piece that plays; negative: it starts later
         if (into >= play.len) continue
@@ -52,6 +55,12 @@ export function createAudio(ctx: AudioContext) {
         src.start(now + Math.max(0, -into), play.from + Math.max(0, into), play.len - Math.max(0, into))
         sources.push(src)
       }
+      if (sources.length) begun = { t: t + lag, at: now }
+    },
+    /** The Project time that leaves the speaker now, which the picture keeps to; undefined while no sound is due. */
+    heard(): number | undefined {
+      const { contextTime = 0, performanceTime = 0 } = begun ? (ctx.getOutputTimestamp?.() ?? {}) : {}
+      return begun && contextTime ? begun.t + contextTime + (performance.now() - performanceTime) / 1000 - begun.at : undefined
     },
     stop,
     /** Silences the editor only: Export mixes project.json's list with ffmpeg, never through this player. */

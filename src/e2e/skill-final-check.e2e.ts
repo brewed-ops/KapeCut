@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test'
 import { execFileSync, spawnSync } from 'node:child_process'
-import { cpSync, existsSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir, userInfo } from 'node:os'
 import { join, resolve } from 'node:path'
 import { wav } from './wav'
@@ -166,6 +166,22 @@ test('a sound cut past the end of its file is a warning, one KapeCut refuses sto
   const bad = check([{ file: 'tone.wav', start: 0, from: 2, to: 1 }])
   expect(bad.out).toContain('project.json: audio[0].to must be seconds into the sound file, after "from"')
   expect(bad.code).toBe(2)
+})
+
+test("a clip's voice that is not in step with its picture fails its Scene; one that is not heard is a warning (ADR 0017)", () => {
+  const clip = (second: string) => scene(`const g = document.getElementById('c').getContext('2d'); const s = kcVideo('footage/me.mp4'); window.TOTAL = 3; window.ready = s.ready; window.renderAt = async (t) => g.drawImage(await s.frameAt(${second}), 0, 0, 1080, 1920)`, '<script src="/kc-video.js"></script>')
+  const dir = project({ 'good.html': clip('t + 1'), 'late.html': clip('t + 1.2'), 'fast.html': clip('1 + t * 1.1') })
+  mkdirSync(join(dir, 'footage'))
+  execFileSync('ffmpeg', ['-v', 'error', '-y', '-f', 'lavfi', '-i', 'color=c=red:s=64x64:r=30:d=5', '-f', 'lavfi', '-i', 'sine=d=5', '-map', '0', '-c:v', 'libx264', '-pix_fmt', 'yuv420p', join(dir, 'footage/me.mp4'), '-map', '1', join(dir, 'footage/me.voice.flac')], { timeout: 30_000 })
+  const voice = (name: string) => ({ file: 'footage/me.voice.flac', scene: name, start: 0, from: 1, to: 4, volume: 1 })
+  const json = JSON.parse(readFileSync(join(dir, 'project.json'), 'utf8'))
+  writeFileSync(join(dir, 'project.json'), JSON.stringify({ ...json, audio: ['good.html', 'late.html', 'fast.html', 'gone.html'].map(voice) }))
+  const { code, out } = run(resolve('skills/kapecut/check-scenes.mjs'), dir)
+  expect(out).toContain('PASS good.html')
+  expect(out).toMatch(/FAIL late\.html\r?\n {2}the voice footage\/me\.voice\.flac is not in step: at 0\.00s the Scene draws second 1\.20 of the clip, and the voice is at second 1\.00/)
+  expect(out).toMatch(/FAIL fast\.html\r?\n {2}the voice footage\/me\.voice\.flac is not in step/)
+  expect(out).toContain('warning: audio footage/me.voice.flac: the film does not show its Scene gone.html, so it is not heard')
+  expect(code).toBe(1)
 })
 
 test('without Playwright the checker says how to install it and runs the still check', () => {

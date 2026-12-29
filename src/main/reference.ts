@@ -31,7 +31,7 @@ const errorText = (e: unknown) => (e instanceof Error ? e.message : String(e))
  * What a file is by its first bytes, whatever it is called: the one ffmpeg reader it is given to. Never left to ffmpeg to
  * guess: a text file that is really a playlist would have it open other files. null: nothing KapeCut takes.
  */
-function readerOf(head: Buffer): { reader: string; picture: boolean } | 'heic' | null {
+export function readerOf(head: Buffer): { reader: string; picture: boolean } | 'heic' | null {
   const text = head.toString('latin1')
   const is = (reader: string, picture = false) => ({ reader, picture })
   if (text.startsWith('\xff\xd8\xff')) return is('jpeg_pipe', true)
@@ -61,7 +61,7 @@ function end(p: ChildProcess) {
 }
 
 /** Runs ffmpeg or ffprobe to its end. each: its output as it comes. Rejects with its last words, or once stop says so, after it is gone. */
-function run(tool: string, args: string[], o: { stop: AbortSignal; cwd?: string; each?: (data: Buffer) => void }) {
+export function run(tool: string, args: string[], o: { stop: AbortSignal; cwd?: string; each?: (data: Buffer) => void }) {
   return new Promise<void>((done, fail) => {
     if (o.stop.aborted) return fail(new Error('stopped'))
     const p = spawn(tool, args, { cwd: o.cwd, windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] })

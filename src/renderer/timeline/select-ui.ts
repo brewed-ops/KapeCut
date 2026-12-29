@@ -5,12 +5,12 @@ import { inTurn } from '../menus/turn'
 import type { EditChanges } from '../viewer/edits'
 import { projectUrl, type Audio, type SceneEntry } from '../viewer/project'
 import { frameAt, frameCount } from '../viewer/project-time'
-import { playSound } from '../viewer/sounds'
+import { playSound, type Placed } from '../viewer/sounds'
 import { fileOf, plainEntry, stripOf, type Join } from '../viewer/strips'
-import { copied, edited, keepsLocked, moved, nearestCut, placed, removed, type Clip, type Film, type Row } from './film-edits'
+import { copied, edited, isVoice, keepsLocked, moved, nearestCut, placed, removed, type Clip, type Film, type Row } from './film-edits'
 import type { PartEdits } from './part-edits'
 import { all, count, follow, has, joined, KINDS, NONE, only, toggled, upTo, type Kind, type Lists, type Selection, type Thing } from './selection'
-import { faded, louder, pointAdded, pointAt, pointMoved, pointRemoved, slipped, split as splitSound, trimmed as trimmedSound, trimRange, type End } from './sound-edits'
+import { faded, louder, pointAdded, pointAt, pointMoved, pointRemoved, slipped, split as splitSound, trimmed as trimmedSound, trimRange, voiceLike, type End } from './sound-edits'
 import { split, trimmed, unjoined, type Edge, type TimeShift } from './strip-edits'
 
 const MAC = document.documentElement.dataset.platform === 'darwin'
@@ -49,6 +49,8 @@ export function wireSelect(o: {
   time(): number
   /** Seconds a sound file is long, once it is decoded. */
   duration(file: string): number | undefined
+  /** Where this sound is heard, in Project time: a clip's voice in every Strip that shows it (sounds.ts). */
+  placed(sound: Audio): Placed[]
   /** The way in for an edit; film() has it at once, unless it was refused. seek: go there once the page shows it. */
   edit(name: string, change: Editable, hold?: string, seek?: number): void
   /** Shows Project time t, not playing. */
@@ -118,6 +120,12 @@ export function wireSelect(o: {
   const say = (text: string) => ((said = !!text), o.say(text))
   const LOCKED = 'This sound is locked. Click L beside its Lane to unlock it, then try again'
   const locked = (i: number) => !!o.film().audio[i]?.locked
+  const voice = (i: number) => isVoice(o.film().audio[i])
+  /** Why these sounds stay where they are: they are the voices of clips. */
+  const withPicture = (places: readonly number[]) => {
+    const { scene } = o.film().audio[places.find(voice)!]
+    return `This voice goes with its picture in ${scene}. Change that Scene, and the voice comes along`
+  }
   /** What of `s` an edit may change: a locked sound stays as it is, whatever else is picked with it. */
   const unlocked = (s: Selection): Selection => ({ ...s, sound: s.sound.filter((i) => !locked(i)) })
   /** After an edit of `s`: says that the locked ones in it stayed. */
@@ -157,6 +165,11 @@ export function wireSelect(o: {
     if (done) sayStayed(stay)
     return done
   }
+  /** Only the voices of clips are picked, which are copied with their Scenes: says so. */
+  const onlyVoices = () => {
+    const { strip, sound } = now()
+    return !strip.length && sound.length > 0 && sound.every(voice) && (say('A voice is copied together with its picture. Select the Scene, then try again'), true)
+  }
   const copy = (s = now()) => {
     if (!s.strip.length && !s.sound.length) return
     clip = copied(o.film(), s, o.rows())
@@ -187,20 +200,21 @@ export function wireSelect(o: {
   }
   /** The copies come right after what is picked: Strips after the last of them, sounds where the last one ends. */
   const duplicate = () => {
-    if (onlyParts()) return
+    if (onlyParts() || onlyVoices()) return
     const [s, film, rows] = [now(), o.film(), o.rows()]
     const last = s.strip.at(-1)
-    const ends = s.sound.map((i) => film.audio[i].start + playSound(film.audio[i], o.duration(film.audio[i].file) ?? 1).len)
+    const ends = s.sound.filter((i) => !voice(i)).map((i) => film.audio[i].start + playSound(film.audio[i], o.duration(film.audio[i].file) ?? 1).len)
     add('Duplicate', copied(film, s, rows), last !== undefined ? { index: last + 1, time: rows[last]?.end ?? 0 } : { index: 0, time: frameCount(Math.max(...ends), o.fps) / o.fps })
   }
 
   /** Moves the sounds of `s` together, so that the one at `lead` starts at `to`. False when nothing moved. */
   const moveSounds = (places: readonly number[], lead: number, to: number, hold?: string, name?: string) => {
     if (locked(lead)) return say(LOCKED), false
-    const free = places.filter((i) => !locked(i))
+    if (voice(lead)) return say(withPicture([lead])), false
+    const free = places.filter((i) => !locked(i) && !voice(i))
     const audio = moved(o.film(), free, lead, to)
     const done = !!audio && make(name ?? named('Move', 0, free.length), { audio }, now(), { hold })
-    if (done) sayStayed(places.length - free.length)
+    if (done) sayStayed(places.filter(locked).length)
     return done
   }
   let hold = '' // the key press going on
@@ -214,12 +228,12 @@ export function wireSelect(o: {
       if (on) return void trim(on.at, on.edge, frames, { hold: e && hold, keepEnd: true })
       const { audio } = o.film()
       const { sound, part } = now()
-      const free = unlocked(now()).sound
-      if (!free.length && !part.length) return say(LOCKED)
+      const free = unlocked(now()).sound.filter((i) => !voice(i))
+      if (!free.length && !part.length) return say(sound.some(voice) ? withPicture(sound) : LOCKED)
       // Both kinds go as one step: the same name and the same press. A menu's pick is a press of its own.
       const [name, press] = [named('Move', 0, free.length, part.length), e ? hold : crypto.randomUUID()]
       if (part.length) o.parts.nudge(part, frames, name, press)
-      if (!free.length) return sayStayed(sound.length)
+      if (!free.length) return sayStayed(sound.filter(locked).length)
       const lead = free.reduce((a, b) => (audio[b].start < audio[a].start ? b : a))
       // The Frame before or after it: a start between two Frames goes to the nearest one that way.
       const { start } = audio[lead]
@@ -229,6 +243,15 @@ export function wireSelect(o: {
 
   // Slip and fade (#99) of the sounds picked, and what Split and the trims do to them. What each does to one sound is sound-edits.ts.
   const frameTime = () => frameAt(o.time(), o.fps) / o.fps
+  /** A clip's voice as `change` makes it, where it is heard at the playhead or else first. Only how loud it is can change: when and which seconds is its picture's. */
+  const voiceAs = (a: Audio, duration: number, change: (a: Audio, duration: number) => Audio[] | undefined) => {
+    const pieces = o.placed(a)
+    const time = frameTime()
+    const { entry: _, ...piece }: Placed = pieces.find((p) => p.start - 1e-6 <= time && time <= p.start + playSound(p, duration).len + 1e-6) ?? pieces[0] ?? { ...a, entry: 0 }
+    const next = change(piece, duration)
+    const louder = next?.length === 1 && voiceLike(a, piece, next[0])
+    return louder ? [louder] : undefined
+  }
   /** The sounds picked, each as what `change` gives: undefined when it cannot. undefined: none of them could, which is left to the caller to say. */
   const soundsAs = (film: Film, change: (a: Audio, duration: number) => Audio[] | undefined) => {
     const s = now()
@@ -237,7 +260,7 @@ export function wireSelect(o: {
     let n = 0
     for (const [i, a] of film.audio.entries()) {
       const duration = s.sound.includes(i) && !a.locked ? o.duration(a.file) : undefined
-      const next = duration === undefined ? undefined : change(a, duration)
+      const next = duration === undefined ? undefined : isVoice(a) ? voiceAs(a, duration, change) : change(a, duration)
       if (next) n++
       for (const b of next ?? [a]) {
         if (s.sound.includes(i)) sound.push(audio.length)
@@ -253,11 +276,12 @@ export function wireSelect(o: {
     if (cut && make(named(verb, 0, cut.n), cut.change, { ...now(), sound: cut.places, anchor: undefined }, { hold, solo: cut.solo })) sayStayed(stay)
     return !!cut
   }
-  /** A command on the sounds picked. why: said when none of them can do it, unless that is because they are locked. */
-  const onSounds = (run: (e?: KeyboardEvent) => boolean, why: string): Command => ({
+  /** A command on the sounds picked. why: said when none of them can do it, unless that is because they are locked. times: it
+   *  changes when or which part of them is heard, so the voices of clips stay out of it. */
+  const onSounds = (run: (e?: KeyboardEvent) => boolean, why: string, times = false): Command => ({
     enabled: () => now().sound.length > 0,
     refused: () => say('Click a sound on the Timeline first, then try again'),
-    run: (_row, e) => void (now().sound.every(locked) ? say(LOCKED) : run(e) || say(why)),
+    run: (_row, e) => void (now().sound.every(locked) ? say(LOCKED) : times && now().sound.every(voice) ? say(withPicture(now().sound)) : run(e) || say(why)),
   })
   const fadeSounds = (end: End) => () =>
     editSounds('Fade', (a, d) => {
@@ -393,15 +417,17 @@ export function wireSelect(o: {
   }
   const atPlayhead = (what: 'split' | Edge): Command => ({
     run: () => {
-      const s = now()
-      if (s.part.length && !s.strip.length && !s.sound.length) {
+      const all = now()
+      // A clip's voice is cut with its picture, so for this it is as if the Scene under the playhead was meant.
+      const s = { ...all, sound: all.sound.filter((i) => !voice(i)) }
+      if (s.part.length && !s.strip.length && !all.sound.length) {
         if (what === 'split') return say('A Part is cut together with its Scene. Select the Scene, or nothing, then try again')
         if (!o.parts.trim(s.part, what, frameTime())) say(`That Part cannot ${what} at the playhead. Move the playhead, then try again`)
         else if (said) say('')
         return
       }
       const kinds: (keyof typeof cuts)[] = s.sound.length ? (s.strip.length ? ['sound', 'strip'] : ['sound']) : ['strip']
-      const [then, n] = [{ strip: s.strip, sound: s.sound, part: s.part }, { strip: 0, sound: 0 }]
+      const [then, n] = [{ strip: s.strip, sound: all.sound, part: s.part }, { strip: 0, sound: 0 }]
       let [change, seek, why]: [Partial<Film>, number | undefined, string] = [{}, undefined, '']
       let alone: number[] | undefined
       for (const kind of kinds) {
@@ -440,17 +466,17 @@ export function wireSelect(o: {
 
   const any = () => count(now()) > 0
   provide({
-    copy: { run: () => (marked() ? kapecut.menu.edit('copy') : onlyParts() || (copy(), toast('Copied'))), enabled: () => marked() || any() },
-    cut: { run: () => onlyParts() || (copy(unlocked(now())), remove('Cut')), enabled: () => !marked() && any() },
+    copy: { run: () => (marked() ? kapecut.menu.edit('copy') : onlyParts() || onlyVoices() || (copy(), toast('Copied'))), enabled: () => marked() || any() },
+    cut: { run: () => onlyParts() || onlyVoices() || (copy(unlocked(now())), remove('Cut')), enabled: () => !marked() && any() },
     paste: { run: () => paste().catch((e) => say(String(e))), enabled: () => !!clip },
     duplicate: { run: duplicate, enabled: any },
     remove: { run: () => (isAlone() ? byItself!.remove() : remove('Remove')), enabled: () => any() || isAlone(), takesKey: (e) => !e.shiftKey && (e.target === document.body || $('timeline').contains(e.target as Node) || e.target === $('part-stage')) },
     'select-all': { run: () => set(all(lists())) },
     'select-none': { run: () => set(NONE), enabled: () => any() || isAlone(), takesKey: () => (any() || isAlone()) && !o.busy() && !$('main').dataset.replay && !document.querySelector(':popover-open') },
-    'slip-back': { ...onSounds(slipSounds(-1), noMore), takesKey: () => !o.busy() }, // [ and ] are a Note's while one is put in
-    'slip-on': { ...onSounds(slipSounds(1), noMore), takesKey: () => !o.busy() },
-    'fade-in': onSounds(fadeSounds('start'), offSound),
-    'fade-out': onSounds(fadeSounds('end'), offSound),
+    'slip-back': { ...onSounds(slipSounds(-1), noMore, true), takesKey: () => !o.busy() }, // [ and ] are a Note's while one is put in
+    'slip-on': { ...onSounds(slipSounds(1), noMore, true), takesKey: () => !o.busy() },
+    'fade-in': onSounds(fadeSounds('start'), offSound, true),
+    'fade-out': onSounds(fadeSounds('end'), offSound, true),
     louder: onSounds(turn(LEVEL), 'This sound is at its loudest'),
     quieter: onSounds(turn(-LEVEL), 'This sound is at its quietest'),
     'add-point': onSounds(addPoint, 'Put the playhead on the sound you picked, where it has no volume point yet, then try again'),
@@ -517,10 +543,11 @@ export function wireSelect(o: {
     },
     /** The sounds listened to alone, by their place. */
     solo: () => (now(), solo.sound),
-    /** One Lane's own switch, whatever is picked. */
-    lane(i: number, key: 'muted' | 'locked' | 'solo') {
-      if (key === 'solo') listen([i], !has((now(), solo), 'sound', i))
-      else flag([i], key, !o.film().audio[i][key])
+    /** A row's own switch, whatever is picked: of its one sound, or of all the voices that share it. On, unless all of them have it. */
+    lane(places: readonly number[], key: 'muted' | 'locked' | 'solo') {
+      now()
+      if (key === 'solo') listen(places, !places.every((i) => has(solo, 'sound', i)))
+      else flag(places, key, !places.every((i) => o.film().audio[i][key]))
     },
     /** The end of a Strip the nudge keys trim, once one is picked, and how long the Strip was then. */
     edge,

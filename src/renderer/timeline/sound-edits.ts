@@ -125,3 +125,15 @@ export function louder(a: Audio, by: number): Audio {
   const next = level(top + by)
   return withPoints(a, a.points.map((p) => ({ ...p, volume: top ? level((p.volume * next) / top) : next })))
 }
+
+/**
+ * A clip's voice `a` (ADR 0017), heard as `piece`, after an edit made that `next`: as loud as that. When and which seconds are heard is its
+ * picture's to say, so undefined when the edit changed more than its volume.
+ */
+export function voiceLike(a: Audio, piece: Audio, next: Audio): Audio | undefined {
+  const { volume, points } = next
+  const times = (s: Audio) => JSON.stringify([s.start, s.from ?? 0, s.to, s.fadeIn, s.fadeOut])
+  if (times(piece) !== times(next)) return
+  const { volume: _, points: __, ...rest } = a
+  return { ...rest, volume, ...(points && { points }) }
+}

@@ -5,7 +5,7 @@ import { fileOf, readStrip, type SceneEntry } from './strips'
 export type { SceneEntry } from './strips'
 
 export type Size = { w: number; h: number }
-/** An Audio file: `file` inside the Project folder, played from `start` (Project time) at `volume` 0..1, whole or cut (sounds.ts). */
+/** An Audio file: `file` inside the Project folder, played from `start` (Project time; Scene time for a clip's voice, which has a `scene`) at `volume` 0..1, whole or cut (sounds.ts). */
 export type Audio = { file: string; start: number; volume: number } & Cut
 /** A moment the user marked: `time` is Project time. id: what an edit finds it by; one the Agent wrote may have none. */
 export type Marker = { id?: string; time: number; name?: string }

@@ -5,6 +5,7 @@ import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { handle } from './app-sender'
 import { exporting } from './export'
+import { ranged } from './ranged'
 import { fileUnder } from './file-under'
 import { addFixed } from './project-files'
 import { dropOldStages, dropStage, encodedIn, finishTemplate, lookAtFilm, renameTemplate, stageTemplate, type Loaded, type Pick, type Stage } from './save-template'
@@ -21,7 +22,7 @@ const missing = () => new Response('Not found', { status: 404 })
 const send = (file: string) => net.fetch(pathToFileURL(file).href)
 
 /** Answers /templates/<id>/ and /saving/, null for any other path. */
-export function serveTemplates(roots: Roots, pathname: string): Response | Promise<Response> | null {
+export function serveTemplates(roots: Roots, pathname: string, range: string | null = null): Response | Promise<Response> | null {
   // Of a Template the page reads only what a tile shows; the rest reaches a Project by the copy.
   const tile = /^\/templates\/([^/]+)\/(clip\.mp4|still\.jpg)$/.exec(pathname)
   if (tile) {
@@ -34,7 +35,7 @@ export function serveTemplates(roots: Roots, pathname: string): Response | Promi
   const stage = job?.stage
   const file = stage && fileUnder(stage.dir, pathname.slice('/saving'.length))
   if (!file) return missing()
-  return send(file).catch(() => (stage.asked(decode(pathname.slice('/saving/'.length))), missing()))
+  return ranged(file, range).then((part) => part ?? send(file)).catch(() => (stage.asked(decode(pathname.slice('/saving/'.length))), missing()))
 }
 const decode = (text: string) => {
   try {

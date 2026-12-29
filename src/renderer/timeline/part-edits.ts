@@ -35,6 +35,8 @@ export function wirePartEdits(o: {
   /** Shows values that are not saved; null takes them off. */
   show(edits: Edits | null): void
   save(name: string, changes: EditChanges, hold?: string): void
+  /** Whether this Part shows a clip whose voice is in the film (ADR 0017). */
+  voiced(file: string, id: string): boolean
   /** True while an Export runs. */
   paused(): boolean
   /** Says why something did not happen, until the next message. */
@@ -83,6 +85,12 @@ export function wirePartEdits(o: {
     return times && clock && { file: editKey(part.file), id: part.id!, ...times, moving: o.values(editKey(part.file), part.id!), clock }
   }
   const mayEdit = () => !o.paused() || (o.say('Change the Parts once the Export is done'), false)
+  /** Its times are its voice's too, which only goes with the Scene: says so. */
+  const stays = (id: string) => (o.say(`"${id}" shows a clip with its voice, so it stays at its time. Trim or move its Scene, and both come along`), true)
+  const voiced = (places: readonly number[]) => {
+    const part = places.map((at) => clips(at)[0]).find((p) => p && o.voiced(editKey(p.file), p.id!))
+    return !!part && stays(part.id!)
+  }
   const inAll = (changes: EditChanges) => {
     const file = Object.keys(changes).find((f) => o.strips(f) > 1)
     if (file) tell(`${file} is in the film ${o.strips(file)} times. This changes all of them.`)
@@ -116,6 +124,8 @@ export function wirePartEdits(o: {
   }
   const keep = (name: string, changes: EditChanges, key?: string) => {
     if (!mayEdit()) return o.show(null) // an Export began in the middle of a drag
+    // A time typed in the Motion panel comes here only. One put back is as the Scene has it, where the voice is too.
+    for (const [file, parts] of Object.entries(changes)) for (const [id, v] of Object.entries(parts)) if ((typeof v.from === 'number' || typeof v.to === 'number') && o.voiced(file, id)) return stays(id), o.show(null)
     o.save(name, changes, key)
     inAll(changes)
   }
@@ -152,7 +162,7 @@ export function wirePartEdits(o: {
     at: placeOf,
     /** The Parts at `places` as a sound's drag takes them along. undefined: not now, and why is said. */
     grabAll(places: readonly number[]) {
-      if (!mayEdit()) return
+      if (!mayEdit() || voiced(places)) return
       const held = places.map((at) => hold(at))
       return held.some((p) => !p) ? void still() : partMove(held as HeldPart[], undefined, o.fps)
     },
@@ -160,6 +170,7 @@ export function wirePartEdits(o: {
     grab(part: FilmPart, places: readonly number[], end?: PartEnd) {
       if (!mayEdit()) return
       const own = placeOf(part)
+      if (voiced([own, ...(end ? [] : places)])) return
       const held = [own, ...(end ? [] : places.filter((at) => at !== own))].map((at) => hold(at, part.scene))
       if (held.some((p) => !p)) return void still()
       return partMove(held as HeldPart[], end, o.fps)
@@ -190,7 +201,7 @@ export function wirePartEdits(o: {
     mayEdit,
     /** Moves the Parts at `places` by whole Frames. */
     nudge(places: readonly number[], frames: number, name: string, key?: string) {
-      if (!mayEdit()) return
+      if (!mayEdit() || voiced(places)) return
       const held = places.map((at) => hold(at))
       if (held.some((p) => !p)) return still()
       const changes = nudged(held as HeldPart[], frames, o.fps)
@@ -198,7 +209,7 @@ export function wirePartEdits(o: {
     },
     /** Has the Parts at `places` start or end at Project time t, those that can. False: none of them. */
     trim(places: readonly number[], edge: 'start' | 'end', t: number) {
-      if (!mayEdit()) return true // why is said
+      if (!mayEdit() || voiced(places)) return true // why is said
       const changes: EditChanges = {}
       let n = 0
       for (const at of places) {
