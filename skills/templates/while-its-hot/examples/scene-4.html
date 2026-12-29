@@ -1,0 +1,64 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="UTF-8" />
+    <title>No picture</title>
+    <style>html, body { margin: 0; } canvas { display: block; }</style>
+  </head>
+  <body>
+    <canvas id="c" width="1080" height="1920"></canvas>
+    <script src="../kc-parts.js"></script>
+    <script src="../kape.js"></script>
+    <script src="../motion.js"></script>
+    <script>
+      const { W, H, S } = motion.page()
+      const { mix, spring, ring, smooth, out, into, clamp, C } = motion
+      motion.speaker(null) // your own video instead of KAPE: motion.speaker(kcVideo('../speaker.mp4')), see style.md
+      const SAY = [[2.0, 2.25, 'The best'], [2.27, 2.6, 'cup', 1], [2.62, 2.85, 'has'], [2.87, 3.3, 'no', 1], [3.35, 3.9, 'picture.', 1]]
+      const LIT = 0.55 // the new cup: the number burns again
+
+      window.TOTAL = 5.9
+      window.EVENTS = [{ name: 'a new cup', t: LIT }, { name: 'the wall falls', t: LIT + 0.18 }, { name: 'no', t: 2.87 }, { name: 'a sip', t: 4.5 }]
+      window.renderAt = kcParts(
+        [
+          { id: 'heat', lane: 'type', text: '62°', from: -1, x: S * 0.06, y: S * 0.02, w: S * 0.86, h: S * 0.443, size: S * 0.42, color: C.hot },
+          { id: 'best', lane: 'type', text: 'The best cup has', from: 2.0, x: S * 0.05, y: S * 0.415, w: S * 0.9, h: S * 0.12, size: S * 0.1, color: C.ink },
+          { id: 'no', lane: 'type', text: '*no*', from: 2.87, x: S * 0.03, y: S * 0.475, w: S * 0.94, h: S * 0.56, size: S * 0.64, color: C.ink },
+          { id: 'picture', lane: 'type', text: '*picture.*', from: 3.35, x: S * 0.08, y: S * 1.24, w: S * 0.84, h: S * 0.3, size: S * 0.28, color: C.ink },
+          { id: 'caption', lane: 'type', text: 'the word that is said', from: 0, x: W / 2 - S * 0.4, y: S * 1.66, w: S * 0.8, h: S * 0.08, size: S * 0.052, color: C.ink },
+          { id: 'speaker', lane: 'layout', label: 'the speaker', from: 0, x: 0, y: 0, w: W, h: H, color: C.paper, startAt: 15 },
+        ],
+        motion.film((g, u, p) => {
+          const now = motion.now
+          const s = now - LIT
+          const heat = s < 0 ? 22 : mix(22, 62, out(s / 0.55, 3))
+          // the lamp stutters twice, then it burns
+          const on = s < 0 ? 0 : s < 0.05 ? 1 : s < 0.1 ? 0.15 : s < 0.17 ? 0.9 : s < 0.21 ? 0.3 : 1 + 0.35 * Math.exp(-(s - 0.21) * 4)
+          const drop = (i) => LIT + 0.14 + 0.5 * motion.hash(i + 70)
+          const past = (i) => i % 4 === 1 && u > drop(i) + 0.12 // these come past the camera, before the speaker
+          const pan = S * mix(0.07, -0.05, smooth(u / 5.9))
+          const cam = motion.shake(u, [[LIT, 0.009], [2.87, 0.006], [3.35, 0.008]])
+          cam.zoom *= 1.12 - 0.09 * out((u - LIT) / 1.6, 3) + 0.03 * smooth((u - 3) / 3)
+          motion.camera(g, cam, () => {
+            motion.scene(g, u, p.speaker, {
+              eye: [W * 0.5, S * 1.05], pix: 3, pan, deg: heat, on, table: 'bare', cosy: 0.25 * smooth(s),
+              act: { say: SAY, blink: [1.5, 4.2], pose: [[-9, 'hips'], [LIT, 'celebrate'], [1.25, 'idle'], [2.0, 'point-up'], [2.87, 'arms-wide'], [4.0, 'idle'], [4.5, 'mug-peek']] },
+              between: (g) => {
+                for (let i = 0; i < 20; i++) if (i !== 1 && !past(i)) motion.hang(g, u, i, { pan, deg: heat, on: Math.min(1, on), drop: drop(i) })
+                motion.number(g, u, p.heat, heat, { on, swing: 5 * ring(u - LIT, 5, 1.1), dx: pan * -0.25 })
+                motion.weave(g, u, p.no)
+                motion.weave(g, u, p.best)
+              },
+              front: (g) => {
+                for (let i = 5; i < 20; i += 4) if (past(i)) motion.hang(g, u, i, { pan, deg: heat, on: Math.min(1, on), drop: drop(i) })
+                motion.weave(g, u, p.picture, { near: true })
+              },
+            })
+          }, [W * 0.5, S * 0.8])
+        }),
+      )
+      window.ready = motion.ready
+      motion.still()
+    </script>
+  </body>
+</html>
