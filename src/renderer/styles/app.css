@@ -491,7 +491,7 @@ body:has(> #setup:not([hidden])) > main { visibility: hidden; }
 .pop textarea { height: 64px; padding: 8px 10px; background: var(--panel-2); color: var(--text); border: 1.5px solid var(--accent); border-radius: 10px; font: 13px/var(--lead-dense) var(--sans); resize: none; }
 .pop textarea:focus-visible { outline: none; }
 .pop .row { display: flex; justify-content: space-between; align-items: center; }
-.pop .row button:not(.primary), .notes .acts button, #setup-list button, #setup-prompt, #motion-editable {
+.pop .row button:not(.primary), .notes .acts button, #setup-list button, #setup-prompt, #motion-editable, #footage-stop {
   padding: 0 var(--control-pad-x-small);
   border: 1.5px solid var(--frame);
   border-radius: 8px;
@@ -504,7 +504,7 @@ body:has(> #setup:not([hidden])) > main { visibility: hidden; }
 }
 .pop .row button { height: var(--control-h); }
 .notes .acts button { height: var(--control-h-small); }
-.pop button:focus-visible, .notes button:focus-visible, #setup-list button:focus-visible, #setup-prompt:focus-visible, #motion-editable:focus-visible { outline: 1.5px solid var(--accent); outline-offset: 2px; }
+.pop button:focus-visible, .notes button:focus-visible, #setup-list button:focus-visible, #setup-prompt:focus-visible, #motion-editable:focus-visible, #footage-stop:focus-visible { outline: 1.5px solid var(--accent); outline-offset: 2px; }
 
 .notes .titlebar .file { margin-left: auto; color: var(--dim); }
 .notes > p { margin: 0; padding: 8px 10px 0; color: var(--muted); font-size: 13px; line-height: var(--lead-dense); }

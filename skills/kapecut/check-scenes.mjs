@@ -18,7 +18,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url'
 import './kc-parts.js' // puts kcParts on globalThis
 import { covered, readPlatforms } from './safe-zones.mjs'
 import { sameFilm, tryParts } from './same-film.mjs'
-import { playSound, readCut } from './sounds.mjs'
+import { isVoiceOf, playSound, readCut } from './sounds.mjs'
 import { joinFrames, joinProgress, momentAt, momentPast, plainEntry, playStrip, readStrip } from './strips.mjs'
 
 const HERE = dirname(fileURLToPath(import.meta.url))
@@ -196,6 +196,20 @@ async function checkJoins(browser, out) {
   }
 }
 
+/** The voices of clips that this Scene shows (ADR 0017). */
+const voicesOf = (file) => (Array.isArray(project.audio) ? project.audio : []).filter((a) => a && isVoiceOf(a, file))
+const bare = (path) => path.replace(/.*[\\/]/, '').replace(/(\.voice)?\.\w+$/, '')
+/** What is wrong when a Scene draws a clip at another second than its voice has at Scene time t. asked: what it drew, as [url, seconds]. */
+function outOfStep(voice, t, asked, length = Infinity) {
+  const { from = 0, to = length } = voice
+  const second = from + t - voice.start
+  if (second < from || second > Math.min(to, length)) return
+  const drew = asked.filter(([url]) => bare(decodeURIComponent(new URL(url).pathname)) === bare(voice.file)).map(([, at]) => at)
+  // The last picture of a clip holds, and a Scene may show something else while the voice goes on.
+  const off = Math.min(...drew.map((at) => Math.abs(at - second)))
+  if (drew.length && off > 1 / fps + 1e-6) return `the voice ${voice.file} is not in step: at ${t.toFixed(2)}s the Scene draws second ${drew[0].toFixed(2)} of the clip, and the voice is at second ${second.toFixed(2)}`
+}
+
 let parts = 0
 let editable = 0
 /** own: the Strips of this Scene that say more than its name, as { n, strip }, n counted from 1. */
@@ -252,13 +266,26 @@ async function checkScene(browser, url, out, own, warnings, file, lines) {
       const shown = [['start', 0], ['middle', Math.floor(last / 2)], ['end', last]].map(([name, f]) => [name, momentAt(play, f / fps, fps)])
       if (!strip.off) stills.push(...shown.map(([name, t]) => [join(dirname(out), `strip-${n}-${name}`), t]))
     }
+    const voices = voicesOf(file).map((voice) => ({ voice, length: lengthOf(join(dir, voice.file)) }))
+    // Drawn to compare them with the voice, no still kept: near each end of a voice and in its middle.
+    for (const { voice: v, length = 0 } of voices) {
+      const long = Math.min(v.to ?? length, length || Infinity) - (v.from ?? 0)
+      if (long > 0) stills.push(...[2 / fps, long / 2, long - 3 / fps].map((s) => [undefined, v.start + s]).filter(([, t]) => t >= 0 && t < total))
+    }
+    const parted = new Set()
     for (const [path, t] of stills) {
       const draw = ({ t, limit }) => {
         const late = new Promise((_, reject) => setTimeout(() => reject(new Error(`renderAt(${t}) never returned (waited ${limit / 1000}s)`)), limit))
         return Promise.race([window.renderAt(t), late])
       }
+      await page.evaluate(() => void (window.kcVideoAsked = []))
       await page.evaluate(draw, { t, limit: LIMIT })
-      await page.locator('#c').screenshot({ path: `${path}.png` })
+      if (path) await page.locator('#c').screenshot({ path: `${path}.png` })
+      const asked = voices.length ? await page.evaluate(() => window.kcVideoAsked) : []
+      for (const { voice, length } of voices) {
+        const wrong = !parted.has(voice) && outOfStep(voice, t, asked, length)
+        if (wrong) parted.add(voice), errors.push(wrong)
+      }
     }
     if (original && !existsSync(join(original, file))) errors.push('is not in the original, so there is nothing to compare with')
     else if (original) {
@@ -367,6 +394,11 @@ function lengthOf(path) {
 // A listed Audio file that is missing stops the Export. One that got shorter than its cut plays less, or nothing.
 for (const a of Array.isArray(project.audio) ? project.audio : []) {
   const file = a?.file
+  if (a?.scene !== undefined) {
+    const own = strips.filter((s) => !s.off && isVoiceOf(a, s.file))
+    if (!own.length) console.log(`warning: audio ${file}: the film does not show its Scene ${a.scene}, so it is not heard`)
+    else if (own.some((s) => (s.speed ?? 1) !== 1)) console.log(`warning: audio ${file}: it is silent where ${a.scene} plays at another speed`)
+  }
   const problem = outside(file) ? 'must be a file inside the Project folder' : !existsSync(join(dir, file)) ? 'is missing' : null
   if (problem) failed++, console.log(`FAIL audio ${file}\n  ${file} ${problem}`)
   else if (a.from || a.to !== undefined) {

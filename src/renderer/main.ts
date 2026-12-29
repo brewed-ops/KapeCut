@@ -10,13 +10,14 @@ import type { Frames } from './timeline/range'
 import { createMixer, type Mix } from './viewer/joins'
 import { sceneLayout, type SceneState } from './viewer/scene-layout'
 import { fileOf, stripOf } from './viewer/strips'
-import { createAudio, loadLanes, type Lane } from './viewer/audio'
+import { createAudio, loadLanes, type Lane, type PlacedLane } from './viewer/audio'
+import { isVoiceOf, placedSounds } from './viewer/sounds'
 import { canEncodeVideo, exportVideo } from './export/export-video'
 import { DEFAULT_RESOLUTION, exportResolutions, type ExportResolution } from './export/resolution'
 import { wireNotes } from './notes/notes-ui'
 import { wireFiles } from './files/files-ui'
 import { fileKind } from './files/kind'
-import { kapecut, type Editable } from './bridge'
+import { kapecut, type Editable, type ExportSound } from './bridge'
 import { $, errorText, lockConfirm, toast } from './dom'
 import { connectPrompt, editablePrompt, fixPrompt, partsPrompt, referencePrompt, restylePrompt, sceneFixPrompt, stylePrompt } from './agent/connect-prompt'
 import { isConnected, wireAgentStatus } from './agent/status-ui'
@@ -25,6 +26,7 @@ import { wireGuide } from './guide/guide-ui'
 import { fillIcons, icon } from './icons'
 import { wireSetup } from './setup/setup-ui'
 import { ffmpegDetail } from './setup/setup'
+import { wireFootage } from './footage/footage-ui'
 import { openVideo } from './video/kc-video'
 import { menusChanged, provide } from './menus/commands'
 import { wireMenus } from './menus/menus-ui'
@@ -59,6 +61,7 @@ wireCrew()
 const panels = wireTabs()
 // What a drop or File > Add files says is in the Library, which the Templates tab may be over.
 new MutationObserver(() => $('files-status').textContent && panels.show('files')).observe($('files-status'), { childList: true })
+wireFootage()
 Object.assign(window, { kapecutVideo: openVideo }) // what a Scene's /kc-video.js calls (ADR 0007)
 const stage = $('stage')
 const well = $('stage-well')
@@ -528,6 +531,7 @@ async function openProject(dir: string, opened: Project & { name: string }, path
     times: (part) => partTimes(win(slots.get(part.file)!), part.id!),
     clock: (i) => layout.clock(i),
     strips: (file) => laid.filter((s) => editKey(fileOf(s)) === file && !stripOf(s).off).length,
+    voiced: (file, id) => project.audio.some((a) => a.part === id && isVoiceOf(a, file)),
     values: (file, id) => givenOf([...slots.values()].find((s) => editKey(s.file) === file), id, handEdits.saved(file)),
     here: (file) => {
       const at = layout.locate(tr.time)
@@ -551,7 +555,8 @@ async function openProject(dir: string, opened: Project & { name: string }, path
     },
     time: () => tr.time,
     seek: (t) => (tr.pause(), tr.seek(t)),
-    duration: (file) => decoded.find((l) => l.file === file)?.buffer?.duration,
+    duration: (file) => lengthOfSound(file),
+    placed: (sound) => placedSounds([sound], layout.strips(), lengthOfSound),
     edit: (name, change, hold, seek) => void saveEdit(name, change, hold, seek),
     paused: () => viewerPaused,
     busy: () => notes.busy(),
@@ -562,7 +567,7 @@ async function openProject(dir: string, opened: Project & { name: string }, path
       if (tr.sounds) audio.play(tr.time)
     },
   })
-  const tl = wireTimeline(project.fps, tr, { list: () => project.audio, edit: (name, audio, hold) => void saveEdit(name, { audio }, hold) }, {
+  const tl = wireTimeline(project.fps, tr, { list: () => project.audio, edit: (name, audio, hold) => void saveEdit(name, { audio }, hold), placed: (sound) => placedSounds([sound], layout.strips(), lengthOfSound) }, {
     list: () => project.markers ?? [],
     edit: (name, markers, hold) => void saveEdit(name, { markers }, hold),
   }, select, {
@@ -694,7 +699,7 @@ async function openProject(dir: string, opened: Project & { name: string }, path
     size: project.size,
     fps: project.fps,
     film: () => ({ duration: layout.duration, scenes: layout.rows(), parts: film }),
-    lanes: () => decoded,
+    lanes: () => placedLanes(),
     clip: tl.clipBox,
     ready: () => !projectError && !viewerPaused,
     showAll: tl.showAll,
@@ -736,13 +741,16 @@ async function openProject(dir: string, opened: Project & { name: string }, path
   // so a sound file saved meanwhile is never played from its old buffer.
   let audioLoads = 0
   let decoded: Lane[] = []
+  const lengthOfSound = (file: string) => decoded.find((l) => l.file === file)?.buffer?.duration
+  /** The sounds as they are heard now: a clip's voice wherever the Strips show it (ADR 0017). */
+  const placedLanes = () => placedSounds(decoded, layout.strips(), lengthOfSound) as PlacedLane[]
   let fullPending = false
   let audioReady: Promise<void> = Promise.resolve() // the newest load
   const loadAudio = (keep = false) => (audioReady = decodeAudio(keep))
   /** The Audio files as the Export gets them, each with the length the app plays it at, so a piece and its fades end alike. */
   const exportSounds = async () => {
     await audioReady
-    return project.audio.map((a) => ({ ...a, length: decoded.find((l) => l.file === a.file)?.buffer?.duration }))
+    return project.audio.map((a) => ({ ...a, length: lengthOfSound(a.file) }))
   }
   const decodeAudio = async (keep: boolean) => {
     keep &&= !fullPending
@@ -756,7 +764,7 @@ async function openProject(dir: string, opened: Project & { name: string }, path
     for (const l of fresh) have.set(l.file, l)
     // Only the sound itself is shared: two entries of one file have each their own cut and fades.
     const lanes = (decoded = list.map((a) => ({ ...a, buffer: have.get(a.file)!.buffer, error: have.get(a.file)!.error })))
-    audio.setLanes(lanes, select.solo())
+    audio.setLanes(placedLanes(), select.solo())
     if (tr.sounds) audio.play(tr.time) // decoded while playing: join in at the Frame on screen
     mute.hidden = !lanes.length
     menusChanged()
@@ -859,6 +867,7 @@ async function openProject(dir: string, opened: Project & { name: string }, path
         await Promise.all([...slots.values()].map((s) => takeThumbs(s, t)))
       } finally {
         retime() // even after a throw: the list, Notes and Timeline show the lengths and errors the Scenes have now
+        audio.setLanes(placedLanes(), select.solo()) // the voices of clips go where their pictures are now
         setFilm()
         scenes.render() // even after a throw: a stale list would seek by an old Scene index
         sayEdits()
@@ -1131,7 +1140,7 @@ function drawable(frame: HTMLIFrameElement, total: number) {
  * Exports the film as one MP4 at the given Export resolution. strips: as the viewer lays them out. frameOf: the viewer's
  * page for a Scene. One that is off is not needed, so it may be broken. range: only these Frames.
  */
-async function exportProject(project: Project & { name: string }, strips: SceneState[], frameOf: (file: string) => HTMLIFrameElement, resolution: ExportResolution, range?: Frames) {
+async function exportProject(project: Omit<Project, 'audio'> & { name: string; audio: ExportSound[] }, strips: SceneState[], frameOf: (file: string) => HTMLIFrameElement, resolution: ExportResolution, range?: Frames) {
   const list = [...new Map(strips.filter((s) => !s.off).map((s) => [s.file, s])).values()] // each Scene once
   const broken = list.find((s) => s.error || s.total === undefined || !drawable(frameOf(s.file), s.total))
   if (broken) return refuse(`Scene ${broken.file} is not open. Fix its Scene error, save, then Export`)
@@ -1139,9 +1148,11 @@ async function exportProject(project: Project & { name: string }, strips: SceneS
   const ctl = setExporting(new AbortController()) // from here a Project switch is refused, the checks and save dialog included
   let path: string | null = null
   let pages: ExportPages | undefined
-  let layout = sceneLayout([], project.fps)
+  let layout = sceneLayout(strips, project.fps)
+  // Each clip's voice where these Strips show it (ADR 0017): main only gets sounds in Project time.
+  const sounds = () => placedSounds(project.audio, layout.strips(), (file) => project.audio.find((a) => a.file === file)?.length)
   try {
-    if (await preflight(project, resolution)) {
+    if (await preflight(project, sounds(), resolution)) {
       // At the Design size the viewer's own pages draw the Export, as they already are; any other size opens each Scene
       // again at ?scale=. Either way every page is open before the first Frame, so a save never lands mid-file.
       if (resolution.scale === 1) pages = { scenes: new Map(list.map((s) => [s.file, drawable(frameOf(s.file), s.total!)!])), close: () => {} }
@@ -1161,7 +1172,7 @@ async function exportProject(project: Project & { name: string }, strips: SceneS
       if (!layout.frames) throw new Error('The video has no length. Set window.TOTAL in a Scene, save, then Export')
       if (range && range.from >= layout.frames) throw new Error('The range is past the end of the film')
       const seconds = range && { start: range.from / project.fps, end: Math.min(range.to, layout.frames) / project.fps }
-      path = await kapecut.export.begin(project.name.replace(/[\\/:*?"<>|]/g, '-') + (range ? ' range.mp4' : '.mp4'), project.audio, seconds) // a name Windows accepts
+      path = await kapecut.export.begin(project.name.replace(/[\\/:*?"<>|]/g, '-') + (range ? ' range.mp4' : '.mp4'), sounds(), seconds) // a name Windows accepts
     }
   } catch (e) {
     exportStatus.textContent = ctl.signal.aborted ? 'Export cancelled' : `Export failed: ${errorText(e)}`
@@ -1206,11 +1217,11 @@ async function exportProject(project: Project & { name: string }, strips: SceneS
 }
 
 /** Says why an Export cannot start, or returns true. */
-async function preflight(project: Project, resolution: ExportResolution) {
+async function preflight(project: Pick<Project, 'fps'>, sounds: Audio[], resolution: ExportResolution) {
   const say = (text: string) => ((exportStatus.textContent = text), false)
   const media = await kapecut.media()
   if (!media.ffmpeg || !media.ffprobe) return say(`${ffmpegDetail(media)}. Install it, then restart KapeCut`)
-  await kapecut.export.check(project.audio)
+  await kapecut.export.check(sounds)
   if (!(await canEncodeVideo(resolution.w, resolution.h, project.fps))) return say(`This machine cannot encode H.264 at ${resolution.w}x${resolution.h} ${project.fps} fps`)
   return true
 }
@@ -1291,6 +1302,7 @@ function wireTransport(fps: number, render: (t: number) => unknown, audio: Retur
     // A suspended context's clock stands still, so scheduling now would start the sound late: wait, then join in.
     onPlay: (t) => (audio.context.state === 'suspended' ? void audio.context.resume().then(() => tr.sounds && audio.play(tr.time)) : audio.play(t)),
     onStop: () => audio.stop(),
+    heard: audio.heard,
     draw(t) {
       // A Scene that throws stops playback instead of leaving it stuck on Pause.
       try {
@@ -1389,7 +1401,7 @@ const newProject = () => switchProject(kapecut.project.create)
 // itself. showSetUp puts the wall here.
 let newFromTemplate: () => unknown = chooseProject
 window.addEventListener('dragover', (e) => e.preventDefault()) // without it a drop navigates the window to the file
-// A drop anywhere: one folder opens as a Project, files are copied into the open one (the Library says what happened).
+// A drop anywhere: one folder opens as a Project, files are copied into the open one, a video with its voice (the Library says what happened).
 window.addEventListener('drop', async (e) => {
   e.preventDefault()
   const files = [...(e.dataTransfer?.files ?? [])]

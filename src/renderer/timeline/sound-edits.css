@@ -48,5 +48,7 @@
 .lanes > .unheard > .lane > svg path { fill: var(--dim); opacity: 0.55; }
 .lanes > .muted > .lane > span:first-of-type { text-decoration: line-through; }
 .lanes > .locked > .lane { padding-left: 6px; border-style: dashed; cursor: default; }
+.lanes > .voice > .lane { cursor: default; } /* it goes with its Scene, never by itself (ADR 0017) */
+.lanes > .voice > .lane ~ .lane { padding-left: 6px; } /* only the first piece has the remove button */
 .lanes .solo-says { flex: none; padding: 1px 5px; border-radius: 3px; background: var(--accent); color: var(--bg); }
 .lanes > div > .solo-says { position: absolute; top: 1px; }

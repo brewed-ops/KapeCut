@@ -132,11 +132,40 @@ Each entry of `audio` is one sound on the Timeline. It plays its whole file, or 
 - `points`: how loud the sound is over time, `time` in seconds into the sound file (not the film, not the piece) in rising order, `volume` 0 to 1. A straight line between two, level before the first and after the last. The fades go over it. **While there are points, `volume` is not used**: to make such a sound quieter, scale every point.
 - `muted: true`: not heard, and not in the Export either. Its file must still be there. Never unmute it, and never read it as a sound that is not needed: leave the entry in the list.
 - `locked: true`: the user does not want this sound touched. Change nothing in the entry, do not remove it, and keep its file as it is. When the user asks for a change to it, say it is locked and ask whether to unlock it. Never lock a sound yourself unless asked.
+- `scene`: the entry is the voice of a clip and belongs to the Scene of that name, see [The user's clips](#the-users-clips). Its `start` is **Scene time**, not Project time.
 - Two entries of one file the user split: they keep their order and belong together.
 
 **Keep them.** Like the [Strips](#strips), these are the user's work by hand. Read `project.json` again right before you change it and carry every entry over whole, with all its fields, in its place. Change `from`, `to`, a fade, a point or `volume` only when the user asks for it ("start the music later in the song", "fade it out", "music down while they speak"): then changing that field is the right answer, never cutting the sound file itself. Leave the fields out of a sound you add, unless asked. To trim the start of a sound and keep the rest where it is, raise `start` and `from` by the same amount; the points stay as they are. In KapeCut the user can also listen to one sound alone (solo): that is never in the file and does not change the Export.
 
 **When you replace a sound file**, its `from`, `to` and `points` still have the old times: set them to the same moments in the new file, or tell the user. A file shorter than its cut plays less, or nothing; the final check warns about it.
+
+## The user's clips
+
+Videos the user adds in KapeCut are in `footage/`, each with its voice beside it. `.kapecut/footage.json` lists them; read it, never write it:
+
+```json
+{ "version": 1, "clips": [{ "file": "footage/talk.mp4", "voice": "footage/talk.voice.flac", "name": "talk.mp4", "seconds": 48.2, "width": 1080, "height": 1920 }] }
+```
+
+`width` and `height` are upright, as `kcVideo` draws it. `voice` is `null` when the clip has no sound. Second 0 of the voice is second 0 of the video.
+
+Draw the clip with `kcVideo` and add its voice to `audio` with the name of the Scene that shows it. Here `talk.html` shows seconds 12 to 15 of the clip, from 0.4 s into the Scene:
+
+```js
+const me = kcVideo('footage/talk.mp4') // in renderAt: ctx.drawImage(await me.frameAt(12 + t - 0.4), x, y, w, h)
+```
+
+```json
+"audio": [{ "file": "footage/talk.voice.flac", "scene": "talk.html", "part": "me", "start": 0.4, "from": 12, "to": 15, "volume": 1 }]
+```
+
+- **The same numbers in both.** `start` is the Scene time the clip comes in, `from` and `to` the seconds of the clip. At Scene time `t` the Scene must draw second `from + t - start`, at normal speed, or the lips are off. The final check fails a Scene where they differ by more than a Frame.
+- `part`: the id of the Part that shows the clip, when it is one. KapeCut then keeps that Part at its time.
+- KapeCut puts the voice wherever the film shows that Scene. When a Scene is moved, trimmed, split, turned off or removed, the voice goes along: never move or cut a voice for that, and never write its Project time.
+- To cut from one take to another, use a Scene per take, or several entries with one `scene`, each with its own `start`, `from` and `to` that match what `renderAt` draws then.
+- A Scene with a voice plays at normal speed: no `speed` on its Strips. On a `hold` the voice is silent.
+- B-roll over a voice is fine: the Scene draws something else for a while and the voice goes on. A clip shown without its voice just has no entry in `audio`.
+- Never change, convert or move the files in `footage/`.
 
 ## Safe zone
 
@@ -152,7 +181,7 @@ Every Scene page follows it (ADR 0001 in the KapeCut repo). The starter already 
 - `window.ready`: a promise that resolves once every font, image and asset the Scene uses has loaded. KapeCut waits for it, up to 15 seconds, before the first Frame. Load images with `new Image()` from files copied into the Project folder and add their `decode()` to `ready`; load fonts through the `FontFace` API or CSS and keep `document.fonts.ready` in it.
 - A file several Scenes share (a helper `.js`, a stylesheet): load it with a version in the URL, `<script src="kc.js?v=1">`, and raise the number in every Scene that loads it each time you edit the file. KapeCut reloads a Scene page when you save it, but the page reuses the copy of a shared file it already loaded, so new functions show up in KapeCut as "X is not defined" while a fresh-browser still check passes (2026-11-24).
 - 3D (three.js): copy a local `three/build/three.cjs` (three 0.185 or older: from 0.186 that file is a stub that loads the ES module) into the Project wrapped as a classic script (`(function(){var exports={}; <three.cjs> ; window.THREE=exports})()`), so `TOTAL` and `renderAt` still exist at page load and the file needs no web request. Render with `new THREE.WebGLRenderer({ alpha: true, preserveDrawingBuffer: true })` sized to the canvas, then `drawImage` its canvas onto `#c` inside `renderAt` and draw 2D text over it. A perspective camera at distance `(H/2)/tan(fov/2)` makes one unit one Design pixel at z = 0, so 3D objects line up with 2D text. Several classic scripts share one global scope: a Scene `const` with the same name as a helper function (`back`, `text`) throws "already been declared" and blanks the Scene, so check stills for page errors.
-- A video the user gave you (a speaker, b-roll): copy it into the Project folder and draw it through KapeCut's helper, never a `<video>` element (it draws black in Export). `<script src="/kc-video.js"></script>` before the Scene's script, then `const speaker = kcVideo('speaker.mp4')` (a path relative to the page), add `speaker.ready` to `window.ready` (after it, `speaker.duration`, `.width` and `.height` are set), and in `renderAt` `ctx.drawImage(await speaker.frameAt(t), x, y, w, h)`. `frameAt(t)` gives a canvas with the video's picture at `t` exactly, upright, in any order; draw it in the same `renderAt` before asking that video for another, and never keep it, as KapeCut redraws it on the next call. Past the video's end it holds the last picture. Its sound never plays or exports: give the user's audio as an Audio file. Pick the source time yourself (`frameAt(t + 2)` starts 2 s in). Outside KapeCut the helper does not load: see the final check.
+- A video the user gave you (a speaker, b-roll): one in `footage/` is ready, see [The user's clips](#the-users-clips); copy any other into the Project folder. Draw it through KapeCut's helper, never a `<video>` element (it draws black in Export). `<script src="/kc-video.js"></script>` before the Scene's script, then `const speaker = kcVideo('speaker.mp4')` (a path relative to the page), add `speaker.ready` to `window.ready` (after it, `speaker.duration`, `.width` and `.height` are set), and in `renderAt` `ctx.drawImage(await speaker.frameAt(t), x, y, w, h)`. `frameAt(t)` gives a canvas with the video's picture at `t` exactly, upright, in any order; draw it in the same `renderAt` before asking that video for another, and never keep it, as KapeCut redraws it on the next call. Past the video's end it holds the last picture. Its sound never plays or exports by itself: a clip's voice is an Audio file of its own. Pick the source time yourself (`frameAt(t + 2)` starts 2 s in). Outside KapeCut the helper does not load: see the final check.
 - `window.EVENTS` (optional): `[{ name, t }]`, the beats where a sound effect belongs, `t` in Scene time. KapeCut's Timeline shows a dot at each one, for the person adding sound.
 - `window.PARTS` (optional for KapeCut, have it in every Scene): what is in the Scene and when, made by `kcParts`. See [Parts](#parts).
 - `?t=<seconds>`: the page draws that one Frame by itself. `?scale=<n>` draws it `n` times the Design size. The still check uses both; an Export at a resolution other than the Design size passes `?scale=` too, so draw in Design size coordinates after `ctx.scale(scale, scale)` as the starter does.

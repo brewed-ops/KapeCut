@@ -159,6 +159,14 @@ _Avoid_: Scene list, playlist, shot list
 A sound file a Project places at a start (Project time) with a volume: the whole of it, or a piece (`from`, `to`, seconds into the file), with a fade in and out when it has one and **Volume points** for how loud it is over time. Played with the Scenes and mixed into the Export, both by the same rules (`skills/kapecut/sounds.mjs`). A split makes two of one file.
 _Avoid_: track, clip
 
+**Clip**:
+A video of the user's own, copied into the Project's `footage` folder (ADR 0017). A Scene draws it as a **Video file**; its sound is its **Voice**.
+_Avoid_: asset, media, upload
+
+**Voice**:
+The sound of a **Clip** as an **Audio file** that names its Scene. It has its start in Scene time and is heard wherever a **Strip** shows that Scene, so it is always with its picture: it moves, is cut and goes away with the Scene, and is silent on a **Hold**.
+_Avoid_: linked audio, original sound
+
 **Slip**:
 Playing another piece of an Audio file, or other moments of a Scene, as long, in the same place of the film. A Hold that is slipped holds another moment. Y held and a drag slips a Strip, with its first and last Frame shown. For a sound it is the grip at the foot of its block; the brackets `[` and `]` slip either by a Frame.
 _Avoid_: slide (that moves a thing between its neighbours), offset
@@ -171,7 +179,7 @@ _Avoid_: keyframe, automation, envelope
 The three switches of an Audio file's Lane. Mute: not heard, in the Export neither. Lock: no edit changes, moves or removes it, though it can be muted and copied. Both are kept in the Project and can be undone. Solo: only the soloed ones are heard here, for listening; it is not saved and the Export stays the same.
 
 **Video file**:
-A video in the Project folder that a Scene draws, one exact picture per Frame, through KapeCut's `kc-video.js` (ADR 0007). Its picture only: its sound is not played or exported.
+A video in the Project folder that a Scene draws, one exact picture per Frame, through KapeCut's `kc-video.js` (ADR 0007). Its picture only: its sound is not played or exported. The sound of the user's own is there as a **Voice**.
 _Avoid_: clip, footage, media
 
 **Library**:

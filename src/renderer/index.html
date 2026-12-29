@@ -134,6 +134,11 @@
             <button id="files-add" class="filter" aria-label="Add files to the Project" title="Add files (or drop them on the window)"><svg data-icon="add"></svg></button>
           </div>
           <p id="files-path"></p>
+          <div id="footage-copy" hidden>
+            <p id="footage-name" role="status"></p>
+            <progress id="footage-bar" max="1" aria-label="Copying clips"></progress>
+            <button id="footage-stop">Stop</button>
+          </div>
           <p id="files-status" role="status"></p>
           <p id="files-empty" hidden>Drop any file on the window to copy it into the Project. Drag audio onto the Timeline.</p>
           <ul id="file-list" aria-label="Library"></ul>

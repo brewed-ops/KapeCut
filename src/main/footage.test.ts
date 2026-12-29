@@ -1,0 +1,234 @@
+import { execFileSync, spawnSync } from 'node:child_process'
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, statSync, symlinkSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { beforeAll, describe, expect, test } from 'vitest'
+import { readFootage, removeFootage, takeFootage, type FootageProgress } from './footage'
+import { ownCopy } from './owned-writes'
+import { listFiles } from './project-files'
+
+const temp = (name: string) => mkdtempSync(join(tmpdir(), `kapecut-${name}-`))
+const skip = !process.env.CI && !!spawnSync('ffmpeg', ['-version'], { windowsHide: true }).error
+
+describe.skipIf(skip)('taking the clips of the user', { timeout: 60_000 }, () => {
+  const src = temp('footage-src')
+  const at = (f: string) => join(src, f)
+  const ff = (...args: string[]) => execFileSync('ffmpeg', ['-v', 'error', '-y', ...args], { timeout: 60_000 })
+  const h264 = ['-c:v', 'libx264', '-preset', 'ultrafast', '-pix_fmt', 'yuv420p']
+  /** Black with one white picture, silence with one click, at each whole second. */
+  const flashes = (rate: string, seconds: number) => [
+    '-f', 'lavfi', '-i', `color=black:s=64x48:r=${rate}:d=${seconds},drawbox=c=white:t=fill:enable='lt(mod(t+0.0001,1),1/30)'`,
+    '-f', 'lavfi', '-i', `aevalsrc='if(lt(mod(t,1),0.005),0.8,0)':s=48000:d=${seconds}`,
+  ]
+  /** When a sound clicks, in seconds of the file by its samples: how the app and the Export both count. */
+  const clicks = (file: string) => {
+    const pcm = execFileSync('ffmpeg', ['-v', 'error', '-i', file, '-ac', '1', '-ar', '48000', '-f', 's16le', '-'], { maxBuffer: 1 << 28 })
+    const found: number[] = []
+    for (let i = 0, last = -Infinity; i < pcm.length / 2; i++) {
+      if (Math.abs(pcm.readInt16LE(2 * i)) < 3000) continue
+      if (i - last > 4800) found.push(i / 48000)
+      last = i
+    }
+    return found
+  }
+  const run = (project: string, paths: string[], o: { signal?: AbortSignal; progress?: (p: FootageProgress) => void; check?: Parameters<typeof takeFootage>[2]['check']; room?: () => Promise<number> } = {}) =>
+    takeFootage(project, paths, { signal: new AbortController().signal, progress: () => {}, check: async () => ({ width: 64, height: 48, seconds: 3 }), ...o })
+  const inside = (project: string) => (existsSync(join(project, 'footage')) ? readdirSync(join(project, 'footage')).sort() : [])
+  /** What is in the hidden folder but the list. */
+  const left = (project: string) => (existsSync(join(project, '.kapecut')) ? readdirSync(join(project, '.kapecut')).filter((f) => f !== 'footage.json') : [])
+
+  beforeAll(() => {
+    ff(...flashes('30', 3), ...h264, '-c:a', 'aac', at('talk.mp4'))
+    ff('-i', at('talk.mp4'), '-an', '-c', 'copy', at('quiet.mp4'))
+    ff('-i', at('talk.mp4'), '-vn', '-c', 'copy', at('sound.m4a'))
+    ff('-f', 'lavfi', '-i', 'color=red:s=32x32', '-frames:v', '1', at('photo.jpg'))
+    ff('-i', at('talk.mp4'), '-c', 'copy', at('stream.ts'))
+    writeFileSync(at('text.mp4'), 'only words')
+    writeFileSync(at('empty.mov'), '')
+    writeFileSync(at('half.mp4'), readFileSync(at('talk.mp4')).subarray(0, 2000))
+  })
+
+  test('a clip is copied in with its voice beside it, and the original is not touched', async () => {
+    const project = temp('project')
+    const before = [statSync(at('talk.mp4')).mtimeMs, readFileSync(at('talk.mp4'))]
+    const got = await run(project, [at('talk.mp4')])
+    const clip = { file: 'footage/talk.mp4', voice: 'footage/talk.voice.flac', name: 'talk.mp4', seconds: 3, width: 64, height: 48 }
+    expect(got).toEqual({ added: [clip], already: [], refused: [], stopped: false })
+    expect(await listFiles(project)).toEqual(['footage/talk.mp4', 'footage/talk.voice.flac'])
+    expect(readFileSync(join(project, 'footage/talk.mp4'))).toEqual(before[1])
+    expect([statSync(at('talk.mp4')).mtimeMs, readFileSync(at('talk.mp4'))]).toEqual(before)
+    expect(await readFootage(project)).toEqual([clip])
+    expect(left(project)).toEqual([])
+    for (const file of [clip.file, clip.voice]) expect(ownCopy(join(project, file)), file).toBe(true) // not the Agent's work
+  })
+
+  test('a clip without sound has no voice', async () => {
+    const project = temp('project')
+    const { added } = await run(project, [at('quiet.mp4')])
+    expect(added).toMatchObject([{ file: 'footage/quiet.mp4', voice: null }])
+    expect(inside(project)).toEqual(['quiet.mp4'])
+  })
+
+  test('second 0 of the voice is second 0 of the picture, whatever times the file has', async () => {
+    const project = temp('project')
+    ff('-ss', '0.5', '-i', at('talk.mp4'), '-c', 'copy', at('trimmed.mov')) // the first half second is still in the file
+    ff('-itsoffset', '0.4', '-i', at('talk.mp4'), '-i', at('talk.mp4'), '-map', '1:v', '-map', '0:a', '-c', 'copy', at('late.mp4'))
+    ff('-i', at('talk.mp4'), '-c', 'copy', at('box.mkv'))
+    const wanted: Record<string, number[]> = { 'trimmed.mov': [0.5, 1.5], 'late.mp4': [0.4, 1.4, 2.4], 'box.mkv': [0, 1, 2] }
+    const { added } = await run(project, Object.keys(wanted).map(at))
+    expect(added).toHaveLength(3)
+    for (const { name, voice } of added) {
+      const heard = clicks(join(project, voice!))
+      expect(heard, name).toHaveLength(wanted[name].length)
+      heard.forEach((t, i) => expect(Math.abs(t - wanted[name][i]), `${name}: ${heard}`).toBeLessThan(0.005))
+    }
+  })
+
+  test('a hole in the sound stays a hole, so what comes after it is in step', async () => {
+    const project = temp('project')
+    // Every sound packet from 1.2 to 1.7 s is gone, as when a phone drops some.
+    ff('-i', at('talk.mp4'), '-c', 'copy', '-bsf:a', "noise=drop='between(pts*tb,1.2,1.7)'", at('hole.mkv'))
+    const { added } = await run(project, [at('hole.mkv')])
+    const heard = clicks(join(project, added[0].voice!))
+    expect(Math.abs(heard.at(-1)! - 2), String(heard)).toBeLessThan(0.01)
+  })
+
+  test('what cannot be used is named with the reason, and the others go on', async () => {
+    const project = temp('project')
+    const got = await run(project, [at('text.mp4'), at('empty.mov'), at('half.mp4'), at('sound.m4a'), at('photo.jpg'), at('gone.mp4'), at('stream.ts'), at('talk.mp4')])
+    expect(got.added.map((c) => c.name)).toEqual(['talk.mp4'])
+    expect(got.refused).toEqual([
+      { name: 'text.mp4', why: 'it is not a video' },
+      { name: 'empty.mov', why: 'it is empty' },
+      { name: 'half.mp4', why: 'it is broken or not complete' },
+      { name: 'sound.m4a', why: 'it has only sound, no picture' },
+      { name: 'photo.jpg', why: 'it is a picture, not a video' },
+      { name: 'gone.mp4', why: 'it is not there any more' },
+      { name: 'stream.ts', why: 'KapeCut cannot play this kind of video. Save it as an MP4 first' },
+    ])
+    expect(inside(project)).toEqual(['talk.mp4', 'talk.voice.flac'])
+    expect(left(project)).toEqual([])
+  })
+
+  test('one the app cannot play is refused with what the app says, and leaves nothing', async () => {
+    const project = temp('project')
+    const asked: string[] = []
+    const check = async (file: string) => {
+      asked.push(file)
+      if (asked.length === 1) throw new Error('KapeCut cannot play this kind of video')
+      return { width: 48, height: 64, seconds: 2.5 }
+    }
+    const got = await run(project, [at('quiet.mp4'), at('talk.mp4')], { check })
+    expect(got.refused).toEqual([{ name: 'quiet.mp4', why: 'KapeCut cannot play this kind of video' }])
+    expect(got.added).toMatchObject([{ name: 'talk.mp4', width: 48, height: 64, seconds: 2.5 }]) // as the app sees it: upright
+    expect(asked.every((f) => f.startsWith('.kapecut/'))).toBe(true) // before it is in the Library
+    expect(inside(project)).toEqual(['talk.mp4', 'talk.voice.flac'])
+  })
+
+  test('a folder gives its videos, also from folders in it; other files in it are passed over', async () => {
+    const [project, folder] = [temp('project'), temp('clips')]
+    mkdirSync(join(folder, 'day 2'))
+    writeFileSync(join(folder, 'b.mp4'), readFileSync(at('quiet.mp4')))
+    writeFileSync(join(folder, 'day 2', 'a.mp4'), readFileSync(at('talk.mp4')))
+    writeFileSync(join(folder, 'notes.txt'), 'words')
+    writeFileSync(join(folder, '.hidden.mp4'), readFileSync(at('talk.mp4')))
+    symlinkSync(src, join(folder, 'link'), 'junction')
+    const got = await run(project, [folder])
+    expect(got.added.map((c) => c.name)).toEqual(['b.mp4', 'a.mp4'])
+    expect(got.refused).toEqual([])
+    const none = temp('none')
+    expect((await run(project, [none])).refused).toEqual([{ name: none.split(/[\\/]/).pop(), why: 'there is no video in this folder' }])
+  })
+
+  test('names a Scene can use, never over a file that is there', async () => {
+    const [project, other] = [temp('project'), temp('other')]
+    writeFileSync(join(other, 'talk.mp4'), readFileSync(at('quiet.mp4')))
+    writeFileSync(join(other, 'my #1 clip 100%.MP4'), readFileSync(at('quiet.mp4')))
+    mkdirSync(join(project, 'footage'))
+    writeFileSync(join(project, 'footage', 'talk.voice.flac'), 'mine')
+    const got = await run(project, [at('talk.mp4'), join(other, 'talk.mp4'), join(other, 'my #1 clip 100%.MP4')])
+    expect(got.added.map((c) => c.file)).toEqual(['footage/talk-2.mp4', 'footage/talk-3.mp4', 'footage/my-1-clip-100.mp4'])
+    expect(readFileSync(join(project, 'footage', 'talk.voice.flac'), 'utf8')).toBe('mine')
+  })
+
+  test('the same clip again is not copied twice; one taken out of the folder is', async () => {
+    const project = temp('project')
+    const first = await run(project, [at('quiet.mp4')])
+    const again = await run(project, [at('quiet.mp4')])
+    expect(again).toMatchObject({ added: [], already: first.added })
+    execFileSync(process.execPath, ['-e', 'require("fs").renameSync(process.argv[1], process.argv[2])', join(project, 'footage/quiet.mp4'), join(project, 'moved.mp4')])
+    expect(await readFootage(project)).toEqual([])
+    expect((await run(project, [at('quiet.mp4')])).added).toHaveLength(1)
+  })
+
+  test('progress goes up over all clips and says which one', async () => {
+    const seen: FootageProgress[] = []
+    await run(temp('project'), [at('talk.mp4'), at('quiet.mp4')], { progress: (p) => seen.push(p) })
+    expect(seen.map((p) => p.done)).toEqual(seen.map((p) => p.done).sort((a, b) => a - b))
+    expect(seen.at(-1)!.done).toBe(1)
+    expect([...new Set(seen.map((p) => `${p.at} of ${p.of}: ${p.name}`))]).toEqual(['1 of 2: talk.mp4', '2 of 2: quiet.mp4'])
+  })
+
+  test('stopped: the clips that were done stay, nothing half is left', async () => {
+    const project = temp('project')
+    writeFileSync(at('big.mp4'), Buffer.concat([readFileSync(at('talk.mp4')), Buffer.alloc(64 * 2 ** 20)])) // junk at its end is no harm
+    const stop = new AbortController()
+    let halfWay = false
+    const got = await run(project, [at('quiet.mp4'), at('big.mp4')], {
+      signal: stop.signal,
+      progress: (p) => p.at === 2 && p.done > 0.3 && !halfWay && ((halfWay = true), stop.abort()),
+    })
+    expect(halfWay).toBe(true)
+    expect(got).toMatchObject({ added: [{ name: 'quiet.mp4' }], refused: [], stopped: true })
+    expect(inside(project)).toEqual(['quiet.mp4'])
+    expect(left(project)).toEqual([])
+  })
+
+  test('stopped while the app looks at a clip, and before anything was copied', async () => {
+    const project = temp('project')
+    const stop = new AbortController()
+    const got = await run(project, [at('quiet.mp4')], { signal: stop.signal, check: () => (stop.abort(), new Promise(() => {})) })
+    expect(got).toMatchObject({ added: [], stopped: true })
+    expect(existsSync(join(project, '.kapecut'))).toBe(false)
+    expect(existsSync(join(project, 'footage'))).toBe(false)
+  })
+
+  test('no room on the disk is said before the copy, and stops there', async () => {
+    const project = temp('project')
+    const got = await run(project, [at('quiet.mp4'), at('talk.mp4')], { room: async () => 1000 })
+    expect(got.added).toEqual([])
+    expect(got.refused.map((r) => r.why)).toEqual(['the disk is full. Make some room, then add it again', 'the disk is full. Make some room, then add it again'])
+    expect(readdirSync(project)).toEqual([])
+  })
+
+  test('what a killed KapeCut left half way is gone at the next clip', async () => {
+    const project = temp('project')
+    mkdirSync(join(project, '.kapecut', 'footage-new-1-1'), { recursive: true })
+    writeFileSync(join(project, '.kapecut', 'footage-new-1-1', 'x.mp4'), 'half')
+    await run(project, [at('quiet.mp4')])
+    expect(left(project)).toEqual([])
+  })
+
+  test('a clip taken out goes to the trash with its voice, and only one that is on the list', async () => {
+    const project = temp('project')
+    await run(project, [at('talk.mp4'), at('quiet.mp4')])
+    writeFileSync(join(project, 'mine.mp4'), 'mine')
+    const binned: string[] = []
+    const trash = async (path: string) => void binned.push(path)
+    await expect(removeFootage(project, 'mine.mp4', trash)).rejects.toThrow('not one of your clips')
+    await removeFootage(project, 'footage/talk.mp4', trash)
+    expect(binned).toEqual([join(project, 'footage/talk.mp4'), join(project, 'footage/talk.voice.flac')])
+    expect((await readFootage(project)).map((c) => c.name)).toEqual(['quiet.mp4'])
+  })
+
+  test('a list anyone wrote names no file outside footage/', async () => {
+    const project = temp('project')
+    mkdirSync(join(project, '.kapecut'))
+    writeFileSync(join(project, 'secret.mp4'), 'x')
+    const clip = { voice: null, name: 'x', seconds: 1, width: 1, height: 1 }
+    writeFileSync(join(project, '.kapecut', 'footage.json'), JSON.stringify({ version: 1, clips: [{ ...clip, file: 'footage/../secret.mp4' }, { ...clip, file: 'secret.mp4' }, null] }))
+    expect(await readFootage(project)).toEqual([])
+    writeFileSync(join(project, '.kapecut', 'footage.json'), 'broken')
+    expect(await readFootage(project)).toEqual([])
+  })
+})

@@ -1,5 +1,5 @@
 import { inTurn, whoSince } from '../menus/turn'
-import type { Lane } from '../viewer/audio'
+import type { PlacedLane } from '../viewer/audio'
 import type { Audio } from '../viewer/project'
 import { gainAt, playSound, volumeLine } from '../viewer/sounds'
 import type { Select } from './select-ui'
@@ -8,7 +8,7 @@ import type { SnapPoint } from './snap'
 import type { EdgeDrag } from './edge-drag'
 import { NEAR, onEscape } from './press'
 import type { Snapping } from './snapping'
-import { faded, lineMoved, pointAdded, pointMoved, pointRange, pointRemoved, slipped, slipRange, trimmed, trimRange, type End } from './sound-edits'
+import { faded, lineMoved, pointAdded, pointMoved, pointRange, pointRemoved, slipped, slipRange, trimmed, trimRange, voiceLike, type End } from './sound-edits'
 import { readoutOf } from './trim'
 
 const GRIPS = [
@@ -38,12 +38,13 @@ const svg = (tag: string, className: string) => {
  * free: false while another drag has it. saved: an edit was made, so a layout that waits from before it is dropped; the block stays as the drag left it until its own comes.
  */
 export function wireSoundDrags(o: { fps: number; edges: EdgeDrag; scale(): number; end(): number; snapping: Snapping; select: Select; hold(on: boolean): void; free(): boolean; saved(): void }) {
+  const blockOf = (row: HTMLElement) => row.querySelector<HTMLElement>('.lane')! // a clip's voice has one for each piece, the first is where it begins
   /** Puts the block of a sound where `a` has it. Its wave is of the whole file and stands still, whatever piece the block shows. */
-  const place = (row: HTMLElement, a: Audio, duration: number) => {
+  const place = (row: HTMLElement, a: Audio, duration: number, el = blockOf(row)) => {
     const px = o.scale()
     const { from, len, fadeIn, fadeOut } = playSound(a, duration)
-    const [el, remove] = [row.querySelector<HTMLElement>('.lane')!, row.querySelector<HTMLElement>('.remove')!]
-    el.style.left = remove.style.left = `${a.start * px}px`
+    el.style.left = `${a.start * px}px`
+    if (el === blockOf(row)) row.querySelector<HTMLElement>('.remove')!.style.left = el.style.left
     el.style.width = `${len * px}px`
     const wave = el.querySelector<SVGElement>(':scope > svg')
     if (wave) wave.style.left = `${-from * px}px`
@@ -76,11 +77,14 @@ export function wireSoundDrags(o: { fps: number; edges: EdgeDrag; scale(): numbe
 
   let held = '' // the press of a key on a volume point: its writes are one step, also as each layout draws the point anew
 
-  /** The fades and the volume line of sound i's block, and its handles unless it is locked. hit: seconds into its file of its loudest beat, which a slip catches by. */
-  const grips = (row: HTMLElement, lane: Lane, i: number, hit: number | undefined) => {
-    const el = row.querySelector<HTMLElement>('.lane')!
+  /** The fades and the volume line of sound i's block, and its handles unless it is locked. hit: seconds into its file of its loudest beat, which a slip catches by.
+   *  whole: `lane` is a piece of this clip's voice, drawn in `el`: only its volume has handles, as its times are its picture's (ADR 0017). */
+  const grips = (row: HTMLElement, lane: PlacedLane, i: number, hit?: number, whole?: Audio, el = blockOf(row)) => {
     const duration = lane.buffer!.duration
-    const { buffer: _, error: __, ...sound } = lane
+    const { buffer: _, error: __, entry: ___, ...sound } = lane
+    /** What is saved when the drawn one becomes `next`, and the drawn one when the saved one is `a`. */
+    const saved = (next: Audio) => (whole ? voiceLike(whole, sound, next)! : next)
+    const drawn = (a: Audio): Audio => (whole ? { ...sound, volume: a.volume, points: a.points } : a)
     const { from, len, fadeIn, fadeOut } = playSound(sound, duration)
     const own = { not: (p: SnapPoint) => p.of === `sound ${i}` }
     const inside = (raw: number, [least, most]: readonly [number, number]) => ({ ...own, fits: (by: number) => raw + by >= least - 1e-9 && raw + by <= most + 1e-9 })
@@ -142,12 +146,12 @@ export function wireSoundDrags(o: { fps: number; edges: EdgeDrag; scale(): numbe
       const grip = at as HTMLElement // both hear the same events
       let drag: { id: number; x: number; y: number; last: number; up: number; far: boolean; next: Audio; saved?: boolean; before: Audio[]; who(): string; free(): void } | undefined
       const over = () => {
-        const saved = drag?.saved
+        const kept = drag?.saved
         drag?.free()
         drag = undefined
         o.snapping.end()
         o.edges.hide()
-        if (!saved) place(row, sound, duration)
+        if (!kept) place(row, sound, duration, el)
         el.querySelector('.level')?.remove()
         row.classList.remove('held', 'editing')
         o.hold(false)
@@ -166,7 +170,7 @@ export function wireSoundDrags(o: { fps: number; edges: EdgeDrag; scale(): numbe
         drag.far ||= moves(dx, dy)
         if (!drag.far) return
         drag.next = moves(dx, dy) ? change(dx / o.scale(), e, drag.up) : (o.snapping.end(), sound)
-        place(row, drag.next, duration)
+        place(row, drag.next, duration, el)
         const says = saysOf(drag.next, name)
         if (says) o.edges.show(...says, el)
       })
@@ -182,7 +186,7 @@ export function wireSoundDrags(o: { fps: number; edges: EdgeDrag; scale(): numbe
             const at = placeIn(was.before, audio, i) ?? i
             // An undo of this very sound came between: what the drag changed goes on it as it is now.
             const undone = was.who() === 'Undo' && audio[at]?.file === lane.file
-            was.saved = o.select.changeSound(at, undone ? audio[at] : sound, undone ? { ...audio[at], ...changesOf(sound, was.next) } : was.next, name)
+            was.saved = o.select.changeSound(at, undone ? audio[at] : saved(sound), undone ? { ...audio[at], ...changesOf(sound, was.next) } : saved(was.next), name)
             if (was.saved) o.saved() // its own layout is the one that counts
             over()
           })
@@ -204,7 +208,7 @@ export function wireSoundDrags(o: { fps: number; edges: EdgeDrag; scale(): numbe
 
     const [least, most] = slipRange(sound, duration)
     for (const [n, [className, title]] of GRIPS.entries()) {
-      if (className === 'slip' && most - least < 1e-3) continue // all of the file plays
+      if (whole || (className === 'slip' && most - least < 1e-3)) continue // all of the file plays
       const grip = el.appendChild(Object.assign(document.createElement('i'), { className: `grip ${className}`, title }))
       const [change, name] = drags[n]
       press(grip, wire(grip, change, name), el)
@@ -214,8 +218,8 @@ export function wireSoundDrags(o: { fps: number; edges: EdgeDrag; scale(): numbe
     const save = (change: (a: Audio) => Audio | undefined, name: string, hold?: string) =>
       inTurn(() => {
         const a = o.select.sound(i, lane.file)
-        const next = a && change(a)
-        if (next) o.select.changeSound(i, a, next, name, hold)
+        const next = a && change(drawn(a))
+        if (next) o.select.changeSound(i, a, saved(next), name, hold)
       })
     const full = () => volume.getBoundingClientRect().height || 1 // px from silent to full
     const shift = (dx: number, dy: number) => sideways(dx) || Math.abs(dy) >= RISE

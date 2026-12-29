@@ -248,6 +248,14 @@ describe('deleteScene', () => {
     expect(read(dir).scenes).toEqual(['b.html', { file: 'c.html', off: true }])
   })
 
+  it('leaves a clip\'s voice at its Scene time when the sound after a removed Scene follows (ADR 0017)', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'kapecut-voice-'))
+    for (const f of ['a.html', 'b.html', 'me.flac', 'b.wav']) writeFileSync(join(dir, f), 'x')
+    writeFileSync(join(dir, 'project.json'), JSON.stringify({ ...PROJECT, scenes: ['a.html', 'b.html'], audio: [{ file: 'me.flac', scene: 'b.html', start: 1.5 }, { file: 'b.wav', start: 1.5 }], soundFollows: true }))
+    await deleteScene(dir, 0, 'a.html', async () => {}, { at: 0, by: -1 })
+    expect(JSON.parse(readFileSync(join(dir, 'project.json'), 'utf8')).audio).toEqual([{ file: 'me.flac', scene: 'b.html', start: 1.5 }, { file: 'b.wav', start: 0.5 }])
+  })
+
   it('a failed move puts the Scene back after the Scene it followed, keeping an edit Claude made meanwhile; a page another entry names as ./a.html or A.html stays', async () => {
     const dir = three()
     // While the trash works, Claude drops a.html and adds d.html: [a, b] is left of the delete, so [b, d] on disk.

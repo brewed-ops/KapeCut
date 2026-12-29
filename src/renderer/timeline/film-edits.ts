@@ -11,6 +11,8 @@ export type Row = { start: number; end: number; total?: number }
 /** What was copied. A sound's start counts from where the first Strip began, or without one from the first sound; it may be under 0. */
 export type Clip = Pick<Film, 'scenes' | 'audio'>
 
+/** The voice of a clip (ADR 0017): it is heard where its Scene shows the clip, so only an edit of the Scene moves it. */
+export const isVoice = (a: Audio | undefined) => a?.scene !== undefined
 const without = <T>(list: T[], places: readonly number[]) => list.filter((_, i) => !places.includes(i))
 const lists = (film: Partial<Film>, s: Pick<Selection, 'strip' | 'sound'>): Partial<Film> => ({ ...(s.strip.length && { scenes: film.scenes }), ...(s.sound.length && { audio: film.audio }) })
 
@@ -21,7 +23,7 @@ const lists = (film: Partial<Film>, s: Pick<Selection, 'strip' | 'sound'>): Part
 export function edited(film: Film, shifts: TimeShift[], edit: (film: Film) => Partial<Film>): Partial<Film> {
   if (!film.soundFollows) return edit(film)
   const go = (times: number[]) => shifts.filter((r) => r.by).reduce(followed, times)
-  const [starts, times] = [go(film.audio.map((a) => a.start)).map((t, i) => (film.audio[i].locked ? film.audio[i].start : t)), go((film.markers ?? []).map((m) => m.time))]
+  const [starts, times] = [go(film.audio.map((a) => a.start)).map((t, i) => (film.audio[i].locked || isVoice(film.audio[i]) ? film.audio[i].start : t)), go((film.markers ?? []).map((m) => m.time))]
   const along = {
     ...(film.audio.some((a, i) => a.start !== starts[i]) && { audio: film.audio.map((a, i) => ({ ...a, start: starts[i] })) }),
     ...(film.markers?.some((m, i) => m.time !== times[i]) && { markers: film.markers.map((m, i) => ({ ...m, time: times[i] })) }),
@@ -33,7 +35,7 @@ export function edited(film: Film, shifts: TimeShift[], edit: (film: Film) => Pa
 export const removed = (film: Film, s: Selection) => lists({ scenes: withJoins(film.scenes, without(film.scenes, s.strip), without([...film.scenes.keys()], s.strip)), audio: without(film.audio, s.sound) }, s)
 
 export function copied(film: Film, s: Selection, rows: Row[]): Clip {
-  const sounds = s.sound.map((i) => film.audio[i])
+  const sounds = s.sound.map((i) => film.audio[i]).filter((a) => !isVoice(a)) // that one comes with its Scene
   const from = s.strip.length ? (rows[s.strip[0]]?.start ?? 0) : Math.min(...sounds.map((a) => a.start))
   return { scenes: s.strip.map((i) => (s.strip.includes(i - 1) ? film.scenes[i] : unjoined(film.scenes[i]))), audio: sounds.map(({ locked: _, ...a }) => ({ ...a, start: tidy(a.start - from) })) } // a copy is free to go where it is put
 }

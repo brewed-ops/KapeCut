@@ -72,3 +72,10 @@ test('sounds and markers stay where they are, or follow what was put in and take
   })
   expect(edited(on, [{ at: 9, by: 1 }], (f) => ({ scenes: f.scenes }))).toEqual({ scenes: film.scenes }) // nothing that late: not written
 })
+
+test('a clip\'s voice is not moved after the Scenes and not copied: it goes where its picture goes by itself (ADR 0017)', () => {
+  const voice = sound('me.flac', 1, { scene: 'a.html', from: 10 })
+  const on: Film = { scenes: ['b.html', 'a.html'], audio: [voice, sound('b.wav', 2)], soundFollows: true }
+  expect(edited(on, [{ at: 0, by: 1 }], () => ({}))).toEqual({ audio: [voice, sound('b.wav', 3)] })
+  expect(copied(on, toggled(toggled(only('strip', 1), 'sound', 0), 'sound', 1), [{ start: 0, end: 1 }, { start: 1, end: 2 }])).toEqual({ scenes: ['a.html'], audio: [sound('b.wav', 1)] })
+})

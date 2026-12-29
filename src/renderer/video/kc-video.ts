@@ -1,4 +1,4 @@
-import { ALL_FORMATS, BlobSource, Input, VideoSampleSink, type VideoSample } from 'mediabunny'
+import { ALL_FORMATS, Input, UrlSource, VideoSampleSink, type VideoSample } from 'mediabunny'
 
 /** What kcVideo(src) gives a Scene (ADR 0007). */
 export type Video = {
@@ -88,15 +88,15 @@ export function openVideo(url: string): Video {
   }
   return video
 
-  // shortcut: reads the whole file into memory; fine for files of tens of MB, stream by range for long Video files.
   async function load() {
     const { protocol, host, pathname } = new URL(url)
     // The fetch goes through serve(), whose fileUnder keeps it in the Project folder; this keeps it a Project file, or one of the Template being saved (#85).
     if (protocol !== 'kapecut:' || host !== 'app' || !/^\/(project|saving)\//.test(pathname))
       throw new Error(`kcVideo: ${url} is not a file in the Project folder`)
-    const res = await fetch(url, { cache: 'no-store' })
+    const res = await fetch(url, { cache: 'no-store', headers: { range: 'bytes=0-0' } })
     if (!res.ok) throw new Error(`kcVideo: ${pathname} answered ${res.status}`)
-    input = new Input({ source: new BlobSource(await res.blob()), formats: ALL_FORMATS })
+    // Read piece by piece (serve() answers ranges): a phone's clip can be gigabytes, and each Scene opens its own.
+    input = new Input({ source: new UrlSource(url, { requestInit: { cache: 'no-store' }, getRetryDelay: () => null }), formats: ALL_FORMATS })
     const track = await input.getPrimaryVideoTrack()
     if (!track) throw new Error(`kcVideo: ${pathname} has no video track`)
     if (!(await track.canDecode())) throw new Error(`kcVideo: cannot decode ${pathname} (${track.codec})`)

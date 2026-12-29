@@ -13,6 +13,7 @@ import type { UpdateStatus } from '../main/update-status'
 import type { Activity } from './crew/activity'
 import type { Range } from './notes/notes'
 import type { Choice } from './new-project/choice'
+import type { Clip, FootageProgress, Seen, Taken as TakenClips } from './footage/footage'
 import type { Reference } from './style/reference'
 import type { ListedTemplate, Style } from './style/template'
 import type { TimeShift } from './timeline/strip-edits'
@@ -110,6 +111,24 @@ export type Bridge = {
     remove(): Promise<void>
     /** How far the stills are, 0 to 1. */
     onProgress(cb: (done: number) => void): void
+  }
+  /** The user's own clips (#114, ADR 0017), each with its voice as an Audio file. One job at a time, none during an Export. */
+  footage: {
+    /** Those still on the disk, in the order they came. */
+    list(): Promise<Clip[]>
+    /** Copies dropped videos, and those in dropped folders, into the Project. Clips that cannot be used are in `refused`; it
+     *  throws only when none can be taken now. A Project switch or a reload of the page stops it. */
+    take(files: File[]): Promise<TakenClips>
+    /** The same for what the open dialog picks. null: the user picked nothing. */
+    choose(): Promise<TakenClips | null>
+    /** Ends the copying: the job then resolves with `stopped`. */
+    stop(): Promise<void>
+    /** Takes a clip and its voice out of the Project, to the OS trash. The film is not looked at. */
+    remove(file: string): Promise<void>
+    /** How far the copying is, whoever began it; null: it ended. */
+    onProgress(cb: (p: FootageProgress | null) => void): void
+    /** Main asks whether the app can play a copy: how it looks, or a throw in plain words. */
+    onCheck(look: (file: string) => Promise<Seen>): void
   }
   /** The open Project's files ('/'-separated). choose copies picked files in and resolves to a message. */
   files: {

@@ -3,6 +3,7 @@ import { provide, type Command } from '../menus/commands'
 import { inTurn } from '../menus/turn'
 import type { SceneEntry } from '../viewer/project'
 import { frameAt } from '../viewer/project-time'
+import { isVoiceOf } from '../viewer/sounds'
 import { fileOf, MAX_SPEED, MIN_SPEED, plainEntry, playStrip, stripOf } from '../viewer/strips'
 import type { Select } from './select-ui'
 import { NONE, only, placeIn, type Selection } from './selection'
@@ -45,8 +46,16 @@ export function wirePace(o: { fps: number; select: Select; strips: HTMLElement; 
     return select.change(name, { scenes: next }, shifts, then, time)
   }
 
+  /** A voice at another speed would not be the one that was filmed, and at its own it would leave its picture: says so. */
+  const refuses = (places: readonly number[]) => {
+    const spoken = places.find((i) => select.film().audio.some((a) => isVoiceOf(a, fileOf(scenes()[i])) && stripOf(scenes()[i]).hold === undefined))
+    if (spoken === undefined) return false
+    select.say(`${fileOf(scenes()[spoken])} has a clip with its voice, and a voice only fits its picture at normal speed. Take the voice off the Timeline first, then try again`)
+    return true
+  }
   /** Strips at `places` play at `speed`; a hold among them stays as it is. */
   const setSpeed = (places: readonly number[], speed: number, then?: Selection) => {
+    if (speed !== 1 && refuses(places)) return false
     const moving = places.filter((i) => atSpeed(scenes()[i], speed))
     return moving.length > 0 && change(moving.length === 1 ? 'Change speed' : `Change speed of ${moving.length} Scenes`, moving, (entry) => atSpeed(entry, speed)!, undefined, then)
   }
@@ -91,6 +100,7 @@ export function wirePace(o: { fps: number; select: Select; strips: HTMLElement; 
     const places = targets()
     if (typeof places === 'string') return select.say(places)
     if (places.every((i) => stripOf(scenes()[i]).hold !== undefined)) return select.say('A hold shows one moment, so it has no speed. Drag one of its ends to make it longer or shorter')
+    if (places.every((i) => (stripOf(scenes()[i]).speed ?? 1) === 1) && refuses(places)) return // before a number is typed for nothing
     if (!select.now().strip.length) select.set(only('strip', places[0]))
     const at = o.strips.children[moving()[0]]?.getBoundingClientRect()
     if (!at) return

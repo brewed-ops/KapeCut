@@ -103,6 +103,8 @@ export function sceneLayout(reported: SceneState[], fps: number) {
         file, start: pt.sceneStart(i), end: pt.sceneEnd(i), len: plays[i]?.len ?? 0, error,
         off, speed, hold, problem: error ? undefined : plays[i]?.problem,
       })),
+    /** Each Strip with how it plays, none for one without Frames in the film: where a clip's voice goes (sounds.ts). */
+    strips: () => scenes.map(({ file }, i) => ({ file, start: pt.sceneStart(i), play: inFilm(i) })),
     /** The Project time Strip i shows Scene time t at; undefined when it does not. A hold is no moment passing, so never in one. */
     timeIn(i: number, t: number) {
       const play = inFilm(i)

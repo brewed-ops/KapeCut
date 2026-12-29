@@ -12,6 +12,7 @@ import type { UndoNames } from '../main/undo-list'
 import type { UpdateStatus } from '../main/update-status'
 import type { FilmLook, Loaded, Pick } from '../main/save-template'
 import type { Activity } from '../renderer/crew/activity'
+import type { Clip, FootageProgress, Seen, Taken as TakenClips } from '../renderer/footage/footage'
 import type { Reference } from '../renderer/style/reference'
 import type { ListedTemplate, Style } from '../renderer/style/template'
 import type { SceneEntry } from '../renderer/viewer/project'
@@ -104,6 +105,19 @@ const bridge = {
     use: (sure: boolean): Promise<'done' | 'edited'> => ipcRenderer.invoke('reference:use', sure),
     remove: (): Promise<void> => ipcRenderer.invoke('reference:remove'),
     onProgress: (cb: (done: number) => void) => void ipcRenderer.on('reference:progress', (_e, done: number) => cb(done)),
+  },
+  // The user's own clips (#114). Only a real File has a path; a dropped folder is one too.
+  footage: {
+    list: (): Promise<Clip[]> => ipcRenderer.invoke('footage:list'),
+    take: (files: File[]): Promise<TakenClips> => ipcRenderer.invoke('footage:take', files.map((f) => webUtils.getPathForFile(f))),
+    choose: (): Promise<TakenClips | null> => ipcRenderer.invoke('footage:choose'),
+    stop: (): Promise<void> => ipcRenderer.invoke('footage:stop'),
+    remove: (file: string): Promise<void> => ipcRenderer.invoke('footage:remove', file),
+    onProgress: (cb: (p: FootageProgress | null) => void) => void ipcRenderer.on('footage:progress', (_e, p: FootageProgress | null) => cb(p)),
+    onCheck: (look: (file: string) => Promise<Seen>) =>
+      void ipcRenderer.on('footage:check', (_e, id: number, file: string) =>
+        look(file).then((seen) => ipcRenderer.invoke('footage:checked', id, seen), (e) => ipcRenderer.invoke('footage:checked', id, null, e instanceof Error ? e.message : String(e))),
+      ),
   },
   files: {
     list: (): Promise<string[]> => ipcRenderer.invoke('files:list'),

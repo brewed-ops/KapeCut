@@ -377,13 +377,13 @@ export function deleteScene(dir: string, index: unknown, file: unknown, trash: (
   })
 }
 
-/** The sounds and markers of project.json after the film got longer or shorter before them; a locked sound stays (#100). */
+/** The sounds and markers of project.json after the film got longer or shorter before them; a locked sound stays (#100), and a clip's voice, whose start is Scene time. */
 const follow = (json: Record<string, unknown>, cut: TimeShift) => {
   const moved = (key: 'audio' | 'markers', time: string) => {
     const list = json[key] as Record<string, unknown>[] | undefined
     if (!list) return {}
     const times = followed(list.map((e) => e[time] as number), cut)
-    return { [key]: list.map((e, i) => (e.locked ? e : { ...e, [time]: times[i] })) }
+    return { [key]: list.map((e, i) => (e.locked || e.scene !== undefined ? e : { ...e, [time]: times[i] })) }
   }
   return { ...moved('audio', 'start'), ...moved('markers', 'time') }
 }

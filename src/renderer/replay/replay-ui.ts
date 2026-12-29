@@ -4,7 +4,7 @@ import { crew } from '../crew/crew-ui'
 import { clamp, type CursorId, type Goal, type World } from '../crew/motion'
 import { $ } from '../dom'
 import { askFirst, menusChanged, provide } from '../menus/commands'
-import { peaks, type Lane as AudioLane } from '../viewer/audio'
+import { peaks, type PlacedLane } from '../viewer/audio'
 import { playSound } from '../viewer/sounds'
 import { fullColour, PART_LANES, type FilmPart } from '../viewer/parts'
 import type { Size } from '../viewer/project'
@@ -19,7 +19,7 @@ type Wiring = {
   fps: number
   film(): Pick<Film, 'duration' | 'scenes' | 'parts'>
   /** The Audio files as the Timeline has them, a row each. */
-  lanes(): AudioLane[]
+  lanes(): PlacedLane[]
   /** Where a Part's clip is in the window, as high as its row of the Lane. */
   clip(part: FilmPart): Pick<DOMRect, 'top' | 'bottom'> | undefined
   /** False while an Export runs or project.json is broken. */
@@ -88,7 +88,9 @@ export function wireReplay(o: Wiring) {
     const film = o.film()
     const calm = matchMedia('(prefers-reduced-motion: reduce)').matches
     // The rows of the Audio files that are heard; a file that failed or starts after the end has none
-    const heard = o.lanes().flatMap((lane, row) => {
+    // A clip's voice is one row however often it is cut: it comes in with its first piece.
+    const heard = o.lanes().filter((lane, i, all) => all.findIndex((l) => l.entry === lane.entry) === i).flatMap((lane) => {
+      const row = lane.entry!
       const { file, start, buffer } = lane
       const { from, len } = playSound(lane, buffer?.duration ?? 0)
       if (!buffer || !len || start >= film.duration) return []
