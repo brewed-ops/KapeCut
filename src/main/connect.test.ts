@@ -166,7 +166,9 @@ test('Not now ends the sign-in and what an npm install puts around it, but not t
     await vi.waitFor(() => expect(() => process.kill(own, 0)).toThrow(), 5000)
     expect(() => process.kill(browser, 0)).not.toThrow()
   } finally {
-    process.kill(browser, 'SIGKILL')
+    try {
+      process.kill(browser, 'SIGKILL')
+    } catch {} // gone: said above
   }
 })
 

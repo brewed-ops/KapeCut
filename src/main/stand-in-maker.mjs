@@ -24,9 +24,9 @@ if (how === 'offline') {
 }
 if (how === 'refused') process.exit(1)
 if (how === 'browser') {
-  // One it started that must live on when the sign-in is ended, as the user's browser does.
+  // One it started that must live on when the sign-in is ended, as the user's browser does. detached: on Windows a child of node goes with it.
   const [file, args] = process.platform === 'win32' ? [join(process.env.SystemRoot, 'System32', 'ping.exe'), ['-n', '60', '127.0.0.1']] : ['/bin/sleep', ['60']]
-  const browser = spawn(file, args, { stdio: 'ignore', windowsHide: true })
+  const browser = spawn(file, args, { stdio: 'ignore', windowsHide: true, detached: true })
   writeFileSync(join(home, 'pids.json'), JSON.stringify({ own: process.pid, browser: browser.pid }))
 }
 console.log('If your browser did not open, navigate to this URL to authenticate: https://example.com/secret-looking-part')
