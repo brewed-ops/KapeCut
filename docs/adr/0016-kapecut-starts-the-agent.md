@@ -42,6 +42,12 @@ accounts is in `src/renderer/connect/words.ts` with the day it was read. Look ag
 Ending a sign-in ends that program alone, as the browser may be its child. After an npm install on Windows its own child then waits on
 until its page is given up.
 
+**Start** (#119, `renderer/agent/run-ui.ts`) is one for both ways a film begins: `connect()`, then a Run with the film prompt
+(`filmPrompt`). That prompt names files and holds no word of the user: what they wrote is in the brief (ADR 0018). It says that nobody can
+answer; what the Agent then decides by itself is in SKILL.md, "KapeCut started you", so it can grow without the prompt. The page keeps no
+state of a Run: it hears the news again after a reload, and `run-view.ts` makes the words from them. It says only what the Agent did,
+once it did it, and never that a film was checked: in Claude's sandbox on a Mac no browser can start, so the Agent cannot see its Scenes.
+
 **Ending.** Stop, opening another Project (after a question) and quitting (without one) end the program and all it started. On a Mac it gets
 a polite end, then everything seen under it is ended, by parent and by process group, as Agents give commands a group of their
 own. On Windows it is `taskkill /t`. A Run without a word for 15 minutes is ended too. A page that reloads keeps the Run and hears it all again.

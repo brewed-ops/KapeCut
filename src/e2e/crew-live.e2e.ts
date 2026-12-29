@@ -3,7 +3,7 @@ import type { crew } from '../renderer/crew/crew-ui'
 import { CURSORS, type CursorId } from '../renderer/crew/motion'
 import { boxOf } from './box'
 import { launch } from './launch'
-import { fromScratch, item, open, pick } from './menu'
+import { fromScratch, item, open, pick, toEditor } from './menu'
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -133,6 +133,8 @@ test('the Style copied in from the wall is no save of the Agent: the log in the 
   try {
     await fromScratch(page)
     await page.getByRole('button', { name: 'Use this style' }).click({ timeout: 15_000 })
+    await expect(page.locator('#pick')).toBeHidden()
+    await toEditor(page)
     await expect(page.locator('.set-up')).toContainText('Style:')
     await page.waitForTimeout(1500) // its events are in by now
     writeFileSync(join(dir, 'one.html'), scene('red'))

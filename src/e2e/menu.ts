@@ -28,15 +28,22 @@ export const native = (app: ElectronApplication, menu: string) =>
     const items = Menu.getApplicationMenu()?.items.find((i) => i.label === menu)?.submenu?.items ?? []
     return items.filter((i) => i.type !== 'separator').map((i) => ({ label: i.label, enabled: i.enabled, checked: i.checked, role: i.role, rows: i.submenu?.items.map((r) => r.label) }) as Native)
   }, menu)
-/** An empty folder opens on the first screen of a new Project (#113): this takes its first choice and goes on to the style screen. */
+/** An empty folder opens on the first screen of a new Project (#113): this takes its first choice and goes on over From scratch (#119) to the wall of Templates. */
 export async function fromScratch(page: Page) {
   await page.getByRole('button', { name: /^From scratch/ }).click({ timeout: 15_000 })
-  await expect(page.locator('#new')).toBeHidden()
+  await expect(page.locator('#follow, #pick').filter({ visible: true })).toBeVisible()
+  if (await page.locator('#follow').isVisible()) await page.getByRole('button', { name: 'Pick a look yourself' }).click()
+  await expect(page.locator('#pick')).toBeVisible()
 }
-/** A folder with no Scenes opens there or, once that was answered, on the style screen (#80): this goes on to the Set-up state behind both. */
-export async function startWithoutStyle(page: Page) {
-  await expect(page.locator('#new, #pick').filter({ visible: true })).toBeVisible({ timeout: 15_000 })
-  if (await page.locator('#new').isVisible()) await fromScratch(page)
-  await page.getByRole('button', { name: 'Start without a style' }).click({ timeout: 15_000 })
-  await expect(page.locator('#pick')).toBeHidden()
+/** From any screen of a new Project to the Set-up state behind them, the way of who runs an Agent of their own. */
+export async function toEditor(page: Page) {
+  await expect(page.locator('#new, #follow, #pick').filter({ visible: true })).toBeVisible({ timeout: 15_000 })
+  if (await page.locator('#pick').isVisible()) {
+    await page.locator('#pick').getByRole('button', { name: 'Back' }).click()
+    await expect(page.locator('#follow, .set-up').filter({ visible: true }).first()).toBeVisible()
+  }
+  if (await page.locator('#follow').isVisible()) await page.locator('#follow').getByRole('button', { name: 'Back' }).click()
+  if (await page.locator('#new').isVisible()) await page.getByRole('button', { name: 'Use my own agent' }).click()
+  await expect(page.locator('#new, #follow, #pick').filter({ visible: true })).toHaveCount(0)
 }
+export const startWithoutStyle = toEditor

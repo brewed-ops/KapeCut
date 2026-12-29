@@ -13,16 +13,26 @@ const hasHandshake = async () => (await Promise.all(HANDSHAKES.map(exists))).inc
 
 let idleMs = IDLE_MS
 let connected = false
+let running = false
 /** True once the Agent's handshake is in the open Project. */
 export const isConnected = () => connected
 let redraw = () => {} // the status's own redraw, once it is wired
 let active = () => {} // and what counts as activity
+let rest = () => {} // and its end
 
 /** "Agent working" in place of the status, while the Crew shows what the Agent saves (#76). The live text keeps the status: the
  * Crew log reads out the work. */
 export const showWorking = (on: boolean) => {
   if (on) active() // a line in the activity log is no saved file, but it is work
   $('agent-status').toggleAttribute('data-working', on)
+}
+
+/** KapeCut runs the Agent itself (ADR 0016): it is connected and active, whatever the files say so far, and at rest once the Run ends. */
+export function setRunning(on: boolean) {
+  if (running === on) return
+  running = on
+  if (!on) rest(), $('agent-status').removeAttribute('data-working')
+  redraw()
 }
 
 /** Sets the idle time (Settings), before or after the status is wired; then it follows at once. */
@@ -53,13 +63,13 @@ export async function wireAgentStatus(opened: number) {
   let timer: ReturnType<typeof setTimeout> | undefined
   const show = () => {
     const now = Date.now()
-    const status = agentStatus(connected, last, now, idleMs)
+    const status = running ? 'active' : agentStatus(connected, last, now, idleMs)
     clearTimeout(timer)
-    if (status === 'active') timer = setTimeout(show, last + idleMs - now) // the exact idle moment
+    if (status === 'active' && !running) timer = setTimeout(show, last + idleMs - now) // the exact idle moment
     if (box.dataset.s === status) return // the live region speaks only on a change
     box.dataset.s = status
     $('agent-status-text').textContent = box.title = LABEL[status]
-    $('connect-bar').hidden = connected
+    $('connect-bar').hidden = connected || running
     menusChanged() // Crew names it by the same state
   }
   const activity = () => {
@@ -86,6 +96,7 @@ export async function wireAgentStatus(opened: number) {
   setInterval(show, 60_000) // also catches a timer the OS held back while asleep
   redraw = show
   active = activity
+  rest = () => (sessionStorage.removeItem(key), (last = -Infinity))
   show()
   box.hidden = false // only now: never a flash of the wrong state before the check
 }

@@ -78,6 +78,8 @@ export type Bridge = {
      *  hand, so nothing happened, ask the user and call again with sure. Throws when a style folder is there that is no
      *  Style, or during an Export. */
     use(id: string, sure: boolean): Promise<'done' | 'edited'>
+    /** Takes the Style out again, to the OS trash. Without one, or with a style folder that is no Style, nothing happens. */
+    none(): Promise<void>
     /** The open Project's Style as it is on disk now, null without one. */
     style(): Promise<Style | null>
     /** The user's own only (#85). rename throws on a name that is taken; delete moves the folder to the OS trash. */
@@ -210,8 +212,9 @@ export type Bridge = {
     /** Ends it and all it started. Its last news is then `failed`, reason `stopped`. Nothing at work: does nothing. */
     stop(): Promise<void>
     /** Called with all news of the open Project's last run, also after a reload, then with each as it comes. A run is over
-     *  with `done`, `failed`, `needs-sign-in` or `plan-used-up`: exactly one, always the last. */
-    onNews(cb: (news: AgentNews) => void): void
+     *  with `done`, `failed`, `needs-sign-in` or `plan-used-up`: exactly one, always the last. Resolves once what was there
+     *  already is told. */
+    onNews(cb: (news: AgentNews) => void): Promise<void>
   }
   /** For connect/connect-ui.ts alone (#112): anything else asks its connect(). */
   connect: {

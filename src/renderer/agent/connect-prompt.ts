@@ -1,4 +1,4 @@
-// The prompts KapeCut copies for the Agent: the Connect prompt, the Fix prompts, the Parts prompt, the Editable Parts prompt, the Restyle prompt, the Style prompt and the Reference prompt (GLOSSARY).
+// The prompts KapeCut copies for the Agent, and the film prompt it gives one it starts itself: the Connect prompt, the Fix prompts, the Parts prompt, the Editable Parts prompt, the Restyle prompt, the Style prompt and the Reference prompt (GLOSSARY).
 import { REFERENCE, type Reference } from '../style/reference'
 import type { Style } from '../style/template'
 import { HANDSHAKE } from './status'
@@ -41,6 +41,17 @@ export const connectPrompt = ({ project, session, skill, state, style, told }: {
 ${checkFirst(project, session)}
 Then write ${HANDSHAKE} in the Project so KapeCut shows you as connected.
 ${told ? TOLD : ''}${style ? followStyle(style) : ''}${NEXT[state]}`
+
+/**
+ * The film prompt (GLOSSARY): what Start gives the Agent that KapeCut runs itself (ADR 0016), for both ways a film begins: the brief says
+ * which. What the user wrote is in files and never in here. The rest is in SKILL.md, as nobody is there to answer.
+ */
+export const filmPrompt = ({ project, skill }: { project: string; skill: string }) =>
+  `${readFirst(skill)}, then follow "KapeCut started you" in them.
+Project folder (open in KapeCut now, and the folder you are in): ${oneLine(project)}
+Write ${HANDSHAKE} in it first, so KapeCut shows you as connected.
+What the user told KapeCut is in \`.kapecut/brief.json\`, their clips in \`.kapecut/footage.json\` and their size in \`project.json\`. With a \`style/style.md\` there, that is the look they picked.
+Make the whole film now. Nobody can answer you, so never ask anything and never wait for a yes: decide what they left open. When the film has Scenes already, an earlier run was cut short: keep those and finish it.`
 
 /** Told: the user filled in the brief (#115), so whatever prompt they give an Agent, it hears of it. */
 const TOLD = `What I told KapeCut about this video is in \`.kapecut/brief.json\`: read it first and follow "What the user told KapeCut" in the instructions. Ask me only what it does not say.\n`

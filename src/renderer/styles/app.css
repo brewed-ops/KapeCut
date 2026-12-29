@@ -29,6 +29,7 @@
 @import '../zone/zone.css';
 @import '../replay/replay.css';
 @import '../connect/connect.css';
+@import '../agent/run.css';
 @import '../new-project/new-project.css';
 @import '../new-project/follow.css';
 
@@ -377,7 +378,7 @@ main .stage:not(:has(> iframe)) { width: 100%; height: 100%; aspect-ratio: auto;
 
 /* Set-up state (#51): the folder has no project.json yet; Scenes and Timeline wait for the Agent */
 .set-up { display: grid; place-content: center; gap: 10px; padding: 28px; text-align: center; color: var(--muted); font-size: 13px; line-height: var(--lead-dense); }
-.set-up h2 { margin: 0; font: 24px/var(--lead-display) var(--display); letter-spacing: var(--track-display); color: var(--text); }
+.set-up h2 { outline: none; margin: 0; font: 24px/var(--lead-display) var(--display); letter-spacing: var(--track-display); color: var(--text); }
 .set-up h2 b { color: var(--accent); font-weight: inherit; }
 .set-up p { margin: 0 auto; max-width: 46ch; }
 .set-up .chosen { color: var(--text); }

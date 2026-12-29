@@ -56,6 +56,7 @@ const draft = (project) => cpSync('skills/templates/stand-in', join(project, '.k
 try {
   await session('own', false, async ({ page, project, shoot, all, answer, state }) => {
     await page.locator("#new [data-way='scratch']").click({ timeout: 30_000 }) // past the first screen of a new Project
+    await page.locator('#look-pick').click()
     await page.locator('#pick video.on').first().waitFor({ timeout: 30_000 })
     await shoot('entry')
     await page.setViewportSize({ width: 1000, height: 600 })

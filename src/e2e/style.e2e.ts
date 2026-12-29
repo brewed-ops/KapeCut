@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { boxOf } from './box'
 import { launch } from './launch'
-import { fromScratch, item, open, pick, startWithoutStyle } from './menu'
+import { fromScratch, item, open, pick, startWithoutStyle, toEditor } from './menu'
 // @ts-expect-error plain JS, shared with the shot script
 import { manyTemplates } from '../../scripts/many-templates.mjs'
 
@@ -46,6 +46,7 @@ test('from the wall to an Agent\'s first Scene: the shipped stand-in becomes the
     await page.getByRole('button', { name: 'Use this style' }).click()
 
     await expect(page.locator('#pick')).toBeHidden()
+    await toEditor(page) // back on the From scratch screen (#119), and on
     await expect(page.locator('.set-up')).toContainText('Style: Stand-in')
     expect(readFileSync(join(dir, 'style', 'style.md'), 'utf8')).toBe(readFileSync('skills/templates/stand-in/style.md', 'utf8'))
     // The Library shows it as one item, and its Scenes are not the film's.

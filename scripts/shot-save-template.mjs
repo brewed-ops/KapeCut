@@ -107,7 +107,10 @@ try {
     await shoot(page, 'lack')
   })
   const wall = async (page, name) => {
-    await page.locator("#new [data-way='scratch']").click({ timeout: 30_000 }) // past the first screen of a new Project
+    const [first, words] = [page.locator("#new [data-way='scratch']"), page.locator('#look-pick')]
+    await first.or(words).filter({ visible: true }).waitFor({ timeout: 30_000 })
+    if (await first.isVisible()) await first.click() // the first screen of a new Project, which one begun before is past
+    await words.click()
     await page.locator('#pick video.on').first().waitFor({ timeout: 30_000 })
     await page.mouse.move(700, 60)
     await page.waitForTimeout(500)
