@@ -1,5 +1,6 @@
 import { $ } from '../dom'
 import { menusChanged, provide } from '../menus/commands'
+import { inTurn } from '../menus/turn'
 import type { Marker } from '../viewer/project'
 import { frameAt, frameCount } from '../viewer/project-time'
 import type { createTransport } from '../viewer/transport'
@@ -36,13 +37,14 @@ export function wireMarkers(o: {
     const now = o.list()[i]
     return now && now.id === m.id && (m.id !== undefined || now.name === m.name) ? now : undefined
   }
-  const change = (what: string, i: number, m: Marker, to: (now: Marker) => Marker | null, hold?: string) => {
-    const now = still(i, m)
-    const next = now && to(now)
-    if (now && !(next && next.time === now.time && next.name === now.name)) o.edit(what, o.list().flatMap((x, j) => (j !== i ? [x] : next ? [next] : [])), hold)
-  }
+  const change = (what: string, i: number, m: Marker, to: (now: Marker) => Marker | null, hold?: string) =>
+    inTurn(() => {
+      const now = still(i, m)
+      const next = now && to(now)
+      if (now && !(next && next.time === now.time && next.name === now.name)) o.edit(what, o.list().flatMap((x, j) => (j !== i ? [x] : next ? [next] : [])), hold)
+    })
   const remove = (i: number, m: Marker) => change('Remove marker', i, m, () => null)
-  const move = (i: number, m: Marker, time: number, hold?: string) => change('Move marker', i, m, (now) => ({ ...now, time: Math.max(0, time) }), hold)
+  const move = (i: number, m: Marker, to: (now: number) => number, hold?: string) => change('Move marker', i, m, (now) => ({ ...now, time: Math.max(0, to(now.time)) }), hold)
 
   // Its name, asked in a small window over it. However that closes, what was typed is kept, but for Escape and Remove.
   let naming: { i: number; marker: Marker } | undefined
@@ -127,7 +129,8 @@ export function wireMarkers(o: {
     el.addEventListener('pointerup', (e) => {
       if (e.pointerId !== drag?.id || !drag.far) return
       dragged = true
-      move(i, m, drag.to)
+      const { to } = drag
+      move(i, m, () => to)
     })
     el.addEventListener('lostpointercapture', (e) => {
       if (e.pointerId !== drag?.id) return
@@ -140,11 +143,10 @@ export function wireMarkers(o: {
     el.addEventListener('dblclick', () => askName(i))
     el.addEventListener('keydown', (e) => {
       if (!e.repeat) holding = crypto.randomUUID()
-      const at = still(i, m)?.time ?? m.time // not this block's: a held key presses again before the row is drawn anew
       if (e.key === 'Delete' || e.key === 'Backspace') remove(i, m)
       else if (e.key === 'F2') askName(i)
-      else if (e.key === 'ArrowLeft') move(i, m, (frameCount(at, fps) - 1) / fps, holding)
-      else if (e.key === 'ArrowRight') move(i, m, (frameAt(at, fps) + 1) / fps, holding)
+      else if (e.key === 'ArrowLeft') move(i, m, (at) => (frameCount(at, fps) - 1) / fps, holding)
+      else if (e.key === 'ArrowRight') move(i, m, (at) => (frameAt(at, fps) + 1) / fps, holding)
       else return
       e.preventDefault()
       e.stopPropagation() // not the transport's Frame step, nor Delete Scene

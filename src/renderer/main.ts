@@ -26,6 +26,7 @@ import { ffmpegDetail } from './setup/setup'
 import { openVideo } from './video/kc-video'
 import { menusChanged, provide } from './menus/commands'
 import { wireMenus } from './menus/menus-ui'
+import { inTurn } from './menus/turn'
 import { wireUndo } from './menus/undo-ui'
 import { wireScenes } from './scenes/scenes-ui'
 import { wirePartEdits } from './timeline/part-edits'
@@ -159,6 +160,8 @@ async function openProject(dir: string, opened: Project & { name: string }, path
   let layout = sceneLayout([], project.fps)
   let film: FilmPart[] = [] // every Part in Project time, new after each reload
   let shown: Slot | undefined // the Scene page on screen
+  let peeking: { scene: number; file: string; sceneTime: number } | null = null // what a trim's drag has the Stage show instead
+  const lengths = new Map<string, number>() // of every Scene that opened, also once it left the film
   let drawing: Promise<unknown> = Promise.resolve() // the last draw, done or not
   let draws = 0 // bumped per draw, so a slow async draw never shows its page over a later one
   const win = (slot: Slot) => slot.frame.contentWindow as unknown as SceneWindow
@@ -304,6 +307,7 @@ async function openProject(dir: string, opened: Project & { name: string }, path
       )
       const w = win(slot)
       const total = (slot.total = (await openScene(w, project.size, t)).total)
+      lengths.set(slot.file, total)
       slot.beats = sceneBeats(w, total)
       slot.error = slot.drawError = slot.thumbs = undefined
       applyEdits(slot) // again: a drag may have gone on while it opened
@@ -345,7 +349,8 @@ async function openProject(dir: string, opened: Project & { name: string }, path
     showError(error, 'Scene error', sceneFixPrompt({ project: dir, ...paths, scene, error }))
   // Draws Project time t. At a cut the next Scene page shows only once it has drawn, so no blank Frame shows.
   const render = (t: number) => {
-    const { slot, sceneTime, scene } = slotAt(t)
+    const held = peeking && slots.get(peeking.file)
+    const { slot, sceneTime, scene } = held ? { ...peeking!, slot: held } : slotAt(t)
     tl.at(t, scene)
     const me = ++draws
     scenes.mark(scene)
@@ -428,10 +433,14 @@ async function openProject(dir: string, opened: Project & { name: string }, path
     fps: project.fps,
     film: () => project,
     parts: hand,
-    rows: () => sceneLayout(statesOf(project.scenes), project.fps).rows(),
+    rows: (scenes = project.scenes) => {
+      const states = statesOf(scenes).map((s) => ({ ...s, total: s.total ?? lengths.get(s.file) }))
+      return sceneLayout(states, project.fps).rows().map((r, i) => ({ ...r, total: states[i].total }))
+    },
     time: () => tr.time,
+    seek: (t) => (tr.pause(), tr.seek(t)),
     duration: (file) => decoded.find((l) => l.file === file)?.buffer?.duration,
-    edit: (name, change, hold) => void saveEdit(name, change, hold),
+    edit: (name, change, hold, seek) => void saveEdit(name, change, hold, seek),
     paused: () => viewerPaused,
     busy: () => notes.busy(),
     say: (text) => files.say(text),
@@ -444,7 +453,16 @@ async function openProject(dir: string, opened: Project & { name: string }, path
   const tl = wireTimeline(project.fps, tr, { list: () => project.audio, edit: (name, audio, hold) => void saveEdit(name, { audio }, hold) }, {
     list: () => project.markers ?? [],
     edit: (name, markers, hold) => void saveEdit(name, { markers }, hold),
-  }, select, hand, dir)
+  }, select, {
+    scenes: () => project.scenes,
+    total: (file) => slots.get(file)?.total,
+    follows: () => !!project.soundFollows,
+    peek: (at) => {
+      peeking = at
+      if (!tr.reloading) void Promise.resolve(render(tr.time)).catch(() => {}) // the Stage says what a Scene threw
+    },
+    pause: () => tr.pause(),
+  }, hand, dir)
   // A Note finds its Frame by Scene + Scene time, so it stays put when Claude re-orders the Scenes; a span by its start.
   const notes = wireNotes({
     size: project.size,
@@ -553,7 +571,7 @@ async function openProject(dir: string, opened: Project & { name: string }, path
     dir,
     scenes: pages,
     audio: () => project.audio.map((a) => a.file),
-    place: (file) => place(file),
+    place: (file) => inTurn(() => place(file)),
     spare: { find: findSpare, show: (list) => scenes.spare(list.map((file) => ({ file, thumb: lastSeen.get(file) }))) },
   })
   const place = (file: string) => saveEdit('Add sound', { audio: [...project.audio, { file, start: frameAt(tr.time, project.fps) / project.fps, volume: 1 }] })
@@ -583,6 +601,16 @@ async function openProject(dir: string, opened: Project & { name: string }, path
     },
     mute: { run: () => mute.click(), enabled: () => !mute.hidden, checked: () => mute.getAttribute('aria-pressed') === 'true' },
   })
+  // Sound follows (#96): whether sounds and markers move with the Scenes before them. Kept in the Project, so undo has it too.
+  const follows = $('sound-follows')
+  const showFollows = () => {
+    follows.setAttribute('aria-pressed', String(!!project.soundFollows))
+    menusChanged()
+  }
+  const toggleFollows = () => inTurn(() => saveEdit('Sound follows', { soundFollows: !project.soundFollows }))
+  follows.addEventListener('click', toggleFollows)
+  provide({ 'sound-follows': { run: toggleFollows, checked: () => !!project.soundFollows } })
+  showFollows()
   // The way in for every edit the app makes to project.json (#91): shown at once, then written by main, which puts only
   // what changed into the file on disk and gives it to Undo by its name. hold: the same for each write of one held key.
   // A re-read keeps the page's own values when an edit was being written or was made while it read: the disk it read may
@@ -590,13 +618,14 @@ async function openProject(dir: string, opened: Project & { name: string }, path
   let writes = 0
   let edits = 0
   let behind = false
-  const saveEdit = async (name: string, change: Editable, hold?: string) => {
+  const saveEdit = async (name: string, change: Editable, hold?: string, seek?: number) => {
     if (projectError) return files.say('project.json has an error. Fix it, save, then try again') // main would refuse it too
     const from = Object.fromEntries(Object.keys(change).map((k) => [k, project[k as keyof Editable]])) as Editable
     project = { ...project, ...change }
+    showFollows()
     if (change.audio) (void loadAudio(true), void files.refresh())
     // In the queue, as an open Scene page must not go while a reload waits for it.
-    if (change.scenes) queue = queue.catch(() => {}).then(() => reload(sync())).then(() => files.refresh()).catch((e) => showError(errorText(e), 'Project error'))
+    if (change.scenes) queue = queue.catch(() => {}).then(() => reload(sync())).then(() => (seek !== undefined && tr.seek(seek), files.refresh())).catch((e) => showError(errorText(e), 'Project error'))
     edits++
     writes++
     try {
@@ -648,7 +677,7 @@ async function openProject(dir: string, opened: Project & { name: string }, path
     broken: () => !!projectError,
     notes,
     changed: () => queueSave('project.json'),
-    putIn: select.putIn,
+    putIn: (file) => inTurn(() => select.putIn(file)),
     trashed: () => void files.refresh(),
   })
 
@@ -669,7 +698,8 @@ async function openProject(dir: string, opened: Project & { name: string }, path
         // shortcut: a new Design size or fps reopens the page; rebuild in place if that turns out common.
         if (next.size.w !== project.size.w || next.size.h !== project.size.h || next.fps !== project.fps) return keepTime(dir, tr.time), location.reload()
         const busy = writing || writes || made !== edits
-        project = busy ? { ...next, audio: project.audio, platforms: project.platforms, markers: project.markers, scenes: project.scenes } : next
+        project = busy ? { ...next, audio: project.audio, platforms: project.platforms, markers: project.markers, scenes: project.scenes, soundFollows: project.soundFollows } : next
+        showFollows()
         if (busy && writes) behind = true
         else if (busy) queueSave('project.json')
         projectError = undefined

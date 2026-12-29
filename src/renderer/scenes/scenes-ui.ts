@@ -6,6 +6,7 @@ import type { wireNotes } from '../notes/notes-ui'
 import { LAST_SCENE, type SceneEntry } from '../viewer/project'
 import { frameCount } from '../viewer/project-time'
 import { fileOf } from '../viewer/strips'
+import type { Ripple } from '../timeline/strip-edits'
 
 type Options = {
   fps: number
@@ -199,7 +200,7 @@ export function wireScenes(o: Options) {
   const deleteStatus = $('delete-scene-status')
   const [okDelete, cancelDelete] = ['delete-scene-ok', 'delete-scene-cancel'].map($) as HTMLButtonElement[]
   const detail = confirmDelete.querySelector('.detail')!
-  let deleting: { index: number; file: string } | undefined
+  let deleting: { index: number; file: string; cut: Ripple } | undefined
   /** A Scene's place in the order, and that order: one that is not in the film counts as if it came last, so all its Notes are its own. */
   const within = (index: number, file: string, order: SceneEntry[]): [number, SceneEntry[]] => (index < 0 ? [order.length, [...order, file]] : [index, order])
   // index: -1 for a page that is not in the film. file: the tile's own, so a grid about to redraw after an Agent's re-order never names another Scene.
@@ -211,7 +212,8 @@ export function wireScenes(o: Options) {
     // Another place in the film shows this page too: only this one goes, which can be undone, so the Notes stay.
     const shared = inFilm.filter((f) => f === file).length > 1
     const n = shared ? 0 : o.notes.onScene(...within(index, file, o.order())).length
-    deleting = { index, file }
+    const row = o.rows()[index]
+    deleting = { index, file, cut: row ? { at: row.start, by: row.start - row.end } : { at: 0, by: 0 } }
     $('delete-scene-text').textContent = shared ? `Take ${file} out of the film here?` : `Delete ${file}${n ? ` and its ${n} Note${n === 1 ? '' : 's'}` : ''}?`
     detail.textContent = shared ? 'Its page and its Notes stay, as the film shows this Scene in another place too. Undo brings it back.' : 'Its page moves to the trash.'
     // Refused up front when it could not finish: main would refuse a broken project.json, and Notes that cannot be
@@ -229,7 +231,7 @@ export function wireScenes(o: Options) {
     lockConfirm(confirmDelete, true) // so its answer lands in it, for the Scene it names
     try {
       if (d.index < 0) (await kapecut.project.trashPage(d.file), (order = o.order()))
-      else order = await kapecut.project.deleteScene(d.index, d.file)
+      else order = await kapecut.project.deleteScene(d.index, d.file, d.cut)
     } catch (e) {
       deleteStatus.textContent = errorText(e) // still open: Delete can be tried again
       void o.changed() // the list as main left it, whatever went wrong

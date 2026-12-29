@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { copied, keepsLocked, moved, nearestCut, placed, removed, type Film } from './film-edits'
+import { copied, edited, keepsLocked, moved, nearestCut, placed, removed, type Film } from './film-edits'
 import { only, toggled } from './selection'
 
 const sound = (file: string, start: number, more = {}) => ({ file, start, volume: 1, ...more })
@@ -50,4 +50,25 @@ test('a locked sound is still there, as it was: moved, changed or gone it is not
   for (const after of [[], [{ ...locked, start: 2 }], [{ ...locked, volume: 0.5 }], [{ file: 'a.wav', start: 1, volume: 1 }]]) expect(keepsLocked([locked], after)).toBe(false)
   expect(keepsLocked([locked, locked], [locked])).toBe(false)
   expect(copied({ scenes: [], audio: [locked] }, only('sound', 0), []).audio).toEqual([{ file: 'a.wav', start: 0, volume: 1 }])
+})
+
+test('a locked sound does not follow the Scenes; the others and the markers do', () => {
+  const locked = sound('a.wav', 2, { locked: true })
+  const on: Film = { scenes: ['a.html'], audio: [locked, sound('b.wav', 2)], markers: [{ time: 2 }], soundFollows: true }
+  expect(edited(on, [{ at: 0, by: 1 }], () => ({}))).toEqual({ audio: [locked, sound('b.wav', 3)], markers: [{ time: 3 }] })
+  expect(edited({ ...on, audio: [locked], markers: [] }, [{ at: 0, by: 1 }], () => ({}))).toEqual({})
+})
+
+test('sounds and markers stay where they are, or follow what was put in and taken out before them; what the edit adds stays put', () => {
+  const marked: Film = { ...film, markers: [{ time: 0.2 }, { time: 2.5, name: 'end' }] }
+  const cuts = [{ at: 1.5, by: -1.5 }, { at: 0, by: -1 }] // the third Strip and the first
+  const without = (f: Film) => removed(f, toggled(only('strip', 0), 'strip', 2))
+  expect(edited(marked, cuts, without)).toEqual({ scenes: [cut] })
+  const on = { ...marked, soundFollows: true }
+  expect(edited(on, cuts, without)).toEqual({ scenes: [cut], audio: [sound('x.wav', 0), sound('y.wav', 0.5, { volume: 0.3 })], markers: [{ time: 0 }, { time: 0.5, name: 'end' }] })
+  const clip = { scenes: ['d.html'], audio: [sound('z.wav', 0.1)] }
+  expect(edited(on, [{ at: 1, by: 2 }], (f) => placed(f, clip, { index: 1, time: 1 }).change)).toEqual({
+    scenes: ['a.html', 'd.html', cut, 'c.html'], audio: [sound('x.wav', 0.5), sound('y.wav', 4, { volume: 0.3 }), sound('z.wav', 1.1)], markers: [{ time: 0.2 }, { time: 4.5, name: 'end' }],
+  })
+  expect(edited(on, [{ at: 9, by: 1 }], (f) => ({ scenes: f.scenes }))).toEqual({ scenes: film.scenes }) // nothing that late: not written
 })

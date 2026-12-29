@@ -1,3 +1,4 @@
+import { inTurn } from '../menus/turn'
 import type { Lane } from '../viewer/audio'
 import type { Audio } from '../viewer/project'
 import { gainAt, playSound, volumeLine } from '../viewer/sounds'
@@ -67,6 +68,7 @@ export function wireSoundDrags(o: { fps: number; scale(): number; end(): number;
     chip.style.left = `${x + 10 + chip.offsetWidth <= room ? x + 10 : Math.max(0, x - 10 - chip.offsetWidth)}px`
   }
 
+  let held = '' // the press of a key on a volume point: its writes are one step, also as each layout draws the point anew
   let cancel: (() => void) | undefined // of the drag going on
   // First, so Escape does nothing else.
   window.addEventListener('keydown', (e) => e.key === 'Escape' && cancel && (e.preventDefault(), e.stopImmediatePropagation(), cancel()), true)
@@ -185,7 +187,13 @@ export function wireSoundDrags(o: { fps: number; scale(): number; end(): number;
       press(grip, wire(grip, change, name), el)
     }
 
-    const save = (next: Audio | undefined, name: string) => next && o.select.changeSound(i, sound, next, name)
+    /** An edit by a key or a double-click, of the sound as it is by then: a held key presses again before the Lanes are laid out anew. */
+    const save = (change: (a: Audio) => Audio | undefined, name: string, hold?: string) =>
+      inTurn(() => {
+        const a = o.select.sound(i, lane.file)
+        const next = a && change(a)
+        if (next) o.select.changeSound(i, a, next, name, hold)
+      })
     const full = () => volume.getBoundingClientRect().height || 1 // px from silent to full
     const shift = (dx: number, dy: number) => sideways(dx) || Math.abs(dy) >= RISE
     for (const [n, p] of (sound.points ?? []).entries()) {
@@ -202,13 +210,17 @@ export function wireSoundDrags(o: { fps: number; scale(): number; end(): number;
         return next
       }
       press(grip, wire(grip, move, 'Move volume point of sound', shift), grip)
-      const remove = () => save(pointRemoved(sound, n), 'Remove volume point of sound')
+      const remove = () => save((a) => (a.points?.[n] ? pointRemoved(a, n) : undefined), 'Remove volume point of sound')
       grip.addEventListener('dblclick', remove)
       // A point just clicked has the keys: Delete is for it, not for its sound.
       grip.addEventListener('keydown', (e) => {
         if (e.ctrlKey || e.metaKey || e.altKey) return
         const by = { ArrowUp: [0, 0.05], ArrowDown: [0, -0.05], ArrowLeft: [-1, 0], ArrowRight: [1, 0] }[e.key]
-        if (by) save(pointMoved(sound, duration, n, time + by[0] / o.fps, p.volume + by[1]), 'Move volume point of sound')
+        if (!e.repeat) held = crypto.randomUUID()
+        if (by) save((a) => {
+          const p = a.points?.[n]
+          return p && pointMoved(a, duration, n, a.start + p.time - (a.from ?? 0) + by[0] / o.fps, p.volume + by[1])
+        }, 'Move volume point of sound', held)
         else if (e.key !== 'Delete' && e.key !== 'Backspace') return
         else if (!e.repeat) remove()
         e.preventDefault()
@@ -244,7 +256,8 @@ export function wireSoundDrags(o: { fps: number; scale(): number; end(): number;
     })
     for (const name of ['pointerup', 'lostpointercapture'] as const) el.addEventListener(name, () => (waiting = false))
     el.addEventListener('dblclick', (e) => {
-      if (onLine && !(e.target as Element).closest('.grip')) save(pointAdded(sound, duration, Math.round(at(e.clientX) * o.fps) / o.fps), 'Add volume point to sound')
+      const time = Math.round(at(e.clientX) * o.fps) / o.fps
+      if (onLine && !(e.target as Element).closest('.grip')) save((a) => pointAdded(a, duration, time), 'Add volume point to sound')
     })
   }
 

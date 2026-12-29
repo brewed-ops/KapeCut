@@ -100,8 +100,10 @@ test('trim by either end: it catches, the wave stands still, and each drag is on
 
 test('by key: split and trims at the playhead, slips by the Frame, each one step; what cannot be done is said', () =>
   withFilm([PLAIN], async (page, dir) => {
-    await page.keyboard.press('ControlOrMeta+b')
+    await page.keyboard.press('BracketRight')
     await expect(page.locator('#files-status')).toHaveText('Click a sound on the Timeline first, then try again')
+    await page.keyboard.press('ControlOrMeta+b') // with nothing picked it is for the Scene under the playhead (#96)
+    await expect(page.locator('#files-status')).toHaveText('The playhead is on the first Frame of this Scene. Move it later, then try again')
     await lane(page).click({ position: { x: 60, y: 8 } })
     await seek(page, 8)
     await page.keyboard.press('ControlOrMeta+b')

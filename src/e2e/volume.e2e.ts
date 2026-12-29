@@ -96,6 +96,17 @@ test('the line sets the volume; points go on it, move and leave it, each one ste
     await expect.poll(() => sounds(dir)).toEqual([PLAIN])
   }))
 
+test('a held arrow key on a volume point is one step, however many times it repeats', () =>
+  withFilm([{ ...PLAIN, points: [{ time: 1, volume: 1 }, { time: 3, volume: 1 }] } as Sound], async (page, dir) => {
+    await lane(page).click({ position: { x: 60, y: 6 } })
+    await points(page).nth(1).click()
+    for (let i = 0; i < 6; i++) await page.keyboard.down('ArrowDown') // the second and later ones are repeats
+    await page.keyboard.up('ArrowDown')
+    await expect.poll(() => sounds(dir)[0].points![1]).toEqual({ time: 3, volume: 0.7 })
+    await undo(page)
+    await expect.poll(() => sounds(dir)[0].points![1]).toEqual({ time: 3, volume: 1 })
+  }))
+
 test('a press on the line that goes sideways moves the sound, and every handle can still be taken', () =>
   withFilm([{ ...PLAIN, from: 1, to: 5, volume: 0.45 }], async (page, dir) => {
     const width = (await boxOf(page.locator('#tl-track'))).width / 10

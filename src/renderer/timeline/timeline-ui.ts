@@ -2,6 +2,7 @@ import { $ } from '../dom'
 import { AUDIO_FILE_TYPE } from '../files/files-ui'
 import { icon } from '../icons'
 import { provide } from '../menus/commands'
+import { inTurn } from '../menus/turn'
 import type { wireNotes } from '../notes/notes-ui'
 import { peaks, strongestHit, wavePath, type Lane } from '../viewer/audio'
 import type { FilmBeat } from '../viewer/events'
@@ -11,6 +12,7 @@ import { frameAt, frameCount } from '../viewer/project-time'
 import { playSound } from '../viewer/sounds'
 import { follow, rubberband, rulerTicks, unrubberband, zoomAt, zoomed } from '../viewer/timeline'
 import type { createTransport } from '../viewer/transport'
+import { wireEdgeDrag } from './edge-drag'
 import { wireMarkers } from './markers'
 import { wireMarquee } from './marquee'
 import { wirePartDrag } from './part-drag'
@@ -22,6 +24,8 @@ import type { Kind } from './selection'
 import type { Catch, SnapPoint } from './snap'
 import { wireSnapping } from './snapping'
 import { wireSoundDrags } from './sound-drags'
+import type { Edge } from './strip-edits'
+import { readoutOf, wireTrim, type TrimFilm } from './trim'
 
 /** A Strip as the Timeline draws it: start, end in Project time, both its place when it is off. len: seconds it plays. problem: its Scene got shorter than it. */
 export type StripView = { file: string; start: number; end: number; len: number; off?: boolean; speed?: number; hold?: number; problem?: string; thumb?: string; error: boolean }
@@ -38,9 +42,10 @@ const WAVE_PER_SECOND = 50 // waveform buckets per second of audio: sharp enough
 // press it came from (the writes of one held key are one step). `marks` is the same for its markers (markers.ts).
 // A click picks a Strip or a sound, a drag from free room in a Lane (or anywhere under the ruler with Shift or Mod) all it goes
 // around; what is picked, and the commands on it, is `select` (select-ui.ts). Sounds picked together move together.
+// Either end of a Strip drags (trim.ts, over edge-drag.ts); `trims` is what that asks of the film.
 // The handles on a sound's block, which trim, fade and slip it, are sound-drags.ts.
 type Edits<T> = { list(): T[]; edit(name: string, list: T[], hold?: string): void }
-export function wireTimeline(fps: number, tr: ReturnType<typeof createTransport>, audio: Edits<Audio>, marks: Edits<Marker>, select: Select, hand: PartEdits, dir: string) {
+export function wireTimeline(fps: number, tr: ReturnType<typeof createTransport>, audio: Edits<Audio>, marks: Edits<Marker>, select: Select, trims: TrimFilm, hand: PartEdits, dir: string) {
   const [timeline, labels, scroll, track, ruler, noteLane, strips, lanes, playhead, dropAt] = ['timeline', 'tl-labels', 'tl-scroll', 'tl-track', 'ruler', 'note-lane', 'strips', 'lanes', 'playhead', 'drop-at'].map($)
   const pad = () => parseFloat(getComputedStyle(scroll).paddingLeft) // .tl-scroll pads both sides alike
   const MAX_PPS = 40 * frameCount(1, fps) // zoomed all the way in, a Frame is 40 px wide
@@ -102,6 +107,8 @@ export function wireTimeline(fps: number, tr: ReturnType<typeof createTransport>
     layoutPending = false
     layout()
   }
+  const edges = wireEdgeDrag({ fps, track, scroll, snapping, scale: k, held: holdLayout })
+  const trim = wireTrim({ fps, strips, drag: edges, select, film: trims, scale: k, layout: () => (layoutPending = true) })
   const soundDrags = wireSoundDrags({ fps, scale: k, end: () => drawnLength, snapping, select, hold: holdLayout, free: () => !lanesHeld, saved: () => (layoutPending = false) })
   const markers = wireMarkers({
     fps,
@@ -189,7 +196,10 @@ export function wireTimeline(fps: number, tr: ReturnType<typeof createTransport>
       const b = box.appendChild(Object.assign(document.createElement('button'), { title: `${word}: ${says}` }))
       ;[b.dataset.key, b.dataset.letter] = [key, letter]
       b.setAttribute('aria-label', `${word} ${waves[i].lane.file}`)
-      b.addEventListener('click', () => select.is('sound', i, waves[i]?.lane.file) && select.lane(i, key))
+      b.addEventListener('click', () => {
+        const { file } = waves[i].lane
+        inTurn(() => select.is('sound', i, file) && select.lane(i, key))
+      })
     }
     return box
   }
@@ -197,7 +207,16 @@ export function wireTimeline(fps: number, tr: ReturnType<typeof createTransport>
     const on = { muted: !!lane.muted, locked: !!lane.locked, solo: select.solo().includes(i) }
     for (const b of labels.querySelectorAll<HTMLElement>(`[data-sound="${i}"] button`)) b.setAttribute('aria-pressed', String(on[b.dataset.key as keyof typeof on]))
   }
-  select.watch(() => (mark(), parts.mark()))
+  // The end of a Strip picked for the keys, with how long the Strip is and how much that changed.
+  const markEnd = () => {
+    strips.querySelector('.edge.picked')?.classList.remove('picked')
+    const on = select.edge()
+    const s = on && list[on.at]
+    if (!on || !s || s.off || !select.is('strip', on.at, s.file)) return edges.hide()
+    strips.children[on.at]?.querySelector(`.edge.${on.edge}`)?.classList.add('picked')
+    edges.show((on.edge === 'start' ? s.start : s.end) * k(), readoutOf(s.end - s.start, on.was))
+  }
+  select.watch(() => (mark(), markEnd(), parts.mark()))
   /** A sound as it is read out: where it starts, which piece of the file plays, its fades, its volume, and its Lane's mute and lock. */
   const saysOf = (lane: Lane) => {
     const s = (n: number) => `${n.toFixed(2)}s`
@@ -257,6 +276,7 @@ export function wireTimeline(fps: number, tr: ReturnType<typeof createTransport>
         if (s.problem) add('badge', 'Too short')
         if (changed) add('mark', changed[0])
         add('len', `${s.len.toFixed(2)}s`)
+        for (const edge of ['start', 'end']) el.append(Object.assign(document.createElement('span'), { className: `edge ${edge}`, title: `Drag to trim the ${edge} of ${s.file}` }))
         return el
       }),
     )
@@ -281,7 +301,7 @@ export function wireTimeline(fps: number, tr: ReturnType<typeof createTransport>
         remove.hidden = !!lane.locked
         remove.setAttribute('aria-label', `Remove ${lane.file} from the Timeline`)
         remove.addEventListener('pointerdown', (e) => e.stopPropagation()) // the track would seek
-        remove.addEventListener('click', () => removeLane(i, lane.file))
+        remove.addEventListener('click', () => inTurn(() => removeLane(i, lane.file)))
         const el = row.appendChild(laneControl(lane, i))
         const play = lane.buffer && playSound(lane, lane.buffer.duration)
         const silent = play && !play.len // cut to a piece its file does not have
@@ -320,6 +340,7 @@ export function wireTimeline(fps: number, tr: ReturnType<typeof createTransport>
     playhead.style.left = `${Math.min(now, duration) * px}px`
     mark()
     drawLabels()
+    markEnd()
   }
   /** px into its row a block rests at. Not offsetLeft: that is a whole number, and half a pixel off would look like a drag to spring back from. */
   const restOf = (block: HTMLElement) => parseFloat(block.style.left) || 0
@@ -484,15 +505,16 @@ export function wireTimeline(fps: number, tr: ReturnType<typeof createTransport>
       holdLayout(false)
     })
     el.addEventListener('keydown', (e) => {
-      // The list's start, not this block's: a held key presses again before the lanes are laid out anew.
-      const start = audio.list()[i]?.start ?? lane.start
       if (!e.repeat) held = crypto.randomUUID()
+      const hold = held
+      // From the list's start, not this block's: a held key presses again before the lanes are laid out anew.
+      const step = (to: (start: number) => number) => inTurn(() => moveLane(i, lane.file, to(audio.list()[i]?.start ?? lane.start), hold))
       // The Frame before or after the start (a start between Frames goes to the nearest one that way).
       // Delete is the Remove command's, which takes what is picked: this one, unless it is among them.
       if (e.key === 'Delete' || e.key === 'Backspace') return void (picked('sound', i, lane.file) || (select.is('sound', i, lane.file) && select.click('sound', i, NO_KEYS)))
       if (e.key === 'Enter' && select.is('sound', i, lane.file)) select.click('sound', i, e)
-      else if (e.key === 'ArrowLeft') moveLane(i, lane.file, (frameCount(start, fps) - 1) / fps, held)
-      else if (e.key === 'ArrowRight') moveLane(i, lane.file, (frameAt(start, fps) + 1) / fps, held)
+      else if (e.key === 'ArrowLeft') step((start) => (frameCount(start, fps) - 1) / fps)
+      else if (e.key === 'ArrowRight') step((start) => (frameAt(start, fps) + 1) / fps)
       else return
       e.preventDefault()
       e.stopPropagation() // not the transport's Frame step
@@ -594,6 +616,8 @@ export function wireTimeline(fps: number, tr: ReturnType<typeof createTransport>
     const part = notes?.picksSpan() ? undefined : parts.partAt(on)
     if (!notes?.picksSpan() && !on.closest('#ruler, #marker-lane, #note-lane')) {
       const adds = select.adds(e)
+      const end = !adds && strip && on.closest('.edge')
+      if (end && trim(e, strip.i, (end.classList.contains('start') ? 'start' : 'end') as Edge, list[strip.i], (e) => (seekAt(e.clientX), select.is('strip', strip.i, strip.file) && select.click('strip', strip.i, NO_KEYS)))) return
       if (adds) return around.start(e, true, () => (strip ? select.click('strip', strip.i, e) : part?.id && select.click('part', hand.at(part), e)))
       if (part?.id) return partDrag.start(e, part, parts.endAt(on))
       // Free room in a Lane: a click goes there and lets go of what was picked.
@@ -671,8 +695,10 @@ export function wireTimeline(fps: number, tr: ReturnType<typeof createTransport>
     if (!file || !k()) return
     e.preventDefault()
     e.stopPropagation() // not a drop of files from disk
-    dropped = audio.list().length
-    audio.edit('Add sound', [...audio.list(), { file, start, volume: 1 }])
+    inTurn(() => {
+      dropped = audio.list().length
+      audio.edit('Add sound', [...audio.list(), { file, start, volume: 1 }])
+    })
   })
   scroll.addEventListener(
     'wheel',

@@ -1,4 +1,5 @@
 import type { EditRole, MenuEntry, MenuModel } from '../../main/menu'
+import { inTurn } from './turn'
 
 /**
  * Every action of the app, once (#67). The window menus (menus-ui.ts), the native menu bar (src/main/menu.ts) and the
@@ -14,6 +15,8 @@ type Row = {
   keys?: readonly string[]
   /** Held down, its key runs it again and again. */
   repeat?: true
+  /** It works on the film as it is, so it waits for an undo on its way (turn.ts). What only picks, plays or shows does not. */
+  edits?: true
   /** The OS runs it in the focused text field, its key included. With code of its own (Undo, Redo), that runs elsewhere. */
   role?: EditRole
   /** It has that command's keys too, and goes first while it can run and wants the press (takesKey). */
@@ -44,29 +47,32 @@ const LIST = [
       { id: 'undo', label: 'Undo', keys: ['Mod+Z'], role: 'undo' },
       { id: 'redo', label: 'Redo', keys: ['Shift+Mod+Z'], role: 'redo' },
       '-',
-      { id: 'cut', label: 'Cut', keys: ['Mod+X'], role: 'cut' },
-      { id: 'copy', label: 'Copy', keys: ['Mod+C'], role: 'copy' },
-      { id: 'paste', label: 'Paste', keys: ['Mod+V'], role: 'paste' },
-      { id: 'duplicate', label: 'Duplicate', keys: ['Mod+D'] },
-      { id: 'remove', label: 'Remove from the Timeline', instead: 'delete-scene' },
-      { id: 'split', label: 'Split at the playhead', keys: ['Mod+B'] },
-      { id: 'trim-start', label: 'Trim start to the playhead', keys: ['Alt+BracketLeft'] },
-      { id: 'trim-end', label: 'Trim end to the playhead', keys: ['Alt+BracketRight'] },
+      { id: 'cut', label: 'Cut', keys: ['Mod+X'], role: 'cut', edits: true },
+      { id: 'copy', label: 'Copy', keys: ['Mod+C'], role: 'copy', edits: true },
+      { id: 'paste', label: 'Paste', keys: ['Mod+V'], role: 'paste', edits: true },
+      { id: 'duplicate', label: 'Duplicate', keys: ['Mod+D'], edits: true },
+      { id: 'remove', label: 'Remove from the Timeline', instead: 'delete-scene', edits: true },
       { id: 'select-all', label: 'Select all', keys: ['Mod+A'], role: 'selectAll' },
       { id: 'select-none', label: 'Select nothing', keys: ['Escape'] },
       '-',
-      { id: 'nudge-back', label: 'Nudge a Frame earlier', keys: [','], repeat: true },
-      { id: 'nudge-on', label: 'Nudge a Frame later', keys: ['.'], repeat: true },
-      { id: 'nudge-back-10', label: 'Nudge 10 Frames earlier', keys: ['Shift+Comma'], repeat: true },
-      { id: 'nudge-on-10', label: 'Nudge 10 Frames later', keys: ['Shift+Period'], repeat: true },
-      { id: 'part-back', label: "Put Part back to the Scene's values" },
+      { id: 'nudge-back', label: 'Nudge a Frame earlier', keys: [','], repeat: true, edits: true },
+      { id: 'nudge-on', label: 'Nudge a Frame later', keys: ['.'], repeat: true, edits: true },
+      { id: 'nudge-back-10', label: 'Nudge 10 Frames earlier', keys: ['Shift+Comma'], repeat: true, edits: true },
+      { id: 'nudge-on-10', label: 'Nudge 10 Frames later', keys: ['Shift+Period'], repeat: true, edits: true },
+      { id: 'part-back', label: "Put Part back to the Scene's values", edits: true },
+      '-',
+      { id: 'split', label: 'Split at the playhead', keys: ['Mod+B'], edits: true },
+      { id: 'trim-start', label: 'Trim start to the playhead', keys: ['Alt+BracketLeft'], edits: true },
+      { id: 'trim-end', label: 'Trim end to the playhead', keys: ['Alt+BracketRight'], edits: true },
+      { id: 'pick-start', label: 'Pick the start of the Scene', keys: ['Shift+BracketLeft'] },
+      { id: 'pick-end', label: 'Pick the end of the Scene', keys: ['Shift+BracketRight'] },
       '-',
       { id: 'note', label: 'New Note', keys: ['N'] },
       { id: 'pen', label: 'Pencil Note', keys: ['P'] },
       { id: 'hide-done', label: 'Hide done Notes' },
       { id: 'fix-prompt', label: 'Copy Fix prompt' },
       '-',
-      { id: 'marker', label: 'Add marker', keys: ['Shift+M'] },
+      { id: 'marker', label: 'Add marker', keys: ['Shift+M'], edits: true },
       { id: 'go-to-marker', label: 'Go to marker' },
       { id: 'snapping', label: 'Snapping', keys: ['Shift+N'] },
     ],
@@ -88,11 +94,11 @@ const LIST = [
       '-',
       { id: 'previous-scene', label: 'Previous Scene' },
       { id: 'next-scene', label: 'Next Scene' },
-      { id: 'move-earlier', label: 'Move Scene earlier', keys: ['Alt+ArrowLeft'] },
-      { id: 'move-later', label: 'Move Scene later', keys: ['Alt+ArrowRight'] },
-      { id: 'delete-scene', label: 'Delete Scene...', keys: ['Delete', 'Backspace'] },
+      { id: 'move-earlier', label: 'Move Scene earlier', keys: ['Alt+ArrowLeft'], edits: true },
+      { id: 'move-later', label: 'Move Scene later', keys: ['Alt+ArrowRight'], edits: true },
+      { id: 'delete-scene', label: 'Delete Scene...', keys: ['Delete', 'Backspace'], edits: true },
       '-',
-      { id: 'post-to', label: 'Post to' },
+      { id: 'post-to', label: 'Post to', edits: true },
       { id: 'safe-zone', label: 'Show safe zone', keys: ['S'] },
       '-',
       { id: 'parts-prompt', label: 'Copy Parts prompt' },
@@ -107,22 +113,23 @@ const LIST = [
   {
     label: 'Sound',
     items: [
-      { id: 'add-audio', label: 'Add audio at the playhead' },
+      { id: 'add-audio', label: 'Add audio at the playhead', edits: true },
       { id: 'mute', label: 'Mute audio', keys: ['M'] },
+      { id: 'sound-follows', label: 'Sound follows the Scenes', edits: true },
       '-',
-      { id: 'slip-back', label: 'Slip sound a Frame earlier', keys: ['BracketLeft'], repeat: true },
-      { id: 'slip-on', label: 'Slip sound a Frame later', keys: ['BracketRight'], repeat: true },
-      { id: 'fade-in', label: 'Fade in up to the playhead' },
-      { id: 'fade-out', label: 'Fade out from the playhead' },
+      { id: 'slip-back', label: 'Slip sound a Frame earlier', keys: ['BracketLeft'], repeat: true, edits: true },
+      { id: 'slip-on', label: 'Slip sound a Frame later', keys: ['BracketRight'], repeat: true, edits: true },
+      { id: 'fade-in', label: 'Fade in up to the playhead', edits: true },
+      { id: 'fade-out', label: 'Fade out from the playhead', edits: true },
       '-',
-      { id: 'louder', label: 'Louder', keys: ['Alt+ArrowUp'], repeat: true },
-      { id: 'quieter', label: 'Quieter', keys: ['Alt+ArrowDown'], repeat: true },
-      { id: 'add-point', label: 'Add volume point at the playhead' },
-      { id: 'remove-point', label: 'Remove volume point at the playhead' },
+      { id: 'louder', label: 'Louder', keys: ['Alt+ArrowUp'], repeat: true, edits: true },
+      { id: 'quieter', label: 'Quieter', keys: ['Alt+ArrowDown'], repeat: true, edits: true },
+      { id: 'add-point', label: 'Add volume point at the playhead', edits: true },
+      { id: 'remove-point', label: 'Remove volume point at the playhead', edits: true },
       '-',
-      { id: 'mute-sound', label: 'Mute selected sounds' },
+      { id: 'mute-sound', label: 'Mute selected sounds', edits: true },
       { id: 'solo-sound', label: 'Solo selected sounds (listening only)' },
-      { id: 'lock-sound', label: 'Lock selected sounds' },
+      { id: 'lock-sound', label: 'Lock selected sounds', edits: true },
     ],
   },
   {
@@ -172,23 +179,28 @@ let ask = (_id: string) => true
 /** Asked before a command runs, from a menu or its key; false drops it. For a Replay build, which has the window meanwhile. */
 export const askFirst = (f: typeof ask) => void (ask = f)
 
+const turn = (id: string, run: () => void) => (rows.find((r) => r.id === id)?.edits ? inTurn(run) : run())
+
 /** Runs a command from a menu; nothing when it, or the row picked, is greyed or gone. */
-export function runCommand(id: string, arg?: string) {
-  const c = commands[id]
-  if (!c || !can(c)) return
-  if (c.items && !c.items().some((r) => r.arg === arg && r.enabled !== false)) return
-  if (ask(id)) c.run(arg)
-}
+export const runCommand = (id: string, arg?: string) =>
+  turn(id, () => {
+    const c = commands[id]
+    if (!c || !can(c)) return
+    if (c.items && !c.items().some((r) => r.arg === arg && r.enabled !== false)) return
+    if (ask(id)) c.run(arg)
+  })
 
 /** Whether a command wants this press; one not provided yet leaves it alone. */
 export const takesKey = (id: CommandId, e: KeyboardEvent) => !!commands[id] && (commands[id].takesKey?.(e) ?? true)
 
 /** Runs a command from its key. */
 export function runKey(id: CommandId, e?: KeyboardEvent) {
-  const c = commands[id]
   if (e?.repeat && !rows.find((r) => r.id === id)?.repeat) return // holding Space would flicker play / pause
-  if (!can(c)) c?.refused?.()
-  else if (ask(id)) c?.run(undefined, e)
+  turn(id, () => {
+    const c = commands[id]
+    if (!can(c)) c?.refused?.()
+    else if (ask(id)) c?.run(undefined, e)
+  })
 }
 
 // Keys named by their place, so they answer whatever the layout or Shift makes of them. Any other key is its character.
@@ -203,7 +215,7 @@ const PLACES: Record<string, string[]> = {
   Escape: ['Escape'],
   Comma: ['Comma'],
   Period: ['Period'],
-  BracketLeft: ['BracketLeft'],
+  BracketLeft: ['BracketLeft'], // Option makes other characters of these on a Mac
   BracketRight: ['BracketRight'],
   '+': ['Equal', 'NumpadAdd'],
   '-': ['Minus', 'NumpadSubtract'],

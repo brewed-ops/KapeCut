@@ -9,11 +9,12 @@ import type { Activity } from './crew/activity'
 import type { Range } from './notes/notes'
 import type { Reference } from './style/reference'
 import type { ListedTemplate, Style } from './style/template'
+import type { Ripple } from './timeline/strip-edits'
 import type { EditChanges } from './viewer/edits'
 import type { Audio, Project, SceneEntry } from './viewer/project'
 
 /** The keys of project.json the page may change by itself (EDITABLE in src/main/project-files.ts). */
-export type Editable = { audio?: Project['audio']; platforms?: Project['platforms']; markers?: Project['markers']; scenes?: Project['scenes'] }
+export type Editable = { audio?: Project['audio']; platforms?: Project['platforms']; markers?: Project['markers']; scenes?: Project['scenes']; soundFollows?: boolean }
 
 /** An Audio file for the Export. length: seconds it is long, as the page decoded it. */
 export type ExportSound = Audio & { length?: number }
@@ -43,8 +44,9 @@ export type Bridge = {
     /** Called with what Undo and Redo would take now, then on every change. */
     onUndoNames(cb: (names: UndoNames) => void): void
     /** Takes Scene `index` (named `file`) out of project.json and moves its page to the OS trash. Throws on the last Scene,
-     *  when the list on disk no longer has `file` there, or during an Export. Resolves to the list it took the Scene from. */
-    deleteScene(index: number, file: string): Promise<SceneEntry[]>
+     *  when the list on disk no longer has `file` there, or during an Export. Resolves to the list it took the Scene from.
+     *  cut: the film time that goes with it, which sounds and markers follow when the Project says so. */
+    deleteScene(index: number, file: string, cut: Ripple): Promise<SceneEntry[]>
     /** Moves a Scene's page that is not in the film to the OS trash. Throws when it is in it, or during an Export. */
     trashPage(file: string): Promise<void>
     /** Moves Scene `from` to the place of Scene `to` in project.json. Throws when either is no longer there, or during an Export. */

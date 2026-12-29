@@ -204,6 +204,8 @@ test('Parts picked together move together; a nudge takes picked sounds along as 
     await page.keyboard.press('Delete')
     await expect(page.locator('#files-status')).toHaveText(/A Part belongs to its Scene/)
     await expect(page.locator('dialog[open]')).toHaveCount(0)
+    await page.keyboard.press('ControlOrMeta+b')
+    await expect(page.locator('#files-status')).toHaveText(/A Part is cut together with its Scene/)
     await page.keyboard.press(',')
     await expect.poll(() => edits(dir).words?.from).toBeCloseTo(2.5 - 1 / 30, 4)
     await expect(clip(page, 'words')).toBeFocused()
