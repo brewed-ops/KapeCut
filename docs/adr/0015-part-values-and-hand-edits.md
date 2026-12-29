@@ -24,6 +24,8 @@ By Scene file (its path from the Project folder, no `./`), then Part `id`, then 
 | `size` | the size of the words in Design size pixels, 1 to 20000 |
 | `text` | plain text, up to 500 characters; a new line is the only control character |
 | `color` | hex, three or six digits |
+| `turn` | degrees clockwise about the middle of its box, -3600 to 3600 |
+| `opacity` | how much of it is seen, 0 to 1 |
 | `ease` | `spring`, `pop`, `settle`, `calm` |
 
 **The helper**, `skills/kapecut/kc-parts.js`. A Scene gives it the list and the drawing, and gets its `renderAt`:
@@ -96,10 +98,28 @@ Whether words fit is **looked at, not worked out**: only the drawing knows its f
 the Scene draws the Frame with and without the words, and what differs outside the box, more than the Scene's own words did, is
 past it (`stage/spill.ts`). It is looked up a moment after a change, only for a picked Part that has hand edits.
 
-**Points over time** (#106) need no new format. A value may be `{ "points": [[t, value, ease], ...] }` in place of a number, with
-`t` in seconds from the Part's own `from`, so that points move with it. The helper works out the number for each Frame, and as the
-drawing gets its values per Frame, no Scene changes. A KapeCut from before that skips the value by name and keeps the rest.
-`turn` and `opacity` join the table then, and only Scenes that give and draw them can be changed there.
+**Points over time** (#106). `x`, `y`, `w`, `h`, `size`, `turn` and `opacity` may be `{ "points": [[t, value, ease], ...] }` in place of a
+number: 1 to 200, in order of time, `t` in seconds from the Part's own `from`. The helper works out the number for each Frame
+(`valuesAt`), and as the drawing gets its values per Frame, no Scene changes. A KapeCut from before that skips the value by name and
+keeps the rest.
+
+- Before the first point and after the last the value stays. `ease` is how a point is got to from the one before: `even` (also when it is
+  left out), `smooth`, or one of a Part's own. A curve that shoots past never takes a value past what it may be.
+- `turn` and `opacity` can be changed only where the Scene gives them, as a number in that range. A Scene that already had one of another
+  kind keeps it to itself. Every Scene without points draws what it drew.
+- A box may start or end outside the picture when it has points, so that a Part can fly in. The `box` in `window.PARTS` is then all it goes
+  over; whoever needs where it is now asks `kcParts.live.at(id, t)` or `valuesAt`.
+- **Moved, a Part takes its points along. Trimmed at the start, the points stay on their moment**: the same edit takes the difference off their
+  times. One before the start or after the end is kept and comes back when that end is pulled out. This is done where the user drags; when
+  the Agent changes `from`, the path goes with it.
+- A Strip that is cut, split or sped up shows the path of its own moments, and a hold stands still on it: points are in Scene time.
+- **A number set by hand on a value with points is for the moment at the playhead**: a drag on the Stage, a corner, an arrow key or a typed number
+  moves the point there or puts a new one. One without points it changes for the whole Part. Place (`x`, `y`) and size (`w`, `h`, `size`)
+  each get their points together, so a dot on the Timeline is all that the Part has at that time. `part-edits.ts` is the one place that
+  does this. Off the Part, the change is refused and that is said.
+- The last point taken out leaves its value as a plain number.
+- Undo and "Put mine back" take the points of a value as one value: half of ours between half of someone else's would be a path nobody made.
+- The path on the Stage is page furniture over the picture, in no canvas, so in no still, thumbnail, Note picture or Export.
 
 **Older films** stay as they are: a Scene without the helper plays and checks as before, and an `id` in a list it writes itself
 is not read, as nothing would follow it. The Editable Parts prompt (#104) has an Agent rewrite them, those without Parts in the same

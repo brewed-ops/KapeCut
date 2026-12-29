@@ -103,6 +103,20 @@ test('a type Part under what a chosen platform covers is a warning, never a fail
   expect(bad.code).toBe(2)
 })
 
+test('a type Part on a path is looked at where it is in each Frame, not in all it goes over (#106)', () => {
+  const part = (id: string) => `{ id: '${id}', lane: 'type', text: '${id}', from: 0.5, x: 200, y: 500, w: 200, h: 200 }`
+  const dir = project({ 'moving.html': scene(`window.TOTAL = 2; window.renderAt = kcParts([${part('clear')}, ${part('high')}], () => {})`, '<script src="kc-parts.js"></script>') })
+  cpSync('skills/kapecut/kc-parts.js', join(dir, 'kc-parts.js'))
+  writeFileSync(join(dir, 'project.json'), JSON.stringify({ size: { w: 1080, h: 1920 }, fps: 30, scenes: ['moving.html'], platforms: ['tiktok'] }))
+  // clear: from the right down to the left, past the corner TikTok's buttons are in. high: up under the top and back.
+  const edits = { clear: { x: { points: [[0, 700], [1, 200]] }, y: { points: [[0, 500], [1, 900]] } }, high: { y: { points: [[0, 500], [0.5, 60], [1, 500]] } } }
+  writeFileSync(join(dir, 'edits.json'), JSON.stringify({ version: 1, scenes: { 'moving.html': edits } }))
+  const { code, out } = run(resolve('skills/kapecut/check-scenes.mjs'), dir)
+  expect(out).toMatch(/PASS moving\.html\r?\n {2}warning: type Part "high" reaches into what TikTok \(top\) covers\r?\n/)
+  expect(out.match(/warning:/g)).toHaveLength(1)
+  expect(code).toBe(0)
+})
+
 test('a Scene of several Strips is checked once, with stills of what each shows; one it got too short for is a warning (ADR 0013)', () => {
   test.setTimeout(300_000)
   const dir = project({ 'cut.html': scene('window.TOTAL = 2; window.renderAt = () => {}') })

@@ -47,3 +47,17 @@
 #part-controls .curve i::before { content: ''; position: absolute; left: -3px; top: -3px; width: 6px; height: 6px; border-radius: 50%; background: var(--text); }
 #part-controls .away { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 8px; color: var(--muted); font-size: 12px; line-height: var(--lead-dense); }
 #part-controls .away button { height: var(--control-h-small); padding: 0 var(--control-pad-x-small); border: 1px solid var(--frame); border-radius: 4px; background: none; color: var(--text); font: 500 var(--control-font)/var(--lead-label) var(--sans); cursor: pointer; }
+/* The points of a moving Part (#106): a switch per kind of value, on where there is a point at the playhead. */
+#part-controls .points > :last-child { display: grid; gap: 4px; }
+#part-controls .kinds { display: flex; flex-wrap: wrap; gap: 4px; }
+#part-controls .kinds button { display: flex; align-items: center; gap: 5px; height: var(--control-h-small); padding: 0 7px; border: 1px solid var(--frame); border-radius: 4px; background: none; color: var(--muted); font: 500 11px/var(--lead-label) var(--sans); cursor: pointer; }
+#part-controls .kinds button:hover:not(:disabled) { background: var(--panel-2); color: var(--text); }
+#part-controls .kinds button:disabled { opacity: 0.45; cursor: default; }
+#part-controls .kinds [data-kind]::before { content: ''; width: 6px; height: 6px; border: 1px solid currentColor; rotate: 45deg; }
+#part-controls .kinds .some { color: var(--text); }
+#part-controls .kinds [aria-pressed='true'] { border-color: var(--accent); color: var(--text); }
+#part-controls .kinds [aria-pressed='true']::before { border-color: var(--accent); background: var(--accent); }
+#part-controls .way { grid-template-columns: auto minmax(0, 1fr); }
+#part-controls select { min-width: 0; height: var(--control-h-small); padding: 0 4px; border: 1px solid var(--frame); border-radius: 4px; background: var(--panel-2); color: var(--text); font: 500 11px/var(--lead-label) var(--sans); }
+#part-controls select:focus-visible { outline: 1.5px solid var(--accent); outline-offset: -1px; }
+#part-controls .looks label { grid-template-columns: 44px minmax(0, 1fr); }

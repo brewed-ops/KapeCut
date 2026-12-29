@@ -38,6 +38,16 @@ describe('change-hand-edit.mjs', () => {
     expect(read(dir).scenes['a.html'].title.text).toBe('12')
   })
 
+  it('sets points as one value, checked, and a plain number in their place (#106)', () => {
+    const dir = project()
+    const x = () => read(dir).scenes['a.html'].title.x
+    expect(run(dir, 'a.html', 'title', 'x', '{"points":[[0,10,"smooth"],[1,90]]}').code).toBe(0)
+    expect(x()).toEqual({ points: [[0, 10, 'smooth'], [1, 90]] })
+    expect(run(dir, 'a.html', 'title', 'x', '{"points":[[1,10],[0,90]]}').out).toMatch(/x must be a number.*points in order of time; nothing written/)
+    run(dir, 'a.html', 'title', 'x', '30')
+    expect(x()).toBe(30)
+  })
+
   it('takes one value out, and the Part with its last one', () => {
     const dir = project()
     expect(run(dir, 'a.html', 'card', 'color', '--take-out').out).toContain("the Scene's own again")

@@ -19,6 +19,7 @@ import { speedText, wirePace } from './pace'
 import { wirePartDrag } from './part-drag'
 import { partName, type PartEdits } from './part-edits'
 import { wirePartLanes } from './part-lanes'
+import { wirePartPoints } from './part-points'
 import { wireRange } from './range-ui'
 import type { Select } from './select-ui'
 import type { Kind } from './selection'
@@ -592,6 +593,7 @@ export function wireTimeline(fps: number, tr: ReturnType<typeof createTransport>
   let pressed: { i: number; file: string; x: number } | null = null // a press on a Strip, until it moves NEAR px: then it is a click
   const NEAR = 4
   const partDrag = wirePartDrag({ track, scale: k, snapping, select, hand, goTo, pause: () => tr.pause(), held: (on) => (parts.hold(on), holdLayout(on)) })
+  const partPoints = wirePartPoints({ fps, box: $('part-lanes'), lanes: parts, edges, hand, select, pause: () => tr.pause() })
   const around = wireMarquee({
     track,
     scroll,
@@ -647,6 +649,8 @@ export function wireTimeline(fps: number, tr: ReturnType<typeof createTransport>
       const end = !adds && strip && on.closest('.edge')
       if (end && trim(e, strip.i, (end.classList.contains('start') ? 'start' : 'end') as Edge, list[strip.i], (e) => (seekAt(e.clientX), select.is('strip', strip.i, strip.file) && select.click('strip', strip.i, NO_KEYS)), list[strip.i].hold === undefined ? tool.now() : 'trim')) return
       if (adds) return around.start(e, true, () => (strip ? select.click('strip', strip.i, e) : part?.id && select.click('part', hand.at(part), e)))
+      const point = parts.pointAt(on)
+      if (part?.id && point !== undefined && partPoints.start(e, part, point)) return
       if (part?.id) return partDrag.start(e, part, parts.endAt(on))
       // Free room in a Lane: a click goes there and lets go of what was picked.
       if (!on.closest('#strips, #part-lanes button')) return around.start(e, false, () => (seekAt(e.clientX), select.clear()))

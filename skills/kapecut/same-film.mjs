@@ -150,6 +150,8 @@ const other = (own, size) => {
     h: Math.max(1, own.h * 0.3),
     text: `${own.text} X`,
     size: own.size * 1.3,
+    turn: own.turn + 20,
+    opacity: own.opacity > 0.5 ? own.opacity - 0.4 : own.opacity + 0.4,
     color: /^#(0f0|00ff00)$/i.test(own.color) ? '#ff00ff' : '#00ff00',
     ease: own.ease === 'pop' ? 'calm' : 'pop',
   }

@@ -1,6 +1,6 @@
-import type { PartEdit, SceneEdits } from '../viewer/edits'
+import { merge, valuesAt, type PartEdit, type PartValues, type SceneEdits } from '../viewer/edits'
 import type { Size } from '../viewer/project'
-import { ownValues, partValues, setEdits, type SceneWindow } from '../viewer/scene'
+import { ownValues, setEdits, type SceneWindow } from '../viewer/scene'
 import type { Rect } from './boxes'
 
 // Whether the words of a Part still fit in its box (#103). KapeCut does not know how a Scene draws them, so it looks: the
@@ -40,9 +40,9 @@ export function past(now: Drawn, own: Drawn & { scale: number }, size: Size): bo
   return touches(now).some((is, i) => is && !did[i])
 }
 
-const boxOf = (v: PartEdit): Rect => ({ x: v.x!, y: v.y!, w: v.w!, h: v.h! })
+const boxOf = (v: PartValues): Rect => ({ x: v.x!, y: v.y!, w: v.w!, h: v.h! })
 /** A time the Part is in its place: past most of its way in, before its way out. */
-const atRest = (v: PartEdit, total: number) => {
+const atRest = (v: Pick<PartValues, 'from' | 'to'>, total: number) => {
   const [from, to] = [Math.max(0, v.from!), Math.min(v.to!, total)]
   return from + (to - from) * 0.6
 }
@@ -68,11 +68,11 @@ export async function goesPast(win: SceneWindow, canvas: HTMLCanvasElement, o: {
     g.drawImage(canvas, 0, 0, small.width, small.height)
     return g.getImageData(0, 0, small.width, small.height)
   }
-  const drawn = async (mine: PartEdit): Promise<Drawn & { values: PartEdit }> => {
+  const drawn = async (mine: PartEdit): Promise<Drawn & { values: PartValues }> => {
     const edits = { ...o.edits, [o.id]: mine }
-    setEdits(win, edits)
-    const values = partValues(win, o.id, own, mine)
-    const t = atRest(values, o.total)
+    const all = merge(own, mine, o)
+    const t = atRest(all, o.total)
+    const values = valuesAt(all, t - all.from!)
     const [full, bare] = [await shot(edits, t), await shot({ ...edits, [o.id]: { ...mine, text: '' } }, t)]
     return { values, box: boxOf(values), reach: reachOf(full, bare, o.size.w / small.width) }
   }

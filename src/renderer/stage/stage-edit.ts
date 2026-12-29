@@ -2,7 +2,8 @@ import { $ } from '../dom'
 import { inTurn } from '../menus/turn'
 import type { PartEdits } from '../timeline/part-edits'
 import type { Select } from '../timeline/select-ui'
-import { editKey, type EditChanges, type PartEdit } from '../viewer/edits'
+import { pathOf, setAt } from '../timeline/point-edits'
+import { editKey, valuesAt, type EditChanges, type MovingName, type PartEdit, type PartValues } from '../viewer/edits'
 import type { FilmPart } from '../viewer/parts'
 import type { Size } from '../viewer/project'
 import { around, CORNERS, hits, moved, neat, shifted, sized, type Corner, type Guide, type Rect } from './boxes'
@@ -12,6 +13,7 @@ const NEAR = 4 // px: a press that moves less is a click
 const THIN = 14 // px: a thinner box is clicked as if it were this thick
 const [HALF, APART] = [7, 24] // px: half a handle with its ring; the least between two
 const TWICE = 400 // ms: a second click this soon is a double click
+const DOT = 10 // px: half of what takes a press on a point
 const GAP = 11 // px between a box and its name
 const ALONE = { shiftKey: false, ctrlKey: false, metaKey: false }
 const ADD = { shiftKey: false, ctrlKey: true, metaKey: true }
@@ -24,6 +26,8 @@ type Held = { part: FilmPart; at: number; box: Rect; size?: number }
  * `hand` (part-edits.ts), a drag as one step.
  * Where Parts overlap a click takes the smallest, a second click there the one under it, and so on round; the button in its
  * name tag does the same. One got at that way, or on the Timeline, is the one a drag then takes, whatever lies over it.
+ * One whose place has points (#106) shows the way it goes, with a dot for each: a drag of a dot moves that point, a click goes to it. A drag
+ * of the Part itself is for the moment on screen (part-edits.ts).
  * It is a layer of the page over the picture, under the Notes' own: while a Note is put in that one has the clicks. No Scene's
  * canvas has any of it, so no still, thumbnail or Export does. Styles: stage-edit.css.
  */
@@ -34,7 +38,10 @@ export function wireStageEdit(o: {
   /** The Parts on in the Frame on screen, of the Strip that shows it. */
   parts(): readonly FilmPart[]
   /** A Part's values as they show now; undefined for one that cannot be edited. */
-  values(part: FilmPart): PartEdit | undefined
+  values(part: FilmPart): PartValues | undefined
+  /** The same with their points over time. */
+  given(part: FilmPart): PartEdit | undefined
+  fps: number
   /** Whether a drag with this press catches on lines. */
   snaps(e: { altKey: boolean }): boolean
   /** The safe zone's free area while it shows. */
@@ -61,9 +68,19 @@ export function wireStageEdit(o: {
   for (const line of Object.values(lines)) line.append(document.createElement('span'))
   next.type = 'button'
   tag.append(name, next)
-  layer.append(hover, frames, lines.x, lines.y, ...handles, tag)
+  // The way a moving Part goes: page furniture over the picture, as all of this layer is.
+  const path = document.createElementNS('http://www.w3.org/2000/svg', 'svg')
+  path.setAttribute('class', 'path')
+  path.setAttribute('viewBox', `0 0 ${size.w} ${size.h}`)
+  path.append(...['under', 'line'].map((name) => {
+    const line = document.createElementNS('http://www.w3.org/2000/svg', 'polyline')
+    line.setAttribute('class', name)
+    return line
+  }))
+  const dots = el('dots')
+  layer.append(hover, frames, path, lines.x, lines.y, ...handles, dots, tag)
 
-  let drag: { id: number; x: number; y: number; far: boolean; corner?: Corner; adds: boolean; held?: Held[]; changes?: EditChanges; says?: string; guides: Guide[] } | undefined
+  let drag: { id: number; x: number; y: number; far: boolean; corner?: Corner; adds: boolean; point?: number; held?: Held[]; was?: PartEdit; changes?: EditChanges; says?: string; guides: Guide[] } | undefined
   let pointer: { x: number; y: number } | undefined // over the Stage, in the window
   let under: { x: number; y: number; name: string } | undefined // where the last click was, and what it picked
   let clicked = -TWICE // when that was
@@ -154,6 +171,22 @@ export function wireStageEdit(o: {
       for (const handle of handles) place(handle, { x: xs[handle.dataset.corner!.includes('e') ? 1 : 0], y: ys[handle.dataset.corner!.includes('s') ? 1 : 0] })
     }
 
+    const way = one && o.given(one.part) && pathOf(o.given(one.part)!, o.fps)
+    path.toggleAttribute('hidden', !way)
+    for (const line of path.children) line.setAttribute('points', way ? way.line.map((p) => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(' ') : '')
+    const spots = way?.points ?? []
+    while (dots.children.length > spots.length) dots.lastChild!.remove()
+    while (dots.children.length < spots.length) dots.append(Object.assign(el('dot', 'i'), { title: 'Point: drag to move it, click to go to it' }))
+    const here = one && spots.length ? hand.moment(one.part) : undefined
+    spots.forEach((p, i) => {
+      const dot = dots.children[i] as HTMLElement
+      dot.dataset.t = String(p.t)
+      dot.classList.toggle('here', !!here && Math.abs(p.t - here.s) <= here.near + 1e-6)
+      // One in the middle of the Part as it is now lets a press through to it: a drag there is of the Part, at this moment.
+      dot.classList.toggle('under', Math.hypot(p.x - one!.box.x - one!.box.w / 2, p.y - one!.box.y - one!.box.h / 2) * k() < DOT)
+      place(dot, { x: p.x * k(), y: p.y * k() })
+    })
+
     tag.hidden = !held.length || !pop.hidden
     if (!tag.hidden) {
       const found = one && under?.name === nameOf(one.part) && !drag?.far ? allAt(under).filter((p) => p.at >= 0) : []
@@ -197,10 +230,10 @@ export function wireStageEdit(o: {
   }
 
   // Moving and sizing
-  const changesOf = (held: Held[], to: (p: Held) => PartEdit) => {
+  const changesOf = (held: Held[], to: (p: Held) => PartValues) => {
     const changes: EditChanges = {}
     for (const p of held) {
-      const now: PartEdit = { ...p.box, size: p.size }
+      const now: PartValues = { ...p.box, size: p.size }
       const set = Object.fromEntries(Object.entries(to(p)).map(([key, v]) => [key, neat(v as number)]).filter(([key, v]) => v !== neat(now[key as 'x']!)))
       if (Object.keys(set).length) changes[editKey(p.part.file)] = { ...changes[editKey(p.part.file)], [p.part.id!]: set }
     }
@@ -212,7 +245,14 @@ export function wireStageEdit(o: {
     if (!held) return
     const [dx, dy] = [(e.clientX - drag!.x) / k(), (e.clientY - drag!.y) / k()]
     const room = { size, k: k(), snap: o.snaps(e), free: o.free() }
-    if (corner) {
+    if (drag!.point !== undefined) {
+      const { x, y, w, h } = valuesAt(drag!.was!, drag!.point)
+      const box = { x: x!, y: y!, w: w!, h: h! }
+      const by = moved([box], dx, dy, room)
+      const to: Partial<Record<MovingName, number>> = { x: neat(box.x + by.dx), y: neat(box.y + by.dy) }
+      const same = to.x === neat(box.x) && to.y === neat(box.y)
+      Object.assign(drag!, { guides: by.guides, says: `${Math.round(to.x!)}, ${Math.round(to.y!)}`, changes: same ? {} : hand.change(held[0].part, setAt(drag!.was!, to, drag!.point, 0)) })
+    } else if (corner) {
       const [one] = held
       // Words grow with their box, anything else is pulled freely; Shift does it the other way.
       const words = one.size !== undefined
@@ -243,7 +283,7 @@ export function wireStageEdit(o: {
     hand.hush()
     layer.focus({ preventScroll: true }) // a field of the panel keeps what was typed in it
     layer.setPointerCapture(e.pointerId)
-    drag = { id: e.pointerId, x: e.clientX, y: e.clientY, far: false, corner: (e.target as HTMLElement).dataset.corner as Corner | undefined, adds: select.adds(e), guides: [] }
+    drag = { id: e.pointerId, x: e.clientX, y: e.clientY, far: false, corner: (e.target as HTMLElement).dataset.corner as Corner | undefined, point: (e.target as HTMLElement).matches('.dot') ? Number((e.target as HTMLElement).dataset.t) : undefined, adds: select.adds(e), guides: [] }
   })
   layer.addEventListener('pointermove', (e) => {
     pointer = { x: e.clientX, y: e.clientY }
@@ -252,7 +292,7 @@ export function wireStageEdit(o: {
     if (!drag.far) {
       if (Math.hypot(e.clientX - drag.x, e.clientY - drag.y) < NEAR) return
       drag.far = true
-      if (!drag.corner) {
+      if (!drag.corner && drag.point === undefined) {
         const target = targetOf(drag)
         if (!target) return
         if (target.at < 0) return hand.locked(target.part)
@@ -262,6 +302,7 @@ export function wireStageEdit(o: {
       o.pause()
       drag.held = picked()
       if (!drag.held.length) return void (drag.held = undefined)
+      drag.was = hand.values(drag.held[0].part)
       layer.dataset.drag = drag.corner ?? 'whole'
     }
     follow(e)
@@ -272,7 +313,12 @@ export function wireStageEdit(o: {
     if (was.held) {
       if (was.held.some((p) => hand.at(p.part) < 0)) (hand.show(null), hand.say('Your Agent took this Part out meanwhile, so it was not changed'))
       else if (!was.changes || !Object.keys(was.changes).length) (hand.show(null), hand.hush())
-      else hand.save(was.corner ? 'Size Part' : was.held.length > 1 ? `Move ${was.held.length} Parts` : 'Move Part', was.changes)
+      else hand.save(was.point !== undefined ? 'Move point' : was.corner ? 'Size Part' : was.held.length > 1 ? `Move ${was.held.length} Parts` : 'Move Part', was.changes)
+      return draw()
+    }
+    if (was.point !== undefined && !was.far) {
+      const [one] = picked()
+      if (one) (o.pause(), hand.goToPoint(one.part, was.point))
       return draw()
     }
     if (was.far || was.corner) return draw()

@@ -455,6 +455,7 @@ export function wireSelect(o: {
     'trim-end': atPlayhead('end'),
     'pick-start': pickEdge('start'),
     'pick-end': pickEdge('end'),
+    'part-point': { run: () => o.parts.togglePointAt(now().part[0]), enabled: () => now().part.length === 1, refused: () => say('Click one Part on the Timeline or the Stage first, then try again') },
     'part-back': {
       run: () => {
         const parts = o.parts.edited(now().part)

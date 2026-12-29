@@ -35,3 +35,11 @@
 
 #words-pop { background: linear-gradient(var(--panel-2) 0 0), var(--bg); } /* solid where a theme's panels are not: the film is under it */
 #words-past { margin: 0; color: var(--accent); font-size: 12px; line-height: var(--lead-dense); }
+/* The way a Part with points goes (#106), and a dot for each point. The one on screen is filled; one in the middle of the Part lets a press through to it. */
+.part-stage .path { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.part-stage .path polyline { fill: none; stroke: var(--accent); stroke-width: 1.5px; stroke-dasharray: 5 4; vector-effect: non-scaling-stroke; }
+.part-stage .path .under { stroke: var(--zone-ring); stroke-width: 3.5px; stroke-dasharray: none; }
+.part-stage .dot { position: absolute; width: 20px; height: 20px; margin: -10px 0 0 -10px; cursor: move; }
+.part-stage .dot::before { content: ''; position: absolute; inset: 6px; border: 1.5px solid var(--accent); background: var(--stage-handle); box-shadow: 0 0 0 1px var(--zone-ring); rotate: 45deg; }
+.part-stage .dot.under { pointer-events: none; }
+.part-stage .dot.here::before { background: var(--accent); border-color: var(--stage-handle); }

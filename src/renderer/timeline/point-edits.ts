@@ -45,7 +45,7 @@ const withPoint = (points: readonly Point[], t: number, value: number): Points =
 export function setAt(values: PartEdit, set: Partial<Record<MovingName, number>>, s: number, near: number): Changed {
   const names = NAMES.filter((n) => set[n] !== undefined)
   const touched = (Object.keys(POINT_KINDS) as PointKind[]).filter((kind) => (POINT_KINDS[kind] as readonly MovingName[]).some((n) => names.includes(n)))
-  const box = touched.filter((kind) => kind === 'place' || kind === 'size') // a corner changes both, which only fit together
+  const box: PointKind[] = touched.filter((kind) => kind === 'place' || kind === 'size') // a corner changes both, which only fit together
   const groups = [...(box.length ? [box] : []), ...touched.filter((kind) => !box.includes(kind)).map((kind) => [kind])]
   const changed: Changed = {}
   for (const kinds of groups) {

@@ -91,8 +91,12 @@ One named thing inside a Scene that starts and ends at a Scene time: a headline,
 _Avoid_: layer, clip, element, track
 
 **Hand edit**:
-A value of a Part the user changed in KapeCut: its start, end, words, place, size, colour or easing. Kept in `edits.json`, and it wins over the Scene's own value (ADR 0015). What the user did to a Strip, a sound or a marker is one too, in `project.json`. The Agent changes a hand edit only when the user asks. When a save from outside changed or dropped one, a line over the Lanes says which, with Put mine back and Keep it. It shows in every Strip of the Scene. A clip with one has a small dark dot; Edit > Put Part back takes it out, and in the Motion panel each value has a button that does.
+A value of a Part the user changed in KapeCut: its start, end, words, place, size, turn, opacity, colour or easing, or **Points** for some of them. Kept in `edits.json`, and it wins over the Scene's own value (ADR 0015). What the user did to a Strip, a sound or a marker is one too, in `project.json`. The Agent changes a hand edit only when the user asks. When a save from outside changed or dropped one, a line over the Lanes says which, with Put mine back and Keep it. It shows in every Strip of the Scene. A clip with one has a small dark dot; Edit > Put Part back takes it out, and in the Motion panel each value has a button that does.
 _Avoid_: override, tweak
+
+**Point**:
+Where a Part is, how large, how turned or how much seen at one moment of it, set by hand; between two the value goes over by the easing of the later one. Place, size, turn and opacity have points of their own. They go with the Part when it is moved and stay on their moment when its start is trimmed. A dot on its clip; while the Part is selected the Stage draws the path its place makes. Kept in `edits.json` as a **Hand edit**. Not a **Volume point**, which is a sound's.
+_Avoid_: keyframe, waypoint, node
 
 **Lane**:
 A strip across the Timeline, holding one kind of Part or one Audio file. Parts of one Lane that are on together get a row of it each, so no clip hides another. The Part Lanes are layout, type, camera and light, in that order, with the moves Lane under them: a dot where each Part starts and at each beat of `window.EVENTS`. One button hides them.
@@ -262,7 +266,7 @@ The short step panel Crew > Guide opens: open a folder, connect your Agent, watc
 _Avoid_: tutorial, tour, onboarding
 
 **Undo**:
-Taking back the newest edit the app made to the Project's film, or a hand edit of a Part the Agent changed: a Part moved, trimmed or put back, hand edits put back, a sound moved, added, removed, trimmed, split, slipped, faded, muted, locked or its volume changed, a Scene trimmed, split, moved, removed, pasted, held, turned off or on or given another speed, Sound follows turned on or off, the Platforms picked, a Marker added, named, moved or removed. Edit > Undo names it ("Undo Move sound"); Redo makes it again. One drag or one held key is one edit. What the Agent changed since stays as the Agent has it. The list of edits ends when a Project opens. Notes, the Style and a deleted Scene are not undone. While text is typed, Undo is for the typing.
+Taking back the newest edit the app made to the Project's film, or a hand edit of a Part the Agent changed: a Part moved, trimmed or put back, a Point of it added, moved or removed, hand edits put back, a sound moved, added, removed, trimmed, split, slipped, faded, muted, locked or its volume changed, a Scene trimmed, split, moved, removed, pasted, held, turned off or on or given another speed, Sound follows turned on or off, the Platforms picked, a Marker added, named, moved or removed. Edit > Undo names it ("Undo Move sound"); Redo makes it again. One drag or one held key is one edit. What the Agent changed since stays as the Agent has it. The list of edits ends when a Project opens. Notes, the Style and a deleted Scene are not undone. While text is typed, Undo is for the typing.
 _Avoid_: history, revert
 
 **Recent Projects**:
