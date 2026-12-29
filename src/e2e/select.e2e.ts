@@ -181,6 +181,7 @@ test('sounds dragged together catch by any end of any of them, never on one anot
     await to(0.7, 3) // the first where the second was: that one has moved on
     await expect(page.locator('#snap-at')).toBeHidden()
     await to(0.9, -5) // the second one's end at the cut at 2.5 s
+    await expect(page.locator('#snap-at')).toBeVisible()
     await expect(page.locator('#snap-at')).toHaveText('Cut')
     await page.mouse.up()
     await expect(page.locator('#snap-at')).toBeHidden()
@@ -428,3 +429,16 @@ test('a sound dragged while the Agent saves the list in another order is the one
     await expect(page.locator('#files-status')).toContainText('Your Agent changed x.wav while you dragged')
     expect(read(dir).audio).toEqual([first])
   }, { audio: [{ ...sound('x.wav', 0.5), to: 0.2 }, { ...sound('x.wav', 0.7), from: 0.2 }] }))
+
+test('the Scene menu lists the Scenes that are not in the film and puts one back', () =>
+  withFilm(async (page, dir) => {
+    await open(page, 'Scene')
+    await expect(item(page, 'Put a removed Scene back')).toHaveAttribute('aria-disabled', 'true')
+    await page.keyboard.press('Escape')
+    await strip(page, 2).click()
+    await page.keyboard.press('Delete')
+    await expect(page.locator('#spare-list li')).toHaveCount(1)
+    await seek(page, 0)
+    await pick(page, 'Scene', 'Put a removed Scene back', 'c.html')
+    await expect.poll(() => read(dir).scenes).toEqual(['c.html', 'a.html', CUT, 'd.html'])
+  }))

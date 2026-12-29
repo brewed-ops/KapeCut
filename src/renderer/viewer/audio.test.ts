@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { createAudio, peaks, strongestHit, wavePath } from './audio'
+import { createAudio, loadLanes, peaks, strongestHit, wavePath } from './audio'
 
 // An AudioContext stand-in that records what each source was asked to do. Its clock is set by hand.
 function fakeContext() {
@@ -146,4 +146,22 @@ describe('wavePath', () => {
   it('outlines the peaks above and below the middle line, one unit per bucket', () => {
     expect(wavePath([0.5, 1])).toBe('M0 0L0 -0.5L1 -0.5L1 -1L2 -1L2 1L1 1L1 0.5L0 0.5Z')
   })
+})
+
+it('loadLanes reads and decodes a file once, however many sounds are cut from it', async () => {
+  const reads: string[] = []
+  const real = globalThis.fetch
+  globalThis.fetch = (async (url: string) => (reads.push(url), url === 'gone.wav' ? new Response('', { status: 404 }) : new Response('x'))) as unknown as typeof fetch
+  let decodes = 0
+  try {
+    const ctx = { decodeAudioData: async () => ({ duration: ++decodes }) } as unknown as BaseAudioContext
+    const cut = (file: string, start: number) => ({ file, start, volume: 1 })
+    const lanes = await loadLanes(ctx, [cut('song.wav', 0), cut('hit.wav', 1), cut('song.wav', 2), cut('gone.wav', 3), cut('song.wav', 4), cut('gone.wav', 5)], (f) => f)
+    expect(reads.sort()).toEqual(['gone.wav', 'hit.wav', 'song.wav'])
+    expect(decodes).toBe(2)
+    expect(lanes.map((l) => [l.start, !!l.buffer, l.error])).toEqual([[0, true, undefined], [1, true, undefined], [2, true, undefined], [3, false, 'gone.wav: not found in the Project'], [4, true, undefined], [5, false, 'gone.wav: not found in the Project']])
+    expect(lanes[0].buffer).toBe(lanes[4].buffer)
+  } finally {
+    globalThis.fetch = real
+  }
 })

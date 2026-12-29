@@ -63,6 +63,7 @@ test('T held over an end says it rolls; the drag moves the cut, one gets longer 
     await page.mouse.move(b.x + b.width - 3, b.y + 9)
     await expect(readout(page)).toBeHidden()
     await page.keyboard.down('t')
+    await expect(readout(page)).toBeVisible()
     await expect(readout(page)).toHaveText('Drag to roll the cut: one gets longer, the other shorter')
     await expect(page.locator('#strips .edge.rolls')).toHaveCount(2) // both sides of it
     await page.keyboard.up('t')
@@ -70,6 +71,7 @@ test('T held over an end says it rolls; the drag moves the cut, one gets longer 
     await expect(page.locator('#strips .edge.rolls')).toHaveCount(0)
 
     await hold(page, 't', 0, 'end', 0.3)
+    await expect(readout(page)).toBeVisible()
     await expect(readout(page)).toHaveText('1.30s | 0.70s  +0.30s')
     expect(await onStage(page)).toEqual(['a.html', near(1.8 - 1 / 30)])
     const [left, right] = [await boxOf(strip(page, 0)), await boxOf(strip(page, 1))]
@@ -86,6 +88,7 @@ test('T held over an end says it rolls; the drag moves the cut, one gets longer 
     await expect.poll(async () => (await boxOf(strip(page, 1))).width).toBeCloseTo(b.width, 0) // drawn as it was: the three are as long
     await hold(page, 't', 1, 'start', -0.8)
     await expect(strip(page, 1)).toHaveClass(/stop/)
+    await expect(readout(page)).toBeVisible()
     await expect(readout(page)).toHaveText('0.50s | 1.50s  -0.50s')
     expect(await onStage(page)).toEqual(['b.html', 0])
     await page.mouse.up()
@@ -106,12 +109,14 @@ test('Y held over a Scene says it slips; the drag shows its first and last Frame
     const b = await boxOf(strip(page, 1))
     await page.mouse.move(b.x + b.width / 2, b.y + 9)
     await page.keyboard.down('y')
+    await expect(readout(page)).toBeVisible()
     await expect(readout(page)).toHaveText('Drag to slip: other moments in the same place')
     await page.keyboard.up('y')
     await seek(page, 2.5)
     const ends = page.locator('#slip-ends')
     await expect(ends).toBeHidden()
     await hold(page, 'y', 1, 'middle', -0.3)
+    await expect(readout(page)).toBeVisible()
     await expect(readout(page)).toHaveText('0.80s to 1.77s  +0.30s')
     await expect(ends).toBeVisible()
     await expect(ends.locator('figcaption')).toHaveText(['First 0.80s', 'Last 1.77s'])
@@ -156,9 +161,11 @@ test('U held over a Scene says it slides; its neighbours give and take, either e
     const b = await boxOf(strip(page, 1))
     await page.mouse.move(b.x + b.width / 2, b.y + 9)
     await page.keyboard.down('u')
+    await expect(readout(page)).toBeVisible()
     await expect(readout(page)).toHaveText('Drag to slide it between its neighbours')
     await page.keyboard.up('u')
     await hold(page, 'u', 1, 'middle', 0.4)
+    await expect(readout(page)).toBeVisible()
     await expect(readout(page)).toHaveText('Starts at 1.40s  +0.40s')
     const [l, m, r] = [await boxOf(strip(page, 0)), await boxOf(strip(page, 1)), await boxOf(strip(page, 2))]
     expect(m.width).toBeCloseTo(b.width, 0)
@@ -173,16 +180,20 @@ test('U held over a Scene says it slides; its neighbours give and take, either e
 
     // Its end catches on the start of the sound, at 2.2 s; then its start on the marker, at 1.3 s.
     await hold(page, 'u', 1, 'middle', 0.18, false)
+    await expect(page.locator('#snap-at')).toBeVisible()
     await expect(page.locator('#snap-at')).toHaveText('Start of x.wav')
+    await expect(readout(page)).toBeVisible()
     await expect(readout(page)).toHaveText('Starts at 1.20s  +0.20s')
     await page.keyboard.press('Escape')
     await page.mouse.up()
     await hold(page, 'u', 1, 'middle', 0.29, false)
+    await expect(page.locator('#snap-at')).toBeVisible()
     await expect(page.locator('#snap-at')).toHaveText('word')
     await page.keyboard.press('Escape')
     await page.mouse.up()
     await hold(page, 'u', 1, 'middle', 0.9)
     await expect(strip(page, 1)).toHaveClass(/stop/)
+    await expect(readout(page)).toBeVisible()
     await expect(readout(page)).toHaveText('Starts at 1.50s  +0.50s')
     await page.keyboard.press('Escape')
     await page.mouse.up()
@@ -226,9 +237,11 @@ test('no mouse: Alt with comma and full stop slides the picked Scene or rolls th
     await page.keyboard.press('Shift+BracketRight')
     await page.keyboard.press('Shift+Alt+Comma')
     await expect.poll(() => read(dir).scenes).toEqual([A, { ...B, to: at(1.5 - 1 / 3) }, { ...C, from: at(0.5 - 1 / 3) }])
+    await expect(readout(page)).toBeVisible()
     await expect(readout(page)).toHaveText('0.67s  -0.33s')
     await expect.poll(() => onStage(page)).toEqual(['b.html', near(1.5 - 11 / 30)])
     await pick(page, 'Scene', 'Roll the cut a Frame later')
+    await expect(readout(page)).toBeVisible()
     await expect(readout(page)).toHaveText('0.70s  -0.30s')
     await rest(page, dir)
     await undo(page)
@@ -244,6 +257,7 @@ test('a hold slips to another moment, one that is off is passed over, and a Scen
     const hinted = async (key: string, i: number, text: string) => {
       await strip(page, i).hover()
       await page.keyboard.down(key)
+      await expect(readout(page)).toBeVisible()
       await expect(readout(page)).toHaveText(text)
       await page.keyboard.up(key)
     }
@@ -252,6 +266,7 @@ test('a hold slips to another moment, one that is off is passed over, and a Scen
     await hinted('u', 2, 'c.html has not opened, so it cannot be adjusted yet')
     await hold(page, 'y', 2, 'middle', -0.2)
     await expect(page.locator('#slip-ends figcaption:visible')).toHaveText(['Held 1.20s'])
+    await expect(readout(page)).toBeVisible()
     await expect(readout(page)).toHaveText('1.20s  +0.20s')
     await page.mouse.up()
     const [off, held] = [{ ...B, off: true }, { file: 'b.html', hold: at(1.2), length: 1 }]
@@ -295,6 +310,7 @@ test('beside a join: its cut rolls, its Scenes slip and slide from anywhere, and
     const foot = b.y + b.height - 4
     await page.mouse.move(b.x + b.width - 3, foot)
     await page.keyboard.down('t')
+    await expect(readout(page)).toBeVisible()
     await expect(readout(page)).toHaveText('Drag to roll the cut: one gets longer, the other shorter')
     await page.mouse.down()
     await page.keyboard.up('t')
@@ -302,6 +318,7 @@ test('beside a join: its cut rolls, its Scenes slip and slide from anywhere, and
     const was = await boxOf(band(1))
     await page.mouse.move(b.x + b.width - 3 - (track.width / 3) * 0.5, foot, { steps: 6 })
     await page.keyboard.up('Alt')
+    await expect(readout(page)).toBeVisible()
     await expect(readout(page)).toHaveText('0.50s | 1.50s  -0.50s')
     expect(was.x - (await boxOf(band(1))).x).toBeCloseTo(track.width / 6, -1) // it goes along
     await page.mouse.up()

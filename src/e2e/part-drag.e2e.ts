@@ -143,6 +143,7 @@ test('in a cut and sped up Strip it moves at that speed, every Strip of the Scen
     expect(await stage(page)).toEqual([RED, INK])
     expect(await span(page, 'card', 1)).toEqual([4.6, 5.1])
     expect(await span(page, 'card')).toEqual([1.6, 2.6])
+    await expect(page.locator('#part-note')).toBeVisible()
     await expect(page.locator('#part-note')).toHaveText(/a\.html is in the film 2 times\. This changes all of them/)
     await expect(page.locator('#part-note-prompt')).toBeHidden()
     await page.mouse.up()
@@ -175,6 +176,7 @@ test('Parts picked together move together; a nudge takes picked sounds along as 
     await expect(page.locator('#tl-selected')).toHaveText('2 Parts selected')
     await seek(page, 3.5)
     await hold(page, 'card', 1.5, { px: 5 }) // its end is at 3.5 s, 5 px on: the playhead
+    await expect(page.locator('#snap-at')).toBeVisible()
     await expect(page.locator('#snap-at')).toHaveText('Playhead')
     await page.mouse.up()
     await expect(page.locator('#snap-at')).toBeHidden()
@@ -216,11 +218,13 @@ test('a drag says the time and the change, and scrolls the view when it is pulle
     await snapOff(page)
     const says = page.locator('#edge-at')
     await hold(page, 'card', 1)
+    await expect(says).toBeVisible()
     await expect(says).toHaveText('2.00s  +1.00s') // where it starts
     await page.keyboard.press('Escape')
     await expect(says).toBeHidden()
     await page.mouse.up()
     await hold(page, 'card', 0.5, { end: 'to' })
+    await expect(says).toBeVisible()
     await expect(says).toHaveText('1.50s  +0.50s') // how long it is
     await page.keyboard.press('Escape')
     await page.mouse.up()
@@ -446,3 +450,21 @@ test('a Part and a sound picked together move together, whichever is dragged, as
     expect([starts(), edits(dir)]).toEqual([[0.8, 3, 2], undefined])
   }, { audio: AUDIO })
 })
+
+test('only the times of a Part go back to the Scene, from the Motion panel, and what else was changed stays', () =>
+  withFilm(async (page, dir) => {
+    const back = page.getByRole('button', { name: 'Put back: Times' })
+    await clip(page, 'bar').click()
+    await expect(page.locator('#part-controls')).toBeVisible()
+    await expect(back).toBeHidden() // its times are the Scene's
+    writeFileSync(join(dir, 'edits.json'), JSON.stringify({ version: 1, scenes: { 'a.html': { card: { from: 1.5, to: 2.5, x: 20 } } } }))
+    await expect.poll(() => span(page, 'card')).toEqual([1.5, 2.5])
+    await clip(page, 'card').click()
+    await expect(page.locator('#part-controls')).toContainText('1.50s to 2.50s')
+    await back.click()
+    await expect.poll(() => edits(dir)).toEqual({ card: { x: 20 } })
+    await expect.poll(() => span(page, 'card')).toEqual([1, 2])
+    await expect(back).toBeHidden()
+    await page.keyboard.press('ControlOrMeta+z')
+    await expect.poll(() => edits(dir)).toEqual({ card: { from: 1.5, to: 2.5, x: 20 } })
+  }, { page: scene().replace("from: 1, to: 2 }", "from: 1, to: 2, x: 0, y: 0, w: 96, h: 108 }") }))

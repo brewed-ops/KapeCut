@@ -614,6 +614,13 @@ async function openProject(dir: string, opened: Project & { name: string }, path
     busy: () => notes.busy(),
     chose: () => panels.show('motion'),
   })
+  provide({
+    'part-edit': {
+      run: () => (panels.show('motion'), around.edit()),
+      enabled: () => select.now().part.length === 1,
+      refused: () => files.say('Click one Part on the Timeline or the Stage first, then try again'),
+    },
+  })
   // Whether the words of the picked Part still fit is looked up on its own page, a moment after they last changed.
   let looked = ''
   let lookSoon: ReturnType<typeof setTimeout> | undefined
@@ -766,7 +773,7 @@ async function openProject(dir: string, opened: Project & { name: string }, path
     place: (file) => inTurn(() => place(file)),
     spare: { find: findSpare, show: (list) => scenes.spare(list.map((file) => ({ file, thumb: lastSeen.get(file) }))) },
   })
-  const place = (file: string) => saveEdit('Add sound', { audio: [...project.audio, { file, start: frameAt(tr.time, project.fps) / project.fps, volume: 1 }] })
+  const place = (file: string) => select.addSound(file, frameAt(tr.time, project.fps) / project.fps)
   // The first Frame of the Scene before (-1) or after (1) the one on screen; undefined past either end.
   const sceneStart = (by: number) => {
     const rows = layout.rows()

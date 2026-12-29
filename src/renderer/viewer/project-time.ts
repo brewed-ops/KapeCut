@@ -42,3 +42,8 @@ export function projectTime(lengths: number[], fps: number) {
 }
 
 export type ProjectTime = ReturnType<typeof projectTime>
+
+/** A time to save, without the dust of adding up: 0.7 + 0.1 is 0.7999... */
+export const tidy = (t: number) => Math.round(t * 1e6) / 1e6
+/** The same for what decides which Frames a Strip shows: finer than strips.mjs tells two times apart, so none is won or lost. */
+export const tidyFine = (t: number) => Math.round(t * 1e9) / 1e9

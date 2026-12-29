@@ -1,11 +1,12 @@
 import { whoSince } from '../menus/turn'
 import type { SceneEntry } from '../viewer/project'
 import { frameAt, frameCount } from '../viewer/project-time'
+import { endMoments } from '../viewer/scene-layout'
 import { fileOf, playStrip, stripOf } from '../viewer/strips'
 import type { EdgeDrag } from './edge-drag'
 import type { Select } from './select-ui'
 import { placeIn } from './selection'
-import type { SnapPoint } from './snap'
+import { inScenes, type SnapPoint } from './snap'
 import { speedText } from './pace'
 import { lasting, reach, speedReach, trimmed, withEdge, type Edge } from './strip-edits'
 import type { StripTool } from './strip-tool'
@@ -49,7 +50,7 @@ export function wireTrim(o: { fps: number; strips: HTMLElement; drag: EdgeDrag; 
     const { least, most } = !speeds ? reach(entry, total, fps, edge) : edge === 'end' ? { least: speeds.least - frames, most: speeds.most - frames } : { least: frames - speeds.most, most: frames - speeds.least }
     const at = (t: number) => (speeds ? lasting(entry, total, fps, frames + (edge === 'end' ? by(t) : -by(t))) : trimmed(entry, total, fps, edge, by(t)))
     // Once let go, what is after it in the film goes elsewhere, so it is no place to catch on; nor is the end it had.
-    const stays = (p: SnapPoint) => (/^(cut|beat|part)/.test(p.of) || (film.follows() && /^(sound|marker)/.test(p.of)) ? p.time > start + 1e-6 && p.time < end - 1e-6 : edge === 'end' || p.time > start + 1e-6)
+    const stays = (p: SnapPoint) => (inScenes(p) || (film.follows() && (p.kind === 'sound' || p.kind === 'marker')) ? p.time > start + 1e-6 && p.time < end - 1e-6 : edge === 'end' || p.time > start + 1e-6)
     let moved = false
     const who = whoSince()
     drag.start(e, {
@@ -70,7 +71,7 @@ export function wireTrim(o: { fps: number; strips: HTMLElement; drag: EdgeDrag; 
         }
         const strip = at(t)
         const play = playStrip(strip, total, fps)
-        film.peek({ scene: i, file, sceneTime: edge === 'start' ? play.from : play.from + ((play.frames - 1) / fps) * play.speed })
+        film.peek({ scene: i, file, sceneTime: endMoments(strip, total, fps)[edge === 'start' ? 0 : 1] })
         return `${speeds ? `${speedText(strip.speed)}  ` : ''}${readoutOf(play.frames / fps, frames / fps)}`
       },
       drop(t) {

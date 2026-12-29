@@ -39,10 +39,10 @@ export function wirePace(o: { fps: number; select: Select; strips: HTMLElement; 
     const next = scenes().map((entry, i) => (places.includes(i) ? plainEntry(to(entry)) : entry))
     const [was, is] = [select.rows(), select.rows(next)]
     const lasts = (rows: typeof was, i: number) => rows[i].end - rows[i].start
-    const ripples = [...places].reverse().map((i) => ({ at: was[i].start + Math.min(lasts(was, i), lasts(is, i)), by: lasts(is, i) - lasts(was, i) }))
+    const shifts = [...places].reverse().map((i) => ({ at: was[i].start + Math.min(lasts(was, i), lasts(is, i)), by: lasts(is, i) - lasts(was, i) }))
     const on = select.under()
     const time = seek !== undefined ? is[seek].start : on < 0 ? undefined : is[on].start + frameAt(((select.time() - was[on].start) * lasts(is, on)) / lasts(was, on), fps) / fps
-    return select.change(name, { scenes: next }, ripples, then, time)
+    return select.change(name, { scenes: next }, shifts, then, time)
   }
 
   /** Strips at `places` play at `speed`; a hold among them stays as it is. */

@@ -95,15 +95,15 @@ export function wireTimeline(fps: number, tr: ReturnType<typeof createTransport>
 
   // All a drag can catch on; of two at one time, the first here names the line. Only what shows: hidden Part Lanes catch nothing.
   const snapPoints = (): SnapPoint[] => {
-    const ends = (label: string, of: string, start: number, end: number) => [{ time: start, label: `Start of ${label}`, of }, { time: end, label: `End of ${label}`, of }]
-    const all = [
-      { time: Math.min(now, duration), label: 'Playhead', of: 'playhead' },
-      ...list.filter((s) => !s.off).map((s) => ({ time: s.start, label: s.start ? 'Cut' : 'Start of the film', of: 'cut' })),
-      { time: duration, label: 'End of the film', of: 'cut' },
+    const ends = (label: string, kind: SnapPoint['kind'], of: string, start: number, end: number): SnapPoint[] => [{ time: start, label: `Start of ${label}`, kind, of }, { time: end, label: `End of ${label}`, kind, of }]
+    const all: SnapPoint[] = [
+      { time: Math.min(now, duration), label: 'Playhead', kind: 'playhead', of: 'playhead' },
+      ...list.filter((s) => !s.off).map((s) => ({ time: s.start, label: s.start ? 'Cut' : 'Start of the film', kind: 'cut' as const, of: 'cut' })),
+      { time: duration, label: 'End of the film', kind: 'cut', of: 'cut' },
       ...markers.points(),
-      ...(parts.shown() ? beats : []).map((b) => ({ time: b.time, label: `Beat: ${b.name}`, of: 'beat' })),
-      ...waves.flatMap(({ lane }, i) => (lengthOf(lane) ? ends(lane.file, `sound ${i}`, lane.start, lane.start + lengthOf(lane)!) : [])),
-      ...(parts.shown() ? film : []).flatMap((p, i) => ends(p.label, `part ${p.id ? partName(p) : i}`, p.start, p.end)),
+      ...(parts.shown() ? beats : []).map((b) => ({ time: b.time, label: `Beat: ${b.name}`, kind: 'beat' as const, of: 'beat' })),
+      ...waves.flatMap(({ lane }, i) => (lengthOf(lane) ? ends(lane.file, 'sound', `sound ${i}`, lane.start, lane.start + lengthOf(lane)!) : [])),
+      ...(parts.shown() ? film : []).flatMap((p, i) => ends(p.label, 'part', `part ${p.id ? partName(p) : i}`, p.start, p.end)),
     ]
     return all.filter((p) => p.time <= duration)
   }
@@ -429,7 +429,7 @@ export function wireTimeline(fps: number, tr: ReturnType<typeof createTransport>
   // A lane acts on its index only while the list still has its file there: a re-read may change the list before the
   // lanes are laid out anew.
   const removeLane = (i: number, file: string) => {
-    if (audio.list()[i]?.file === file && !audio.list()[i].locked) audio.edit('Remove sound', audio.list().filter((_, j) => j !== i))
+    if (select.is('sound', i, file)) select.removeSound(i)
   }
   /** The sounds that move with lane i: all that are picked, when it is one of them. */
   const groupOf = (i: number, file: string) => (picked('sound', i, file) ? select.now().sound : [i])
@@ -692,7 +692,7 @@ export function wireTimeline(fps: number, tr: ReturnType<typeof createTransport>
     tr.seek(frameAt(timeAt(x), fps) / fps) // seek lands on a Frame
   }
   // Not the playhead: it goes along with the pointer.
-  const inSpan = { not: (p: SnapPoint) => p.of === 'playhead' }
+  const inSpan = { not: (p: SnapPoint) => p.kind === 'playhead' }
   // The span's drag is at x now: the Frames it covers, each end up to what it caught on. The picture is the Frame at the end that moves.
   const spanTo = (x: number, e: PointerEvent) => {
     if (!span || !k()) return
@@ -806,7 +806,7 @@ export function wireTimeline(fps: number, tr: ReturnType<typeof createTransport>
     e.stopPropagation() // not a drop of files from disk
     inTurn(() => {
       dropped = audio.list().length
-      audio.edit('Add sound', [...audio.list(), { file, start, volume: 1 }])
+      select.addSound(file, start)
     })
   })
   scroll.addEventListener(

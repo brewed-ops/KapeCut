@@ -94,6 +94,7 @@ export function wireMarkers(o: {
         o.edit('Add marker', [...o.list(), { id: `m${last + 1}`, time: tr.frame / fps }])
       },
     },
+    'remove-marker': { run: () => here() >= 0 && remove(here(), o.list()[here()]), enabled: () => here() >= 0 },
     'go-to-marker': {
       run: (i) => goTo(o.list()[Number(i)]),
       items: () => o.list().map((m, i) => ({ m, arg: String(i) })).sort((a, b) => a.m.time - b.m.time).map(({ m, arg }) => ({ arg, label: text(m) })),
@@ -161,7 +162,7 @@ export function wireMarkers(o: {
   }
 
   return {
-    points: (): SnapPoint[] => o.list().map((m, i) => ({ time: m.time, label: m.name ?? 'Marker', of: `marker ${i}` })),
+    points: (): SnapPoint[] => o.list().map((m, i) => ({ time: m.time, label: m.name ?? 'Marker', kind: 'marker', of: `marker ${i}` })),
     /** The Timeline is laid out: Project time t is t * scale() from the track's left. */
     layout() {
       const list = o.list()

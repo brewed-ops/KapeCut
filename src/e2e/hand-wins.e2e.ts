@@ -75,6 +75,7 @@ test('kept as it is, the change the user asked for stays and is not brought up a
     await byHand(page, dir)
     const shorter = { ...read(dir), scenes: [{ file: 'a.html', to: 0.5 }, ...read(dir).scenes.slice(1)] }
     save(dir, shorter)
+    await expect(bar(page)).toBeVisible()
     await expect(bar(page)).toContainText('a.html (end)')
     await page.getByRole('button', { name: 'Keep it' }).click()
     await expect(bar(page)).toBeHidden()
@@ -95,12 +96,33 @@ test("the Agent's script changes a value of a Part set by hand: the picture foll
     await expect.poll(shown).toBe(100)
     execFileSync('node', [join(SKILL, 'change-hand-edit.mjs'), dir, 'a.html', 'card', 'x', '60'], { timeout: 20_000 })
     await expect.poll(shown).toBe(60)
+    await expect(bar(page)).toBeVisible()
     await expect(bar(page)).toContainText('card in a.html (place)')
     await undo(page)
     await expect.poll(shown).toBe(100)
     expect(read(dir, 'edits.json').scenes).toEqual({ 'a.html': { card: { x: 100, color: '#00ff00' } } })
     await expect(bar(page)).toBeHidden()
     expect(existsSync(join(dir, 'edits.json'))).toBe(true)
+  } finally {
+    await app.close()
+  }
+})
+
+test("the Agent's script writes edits.json while the film plays: the pages stay open and it plays on", async () => {
+  const dir = project({ 'a.html': { card: { x: 100 } } })
+  const { app, page } = await launch({ project: dir })
+  const x = () => page.evaluate(() => [...document.querySelectorAll<HTMLIFrameElement>('.stage iframe')].map((f) => { const w = f.contentWindow as any; return [w.same, w.PARTS?.[0].box.x] }))
+  try {
+    await expect.poll(async () => (await x()).map((p) => p[1])).toContain(100)
+    await page.evaluate(() => document.querySelectorAll<HTMLIFrameElement>('.stage iframe').forEach((f) => ((f.contentWindow as any).same = true)))
+    await page.keyboard.press('Shift+L') // round and round, so it never ends by itself
+    await page.keyboard.press('Space')
+    await expect(page.locator('#play')).toHaveAttribute('aria-label', 'Pause')
+    execFileSync('node', [join(SKILL, 'change-hand-edit.mjs'), dir, 'a.html', 'card', 'x', '60'], { timeout: 20_000 })
+    await expect.poll(async () => (await x()).map((p) => p[1])).toContain(60)
+    await page.waitForTimeout(500)
+    expect((await x()).map((p) => p[0])).toEqual([true, true])
+    await expect(page.locator('#play')).toHaveAttribute('aria-label', 'Pause')
   } finally {
     await app.close()
   }

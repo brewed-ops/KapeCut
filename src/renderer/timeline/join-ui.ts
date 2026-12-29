@@ -2,7 +2,7 @@ import { $ } from '../dom'
 import { provide } from '../menus/commands'
 import { inTurn, whoSince } from '../menus/turn'
 import type { SceneEntry } from '../viewer/project'
-import { frameAt, frameCount } from '../viewer/project-time'
+import { frameAt, frameCount, tidyFine } from '../viewer/project-time'
 import type { SceneCut } from '../viewer/scene-layout'
 import { fileOf, stripOf, type Join } from '../viewer/strips'
 import type { EdgeDrag } from './edge-drag'
@@ -16,8 +16,6 @@ const ROOM = 26 // px: a Strip narrower than this shows no place to add one, whi
 
 /** What the joins need of the film as the page has it. */
 export type JoinFilm = { scenes(): SceneEntry[]; cuts(): SceneCut[]; time(): number }
-
-const tidy = (t: number) => Math.round(t * 1e9) / 1e9 // finer than strips.mjs tells two times apart, so no Frame is won or lost
 
 /**
  * The joins on the Timeline (#107), over the Strips: a band across each cut that has one, with a bar at its foot. A click on the
@@ -71,7 +69,7 @@ export function wireJoins(o: { fps: number; strips: HTMLElement; track: HTMLElem
     const now = Math.min(frameCount(on.join.length, fps), cut.most)
     const next = Math.min(Math.max(now + by, 1), cut.most)
     if (next === now || !cut.most) return select.say(by > 0 ? 'A join takes at most half of each Scene, so this one is as long as it can be' : 'A join has at least one Frame. Delete removes it')
-    set(on.at, { ...on.join, length: tidy(next / fps) }, hold)
+    set(on.at, { ...on.join, length: tidyFine(next / fps) }, hold)
   }
   const mark = () => {
     const at = picked()?.at
@@ -94,7 +92,7 @@ export function wireJoins(o: { fps: number; strips: HTMLElement; track: HTMLElem
     if (open) fill()
     return true
   }
-  const newLength = (c: SceneCut) => tidy(Math.min(frameCount(LENGTH, fps), c.most) / fps)
+  const newLength = (c: SceneCut) => tidyFine(Math.min(frameCount(LENGTH, fps), c.most) / fps)
   const noRoom = () => select.say('The two Scenes are too short for a join: it takes at most half of each, and one of them has a single Frame')
   /** The cut a command is for: the join picked, else the cut the one Scene picked begins at, else the one nearest to the playhead. */
   const target = () => {
@@ -144,12 +142,15 @@ export function wireJoins(o: { fps: number; strips: HTMLElement; track: HTMLElem
         if (!cut) return []
         const { join } = cut
         const rows = JOIN_ROWS.map((r) => ({ arg: r.id, label: r.label, checked: !!join && rowOf(join).id === r.id }))
-        return [{ arg: 'none', label: 'No join', checked: !join }, ...rows]
+        const now = framesOf(cut)
+        const lengths = join ? [{ arg: 'longer', label: 'A Frame longer', enabled: now < cut.most }, { arg: 'shorter', label: 'A Frame shorter', enabled: now > 1 }] : []
+        return [{ arg: 'none', label: 'No join', checked: !join }, ...rows, ...lengths]
       },
       run(id) {
         const cut = target()
         if (!cut) return none()
         if (id === 'none') return cut.join && select.joinTo(cut.scene, undefined, 'Remove join') && ((held = undefined), changed())
+        if (id === 'longer' || id === 'shorter') return pick(cut.scene), nudge(id === 'longer' ? 1 : -1, crypto.randomUUID())
         if (!cut.most && !cut.join) return noRoom()
         const { like } = JOIN_ROWS.find((r) => r.id === id)!
         if (set(cut.scene, { ...like, length: cut.join?.length ?? newLength(cut) }) && id === 'dip') requestAnimationFrame(show)
@@ -195,7 +196,7 @@ export function wireJoins(o: { fps: number; strips: HTMLElement; track: HTMLElem
         const at = now === before ? c.scene : placeIn(before, now, c.scene)
         const side = sideOf(t)
         if (at === undefined) return select.say(`${who()} changed ${file} while you dragged, so its join stayed as it was. Look at it, then try again`), false
-        return side > 0 && set(at, { ...(stripOf(now[at]).join ?? { kind: 'fade' }), length: tidy((2 * side) / fps) })
+        return side > 0 && set(at, { ...(stripOf(now[at]).join ?? { kind: 'fade' }), length: tidyFine((2 * side) / fps) })
       },
       click: () => inTurn(() => c.join ? choose(c.scene) : c.most ? set(c.scene, { kind: 'fade', length: newLength(c) }) : noRoom()),
       end(dropped) {

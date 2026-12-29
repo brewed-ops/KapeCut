@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { boxOf } from './box'
 import { answerSave, launch } from './launch'
-import { native, pick as pickItem } from './menu'
+import { item, native, open, pick as pickItem } from './menu'
 import { pngPixel } from './scene-pixel'
 
 // A Part changed on the Stage and in the Motion panel (#103). The card holds the words; the dot is apart from both and gives no
@@ -452,6 +452,7 @@ test('a Part that cannot be edited says so and offers the prompt; a Replay build
 
     await seek(page, 3.5)
     await click(page, 300, 200)
+    await expect(page.locator('#part-note')).toBeVisible()
     await expect(page.locator('#part-note')).toContainText('"old" cannot be moved by hand yet')
     await expect(page.locator('#part-note-prompt')).toBeVisible()
     await expect(page.locator('#motion-locked')).toBeVisible()
@@ -516,3 +517,23 @@ for (const way of ['the menu', 'the key, in a drag'] as const)
     }, { onLaunch: answerSave(out) })
     rmSync(out, { force: true })
   })
+
+test('Edit the Part, in the Edit menu, opens the Motion panel at the first field of the picked Part', () =>
+  withFilm(async (page, dir) => {
+    await open(page, 'Edit')
+    await expect(item(page, 'Edit the Part')).toHaveAttribute('aria-disabled', 'true')
+    await page.keyboard.press('Escape')
+    await clip(page, 'dot').click()
+    await page.setViewportSize({ width: 1000, height: 600 }) // the side panels share one column as tabs
+    await page.getByRole('tab', { name: 'Notes' }).click()
+    await expect(page.locator('#motion')).toBeHidden()
+    await pickItem(page, 'Edit', 'Edit the Part')
+    await expect(control(page, 'Left')).toBeFocused()
+    await page.keyboard.press('ControlOrMeta+a')
+    await page.keyboard.type('900')
+    await page.keyboard.press('Enter')
+    await expect.poll(() => edits(dir)).toEqual({ dot: { x: 900 } })
+    await clip(page, 'Hello').click()
+    await pickItem(page, 'Edit', 'Edit the Part')
+    await expect(control(page, 'Words')).toBeFocused()
+  }))

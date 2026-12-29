@@ -1,4 +1,4 @@
-import { snap, type SnapPoint } from '../timeline/snap'
+import { snap } from '../timeline/snap'
 import type { Size } from '../viewer/project'
 
 // Where the boxes of Parts go on the Stage as they are clicked, moved and sized (#103). All of it in Design size pixels.
@@ -37,13 +37,13 @@ export const around = (boxes: readonly Rect[]): Rect => {
 }
 
 /** What an edge of `b` can catch on. The zone is as wide as it is at the height of the box: TikTok's gets narrower on the way down. */
-function edges(axis: Axis, b: Rect, { size, free = [] }: Room): SnapPoint[] {
+function edges(axis: Axis, b: Rect, { size, free = [] }: Room) {
   const beside = axis === 'y' ? free : free.filter((r) => b.y < r.y + r.h && b.y + b.h > r.y)
   const [from, to] = [beside.map((r) => r[axis]), beside.map((r) => r[axis] + r[SIDE[axis]])]
   const zone = axis === 'y' ? [Math.min(...from), Math.max(...to)] : [...from, ...to]
   return [
-    ...[0, size[SIDE[axis]]].map((time) => ({ time, label: 'Edge', of: '' })),
-    ...(beside.length ? [...new Set(zone)].map((time) => ({ time, label: 'Safe zone', of: '' })) : []),
+    ...[0, size[SIDE[axis]]].map((time) => ({ time, label: 'Edge' })),
+    ...(beside.length ? [...new Set(zone)].map((time) => ({ time, label: 'Safe zone' })) : []),
   ]
 }
 
@@ -64,7 +64,7 @@ export function moved(boxes: readonly Rect[], dx: number, dy: number, room: Room
     const side = SIDE[axis]
     const free = held(boxes, axis, by, room.size)
     const fits = (more: number) => Math.abs(held(boxes, axis, by + more, room.size) - (by + more)) < 1e-6
-    const middle = room.snap && snap([raw[axis] + raw[side] / 2], [{ time: room.size[side] / 2, label: 'Middle', of: '' }], room.k, fits)
+    const middle = room.snap && snap([raw[axis] + raw[side] / 2], [{ time: room.size[side] / 2, label: 'Middle' }], room.k, fits)
     const edge = room.snap && snap([raw[axis], raw[axis] + raw[side]], edges(axis, raw, room), room.k, fits)
     const caught = middle && edge ? (Math.abs(edge.by) < Math.abs(middle.by) ? edge : middle) : middle || edge
     if (!caught) return Math.round(all[axis] + free) - all[axis]

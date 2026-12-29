@@ -68,6 +68,7 @@ test('Shift+M puts a marker at the playhead, again names it; it is moved, jumped
     await page.mouse.move((await xOf(page, 6)) + 3, box.y + 8)
     await page.mouse.down()
     await page.mouse.move((await xOf(page, 5)) + 3 + 5, box.y + 8, { steps: 5 })
+    await expect(page.locator('#snap-at')).toBeVisible()
     await expect(page.locator('#snap-at')).toHaveText('Cut')
     await page.mouse.up()
     await expect(page.locator('#snap-at')).toBeHidden()
@@ -175,6 +176,7 @@ test('a drag of a marker says its time and the change, and Escape leaves it wher
     await page.mouse.move((await xOf(page, 2)) + 3, box.y + 8)
     await page.mouse.down()
     await page.mouse.move((await xOf(page, 3)) + 3, box.y + 8, { steps: 5 })
+    await expect(page.locator('#edge-at')).toBeVisible()
     await expect(page.locator('#edge-at')).toHaveText('3.00s  +1.00s')
     await page.keyboard.press('Escape')
     await expect(page.locator('#edge-at')).toBeHidden()
@@ -195,5 +197,19 @@ test('Delete held down on a marker removes that one, not the ones that get its p
     await page.keyboard.up('Delete')
     await page.waitForTimeout(300)
     expect(read(dir).markers).toEqual([list[0], list[2], list[3]])
+  }, { markers: list })
+})
+
+test('the menu removes the marker at the playhead, and is greyed where there is none', async () => {
+  const list = [{ id: 'm1', time: 1 }, { id: 'm2', time: 3 }]
+  await withFilm(async (page, dir) => {
+    await open(page, 'Edit')
+    await expect(item(page, 'Remove marker')).toHaveAttribute('aria-disabled', 'true')
+    await page.keyboard.press('Escape')
+    await seek(page, 3)
+    await pick(page, 'Edit', 'Remove marker')
+    await expect.poll(() => read(dir).markers).toEqual([list[0]])
+    await page.keyboard.press('ControlOrMeta+z')
+    await expect.poll(() => read(dir).markers).toEqual(list)
   }, { markers: list })
 })

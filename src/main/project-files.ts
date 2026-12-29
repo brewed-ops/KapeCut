@@ -5,7 +5,7 @@ import { isDeepStrictEqual as same } from 'node:util'
 import { parseProject, whyKept, type SceneEntry } from '../renderer/viewer/project'
 import { withChanges } from '../renderer/viewer/edits'
 import { fileOf, plainEntry, stripOf } from '../renderer/viewer/strips'
-import { followed, withJoins, type Ripple } from '../renderer/timeline/strip-edits'
+import { followed, withJoins, type TimeShift } from '../renderer/timeline/strip-edits'
 import { applyChanges, changesBetween } from './changes'
 import { EDITS, readHandEdits, readHandChange, writeHandEdits, type HandEdits } from './hand-edits'
 import { createHandWins, type HandWins, type Lost } from './hand-wins'
@@ -325,7 +325,7 @@ const IN_TRASH = 'Its page is in the trash. To get it back, take it out of the t
  */
 export function deleteScene(dir: string, index: unknown, file: unknown, trash: (path: string) => Promise<void>, cut?: unknown): Promise<SceneEntry[]> {
   const list = listOf(dir)
-  const { at, by } = (cut ?? { at: 0, by: 0 }) as Ripple
+  const { at, by } = (cut ?? { at: 0, by: 0 }) as TimeShift
   return queued(async () => {
     let order: SceneEntry[] = []
     let left: SceneEntry[] = []
@@ -378,7 +378,7 @@ export function deleteScene(dir: string, index: unknown, file: unknown, trash: (
 }
 
 /** The sounds and markers of project.json after the film got longer or shorter before them; a locked sound stays (#100). */
-const follow = (json: Record<string, unknown>, cut: Ripple) => {
+const follow = (json: Record<string, unknown>, cut: TimeShift) => {
   const moved = (key: 'audio' | 'markers', time: string) => {
     const list = json[key] as Record<string, unknown>[] | undefined
     if (!list) return {}

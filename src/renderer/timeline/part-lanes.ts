@@ -7,6 +7,7 @@ import { wireMovesLane } from './moves-lane'
 import { partRows } from './part-rows'
 
 const CLEAR = 13 // px from an end of a clip to the middle of a point: a trim handle and half a point
+const TINY = 2 * CLEAR + 12 // px: a clip narrower than this has no room for a press beside its points, so it gets theirs
 
 /**
  * The Part Lanes (#72, ADR 0009): a row per kind of Part in #part-lanes, between the Scene strips and the Audio lanes,
@@ -151,6 +152,7 @@ export function wirePartLanes(fps: number, { goTo, changed, picked }: { goTo(par
         // A gap before the next one, and never so short that it is gone, unless the next one needs the room
         const width = Math.max(0, Math.min(Math.max(3, (part.end - part.start) * px - 2), (next - part.start) * px))
         el.style.width = `${width}px`
+        el.classList.toggle('tiny', width < TINY)
         // One at an end stands clear of the handle that trims there.
         el.querySelectorAll<HTMLElement>('.point').forEach((point, n) => (point.style.left = `${Math.min(Math.max(CLEAR, (part.points![n].time - part.start) * px), Math.max(width / 2, width - CLEAR))}px`))
       }

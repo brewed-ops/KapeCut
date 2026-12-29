@@ -2,6 +2,7 @@ import { icon } from '../icons'
 import { inTurn } from '../menus/turn'
 import { wireWords } from '../stage/words'
 import type { PartEdits } from '../timeline/part-edits'
+import { timesBack } from '../timeline/part-times'
 import { EASES, editKey, VALUES, type MovingName, type PartEdit, type PartValues } from '../viewer/edits'
 import { fullColour, PART_EASES, type FilmPart, type PartEase } from '../viewer/parts'
 import type { Size } from '../viewer/project'
@@ -67,13 +68,14 @@ export function partControls(o: {
   const { hand } = o
 
   /** A row: what it is, the way back to the Scene's values, and its controls. */
-  const row = (title: string, names: readonly Name[], ...controls: HTMLElement[]) => {
+  const row = (title: string, names: readonly Name[], ...controls: HTMLElement[]) => rowOf(title, names, () => Object.fromEntries(names.map((n) => [n, null])), ...controls)
+  const rowOf = (title: string, names: readonly Name[], own: () => Parameters<typeof change>[0], ...controls: HTMLElement[]) => {
     const el = make('div', 'row')
     const head = make('div', 'head')
     const back = Object.assign(make('button', 'back'), { type: 'button', innerHTML: icon('arrow-undo') })
     back.setAttribute('aria-label', `Put back: ${title}`)
     head.append(make('span', '', title), back)
-    back.addEventListener('click', () => keep(`Put back ${title.toLowerCase()}`, Object.fromEntries(names.map((n) => [n, null]))))
+    back.addEventListener('click', () => keep(`Put back ${title.toLowerCase()}`, own()))
     el.append(head, ...controls)
     update.push(() => {
       const [now, own] = [o.given(part!)!, o.own(part!)!]
@@ -82,6 +84,18 @@ export function partControls(o: {
       back.title = `Changed by hand. Put back the Scene's own: ${names.map((n) => own[n]).filter((v) => v !== undefined).join(', ')}`
     })
     box.append(el)
+    return el
+  }
+
+  /** Its times, which the Timeline changes: here only while they are changed, for the way back. */
+  const times = () => {
+    const says = make('p')
+    const el = rowOf('Times', ['from', 'to'], () => timesBack(o.given(part!)!, o.own(part!)!), says)
+    update.push(() => {
+      const { from, to } = o.given(part!)!
+      el.hidden = from === o.own(part!)!.from && to === o.own(part!)!.to
+      says.textContent = `${from!.toFixed(2)}s to ${to!.toFixed(2)}s of its Scene`
+    })
   }
 
   const words = () => {
@@ -268,6 +282,7 @@ export function partControls(o: {
           go.addEventListener('click', () => o.goTo(part!))
           away.append(make('span', '', 'Not on screen now.'), go)
           box.append(away)
+          times()
           if (own.text !== undefined) words()
           numbers(own, BOX, own.x === undefined ? 'Size' : 'Place')
           numbers(own, LOOKS, 'Look')
@@ -278,13 +293,20 @@ export function partControls(o: {
             box.append(points.el)
             update.push(points.update)
           }
-          if (!box.querySelector('.row')) box.append(make('p', '', 'Its Scene gives this Part no words, place, colour or easing to change. Its times are on the Timeline.'))
+          if (box.querySelectorAll('.row').length < 2) box.append(make('p', '', 'Its Scene gives this Part no words, place, colour or easing to change. Its times are on the Timeline.'))
         } else if (count > 1) box.append(make('p', '', `${count} Parts are picked. Drag one of them on the Stage, or use the arrow keys there, to move them together.`))
         refresh()
         play()
       } else refresh()
       const away = box.querySelector<HTMLElement>('.away')
       if (away) away.hidden = on
+    },
+    /** Has the keys go to the first field, or to the first thing to press where there is none. */
+    focus() {
+      const first = (what: string) => [...box.querySelectorAll<HTMLElement>(what)].find((el) => el.checkVisibility())
+      const el = first('textarea, input, select') ?? first('.row button:not(.back)')
+      el?.focus()
+      if (el instanceof HTMLTextAreaElement || el instanceof HTMLInputElement) el.select()
     },
     /** The words of this Part go past their box; undefined: of none. */
     past(which: FilmPart | undefined) {
