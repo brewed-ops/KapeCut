@@ -12,6 +12,7 @@ export function takeTurn(job: () => unknown) {
 /**
  * Runs an edit now, or after the undos still on their way (#96). Until the page has read project.json again it works from
  * the film as it was before the undo, and main refuses an edit made from that. Whatever a key or a click changes goes
- * through here, and must look at the lists inside `edit`, not before; menu commands do already (commands.ts).
+ * through here, and must look at the lists inside `edit`, not before; menu commands marked
+ * `edits` do already (commands.ts).
  */
 export const inTurn = (edit: () => unknown) => void (line ? takeTurn(edit) : edit())

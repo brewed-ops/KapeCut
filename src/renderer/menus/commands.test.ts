@@ -176,3 +176,18 @@ test('the square brackets answer by place, as Option makes other characters of t
   expect(entry('trim-start')).toMatchObject({ key: 'Alt+[' })
   expect(entry('split')).toMatchObject({ key: 'Ctrl+B', accelerator: 'CmdOrCtrl+B' })
 })
+
+test('behind an undo on its way an edit waits its turn; what only picks, plays or shows runs at once', async () => {
+  const ran: string[] = []
+  c.provide({ split: { run: () => ran.push('split') }, 'select-none': { run: () => ran.push('select-none') }, play: { run: () => ran.push('play') } })
+  let done = () => {}
+  const undo = new Promise<void>((r) => (done = r)).then(() => ran.push('undone'))
+  const { takeTurn } = await import('./turn') // the one commands.ts has
+  takeTurn(() => undo)
+  c.runKey('split', press('b', 'KeyB', { ctrlKey: true }))
+  c.runKey('select-none', press('Escape', 'Escape'))
+  c.runCommand('play')
+  done()
+  await vi.waitFor(() => expect(ran).toHaveLength(4))
+  expect(ran).toEqual(['select-none', 'play', 'undone', 'split'])
+})

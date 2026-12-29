@@ -15,6 +15,8 @@ type Row = {
   keys?: readonly string[]
   /** Held down, its key runs it again and again. */
   repeat?: true
+  /** It works on the film as it is, so it waits for an undo on its way (turn.ts). What only picks, plays or shows does not. */
+  edits?: true
   /** The OS runs it in the focused text field, its key included. With code of its own (Undo, Redo), that runs elsewhere. */
   role?: EditRole
   /** It has that command's keys too, and goes first while it can run and wants the press (takesKey). */
@@ -45,23 +47,23 @@ const LIST = [
       { id: 'undo', label: 'Undo', keys: ['Mod+Z'], role: 'undo' },
       { id: 'redo', label: 'Redo', keys: ['Shift+Mod+Z'], role: 'redo' },
       '-',
-      { id: 'cut', label: 'Cut', keys: ['Mod+X'], role: 'cut' },
-      { id: 'copy', label: 'Copy', keys: ['Mod+C'], role: 'copy' },
-      { id: 'paste', label: 'Paste', keys: ['Mod+V'], role: 'paste' },
-      { id: 'duplicate', label: 'Duplicate', keys: ['Mod+D'] },
-      { id: 'remove', label: 'Remove from the Timeline', instead: 'delete-scene' },
+      { id: 'cut', label: 'Cut', keys: ['Mod+X'], role: 'cut', edits: true },
+      { id: 'copy', label: 'Copy', keys: ['Mod+C'], role: 'copy', edits: true },
+      { id: 'paste', label: 'Paste', keys: ['Mod+V'], role: 'paste', edits: true },
+      { id: 'duplicate', label: 'Duplicate', keys: ['Mod+D'], edits: true },
+      { id: 'remove', label: 'Remove from the Timeline', instead: 'delete-scene', edits: true },
       { id: 'select-all', label: 'Select all', keys: ['Mod+A'], role: 'selectAll' },
       { id: 'select-none', label: 'Select nothing', keys: ['Escape'] },
       '-',
-      { id: 'nudge-back', label: 'Nudge a Frame earlier', keys: [','], repeat: true },
-      { id: 'nudge-on', label: 'Nudge a Frame later', keys: ['.'], repeat: true },
-      { id: 'nudge-back-10', label: 'Nudge 10 Frames earlier', keys: ['Shift+Comma'], repeat: true },
-      { id: 'nudge-on-10', label: 'Nudge 10 Frames later', keys: ['Shift+Period'], repeat: true },
-      { id: 'part-back', label: "Put Part back to the Scene's values" },
+      { id: 'nudge-back', label: 'Nudge a Frame earlier', keys: [','], repeat: true, edits: true },
+      { id: 'nudge-on', label: 'Nudge a Frame later', keys: ['.'], repeat: true, edits: true },
+      { id: 'nudge-back-10', label: 'Nudge 10 Frames earlier', keys: ['Shift+Comma'], repeat: true, edits: true },
+      { id: 'nudge-on-10', label: 'Nudge 10 Frames later', keys: ['Shift+Period'], repeat: true, edits: true },
+      { id: 'part-back', label: "Put Part back to the Scene's values", edits: true },
       '-',
-      { id: 'split', label: 'Split at the playhead', keys: ['Mod+B'] },
-      { id: 'trim-start', label: 'Trim start to the playhead', keys: ['Alt+BracketLeft'] },
-      { id: 'trim-end', label: 'Trim end to the playhead', keys: ['Alt+BracketRight'] },
+      { id: 'split', label: 'Split at the playhead', keys: ['Mod+B'], edits: true },
+      { id: 'trim-start', label: 'Trim start to the playhead', keys: ['Alt+BracketLeft'], edits: true },
+      { id: 'trim-end', label: 'Trim end to the playhead', keys: ['Alt+BracketRight'], edits: true },
       { id: 'pick-start', label: 'Pick the start of the Scene', keys: ['Shift+BracketLeft'] },
       { id: 'pick-end', label: 'Pick the end of the Scene', keys: ['Shift+BracketRight'] },
       '-',
@@ -70,7 +72,7 @@ const LIST = [
       { id: 'hide-done', label: 'Hide done Notes' },
       { id: 'fix-prompt', label: 'Copy Fix prompt' },
       '-',
-      { id: 'marker', label: 'Add marker', keys: ['Shift+M'] },
+      { id: 'marker', label: 'Add marker', keys: ['Shift+M'], edits: true },
       { id: 'go-to-marker', label: 'Go to marker' },
       { id: 'snapping', label: 'Snapping', keys: ['Shift+N'] },
     ],
@@ -92,11 +94,11 @@ const LIST = [
       '-',
       { id: 'previous-scene', label: 'Previous Scene' },
       { id: 'next-scene', label: 'Next Scene' },
-      { id: 'move-earlier', label: 'Move Scene earlier', keys: ['Alt+ArrowLeft'] },
-      { id: 'move-later', label: 'Move Scene later', keys: ['Alt+ArrowRight'] },
-      { id: 'delete-scene', label: 'Delete Scene...', keys: ['Delete', 'Backspace'] },
+      { id: 'move-earlier', label: 'Move Scene earlier', keys: ['Alt+ArrowLeft'], edits: true },
+      { id: 'move-later', label: 'Move Scene later', keys: ['Alt+ArrowRight'], edits: true },
+      { id: 'delete-scene', label: 'Delete Scene...', keys: ['Delete', 'Backspace'], edits: true },
       '-',
-      { id: 'post-to', label: 'Post to' },
+      { id: 'post-to', label: 'Post to', edits: true },
       { id: 'safe-zone', label: 'Show safe zone', keys: ['S'] },
       '-',
       { id: 'parts-prompt', label: 'Copy Parts prompt' },
@@ -111,14 +113,14 @@ const LIST = [
   {
     label: 'Sound',
     items: [
-      { id: 'add-audio', label: 'Add audio at the playhead' },
+      { id: 'add-audio', label: 'Add audio at the playhead', edits: true },
       { id: 'mute', label: 'Mute audio', keys: ['M'] },
-      { id: 'sound-follows', label: 'Sound follows the Scenes' },
+      { id: 'sound-follows', label: 'Sound follows the Scenes', edits: true },
       '-',
-      { id: 'slip-back', label: 'Slip sound a Frame earlier', keys: ['BracketLeft'], repeat: true },
-      { id: 'slip-on', label: 'Slip sound a Frame later', keys: ['BracketRight'], repeat: true },
-      { id: 'fade-in', label: 'Fade in up to the playhead' },
-      { id: 'fade-out', label: 'Fade out from the playhead' },
+      { id: 'slip-back', label: 'Slip sound a Frame earlier', keys: ['BracketLeft'], repeat: true, edits: true },
+      { id: 'slip-on', label: 'Slip sound a Frame later', keys: ['BracketRight'], repeat: true, edits: true },
+      { id: 'fade-in', label: 'Fade in up to the playhead', edits: true },
+      { id: 'fade-out', label: 'Fade out from the playhead', edits: true },
     ],
   },
   {
@@ -168,8 +170,7 @@ let ask = (_id: string) => true
 /** Asked before a command runs, from a menu or its key; false drops it. For a Replay build, which has the window meanwhile. */
 export const askFirst = (f: typeof ask) => void (ask = f)
 
-// Undo and Redo put themselves in the line; anything else asked for after them waits for them.
-const turn = (id: string, run: () => void) => (id === 'undo' || id === 'redo' ? run() : inTurn(run))
+const turn = (id: string, run: () => void) => (rows.find((r) => r.id === id)?.edits ? inTurn(run) : run())
 
 /** Runs a command from a menu; nothing when it, or the row picked, is greyed or gone. */
 export const runCommand = (id: string, arg?: string) =>
