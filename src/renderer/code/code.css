@@ -22,7 +22,7 @@
 #code { position: relative; }
 #code[data-writing] #code-text, #code[data-writing] #code-problem { visibility: hidden; }
 #code[data-writing] .titlebar .note { color: var(--text); }
-#code-live { position: absolute; inset: var(--title-h) 0 0; overflow: hidden; font: 11px/var(--lead-body) var(--mono); color: var(--muted); }
+#code-live { position: absolute; inset: var(--title-h) 0 0; overflow: hidden; contain: strict; font: 11px/var(--lead-body) var(--mono); color: var(--muted); }
 #code-live .ln { height: auto; min-height: 1lh; line-height: var(--lead-body); padding-right: 8px; white-space: pre-wrap; overflow-wrap: anywhere; tab-size: 2; }
 #code-live .written { background: var(--code-changed); }
 ::highlight(live-comment) { color: var(--dim); }

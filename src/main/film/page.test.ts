@@ -3,9 +3,12 @@ import { afterEach, expect, test, vi } from 'vitest'
 
 const { handlers } = vi.hoisted(() => ({ handlers: new Map<string, (...a: unknown[]) => unknown>() }))
 vi.mock('../app-sender', () => ({ handle: (name: string, fn: (...a: unknown[]) => unknown) => handlers.set(name, fn) }))
+// The window that draws (e2e/look.e2e.ts has the real one): it works until it is stopped.
+const { windows } = vi.hoisted(() => ({ windows: [] as { job: { look: unknown }; stop: AbortSignal; at: (at: object) => void; wrong: (e: object) => void }[] }))
+vi.mock('./look-window', () => ({ lookIn: (job: { look: unknown }, stop: AbortSignal, at: () => void, wrong: () => void) => (windows.push({ job, stop, at, wrong }), new Promise((done) => stop.addEventListener('abort', () => done(null)))) }))
 import { askPage, readSeen, withErrors } from './page'
 
-afterEach(() => void vi.useRealTimers())
+afterEach(() => (vi.useRealTimers(), void (windows.length = 0)))
 /** A page that never answers by itself. */
 const quiet = () => {
   const sent: unknown[][] = []
@@ -52,4 +55,32 @@ test('an error a Scene logged makes it broken, told once and with its own words'
 test('takes only what fits of an answer', () => {
   expect(readSeen(null)).toBe(null)
   expect(readSeen([{ file: 'a.html', total: 2, frames: 60, faults: [{ kind: 'made up' }, { kind: 'past', scene: 'a.html', why: 'x'.repeat(900) }], picture: 'no' }])).toEqual([{ ...seen, faults: [{ kind: 'past', scene: 'a.html', why: 'x'.repeat(500) }] }])
+})
+
+test('a window checks the film only for what main asked, one at a time, and none is left once it is answered', async () => {
+  const { page, sent } = quiet()
+  const over = askPage(page, () => undefined, () => false).look(LOOK)
+  const look = (id: number) => void handlers.get('film:look')!({}, id, { fps: 30, look: { jumps: [[9]], pictures: false } })
+  look(7)
+  expect(windows).toEqual([]) // nobody asked for that one
+  look(1)
+  expect(windows[0].job).toEqual({ fps: 30, look: LOOK }) // what to look for is main's to say
+  windows[0].at({ file: 'a.html', n: 1, of: 2 })
+  expect(sent.at(-1)).toEqual(['film:at', { file: 'a.html', n: 1, of: 2 }])
+  look(1) // the page loaded again and asks anew
+  expect(windows.map((w) => w.stop.aborted)).toEqual([true, false])
+  windows[1].wrong({ file: 'a.html', text: 'no cup' })
+  handlers.get('film:answer')!({}, 1, [seen])
+  expect(await over).toEqual([{ ...seen, faults: [{ kind: 'broken', scene: 'a.html', why: 'no cup' }] }])
+  expect(windows[1].stop.aborted).toBe(true)
+})
+test('a check that is stopped takes its window with it', async () => {
+  const { page } = quiet()
+  const stop = new AbortController()
+  const over = askPage(page, () => stop.signal, () => false).look(LOOK)
+  handlers.get('film:look')!({}, 1, { fps: 30 })
+  vi.spyOn(console, 'error').mockImplementation(() => {})
+  stop.abort()
+  expect(await over).toBe(null)
+  expect(windows[0].stop.aborted).toBe(true)
 })

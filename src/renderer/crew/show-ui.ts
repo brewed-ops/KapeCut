@@ -32,7 +32,7 @@ type Film = {
   /** The editor follows the user's AI: the playhead may be moved to what it did. */
   follows(): boolean
   time(): number
-  /** Moves the playhead; resolves once the picture is drawn. */
+  /** Moves the playhead; resolves once the graphics card has drawn the picture. */
   go(time: number): Promise<unknown>
   /** A new Scene is about to be gone through. */
   enters(file: string): void
@@ -43,7 +43,7 @@ export type Before = { film: FilmNow; things: Map<string, Thing>; uncover: () =>
 const LINGER = 1.1 // s a cursor stays where it let go, before it is called elsewhere
 const SLOW = 11 // ms a Scene may take to draw with the show; one that needs more shows its own picture
 const COVERED = 600 // ms the old picture may stay once the new film is there
-const HEAVY = 8 // ms: a Scene that takes longer to draw is shown at fewer moments on the way through it
+const HEAVY = 34 // ms, script and graphics card: a Scene that takes longer to draw stops the cursors that long, so it is shown at fewer moments on the way through it
 const HAIR = 0.25
 const { abs, max, min } = Math
 const said = (text: string) => text.replace(/\s+/g, ' ').trim()
@@ -152,11 +152,14 @@ export function wireShow(o: Film) {
     const f = frameAt(time, o.fps)
     if (f === went || (!must && (drawing || performance.now() < restUntil))) return
     went = f
+    if (f === frameAt(o.time(), o.fps)) return // it is there
     drawing = true
     const from = performance.now()
-    void o.go(f / o.fps).then(() => (drawing = false))
-    const took = performance.now() - from
-    restUntil = took > HEAVY ? from + took * 5 : 0
+    void o.go(f / o.fps).then(() => {
+      const took = performance.now() - from
+      if (took > HEAVY) restUntil = from + took * 5
+      drawing = false
+    })
   }
   /** One Frame of the way through a new Scene: the playhead, whose turn it is, and what comes in. */
   const goThrough = (seconds: number, goals: Partial<Record<CursorId, Goal | null>>) => {

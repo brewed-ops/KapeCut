@@ -1,0 +1,53 @@
+import { expect, test } from '@playwright/test'
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { delimiter, join, resolve } from 'node:path'
+import { launch } from './launch'
+
+// KapeCut checks the film the AI changed in a hidden window of its own (ADR 0021), so nothing of it is felt in the editor.
+const STAND_IN = resolve('src/main/stand-in-agent.mjs')
+const page = (body: string) => `<!doctype html><canvas id="c" width="1080" height="1920"></canvas><script>
+const g = document.getElementById('c').getContext('2d')
+window.TOTAL = 2
+window.renderAt = (t) => { g.fillStyle = '#234'; g.fillRect(0, 0, 1080, 1920); g.fillStyle = '#fff'; g.font = '80px sans-serif'; ${body} }
+</script>`
+/** Takes 150 ms for each picture, but only where it is checked. */
+const SLOW = `if (location.search.includes('look=')) for (const end = performance.now() + 150; performance.now() < end; );`
+
+test('the check says which Scene it is at and finds what is wrong, while the editor never waits for a picture', async () => {
+  const root = mkdtempSync(join(tmpdir(), 'kapecut-look-e2e-'))
+  const [dir, bin] = ['Film', 'bin'].map((n) => join(root, n))
+  for (const d of [join(dir, '.kapecut'), bin]) mkdirSync(d, { recursive: true })
+  if (process.platform === 'win32') writeFileSync(join(bin, 'claude.cmd'), `@ECHO off\r\n"${process.execPath}" "${STAND_IN}" %*\r\n`)
+  else (writeFileSync(join(bin, 'claude'), `#!/bin/sh\nexec "${process.execPath}" "${STAND_IN}" "$@"\n`), chmodSync(join(bin, 'claude'), 0o755))
+  writeFileSync(join(dir, '.kapecut', 'brief.json'), JSON.stringify({ version: 1, way: 'scratch', notes: 'coffee' }))
+  writeFileSync(join(dir, 'first-pour.html'), page(`${SLOW} g.fillText('Half of this is out', 200, 600)`))
+  writeFileSync(join(dir, 'spills.html'), page(`if (!t && location.search.includes('look=')) console.error('the cup is gone'); g.fillText('Fine', 200, 600)`))
+  writeFileSync(join(dir, 'project.json'), JSON.stringify({ name: 'Pour', size: { w: 1080, h: 1920 }, fps: 30, scenes: ['first-pour.html', 'spills.html'] }))
+  const { app, page: editor } = await launch({ project: dir, env: { PATH: bin + delimiter + process.env.PATH } })
+  try {
+    await app.evaluate(({ BrowserWindow }) => {
+      const contents = BrowserWindow.getAllWindows()[0].webContents
+      const [send, at] = [contents.send.bind(contents), ((globalThis as any).at = [] as unknown[])]
+      contents.send = (channel, ...news) => (channel === 'film:at' && at.push(news[0]), send(channel, ...news))
+    })
+    await editor.evaluate(() => {
+      const tasks = ((window as any).tasks = [] as number[])
+      new PerformanceObserver((l) => tasks.push(...l.getEntries().map((e) => Math.round(e.duration)))).observe({ type: 'longtask' })
+    })
+    const box = editor.getByRole('textbox', { name: 'Ask for a change' })
+    await box.fill('put it at the edge')
+    await box.press('Enter')
+    await expect.poll(() => existsSync(join(dir, 'looks.jsonl')), { timeout: 30_000 }).toBe(true)
+    const [look] = readFileSync(join(dir, 'looks.jsonl'), 'utf8').trim().split('\n').map((l) => JSON.parse(l).look)
+    expect(look.scenes).toMatchObject([{ scene: 'first-pour.html', faults: [expect.stringMatching(/^past: .*goes out of the picture/)] }, { scene: 'spills.html', faults: ['broken: the cup is gone'] }])
+    expect(await app.evaluate(() => (globalThis as any).at.slice(0, 2))).toEqual([{ file: 'first-pour.html', n: 1, of: 2 }, { file: 'spills.html', n: 2, of: 2 }])
+    expect((await editor.evaluate(() => (window as any).tasks as number[])).filter((ms) => ms >= 150)).toEqual([])
+    // Nothing of it is left once it is done.
+    await expect(editor.locator('#run-text')).toHaveText(/^Done/, { timeout: 30_000 })
+    expect(await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().length)).toBe(1)
+  } finally {
+    await app.close()
+    rmSync(root, { recursive: true, force: true, maxRetries: 10 })
+  }
+})

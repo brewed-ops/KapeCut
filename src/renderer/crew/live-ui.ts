@@ -195,7 +195,7 @@ export function wireLive(opened: number, cursors: boolean) {
     })
   }
   /** Who the work is with now is out, the others go home. One that is at a save just made comes when it is done there. */
-  const arrange = () => {
+  const arrange = (goes = true) => {
     const writes = !!pen.caret()
     const now: CursorId[] = !work || !cursors || follow.playing() ? [] : writes ? ['code'] : follow.touring() ? [] : [work.id]
     for (const id of atWork) {
@@ -209,7 +209,7 @@ export function wireLive(opened: number, cursors: boolean) {
       if (atWork.has(id)) crew.say(id, id === 'code' ? `writing “${short(pageName(pen.writing() ?? ''))}”` : saysNow(work!, Date.now()))
     }
     mark()
-    steer()
+    if (goes) steer()
   }
   /** The Scene that is written or checked now is lit on the Timeline. */
   const mark = () => {
@@ -281,8 +281,9 @@ export function wireLive(opened: number, cursors: boolean) {
     if (news.kind === 'types') show()
     if (news.kind === 'does' && news.what === 'writes' && typed && news.file === typed.file) (pen.written(typed.file), (typed = undefined))
     if (!work) return void (clearInterval(looking), (typed = undefined), pen.writing() && !follow.touring() && pen.drop(), arrange())
-    if (!was) looking = setInterval(arrange, 300)
-    if (news.kind !== 'types') arrange()
+    if (!was) looking = setInterval(() => arrange(), 300)
+    // A page that is saved now is about to be drawn anew: the Stage goes there a moment later, not to the old picture first
+    if (news.kind !== 'types') arrange(news.kind !== 'does' || news.what !== 'writes')
     if (!cursors || !work.look || work.look === was?.look) return
     const { id, file } = work.look
     if (!tile(file)) return

@@ -2,6 +2,7 @@ import { contextBridge, ipcRenderer, webUtils } from 'electron'
 import type { AgentNews } from '../main/agent-bridge'
 import type { AgentName } from '../main/agents'
 import type { Ask, Left, PageAsk } from '../renderer/agent/film'
+import type { LookAt, LookJob } from '../renderer/agent/look-job'
 import type { Problem, Progress } from '../main/connect'
 import type { Connected } from '../main/connect-bridge'
 import type { EditRole, MenuModel } from '../main/menu'
@@ -227,19 +228,21 @@ const bridge = {
       ipcRenderer.on('agent:asks', (_e, all: Ask[]) => ((heard = true), cb(all)))
       void ipcRenderer.invoke('agent:asks').then((all) => heard || cb(all))
     },
-    // Main has the page draw the film and say what is in it. A page that loads meanwhile gets what still waits.
-    onFilm: (answer: (ask: PageAsk, stopped: () => boolean) => Promise<unknown>) => { // a signal does not come through the bridge
+    // Main has the page say what is in the film, or have it checked: look hands the job to a hidden window and gives what was seen there. A page that loads meanwhile gets what still waits.
+    onFilm: (answer: (ask: PageAsk, stopped: () => boolean, look: (job: Omit<LookJob, 'look'>) => Promise<unknown>) => Promise<unknown>) => { // a signal does not come through the bridge
       const at = new Map<number, { stopped: boolean }>()
       const take = (id: number, ask: PageAsk) => {
         if (at.has(id)) return
         const stop = { stopped: false }
         at.set(id, stop)
-        answer(ask, () => stop.stopped).catch((e) => (stop.stopped || console.error('[kapecut] The film could not be looked at:', e), null)).then((all) => ipcRenderer.invoke('film:answer', id, all))
+        answer(ask, () => stop.stopped, (job) => ipcRenderer.invoke('film:look', id, job)).catch((e) => (stop.stopped || console.error('[kapecut] The film could not be looked at:', e), null)).then((all) => ipcRenderer.invoke('film:answer', id, all))
       }
       ipcRenderer.on('film:ask', (_e, id: number, ask: PageAsk) => take(id, ask))
       ipcRenderer.on('film:drop', (_e, id: number) => { if (at.has(id)) at.get(id)!.stopped = true })
       void ipcRenderer.invoke('film:waiting').then((all: { id: number; ask: PageAsk }[]) => all.forEach(({ id, ask }) => take(id, ask)))
     },
+    // Which Scene the check is at, as it comes to each.
+    onLook: (cb: (at: LookAt) => void) => void ipcRenderer.on('film:at', (_e, at: LookAt) => cb(at)),
     onNews: (cb: (news: AgentNews) => void): Promise<void> => {
       let early: AgentNews[] | null = [] // came before the answer to the first ask, which may have them too
       ipcRenderer.on('agent:news', (_e, news: AgentNews) => (early ? void early.push(news) : cb(news)))
@@ -263,7 +266,7 @@ const bridge = {
     read: (from: number | null): Promise<Activity> => ipcRenderer.invoke('activity:read', from),
     onAdded: (cb: () => void) => void ipcRenderer.on('activity-added', () => cb()),
   },
-  onFileSaved: (cb: (file: string, own: boolean, copied: boolean) => void) => void ipcRenderer.on('file-saved', (_e, file: string, own: boolean, copied: boolean) => cb(file, own, copied)),
+  onFileSaved: (cb: (file: string, own: boolean, copied: boolean, asked: boolean) => void) => void ipcRenderer.on('file-saved', (_e, file: string, own: boolean, copied: boolean, asked = true) => cb(file, own, copied, asked)),
   notes: {
     write: (json: string): Promise<void> => ipcRenderer.invoke('notes:write', json),
     // null deletes the picture.

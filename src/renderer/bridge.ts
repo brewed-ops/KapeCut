@@ -1,6 +1,7 @@
 import type { AgentNews } from '../main/agent-bridge'
 import type { AgentName } from '../main/agents'
 import type { Ask, Left, PageAsk } from './agent/film'
+import type { LookAt, LookJob } from './agent/look-job'
 import type { Problem, Progress } from '../main/connect'
 import type { Connected } from '../main/connect-bridge'
 import type { EditRole, MenuModel, RunFromMenu } from '../main/menu'
@@ -262,7 +263,9 @@ export type Bridge = {
     /** Called with all that was asked of this film, then on every change. */
     onAsks(cb: (all: Ask[]) => void): void
     /** For main, which can draw no Scene: answers what it asks about the film. stopped: nobody waits for the answer any more. */
-    onFilm(answer: (ask: PageAsk, stopped: () => boolean) => Promise<unknown>): void
+    onFilm(answer: (ask: PageAsk, stopped: () => boolean, look: (job: Omit<LookJob, 'look'>) => Promise<unknown>) => Promise<unknown>): void
+    /** KapeCut checks the film and has come to this Scene. */
+    onLook(cb: (at: LookAt) => void): void
     /** Called with all news of the open Project's last run, also after a reload, then with each as it comes. A run is over
      *  with `done`, `failed`, `needs-sign-in` or `plan-used-up`: exactly one, always the last. Resolves once what was there
      *  already is told. */
@@ -288,7 +291,7 @@ export type Bridge = {
   }
   /** own: the app wrote it itself (an Export's MP4), so it is not Claude activity. copied: the user added it through the
    *  app (a drop, Add files): activity, but not the Agent's work. */
-  onFileSaved(cb: (file: string, own: boolean, copied: boolean) => void): void
+  onFileSaved(cb: (file: string, own: boolean, copied: boolean, asked: boolean) => void): void
   notes: {
     write(json: string): Promise<void>
     image(n: number, png: Uint8Array | null): Promise<void>

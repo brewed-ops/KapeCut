@@ -27,7 +27,7 @@ export function createLiveCode(box: HTMLElement, still: () => boolean) {
   let [out, pace] = [0, 0] // letters of now.text that are written out, and how many a second at least
   let rows = new Map<number, { el: HTMLElement; ranges: [Highlight, StaticRange][]; whole: boolean }>()
   let tail: HTMLElement[] = [] // the lines after the place of an Edit
-  let y = 0
+  let [y, placed] = [0, 0] // placed: where the sheet was put last
   let [frame, last] = [0, 0]
   let caret: DOMRect | undefined
 
@@ -77,14 +77,16 @@ export function createLiveCode(box: HTMLElement, still: () => boolean) {
     out = still() ? long : min(long, out + max(pace, (long - out) / CATCH_UP, 60) * seconds)
     const at = now.before.length + Math.floor(out)
     const line = lineAt(at)
-    const room = ceil(box.clientHeight / 16) + 2 // a line is 16.5 px
+    const tall = box.clientHeight
+    const room = ceil(tall / 16) + 2 // a line is 16.5 px
     const first = max(0, line - room)
     const known = [...rows.keys()]
     if (known.length && (known.at(-1)! > line || known.at(-1)! < first)) clear() // another place, or far behind
-    for (const n of [...rows.keys()]) {
-      if (n >= first) break
+    // All that is measured is measured at once, before or after the page changes: in between, the browser lays the whole panel out for each
+    const gone = [...rows.keys()].filter((n) => n < first)
+    for (const n of gone) y += rows.get(n)!.el.offsetHeight
+    for (const n of gone) {
       const { el, ranges } = rows.get(n)!
-      y += el.offsetHeight
       for (const [p, r] of ranges) p.delete(r)
       el.remove()
       rows.delete(n)
@@ -118,9 +120,8 @@ export function createLiveCode(box: HTMLElement, still: () => boolean) {
         start = starts[n + 1] ?? Infinity
       }
     }
-    const wants = min(0, box.clientHeight * REST - here.offsetTop - here.offsetHeight)
+    const wants = min(0, tall * REST - here.offsetTop - here.offsetHeight)
     y = fresh || still() ? wants : y + (wants - y) * (1 - Math.exp(-seconds / 0.09))
-    sheet.style.transform = `translateY(${y.toFixed(2)}px)`
     // The end of what is written, by the page's own layout: a line may be folded
     const node = here.firstChild as Text
     const end = document.createRange()
@@ -128,7 +129,9 @@ export function createLiveCode(box: HTMLElement, still: () => boolean) {
     end.setEnd(node, node.length)
     const mark = node.length ? [...end.getClientRects()].at(-1) : undefined
     const r = here.getBoundingClientRect()
-    caret = mark ? new DOMRect(mark.right, mark.top, 0, mark.height) : new DOMRect(r.left + 44, r.top, 0, r.height)
+    const by = y - placed // the sheet moves after it is measured
+    caret = mark ? new DOMRect(mark.right, mark.top + by, 0, mark.height) : new DOMRect(r.left + 44, r.top + by, 0, r.height)
+    sheet.style.transform = `translateY(${(placed = y).toFixed(2)}px)`
     if (out < long || Math.abs(wants - y) > 0.5) wake()
   }
   const wake = () => {
