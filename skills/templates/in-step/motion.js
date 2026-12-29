@@ -106,6 +106,7 @@ const motion = (() => {
       }
       main.globalAlpha = 1
     }
+    if (floor) shine(floor), (floor = null)
     grain(t)
   }
   /** A fine grain over all of it: it keeps the soft grounds free of bands. */
@@ -148,9 +149,9 @@ const motion = (() => {
     })
   }
 
-  /** A floor that shines: what stands above y is seen in it, upside down, and goes out over `long`. In the camera's own places. */
-  const shine = (g, y, long, k) => {
-    const m = g.getTransform()
+  /** A floor that shines: what stands above y is seen in it, upside down, and goes out over `long`. m: the camera's matrix, whose places y and long are in. Once a Frame, over the finished picture. */
+  const shine = ({ m, y, long, k }) => {
+    const g = main
     const c = sheet('shine', Math.ceil(main.canvas.width / 3), Math.ceil(main.canvas.height / 3))
     const s = c.getContext('2d')
     const small = new DOMMatrix([c.width / main.canvas.width, 0, 0, c.height / main.canvas.height, 0, 0])
@@ -178,6 +179,7 @@ const motion = (() => {
   const TOP = 0.2 // where the first beads hang
   /** cam: { x, y, zoom, r } the place in the middle of the picture; ky: a knock, r: a lean in degrees. */
   let full = false // the name's Part has `full`: strings to both edges, and a floor that shines
+  let floor = null // the shining floor of this Frame, drawn by film
   const view = (g, cam, draw) => {
     g.save()
     g.translate(W / 2, H / 2 + (cam.ky ?? 0) * S)
@@ -186,7 +188,7 @@ const motion = (() => {
     g.translate(-cam.x * S, -cam.y * S)
     if (dry) mark(g, cam.x * S, cam.y * S), mark(g, (cam.x + 0.4) * S, (cam.y + 0.4) * S)
     draw()
-    if (full && !dry) shine(g, FLOOR * S, 0.62 * S, 0.5)
+    if (full && !dry) floor = { m: g.getTransform(), y: FLOOR * S, long: 0.62 * S, k: 0.5 }
     g.restore()
   }
   /** The green wall with its squares and the floor. light: { x, y, k } where the lamp points; dark: 0 to 1, how far the rest goes out. */
