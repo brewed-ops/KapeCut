@@ -151,7 +151,7 @@ export function videoTools(o: Net & {
         await chmod(join(to, t + EXE), 0o755)
         if (!(await works(join(to, t + EXE)))) throw new Refused(`${t} may not run here`)
       }
-      for (const name of await readdir(o.licences)) await copyFile(join(o.licences, name), join(to, name))
+      for (const f of await readdir(o.licences, { withFileTypes: true })) if (f.isFile()) await copyFile(join(o.licences, f.name), join(to, f.name))
     },
   })
 }

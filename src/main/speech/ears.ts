@@ -1,3 +1,4 @@
+import { createRequire } from 'node:module'
 import { constants, setPriority } from 'node:os'
 import { chunksOf, louder, missedIn, wordsOf, type Piece, type Word } from './words.ts'
 
@@ -19,7 +20,8 @@ export async function openEars(files: EarsFiles, o: { gpu: boolean; threads: num
     setPriority(constants.priority.PRIORITY_BELOW_NORMAL) // the rest of the computer goes first
   } catch {}
   const holder = { exports: {} as Engine }
-  process.dlopen(holder, files.engine)
+  if (files.engine.endsWith('.cjs')) holder.exports = createRequire(files.engine)(files.engine) // the tests' own
+  else process.dlopen(holder, files.engine)
   const { WhisperContext, WhisperVadContext } = holder.exports
   const voice = await new WhisperVadContext({ filePath: files.voice })
   let whisper: Awaited<InstanceType<Engine['WhisperContext']>> | undefined // most of the memory: only once somebody speaks
