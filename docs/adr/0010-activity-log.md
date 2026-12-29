@@ -13,7 +13,7 @@ line per step to `.kapecut/activity.jsonl`, and the Crew goes to the exact Part.
 - **It is an extra.** An Agent that never writes it gets the Crew of #76, from its saves alone.
 
 **Only the Crew hears of the file.** The folder watch reports it on a channel of its own, so it opens no Scene again, enters no
-Library list and holds no Export. "Agent working" and the Agent status follow good new lines, not the file changing.
+Library list and holds no Export. The working mark and the AI status follow good new lines, not the file changing.
 
 **Reading.** Main reads from the byte where the last read ended, at most the last 256 KB, and only whole lines: a half-written
 last one waits. A shorter file is read again from the start. The page keeps its place in the file with its log, over its own

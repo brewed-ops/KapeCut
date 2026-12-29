@@ -1,7 +1,7 @@
 import { kapecut } from '../bridge'
 import { $, errorText } from '../dom'
 import { stillOf } from '../files/files-ui'
-import { progressSays, type Clip, type FootageProgress, type Into, type Taken } from '../footage/footage'
+import { progressSays, unseenSays, type Clip, type FootageProgress, type Into, type Taken } from '../footage/footage'
 import { captionsQuestion } from '../captions/ask-ui'
 import { icon } from '../icons'
 import { provide } from '../menus/commands'
@@ -70,7 +70,7 @@ export function wireFollow(o: { back: () => unknown; study: () => Promise<boolea
   const foot = screen.querySelector<HTMLElement>('.foot')!
   let way: 'follow' | 'scratch' = 'follow'
   let going = false // Study was pressed: the user's AI is made ready
-  let starting = false // Start was pressed: the clips on their way in are waited for, and the user's AI is made ready
+  let starting: AbortController | null = null // Start was pressed: the clips on their way in are waited for, and the user's AI is made ready. Aborted by Back
   let waits: (() => void)[] = [] // for the clips
   const still = matchMedia('(prefers-reduced-motion: reduce)')
   let follow: Followed | null = null
@@ -172,10 +172,10 @@ export function wireFollow(o: { back: () => unknown; study: () => Promise<boolea
     const adding = busyBox()
     if (adding !== 'footage') waits.splice(0).forEach((go) => go())
     const words = !!notes.value.trim()
-    const line = wrong || (way === 'follow' ? whySays({ follow: !!follow, adding, seconds: follow?.seconds }) : scratchSays({ words, adding: adding === 'footage', starting }))
+    const line = wrong || (way === 'follow' ? whySays({ follow: !!follow, adding, seconds: follow?.seconds }) : scratchSays({ words, adding: adding === 'footage', starting: !!starting })) || unseenSays(clips.length)
     if (why.textContent !== line) why.textContent = line
     go.disabled = !follow || going || adding === 'follow'
-    begin.disabled = !words || starting
+    begin.disabled = !words || !!starting
     play()
   }
   const drawRow = (row: HTMLElement, on?: string) => {
@@ -345,7 +345,9 @@ export function wireFollow(o: { back: () => unknown; study: () => Promise<boolea
   screen.querySelector('.back')!.addEventListener('click', () => (leave(), o.back()))
   /** Off to somewhere else: a Start that still waits for the clips does not happen. */
   const leave = () => {
-    starting = false
+    if (starting) wrong = '' // what it waited for
+    starting?.abort()
+    starting = null
     captions.leave()
     show(false)
   }
@@ -387,23 +389,24 @@ export function wireFollow(o: { back: () => unknown; study: () => Promise<boolea
   })
   begin.addEventListener('click', async () => {
     wrong = ''
-    starting = true
+    const mine = (starting = new AbortController())
+    const off = () => mine.signal.aborted
     draw()
     try {
       await kapecut.brief.set({ way: 'scratch', notes: notes.value })
       if (busyBox() === 'footage') {
         await new Promise<void>((go) => waits.push(go))
-        if (said.footage) return // a clip did not come in: the box says why, and the user decides
+        if (off() || said.footage) return // a clip did not come in: the box says why, and the user decides
       }
-      if (!(await captions.settled(foot, go))) return
-      if (clips.length) await waitTools((text) => ((wrong = text), draw())) // the AI looks into the clips with them
-      if (!starting || !(await o.start())) return
+      if (!(await captions.settled(foot, go)) || off()) return
+      if (clips.length) await waitTools((text) => ((wrong = text), draw()), mine.signal) // the AI looks into the clips with them
+      if (off() || !(await o.start())) return
       show(false)
       o.started()
     } catch (e) {
-      wrong = errorText(e)
+      if (!off()) wrong = errorText(e)
     } finally {
-      starting = false
+      if (starting === mine) starting = null
       draw()
     }
   })

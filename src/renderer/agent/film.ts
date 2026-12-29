@@ -20,7 +20,7 @@ export type FilmList = { scene: string; from: number; seconds: number; parts: { 
 
 /** What a Run is doing, beside its events: KapeCut draws and checks the film, the AI fixes what was found, or does a change that was asked for. */
 export type Doing = 'film' | 'looks' | 'fixes' | 'ask'
-/** What was left undone when KapeCut closed. */
+/** What was left undone: how far the film is, or a change that waits. null too once the user closed the line about it. */
 export type Left = 'film' | 'look' | 'asks' | null
 
 /** The Scenes of a film in the making, in order, from .kapecut/plan.json. file null: not named yet. */

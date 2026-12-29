@@ -37,9 +37,19 @@ import { handleUpdates } from './updates'
 import { blurs, ground, readSettings, withIdleMinutes, withLiveCursors, withSnapping, withTheme, writeSettings, type Settings } from './settings'
 import { runInstall } from './terminal'
 import { ABOUT, sourceFor, videoTools, type Source } from './video-tools'
-import { allPass, installSkill, mediaChecks, refreshPath, runChecks, skillState, withInstallDirs, withWindowsInstallDirs, type Checks } from './setup-checks'
+import { allPass, installSkill, makersFirst, mediaChecks, refreshPath, runChecks, skillState, withInstallDirs, withWindowsInstallDirs, type Checks } from './setup-checks'
 
 process.env.PATH = process.platform === 'win32' ? withWindowsInstallDirs(process.env.PATH ?? '', process.env) : withInstallDirs(process.env.PATH ?? '', homedir())
+
+// One KapeCut for each user data folder: two on one Project would start two AIs in it. A second start brings the first window forward. A dev build shares
+// that folder with an installed KapeCut and is there to run beside it, so it takes no part, unless it was given a folder of its own (the tests, the shots).
+if ((app.isPackaged || app.commandLine.hasSwitch('user-data-dir')) && !app.requestSingleInstanceLock()) app.exit() // at once: quitting would take the first one's Session file away
+app.on('second-instance', () => {
+  const [win] = BrowserWindow.getAllWindows()
+  if (!win) return app.relaunch() // it is closing: a new one opens once it is gone
+  if (win.isMinimized()) win.restore()
+  if (process.env.KAPECUT_HIDDEN !== '1') win.show(), win.focus()
+})
 
 // The app page and the Project's Scenes share one origin so the viewer can call renderAt() inside the Scene frame.
 protocol.registerSchemesAsPrivileged([
@@ -342,6 +352,7 @@ app.whenReady().then(() => {
   handle('tools:run', (_e, id: unknown) => runInstall(id))
   handleExport(() => projectDir)
   let settings = readSettings(settingsFile())
+  makersFirst(settings.renewed)
   // e2e and shots set KAPECUT_GUIDE_SEEN=1 (scripts/ready-env.mjs): every launch has a fresh profile, so the Guide
   // would open over the editor in each; guide.e2e.ts clears it to test the first launch.
   handle('settings:get', () => ({ ...settings, guideSeen: settings.guideSeen || process.env.KAPECUT_GUIDE_SEEN === '1' }))
@@ -467,7 +478,7 @@ app.whenReady().then(() => {
   win.on('leave-full-screen', () => sendFullScreen(false))
   on('window:full-screen-now', (e) => (e.returnValue = win.isFullScreen()))
   handleUpdates(win.webContents)
-  const page = askPage(win.webContents, () => agent?.stopping())
+  const page = askPage(win.webContents, () => agent?.stopping(), exporting)
   agent = handleAgent({
     project: () => projectDir,
     data: app.getPath('userData'),
@@ -489,6 +500,7 @@ app.whenReady().then(() => {
   connecting = handleConnect({
     picked: () => settings.agent,
     pick: (agent) => save({ ...settings, agent }).catch((e) => console.error('[kapecut] could not save which AI is used:', e)),
+    renewed: (renewed) => save({ ...settings, renewed }).catch((e) => console.error('[kapecut] could not save which AI was renewed:', e)),
     online: () => net.isOnline(),
     tell: (p) => win.isDestroyed() || win.webContents.send('connect:progress', p),
     done: () => hidden || win.isDestroyed() || (win.show(), app.focus({ steal: true })),

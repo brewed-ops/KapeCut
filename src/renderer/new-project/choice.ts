@@ -14,9 +14,10 @@ export const shapeOf = (id: Shape) => SHAPES.find((s) => s.id === id)!
 
 export const FIRST: Choice = { platforms: ['tiktok'], shape: 'tall' }
 
-/** The choice after a press on a Platform; null is Somewhere else. The tall ones go together, a wide one stands alone, and one stays picked. */
+/** The choice after a press on a Platform; null is Somewhere else. The tall ones go together, a wide one stands alone, and one stays picked: a press on it alone does nothing. */
 export function withPlatform({ platforms, shape }: Choice, id: PlatformId | null): Choice {
   if (!id) return { platforms: [], shape }
+  if (platforms.length === 1 && platforms[0] === id) return { platforms, shape }
   if (WIDE_PLATFORMS.some((p) => p.id === id)) return { platforms: [id], shape: 'wide' }
   const tall = platforms.filter((p) => PLATFORMS.some((t) => t.id === p))
   if (tall.includes(id) && tall.length > 1) return { platforms: tall.filter((p) => p !== id), shape }

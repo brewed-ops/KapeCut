@@ -72,6 +72,33 @@ test('a new Project goes on while they are fetched: a clip waits and Start with 
   })
 })
 
+test('Start, Back and Start again while it waits: the film is started once', async () => {
+  await without('slow', () => {}, async ({ page, app, server, root }) => {
+    await page.getByRole('button', { name: /^From scratch/ }).click({ timeout: 15_000 })
+    await page.getByRole('textbox', { name: 'What is your video about?' }).fill('My bakery opens at 7')
+    const clip = join(root, 'bread.mp4')
+    execFileSync(real('ffmpeg'), ['-v', 'error', '-f', 'lavfi', '-i', 'testsrc=s=320x240:r=30:d=1', '-c:v', 'libx264', '-pix_fmt', 'yuv420p', clip], { timeout: 60_000 })
+    await app.evaluate(({ dialog, ipcMain }, clip) => {
+      dialog.showOpenDialog = (async () => ({ canceled: false, filePaths: [clip] })) as typeof dialog.showOpenDialog
+      const all = (ipcMain as unknown as { _invokeHandlers: Map<string, (...a: unknown[]) => unknown> })._invokeHandlers
+      const start = all.get('agent:start')!
+      all.set('agent:start', (...a) => ((globalThis as { starts?: number }).starts = ((globalThis as { starts?: number }).starts ?? 0) + 1, start(...a)))
+    }, clip)
+    const box = page.getByRole('group', { name: 'Your footage', exact: true })
+    await box.getByRole('button', { name: 'Your footage' }).click()
+    const start = page.getByRole('button', { name: 'Start', exact: true })
+    await start.click()
+    await page.locator('#follow .back').click()
+    await page.getByRole('button', { name: /^From scratch/ }).click()
+    await expect(start).toBeEnabled()
+    await start.click()
+    server.goOn()
+    await expect(page.locator('#run-stop')).toBeVisible({ timeout: 30_000 })
+    await expect(page.locator('#follow')).toBeHidden()
+    expect(await app.evaluate(() => (globalThis as { starts?: number }).starts)).toBe(1)
+  })
+})
+
 test('Export waits for them, can be cancelled meanwhile, and then exports', async () => {
   let out = ''
   await without('slow', scene, async ({ page, server }) => {

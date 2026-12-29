@@ -6,8 +6,8 @@ import { writeAtomic } from './owned-writes'
 
 export type Theme = 'dark' | 'light' | 'coffee' | 'glass' | 'system'
 /** The app-wide Settings, from settings.json in app data: `{ version: 2, idleMinutes, theme, guideSeen }`,
- *  cursorsOff once live cursors are turned off (#76), snappingOff once snapping is (#95), and agent once the user picked one (#112). */
-export type Settings = { idleMinutes: number; theme: Theme; guideSeen: boolean; cursorsOff?: true; snappingOff?: true; agent?: AgentName }
+ *  cursorsOff once live cursors are turned off (#76), snappingOff once snapping is (#95), agent once the user picked one (#112), and renewed: those KapeCut got the newest of, so the maker's own copy is used. */
+export type Settings = { idleMinutes: number; theme: Theme; guideSeen: boolean; cursorsOff?: true; snappingOff?: true; agent?: AgentName; renewed?: AgentName[] }
 
 /** --bg of each palette in tokens.css (settings.test.ts holds them equal): the window paints it before CSS loads. */
 export const BACKGROUND = { dark: '#12100e', light: '#eef1f6', coffee: '#f4efe6', glass: '#0d0b0a' }
@@ -34,7 +34,7 @@ export function readSettings(file: string): Settings {
     const s = JSON.parse(readFileSync(file, 'utf8'))
     if (s?.version !== 1 && s?.version !== 2) return defaults
     const theme = s.version === 1 ? RENAMED.get(s.theme) : s.theme
-    return { idleMinutes: validIdle(s.idleMinutes) ? s.idleMinutes : defaults.idleMinutes, theme: validTheme(theme) ? theme : defaults.theme, guideSeen: s.guideSeen === true, ...(s.cursorsOff === true && { cursorsOff: true }), ...(s.snappingOff === true && { snappingOff: true }), ...(RUNNABLE.includes(s.agent) && { agent: s.agent }) }
+    return { idleMinutes: validIdle(s.idleMinutes) ? s.idleMinutes : defaults.idleMinutes, theme: validTheme(theme) ? theme : defaults.theme, guideSeen: s.guideSeen === true, ...(s.cursorsOff === true && { cursorsOff: true }), ...(s.snappingOff === true && { snappingOff: true }), ...(RUNNABLE.includes(s.agent) && { agent: s.agent }), ...(Array.isArray(s.renewed) && { renewed: RUNNABLE.filter((a) => s.renewed.includes(a)) }) }
   } catch {
     return defaults // first launch, or an unreadable file
   }

@@ -19,12 +19,16 @@ small, it works the same for Claude and Codex, and nothing is lost with a sessio
 5. What is still wrong then is told to the user in plain words.
 
 **On disk**, in `.kapecut/film/`: `run.json` (what is next, and the faults), `asks.json` (every request and its answer), and what is laid ready.
-So Go on works after a crash or a dead battery: it begins at the step that was not done. The folder is KapeCut's own: the AI writes `hand.json` there and nothing else.
+So Go on works after a crash or a dead battery: it begins at the step that was not done. `step` is how far the whole film is: `film`, `look`, `done`, or `left`
+when the user closed "not finished yet" and wants it as it is. `changed` says that a small change was made and not looked at yet. A film past `film` is never made again,
+only looked at. A look the page could not do leaves the step where it is, and the film is not called ready. The faults are those of the last look that was done, so what a change
+broke is still known after a stop. While a film has no Scenes, Start takes away the plan of an earlier video. The folder is KapeCut's own: the AI writes `hand.json` there and nothing else.
 
 **A request is data.** It goes to the AI as a JSON string at the end of its standard input, after our instructions (`change.md`). It is on no command line.
 It waits in `asks.json` until its round, and waits again when that round did not get done.
 
-**A hand edit wins** (ADR 0015). What a film or look round takes of the user's own values KapeCut puts back by itself, as nobody asked for it. When the
+**A hand edit wins** (ADR 0015). What a film or look round takes of the user's own values KapeCut puts back by itself, as nobody asked for it. It puts back only what that
+round took: what was changed before it may be what the user asked for, and stays theirs to decide in the line over the Lanes. A request that turns the captions on or off is written in the brief. When the
 request is about such a value, the AI writes the new one in `hand.json` and KapeCut makes the change, only for values the user had set, as one
 step for Undo.
 

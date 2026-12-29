@@ -135,7 +135,7 @@ whether the picture follows, as a value the drawing never reads is a control tha
 - For a Part the Agent runs `skills/kapecut/change-hand-edit.mjs`: it sets or takes out exactly one value that is in `edits.json`
   already, checks it by the helper's rules and writes the file whole. A value that is not there is the Agent's own and
   changes in the Scene. The script refuses what it cannot read, as KapeCut does.
-- KapeCut takes that as any save from outside, and Undo has it as "Change by your Agent".
+- KapeCut takes that as any save from outside, and Undo has it as "Change by your AI".
 - For a Strip, a sound or a marker the Agent changes `project.json`, which it writes anyway. There one save can also lose hand
   edits unseen: most often the Agent writes back a version it read before the user's last edit.
 
@@ -151,6 +151,8 @@ field by its name, so a new field of a Strip or a sound needs no line there.
 - The film without hand edits is not on disk, so when a Project opens it is worked out: a Strip's settings, a sound's cut and fades,
   every marker and all of `edits.json` count as the user's. A sound's place and volume and the order of the Scenes count only
   once they were changed in KapeCut since then, as the Agent sets those too. What was saved while KapeCut was closed is not compared.
+- A Run notes the settings of the Scenes the AI wrote (`.kapecut/film/by-ai.json`). One that is still as it is there is not the user's. Any
+  other value is: a missing or old note makes KapeCut ask once too often, never lose a hand edit.
 
 **Not solved here:** a beat in `window.EVENTS` does not move with a Part.
 

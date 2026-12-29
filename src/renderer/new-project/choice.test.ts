@@ -29,6 +29,11 @@ it('taking one of several away does not undo a size the user picked', () => {
   expect(withPlatform({ platforms: ['tiktok', 'instagram-reels'], shape: 'square' }, 'tiktok')).toEqual({ platforms: ['instagram-reels'], shape: 'square' })
 })
 
+it('a press on the only one picked changes nothing, nor the size the user picked', () => {
+  expect(withPlatform({ platforms: ['tiktok'], shape: 'square' }, 'tiktok')).toEqual({ platforms: ['tiktok'], shape: 'square' })
+  expect(withPlatform({ platforms: ['youtube'], shape: 'square' }, 'youtube')).toEqual({ platforms: ['youtube'], shape: 'square' })
+})
+
 it('says what the dashed line is, or why there is none', () => {
   expect(zoneSays(FIRST)).toBe('Tall 9:16. The dashed line is what TikTok leaves free.')
   expect(zoneSays(after(FIRST, 'instagram-reels'))).toBe('Tall 9:16. The dashed line is what TikTok and Instagram Reels leave free.')

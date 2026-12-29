@@ -33,20 +33,29 @@ export async function readJson(path: string): Promise<any> {
   }
 }
 
+/** Whether the film surely has no Scenes yet: a project.json that cannot be read may have some. */
+export async function noScenes(project: string) {
+  const file = join(project, 'project.json')
+  const json = await readJson(file)
+  return json ? !json.scenes?.length : !existsSync(file)
+}
 /** The files of the Scenes in the film now, none while project.json cannot be read. */
 export async function scenesNow(project: string): Promise<string[]> {
   const list = (await readJson(join(project, 'project.json')))?.scenes
   return Array.isArray(list) ? list.map((s) => (typeof s === 'string' ? s : s?.file)).filter((f): f is string => typeof f === 'string') : []
 }
 
-/** step: what is to be done next; done once the film was made and looked at. faults: what was wrong when it was last looked at. */
-export type State = { step: 'film' | 'look' | 'done'; faults: Fault[] }
+/**
+ * step: what is to be done next with the whole film: made, looked at, or nothing. left: the user closed it half made, and wants it as it is. changed: a small change was made and
+ * not looked at yet. faults: what was wrong when it was last looked at to the end, so what a change broke is known from what was there before.
+ */
+export type State = { step: 'film' | 'look' | 'done' | 'left'; faults: Fault[]; changed?: boolean }
 export async function readState(project: string): Promise<State | null> {
   const json = await readJson(join(project, FILM, 'run.json'))
-  const step = (['film', 'look', 'done'] as const).find((s) => s === json?.step)
+  const step = (['film', 'look', 'done', 'left'] as const).find((s) => s === json?.step)
   if (!step) return null
   const faults = (Array.isArray(json.faults) ? json.faults : []).filter((f: Fault) => FAULTS.includes(f?.kind) && typeof f.scene === 'string' && typeof f.why === 'string')
-  return { step, faults }
+  return { step, faults, ...(json.changed === true && { changed: true }) }
 }
 export const putState = (project: string, state: State) => putJson(project, 'run.json', { version: 1, ...state })
 
@@ -82,6 +91,11 @@ export async function openAsks(project: string, changed: (all: Ask[]) => void) {
     /** The user takes one back that is not begun yet. */
     drop(id: number) {
       all = all.filter((a) => a.id !== id || a.state !== 'waiting')
+      return save()
+    },
+    /** The user wants the film as it is: what still waits is not made, and stays to be read. */
+    leave() {
+      all = all.map((a) => (a.state === 'waiting' ? { ...a, state: 'done', answer: 'Not made: you left the film as it was.' } : a))
       return save()
     },
     saved: () => writing.catch(() => {}),
