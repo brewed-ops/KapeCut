@@ -70,6 +70,18 @@ const endTree = (p: ChildProcess) =>
     execFile(taskkill, ['/pid', String(p.pid), '/t', '/f'], { windowsHide: true, timeout: 5000 }, (e) => (e && p.kill('SIGKILL'), done()))
   })
 
+/** Ends a program that is not a Run and all it started, an installer say. */
+export async function endAll(p: ChildProcess | undefined) {
+  if (p?.pid === undefined || p.exitCode !== null || p.signalCode) return
+  if (process.platform === 'win32') return endTree(p)
+  const gone = new Promise((done) => p.once('exit', done))
+  const all = family(p)
+  await all.look()
+  all.ask()
+  await Promise.race([gone, wait(GRACE)])
+  await all.kill()
+}
+
 export type Run = {
   /** Ends the program and all it started. Resolves once they are gone and the last event is out. */
   stop: () => Promise<void>

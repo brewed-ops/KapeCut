@@ -1,0 +1,53 @@
+import { RUNNABLE, type AgentName } from './agents'
+import { handle } from './app-sender'
+import { connectAgent, stateOf, usedOf, type Connecting, type Problem, type Progress, type State } from './connect'
+import { refreshPath } from './setup-checks'
+
+/** used: the one KapeCut starts, null while none is ready. The user's pick counts even when another is ready. */
+export type Connected = { used: AgentName | null; picked: AgentName | null; states: Record<AgentName, State> }
+
+/**
+ * The page's side of Connect your AI (#112): it names an Agent, never a program, a command or a link. pick keeps the user's
+ * choice in Settings. done: the sign-in is over, so KapeCut comes back in front of the browser.
+ */
+export function handleConnect(o: { picked: () => AgentName | undefined; pick: (agent: AgentName) => Promise<unknown>; online: () => boolean; tell: (p: Progress) => void; done: () => void }) {
+  let now: Connecting | undefined
+  const stop = async () => {
+    await now?.stop()
+  }
+  handle('connect:look', async (): Promise<Connected> => {
+    await refreshPath() // installed by hand since KapeCut opened, on Windows
+    const [claude, codex] = await Promise.all([stateOf('claude'), stateOf('codex')])
+    const picked = o.picked() ?? null
+    const states = { claude, codex }
+    return { used: usedOf(picked, states), picked, states }
+  })
+  handle('connect:begin', async (_e, name: unknown, again: unknown): Promise<'ready' | Problem | 'stopped'> => {
+    const agent = RUNNABLE.find((a) => a === name)
+    if (!agent) throw new Error('KapeCut cannot connect that Agent')
+    const before = now
+    let signedIn = false
+    const job = connectAgent({
+      agent,
+      again: again === true,
+      online: o.online,
+      refresh: refreshPath,
+      on: (p) => {
+        if (now !== job) return
+        signedIn ||= p.kind === 'signing-in'
+        o.tell(p)
+      },
+      after: before?.stop(),
+    })
+    now = job
+    const how = await job.ended
+    if (now === job) now = undefined
+    if (how === 'ready') {
+      await o.pick(agent)
+      if (signedIn) o.done()
+    }
+    return how
+  })
+  handle('connect:stop', stop)
+  return { busy: () => !!now, stop }
+}

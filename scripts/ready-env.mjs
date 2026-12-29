@@ -1,5 +1,5 @@
 // Every e2e and shot launch gets past the Setup window (#89) without touching the real home: this points USERPROFILE /
-// HOME at a temp home holding a copy of skills/kapecut, and puts a dummy codex on PATH (CI has no Agent; the app only
+// HOME at a temp home holding a copy of skills/kapecut, and puts a dummy codex and claude on PATH (CI has no Agent; the app only
 // looks for one, and any Agent passes, ADR 0008). ffmpeg and Chrome or Edge come from the machine. Launches spread
 // process.env, so they all inherit it. Playwright runs it as globalSetup (its return is the teardown); the shot
 // scripts call it themselves.
@@ -57,6 +57,8 @@ export default function readyEnv() {
   const bin = join(home, 'bin')
   mkdirSync(bin)
   writeFileSync(join(bin, process.platform === 'win32' ? 'codex.cmd' : 'codex'), '', { mode: 0o755 })
+  // First on PATH, so no launch asks the user's real Claude about its sign-in (Settings does, #112). Signed out.
+  writeFileSync(join(bin, process.platform === 'win32' ? 'claude.cmd' : 'claude'), process.platform === 'win32' ? '@exit /b 1\r\n' : '#!/bin/sh\nexit 1\n', { mode: 0o755 })
   process.env.USERPROFILE = process.env.HOME = home
   process.env.PATH = bin + delimiter + (process.env.PATH ?? '')
   process.env.KAPECUT_DUMMY_BIN = bin // a PATH of only this: an Agent found, ffmpeg missing (the Setup prompt)

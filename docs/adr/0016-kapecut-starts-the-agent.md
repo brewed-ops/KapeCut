@@ -32,6 +32,16 @@ and signing in is the program's own (#112). The Agent's words lose what looks li
 them. The log, `agent-log.jsonl` in app data, has a time, the Agent, the event and a fixed reason: no words, file names or errors.
 What the Agents keep about their own sessions is theirs, as when started by hand.
 
+**Connect your AI** (#112, `connect.ts`) makes one ready. It runs the maker's own one-line installer unchanged (it goes in the user's own
+folders, no administrator), then the program's own sign-in command, which opens the maker's page and hears from that page itself.
+KapeCut has no sign-in page, passes on no code and shows no link: what the programs print is only looked through for why they failed,
+and is not kept. Whether one is signed in is asked of its status command. Claude's answer also says the plan; Codex's does not,
+so there a plan that does not work shows only when a Run ends (`wrong-plan`). Without the user's pick the first that is ready is
+used; a pick that is signed out is never swapped for another account. The makers' rules and prices change: what the dialog says of
+accounts is in `src/renderer/connect/words.ts` with the day it was read. Look again before each release.
+Ending a sign-in ends that program alone, as the browser may be its child. After an npm install on Windows its own child then waits on
+until its page is given up.
+
 **Ending.** Stop, opening another Project (after a question) and quitting (without one) end the program and all it started. On a Mac it gets
 a polite end, then everything seen under it is ended, by parent and by process group, as Agents give commands a group of their
 own. On Windows it is `taskkill /t`. A Run without a word for 15 minutes is ended too. A page that reloads keeps the Run and hears it all again.

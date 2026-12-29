@@ -1,5 +1,7 @@
 import type { AgentNews } from '../main/agent-bridge'
 import type { AgentName } from '../main/agents'
+import type { Problem, Progress } from '../main/connect'
+import type { Connected } from '../main/connect-bridge'
 import type { EditRole, MenuModel, RunFromMenu } from '../main/menu'
 import type { FilmLook, Loaded, Pick } from '../main/save-template'
 import type { Settings, Theme } from '../main/settings'
@@ -173,6 +175,15 @@ export type Bridge = {
     /** Called with all news of the open Project's last run, also after a reload, then with each as it comes. A run is over
      *  with `done`, `failed`, `needs-sign-in` or `plan-used-up`: exactly one, always the last. */
     onNews(cb: (news: AgentNews) => void): void
+  }
+  /** For connect/connect-ui.ts alone (#112): anything else asks its connect(). */
+  connect: {
+    /** Asks each program whether it is signed in, so it takes a moment. */
+    look(): Promise<Connected>
+    /** Installs it when needed and signs in. An earlier one still at work ends first, as 'stopped'. */
+    begin(agent: AgentName, again: boolean): Promise<'ready' | Problem | 'stopped'>
+    stop(): Promise<void>
+    onProgress(cb: (p: Progress) => void): void
   }
   /** The activity log (ADR 0010). */
   activity: {

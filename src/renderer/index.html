@@ -73,6 +73,10 @@
             <h2>Agent</h2>
             <div class="card">
               <div class="row">
+                <div><span>Your AI</span><p id="your-ai" role="status">Looking</p></div>
+                <button id="change-ai" aria-describedby="your-ai">Change</button>
+              </div>
+              <div class="row">
                 <div><label for="idle-minutes">Idle minutes</label><p id="idle-hint">The Agent status turns idle after this long with no activity.</p></div>
                 <input id="idle-minutes" type="number" min="1" max="120" step="1" required aria-describedby="idle-hint" />
               </div>
@@ -354,6 +358,16 @@
       <p class="detail">The folder and its files stay on disk.</p>
       <p id="remove-recent-status" role="status"></p>
       <div class="row"><button id="remove-recent-cancel">Cancel</button><button class="primary" id="remove-recent-ok"><svg data-icon="dismiss"></svg>Remove</button></div>
+    </dialog>
+    <!-- Connect your AI (#112), one step at a time. connect/connect-ui.ts -->
+    <dialog id="connect-ai" aria-labelledby="connect-ai-title" aria-describedby="connect-ai-text">
+      <h2 id="connect-ai-title"></h2>
+      <p id="connect-ai-text"></p>
+      <div id="connect-ai-choices"></div>
+      <p id="connect-ai-read"></p>
+      <ol id="connect-ai-steps"><li>Download</li><li>Set up</li><li>Sign in</li></ol>
+      <p id="connect-ai-status" role="status"></p>
+      <div class="row"><button class="primary" id="connect-ai-action"></button><button id="connect-ai-later">Not now</button></div>
     </dialog>
     <!-- One toast for the app ("Prompt copied"); toast() in dom.ts shows it. -->
     <!-- The live region stays in the page; the pill inside it appears, so screen readers announce it. -->

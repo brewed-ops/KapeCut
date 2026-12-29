@@ -121,3 +121,11 @@ it('the last change wins when writes overlap', async () => {
   await Promise.all([3, 4, 5].map((n) => writeSettings(file, withIdleMinutes(DEFAULTS, n))))
   expect(readSettings(file)).toEqual({ ...DEFAULTS, idleMinutes: 5 })
 })
+
+it('reads which AI the user picked, and no other name', () => {
+  const file = join(folder(), 'settings.json')
+  for (const [agent, read] of [['claude', { agent: 'claude' }], ['codex', { agent: 'codex' }], ['opencode', {}], [1, {}], [null, {}]] as const) {
+    writeFileSync(file, JSON.stringify({ version: 2, agent }))
+    expect(readSettings(file)).toEqual({ ...DEFAULTS, ...read })
+  }
+})

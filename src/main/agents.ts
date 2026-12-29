@@ -21,8 +21,9 @@ export type AgentEvent =
   | { kind: 'done' }
   | { kind: 'failed'; reason: Failure; message: string; detail?: string }
 /** stopped: by the user, a closed Project or quitting. settings: the user's or their company's own hooks or settings. old:
- *  the program does not know what KapeCut asks of it. silent: nothing came for too long. */
-export type Failure = 'stopped' | 'not-installed' | 'settings' | 'old' | 'offline' | 'silent' | 'crashed'
+ *  the program does not know what KapeCut asks of it. silent: nothing came for too long. wrong-plan: the account's plan does
+ *  not have this program. */
+export type Failure = 'wrong-plan' | 'stopped' | 'not-installed' | 'settings' | 'old' | 'offline' | 'silent' | 'crashed'
 export type Heard = AgentEvent
 export type End = Extract<AgentEvent, { kind: 'needs-sign-in' | 'plan-used-up' | 'done' | 'failed' }>
 
@@ -39,15 +40,17 @@ export const failed = (agent: AgentName, reason: Failure, detail?: string): End 
     offline: `${name} could not reach the internet. Check your connection, then try again.`,
     silent: `${name} said nothing for a long time, so KapeCut stopped it. Try again.`,
     crashed: `${name} stopped before it was done. Try again.`,
+    'wrong-plan': `Your ${name} account’s plan does not work here. Use another account or another AI.`,
   }[reason]
   return { kind: 'failed', reason, message, detail }
 }
 
 const SIGN_IN = /not logged in|\/login\b|(log|sign) ?in again|login (has )?expired|failed to authenticate|authentication_failed|invalid (api key|authentication)|\b401\b|oauth (token|session)/i
 const PLAN = /hit your .*(limit|cap|budget)|(?<!not your )usage limit|out of credits|credit balance|quota exceeded|spend (limit|cap)|exceeds your group.s budget/i
+const WRONG_PLAN = /to use codex with your chatgpt plan|upgrade to (plus|pro)\b|not have access to claude|claude code access has not been granted/i
 const OLD = /unknown option|unexpected argument|unrecognized (option|subcommand)|invalid value .* for '--/i
 const SETTINGS = /\bhooks?\b|\b(error|invalid|failed|cannot|can.t|could not|required|denied|blocked|refused)\b.*\b(settings|config(uration)?|managed|policy|requirements|sandbox)\b/i
-const OFFLINE = /unable to connect|ENOTFOUND|ECONNREFUSED|ETIMEDOUT|EAI_AGAIN|error sending request|stream disconnected|waiting for network|network is unreachable/i
+export const OFFLINE = /unable to connect|ENOTFOUND|ECONNREFUSED|ETIMEDOUT|EAI_AGAIN|error sending request|stream disconnected|waiting for network|network is unreachable/i
 
 /** Why a run ended without being done, from the program's own error words (never the Agent's answers). */
 export function meaning(agent: AgentName, words: string): End {
@@ -55,6 +58,7 @@ export function meaning(agent: AgentName, words: string): End {
   const lines = words.split('\n').map((l) => l.trim()).filter((l) => l && !l.startsWith('⚠'))
   const text = lines.join('\n')
   if (PLAN.test(text)) return { kind: 'plan-used-up', message: `Your ${CALLED[agent]} plan is used up for now. Go on when it is back, or use another plan.` }
+  if (WRONG_PLAN.test(text)) return failed(agent, 'wrong-plan') // before sign-in: Claude's words for it name /login too
   if (SIGN_IN.test(text)) return { kind: 'needs-sign-in', message: `Sign in to ${CALLED[agent]} to go on.` }
   const why: Failure = OLD.test(text) ? 'old' : SETTINGS.test(text) ? 'settings' : OFFLINE.test(text) ? 'offline' : 'crashed'
   const test = { old: OLD, settings: SETTINGS, offline: OFFLINE, crashed: /(?:)/ }[why]
@@ -171,9 +175,11 @@ type Env = Record<string, string | undefined>
 // Ours (Electron would start as plain Node), and those of a Claude session KapeCut itself was started from.
 const NOT_ITS = /^(ELECTRON_|KAPECUT_|CLAUDECODE$|CLAUDE_PID$|CLAUDE_CODE_(ENTRYPOINT|EXECPATH|SESSION|CHILD|MESSAGING|STARTER))/
 
+export const itsEnv = (env: Env): Env => Object.fromEntries(Object.entries(env).filter(([name]) => !NOT_ITS.test(name)))
+
 /** tmp: a folder of this run alone, so what it needs beside the Project is not the whole temp folder. */
 export const agentEnv = (env: Env, tmp: string): Env => ({
-  ...Object.fromEntries(Object.entries(env).filter(([name]) => !NOT_ITS.test(name))),
+  ...itsEnv(env),
   TMPDIR: tmp,
   TMP: tmp,
   TEMP: tmp,

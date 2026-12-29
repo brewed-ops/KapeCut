@@ -20,7 +20,7 @@ is smaller than yours; a test of another size sets it with `page.setViewportSize
 - The fresh `--user-data-dir`: the app reopens the last Project from `<userData>/recent-projects.json`, and a temp
   folder keeps the real list untouched. `KAPECUT_PROJECT` wins over that list; `''` with a fresh folder opens none.
 - `scripts/ready-env.mjs` gets every launch past the Setup window: a temp `USERPROFILE` / `HOME` holding
-  `skills/kapecut`, a dummy `codex` on `PATH` (any Agent passes, ADR 0008), `KAPECUT_GUIDE_SEEN=1` (the Guide's
+  `skills/kapecut`, a dummy `codex` and `claude` on `PATH` (any Agent passes, ADR 0008; the real ones are never asked), `KAPECUT_GUIDE_SEEN=1` (the Guide's
   first-launch open would cover every fresh profile; `guide.e2e.ts` passes `''` to test it) and `KAPECUT_HIDDEN=1`
   unless set. Playwright runs it as globalSetup; the shot scripts call it. ffmpeg 4.4+ and Chrome or Edge come from
   the machine.
