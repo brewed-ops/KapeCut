@@ -445,6 +445,10 @@ async function openProject(dir: string, opened: Project & { name: string }, path
     busy: () => notes.busy(),
     say: (text) => files.say(text),
     reveal: (i) => tl.reveal(i),
+    solo: (places) => {
+      audio.setSolo(places)
+      if (tr.sounds) audio.play(tr.time)
+    },
   })
   const tl = wireTimeline(project.fps, tr, { list: () => project.audio, edit: (name, audio, hold) => void saveEdit(name, { audio }, hold) }, {
     list: () => project.markers ?? [],
@@ -544,7 +548,7 @@ async function openProject(dir: string, opened: Project & { name: string }, path
     for (const l of fresh) have.set(l.file, l)
     // Only the sound itself is shared: two entries of one file have each their own cut and fades.
     const lanes = (decoded = list.map((a) => ({ ...a, buffer: have.get(a.file)!.buffer, error: have.get(a.file)!.error })))
-    audio.setLanes(lanes)
+    audio.setLanes(lanes, select.solo())
     if (tr.sounds) audio.play(tr.time) // decoded while playing: join in at the Frame on screen
     mute.hidden = !lanes.length
     menusChanged()

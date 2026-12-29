@@ -17,7 +17,7 @@
 }
 .zoom { display: flex; gap: var(--control-gap); }
 .zoom #zoom-fit { width: auto; padding: 0 var(--control-pad-x-small); font: 500 var(--control-font)/var(--lead-label) var(--sans); }
-.tl-body { flex: 1; min-height: 0; display: flex; position: relative; overflow: hidden; }
+.tl-body { flex: 1; min-height: 0; display: flex; position: relative; overflow: clip; } /* clip: only .tl-scroll scrolls, or the focus on a Lane's switch would pull the names off their Lanes */
 /* The names' column; .tl-scroll's own padding is the rest of the way to the first clip. */
 .tl-labels { flex: none; position: relative; width: 62px; }
 .tl-labels span { position: absolute; left: 9px; display: flex; align-items: center; gap: 6px; color: var(--muted); font: 500 11px/var(--lead-label) var(--sans); white-space: nowrap; }
