@@ -23,6 +23,8 @@ export type Placed = Audio & { entry: number }
 /** Where every sound of the film is heard: playback, the Timeline and the Export all ask this (sounds.mjs says how). strips: sceneLayout's. */
 export const placedSounds: (audio: readonly Audio[], strips: { file: string; start: number; play?: Play }[], lengthOf?: (file: string) => number | undefined) => Placed[] = rules.placedSounds
 export const isVoiceOf: (sound: Audio, file: string) => boolean = rules.isVoiceOf
+/** What is wrong when a Scene draws a clip at another second than its voice has then. asked: what it drew, as [url, seconds]. */
+export const outOfStep: (voice: Audio, t: number, asked: [string, number][], fps: number, length?: number) => string | undefined = rules.outOfStep
 export const playSound: (sound: { file: string } & Cut, duration: number) => PlayedSound = rules.playSound
 /** The one place that knows how loud a sound is: playback and the Export both follow these points. */
 export const gainPoints: (sound: { volume: number; points?: VolumePoint[]; muted?: boolean }, play: PlayedSound) => GainPoint[] = rules.gainPoints

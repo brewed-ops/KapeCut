@@ -2,6 +2,7 @@ import { readFile, rm } from 'node:fs/promises'
 import { join } from 'node:path'
 import type { Ask, Doing, Fault, FilmList, Look, Seen } from '../../renderer/agent/film'
 import { freeArea, readPlatforms, type PlatformId } from '../../renderer/zone/zone'
+import { frameNear } from '../../renderer/viewer/project-time'
 import type { AgentEvent, End } from '../agents'
 import { lookOutside, lostEdits, putBack, saveHandEdit } from '../project-files'
 import { readHandEdits } from '../hand-edits'
@@ -136,7 +137,7 @@ function cutFaults({ plan, fps }: { plan: Planned[]; fps: number }, seen: Seen[]
   const film = seen.flatMap((s, i) => {
     const from = at
     at += s.frames
-    return [...(i ? [from] : []), ...s.jumps.map((t) => from + Math.round(t * fps))]
+    return [...(i ? [from] : []), ...s.jumps.map((t) => from + frameNear(t, fps))]
   })
   return cutsOff(plan, film, fps).map(({ at, off }) => {
     // A cut where a Scene begins is the end of the one before it: that one's length is what is wrong.

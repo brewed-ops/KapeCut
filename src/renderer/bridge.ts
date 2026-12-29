@@ -1,5 +1,6 @@
 import type { AgentNews } from '../main/agent-bridge'
 import type { AgentName } from '../main/agents'
+import type { Ask, Left, PageAsk } from './agent/film'
 import type { Problem, Progress } from '../main/connect'
 import type { Connected } from '../main/connect-bridge'
 import type { EditRole, MenuModel, RunFromMenu } from '../main/menu'
@@ -231,6 +232,16 @@ export type Bridge = {
     start(agent: AgentName, text: string): Promise<void>
     /** Ends it and all it started. Its last news is then `failed`, reason `stopped`. Nothing at work: does nothing. */
     stop(): Promise<void>
+    /** A change of the film in the user's own words (#118), done at once or once the AI is done with what it is at. scene: what is on the Stage. */
+    ask(agent: AgentName, text: string, scene?: string, sceneTime?: number): Promise<'now' | 'waits'>
+    /** Takes one back that is not begun. */
+    dropAsk(id: number): Promise<void>
+    /** What was left undone when KapeCut closed, null while a run is at work. */
+    left(): Promise<Left>
+    /** Called with all that was asked of this film, then on every change. */
+    onAsks(cb: (all: Ask[]) => void): void
+    /** For main, which can draw no Scene: answers what it asks about the film. stopped: nobody waits for the answer any more. */
+    onFilm(answer: (ask: PageAsk, stopped: () => boolean) => Promise<unknown>): void
     /** Called with all news of the open Project's last run, also after a reload, then with each as it comes. A run is over
      *  with `done`, `failed`, `needs-sign-in` or `plan-used-up`: exactly one, always the last. Resolves once what was there
      *  already is told. */

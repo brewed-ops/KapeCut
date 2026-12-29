@@ -3,7 +3,7 @@
 // which src/renderer/main.ts puts on the KapeCut page around the Scene as window.kapecutVideo.
 window.kcVideo = (src) => {
   if (typeof top.kapecutVideo !== 'function') throw new Error('kcVideo works only in a Scene that KapeCut opened')
-  const video = top.kapecutVideo(new URL(src, location.href).href)
+  const video = top.kapecutVideo(new URL(src, location.href).href, window)
   addEventListener('pagehide', () => video.close())
   return video
 }

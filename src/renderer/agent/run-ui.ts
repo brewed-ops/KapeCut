@@ -3,7 +3,9 @@ import { kapecut } from '../bridge'
 import { connect, type Ask } from '../connect/connect-ui'
 import { $, errorText } from '../dom'
 import { waitTools } from '../video-tools/video-tools-ui'
-import { heard, lastedSays, runSays, type Next, type RunView } from './run-view'
+import { wireAsk } from './ask-ui'
+import type { Left } from './film'
+import { faultsSay, heard, lastedSays, leftSays, runSays, type Next, type RunView } from './run-view'
 import { setRunning } from './status-ui'
 
 export const LABEL: Record<Next, string> = { 'go-on': 'Go on', 'sign-in': 'Sign in', another: 'Use another AI' }
@@ -19,26 +21,32 @@ export type RunOf = ReturnType<typeof wireRun>
  * The one Start (#119), for a film from scratch and one that follows a video: the user's AI is made ready when it is not (connect),
  * then main runs it on the open Project with the film prompt (ADR 0016). While it works the header has Stop in Export's place, and
  * a line under the Stage says what it did last and how a Run ended. A page that reloads hears the Run again, so all of it
- * comes back. prompt: read at each start. film: whether there is a Scene to see.
+ * comes back. prompt: read at each start. film: whether there is a Scene to see. ours: a film begun here, so a change can be asked for at any time;
+ * any other Project keeps the prompts to copy.
  */
-export function wireRun(o: { prompt: () => string; film: () => boolean }) {
-  const [bar, text, did, buttons, stop, shut] = ['run-bar', 'run-text', 'run-did', 'run-next', 'run-stop', 'run-shut'].map($)
+export function wireRun(o: { prompt: () => string; film: () => boolean; ours: () => boolean }) {
+  const [bar, text, did, faults, buttons, stop, shut] = ['run-bar', 'run-text', 'run-did', 'run-faults', 'run-next', 'run-stop', 'run-shut'].map($)
   let view: RunView | null = null
   let wrong = '' // why it could not start
   const seen = (run: number) => `run-seen:${run}` // the user closed the line about it
   const working = () => !!view && !view.end
+  let left: Left = null // what was not done when KapeCut closed
+  let progress: () => string = () => ''
+  const asking = wireAsk({ working, changed: () => draw() })
 
   const draw = () => {
-    bar.hidden = !view || (!!view.end && !wrong && !!sessionStorage.getItem(seen(view.run)))
+    asking.show(working() || (o.film() && (o.ours() || !!view)))
+    if (!view) return drawLeft()
+    bar.hidden = !!view.end && !wrong && !!sessionStorage.getItem(seen(view.run))
     bar.classList.toggle('on', !bar.hidden)
     stop.hidden = !working()
     document.body.toggleAttribute('data-running', working())
     setRunning(working())
-    if (!view) return
-    const says = runSays(view, o.film())
+    const says = runSays(view, o.film(), asking.answer())
     const line = wrong || says.text
     if (text.textContent !== line) text.textContent = line // read out once per change
-    did.textContent = view.end ? '' : [view.did, lastedSays(Date.now() - view.from)].filter(Boolean).join(' · ')
+    did.textContent = view.end ? (view.end.about === 'film' && view.end.said) || '' : [view.did || (view.doing === 'ask' && asking.now()) || '', view.doing ? '' : progress(), lastedSays(Date.now() - view.from)].filter(Boolean).join(' · ')
+    faults.textContent = view.end?.kind === 'done' ? faultsSay(view.end.faults) : ''
     shut.hidden = !view.end || !o.film()
     const key = `${view.run} ${says.next}`
     if (buttons.dataset.key === key) return
@@ -51,6 +59,20 @@ export function wireRun(o: { prompt: () => string; film: () => boolean }) {
         return button
       }),
     )
+  }
+  /** KapeCut opened on a film that is not done: one button goes on where it stopped. */
+  const drawLeft = () => {
+    bar.hidden = !left && !wrong
+    bar.classList.toggle('on', !bar.hidden)
+    if (bar.hidden) return
+    text.textContent = wrong || leftSays(left!)
+    did.textContent = faults.textContent = ''
+    shut.hidden = true
+    if (buttons.dataset.key === 'left') return
+    buttons.dataset.key = 'left'
+    const button = Object.assign(document.createElement('button'), { textContent: LABEL['go-on'], className: 'primary' })
+    button.addEventListener('click', () => void again(button))
+    buttons.replaceChildren(button)
   }
   let changed = () => {}
   const again = async (button: HTMLButtonElement, ask?: Ask) => {
@@ -83,6 +105,16 @@ export function wireRun(o: { prompt: () => string; film: () => boolean }) {
     view = heard(view, news)
     draw()
     changed()
+  }).then(async () => {
+    if (!view) left = await kapecut.agent.left()
+    draw()
   })
-  return { start, working, ready, view: () => view, /** Called on all news, one listener. */ onChange: (cb: () => void) => void (changed = cb) }
+  return {
+    start, working, ready, view: () => view,
+    /** The film is not all there yet: it is being made, or that was cut short. */
+    making: () => (view ? (view.end ? view.end.kind !== 'done' && view.end.about !== 'ask' : !view.doing) : left === 'film'),
+    /** How far the film is, beside what was done last. */
+    progress: (says: typeof progress) => ((progress = says), draw()),
+    writing: asking.writing, where: asking.where, /** Called on all news, one listener. */ onChange: (cb: () => void) => void (changed = cb),
+  }
 }

@@ -250,6 +250,15 @@ _Avoid_: reference (that is stills for a **Style**), inspiration, source
 "Drop in two videos.": the second screen of a new Project, after "Follow a video": a box for the Video to follow, one for the Clips, and the notes. All of it is kept as it is filled in; the Project opens there until the user goes on.
 _Avoid_: wizard, import dialog
 
+**Film plan**:
+The Scenes of a film that is being made, each with its length and a few words, in `.kapecut/plan.json`. Those that are not there yet stand on the Timeline as outlines, no part of the film.
+
+**Request**:
+A change of the film the user asked for in plain words, in the box under the Stage. Kept with its answer in `.kapecut/film/asks.json`; one that waits is never lost (ADR 0021).
+
+**Look**:
+KapeCut draws the film, checks it, and hands pictures and faults to the AI that made it, which cannot see it itself. At most two after a film (ADR 0021).
+
 **Teardown**:
 What happens in the Video to follow, **moment** by moment, with the measured time of each: shot, camera, type, layout, light, sound and transition. KapeCut measures the numbers, the Agent describes the rest, KapeCut checks it (ADR 0019). In `.kapecut/follow/teardown.json`. In the interface it is "what happens".
 _Avoid_: analysis, transcript, breakdown

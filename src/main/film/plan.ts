@@ -1,3 +1,4 @@
+import { frameNear } from '../../renderer/viewer/project-time'
 import type { Moment, Teardown } from '../study/shape'
 
 // What a film that follows a video is made of (#118): its Scenes and their exact times, worked out from the teardown before any AI is
@@ -32,7 +33,7 @@ export function planOf(t: Teardown, fps: number): Planned[] {
     const i = pairs.indexOf(Math.min(...pairs))
     groups.splice(i, 2, [...groups[i], ...groups[i + 1]])
   }
-  const frame = (seconds: number) => Math.round(seconds * fps)
+  const frame = (seconds: number) => frameNear(seconds, fps)
   return groups.map((group, i) => {
     const [a, b] = [frame(from(group)), frame(group.at(-1)!.to)]
     const frames = Math.max(1, b - a)
@@ -77,7 +78,7 @@ export function digestOf(t: Teardown, plan: Planned[]) {
 }
 
 /** Every cut of the plan, in Frames of the film. */
-export const cutsOf = (plan: Planned[], fps: number) => plan.flatMap((s, i) => [...(i ? [Math.round(s.from * fps)] : []), ...s.cuts.map((c) => Math.round((s.from + c) * fps))])
+export const cutsOf = (plan: Planned[], fps: number) => plan.flatMap((s, i) => [...(i ? [frameNear(s.from, fps)] : []), ...s.cuts.map((c) => frameNear(s.from + c, fps))])
 
 /** The cuts a film does not have where the video has them. at: seconds. off: Frames, null when none is anywhere near. */
 export function cutsOff(plan: Planned[], film: number[], fps: number): { at: number; off: number | null }[] {

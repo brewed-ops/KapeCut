@@ -1,7 +1,7 @@
-import { expect, it } from 'vitest'
+import { expect, it, test } from 'vitest'
 import type { AgentNews } from '../../main/agent-bridge'
 import type { AgentEvent } from '../../main/agents'
-import { heard, lastedSays, runSays, type RunView } from './run-view'
+import { faultsSay, heard, lastedSays, runSays, type RunView } from './run-view'
 
 const news = (...events: AgentEvent[]) => events.reduce<RunView | null>((v, e, n) => heard(v, { run: 1, n, at: 1000 * n, agent: 'claude', ...e } as AgentNews), null)!
 const writes = (file: string | null): AgentEvent => ({ kind: 'does', what: 'writes', file })
@@ -40,4 +40,15 @@ it('ends in one plain sentence and what to do next', () => {
 
 it('says how long it has been at it', () => {
   expect([0, 59_000, 60_000, 200_000].map(lastedSays)).toEqual(['', '', '1 min', '3 min'])
+})
+
+test('the steps after a film, and what is told at the end of each', () => {
+  const at = { run: 1, at: 0, agent: 'claude' as const }
+  let view = heard(null, { ...at, n: 0, kind: 'started' })
+  const step = (doing: 'looks' | 'fixes' | 'ask') => runSays((view = heard(view, { ...at, n: 1, kind: 'step', doing })), true).text
+  expect([step('looks'), step('fixes'), step('ask')]).toEqual(['KapeCut is checking your film.', 'Claude is looking over your film.', 'Claude is changing your film.'])
+  expect(heard(view, { ...at, n: 2, kind: 'does', what: 'writes', file: 'end-card.html' }).did).toBe('Changed “end card”')
+  expect(runSays(heard(view, { ...at, n: 3, kind: 'done', about: 'ask' }), true, 'The headline is bigger.')).toEqual({ text: 'The headline is bigger.', next: [] })
+  expect(faultsSay([])).toBe('')
+  expect(faultsSay([{ kind: 'past', scene: 'end-card.html', why: 'x' }, { kind: 'past', scene: 'end-card.html', why: 'y' }])).toBe('Some words in “end card” go out of the picture. Ask for it below, or change it by hand.')
 })

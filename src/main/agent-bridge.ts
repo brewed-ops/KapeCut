@@ -44,7 +44,7 @@ const STOPPED = (agent: AgentName) => failed(agent, 'stopped')
  * skill: the folder of the instructions. page: draws and lists the film. told: what was asked for changed. edited: KapeCut changed edits.json.
  */
 export function handleAgent(o: { project: () => string | null; data: string; reads: string[]; tell: (news: AgentNews) => void; ask: (name: string) => Promise<boolean>; studying?: () => boolean; skill?: string; page?: Pick<Work, 'look' | 'list'>; told?: (asks: Ask[]) => void; edited?: () => void }) {
-  let now: { agent: AgentName; stop: () => Promise<unknown> } | undefined
+  let now: { agent: AgentName; stop: () => Promise<unknown>; signal?: AbortSignal } | undefined
   let count = 0
   let past: { project: string; news: AgentNews[] } | undefined
   let asked: { project: string; asks: Promise<Asks> } | undefined
@@ -158,7 +158,7 @@ export function handleAgent(o: { project: () => string | null; data: string; rea
       now = undefined
       tell(last)
     })()
-    now = { agent: who.agent, stop: async () => (stop.abort(), await at?.stop(), await all) }
+    now = { agent: who.agent, signal: stop.signal, stop: async () => (stop.abort(), await at?.stop(), await all) }
     tell({ kind: 'started' })
   }
   handle('agent:start', (_e, name: unknown, text: unknown) => {
@@ -188,6 +188,8 @@ export function handleAgent(o: { project: () => string | null; data: string; rea
   }
   return {
     busy: () => !!now,
+    /** Aborted once the user stops the run at work. */
+    stopping: () => now?.signal,
     ready,
     /** A run for the study of a video (#117), in a folder made for it, outside the Project. The page hears nothing of it as a run: no film comes of it. */
     study: (agent: AgentName, folder: string, text: string, on: (e: AgentEvent) => void): { ended: Promise<End> } => {

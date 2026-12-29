@@ -12,6 +12,9 @@ export type Seen = { file: string; total: number | null; frames: number; faults:
 /** jumps: where to look for a cut inside a Scene, by its place in the film. */
 export type Look = { jumps: number[][]; pictures: boolean }
 
+/** What main asks the page about the film (film/page.ts). */
+export type PageAsk = { kind: 'look'; look: Look } | { kind: 'list' }
+
 /** The film as the AI hears of it for one change. */
 export type FilmList = { scene: string; from: number; seconds: number; parts: { id?: string; lane: string; name: string; from: number; to: number; 'by hand'?: string[] }[] }[]
 
