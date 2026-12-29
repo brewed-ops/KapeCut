@@ -31,7 +31,8 @@ as fetching their zip would need unpacking; jsDelivr gives no `.exe`, so those t
 **A slower computer.** On an Intel Mac from 2018 (i7-8700B, 4 threads) a minute of speech took 193 s, and a clip of 10 s nearly a minute: Whisper works
 through 30 s at a time, however short the sound. 83 of 86 words were those of the Apple Mac, all 83 within 0.15 s of it. On Windows (a rented
 machine with 4 threads of an AMD EPYC server processor, no graphics) a minute took 177 s and a clip of 10 s 43 s. 82 of 87 words were those of the Apple Mac, 81
-of them within 0.15 s of it; the rest differ in a capital, a comma or a spelling.
+of them within 0.15 s of it; the rest differ in a capital, a comma or a spelling. The packaged app was run with the real download on both: a talk of 24 s was heard in
+103 s on that Windows machine, and in under 20 s on the Apple Mac.
 So it runs in the background, below the priority of everything else, on 4 threads at most, and nothing waits for it for more than a minute. The
 graphics chip is used on Apple's own only: elsewhere it is not proven. Memory: 0.8 to 1.4 GB while it listens, none after.
 
