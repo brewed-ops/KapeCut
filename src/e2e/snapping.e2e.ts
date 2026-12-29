@@ -2,7 +2,7 @@ import { expect, test, type Page } from '@playwright/test'
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { boxOf } from './box'
+import { boxOf, restingBoxOf } from './box'
 import { launch } from './launch'
 import { native, pick } from './menu'
 import { wav } from './wav'
@@ -43,9 +43,7 @@ const xOf = async (page: Page, t: number) => {
 }
 /** Drags the sound so its start would be `px` screen px past Project time `t`, and holds it there. */
 async function hold(page: Page, t: number, px: number) {
-  const lane = page.locator('#lanes .lane').first()
-  await lane.scrollIntoViewIfNeeded()
-  const box = await boxOf(lane)
+  const box = await restingBoxOf(page, '#lanes .lane')
   const y = box.y + box.height / 2
   await page.mouse.move(box.x + 30, y)
   await page.mouse.down()

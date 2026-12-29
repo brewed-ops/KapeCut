@@ -39,8 +39,8 @@ and is not kept. Whether one is signed in is asked of its status command. Claude
 so there a plan that does not work shows only when a Run ends (`wrong-plan`). Without the user's pick the first that is ready is
 used; a pick that is signed out is never swapped for another account. The makers' rules and prices change: what the dialog says of
 accounts is in `src/renderer/connect/words.ts` with the day it was read. Look again before each release.
-Ending a sign-in ends that program alone, as the browser may be its child. After an npm install on Windows its own child then waits on
-until its page is given up.
+Ending a sign-in ends that program alone, as the browser may be its child. After an npm install on Windows that program is three (cmd,
+node and the Agent), found by parent and by name: ended is what has one of those names, and never the browser.
 
 **Start** (#119, `renderer/agent/run-ui.ts`) is one for both ways a film begins: `connect()`, then a Run with the film prompt
 (`filmPrompt`). That prompt names files and holds no word of the user: what they wrote is in the brief (ADR 0018). It says that nobody can
