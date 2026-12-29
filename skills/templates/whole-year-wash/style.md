@@ -4,6 +4,8 @@ Someone wants to forget one small moment, so they put the whole year in the wash
 
 Before any code, find: one moment that is small, true to life and a little embarrassing, told by **two bubbles over one photo** (what was said to them, what they said), and what the months are: twelve months, the days of a trip, the versions of a product. If the moment needs an explanation, it is the wrong one.
 
+**Only a few words from the user.** Then the moment is one that everybody in their place has had (the wrong name called out, the cake cut upside down), told as `we` or by the thing itself, never as a true story about a named person. When twelve months say nothing, the words on the floor are another row of twelve short ones of three to five letters, from their own days: `MON` to `SUN` and five more, or what is made, sold or played. The Parts are only text: change them, and keep their times.
+
 Pictures are laid out at 1080 x 1920; other sizes are parts of the short side `S`. Times are seconds.
 
 ## Colours
@@ -74,7 +76,7 @@ Scenes 1, 3, 4 and 6 have one line for it:
 motion.speaker(null) // KAPE
 ```
 
-**A person instead of KAPE.** Copy the video into the Project folder. In these four Scenes:
+**A person instead of KAPE.** When the video says the words the film ends on, let it say them there: cut to that second, and do not only write them. Copy the video into the Project folder. In these four Scenes:
 
 1. Load KapeCut's helper before `motion.js`: `<script src="/kc-video.js"></script>`
 2. `motion.speaker(kcVideo('speaker.mp4'))`, the path as seen from the Scene file.
@@ -85,7 +87,17 @@ The video brings its own room: the laundrette, the bench and the lamp are not dr
 
 **KAPE.** `kape.js` draws it from the pictures in `kape/`. It is pixel art: 2 screen pixels to one of the art, 3 when the camera is at 1.5, never turned. The tubes light its hair, the drum its edges. KAPE and its art belong to BrewedOps and are not under the MIT License of the rest: keep it for films about KapeCut, and put the user's own video in for all others.
 
-**No video, and not a film about KapeCut.** Then nobody talks to the camera, and KAPE stays out. Draw the one the film is about: a customer, the maker, or the thing itself with two eyes. It is the one who wants to forget: it sits and does nothing, only its eyes go up at the ding. It has KAPE's place, size and light, and a new pose on the same Frames. KAPE is drawn in `room` of `motion.js`: copy that function into a script of your own and draw yours where it calls `kape.draw`. Draw it whole, down to where the picture or the table cuts it off, with both hands to be seen and the light on all of it: a body that goes dark under the chest looks unfinished. The pictures `jan` to `dec` may stay in a film about a year; the one photo that keeps its colour has to be drawn for this film.
+**No video, and not a film about KapeCut.** This is the usual case. Nobody talks to the camera, and KAPE stays out. Write one script, `mine.js` beside the Scenes, that every Scene loads after `style/motion.js`, and call it right after `motion.speaker(null)`:
+
+```js
+motion.yours({ figure, pictures })
+```
+
+`figure` draws the one the film is about: a customer, the maker, or the thing itself with two eyes. It is the one who wants to forget: it sits and does nothing, only its eyes go up at the ding. The middle between its eyes is at 0, 0, the top of its head at -112, its seat at 214 and its soles at 270, its body 95 to each side. Draw it in plain colours in full light, round and simple, with dark outlines of one width: `motion.js` puts it in its place at its size and lays the light of the place on it, so draw no shadow and no light yourself. Draw all of it: head, body, two arms with hands, legs. `pose` is the name the Scene gives for each moment: keep the names and times of the examples, and give each at least another arm, mouth and brow. There is one pose, `sit`, from the front, its hands on its knees. The hair, skin, clothes and colours are the same in every Scene.
+
+Without a voice there is no caption: leave `SAY` and its Part out, and let the large words tell it.
+
+`pictures` is `{ jan: (g) => ..., ... dec, lunch }`, each drawn from corner to corner of a box of 400 x 400: one thing of this film in the middle, large, on one strong colour, no two the same. The names stay, also when they stand for something else. `lunch` is the one that keeps its colour: the moment itself, readable without its bubbles. Draw all thirteen, or the photos of the example stay in.
 
 ## The examples
 

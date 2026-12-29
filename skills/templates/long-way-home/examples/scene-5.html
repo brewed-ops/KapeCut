@@ -83,11 +83,11 @@
             const { eyes, mug } = motion.seat()
             const q = lift
             const z0 = (0.94 * S) / 1080
-            const z = mix(z0, (mug.w / 470) * 1.5, q)
+            const z = mix(z0, (mug.w / motion.HEART[2]) * 1.5, q)
             if (!motion.dry) (g.fillStyle = `rgba(6,8,6,${smooth(q * 1.2)})`), g.fillRect(0, 0, W, H)
-            const from = [W / 2 + (489 - 540) * z0, H * 0.44 + (1100 - 860) * z0]
+            const from = [W / 2 + (motion.HEART[0] - 540) * z0, H * 0.44 + (motion.HEART[1] - 860) * z0]
             motion.put(g, mix(from[0], mug.x, q), mix(from[1], mug.y, q) - S * 0.12 * Math.sin(q * Math.PI), -8 * Math.sin(q * Math.PI), z, z, () => {
-              g.translate(-489, -1100)
+              g.translate(-motion.HEART[0], -motion.HEART[1])
               if (motion.dry) motion.mark(g, 0, 0)
               motion.line(g, 1, 30, {})
             })

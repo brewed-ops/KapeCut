@@ -202,7 +202,8 @@ const motion = (() => {
   const art = {}
   const MONTHS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec']
   const PICTURES = ['room', 'bench', 'front', 'glass', ...MONTHS, 'lunch']
-  const loadArt = () => Promise.all(PICTURES.map((name) => ((art[name] = new Image()), (art[name].src = new URL(`pictures/${name}.webp`, here).href), art[name].decode())))
+  const made = {} // the pictures this film draws itself
+  const loadArt = () => Promise.all(PICTURES.filter((name) => !made[name]).map((name) => ((art[name] = new Image()), (art[name].src = new URL(`pictures/${name}.webp`, here).href), art[name].decode())))
   const speaker = (video) => {
     live = video
     return (motion.ready = Promise.all([face.load(), kape.ready, video?.ready, loadArt()]))
@@ -273,15 +274,15 @@ const motion = (() => {
   const IN = { may: ['idle', 0.24, 0.52], jul: ['jump', 0.74, 0.4], aug: ['wave', 0.2, 0.5], dec: ['celebrate', 0.5, 0.34], feb: ['arms-wide', 0.5, 0.5], sep: ['laptop', 0.25, 0.52] }
   const SIDE = 330
   /** A photo with its white edge, kept. washed: 0 to 1, how much of it is gone. soft: out of focus. */
-  const print = (name, washed = 0, soft = false, someone = false) => {
-    const key = `print-${name}-${washed}-${soft}-${someone}`
+  const print = (name, washed = 0, soft = false, person = false) => {
+    const key = `print-${name}-${washed}-${soft}-${person}`
     if (sheets.has(key)) return sheets.get(key)
     const size = SIDE + 80
     const c = sheet(key, size, size)
     const p = c.getContext('2d')
     if (soft) {
       p.filter = 'blur(9px)'
-      p.drawImage(print(name, washed, false, someone), 0, 0)
+      p.drawImage(print(name, washed, false, person), 0, 0)
       p.filter = 'none'
       return c
     }
@@ -299,7 +300,7 @@ const motion = (() => {
     p.clip()
     p.imageSmoothingQuality = 'high'
     p.drawImage(art[name], e, e, SIDE - e * 2, SIDE - e * 2)
-    if (someone && IN[name]) {
+    if (person && IN[name] && !own) {
       const [pose, x, y] = IN[name]
       kape.draw(p, 0, { x: Math.round(SIDE * x), y: Math.round(SIDE * y), pix: 1, pose: [[-9, pose]] })
     }
@@ -316,10 +317,97 @@ const motion = (() => {
     return c
   }
   /** A photo with its middle at 0, 0, w wide. */
-  const photo = (g, name, w, { washed = 0, soft = false, someone = false } = {}) => {
+  const photo = (g, name, w, { washed = 0, soft = false, someone: person = false } = {}) => {
     if (dry) return mark(g, -w / 2, -w / 2), mark(g, w / 2, w / 2)
     const k = w / SIDE
-    g.drawImage(print(name, Math.round(washed * 12) / 12, soft, someone), -w / 2 - 40 * k, -w / 2 - 40 * k, w + 80 * k, w + 80 * k)
+    g.drawImage(print(name, Math.round(washed * 12) / 12, soft, person), -w / 2 - 40 * k, -w / 2 - 40 * k, w + 80 * k, w + 80 * k)
+  }
+
+  // ---- a figure of this film's own, in KAPE's place ----
+  let own = null
+  const layers = {}
+  const layer = (name, w, h) => {
+    const c = (layers[name] ??= document.createElement('canvas'))
+    if (c.width !== w || c.height !== h) (c.width = w), (c.height = h)
+    const p = c.getContext('2d')
+    p.setTransform(1, 0, 0, 1, 0, 0)
+    p.globalCompositeOperation = 'source-over'
+    p.globalAlpha = 1
+    p.clearRect(0, 0, w, h)
+    return p
+  }
+  let drawn = ''
+  /** Who is in the picture: KAPE, or the figure given to motion.yours, with the light of the place laid on it. all: as kape.draw takes it. */
+  const someone = (g, u, all) => {
+    if (!own) return kape.draw(g, u, all)
+    const { x, y, pix, light = {}, blink = [] } = all
+    const [since, pose] = all.pose.reduce((last, k) => (u >= k[0] - 1e-6 ? k : last), all.pose[0])
+    const m = g.getTransform()
+    const q = Math.ceil(clamp(Math.hypot(m.a, m.b) * pix, 0.5, 4) * 2) / 2
+    const [w, h] = [600 * q, 720 * q]
+    const key = JSON.stringify([u, pose, q, light], (_, v) => (typeof v === 'number' ? Math.round(v * 100) / 100 : v))
+    if (key !== drawn) {
+      drawn = key
+      const p = layer('own', w, h)
+      p.setTransform(q, 0, 0, q, 300 * q, 300 * q)
+      p.lineJoin = p.lineCap = 'round'
+      p.save()
+      own(p, { pose, since: u - since, now: u, blink: blink.some((b) => u >= b && u < b + 0.12) })
+      p.restore()
+      const lit = layer('lit', w, h)
+      lit.drawImage(layers.own, 0, 0)
+      lit.globalCompositeOperation = 'multiply'
+      lit.fillStyle = blend(light.shade, '#d8c8b4', 0.45) // the green of the tiles, but skin stays skin in the dark
+      lit.fillRect(0, 0, w, h)
+      for (const [color, k] of light.top) {
+        const f = lit.createLinearGradient(0, 188 * q, 0, 460 * q)
+        f.addColorStop(0, color)
+        f.addColorStop(1, `${color}00`)
+        lit.fillStyle = f
+        lit.globalCompositeOperation = 'soft-light'
+        lit.globalAlpha = Math.min(1, k * 1.6)
+        lit.fillRect(0, 0, w, h)
+        lit.globalAlpha = 1
+      }
+      lit.globalCompositeOperation = 'destination-in'
+      lit.drawImage(layers.own, 0, 0)
+      // the side of it that looks to a light: what is left when its own shape, a little further from the light, is taken away
+      const rim = (color, k, dx, dy) => {
+        if (k <= 0.01) return
+        const e = layer('rim', w, h)
+        e.drawImage(layers.own, 0, 0)
+        e.globalCompositeOperation = 'destination-out'
+        e.drawImage(layers.own, dx * q, dy * q)
+        e.globalCompositeOperation = 'source-in'
+        e.fillStyle = color
+        e.fillRect(0, 0, w, h)
+        lit.globalCompositeOperation = 'lighter'
+        lit.globalAlpha = Math.min(1, k)
+        lit.drawImage(layers.rim, 0, 0)
+        lit.globalAlpha = 1
+      }
+      for (const [color, k, dx, dy] of light.edge ?? []) rim(color, k * 0.8, dx * 3, dy * 3)
+    }
+    const s = u - since
+    const hop = 0.9 * Math.sin(u * 2.2) - (since < 0 || s > 0.5 ? 0 : 7 * Math.exp(-s * 13) * Math.cos(s * 26))
+    g.drawImage(layers.lit, x - 300 * pix, y + (hop - 300) * pix, 600 * pix, 720 * pix)
+  }
+  /**
+   * What this film brings instead of KAPE and the photos of its year. Call it after motion.speaker(null), in every Scene, with the same functions.
+   * figure(g, { pose, since, now, blink }): draws the one this film is about. The middle between its eyes is at 0, 0,
+   * the top of its head at -112, the seat it sits on at 214, its soles at 270, its body 95 to each side; it has 300 to each side and above it. pose: the name the Scene gives
+   * for this moment, since: for how many seconds. Give it plain colours in full light: the light of the place is laid on it here.
+   * pictures: { name: (g) => ... }: a picture drawn in place of the one of that name ('jan' to 'dec', and 'lunch', the one that keeps its colour), from corner to corner of a box of 400 x 400.
+   */
+  const yours = (mine) => {
+    own = mine.figure ?? own
+    for (const [name, draw] of Object.entries(mine.pictures ?? {})) {
+      const c = Object.assign(document.createElement('canvas'), { width: 600, height: 600 })
+      const p = c.getContext('2d')
+      p.scale(1.5, 1.5)
+      draw(p)
+      made[name] = art[name] = c
+    }
   }
 
   // ---- the laundrette ----
@@ -401,10 +489,10 @@ const motion = (() => {
       }
       const pix = 2
       shadow(g, 540, SEAT - 4, 460, 60, 0.6, '30,16,6')
-      const st = kape.tall('sit')
+      const st = own ? 214 : kape.tall('sit')
       const y = Math.round((SEAT + 8 - st * pix - 940 * drop) / pix) * pix
       shadow(g, 540, y + 60, 420, 560, 0.3 * (1 - lamp * 0.6), '6,22,15')
-      kape.draw(g, now, {
+      someone(g, now, {
         pose: [[-9, 'sit']], ...act, pix, x: 540, y,
         // tubes above, green from the tiles, and the warm drum at its back
         light: { shade: blend('#dbe6d6', '#6f9180', night), top: [['#f2fff2', 0.4 * (1 - night)], ['#ffc27a', 0.3 * lamp]], edge: [['#f4fff4', 0.6 * (1 - night * 0.8), 0, 1], ['#ffb45e', lamp, 1, 0], ['#ffb45e', lamp, -1, 0], ['#ffd59a', 0.7 * lamp, 0, 2]] },
@@ -550,7 +638,7 @@ const motion = (() => {
     if (t !== null) window.ready.then(() => window.renderAt(Number(t)), (e) => (document.body.textContent = `window.ready failed: ${e}`))
   }
   const motion = {
-    page, film, speaker, C, mix, clamp, smooth, out, into, hash, spring, ring, enter, blend, shake, camera, put, shadow, mark, wide, fit, text, art, word, bubble, photo, room, storm, snow, machine,
+    page, film, speaker, yours, C, mix, clamp, smooth, out, into, hash, spring, ring, enter, blend, shake, camera, put, shadow, mark, wide, fit, text, art, word, bubble, photo, room, storm, snow, machine,
     MONTHS, BEAT, END, DRUM, MOUTH, still,
     get dry() { return dry }, get now() { return now },
   }

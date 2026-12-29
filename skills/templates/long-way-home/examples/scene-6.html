@@ -41,9 +41,9 @@
           const s = u - LAND
           if (u < 0.86) {
             const tight = 1 + 0.5 * into((LAND - u) / LAND, 1) + 0.16 * ring(s, 20, 7)
-            const z = (mug.w / 470) * tight
+            const z = (mug.w / motion.HEART[2]) * tight
             motion.put(g, mug.x, mug.y, 6 * ring(s, 17, 7), z, z, () => {
-              g.translate(-489, -1100)
+              g.translate(-motion.HEART[0], -motion.HEART[1])
               if (motion.dry) motion.mark(g, 0, 0)
               const rest = clamp((u - 0.4) / 0.42)
               motion.line(g, 1, 30, { from: rest * 0.999 })

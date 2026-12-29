@@ -332,6 +332,93 @@ const motion = (() => {
     g.restore()
   }
 
+  // ---- a figure of this film's own, in KAPE's place ----
+  let own = null
+  const layers = {}
+  const layer = (name, w, h) => {
+    const c = (layers[name] ??= document.createElement('canvas'))
+    if (c.width !== w || c.height !== h) (c.width = w), (c.height = h)
+    const p = c.getContext('2d')
+    p.setTransform(1, 0, 0, 1, 0, 0)
+    p.globalCompositeOperation = 'source-over'
+    p.globalAlpha = 1
+    p.clearRect(0, 0, w, h)
+    return p
+  }
+  let drawn = ''
+  /** Who is in the picture: KAPE, or the figure given to motion.yours, with the light of the place laid on it. all: as kape.draw takes it. */
+  const someone = (g, u, all) => {
+    if (!own) return kape.draw(g, u, all)
+    const { x, y, pix, light = {}, blink = [] } = all
+    const [since, pose] = all.pose.reduce((last, k) => (u >= k[0] - 1e-6 ? k : last), all.pose[0])
+    const m = g.getTransform()
+    const q = Math.ceil(clamp(Math.hypot(m.a, m.b) * pix, 0.5, 4) * 2) / 2
+    const [w, h] = [600 * q, 720 * q]
+    const key = JSON.stringify([u, pose, q, light], (_, v) => (typeof v === 'number' ? Math.round(v * 100) / 100 : v))
+    if (key !== drawn) {
+      drawn = key
+      const p = layer('own', w, h)
+      p.setTransform(q, 0, 0, q, 300 * q, 300 * q)
+      p.lineJoin = p.lineCap = 'round'
+      p.save()
+      own(p, { pose, since: u - since, now: u, blink: blink.some((b) => u >= b && u < b + 0.12) })
+      p.restore()
+      const map = layer('map', w, h)
+      const css = (c, k = 1) => `rgb(${c.map((v) => Math.round(255 * clamp(v * k))).join(',')})`
+      map.fillStyle = css(light.fill, 1.1)
+      map.fillRect(0, 0, w, h)
+      map.globalCompositeOperation = 'lighter'
+      const behind = []
+      for (const l of light.lamps) {
+        const bright = Math.max(...l.color)
+        if (bright < 0.02) continue
+        if (l.z < 0) { behind.push(l); continue }
+        const [cx, cy, far] = [(300 + l.x * 100) * q, (300 + l.y * 100) * q, 620 * q]
+        const f = map.createRadialGradient(cx, cy, 0, cx, cy, far)
+        for (let i = 0; i <= 12; i++) f.addColorStop(i / 12, css(l.color, (0.5 * Math.min(3, 1 / Math.max(0.12, (6.2 * i / 12) ** 2 + l.z * l.z))) * (1 - i / 12)))
+        map.fillStyle = f
+        map.fillRect(0, 0, w, h)
+      }
+      const lit = layer('lit', w, h)
+      lit.drawImage(layers.own, 0, 0)
+      lit.globalCompositeOperation = 'multiply'
+      lit.drawImage(layers.map, 0, 0)
+      lit.globalCompositeOperation = 'destination-in'
+      lit.drawImage(layers.own, 0, 0)
+      // the side of it that looks to a light: what is left when its own shape, a little further from the light, is taken away
+      const rim = (color, k, dx, dy) => {
+        if (k <= 0.01) return
+        const e = layer('rim', w, h)
+        e.drawImage(layers.own, 0, 0)
+        e.globalCompositeOperation = 'destination-out'
+        e.drawImage(layers.own, dx * q, dy * q)
+        e.globalCompositeOperation = 'source-in'
+        e.fillStyle = color
+        e.fillRect(0, 0, w, h)
+        lit.globalCompositeOperation = 'lighter'
+        lit.globalAlpha = Math.min(1, k)
+        lit.drawImage(layers.rim, 0, 0)
+        lit.globalAlpha = 1
+      }
+      for (const l of behind) {
+        const [bright, far] = [Math.max(...l.color), Math.hypot(l.x, l.y) || 1]
+        rim(css(l.color, 1 / bright), 0.5 * Math.min(1.5, bright / Math.max(0.5, far * far + l.z * l.z)), (-3.5 * l.x) / far, (-3.5 * l.y) / far)
+      }
+    }
+    const s = u - since
+    const hop = 0.9 * Math.sin(u * 2.2) - (since < 0 || s > 0.5 ? 0 : 7 * Math.exp(-s * 13) * Math.cos(s * 26))
+    g.drawImage(layers.lit, x - 300 * pix, y + (hop - 300) * pix, 600 * pix, 720 * pix)
+  }
+  let shots = null
+  /**
+   * What this film brings instead of KAPE and the photos of the cup. Call it after motion.speaker(null), in every Scene, with the same functions.
+   * figure(g, { pose, since, now, blink }): draws the one this film is about. The middle between its eyes is at 0, 0,
+   * the top of its head at -112, its soles at 270 (214 when it sits), its body 95 to each side; it has 300 to each side and above it. pose: the name the Scene gives
+   * for this moment, since: for how many seconds. Give it plain colours in full light: the light of the place is laid on it here.
+   * shots(g, n): photo n, 0 to 11, drawn from corner to corner of a box of 400 x 500.
+   */
+  const yours = (mine) => { own = mine.figure ?? own; shots = mine.shots ?? shots }
+
   // ---- the place ----
   const pics = {}
   const picture = (name) => {
@@ -395,9 +482,9 @@ const motion = (() => {
   /**
    * The place with the speaker in it. eye: [x, y] of the eyes; pix: screen pixels of 1080 to one of KAPE's; pan: how far the camera has gone
    * to the side, near things go further than far ones; deg, on: the number; place: 'a' the terrace, 'b' the sofa; table: 'cup', 'bare' or none;
-   * hot: how much steam. far draws behind all, between behind the speaker, front before it.
+   * hot: how much steam. thing(g): your own thing on the table 'bare', where the cup would stand: its foot at 0, 0, 100 wide. far draws behind all, between behind the speaker, front before it.
    */
-  const scene = (g, u, part, { eye, pix: art = 3, pan = 0, deg = 92, on = 1, flash = 0, place = 'a', table = null, tableAt = [0, 0, 1], hot = 0, act = {}, between, front, over, lampAt, cosy = 0 }) => {
+  const scene = (g, u, part, { eye, pix: art = 3, pan = 0, deg = 92, on = 1, flash = 0, place = 'a', table = null, tableAt = [0, 0, 1], hot = 0, thing, act = {}, between, front, over, lampAt, cosy = 0 }) => {
     const pix = art * (S / 1080)
     const all = { ...act, pix, x: Math.round(eye[0]), y: Math.round(eye[1]), light: evening({ deg, on, flash, at: lampAt, cosy }) }
     const side = (depth) => pan * depth // of the picture: what lies deeper goes less
@@ -439,10 +526,11 @@ const motion = (() => {
     if (!live) {
       if (place === 'a') shadow(g, eye[0], eye[1] + 266 * pix, 260 * pix, 44 * pix, 0.8), shadow(g, eye[0], eye[1] + 292 * pix, 200 * pix, 90 * pix, 0.55)
       else shadow(g, eye[0], eye[1] + 176 * pix, 330 * pix, 90 * pix, 0.6)
-      kape.draw(g, now, all)
+      someone(g, now, all)
     }
     if (table) {
       const at = lay(table, 0.5, tableAt)
+      if (thing) put(g, at[0] + at[2] * 0.705, at[1] + at[3] * 0.677, 0, (at[2] * 0.075) / 100, (at[2] * 0.075) / 100, () => thing(g))
       if (table === 'cup') steam(g, u, at[0] + at[2] * 0.705, at[1] + at[3] * 0.612, hot, S * 0.12 * zoom * tableAt[2])
     }
     // dark at the edges, as a lens draws them; the number keeps the middle open
@@ -487,7 +575,16 @@ const motion = (() => {
     g.fillRect(50, 50, w, h)
     g.shadowColor = 'transparent'
     const [m, sw, sh] = [w * 0.045, pics.shots.width / 4, pics.shots.height / 3]
-    g.drawImage(pics.shots, (n % 4) * sw + 1, Math.floor(n / 4) * sh + 1, sw - 2, sh - 2, 50 + m, 50 + m, w - m * 2, h - m * 2.8)
+    if (shots) {
+      g.save()
+      g.beginPath()
+      g.rect(50 + m, 50 + m, w - m * 2, h - m * 2.8)
+      g.clip()
+      g.translate(50 + m, 50 + m)
+      g.scale((w - m * 2) / 400, (h - m * 2.8) / 500)
+      shots(g, n)
+      g.restore()
+    } else g.drawImage(pics.shots, (n % 4) * sw + 1, Math.floor(n / 4) * sh + 1, sw - 2, sh - 2, 50 + m, 50 + m, w - m * 2, h - m * 2.8)
     return (papers[n] = c)
   }
   /** Picture n of the sheet as a print in a white frame, w wide, lit by the number. wide: how much of its width is seen, as it turns. */
@@ -536,7 +633,7 @@ const motion = (() => {
     if (t !== null) window.ready.then(() => window.renderAt(Number(t)), (e) => (document.body.textContent = `window.ready failed: ${e}`))
   }
   const motion = {
-    ready: fonts, page, film, C, RAD, HEAT, heat, clamp, mix, smooth, out, into, hash, spring, enter, ring, blend, shake, camera, put, shadow, setLine, word, weave, caption, number, steam, print, hang, scene, speaker, still, mark, sheet,
+    ready: fonts, page, film, C, RAD, HEAT, heat, clamp, mix, smooth, out, into, hash, spring, enter, ring, blend, shake, camera, put, shadow, setLine, word, weave, caption, number, steam, print, hang, scene, speaker, yours, still, mark, sheet,
     get dry() { return dry },
     get now() { return now },
   }

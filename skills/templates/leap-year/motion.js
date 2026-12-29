@@ -694,7 +694,7 @@ const motion = (() => {
       const turned = from[i] === to[i] ? 0 : r
       const [a, b] = [Number(from[i]), Number(to[i])]
       for (let n = -1; n <= 2; n++) {
-        const ch = n === 0 ? from[i] : n === 1 ? to[i] : Number.isNaN(a + b) ? '' : String((n < 0 ? a + 9 : b + 1) % 10)
+        const ch = n === 0 ? from[i] : n === 1 ? to[i] : Number.isNaN(a + b) || from[i] === ' ' ? '' : String((n < 0 ? a + 9 : b + 1) % 10)
         const q = (n - turned) * 58 * RAD
         if (Math.abs(q) > 1.5) continue
         g.save()
@@ -745,6 +745,32 @@ const motion = (() => {
     g.fill()
   }))
 
+  // ---- an actor of this film's own, in Wispy's place ----
+  const mine = {}
+  /** Wispy, or the actor given to motion.yours, in the same box and with the same hops, lean and squash. more: what else the actor is told. */
+  const player = (g, u, part, act, more = {}) => {
+    if (!mine.actor) return wispy.draw(g, u, part, act)
+    const at = wispy.where(u, part, act)
+    const [o, x, y] = [[0, 0], [1, 0], [0, 1]].map(at.out)
+    const list = Array.isArray(act.pose) ? act.pose : [[-9, act.pose]]
+    const [since, pose] = list.reduce((last, k) => (u >= k[0] ? k : last), list[0])
+    const look = [1, 2].map((n) => along(u, (act.look ?? [[-9, 0, 0]]).map((k) => [k[0], k[n], 120, 16])))
+    const blink = (act.blink ?? []).some((b) => u >= b && u < b + 0.12)
+    g.save()
+    g.transform(x[0] - o[0], x[1] - o[1], y[0] - o[0], y[1] - o[1], o[0], o[1])
+    g.lineJoin = g.lineCap = 'round'
+    mine.actor(g, { pose, since: u - since, now: u, look, blink, ...more })
+    g.restore()
+    return at
+  }
+  /**
+   * What this film brings instead of Wispy. Call it once in every Scene, before motion.year, with the same function.
+   * actor(g, { pose, since, now, look, blink, runs, step }): draws it in a box 200 wide and 186 high, its soles in the middle of the lower
+   * edge (100, 186), its body from 38 to 162, its eyes at (70, 64) and (130, 64). pose: the name the film gives for this moment, look:
+   * [x, y], where it looks, -1 to 1. The film moves, leans and squashes it. runs: true while it runs to the right, step: where it is in its run, 1 for each two strides.
+   */
+  const yours = (all) => Object.assign(mine, all)
+
   // ---- the ghost ----
   const GHOST = 640 // one side of its canvas; the body is 330 high in it and stands 80 above the lower edge
   let ghostArt
@@ -754,6 +780,11 @@ const motion = (() => {
     const g = ghostArt.getContext('2d')
     g.clearRect(0, 0, GHOST, GHOST)
     const run = v.run ?? (() => 0)
+    if (mine.actor) {
+      player(g, u, { x: 320 - 128.5, y: 560 - 330, w: 257, h: 330 }, v, { runs: Boolean(v.reach), step: v.step ?? 0 })
+      ghostArt.version = u
+      return ghostArt
+    }
     g.save()
     g.translate(-run(u), 0)
     wispy.draw(g, u, { x: 320 - 128.5, y: 560 - 330, w: 257, h: 330, color: v.color }, { ...v, move: (s) => { const m = v.move?.(s) ?? {}; return { ...m, x: (m.x ?? 0) + run(s) } } })
@@ -771,7 +802,8 @@ const motion = (() => {
       g.clip()
       g.translate((i % 4) * 256 - 1000, i > 3 ? 256 : 0)
       const up = Math.abs(Math.sin(q * Math.PI * 2))
-      wispy.draw(g, 1, { x: 1000 + 128 - 58, y: 226 - 150 - 26 * up, w: 116, h: 150 }, { pose: i % 4 === 2 ? 'cheer' : 'ready', float: 0, seed: i, look: [[-9, 0.7, i % 3 ? 0 : -0.5]], move: (s) => ({ x: 420 * (s - 1), r: 9 - 7 * q, sx: 1 - 0.1 * up, sy: 1 + 0.1 * up }) })
+      if (mine.actor) player(g, 1, { x: 1000 + 128 - 58, y: 226 - 150 - 26 * up, w: 116, h: 150 }, { pose: i % 4 === 2 ? 'cheer' : 'ready', float: 0, look: [[-9, 0.7, i % 3 ? 0 : -0.5]], move: () => ({ r: 9 - 7 * q }) }, { runs: true, step: q * 2 })
+      else wispy.draw(g, 1, { x: 1000 + 128 - 58, y: 226 - 150 - 26 * up, w: 116, h: 150 }, { pose: i % 4 === 2 ? 'cheer' : 'ready', float: 0, seed: i, look: [[-9, 0.7, i % 3 ? 0 : -0.5]], move: (s) => ({ x: 420 * (s - 1), r: 9 - 7 * q, sx: 1 - 0.1 * up, sy: 1 + 0.1 * up }) })
       g.restore()
     }
   }))
@@ -786,8 +818,34 @@ const motion = (() => {
       g.fillText(text, 10, 436)
     })
   })
+  /** The largest hole in the letters of a word (in an O, an R): its middle in parts of the word's picture from its lower left, r in parts of its height. */
+  const hole = (text) => once('hole' + text, () => {
+    const art = word(text.trim())
+    const [w, h] = [Math.ceil(art.width / 3), Math.ceil(art.height / 3)]
+    const small = Object.assign(document.createElement('canvas'), { width: w, height: h }).getContext('2d')
+    small.drawImage(art, 0, 0, w, h)
+    const { data } = small.getImageData(0, 0, w, h)
+    const seen = new Uint8Array(w * h)
+    for (let i = 0; i < w * h; i++) if (data[i * 4 + 3] > 127) seen[i] = 1
+    let best = null
+    for (let i = 0; i < w * h; i++) {
+      if (seen[i]) continue
+      const todo = [i]
+      seen[i] = 1
+      let [x0, x1, y0, y1, n] = [w, 0, h, 0, 0]
+      while (todo.length) {
+        const c = todo.pop()
+        const [x, y] = [c % w, Math.floor(c / w)]
+        ;[x0, x1, y0, y1, n] = [Math.min(x0, x), Math.max(x1, x), Math.min(y0, y), Math.max(y1, y), n + 1]
+        for (const [a, b] of [[x - 1, y], [x + 1, y], [x, y - 1], [x, y + 1]]) if (a >= 0 && b >= 0 && a < w && b < h && !seen[b * w + a]) (seen[b * w + a] = 1), todo.push(b * w + a)
+      }
+      if (x0 === 0 || y0 === 0 || x1 === w - 1 || y1 === h - 1) continue // open to the outside
+      if (n > 40 && n > (best?.n ?? 0)) best = { n, x: (x0 + x1 + 1) / 2 / w, y: 1 - (y0 + y1 + 1) / 2 / h, r: Math.min(x1 - x0 + 1, y1 - y0 + 1) / 2 / h }
+    }
+    return best
+  })
   const behind = (text, asp, y, h) => {
-    const art = word(text)
+    const art = word(text.trim())
     const w = Math.min((h * art.width) / art.height, asp * 0.9)
     return { art, w, h: (w * art.height) / art.width, x: (asp - w) / 2, y }
   }
@@ -959,6 +1017,7 @@ const motion = (() => {
         blink: [1.2, 3.35, AT.jam + 0.6, AT.stomp + 0.75, AT.quiet + 0.55, AT.quiet + 1.25, 19.25],
         reach: goes ? { L: arms('L'), R: arms('R') } : undefined,
         run: (s) => 330 * 1.7 * lap(s),
+        step: 2 * p,
         move: () => ({ r: lean, sx, sy }),
         float: 0, seed: 3,
         color: undefined,
@@ -1002,7 +1061,12 @@ const motion = (() => {
       const edge = 0.009 * (q.h / RING.h)
       const live = q.dawn
       const grow = smooth((u - AT.quiet) / 4)
-      const land = live ? { ...LANDS.dawn, sunX: 0.735, sunR: 0.043, sunY: mix(0.2, 0.635, smooth((u - AT.quiet - 0.4) / 3.1)), glow: mix(0.3, 0.8, grow), stars: mix(0.9, 0, grow), top: blend('#0d1c40', '#2f6296', grow), mid: blend('#3d5588', '#e58f74', grow), low: blend('#e58a6c', '#ffd58c', grow), farLit: blend('#b98390', '#ffb890', grow), snowC: blend('#d9b4bc', '#ffe6cc', grow), midLit: blend('#565276', '#b8787a', grow), groundLit: blend('#3a3048', '#8a5a58', grow), haze: blend('#a5748a', '#ffb888', grow) } : i < 12 ? YEAR[n] : { ...YEAR[(n * 5 + 3) % 12], seed: 80 + i }
+      // the sun comes up inside the hole of a letter, when the new word is not a year with a zero in the usual place
+      const gap = live && mine.actor ? hole(p.year.text) : null
+      const stands = gap && behind(p.year.text, asp, 0.42, 0.4)
+      const sun = gap ? { sunX: ((stands.x + gap.x * stands.w) * 1.778) / asp, sunR: Math.min(0.043, gap.r * stands.h * 0.86) } : { sunX: 0.735, sunR: 0.043 }
+      const sunTop = gap ? stands.y + gap.y * stands.h : 0.635
+      const land = live ? { ...LANDS.dawn, ...sun, sunY: mix(0.2, sunTop, smooth((u - AT.quiet - 0.4) / 3.1)), glow: mix(0.3, 0.8, grow), stars: mix(0.9, 0, grow), top: blend('#0d1c40', '#2f6296', grow), mid: blend('#3d5588', '#e58f74', grow), low: blend('#e58a6c', '#ffd58c', grow), farLit: blend('#b98390', '#ffb890', grow), snowC: blend('#d9b4bc', '#ffe6cc', grow), midLit: blend('#565276', '#b8787a', grow), groundLit: blend('#3a3048', '#8a5a58', grow), haze: blend('#a5748a', '#ffb888', grow) } : i < 12 ? YEAR[n] : { ...YEAR[(n * 5 + 3) % 12], seed: 80 + i }
       const rise = live ? smoother((u - AT.rise) / 1.5) : 1
       const text = live ? p.year.text : (months[i < 12 ? n : (n * 5 + 3) % 12] ?? '')
       const h = live ? 0.4 : 0.36
@@ -1083,5 +1147,5 @@ const motion = (() => {
     const t = new URLSearchParams(location.search).get('t')
     if (t !== null) window.ready.then(() => window.renderAt(Number(t)), (e) => (document.body.textContent = `window.ready failed: ${e}`))
   }
-  return { ready: face.load(), page, LANDS, LAND, clamp, mix, smooth, smoother, out, into, hash, spring, ring, along, blend, shoot, spot, year, still, SHUTTER, RAD, get main() { return main }, get scale() { return scale } }
+  return { ready: face.load(), page, LANDS, LAND, clamp, mix, smooth, smoother, out, into, hash, spring, ring, along, blend, shoot, spot, year, yours, still, SHUTTER, RAD, get main() { return main }, get scale() { return scale } }
 })()

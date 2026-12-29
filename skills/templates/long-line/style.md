@@ -4,7 +4,7 @@ One line, from the first Frame to the last. It is drawn day by day, falls throug
 
 Before any code: find the row of numbers and its worst day. The day has to be real pain at the near scale (down to nothing) and hardly there at the far one. If it still looks bad after ten years, this is not the Template for it. Numbers that are made up have to look made up, as cups of coffee do; a real claim needs its source.
 
-**No numbers from the user.** Then the line counts something small that is clearly a story (cups, steps, stitches), with no money, no date and no figure that could be read as a fact about them. The fall, the pull and the dent work without a single number on the axis.
+**Only a few words from the user.** Then the line is a story, not a claim. Take the one thing their days are full of (loaves, songs, seedlings, stitches), a bad day anybody can picture, and let it climb again. No money, no date, no growth, and no number that could be read as a fact about them: the labels say `good day`, `rain`, `today`, not how many, and the tags with numbers in the examples become words or go. `My First` and its unit stay, as every beginning has a first month and a first year, or become another two lines of the same kind. The first label, or the title, names the thing itself (`first run`, `first loaf`), so one knows in the first two seconds what the line counts. Friends may come and pull with it, one more at each pull.
 
 Sizes below are parts of the picture's short side `S`. Times are seconds.
 
@@ -81,7 +81,7 @@ Every Scene has one line for it:
 motion.speaker(null) // KAPE
 ```
 
-**A person instead of KAPE.** Copy the video into the Project folder. In each Scene:
+**A person instead of KAPE.** When the video says the words the film ends on, let it say them there: cut to that second, and do not only write them. Copy the video into the Project folder. In each Scene:
 
 1. Load KapeCut's helper before `motion.js`: `<script src="/kc-video.js"></script>`
 2. `motion.speaker(kcVideo('speaker.mp4'))`, the path as seen from the Scene file.
@@ -95,7 +95,15 @@ Nothing cuts a person out of a video here, so the hair does not stand in front o
 
 **KAPE.** `kape.js` draws it from the pictures in `kape/`. It is pixel art: always a whole number of screen pixels to one of the art, never smoothed, stretched or turned. It moves by changing its pose on the Frame of a word or a pull. `pose` is `[[from, name], ...]`; the names are at the top of the file. The sky, the lamps and the line itself fall on it: `daylight` in `motion.js` holds where each stands and its colour, so change them with the place. KAPE belongs to BrewedOps and is not under the MIT License of the rest: keep it for films about KapeCut, and put the user's own video in for all others.
 
-**No video, and not a film about KapeCut.** Then nobody talks to the camera, and KAPE stays out. Draw the one the film is about: a customer, the maker, or the thing itself with two eyes. It is the one who had the bad day: it looks up at the line, takes hold of its end and pulls. It has KAPE's place, size and light, and a new pose on the same Frames. KAPE is drawn in `scene` of `motion.js`: copy that function into a script of your own and draw yours where it calls `kape.draw`. Draw it whole, down to where the picture or the table cuts it off, with both hands to be seen and the light on all of it: a body that goes dark under the chest looks unfinished. Without a voice there is no caption: leave `SAY` and its Part out, and let the large words tell it.
+**No video, and not a film about KapeCut.** This is the usual case. Nobody talks to the camera, and KAPE stays out. Write one script, `mine.js` beside the Scenes, that every Scene loads after `style/motion.js`, and call it right after `motion.speaker(null)`:
+
+```js
+motion.yours({ figure })
+```
+
+`figure` draws the one the film is about: a customer, the maker, or the thing itself with two eyes. It is the one who had the bad day: it looks up at the line, takes hold of its end and pulls. The middle between its eyes is at 0, 0, the top of its head at -112, its soles at 270, its body 95 to each side. Draw it in plain colours in full light, round and simple, with dark outlines of one width: `motion.js` puts it in its place at its size and lays the light of the place on it, so draw no shadow and no light yourself. Draw all of it: head, body, two arms with hands, legs. `pose` is the name the Scene gives for each moment: keep the names and times of the examples, and give each at least another arm, mouth and brow. In `pull` one arm is up and its fist is at 95, -50, where the line ends; in `knocked-back` it leans back with both arms out. The hair, skin, clothes and colours are the same in every Scene.
+
+Without a voice there is no caption: leave `SAY` and its Part out, and let the large words tell it.
 
 ## The place
 

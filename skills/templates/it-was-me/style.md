@@ -4,6 +4,8 @@ Someone sits behind a laptop at night, both paws on its mouth. One line stands a
 
 Write the story in one sentence before any code: who watches, what they made, what the film is about, and what the last shot of the film says about the one who watches. If the film is not worth watching without the laptop, start there.
 
+**Only a few words from the user.** The film is then about the thing they make or sell: it was there, it is gone, who was it? The one who watches made it, or could not wait for it. That works for bread, plants, a seat in the front row or the last ticket. The first line stays in the shape `I made a ...`, up to 0.94 `S` wide, and the last one answers it.
+
 Sizes are parts of the picture's short side `S` or height `H`; in the film, a cookie is 1 from middle to edge. Times are seconds.
 
 ## Colours
@@ -64,7 +66,21 @@ Night Serif (Young Serif), one weight.
 
 `motion.js` holds it all: `FILM` is the shader that paints the film (`cookie`, `crumbs`, `ghost`, `thief`), `film(f)` says where its lens is at second `f`, `room` builds the laptop, `watcher` the first shot. The two lines and the words on the floor are Parts in the examples. For your own film, change `film` and the shapes, or draw a video of yours on the screen instead: `develop` only has to leave a texture. It paints with WebGL 2.
 
-The one who watches is Wispy of BrewedOps, drawn by `wispy.js`; its art is not under the MIT License of the rest, and the shape `ghost` in the film is Wispy too. Keep both for films about Wispy, and put your own actor in for any other.
+The one who watches is Wispy of BrewedOps, drawn by `wispy.js`; its art is not under the MIT License of the rest, and the shape `ghost` in the film is Wispy too. Keep both for films about Wispy. Every other film brings its own: write one script, `mine.js` beside the Scenes, that every Scene loads after `style/motion.js`, and call it right after `motion.page()`:
+
+```js
+motion.yours({ actor, paw: '#f0bf98', reel, treat, crumbs: ['#5a3a1a', '#e0b070'], sticker })
+```
+
+- `actor(g, { pose, since, look, blink, eyes })`: the one who watches, in a box 200 wide and 186 high: its soles in the middle of the lower edge (100, 186), its body from 38 to 162, its eyes at 70, 64 and 130, 64, each 21 wide and 29 high. When `eyes` is false leave them out: the film paints them there, large and black, with the laptop in them. Leave the arms out too, the film puts two hands on its mouth, in the colour `paw`. Dark outlines, one width.
+- `reel(g, f, wide)`: the film on the laptop at its second `f`. The middle is at 0, 0, it is 1000 high and `wide` wide (562 when it fills the picture, up to 1600 on the screen): paint the whole ground, and keep what matters within 270 to each side. It has the four shots of the example, and goes black by itself between them:
+  1. 0 to 5.4: the thing, alone on a table at night, large, lit from one side. From 2.4 on a shadow with two raised hands comes over it.
+  2. 5.4 to 9.6: the crime from near and in slow motion. It breaks, tears or is lifted, and pieces fly. Something moves all the time, slower and slower.
+  3. 9.6 to 14: a torch in the dark goes along a trail, and reads three short words on the floor, one after the other. The words of the Part `floor` belong to the cookie film: with a `reel` leave that Part out and draw the words here.
+  4. 14 to 16: the light goes up, and there sits the one who watches, with the thing. Call `actor` for it, so it is the same one. It chews, its eyes open, and then nothing moves.
+- `treat(g, bitten)`: what is left of the thing, in its hand, its middle at 0, 0, 54 wide. `crumbs`: the dark and the light colour of what it left behind, on the keys and on its face; `null` when there would be none. `sticker(g)`: the thing as a sign on the lid, its middle at 0, 0, 236 wide.
+
+Give the reel depth, as it stands beside a room with a real lens: a gradient of light on every ground, a shadow under every thing, two or three tones to a shape, dust in the light, dark corners. Flat shapes on one colour look like another film.
 
 ## The examples
 
