@@ -109,6 +109,7 @@ try {
   })
   await page.reload()
   await page.setViewportSize({ width: W, height: H })
+  await page.locator("#new [data-way='scratch']").click({ timeout: 30_000 }) // past the first screen of a new Project
   await page.locator('#pick-blank').click({ timeout: 30_000 }) // past the style screen
   await page.locator('.set-up').waitFor({ timeout: 30_000 })
   await flash(page, 'sync')

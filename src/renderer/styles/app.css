@@ -29,6 +29,7 @@
 @import '../zone/zone.css';
 @import '../replay/replay.css';
 @import '../connect/connect.css';
+@import '../new-project/new-project.css';
 
 /* [hidden] wins over every display rule, ID rules too (#95). Layered !important beats unlayered !important, and a
    transition still runs over it, so a fade-out with display allow-discrete keeps fading. */
@@ -172,6 +173,7 @@ iframe.export { position: fixed; top: 0; left: 0; border: 0; visibility: hidden;
 #project { margin-left: 6px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text); font: 600 13px/var(--lead-label) var(--sans); }
 #project span { font: 500 11px/var(--lead-label) var(--mono); letter-spacing: var(--track-mono); color: var(--dim); }
 .error .primary { justify-self: center; margin-top: 8px; }
+.error .primary.other { margin-top: 0; background: none; box-shadow: inset 0 0 0 1px var(--frame); color: var(--text); }
 
 .primary {
   align-self: center;
@@ -377,6 +379,9 @@ main .stage:not(:has(> iframe)) { width: 100%; height: 100%; aspect-ratio: auto;
 .set-up h2 { margin: 0; font: 24px/var(--lead-display) var(--display); letter-spacing: var(--track-display); color: var(--text); }
 .set-up h2 b { color: var(--accent); font-weight: inherit; }
 .set-up p { margin: 0 auto; max-width: 46ch; }
+.set-up .chosen { color: var(--text); }
+.set-up .chosen button { margin-left: 6px; padding: 4px 0; border: 0; background: none; color: var(--accent); font: inherit; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.set-up .chosen button:focus-visible { outline: 1.5px solid var(--accent); outline-offset: 2px; }
 /* The text and Connect under it stand together in the middle of the Stage. */
 #view:has(.set-up) #stage-well { flex: none; grid-template: none; margin-top: auto; }
 #view:has(.set-up):has(#connect-bar[hidden]) #stage-well { margin-bottom: auto; } /* connected: the text alone */

@@ -5,6 +5,7 @@ import { HANDSHAKE } from './status'
 
 const NEXT = {
   'set-up': 'Ask me the format (9:16, 16:9, 1:1), for 9:16 where I will post it (TikTok, Instagram Reels, Facebook Reels, YouTube Shorts, one or several), and 30 or 60 fps, then ask what the video is about and build the Scenes.',
+  started: 'project.json has the size I picked, where I will post it when I said so, and no Scenes yet: keep my choices. Ask me 30 or 60 fps and what the video is about, then build the Scenes and list them in it.',
   ready: 'project.json is set. Ask me what to work on in the video.',
   error: 'project.json has an error, shown in KapeCut. Fix it first, then ask me what to work on in the video.',
 }

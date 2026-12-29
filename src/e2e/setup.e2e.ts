@@ -24,6 +24,14 @@ const cleanUp = (root: string) => {
   }
 }
 
+/** A home whose KapeCut skill was edited: Setup opens to say so. */
+const oldSkill = (root: string) => {
+  const home = join(root, 'home')
+  cpSync(SKILL, join(home, '.claude', 'skills', 'kapecut'), { recursive: true })
+  writeFileSync(join(home, '.claude', 'skills', 'kapecut', 'SKILL.md'), 'my own edit')
+  return { USERPROFILE: home, HOME: home }
+}
+
 test('with ffmpeg and every Agent off PATH the Setup window blocks Open folder; Re-check after a fix lets the user in', async () => {
   test.skip(ffmpegAppended, FFMPEG_APPENDED)
   const root = mkdtempSync(join(tmpdir(), 'kapecut-e2e-'))
@@ -39,7 +47,7 @@ test('with ffmpeg and every Agent off PATH the Setup window blocks Open folder; 
       await expect(setup.locator('li[data-check="ffmpeg"]')).toHaveClass(/\bno\b/)
       await expect(setup.locator('li[data-check="ffmpeg"] code')).toBeVisible()
       const agent = setup.locator('li[data-check="agent"]')
-      await expect(agent).toHaveClass(/\bno\b/)
+      await expect(agent).toHaveClass(/\bopt\b/) // KapeCut connects one later (#113)
       await expect(agent.locator('b')).toHaveText('Claude Code') // the suggested install, the others named
       await expect(agent.locator('p')).toHaveText(/^No Agent on PATH\. Also works: Codex, OpenCode/)
       await expect(agent.locator('code')).toBeVisible()
@@ -116,11 +124,11 @@ test('with an Agent found and ffmpeg missing, Copy Prompt copies the ffmpeg comm
 })
 
 test("Run on a missing row opens a terminal running that row's command (spawn stubbed: nothing installs)", async () => {
-  // Off Windows main appends the install dirs to PATH: an Agent there leaves no missing Agent row to Run.
+  // Off Windows main appends the install dirs to PATH: an Agent there leaves no missing Agent row to Run. An outdated skill keeps the window up.
   test.skip(process.platform !== 'win32' && !!findAgent({ PATH: withInstallDirs('', homedir()) }), 'main finds an Agent in an install dir it appends to PATH')
   const root = mkdtempSync(join(tmpdir(), 'kapecut-e2e-'))
   try {
-    const { app, page } = await launch({ userData: join(root, 'user'), env: { [PATH_KEY]: '' }, waitForExport: false })
+    const { app, page } = await launch({ userData: join(root, 'user'), env: { ...oldSkill(root), [PATH_KEY]: '' }, waitForExport: false })
     try {
       // Main's spawn records instead of running, and SystemRoot points nowhere: a real spawn would find no PowerShell.
       const nowhere = join(root, 'no-windows')
@@ -242,6 +250,31 @@ test('only a non-Claude Agent on PATH and no skill: Setup passes', async () => {
   }
 })
 
+test('with no Agent at all Setup passes, and a new Project can be made', async () => {
+  test.skip(process.platform === 'linux', 'Linux finds Chrome or Edge on PATH, which this test cuts down')
+  test.skip(process.platform !== 'win32' && !!findAgent({ PATH: withInstallDirs('', homedir()) }), 'main finds an Agent in an install dir it appends to PATH')
+  const root = mkdtempSync(join(tmpdir(), 'kapecut-e2e-'))
+  try {
+    const bin = join(root, 'bin')
+    mkdirSync(bin)
+    for (const tool of ['ffmpeg', 'ffprobe'].map((t) => findOnPath(t))) {
+      if (!tool) throw new Error('ffmpeg and ffprobe must be on PATH for this test')
+      copyFileSync(realpathSync(tool), join(bin, basename(tool)))
+    }
+    const { app, page } = await launch({ userData: join(root, 'user'), env: { [PATH_KEY]: bin }, waitForExport: false })
+    try {
+      await app.evaluate(({ app }, dir) => app.setPath('videos', dir), root)
+      await page.getByRole('button', { name: 'New project' }).click({ timeout: 15_000 })
+      await expect(page.getByRole('heading', { name: 'Where will you post it?' })).toBeVisible({ timeout: 15_000 })
+      await expect(page.locator('#setup')).toBeHidden()
+    } finally {
+      await app.close().catch(() => {})
+    }
+  } finally {
+    cleanUp(root)
+  }
+})
+
 test('an outdated skill never blocks: Setup says so once, with Update skill, and Re-check goes on', async () => {
   const root = mkdtempSync(join(tmpdir(), 'kapecut-e2e-'))
   try {
@@ -289,8 +322,7 @@ test('every check passing shows no Setup window', async () => {
 test('a long status line wraps beside the buttons, never into them: Copy Prompt and Re-check stay one line', async () => {
   const root = mkdtempSync(join(tmpdir(), 'kapecut-e2e-'))
   try {
-    // No Agent anywhere main looks (the launch's temp home has none): the Setup window stays.
-    const { page, app } = await launch({ userData: join(root, 'user'), env: { [PATH_KEY]: '' }, waitForExport: false })
+    const { page, app } = await launch({ userData: join(root, 'user'), env: oldSkill(root), waitForExport: false }) // the Setup window stays
     try {
       const setup = page.getByRole('dialog', { name: /KapeCut needs/ })
       await expect(setup).toBeVisible()

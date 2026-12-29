@@ -3,11 +3,14 @@ import type { Size } from '../viewer/project'
 import * as zones from '../../../skills/kapecut/safe-zones.mjs'
 
 // The safe zones (ADR 0012): what each app a film is posted on covers with its own buttons and captions.
-export type PlatformId = 'tiktok' | 'instagram-reels' | 'facebook-reels' | 'youtube-shorts'
+export type PlatformId = 'tiktok' | 'instagram-reels' | 'facebook-reels' | 'youtube-shorts' | 'youtube'
 export type Box = { x: number; y: number; w: number; h: number }
 
 /** secondHand: its numbers were not read on the platform's own page yet. */
 export const PLATFORMS: readonly { id: PlatformId; name: string; source: string; date: string; secondHand?: true }[] = zones.PLATFORMS
+/** The apps for a wide film: no numbers, so no safe zone. */
+export const WIDE_PLATFORMS: readonly { id: PlatformId; name: string }[] = zones.WIDE_PLATFORMS
+export const nameOf = (id: PlatformId) => [...PLATFORMS, ...WIDE_PLATFORMS].find((p) => p.id === id)!.name
 /** Whether a film is 9:16, the only shape with a safe zone. */
 export const isNineSixteen: (size: Size) => boolean = zones.isNineSixteen
 /** project.json's `platforms`, each once. Throws a message fit to show the user. */

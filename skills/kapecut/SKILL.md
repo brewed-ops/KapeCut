@@ -21,13 +21,13 @@ Do this first, before any job here or in fix-notes.md, when the user's prompt na
 
 While you work, say what you did in the [activity log](#activity-log): the user watches it happen in KapeCut.
 
-Then, with no `project.json` in the folder, go on with the steps below, or with [Style from a reference](#style-from-a-reference) when the user asks for that. With one, the video exists: ask the user what to change, follow fix-notes.md for Notes and [Add Parts to an older Project](#add-parts-to-an-older-project) when asked for Parts, [Make an older film editable](#make-an-older-film-editable) when asked for Parts the user can edit, [Restyle a film](#restyle-a-film) when asked to redraw it in its new Style, [Style from a reference](#style-from-a-reference) when asked for one, and for anything else edit the Scenes and `project.json` as the steps below describe, ending with the still check (step 6) and the final check (step 7).
+Then, with no `project.json` in the folder, or one whose `scenes` is empty (the user picked the size and where to post in KapeCut, and nothing is built yet), go on with the steps below, or with [Style from a reference](#style-from-a-reference) when the user asks for that. With Scenes in it, the video exists: ask the user what to change, follow fix-notes.md for Notes and [Add Parts to an older Project](#add-parts-to-an-older-project) when asked for Parts, [Make an older film editable](#make-an-older-film-editable) when asked for Parts the user can edit, [Restyle a film](#restyle-a-film) when asked to redraw it in its new Style, [Style from a reference](#style-from-a-reference) when asked for one, and for anything else edit the Scenes and `project.json` as the steps below describe, ending with the still check (step 6) and the final check (step 7).
 
 ## Steps
 
-1. **Format.** Ask the user, before writing any file, unless the brief already says it:
+1. **Format.** Ask the user, before writing any file, unless the brief or `project.json` already says it. A `size` and `platforms` in `project.json` are the user's own choice: keep them. Its `fps` is only KapeCut's start value, so still ask for that.
    - the format: 9:16, 16:9 or 1:1;
-   - for 9:16 only, where it will be posted: TikTok, Instagram Reels, Facebook Reels, YouTube Shorts, one or several, or none of them. Write the answer as `platforms` in `project.json` and keep text, logos and faces inside its [safe zone](#safe-zone);
+   - for 9:16 only, where it will be posted: TikTok, Instagram Reels, Facebook Reels, YouTube Shorts, one or several, or none of them (`youtube` is for wide films and has no safe zone). Write the answer as `platforms` in `project.json` and keep text, logos and faces inside its [safe zone](#safe-zone);
    - 30 or 60 fps.
 
    Done when you have a format, where it will be posted for 9:16, and the fps.
@@ -42,7 +42,7 @@ Then, with no `project.json` in the folder, go on with the steps below, or with 
 
 3. **Scene plan.** Split the video into Scenes, each with a length in seconds and one line of what happens. Most Scenes run 2 to 6 seconds. Sum the lengths to the duration the brief asks for. Done when the list covers the whole brief, in order.
 
-4. **project.json.** Write it in the Project folder (shape below).
+4. **project.json.** Write it in the Project folder (shape below), or fill in the `scenes` of the one that is there.
 
 5. **Scenes.** For each Scene in the plan, copy `starter-2d.html` from this skill's folder (with a Style, its closest example instead, see [Style](#style)) to the Project folder under the Scene's file name (`scene-1.html`, `scene-2.html`, ...), set the canvas `width` and `height` to the Design size, set `window.TOTAL` to its length, and replace its list of Parts and its drawing with what the plan says happens (see [Parts](#parts)). Copy `kc-parts.js` from this skill's folder there too, once. Keep the starter's `?t=` and `?scale=` handling. After each Scene you save, add its lines to the [activity log](#activity-log). Done when every Scene in `project.json` exists as a file.
 
@@ -67,7 +67,7 @@ Then, with no `project.json` in the folder, go on with the steps below, or with 
 - `fps`: 30 or 60, the user's answer from step 1.
 - `scenes`: at least one file name, in play order. An entry may also be an object that says which part of the Scene plays, see [Strips](#strips). Paths stay inside the Project folder, forward slashes only (`scenes/intro.html` is fine, `../x.html` is refused).
 - `name`: optional, shown in KapeCut's title bar and used as the export file name.
-- `platforms`: where it will be posted, from step 1: any of `tiktok`, `instagram-reels`, `facebook-reels`, `youtube-shorts`; `[]` when the user wants none. The user can change it in KapeCut, so read it again before you edit Scenes. When it is missing from a 9:16 Project, ask.
+- `platforms`: where it will be posted, from step 1: any of `tiktok`, `instagram-reels`, `facebook-reels`, `youtube-shorts`, and `youtube` for a wide film; `[]` when the user wants none. The user can change it in KapeCut, so read it again before you edit Scenes. When it is missing from a 9:16 Project, ask.
 - `audio`: optional, a list of Audio files the user supplied, `[{ "file": "music.mp3", "start": 0, "volume": 0.8 }]`. `file` follows the same path rule as `scenes`; `start` is seconds of Project time (0 or more); `volume` is 0 to 1 and defaults to 1. Each gets a lane on KapeCut's Timeline, plays with the Scenes and is mixed into the Export's one AAC track at its start and volume (cut where the video ends). An entry may also play a piece of the file, fade, have volume points, be muted or be locked, see [Sounds](#sounds). A listed file that is missing stops the Export, so list only files that are in the folder.
 - `markers`: optional, moments the user marked on KapeCut's Timeline, `[{ "id": "m1", "time": 4.5, "name": "the drop" }]`. `time` is seconds of Project time (0 or more), counted from the start of the first Scene, so a marker does not move with a Scene by itself; `name` may be missing. They are for you and the user to talk about a moment ("start the headline at the drop"): work out which Scene plays there and the Scene time in it. They are never drawn and never exported. They are the user's: keep the list as it is, `id` included, unless the user asks you to add, name, move or remove one. One you add needs no `id`.
 - `soundFollows`: optional, the user's switch "Sound follows" in KapeCut. `true`: when they trim, add or remove a Scene, KapeCut moves the sounds and markers after it along, except locked sounds. It changes nothing by itself, so your own edits move no sound. Keep it as it is.

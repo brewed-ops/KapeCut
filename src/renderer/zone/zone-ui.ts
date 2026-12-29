@@ -3,7 +3,7 @@ import { menusChanged, provide } from '../menus/commands'
 import { inTurn } from '../menus/turn'
 import type { FilmPart } from '../viewer/parts'
 import type { Size } from '../viewer/project'
-import { covered, freeArea, freeOutline, isNineSixteen, PLATFORMS, type PlatformId } from './zone'
+import { covered, freeArea, freeOutline, isNineSixteen, nameOf, PLATFORMS, readPlatforms, type PlatformId } from './zone'
 
 const SVG = 'http://www.w3.org/2000/svg'
 
@@ -34,7 +34,7 @@ export function wireZone(o: { size: Size; platforms(): readonly PlatformId[]; pi
     inTurn(() => {
       const ids = o.platforms()
       open = true // a new pick is meant to be seen
-      o.pick(PLATFORMS.map((p) => p.id).filter((p) => ids.includes(p) !== (p === id)))
+      o.pick(ids.includes(id) ? ids.filter((p) => p !== id) : readPlatforms([...ids, id])) // a wide one that is there stays
       draw() // also when it was refused: the ticks go back to what is so
     })
   const tick = (text: string, change: () => void) => {
@@ -100,16 +100,17 @@ export function wireZone(o: { size: Size; platforms(): readonly PlatformId[]; pi
     }
   }
 
+  const some = () => fits && PLATFORMS.some((p) => o.platforms().includes(p.id)) // one with numbers for this shape
   const draw = () => {
     const ids = o.platforms()
-    const any = fits && ids.length > 0
-    const names = PLATFORMS.filter((p) => ids.includes(p.id)).map((p) => p.name)
+    const any = some()
+    const names = ids.map(nameOf)
     layer.hidden = !any || !open
     const outline = any ? `M${freeOutline(ids, o.size).join('L')}Z` : ''
     shade.setAttribute('d', outline && `M0 0H${w}V${h}H0Z${outline}`) // the whole picture less the free area (evenodd)
     edge.setAttribute('d', outline)
-    now.textContent = !any ? 'Post to' : names.length > 1 ? `${names.length} apps` : names[0]
-    button.setAttribute('aria-label', `Where it will be posted${any ? `: ${names.join(', ')}` : ''}`)
+    now.textContent = !names.length ? 'Post to' : names.length > 1 ? `${names.length} apps` : names[0]
+    button.setAttribute('aria-label', `Where it will be posted${names.length ? `: ${names.join(', ')}` : ''}`)
     button.classList.toggle('on', !layer.hidden)
     for (const t of ticks) t.box.checked = ids.includes(t.id)
     showing.box.checked = any && open
@@ -118,7 +119,6 @@ export function wireZone(o: { size: Size; platforms(): readonly PlatformId[]; pi
     menusChanged()
   }
   ;(button as HTMLButtonElement).disabled = false
-  const some = () => fits && o.platforms().length > 0
   provide({
     'post-to': { run: (id) => toggle(id as PlatformId), items: () => (fits ? PLATFORMS.map((p) => ({ arg: p.id, label: p.name, checked: o.platforms().includes(p.id) })) : []) },
     'safe-zone': { run: flip, enabled: some, checked: () => some() && open, refused: show }, // the picker says why there is none

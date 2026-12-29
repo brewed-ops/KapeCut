@@ -3,7 +3,7 @@ import type { crew } from '../renderer/crew/crew-ui'
 import { CURSORS, type CursorId } from '../renderer/crew/motion'
 import { boxOf } from './box'
 import { launch } from './launch'
-import { item, open, pick } from './menu'
+import { fromScratch, item, open, pick } from './menu'
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -131,6 +131,7 @@ test('the Style copied in from the wall is no save of the Agent: the log in the 
   const dir = mkdtempSync(join(tmpdir(), 'kapecut-live-'))
   const { app, page } = await launch({ project: dir, waitForExport: false })
   try {
+    await fromScratch(page)
     await page.getByRole('button', { name: 'Use this style' }).click({ timeout: 15_000 })
     await expect(page.locator('.set-up')).toContainText('Style:')
     await page.waitForTimeout(1500) // its events are in by now

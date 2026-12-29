@@ -1,4 +1,4 @@
-import { parseProject, projectUrl, type Audio, type Project, type SceneEntry, type Size } from './viewer/project'
+import { NO_SCENES, parseProject, parseStart, projectUrl, type Audio, type Project, type SceneEntry, type Size, type Start } from './viewer/project'
 import { filmBeats, type Beat } from './viewer/events'
 import { filmParts, fullColour, partsOn, type FilmPart, type Part } from './viewer/parts'
 import { createEdits, editKey, merge, valuesAt, type EditChanges, type Edits, type SceneEdits } from './viewer/edits'
@@ -44,6 +44,8 @@ import { wireSaveTemplate } from './style/save-template'
 import { wireTemplatesTab } from './style/templates-tab'
 import { wireReference } from './style/reference-ui'
 import { wireTabs } from './panels/tabs'
+import { asChoice, saysOf, shapeOf } from './new-project/choice'
+import { wireNewProject } from './new-project/new-project-ui'
 import { wireNow } from './now/now-ui'
 import { goesPast } from './stage/spill'
 import { wireStageEdit } from './stage/stage-edit'
@@ -110,8 +112,8 @@ const PROJECT_TMP = /^(project|edits)\.json\..*\.tmp$/ // temp files of a write 
 const reopenOn = (file: string) => file === 'project.json' && (location.reload(), true)
 
 /**
- * The open Project, null when none is open, or SET_UP when its folder has no project.json yet. Throws a message naming
- * what is wrong with project.json.
+ * The open Project, null when none is open, SET_UP when its folder has no project.json yet, or `begun` when that has no
+ * Scenes yet (#113). Throws a message naming what is wrong with project.json.
  */
 async function readProject(current: string | null) {
   if (!current) return null
@@ -125,8 +127,16 @@ async function readProject(current: string | null) {
   } catch (e) {
     throw new Error(`project.json is not valid JSON (${errorText(e)})`)
   }
+  const begun = parseStart(json)
+  if (begun) return { begun }
   const project = parseProject(json)
   return { ...project, name: project.name ?? folderName(current) }
+}
+
+/** The film's shape picks the window (panels/panels.css). */
+function setShape({ w, h }: Size) {
+  $('main').style.setProperty('--film', String(w / h)) // also the shape of a Scene's small picture
+  $('main').classList.toggle('tall', h > w)
 }
 
 function showName(name: string, detail = '') {
@@ -495,8 +505,7 @@ async function openProject(dir: string, opened: Project & { name: string }, path
   const listed = listResolutions(project) // a new Design size or fps reloads the page, so once per open
   for (const id of ['clock', 'transport']) $(id).hidden = false
   $('tl-title').hidden = true // the time takes its place
-  $('main').style.setProperty('--film', String(project.size.w / project.size.h)) // the shape of a Scene's small picture
-  $('main').classList.toggle('tall', project.size.h > project.size.w) // the film's size picks the window (panels/panels.css)
+  setShape(project.size)
   $('spec').textContent = `${project.size.w} x ${project.size.h}, ${project.fps} fps`
   const code = wireCode(projectUrl)
   live.follow({
@@ -898,6 +907,7 @@ async function openProject(dir: string, opened: Project & { name: string }, path
         const [writing, made] = [writes, edits]
         const next = (await readProject(dir))!
         if (next === SET_UP) throw new Error(`No project.json in ${folderName(dir)}`) // deleted: the last good Project keeps playing
+        if ('begun' in next) throw new Error(NO_SCENES)
         // shortcut: a new Design size or fps reopens the page; rebuild in place if that turns out common.
         if (next.size.w !== project.size.w || next.size.h !== project.size.h || next.fps !== project.fps) return keepTime(dir, tr.time), location.reload()
         const busy = writing || writes || made !== edits
@@ -1319,10 +1329,10 @@ function wireTransport(fps: number, render: (t: number) => unknown, audio: Retur
 }
 
 
-// Set-up state (GLOSSARY): the folder has no project.json yet. The Library works; Scenes, Timeline, Export, Note and Pencil wait
-// for Claude to write it.
-function showSetUp(dir: string) {
-  showName(folderName(dir), ' · set up')
+// Set-up state (GLOSSARY): the film has no Scenes yet. The Library works; Scenes, Timeline, Export, Note and Pencil wait
+// for the Agent. begun: what the user was asked first; without it the first screen of a new Project comes up.
+function showSetUp(dir: string, begun?: Start) {
+  showName(begun?.name ?? folderName(dir), ' · set up')
   stage.insertAdjacentHTML(
     'beforeend',
     '<div class="set-up"><h2>Drop your files in.<br><b>Your Agent builds the rest.</b></h2><p>Put pictures, PDFs and audio in the folder. Then click &ldquo;Connect your agent&rdquo; and paste the prompt into your Agent.</p></div>',
@@ -1333,7 +1343,8 @@ function showSetUp(dir: string) {
   $('files-empty').textContent = 'Empty folder. Copy pictures, PDFs, audio or fonts into it (or drop them on this window). They show here as they land.'
   const files = wireFiles({ dir, scenes: () => [], audio: () => [], place: () => files.say($('tl-waiting').textContent ?? '') })
   kapecut.onFileSaved((file) => reopenOn(file) || PROJECT_TMP.test(file) || void files.refresh(file))
-  // The style screen comes first, unless the Project has its Style; what it picks shows under the Stage's text.
+  const chosen = stage.querySelector('.set-up')!.appendChild(Object.assign(document.createElement('p'), { className: 'chosen', hidden: true }))
+  // The style screen comes next, unless the Project has its Style; what it picks shows under the Stage's text.
   const styleLine = stage.querySelector('.set-up')!.appendChild(Object.assign(document.createElement('p'), { className: 'eyebrow', hidden: true }))
   const styled = (style: Style | null) => {
     styleLine.hidden = !style
@@ -1341,9 +1352,29 @@ function showSetUp(dir: string) {
     void files.refresh()
   }
   const templates = wireTemplatesTab({ scenes: () => [], copyPrompt: () => {}, changed: styled })
-  newFromTemplate = wireStyleScreen((style) => (styled(style), void templates.refresh()))
+  const wall = wireStyleScreen((style) => (styled(style), void templates.refresh()))
+  const showChosen = (start: Start) => {
+    projectState = 'started'
+    setShape(start.size)
+    const change = Object.assign(document.createElement('button'), { textContent: 'Change' })
+    change.setAttribute('aria-label', 'Change where you post it and the size')
+    change.addEventListener('click', () => asks.open(asChoice(start)))
+    chosen.replaceChildren(saysOf(asChoice(start)), change)
+    chosen.hidden = false
+  }
+  const asks = wireNewProject(async ({ platforms, shape }, way) => {
+    showChosen({ size: shapeOf(shape).size, platforms: [...platforms] })
+    if (way === 'agent') return $('connect').focus()
+    await wall.begin()
+    if (way === 'follow') $('pick-own').querySelector('button')?.click() // the reference, until following has its own screen (#115)
+  })
+  newFromTemplate = () => (asks.showing() ? asks.start('scratch') : wall.open())
+  if (begun) showChosen(begun), void wall.begin()
+  // A folder with a Style was begun in an older KapeCut: it goes on where it was.
+  else void kapecut.templates.style().catch(() => null).then((style) => (style ? wall.begin() : asks.open()))
   // A project.json written while the page read the folder sent its event before anyone listened: look once more.
-  void fetch('/project/project.json', { method: 'HEAD', cache: 'no-store' }).then((r) => r.status !== 404 && location.reload())
+  const before = JSON.stringify(begun)
+  void readProject(dir).then((now) => now === SET_UP || !now || (before && 'begun' in now && JSON.stringify(now.begun) === before) || location.reload(), () => location.reload())
 }
 
 // Switching Projects reloads the page from main, so every open starts from a clean page.
@@ -1353,6 +1384,7 @@ async function switchProject(open: () => Promise<string | undefined>) {
   if (problem) exportStatus.textContent = problem
 }
 const chooseProject = () => switchProject(kapecut.project.choose)
+const newProject = () => switchProject(kapecut.project.create)
 // A video starts from a Template in a folder without Scenes: the open one, or one asked for, which then shows the wall by
 // itself. showSetUp puts the wall here.
 let newFromTemplate: () => unknown = chooseProject
@@ -1411,6 +1443,7 @@ const ready = wireSetup().then(() => {
   const enabled = () => !exporting && !exportQueued
   const items = () => (recentNow ?? []).map((dir) => ({ arg: dir, label: folderName(dir) }))
   provide({
+    'new-project': { run: newProject, enabled, refused: newProject },
     'new-from-template': { run: () => newFromTemplate(), enabled },
     'open-folder': { run: chooseProject, enabled, refused: chooseProject }, // switchProject says why not
     recent: { run: (dir) => switchProject(() => kapecut.project.openRecent(dir!)), enabled, items },
@@ -1438,7 +1471,7 @@ state
     const live = wireLive(opened, !(await settingsNow.catch(() => null))?.cursorsOff)
     if (current) {
       void wireAgentStatus(opened) // shows Connect once it knows which face it has
-      projectState = project === SET_UP ? 'set-up' : project ? 'ready' : 'error'
+      projectState = project === SET_UP ? 'set-up' : !project ? 'error' : 'begun' in project ? 'started' : 'ready'
       // The Style is read at the click: the user or the Agent may have changed its folder. Unreadable, the rest still copies.
       const connect = async () => copyPrompt(connectPrompt({ project: current, session, skill, state: projectState, style: await kapecut.templates.style().catch(() => null) }))
       $('connect').addEventListener('click', connect)
@@ -1447,13 +1480,16 @@ state
     if (project) $('main').classList.add('open') // the panels around the Stage
     if (current && project) wireReference(async ({ kind }) => copyPrompt(referencePrompt({ project: current, session, skill, kind, style: await kapecut.templates.style().catch(() => null) })))
     if (project === SET_UP) return showSetUp(current!)
+    if (project && 'begun' in project) return showSetUp(current!, project.begun)
     if (project) return openProject(current!, project, { session, skill }, live).catch((e) => showError(errorText(e), 'Project error'))
     if (project === null) {
-      showError('Open a Project folder, or drop one on the window.', 'No Project')
-      const open = Object.assign(document.createElement('button'), { className: 'primary', innerHTML: icon('folder-open') + 'Open folder' })
+      showError('Start a new video. Open a Project folder, or drop one on the window, to go on with one you have.', 'No Project')
+      const fresh = Object.assign(document.createElement('button'), { className: 'primary', innerHTML: icon('add') + 'New project' })
+      fresh.addEventListener('click', newProject)
+      const open = Object.assign(document.createElement('button'), { className: 'primary other', innerHTML: icon('folder-open') + 'Open folder' })
       open.addEventListener('click', chooseProject)
       const warning = Object.assign(document.createElement('p'), { className: 'model-warning', textContent: $('connect-warning').textContent }) // its one copy, in index.html
-      stage.querySelector('.error')!.append(open, warning)
+      stage.querySelector('.error')!.append(fresh, open, warning)
     }
   })
   .catch((e) => showError(errorText(e), 'Project error'))

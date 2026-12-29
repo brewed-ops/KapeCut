@@ -23,6 +23,8 @@
   --zone-shade: rgb(8 7 6 / 0.55);
   --zone-edge: rgb(246 242 234 / 0.8);
   --zone-ring: rgb(8 7 6 / 0.85);
+  /* The little film on the first screen of a new Project (#113): a film's own colours, the same in every theme */
+  --film-red: #6b2f1f; --film-cream: #f3e3c8; --film-gold: #e0b04a; --film-green: #27443c; --film-ink: #12100e;
   --stage-handle: #f6f2ea; /* a picked Part's corners (#103): over the film too, so the same in every theme */
   /* A Replay build's empty Stage and its key (#78): over the film too, so the same in every theme */
   --replay-stage: #050403; --replay-text: #f6f2ea; --replay-dim: #cfc6b6; --keycap: #d8cfbf; --keycap-edge: #8f8674;
