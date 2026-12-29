@@ -17,7 +17,6 @@ export const policy = (dev?: string) =>
     "object-src 'none'",
     "form-action 'self'",
     "base-uri 'self'",
-    "webrtc 'block'",
   ].join('; ')
 
 export function withPolicy(r: Response, dev?: string) {
