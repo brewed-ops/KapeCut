@@ -238,6 +238,18 @@ _Avoid_: style picker, theme switcher
 "Where will you post it?": the Platforms, the size and the way to start, in the editor's place, beside a small film in the picked shape. Shows in a folder with no project.json and no Style, and from **Change** in Set-up state. Following a video, starting from scratch or using your own agent writes the choice into project.json; a Project with Scenes never shows it.
 _Avoid_: wizard, onboarding, start screen
 
+**Brief**:
+What the user told a new Project before any Agent came: how they start, notes for the AI, captions or not, and the **Video to follow**. Kept in `.kapecut/brief.json`, which KapeCut writes and the Agent reads (ADR 0018).
+_Avoid_: settings, prompt; its notes are not **Notes**, which are pinned on Frames
+
+**Video to follow**:
+A video whose timing, look and motion the film takes, copied to a hidden folder of the Project and never part of the film. At most one. In the interface it stands beside "Your footage", the user's own **Clips**.
+_Avoid_: reference (that is stills for a **Style**), inspiration, source
+
+**Follow screen**:
+"Drop in two videos.": the second screen of a new Project, after "Follow a video": a box for the Video to follow, one for the Clips, and the notes. All of it is kept as it is filled in; the Project opens there until the user goes on.
+_Avoid_: wizard, import dialog
+
 **Style screen**:
 "Pick how it moves": the wall of Templates in the editor's place, where the picked one and the one under the pointer play. Shows after "From scratch" on the New Project screen, and from File > New from template.
 _Avoid_: gallery, store, template picker

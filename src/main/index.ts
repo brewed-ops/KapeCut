@@ -17,11 +17,13 @@ import { ownNotesWrite, writeNoteImage, writeNotes } from './notes-files'
 import { ownCopy, ownLanded, ownTemp, ownWrite } from './owned-writes'
 import { copyIn, deleteScene, keepOutside, listFiles, lookOutside, lostEdits, moveScene, openUndoList, putBack, readDrop, saveEdit, saveHandEdit, takeStep, trashPage, undoNames } from './project-files'
 import { newFolder, startProject } from './new-project'
+import { changeBrief, readBrief, saved } from './brief'
 import { isVideo } from './footage'
 import { handleFootage } from './footage-ipc'
 import { ranged } from './ranged'
 import { handleReference } from './reference-ipc'
 import { takenSays } from '../renderer/footage/footage'
+import type { Brief } from '../renderer/new-project/brief'
 import { writeSession } from './session-file'
 import { handleTemplates, serveTemplates } from './template-bridge'
 import { handleUpdates } from './updates'
@@ -174,6 +176,12 @@ function handleProjectFiles() {
   handle('files:list', async () => listFiles(await dir()))
   handle('activity:read', (_e, from: unknown) => (projectDir ? readActivity(projectDir, from) : { lines: [], next: 0 }))
   handle('project:start', async (_e, choice: unknown) => startProject(await dir(), choice))
+  handle('brief:get', () => (projectDir ? readBrief(projectDir) : null))
+  // Only what the user tells: which video is followed and whether it was studied is main's to say.
+  handle('brief:set', async (_e, told: unknown) => {
+    const { way, notes, captions } = (told ?? {}) as Partial<Brief>
+    await changeBrief(await dir(), { ...(way !== undefined && { way }), ...(notes !== undefined && { notes }), ...(captions !== undefined && { captions }) })
+  })
   handle('project:edit', async (_e, edit: unknown) => {
     if (exporting() && (edit as { to?: { scenes?: unknown } } | null)?.to?.scenes) throw new Error('Change the Scenes once the Export is done')
     return saveEdit(await dir(), edit)
@@ -209,7 +217,7 @@ function handleProjectFiles() {
   })
 }
 
-let takeClips: ReturnType<typeof handleFootage>
+let clips: ReturnType<typeof handleFootage>
 /** Copies files into the open Project; says what was added and what was refused. */
 async function copyAll(all: string[], page: WebContents) {
   const dir = projectDir
@@ -222,10 +230,10 @@ async function copyAll(all: string[], page: WebContents) {
   const videos: string[] = []
   const paths: string[] = []
   for (const path of all) ((await isVideo(path)) && !realpathSync(path).startsWith(root) ? videos : paths).push(path)
-  const clips = videos.length ? await takeClips(page, videos).then(takenSays, (e: Error) => e.message) : ''
+  const said = videos.length ? await clips.take(page, videos).then(takenSays, (e: Error) => e.message) : ''
   for (const path of paths) await copyIn(dir, path).then(({ name, copied }) => (copied ? added : there).push(name), (e) => refused.push(e.message))
   return [
-    ...(clips ? [clips] : []),
+    ...(said ? [said] : []),
     ...(added.length ? [`Added ${added.join(', ')}`] : []),
     ...(there.length ? [`Already in the Project: ${there.join(', ')}`] : []),
     ...refused,
@@ -237,7 +245,7 @@ app.whenReady().then(() => {
   handleProjectFiles()
   handleTemplates(templates, () => projectDir)
   handleReference({ project: () => projectDir, known: [templates.shipped, templates.own], trash: (p) => shell.trashItem(p), busy: exporting })
-  takeClips = handleFootage({ project: () => projectDir, trash: (p) => shell.trashItem(p), busy: exporting })
+  clips = handleFootage({ project: () => projectDir, trash: (p) => shell.trashItem(p), busy: exporting })
   // Text only, size capped: the page copies the prompts it builds. Scenes cannot reach the bridge (ADR 0003).
   handle('clipboard:write', (_e, text: unknown) => {
     if (typeof text !== 'string' || text.length > MAX_CLIPBOARD) throw new Error('Nothing to copy, or too much')
@@ -447,12 +455,18 @@ app.whenReady().then(() => {
 })
 
 app.on('window-all-closed', () => app.quit())
+let kept = false
 // With KapeCut closed no Project is open: Claude finds no Session file and stops, instead of trusting the last one.
 app.on('will-quit', (e) => {
   // The Agent and all it started end first: they would go on writing with nobody watching. Then this runs again.
   if (agent?.busy() || connecting?.busy()) {
     e.preventDefault()
     return void Promise.all([agent?.stop(), connecting?.stop()]).finally(() => app.quit())
+  }
+  // The last words of the notes, and a clip on its way: stopped, and what it left half gone.
+  if (!kept) {
+    e.preventDefault()
+    return void Promise.race([Promise.all([saved(), clips?.ended()]), new Promise((r) => setTimeout(r, 3000))]).finally(() => ((kept = true), setTimeout(() => app.quit()))) // not at once: Electron passes over a quit asked for inside this one
   }
   try {
     rmSync(sessionFile(), { force: true })

@@ -70,6 +70,11 @@ The zone (#88) lies over a film of any colour, so `--zone-shade` and `--zone-edg
 veil and a dashed cream line. A Part that reaches under it has a solid accent frame between two dark lines
 (`--zone-ring`), so it shows on an amber film too; a Note's box is dashed.
 
+## A video in a box
+
+On the Follow screen (#115) a box becomes the video dropped in it. What stands on it, names, lengths and buttons, is cream on a dark foot (`--film-foot`) in
+every theme, as it lies over a film of any colour. An empty box is a dashed `--dim` line on `--panel`, amber while a file is held over it.
+
 ## Code
 
 The Code panel (#71) is coloured in quiet tones, never the Lane and Crew colours: plain text `--muted`, tags and keywords
