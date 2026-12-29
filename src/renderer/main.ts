@@ -858,11 +858,14 @@ async function openProject(dir: string, opened: Project & { name: string }, path
   // The Scene pages in the folder that no Strip shows. Every Scene has a renderAt (ADR 0001), a page without one is some other file.
   // The Style's own examples are not the film's. Each page is read once, and again when it was saved.
   const isScene = new Map<string, Promise<boolean>>()
-  const findSpare = async (listed: string[], changed?: string) => {
-    if (changed) isScene.delete(changed)
+  const findSpare = async (listed: string[]) => {
     const found = listed.filter((f) => /\.html?$/i.test(f) && !f.startsWith('style/') && !pages().includes(f))
-    const read = (f: string) => fetch(projectUrl(f), { cache: 'no-store' }).then(async (r) => r.ok && /\brenderAt\b/.test(await r.text()), () => false)
-    for (const f of found) if (!isScene.has(f)) isScene.set(f, read(f))
+    const read = (f: string) => {
+      const is: Promise<boolean> = fetch(projectUrl(f), { cache: 'no-store' }).then((r) => (r.ok ? r.text() : Promise.reject(new Error(r.statusText)))).then((page) => /\brenderAt\b/.test(page))
+        .catch(() => (isScene.get(f) === is && isScene.delete(f), false)) // not known: asked again next time
+      isScene.set(f, is)
+    }
+    for (const f of found) if (!isScene.has(f)) read(f)
     const are = await Promise.all(found.map((f) => isScene.get(f)!))
     return found.filter((f, i) => are[i] && !pages().includes(f))
   }
@@ -1064,6 +1067,7 @@ async function openProject(dir: string, opened: Project & { name: string }, path
     if (file === 'notes.json') return void notes.reload().then((done) => live.saved(file, done))
     if (/^notes(\.json\.|\/note-\d+\.png)/.test(file)) return // the Notes' pictures, and temp files of a notes.json write
     if (PROJECT_TMP.test(file)) return // the Agent's too: what it renames them to is what counts
+    isScene.delete(file) // here, as a newer save may overtake this refresh before it looks for Scenes
     void files.refresh(file) // a file added, changed or deleted
     // A deleted Scene's page leaving: its own project.json reload drops it, so reloading it now would flash its error.
     // An Export's MP4 (own too) still reloads, as a Scene may draw it.
