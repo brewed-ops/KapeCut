@@ -16,12 +16,12 @@ const lists = (film: Partial<Film>, s: Pick<Selection, 'strip' | 'sound'>): Part
 
 /**
  * An edit of a film whose sounds and markers first went along with `ripples`, the last in the film first, when they follow
- * the Scenes. What the edit itself puts in stays where it puts it.
+ * the Scenes; a locked sound stays (#100). What the edit itself puts in stays where it puts it.
  */
 export function edited(film: Film, ripples: Ripple[], edit: (film: Film) => Partial<Film>): Partial<Film> {
   if (!film.soundFollows) return edit(film)
   const go = (times: number[]) => ripples.filter((r) => r.by).reduce(followed, times)
-  const [starts, times] = [go(film.audio.map((a) => a.start)), go((film.markers ?? []).map((m) => m.time))]
+  const [starts, times] = [go(film.audio.map((a) => a.start)).map((t, i) => (film.audio[i].locked ? film.audio[i].start : t)), go((film.markers ?? []).map((m) => m.time))]
   const along = {
     ...(film.audio.some((a, i) => a.start !== starts[i]) && { audio: film.audio.map((a, i) => ({ ...a, start: starts[i] })) }),
     ...(film.markers?.some((m, i) => m.time !== times[i]) && { markers: film.markers.map((m, i) => ({ ...m, time: times[i] })) }),
@@ -35,7 +35,7 @@ export const removed = (film: Film, s: Selection) => lists({ scenes: without(fil
 export function copied(film: Film, s: Selection, rows: Row[]): Clip {
   const sounds = s.sound.map((i) => film.audio[i])
   const from = s.strip.length ? (rows[s.strip[0]]?.start ?? 0) : Math.min(...sounds.map((a) => a.start))
-  return { scenes: s.strip.map((i) => film.scenes[i]), audio: sounds.map((a) => ({ ...a, start: tidy(a.start - from) })) }
+  return { scenes: s.strip.map((i) => film.scenes[i]), audio: sounds.map(({ locked: _, ...a }) => ({ ...a, start: tidy(a.start - from) })) } // a copy is free to go where it is put
 }
 
 /** The film with a copy put in: its Strips at cut `index`, which is at `time`, its sounds from `time` on. What it put in is picked. */
@@ -63,4 +63,13 @@ export function nearestCut(rows: Row[], time: number) {
   const cuts = [...rows.map((r) => r.start), rows.at(-1)?.end ?? 0]
   const index = cuts.reduce((best, t, i) => (Math.abs(t - time) < Math.abs(cuts[best] - time) - 1e-9 ? i : best), 0)
   return { index, time: cuts[index] }
+}
+
+/** Whether every locked sound is still in the list just as it was: the one rule every edit of the sounds has to pass (#100). */
+export function keepsLocked(before: readonly Audio[], after: readonly Audio[]) {
+  const left = after.map((a) => JSON.stringify(a))
+  return before.filter((a) => a.locked).every((a) => {
+    const at = left.indexOf(JSON.stringify(a))
+    return at >= 0 && left.splice(at, 1).length > 0
+  })
 }

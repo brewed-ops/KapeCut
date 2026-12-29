@@ -38,7 +38,43 @@ describe('how loud it is', () => {
   it('a fade in still works when nobody knows how long the file is', () => expect(loud({ fadeIn: 1, fadeOut: 1 }, Infinity, 0.5, 100)).toEqual([0.5, 1]))
 })
 
+describe('volume points', () => {
+  const points = [{ time: 2, volume: 1 }, { time: 4, volume: 0.2 }]
+  it('a straight line between two, level before the first and after the last; they say how loud, not volume', () =>
+    expect(loud({ volume: 0.5, points }, 10, 0, 2, 3, 4, 9)).toEqual([1, 1, 0.6, 0.2, 0.2]))
+  it('one point is as loud all through', () => expect(loud({ points: [{ time: 7, volume: 0.3 }] }, 4, 0, 4)).toEqual([0.3, 0.3]))
+  it('they stay with their moment of the file, wherever the piece starts and ends', () => {
+    expect(loud({ points, from: 3 }, 10, 0, 0.5, 1, 5)).toEqual([0.6, 0.4, 0.2, 0.2])
+    expect(loud({ points, to: 3 }, 10, 2, 2.5, 3)).toEqual([1, 0.8, 0.6])
+  })
+  it('a fade goes over them: silent at its ends, the line itself where it is over', () => {
+    const [start, half, top, late, end] = loud({ points, fadeIn: 3, fadeOut: 2 }, 6, 0, 1, 3, 5, 6)
+    expect([start, top, late, end]).toEqual([0, 0.6, 0.1, 0])
+    expect(half).toBeCloseTo(1 / 3, 3)
+    // Half way up a slope, both count: 2.5 s is 0.8 on the line and 5/6 of the fade.
+    expect(loud({ points, fadeIn: 3 }, 6, 2.5)[0]).toBeCloseTo((0.8 * 5) / 6, 2)
+  })
+  it('works when nobody knows how long the file is', () => expect(loud({ points }, Infinity, 3, 100)).toEqual([0.6, 0.2]))
+  it('its times go up, so nothing divides by nothing, whatever the points and fades', () => {
+    for (const more of [{ points, fadeIn: 2, fadeOut: 2 }, { points, from: 2, to: 4, fadeIn: 1, fadeOut: 1 }, { points: [{ time: 1, volume: 0 }, { time: 1.0000001, volume: 1 }] }]) {
+      const s = sound(more)
+      const list = gainPoints(s, playSound(s, 4))
+      for (const [i, p] of list.entries()) expect(p.time).toBeGreaterThan(i ? list[i - 1].time : -1)
+    }
+  })
+  it('a muted sound is silent all through', () => expect(loud({ points, muted: true, fadeIn: 1 }, 5, 0, 3)).toEqual([0, 0]))
+})
+
 describe('readCut', () => {
+  it('keeps the volume points, mute and lock, and leaves out what says nothing', () => {
+    const points = [{ time: 0, volume: 0 }, { time: 1, volume: 1 }]
+    expect(readCut({ points, muted: true, locked: true }, 'x')).toEqual({ points, muted: true, locked: true })
+    expect(readCut({ points: [], muted: false, locked: false }, 'x')).toEqual({})
+  })
+  it.each([
+    [{ points: 1 }, 'x.points'], [{ points: [{ time: -1, volume: 1 }] }, 'x.points[0].time'], [{ points: [{ time: 1, volume: 2 }] }, 'x.points[0].volume'], [{ points: [null] }, 'x.points[0]'],
+    [{ points: [{ time: 1, volume: 1 }, { time: 1, volume: 0 }] }, 'x.points[1].time'], [{ muted: 'yes' }, 'x.muted'], [{ locked: 1 }, 'x.locked'],
+  ])('refuses %j by name', (entry, name) => expect(() => readCut(entry, 'x')).toThrow(name))
   it('gives only what is there', () => expect(readCut({ file: 'a.wav', to: 2, other: 1 }, 'x')).toEqual({ to: 2 }))
   it.each([[{ from: -1 }, 'x.from'], [{ from: 2, to: 2 }, 'x.to'], [{ to: '3' }, 'x.to'], [{ fadeIn: null }, 'x.fadeIn'], [{ fadeOut: Infinity }, 'x.fadeOut']])('refuses %j by name', (entry, name) =>
     expect(() => readCut(entry, 'x')).toThrow(name))

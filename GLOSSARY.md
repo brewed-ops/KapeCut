@@ -136,12 +136,19 @@ The thumbnails under the Library, one per Strip in order, the current one outlin
 _Avoid_: Scene list, playlist, shot list
 
 **Audio file**:
-A sound file a Project places at a start (Project time) with a volume: the whole of it, or a piece (`from`, `to`, seconds into the file), with a fade in and out when it has one. Played with the Scenes and mixed into the Export, both by the same rules (`skills/kapecut/sounds.mjs`). A split makes two of one file.
+A sound file a Project places at a start (Project time) with a volume: the whole of it, or a piece (`from`, `to`, seconds into the file), with a fade in and out when it has one and **Volume points** for how loud it is over time. Played with the Scenes and mixed into the Export, both by the same rules (`skills/kapecut/sounds.mjs`). A split makes two of one file.
 _Avoid_: track, clip
 
 **Slip**:
 Playing another piece of an Audio file, as long, in the same place of the film.
 _Avoid_: slide (that moves a thing between its neighbours), offset
+
+**Volume point**:
+How loud an Audio file is at one moment of it; between two the volume goes in a straight line. It stays with that moment of the sound when the sound is moved, trimmed, slipped or split. While a sound has any, they are its volume.
+_Avoid_: keyframe, automation, envelope
+
+**Mute, Solo, Lock**:
+The three switches of an Audio file's Lane. Mute: not heard, in the Export neither. Lock: no edit changes, moves or removes it, though it can be muted and copied. Both are kept in the Project and can be undone. Solo: only the soloed ones are heard here, for listening; it is not saved and the Export stays the same.
 
 **Video file**:
 A video in the Project folder that a Scene draws, one exact picture per Frame, through KapeCut's `kc-video.js` (ADR 0007). Its picture only: its sound is not played or exported.
@@ -247,7 +254,7 @@ The short step panel Crew > Guide opens: open a folder, connect your Agent, watc
 _Avoid_: tutorial, tour, onboarding
 
 **Undo**:
-Taking back the newest edit the app made to the Project's film, or a hand edit of a Part the Agent changed: a Part moved, trimmed or put back, hand edits put back, a sound moved, added, removed, trimmed, split, slipped or faded, a Scene trimmed, split, moved, removed or pasted, Sound follows turned on or off, the Platforms picked, a Marker added, named, moved or removed. Edit > Undo names it ("Undo Move sound"); Redo makes it again. One drag or one held key is one edit. What the Agent changed since stays as the Agent has it. The list of edits ends when a Project opens. Notes, the Style and a deleted Scene are not undone. While text is typed, Undo is for the typing.
+Taking back the newest edit the app made to the Project's film, or a hand edit of a Part the Agent changed: a Part moved, trimmed or put back, hand edits put back, a sound moved, added, removed, trimmed, split, slipped, faded, muted, locked or its volume changed, a Scene trimmed, split, moved, removed or pasted, Sound follows turned on or off, the Platforms picked, a Marker added, named, moved or removed. Edit > Undo names it ("Undo Move sound"); Redo makes it again. One drag or one held key is one edit. What the Agent changed since stays as the Agent has it. The list of edits ends when a Project opens. Notes, the Style and a deleted Scene are not undone. While text is typed, Undo is for the typing.
 _Avoid_: history, revert
 
 **Recent Projects**:

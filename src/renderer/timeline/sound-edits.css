@@ -19,3 +19,34 @@
 .lane > .fade-grip.end { left: clamp(8px, var(--len) - var(--out) - 5px, var(--shown) - 18px); }
 .lane > .slip { left: calc(var(--shown) / 2 - 13px); bottom: 2px; width: 26px; height: 11px; border: 1px solid var(--frame); border-radius: 4px; background: var(--panel-2); cursor: grab; }
 .lane > .slip::before { content: ''; position: absolute; inset: 2px 5px; background: linear-gradient(90deg, var(--muted) 1px, transparent 1px 4px); background-size: 4px 100%; }
+
+/* Its volume (#100): a line over the wave, full at the wave's top, and a square dot per volume point. A plain sound, at full all through,
+   shows its line with the handles only. It is in the wave's own drawing. What takes the press is wider than the line, and lies under every handle. */
+.lanes .volume { overflow: visible; }
+.volume polyline { fill: none; vector-effect: non-scaling-stroke; }
+.volume.plain polyline { opacity: 0; transition: opacity var(--dur-fast) var(--ease-out); }
+.lanes > :is(:hover, :focus-within, .picked, .editing) > .lane > .volume polyline { opacity: 1; }
+.volume .line { stroke: var(--text); stroke-width: 1.5px; pointer-events: none; } /* it lies over what takes the press */
+.volume .edge { stroke: transparent; stroke-width: 7px; pointer-events: stroke; cursor: ns-resize; }
+.lanes > .locked .edge { pointer-events: none; }
+.lane > .point { z-index: 2; top: calc(14px + (100% - 16px) * var(--down)); width: 8px; height: 8px; margin: -4px 0 0 -4px; border: 1.5px solid var(--bg); border-radius: 2px; background: var(--text); cursor: move; }
+.lane > .point::before, .lane > .fade-grip::before { content: ''; position: absolute; inset: -3px; } /* easier to hit than it is big */
+.lane > .point:focus { outline: 1.5px solid var(--accent); outline-offset: 0; }
+/* What a drag of it has it at */
+.lane > .level { position: absolute; z-index: 3; top: 1px; padding: 0 4px; border-radius: 3px; background: var(--text); color: var(--bg); font: 600 10px/var(--lead-label) var(--mono); white-space: nowrap; pointer-events: none; }
+
+/* The Lane's switches: mute, solo, lock. Under its name, in the names' column. */
+.tl-labels > [data-sound] { flex-wrap: wrap; align-content: center; gap: 1px 6px; width: 60px; }
+.tl-labels .switches { display: flex; gap: 2px; margin-left: -4px; }
+/* Sized to the smallest Lane, not a control size */
+.tl-labels .switches button { width: 17px; height: 15px; padding: 0; border: 1px solid var(--frame); border-radius: 3px; background: none; color: var(--muted); font: 600 10px/var(--lead-label) var(--mono); cursor: pointer; }
+.tl-labels .switches button::before { content: attr(data-letter); }
+.tl-labels .switches button:hover { background: var(--panel-2); color: var(--text); }
+.tl-labels .switches button[aria-pressed='true'] { border-color: var(--accent); background: var(--accent); color: var(--bg); }
+.tl-labels .switches button:focus-visible { outline: 1.5px solid var(--text); outline-offset: 1px; }
+/* Not heard now, muted or while others are soloed: its wave goes grey. */
+.lanes > .unheard > .lane > svg path { fill: var(--dim); opacity: 0.55; }
+.lanes > .muted > .lane > span:first-of-type { text-decoration: line-through; }
+.lanes > .locked > .lane { padding-left: 6px; border-style: dashed; cursor: default; }
+.lanes .solo-says { flex: none; padding: 1px 5px; border-radius: 3px; background: var(--accent); color: var(--bg); }
+.lanes > div > .solo-says { position: absolute; top: 1px; }
