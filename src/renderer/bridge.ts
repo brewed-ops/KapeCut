@@ -24,6 +24,7 @@ import type { ListedTemplate, Style } from './style/template'
 import type { TimeShift } from './timeline/strip-edits'
 import type { EditChanges } from './viewer/edits'
 import type { Audio, Project, SceneEntry } from './viewer/project'
+import type { VoiceWave } from './viewer/voices'
 
 /** The keys of project.json the page may change by itself (EDITABLE in src/main/project-files.ts). */
 export type Editable = { audio?: Project['audio']; platforms?: Project['platforms']; markers?: Project['markers']; scenes?: Project['scenes']; soundFollows?: boolean }
@@ -154,6 +155,8 @@ export type Bridge = {
     stop(): Promise<void>
     /** Takes a clip and its voice out of the Project, to the OS trash. The film is not looked at. */
     remove(file: string): Promise<void>
+    /** How long the voice of a clip is and how its wave looks; the first time for one an older KapeCut took in it is worked out now. null: this is no such file, or it cannot be done. */
+    wave(file: string): Promise<VoiceWave | null>
     /** How far the copying is, whoever began it; null: it ended. */
     onProgress(cb: (p: FootageProgress | null) => void): void
     /** Main asks whether the app can play a copy: how it looks, or a throw in plain words. */

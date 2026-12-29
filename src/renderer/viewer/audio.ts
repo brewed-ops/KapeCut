@@ -1,10 +1,16 @@
 import type { Audio } from './project'
 import { gainAt, gainPoints, playSound } from './sounds'
+import { partWith, type Part, type Voice } from './voices'
 
-/** An Audio file of the open Project: decoded (buffer) or failed (error), never both. */
-export type Lane = Audio & { buffer?: AudioBuffer; error?: string }
+/** An Audio file of the open Project: decoded whole (buffer), a clip's voice (voice), of which only what is heard is decoded, or failed (error). */
+export type Lane = Audio & { buffer?: AudioBuffer; voice?: Voice; error?: string }
 /** One as it is heard, `start` in Project time. entry: its place in project.json's `audio`, which several pieces of a clip's voice share. */
 export type PlacedLane = Lane & { entry?: number }
+
+/** Seconds its file is long; undefined while that is not known. */
+export const secondsOf = (lane?: Lane) => lane?.voice?.seconds ?? lane?.buffer?.duration
+/** Its sound from second `from` of the file for `len` seconds; undefined while that is not decoded. */
+export const partOf = ({ voice, buffer }: Lane, { from, len }: { from: number; len: number }): Part | undefined => (voice ? partWith(voice.parts, from, from + len) : buffer && { at: 0, buffer })
 
 /** Plays the Audio files in step with the transport: play(t) schedules every file against Project time t, stop() silences. */
 export function createAudio(ctx: AudioContext) {
@@ -37,14 +43,16 @@ export function createAudio(ctx: AudioContext) {
       const now = ctx.currentTime
       const lag = ctx.outputLatency || 0 // a sample started now is heard this much later, when the video is further on
       for (const [i, sound] of lanes.entries()) {
-        const { buffer, start } = sound
-        if (!buffer || (solo.length && !solo.includes(sound.entry ?? i))) continue
-        const play = playSound(sound, buffer.duration)
+        const { start } = sound
+        const seconds = secondsOf(sound)
+        if (seconds === undefined || (solo.length && !solo.includes(sound.entry ?? i))) continue
+        const play = playSound(sound, seconds)
         const into = t + lag - start // seconds into the piece that plays; negative: it starts later
-        if (into >= play.len) continue
+        const part = partOf(sound, play)
+        if (into >= play.len || !part) continue
         const src = ctx.createBufferSource()
         const gain = ctx.createGain()
-        src.buffer = buffer
+        src.buffer = part.buffer
         const points = gainPoints(sound, play)
         gain.gain.value = gainAt(points, Math.max(0, into))
         if (points.length > 1) {
@@ -52,7 +60,7 @@ export function createAudio(ctx: AudioContext) {
           for (const p of points) if (p.time > into && p.time > 0) gain.gain.linearRampToValueAtTime(p.gain, now + p.time - into)
         }
         src.connect(gain).connect(master)
-        src.start(now + Math.max(0, -into), play.from + Math.max(0, into), play.len - Math.max(0, into))
+        src.start(now + Math.max(0, -into), play.from - part.at + Math.max(0, into), play.len - Math.max(0, into))
         sources.push(src)
       }
       if (sources.length) begun = { t: t + lag, at: now }
@@ -70,10 +78,12 @@ export function createAudio(ctx: AudioContext) {
   }
 }
 
-/** Decodes each Audio file of the Project; a file that is missing or will not decode gets an error on its own lane. */
-export const loadLanes = (ctx: BaseAudioContext, list: Audio[], url: (file: string) => string) => {
-  const decode = async (file: string): Promise<Pick<Lane, 'buffer' | 'error'>> => {
+/** Decodes each Audio file of the Project; a file that is missing or will not decode gets an error on its own lane. voiceOf: a clip's voice, which is not decoded here (voices.ts); null for any other. */
+export const loadLanes = (ctx: BaseAudioContext, list: Audio[], url: (file: string) => string, voiceOf?: (file: string) => Promise<Voice | null>) => {
+  const decode = async (file: string): Promise<Pick<Lane, 'buffer' | 'voice' | 'error'>> => {
     try {
+      const voice = await voiceOf?.(file).catch(() => null)
+      if (voice) return { voice }
       const res = await fetch(url(file), { cache: 'no-store' })
       if (!res.ok) throw new Error(res.status === 404 ? 'not found in the Project' : 'could not be read')
       return { buffer: await ctx.decodeAudioData(await res.arrayBuffer()) }

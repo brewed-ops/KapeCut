@@ -51,6 +51,12 @@ test('more clips than it makes pictures of: the rest are there too, with what is
   expect(json.clips.filter((c: { picture?: string }) => c.picture)).toHaveLength(12)
   expect(json.clips[13]).toEqual({ file: 'footage/14.mp4', voice: 'footage/14.voice.flac', seconds: 1, width: 90, height: 160, says: [{ from: 0.1, to: 0.4, text: 'Hello.' }] })
 })
+test('without any clip left, what was laid ready of those that are gone goes, and nothing else does', async () => {
+  mkdirSync(join(dir, '.kapecut/film'), { recursive: true })
+  for (const f of ['clips.json', 'clip-1.jpg', 'clip-12.jpg', 'clip-mine.jpg', 'run.json', 'follow.json']) writeFileSync(join(dir, '.kapecut/film', f), '{}')
+  await prepareClips(dir, new AbortController().signal)
+  expect(readdirSync(join(dir, '.kapecut/film')).sort()).toEqual(['clip-mine.jpg', 'follow.json', 'run.json'])
+})
 test('what was worked out for an earlier video goes at Start, while there are no Scenes; the same video keeps its plan', async () => {
   const film = { seconds: 6, pace: {}, scenes: [] }
   const lay = (scenes: string[]) => {
