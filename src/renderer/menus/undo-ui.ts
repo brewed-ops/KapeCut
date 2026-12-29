@@ -40,15 +40,16 @@ export function wireUndo(o: {
       if (!taken) return
       if ('cannot' in taken) return say(`${taken.name} cannot be undone. ${taken.cannot}. ${Verb} again goes on to the edit before it`)
       await o.changed()
-      if (taken.kept === 'all') return say(`${Verb} ${taken.name} changed nothing: your Agent or another app changed the same thing since, and that was kept`)
-      if (taken.kept === 'some') say(`${did} ${taken.name}, but not all of it: your Agent or another app changed some of it since, and that was kept`)
+      const who = taken.under ? `"${taken.under}" came after it and` : 'your Agent or another app'
+      if (taken.kept === 'all') return say(`${Verb} ${taken.name} changed nothing: ${who} changed the same thing since, and that was kept`)
+      if (taken.kept === 'some') say(`${did} ${taken.name}, but not all of it: ${who} changed some of it since, and that was kept`)
       else if (said) say('')
       toast(`${did} ${taken.name}`)
     }
     const run = () => {
       if (o.paused()) return say(wait(Verb))
       if (held) return say(`Let go of what you are dragging, then ${way}`)
-      takeTurn(() => o.inTurn(() => take().catch((e) => say(errorText(e)))))
+      takeTurn(() => o.inTurn(() => take().catch((e) => (say(errorText(e)), o.changed()))))
     }
     return {
       run,

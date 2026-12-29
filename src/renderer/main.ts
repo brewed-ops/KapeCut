@@ -105,7 +105,7 @@ const folderName = (dir: string) => dir.split(/[\\/]/).filter(Boolean).pop() ?? 
 const SET_UP = 'set-up'
 // What the Connect prompt asks the Agent to do; follows project.json breaking and being fixed under an open Project.
 let projectState: Parameters<typeof connectPrompt>[0]['state'] = 'error'
-const PROJECT_TMP = /^project\.json\..*\.tmp$/ // temp files of a project.json write, before its rename
+const PROJECT_TMP = /^(project|edits)\.json\..*\.tmp$/ // temp files of a write of either, before its rename
 // Writing or fixing project.json opens the Project. shortcut: a fresh page, as no Scene is open yet to keep.
 const reopenOn = (file: string) => file === 'project.json' && (location.reload(), true)
 
@@ -940,7 +940,7 @@ async function openProject(dir: string, opened: Project & { name: string }, path
     // Notes never change a Scene. Main sends notes.json only when someone else (Claude) wrote it.
     if (file === 'notes.json') return void notes.reload().then((done) => live.saved(file, done))
     if (/^notes(\.json\.|\/note-\d+\.png)/.test(file)) return // the Notes' pictures, and temp files of a notes.json write
-    if (PROJECT_TMP.test(file)) return // temp files of the app's own project.json write
+    if (PROJECT_TMP.test(file)) return // the Agent's too: what it renames them to is what counts
     void files.refresh(file) // a file added, changed or deleted
     // A deleted Scene's page leaving: its own project.json reload drops it, so reloading it now would flash its error.
     // An Export's MP4 (own too) still reloads, as a Scene may draw it.
