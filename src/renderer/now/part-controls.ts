@@ -91,9 +91,11 @@ export function partControls(o: {
   const times = () => {
     const says = make('p')
     const el = rowOf('Times', ['from', 'to'], () => timesBack(o.given(part!)!, o.own(part!)!), says)
+    el.classList.add('times')
     update.push(() => {
       const { from, to } = o.given(part!)!
-      el.hidden = from === o.own(part!)!.from && to === o.own(part!)!.to
+      if (from === o.own(part!)!.from && to === o.own(part!)!.to) return el.remove()
+      if (!el.isConnected) box.querySelector('.away')!.after(el)
       says.textContent = `${from!.toFixed(2)}s to ${to!.toFixed(2)}s of its Scene`
     })
   }
@@ -293,7 +295,7 @@ export function partControls(o: {
             box.append(points.el)
             update.push(points.update)
           }
-          if (box.querySelectorAll('.row').length < 2) box.append(make('p', '', 'Its Scene gives this Part no words, place, colour or easing to change. Its times are on the Timeline.'))
+          if (!box.querySelector('.row:not(.times)')) box.append(make('p', '', 'Its Scene gives this Part no words, place, colour or easing to change. Its times are on the Timeline.'))
         } else if (count > 1) box.append(make('p', '', `${count} Parts are picked. Drag one of them on the Stage, or use the arrow keys there, to move them together.`))
         refresh()
         play()
