@@ -99,13 +99,18 @@ export function wirePartEdits(o: {
     }
     return next
   }
+  const keep = (name: string, changes: EditChanges, key?: string) => (o.save(name, changes, key), inAll(changes))
   const save = (name: string, given: EditChanges, key?: string) => {
     const changes = here(given)
-    if (!changes) return o.show(null)
-    o.save(name, changes, key)
-    inAll(changes)
+    if (changes) keep(name, changes, key)
+    else o.show(null)
   }
   const changeOf = (part: FilmPart, values: EditChanges[string][string]): EditChanges => ({ [editKey(part.file)]: { [part.id!]: values } })
+  /** Takes the point at t out. The number that the last one leaves is for the whole Part, so it is kept as it is. */
+  const removePoint = (part: FilmPart, t: number, kind?: PointKind) => {
+    const values = o.values(editKey(part.file), part.id!)
+    if (values && mayEdit()) keep('Remove point', changeOf(part, pointRemoved(values, t, kind)))
+  }
   /** Puts a point at the playhead, or takes the one there out. No kind: of all that has points, else of the first the Part gives. */
   const togglePoint = (part: FilmPart, kind?: PointKind) => {
     const values = o.values(editKey(part.file), part.id!)
@@ -113,7 +118,7 @@ export function wirePartEdits(o: {
     const { s, near, on } = momentOf(editKey(part.file), part.id!)
     if (!on) return o.say('Put the playhead on this Part, then try again')
     const t = pointNear(values, s, near, kind)
-    if (t !== undefined) return save('Remove point', changeOf(part, pointRemoved(values, t, kind)))
+    if (t !== undefined) return removePoint(part, t, kind)
     const given = kindsOf(values)
     if (!given.length) return o.say('Its Scene gives this Part no place, size, turn or opacity, so there is nothing to put a point on')
     const moving = given.filter((k) => pointTimes(values, k).length)
@@ -146,6 +151,7 @@ export function wirePartEdits(o: {
     values: (part: FilmPart) => o.values(editKey(part.file), part.id!),
     moment: (part: FilmPart) => momentOf(editKey(part.file), part.id!),
     togglePoint,
+    removePoint,
     /** The same for the Part at this place of the list. */
     togglePointAt: (at: number) => clips(at)[0] && togglePoint(clips(at)[0]),
     /** Shows the Frame of a point, in this clip or in another of the same Part. */

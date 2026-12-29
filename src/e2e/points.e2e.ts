@@ -263,3 +263,20 @@ test('the Export has the Part where the Stage has it, and no path, in it or in a
     expect(near(await read('frame.png', 960, 180), [32, 48, 64])).toBe(true)
   }, { edits: MOVING, onLaunch: answerSave(out) })
 })
+
+test('by key a point is put here and taken out; one the Agent changes is said, and one click puts the path back', () =>
+  withFilm(async (page, dir) => {
+    await clip(page).click()
+    await seek(page, 1)
+    await page.keyboard.press('Shift+K')
+    await expect.poll(() => square(dir)?.x.points.length).toBe(3)
+    expect(square(dir).x.points[1]).toEqual([1, 500, 'even'])
+    await page.keyboard.press('Shift+K')
+    await expect.poll(() => square(dir)).toEqual(MOVING)
+    execFileSync('node', ['skills/kapecut/change-hand-edit.mjs', dir, 'a.html', 'square', 'x', '60'], { timeout: 20_000 })
+    await expect(page.locator('#hand-lost')).toContainText('square in a.html (place)')
+    await expect.poll(() => pixel(page, 110, 150)).toEqual(GREEN)
+    await page.getByRole('button', { name: 'Put mine back' }).click()
+    await expect.poll(() => square(dir)).toEqual(MOVING)
+    await expect.poll(() => pixel(page, 550, 150)).toEqual(GREEN)
+  }, { edits: MOVING }))
