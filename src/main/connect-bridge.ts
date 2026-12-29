@@ -3,7 +3,7 @@ import { handle } from './app-sender'
 import { connectAgent, stateOf, usedOf, type Connecting, type Problem, type Progress, type State } from './connect'
 import { makersFirst, refreshPath } from './setup-checks'
 
-/** used: the one KapeCut starts, null while none is ready. The user's pick counts even when another is ready. */
+/** used: the one KapeCut starts, null while none is ready, or both are and none was picked. The user's pick counts even when another is ready. */
 export type Connected = { used: AgentName | null; picked: AgentName | null; states: Record<AgentName, State> }
 
 /**
@@ -49,6 +49,13 @@ export function handleConnect(o: { picked: () => AgentName | undefined; pick: (a
       if (signedIn) o.done()
     }
     return how
+  })
+  /** The user picked one that is signed in. Whether it still is, is asked before anything starts. */
+  handle('connect:use', async (_e, name: unknown) => {
+    const agent = RUNNABLE.find((a) => a === name)
+    if (!agent) throw new Error('KapeCut cannot use that AI')
+    await o.pick(agent)
+    if (o.picked() !== agent) throw new Error('Your pick could not be saved. Check that your disk has room')
   })
   handle('connect:stop', stop)
   return { busy: () => !!now, stop }

@@ -91,14 +91,40 @@ test('two choices; the sign-in page closed, opened again and done; no internet; 
       await expect(settings.locator('#your-ai')).toHaveText('ChatGPT, signed in', { timeout: 15_000 })
       pc.signedIn('claude', 'pro')
       await settings.getByRole('button', { name: 'Change' }).click()
-      await expect(dialog.getByRole('button', { name: /^ChatGPT/ })).toContainText('In use')
+      const list = settings.getByRole('menu', { name: 'Your AI' })
+      await expect(list.getByRole('menuitemradio', { name: /^ChatGPT/ })).toBeChecked()
+      await expect(list.getByRole('menuitemradio', { name: /^Claude/ })).toContainText('Signed in', { timeout: 15_000 })
       await page.keyboard.press('Escape') // one Escape, one window
-      await expect(dialog).toBeHidden()
+      await expect(list).toBeHidden()
       await expect(settings).toBeVisible()
       await settings.getByRole('button', { name: 'Change' }).click()
-      await dialog.getByRole('button', { name: /^Claude/ }).click()
+      await list.getByRole('menuitemradio', { name: /^Claude/ }).click()
       await expect(settings.locator('#your-ai')).toHaveText('Claude, signed in', { timeout: 15_000 })
       expect(JSON.parse(readFileSync(join(root, 'user', 'settings.json'), 'utf8')).agent).toBe('claude')
+    } finally {
+      await app.close()
+    }
+  }))
+
+test('both signed in and none picked: it asks, and an Enter still held picks nothing; one that is signed out later offers the other', () =>
+  inRoot(async (root) => {
+    const { app, page, dialog, pc } = await start(root, (pc) => (pc.has('codex'), pc.signedIn('codex'), pc.has('claude'), pc.signedIn('claude', 'pro')))
+    try {
+      await ready(page)
+      await ask(page)
+      await expect(dialog.getByRole('heading', { name: 'Pick your AI' })).toBeFocused({ timeout: 15_000 })
+      await expect(dialog.locator('#connect-ai-choices em')).toHaveText(['Signed in', 'Signed in'])
+      await page.keyboard.press('Enter')
+      await expect(dialog).toBeVisible()
+      await dialog.getByRole('button', { name: /^Claude/ }).click()
+      await wentOn(page, 'claude')
+      expect(JSON.parse(readFileSync(join(root, 'user', 'settings.json'), 'utf8')).agent).toBe('claude')
+      rmSync(join(pc.home, 'claude-signed-in.txt'))
+      await ask(page)
+      await expect(dialog.getByRole('heading')).toHaveText('Claude is not signed in', { timeout: 15_000 })
+      await dialog.getByRole('button', { name: /^ChatGPT/ }).click()
+      await wentOn(page, 'codex')
+      expect(calls(pc.home)).not.toMatch(/login$/m)
     } finally {
       await app.close()
     }
