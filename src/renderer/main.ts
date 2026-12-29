@@ -1156,6 +1156,7 @@ async function exportProject(project: Omit<Project, 'audio'> & { name: string; a
   // Each clip's voice where these Strips show it (ADR 0017): main only gets sounds in Project time.
   const sounds = () => placedSounds(project.audio, layout.strips(), (file) => project.audio.find((a) => a.file === file)?.length)
   try {
+    if (!toolsWait()) await kapecut.media() // gone since KapeCut opened: then it fetches them, and this waits too
     if (toolsWait()) {
       exportLabel.textContent = 'Cancel'
       exportButton.disabled = false

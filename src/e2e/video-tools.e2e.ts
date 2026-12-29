@@ -91,6 +91,22 @@ test('Export waits for them, can be cancelled meanwhile, and then exports', asyn
   }, (root) => answerSave((out = join(root, 'out.mp4'))))
 })
 
+test('taken off the computer while KapeCut is open, they are fetched again and the Export waits for them', async () => {
+  let out = ''
+  await without('fine', scene, async ({ page, app, server, dir, data }) => {
+    await expect(page.locator('#export')).toBeEnabled({ timeout: 15_000 })
+    await expect.poll(data).toEqual(['video-tools'])
+    await expect(line(page)).toBeHidden()
+    rmSync(join(dir, '..', 'user', 'video-tools'), { recursive: true })
+    await app.evaluate(() => void (process.env.PATH = '')) // and this machine's own out of sight
+    server.set('slow')
+    await page.locator('#export').click()
+    await expect(page.locator('#export-status')).toHaveText('Waiting for the video tools')
+    server.goOn()
+    await expect(page.locator('#export-status')).toHaveText(`Exported ${out}`, { timeout: 30_000 })
+  }, (root) => answerSave((out = join(root, 'out.mp4'))))
+})
+
 test('without internet it says so, and one click finishes it; Stop leaves nothing half', async () => {
   await without('cut', scene, async ({ page, server, data }) => {
     await expect(line(page)).toContainText('KapeCut cannot reach the internet', { timeout: 15_000 })

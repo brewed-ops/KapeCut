@@ -182,7 +182,8 @@ for (const [where, w, h, drawer] of [['Design size', 1080, 1920, 'scene'], ['ano
 test('missing ffmpeg gives a clear message', async () => {
   const dir = project(1)
   const out = join(dir, 'out.mp4')
-  const { app, page } = await launch({ project: dir, onLaunch: answerSave(out) })
+  // Where KapeCut has none to fetch (#121; video-tools.e2e.ts has the rest).
+  const { app, page } = await launch({ project: dir, onLaunch: answerSave(out), env: { KAPECUT_TOOLS_SOURCE: '{"none":true}' } })
   // Gone since launch (the Setup window keeps the editor shut while it is missing at launch).
   await app.evaluate(() => void (process.env.PATH = ''))
   await page.locator('#export').click()

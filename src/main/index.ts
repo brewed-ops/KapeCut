@@ -143,11 +143,10 @@ function handleVideoTools() {
     if (what === 'licence' || what === 'source') void shell.openExternal(ABOUT[what])
   })
   handle('tools:media', async () => {
-    await tools.ready()
     const found = await mediaChecks()
     if (found.ffmpeg && found.ffprobe) return found
     await tools.look() // taken off the computer since KapeCut opened
-    await tools.ready()
+    await tools.begin() // the page hears of it and waits
     return mediaChecks()
   })
 }
