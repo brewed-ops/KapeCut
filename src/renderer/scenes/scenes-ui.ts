@@ -1,3 +1,4 @@
+import { brokenSays } from '../agent/ours'
 import { kapecut } from '../bridge'
 import { $, errorText, lockConfirm } from '../dom'
 import { icon } from '../icons'
@@ -228,7 +229,7 @@ export function wireScenes(o: Options) {
     detail.textContent = shared ? 'Its page and its Notes stay, as the film shows this Scene in another place too. Undo brings it back.' : 'Its page moves to the trash.'
     // Refused up front when it could not finish: main would refuse a broken project.json, and Notes that cannot be
     // written could not go with their Scene.
-    const why = o.broken() ? 'project.json has an error. Fix it, save, then try again' : o.notes.writable() ? '' : 'notes.json could not be read, so its Notes could not go with it. Fix notes.json first'
+    const why = o.broken() ? brokenSays('try again') : o.notes.writable() ? '' : 'notes.json could not be read, so its Notes could not go with it. Fix notes.json first'
     deleteStatus.textContent = why
     confirmDelete.showModal()
     okDelete.disabled = !!why

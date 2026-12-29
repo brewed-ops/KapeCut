@@ -36,16 +36,16 @@ const PAGE = `
   <div class="boxes">
     ${box('follow')}${box('footage')}
     <div class="tell">
-      <label for="brief-notes" id="notes-label">Notes for the AI</label>
+      <label for="brief-notes" id="notes-label">Notes for your AI</label>
       <textarea id="brief-notes" maxlength="${MAX_NOTES}"></textarea>
       <div class="help">
         <h3 id="taps-title">Not sure what to write? Tap one.</h3>
         <div class="taps" role="group" aria-labelledby="taps-title"></div>
       </div>
-      <div class="look" role="group" aria-label="Look"><img alt="" hidden /><p id="look-text"></p><button id="look-pick"></button><button id="look-none">Let the AI pick</button></div>
+      <div class="look" role="group" aria-label="Look"><img alt="" hidden /><p id="look-text"></p><button id="look-pick"></button><button id="look-none">Let your AI pick</button></div>
     </div>
     <p class="under">Somebody else’s video? Using it is up to you.</p>
-    <p class="under" id="no-footage">No footage? Then the AI draws everything.</p>
+    <p class="under" id="no-footage">No footage? Then your AI draws everything.</p>
   </div>
   <div class="foot"><button class="back">Back</button><p id="follow-why" role="status"></p><button class="primary" id="follow-study">Study the video</button><button class="primary" id="scratch-start">Start</button></div>`
 

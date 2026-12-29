@@ -249,7 +249,7 @@ const bridge = {
   // Only an Agent's name: main picks the maker's installer and sign-in command (#112).
   connect: {
     look: (): Promise<Connected> => ipcRenderer.invoke('connect:look'),
-    begin: (agent: AgentName, again: boolean): Promise<'ready' | Problem | 'stopped'> => ipcRenderer.invoke('connect:begin', agent, again),
+    begin: (agent: AgentName, again: boolean, renew: boolean): Promise<'ready' | Problem | 'stopped'> => ipcRenderer.invoke('connect:begin', agent, again, renew),
     stop: (): Promise<void> => ipcRenderer.invoke('connect:stop'),
     onProgress: (cb: (p: Progress) => void) => void ipcRenderer.on('connect:progress', (_e, p: Progress) => cb(p)),
   },

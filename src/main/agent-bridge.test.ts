@@ -64,7 +64,7 @@ test('what it refuses, before anything starts', async () => {
   project = null
   await expect(call('agent:start', 'claude', 'x')).rejects.toThrow('No Project open')
   project = root // it holds KapeCut's own data, and so might a home folder
-  await expect(call('agent:start', 'claude', 'x')).rejects.toThrow('folder of its own')
+  await expect(call('agent:start', 'claude', 'x')).rejects.toThrow('File > New project')
   project = film
   expect(news).toEqual([])
 })

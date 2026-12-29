@@ -208,7 +208,8 @@ iframe.export { position: fixed; top: 0; left: 0; border: 0; visibility: hidden;
 }
 #export-progress[hidden] { opacity: 0; }
 @starting-style { #export-progress { opacity: 0; } }
-header #export-status.done { color: var(--accent); } /* Export done: the one amber status */
+header #export-status.done { color: var(--accent); }
+header #export-status:is(.done, .failed) { text-transform: none; letter-spacing: var(--track-mono); } /* a sentence or a path, to be read */ /* Export done: the one amber status */
 .primary:disabled, .transport button:disabled { opacity: 0.4; cursor: default; } /* transport: an Export runs (#123) */
 .primary:focus-visible { outline: 2px solid var(--text); outline-offset: 3px; }
 
@@ -252,8 +253,8 @@ header #export-status.done { color: var(--accent); } /* Export done: the one amb
 #guide-panel li .eyebrow { color: var(--accent); }
 #guide-panel li p { margin: 0; color: var(--muted); font-size: 13px; line-height: var(--lead-body); }
 #guide-panel li p > b { color: var(--text); font-weight: 600; }
-.button-name { display: inline-flex; align-items: center; gap: 4px; padding: 1px 8px; border-radius: 999px; background: var(--panel-2); color: var(--text); font: 500 12px/var(--lead-label) var(--sans); white-space: nowrap; vertical-align: baseline; }
-.button-name svg { width: 13px; height: 13px; }
+.button-name { display: inline-flex; align-items: baseline; gap: 4px; padding: 1px 8px; border-radius: 999px; background: var(--panel-2); color: var(--text); font: 500 12px/var(--lead-label) var(--sans); white-space: nowrap; vertical-align: baseline; }
+.button-name svg { width: 13px; height: 13px; align-self: center; } /* so the line stands on the words, not on the icon */
 /* "Results depend on the AI model you use" (#27): quiet, never a warning colour. */
 .model-warning { margin: 0; color: var(--dim); font-size: 12px; line-height: var(--lead-label); }
 .error .model-warning { margin: 4px auto 0; color: var(--dim); } /* outranks :is(.error, .paused) p's muted */
@@ -578,6 +579,8 @@ body:has(> #setup:not([hidden])) > :is(main, section) { visibility: hidden; } /*
 /* A Note's news shows for a moment in place of "notes.json", so no list below it moves */
 #notes-told:not(:empty) { margin-left: auto; color: var(--accent); } /* empty: no width, still a live region */
 #notes-told:not(:empty) + .file { display: none; }
+body[data-ours] :is(.notes .titlebar .file, #copy-prompt .icon) { display: none; } /* for who runs a program beside KapeCut */
+body[data-ours] #notes-told { margin-left: auto; }
 #copy-prompt .ok, #copy-prompt.copied .icon { display: none; }
 #copy-prompt.copied .ok { display: block; }
 #note-list li.fresh { transform-origin: left top; } /* its number's corner */

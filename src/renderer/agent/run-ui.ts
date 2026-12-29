@@ -5,14 +5,16 @@ import { $, errorText } from '../dom'
 import { waitTools } from '../video-tools/video-tools-ui'
 import { wireAsk } from './ask-ui'
 import type { Left } from './film'
+import { isOurs, onOurs } from './ours'
 import { faultsSay, heard, lastedSays, leftSays, runSays, type Next, type RunView } from './run-view'
 import { setRunning } from './status-ui'
 
-export const LABEL: Record<Next, string> = { 'go-on': 'Go on', 'sign-in': 'Sign in', another: 'Use another AI' }
+export const LABEL: Record<Next, string> = { 'go-on': 'Go on', 'sign-in': 'Sign in', update: 'Get the new one', another: 'Use another AI' }
 /** What connect() has to ask before the user goes on after a Run that ended so. */
 export const asked = (next: Next, agent: RunView['agent'], end: End): Ask | undefined => {
   if (next === 'sign-in') return { after: { agent, why: 'needs-sign-in' } }
-  if (next === 'another') return end.kind === 'failed' ? { after: { agent, why: 'wrong-plan' } } : { change: true }
+  if (next === 'update') return { after: { agent, why: 'old' } }
+  if (next === 'another') return end.kind === 'failed' && end.reason === 'wrong-plan' ? { after: { agent, why: 'wrong-plan' } } : { change: true }
 }
 
 export type RunOf = ReturnType<typeof wireRun>
@@ -21,10 +23,9 @@ export type RunOf = ReturnType<typeof wireRun>
  * The one Start (#119), for a film from scratch and one that follows a video: the user's AI is made ready when it is not (connect),
  * then main runs it on the open Project with the film prompt (ADR 0016). While it works the header has Stop in Export's place, and
  * a line under the Stage says what it did last and how a Run ended. A page that reloads hears the Run again, so all of it
- * comes back. prompt: read at each start. film: whether there is a Scene to see. ours: a film begun here, so a change can be asked for at any time;
- * any other Project keeps the prompts to copy.
+ * comes back. prompt: read at each start. film: whether there is a Scene to see. In a film begun here (ours.ts) a change can be asked for at any time.
  */
-export function wireRun(o: { prompt: () => string; film: () => boolean; ours: () => boolean }) {
+export function wireRun(o: { prompt: () => string; film: () => boolean; broken: () => boolean }) {
   const [bar, text, did, faults, buttons, stop, shut] = ['run-bar', 'run-text', 'run-did', 'run-faults', 'run-next', 'run-stop', 'run-shut'].map($)
   let view: RunView | null = null
   let wrong = '' // why it could not start
@@ -35,9 +36,9 @@ export function wireRun(o: { prompt: () => string; film: () => boolean; ours: ()
   const asking = wireAsk({ working, changed: () => draw() })
 
   const draw = () => {
-    asking.show(working() || (o.film() && (o.ours() || !!view)))
+    asking.show(working() || (o.film() && (isOurs() || !!view)))
     if (!view) return drawLeft()
-    bar.hidden = !!view.end && !wrong && !!sessionStorage.getItem(seen(view.run))
+    bar.hidden = !!view.end && !wrong && (!!sessionStorage.getItem(seen(view.run)) || (view.end.kind === 'done' && view.end.about !== 'ask' && o.broken())) // no "ready" under a film that does not open
     bar.classList.toggle('on', !bar.hidden)
     stop.hidden = !working()
     document.body.toggleAttribute('data-running', working())
@@ -116,6 +117,7 @@ export function wireRun(o: { prompt: () => string; film: () => boolean; ours: ()
     await kapecut.agent.stop().catch((e) => console.error('[kapecut] The run could not be stopped:', e))
     ;(stop as HTMLButtonElement).disabled = false
   })
+  onOurs(draw)
   shut.addEventListener('click', () => (view && sessionStorage.setItem(seen(view.run), '1'), draw()))
   setInterval(() => working() && draw(), 10_000) // the minutes
   const calm = matchMedia('(prefers-reduced-motion: reduce)')
@@ -131,6 +133,13 @@ export function wireRun(o: { prompt: () => string; film: () => boolean; ours: ()
     draw()
   })
   return {
+    /** Asks for a change in the words of a button. False: not now, or the line says why not. */
+    ask: async (request: string) => {
+      const kept = await asking.ask(request)
+      const why = $('ask-says')
+      if (!kept && why.textContent && !why.checkVisibility()) (wrong = why.textContent), draw() // no film to see, so no box either
+      return kept
+    },
     start, working, ready, view: () => view,
     /** The film is not all there yet: it is being made, or that was cut short. */
     making: () => (view ? (view.end ? view.end.kind !== 'done' && view.end.about !== 'ask' : !view.doing) : left === 'film'),

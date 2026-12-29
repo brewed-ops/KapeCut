@@ -311,7 +311,7 @@ export function wireStageEdit(o: {
     if (e.pointerId !== drag?.id) return
     const was = finish()!
     if (was.held) {
-      if (was.held.some((p) => hand.at(p.part) < 0)) (hand.show(null), hand.say('Your Agent took this Part out meanwhile, so it was not changed'))
+      if (was.held.some((p) => hand.at(p.part) < 0)) (hand.show(null), hand.say('Your AI took this Part out meanwhile, so it was not changed'))
       else if (!was.changes || !Object.keys(was.changes).length) (hand.show(null), hand.hush())
       else hand.save(was.point !== undefined ? 'Move point' : was.corner ? 'Size Part' : was.held.length > 1 ? `Move ${was.held.length} Parts` : 'Move Part', was.changes)
       return draw()

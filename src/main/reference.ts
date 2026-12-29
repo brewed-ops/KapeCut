@@ -78,13 +78,13 @@ async function makeStills(file: string, dir: string, stop: AbortSignal, progress
   const from = await open(file, 'r')
   const { bytesRead } = await from.read(head, 0, head.length, 0).finally(() => from.close())
   const kind = readerOf(head.subarray(0, bytesRead))
-  if (kind === 'heic') throw new Error(`${name} is a HEIC picture, which ffmpeg cannot read well. Save it as a JPG first`)
+  if (kind === 'heic') throw new Error(`${name} is a HEIC picture, which KapeCut cannot read well. Save it as a JPG first`)
   if (!kind) throw new Error(`${name} is not a video or picture KapeCut can read. Use an MP4, MOV, WebM, GIF, JPG, PNG or WebP`)
 
   const broken = (e: unknown) => {
     if (stop.aborted) throw e
     console.error(`[kapecut] A reference could not be read: ${errorText(e)}`)
-    throw new Error(`${name} is broken: ffmpeg cannot read a picture from it`)
+    throw new Error(`${name} is broken: KapeCut cannot read a picture from it`)
   }
   const input = ['-protocol_whitelist', 'file', '-f', kind.reader, '-i']
   const info = await probe(file, input, stop).catch(broken)
@@ -273,7 +273,7 @@ export async function useReference(project: string, known: string[], trash: Tras
   const draft = join(home(project), FOLDER, DRAFT)
   const ready = async () => {
     const sample = (await readReference(project))?.sample
-    if (!sample) throw new Error('Your Agent has not made the sample Scene yet')
+    if (!sample) throw new Error('Your AI has not made the sample Scene yet')
     if (sample.problems.length) throw new Error(`The Style is not whole yet: ${sample.problems.join('; ')}`)
     return stageFrom(draft, Object.keys(await filesOf(draft)), project)
   }

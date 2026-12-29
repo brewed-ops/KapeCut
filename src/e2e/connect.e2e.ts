@@ -22,7 +22,7 @@ const readSession =(userData: string) => {
   }
 }
 
-test('opening a Project writes the Session file; Connect your agent copies the Connect prompt and says so', async () => {
+test('opening a Project writes the Session file; Connect my AI program copies the Connect prompt and says so', async () => {
   const root = mkdtempSync(join(tmpdir(), 'kapecut-e2e-'))
   try {
     const userData = join(root, 'user')
@@ -42,7 +42,7 @@ test('opening a Project writes the Session file; Connect your agent copies the C
     const clipboard = () => app.evaluate(({ clipboard }) => clipboard.readText())
     await app.evaluate(({ clipboard }) => clipboard.writeText(''))
     await expect(page.locator('#toast')).toBeHidden()
-    await page.getByRole('button', { name: 'Connect your agent' }).click()
+    await page.getByRole('button', { name: 'Connect my AI program' }).click()
     await expect(page.locator('#toast')).toBeVisible()
     await expect(page.getByRole('status').filter({ has: page.locator('#toast') })).toContainText('Prompt copied') // announced
     const prompt = await clipboard()
@@ -62,14 +62,14 @@ test('opening a Project writes the Session file; Connect your agent copies the C
     await pick(page, 'File', 'Open folder...')
     await expect.poll(() => readSession(userData)).toEqual({ version: 1, project: built })
     await expect(page.locator('#export')).toBeEnabled()
-    await page.getByRole('button', { name: 'Connect your agent' }).click()
+    await page.getByRole('button', { name: 'Connect my AI program' }).click()
     await expect.poll(clipboard).toContain(`Project folder (open in KapeCut now): ${built}\n`)
     expect(await clipboard()).toContain('project.json is set.')
 
     // A broken project.json: the prompt asks the Agent to fix it first.
     writeFileSync(join(built, 'project.json'), '{ not json')
     await expect(page.locator('.error')).toContainText('project.json is not valid JSON')
-    await page.getByRole('button', { name: 'Connect your agent' }).click()
+    await page.getByRole('button', { name: 'Connect my AI program' }).click()
     await expect.poll(clipboard).toContain('project.json has an error')
 
     await app.close()

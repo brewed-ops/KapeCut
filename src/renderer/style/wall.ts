@@ -123,7 +123,7 @@ export function createWall(id: string, o: { scroller: HTMLElement; showing(): bo
   const current = (t: ListedTemplate | undefined) => {
     for (const [of, tile] of tiles) {
       tile.querySelector('.now')?.remove()
-      if (of === t?.id) tile.querySelector('.pic')!.append(Object.assign(el('span', 'now'), { innerHTML: `${icon('checkmark')}<span>the Style now</span>` }))
+      if (of === t?.id) tile.querySelector('.pic')!.append(Object.assign(el('span', 'now'), { innerHTML: `${icon('checkmark')}<span>the look now</span>` }))
     }
   }
 

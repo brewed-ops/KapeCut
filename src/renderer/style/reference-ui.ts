@@ -1,5 +1,6 @@
 import { kapecut } from '../bridge'
 import { $, errorText, toast } from '../dom'
+import { isOurs, onOurs } from '../agent/ours'
 import { icon } from '../icons'
 import { onTools, toolsWait } from '../video-tools/video-tools-ui'
 import { openScene, type SceneWindow } from '../viewer/scene'
@@ -39,35 +40,35 @@ const count = (n: number) => `${n} still${n === 1 ? '' : 's'}`
 const SAY: Record<View, (r: Reference | null) => { title: string; text: string; detail?: string; main?: string; other?: string; close: string }> = {
   empty: () => ({
     title: 'Use a look you like.',
-    text: 'Drop a video or picture here. KapeCut makes still pictures of it, and your Agent writes a Style from those: the look and the way it moves, never its logos, people or words.',
+    text: 'Drop a video or picture here. KapeCut makes still pictures of it, and your AI writes down the look from those: the colours, the type and the way it moves, never its logos, people or words.',
     detail: 'Only the stills go into the Project, in a hidden folder. Your file is not copied, moved or changed. A video can be up to 10 minutes long.',
     main: 'Choose a file',
     close: 'Cancel',
   }),
   working: () => ({ title: 'Making stills.', text: toolsWait() || 'More of them where the picture changes.', close: 'Cancel' }),
   stills: (r) => ({
-    title: r!.kind === 'video' ? `${count(r!.stills.length)}, ready for your Agent.` : 'The picture is ready for your Agent.',
-    text: 'Copy the prompt and paste it into your Agent. It makes one sample Scene, which you see here, and waits for your yes before it makes more.',
-    detail: `${r!.kind === 'picture' ? 'A picture does not move, so your Agent chooses the motion and tells you what it chose. ' : ''}The stills stay in the Project, hidden from the Library, until you remove them. A Style you have now stays until you say yes to the sample.`,
+    title: r!.kind === 'video' ? `${count(r!.stills.length)}, ready for your AI.` : 'The picture is ready for your AI.',
+    text: 'Copy the prompt and paste it into your AI. It makes one sample Scene, which you see here, and waits for your yes before it makes more.',
+    detail: `${r!.kind === 'picture' ? 'A picture does not move, so your AI chooses the motion and tells you what it chose. ' : ''}The stills stay in the Project, hidden from the Library, until you remove them. A Style you have now stays until you say yes to the sample.`,
     main: 'Copy the prompt',
     other: 'Use another file',
     close: 'Close',
   }),
   sample: () => ({
-    title: 'Your Agent\'s sample.',
-    text: 'If this is the look, use it, then tell your Agent yes. If not, tell your Agent what to change: the sample here follows.',
-    main: 'Use this Style',
+    title: 'Your AI\'s sample.',
+    text: 'If this is the look, use it, then tell your AI yes. If not, tell your AI what to change: the sample here follows.',
+    main: 'Use this look',
     other: 'Copy the prompt again',
     close: 'Not yet',
   }),
-  used: () => ({ title: 'This is the Style now.', text: 'Tell your Agent: yes, go on. It makes the rest of the video in this look.', close: 'Done' }),
+  used: () => ({ title: 'This is the look now.', text: 'Tell your AI: yes, go on. It makes the rest of the video in this look.', close: 'Done' }),
 }
 
 /** The entries say where things stand, so the user finds the sample again. */
 const ENTRY: Record<'empty' | 'stills' | 'sample', [string, string]> = {
   empty: ['Your own look', 'Drop a video or picture, or click'],
-  stills: ['Your reference', 'Its stills wait for your Agent'],
-  sample: ['See the sample', 'Your Agent made one Scene in it'],
+  stills: ['Your reference', 'Its stills wait for your AI'],
+  sample: ['See the sample', 'Your AI made one Scene in it'],
 }
 const stateOf = (r: Reference | null) => (r?.sample ? 'sample' : r ? 'stills' : 'empty')
 
@@ -84,7 +85,7 @@ function draw() {
     $(`own-${id}`).hidden = !text
   }
   const wrong = view === 'sample' ? now!.sample!.problems : []
-  $('own-status').textContent = failed || (wrong.length ? `Not whole yet: ${wrong.join('; ')}. Your Agent may still be at work.` : '')
+  $('own-status').textContent = failed || (wrong.length ? `Not whole yet: ${wrong.join('; ')}. Your AI may still be at work.` : '')
   ;($('own-main') as HTMLButtonElement).disabled = wrong.length > 0
   $('own-remove').hidden = view !== 'stills' && view !== 'sample'
   $('own-progress').hidden = view !== 'working'
@@ -274,10 +275,15 @@ export function wireReference(copy: typeof copyPrompt) {
 }
 
 /** Puts the entry in host. zone: where a dropped file is a reference. used: the user said yes, the Project has this Style now. */
+// Its prompt is for a program beside KapeCut. In a film begun here a video whose look and motion are liked is followed (#122), so nothing is offered there.
 export function offerReference(host: HTMLElement, zone: HTMLElement | null, used: Entry['used']) {
   const button = Object.assign(document.createElement('button'), { className: 'own-entry', innerHTML: `${icon('video')}<b></b><span></span>` })
   const target = zone ?? button
-  target.dataset.ownZone = ''
+  onOurs(() => {
+    button.hidden = isOurs()
+    if (isOurs()) delete target.dataset.ownZone
+    else target.dataset.ownZone = ''
+  })
   button.addEventListener('click', () => (dialog.showModal(), void refresh()))
   host.append(button)
   entries.push({ button, used })

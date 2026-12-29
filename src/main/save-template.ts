@@ -197,7 +197,7 @@ export async function stageTemplate(own: string, project: string, given: Pick, l
         continue
       }
       const text = repoint(file, await readText(join(project, file)), pages)
-      if (/["'`(=]\s*\/project\//.test(text)) throw new Error(`${file} names its files by /project/..., which is another film in the next Project. Have your Agent write those paths from the Scene's own folder`)
+      if (/["'`(=]\s*\/project\//.test(text)) throw new Error(`${file} names its files by /project/..., which is another film in the next Project. Have your AI write those paths from the Scene's own folder`)
       await writeFile(join(dir, to), text)
     }
     // The hand edits (ADR 0015) of the picked Scenes go along, or the clip would show the film without them.
@@ -260,7 +260,7 @@ export const encodedIn = (stage: Stage) => join(stage.dir, '.encoded.mp4')
 
 const ffmpeg = (args: string[], signal: AbortSignal) =>
   new Promise<void>((done, fail) =>
-    execFile('ffmpeg', args, { windowsHide: true, timeout: 120_000, signal }, (e, _out, err) => (e ? fail(new Error(signal.aborted ? 'Stopped' : `ffmpeg could not make the clip: ${(err || e.message).trim().slice(-300)}`)) : done())),
+    execFile('ffmpeg', args, { windowsHide: true, timeout: 120_000, signal }, (e, _out, err) => (e ? fail(new Error(signal.aborted ? 'Stopped' : (console.error('[kapecut] ffmpeg could not make the clip:', err || e.message), 'The moving picture of the Template could not be made. Try again'))) : done())),
   )
 
 /** The folder name for a Template's name: plain letters any OS takes. The name itself is on the card. */
@@ -276,7 +276,7 @@ const slug = (name: string) => {
 export async function finishTemplate(own: string, stage: Stage, stillAt: number, signal: AbortSignal): Promise<void> {
   try {
     const lost = stage.lost()
-    if (lost.length) throw new Error(`These Scenes load ${lost.join(', ')} in a way KapeCut cannot follow. Have your Agent write each path out whole in the Scene, then save again`)
+    if (lost.length) throw new Error(`These Scenes load ${lost.join(', ')} in a way KapeCut cannot follow. Have your AI write each path out whole in the Scene, then save again`)
     const clip = join(stage.dir, 'clip.mp4')
     await ffmpeg(remuxArgs(encodedIn(stage), [], clip), signal) // the picture only
     await ffmpeg(['-hide_banner', '-loglevel', 'error', '-y', '-ss', String(Math.max(0, stillAt)), '-i', clip, '-frames:v', '1', '-q:v', '3', join(stage.dir, 'still.jpg')], signal)

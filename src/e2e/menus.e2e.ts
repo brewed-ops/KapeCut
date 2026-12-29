@@ -104,7 +104,7 @@ test('every action runs from a menu', async () => {
     await expect.poll(copied).toContain('fix-notes.md')
 
     // Crew
-    await pick(page, 'Crew', 'Connect your agent')
+    await pick(page, 'Crew', 'Connect my AI program')
     await expect.poll(copied).not.toContain('fix-notes.md')
     expect(await copied()).toContain(basename(dir))
     await pick(page, 'Crew', 'Guide')
@@ -221,12 +221,12 @@ test('an action that cannot run now is greyed, in the window and in the native m
     // No Project: a folder can be opened, nothing else.
     await expect(page.locator('#stage .error')).toBeVisible({ timeout: 15_000 })
     await greyed(page, 'File', 'Open folder...', false)
-    for (const [menu, name] of [['File', 'Export...'], ['File', 'Add files...'], ['Edit', 'New Note'], ['Edit', 'Undo'], ['Scene', 'Play'], ['Sound', 'Mute audio'], ['Crew', 'Connect your agent']])
+    for (const [menu, name] of [['File', 'Export...'], ['File', 'Add files...'], ['Edit', 'New Note'], ['Edit', 'Undo'], ['Scene', 'Play'], ['Sound', 'Mute audio'], ['Crew', 'Connect my AI program']])
       await greyed(page, menu, name)
     await expect.poll(async () => (await native(app, 'File')).find((i) => i.label === 'Export...')?.enabled).toBe(false)
     // A greyed item does nothing and leaves its menu open.
     await open(page, 'Crew')
-    await item(page, 'Connect your agent').click({ force: true })
+    await item(page, 'Connect my AI program').click({ force: true })
     await expect(page.getByRole('menu', { name: 'Crew' })).toBeVisible()
     await app.close()
 

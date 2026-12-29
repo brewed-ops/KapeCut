@@ -22,14 +22,15 @@ export function handleConnect(o: { picked: () => AgentName | undefined; pick: (a
     const states = { claude, codex }
     return { used: usedOf(picked, states), picked, states }
   })
-  handle('connect:begin', async (_e, name: unknown, again: unknown): Promise<'ready' | Problem | 'stopped'> => {
+  handle('connect:begin', async (_e, name: unknown, again: unknown, renew: unknown): Promise<'ready' | Problem | 'stopped'> => {
     const agent = RUNNABLE.find((a) => a === name)
-    if (!agent) throw new Error('KapeCut cannot connect that Agent')
+    if (!agent) throw new Error('KapeCut cannot connect that AI')
     const before = now
     let signedIn = false
     const job = connectAgent({
       agent,
       again: again === true,
+      renew: renew === true,
       online: o.online,
       refresh: refreshPath,
       on: (p) => {

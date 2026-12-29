@@ -131,10 +131,10 @@ export type Connecting = {
 
 /**
  * Makes one Agent ready: its maker's installer when it is not there, then its own sign-in, which opens the maker's page in the
- * browser and hears from that page itself. again: sign in anew though it says it is signed in. refresh: PATH after an install.
+ * browser and hears from that page itself. again: sign in anew though it says it is signed in. renew: get the newest though it is there. refresh: PATH after an install.
  * after: wait for this first (an earlier one that is ending).
  */
-export function connectAgent(o: { agent: AgentName; again: boolean; online: () => boolean; refresh: () => Promise<void>; on: (p: Progress) => void; env?: Env; after?: Promise<void>; quiet?: number; patience?: number }): Connecting {
+export function connectAgent(o: { agent: AgentName; again: boolean; renew?: boolean; online: () => boolean; refresh: () => Promise<void>; on: (p: Progress) => void; env?: Env; after?: Promise<void>; quiet?: number; patience?: number }): Connecting {
   const env = o.env ?? process.env
   let stopped = false
   let end: (() => Promise<void>) | undefined // ends the program at work
@@ -212,7 +212,7 @@ export function connectAgent(o: { agent: AgentName; again: boolean; online: () =
   const work = async (): Promise<'ready' | Problem | 'stopped'> => {
     await o.after
     let state = await stateOf(o.agent, env)
-    if (state === 'missing' && !stopped) {
+    if ((state === 'missing' || o.renew) && !stopped) {
       const why = await install()
       if (why) return why
       state = await stateOf(o.agent, env)

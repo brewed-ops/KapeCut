@@ -254,7 +254,7 @@ test('the film comes first: Play ends a show before the next picture, and while 
     })
     save('project.json', JSON.stringify({ ...JSON.parse(film(['three.html', 'one.html', 'two.html'])), audio: [{ file: 'tone.wav', start: 1, volume: 1 }] }))
     await expect(page.locator('#lanes .lane')).toHaveCount(1)
-    await expect(page.locator('#crew-list li').last()).toContainText('project.json')
+    await expect(page.locator('#crew-list li').last()).toContainText('changed the film')
     await page.waitForTimeout(1200)
     await expect(page.locator('#play-state')).toHaveText('Playing')
     expect(await page.evaluate(() => (window as unknown as { seen: string[] }).seen)).toEqual([])

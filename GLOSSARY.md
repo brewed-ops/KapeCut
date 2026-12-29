@@ -195,7 +195,7 @@ A Project folder opened before it has a Scene: no project.json yet, or one with 
 _Avoid_: empty project, new project
 
 **Agent**:
-The AI coding tool the user builds and fixes Scenes with: Claude Code, Codex, OpenCode or any other that can read and write files. The user pastes KapeCut's prompts into it, or presses a button and KapeCut starts Claude Code or Codex itself (a **Run**).
+The AI coding tool the user builds and fixes Scenes with: Claude Code, Codex, OpenCode or any other that can read and write files. The user presses a button and KapeCut starts Claude Code or Codex itself (a **Run**), or runs one beside KapeCut and pastes KapeCut's prompts into it ("Use my own AI program"). On screen it is always "your AI", and never "agent".
 _Avoid_: Claude (except for what only Claude Code has), AI, bot, model
 
 **Crew**:
@@ -235,7 +235,7 @@ A ready-made look for a whole video that the user picks by watching it play: a w
 _Avoid_: theme (that is KapeCut's own colours), preset, skin
 
 **Style**:
-The copy of a Template, or of the look of a user's own reference, inside one Project, which the Agent follows for every Scene: its `style` folder. A Project has at most one.
+The copy of a Template, or of the look of a user's own reference, inside one Project, which the Agent follows for every Scene: its `style` folder. A Project has at most one. On screen it is the "look".
 _Avoid_: theme, brand kit
 
 **Reference**:
@@ -243,15 +243,15 @@ The user's own video or picture whose look they want, in the Project as hidden s
 _Avoid_: inspiration, source video, moodboard
 
 **Templates tab**:
-The tab beside the Library with the same wall of Templates, the Project's Style marked with a check. Using another one changes the Style: the old one goes to the OS trash, after a question when its files were edited. The Scenes stay as they are until the Agent gets the Restyle prompt.
+The tab beside the Library with the same wall of Templates, the Project's Style marked with a check. Using another one changes the Style: the old one goes to the OS trash, after a question when its files were edited. The Scenes stay as they are until the user asks the Agent to redraw them.
 _Avoid_: style picker, theme switcher
 
 **New Project screen**:
-"Where will you post it?": the Platforms, the size and the way to start, in the editor's place, beside a small film in the picked shape. Shows in a folder with no project.json and no Style, and from **Change** in Set-up state. Following a video, starting from scratch or using your own agent writes the choice into project.json; a Project with Scenes never shows it.
+"Where will you post it?": the Platforms, the size and the way to start, in the editor's place, beside a small film in the picked shape. Shows in a folder with no project.json and no Style, and from **Change** in Set-up state. Following a video, starting from scratch or using your own AI program writes the choice into project.json; a Project with Scenes never shows it.
 _Avoid_: wizard, onboarding, start screen
 
 **Brief**:
-What the user told a new Project before any Agent came: how they start, notes for the AI (from scratch: what the film is about), captions or not, and the **Video to follow**. Kept in `.kapecut/brief.json`, which KapeCut writes and the Agent reads (ADR 0018).
+What the user told a new Project before any Agent came: how they start, notes for your AI (from scratch: what the film is about), captions or not, and the **Video to follow**. Kept in `.kapecut/brief.json`, which KapeCut writes and the Agent reads (ADR 0018).
 _Avoid_: settings, prompt; its notes are not **Notes**, which are pinned on Frames
 
 **Video to follow**:
@@ -266,7 +266,7 @@ _Avoid_: wizard, import dialog
 The Scenes of a film that is being made, each with its length and a few words, in `.kapecut/plan.json`. Those that are not there yet stand on the Timeline as outlines, no part of the film.
 
 **Request**:
-A change of the film the user asked for in plain words, in the box under the Stage. Kept with its answer in `.kapecut/film/asks.json`; one that waits is never lost (ADR 0021).
+A change of the film the user asked for in plain words, in the box under the Stage, or with a button that asks for one job ("Ask your AI to fix the open Notes"; `agent/asks.ts` has their words, `change.md` what to do for each). Kept with its answer in `.kapecut/film/asks.json`; one that waits is never lost (ADR 0021).
 
 **Look**:
 KapeCut draws the film, checks it, and hands pictures and faults to the AI that made it, which cannot see it itself. At most two after a film (ADR 0021).
@@ -307,8 +307,11 @@ _Avoid_: onboarding, installer, wizard
 ffmpeg and ffprobe, in words for the user. The user's own when they can do all KapeCut needs, else the ones KapeCut fetches by itself into its app data folder (ADR 0020). What needs them waits and goes on by itself.
 _Avoid_: ffmpeg, codec, dependency (on screen; Settings > Setup names FFmpeg for its licence)
 
+**Prompts to copy**:
+The seven below are for a Project made with an AI program the user runs beside KapeCut, and for older ones. A film begun in KapeCut has a button that asks instead (**Request**).
+
 **Connect prompt**:
-The text the "Connect your agent" button copies: where the KapeCut instructions are, the Project folder, the Session file to check, its Style when it has one, and what to ask the user first.
+The text the "Connect my AI program" button copies: where the KapeCut instructions are, the Project folder, the Session file to check, its Style when it has one, and what to ask the user first.
 
 **Fix prompt**:
 The text the Notes window's **Copy Prompt** copies: where the KapeCut instructions are, the Project folder, the Session file to check, fix-notes.md and the open Notes by number (never their text). The SCENE ERROR overlay's **Copy fix prompt** copies one for a Scene error: the same first lines, then the Scene file and the error text.
@@ -335,7 +338,7 @@ The text the Setup window's **Copy Prompt** copies, while an Agent is found: eac
 `session.json` in KapeCut's app data folder, naming the Project open now. The Agent reads it to check it is working on that Project (ADR 0005).
 
 **Agent status**:
-What the header says beside the Crew's dock: not connected, active or idle, and "Agent working" in its place while the Crew shows what the Agent saves. Connected once the Agent has written its handshake (`.kapecut/agent.json`); idle after the idle time with no activity in the Project or the app.
+What the header says beside the Crew's dock: "AI not connected", "AI active" or "AI idle", and "AI working" in its place while the Crew shows what the Agent saves. Connected once the Agent has written its handshake (`.kapecut/agent.json`); idle after the idle time with no activity in the Project or the app.
 _Avoid_: Claude status, presence, online
 
 **Idle time**:
@@ -351,7 +354,7 @@ The app's palette: Dark (the default), Light (cool grey-white), Coffee (cream an
 A newer published GitHub Release of KapeCut, found by the check at launch or Check for updates in Settings > Updates. Windows and Linux download and install it there in two clicks; the Mac opens its Release page (ADR 0006).
 
 **Guide**:
-The short step panel Crew > Guide opens: open a folder, connect your Agent, watch the Scenes arrive, change them by hand and pin Notes, copy the Fix prompt, Export. Under the steps is the list of every key, which Crew > Keys goes to. Opens by itself on the first launch only.
+The short step panel Crew > Guide opens: the whole way from New project to Export, for both ways in, each step naming its real button. Under the steps is the list of every key, which Crew > Keys goes to. Opens by itself on the first launch only.
 _Avoid_: tutorial, tour, onboarding
 
 **Undo**:

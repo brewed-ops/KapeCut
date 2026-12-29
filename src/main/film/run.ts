@@ -188,7 +188,7 @@ async function askPrompt(o: Work, ask: Ask) {
   await rm(filmPath(o.project, 'hand.json'), { force: true })
   const film = await o.list()
   const about = { ...(await freeOf(o.project)), ...(film ? { film } : { film: await scenesNow(o.project) }), ...(ask.scene && { 'on screen': { scene: ask.scene, second: ask.sceneTime } }) }
-  return instructions(o.skill, 'change.md', `The film now: ${JSON.stringify(about)}\n\nThe request: ${JSON.stringify(ask.text)}`)
+  return instructions(o.skill, 'change.md', `${o.skill ? `KapeCut's instructions: ${o.skill.replace(/[\p{Cc}\p{Zl}\p{Zp}]/gu, '?')}\n` : ''}The film now: ${JSON.stringify(about)}\n\nThe request: ${JSON.stringify(ask.text)}`)
 }
 
 /** Makes the changes of hand edits the AI wrote down (change.md): only of values the user set or of a caption, which is KapeCut's own Part, and as one step for Undo. Says what went wrong, for the user. */

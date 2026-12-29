@@ -92,7 +92,7 @@ try {
     renameSync(`${guide}.x`, guide)
     await page.locator('#own-main:enabled').waitFor()
     await page.locator('#own-main').click()
-    await state('This is the Style now')
+    await state('This is the look now')
     await shoot('used')
   })
   await session('film', true, async ({ page, shoot, project, answer, state }) => {

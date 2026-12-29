@@ -100,7 +100,7 @@ async function withFollow(...runs: Run[]) {
 
 test('a drop, a click and a paste fill the boxes, each with its picture, length and Change; the copy to follow says no name', async () => {
   await withFollow(async (page, dir, app, bin) => {
-    await expect(page.getByText('No footage? Then the AI draws everything.')).toBeVisible()
+    await expect(page.getByText('No footage? Then your AI draws everything.')).toBeVisible()
     await expect(page.getByText('Somebody else’s video? Using it is up to you.')).toBeVisible()
     await expect(study(page)).toBeDisabled()
     await expect(page.locator('#follow-why')).toHaveText('Add the video to follow first.')
@@ -196,11 +196,11 @@ test('while a video comes in the rest can be filled in, Stop ends it, and quitti
       await dropOn(page, 'Video to follow', 'nice.mp4')
       await expect(follow(page)).toContainText('Copying nice.mp4')
       await page.getByRole('button', { name: 'No captions' }).click()
-      await page.getByLabel('Notes for the AI').pressSequentially('We open at 7')
+      await page.getByLabel('Notes for your AI').pressSequentially('We open at 7')
     },
     async (page, dir) => {
       await expect(page.locator('#follow')).toBeVisible({ timeout: 15_000 })
-      await expect(page.getByLabel('Notes for the AI')).toHaveValue('We open at 7')
+      await expect(page.getByLabel('Notes for your AI')).toHaveValue('We open at 7')
       await expect(page.getByRole('button', { name: 'No captions' })).toHaveAttribute('aria-pressed', 'true')
       await expect(footage(page)).toContainText('2 seconds')
       await expect(follow(page).getByRole('button', { name: 'Video to follow' })).toBeVisible()
@@ -210,7 +210,7 @@ test('while a video comes in the rest can be filled in, Stop ends it, and quitti
       await page.getByRole('button', { name: 'Back' }).click()
       await page.getByRole('button', { name: 'YouTube', exact: true }).click()
       await page.getByRole('button', { name: /^Follow a video/ }).click()
-      await expect(page.getByLabel('Notes for the AI')).toHaveValue('We open at 7')
+      await expect(page.getByLabel('Notes for your AI')).toHaveValue('We open at 7')
       await expect(footage(page)).toContainText('2 seconds')
       expect(JSON.parse(readFileSync(join(dir, 'project.json'), 'utf8')).platforms).toEqual(['youtube'])
     },
@@ -239,7 +239,7 @@ test('all of it by keyboard; what cannot be used is said in the box; a link and 
     })
     await expect(footage(page).getByRole('status')).toHaveText('KapeCut cannot get a video from a link. Save the video first, then drop the file here.')
     await page.keyboard.press('Tab')
-    await expect(page.getByLabel('Notes for the AI')).toBeFocused()
+    await expect(page.getByLabel('Notes for your AI')).toBeFocused()
     await page.keyboard.press('Tab')
     await expect(page.getByRole('button', { name: 'Back' })).toBeFocused()
     await page.keyboard.press('Tab')
@@ -266,7 +266,7 @@ test('Edit > Paste is there on this screen and hands the page a paste', async ()
 test('Study the video asks for an AI first: Not now keeps the screen, the notes and the button as they are', async () => {
   await withFollow(async (page, dir) => {
     await dropOn(page, 'Video to follow', 'nice.mp4')
-    await page.getByLabel('Notes for the AI').fill('My shop is Kape Corner')
+    await page.getByLabel('Notes for your AI').fill('My shop is Kape Corner')
     await study(page).click({ timeout: 15_000 })
     const connect = page.locator('#connect-ai')
     await expect(connect).toBeVisible({ timeout: 15_000 })

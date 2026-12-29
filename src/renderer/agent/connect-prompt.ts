@@ -19,7 +19,7 @@ const oneLine = (path: string) => path.replace(/[\p{Cc}\p{Zl}\p{Zp}]/gu, '?')
  */
 const MAX_ERROR = 500
 const visible = (text: string) => oneLine(text).replace(/\p{Cf}/gu, '?')
-const sceneText = (error: string) => {
+export const sceneText = (error: string) => {
   const chars = [...visible(error)]
   return chars.length > MAX_ERROR ? chars.slice(0, MAX_ERROR).join('') + ' (cut short)' : chars.join('')
 }

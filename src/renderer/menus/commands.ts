@@ -1,4 +1,5 @@
 import type { EditRole, MenuEntry, MenuModel } from '../../main/menu'
+import { ASK_LABELS } from '../agent/asks'
 import { inTurn } from './turn'
 
 /**
@@ -21,6 +22,8 @@ type Row = {
   role?: EditRole
   /** It has that command's keys too, and goes first while it can run and wants the press (takesKey). */
   instead?: string
+  /** Not in the menus until it has code, instead of greyed. */
+  late?: true
 }
 const LIST = [
   {
@@ -73,7 +76,7 @@ const LIST = [
       { id: 'note', label: 'New Note', keys: ['N'] },
       { id: 'pen', label: 'Pencil Note', keys: ['P'] },
       { id: 'hide-done', label: 'Hide done Notes' },
-      { id: 'fix-prompt', label: 'Copy Fix prompt' },
+      { id: 'fix-prompt', label: ASK_LABELS.notes },
       '-',
       { id: 'marker', label: 'Add marker', keys: ['Shift+M'], edits: true },
       { id: 'remove-marker', label: 'Remove marker', edits: true },
@@ -120,9 +123,9 @@ const LIST = [
       { id: 'post-to', label: 'Post to', edits: true },
       { id: 'safe-zone', label: 'Show safe zone', keys: ['S'] },
       '-',
-      { id: 'parts-prompt', label: 'Copy Parts prompt' },
-      { id: 'editable-prompt', label: 'Copy Editable Parts prompt' },
-      { id: 'restyle-prompt', label: 'Copy Restyle prompt' },
+      { id: 'parts-prompt', label: 'Copy Parts prompt', late: true },
+      { id: 'editable-prompt', label: ASK_LABELS.editable },
+      { id: 'restyle-prompt', label: ASK_LABELS.redraw },
       { id: 'part-lanes', label: 'Show Part Lanes' },
       { id: 'zoom-in', label: 'Zoom in on the Timeline', keys: ['+'], repeat: true },
       { id: 'zoom-out', label: 'Zoom out of the Timeline', keys: ['-'], repeat: true },
@@ -154,7 +157,7 @@ const LIST = [
   {
     label: 'Crew',
     items: [
-      { id: 'connect', label: 'Connect your agent' },
+      { id: 'connect', label: 'Connect my AI program' },
       { id: 'live-cursors', label: 'Live cursors' },
       { id: 'replay-build', label: 'Replay build', keys: ['R'] },
       { id: 'guide', label: 'Guide' },
@@ -178,6 +181,8 @@ export type Command = {
   takesKey?(e: KeyboardEvent): boolean
   /** Its label now, when that changes (Play, Pause). */
   label?(): string
+  /** True leaves it out of the menus. */
+  gone?(): boolean
   /** Makes it a toggle. */
   checked?(): boolean
   /** Makes it a list, greyed while empty; run gets the picked row's arg. */
@@ -284,7 +289,7 @@ export const keyList = (mac: boolean) =>
 export const menuModel = (mac: boolean, typing = false): MenuModel =>
   MENUS.map((m) => ({
     label: m.label,
-    items: m.items.map((i): MenuEntry => {
+    items: m.items.filter((i) => i === '-' || !(commands[i.id] ? commands[i.id]!.gone?.() : i.late)).map((i): MenuEntry => {
       if (i === '-') return { type: 'separator' }
       const c = i.role && typing ? undefined : commands[i.id]
       const key = (i.keys ?? rows.find((r) => r.id === i.instead)?.keys)?.[0]

@@ -2,6 +2,7 @@ import type { FilmLook, Media } from '../../main/save-template'
 import { kapecut } from '../bridge'
 import { $, errorText, toast } from '../dom'
 import { exportVideo } from '../export/export-video'
+import { isOurs, onOurs } from '../agent/ours'
 import { menusChanged, provide } from '../menus/commands'
 import { scaleSize, type Size } from '../viewer/project'
 import { toolsWait } from '../video-tools/video-tools-ui'
@@ -17,7 +18,7 @@ const PAGE = `<dialog class="confirm" id="save-template" aria-labelledby="save-t
   <h2 class="eyebrow" id="save-template-title">Save as Template</h2>
   <div id="save-template-lack" hidden>
     <p id="save-template-lacks"></p>
-    <p class="detail">A Template needs a written guide and a motion helper, so an Agent can make other Scenes in this look. Your Agent can write both from this film. Paste the prompt into it: this window goes on by itself once they are there.</p>
+    <p class="detail">A Template needs a written guide and a motion helper, so your AI can make other Scenes in this look. Your AI can write both from this film. <span id="save-template-how"></span>This window goes on by itself once they are there.</p>
   </div>
   <form id="save-template-form" hidden>
     <fieldset>
@@ -48,7 +49,8 @@ type Options = {
   open(pages: string[], url: (page: string) => string, signal: AbortSignal): Promise<{ scenes: Map<string, Drawn>; close(): void }>
   /** A save runs: nothing else may Export or change the Project. */
   busy(on: boolean): void
-  copyPrompt(missing: string[]): unknown
+  /** Has the user's AI write what is missing: asks it, or copies the prompt for it. */
+  write(missing: string[]): unknown
   saved(): unknown
 }
 
@@ -89,7 +91,7 @@ export function wireSaveTemplate(o: Options) {
   }
   const mediaRow = (m: Media, checked: boolean) => {
     const { li, label } = row(m.file, checked)
-    const why = m.style ? 'Part of the Style.' : ''
+    const why = m.style ? 'Part of the look.' : ''
     const use = m.scenes.length ? `${m.scenes.join(', ')} may not draw without it.` : ''
     label.append(text('name', m.file), text('why', `${mb(m.size)}${m.video ? ' video' : ''}. ${why} ${use}`.replace(/\s+/g, ' ').trim()))
     return li
@@ -103,7 +105,7 @@ export function wireSaveTemplate(o: Options) {
     mediaList.replaceChildren(...media.map((m) => mediaRow(m, said.get(m.file) ?? (m.style && !m.video))))
     at('media').hidden = !media.length
     const along = [...new Set(scenes.flatMap((s) => look!.along[s] ?? []))]
-    at('along').textContent = `Goes along: the Style${along.length ? `, ${named(along)}` : ''}.`
+    at('along').textContent = `Goes along: the look${along.length ? `, ${named(along)}` : ''}.`
     save.disabled = !scenes.length
   }
 
@@ -115,8 +117,8 @@ export function wireSaveTemplate(o: Options) {
     if (again && !form.hidden && !lacks.length) return
     at('lack').hidden = at('prompt').hidden = !lacks.length
     form.hidden = save.hidden = !!lacks.length
-    if (lacks.length === 2) at('lacks').textContent = 'This film has no Style of its own yet.'
-    else if (lacks.length) at('lacks').textContent = `The Style of this film has no ${lacks[0] === 'style/style.md' ? 'guide (style/style.md)' : 'motion helper (style/motion.js)'}.`
+    if (lacks.length === 2) at('lacks').textContent = 'The look of this film is not written down yet.'
+    else if (lacks.length) at('lacks').textContent = `One half of the look is not written down yet: ${lacks[0] === 'style/style.md' ? 'how it looks (style/style.md)' : 'how it moves (style/motion.js)'}.`
     if (lacks.length) return
     said.clear()
     name.value = ''
@@ -204,7 +206,7 @@ export function wireSaveTemplate(o: Options) {
     const ctl = new AbortController()
     let staged: Awaited<ReturnType<typeof kapecut.saveTemplate.begin>> | undefined
     setSaving(ctl)
-    progress('Copying the Style and the Scenes')
+    progress('Copying the look and the Scenes')
     let done = false
     try {
       staged = await kapecut.saveTemplate.begin({ name: name.value, line: line.value, scenes, take: ticked(mediaList), colors }, loaded())
@@ -232,7 +234,7 @@ export function wireSaveTemplate(o: Options) {
     const left = staged!.left[broke.file]
     if (left) requestAnimationFrame(() => at('media').scrollIntoView({ block: 'nearest' })) // once the text below has made the form shorter
     if (left) return `${broke.file} does not draw without ${left.join(', ')}. Tick it to take it along, or leave that Scene out.`
-    const reason = lost.length ? `it loads ${lost.join(', ')} in a way KapeCut cannot follow. Have your Agent write each path out whole in the Scene, then save again.` : error.slice(broke.page.length + 2)
+    const reason = lost.length ? `it loads ${lost.join(', ')} in a way KapeCut cannot follow. Have your AI write each path out whole in the Scene, then save again.` : error.slice(broke.page.length + 2)
     return `${broke.file} does not draw away from this Project: ${reason}`
   }
 
@@ -253,7 +255,11 @@ export function wireSaveTemplate(o: Options) {
   at('cancel').addEventListener('click', cancel)
   dialog.addEventListener('cancel', (e) => saving && (e.preventDefault(), cancel())) // Escape
   dialog.addEventListener('close', () => saving && cancel()) // a second Escape in a row closes without asking
-  at('prompt').addEventListener('click', () => look && o.copyPrompt(look.missing))
+  at('prompt').addEventListener('click', () => look && o.write(look.missing))
+  onOurs(() => {
+    at('how').textContent = isOurs() ? '' : 'Paste the prompt into it. '
+    at('prompt').textContent = isOurs() ? 'Ask your AI' : 'Copy prompt'
+  })
   // The Agent writes what was missing while the window waits.
   kapecut.onFileSaved((file) => {
     if (dialog.open && !saving && !at('lack').hidden && /^style\//.test(file)) void fill(true).catch((e) => (status.textContent = errorText(e)))

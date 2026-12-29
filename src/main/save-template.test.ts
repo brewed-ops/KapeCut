@@ -215,7 +215,7 @@ test('a clip ffmpeg cannot read leaves no Template', async () => {
   const [dir, own] = [film(), temp('own')]
   const stage = await stageTemplate(own, dir, pick(), {}, free)
   writeFileSync(join(stage.dir, '.encoded.mp4'), 'not a video')
-  await expect(finishTemplate(own, stage, 0, new AbortController().signal)).rejects.toThrow('ffmpeg')
+  await expect(finishTemplate(own, stage, 0, new AbortController().signal)).rejects.toThrow('could not be made')
   expect(readdirSync(own)).toEqual([])
 })
 

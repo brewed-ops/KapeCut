@@ -101,7 +101,7 @@ export function wirePartDrag(o: {
     if (!far) return void (at >= 0 && select.click('part', at, NO_KEYS), o.goTo(part))
     if (!move) return
     const changes = move.changes(by)
-    if (at < 0) return hand.show(null), hand.say('Your Agent took this Part out meanwhile, so it was not moved')
+    if (at < 0) return hand.show(null), hand.say('Your AI took this Part out meanwhile, so it was not moved')
     if (!Object.keys(changes).length) return hand.show(null), hand.hush()
     if (along) along.save(by, own.size, changes)
     else hand.save(end ? 'Trim Part' : own.size > 1 ? `Move ${own.size} Parts` : 'Move Part', changes)

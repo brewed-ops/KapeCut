@@ -43,12 +43,14 @@ async function remux(current: Job) {
   let err = ''
   ffmpeg.stderr.on('data', (d) => (err += d))
   return new Promise<void>((done, fail) => {
-    ffmpeg.on('error', (e) => fail(new Error(`Could not run ffmpeg: ${e.message}`)))
+    ffmpeg.on('error', (e) => (console.error('[kapecut] Could not run ffmpeg:', e), fail(new Error(NO_TOOLS))))
     ffmpeg.on('close', (code) => {
       if (code === 0) return done()
       // ffmpeg names the input it could not open; longest path first, so x.wav never takes the blame for x.wav.old.
       const bad = [...audio].sort((a, b) => b.path.length - a.path.length).find((a) => err.includes(a.path))
-      fail(new Error(`${bad ? `Audio file ${bad.file} could not be read. ` : ''}ffmpeg failed (${code}): ${err.trim().slice(-300)}`))
+      console.error(`[kapecut] ffmpeg failed (${code}): ${err.trim().slice(-2000)}`)
+      const full = /No space left on device/i.test(err)
+      fail(new Error(bad ? `the sound ${bad.file} could not be read. Take it out or put in another, then export again` : full ? 'the disk is full. Make some room, then export again' : 'the MP4 could not be written. Export again, or pick another folder'))
     })
   })
 }
@@ -62,6 +64,8 @@ const canMix = () =>
 const version = () =>
   new Promise<string>((done) => execFile('ffmpeg', ['-version'], { windowsHide: true, timeout: 5000 }, (_err, out) => done(ffmpegVersion(String(out ?? '')) ?? 'unknown')))
 
+const NO_TOOLS = 'the video tools could not be started. Restart KapeCut, then export again'
+
 /** Whether an Export is writing: quitting now would throw it away. */
 export const exporting = () => job !== null
 
@@ -71,7 +75,7 @@ export function handleExport(projectDir: () => string | null) {
     const dir = projectDir()
     if (!dir) throw new Error('No Project open')
     const inputs = await audioInputs(dir, audio)
-    if (inputs.length && !(await canMix())) throw new Error('This ffmpeg is too old to mix Audio files. Install ffmpeg 4.4 or newer')
+    if (inputs.length && !(await canMix())) throw new Error('the video tools on this computer are too old to put sound in. Get the newest ones, then export again')
     return { dir, inputs }
   }
   // Before the Scenes open at another size, which can take a while, so a missing file is reported first.

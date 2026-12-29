@@ -37,11 +37,11 @@ export const failed = (agent: AgentName, reason: Failure, detail?: string): End 
   const message = {
     stopped: `${name} was stopped. What it finished is kept.`,
     'not-installed': `${name} is not installed on this computer.`,
-    settings: `${name} could not work because of its own settings or hooks on this computer. Fix or turn those off, then try again.`,
-    old: `This version of ${name} is too old for KapeCut. Update it, then try again.`,
-    offline: `${name} could not reach the internet. Check your connection, then try again.`,
-    silent: `${name} said nothing for a long time, so KapeCut stopped it. Try again.`,
-    crashed: `${name} stopped before it was done. Try again.`,
+    settings: `${name} cannot work with the way it is set up on this computer. Use another AI, or ask the person who looks after this computer.`,
+    old: `This version of ${name} is too old for KapeCut. Get the new one, or use another AI.`,
+    offline: `${name} could not reach the internet. Check your connection, then press Go on.`,
+    silent: `${name} said nothing for a long time, so KapeCut stopped it. Press Go on to go on where it was.`,
+    crashed: `${name} stopped before it was done. Press Go on to go on where it was.`,
     'wrong-plan': `Your ${name} account’s plan does not work here. Use another account or another AI.`,
   }[reason]
   return { kind: 'failed', reason, message, detail }
@@ -59,7 +59,7 @@ export function meaning(agent: AgentName, words: string): End {
   // Claude warns about its sandbox on every run: that explains nothing.
   const lines = words.split('\n').map((l) => l.trim()).filter((l) => l && !l.startsWith('⚠'))
   const text = lines.join('\n')
-  if (PLAN.test(text)) return { kind: 'plan-used-up', message: `Your ${CALLED[agent]} plan is used up for now. Go on when it is back, or use another plan.` }
+  if (PLAN.test(text)) return { kind: 'plan-used-up', message: `Your ${CALLED[agent]} plan is used up for now. Go on when it is back, or use another AI.` }
   if (WRONG_PLAN.test(text)) return failed(agent, 'wrong-plan') // before sign-in: Claude's words for it name /login too
   if (SIGN_IN.test(text)) return { kind: 'needs-sign-in', message: `Sign in to ${CALLED[agent]} to go on.` }
   const why: Failure = OLD.test(text) ? 'old' : SETTINGS.test(text) ? 'settings' : OFFLINE.test(text) ? 'offline' : 'crashed'

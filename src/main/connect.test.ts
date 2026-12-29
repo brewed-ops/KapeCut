@@ -26,7 +26,7 @@ afterEach(async () => {
   await Promise.all(jobs.map((j) => j.stop()))
   rmSync(root, { recursive: true, force: true, maxRetries: 10 })
 })
-function begin(agent: AgentName, o: { again?: boolean; online?: () => boolean; quiet?: number; patience?: number } = {}) {
+function begin(agent: AgentName, o: { again?: boolean; renew?: boolean; online?: () => boolean; quiet?: number; patience?: number } = {}) {
   const heard: Progress[] = []
   const job = connectAgent({ agent, again: false, online: () => true, refresh: async () => {}, on: (p) => heard.push(p), env, ...o })
   jobs.push(job)
@@ -151,6 +151,15 @@ test('again: a new sign-in though the program says it is signed in', async () =>
   pc.set('how-login', 'wait')
   pc.set('page-done', 'plus')
   expect(await begin('codex', { again: true }).job.ended).toBe('ready')
+})
+
+test.skipIf(!MAC)('renew: the maker’s installer runs though the program is there, and the sign-in is kept', async () => {
+  pc.has('codex')
+  pc.signedIn('codex')
+  const { job, heard } = begin('codex', { renew: true })
+  expect(await job.ended).toBe('ready')
+  expect(calls()).toContain(`curl ${INSTALLERS.codex.sh.split(' ')[2]}`)
+  expect(heard.some((h) => h.kind === 'signing-in')).toBe(false)
 })
 
 test('Not now ends the sign-in and what an npm install puts around it, but not the browser it opened', async () => {
