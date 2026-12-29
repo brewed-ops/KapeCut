@@ -72,7 +72,7 @@ reserves the font's name, ship the maker's own file, not one you cut down.
 
 `skills/templates/<id>/`, as ADR 0011 lists it. Read `skills/templates/stand-in/` for the shape, not for the look.
 
-1. `kc-parts.js`: copy it from `skills/kapecut/`, unchanged. If Wispy is in it, copy `resources/wispy/wispy.js` in too: that file is the one source, its top says how it is used, and after a change there `npm run wispy:copy` puts it into every Template that has a copy (then make their clips again). A unit test compares both files with their source. Wispy's art is not under the MIT License: say so in `style.md`.
+1. `kc-parts.js`: copy it from `skills/kapecut/`, unchanged. If Wispy is in it, copy `resources/wispy/wispy.js` in too: that file is the one source, its top says how it is used, and after a change there `npm run wispy:copy` puts it into every Template that has a copy (then make their clips again). A unit test compares both files with their source. Wispy's art is not under the MIT License: say so in `style.md`. A Template with someone who talks is shown with KAPE, the pixel character: copy `kape.js` and only the pictures it uses from `skills/templates/rule-by-rule/`, draw it at whole pixels, and say in `style.md` how the user's own video takes its place. The same goes for KAPE's art and the License.
 2. `motion.js`: the measured moves, one function each, `move(g, t, part)`. Words, place, size, colour, start, end and easing come
    from `part` (ADR 0011), never from a number of its own: sizes inside a move are parts of `part.size`, `part.w` or `part.h`.
    Give the measured curve one of the four `ease` names, the closest, and use `part.enter(s)` for the other three. Where a

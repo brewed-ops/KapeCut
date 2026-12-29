@@ -2,135 +2,124 @@
 <html>
   <head>
     <meta charset="UTF-8" />
-    <title>Name the next step</title>
+    <title>Pick one</title>
     <style>html, body { margin: 0; } canvas { display: block; }</style>
   </head>
   <body>
     <canvas id="c" width="1080" height="1920"></canvas>
     <script src="../kc-parts.js"></script>
-    <script src="../wispy.js"></script>
+    <script src="../kape.js"></script>
     <script src="../motion.js?v=1"></script>
     <script>
       const { W, H, S } = motion.page()
       const { mix, spring, ring, smooth, out, into, clamp, hash, C } = motion
-      motion.speaker(null) // a person instead of Wispy: motion.speaker(kcVideo('../speaker.mp4')), see style.md
+      motion.speaker(null) // your own video instead of KAPE: motion.speaker(kcVideo('../speaker.mp4')), see style.md
       const high = H / 2 - S * 0.555
       const left = W / 2 - S * 0.4625
       const bad = (i, text, tag, fill, tagFill) => ({ id: `row-${i}`, lane: 'type', text, tag, fill, tagFill, from: 0, x: left + S * 0.024, y: high + S * (0.02 + 0.0805 * (i - 1)), w: S * 0.877, h: S * 0.073, size: S * 0.044, color: C.ink })
-      const SAY = [[0.12, 0.36, 'Rule'], [0.36, 0.66, 'one.'], [0.92, 1.18, 'Name'], [1.18, 1.3, 'the'], [1.3, 1.58, 'next'], [1.58, 1.96, 'step.'], [2.3, 2.56, 'Not'], [2.56, 2.78, 'the'], [2.78, 3.02, 'whole'], [3.02, 3.4, 'thing.'], [3.95, 4.2, 'Just'], [4.2, 4.42, 'the'], [4.42, 4.78, 'first'], [4.78, 5.15, 'one.']]
+      const SAY = [[0.12, 0.34, 'Rule'], [0.36, 0.66, 'one.', 1], [0.86, 1.08, 'Pick', 1], [1.1, 1.42, 'one.'], [4.9, 5.12, 'Open'], [5.14, 5.22, 'a'], [5.3, 5.62, 'shop.', 1]]
 
-      window.TOTAL = 5.5
-      window.EVENTS = [{ name: 'number', t: 0.04 }, { name: 'scrub', t: 2.35 }, { name: 'write', t: 3.7 }, { name: 'done', t: 4.95 }]
+      window.TOTAL = 6.4
+      window.EVENTS = [{ name: 'number', t: 0.04 }, { name: 'grab', t: 1.7 }, { name: 'shake', t: 2.05 }, { name: 'shake', t: 2.35 }, { name: 'tip out', t: 2.85 }, { name: 'on the head', t: 3.55 }, { name: 'the shop', t: 5.34 }]
       window.renderAt = kcParts(
         [
           { id: 'wall', lane: 'light', label: 'the wall', from: 0, color: C.warm },
           { id: 'number', lane: 'type', text: '1', from: 0.04, x: left, y: high - S * 0.1, w: S * 0.066, h: S * 0.066, size: S * 0.042, color: C.white },
-          { id: 'title', lane: 'type', text: 'Name the next step', from: 0.8, x: left + S * 0.09, y: high - S * 0.107, w: S * 0.6, h: S * 0.08, size: S * 0.064, color: C.white },
+          { id: 'title', lane: 'type', text: 'Pick one', from: 0.8, x: left + S * 0.09, y: high - S * 0.107, w: S * 0.56, h: S * 0.08, size: S * 0.068, color: C.white },
           { id: 'card', lane: 'layout', label: 'the card', from: 0, x: left, y: high, w: S * 0.925, h: S * 0.516, color: '#fff3b8' },
-          bad(1, 'Work on project', 'URGENT', '#ff6b6b', '#8c0f1f'),
+          bad(1, 'Open a coffee shop', 'URGENT', '#ff6b6b', '#8c0f1f'),
           bad(2, 'Emails!!!', 'NOW', '#ffd23f', '#d81e5b'),
           bad(3, 'Fix everything', 'TODAY', '#7bdc93', '#0b6b3a'),
           bad(4, 'Gym??', 'LATE', '#6cc4ff', '#1747a6'),
           bad(5, 'Read 40 tabs', 'ASAP', '#ff9fd6', '#9c1f78'),
           bad(6, 'Be better', 'OVERDUE', '#b9a2ff', '#4b2bb5'),
-          { id: 'old-1', lane: 'type', text: 'Work on', from: 0.95, to: 3.55, x: left + S * 0.055, y: high + S * 0.05, w: S * 0.48, h: S * 0.13, size: S * 0.112, color: C.ink },
-          { id: 'old-2', lane: 'type', text: 'project', from: 0.95, to: 3.55, x: left + S * 0.055, y: high + S * 0.165, w: S * 0.48, h: S * 0.13, size: S * 0.112, color: C.ink },
-          { id: 'line-1', lane: 'type', text: 'Write the', from: 3.6, x: left + S * 0.055, y: high + S * 0.05, w: S * 0.48, h: S * 0.13, size: S * 0.112, color: C.ink },
-          { id: 'line-2', lane: 'type', text: 'first line', from: 3.6, x: left + S * 0.055, y: high + S * 0.165, w: S * 0.48, h: S * 0.13, size: S * 0.112, color: C.ink },
-          { id: 'time', lane: 'type', text: '25', from: 0.95, x: left + S * 0.56, y: high + S * 0.095, w: S * 0.31, h: S * 0.31, size: S * 0.1, color: C.accent },
-          { id: 'voice', lane: 'type', text: 'Rule one. Name the next step.', from: 0.04, x: W / 2 - S * 0.4, y: high + S * 0.5385, w: S * 0.8, h: S * 0.074, size: S * 0.041, color: C.ink },
-          { id: 'speaker', lane: 'layout', label: 'the speaker', from: 0, x: W / 2 - S * 0.313, y: high + S * 0.607, w: S * 0.626, h: S * 0.804, color: C.accent, turn: 0, startAt: 4.2 },
+          { id: 'shop', lane: 'layout', label: 'the one thing, too big', from: 5.3, x: W / 2 + S * 0.09, y: high + S * 0.72, w: S * 0.1, h: S * 0.1, color: C.paper },
+          { id: 'voice', lane: 'type', text: 'Rule one. Pick one.', from: 0.04, x: W / 2 - S * 0.4, y: high + S * 0.5385, w: S * 0.8, h: S * 0.074, size: S * 0.041, color: C.ink },
+          { id: 'speaker', lane: 'layout', label: 'the speaker', from: 0, x: W / 2 - S * 0.313, y: high + S * 0.6, w: S * 0.626, h: S * 0.804, color: C.accent, startAt: 4 },
         ],
         motion.film((g, u, p) => {
-          const { wall, number, title, card, voice, speaker, time } = p
-          const rows = [1, 2, 3, 4, 5, 6].map((i) => p[`row-${i}`])
-          const [olds, news] = [[p['old-1'], p['old-2']], [p['line-1'], p['line-2']]]
-          const OPEN = olds[0].from
-          const [RUB, RUBBED] = [2.35, 3.45]
-          const WRITE = news[0].from + 0.1
-          const PER = 0.056 // s a letter
-          const LINE = 0.18 // s from the end of one line to the start of the next
-          const open = (v) => spring(v - OPEN, 150, 19)
-          // the paw goes back and forth over both lines, a little lower each time
-          const rub = (v) => {
-            const k = clamp((v - RUB) / (RUBBED - RUB))
-            return [olds[0].x + S * 0.21 + S * 0.225 * Math.sin((v - RUB) * 21 - 1.3), mix(olds[0].y + S * 0.05, olds[1].y + S * 0.105, k) + S * 0.012 * Math.sin(v * 42)]
-          }
-          // where the pen is: at the edge of the letter it is on
-          const pen = (v) => {
-            for (const [n, q] of news.entries()) {
-              const all = motion.letters(q.text, motion.fit(q, 650), 650)
-              const s = v - WRITE - (n ? news[0].text.length * PER + LINE : 0)
-              const end = all.length * PER
-              if (s < end || n === 1) {
-                const i = clamp(Math.floor(s / PER), 0, all.length - 1)
-                const f = clamp(s / PER - i)
-                return [q.x + all[i].x + all[i].w * f + S * 0.012, q.y + q.h * 0.62 - S * 0.03 * Math.abs(Math.sin(s * 34)) * (s > 0 && s < end ? 1 : 0)]
-              }
+          const { wall, number, title, card, voice, speaker, shop } = p
+          const [first, ...rows] = [1, 2, 3, 4, 5, 6].map((i) => p[`row-${i}`])
+          const [GRAB, TIP, LAND, SHED] = [1.7, 2.85, 3.55, 4.6]
+          const BIG = shop.from
+          const HAT = 1 // this row lands on the speaker's head
+          /** The board in its hands: three hard shakes, then over it goes and back. */
+          const hold = (v) => {
+            const load = smooth((v - GRAB) / 0.2) * (1 - smooth((v - GRAB - 0.27) / 0.08))
+            let [x, y, r] = [0, S * 0.016 * load + S * 0.014 * smooth((v - GRAB) / 0.06) * (1 - smooth((v - TIP - 0.3) / 0.1)), 0]
+            for (const [i, at] of [GRAB + 0.35, GRAB + 0.65, GRAB + 0.9].entries()) {
+              const s = (v - at) / 0.26
+              if (s > 0 && s < 1) (y += S * 0.05 * Math.sin(s * Math.PI * 2) * (1 + i * 0.2)), (x += S * 0.03 * [1, -1, 1][i] * Math.sin(s * Math.PI)), (r += [5, -6, 8][i] * Math.sin(s * Math.PI * 2))
             }
+            const tip = spring(v - TIP, 260, 17) * (1 - spring(v - TIP - 0.62, 170, 15))
+            return { x, y: y - S * 0.05 * tip, r: r - 13 * tip, turn: 16 * tip }
           }
-          const done = WRITE + (news[0].text.length + news[1].text.length) * PER + LINE
-          const cam = motion.shake(u, [[number.from + 0.05, 0.004]])
-          cam.x += S * 0.0022 * Math.sin(u * 1.7)
-          cam.y += S * 0.0026 * Math.sin(u * 2.3 + 1)
-          cam.zoom *= 1 + 0.03 * smooth((u - OPEN) / 0.5)
+          const at = hold(u)
+          // when each row lets go, and the time of the fall: fast, then nearly nothing, then fast
+          const free = (i) => TIP + 0.03 + [0.02, 0, 0.09, 0.05, 0.12][i]
+          const slow = (s) => 0.2 * out(s / 0.16, 2) + Math.max(0, s - 0.08) * 0.24 + into((s - 0.38) / 0.4, 2) * 0.5
+          const kick = BIG + 0.06 // the roof hits what is left of the list
+          const cam = motion.shake(u, [[number.from + 0.05, 0.004], [GRAB, 0.006], [GRAB + 0.48, 0.008], [GRAB + 0.78, 0.01], [TIP + 0.1, 0.016], [LAND, 0.014], [BIG + 0.08, 0.02, -90]])
+          cam.x += S * 0.0022 * Math.sin(u * 1.7 + 4)
+          cam.y += S * 0.0026 * Math.sin(u * 2.3 + 5)
+          const grips = u >= GRAB && u < TIP + 0.36
+          const act = {
+            say: SAY,
+            pose: [[-9, 'pull'], [0.1, 'point-up'], [0.8, 'idle'], [GRAB, 'grip'], [TIP + 0.36, 'whoa'], [LAND, 'bonk'], [LAND + 0.34, 'look-up'], [3.98, 'idle'], [SHED, 'bonk'], [SHED + 0.24, 'idle'], [4.88, 'point-up'], [BIG + 0.06, 'whoa'], [6.02, 'idle']],
+            blink: [1.5, 4.24, 6.16],
+            // it looks at you for a while, with that thing on its head
+            close: u >= 3.98 && u < SHED,
+            move: (v) => {
+              const a = hold(v)
+              const up = smooth((v - GRAB + 0.03) / 0.07) * (1 - into((v - TIP - 0.3) / 0.13, 2))
+              const shed = clamp((v - SHED) / 0.26)
+              return { x: (v >= GRAB && v < TIP + 0.4 ? a.x + a.r * S * 0.0035 : 0) + S * 0.05 * Math.sin(shed * Math.PI * 3) * (1 - shed), y: -S * 0.172 * up + (v < TIP + 0.4 ? a.y * 1.1 : 0) + S * 0.03 * Math.max(0, ring(v - LAND, 21, 8)) }
+            },
+          }
           motion.wall(g, u, wall, 0)
           motion.camera(g, cam, () => {
-            const k = open(u)
-            const rubs = u > RUB && u < RUBBED ? 1 : 0
-            motion.board(g, card, { x: rubs * S * 0.004 * Math.sin((u - RUB) * 21 - 2), r: rubs * 0.35 * Math.sin((u - RUB) * 21 - 2) + 0.7 * ring(u - done - 0.05, 22, 7), y: S * 0.006 * ring(u - done - 0.05, 22, 7) }, () => {
-              if (!motion.dry && k > 0.02) (g.fillStyle = C.paper), g.fillRect(card.x, card.y, card.w, card.h)
-              // the others make room: down and out, the last one first
-              rows.slice(1).forEach((r, i) => {
-                const s = open(u - (4 - i) * 0.022)
-                motion.row(g, r, { r: [0.7, -0.6, 1.2, -0.9, 0.8][i] + s * (i % 2 ? 5 : -5), x: [5, -4, 7, -3, 2][i], y: S * 0.56 * s })
-              })
-              // the first one opens until it is all there is
-              const r = rows[0]
-              if (!motion.dry && k < 0.995) {
-                g.save()
-                g.globalAlpha = 1 - smooth((k - 0.35) / 0.5)
-                g.fillStyle = motion.blend(r.fill, C.paper, k)
-                g.fillRect(mix(r.x, card.x, k), mix(r.y, card.y, k), mix(r.w, card.w, k), mix(r.h, card.h, k))
-                g.restore()
+            motion.cord(g, W / 2 + S * 0.2945 - S * 0.0324 * Math.exp(-Math.max(0, u - 0.1) * 1.3) * Math.cos(Math.max(0, u - 0.1) * 5), high + S * 0.751, 0, 0, u < 0.1)
+            const big = spring(u - BIG, 170, 15)
+            motion.board(g, card, { x: at.x, y: at.y + S * 0.012 * ring(u - BIG - 0.08, 22, 6), r: at.r, turn: at.turn + 4 * Math.sin(u * 1.3 + 1) * smooth((u - 3.6) / 0.6) + 8 * ring(u - BIG, 12, 5) }, (g) => {
+              if (!motion.dry) {
+                g.fillStyle = motion.blend(card.color, C.paper, smooth((u - TIP - 0.1) / 0.3))
+                g.fillRect(card.x, card.y, card.w, card.h)
               }
-              if (k < 0.02) motion.row(g, r, { r: -1.1 })
-              else if (u < olds[0].to)
-                motion.kept(g, card, ...olds, Math.min(1.05, k), (n, i, l) => {
-                  // a letter goes when the paw has been over it: smeared along, then it drops
-                  const y = (olds[n].y + S * 0.03 - olds[0].y) / S
-                  const s = u - RUB - 0.14 - y * 3.4 - hash(i * 3.7 + n) * 0.34
-                  if (s <= 0) return { x: rubs * S * 0.004 * Math.sin(u * 40 + i), r: rubs * 3 * Math.sin(u * 31 + i * 2) }
-                  return { x: S * 0.12 * (hash(i + n * 9) - 0.5) * out(s / 0.2, 2) + S * 0.1 * s * (i % 2 ? 1 : -1), y: S * 2.4 * s * s - S * 0.16 * s, r: (hash(i * 5 + n) - 0.5) * 700 * s, o: 1 - smooth((s - 0.35) / 0.2) }
-                })
-              if (u >= news[0].from)
-                motion.kept(g, card, ...news, 1, (n, i) => {
-                  const s = u - WRITE - (n ? news[0].text.length * PER + LINE : 0) - i * PER
-                  const z = spring(s, 620, 24)
-                  return { o: s <= 0 ? 0 : 1, sy: z, r: -14 * (1 - Math.min(1, z)), y: -S * 0.006 * ring(u - done - 0.05 - i * 0.012, 24, 8) }
-                })
-              // what is still missing
-              motion.dial(g, time, { turn: 0, ask: 1, z: spring(u - OPEN - 0.18, 260, 17), r: 6 * Math.sin(u * 1.4) })
+              if (u >= BIG && big > 0) {
+                motion.shadow(g, shop.x, shop.y - S * 0.02, S * 1.7, S * 0.3, 0.3)
+                motion.shop(g, { x: shop.x, y: shop.y + S * 0.62 * (1 - big), z: (S / 1080) * 2.2 }, ['day'], () => ({ r: 1.6 * ring(u - BIG - 0.1, 14, 5) }))
+              }
+              rows.forEach((r, i) => u < free(i) && motion.row(g, r, { r: [0.7, -0.6, 1.2, -0.9, 0.8][i] + (at.r ? 1.5 * Math.sin(u * 47 + i * 2) : 0), x: [5, -4, 7, -3, 2][i] + at.r * S * 0.0012 * (i % 2 ? 1 : -1) }))
+              if (u < kick) motion.row(g, first, { r: -1.1 * (1 - smooth((u - TIP) / 0.4)) })
             })
-            motion.head(g, u, number, title, [1, 3, card.x + card.w, number.y + number.h * 0.52])
-            motion.speaks(g, u, speaker, {
-              say: SAY,
-              pose: [[-9, 'talk'], [RUB, 'strain'], [RUBBED + 0.05, 'proud'], [WRITE - 0.1, 'stern'], [done, 'proud'], [done + 0.45, 'talk']],
-              look: [[-9, 0, 0], [0.95, -0.2, -0.7], [1.55, 0, 0], [RUB - 0.15, -0.5, -0.9], [RUBBED, 0, 0], [WRITE - 0.12, -0.6, -0.9], [WRITE + 0.75, -0.2, -0.9], [done + 0.1, 0, 0]],
-              move: (v) => {
-                const on = clamp((v - RUB) / 0.08) * clamp((RUBBED - v) / 0.08)
-                return { x: on * S * 0.008 * Math.sin((v - RUB) * 21 - 0.6), r: on * 1.6 * Math.sin((v - RUB) * 21 - 0.6) - 1.5 * smooth((v - WRITE) / 0.2) * (1 - smooth((v - done) / 0.2)), y: -S * 0.014 * ring(v - done, 20, 6) }
-              },
-              reach: {
-                // one finger's worth of paw for rule one, then the other does the work
-                R: [[-9, null], [0.05, W / 2 + S * 0.37, card.y + card.h + S * 0.235], [0.85, null], [done + 0.02, W / 2 + S * 0.36, card.y + card.h + S * 0.2], [done + 0.45, null]],
-                L: [[-9, null], [RUB - 0.3, card.x + S * 0.1, card.y + S * 0.1], ...motion.along(RUB, RUBBED, rub, false), [RUBBED + 0.03, card.x + S * 0.04, card.y + card.h + S * 0.14], [WRITE - 0.22, ...pen(WRITE)], ...motion.along(WRITE, done, pen, false), [done + 0.06, card.x + S * 0.05, card.y + card.h + S * 0.16], [done + 0.5, null]],
-              },
-              px: true,
-              seed: 11,
-            }, 0)
-            motion.voice(g, u, voice, SAY)
-            motion.mic(g, W / 2 + S * 0.02, H - S * 0.13, rubs * 1.2 * Math.sin(u * 21))
+            motion.head(g, u, number, title, [1, 3, card.x + card.w, number.y + number.h * 0.52], [[GRAB + 0.45, 0.6], [GRAB + 0.75, 0.6], [TIP + 0.05, 1], [LAND, 0.6], [BIG + 0.1, 1.3]])
+            const all = motion.speaks(g, u, speaker, act, { card: at.turn ? 0.75 : 1 })
+            // what is left of the list goes over the roof
+            if (u >= kick && u < kick + 0.8) {
+              const s = u - kick
+              motion.row(g, first, { x: S * 0.35 * s, y: -S * 2.3 * s + S * 0.5 * s * s, r: 95 * s, sx: 1 + s, sy: 1 + s, free: true })
+            }
+            motion.voice(g, u, voice, SAY, u < 4.86 ? GRAB - 0.16 : Infinity)
+            motion.mic(g, W * 0.165, H - S * 0.27 + S * 0.012 * ring(u - LAND, 24, 7))
+            rows.forEach((r, i) => {
+              if (u < free(i)) return
+              const s = u - free(i)
+              const q = slow(s)
+              const side = [-0.34, 0.03, 0.4, -0.52, 0.3][i]
+              const y0 = r.y + r.h / 2
+              const mid = r.x + r.w / 2
+              if (i !== HAT) return y0 + S * (0.35 * q + 3.1 * q * q) < H * 1.2 && motion.row(g, r, { x: side * S * 1.3 * q, y: S * (0.35 * q + 3.1 * q * q), r: at.r * Math.exp(-s * 3) + side * 210 * q, sx: 1 + q * [0.5, 0, 0.75, -0.25, 0.3][i], sy: (1 + q * [0.5, 0, 0.75, -0.25, 0.3][i]) * Math.cos(q * (2 + i)), free: true })
+              const crown = all ? kape.where(u, all, [100, 5]) : [W / 2, speaker.y + (act.move(u).y ?? 0)]
+              const lie = [crown[0], crown[1] - r.h * 0.3]
+              if (u < LAND) {
+                const k = clamp(s / (LAND - free(i)))
+                const way = clamp(slow(s) / slow(LAND - free(i)))
+                return motion.row(g, r, { x: mix(0, lie[0] - mid, k), y: mix(0, lie[1] - y0, way * way * 0.7 + way * 0.3), r: mix(at.r, -4, k) + 14 * Math.sin(k * 5) * (1 - k), sx: mix(1, 0.8, k), sy: mix(1, 0.8, k), free: true })
+              }
+              const f = Math.max(0, u - SHED - 0.1)
+              const z = act.close ? 0.94 : 0.8
+              motion.row(g, r, { x: lie[0] - mid + S * 1.9 * f, y: lie[1] - y0 - S * 0.5 * f + S * 3.4 * f * f, r: -4 + 6 * ring(u - LAND, 17, 5) + 260 * f, sx: z, sy: z, free: true })
+            })
           })
         }),
       )

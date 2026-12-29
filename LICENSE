@@ -26,10 +26,11 @@ The icons in src/renderer/icons.ts are Jiggicons, licensed to BrewedOps for use 
 KapeCut. They are not covered by the MIT License above and may not be reused
 outside KapeCut.
 
-Wispy, the ghost character, belongs to BrewedOps: its look, and the art in
-resources/wispy/wispy.js, in every copy of that file (skills/templates/*/wispy.js) and in the
-clips and stills of the Templates that show it. It is not covered by the MIT License above
-and may not be reused outside KapeCut.
+Wispy, the ghost character, and KAPE, the pixel character, belong to BrewedOps: their look,
+and the art in resources/wispy/wispy.js, in every copy of that file
+(skills/templates/*/wispy.js), in skills/templates/*/kape/ and in
+skills/templates/rule-by-rule/shop/, and in the clips and stills of the Templates that show
+them. They are not covered by the MIT License above and may not be reused outside KapeCut.
 
 The fonts in src/renderer/styles/fonts (Archivo Black, Geist, Geist Mono) are under
 the SIL Open Font License 1.1, not the MIT License; their licence texts are the

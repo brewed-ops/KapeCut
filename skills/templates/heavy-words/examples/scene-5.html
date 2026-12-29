@@ -16,18 +16,20 @@
       const left = W / 2 - S * 0.425
       const base = H / 2 + S * 0.04
 
-      window.TOTAL = 4.3
-      window.EVENTS = [{ name: 'dot', t: 0.72 }, { name: 'to the lens', t: 3.95 }]
+      window.TOTAL = 3.6
+      window.EVENTS = [{ name: 'dot', t: 0.72 }, { name: 'one more', t: 2.12 }, { name: 'to the lens', t: 3.25 }]
       window.renderAt = kcParts(
         [
           { id: 'deep', lane: 'light', label: 'the deep', from: 0, color: C.blue },
           { id: 'name', lane: 'type', text: 'Wispy', from: 0, x: left, y: base - S * 0.32, w: S * 0.85, h: S * 0.4, size: S * 0.4, color: C.white, ease: 'pop' },
-          { id: 'line', lane: 'type', text: 'One thing at a time.', from: 1.15, x: left + S * 0.012, y: base + S * 0.145, w: S * 0.8, h: S * 0.1, size: S * 0.084, color: C.white, ease: 'pop' },
+          { id: 'line', lane: 'type', text: 'One thing at a time.', from: 1, x: left + S * 0.012, y: base + S * 0.145, w: S * 0.8, h: S * 0.1, size: S * 0.084, color: C.white, ease: 'pop' },
+          { id: 'note', lane: 'layout', label: 'one more note', from: 1.3, texts: ['One more thing|can you do this too?'] },
           { id: 'ghost', lane: 'layout', label: 'the ghost', from: 0, x: W / 2 - S * 0.0825, y: H / 2, w: S * 0.165, h: S * 0.212, homeX: W / 2 - S * 0.0825, homeY: H / 2, color: C.blue, turn: 0 },
         ],
-        motion.film((g, u, { deep, name, line, ghost }) => {
+        motion.film((g, u, { deep, name, line, note, ghost }) => {
           const LAND = name.from + 0.72
-          const JUMP = 3.72
+          const JUMP = 3.02
+          const HIT = 2.12 // one more note comes down, and is sent away
           const { letters } = motion.lay(name)
           // it is the dot of the i; without an i it stands on the letter in the middle
           const n = Math.max(0, letters.some((l) => l.char === 'i') ? letters.findIndex((l) => l.char === 'i') : Math.floor(letters.length / 2))
@@ -38,7 +40,7 @@
           /** How tall the stem is: it gives way under the ghost and throws it off at the end. */
           const tall = (v) => {
             const crouch = smooth((v - JUMP + 0.3) / 0.22) * 0.3
-            return Math.max(0.1, 1 - ring(v - LAND, 21, 6) * 0.62 - (v < JUMP ? crouch : crouch * Math.exp(-(v - JUMP) * 30) - ring(v - JUMP, 24, 7) * 0.3))
+            return Math.max(0.1, 1 - ring(v - LAND, 21, 6) * 0.62 - 0.22 * smooth((v - HIT + 0.3) / 0.16) * (1 - smooth((v - HIT + 0.09) / 0.05)) - ring(v - HIT - 0.2, 24, 8) * 0.3 - (v < JUMP ? crouch : crouch * Math.exp(-(v - JUMP) * 30) - ring(v - JUMP, 24, 7) * 0.3))
           }
           const home = S * 0.28 / ghost.w // its size in the first Scene
           const feet = (v) => {
@@ -49,14 +51,17 @@
             if (v < JUMP) {
               const k = ring(v - LAND, 21, 6) * 0.4
               const crouch = smooth((v - JUMP + 0.3) / 0.22) * 0.26
-              return { x: X, y: foot - stem * tall(v), sx: 1 + (k + crouch) * 0.7, sy: 1 - k - crouch }
+              // up with its head against the note, and down again
+              const hop = clamp((v - HIT + 0.1) / 0.3)
+              const duck = 0.24 * smooth((v - HIT + 0.3) / 0.16) * (1 - smooth((v - HIT + 0.09) / 0.05)) + 0.3 * ring(v - HIT - 0.2, 24, 8) - 0.16 * Math.sin(hop * Math.PI)
+              return { x: X, y: foot - stem * tall(v) - S * 0.1 * Math.sin(hop * Math.PI), r: -10 * Math.sin(hop * Math.PI * 2) * (1 - hop), sx: 1 + (k + crouch + duck) * 0.7, sy: 1 - k - crouch - duck }
             }
             // to the lens: where the film begins
             const p = clamp((v - JUMP) / (window.TOTAL - JUMP))
             const z = 1 / mix(1, 1 / (home * 7.4), out(p, 1.5))
             return { x: mix(X, W / 2 - S * 0.1, smooth(p)), y: mix(foot - stem, H / 2 + S * 1.75, into(p, 1.6)) - S * 0.42 * Math.sin(Math.PI * Math.min(1, p * 1.15)) * (1 - p), z, r: -9 * Math.sin(p * 3), sx: 1 - 0.12 * Math.exp(-p * 9), sy: 1 + 0.24 * Math.exp(-p * 9) }
           }
-          const cam = motion.shake(u, [[LAND, 0.014], [JUMP, 0.01]])
+          const cam = motion.shake(u, [[LAND, 0.014], [HIT, 0.012, -60], [JUMP, 0.01]])
           cam.zoom *= 1 + 0.03 * smooth((u - LAND) / 3)
           motion.deep(g, u, deep, X, base - S * 0.12)
           motion.drift(g, u + 8, 1)
@@ -93,14 +98,22 @@
               }, motion.blend(line.color, C.blue, 0.22), 500)
               g.restore()
             }
+            // one more note, like a leaf; the head sends it out over the lens
+            if (u > note.from && u < HIT + 0.6) {
+              const p = clamp((u - note.from) / (HIT - note.from))
+              const s = Math.max(0, u - HIT)
+              const sway = Math.sin(p * 8.2 + 1.5) * (1 - p)
+              const top = foot - stem - ghost.h - S * 0.1
+              motion.put(g, X + S * 0.02 + S * 0.26 * sway + S * 1.7 * s, mix(-S * 0.25, top, p) - S * 2.2 * s + S * 2 * s * s, 26 * Math.cos(p * 8.2 + 1.5) * (1 - p) - 6 + 430 * s, 0.72 + 2.4 * s, 0.72 + 2.4 * s, () => motion.note(note.texts[0], 2)(g))
+            }
             const f = feet(u)
             motion.ghost(g, u, ghost, feet, {
-              pose: [[-9, 'fright'], [LAND + 0.22, 'ready'], [LAND + 0.75, 'proud'], [2.3, 'idle'], [3.1, 'ready'], [JUMP, 'cheer'], [JUMP + 0.22, 'fright']],
-              look: [[-9, 0, 0.6], [LAND + 0.2, -0.6, 0.6], [LAND + 0.55, 0.7, 0.6], [LAND + 0.85, 0, 0], [line.from + 0.5, 0, 0.9], [2.25, 0, 0], [3.35, 0, -0.2]],
+              pose: [[-9, 'fright'], [LAND + 0.22, 'ready'], [LAND + 0.7, 'proud'], [1.72, 'ready'], [HIT - 0.3, 'stern'], [HIT + 0.24, 'proud'], [JUMP - 0.3, 'ready'], [JUMP, 'cheer'], [JUMP + 0.22, 'fright']],
+              look: [[-9, 0, 0.6], [LAND + 0.2, -0.6, 0.6], [LAND + 0.55, 0.7, 0.6], [LAND + 0.85, 0, 0], [1.24, 0, 0.9], [1.62, 0.3, -0.9], [HIT + 0.05, 0.8, -0.6], [HIT + 0.42, 0, 0]],
               wear: ['band'],
               light: { color: '#5f6cff', x: 0, y: 1, k: 0.35 * (1 - smooth((u - JUMP) / 0.3)) },
               shade: 0.2 * (1 - smooth((u - JUMP) / 0.3)),
-              blink: [2.6],
+              blink: [2.72],
               seed: 4,
             })
           }

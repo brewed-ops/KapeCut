@@ -51,13 +51,14 @@ Everything is a push from something else. Nothing fades in, nothing slides in by
 - **Burst**: a blow of 0.1, then almost no time passes for 0.7, then it goes on. The word stands behind it.
 - **Break**: cracks for 1 Frame, plates that hang for 0.5, then they rush past as the actor sinks. `motion.shot` paints what breaks, `motion.shatter` breaks it, words and all.
 - **Rise**: in the dark, words come up from behind the edge of the card (spring 230, 17), letter after letter, and go back the same way when the work starts.
+- **The page**: what the work makes comes up out of the card like paper out of a typewriter, one line every 0.32, each with a knock (spring 420, 20). Done, it is torn off and hangs in the air until the next card. Its lines are `texts` of its Part.
 - **Rollers**: numbers turn, the slow ones snap over at the end of each step. `motion.rollers`.
 - **Camera**: `motion.shake` for each hit, along the way of the hit, 0.004 to 0.034. A slow push of 7% while nothing else moves. No other camera move.
 - **Blur**: `motion.film` around every Scene. It draws a fast Frame 3 to 18 times and averages; the lens is open for 0.024.
 
 ## Pace
 
-23 to 26 s, five Scenes. Hits come 0.3 to 0.55 apart, then one hold of 1 s or more where nearly nothing moves. There are four holds: the finished line, the push against the big word, the heap with one paw, the work. The break is at about two thirds of the way in, and it is the loudest thing in the film.
+22 to 25 s, five Scenes. Hits come 0.3 to 0.55 apart, then one hold of 1 s or more where nearly nothing moves. There are three holds: the finished line, the push against the big word, the heap with one paw. While it works the picture is quiet but never still: lines appear, minutes run. The break is at about two thirds of the way in, and it is the loudest thing in the film.
 
 Each cut has a reason you can see: the floor drops away and the next Scene has the fall; a shadow grows and the next Scene has what throws it; it leaps out at the top, the camera goes after it, and the name comes down with it. The last Frame is the actor at the lens, and so is the first.
 
@@ -79,5 +80,5 @@ Each cut has a reason you can see: the floor drops away and the next Scene has t
 - `examples/scene-1.html`: a line is stamped out word by word; a note lands on the actor and the floor goes.
 - `examples/scene-2.html`: two lines slam in, one huge word attacks, is held and shoved out.
 - `examples/scene-3.html`: the avalanche, the heap, the shout, the break. The words on the notes are `texts` of its Part.
-- `examples/scene-4.html`: one card in the dark, its button stamped, time that rolls by, the next card.
-- `examples/scene-5.html`: the name, with the actor as the dot of its i (without an i it stands on the middle letter), one line, the leap to the lens.
+- `examples/scene-4.html`: one card in the dark, its button stamped, time that rolls by, a page that gets written, the next card.
+- `examples/scene-5.html`: the name, with the actor as the dot of its i (without an i it stands on the middle letter), one line, one more note that is sent away, the leap to the lens. It is short on purpose: 3.6.

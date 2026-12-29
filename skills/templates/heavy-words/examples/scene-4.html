@@ -32,10 +32,11 @@
           { id: 'task-2', lane: 'type', text: 'Call Mom back', from: 4.74, x: left + S * 0.055, y: deck + S * 0.04, w: S * 0.6, h: S * 0.07, size: S * 0.056, color: C.ink },
           { id: 'time', lane: 'type', text: '25:00', from: 0.1, x: left + S * 0.048, y: deck + S * 0.175, w: S * 0.46, h: S * 0.2, size: S * 0.19, color: C.ink },
           { id: 'start', lane: 'type', text: 'Start', from: 0.1, x: left + S * 0.56, y: deck + S * 0.245, w: S * 0.235, h: S * 0.115, size: S * 0.058, color: '#ffffff', fill: C.blue },
+          { id: 'page', lane: 'layout', label: 'what it makes', from: 2.42, texts: ['Page one.', 'It was late, and', 'the page was white.', 'So I sat down', 'and began.'], x: W / 2 + S * 0.015, y: deck - S * 0.55, w: S * 0.4, h: S * 0.55, size: S * 0.037, color: '#fbf9f2' },
           { id: 'waiting', lane: 'layout', label: 'what can wait', from: 0.1, texts: ['Pay the bill', 'Water the plants', 'Fix the door'] },
           { id: 'ghost', lane: 'layout', label: 'the ghost', from: 0, x: W / 2 - S * 0.14, y: deck - S * 0.36, w: S * 0.28, h: S * 0.36, homeX: W / 2 - S * 0.14, homeY: deck - S * 0.36, color: C.blue, turn: 0 },
         ],
-        motion.film((g, u, { deep, just, this: that, then, next, card, task, 'task-2': task2, time, start, waiting, ghost }) => {
+        motion.film((g, u, { deep, just, this: that, then, next, card, task, 'task-2': task2, time, start, page, waiting, ghost }) => {
           const PRESS = 1.62
           const SIT = 2.2
           const DONE = 4.2
@@ -53,8 +54,8 @@
             { at: 0.3, x: W / 2, y: top },
             { at: 0.86, x: right, y: top, up: S * 0.12, air: 0.28, hard: 0.35 },
             { at: PRESS, x: start.x + start.w / 2, y: button, up: S * 0.3, air: 0.4, hard: 0.75, crouch: 0.32 },
-            { at: SIT, x: W / 2 - S * 0.1, y: top, up: S * 0.36, air: 0.38, spin: -1, hard: 0.45 },
-            { at: DONE + 0.36, x: W / 2 - S * 0.02, y: top, up: S * 0.16, air: 0.24, hard: 0.35 },
+            { at: SIT, x: W / 2 - S * 0.2, y: top, up: S * 0.36, air: 0.38, spin: -1, hard: 0.45 },
+            { at: DONE + 0.36, x: W / 2 - S * 0.17, y: top, up: S * 0.16, air: 0.24, hard: 0.35 },
             { at: FLIP + 0.42, x: right, y: top, up: S * 0.34, air: 0.42, spin: 1, hard: 0.6 },
             { at: LEAP + 0.3, x: right - S * 0.12, y: -S * 0.5 - H * 1.2, up: 0, air: 0.3, crouch: 0.4 },
           ]
@@ -96,6 +97,45 @@
             rises(that, 1.86)
             rises(then)
             rises(next)
+            // what it makes: a page comes up out of the card, one line at a time, and is torn off when it is done
+            const lines = page.texts
+            const beat = (DONE - 0.12 - page.from) / lines.length
+            const n = (u - page.from) / beat
+            if (n > 0 && u < FLIP + 0.5) {
+              const lead = page.size * 1.62
+              const all = lines.length
+              // each line turns the page up by one, with a knock
+              let high = S * 0.12
+              for (let i = 0; i < all; i++) high += (i ? lead : S * 0.175) * spring(u - page.from - i * beat, 420, 20)
+              const tear = spring(u - DONE, 300, 13)
+              const off = Math.max(0, u - FLIP + 0.04)
+              high += S * 0.09 * tear
+              const cx = page.x + page.w / 2
+              const cy = edge - high + page.h / 2
+              motion.put(g, cx + S * 0.7 * off * off, cy - S * 1.4 * off - S * 5 * off * off, 0.5 * Math.sin(n * 6.3) + 4 * tear + 70 * off, 1 + 0.7 * off, 1 + 0.7 * off, () => {
+                motion.slip('page', page.w, page.h, (c, w, h) => {
+                  const k = c.createLinearGradient(0, 0, w * 0.3, h)
+                  k.addColorStop(0, page.color)
+                  k.addColorStop(1, '#d9dbef')
+                  c.fillStyle = k
+                  c.fillRect(0, 0, w, h)
+                }, { color: page.color, round: 0.012, dark: 0.45 })(g)
+                if (motion.dry) return
+                g.textAlign = 'left'
+                lines.forEach((line, i) => {
+                  const typed = Math.floor(clamp((n - i) / 0.8) * line.length + 0.001)
+                  if (n < i) return
+                  const [x, y] = [-page.w / 2 + S * 0.034, -page.h / 2 + S * 0.075 + lead * i]
+                  g.fillStyle = C.ink
+                  motion.setFont(g, page.size * (i ? 1 : 1.12), i ? 500 : 700)
+                  g.fillText(line.slice(0, typed), x, y)
+                  if (n < i + 1 && u < DONE - 0.1) {
+                    g.fillStyle = C.blue
+                    g.fillRect(x + g.measureText(line.slice(0, typed)).width + S * 0.004, y - page.size * 0.78, S * 0.005, page.size * 0.98)
+                  }
+                })
+              })
+            }
             g.restore()
 
             const cx = card.x + card.w / 2
@@ -215,7 +255,7 @@
             motion.shadow(g, f.x, (u > PRESS - 0.2 && u < SIT - 0.3 ? button(u) : edge) + S * 0.004, ghost.w * 1.1, S * 0.035, u < meet ? 0 : 0.4 * (1 - (f.air ?? 0)), '10,16,90')
             motion.ghost(g, u, ghost, feet, {
               pose: [[-9, 'proud'], [meet, 'fright'], [0.75, 'ready'], [PRESS - 0.4, 'stern'], [PRESS + 0.12, 'proud'], [SIT + 0.2, 'talk'], [DONE, 'cheer'], [FLIP + 0.2, 'proud'], [FLIP + 0.72, 'ready']],
-              look: [[-9, 0, 0], [meet - 0.05, 0, 0.9], [0.62, 0.3, -0.5], [1.05, 0.2, 0.9], [PRESS + 0.1, 0, 0], [SIT + 0.15, 0.65, 0.6], [DONE, 0, -0.1], [FLIP + 0.1, 0.4, 0.4], [FLIP + 0.55, -0.7, -0.3], [window.TOTAL - 0.3, 0, -1]],
+              look: [[-9, 0, 0], [meet - 0.05, 0, 0.9], [0.62, 0.3, -0.5], [1.05, 0.2, 0.9], [PRESS + 0.1, 0, 0], [SIT + 0.15, 0.65, 0.6], [3.3, 0.8, -0.3], [3.62, 0.65, 0.6], [DONE, 0.8, -0.4], [FLIP + 0.1, 0.4, 0.4], [FLIP + 0.55, -0.7, -0.3], [window.TOTAL - 0.3, 0, -1]],
               wear: ['band'],
               laptop: open,
               float: 0,
@@ -227,7 +267,7 @@
           })
           // while it works, the rest of the picture goes quiet
           if (calm > 0 && !motion.dry) {
-            const dark = g.createRadialGradient(W / 2, deck, S * 0.45, W / 2, deck, S * 1.05)
+            const dark = g.createRadialGradient(W / 2, deck - S * 0.08, S * 0.56, W / 2, deck - S * 0.08, S * 1.1)
             dark.addColorStop(0, 'rgba(4,8,25,0)')
             dark.addColorStop(1, `rgba(4,8,25,${0.75 * calm})`)
             g.fillStyle = dark

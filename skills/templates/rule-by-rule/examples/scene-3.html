@@ -2,105 +2,157 @@
 <html>
   <head>
     <meta charset="UTF-8" />
-    <title>Give it an end</title>
+    <title>Cut it up</title>
     <style>html, body { margin: 0; } canvas { display: block; }</style>
   </head>
   <body>
     <canvas id="c" width="1080" height="1920"></canvas>
     <script src="../kc-parts.js"></script>
-    <script src="../wispy.js"></script>
+    <script src="../kape.js"></script>
     <script src="../motion.js?v=1"></script>
     <script>
       const { W, H, S } = motion.page()
       const { mix, spring, ring, smooth, out, into, clamp, hash, C } = motion
-      motion.speaker(null) // a person instead of Wispy: motion.speaker(kcVideo('../speaker.mp4')), see style.md
+      motion.speaker(null) // your own video instead of KAPE: motion.speaker(kcVideo('../speaker.mp4')), see style.md
       const high = H / 2 - S * 0.555
       const left = W / 2 - S * 0.4625
-      const SAY = [[0.12, 0.36, 'Rule'], [0.36, 0.66, 'two.'], [0.9, 1.1, 'Give'], [1.1, 1.24, 'it'], [1.24, 1.4, 'an'], [1.4, 1.75, 'end.'], [2.05, 2.4, 'Twenty'], [2.4, 2.66, 'five'], [2.66, 3.05, 'minutes.'], [3.45, 3.62, 'Then'], [3.62, 3.76, 'you'], [3.76, 4.15, 'stop.']]
+      const FROM = 0
+      // the good list, the lowest job first, as the pieces stand on each other
+      const job = (i, text, time) => ({ id: `job-${i}`, lane: 'type', text, time, from: FROM, x: left + S * 0.036, y: high + S * (0.43 - 0.084 * (i - 1)), w: S * 0.21, h: S * 0.05, size: S * 0.043, color: C.ink })
+      const PIECES = [['base', 'front'], ['room'], ['awning'], ['roof'], ['cup']]
+      const LIFT = [0, -56, -108, -168, -226] // how far apart they hang, in stage pixels
+      const ORDER = ['base', 'room', 'awning', 'front', 'roof', 'cup']
+      const nth = (name) => PIECES.findIndex((p) => p.includes(name))
+      const SAY = [[0.12, 0.34, 'Rule'], [0.36, 0.66, 'two.', 1], [0.86, 1.06, 'Cut', 1], [1.08, 1.18, 'it'], [1.2, 1.5, 'up.'], [3.15, 3.38, 'Five'], [3.4, 3.68, 'small', 1], [3.7, 4.08, 'jobs.']]
 
-      window.TOTAL = 4.6
-      window.EVENTS = [{ name: 'number', t: 0.04 }, { name: 'wind', t: 1.75 }, { name: 'bell', t: 3.12 }]
+      window.TOTAL = 4.7
+      window.EVENTS = [{ name: 'number', t: 0.04 }, { name: 'cut', t: 1.72 }, { name: 'cut', t: 2.04 }, { name: 'cut', t: 2.36 }, { name: 'cut', t: 2.68 }]
       window.renderAt = kcParts(
         [
           { id: 'wall', lane: 'light', label: 'the wall', from: 0, color: C.warm },
           { id: 'number', lane: 'type', text: '2', from: 0.04, x: left, y: high - S * 0.1, w: S * 0.066, h: S * 0.066, size: S * 0.042, color: C.white },
-          { id: 'title', lane: 'type', text: 'Give it an end', from: 0.78, x: left + S * 0.09, y: high - S * 0.107, w: S * 0.6, h: S * 0.08, size: S * 0.064, color: C.white },
+          { id: 'title', lane: 'type', text: 'Cut it up', from: 0.8, x: left + S * 0.09, y: high - S * 0.107, w: S * 0.56, h: S * 0.08, size: S * 0.068, color: C.white },
           { id: 'card', lane: 'layout', label: 'the card', from: 0, x: left, y: high, w: S * 0.925, h: S * 0.516, color: C.paper },
-          { id: 'line-1', lane: 'type', text: 'Write the', from: 0, x: left + S * 0.055, y: high + S * 0.05, w: S * 0.48, h: S * 0.13, size: S * 0.112, color: C.ink },
-          { id: 'line-2', lane: 'type', text: 'first line', from: 0, x: left + S * 0.055, y: high + S * 0.165, w: S * 0.48, h: S * 0.13, size: S * 0.112, color: C.ink },
-          { id: 'time', lane: 'type', text: '25', from: 0, x: left + S * 0.56, y: high + S * 0.095, w: S * 0.31, h: S * 0.31, size: S * 0.1, color: C.accent },
-          { id: 'voice', lane: 'type', text: 'Rule two. Give it an end.', from: 0.04, x: W / 2 - S * 0.4, y: high + S * 0.5385, w: S * 0.8, h: S * 0.074, size: S * 0.041, color: C.ink },
-          { id: 'speaker', lane: 'layout', label: 'the speaker', from: 0, x: W / 2 - S * 0.313, y: high + S * 0.607, w: S * 0.626, h: S * 0.804, color: C.accent, turn: 0, startAt: 9.7 },
+          job(1, 'Floor', '20 min'),
+          job(2, 'Room', '25 min'),
+          job(3, 'Awning', '10 min'),
+          job(4, 'Roof', '25 min'),
+          job(5, 'Cup', '5 min'),
+          { id: 'shop', lane: 'layout', label: 'the pieces', from: 0, x: W / 2 + S * 0.15, y: high + S * 0.497, w: S * 0.1, h: S * 0.1, color: C.paper },
+          { id: 'voice', lane: 'type', text: 'Rule two. Cut it up. Five small jobs.', from: 0.04, x: W / 2 - S * 0.4, y: high + S * 0.5385, w: S * 0.8, h: S * 0.074, size: S * 0.041, color: C.ink },
+          { id: 'speaker', lane: 'layout', label: 'the speaker', from: 0, x: W / 2 - S * 0.313, y: high + S * 0.6, w: S * 0.626, h: S * 0.804, color: C.accent, startAt: 10.4 },
         ],
         motion.film((g, u, p) => {
-          const { wall, number, title, card, voice, speaker, time } = p
-          const [WIND, WOUND] = [1.75, 3.08]
-          const [cx, cy, R] = [time.x + time.w / 2, time.y + time.h / 2, time.w * 0.43]
-          // three pushes round, each a little shorter: a dial with a spring in it
-          const turn = (v) => {
-            const s = clamp((v - WIND) / (WOUND - WIND))
-            const step = s * 3
-            const i = Math.min(2, Math.floor(step))
-            return clamp((i + smooth((step - i) / 0.8)) / 3)
+          const { wall, number, title, card, voice, speaker, shop } = p
+          const jobs = [1, 2, 3, 4, 5].map((i) => p[`job-${i}`])
+          const CUTS = [1.72, 2.04, 2.36, 2.68] // the cup first, then the roof, down to the floor
+          const cut = (i) => CUTS[4 - i] ?? -9 // when piece i comes off the one under it
+          // one line of the good list: a ring that gets its tick, the job, how long it takes
+          const line = (g, part, k, done = 0, grey = 0) => {
+            if (k <= 0.01) return
+            const r = S * 0.0165
+            motion.put(g, part.x + r, part.y + part.h / 2, 0, k, k, () => {
+              if (motion.dry) return
+              g.globalAlpha *= 1 - 0.72 * grey
+              g.lineWidth = S * 0.0042
+              g.strokeStyle = done > 0 ? C.accent : part.color
+              g.fillStyle = C.accent
+              g.beginPath()
+              g.arc(0, 0, r, 0, 7)
+              done > 0 ? g.fill() : g.stroke()
+              if (done > 0) {
+                g.strokeStyle = '#ffffff'
+                g.lineCap = g.lineJoin = 'round'
+                g.lineWidth = S * 0.005
+                g.setLineDash([S * 0.034 * clamp(done), S])
+                g.beginPath()
+                g.moveTo(-r * 0.45, r * 0.02)
+                g.lineTo(-r * 0.1, r * 0.4)
+                g.lineTo(r * 0.5, -r * 0.38)
+                g.stroke()
+                g.setLineDash([])
+              }
+              motion.text(g, part.text, r + S * 0.018, part.size * 0.18, part.size, part.color, 650)
+              motion.text(g, part.time, r + S * 0.019, part.size * 0.18 + S * 0.029, S * 0.028, C.grey, 550)
+            })
           }
-          const knob = (v) => {
-            const a = -Math.PI / 2 + turn(v) * Math.PI * 2
-            return [cx + Math.cos(a) * R * big(v), cy + Math.sin(a) * R * big(v)]
-          }
-          const big = (v) => 1 + 0.12 * spring(v - 1.35, 260, 18) - 0.12 * spring(v - WOUND - 0.05, 300, 12)
-          const bell = u - WOUND - 0.06
-          const cam = motion.shake(u, [[number.from + 0.05, 0.004], [WOUND + 0.06, 0.007]])
+          // what hangs in the air throws its shadow on what is under it
+          const under = (g, to, i, up) => motion.shadow(g, to.x - 10 * to.z, to.y + (LIFT[i] * up - [0, 40, 190, 230, 330][i]) * to.z, [0, 470, 400, 520, 190][i] * to.z, [0, 120, 90, 110, 70][i] * to.z, 0.4 * Math.min(1, up))
+          // one step back at the first cut, so all of it is there
+          const back = spring(u - CUTS[0] + 0.06, 120, 17)
+          const unit = S / 1080
+          const to = { x: mix(W / 2 + S * 0.09, shop.x, back), y: mix(high + S * 0.72, shop.y, back), z: unit * mix(2.2, 0.79, back) }
+          const up = (i) => { let sum = 0; for (let n = 1; n <= i; n++) sum += (LIFT[n] - LIFT[n - 1]) * spring(u - cut(n), 230, 13); return sum }
+          const hits = CUTS.map((at, i) => [at, 0.009 + i * 0.002, i % 2 ? 180 : 0])
+          const cam = motion.shake(u, [[number.from + 0.05, 0.004], ...hits])
           cam.x += S * 0.0022 * Math.sin(u * 1.7 + 2)
           cam.y += S * 0.0026 * Math.sin(u * 2.3 + 3)
-          // the eye goes to the dial, and comes back when it rings
-          const close = smooth((u - 1.2) / 0.5) * (1 - smooth((u - WOUND - 0.25) / 0.45))
+          const lean = CUTS.reduce((sum, at, i) => sum + (i % 2 ? -11 : 11) * ring(u - at, 13, 6), 0) + 4 * Math.sin(u * 1.3 + 9.32)
           motion.wall(g, u, wall, 0)
           motion.camera(g, cam, () => {
-            motion.board(g, card, { r: 0.5 * ring(bell, 30, 6), y: S * 0.005 * ring(bell, 30, 6) }, () => {
-              const z = 1.03 + 0.2 * close
-              motion.camera(g, { zoom: z, x: -S * 0.05 * close, y: 0 }, () => {
-                motion.kept(g, card, p['line-1'], p['line-2'], 1, () => ({ o: 1 - 0.88 * close }))
-                const shake = bell > 0 && bell < 0.75 ? 7 * Math.sin(bell * 60) * (1 - bell / 0.75) : 0
-                motion.dial(g, time, { turn: turn(u), ask: u < WIND ? 1 : 0, z: big(u), r: shake })
-                // what the bell sends out
-                if (bell > 0 && bell < 0.7 && !motion.dry)
-                  for (let i = 0; i < 14; i++) {
-                    const a = (i / 14) * Math.PI * 2 + 0.2
-                    const [r0, r1] = [R * (1.28 + 0.75 * out(bell / 0.45, 3)), R * (1.28 + 0.95 * out(bell / 0.3, 3))]
-                    g.strokeStyle = time.color
-                    g.globalAlpha = 1 - smooth((bell - 0.2) / 0.4)
-                    g.lineWidth = S * 0.009 * (1 - bell / 0.8)
-                    g.lineCap = 'round'
-                    g.beginPath()
-                    g.moveTo(cx + Math.cos(a) * r0, cy + Math.sin(a) * r0)
-                    g.lineTo(cx + Math.cos(a) * r1, cy + Math.sin(a) * r1)
-                    g.stroke()
-                    g.globalAlpha = 1
-                  }
-              }, [cx, cy])
+            motion.cord(g, W / 2 + S * 0.2945 + S * 0.004 * Math.sin(u * 2.1), high + S * 0.751, 0, 0)
+            motion.board(g, card, { turn: lean, r: 0.6 * CUTS.reduce((sum, at, i) => sum + (i % 2 ? 1 : -1) * ring(u - at, 20, 7), 0) }, (g) => {
+              jobs.forEach((j, i) => {
+                const k = spring(u - (i ? cut(i) : CUTS[3]) - 0.16, 300, 19)
+                // a thin line from the job to its piece
+                if (!motion.dry && k > 0.05) {
+                  const [px, py] = [to.x + ([110, 175, 235, 150, 390][i] - 380) * to.z, to.y + ([600, 500, 415, 330, 200][i] - 640 + up(i)) * to.z]
+                  const [x0, y0] = [j.x + S * 0.052 + motion.wide(j.text, j.size, 650) + S * 0.014, j.y + j.h / 2 - S * 0.004]
+                  g.strokeStyle = 'rgba(18,19,22,.34)'
+                  g.lineWidth = S * 0.0024
+                  g.beginPath()
+                  g.moveTo(x0, y0)
+                  g.lineTo(mix(x0, px, clamp(k)), mix(y0, py, clamp(k)))
+                  g.stroke()
+                  g.fillStyle = C.ink
+                  g.beginPath()
+                  g.arc(mix(x0, px, clamp(k)), mix(y0, py, clamp(k)), S * 0.0045, 0, 7)
+                  g.fill()
+                }
+                line(g, j, k)
+              })
             })
-            motion.head(g, u, number, title, [2, 3, card.x + card.w, number.y + number.h * 0.52])
-            // where the knob is in the picture, with the eye so close
-            const seen = (v) => {
-              const c = smooth((v - 1.2) / 0.5) * (1 - smooth((v - WOUND - 0.25) / 0.45))
-              const [x, y] = knob(v)
-              return [cx + (x - cx) * (1.03 + 0.2 * c) - S * 0.05 * c, cy + (y - cy) * (1.03 + 0.2 * c) + S * 0.012]
+            motion.head(g, u, number, title, [2, 3, card.x + card.w, number.y + number.h * 0.52], CUTS.map((at) => [at, 0.9]))
+            // the pieces: cut off at the sides of the card, but free to rise over its upper edge
+            g.save()
+            if (!motion.dry) {
+              g.beginPath()
+              g.roundRect(card.x, card.y - S * 0.3 * clamp((back - 0.6) / 0.4), card.w, card.h + S * 0.3 * clamp((back - 0.6) / 0.4), S * 0.034)
+              g.clip()
             }
+            motion.shadow(g, to.x, to.y - 8 * to.z, 700 * to.z, 120 * to.z, 0.34)
+            const near = (i) => motion.lean(lean, [0.02, 0.05, 0.08, 0.11, 0.14][i] * S) / to.z
+            const whole = u < CUTS[0]
+            motion.shop(g, to, whole ? ['day'] : ORDER, (name) => {
+              if (whole) return {}
+              const i = nth(name)
+              return { x: near(i) + (i ? (i % 2 ? 16 : -16) * ring(u - cut(i), 17, 7) : 0), y: up(i) + (i ? 2.2 * Math.sin(u * 2 + i * 1.3) * clamp((u - cut(i) - 0.4) / 0.5) : 0), r: i ? (i % 2 ? -5 : 5) * ring(u - cut(i), 15, 6) : 0 }
+            })
+            // the cut itself: a line of light, along the way of the hand
+            CUTS.forEach((at, n) => {
+              const s = u - at
+              if (s < -0.001 || s > 0.13 || motion.dry) return
+              const i = 4 - n
+              const y = to.y + ([0, 560, 425, 400, 235][i] - 640 + up(i) * 0.6) * to.z
+              const way = n % 2 ? -1 : 1
+              const a = card.x + card.w / 2 + way * S * mix(-0.5, 0.52, out(s / 0.07, 2))
+              const b = card.x + card.w / 2 + way * S * mix(-0.5, 0.52, into(s / 0.13, 2))
+              g.fillStyle = '#ffffff'
+              g.beginPath()
+              g.moveTo(b, y + way * S * 0.02)
+              g.quadraticCurveTo((a + b) / 2, y - S * 0.009, a, y - way * S * 0.02)
+              g.quadraticCurveTo((a + b) / 2, y + S * 0.009, b, y + way * S * 0.02)
+              g.fill()
+            })
+            g.restore()
             motion.speaks(g, u, speaker, {
               say: SAY,
-              pose: [[-9, 'talk'], [1.3, 'stern'], [WIND, 'strain'], [WOUND, 'fright'], [WOUND + 0.45, 'proud'], [WOUND + 0.9, 'talk']],
-              look: [[-9, 0, 0], [0.95, 0.5, -0.8], [1.45, 0, 0], [WIND - 0.1, 0.7, -0.8], [WOUND - 0.3, 0.4, -0.9], [WOUND + 0.4, 0, 0]],
-              move: (v) => ({ r: 2.4 * smooth((v - WIND) / 0.2) * (1 - smooth((v - WOUND) / 0.12)) - 2.5 * ring(v - WOUND, 17, 5), y: S * 0.014 * Math.sin(turn(v) * 18.85) * (v < WOUND ? 1 : 0) - S * 0.018 * ring(v - WOUND, 22, 6) }),
-              reach: {
-                // two paws up for rule two
-                R: [[-9, null], [0.05, W / 2 + S * 0.37, card.y + card.h + S * 0.235], [0.85, null], [WIND - 0.35, ...seen(WIND)], ...motion.along(WIND - 0.05, WOUND, seen, false), [WOUND + 0.04, W / 2 + S * 0.42, card.y + card.h + S * 0.1], [WOUND + 0.7, null]],
-                L: [[-9, null], [0.12, W / 2 - S * 0.37, card.y + card.h + S * 0.235], [0.9, null], [WOUND + 0.02, W / 2 - S * 0.38, card.y + card.h + S * 0.2], [WOUND + 0.65, null]],
-              },
-              px: true,
-              seed: 21,
-            }, 0)
-            motion.voice(g, u, voice, SAY)
-            motion.mic(g, W / 2 + S * 0.02, H - S * 0.13, ring(bell, 30, 5) * 2)
+              pose: [[-9, 'idle'], [0.05, 'point-up'], [0.8, 'idle'], ...CUTS.flatMap((at, i) => [[at - (i ? 0.14 : 0.26), 'wave'], [at, 'chop']]), [2.98, 'idle'], [3.4, 'thumbs-up'], [4.2, 'idle']],
+              blink: [0.7, 1.4, 3.05, 4.34],
+              move: (v) => ({ x: CUTS.reduce((x, at, i) => x + (i % 2 ? -1 : 1) * S * 0.045 * ring(v - at + 0.03, 17, 7), 0) - S * 0.062 * smooth((v - CUTS[0] + 0.3) / 0.12) * (1 - smooth((v - 2.98) / 0.12)), y: CUTS.reduce((y, at) => y + S * 0.022 * Math.max(0, ring(v - at, 22, 8)), 0) }),
+            }, { card: 1 })
+            motion.voice(g, u, voice, SAY, u < 3.11 ? 1.6 : Infinity)
+            motion.mic(g, W * 0.165, H - S * 0.27 + S * 0.004 * ring(u - CUTS[3], 24, 7))
           })
         }),
       )

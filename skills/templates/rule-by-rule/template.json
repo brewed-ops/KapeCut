@@ -1,10 +1,10 @@
 {
   "version": 1,
   "name": "Rule by rule",
-  "line": "Someone talks to you and fixes the card above by hand, one numbered rule at a time, until it is simple.",
+  "line": "Someone talks to you under a card, and with each numbered rule the thing on it gets picked, cut up and built until its lights go on.",
   "kinds": ["tips", "talking", "how-to", "social"],
   "goodFor": "Three tips from one person, shown while they are said",
-  "bring": "A video of you talking, or use Wispy. One bad example and three rules that fix it",
-  "colors": ["#b9ab9b", "#1d2024", "#fbfaf6", "#121316", "#ff5a1f"],
+  "bring": "A video of you talking, three rules, and one thing that gets built: pictures of it whole and in pieces",
+  "colors": ["#b9ab9b", "#1d2024", "#fbfaf6", "#121316", "#f4581c"],
   "formats": ["9:16"]
 }

@@ -130,6 +130,9 @@ Style in use by it. A film keeps its copy, old name included, when its Template 
 `kc-parts.js`. The source is `resources/wispy/wispy.js`, outside what the installer packs; `npm run wispy:copy` copies it and a
 unit test fails while a copy differs. Considered: one shared file beside the Templates (a copied Style would lose it).
 
+**Who speaks.** A Template with a speaker is shown with KAPE, the pixel character, drawn from pictures in its own `kape/`: a stray
+video is not allowed in a Template, and a person's face is not ours to ship. The user's own video goes in through `kcVideo`.
+
 **Not in `skills/kapecut/`**: that folder is copied whole into `~/.claude/skills` and hashed at every launch. Dozens of clips
 would weigh on both, and each new Template would call the user's copy outdated.
 

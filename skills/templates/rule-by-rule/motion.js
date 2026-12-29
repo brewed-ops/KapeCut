@@ -1,7 +1,7 @@
-// The motion helper of this Style. A Scene loads it after kc-parts.js and wispy.js, before its own script. Every move takes
+// The motion helper of this Style. A Scene loads it after kc-parts.js and kape.js, before its own script. Every move takes
 // its words, place, size, colour and times from the Parts it is given, so what the user changes by hand shows. The font is found beside this file.
 //
-//   motion.speaker(null)                        Wispy speaks, or: motion.speaker(kcVideo('../speaker.mp4')) for a Video file
+//   motion.speaker(null)                        KAPE speaks, or: motion.speaker(kcVideo('../speaker.mp4')) for a Video file
 //   window.renderAt = kcParts(parts, motion.film((g, u, parts) => { ...draw the moment u... }))
 //
 // film draws a Frame as a camera sees it: when something moves fast, the drawing runs up to 18 times inside the Frame and
@@ -10,7 +10,7 @@ const motion = (() => {
   const here = document.currentScript.src
   const face = new FontFace('Rule Sans', `url("${new URL('fonts/geist-latin.woff2', here).href}")`, { weight: '100 900' })
   document.fonts.add(face)
-  const C = { warm: '#b9ab9b', dark: '#1d2024', ink: '#121316', paper: '#fbfaf6', grey: '#8f8c86', line: '#e4e1d8', accent: '#ff5a1f', white: '#ffffff' }
+  const C = { warm: '#b9ab9b', dark: '#1d2024', ink: '#121316', paper: '#fbfaf6', grey: '#8f8c86', line: '#e4e1d8', accent: '#f4581c', white: '#ffffff' }
   const RAD = Math.PI / 180
 
   // ---- numbers ----
@@ -64,6 +64,7 @@ const motion = (() => {
   }
   let live = null // the speaker's Video file, when there is one
   let dry = false
+  let now = 0 // the Frame's own time: what changes from one Frame to the next (a pose, a mouth) goes by it, so it never blurs
   let marks = []
   /** Every move says where it is: film compares two moments to know how fast the picture moves. */
   const mark = (g, x, y) => {
@@ -76,6 +77,7 @@ const motion = (() => {
     paintFrame(draw, t, parts)
   }
   const paintFrame = (draw, t, parts) => {
+    now = t
     const at = (u) => {
       dry = true
       marks = []
@@ -84,11 +86,11 @@ const motion = (() => {
       dry = false
       return marks
     }
-    const [now, before] = [at(t), at(Math.max(0, t - SHUTTER))]
+    const [ends, before] = [at(t), at(Math.max(0, t - SHUTTER))]
     const [w, h] = [main.canvas.width, main.canvas.height]
     const near = ([x, y]) => x > -w * 0.4 && x < w * 1.4 && y > -h * 0.3 && y < h * 1.3
     let far = 0
-    if (now.length === before.length) now.forEach((p, i) => (near(p) || near(before[i])) && (far = Math.max(far, Math.hypot(p[0] - before[i][0], p[1] - before[i][1]))))
+    if (ends.length === before.length) ends.forEach((p, i) => (near(p) || near(before[i])) && (far = Math.max(far, Math.hypot(p[0] - before[i][0], p[1] - before[i][1]))))
     const n = far < 3 * scale ? 1 : Math.round(clamp(far / (8 * scale), 3, 18))
     const one = (ctx, u) => {
       ctx.save()
@@ -257,11 +259,12 @@ const motion = (() => {
 
   // ---- the head line: a number, a title, how far we are ----
   /** The number pops, the title comes up from behind its own lower edge. */
-  const head = (g, u, number, title, far) => {
+  const head = (g, u, number, title, far, hits = []) => {
+    const jolt = (i) => hits.reduce((sum, [at, hard]) => sum + hard * ring(u - at - i * 0.011, 30, 9), 0) * S * 0.03
     if (number && u >= number.from) {
       const k = enter(number, u, 'pop', 520, 20)
       const r = number.w / 2
-      put(g, number.x + r, number.y + number.h / 2, (1 - k) * -80, k, k, () => {
+      put(g, number.x + r, number.y + number.h / 2 - jolt(-2), (1 - k) * -80, k, k, () => {
         if (dry) return mark(g, r, 0)
         g.fillStyle = number.color
         g.beginPath()
@@ -274,12 +277,12 @@ const motion = (() => {
       const px = fit(title)
       g.save()
       g.beginPath()
-      g.rect(title.x - S * 0.01, title.y - S * 0.01, title.w + S * 0.02, title.h + S * 0.012)
+      g.rect(title.x - S * 0.01, title.y - S * 0.05, title.w + S * 0.02, title.h + S * 0.052)
       g.clip()
       letters(title.text, px).forEach((l, i) => {
         const s = u - title.from - i * 0.012
         const k = title.ease === undefined || title.ease === 'pop' ? spring(s, 300, 24) : enter({ ...title, from: title.from + i * 0.012 }, u)
-        put(g, title.x + l.x, title.y + title.h * LOW + title.h * 1.15 * (1 - k), 7 * (1 - Math.min(1, k)), 1, 1, () => text(g, l.char, 0, 0, px, title.color))
+        put(g, title.x + l.x, title.y + title.h * LOW + title.h * 1.15 * (1 - k) - Math.max(jolt(i), -S * 0.004), 7 * (1 - Math.min(1, k)), 1, 1, () => text(g, l.char, 0, 0, px, title.color))
       })
       g.restore()
     }
@@ -386,30 +389,75 @@ const motion = (() => {
   }
 
   // ---- the card on top, and what lies in it ----
-  /** The card moved as one stiff board (at: { x, y, r, z }), with whatever inner draws cut off at its edge. */
+  /**
+   * The card moved as one stiff board (at: { x, y, r, z, turn }), with whatever inner draws cut off at its edge. turn: degrees about
+   * its upright middle, seen in perspective; what lies in front of the card can ask motion.lean(turn, how far in front) for its shift.
+   */
+  const lean = (turn, near) => Math.sin(turn * RAD) * near
   const board = (g, card, at, inner, over) => {
-    const { x = 0, y = 0, r = 0, z = 1 } = at
+    const { x = 0, y = 0, r = 0, z = 1, turn = 0 } = at
     const [cx, cy] = [card.x + card.w / 2, card.y + card.h / 2]
+    const round = card.round ?? S * 0.034
+    const face = (to) => {
+      to.save()
+      to.beginPath()
+      to.roundRect(card.x, card.y, card.w, card.h, round)
+      to.clip()
+      to.fillStyle = card.color
+      to.fillRect(card.x, card.y, card.w, card.h)
+      inner(to)
+      // light comes from the side it turns to
+      if (Math.abs(turn) > 0.05) {
+        const f = to.createLinearGradient(card.x, 0, card.x + card.w, 0)
+        const k = clamp(Math.abs(turn) / 30) * 0.5
+        f.addColorStop(turn > 0 ? 0 : 1, `rgba(255,255,255,${k * 0.6})`)
+        f.addColorStop(0.5, 'rgba(255,255,255,0)')
+        f.addColorStop(turn > 0 ? 1 : 0, `rgba(0,0,0,${k})`)
+        to.fillStyle = f
+        to.fillRect(card.x, card.y, card.w, card.h)
+      }
+      to.restore()
+    }
     put(g, cx + x, cy + y, r, z, z, () => {
       g.translate(-cx, -cy)
-      if (dry) mark(g, card.x, card.y), mark(g, card.x + card.w, card.y + card.h)
-      else {
+      if (dry) {
+        mark(g, card.x + S * 0.4 * Math.sin(turn * RAD), card.y)
+        mark(g, card.x + card.w, card.y + card.h)
+        inner(g)
+      } else {
         g.save()
-        g.shadowColor = 'rgba(0,0,0,.42)'
-        g.shadowBlur = S * 0.05 * scale
-        g.shadowOffsetY = S * 0.022 * scale
+        g.shadowColor = 'rgba(0,0,0,.46)'
+        g.shadowBlur = S * 0.055 * scale
+        g.shadowOffsetX = -S * 0.02 * Math.sin(turn * RAD) * 6 * scale
+        g.shadowOffsetY = S * 0.026 * scale
         g.fillStyle = card.color
+        const w = card.w * Math.cos(turn * RAD) - 4
         g.beginPath()
-        g.roundRect(card.x, card.y, card.w, card.h, S * 0.034)
+        g.roundRect(cx - w / 2, card.y + 2, w, card.h - 4, round)
         g.fill()
         g.restore()
+        if (Math.abs(turn) < 0.05) face(g)
+        else {
+          const page = sheet('board').getContext('2d')
+          page.setTransform(1, 0, 0, 1, 0, 0)
+          page.clearRect(0, 0, page.canvas.width, page.canvas.height)
+          page.setTransform(scale, 0, 0, scale, 0, 0)
+          face(page)
+          // upright strips, each as tall as it is near
+          const [far, n] = [S * 2.6, 72]
+          const seen = (a) => {
+            const deep = a * Math.sin(turn * RAD)
+            const k = far / (far + deep)
+            return [a * Math.cos(turn * RAD) * k, k]
+          }
+          for (let i = 0; i < n; i++) {
+            const [a, b] = [(i / n - 0.5) * card.w, ((i + 1) / n - 0.5) * card.w]
+            const [[xa, ka], [xb, kb]] = [seen(a), seen(b)]
+            const k = (ka + kb) / 2
+            g.drawImage(page.canvas, (cx + a) * scale, card.y * scale, (b - a) * scale, card.h * scale, cx + xa, cy - (card.h * k) / 2, xb - xa + 0.7, card.h * k)
+          }
+        }
       }
-      g.save()
-      g.beginPath()
-      g.roundRect(card.x, card.y, card.w, card.h, S * 0.034)
-      g.clip()
-      inner(g)
-      g.restore()
       over?.(g)
     })
   }
@@ -443,85 +491,6 @@ const motion = (() => {
     g.globalAlpha *= clamp(o)
     put(g, part.x + part.w / 2 + x, part.y + part.h / 2 + y, r, sx, sy, () => pic(g))
     g.restore()
-  }
-  /**
-   * The line that stays, as two halves (Parts a and b with the box each has when it is large). k 0: small, a row at the top of the
-   * card; 1: it is all there is. letter(half, i, l): { x, y, r, o, sy } for one letter.
-   */
-  const kept = (g, card, a, b, k, letter = () => ({}), color) => {
-    const slot = { x: card.x + S * 0.095, y: card.y + S * 0.0665, px: S * 0.046 }
-    const gap = wide('a a', slot.px) - 2 * wide('a', slot.px)
-    let x0 = slot.x
-    for (const [n, p] of [a, b].entries()) {
-      const big = fit(p, 650)
-      const px = mix(slot.px, big, k)
-      const x = mix(x0, p.x, k)
-      const y = mix(slot.y, p.y + p.h * LOW, k)
-      x0 += wide(p.text, slot.px, 650) + gap
-      letters(p.text, px, 650).forEach((l, i) => {
-        const { x: dx = 0, y: dy = 0, r = 0, o = 1, sy = 1 } = letter(n, i, l) ?? {}
-        if (o <= 0) return
-        g.save()
-        g.globalAlpha *= clamp(o)
-        put(g, x + l.x + dx, y + dy, r, 1, sy, () => text(g, l.char, 0, 0, px, color ?? p.color, 650))
-        g.restore()
-      })
-    }
-  }
-  /** The dial: how long it takes. turn 0 to 1: how far it is wound; run: how much of that is over. ask: nothing on it yet. */
-  const dial = (g, part, { turn = 1, run = 0, ask = 0, z = 1, x = 0, y = 0, r = 0, minutes = Number(part.text) } = {}) => {
-    const R = part.w / 2
-    if (z <= 0.01) return
-    put(g, part.x + R + x, part.y + R + y, r, z, z, () => {
-      if (dry) return mark(g, R, 0), mark(g, R * Math.sin(turn * 6.283), -R * Math.cos(turn * 6.283))
-      g.lineCap = 'round'
-      g.lineWidth = R * 0.15
-      g.strokeStyle = C.line
-      if (ask > 0) g.setLineDash([R * 0.02, R * 0.262])
-      g.beginPath()
-      g.arc(0, 0, R * 0.86, 0, 7)
-      g.stroke()
-      g.setLineDash([])
-      const [from, to] = [-Math.PI / 2 + run * turn * 6.283, -Math.PI / 2 + turn * 6.283]
-      if (turn > 0.002 && to - from > 0.002) {
-        g.strokeStyle = part.color
-        g.beginPath()
-        g.arc(0, 0, R * 0.86, from, to)
-        g.stroke()
-      }
-      if (turn > 0.002) {
-        const [kx, ky] = [Math.cos(from) * R * 0.86, Math.sin(from) * R * 0.86]
-        const at = run > 0 ? [kx, ky] : [Math.cos(to) * R * 0.86, Math.sin(to) * R * 0.86]
-        g.fillStyle = '#ffffff'
-        g.beginPath()
-        g.arc(...at, R * 0.115, 0, 7)
-        g.fill()
-        g.lineWidth = R * 0.05
-        g.strokeStyle = part.color
-        g.stroke()
-      }
-      const shows = ask > 0 ? '?' : String(Math.round(minutes * (run > 0 ? 1 - run : turn)))
-      text(g, shows, 0, R * (ask > 0 ? 0.25 : 0.16), R * 0.72, ask > 0 ? '#c9c6bd' : C.ink, 700, 'center')
-      if (!(ask > 0)) text(g, 'min', 0, R * 0.44, R * 0.2, C.grey, 550, 'center')
-    })
-  }
-  /** The one button. press: 0 to 1. */
-  const button = (g, part, press = 0, z = 1) => {
-    if (z <= 0.01) return
-    put(g, part.x + part.w / 2, part.y + part.h / 2, 0, z, z, () => {
-      if (dry) return
-      const [w, h] = [part.w, part.h]
-      const deep = S * 0.014
-      const pill = (y, color) => {
-        g.fillStyle = color
-        g.beginPath()
-        g.roundRect(-w / 2, -h / 2 + y, w, h, h / 2)
-        g.fill()
-      }
-      pill(deep, blend(part.fill, '#000000', 0.3))
-      pill(deep * press, blend(part.fill, '#000000', 0.1 * press))
-      text(g, part.text, 0, deep * press + part.size * 0.35, part.size, part.color, 650, 'center')
-    })
   }
   /** A blind that comes down over the card from a roll at its top: down 0 to 1; flap: how it swings (degrees). paint draws what is printed on it. */
   const blind = (g, card, down, paint, key, flap = 0) => {
@@ -572,22 +541,131 @@ const motion = (() => {
     g.fill()
   }
 
+  // ---- the object the rules work on: one thing, in pieces that share one camera ----
+  // Each piece is a picture of the same size of stage (750 x 750), kept as what is in it and where that lies: [x, y, w, h].
+  const PIECES = { day: [70.56, 128.33, 616.67, 541.67], night: [70.56, 128.33, 616.67, 541.67], off: [70.56, 128.33, 616.67, 541.67], base: [70.56, 464.44, 616.67, 205.56], front: [100.56, 336.67, 542.78, 277.78], room: [140.0, 304.44, 450.56, 290.0], awning: [222.78, 334.44, 408.89, 130.56], roof: [106.67, 189.44, 522.22, 214.44], cup: [386.11, 128.33, 142.22, 127.22], 'guest-a': [325.0, 415.56, 277.78, 191.11], 'guest-b': [325.0, 415.56, 276.67, 190.56] }
+  const GROUND = [380, 640] // the middle of its foot on that stage
+  const art = {}
+  const greys = {}
+  const loadArt = () => Promise.all(Object.keys(PIECES).map((name) => ((art[name] = new Image()), (art[name].src = new URL(`shop/${name}.webp`, here).href), art[name].decode())))
+  /** Draws pieces, the lowest first. to: { x, y, z } where the foot stands and how large a stage pixel is. each(name): { x, y, r, grey, o, glow } or null. */
+  const shop = (g, to, names, each = () => ({})) => {
+    for (const name of names) {
+      const a = each(name)
+      if (!a || a.o <= 0) continue
+      const { x = 0, y = 0, r = 0, grey = 0, o = 1 } = a
+      const [px, py, w, h] = PIECES[name]
+      put(g, to.x + (px + w / 2 - GROUND[0] + x) * to.z, to.y + (py + h / 2 - GROUND[1] + y) * to.z, r, to.z, to.z, () => {
+        if (dry) return mark(g, -w / 2, -h / 2), mark(g, w / 2, h / 2)
+        g.globalAlpha *= clamp(o)
+        g.imageSmoothingQuality = 'high'
+        g.drawImage(art[name], -w / 2, -h / 2, w, h)
+        if (grey > 0) {
+          if (!greys[name]) {
+            const c = Object.assign(document.createElement('canvas'), { width: art[name].width, height: art[name].height })
+            const p = c.getContext('2d')
+            p.filter = 'grayscale(1) contrast(.55) brightness(1.28)'
+            p.drawImage(art[name], 0, 0)
+            greys[name] = c
+          }
+          g.globalAlpha *= clamp(grey)
+          g.drawImage(greys[name], -w / 2, -h / 2, w, h)
+        }
+      })
+    }
+  }
+  /** Steam from a spot: soft, slow, never the same twice. */
+  const steam = (g, x, y, size, u, k = 1) => {
+    if (dry || k <= 0) return
+    for (let i = 0; i < 9; i++) {
+      const life = (u * 0.42 + i / 9) % 1
+      const n = Math.floor(u * 0.42 + i / 9) * 9 + i
+      const px = x + size * (0.16 * (hash(n) - 0.5) + 0.2 * Math.sin(life * 5 + hash(n + 3) * 6) * life)
+      shadow(g, px, y - size * 1.05 * life, size * (0.2 + 0.42 * life), size * (0.24 + 0.46 * life), 0.34 * k * Math.sin(life * Math.PI) ** 1.3, '255,240,222')
+    }
+  }
+  /** The evening behind it, as large as the picture. low: where the ground begins; lit 0 to 1: how much light falls on the ground; pool: where. */
+  const dusk = (g, u, { low, lit = 0, pool = [W / 2, 1], slide = 0 }) => {
+    if (dry) return
+    const sky = g.createLinearGradient(0, low - S * 1.05, 0, low)
+    for (const [at, c] of [[0, '#0d1026'], [0.4, '#1d1b42'], [0.66, '#4b2c56'], [0.86, '#a4484a'], [1, '#ee8a4c']]) sky.addColorStop(at, c)
+    g.fillStyle = sky
+    g.fillRect(-W, -H, W * 3, low + H)
+    for (let i = 0; i < 90; i++) {
+      const y = low - S * (0.34 + 1.05 * hash(i * 3.1))
+      const k = (0.35 + 0.65 * Math.abs(Math.sin(u * (0.6 + hash(i)) + i))) * clamp((low - S * 0.28 - y) / (S * 0.4))
+      const d = S / 360 * (hash(i * 7.7) < 0.12 ? 2 : 1)
+      g.fillStyle = `rgba(255,240,214,${0.8 * k})`
+      g.fillRect(Math.round((hash(i * 1.7) * W * 1.2 - W * 0.1 + slide * 0.2) / d) * d, Math.round(y / d) * d, d, d)
+    }
+    // a town, far out of focus: roofs and trees, and its lamps as discs
+    if (!sheets.has('town')) {
+      const c = sheet('town', 1500, 420)
+      const p = c.getContext('2d')
+      for (const [k, color, soft, base] of [[0, '#6b3850', 9, 150], [1, '#2d1c3c', 6, 210]]) {
+        const raw = document.createElement('canvas')
+        ;[raw.width, raw.height] = [1500, 420]
+        const q = raw.getContext('2d')
+        q.fillStyle = color
+        q.fillRect(0, base + 90, 1500, 420)
+        for (let x = -40, i = 0; x < 1540; i++) {
+          const w = 60 + 90 * hash(i * 2.3 + k * 50)
+          const h = 40 + 110 * hash(i * 5.1 + k * 9)
+          const y = base + 100 - h
+          q.beginPath()
+          if (hash(i * 9.7 + k) < 0.42) q.ellipse(x + w / 2, y + h * 0.4, w * 0.46, h * 0.62, 0, 0, 7)
+          else q.rect(x, y, w, h + 40), q.moveTo(x - 8, y + 1), q.lineTo(x + w / 2, y - 34 - 30 * hash(i)), q.lineTo(x + w + 8, y + 1)
+          q.fill()
+          x += w * 0.86
+        }
+        p.filter = `blur(${soft}px)`
+        p.drawImage(raw, 0, 0)
+        p.filter = 'none'
+      }
+      for (let i = 0; i < 46; i++) {
+        const [x, y, r] = [hash(i * 4.3) * 1500, 175 + 130 * hash(i * 8.9), 5 + 15 * hash(i * 2.9) ** 2]
+        const c2 = ['255,190,110', '255,150,84', '255,222,170'][i % 3]
+        p.fillStyle = `rgba(${c2},${0.2 + 0.3 * hash(i * 6.1)})`
+        p.beginPath()
+        p.arc(x, y, r, 0, 7)
+        p.fill()
+        p.strokeStyle = `rgba(${c2},.35)`
+        p.lineWidth = 1.2
+        p.stroke()
+      }
+    }
+    g.drawImage(sheets.get('town'), -S * 0.16 + slide * 0.5, low - S * 0.27, S * 1.32, S * 0.37)
+    const floor = g.createLinearGradient(0, low, 0, low + S * 0.9)
+    for (const [at, c] of [[0, '#2b1b33'], [0.16, '#1c1528'], [1, '#0a0910']]) floor.addColorStop(at, c)
+    g.fillStyle = floor
+    g.fillRect(-W, low, W * 3, H * 2)
+    if (lit > 0) {
+      shadow(g, pool[0], low + S * 0.13 * pool[1], S * 1.5 * pool[1], S * 0.42 * pool[1], 0.42 * lit, '255,150,72')
+      shadow(g, pool[0] - S * 0.05 * pool[1], low - S * 0.2 * pool[1], S * 1.5 * pool[1], S * 1.0 * pool[1], 0.2 * lit, '255,140,70')
+    }
+  }
+
   // ---- who speaks ----
   const speaker = (video) => {
     live = video
-    return motion.ready = Promise.all([face.load(), video?.ready])
+    return (motion.ready = Promise.all([face.load(), video ? video.ready : kape.ready, loadArt()]))
   }
+  /** Light on the speaker. on: the room is lit; card: how much comes from the card above; warm: how much from its windows. */
+  const lights = ({ on = 0, card = 1, warm = 0 } = {}) =>
+    on ? { shade: '#fff8ee', top: [['#ffe2b4', 0.3]], edge: [['#8a5a34', 0.55, 1, 1]] } : { shade: blend(blend('#6f7590', '#aab0c6', card), '#dcb59c', warm * 0.8), top: [['#fff0dc', 0.42 * card], ['#ffa25c', 0.3 * warm]], edge: [['#8fa4d8', 0.34, -1, 1], [warm > 0 ? '#ff9a4a' : '#cfd6ea', 0.3 * card + 0.75 * warm, 0, 1]] }
   /**
-   * The speaker in its Part: Wispy, chest up, its arms free to reach anywhere in the picture; or the Video file, cut to the same
-   * place with the eyes where Wispy's are. act: as wispy.draw takes it (a Video file ignores it: what the person does is in the video).
+   * The speaker in its Part: KAPE, chest up, or the Video file, cut to the same place. act: as kape.draw takes it, plus move(u):
+   * { x, y } in the picture's pixels, and close: 1 for the near view (a Video file grows by a third, KAPE by one whole step).
    */
-  const speaks = (g, u, part, act, on = 1) => {
+  const speaks = (g, u, part, act, light = {}) => {
     if (u < part.from) return null
+    const move = act.move?.(u) ?? {}
+    const [cx, high] = [part.x + part.w / 2 + (move.x ?? 0), part.y + (move.y ?? 0)]
     if (live) {
-      if (dry) return null
+      if (dry) return mark(g, cx, high)
       const f = live.frame
       const [w, h] = [f.videoWidth || f.width, f.videoHeight || f.height]
-      const z = Math.max((part.w * 1.66) / w, (H - part.y + S * 0.1) / h) * (part.zoom ?? 1)
+      const z = Math.max((part.w * 1.66) / w, (H - part.y + S * 0.1) / h) * (part.zoom ?? 1) * (act.close ? 1.33 : 1)
       const top = part.y - S * 0.1
       const layer = sheet('person')
       const p = layer.getContext('2d')
@@ -595,6 +673,7 @@ const motion = (() => {
       p.clearRect(0, 0, layer.width, layer.height)
       p.setTransform(scale, 0, 0, scale, 0, 0)
       p.drawImage(f, part.x + part.w / 2 - (w * z) / 2 + (part.shiftX ?? 0), top + (part.shiftY ?? 0), w * z, h * z)
+      if (light.warm > 0) shadow(p, part.x + part.w / 2, part.y, S * 1.5, S * 1.3, 0.5 * light.warm, '255,130,50')
       // its upper edge melts into the wall
       const melt = p.createLinearGradient(0, top, 0, top + S * 0.2)
       melt.addColorStop(0, 'rgba(0,0,0,0)')
@@ -606,63 +685,37 @@ const motion = (() => {
       g.drawImage(layer, 0, 0, W, H)
       return null
     }
-    const all = { pose: 'talk', float: 0.5, tall: 60, light: { color: mixed(on), x: -0.8, y: -0.7, k: 0.35 }, shade: mix(0.75, 0.42, on), ...act }
-    if (dry) {
-      const at = wispy.where(u, part, all)
-      for (const p of [at.head, at.paws.L, at.paws.R]) mark(g, ...p)
-      return at
-    }
-    shadow(g, part.x + part.w * 0.64, part.y + part.h * 0.62, part.w * 1.75, part.h * 1.5, mix(0.42, 0.24, on), '10,7,4')
-    return wispy.draw(g, u, part, all)
+    const pix = (part.pix ?? 3) * (S / 1080) + (act.close ? S / 1080 : 0)
+    // at rest it stands on whole art pixels
+    const snap = (v) => Math.round(v / pix) * pix
+    const all = { ...act, pix, x: snap(cx), y: snap(high + 112 * pix), light: lights(light) }
+    if (dry) return mark(g, cx, high), all
+    if (!act.free) shadow(g, cx + S * 0.05, high + part.h * 0.5, part.w * 1.9, part.h * 1.5, light.on ? 0.3 : 0.5, '6,6,9')
+    kape.draw(g, now, all)
+    return all
   }
-  const mixed = (on) => (on > 0.5 ? '#ffe9c9' : '#cfdcff')
-  /** A paw that goes along with a thing: at(moment) gives the place, from and to say when. For act.reach. */
-  const along = (from, to, at, back = true) => {
-    const list = []
-    for (let u = from; u <= to; u += 1 / 45) list.push([u - 0.02, ...at(u)])
-    if (back) list.push([to, null])
-    return list
-  }
-  /** The cord of the lamp, behind the card: pull is how far it is drawn down. knob: draws its end, to be drawn over the card. */
-  const cord = (g, x, y, pull, on, knob = false) => {
+  /** The cord of the lamp, behind the card. pull: how far it is drawn down; held: a pose has its end in hand. */
+  const cord = (g, x, y, pull, on, held) => {
     if (dry) return
-    if (knob) {
-      g.fillStyle = C.accent
-      g.beginPath()
-      g.arc(x, y + pull + S * 0.012, S * 0.017, 0, 7)
-      g.fill()
-      return
-    }
-    g.strokeStyle = on ? '#f4ead9' : '#6d7078'
-    g.lineWidth = S * 0.005
-    g.beginPath()
-    g.moveTo(x, -S * 0.1)
-    g.lineTo(x, y + pull)
-    g.stroke()
+    const d = S / 360
+    g.fillStyle = on ? '#0c0a0a' : '#3a3e48'
+    g.fillRect(x - d * 1.5, -S * 0.1, d * 3, y + pull + S * 0.1)
+    if (held) return
+    g.fillStyle = '#0c0a0a'
+    g.fillRect(x - d * 5, y + pull - d * 3, d * 10, d * 6)
+    g.fillRect(x - d * 3, y + pull - d * 5, d * 6, d * 10)
+    g.fillStyle = C.accent
+    g.fillRect(x - d * 4, y + pull - d * 2, d * 8, d * 4)
+    g.fillRect(x - d * 2, y + pull - d * 4, d * 4, d * 8)
+    g.fillStyle = '#ffb07a'
+    g.fillRect(x - d * 2, y + pull - d * 2, d * 2, d * 2)
   }
-  /** The microphone on its stand, in front of the speaker. */
-  const mic = (g, x, y, r = 0) => {
+  /** The microphone, in front of the speaker at the lower left. */
+  const mic = (g, x, y) => {
     if (live) return // a person brings their own
+    const d = S / 360
     if (dry) return mark(g, x, y)
-    put(g, x, y, r, 1, 1, () => {
-      g.strokeStyle = '#0c0d0f'
-      g.lineWidth = S * 0.022
-      g.lineCap = 'round'
-      g.beginPath()
-      g.moveTo(0, S * 0.03)
-      g.quadraticCurveTo(S * 0.01, S * 0.2, S * 0.06, S * 0.5)
-      g.stroke()
-      const k = g.createRadialGradient(-S * 0.022, -S * 0.03, 0, 0, 0, S * 0.07)
-      k.addColorStop(0, '#5a5e66')
-      k.addColorStop(0.55, '#2b2d32')
-      k.addColorStop(1, '#131417')
-      g.fillStyle = k
-      g.beginPath()
-      g.ellipse(0, 0, S * 0.056, S * 0.066, 0, 0, 7)
-      g.fill()
-      g.fillStyle = C.accent
-      g.fillRect(-S * 0.03, S * 0.058, S * 0.06, S * 0.013)
-    })
+    kape.mic(g, Math.round(x / d) * d, Math.round(y / d) * d, d)
   }
 
   const still = () => {
@@ -670,7 +723,7 @@ const motion = (() => {
     if (t !== null) window.ready.then(() => window.renderAt(Number(t)), (e) => (document.body.textContent = `window.ready failed: ${e}`))
   }
   const motion = {
-    ready: face.load(), page, film, C, RAD, clamp, mix, smooth, out, into, hash, spring, enter, ring, blend, shake, camera, put, wall, shadow, text, wide, fit, letters, slip, head, voice, board, row, kept, dial, button, blind, speaker, speaks, along, cord, mic, still, mark, sheet,
+    ready: face.load(), page, film, C, RAD, clamp, mix, smooth, out, into, hash, spring, enter, ring, blend, shake, camera, put, wall, shadow, text, wide, fit, letters, slip, head, voice, board, lean, row, blind, shop, steam, dusk, speaker, speaks, cord, mic, still, mark, sheet, PIECES,
     get dry() { return dry },
   }
   return motion
