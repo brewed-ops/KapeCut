@@ -75,7 +75,7 @@ const plays = {
     writeFileSync('.kapecut/agent.json', JSON.stringify({ version: 1, connected: new Date().toISOString() }))
     await until('go-on.txt')
     const { size, ...rest } = JSON.parse(readFileSync('project.json', 'utf8'))
-    writeFileSync('first-pour.html', `<canvas id="c" width="${size.w}" height="${size.h}"></canvas><script>window.TOTAL = 2; window.renderAt = () => { const g = document.querySelector('#c').getContext('2d'); g.fillStyle = '#6b2f1f'; g.fillRect(0, 0, ${size.w}, ${size.h}); g.fillStyle = '#f3e3c8'; g.font = '80px sans-serif'; g.fillText(${JSON.stringify(notes.slice(0, 20))}, 90, 600) }</script>`)
+    writeFileSync('first-pour.html', `<canvas id="c" width="${size.w}" height="${size.h}"></canvas><script>window.TOTAL = 2; window.renderAt = () => { const g = document.querySelector('#c').getContext('2d'); g.fillStyle = '#6b2f1f'; g.fillRect(0, 0, ${size.w}, ${size.h}); g.fillStyle = '#f3e3c8'; g.font = '80px sans-serif'; g.fillText(${JSON.stringify(notes.slice(0, 20))}, 200, 600) }</script>`)
     tool('Write', 'first-pour.html')
     writeFileSync('project.json', JSON.stringify({ ...rest, size, scenes: ['first-pour.html'] }))
     tool('Edit', 'project.json')
@@ -86,7 +86,7 @@ const plays = {
   look() {
     say(started)
     for (const { scene, faults } of JSON.parse(readFileSync('.kapecut/film/look/look.json', 'utf8')).scenes)
-      if (faults.length && !existsSync('stubborn.txt')) writeFileSync(scene, readFileSync(scene, 'utf8').replace(/\b(9000|900), 600/, '90, 600'))
+      if (faults.length && !existsSync('stubborn.txt')) writeFileSync(scene, readFileSync(scene, 'utf8').replace(/\b(9000|900), 600/, '200, 600'))
     say({ type: 'assistant', message: { content: [{ type: 'text', text: 'A cup is filled. I made the words large.' }] } })
     say({ type: 'result', subtype: 'success', is_error: false })
   },
@@ -98,8 +98,8 @@ const plays = {
     if (/used-up/.test(request) && !existsSync('plan-back.txt')) return plays['used-up']()
     const edit = (from, to) => writeFileSync('first-pour.html', readFileSync('first-pour.html', 'utf8').replace(from, to))
     if (/bigger/.test(request)) edit('80px', '107px')
-    if (/away/.test(request)) edit('90, 600', '9000, 600')
-    if (/edge/.test(request)) edit('90, 600', '900, 600')
+    if (/away/.test(request)) edit('200, 600', '9000, 600')
+    if (/edge/.test(request)) edit('200, 600', '900, 600')
     if (/mine/.test(request)) writeFileSync('.kapecut/film/hand.json', JSON.stringify([{ scene: 'first-pour.html', part: 'title', value: 'size', to: 190 }, { scene: 'first-pour.html', part: 'title', value: 'color', to: '#000000' }]))
     say({ type: 'assistant', message: { content: [{ type: 'text', text: `Done: ${request}` }] } })
     say({ type: 'result', subtype: 'success', is_error: false })

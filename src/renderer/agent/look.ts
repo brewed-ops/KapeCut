@@ -138,8 +138,8 @@ async function lookAtOne(film: Film, strip: ReturnType<typeof stripOf>, whole: b
     const url = film.url(file)
     const head = await fetch(url, { method: 'HEAD' })
     if (!head.ok) throw new Error(head.status === 404 ? 'The file is not there' : 'The file could not be read')
+    document.body.append(frame) // its empty page loads at once, so what is waited for comes after
     const loaded = new Promise<unknown>((r) => frame.addEventListener('load', r, { once: true }))
-    document.body.append(frame)
     // Asked for by the clips it opens, some of them before it has loaded.
     const asked: [string, number][] = []
     seconds.set(frame.contentWindow!, asked) // the same object once the page is in it

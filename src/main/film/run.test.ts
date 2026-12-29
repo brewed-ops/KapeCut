@@ -91,7 +91,7 @@ test('a fault is fixed before the film counts as done, and the AI gets no third 
   put('go-on.txt')
   await call('agent:start', 'claude', 'Make the film')
   await until(() => existsSync(join(project, 'first-pour.html')))
-  put('first-pour.html', read('first-pour.html').replace('90, 600', '9000, 600'))
+  put('first-pour.html', read('first-pour.html').replace('200, 600', '9000, 600'))
   put('stubborn.txt')
   put('end.txt')
   await ended()
