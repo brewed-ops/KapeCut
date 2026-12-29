@@ -1,0 +1,50 @@
+// What main and the page tell each other while the user's AI makes or changes a film (#118).
+
+/** A change the user asked for in plain words. scene: what was on the Stage. answer: the AI's own words once it is done. */
+export type Ask = { id: number; text: string; at: number; state: 'waiting' | 'working' | 'done'; answer?: string; scene?: string; sceneTime?: number }
+export const MAX_ASK = 2000
+
+/** What KapeCut found wrong in a Scene by drawing it. why: for the AI. */
+export const FAULTS = ['broken', 'blank', 'past', 'zone', 'over', 'voice', 'cut'] as const
+export type Fault = { kind: (typeof FAULTS)[number]; scene: string; why: string }
+/** One Scene as KapeCut drew it. jumps: the Scene times asked about at which the picture really jumps. picture: Frames of it side by side, a JPEG. */
+export type Seen = { file: string; total: number | null; frames: number; faults: Fault[]; notes: string[]; jumps: number[]; picture: Uint8Array | null }
+/** jumps: where to look for a cut inside a Scene, by its place in the film. */
+export type Look = { jumps: number[][]; pictures: boolean }
+
+/** What main asks the page about the film (film/page.ts). */
+export type PageAsk = { kind: 'look'; look: Look } | { kind: 'list' }
+
+/** The film as the AI hears of it for one change. */
+export type FilmList = { scene: string; from: number; seconds: number; parts: { id?: string; lane: string; name: string; from: number; to: number; 'by hand'?: string[] }[] }[]
+
+/** What a Run is doing, beside its events: KapeCut draws and checks the film, the AI fixes what was found, or does a change that was asked for. */
+export type Doing = 'film' | 'looks' | 'fixes' | 'ask'
+/** What was left undone when KapeCut closed. */
+export type Left = 'film' | 'look' | 'asks' | null
+
+/** The Scenes of a film in the making, in order, from .kapecut/plan.json. file null: not named yet. */
+export type Plan = { file: string | null; seconds: number; says: string }[]
+export const PLAN = '.kapecut/plan.json'
+
+/** Anyone can write that file: only what can be shown is taken. */
+export function readPlan(json: unknown): Plan {
+  const scenes = (json as { scenes?: unknown } | null)?.scenes
+  if (!Array.isArray(scenes)) return []
+  return scenes.slice(0, 60).flatMap((s) => {
+    const { file, seconds, says } = (s ?? {}) as Record<string, unknown>
+    if (typeof seconds !== 'number' || !(seconds > 0) || seconds > 600) return []
+    return [{ file: typeof file === 'string' && file ? file : null, seconds, says: typeof says === 'string' ? says.replace(/\s+/g, ' ').trim().slice(0, 80) : '' }]
+  })
+}
+/** Those that are not in the film yet, each with its number and where it will start. A film begins where the last one ends. */
+export function toCome(plan: Plan, film: string[], end: number) {
+  let at = end
+  return plan.flatMap((s, i) => {
+    // One without a name yet is there once the film has as many.
+    if (s.file ? film.includes(s.file) : i < film.length) return []
+    const from = at
+    at += s.seconds
+    return [{ n: i + 1, from, to: at, says: s.says }]
+  })
+}

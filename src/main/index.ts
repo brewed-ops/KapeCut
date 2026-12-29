@@ -4,6 +4,8 @@ import { homedir } from 'node:os'
 import { join, resolve, sep } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { handleAgent } from './agent-bridge'
+import { FILM } from './film/files'
+import { askPage } from './film/page'
 import { handleConnect } from './connect-bridge'
 import { APP_URL, handle, isAppPage, on } from './app-sender'
 import { fileUnder } from './file-under'
@@ -89,6 +91,7 @@ function useProject(win: BrowserWindow, dir: string) {
     }
     // The activity log (ADR 0010) is no file of the film: only the Crew hears of it, and reads what was added.
     if (file === ACTIVITY) return void (win.isDestroyed() || win.webContents.send('activity-added'))
+    if (file.startsWith(`${FILM}/`)) return // what KapeCut keeps of a film in the making (#118)
     // The rest of the app's own writes: temp files, Note pictures, an Export's or a Style copy's scratch. Not Claude activity (ADR 0005).
     if (ownTemp(file) || /^notes\/note-\d+\.png$/.test(file) || /(^|\/)\.kapecut-(export|style)-/.test(file)) return
     // An Export's MP4 saved in the Project: Files lists it, but it is the app's own (own = true, not Claude activity).
@@ -425,6 +428,7 @@ app.whenReady().then(() => {
   win.on('leave-full-screen', () => sendFullScreen(false))
   on('window:full-screen-now', (e) => (e.returnValue = win.isFullScreen()))
   handleUpdates(win.webContents)
+  const page = askPage(win.webContents, () => agent?.stopping())
   agent = handleAgent({
     project: () => projectDir,
     data: app.getPath('userData'),
@@ -435,6 +439,10 @@ app.whenReady().then(() => {
       return (await dialog.showMessageBox(win, ask)).response === 0
     },
     studying: () => !!studying?.busy(),
+    skill: SKILL_FROM,
+    page,
+    told: (asks) => win.isDestroyed() || win.webContents.send('agent:asks', asks),
+    edited: () => win.isDestroyed() || win.webContents.send('file-saved', 'edits.json', false, false),
   })
   studying = handleStudy({ project: () => projectDir, agents: agent, tell: (study) => win.isDestroyed() || win.webContents.send('study:news', study), tools: tools.ready })
   connecting = handleConnect({

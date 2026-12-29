@@ -1,6 +1,7 @@
 import { contextBridge, ipcRenderer, webUtils } from 'electron'
 import type { AgentNews } from '../main/agent-bridge'
 import type { AgentName } from '../main/agents'
+import type { Ask, Left, PageAsk } from '../renderer/agent/film'
 import type { Problem, Progress } from '../main/connect'
 import type { Connected } from '../main/connect-bridge'
 import type { EditRole, MenuModel } from '../main/menu'
@@ -202,6 +203,28 @@ const bridge = {
     found: (): Promise<AgentName[]> => ipcRenderer.invoke('agent:found'),
     start: (agent: AgentName, text: string): Promise<void> => ipcRenderer.invoke('agent:start', agent, text),
     stop: (): Promise<void> => ipcRenderer.invoke('agent:stop'),
+    // The request is data: main writes it into the Project and gives it to the Agent on its standard input (#118).
+    ask: (agent: AgentName, text: string, scene?: string, sceneTime?: number): Promise<'now' | 'waits'> => ipcRenderer.invoke('agent:ask', agent, text, scene, sceneTime),
+    dropAsk: (id: number): Promise<void> => ipcRenderer.invoke('agent:drop-ask', id),
+    left: (): Promise<Left> => ipcRenderer.invoke('agent:left'),
+    onAsks: (cb: (all: Ask[]) => void) => {
+      let heard = false // a change is newer than the answer to the first ask
+      ipcRenderer.on('agent:asks', (_e, all: Ask[]) => ((heard = true), cb(all)))
+      void ipcRenderer.invoke('agent:asks').then((all) => heard || cb(all))
+    },
+    // Main has the page draw the film and say what is in it. A page that loads meanwhile gets what still waits.
+    onFilm: (answer: (ask: PageAsk, stopped: () => boolean) => Promise<unknown>) => { // a signal does not come through the bridge
+      const at = new Map<number, { stopped: boolean }>()
+      const take = (id: number, ask: PageAsk) => {
+        if (at.has(id)) return
+        const stop = { stopped: false }
+        at.set(id, stop)
+        answer(ask, () => stop.stopped).catch((e) => (stop.stopped || console.error('[kapecut] The film could not be looked at:', e), null)).then((all) => ipcRenderer.invoke('film:answer', id, all))
+      }
+      ipcRenderer.on('film:ask', (_e, id: number, ask: PageAsk) => take(id, ask))
+      ipcRenderer.on('film:drop', (_e, id: number) => { if (at.has(id)) at.get(id)!.stopped = true })
+      void ipcRenderer.invoke('film:waiting').then((all: { id: number; ask: PageAsk }[]) => all.forEach(({ id, ask }) => take(id, ask)))
+    },
     onNews: (cb: (news: AgentNews) => void): Promise<void> => {
       let early: AgentNews[] | null = [] // came before the answer to the first ask, which may have them too
       ipcRenderer.on('agent:news', (_e, news: AgentNews) => (early ? void early.push(news) : cb(news)))

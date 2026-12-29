@@ -38,6 +38,21 @@ const pathOf = (file) => file.split('/').filter((p) => p && p !== '.').join('/')
 /** Whether a sound is the voice of a clip that the Scene `file` shows (ADR 0017). */
 export const isVoiceOf = (sound, file) => sound.scene !== undefined && pathOf(sound.scene) === pathOf(file)
 
+const bare = (path) => path.replace(/.*[\\/]/, '').replace(/(\.voice)?\.\w+$/, '')
+/**
+ * What is wrong when a Scene draws a clip at another second than its voice has at Scene time t. asked: what it drew, as [url, seconds].
+ * length: seconds the voice's file is long, when that is known.
+ */
+export function outOfStep(voice, t, asked, fps, length = Infinity) {
+  const { from = 0, to = length } = voice
+  const second = from + t - voice.start
+  if (second < from || second > Math.min(to, length)) return
+  const drew = asked.filter(([url]) => bare(decodeURIComponent(new URL(url).pathname)) === bare(voice.file)).map(([, at]) => at)
+  // The last picture of a clip holds, and a Scene may show something else while the voice goes on.
+  const off = Math.min(...drew.map((at) => Math.abs(at - second)))
+  if (drew.length && off > 1 / fps + 1e-6) return `the voice ${voice.file} is not in step: at ${t.toFixed(2)}s the Scene draws second ${drew[0].toFixed(2)} of the clip, and the voice is at second ${second.toFixed(2)}`
+}
+
 /**
  * The sounds of a film as they are heard, each with its `start` in Project time. A clip's voice, one with a `scene`, has its
  * start in Scene time: it plays wherever a Strip shows that Scene, the very seconds the picture is of, so no edit of the Strips
