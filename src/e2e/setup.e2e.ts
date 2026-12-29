@@ -50,7 +50,7 @@ test('with ffmpeg and every Agent off PATH the Setup window blocks Open folder; 
       await expect(setup.locator('li[data-check="ffmpeg"] code')).toBeVisible()
       const agent = setup.locator('li[data-check="agent"]')
       await expect(agent).toHaveClass(/\bopt\b/) // KapeCut connects one later (#113)
-      await expect(agent.locator('b')).toHaveText('Claude Code') // the suggested install, the others named
+      await expect(agent.locator('b')).toHaveText('Your AI') // whichever it will be; the command is the suggested one's
       await expect(agent.locator('p')).toHaveText('KapeCut gets it when you press Start')
       await expect(agent.locator('code')).toBeVisible()
       await expect(setup.locator('li[data-check="skill"]')).toHaveClass(/\bok\b/) // the env's temp home has it

@@ -426,7 +426,7 @@ test('a sound dragged while the Agent saves the list in another order is the one
     save(dir, { ...START, audio: [first] })
     await expect(page).toHaveTitle('Select - KapeCut')
     await page.mouse.up()
-    await expect(page.locator('#files-status')).toContainText('Your Agent changed x.wav while you dragged')
+    await expect(page.locator('#files-status')).toContainText('Your AI changed x.wav while you dragged')
     expect(read(dir).audio).toEqual([first])
   }, { audio: [{ ...sound('x.wav', 0.5), to: 0.2 }, { ...sound('x.wav', 0.7), from: 0.2 }] }))
 

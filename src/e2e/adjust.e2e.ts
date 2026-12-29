@@ -294,7 +294,7 @@ test("an Agent's save during a drag: the edit goes where its Scenes went, or is 
     save({ ...START, name: 'Other', scenes: other })
     await expect(page).toHaveTitle('Other - KapeCut')
     await page.mouse.up()
-    await says(page, 'Your Agent changed b.html or a Scene beside it while you dragged')
+    await says(page, 'Your AI changed b.html or a Scene beside it while you dragged')
     expect(read(dir).scenes).toEqual(other)
   }))
 
