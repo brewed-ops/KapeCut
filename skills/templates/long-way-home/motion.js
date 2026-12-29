@@ -200,7 +200,8 @@ const motion = (() => {
   // ---- pictures ----
   const art = {}
   const PICTURES = ['corner', 'table', 'map', 'far', 'sweet', 'small', 'hot', 'fancy', 'late']
-  const loadArt = () => Promise.all(PICTURES.map((name) => ((art[name] = new Image()), (art[name].src = new URL(`pictures/${name}.webp`, here).href), art[name].decode())))
+  const made = {} // the pictures this film draws itself
+  const loadArt = () => Promise.all(PICTURES.filter((name) => !made[name]).map((name) => ((art[name] = new Image()), (art[name].src = new URL(`pictures/${name}.webp`, here).href), art[name].decode())))
 
   // ---- words: each one a Part, set close, thrown at the picture one by one ----
   const HEAVY = 860
@@ -231,6 +232,96 @@ const motion = (() => {
   }
   /** How much light the yellow words throw on the speaker. */
   const shine = (u, parts) => clamp(parts.reduce((sum, p) => sum + (p.color === C.yellow || p.lit ? smooth((u - p.from) / 0.12) * (p.size / S) * 4.4 : 0), 0))
+
+  // ---- a figure of this film's own, in KAPE's place ----
+  let own = null
+  const layers = {}
+  const layer = (name, w, h) => {
+    const c = (layers[name] ??= document.createElement('canvas'))
+    if (c.width !== w || c.height !== h) (c.width = w), (c.height = h)
+    const p = c.getContext('2d')
+    p.setTransform(1, 0, 0, 1, 0, 0)
+    p.globalCompositeOperation = 'source-over'
+    p.globalAlpha = 1
+    p.clearRect(0, 0, w, h)
+    return p
+  }
+  let drawn = ''
+  /** Who is in the picture: KAPE, or the figure given to motion.yours, with the light of the place laid on it. all: as kape.draw takes it. */
+  const someone = (g, u, all) => {
+    if (!own) return kape.draw(g, u, all)
+    const { x, y, pix, light = {}, blink = [] } = all
+    const [since, pose] = all.pose.reduce((last, k) => (u >= k[0] - 1e-6 ? k : last), all.pose[0])
+    const m = g.getTransform()
+    const q = Math.ceil(clamp(Math.hypot(m.a, m.b) * pix, 0.5, 4) * 2) / 2
+    const [w, h] = [600 * q, 720 * q]
+    const key = JSON.stringify([u, pose, q, light], (_, v) => (typeof v === 'number' ? Math.round(v * 100) / 100 : v))
+    if (key !== drawn) {
+      drawn = key
+      const p = layer('own', w, h)
+      p.setTransform(q, 0, 0, q, 300 * q, 300 * q)
+      p.lineJoin = p.lineCap = 'round'
+      p.save()
+      own(p, { pose, since: u - since, now: u, blink: blink.some((b) => u >= b && u < b + 0.12) })
+      p.restore()
+      const lit = layer('lit', w, h)
+      lit.drawImage(layers.own, 0, 0)
+      lit.globalCompositeOperation = 'multiply'
+      lit.fillStyle = light.shade
+      lit.fillRect(0, 0, w, h)
+      for (const [color, k] of light.top) {
+        const f = lit.createLinearGradient(0, 188 * q, 0, 460 * q)
+        f.addColorStop(0, color)
+        f.addColorStop(1, `${color}00`)
+        lit.fillStyle = f
+        lit.globalCompositeOperation = 'soft-light'
+        lit.globalAlpha = Math.min(1, k * 1.6)
+        lit.fillRect(0, 0, w, h)
+        lit.globalAlpha = 1
+      }
+      lit.globalCompositeOperation = 'destination-in'
+      lit.drawImage(layers.own, 0, 0)
+      // the side of it that looks to a light: what is left when its own shape, a little further from the light, is taken away
+      const rim = (color, k, dx, dy) => {
+        if (k <= 0.01) return
+        const e = layer('rim', w, h)
+        e.drawImage(layers.own, 0, 0)
+        e.globalCompositeOperation = 'destination-out'
+        e.drawImage(layers.own, dx * q, dy * q)
+        e.globalCompositeOperation = 'source-in'
+        e.fillStyle = color
+        e.fillRect(0, 0, w, h)
+        lit.globalCompositeOperation = 'lighter'
+        lit.globalAlpha = Math.min(1, k)
+        lit.drawImage(layers.rim, 0, 0)
+        lit.globalAlpha = 1
+      }
+      for (const [color, k, dx, dy] of light.edge ?? []) rim(color, k * 0.8, dx * 3, dy * 3)
+    }
+    const s = u - since
+    const hop = 0.9 * Math.sin(u * 2.2) - (since < 0 || s > 0.5 ? 0 : 7 * Math.exp(-s * 13) * Math.cos(s * 26))
+    g.drawImage(layers.lit, x - 300 * pix, y + (hop - 300) * pix, 600 * pix, 720 * pix)
+  }
+  /**
+   * What this film brings instead of KAPE, the cups and the way that draws a cup. Call it after motion.speaker(null), in every Scene, with the same things.
+   * figure(g, { pose, since, now, blink }): draws the one this film is about. The middle between its eyes is at 0, 0,
+   * the top of its head at -112, its soles at 270 when it walks, its body 95 to each side; it has 300 to each side and above it. pose: the name the Scene gives
+   * for this moment, since: for how many seconds. Give it plain colours in full light: the light of the place is laid on it here.
+   * On the map it is seen whole and small. The thing that was looked for is in its hand at 1, 106, 46 wide, in Scene 1 and in Scene 6.
+   * pictures: { name: (g) => ... }: a picture drawn in place of the one of that name ('far', 'sweet', 'small', 'hot', 'fancy', 'late'), from corner to corner of a box of 400 x 400.
+   * way: [[x, y], ...]: the outline of the thing as one line, at any size, in the order it is walked. It is fitted to its place on the map.
+   */
+  const yours = (mine) => {
+    own = mine.figure ?? own
+    for (const [name, draw] of Object.entries(mine.pictures ?? {})) {
+      const c = Object.assign(document.createElement('canvas'), { width: 600, height: 600 })
+      const p = c.getContext('2d')
+      p.scale(1.5, 1.5)
+      draw(p)
+      made[name] = art[name] = c
+    }
+    if (mine.way) lay(mine.way)
+  }
 
   // ---- the corner by the window, and who sits in it ----
   const SPOT = [470, 1030] // where its eyes are in the picture of the room
@@ -265,7 +356,7 @@ const motion = (() => {
       shadow(g, ex + 20 * pix, ey + 60 * pix, 290 * pix, 380 * pix, 0.5, '4,8,6')
       const snap = (v) => Math.round(v / pix) * pix
       const whole = Math.abs(act.pix - Math.round(act.pix)) < 0.01
-      kape.draw(g, now, {
+      someone(g, now, {
         ...act, pix, x: whole ? snap(ex) : ex, y: whole ? snap(ey) : ey,
         // the lamp is at its upper right, the wet street at its left, and the yellow words light the side they stand on
         light: { shade: blend('#bfa58d', '#d6ba8c', glow), top: [['#ffc27a', 0.42 * bulbs], ['#ffe04a', 0.16 * glow]], edge: [['#ffb765', 0.5 * bulbs, 0, 1], ['#5f86e8', 0.42, 1, 0], ['#ffd90f', 0.75 * glow, -glowSide, 0], ['#ffd90f', 0.4 * glow, -2 * glowSide, 0]] },
@@ -361,9 +452,22 @@ const motion = (() => {
   // ---- the map and the way over it ----
   // Points in a picture of 1080 x 1920. The way is one line, and seen from far enough it is the thing that was looked for.
   const WAY = [[640, 330], [660, 353], [666, 374], [661, 395], [646, 416], [626, 436], [601, 456], [574, 476], [549, 497], [526, 518], [510, 539], [502, 562], [504, 585], [520, 610], [539, 641], [541, 668], [530, 691], [512, 712], [494, 732], [480, 753], [477, 774], [489, 798], [536, 799], [581, 803], [622, 810], [658, 818], [686, 829], [705, 841], [715, 854], [715, 866], [705, 879], [686, 891], [658, 902], [622, 910], [581, 917], [536, 921], [489, 922], [442, 921], [397, 917], [356, 910], [320, 902], [292, 891], [273, 879], [263, 866], [263, 854], [273, 841], [292, 829], [320, 818], [356, 810], [397, 803], [442, 799], [489, 798], [536, 799], [581, 803], [622, 810], [658, 818], [686, 829], [705, 841], [715, 854], [716, 871], [714, 895], [713, 919], [728, 926], [758, 920], [788, 918], [817, 919], [843, 925], [866, 936], [885, 951], [900, 972], [910, 999], [914, 1031], [912, 1069], [903, 1102], [888, 1130], [868, 1152], [845, 1169], [819, 1182], [791, 1190], [763, 1195], [735, 1196], [708, 1193], [694, 1212], [688, 1250], [678, 1280], [665, 1301], [648, 1316], [626, 1325], [600, 1330], [575, 1331], [552, 1334], [527, 1335], [502, 1336], [476, 1336], [451, 1335], [426, 1334], [403, 1331], [376, 1329], [348, 1323], [326, 1309], [309, 1289], [296, 1262], [287, 1228], [280, 1186], [276, 1137], [272, 1083], [269, 1035], [267, 994], [265, 959], [264, 928], [263, 899], [262, 873], [262, 860]]
-  const far = [0]
-  WAY.forEach(([x, y], i) => i && far.push(far[i - 1] + Math.hypot(x - WAY[i - 1][0], y - WAY[i - 1][1])))
-  const LONG = far.at(-1)
+  let far, LONG
+  const measure = () => {
+    far = [0]
+    WAY.forEach(([x, y], i) => i && far.push(far[i - 1] + Math.hypot(x - WAY[i - 1][0], y - WAY[i - 1][1])))
+    LONG = far.at(-1)
+  }
+  measure()
+  const HEART = [489, 1100, 470] // the middle of the thing itself (the cup without its steam) and how wide it is: the line shrinks about it
+  const lay = (points) => {
+    const [xs, ys] = [0, 1].map((n) => points.map((p) => p[n]))
+    const [x0, x1, y0, y1] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)]
+    const k = Math.min(640 / (x1 - x0 || 1), 860 / (y1 - y0 || 1))
+    WAY.splice(0, WAY.length, ...points.map(([x, y]) => [540 + (x - (x0 + x1) / 2) * k, 870 + (y - (y0 + y1) / 2) * k]))
+    HEART.splice(0, 3, 540, 870, (x1 - x0) * k)
+    measure()
+  }
   /** The spot at a share of the way, 0 to 1. */
   const spot = (k) => {
     const d = clamp(k) * LONG
@@ -437,12 +541,13 @@ const motion = (() => {
     if (dry) return mark(g, x, y)
     if (live) return
     const p = pix / z
-    const { name } = kape.stand(now, act)
-    kape.cast(g, now, { ...act, x, y, pix: p }, { flip, k: 0.42 / (1 + hop * 0.01) })
+    const tall = own ? 270 : kape.tall(kape.stand(now, act).name)
+    if (own) shadow(g, x + 60 * p, y, 330 * p, 70 * p, 0.6 / (1 + hop * 0.01), '26,13,4')
+    else kape.cast(g, now, { ...act, x, y, pix: p }, { flip, k: 0.42 / (1 + hop * 0.01) })
     g.save()
     g.translate(x, y - hop / z)
     g.scale(flip, 1)
-    kape.draw(g, now, { ...act, x: 0, y: -kape.tall(name) * p, pix: p, light: { shade: '#cdb090', top: [['#ffdf9e', 0.4]], edge: [['#ffe2a0', 0.6, flip, 0], ['#ffe2a0', 0.3, 0, 1]] } })
+    someone(g, now, { ...act, x: 0, y: -tall * p, pix: p, light: { shade: '#cdb090', top: [['#ffdf9e', 0.4]], edge: [['#ffe2a0', 0.6, flip, 0], ['#ffe2a0', 0.3, 0, 1]] } })
     g.restore()
   }
 
@@ -582,7 +687,7 @@ const motion = (() => {
   }
   const motion = {
     ready: face.load(), page, film, C, RAD, clamp, mix, smooth, out, into, hash, spring, enter, ring, blend, shake, camera, put, shadow, text, wide, fit, letters, mark, sheet, PICTURES,
-    art, seat, star, word, shine, speaker, corner, photo, crowd, lie, pin, map, spot, trace, line, walker, phone, folder, spread, still,
+    art, seat, star, word, shine, speaker, yours, corner, photo, crowd, lie, pin, map, spot, trace, line, HEART, walker, phone, folder, spread, still,
     get dry() { return dry }, get live() { return live }, get now() { return now },
   }
   return motion

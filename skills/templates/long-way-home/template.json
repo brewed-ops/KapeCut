@@ -4,7 +4,7 @@
   "line": "A yellow line follows the speaker over a map from one wrong thing to the next, and seen from far it has drawn the right one.",
   "kinds": ["story", "talking", "social"],
   "goodFor": "A long search told by one person, with one answer at the end",
-  "bring": "A video of you talking, what you were looking for, and a picture of each thing that was not it",
+  "bring": "What people look for and find at your place, in a few words. Better with a video of you talking",
   "colors": ["#ffd90f", "#ffffff", "#e9ebee", "#a48a66", "#26301f"],
   "formats": ["9:16"]
 }

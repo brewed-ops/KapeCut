@@ -411,6 +411,41 @@ void main() {
     for (const k of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER]) gl.texParameteri(gl.TEXTURE_2D, k, gl.LINEAR)
     for (const k of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T]) gl.texParameteri(gl.TEXTURE_2D, k, gl.CLAMP_TO_EDGE)
   }
+  /** The same for a film that is drawn: n moments of mine.reel, put in the light the lens expects, so its colours come out as painted. */
+  let reelArt, reelTex, reelShow
+  const painted = (f, w, h, n) => {
+    reelArt ??= document.createElement('canvas')
+    if (reelArt.width !== w || reelArt.height !== h) (reelArt.width = w), (reelArt.height = h)
+    reelShow ??= program(QUAD, `#version 300 es
+      precision highp float; in vec2 p; out vec4 color; uniform sampler2D map;
+      void main() {
+        vec3 c = texture(map, vec2(p.x, 1. - p.y)).rgb;
+        vec3 y = min(mix(c / 12.92, pow((c + .055) / 1.055, vec3(2.4)), step(.04045, c)), vec3(.93));
+        vec3 a = 2.51 - 2.43 * y, b = .59 * y - .03;
+        color = vec4((b + sqrt(b * b + .56 * a * y)) / (2. * a), 1.);
+      }`)
+    reelTex ??= gl.createTexture()
+    const g = reelArt.getContext('2d')
+    gl.useProgram(reelShow.p)
+    gl.uniform1i(reelShow.u.map, 0)
+    gl.blendColor(1 / n, 1 / n, 1 / n, 1 / n)
+    for (let i = 0; i < n; i++) {
+      g.setTransform(1, 0, 0, 1, 0, 0)
+      g.fillStyle = '#000'
+      g.fillRect(0, 0, w, h)
+      g.setTransform(h / 1000, 0, 0, h / 1000, w / 2, h / 2)
+      g.save()
+      mine.reel(g, Math.max(0, f - SHUTTER * (1 - (i + 0.5) / n)), (1000 * w) / h)
+      g.restore()
+      gl.activeTexture(gl.TEXTURE0)
+      gl.bindTexture(gl.TEXTURE_2D, reelTex)
+      gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true)
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, reelArt)
+      for (const k of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER]) gl.texParameteri(gl.TEXTURE_2D, k, gl.LINEAR)
+      for (const k of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T]) gl.texParameteri(gl.TEXTURE_2D, k, gl.CLAMP_TO_EDGE)
+      gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4)
+    }
+  }
   /** The film at its second f as a texture, w by h, n pictures averaged. */
   const FILM_SIZE = [1540, 1540]
   const develop = (f, w, h, n) => {
@@ -426,12 +461,13 @@ void main() {
     gl.enable(gl.BLEND)
     gl.blendColor(1 / n, 1 / n, 1 / n, 1 / n)
     gl.blendFunc(gl.CONSTANT_COLOR, gl.ONE)
+    if (mine.reel) painted(f, w, h, Math.min(n, 4))
     const { p, u } = eye1
     gl.useProgram(p)
     gl.uniform1i(u.cloud, 1)
     gl.uniform1i(u.words, 2)
     gl.uniform1f(u.asp, w / h)
-    for (let i = 0; i < n; i++) {
+    for (let i = 0; i < (mine.reel ? 0 : n); i++) {
       const at = Math.max(0, f - SHUTTER * (1 - (i + 0.5) / n))
       const v = film(at)
       gl.uniform1i(u.kind, v.kind)
@@ -583,6 +619,7 @@ void main() {
     g.stroke()
     g.restore()
     // what it left there
+    if (mine.crumbs === null) return
     const crumb = (x, y, r, i) => {
       g.fillStyle = 'rgba(0,0,0,.5)'
       g.beginPath()
@@ -593,7 +630,7 @@ void main() {
         const [q, k] = [(a / 9) * 6.283, r * (0.72 + 0.42 * hash(i * 7 + a))]
         g.lineTo(x + Math.cos(q) * k, y + Math.sin(q) * k * 0.86)
       }
-      g.fillStyle = fade(g, x - r, y + r, x + r, y - r, hash(i * 3.7) > 0.84 ? [[0, '#120705'], [1, '#4a2213']] : [[0, '#7a4316'], [0.5, '#c07c34'], [1, '#f3c27c']])
+      g.fillStyle = fade(g, x - r, y + r, x + r, y - r, mine.crumbs ? [[0, mine.crumbs[0]], [1, mine.crumbs[1]]] : hash(i * 3.7) > 0.84 ? [[0, '#120705'], [1, '#4a2213']] : [[0, '#7a4316'], [0.5, '#c07c34'], [1, '#f3c27c']])
       g.fill()
     }
     for (let i = 0; i < 130; i++) {
@@ -623,6 +660,7 @@ void main() {
     g.strokeStyle = 'rgba(255,224,190,.6)'
     g.lineWidth = 5
     g.stroke()
+    if (mine.sticker) return g.translate(w / 2, h / 2), mine.sticker(g)
     // a cookie
     const [x, y, r] = [w / 2, h / 2, 118]
     g.fillStyle = '#d9954a'
@@ -717,10 +755,43 @@ void main() {
     const s = u - AT.shut
     return s < 0 ? OPEN : mix(OPEN, Math.PI / 2 - 0.01, into(s / 0.42, 2.2)) - (s > 0.42 ? 0.05 * Math.max(0, ring(s - 0.42, 26, 9)) : 0)
   }
+  // ---- an actor of this film's own, in Wispy's place ----
+  const mine = {}
+  /** Wispy, or the actor given to motion.yours, in the same box and with the same hops, lean and squash. more: what else the actor is told. */
+  const player = (g, u, part, act, more = {}) => {
+    if (!mine.actor) return wispy.draw(g, u, part, act)
+    const at = wispy.where(u, part, act)
+    const [o, x, y] = [[0, 0], [1, 0], [0, 1]].map(at.out)
+    const list = Array.isArray(act.pose) ? act.pose : [[-9, act.pose]]
+    const [since, pose] = list.reduce((last, k) => (u >= k[0] ? k : last), list[0])
+    const look = [1, 2].map((n) => along(u, (act.look ?? [[-9, 0, 0]]).map((k) => [k[0], k[n], 120, 16])))
+    const blink = (act.blink ?? []).some((b) => u >= b && u < b + 0.12)
+    g.save()
+    g.transform(x[0] - o[0], x[1] - o[1], y[0] - o[0], y[1] - o[1], o[0], o[1])
+    g.lineJoin = g.lineCap = 'round'
+    mine.actor(g, { pose, since: u - since, now: u, look, blink, ...more })
+    g.restore()
+    return at
+  }
+  /**
+   * What this film brings instead of Wispy and the cookie. Call it once in every Scene, before motion.show, with the same things.
+   * actor(g, { pose, since, now, look, blink, eyes }): draws it in a box 200 wide and 186 high, its soles in the middle of the lower
+   * edge (100, 186), its body from 38 to 162, its eyes at (70, 64) and (130, 64). pose: the name the film gives for this moment, look:
+   * [x, y], where it looks, -1 to 1. The film moves, leans and squashes it. eyes: false in the first shot: leave them out
+   * there, the film paints them itself, black, with the laptop in them.
+   * paw: the colour of its hands; hands(g): one hand in place of the paw, its middle at 0, 0, about 34 wide.
+   * reel(g, f, wide): the film on the laptop at its second f, 0 to 16. 0, 0 is the middle of the picture, it is 1000 high and `wide` wide:
+   * 562 when it is alone, up to 1600 on the screen. Paint all of the ground. It goes black by itself at 5.4 and at 9.6, between its shots.
+   * treat(g, bitten): what is left of the thing, in its hand at the end, its middle at 0, 0, 54 wide.
+   * crumbs: [dark, light], the colours of what it left behind, or null for none. sticker(g): on the lid, its middle at 0, 0, 236 wide.
+   */
+  const yours = (all) => Object.assign(mine, all)
   /** A paw: two lie on the mouth when it is caught, and two hold the lid. In art units, its middle at 0, 0. */
   const paw = (g, turn, sheet = '#f3f2f6') => {
+    if (mine.paw) sheet = mine.paw
     g.save()
     g.rotate(turn * RAD)
+    if (mine.hands) return mine.hands(g), g.restore()
     g.beginPath()
     g.ellipse(0, 0, 17, 13.5, 0, 0, 7)
     g.fillStyle = sheet
@@ -749,6 +820,7 @@ void main() {
   const pawArt = () => once('paw', () => canvas(200, 200, (g) => (g.translate(100, 100), g.scale(4.4, 4.4), g.rotate(Math.PI), paw(g, 90))))
   /** What is left of the cookie, in art units. */
   const treat = (g, bites) => {
+    if (mine.treat) return mine.treat(g, bites)
     const c = once('treat' + bites, () => canvas(240, 240, (q) => {
       q.translate(120, 120)
       q.beginPath()
@@ -781,12 +853,18 @@ void main() {
   }
   const GHOST = 900
   let art
+  const put1 = (g, x, y, k, draw) => (g.save(), g.translate(x, y), g.scale(k, k), draw(), g.restore())
   /** Wispy on a canvas of its own: its body is 460 high and stands 120 above the lower edge. */
   const actor = (u, act, more) => {
     art ??= canvas(GHOST, GHOST, () => {})
     const g = art.getContext('2d')
     g.clearRect(0, 0, GHOST, GHOST)
-    more(g, wispy.draw(g, u, { x: GHOST / 2 - 179, y: GHOST - 120 - 460, w: 358, h: 460 }, act))
+    const at = player(g, u, { x: GHOST / 2 - 179, y: GHOST - 120 - 460, w: 358, h: 460 }, act)
+    if (mine.actor && act.hold) {
+      const [x, y] = at.paws.R
+      put1(g, x, y, at.s, () => (act.hold.R(g), paw(g, 0)))
+    }
+    more(g, at)
     art.version = u
     return art
   }
@@ -817,7 +895,7 @@ void main() {
       list.push({ art: soft('4,1,1'), m: times(move(0, -0.03, -0.36), tip(-Math.PI / 2)), w: 1.15, h: 0.5, alpha: 0.75 * clamp(1.2 - y * 2.4) })
       list.push({ art: actor(u, act, (g, at) => {
         // the proof sticks to its face
-        for (let i = 0; i < 9; i++) {
+        for (let i = 0; i < (mine.crumbs === null ? 0 : 9); i++) {
           const [x, y] = at.out([100 + (hash(i * 4.1) - 0.5) * 54, 101 + 15 * hash(i * 2.3) - Math.abs(hash(i * 4.1) - 0.5) * 14])
           g.save()
           g.translate(x, y)
@@ -828,7 +906,7 @@ void main() {
         if (u < AT.shut + 0.1) hush(g, at, smooth((u - AT.down) / 0.22))
       }), m: move(0, y + side / 2 - (120 / GHOST) * side, -0.42), w: side, h: side, light: [0.62 + 0.25 * flick, 0.58 + 0.28 * flick, 0.56 + 0.4 * flick] })
       // crumbs drop from it while it chews
-      for (let i = 0; i < 16; i++) {
+      for (let i = 0; i < (mine.crumbs === null ? 0 : 16); i++) {
         const s = u - (i < 10 ? AT.up + 0.2 + i * 0.09 : AT.shut + 0.43)
         if (s <= 0 || s > 0.7) continue
         const [a, b] = [hash(i * 3.3) - 0.5, hash(i * 5.1)]
@@ -855,7 +933,7 @@ void main() {
   const soft1 = () => once('crumb', () => canvas(64, 64, (g) => {
     g.beginPath()
     for (let a = 0; a < 9; a++) g.lineTo(32 + Math.cos(a * 0.698) * (20 + 9 * hash(a)), 32 + Math.sin(a * 0.698) * (20 + 9 * hash(a + 5)))
-    g.fillStyle = fade(g, 0, 64, 64, 0, [[0, '#8a4c1a'], [1, '#f0bd78']])
+    g.fillStyle = fade(g, 0, 64, 64, 0, mine.crumbs ? [[0, mine.crumbs[0]], [1, mine.crumbs[1]]] : [[0, '#8a4c1a'], [1, '#f0bd78']])
     g.fill()
   }))
 
@@ -945,7 +1023,7 @@ void main() {
     g.scale(Z, Z)
     g.translate(-c[0], -c[1])
     glow(g, W / 2, H * 0.74, S * 0.75, '120,160,255', 0.42 * flick, 0.8)
-    wispy.draw(g, T, body, act)
+    player(g, T, body, act, { eyes: false })
     // the picture in the eye has no edge until it is all there is
     const glass = once('glass', () => canvas(540, 960, () => {}))
     const q = glass.getContext('2d')
@@ -1053,5 +1131,5 @@ void main() {
     const t = new URLSearchParams(location.search).get('t')
     if (t !== null) window.ready.then(() => window.renderAt(Number(t)), (e) => (document.body.textContent = `window.ready failed: ${e}`))
   }
-  return { ready: face.load(), page, film, probe, show: run, still, get W() { return W } }
+  return { ready: face.load(), page, film, probe, show: run, yours, still, get W() { return W } }
 })()

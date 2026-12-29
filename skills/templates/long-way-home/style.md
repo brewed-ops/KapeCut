@@ -2,7 +2,9 @@
 
 Someone tells of a long search. Their words stand beside them, white and yellow, stacked by size. Then the film goes where they went: into the phone, over a map from stop to stop, into a folder that cannot hold it all. One yellow line follows every step. Nobody says what it is until the camera goes up and the way itself has drawn the thing they were looking for. It gets small, lands on the one in their own hand, and is gone.
 
-Before any code, find: the thing that was looked for, with an **outline a child would know** (cup, house, key, shoe), four to six stops that each fail for a reason of one word, and the place where it was all the time. It must be in the first Scene already, in plain sight. If the thing has no outline, take another Template.
+Before any code, find: the thing that was looked for, with an **outline a child would know** (cup, house, key, shoe), four to six stops that each fail for a reason of one word, and the place where it was all the time. It must be in the first Scene already, in plain sight. If the thing has no outline of its own, take what stands for it: a microphone for a song night, a leaf for a plant shop, a loaf for bread.
+
+**Only a few words from the user.** Then the search is the customer's: they looked everywhere for what the user makes, and it was here. The stops are kinds of the thing, never other shops, and their reasons are plainly a joke: too loud, too tall, too sour. The list in the phone says what one looks for in the words of the user's language, with no stars and no shop names.
 
 Sizes below are parts of the picture's short side `S`. Times are seconds.
 
@@ -53,6 +55,7 @@ The last picture is the first one: same corner, same thing in the hand.
 
 ## Avoid
 
+- The line, a pin or a picture across a word or a face.
 - Showing the drawing early, or a stop from so far that it can be guessed.
 - A line that is only decoration. Every bend is a way someone went.
 - Reasons of more than one word, or two that mean the same.
@@ -67,7 +70,7 @@ All in `pictures/`, rendered in 3D for this film.
 - `map`: the streets, 1240 x 2120, without the line. It goes on past its edges.
 - `far`, `sweet`, `small`, `hot`, `fancy`, `late`: the stops, square, one thing on one colour. Each shows its reason: the cup that is too far stands on a mountain. Replace them with photos of yours under the same names.
 
-`WAY` in `motion.js` is the drawing as a list of points on the map, in the order it is walked. For another thing draw its outline as one stroke that begins and ends at home, put its points there, and set `at` of each stop (0 to 1 along the way) in Scenes 3 and 5. The point the line shrinks to is `motion.seat()`.
+`WAY` in `motion.js` is the drawing as a list of points on the map, in the order it is walked, and `HEART` its middle and width. `motion.yours({ way })` puts another outline there: one stroke of 20 to 120 points at any size that begins and ends at home and never lies on itself. It is fitted to the map. Check it alone first: with only the line, one must know the thing. `at` of each stop (0 to 1 along the way) in Scenes 3 and 5 stays unless two stops come to lie on one spot. The point the line shrinks to is `motion.seat()`.
 
 ## The speaker
 
@@ -77,7 +80,7 @@ Scenes 1 and 6 have one line for it:
 motion.speaker(null) // KAPE
 ```
 
-**A person instead of KAPE.** Copy the video into the Project folder. In Scenes 1 and 6:
+**A person instead of KAPE.** When the video says the words the film ends on, let it say them there: cut to that second, and do not only write them. Copy the video into the Project folder. In Scenes 1 and 6:
 
 1. Load KapeCut's helper before `motion.js`: `<script src="/kc-video.js"></script>`
 2. `motion.speaker(kcVideo('speaker.mp4'))`, the path as seen from the Scene file.
@@ -90,7 +93,17 @@ The video brings its own room, so the corner and the table are not drawn, and th
 
 **KAPE.** `kape.js` draws it from the pictures in `kape/`. It is pixel art: at rest a whole number of screen pixels to one of the art (3 at the table, 4 for the sip), never turned. The lamp lights its hair and the window its left side. `pose` is `[[from, name], ...]`, one pose to each thing it says; the names are at the top of the file. KAPE and its art belong to BrewedOps and are not under the MIT License of the rest: keep it for films about KapeCut, and put the user's own video in for all others.
 
-**No video, and not a film about KapeCut.** Then nobody talks to the camera, and KAPE stays out. Draw the one the film is about: a customer, the maker, or the thing itself with two eyes. It is the one who looked for it: it has the thing in its hand in Scene 1 already, walks the map as a small figure, and finds it in Scene 6. It has KAPE's place, size and light, and a new pose on the same Frames. KAPE is drawn in `corner` of `motion.js`: copy that function into a script of your own and draw yours where it calls `kape.draw`. Draw it whole, down to where the picture or the table cuts it off, with both hands to be seen and the light on all of it: a body that goes dark under the chest looks unfinished. `SAY` is the voice: leave it empty, and let the words come at their own times. No pictures of the stops either: draw each as one thing on one strong colour.
+**No video, and not a film about KapeCut.** This is the usual case. Nobody talks to the camera, and KAPE stays out. Write one script, `mine.js` beside the Scenes, that every Scene loads after `style/motion.js`, and call it right after `motion.speaker(null)`:
+
+```js
+motion.yours({ figure, pictures, way })
+```
+
+`figure` draws the one the film is about: a customer, the maker, or the thing itself with two eyes. It is the one who looked for it. It has the thing in its hand in Scene 1 already, at 1, 106 and 46 wide, walks the map as a small figure, and finds it in Scene 6. The middle between its eyes is at 0, 0, the top of its head at -112, its soles at 270, its body 95 to each side. Draw it in plain colours in full light, round and simple, with dark outlines of one width: `motion.js` puts it in its place at its size and lays the light of the place on it, so draw no shadow and no light yourself. Draw all of it: head, body, two arms with hands, legs. `pose` is the name the Scene gives for each moment: keep the names and times of the examples, and give each at least another arm, mouth and brow. On the map it goes in `walk` and `walk-b`, in turn. The hair, skin, clothes and colours are the same in every Scene.
+
+Without a voice there is no caption: leave `SAY` and its Part out, and let the large words tell it.
+
+`pictures` is `{ far: (g) => ..., sweet, small, hot, fancy, late }`, each from corner to corner of a box of 400 x 400: one thing on one strong colour, and it shows its reason. The names stay, also when the reasons on the picture are others. Draw all six, or a cup stays in.
 
 ## The examples
 

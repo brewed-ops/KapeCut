@@ -2,7 +2,7 @@
 
 One speaker, one place at dusk, and one large number that hangs behind the head and is the lamp of it all. It says how hot the coffee is. Every photo that is taken costs some degrees, so the light of the whole place goes from orange over magenta to blue, while the photos fill the air around the speaker. When the wall of pictures is perfect, the number is out. The second time nobody takes a photo.
 
-Before any code: find what runs out while somebody does the wrong thing. It needs one number everybody understands without a word (heat, minutes, money, battery), a thing to do that costs it, and a moment when it is too late. The number has to be true or plainly made up. Then write the film backwards from the dark.
+Before any code: find what runs out while somebody does the wrong thing. It needs one number everybody understands without a word (heat, minutes, money, battery), a thing to do that costs it, and a moment when it is too late. The number has to be true or plainly made up: degrees, minutes, how many are left on the tray. When the user gave none, count something of a single evening (`12` left, `5` minutes), never a price or a claim. Then write the film backwards from the dark.
 
 Sizes below are parts of the picture's short side `S`. Times are seconds.
 
@@ -72,7 +72,7 @@ Every Scene has one line for it:
 motion.speaker(null) // KAPE
 ```
 
-**A person instead of KAPE.** This Template lives from what is behind and before the speaker, so it wants a video with a clear ground: a `.webm` with alpha, cut out before. Copy it into the Project folder. In each Scene:
+**A person instead of KAPE.** When the video says the words the film ends on, let it say them there: cut to that second, and do not only write them. This Template lives from what is behind and before the speaker, so it wants a video with a clear ground: a `.webm` with alpha, cut out before. Copy it into the Project folder. In each Scene:
 
 1. Load KapeCut's helper before `motion.js`: `<script src="/kc-video.js"></script>`
 2. `motion.speaker(kcVideo('speaker.webm'), { cut: true })`, the path as seen from the Scene file. `cut` puts the place, the number, the prints and the words behind the person.
@@ -85,7 +85,17 @@ Film the whole body, the eyes at 0.95 and the feet at 1.65 from the top, one han
 
 **KAPE.** `kape.js` draws it from the pictures in `kape/`. It is pixel art: always a whole number of screen pixels to one of the art, never smoothed, stretched or turned. It moves by changing its pose on the Frame of a word or a click. `pose` is `[[from, name], ...]`; the names are at the top of the file. The number, the evening and the flash fall on it: `evening` in `motion.js` holds where each lamp stands. Mind the cup: while it stands on the table no pose may hold one, and `sip-cold` is the sip without steam. KAPE belongs to BrewedOps and is not under the MIT License of the rest: keep it for films about KapeCut, and put the user's own video in for all others.
 
-**No video, and not a film about KapeCut.** Then nobody talks to the camera, and KAPE stays out. Draw the one the film is about: a customer, the maker, or the thing itself with two eyes. It is the one who takes the photos, with the thing that gets cold on the table in front of it. What you draw has a clear ground of its own, so the number, the prints and the words go behind it as they do behind KAPE. It has KAPE's place, size and light, and a new pose on the same Frames. KAPE is drawn in `scene` of `motion.js`: copy that function into a script of your own and draw yours where it calls `kape.draw`. Draw it whole, down to where the picture or the table cuts it off, with both hands to be seen and the light on all of it: a body that goes dark under the chest looks unfinished. Without a voice there is no caption: leave `SAY` and its Part out, and let the large words tell it. No photos either: draw one thing from the user's film twelve times, from twelve sides.
+**No video, and not a film about KapeCut.** This is the usual case. Nobody talks to the camera, and KAPE stays out. Write one script, `mine.js` beside the Scenes, that every Scene loads after `style/motion.js`, and call it right after `motion.speaker(null)`:
+
+```js
+motion.yours({ figure, shots })
+```
+
+`figure` draws the one the film is about: a customer, the maker, or the thing itself with two eyes. It is the one who does the wrong thing while the good one gets cold or runs out. In the examples it holds up a phone; any other thing in the hand does as well. The middle between its eyes is at 0, 0, the top of its head at -112, its soles at 270 (214 on the sofa, where it sits), its body 95 to each side. Draw it in plain colours in full light, round and simple, with dark outlines of one width: `motion.js` puts it in its place at its size and lays the light of the place on it, so draw no shadow and no light yourself. Draw all of it: head, body, two arms with hands, legs. `pose` is the name the Scene gives for each moment: keep the names and times of the examples, and give each at least another arm, mouth and brow. In `card` it holds the phone, or that thing, in front of it at -30, 60. The hair, skin, clothes and colours are the same in every Scene.
+
+Without a voice there is no caption: leave `SAY` and its Part out, and let the large words tell it.
+
+`shots(g, n)` draws picture `n`, 0 to 11, from corner to corner of a box of 400 x 500: the same thing of this film twelve times, from other sides, nearer, further, with another ground. One function with twelve sets of numbers is enough. The cup on the table goes: `table: 'bare'` in `motion.scene`, and `thing: (g) => ...` draws yours where it stood, its foot at 0, 0, 100 wide; `hot: 0` when it does not steam.
 
 ## The place
 

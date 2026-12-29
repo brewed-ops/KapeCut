@@ -72,7 +72,7 @@ Every Scene has one line for it:
 motion.speaker(null) // KAPE
 ```
 
-**A person instead of KAPE.** Copy the video into the Project folder. In each Scene:
+**A person instead of KAPE.** When the video says the words the film ends on, let it say them there: cut to that second, and do not only write them. Copy the video into the Project folder. In each Scene:
 
 1. Load KapeCut's helper before `motion.js`: `<script src="/kc-video.js"></script>`
 2. `motion.speaker(kcVideo('speaker.mp4'))`, the path as seen from the Scene file.
@@ -86,7 +86,7 @@ Nothing cuts a person out of a video here, so the head does not stand out above 
 
 **KAPE.** `kape.js` draws it from the pictures in `kape/`. It is pixel art: always a whole number of screen pixels to one of the art, never smoothed, stretched or turned. It moves by changing its pose on the Frame of a word or a blow. `pose` is `[[from, name], ...]`; the names are at the top of the file. The lamps of the room fall on it: `roomLight` in `motion.js` holds where each stands and its colour, so change them with the room. KAPE belongs to BrewedOps and is not under the MIT License of the rest: keep it for films about KapeCut, and put the user's own video in for all others.
 
-**No video, and not a film about KapeCut.** Then nobody talks to the camera, and KAPE stays out. Draw the one the film is about: a customer, the maker, or the thing itself with two eyes. It is the one all the rules fall on: it is pushed down, ducks, holds its head and throws both arms up when the pen comes. It has KAPE's place, size and light, and a new pose on the same Frames. KAPE is drawn in `scene` of `motion.js`: copy that function into a script of your own and draw yours where it calls `kape.draw`. Draw it whole, down to where the picture or the table cuts it off, with both hands to be seen and the light on all of it: a body that goes dark under the chest looks unfinished. Without a voice there is no caption: leave `SAY` and its Part out, and let the large words tell it. The rules are advice everybody has heard, never a claim about the user.
+**No video, and not a film about KapeCut.** Then nobody talks to the camera, and KAPE stays out. Draw the one the film is about: a customer, the maker, or the thing itself with two eyes. It is the one all the rules fall on: it is pushed down, ducks, holds its head and throws both arms up when the pen comes. It has KAPE's place, size and light, and a new pose on the same Frames. KAPE is drawn in `scene` of `motion.js`: copy that function into a script of your own and draw yours where it calls `kape.draw`. Draw it whole, down to where the picture or the table cuts it off, with both hands to be seen and the light on all of it: a body that goes dark under the chest looks unfinished. Draw it in one script that every Scene loads: hair, skin, clothes and colours are the same from the first Frame to the last, also where it is small, printed or in a photo. Without a voice there is no caption: leave `SAY` and its Part out, and let the large words tell it. The rules are advice everybody has heard, never a claim about the user.
 
 ## The room
 
