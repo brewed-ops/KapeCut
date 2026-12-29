@@ -4,6 +4,8 @@ Someone talks from a card under a stack of three bands. Each band is one problem
 
 Before any code, find: three problems that disturb the same wish, one **sound shape** for each (steady, repeating, in single blows), one thing that covers or shuts each band, and one object from the first fix that comes back at the end as a problem (here the keys in the fridge). Problems need no sound of their own: a leaking budget drips, a full inbox hums.
 
+**Only a few words from the user.** Then the three problems are the ones everybody in their place knows, each in one word of 3 to 5 letters, and the fixes are small, odd and true, things one can do with the hands. No advice on health, money or law, no number, no claim. The good thing at the end is the wish of the first Scene, in one or two words. The film keeps its three moves, a door that shuts, a cloth that falls, a drop that is led down a string, and the user's things are what is behind the door, what the cloth is and what drips.
+
 Sizes below are parts of the picture's short side `S`. Times are seconds.
 
 ## Colours
@@ -65,12 +67,13 @@ The last Frame is the first one: the door stands open and the key is in the hand
 - A band that is only a card with a text. Something must happen to it.
 - Three problems that look and move alike.
 - The line drawn as a plain progress bar that runs with the time. It moves only when something is fixed.
+- A strip whose word, wave and tick run into each other: a name in a strip is one short word.
 - Rounded cards, shadows under bands, icons.
 - Words in the caption that are not said.
 
 ## The pictures
 
-All in `kitchen/`, made from one 3D kitchen, so light and colour agree.
+These are the pictures of the example; your own go in with `motion.yours`, see The speaker. All in `kitchen/`, made from one 3D kitchen, so light and colour agree.
 
 - `room`, `calm`: the place, 1296 x 1920, seen from the front with the back out of focus; `calm` is the same with the first noise switched off. `SPOT` in `motion.js` is where the speaker's eyes are in it. `quilt` hangs in the same view, with nothing behind it. `table` and `mic` stand in front.
 - `fridge`, `door`, `keys`: band 1. The door is one picture turned about its left edge; `HOOK` is the rail the keys hang on. `tap`, `tap-string`: band 3, the same view without and with the fix. `TAP` is where the drop leaves and lands.
@@ -97,7 +100,30 @@ The video brings its own room, so the kitchen, table and microphone are not draw
 
 **KAPE.** `kape.js` draws it from the pictures in `kape/`. It is pixel art: at rest a whole number of screen pixels to one of the art (2 in the card, 3 in the hero Scene), never turned. The lamp lights its hair and the window its right side; both are set in `motion.studio`. `pose` is `[[from, name], ...]`, one pose to each thing it says; the names are at the top of the file. KAPE and its art belong to BrewedOps and are not under the MIT License of the rest: keep it for films about KapeCut, and put the user's own video in for all others.
 
-**No video, and not a film about KapeCut.** Then nobody talks to the camera, and KAPE stays out. Draw the one the film is about: a customer, the maker, or the thing itself with two eyes. It is the one who wants quiet: it covers its ears, shuts the door, lies back when the line is whole. It has KAPE's place, size and light, and a new pose on the same Frames. KAPE is drawn in `studio` of `motion.js`: copy that function into a script of your own and draw yours where it calls `kape.draw`. Draw it whole, down to where the picture or the table cuts it off, with both hands to be seen and the light on all of it: a body that goes dark under the chest looks unfinished. Draw it in one script that every Scene loads: hair, skin, clothes and colours are the same from the first Frame to the last, also where it is small, printed or in a photo. Without a voice there is no caption: leave `SAY` and its Part out, and let the large words tell it.
+**No video, and not a film about KapeCut.** This is the usual case. Nobody talks to the camera, and KAPE stays out. Write one script, `mine.js` beside the Scenes, that every Scene loads after `style/motion.js`, and call it right after `motion.speaker(null)`:
+
+```js
+motion.yours({ figure, pictures })
+```
+
+`figure` draws the one the film is about: a customer, the maker, or the thing itself with two eyes. It is the one who wants quiet: it covers its ears, shuts the door, lies back when the line is whole. In the card you see it down to the chest, in the last Scenes whole behind the table. The middle between its eyes is at 0, 0, the top of its head at -112, its soles at 270, its body 95 to each side. Draw it in plain colours in full light, round and simple, with dark outlines of one width: `motion.js` puts it in its place at its size and lays the light of the place on it, so draw no shadow and no light yourself. Draw all of it: head, body, two arms with hands, legs. `pose` is the name the Scene gives for each moment: keep the names and times of the examples, and give each at least another arm, mouth and brow. The names in the examples: `key` and `present` (the thing in its raised hand, at 95, -20), `whoa`, `listen`, `whisper`, `point-up`, `finger-wag`, `thumbs-up`, `open-hands`, `wave`, `salute`, `look-up`, `hand-on-head`, `pockets-out`, `mug-peek`, `idle`. No headphones and no microphone unless the film is about sound. The hair, skin, clothes and colours are the same in every Scene.
+
+Without a voice there is no caption: leave `SAY` and its Part out, and let the large words tell it.
+
+`pictures` is `{ name: (g) => ... }`, each painted from corner to corner in the size of the picture it stands for:
+
+| Name | Size | What it is |
+|---|---|---|
+| `room`, `calm` | 1296 x 1920 | the place behind the figure, whose eyes are at 628, 1012: a wall, a floor from 1500 down, a few large things at the sides, soft and dim. `calm` is the same with the first problem gone |
+| `quilt` | 1296 x 1920 | the cloth, painted from 440 to 1180 and nothing else, from edge to edge |
+| `table` | 1296 x 1920 | what stands before the figure in the last Scenes, painted from 1520 down |
+| `mic` | 640 x 640 | what stands at the lower left before the figure; `() => {}` for nothing |
+| `fridge` | 936 x 1030 | what is behind the door: shelves, a drawer, an oven. The hook is at 487, 363 |
+| `door` | 936 x 1030 | the door in the colour of band 1, its handle at the right |
+| `keys` | 420 x 520 | the thing that hangs on the hook, held at 193, 156 |
+| `tap`, `tap-string` | 936 x 760 | band 3 on its own colour: something drips from 678, 261 down to 678, 673. The second one is the same with the fix, a string or a straw between these two points |
+
+A picture that is not given stays the one of the kitchen: keep only those that belong in this story, and never the microphone or the keys by chance. Give them depth, as they stand beside the light on the figure: a gradient on every ground, two or three tones to a shape, a soft shadow under every thing.
 
 ## The examples
 

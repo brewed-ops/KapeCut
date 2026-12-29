@@ -452,6 +452,8 @@ const motion = (() => {
     }
     return one.c
   }
+  /** How bright the clicks (their moments in Scene time) are now, for `flash` of the scene: up in 0.05, down in about 0.4. */
+  const click = (times) => Math.max(0, ...times.map((t) => (now < t - 1e-6 ? 0 : now < t + 0.05 ? 0.4 + 12 * (now - t) : Math.exp(-(now - t - 0.05) * 8))))
   /** The light on the speaker: evening from above, the number behind the head, what the floor and the air give back of it, and a camera flash. */
   const evening = ({ deg, on = 1, flash = 0, at = [0, -1.3], cosy = 0 }) => {
     const { glow, k } = heat(deg)
@@ -541,11 +543,17 @@ const motion = (() => {
     g.fillRect(-W, -H, W * 3, H * 3)
     front?.(g, all)
     over?.(g, all)
-    if (flash > 0.01) {
+    if (flash > 0.01 && !dry) {
+      // it lights who stands near the phone; the sky and the ground hardly get any, so the picture as a whole never jumps to white
       g.save()
-      g.globalCompositeOperation = 'lighter' // light on top of light: the dark stays dark
-      g.fillStyle = `rgba(255,246,232,${0.34 * flash})`
-      g.fillRect(-W, -H, W * 3, H * 3)
+      g.globalCompositeOperation = 'lighter'
+      g.translate(eye[0] - S * 0.12, eye[1] + S * 0.12)
+      const f = g.createRadialGradient(0, 0, 0, 0, 0, S * 0.62)
+      f.addColorStop(0, `rgba(255,246,232,${0.26 * flash})`)
+      f.addColorStop(0.45, `rgba(255,246,232,${0.12 * flash})`)
+      f.addColorStop(1, 'rgba(255,246,232,0)')
+      g.fillStyle = f
+      g.fillRect(-S, -S, S * 2, S * 2)
       g.restore()
     }
     return all
@@ -633,7 +641,7 @@ const motion = (() => {
     if (t !== null) window.ready.then(() => window.renderAt(Number(t)), (e) => (document.body.textContent = `window.ready failed: ${e}`))
   }
   const motion = {
-    ready: fonts, page, film, C, RAD, HEAT, heat, clamp, mix, smooth, out, into, hash, spring, enter, ring, blend, shake, camera, put, shadow, setLine, word, weave, caption, number, steam, print, hang, scene, speaker, yours, still, mark, sheet,
+    ready: fonts, page, film, C, RAD, HEAT, heat, clamp, mix, smooth, out, into, hash, spring, enter, ring, blend, shake, camera, put, shadow, setLine, word, weave, caption, number, steam, print, hang, click, scene, speaker, yours, still, mark, sheet,
     get dry() { return dry },
     get now() { return now },
   }

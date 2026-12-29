@@ -108,6 +108,8 @@
               motion.paper(g, day)
               words(g, C.ink, C.ink)
               body(g)
+              g.fillStyle = `rgba(16,20,18,${0.62 * (1 - smooth((u - DAY - 0.3) / 0.62))})` // first light, then day: dark never turns to white at once
+              g.fillRect(-W, -H, W * 3, H * 3)
               g.restore()
             }
             if (u >= OUT) motion.dot(g, { ...d, sx: (d.sx ?? 1) + press * 0.7, sy: (d.sy ?? 1) - press }, dot.size, dot.color, smooth((u - OUT) / 0.08))

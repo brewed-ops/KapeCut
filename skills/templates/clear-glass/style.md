@@ -4,6 +4,8 @@ A screen full of things that call, and somebody in it who is not seen: solid cle
 
 Before any code, write one sentence: what is loud, what the clear one does to it, and what we see when the light comes on. The glass is the actor. If it could be cut out, start again.
 
+**Only a few words from the user.** Then the clear one is what they make or do, and the noise is what calls all day somebody who needs it: ten sheets with a sender and three words, as people write, in the user's language. The senders are roles (`Boss`, `Mama`, `Group chat`), not persons, and no real app is named. The list is six of those calls and what becomes of each: `later`, `no`, `after coffee`. The name is the one they gave.
+
 Sizes below are parts of the picture's short side `S`. Times are seconds.
 
 ## Colours
@@ -58,12 +60,21 @@ Every cut goes through the glass: it comes at the lens and the next Scene is wha
 - A sheet without words, a dashboard, a made up chart.
 - The light before the work is done, or twice.
 - More than one bright Scene.
+- A dark picture that turns white within a few Frames: what is pale comes up out of its own shadow.
 - A hand, an arrow or a pointer: the glass does it.
 - Letting the glass rest on a word that has to be read.
 
 ## The actor
 
-The shape is Wispy, a small ghost, drawn by the light itself in `motion.js` (`shape`, `tails`). Wispy belongs to BrewedOps and is not under the MIT License of the rest: keep it for films about Wispy. For another film, write the user's own thing into `shape`: how far a point is from its edge, under 0 inside, 1 high. A drop, a key, the letter of a logo, all bend light the same way. Take the band and the face out with `seen: 0`, and let `fill` show who it is.
+The shape is Wispy, a small ghost of BrewedOps, drawn by the light itself. It is not under the MIT License of the rest: keep it for films about Wispy. Every other film puts its own thing in. Write one script, `mine.js` beside the Scenes, that every Scene loads after `style/motion.js`, and call it right after `motion.page()`:
+
+```js
+motion.yours({ shape: 'M0 -500 C ... Z', look })
+```
+
+`shape` is its outline as one SVG path, 1000 high, its middle at 0, 0, at most 1300 wide: a cup, a loaf, a drop, a bell. `motion.js` makes the glass from it, and the day that opens inside it. It has to be known by its outline alone, before the light comes: look at it once in black. Make it full and round: at least 300 thick at its thinnest, its middle solid, no hole smaller than 160, no spikes, or it does not bend what is behind it. No letters.
+
+`look(g, { open, look, smile, now })` paints its colours over that shape in the same measures, for the moments when the light is on: large plain areas from edge to edge of the shape, and in the middle two eyes and a mouth. `open` (0 to 1) is how open its eyes are, `look` (`[x, y]`, -1 to 1) where they look, `smile` (0 to 1) the mouth. No shadows and no shine: the glass brings them. The colour of `look` is not violet, so that it stands out from the light behind it. The Scenes stay as they are: `seen` and `fill` bring the colours in and out.
 
 ## The examples
 

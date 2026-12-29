@@ -4,6 +4,8 @@ Beads hang on strings from one white line, and every string swings to its own be
 
 Before any code, write in one sentence what the strings are in this film (tools, people, days), what stopping one by one looks like, and what the line is. The name is in the picture from the third second on; nobody may see it before the strings agree.
 
+**Only a few words from the user.** Then the strings are the people or things that have to come together in their world (voices, tools, orders, days), and the line is the one thing that moves them all: the beat, the list, the evening. The name in the beads is theirs, or their one word, 3 to 7 letters (`CHOIR`); of a longer one take the part that is said. What is said stays as short as in the examples and names their things: `One voice? Easy.` The count counts them: `voices`, `in tune`. No number, day or place that they did not give.
+
 Sizes below are parts of the picture's short side `S`. In the world `y` is 0 at the line and grows downwards, the floor is at 0.84. Times are seconds.
 
 ## Colours
@@ -60,11 +62,18 @@ The strings swing on through every cut: a Scene adds its `START` to its own time
 - A string that joins without the actor passing over it.
 - More than one marked word in a line.
 - Bright green on anything that is not in step.
+- A slip wider than 0.9 of the picture: shorten the line.
 - Beads that fall, break or fly off. They only swing.
 
 ## The actor
 
-`wispy.js` draws Wispy, a small ghost, from its Part: place, size and turn. Its poses, paws, look and mouth are listed at the top of the file. Wispy belongs to BrewedOps and is not under the MIT License of the rest: keep it for films about Wispy. For another film use the user's own figure or product, small and with a clear foot to land on. `motion.hops` gives its feet (`x`, `y`, `r`, `sx`, `sy`).
+`wispy.js` draws Wispy, a small ghost of BrewedOps. Its art is not under the MIT License of the rest: keep it for films about Wispy. Every other film puts its own actor in. Write one script, `mine.js` beside the Scenes, that every Scene loads after `style/motion.js`, and call it right after `motion.page()`:
+
+```js
+motion.yours({ actor })
+```
+
+`actor(g, { pose, since, now, look, blink, hands })` draws it in a box 200 wide and 186 high: its soles in the middle of the lower edge (100, 186), its body from 38 to 162, its eyes at 70, 64 and 130, 64. A person, an animal, or the thing itself with two eyes and two short legs. It is small, 0.17 wide, on dark green: skin, white, yellow or red, not green. Large head, one strong colour of its own, dark outlines 6 wide, no fine lines. `hands` says where its two hands are now, `{ L: [x, y], R: [x, y] }` in the same box: lead both arms from the shoulders (60, 122 and 140, 122) there, so that it really touches what it touches. `look` moves the pupils and the face. The film hops, leans, squashes and lights it: draw it upright, in one place, in plain colours, with no shadow and no light of your own. The poses it is given: `proud`, `talk`, `fright`, `stern`, `ready`, `strain`, `squeeze`, `droopy`, `cheer`: at least other eyes, brows and another mouth for each. Hair, skin, clothes and colours are the same in every Scene. It stops a string with the top of its head, so nothing thin stands up there, and lands on the line with its soles. `motion.hops` gives its feet (`x`, `y`, `r`, `sx`, `sy`).
 
 ## The examples
 

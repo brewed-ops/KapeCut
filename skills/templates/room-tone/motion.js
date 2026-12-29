@@ -547,6 +547,96 @@ const motion = (() => {
   // ---- the kitchen, and who speaks in it ----
   const PLATE = [1296, 1920]
   const SPOT = [628, 1012] // where its eyes are in the picture of the kitchen
+  // ---- a figure of this film's own, in KAPE's place ----
+  let own = null
+  const layers = {}
+  const layer = (name, w, h) => {
+    const c = (layers[name] ??= document.createElement('canvas'))
+    if (c.width !== w || c.height !== h) (c.width = w), (c.height = h)
+    const p = c.getContext('2d')
+    p.setTransform(1, 0, 0, 1, 0, 0)
+    p.globalCompositeOperation = 'source-over'
+    p.globalAlpha = 1
+    p.clearRect(0, 0, w, h)
+    return p
+  }
+  let drawn = ''
+  /** Who is in the picture: KAPE, or the figure given to motion.yours, with the light of the place laid on it. all: as kape.draw takes it. */
+  const someone = (g, u, all) => {
+    if (!own) return kape.draw(g, u, all)
+    const { x, y, pix, light = {}, blink = [] } = all
+    const [since, pose] = all.pose.reduce((last, k) => (u >= k[0] - 1e-6 ? k : last), all.pose[0])
+    const m = g.getTransform()
+    const q = Math.ceil(clamp(Math.hypot(m.a, m.b) * pix, 0.5, 4) * 2) / 2
+    const [w, h] = [600 * q, 720 * q]
+    const key = JSON.stringify([u, pose, q, light], (_, v) => (typeof v === 'number' ? Math.round(v * 100) / 100 : v))
+    if (key !== drawn) {
+      drawn = key
+      const p = layer('own', w, h)
+      p.setTransform(q, 0, 0, q, 300 * q, 300 * q)
+      p.lineJoin = p.lineCap = 'round'
+      p.save()
+      own(p, { pose, since: u - since, now: u, blink: blink.some((b) => u >= b && u < b + 0.12) })
+      p.restore()
+      const lit = layer('lit', w, h)
+      lit.drawImage(layers.own, 0, 0)
+      lit.globalCompositeOperation = 'multiply'
+      lit.fillStyle = blend(light.shade, '#f0e4d6', 0.5)
+      lit.fillRect(0, 0, w, h)
+      for (const [color, k] of light.top) {
+        const f = lit.createLinearGradient(0, 188 * q, 0, 460 * q)
+        f.addColorStop(0, color)
+        f.addColorStop(1, `${color}00`)
+        lit.fillStyle = f
+        lit.globalCompositeOperation = 'soft-light'
+        lit.globalAlpha = Math.min(1, k * 1.6)
+        lit.fillRect(0, 0, w, h)
+        lit.globalAlpha = 1
+      }
+      lit.globalCompositeOperation = 'destination-in'
+      lit.drawImage(layers.own, 0, 0)
+      // the side of it that looks to a light: what is left when its own shape, a little further from the light, is taken away
+      const rim = (color, k, dx, dy) => {
+        if (k <= 0.01) return
+        const e = layer('rim', w, h)
+        e.drawImage(layers.own, 0, 0)
+        e.globalCompositeOperation = 'destination-out'
+        e.drawImage(layers.own, dx * q, dy * q)
+        e.globalCompositeOperation = 'source-in'
+        e.fillStyle = color
+        e.fillRect(0, 0, w, h)
+        lit.globalCompositeOperation = 'lighter'
+        lit.globalAlpha = Math.min(1, k)
+        lit.drawImage(layers.rim, 0, 0)
+        lit.globalAlpha = 1
+      }
+      for (const [color, k, dx, dy] of light.edge ?? []) rim(color, k * 0.8, dx * 3, dy * 3)
+    }
+    const s = u - since
+    const hop = 0.9 * Math.sin(u * 2.2) - (since < 0 || s > 0.5 ? 0 : 7 * Math.exp(-s * 13) * Math.cos(s * 26))
+    g.drawImage(layers.lit, x - 300 * pix, y + (hop - 300) * pix, 600 * pix, 720 * pix)
+  }
+  /**
+   * What this film brings instead of KAPE and the kitchen. Call it after motion.speaker(null), in every Scene, with the same things.
+   * figure(g, { pose, since, now, blink }): draws the one this film is about. The middle between its eyes is at 0, 0,
+   * the top of its head at -112, its soles at 270, its body 95 to each side; it has 300 to each side and above it. pose: the name the Scene gives
+   * for this moment, since: for how many seconds. Give it plain colours in full light: the light of the place is laid on it here.
+   * pictures: { name: (g) => ... }: drawn in place of the picture of that name, from corner to corner of a box as large as that one
+   * (style.md has the sizes). What is not painted lets through what is behind it.
+   */
+  const yours = ({ figure, pictures = {} }) => {
+    own = figure ?? own
+    return (motion.ready = motion.ready.then(() => {
+      for (const [name, draw] of Object.entries(pictures)) {
+        if (!art[name]) throw new Error(`Room tone has no picture "${name}", only ${PICTURES.join(', ')}`)
+        const c = Object.assign(document.createElement('canvas'), { width: art[name].width, height: art[name].height })
+        const p = c.getContext('2d')
+        p.lineJoin = p.lineCap = 'round'
+        draw(p)
+        art[name] = c
+      }
+    }))
+  }
   const speaker = (video) => {
     live = video
     return (motion.ready = Promise.all([face.load(), mono.load(), video ? video.ready : kape.ready, loadArt()]))
@@ -607,7 +697,7 @@ const motion = (() => {
       const snap = (v) => Math.round(v / pix) * pix
       const whole = Math.abs(act.pix - Math.round(act.pix)) < 0.01
       const at = { x: whole ? snap(ex + b.x) : ex + b.x, y: whole ? snap(ey + b.y) : ey + b.y }
-      kape.draw(g, now, { ...act, ...at, pix, light: { shade: blend('#d9c9b4', '#b3a290', dim), top: [['#ffdca6', 0.42 + 0.2 * dim]], edge: [['#ffd08a', 0.62, 0, 1], ['#86a4ff', 0.3, -1, 0]] } })
+      someone(g, now, { ...act, ...at, pix, light: { shade: blend('#d9c9b4', '#b3a290', dim), top: [['#ffdca6', 0.42 + 0.2 * dim]], edge: [['#ffd08a', 0.62, 0, 1], ['#86a4ff', 0.3, -1, 0]] } })
       // the lamp's light also lies in the air in front of it
       shadow(g, ex - 30 * pix, ey - 130 * pix, 330 * pix, 220 * pix, 0.1, '255,214,150')
       if (table > 0) layer(art.table, 1, -26, mix(520, -214, table) + foot / z, PLATE[0] * 1.04)
@@ -633,7 +723,7 @@ const motion = (() => {
   }
   const motion = {
     ready: face.load(), page, film, C, RAD, clamp, mix, smooth, out, into, hash, spring, enter, ring, blend, shake, camera, put, shadow, text, wide, fit, letters, mark, sheet,
-    ground, buzz, wave, outline, stack, inside, cover, name, track, tick, fix, fridge, door, hook, keys, quilt, tap, bead, caption, speaker, studio, still,
+    ground, buzz, wave, outline, stack, inside, cover, name, track, tick, fix, fridge, door, hook, keys, quilt, tap, bead, caption, speaker, yours, studio, still,
     get dry() { return dry },
   }
   return motion
