@@ -61,6 +61,9 @@ What a cursor does (#118) is in its tag, beside its name, in the same type: at m
 - The tag stays clear of the clip in hand and inside the Timeline, and turns to the left where it would run out of it.
 - A colour that changes soaks in without a swing, as one that shot past would flash.
 - Reduce motion: nothing travels. The change is there, and the cursor stands beside it with its words.
+- Between two things heard a cursor rests where the last work was. It never wanders to look busy.
+- The Scene being written or checked has its Strip lit (`data-now`), also among the Scenes still to come.
+- "Follow your AI" stands in the bar under the picture, only once the user has taken over. The picture keeps its size.
 - A Replay build names what is being placed, and that it is a replay, in the Stage's title row: nothing is written over the
   picture, whose first line is often a big title.
 
@@ -81,12 +84,16 @@ screen is filled with the accent. On its clip each point is a small `--on-crew` 
 
 The zone (#88) lies over a film of any colour, so `--zone-shade` and `--zone-edge` are the same in every theme: a dark
 veil and a dashed cream line. A Part that reaches under it has a solid accent frame between two dark lines
-(`--zone-ring`), so it shows on an amber film too; a Note's box is dashed.
+(`--zone-ring`), so it shows on an amber film too; a Note's box is dashed. It is off until its switch beside the Stage is turned on, a small pill with a
+dot, amber when on; then a label on `--film-foot` at its top edge says that it is not in the video.
 
 ## A video in a box
 
 On the Follow screen (#115) a box becomes the video dropped in it. What stands on it, names, lengths and buttons, is cream on a dark foot (`--film-foot`) in
 every theme, as it lies over a film of any colour. An empty box is a dashed `--dim` line on `--panel`, amber while a file is held over it.
+
+The box beside it, Your files, is a list on `--panel`: a row for each with a still of 48 px, its name in `--text`, what it is in `--muted`, and a cross that takes it out. An
+empty one has the main amber button. A sound has the note as its still, a font a few of its letters on white.
 
 ## The study of a video
 
@@ -105,11 +112,17 @@ Under that line is the box for a change (#118), one row that grows with the word
 Ask in amber. What was asked and answered opens over it. It is there for a film begun in KapeCut. Scenes still to come are dashed outlines in the Scenes colour,
 with no fill, after the last Scene on the Timeline, or in its place before the first.
 
+## Which AI works
+
+Beside Start, Study and Ask, in one form: "Your AI" small in `--muted` over its name in `--text`, then Change, quiet and underlined. Never amber: the main button beside it
+is. Its list is a small floating panel, solid, over or under the control: a tick in `--accent` on the one in use, and Signed in or Connect at the right in `--muted`.
+
 ## Code
 
 The Code panel (#71) is coloured in quiet tones, never the Lane and Crew colours: plain text `--muted`, tags and keywords
 `--text`, comments `--dim`, strings and numbers `--code-value` (the theme's accent mixed into `--muted`). Lines a save
-changed carry `--code-changed`, a faint tint of the accent, and an accent edge for about two seconds.
+changed carry `--code-changed`, a faint tint of the accent, and an accent edge for about two seconds. A page that is being
+written has the same colours and scrolls along, with the `code` cursor at its last letter.
 
 ## Themes
 

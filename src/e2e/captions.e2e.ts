@@ -173,7 +173,7 @@ async function withNew(way: RegExp, standIn: string, run: (on: { page: Page; dir
     await app.evaluate(({ dialog }, clip) => void (dialog.showOpenDialog = (async () => ({ canceled: false, filePaths: [clip] })) as typeof dialog.showOpenDialog), clip)
     await run({ page, dir, bring: async (box) => {
       const el = page.getByRole('group', { name: box, exact: true })
-      await el.getByRole('button', { name: box }).click()
+      await el.getByRole('button', { name: box === 'Your files' ? 'Add your files' : box }).click()
       await expect(el).toContainText('5 seconds', { timeout: 20_000 })
     } })
   } finally {
@@ -198,7 +198,7 @@ test('from scratch: asked once a clip has a voice, with nothing chosen; Yes fetc
   await withNew(/^From scratch/, 'film', async ({ page, dir, bring }) => {
     await page.getByRole('textbox', { name: 'What is your video about?' }).fill('My candle shop')
     await expect(question(page)).toBeHidden()
-    await bring('Your footage')
+    await bring('Your files')
     await expect(yes(page)).toHaveText(/^Yes, get them \(\d+ MB, once\)$/)
     for (const b of [yes(page), no(page)]) await expect(b).toHaveAttribute('aria-pressed', 'false')
     expect(brief(dir)).toBeUndefined()
@@ -233,7 +233,7 @@ test('still open at Start, it is asked there and Start goes on by itself; a No i
     'film',
     async ({ page, dir, bring }) => {
       await page.getByRole('textbox', { name: 'What is your video about?' }).fill('My candle shop')
-      await bring('Your footage')
+      await bring('Your files')
       const start = page.getByRole('button', { name: 'Start', exact: true })
       await start.dblclick() // the second click answers nothing
       await expect(question(page)).toBeFocused()
@@ -264,7 +264,7 @@ test('following a video: asked at Study, by keyboard, and not again at Start', a
   await withNew(/^Follow a video/, 'study', async ({ page, dir, bring }) => {
     await bring('Video to follow')
     await expect(question(page)).toBeHidden() // its voice is not the user's
-    await bring('Your footage')
+    await bring('Your files')
     await expect(question(page)).toBeVisible()
     await page.getByRole('button', { name: 'Study the video' }).press('Enter')
     await expect(question(page)).toBeFocused()

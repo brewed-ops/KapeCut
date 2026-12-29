@@ -1,26 +1,21 @@
 import { errorText } from '../dom'
 import { frameNear } from '../viewer/project-time'
-import type { Audio, SceneEntry, Size } from '../viewer/project'
+import { editKey } from '../viewer/edits'
+import type { Size } from '../viewer/project'
 import { readParts } from '../viewer/parts'
 import { openScene, type SceneWindow } from '../viewer/scene'
 import { isVoiceOf, outOfStep } from '../viewer/sounds'
 import { momentAt, playStrip, stripOf } from '../viewer/strips'
-import type { SceneEdits } from '../viewer/edits'
-import type { PlatformId } from '../zone/zone'
-import type { Fault, Look, Seen } from './film'
+import type { Fault, Seen } from './film'
+import type { LookAt, LookJob } from './look-job'
 import { jumpIn, linesOf, wordFaults, type Word } from './look-rules'
 
-// KapeCut draws the film for the AI that made it, which can start no browser (#118, ADR 0021). Each Scene opens once more in a hidden page of its own, so
-// the film on the Stage goes on meanwhile. Pure rules: look-rules.ts.
-
-type Film = { size: Size; fps: number; platforms: PlatformId[]; scenes: SceneEntry[]; audio: Audio[]; edits: (file: string) => SceneEdits; lengthOf: (file: string) => number | undefined; url: (file: string) => string }
-
-const goOn = (stopped: () => boolean) => {
-  if (stopped()) throw new Error('Stopped')
-}
+// KapeCut draws the film for the AI that made it, which can start no browser (#118, ADR 0021). This runs in a hidden window (look-page.ts), so the editor
+// goes on meanwhile; each Scene opens once more in a page of its own there. Pure rules: look-rules.ts.
 
 const LIMIT = 15_000 // ms, as for a Scene to open
 const PICTURES = 6
+export const LATE = 100 // ms
 const SIDE = 270 // px, the shorter side of a picture on the sheet
 
 /** Lets the page live between two draws. Not a timer, which a hidden window slows to one a second. */
@@ -117,25 +112,23 @@ const flat = (d: Uint8ClampedArray) => {
 const apart = (a: Uint8ClampedArray, b: Uint8ClampedArray) => a.reduce((sum, v, i) => sum + Math.abs(v - b[i]), 0) / (a.length * 0.75)
 
 /** Draws the whole film, a Scene at a time, and says what is wrong with it. One Seen for each Strip that shows, in order; all of a Scene is said at its first. */
-export async function lookAt(film: Film, { jumps, pictures }: Look, stopped: () => boolean): Promise<Seen[]> {
+export async function lookAt(job: LookJob, urlOf: (file: string) => string, at: (at: LookAt) => void): Promise<Seen[]> {
   const seen: Seen[] = []
-  for (const entry of film.scenes) {
-    const strip = stripOf(entry)
-    if (strip.off) continue
-    goOn(stopped)
-    seen.push(await lookAtOne(film, strip, seen.every((s) => s.file !== strip.file), !seen.length, jumps[seen.length] ?? [], pictures, stopped))
+  const strips = job.scenes.map(stripOf).filter((s) => !s.off)
+  for (const [i, strip] of strips.entries()) {
+    at({ file: strip.file, n: i + 1, of: strips.length })
+    seen.push(await lookAtOne(job, urlOf(strip.file), strip, seen.every((s) => s.file !== strip.file), !i, job.look.jumps[i] ?? []))
   }
   return seen
 }
 
-async function lookAtOne(film: Film, strip: ReturnType<typeof stripOf>, whole: boolean, first: boolean, cuts: number[], pictures: boolean, stopped: () => boolean): Promise<Seen> {
+async function lookAtOne(film: LookJob, url: string, strip: ReturnType<typeof stripOf>, whole: boolean, first: boolean, cuts: number[]): Promise<Seen> {
   const { file } = strip
   const { size, fps } = film
   const out: Seen = { file, total: null, frames: 0, faults: [], notes: [], jumps: [], picture: null }
   const broken = (why: string) => out.faults.push({ kind: 'broken', scene: file, why })
   const frame = Object.assign(document.createElement('iframe'), { className: 'export', width: String(size.w), height: String(size.h) })
   try {
-    const url = film.url(file)
     const head = await fetch(url, { method: 'HEAD' })
     if (!head.ok) throw new Error(head.status === 404 ? 'The file is not there' : 'The file could not be read')
     document.body.append(frame) // its empty page loads at once, so what is waited for comes after
@@ -154,7 +147,6 @@ async function lookAtOne(film: Film, strip: ReturnType<typeof stripOf>, whole: b
     out.frames = play.frames
     if (!canvas || !words) return out
     const draw = async (t: number) => {
-      goOn(stopped)
       words.fresh()
       asked.length = 0
       await within(Promise.resolve(win.renderAt!(Math.max(0, Math.min(t, total)))), `renderAt(${t.toFixed(2)})`)
@@ -193,13 +185,13 @@ async function lookAtOne(film: Film, strip: ReturnType<typeof stripOf>, whole: b
     }
     if (empty === samples.length) out.faults.push({ kind: 'blank', scene: file, why: `Nothing is seen from its start to its end, ${total} s: one flat colour` })
     else if (first && opensEmpty) out.notes.push('The film opens on an empty picture: something should be there from the first Frame')
-    const edits = film.edits(file)
+    const { edits } = film.given[editKey(file)]
     const said = wordFaults(file, samples, { size, platforms: film.platforms, mine: parts.flatMap((p) => (p.id && p.box && Object.hasOwn(edits, p.id) ? [p.box] : [])) })
     out.faults.push(...said.faults)
     out.notes.push(...said.notes)
 
     for (const voice of film.audio.filter((a) => isVoiceOf(a, file))) {
-      const length = film.lengthOf(voice.file)
+      const length = film.lengths[voice.file]
       const long = Math.min(voice.to ?? Infinity, length ?? Infinity) - (voice.from ?? 0)
       const end = Math.min(long === Infinity ? total - voice.start : long, total - voice.start)
       for (const into of [2 / fps, end / 2, end - 3 / fps]) {
@@ -211,12 +203,11 @@ async function lookAtOne(film: Film, strip: ReturnType<typeof stripOf>, whole: b
         break
       }
     }
-    if (pictures) out.picture = await sheet(canvas, draw, size, Array.from({ length: PICTURES }, (_, i) => momentAt(play, (Math.max(0, play.frames - 1) * i) / (PICTURES - 1) / fps, fps)))
+    if (film.look.pictures) out.picture = await sheet(canvas, draw, size, Array.from({ length: PICTURES }, (_, i) => momentAt(play, (Math.max(0, play.frames - 1) * i) / (PICTURES - 1) / fps, fps)))
   } catch (e) {
-    goOn(stopped)
     broken(errorText(e))
   } finally {
-    frame.remove()
+    setTimeout(() => frame.remove(), LATE) // what it logged last is told by then, and as its own
   }
   return out
 }

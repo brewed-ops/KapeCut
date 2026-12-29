@@ -139,7 +139,7 @@ test('it fits every window the app allows, and Follow a video opens the screen f
       expect(await page.locator('#new').evaluate((el) => [el.scrollHeight <= el.clientHeight, el.scrollWidth <= el.clientWidth]), `${width}x${height}`).toEqual([true, true])
     }
     await page.getByRole('button', { name: /^Follow a video/ }).click()
-    await expect(page.getByRole('heading', { name: 'Drop in two videos.' })).toBeFocused()
+    await expect(page.getByRole('heading', { name: 'Drop in a video and your files.' })).toBeFocused()
   })
 })
 

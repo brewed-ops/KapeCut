@@ -58,7 +58,8 @@
       "skills/templates/**",
       "resources/logo/**",
       "resources/licences/**",
-      "LICENSE"
+      "LICENSE",
+      "!**/node_modules/js-yaml/dist/**"
     ],
     "win": {
       "target": "nsis",
@@ -76,6 +77,9 @@
       "extendInfo": {
         "NSAppleEventsUsageDescription": "KapeCut opens Terminal to run a Setup install command you chose."
       }
+    },
+    "dmg": {
+      "format": "UDBZ"
     },
     "publish": {
       "provider": "github",

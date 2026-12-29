@@ -3,36 +3,46 @@ import type { Connected } from '../../main/connect-bridge'
 import type { Problem, Progress } from '../../main/connect'
 import { kapecut } from '../bridge'
 import { $, errorText } from '../dom'
-import { CHOICES, nameOf, problemView, progressView, readOn } from './words'
+import { ais, lookAis, useAi } from './ais'
+import { CHOICES, nameOf, otherReady, pickSays, problemView, progressView, readOn } from './words'
 
 // Connect your AI (#112), the one way in: connect(). What each step says is in words.ts, the work is main's.
 
-/** change: the user wants to pick, so ask even when one is ready. after: how a run ended that the account is to blame for. */
-export type Ask = { change?: boolean; after?: { agent: AgentName; why: 'needs-sign-in' | 'wrong-plan' | 'old' } }
+/** change: the user wants to pick, so ask even when one is ready. to: this one from now on: at once when it is signed in, else by its sign-in. after: how a run ended that the account is to blame for. */
+export type Ask = { change?: boolean; to?: AgentName; after?: { agent: AgentName; why: 'needs-sign-in' | 'wrong-plan' | 'old' } }
 
 let open: Promise<AgentName | null> | undefined
 
 /**
- * Resolves to the Agent that is ready to start, or null: not now. When one is ready already nothing is shown. Otherwise the
- * dialog installs one and signs in, and resolves by itself once that is done. Never rejects.
+ * Resolves to the Agent that is ready to start, or null: not now. When one is ready already nothing is shown, but of two that are
+ * ready and none picked yet the user picks one here. Otherwise the dialog installs one and signs in, and resolves by itself once that is done. Never rejects.
  */
 export function connect(ask: Ask = {}): Promise<AgentName | null> {
   return (open ??= go(ask)
     .catch((e) => (console.error('[kapecut] Connect your AI could not start:', e), null))
-    .finally(() => (open = undefined)))
+    .finally(() => ((open = undefined), asked && void lookAis().catch(() => {}))))
 }
 Object.assign(window, { kapecutConnect: connect }) // for the tests; a Scene that calls it can only show the dialog
 
-async function go({ change, after }: Ask) {
-  const look = await kapecut.connect.look()
-  if (look.used && !change && !after) return look.used
-  return show(look, after)
+let asked = false // the dialog was there, so who is signed in may be another
+async function go({ change, to, after }: Ask) {
+  asked = false
+  const look = await lookAis()
+  if (to && look.states[to] === 'ready') return await useAi(to), to
+  if (look.used && !change && !after && !to) return look.used
+  asked = true
+  return show(look, after, to)
+}
+/** What "another AI" is after a run of this one: the other when it is signed in, in one press, else the two choices. */
+export const another = (agent: AgentName): Ask => {
+  const to = otherReady(ais(), agent)
+  return to ? { to } : { change: true }
 }
 
 let hear: (p: Progress) => void = () => {}
 kapecut.connect.onProgress((p) => hear(p))
 
-function show(look: Connected, after: Ask['after']) {
+function show(look: Connected, after: Ask['after'], to?: AgentName) {
   const dialog = $('connect-ai') as HTMLDialogElement
   const [title, text, choices, read, steps, status, action, later] = ['title', 'text', 'choices', 'read', 'steps', 'status', 'action', 'later'].map((id) => $(`connect-ai-${id}`))
   let ready: AgentName | null = null
@@ -57,9 +67,14 @@ function show(look: Connected, after: Ask['after']) {
   }
   const pick = () => {
     turn++
-    say({ title: 'Connect your AI', text: 'KapeCut gets it from its maker, then a sign-in page opens. You use your own account.' })
+    const { not } = pickSays(look)
+    const ready = CHOICES.filter((c) => look.states[c.agent] === 'ready')
+    if (look.picked && not && ready.length) say({ title: `${nameOf(look.picked)} ${not === 'not signed in' ? 'is not signed in' : not}`, text: `${ready[0].name} is signed in, so you can go on with it. Or sign in to ${nameOf(look.picked)} again.` })
+    else if (ready.length) say({ title: 'Pick your AI', text: ready.length > 1 ? 'Both are signed in. KapeCut keeps your pick, and you can change it at any time.' : 'You can change it at any time.' })
+    else say({ title: 'Connect your AI', text: 'KapeCut gets it from its maker, then a sign-in page opens. You use your own account.' })
     choices.hidden = read.hidden = false
-    choices.querySelector('button')!.focus()
+    if (ready.length > 1 && !look.picked) title.focus() // an Enter still held down picks nothing
+    else choices.querySelector('button')!.focus()
   }
   const begin = async (agent: AgentName) => {
     const mine = ++turn
@@ -115,6 +130,7 @@ function show(look: Connected, after: Ask['after']) {
   else if (after) again = after.agent
   if (after?.why === 'wrong-plan') fail(after.agent, 'wrong-plan')
   else if (after) void begin(after.agent)
+  else if (to) void begin(to)
   else pick()
   return new Promise<AgentName | null>((done) => {
     dialog.onclose = () => {

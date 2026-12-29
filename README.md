@@ -15,13 +15,15 @@ Watch the [demo film](docs/media/kapecut-demo.mp4) (77 s, with sound).
 
 ## How it works
 
-1. **File > New project.** Say where you will post it. KapeCut sets the size and shows what that app leaves free.
+1. **File > New project.** Say where you will post it. KapeCut sets the size, and **Safe zone** beside the picture shows what that app leaves free.
 2. **Pick how to begin.**
-   - **Follow a video**: drop in a video you like, and your own clips. KapeCut measures its cuts, moves and colours, your
+   - **Follow a video**: drop in a video you like, and your own files. KapeCut measures its cuts, moves and colours, your
      AI describes what happens, and your film takes its pace and look. Nothing of that video goes into yours.
    - **From scratch**: say in your own words what it is about. Pick a look, or let your AI pick.
+   - **Your files**, for both: photos, a logo, music, clips, fonts. Drop them in, a whole folder too, or add them later in the
+     Library. Your AI uses them as they are.
 3. **Captions**, if you talk in your clips. KapeCut asks once.
-4. **Start.** The first time you pick your AI and sign in on its maker's page. KapeCut never sees your password.
+4. **Start.** The AI that will do the work is named beside it, and **Change** takes the other one. The first time you sign in on its maker's page. KapeCut never sees your password.
 5. **Watch it being built.** Each part shows up as soon as it is done. KapeCut then checks the film and has your AI put
    right what is wrong.
 6. **Ask for a change** in the box under the picture, or press **N**, click the spot and write a Note there.
@@ -78,11 +80,11 @@ meanwhile. Without internet it says so: click **Try again** when you are back on
 
 Captions from what you say in your clips need one more download, almost 600 MB. KapeCut asks you
 first, and gets nothing when you say no. It listens on your computer, so the sound stays there. Your AI gets
-the words as text, and still pictures from your clips.
+the words as text, still pictures from your clips, and your photos and logo.
 
 Your film is made by your own AI: ChatGPT or Claude. KapeCut gets what it needs from its maker when you first press **Start**,
 and opens the sign-in page. Claude needs a paid plan; with ChatGPT a free account may be enough. What your AI does counts
-towards your plan. **Settings > General** says which one is in use, **Settings > Setup** lists everything KapeCut looks for.
+towards your plan. The name beside **Start** and **Ask** says which one is in use, as **Settings > General** does, **Settings > Setup** lists everything KapeCut looks for.
 
 ## Run from source
 
@@ -105,7 +107,7 @@ nothing opens. It shows the install command for your OS with Copy and Run button
 running that row's fixed command, never anything typed in the page) and an **Install skill** button. With an Agent
 found, **Copy Prompt** copies one prompt that has it run the other install commands. Install what is missing, then press **Re-check**. Settings lists the same checks.
 
-File > New project makes a folder in `KapeCut` in your videos folder and asks where you will post the video, its size and how you want to start. Open a Project folder with File > Open folder, or drop the folder on the window. `examples/` holds two. Drop any other file on the window to copy it into the open Project: it shows in the Library, and audio files drag from there onto the Timeline.
+File > New project makes a folder in `KapeCut` in your videos folder and asks where you will post the video, its size and how you want to start. Open a Project folder with File > Open folder, or drop the folder on the window. `examples/` holds two. Drop your files on the window, or press + in the Library, to add them to the open Project: photos, a logo, music, clips and fonts. They show in the Library, and sounds drag from there onto the Timeline. SVG drawings become PNGs, and a GIF shows its first picture.
 
 ## Use your own AI program
 

@@ -151,6 +151,7 @@ export function createShow(at: Places) {
   let most = LAG
   const sets = new Map<string, { key: string; at: number }[]>() // the Parts that open once their Scene lies there
   const free = new Map<string, number>() // when one that waits goes by itself
+  const held = new Set<string>() // Parts that wait for open(): their Scene is gone through first (tour.ts)
   /** The values the picture has of a Part instead of its own, and the words on its clip. */
   const values = new Map<string, { file: string; id: string; now: Kept }>()
   const labels = new Map<string, string>()
@@ -426,6 +427,7 @@ export function createShow(at: Places) {
     acts = []
     drawn.clear()
     free.clear()
+    held.clear()
     sets.clear()
     values.clear()
     labels.clear()
@@ -436,9 +438,9 @@ export function createShow(at: Places) {
   return {
     /**
      * A save: the film before and after it, and where each thing was drawn before. Called once the new one is laid out, before it is
-     * painted. One in the middle of a show joins it: what is in the air goes on from there.
+     * painted. One in the middle of a show joins it: what is in the air goes on from there. toured: new Scenes whose Parts wait for open().
      */
-    save(before: FilmNow, after: FilmNow, changes: readonly Change[], was: ReadonlyMap<string, Thing>, now: readonly Thing[]): { told: string[]; more: number } {
+    save(before: FilmNow, after: FilmNow, changes: readonly Change[], was: ReadonlyMap<string, Thing>, now: readonly Thing[], toured: ReadonlySet<string> = new Set()): { told: string[]; more: number } {
       const { acts: next, more } = plan(changes, before, after, (key) => !!at.shown(key))
       if (!next.length) return { told: [], more }
       if (!acts.some((a) => !a.done)) [time, lag, longest, loose, late] = [0, 0, 0, false, false]
@@ -476,6 +478,9 @@ export function createShow(at: Places) {
           const tile = at.tile(file)
           const start = tile ? moved(tile, -origin.x, -origin.y) : moved({ ...box, r: box.l + min(60, wide(box)) }, 0, -64)
           drawn.set(key, { as: 'card', key, thing, goal: { from: start, rest: box, origin, way: 'wait', open: tile ? 1 : 0 } })
+        } else if (thing.lane !== 'strip' && from !== undefined && toured.has(from)) {
+          drawn.set(key, { as: 'thing', key, thing, goal: { from: box, rest: box, origin, way: 'wait', open: 0 } })
+          held.add(key)
         } else if (from !== undefined && newStrips.has(from) && kindOf.has(`strip ${from} added`)) {
           // In a Scene that is on its way: it opens when that lies there, one after the other
           drawn.set(key, { as: 'thing', key, thing, goal: { from: box, rest: box, origin, way: 'wait', open: 0 } })
@@ -605,7 +610,7 @@ export function createShow(at: Places) {
         most = LAG // it kept up
       }
       for (const [key, { now }] of values) if (!Object.keys(now).length) values.delete(key) // the film's own again
-      if (time > LONG + 1.2 * acts.length) clear()
+      if (!held.size && time > LONG + 1.2 * acts.length) clear()
       return goals
     },
     loads: (): Record<string, LoadGoal> => Object.fromEntries([...drawn].map(([name, d]) => [name, d.goal])),
@@ -615,6 +620,13 @@ export function createShow(at: Places) {
       for (const a of acts) if (!a.done && a.run) out[a.act.id] ??= a.act.says
       return out
     },
+    /** Parts of a Scene that is gone through come in now; without keys, all that still wait. */
+    open(keys: Iterable<string> = [...held]) {
+      for (const key of keys) if (held.delete(key)) free.set(key, time)
+      if (!held.size) time = min(time, LONG) // what a long way through took is no reason to cut the last ones short
+    },
+    /** This Scene lies in its place on the Timeline. */
+    landed: (key: string) => !['wait', 'hand'].includes(drawn.get(key)?.goal.way ?? ''),
     drawn: drawn as ReadonlyMap<string, Drawn>,
     values: values as ReadonlyMap<string, { file: string; id: string; now: Kept }>,
     labels: labels as ReadonlyMap<string, string>,

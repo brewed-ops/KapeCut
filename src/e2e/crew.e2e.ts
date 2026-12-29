@@ -96,7 +96,7 @@ test('a cursor leaves the dock, takes no click, stays under menus and dialogs, a
   })
 })
 
-test('everyone gets home when the window changes size halfway, and then nothing runs in the background', async () => {
+test('everyone gets home when the window changes size halfway, and then nothing runs, in front or in the background', async () => {
   await withApp(async (page) => {
     await page.evaluate((ids) => ids.forEach((id, i) => (window as unknown as Hooked).kapecutCrew.send(id, { x: 100 + i * 110, y: 850 - i * 40 })), IDS)
     await expect.poll(async () => (await out(page)).length).toBe(12)
@@ -110,10 +110,11 @@ test('everyone gets home when the window changes size halfway, and then nothing 
         document.hasFocus = () => on
         window.dispatchEvent(new Event(on ? 'focus' : 'blur'))
       }, on)
-    await focus(true)
-    expect(await running()).toBe(true) // the dock breathes
-    await focus(false)
-    await expect.poll(running).toBe(false)
+    // Nor in front: with everyone home nothing is drawn at all
+    for (const on of [true, false]) {
+      await focus(on)
+      await expect.poll(running).toBe(false)
+    }
     // Sent out in the background it still flies, and lands
     await send(page, 'code', 500, 300)
     expect(await running()).toBe(true)

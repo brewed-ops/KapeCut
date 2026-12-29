@@ -7,9 +7,28 @@ import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 const streams = process.env.STAND_IN_STREAMS ?? join(dirname(fileURLToPath(import.meta.url)), 'agent-streams')
-const say = (line) => process.stdout.write(`${typeof line === 'string' ? line : JSON.stringify(line)}\n`)
+const CODEX = process.argv[2] === 'exec'
+/** What Claude would say, in Codex's words when it plays that one. What it has no word for is left out. */
+const inCodex = (line) => {
+  if (line.type === 'system') return { type: 'thread.started', thread_id: 'x' }
+  if (line.type === 'result' && !line.is_error) return { type: 'turn.completed', usage: {} }
+  const said = line.type === 'assistant' && line.message.content.find((c) => c.type === 'text')
+  return said ? { type: 'item.completed', item: { id: 'x', type: 'agent_message', text: said.text } } : line
+}
+const say = (line) => process.stdout.write(`${typeof line === 'string' ? line : JSON.stringify(CODEX && !Array.isArray(line) ? inCodex(line) : line)}\n`)
 const play = (name) => process.stdout.write(readFileSync(join(streams, `${name}.jsonl`)))
 const started = { type: 'system', subtype: 'init' }
+const wait = (ms) => new Promise((r) => setTimeout(r, ms))
+let block = 0
+/** What Claude says of a tool while it writes what it gives it: about 20 pieces a second. */
+async function stream(name, input, ms = 200) {
+  const event = (event) => say({ type: 'stream_event', event })
+  event({ type: 'content_block_start', index: ++block, content_block: { type: 'tool_use', name, input: {} } })
+  const json = JSON.stringify(input)
+  const size = Math.max(8, Math.ceil((json.length * 50) / ms))
+  for (let i = 0; i < json.length; i += size) (event({ type: 'content_block_delta', index: block, delta: { type: 'input_json_delta', partial_json: json.slice(i, i + size) } }), await wait(50))
+  event({ type: 'content_block_stop', index: block })
+}
 const forever = () => setInterval(() => {}, 1000)
 /** A program that runs on until it is ended. own: in a group of its own, as Agents start their commands. deaf: it ignores a polite end. */
 const child = ({ own = false, deaf = false, stdio = 'ignore' } = {}) =>
@@ -24,12 +43,14 @@ if (process.argv.at(-1) === 'status') {
   process.exit(0)
 }
 
+if (process.argv.at(-1) === '--version') process.exit(0) // it says nothing, and does not wait for a job
+
 let text = ''
 for await (const chunk of process.stdin.setEncoding('utf8')) text += chunk
 // What a run is for (#118): its instructions are the first line of the text. Both are noted beside got.json, one line for each.
 const round = text.startsWith('# Look at') ? 'look' : text.startsWith('# One change') ? 'change' : ''
 if (round) appendFileSync(`${round}s.jsonl`, `${JSON.stringify({ args: process.argv.slice(2), text, effort: process.env.CLAUDE_CODE_EFFORT_LEVEL, look: round === 'look' ? JSON.parse(readFileSync('.kapecut/film/look/look.json', 'utf8')) : null })}\n`)
-else if (!process.env.STAND_IN_DIR) writeFileSync('got.json', JSON.stringify({ args: process.argv.slice(2), text }))
+else if (!process.env.STAND_IN_DIR && process.env.STAND_IN !== 'live') writeFileSync('got.json', JSON.stringify({ args: process.argv.slice(2), text }))
 if (!round && process.env.STAND_IN_DIR && !/moment by moment/.test(text)) process.env.STAND_IN = 'film' // Start, after the study
 
 const plays = {
@@ -146,6 +167,44 @@ const plays = {
         writeFileSync('999.said.json', JSON.stringify(answer))
       }
       tool('Write', file.replace('json', 'said.json'))
+    }
+    say({ type: 'result', subtype: 'success', is_error: false })
+  },
+  // Writes a page as Claude does, its text in small pieces, and goes on once go-on.txt is there.
+  async types() {
+    say(started)
+    await stream('Write', { file_path: join(process.cwd(), 'pour.html'), content: '<p>one</p>\n<p>two</p>' })
+    while (!existsSync('go-on.txt')) await wait(30)
+    say({ type: 'assistant', message: { content: [{ type: 'tool_use', name: 'Write', input: { file_path: join(process.cwd(), 'pour.html') } }] } })
+    say({ type: 'result', subtype: 'success', is_error: false })
+  },
+  // A film as live.json in STAND_IN_STREAMS has it: a list of steps. write and edit are streamed (ms: how long it takes) and then saved; save comes all at
+  // once, as ChatGPT's does; says, runs and wait (ms) are what they say; until: goes on once that file is in the Project.
+  async live() {
+    const own = (file) => join(process.cwd(), file)
+    const uses = (name, input) => say({ type: 'assistant', message: { content: [{ type: 'tool_use', name, input }] } })
+    say(started)
+    for (const step of JSON.parse(readFileSync(join(streams, 'live.json'), 'utf8'))) {
+      if (step.write) {
+        const input = { file_path: own(step.write), content: step.text }
+        if (step.ms) await stream('Write', input, step.ms)
+        uses('Write', input)
+        writeFileSync(step.write, step.text)
+      }
+      if (step.edit) {
+        const input = { replace_all: false, file_path: own(step.edit), old_string: step.from, new_string: step.to }
+        await stream('Edit', input, step.ms)
+        uses('Edit', input)
+        writeFileSync(step.edit, readFileSync(step.edit, 'utf8').replace(step.from, () => step.to))
+      }
+      if (step.reads) uses('Read', { file_path: own(step.reads) })
+      if (step.runs) uses('Bash', { command: step.runs })
+      if (step.says) say({ type: 'assistant', message: { content: [{ type: 'text', text: step.says }] } })
+      const thinks = () => say({ type: 'stream_event', event: { type: 'message_start', message: {} } }) // after what a tool said
+      if (step.write || step.edit) thinks()
+      if (step.wait) await wait(step.wait)
+      if (step.reads || step.runs) thinks()
+      while (step.until && !existsSync(step.until)) await wait(30)
     }
     say({ type: 'result', subtype: 'success', is_error: false })
   },

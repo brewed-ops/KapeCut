@@ -1,23 +1,31 @@
 import type { WebContents } from 'electron'
 import { FAULTS, type Fault, type FilmList, type Look, type PageAsk, type Seen } from '../../renderer/agent/film'
+import type { LookAt, LookJob } from '../../renderer/agent/look-job'
 import { handle } from '../app-sender'
+import { lookIn, type SceneError } from './look-window'
 
 const LONGEST = { look: 8 * 60_000, list: 20_000 } // ms, without those an Export takes: the page waits for it
 
 /**
- * What main asks the page about the film (#118): to draw and check it, or to list what is in it. Only the page can draw a Scene. A page that
+ * What main asks the page about the film (#118): to have it checked, or to list what is in it. The page knows what is saved and what the user set by hand,
+ * and hands that to a window that draws it (look-window.ts). A page that
  * loads meanwhile (the first Scene came in) is given what still waits.
  */
 export function askPage(page: WebContents, stop: () => AbortSignal | undefined, exporting: () => boolean) {
   let count = 0
-  const waiting = new Map<number, { ask: PageAsk; done: (answer: unknown) => void }>()
-  let errors: { file: string; text: string }[] = []
+  const waiting = new Map<number, { ask: PageAsk; done: (answer: unknown) => void; stop: AbortSignal; again?: AbortController }>()
+  let errors: SceneError[] = []
   handle('film:waiting', () => [...waiting].map(([id, { ask }]) => ({ id, ask })))
+  page.on('destroyed', () => waiting.forEach((w) => w.again?.abort())) // else KapeCut stays open for a window nobody sees
   handle('film:answer', (_e, id: unknown, answer: unknown) => waiting.get(Number(id))?.done(answer))
-  // An error in a Scene's own script is told to nobody else: the page only sees that the Scene has no renderAt.
-  page.on('console-message', ({ level, message, frame }) => {
-    const [, file] = /\/project\/([^?]+)\?look=/.exec(frame?.url ?? '') ?? []
-    if (level === 'error' && file && errors.length < 50) errors.push({ file: decodeURIComponent(file), text: message.slice(0, 300) })
+  handle('film:look', (_e, id: unknown, job: LookJob) => {
+    const asked = waiting.get(Number(id))
+    if (asked?.ask.kind !== 'look') return null
+    asked.again?.abort() // the page loaded again and asks anew: one check at a time
+    asked.again = new AbortController()
+    errors = []
+    const at = (where: LookAt) => page.isDestroyed() || page.send('film:at', where)
+    return lookIn({ ...job, look: asked.ask.look }, AbortSignal.any([asked.stop, asked.again.signal]), at, (e) => errors.length < 50 && errors.push(e))
   })
   const ask = async (what: PageAsk): Promise<unknown> => {
     const stopped = stop()
@@ -27,12 +35,14 @@ export function askPage(page: WebContents, stop: () => AbortSignal | undefined, 
     let left = LONGEST[what.kind]
     const clock = setInterval(() => exporting() || (left -= 1000) > 0 || slow.abort(), 1000)
     const late = AbortSignal.any([slow.signal, ...(stopped ? [stopped] : [])])
+    const over = new AbortController() // answered: no window is left at work on it
     const answer = await new Promise<unknown>((done) => {
-      waiting.set(id, { ask: what, done })
+      waiting.set(id, { ask: what, done, stop: AbortSignal.any([late, over.signal]) })
       late.addEventListener('abort', () => done(null), { once: true })
       page.send('film:ask', id, what)
     })
     clearInterval(clock)
+    over.abort()
     waiting.delete(id)
     if (late.aborted && !page.isDestroyed()) page.send('film:drop', id)
     return answer
@@ -68,7 +78,7 @@ export function readSeen(json: unknown): Seen[] | null {
 }
 
 /** Each Scene that is broken with the words of its own error, and one that logged an error counts as broken. */
-export function withErrors(seen: Seen[], errors: { file: string; text: string }[]): Seen[] {
+export function withErrors(seen: Seen[], errors: SceneError[]): Seen[] {
   const told = new Set<string>()
   return seen.map((s) => {
     const own = [...new Set(errors.filter((e) => e.file === s.file).map((e) => e.text))].slice(0, 3)

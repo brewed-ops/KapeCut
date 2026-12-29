@@ -23,7 +23,7 @@ import { ownCopy, ownLanded, ownTemp, ownWrite } from './owned-writes'
 import { copyIn, deleteScene, keepOutside, listFiles, lookOutside, lostEdits, moveScene, openUndoList, putBack, readDrop, saveEdit, saveHandEdit, takeStep, trashPage, undoNames } from './project-files'
 import { newFolder, startProject } from './new-project'
 import { changeBrief, readBrief, saved } from './brief'
-import { isVideo } from './footage'
+import { isOwn, SMALL } from './footage'
 import { handleFootage } from './footage-ipc'
 import { flacPart } from './flac-part'
 import { ranged } from './ranged'
@@ -39,7 +39,7 @@ import type { Brief } from '../renderer/new-project/brief'
 import { writeSession } from './session-file'
 import { handleTemplates, serveTemplates } from './template-bridge'
 import { handleUpdates } from './updates'
-import { blurs, ground, readSettings, withIdleMinutes, withLiveCursors, withSnapping, withTheme, writeSettings, type Settings } from './settings'
+import { blurs, ground, readSettings, withIdleMinutes, withLiveCursors, withSafeZone, withSnapping, withTheme, writeSettings, type Settings } from './settings'
 import { runInstall } from './terminal'
 import { ABOUT, sourceFor, videoTools, type Source } from './video-tools'
 import { allPass, installSkill, makersFirst, mediaChecks, refreshPath, runChecks, skillState, withInstallDirs, withWindowsInstallDirs, type Checks } from './setup-checks'
@@ -51,9 +51,10 @@ process.env.NoDefaultCurrentDirectoryInExePath = '1'
 // One KapeCut for each user data folder: two on one Project would start two AIs in it. A second start brings the first window forward. A dev build shares
 // that folder with an installed KapeCut and is there to run beside it, so it takes no part, unless it was given a folder of its own (the tests, the shots).
 if ((app.isPackaged || app.commandLine.hasSwitch('user-data-dir')) && !app.requestSingleInstanceLock()) app.exit() // at once: quitting would take the first one's Session file away
+let editor: BrowserWindow | undefined // the one window the user sees; a check of the film has a hidden one beside it (film/look-window.ts)
 app.on('second-instance', () => {
-  const [win] = BrowserWindow.getAllWindows()
-  if (!win) return app.relaunch() // it is closing: a new one opens once it is gone
+  const win = editor
+  if (!win || win.isDestroyed()) return app.relaunch() // it is closing: a new one opens once it is gone
   if (win.isMinimized()) win.restore()
   if (process.env.KAPECUT_HIDDEN !== '1') win.show(), win.focus()
 })
@@ -65,6 +66,9 @@ protocol.registerSchemesAsPrivileged([
 
 // The open Project folder, or null. Every /project/ URL is served from it, so switching re-points the path guard too.
 let projectDir: string | null = null
+// Every /project/ file a page has asked for, there or not: saving any other changes no Scene. Never emptied, as a page opened again may take a file from its cache.
+const asked = new Set<string>()
+const sameName = (file: string) => file.normalize().toLowerCase() // as a Mac and Windows find them
 let opens = 0 // which open of a Project this is: the page's own reloads keep it, opening a Project again does not
 let stopWatch = () => {}
 const rendererDir = join(__dirname, '../renderer')
@@ -114,11 +118,11 @@ function useProject(win: BrowserWindow, dir: string) {
     }
     // The activity log (ADR 0010) is no file of the film: only the Crew hears of it, and reads what was added.
     if (file === ACTIVITY) return void (win.isDestroyed() || win.webContents.send('activity-added'))
-    if (file.startsWith(`${FILM}/`) || file.startsWith(`${WAVES}/`)) return // what KapeCut keeps of a film in the making (#118), and of voices
+    if (file.startsWith(`${FILM}/`) || file.startsWith(`${WAVES}/`) || file.startsWith(`${SMALL}/`)) return // what KapeCut keeps of a film in the making (#118), of voices and of pictures
     // The rest of the app's own writes: temp files, Note pictures, an Export's or a Style copy's scratch. Not Claude activity (ADR 0005).
     if (ownTemp(file) || /^notes\/note-\d+\.png$/.test(file) || /(^|\/)\.kapecut-(export|style)-/.test(file)) return
     // An Export's MP4 saved in the Project: Files lists it, but it is the app's own (own = true, not Claude activity).
-    if (!win.isDestroyed()) win.webContents.send('file-saved', file, ownLanded(join(watched, file)), ownCopy(join(watched, file)))
+    if (!win.isDestroyed()) win.webContents.send('file-saved', file, ownLanded(join(watched, file)), ownCopy(join(watched, file)), asked.has(sameName(file)))
   })
 }
 
@@ -223,12 +227,20 @@ function handleVideoTools() {
   })
 }
 
+const decoded = (path: string) => {
+  try {
+    return decodeURIComponent(path)
+  } catch {
+    return path
+  }
+}
 async function serve(req: Request) {
   const { pathname, search, searchParams } = new URL(req.url)
   const template = serveTemplates(templates, pathname, req.headers.get('range'))
   if (template) return template
   const devUrl = process.env.ELECTRON_RENDERER_URL
   const inProject = pathname.startsWith('/project/')
+  if (inProject) asked.add(sameName(decoded(pathname.slice('/project/'.length))))
   // Vite answers a stylesheet with CSS only when Accept says text/css, else with a JS module. Forwarding every header breaks the page load.
   if (!inProject && devUrl)
     return net.fetch(devUrl + pathname + search, { headers: { accept: req.headers.get('accept') ?? '*/*' } })
@@ -335,12 +347,12 @@ async function copyAll(all: string[], page: WebContents) {
   const added: string[] = []
   const refused: string[] = []
   const there: string[] = []
-  // A video, or a folder of them, comes in with its voice (#114); one that is in the Project already is only named.
+  // The user's clips, pictures, sounds and fonts, or a folder of them, come in as on the new Project's screen (#114); one that is in the Project already is only named, any other kind of file is copied.
   const root = realpathSync(dir) + sep
-  const videos: string[] = []
+  const own: string[] = []
   const paths: string[] = []
-  for (const path of all) ((await isVideo(path)) && !realpathSync(path).startsWith(root) ? videos : paths).push(path)
-  const said = videos.length ? await clips.take(page, videos).then(takenSays, (e: Error) => e.message) : ''
+  for (const path of all) ((await isOwn(path)) && !realpathSync(path).startsWith(root) ? own : paths).push(path)
+  const said = own.length ? await clips.take(page, own).then(takenSays, (e: Error) => e.message) : ''
   for (const path of paths) await copyIn(dir, path).then(({ name, copied }) => (copied ? added : there).push(name), (e) => refused.push(e.message))
   return [
     ...(said ? [said] : []),
@@ -414,6 +426,7 @@ app.whenReady().then(async () => {
   })
   handle('settings:live-cursors', async (_e, on: unknown) => !(await save(withLiveCursors(settings, on))).cursorsOff) // the Crew menu (#76)
   handle('settings:snapping', async (_e, on: unknown) => !(await save(withSnapping(settings, on))).snappingOff) // the Timeline's Snap button (#95)
+  handle('settings:safe-zone', async (_e, on: unknown) => (await save(withSafeZone(settings, on))).safeZone === true) // the toggle by the Stage (#88)
   // The Guide opened by itself once (#27): never again.
   handle('settings:guide-seen', async () => (await save({ ...settings, guideSeen: true })).guideSeen)
   // Read in step by the preload, so the page has its theme before it first paints (#114).
@@ -446,6 +459,7 @@ app.whenReady().then(async () => {
     icon: join(__dirname, '../../resources/logo', process.platform === 'win32' ? 'kapecut.ico' : 'kapecut-256.png'),
     webPreferences: { preload: join(__dirname, '../preload/index.js') },
   })
+  editor = win
   paintGround() // Glass blurs from the first frame
   // The page's menus as the native menu (#67), again on every change; until the page is up, only what main has itself.
   let shown: MenuModel = []

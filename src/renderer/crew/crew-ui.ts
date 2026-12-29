@@ -119,8 +119,8 @@ function loop(now: number) {
 }
 
 const calm = matchMedia('(prefers-reduced-motion: reduce)')
-/** With everyone home, only the dock's breathing is left: not worth a Frame in the background or with reduced motion. */
-const needed = () => !!cast || !!turn || places.size > 0 || !settled(state) || (document.hasFocus() && !calm.matches)
+/** With everyone home only the dock's breathing would be left: at rest KapeCut draws no Frame at all. */
+const needed = () => !!cast || !!turn || places.size > 0 || !settled(state)
 
 /** Sizes a canvas to its box at the screen's sharpness, and clears it. */
 function fresh(canvas: HTMLCanvasElement, w: number, h: number) {
@@ -134,10 +134,12 @@ function fresh(canvas: HTMLCanvasElement, w: number, h: number) {
   return g
 }
 
+let styled: Look | null = null // read again when the theme changes: asked on every Frame it has the page work out all its styles
 function look(): Look {
+  if (styled) return styled
   const css = getComputedStyle(document.documentElement)
   const token = (name: string) => css.getPropertyValue(name).trim()
-  return { colours: MEMBERS.map((m) => token(`--crew-${m}`)), ink: token('--on-crew'), font: `600 11px ${token('--sans')}` }
+  return (styled = { colours: MEMBERS.map((m) => token(`--crew-${m}`)), ink: token('--on-crew'), font: `600 11px ${token('--sans')}` })
 }
 
 const memberOf = (id: CursorId) => CURSORS.find((c) => c.id === id)!.member
@@ -178,11 +180,12 @@ function frame(seconds: number, real = seconds) {
 export function wireCrew() {
   addEventListener('pointermove', (e) => (pointer = { x: e.clientX, y: e.clientY }), { capture: true, passive: true })
   document.documentElement.addEventListener('pointerleave', () => (pointer = null))
-  // A theme, a new size or the window coming to the front: at least one Frame, and more if it needs them
-  for (const type of ['focus', 'resize']) addEventListener(type, wake)
+  // A theme or a new size: at least one Frame, and more if it needs them
+  addEventListener('resize', wake)
+  const restyle = () => ((styled = null), wake())
   calm.addEventListener('change', wake)
-  matchMedia('(prefers-color-scheme: dark)').addEventListener('change', wake)
-  new MutationObserver(wake).observe(document.documentElement, { attributeFilter: ['data-theme'] })
+  matchMedia('(prefers-color-scheme: dark)').addEventListener('change', restyle)
+  new MutationObserver(restyle).observe(document.documentElement, { attributeFilter: ['data-theme', 'style'] })
   new ResizeObserver(wake).observe($('crew-dock'))
   void document.fonts.ready.then(wake)
   // The hidden command tests and shots send cursors with; no menu names it

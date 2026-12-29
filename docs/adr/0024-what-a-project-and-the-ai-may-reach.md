@@ -31,6 +31,9 @@ A Scene that asks for something outside gets the Scene error, with the address a
 refused, so `openScene` sees it also when it happened while the page loaded. The final check fails such a Scene too. This changes older films: one that
 took a font from the web drew before, and now says so.
 
+The hidden window that checks the film (ADR 0021) is under the same policy and in the same session. Its preload gives its page three messages to main and nothing else,
+main answers only that window's top page, and a dialog, a new window or a page of another address is refused.
+
 ## What the AI may read
 
 | | Mac | Windows |

@@ -2,6 +2,7 @@ import { contextBridge, ipcRenderer, webUtils } from 'electron'
 import type { AgentNews } from '../main/agent-bridge'
 import type { AgentName } from '../main/agents'
 import type { Ask, Left, PageAsk } from '../renderer/agent/film'
+import type { LookAt, LookJob } from '../renderer/agent/look-job'
 import type { Problem, Progress } from '../main/connect'
 import type { Connected } from '../main/connect-bridge'
 import type { EditRole, MenuModel } from '../main/menu'
@@ -16,7 +17,7 @@ import type { FilmLook, Loaded, Pick } from '../main/save-template'
 import type { CaptionsNews } from '../renderer/captions/says'
 import type { Activity } from '../renderer/crew/activity'
 import type { VoiceWave } from '../renderer/viewer/voices'
-import type { Clip, FootageProgress, Into, Picked, Seen, Taken as TakenClips } from '../renderer/footage/footage'
+import type { Asset, Clip, FootageProgress, Into, Look, Opens, Picked, Taken as TakenClips } from '../renderer/footage/footage'
 import type { Brief } from '../renderer/new-project/brief'
 import type { Study } from '../renderer/new-project/teardown'
 import type { Reference } from '../renderer/style/reference'
@@ -129,16 +130,17 @@ const bridge = {
   // The user's own clips (#114). Only a real File has a path; a dropped folder is one too. What the dialog picked stays in main.
   footage: {
     list: (): Promise<Clip[]> => ipcRenderer.invoke('footage:list'),
+    files: (): Promise<Asset[]> => ipcRenderer.invoke('footage:files'),
     take: (what: File[] | Picked, into: Into): Promise<TakenClips> => ipcRenderer.invoke('footage:take', Array.isArray(what) ? what.map((f) => webUtils.getPathForFile(f)) : what.id, into),
-    pick: (into: Into, one: boolean): Promise<Picked | null> => ipcRenderer.invoke('footage:pick', into, one),
+    pick: (into: Into): Promise<Picked | null> => ipcRenderer.invoke('footage:pick', into),
     move: (file: string): Promise<void> => ipcRenderer.invoke('footage:move', file),
     stop: (): Promise<void> => ipcRenderer.invoke('footage:stop'),
     remove: (file: string): Promise<void> => ipcRenderer.invoke('footage:remove', file),
     wave: (file: string): Promise<VoiceWave | null> => ipcRenderer.invoke('footage:wave', file),
     onProgress: (cb: (p: FootageProgress | null) => void) => void ipcRenderer.on('footage:progress', (_e, p: FootageProgress | null) => cb(p)),
-    onCheck: (look: (file: string) => Promise<Seen>) =>
-      void ipcRenderer.on('footage:check', (_e, id: number, file: string) =>
-        look(file).then((seen) => ipcRenderer.invoke('footage:checked', id, seen), (e) => ipcRenderer.invoke('footage:checked', id, null, e instanceof Error ? e.message : String(e))),
+    onCheck: (look: (file: string, kind: Opens) => Promise<Look>) =>
+      void ipcRenderer.on('footage:check', (_e, id: number, file: string, kind: Opens) =>
+        look(file, kind).then((seen) => ipcRenderer.invoke('footage:checked', id, seen), (e) => ipcRenderer.invoke('footage:checked', id, null, e instanceof Error ? e.message : String(e))),
       ),
   },
   files: {
@@ -195,6 +197,7 @@ const bridge = {
     setTheme: async (t: Theme): Promise<Theme> => ((theme = await ipcRenderer.invoke('settings:theme', t)), paint(), theme),
     setLiveCursors: (on: boolean): Promise<boolean> => ipcRenderer.invoke('settings:live-cursors', on),
     setSnapping: (on: boolean): Promise<boolean> => ipcRenderer.invoke('settings:snapping', on),
+    setSafeZone: (on: boolean): Promise<boolean> => ipcRenderer.invoke('settings:safe-zone', on),
     markGuideSeen: (): Promise<boolean> => ipcRenderer.invoke('settings:guide-seen'),
   },
   // Nothing takes a URL or a version: main acts on the status it holds (src/main/updates.ts).
@@ -225,19 +228,21 @@ const bridge = {
       ipcRenderer.on('agent:asks', (_e, all: Ask[]) => ((heard = true), cb(all)))
       void ipcRenderer.invoke('agent:asks').then((all) => heard || cb(all))
     },
-    // Main has the page draw the film and say what is in it. A page that loads meanwhile gets what still waits.
-    onFilm: (answer: (ask: PageAsk, stopped: () => boolean) => Promise<unknown>) => { // a signal does not come through the bridge
+    // Main has the page say what is in the film, or have it checked: look hands the job to a hidden window and gives what was seen there. A page that loads meanwhile gets what still waits.
+    onFilm: (answer: (ask: PageAsk, stopped: () => boolean, look: (job: Omit<LookJob, 'look'>) => Promise<unknown>) => Promise<unknown>) => { // a signal does not come through the bridge
       const at = new Map<number, { stopped: boolean }>()
       const take = (id: number, ask: PageAsk) => {
         if (at.has(id)) return
         const stop = { stopped: false }
         at.set(id, stop)
-        answer(ask, () => stop.stopped).catch((e) => (stop.stopped || console.error('[kapecut] The film could not be looked at:', e), null)).then((all) => ipcRenderer.invoke('film:answer', id, all))
+        answer(ask, () => stop.stopped, (job) => ipcRenderer.invoke('film:look', id, job)).catch((e) => (stop.stopped || console.error('[kapecut] The film could not be looked at:', e), null)).then((all) => ipcRenderer.invoke('film:answer', id, all))
       }
       ipcRenderer.on('film:ask', (_e, id: number, ask: PageAsk) => take(id, ask))
       ipcRenderer.on('film:drop', (_e, id: number) => { if (at.has(id)) at.get(id)!.stopped = true })
       void ipcRenderer.invoke('film:waiting').then((all: { id: number; ask: PageAsk }[]) => all.forEach(({ id, ask }) => take(id, ask)))
     },
+    // Which Scene the check is at, as it comes to each.
+    onLook: (cb: (at: LookAt) => void) => void ipcRenderer.on('film:at', (_e, at: LookAt) => cb(at)),
     onNews: (cb: (news: AgentNews) => void): Promise<void> => {
       let early: AgentNews[] | null = [] // came before the answer to the first ask, which may have them too
       ipcRenderer.on('agent:news', (_e, news: AgentNews) => (early ? void early.push(news) : cb(news)))
@@ -253,6 +258,7 @@ const bridge = {
   connect: {
     look: (): Promise<Connected> => ipcRenderer.invoke('connect:look'),
     begin: (agent: AgentName, again: boolean, renew: boolean): Promise<'ready' | Problem | 'stopped'> => ipcRenderer.invoke('connect:begin', agent, again, renew),
+    use: (agent: AgentName): Promise<void> => ipcRenderer.invoke('connect:use', agent),
     stop: (): Promise<void> => ipcRenderer.invoke('connect:stop'),
     onProgress: (cb: (p: Progress) => void) => void ipcRenderer.on('connect:progress', (_e, p: Progress) => cb(p)),
   },
@@ -260,7 +266,7 @@ const bridge = {
     read: (from: number | null): Promise<Activity> => ipcRenderer.invoke('activity:read', from),
     onAdded: (cb: () => void) => void ipcRenderer.on('activity-added', () => cb()),
   },
-  onFileSaved: (cb: (file: string, own: boolean, copied: boolean) => void) => void ipcRenderer.on('file-saved', (_e, file: string, own: boolean, copied: boolean) => cb(file, own, copied)),
+  onFileSaved: (cb: (file: string, own: boolean, copied: boolean, asked: boolean) => void) => void ipcRenderer.on('file-saved', (_e, file: string, own: boolean, copied: boolean, asked = true) => cb(file, own, copied, asked)),
   notes: {
     write: (json: string): Promise<void> => ipcRenderer.invoke('notes:write', json),
     // null deletes the picture.

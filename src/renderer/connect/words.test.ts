@@ -1,6 +1,7 @@
 import { expect, test } from 'vitest'
 import { usedOf, type Problem } from '../../main/connect'
-import { CHOICES, problemView, progressView, READ, readOn } from './words'
+import type { Connected } from '../../main/connect-bridge'
+import { CHOICES, listSays, otherReady, pickSays, problemView, progressView, READ, readOn, switchedSays } from './words'
 
 test('ChatGPT first, then Claude, each with what account it needs and the day that was read', () => {
   expect(CHOICES.map((c) => c.name)).toEqual(['ChatGPT', 'Claude'])
@@ -26,10 +27,33 @@ test('the download says what really came, and nothing before the first of it', (
   expect(progressView('codex', { kind: 'signing-in' })).toMatchObject({ step: 2, title: 'Sign in to ChatGPT', button: 'Open it again' })
 })
 
-test('the user’s pick is used, or the first that is ready without one', () => {
-  expect(usedOf(null, { claude: 'ready', codex: 'ready' })).toBe('codex')
+test('the user’s pick is used, or the only one that is ready; of two nobody picked from, none', () => {
+  expect(usedOf(null, { claude: 'ready', codex: 'ready' })).toBeNull()
   expect(usedOf(null, { claude: 'ready', codex: 'signed-out' })).toBe('claude')
   expect(usedOf('claude', { claude: 'ready', codex: 'ready' })).toBe('claude')
   expect(usedOf('claude', { claude: 'signed-out', codex: 'ready' })).toBeNull() // never another account than the one picked
   expect(usedOf(null, { claude: 'missing', codex: 'wrong-plan' })).toBeNull()
+})
+
+const now = (picked: Connected['picked'], claude: Connected['states']['claude'], codex: Connected['states']['codex']): Connected => ({ picked, states: { claude, codex }, used: usedOf(picked, { claude, codex }) })
+test('beside Start: which AI will work, or that one is still to be picked', () => {
+  expect(pickSays(null)).toEqual({ name: 'Your AI', act: 'Pick' })
+  expect(pickSays(now(null, 'ready', 'missing'))).toEqual({ name: 'Claude', act: 'Change' })
+  expect(pickSays(now(null, 'ready', 'ready'))).toEqual({ name: 'Not picked yet', act: 'Pick' })
+  expect(pickSays(now('codex', 'ready', 'signed-out'))).toEqual({ name: 'ChatGPT', not: 'not signed in', act: 'Change' })
+  expect(pickSays(now('claude', 'wrong-plan', 'missing'))).toEqual({ name: 'Claude', not: 'needs another plan', act: 'Change' })
+  expect(pickSays(now(null, 'missing', 'signed-out'))).toEqual({ name: 'None connected yet', act: 'Connect' })
+})
+test('the list: each with where it stands, the one in use marked', () => {
+  expect(listSays(now('claude', 'ready', 'signed-out'))).toEqual([{ agent: 'codex', name: 'ChatGPT', state: 'Connect', on: false }, { agent: 'claude', name: 'Claude', state: 'Signed in', on: true }])
+  expect(listSays(now(null, 'ready', 'ready')).map((r) => r.on)).toEqual([false, false])
+  expect(listSays(now('claude', 'signed-out', 'ready')).map((r) => [r.state, r.on])).toEqual([['Signed in', false], ['Connect', true]])
+  expect(listSays(null).map((r) => r.state)).toEqual(['Checking', 'Checking'])
+})
+test('the other one is offered only when it is signed in, and a pick while one works says from when it counts', () => {
+  expect(otherReady(now('claude', 'ready', 'ready'), 'claude')).toBe('codex')
+  expect(otherReady(now('claude', 'ready', 'signed-out'), 'claude')).toBeNull()
+  expect(otherReady(null, 'claude')).toBeNull()
+  expect(switchedSays('codex', 'claude')).toBe('ChatGPT works from the next thing you ask for.')
+  expect([switchedSays('claude', 'claude'), switchedSays('claude', null)]).toEqual(['', ''])
 })

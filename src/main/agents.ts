@@ -2,6 +2,7 @@ import type { SpawnOptions } from 'node:child_process'
 import { existsSync, readdirSync, realpathSync } from 'node:fs'
 import { dirname, join, posix, relative, sep, win32 } from 'node:path'
 import type { Os } from '../renderer/setup/setup'
+import { jsonStrings } from './json-strings'
 
 // The Agents KapeCut can start itself (ADR 0016): how each is started, and what its stream of JSON lines says as the few
 // events of our own. Nothing here runs anything; agent-run.ts does.
@@ -23,6 +24,11 @@ export type AgentEvent =
   | { kind: 'plan-used-up'; message: string; resets?: string }
   | { kind: 'done' }
   | { kind: 'failed'; reason: Failure; message: string; detail?: string }
+/**
+ * What is heard beside the events, for the page alone: it is in no log. types: more of the text of a Scene page while the Agent writes it, only Claude
+ * tells. over: on the first piece of an Edit, the words of the file it takes the place of. thinks: what it had in hand is done, and it thinks on.
+ */
+export type AgentAside = { kind: 'types'; file: string; text: string; over?: string } | { kind: 'thinks' }
 /** stopped: by the user, a closed Project or quitting. settings: the user's or their company's own hooks or settings. old:
  *  the program does not know what KapeCut asks of it. silent: nothing came for too long. wrong-plan: the account's plan does
  *  not have this program. */
@@ -91,8 +97,11 @@ const str = (v: unknown) => (typeof v === 'string' ? v : '')
 
 const TOOLS: Record<string, 'reads' | 'writes' | 'runs'> = { Read: 'reads', Glob: 'reads', Grep: 'reads', Write: 'writes', Edit: 'writes', NotebookEdit: 'writes', Bash: 'runs', PowerShell: 'runs' }
 
-/** Reads one run's lines, each already parsed. A line of an unknown shape says nothing. project: as the Agent knows it. */
-export function reader(agent: AgentName, project: string): (line: unknown) => Heard[] {
+const MOST_TYPED = 400_000 // characters of one page that are told while it is written; the saved file has the rest
+const isPage = (file: string) => /^[^.].*\.html?$/i.test(file) && !file.startsWith('style/')
+
+/** Reads one run's lines, each already parsed. A line of an unknown shape says nothing. project: as the Agent knows it. aside: hears what is no event. */
+export function reader(agent: AgentName, project: string, aside: (a: AgentAside) => void = () => {}): (line: unknown) => Heard[] {
   const path = /^[a-z]:\\/i.test(project) ? win32 : posix
   const inProject = (file: unknown) => {
     if (!str(file)) return null
@@ -102,19 +111,41 @@ export function reader(agent: AgentName, project: string): (line: unknown) => He
   const says = (text: unknown): Heard[] => (str(text).trim() ? [{ kind: 'says', text: scrub(str(text).trim()) }] : [])
 
   let resets: string | undefined
-  let writing: { index: unknown; json: string } | undefined // what a tool that writes was given so far, until its file is known
+  let writing: { index: unknown; feed: (json: string) => void } | undefined // what a tool that writes is given
+  let out: Heard[] = []
+  /** Takes in the input of one Write or Edit as it comes. The file is said once its name is whole, its text from then on. */
+  const input = () => {
+    let [path, over, kept, typed, told] = ['', '', '', 0, false]
+    let file: string | null | undefined // undefined: not known yet
+    const type = (more: string) => {
+      const text = more.slice(0, MOST_TYPED - typed)
+      typed += text.length
+      if (!text || !file || !isPage(file)) return
+      aside({ kind: 'types', file, text, ...(!told && over && { over }) })
+      told = true
+    }
+    return jsonStrings((name, piece, done) => {
+      if (name === 'file_path' || name === 'notebook_path') {
+        if (path.length < 4000) path += piece
+        if (!done || file !== undefined) return
+        file = inProject(path)
+        if (file) out.push({ kind: 'begins', what: 'writes', file })
+        type(kept)
+      } else if (name === 'old_string') over = (over + piece).slice(0, MOST_TYPED)
+      else if (name !== 'content' && name !== 'new_string') return
+      else if (file === undefined) kept = (kept + piece).slice(0, MOST_TYPED) // the text came before the name
+      else type(piece)
+    })
+  }
   const begins = (event: Any): Heard[] => {
+    if (event.type === 'message_start') aside({ kind: 'thinks' })
     if (event.type === 'content_block_start') {
       const { type, name } = obj(event.content_block)
-      writing = type === 'tool_use' && Object.hasOwn(TOOLS, str(name)) && TOOLS[name] === 'writes' ? { index: event.index, json: '' } : undefined
+      writing = type === 'tool_use' && Object.hasOwn(TOOLS, str(name)) && TOOLS[name] === 'writes' ? { index: event.index, feed: input() } : undefined
     }
-    if (!writing || event.type !== 'content_block_delta' || event.index !== writing.index) return []
-    writing.json += str(obj(event.delta).partial_json)
-    const path = /^\s*\{\s*"(?:file|notebook)_path"\s*:\s*("(?:[^"\\]|\\.)*")/.exec(writing.json)
-    if (!path && writing.json.length < 4000) return []
-    writing = undefined // one look at the start of it: the rest is the file itself
-    const file = path && inProject(JSON.parse(path[1]))
-    return file ? [{ kind: 'begins', what: 'writes', file }] : []
+    out = []
+    if (event.type === 'content_block_delta' && event.index === writing?.index) writing?.feed(str(obj(event.delta).partial_json))
+    return out
   }
   const claude = (line: Any): Heard[] => {
     if (line.type === 'system' && line.subtype === 'init') return [{ kind: 'started' }]
@@ -145,6 +176,7 @@ export function reader(agent: AgentName, project: string): (line: unknown) => He
     if (line.type === 'turn.failed') return [meaning('codex', str(obj(line.error).message))]
     const item = obj(line.item)
     if (line.type === 'item.started' && item.type === 'command_execution') return [{ kind: 'does', what: 'runs', file: null }]
+    if (line.type === 'item.completed' && (item.type === 'command_execution' || item.type === 'file_change')) aside({ kind: 'thinks' })
     if (line.type !== 'item.completed') return [] // an 'error' line too: Codex tries again by itself, and says turn.failed when it gives up
     if (item.type === 'agent_message') return says(item.text)
     if (item.type === 'file_change') return list(item.changes).map((c) => ({ kind: 'does', what: 'writes', file: inProject(obj(c).path) }))

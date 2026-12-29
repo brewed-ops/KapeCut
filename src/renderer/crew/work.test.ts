@@ -1,7 +1,7 @@
 import { expect, test } from 'vitest'
 import type { AgentNews } from '../../main/agent-bridge'
 import type { AgentEvent } from '../../main/agents'
-import { createLines, createShifts, createWander, heardWork, named, saysNow, type Work } from './work'
+import { atCheck, heardWork, named, saysNow, sceneOf, type Work } from './work'
 
 const SCENES = ['scenes/first-pour.html', 'scenes/basil.html']
 const hear = (...events: AgentEvent[]) => events.reduce<Work | null>((w, e, n) => heardWork(w, { run: 1, n, at: 1000 * n, agent: 'claude', ...e } as AgentNews, SCENES), null)
@@ -16,6 +16,7 @@ test('it says what the AI really did', () => {
   const says = (e: AgentEvent) => hear({ kind: 'started' }, e)?.says
   expect(says(does('reads', '.kapecut/brief.json'))).toBe('reading your notes')
   expect(says(does('reads', 'footage/pour.mp4'))).toBe('looking at your clips')
+  expect(says(does('reads', '.kapecut/small/logo.png.jpg'))).toBe('looking at your files')
   expect(says(does('writes', 'scenes/first-pour.html'))).toBe('drawing “first pour”')
   expect(says(does('writes', 'project.json'))).toBe('changing the film')
   expect(says(does('runs', null))).toBe('running a command')
@@ -62,42 +63,34 @@ test('while a page is being written that is said until it is there, however long
   expect(hear({ kind: 'started' }, { kind: 'begins', what: 'writes', file: '.kapecut/film/hand.json' })?.says).toBe('getting to work')
 })
 
-test('the waiting is shared: code is at the page in hand, else one of the two at a time, never for long', () => {
-  const shown = (file?: string) => file === undefined || file === 'scenes/basil.html'
-  const shifts = createShifts(1)
-  const writes = (file: string) => hear({ kind: 'started' }, { kind: 'begins', what: 'writes', file })!
-  expect(shifts(writes('scenes/basil.html'), 0, shown)).toEqual(['timeline-scenes', 'code'])
-  expect(shifts(writes('scenes/new.html'), 0, shown)).toEqual(['timeline-scenes']) // its page is not on screen
-  expect(shifts(hear({ kind: 'started' }, does('reads', 'scenes/basil.html'))!, 0, shown)).toEqual(['code'])
-  const asked = hear({ kind: 'started' }, { kind: 'step', doing: 'ask', ask: 1, scene: 'scenes/basil.html' } as never)!
-  expect(shifts(asked, 0, shown)).toEqual(['timeline-scenes']) // first to the Scene that was asked about
-  const runs: number[] = []
-  let was = ''
-  for (let t = 0; t < 90_000; t += 100) {
-    const [id, ...more] = shifts(asked, t, shown)
-    expect(more).toEqual([])
-    if (id !== was) runs.push(t)
-    was = id
-  }
-  const lasted = runs.slice(1).map((t, i) => t - runs[i])
-  expect(lasted.length).toBeGreaterThan(6)
-  expect(Math.max(...lasted)).toBeLessThan(13_000)
-  expect(new Set(lasted).size).toBeGreaterThan(3)
-  expect(shifts(asked, 90_000, () => false)).toEqual(['timeline-scenes'])
+test('a command goes on until something else is heard, then it thinks, and rests at the last real work', () => {
+  const events = [{ kind: 'started' }, does('writes', 'scenes/basil.html'), does('runs', null)] as AgentEvent[]
+  const runs = hear(...events)!
+  expect(saysNow(runs, runs.at + 60_000)).toBe('running a command')
+  const thinks = hear(...events, { kind: 'thinks' } as never)!
+  expect(saysNow(thinks, thinks.at)).toBe('thinking')
+  expect(saysNow(thinks, thinks.at + 60_000)).toBe('thinking')
+  expect(sceneOf(thinks, SCENES)).toBe('scenes/basil.html')
+  const plans = hear(...events, does('writes', 'project.json'))!
+  expect(plans.bench).toEqual({ on: 'film' })
+  expect(sceneOf(plans, SCENES)).toBe('scenes/basil.html')
+  expect(sceneOf(hear({ kind: 'started' })!, SCENES)).toBeUndefined()
+  const makes = hear(...events, does('writes', 'scenes/new.html'))!
+  expect(sceneOf(makes, SCENES)).toBeUndefined() // it is at the free end
+  expect(sceneOf(makes, [...SCENES, 'scenes/new.html'])).toBe('scenes/new.html') // until the film has it
 })
 
-test('a hand in the code goes along its lines, stays in it and never rests for long', () => {
-  const at = createLines(3)
-  const rect = { left: 50, right: 300, top: 100, bottom: 400 }
-  let [last, since, longest] = ['', 0, 0]
-  for (let t = 0; t < 60_000; t += 16) {
-    const p = at(t, rect, false)
-    expect(p.x >= 50 && p.x <= 300 && p.y >= 100 && p.y <= 400).toBe(true)
-    const spot = `${p.x} ${p.y}`
-    if (spot !== last) [last, since] = [spot, t]
-    longest = Math.max(longest, t - since)
-  }
-  expect(longest).toBeLessThan(1700)
+test('while the text of a page comes in, it stays the page that is written', () => {
+  const work = hear({ kind: 'started' }, { kind: 'begins', what: 'writes', file: 'scenes/basil.html' }, { kind: 'types', file: 'scenes/basil.html', text: '<p>' } as never)!
+  expect(work).toMatchObject({ says: 'drawing “basil”', page: { file: 'scenes/basil.html', how: 'writes' } })
+})
+
+test('the check of the film says which Scene it is at, for as long as it takes, and is over with the next thing heard', () => {
+  const checks = atCheck(hear({ kind: 'started' }, { kind: 'step', doing: 'looks' } as never)!, { file: 'scenes/basil.html', n: 2, of: 6 }, 5000)
+  expect(checks).toMatchObject({ id: 'review', bench: { on: 'scene', file: 'scenes/basil.html' } })
+  expect(saysNow(checks, 90_000)).toBe('checking Scene 2 of 6')
+  const after = heardWork(checks, { run: 1, n: 9, at: 9000, agent: 'claude', kind: 'step', doing: 'fixes' } as AgentNews, SCENES)!
+  expect(after).toMatchObject({ id: 'timeline-scenes', bench: { on: 'film' }, says: 'looking the film over' })
 })
 
 test('a line that names two Scenes, or none, names no place', () => {
@@ -110,20 +103,7 @@ test('a line that names two Scenes, or none, names no place', () => {
 
 test('words of a while ago are not said as if they were now', () => {
   const work = hear({ kind: 'started' }, does('writes', 'scenes/basil.html'))!
+  expect(saysNow(hear({ kind: 'started' })!, 60_000)).toBe('thinking')
   expect(saysNow(work, 2000)).toBe('drawing “basil”')
   expect(saysNow(work, 60_000)).toBe('working on “basil”')
-})
-
-test('a hand at work stays in its place and never goes the same round twice', () => {
-  const wander = createWander(1, () => {})
-  const rect = { left: 100, right: 400, top: 10, bottom: 40 }
-  const spots: string[] = []
-  for (let t = 0; t < 120_000; t += 50) {
-    const p = wander(t, rect, false)
-    expect(p.x >= 100 && p.x <= 400 && p.y >= 10 && p.y <= 40).toBe(true)
-    const spot = `${p.x.toFixed(1)} ${p.y.toFixed(1)}`
-    if (spots.at(-1) !== spot) spots.push(spot)
-  }
-  expect(spots.length).toBeGreaterThan(30)
-  expect(new Set(spots).size).toBe(spots.length)
 })

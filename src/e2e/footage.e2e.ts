@@ -127,7 +127,7 @@ test('Stop ends the copying at once and leaves nothing half', async () => {
       new MutationObserver(() => box.hidden || stop.click()).observe(box, { attributes: true })
     })
     await dropFiles(page, [at('big.mp4')])
-    await expect(status(page)).toHaveText('Stopped. No clip was added', { timeout: 30_000 })
+    await expect(status(page)).toHaveText('Stopped. Nothing was added', { timeout: 30_000 })
     await expect(page.locator('#footage-copy')).toBeHidden()
     expect(readdirSync(dir).sort()).toEqual(['plain.html', 'project.json'])
   } finally {

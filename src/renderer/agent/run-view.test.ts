@@ -11,7 +11,9 @@ it('says in plain words the last thing the AI really did', () => {
   expect(did()).toBe('')
   expect(did({ kind: 'does', what: 'reads', file: '.kapecut/brief.json' })).toBe('Read what you wrote')
   expect(did({ kind: 'does', what: 'reads', file: 'style/style.md' })).toBe('Learned the look you picked')
-  expect(did({ kind: 'does', what: 'reads', file: '.kapecut/footage.json' })).toBe('Looked at your clips')
+  expect(did({ kind: 'does', what: 'reads', file: '.kapecut/footage.json' })).toBe('Looked at your files')
+  expect(did({ kind: 'does', what: 'reads', file: '.kapecut/small/logo.png.jpg' })).toBe('Looked at your files')
+  expect(did({ kind: 'does', what: 'reads', file: '.kapecut/film/clip-1.jpg' })).toBe('Looked at your clips')
   expect(did(writes('the-first-cup.html'))).toBe('Drew “the first cup”')
 })
 
@@ -38,6 +40,19 @@ it('ends in one plain sentence and what to do next', () => {
   expect(end({ kind: 'failed', reason: 'old', message: 'x' }).next).toEqual(['update', 'another'])
   expect(end({ kind: 'failed', reason: 'settings', message: 'x' }).next).toEqual(['another', 'go-on'])
   expect(end({ kind: 'plan-used-up', message: 'x' }).next).toEqual(['go-on', 'another'])
+})
+
+it('the other AI comes first when it is signed in and the one that worked cannot go on', () => {
+  const next = (e: AgentEvent) => runSays(news({ kind: 'started' }, e), true, '', true).next
+  expect(next({ kind: 'plan-used-up', message: 'x' })).toEqual(['another', 'go-on'])
+  expect(next({ kind: 'needs-sign-in', message: 'x' })).toEqual(['another', 'sign-in'])
+  expect(next({ kind: 'failed', reason: 'wrong-plan', message: 'x' })).toEqual(['another'])
+  expect(next({ kind: 'failed', reason: 'stopped', message: 'x' })).toEqual(['go-on'])
+})
+
+it('names the AI that is at work now, also when another one took over within the run', () => {
+  const view = heard(news({ kind: 'started' }), { run: 1, n: 1, at: 5, agent: 'codex', kind: 'step', doing: 'ask' })
+  expect(runSays(view, true).text).toBe('ChatGPT is changing your film.')
 })
 
 it('a film nobody could check is not called ready', () => {

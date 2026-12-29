@@ -67,6 +67,11 @@ export function createTransport({ fps, total, start: time = 0, draw, loop = () =
       time = Math.min(Math.max(t, 0), end())
       draw(time)
     },
+    /** As seek; while Scenes load it is where the film stands once they are there. */
+    goTo(t: number) {
+      if (reloading) time = Math.max(0, t)
+      else tr.seek(t)
+    },
     step(dir: 1 | -1) {
       tr.pause()
       tr.seek(Math.min(Math.max(tr.frame + dir, 0), lastFrame()) / fps)

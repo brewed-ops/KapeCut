@@ -1,11 +1,12 @@
 // Screenshots of From scratch (#119). Usage: npm run build && node scripts/shot-scratch.mjs [outDir]   (default: test-results/scratch)
-// Writes, each in dark and light, at 1280 x 900 and at 1000 x 600 (-min): empty, tap (by keyboard), filled, look (a Template picked), clips (footage and one on its way in);
+// Writes, each in dark and light, at 1280 x 900 and at 1000 x 600 (-min): empty, tap (by keyboard), filled, look (a Template picked), clips (one of each kind of file, and one on its way in), refused (a file it cannot take);
 // then making and film (after Start: before the first Scene and with it), stopped, and ready. The Agent is the stand-in; no account is used.
 import { _electron as electron } from '@playwright/test'
 import { execFileSync } from 'node:child_process'
 import { chmodSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { delimiter, join, resolve } from 'node:path'
+import { ownFiles } from './own-files.mjs'
 import readyEnv from './ready-env.mjs'
 
 delete process.env.ELECTRON_RUN_AS_NODE // VS Code's terminal sets it to 1, and Electron then starts as plain Node
@@ -47,12 +48,17 @@ try {
   await page.locator('#pick-use:enabled').click()
   await page.locator('.look img').waitFor()
   await all('look')
-  await app.evaluate(({ dialog }, clip) => void (dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [clip] })), clip)
+  await app.evaluate(({ dialog }, files) => void (dialog.showOpenDialog = async () => ({ canceled: false, filePaths: files })), [clip, ...ownFiles(src)])
   await page.locator('[data-box="footage"] .drop').click()
   await page.locator('[data-box="footage"].has:not(.busy)').waitFor({ timeout: 60_000 })
   await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].webContents.send('footage:progress', { name: 'opening-day.mov', at: 1, of: 2, done: 0.4 }))
   await all('clips')
   await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].webContents.send('footage:progress', null))
+  writeFileSync(join(src, 'price-list.pdf'), 'not a picture')
+  await app.evaluate(({ dialog }, files) => void (dialog.showOpenDialog = async () => ({ canceled: false, filePaths: files })), [join(src, 'price-list.pdf')])
+  await page.locator('[data-box="footage"] .act').click()
+  await page.locator('[data-box="footage"] .says:not(:empty)').waitFor()
+  await all('refused')
   await page.locator('#scratch-start').click()
   await page.locator('#run-stop').waitFor({ timeout: 30_000 })
   await page.locator('#run-did:not(:empty)').waitFor()

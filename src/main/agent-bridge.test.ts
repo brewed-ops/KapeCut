@@ -110,6 +110,21 @@ test('nothing KapeCut leaves on the disk has the user’s words, the Agent’s o
   expect(all).toContain('"reason":"settings"')
   expect(all).not.toMatch(/hunter2|sk-(ant|secret)|SECRET|film/)
 })
+test('the text of a page goes to the window in batches while it is written, a page loaded meanwhile gets it whole, and nothing keeps it', async () => {
+  play('types')
+  await call('agent:start', 'claude', 'x')
+  const typed = () => news.flatMap((n) => (n.kind === 'types' ? [n.text] : []))
+  await vi.waitFor(() => expect(typed().join('')).toBe('<p>one</p>\n<p>two</p>'), 10_000)
+  const kept = (await call('agent:news')) as AgentNews[]
+  expect(kept.map((n) => n.kind)).toEqual(['started', 'begins', 'types'])
+  expect(kept.at(-1)).toMatchObject({ file: 'pour.html', text: '<p>one</p>\n<p>two</p>', n: news.at(-1)!.n })
+  writeFileSync(join(project!, 'go-on.txt'), '')
+  await heard('done')
+  expect(((await call('agent:news')) as AgentNews[]).map((n) => n.kind)).toEqual(['started', 'begins', 'does', 'done'])
+  expect(news.map((n) => n.n)).toEqual(news.map((_, i) => i))
+  await agent.stop()
+  expect(readFileSync(join(root, 'data', 'agent-log.jsonl'), 'utf8')).not.toMatch(/types|two|pour/)
+})
 test('its temp folder goes with the run', async () => {
   vi.stubEnv('TMPDIR', join(root, 'data'))
   vi.stubEnv('TEMP', join(root, 'data'))

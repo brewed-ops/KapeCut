@@ -8,7 +8,7 @@ started by hand. There is still no server and no account of ours.
 **What it does.** One **Run** at a time, only after the user pressed a button. `agents.ts` knows each program's flags and reads its
 lines, `agent-run.ts` starts and ends it, `agent-bridge.ts` is the page's side. The unmodified program is found on PATH and started
 without a window. Its JSON lines become seven events of ours: started, says, does, needs sign-in, plan used up, done, failed. The
-last four end a Run, and exactly one of them does. The page gives an Agent's name and a text; never a path, a flag or a program.
+last four end a Run, and exactly one of them does. Beside them goes what a page being written says so far, which is no event (ADR 0022). The page gives an Agent's name and a text; never a path, a flag or a program.
 
 **The text is data.** It goes in on standard input, so no command line has it, and slash commands are off in Claude. An npm install on
 Windows is a `.cmd`, which only `cmd.exe` runs: that line holds fixed flags and one path of ours, each quoted and escaped.
@@ -36,8 +36,14 @@ What the Agents keep about their own sessions is theirs, as when started by hand
 folders, no administrator), then the program's own sign-in command, which opens the maker's page and hears from that page itself.
 KapeCut has no sign-in page, passes on no code and shows no link: what the programs print is only looked through for why they failed,
 and is not kept. Whether one is signed in is asked of its status command. Claude's answer also says the plan; Codex's does not,
-so there a plan that does not work shows only when a Run ends (`wrong-plan`). Without the user's pick the first that is ready is
-used; a pick that is signed out is never swapped for another account. The makers' rules and prices change: what the dialog says of
+so there a plan that does not work shows only when a Run ends (`wrong-plan`). Without the user's pick the only one that is ready is
+used, and named; a pick that is signed out is never swapped for another account.
+**Never chosen in silence.** With both signed in and none picked, KapeCut asks at the first Start, study or Ask. It used to take ChatGPT, the first in its
+list, without a word: the owner, with both signed in, could not tell where to choose. So the AI that will work is named beside Start, Study and Ask, with a
+list to change it (`connect/pick-ui.ts`), the same setting and list as in Settings. It shows what was known last and is put right once the programs have answered
+(`connect/ais.ts`); main asks them again before anything starts. A pick while one works counts from the next thing asked: each request in a Run is done by the AI
+that was picked when it was asked, and Start or Go on gives all that waits to the one in use. When a plan is used up or a sign-in ended, the other one is offered by
+name when it is signed in, and goes on from the same files. The makers' rules and prices change: what the dialog says of
 accounts is in `src/renderer/connect/words.ts` with the day it was read. Look again before each release.
 Ending a sign-in ends that program alone, as the browser may be its child. After an npm install on Windows that program is three (cmd,
 node and the Agent), found by parent and by name: ended is what has one of those names, and never the browser.

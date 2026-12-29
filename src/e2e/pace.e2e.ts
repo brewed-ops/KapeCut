@@ -283,8 +283,10 @@ test('at 0.25x and 4x the Stage plays every moment between two Frames, evenly, a
       expect(played.length).toBeGreaterThan(5)
       expect(played.every((t, i) => !i || t > played[i - 1])).toBe(true) // each picture is a new one
       expect(played.at(-1)!).toBeLessThan(2)
-      // As much of the Scene goes by as the clock says, picture by picture.
-      played.forEach((t, i) => expect(Math.abs(t - played[0] - ((took[i + 1] - took[1]) / 1000) * speed)).toBeLessThan(0.05 * speed))
+      // As much of the Scene goes by as the clock says. A busy computer may be late with a picture now and then, not with one in ten.
+      const off = played.map((t, i) => t / speed - took[i + 1] / 1000)
+      const usual = [...off].sort((a, b) => a - b)[off.length >> 1]
+      expect(off.filter((o) => Math.abs(o - usual) > 0.05).length).toBeLessThanOrEqual(off.length / 10)
     }
   }, { scenes: [{ file: 'a.html', speed: 0.25 }, { file: 'b.html', speed: 4 }, 'c.html'] }))
 

@@ -66,7 +66,7 @@ test('rows come as they are found, both views say the same, and Start comes last
     await expect(page.getByRole('heading', { name: 'Ready to make yours.' })).toBeVisible({ timeout: 15_000 })
     await expect(says(page)).toHaveText(/^3 shots.* found$/)
     await expect(rows(page)).toHaveCount(3)
-    await expect(page.getByText('Your videos stay on this computer. Claude gets what you write, still pictures from your videos and, for captions, the words you say in them.')).toBeVisible()
+    await expect(page.getByText('Your videos stay on this computer. Claude gets what you write, your photos and logo, still pictures from your videos and, for captions, the words you say in them.')).toBeVisible()
 
     await button(page, 'JSON').click()
     await expect(rows(page).first()).toBeHidden()
@@ -159,7 +159,7 @@ test('by keyboard, and it fits every window the app allows', async () => {
     await study(page).click()
     await expect(button(page, 'Start')).toBeVisible({ timeout: 40_000 })
     await page.locator('#study-title').focus()
-    for (const name of ['Start', 'What happens', 'JSON', 'Copy JSON']) {
+    for (const name of ['Your AI: Claude. Change', 'Start', 'What happens', 'JSON', 'Copy JSON']) {
       await page.keyboard.press('Tab')
       await expect(button(page, name)).toBeFocused()
     }
@@ -167,7 +167,7 @@ test('by keyboard, and it fits every window the app allows', async () => {
     await expect(page.getByRole('group', { name: 'What was found' })).toBeFocused()
     await page.keyboard.press('Tab')
     await expect(button(page, 'Back')).toBeFocused()
-    for (const [width, height] of [[1000, 600], [1199, 700], [1280, 900], [1920, 1080]]) {
+    for (const [width, height] of [[800, 600], [1000, 600], [1199, 700], [1280, 900], [1920, 1080]]) {
       await page.setViewportSize({ width, height })
       expect(await page.locator('#study').evaluate((el) => [el.scrollHeight <= el.clientHeight, el.scrollWidth <= el.clientWidth]), `${width}x${height}`).toEqual([true, true])
       expect(await page.locator('#study .study-found').evaluate((el) => el.clientHeight), `${width}x${height}`).toBeGreaterThan(100)

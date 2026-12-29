@@ -43,6 +43,25 @@ stop, a full disk or a clip that cannot be used leaves nothing. The user's own f
 `.kapecut/footage.json`, which the app writes and an Agent reads.
 The page reads a Video file piece by piece, so a clip of gigabytes is not held in memory.
 
+**Every kind of file the user gives.** Pictures, a logo, sounds and fonts come in the same way, into the same folder and list: `clips` stays as it
+was, and `files` stands beside it. A Project from before has no `files`, and an older KapeCut passes over them.
+
+```json
+{ "file": "footage/logo.png", "kind": "image", "name": "logo.svg", "width": 3000, "height": 1500, "clear": true, "logo": true, "small": ".kapecut/small/logo.png.jpg" }
+```
+
+- **What it is comes from its bytes**, not its name, and each is opened as a Scene will open it before it is taken: a picture decoded, a font loaded, a
+  sound decoded to its end. Limits: 100 MB a picture, 30 MB a font, 1 GB and an hour a sound, 500 files.
+- **`small` is for the Agent and the box**: about 512 px, made by the page, which reads every kind and turns a phone's photo upright. What can be
+  seen through stands on grey squares there, so a white logo is not white on white. The Agent opens that and not a photo of 40 megapixels.
+- **An SVG never enters a Project.** It can hold scripts and links. The page draws it as an image, where neither runs, and that PNG goes in. One
+  that needs another file is refused, as it would come in with a hole.
+- **Made ready where a film needs it.** A picture over 4096 px is made that size, as each one a Scene draws is in memory whole. HEIC becomes a JPG with the
+  Mac's own `sips`; elsewhere it is refused with what to do. A sound the app does not play becomes a FLAC. A GIF gives its first picture.
+- **A logo** is a picture whose name says so. The Agent may see that another one is.
+
+Considered: a second folder and list for them (two of everything that can go wrong in the middle of a copy, and the Agent would have to look in two places).
+
 **Only what is heard is decoded.** Decoded, a voice takes up to 23 MB a minute, and a film may use 3 seconds of a clip of 20 minutes. So when a clip comes in
 KapeCut works out how long its voice is and how its wave looks, and keeps that in `.kapecut/waves/`; for a clip an older KapeCut took in it does so the first
 time the film opens. The page decodes the seconds the Strips show with 5 more on both sides, so most trims are heard at once; past that it decodes
@@ -60,6 +79,11 @@ a key picture each 30 so scrubbing stays quick. Only what ffmpeg cannot read is 
   and source, and runs as a program of its own. An LGPL one would have libopenh264 (BSD) or the system's encoders instead.
 - **A Project on another computer.** A clip the Mac plays stays as it is, so on a Windows computer without HEVC its Scene says that it
   cannot be played there. Added again on that computer it is made ready, as a new file for the Scene to name.
+
+**Where a clip shows a whole picture.** The Agent gets some Frames of a clip, not all, so a film ended on a clip that shrinks into a black frame in its last
+second. Before the Agent starts, `src/main/film/whole.ts` looks at each clip ten times a second, small: a side with one flat colour whose inner edge
+is straight and stands out nearly from end to end is a border. A dark room, a night sky or a plain wall ends raggedly and is not one. `clips.json` then has `whole`,
+the seconds to use, and `crop` when the borders never move. A long clip is looked at for its first and last minute, and all of them together get 30 s.
 
 Considered: every clip made anew, so a Project plays anywhere. Minutes of waiting for each phone clip and a second loss of quality, for the few
 Projects that move.
