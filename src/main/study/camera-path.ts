@@ -142,7 +142,7 @@ export function cameraOf(seen: Seen[], from: number, to: number, { w, h, fps }: 
   }
   // What a large move leaves beside its curve is not a move of its own.
   const large = (m: CameraMove) => (m.kind === 'zoom' ? Math.abs(Math.log2(m.size)) : m.size)
-  out.moves = out.moves.filter((m) => !out.moves.some((o) => o.kind === m.kind && large(m) < 0.15 * large(o) && m.start < o.start + o.long + 1 && o.start < m.start + m.long + 1))
+  out.moves = out.moves.filter((m) => !out.moves.some((o) => (o.kind === m.kind ? large(m) < 0.15 * large(o) : o.whip && m.kind === 'turn' && m.size < 1.5) && m.start < o.start + o.long + 1 && o.start < m.start + m.long + 1)) // nor is a small turn seen in a smear
   out.moves.sort((a, b) => a.start - b.start)
   const frames = shakes.reduce((s, v) => s + v.frames, 0)
   if (frames > 0.4 * (to - from)) out.shake = { size: round(shakes.reduce((s, v) => s + v.size * v.frames, 0) / frames, 10_000), perSecond: round((shakes.reduce((s, v) => s + v.swings, 0) * fps) / frames, 10) }

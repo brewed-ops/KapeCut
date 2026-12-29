@@ -1,7 +1,7 @@
 import { expect, test, type ElectronApplication, type Page } from '@playwright/test'
 import { execFileSync, spawnSync } from 'node:child_process'
 import { chmodSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
-import { homedir, tmpdir } from 'node:os'
+import { homedir, tmpdir, userInfo } from 'node:os'
 import { delimiter, join, resolve } from 'node:path'
 import { findOnPath, withInstallDirs } from '../main/setup-checks'
 import { standInTools } from '../main/stand-in-tools'
@@ -156,8 +156,8 @@ test("the skill's checker measures a sound with KapeCut's own ffprobe when an Ag
     scene(dir)
     execFileSync(real('ffmpeg'), ['-v', 'error', '-f', 'lavfi', '-i', 'sine=d=1', join(dir, 'tone.wav')], { timeout: 60_000 })
     writeFileSync(join(dir, 'project.json'), JSON.stringify({ size: { w: 200, h: 200 }, fps: 30, scenes: ['a.html'], audio: [{ file: 'tone.wav', start: 0, from: 5 }] }))
-    // Edge needs the real home on Windows, where KapeCut's folder is not under it.
-    const env = { ...process.env, ...(process.platform === 'darwin' ? { HOME: home } : { USERPROFILE: homedir() }), APPDATA: home, XDG_CONFIG_HOME: home, Path: undefined, PATH: process.platform === 'win32' ? 'C:\\Windows\\System32' : '/usr/bin:/bin' }
+    // Chrome and Edge need the real home on Windows (homedir() is ready-env's), where KapeCut's folder is not under it.
+    const env = { ...process.env, ...(process.platform === 'darwin' ? { HOME: home } : { USERPROFILE: userInfo().homedir }), APPDATA: home, XDG_CONFIG_HOME: home, Path: undefined, PATH: process.platform === 'win32' ? 'C:\\Windows\\System32' : '/usr/bin:/bin' }
     const check = () => spawnSync(process.execPath, [resolve('skills/kapecut/check-scenes.mjs'), dir, join(root, 'stills')], { encoding: 'utf8', timeout: 60_000, env })
     const without = check()
     expect(without.stdout + without.stderr).toContain('PASS a.html')
