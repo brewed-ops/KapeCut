@@ -29,3 +29,13 @@ test('every shipped Template has the kc-parts.js of the instructions', () => {
   expect(copies.length).toBeGreaterThan(0)
   for (const copy of copies) expect(copy).toBe(ours)
 })
+
+// The fonts are in the app, and their licence has to go wherever they go.
+test('KapeCut’s own licence and that of each font are in the package', () => {
+  const at = 'src/renderer/styles/fonts'
+  const licences = readdirSync(at).filter((f) => f.startsWith('OFL-'))
+  expect(licences.length).toBeGreaterThan(0)
+  for (const font of readdirSync(at).filter((f) => f.endsWith('.woff2'))) expect(licences.some((l) => font.toLowerCase().startsWith(l.slice(4, -4))), font).toBe(true)
+  for (const f of licences) expect(readFileSync(`resources/licences/fonts/${f}`, 'utf8')).toBe(readFileSync(`${at}/${f}`, 'utf8'))
+  expect(pkg.build.files).toContain('LICENSE')
+})

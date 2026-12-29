@@ -105,7 +105,7 @@ test('nothing KapeCut leaves on the disk has the user’s words, the Agent’s o
   await heard('failed')
   await agent.stop()
   const files = readdirSync(join(root, 'data'))
-  expect(files.sort()).toEqual(['agent-log.jsonl', 'claude-settings.json'])
+  expect(files).toEqual(['agent-log.jsonl'])
   const all = files.map((f) => readFileSync(join(root, 'data', f), 'utf8')).join('')
   expect(all).toContain('"reason":"settings"')
   expect(all).not.toMatch(/hunter2|sk-(ant|secret)|SECRET|film/)

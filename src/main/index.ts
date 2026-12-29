@@ -4,11 +4,13 @@ import { homedir } from 'node:os'
 import { join, resolve, sep } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { handleAgent } from './agent-bridge'
-import { FILM } from './film/files'
+import { FILM, waitingAsk } from './film/files'
 import { askPage } from './film/page'
 import { handleConnect } from './connect-bridge'
 import { APP_URL, handle, isAppPage, on } from './app-sender'
 import { fileUnder } from './file-under'
+import { holdsFilm, knownProjects, trustQuestion } from './trust'
+import { ownSession, refusePermissions, shutIn, withPolicy } from './outside'
 import { watchProject } from './watch-project'
 import { askClose, closeQuestion } from './ask-close'
 import { endExport, exporting, handleExport } from './export'
@@ -41,6 +43,8 @@ import { ABOUT, sourceFor, videoTools, type Source } from './video-tools'
 import { allPass, installSkill, makersFirst, mediaChecks, refreshPath, runChecks, skillState, withInstallDirs, withWindowsInstallDirs, type Checks } from './setup-checks'
 
 process.env.PATH = process.platform === 'win32' ? withWindowsInstallDirs(process.env.PATH ?? '', process.env) : withInstallDirs(process.env.PATH ?? '', homedir())
+// Windows: ffmpeg and the rest are looked for on PATH only, never first in the folder they are to work in.
+process.env.NoDefaultCurrentDirectoryInExePath = '1'
 
 // One KapeCut for each user data folder: two on one Project would start two AIs in it. A second start brings the first window forward. A dev build shares
 // that folder with an installed KapeCut and is there to run beside it, so it takes no part, unless it was given a folder of its own (the tests, the shots).
@@ -123,10 +127,22 @@ let studying: ReturnType<typeof handleStudy> | undefined
 // Connect your AI (#112), while it installs or signs in.
 let connecting: ReturnType<typeof handleConnect> | undefined
 
+// KAPECUT_TRUST=1 (the e2e tests and shots, never the installed app): no folder is asked about.
+const known = knownProjects(join(app.getPath('userData'), 'known-projects.json'), savedRecent)
+const asksNobody = !app.isPackaged && process.env.KAPECUT_TRUST === '1'
+/** Whether this folder may be opened (ADR 0024). A film KapeCut does not know is asked about first, once: until then nothing of it is read by the page or the AI. */
+async function mayOpen(win: BrowserWindow, dir: string) {
+  if (known.has(dir)) return true
+  if (holdsFilm(dir) && !asksNobody && (await dialog.showMessageBox(win, trustQuestion(dir, await waitingAsk(dir)))).response !== 1) return false
+  known.add(dir)
+  return true
+}
+
 // A fresh page per Project, so nothing of the old one (Scene frame, transport, listeners) survives.
 async function openProject(win: BrowserWindow, dir: string) {
   if (!passed) return 'Install what the Setup window lists first'
   if (!isFolder(dir)) return `${dir} is not a folder KapeCut can open`
+  if (!(await mayOpen(win, dir))) return
   if (agent && !(await agent.leave())) return 'Your AI is still working on this film'
   await studying?.stop()
   useProject(win, dir)
@@ -154,7 +170,7 @@ const tools = videoTools({
   dir: join(app.getPath('userData'), 'video-tools'),
   source: toolsSource,
   licences: join(__dirname, '../../resources/licences'),
-  fetch: (url, init) => net.fetch(String(url), init), // Chromium's: it knows the computer's proxy
+  fetch: (url, init) => ownSession().fetch(String(url), init),
   online: () => net.isOnline(),
   tell: (state) => BrowserWindow.getAllWindows().forEach((w) => w.isDestroyed() || w.webContents.send('video-tools:news', state)),
   ignoreOwn: test?.ignoreOwn,
@@ -167,7 +183,7 @@ const speech = speechTools({
   dir: speechDir,
   files: speechFiles,
   licences: join(__dirname, '../../resources/licences/speech'),
-  fetch: (url, init) => net.fetch(String(url), init),
+  fetch: (url, init) => ownSession().fetch(String(url), init),
   online: () => net.isOnline(),
   tell: () => words.tell(),
 })
@@ -327,8 +343,9 @@ async function copyAll(all: string[], page: WebContents) {
   ].join('. ')
 }
 
-app.whenReady().then(() => {
-  protocol.handle('kapecut', serve)
+refusePermissions()
+app.whenReady().then(async () => {
+  protocol.handle('kapecut', async (req) => withPolicy(await serve(req), process.env.ELECTRON_RENDERER_URL))
   handleProjectFiles()
   handleVideoTools()
   void speech.look().then(words.look)
@@ -489,7 +506,7 @@ app.whenReady().then(() => {
   agent = handleAgent({
     project: () => projectDir,
     data: app.getPath('userData'),
-    reads: [SKILL_FROM, sessionFile()],
+    reads: [SKILL_FROM],
     tell: (news) => win.isDestroyed() || win.webContents.send('agent:news', news),
     ask: async (name) => {
       const ask: Electron.MessageBoxOptions = { type: 'question', buttons: ['Stop and close', 'Keep working'], defaultId: 1, cancelId: 1, message: `${name} is still working on this film. Stop it and close the film?`, detail: 'What it finished is kept.' }
@@ -515,7 +532,9 @@ app.whenReady().then(() => {
   win.webContents.on('did-navigate', () => void connecting?.stop()) // its dialog went with the page
   // KAPECUT_PROJECT (set by the e2e tests) wins over the last opened Project.
   const start = [process.env.KAPECUT_PROJECT, readRecent()[0]].find(isFolder)
-  if (start) onPass = () => useProject(win, start)
+  if (start && start === process.env.KAPECUT_PROJECT) known.add(start) // whoever starts KapeCut with it said so
+  // One that is not known any more (another folder has its name now) waits for the answer, with no Project open.
+  if (start) onPass = () => (known.has(start) ? useProject(win, start) : void openProject(win, start))
   // Update replaces the folder whole and the user may have edited their copy, so main asks, whatever the page did.
   handle('tools:install-skill', async () => {
     const ask: Electron.MessageBoxOptions = { type: 'question', buttons: ['Update', 'Cancel'], defaultId: 1, cancelId: 1, message: "Replace your ~/.claude/skills/kapecut with this KapeCut's copy?", detail: 'Your changes to it are lost.' }
@@ -557,6 +576,7 @@ app.whenReady().then(() => {
     const pick = await dialog.showOpenDialog(win, { title: 'Add files to the Project', properties: ['openFile', 'multiSelections', ...(process.platform === 'darwin' ? (['openDirectory'] as const) : [])] })
     return pick.canceled || !pick.filePaths.length ? '' : copyAll(pick.filePaths, win.webContents)
   })
+  await shutIn(win.webContents)
   win.loadURL(APP_URL)
 })
 

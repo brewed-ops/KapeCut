@@ -2,7 +2,7 @@ import { NO_SCENES, parseProject, parseStart, projectUrl, type Audio, type Proje
 import { filmBeats, type Beat } from './viewer/events'
 import { filmParts, fullColour, partsOn, type FilmPart, type Part } from './viewer/parts'
 import { createEdits, editKey, merge, valuesAt, type EditChanges, type Edits, type SceneEdits } from './viewer/edits'
-import { openScene, ownValues, partTimes, sceneBeats, sceneParts, setEdits, type SceneWindow } from './viewer/scene'
+import { askedOutside, openScene, ownValues, partTimes, sceneBeats, sceneParts, setEdits, type SceneWindow } from './viewer/scene'
 import { createTransport, MAX_SPEED } from './viewer/transport'
 import { frameAt } from './viewer/project-time'
 import { createSmooth } from './viewer/smooth'
@@ -474,7 +474,7 @@ async function openProject(dir: string, opened: Project & { name: string }, path
       if (mixing !== mine) return
       mixing = undefined
       if (me === draws && next === undefined && on.frame.isConnected) {
-        on.drawError = `${on.file}: renderAt(${at.toFixed(2)}) failed: ${errorText(e)}`
+        on.drawError = `${on.file}: renderAt(${at.toFixed(2)}) failed: ${errorText(askedOutside(win(on)) ?? e)}`
         if (!projectError) showSceneError(on.file, on.drawError)
         show(scene)
         throw new SceneThrew()
@@ -519,7 +519,7 @@ async function openProject(dir: string, opened: Project & { name: string }, path
     // decides it: an older one landing late says nothing about the Frame on screen.
     const failed = (e: unknown) => {
       if (me === draws) {
-        slot.drawError = `${slot.file}: renderAt(${sceneTime.toFixed(2)}) failed: ${errorText(e)}`
+        slot.drawError = `${slot.file}: renderAt(${sceneTime.toFixed(2)}) failed: ${errorText(askedOutside(win(slot)) ?? e)}`
         if (!projectError) showSceneError(slot.file, slot.drawError)
         if (slot.frame.isConnected) show(slot) // the error over its own Scene, not the one before
       }

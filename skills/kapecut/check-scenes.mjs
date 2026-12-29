@@ -216,6 +216,13 @@ async function checkScene(browser, url, out, own, warnings, file, lines) {
   const errors = []
   page.on('pageerror', (e) => errors.push(e.message))
   page.on('console', (m) => m.type() === 'error' && !/\/kc-(video|parts)\.js$/.test(m.location().url) && errors.push(m.text()))
+  // KapeCut gives a Scene no internet (ADR 0024), so what works here because of it would be broken there.
+  const outside = new Set()
+  page.on('request', (r) => {
+    if (!/^(https?|wss?):/.test(r.url()) || outside.has(r.url())) return
+    outside.add(r.url())
+    errors.push(`it needs something from the internet (${new URL(r.url()).host}): save it in the Project and use that file`)
+  })
   // Each runs in the page, so each builds its own timeout: page.evaluate takes no closures.
   try {
     await page.goto(url)

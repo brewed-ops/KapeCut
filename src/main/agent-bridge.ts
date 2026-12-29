@@ -1,8 +1,9 @@
+import { execFile } from 'node:child_process'
 import { appendFileSync, mkdtempSync, realpathSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { homedir, tmpdir } from 'node:os'
 import { isAbsolute, join, relative } from 'node:path'
 import { runAgent, type Run } from './agent-run'
-import { agentArgs, agentEnv, CALLED, claudeSettings, effortEnv, failed, logLine, RUNNABLE, scrub, type AgentEvent, type AgentName, type End } from './agents'
+import { agentArgs, agentEnv, CALLED, claudeSettings, effortEnv, failed, itsEnv, launchLine, logLine, readsLimited, realFolders, RUNNABLE, scrub, sharedTools, signInNames, toolFolders, type AgentEvent, type AgentName, type End, type Reach } from './agents'
 import { handle } from './app-sender'
 import { openAsks, putState, readState, scenesNow, type Asks } from './film/files'
 import { inner, work, type Job, type Work } from './film/run'
@@ -99,16 +100,32 @@ export function handleAgent(o: { project: () => string | null; data: string; rea
     if (!program) throw new Error(`${CALLED[agent]} is not installed on this computer`)
     return { agent, program }
   }
-  /** Starts the program once in folder, a real path: all in it may be written, and nothing else. */
-  const begin = ({ agent, program }: ReturnType<typeof ready>, folder: string, tmp: string, text: string, job: Job | 'study', on: (e: AgentEvent) => void): Run => {
-    const settings = join(o.data, 'claude-settings.json')
-    const reads = job === 'study' ? [] : o.reads
-    if (agent === 'claude') writeFileSync(settings, JSON.stringify(claudeSettings(HOST, reads.map(real), (p) => !!statSync(p, { throwIfNoEntry: false })?.isDirectory()), null, 2))
-    return runAgent({ agent, program, args: agentArgs(agent, HOST, settings, job), env: { ...agentEnv(process.env, tmp), ...effortEnv(job) } as NodeJS.ProcessEnv, project: folder, text, on: (e) => (log(agent, e), on(e)) })
+  const settings = join(o.data, 'claude-settings.json') // there while Claude runs: it names the Project
+  const versions = new Map<string, Promise<string>>()
+  /** What `--version` says, '' when it says nothing. Asked once for each program: a new version has a path or a time of its own. */
+  const versionOf = (agent: AgentName, program: string) => {
+    const key = `${program} ${statSync(program, { throwIfNoEntry: false })?.mtimeMs}`
+    if (!versions.has(key)) {
+      const { file, args, options } = launchLine(program, ['--version'], HOST, process.env)
+      versions.set(key, new Promise((done) => execFile(file, args, { ...options, encoding: 'utf8', env: itsEnv(agent, process.env) as NodeJS.ProcessEnv, timeout: 20_000 }, (e, out) => done(e ? '' : out))))
+    }
+    return versions.get(key)!
+  }
+  /** Starts the program once in folder, a real path: all in it may be written, and nothing else. What it may read: ADR 0024. */
+  const begin = async ({ agent, program: named }: ReturnType<typeof ready>, folder: string, tmp: string, text: string, job: Job | 'study', on: (e: AgentEvent) => void): Promise<Run> => {
+    const windows = HOST === 'win'
+    const program = windows ? named : real(named) // Codex starts itself again inside its sandbox, where the links to it may not be there
+    const programs = [program, ...['node', 'ffmpeg', 'ffprobe'].map((name) => findOnPath(name))]
+    const can: Reach = { project: folder, tmp, reads: (job === 'study' ? [] : o.reads).map(real), tools: windows ? [] : [...toolFolders(programs, homedir(), real), ...(agent === 'codex' ? sharedTools() : [])] }
+    const limited = agent === 'codex' && readsLimited(HOST, await versionOf(agent, program), can)
+    if (agent === 'claude') writeFileSync(settings, JSON.stringify(claudeSettings(HOST, can, signInNames(agent, process.env)), null, 2))
+    const env = { ...agentEnv(agent, process.env, tmp, windows ? [] : realFolders(programs, homedir(), real)), ...effortEnv(job) } as NodeJS.ProcessEnv
+    return runAgent({ agent, program, args: agentArgs(agent, HOST, settings, job, limited ? can : undefined), env, project: folder, text, on: (e) => (log(agent, e), on(e)) })
   }
   const temp = () => real(mkdtempSync(join(tmpdir(), 'kapecut-run-')))
   const untemp = (tmp: string) => {
     try {
+      rmSync(settings, { force: true })
       rmSync(tmp, { recursive: true, force: true, maxRetries: 5 })
     } catch (e) {
       console.error('[kapecut] an Agent’s temp folder stays:', e)
@@ -142,10 +159,11 @@ export function handleAgent(o: { project: () => string | null; data: string; rea
     const round: Work['round'] = async (job, text) => {
       stop.signal.throwIfAborted()
       let said = ''
-      at = begin(who, project, tmp, text, job, (e) => {
+      at = await begin(who, project, tmp, text, job, (e) => {
         if (e.kind === 'says') said = e.text
         if (inner(e)) tell(e)
       })
+      if (stop.signal.aborted) await at.stop() // stopped while it was being started
       return { end: await at.ended, said }
     }
     const all = (async () => {
@@ -208,9 +226,14 @@ export function handleAgent(o: { project: () => string | null; data: string; rea
     /** A run for the study of a video (#117), in a folder made for it, outside the Project. The page hears nothing of it as a run: no film comes of it. */
     study: (agent: AgentName, folder: string, text: string, on: (e: AgentEvent) => void): { ended: Promise<End> } => {
       const tmp = temp()
+      const stop = new AbortController()
       const run = begin(ready(agent), real(folder), tmp, text, 'study', on)
-      now = { agent, stop: run.stop }
-      return { ended: run.ended.then((end) => (untemp(tmp), (now = undefined), end)) }
+      const ended = run
+        .then(async (r) => (stop.signal.aborted && (await r.stop()), r.ended))
+        .catch((e) => (console.error('[kapecut] The study could not start:', e), failed(agent, 'crashed')))
+        .then((end) => (untemp(tmp), (now = undefined), end))
+      now = { agent, stop: async () => (stop.abort(), await (await run.catch(() => null))?.stop(), await ended) }
+      return { ended }
     },
     /** Ends the run, for good, and all it started. */
     stop,

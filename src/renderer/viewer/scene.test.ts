@@ -140,3 +140,23 @@ describe('sceneParts', () => {
     expect(sceneBeats(throws, 3)).toEqual([])
   })
 })
+
+describe('a Scene that asks for something on the internet', () => {
+  const refusing = (...urls: string[]) =>
+    class {
+      observe() {}
+      disconnect() {}
+      takeRecords = () => urls.map((blockedURL) => ({ body: { blockedURL } }))
+    } as unknown as typeof ReportingObserver
+  const scene = (o: Partial<SceneWindow>) => ({ ...fakeScene({ width: 1080, height: 1920 }).win, ready: Promise.resolve(), ...o }) as SceneWindow
+  it('is an error that says where and what to do, though it could draw', async () => {
+    const open = openScene(scene({ ReportingObserver: refusing('https://fonts.example/css', 'https://fonts.example/a.woff2', 'wss://b.example/x') }), size)
+    await expect(open).rejects.toThrow('This Scene needs something from the internet (fonts.example, b.example). KapeCut opens only files that are in the Project.')
+  })
+  it('says so in place of what broke because of it', async () => {
+    await expect(openScene(scene({ ReportingObserver: refusing('https://cdn.example/three.js'), renderAt: undefined }), size)).rejects.toThrow('cdn.example')
+  })
+  it('opens when nothing outside was asked for', async () => {
+    await expect(openScene(scene({ ReportingObserver: refusing('inline', '') }), size)).resolves.toEqual({ total: 3 })
+  })
+})

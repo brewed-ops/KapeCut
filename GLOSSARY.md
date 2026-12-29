@@ -361,6 +361,10 @@ _Avoid_: tutorial, tour, onboarding
 Taking back the newest edit the app made to the Project's film, or a hand edit of a Part the Agent changed: a Part moved, trimmed or put back, a Point of it added, moved or removed, hand edits put back, a sound moved, added, removed, trimmed, split, slipped, faded, muted, locked or its volume changed, a Scene trimmed, split, rolled, slipped, slid, moved, removed, pasted, held, turned off or on or given another speed, a **Join** added, changed or removed, Sound follows turned on or off, the Platforms picked, a Marker added, named, moved or removed. Edit > Undo names it ("Undo Move sound"); Redo makes it again. One drag or one held key is one edit. What the Agent changed since stays as the Agent has it. The list of edits ends when a Project opens. Notes, the Style and a deleted Scene are not undone. While text is typed, Undo is for the typing.
 _Avoid_: history, revert
 
+**Known Project**:
+A Project folder KapeCut opens without a question: one it made, had open before, or was told is from somebody the user trusts. Any other is asked about once, before anything of it runs (ADR 0024). Kept in app data, never in the folder.
+_Avoid_: safe, verified, trusted source
+
 **Recent Projects**:
 The Projects File > Recent Projects lists. File > Remove from Recent Projects takes one off the list only; the folder is never touched.
 

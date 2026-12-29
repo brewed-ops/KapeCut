@@ -28,7 +28,7 @@ export async function wantsCaptions(project: string) {
 /** The sound as the ears take it: 16 kHz, one channel, 16 bits. */
 async function soundOf(file: string, stop: AbortSignal) {
   const got: Buffer[] = []
-  await run('ffmpeg', ['-v', 'error', '-nostdin', '-i', file, '-vn', '-ac', '1', '-ar', String(RATE), '-f', 's16le', 'pipe:1'], { stop, behind: true, each: (d) => got.push(d) })
+  await run('ffmpeg', ['-v', 'error', '-nostdin', '-protocol_whitelist', 'file', '-f', 'flac', '-i', file, '-vn', '-ac', '1', '-ar', String(RATE), '-f', 's16le', 'pipe:1'], { stop, behind: true, each: (d) => got.push(d) })
   const all = Buffer.concat(got)
   return all.subarray(0, all.length & ~1)
 }

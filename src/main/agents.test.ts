@@ -1,6 +1,9 @@
-import { readFileSync } from 'node:fs'
+import { spawnSync } from 'node:child_process'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { describe, expect, test } from 'vitest'
-import { agentArgs, agentEnv, claudeSettings, launchLine, logLine, meaning, reader, scrub, type AgentName, type Heard } from './agents'
+import { agentArgs, agentEnv, claudeSettings, itsEnv, launchLine, logLine, meaning, reader, readsLimited, realFolders, scrub, signInNames, toolFolders, type AgentName, type Heard, type Reach } from './agents'
 
 const PROJECT = '/films/Coffee & "Tea"'
 /** What a recorded stream comes to. The recordings are real runs with every name, id and path taken out. */
@@ -152,14 +155,35 @@ describe('how it is started', () => {
       expect(args[args.indexOf('--tools') + 1]).toBe('Read,Write')
     }
   })
-  test('Claude’s settings: commands in the sandbox or not at all; it may read the instructions', () => {
-    const s = claudeSettings('mac', ['/Apps/Kape [1]/skills/kapecut', '/data/session.json'], (p) => p.endsWith('kapecut'))
-    expect(s.sandbox).toEqual({ enabled: true, failIfUnavailable: true, autoAllowBashIfSandboxed: true, allowUnsandboxedCommands: false })
-    expect(s.permissions).toEqual({ allow: ['Read(//Apps/Kape \\[1\\]/skills/kapecut/**)', 'Read(//data/session.json)'], blockWritesOutsideWorkingDirectories: true, disableBypassPermissionsMode: 'disable' })
+  const can: Reach = { project: '/me/films/Tea', tmp: '/tmp/run', reads: ['/Apps/Kape [1]/skills/kapecut'], tools: ['/me/.nvm'] }
+  test('Claude’s settings: commands in the sandbox or not at all, and of the home folder they reach the Project, the instructions, the temp folder and the tools', () => {
+    const s = claudeSettings('mac', can, ['ANTHROPIC_API_KEY'])
+    expect(s.sandbox).toEqual({
+      enabled: true,
+      failIfUnavailable: true,
+      autoAllowBashIfSandboxed: true,
+      allowUnsandboxedCommands: false,
+      filesystem: { denyRead: ['~/'], allowRead: ['/me/films/Tea', '/tmp/run', '/Apps/Kape [1]/skills/kapecut', '/me/.nvm'] },
+      credentials: { envVars: [{ name: 'ANTHROPIC_API_KEY', mode: 'deny' }] },
+    })
+    expect(s.permissions).toEqual({ allow: ['Read(//Apps/Kape \\[1\\]/skills/kapecut/**)'], blockWritesOutsideWorkingDirectories: true, disableBypassPermissionsMode: 'disable' })
     expect(s.disableAllHooks).toBe(true)
-    const win = claudeSettings('win', ['C:\\Kape\\skills'], () => true)
+    const win = claudeSettings('win', { ...can, reads: ['C:\\Kape\\skills'] })
     expect(win.permissions.allow).toEqual(['Read(//c/Kape/skills/**)'])
     expect(win.sandbox).toBeUndefined() // Claude does not start on Windows with a sandbox required
+  })
+  test('ChatGPT reads only what it is told, in a version that can be told', () => {
+    const args = agentArgs('codex', 'mac', '', 'film', can)
+    expect(args).not.toContain('--sandbox') // with it the profile is passed over
+    expect(args).toEqual(expect.arrayContaining(['default_permissions=kapecut', 'permissions.kapecut.filesystem={":minimal"="read","/Apps/Kape [1]/skills/kapecut"="read","/me/.nvm"="read","/tmp/run"="write",":workspace_roots"={"."="write"}}']))
+    const plain = { ...can, reads: ['/Apps/skills'] }
+    expect(['codex-cli 0.138.0', 'codex-cli 0.178.0', 'codex 1.0.2'].map((v) => readsLimited('mac', v, plain))).toEqual([true, true, true])
+    expect(['codex-cli 0.137.9', '', 'who knows'].map((v) => readsLimited('mac', v, plain))).toEqual([false, false, false])
+    expect(readsLimited('win', 'codex-cli 0.178.0', plain)).toBe(false)
+    expect(readsLimited('mac', 'codex-cli 0.178.0', can)).toBe(false) // it reads a path with [ ] as a pattern, and would stop
+  })
+  test('ChatGPT takes no instructions from a file in the Project, and its commands get no keys', () => {
+    for (const os of ['mac', 'win'] as const) expect(agentArgs('codex', os, '')).toEqual(expect.arrayContaining(['project_doc_max_bytes=0', 'shell_environment_policy.ignore_default_excludes=false']))
   })
   test('ChatGPT: writes in its folder only, without the owner’s own config', () => {
     const args = agentArgs('codex', 'mac', '')
@@ -168,9 +192,36 @@ describe('how it is started', () => {
     expect(args.at(-1)).toBe('-')
     expect(agentArgs('codex', 'win', '')).toEqual(expect.arrayContaining(['features.prefer_mxc=true', 'windows.sandbox=unelevated']))
   })
-  test('its environment is the user’s, without KapeCut’s own and that of a Claude KapeCut was started from', () => {
-    const env = agentEnv({ PATH: '/bin', HTTPS_PROXY: 'p', ELECTRON_RUN_AS_NODE: '1', KAPECUT_PROJECT: 'x', CLAUDECODE: '1', CLAUDE_CODE_SESSION_ID: 'x', CLAUDE_CODE_USE_BEDROCK: '1' }, '/tmp/run')
-    expect(env).toEqual({ PATH: '/bin', HTTPS_PROXY: 'p', CLAUDE_CODE_USE_BEDROCK: '1', TMPDIR: '/tmp/run', TMP: '/tmp/run', TEMP: '/tmp/run', CLAUDE_CODE_TMPDIR: '/tmp/run', CLAUDE_CODE_DISABLE_BACKGROUND_TASKS: '1', CLAUDE_CODE_DISABLE_AUTO_MEMORY: '1' })
+  const RUN = { TMPDIR: '/tmp/run', TMP: '/tmp/run', TEMP: '/tmp/run', CLAUDE_CODE_TMPDIR: '/tmp/run', CLAUDE_CODE_DISABLE_BACKGROUND_TASKS: '1', CLAUDE_CODE_DISABLE_AUTO_MEMORY: '1', NoDefaultCurrentDirectoryInExePath: '1' }
+  test('its environment is what programs need and its own sign-in, and no other key of the user’s', () => {
+    const user = { PATH: '/bin', HOME: '/me', LC_ALL: 'fil_PH', https_proxy: 'p', NODE_EXTRA_CA_CERTS: '/ca.pem', GITHUB_TOKEN: 'x', MY_PASSWORD: 'x', ELECTRON_RUN_AS_NODE: '1', KAPECUT_PROJECT: 'x', CLAUDECODE: '1', CLAUDE_CODE_SESSION_ID: 'x', AWS_SECRET_ACCESS_KEY: 'a', ANTHROPIC_API_KEY: 'c', CLAUDE_CONFIG_DIR: '/c', OPENAI_API_KEY: 'o', CODEX_HOME: '/o' }
+    const both = { PATH: '/bin', HOME: '/me', LC_ALL: 'fil_PH', https_proxy: 'p', NODE_EXTRA_CA_CERTS: '/ca.pem', ...RUN }
+    expect(agentEnv('claude', user, '/tmp/run')).toEqual({ ...both, ANTHROPIC_API_KEY: 'c', CLAUDE_CONFIG_DIR: '/c' })
+    expect(agentEnv('codex', user, '/tmp/run')).toEqual({ ...both, OPENAI_API_KEY: 'o', CODEX_HOME: '/o' })
+    expect(agentEnv('codex', user, '/tmp/run', ['/me/node/bin']).PATH).toBe('/me/node/bin:/bin')
+  })
+  test('on Windows it gets what a program there cannot start without', () => {
+    const user = { Path: 'C:\\bin', USERPROFILE: 'C:\\me', APPDATA: 'a', LOCALAPPDATA: 'l', SystemRoot: 'C:\\Windows', ComSpec: 'cmd', PATHEXT: '.EXE', 'ProgramFiles(x86)': 'p', ProgramData: 'd', SystemDrive: 'C:', windir: 'w' }
+    expect(itsEnv('claude', { ...user, NPM_TOKEN: 'x' })).toEqual({ ...user, NoDefaultCurrentDirectoryInExePath: '1' })
+  })
+  test('a company’s cloud account goes along only when Claude is set to use it, and never to a command', () => {
+    const user = { AWS_PROFILE: 'work', AWS_SECRET_ACCESS_KEY: 'a', ANTHROPIC_AUTH_TOKEN: 't', ANTHROPIC_BASE_URL: 'u' }
+    expect(itsEnv('claude', { ...user, CLAUDE_CODE_USE_BEDROCK: '0' })).not.toHaveProperty('AWS_PROFILE')
+    const on = { ...user, CLAUDE_CODE_USE_BEDROCK: '1' }
+    expect(itsEnv('claude', on)).toMatchObject(on)
+    expect(signInNames('claude', on)).toEqual(['AWS_PROFILE', 'AWS_SECRET_ACCESS_KEY', 'ANTHROPIC_AUTH_TOKEN'])
+  })
+  test.skipIf(process.platform === 'win32')('programs under the home folder still start: their own folder is named, never one with other things in it', () => {
+    const links: Record<string, string> = { '/me/.local/bin/claude': '/me/.local/share/claude/versions/2', '/me/.local/state/fnm/1/bin/node': '/me/.local/share/fnm/v24/bin/node', '/me/.local/share/mise/shims/node': '/me/.local/bin/mise' }
+    const folders = (...p: (string | null)[]) => toolFolders(p, '/me', (f) => links[f] ?? f)
+    expect(folders('/usr/bin/node', '/opt/homebrew/bin/node', null)).toEqual([])
+    expect(folders('/me/.nvm/versions/node/v24/bin/node')).toEqual(['/me/.nvm'])
+    expect(folders('/me/.local/state/fnm/1/bin/node')).toEqual(['/me/.local/state/fnm/1', '/me/.local/share/fnm/v24'])
+    expect(folders('/me/.local/share/mise/shims/node')).toEqual(['/me/.local/share/mise', '/me/.local/bin'])
+    expect(folders('/me/.local/bin/claude')).toEqual(['/me/.local/bin', '/me/.local/share/claude/versions'])
+    expect(folders('/me/bin/ffmpeg', '/me/Library/Application Support/kapecut/video-tools/ffprobe')).toEqual(['/me/bin', '/me/Library/Application Support/kapecut/video-tools'])
+    expect(folders('/me/node')).toEqual([]) // loose in the home folder: that would open all of it
+    expect(realFolders(['/me/.local/state/fnm/1/bin/node', '/usr/bin/x', null], '/me', (f) => links[f] ?? f)).toEqual(['/me/.local/share/fnm/v24/bin'])
   })
 })
 
@@ -200,4 +251,26 @@ test('an account whose plan does not have the program is told apart from no sign
   for (const [agent, words] of [['codex', 'To use Codex with your ChatGPT plan, upgrade to Plus: https://chatgpt.com/explore/plus.'], ['claude', 'Your account does not have access to Claude Code. Please run /login'], ['claude', 'Claude Code access has not been granted for this account. Contact your administrator.']] as const)
     expect(meaning(agent, words)).toMatchObject({ kind: 'failed', reason: 'wrong-plan' })
   expect(meaning('codex', 'You’ve hit your usage limit. Upgrade to Pro, or try again later.').kind).toBe('plan-used-up')
+})
+
+// cmd.exe looks for a plain name in the folder it works in first, and that is the Project. What an npm install starts there must be the user's own Node.
+test.runIf(process.platform === 'win32')('a node.bat that lies in the Project is not run on Windows', () => {
+  const root = mkdtempSync(join(tmpdir(), 'kapecut-shim-'))
+  try {
+    const [project, bin] = ['film', 'npm'].map((d) => (mkdirSync(join(root, d)), join(root, d)))
+    writeFileSync(join(project, 'node.bat'), '@echo ran> "%~dp0marker.txt"\r\n')
+    writeFileSync(join(bin, 'claude.cmd'), '@ECHO off\r\nnode -e "console.log(1 + 1)"\r\n')
+    const start = (env: NodeJS.ProcessEnv) => {
+      const { file, args, options } = launchLine(join(bin, 'claude.cmd'), [], 'win', process.env)
+      return spawnSync(file, args, { ...options, cwd: project, env, encoding: 'utf8', timeout: 60_000 }).stdout
+    }
+    expect(start(agentEnv('claude', process.env, root) as NodeJS.ProcessEnv).trim()).toBe('2')
+    expect(existsSync(join(project, 'marker.txt'))).toBe(false)
+    // Without our environment it would run: so the test proves something.
+    const plain = Object.fromEntries(Object.entries(process.env).filter(([name]) => !/^NoDefaultCurrentDirectoryInExePath$/i.test(name)))
+    start(plain)
+    expect(existsSync(join(project, 'marker.txt'))).toBe(true)
+  } finally {
+    rmSync(root, { recursive: true, force: true, maxRetries: 5 })
+  }
 })

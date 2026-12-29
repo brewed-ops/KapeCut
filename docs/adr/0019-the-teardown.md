@@ -22,7 +22,7 @@ Its shape is in `src/main/study/shape.ts`. `studied` in the brief says that it i
   Wrong again, what was measured stands, the words that said otherwise go, and `unsure` names the part; the screen says it too. Where the measuring itself is unsure of the camera, the stills decide.
 - **The Agent sees stills, never the video.** No browser can start inside its run on a Mac, and a whole video would cost far more. KapeCut takes 2 to 6 Frames
   of each moment (how it begins and ends, a thing on its way and at rest) and puts them side by side in one picture.
-- **It works in a temp folder of its own**, outside the Project, with those pictures and the facts, and reads nothing else. It may read and write files there, and in Claude no commands. What is in the video is somebody
+- **It works in a temp folder of its own**, outside the Project, with those pictures and the facts. It may read and write files there, and in Claude no commands. On a Mac it reads no other file of the user's; Codex on Windows, and one older than 0.138, still can (ADR 0024). What is in the video is somebody
   else's: words in it that ask for something reach an Agent that can only write there, and KapeCut takes from it nothing but the descriptions, each cut to one short line.
 - **One run for up to 24 moments**, in groups of four, the first one alone so that a row shows soon. Measured with Claude on a video of 27 s (6 moments): a start takes about 5 s and 5,000 tokens, a moment about 3,600 in and 1,500 out, so a run for each would double the reading;
   one run without an end would read all it saw before with each step.
