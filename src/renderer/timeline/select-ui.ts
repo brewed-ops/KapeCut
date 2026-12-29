@@ -438,7 +438,7 @@ export function wireSelect(o: {
     cut: { run: () => onlyParts() || (copy(unlocked(now())), remove('Cut')), enabled: () => !marked() && any() },
     paste: { run: () => paste().catch((e) => say(String(e))), enabled: () => !!clip },
     duplicate: { run: duplicate, enabled: any },
-    remove: { run: () => (isAlone() ? byItself!.remove() : remove('Remove')), enabled: () => any() || isAlone(), takesKey: (e) => !e.shiftKey && (e.target === document.body || $('timeline').contains(e.target as Node)) },
+    remove: { run: () => (isAlone() ? byItself!.remove() : remove('Remove')), enabled: () => any() || isAlone(), takesKey: (e) => !e.shiftKey && (e.target === document.body || $('timeline').contains(e.target as Node) || e.target === $('part-stage')) },
     'select-all': { run: () => set(all(lists())) },
     'select-none': { run: () => set(NONE), enabled: () => any() || isAlone(), takesKey: () => (any() || isAlone()) && !o.busy() && !$('main').dataset.replay && !document.querySelector(':popover-open') },
     'slip-back': onSounds(slipSounds(-1), noMore),

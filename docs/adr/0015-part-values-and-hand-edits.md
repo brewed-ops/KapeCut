@@ -89,6 +89,13 @@ the order they were made, and one step may span both files (a sound and a Part n
 the end of its Scene and keeps its length there, so it comes back whole; it never starts before its Scene. A saved time is cut
 down to a millionth of a second and never up, or a Part would come a Frame late. On a hold no time passes, so nothing moves there.
 
+**On the Stage and in the panel** (#103). Both save through the same `hand` as the Timeline. A drag or a held key is one step.
+A Part has a frame only where its Scene gives a `box`, and a control only for a value it gives.
+
+Whether words fit is **looked at, not worked out**: only the drawing knows its font, its line breaks and where it puts them. So
+the Scene draws the Frame with and without the words, and what differs outside the box, more than the Scene's own words did, is
+past it (`stage/spill.ts`). It is looked up a moment after a change, only for a picked Part that has hand edits.
+
 **Points over time** (#106) need no new format. A value may be `{ "points": [[t, value, ease], ...] }` in place of a number, with
 `t` in seconds from the Part's own `from`, so that points move with it. The helper works out the number for each Frame, and as the
 drawing gets its values per Frame, no Scene changes. A KapeCut from before that skips the value by name and keeps the rest.

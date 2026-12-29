@@ -1,8 +1,8 @@
 import { $ } from '../dom'
 import { runCommand } from '../menus/commands'
-import { EASES } from '../viewer/ease'
-import { currentPart, fullColour, lightColours, partsOn, type FilmPart, type PartEase } from '../viewer/parts'
+import { currentPart, fullColour, lightColours, partsOn, type FilmPart } from '../viewer/parts'
 import { frameAt } from '../viewer/project-time'
+import { curveOf, partControls, pointOn, REST } from './part-controls'
 
 const CHIPS = 2 // how many Parts the Stage names
 
@@ -16,11 +16,14 @@ const mark = (el: Element, on: boolean) => (on ? el.setAttribute('aria-current',
 /**
  * What follows the current Part around the Stage (#73): what is on now in its title row, Motion, the Light swatches, and the
  * Parts list, which only the tall window has. They hold no clock and read no playhead: the film and the time both come from
- * outside. tall: the film is taller than wide. Styles: now.css.
+ * outside. tall: the film is taller than wide. With a Part picked Motion is about that one, and has its controls (#103).
+ * picked: whether a Part is. Styles: now.css.
  */
-export function wireNow(fps: number, tall: boolean) {
-  const panels = [onScreen(), motion(), light(tall), ...(tall ? [partsList()] : [])]
+export function wireNow(fps: number, tall: boolean, picked: (part: FilmPart) => boolean, controls: Parameters<typeof partControls>[0]) {
+  const change = partControls(controls)
+  const panels = [onScreen(), motion(picked, change), light(tall), ...(tall ? [partsList()] : [])]
   let film: readonly FilmPart[] = []
+  let last: [number, number, number] | undefined
   return {
     /** The film's Parts, new after a reload. Call at() after it. */
     set(next: readonly FilmPart[]) {
@@ -29,9 +32,16 @@ export function wireNow(fps: number, tall: boolean) {
     },
     /** Project time t is on screen: Strip `scene`, at `sceneTime` of its Scene. Any order, any distance: nothing carries over from the last call. */
     at(t: number, scene: number, sceneTime: number) {
+      last = [t, scene, sceneTime]
       const on = partsOn(film, frameAt(t, fps))
       for (const p of panels) p.at(on, sceneTime, scene)
     },
+    /** Another Part was picked, or none. */
+    again() {
+      if (last) this.at(...last)
+    },
+    /** The words of this Part go past their box; undefined: of none. */
+    past: change.past,
   }
 }
 type Panel = { set(film: readonly FilmPart[]): void; at(on: FilmPart[], sceneTime: number, scene: number): void }
@@ -49,27 +59,37 @@ function onScreen(): Panel {
   }
 }
 
-// The curve's box is 100 x 100. A Part's place is at REST, so one that shoots past it still fits above.
-const [FLOOR, REST, SIDE] = [86, 28, 4]
-const pointOn = (ease: PartEase, p: number) => ({ x: SIDE + p * (100 - 2 * SIDE), y: FLOOR - EASES[ease](p) * (FLOOR - REST) })
-const curveOf = (ease: PartEase) =>
-  Array.from({ length: 101 }, (_, i) => pointOn(ease, i / 100)).map(({ x, y }, i) => `${i ? 'L' : 'M'}${x.toFixed(2)} ${y.toFixed(2)}`).join('')
-
-function motion(): Panel {
+function motion(isPicked: (part: FilmPart) => boolean, change: ReturnType<typeof partControls>): Panel {
   const [panel, ease, curve, dot, none, about, time, locked] = ['motion', 'motion-ease', 'motion-curve', 'motion-dot', 'motion-none', 'motion-about', 'motion-time', 'motion-locked'].map($)
+  const hint = $('motion-pick')
+  $('motion-about').after(change.box)
   $('motion-editable').onclick = () => runCommand('editable-prompt')
   const [rest, line] = ['motion-rest', 'motion-line'].map((id) => Object.assign(document.createElementNS('http://www.w3.org/2000/svg', 'path'), { id }))
   rest.setAttribute('d', `M0 ${REST}H100`)
   curve.querySelector('svg')!.append(rest, line)
   let shown: FilmPart | null | undefined = null // null: nothing drawn yet
+  let film: readonly FilmPart[] = []
+  let wasPicked = 0
   return {
-    set: (film) => void (panel.hidden = !film.length),
-    at(on, sceneTime) {
-      const part = currentPart(on)
+    set(next) {
+      film = next
+      panel.hidden = !film.length
+    },
+    at(on, sceneTime, scene) {
+      // One Part may show in several Strips: the one in the Frame, else in the Strip on screen, else the first.
+      const picked = film.filter(isPicked)
+      const count = new Set(picked.map((p) => `${p.file} ${p.id}`)).size
+      const chosen = count === 1 ? (picked.find((p) => on.includes(p)) ?? picked.find((p) => p.scene === scene) ?? picked[0]) : undefined
+      if (count !== wasPicked) shown = null
+      wasPicked = count
+      panel.classList.toggle('picked', count > 0)
+      change.show(chosen, count, !!chosen && on.includes(chosen))
+      const part = count ? chosen : currentPart(on)
+      hint.hidden = count > 0 || !part?.id
       if (part !== shown) {
         shown = part
-        ease.hidden = curve.hidden = !part?.ease
-        none.hidden = !!part?.ease
+        ease.hidden = curve.hidden = !part?.ease || count > 0
+        none.hidden = !!part?.ease || count > 0
         locked.hidden = !part || !!part.id
         none.textContent = part ? 'This Part gives no easing.' : 'No Part is on now.'
         ease.textContent = part?.ease ?? ''
@@ -77,7 +97,7 @@ function motion(): Panel {
         about.replaceChildren(...(part ? [Object.assign(dotted(part, 'b'), { id: 'motion-part' }), time] : []))
         if (part) time.textContent = `${part.start.toFixed(2)}s to ${part.end.toFixed(2)}s`
       }
-      if (!part?.ease) return
+      if (!part?.ease || count) return
       // A Part says when it starts and ends, not how long its easing takes, so the curve stands for the whole of it. By
       // Scene time: a Strip may show only a piece of the Part.
       const { x, y } = pointOn(part.ease, Math.min(Math.max((sceneTime - part.from) / (part.to - part.from), 0), 1))

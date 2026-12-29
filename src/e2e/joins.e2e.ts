@@ -1,6 +1,6 @@
 import { expect, test, type ElectronApplication, type Page } from '@playwright/test'
 import { execFileSync } from 'node:child_process'
-import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
+import { cpSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join as join_ } from 'node:path'
 import { boxOf } from './box'
@@ -255,5 +255,35 @@ test('a Scene that throws in a join says so, and is well again once it is fixed;
     await page.evaluate(() => document.querySelectorAll<HTMLIFrameElement>('.stage iframe').forEach((f) => ((f.contentWindow as any).slow = 80)))
     await play()
     await expect(say).toContainText('a.html and b.html drawn at once is more than this computer can do in time')
+  })
+})
+
+test('a Part keeps its frame on the Stage through a fade; through a push, which moves the picture from under it, it has none', async () => {
+  const parts = `<canvas id="c" width="${W}" height="${H}"></canvas><script src="kc-parts.js"></script><script>
+    const g = document.getElementById('c').getContext('2d')
+    window.TOTAL = 3
+    window.renderAt = kcParts([{ id: 'card', lane: 'layout', label: 'card', from: 0, x: 100, y: 60, w: 120, h: 100, color: '#cc0000' }], (t, { card }) => {
+      g.fillStyle = '#203040'; g.fillRect(0, 0, ${W}, ${H}); g.fillStyle = card.color; g.fillRect(card.x, card.y, card.w, card.h)
+    })
+  </script>`
+  const film = (kind: string) => [{ file: 'a.html', to: 2 }, { file: 'b.html', join: { kind, length: 1 } }]
+  const dir = project(film('push'), { a: parts })
+  cpSync('skills/kapecut/kc-parts.js', join_(dir, 'kc-parts.js'))
+  await withFilm(dir, async (page) => {
+    const frames = page.locator('#part-stage .frame')
+    await seek(page, 1)
+    const stage = await boxOf(page.locator('#stage'))
+    await page.mouse.click(stage.x + stage.width / 2, stage.y + stage.height * 0.45)
+    await expect(frames).toHaveCount(1)
+    await seek(page, 1.7)
+    await expect(page.locator('#stage-join')).toBeVisible()
+    await expect(frames).toHaveCount(0)
+    await seek(page, 1.2)
+    await expect(frames).toHaveCount(1)
+    writeFileSync(join_(dir, 'project.json'), JSON.stringify({ size: { w: W, h: H }, fps: 30, scenes: film('fade') }))
+    await expect(page.locator('#joins .bar').first()).toHaveAttribute('aria-label', /Cross fade/)
+    await seek(page, 1.7)
+    await expect(page.locator('#stage-join')).toBeVisible()
+    await expect(frames).toHaveCount(1)
   })
 })

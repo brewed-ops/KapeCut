@@ -43,6 +43,8 @@ export function wireSnapping(o: { points(): SnapPoint[]; scale(): number }) {
   const find = (edges: readonly number[], e: { altKey: boolean }, { not, fits }: Options = {}): Catch | undefined =>
     on && !e.altKey ? snap(edges, o.points().filter((p) => !not?.(p)), o.scale(), fits) : undefined
   return {
+    /** Whether a drag with this press catches at all: the Stage's own lines go by it too (stage/stage-edit.ts). */
+    catches: (e: { altKey: boolean }) => on && !e.altKey,
     find,
     end,
     catchAt(edges: readonly number[], e: { altKey: boolean }, options?: Options) {
