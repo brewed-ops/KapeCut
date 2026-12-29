@@ -65,7 +65,7 @@ body:has(> #follow.open) > main { visibility: hidden; }
 #follow textarea::placeholder { color: var(--dim); opacity: 1; }
 #follow .captions { flex: none; margin-top: 3px; color: var(--muted); font-size: 14px; line-height: var(--lead-dense); }
 #follow .captions label { display: flex; align-items: center; gap: 10px; cursor: pointer; }
-#follow .captions p { margin: 2px 0 0 26px; font-size: 13px; }
+#follow .captions p { margin: 2px 0 0 26px; font-size: 13px; line-height: var(--lead-dense); }
 #follow .captions p:empty { display: none; }
 #follow .captions input { flex: none; width: 16px; height: 16px; margin: 0; accent-color: var(--accent); }
 

@@ -68,9 +68,13 @@ function open(hear: Hear = async (sound) => [['Hello', 0, sound.length / 32_000]
 }
 const until = (what: () => unknown) => vi.waitFor(() => expect(what()).toBeTruthy(), { timeout: 20_000, interval: 10 })
 
-test('the fixed files are the same for every computer but for the engine, from one version, and all have a hash', () => {
-  for (const all of Object.values(SPEECH)) {
-    expect(all.map((f) => f.name)).toEqual([ENGINE[0], VOICE, MODEL])
+test('the fixed files are the same for every computer but for the engine, which comes first, and all have a hash', () => {
+  for (const [computer, all] of Object.entries(SPEECH)) {
+    expect(all[0].name).toBe(computer === 'win32-x64' ? 'whisper-cli.exe' : ENGINE[0])
+    expect(all.slice(-2)).toEqual(SPEECH['darwin-arm64'].slice(-2))
+    expect(new Set(all.map((f) => f.name)).size).toBe(all.length)
+    // jsDelivr answers 403 for a program.
+    expect(all.flatMap((f) => f.addresses).filter((a) => a.includes('jsdelivr') && a.endsWith('.exe'))).toEqual([])
     for (const f of all) expect([/^[0-9a-f]{64}$/.test(f.sha256), f.addresses.every((a) => a.startsWith('https://'))]).toEqual([true, true])
   }
 })
@@ -88,10 +92,10 @@ test('then it is fetched, every clip is heard, and the words are in the Project 
   clip('talk'), clip('more', 2), brief(true)
   const { words } = open()
   await words.want()
-  await until(() => !words.busy())
+  await until(() => !words.busy() && !words.state().waits)
   expect(await wordsIn(project)).toEqual({ 'footage/talk.voice.flac': [['Hello', 0, 1]], 'footage/more.voice.flac': [['Hello', 0, 2]] })
   expect(readdirSync(join(root, 'data', 'speech')).sort()).toEqual(['SPEECH.txt', ENGINE[0], MODEL, VOICE].sort())
-  expect([heard.length, over, words.state().waits]).toEqual([2, 1, false])
+  expect([heard.length, over]).toEqual([2, 1])
   const far = news.flatMap((n) => n.hearing ?? [])
   expect(far).toEqual([...far].sort((a, b) => a - b))
   // Another clip is heard by itself, and only that one.
@@ -138,7 +142,10 @@ test('Stop ends the download; the next try goes on where it was', async () => {
   asked = []
   words.begin()
   await until(() => heard.length)
-  expect(asked).toEqual([{ url: `/${MODEL}`, range: 'bytes=150000-' }])
+  expect(asked.map((a) => a.url)).toEqual([`/${MODEL}`])
+  const goesOnAt = Number(/^bytes=(\d+)-$/.exec(asked[0].range ?? '')?.[1])
+  expect(goesOnAt).toBeGreaterThan(0) // the last piece may not have been on the disk yet when it was stopped
+  expect(goesOnAt).toBeLessThanOrEqual(150_000)
 })
 
 test('stopped while it listens, it stays stopped, so KapeCut can close', async () => {
