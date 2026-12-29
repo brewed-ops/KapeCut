@@ -1,0 +1,68 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="UTF-8" />
+    <title>The whole year</title>
+    <style>html, body { margin: 0; } canvas { display: block; }</style>
+  </head>
+  <body>
+    <canvas id="c" width="1080" height="1920"></canvas>
+    <script src="../kc-parts.js"></script>
+    <script src="../kape.js"></script>
+    <script src="../motion.js?v=1"></script>
+    <script>
+      const { W, H, S } = motion.page()
+      const { mix, spring, ring, smooth, out, into, clamp, hash, C } = motion
+      motion.speaker(null) // your own video instead of KAPE: motion.speaker(kcVideo('../speaker.mp4')), see style.md
+      const mid = H / 2
+      const k1 = S / 1080
+
+      window.TOTAL = 3.8
+      window.EVENTS = [{ name: 'the photos go in', t: 0.3 }, { name: 'the door shuts', t: 2.0 }, { name: 'it turns', t: 2.5 }]
+      window.renderAt = kcParts(
+        [
+          { id: 'so', lane: 'type', text: 'So I washed', from: 0.35, x: 70 * k1, y: mid + -822 * k1, w: 940 * k1, h: 120 * k1, size: 120 * k1, color: C.dark },
+          { id: 'year', lane: 'type', text: 'the whole year.', from: 0.85, x: 60 * k1, y: mid + -715 * k1, w: 960 * k1, h: 200 * k1, size: 200 * k1, color: C.coral },
+        ],
+        motion.film((g, u, p) => {
+          const { so, year } = p
+          const SHUT = 2.05
+          const turn = Math.max(0, u - 2.35)
+          const spin = -(260 * turn * turn + 40 * turn)
+          const door = u < SHUT - 0.34 ? 0 : clamp(into((u - SHUT + 0.34) / 0.34, 2.2) - 0.1 * Math.max(0, ring(u - SHUT, 20, 9)))
+          const cam = motion.shake(u, [[year.from + 0.13, 0.008], [SHUT, 0.022]])
+          const hum = smooth(turn / 0.8) * 3.4 * k1
+          const [mx, my, mr] = motion.MOUTH
+          motion.machine(g, u, {
+            cam: { ...cam, x: cam.x + hum * Math.sin(u * 71), y: cam.y + hum * Math.sin(u * 83), zoom: cam.zoom * (mix(1.5, 1, out((u + 0.05) / 0.7, 3)) + 0.012 * u) * mix(1, 0.97, smooth(turn / 1.2)) }, spin, door, lamp: 0.35 + 0.6 * smooth(turn / 0.9),
+            inside: (g) => {
+              // thirteen of them: they come from the lens and lie in the drum, until it takes them round
+              for (let i = 25; i >= 0; i--) if (i || u > 0.24) {
+                const s = i ? u - 0.12 - i * 0.06 : u + 0.02
+                if (s <= 0) continue
+                const k = i ? out(s / 0.5, 2.4) : out(s / 0.62, 2)
+                const a = i * 2.4
+                const rest = [mx + Math.cos(a) * mr * 0.55 * hash(i * 2.1), my + mr * (0.5 - 0.36 * hash(i * 3.7)) + 40]
+                // tumbling: up the side, and down through the middle
+                const f = a + spin * 0.0175 * (0.7 + 0.3 * hash(i))
+                const around = [mx + Math.cos(f) * mr * (0.3 + 0.38 * hash(i * 5)), my + Math.sin(f) * mr * (0.3 + 0.38 * hash(i * 5))]
+                const q = smooth(turn / 0.5)
+                const from = i ? [mx + (i % 2 ? 1 : -1) * 900, my + 700 * Math.sin(i * 1.9)] : [mx, my - 50]
+                motion.put(g, mix(from[0], mix(rest[0], around[0], q), k), mix(from[1], mix(rest[1], around[1], q), k), (i ? (hash(i * 7) - 0.5) * 80 : 18) + 300 * (1 - k) * (i ? 1 : 0) + spin * 0.5, 1, 1, () => motion.photo(g, i === 0 ? 'lunch' : motion.MONTHS[(i * 5) % 12], mix(i ? 900 : 2500, 250, k), { someone: i % 3 === 0 }))
+              }
+            },
+            // the first one comes straight out of the lens, larger than the machine
+            front: (g) => {
+              const k = out((u + 0.02) / 0.62, 2)
+              if (u <= 0.24) motion.put(g, mix(mx, mx + mr * 0.55 * hash(0), k), mix(my - 50, my + mr * (0.5 - 0.36 * hash(0)) + 40, k), 18, 1, 1, () => motion.photo(g, 'lunch', mix(2500, 250, k)))
+            },
+          })
+          motion.word(g, u, so, { shade: 'rgba(255,255,255,.35)', away: 3.05, to: [mx * k1, mid] })
+          motion.word(g, u, year, { shade: 'rgba(60,20,8,.25)', away: 3.15, to: [mx * k1, mid] })
+        }),
+      )
+      window.ready = motion.ready
+      motion.still()
+    </script>
+  </body>
+</html>

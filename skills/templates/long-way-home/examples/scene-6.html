@@ -1,0 +1,60 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="UTF-8" />
+    <title>Found it</title>
+    <style>html, body { margin: 0; } canvas { display: block; }</style>
+  </head>
+  <body>
+    <canvas id="c" width="1080" height="1920"></canvas>
+    <script src="../kc-parts.js"></script>
+    <script src="../kape.js"></script>
+    <script src="../motion.js?v=1"></script>
+    <script>
+      const { W, H, S } = motion.page()
+      const { mix, spring, ring, smooth, out, into, clamp, hash, C } = motion
+      motion.speaker(null) // your own video instead of KAPE: motion.speaker(kcVideo('../speaker.mp4')), see style.md
+      const mid = H / 2
+      const SAY = [[0.94, 1.22, 'Found', 1], [1.26, 1.56, 'it.', 1]]
+
+      window.TOTAL = 4.2
+      window.EVENTS = [{ name: 'the line lands on his cup', t: 0.12 }, { name: 'a sip', t: 1.9 }]
+      window.renderAt = kcParts(
+        [
+          { id: 'speaker', lane: 'layout', label: 'the speaker', from: 0, x: 0, y: 0, w: W, h: H, color: C.yellow, startAt: 21.9 },
+          { id: 'found', lane: 'type', text: 'Found', from: 0.94, x: W / 2 + S * 0.02, y: mid + S * -0.055, w: S * 0.46, h: S * 0.138, size: S * 0.15, color: C.white },
+          { id: 'it', lane: 'type', text: 'it.', from: 1.26, x: W / 2 + S * 0.015, y: mid + S * 0.06, w: S * 0.46, h: S * 0.35, size: S * 0.38, color: C.yellow },
+        ],
+        motion.film((g, u, p) => {
+          const { speaker, found, it } = p
+          const { eyes, mug } = motion.seat()
+          const LAND = 0.12
+          const sip = u > 1.9 && u < 2.8
+          const cam = motion.shake(u, [[LAND, 0.012], [it.from + 0.12, 0.013]])
+          const k = 1 + 0.016 * u
+          const wake = smooth(u / 0.5)
+          motion.corner(g, u, speaker, {
+            eyes, cam: { ...cam, zoom: cam.zoom * k }, glow: Math.max(motion.shine(u, [found, it]), 0.7 * (1 - smooth((u - 0.2) / 0.6))), bulbs: mix(0.25, 1.15, wake),
+            act: { pix: 3, say: SAY, blink: [0.7, 2.9, 3.7], pose: [[-9, 'idle'], [1.9, 'mug-peek'], [2.8, 'idle'], [3.2, 'thumbs-up'], [3.9, 'idle']] },
+          })
+          // the line closes round the real cup, tightens, and is gone
+          const s = u - LAND
+          if (u < 0.86) {
+            const tight = 1 + 0.5 * into((LAND - u) / LAND, 1) + 0.16 * ring(s, 20, 7)
+            const z = (mug.w / 470) * tight
+            motion.put(g, mug.x, mug.y, 6 * ring(s, 17, 7), z, z, () => {
+              g.translate(-489, -1100)
+              if (motion.dry) motion.mark(g, 0, 0)
+              const rest = clamp((u - 0.4) / 0.42)
+              motion.line(g, 1, 30, { from: rest * 0.999 })
+            })
+          }
+          motion.word(g, u, found, { hits: [it.from] })
+          motion.word(g, u, it)
+        }),
+      )
+      window.ready = motion.ready
+      motion.still()
+    </script>
+  </body>
+</html>

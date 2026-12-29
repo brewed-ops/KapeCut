@@ -1,0 +1,131 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="UTF-8" />
+    <title>Four hundred noses</title>
+    <style>html, body { margin: 0; } canvas { display: block; }</style>
+  </head>
+  <body>
+    <canvas id="c" width="1080" height="1920"></canvas>
+    <script src="../kc-parts.js"></script>
+    <script src="../kape.js"></script>
+    <script src="../motion.js?v=1"></script>
+    <script>
+      const { W, H, S } = motion.page()
+      const { mix, spring, ring, smooth, out, into, clamp, hash, C } = motion
+      const k1 = S / 1080
+      motion.speaker(null) // your own video instead of KAPE: motion.speaker(kcVideo('../speaker.mp4')), see style.md
+      const mid = H / 2
+      // the three pictures of the page: [x, y, w, h]
+      const [A, B, D] = [[36, 36, 490, 1010], [36, 1082, 490, 790], [562, 36, 482, 1836]]
+      const run = motion.way([[330, -60], [300, 60], [120, 150], [80, 320], [170, 420], [420, 400], [470, 560], [440, 900], [300, 1040], [180, 1120], [90, 1230], [130, 1330], [280, 1290], [400, 1330], [470, 1500], [500, 1700], [640, 1790], [860, 1750], [960, 1600], [880, 1440], [700, 1380], [640, 1240], [740, 1100], [920, 1060], [980, 930], [910, 900], [850, 880], [806, 850], [790, 800], [790, 762]])
+
+      window.TOTAL = 5.4
+      window.EVENTS = [{ name: '400 old soldiers', t: 0.5 }, { name: 'one job', t: 1.75 }, { name: 'sniff', t: 3.4 }, { name: 'into the dark', t: 4.7 }]
+      window.renderAt = kcParts(
+        [
+          { id: 'n', lane: 'type', text: '400', from: 0.35, x: 64 * k1, y: 80 * k1, w: 440 * k1, h: 230 * k1, size: 250 * k1, color: C.cream },
+          { id: 'old', lane: 'type', text: 'old soldiers.', from: 0.6, x: 64 * k1, y: 290 * k1, w: 440 * k1, h: 100 * k1, size: 110 * k1, color: C.cream },
+          { id: 'one', lane: 'type', text: 'One job:', from: 1.72, x: 64 * k1, y: 1110 * k1, w: 430 * k1, h: 120 * k1, size: 130 * k1, color: C.ink },
+          { id: 'sniff', lane: 'type', text: 'SNIFF!', from: 3.35, x: 586 * k1, y: 110 * k1, w: 434 * k1, h: 240 * k1, size: 230 * k1, color: C.cream, turn: -8 },
+          { id: 'again', lane: 'type', text: 'sniff', from: 3.72, x: 584 * k1, y: 372 * k1, w: 220 * k1, h: 90 * k1, size: 100 * k1, color: C.cream, turn: 6 },
+          { id: 'more', lane: 'type', text: 'sniff', from: 3.95, x: 812 * k1, y: 400 * k1, w: 220 * k1, h: 90 * k1, size: 100 * k1, color: C.cream, turn: -5 },
+        ],
+        motion.film((g, u, p) => {
+          const { n, old, one, sniff, again, more } = p
+          const DIVE = 4.55
+          const [toB, toD] = [smooth((u - 1.45) / 0.4), smooth((u - 2.6) / 0.95)]
+          const dive = into((u - DIVE) / 0.85, 2.6)
+          const NOSE = [792, 790]
+          // from picture to picture as a reader's eye goes
+          let aim = [mix(mix(281, 281, toB), 803, smooth((u - 2.55) / 0.42)), mix(mix(540, 1460, toB), 600, toD)]
+          let zoom = mix(mix(2.02, 2.1, toB), 1.98, toD) * (1 - 0.1 * Math.sin(Math.PI * toB) - 0.16 * Math.sin(Math.PI * toD)) + 0.02 * Math.sin(u)
+          aim = [mix(aim[0], NOSE[0] + 4, out(dive * 2, 2)), mix(aim[1], NOSE[1] - 290, out(dive * 2, 2))]
+          // out of one face: he is one of four hundred
+          const one1 = 1 - out(u / 0.75, 3.4)
+          aim = [aim[0], mix(aim[1], 555, one1)]
+          zoom *= mix(1, 11, dive) * Math.exp(Math.log(14.5) * one1)
+          const line = u < 2.6 ? mix(0.03, 0.42, smooth(u / 2.6)) : mix(0.42, 1, smooth((u - 2.6) / 1.0))
+          const cam = motion.shake(u, [[n.from + 0.07, 0.012], [one.from + 0.07, 0.008], [sniff.from + 0.07, 0.02], [again.from + 0.07, 0.007], [more.from + 0.07, 0.007]])
+          const breath = Math.max(0, ring(u - sniff.from, 17, 4)) + Math.max(0, ring(u - again.from, 22, 6)) * 0.6 + Math.max(0, ring(u - more.from, 22, 6)) * 0.6
+          const step = Math.floor(motion.now * 6)
+          motion.camera(g, { ...cam, r: cam.r - 1.5 + 2 * toB + 1.5 * toD }, () => {
+            g.translate(W / 2, H / 2)
+            g.scale(zoom * k1, zoom * k1)
+            g.translate(-aim[0], -aim[1])
+            if (motion.dry) return motion.marks(g, 0, 0, 1080, 1900)
+            motion.paper(g, -700, -900, 2500, 3700)
+            const box = ([x, y, w, h], fill, draw) => {
+              g.save()
+              g.beginPath()
+              g.rect(x, y, w, h)
+              g.clip()
+              g.fillStyle = fill
+              g.fillRect(x, y, w, h)
+              draw(x, y, w, h)
+              g.restore()
+              g.strokeStyle = C.ink
+              g.lineWidth = 9
+              g.strokeRect(x, y, w, h)
+            }
+            const rays = (x, y, color, n, from = 0) => {
+              g.fillStyle = color
+              for (let i = 0; i < n; i++) {
+                const a = from + (i / n) * Math.PI * 2
+                g.beginPath()
+                g.moveTo(x, y)
+                g.lineTo(x + Math.cos(a) * 2200, y + Math.sin(a) * 2200)
+                g.lineTo(x + Math.cos(a + Math.PI / n) * 2200, y + Math.sin(a + Math.PI / n) * 2200)
+                g.fill()
+              }
+            }
+            const letter = (w, turn) => {
+              g.save()
+              g.scale(1 / k1, 1 / k1)
+              motion.press(g, u, w, { weight: motion.COMIC, turn, shift: w.color === C.ink ? undefined : C.ink })
+              g.restore()
+            }
+            // 1: row after row of them, in step
+            box(A, C.blue, (x, y, w, h) => {
+              rays(x + w / 2, y + h * 0.42, 'rgba(246,236,214,.1)', 14, u * 0.05)
+              for (let row = 0; row < 7; row++) {
+                const far = row / 6
+                const pix = mix(0.34, 0.86, far)
+                const across = mix(86, 190, far)
+                for (let i = -4; i <= 4; i++) {
+                  const beat = u > 0.6 && (step + row) % 2 ? 5 * pix * 2 : 0
+                  motion.soldier(g, 'salute', x + w / 2 + (i + (row % 2) / 2) * across, y + 470 + far * far * 440 - beat, pix)
+                }
+              }
+            })
+            // 2: what they are for
+            box(B, C.cream, (x, y, w, h) => {
+              g.fillStyle = 'rgba(29,63,115,.32)'
+              for (let j = 0; j < 40; j++) for (let i = 0; i < 26; i++) g.beginPath(), g.arc(x + i * 20 + (j % 2) * 10, y + j * 20, 8.5 * clamp((i * 20) / w + (j * 20) / h - 0.75), 0, 7), g.fill()
+              const lean = spring(u - 1.72, 120, 10)
+              motion.soldier(g, 'magnify', x + w * 0.42 - 60 * (1 - lean), y + 420 + 6 * Math.sin(u * 5), 2.05)
+            })
+            // 3: and how they do it
+            box(D, C.blue, (x, y) => {
+              rays(...NOSE, 'rgba(246,236,214,.16)', 18, -u * 0.22)
+              motion.soldier(g, 'look-up', NOSE[0], NOSE[1] - 100 + 6 * breath, 2.05 * (1 + 0.1 * breath), { r: -3 * breath })
+              for (let i = 0; i < 6; i++) motion.soldier(g, i % 2 ? 'magnify' : 'walk', x + 90 + (i % 2) * 260, y + 1340 + i * 90, 0.9, { flip: i % 2 ? -1 : 1 })
+            })
+            // the smell pays no attention to the edges of the pictures; once it is found it goes up the nose
+            motion.ink(g, run, line, 21, { from: 0.98 * smooth((u - 3.4) / 1.1), color: C.cream })
+            motion.ink(g, run, line, 13, { from: 0.98 * smooth((u - 3.4) / 1.1) })
+            letter(n, -4)
+            letter(old, -2)
+            letter(one, 3)
+            for (const w of [sniff, again, more]) letter(w, w.turn)
+          })
+          // through the black of its hat into the night
+          const dark = smooth((dive - 0.55) / 0.4)
+          if (dark > 0 && !motion.dry) (g.fillStyle = C.night), (g.globalAlpha = dark), g.fillRect(-W, -H, W * 3, H * 3), (g.globalAlpha = 1)
+        }),
+      )
+      window.ready = motion.ready
+      motion.still()
+    </script>
+  </body>
+</html>

@@ -1,0 +1,52 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="UTF-8" />
+    <title>One lunch</title>
+    <style>html, body { margin: 0; } canvas { display: block; }</style>
+  </head>
+  <body>
+    <canvas id="c" width="1080" height="1920"></canvas>
+    <script src="../kc-parts.js"></script>
+    <script src="../kape.js"></script>
+    <script src="../motion.js?v=1"></script>
+    <script>
+      const { W, H, S } = motion.page()
+      const { mix, spring, ring, smooth, out, into, clamp, hash, C } = motion
+      motion.speaker(null) // your own video instead of KAPE: motion.speaker(kcVideo('../speaker.mp4')), see style.md
+      const mid = H / 2
+      const k1 = S / 1080
+
+      window.TOTAL = 4.2
+      window.EVENTS = [{ name: 'one lunch', t: 0.75 }, { name: 'the photo', t: 1.35 }, { name: 'you too', t: 2.5 }, { name: 'into the lens', t: 3.6 }]
+      window.renderAt = kcParts(
+        [
+          { id: 'speaker', lane: 'layout', label: 'the speaker', from: 0, x: 0, y: 0, w: W, h: H, color: C.yellow, startAt: 0 },
+          { id: 'want', lane: 'type', text: 'I wanted to forget', from: 0.15, x: 70 * k1, y: mid + -860 * k1, w: 940 * k1, h: 120 * k1, size: 108 * k1, color: C.cream },
+          { id: 'one', lane: 'type', text: 'one lunch.', from: 0.7, x: 64 * k1, y: mid + -735 * k1, w: 952 * k1, h: 240 * k1, size: 236 * k1, color: C.cream },
+          { id: 'enjoy', lane: 'type', text: 'Enjoy your meal!', from: 1.75, x: 130 * k1, y: mid + -320 * k1, w: 620 * k1, h: 130 * k1, size: 78 * k1, color: C.dark },
+          { id: 'too', lane: 'type', text: 'You too!', from: 2.5, x: 520 * k1, y: mid + 270 * k1, w: 430 * k1, h: 150 * k1, size: 100 * k1, color: C.cream },
+        ],
+        motion.film((g, u, p) => {
+          const { speaker, want, one, enjoy, too } = p
+          const GO = 3.42
+          const go = into((u - GO) / 0.8, 2.4)
+          const cam = motion.shake(u, [[one.from + 0.13, 0.012], [too.from + 0.1, 0.012]])
+          const zoom = 1.5 * (1 + 0.012 * u) 
+          motion.room(g, u, speaker, { cam: { ...cam, zoom: cam.zoom * zoom }, lamp: 0.25 + 0.3 * go, night: 0.25, act: { blink: [0.5, 3.0], say: [] } })
+          motion.word(g, u, want)
+          motion.word(g, u, one)
+          // the photo is held up to the lens, and then pushed into it: the next Scene takes it from there
+          const up = spring(u - 1.25, 95, 13)
+          if (u > 1.25 && go < 1) {
+            const w = mix(760, 2900, go) * k1
+            motion.put(g, W / 2, mix(H + 500 * k1, mid + 60 * k1, up) - 110 * k1 * go, -3 + 6 * (1 - up) + 21 * go, 1, 1, () => motion.photo(g, 'lunch', w))
+            if (go < 0.02) motion.bubble(g, u, enjoy, { side: -1 }), motion.bubble(g, u, too, { side: 1, fill: C.coral })
+          }
+        }),
+      )
+      window.ready = motion.ready
+      motion.still()
+    </script>
+  </body>
+</html>

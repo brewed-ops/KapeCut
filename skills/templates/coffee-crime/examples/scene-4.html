@@ -1,0 +1,54 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="UTF-8" />
+    <title>How do you arrest a smell?</title>
+    <style>html, body { margin: 0; } canvas { display: block; }</style>
+  </head>
+  <body>
+    <canvas id="c" width="1080" height="1920"></canvas>
+    <script src="../kc-parts.js"></script>
+    <script src="../kape.js"></script>
+    <script src="../motion.js?v=1"></script>
+    <script>
+      const { W, H, S } = motion.page()
+      const { mix, spring, ring, smooth, out, into, clamp, hash, C } = motion
+      const k1 = S / 1080
+      motion.speaker(null) // your own video instead of KAPE: motion.speaker(kcVideo('../speaker.mp4')), see style.md
+      const mid = H / 2
+
+      window.TOTAL = 3.8
+      window.EVENTS = [{ name: 'one light', t: 0.2 }, { name: 'how do you arrest', t: 0.9 }, { name: 'a smell', t: 1.95 }]
+      window.renderAt = kcParts(
+        [
+          { id: 'ground', lane: 'light', label: 'the wall', from: 0, color: C.night },
+          { id: 'how', lane: 'type', text: 'How do you arrest', from: 0.75, x: 80 * k1, y: 150 * k1, w: 920 * k1, h: 150 * k1, size: 140 * k1, color: C.cream },
+          { id: 'smell', lane: 'type', text: 'a smell?', from: 1.85, x: 80 * k1, y: 300 * k1, w: 920 * k1, h: 300 * k1, size: 270 * k1, color: C.cream },
+        ],
+        motion.film((g, u, p) => {
+          // the same place in both Scenes: over the first chimney
+          const [cx, cy] = motion.top(motion.TOWN[motion.HOME])
+          const { how, smell } = p
+          const open = out(u / 0.9, 3)
+          const cam = motion.shake(u, [[smell.from + 0.07, 0.014]])
+          motion.camera(g, cam, () => {
+            motion.wall(g, u, { at: [cx + mix(0, -20, open), cy + mix(0, -110, open)], zoom: mix(14, 1.75, open) + 0.05 * u, awake: u > 0.1 ? 0 : -99, word: 0.045 + 0.018 * smooth(u / 3) })
+            // two of the king's men come to see where it is from
+            const [a, b] = [smooth((u - 0.7) / 1.0), smooth((u - 1.0) / 1.0)]
+            const legs = Math.floor(motion.now / 0.1) % 2 ? 'walk' : 'walk-b'
+            const [goA, goB] = [motion.now < 1.7, motion.now < 2.0]
+            const huff = 14 * k1 * Math.max(0, Math.sin((u - 1.7) * 9)) * (u > 1.7 && u < 3 ? 1 : 0)
+            motion.soldier(g, goA ? legs : 'magnify', mix(-W * 0.35, W * 0.2, a), H * 0.7 - huff, 2.6 * k1, { hat: true })
+            motion.soldier(g, goB ? legs : 'shrug', mix(W * 1.4, W * 0.82, b), H * 0.72, 2.6 * k1, { flip: -1 })
+          })
+          const dark = 1 - smooth(u / 0.25)
+          if (dark > 0 && !motion.dry) (g.fillStyle = C.night), (g.globalAlpha = dark), g.fillRect(-W, -H, W * 3, H * 3), (g.globalAlpha = 1)
+          motion.write(g, u, how, { takes: 0.85, turn: -2 })
+          motion.press(g, u, smell, { turn: -2 })
+        }),
+      )
+      window.ready = motion.ready
+      motion.still()
+    </script>
+  </body>
+</html>

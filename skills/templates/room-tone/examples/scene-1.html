@@ -1,0 +1,92 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="UTF-8" />
+    <title>Keys in the fridge</title>
+    <style>html, body { margin: 0; } canvas { display: block; }</style>
+  </head>
+  <body>
+    <canvas id="c" width="1080" height="1920"></canvas>
+    <script src="../kc-parts.js"></script>
+    <script src="../kape.js"></script>
+    <script src="../motion.js?v=1"></script>
+    <script>
+      const { W, H, S } = motion.page()
+      const { mix, spring, ring, smooth, out, into, clamp, hash, C, RAD } = motion
+      motion.speaker(null) // your own video instead of KAPE: motion.speaker(kcVideo('../speaker.mp4')), see style.md
+      const left = W / 2 - S * 0.4335
+      const high = H / 2 - S * 0.768
+      const TALL = S * 0.96
+      const SAY = [[0.1, 0.3, 'Put'], [0.32, 0.46, 'your'], [0.48, 0.8, 'keys', 1], [0.84, 0.94, 'in', 0, 1], [0.96, 1.04, 'the'], [1.06, 1.5, 'fridge.', 1], [2.3, 2.62, 'Three', 1], [2.64, 3.06, 'noises'], [3.1, 3.42, 'ruin', 1, 1], [3.44, 3.58, 'your'], [3.6, 4.0, 'sound.', 1]]
+
+      window.TOTAL = 4.4
+      window.EVENTS = [{ name: 'throw', t: 1.02 }, { name: 'keys land', t: 1.42 }, { name: 'door slams', t: 2.02 }, { name: 'hum', t: 2.42 }, { name: 'echo', t: 2.8 }, { name: 'drip', t: 3.18 }]
+      window.renderAt = kcParts(
+        [
+          { id: 'page', lane: 'light', label: 'the page', from: 0, color: C.page },
+          { id: 'stack', lane: 'layout', label: 'the three bands', from: 0, x: left, y: high, w: S * 0.867, h: TALL, color: C.hum },
+          { id: 'hum', lane: 'type', text: 'Hum', from: 0, top: high + S * 0, x: left + S * 0.03, y: high + S * 0.05, w: S * 0.72, h: S * 0.179, size: S * 0.17, color: C.ink, fill: '#fbc414', handle: true, },
+          { id: 'echo', lane: 'type', text: 'Echo', from: 0, top: high + S * 0.3242, x: left + S * 0.03, y: high + S * 0.3742, w: S * 0.72, h: S * 0.179, size: S * 0.17, color: C.ink, fill: '#9cf2b8', },
+          { id: 'drip', lane: 'type', text: 'Drip', from: 0, top: high + S * 0.6483, x: left + S * 0.03, y: high + S * 0.6983, w: S * 0.72, h: S * 0.179, size: S * 0.17, color: C.ink, fill: '#ff6b4a', },
+          { id: 'caption', lane: 'type', text: 'Put your keys in the fridge. Three noises ruin your sound.', from: 0, x: W / 2 - S * 0.4, y: high + S * 0.975, w: S * 0.8, h: S * 0.056, size: S * 0.04, color: C.white },
+          { id: 'speaker', lane: 'layout', label: 'the speaker', from: 0, x: left, y: high + S * 1.047, w: S * 0.867, h: H - high - S * 1.047, color: C.calm, startAt: 0 },
+        ],
+        motion.film((g, u, p) => {
+          const { page, stack, caption, speaker } = p
+          motion.ground(g, page)
+          const hums = (v) => (q) => 0.62 + 0.3 * Math.sin(q * 60 + v * 30)
+          const echoes = (v) => (q) => [0, 1, 2, 3, 4].reduce((a, i) => Math.max(a, q > i * 0.2 ? 0.9 * 0.68 ** i * Math.exp(-(q - i * 0.2) * 16) : 0), 0.04) * (0.8 + 0.2 * Math.sin(v * 9))
+          const drips = () => (q) => [0.12, 0.45, 0.78].reduce((a, i) => Math.max(a, Math.exp(-Math.abs(q - i) * (q < i ? 180 : 42))), 0.03)
+          const flat = () => 0
+          const [THROW, LAND, SLAM] = [1.02, 1.42, 2.02]
+          const names = [p.hum, p.echo, p.drip]
+          const starts = [2.42, 2.8, 3.18] // each noise wakes up
+          const wake = starts.map((s) => spring(u - s, 260, 13))
+          const loud = u < SLAM ? 0.35 : 0.12 + 0.3 * wake[0] + 0.3 * wake[1] + 0.3 * wake[2]
+          const cam = motion.shake(u, [[LAND, 0.004], [SLAM, 0.022, 0], [starts[0], 0.005], [starts[1], 0.006], [starts[2], 0.007]])
+          motion.camera(g, cam, () => {
+            // the slam breaks the one tall door into three bands
+            const split = spring(u - SLAM, 190, 17)
+            const boxes = motion.stack(stack, [1, split, split], S * 0.0125 * clamp(split))
+            if (u < SLAM) boxes[0].h = stack.h
+            const fly = [() => 0.55, echoes, drips]
+            ;[2, 1].forEach((i) => {
+              if (u < SLAM) return
+              motion.inside(g, boxes[i], () => {
+                if (i === 2) motion.tap(g, u, boxes[i], {})
+                else if (!motion.dry) (g.fillStyle = names[i].fill), g.fillRect(boxes[i].x, boxes[i].y, boxes[i].w, boxes[i].h)
+                const b = boxes[i]
+                if (i === 1 || u > starts[i]) motion.wave(g, motion.track(b), (q) => fly[i](u)(q) * wake[i], C.ink, { seed: Math.floor(u * 24) * 3.3 })
+                motion.name(g, u, names[i], b, '0' + (i + 1), { jolt: (l) => 0.5 * ring(u - starts[i] - l * 0.018, 24, 8) })
+              })
+            })
+            const swing = u < LAND ? 0 : 24 * Math.exp(-(u - LAND) * 2.2) * Math.sin((u - LAND) * 11)
+            const shut = u < 1.68 ? 104 + 5 * smooth((u - 1.5) / 0.18) : Math.max(0, 109 * (1 - into((u - 1.68) / (SLAM - 1.68), 2.4)))
+            motion.fridge(g, u, boxes[0], { open: u < SLAM ? shut + 1.2 * Math.sin(u * 2.3) * clamp((1.5 - u) / 0.3) : 0, hang: u >= LAND ? swing : null, buzzing: wake[0] * 0.9 }, (to) => {
+              if (u < SLAM - 0.3) return
+              const b = boxes[0]
+              motion.wave(to, motion.track({ ...b, share: 0.34 }, 0.16), (q) => hums(u)(q) * wake[0], C.ink, { seed: Math.floor(u * 24) * 3.3 })
+              if (u >= SLAM) motion.name(to, u, names[0], { ...b, share: Math.min(b.share, 0.34), open: 0 }, '01', { shakes: wake[0], jolt: (l) => 0.5 * ring(u - starts[0] - l * 0.018, 24, 8) })
+            })
+            motion.caption(g, u, caption, SAY)
+            const eyes = [W / 2, speaker.y + S * 0.35]
+            motion.studio(g, u, speaker, {
+              eyes, part: speaker, noise: loud * 0.6,
+              act: { pix: 2, say: SAY, pose: [[-9, 'key'], [THROW, 'present'], [1.62, 'thumbs-up'], [SLAM, 'whoa'], [2.3, 'open-hands'], [3.1, 'listen'], [3.6, 'finger-wag']], blink: [0.62, 2.9, 4.0] },
+            })
+            motion.outline(g, speaker, u, 0, loud)
+            // the keys: out of the hand, over the caption, onto the rail
+            if (u >= THROW - 0.001 && u < LAND) {
+              const k = (u - THROW) / (LAND - THROW)
+              const [hx, hy] = motion.hook(boxes[0])
+              const [x0, y0] = [eyes[0] + S * 0.2, eyes[1]]
+              motion.keys(g, mix(x0, hx, k), mix(y0, hy, k) - S * 0.3 * 4 * k * (1 - k), -300 * (1 - k), mix(0.5, 1, k))
+            }
+          })
+        }),
+      )
+      window.ready = motion.ready
+      motion.still()
+    </script>
+  </body>
+</html>
