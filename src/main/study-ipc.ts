@@ -13,7 +13,7 @@ import { TEARDOWN } from './teardown'
  * The page's side of the study (#117): one at a time, on the open Project, only for a button the user pressed. A page that reloads keeps it.
  * ready: throws a sentence when that Agent cannot start now.
  */
-export function handleStudy(o: { project: () => string | null; agents: Agents & { ready: (name: unknown) => { agent: AgentName } }; tell: (study: Study) => void }) {
+export function handleStudy(o: { project: () => string | null; agents: Agents & { ready: (name: unknown) => { agent: AgentName } }; tell: (study: Study) => void; tools: (signal: AbortSignal) => Promise<void> }) {
   let now: { project: string; stop: AbortController; over: Promise<void> } | undefined
   let last: { project: string; study: Study } | undefined
 
@@ -35,7 +35,7 @@ export function handleStudy(o: { project: () => string | null; agents: Agents & 
       last = { project, study }
       o.tell(study)
     }
-    const over = studyVideo(project, agent, { agents: o.agents, signal: stop.signal, tell })
+    const over = studyVideo(project, agent, { agents: o.agents, signal: stop.signal, tell, ready: o.tools })
       .catch((e) => {
         const study = last?.project === project ? last.study : NO_STUDY
         if (!stop.signal.aborted) console.error('[kapecut] The study ended:', e)

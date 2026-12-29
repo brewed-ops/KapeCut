@@ -45,7 +45,8 @@ const decode = (text: string) => {
   }
 }
 
-export function handleTemplates(roots: Roots, projectDir: () => string | null) {
+/** ready: resolves once the video tools can be used. */
+export function handleTemplates(roots: Roots, projectDir: () => string | null, ready: (signal: AbortSignal) => Promise<void>) {
   const { own, shipped } = roots
   const log = (line: string) => console.error(`[kapecut] ${line}`)
   void dropOldStages(own)
@@ -141,6 +142,7 @@ export function handleTemplates(roots: Roots, projectDir: () => string | null) {
     const me = job
     try {
       await file.close()
+      await ready(ctl.signal) // the video tools
       await finishTemplate(own, stage, Number(stillAt) || 0, ctl.signal)
     } finally {
       if (job === me) job = null

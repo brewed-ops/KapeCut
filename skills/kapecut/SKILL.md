@@ -457,7 +457,7 @@ chrome --headless --disable-gpu --hide-scrollbars --allow-file-access-from-files
 - Write the PNGs outside the Project folder, so KapeCut does not see them as saves.
 - When the browser is already open, a headless `--screenshot` can exit at once and write the PNG late or never (seen with Edge on Windows). If the PNG is missing right after the command, take the stills with the checker instead (final check below, `--at=` for the beats).
 - A Scene that draws a video (`kcVideo`) needs KapeCut's helper, which a plain browser lacks: take its stills with the checker in the final check below, which stands in for it, and pass its beats with `--at=`.
-- Open every PNG and look at it. A still you did not look at is unchecked. To look at many at once, tile them into one contact sheet with ffmpeg (KapeCut needs it for Export anyway): `ffmpeg -i "<temp dir>/still-%02d.png" -vf tile=6x3 -frames:v 1 sheet.png` for stills named `still-01.png`, `still-02.png`, ...
+- Open every PNG and look at it. A still you did not look at is unchecked. To look at many at once, tile them into one contact sheet with ffmpeg. When it is not on PATH, KapeCut's own copy is in `~/Library/Application Support/KapeCut/video-tools/` on a Mac and `%APPDATA%\KapeCut\video-tools\` on Windows; never install one. `ffmpeg -i "<temp dir>/still-%02d.png" -vf tile=6x3 -frames:v 1 sheet.png` for stills named `still-01.png`, `still-02.png`, ...
 
 ## Final check
 

@@ -70,29 +70,30 @@ To update, open **Settings > Updates** in KapeCut and click **Check for updates*
 
 ### First launch (both)
 
-The **Setup** window checks for the tools KapeCut works with: ffmpeg, an Agent (Claude Code, Codex, OpenCode, Gemini
-CLI, Grok CLI or Cursor Agent) and Chrome or Edge. For anything missing it shows the install command with **Copy**
-and **Run** (opens a terminal running it, for you to watch and answer). Once it is installed, click **Re-check**. A Mac
-without Homebrew gets a **Homebrew** row first. The optional KapeCut skill for Claude Code installs with the **Install
-skill** button. An Agent can wait: without one you can still start a Project. With an Agent already installed, **Copy Prompt** copies one prompt that has it install the rest for you.
+Clips and Export need the video tools (FFmpeg). If your computer has none, KapeCut gets them by
+itself when you open a Project, 33 to 69 MB, and shows a line under the header until they are there. You can go on
+meanwhile. Without internet it says so: click **Try again** when you are back online.
+
+Your films are written by an Agent: Claude Code, Codex, OpenCode, Gemini CLI, Grok CLI or Cursor Agent. It can wait: without one
+you can still start a Project. **Settings > Setup** lists everything KapeCut looks for.
 
 ## Run from source
 
 Needs:
 
 - Node 24, or 26 and newer (`npm ci` stops on any other: vitest skips Node 25)
-- ffmpeg 4.4 or newer on your PATH, with ffprobe (Export encodes with them)
+- ffmpeg 4.4 or newer on your PATH, with ffprobe, for the tests. The app itself fetches them when they are missing (not on Linux)
 - an Agent on your PATH that writes the Scenes: [Claude Code](https://claude.com/claude-code) (suggested), Codex,
   OpenCode, Gemini CLI, Grok CLI or Cursor Agent
 - optional, for Claude Code: the KapeCut skill in `~/.claude/skills/kapecut` (KapeCut installs it for you, see below)
-- Chrome or Edge (the Agent checks each Scene with a still from it; Windows ships with Edge)
+- optional: Chrome or Edge (the Agent checks each Scene with a still from it; Windows ships with Edge)
 
 ```sh
 npm ci
 npm run dev
 ```
 
-KapeCut checks all of these on every launch. While ffmpeg or a browser is missing, the Setup window stands in for the editor and
+KapeCut checks all of these on every launch. On Linux, while ffmpeg is missing, the Setup window stands in for the editor and
 nothing opens. It shows the install command for your OS with Copy and Run buttons (Run opens a visible terminal
 running that row's fixed command, never anything typed in the page) and an **Install skill** button. With an Agent
 found, **Copy Prompt** copies one prompt that has it run the other install commands. Install what is missing, then press **Re-check**. Settings lists the same checks.
@@ -136,4 +137,5 @@ e2e and shots keep the KapeCut window see-through, click-through and unfocused; 
 
 ## License
 
-MIT, except the icons in `src/renderer/icons.ts` (Jiggicons, licensed for KapeCut only). See [LICENSE](LICENSE).
+MIT, except the icons in `src/renderer/icons.ts` (Jiggicons, licensed for KapeCut only). FFmpeg, which KapeCut fetches and runs as a
+separate program, is under the GNU GPL ([ADR 0020](docs/adr/0020-the-video-tools.md)). See [LICENSE](LICENSE).

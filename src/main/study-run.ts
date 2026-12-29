@@ -27,7 +27,7 @@ type Tell = (study: Study) => void
  * itself. Each moment is held against the measurement and kept at once, so a study that ends early goes on from there. The Agent
  * works in a folder of its own outside the Project, with those stills, and nothing it writes is used but the descriptions.
  */
-export async function studyVideo(project: string, agent: AgentName, o: { agents: Agents; signal: AbortSignal; tell: Tell; measure?: typeof measureVideo }): Promise<void> {
+export async function studyVideo(project: string, agent: AgentName, o: { agents: Agents; signal: AbortSignal; tell: Tell; measure?: typeof measureVideo; ready?: (signal: AbortSignal) => Promise<void> }): Promise<void> {
   const follow = (await readBrief(project))?.follow
   if (!follow) throw new Error('Add the video to follow first')
   const file = join(project, follow.file)
@@ -35,6 +35,7 @@ export async function studyVideo(project: string, agent: AgentName, o: { agents:
   const say = (more: Partial<Study>) => o.tell((study = { ...study, ...more }))
   const over = () => o.signal.throwIfAborted()
   say({})
+  await o.ready?.(o.signal) // the video tools, for the measuring and the stills (ADR 0020)
 
   const key = await keyOf(file)
   let measured = await readMeasured(project, key)
