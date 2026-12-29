@@ -27,8 +27,10 @@ export type Work = {
   /** The page draws and checks the film, or lists what is in it. null: it could not. */
   look: (look: Look) => Promise<Seen[] | null>
   list: () => Promise<FilmList | null>
-  /** Waits a while for the words of the user's clips (#120). */
+  /** Waits a while for the words of the user's clips and sound files (#120). */
   heard?: (stop: AbortSignal) => Promise<void>
+  /** The AI gave the film captions, and the user's No took them out again: they are told. */
+  refused?: () => void
   doing: (doing: Doing, ask?: Ask) => void
   /** edits.json was changed for the AI: the page reads it again. */
   edited: () => void
@@ -63,7 +65,7 @@ export async function work(o: Work, prompt: string | null): Promise<Over> {
       if (end.kind !== 'done') return over(end)
       said = last
       if (!(await scenesNow(project)).length) return over(DONE)
-      await captionsAsTold(project)
+      if (await captionsAsTold(project)) o.refused?.()
       await put({ step: 'look' })
     }
   }
@@ -138,10 +140,12 @@ async function ready(o: Work, follow: Awaited<ReturnType<typeof planFor>>) {
   await prepareClips(o.project, o.stop).catch(failed('The clips'))
 }
 
-/** Captions are on or off as the user said, whatever the AI made of it (#120). */
+/** Captions are on or off as the user said, whatever the AI made of it (#120). True: it had made some, and they are out. */
 async function captionsAsTold(project: string) {
   const told = (await readBrief(project))?.captions
+  const had = (await captionsNow(project))?.startsWith('{') ?? false
   if (told !== undefined) await saveCaptions(project, told).catch((e) => console.error('[kapecut] The captions could not be turned on or off:', e))
+  return had && told === false
 }
 
 /** So a cut or a fade the AI wrote is not taken for one of the user's after KapeCut was closed. */

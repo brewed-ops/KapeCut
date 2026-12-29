@@ -60,6 +60,8 @@ was, and `files` stands beside it. A Project from before has no `files`, and an 
   Mac's own `sips`; elsewhere it is refused with what to do. A sound the app does not play becomes a FLAC. A GIF gives its first picture.
 - **A logo** is a picture whose name says so. The Agent may see that another one is.
 
+- **A sound is a voice or music**, `voice` `true` or `false`: guessed as it comes in, and the user's to change (ADR 0023). A sound of an older list is looked at when the Project opens.
+
 Considered: a second folder and list for them (two of everything that can go wrong in the middle of a copy, and the Agent would have to look in two places).
 
 **Only what is heard is decoded.** Decoded, a voice takes up to 23 MB a minute, and a film may use 3 seconds of a clip of 20 minutes. So when a clip comes in

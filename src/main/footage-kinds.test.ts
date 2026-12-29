@@ -4,7 +4,8 @@ import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { beforeAll, describe, expect, test } from 'vitest'
 import type { Look } from '../renderer/footage/footage'
-import { readAssets, readFootage, removeFootage, takeFootage } from './footage'
+import { guessOlder, readAssets, readFootage, readVoices, removeFootage, setVoice, takeFootage } from './footage'
+import { TALK } from './stand-in-speech'
 
 // Pictures, sound and fonts beside the clips (ADR 0017). The page draws a picture and a font; here it is a stand-in.
 const temp = (name: string) => mkdtempSync(join(tmpdir(), `kapecut-${name}-`))
@@ -71,6 +72,30 @@ describe.skipIf(skip)('taking pictures, sound and fonts', { timeout: 60_000 }, (
     // Whatever the page says it made has to be a picture.
     expect((await run(temp('project'), ['My Logo.svg'], async () => seen)).refused).toHaveLength(1)
     expect((await run(temp('project'), ['My Logo.svg'], async () => ({ ...seen, made: Buffer.from('<svg') }))).refused).toHaveLength(1)
+  })
+
+  test('a sound comes in as a voice or as music; the user\'s word on it stands, and one from an older KapeCut is looked at once', async () => {
+    const project = temp('project')
+    ff('-f', 'lavfi', '-i', TALK, at('talk.m4a'))
+    const got = await run(project, ['talk.m4a', 'song.mp3'])
+    expect(got.added).toMatchObject([{ file: 'footage/talk.m4a', voice: true }, { file: 'footage/song.mp3' }])
+    expect(got.added[1]).not.toHaveProperty('voice')
+    const list = () => JSON.parse(readFileSync(join(project, '.kapecut/footage.json'), 'utf8'))
+    expect(list().files.map((f: { voice: boolean }) => f.voice)).toEqual([true, false]) // the AI reads it there
+    expect(await readVoices(project)).toMatchObject([{ file: 'footage/talk.m4a', clip: false }])
+
+    await setVoice(project, 'footage/talk.m4a', false)
+    await setVoice(project, 'footage/song.mp3', true)
+    const never = new AbortController().signal
+    expect(await guessOlder(project, never)).toBe(false)
+    expect((await readVoices(project)).map((v) => v.file)).toEqual(['footage/song.mp3'])
+    await expect(setVoice(project, 'footage/none.mp3', true)).rejects.toThrow('not there any more')
+
+    const older = list()
+    for (const f of older.files) delete f.voice
+    writeFileSync(join(project, '.kapecut/footage.json'), JSON.stringify(older))
+    expect(await guessOlder(project, never)).toBe(true)
+    expect((await readVoices(project)).map((v) => v.file)).toEqual(['footage/talk.m4a'])
   })
 
   test('sound the app cannot play is made into one it can; a video file with sound only is a sound', async () => {

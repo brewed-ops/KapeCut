@@ -158,6 +158,8 @@ export type Bridge = {
     stop(): Promise<void>
     /** Takes a clip and its voice, or another file, out of the Project, to the OS trash. The film is not looked at. */
     remove(file: string): Promise<void>
+    /** The user says whether somebody speaks in a sound file of theirs: their voice, or music. */
+    voice(file: string, voice: boolean): Promise<void>
     /** How long the voice of a clip is and how its wave looks; the first time for one an older KapeCut took in it is worked out now. null: this is no such file, or it cannot be done. */
     wave(file: string): Promise<VoiceWave | null>
     /** How far the copying is, whoever began it; null: it ended. */

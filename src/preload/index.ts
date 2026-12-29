@@ -136,6 +136,7 @@ const bridge = {
     move: (file: string): Promise<void> => ipcRenderer.invoke('footage:move', file),
     stop: (): Promise<void> => ipcRenderer.invoke('footage:stop'),
     remove: (file: string): Promise<void> => ipcRenderer.invoke('footage:remove', file),
+    voice: (file: string, voice: boolean): Promise<void> => ipcRenderer.invoke('footage:voice', file, voice),
     wave: (file: string): Promise<VoiceWave | null> => ipcRenderer.invoke('footage:wave', file),
     onProgress: (cb: (p: FootageProgress | null) => void) => void ipcRenderer.on('footage:progress', (_e, p: FootageProgress | null) => cb(p)),
     onCheck: (look: (file: string, kind: Opens) => Promise<Look>) =>

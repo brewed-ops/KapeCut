@@ -72,6 +72,13 @@ body:has(> #follow.open) > main { visibility: hidden; }
 #follow .mine b { color: var(--text); font: 500 14px/var(--lead-label) var(--sans); }
 #follow .mine div > span { margin-top: 3px; font-size: 13px; line-height: var(--lead-label); }
 #follow .mine .swap { flex: none; font-size: 13px; line-height: var(--lead-label); }
+/* What a sound is: two answers side by side, the one that counts marked. */
+#follow .mine .is { flex: none; display: flex; }
+#follow .mine .is button { height: 28px; padding: 0 9px; border: 1px solid var(--frame); background: none; color: var(--muted); font: 400 13px/var(--lead-label) var(--sans); white-space: nowrap; }
+#follow .mine .is button:first-child { border-radius: var(--radius) 0 0 var(--radius); }
+#follow .mine .is button:last-child { margin-left: -1px; border-radius: 0 var(--radius) var(--radius) 0; }
+#follow .mine .is button:hover { color: var(--text); }
+#follow .mine .is button[aria-pressed='true'] { z-index: 1; border-color: var(--accent); color: var(--text); font-weight: 600; }
 #follow .mine .out { flex: none; display: grid; place-items: center; width: 32px; height: 32px; padding: 0; border: 0; border-radius: var(--radius); background: none; color: var(--muted); }
 #follow .mine .out:hover { background: var(--panel-2); color: var(--text); }
 #follow .mine .out svg { width: 16px; height: 16px; }
@@ -80,6 +87,9 @@ body:has(> #follow.open) > main { visibility: hidden; }
   #follow .mine li:has(.swap) :is(.pic, .out) { grid-row: 1 / 3; }
   #follow .mine li .swap { grid-area: 2 / 2; justify-self: start; padding: 4px 0; }
   #follow .mine li .out { grid-column: 3; }
+  #follow .mine li:has(.is) { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 6px 11px; }
+  #follow .mine li:has(.is) .out { grid-area: 1 / 3; }
+  #follow .mine li .is { grid-area: 2 / 2 / auto / 4; }
 }
 
 #follow .tell { min-height: 0; display: flex; flex-direction: column; gap: 9px; }

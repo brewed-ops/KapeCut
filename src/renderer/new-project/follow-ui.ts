@@ -3,7 +3,7 @@ import { seesSays } from '../connect/words'
 import { kapecut } from '../bridge'
 import { $, errorText } from '../dom'
 import { stillOf } from '../files/files-ui'
-import { progressSays, unseenSays, type Asset, type Clip, type FootageProgress, type Into, type Own, type Taken } from '../footage/footage'
+import { isSpoken, progressSays, unseenSays, type Asset, type Clip, type FootageProgress, type Into, type Own, type Taken } from '../footage/footage'
 import { captionsQuestion } from '../captions/ask-ui'
 import { icon, type IconName } from '../icons'
 import { provide } from '../menus/commands'
@@ -174,7 +174,7 @@ export function wireFollow(o: { back: () => unknown; study: () => Promise<boolea
       if (hadFocus && !(b.el.contains(document.activeElement) && document.activeElement!.checkVisibility())) (adding ? b.stop : has ? b.act : b.drop).focus()
     }
     $('no-footage').classList.toggle('gone', mine().length > 0)
-    captions.show(clips.filter((c) => c.voice).length)
+    captions.show(mine().filter(isSpoken).length)
     const adding = busyBox()
     if (adding !== 'footage') waits.splice(0).forEach((go) => go())
     const words = !!notes.value.trim()
@@ -190,7 +190,9 @@ export function wireFollow(o: { back: () => unknown; study: () => Promise<boolea
     const had = new Map([...list.children].map((el) => [(el as HTMLElement).dataset.key, el as HTMLElement]))
     const rows = mine().map((own) => {
       const key = `${own.file}?v=${came.get(own.file) ?? 0}`
-      return had.get(key) ?? rowOf(own, key)
+      const row = had.get(key) ?? rowOf(own, key)
+      row.querySelectorAll('.is button').forEach((b, i) => b.setAttribute('aria-pressed', String(isSpoken(own) === !i)))
+      return row
     })
     if (rows.length === list.children.length && rows.every((row, i) => row === list.children[i])) return
     const added = had.size ? rows.filter((row) => !row.isConnected) : []
@@ -200,7 +202,7 @@ export function wireFollow(o: { back: () => unknown; study: () => Promise<boolea
   const rowOf = (own: Own, key: string) => {
     const row = document.createElement('li')
     row.dataset.key = key
-    row.innerHTML = `<span class="pic" aria-hidden="true">${icon(KIND_ICON['kind' in own ? own.kind : 'video'])}</span><div><b></b><span></span></div>${'kind' in own ? '' : `<button class="swap" title="${BOXES.footage.title}">${BOXES.footage.swap}</button>`}<button class="out">${icon('dismiss')}</button>`
+    row.innerHTML = `<span class="pic" aria-hidden="true">${icon(KIND_ICON['kind' in own ? own.kind : 'video'])}</span><div><b></b><span></span></div>${'kind' in own ? '' : `<button class="swap" title="${BOXES.footage.title}">${BOXES.footage.swap}</button>`}${'kind' in own && own.kind === 'sound' ? '<div class="is" role="group"><button>My voice</button><button>Music</button></div>' : ''}<button class="out">${icon('dismiss')}</button>`
     const [pic, name, detail, out] = ['.pic', 'b', 'div > span', '.out'].map((q) => row.querySelector<HTMLElement>(q)!)
     pic.classList.toggle('font', 'kind' in own && own.kind === 'font')
     name.textContent = name.title = own.name
@@ -211,6 +213,10 @@ export function wireFollow(o: { back: () => unknown; study: () => Promise<boolea
     const swap = row.querySelector<HTMLElement>('.swap')
     swap?.setAttribute('aria-label', `${BOXES.footage.swap}: ${own.name}`)
     swap?.addEventListener('click', () => void move('footage', own.file))
+    // KapeCut guessed which of the two it is; the user knows.
+    const is = row.querySelector('.is')
+    is?.setAttribute('aria-label', `What ${own.name} is`)
+    is?.querySelectorAll('button').forEach((b, i) => b.addEventListener('click', () => void sayVoice(own, !i)))
     const small = 'small' in own && own.small
     if (!('kind' in own)) void pictureOf(own.file).then((c) => pic.replaceChildren(copyOf(c, 96)), () => {}) // the icon stays
     else if (small) {
@@ -304,6 +310,11 @@ export function wireFollow(o: { back: () => unknown; study: () => Promise<boolea
       const outs = screen.querySelectorAll<HTMLElement>('.mine .out')
       ;(outs[Math.min(at, outs.length - 1)] ?? boxes[1].drop).focus()
     }
+  }
+  const sayVoice = async (own: Own, voice: boolean) => {
+    said.footage = ''
+    await kapecut.footage.voice(own.file, voice).catch((e) => (said.footage = `${errorText(e)}.`))
+    await refresh()
   }
   kapecut.footage.onProgress((p) => {
     progress = p

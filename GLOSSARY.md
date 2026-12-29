@@ -168,11 +168,15 @@ What the user gives a film to be used in it: Clips, and pictures, a logo, sounds
 _Avoid_: assets, media, uploads
 
 **Voice**:
-The sound of a **Clip** as an **Audio file** that names its Scene. It has its start in Scene time and is heard wherever a **Strip** shows that Scene, so it is always with its picture: it moves, is cut and goes away with the Scene, and is silent on a **Hold**.
+The sound of a **Clip** as an **Audio file** that names its Scene. It has its start in Scene time and is heard wherever a **Strip** shows that Scene, so it is always with its picture: it moves, is cut and goes away with the Scene, and is silent on a **Hold**. A **Voice recording** is one too.
 _Avoid_: linked audio, original sound
 
+**Voice recording**:
+A sound among **Your files** in which the user talks, `voice` in `.kapecut/footage.json`. KapeCut guesses whether a sound is one or music and the user can say otherwise (ADR 0023). It leads the film, as an **Audio file** over all of it, or in pieces that name their Scene. In the interface it is "My voice".
+_Avoid_: voice-over, narration
+
 **Captions**:
-What is said in the user's Clips, as words on screen in time with their Voice (ADR 0023). KapeCut hears the words and makes the lines; each line is a Part of the Scene that has the Voice, and the user corrects it like any other. The Agent sets only how they look.
+What is said in the user's Clips and **Voice recordings**, as words on screen in time with the voice (ADR 0023). KapeCut hears the words and makes the lines; each line is a Part of the Scene in which it is said, and the user corrects it like any other. The Agent sets only how they look.
 _Avoid_: subtitles, transcript
 
 **Slip**:
@@ -389,7 +393,7 @@ The set of Pixel KAPE pictures (poses, mouth shapes, blinks) that Scenes can pla
 - An **Export** produces one MP4 at one **Export resolution**
 - A **Project** has at most one **Narration**
 - A **Clip** has at most one **Voice**
-- A **Scene** with a **Voice** has zero or more **Captions**, made anew from the words and never stored
+- A **Scene** in which a **Voice** or **Voice recording** is heard has zero or more **Captions**, made anew from the words and never stored
 - A **Project** is posted on zero or more **Platforms**; together they leave one **Safe zone**
 - A **Note** belongs to one **Project** and has exactly one **Mark**
 - A **Project** has zero or more **Audio files**, each placed in **Project time**

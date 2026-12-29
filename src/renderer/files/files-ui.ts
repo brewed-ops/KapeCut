@@ -62,6 +62,28 @@ export function wireFiles(opts: { dir: string; scenes: () => string[]; audio: ()
   const say = (text: string) => (status.textContent = text)
   let refreshes = 0 // a later refresh wins, so two quick saves never list out of order
   let listed: Set<string> | undefined // undefined until the first list, which shows at once
+  // The user's own sounds: a voice, whose words can be captions, or music. KapeCut guessed, and they can say otherwise.
+  let sounds = new Map<string, boolean>()
+  const showSounds = () => {
+    for (const li of list.querySelectorAll<HTMLElement>(':scope > li')) {
+      const voice = sounds.get(li.dataset.file!)
+      const has = li.querySelector<HTMLButtonElement>('.is')
+      if (voice === undefined) has?.remove()
+      else {
+        const is = has ?? li.insertBefore(Object.assign(document.createElement('button'), { className: 'is' }), li.firstChild)
+        is.textContent = voice ? 'My voice' : 'Music'
+        is.title = voice ? 'Your voice, for captions. Click if it is music' : 'Music. Click if it is your voice'
+        is.setAttribute('aria-label', `${li.dataset.file}: ${voice ? 'your voice. Make it music' : 'music. Make it your voice'}`)
+        is.onclick = () => kapecut.footage.voice(li.dataset.file!, !voice).then(readSounds, (e) => say(errorText(e)))
+      }
+    }
+  }
+  const readSounds = async () => {
+    const own = await kapecut.footage.files().catch(() => null)
+    if (!own) return
+    sounds = new Map(own.flatMap((o) => (o.kind === 'sound' ? [[o.file, !!o.voice]] : [])))
+    showSounds()
+  }
   // Pictures are drawn as their tile first scrolls into view. Waves and stills one at a time: each reads its whole file.
   const seen = new IntersectionObserver(
     (all) => {
@@ -134,6 +156,7 @@ export function wireFiles(opts: { dir: string; scenes: () => string[]; audio: ()
       prev = li
     }
     empty.hidden = all.length > 0
+    void readSounds()
     menusChanged() // Sound lists the audio files
   }
   const row = (file: string) => {

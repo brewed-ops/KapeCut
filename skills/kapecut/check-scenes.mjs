@@ -16,7 +16,7 @@ import { homedir, tmpdir } from 'node:os'
 import { delimiter, dirname, join, relative, resolve } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import './kc-parts.js' // puts kcParts on globalThis
-import { captionParts, readWords, WORDS } from './captions.mjs'
+import { captionParts, readStyle, readWords, WORDS } from './captions.mjs'
 import { covered, readPlatforms } from './safe-zones.mjs'
 import { sameFilm, tryParts } from './same-film.mjs'
 import { isVoiceOf, outOfStep, playSound, readCut } from './sounds.mjs'
@@ -95,10 +95,21 @@ const editsFile = join(dir, 'edits.json')
 const { scenes: edits, problems: editProblems } = globalThis.kcParts.readEdits(existsSync(editsFile) ? readFileSync(editsFile, 'utf8') : '')
 /** A Scene's path as edits.json has it. */
 const editKey = (file) => String(file).split('/').filter((p) => p && p !== '.').join('/')
-// What KapeCut heard in the user's clips (#120): it puts the captions in the Scenes, here as there.
+// What KapeCut heard in the user's clips and voice recordings (#120): it puts the captions in the Scenes, here as there.
 const wordsFile = join(dir, WORDS)
 const words = readWords(existsSync(wordsFile) ? readFileSync(wordsFile, 'utf8') : '')
-const captionsOf = (file) => captionParts({ file, audio: project.audio, words, size, platforms, captions: project.captions })
+const captionsOf = (file) => captionParts({ file, audio: project.audio, words, size, platforms, captions: project.captions, strips: placed() })
+/** Each Strip with its place in the film, up to the first whose Scene did not open yet. */
+function placed() {
+  let at = 0
+  return strips.map((strip) => {
+    const total = totals.get(strip.file)
+    const play = strip.off || total === undefined ? undefined : playStrip(strip, total, fps)
+    const start = at
+    if (!strip.off) at += play ? play.frames / fps : NaN
+    return { file: strip.file, start, ...(play && Number.isFinite(start) && { play }) }
+  })
+}
 const lost = (id, file) => `edits.json: "${id}" in ${file} changes nothing, as its Part is gone. It is kept`
 /** Is each kc-parts.js the Scene loads there, and the one of this folder? Without it the page cannot be opened alone. */
 function checkHelper(urls, errors, warnings) {
@@ -242,6 +253,8 @@ async function checkScene(browser, url, out, own, warnings, file, lines) {
       { ...size, limit: LIMIT },
     )
     totals.set(file, total)
+    // A voice with a place of its own in the film: what it says here is known once this Scene's length is.
+    if (readStyle(project.captions)) await page.evaluate((given) => window.kcParts?.live?.captions(given), captionsOf(file))
     // KapeCut skips a bad Part and plays the Scene; here it fails, so it gets fixed.
     const { parts: listed, problems } = await page.evaluate(`(() => {
       ${READ_PARTS}
