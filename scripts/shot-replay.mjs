@@ -1,5 +1,6 @@
 // A Replay build (#78) Frame by Frame on the Crew's own clock, at 1440 x 900, in the wide and the 9:16 window.
-// Usage: node scripts/shot-replay.mjs [outDir] [wide|tall|both] [--clip]   (default: test-results/replay both). Build first.
+// Usage: node scripts/shot-replay.mjs [outDir] [wide|tall|both] [--clip] [--looks]   (default: test-results/replay both). Build first.
+// --looks: a few moments in the smallest window (1000 x 700) and in Light, Coffee and Glass, as {wide,tall}-{small,light,coffee,glass}-<s>.png.
 // Writes: {wide,tall}-<seconds since the key>.png, and with --clip {wide,tall}.mp4 at 30 fps (needs ffmpeg). Prints the script time.
 import { _electron as electron } from '@playwright/test'
 import { spawnSync } from 'node:child_process'
@@ -10,8 +11,8 @@ import readyEnv from './ready-env.mjs'
 
 delete process.env.ELECTRON_RUN_AS_NODE // VS Code's terminal sets it to 1, and Electron then starts as plain Node
 const dropEnv = readyEnv()
-const args = process.argv.slice(2).filter((a) => a !== '--clip')
-const clip = process.argv.includes('--clip')
+const args = process.argv.slice(2).filter((a) => !a.startsWith('--'))
+const [clip, looks] = ['--clip', '--looks'].map((a) => process.argv.includes(a))
 const out = resolve(args[0] ?? 'test-results/replay')
 mkdirSync(out, { recursive: true })
 
@@ -23,7 +24,7 @@ const g = document.getElementById('c').getContext('2d')
 window.TOTAL = ${total}
 window.PARTS = [
   { lane: 'light', label: '${bg}', from: 0, to: ${total}, color: '${bg}' },
-  { lane: 'type', label: '${word}', from: 0.1, to: ${total * 0.8}, ease: 'pop', box: { x: ${w * 0.1}, y: ${h * 0.35}, w: ${w * 0.7}, h: ${h * 0.2} } },
+  { lane: 'type', label: '${word}', from: 0.1, to: ${total * 0.8}, ease: 'pop', box: { x: ${w * 0.09}, y: ${h / 2 - w * 0.14}, w: ${w * 0.72}, h: ${w * 0.19} } },
   { lane: 'type', label: 'second line', from: ${total * 0.45}, to: ${total}, box: { x: ${w * 0.1}, y: ${h * 0.6}, w: ${w * 0.4}, h: ${h * 0.1} } },
   { lane: 'layout', label: 'keycap', from: 0.3, to: ${total - 0.1}, box: { x: ${w * 0.6}, y: ${h * 0.6}, w: ${w * 0.3}, h: ${h * 0.25} } },
   { lane: 'camera', label: 'push in', from: 0, to: ${total * 0.6}, ease: 'settle' },
@@ -46,6 +47,7 @@ const wav = (seconds) => { // a click on every half second
   return b
 }
 const STILLS = [0, 0.2, 0.45, 0.7, 0.8, 1.5, 2.6, 2.7, 2.8, 4, 6.5, 6.9, 7.2, 7.35, 7.45, 7.55, 7.7, 8.1]
+const LOOKS = [0, 0.45, 2.7, 4.1, 7.45, 8.1]
 const END = 9 // s: past the start of the film, with the last ones home
 
 async function shootFilm(shape, w, h) {
@@ -74,7 +76,7 @@ async function shootFilm(shape, w, h) {
       }
     })
     await page.locator('#replay').click()
-    await page.waitForTimeout(400) // the code of the first Scenes is read
+    await page.locator('#replay-stage .key').waitFor() // the pictures are made
     const took = []
     const pass = async (n) => took.push(...(await page.evaluate(async (n) => {
       const ms = []
@@ -97,7 +99,31 @@ async function shootFilm(shape, w, h) {
     }
     await page.locator('#replay-stage .key').click()
     let shots = 0
-    if (clip) for (let i = 0; i <= END * 30; i++) (await to(i / 30), await page.screenshot({ path: join(frames, `${String(shots++).padStart(4, '0')}.jpg`), type: 'jpeg', quality: 90 }))
+    if (looks) {
+      for (const look of ['small', 'light', 'coffee', 'glass']) {
+        await page.setViewportSize(look === 'small' ? { width: 1000, height: 700 } : { width: 1440, height: 900 })
+        await page.evaluate((theme) => (document.documentElement.dataset.theme = theme), look === 'small' ? 'dark' : look)
+        await page.waitForTimeout(300)
+        await page.keyboard.press('Escape')
+        await page.evaluate(() => { for (let i = 0; i < 300; i++) window.kapecutCrew.frame(1 / 60) }) // the last cursors go home
+        if (look === 'small') {
+          // One Scene slow to draw: the Stage says it is getting ready
+          await page.evaluate(() => {
+            const w = document.querySelectorAll('#stage iframe')[3].contentWindow
+            const draw = w.renderAt
+            w.renderAt = async (t) => (await new Promise((r) => setTimeout(r, 1500)), (w.renderAt = draw)(t))
+          })
+          await page.keyboard.press('r')
+          await page.waitForTimeout(700)
+          await page.screenshot({ path: join(out, `${shape}-getting-ready.png`) })
+        } else await page.keyboard.press('r')
+        await page.locator('#replay-stage .key').waitFor()
+        await page.screenshot({ path: join(out, `${shape}-${look}-key.png`) })
+        at = 0
+        await page.locator('#replay-stage .key').click()
+        for (const s of LOOKS) (await to(s), await page.screenshot({ path: join(out, `${shape}-${look}-${s.toFixed(2)}.png`) }))
+      }
+    } else if (clip) for (let i = 0; i <= END * 30; i++) (await to(i / 30), await page.screenshot({ path: join(frames, `${String(shots++).padStart(4, '0')}.jpg`), type: 'jpeg', quality: 90 }))
     else for (const s of STILLS) (await to(s), await page.screenshot({ path: join(out, `${shape}-${s.toFixed(2)}.png`) }))
     took.sort((a, b) => a - b)
     console.log(`${shape}: script a Frame, less the Scenes' own drawing: median ${took[took.length >> 1].toFixed(2)} ms, 95% ${took[Math.floor(took.length * 0.95)].toFixed(2)} ms, most ${took.at(-1).toFixed(2)} ms`)
