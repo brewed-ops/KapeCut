@@ -5,10 +5,11 @@ import { execFileSync } from 'node:child_process'
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { basename, dirname, join, resolve } from 'node:path'
-import { measure, probe } from './measure-video.mjs'
+import { probe as probeWith } from '../src/main/study/frames.ts'
+import { measure as measureWith } from '../src/main/study/measure.ts'
 
 const USAGE = `Usage: node scripts/template-video.mjs <what> ...
-  measure <video> [--box=x,y,w,h] [--json]              cuts, moves with their timing and curve, colours, sounds
+  measure <video> [--box=x,y,w,h] [--json]              cuts, camera, moves with their timing and curve, colours, sounds
   stills <video> [folder] [--from=s] [--to=s] [--every=Frames]
                                                         numbered stills and sheets of them. Without --from or --to: the
                                                         whole video, about 10 a second. With one: every Frame
@@ -24,6 +25,20 @@ const seconds = (name) => {
   if (!text || !(Number(text) >= 0)) throw new Error(`--${name} must be a number, 0 or more`)
   return Number(text)
 }
+
+const never = new AbortController().signal
+/** Throws in plain words what is wrong with a file. */
+async function reading(file, read) {
+  if (!existsSync(file)) throw new Error(`${file} is not there`)
+  const found = await read().catch((e) => {
+    if (/^(the box|Could not run)/.test(e.message)) throw e
+    return null
+  })
+  if (!found) throw new Error(`${file} is not a video ffmpeg can read`)
+  return found
+}
+const probe = (file) => reading(file, () => probeWith({ file }, never))
+const measure = (file, { box } = {}) => reading(file, () => measureWith({ file }, { stop: never, box, keep: 600, steps: true }))
 
 /** A new or empty folder for stills, outside every git repository. */
 function outFolder(given) {
@@ -89,9 +104,18 @@ function moveLine(m, { fps }) {
   const time = `Frame ${String(m.start).padEnd(7)} ${s3(m.start / fps)}  long ${m.long} (${s3(m.long / fps)})`
   const place = `at ${m.box.x},${m.box.y} ${m.box.w}x${m.box.h}`
   const held = m.drawn < 0.7 * (m.last - m.first + 1) && m.last - m.first > 5 ? `, new picture in only ${m.drawn} of ${m.last - m.first + 1} Frames` : ''
-  const way = { in: 'comes in', out: 'leaves', moves: 'changes' }[m.way]
-  const curve = m.off > 0.03 ? `not clear: more than one thing moves here, or no plain curve. Look closer with --box=${m.box.x},${m.box.y},${m.box.w},${m.box.h} or a smaller part` : m.curve
+  const way = { in: 'comes in', out: 'leaves', moves: 'changes', changes: 'changes' }[m.way]
+  const curve = m.curve === null ? 'over footage, so only when and where' : m.off > 0.03 ? `not clear: more than one thing moves here, or no plain curve. Look closer with --box=${m.box.x},${m.box.y},${m.box.w},${m.box.h} or a smaller part` : m.curve
   return `  ${time}  ${way}, ${m.how}${by ? ` (${by})` : ''}, ${curve}${held}  ${place}`
+}
+
+/** What the camera does in one Scene, a line for each move. */
+function cameraLines({ state, moves, shake }, { fps }) {
+  if (state === 'unsure') return ['cannot be told']
+  const by = ({ kind, size }) => (kind === 'zoom' ? `${size} times as large` : kind === 'turn' ? `${size} degrees` : `${(size * 100).toFixed(1)}% of the picture's ${kind === 'pan' ? 'width' : 'height'}`)
+  const lines = moves.map((v) => `${v.kind} ${v.way} from ${s3(v.start / fps)}, long ${s3(v.long / fps)}, ${by(v)}, ${v.curve ?? 'uneven'}${v.whip ? ', a whip' : ''}`)
+  if (shake) lines.push(`by hand: shakes ${(shake.size * 100).toFixed(2)}% of the short side, ${shake.perSecond} times a second`)
+  return lines.length ? lines : ['still']
 }
 
 function report(m) {
@@ -99,6 +123,7 @@ function report(m) {
   if (!m.steady) lines.push('Its Frames are not evenly spaced (a phone or screen recording): they are counted at a steady rate, so a time can be one Frame off')
   lines.push('', `Cuts: ${m.cuts.length}`, ...m.cuts.map((c) => `  Frame ${String(c.frame).padEnd(7)} ${s3(c.time)}`))
   lines.push('', `Scenes: ${m.scenes.length}`, ...m.scenes.map((s) => `  Frame ${s.from} to ${s.to}  ${s3((s.to - s.from) / m.fps)}  ends on ${s.colors.map((c) => `${c.color} ${(c.share * 100).toFixed(1)}%`).join(', ')}`))
+  lines.push('', 'Camera:', ...m.scenes.flatMap((s) => cameraLines(s.camera, m).map((line) => `  Frame ${String(s.from).padEnd(7)} ${line}`)))
   lines.push('', `Moves: ${m.moves.length}`, ...m.moves.map((v) => moveLine(v, m)))
   const events = [...m.cuts.map((c) => ({ f: c.frame, what: 'cut' })), ...m.moves.map((v) => ({ f: v.start, what: 'move' }))]
   lines.push('', m.sound ? `Sounds that start: ${m.sounds.length}` : 'No sound')
@@ -110,7 +135,7 @@ function report(m) {
 }
 
 async function stills([video, folder]) {
-  const info = probe(video)
+  const info = await probe(video)
   const [from, to, every] = [seconds('from'), seconds('to'), seconds('every')]
   const step = every ?? (from === undefined && to === undefined ? Math.max(1, Math.round(info.fps / 10)) : 1)
   if (!Number.isInteger(step) || step < 1) throw new Error('--every must be a whole number of Frames, 1 or more')
@@ -169,7 +194,7 @@ function differences(a, b) {
 
 async function compare([source, result, folder]) {
   if (!result) throw new Error('compare needs the source and the result')
-  const [a, b] = [probe(source), probe(result)]
+  const [a, b] = [await probe(source), await probe(result)]
   const end = Math.min(a.duration, b.duration)
   // Not given: twelve moments, spread evenly, none on the very first or last Frame.
   const asked = option('at')?.split(',') ?? Array.from({ length: 12 }, (_, i) => String((end * (i + 0.5)) / 12))
