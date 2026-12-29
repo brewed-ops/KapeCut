@@ -27,6 +27,14 @@ to the trash only with its last one.
 app gives each one it makes an `id`, so an edit finds it after the Agent renamed it; one the Agent writes may have none. A
 film without markers has no such key, and nothing the app does adds it but the first marker.
 
+**What an entry of `audio` may say (#99).** Beside `file`, `start` and `volume`: `from` and `to`, seconds into the file, for the
+piece that plays, and `fadeIn` and `fadeOut`, seconds. Each is left out until used, and the app takes it out again when it says
+nothing, so a film with plain sounds keeps its file. `skills/kapecut/sounds.mjs` is the one place that knows which piece plays and
+how loud it is at any moment, as a list of points with straight lines between. Playback ramps along those points, the Export hands the same
+ones to ffmpeg (`src/main/mix.ts`), and the final check reads the same rules. The page tells the Export how long it decoded each file to be,
+so a piece without `to` and its fade end at the same moment in both. A new thing that changes loudness goes into `gainPoints` there, nowhere
+else. A sound cut past the end of its file plays nothing: its Lane says so, and it stops no Export.
+
 **The values of Parts are not in it.** What the user changes inside a Scene goes to `edits.json`, a file only the app writes (ADR 0015).
 
 **Every edit can be undone (#91).** Main keeps one list of steps for the open Project (`src/main/undo-list.ts`), beside

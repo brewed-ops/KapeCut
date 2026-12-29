@@ -5,6 +5,7 @@ import { clamp, type CursorId, type Goal, type World } from '../crew/motion'
 import { $ } from '../dom'
 import { askFirst, menusChanged, provide } from '../menus/commands'
 import { peaks, type Lane as AudioLane } from '../viewer/audio'
+import { playSound } from '../viewer/sounds'
 import { fullColour, PART_LANES, type FilmPart } from '../viewer/parts'
 import type { Size } from '../viewer/project'
 import type { createTransport } from '../viewer/transport'
@@ -46,7 +47,7 @@ const CUT = 200 // characters of a line: more never fits the panel
 const DEEP = 300_000 // characters: colouring reads a file from its start, so code further in stays plain
 const PEAKS_PER_SECOND = 20
 /** Commands that change nothing of what a replay shows. */
-const CALM = ['mute', 'live-cursors', 'connect', 'guide', 'settings', 'fix-prompt', 'parts-prompt', 'editable-prompt', 'restyle-prompt', 'copy', 'select-all', 'replay-build']
+const CALM = ['mute', 'loop', 'live-cursors', 'connect', 'guide', 'settings', 'fix-prompt', 'parts-prompt', 'editable-prompt', 'restyle-prompt', 'copy', 'select-all', 'replay-build']
 /** What takes no click or key until the film plays. */
 const ASIDE = '.side, #note-tools, #connect-bar, #transport, #zoom, #tl-body, #code, #motion, #parts, #crew-log, #notes'
 const WORDS = { empty: 'Replay', press: 'Replay, crew building', build: 'Replay, crew building', back: 'Replay, back to the start', play: 'Replay, playing' }
@@ -87,10 +88,13 @@ export function wireReplay(o: Wiring) {
     const film = o.film()
     const calm = matchMedia('(prefers-reduced-motion: reduce)').matches
     // The rows of the Audio files that are heard; a file that failed or starts after the end has none
-    const heard = o.lanes().flatMap(({ file, start, buffer }, row) => {
-      if (!buffer || start >= film.duration) return []
-      const channels = Array.from({ length: buffer.numberOfChannels }, (_, c) => buffer.getChannelData(c))
-      return [{ row, sound: { name: file, start, end: start + buffer.duration, peaks: peaks(channels, Math.ceil(buffer.duration * PEAKS_PER_SECOND)) } }]
+    const heard = o.lanes().flatMap((lane, row) => {
+      const { file, start, buffer } = lane
+      const { from, len } = playSound(lane, buffer?.duration ?? 0)
+      if (!buffer || !len || start >= film.duration) return []
+      const at = (t: number) => Math.round(t * buffer.sampleRate)
+      const channels = Array.from({ length: buffer.numberOfChannels }, (_, c) => buffer.getChannelData(c).subarray(at(from), at(from + len)))
+      return [{ row, sound: { name: file, start, end: start + len, peaks: peaks(channels, Math.ceil(len * PEAKS_PER_SECOND)) } }]
     })
     const plan: Plan = planReplay({ ...film, size: o.size, sounds: heard.map((h) => h.sound) }, calm)
 
@@ -610,7 +614,7 @@ export function wireReplay(o: Wiring) {
   askFirst((id) => {
     if (!run || CALM.includes(id)) return true
     // Space, and the Frame steps, are the film's own once it plays: the replay sees it stop. Before that Space is the key.
-    if (run.step === 'play' && ['play', 'previous-frame', 'next-frame'].includes(id)) return true
+    if (run.step === 'play' && ['play', 'stop', 'previous-frame', 'next-frame'].includes(id)) return true
     if (id === 'play') return run.press(), false
     stop()
     return true

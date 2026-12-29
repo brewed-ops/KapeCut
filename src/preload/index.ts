@@ -154,7 +154,7 @@ const bridge = {
   export: {
     // audio: project.json's list as the page parsed it; main checks every file is inside the open Project.
     check: (audio: unknown): Promise<void> => ipcRenderer.invoke('export:check', audio),
-    begin: (defaultName: string, audio: unknown): Promise<string | null> => ipcRenderer.invoke('export:begin', defaultName, audio),
+    begin: (defaultName: string, audio: unknown, range?: unknown): Promise<string | null> => ipcRenderer.invoke('export:begin', defaultName, audio, range),
     write: (data: Uint8Array, position: number): Promise<void> => ipcRenderer.invoke('export:write', data, position),
     finish: (): Promise<void> => ipcRenderer.invoke('export:finish'),
     abort: (): Promise<void> => ipcRenderer.invoke('export:abort'),

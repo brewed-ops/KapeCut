@@ -81,6 +81,13 @@ describe('parseProject', () => {
     expect(parseProject({ size: { w: 1080, h: 1920 }, scenes: ['a.html'] }).audio).toEqual([])
   })
 
+  it('reads the cut and the fades of a sound, only those it has, and names a bad one', () => {
+    const read = (more: object) => parseProject({ size: { w: 1080, h: 1920 }, scenes: ['a.html'], audio: [{ file: 'a.mp3', start: 0, ...more }] }).audio[0]
+    expect(read({ from: 1, to: 2.5, fadeIn: 0.2, fadeOut: 0.4 })).toEqual({ file: 'a.mp3', start: 0, volume: 1, from: 1, to: 2.5, fadeIn: 0.2, fadeOut: 0.4 })
+    expect(Object.keys(read({ from: 1 }))).toEqual(['file', 'start', 'volume', 'from'])
+    expect(() => read({ from: 2, to: 1 })).toThrow('project.json: audio[0].to must be seconds into the sound file, after "from"')
+  })
+
   it('rejects invalid audio, naming the key', () => {
     const bad: [unknown, RegExp][] = [
       [{ file: 'a.mp3' }, /audio\[0\]\.start/],

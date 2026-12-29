@@ -27,7 +27,9 @@ the wide one. A new size in project.json reloads the page into the other window 
 - **Timeline**, 252 px: a 32 px row with the time, transport and Replay build, then the ruler and the Lanes in this
   order: scenes, layout, type, camera, light, moves, sound. The ruler and playhead are the only scrubber.
   Between the ruler and the Notes is a row for the markers (#95), there while the film has one; the rows then stand 2 px apart
-  instead of 3, so every Lane still fits. The ruler itself is left free for the range (#93).
+  instead of 3, so every Lane still fits. The ruler has the range (#93): a tint with an edge outside
+  each end, and a bar along its top that moves the whole; under the bar the ruler still seeks. Loop stands at the ruler's left, over the
+  Lanes' names, as the title row is full in the tall window.
   The Part Lanes (layout, type, camera, light) show once a Scene has Parts; the Parts button beside the zoom hides them.
   Parts of one Lane that are on together get a row of it each (`timeline/part-rows.ts`, #92): one row is 18 to 24 px, each more adds 15 to 21.
   The Lane's name is at its first row and stays in view while the Lane scrolls.
@@ -105,6 +107,7 @@ Every area has its own folder in `src/renderer/` for its code and its styles, so
 | #73 What follows the current Part (built) | `#motion`, `#parts` (tall window only), `#light`, `#on-screen` in the Stage's title row; `#moves` under the Part Lanes. `wireNow` returns `set(film)` and `at(t, scene)`: the time comes from outside | `now/now-ui.ts`, `now/now.css`; `timeline/moves-lane.ts`, `timeline/moves-lane.css`; the curves are `viewer/ease.ts` |
 | #94 Selection, pages not in the film | what is picked is drawn on `#strips` and `#lanes`; `#tl-around` is the drag around things; `#spare-scenes` under the Scenes grid | `timeline/selection.ts` and `timeline/film-edits.ts` (pure), `timeline/select-ui.ts` (the commands), `timeline/marquee.ts`; shots: `node scripts/shot-select.mjs` |
 | #95 Markers, snapping (built) | `#marker-lane` under the ruler, `#marker-pop` for a name; `#snap` beside the zoom, `#snap-at` the line. A drag on the Timeline asks `snapping.catchAt(edges, event, { not, fits })` on each move and calls `snapping.end()` after | `timeline/markers.ts`, `timeline/markers.css`; `timeline/snap.ts` (pure), `timeline/snapping.ts`, `timeline/snapping.css`; shots: `node scripts/shot-markers.mjs` |
+| #99 A sound's cut and fades (built) | the handles on a sound's block in `#lanes`: its ends trim, the dots at the corners fade, the grip at the bottom slips. The fades lie over the wave, which stands still under a trim | `timeline/sound-edits.ts` (pure), `timeline/sound-drags.ts`, `timeline/sound-edits.css`; the keys are in `timeline/select-ui.ts`; what is heard: `skills/kapecut/sounds.mjs`; shots: `node scripts/shot-sound.mjs` |
 | #88 Where it will be posted, safe zone | `#post-to` in the Stage's title row (just "Post to" when the row is under 520 px), `#zone-pop` under it, `#zone` over the picture and under the Note marks | `zone/zone-ui.ts`, `zone/zone.css`; the numbers: `skills/kapecut/safe-zones.mjs` |
 
 **How a panel joins the tabs.** It is a `.window` directly in `main` with an `id`, a `.titlebar` with a `.title`, and `data-tab="Name"`.

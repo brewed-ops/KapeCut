@@ -44,8 +44,8 @@ test('frameless window: the header drags, its own buttons (not on macOS) minimis
     // No native title bar or menu bar, but the menu is still set, so its accelerators work.
     const start = await win(app)
     expect(start.chrome).toBe(0)
-    expect(start.roles).toEqual(expect.arrayContaining(['copy', 'paste', 'reload', 'toggledevtools']))
-    expect(start.undo).toBe('CmdOrCtrl+Z') // the film's, and the OS's own role only while text is typed (undo.e2e.ts)
+    expect(start.roles).toEqual(expect.arrayContaining(['reload', 'toggledevtools']))
+    expect(start.undo).toBe('CmdOrCtrl+Z') // the film's, as Copy and Paste are: the OS's own roles only while text is typed (undo.e2e.ts)
 
     // The header drags the window; its controls still click.
     const region = (sel: string) => page.locator(sel).evaluate((el) => getComputedStyle(el).getPropertyValue('-webkit-app-region'))

@@ -3,6 +3,7 @@ import { execFileSync, spawnSync } from 'node:child_process'
 import { cpSync, existsSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir, userInfo } from 'node:os'
 import { join, resolve } from 'node:path'
+import { wav } from './wav'
 
 // The skill's Final check is check-scenes.mjs, run by users' Agents with plain node (#25). This runs it the way
 // skills/kapecut/SKILL.md says to, so a broken checker fails here instead of in someone's install.
@@ -118,6 +119,21 @@ test('a Scene of several Strips is checked once, with stills of what each shows;
   set(['hello.html', { file: 'cut.html', speed: 9 }])
   const bad = check()
   expect(bad.out).toContain('Scene 2 (cut.html): "speed" must be from 0.25 to 4')
+  expect(bad.code).toBe(2)
+})
+
+test('a sound cut past the end of its file is a warning, one KapeCut refuses stops the check (#99)', () => {
+  test.setTimeout(300_000)
+  const dir = project({})
+  writeFileSync(join(dir, 'tone.wav'), wav(2))
+  const json = JSON.parse(readFileSync(join(dir, 'project.json'), 'utf8'))
+  const check = (audio: unknown[]) => (writeFileSync(join(dir, 'project.json'), JSON.stringify({ ...json, audio })), run(resolve('skills/kapecut/check-scenes.mjs'), dir))
+  const { code, out } = check([{ file: 'tone.wav', start: 0, from: 0.5, to: 1.5, fadeOut: 1 }, { file: 'tone.wav', start: 1, from: 3 }])
+  expect(out).toContain('warning: audio tone.wav: It should start at 3.00s of the file, but tone.wav is only 2.00s long now, so nothing plays')
+  expect(out.match(/warning:/g)).toHaveLength(1)
+  expect(code).toBe(0)
+  const bad = check([{ file: 'tone.wav', start: 0, from: 2, to: 1 }])
+  expect(bad.out).toContain('project.json: audio[0].to must be seconds into the sound file, after "from"')
   expect(bad.code).toBe(2)
 })
 

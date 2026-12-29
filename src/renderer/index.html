@@ -224,7 +224,7 @@
           <span id="clock" hidden><span id="time">0.00s</span><span id="total"></span><span id="frame-no">F 0</span><span id="play-state">Paused</span><span id="replay-state" role="status"></span></span>
           <div class="transport" id="transport" hidden>
             <button id="back" aria-label="Previous Frame"><svg data-icon="previous-frame"></svg></button>
-            <button id="play" aria-label="Play"><svg data-icon="play.play pause.pause"></svg></button>
+            <button id="play" aria-label="Play" title="Play or pause (Space). L plays forward and J backward, each press faster: 2x, 4x, up to 8x. K stops"><svg data-icon="play.play pause.pause"></svg></button>
             <button id="fwd" aria-label="Next Frame"><svg data-icon="next-frame"></svg></button>
             <!-- one name; aria-pressed says the state (the toggle-button pattern). Shown when the Project has Audio files. -->
             <button id="mute" aria-label="Mute audio" aria-pressed="false" title="Mute audio (editor only)" hidden><svg data-icon="speaker-0 speaker-1.on speaker-mute.off"></svg></button>
@@ -249,9 +249,16 @@
           <div class="part-note" id="part-note" role="status" hidden><span id="part-note-text"></span><button id="part-note-prompt" title="Copies a prompt for your Agent: it makes the Parts of this film editable and keeps the picture">Copy prompt</button></div>
           <!-- The Lanes' names, one beside each row with data-lane; timeline-ui.ts writes them. -->
           <div class="tl-labels" id="tl-labels"></div>
+          <button id="loop" aria-pressed="false" aria-keyshortcuts="Shift+L" title="Loop (Shift+L): plays the range again and again, or the whole film when there is none. I and O mark the range at the playhead">Loop</button>
           <div class="tl-scroll" id="tl-scroll">
             <div class="tl-track" id="tl-track">
               <div class="ruler" id="ruler"></div>
+              <!-- The range (#93): timeline/range-ui.ts, timeline/range.css -->
+              <div class="range" id="range" hidden>
+                <div class="range-grab" id="range-grab" title="Drag to move the range. Shift+X clears it"></div>
+                <div class="range-edge" id="range-start" role="slider" tabindex="0" aria-label="Range start" aria-valuemin="0" aria-keyshortcuts="ArrowLeft ArrowRight Delete" title="Start of the range (I): drag or arrow keys to move it, Shift+X clears the range"></div>
+                <div class="range-edge" id="range-end" role="slider" tabindex="0" aria-label="Range end" aria-valuemin="0" aria-keyshortcuts="ArrowLeft ArrowRight Delete" title="End of the range (O): drag or arrow keys to move it, Shift+X clears the range"></div>
+              </div>
               <!-- The markers (#95): timeline/markers.ts, timeline/markers.css -->
               <div class="marker-lane" id="marker-lane" hidden></div>
               <div class="note-lane" id="note-lane" data-lane="notes"></div>
@@ -288,6 +295,13 @@
       <p class="detail">Its page moves to the trash.</p>
       <p id="delete-scene-status" role="status"></p>
       <div class="row"><button id="delete-scene-cancel">Cancel</button><button class="primary" id="delete-scene-ok"><svg data-icon="delete"></svg>Delete</button></div>
+    </dialog>
+    <!-- What to export, asked when the film has a range (#93). main.ts -->
+    <dialog class="confirm" id="export-what" aria-labelledby="export-what-title" closedby="any">
+      <h2 class="eyebrow" id="export-what-title">Export</h2>
+      <p id="export-what-text"></p>
+      <p class="detail">Clear the range (Shift+X) and Export takes the whole film without asking.</p>
+      <div class="row"><button id="export-what-cancel">Cancel</button><button id="export-film">Whole film</button><button class="primary" id="export-range" autofocus>Export the range</button></div>
     </dialog>
     <!-- The question before a Style whose files were edited is replaced (#83). style/use-template.ts -->
     <dialog class="confirm" id="replace-style" aria-labelledby="replace-style-title" closedby="any">

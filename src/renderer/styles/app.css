@@ -9,6 +9,8 @@
 @import '../timeline/moves-lane.css';
 @import '../timeline/markers.css';
 @import '../timeline/snapping.css';
+@import '../timeline/range.css';
+@import '../timeline/sound-edits.css';
 @import '../now/now.css';
 @import '../crew/crew.css';
 @import '../style/style-screen.css';

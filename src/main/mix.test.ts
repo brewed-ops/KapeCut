@@ -3,7 +3,7 @@ import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import { audioInputs, remuxArgs, type AudioInput } from './mix'
+import { audioInputs, readRange, remuxArgs, type AudioInput } from './mix'
 
 // Real ffmpeg, as Export runs it. CI installs it before Vitest; a machine without it skips these, CI never does.
 const skip = !process.env.CI && !!spawnSync('ffmpeg', ['-version'], { windowsHide: true }).error
@@ -42,6 +42,7 @@ beforeAll(() => {
   ff(['-v', 'error', '-f', 'lavfi', '-i', 'sine=frequency=1000:duration=0.5', join(dir, 'tone.wav')])
   ff(['-v', 'error', '-f', 'lavfi', '-i', 'sine=frequency=500:duration=10:sample_rate=22050', join(dir, 'long.wav')])
   ff(['-v', 'error', '-f', 'lavfi', '-i', 'sine=frequency=1000:duration=0.5,pan=stereo|c0=c0|c1=c0', join(dir, 'stereo.wav')])
+  ff(['-v', 'error', '-f', 'lavfi', '-i', "sine=frequency=1000:duration=3,volume='if(between(t,1,2),0,1)':eval=frame", join(dir, 'gap.wav')])
   // 5.1 with sound only in the back left channel.
   ff(['-v', 'error', '-f', 'lavfi', '-i', 'sine=frequency=1000:duration=0.5,pan=5.1|c4=c0', join(dir, 'surround.wav')])
 }, 30_000)
@@ -61,6 +62,42 @@ describe.skipIf(skip)('remuxArgs', () => {
     expect(peak(out, 0, 0.9)).toBeLessThan(-60) // silent before its start
     expect(peak(out, 1.05, 1.45)).toBeCloseTo(-18 - 6, 0) // volume 0.5 = -6 dB
     expect(peak(out, 1.6, 3)).toBeLessThan(-60) // and after it ends
+  }, 30_000)
+
+  it('plays only the piece a file is cut to, at its start, and what was cut off is silent', () => {
+    // 1 s of tone, 1 s of silence, 1 s of tone: cut to 0.5-2.5 the silence is in the middle.
+    const out = mixInto('cut.mp4', [{ file: 'gap.wav', start: 0.5, volume: 1, from: 0.5, to: 2.5 }])
+    expect(peak(out, 0, 0.45)).toBeLessThan(-60)
+    expect(peak(out, 0.55, 0.95)).toBeCloseTo(-18, 0)
+    expect(peak(out, 1.05, 1.95)).toBeLessThan(-50)
+    expect(peak(out, 2.05, 2.45)).toBeCloseTo(-18, 0)
+    expect(peak(out, 2.55, 3)).toBeLessThan(-60)
+  }, 30_000)
+
+  it('fades in a straight line, to the end of the piece that plays; the file\'s length says where that is', () => {
+    const out = mixInto('fade.mp4', [{ file: 'long.wav', start: 0, volume: 1, from: 8, fadeIn: 1, fadeOut: 1, length: 10 }])
+    expect(peak(out, 0, 0.02)).toBeLessThan(-18 - 30)
+    expect(peak(out, 0.49, 0.51)).toBeCloseTo(-18 - 6, 0)
+    expect(peak(out, 0.98, 1.02)).toBeCloseTo(-18, 0)
+    expect(peak(out, 1.49, 1.51)).toBeCloseTo(-18 - 6, 0)
+    expect(peak(out, 1.74, 1.76)).toBeCloseTo(-18 - 12, 0)
+    expect(peak(out, 2.05, 3)).toBeLessThan(-60)
+  }, 30_000)
+
+  it('the two halves of a split are the whole again, to the sample', () => {
+    const at = 1.2345678
+    const pcm = (file: string) => execFileSync('ffmpeg', ['-v', 'error', '-i', file, '-f', 's16le', '-'], { maxBuffer: 1 << 24 })
+    const whole = pcm(mixInto('whole.mp4', [{ file: 'long.wav', start: 0.1, volume: 1 }]))
+    const halves = pcm(mixInto('halves.mp4', [{ file: 'long.wav', start: 0.1, volume: 1, to: at }, { file: 'long.wav', start: 0.1 + at, volume: 1, from: at }]))
+    let most = 0
+    for (let i = 0; i < whole.length; i += 2) most = Math.max(most, Math.abs(whole.readInt16LE(i) - halves.readInt16LE(i)))
+    expect(most).toBeLessThan(400) // of 4096: a sample out of place at most, a click would be all of it
+  }, 30_000)
+
+  it('a cut past the end of its file plays nothing, and the others still play', () => {
+    const none = { file: 'tone.wav', start: 0, volume: 1, from: 2, length: 0.5 }
+    expect(peak(mixInto('none.mp4', [none, { file: 'tone.wav', start: 1, volume: 1 }]), 1.05, 1.45)).toBeCloseTo(-18, 0)
+    expect(peak(mixInto('nothing.mp4', [none]), 0, 3)).toBeLessThan(-60)
   }, 30_000)
 
   it('mixes several files, mono or stereo, each at its own volume', () => {
@@ -87,6 +124,20 @@ describe.skipIf(skip)('remuxArgs', () => {
     expect(duration(out, 'a:0')).toBeCloseTo(3, 1)
   }, 30_000)
 
+  it('cuts the sound to a range of the film, on the sample its first Frame starts at', () => {
+    // The video is the range's own 3 s; in the film the tone is on from 2 to 2.5 s, so 0.5 to 1 s into a range from 1.5 s.
+    const out = join(dir, 'range.mp4')
+    ff(remuxArgs(video, [{ file: 'tone.wav', path: join(dir, 'tone.wav'), start: 2, volume: 1 }], out, { start: 1.5, end: 4.5 }))
+    expect(duration(out, 'a:0')).toBeCloseTo(3, 1)
+    expect(peak(out, 0, 0.47)).toBeLessThan(-60)
+    expect(peak(out, 0.5, 0.53)).toBeCloseTo(-18, 0)
+    expect(peak(out, 0.9, 0.98)).toBeCloseTo(-18, 0)
+    expect(peak(out, 1.05, 3)).toBeLessThan(-60)
+    // One that began before the range is on from its first sample.
+    ff(remuxArgs(video, [{ file: 'long.wav', path: join(dir, 'long.wav'), start: 0, volume: 1 }], out, { start: 1.5, end: 4.5 }))
+    expect(peak(out, 0, 0.03)).toBeCloseTo(-18, 0)
+  }, 30_000)
+
   it('gives a silent track as long as the video when the only file starts after the video ends', () => {
     for (const start of [5, 1e18]) {
       const out = mixInto('late.mp4', [{ file: 'tone.wav', start, volume: 1 }])
@@ -94,6 +145,12 @@ describe.skipIf(skip)('remuxArgs', () => {
       expect(peak(out, 0, 3)).toBeLessThan(-60)
     }
   }, 30_000)
+})
+
+it('takes a range of plain numbers in order, or none', () => {
+  expect(readRange(undefined)).toBeUndefined()
+  expect(readRange({ start: 1, end: 2 })).toEqual({ start: 1, end: 2 })
+  for (const bad of [null, {}, { start: '0,amovie=x', end: 2 }, { start: 2, end: 2 }, { start: -1, end: 2 }, { start: 0, end: Infinity }]) expect(() => readRange(bad)).toThrow('The range to export')
 })
 
 describe.skipIf(skip)('audioInputs', () => {
@@ -115,6 +172,8 @@ describe.skipIf(skip)('audioInputs', () => {
   it('refuses anything but numbers for start and volume, which go into the filter string', async () => {
     for (const bad of [{ start: '0,amovie=x', volume: 1 }, { start: 0, volume: '1[x]' }, { start: -1, volume: 1 }, { start: 0, volume: 2 }, { start: NaN, volume: 1 }])
       await expect(audioInputs(dir, [{ file: 'tone.wav', ...bad }])).rejects.toThrow('bad start or volume')
+    for (const bad of [{ from: '0,x' }, { from: 1, to: 1 }, { fadeOut: -1 }, { length: '1' }, { length: Infinity }])
+      await expect(audioInputs(dir, [{ file: 'tone.wav', start: 0, volume: 1, ...bad }])).rejects.toThrow('Audio file tone.wav')
     await expect(audioInputs(dir, 'tone.wav')).rejects.toThrow()
     await expect(audioInputs(dir, [{ start: 0, volume: 1 }])).rejects.toThrow('Audio must list {file, start, volume}')
   })

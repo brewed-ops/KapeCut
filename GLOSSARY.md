@@ -107,6 +107,10 @@ _Avoid_: unused, deleted, orphan
 A moment of the film the user marked, with a name or without one, in `markers` in project.json. It is a Project time, so it stays where it is when Scenes move. On the Timeline only: never in a Scene's picture, a Note's or an Export.
 _Avoid_: cue, bookmark, flag, pin (that is a Note's number)
 
+**Range**:
+A stretch of the film between an in and an out point, in whole Frames, that Loop plays again and again and an Export can take alone. With one point set it runs to that end of the film. A working mark, not part of the film: it is kept with the window until KapeCut closes, never in project.json, so the Agent does not see it and Undo does not hold it.
+_Avoid_: selection (that is what is picked), work area, in/out
+
 **Snapping**:
 A dragged edge on the Timeline catching on what is within a few screen pixels: the playhead, a cut, the start or end of a clip or an Audio file, a beat or a Marker. A line names what it caught on. On until the user turns it off, on this computer; Alt (Option) skips it while it is held.
 _Avoid_: magnet, sticky
@@ -120,8 +124,12 @@ The thumbnails under the Library, one per Strip in order, the current one outlin
 _Avoid_: Scene list, playlist, shot list
 
 **Audio file**:
-A sound file a Project places at a start (Project time) with a volume. Played with the Scenes and mixed into the Export.
+A sound file a Project places at a start (Project time) with a volume: the whole of it, or a piece (`from`, `to`, seconds into the file), with a fade in and out when it has one. Played with the Scenes and mixed into the Export, both by the same rules (`skills/kapecut/sounds.mjs`). A split makes two of one file.
 _Avoid_: track, clip
+
+**Slip**:
+Playing another piece of an Audio file, as long, in the same place of the film.
+_Avoid_: slide (that moves a thing between its neighbours), offset
 
 **Video file**:
 A video in the Project folder that a Scene draws, one exact picture per Frame, through KapeCut's `kc-video.js` (ADR 0007). Its picture only: its sound is not played or exported.
@@ -227,7 +235,7 @@ The short step panel Crew > Guide opens: open a folder, connect your Agent, watc
 _Avoid_: tutorial, tour, onboarding
 
 **Undo**:
-Taking back the newest edit the app made to the Project's film: a Part moved, trimmed or put back, a sound moved, added or removed, a Scene moved, removed or pasted, the Platforms picked, a Marker added, named, moved or removed. Edit > Undo names it ("Undo Move sound"); Redo makes it again. One drag or one held key is one edit. What the Agent changed since stays as the Agent has it. The list of edits ends when a Project opens. Notes, the Style and a deleted Scene are not undone. While text is typed, Undo is for the typing.
+Taking back the newest edit the app made to the Project's film: a Part moved, trimmed or put back, a sound moved, added, removed, trimmed, split, slipped or faded, a Scene moved, removed or pasted, the Platforms picked, a Marker added, named, moved or removed. Edit > Undo names it ("Undo Move sound"); Redo makes it again. One drag or one held key is one edit. What the Agent changed since stays as the Agent has it. The list of edits ends when a Project opens. Notes, the Style and a deleted Scene are not undone. While text is typed, Undo is for the typing.
 _Avoid_: history, revert
 
 **Recent Projects**:

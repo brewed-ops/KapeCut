@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { createTransport } from './transport'
+import { createTransport, MAX_SPEED } from './transport'
 
 // A hand-driven clock: tick(ms) advances time and runs the queued animation frame.
 function fakeClock() {
@@ -144,5 +144,109 @@ describe('transport', () => {
     tr.seek(2.5)
     await tr.reload(async () => ({ total: 1 }))
     expect(tr.time).toBe(29 / 30)
+  })
+
+  it('plays faster with each press of the same way up to the limit, and starts at 1x the other way', () => {
+    const { tr } = setup()
+    const speeds = [1, 1, 1, 1, 1, -1, -1, 1].map((way) => (tr.shuttle(way as 1 | -1), tr.speed))
+    expect(speeds).toEqual([1, 2, 4, 8, 8, -1, -2, 1])
+    expect(MAX_SPEED).toBe(8)
+    tr.pause()
+    expect([tr.speed, tr.playing]).toEqual([0, false])
+    tr.shuttle(1)
+    expect(tr.speed).toBe(1)
+  })
+
+  it('at 4x four seconds pass in one, from where it was when the speed changed', () => {
+    const { tr, clock } = setup(20)
+    tr.shuttle(1)
+    clock.tick(1000)
+    tr.shuttle(1)
+    tr.shuttle(1)
+    clock.tick(1000)
+    expect(tr.time).toBeCloseTo(5)
+  })
+
+  it('plays backward to the first Frame and stops there; from it, it goes on from the last', () => {
+    const { tr, clock } = setup(3)
+    tr.seek(1)
+    tr.shuttle(-1)
+    clock.tick(400)
+    expect(tr.time).toBeCloseTo(0.6)
+    clock.tick(1000)
+    expect([tr.time, tr.playing]).toEqual([0, false])
+    tr.shuttle(-1)
+    clock.tick(100)
+    expect(tr.time).toBeCloseTo(89 / 30 - 0.1)
+  })
+
+  it('the audio plays at normal speed forward only', () => {
+    const calls: (number | 'stop')[] = []
+    const clock = fakeClock()
+    const tr = createTransport({ fps: 30, total: 9, draw: () => {}, now: clock.now, raf: clock.raf, onPlay: (t) => calls.push(t), onStop: () => calls.push('stop') })
+    tr.seek(3)
+    tr.shuttle(1)
+    expect(tr.sounds).toBe(true)
+    tr.shuttle(1)
+    expect(tr.sounds).toBe(false)
+    tr.shuttle(-1)
+    expect(tr.sounds).toBe(false)
+    tr.shuttle(1)
+    expect(calls).toEqual([3, 'stop', 3])
+  })
+
+  describe('with a loop from 1 to 2 s', () => {
+    function looping(at: number, loop: () => { start: number; end: number } | undefined = () => ({ start: 1, end: 2 })) {
+      const calls: (number | 'stop')[] = []
+      const clock = fakeClock()
+      const tr = createTransport({ fps: 30, total: 5, draw: () => {}, now: clock.now, raf: clock.raf, loop, onPlay: (t) => calls.push(+t.toFixed(3)), onStop: () => calls.push('stop') })
+      tr.seek(at)
+      return { tr, clock, calls }
+    }
+
+    it('goes on from its start past its last Frame, again and again, the audio with it', () => {
+      const { tr, clock, calls } = looping(1.5)
+      tr.play()
+      clock.tick(490)
+      expect(tr.frame).toBe(59) // the last Frame of the range has its whole time
+      clock.tick(110)
+      expect(tr.time).toBeCloseTo(1.1)
+      clock.tick(1000)
+      expect(tr.time).toBeCloseTo(1.1)
+      expect(tr.playing).toBe(true)
+      expect(calls).toEqual([1.5, 1.1, 1.1])
+    })
+
+    it('goes on from its end when played backward', () => {
+      const { tr, clock } = looping(1.5)
+      tr.shuttle(-1)
+      clock.tick(600)
+      expect(tr.time).toBeCloseTo(1.9)
+      expect(tr.playing).toBe(true)
+    })
+
+    it('starts inside it when the playhead is not', () => {
+      for (const at of [0, 2, 4]) {
+        const { tr } = looping(at)
+        tr.play()
+        expect(tr.time).toBe(1)
+      }
+      const { tr } = looping(4)
+      tr.shuttle(-1)
+      expect(tr.frame).toBe(59)
+    })
+
+    it('follows a range that changes while it plays', () => {
+      let range: { start: number; end: number } | undefined
+      const { tr, clock } = looping(3, () => range)
+      tr.play()
+      range = { start: 1, end: 2 }
+      clock.tick(100)
+      expect(tr.time).toBeGreaterThanOrEqual(1)
+      expect(tr.time).toBeLessThan(2)
+      range = undefined
+      clock.tick(9000)
+      expect([tr.frame, tr.playing]).toEqual([149, false])
+    })
   })
 })
