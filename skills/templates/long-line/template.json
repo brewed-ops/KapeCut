@@ -1,0 +1,10 @@
+{
+  "version": 1,
+  "name": "Long line",
+  "line": "A chart line crashes through the floor. The speaker grabs its end and pulls, until the crash is only a dent.",
+  "kinds": ["story", "talking", "data", "social"],
+  "goodFor": "One number over a long time, told by one person",
+  "bring": "A video of you talking, one row of numbers over time, and the worst day in it",
+  "colors": ["#08080a", "#ff1f2d", "#8f0512", "#ffffff", "#f4e409", "#f7f5ef"],
+  "formats": ["9:16"]
+}

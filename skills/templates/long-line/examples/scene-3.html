@@ -1,0 +1,55 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="UTF-8" />
+    <title>Almost</title>
+    <style>html, body { margin: 0; } canvas { display: block; }</style>
+  </head>
+  <body>
+    <canvas id="c" width="1080" height="1920"></canvas>
+    <script src="../kc-parts.js"></script>
+    <script src="../kape.js"></script>
+    <script src="../motion.js"></script>
+    <script>
+      const { W, H, S } = motion.page()
+      const { mix, spring, ring, smooth, out, clamp, C } = motion
+      motion.speaker(null) // your own video instead of KAPE: motion.speaker(kcVideo('../speaker.mp4')), see style.md
+      const SAY = [[0.15, 0.55, 'So I almost'], [0.57, 1.0, 'quit.', 1], [1.95, 2.3, 'Almost.', 1]]
+      const GRAB = 1.72
+
+      window.TOTAL = 2.7
+      window.EVENTS = [{ name: 'the hand takes the line', t: GRAB }]
+      window.renderAt = kcParts(
+        [
+          { id: 'line', lane: 'light', label: 'the line', from: 0, x: S * 0.7, y: 0, w: S * 0.2, h: S * 0.8, color: C.line },
+          { id: 'caption', lane: 'type', text: 'the word that is said', from: 0, x: W / 2 - S * 0.42, y: S * 1.4, w: S * 0.84, h: S * 0.08, size: S * 0.066, color: C.ink },
+          { id: 'speaker', lane: 'layout', label: 'the speaker', from: 0, x: 0, y: S * 0, w: W, h: S * 1.7778, color: C.paper, startAt: 9.6 },
+        ],
+        motion.film((g, u, p) => {
+          const pix = 6 * (S / 1080)
+          const eye = [W * 0.4, H * 0.45 + S * 0.05 * ring(u - GRAB, 24, 9)]
+          const hand = [eye[0] + (motion.HAND[0] - 94) * pix, eye[1] + (motion.HAND[1] - 132) * pix]
+          const swing = 0.16 * Math.sin(u * 2.7 + 0.6) * (1 - smooth((u - GRAB + 0.25) / 0.25))
+          const long = hand[1] + S * 0.35
+          const held = u >= GRAB
+          const free = [hand[0] - S * 0.02 + Math.sin(swing) * long, -S * 0.35 + Math.cos(swing) * long]
+          const end = held ? hand : free
+          motion.camera(g, { ...motion.shake(u, [[GRAB, 0.012]]), zoom: 1 + 0.03 * out(u / 2.7, 2) + 0.02 * smooth((u - GRAB) / 0.1) }, () => {
+            motion.scene(g, u, p.speaker, {
+              high: -S, eye, z: 1.7, spot: [0.46, 0.44], sun: 0, wet: 1 - 0.35 * smooth((u - GRAB) / 0.8), glow: [end[0] - S * 0.1, end[1], held ? 1.1 : 0.7],
+              act: { pix: 6, say: SAY, blink: [0.02, 1.15], pose: [[-9, 'idle'], [0.57, 'facepalm'], [1.1, 'idle'], [1.38, 'look-up'], [GRAB, 'pull']] },
+              front: (g) => {
+                const from = [W * 0.76, -S * 0.35]
+                motion.cord(g, motion.hang(from, end, 0, held ? S * 0.05 * ring(u - GRAB, 46, 6) : S * 0.12 * swing), { thick: 1.7, k: held ? 1 : 0.65, color: p.line.color })
+                motion.dot(g, end, S * 0.026)
+              },
+            })
+            motion.caption(g, u, p.caption, SAY)
+          })
+        }),
+      )
+      window.ready = motion.ready
+      motion.still()
+    </script>
+  </body>
+</html>

@@ -1,0 +1,87 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="UTF-8" />
+    <title>Day twenty-three</title>
+    <style>html, body { margin: 0; } canvas { display: block; }</style>
+  </head>
+  <body>
+    <canvas id="c" width="1080" height="1920"></canvas>
+    <script src="../kc-parts.js"></script>
+    <script src="../kape.js"></script>
+    <script src="../motion.js"></script>
+    <script>
+      const { W, H, S } = motion.page()
+      const { mix, spring, ring, smooth, out, into, clamp, C } = motion
+      motion.speaker(null) // your own video instead of KAPE: motion.speaker(kcVideo('../speaker.mp4')), see style.md
+      const LOW = S * 0.97 // the board ends here, the street begins
+      const VIEW = { x: S * 0.13, y: S * 0.85, w: S * 0.77, h: S * 0.39 }
+      const EYE = [W * 0.45, S * 1.33]
+      // how far away one looks at the line: 0 a month, 1 a year, 2 ten years
+      const far = (k) => ({ ...VIEW, days: 30 * (365 / 30) ** Math.min(k, 1) * 10 ** Math.max(0, k - 1), most: 48 * (150 / 48) ** Math.min(k, 1) * (1000 / 150) ** Math.max(0, k - 1) })
+      const TOP = 0.95 // the line lets go
+      const FLOOR = TOP + 0.34 // and is through the floor
+      const fallen = (u) => (u < TOP ? 20 + 1.75 * out(u / TOP, 2) : 21.75 + 1.25 * into((u - TOP) / 0.34, 1.7))
+      const SAY = [[0.1, 0.35, 'Then'], [0.37, 0.95, 'day twenty-three.', 1], [2.35, 2.75, 'Rain.', 1], [3.15, 3.45, 'Zero', 1], [3.47, 3.8, 'cups.']]
+
+      window.TOTAL = 4.4
+      window.EVENTS = [{ name: 'the line falls', t: TOP }, { name: 'through the floor', t: FLOOR }, { name: 'zero cups', t: 3.15 }]
+      window.renderAt = kcParts(
+        [
+          { id: 'title', lane: 'type', text: 'My First', from: -1, x: S * 0.115, y: S * 0.085, w: S * 0.6, h: S * 0.12, size: S * 0.108, color: C.ink },
+          { id: 'title-1', lane: 'type', text: '*Month*', from: -1, x: S * 0.105, y: S * 0.225, w: S * 0.82, h: S * 0.21, size: S * 0.215, color: C.ink },
+          { id: 'line', lane: 'light', label: 'the line', from: 0, x: S * 0.13, y: S * 0.4, w: S * 0.77, h: S * 0.45, color: C.line },
+          { id: 'count', lane: 'light', label: 'the time gone by', from: 0, x: S * 0.13, y: S * 0.876, w: S * 0.77, h: S * 0.013, color: C.count },
+          { id: 'queue', lane: 'type', text: '41 cups', from: -1, x: S * 0.4, y: S * 0.36, w: S * 0.3, h: S * 0.08, size: S * 0.05, color: C.dark },
+          { id: 'zero', lane: 'type', text: 'Day 23', from: 3.15, x: S * 0.3, y: S * 0.75, w: S * 0.3, h: S * 0.08, size: S * 0.05, color: C.dark },
+          { id: 'caption', lane: 'type', text: 'the word that is said', from: 0, x: W / 2 - S * 0.42, y: S * 1.535, w: S * 0.84, h: S * 0.08, size: S * 0.062, color: C.ink },
+          { id: 'speaker', lane: 'layout', label: 'the speaker', from: 0, x: 0, y: S * 0.97, w: W, h: S * 0.8078, color: C.paper, startAt: 5.2 },
+        ],
+        motion.film((g, u, p) => {
+          const view = far(0)
+          const d = fallen(u)
+          const wet = smooth((u - 0.25) / 0.9)
+          const tip = motion.spot(view, d)
+          const hole = motion.spot(view, 23, 0)
+          const cam = motion.shake(u, [[FLOOR, 0.016], [FLOOR + 0.5, 0.008]])
+          cam.zoom *= 1.03
+          // what fell through hangs in the street: a cord with a weight at its end
+          const drop = u < FLOOR ? 0 : Math.min(1, ((u - FLOOR) / 0.4) ** 2 * 1.02)
+          const swing = 0.62 * Math.exp(-1.0 * (u - FLOOR - 0.36)) * Math.sin(5.2 * (u - FLOOR - 0.36)) * (u > FLOOR + 0.36 ? 1 : 0)
+          const long = S * 0.5 * drop + S * 0.03 * ring(u - FLOOR - 0.4, 20, 5)
+          const end = [hole[0] + Math.sin(swing) * long, hole[1] + Math.cos(swing) * long]
+          motion.camera(g, cam, () => {
+            motion.scene(g, u, p.speaker, {
+              high: LOW - S * 0.03, eye: [EYE[0], EYE[1] - S * 0.03 * (1 - smooth((u - 1) / 0.3))], z: 1.22, spot: [0.46, 0.43], sun: 0.88 * (1 - wet), wet: smooth((u - 0.9) / 0.9), glow: drop > 0 ? [end[0], end[1], 0.75 * drop] : null,
+              act: { pix: 4, say: SAY, blink: [2.05, 2.9, 3.95], pose: [[-9, 'celebrate'], [0.1, 'idle'], [0.45, 'look-far'], [TOP + 0.08, 'look-up'], [FLOOR + 0.02, 'whoa'], [2.1, 'idle'], [2.35, 'shrug'], [3.1, 'facepalm'], [3.9, 'idle']] },
+              between: (g) => {
+                motion.board(g, LOW)
+                motion.axes(g, view, 1)
+                motion.count(g, p.count, view, d, 7)
+                motion.title(g, u, p.title)
+                motion.drum(g, u, [p['title-1']])
+                motion.plan(g, view, 1, 1 - smooth((u - FLOOR) / 0.25))
+                const shiver = (q) => S * 0.012 * Math.sin(q * 26 - u * 44) * (Math.exp(-3 * Math.max(0, u - FLOOR)) * (u > FLOOR ? 1 : 0))
+                const dim = 1 - 0.55 * smooth((u - FLOOR) / 0.8)
+                motion.cord(g, motion.trace(view, 0, d, shiver), { k: dim, color: p.line.color })
+                for (const day of [0, 1.2, 7.2, 13.5]) motion.dot(g, motion.spot(view, day), S * 0.0085, 1 - 0.4 * (1 - dim))
+                motion.tag(g, u, p.queue, motion.spot(view, 20), [-0.08, -0.035], { gone: TOP + 0.1 })
+                if (u < FLOOR) motion.dot(g, tip, S * 0.011)
+                else motion.dot(g, hole, S * 0.0085)
+                motion.tag(g, u, p.zero, hole, [-0.09, -0.1])
+              },
+              front: (g) => {
+                if (drop <= 0) return
+                motion.cord(g, motion.hang(hole, end, 0, S * 0.05 * swing), { color: p.line.color })
+                motion.dot(g, end, S * 0.017)
+              },
+            })
+            motion.caption(g, u, p.caption, SAY)
+          })
+        }),
+      )
+      window.ready = motion.ready
+      motion.still()
+    </script>
+  </body>
+</html>
