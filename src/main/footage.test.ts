@@ -36,8 +36,8 @@ describe.skipIf(skip)('taking the clips of the user', { timeout: 60_000 }, () =>
   const run = (project: string, paths: string[], o: { signal?: AbortSignal; progress?: (p: FootageProgress) => void; check?: Parameters<typeof takeFootage>[2]['check']; room?: () => Promise<number> } = {}) =>
     takeFootage(project, paths, { signal: new AbortController().signal, progress: () => {}, check: async () => ({ width: 64, height: 48, seconds: 3 }), ...o })
   const inside = (project: string) => (existsSync(join(project, 'footage')) ? readdirSync(join(project, 'footage')).sort() : [])
-  /** What is in the hidden folder but the list. */
-  const left = (project: string) => (existsSync(join(project, '.kapecut')) ? readdirSync(join(project, '.kapecut')).filter((f) => f !== 'footage.json') : [])
+  /** What is in the hidden folder but the list and the waves of the voices. */
+  const left = (project: string) => (existsSync(join(project, '.kapecut')) ? readdirSync(join(project, '.kapecut')).filter((f) => f !== 'footage.json' && f !== 'waves') : [])
 
   beforeAll(() => {
     ff(...flashes('30', 3), ...h264, '-c:a', 'aac', at('talk.mp4'))

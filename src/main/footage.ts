@@ -9,6 +9,7 @@ import { forgetCopied, markCopied, move, writeAtomic } from './owned-writes'
 import { makeReady, roomFor, type Picture } from './convert'
 import { readerOf, run } from './reference'
 import type { Trash } from './templates'
+import { dropWave, voiceWave } from './voice-wave'
 
 export type { Clip, FootageProgress } from '../renderer/footage/footage'
 
@@ -19,7 +20,7 @@ const FOLDER = 'footage'
 const LIST = 'footage.json'
 const STAGED = 'footage-new-'
 const MAX_BYTES = 4 * 2 ** 30
-const MAX_MINUTES = 20 // the app holds a whole voice in memory: some 23 MB a minute
+const MAX_MINUTES = 20 // a film may use all of a voice, and what it uses is in memory: up to 23 MB a minute
 const MAX_FOLLOW = 10 // minutes: every Frame of it is looked at (#116)
 const MAX_CLIPS = 500
 const MARGIN = 200 * 2 ** 20 // bytes left free on the disk
@@ -116,6 +117,7 @@ export const removeFootage = (project: string, file: unknown, trash: Trash) =>
     if (!clip) throw new Error(`${file} is not one of your clips`)
     await trash(join(project, clip.file))
     if (clip.voice) await trash(join(project, clip.voice))
+    if (clip.voice) await dropWave(project, clip.voice).catch(() => {})
     await writeKept(project, kept.filter((c) => c !== clip))
   })
 
@@ -387,6 +389,9 @@ async function takeOne(project: string, f: Found, tmp: string, o: Omit<Options, 
       return await inLine(async () => {
         const clip: Clip = { ...(await land(project, FOLDER, base, video, sound)), name: f.name, ...looks }
         await writeKept(project, [...(await readKept(project)), { ...clip, ...from }])
+        return clip
+      }).then(async (clip) => {
+        if (clip.voice) await voiceWave(project, clip.voice, true) // so the film opens at once with it. Without one it is worked out then
         return clip
       })
     return await inLine(async () => {

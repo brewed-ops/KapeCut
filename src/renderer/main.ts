@@ -10,7 +10,8 @@ import type { Frames } from './timeline/range'
 import { createMixer, type Mix } from './viewer/joins'
 import { sceneLayout, type SceneState } from './viewer/scene-layout'
 import { fileOf, stripOf } from './viewer/strips'
-import { createAudio, loadLanes, type Lane, type PlacedLane } from './viewer/audio'
+import { createAudio, loadLanes, secondsOf, type Lane, type PlacedLane } from './viewer/audio'
+import { asVoice, decodePart, fillVoices } from './viewer/voices'
 import { isVoiceOf, placedSounds } from './viewer/sounds'
 import { canEncodeVideo, exportVideo } from './export/export-video'
 import { DEFAULT_RESOLUTION, exportResolutions, type ExportResolution } from './export/resolution'
@@ -821,10 +822,10 @@ async function openProject(dir: string, opened: Project & { name: string }, path
   })
   // (Re)decodes every Audio file; keep: only files not decoded yet (a moved or removed lane, a project.json edit). A
   // later call wins, so two quick saves never land out of order; a keep call that overtakes a full one decodes in full,
-  // so a sound file saved meanwhile is never played from its old buffer.
+  // so a sound file saved meanwhile is never played from its old buffer. Of a clip's voice only what the film uses is decoded (voices.ts).
   let audioLoads = 0
   let decoded: Lane[] = []
-  const lengthOfSound = (file: string) => decoded.find((l) => l.file === file)?.buffer?.duration
+  const lengthOfSound = (file: string) => secondsOf(decoded.find((l) => l.file === file))
   /** The sounds as they are heard now: a clip's voice wherever the Strips show it (ADR 0017). */
   const placedLanes = () => placedSounds(decoded, layout.strips(), lengthOfSound) as PlacedLane[]
   let fullPending = false
@@ -835,23 +836,42 @@ async function openProject(dir: string, opened: Project & { name: string }, path
     await audioReady
     return project.audio.map((a) => ({ ...a, length: lengthOfSound(a.file) }))
   }
+  let filling: Promise<unknown> = Promise.resolve()
+  /** Has every voice decoded where it is heard now, one call after the other. True: some of it was not yet. */
+  const fill = () => {
+    const mine = filling.then(() => fillVoices(placedLanes(), (file, { rate }, span) => decodePart(audio.context, projectUrl(file), rate, span), async (file) => (await loadLanes(audio.context, [{ file, start: 0, volume: 1 }], projectUrl))[0].buffer))
+    filling = mine.catch(() => {})
+    return mine
+  }
+  /** Puts the sounds where they are now. A voice that is heard at other seconds joins in once those are decoded. */
+  const placeSounds = async () => {
+    audio.setLanes(placedLanes(), select.solo())
+    if (!(await fill())) return
+    audio.setLanes(placedLanes(), select.solo())
+    if (tr.sounds) audio.play(tr.time)
+  }
   const decodeAudio = async (keep: boolean) => {
     keep &&= !fullPending
     if (!keep) fullPending = true
     const me = ++audioLoads
     const list = project.audio
     const have = new Map(keep ? decoded.map((l) => [l.file, l]) : [])
-    const fresh = await loadLanes(audio.context, list.filter((a) => !have.has(a.file)), projectUrl)
+    const fresh = await loadLanes(audio.context, list.filter((a) => !have.has(a.file)), projectUrl, async (file) => {
+      const wave = await kapecut.footage.wave(file)
+      return wave && asVoice(wave, audio.context.sampleRate)
+    })
     if (me !== audioLoads) return
     if (!keep) fullPending = false
     for (const l of fresh) have.set(l.file, l)
     // Only the sound itself is shared: two entries of one file have each their own cut and fades.
-    const lanes = (decoded = list.map((a) => ({ ...a, buffer: have.get(a.file)!.buffer, error: have.get(a.file)!.error })))
+    const lanes = (decoded = list.map((a) => ({ ...a, buffer: have.get(a.file)!.buffer, voice: have.get(a.file)!.voice, error: have.get(a.file)!.error })))
+    tl.lanes(lanes)
+    await fill()
+    if (me !== audioLoads) return
     audio.setLanes(placedLanes(), select.solo())
     if (tr.sounds) audio.play(tr.time) // decoded while playing: join in at the Frame on screen
     mute.hidden = !lanes.length
     menusChanged()
-    tl.lanes(lanes)
   }
   const isAudio = (file: string) => project.audio.some((a) => a.file === file)
   void loadAudio()
@@ -953,7 +973,7 @@ async function openProject(dir: string, opened: Project & { name: string }, path
         await Promise.all([...slots.values()].map((s) => takeThumbs(s, t)))
       } finally {
         retime() // even after a throw: the list, Notes and Timeline show the lengths and errors the Scenes have now
-        audio.setLanes(placedLanes(), select.solo()) // the voices of clips go where their pictures are now
+        void placeSounds() // the voices of clips go where their pictures are now
         setFilm()
         scenes.render() // even after a throw: a stale list would seek by an old Scene index
         sayEdits()

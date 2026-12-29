@@ -5,6 +5,7 @@ import { handle } from './app-sender'
 import { moveClip, readFootage, removeFootage, takeFootage } from './footage'
 import type { Trash } from './templates'
 import type { VideoTools } from './video-tools'
+import { voiceWave } from './voice-wave'
 
 const LOOK = 60_000 // ms the page has to open a clip and draw two pictures of it
 
@@ -99,6 +100,10 @@ export function handleFootage(o: { project: () => string | null; trash: Trash; b
   handle('footage:stop', () => job?.abort())
   // Also while others are still copied: each waits for its turn at the lists.
   handle('footage:remove', (_e, file: unknown) => removeFootage(open(), file, o.trash))
+  handle('footage:wave', (_e, file: unknown) => {
+    const dir = o.project()
+    return dir ? voiceWave(dir, file, o.tools.state().kind === 'ready') : null
+  })
   handle('footage:move', (_e, file: unknown) => moveClip(open(), file))
   handle('footage:checked', (_e, id: unknown, seen: Seen | null, why: unknown) => {
     const ask = waiting.get(id as number)

@@ -4,7 +4,8 @@ import { icon } from '../icons'
 import { provide } from '../menus/commands'
 import { inTurn, whoSince } from '../menus/turn'
 import type { wireNotes } from '../notes/notes-ui'
-import { peaks, strongestHit, wavePath, type Lane, type PlacedLane } from '../viewer/audio'
+import { peaks, secondsOf, strongestHit, wavePath, type Lane, type PlacedLane } from '../viewer/audio'
+import { WAVE_PER_SECOND } from '../viewer/voices'
 import type { FilmBeat } from '../viewer/events'
 import type { FilmPart } from '../viewer/parts'
 import type { Audio, Marker } from '../viewer/project'
@@ -41,7 +42,6 @@ import { readoutOf, wireTrim, type TrimFilm } from './trim'
 export type StripView = { file: string; start: number; end: number; len: number; off?: boolean; speed?: number; hold?: number; problem?: string; thumb?: string; error: boolean }
 const PLAYHEAD_HALF = 7 // px: half the playhead's widest part, its 12 px head, plus a pixel
 const SAYS = 224 // px: room for what a soloed Lane says of the Export
-const WAVE_PER_SECOND = 50 // waveform buckets per second of audio: sharp enough at the Timeline's usual zooms
 
 // The Timeline: one block per Strip in Project time under a ruler and a lane of Note markers, one lane per Audio
 // file under them. Click or drag anywhere seeks (while adding a Note, a drag also picks a span); zoom by the buttons,
@@ -65,9 +65,9 @@ export function wireTimeline(fps: number, tr: ReturnType<typeof createTransport>
   let list: StripView[] = []
   let waves: { lane: Lane; wave?: Wave }[] = []
   type Wave = { d: string; p: number[] }
-  const waveOf = new WeakMap<AudioBuffer, Wave>()
+  const waveOf = new WeakMap<object, Wave>()
   /** Seconds a sound plays of its file; undefined while that is not known. */
-  const lengthOf = (lane: Lane) => (lane.buffer ? playSound(lane, lane.buffer.duration).len : undefined)
+  const lengthOf = (lane: Lane) => ((seconds) => (seconds === undefined ? undefined : playSound(lane, seconds).len))(secondsOf(lane))
   // A Timeline block's name, and a short Error badge (it must fit a narrow strip).
   const label = (el: HTMLElement, text: string, error: boolean) => {
     el.append(Object.assign(document.createElement('span'), { textContent: text }))
@@ -263,7 +263,7 @@ export function wireTimeline(fps: number, tr: ReturnType<typeof createTransport>
   /** A sound as it is read out: where it starts, which piece of the file plays, its fades, its volume, and its Lane's mute and lock. */
   const saysOf = (lane: Lane) => {
     const s = (n: number) => `${n.toFixed(2)}s`
-    const { from, len, fadeIn, fadeOut } = playSound(lane, lane.buffer?.duration ?? Infinity)
+    const { from, len, fadeIn, fadeOut } = playSound(lane, secondsOf(lane) ?? Infinity)
     const cut = lane.from !== undefined || lane.to !== undefined
     return [s(lane.start), cut && Number.isFinite(len) && `plays ${s(from)} to ${s(from + len)} of the file`, fadeIn && `fades in for ${s(fadeIn)}`, fadeOut && `fades out for ${s(fadeOut)}`, lane.points ? `${lane.points.length} volume point${lane.points.length === 1 ? '' : 's'}` : lane.volume !== 1 && `volume ${Math.round(lane.volume * 100)}%`, lane.muted && 'muted', lane.locked && 'locked'].filter(Boolean).join(', ')
   }
@@ -367,7 +367,8 @@ export function wireTimeline(fps: number, tr: ReturnType<typeof createTransport>
         remove.addEventListener('click', () => inTurn(() => removeLane(i, lane.file)))
         if (isVoice(lane)) return drawVoice(row, lane, wave, i, px), row
         const el = row.appendChild(laneControl(lane, i))
-        const play = lane.buffer && playSound(lane, lane.buffer.duration)
+        const seconds = secondsOf(lane)
+        const play = seconds !== undefined ? playSound(lane, seconds) : undefined
         const silent = play && !play.len // cut to a piece its file does not have
         const text = lane.error ?? (silent ? `${lane.file}: ${play.problem}` : lane.file)
         if (play?.problem) el.title += `\n${play.problem}`
@@ -378,7 +379,7 @@ export function wireTimeline(fps: number, tr: ReturnType<typeof createTransport>
         el.style.left = remove.style.left = `${left}px`
         el.style.width = `${length * px}px`
         if (wave && play?.len && !late)
-          el.innerHTML = waveSvg(wave, lane.buffer!.duration * px)
+          el.innerHTML = waveSvg(wave, seconds! * px)
         label(el, late ? `${text} · starts at ${lane.start}s, after the video ends` : text, !!lane.error || !!silent)
         // Says what solo is where it is on: in the block, or beside one too short for it.
         const says = Object.assign(document.createElement('span'), { className: 'solo-says', textContent: 'Solo: the Export stays the same', hidden: true })
@@ -386,10 +387,10 @@ export function wireTimeline(fps: number, tr: ReturnType<typeof createTransport>
         if (Math.min(end, room) - left >= 320) el.append(says)
         else row.append(says), (says.style.left = `${end + SAYS <= room ? end + 4 : Math.max(0, left - SAYS)}px`)
         if (wave && play?.len && !late) {
-          const bucket = lane.buffer!.duration / wave.p.length
+          const bucket = seconds! / wave.p.length
           const hit = strongestHit(wave.p, Math.round(play.from / bucket), Math.round((play.from + play.len) / bucket))
           soundDrags.grips(row, lane, i, hit && hit * bucket)
-          soundDrags.place(row, lane, lane.buffer!.duration)
+          soundDrags.place(row, lane, seconds!)
         }
         return row
       }),
@@ -417,6 +418,7 @@ export function wireTimeline(fps: number, tr: ReturnType<typeof createTransport>
    */
   const drawVoice = (row: HTMLElement, lane: Lane, wave: Wave | undefined, i: number, px: number) => {
     const pieces = audio.placed(lane)
+    const seconds = secondsOf(lane)
     row.hidden = !pieces.length
     row.classList.add('voice')
     const says = Object.assign(document.createElement('span'), { className: 'solo-says', textContent: 'Solo: the Export stays the same', hidden: true })
@@ -429,7 +431,7 @@ export function wireTimeline(fps: number, tr: ReturnType<typeof createTransport>
       el.style.left = `${piece.start * px}px`
       el.style.width = `${((piece.to ?? 0) - (piece.from ?? 0)) * px}px`
       if (!n) row.querySelector<HTMLElement>('.remove')!.style.left = el.style.left
-      if (lane.buffer && wave) el.innerHTML = waveSvg(wave, lane.buffer.duration * px)
+      if (seconds !== undefined && wave) el.innerHTML = waveSvg(wave, seconds * px)
       if (!n || lane.error) label(el, lane.error ?? lane.file, !!lane.error)
       el.addEventListener('keydown', (e) => {
         if (!select.is('sound', i, lane.file)) return
@@ -457,10 +459,10 @@ export function wireTimeline(fps: number, tr: ReturnType<typeof createTransport>
         select.moveSounds([i], i, 0)
       })
       el.addEventListener('lostpointercapture', () => (from = undefined))
-      if (!lane.buffer || !wave) continue
-      const drawn = { ...piece, buffer: lane.buffer }
+      if (seconds === undefined || !wave) continue
+      const drawn = { ...piece, buffer: lane.buffer, voice: lane.voice }
       soundDrags.grips(row, drawn, i, undefined, audio.list()[i], el)
-      soundDrags.place(row, drawn, lane.buffer.duration, el)
+      soundDrags.place(row, drawn, seconds, el)
     }
     row.append(says)
     says.style.left = `${Math.max(0, blocks[0].start * px + 4)}px`
@@ -965,13 +967,14 @@ export function wireTimeline(fps: number, tr: ReturnType<typeof createTransport>
     /** New Audio files, decoded or failed. The waveform is worked out here once, not on every zoom. */
     lanes(next: Lane[]) {
       waves = next.map((lane) => {
-        const { buffer } = lane
-        if (!buffer) return { lane }
+        const { buffer, voice } = lane
+        const of = voice ?? buffer
+        if (!of) return { lane }
         // One pass over the samples per decode (a 3 min stereo file is ~16M samples, tens of ms), not per zoom or edit.
-        let wave = waveOf.get(buffer)
+        let wave = waveOf.get(of)
         if (!wave) {
-          const p = peaks(Array.from({ length: buffer.numberOfChannels }, (_, c) => buffer.getChannelData(c)), Math.ceil(buffer.duration * WAVE_PER_SECOND))
-          waveOf.set(buffer, (wave = { d: wavePath(p), p }))
+          const p = voice?.peaks ?? peaks(Array.from({ length: buffer!.numberOfChannels }, (_, c) => buffer!.getChannelData(c)), Math.ceil(buffer!.duration * WAVE_PER_SECOND))
+          waveOf.set(of, (wave = { d: wavePath(p), p }))
         }
         return { lane, wave }
       })

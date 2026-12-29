@@ -1,5 +1,5 @@
 import { inTurn, whoSince } from '../menus/turn'
-import type { PlacedLane } from '../viewer/audio'
+import { secondsOf, type PlacedLane } from '../viewer/audio'
 import type { Audio } from '../viewer/project'
 import { gainAt, playSound, volumeLine } from '../viewer/sounds'
 import type { Select } from './select-ui'
@@ -80,8 +80,8 @@ export function wireSoundDrags(o: { fps: number; edges: EdgeDrag; scale(): numbe
   /** The fades and the volume line of sound i's block, and its handles unless it is locked. hit: seconds into its file of its loudest beat, which a slip catches by.
    *  whole: `lane` is a piece of this clip's voice, drawn in `el`: only its volume has handles, as its times are its picture's (ADR 0017). */
   const grips = (row: HTMLElement, lane: PlacedLane, i: number, hit?: number, whole?: Audio, el = blockOf(row)) => {
-    const duration = lane.buffer!.duration
-    const { buffer: _, error: __, entry: ___, ...sound } = lane
+    const duration = secondsOf(lane)!
+    const { buffer: _, voice: __, error: ___, entry: ____, ...sound } = lane
     /** What is saved when the drawn one becomes `next`, and the drawn one when the saved one is `a`. */
     const saved = (next: Audio) => (whole ? voiceLike(whole, sound, next)! : next)
     const drawn = (a: Audio): Audio => (whole ? { ...sound, volume: a.volume, points: a.points } : a)
