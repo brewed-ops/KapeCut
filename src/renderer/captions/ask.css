@@ -21,3 +21,5 @@
   #follow[data-way='scratch'] .tell .captions-ask { margin-top: 12px; }
   .tell .captions-ask small { display: none; }
 }
+/* No room for it beside the buttons there; above Start it was said in full. */
+@media (width < 1200px) { .foot > .captions-ask small { display: none; } }

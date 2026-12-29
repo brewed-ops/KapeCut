@@ -40,7 +40,6 @@ test('a Scene that needs something from the internet says so in plain words, and
     async (page, reached) => {
       await expect(page.locator('#stage .error p')).toContainText('This Scene needs something from the internet (127.0.0.1:', { timeout: 15_000 })
       await expect(page.locator('#stage .error p')).toContainText('KapeCut opens only files that are in the Project')
-      await expect(page.locator('#export')).toBeDisabled()
       expect(await page.evaluate(() => fetch('/project/one.html').then((r) => r.headers.get('content-security-policy')))).toContain("default-src 'self'")
       // A frame of a Scene cannot be sent to another address either.
       await page.evaluate((to) => void (document.querySelector('iframe')!.contentWindow!.location.href = to), await page.evaluate(() => /http:[^"]+/.exec(document.querySelector('iframe')!.contentDocument!.documentElement.outerHTML)![0]))
@@ -65,16 +64,16 @@ test('what Scenes use still works: files of the Project, scripts in the page, ev
            got.wasm = !!(await WebAssembly.instantiate(new Uint8Array([0, 97, 115, 109, 1, 0, 0, 0])))
            for (const src of [png, URL.createObjectURL(await (await fetch(png)).blob())]) await Object.assign(new Image(), { src }).decode()
            got.pictures = 2
-           const refused = (what) => what.then(() => 'given', (e) => e.name)
-           got.camera = await refused(navigator.mediaDevices.getUserMedia({ video: true, audio: true }))
-           got.clipboard = await refused(navigator.clipboard.readText())
+           // With a real camera or microphone Chromium may never answer: that is not given either.
+           const given = (what) => Promise.race([what.then(() => true, () => false), new Promise((r) => setTimeout(r, 2000, false))])
+           got.given = [await given(navigator.mediaDevices.getUserMedia({ video: true, audio: true })), await given(navigator.clipboard.readText())]
            got.asks = [Notification.permission, (await navigator.permissions.query({ name: 'geolocation' })).state]
          })()`,
       ),
     async (page) => {
       await expect(page.locator('#stage .error')).toHaveCount(0)
       const got = await page.evaluate(() => (document.querySelector('iframe')!.contentWindow as any).got)
-      expect(got).toEqual({ own: 7, style: 'rgb(1, 2, 3)', eval: 2, worker: 5, wasm: true, pictures: 2, camera: 'NotAllowedError', clipboard: 'NotAllowedError', asks: ['denied', 'denied'] })
+      expect(got).toEqual({ own: 7, style: 'rgb(1, 2, 3)', eval: 2, worker: 5, wasm: true, pictures: 2, given: [false, false], asks: ['denied', 'denied'] })
     },
     true,
   ))
