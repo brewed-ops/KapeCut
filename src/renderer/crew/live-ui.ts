@@ -48,6 +48,8 @@ type Follow = {
   go(scene: string): void
   /** The playhead is on its way through a Scene that came in; stay: it stops there. */
   touring(): boolean
+  /** A save is being carried out: the Stage stays with it. */
+  carrying(): boolean
   stay(): void
 }
 /** What the Code panel shows of a page that is being written (code/code-ui.ts). It is there before the film is. */
@@ -85,7 +87,7 @@ const tile = (file: string) => {
  * all; the log and the header work either way.
  */
 export function wireLive(opened: number, cursors: boolean) {
-  let follow: Follow = { film: () => ({ scenes: [], audio: [] }), code: () => undefined, rows: () => [], timeOf: () => NaN, parts: () => [], clip: () => undefined, stage: () => ({ size: { w: 1, h: 1 } }), playing: () => false, go: () => {}, touring: () => false, stay: () => {} }
+  let follow: Follow = { film: () => ({ scenes: [], audio: [] }), code: () => undefined, rows: () => [], timeOf: () => NaN, parts: () => [], clip: () => undefined, stage: () => ({ size: { w: 1, h: 1 } }), playing: () => false, go: () => {}, touring: () => false, carrying: () => false, stay: () => {} }
   let pen: Pen = { write: () => {}, written: () => {}, bring: () => {}, drop: () => {}, caret: () => undefined, writing: () => undefined }
 
   /** The end of a Part's clip, in its own row. Before the Scene has the Part, and with the Lanes hidden: its moment there. */
@@ -216,7 +218,7 @@ export function wireLive(opened: number, cursors: boolean) {
   }
 
   // The editor goes along with the work (ADR 0022), until the user looks at something else.
-  const [aside, again] = [$('follow-ai'), $('follow-again')]
+  const [aside, again] = [$('follow-ai'), $('follow-ai-again')]
   const kept = (run: number) => `not-following:${run}` // the page reloads for a film's first Scene
   let following = true
   let typed: { file: string; text: string; over?: string } | undefined // the page that is being written, all of it so far
@@ -225,7 +227,7 @@ export function wireLive(opened: number, cursors: boolean) {
   const follows = () => !!work && following && cursors
   const steer = () => {
     aside.hidden = !work || !cursors || following
-    if (!follows() || follow.playing() || follow.touring() || !work) return
+    if (!follows() || follow.playing() || follow.carrying() || !work) return
     if (work.id === 'review' && work.home.on === 'scene') return // a look at what one small change did
     const scene = sceneOf(work, follow.film().scenes)
     if (scene === went) return

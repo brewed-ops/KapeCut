@@ -555,6 +555,8 @@ export function wireShow(o: Film) {
     },
     /** The playhead is on its way through a new Scene. */
     touring: () => tours.length > 0,
+    /** A save is being carried out. */
+    carrying: () => running,
     /** The user looks at something else: the playhead stays where it is, and what came in is there. */
     stay() {
       tours = []

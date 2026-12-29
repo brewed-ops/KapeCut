@@ -571,6 +571,7 @@ async function openProject(dir: string, opened: Project & { name: string }, path
       tr.goTo(momentFor(film.filter((p) => p.scene === i).map((p, n) => ({ ...p, key: String(n) })), row.start + (row.end - row.start) * 0.5, project.fps))
     },
     touring: () => carried.touring(),
+    carrying: () => carried.carrying(),
     stay: () => carried.stay(),
   })
   $('note-tools').hidden = false
