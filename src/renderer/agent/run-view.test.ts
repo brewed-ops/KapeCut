@@ -1,7 +1,7 @@
 import { expect, it, test } from 'vitest'
 import type { AgentNews } from '../../main/agent-bridge'
 import type { AgentEvent } from '../../main/agents'
-import { faultsSay, heard, lastedSays, runSays, type RunView } from './run-view'
+import { faultsSay, heard, lastedSays, runSays, undone, type RunView } from './run-view'
 
 const news = (...events: AgentEvent[]) => events.reduce<RunView | null>((v, e, n) => heard(v, { run: 1, n, at: 1000 * n, agent: 'claude', ...e } as AgentNews), null)!
 const writes = (file: string | null): AgentEvent => ({ kind: 'does', what: 'writes', file })
@@ -38,6 +38,13 @@ it('ends in one plain sentence and what to do next', () => {
   expect(end({ kind: 'failed', reason: 'old', message: 'x' }).next).toEqual(['update', 'another'])
   expect(end({ kind: 'failed', reason: 'settings', message: 'x' }).next).toEqual(['another', 'go-on'])
   expect(end({ kind: 'plan-used-up', message: 'x' }).next).toEqual(['go-on', 'another'])
+})
+
+it('a film nobody could check is not called ready', () => {
+  const end = (about: 'film' | 'ask') => news({ kind: 'started' }, { kind: 'done', about, unchecked: true } as AgentEvent)
+  expect(runSays(end('film'), true)).toEqual({ text: 'Your film was not checked to the end. Press Go on to check it.', next: ['go-on'] })
+  expect(runSays(end('ask'), true, 'The title is red.')).toEqual({ text: 'The title is red. Your film was not checked to the end. Press Go on to check it.', next: ['go-on'] })
+  expect([undone(end('film').end), undone(news({ kind: 'done' }).end), undone(news({ kind: 'plan-used-up', message: 'x' }).end)]).toEqual([true, false, true])
 })
 
 it('says how long it has been at it', () => {

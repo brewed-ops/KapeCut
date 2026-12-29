@@ -23,6 +23,7 @@ async function withFilm(...runs: ((on: On) => Promise<unknown>)[]) {
           await page.getByRole('textbox', { name: 'What is your video about?' }).fill('slow coffee')
           await page.getByRole('button', { name: 'Start', exact: true }).click()
           await expect(says(page)).toHaveText('Claude is making your film.', { timeout: 15_000 })
+          await expect.poll(() => existsSync(join(dir, 'got.json')), { timeout: 15_000 }).toBe(true) // the AI is there: KapeCut laid all ready
         }
         await run({ page, dir, app, put: (file, text = '') => writeFileSync(join(dir, file), text), read: (file) => readFileSync(join(dir, file), 'utf8') })
       } finally {
@@ -62,7 +63,7 @@ test('the film grows with what is still to come beside it; a change asked meanwh
     await expect(says(page)).toHaveText('Your film is ready. Watch it once before you post it.', { timeout: 30_000 })
     await expect(page.locator('#run-did')).toHaveText('A cup is filled. I made the words large.')
     expect(read('first-pour.html')).toContain('107px')
-    await expect(page.locator('#to-come')).toBeHidden()
+    await expect(page.locator('#to-come > li')).toBeHidden()
     const [look] = read('looks.jsonl').trim().split('\n').map((l) => JSON.parse(l).look)
     expect(look.scenes).toMatchObject([{ scene: 'first-pour.html', seconds: 2, faults: [] }])
     expect(readFileSync(join(dir, '.kapecut', 'film', 'look', '1.jpg')).subarray(0, 2).toString('hex')).toBe('ffd8')
@@ -198,6 +199,35 @@ test('a fault that stays is told; the box and Go on are there after KapeCut was 
       await expect(box(page)).toBeVisible({ timeout: 15_000 })
       await expect(page.locator('#run-bar')).toBeHidden()
       await expect(page.getByRole('button', { name: '1 asked' })).toBeVisible()
+    },
+  )
+})
+
+test('"not finished yet" can be closed: the film stays as it is, nothing is still to come, also the next time', async () => {
+  const film = ['project.json', 'first-pour.html', '.kapecut/plan.json']
+  let was: string[] = []
+  await withFilm(
+    async ({ page, put }) => {
+      put('.kapecut/plan.json', PLAN), put('go-on.txt')
+      await expect(page.locator('#scene-list > li')).toHaveCount(1, { timeout: 15_000 })
+      await expect(page.locator('#to-come > li')).toHaveCount(1)
+      await page.getByRole('button', { name: 'Stop', exact: true }).click()
+      await expect(says(page)).toContainText('stopped', { timeout: 15_000 })
+    },
+    async ({ page, read }) => {
+      await expect(says(page)).toHaveText('Your film is not finished yet.', { timeout: 15_000 })
+      await expect(page.locator('#to-come > li')).toHaveCount(1)
+      was = film.map(read)
+      await page.getByRole('button', { name: 'Close, and leave the film as it is' }).click()
+      await expect(page.locator('#run-bar')).toBeHidden()
+      await expect(page.locator('#to-come > li')).toHaveCount(0)
+    },
+    async ({ page, read, dir }) => {
+      await expect(box(page)).toBeVisible({ timeout: 15_000 })
+      await expect(page.locator('#run-bar')).toBeHidden()
+      await expect(page.locator('#to-come > li')).toHaveCount(0)
+      expect(film.map(read)).toEqual(was)
+      expect(existsSync(join(dir, 'looks.jsonl'))).toBe(false) // no AI
     },
   )
 })
