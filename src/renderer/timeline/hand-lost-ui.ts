@@ -19,7 +19,8 @@ export function wireHandLost(o: {
     const lines = lostLines(lost)
     const more = lines.length - SHOWN
     // Filled before it shows and emptied when it goes, inside a live region: read out once each time.
-    text.textContent = lines.length ? `Not as you set it by hand any more: ${lines.slice(0, SHOWN).join(', ')}${more > 0 ? ` and ${more} more` : ''}. If you asked for that, keep it.` : ''
+    text.textContent = lines.length ? `Not as you set it by hand any more. If you asked for that, keep it: ${lines.slice(0, SHOWN).join(', ')}${more > 0 ? ` and ${more} more` : ''}` : ''
+    // What to do comes first, as a small window cuts the list short.
     text.title = lines.join('\n')
     back.hidden = lost.every((l) => l.gone)
     bar.hidden = !lines.length

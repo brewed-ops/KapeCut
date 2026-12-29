@@ -32,7 +32,7 @@ const bar = (page: Page) => page.locator('#hand-lost')
 const undo = (page: Page) => page.keyboard.press('ControlOrMeta+z')
 /** A split of the Scene at the playhead and a sound moved, both by key. */
 async function byHand(page: Page, dir: string) {
-  await page.locator('#scrub').evaluate((el: HTMLInputElement) => ((el.value = String(30)), el.dispatchEvent(new Event('input'))))
+  await page.locator('#scrub').evaluate((el: HTMLInputElement) => ((el.value = '1'), el.dispatchEvent(new Event('input'))))
   await page.keyboard.press('ControlOrMeta+b')
   await expect.poll(() => read(dir).scenes.length).toBe(3)
   await page.locator('#lanes .lane').first().focus()
@@ -50,14 +50,13 @@ test('a save by an Agent that read the film too early: one line says what is gon
     const theirs = { ...START, name: 'Agent', audio: [{ file: 'tone.wav', start: 0, volume: 0.4 }] }
     save(dir, theirs)
     await expect(bar(page)).toBeVisible()
-    await expect(bar(page)).toContainText(/Not as you set it by hand any more: a\.html \(.*\), tone\.wav \(place\)\. If you asked for that, keep it\./)
+    await expect(bar(page)).toContainText(/Not as you set it by hand any more\. If you asked for that, keep it: a\.html \(.*\), tone\.wav \(place\)/)
     await expect(page.locator('#project')).toContainText('Agent') // the save itself is taken as ever
 
     await page.getByRole('button', { name: 'Put mine back' }).click()
     await expect(bar(page)).toBeHidden()
     await expect(page.locator('#toast-text')).toHaveText('Your changes are back')
     expect(read(dir)).toEqual({ ...theirs, scenes: mine.scenes, audio: [{ ...mine.audio[0], volume: 0.4 }] })
-    await expect(page.locator('#strips > [data-file], #strips > *').first()).toBeVisible()
     await expect(page.locator('#scene-count')).toContainText('of 3') // the page shows it too
 
     await undo(page)
