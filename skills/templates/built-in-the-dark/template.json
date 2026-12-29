@@ -5,6 +5,6 @@
   "kinds": ["launch", "product", "app", "teaser"],
   "goodFor": "Showing off a shop, a product or an app with a trailer",
   "bring": "Four words, one thing you make, five more for the shelf; a logo and pictures if you have them",
-  "colors": ["#c9601f", "#a52c78", "#2f92d4", "#f2b807", "#0b0402", "#e9e6e1"],
+  "colors": ["#cc551e", "#a52c78", "#2f92d4", "#f2b807", "#0b0402", "#e9e6e1"],
   "formats": ["9:16", "1:1", "16:9"]
 }

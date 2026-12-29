@@ -596,7 +596,6 @@ const worlds = (() => {
     pin(w.product, m)
     w.product.rotation.x = 0.13
     w.product.rotation.y = mix(-0.9, 0, out3((f - 630) / 24)) + 0.06 * bob(f, 0, 0.05)
-    w.at = m
     const e = out3((f - 628) / 26)
     const drift = 1 + (f - 650) * 0.0014
     w.seed.forEach((b, i) => {
@@ -688,7 +687,7 @@ const worlds = (() => {
     const over = ss(712.5, 720, f)
     if (over < 1) burst(f), lay(g)
     if (f > 711.5) {
-      const from = get('burst', burstWorld).at ?? curve('hero', 713)
+      const from = curve('hero', clamp(f, 642, 722))
       secondShot(f, ss(713, 733, f), from)
       const m = curve('second', Math.max(f, 722))
       if (over < 1) {
@@ -1617,6 +1616,7 @@ const worlds = (() => {
       const w = get('end', endWorld)
       setLogo(w)
       pin(w.g, curve('logo', Math.max(f, 1477)))
+      w.g.visible = true // an earlier Frame may have hidden it
       byHand(w.g, film.logo)
       w.g.rotation.y = -0.9 * (1 - out3((f - 1475) / 20)) + 0.05 * bob(f, 0, 0.02)
       // the pieces of a drawn logo come together from both sides

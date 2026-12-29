@@ -194,7 +194,8 @@ const motion = (() => {
   const fetch = async (list, wide) => {
     for (const n of list) {
       const key = `${n}`
-      if (kept.has(key)) continue
+      const had = kept.get(key)
+      if (had) { kept.delete(key); kept.set(key, had); continue } // the newest again: the oldest goes first, never one this Frame needs
       const c = canvas(wide, (wide * 9) / 16)
       const g = c.getContext('2d')
       if (VIDEO) await drawVideo(g, n, c.width, c.height)

@@ -20,7 +20,7 @@ const room = (() => {
     const s = small.getContext('2d')
     const px = s.createImageData(small.width, small.height)
     const [dark, warm] = [blend(wall, '#000000', 0.62), wall]
-    const stops = [[-900, blend(wall, '#000000', 0.8)], [-420, dark], [-300, blend(dark, warm, 0.5)], [-220, light[0]], [-120, light[1]], [-45, light[2]], [45, light[2]], [120, light[1]], [220, light[0]], [330, blend(warm, light[0], 0.18)], [430, warm], [600, blend(wall, '#000000', 0.22)], [1100, blend(wall, '#000000', 0.62)], [1500, blend(wall, '#000000', 0.82)]].map(([d, h]) => [d, [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16))])
+    const stops = [[-900, blend(wall, '#000000', 0.8)], [-420, dark], [-340, blend(dark, warm, 0.5)], [-250, light[0]], [-130, light[1]], [-36, light[2]], [36, light[2]], [118, light[1]], [235, light[0]], [345, blend(warm, light[0], 0.18)], [430, warm], [600, blend(wall, '#000000', 0.22)], [1100, blend(wall, '#000000', 0.62)], [1500, blend(wall, '#000000', 0.82)]].map(([d, h]) => [d, [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16))])
     for (let y = 0; y < small.height; y++)
       for (let x = 0; x < small.width; x++) {
         const [wx, wy] = [WALL.x + x * 10, WALL.y + y * 10]
@@ -215,7 +215,7 @@ const room = (() => {
         void main() {
           vec2 p = view.xy + vec2(v.x, 1. - v.y) * view.zw;
           vec3 c = texture(wall, at(toWall, p)).rgb;
-          vec4 t = pic(cat, at(toCat, p)) * catOn;
+          vec4 t = pic(cat, at(toCat, p)) * catOn * step(.02, at(toLid, p).x); // nothing of it beside the lid
           c = c * (1. - t.a) + t.rgb * .8;
           // the desk, with what the screen throws on it
           float fall = clamp(1. - (p.y - hy) / (760. * k), 0., 1.);
@@ -239,9 +239,9 @@ const room = (() => {
           vec2 b = (s + .5) / 2.;
           if (holds(b)) c += (texture(near, b).rgb * .05 + texture(far, b).rgb * .085) * light.a;
           vec4 a = pic(hover, at(toHover, p)) * (1. - pressed) * handOn;
-          c = c * (1. - a.a) + a.rgb * (vec3(1.) + avg * 1.2) * vec3(.3, .215, .17);
+          c = c * (1. - a.a) + a.rgb * (vec3(1.) + avg * 1.2) * vec3(.3, .24, .205);
           a = pic(press, at(toPress, p)) * pressed * handOn;
-          c = c * (1. - a.a) + a.rgb * (vec3(1.) + avg * 1.2) * vec3(.3, .215, .17);
+          c = c * (1. - a.a) + a.rgb * (vec3(1.) + avg * 1.2) * vec3(.3, .24, .205);
           // the lens
           vec2 w = (p - vec2(540., 900.)) / vec2(760. * max(1., view.z / 1080.), 1350.);
           c *= (1. - .34 * dot(w, w)) * (1. + .012 * sin(f * .021) + .006 * sin(f * .13));
@@ -308,7 +308,7 @@ const room = (() => {
     if (list) {
       u.pressed.value = list === HAND ? ss(70, 79, f) : 1
       // the tip of the finger sits elsewhere in the two pictures
-      for (const [m, x, y] of [[u.toHover, 215, 80], [u.toPress, 200, 390]]) m.value.copy(lies(890, 890, x, y, way(list, f, 1), way(list, f, 2), 1, (-2 * Math.sin(f * 0.05) * Math.PI) / 180))
+      for (const [m, x, y] of [[u.toHover, 290, 55], [u.toPress, 300, 215]]) m.value.copy(lies(890, 890, x, y, way(list, f, 1), way(list, f, 2), 1, (-2 * Math.sin(f * 0.05) * Math.PI) / 180))
     }
     const [vw, vh] = [Math.round(w), Math.round(h)]
     const tone = R.toneMapping

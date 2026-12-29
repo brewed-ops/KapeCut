@@ -10,7 +10,7 @@ window.FILM = {
   hold: 0, // seconds longer on the logo, -0.8 to 6
   cat: true, // the cat behind the laptop
 
-  tone: '#c9601f', // the dark grounds, rings and warm light are mixed from it
+  tone: '#cc551e', // the dark grounds, rings and warm light are mixed from it
   product: { thing: 'cup', color: '#dd5a1a', label: 'KAPE' },
   bits: { thing: 'bean', color: '#6a3113' }, // the small thing there are hundreds of
   open: { sky: ['#c8501a', '#f08a2c', '#6d260c'], sun: '#ffd68c' },
