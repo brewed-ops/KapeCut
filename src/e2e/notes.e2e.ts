@@ -379,7 +379,8 @@ test('a half-typed Note outlives Edit on another, a new size and another Project
     await page.getByRole('button', { name: 'Edit Note 1' }).click()
     await expect(box).toHaveValue('Half a thou')
     await expect(box).toBeFocused()
-    await expect(page.locator('#notes-told')).toHaveText('Save this first')
+    await expect(page.locator('#notes-told')).toHaveText('Save it first')
+    expect(await page.locator('#notes-told').evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0) // all of it shows
     if (process.env.KAPECUT_WALK) await page.screenshot({ path: join(process.env.KAPECUT_WALK, 'note-kept.png') })
     await at(20)
 
