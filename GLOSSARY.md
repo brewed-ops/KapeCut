@@ -188,6 +188,9 @@ The text the Notes window's **Copy Prompt** copies: where the KapeCut instructio
 **Parts prompt**:
 The text Scene > **Copy Parts prompt** copies, offered while some Scene has no Parts: where the KapeCut instructions are, the Project folder, the Session file to check, those Scenes, and that the Agent adds Parts without changing the drawing.
 
+**Editable Parts prompt**:
+The text Scene > **Copy Editable Parts prompt** and the Motion panel copy while some Scene has a Part that cannot be edited by hand, or no Parts: where the KapeCut instructions are, the Project folder, the Session file to check, those Scenes, and that the Agent makes their Parts editable, keeps every Frame the same picture, and says what could not be done. A film without Parts needs only this one, not the Parts prompt first.
+
 **Restyle prompt**:
 The text the Templates tab's **Restyle prompt** and Scene > **Copy Restyle prompt** copy, for a film with a Style: where the KapeCut instructions are, the Project folder, the Session file to check, the Style and the Scenes, and that the Agent redraws those Scenes and keeps the words, order, lengths, times, Parts, Notes and sound.
 

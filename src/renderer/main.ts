@@ -15,7 +15,7 @@ import { wireFiles } from './files/files-ui'
 import { fileKind } from './files/kind'
 import { kapecut, type Editable } from './bridge'
 import { $, errorText, lockConfirm, toast } from './dom'
-import { connectPrompt, fixPrompt, partsPrompt, referencePrompt, restylePrompt, sceneFixPrompt, stylePrompt } from './agent/connect-prompt'
+import { connectPrompt, editablePrompt, fixPrompt, partsPrompt, referencePrompt, restylePrompt, sceneFixPrompt, stylePrompt } from './agent/connect-prompt'
 import { isConnected, wireAgentStatus } from './agent/status-ui'
 import { showSettingsRecent, wireSettings } from './settings/settings-ui'
 import { wireGuide } from './guide/guide-ui'
@@ -497,7 +497,10 @@ async function openProject(dir: string, opened: Project & { name: string }, path
   }
   // The Scenes that opened and list no Parts, each once. One that did not open is not known to have none.
   const withoutParts = () => [...slots.values()].filter((s) => s.total !== undefined && !s.error && !s.parts?.length).map((s) => s.file)
+  // Those with a Part nobody can edit (it has no id, ADR 0015), or with none: one prompt does both (#104).
+  const notEditable = () => [...slots.values()].filter((s) => s.total !== undefined && !s.error && (!s.parts?.length || s.parts.some((p) => !p.id))).map((s) => s.file)
   provide({
+    'editable-prompt': { run: () => copyPrompt(editablePrompt({ project: dir, ...paths, scenes: notEditable() })), enabled: () => notEditable().length > 0 },
     'parts-prompt': { run: () => copyPrompt(partsPrompt({ project: dir, ...paths, scenes: withoutParts() })), enabled: () => withoutParts().length > 0 },
     'previous-scene': { run: toScene(-1), enabled: () => sceneStart(-1) !== undefined },
     'next-scene': { run: toScene(1), enabled: () => sceneStart(1) !== undefined },
