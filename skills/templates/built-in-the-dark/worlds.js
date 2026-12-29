@@ -1640,6 +1640,8 @@ const worlds = (() => {
   /** The film at Frame f, drawn on g, 1920 x 1080 of its units. more: another sample of the same moment. */
   const draw = (g, f, more = false) => {
     sharp = !more
+    // what this film leaves out is never drawn, also not where rounding ends just inside it
+    for (const [out, a, b] of [[film.skipParts, 782, 898], [film.skipShelf, 1276, 1410]]) if (out && f >= a && f < b) f = f < (a + b) / 2 ? a - 0.01 : b
     wipe(g)
     g.fillStyle = P.black
     g.fillRect(0, 0, W, H)
