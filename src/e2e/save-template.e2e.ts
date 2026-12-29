@@ -16,10 +16,11 @@ const cleanUp = (...dirs: string[]) => {
       // Electron's helper processes can hold a folder a moment past close on Windows: left for the OS
     }
 }
-const STAND_IN = 'skills/templates/stand-in'
-/** The names on the shipped wall. */
-const NAMES: string[] = readdirSync('skills/templates').map((d) => JSON.parse(readFileSync(`skills/templates/${d}/template.json`, 'utf8')).name)
+/** The collection on the wall, in place of the shipped one, and its names. */
+const KAPECUT_TEMPLATES = 'src/e2e/fixtures/templates'
+const NAMES: string[] = readdirSync(KAPECUT_TEMPLATES).map((d) => JSON.parse(readFileSync(`${KAPECUT_TEMPLATES}/${d}/template.json`, 'utf8')).name)
 const SHIPPED = NAMES.length
+const STAND_IN = `${KAPECUT_TEMPLATES}/stand-in`
 const inStyle = (n: number) => readFileSync(`${STAND_IN}/examples/scene-${n}.html`, 'utf8').replaceAll('src="../', 'src="style/')
 /** A Scene that cannot draw without its picture. */
 const PHOTO = `<canvas id="c" width="1080" height="1920"></canvas><script src="style/motion.js"></script><script>
@@ -75,7 +76,7 @@ test('a film\'s look is saved, stands on the wall, and its examples draw in anot
   const [dir, second, copied, user, bin] = [film(), temp('second'), temp('copied'), temp('user'), temp('bin')]
   const own = join(user, 'templates')
   const before = tree(dir)
-  const first = await launch({ project: dir, userData: user, onLaunch: (app) => trashInto(app, bin) })
+  const first = await launch({ project: dir, userData: user, env: { KAPECUT_TEMPLATES }, onLaunch: (app) => trashInto(app, bin) })
   try {
     const { page } = first
     await tab(page, 'Templates').click()
@@ -124,7 +125,7 @@ test('a film\'s look is saved, stands on the wall, and its examples draw in anot
   }
 
   // The next Project: the wall has it first, and the film it makes keeps working when it is renamed or gone.
-  const next = await launch({ project: second, userData: user, waitForExport: false, onLaunch: (app) => trashInto(app, bin) })
+  const next = await launch({ project: second, userData: user, env: { KAPECUT_TEMPLATES }, waitForExport: false, onLaunch: (app) => trashInto(app, bin) })
   try {
     const { page } = next
     const mine = page.locator('#pick').getByRole('option', { name: 'Bakery look' })

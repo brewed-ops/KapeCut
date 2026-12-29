@@ -24,8 +24,8 @@ test('the Mac target is one universal dmg', () => {
 })
 
 // Each Template has its own copy, so its Scenes open alone too (ADR 0015). One that lags draws other values there.
-test('every shipped Template has the kc-parts.js of the instructions', () => {
-  const [ours, ...copies] = ['skills/kapecut', ...readdirSync('skills/templates').map((d) => `skills/templates/${d}`)].map((d) => readFileSync(`${d}/kc-parts.js`, 'utf8'))
+test('every Template, the tests\' own too, has the kc-parts.js of the instructions', () => {
+  const [ours, ...copies] = ['skills/kapecut', 'src/e2e/fixtures/templates/stand-in', ...readdirSync('skills/templates').map((d) => `skills/templates/${d}`)].map((d) => readFileSync(`${d}/kc-parts.js`, 'utf8'))
   expect(copies.length).toBeGreaterThan(0)
   for (const copy of copies) expect(copy).toBe(ours)
 })
@@ -36,4 +36,10 @@ test('every Template that draws Wispy has the wispy.js of resources/wispy', () =
   const copies = readdirSync('skills/templates').map((d) => `skills/templates/${d}/wispy.js`).filter((f) => existsSync(f))
   expect(copies.length).toBeGreaterThan(0)
   for (const f of copies) expect(readFileSync(f, 'utf8') === ours, `${f} is not the source: npm run wispy:copy`).toBe(true)
+})
+
+// Only real Templates are on the wall (#82). The placeholder the tests use is in src/e2e/fixtures/templates.
+test('no shipped Template only holds a place', () => {
+  const cards = readdirSync('skills/templates').map((d) => JSON.parse(readFileSync(`skills/templates/${d}/template.json`, 'utf8')))
+  expect(cards.filter((c) => c.standIn).map((c) => c.name)).toEqual([])
 })

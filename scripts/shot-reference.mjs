@@ -15,10 +15,10 @@ mkdirSync(out, { recursive: true })
 const work = mkdtempSync(join(tmpdir(), 'kapecut-shot-'))
 const ff = (...args) => execFileSync('ffmpeg', ['-v', 'error', '-y', ...args], { timeout: 60_000 })
 const [video, long, photo, wrong] = ['video.mp4', 'long.mp4', 'photo.jpg', 'my-film.mp4'].map((f) => join(work, f))
-cpSync('skills/templates/stand-in/clip.mp4', video)
+cpSync('src/e2e/fixtures/templates/stand-in/clip.mp4', video)
 ff('-f', 'lavfi', '-i', 'testsrc2=s=1920x1080:r=60:d=2', '-c:v', 'libx264', '-preset', 'ultrafast', '-pix_fmt', 'yuv420p', join(work, 'part.mp4'))
 ff('-stream_loop', '200', '-i', join(work, 'part.mp4'), '-c', 'copy', long)
-cpSync('skills/templates/stand-in/still.jpg', photo)
+cpSync('src/e2e/fixtures/templates/stand-in/still.jpg', photo)
 writeFileSync(wrong, 'text')
 const dropEnv = readyEnv()
 
@@ -26,8 +26,8 @@ const session = async (name, film, body) => {
   const project = join(work, name)
   mkdirSync(project)
   if (film) {
-    cpSync('skills/templates/stand-in', join(project, 'style'), { recursive: true })
-    writeFileSync(join(project, 'scene-1.html'), readFileSync('skills/templates/stand-in/examples/scene-1.html', 'utf8').replace('../motion.js', 'style/motion.js'))
+    cpSync('src/e2e/fixtures/templates/stand-in', join(project, 'style'), { recursive: true })
+    writeFileSync(join(project, 'scene-1.html'), readFileSync('src/e2e/fixtures/templates/stand-in/examples/scene-1.html', 'utf8').replace('../motion.js', 'style/motion.js'))
     writeFileSync(join(project, 'project.json'), JSON.stringify({ name, size: { w: 1080, h: 1920 }, fps: 30, scenes: ['scene-1.html'] }))
   }
   const app = await electron.launch({ args: ['.', `--user-data-dir=${join(work, 'user')}`], env: { ...process.env, KAPECUT_PROJECT: project } })
@@ -52,7 +52,7 @@ const session = async (name, film, body) => {
     await app.close()
   }
 }
-const draft = (project) => cpSync('skills/templates/stand-in', join(project, '.kapecut/reference/style'), { recursive: true })
+const draft = (project) => cpSync('src/e2e/fixtures/templates/stand-in', join(project, '.kapecut/reference/style'), { recursive: true })
 try {
   await session('own', false, async ({ page, project, shoot, all, answer, state }) => {
     await page.locator('#pick video.on').first().waitFor({ timeout: 30_000 })

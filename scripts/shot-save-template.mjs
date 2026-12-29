@@ -16,7 +16,7 @@ mkdirSync(out, { recursive: true })
 const work = mkdtempSync(join(tmpdir(), 'kapecut-shot-'))
 const many = manyTemplates(24)
 const dropEnv = readyEnv()
-const SAMPLE = 'skills/templates/stand-in'
+const SAMPLE = 'src/e2e/fixtures/templates/stand-in'
 
 /** A film of n Scenes in the stand-in's Style, the last with a photo. */
 function film(name, n, style = true) {
@@ -69,7 +69,7 @@ const save = async (page, name) => {
   await page.locator('#save-template').waitFor({ state: 'hidden', timeout: 60_000 })
 }
 try {
-  await session(film('bakery', 7), 'one', '', async (page) => {
+  await session(film('bakery', 7), 'one', 'src/e2e/fixtures/templates', async (page) => {
     await menu(page)
     await page.locator('#save-template-name').fill('Bakery look')
     await shoot(page, 'form')
@@ -102,7 +102,7 @@ try {
     await page.locator('#templates .tpl-own button').last().click()
     await shoot(page, 'delete')
   })
-  await session(film('plain', 2, false), 'one', '', async (page) => {
+  await session(film('plain', 2, false), 'one', 'src/e2e/fixtures/templates', async (page) => {
     await menu(page)
     await shoot(page, 'lack')
   })
@@ -113,7 +113,7 @@ try {
     await shoot(page, name)
   }
   mkdirSync(join(work, 'empty'))
-  await session(join(work, 'empty'), 'one', '', (page) => wall(page, 'wall-one'))
+  await session(join(work, 'empty'), 'one', 'src/e2e/fixtures/templates', (page) => wall(page, 'wall-one'))
   // Many: the shipped ones, and a dozen of the user's own.
   mkdirSync(join(work, 'many', 'templates'), { recursive: true })
   for (let i = 1; i <= 12; i++) {
