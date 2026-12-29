@@ -33,7 +33,6 @@ let copyPrompt: (reference: Reference) => Promise<unknown> = async () => {}
 let now: Reference | null = null
 let view: View = 'empty'
 let failed = '' // what went wrong last, until something else happens
-let stopped = false // the last work, by the user
 
 const count = (n: number) => `${n} still${n === 1 ? '' : 's'}`
 const SAY: Record<View, (r: Reference | null) => { title: string; text: string; detail?: string; main?: string; other?: string; close: string }> = {
@@ -171,26 +170,10 @@ async function take(job: () => Promise<unknown>) {
   ;($('own-progress') as HTMLProgressElement).value = 0
   draw()
   if (!dialog.open) dialog.showModal()
-  stopped = false
-  await job().catch((e) => ((stopped = errorText(e) === 'Cancelled'), (failed = stopped ? '' : errorText(e))))
+  await job().catch((e) => (failed = errorText(e) === 'Cancelled' ? '' : errorText(e)))
   await refresh(undefined).then(() => ((view = stateOf(now)), draw()))
 }
 const takeFiles = (files: File[]) => take(() => (files.length === 1 ? kapecut.reference.take(files[0]) : Promise.reject(new Error('Drop one video or picture'))))
-
-/**
- * The stills of the video to follow (#115), with this dialog over its screen; made already: only shows where things stand. False: the
- * user stopped it. Throws in plain words when the video cannot be read, with the dialog shut: the screen says it.
- */
-export async function study(made: boolean) {
-  if (made) return dialog.showModal(), await refresh(), true
-  if (view === 'working') return false
-  await take(kapecut.reference.study)
-  const [why, done] = [failed, view === 'stills' || view === 'sample']
-  if (!stopped && !why && done) return true
-  dialog.close()
-  if (why) throw new Error(why)
-  return false
-}
 
 /** The user's yes. */
 async function use() {

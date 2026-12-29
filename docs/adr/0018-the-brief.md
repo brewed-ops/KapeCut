@@ -18,8 +18,8 @@ started by KapeCut or by hand, finds them:
   are never put in a prompt or on a command line: they are the user's text, and data.
 - **Written at once**, on every letter and as each video lands. One line of jobs in main changes this file and the list of clips, one at a time, and
   quitting waits for it. Size and Platforms stay in `project.json`. The clips stay in `footage.json` alone, so no two lists can differ.
-- `captions` is not there until the user was asked. `studied` says that the stills in `reference/` are of this very video; a new one clears it. A
-  Project with `way: "follow"` opens on the second screen until then, one with `scratch` or no file on the same screen for that way, until it has a Scene.
+- `captions` is not there until the user was asked. `studied` says that the teardown (ADR 0019) is whole and of this very video; a new one clears it. A
+  Project with `way: "follow"` opens on the second screen until its study began, then on the study's, one with `scratch` or no file on the same screen for that way, until it has a Scene.
 - **The video to follow is a copy**, taken and made ready the way a clip is, so one dropped in the wrong box moves over by a rename: never copied or
   converted twice. When both are in the wrong box one move changes them over. It is out of the Library, 10 minutes at most, and never part of the film.
 - What the user's own file is called may name its maker, so it is only in memory, for a video that turns out to be a clip. After a restart

@@ -250,6 +250,18 @@ _Avoid_: reference (that is stills for a **Style**), inspiration, source
 "Drop in two videos.": the second screen of a new Project, after "Follow a video": a box for the Video to follow, one for the Clips, and the notes. All of it is kept as it is filled in; the Project opens there until the user goes on.
 _Avoid_: wizard, import dialog
 
+**Teardown**:
+What happens in the Video to follow, **moment** by moment, with the measured time of each: shot, camera, type, layout, light, sound and transition. KapeCut measures the numbers, the Agent describes the rest, KapeCut checks it (ADR 0019). In `.kapecut/follow/teardown.json`. In the interface it is "what happens".
+_Avoid_: analysis, transcript, breakdown
+
+**Moment**:
+One piece of the Video to follow: a shot, or a part of a long one. A row on the Study screen.
+_Avoid_: scene (that is a page of the film), segment, beat
+
+**Study screen**:
+"Studying your video.": the third screen of a new Project that follows a video, after "Study the video". A bar that says what it does, the video as a strip, what was found on four Lanes and in words or JSON, as it comes. **Start** is there once all of it is done.
+_Avoid_: analysis, progress dialog
+
 **From scratch screen**:
 "What is your video about?": the second screen of a new Project, after "From scratch": the user's own words, taps that add a beginning, a look or none, the Clips, and **Start**. The Project opens there until it has a Scene.
 _Avoid_: prompt screen, wizard

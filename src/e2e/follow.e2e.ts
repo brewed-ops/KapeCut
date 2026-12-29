@@ -265,36 +265,20 @@ test('Edit > Paste is there on this screen and hands the page a paste', async ()
   })
 })
 
-test('Study the video makes the stills today, the Agent hears of the notes, and the Project then opens in the editor', async () => {
-  await withFollow(
-    async (page, dir, app) => {
-      await dropOn(page, 'Video to follow', 'nice.mp4')
-      await page.getByLabel('Notes for the AI').fill('My shop is Kape Corner')
-      await study(page).click({ timeout: 15_000 })
-      const own = page.getByRole('dialog')
-      await expect(own).toContainText('ready for your Agent', { timeout: 30_000 })
-      await expect(page.locator('#follow')).toBeHidden()
-      await app.evaluate(({ clipboard }) => {
-        clipboard.writeText = async (text) => void Object.assign(globalThis, { copied: text })
-      })
-      await own.getByRole('button', { name: 'Copy the prompt' }).click()
-      const copied = () => app.evaluate(() => (globalThis as unknown as { copied?: string }).copied)
-      await expect.poll(copied).toContain('What I told KapeCut about this video is in `.kapecut/brief.json`')
-      expect(await copied()).not.toContain('Kape Corner') // the user's own text is data, in the file
-      expect(brief(dir)).toMatchObject({ notes: 'My shop is Kape Corner', studied: true })
-      expect(existsSync(join(dir, '.kapecut/reference/reference.json'))).toBe(true)
-    },
-    async (page) => {
-      await expect(page.locator('.set-up')).toBeVisible({ timeout: 15_000 })
-      await expect(page.locator('#follow, #pick').filter({ visible: true })).toHaveCount(0)
-      // Change leads back, and on to where things stand: nothing is made again.
-      await page.getByRole('button', { name: 'Change where you post it and the size' }).click()
-      await page.getByRole('button', { name: /^Follow a video/ }).click()
-      await expect(follow(page)).toContainText('4 seconds')
-      await study(page).click()
-      await expect(page.getByRole('dialog')).toContainText('ready for your Agent')
-    },
-  )
+test('Study the video asks for an AI first: Not now keeps the screen, the notes and the button as they are', async () => {
+  await withFollow(async (page, dir) => {
+    await dropOn(page, 'Video to follow', 'nice.mp4')
+    await page.getByLabel('Notes for the AI').fill('My shop is Kape Corner')
+    await study(page).click({ timeout: 15_000 })
+    const connect = page.locator('#connect-ai')
+    await expect(connect).toBeVisible({ timeout: 15_000 })
+    await connect.getByRole('button', { name: 'Not now' }).click()
+    await expect(study(page)).toBeEnabled()
+    await expect(page.locator('#follow')).toBeVisible()
+    expect(brief(dir)).toMatchObject({ notes: 'My shop is Kape Corner' })
+    expect(brief(dir).studied).toBeUndefined()
+    expect(readdirSync(join(dir, '.kapecut/follow')).sort()).toEqual(['video.mp4', 'video.voice.flac'])
+  })
 })
 
 test('it fits every window the app allows, empty and full', async () => {

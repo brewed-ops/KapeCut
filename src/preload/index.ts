@@ -14,6 +14,7 @@ import type { FilmLook, Loaded, Pick } from '../main/save-template'
 import type { Activity } from '../renderer/crew/activity'
 import type { Clip, FootageProgress, Into, Picked, Seen, Taken as TakenClips } from '../renderer/footage/footage'
 import type { Brief } from '../renderer/new-project/brief'
+import type { Study } from '../renderer/new-project/teardown'
 import type { Reference } from '../renderer/style/reference'
 import type { ListedTemplate, Style } from '../renderer/style/template'
 import type { SceneEntry } from '../renderer/viewer/project'
@@ -103,7 +104,6 @@ const bridge = {
     get: (): Promise<Reference | null> => ipcRenderer.invoke('reference:get'),
     take: (file: File): Promise<void> => ipcRenderer.invoke('reference:take', webUtils.getPathForFile(file)),
     choose: (): Promise<boolean> => ipcRenderer.invoke('reference:choose'),
-    study: (): Promise<void> => ipcRenderer.invoke('reference:study'),
     cancel: (): Promise<void> => ipcRenderer.invoke('reference:cancel'),
     use: (sure: boolean): Promise<'done' | 'edited'> => ipcRenderer.invoke('reference:use', sure),
     remove: (): Promise<void> => ipcRenderer.invoke('reference:remove'),
@@ -113,6 +113,14 @@ const bridge = {
   brief: {
     get: (): Promise<Brief | null> => ipcRenderer.invoke('brief:get'),
     set: (told: Partial<Brief>): Promise<void> => ipcRenderer.invoke('brief:set', told),
+  },
+  // The study of the video to follow (#117): only an Agent's name goes in.
+  study: {
+    get: (): Promise<Study> => ipcRenderer.invoke('study:get'),
+    start: (agent: AgentName): Promise<void> => ipcRenderer.invoke('study:start', agent),
+    stop: (): Promise<void> => ipcRenderer.invoke('study:stop'),
+    copy: (): Promise<void> => ipcRenderer.invoke('study:copy'),
+    onNews: (cb: (study: Study) => void) => void ipcRenderer.on('study:news', (_e, study: Study) => cb(study)),
   },
   // The user's own clips (#114). Only a real File has a path; a dropped folder is one too. What the dialog picked stays in main.
   footage: {
