@@ -32,7 +32,10 @@ and the art in resources/wispy/wispy.js, in every copy of that file
 skills/templates/rule-by-rule/shop/, in skills/templates/red-thread/plates/ and
 skills/templates/lost-on-the-map/pictures/, their shapes where code draws them (motion.js of
 clear-glass, it-was-me, leap-year and talks-back, map.js of lost-on-the-map), and the clips and
-stills of the Templates that show them. They are not covered by the MIT License above and may not
+stills of the Templates that show them. The same goes for KAPE and the cat in
+skills/templates/built-in-the-dark/figures/, for KapeCut's mark (the shape "mark" in shapes.js and
+worlds.js, and the logo in examples/film.js, all of that Template), and for the picture of KapeCut's
+editor in its room/editor.webp, which also shows Jiggicons. They are not covered by the MIT License above and may not
 be reused outside KapeCut.
 
 The fonts in src/renderer/styles/fonts (Archivo Black, Geist, Geist Mono) are under

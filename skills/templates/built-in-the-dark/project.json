@@ -1,0 +1,6 @@
+{
+  "name": "Built in the dark",
+  "size": { "w": 1080, "h": 1920 },
+  "fps": 60,
+  "scenes": ["examples/scene-1.html", "examples/scene-2.html", "examples/scene-3.html", "examples/scene-4.html"]
+}
