@@ -214,7 +214,8 @@ export function wireJoins(o: { fps: number; strips: HTMLElement; track: HTMLElem
     place(el, c.start, c.end)
     const bar = el.appendChild(document.createElement('button'))
     bar.className = 'bar'
-    bar.tabIndex = has ? 0 : -1 // a cut without one is reached by the menu and Shift+J
+    bar.tabIndex = has ? 0 : -1
+    bar.ariaHidden = has ? null : 'true' // a cut without one is for the mouse: the menu and Shift+J reach it
     const text = c.join ? says(c, c.join) : c.most ? 'Click for a cross fade here, or drag to say how long' : 'No room for a join: one of the two Scenes has a single Frame'
     bar.setAttribute('aria-label', c.join ? text : `Join into ${file}`)
     bar.setAttribute('aria-keyshortcuts', 'Enter ArrowLeft ArrowRight Delete')
