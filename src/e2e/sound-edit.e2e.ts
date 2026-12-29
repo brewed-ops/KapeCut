@@ -239,3 +239,29 @@ test('what plays is what is exported, sample for sample but for the MP4\'s own l
     rmSync(dir, { recursive: true, force: true, maxRetries: 10 })
   }
 })
+
+test('a drag of a sound says the time and the change; Escape in the middle of a move leaves it where it was', () =>
+  withFilm([PLAIN], async (page, dir) => {
+    await page.locator('#snap').click()
+    const px = await pps(page)
+    const says = page.locator('#edge-at')
+    const b = await boxOf(lane(page))
+    await page.mouse.move(b.x + 100, b.y + b.height / 2)
+    await page.mouse.down()
+    await page.mouse.move(b.x + 100 + 2 * px, b.y + b.height / 2, { steps: 6 })
+    await expect(says).toHaveText('3.00s  +2.00s')
+    await page.keyboard.press('Escape')
+    await expect(says).toBeHidden()
+    await page.mouse.move(b.x + 100 + 3 * px, b.y + b.height / 2)
+    await page.mouse.up()
+    await expect.poll(async () => Math.abs((await boxOf(lane(page))).x - b.x)).toBeLessThan(1)
+    expect(sounds(dir)).toEqual([PLAIN])
+    for (const [grip, by, text] of [['.trim.end', -1, '3.00s  -1.00s'], ['.trim.start', 1, '3.00s  -1.00s'], ['.fade-grip.start', 0.5, 'Fade 0.50s']] as const) {
+      await pull(page, grip, by * px)
+      await expect(says).toHaveText(text)
+      await page.keyboard.press('Escape')
+      await page.mouse.up()
+      await expect(says).toBeHidden()
+    }
+    expect(sounds(dir)).toEqual([PLAIN])
+  }))

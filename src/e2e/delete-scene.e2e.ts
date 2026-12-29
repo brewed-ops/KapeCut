@@ -186,6 +186,30 @@ test('the last Scene cannot be deleted: its button is off with a tooltip, and ma
   }
 })
 
+test('the last Scene that is on cannot be deleted, by its trash, key or menu, and it says why; another one on frees it', async () => {
+  const dir = project(['a.html', 'b.html'])
+  writeFileSync(join(dir, 'project.json'), JSON.stringify({ size: { w: 200, h: 200 }, fps: 30, scenes: ['a.html', { file: 'b.html', off: true }] }))
+  const { app, page } = await launch({ project: dir })
+  try {
+    const why = 'A film needs at least one Scene that is on. Turn another one on first'
+    const del = rows(page).nth(0).locator('.del')
+    await rows(page).nth(0).hover()
+    await expect(del).toBeDisabled()
+    await expect(del).toHaveAttribute('title', why)
+    await seekButton(page, 0).click()
+    await page.keyboard.press('Delete')
+    await expect(page.getByRole('dialog', { name: 'Delete Scene' })).toBeHidden()
+    await expect(page.locator('#scenes-status')).toHaveText(why)
+    // The one that is off may go, and once it is on so may this one.
+    await expect(rows(page).nth(1).locator('.del')).toBeEnabled()
+    await rows(page).nth(1).getByRole('button', { name: 'Turn on b.html' }).click()
+    await expect(del).toBeEnabled()
+    await expect(page.locator('#scenes-status')).toHaveText('')
+  } finally {
+    await app.close()
+  }
+})
+
 test('a delete that could not finish is refused up front: unreadable Notes, then a broken project.json', async () => {
   const dir = project(['a.html', 'b.html'])
   writeFileSync(join(dir, 'notes.json'), '{ broken')

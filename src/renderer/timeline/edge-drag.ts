@@ -42,13 +42,20 @@ export function wireEdgeDrag(o: { fps: number; track: HTMLElement; scroll: HTMLE
   let drag: { id: number; edge: Edged; x: number; grab: number; last: number; time: number; far: boolean } | undefined
   const xOf = (e: PointerEvent) => e.clientX - track.getBoundingClientRect().left
 
-  const show = (x: number, text: string) => {
+  /** by: a block the drag is of, which the readout stands over. Left out: it is under the Scenes. */
+  const show = (x: number, text: string, by?: Element) => {
     readout.hidden = false
     readout.textContent = text
     // Beside the edge and inside the view, also when the edge is out of it.
     const [left, width] = [scroll.scrollLeft, scroll.clientWidth]
     readout.style.left = `${Math.max(left, Math.min(x - readout.offsetWidth / 2, left + width - readout.offsetWidth - 28))}px`
-    readout.style.top = `${$('strips').offsetTop + $('strips').offsetHeight + 3}px`
+    readout.style.top = `${by ? by.getBoundingClientRect().top - track.getBoundingClientRect().top - readout.offsetHeight - 2 : $('strips').offsetTop + $('strips').offsetHeight + 3}px`
+  }
+  /** Scrolls the view when a drag is past its side, by as much as the pointer went further since x `last`. */
+  const pull = (e: PointerEvent, last: number) => {
+    const [view, moved] = [scroll.getBoundingClientRect(), e.clientX - last]
+    if (e.clientX > view.right) scroll.scrollLeft += Math.max(0, Math.min(moved, e.clientX - view.right))
+    else if (e.clientX < view.left) scroll.scrollLeft += Math.min(0, Math.max(moved, e.clientX - view.left))
   }
   const end = (dropped: boolean) => {
     const was = drag
@@ -62,10 +69,8 @@ export function wireEdgeDrag(o: { fps: number; track: HTMLElement; scroll: HTMLE
   track.addEventListener('pointermove', (e) => {
     if (e.pointerId !== drag?.id || !scale()) return
     if (!(drag.far ||= Math.abs(e.clientX - drag.x) >= NEAR)) return
-    const [view, moved] = [scroll.getBoundingClientRect(), e.clientX - drag.last]
+    pull(e, drag.last)
     drag.last = e.clientX
-    if (e.clientX > view.right) scroll.scrollLeft += Math.max(0, Math.min(moved, e.clientX - view.right))
-    else if (e.clientX < view.left) scroll.scrollLeft += Math.min(0, Math.max(moved, e.clientX - view.left))
     const { least, most, also, not, move } = drag.edge
     const offs = also === undefined ? [0] : [0, also]
     const at = (xOf(e) - drag.grab) / scale()
@@ -95,6 +100,7 @@ export function wireEdgeDrag(o: { fps: number; track: HTMLElement; scroll: HTMLE
       o.held(true)
     },
     show,
+    pull,
     /** Takes the readout away, unless a drag has it. */
     hide: () => void (drag || (readout.hidden = true)),
   }

@@ -211,6 +211,61 @@ test('Parts picked together move together; a nudge takes picked sounds along as 
     await expect(clip(page, 'words')).toBeFocused()
   }, { audio: [{ file: 'tone.wav', start: 0.5, volume: 1 }] }))
 
+test('a drag says the time and the change, and scrolls the view when it is pulled past its side', () =>
+  withFilm(async (page, dir) => {
+    await snapOff(page)
+    const says = page.locator('#edge-at')
+    await hold(page, 'card', 1)
+    await expect(says).toHaveText('2.00s  +1.00s') // where it starts
+    await page.keyboard.press('Escape')
+    await expect(says).toBeHidden()
+    await page.mouse.up()
+    await hold(page, 'card', 0.5, { end: 'to' })
+    await expect(says).toHaveText('1.50s  +0.50s') // how long it is
+    await page.keyboard.press('Escape')
+    await page.mouse.up()
+
+    await seek(page, 0)
+    await page.locator('#zoom-in').click()
+    await page.locator('#tl-scroll').evaluate((el) => (el.scrollLeft = 0))
+    const view = await boxOf(page.locator('#tl-scroll'))
+    const box = await boxOf(clip(page, 'card'))
+    await page.mouse.move(box.x + 20, box.y + box.height / 2)
+    await page.mouse.down()
+    await page.mouse.move(view.x + view.width - 4, box.y + box.height / 2, { steps: 4 })
+    await page.mouse.move(view.x + view.width + 200, box.y + box.height / 2, { steps: 8 })
+    expect(await page.locator('#tl-scroll').evaluate((el) => el.scrollLeft)).toBeGreaterThan(150)
+    await expect(says).toBeVisible()
+    await page.mouse.up()
+    await expect.poll(() => edits(dir)?.card.from).toBeGreaterThan(2)
+  }))
+
+test('the trim keys and menu cut the picked Parts at the playhead, as one step; elsewhere they say why not', () =>
+  withFilm(async (page, dir, app) => {
+    await clip(page, 'card').click()
+    await page.keyboard.down('Shift')
+    await clip(page, 'bar').click()
+    await page.keyboard.up('Shift')
+    await seek(page, 1.2)
+    await page.keyboard.press('Alt+BracketLeft')
+    await expect.poll(() => edits(dir)).toEqual({ card: { from: 1.2 }, bar: { from: 1.2 } })
+    expect(await undoName(app)).toBe('Undo Trim 2 Parts')
+    await undo(page)
+    await expect.poll(() => edits(dir) ?? {}).toEqual({})
+    await clip(page, 'card').click()
+    await seek(page, 1.6)
+    await pick(page, 'Edit', 'Trim end to the playhead')
+    await expect.poll(() => edits(dir)).toEqual({ card: { to: 1.6 } })
+    // Later than it ends: it stays until there. Before it starts: there is nothing to keep.
+    await seek(page, 3)
+    await page.keyboard.press('Alt+BracketRight')
+    await expect.poll(() => edits(dir)).toEqual({ card: { to: 3 } })
+    await seek(page, 0.5)
+    await page.keyboard.press('Alt+BracketRight')
+    await expect(page.locator('#files-status')).toHaveText(/That Part cannot end at the playhead/)
+    expect(edits(dir)).toEqual({ card: { to: 3 } })
+  }))
+
 test('a changed Part has a mark, and goes back to the values of its Scene', () =>
   withFilm(async (page, dir) => {
     await snapOff(page)

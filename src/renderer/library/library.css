@@ -5,9 +5,9 @@
 .files > p { margin: 0; padding: 4px 9px 0; color: var(--muted); font-size: 11px; line-height: var(--lead-dense); overflow-wrap: anywhere; }
 #files-path { flex: none; padding-top: 0; font: 500 10px/var(--lead-label) var(--mono); color: var(--dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 #files-status:empty { display: none; }
-#files-status { color: var(--accent); }
+#files-status { overflow: auto; color: var(--accent); scrollbar-width: thin; scrollbar-color: var(--frame) transparent; } /* the tiles give way first; a line longer than that scrolls */
 /* A picture is a square; a tile with a name is two wide. dense: a picture after a name fills the gap before it. */
-#file-list { --gap: 4px; container-type: inline-size; list-style: none; margin: 0; padding: 6px 8px 8px; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); grid-auto-flow: dense; gap: var(--gap); align-content: start; overflow: auto; }
+#file-list { --gap: 4px; container-type: inline-size; list-style: none; margin: 0; padding: 6px 8px 8px; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); grid-auto-flow: dense; gap: var(--gap); align-content: start; flex-shrink: 1000; overflow: auto; }
 #file-list li { position: relative; grid-column: span 2; height: calc((100cqw - 3 * var(--gap)) / 4); display: grid; grid-template-rows: minmax(0, 1fr) auto; padding: 3px 4px; border-radius: 4px; background: var(--panel-2); outline: 1px solid var(--frame); outline-offset: -1px; overflow: hidden; }
 #file-list li.picture { grid-column: span 1; padding: 0; }
 #file-list li[draggable='true'] { cursor: grab; }

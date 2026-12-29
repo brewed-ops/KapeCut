@@ -197,3 +197,25 @@ test('behind an undo on its way an edit waits its turn; what only picks, plays o
   await vi.waitFor(() => expect(ran).toHaveLength(4))
   expect(ran).toEqual(['select-none', 'play', 'undone', 'split'])
 })
+
+test('the list of keys has every command that has one, as this OS writes it, those that share a key too', () => {
+  const list = c.keyList(false)
+  expect(list.map((g) => g.label)).toEqual(['File', 'Edit', 'Scene', 'Sound', 'Crew'])
+  const keys = Object.fromEntries(list.flatMap((g) => g.items.map((i) => [i.label, i.keys])))
+  expect(keys['Split at the playhead']).toEqual(['Ctrl+B'])
+  expect(keys['Roll the cut a Frame earlier']).toEqual(['Alt+,', 'Shift+Alt+,'])
+  expect(keys['Slip Scene a Frame earlier']).toEqual(['['])
+  expect(keys['Slip sound a Frame later']).toEqual([']'])
+  expect(keys['Add or remove a point of the Part here']).toEqual(['Shift+K'])
+  expect(keys['Fit the Timeline']).toEqual(['Shift+Z'])
+  expect(keys['Remove from the Timeline']).toEqual(['Delete', 'Backspace'])
+  expect(keys['Fade in up to the playhead']).toBeUndefined()
+  expect(c.keyList(true)[1].items.find((i) => i.label === 'Split at the playhead')?.keys).toEqual(['\u2318B'])
+})
+
+test('Shift+Z fits the Timeline, and Z with Ctrl or Cmd stays Undo', () => {
+  expect(c.commandFor(press('Z', 'KeyZ', { shiftKey: true }), false)).toBe('zoom-fit')
+  expect(c.commandFor(press('z', 'KeyZ'), false)).toBeUndefined()
+  c.provide({ undo: { run: () => {} }, redo: { run: () => {} } })
+  expect(c.commandFor(press('Z', 'KeyZ', { shiftKey: true, metaKey: true }), true)).toBe('redo')
+})

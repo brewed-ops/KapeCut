@@ -1,8 +1,10 @@
 import type { FilmPart } from '../viewer/parts'
+import type { EdgeDrag } from './edge-drag'
 import { partName, type PartEdits } from './part-edits'
 import type { PartEnd, PartMove } from './part-times'
 import type { Select } from './select-ui'
 import type { Snapping } from './snapping'
+import { readoutOf } from './trim'
 
 const NEAR = 4 // px: a press that moves less is a click
 const NO_KEYS = { shiftKey: false, ctrlKey: false, metaKey: false }
@@ -17,6 +19,10 @@ export function wirePartDrag(o: {
   /** px a second takes. */
   scale(): number
   snapping: Snapping
+  /** Its readout, and the scrolling of the view. */
+  edges: EdgeDrag
+  /** The clip of a Part as it is drawn now. */
+  clip(part: FilmPart): Element | undefined
   select: Select
   hand: PartEdits
   goTo(part: FilmPart): void
@@ -25,13 +31,14 @@ export function wirePartDrag(o: {
   held(on: boolean): void
 }) {
   const { track, snapping, select, hand } = o
-  let drag: { id: number; x: number; part: FilmPart; end?: PartEnd; far: boolean; move?: PartMove; own: Set<string>; by: number } | undefined
+  let drag: { id: number; x: number; last: number; part: FilmPart; end?: PartEnd; far: boolean; move?: PartMove; own: Set<string>; by: number } | undefined
   const xOf = (e: PointerEvent) => e.clientX - track.getBoundingClientRect().left // in the track, so scrolling moves it too
   const finish = () => {
     const was = drag
     drag = undefined
     snapping.end()
     delete track.dataset.partDrag
+    o.edges.hide()
     if (was?.move) o.held(false)
     return was
   }
@@ -56,14 +63,17 @@ export function wirePartDrag(o: {
       o.held(true)
       track.dataset.partDrag = drag.end ? 'end' : 'whole'
     }
-    const { move, own } = drag
+    const { move, own, part, end } = drag
     if (!move) return
+    o.edges.pull(e, drag.last)
+    drag.last = e.clientX
     const raw = (xOf(e) - drag.x) / o.scale()
     const caught = snapping.catchAt(move.edges(raw), e, { not: (p) => own.has(p.of), fits: (by) => move.fits(raw + by) })
     const by = caught ? raw + caught.by : move.near(raw)
-    if (by === drag.by) return
-    drag.by = by
-    hand.show(move.changes(by))
+    if (by !== drag.by) hand.show(move.changes((drag.by = by)))
+    // After the clips are drawn, as the readout stands over this one.
+    const [at, was] = [move.edges(by)[0] ?? part.start + by, move.edges(0)[0] ?? part.start]
+    o.edges.show(at * o.scale(), end ? readoutOf(end === 'from' ? part.end - at : at - part.start, part.end - part.start) : readoutOf(at, was), o.clip(part))
   })
   track.addEventListener('pointerup', (e) => {
     if (e.pointerId !== drag?.id) return
@@ -82,6 +92,6 @@ export function wirePartDrag(o: {
 
   return {
     /** Begins one from a press on a Part that can be edited; the track has the pointer captured. */
-    start: (e: PointerEvent, part: FilmPart, end?: PartEnd) => void (drag = { id: e.pointerId, x: xOf(e), part, end, far: false, own: new Set([`part ${partName(part)}`]), by: 0 }),
+    start: (e: PointerEvent, part: FilmPart, end?: PartEnd) => void (drag = { id: e.pointerId, x: xOf(e), last: e.clientX, part, end, far: false, own: new Set([`part ${partName(part)}`]), by: 0 }),
   }
 }

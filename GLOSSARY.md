@@ -27,7 +27,7 @@ A Strip that keeps its place in the list but takes no time in the film and is no
 _Avoid_: disabled, hidden, muted (that is sound), removed (then no Strip is left)
 
 **Trim**:
-Moving an end of a Strip, by drag or by key, so it starts later or ends sooner. What is trimmed off stays in the Scene and can be pulled out again; the film closes up by itself.
+Moving an end of a Strip, by drag or by key, so it starts later or ends sooner. What is trimmed off stays in the Scene and can be pulled out again; the film closes up by itself. A sound and a Part are trimmed by their ends too, and by the same keys at the playhead.
 _Avoid_: cut (that takes what is selected away), crop
 
 **Roll**:
@@ -160,7 +160,7 @@ A sound file a Project places at a start (Project time) with a volume: the whole
 _Avoid_: track, clip
 
 **Slip**:
-Playing another piece of an Audio file, or other moments of a Scene, as long, in the same place of the film. A Hold that is slipped holds another moment. Y held and a drag slips a Strip, with its first and last Frame shown.
+Playing another piece of an Audio file, or other moments of a Scene, as long, in the same place of the film. A Hold that is slipped holds another moment. Y held and a drag slips a Strip, with its first and last Frame shown. For a sound it is the grip at the foot of its block; the brackets `[` and `]` slip either by a Frame.
 _Avoid_: slide (that moves a thing between its neighbours), offset
 
 **Volume point**:
@@ -270,7 +270,7 @@ The app's palette: Dark (the default), Light (cool grey-white), Coffee (cream an
 A newer published GitHub Release of KapeCut, found by the check at launch or Check for updates in Settings > Updates. Windows and Linux download and install it there in two clicks; the Mac opens its Release page (ADR 0006).
 
 **Guide**:
-The short step panel Crew > Guide opens: open a folder, connect your Agent, watch the Scenes arrive, reorder them and pin Notes, copy the Fix prompt, Export. Opens by itself on the first launch only.
+The short step panel Crew > Guide opens: open a folder, connect your Agent, watch the Scenes arrive, change them by hand and pin Notes, copy the Fix prompt, Export. Under the steps is the list of every key, which Crew > Keys goes to. Opens by itself on the first launch only.
 _Avoid_: tutorial, tour, onboarding
 
 **Undo**:

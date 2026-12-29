@@ -14,6 +14,9 @@ export type Project = { name?: string; size: Size; fps: 30 | 60; scenes: SceneEn
 
 /** Why the last Scene of a Project stays: main's refusal and its trash's tooltip (#17). */
 export const LAST_SCENE = 'The last Scene of a Project cannot be deleted'
+/** Why Scene `index` stays: it is the last one, or the last that is on. undefined: it can go. */
+export const whyKept = (scenes: { off?: boolean }[], index: number) =>
+  scenes.length < 2 ? LAST_SCENE : scenes.every((s, i) => i === index || s.off) ? 'A film needs at least one Scene that is on. Turn another one on first' : undefined
 
 /** Where the page reads a file of the Project. */
 export const projectUrl = (file: string) => `/project/${file.split('/').map(encodeURIComponent).join('/')}`

@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { launch } from './launch'
@@ -15,9 +15,10 @@ function write(dir: string, w: number, h: number) {
   for (const f of ['a.html', 'b.html']) writeFileSync(join(dir, f), scene(w, h))
   writeFileSync(join(dir, 'project.json'), JSON.stringify({ name: 'Small', size: { w, h }, fps: 30, scenes: ['a.html', 'b.html'] }))
 }
-async function withFilm(w: number, h: number, viewport: { width: number; height: number }, run: (page: Page, dir: string) => Promise<void>) {
+async function withFilm(w: number, h: number, viewport: { width: number; height: number }, run: (page: Page, dir: string) => Promise<void>, more?: (dir: string) => void) {
   const dir = mkdtempSync(join(tmpdir(), 'kapecut-small-'))
   write(dir, w, h)
+  more?.(dir)
   const { app, page } = await launch({ project: dir })
   try {
     await page.setViewportSize(viewport)
@@ -180,5 +181,39 @@ test('Motion, Parts and a second tab beside Notes have their place in both windo
       await expect(page.locator(panel)).toBeVisible()
       expect(await page.locator(`${panel} .titlebar`).evaluate((el) => el.scrollWidth <= el.clientWidth), panel).toBe(true)
     }
+  })
+})
+
+test('a long line in the Library stays in the Library, and can be read to its end', async () => {
+  await withFilm(192, 108, SMALL, async (page) => {
+    const line = page.locator('#files-status')
+    await line.evaluate((el) => (el.textContent = 'Could not copy these files into the Project, as each is too large or cannot be read: '.concat('a-long-recording-of-the-kitchen.mov, '.repeat(9))))
+    await expect(async () => {
+      const [said, library, scenes] = [await box(page, '#files-status'), await box(page, '#files'), await box(page, '.scenes .title')]
+      expect(said.y + said.height).toBeLessThanOrEqual(library.y + library.height + 1)
+      expect(said.y + said.height).toBeLessThanOrEqual(scenes.y)
+      expect(said.height).toBeGreaterThan(40)
+    }).toPass({ timeout: 5000 })
+    await line.evaluate((el) => (el.scrollTop = 9999))
+    expect(await line.evaluate((el) => Math.abs(el.scrollTop + el.clientHeight - el.scrollHeight))).toBeLessThanOrEqual(1)
+  }, (dir) => ['lines.json', 'names.json'].forEach((f) => writeFileSync(join(dir, f), '{}')))
+})
+
+test('at 1440 x 900 every control of a picked Part is in view, words and points too', async () => {
+  await withFilm(1920, 1080, { width: 1440, height: 900 }, async (page) => {
+    const clip = page.locator('#part-lanes button', { hasText: 'title' })
+    await expect(clip).toHaveCount(1, { timeout: 15_000 })
+    await clip.click()
+    await page.locator('#scrub').evaluate((el: HTMLInputElement) => ((el.value = '1'), el.dispatchEvent(new Event('input'))))
+    await expect(page.locator('#part-controls .way')).toBeAttached() // how it gets here: the last row, at a point only
+    await expect.poll(() => page.locator('#part-controls').evaluate((el) => el.scrollHeight - el.clientHeight)).toBeLessThanOrEqual(0)
+  }, (dir) => {
+    cpSync('skills/kapecut/kc-parts.js', join(dir, 'kc-parts.js'))
+    const points = (from: number, to: number) => ({ points: [[0, from, 'smooth'], [1, to, 'smooth']] })
+    writeFileSync(join(dir, 'edits.json'), JSON.stringify({ version: 1, scenes: { 'a.html': { title: { x: points(100, 500), y: points(100, 300) } } } }))
+    writeFileSync(join(dir, 'a.html'), `<canvas id="c" width="1920" height="1080"></canvas><script src="kc-parts.js"></script><script>
+      window.TOTAL = 2
+      window.renderAt = kcParts([{ id: 'title', lane: 'type', label: 'title', from: 0, x: 100, y: 100, w: 900, h: 200, size: 90, turn: 0, opacity: 1, color: '#ffffff', text: 'Fresh bread', ease: 'settle' }], () => {})
+    </script>`)
   })
 })

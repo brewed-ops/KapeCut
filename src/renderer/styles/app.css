@@ -6,6 +6,7 @@
 @import '../code/code.css';
 @import '../timeline/timeline.css';
 @import '../timeline/part-lanes.css';
+@import '../guide/guide.css';
 @import '../timeline/moves-lane.css';
 @import '../timeline/markers.css';
 @import '../timeline/snapping.css';

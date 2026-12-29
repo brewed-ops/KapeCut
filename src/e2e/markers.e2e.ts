@@ -168,3 +168,19 @@ test("the Agent's markers show as it saves them; one past the end waits there; p
     await expect(item(page, 'Go to marker')).toHaveAttribute('aria-disabled', 'true')
   })
 })
+
+test('a drag of a marker says its time and the change, and Escape leaves it where it was, with no jump to it', async () => {
+  await withFilm(async (page, dir) => {
+    const box = await boxOf(markers(page))
+    await page.mouse.move((await xOf(page, 2)) + 3, box.y + 8)
+    await page.mouse.down()
+    await page.mouse.move((await xOf(page, 3)) + 3, box.y + 8, { steps: 5 })
+    await expect(page.locator('#edge-at')).toHaveText('3.00s  +1.00s')
+    await page.keyboard.press('Escape')
+    await expect(page.locator('#edge-at')).toBeHidden()
+    await page.mouse.move((await xOf(page, 2)) + 3, box.y + 8)
+    await page.mouse.up()
+    await expect(frame(page)).toHaveText('F 0')
+    expect(read(dir).markers).toEqual([{ id: 'm1', time: 2 }])
+  }, { markers: [{ id: 'm1', time: 2 }] })
+})

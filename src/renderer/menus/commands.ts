@@ -122,7 +122,7 @@ const LIST = [
       { id: 'part-lanes', label: 'Show Part Lanes' },
       { id: 'zoom-in', label: 'Zoom in on the Timeline', keys: ['+'], repeat: true },
       { id: 'zoom-out', label: 'Zoom out of the Timeline', keys: ['-'], repeat: true },
-      { id: 'zoom-fit', label: 'Fit the Timeline' },
+      { id: 'zoom-fit', label: 'Fit the Timeline', keys: ['Shift+Z'] },
     ],
   },
   {
@@ -154,6 +154,7 @@ const LIST = [
       { id: 'live-cursors', label: 'Live cursors' },
       { id: 'replay-build', label: 'Replay build', keys: ['R'] },
       { id: 'guide', label: 'Guide' },
+      { id: 'keys', label: 'Keys' },
     ],
   },
 ] as const satisfies readonly { label: string; items: readonly (Row | '-')[] }[]
@@ -264,6 +265,16 @@ const keyText = (key: string, mac: boolean) => {
   const parts = key.split(/\+(?=.)/).map((k) => ARROWS[k] ?? SIGNS[k] ?? (mac ? MAC_KEYS[k] : k === 'Mod' ? 'Ctrl' : undefined) ?? k)
   return parts.join(mac ? '' : '+')
 }
+
+/** Every command with a key, menu by menu, for the Guide: from the list itself, so it has them all. */
+export const keyList = (mac: boolean) =>
+  MENUS.map((m) => ({
+    label: m.label,
+    items: m.items.flatMap((i) => {
+      const keys = i === '-' ? undefined : (i.keys ?? rows.find((r) => r.id === i.instead)?.keys)
+      return i !== '-' && keys ? [{ label: i.label, keys: keys.map((k) => keyText(k, mac)) }] : []
+    }),
+  })).filter((m) => m.items.length)
 
 /** The menus as they are now. typing: a text field has the focus, so the text actions are the OS's. */
 export const menuModel = (mac: boolean, typing = false): MenuModel =>

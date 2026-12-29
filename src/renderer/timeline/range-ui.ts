@@ -2,8 +2,11 @@ import { $ } from '../dom'
 import { menusChanged, provide } from '../menus/commands'
 import { frameAt, frameCount } from '../viewer/project-time'
 import type { createTransport } from '../viewer/transport'
+import type { EdgeDrag } from './edge-drag'
+import { onEscape } from './escape'
 import { movedTo, rangeIn, rescaled, withEnd, withStart, type Frames, type Marks } from './range'
 import type { Snapping } from './snapping'
+import { readoutOf } from './trim'
 
 const NEAR = 4 // px: a press that moves less is a click
 
@@ -18,7 +21,7 @@ const NEAR = 4 // px: a press that moves less is a click
  * key: the Project's folder. frames: how long the film is. scale: px a second takes. adding: a Note's span is being
  * dragged, so a press on the bar is that drag's. Styles: range.css.
  */
-export function wireRange(o: { fps: number; tr: ReturnType<typeof createTransport>; key: string; frames(): number; scale(): number; snapping: Snapping; adding(): boolean }) {
+export function wireRange(o: { fps: number; tr: ReturnType<typeof createTransport>; key: string; frames(): number; scale(): number; snapping: Snapping; edges: EdgeDrag; adding(): boolean }) {
   const { fps, tr, snapping } = o
   const [bar, start, end, grab, button] = ['range', 'range-start', 'range-end', 'range-grab', 'loop'].map($)
   const KEY = `range ${o.key}`
@@ -71,6 +74,8 @@ export function wireRange(o: { fps: number; tr: ReturnType<typeof createTranspor
       e.stopPropagation() // the track would seek
       el.setPointerCapture(e.pointerId)
       held = { id: e.pointerId, x: xIn(e), range, far: false }
+      const was = marks
+      onEscape(() => (set(was), over()))
     })
     el.addEventListener('pointermove', (e) => {
       if (e.pointerId !== held?.id || !o.scale()) return
@@ -89,13 +94,18 @@ export function wireRange(o: { fps: number; tr: ReturnType<typeof createTranspor
       // What it caught on may lie between two Frames: the range has the Frame it is in. Else the nearest Frame.
       const frame = caught ? (edge === 'from' ? frameAt : frameCount)(caught.point.time, fps) : frameAt(Math.max(0, times[0] + 0.5 / fps), fps)
       to(range, edge, frame)
+      const [at, one] = [now()!, ends.length === 1]
+      const long = ({ from, to }: Frames) => (to - from) / fps
+      o.edges.show((at[ends[0]] / fps) * o.scale(), one ? readoutOf(long(at), long(range)) : readoutOf(at.from / fps, range.from / fps))
     })
     el.addEventListener('pointerup', (e) => void (e.pointerId === held?.id && !held.far && click?.(e)))
-    el.addEventListener('lostpointercapture', (e) => {
-      if (e.pointerId !== held?.id) return
+    const over = () => {
       held = undefined
+      onEscape()
       snapping.end()
-    })
+      o.edges.hide()
+    }
+    el.addEventListener('lostpointercapture', (e) => e.pointerId === held?.id && over())
   }
   drags(start, ['from'], (range, _, frame) => setStart(range, frame))
   drags(end, ['to'], (range, _, frame) => setEnd(range, frame))

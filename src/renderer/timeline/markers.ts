@@ -5,7 +5,10 @@ import type { Marker } from '../viewer/project'
 import { frameAt, frameCount } from '../viewer/project-time'
 import type { createTransport } from '../viewer/transport'
 import type { SnapPoint } from './snap'
+import type { EdgeDrag } from './edge-drag'
+import { onEscape } from './escape'
 import type { Snapping } from './snapping'
+import { readoutOf } from './trim'
 
 const NEAR = 4 // px: a press that moves less is a click
 const FLAG = 12 // px: a marker with no room for its name still shows this much
@@ -24,6 +27,7 @@ export function wireMarkers(o: {
   scale(): number
   end(): number
   snapping: Snapping
+  edges: EdgeDrag
   held(on: boolean): void
 }) {
   const { fps, tr } = o
@@ -105,6 +109,14 @@ export function wireMarkers(o: {
     el.setAttribute('aria-label', m.name ? `Marker ${text(m)}` : text(m))
     el.setAttribute('aria-keyshortcuts', 'Enter F2 ArrowLeft ArrowRight Delete')
     let drag: { id: number; x: number; to: number; far: boolean } | undefined
+    const over = () => {
+      drag = undefined
+      onEscape()
+      o.snapping.end()
+      o.edges.hide()
+      el.style.translate = ''
+      o.held(false)
+    }
     let dragged = false // the click that ends a drag is not one
     el.addEventListener('pointerdown', (e) => {
       if (e.button !== 0) return
@@ -114,6 +126,7 @@ export function wireMarkers(o: {
       dragged = false
       drag = { id: e.pointerId, x: e.clientX, to: m.time, far: false }
       o.held(true)
+      onEscape(() => ((dragged = true), over())) // the click that comes of it goes nowhere
     })
     el.addEventListener('pointermove', (e) => {
       if (e.pointerId !== drag?.id || !o.scale()) return
@@ -125,6 +138,7 @@ export function wireMarkers(o: {
       const caught = o.snapping.catchAt([time], e, { not: (p) => p.of === `marker ${i}`, fits: (by) => time + by <= last })
       drag.to = Math.min(Math.max(0, frameAt(caught?.point.time ?? time, fps) / fps), last)
       el.style.translate = `${(drag.to - Math.min(m.time, o.end())) * o.scale()}px`
+      o.edges.show(drag.to * o.scale(), readoutOf(drag.to, m.time))
     })
     el.addEventListener('pointerup', (e) => {
       if (e.pointerId !== drag?.id || !drag.far) return
@@ -132,13 +146,7 @@ export function wireMarkers(o: {
       const { to } = drag
       move(i, m, () => to)
     })
-    el.addEventListener('lostpointercapture', (e) => {
-      if (e.pointerId !== drag?.id) return
-      drag = undefined
-      o.snapping.end()
-      el.style.translate = ''
-      o.held(false)
-    })
+    el.addEventListener('lostpointercapture', (e) => e.pointerId === drag?.id && over())
     el.addEventListener('click', () => dragged || goTo(m))
     el.addEventListener('dblclick', () => askName(i))
     el.addEventListener('keydown', (e) => {

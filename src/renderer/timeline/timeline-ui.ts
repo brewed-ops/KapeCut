@@ -14,6 +14,7 @@ import { follow, rubberband, rulerTicks, unrubberband, zoomAt, zoomed } from '..
 import type { createTransport } from '../viewer/transport'
 import { wireAdjust } from './adjust-ui'
 import { wireEdgeDrag } from './edge-drag'
+import { onEscape } from './escape'
 import { wireJoins, type JoinFilm } from './join-ui'
 import { wireMarkers } from './markers'
 import { wireMarquee } from './marquee'
@@ -133,7 +134,7 @@ export function wireTimeline(fps: number, tr: ReturnType<typeof createTransport>
   })
   const edgeOf = (el: Element): Edge => (el.classList.contains('start') ? 'start' : 'end')
   const joins = wireJoins({ fps, strips, track, drag: edges, select, film: { scenes: trims.scenes, cuts: trims.cuts, time: () => tr.time }, scale: k, layout: () => (layoutPending = true), adding: () => !!notes?.picksSpan() })
-  const soundDrags = wireSoundDrags({ fps, scale: k, end: () => drawnLength, snapping, select, hold: holdLayout, free: () => !lanesHeld, saved: () => (layoutPending = false) })
+  const soundDrags = wireSoundDrags({ fps, edges, scale: k, end: () => drawnLength, snapping, select, hold: holdLayout, free: () => !lanesHeld, saved: () => (layoutPending = false) })
   const markers = wireMarkers({
     fps,
     tr,
@@ -143,20 +144,21 @@ export function wireTimeline(fps: number, tr: ReturnType<typeof createTransport>
     scale: k,
     end: () => drawnLength,
     snapping,
+    edges,
     held: holdLayout,
   })
 
-  const range = wireRange({ fps, tr, key: dir, frames: () => frameCount(duration, fps), scale: k, snapping, adding: () => !!notes?.picksSpan() })
+  const range = wireRange({ fps, tr, edges, key: dir, frames: () => frameCount(duration, fps), scale: k, snapping, adding: () => !!notes?.picksSpan() })
 
   // Each row's name, at the left of the view: beside its row however far the Lanes are scrolled. A Lane of several rows
   // has it at the first, and it stays in view while any of them is.
   let tall: { el: HTMLElement; top: number; room: number }[] = []
-  const placeLabels = () => {
-    labels.style.translate = $('loop').style.translate = `0 ${-scroll.scrollTop}px`
-    for (const { el, top, room } of tall) el.style.translate = `0 ${Math.min(Math.max(0, scroll.scrollTop - top), room)}px`
+  const placeLabels = (down = scroll.scrollTop) => {
+    labels.style.translate = $('loop').style.translate = `0 ${-down}px`
+    for (const { el, top, room } of tall) el.style.translate = `0 ${Math.min(Math.max(0, down - top), room)}px`
   }
   const drawLabels = () => {
-    const top = track.getBoundingClientRect().top
+    const [top, down] = [track.getBoundingClientRect().top, scroll.scrollTop]
     tall = []
     const had = document.activeElement?.closest<HTMLElement>('.switches button')
     const [hadRow, hadKey] = [had?.closest<HTMLElement>('[data-sound]')?.dataset.sound, had?.dataset.key]
@@ -180,7 +182,7 @@ export function wireTimeline(fps: number, tr: ReturnType<typeof createTransport>
     )
     waves.forEach(({ lane }, i) => markLane(i, lane))
     if (had) labels.querySelector<HTMLElement>(`[data-sound="${hadRow}"] [data-key="${hadKey}"]`)?.focus({ preventScroll: true })
-    placeLabels()
+    placeLabels(down)
   }
   /** The block that had the focus gets it back after a relayout: the one of the same file, wherever that went, else the one in its place. */
   const refocus = (blocks: Element[]) => {
@@ -321,7 +323,6 @@ export function wireTimeline(fps: number, tr: ReturnType<typeof createTransport>
     )
     const strip = onStrip([...strips.children])
     if (strip >= 0) focusStrip(strip)
-    joins.layout(list)
     parts.layout(px)
     parts.at(now, duration)
     markers.layout()
@@ -379,6 +380,7 @@ export function wireTimeline(fps: number, tr: ReturnType<typeof createTransport>
     }
     playhead.style.left = `${Math.min(now, duration) * px}px`
     mark()
+    joins.layout(list) // it reads where the Strips are, so after all that moves them: each look in between has the page laid out once more
     drawLabels()
     markEnd()
     pace.mark()
@@ -466,7 +468,8 @@ export function wireTimeline(fps: number, tr: ReturnType<typeof createTransport>
     el.setAttribute('aria-keyshortcuts', 'Enter ArrowLeft ArrowRight Delete')
     // over: px the block shows past the Timeline's start (rubber-band), which it springs back from on release. far: it
     // went NEAR px or more, so it is a drag, not a click.
-    let drag: { x: number; to: number; over: number; far: boolean } | null = null
+    // x: in the track, so a view that scrolls under the pointer moves it too.
+    let drag: { x: number; last: number; to: number; over: number; far: boolean } | null = null
     // The one pointer dragging this block (counted in lanesHeld): another on it, or a capture on a child (a pen's other
     // button) bubbling here, is ignored.
     let heldBy: number | null = null
@@ -494,11 +497,14 @@ export function wireTimeline(fps: number, tr: ReturnType<typeof createTransport>
       shiftRow(row, live)
       const from = least() * k()
       const shown = lane.start * k() + live - from // px its start shows at, from the first place it can have
-      drag = { x: e.clientX - ((shown < 0 ? unrubberband(shown, pad()) : shown) + from - lane.start * k()), to: lane.start, over: 0, far: false }
+      drag = { x: e.clientX + scroll.scrollLeft - ((shown < 0 ? unrubberband(shown, pad()) : shown) + from - lane.start * k()), last: e.clientX, to: lane.start, over: 0, far: false }
+      onEscape(over)
     })
     el.addEventListener('pointermove', (e) => {
       if (!drag || e.pointerId !== heldBy || !k()) return
-      const dx = e.clientX - drag.x
+      if (drag.far) edges.pull(e, drag.last)
+      drag.last = e.clientX
+      const dx = e.clientX + scroll.scrollLeft - drag.x
       const px = lane.start * k() + dx // where the block's start would be
       // A click (under NEAR px) moves nothing, so a start Claude set between Frames is not snapped by it.
       const from = px / k()
@@ -515,6 +521,8 @@ export function wireTimeline(fps: number, tr: ReturnType<typeof createTransport>
       drag.over = !near && !caught && px < start * k() ? rubberband(px - start * k(), pad()) : 0
       drag.far ||= !near
       for (const row of rows()) shiftRow(row, (drag.to - lane.start) * k() + drag.over)
+      if (near) edges.hide()
+      else edges.show(drag.to * k(), readoutOf(drag.to, lane.start), el)
     })
     el.addEventListener('pointerup', (e) => {
       if (drag && e.pointerId === heldBy && !drag.far && select.is('sound', i, lane.file)) select.click('sound', i, NO_KEYS) // one of many: now it alone
@@ -529,10 +537,11 @@ export function wireTimeline(fps: number, tr: ReturnType<typeof createTransport>
       drag = null
       layoutPending = false
     })
-    el.addEventListener('lostpointercapture', (e) => {
-      if (e.pointerId !== heldBy) return
+    const over = () => {
       heldBy = null
+      onEscape()
       snapping.end()
+      edges.hide()
       for (const row of rows()) row.classList.remove('held')
       // Off its rest (refused, rubber-banded, let go where it is): a layout during its spring starts the new block where
       // it shows. Settled with no layout, the spring is done.
@@ -545,7 +554,8 @@ export function wireTimeline(fps: number, tr: ReturnType<typeof createTransport>
       }
       drag = null
       holdLayout(false)
-    })
+    }
+    el.addEventListener('lostpointercapture', (e) => e.pointerId === heldBy && over())
     el.addEventListener('keydown', (e) => {
       if (!e.repeat) held = crypto.randomUUID()
       const hold = held
@@ -605,7 +615,7 @@ export function wireTimeline(fps: number, tr: ReturnType<typeof createTransport>
   let span: { from: number; x: number; caught?: Catch; far: boolean; frames: [number, number] } | null = null
   let pressed: { i: number; file: string; x: number } | null = null // a press on a Strip, until it moves NEAR px: then it is a click
   const NEAR = 4
-  const partDrag = wirePartDrag({ track, scale: k, snapping, select, hand, goTo, pause: () => tr.pause(), held: (on) => (parts.hold(on), holdLayout(on)) })
+  const partDrag = wirePartDrag({ track, scale: k, snapping, edges, clip: (part) => parts.clips().find((c) => c.part.id === part.id && c.part.scene === part.scene)?.el, select, hand, goTo, pause: () => tr.pause(), held: (on) => (parts.hold(on), holdLayout(on)) })
   const partPoints = wirePartPoints({ fps, box: $('part-lanes'), lanes: parts, edges, hand, select, pause: () => tr.pause() })
   const around = wireMarquee({
     track,
@@ -758,7 +768,7 @@ export function wireTimeline(fps: number, tr: ReturnType<typeof createTransport>
     { passive: false },
   )
   provide({ 'zoom-in': { run: () => zoom(2) }, 'zoom-out': { run: () => zoom(0.5) }, 'zoom-fit': { run: () => zoom(null) } })
-  scroll.addEventListener('scroll', placeLabels)
+  scroll.addEventListener('scroll', () => placeLabels())
   // A switch that gets the focus by key may be of a Lane under the fold.
   labels.addEventListener('focusin', (e) => {
     const i = (e.target as HTMLElement).closest<HTMLElement>('[data-sound]')?.dataset.sound
