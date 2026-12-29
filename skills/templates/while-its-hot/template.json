@@ -1,0 +1,10 @@
+{
+  "version": 1,
+  "name": "While it's hot",
+  "line": "A glowing number lights the whole place and falls with every photo the speaker takes, until it goes out.",
+  "kinds": ["story", "talking", "opinion", "social"],
+  "goodFor": "Something that is lost while you wait, told in one place",
+  "bring": "A video of you, standing, with a clear ground, one number that falls, and twelve photos",
+  "colors": ["#ff8420", "#ff4a26", "#d23a8e", "#6a4ee0", "#3a53c0", "#fffaf2"],
+  "formats": ["9:16"]
+}

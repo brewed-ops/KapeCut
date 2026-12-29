@@ -1,0 +1,51 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="UTF-8" />
+    <title>While it is hot</title>
+    <style>html, body { margin: 0; } canvas { display: block; }</style>
+  </head>
+  <body>
+    <canvas id="c" width="1080" height="1920"></canvas>
+    <script src="../kc-parts.js"></script>
+    <script src="../kape.js"></script>
+    <script src="../motion.js"></script>
+    <script>
+      const { W, H, S } = motion.page()
+      const { mix, spring, ring, smooth, out, clamp, C } = motion
+      motion.speaker(null) // your own video instead of KAPE: motion.speaker(kcVideo('../speaker.mp4')), see style.md
+      const SAY = [[0.35, 0.7, 'So drink it'], [0.72, 0.95, 'while'], [0.97, 1.1, 'it is'], [1.12, 1.5, 'hot.', 1], [2.7, 2.95, 'Yours'], [2.97, 3.5, 'is getting cold.', 1]]
+
+      window.TOTAL = 4.4
+      window.EVENTS = [{ name: 'hot', t: 1.12 }, { name: 'one degree less', t: 3.55 }]
+      window.renderAt = kcParts(
+        [
+          { id: 'heat', lane: 'type', text: '61°', from: -1, x: S * 0.06, y: S * 0.02, w: S * 0.86, h: S * 0.4545, size: S * 0.42, color: C.hot },
+          { id: 'drink', lane: 'type', text: "Drink it while it's", from: 0.35, x: S * 0.06, y: S * 0.45, w: S * 0.88, h: S * 0.12, size: S * 0.1, color: C.ink },
+          { id: 'hot', lane: 'type', text: '*hot.*', from: 1.12, x: S * 0.09, y: S * 1.24, w: S * 0.82, h: S * 0.42, size: S * 0.5, color: C.ink },
+          { id: 'caption', lane: 'type', text: 'the word that is said', from: 0, x: W / 2 - S * 0.4, y: S * 1.62, w: S * 0.8, h: S * 0.08, size: S * 0.052, color: C.ink },
+          { id: 'speaker', lane: 'layout', label: 'the speaker', from: 0, x: 0, y: 0, w: W, h: H, color: C.paper, startAt: 20.9 },
+        ],
+        motion.film((g, u, p) => {
+          const heat = motion.now < 3.55 ? 61 : 60
+          const on = 1 - 0.3 * Math.exp(-Math.max(0, motion.now - 3.55) * 9) * (motion.now >= 3.55 ? 1 : 0)
+          const pan = S * mix(-0.05, 0.04, smooth(u / 4.4))
+          motion.camera(g, { zoom: 1.09 - 0.05 * out(u / 1.5, 3) + 0.03 * smooth((u - 1.5) / 3) }, () => {
+            motion.scene(g, u, p.speaker, {
+              place: 'b', eye: [W * 0.5, S * 1.05], pix: 4, pan, deg: heat, on, cosy: 1,
+              act: { say: SAY, blink: [0.1, 1.9, 3.75], pose: [[-9, 'sit']] },
+              between: (g) => {
+                motion.number(g, u, p.heat, heat, { on, swing: 0.8 * Math.sin(u * 1.5), dx: pan * -0.25 })
+                motion.weave(g, u, p.drink, { gone: 2.6 })
+              },
+              front: (g) => motion.weave(g, u, p.hot, { near: true, gone: 2.6 }),
+            })
+          }, [W * 0.5, S * 0.9])
+          if (u > 2.65) motion.caption(g, u, p.caption, SAY)
+        }),
+      )
+      window.ready = motion.ready
+      motion.still()
+    </script>
+  </body>
+</html>
