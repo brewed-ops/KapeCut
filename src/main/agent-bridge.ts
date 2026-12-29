@@ -90,6 +90,7 @@ export function handleAgent(o: { project: () => string | null; data: string; rea
     if (!program) throw new Error(`${CALLED[agent]} is not installed on this computer`)
     return { agent, program }
   }
+  const settings = join(o.data, 'claude-settings.json') // there while Claude runs: it names the Project
   const versions = new Map<string, Promise<string>>()
   /** What `--version` says, '' when it says nothing. Asked once for each program: a new version has a path or a time of its own. */
   const versionOf = (agent: AgentName, program: string) => {
@@ -105,7 +106,6 @@ export function handleAgent(o: { project: () => string | null; data: string; rea
     const windows = HOST === 'win'
     const program = windows ? named : real(named) // Codex starts itself again inside its sandbox, where the links to it may not be there
     const programs = [program, ...['node', 'ffmpeg', 'ffprobe'].map((name) => findOnPath(name))]
-    const settings = join(o.data, 'claude-settings.json')
     const can: Reach = { project: folder, tmp, reads: (job === 'study' ? [] : o.reads).map(real), tools: windows ? [] : [...toolFolders(programs, homedir(), real), ...(agent === 'codex' ? sharedTools() : [])] }
     const limited = agent === 'codex' && readsLimited(HOST, await versionOf(agent, program), can)
     if (agent === 'claude') writeFileSync(settings, JSON.stringify(claudeSettings(HOST, can, signInNames(agent, process.env)), null, 2))
@@ -115,6 +115,7 @@ export function handleAgent(o: { project: () => string | null; data: string; rea
   const temp = () => real(mkdtempSync(join(tmpdir(), 'kapecut-run-')))
   const untemp = (tmp: string) => {
     try {
+      rmSync(settings, { force: true })
       rmSync(tmp, { recursive: true, force: true, maxRetries: 5 })
     } catch (e) {
       console.error('[kapecut] an Agent’s temp folder stays:', e)
