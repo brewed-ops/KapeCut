@@ -674,6 +674,7 @@ async function openProject(dir: string, opened: Project & { name: string }, path
     notes,
     changed: () => queueSave('project.json'),
     putIn: (file) => inTurn(() => select.putIn(file)),
+    turnOn: (i, file) => tl.turnOn(i, file),
     trashed: () => void files.refresh(),
   })
 

@@ -5,12 +5,12 @@ import { inTurn } from '../menus/turn'
 import { projectUrl, type Audio, type SceneEntry } from '../viewer/project'
 import { frameAt, frameCount } from '../viewer/project-time'
 import { playSound } from '../viewer/sounds'
-import { fileOf, plainEntry } from '../viewer/strips'
+import { fileOf, plainEntry, stripOf } from '../viewer/strips'
 import { copied, edited, moved, nearestCut, placed, removed, type Clip, type Film, type Row } from './film-edits'
 import type { PartEdits } from './part-edits'
 import { all, count, follow, has, joined, KINDS, NONE, only, toggled, upTo, type Kind, type Lists, type Selection, type Thing } from './selection'
 import { faded, slipped, split as splitSound, trimmed as trimmedSound, trimRange, type End } from './sound-edits'
-import { split, trimmed, type Edge } from './strip-edits'
+import { split, trimmed, type Edge, type Ripple } from './strip-edits'
 
 const MAC = document.documentElement.dataset.platform === 'darwin'
 type Keys = { shiftKey: boolean; ctrlKey: boolean; metaKey: boolean }
@@ -128,7 +128,7 @@ export function wireSelect(o: {
   const remove = (verb: string) => {
     if (onlyParts()) return false
     const s = now()
-    if (s.strip.length === o.film().scenes.length) return say(`A film needs at least one Scene, so these were not ${verb === 'Cut' ? 'cut' : 'removed'}. Leave one of them out, then try again`), false
+    if (o.film().scenes.every((entry, i) => s.strip.includes(i) || stripOf(entry).off)) return say(`A film needs at least one Scene${s.strip.length < o.film().scenes.length ? ' that is on' : ''}, so these were not ${verb === 'Cut' ? 'cut' : 'removed'}. Leave one of them out, then try again`), false
     const rows = o.rows()
     const cuts = [...s.strip].reverse().map((i) => ({ at: rows[i].start, by: rows[i].start - rows[i].end }))
     return make(named(verb, s.strip.length, s.sound.length), edited(o.film(), cuts, (film) => removed(film, s)), NONE)
@@ -403,6 +403,13 @@ export function wireSelect(o: {
     /** Strip i as `next`, whose `edge` was dragged. False: refused, and why is said. */
     trimTo: (i: number, next: SceneEntry, edge: Edge) => make('Trim Scene', entryAt(i, next, edge).change, now()),
     say,
+    film: o.film,
+    rows: o.rows,
+    time: o.time,
+    /** The Strip the playhead is on; -1 when the film has no Frames. */
+    under,
+    /** An edit whose `ripples`, the last in the film first, sounds and markers follow when they do. `then` is picked after it. False: refused, and why is said. */
+    change: (name: string, change: Partial<Film>, ripples: Ripple[], then: Selection, seek?: number) => make(name, edited(o.film(), ripples, () => change), then, { seek }),
     /** Sound `i`, which a drag began on as `was`, becomes `next`. False: refused, and why is said. */
     changeSound(i: number, was: Audio, next: Audio, name: string) {
       const { audio } = o.film()

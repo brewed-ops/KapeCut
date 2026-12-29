@@ -28,6 +28,8 @@ type Options = {
   changed(): Promise<unknown>
   /** Puts a page that is not in the film back in, near the playhead. */
   putIn(file: string): void
+  /** Turns Strip i, of this file, on. */
+  turnOn(i: number, file: string): void
   /** Such a page went to the trash. */
   trashed(): void
 }
@@ -101,6 +103,11 @@ export function wireScenes(o: Options) {
         del.setAttribute('aria-keyshortcuts', 'Delete Backspace')
         setTrash(del, rows.length)
         del.addEventListener('click', () => askDelete(i, file))
+        if (off) {
+          const on = item.appendChild(Object.assign(document.createElement('button'), { className: 'on', innerHTML: icon('eye-off'), title: o.paused() ? 'Once the Export is done' : 'Turned off, so it is not in the film. Click to turn it on', disabled: o.paused() }))
+          on.setAttribute('aria-label', `Turn on ${file}`)
+          on.addEventListener('click', () => o.turnOn(i, file))
+        }
         return item
       }),
     )
@@ -310,6 +317,7 @@ export function wireScenes(o: Options) {
     lock() {
       for (const li of tiles()) li.draggable = !o.paused()
       for (const b of sceneList.querySelectorAll<HTMLButtonElement>('.del')) setTrash(b, sceneList.children.length)
+      for (const b of sceneList.querySelectorAll<HTMLButtonElement>('.on')) b.disabled = o.paused()
       drawSpares()
     },
   }
