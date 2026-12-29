@@ -11,7 +11,7 @@ export type SceneWindow = {
   renderAt?: (t: number) => unknown
   PARTS?: unknown // ADR 0009
   EVENTS?: unknown // ADR 0001
-  kcParts?: { live?: { set(edits: SceneEdits): void; problems: unknown; own: unknown } } // ADR 0015: there once the Scene gave it its Parts
+  kcParts?: { live?: { set(edits: SceneEdits): void; captions?(parts: object[]): void; problems: unknown; own: unknown } } // ADR 0015: there once the Scene gave it its Parts
 }
 
 const TIMEOUT_MS = 15_000
@@ -59,12 +59,13 @@ export function partTimes(win: SceneWindow, id: string): { from: number; to: num
 }
 
 /**
- * Gives an open Scene the user's edits, all of them; its next renderAt and window.PARTS have them. Returns what it skipped,
+ * Gives an open Scene the user's edits, and its captions when they are given, all of them; its next renderAt and window.PARTS have them. Returns what it skipped,
  * a line each. A Scene that takes no values (ADR 0015) stays as it is.
  */
-export function setEdits(win: SceneWindow, edits: SceneEdits): string[] {
+export function setEdits(win: SceneWindow, edits: SceneEdits, captions?: object[]): string[] {
   try {
     const live = win.kcParts?.live
+    if (captions) live?.captions?.(captions)
     live?.set(edits)
     return Array.from((live?.problems ?? []) as string[]).slice(0, 200).map((line) => plainLine(line, 200)).filter(Boolean)
   } catch {

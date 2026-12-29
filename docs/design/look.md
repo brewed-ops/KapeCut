@@ -134,3 +134,9 @@ reduced transparency, the window paints `--bg` under the same tint: solid ink, p
 
 Settings itself: `docs/design/settings-reference.png` is the structure it follows (left nav, `Settings / <section>`
 header with Close, cards of rows: label and one line left, control right), drawn in these tokens.
+
+### Captions in the film (#120)
+
+Drawn by `kc-parts.js`, in the film's colours and not the app's. One plate behind both rows, 86% solid, corners 0.3 of the letters' size; letters
+700 and 5.8% of the film's shorter side, smaller only when a word would not fit; the word being said in the accent. No motion: they are read, not
+watched. The line under the header is the video tools' own, a second row when both are there.

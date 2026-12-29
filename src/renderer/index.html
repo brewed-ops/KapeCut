@@ -26,8 +26,12 @@
         <button id="win-close" aria-label="Close" title="Close"><svg data-icon="dismiss"></svg></button>
       </div>
     </header>
-    <!-- While KapeCut fetches ffmpeg, or could not (#121): video-tools/video-tools-ui.ts, video-tools.css -->
-    <div id="video-tools" hidden><span id="video-tools-text" role="status"></span><progress id="video-tools-bar" max="1" aria-label="Getting the video tools"></progress><button id="video-tools-do"></button></div>
+    <div id="under-header">
+      <!-- While KapeCut fetches ffmpeg, or could not (#121): video-tools/video-tools-ui.ts, video-tools.css -->
+      <div id="video-tools" hidden><span id="video-tools-text" role="status"></span><progress id="video-tools-bar" max="1" aria-label="Getting the video tools"></progress><button id="video-tools-do"></button></div>
+      <!-- While what captions need is fetched, or the clips are listened to (#120): captions/captions-ui.ts, video-tools.css -->
+      <div id="captions-line" hidden><span id="captions-line-text" role="status"></span><progress id="captions-line-bar" max="1" aria-label="Getting captions ready"></progress><button id="captions-line-do"></button></div>
+    </div>
     <!-- Files from disk over the window: says where they go (app.css shows it from .files.dropping). -->
     <div id="drop-overlay" aria-hidden="true"><span class="eyebrow">Drop files to copy them in, or a folder to open it</span></div>
     <!-- Setup window (#89): over the editor until every check passes. setup/setup-ui.ts -->
@@ -114,6 +118,7 @@
               <div class="row"><div><span>Checked at launch</span><p>KapeCut gets the video tools by itself when they are missing.</p></div></div>
               <p id="encoder">Checking encoder</p>
               <div class="row" id="ffmpeg-about"><div><span>FFmpeg</span><p>Reads and writes the videos. A free program by its own makers, under the GNU GPL, version 3 or later.</p></div><div class="two"><button data-about="licence">Licence</button><button data-about="source">Source code</button></div></div>
+              <div class="row"><div><span>Captions</span><p>Whisper and Silero hear what you say, on this computer only. Free programs by their own makers, under the MIT licence.</p></div></div>
             </div>
           </section>
           <section data-section="updates" hidden>

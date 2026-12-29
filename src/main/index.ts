@@ -23,6 +23,10 @@ import { changeBrief, readBrief, saved } from './brief'
 import { isVideo } from './footage'
 import { handleFootage } from './footage-ipc'
 import { ranged } from './ranged'
+import { captionWords } from './captions'
+import { earsProcess } from './ears-process'
+import { ENGINE, MODEL, speechFor, speechTools, VOICE } from './speech-tools'
+import type { Fixed } from './fetched'
 import { handleReference } from './reference-ipc'
 import { handleStudy } from './study-ipc'
 import { takenSays } from '../renderer/footage/footage'
@@ -80,9 +84,11 @@ function useProject(win: BrowserWindow, dir: string) {
   const tell = (channel: string) => (news: unknown) => win.isDestroyed() || win.webContents.send(channel, news)
   openUndoList(watched, tell('project:undo-names'), tell('project:lost-edits'))
   void lookOutside(watched)
+  void words.look()
   // Claude checks this file names the folder it works in before any job (ADR 0005). The Project still opens without it.
   writeSession(sessionFile(), watched).catch((e) => console.error('[kapecut] could not write the Session file:', e))
   stopWatch = watchProject(watched, (file) => {
+    if (file === 'project.json' || file === '.kapecut/footage.json') void words.look() // captions turned on, or another clip (#120)
     // The app's own notes.json writes never reach the page, so they reload nothing (no loop with Claude's writes).
     if (file === 'notes.json' && ownNotesWrite(watched)) return
     if (file === 'project.json' || file === 'edits.json') {
@@ -142,6 +148,35 @@ const tools = videoTools({
   tell: (state) => BrowserWindow.getAllWindows().forEach((w) => w.isDestroyed() || w.webContents.send('video-tools:news', state)),
   ignoreOwn: test?.ignoreOwn,
 })
+// What hears speech, for captions (#120). KAPECUT_SPEECH_SOURCE (the tests and shots, never the installed app): the files to fetch instead.
+const toPage = (channel: string, ...news: unknown[]) => BrowserWindow.getAllWindows().forEach((w) => w.isDestroyed() || w.webContents.send(channel, ...news))
+const speechFiles = !app.isPackaged && process.env.KAPECUT_SPEECH_SOURCE ? (JSON.parse(process.env.KAPECUT_SPEECH_SOURCE) as Fixed[]) : speechFor()
+const speechDir = join(app.getPath('userData'), 'speech')
+const speech = speechTools({
+  dir: speechDir,
+  files: speechFiles,
+  licences: join(__dirname, '../../resources/licences/speech'),
+  fetch: (url, init) => net.fetch(String(url), init),
+  online: () => net.isOnline(),
+  tell: () => words.tell(),
+})
+const ears = earsProcess(() => ({ engine: join(speechDir, speechFiles?.[0].name ?? ENGINE[0]), model: join(speechDir, MODEL), voice: join(speechDir, VOICE) }))
+const words = captionWords({
+  project: () => projectDir,
+  tools: speech,
+  bytes: (speechFiles ?? []).reduce((sum, f) => sum + f.bytes, 0),
+  video: tools.ready,
+  ...ears,
+  tell: (news) => toPage('captions:news', news),
+  heard: () => toPage('captions:heard'),
+})
+function handleCaptions() {
+  handle('captions:state', () => words.state())
+  handle('captions:begin', () => words.begin())
+  handle('captions:stop', () => words.stop())
+  handle('captions:seen', () => words.seen())
+}
+
 function handleVideoTools() {
   handle('video-tools:state', () => tools.state())
   handle('video-tools:begin', () => tools.begin())
@@ -283,6 +318,8 @@ app.whenReady().then(() => {
   protocol.handle('kapecut', serve)
   handleProjectFiles()
   handleVideoTools()
+  void speech.look().then(words.look)
+  handleCaptions()
   handleTemplates(templates, () => projectDir, tools.ready)
   handleReference({ project: () => projectDir, known: [templates.shipped, templates.own], trash: (p) => shell.trashItem(p), busy: exporting, tools })
   clips = handleFootage({ project: () => projectDir, trash: (p) => shell.trashItem(p), busy: exporting, tools })
@@ -441,10 +478,12 @@ app.whenReady().then(() => {
     studying: () => !!studying?.busy(),
     skill: SKILL_FROM,
     page,
+    // The words of the clips are the AI's to read: they get a minute, and come by themselves when they need longer.
+    heard: async (stop) => (await words.want(), words.soon(60_000, stop)),
     told: (asks) => win.isDestroyed() || win.webContents.send('agent:asks', asks),
     edited: () => win.isDestroyed() || win.webContents.send('file-saved', 'edits.json', false, false),
   })
-  studying = handleStudy({ project: () => projectDir, agents: agent, tell: (study) => win.isDestroyed() || win.webContents.send('study:news', study), tools: tools.ready })
+  studying = handleStudy({ project: () => projectDir, agents: agent, tell: (study) => win.isDestroyed() || win.webContents.send('study:news', study), tools: (signal) => (void words.want(), tools.ready(signal)) })
   connecting = handleConnect({
     picked: () => settings.agent,
     pick: (agent) => save({ ...settings, agent }).catch((e) => console.error('[kapecut] could not save which AI is used:', e)),
@@ -505,9 +544,9 @@ let kept = false
 // With KapeCut closed no Project is open: Claude finds no Session file and stops, instead of trusting the last one.
 app.on('will-quit', (e) => {
   // The Agent and all it started end first: they would go on writing with nobody watching. Then this runs again.
-  if (agent?.busy() || studying?.busy() || connecting?.busy() || tools.busy()) {
+  if (agent?.busy() || studying?.busy() || connecting?.busy() || tools.busy() || words.busy() || speech.busy()) {
     e.preventDefault()
-    return void Promise.all([studying?.stop(), agent?.stop(), connecting?.stop(), tools.stop()]).finally(() => app.quit())
+    return void Promise.all([studying?.stop(), agent?.stop(), connecting?.stop(), tools.stop(), words.stop()]).finally(() => setTimeout(() => app.quit())) // not at once, as below
   }
   // The last words of the notes, and a clip on its way: stopped, and what it left half gone.
   if (!kept) {

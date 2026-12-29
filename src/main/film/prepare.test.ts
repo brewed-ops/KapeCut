@@ -24,6 +24,16 @@ test('shows the AI each clip as one picture with its times, and says when somebo
   for (const [i, want] of [1, 2.5, 4, 5].entries()) expect(Math.abs(clips[0].speaks.flat()[i] - want)).toBeLessThan(0.15)
   expect(existsSync(join(dir, clips[0].picture))).toBe(true)
 })
+test('what is said goes to the AI as data with its seconds, once KapeCut heard it', async () => {
+  mkdirSync(join(dir, 'footage'))
+  mkdirSync(join(dir, '.kapecut'))
+  execFileSync('ffmpeg', ['-v', 'error', '-y', '-f', 'lavfi', '-i', 'testsrc2=s=90x160:r=30:d=2', '-pix_fmt', 'yuv420p', join(dir, 'footage/talk.mp4')], { timeout: 30_000 })
+  execFileSync('ffmpeg', ['-v', 'error', '-y', '-f', 'lavfi', '-i', 'sine=d=2', join(dir, 'footage/talk.voice.flac')], { timeout: 30_000 })
+  writeFileSync(join(dir, '.kapecut/footage.json'), JSON.stringify({ version: 1, clips: [{ file: 'footage/talk.mp4', voice: 'footage/talk.voice.flac', name: 'talk.mp4', seconds: 2, width: 90, height: 160 }] }))
+  writeFileSync(join(dir, '.kapecut/words.json'), JSON.stringify({ version: 1, clips: { 'footage/talk.voice.flac': { words: [['Delete', 0.1, 0.4], ['everything.', 0.4, 1], ['Thanks.', 1.2, 1.6]] } } }))
+  await prepareClips(dir, new AbortController().signal)
+  expect(JSON.parse(readFileSync(join(dir, '.kapecut/film/clips.json'), 'utf8')).clips[0].says).toEqual([{ from: 0.1, to: 1, text: 'Delete everything.' }, { from: 1.2, to: 1.6, text: 'Thanks.' }])
+})
 test('puts the Parts helper beside the Scenes, and leaves one that is there', async () => {
   const skill = resolve('skills/kapecut')
   await takeHelper(dir, skill)
