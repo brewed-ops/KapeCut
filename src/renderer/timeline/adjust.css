@@ -3,6 +3,7 @@
 [data-tool='roll'] .strips .edge { width: min(9px, 25cqi); cursor: col-resize; }
 [data-tool='roll'] .strips .edge::after { opacity: 0.5; width: 4px; }
 [data-tool='roll'] .strips .edge.rolls::after { opacity: 1; width: 5px; }
+[data-tool='roll'] .strips > .off { pointer-events: none; } /* it lies on the very cut, over both ends */
 /* Y: film perforation along the block, as its picture moves and it does not. */
 :is([data-tool='slip'], [data-tool='slide']) .strips .speed { pointer-events: none; } /* a press on it is one on the Scene */
 [data-tool='slip'] .strips > div:not(.off), [data-tool='slip'] .strips .edge { cursor: ew-resize; }
@@ -14,7 +15,7 @@
 /* U: the whole block is what moves. */
 [data-tool='slide'] .strips > div:not(.off), [data-tool='slide'] .strips .edge { cursor: grab; }
 [data-tool='slide'] .strips > div:not(.off) { box-shadow: inset 0 0 0 1px var(--on-crew); }
-[data-tool='slide'] .strips > div:not(.off):hover { box-shadow: inset 0 0 0 3px var(--on-crew); }
+[data-tool='slide'] .strips > div:not(.off):hover { box-shadow: inset 0 0 0 2px var(--crew-scenes), inset 0 0 0 4px var(--on-crew); }
 .strips > .giving .len { visibility: hidden; }
 
 /* The first and the last Frame of a slip, over its Scene. */

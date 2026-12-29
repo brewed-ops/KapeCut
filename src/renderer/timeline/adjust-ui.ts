@@ -151,6 +151,7 @@ export function wireAdjust(o: { fps: number; strips: HTMLElement; drag: EdgeDrag
         least: time + found.least / fps,
         most: time + found.most / fps,
         ...(how === 'slide' && { also: end - start }),
+        ...(how === 'slip' && { says: (start + end) / 2 }),
         not: (p) => how === 'slip' || goes(p),
         move(t, over) {
           film.pause()

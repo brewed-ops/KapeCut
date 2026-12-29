@@ -293,8 +293,9 @@ export function wireTimeline(fps: number, tr: ReturnType<typeof createTransport>
         el.tabIndex = i === stop ? 0 : -1
         el.addEventListener('keydown', (e) => stripKey(e, i, s.file))
         label(el, s.file, s.error)
+        const name = el.querySelector('span')!
         const changed = s.hold !== undefined ? ['Hold', 'holds one moment'] : (s.speed ?? 1) !== 1 ? [speedText(s.speed), `at ${speedText(s.speed)} speed`] : undefined
-        el.title = [s.file, `${s.len.toFixed(2)}s`, changed?.[1], s.off && 'turned off'].filter(Boolean).join(', ') + (s.problem ? `\n${s.problem}` : '') + (s.off ? '' : '\nHold Y and drag to slip it, U to slide it')
+        el.title = [s.file, `${s.len.toFixed(2)}s`, changed?.[1], s.off && 'turned off'].filter(Boolean).join(', ') + (s.problem ? `\n${s.problem}` : '')
         if (s.off) {
           // It takes no time in the film: a tab on the cut it stands at, beside the ones that are off there too.
           const before = list.slice(0, i).reverse().findIndex((x) => !x.off)
@@ -304,6 +305,7 @@ export function wireTimeline(fps: number, tr: ReturnType<typeof createTransport>
           el.setAttribute('aria-label', el.title)
           return el
         }
+        name.title = `${el.title}\nHold Y and drag to slip it, U to slide it`
         const add = (className: string, textContent: string) => el.append(Object.assign(document.createElement('span'), { className, textContent }))
         if (s.problem) add('badge', 'Too short')
         if (s.hold !== undefined) add('mark', 'Hold')

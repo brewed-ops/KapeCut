@@ -16,6 +16,8 @@ export type Edged = {
   most: number
   /** Seconds from it to another edge that goes along, and catches too. */
   also?: number
+  /** Where the readout stays, for a drag that moves no edge. */
+  says?: number
   /** What it does not catch on: what moves with it. */
   not?(point: SnapPoint): boolean
   /** It is at `time` now, on a Frame, shown `over` px further where it can go no more: draw it, and say what the readout reads. */
@@ -72,7 +74,8 @@ export function wireEdgeDrag(o: { fps: number; track: HTMLElement; scroll: HTMLE
     const past = caught ? 0 : at < least ? at - least : at > most ? at - most : 0
     const over = past && Math.sign(past) * rubberband(Math.abs(past) * scale(), SOFT)
     drag.time = time
-    show(time * scale() + over, move(time, over))
+    const text = move(time, over)
+    show((drag.edge.says ?? time) * scale() + over, text)
   })
   track.addEventListener('pointerup', (e) => {
     if (e.pointerId !== drag?.id) return
