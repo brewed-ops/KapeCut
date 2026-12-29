@@ -3,8 +3,8 @@ import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { boxOf } from './box'
-import { launch } from './launch'
-import { item, open, pick } from './menu'
+import { answerSave, launch } from './launch'
+import { pick } from './menu'
 import { wav } from './wav'
 
 // Trimming and splitting Scenes (#96). Three Scenes of 2 s at 30 fps, so the film is 6 s. Each keeps the Scene time it drew last.
@@ -260,10 +260,26 @@ test("an Agent's save during a drag loses neither", () =>
     expect(read(dir).scenes).toEqual(['a.html', 'c.html'])
   }))
 
-test('not while an Export runs: greyed or said; the items are there in the menus', () =>
-  withFilm(async (page) => {
-    const box = await open(page, 'Edit')
-    for (const name of ['Split at the playhead', 'Trim start to the playhead', 'Trim end to the playhead', 'Pick the start of the Scene', 'Pick the end of the Scene']) await expect(item(page, name)).toBeVisible()
-    await expect(box).toBeVisible()
-    await page.keyboard.press('Escape')
-  }))
+test('not while an Export runs, by drag or by key, and it says why', () => {
+  const out = join(mkdtempSync(join(tmpdir(), 'kapecut-cut-out-')), 'out.mp4')
+  return withFilm(async (page, dir, app) => {
+    await answerSave(out)(app)
+    // The Export stops at a Frame of c.html until it is let go on.
+    writeFileSync(join(dir, 'c.html'), `<canvas id="c" width="192" height="108"></canvas><script>window.TOTAL = 2; const gate = new Promise((r) => (window.openGate = r))
+      window.renderAt = async (t) => { window.at = t; if (t > 1 && parent.document.getElementById('export-label').textContent === 'Cancel') { window.held = true; await gate } }</script>`)
+    await expect.poll(() => page.evaluate(() => [...document.querySelectorAll('iframe')].some((f) => (f.contentWindow as any)?.openGate))).toBe(true)
+    await seek(page, 1)
+    await page.locator('#export').click()
+    await expect.poll(() => page.evaluate(() => [...document.querySelectorAll('iframe')].some((f) => (f.contentWindow as any)?.held)), { timeout: 15_000 }).toBe(true)
+    const was = await boxOf(strip(page, 0))
+    await hold(page, 0, 'end', -0.5)
+    await page.mouse.up()
+    await expect(page.locator('#files-status')).toHaveText('Change the Scenes once the Export is done')
+    expect(await boxOf(strip(page, 0))).toEqual(was)
+    await page.keyboard.press('ControlOrMeta+b')
+    await expect(page.locator('#files-status')).toHaveText('Change the Scenes once the Export is done')
+    expect(read(dir)).toEqual(START)
+    await page.evaluate(() => document.querySelectorAll('iframe').forEach((f) => (f.contentWindow as any)?.openGate?.()))
+    await expect(page.locator('#export-status')).toHaveText(/^Exported /, { timeout: 60_000 })
+  })
+})
