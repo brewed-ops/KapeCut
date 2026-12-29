@@ -1,6 +1,6 @@
 import { execFileSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync, statSync } from 'node:fs'
 import { createServer, type ServerResponse } from 'node:http'
 import type { AddressInfo } from 'node:net'
 import { tmpdir } from 'node:os'
@@ -134,6 +134,7 @@ test('Stop ends the download; the next try goes on where it was', async () => {
   const { words, tools } = open()
   await words.want()
   await until(() => { const s = tools.state(); return s.kind === 'getting' && s.done > 0.7 })
+  await until(() => statSync(join(root, 'data', `speech-new-${process.pid}`, MODEL)).size > 0) // counted before it is written
   await words.stop()
   expect([tools.state().kind, words.busy()]).toEqual(['stopped', false])
   await words.look()
@@ -146,6 +147,23 @@ test('Stop ends the download; the next try goes on where it was', async () => {
   const goesOnAt = Number(/^bytes=(\d+)-$/.exec(asked[0].range ?? '')?.[1])
   expect(goesOnAt).toBeGreaterThan(0) // the last piece may not have been on the disk yet when it was stopped
   expect(goesOnAt).toBeLessThanOrEqual(150_000)
+})
+
+test('after Stop the film is made without: nothing is fetched again until the user asks', async () => {
+  clip('talk'), film({})
+  how = 'half'
+  const { words, tools } = open()
+  await words.want()
+  await until(() => { const s = tools.state(); return s.kind === 'getting' && s.done > 0.7 })
+  await words.stop()
+  how = 'fine'
+  asked = []
+  // The film is started, or gone on with.
+  await words.want()
+  await words.soon(60_000, new AbortController().signal)
+  expect([words.busy(), tools.state().kind, asked]).toEqual([false, 'stopped', []])
+  words.begin()
+  await until(() => heard.length)
 })
 
 test('stopped while it listens, it stays stopped, so KapeCut can close', async () => {

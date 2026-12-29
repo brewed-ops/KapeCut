@@ -935,6 +935,7 @@ async function openProject(dir: string, opened: Project & { name: string }, path
   let queue = Promise.all([readEditsFile(), readWordsFile()]).then(() => reload(sync()))
   // One reload at a time; saves landing meanwhile collapse into one pass over every file saved.
   const saved = new Set<string>()
+  let [touched, showing] = [0, 0] // when the user last pressed something, and when the finished film began to play by itself
   const applySaves = async () => {
     const changed = [...saved]
     const order = JSON.stringify(project.scenes)
@@ -980,9 +981,10 @@ async function openProject(dir: string, opened: Project & { name: string }, path
     const shared = others.some((f) => !slots.has(f) && !isAudio(f) && !/(^|\/)\./.test(f))
     // Nothing new to open: a film that plays goes on (a marker put in while it plays has project.json read again).
     const { speed } = tr
+    const first = tr.playing && showing > touched // the film's first showing: what the AI saved last ends it for nobody but a user at work
     const goesOn = tr.playing && !shared && !fresh.length && !others.some((f) => slots.has(f)) && JSON.stringify(project.scenes) === order
     await reload(shared ? [...slots.values()] : [...new Set([...fresh, ...others.filter((f) => slots.has(f)).map((f) => slots.get(f)!)])])
-    if (goesOn && !viewerPaused) tr.play(speed)
+    if ((goesOn || (first && showing > touched && !exporting)) && !viewerPaused) tr.play(speed)
   }
   const queueSave = (file: string) => {
     if (encoding && !encoding.savesWaiting) showProgress(Object.assign(encoding, { savesWaiting: true }))
@@ -1028,18 +1030,18 @@ async function openProject(dir: string, opened: Project & { name: string }, path
   })
   // The film is done: it plays from its start, once, unless the user is at work in it.
   const WORKS = 15_000 // ms after the last press of a key or the mouse
-  let touched = 0
   for (const type of ['pointerdown', 'keydown', 'wheel']) window.addEventListener(type, () => (touched = Date.now()), { capture: true, passive: true })
   const playOnce = async () => {
     const [view, end] = [run.view(), run.view()?.end]
     if (end?.kind !== 'done' || end.about !== 'film' || sessionStorage.getItem('film-played') === String(end.at)) return
     sessionStorage.setItem('film-played', String(end.at))
-    await queue.catch(() => {})
     if (document.hidden) await new Promise((r) => document.addEventListener('visibilitychange', r, { once: true }))
+    for (let was; was !== queue; ) await (was = queue).catch(() => {}) // a save that came meanwhile too
     const busy = Date.now() - touched < WORKS || run.writing() || tr.playing || exporting || exportQueued || viewerPaused || projectError || [...document.querySelectorAll('dialog[open], .pop')].some((el) => el.checkVisibility())
     if (busy || run.view() !== view) return
     tr.seek(0)
     tr.play()
+    showing = Date.now()
   }
   run.onChange(() => (void showPlan(), void playOnce()))
   void queue.catch(() => {}).then(() => (void showPlan(), playOnce()))

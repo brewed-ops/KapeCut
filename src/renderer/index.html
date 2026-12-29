@@ -192,7 +192,7 @@
         <!-- Until the Agent is connected (agent/status-ui.ts); from then on the Crew menu copies the prompt again. -->
         <div id="run-bar" role="group" aria-label="Your AI" hidden>
           <i aria-hidden="true"></i>
-          <div><p id="run-text" role="status"></p><p id="run-did"></p><p id="run-faults"></p></div>
+          <div id="run-says"><button id="run-all" aria-expanded="false" aria-controls="run-says" hidden>Read all</button><p id="run-text" role="status"></p><p id="run-faults"></p><p id="run-did"></p></div>
           <div id="run-next"></div>
           <button id="run-shut" aria-label="Close this message" title="Close"><svg data-icon="dismiss"></svg></button>
         </div>

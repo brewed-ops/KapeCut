@@ -1,6 +1,6 @@
 // Screenshots of captions (#120). Usage: npm run build && node scripts/shot-captions.mjs [outDir]   (default: test-results/captions)
 // Writes, each in dark and light, at 1280 x 900 and at 1000 x 600 (-min): follow and scratch (the choice with its size); film (captions on the Stage, one picked);
-// need, getting, hearing, silent, offline and both (with the video tools' line) under the header; settings. Main says each state here: nothing is fetched, nothing is heard.
+// need, getting, stopped, hearing, silent, offline and both (with the video tools' line) under the header; settings. Main says each state here: nothing is fetched, nothing is heard.
 import { _electron as electron } from '@playwright/test'
 import { execFileSync } from 'node:child_process'
 import { cpSync, mkdirSync, mkdtempSync, rmSync, statSync, writeFileSync } from 'node:fs'
@@ -85,6 +85,8 @@ try {
     await all('need')
     await says({ tools: { kind: 'getting', done: 0.37 } })
     await all('getting')
+    await says({ tools: { kind: 'stopped' } })
+    await all('stopped')
     await says({ tools: { kind: 'getting', done: 0.37 } }, { kind: 'getting', done: 0.6 })
     await all('both')
     await says({ tools: { kind: 'ready' }, hearing: 0.4 }, { kind: 'ready' })

@@ -141,10 +141,10 @@ export function captionWords(o: { project: () => string | null; tools: Fetched; 
     tell,
     look,
     begin,
-    /** The user pressed the button that makes the film: what they were told the size of is fetched now, when there is something to hear. */
+    /** The user pressed the button that makes the film: what they were told the size of is fetched now, when there is something to hear. Not after Stop: the film is made without. */
     async want() {
       await look()
-      if (wants.wanted && waits) begin()
+      if (wants.wanted && waits && stopped !== o.project()) begin()
     },
     /** For the AI, which gets the words: waits for them a while, and never for the download. */
     async soon(most: number, stop: AbortSignal) {

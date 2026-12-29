@@ -1,5 +1,6 @@
 // Screenshots of a film in the making (#118). Usage: npm run build && node scripts/shot-build.mjs [outDir]   (default: test-results/build)
-// Writes, each in dark and light, at 1280 x 900 and at 1000 x 600 (min): first (what is to come), grows, asked (what waits), ready (with a fault), answers.
+// Writes, each in dark and light, at 1280 x 900 and at 1000 x 600 (min): first (what is to come), grows, asked (what waits), ready (with a fault), answers,
+// changing, answered (a long answer) and read-all.
 // The Agent is the stand-in; no account is used.
 import { _electron as electron } from '@playwright/test'
 import { chmodSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
@@ -29,5 +30,8 @@ try {
   await page.locator('#ask-past').click(); await shoot('asked'); await page.keyboard.press('Escape')
   put('stubborn.txt'); await page.locator('#ask-text').fill('put it at the edge'); await page.keyboard.press('Enter')
   put('end.txt'); await page.waitForFunction(() => /ready/.test(document.querySelector('#run-text').textContent), null, { timeout: 40000 }); await page.waitForTimeout(600)
-  await shoot('ready'); await page.locator('#ask-past').click(); await shoot('answers')
+  await shoot('ready'); await page.locator('#ask-past').click(); await shoot('answers'); await page.keyboard.press('Escape')
+  const long = 'make every word in the first Scene warmer, and tell me at length what you did to each of them, and why it is so '.repeat(3).trim()
+  await page.locator('#ask-text').fill(`${long} wait`); await page.keyboard.press('Enter'); await page.waitForFunction(() => /changing/.test(document.querySelector('#run-text').textContent)); await shoot('changing')
+  put('go-ask.txt'); await page.locator('#run-all').waitFor(); await shoot('answered'); await page.locator('#run-all').click(); await shoot('read-all')
 } finally { await app.close(); dropEnv(); rmSync(root, { recursive: true, force: true, maxRetries: 5 }) }
