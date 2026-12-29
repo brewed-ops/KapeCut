@@ -199,13 +199,18 @@ test('the Stage shows the film as it fills, holds its last Frame, then waits on 
   expect(at(PLAY_AT - 0.05).stage).toBe(0)
 })
 
-test('with reduced motion clips fade in whole, nothing flies, and the Stage stays covered until the film is there', () => {
+test('with reduced motion clips and pieces fade in where they belong, and nothing flies', () => {
   for (const f of run(film(), true)) {
     expect(f.goals).toEqual({})
     for (const c of f.clips) if (c) expect(c).toMatchObject({ open: 1, glint: null, lit: 0 })
     for (const p of f.pieces) expect(p).toMatchObject({ dx: 0, dy: 0, tilt: 0, grow: 1 })
-    if (f.step === 'build') expect(f.cover).toBe(1)
   }
+  // The Stage opens as ever (#79), and a piece is part of the way there for a while
+  expect(at(1, film(), true).cover).toBe(0)
+  const come = run(film(), true).flatMap((f) => (f.step === 'build' && f.scene === 0 ? [f.pieces[0].k] : []))
+  expect(come[0]).toBe(0)
+  expect(come.filter((k) => k > 0 && k < 1).length).toBeGreaterThan(10)
+  expect(come.at(-1)).toBe(1)
   expect(tapsIn(planReplay(film(), true), 0, PLAY_AT)).toEqual([])
   const shown = run(film(), true).map((f) => f.clips[0]?.shown ?? 0)
   expect(shown.some((x) => x > 0.2 && x < 0.8)).toBe(true)
