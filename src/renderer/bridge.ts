@@ -1,3 +1,5 @@
+import type { AgentNews } from '../main/agent-bridge'
+import type { AgentName } from '../main/agents'
 import type { EditRole, MenuModel, RunFromMenu } from '../main/menu'
 import type { FilmLook, Loaded, Pick } from '../main/save-template'
 import type { Settings, Theme } from '../main/settings'
@@ -158,6 +160,19 @@ export type Bridge = {
     open(): Promise<void>
     /** Called with the current status, then on every change. */
     onStatus(cb: (s: UpdateStatus) => void): void
+  }
+  /** Runs the user's own Agent on the open Project (ADR 0016), one run at a time, only for a button the user pressed. */
+  agent: {
+    /** Those on this computer that KapeCut can start. */
+    found(): Promise<AgentName[]>
+    /** text: the whole job, which goes in as data. Resolves once started; the rest is news. Throws a sentence for the user
+     *  when it cannot start. */
+    start(agent: AgentName, text: string): Promise<void>
+    /** Ends it and all it started. Its last news is then `failed`, reason `stopped`. Nothing at work: does nothing. */
+    stop(): Promise<void>
+    /** Called with all news of the open Project's last run, also after a reload, then with each as it comes. A run is over
+     *  with `done`, `failed`, `needs-sign-in` or `plan-used-up`: exactly one, always the last. */
+    onNews(cb: (news: AgentNews) => void): void
   }
   /** The activity log (ADR 0010). */
   activity: {
