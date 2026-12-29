@@ -38,6 +38,25 @@ Lines of 2 to 6 words, the shorter the better.
 - One square of the wall is two beads wide (`CELL`, 0.045). When the strings hang still the name sits in the squares.
 - Every bead throws its shadow 0.03 to the right and 0.042 down on the wall. That is the depth: keep it.
 
+## For an app (9:16 with `platforms`)
+
+The slip, the count, the name and the actor's face go into the free area. The world does not: never make it smaller to fit in. Give the Part `name` `full: true`, in every Scene, with `w: S * 0.7, h: S * 0.4`. Then more strings hang on both sides of the name, out over both edges, bright only in the name, and the floor shines and shows all of it upside down, down to the lower edge.
+
+The numbers for TikTok, in px at 1080 x 1920. For other apps move them by what their free area differs:
+
+| What | Where |
+|---|---|
+| The slip | `x: 120, y: 244, w: 660, h: 112`, above the line |
+| The count | under it, `x: 250, y: 372, w: 400, h: 60` |
+| The camera's `x` | the example's plus `90 / (zoom * S)`: the world stands in the middle of the free area, at 450 |
+| Scenes 1 to 3, the actor on the floor | the example's `y` and `zoom`: the floor is at about 1370 |
+| Scene 3, once it is on the line | `y` 0.22, `zoom` 0.96, where Scene 4 begins |
+| Scene 4, the beat | `y` 0.22, the example's `zoom` times 0.86: the line is at about 730, so the actor hops under the count |
+| Scene 5, as one | `y` 0.29, `zoom` times 0.86 |
+| Scene 6 | `y` 0.278 and `zoom` 0.86 while the name stands, then to the example's last picture |
+
+The Part `name` gets the `x` and `y` at which the name is seen when it stands still: 124, 888, 650 wide, 372 high.
+
 ## Motion
 
 - **Adrift**: each string swings 17 to 32 degrees at its own speed (4.1 to 6.6 radians a second). `motion.adrift`. The lower beads come 0.055 later for each 1 of length, so a string bends a little.

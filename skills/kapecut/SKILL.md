@@ -140,7 +140,7 @@ Each entry of `audio` is one sound on the Timeline. It plays its whole file, or 
 
 ## Safe zone
 
-What an app leaves free of its own buttons and captions on a 9:16 film. The numbers are in `safe-zones.mjs` in this skill's folder, in px from each edge at 1080 x 1920: read it, and work out the free area for the Project's `platforms`. With several, take the largest number on each side. TikTok's right side is wider from `lower.from` down. They come from the apps' ad rules, so call them a guide to the user, never a guarantee. Pictures and grounds still fill the whole canvas.
+What an app leaves free of its own buttons and captions on a 9:16 film. The numbers are in `safe-zones.mjs` in this skill's folder, in px from each edge at 1080 x 1920: read it, and work out the free area for the Project's `platforms`. With several, take the largest number on each side. TikTok's right side is wider from `lower.from` down. They come from the apps' ad rules, so call them a guide to the user, never a guarantee. Only words, logos and faces go inside. The world still fills the whole canvas: never scale the drawing or the camera down to fit it in. Move or resize the words, and let grounds, floors, cards and things run to all four edges and past them. Where the app covers the lower part, the floor, water, table or street of the Scene goes on there; it is not left bare.
 
 ## The Scene contract
 

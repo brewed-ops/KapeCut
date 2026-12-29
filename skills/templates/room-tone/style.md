@@ -41,6 +41,14 @@ For 9:16, from the top:
 | The caption | 1.096 | 0.056 high |
 | The speaker's card | 1.168 | 0.867 wide, down to the lower edge |
 
+**For an app (9:16 with `platforms`).** Only words and faces go into the free area. The bands and the card run on to the edges of the picture, so do not make them smaller. Give the Part `stack` `full: true`: its box is then where the words are, the bands go on to both sides and the first one up to the top edge. For TikTok, in px at 1080 x 1920:
+
+- `left` 88, `high` 240, `TALL` 660. `stack`: `x: left, y: high, w: W - left - 300, h: TALL, full: true`. The waiting bands get 0.1 high by themselves. A name that has the stack to itself is 0.25, at most 0.6 wide, and the label under it stands at the lower edge of the band.
+- `speaker`: `x: 0, y: high + TALL + S * 0.0125, w: W`, down to the lower edge. The eyes are 0.255 below its upper edge in place of 0.35, so the face is above the app's words and you see the figure whole in its place. What it stands on, and what lies before it, fills the rest: paint the lower part of `room` and `calm` with care, from 1500 down.
+- The line is drawn a little inside the card by itself.
+- A caption: on the seam of stack and card, `y: high + TALL - S * 0.022`.
+- The last words: from 250 down, 0.75 wide.
+
 Corners are square, only the fridge is round. The stack never changes its height: when one band grows the others give way. In the hero Scene the card grows to the whole picture, and the speaker with it.
 
 ## Motion

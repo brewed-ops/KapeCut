@@ -243,6 +243,11 @@ const motion = (() => {
   /** The line round the speaker's card: all of it is there from the start and shakes with the noise; what is still is drawn calm, from the lower left on. */
   const outline = (g, box, u, still, noise) => {
     if (dry) return
+    if (full) {
+      // the card runs to the edges, the line stands inside it; as the card grows to the whole picture it goes out over them
+      const e = S * 0.034 * clamp(box.y / (S * 0.5))
+      box = { x: box.x + e, y: box.y + e, w: box.w - 2 * e, h: box.h - e }
+    }
     const [x0, y0, x1, y1] = [box.x, box.y, box.x + box.w, box.y + box.h]
     const long = box.h * 2 + box.w
     const at = (d) => (d < box.h ? [x0, y1 - d, -1, 0] : d < box.h + box.w ? [x0 + d - box.h, y0, 0, -1] : [x1, y0 + (d - box.h - box.w), 1, 0])
@@ -277,17 +282,24 @@ const motion = (() => {
   }
 
   // ---- the stack: bands on top of each other that share one height ----
-  /** Where each band is when they weigh this much: a band with 0 is a strip, the rest is shared. gap: how far apart. */
+  /**
+   * Where each band is when they weigh this much: a band with 0 is a strip, the rest is shared. gap: how far apart.
+   * With `full: true` the Part is only where the words are: the bands run on to both sides, and the first one up to the top edge.
+   */
+  let full = false
   const stack = (part, weights, gap = S * 0.0125) => {
-    const low = S * 0.128
+    full = !!part.full
+    const low = S * (full ? 0.1 : 0.128)
     const all = weights.reduce((a, b) => a + b, 0) || 1
     const free = part.h - low * weights.length - gap * (weights.length - 1)
     let y = part.y
-    return weights.map((k) => {
+    return weights.map((k, i) => {
       const h = low + (free * k) / all
       const box = { x: part.x, y, w: part.w, h, share: clamp(k / all), open: clamp((k / all - 0.34) * 1.52) }
       y += h + gap
-      return box
+      if (!full) return box
+      const up = i ? 0 : box.y // how much of the first one is above its words
+      return { ...box, x: 0, w: W, y: box.y - up, h: h + up, up, left: box.x, right: W - box.x - box.w }
     })
   }
   const inside = (g, box, draw) => {
@@ -313,8 +325,10 @@ const motion = (() => {
     const k = clamp(box.share * 3)
     const third = S * 0.17
     const px = mix(S * 0.056, mix(third, fit(part, 800), box.open), k)
-    const x = box.x + mix(S * 0.108, part.x - box.x, k)
-    const y = mix(box.y + box.h / 2 + px * 0.34, box.y + mix(S * 0.05, part.y - part.top, box.open) + px * LOW, k)
+    const { up = 0, left = 0, right = 0 } = box
+    const mid = box.y + (box.h + up) / 2
+    const x = box.x + mix(left + S * 0.108, part.x - box.x, k)
+    const y = mix(mid + px * 0.34, box.y + up + mix(S * 0.05, part.y - part.top, box.open) + px * LOW, k)
     letters(part.text, px, 800).forEach((l, i) => {
       const b = buzz(u, shakes * (0.8 + k * 1.6), i)
       const j = jolt ? jolt(i) : 0
@@ -324,8 +338,8 @@ const motion = (() => {
       g.font = `600 ${S * 0.027}px 'Tone Mono'`
       g.letterSpacing = '0px'
       g.fillStyle = color
-      g.fillText(no, box.x + S * 0.032, mix(box.y + box.h / 2 + S * 0.0095, box.y + S * 0.056, k))
-      if (still) tick(g, box.x + box.w - S * mix(part.handle ? 0.152 : 0.062, 0.062, k), mix(box.y + box.h / 2, box.y + S * 0.05, k), S * 0.021, color)
+      g.fillText(no, box.x + left + S * 0.032, mix(mid + S * 0.0095, box.y + up + S * 0.056, k))
+      if (still) tick(g, box.x + box.w - right - S * mix(part.handle && !right ? 0.152 : 0.062, 0.062, k), mix(mid, box.y + up + S * 0.05, k), S * 0.021, color)
     }
   }
   const tick = (g, x, y, r, color) => {
@@ -343,7 +357,7 @@ const motion = (() => {
   const track = (box, right = 0.13) => {
     const k = clamp(box.share * 3)
     const x = mix(S * 0.34, S * 0.03, k)
-    return { x: box.x + x, y: box.y + mix(S * 0.012, box.h - S * 0.14, k), w: box.w - x - S * right * (1 - k) - S * mix(0, right > 0.14 ? 0.14 : 0.03, k), h: mix(S * 0.104, S * 0.13, k) }
+    return { x: box.x + x + (box.left ?? 0) * (1 - k), y: box.y + mix((box.up ?? 0) + S * 0.012, box.h - S * 0.14, k), w: box.w - x - S * right * (1 - k) - S * mix(0, right > 0.14 ? 0.14 : 0.03, k) - ((box.left ?? 0) + (box.right ?? 0)) * (1 - k), h: mix(S * 0.104, S * 0.13, k) }
   }
   /** What is done about it: a dark label at the lower edge of a band. */
   const fix = (g, u, part, box) => {

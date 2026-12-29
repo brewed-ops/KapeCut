@@ -106,6 +106,7 @@ const motion = (() => {
       }
       main.globalAlpha = 1
     }
+    if (floor) shine(floor), (floor = null)
     grain(t)
   }
   /** A fine grain over all of it: it keeps the soft grounds free of bands. */
@@ -148,12 +149,37 @@ const motion = (() => {
     })
   }
 
+  /** A floor that shines: what stands above y is seen in it, upside down, and goes out over `long`. m: the camera's matrix, whose places y and long are in. Once a Frame, over the finished picture. */
+  const shine = ({ m, y, long, k }) => {
+    const g = main
+    const c = sheet('shine', Math.ceil(main.canvas.width / 3), Math.ceil(main.canvas.height / 3))
+    const s = c.getContext('2d')
+    const small = new DOMMatrix([c.width / main.canvas.width, 0, 0, c.height / main.canvas.height, 0, 0])
+    s.globalCompositeOperation = 'copy'
+    s.setTransform(small.multiply(m).multiply(new DOMMatrix([1, 0, 0, -1, 0, 2 * y])).multiply(m.inverse()))
+    s.drawImage(g.canvas, 0, 0)
+    s.globalCompositeOperation = 'destination-in'
+    s.setTransform(small.multiply(m))
+    const f = s.createLinearGradient(0, y, 0, y + long)
+    f.addColorStop(0, `rgba(0,0,0,${k})`)
+    f.addColorStop(1, 'rgba(0,0,0,0)')
+    s.fillStyle = f
+    s.fillRect(-9 * S, y, 18 * S, 9 * S)
+    g.save()
+    g.setTransform(1, 0, 0, 1, 0, 0)
+    g.imageSmoothingQuality = 'high'
+    g.drawImage(c, 0, 0, main.canvas.width, main.canvas.height)
+    g.restore()
+  }
+
   // ---- the wall ----
   // Places are in parts of S: x from the middle, y down from the line that everything hangs from. A square of the wall is CELL, two beads wide.
   const CELL = 0.045
   const FLOOR = 0.84
   const TOP = 0.2 // where the first beads hang
   /** cam: { x, y, zoom, r } the place in the middle of the picture; ky: a knock, r: a lean in degrees. */
+  let full = false // the name's Part has `full`: strings to both edges, and a floor that shines
+  let floor = null // the shining floor of this Frame, drawn by film
   const view = (g, cam, draw) => {
     g.save()
     g.translate(W / 2, H / 2 + (cam.ky ?? 0) * S)
@@ -162,6 +188,7 @@ const motion = (() => {
     g.translate(-cam.x * S, -cam.y * S)
     if (dry) mark(g, cam.x * S, cam.y * S), mark(g, (cam.x + 0.4) * S, (cam.y + 0.4) * S)
     draw()
+    if (full && !dry) floor = { m: g.getTransform(), y: FLOOR * S, long: 0.62 * S, k: 0.5 }
     g.restore()
   }
   /** The green wall with its squares and the floor. light: { x, y, k } where the lamp points; dark: 0 to 1, how far the rest goes out. */
@@ -218,9 +245,11 @@ const motion = (() => {
   /**
    * The name as strings of beads: [{ x, rows: [y, ...], end }], one string for each column of squares its letters cover, so it can be
    * read only while they all hang the same way. part: a Part with the words, and its w and h: how wide and high they are.
+   * With `full: true` on it more strings hang on both sides of the name, out over the edges of the picture: { side: true }, never bright.
    */
   const strings = (part) => {
-    const key = [part.text, Math.round(part.w), Math.round(part.h)].join('|')
+    full = !!part.full
+    const key = [part.text, Math.round(part.w), Math.round(part.h), full].join('|')
     if (beads.has(key)) return beads.get(key)
     const cell = CELL / 2
     const cols = Math.max(8, Math.round(part.w / S / cell))
@@ -247,11 +276,25 @@ const motion = (() => {
       }
       if (at.length) list.push({ x: (i - cols / 2 + 0.5) * cell, rows: at, end: at.at(-1), i: list.length })
     }
+    if (full) {
+      const [edge, last] = [W / S / 2 + 0.3, list.length]
+      for (const to of [-1, 1]) {
+        for (let n = 1; ; n++) {
+          const x = to * ((cols / 2 + 1.2) * cell + n * cell * 1.7)
+          if (Math.abs(x) > edge) break
+          const i = last + n * 2 + (to > 0 ? 1 : 0)
+          const at = []
+          // short runs of beads with a gap between, like the columns of letters nobody can read
+          for (let j = Math.floor(hash(i * 2.3) * 4); j < rows * mix(0.7, 1.25, hash(i * 5.9)); j++) if (hash(i * 9.1 + Math.floor(j / 3)) < 0.72) at.push(TOP + (j + 0.5) * cell)
+          if (at.length) list.push({ x, rows: at, end: at.at(-1), i, side: true })
+        }
+      }
+    }
     beads.set(key, list)
     return list
   }
   /** The string nearest to x; low: only of those that reach that far down. */
-  const nearest = (list, x, low = 0) => ((list = list.some((s) => s.end > low) ? list.filter((s) => s.end > low) : list), list.reduce((a, b) => (Math.abs(b.x - x) < Math.abs(a.x - x) ? b : a)))
+  const nearest = (list, x, low = 0) => ((list = list.filter((s) => !s.side)), (list = list.some((s) => s.end > low) ? list.filter((s) => s.end > low) : list), list.reduce((a, b) => (Math.abs(b.x - x) < Math.abs(a.x - x) ? b : a)))
   /** Every string by its own clock: its angle in degrees at the film's time T. */
   const adrift = (s, T) => {
     const [a, b, c] = [hash(s.i * 3.1 + 1), hash(s.i * 7.7 + 2), hash(s.i * 1.3 + 5)]
@@ -304,8 +347,8 @@ const motion = (() => {
       g.quadraticCurveTo(mix(s.x, at[0][0], 0.6) * S, mix(y0, at[0][1], 0.55) * S, e[0] * S, e[1] * S)
       g.stroke()
       g.globalAlpha = h.o
-      const face = blend(blend(C.dull, color, h.k), C.white, h.glint)
-      const edge = clear(C.white, 0.3)
+      const face = s.side ? blend(C.dull, blend(color, C.wall, 0.72), h.k) : blend(blend(C.dull, color, h.k), C.white, h.glint)
+      const edge = clear(C.white, s.side ? 0.3 - 0.2 * h.k : 0.3)
       g.fillStyle = face
       const w = size * h.size
       for (const [x, y, a] of at) {

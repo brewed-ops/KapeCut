@@ -48,7 +48,7 @@
             // the slam breaks the one tall door into three bands
             const split = spring(u - SLAM, 190, 17)
             const boxes = motion.stack(stack, [1, split, split], S * 0.0125 * clamp(split))
-            if (u < SLAM) boxes[0].h = stack.h
+            if (u < SLAM) boxes[0].h = stack.h + (boxes[0].up ?? 0)
             const fly = [() => 0.55, echoes, drips]
             ;[2, 1].forEach((i) => {
               if (u < SLAM) return
