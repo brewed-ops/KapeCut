@@ -1,7 +1,7 @@
 import { execFile, spawn, type ChildProcess } from 'node:child_process'
 import { win32 } from 'node:path'
 import { StringDecoder } from 'node:string_decoder'
-import { failed, launchLine, meaning, reader, type AgentEvent, type AgentName, type End } from './agents'
+import { failed, launchLine, meaning, reader, type AgentAside, type AgentEvent, type AgentName, type End } from './agents'
 import { HOST } from './terminal'
 
 const SILENCE = 15 * 60_000 // ms: writing one long Scene, or a command it waits for, can take minutes without a word
@@ -118,10 +118,10 @@ export type Run = {
 }
 
 /**
- * Runs an Agent on one job in the Project folder (ADR 0016). on hears each event, exactly one End last. text is the user's
+ * Runs an Agent on one job in the Project folder (ADR 0016). on hears each event, exactly one End last; aside what is no event. text is the user's
  * and goes in on standard input: no command line has it.
  */
-export function runAgent(o: { agent: AgentName; program: string; args: string[]; env: NodeJS.ProcessEnv; project: string; text: string; on: (e: AgentEvent) => void; silence?: number; settle?: number }): Run {
+export function runAgent(o: { agent: AgentName; program: string; args: string[]; env: NodeJS.ProcessEnv; project: string; text: string; on: (e: AgentEvent) => void; aside?: (a: AgentAside) => void; silence?: number; settle?: number }): Run {
   let finish!: (end: End) => void
   const ended = new Promise<End>((done) => (finish = done))
   let over = false
@@ -178,7 +178,7 @@ export function runAgent(o: { agent: AgentName; program: string; args: string[];
   }
   heard()
 
-  const read = reader(o.agent, o.project)
+  const read = reader(o.agent, o.project, (a) => void (ending || over || o.aside?.(a)))
   const line = (text: string) => {
     let json: unknown
     try {

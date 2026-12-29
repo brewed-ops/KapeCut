@@ -61,6 +61,17 @@ try {
   await measure('at work', () => news({ kind: 'started' }), () => wait(4000))
   await measure('a Scene to the front, all 60 move', async () => (film([files[11], ...files.slice(0, 11)]), await shown()), over)
   await measure('six by hand, the rest together', async () => (files.forEach((f, i) => i < 8 && writeFileSync(join(dir, f), scene(i + 1, 0.4))), await shown()), over)
+  await news({ kind: 'begins', what: 'writes', file: 'scene-13.html' })
+  const page13 = scene(13) + '\n// '.concat('a long page, '.repeat(6)).repeat(300)
+  await measure('a page is written, 500 letters a second and more', () => wait(300), async () => {
+    for (let i = 0; i < page13.length; i += Math.ceil(page13.length / 50)) (await news({ kind: 'types', file: 'scene-13.html', text: page13.slice(i, i + Math.ceil(page13.length / 50)) }), await wait(80))
+  })
+  await measure('a new Scene is gone through', async () => {
+    writeFileSync(join(dir, 'scene-13.html'), page13)
+    await news({ kind: 'does', what: 'writes', file: 'scene-13.html' })
+    film([files[11], ...files.slice(0, 11), 'scene-13.html'])
+    await shown()
+  }, over)
   await news({ kind: 'done' })
   await measure('nobody works again', () => wait(12_000), () => wait(3000))
 } finally {

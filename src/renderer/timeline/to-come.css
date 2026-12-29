@@ -7,3 +7,6 @@
 @container (max-width: 90px) { :is(#to-come, #to-come-first) .len { display: none; } }
 #to-come-first { flex: none; display: flex; gap: 4px; height: 34px; margin: 0 9px 9px; padding: 0; list-style: none; }
 #to-come-first > li { flex: 1 1 0; }
+/* The Scene in hand while the AI writes it or KapeCut checks it (ADR 0022). */
+:is(#to-come, #to-come-first) > [data-now] { border-style: solid; border-color: var(--crew-scenes); background: color-mix(in srgb, var(--crew-scenes) 22%, transparent); color: var(--text); }
+#strips > [data-now] { outline: 2px solid var(--accent); outline-offset: 1px; }
