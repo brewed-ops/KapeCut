@@ -272,7 +272,7 @@ test('pictures, a logo, a sound and a font come in with the clips: each a row wi
       const says = footage(page).getByRole('status')
       await expect(says).toContainText('3 files were not added.', { timeout: 30_000 })
       for (const name of ['needs.svg', 'broken.png', 'prices.pdf']) await expect(says).toContainText(name)
-      await expect(rows(page)).toHaveText([/^talk\.mp4Clip, 2 seconds/, /^shelf\.jpgPicture$/, /^my-logo\.svgLogo$/, /^tune\.mp3Sound, 3 seconds$/, /^sign\.woff2Font, /])
+      await expect(rows(page)).toHaveText([/^talk\.mp4Clip, 2 seconds/, /^shelf\.jpgPicture$/, /^my-logo\.svgLogo$/, /^tune\.mp3Sound, 3 secondsMy voiceMusic$/, /^sign\.woff2Font, /])
       await expect(rows(page).locator('.pic img')).toHaveCount(3) // the two pictures and the font
       expect(await page.evaluate(() => (window as unknown as { hacked?: number }).hacked)).toBeUndefined()
       // An SVG becomes a picture, see-through as it was; every file has its place and nothing half is left.

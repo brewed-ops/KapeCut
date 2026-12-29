@@ -1,9 +1,10 @@
 import { kapecut } from '../bridge'
+import { isSpoken } from '../footage/footage'
 import { captionsNow, onCaptions } from './captions-ui'
 import { yesSays } from './says'
 
 /**
- * The question of captions (#120), asked once per Project and only when a clip has a voice: two equal answers, none chosen. `el` stands where the
+ * The question of captions (#120), asked once per Project and only when a clip or a sound file has a voice: two equal answers, none chosen. `el` stands where the
  * screen puts it, and the answer is changed there. main keeps it in the brief, and a Yes fetches what it needs at once.
  */
 export function captionsQuestion(o: { wrong: (e: unknown) => void }) {
@@ -50,7 +51,7 @@ export function captionsQuestion(o: { wrong: (e: unknown) => void }) {
 
   return {
     el,
-    /** voices: how many clips have one. */
+    /** voices: how many of the user's files have one. */
     show(voices: number) {
       el.hidden = !voices
       if (!voices) settle?.(true) // nothing to ask about any more
@@ -59,8 +60,8 @@ export function captionsQuestion(o: { wrong: (e: unknown) => void }) {
     /** Before the film goes on: asks in host when the question is still open. False: they went elsewhere. */
     async settled(host: HTMLElement, before: Element | null = null) {
       await said.catch(() => {})
-      const [brief, clips] = await Promise.all([kapecut.brief.get(), kapecut.footage.list()])
-      if (brief?.captions !== undefined || !clips.some((c) => c.voice)) return true
+      const [brief, clips, files] = await Promise.all([kapecut.brief.get(), kapecut.footage.list(), kapecut.footage.files()])
+      if (brief?.captions !== undefined || ![...clips, ...files].some(isSpoken)) return true
       const [home, next] = [el.parentElement, el.nextSibling]
       host.insertBefore(el, before)
       el.hidden = false

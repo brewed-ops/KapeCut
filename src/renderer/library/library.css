@@ -47,6 +47,11 @@
 }
 #file-list li[draggable='true'] .copy { right: calc(var(--control-h-small) + 6px); }
 #file-list li:is(:hover, :focus-within) button { opacity: 1; }
+/* A sound of the user's has a row of its own: what it is, in words and always there, beside its wave and name. A click makes it the other. */
+#file-list li:has(> .is) { grid-column: 1 / -1; grid-template-columns: auto minmax(0, 1fr); column-gap: 6px; }
+#file-list li > .is ~ :is(.pic, .name) { grid-column: 2; }
+#file-list button.is { position: static; grid-area: 1 / 1 / span 2; align-self: center; width: 60px; opacity: 1; font: 500 10px/var(--lead-label) var(--sans); }
+#file-list button.is:hover { border-color: var(--accent); color: var(--text); }
 #file-list button svg { width: var(--control-icon-small); height: var(--control-icon-small); }
 #file-list button:focus-visible, .files .filter:focus-visible { outline: 1.5px solid var(--accent); outline-offset: 1px; }
 .side:has(> .files.dropping) { border-color: var(--accent); }

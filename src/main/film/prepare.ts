@@ -3,13 +3,14 @@ import { readdir, readFile, rm } from 'node:fs/promises'
 import { join } from 'node:path'
 import { PLAN } from '../../renderer/agent/film'
 import { readBrief } from '../brief'
-import { readFootage } from '../footage'
+import { readFootage, readVoices } from '../footage'
+import { kindOf } from '../footage-kinds'
 import { run } from '../study/ffmpeg'
 import { sourceOf } from '../study/study'
 import { readTeardown } from '../teardown'
 import { MOST_SEEN } from '../../renderer/footage/footage'
-import { linesOfWords } from '../../renderer/captions/captions'
-import { wordsIn } from '../captions'
+import { linesOfWords, type Words } from '../../renderer/captions/captions'
+import { nobodySpeaks, wantsCaptions, wordsIn } from '../captions'
 import { FILM, filmPath, noScenes, putFile, putJson, readJson } from './files'
 import { digestOf, planOf, type Planned } from './plan'
 import { wholeIn } from './whole'
@@ -29,7 +30,9 @@ export async function takeHelper(project: string, skill: string) {
 /** When it is not silent, in seconds. */
 async function speaksIn(file: string, seconds: number, stop: AbortSignal) {
   let said = ''
-  await run('ffmpeg', ['-v', 'error', '-nostdin', '-protocol_whitelist', 'file', '-f', 'flac', '-i', file, '-af', 'silencedetect=noise=-38dB:d=0.35,ametadata=mode=print:file=-', '-f', 'null', '-'], { stop, behind: true, each: (d) => (said += d) })
+  const kind = await kindOf(file)
+  if (!kind || !('reader' in kind)) throw new Error('This is no sound')
+  await run('ffmpeg', ['-v', 'error', '-nostdin', '-protocol_whitelist', 'file', '-f', kind.reader, '-i', file, '-af', 'silencedetect=noise=-38dB:d=0.35,ametadata=mode=print:file=-', '-f', 'null', '-'], { stop, behind: true, each: (d) => (said += d) })
   const quiet: [number, number][] = []
   for (const [, which, at] of said.matchAll(/silence_(start|end)=(-?[\d.]+)/g)) which === 'start' ? quiet.push([Math.max(0, Number(at)), seconds]) : quiet.length && (quiet.at(-1)![1] = Number(at))
   const loud: number[][] = []
@@ -46,10 +49,10 @@ async function dropFrom(project: string, own: RegExp) {
   for (const f of await readdir(filmPath(project, '')).catch(() => [])) if (own.test(f)) await rm(filmPath(project, f), { force: true, maxRetries: 5 })
 }
 
-/** One picture of each of the user's clips, Frames of it in order of time, in which seconds its picture is whole when it is not all the time, when somebody speaks in it and, once KapeCut heard it, what. An AI cannot watch or hear one. Those past MOST_SEEN are named only: each picture is time before the AI starts and one more it has to read. */
+/** One picture of each of the user's clips, Frames of it in order of time, in which seconds its picture is whole when it is not all the time, when somebody speaks in it and, once KapeCut heard it, what. An AI cannot watch or hear one. The same of each sound file somebody speaks in, and whether there will be captions. Those past MOST_SEEN are named only: each picture is time before the AI starts and one more it has to read. */
 export async function prepareClips(project: string, stop: AbortSignal) {
-  const found = await readFootage(project)
-  if (!found.length) return dropFrom(project, /^clip(s\.json|-\d+\.jpg)$/) // the user took them all out: no AI looks for them
+  const [found, voices] = [await readFootage(project), await readVoices(project)]
+  if (!found.length && !voices.length) return dropFrom(project, /^clip(s\.json|-\d+\.jpg)$/) // the user took them all out: no AI looks for them
   const clips = []
   const words = await wordsIn(project)
   const inTime = AbortSignal.any([stop, AbortSignal.timeout(LOOKS)])
@@ -78,7 +81,20 @@ export async function prepareClips(project: string, stop: AbortSignal) {
     }
   }
   const rest = found.slice(MOST_SEEN).map(({ file, voice, seconds, width, height }) => ({ file, voice, seconds, width, height, ...saysOf(voice) }))
-  await putJson(project, 'clips.json', { version: 1, clips: [...clips, ...rest], ...(rest.length && { withoutPicture: rest.length }) })
+  const spoken = []
+  for (const { file, seconds, clip } of voices) {
+    if (clip) continue
+    const speaks = await speaksIn(join(project, file), seconds, stop).catch((e) => (stop.throwIfAborted(), console.error('[kapecut] When somebody speaks is not known:', e), undefined))
+    spoken.push({ file, seconds, ...saysOf(file), ...(speaks && { speaks }) })
+  }
+  await putJson(project, 'clips.json', { version: 1, clips: [...clips, ...rest], ...(rest.length && { withoutPicture: rest.length }), ...(spoken.length && { voices: spoken }), ...(voices.length && { captions: captionsSay((await wantsCaptions(project)).told, voices, words) }) })
+}
+
+/** Whether captions will be there, for the AI, which would else tell the user of some that are not. */
+function captionsSay(told: boolean | undefined, voices: { file: string }[], words: Words) {
+  if (told === false) return 'no: the user said No to them'
+  if (nobodySpeaks(voices, words)) return 'no: nobody speaks in these files'
+  return voices.every(({ file }) => Object.hasOwn(words, file)) ? 'yes' : 'not known: KapeCut has not heard all of the voices yet'
 }
 
 /** While the film has no Scenes: takes away what was worked out for an earlier video, or an earlier idea, so no AI follows that. film: the overview of the video to follow

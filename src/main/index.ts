@@ -109,7 +109,7 @@ function useProject(win: BrowserWindow, dir: string) {
   // Claude checks this file names the folder it works in before any job (ADR 0005). The Project still opens without it.
   writeSession(sessionFile(), watched).catch((e) => console.error('[kapecut] could not write the Session file:', e))
   stopWatch = watchProject(watched, (file) => {
-    if (file === 'project.json' || file === '.kapecut/footage.json') void words.look() // captions turned on, or another clip (#120)
+    if (file === 'project.json' || file === '.kapecut/footage.json' || /^footage\/[^/]+$/.test(file)) void words.look() // captions turned on, another clip or sound, or another file under its name (#120)
     // The app's own notes.json writes never reach the page, so they reload nothing (no loop with Claude's writes).
     if (file === 'notes.json' && ownNotesWrite(watched)) return
     if (file === 'project.json' || file === 'edits.json') {
@@ -538,6 +538,7 @@ app.whenReady().then(async () => {
     page,
     // The words of the clips are the AI's to read: they get a minute, and come by themselves when they need longer.
     heard: async (stop) => (await words.want(), words.soon(60_000, stop)),
+    refused: () => words.refuse(),
     told: (asks) => win.isDestroyed() || win.webContents.send('agent:asks', asks),
     edited: () => win.isDestroyed() || win.webContents.send('file-saved', 'edits.json', false, false),
   })

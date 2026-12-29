@@ -61,7 +61,7 @@ Everything is MIT but for Microsoft's four files, which its terms let a program 
 ## Asked, once per Project
 
 - **A question with two equal answers**, "Captions from what you say?", and nothing chosen beforehand: some 580 MB is the user's to decide. It comes with the first clip that has a
-  voice. Still open at Study or Start, it is asked in the row of that button, which then goes on by itself. Without such a clip nobody is asked.
+  voice, or the first sound that is one (below). Still open at Study or Start, it is asked in the row of that button, which then goes on by itself. Without either nobody is asked.
 - **The answer is `captions` in the brief** (ADR 0018), absent until then. Yes fetches at once. No fetches nothing and is not spoken of again.
 - **Stop is a No that is kept**, so going on after a restart fetches nothing; until KapeCut closes the line offers it once more. In a film that is made it also takes `captions` out of
   `project.json`, unless some are on screen already. Closing KapeCut is no answer: the next launch goes on.
@@ -70,7 +70,7 @@ Everything is MIT but for Microsoft's four files, which its terms let a program 
 ## In the film
 
 - What was heard is in `.kapecut/words.json`, by voice file, with times of that file. KapeCut writes it; the AI gets it as `says` in `clips.json`, as data.
-- **Never stored as captions.** `skills/kapecut/captions.mjs` works the lines out from the words and the `audio` entries that have a `scene` (ADR 0017), in Scene time. A cut,
+- **Never stored as captions.** `skills/kapecut/captions.mjs` works the lines out from the words and the `audio` entries, in Scene time. For one with a `scene` (ADR 0017) a cut,
   a move, a Strip or a clip used twice need no rule of their own.
 - **They are Parts** that KapeCut adds to a Scene through `kc-parts.js`, which also draws them, last. A line's id is made of its clip and its first word's time, so a corrected word
   is an entry in `edits.json` like any hand edit and stays through a trim. Only Scenes that use `kcParts` can have them.
@@ -78,5 +78,23 @@ Everything is MIT but for Microsoft's four files, which its terms let a program 
   the AI, which sees the pictures, can give another place.
 - **On or off, and the look**: `captions` in `project.json`. The plate lets a little of the picture through, and words that would read at less than 4.5 to 1 on it over any picture are made black or white.
 
+## A recording is a voice too
+
+A user who talks into a phone and adds the sound file got a film without captions and without a word about it: only the sound of a clip was a voice.
+
+- **One idea of a voice.** A sound in `files` of `footage.json` has `voice`, `true` or `false`. `readVoices` gives the voices of clips and those sounds as one list, and the
+  question, the hearing, `clips.json` and the captions all go by it.
+- **The first guess is made here**, without the speech files (`src/main/voice-or-music.ts`), from the first 45 s: a voice has a pitch in much of its sound, that pitch glides, and its
+  loudness has no steady beat. A word in the name moves the limits a little. Measured: 23 of 23 files of the Mac's own synthesizer (17 voices, and fast, slow, short and noisy ones) and 14 of 14 made
+  pieces of music were right; the limits were set on these. Of 252 recorded loops it had not seen, 249 were music. **Not tried:** a real person's recording, singing, and a voice with music under it.
+- **The user's word wins for good**: the files box and the Library say what each sound is, and one click makes it the other. A sound said to be music loses its words.
+- **Another file under the same name** is heard again: its size and time are looked at, and its SHA-256 when only the time is another.
+- **Without a `scene` a recording lies over the film**, so its captions depend on what each Strip shows: `captionParts` takes the Strips and turns Project time into Scene time, speed and all. A word is
+  in the Scene its middle falls in; right on a cut, in the one that starts there.
+- **Where it gives none**: on a hold, as no Scene time passes there, and in a Scene whose same moments the film shows twice, as the voice says other words each time and a Scene has one caption at a time.
+- **Asked for and not there** is said in one line: No to the download, no voice in the files, or nobody speaks. The AI reads the same in `captions` of `clips.json`.
+
+Considered: every recording cut into pieces that name their Scene. The Timeline would show one voice as many sounds, and a cut in the middle of a word would be heard.
+Considered: listening to every sound to find out. It needs the download the user has not agreed to yet.
 Considered: captions written into each Scene by the AI. They would be its guess of what was said, and every trim would leave them behind.
 Considered: a layer over the whole film. The user could not touch it like the rest, and Export, the grid and the AI's look would each need to know of it.

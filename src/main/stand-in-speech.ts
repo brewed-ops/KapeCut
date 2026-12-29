@@ -36,3 +36,12 @@ export async function standInSpeech(text = 'Good morning. This is Lumon, a small
     close: () => (server.closeAllConnections(), new Promise((done) => server.close(done))),
   }
 }
+
+/** ffmpeg's words for 5.5 s of what KapeCut takes for a voice: a pitch that glides from syllable to syllable, with pauses of no beat. No real voice is on every computer. */
+export const TALK = `aevalsrc='${[0.1, 0.33, 0.52, 0.8, 1.7, 1.88, 2.2, 2.35, 2.71, 3.9, 4.07, 4.33, 4.5, 4.85]
+  .map((at, i) => {
+    const t = `(t-${at})`
+    const turns = `(${120 + ((i * 37) % 50)}*${t}+${i % 2 ? 180 : -120}*${t}^2)`
+    return `if(between(t,${at},${at + 0.17}),0.4*sin(PI*${t}/0.17)*(sin(2*PI*${turns})+0.5*sin(4*PI*${turns})),0)`
+  })
+  .join('+')}':d=5.5:s=44100`

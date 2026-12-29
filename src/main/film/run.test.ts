@@ -16,7 +16,7 @@ const at = (rel: string) => fileURLToPath(new URL(rel, import.meta.url))
 const call = async (name: string, ...args: unknown[]) => handlers.get(name)!({}, ...args)
 
 let root: string, project: string
-let news: AgentNews[], asks: Ask[], edited: number, waited: number
+let news: AgentNews[], asks: Ask[], edited: number, waited: number, refused: number
 let agent: ReturnType<typeof handleAgent>
 const open = () => {
   news = []
@@ -28,6 +28,7 @@ const open = () => {
     ask: async () => true,
     skill: at('../../../skills/kapecut'),
     heard: async () => void waited++,
+    refused: () => void refused++,
     told: (all) => (asks = all),
     edited: () => edited++,
     // Words at x 9000 are out of the picture, as the real page would find.
@@ -57,7 +58,7 @@ beforeEach(() => {
       chmodSync(join(bin, name), 0o755)
     }
   vi.stubEnv('PATH', bin)
-  ;(asks = []), (edited = 0), (waited = 0)
+  ;(asks = []), (edited = 0), (waited = 0), (refused = 0)
   open()
 })
 afterEach(async () => {
@@ -248,10 +249,11 @@ test('captions are on or off in the film as the user told it, and the words get 
     return JSON.parse(read('project.json')).captions
   }
   brief(true)
-  expect(await again()).toEqual({})
+  expect([await again(), refused]).toEqual([{}, 0])
   brief(false)
   put('project.json', JSON.stringify({ ...JSON.parse(read('project.json')), captions: { color: '#fff' } }))
-  expect(await again()).toBeUndefined()
+  expect([await again(), refused]).toEqual([undefined, 1]) // they asked for them in words, and are told
+  expect([await again(), refused]).toEqual([undefined, 1])
 })
 test('what the AI takes of the user’s own edits while it makes a film comes back', async () => {
   put('edits.json', JSON.stringify({ version: 1, scenes: { 'first-pour.html': { title: { size: 80 } } } }))

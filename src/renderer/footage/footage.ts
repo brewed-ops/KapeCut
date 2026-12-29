@@ -16,11 +16,13 @@ export type Clip = {
 export type Asset = { file: string; name: string } & (
   /** clear: it can be seen through somewhere. logo: its name says it is one. small: a small picture of it, which the AI looks at and the box shows. */
   | { kind: 'image'; width: number; height: number; clear: boolean; logo?: true; small?: string }
-  | { kind: 'sound'; seconds: number }
+  /** voice: somebody speaks in it, so it is heard for captions as a clip's voice is; left out: music, or any other sound. KapeCut guesses, the user decides. */
+  | { kind: 'sound'; seconds: number; voice?: true }
   /** family: what the font calls itself. small: a few letters in it. */
   | { kind: 'font'; family: string; small?: string }
 )
 export type Own = Clip | Asset
+export const isSpoken = (own: Own) => ('kind' in own ? own.kind === 'sound' && !!own.voice : !!own.voice)
 
 /** How many clips the AI gets pictures of (film/prepare.ts). It knows of the others. */
 export const MOST_SEEN = 12

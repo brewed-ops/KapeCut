@@ -22,7 +22,7 @@ Watch the [demo film](docs/media/kapecut-demo.mp4) (77 s, with sound).
    - **From scratch**: say in your own words what it is about. Pick a look, or let your AI pick.
    - **Your files**, for both: photos, a logo, music, clips, fonts. Drop them in, a whole folder too, or add them later in the
      Library. Your AI uses them as they are.
-3. **Captions**, if you talk in your clips. KapeCut asks once.
+3. **Captions**, if you talk in your clips or in a voice recording. KapeCut asks once.
 4. **Start.** The AI that will do the work is named beside it, and **Change** takes the other one. The first time you sign in on its maker's page. KapeCut never sees your password.
 5. **Watch it being built.** Each part shows up as soon as it is done. KapeCut then checks the film and has your AI put
    right what is wrong.
@@ -78,7 +78,7 @@ Clips and Export need the video tools (FFmpeg). If your computer has none, KapeC
 itself when you open a Project, 33 to 69 MB, and shows a line under the header until they are there. You can go on
 meanwhile. Without internet it says so: click **Try again** when you are back online.
 
-Captions from what you say in your clips need one more download, almost 600 MB. KapeCut asks you
+Captions from what you say in your clips and voice recordings need one more download, almost 600 MB. KapeCut asks you
 first, and gets nothing when you say no. It listens on your computer, so the sound stays there. Your AI gets
 the words as text, still pictures from your clips, and your photos and logo.
 

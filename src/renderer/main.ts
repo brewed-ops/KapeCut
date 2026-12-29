@@ -205,9 +205,9 @@ async function openProject(dir: string, opened: Project & { name: string }, path
   const win = (slot: Slot) => slot.frame.contentWindow as unknown as SceneWindow
   // The values the user changed by hand (ADR 0015). A Scene asks for its own as it opens; its page here or in an Export.
   const handEdits = createEdits()
-  // What was heard in the clips (#120), which the Scenes get as Parts of their own.
+  // What was heard in the clips and voice recordings (#120), which the Scenes get as Parts of their own.
   let words: Words = {}
-  const captionsOf = (file: string): CaptionPart[] => captionParts({ file, audio: project.audio, words, size: project.size, platforms: project.platforms ?? [], captions: project.captions })
+  const captionsOf = (file: string): CaptionPart[] => captionParts({ file, audio: project.audio, words, size: project.size, platforms: project.platforms ?? [], captions: project.captions, strips: layout.strips() })
   const giveEdits = (href: string) => {
     const { pathname } = new URL(href)
     if (!pathname.startsWith('/project/')) return
@@ -1048,6 +1048,12 @@ async function openProject(dir: string, opened: Project & { name: string }, path
         const { slot, sceneTime } = slotAt(t)
         await Promise.all(list.map((s) => load(s, s === slot ? sceneTime : 0)))
         retime() // what each Strip shows now, which its picture is of
+        // A voice with a place of its own in the film says something else in a Scene that moved, or was cut or slowed down.
+        for (const slot of slots.values()) {
+          if (slot.error || slot.total === undefined || slot.given === givenNow(slot)) continue
+          applyEdits(slot)
+          if (slot.given !== undefined) slot.thumbs = undefined
+        }
         await Promise.all([...slots.values()].map((s) => takeThumbs(s, t)))
         begun = true
       } finally {

@@ -36,11 +36,11 @@ export async function exportVideo(opts: {
       mix: async (mix, page) => ({ canvas: await mixer(mix, page), renderAt: () => {} }),
       // The canvas lives in the Scene's iframe; mediabunny's CanvasSource rejects other-realm canvases, VideoFrame does not.
       add: async (scene, t, d) => {
-        const frame = new VideoFrame(scene.canvas, { timestamp: 0 })
+        const sample = new VideoSample(new VideoFrame(scene.canvas, { timestamp: 0 }), { timestamp: t, duration: d })
         try {
-          await video.add(new VideoSample(frame, { timestamp: t, duration: d }))
+          await video.add(sample)
         } finally {
-          frame.close()
+          sample.close() // and its VideoFrame: add leaves both to us
         }
       },
     })
