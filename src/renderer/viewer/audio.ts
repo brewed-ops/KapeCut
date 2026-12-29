@@ -10,6 +10,7 @@ export function createAudio(ctx: AudioContext) {
   master.connect(ctx.destination)
   let lanes: Lane[] = []
   let sources: AudioBufferSourceNode[] = []
+  let solo: readonly number[] = [] // places in lanes
 
   const stop = () => {
     for (const s of sources) (s.stop(), s.disconnect())
@@ -18,9 +19,13 @@ export function createAudio(ctx: AudioContext) {
   return {
     master,
     context: ctx,
-    /** New lanes take effect on the next play(). */
-    setLanes(next: Lane[]) {
-      lanes = next
+    /** New lanes take effect on the next play(). only: as setSolo. */
+    setLanes(next: Lane[], only: readonly number[] = []) {
+      ;[lanes, solo] = [next, only]
+    },
+    /** From the next play() on only these lanes are heard, none: all. For listening: the Export never asks this player. */
+    setSolo(only: readonly number[]) {
+      solo = only
     },
     // shortcut: video runs on performance.now and audio on the sound card's clock, aligned only at play(); they part by
     // a few ms a minute at most. Re-align during play if long Projects drift by ear.
@@ -28,9 +33,9 @@ export function createAudio(ctx: AudioContext) {
       stop()
       const now = ctx.currentTime
       const lag = ctx.outputLatency || 0 // a sample started now is heard this much later, when the video is further on
-      for (const sound of lanes) {
+      for (const [i, sound] of lanes.entries()) {
         const { buffer, start } = sound
-        if (!buffer) continue
+        if (!buffer || (solo.length && !solo.includes(i))) continue
         const play = playSound(sound, buffer.duration)
         const into = t + lag - start // seconds into the piece that plays; negative: it starts later
         if (into >= play.len) continue

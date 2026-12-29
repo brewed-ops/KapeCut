@@ -35,15 +35,23 @@ export async function audioInputs(dir: string, list: unknown): Promise<AudioInpu
 const RATE = 48000
 const samples = (seconds: number) => Math.round(seconds * RATE)
 
-/** The points of a gain as an ffmpeg expression of t, for aeval: a straight line between two, sample by sample as WebAudio ramps. */
-function gainText(points: GainPoint[]) {
-  return points.slice(1).reduceRight(
-    (rest, p, i) => {
-      const a = points[i]
-      return `if(lt(t,${p.time}),${a.gain}+(t-${a.time})*${(p.gain - a.gain) / (p.time - a.time)},${rest})`
-    },
-    String(points.at(-1)!.gain),
-  )
+const short = (n: number) => +n.toFixed(6)
+/**
+ * The points of a gain as an ffmpeg expression of t, for aeval: a straight line between two, sample by sample as WebAudio ramps.
+ * It looks for the piece by halves: ffmpeg refuses an expression nested 100 deep, and works out every one for each sample.
+ */
+function gainText(points: GainPoint[]): string {
+  if (points.length === 1) return String(short(points[0].gain))
+  const last = points.at(-1)!
+  const between = (from: number, to: number): string => {
+    if (to - from > 1) {
+      const middle = Math.floor((from + to) / 2)
+      return `if(lt(t,${short(points[middle].time)}),${between(from, middle)},${between(middle, to)})`
+    }
+    const [a, b] = [points[from], points[to]]
+    return a.gain === b.gain ? String(short(a.gain)) : `${short(a.gain)}+(t-${short(a.time)})*${short((b.gain - a.gain) / (b.time - a.time))}`
+  }
+  return `if(lt(t,${short(last.time)}),${between(0, points.length - 1)},${short(last.gain)})`
 }
 
 /** The filters that cut a sound to the piece that plays and give it its volume, on 48 kHz stereo. undefined: nothing of it plays. */
@@ -53,8 +61,8 @@ function pieceOf(a: AudioInput) {
   // Counted in samples of the file, as WebAudio counts, whatever times the file gives them.
   const cut = a.from || a.to !== undefined ? `atrim=start_sample=${samples(play.from)}${play.len < Infinity ? `:end_sample=${samples(play.from + play.len)}` : ''},` : ''
   const points = gainPoints(a, play)
-  const gain = gainText(points)
-  return cut + (points.length > 1 ? `asetpts=N/SR/TB,aeval='val(0)*(${gain})|val(1)*(${gain})':c=same` : `${cut && 'asetpts=N/SR/TB,'}volume=${a.volume}`)
+  // One expression does for both channels: ch is the one it is asked for.
+  return cut + (points.length > 1 ? `asetpts=N/SR/TB,aeval='val(ch)*(${gainText(points)})':c=same` : `${cut && 'asetpts=N/SR/TB,'}volume=${points[0].gain}`)
 }
 
 /**

@@ -19,7 +19,7 @@ export const removed = (film: Film, s: Selection) => lists({ scenes: without(fil
 export function copied(film: Film, s: Selection, rows: Row[]): Clip {
   const sounds = s.sound.map((i) => film.audio[i])
   const from = s.strip.length ? (rows[s.strip[0]]?.start ?? 0) : Math.min(...sounds.map((a) => a.start))
-  return { scenes: s.strip.map((i) => film.scenes[i]), audio: sounds.map((a) => ({ ...a, start: tidy(a.start - from) })) }
+  return { scenes: s.strip.map((i) => film.scenes[i]), audio: sounds.map(({ locked: _, ...a }) => ({ ...a, start: tidy(a.start - from) })) } // a copy is free to go where it is put
 }
 
 /** The film with a copy put in: its Strips at cut `index`, which is at `time`, its sounds from `time` on. What it put in is picked. */
@@ -47,4 +47,13 @@ export function nearestCut(rows: Row[], time: number) {
   const cuts = [...rows.map((r) => r.start), rows.at(-1)?.end ?? 0]
   const index = cuts.reduce((best, t, i) => (Math.abs(t - time) < Math.abs(cuts[best] - time) - 1e-9 ? i : best), 0)
   return { index, time: cuts[index] }
+}
+
+/** Whether every locked sound is still in the list just as it was: the one rule every edit of the sounds has to pass (#100). */
+export function keepsLocked(before: readonly Audio[], after: readonly Audio[]) {
+  const left = after.map((a) => JSON.stringify(a))
+  return before.filter((a) => a.locked).every((a) => {
+    const at = left.indexOf(JSON.stringify(a))
+    return at >= 0 && left.splice(at, 1).length > 0
+  })
 }

@@ -105,6 +105,15 @@ const LIST = [
       { id: 'slip-on', label: 'Slip sound a Frame later', keys: ['BracketRight'], repeat: true },
       { id: 'fade-in', label: 'Fade in up to the playhead' },
       { id: 'fade-out', label: 'Fade out from the playhead' },
+      '-',
+      { id: 'louder', label: 'Louder', keys: ['Alt+ArrowUp'], repeat: true },
+      { id: 'quieter', label: 'Quieter', keys: ['Alt+ArrowDown'], repeat: true },
+      { id: 'add-point', label: 'Add volume point at the playhead' },
+      { id: 'remove-point', label: 'Remove volume point at the playhead' },
+      '-',
+      { id: 'mute-sound', label: 'Mute selected sounds' },
+      { id: 'solo-sound', label: 'Solo selected sounds (listening only)' },
+      { id: 'lock-sound', label: 'Lock selected sounds' },
     ],
   },
   {
@@ -178,6 +187,8 @@ const PLACES: Record<string, string[]> = {
   Space: ['Space'],
   ArrowLeft: ['ArrowLeft'],
   ArrowRight: ['ArrowRight'],
+  ArrowUp: ['ArrowUp'],
+  ArrowDown: ['ArrowDown'],
   Delete: ['Delete'],
   Backspace: ['Backspace'],
   Escape: ['Escape'],
@@ -212,7 +223,7 @@ export const isTyping = (el: EventTarget | null) =>
 
 const MAC_KEYS: Record<string, string> = { Mod: '\u2318', Shift: '\u21e7', Alt: '\u2325', Delete: '\u232b' }
 const SIGNS: Record<string, string> = { Comma: ',', Period: '.', BracketLeft: '[', BracketRight: ']' }
-const ARROWS: Record<string, string> = { ArrowLeft: '\u2190', ArrowRight: '\u2192' }
+const ARROWS: Record<string, string> = { ArrowLeft: '\u2190', ArrowRight: '\u2192', ArrowUp: '\u2191', ArrowDown: '\u2193' }
 const keyText = (key: string, mac: boolean) => {
   const parts = key.split(/\+(?=.)/).map((k) => ARROWS[k] ?? SIGNS[k] ?? (mac ? MAC_KEYS[k] : k === 'Mod' ? 'Ctrl' : undefined) ?? k)
   return parts.join(mac ? '' : '+')

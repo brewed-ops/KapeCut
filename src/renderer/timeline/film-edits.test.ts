@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { copied, moved, nearestCut, placed, removed, type Film } from './film-edits'
+import { copied, keepsLocked, moved, nearestCut, placed, removed, type Film } from './film-edits'
 import { only, toggled } from './selection'
 
 const sound = (file: string, start: number, more = {}) => ({ file, start, volume: 1, ...more })
@@ -40,4 +40,14 @@ test('moving sounds: the one that leads goes exactly there, the rest go along, a
 
 test('the cut nearest to a time: both ends of the film count', () => {
   expect([0, 0.4, 0.6, 1.2, 1.3, 2.9].map((t) => nearestCut(rows, t))).toEqual([{ index: 0, time: 0 }, { index: 0, time: 0 }, { index: 1, time: 1 }, { index: 1, time: 1 }, { index: 2, time: 1.5 }, { index: 3, time: 3 }])
+})
+
+test('a locked sound is still there, as it was: moved, changed or gone it is not; a copy of it is free', () => {
+  const locked = { file: 'a.wav', start: 1, volume: 1, locked: true }
+  const other = { file: 'b.wav', start: 2, volume: 1 }
+  expect(keepsLocked([locked, other], [{ ...locked }])).toBe(true)
+  expect(keepsLocked([locked, other], [other, locked, other])).toBe(true)
+  for (const after of [[], [{ ...locked, start: 2 }], [{ ...locked, volume: 0.5 }], [{ file: 'a.wav', start: 1, volume: 1 }]]) expect(keepsLocked([locked], after)).toBe(false)
+  expect(keepsLocked([locked, locked], [locked])).toBe(false)
+  expect(copied({ scenes: [], audio: [locked] }, { strip: [], sound: [0] }, []).audio).toEqual([{ file: 'a.wav', start: 0, volume: 1 }])
 })
