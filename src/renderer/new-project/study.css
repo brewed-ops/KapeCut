@@ -1,0 +1,68 @@
+/* The third screen of a new Project that follows a video (#117): the approved mockup. A bar that says what it does, the video as a strip that lights
+   up, what was found on four Lanes, then the same in words. It stands in the editor's place, as the other two do. */
+body > #study { grid-area: 2 / 1; }
+body:has(> #study.open) > main { visibility: hidden; }
+#study { min-height: 0; overflow: hidden; display: flex; flex-direction: column; gap: 14px; width: 100%; height: 100%; max-width: 1240px; margin: auto; padding: 20px 44px 24px; opacity: 1; transition: opacity var(--dur-m) var(--ease-out); }
+@starting-style { #study { opacity: 0; } }
+#study > * { flex: none; }
+#study button { cursor: pointer; }
+#study :is(button, .study-found):focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+#study .study-head { display: flex; align-items: center; justify-content: space-between; gap: 24px; min-height: 50px; }
+#study h2 { margin: 0; color: var(--text); font: 44px/var(--lead-display) var(--display); letter-spacing: var(--track-display); outline: none; }
+#study .study-acts { flex: none; display: flex; flex-direction: row-reverse; align-items: center; gap: 18px; }
+#study .study-acts .primary { height: 46px; padding: 0 24px; font-size: 15px; line-height: var(--lead-label); }
+#study .study-acts .quiet { height: 46px; padding: 0 22px; border: 0; border-radius: var(--radius); background: var(--panel-2); box-shadow: inset 0 0 0 1px var(--frame); color: var(--text); font: 600 15px/var(--lead-label) var(--sans); }
+#study .study-acts .quiet:hover { box-shadow: inset 0 0 0 1px var(--accent); }
+
+#study .study-bar { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 10px 9px; color: var(--muted); font-size: 14px; line-height: var(--lead-dense); }
+#study progress { grid-column: 1 / -1; width: 100%; height: 10px; appearance: none; border: 0; border-radius: 5px; overflow: hidden; background: var(--panel-2); }
+#study progress::-webkit-progress-bar { background: var(--panel-2); }
+#study progress::-webkit-progress-value { border-radius: 5px; background: var(--accent); }
+#study .study-bar i { width: 8px; height: 8px; border-radius: 50%; background: var(--accent); opacity: 1; transition: opacity var(--dur-l) var(--ease-out); }
+#study .study-bar i[data-beat] { opacity: 0.25; }
+#study:not(.working) .study-bar i { display: none; }
+#study:not(.working) #study-says { grid-column: 1 / 3; }
+#study-says { margin: 0; font-variant-numeric: tabular-nums; }
+#study .part { font: 13px/var(--lead-dense) var(--mono); letter-spacing: var(--track-mono); }
+#study-why { margin: 0; color: var(--text); font: 600 15px/var(--lead-dense) var(--sans); overflow-wrap: anywhere; }
+#study-why:empty { position: absolute; } /* out of the way, still there for a screen reader to hear it change */
+
+#study .study-film { height: 112px; display: flex; gap: 3px; overflow: hidden; }
+#study .study-film canvas { flex: 1 1 0; min-width: 0; width: 0; height: 100%; object-fit: cover; border-radius: 3px; background: var(--panel-2); opacity: 0.2; transition: opacity var(--dur-l) var(--ease-out); }
+#study .study-film .seen { opacity: 1; }
+#study .study-lanes { display: grid; grid-template-columns: 82px minmax(0, 1fr); gap: 5px 10px; align-items: center; color: var(--muted); font-size: 14px; line-height: var(--lead-label); }
+#study .study-lane { position: relative; height: 24px; border-radius: 3px; background: var(--panel); overflow: hidden; }
+#study .study-lane i { position: absolute; inset-block: 0; container-type: inline-size; min-width: 2px; border-radius: 3px; background: var(--lane); color: var(--on-crew); display: flex; align-items: center; font: 600 12px/var(--lead-label) var(--sans); opacity: 1; scale: 1; transform-origin: 0 50%; transition: opacity var(--dur-m) var(--ease-out), scale var(--dur-m) var(--ease-spring); }
+@starting-style { #study .study-lane i { opacity: 0; scale: 0 1; } }
+#study .study-lane span { min-width: 0; padding: 0 7px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@container (width < 38px) { #study .study-lane span { display: none; } }
+
+#study .study-tabs { display: flex; align-items: center; justify-content: space-between; gap: 20px; margin-bottom: -14px; padding-bottom: 8px; border-bottom: 1px solid var(--frame); }
+#study .study-tabs button { padding: 4px 0; border: 0; background: none; color: var(--muted); font: 400 15px/var(--lead-label) var(--sans); }
+#study .study-tabs [data-view] { margin-right: 18px; }
+#study .study-tabs button:hover, #study .study-tabs [aria-pressed='true'] { color: var(--text); }
+#study .study-tabs [aria-pressed='true'] { font-weight: 600; }
+#study .study-tabs .copy { font-size: 14px; line-height: var(--lead-label); text-decoration: underline; text-underline-offset: 4px; }
+#study .study-tabs .copy:disabled { visibility: hidden; }
+#study .study-found { flex: 1; min-height: 60px; overflow: auto; scrollbar-width: thin; scrollbar-color: var(--frame) transparent; }
+#study ol { margin: 0; padding: 0; list-style: none; }
+#study li { display: grid; grid-template-columns: 112px minmax(0, 1fr); gap: 8px; padding: 9px 0; border-bottom: 1px solid var(--frame); opacity: 1; transition: opacity var(--dur-m) var(--ease-out); }
+@starting-style { #study li { opacity: 0; } }
+#study time { color: var(--accent); font: 13px/var(--lead-body) var(--mono); }
+#study li p { margin: 0; color: var(--text); font-size: 14px; line-height: var(--lead-body); overflow-wrap: anywhere; user-select: text; }
+#study em { color: var(--muted); font-style: normal; }
+#study pre { margin: 0; padding: 10px 0; color: var(--muted); font: 13px/var(--lead-body) var(--mono); white-space: pre-wrap; overflow-wrap: anywhere; user-select: text; }
+
+#study .study-foot { display: flex; align-items: center; justify-content: flex-end; gap: 20px; min-height: 36px; color: var(--muted); font-size: 14px; line-height: var(--lead-dense); }
+#study .back { margin-right: auto; padding: 8px 0; border: 0; background: none; color: var(--muted); font: 400 15px/var(--lead-label) var(--sans); text-decoration: underline; text-underline-offset: 4px; }
+#study .back:hover { color: var(--text); }
+#study .study-foot p { margin: 0; text-align: right; }
+@media (height < 760px) {
+  #study { gap: 9px; padding-block: 8px 10px; }
+  #study .study-head { min-height: 42px; }
+  #study h2 { font-size: 32px; line-height: var(--lead-display); }
+  #study .study-acts :is(.primary, .quiet) { height: 40px; }
+  #study .study-film { height: 72px; }
+  #study .study-lane { height: 20px; }
+  #study .study-tabs { margin-bottom: -9px; }
+}

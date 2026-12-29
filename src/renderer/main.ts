@@ -52,6 +52,7 @@ import { asChoice, FIRST, saysOf, shapeOf } from './new-project/choice'
 import type { Brief } from './new-project/brief'
 import { wireFollow } from './new-project/follow-ui'
 import { wireNewProject } from './new-project/new-project-ui'
+import { wireStudy } from './new-project/study-ui'
 import { wireNow } from './now/now-ui'
 import { goesPast } from './stage/spill'
 import { wireStageEdit } from './stage/stage-edit'
@@ -1415,20 +1416,25 @@ function showSetUp(dir: string, run: RunOf, begun?: Start, brief?: Brief | null)
     $('connect').focus()
   })
   const toEditor = async () => styled(await kapecut.templates.style().catch(() => null))
-  const follows = wireFollow({ back: () => asks.open(last), studied: toEditor, start: run.start, started: () => (stage.querySelector<HTMLElement>('.set-up h2')!.focus(), toEditor()), look: () => wall.open() })
+  const started = () => (stage.querySelector<HTMLElement>('.set-up h2')!.focus(), toEditor())
+  const studies = wireStudy({ back: () => follows.open('follow'), start: run.start, started })
+  const follows = wireFollow({ back: () => asks.open(last), study: studies.begin, start: run.start, started, look: () => wall.open() })
   newFromTemplate = async () => {
     if (run.working()) return void (exportStatus.textContent = 'Your AI is at work on this film. Press Stop first')
     if (asks.showing()) await asks.start('scratch')
     if (asks.showing()) return // it says why not
-    if (follows.showing()) way = 'scratch', follows.hide()
+    if (studies.working()) return void (exportStatus.textContent = 'KapeCut is studying your video. Press Stop first')
+    if (follows.showing() || studies.showing()) way = 'scratch', follows.hide(), studies.hide()
     await wall.open()
   }
   run.onChange(showRun)
   showRun()
   if (begun) {
     showChosen(begun)
-    if (run.view() || way === 'agent' || (way === 'follow' && brief?.studied)) void toEditor() // they are past the questions
-    else void follows.open(way === 'follow' ? way : 'scratch')
+    if (run.view() || way === 'agent') void toEditor() // they are past the questions
+    else if (way !== 'follow') void follows.open('scratch')
+    // A video that was studied, or half: there it goes on.
+    else void studies.open().then((there) => void (there || follows.open('follow')))
     if (wallAsked) void newFromTemplate()
   }
   // A folder with a Style was begun in an older KapeCut: it goes on where it was.

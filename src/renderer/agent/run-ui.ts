@@ -6,8 +6,9 @@ import { waitTools } from '../video-tools/video-tools-ui'
 import { heard, lastedSays, runSays, type Next, type RunView } from './run-view'
 import { setRunning } from './status-ui'
 
-const LABEL: Record<Next, string> = { 'go-on': 'Go on', 'sign-in': 'Sign in', another: 'Use another AI' }
-const asked = (next: Next, agent: RunView['agent'], end: End): Ask | undefined => {
+export const LABEL: Record<Next, string> = { 'go-on': 'Go on', 'sign-in': 'Sign in', another: 'Use another AI' }
+/** What connect() has to ask before the user goes on after a Run that ended so. */
+export const asked = (next: Next, agent: RunView['agent'], end: End): Ask | undefined => {
   if (next === 'sign-in') return { after: { agent, why: 'needs-sign-in' } }
   if (next === 'another') return end.kind === 'failed' ? { after: { agent, why: 'wrong-plan' } } : { change: true }
 }

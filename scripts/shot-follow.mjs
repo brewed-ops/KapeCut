@@ -1,6 +1,6 @@
 // Screenshots of the second screen of a new Project (#115). Usage: npm run build && node scripts/shot-follow.mjs [outDir]   (default: test-results/follow)
 // Writes, each in dark and light, at 1280 x 900 and at 1000 x 600 (-min): empty, focus (by keyboard), aim (a file held over a box), copying and making (a video on its way in), refused, one (a
-// video in each box), full (three clips, notes), more (a clip on its way in over the others); and study.png (what the button leads to today). The videos are drawn here.
+// video in each box), full (three clips, notes), more (a clip on its way in over the others); what the button leads to is in shot-study.mjs. The videos are drawn here.
 import { _electron as electron } from '@playwright/test'
 import { execFileSync } from 'node:child_process'
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
@@ -70,9 +70,6 @@ try {
   await progress(null)
   await page.locator('.clips button').nth(1).click()
   await shoot('wide-clip')
-  await page.locator('#follow-study').click()
-  await page.locator('#own-stills').waitFor({ timeout: 60_000 })
-  await shoot('study')
 } finally {
   await app.close()
   dropEnv()

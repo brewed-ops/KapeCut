@@ -21,6 +21,10 @@ it('says what is next, one thing at a time', () => {
   expect(whySays({ follow: false, adding: 'follow' })).toBe('Your video is coming in. You can write your notes meanwhile.')
   expect(whySays({ follow: true, adding: 'footage' })).toBe('Your clips are still coming in. You can go on.')
   expect(whySays({ follow: true, adding: null })).toBe('')
+  expect(whySays({ follow: true, adding: null, seconds: 60 })).toBe('')
+  expect(whySays({ follow: true, adding: null, seconds: 100 })).toBe('Studying a video this long takes about 5 minutes and uses more of your plan. A short part works as well.')
+  expect(whySays({ follow: true, adding: null, seconds: 600 })).toContain('about 20 minutes')
+  expect(whySays({ follow: true, adding: null, seconds: 5000 })).toContain('about 20 minutes') // 120 moments at most
 })
 
 it('a file that is over no box goes to the first empty one, and many at once to the footage', () => {

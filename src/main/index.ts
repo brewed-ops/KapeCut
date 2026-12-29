@@ -22,6 +22,7 @@ import { isVideo } from './footage'
 import { handleFootage } from './footage-ipc'
 import { ranged } from './ranged'
 import { handleReference } from './reference-ipc'
+import { handleStudy } from './study-ipc'
 import { takenSays } from '../renderer/footage/footage'
 import type { Brief } from '../renderer/new-project/brief'
 import { writeSession } from './session-file'
@@ -97,6 +98,8 @@ function useProject(win: BrowserWindow, dir: string) {
 
 // The Agent KapeCut started, if any (ADR 0016). It works on the open Project only.
 let agent: ReturnType<typeof handleAgent> | undefined
+// The study of the video to follow (#117), which measures it and has the Agent describe it.
+let studying: ReturnType<typeof handleStudy> | undefined
 // Connect your AI (#112), while it installs or signs in.
 let connecting: ReturnType<typeof handleConnect> | undefined
 
@@ -105,6 +108,7 @@ async function openProject(win: BrowserWindow, dir: string) {
   if (!passed) return 'Install what the Setup window lists first'
   if (!isFolder(dir)) return `${dir} is not a folder KapeCut can open`
   if (agent && !(await agent.leave())) return 'Your AI is still working on this film'
+  await studying?.stop()
   useProject(win, dir)
   try {
     writeFileSync(recentFile(), JSON.stringify(addRecent(savedRecent(), projectDir!)))
@@ -430,7 +434,9 @@ app.whenReady().then(() => {
       const ask: Electron.MessageBoxOptions = { type: 'question', buttons: ['Stop and close', 'Keep working'], defaultId: 1, cancelId: 1, message: `${name} is still working on this film. Stop it and close the film?`, detail: 'What it finished is kept.' }
       return (await dialog.showMessageBox(win, ask)).response === 0
     },
+    studying: () => !!studying?.busy(),
   })
+  studying = handleStudy({ project: () => projectDir, agents: agent, tell: (study) => win.isDestroyed() || win.webContents.send('study:news', study), tools: tools.ready })
   connecting = handleConnect({
     picked: () => settings.agent,
     pick: (agent) => save({ ...settings, agent }).catch((e) => console.error('[kapecut] could not save which AI is used:', e)),
@@ -491,9 +497,9 @@ let kept = false
 // With KapeCut closed no Project is open: Claude finds no Session file and stops, instead of trusting the last one.
 app.on('will-quit', (e) => {
   // The Agent and all it started end first: they would go on writing with nobody watching. Then this runs again.
-  if (agent?.busy() || connecting?.busy() || tools.busy()) {
+  if (agent?.busy() || studying?.busy() || connecting?.busy() || tools.busy()) {
     e.preventDefault()
-    return void Promise.all([agent?.stop(), connecting?.stop(), tools.stop()]).finally(() => app.quit())
+    return void Promise.all([studying?.stop(), agent?.stop(), connecting?.stop(), tools.stop()]).finally(() => app.quit())
   }
   // The last words of the notes, and a clip on its way: stopped, and what it left half gone.
   if (!kept) {

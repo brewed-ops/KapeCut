@@ -24,7 +24,7 @@ is smaller than yours; a test of another size sets it with `page.setViewportSize
   first-launch open would cover every fresh profile; `guide.e2e.ts` passes `''` to test it) and `KAPECUT_HIDDEN=1`
   unless set. Playwright runs it as globalSetup; the shot scripts call it. ffmpeg 4.4+ and Chrome or Edge come from
   the machine. It also sets `KAPECUT_TOOLS_SOURCE` to a dead address, so no test or shot fetches the real video tools
-  (ADR 0019). `standInTools` (`src/main/stand-in-tools.ts`) serves this machine's own; add `ignoreOwn: true` to act as a
+  (ADR 0020). `standInTools` (`src/main/stand-in-tools.ts`) serves this machine's own; add `ignoreOwn: true` to act as a
   computer without them, or pass `{"none":true}` to get the Setup window. The installed app never reads this variable.
 - `readyEnv()` also holds `kapecut-e2e.lock` in the git dir every worktree shares, so runs from parallel agents
   queue ("Waiting for another KapeCut e2e or shot run") instead of starving each other into timeouts. A crashed run's

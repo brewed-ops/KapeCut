@@ -7,7 +7,7 @@ import { pipeline } from 'node:stream/promises'
 import { move } from './owned-writes'
 import { ffmpegNewEnough, ffmpegVersion, findOnPath } from './setup-checks'
 
-// The video tools (#121, ADR 0019): ffmpeg and ffprobe. The user's own when they can do what KapeCut needs; else one fixed build,
+// The video tools (#121, ADR 0020): ffmpeg and ffprobe. The user's own when they can do what KapeCut needs; else one fixed build,
 // fetched once into KapeCut's own folder and put first on PATH, for KapeCut and the programs it starts only. Everything that runs
 // ffmpeg finds it by name, so nothing else has to know. Who needs them waits for ready().
 
@@ -33,7 +33,7 @@ const named = (file: string, folder: string) => {
 }
 /**
  * FFmpeg as the Jellyfin project builds it, for its own players: a GPL build whose source is at the same tag. Read on 2026-12-29, with
- * why this one, in ADR 0019. A new version: change VERSION and every number here, the notice in resources/licences and LICENSE.
+ * why this one, in ADR 0020. A new version: change VERSION and every number here, the notice in resources/licences and LICENSE.
  */
 export const SOURCES: Record<'darwin-arm64' | 'darwin-x64' | 'win32-x64', Source> = {
   'darwin-arm64': {

@@ -37,7 +37,7 @@ jobs:
         if: runner.os == 'macOS'
         run: grep -q -- '-universal\.dmg' release/latest-mac.yml
       # The packaged app opens and gets to the editor. Neither runner image has ffmpeg: installed here, so the app
-      # does not fetch its own (ADR 0019).
+      # does not fetch its own (ADR 0020).
       - if: runner.os == 'Windows'
         run: choco install ffmpeg -y --no-progress
       - if: runner.os == 'macOS'

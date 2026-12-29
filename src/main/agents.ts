@@ -139,12 +139,13 @@ export function reader(agent: AgentName, project: string): (line: unknown) => He
 /**
  * The flags. All fixed but settings, a file of KapeCut's own: the job itself goes in on standard input. Nothing of the owner's
  * settings is loaded: their lists of extra folders, allowed commands and servers would add to ours and let a run write
- * elsewhere. Their sign-in stays.
+ * elsewhere. Their sign-in stays. job 'study' (#117): it looks at pictures of somebody else's video and writes what it sees, so it gets
+ * what that takes and no more.
  */
-export function agentArgs(agent: AgentName, os: Os, settings: string): string[] {
+export function agentArgs(agent: AgentName, os: Os, settings: string, job: 'film' | 'study' = 'film'): string[] {
   if (agent === 'claude') {
     // Claude has no sandbox on Windows, so no command there could be kept in the Project: file tools only.
-    const tools = `Read,Edit,Write,Glob,Grep${os === 'win' ? '' : ',Bash'}`
+    const tools = job === 'study' ? 'Read,Write' : `Read,Edit,Write,Glob,Grep${os === 'win' ? '' : ',Bash'}`
     return ['-p', '--output-format', 'stream-json', '--verbose', '--permission-mode', 'acceptEdits', '--tools', tools, '--setting-sources', '', '--settings', settings, '--strict-mcp-config', '--disable-slash-commands', '--no-chrome']
   }
   const config = [

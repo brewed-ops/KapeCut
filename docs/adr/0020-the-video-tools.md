@@ -1,4 +1,4 @@
-# 0019 KapeCut fetches ffmpeg itself, one fixed build checked by its hash
+# 0020 KapeCut fetches ffmpeg itself, one fixed build checked by its hash
 
 **Why.** Clips, Export and the study of a video need ffmpeg and ffprobe. Until now the Setup window asked the user to install them in a
 terminal. Most people who want a video cannot do that (#110, #121).
@@ -36,7 +36,7 @@ it starts it as a separate program, over a command line. `resources/licences` ha
 where its source is. Both files are put beside the programs, and Settings > Setup has a line with both links. A person has to
 confirm this reading before a release; it is not legal advice.
 
-**Waiting.** Only what needs the tools waits: a clip, Export, a Template's clip, a Start for a film with clips. Each says so and goes on by itself. In main that
+**Waiting.** Only what needs the tools waits: a clip, the study of a video, Export, a Template's clip, a Start for a film with clips. Each says so and goes on by itself. In main that
 is `await tools.ready(signal)`, on the page `waitTools`. Trouble does not end a wait, as the user can try again.
 
 **No browser is fetched.** KapeCut has its own. Only `check-scenes.mjs`, which an Agent runs, uses Chrome or Edge, so a missing one is named in

@@ -304,6 +304,27 @@ test('an outdated skill never blocks: Setup says so once, with Update skill, and
   }
 })
 
+test('an outdated skill with a new Project open: Setup is in front of its first screen, and Re-check goes on to it', async () => {
+  const root = mkdtempSync(join(tmpdir(), 'kapecut-e2e-'))
+  try {
+    const project = join(root, 'Film') // empty: it opens on "Where will you post it?"
+    mkdirSync(project)
+    const { app, page } = await launch({ project, userData: join(root, 'user'), env: oldSkill(root), waitForExport: false })
+    try {
+      const setup = page.getByRole('dialog', { name: /KapeCut needs/ })
+      await expect(page.locator('#new')).toHaveClass(/\bopen\b/, { timeout: 15_000 }) // it has opened behind
+      await expect(page.locator('#new')).toBeHidden()
+      await setup.getByRole('button', { name: 'Re-check' }).click({ timeout: 5_000 })
+      await expect(setup).toBeHidden()
+      await expect(page.getByRole('heading', { name: 'Where will you post it?' })).toBeVisible()
+    } finally {
+      await app.close().catch(() => {})
+    }
+  } finally {
+    cleanUp(root)
+  }
+})
+
 test('every check passing shows no Setup window', async () => {
   const root = mkdtempSync(join(tmpdir(), 'kapecut-e2e-'))
   try {

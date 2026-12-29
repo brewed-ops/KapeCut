@@ -4,20 +4,15 @@ import { fileURLToPath } from 'node:url'
 import { Worker } from 'node:worker_threads'
 import { readerOf } from './ffmpeg.ts'
 import type { Job, News } from './measure-worker.ts'
-import type { Measured, Progress } from './measure.ts'
+import type { Measured, Progress, Source } from './measure.ts'
 
 export type { CameraMove, CameraTold, Curve, Cut, Measured, Move, Progress, Scene } from './measure.ts'
 
 const MAX_MINUTES = 10
 const GRACE = 2000 // ms the thread has to end its ffmpeg after a stop
 
-/**
- * Measures every Frame of the video to follow (#116): cuts, camera, what starts and stops, pace, sound hits. The file is only read, and
- * nothing is written anywhere. The work is on a thread of its own, with one ffmpeg at a time that lets other programs go first.
- * progress: about 10 times a second; `done` never goes back. On a stop it rejects with "Cancelled" once thread and ffmpeg are gone.
- * Every other error is a plain sentence for the user.
- */
-export async function measureVideo(file: string, o: { signal: AbortSignal; progress?: (p: Progress) => void }): Promise<Measured> {
+/** The video and how to read it, by its first bytes and never its name. Throws a sentence for the user. */
+export async function sourceOf(file: string): Promise<Source> {
   const name = basename(file)
   const found = await stat(file).catch(() => null)
   if (!found) throw new Error(`${name} is not there any more`)
@@ -29,9 +24,21 @@ export async function measureVideo(file: string, o: { signal: AbortSignal; progr
   const kind = readerOf(head.subarray(0, bytesRead))
   if (kind === 'heic' || kind?.picture) throw new Error(`${name} is a picture, not a video`)
   if (!kind) throw new Error(`${name} is not a video KapeCut can read. Use an MP4, MOV or WebM`)
+  return { file, input: ['-protocol_whitelist', 'file', '-f', kind.reader] }
+}
+
+/**
+ * Measures every Frame of the video to follow (#116): cuts, camera, what starts and stops, pace, sound hits. The file is only read, and
+ * nothing is written anywhere. The work is on a thread of its own, with one ffmpeg at a time that lets other programs go first.
+ * progress: about 10 times a second; `done` never goes back. On a stop it rejects with "Cancelled" once thread and ffmpeg are gone.
+ * Every other error is a plain sentence for the user.
+ */
+export async function measureVideo(file: string, o: { signal: AbortSignal; progress?: (p: Progress) => void }): Promise<Measured> {
+  const name = basename(file)
+  const source = await sourceOf(file)
   if (o.signal.aborted) throw new Error('Cancelled')
 
-  const job: Job = { source: { file, input: ['-protocol_whitelist', 'file', '-f', kind.reader] }, most: MAX_MINUTES * 60 }
+  const job: Job = { source, most: MAX_MINUTES * 60 }
   // Built, it is a file beside the app's own; from the sources Node runs it as it is.
   const here = import.meta.url
   const worker = new Worker(fileURLToPath(new URL(here.endsWith('.ts') ? 'measure-worker.ts' : 'measure-worker.js', here)), { workerData: job })

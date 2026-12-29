@@ -33,6 +33,7 @@
 @import '../agent/run.css';
 @import '../new-project/new-project.css';
 @import '../new-project/follow.css';
+@import '../new-project/study.css';
 
 /* [hidden] wins over every display rule, ID rules too (#95). Layered !important beats unlayered !important, and a
    transition still runs over it, so a fade-out with display allow-discrete keeps fading. */
@@ -393,7 +394,7 @@ main .stage:not(:has(> iframe)) { width: 100%; height: 100%; aspect-ratio: auto;
 
 /* Setup window (#89): in the editor's place, which is hidden (no clicks, no focus) until every check passes */
 body > :is(#setup, main) { grid-area: 2 / 1; }
-body:has(> #setup:not([hidden])) > main { visibility: hidden; }
+body:has(> #setup:not([hidden])) > :is(main, section) { visibility: hidden; } /* a section: a screen of a new Project or the wall. An old skill leaves Setup up with a Project open */
 #setup { min-height: 0; overflow: auto; display: grid; place-items: center; padding: 8px 28px 20px; }
 #setup .window { width: min(640px, 100%); }
 :is(#setup, #guide-panel) .body { display: grid; gap: 14px; padding: 24px 28px; }

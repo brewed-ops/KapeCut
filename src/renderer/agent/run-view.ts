@@ -35,9 +35,9 @@ export function runSays({ agent, end }: RunView, film: boolean): { text: string;
   const name = nameOf(agent)
   if (!end) return { text: `${name} is making your film.`, next: [] }
   if (end.kind === 'done') return film ? { text: 'Your film is ready. Watch it once before you post it.', next: [] } : { text: `${name} ended without a film. Try again.`, next: ['go-on'] }
-  if (end.kind === 'needs-sign-in') return { text: end.message, next: ['sign-in'] }
-  if (end.kind === 'plan-used-up') return { text: end.message, next: ['go-on', 'another'] }
-  return { text: end.message, next: [end.reason === 'wrong-plan' ? 'another' : 'go-on'] }
+  return { text: end.message, next: nextAfter(end) }
 }
+/** The way on after a Run that did not get done. */
+export const nextAfter = (end: End): Next[] => (end.kind === 'needs-sign-in' ? ['sign-in'] : end.kind === 'plan-used-up' ? ['go-on', 'another'] : end.kind === 'failed' && end.reason === 'wrong-plan' ? ['another'] : ['go-on'])
 
 export const lastedSays = (ms: number) => (ms < 60_000 ? '' : `${Math.floor(ms / 60_000)} min`)
