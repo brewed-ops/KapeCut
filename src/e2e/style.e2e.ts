@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { boxOf } from './box'
 import { launch } from './launch'
-import { item, open, pick, startWithoutStyle } from './menu'
+import { fromScratch, item, open, pick, startWithoutStyle, toEditor } from './menu'
 // @ts-expect-error plain JS, shared with the shot script
 import { manyTemplates } from '../../scripts/many-templates.mjs'
 
@@ -40,6 +40,7 @@ test('from the wall to an Agent\'s first Scene: the picked Template becomes the 
   const dir = temp('style')
   const { app, page } = await launch({ project: dir, env: { KAPECUT_TEMPLATES }, waitForExport: false })
   try {
+    await fromScratch(page)
     await expect(page.getByRole('heading', { name: 'Pick how it moves.' })).toBeVisible({ timeout: 15_000 })
     await expect(page.locator('.set-up')).toBeHidden() // the editor waits behind it
     await expect(tile(page, 'Stand-in').locator('.tag')).toHaveText('Placeholder') // marked as one
@@ -48,6 +49,7 @@ test('from the wall to an Agent\'s first Scene: the picked Template becomes the 
     await page.getByRole('button', { name: 'Use this style' }).click()
 
     await expect(page.locator('#pick')).toBeHidden()
+    await toEditor(page) // back on the From scratch screen (#119), and on
     await expect(page.locator('.set-up')).toContainText('Style: Stand-in')
     expect(readFileSync(join(dir, 'style', 'style.md'), 'utf8')).toBe(readFileSync('src/e2e/fixtures/templates/stand-in/style.md', 'utf8'))
     // The Library shows it as one item, and its Scenes are not the film's.
@@ -110,6 +112,7 @@ test('New from template with no Project open asks for the folder first', async (
     await expect(page.locator('#pick')).toBeHidden()
     await answerOpen(app, dir)
     await pick(page, 'File', 'New from template...')
+    await fromScratch(page)
     await expect(tile(page, 'Stand-in')).toBeVisible({ timeout: 15_000 })
     await expect(page.locator('#project')).toContainText(dir.split(/[\\/]/).pop()!)
   } finally {
@@ -124,6 +127,7 @@ test('a folder of the user\'s called style is never written into', async () => {
   writeFileSync(join(dir, 'style', 'motion.js'), 'mine')
   const { app, page } = await launch({ project: dir, waitForExport: false })
   try {
+    await fromScratch(page)
     await page.getByRole('button', { name: 'Use this style' }).click({ timeout: 15_000 })
     await expect(page.locator('#pick-status')).toContainText('already has something called style')
     await expect(page.locator('#pick')).toBeVisible()
@@ -325,6 +329,7 @@ test('sixty Templates: kinds and search from their cards, two at most play, all 
   let stderr = ''
   const { app, page } = await launch({ project: dir, env: { KAPECUT_TEMPLATES: root }, waitForExport: false, onLaunch: (app) => app.process().stderr?.on('data', (d: Buffer) => (stderr += String(d))) })
   try {
+    await fromScratch(page)
     await expect(wall(page).getByRole('option')).toHaveCount(60, { timeout: 15_000 })
     await expect.poll(() => stderr).toMatch(/Template "half-done" skipped: .*style\.md is missing/)
     await expect(page.locator('#pick-count')).toHaveText('60 Templates')

@@ -80,10 +80,11 @@ const shoot = async (page, name) => (await page.screenshot({ path: join(out, `${
 // Mid-animation is not a state: wait until the element's transitions (and its children's) have run out.
 const settled = (page, selector) => page.locator(selector).evaluate((el) => Promise.all(el.getAnimations({ subtree: true }).map((a) => a.finished.catch(() => {})))) // a cancelled one rejects
 
-// The Setup window: an empty PATH and a home without the skill (setup-window.png: commands to copy, no Agent, the optional
-// skill),
-// then PATH back and Install skill pressed (setup-window-pass.png).
+// The Setup window: an empty PATH and a home whose skill is another one (setup-window.png), as a missing tool no longer opens it (#113, #121),
+// then PATH back, Update skill pressed and its question answered (setup-window-pass.png).
 const bare = mkdtempSync(join(tmpdir(), 'kapecut-home-bare-'))
+mkdirSync(join(bare, '.claude', 'skills', 'kapecut'), { recursive: true })
+writeFileSync(join(bare, '.claude', 'skills', 'kapecut', 'SKILL.md'), 'an older one')
 const pathKey = Object.keys(process.env).find((k) => k.toUpperCase() === 'PATH') ?? 'PATH' // Windows spells it Path
 const gate = await electron.launch({
   args: ['.', `--user-data-dir=${mkdtempSync(join(tmpdir(), 'kapecut-shot-'))}`],
@@ -96,7 +97,8 @@ try {
   await page.waitForTimeout(1000) // fonts settle
   await shoot(page, 'setup-window')
   await gate.evaluate((_e, path) => void (process.env.PATH = path), process.env.PATH)
-  await page.getByRole('button', { name: 'Install skill' }).click()
+  await gate.evaluate(({ dialog }) => void (dialog.showMessageBox = async () => ({ response: 0, checkboxChecked: false })))
+  await page.getByRole('button', { name: 'Update skill' }).click()
   await page.locator('#setup-status', { hasText: 'All set' }).waitFor({ timeout: 15_000 })
   await shoot(page, 'setup-window-pass')
 } finally {
@@ -111,7 +113,7 @@ if (process.platform === 'win32') {
   const agentOnlyData = mkdtempSync(join(tmpdir(), 'kapecut-shot-'))
   const agentOnly = await electron.launch({
     args: ['.', `--user-data-dir=${agentOnlyData}`],
-    env: { ...process.env, KAPECUT_PROJECT: '', [pathKey]: process.env.KAPECUT_DUMMY_BIN },
+    env: { ...process.env, KAPECUT_PROJECT: '', KAPECUT_TOOLS_SOURCE: '{"none":true}', [pathKey]: process.env.KAPECUT_DUMMY_BIN },
   })
   try {
     const page = await agentOnly.firstWindow()
@@ -132,7 +134,7 @@ if (process.platform === 'win32') {
   // The same empty PATH as a Mac sees it (navigator.platform faked, main finds no brew on Windows): Homebrew first, then
   // the brew rows, each with Run (setup-window-mac.png).
   const macData = mkdtempSync(join(tmpdir(), 'kapecut-shot-'))
-  const mac = await electron.launch({ args: ['.', `--user-data-dir=${macData}`], env: { ...process.env, KAPECUT_PROJECT: '', [pathKey]: '' } })
+  const mac = await electron.launch({ args: ['.', `--user-data-dir=${macData}`], env: { ...process.env, KAPECUT_PROJECT: '', KAPECUT_TOOLS_SOURCE: '{"none":true}', [pathKey]: '' } })
   try {
     const page = await mac.firstWindow()
     await page.setViewportSize({ width: 1440, height: 900 })
@@ -174,7 +176,7 @@ const setUp = await electron.launch({ args: ['.', `--user-data-dir=${userData}`]
 try {
   const page = await setUp.firstWindow()
   await page.setViewportSize({ width: 1440, height: 900 })
-  await page.locator('#pick-blank').click({ timeout: 30_000 }) // past the style screen
+  await page.locator("#new [data-way='agent']").click({ timeout: 30_000 }) // past the screens of a new Project
   await page.locator('.set-up').waitFor({ timeout: 30_000 })
   await page.waitForTimeout(1000) // fonts settle
   await shoot(page, 'setup')
@@ -445,6 +447,7 @@ try {
     noteJson(2, 'Warmer background, less blue in the shadows', 'a.html', 0.5, 0.5, false, { x: 300, y: 1400 }),
     noteJson(3, 'Hold the last line longer', 'c.html', 1.5, 5.5, false, { x: 540, y: 1200 }),
   ] }))
+  await page.getByRole('tab', { name: 'Notes', exact: true }).click() // beside the Crew log, which shows first
   await page.locator('#note-list .pin.done').waitFor({ timeout: 15_000 })
   await page.locator('#note-list .jump').first().click()
   await page.waitForTimeout(300)
@@ -578,12 +581,18 @@ try {
   await shot('strips')
   writeFileSync(projectFile, original)
   await page.locator('#strips .badge').waitFor({ state: 'detached', timeout: 15_000 })
-  // Those cuts are gone in that save (#105): the line that says so, over the Lanes.
+  // A split by hand that the next save drops (#105): the line that says so, over the Lanes.
+  const playhead = (to) => page.locator('#scrub').evaluate((el, to) => { const was = el.value; el.value = to; el.dispatchEvent(new Event('input')); return was }, to)
+  const before = await playhead('1')
+  await page.keyboard.press('ControlOrMeta+b')
+  for (let i = 0; i < 50 && JSON.parse(readFileSync(projectFile, 'utf8')).scenes.length === 3; i++) await page.waitForTimeout(100)
+  writeFileSync(projectFile, original)
   await page.locator('#hand-lost').waitFor({ timeout: 15_000 })
   await page.waitForTimeout(300)
   await shot('hand-lost')
   await page.getByRole('button', { name: 'Keep it' }).click()
   await page.locator('#hand-lost').waitFor({ state: 'hidden' })
+  await playhead(before) // the later shots as before
 
   // 12 Audio files, one lane each, at 1080p (#56): the Timeline stops at its cap and scrolls, the viewer keeps the rest.
   const sfx = Array.from({ length: 12 }, (_, i) => `sfx-${i}.wav`)

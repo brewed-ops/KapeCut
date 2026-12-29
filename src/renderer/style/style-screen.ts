@@ -28,13 +28,13 @@ const PAGE = `
     <button class="primary" id="pick-use">Use this style</button>
     <p id="pick-status" role="status"></p>
     <div id="pick-own"></div>
-    <button id="pick-blank">Start without a style</button>
+    <button id="pick-blank">Back</button>
   </div>`
 
 /**
- * The style screen (#80): a wall of the Templates on this computer, over the editor of a Project with no Scenes yet. It
- * opens by itself while the Project has no Style. Using one has main copy it into the Project. closed: called whenever the
- * screen leaves, with the Style the Project has then. Returns what File > New from template does here: open the wall.
+ * The style screen (#80): a wall of the Templates on this computer, over the editor of a Project with no Scenes yet.
+ * Using one has main copy it into the Project. closed: called whenever the screen leaves, with the Style the Project has
+ * then. open: from the From scratch screen (#119) and File > New from template.
  */
 export function wireStyleScreen(closed: (style: Style | null) => void) {
   const screen = $('pick')
@@ -72,7 +72,7 @@ export function wireStyleScreen(closed: (style: Style | null) => void) {
   const wall = createWall('pick', {
     scroller: $('pick-wall'),
     showing: () => !screen.hidden,
-    none: 'No Templates were found. Start without a style and describe the look to your Agent.',
+    none: 'No Templates were found. Go back and say in your own words how it should look.',
     chose: (t) => {
       $('pick-details').hidden = !t
       use.disabled = !t || copying
@@ -103,8 +103,5 @@ export function wireStyleScreen(closed: (style: Style | null) => void) {
     e.preventDefault()
     void close()
   })
-
-  show(true) // the editor never flashes up before the wall
-  void kapecut.templates.style().catch(() => null).then((style) => (style ? close() : open()))
-  return open
+  return { open }
 }

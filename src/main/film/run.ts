@@ -1,0 +1,220 @@
+import { readFile, rm } from 'node:fs/promises'
+import { join } from 'node:path'
+import type { Ask, Doing, Fault, FilmList, Look, Seen } from '../../renderer/agent/film'
+import { freeArea, readPlatforms, type PlatformId } from '../../renderer/zone/zone'
+import { frameNear } from '../../renderer/viewer/project-time'
+import type { AgentEvent, End } from '../agents'
+import { readBrief } from '../brief'
+import { lookOutside, lostEdits, putBack, saveCaptions, saveHandEdit } from '../project-files'
+import { readHandEdits } from '../hand-edits'
+import { FILM, filmPath, putFile, putJson, putState, readJson, readState, scenesNow, type Asks, type State } from './files'
+import { cutsOff, type Planned } from './plan'
+import { planFor, prepareClips, takeHelper } from './prepare'
+
+// One press of Start, Go on or Ask, from the first to the last thing the AI does for it (#118, ADR 0020). The AI cannot see what it draws
+// (no browser starts inside its sandbox, and on Windows it has no commands), so KapeCut draws the film, checks it and hands over pictures and faults.
+
+/** How often the AI is asked to look at a film it made, and to put right what a change of one broke. */
+const LOOKS = { film: 2, ask: 1 }
+
+export type Job = 'film' | 'look' | 'ask'
+export type Work = {
+  project: string
+  /** The folder of KapeCut's instructions. */
+  skill?: string
+  /** Runs the AI once. said: its last words. */
+  round: (job: Job, text: string) => Promise<{ end: End; said: string }>
+  /** The page draws and checks the film, or lists what is in it. null: it could not. */
+  look: (look: Look) => Promise<Seen[] | null>
+  list: () => Promise<FilmList | null>
+  /** Waits a while for the words of the user's clips (#120). */
+  heard?: (stop: AbortSignal) => Promise<void>
+  doing: (doing: Doing, ask?: Ask) => void
+  /** edits.json was changed for the AI: the page reads it again. */
+  edited: () => void
+  asks: Asks
+  stop: AbortSignal
+}
+/** faults: what is still wrong. */
+export type Over = { end: End; said: string; faults: Fault[] }
+
+const DONE: End = { kind: 'done' }
+
+/** prompt: makes the film, or goes on with it; null: only what was asked for. */
+export async function work(o: Work, prompt: string | null): Promise<Over> {
+  const { project, asks } = o
+  const kept = await readState(project)
+  let state: State = kept ?? { step: 'done', faults: [] }
+  const put = (to: Partial<State>) => putState(project, (state = { ...state, ...to }))
+  let said = ''
+  const over = (end: End): Over => ({ end, said, faults: state.faults })
+  const follow = await planFor(project).catch((e) => (console.error('[kapecut] What happens in the video to follow could not be read:', e), null))
+
+  if (prompt !== null) {
+    // Go on: a film that was made already is only looked at, and one that is ready is left alone when something else waits.
+    const made = kept && kept.step !== 'film' && (await scenesNow(project)).length > 0
+    if (!made || (kept.step === 'done' && !asks.next())) {
+      await put({ step: 'film', faults: [] })
+      await ready(o, follow)
+      o.stop.throwIfAborted()
+      const { end, said: last } = await o.round('film', prompt)
+      if (end.kind !== 'done') return over(end)
+      said = last
+      if (!(await scenesNow(project)).length) return over(DONE)
+      await keepMine(project)
+      await captionsAsTold(project)
+      await put({ step: 'look' })
+    }
+  }
+
+  for (;;) {
+    const changed: string[] = []
+    for (let ask = asks.next(); ask; ask = asks.next()) {
+      o.stop.throwIfAborted()
+      await asks.change(ask.id, { state: 'working' })
+      o.doing('ask', ask)
+      // Stopped before it even began, or ended in any other way: it waits again, never lost.
+      const back = () => asks.change(ask.id, { state: 'waiting' })
+      const { end, said: last } = await askPrompt(o, ask).then((text) => o.round('ask', text)).catch(async (e) => (await back(), Promise.reject(e)))
+      if (end.kind !== 'done') {
+        await back()
+        return over(end)
+      }
+      const problem = await takeHand(project, o.edited)
+      await asks.change(ask.id, { state: 'done', answer: problem || last || 'Done.' })
+      changed.push(ask.text)
+    }
+    if (state.step === 'look') {
+      const end = await lookOver(LOOKS.film, true)
+      if (end) return over(end)
+      await put({ step: 'done' })
+    } else if (changed.length) {
+      const end = await lookOver(LOOKS.ask, false)
+      if (end) return over(end)
+    }
+    if (!asks.next()) return over(DONE)
+  }
+
+  /** all: the AI sees every Scene, else only when there is a fault that was not there before. Resolves to how it ended when it was not done. */
+  async function lookOver(rounds: number, all: boolean): Promise<End | undefined> {
+    const known = new Set(state.faults.map(same))
+    for (let i = 0; ; i++) {
+      o.stop.throwIfAborted()
+      if (all || i) o.doing('looks')
+      const seen = await o.look({ jumps: follow ? follow.plan.map((s) => s.cuts) : [], pictures: true })
+      o.stop.throwIfAborted()
+      if (!seen) return // the page could not: the film is as it is, and nothing is said of it
+      const faults = [...seen.flatMap((s) => s.faults), ...(follow ? cutFaults(follow, seen) : [])]
+      await put({ faults })
+      const news = all ? faults : faults.filter((f) => !known.has(same(f)))
+      if (i >= rounds || (!news.length && (!all || i))) return
+      await layOut(project, seen, faults, all && !i ? null : new Set(news.map((f) => f.scene)))
+      o.doing('fixes')
+      const { end, said: last } = await o.round('look', await instructions(o.skill, 'look.md', `This is look ${i + 1} of at most ${rounds}.${news.length ? ` KapeCut found ${news.length} fault${news.length > 1 ? 's' : ''}.` : ' KapeCut found no fault.'}${all ? '' : ' Only a small change was asked for: put right what it broke, skip step 3, and end with one short sentence.'}`))
+      if (end.kind !== 'done') return end
+      if (all && last) said = last
+      await keepMine(project)
+    }
+  }
+}
+const same = (f: Fault) => `${f.kind} ${f.scene}`
+
+async function ready(o: Work, follow: Awaited<ReturnType<typeof planFor>>) {
+  const failed = (what: string) => (e: unknown) => {
+    o.stop.throwIfAborted()
+    console.error(`[kapecut] ${what} could not be laid ready:`, e)
+  }
+  if (o.skill) await takeHelper(o.project, o.skill).catch(failed('The Parts helper'))
+  await follow?.write().catch(failed('The video to follow'))
+  await o.heard?.(o.stop).catch(failed('What is said in the clips'))
+  await prepareClips(o.project, o.stop).catch(failed('The clips'))
+}
+
+/** Nobody asked for a change of the user's own while a film is made or looked over: what the AI took of it comes back (ADR 0015). */
+async function keepMine(project: string) {
+  await lookOutside(project)
+  if (lostEdits(project).length) await putBack(project).catch((e) => console.error('[kapecut] Hand edits could not be put back:', e))
+}
+
+/** Captions are on or off as the user said, whatever the AI made of it (#120). */
+async function captionsAsTold(project: string) {
+  const told = (await readBrief(project))?.captions
+  if (told !== undefined) await saveCaptions(project, told).catch((e) => console.error('[kapecut] The captions could not be turned on or off:', e))
+}
+
+function cutFaults({ plan, fps }: { plan: Planned[]; fps: number }, seen: Seen[]): Fault[] {
+  if (seen.some((s) => s.total === null)) return [] // its length is not known, and that is a fault already
+  let at = 0
+  const film = seen.flatMap((s, i) => {
+    const from = at
+    at += s.frames
+    return [...(i ? [from] : []), ...s.jumps.map((t) => from + frameNear(t, fps))]
+  })
+  return cutsOff(plan, film, fps).map(({ at, off }) => {
+    // A cut where a Scene begins is the end of the one before it: that one's length is what is wrong.
+    const i = Math.max(0, plan.filter((s) => s.from < at - 1e-3).length - 1)
+    const scene = seen[Math.min(i, seen.length - 1)]?.file ?? ''
+    return { kind: 'cut' as const, scene, why: `The video to follow cuts at ${at} s. ${off === null ? 'The film has no cut there' : `The film's cut is ${off} Frames off`}. Scene ${plan[i].n} lasts ${plan[i].seconds} s there${plan[i].cuts.length ? `, with cuts at ${plan[i].cuts.join(', ')} s inside it` : ''}. When the user's notes ask for another length, leave it.` }
+  })
+}
+
+/** Puts what KapeCut saw where the AI reads it. only: these Scenes, null: all. */
+async function layOut(project: string, seen: Seen[], faults: Fault[], only: Set<string> | null) {
+  await rm(filmPath(project, 'look'), { recursive: true, force: true, maxRetries: 5 })
+  const scenes = []
+  for (const [i, s] of seen.entries()) {
+    if (only && !only.has(s.file)) continue
+    const name = `look/${i + 1}.jpg`
+    if (s.picture) await putFile(filmPath(project, name), s.picture)
+    scenes.push({ scene: s.file, seconds: s.total, ...(s.picture && { picture: `${FILM}/${name}` }), faults: faults.filter((f) => f.scene === s.file).map(({ kind, why }) => `${kind}: ${why}`), notes: s.notes })
+  }
+  await putJson(project, 'look/look.json', { version: 1, ...(await freeOf(project)), scenes })
+}
+/** The film's size and the area its Platforms leave free. */
+async function freeOf(project: string) {
+  const json = await readJson(join(project, 'project.json'))
+  try {
+    const free = freeArea(readPlatforms(json?.platforms ?? []) as PlatformId[], json.size)
+    return { size: json.size, ...(free.length && { free }) }
+  } catch {
+    return {}
+  }
+}
+
+const instructions = async (skill: string | undefined, file: string, more: string) => `${skill ? await readFile(join(skill, file), 'utf8') : ''}\n${more}`
+
+/** All of a change on standard input, so the AI can begin with the page itself. What the user wrote is JSON at the end: data, on no command line. */
+async function askPrompt(o: Work, ask: Ask) {
+  await rm(filmPath(o.project, 'hand.json'), { force: true })
+  const film = await o.list()
+  const about = { ...(await freeOf(o.project)), ...(film ? { film } : { film: await scenesNow(o.project) }), ...(ask.scene && { 'on screen': { scene: ask.scene, second: ask.sceneTime } }) }
+  return instructions(o.skill, 'change.md', `The film now: ${JSON.stringify(about)}\n\nThe request: ${JSON.stringify(ask.text)}`)
+}
+
+/** Makes the changes of hand edits the AI wrote down (change.md): only of values the user set or of a caption, which is KapeCut's own Part, and as one step for Undo. Says what went wrong, for the user. */
+async function takeHand(project: string, edited: () => void): Promise<string> {
+  const list = await readJson(filmPath(project, 'hand.json'))
+  if (!Array.isArray(list)) return ''
+  try {
+    const has = (await readHandEdits(project)).edits.scenes
+    const scenes = await scenesNow(project)
+    const changes: Record<string, Record<string, Record<string, unknown>>> = {}
+    for (const c of list) {
+      const [scene, part, value] = [c?.scene, c?.part, c?.value].map(String)
+      const byHand = Object.hasOwn(has, scene) && Object.hasOwn(has[scene], part) && Object.hasOwn(has[scene][part], value)
+      const caption = part.startsWith('says-') && value === 'text' && typeof c?.to === 'string' && scenes.includes(scene)
+      if (c?.to === undefined || !(byHand || caption)) continue
+      ;((changes[scene] ??= {})[part] ??= {})[value] = c.to
+    }
+    if (Object.keys(changes).length) await saveHandEdit(project, { name: 'Change by your AI', changes }), edited()
+    return ''
+  } catch (e) {
+    console.error('[kapecut] A change of a hand edit was not made:', e)
+    return 'That could not be changed. Try it by hand, or ask in other words.'
+  } finally {
+    await rm(filmPath(project, 'hand.json'), { force: true })
+  }
+}
+
+/** What an event of the AI's program is for the page: only the first begins a Run, and only the last ends it. */
+export const inner = (e: AgentEvent) => e.kind === 'says' || e.kind === 'does' || e.kind === 'begins'

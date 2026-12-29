@@ -71,6 +71,16 @@ describe('a save from outside', () => {
     expect(p.lost()).toEqual([{ kind: 'scene', name: 'a.html', what: ['from', 'to'] }, { kind: 'sound', name: 'music.mp3', what: ['from'] }])
   })
 
+  it('where a clip\'s voice goes is the Agent\'s to change, its volume by hand is the user\'s (ADR 0017)', async () => {
+    const voice = { file: 'voice.wav', scene: 'a.html', part: 'me', start: 0, from: 3, to: 5, volume: 1 }
+    const p = await project({ ...START, audio: [voice] })
+    await p.agent({ audio: [{ ...voice, from: 4, to: 6 }] })
+    expect(p.lost()).toEqual([])
+    await p.hand({ audio: [{ ...voice, from: 4, to: 6, volume: 0.5 }] })
+    await p.agent({ audio: [{ ...voice, from: 1, to: 2 }] })
+    expect(p.lost()).toEqual([{ kind: 'sound', name: 'voice.wav', what: ['volume'] }])
+  })
+
   it('a split Scene made one again gets both pieces back', async () => {
     const p = await project()
     const pieces = [{ file: 'a.html', to: 1 }, { file: 'a.html', from: 1 }]

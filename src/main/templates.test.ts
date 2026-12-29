@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect, test } from 'vitest'
 import { ownCopy } from './owned-writes'
-import { changeStyle, copyTemplate, listTemplates, readStyle } from './templates'
+import { changeStyle, copyTemplate, dropStyle, listTemplates, readStyle } from './templates'
 
 const temp = (name: string) => mkdtempSync(join(tmpdir(), `kapecut-${name}-`))
 const CARD = { version: 1, name: 'Paper', line: 'Torn paper.', kinds: ['story'], goodFor: 'Tips', bring: 'Words', colors: ['#fff'], formats: ['9:16'] }
@@ -173,6 +173,19 @@ test.each(edits)('a Style with %s is only replaced once the user said so', async
   expect(await changeStyle(root, 'neon', project, trash, true)).toBe('done')
   expect(await readStyle(project)).toEqual({ name: 'Neon' })
   expect(readdirSync(join(bin, 'style-old'))).toEqual(before)
+})
+
+test('letting the AI pick takes the Style out, to the trash; a style folder that is no Style stays, and so does one the trash refuses', async () => {
+  const { project, bin, trash, text } = await styled()
+  await expect(dropStyle(project, () => Promise.reject(new Error('No trash here')))).rejects.toThrow('No trash here')
+  expect(text('style.md')).toBe('paper style.md')
+  await dropStyle(project, trash)
+  expect([await readStyle(project), readdirSync(project), readdirSync(bin)]).toEqual([null, [], ['style-old']])
+  expect(ownCopy(join(project, 'style-old'))).toBe(true) // not the Agent's work
+  mkdirSync(join(project, 'style'))
+  writeFileSync(join(project, 'style', 'mine.txt'), 'mine')
+  await dropStyle(project, trash)
+  expect(readdirSync(project)).toEqual(['style'])
 })
 
 test('a trash that refuses leaves the old Style in its place', async () => {

@@ -3,7 +3,7 @@ import type { crew } from '../renderer/crew/crew-ui'
 import { CURSORS, type CursorId } from '../renderer/crew/motion'
 import { boxOf } from './box'
 import { launch } from './launch'
-import { item, open, pick } from './menu'
+import { fromScratch, item, open, pick, toEditor } from './menu'
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -51,7 +51,7 @@ const on = async (page: Page, id: CursorId, selector: string) =>
     const [p, b] = [await page.evaluate((id) => (window as unknown as Hooked).kapecutCrew.at(id), id), await boxOf(page.locator(selector))]
     expect(p, `${id} is out`).not.toBeNull()
     expect([p!.x > b.x - 6, p!.x < b.x + b.width + 6, p!.y > b.y - 6, p!.y < b.y + b.height + 6], `${id} on ${selector}`).toEqual([true, true, true, true])
-  }).toPass({ timeout: 8000 })
+  }).toPass({ timeout: 8000, intervals: [100] })
 /** Every place a cursor is sent to from now on. */
 const spy = async (page: Page) => {
   await page.evaluate(() => {
@@ -131,7 +131,10 @@ test('the Style copied in from the wall is no save of the Agent: the log in the 
   const dir = mkdtempSync(join(tmpdir(), 'kapecut-live-'))
   const { app, page } = await launch({ project: dir, waitForExport: false })
   try {
+    await fromScratch(page)
     await page.getByRole('button', { name: 'Use this style' }).click({ timeout: 15_000 })
+    await expect(page.locator('#pick')).toBeHidden()
+    await toEditor(page)
     await expect(page.locator('.set-up')).toContainText('Style:')
     await page.waitForTimeout(1500) // its events are in by now
     writeFileSync(join(dir, 'one.html'), scene('red'))

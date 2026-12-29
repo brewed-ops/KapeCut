@@ -63,7 +63,7 @@ test('edits.json changes the picture, the clip and the thumbnail, on the Frame s
     await mark(page)
     edit(dir, { card: { y: 220, color: '#0000ff' }, words: { text: 'two' } })
     await expect.poll(() => stage(page, 100, 300)).toEqual(BLUE)
-    expect(await stage(page, 400, 90)).toEqual(INK)
+    await expect.poll(() => stage(page, 400, 90)).toEqual(INK) // the Crew carries it there (#118)
     await expect(clips(page).filter({ hasText: 'two' })).toHaveCount(1)
     expect(await page.locator('#frame-no').textContent()).toBe(frame)
     await expect.poll(() => page.locator('#scene-list img').first().getAttribute('src')).not.toBe(thumb)

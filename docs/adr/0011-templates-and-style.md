@@ -86,6 +86,9 @@ step puts the old one back. It is trashed as `style-old`, so putting it back nev
   the Agent is done; the tab says so. The Restyle prompt has the Agent redraw the Scenes and keep words and times (SKILL.md,
   "Restyle a film"). It can be copied at any time, as nothing tells whether a film was restyled.
 
+**Taking the Style out** (#119, `dropStyle`): "Let the AI pick" on the From scratch screen moves it to the OS trash as `style-old`, without a
+question: the film has no Scene yet, and nothing is lost.
+
 **A Style from the user's own video or picture** (#84, `src/main/reference.ts`). Many Agents cannot watch a video, so KapeCut makes
 stills of it and the Agent writes the Style from those.
 
@@ -104,6 +107,9 @@ stills of it and the Agent writes the Style from those.
 - The video is looked at 10 times a second. Four tenths of the stills are spread evenly, the rest go where the picture changes.
 - One reference at a time. The stills stay for as long as the user wants, as the Agent may look again; the next reference or
   "Remove the stills" sends the whole folder to the OS trash, a Style draft with it.
+
+**The video to follow is another thing** (#115, ADR 0018): it is copied, whole, to `.kapecut/follow/`, because every Frame of it is measured and
+that may go on after a restart. Its name is still kept nowhere in the Project. Not in `reference/`, which goes to the trash with each new reference.
 
 **The Agent never touches `style/`.** It writes beside the stills, stops after one sample Scene, and the user sees that Scene play in
 KapeCut. "Use this Style" is the yes: KapeCut checks the draft with the one reader, then puts it in by the way of `changeStyle`,

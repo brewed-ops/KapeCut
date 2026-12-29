@@ -1,13 +1,15 @@
-import { execFile, spawn, type ChildProcess } from 'node:child_process'
 import { lstat, mkdir, open, readdir, readFile, rename, rm, rmdir, stat, writeFile } from 'node:fs/promises'
 import { basename, join } from 'node:path'
 import { MADE, readTemplate } from '../renderer/style/template'
 import type { Reference, Sample, Still } from '../renderer/style/reference'
 import { parseProject } from '../renderer/viewer/project'
 import { fileOf } from '../renderer/viewer/strips'
+import { readerOf, run } from './study/ffmpeg'
 import { staysUnder } from './file-under'
 import { forgetCopied, markCopied, move } from './owned-writes'
 import { filesOf, putStyle, readCard, stageFrom, type Trash } from './templates'
+
+export { readerOf, run } from './study/ffmpeg'
 
 // A video or picture the user likes, as still pictures their Agent can look at (#84, ADR 0011). All of it is in one hidden
 // folder of the Project: the Library lists none of it, no Scene is loaded again for it, and the Crew does not fly to it.
@@ -26,59 +28,6 @@ const MAX_WORK = 5 * 60_000 // ms, all of it
 const LOOK = 64 // changes are measured on a copy of the picture this many pixels each way
 
 const errorText = (e: unknown) => (e instanceof Error ? e.message : String(e))
-
-/**
- * What a file is by its first bytes, whatever it is called: the one ffmpeg reader it is given to. Never left to ffmpeg to
- * guess: a text file that is really a playlist would have it open other files. null: nothing KapeCut takes.
- */
-function readerOf(head: Buffer): { reader: string; picture: boolean } | 'heic' | null {
-  const text = head.toString('latin1')
-  const is = (reader: string, picture = false) => ({ reader, picture })
-  if (text.startsWith('\xff\xd8\xff')) return is('jpeg_pipe', true)
-  if (text.startsWith('\x89PNG')) return is('png_pipe', true)
-  if (text.startsWith('BM')) return is('bmp_pipe', true)
-  if (text.startsWith('RIFF') && text.slice(8, 12) === 'WEBP') return is('webp_pipe', true)
-  if (text.startsWith('RIFF') && text.slice(8, 11) === 'AVI') return is('avi')
-  if (text.startsWith('GIF8')) return is('gif')
-  if (head.length > 4 && head.readUInt32BE(0) === 0x1a45dfa3) return is('matroska')
-  if (text.slice(4, 8) === 'ftyp') {
-    const brand = text.slice(8, 12)
-    if (/^avi[fs]$/.test(brand)) return is('mov', true)
-    return /^(hei|hev|mif1|msf1)/.test(brand) ? 'heic' : is('mov')
-  }
-  if (/^(moov|mdat|wide|free|skip)$/.test(text.slice(4, 8))) return is('mov') // an older QuickTime file
-  if (head.length > 376 && [0, 188, 376].every((at) => head[at] === 0x47)) return is('mpegts')
-  return null
-}
-
-/**
- * Ends a program at once, with what it started. On Windows the ffmpeg on PATH is often a small launcher (Chocolatey, Scoop):
- * ending that alone leaves the real one at work, holding our pipes and the file.
- */
-function end(p: ChildProcess) {
-  if (process.platform !== 'win32') return void p.kill('SIGKILL')
-  execFile('taskkill', ['/pid', String(p.pid), '/t', '/f'], { windowsHide: true }, (e) => e && p.kill('SIGKILL'))
-}
-
-/** Runs ffmpeg or ffprobe to its end. each: its output as it comes. Rejects with its last words, or once stop says so, after it is gone. */
-function run(tool: string, args: string[], o: { stop: AbortSignal; cwd?: string; each?: (data: Buffer) => void }) {
-  return new Promise<void>((done, fail) => {
-    if (o.stop.aborted) return fail(new Error('stopped'))
-    const p = spawn(tool, args, { cwd: o.cwd, windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] })
-    const stop = () => end(p)
-    if (p.pid !== undefined) o.stop.addEventListener('abort', stop, { once: true })
-    let said = ''
-    p.stdout.on('data', (d: Buffer) => o.each?.(d))
-    p.stderr.on('data', (d: Buffer) => (said = (said + d).slice(-2000)))
-    p.on('error', (e) => p.pid === undefined && fail(new Error(`Could not run ${tool}: ${e.message}`)))
-    p.on('close', (code) => {
-      o.stop.removeEventListener('abort', stop)
-      if (o.stop.aborted) fail(new Error('stopped'))
-      else if (code === 0) done()
-      else fail(new Error(said.trim().split('\n').pop() || `${tool} failed (${code})`))
-    })
-  })
-}
 
 /** The size, length and codec of the picture in a file, null when it holds none. */
 async function probe(file: string, input: string[], stop: AbortSignal) {

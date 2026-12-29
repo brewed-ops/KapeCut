@@ -72,14 +72,14 @@ The output size chosen at Export time (720p, 1080p, 1440p, 4K). Scales the Desig
 _Avoid_: preset, quality
 
 **Platform**:
-An app the video will be posted on: TikTok, Instagram Reels, Facebook Reels or YouTube Shorts. A Project names one, several or none, in `platforms`.
+An app the video will be posted on: TikTok, Instagram Reels, Facebook Reels or YouTube Shorts for a tall film, YouTube for a wide one. A Project names one, several or none, in `platforms`.
 _Avoid_: channel, destination, network
 
 **Safe zone**:
-The part of a 9:16 Frame that all the Project's Platforms leave free of their own buttons and captions. The Stage shades the rest, never the Export. A guide: the Platforms publish the numbers for ads only (ADR 0012).
+The part of a 9:16 Frame that all the Project's Platforms leave free of their own buttons and captions. YouTube, and any other shape, has none: no numbers are published. The Stage shades the rest, never the Export. A guide: the Platforms publish the numbers for ads only (ADR 0012).
 _Avoid_: safe area, margins, title safe
 
-**Voice**:
+**Narration**:
 An optional narration track made with the user's own ElevenLabs account. A Project works without one.
 
 **Note**:
@@ -107,7 +107,7 @@ Where a Part is, how large, how turned or how much seen at one moment of it, set
 _Avoid_: keyframe, waypoint, node
 
 **Lane**:
-A strip across the Timeline, holding one kind of Part or one Audio file. Parts of one Lane that are on together get a row of it each, so no clip hides another. The Part Lanes are layout, type, camera and light, in that order, with the moves Lane under them: a dot where each Part starts and at each beat of `window.EVENTS`. One button hides them.
+A strip across the Timeline, holding one kind of Part or one Audio file; **Voices** that are never heard at the same time share one. Parts of one Lane that are on together get a row of it each, so no clip hides another. The Part Lanes are layout, type, camera and light, in that order, with the moves Lane under them: a dot where each Part starts and at each beat of `window.EVENTS`. One button hides them.
 _Avoid_: track, layer
 
 **Scene layout**:
@@ -116,7 +116,7 @@ one that never opened holds 1 s so its error shows in place. A Scene still loadi
 _Avoid_: timeline (that is the panel), track
 
 **Timeline**:
-The panel under the Library and the Stage that lays out the whole Project in Project time: its Strips, one Lane per kind of Part, one Lane per Audio file, a numbered pin per Note, a row for the **Markers**. Its bar holds the time and the transport.
+The panel under the Library and the Stage that lays out the whole Project in Project time: its Strips, one Lane per kind of Part, the Lanes of its Audio files, a numbered pin per Note, a row for the **Markers**. Its bar holds the time and the transport.
 _Avoid_: track view, sequence
 
 **Playhead**:
@@ -159,6 +159,18 @@ _Avoid_: Scene list, playlist, shot list
 A sound file a Project places at a start (Project time) with a volume: the whole of it, or a piece (`from`, `to`, seconds into the file), with a fade in and out when it has one and **Volume points** for how loud it is over time. Played with the Scenes and mixed into the Export, both by the same rules (`skills/kapecut/sounds.mjs`). A split makes two of one file.
 _Avoid_: track, clip
 
+**Clip**:
+A video of the user's own, copied into the Project's `footage` folder (ADR 0017), or made ready there when this computer cannot play its kind. A Scene draws it as a **Video file**; its sound is its **Voice**.
+_Avoid_: asset, media, upload
+
+**Voice**:
+The sound of a **Clip** as an **Audio file** that names its Scene. It has its start in Scene time and is heard wherever a **Strip** shows that Scene, so it is always with its picture: it moves, is cut and goes away with the Scene, and is silent on a **Hold**.
+_Avoid_: linked audio, original sound
+
+**Captions**:
+What is said in the user's Clips, as words on screen in time with their Voice (ADR 0023). KapeCut hears the words and makes the lines; each line is a Part of the Scene that has the Voice, and the user corrects it like any other. The Agent sets only how they look.
+_Avoid_: subtitles, transcript
+
 **Slip**:
 Playing another piece of an Audio file, or other moments of a Scene, as long, in the same place of the film. A Hold that is slipped holds another moment. Y held and a drag slips a Strip, with its first and last Frame shown. For a sound it is the grip at the foot of its block; the brackets `[` and `]` slip either by a Frame.
 _Avoid_: slide (that moves a thing between its neighbours), offset
@@ -168,10 +180,10 @@ How loud an Audio file is at one moment of it; between two the volume goes in a 
 _Avoid_: keyframe, automation, envelope
 
 **Mute, Solo, Lock**:
-The three switches of an Audio file's Lane. Mute: not heard, in the Export neither. Lock: no edit changes, moves or removes it, though it can be muted and copied. Both are kept in the Project and can be undone. Solo: only the soloed ones are heard here, for listening; it is not saved and the Export stays the same.
+The three switches of an Audio file's Lane. Mute: not heard, in the Export neither. Lock: no edit changes, moves or removes it, though it can be muted and copied. Both are kept in the Project and can be undone. Solo: only the soloed ones are heard here, for listening; it is not saved and the Export stays the same. In a Lane that several **Voices** share they are for all of them, and show half when only some are; one alone is picked and switched from the Sound menu.
 
 **Video file**:
-A video in the Project folder that a Scene draws, one exact picture per Frame, through KapeCut's `kc-video.js` (ADR 0007). Its picture only: its sound is not played or exported.
+A video in the Project folder that a Scene draws, one exact picture per Frame, through KapeCut's `kc-video.js` (ADR 0007). Its picture only: its sound is not played or exported. The sound of the user's own is there as a **Voice**.
 _Avoid_: clip, footage, media
 
 **Library**:
@@ -179,16 +191,32 @@ The panel at the top of the left column, with the Project folder's path and a ti
 _Avoid_: Files, media, bin, assets
 
 **Set-up state**:
-A Project folder opened before it has a project.json: the Library works, the Scenes grid and Timeline wait for the Agent, Export is off. The Style screen comes first.
+A Project folder opened before it has a Scene: no project.json yet, or one with the size and Platforms and an empty `scenes`. The Library works, the Scenes grid and Timeline wait for the Agent, Export is off. The New Project screen comes first.
 _Avoid_: empty project, new project
 
 **Agent**:
-The AI coding tool the user builds and fixes Scenes with: Claude Code, Codex, OpenCode or any other that can read and write files. KapeCut never talks to it; the user pastes KapeCut's prompts into it.
+The AI coding tool the user builds and fixes Scenes with: Claude Code, Codex, OpenCode or any other that can read and write files. The user pastes KapeCut's prompts into it, or presses a button and KapeCut starts Claude Code or Codex itself (a **Run**).
 _Avoid_: Claude (except for what only Claude Code has), AI, bot, model
 
 **Crew**:
 The eight named cursors that show the Agent's work by job: scenes, layout, type, camera, light, sound, code and review. A job, not a count of AIs: one Agent may do all eight, and one member may show two cursors.
 _Avoid_: agents, bots, swarm
+
+**Connect your AI**:
+The window that makes Claude Code or Codex ready for a **Run**: it installs it with its maker's own installer and opens its maker's sign-in page. Shown only while none is ready, or when the user changes it in Settings.
+_Avoid_: login, authenticate; the Connect prompt is another thing
+
+**Run**:
+One job the Agent does because the user pressed a button: KapeCut starts the user's own Claude Code or Codex in the Project folder, hears what it does and can stop it (ADR 0016). One at a time. In the interface it is "your AI", "Claude" or "ChatGPT".
+_Avoid_: session, task, process
+
+**Show**:
+A save of the Agent carried out by the Crew: each thing that changed is seen where it was and is taken to where it is now (ADR 0022). Only what really changed, after it changed: the film never waits for it.
+_Avoid_: animation, transition, Replay build (that one is staged)
+
+**At work**:
+What one or two cursors are while a **Run** goes on: out of the dock, at the Scene or the page the Agent has in hand, with a few words of what was heard from it, also when nothing is saved for minutes.
+_Avoid_: busy, idle
 
 **Crew log**:
 The list of what the Crew did, a line per file the Agent saved or per line of its **Activity log**, beside Notes as a tab of the same panel. KapeCut's own saves get no line.
@@ -218,13 +246,66 @@ _Avoid_: inspiration, source video, moodboard
 The tab beside the Library with the same wall of Templates, the Project's Style marked with a check. Using another one changes the Style: the old one goes to the OS trash, after a question when its files were edited. The Scenes stay as they are until the Agent gets the Restyle prompt.
 _Avoid_: style picker, theme switcher
 
+**New Project screen**:
+"Where will you post it?": the Platforms, the size and the way to start, in the editor's place, beside a small film in the picked shape. Shows in a folder with no project.json and no Style, and from **Change** in Set-up state. Following a video, starting from scratch or using your own agent writes the choice into project.json; a Project with Scenes never shows it.
+_Avoid_: wizard, onboarding, start screen
+
+**Brief**:
+What the user told a new Project before any Agent came: how they start, notes for the AI (from scratch: what the film is about), captions or not, and the **Video to follow**. Kept in `.kapecut/brief.json`, which KapeCut writes and the Agent reads (ADR 0018).
+_Avoid_: settings, prompt; its notes are not **Notes**, which are pinned on Frames
+
+**Video to follow**:
+A video whose timing, look and motion the film takes, copied to a hidden folder of the Project and never part of the film. At most one. In the interface it stands beside "Your footage", the user's own **Clips**.
+_Avoid_: reference (that is stills for a **Style**), inspiration, source
+
+**Follow screen**:
+"Drop in two videos.": the second screen of a new Project, after "Follow a video": a box for the Video to follow, one for the Clips, and the notes. All of it is kept as it is filled in; the Project opens there until the user goes on.
+_Avoid_: wizard, import dialog
+
+**Film plan**:
+The Scenes of a film that is being made, each with its length and a few words, in `.kapecut/plan.json`. Those that are not there yet stand on the Timeline as outlines, no part of the film.
+
+**Request**:
+A change of the film the user asked for in plain words, in the box under the Stage. Kept with its answer in `.kapecut/film/asks.json`; one that waits is never lost (ADR 0021).
+
+**Look**:
+KapeCut draws the film, checks it, and hands pictures and faults to the AI that made it, which cannot see it itself. At most two after a film (ADR 0021).
+
+**Teardown**:
+What happens in the Video to follow, **moment** by moment, with the measured time of each: shot, camera, type, layout, light, sound and transition. KapeCut measures the numbers, the Agent describes the rest, KapeCut checks it (ADR 0019). In `.kapecut/follow/teardown.json`. In the interface it is "what happens".
+_Avoid_: analysis, transcript, breakdown
+
+**Moment**:
+One piece of the Video to follow: a shot, or a part of a long one. A row on the Study screen.
+_Avoid_: scene (that is a page of the film), segment, beat
+
+**Study screen**:
+"Studying your video.": the third screen of a new Project that follows a video, after "Study the video". A bar that says what it does, the video as a strip, what was found on four Lanes and in words or JSON, as it comes. **Start** is there once all of it is done.
+_Avoid_: analysis, progress dialog
+
+**From scratch screen**:
+"What is your video about?": the second screen of a new Project, after "From scratch": the user's own words, taps that add a beginning, a look or none, the Clips, and **Start**. The Project opens there until it has a Scene.
+_Avoid_: prompt screen, wizard
+
+**Start**:
+The one button that makes the film, for both ways in: it makes the user's AI ready when it is not (**Connect your AI**), then begins a **Run** with the film prompt. While it works the header has Stop in Export's place, and a line under the Stage says what the AI did last.
+_Avoid_: generate, build
+
+**Film prompt**:
+What Start gives the Agent: where the KapeCut instructions are and which files hold what the user told, picked and dropped. Never a word of the user. It says that nobody can answer.
+_Avoid_: Connect prompt (that one the user pastes, and it has the Agent ask)
+
 **Style screen**:
-"Pick how it moves": the wall of Templates in the editor's place, where the picked one and the one under the pointer play. Shows by itself in Set-up state while the Project has no Style, and from File > New from template.
+"Pick how it moves": the wall of Templates in the editor's place, where the picked one and the one under the pointer play. Shows from the From scratch screen, where a look is optional, and from File > New from template.
 _Avoid_: gallery, store, template picker
 
 **Setup window**:
-What KapeCut shows instead of the editor, on any launch where ffmpeg 4.4+, an Agent or Chrome/Edge is missing. Nothing opens until Re-check finds them all. About this computer, never a Project: not the Set-up state.
+What KapeCut shows instead of the editor, on a launch where ffmpeg 4.4+ is missing and KapeCut has no build of it to fetch (Linux). Nothing opens until Re-check finds it. A missing Agent or browser is only named there and holds nothing back. About this computer, never a Project: not the Set-up state.
 _Avoid_: onboarding, installer, wizard
+
+**Video tools**:
+ffmpeg and ffprobe, in words for the user. The user's own when they can do all KapeCut needs, else the ones KapeCut fetches by itself into its app data folder (ADR 0020). What needs them waits and goes on by itself.
+_Avoid_: ffmpeg, codec, dependency (on screen; Settings > Setup names FFmpeg for its licence)
 
 **Connect prompt**:
 The text the "Connect your agent" button copies: where the KapeCut instructions are, the Project folder, the Session file to check, its Style when it has one, and what to ask the user first.
@@ -291,7 +372,9 @@ The set of Pixel KAPE pictures (poses, mouth shapes, blinks) that Scenes can pla
 - A **Project** has at most one **Style**, usually copied from a **Template**; changing it never changes a **Scene**
 - A **Scene** is drawn as **Frames**, each picked by **Scene time**
 - An **Export** produces one MP4 at one **Export resolution**
-- A **Project** has at most one **Voice**
+- A **Project** has at most one **Narration**
+- A **Clip** has at most one **Voice**
+- A **Scene** with a **Voice** has zero or more **Captions**, made anew from the words and never stored
 - A **Project** is posted on zero or more **Platforms**; together they leave one **Safe zone**
 - A **Note** belongs to one **Project** and has exactly one **Mark**
 - A **Project** has zero or more **Audio files**, each placed in **Project time**

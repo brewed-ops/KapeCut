@@ -1,13 +1,23 @@
 import { contextBridge, ipcRenderer, webUtils } from 'electron'
+import type { AgentNews } from '../main/agent-bridge'
+import type { AgentName } from '../main/agents'
+import type { Ask, Left, PageAsk } from '../renderer/agent/film'
+import type { Problem, Progress } from '../main/connect'
+import type { Connected } from '../main/connect-bridge'
 import type { EditRole, MenuModel } from '../main/menu'
 import type { Settings, Theme } from '../main/settings'
 import type { Lost } from '../main/hand-wins'
 import type { Taken } from '../main/project-files'
 import type { Checks, Media } from '../main/setup-checks'
+import type { ToolsState } from '../main/video-tools'
 import type { UndoNames } from '../main/undo-list'
 import type { UpdateStatus } from '../main/update-status'
 import type { FilmLook, Loaded, Pick } from '../main/save-template'
+import type { CaptionsNews } from '../renderer/captions/says'
 import type { Activity } from '../renderer/crew/activity'
+import type { Clip, FootageProgress, Into, Picked, Seen, Taken as TakenClips } from '../renderer/footage/footage'
+import type { Brief } from '../renderer/new-project/brief'
+import type { Study } from '../renderer/new-project/teardown'
 import type { Reference } from '../renderer/style/reference'
 import type { ListedTemplate, Style } from '../renderer/style/template'
 import type { SceneEntry } from '../renderer/viewer/project'
@@ -35,6 +45,9 @@ const bridge = {
     state: (): Promise<{ current: string | null; recent: string[]; session: string; skill: string; opened: number }> => ipcRenderer.invoke('project:state'),
     // Both resolve to an error message, or undefined once the window is reloading into the new Project.
     choose: (): Promise<string | undefined> => ipcRenderer.invoke('project:choose'),
+    // Main makes the folder and opens it. start writes the size and the Platforms into the open one, while it has no film.
+    create: (): Promise<string | undefined> => ipcRenderer.invoke('project:new'),
+    start: (choice: object): Promise<void> => ipcRenderer.invoke('project:start', choice),
     // No call takes a free path: Scenes share this page's origin and must not point the file server at any folder.
     // Only a real OS drop gives a File a disk path, so a Scene cannot forge one.
     // One folder opens as a Project (mayOpen: no Export runs); files are copied into the open one. Resolves to a message.
@@ -75,6 +88,7 @@ const bridge = {
     list: (): Promise<ListedTemplate[]> => ipcRenderer.invoke('templates:list'),
     // Main takes only a folder on its own list. The old Style goes to the trash; an edited one only when sure.
     use: (id: string, sure: boolean): Promise<'done' | 'edited'> => ipcRenderer.invoke('templates:use', id, sure),
+    none: (): Promise<void> => ipcRenderer.invoke('templates:none'),
     style: (): Promise<Style | null> => ipcRenderer.invoke('project:style'),
     // Main refuses any Template but the user's own.
     rename: (id: string, name: string): Promise<void> => ipcRenderer.invoke('templates:rename', id, name),
@@ -97,6 +111,33 @@ const bridge = {
     use: (sure: boolean): Promise<'done' | 'edited'> => ipcRenderer.invoke('reference:use', sure),
     remove: (): Promise<void> => ipcRenderer.invoke('reference:remove'),
     onProgress: (cb: (done: number) => void) => void ipcRenderer.on('reference:progress', (_e, done: number) => cb(done)),
+  },
+  // What the user told the new Project (#115).
+  brief: {
+    get: (): Promise<Brief | null> => ipcRenderer.invoke('brief:get'),
+    set: (told: Partial<Brief>): Promise<void> => ipcRenderer.invoke('brief:set', told),
+  },
+  // The study of the video to follow (#117): only an Agent's name goes in.
+  study: {
+    get: (): Promise<Study> => ipcRenderer.invoke('study:get'),
+    start: (agent: AgentName): Promise<void> => ipcRenderer.invoke('study:start', agent),
+    stop: (): Promise<void> => ipcRenderer.invoke('study:stop'),
+    copy: (): Promise<void> => ipcRenderer.invoke('study:copy'),
+    onNews: (cb: (study: Study) => void) => void ipcRenderer.on('study:news', (_e, study: Study) => cb(study)),
+  },
+  // The user's own clips (#114). Only a real File has a path; a dropped folder is one too. What the dialog picked stays in main.
+  footage: {
+    list: (): Promise<Clip[]> => ipcRenderer.invoke('footage:list'),
+    take: (what: File[] | Picked, into: Into): Promise<TakenClips> => ipcRenderer.invoke('footage:take', Array.isArray(what) ? what.map((f) => webUtils.getPathForFile(f)) : what.id, into),
+    pick: (into: Into, one: boolean): Promise<Picked | null> => ipcRenderer.invoke('footage:pick', into, one),
+    move: (file: string): Promise<void> => ipcRenderer.invoke('footage:move', file),
+    stop: (): Promise<void> => ipcRenderer.invoke('footage:stop'),
+    remove: (file: string): Promise<void> => ipcRenderer.invoke('footage:remove', file),
+    onProgress: (cb: (p: FootageProgress | null) => void) => void ipcRenderer.on('footage:progress', (_e, p: FootageProgress | null) => cb(p)),
+    onCheck: (look: (file: string) => Promise<Seen>) =>
+      void ipcRenderer.on('footage:check', (_e, id: number, file: string) =>
+        look(file).then((seen) => ipcRenderer.invoke('footage:checked', id, seen), (e) => ipcRenderer.invoke('footage:checked', id, null, e instanceof Error ? e.message : String(e))),
+      ),
   },
   files: {
     list: (): Promise<string[]> => ipcRenderer.invoke('files:list'),
@@ -123,6 +164,23 @@ const bridge = {
   // True once every check has passed in this run: a page reload (a Project switch) skips the Setup window.
   setupPassed: (): Promise<boolean> => ipcRenderer.invoke('tools:passed'),
   media: (): Promise<Media> => ipcRenderer.invoke('tools:media'),
+  // Main fetches them from one fixed address; the page only says when (src/main/video-tools.ts).
+  videoTools: {
+    state: (): Promise<ToolsState> => ipcRenderer.invoke('video-tools:state'),
+    begin: (): Promise<void> => ipcRenderer.invoke('video-tools:begin'),
+    stop: (): Promise<void> => ipcRenderer.invoke('video-tools:stop'),
+    about: (what: 'licence' | 'source'): Promise<void> => ipcRenderer.invoke('video-tools:about', what),
+    onNews: (cb: (state: ToolsState) => void) => void ipcRenderer.on('video-tools:news', (_e, state: ToolsState) => cb(state)),
+  },
+  // Captions from what is said in the clips (#120).
+  captions: {
+    state: (): Promise<CaptionsNews> => ipcRenderer.invoke('captions:state'),
+    begin: (): Promise<void> => ipcRenderer.invoke('captions:begin'),
+    stop: (): Promise<void> => ipcRenderer.invoke('captions:stop'),
+    seen: (): Promise<void> => ipcRenderer.invoke('captions:seen'),
+    onNews: (cb: (news: CaptionsNews) => void) => void ipcRenderer.on('captions:news', (_e, news: CaptionsNews) => cb(news)),
+    onHeard: (cb: () => void) => void ipcRenderer.on('captions:heard', () => cb()),
+  },
   // Re-reads PATH from the registry first (Windows), so a tool installed since launch is found.
   recheckTools: (): Promise<Checks> => ipcRenderer.invoke('tools:recheck'),
   // Copies the repo's skills/kapecut over ~/.claude/skills/kapecut. Main fixes both paths.
@@ -149,6 +207,51 @@ const bridge = {
       ipcRenderer.on('updates:status', (_e, s: UpdateStatus) => cb(s))
       void ipcRenderer.invoke('updates:status').then(cb)
     },
+  },
+  // Only an Agent's name and a text: main picks the program, its flags and the folder (ADR 0016).
+  agent: {
+    found: (): Promise<AgentName[]> => ipcRenderer.invoke('agent:found'),
+    start: (agent: AgentName, text: string): Promise<void> => ipcRenderer.invoke('agent:start', agent, text),
+    stop: (): Promise<void> => ipcRenderer.invoke('agent:stop'),
+    // The request is data: main writes it into the Project and gives it to the Agent on its standard input (#118).
+    ask: (agent: AgentName, text: string, scene?: string, sceneTime?: number): Promise<'now' | 'waits'> => ipcRenderer.invoke('agent:ask', agent, text, scene, sceneTime),
+    dropAsk: (id: number): Promise<void> => ipcRenderer.invoke('agent:drop-ask', id),
+    left: (): Promise<Left> => ipcRenderer.invoke('agent:left'),
+    onAsks: (cb: (all: Ask[]) => void) => {
+      let heard = false // a change is newer than the answer to the first ask
+      ipcRenderer.on('agent:asks', (_e, all: Ask[]) => ((heard = true), cb(all)))
+      void ipcRenderer.invoke('agent:asks').then((all) => heard || cb(all))
+    },
+    // Main has the page draw the film and say what is in it. A page that loads meanwhile gets what still waits.
+    onFilm: (answer: (ask: PageAsk, stopped: () => boolean) => Promise<unknown>) => { // a signal does not come through the bridge
+      const at = new Map<number, { stopped: boolean }>()
+      const take = (id: number, ask: PageAsk) => {
+        if (at.has(id)) return
+        const stop = { stopped: false }
+        at.set(id, stop)
+        answer(ask, () => stop.stopped).catch((e) => (stop.stopped || console.error('[kapecut] The film could not be looked at:', e), null)).then((all) => ipcRenderer.invoke('film:answer', id, all))
+      }
+      ipcRenderer.on('film:ask', (_e, id: number, ask: PageAsk) => take(id, ask))
+      ipcRenderer.on('film:drop', (_e, id: number) => { if (at.has(id)) at.get(id)!.stopped = true })
+      void ipcRenderer.invoke('film:waiting').then((all: { id: number; ask: PageAsk }[]) => all.forEach(({ id, ask }) => take(id, ask)))
+    },
+    onNews: (cb: (news: AgentNews) => void): Promise<void> => {
+      let early: AgentNews[] | null = [] // came before the answer to the first ask, which may have them too
+      ipcRenderer.on('agent:news', (_e, news: AgentNews) => (early ? void early.push(news) : cb(news)))
+      return ipcRenderer.invoke('agent:news').then((past: AgentNews[]) => {
+        const last = past.at(-1)
+        const newer = early!.filter((e) => !last || e.run > last.run || (e.run === last.run && e.n > last.n))
+        early = null
+        for (const news of [...past, ...newer]) cb(news)
+      })
+    },
+  },
+  // Only an Agent's name: main picks the maker's installer and sign-in command (#112).
+  connect: {
+    look: (): Promise<Connected> => ipcRenderer.invoke('connect:look'),
+    begin: (agent: AgentName, again: boolean): Promise<'ready' | Problem | 'stopped'> => ipcRenderer.invoke('connect:begin', agent, again),
+    stop: (): Promise<void> => ipcRenderer.invoke('connect:stop'),
+    onProgress: (cb: (p: Progress) => void) => void ipcRenderer.on('connect:progress', (_e, p: Progress) => cb(p)),
   },
   activity: {
     read: (from: number | null): Promise<Activity> => ipcRenderer.invoke('activity:read', from),

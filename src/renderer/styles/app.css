@@ -12,6 +12,7 @@
 @import '../timeline/snapping.css';
 @import '../timeline/trim.css';
 @import '../timeline/join.css';
+@import '../timeline/to-come.css';
 @import '../timeline/pace.css';
 @import '../timeline/adjust.css';
 @import '../timeline/range.css';
@@ -25,9 +26,16 @@
 @import '../style/templates-tab.css';
 @import '../style/reference.css';
 @import '../style/save-template.css';
+@import '../video-tools/video-tools.css';
 @import '../panels/panels.css';
 @import '../zone/zone.css';
 @import '../replay/replay.css';
+@import '../connect/connect.css';
+@import '../agent/run.css';
+@import '../new-project/new-project.css';
+@import '../new-project/follow.css';
+@import '../captions/ask.css';
+@import '../new-project/study.css';
 
 /* [hidden] wins over every display rule, ID rules too (#95). Layered !important beats unlayered !important, and a
    transition still runs over it, so a fade-out with display allow-discrete keeps fading. */
@@ -171,6 +179,7 @@ iframe.export { position: fixed; top: 0; left: 0; border: 0; visibility: hidden;
 #project { margin-left: 6px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text); font: 600 13px/var(--lead-label) var(--sans); }
 #project span { font: 500 11px/var(--lead-label) var(--mono); letter-spacing: var(--track-mono); color: var(--dim); }
 .error .primary { justify-self: center; margin-top: 8px; }
+.error .primary.other { margin-top: 0; background: none; box-shadow: inset 0 0 0 1px var(--frame); color: var(--text); }
 
 .primary {
   align-self: center;
@@ -285,6 +294,9 @@ header #export-status.done { color: var(--accent); } /* Export done: the one amb
 .segmented label:has(:checked) { background: var(--panel-2); color: var(--accent); }
 .segmented input { appearance: none; position: absolute; inset: 0; margin: 0; border-radius: inherit; cursor: pointer; }
 .segmented input:focus-visible { outline: 1.5px solid var(--accent); outline-offset: -1.5px; }
+#change-ai { flex-shrink: 0; height: var(--control-h); padding: 0 var(--control-pad-x); border: 1.5px solid var(--frame); border-radius: 999px; background: none; color: var(--text); font: 600 var(--control-font)/var(--lead-label) var(--sans); cursor: pointer; }
+#change-ai:hover { background: var(--panel-2); }
+#change-ai:focus-visible { outline: 1.5px solid var(--accent); outline-offset: 2px; }
 #update-action { flex-shrink: 0; white-space: nowrap; } /* a long Update failed line wraps, the button does not */
 #settings-status { margin: 0; padding: 10px 28px; border-top: 1.5px solid var(--frame); color: var(--accent); font-size: 12px; line-height: var(--lead-dense); }
 #settings-status:empty { display: none; }
@@ -370,9 +382,12 @@ main .stage:not(:has(> iframe)) { width: 100%; height: 100%; aspect-ratio: auto;
 
 /* Set-up state (#51): the folder has no project.json yet; Scenes and Timeline wait for the Agent */
 .set-up { display: grid; place-content: center; gap: 10px; padding: 28px; text-align: center; color: var(--muted); font-size: 13px; line-height: var(--lead-dense); }
-.set-up h2 { margin: 0; font: 24px/var(--lead-display) var(--display); letter-spacing: var(--track-display); color: var(--text); }
+.set-up h2 { outline: none; margin: 0; font: 24px/var(--lead-display) var(--display); letter-spacing: var(--track-display); color: var(--text); }
 .set-up h2 b { color: var(--accent); font-weight: inherit; }
 .set-up p { margin: 0 auto; max-width: 46ch; }
+.set-up .chosen { color: var(--text); }
+.set-up .chosen button { margin-left: 6px; padding: 4px 0; border: 0; background: none; color: var(--accent); font: inherit; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.set-up .chosen button:focus-visible { outline: 1.5px solid var(--accent); outline-offset: 2px; }
 /* The text and Connect under it stand together in the middle of the Stage. */
 #view:has(.set-up) #stage-well { flex: none; grid-template: none; margin-top: auto; }
 #view:has(.set-up):has(#connect-bar[hidden]) #stage-well { margin-bottom: auto; } /* connected: the text alone */
@@ -381,7 +396,7 @@ main .stage:not(:has(> iframe)) { width: 100%; height: 100%; aspect-ratio: auto;
 
 /* Setup window (#89): in the editor's place, which is hidden (no clicks, no focus) until every check passes */
 body > :is(#setup, main) { grid-area: 2 / 1; }
-body:has(> #setup:not([hidden])) > main { visibility: hidden; }
+body:has(> #setup:not([hidden])) > :is(main, section) { visibility: hidden; } /* a section: a screen of a new Project or the wall. An old skill leaves Setup up with a Project open */
 #setup { min-height: 0; overflow: auto; display: grid; place-items: center; padding: 8px 28px 20px; }
 #setup .window { width: min(640px, 100%); }
 :is(#setup, #guide-panel) .body { display: grid; gap: 14px; padding: 24px 28px; }
@@ -482,7 +497,7 @@ body:has(> #setup:not([hidden])) > main { visibility: hidden; }
 .pop textarea { height: 64px; padding: 8px 10px; background: var(--panel-2); color: var(--text); border: 1.5px solid var(--accent); border-radius: 10px; font: 13px/var(--lead-dense) var(--sans); resize: none; }
 .pop textarea:focus-visible { outline: none; }
 .pop .row { display: flex; justify-content: space-between; align-items: center; }
-.pop .row button:not(.primary), .notes .acts button, #setup-list button, #setup-prompt, #motion-editable {
+.pop .row button:not(.primary), .notes .acts button, #setup-list button, #setup-prompt, #motion-editable, #footage-stop {
   padding: 0 var(--control-pad-x-small);
   border: 1.5px solid var(--frame);
   border-radius: 8px;
@@ -495,7 +510,7 @@ body:has(> #setup:not([hidden])) > main { visibility: hidden; }
 }
 .pop .row button { height: var(--control-h); }
 .notes .acts button { height: var(--control-h-small); }
-.pop button:focus-visible, .notes button:focus-visible, #setup-list button:focus-visible, #setup-prompt:focus-visible, #motion-editable:focus-visible { outline: 1.5px solid var(--accent); outline-offset: 2px; }
+.pop button:focus-visible, .notes button:focus-visible, #setup-list button:focus-visible, #setup-prompt:focus-visible, #motion-editable:focus-visible, #footage-stop:focus-visible { outline: 1.5px solid var(--accent); outline-offset: 2px; }
 
 .notes .titlebar .file { margin-left: auto; color: var(--dim); }
 .notes > p { margin: 0; padding: 8px 10px 0; color: var(--muted); font-size: 13px; line-height: var(--lead-dense); }

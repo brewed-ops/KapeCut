@@ -2,7 +2,7 @@ import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSyn
 import { tmpdir } from 'node:os'
 import { delimiter, dirname, join } from 'node:path'
 import { afterEach, expect, it } from 'vitest'
-import { AGENTS, ffmpegNewEnough, ffmpegVersion, findAgent, findOnPath, hashFolder, installSkill, mergePath, skillState, withInstallDirs } from './setup-checks'
+import { AGENTS, ffmpegNewEnough, ffmpegVersion, findAgent, findOnPath, hashFolder, installSkill, mergePath, skillState, withInstallDirs, withWindowsInstallDirs } from './setup-checks'
 
 const made: string[] = []
 afterEach(() => made.splice(0).forEach((d) => rmSync(d, { recursive: true, force: true })))
@@ -102,6 +102,12 @@ it('off Windows, adds the folders Homebrew and the Claude Code installer use, on
   expect(withInstallDirs('/usr/bin:/bin', '/Users/k')).toBe('/usr/bin:/bin:/opt/homebrew/bin:/usr/local/bin:/Users/k/.local/bin')
   expect(withInstallDirs('/usr/local/bin:/usr/bin', '/home/k')).toBe('/usr/local/bin:/usr/bin:/opt/homebrew/bin:/home/k/.local/bin')
   expect(withInstallDirs('', '/home/k')).toBe('/opt/homebrew/bin:/usr/local/bin:/home/k/.local/bin')
+})
+
+it('on Windows, adds the folders the Claude Code and Codex installers use, once each', () => {
+  const env = { USERPROFILE: 'C:\\Users\\k', LOCALAPPDATA: 'C:\\Users\\k\\AppData\\Local' }
+  expect(withWindowsInstallDirs('C:\\Windows', env)).toBe('C:\\Windows;C:\\Users\\k\\.local\\bin;C:\\Users\\k\\AppData\\Local\\Programs\\OpenAI\\Codex\\bin')
+  expect(withWindowsInstallDirs('c:\\users\\K\\.local\\bin', { USERPROFILE: 'C:\\Users\\k' })).toBe('c:\\users\\K\\.local\\bin')
 })
 
 it('adds the PATH entries the registry has and the app does not, with %VARS% expanded', () => {

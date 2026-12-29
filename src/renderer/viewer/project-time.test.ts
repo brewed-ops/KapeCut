@@ -7,6 +7,8 @@ it('is the only place that turns seconds into Frames, so Export and the viewer c
   const src = join(__dirname, '../..')
   const offenders = readdirSync(src, { recursive: true, encoding: 'utf8' })
     .filter((f) => /\.ts$/.test(f) && !/\.(test|e2e)\.ts$/.test(f) && !f.endsWith('project-time.ts'))
+    // study/ measures somebody's video, never the film: its Frames are that video's, at any rate.
+    .filter((f) => !f.startsWith(join('main', 'study')))
     .filter((f) => /\*\s*fps\b|\bfps\s*\*/.test(readFileSync(join(src, f), 'utf8')))
   expect(offenders, 'use frameCount / frameAt from viewer/project-time.ts').toEqual([])
 })

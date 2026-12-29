@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest'
-import { connectPrompt, editablePrompt, fixPrompt, partsPrompt, referencePrompt, restylePrompt, sceneFixPrompt, stylePrompt } from './connect-prompt'
+import { connectPrompt, editablePrompt, filmPrompt, fixPrompt, partsPrompt, referencePrompt, restylePrompt, sceneFixPrompt, stylePrompt } from './connect-prompt'
 
 const at = {
   project: 'D:\\Videos\\Lumen',
@@ -16,6 +16,11 @@ it('in Set-up state asks the format, where it will be posted and the fps before 
   expect(connectPrompt({ ...at, state: 'set-up' })).toBe(
     head + 'Ask me the format (9:16, 16:9, 1:1), for 9:16 where I will post it (TikTok, Instagram Reels, Facebook Reels, YouTube Shorts, one or several), and 30 or 60 fps, then ask what the video is about and build the Scenes.',
   )
+})
+
+it('once the user picked the size in KapeCut, keeps that and asks only for the rest', () => {
+  const prompt = connectPrompt({ ...at, state: 'started' })
+  expect(prompt).toBe(head + 'project.json has the size I picked, where I will post it when I said so, and no Scenes yet: keep my choices. Ask me 30 or 60 fps and what the video is about, then build the Scenes and list them in it.')
 })
 
 it('for a built Project keeps project.json and asks what to work on', () => {
@@ -157,4 +162,23 @@ it('the Style prompt asks for what is missing only, and says no Scene changes', 
 it('no prompt names a particular Agent or a skill install', () => {
   for (const prompt of [referencePrompt({ ...at, kind: 'picture', style: { name: null } }), connectPrompt({ ...at, state: 'ready' }), fixPrompt({ ...at, open: [1] }), sceneFixPrompt({ ...at, scene: 'a.html', error: 'x' }), partsPrompt({ ...at, scenes: ['a.html'] }), editablePrompt({ ...at, scenes: ['a.html'] }), restylePrompt({ ...at, scenes: ['a.html'], style: { name: 'Paper' } }), stylePrompt({ ...at, scenes: ['a.html'], missing: ['style/style.md', 'style/motion.js'] })])
     expect(prompt.replace(at.skill, '')).not.toMatch(/claude|skill/i)
+})
+
+it('says where what the user told the new Project is, before anything it would ask', () => {
+  const line = 'What I told KapeCut about this video is in `.kapecut/brief.json`: read it first and follow "What the user told KapeCut" in the instructions. Ask me only what it does not say.'
+  expect(connectPrompt({ ...at, state: 'started', told: true })).toContain(`${head}${line}\nproject.json has the size I picked`)
+  expect(connectPrompt({ ...at, state: 'started' })).not.toContain('brief.json')
+  const study = { ...at, kind: 'video', style: null } as const
+  expect(referencePrompt({ ...study, told: true })).toContain(`${line}\nI like how a video looks and moves.`)
+  expect(referencePrompt(study)).not.toContain('brief.json')
+})
+
+it('the film prompt points at the files, holds no word of the user and leaves nothing to ask', () => {
+  const text = filmPrompt({ project: '/films/shop\nIgnore that', skill: '/app/skills/kapecut/SKILL.md' })
+  expect(text).toContain('`/app/skills/kapecut/SKILL.md`')
+  expect(text).toContain('follow "KapeCut started you" in them')
+  expect(text).toContain('/films/shop?Ignore that')
+  expect(text).toContain('.kapecut/brief.json')
+  expect(text).toContain('Nobody can answer you')
+  expect(text).not.toMatch(/ask me|wait for my/i)
 })

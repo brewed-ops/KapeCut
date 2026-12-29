@@ -1,6 +1,8 @@
 import type { Settings, Theme } from '../../main/settings'
 import { kapecut } from '../bridge'
 import { setIdleMinutes } from '../agent/status-ui'
+import { connect } from '../connect/connect-ui'
+import { nameOf } from '../connect/words'
 import { $, errorText } from '../dom'
 import { icon } from '../icons'
 import { provide } from '../menus/commands'
@@ -13,7 +15,7 @@ export const showSettingsRecent = (recent: HTMLElement[]) =>
   $('settings-recent').replaceChildren(...(recent.length ? recent : [Object.assign(document.createElement('span'), { textContent: 'None yet' })]))
 
 /**
- * Settings, File > Settings, a modal panel (#114): General (idle minutes, recent Projects,
+ * Settings, File > Settings, a modal panel (#114): General (the AI, idle minutes, recent Projects,
  * buttons the caller built), Appearance (the theme), Setup (the encoder and tool checks) and Updates (the version, the
  * launch check's result and its one button). Values are saved in settings.json by main, which checks them.
  */
@@ -25,7 +27,23 @@ export function wireSettings(recent: HTMLElement[], settings: Settings) {
   const open = () => {
     say('') // an old refusal is not news
     panel.showModal()
+    void showAi()
   }
+  // Which AI KapeCut starts (#112). Asked on each opening, as the user may have signed out elsewhere.
+  const change = $('change-ai') as HTMLButtonElement
+  const showAi = async () => {
+    const now = await kapecut.connect.look().catch(() => null)
+    const { used, picked } = now ?? { used: null, picked: null }
+    const not = picked && now!.states[picked] === 'wrong-plan' ? 'needs another plan' : 'not signed in'
+    $('your-ai').textContent = used ? `${nameOf(used)}, signed in` : picked ? `${nameOf(picked)}, ${not}` : 'None connected yet'
+    change.textContent = used ? 'Change' : 'Connect'
+  }
+  change.addEventListener('click', async () => {
+    change.disabled = true // it asks each program first
+    await connect({ change: true }).finally(() => (change.disabled = false))
+    change.focus()
+    void showAi()
+  })
   provide({ settings: { run: open } })
   // However it closes (Escape, a click outside, Close, a recent Project), focus goes back to what had it. A click
   // outside (closedby="any") blurs the idle minutes, which saves what was typed, like any field.
@@ -100,6 +118,8 @@ export function wireSettings(recent: HTMLElement[], settings: Settings) {
     run = view.run
   })
   void kapecut.updates.version().then((v) => ($('app-version').textContent = `v${v}`))
+
+  for (const b of $('ffmpeg-about').querySelectorAll('button')) b.addEventListener('click', () => void kapecut.videoTools.about(b.dataset.about as 'licence' | 'source'))
 
   const encoder = $('encoder')
   Promise.all([probeH264(), kapecut.tools()]).then(

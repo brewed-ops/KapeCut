@@ -24,6 +24,8 @@ const session = async (name, templates, body) => {
   try {
     const page = await app.firstWindow()
     await page.setViewportSize({ width: 1440, height: 900 })
+    await page.locator("#new [data-way='scratch']").click({ timeout: 30_000 }) // past the first screen of a new Project
+    await page.locator('#look-pick').click()
     await page.locator('#pick video.on').first().waitFor({ timeout: 30_000 })
     await page.mouse.move(700, 60) // off the tiles: the machine's own pointer may be over one
     await page.waitForTimeout(900) // fonts and the picked tile's spring settle

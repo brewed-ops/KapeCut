@@ -1,16 +1,26 @@
-import { clamp, MARK, MEMBERS, smooth, TAG_H, tagBox, type Crew, type Cursor, type World } from './motion'
+import { clamp, MARK, MEMBERS, smooth, TAG_H, tagBox, type Crew, type Cursor, type CursorId, type World } from './motion'
 
 /** The colours and font the Crew is drawn in, as the theme has them now (tokens.css). */
 export type Look = { colours: readonly string[]; ink: string; font: string }
+/** What some cursors say they do, beside their name (#118). */
+export type Words = Partial<Record<CursorId, string>>
 
 const DOT = 5.6
 const TAG_PAD = 6.5
+const TAG_GAP = 6 // between a name and what it does
 const settle = (k: number) => 1 - (1 - clamp(k)) ** 4
 
 /** How wide each member's name tag is in this font. */
 export function tagWidths(g: CanvasRenderingContext2D, look: Look) {
   g.font = look.font
   return MEMBERS.map((m) => g.measureText(m).width + 2 * TAG_PAD)
+}
+
+const lighter = (font: string) => font.replace(/^\d+/, '500')
+/** How wide the tags of those that say something are. */
+export function wordWidths(g: CanvasRenderingContext2D, words: Words, tags: World['tags'], member: (id: CursorId) => number, look: Look) {
+  g.font = lighter(look.font)
+  return Object.fromEntries(Object.entries(words).map(([id, text]) => [id, tags[member(id as CursorId)] + TAG_GAP + g.measureText(text).width])) as Partial<Record<CursorId, number>>
 }
 
 /** The dock: each member's seat, a ring, and its dot while someone is home. seats are in this canvas's own px. */
@@ -40,7 +50,7 @@ export function drawDock(g: CanvasRenderingContext2D, crew: Crew, seats: World['
 }
 
 /** The cursors out of the dock, with their trails, tags, rings and sparks. */
-export function drawCursors(g: CanvasRenderingContext2D, crew: Crew, view: World['view'], tags: World['tags'], look: Look) {
+export function drawCursors(g: CanvasRenderingContext2D, crew: Crew, view: World['view'], tags: World['tags'], look: Look, words: Words = {}) {
   for (const r of crew.rings) {
     const k = settle(r.t / MARK)
     g.globalAlpha = (1 - r.t / MARK) * 0.8
@@ -64,7 +74,7 @@ export function drawCursors(g: CanvasRenderingContext2D, crew: Crew, view: World
   for (const c of out) drawTrail(g, c, crew.rest, look.colours[c.member])
   g.font = look.font
   g.textBaseline = 'middle'
-  for (const c of out) drawCursor(g, c, crew.rest, view, tags[c.member], look)
+  for (const c of out) drawCursor(g, c, crew.rest, view, tags[c.member], look, words[c.id])
   g.globalAlpha = 1
 }
 
@@ -93,11 +103,11 @@ function drawTrail(g: CanvasRenderingContext2D, c: Cursor, rest: number, colour:
   g.fill()
 }
 
-function drawCursor(g: CanvasRenderingContext2D, c: Cursor, rest: number, view: World['view'], width: number, look: Look) {
+function drawCursor(g: CanvasRenderingContext2D, c: Cursor, rest: number, view: World['view'], width: number, look: Look, words?: string) {
   const colour = look.colours[c.member]
   const open = 1 - c.dot
   if (open > 0.3) {
-    const w = width * open
+    const w = Math.max(width, c.wide) * open
     const tag = tagBox(c, w, view, rest)
     g.save()
     g.translate(tag.x, tag.y)
@@ -115,6 +125,11 @@ function drawCursor(g: CanvasRenderingContext2D, c: Cursor, rest: number, view: 
     g.clip()
     g.fillStyle = look.ink
     g.fillText(MEMBERS[c.member], tag.left + TAG_PAD, TAG_H / 2 + 0.5)
+    if (words && c.wide > width + 1) {
+      g.font = lighter(look.font)
+      g.fillText(words, tag.left + width - TAG_PAD + TAG_GAP, TAG_H / 2 + 0.5)
+      g.font = look.font
+    }
     g.restore()
   }
   // Stretched along the way it flies

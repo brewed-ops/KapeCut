@@ -1,10 +1,11 @@
-// The prompts KapeCut copies for the Agent: the Connect prompt, the Fix prompts, the Parts prompt, the Editable Parts prompt, the Restyle prompt, the Style prompt and the Reference prompt (GLOSSARY).
+// The prompts KapeCut copies for the Agent, and the film prompt it gives one it starts itself: the Connect prompt, the Fix prompts, the Parts prompt, the Editable Parts prompt, the Restyle prompt, the Style prompt and the Reference prompt (GLOSSARY).
 import { REFERENCE, type Reference } from '../style/reference'
 import type { Style } from '../style/template'
 import { HANDSHAKE } from './status'
 
 const NEXT = {
   'set-up': 'Ask me the format (9:16, 16:9, 1:1), for 9:16 where I will post it (TikTok, Instagram Reels, Facebook Reels, YouTube Shorts, one or several), and 30 or 60 fps, then ask what the video is about and build the Scenes.',
+  started: 'project.json has the size I picked, where I will post it when I said so, and no Scenes yet: keep my choices. Ask me 30 or 60 fps and what the video is about, then build the Scenes and list them in it.',
   ready: 'project.json is set. Ask me what to work on in the video.',
   error: 'project.json has an error, shown in KapeCut. Fix it first, then ask me what to work on in the video.',
 }
@@ -35,11 +36,25 @@ const readFirst = (skill: string) =>
  * Project folder and the Session file the Agent checks first (ADR 0005), its Style when it has one (ADR 0011), then what to
  * do for the folder's state: set it up, work on the video, or fix project.json.
  */
-export const connectPrompt = ({ project, session, skill, state, style }: { project: string; session: string; skill: string; state: keyof typeof NEXT; style?: Style | null }) =>
+export const connectPrompt = ({ project, session, skill, state, style, told }: { project: string; session: string; skill: string; state: keyof typeof NEXT; style?: Style | null; told?: boolean }) =>
   `${readFirst(skill)}.
 ${checkFirst(project, session)}
 Then write ${HANDSHAKE} in the Project so KapeCut shows you as connected.
-${style ? followStyle(style) : ''}${NEXT[state]}`
+${told ? TOLD : ''}${style ? followStyle(style) : ''}${NEXT[state]}`
+
+/**
+ * The film prompt (GLOSSARY): what Start gives the Agent that KapeCut runs itself (ADR 0016), for both ways a film begins: the brief says
+ * which. What the user wrote is in files and never in here. The rest is in SKILL.md, as nobody is there to answer.
+ */
+export const filmPrompt = ({ project, skill }: { project: string; skill: string }) =>
+  `${readFirst(skill)}, then follow "KapeCut started you" in them.
+Project folder (open in KapeCut now, and the folder you are in): ${oneLine(project)}
+Write ${HANDSHAKE} in it first, so KapeCut shows you as connected.
+What the user told KapeCut is in \`.kapecut/brief.json\`, their clips in \`.kapecut/footage.json\` and their size in \`project.json\`. With a \`style/style.md\` there, that is the look they picked.
+Make the whole film now. Nobody can answer you, so never ask anything and never wait for a yes: decide what they left open. When the film has Scenes already, an earlier run was cut short: keep those and finish it.`
+
+/** Told: the user filled in the brief (#115), so whatever prompt they give an Agent, it hears of it. */
+const TOLD = `What I told KapeCut about this video is in \`.kapecut/brief.json\`: read it first and follow "What the user told KapeCut" in the instructions. Ask me only what it does not say.\n`
 
 const followStyle = ({ name }: Style) =>
   `This Project has a Style${name ? `, "${oneLine(name)}"` : ''}: read \`style/style.md\` in the Project folder and follow the Style part of the instructions in every Scene.\n`
@@ -105,10 +120,10 @@ End with the final check, and tell me what you could not keep.`
  * The Reference prompt (GLOSSARY): what the user's own video or picture leads to (#84). The Agent sees the stills KapeCut
  * made, writes a Style beside them and one sample Scene, and waits. It says itself what must not come over and where to stop.
  */
-export const referencePrompt = ({ project, session, skill, kind, style }: { project: string; session: string; skill: string; kind: Reference['kind']; style: Style | null }) =>
+export const referencePrompt = ({ project, session, skill, kind, style, told }: { project: string; session: string; skill: string; kind: Reference['kind']; style: Style | null; told?: boolean }) =>
   `${readFirst(skill)}, then follow "Style from a reference" in them.
 ${checkFirst(project, session)}
-${
+${told ? TOLD : ''}${
   kind === 'video'
     ? `I like how a video looks and moves. Stills from it are in \`${REFERENCE}/\` in the Project folder, and \`reference.json\` there lists each with its time.`
     : `I like how a picture looks. It is in \`${REFERENCE}/\` in the Project folder. A picture has no motion: choose one that fits the look, and tell me it is your own choice.`

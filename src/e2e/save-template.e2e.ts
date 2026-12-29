@@ -4,7 +4,7 @@ import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, 
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { launch } from './launch'
-import { item, open, pick } from './menu'
+import { fromScratch, item, open, pick, toEditor } from './menu'
 
 // Save as Template (#85, ADR 0011): a film's look as the user's own Template, in app data, on the wall and in the tab.
 const temp = (name: string) => mkdtempSync(join(tmpdir(), `kapecut-${name}-`))
@@ -128,11 +128,14 @@ test('a film\'s look is saved, stands on the wall, and its examples draw in anot
   const next = await launch({ project: second, userData: user, env: { KAPECUT_TEMPLATES }, waitForExport: false, onLaunch: (app) => trashInto(app, bin) })
   try {
     const { page } = next
+    await fromScratch(page)
     const mine = page.locator('#pick').getByRole('option', { name: 'Bakery look' })
     await expect(mine).toBeVisible({ timeout: 15_000 })
     await expect(page.locator('#pick [role="option"] .name')).toHaveText(['Bakery look', ...NAMES].sort((a, b) => a.localeCompare(b)))
     await mine.click()
     await page.getByRole('button', { name: 'Use this style' }).click()
+    await expect(page.locator('#pick')).toBeHidden()
+    await toEditor(page)
     await expect(page.locator('.set-up')).toContainText('Style: Bakery look')
     // As SKILL.md has an Agent start: an example, its shared file now under style/, its picture beside it.
     writeFileSync(join(second, 'one.html'), readFileSync(join(second, 'style/examples/scene-1.html'), 'utf8').replaceAll('src="../', 'src="style/'))

@@ -1,0 +1,22 @@
+/* The question of captions (#120): beside the notes of a new Project, or in the row of the button that goes on (.foot, .study-acts) when it is still open there.
+   Its two answers look the same until one is given. */
+.captions-ask { flex: none; display: grid; gap: 8px; outline: none; }
+.captions-ask p { margin: 0; color: var(--text); font: 600 15px/var(--lead-label) var(--sans); }
+.captions-ask small { color: var(--muted); font: 400 13px/var(--lead-dense) var(--sans); }
+.captions-ask div { display: flex; flex-wrap: wrap; gap: 8px; }
+.captions-ask button { flex: 1 0 auto; height: 38px; padding: 0 13px; border: 1px solid var(--frame); border-radius: var(--radius); background: var(--panel); color: var(--text); font: 400 14px/var(--lead-label) var(--sans); white-space: nowrap; }
+.captions-ask button:hover { border-color: var(--accent); background: var(--panel-2); }
+.captions-ask button[aria-pressed='true'] { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); font-weight: 600; }
+.captions-ask button[aria-pressed='true']::before { content: '\2713  ' / ''; color: var(--accent); }
+#follow[data-way='scratch'] .tell .captions-ask { margin-top: 18px; }
+#follow[data-way='scratch'] .tell .captions-ask div { justify-content: start; }
+#follow[data-way='scratch'] .tell .captions-ask button { flex-grow: 0; }
+:is(.foot, .study-acts) > .captions-ask { display: flex; align-items: center; gap: 14px; }
+:is(.foot, .study-acts) > .captions-ask small, .foot:has(> .captions-ask) #follow-why { display: none; }
+:is(.foot, .study-acts) > .captions-ask div { flex-wrap: nowrap; }
+.study-head:has(.captions-ask) { flex-wrap: wrap; }
+.study-acts:has(> .captions-ask) { margin-left: auto; }
+@media (height < 760px) {
+  #follow[data-way='scratch'] .tell .captions-ask { margin-top: 12px; }
+  .tell .captions-ask small { display: none; }
+}

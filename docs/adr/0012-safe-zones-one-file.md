@@ -26,5 +26,8 @@ and the Export read the Scene's own canvas, which has nothing of it.
 **Only 9:16.** The numbers are given for a 9:16 film that fills the screen. For any other shape the picker says so instead
 of showing a zone that is wrong.
 
+**YouTube is a Platform without numbers** (#113). It sets a wide film, for which none are published, so `safe-zones.mjs` lists
+it apart (`WIDE_PLATFORMS`): project.json may name it, and the app and the check draw and check nothing for it.
+
 Considered: the numbers in SKILL.md (the app and the check would hold copies that drift); one box for all apps (it is what
 the old line of numbers did, and it matched none of them); drawing the zone in the Scene (it would be exported).

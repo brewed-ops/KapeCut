@@ -1,0 +1,12 @@
+/* The video tools (#121): one line under the header, there only while they are fetched or could not be. The header has no room for it.
+   The captions' line (#120) is the same, on a row of its own. */
+body > header { grid-area: 1 / 1; align-self: start; } /* the line shares its row and makes it taller */
+#under-header { grid-area: 1 / 1; margin-top: var(--header-h); }
+#under-header > div { height: 32px; display: flex; align-items: center; justify-content: center; gap: 12px; padding: 0 var(--header-pad); color: var(--text); font: 400 13px/var(--lead-label) var(--sans); }
+:is(#video-tools-bar, #captions-line-bar) { width: 120px; height: 4px; appearance: none; border: 0; border-radius: 2px; overflow: hidden; background: var(--frame); }
+:is(#video-tools-bar, #captions-line-bar)::-webkit-progress-bar { background: var(--frame); }
+:is(#video-tools-bar, #captions-line-bar)::-webkit-progress-value { background: var(--accent); }
+:is(#video-tools, #captions-line, #ffmpeg-about) button { flex: none; padding: 4px 2px; border: 0; background: none; color: var(--text); font: 500 13px/var(--lead-label) var(--sans); text-decoration: underline; text-underline-offset: 4px; cursor: pointer; }
+:is(#video-tools, #captions-line, #ffmpeg-about) button:hover { color: var(--accent); }
+:is(#video-tools, #captions-line, #ffmpeg-about) button:focus-visible { outline: 1.5px solid var(--accent); outline-offset: 2px; }
+#ffmpeg-about .two { flex: none; display: flex; gap: 14px; }

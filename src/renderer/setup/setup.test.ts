@@ -2,7 +2,7 @@ import { expect, test } from 'vitest'
 import { AGENTS, allPass, type Checks } from '../../main/setup-checks'
 import { AGENT_NAMES, BREW, installCommand, osOf, passes, setupPrompt, setupRows } from './setup'
 
-const ALL: Checks = { ffmpeg: true, ffmpegVersion: '7.1', ffprobe: true, agent: 'claude', skill: 'current', browser: true, brew: true }
+const ALL: Checks = { gets: false, ffmpeg: true, ffmpegVersion: '7.1', ffprobe: true, agent: 'claude', skill: 'current', browser: true, brew: true }
 const row = (c: Partial<Checks>, id: string, os = osOf('Win32')) => setupRows({ ...ALL, ...c }, os).find((r) => r.id === id)!
 
 test('every check passes: every row is ok, none offers a fix', () => {
@@ -30,7 +30,8 @@ test('any listed Agent passes and is named; with none, Claude Code is the sugges
     name: 'Claude Code',
     detail: 'No Agent on PATH. Also works: Codex, OpenCode, Gemini CLI, Grok CLI, Cursor Agent',
   })
-  for (const agent of AGENTS) expect(allPass({ ...ALL, agent }), agent).toBe(true)
+  for (const agent of [...AGENTS, null]) expect(allPass({ ...ALL, agent }), String(agent)).toBe(true) // none never blocks: KapeCut connects one later (#113)
+  expect(row({ agent: null }, 'agent').optional).toBe(true)
 })
 
 test('the ffmpeg row says which: missing, too old (naming its version) or nameless', () => {
@@ -48,23 +49,31 @@ test('the skill row is optional: Install when missing, Update when the copy diff
 
 test("main's gate and the rows agree on every single failure", () => {
   const pass = (c: Checks) => passes(setupRows(c, 'win'))
-  const fails: Partial<Checks>[] = [{ ffmpeg: false }, { ffprobe: false }, { agent: null }, { browser: false }]
+  const fails: Partial<Checks>[] = [{ ffmpeg: false }, { ffprobe: false }]
   expect([allPass(ALL), pass(ALL)]).toEqual([true, true])
   for (const f of fails) expect([allPass({ ...ALL, ...f }), pass({ ...ALL, ...f })], JSON.stringify(f)).toEqual([false, false])
   for (const skill of ['missing', 'outdated'] as const) expect([allPass({ ...ALL, skill }), pass({ ...ALL, skill })], skill).toEqual([true, true])
+  expect([allPass({ ...ALL, agent: null }), pass({ ...ALL, agent: null })]).toEqual([true, true])
+  expect([allPass({ ...ALL, browser: false }), pass({ ...ALL, browser: false })]).toEqual([true, true]) // KapeCut needs none itself (#121)
+  for (const f of fails) expect([allPass({ ...ALL, ...f, gets: true }), pass({ ...ALL, ...f, gets: true })], JSON.stringify(f)).toEqual([true, true])
+})
+
+test('where KapeCut fetches the video tools itself, their row holds nothing back and offers no command', () => {
+  expect(row({ gets: true, ffmpeg: false, ffmpegVersion: null, ffprobe: false }, 'ffmpeg')).toEqual({ id: 'ffmpeg', name: 'Video tools', ok: false, optional: true, detail: 'KapeCut gets them by itself when a Project opens' })
+  expect(row({ gets: true }, 'ffmpeg')).toMatchObject({ ok: true, name: 'ffmpeg 4.4+' })
 })
 
 test('the setup prompt names each missing tool with its command for this OS, and asks for a Re-check after', () => {
   const missing = { ffmpeg: false, ffmpegVersion: null, browser: false }
   expect(setupPrompt(setupRows({ ...ALL, ...missing }, 'win'), 'win')).toBe(`KapeCut needs these tools on this Windows computer. Run each install command in a terminal and check it worked:
 - ffmpeg 4.4+ (ffmpeg is not on PATH. Export encodes the MP4 with it): winget install Gyan.FFmpeg
-- Chrome or Edge (Not found. The Agent checks each Scene with a still from it): winget install Google.Chrome
+- Chrome or Edge (Not found. An Agent you start yourself checks its Scenes with it): winget install Google.Chrome
 A tool that is there but too old: upgrade it and make sure the new one comes first on PATH.
 A command that stops for my password (sudo) or an agreement (winget): give it to me to run in my own terminal.
 When they are all installed, tell me to press Re-check in KapeCut's Setup window.`)
   const mac = setupPrompt(setupRows({ ...ALL, browser: false }, 'mac'), 'mac')!
   expect(mac).toContain('this macOS computer')
-  expect(mac).toContain('- Chrome or Edge (Not found. The Agent checks each Scene with a still from it): brew install --cask google-chrome\n')
+  expect(mac).toContain('- Chrome or Edge (Not found. An Agent you start yourself checks its Scenes with it): brew install --cask google-chrome\n')
   expect(mac).not.toContain('ffmpeg')
   const linux = setupPrompt(setupRows({ ...ALL, ffprobe: false }, 'linux'), 'linux')!
   expect(linux).toContain('this Linux computer')

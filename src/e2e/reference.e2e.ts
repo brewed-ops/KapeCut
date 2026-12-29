@@ -4,6 +4,7 @@ import { cpSync, existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, wri
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { boxOf } from './box'
+import { fromScratch, toEditor } from './menu'
 import { launch } from './launch'
 
 // The user's own video or picture as the look of the film (#84, ADR 0011): stills, the prompt, the Agent's sample, the yes.
@@ -67,6 +68,7 @@ test('on the style screen: a dropped video becomes stills, the prompt, a sample 
   const [dir, bin] = [temp('own'), temp('bin')]
   const { app, page } = await launch({ project: dir, waitForExport: false, onLaunch: (app) => trashInto(app, bin) })
   try {
+    await fromScratch(page)
     const entry = page.locator('#pick .own-entry')
     await expect(entry).toBeVisible({ timeout: 15_000 })
     await drop(page, entry, [video])
@@ -76,7 +78,7 @@ test('on the style screen: a dropped video becomes stills, the prompt, a sample 
     await expect(own(page).locator('figcaption').first()).toHaveText('0.0 s')
     await expect.poll(() => own(page).locator('img').first().evaluate((i: HTMLImageElement) => i.naturalWidth)).toBe(180)
     // Not copied in as an ordinary file as well, and no overlay left that says so.
-    expect(readdirSync(dir)).toEqual(['.kapecut'])
+    expect(readdirSync(dir).sort()).toEqual(['.kapecut', 'project.json']) // project.json: the first screen's choice (#113)
     await expect(page.locator('#drop-overlay')).toBeHidden()
     await expect(page.locator('#file-list > li')).toHaveCount(0)
 
@@ -107,6 +109,7 @@ test('on the style screen: a dropped video becomes stills, the prompt, a sample 
     await expect(own(page).locator('#own-title')).toHaveText('This is the Style now.')
     await own(page).getByRole('button', { name: 'Done' }).click()
     await expect(page.locator('#pick')).toBeHidden()
+    await toEditor(page)
     await expect(page.locator('.set-up')).toContainText('Style: Mine')
     expect(existsSync(join(dir, '.kapecut', 'reference', 'style'))).toBe(false)
     await expect(page.locator('#file-list > li')).toHaveCount(1) // the Style, one item
@@ -174,13 +177,14 @@ test('picked from the dialog, a long video can be cancelled and leaves nothing; 
   const { app, page } = await launch({ project: dir, waitForExport: false, onLaunch: (app) => trashInto(app, bin) })
   try {
     await answer(app, long)
+    await fromScratch(page)
     await page.locator('#pick .own-entry').click({ timeout: 15_000 })
     await own(page).getByRole('button', { name: 'Choose a file' }).click()
     await expect.poll(() => page.locator('#own-progress').evaluate((p: HTMLProgressElement) => p.value)).toBeGreaterThan(0)
     await own(page).getByRole('button', { name: 'Cancel' }).click()
     await expect(own(page).locator('#own-title')).toHaveText('Use a look you like.')
     await expect(own(page).locator('#own-status')).toBeHidden()
-    expect(readdirSync(dir)).toEqual([])
+    expect(readdirSync(dir)).toEqual(['project.json']) // only the first screen's choice (#113)
 
     await answer(app, photo)
     await own(page).getByRole('button', { name: 'Choose a file' }).click()

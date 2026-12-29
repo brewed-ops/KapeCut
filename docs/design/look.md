@@ -51,6 +51,19 @@ that works on it.
 - Dark sets them and Glass uses the same. Coffee and Light set their own, deeper, so they show on a pale ground. System
   follows Dark or Light. `src/renderer/styles/crew-colours.test.ts` holds both ratios.
 
+## The Crew at work
+
+What a cursor does (#118) is in its tag, beside its name, in the same type: at most a few words, never a second box.
+
+- Everything a cursor carries moves by springs, never on a fixed-length curve: it lags the hand, leans and stretches with
+  speed, and settles once. Long clips lean less, heavy ones slow the hand.
+- What is carried is lifted by a shadow (`--lift`), not by a colour. It stays as readable as it was.
+- The tag stays clear of the clip in hand and inside the Timeline, and turns to the left where it would run out of it.
+- A colour that changes soaks in without a swing, as one that shot past would flash.
+- Reduce motion: nothing travels. The change is there, and the cursor stands beside it with its words.
+- A Replay build names what is being placed, and that it is a replay, in the Stage's title row: nothing is written over the
+  picture, whose first line is often a big title.
+
 ## Selection
 
 What is picked on the Timeline (#94) has a 2 px `--accent` line with a dark one (`--on-crew`) inside it, so it shows on every Lane
@@ -69,6 +82,28 @@ screen is filled with the accent. On its clip each point is a small `--on-crew` 
 The zone (#88) lies over a film of any colour, so `--zone-shade` and `--zone-edge` are the same in every theme: a dark
 veil and a dashed cream line. A Part that reaches under it has a solid accent frame between two dark lines
 (`--zone-ring`), so it shows on an amber film too; a Note's box is dashed.
+
+## A video in a box
+
+On the Follow screen (#115) a box becomes the video dropped in it. What stands on it, names, lengths and buttons, is cream on a dark foot (`--film-foot`) in
+every theme, as it lies over a film of any colour. An empty box is a dashed `--dim` line on `--panel`, amber while a file is held over it.
+
+## The study of a video
+
+On the Study screen (#117) the bar is `--accent` on `--panel-2`, with a small dot that fades in and out while it works (still with Reduce motion) beside its words. The stills of the video light up from 20% as their Frames are
+measured. What was found stands on four Lanes in the colours of scenes, camera, type and sound, `--on-crew` on them; the times in the rows are `--accent`. What nobody is sure of is said in `--muted` after the words.
+
+## A Run
+
+While KapeCut runs the user's AI (#119) a line stands under the Stage: a small `--accent` dot that fades in and out (still with Reduce motion), what is going on in `--text`,
+what was done last in `--muted`. Stop takes Export's place in the header, quiet: `--panel-2` with a `--frame` line. The one button after a Run is the main amber one.
+
+The picture keeps its size while the AI works, answers and works again: the line has room for two lines of words, always. An answer is in normal weight, and what does not fit opens with **Read all**, which
+makes room by itself; a fault comes before what the AI said. "Noted" stands in the room under the box. Only what the user does (a long request, Read all, closing the line) moves the picture.
+
+Under that line is the box for a change (#118), one row that grows with the words, at most 640 px wide: "N asked" quiet and underlined, the field on `--panel-2`,
+Ask in amber. What was asked and answered opens over it. It is there for a film begun in KapeCut. Scenes still to come are dashed outlines in the Scenes colour,
+with no fill, after the last Scene on the Timeline, or in its place before the first.
 
 ## Code
 
@@ -115,3 +150,16 @@ reduced transparency, the window paints `--bg` under the same tint: solid ink, p
 
 Settings itself: `docs/design/settings-reference.png` is the structure it follows (left nav, `Settings / <section>`
 header with Close, cards of rows: label and one line left, control right), drawn in these tokens.
+
+### Captions in the film (#120)
+
+Drawn by `kc-parts.js`, in the film's colours and not the app's. One plate behind both rows, 86% solid, corners 0.3 of the letters' size; letters
+700 and 5.8% of the film's shorter side, smaller only when a word would not fit; the word being said in the accent. No motion: they are read, not
+watched. The line under the header is the video tools' own, a second row when both are there.
+
+The line under the header while the download runs says its size, and that the film is made without captions when it is stopped. Its button is **Stop download**, as the study has a Stop of its own. After that
+nothing is fetched until the user presses **Get it**.
+
+The question "Captions from what you say?" stands under the notes, and in the row of Study or Start when it is still open there. Its two answers are the
+same button, in the look of the taps, and neither is the primary one: only the answer given has the accent's edge and a tick.
+

@@ -5,10 +5,11 @@ import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { handle } from './app-sender'
 import { exporting } from './export'
+import { ranged } from './ranged'
 import { fileUnder } from './file-under'
 import { addFixed } from './project-files'
 import { dropOldStages, dropStage, encodedIn, finishTemplate, lookAtFilm, renameTemplate, stageTemplate, type Loaded, type Pick, type Stage } from './save-template'
-import { changeStyle, listAllTemplates, readStyle, templateAt, type Roots } from './templates'
+import { changeStyle, dropStyle, listAllTemplates, readStyle, templateAt, type Roots } from './templates'
 
 // What the page may do with Templates (ADR 0011): the wall, the Style, and the user's own (#85). The page names a Template by
 // its id on the list, and a file of the open film by its place in the Project; never a path.
@@ -21,7 +22,7 @@ const missing = () => new Response('Not found', { status: 404 })
 const send = (file: string) => net.fetch(pathToFileURL(file).href)
 
 /** Answers /templates/<id>/ and /saving/, null for any other path. */
-export function serveTemplates(roots: Roots, pathname: string): Response | Promise<Response> | null {
+export function serveTemplates(roots: Roots, pathname: string, range: string | null = null): Response | Promise<Response> | null {
   // Of a Template the page reads only what a tile shows; the rest reaches a Project by the copy.
   const tile = /^\/templates\/([^/]+)\/(clip\.mp4|still\.jpg)$/.exec(pathname)
   if (tile) {
@@ -34,7 +35,7 @@ export function serveTemplates(roots: Roots, pathname: string): Response | Promi
   const stage = job?.stage
   const file = stage && fileUnder(stage.dir, pathname.slice('/saving'.length))
   if (!file) return missing()
-  return send(file).catch(() => (stage.asked(decode(pathname.slice('/saving/'.length))), missing()))
+  return ranged(file, range).then((part) => part ?? send(file)).catch(() => (stage.asked(decode(pathname.slice('/saving/'.length))), missing()))
 }
 const decode = (text: string) => {
   try {
@@ -44,7 +45,8 @@ const decode = (text: string) => {
   }
 }
 
-export function handleTemplates(roots: Roots, projectDir: () => string | null) {
+/** ready: resolves once the video tools can be used. */
+export function handleTemplates(roots: Roots, projectDir: () => string | null, ready: (signal: AbortSignal) => Promise<void>) {
   const { own, shipped } = roots
   const log = (line: string) => console.error(`[kapecut] ${line}`)
   void dropOldStages(own)
@@ -74,6 +76,11 @@ export function handleTemplates(roots: Roots, projectDir: () => string | null) {
     // Not over a folder still in Set-up: no edit was made there yet.
     if (done === 'done' && existsSync(join(dir, 'project.json'))) addFixed(dir, 'Change Style', 'To go back, pick the Style you had in the Templates tab, or take it out of the trash')
     return done
+  })
+  handle('templates:none', async () => {
+    const dir = project()
+    if (exporting()) throw new Error('Change the Style once the Export is done')
+    await dropStyle(dir, (p) => shell.trashItem(p))
   })
   handle('templates:rename', async (_e, id: unknown, name: unknown) => {
     const folder = mine(id)
@@ -135,6 +142,7 @@ export function handleTemplates(roots: Roots, projectDir: () => string | null) {
     const me = job
     try {
       await file.close()
+      await ready(ctl.signal) // the video tools
       await finishTemplate(own, stage, Number(stillAt) || 0, ctl.signal)
     } finally {
       if (job === me) job = null

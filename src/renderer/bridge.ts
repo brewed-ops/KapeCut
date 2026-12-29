@@ -1,13 +1,24 @@
+import type { AgentNews } from '../main/agent-bridge'
+import type { AgentName } from '../main/agents'
+import type { Ask, Left, PageAsk } from './agent/film'
+import type { Problem, Progress } from '../main/connect'
+import type { Connected } from '../main/connect-bridge'
 import type { EditRole, MenuModel, RunFromMenu } from '../main/menu'
 import type { FilmLook, Loaded, Pick } from '../main/save-template'
 import type { Settings, Theme } from '../main/settings'
 import type { Lost } from '../main/hand-wins'
 import type { Taken } from '../main/project-files'
 import type { Checks, Media } from '../main/setup-checks'
+import type { ToolsState } from '../main/video-tools'
 import type { UndoNames } from '../main/undo-list'
 import type { UpdateStatus } from '../main/update-status'
 import type { Activity } from './crew/activity'
 import type { Range } from './notes/notes'
+import type { Choice } from './new-project/choice'
+import type { Clip, FootageProgress, Into, Picked, Seen, Taken as TakenClips } from './footage/footage'
+import type { CaptionsNews } from './captions/says'
+import type { Brief } from './new-project/brief'
+import type { Study } from './new-project/teardown'
 import type { Reference } from './style/reference'
 import type { ListedTemplate, Style } from './style/template'
 import type { TimeShift } from './timeline/strip-edits'
@@ -27,6 +38,10 @@ export type Bridge = {
      *  of a Project this is (a reload keeps it). */
     state(): Promise<{ current: string | null; recent: string[]; session: string; skill: string; opened: number }>
     choose(): Promise<string | undefined>
+    /** Makes an empty folder for a new video and opens it (#113). Resolves as choose does; throws when it cannot be made. */
+    create(): Promise<string | undefined>
+    /** Writes the size and the Platforms into the open Project's project.json. Throws when it has a film. */
+    start(choice: Choice): Promise<void>
     /** A drop on the window: one folder opens as a Project, files are copied into the open one. Resolves to a message. */
     drop(files: File[], mayOpen: boolean): Promise<string | undefined>
     openRecent(dir: string): Promise<string | undefined>
@@ -67,6 +82,8 @@ export type Bridge = {
      *  hand, so nothing happened, ask the user and call again with sure. Throws when a style folder is there that is no
      *  Style, or during an Export. */
     use(id: string, sure: boolean): Promise<'done' | 'edited'>
+    /** Takes the Style out again, to the OS trash. Without one, or with a style folder that is no Style, nothing happens. */
+    none(): Promise<void>
     /** The open Project's Style as it is on disk now, null without one. */
     style(): Promise<Style | null>
     /** The user's own only (#85). rename throws on a name that is taken; delete moves the folder to the OS trash. */
@@ -102,6 +119,46 @@ export type Bridge = {
     /** How far the stills are, 0 to 1. */
     onProgress(cb: (done: number) => void): void
   }
+  /** What the user told the new Project (#115, ADR 0018): null, nothing yet. set keeps what it is given and leaves the rest; main alone says
+   *  what `follow` and `studied` are. Quitting waits for it. */
+  brief: {
+    get(): Promise<Brief | null>
+    set(told: { [K in 'way' | 'notes' | 'captions']?: Brief[K] }): Promise<void>
+  }
+  /** The study of the video to follow (#117, ADR 0019): measured, then described by the user's Agent. One at a time, only for a button
+   *  the user pressed. What is found is kept as it comes, and a start goes on from there. */
+  study: {
+    /** How it stands: the one at work, or what is on the disk of this very video. */
+    get(): Promise<Study>
+    /** Resolves once it began; the rest is news. Throws a sentence for the user when it cannot. */
+    start(agent: AgentName): Promise<void>
+    stop(): Promise<void>
+    /** Puts the moments found so far on the clipboard, as JSON. */
+    copy(): Promise<void>
+    onNews(cb: (study: Study) => void): void
+  }
+  /** The user's own clips (#114, ADR 0017), each with its voice as an Audio file. One job at a time, none during an Export. */
+  footage: {
+    /** Those still on the disk, in the order they came. */
+    list(): Promise<Clip[]>
+    /** Copies dropped videos, and those in dropped folders, into the Project. Clips that cannot be used are in `refused`; it
+     *  throws only when none can be taken now. A Project switch or a reload of the page stops it. into 'follow': one video, which
+     *  becomes the one to follow in the brief; the one before goes to the OS trash once it is there. */
+    take(what: File[] | Picked, into: Into): Promise<TakenClips>
+    /** The open dialog, for take. one: a single clip. null: the user picked nothing. */
+    pick(into: Into, one: boolean): Promise<Picked | null>
+    /** The video went into the wrong box: a clip becomes the video to follow and changes places with the one there, the video to
+     *  follow becomes a clip. Nothing is copied. */
+    move(file: string): Promise<void>
+    /** Ends the copying: the job then resolves with `stopped`. */
+    stop(): Promise<void>
+    /** Takes a clip and its voice out of the Project, to the OS trash. The film is not looked at. */
+    remove(file: string): Promise<void>
+    /** How far the copying is, whoever began it; null: it ended. */
+    onProgress(cb: (p: FootageProgress | null) => void): void
+    /** Main asks whether the app can play a copy: how it looks, or a throw in plain words. */
+    onCheck(look: (file: string) => Promise<Seen>): void
+  }
   /** The open Project's files ('/'-separated). choose copies picked files in and resolves to a message. */
   files: {
     list(): Promise<string[]>
@@ -127,7 +184,26 @@ export type Bridge = {
   tools(): Promise<Checks>
   /** True once every check has passed in this run, so a page reload skips the Setup window. */
   setupPassed(): Promise<boolean>
-  /** ffmpeg and ffprobe only, for Export. */
+  /** ffmpeg and ffprobe, the user's own or KapeCut's (#121). begin: fetches them when they are missing. about: opens the page of their licence or source code. */
+  videoTools: {
+    state(): Promise<ToolsState>
+    begin(): Promise<void>
+    stop(): Promise<void>
+    about(what: 'licence' | 'source'): Promise<void>
+    onNews(cb: (state: ToolsState) => void): void
+  }
+  /** Captions from what is said in the clips (#120, ADR 0023). begin fetches what it needs, whose size `state` says, and listens. */
+  captions: {
+    state(): Promise<CaptionsNews>
+    begin(): Promise<void>
+    stop(): Promise<void>
+    /** That nobody speaks was read. */
+    seen(): Promise<void>
+    onNews(cb: (news: CaptionsNews) => void): void
+    /** There are new words in .kapecut/words.json. */
+    onHeard(cb: () => void): void
+  }
+  /** ffmpeg and ffprobe only, for Export. Waits until they are there. */
   media(): Promise<Media>
   /** The checks again, after re-reading PATH from the registry on Windows (an install since launch). */
   recheckTools(): Promise<Checks>
@@ -158,6 +234,39 @@ export type Bridge = {
     open(): Promise<void>
     /** Called with the current status, then on every change. */
     onStatus(cb: (s: UpdateStatus) => void): void
+  }
+  /** Runs the user's own Agent on the open Project (ADR 0016), one run at a time, only for a button the user pressed. */
+  agent: {
+    /** Those on this computer that KapeCut can start. */
+    found(): Promise<AgentName[]>
+    /** text: the whole job, which goes in as data. Resolves once started; the rest is news. Throws a sentence for the user
+     *  when it cannot start. */
+    start(agent: AgentName, text: string): Promise<void>
+    /** Ends it and all it started. Its last news is then `failed`, reason `stopped`. Nothing at work: does nothing. */
+    stop(): Promise<void>
+    /** A change of the film in the user's own words (#118), done at once or once the AI is done with what it is at. scene: what is on the Stage. */
+    ask(agent: AgentName, text: string, scene?: string, sceneTime?: number): Promise<'now' | 'waits'>
+    /** Takes one back that is not begun. */
+    dropAsk(id: number): Promise<void>
+    /** What was left undone when KapeCut closed, null while a run is at work. */
+    left(): Promise<Left>
+    /** Called with all that was asked of this film, then on every change. */
+    onAsks(cb: (all: Ask[]) => void): void
+    /** For main, which can draw no Scene: answers what it asks about the film. stopped: nobody waits for the answer any more. */
+    onFilm(answer: (ask: PageAsk, stopped: () => boolean) => Promise<unknown>): void
+    /** Called with all news of the open Project's last run, also after a reload, then with each as it comes. A run is over
+     *  with `done`, `failed`, `needs-sign-in` or `plan-used-up`: exactly one, always the last. Resolves once what was there
+     *  already is told. */
+    onNews(cb: (news: AgentNews) => void): Promise<void>
+  }
+  /** For connect/connect-ui.ts alone (#112): anything else asks its connect(). */
+  connect: {
+    /** Asks each program whether it is signed in, so it takes a moment. */
+    look(): Promise<Connected>
+    /** Installs it when needed and signs in. An earlier one still at work ends first, as 'stopped'. */
+    begin(agent: AgentName, again: boolean): Promise<'ready' | Problem | 'stopped'>
+    stop(): Promise<void>
+    onProgress(cb: (p: Progress) => void): void
   }
   /** The activity log (ADR 0010). */
   activity: {

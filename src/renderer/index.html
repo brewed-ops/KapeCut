@@ -17,6 +17,8 @@
       <div id="crew-dock" aria-hidden="true"><canvas id="crew-dots"></canvas></div>
       <span id="agent-status" role="status" hidden><i></i><span class="name" data-label="Agent" aria-hidden="true"></span><span class="faces" id="agent-status-faces" aria-hidden="true"></span><span id="agent-status-text"></span></span>
       <select id="resolution" aria-label="Export resolution" disabled></select>
+      <!-- In Export's place while KapeCut runs the user's AI (#119): agent/run-ui.ts, agent/run.css -->
+      <button id="run-stop" title="Stop your AI. What it finished is kept" hidden>Stop</button>
       <button class="primary" id="export" disabled><span id="export-progress" aria-hidden="true" hidden></span><span id="export-label">Export</span><svg data-icon="export"></svg></button>
       <div class="win-buttons">
         <button id="win-min" aria-label="Minimise" title="Minimise"><svg data-icon="subtract"></svg></button>
@@ -24,6 +26,12 @@
         <button id="win-close" aria-label="Close" title="Close"><svg data-icon="dismiss"></svg></button>
       </div>
     </header>
+    <div id="under-header">
+      <!-- While KapeCut fetches ffmpeg, or could not (#121): video-tools/video-tools-ui.ts, video-tools.css -->
+      <div id="video-tools" hidden><span id="video-tools-text" role="status"></span><progress id="video-tools-bar" max="1" aria-label="Getting the video tools"></progress><button id="video-tools-do"></button></div>
+      <!-- While what captions need is fetched, or the clips are listened to (#120): captions/captions-ui.ts, video-tools.css -->
+      <div id="captions-line" hidden><span id="captions-line-text" role="status"></span><progress id="captions-line-bar" max="1" aria-label="Getting captions ready"></progress><button id="captions-line-do"></button></div>
+    </div>
     <!-- Files from disk over the window: says where they go (app.css shows it from .files.dropping). -->
     <div id="drop-overlay" aria-hidden="true"><span class="eyebrow">Drop files to copy them in, or a folder to open it</span></div>
     <!-- Setup window (#89): over the editor until every check passes. setup/setup-ui.ts -->
@@ -73,6 +81,10 @@
             <h2>Agent</h2>
             <div class="card">
               <div class="row">
+                <div><span>Your AI</span><p id="your-ai" role="status">Looking</p></div>
+                <button id="change-ai" aria-describedby="your-ai">Change</button>
+              </div>
+              <div class="row">
                 <div><label for="idle-minutes">Idle minutes</label><p id="idle-hint">The Agent status turns idle after this long with no activity.</p></div>
                 <input id="idle-minutes" type="number" min="1" max="120" step="1" required aria-describedby="idle-hint" />
               </div>
@@ -103,8 +115,10 @@
           <section data-section="setup" hidden>
             <h2>Encoder and tools</h2>
             <div class="card">
-              <div class="row"><div><span>Checked at launch</span><p>The Setup window shows how to install what is missing.</p></div></div>
+              <div class="row"><div><span>Checked at launch</span><p>KapeCut gets the video tools by itself when they are missing.</p></div></div>
               <p id="encoder">Checking encoder</p>
+              <div class="row" id="ffmpeg-about"><div><span>FFmpeg</span><p>Reads and writes the videos. A free program by its own makers, under the GNU GPL, version 3 or later.</p></div><div class="two"><button data-about="licence">Licence</button><button data-about="source">Source code</button></div></div>
+              <div class="row"><div><span>Captions</span><p>Whisper and Silero hear what you say, on this computer only. Free programs by their own makers, under the MIT licence.</p></div></div>
             </div>
           </section>
           <section data-section="updates" hidden>
@@ -130,6 +144,11 @@
             <button id="files-add" class="filter" aria-label="Add files to the Project" title="Add files (or drop them on the window)"><svg data-icon="add"></svg></button>
           </div>
           <p id="files-path"></p>
+          <div id="footage-copy" hidden>
+            <p id="footage-name" role="status"></p>
+            <progress id="footage-bar" max="1" aria-label="Copying clips"></progress>
+            <button id="footage-stop">Stop</button>
+          </div>
           <p id="files-status" role="status"></p>
           <p id="files-empty" hidden>Drop any file on the window to copy it into the Project. Drag audio onto the Timeline.</p>
           <ul id="file-list" aria-label="Library"></ul>
@@ -171,6 +190,20 @@
         </div>
         <div id="stage-well"><div class="stage" id="stage"><!-- Two Scenes at once, at a join (#107): viewer/joins.ts --><canvas id="stage-join" aria-hidden="true" hidden></canvas><div class="zone" id="zone" aria-hidden="true" hidden></div><div class="part-stage" id="part-stage" role="group" aria-label="Parts on the Stage" aria-description="The arrow keys move the picked Part by a pixel, with Shift by ten. Enter types its words" hidden></div><div class="marks" id="marks"></div><div class="paused" id="export-paused" role="status" hidden><span class="eyebrow">Exporting</span><p>Preview is paused until it finishes</p></div></div></div>
         <!-- Until the Agent is connected (agent/status-ui.ts); from then on the Crew menu copies the prompt again. -->
+        <div id="run-bar" role="group" aria-label="Your AI" hidden>
+          <i aria-hidden="true"></i>
+          <div id="run-says"><button id="run-all" aria-expanded="false" aria-controls="run-says" hidden>Read all</button><p id="run-text" role="status"></p><p id="run-faults"></p><p id="run-did"></p></div>
+          <div id="run-next"></div>
+          <button id="run-shut" aria-label="Close this message" title="Close"><svg data-icon="dismiss"></svg></button>
+        </div>
+        <!-- A change in the user's own words (#118): agent/ask-ui.ts -->
+        <form id="ask-bar" hidden>
+          <div class="pop" id="ask-log" role="dialog" aria-label="What you asked for" tabindex="-1" hidden><ol id="ask-list"></ol></div>
+          <button type="button" id="ask-past" aria-expanded="false" aria-controls="ask-log" title="What you asked for, and what your AI said" hidden></button>
+          <textarea id="ask-text" rows="1" maxlength="2000" aria-label="Ask for a change" aria-describedby="ask-says" placeholder="Ask for a change"></textarea>
+          <button class="primary" id="ask-send" disabled>Ask</button>
+          <p id="ask-says" role="status"></p>
+        </form>
         <div id="connect-bar" hidden>
           <button class="primary connect" id="connect" title="Copies a prompt for your Agent naming this Project"><svg data-icon="plug-disconnected"></svg>Connect your agent</button>
           <span class="model-warning" id="connect-warning">Results depend on the AI model you use</span>
@@ -255,6 +288,8 @@
           <span id="spec"></span>
         </div>
         <p class="tl-waiting" id="tl-waiting" hidden>The Timeline fills when your Agent writes the first Scene.</p>
+        <!-- The Scenes that are still to come (#118): timeline/to-come.ts; before the first one they stand here -->
+        <ol id="to-come-first" aria-label="Scenes to come" hidden></ol>
         <p id="tl-selected" role="status"></p>
         <!-- Hand edits a save from outside changed (#105): timeline/hand-lost-ui.ts, timeline/hand-lost.css -->
         <div role="status"><div id="hand-lost" hidden><span id="hand-lost-text"></span><button id="hand-lost-keep" title="Leaves the film as it was saved">Keep it</button><button id="hand-lost-back" title="Your own values again; everything else that was saved stays. Undo takes it back">Put mine back</button></div></div>
@@ -277,6 +312,7 @@
               <div class="marker-lane" id="marker-lane" hidden></div>
               <div class="note-lane" id="note-lane" data-lane="notes"></div>
               <div class="strips" id="strips" data-lane="scenes" role="listbox" aria-label="Scenes on the Timeline" aria-multiselectable="true" aria-orientation="horizontal"></div>
+              <ol id="to-come" aria-label="Scenes to come" hidden></ol>
               <!-- The joins between Scenes (#107): timeline/join-ui.ts, timeline/join.css -->
               <div class="joins" id="joins"></div>
               <!-- The Part Lanes (#72): timeline/part-lanes.ts, timeline/part-lanes.css -->
@@ -320,6 +356,12 @@
     </form>
     <!-- What a slip shows of its Scene (#97), over it while it is dragged: timeline/adjust-ui.ts, timeline/adjust.css -->
     <div id="slip-ends" popover="manual" aria-hidden="true"><figure><img alt="" hidden /><figcaption></figcaption></figure><figure><img alt="" hidden /><figcaption></figcaption></figure></div>
+    <!-- The first screen of a new Project (#113), in the editor's place: new-project/new-project-ui.ts fills it -->
+    <section id="new" aria-labelledby="new-title" hidden></section>
+    <!-- The second one, after Follow a video (#115): new-project/follow-ui.ts fills it -->
+    <section id="follow" aria-labelledby="follow-title" hidden></section>
+    <!-- The third one: the video to follow is studied (#117): new-project/study-ui.ts fills it -->
+    <section id="study" aria-labelledby="study-title" hidden></section>
     <!-- The style screen (#80), in the editor's place: style/style-screen.ts fills it, style/style-screen.css -->
     <section id="pick" aria-labelledby="pick-title" hidden></section>
     <!-- The Crew's cursors, over the panels (#75): crew/crew-ui.ts -->
@@ -354,6 +396,16 @@
       <p class="detail">The folder and its files stay on disk.</p>
       <p id="remove-recent-status" role="status"></p>
       <div class="row"><button id="remove-recent-cancel">Cancel</button><button class="primary" id="remove-recent-ok"><svg data-icon="dismiss"></svg>Remove</button></div>
+    </dialog>
+    <!-- Connect your AI (#112), one step at a time. connect/connect-ui.ts -->
+    <dialog id="connect-ai" aria-labelledby="connect-ai-title" aria-describedby="connect-ai-text">
+      <h2 id="connect-ai-title"></h2>
+      <p id="connect-ai-text"></p>
+      <div id="connect-ai-choices"></div>
+      <p id="connect-ai-read"></p>
+      <ol id="connect-ai-steps"><li>Download</li><li>Set up</li><li>Sign in</li></ol>
+      <p id="connect-ai-status" role="status"></p>
+      <div class="row"><button class="primary" id="connect-ai-action"></button><button id="connect-ai-later">Not now</button></div>
     </dialog>
     <!-- One toast for the app ("Prompt copied"); toast() in dom.ts shows it. -->
     <!-- The live region stays in the page; the pill inside it appears, so screen readers announce it. -->

@@ -1,0 +1,98 @@
+/* The second screen of a new Project (#115): the approved mockup. Two boxes that become the videos dropped in them, and the notes
+   beside them. It stands in the editor's place, as the first one does (new-project.css). */
+body > #follow { grid-area: 2 / 1; }
+body:has(> #follow.open) > main { visibility: hidden; }
+#follow { min-height: 0; overflow: auto; display: flex; flex-direction: column; gap: 22px; width: 100%; height: 100%; max-width: 1240px; max-height: 860px; margin: auto; padding: 20px 44px 28px; opacity: 1; transition: opacity var(--dur-m) var(--ease-out); scrollbar-width: thin; scrollbar-color: var(--frame) transparent; }
+@starting-style { #follow { opacity: 0; } }
+#follow h2 { flex: none; margin: 0; color: var(--text); font: 44px/var(--lead-display) var(--display); letter-spacing: var(--track-display); outline: none; }
+#follow .boxes { flex: 1; min-height: 0; display: grid; grid-template: minmax(0, 1fr) auto / minmax(0, 1fr) minmax(0, 1fr) minmax(0, 290px); gap: 12px 22px; }
+#follow button { cursor: pointer; }
+#follow :is(button, textarea):focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+#follow .box { position: relative; min-width: 0; min-height: 0; display: flex; flex-direction: column; justify-content: flex-end; border: 1.5px dashed var(--dim); border-radius: 12px; background: var(--panel); overflow: hidden; transition: translate var(--dur-s) var(--ease-spring), scale var(--dur-s) var(--ease-spring); }
+#follow .box:has(> .drop:hover) { background: var(--panel-2); translate: 0 -3px; }
+#follow .box:has(> .drop:active) { scale: 0.985; }
+#follow .box:has(> .drop:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
+#follow .box.aim { border-color: var(--accent); background: var(--panel-2); box-shadow: inset 0 0 0 1px var(--accent); scale: 1.015; }
+#follow .box.has { border: 1px solid var(--frame); background: var(--stage); }
+#follow .box.landed { scale: 1.02; }
+#follow .drop { position: absolute; inset: 0; border: 0; background: none; color: var(--accent); }
+#follow .drop:focus-visible { outline: none; }
+#follow .drop svg { position: absolute; left: 20px; top: 22px; width: 30px; height: 30px; stroke-width: 1.7; transition: translate var(--dur-s) var(--ease-spring); }
+#follow .box:is(.aim, :has(> .drop:hover)) .drop svg { translate: 0 4px; }
+
+/* The picture, the film over it once it plays, then what is said on it. The foot is dark in every theme: it lies over a film. */
+#follow .pic { position: absolute; inset: 0; }
+#follow .pic > * { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 1; transition: opacity var(--dur-m) var(--ease-out); }
+#follow .pic.wide > * { object-fit: contain; }
+#follow .pic > video:not(.on) { opacity: 0; }
+@starting-style { #follow .pic > * { opacity: 0; } }
+#follow .base { position: relative; display: grid; gap: 10px; padding: 20px; color: var(--muted); font-size: 14px; line-height: var(--lead-dense); pointer-events: none; }
+#follow .base :is(button, .clips) { pointer-events: auto; }
+#follow .has > .base { padding: 11px 14px 13px; background: var(--film-foot); color: var(--stage-handle); }
+#follow .line { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+#follow .line b { display: block; color: var(--text); font: 400 21px/var(--lead-display) var(--display); }
+#follow .box:not(.has) .line b { letter-spacing: var(--track-display); }
+#follow .line span { display: block; margin-top: 6px; }
+#follow .line span:empty { display: none; }
+#follow .has .line b { color: inherit; font: 600 14px/var(--lead-label) var(--sans); }
+#follow .has .line span { margin-top: 3px; color: var(--replay-dim); }
+#follow .acts { flex: none; display: flex; gap: 14px; }
+#follow .acts button, #follow .stop { padding: 6px 0; border: 0; background: none; color: inherit; font: 400 14px/var(--lead-label) var(--sans); text-decoration: underline; text-underline-offset: 4px; }
+#follow .says { margin: 0; color: var(--text); overflow-wrap: anywhere; max-height: 7.5em; overflow: auto; pointer-events: auto; }
+#follow .has .says { color: inherit; }
+#follow .says:empty { position: absolute; } /* out of the way, still there for a screen reader to hear it change */
+#follow .adding { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 4px 14px; }
+#follow .what { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; overflow-wrap: anywhere; }
+#follow progress { grid-column: 1 / -1; width: 100%; height: 6px; appearance: none; border: 0; border-radius: 3px; overflow: hidden; background: var(--frame); }
+#follow progress::-webkit-progress-bar { background: var(--frame); }
+#follow progress::-webkit-progress-value { background: var(--accent); }
+#follow .has progress, #follow .has progress::-webkit-progress-bar { background: var(--film-track); }
+
+#follow .over { position: absolute; inset: 12px 12px auto; display: flex; justify-content: space-between; gap: 8px; }
+#follow .over button { height: 32px; display: flex; align-items: center; padding: 0 13px; border: 0; border-radius: 16px; background: var(--film-foot); color: var(--stage-handle); font: 500 13px/var(--lead-label) var(--sans); }
+#follow .over button:hover { background: var(--ink-solid); }
+#follow .over .out { width: 32px; justify-content: center; margin-left: auto; padding: 0; }
+#follow .clips { display: flex; gap: 6px; margin: 0 -14px; padding: 3px 14px; overflow: auto hidden; scrollbar-width: none; }
+#follow .clips button { position: relative; flex: none; width: 44px; height: 44px; padding: 0; border: 0; border-radius: var(--radius); background: var(--film-track); overflow: hidden; opacity: 0.6; transition: opacity var(--dur-fast) var(--ease-out); }
+#follow .clips button:is(:hover, [aria-pressed='true']) { opacity: 1; }
+#follow .clips button[aria-pressed='true'] { box-shadow: 0 0 0 2px var(--stage-handle); }
+#follow .clips canvas { width: 100%; height: 100%; object-fit: cover; }
+
+#follow .tell { min-height: 0; display: flex; flex-direction: column; gap: 9px; }
+#follow .tell > label:first-child { color: var(--text); font: 600 15px/var(--lead-label) var(--sans); }
+#follow textarea { flex: 1; min-height: 0; width: 100%; padding: 13px; border: 1px solid var(--frame); border-radius: 8px; background: var(--panel); color: var(--text); font: 400 15px/var(--lead-body) var(--sans); resize: none; }
+#follow textarea::placeholder { color: var(--dim); opacity: 1; }
+
+/* From scratch (#119): the words take the room, the footage stands beside them. */
+#follow :is(.help, .look) { display: none; }
+#follow[data-way='scratch'] { max-height: 780px; }
+#follow[data-way='scratch'] :is([data-box='follow'], .swap, .under, #notes-label) { display: none; }
+#follow[data-way='scratch'] .boxes { grid-template: minmax(0, 1fr) / minmax(0, 1fr) minmax(0, 320px); gap: 28px; }
+#follow[data-way='scratch'] .tell { gap: 0; }
+#follow[data-way='scratch'] textarea { padding: 16px 18px; font-size: 18px; line-height: var(--lead-body); }
+#follow[data-way='scratch'] .help { display: block; flex: none; margin-top: 18px; }
+#follow h3 { margin: 0 0 10px; color: var(--text); font: 600 15px/var(--lead-label) var(--sans); }
+#follow .taps { display: flex; flex-wrap: wrap; gap: 8px; }
+#follow .taps button { height: 38px; padding: 0 14px; border: 1px solid var(--frame); border-radius: var(--radius); background: var(--panel); color: var(--muted); font: 400 14px/var(--lead-label) var(--sans); white-space: nowrap; }
+#follow .taps button:hover { border-color: var(--accent); background: var(--panel-2); color: var(--text); }
+#follow[data-way='scratch'] .look { display: flex; flex: none; align-items: center; gap: 6px 16px; min-height: 46px; margin-top: 18px; color: var(--muted); font-size: 14px; line-height: var(--lead-dense); }
+#follow .look img { width: 46px; height: 46px; border-radius: var(--radius); object-fit: cover; }
+#follow .look p { margin: 0; overflow-wrap: anywhere; }
+#follow .look button { flex: none; padding: 6px 0; border: 0; background: none; color: var(--text); font: 400 14px/var(--lead-label) var(--sans); text-decoration: underline; text-underline-offset: 4px; }
+#follow .under { margin: 0; color: var(--muted); font-size: 14px; line-height: var(--lead-dense); transition: opacity var(--dur-fast) var(--ease-out); }
+#follow .under.gone { visibility: hidden; opacity: 0; }
+
+#follow .foot { flex: none; display: flex; align-items: center; justify-content: flex-end; gap: 20px; }
+#follow .back { margin-right: auto; padding: 10px 0; border: 0; background: none; color: var(--muted); font: 400 15px/var(--lead-label) var(--sans); text-decoration: underline; text-underline-offset: 4px; }
+#follow .back:hover { color: var(--text); }
+#follow-why { margin: 0; color: var(--muted); font-size: 14px; line-height: var(--lead-dense); text-align: right; }
+#follow .foot .primary { flex: none; height: 46px; padding: 0 22px; font-size: 15px; line-height: var(--lead-label); }
+@media (height < 760px) {
+  #follow { gap: 14px; padding-block: 8px 14px; }
+  #follow h2 { font-size: 32px; line-height: var(--lead-display); }
+  #follow .boxes { gap: 8px 22px; }
+  #follow .foot .primary { height: 40px; }
+  #follow[data-way='scratch'] :is(.help, .look) { margin-top: 12px; }
+}
+@media (width < 1200px) { #follow .boxes { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 250px); } }

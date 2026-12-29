@@ -29,13 +29,13 @@ async function waveOf(file: string) {
   return `<svg viewBox="0 -1 ${wave.n} 2" preserveAspectRatio="none" aria-hidden="true"><path d="${wave.d}" /></svg>`
 }
 
-/** A small picture from a video file: a second in, past a fade from black, or the middle of a shorter one. */
-async function stillOf(file: string) {
+/** A small picture from a video file: a second in, past a fade from black, or the middle of a shorter one. side: its shorter one, in pixels. */
+export async function stillOf(file: string, side = 96) {
   const video = openVideo(new URL(projectUrl(file), location.href).href)
   try {
     await video.ready
     const from = await video.frameAt(Math.min(1, video.duration / 2))
-    const k = Math.min(1, 96 / Math.min(from.width, from.height)) // sharp at 2x and more in its tile
+    const k = Math.min(1, side / Math.min(from.width, from.height)) // sharp at 2x and more in its tile
     const still = Object.assign(document.createElement('canvas'), { width: Math.round(from.width * k), height: Math.round(from.height * k) })
     still.getContext('2d')!.drawImage(from, 0, 0, still.width, still.height)
     return still

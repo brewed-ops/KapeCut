@@ -1,0 +1,64 @@
+/* What KapeCut says of a Run it started (#119): Stop in Export's place, a line under the Stage. The line gets the room of the Connect bar. */
+#run-stop { height: var(--control-h-export); padding: 0 18px; border: 0; border-radius: var(--radius); background: var(--panel-2); box-shadow: inset 0 0 0 1px var(--frame); color: var(--text); font: 600 13px/var(--lead-label) var(--sans); cursor: pointer; }
+#run-stop:hover { box-shadow: inset 0 0 0 1px var(--accent); }
+#run-stop:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+body[data-running]:not([data-exporting]) :is(#export, #resolution) { display: none; }
+#run-bar { flex: none; display: flex; align-items: center; justify-content: center; gap: 10px 12px; padding: 8px 14px 12px; }
+#run-bar p { margin: 0; color: var(--text); font: 600 14px/var(--lead-dense) var(--sans); text-wrap: balance; }
+#run-bar #run-did { color: var(--muted); font-weight: 400; font-size: 13px; line-height: var(--lead-dense); }
+#run-bar :is(#run-did, #run-faults):empty, #run-next:empty { display: none; }
+#run-bar > i { flex: none; align-self: flex-start; width: 8px; height: 8px; margin-top: 6px; border-radius: 50%; background: var(--accent); opacity: 1; transition: opacity var(--dur-l) var(--ease-out); }
+#run-bar[data-beat] > i { opacity: 0.25; }
+body:not([data-running]) #run-bar > i { display: none; }
+#run-says { min-width: 0; max-width: 62ch; }
+#run-bar.answer #run-text { font-weight: 400; }
+/* Room for two lines, whether the AI works or has answered: the picture over it keeps its size (#118). The button floats to the end of the second. */
+#view:not(:has(.set-up)) .steady #run-says:not(.open) { --line: calc(14px * var(--lead-dense)); height: calc(2 * var(--line)); overflow: hidden; align-content: safe center; }
+#view:not(:has(.set-up)) .steady #run-says:not(.open) p { margin: 0; text-wrap: wrap; }
+#view:not(:has(.set-up)) .steady #run-says:not(.open)::before { content: ''; float: right; height: var(--line); }
+#view:not(:has(.set-up)) .steady #run-says:not(.open) #run-did { display: block; }
+#view:not(:has(.set-up)) .steady #run-says :is(#run-did, #run-faults) { font-size: 14px; line-height: var(--lead-dense); } /* lines of one height */
+body[data-running] #view:not(:has(.set-up)) .steady #run-says p { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+#run-says.open { max-height: 30dvh; overflow-y: auto; }
+#run-says.open #run-did { display: block; }
+#run-all { float: right; clear: both; margin-left: 10px; padding: 0; border: 0; background: none; color: var(--muted); font: 400 13px/var(--lead-dense) var(--sans); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+#run-bar #run-did { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow-wrap: anywhere; }
+#run-bar #run-faults { margin-top: 4px; color: var(--text); font-weight: 400; font-size: 13px; line-height: var(--lead-dense); }
+#run-next { flex: none; display: flex; flex-direction: column; align-items: center; gap: 4px; }
+#run-shut { flex: none; }
+#run-next .primary { height: 36px; padding: 0 18px; font-size: 14px; line-height: var(--lead-label); }
+#run-next .quiet { padding: 6px 0; border: 0; background: none; color: var(--muted); font: 400 14px/var(--lead-label) var(--sans); text-decoration: underline; text-underline-offset: 4px; cursor: pointer; }
+#run-shut { width: var(--control-h-icon); height: var(--control-h-icon); display: grid; place-items: center; padding: 0; border: 0; border-radius: var(--radius); background: none; color: var(--muted); cursor: pointer; }
+#run-shut svg { width: var(--control-icon); height: var(--control-icon); }
+:is(#run-shut, #run-all, #run-next .quiet):hover { color: var(--text); }
+:is(#run-shut, #run-all, #run-next .quiet):focus-visible { outline: 1.5px solid var(--accent); outline-offset: 2px; }
+#view:has(#run-bar.on) #connect-bar { display: none; }
+/* Before the first Scene it stands under the Stage's text, in the middle with it, as the Connect bar does. */
+#view:has(.set-up) #run-bar { flex-direction: column; margin-bottom: auto; text-align: center; }
+#view:has(.set-up) #run-bar > i { align-self: center; margin: 0; }
+main #view:has(.set-up):has(#run-bar.on) #stage-well { margin-bottom: 0; }
+body[data-running] .set-up .chosen button { display: none; } /* its answers are what the AI works from now */
+
+/* Ask for a change (#118): one line under the Stage, which grows with the words. */
+#ask-bar { position: relative; flex: none; display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: center; gap: 6px 8px; width: min(100%, 640px); margin: 0 auto; padding: 8px 14px 12px; }
+#run-bar.on + #ask-bar { padding-top: 0; }
+#ask-text { flex: 1; min-width: 0; height: auto; min-height: 36px; max-height: 88px; padding: 8px 12px; field-sizing: content; border: 1px solid var(--frame); border-radius: var(--radius); background: var(--panel-2); color: var(--text); font: 400 14px/var(--lead-dense) var(--sans); resize: none; }
+#ask-text::placeholder { color: var(--muted); opacity: 1; }
+#ask-text:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+#ask-send { flex: none; height: 36px; padding: 0 18px; font-size: 14px; line-height: var(--lead-label); }
+#ask-past { flex: none; height: 36px; padding: 0 4px; border: 0; background: none; color: var(--muted); font: 400 13px/var(--lead-label) var(--sans); text-decoration: underline; text-underline-offset: 4px; cursor: pointer; }
+#ask-past:hover { color: var(--text); }
+#ask-past:focus-visible { outline: 1.5px solid var(--accent); outline-offset: 2px; }
+#ask-says { flex: 1 0 100%; margin: 0; color: var(--muted); font: 400 13px/var(--lead-dense) var(--sans); text-align: center; }
+#ask-says:empty { display: none; }
+/* While the AI works there is a line's room under the box, so a word that it was noted moves nothing. */
+#run-bar.on.steady + #ask-bar { padding-bottom: 22px; }
+#run-bar.on.steady + #ask-bar .noted { position: absolute; inset: auto 14px 3px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+/* Solid: frost blurs nothing of the panel it stands in, and the words under it would show through. */
+#ask-log { left: 14px; right: 14px; bottom: calc(100% + 4px); width: auto; max-height: min(320px, 40dvh); overflow-y: auto; background: linear-gradient(var(--panel-2), var(--panel-2)), var(--bg); }
+#ask-log:focus-visible { outline: 1.5px solid var(--accent); outline-offset: 2px; }
+#ask-list { display: grid; gap: 14px; margin: 0; padding: 0; list-style: none; }
+#ask-list b { display: block; color: var(--text); font: 600 13px/var(--lead-dense) var(--sans); overflow-wrap: anywhere; white-space: pre-wrap; }
+#ask-list p { margin: 2px 0 0; color: var(--muted); font: 400 13px/var(--lead-dense) var(--sans); overflow-wrap: anywhere; }
+#ask-list button { padding: 4px 0; border: 0; background: none; color: var(--muted); font: 400 13px/var(--lead-label) var(--sans); text-decoration: underline; text-underline-offset: 4px; cursor: pointer; }
+#ask-list button:hover { color: var(--text); }

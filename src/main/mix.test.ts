@@ -202,6 +202,10 @@ describe.skipIf(skip)('audioInputs', () => {
       await expect(audioInputs(dir, [{ file, start: 0, volume: 1 }])).rejects.toThrow('must be inside the Project folder')
   })
 
+  it("refuses a clip's voice that was not given its place in the film (ADR 0017)", async () => {
+    await expect(audioInputs(dir, [{ file: 'tone.wav', scene: 'a.html', start: 0, volume: 1 }])).rejects.toThrow('Audio file tone.wav has no place in the film yet')
+  })
+
   it('refuses anything but numbers for start and volume, which go into the filter string', async () => {
     for (const bad of [{ start: '0,amovie=x', volume: 1 }, { start: 0, volume: '1[x]' }, { start: -1, volume: 1 }, { start: 0, volume: 2 }, { start: NaN, volume: 1 }])
       await expect(audioInputs(dir, [{ file: 'tone.wav', ...bad }])).rejects.toThrow('bad start or volume')

@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test'
 import { boxesOf } from './box'
 import { launch } from './launch'
+import { pick } from './menu'
 import { pngPixel } from './scene-pixel'
 import { existsSync, mkdtempSync, readdirSync, readFileSync, realpathSync, writeFileSync } from 'node:fs'
 import { rm } from 'node:fs/promises'
@@ -486,6 +487,7 @@ test('a span follows its start Scene on re-order, flagged once the Scenes it cro
   const item = page.locator('#note-list li')
   const bar = page.locator('#note-lane .span')
   await expect(bar).toHaveText(['1'])
+  await pick(page, 'Crew', 'Live cursors') // off: with them on, the Crew carries a save of the Agent there (#118)
 
   // c, a, b: a.html starts at Frame 15, so the bar is Frames 25 to 34, still on the a to b cut at Frame 30.
   order('c.html', 'a.html', 'b.html')

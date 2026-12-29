@@ -1,5 +1,5 @@
 import { $ } from '../dom'
-import { drawCursors, drawDock, tagWidths, type Look } from './draw'
+import { drawCursors, drawDock, tagWidths, wordWidths, type Look, type Words } from './draw'
 import { createCrew, CURSORS, MEMBERS, settled, step, tap, type CursorId, type Goal, type Pace, type Point, type World } from './motion'
 
 /** A place in window px, or a function asked for it on every Frame, for one that moves. null from it sends the cursor home. */
@@ -15,6 +15,18 @@ export type Cast = {
   draw(): void
 }
 
+/** A save being carried out (#118). It has only the cursors it names; the others go on as they were sent. */
+export type Turn = {
+  /** Every Frame, before the Crew moves. */
+  step(seconds: number): World['goals']
+  loads(): World['loads']
+  says(): Words
+  /** After it moved, under the cursors, on the canvas over the window. */
+  paint(g: CanvasRenderingContext2D, look: Look): void
+  /** Last: what it changes in the page. */
+  draw(): void
+}
+
 let state = createCrew()
 let pace: Pace = 'live'
 let pointer: Point | null = null
@@ -24,7 +36,10 @@ let held = false
 let frames = 0
 let scriptMs = 0
 let cast: Cast | null = null
+let turn: Turn | null = null
 const places = new Map<CursorId, Place>()
+const words: Words = {}
+const drawnWords: Words = {} // those of a moment ago stay while the tag closes over them
 
 /** The Crew's cursors: say where each should be, and how they get there is motion.ts. */
 export const crew = {
@@ -51,6 +66,25 @@ export const crew = {
     cast = c
     wake()
   },
+  /** Has the Crew carry a save out; null: that is over. */
+  turn(t: Turn | null) {
+    turn = t
+    wake()
+  },
+  /** What a cursor does, in a few words beside its name; null for none. */
+  say(id: CursorId, text: string | null) {
+    if ((words[id] ?? null) === text) return
+    if (text) words[id] = text
+    else delete words[id]
+    wake()
+  },
+  /** A cursor as it moves, null while it is home; and something it carries (load.ts). */
+  body(id: CursorId) {
+    const c = state.cursors[CURSORS.findIndex((k) => k.id === id)]
+    return c.docked ? null : c
+  },
+  load: (name: string) => state.loads[name],
+  still: () => calm.matches,
   /** Where a cursor is drawn now, so a clip's end can stretch toward it. null while it is home. */
   at(id: CursorId): Point | null {
     const c = state.cursors[CURSORS.findIndex((k) => k.id === id)]
@@ -80,12 +114,12 @@ function loop(now: number) {
   running = 0
   frame(Math.min(0.05, Math.max(0, now - last) / 1000)) // after a stall it carries on, it does not leap
   last = now
-  if (needed()) running = requestAnimationFrame(loop)
+  if (!running && needed()) running = requestAnimationFrame(loop) // one asked for in the Frame itself is this one
 }
 
 const calm = matchMedia('(prefers-reduced-motion: reduce)')
 /** With everyone home, only the dock's breathing is left: not worth a Frame in the background or with reduced motion. */
-const needed = () => !!cast || places.size > 0 || !settled(state) || (document.hasFocus() && !calm.matches)
+const needed = () => !!cast || !!turn || places.size > 0 || !settled(state) || (document.hasFocus() && !calm.matches)
 
 /** Sizes a canvas to its box at the screen's sharpness, and clears it. */
 function fresh(canvas: HTMLCanvasElement, w: number, h: number) {
@@ -105,6 +139,7 @@ function look(): Look {
   return { colours: MEMBERS.map((m) => token(`--crew-${m}`)), ink: token('--on-crew'), font: `600 11px ${token('--sans')}` }
 }
 
+const memberOf = (id: CursorId) => CURSORS.find((c) => c.id === id)!.member
 const FIRST = 18 // the first seat's centre in the dock, then one every 16 px (crew.css has the width)
 const GAP = 16
 
@@ -115,19 +150,25 @@ function frame(seconds: number) {
   const view = { w: innerWidth, h: innerHeight }
   const style = look()
   const goals: World['goals'] = cast ? cast.step(seconds) : {}
-  if (!cast) for (const [id, place] of places) goals[id] = typeof place === 'function' ? place() : place
+  const taken = cast ? {} : (turn?.step(seconds) ?? {})
+  if (!cast) for (const [id, place] of places) if (!taken[id]) goals[id] = typeof place === 'function' ? place() : place
+  Object.assign(goals, taken)
+  const says: Words = cast ? {} : { ...words, ...turn?.says() }
   const dots = fresh($('crew-dots') as HTMLCanvasElement, dock.width, dock.height)
   const tags = tagWidths(dots, style)
-  state = step(state, { goals, seats: seats.map((s) => ({ x: s.x + dock.x, y: s.y + dock.y })), pointer, view, pace, still: calm.matches, tags }, seconds)
+  state = step(state, { goals, seats: seats.map((s) => ({ x: s.x + dock.x, y: s.y + dock.y })), pointer, view, pace, still: calm.matches, tags, wide: wordWidths(dots, says, tags, memberOf, style), loads: cast ? undefined : turn?.loads() }, seconds)
+  Object.assign(drawnWords, says)
   drawDock(dots, state, seats, style)
   const layer = $('crew-layer') as HTMLCanvasElement
-  layer.hidden = !cast && !state.rings.length && !state.sparks.length && state.cursors.every((c) => c.docked)
+  layer.hidden = !cast && !turn && !state.rings.length && !state.sparks.length && state.cursors.every((c) => c.docked)
   if (!layer.hidden) {
     const g = fresh(layer, view.w, view.h)
     cast?.paint(g)
-    drawCursors(g, state, view, tags, style)
+    if (!cast) turn?.paint(g, style)
+    drawCursors(g, state, view, tags, style, cast ? {} : drawnWords)
   }
   cast?.draw()
+  if (!cast) turn?.draw()
   frames++
   scriptMs = performance.now() - started
 }

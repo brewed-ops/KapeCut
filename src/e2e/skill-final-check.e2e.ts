@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test'
 import { execFileSync, spawnSync } from 'node:child_process'
-import { cpSync, existsSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir, userInfo } from 'node:os'
 import { join, resolve } from 'node:path'
 import { wav } from './wav'
@@ -166,6 +166,43 @@ test('a sound cut past the end of its file is a warning, one KapeCut refuses sto
   const bad = check([{ file: 'tone.wav', start: 0, from: 2, to: 1 }])
   expect(bad.out).toContain('project.json: audio[0].to must be seconds into the sound file, after "from"')
   expect(bad.code).toBe(2)
+})
+
+test("a clip's voice that is not in step with its picture fails its Scene; one that is not heard is a warning (ADR 0017)", () => {
+  const clip = (second: string) => scene(`const g = document.getElementById('c').getContext('2d'); const s = kcVideo('footage/me.mp4'); window.TOTAL = 3; window.ready = s.ready; window.renderAt = async (t) => g.drawImage(await s.frameAt(${second}), 0, 0, 1080, 1920)`, '<script src="/kc-video.js"></script>')
+  const dir = project({ 'good.html': clip('t + 1'), 'late.html': clip('t + 1.2'), 'fast.html': clip('1 + t * 1.1') })
+  mkdirSync(join(dir, 'footage'))
+  execFileSync('ffmpeg', ['-v', 'error', '-y', '-f', 'lavfi', '-i', 'color=c=red:s=64x64:r=30:d=5', '-f', 'lavfi', '-i', 'sine=d=5', '-map', '0', '-c:v', 'libx264', '-pix_fmt', 'yuv420p', join(dir, 'footage/me.mp4'), '-map', '1', join(dir, 'footage/me.voice.flac')], { timeout: 30_000 })
+  const voice = (name: string) => ({ file: 'footage/me.voice.flac', scene: name, start: 0, from: 1, to: 4, volume: 1 })
+  const json = JSON.parse(readFileSync(join(dir, 'project.json'), 'utf8'))
+  writeFileSync(join(dir, 'project.json'), JSON.stringify({ ...json, audio: ['good.html', 'late.html', 'fast.html', 'gone.html'].map(voice) }))
+  const { code, out } = run(resolve('skills/kapecut/check-scenes.mjs'), dir)
+  expect(out).toContain('PASS good.html')
+  expect(out).toMatch(/FAIL late\.html\r?\n {2}the voice footage\/me\.voice\.flac is not in step: at 0\.00s the Scene draws second 1\.20 of the clip, and the voice is at second 1\.00/)
+  expect(out).toMatch(/FAIL fast\.html\r?\n {2}the voice footage\/me\.voice\.flac is not in step/)
+  expect(out).toContain('warning: audio footage/me.voice.flac: the film does not show its Scene gone.html, so it is not heard')
+  expect(code).toBe(1)
+})
+
+test('the stills show the captions of what was heard, and none when they are off (ADR 0023)', () => {
+  test.setTimeout(240_000)
+  const VOICE = 'footage/talk.voice.flac'
+  const still = (captions: unknown) => {
+    const dir = project({ 'talk.html': scene("const g = document.getElementById('c').getContext('2d'); window.TOTAL = 2; window.renderAt = kcParts([], () => { g.fillStyle = '#ff0000'; g.fillRect(0, 0, 1080, 1920) })", '<script src="kc-parts.js"></script>') })
+    cpSync('skills/kapecut/kc-parts.js', join(dir, 'kc-parts.js'))
+    for (const d of ['footage', '.kapecut']) mkdirSync(join(dir, d))
+    execFileSync('ffmpeg', ['-v', 'error', '-y', '-f', 'lavfi', '-i', 'sine=d=2', join(dir, VOICE)], { timeout: 30_000 })
+    writeFileSync(join(dir, '.kapecut/words.json'), JSON.stringify({ version: 1, clips: { [VOICE]: { bytes: readFileSync(join(dir, VOICE)).length, words: [['Good', 0.5, 1], ['morning.', 1, 1.6]] } } }))
+    writeFileSync(join(dir, 'project.json'), JSON.stringify({ size: { w: 1080, h: 1920 }, fps: 30, scenes: ['talk.html'], audio: [{ file: VOICE, scene: 'talk.html', start: 0, from: 0, to: 2 }], captions }))
+    const stills = mkdtempSync(join(tmpdir(), 'kapecut-stills-'))
+    const { out } = run(resolve('skills/kapecut/check-scenes.mjs'), dir, process.cwd(), [stills, '--at=1.2'])
+    expect(out).toContain('PASS talk.html')
+    // Of the still made small: how many of its points are not the red ground.
+    const rgb = execFileSync('ffmpeg', ['-v', 'error', '-i', join(stills, 'scene-1-t1.2.png'), '-vf', 'scale=108:192:flags=neighbor', '-f', 'rawvideo', '-pix_fmt', 'rgb24', 'pipe:1'], { timeout: 30_000 })
+    return Array.from({ length: 108 * 192 }, (_, i) => rgb[i * 3]).filter((red) => red < 200).length
+  }
+  expect(still({})).toBeGreaterThan(50)
+  expect(still(false)).toBe(0)
 })
 
 test('without Playwright the checker says how to install it and runs the still check', () => {

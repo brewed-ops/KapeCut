@@ -1,0 +1,40 @@
+/* The first screen of a new Project (#113): the approved mockup. The film's shape on the left, one question after the other on
+   the right. It stands in the editor's place, which is hidden meanwhile, as the style screen does. */
+body > #new { grid-area: 2 / 1; }
+body:has(> #new.open) > main { visibility: hidden; }
+#new { --gap: 34px; min-height: 0; overflow: auto; display: grid; grid-template-columns: minmax(0, 400px) minmax(0, 600px); justify-content: center; gap: 64px; padding: 20px 44px 28px; opacity: 1; transition: opacity var(--dur-m) var(--ease-out); scrollbar-width: thin; scrollbar-color: var(--frame) transparent; }
+@starting-style { #new { opacity: 0; } }
+#new .shape { position: relative; min-height: 0; max-height: 700px; align-self: center; height: 100%; display: flex; flex-direction: column; gap: 14px; }
+#new canvas { flex: 1; min-height: 0; width: 100%; }
+#new-zone { flex: none; min-height: calc(2em * var(--lead-dense)); margin: 0; color: var(--muted); font-size: 14px; line-height: var(--lead-dense); text-align: center; text-wrap: balance; }
+#new .ask { align-self: center; }
+#new h2 { max-width: 11em; margin: 0; color: var(--text); font: 44px/var(--lead-display) var(--display); letter-spacing: var(--track-display); outline: none; text-wrap: balance; }
+#new h3 { margin: var(--gap) 0 10px; color: var(--text); font: 600 15px/var(--lead-label) var(--sans); }
+#new .pick { display: flex; flex-wrap: wrap; gap: 8px; }
+#new h2 + .pick { margin-top: calc(var(--gap) * 0.75); }
+#new .pick > * { position: relative; height: 42px; display: inline-flex; align-items: center; padding: 0 15px; border: 1px solid var(--frame); border-radius: var(--radius); background: var(--panel); color: var(--muted); font: 400 15px/var(--lead-label) var(--sans); white-space: nowrap; cursor: pointer; }
+#new .pick > label { transition: scale var(--dur-s) var(--ease-spring); }
+#new .pick > label:active { scale: var(--press-scale); transition-duration: var(--dur-press); transition-timing-function: var(--ease-out); }
+#new .pick > :hover { color: var(--text); }
+#new .pick > :is([aria-pressed='true'], :has(:checked)) { border-color: var(--accent); background: var(--panel-2); box-shadow: inset 0 0 0 1px var(--accent); color: var(--text); }
+#new .pick input { position: absolute; inset: 0; margin: 0; opacity: 0; cursor: pointer; }
+#new small { margin-left: 8px; color: var(--muted); font: 400 13px/var(--lead-label) var(--mono); letter-spacing: var(--track-mono); }
+#new .ways { display: grid; grid-template-columns: 1.35fr 1fr; gap: 12px; }
+#new .ways button { display: block; min-height: 118px; padding: 18px 20px; border: 1px solid var(--frame); border-radius: var(--radius); background: var(--panel); color: var(--muted); font: 400 14px/var(--lead-body) var(--sans); text-align: left; vertical-align: top; cursor: pointer; --press-scale: 0.98; }
+#new .ways button:first-child { border-radius: 14px var(--radius) var(--radius) 14px; }
+#new .ways button:last-child { border-radius: var(--radius) 14px 14px var(--radius); }
+#new .ways button:hover { border-color: var(--accent); background: var(--panel-2); }
+#new .ways :is(b, span) { display: block; }
+#new .ways b { margin-bottom: 7px; color: var(--text); font: 400 21px/var(--lead-display) var(--display); letter-spacing: var(--track-display); }
+#new .own-agent { margin-top: 14px; padding: 6px 0; border: 0; background: none; color: var(--muted); font: 400 14px/var(--lead-label) var(--sans); text-decoration: underline; text-underline-offset: 4px; cursor: pointer; }
+#new .own-agent:hover { color: var(--text); }
+#new-status { margin: 8px 0 0; color: var(--text); font-size: 14px; line-height: var(--lead-dense); }
+#new-status:empty { display: none; }
+#new :is(button, label:has(:focus-visible)):focus-visible, #new label:has(:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
+@media (width < 1200px) { #new { grid-template-columns: minmax(0, 300px) minmax(0, 600px); gap: 44px; } }
+@media (height < 760px) {
+  #new { --gap: 20px; padding-block: 8px 14px; }
+  #new h2 { max-width: none; font-size: 32px; line-height: var(--lead-display); }
+  #new .ways button { min-height: 104px; padding: 14px 16px; }
+  #new .own-agent { margin-top: 8px; }
+}

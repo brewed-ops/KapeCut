@@ -4,6 +4,13 @@
 .files .titlebar .filter { margin-left: auto; }
 .files > p { margin: 0; padding: 4px 9px 0; color: var(--muted); font-size: 11px; line-height: var(--lead-dense); overflow-wrap: anywhere; }
 #files-path { flex: none; padding-top: 0; font: 500 10px/var(--lead-label) var(--mono); color: var(--dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#footage-copy { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 4px 8px; padding: 6px 9px 2px; }
+#footage-name { grid-column: 1 / -1; margin: 0; color: var(--text); font-size: 11px; line-height: var(--lead-dense); overflow-wrap: anywhere; }
+#footage-stop { height: var(--control-h-small); }
+.files.copying #files-empty { display: none; } /* the smallest window has no room for both */
+#footage-bar { width: 100%; height: 6px; appearance: none; border: 0; border-radius: 3px; overflow: hidden; background: var(--panel-2); }
+#footage-bar::-webkit-progress-bar { background: var(--panel-2); }
+#footage-bar::-webkit-progress-value { background: var(--accent); }
 #files-status:empty { display: none; }
 #files-status { overflow: auto; color: var(--accent); scrollbar-width: thin; scrollbar-color: var(--frame) transparent; } /* the tiles give way first; a line longer than that scrolls */
 /* A picture is a square; a tile with a name is two wide. dense: a picture after a name fills the gap before it. */

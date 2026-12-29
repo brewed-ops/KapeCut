@@ -8,11 +8,14 @@ import type { Size } from '../viewer/project'
 import { lineStep } from './activity'
 import { crew } from './crew-ui'
 import { clamp, MEMBERS, type CursorId, type Goal, type Point } from './motion'
+import { createLines, createShifts, createWander, heardWork, saysNow, type Rect as Room, type Work } from './work'
 import { gather, meet, nextBeat, partOf, quiet, savedStep, type Film, type Past, type Step, type Target } from './steps'
 
 const SOON = 120 // ms a save waits for the ones that come with it
 const BEAT = 900 // ms between two moves, so a run of saves is a few flights, not a swarm
-const QUIET = 10_000 // ms without a step, then a cursor goes home
+const QUIET = 10_000 // ms without a step, then the header says so
+const STAY = 2000 // ms a cursor stays where it has come to: nobody stands about on the film (#118)
+const LOST = 5000 // ms it may take to get there
 const MAX_LINES = 200
 const NEAR = 14 // px from its place, drift included: it has arrived
 const TAG = 74 // px a name tag takes beside its arrow, so on the last clips it stays off the panel next door
@@ -35,6 +38,8 @@ type Follow = {
   clip(part: FilmPart): Rect | undefined
   /** The Scene on the Stage, and its Design size. */
   stage(): { scene?: string; size: Size }
+  /** The film plays: nobody is out, all the computer can do is for its pictures. */
+  playing(): boolean
 }
 
 /** The middle of what shows of a thing in the box it scrolls in; the box's nearest edge once it is scrolled away. */
@@ -69,7 +74,7 @@ const tile = (file: string) => {
  * all; the log and the header work either way.
  */
 export function wireLive(opened: number, cursors: boolean) {
-  let follow: Follow = { film: () => ({ scenes: [], audio: [] }), code: () => undefined, rows: () => [], timeOf: () => NaN, parts: () => [], clip: () => undefined, stage: () => ({ size: { w: 1, h: 1 } }) }
+  let follow: Follow = { film: () => ({ scenes: [], audio: [] }), code: () => undefined, rows: () => [], timeOf: () => NaN, parts: () => [], clip: () => undefined, stage: () => ({ size: { w: 1, h: 1 } }), playing: () => false }
 
   /** The end of a Part's clip, in its own row. Before the Scene has the Part, and with the Lanes hidden: its moment there. */
   const clipEnd = (t: Extract<Target, { on: 'part' }>): Goal | undefined => {
@@ -128,17 +133,104 @@ export function wireLive(opened: number, cursors: boolean) {
       if (!landed && last && last.clip !== null && at && Math.hypot(at.x - last.x, at.y - last.y) < NEAR) {
         landed = performance.now()
         crew.tap(id)
+        if (homing.has(id)) stay(id, STAY)
       }
       // At a clip it takes hold and pulls at its end for a moment, as in a Replay build, then it lets go
       return last && target.on === 'part' && last.clip === undefined && landed && performance.now() - landed < HOLD ? { ...last, clip: 'end' } : last
     })
   }
 
+  // At work (#118): while the user's AI has a Run going, one or two cursors are where that work is and say what it is.
+  let work: Work | null = null
+  let looking: ReturnType<typeof setInterval> | undefined
+  const atWork = new Set<CursorId>()
+  const seed = Date.now() % 997
+  const wander = createWander(seed, () => atWork.has('timeline-scenes') && crew.tap('timeline-scenes', 0.45, false))
+  const along = createLines(seed)
+  const shifts = createShifts(seed)
+  /** Whether the Code panel shows this file, or any, where it can be seen. */
+  const showsCode = (file = follow.stage().scene) => !!file && !tabOf('code') && $('code-text').checkVisibility({ visibilityProperty: true }) && !!follow.code(file)
+  /** The place of the work now, clear of every word there. */
+  const room = (w: Work): Room | undefined => {
+    const box = $('tl-scroll').getBoundingClientRect()
+    const strips = [...$('strips').children] as HTMLElement[]
+    const strip = w.bench.on === 'scene' ? strips.find((el) => el.dataset.file === (w.bench as { file: string }).file) : undefined
+    const inFilm = strips.filter((el) => !el.classList.contains('off'))
+    const r = (strip ?? inFilm.at(-1))?.getBoundingClientRect()
+    if (!r || !box.width) {
+      // No film yet: where its first Scene comes, or under the words that say there is none
+      const first = $('to-come-first').firstElementChild?.getBoundingClientRect()
+      if (first?.width) return { left: first.left + 12, right: first.right - 14, top: first.top + first.height * 0.45, bottom: first.top + first.height * 0.75 }
+      const [panel, waits] = [$('timeline').getBoundingClientRect(), $('tl-waiting').getBoundingClientRect()]
+      if (!panel.width) return
+      const top = Math.min(panel.bottom - 34, Math.max(waits.bottom + 16, panel.top + panel.height * 0.6))
+      return { left: panel.left + panel.width * 0.3, right: panel.left + panel.width * 0.6, top, bottom: Math.max(top, panel.bottom - 34) }
+    }
+    const [top, bottom] = [r.top + r.height * 0.35, r.top + r.height * 0.7]
+    const all = w.bench.on === 'film' // from its first Strip to its last
+    const [left, right] = [Math.max((all ? inFilm[0].getBoundingClientRect() : r).left, box.left), Math.min(r.right, box.right)]
+    if ((strip || all) && right - left > 30) return { left: left + 12, right: right - 14, top, bottom }
+    if (box.right - r.right > 70) return { left: r.right + 12, right: Math.min(box.right - 20, r.right + 260), top, bottom }
+    // The film fills the view: the next Scene comes at its end
+    const end = Math.min(r.right, box.right) - 14
+    return { left: Math.max(box.left + 6, end - 90), right: Math.max(box.left + 8, end), top, bottom }
+  }
+  const toWork = (id: CursorId) => {
+    atWork.add(id)
+    crew.send(id, () => {
+      if (!work) return null
+      if (id === 'code') {
+        const r = $('code-text').getBoundingClientRect()
+        return r.width ? { ...along(performance.now(), { left: r.left + 34, right: r.right - 16, top: r.top, bottom: r.bottom - 14 }, crew.still()), edge: innerWidth } : null
+      }
+      const r = room(work)
+      return r ? { ...wander(performance.now(), r, crew.still()), above: !!$('strips').children.length || !!$('to-come-first').children.length, edge: $('timeline').getBoundingClientRect().right } : null
+    })
+  }
+  /** Who the work is with now is out, the others go home. One that is at a save just made comes when it is done there. */
+  const arrange = () => {
+    const now = work && cursors && !follow.playing() ? shifts(work, performance.now(), showsCode) : []
+    for (const id of atWork) {
+      if (now.includes(id)) continue
+      atWork.delete(id)
+      if (!homing.has(id)) (crew.say(id, null), crew.home(id))
+    }
+    for (const id of now) {
+      if (!atWork.has(id) && !homing.has(id)) toWork(id)
+      if (atWork.has(id)) crew.say(id, saysNow(work!, Date.now()))
+    }
+  }
+  const hear = (news: Parameters<typeof heardWork>[1]) => {
+    const was = work
+    work = heardWork(was, news, follow.film().scenes)
+    if (!work) return void (clearInterval(looking), arrange())
+    if (!was) looking = setInterval(arrange, 300)
+    arrange()
+    if (!cursors || !work.look || work.look === was?.look) return
+    const { id, file } = work.look
+    if (!tile(file)) return
+    crew.say(id, 'looking')
+    out(id, { on: 'tile', file })
+  }
+
   const homing = new Map<CursorId, ReturnType<typeof setTimeout>>()
   const goHome = (id: CursorId) => {
     clearTimeout(homing.get(id))
     homing.delete(id)
+    if (atWork.has(id) && cursors) return toWork(id)
+    crew.say(id, null)
     crew.home(id)
+  }
+  /** Home, or back to its work, after so many ms. */
+  const stay = (id: CursorId, ms: number) => {
+    clearTimeout(homing.get(id))
+    homing.set(id, setTimeout(() => goHome(id), ms))
+  }
+  /** Out to something that was done, for a moment. */
+  const out = (id: CursorId, target: Target) => {
+    if (follow.playing()) return
+    stay(id, LOST)
+    fly(id, target)
   }
   provide({
     'live-cursors': {
@@ -146,6 +238,7 @@ export function wireLive(opened: number, cursors: boolean) {
         const was = cursors
         cursors = !was
         if (!cursors) [...homing.keys()].forEach(goHome)
+        arrange()
         menusChanged()
         try {
           cursors = await kapecut.settings.setLiveCursors(!was)
@@ -221,9 +314,8 @@ export function wireLive(opened: number, cursors: boolean) {
     working = setTimeout(() => showWorking(false), QUIET)
     if (!cursors) return
     for (const [id, target] of Object.entries(now.moves) as [CursorId, Target][]) {
-      clearTimeout(homing.get(id))
-      homing.set(id, setTimeout(() => goHome(id), QUIET))
-      fly(id, target)
+      if (id === 'timeline-scenes' && atWork.has(id)) continue // it is there already, and what was saved is carried out by the show
+      out(id, target)
     }
   }
   const schedule = () => (timer ??= setTimeout(() => void act(), Math.max(SOON, moved + BEAT - performance.now())))
@@ -269,6 +361,7 @@ export function wireLive(opened: number, cursors: boolean) {
     else steps.forEach(take)
   }
   const readMore = () => (read = read.then(readOn).catch((e) => console.warn('[kapecut] The activity log could not be read:', e)))
+  void kapecut.agent.onNews(hear).catch((e) => console.error('[kapecut] What your AI does could not be heard:', e))
   kapecut.activity.onAdded(() => void readMore())
   void readMore()
 
@@ -278,5 +371,12 @@ export function wireLive(opened: number, cursors: boolean) {
     /** The Agent saved a file. done: the Notes it marked done, when it is notes.json. */
     saved,
     take,
+    /** Whether the user wants them to fly. */
+    cursors: () => cursors,
+    /** The film begins to play: all go home. Who is at work comes back once it stands still. */
+    giveWay() {
+      arrange()
+      ;[...homing.keys()].forEach(goHome)
+    },
   }
 }

@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { faded, lineMoved, louder, pointAdded, pointAt, pointMoved, pointRange, pointRemoved, slipped, slipRange, split, trimmed, trimRange } from './sound-edits'
+import { faded, lineMoved, louder, pointAdded, pointAt, pointMoved, pointRange, pointRemoved, slipped, slipRange, split, trimmed, trimRange, voiceLike } from './sound-edits'
 
 const F = 1 / 30
 const plain = { file: 'a.wav', start: 2, volume: 0.5 } // of a file 10 s long: on from 2 to 12
@@ -86,4 +86,14 @@ test('louder and quieter keep the shape of the line', () => {
 
 test('the point at a moment of the film, half a Frame off at most', () => {
   expect([pointAt(drawn, 10, 5.01, F / 2), pointAt(drawn, 10, 5.1, F / 2), pointAt(plain, 10, 5, F / 2), pointAt({ ...drawn, from: 4 }, 10, 1, F / 2)]).toEqual([0, undefined, undefined, undefined])
+})
+
+test("of a clip's voice only how loud it is can change: the entry keeps its Scene and times, another time is refused (ADR 0017)", () => {
+  const voice = { file: 'me.voice.flac', scene: 'a.html', start: 0.5, from: 12, to: 15, volume: 1 }
+  const piece = { file: 'me.voice.flac', start: 7, from: 12, to: 14, volume: 1 } // as the film shows it now
+  expect(voiceLike(voice, piece, { ...piece, volume: 0.4 })).toEqual({ ...voice, volume: 0.4 })
+  const points = [{ time: 13, volume: 0.2 }]
+  expect(voiceLike(voice, piece, { ...piece, points })).toEqual({ ...voice, points })
+  expect(voiceLike({ ...voice, points }, { ...piece, points }, piece)).toEqual(voice)
+  for (const next of [{ ...piece, start: 7.1 }, { ...piece, from: 12.5 }, { ...piece, fadeIn: 0.2 }]) expect(voiceLike(voice, piece, next)).toBeUndefined()
 })

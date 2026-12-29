@@ -83,7 +83,7 @@ const apart = (page: Page, file: string, t: number) =>
     return worst
   }, [file, t] as const)
 const draws = (page: Page) => page.evaluate(() => [...document.querySelectorAll<HTMLIFrameElement>('#stage iframe')].map((f) => (f.contentWindow as unknown as SceneWin).draws))
-const chips = (page: Page) => page.locator('#replay-stage .chips span').allTextContents()
+const chips = (page: Page) => page.locator('#replay-now .chips span').allTextContents()
 
 test('pieces come one by one over a soft picture, and each Scene ends as its true Frame; no Scene draws meanwhile', async () => {
   await withFilm({ 'one.html': scene(), 'two.html': scene({ block: '#00c060' }) }, async (page) => {
@@ -122,6 +122,41 @@ test('pieces come one by one over a soft picture, and each Scene ends as its tru
     await expect(page.locator('#main')).toHaveAttribute('data-replay', 'play')
     await expect(page.locator('#replay-stage .film')).toBeHidden() // the film itself
   })
+})
+
+test('what is being placed is named beside the picture, never on it: every shape of film, both windows', async () => {
+  const long = `[{ lane: 'layout', label: 'a coffee machine with a long name', from: 0, to: 2, box: { x: 30, y: 50, w: 40, h: 40 } }, { lane: 'type', label: 'Our coffee shop is almost open', from: 0, to: 2, box: { x: 5, y: 5, w: 90, h: 20 } }]`
+  for (const size of [{ w: 108, h: 192 }, { w: 108, h: 108 }, { w: 192, h: 108 }]) {
+    const sized = (html: string) => html.replace('width="192" height="108"', `width="${size.w}" height="${size.h}"`)
+    await withFilm({ 'the-first-pour.html': sized(scene({ parts: long })), 'two.html': sized(scene({ parts: long })) }, async (page) => {
+      await expect(page.locator('#part-lanes button')).toHaveCount(4) // both Scenes are open
+      for (const window of [{ width: 1000, height: 600 }, { width: 1280, height: 900 }]) {
+        await page.setViewportSize(window)
+        await start(page)
+        await pass(page, 0.4)
+        await expect(page.locator('#replay-now .badge')).toBeVisible() // it is called a replay from the first key on
+        await pass(page, 2.8)
+        const where = `${size.w} x ${size.h} in ${window.width} x ${window.height}`
+        expect(await chips(page), where).toHaveLength(3)
+        const seen = await page.evaluate(() => {
+          const rect = (el: Element) => { const { left, top, right, bottom } = el.getBoundingClientRect(); return { left, top, right, bottom } }
+          const all = [...document.querySelectorAll('#replay-now .chips span, #replay-now .badge')].filter((el) => el.checkVisibility())
+          return { film: rect(document.querySelector('#stage')!), row: rect(document.querySelector('#replay-now')!.parentElement!), all: all.map(rect), badge: rect(document.querySelector('#replay-now .badge')!), last: document.querySelector('#replay-now .chips span:last-child')!.checkVisibility() }
+        })
+        expect(seen.last, `the newest is named, ${where}`).toBe(true)
+        expect(seen.all.length, where).toBeGreaterThan(1)
+        for (const [i, r] of seen.all.entries()) {
+          expect(r.bottom <= seen.film.top || r.right <= seen.film.left || r.left >= seen.film.right, `${i} off the picture, ${where}`).toBe(true)
+          expect([r.left >= seen.row.left, r.right <= seen.row.right, r.top >= seen.row.top - 1, r.bottom <= seen.row.bottom + 1], `${i} in the row, ${where}`).toEqual([true, true, true, true])
+          expect(r.right - r.left, `${i} wide enough to read, ${where}`).toBeGreaterThan(36)
+          if (i) expect(r.left, `${i} beside the one before, ${where}`).toBeGreaterThanOrEqual(seen.all[i - 1].right)
+        }
+        await page.keyboard.press('Escape')
+        await expect(page.locator('#replay-now')).toBeHidden()
+        await expect(page.locator('#note')).toBeVisible()
+      }
+    }, size)
+  }
 })
 
 test('a Part with no box has no piece; a Scene without Parts shows its picture; a broken Scene its error', async () => {

@@ -39,14 +39,17 @@ export const PLATFORMS = [
   },
 ]
 
+// Apps for a wide film. They show it whole, with nothing over it that has published numbers: no safe zone.
+export const WIDE_PLATFORMS = [{ id: 'youtube', name: 'YouTube' }]
+
 const [W, H] = [1080, 1920]
 
 /** Whether a Design size { w, h } is 9:16: the only shape these apps show full screen. */
 export const isNineSixteen = ({ w, h }) => Math.abs(w / h - W / H) < 0.005
 
-/** project.json's `platforms`, checked, each once and in the order above. Throws a message fit to show the user. */
+/** project.json's `platforms`, checked, each once and in the order above, the wide ones last. Throws a message fit to show the user. */
 export function readPlatforms(list) {
-  const ids = PLATFORMS.map((p) => p.id)
+  const ids = [...PLATFORMS, ...WIDE_PLATFORMS].map((p) => p.id)
   if (!Array.isArray(list) || !list.every((id) => ids.includes(id))) throw new Error(`project.json: "platforms" must be a list of ${ids.join(', ')}`)
   return ids.filter((id) => list.includes(id))
 }

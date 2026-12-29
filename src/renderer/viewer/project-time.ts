@@ -5,6 +5,8 @@ import * as rules from '../../../skills/kapecut/strips.mjs'
 export const frameCount: (len: number, fps: number) => number = rules.frameCount
 /** The Frame showing at time t. */
 export const frameAt: (t: number, fps: number) => number = rules.frameAt
+/** The Frame nearest to time t, for a time that was measured (a cut of a video). */
+export const frameNear = (t: number, fps: number) => Math.round(t * fps)
 /** Time t moved to the Frame nearest to it, when that is no more than `within` Frames away. */
 export function onFrame(t: number, fps: number, within = 1) {
   const f = Math.round(t * fps)

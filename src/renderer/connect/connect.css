@@ -1,0 +1,26 @@
+/* Connect your AI (#112): one decision at a time, over whatever asked for it. The approved mockup is its reference. */
+#connect-ai { width: min(440px, calc(100vw - 96px)); max-height: calc(100dvh - 48px); padding: 26px; border: 1px solid var(--frame); border-radius: var(--radius-float); background: linear-gradient(var(--panel) 0 0), var(--bg); color: var(--text); box-shadow: var(--shadow); } /* solid in Light and Glass too */
+#connect-ai::backdrop { background: var(--scrim); }
+#connect-ai h2 { margin: 0; color: var(--text); font: 400 24px/var(--lead-display) var(--display); letter-spacing: var(--track-display); }
+#connect-ai-text { margin: 10px 0 0; color: var(--muted); font-size: 15px; line-height: var(--lead-body); }
+#connect-ai-choices { display: grid; gap: 8px; margin-top: 18px; }
+#connect-ai-choices button { display: grid; grid-template-columns: 1fr auto; gap: 4px 12px; padding: 14px 16px; border: 1px solid var(--frame); border-radius: var(--radius); background: var(--panel-2); color: var(--text); font: 400 14px/var(--lead-dense) var(--sans); text-align: left; cursor: pointer; }
+#connect-ai-choices button:hover { border-color: var(--accent); }
+#connect-ai-choices b { font-size: 16px; font-weight: 600; line-height: var(--lead-label); }
+#connect-ai-choices em { color: var(--accent); font: 500 12px/var(--lead-label) var(--sans); align-self: center; }
+#connect-ai-choices span { grid-column: 1 / -1; color: var(--muted); }
+#connect-ai-read { margin: 10px 0 0; color: var(--muted); font-size: 12px; line-height: var(--lead-dense); }
+#connect-ai-steps { list-style: none; display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin: 20px 0 0; padding: 0; color: var(--muted); font: 500 12px/var(--lead-label) var(--sans); }
+#connect-ai-steps li { display: grid; gap: 8px; }
+#connect-ai-steps li::before { content: ''; height: 4px; border-radius: 2px; background: var(--frame); }
+#connect-ai-steps li.on::before { background: var(--accent); }
+#connect-ai-steps li[aria-current] { color: var(--text); }
+#connect-ai-steps li[aria-current]::before { opacity: 0.45; } /* at work, not done */
+#connect-ai-status { min-height: 1.35em; margin: 16px 0 0; color: var(--text); font-size: 14px; line-height: var(--lead-dense); font-variant-numeric: tabular-nums; }
+#connect-ai-status:empty { display: none; }
+#connect-ai .row { display: flex; align-items: center; gap: 18px; margin-top: 18px; }
+#connect-ai .row button { height: 40px; font-size: 14px; line-height: var(--lead-label); }
+#connect-ai .primary { padding: 0 20px; }
+#connect-ai-later { padding: 0 2px; border: 0; background: none; color: var(--muted); font: 400 14px/var(--lead-label) var(--sans); text-decoration: underline; text-underline-offset: 4px; cursor: pointer; }
+#connect-ai-later:hover { color: var(--text); }
+#connect-ai button:not(.primary):focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }

@@ -12,16 +12,26 @@ type Options = {
   draw: (t: number) => unknown
   /** The stretch it plays again and again, asked on each picture; undefined: it plays to the end. Whole Frames, `end` the time the last one ends. */
   loop?: () => { start: number; end: number } | undefined
+  /** It begins to play, at any speed: before the first picture of it. */
+  onStart?: () => void
   /** Playback at normal speed forward started at time t, or went on from there (the Audio follows it). At another speed there is no sound. */
   onPlay?: (t: number) => void
   /** That stopped: another speed, pause, step, scrub, the last Frame or a reload. */
   onStop?: () => void
+  /** The film time that leaves the speaker now, undefined without a sound. The picture keeps to it: the sound card has a clock of
+   *  its own, and what it says of its delay is not exact. */
+  heard?: () => number | undefined
   now?: () => number
   raf?: (cb: () => void) => unknown
 }
 
+const FAR = 0.5 // seconds: a sound this far off stands still or was moved, so it says nothing about the clock
+const CATCH_UP = 0.05 // of the speed at most, which nobody sees
+const SETTLE = 0.5 // seconds: slow enough that a jump in what the sound card says does not shake the picture
+const STALL = 0.25 // seconds without a picture: the page stood still, so one reading right after says little
+
 /** Play / pause, scrub and Frame step over `total` seconds (the viewer's whole Project). Frame f is at f / fps. */
-export function createTransport({ fps, total, start: time = 0, draw, loop = () => undefined, onPlay, onStop, now = () => performance.now(), raf = requestAnimationFrame }: Options) {
+export function createTransport({ fps, total, start: time = 0, draw, loop = () => undefined, onStart, onPlay, onStop, heard = () => undefined, now = () => performance.now(), raf = requestAnimationFrame }: Options) {
   let run = 0 // bumped on every play / pause so a stale animation frame stops itself
   let speed = 0 // times normal, below 0 backward, 0 paused
   let reloading = false // the Scene page is being replaced; drawing into it now would hit a half-loaded page
@@ -76,16 +86,28 @@ export function createTransport({ fps, total, start: time = 0, draw, loop = () =
       const me = run
       let from = time
       let start = now()
+      let shift = 0 // seconds the picture was moved to keep to the sound
+      let before = start
       speed = at
+      onStart?.()
       if (tr.sounds) onPlay?.(from)
       const tick = () => {
         if (me !== run) return
-        let t = from + (speed * (now() - start)) / 1000
+        const at = now()
+        const passed = (at - before) / 1000
+        before = at
+        let t = from + (speed * (at - start)) / 1000 + shift
+        const off = tr.sounds ? (heard() ?? t) - t : 0
+        if (Math.abs(off) < FAR && passed < STALL) {
+          const by = Math.sign(off) * Math.min(Math.abs(off) * Math.min(1, passed / SETTLE), CATCH_UP * passed)
+          shift += by
+          t += by
+        }
         const round = loop()
         if (round && (speed > 0 ? t >= round.end : t < round.start)) {
           const length = round.end - round.start
           t = round.start + ((((t - round.start) % length) + length) % length)
-          ;[from, start] = [t, now()]
+          ;[from, start, shift] = [t, now(), 0]
           if (tr.sounds) onPlay?.(t)
         } else if (!round && (speed > 0 ? t >= end() : t <= 0)) tr.pause()
         tr.seek(t)

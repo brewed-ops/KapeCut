@@ -32,6 +32,22 @@ describe('transport', () => {
     expect(drawn).toEqual([1.5, 1.5])
   })
 
+  it('says that it starts before the first picture, at any speed, and not while Scenes load', async () => {
+    const [heard, clock] = [[] as string[], fakeClock()]
+    const tr = createTransport({ fps: 30, total: 3, draw: () => void heard.push('picture'), onStart: () => void heard.push(`start ${tr.playing}`), now: clock.now, raf: clock.raf })
+    tr.play()
+    expect(heard).toEqual(['start true'])
+    clock.tick(16)
+    expect(heard).toEqual(['start true', 'picture'])
+    heard.length = 0
+    tr.play(-2)
+    expect(heard).toEqual(['start true'])
+    tr.pause()
+    heard.length = 0
+    await tr.reload(async () => (tr.play(), { total: 3 }))
+    expect(heard).toEqual(['picture'])
+  })
+
   it('steps exactly one Frame and draws Frame f at f / fps', () => {
     const { tr, drawn } = setup()
     tr.step(1)
@@ -248,5 +264,57 @@ describe('transport', () => {
       clock.tick(9000)
       expect([tr.frame, tr.playing]).toEqual([149, false])
     })
+  })
+})
+
+describe('the picture keeps to the sound that is heard', () => {
+  /** Plays `minutes` at 60 pictures a second with a sound card whose clock runs `off` times too fast and is heard `late` seconds late. */
+  function played(minutes: number, off: number, late = 0) {
+    const clock = fakeClock()
+    let begun: { t: number; at: number } | undefined
+    const heard = () => begun && begun.t + ((clock.now() - begun.at) / 1000) * (1 + off) - late
+    const drawn: number[] = []
+    const tr = createTransport({ fps: 30, total: minutes * 60 + 60, draw: (t) => void drawn.push(t), now: clock.now, raf: clock.raf, heard, onPlay: (t) => (begun = { t, at: clock.now() }), onStop: () => (begun = undefined) })
+    tr.play()
+    let worst = 0
+    let back = 0
+    for (let i = 0; i < minutes * 60 * 60; i++) {
+      clock.tick(1000 / 60)
+      if (i > 120) worst = Math.max(worst, Math.abs(tr.time - heard()!)) // two seconds to settle
+      if (drawn.length > 1 && drawn.at(-1)! < drawn.at(-2)!) back++
+    }
+    return { worst, back, tr, drawn }
+  }
+
+  it('after 10 minutes on a sound card that runs a thousandth off, the two are within a third of a Frame', () => {
+    for (const off of [0.001, -0.001]) {
+      const { worst, back } = played(10, off)
+      expect(worst).toBeLessThan(1 / 90) // alone they would be 0.6 s apart
+      expect(back).toBe(0)
+    }
+  })
+
+  it('a start that is heard later than the computer said is made good, and no picture goes back', () => {
+    const { worst, back } = played(0.2, 0, 0.09)
+    expect(worst).toBeLessThan(1 / 60)
+    expect(back).toBe(0)
+  })
+
+  it('a sound that stands still or jumps does not take the picture with it', () => {
+    const clock = fakeClock()
+    const tr = createTransport({ fps: 30, total: 60, draw: () => {}, now: clock.now, raf: clock.raf, heard: () => 0 })
+    tr.play()
+    for (let i = 0; i < 600; i++) clock.tick(1000 / 60)
+    expect(tr.time).toBeGreaterThan(9)
+  })
+
+  it('after the page stood still, the first picture is where the clock says; the sound counts again from the next on', () => {
+    const clock = fakeClock()
+    const tr = createTransport({ fps: 30, total: 60, draw: () => {}, now: clock.now, raf: clock.raf, heard: () => clock.now() / 1000 - 0.1 })
+    tr.play()
+    clock.tick(500)
+    expect(tr.time).toBe(0.5)
+    for (let i = 0; i < 300; i++) clock.tick(1000 / 60)
+    expect(Math.abs(tr.time - (clock.now() / 1000 - 0.1))).toBeLessThan(0.01)
   })
 })

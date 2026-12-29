@@ -15,10 +15,9 @@
 main:not([data-replay]) #replay-state, [data-replay] :is(#play-state, #frame-no) { display: none; } /* the Frame makes room for the longer words */
 [data-replay] #clock { overflow: hidden; } /* never over the transport */
 
-/* The Stage: empty but for the key, then the badge that says what this is. */
+/* The Stage: empty but for the key, then the pieces as they come in. */
 #replay-stage { position: absolute; inset: 0; z-index: 1; pointer-events: none; } /* over the Note marks, under the cursors */
 #replay-stage .cover { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: 12px; background: var(--replay-stage); pointer-events: auto; }
-#replay-stage { container-type: size; }
 #replay-stage .film { position: absolute; inset: 0; width: 100%; height: 100%; }
 #replay-stage .done { font: 11px/var(--lead-label) var(--mono); }
 #replay-stage .eyebrow { color: var(--replay-text); }
@@ -26,13 +25,19 @@ main:not([data-replay]) #replay-state, [data-replay] :is(#play-state, #frame-no)
 #replay-stage .key { padding: 12px 20px 13px; border: 0; border-radius: 8px; background: var(--keycap); box-shadow: 0 5px 0 var(--keycap-edge); color: var(--on-crew); font: 600 15px/var(--lead-label) var(--mono); cursor: pointer; }
 #replay-stage .key:focus-visible { outline: 2px solid var(--accent); outline-offset: 7px; }
 #replay-stage .key.down { translate: 0 4px; background: var(--accent); color: var(--bg); box-shadow: 0 1px 0 var(--keycap-edge); }
-#replay-stage .badge { position: absolute; top: 10px; right: 10px; display: flex; align-items: center; gap: 6px; padding: 4px 8px; border-radius: 4px; background: var(--zone-ring); color: var(--replay-text); font: 600 11px/var(--lead-label) var(--mono); white-space: nowrap; }
-#replay-stage .chips { position: absolute; top: 10px; left: 10px; display: flex; flex-direction: column; align-items: flex-start; gap: 4px; max-width: calc(100% - 20px); }
-#replay-stage .chips span { max-width: min(100%, 220px); padding: 4px 7px; border-radius: 4px; background: var(--zone-ring); color: var(--replay-dim); font: 10px/var(--lead-label) var(--mono); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-#replay-stage .chips span::before { content: ''; display: inline-block; width: 6px; height: 6px; margin-right: 6px; border-radius: 50%; background: var(--lane); vertical-align: 1px; }
-#replay-stage .chips b { color: var(--replay-text); font-weight: 500; }
-@container (width < 460px) { #replay-stage .chips { top: 40px; } } /* under the badge: no room beside it */
-#replay-stage .badge::before { content: ''; width: 6px; height: 6px; border-radius: 50%; background: var(--accent); }
+
+/* The Stage's title row while the Crew builds: what is being placed, and that it is a replay. Outside the picture, whose first line
+   is often a big title. The row's own words and tools, which take no click before the film plays, make room for it. */
+#replay-now { flex: 1 1 0; min-width: 0; display: flex; align-items: center; gap: 12px; }
+main:not(:is([data-replay='press'], [data-replay='build'], [data-replay='back'])) #replay-now, :is([data-replay='press'], [data-replay='build'], [data-replay='back']) #view .titlebar > :not(.title, #replay-now) { display: none; }
+#replay-now .chips { flex: 1 1 0; min-width: 0; display: flex; gap: 12px; }
+#replay-now .chips > span { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; color: var(--text); font: 500 11px/var(--lead-label) var(--sans); white-space: nowrap; }
+#replay-now i { color: var(--dim); font-style: normal; }
+#replay-now b { font-weight: 500; }
+#replay-now .badge { flex: none; display: flex; align-items: center; color: var(--text); font: 600 11px/var(--lead-label) var(--mono); white-space: nowrap; }
+#replay-now .badge::before { content: ''; width: 6px; height: 6px; margin-right: 6px; border-radius: 50%; background: var(--accent); }
+@container (width < 640px) { #replay-now i { display: none; } } /* the dot says whose it is */
+@container (width < 400px) { #replay-now .badge span, #replay-now .chips > :nth-child(2):not(:last-child) { display: none; } } /* the Scene and the newest piece */
 
 /* Not there yet, or not part of it: Notes and the safe zone wait for the film to play. */
 [data-replay]:not([data-replay='play']) :is(#marks, #zone, #note-lane > *), [data-replay] :is(#code-text, #code-problem, #crew-lines, #crew-empty) { visibility: hidden; }

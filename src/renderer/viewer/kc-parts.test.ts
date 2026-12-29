@@ -11,13 +11,13 @@ const GROUND = { id: 'ground', lane: 'light', label: 'ink', from: 0, color: '#12
 
 type Drawn = Record<string, any>
 /** A Scene of 3 s with these Parts. edits: what KapeCut's page gives it. files: what it can read when no page gives any. */
-function open(list: unknown[], { edits, files, href = 'kapecut://app/project/scene-1.html' }: { edits?: unknown; files?: Record<string, string>; href?: string } = {}) {
+function open(list: unknown[], { edits, captions, files, wait, href = 'kapecut://app/project/scene-1.html' }: { wait?: () => Promise<void>; edits?: unknown; captions?: unknown; files?: Record<string, string>; href?: string } = {}) {
   const said: string[] = []
   const asked: string[] = []
   const window: Record<string, any> = { TOTAL: 3, location: new URL(href), URL, console: { warn: (m: string) => said.push(m) } }
   window.window = window.top = window
   window.document = { body: { append: (el: { textContent: string }) => said.push(`page: ${el.textContent}`) }, createElement: () => ({ style: {} }) }
-  if (!files) window.kapecutEdits = () => ({ size: SIZE, edits })
+  if (!files) window.kapecutEdits = () => ({ size: SIZE, edits, captions })
   window.XMLHttpRequest = class {
     status = 0
     responseText = ''
@@ -33,8 +33,8 @@ function open(list: unknown[], { edits, files, href = 'kapecut://app/project/sce
   }
   runInNewContext(HELPER, window)
   let drawn: Drawn = {}
-  const renderAt = window.kcParts(list, (_t: number, p: Drawn) => void (drawn = p))
-  return { window, live: window.kcParts.live, said, asked, at: (t: number) => (renderAt(t), drawn), parts: () => JSON.parse(JSON.stringify(window.PARTS)) }
+  const renderAt = window.kcParts(list, (_t: number, p: Drawn) => ((drawn = p), wait?.()))
+  return { window, live: window.kcParts.live, said, asked, renderAt, at: (t: number) => (renderAt(t), drawn), parts: () => JSON.parse(JSON.stringify(window.PARTS)) }
 }
 
 describe('a Scene that gives its Parts to kcParts', () => {
@@ -241,5 +241,85 @@ describe('readEdits', () => {
     expect(file({ version: 1, scenes: { 'a.html': 7, 'b.html': {} } })).toEqual({ scenes: { 'b.html': {} }, problems: ['edits.json: "a.html" must be an object'] })
     expect(readEdits('{').problems.join()).toMatch(/not valid JSON/)
     expect(readEdits(' '.repeat(2 ** 20 + 1)).problems.join()).toMatch(/too big/)
+  })
+})
+
+describe('captions, which KapeCut gives a Scene beside its own Parts (#120)', () => {
+  const SAYS = { id: 'says-talk-0', lane: 'type', text: 'Hello there', from: 1, to: 2, x: 120, y: 1000, w: 660, h: 190, size: 63, turn: 0, opacity: 1, color: '#ffffff', ground: '#111111', accent: '#ffcc00', font: 'sans-serif', rows: [1000, 240], words: [[1, 1.3], [1.4, 1.8]] }
+  /** A canvas that writes down the words drawn on it, each letter as wide as half its size. */
+  function canvas(window: Record<string, any>, scale = 1) {
+    const drawn: { text: string; x: number; y: number; color: string; size: number }[] = []
+    const boxes: number[][] = []
+    const g: Record<string, any> = {
+      canvas: { width: SIZE.w * scale }, font: '', fillStyle: '',
+      measureText: (s: string) => ({ width: (s.length * parseFloat(g.font.split(' ')[1])) / 2 }),
+      fillText: (text: string, x: number, y: number) => void drawn.push({ text, x: g.at[0] + x, y: g.at[1] + y, color: g.fillStyle, size: parseFloat(g.font.split(' ')[1]) }),
+      setTransform: (k: number) => void ((g.k = k), (g.at = [0, 0])), translate: (x: number, y: number) => void (g.at = [x, y]), rotate: () => {},
+      beginPath: () => {}, fill: () => {}, save: () => {}, restore: () => {}, roundRect: (x: number, y: number, w: number, h: number) => void boxes.push([g.at[0] + x, g.at[1] + y, w, h]),
+    }
+    window.document.getElementById = () => ({ getContext: () => g })
+    return { drawn, boxes, g }
+  }
+
+  it('are Parts like any other: listed, and changed by hand', () => {
+    const { live, parts } = open([TITLE], { captions: [SAYS], edits: { 'says-talk-0': { text: 'Hello Lumen' } } })
+    expect(parts().map((p: Drawn) => p.id)).toEqual(['title', 'says-talk-0'])
+    expect(parts()[1]).toMatchObject({ label: 'Hello Lumen', from: 1, to: 2 })
+    expect(live.own['says-talk-0'].text).toBe('Hello there')
+    live.captions([])
+    expect(parts().map((p: Drawn) => p.id)).toEqual(['title'])
+    expect([...live.gone]).toEqual(['says-talk-0'])
+    live.captions([SAYS])
+    expect(parts()[1].label).toBe('Hello Lumen') // the edit was kept
+  })
+
+  it('are drawn over the Scene, inside their box, the word that is said in the accent', () => {
+    const { window, at } = open([GROUND], { captions: [SAYS] })
+    const { drawn, boxes, g } = canvas(window, 0.5)
+    at(0.9)
+    expect(drawn).toEqual([])
+    at(1.5)
+    expect(drawn.map((d) => [d.text, d.color])).toEqual([['Hello', '#ffffff'], ['there', '#ffcc00']])
+    expect(g.k).toBe(0.5)
+    const [x, y, w, h] = boxes[0]
+    expect([x >= 120, x + w <= 780, y >= 1000, y + h <= 1190]).toEqual([true, true, true, true])
+    at(2)
+    expect(drawn).toHaveLength(2) // it is over
+  })
+
+  it('take two rows at most, and get smaller when that is not enough', () => {
+    const { window, at, live } = open([GROUND], { captions: [{ ...SAYS, accent: '#ffffff' }], edits: { 'says-talk-0': { text: 'a much longer line than anybody would ever say in one breath' } } })
+    const { drawn, boxes } = canvas(window)
+    at(1.5)
+    expect(new Set(drawn.map((d) => d.y)).size).toBe(2)
+    expect(drawn[0].size).toBeLessThan(63)
+    expect(boxes[0][0]).toBeGreaterThanOrEqual(120)
+    live.set({ 'says-talk-0': { text: 'one\ntwo\nthree' } })
+    drawn.length = 0
+    at(1.5)
+    expect(new Set(drawn.map((d) => d.y)).size).toBe(2)
+  })
+
+  it('go to the other place when the Scene has words of its own there', () => {
+    const own = { ...TITLE, from: 0, to: 3, y: 1050 }
+    expect(open([own], { captions: [SAYS] }).live.own['says-talk-0'].y).toBe(240)
+    expect(open([{ ...own, y: 600 }], { captions: [SAYS] }).live.own['says-talk-0'].y).toBe(1000)
+    expect(open([{ ...own, to: 0.8 }], { captions: [SAYS] }).live.own['says-talk-0'].y).toBe(1000) // gone by then
+  })
+
+  it('end with the Scene', () => {
+    const { parts } = open([GROUND], { captions: [{ ...SAYS, from: 2.5, to: 3.6 }, { ...SAYS, id: 'late', from: 3.6, to: 4 }] })
+    expect(parts().slice(1).map((p: Drawn) => [p.id, p.to])).toEqual([['says-talk-0', 3]])
+  })
+
+  it('come after a Scene that takes its time to draw', async () => {
+    let own = () => {}
+    const { window, renderAt } = open([GROUND], { captions: [SAYS], wait: () => new Promise<void>((r) => (own = r)) })
+    const { drawn } = canvas(window)
+    const done = renderAt(1.5)
+    expect(drawn).toEqual([])
+    own()
+    await done
+    expect(drawn).toHaveLength(2)
   })
 })

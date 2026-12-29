@@ -16,9 +16,10 @@ import { homedir, tmpdir } from 'node:os'
 import { delimiter, dirname, join, relative, resolve } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import './kc-parts.js' // puts kcParts on globalThis
+import { captionParts, readWords, WORDS } from './captions.mjs'
 import { covered, readPlatforms } from './safe-zones.mjs'
 import { sameFilm, tryParts } from './same-film.mjs'
-import { playSound, readCut } from './sounds.mjs'
+import { isVoiceOf, outOfStep, playSound, readCut } from './sounds.mjs'
 import { joinFrames, joinProgress, momentAt, momentPast, plainEntry, playStrip, readStrip } from './strips.mjs'
 
 const HERE = dirname(fileURLToPath(import.meta.url))
@@ -30,6 +31,9 @@ const HELPER = join(HERE, 'kc-parts.js')
 // What draws a join (ADR 0013), run in a page of the check.
 const JOINS = readFileSync(join(HERE, 'joins.mjs'), 'utf8').replace(/^export /gm, '')
 const LIMIT = 15_000 // KapeCut waits this long for window.ready
+// Where KapeCut keeps the ffmpeg and ffprobe it fetched (src/main/video-tools.ts): not on the PATH of an Agent started outside it.
+const DATA = { win32: process.env.APPDATA, darwin: join(homedir(), 'Library', 'Application Support') }[process.platform] ?? process.env.XDG_CONFIG_HOME ?? join(homedir(), '.config')
+const OWN_TOOLS = join(DATA, 'KapeCut', 'video-tools')
 
 const quit = (message) => {
   writeSync(2, `${message}\n`) // sync: process.exit can cut off an async write to a pipe (macOS)
@@ -91,6 +95,10 @@ const editsFile = join(dir, 'edits.json')
 const { scenes: edits, problems: editProblems } = globalThis.kcParts.readEdits(existsSync(editsFile) ? readFileSync(editsFile, 'utf8') : '')
 /** A Scene's path as edits.json has it. */
 const editKey = (file) => String(file).split('/').filter((p) => p && p !== '.').join('/')
+// What KapeCut heard in the user's clips (#120): it puts the captions in the Scenes, here as there.
+const wordsFile = join(dir, WORDS)
+const words = readWords(existsSync(wordsFile) ? readFileSync(wordsFile, 'utf8') : '')
+const captionsOf = (file) => captionParts({ file, audio: project.audio, words, size, platforms, captions: project.captions })
 const lost = (id, file) => `edits.json: "${id}" in ${file} changes nothing, as its Part is gone. It is kept`
 /** Is each kc-parts.js the Scene loads there, and the one of this folder? Without it the page cannot be opened alone. */
 function checkHelper(urls, errors, warnings) {
@@ -133,7 +141,7 @@ async function newPage(browser, file) {
   // KapeCut's /kc-video.js is not there outside KapeCut: the stand-in draws the video, and the load error is expected.
   await page.addInitScript({ path: STAND_IN })
   await page.addInitScript({ path: HELPER })
-  await page.addInitScript((given) => void (window.kapecutEdits = () => given), { size, edits: editsOf(file) })
+  await page.addInitScript((given) => void (window.kapecutEdits = () => given), { size, edits: editsOf(file), captions: captionsOf(file) })
   return page
 }
 
@@ -196,6 +204,9 @@ async function checkJoins(browser, out) {
   }
 }
 
+/** The voices of clips that this Scene shows (ADR 0017). */
+const voicesOf = (file) => (Array.isArray(project.audio) ? project.audio : []).filter((a) => a && isVoiceOf(a, file))
+
 let parts = 0
 let editable = 0
 /** own: the Strips of this Scene that say more than its name, as { n, strip }, n counted from 1. */
@@ -252,13 +263,26 @@ async function checkScene(browser, url, out, own, warnings, file, lines) {
       const shown = [['start', 0], ['middle', Math.floor(last / 2)], ['end', last]].map(([name, f]) => [name, momentAt(play, f / fps, fps)])
       if (!strip.off) stills.push(...shown.map(([name, t]) => [join(dirname(out), `strip-${n}-${name}`), t]))
     }
+    const voices = voicesOf(file).map((voice) => ({ voice, length: lengthOf(join(dir, voice.file)) }))
+    // Drawn to compare them with the voice, no still kept: near each end of a voice and in its middle.
+    for (const { voice: v, length = 0 } of voices) {
+      const long = Math.min(v.to ?? length, length || Infinity) - (v.from ?? 0)
+      if (long > 0) stills.push(...[2 / fps, long / 2, long - 3 / fps].map((s) => [undefined, v.start + s]).filter(([, t]) => t >= 0 && t < total))
+    }
+    const parted = new Set()
     for (const [path, t] of stills) {
       const draw = ({ t, limit }) => {
         const late = new Promise((_, reject) => setTimeout(() => reject(new Error(`renderAt(${t}) never returned (waited ${limit / 1000}s)`)), limit))
         return Promise.race([window.renderAt(t), late])
       }
+      await page.evaluate(() => void (window.kcVideoAsked = []))
       await page.evaluate(draw, { t, limit: LIMIT })
-      await page.locator('#c').screenshot({ path: `${path}.png` })
+      if (path) await page.locator('#c').screenshot({ path: `${path}.png` })
+      const asked = voices.length ? await page.evaluate(() => window.kcVideoAsked) : []
+      for (const { voice, length } of voices) {
+        const wrong = !parted.has(voice) && outOfStep(voice, t, asked, fps, length)
+        if (wrong) parted.add(voice), errors.push(wrong)
+      }
     }
     if (original && !existsSync(join(original, file))) errors.push('is not in the original, so there is nothing to compare with')
     else if (original) {
@@ -359,14 +383,22 @@ await browser?.close()
 await steady?.close()
 for (const p of editProblems) console.log(`warning: ${p}`)
 for (const file of Object.keys(edits)) if (!files.some((f) => editKey(f) === file)) for (const id of Object.keys(edits[file])) console.log(`warning: ${lost(id, file)}`)
-/** Seconds a sound file lasts, by the ffprobe that comes with the ffmpeg an Export needs; undefined without it. */
+/** Seconds a sound file lasts, by the ffprobe on PATH or KapeCut's own; undefined without one. */
 function lengthOf(path) {
-  const r = spawnSync('ffprobe', ['-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', path], { encoding: 'utf8', timeout: 15_000, windowsHide: true })
-  return Number(r.stdout) || undefined
+  const args = ['-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', path]
+  for (const ffprobe of ['ffprobe', join(OWN_TOOLS, 'ffprobe')]) {
+    const r = spawnSync(ffprobe, args, { encoding: 'utf8', timeout: 15_000, windowsHide: true })
+    if (Number(r.stdout)) return Number(r.stdout)
+  }
 }
 // A listed Audio file that is missing stops the Export. One that got shorter than its cut plays less, or nothing.
 for (const a of Array.isArray(project.audio) ? project.audio : []) {
   const file = a?.file
+  if (a?.scene !== undefined) {
+    const own = strips.filter((s) => !s.off && isVoiceOf(a, s.file))
+    if (!own.length) console.log(`warning: audio ${file}: the film does not show its Scene ${a.scene}, so it is not heard`)
+    else if (own.some((s) => (s.speed ?? 1) !== 1)) console.log(`warning: audio ${file}: it is silent where ${a.scene} plays at another speed`)
+  }
   const problem = outside(file) ? 'must be a file inside the Project folder' : !existsSync(join(dir, file)) ? 'is missing' : null
   if (problem) failed++, console.log(`FAIL audio ${file}\n  ${file} ${problem}`)
   else if (a.from || a.to !== undefined) {

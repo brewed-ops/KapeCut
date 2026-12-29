@@ -4,7 +4,7 @@ import { crew } from '../crew/crew-ui'
 import { clamp, type CursorId, type Goal, type World } from '../crew/motion'
 import { $ } from '../dom'
 import { askFirst, menusChanged, provide } from '../menus/commands'
-import { peaks, type Lane as AudioLane } from '../viewer/audio'
+import { peaks, type PlacedLane } from '../viewer/audio'
 import { playSound } from '../viewer/sounds'
 import { fullColour, PART_LANES, type FilmPart } from '../viewer/parts'
 import type { Size } from '../viewer/project'
@@ -19,7 +19,7 @@ type Wiring = {
   fps: number
   film(): Pick<Film, 'duration' | 'scenes' | 'parts'>
   /** The Audio files as the Timeline has them, a row each. */
-  lanes(): AudioLane[]
+  lanes(): PlacedLane[]
   /** Where a Part's clip is in the window, as high as its row of the Lane. */
   clip(part: FilmPart): Pick<DOMRect, 'top' | 'bottom'> | undefined
   /** False while an Export runs or project.json is broken. */
@@ -71,9 +71,13 @@ export function wireReplay(o: Wiring) {
   const { tr } = o
   const [main, stage, button, state, track, scroll, playhead] = ['main', 'stage', 'replay', 'replay-state', 'tl-track', 'tl-scroll', 'playhead'].map($)
   const layer = Object.assign(document.createElement('div'), { id: 'replay-stage', hidden: true })
-  layer.innerHTML = `<canvas class="film" aria-hidden="true" hidden></canvas><div class="chips" aria-hidden="true"></div><div class="cover"><span class="eyebrow">Empty Stage</span><p class="wait" role="status"></p><p class="done" aria-hidden="true"></p><button class="key" aria-label="Return: replay the build">return \u21b5</button><p class="offer">to replay the build</p></div><span class="badge">${WORDS.build}</span>`
+  layer.innerHTML = `<canvas class="film" aria-hidden="true" hidden></canvas><div class="cover"><span class="eyebrow">Empty Stage</span><p class="wait" role="status"></p><p class="done" aria-hidden="true"></p><button class="key" aria-label="Return: replay the build">return \u21b5</button><p class="offer">to replay the build</p></div>`
   stage.append(layer)
-  const [cover, key, badge, wait, done, offer] = ['.cover', '.key', '.badge', '.wait', '.done', '.offer'].map((s) => layer.querySelector<HTMLElement>(s)!)
+  // Which piece is being placed, and that this is a replay: in the Stage's title row, never over the picture
+  const now = Object.assign(document.createElement('div'), { id: 'replay-now' })
+  now.innerHTML = '<div class="chips" aria-hidden="true"></div><span class="badge">Replay<span>, crew building</span></span>'
+  $('note-tools').parentElement!.append(now)
+  const [cover, key, wait, done, offer] = ['.cover', '.key', '.wait', '.done', '.offer'].map((s) => layer.querySelector<HTMLElement>(s)!)
   const codeBox = Object.assign(document.createElement('div'), { className: 'replay-code', ariaHidden: 'true', hidden: true })
   const logBox = Object.assign(document.createElement('ol'), { className: 'replay-log', ariaHidden: 'true', hidden: true })
   $('code').append(codeBox)
@@ -88,7 +92,9 @@ export function wireReplay(o: Wiring) {
     const film = o.film()
     const calm = matchMedia('(prefers-reduced-motion: reduce)').matches
     // The rows of the Audio files that are heard; a file that failed or starts after the end has none
-    const heard = o.lanes().flatMap((lane, row) => {
+    // A clip's voice is one row however often it is cut: it comes in with its first piece.
+    const heard = o.lanes().filter((lane, i, all) => all.findIndex((l) => l.entry === lane.entry) === i).flatMap((lane) => {
+      const row = lane.entry!
       const { file, start, buffer } = lane
       const { from, len } = playSound(lane, buffer?.duration ?? 0)
       if (!buffer || !len || start >= film.duration) return []
@@ -109,7 +115,7 @@ export function wireReplay(o: Wiring) {
     let step: Step = 'empty'
     let show = replayAt(plan, 0)
     let pictures: Pictures | null = null // null until they are made: no key before that
-    const scenery = wireStage(layer, plan, o.size)
+    const scenery = wireStage(layer, now.querySelector<HTMLElement>('.chips')!, plan, o.size)
 
     /* The Timeline: its own clips, shown as far as they are built */
     let clips: HTMLElement[] = []
@@ -428,7 +434,6 @@ export function wireReplay(o: Wiring) {
       const next = (posed = step)
       main.dataset.replay = next
       state.replaceChildren(Object.assign(document.createElement('span'), { textContent: WORDS[next] }))
-      badge.hidden = next === 'empty' || next === 'play'
       key.classList.toggle('down', next !== 'empty')
       for (const el of aside) el.inert = next !== 'play'
       if (next !== 'play') return

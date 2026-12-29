@@ -106,8 +106,8 @@ test('empty state, clear project.json errors, recent Projects, last Project reop
   await expect.poll(() => pixel(page)).toEqual([255, 0, 0])
   expect(await recents(page)).toEqual(['Alpha', 'Broken', 'Empty'])
   await pick(page, 'File', 'Recent Projects', 'Empty')
-  await startWithoutStyle(page)
   await expect(page.locator('.set-up')).toBeVisible()
+  await expect(page.locator('#new, #follow, #pick').filter({ visible: true })).toHaveCount(0) // "Use my own agent" was said the first time
 
   // Writing the missing files opens the Project without the user reopening it.
   writeFileSync(join(empty, 'e.html'), sceneHtml('#0000ff'))

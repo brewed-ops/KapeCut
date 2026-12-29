@@ -54,7 +54,7 @@ const rests = (page: Page, id: CursorId, spot: () => Promise<{ x: number; y: num
     const [p, s] = [await at(page, id), await spot()]
     expect(p, `${id} is out`).not.toBeNull()
     expect(Math.hypot(p!.x - s.x, p!.y - s.y), `${id} at ${JSON.stringify(p)}, not ${JSON.stringify(s)}`).toBeLessThan(12)
-  }).toPass({ timeout: 10_000 })
+  }).toPass({ timeout: 10_000, intervals: [100] }) // it goes home 2 s after it came (#118): asking once a second can miss it
 /** From now on, whether the cursor has been within a few px of a spot. Noted in the page on every Frame: a stop of under a second is over before a slow machine asks. */
 const follow = async (page: Page, id: CursorId) => {
   await page.evaluate((id) => {
@@ -120,7 +120,7 @@ test('a line and its save are one step in either order; a Part still to come is 
       expect(p).not.toBeNull()
       expect(Math.abs(p!.y - lane.y - lane.height / 2)).toBeLessThan(14)
       expect(Math.abs(p!.x - strip.x - strip.width / 2)).toBeLessThan(70) // it floats loose, just ahead of second 1 of 2
-    }).toPass({ timeout: 8000 })
+    }).toPass({ timeout: 8000, intervals: [100] })
     expect(await out(page)).toEqual(['timeline-light']) // nothing on the Stage to go to yet
     await page.waitForTimeout(1500) // the save comes well outside the batch of its line
     save('one.html', scene([...PARTS, { lane: 'light', label: 'amber', from: 1, to: 2 }]))
