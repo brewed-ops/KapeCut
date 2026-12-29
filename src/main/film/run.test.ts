@@ -16,7 +16,7 @@ const at = (rel: string) => fileURLToPath(new URL(rel, import.meta.url))
 const call = async (name: string, ...args: unknown[]) => handlers.get(name)!({}, ...args)
 
 let root: string, project: string
-let news: AgentNews[], asks: Ask[], edited: number
+let news: AgentNews[], asks: Ask[], edited: number, waited: number
 let agent: ReturnType<typeof handleAgent>
 const open = () => {
   news = []
@@ -27,6 +27,7 @@ const open = () => {
     tell: (n) => news.push(n),
     ask: async () => true,
     skill: at('../../../skills/kapecut'),
+    heard: async () => void waited++,
     told: (all) => (asks = all),
     edited: () => edited++,
     // Words at x 9000 are out of the picture, as the real page would find.
@@ -55,7 +56,7 @@ beforeEach(() => {
     chmodSync(join(bin, 'claude'), 0o755)
   }
   vi.stubEnv('PATH', bin)
-  ;(asks = []), (edited = 0)
+  ;(asks = []), (edited = 0), (waited = 0)
   open()
 })
 afterEach(async () => {
@@ -186,6 +187,29 @@ test('a value the user set by hand changes only when they ask, through KapeCut, 
   expect(JSON.parse(read('edits.json')).scenes).toEqual({ 'first-pour.html': { title: { size: 190 } } })
   expect(edited).toBe(1)
   expect(existsSync(join(project, '.kapecut/film/hand.json'))).toBe(false)
+})
+test('a word in a caption is corrected through KapeCut, and only its text', async () => {
+  await film()
+  openUndoList(project)
+  await call('agent:ask', 'claude', 'the name is spelled Lumen')
+  await until(() => news.at(-1)!.run === 2)
+  await ended()
+  expect(JSON.parse(read('edits.json')).scenes).toEqual({ 'first-pour.html': { 'says-talk-0': { text: 'This is Lumen.' } } })
+})
+test('captions are on or off in the film as the user told it, and the words get ready before the AI starts', async () => {
+  const brief = (captions?: boolean) => put('.kapecut/brief.json', JSON.stringify({ version: 1, way: 'scratch', notes: 'Slow coffee', ...(captions !== undefined && { captions }) }))
+  await film()
+  expect([JSON.parse(read('project.json')).captions, waited]).toEqual([undefined, 1])
+  const again = async () => {
+    rmSync(join(project, '.kapecut/film'), { recursive: true })
+    await film()
+    return JSON.parse(read('project.json')).captions
+  }
+  brief(true)
+  expect(await again()).toEqual({})
+  brief(false)
+  put('project.json', JSON.stringify({ ...JSON.parse(read('project.json')), captions: { color: '#fff' } }))
+  expect(await again()).toBeUndefined()
 })
 test('what the AI takes of the user’s own edits while it makes a film comes back', async () => {
   put('edits.json', JSON.stringify({ version: 1, scenes: { 'first-pour.html': { title: { size: 80 } } } }))

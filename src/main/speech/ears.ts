@@ -31,6 +31,7 @@ export async function openEars(files: EarsFiles, o: { gpu: boolean; threads: num
     whisper ??= await new WhisperContext({ filePath: files.model, useGpu: o.gpu, useFlashAttn: false, dtwAheadsPreset: 'large-v3-turbo' })
     const from = Math.max(0, pieces[0].from - 0.2)
     const part = sound.subarray(Math.round(from * RATE), Math.round((pieces.at(-1)!.to + 0.3) * RATE))
+    // It always works through 30 s, however short the sound: made to look at less (audioCtx) it says things over and over (ADR 0023).
     // The language anew each time: people change it from one sentence to the next.
     const { segments } = await whisper.transcribeData(bytes(part), { language: 'auto', includeTokens: true, suppressNst: true, maxThreads: o.threads }).promise
     const sure = segments.filter((s) => !((s.noSpeechProb ?? 0) > 0.6 && (s.avgLogprob ?? 0) < -0.7) && (s.avgLogprob ?? 0) > -1.2)

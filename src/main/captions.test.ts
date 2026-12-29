@@ -141,6 +141,18 @@ test('Stop ends the download; the next try goes on where it was', async () => {
   expect(asked).toEqual([{ url: `/${MODEL}`, range: 'bytes=150000-' }])
 })
 
+test('stopped while it listens, it stays stopped, so KapeCut can close', async () => {
+  clip('talk'), film({})
+  let hears = 0
+  const { words } = open((_sound, stop) => new Promise((_, fail) => (hears++, stop.addEventListener('abort', () => fail(stop.reason)))))
+  await words.want()
+  await until(() => hears === 1)
+  await words.stop()
+  await new Promise((r) => setTimeout(r, 200))
+  await words.look()
+  expect([hears, words.busy()]).toEqual([1, false])
+})
+
 test('without the internet, and with files that are not the real ones, it says so and nothing is kept', async () => {
   clip('talk'), film({})
   const off = open(undefined, { online: () => false })

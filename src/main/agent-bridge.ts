@@ -41,9 +41,9 @@ const STOPPED = (agent: AgentName) => failed(agent, 'stopped')
  * The page's side of the runner (ADR 0016): one run at a time, on the open Project. The page names an Agent and gives a text,
  * never a path, a flag or a program. data: KapeCut's app data. reads: what the Agent may read outside the Project. ask: may
  * the run of the Agent the user knows by that name be ended? studying: the video to follow is being studied, which runs it too.
- * skill: the folder of the instructions. page: draws and lists the film. told: what was asked for changed. edited: KapeCut changed edits.json.
+ * skill: the folder of the instructions. page: draws and lists the film. heard: waits a while for what is said in the clips. told: what was asked for changed. edited: KapeCut changed edits.json.
  */
-export function handleAgent(o: { project: () => string | null; data: string; reads: string[]; tell: (news: AgentNews) => void; ask: (name: string) => Promise<boolean>; studying?: () => boolean; skill?: string; page?: Pick<Work, 'look' | 'list'>; told?: (asks: Ask[]) => void; edited?: () => void }) {
+export function handleAgent(o: { project: () => string | null; data: string; reads: string[]; tell: (news: AgentNews) => void; ask: (name: string) => Promise<boolean>; studying?: () => boolean; skill?: string; page?: Pick<Work, 'look' | 'list'>; heard?: Work['heard']; told?: (asks: Ask[]) => void; edited?: () => void }) {
   let now: { agent: AgentName; stop: () => Promise<unknown>; signal?: AbortSignal } | undefined
   let count = 0
   let past: { project: string; news: AgentNews[] } | undefined
@@ -144,7 +144,7 @@ export function handleAgent(o: { project: () => string | null; data: string; rea
       try {
         const asks = await asksOf(open)
         const over = await work(
-          { project: open, skill: o.skill, round, asks, stop: stop.signal, look: async (look) => (await o.page?.look(look)) ?? null, list: async () => (await o.page?.list()) ?? null, edited: () => o.edited?.(), doing: (doing, ask) => tell({ kind: 'step', doing, ...(ask && { ask: ask.id, ...(ask.scene && { scene: ask.scene }) }) }) },
+          { project: open, skill: o.skill, round, asks, stop: stop.signal, heard: o.heard, look: async (look) => (await o.page?.look(look)) ?? null, list: async () => (await o.page?.list()) ?? null, edited: () => o.edited?.(), doing: (doing, ask) => tell({ kind: 'step', doing, ...(ask && { ask: ask.id, ...(ask.scene && { scene: ask.scene }) }) }) },
           prompt,
         )
         last = { ...over.end, ...(o.skill && { ...about, ...(over.said && { said: over.said }), ...(over.faults.length && { faults: over.faults }) }) }

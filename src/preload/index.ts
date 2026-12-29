@@ -13,6 +13,7 @@ import type { ToolsState } from '../main/video-tools'
 import type { UndoNames } from '../main/undo-list'
 import type { UpdateStatus } from '../main/update-status'
 import type { FilmLook, Loaded, Pick } from '../main/save-template'
+import type { CaptionsNews } from '../renderer/captions/says'
 import type { Activity } from '../renderer/crew/activity'
 import type { Clip, FootageProgress, Into, Picked, Seen, Taken as TakenClips } from '../renderer/footage/footage'
 import type { Brief } from '../renderer/new-project/brief'
@@ -170,6 +171,15 @@ const bridge = {
     stop: (): Promise<void> => ipcRenderer.invoke('video-tools:stop'),
     about: (what: 'licence' | 'source'): Promise<void> => ipcRenderer.invoke('video-tools:about', what),
     onNews: (cb: (state: ToolsState) => void) => void ipcRenderer.on('video-tools:news', (_e, state: ToolsState) => cb(state)),
+  },
+  // Captions from what is said in the clips (#120).
+  captions: {
+    state: (): Promise<CaptionsNews> => ipcRenderer.invoke('captions:state'),
+    begin: (): Promise<void> => ipcRenderer.invoke('captions:begin'),
+    stop: (): Promise<void> => ipcRenderer.invoke('captions:stop'),
+    seen: (): Promise<void> => ipcRenderer.invoke('captions:seen'),
+    onNews: (cb: (news: CaptionsNews) => void) => void ipcRenderer.on('captions:news', (_e, news: CaptionsNews) => cb(news)),
+    onHeard: (cb: () => void) => void ipcRenderer.on('captions:heard', () => cb()),
   },
   // Re-reads PATH from the registry first (Windows), so a tool installed since launch is found.
   recheckTools: (): Promise<Checks> => ipcRenderer.invoke('tools:recheck'),

@@ -2,7 +2,7 @@ import { expect, test } from 'vitest'
 import type { FetchState } from '../../main/fetched'
 import { choiceSays, lineSays, type CaptionsNews } from './says'
 
-const news = (more: Partial<CaptionsNews> = {}): CaptionsNews => ({ tools: { kind: 'ready' }, size: 584, wanted: true, waits: true, hearing: null, failed: false, silent: false, ...more })
+const news = (more: Partial<CaptionsNews> = {}): CaptionsNews => ({ tools: { kind: 'ready' }, size: 584, wanted: true, film: true, waits: true, hearing: null, failed: false, silent: false, ...more })
 const ALL: FetchState[] = [{ kind: 'missing' }, { kind: 'getting', done: 0.3 }, { kind: 'stopped' }, ...(['offline', 'full', 'blocked', 'failed'] as const).map((why): FetchState => ({ kind: 'problem', why }))]
 
 test('says nothing when no captions are wanted, or all is done', () => {
@@ -13,6 +13,7 @@ test('says nothing when no captions are wanted, or all is done', () => {
 
 test('the size is said before the download, and by the choice itself', () => {
   expect(lineSays(news({ tools: { kind: 'missing' } }))).toEqual({ text: 'Captions need a download of 584 MB, only this once.', button: 'Get it', does: 'begin' })
+  expect(lineSays(news({ tools: { kind: 'missing' }, film: false }))).toBeNull() // the choice is still open
   expect(choiceSays(news({ tools: { kind: 'missing' } }), { on: true, clips: 1 })).toContain('584 MB')
   expect(choiceSays(news(), { on: true, clips: 1 })).not.toContain('MB')
   expect(choiceSays(news({ tools: { kind: 'missing' } }), { on: false, clips: 1 })).toBe('')

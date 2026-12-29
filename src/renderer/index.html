@@ -28,6 +28,8 @@
     </header>
     <!-- While KapeCut fetches ffmpeg, or could not (#121): video-tools/video-tools-ui.ts, video-tools.css -->
     <div id="video-tools" hidden><span id="video-tools-text" role="status"></span><progress id="video-tools-bar" max="1" aria-label="Getting the video tools"></progress><button id="video-tools-do"></button></div>
+    <!-- While what captions need is fetched, or the clips are listened to (#120): captions/captions-ui.ts, video-tools.css -->
+    <div id="captions-line" hidden><span id="captions-line-text" role="status"></span><progress id="captions-line-bar" max="1" aria-label="Getting captions ready"></progress><button id="captions-line-do"></button></div>
     <!-- Files from disk over the window: says where they go (app.css shows it from .files.dropping). -->
     <div id="drop-overlay" aria-hidden="true"><span class="eyebrow">Drop files to copy them in, or a folder to open it</span></div>
     <!-- Setup window (#89): over the editor until every check passes. setup/setup-ui.ts -->

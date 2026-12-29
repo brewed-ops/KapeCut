@@ -2,8 +2,8 @@ import type { FetchState, Trouble } from '../../main/fetched'
 
 // What KapeCut says about captions while it gets ready and listens (#120). Plain words: no program is named.
 
-/** size: of the download, in MB. waits: there are clips nobody listened to yet. hearing: how far it is, 0 to 1. silent: all were heard, and nobody speaks. */
-export type CaptionsNews = { tools: FetchState; size: number; wanted: boolean; waits: boolean; hearing: number | null; failed: boolean; silent: boolean }
+/** film: the film itself has captions, not only what the user told a new one. size: of the download, in MB. waits: there are clips nobody listened to yet. hearing: how far it is, 0 to 1. silent: all were heard, and nobody speaks. */
+export type CaptionsNews = { tools: FetchState; size: number; wanted: boolean; film: boolean; waits: boolean; hearing: number | null; failed: boolean; silent: boolean }
 export const MB = (bytes: number) => Math.round(bytes / 1e6)
 
 const TROUBLE: Record<Trouble, (size: number) => string> = {
@@ -15,7 +15,7 @@ const TROUBLE: Record<Trouble, (size: number) => string> = {
 
 export type Line = { text: string; button?: string; does?: 'begin' | 'stop' | 'seen'; done?: number }
 /** The line under the header, null when there is nothing to say. */
-export function lineSays({ tools, size, wanted, waits, hearing, failed, silent }: CaptionsNews): Line | null {
+export function lineSays({ tools, size, wanted, film, waits, hearing, failed, silent }: CaptionsNews): Line | null {
   if (!wanted) return null
   if (hearing !== null) return { text: 'Listening to your clips for the captions. You can go on meanwhile.', done: hearing }
   if (silent) return { text: 'Nobody speaks in your clips, so there are no captions.', button: 'OK', does: 'seen' }
@@ -23,6 +23,7 @@ export function lineSays({ tools, size, wanted, waits, hearing, failed, silent }
   if (tools.kind === 'getting') return { text: `Getting what captions need, ${size} MB, only this once. You can go on meanwhile.`, button: 'Stop', does: 'stop', done: tools.done }
   if (!waits) return null
   if (tools.kind === 'problem') return { text: TROUBLE[tools.why](size), button: 'Try again', does: 'begin' }
+  if (tools.kind === 'missing' && !film) return null // the choice on the first screens says it (choiceSays), and Start fetches it
   if (tools.kind === 'missing' || tools.kind === 'stopped') return { text: `Captions need a download of ${size} MB, only this once.`, button: 'Get it', does: 'begin' }
   return null
 }

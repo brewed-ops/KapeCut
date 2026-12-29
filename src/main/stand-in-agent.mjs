@@ -90,7 +90,7 @@ const plays = {
     say({ type: 'assistant', message: { content: [{ type: 'text', text: 'A cup is filled. I made the words large.' }] } })
     say({ type: 'result', subtype: 'success', is_error: false })
   },
-  // One change, by a word of the request: bigger, away or edge (the words leave the picture, or half of them), mine (a hand edit), wait (for go-ask.txt), used-up.
+  // One change, by a word of the request: bigger, away or edge (the words leave the picture, or half of them), mine (a hand edit), spelled (a caption), add captions, no captions, wait (for go-ask.txt), used-up.
   async change() {
     const request = JSON.parse(text.slice(text.lastIndexOf('The request: ') + 13))
     say(started)
@@ -101,6 +101,9 @@ const plays = {
     if (/away/.test(request)) edit('200, 600', '9000, 600')
     if (/edge/.test(request)) edit('200, 600', '900, 600')
     if (/mine/.test(request)) writeFileSync('.kapecut/film/hand.json', JSON.stringify([{ scene: 'first-pour.html', part: 'title', value: 'size', to: 190 }, { scene: 'first-pour.html', part: 'title', value: 'color', to: '#000000' }]))
+    if (/spelled/.test(request)) writeFileSync('.kapecut/film/hand.json', JSON.stringify([{ scene: 'first-pour.html', part: 'says-talk-0', value: 'text', to: 'This is Lumen.' }, { scene: 'first-pour.html', part: 'says-talk-0', value: 'x', to: 5 }, { scene: 'first-pour.html', part: 'title', value: 'text', to: 'not asked' }]))
+    const captions = /no captions/.test(request) ? false : /add captions/.test(request) ? {} : undefined
+    if (captions !== undefined) writeFileSync('project.json', JSON.stringify({ ...JSON.parse(readFileSync('project.json', 'utf8')), captions }))
     say({ type: 'assistant', message: { content: [{ type: 'text', text: `Done: ${request}` }] } })
     say({ type: 'result', subtype: 'success', is_error: false })
   },

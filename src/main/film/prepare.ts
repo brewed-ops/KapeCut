@@ -7,6 +7,8 @@ import { readFootage } from '../footage'
 import { run } from '../study/ffmpeg'
 import { sourceOf } from '../study/study'
 import { readTeardown } from '../teardown'
+import { linesOfWords } from '../../renderer/captions/captions'
+import { wordsIn } from '../captions'
 import { FILM, filmPath, putFile, putJson, readJson } from './files'
 import { digestOf, planOf, type Planned } from './plan'
 
@@ -37,11 +39,12 @@ async function speaksIn(file: string, seconds: number, stop: AbortSignal) {
   return loud
 }
 
-/** One picture of each of the user's clips, Frames of it in order of time, and when somebody speaks in it. An AI cannot watch or hear one. */
+/** One picture of each of the user's clips, Frames of it in order of time, when somebody speaks in it and, once KapeCut heard it, what. An AI cannot watch or hear one. */
 export async function prepareClips(project: string, stop: AbortSignal) {
   const found = (await readFootage(project)).slice(0, MOST_CLIPS)
   if (!found.length) return
   const clips = []
+  const words = await wordsIn(project)
   for (const [i, { file, voice, seconds, width, height }] of found.entries()) {
     const wide = width > height
     const count = Math.max(4, Math.min(12, Math.round(seconds / 1.5)))
@@ -57,7 +60,7 @@ export async function prepareClips(project: string, stop: AbortSignal) {
       const out = filmPath(project, picture)
       await putJson(project, 'clips.json', { version: 1, clips }) // makes the folder
       await run('ffmpeg', ['-v', 'error', '-y', '-nostdin', ...times.flatMap((t) => ['-ss', String(t), ...input, '-i', join(project, file)]), '-filter_complex', `${scaled};${times.map((_, n) => `[s${n}]`).join('')}xstack=inputs=${count}:layout=${spots}:fill=white`, '-frames:v', '1', '-q:v', '4', out], { stop, behind: true })
-      clips.push({ file, voice, seconds, width, height, picture: `${FILM}/${picture}`, times, ...(voice && { speaks: await speaksIn(join(project, voice), seconds, stop) }) })
+      clips.push({ file, voice, seconds, width, height, picture: `${FILM}/${picture}`, times, ...(voice && { ...(Object.hasOwn(words, voice) && { says: linesOfWords(words[voice], { w: 1080, h: 1920 }).map((l) => ({ from: l[0][1], to: l.at(-1)![2], text: l.map(([w]) => w).join(' ') })) }), speaks: await speaksIn(join(project, voice), seconds, stop) }) })
     } catch (e) {
       stop.throwIfAborted()
       console.error('[kapecut] A clip could not be shown to the AI:', e)
