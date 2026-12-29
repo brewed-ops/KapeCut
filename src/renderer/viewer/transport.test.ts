@@ -32,6 +32,22 @@ describe('transport', () => {
     expect(drawn).toEqual([1.5, 1.5])
   })
 
+  it('says that it starts before the first picture, at any speed, and not while Scenes load', async () => {
+    const [heard, clock] = [[] as string[], fakeClock()]
+    const tr = createTransport({ fps: 30, total: 3, draw: () => void heard.push('picture'), onStart: () => void heard.push(`start ${tr.playing}`), now: clock.now, raf: clock.raf })
+    tr.play()
+    expect(heard).toEqual(['start true'])
+    clock.tick(16)
+    expect(heard).toEqual(['start true', 'picture'])
+    heard.length = 0
+    tr.play(-2)
+    expect(heard).toEqual(['start true'])
+    tr.pause()
+    heard.length = 0
+    await tr.reload(async () => (tr.play(), { total: 3 }))
+    expect(heard).toEqual(['picture'])
+  })
+
   it('steps exactly one Frame and draws Frame f at f / fps', () => {
     const { tr, drawn } = setup()
     tr.step(1)

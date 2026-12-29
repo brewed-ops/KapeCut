@@ -38,6 +38,8 @@ type Follow = {
   clip(part: FilmPart): Rect | undefined
   /** The Scene on the Stage, and its Design size. */
   stage(): { scene?: string; size: Size }
+  /** The film plays: nobody is out, all the computer can do is for its pictures. */
+  playing(): boolean
 }
 
 /** The middle of what shows of a thing in the box it scrolls in; the box's nearest edge once it is scrolled away. */
@@ -72,7 +74,7 @@ const tile = (file: string) => {
  * all; the log and the header work either way.
  */
 export function wireLive(opened: number, cursors: boolean) {
-  let follow: Follow = { film: () => ({ scenes: [], audio: [] }), code: () => undefined, rows: () => [], timeOf: () => NaN, parts: () => [], clip: () => undefined, stage: () => ({ size: { w: 1, h: 1 } }) }
+  let follow: Follow = { film: () => ({ scenes: [], audio: [] }), code: () => undefined, rows: () => [], timeOf: () => NaN, parts: () => [], clip: () => undefined, stage: () => ({ size: { w: 1, h: 1 } }), playing: () => false }
 
   /** The end of a Part's clip, in its own row. Before the Scene has the Part, and with the Lanes hidden: its moment there. */
   const clipEnd = (t: Extract<Target, { on: 'part' }>): Goal | undefined => {
@@ -187,7 +189,7 @@ export function wireLive(opened: number, cursors: boolean) {
   }
   /** Who the work is with now is out, the others go home. One that is at a save just made comes when it is done there. */
   const arrange = () => {
-    const now = work && cursors ? shifts(work, performance.now(), showsCode) : []
+    const now = work && cursors && !follow.playing() ? shifts(work, performance.now(), showsCode) : []
     for (const id of atWork) {
       if (now.includes(id)) continue
       atWork.delete(id)
@@ -226,6 +228,7 @@ export function wireLive(opened: number, cursors: boolean) {
   }
   /** Out to something that was done, for a moment. */
   const out = (id: CursorId, target: Target) => {
+    if (follow.playing()) return
     stay(id, LOST)
     fly(id, target)
   }
@@ -370,5 +373,10 @@ export function wireLive(opened: number, cursors: boolean) {
     take,
     /** Whether the user wants them to fly. */
     cursors: () => cursors,
+    /** The film begins to play: all go home. Who is at work comes back once it stands still. */
+    giveWay() {
+      arrange()
+      ;[...homing.keys()].forEach(goHome)
+    },
   }
 }
