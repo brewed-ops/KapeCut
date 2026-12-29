@@ -213,6 +213,7 @@ test('a Replay build plays the whole film, whatever the Loop', async () => {
     await page.keyboard.press('r')
     await expect(page.locator('#main')).toHaveAttribute('data-replay', 'empty')
     await expect(page.locator('#range')).toBeHidden()
+    await expect(page.locator('#replay-stage .key')).toBeFocused() // its pictures are made first (#79)
     await page.keyboard.press('Enter')
     await expect(page.locator('#main')).toHaveAttribute('data-replay', 'play', { timeout: 20_000 })
     await expect(page.locator('#main')).not.toHaveAttribute('data-replay', /.*/, { timeout: 15_000 }) // it came to its end

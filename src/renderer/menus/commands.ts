@@ -71,11 +71,11 @@ const LIST = [
     label: 'Scene',
     items: [
       { id: 'play', label: 'Play', keys: ['Space'] },
+      { id: 'previous-frame', label: 'Previous Frame', keys: ['ArrowLeft'], repeat: true },
+      { id: 'next-frame', label: 'Next Frame', keys: ['ArrowRight'], repeat: true },
       { id: 'play-back', label: 'Play backward', keys: ['J'] },
       { id: 'stop', label: 'Stop', keys: ['K'] },
       { id: 'play-forward', label: 'Play forward', keys: ['L'] },
-      { id: 'previous-frame', label: 'Previous Frame', keys: ['ArrowLeft'], repeat: true },
-      { id: 'next-frame', label: 'Next Frame', keys: ['ArrowRight'], repeat: true },
       '-',
       { id: 'range-start', label: 'Start the range here', keys: ['I'] },
       { id: 'range-end', label: 'End the range here', keys: ['O'] },
