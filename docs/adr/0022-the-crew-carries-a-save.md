@@ -19,7 +19,7 @@ would take the playhead out of the user's hand.
 **A film that plays has the computer to itself.** Play, at any speed, finishes what is being carried before the first picture is drawn, and
 sends every cursor home, also the one at work. While the film plays a save counts and is in the Crew log, but nobody carries it; the one at
 work is back when the film stands still. A show costs little script but has the browser draw the Timeline anew on each Frame, and on a slow
-computer the film lost pictures to that: at a sixth of the speed of a Mac it showed 5 to 20 of them a second. Giving way only once
+computer the film lost pictures to that: with the processor at a sixth, and other programs busy, it once showed 5 to 23 of them a second. Giving way only once
 pictures are lost was considered: by then they are lost, and what one sees would depend on the computer.
 
 **One physics.** `motion.ts` steps cursors and what they carry together, 240 times a second, so a heavy clip pulls at the hand. The
