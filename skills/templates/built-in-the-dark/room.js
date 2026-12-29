@@ -4,9 +4,10 @@ const room = (() => {
   const T = THREE
   const { clamp, mix, ss, keys, rgba, blend } = worlds
   const { canvas, hash } = shapes
-  const LAMP = [715, 256, 190.6, -22.6] // where the lamp is on the painted wall: x, y, width, turn
-  const WALL = { x: -900, y: -420, w: 2900, h: 1700 } // what the painted wall covers
-  let R, quad, cam, mat, small, near, far
+  // Two walls: a picture, and one painted in the colours the film asks for. What each covers, and where its lamp is: x, y, width, turn
+  const PHOTO = { x: -560, y: 0, w: 2144, h: 1536, lamp: [693, 547, 156, -23] }
+  const WALL = { x: -900, y: -420, w: 2900, h: 1700, lamp: [715, 256, 190.6, -22.6] }
+  let R, quad, cam, mat, small, near, far, wall
 
   // ---- pictures drawn once ----
   /** The wall with its light, the lamp and its pole. colors: wall, light (3, from the outside in), lamp. */
@@ -96,40 +97,6 @@ const room = (() => {
     g.restore()
     return c
   }
-  /** A cat from behind: black, with light caught in the fur along its edge. The top of its head is at (250, 65). */
-  const paintCat = (lamp) => {
-    const c = canvas(520, 560)
-    const g = c.getContext('2d')
-    // the outline from the left foot up over the head and down again
-    const line = new Path2D('M60 560C62 440 92 352 128 300C122 262 124 214 132 176C131 140 128 108 132 80C152 88 176 108 192 128C224 114 266 114 296 126C310 102 332 72 356 52C364 82 366 120 362 162C378 204 388 246 384 296C420 350 452 440 456 560Z')
-    const e = document.createElementNS('http://www.w3.org/2000/svg', 'path')
-    e.setAttribute('d', 'M60 560C62 440 92 352 128 300C122 262 124 214 132 176C131 140 128 108 132 80C152 88 176 108 192 128C224 114 266 114 296 126C310 102 332 72 356 52C364 82 366 120 362 162C378 204 388 246 384 296C420 350 452 440 456 560')
-    const long = e.getTotalLength()
-    const N = 2600
-    // the lamp behind it draws its outline
-    for (const [w, a, b] of [[16, 0.22, 6], [5, 0.55, 1.6]]) { g.strokeStyle = rgba(blend(lamp, '#ffb070', 0.5), a); g.lineWidth = w; g.filter = `blur(${b}px)`; g.stroke(line) }
-    g.filter = 'none'
-    for (const pass of [0, 1])
-      for (let i = 0; i < N; i++) {
-        const at = (i / N) * long
-        const [p, q] = [e.getPointAtLength(at), e.getPointAtLength(Math.min(long, at + 2))]
-        const a = Math.atan2(q.y - p.y, q.x - p.x) - Math.PI / 2 // outwards
-        const h = hash(i * 1.7 + pass * 50)
-        const ear = Math.max(Math.exp(-((p.x - 132) ** 2 + (p.y - 90) ** 2) / 700), Math.exp(-((p.x - 356) ** 2 + (p.y - 66) ** 2) / 700))
-        const size = (pass ? 5 : 2) + h ** 5 * (pass ? 30 : 7) * (1 + ear * 0.5)
-        const lie = (hash(i + 0.4) ** 0.6) * 1.25 * (p.x < 244 ? -1 : 1) // fur lies along the body, only some of it stands off
-        const lean = a + lie
-        g.strokeStyle = pass ? rgba(blend(lamp, '#ffb070', 0.45), 0.08 + 0.6 * h * hash(i + 0.7) ** 2) : '#050303'
-        g.lineWidth = pass ? 0.9 : 2.4
-        g.beginPath()
-        g.moveTo(p.x - Math.cos(a) * 3, p.y - Math.sin(a) * 3)
-        g.quadraticCurveTo(p.x + Math.cos(a + lie * 0.6) * size * 0.6, p.y + Math.sin(a + lie * 0.6) * size * 0.6, p.x + Math.cos(lean) * size, p.y + Math.sin(lean) * size)
-        g.stroke()
-      }
-    g.fillStyle = '#050303'
-    g.fill(line)
-    return c
-  }
   /** The keys with their light. The letters are the ones on any keyboard. */
   const paintKeys = () => {
     const c = canvas(1600, 640)
@@ -184,14 +151,15 @@ const room = (() => {
     t.premultiplyAlpha = true
     return t
   }
-  const boot = (renderer, look, hands) => {
+  /** look: the colours of a painted wall, or null for the picture of one. pictures: hover, press, cat, wall. */
+  const boot = (renderer, look, pictures) => {
     R = renderer
     cam = new T.OrthographicCamera(-1, 1, 1, -1, 0, 1)
     near = canvas(160, 100)
     far = canvas(160, 100)
-    const wall = paintWall(look)
+    wall = look ? WALL : PHOTO
     const u = {
-      wall: texture(wall, true), keys: texture(paintKeys(), true), cat: texture(paintCat(look.lamp), true), hover: texture(hands[0], true), press: texture(hands[1], true),
+      wall: texture(look ? paintWall(look) : pictures.wall, true), keys: texture(paintKeys(), true), cat: texture(pictures.cat, true), hover: texture(pictures.hover, true), press: texture(pictures.press, true),
       near: texture(near), far: texture(far, true), screen: null,
     }
     for (const n of ['view', 'light']) u[n] = new T.Vector4()
@@ -239,9 +207,9 @@ const room = (() => {
           vec2 b = (s + .5) / 2.;
           if (holds(b)) c += (texture(near, b).rgb * .05 + texture(far, b).rgb * .085) * light.a;
           vec4 a = pic(hover, at(toHover, p)) * (1. - pressed) * handOn;
-          c = c * (1. - a.a) + a.rgb * (vec3(1.) + avg * 1.2) * vec3(.3, .24, .205);
+          c = c * (1. - a.a) + a.rgb * (vec3(1.) + avg * 1.2) * .42;
           a = pic(press, at(toPress, p)) * pressed * handOn;
-          c = c * (1. - a.a) + a.rgb * (vec3(1.) + avg * 1.2) * vec3(.3, .24, .205);
+          c = c * (1. - a.a) + a.rgb * (vec3(1.) + avg * 1.2) * .42;
           // the lens
           vec2 w = (p - vec2(540., 900.)) / vec2(760. * max(1., view.z / 1080.), 1350.);
           c *= (1. - .34 * dot(w, w)) * (1. + .012 * sin(f * .021) + .006 * sin(f * .13));
@@ -297,18 +265,18 @@ const room = (() => {
     u.toScreen.value.copy(square([[ax, ay], [bx, by], [cx, cy], [dx, dy]])).invert()
     u.toLid.value.copy(square([[ax - 13 * k, ay - 68 * k], [bx + 13 * k, by - 68 * k], [cx + 16 * k, cy + 34 * k], [dx - 16 * k, dy + 34 * k]])).invert()
     u.toKeys.value.copy(square([[dx + 42 * k, dy + 118 * k], [cx - 18 * k, cy + 118 * k], [cx + 6 * k, cy + 362 * k], [dx + 12 * k, dy + 362 * k]])).invert()
-    u.toWall.value.copy(lies(WALL.w, WALL.h, LAMP[0] - WALL.x, LAMP[1] - WALL.y, lx, ly, lw / LAMP[2], ((turn - LAMP[3]) * Math.PI) / 180))
+    u.toWall.value.copy(lies(wall.w, wall.h, wall.lamp[0] - wall.x, wall.lamp[1] - wall.y, lx, ly, lw / wall.lamp[2], ((turn - wall.lamp[3]) * Math.PI) / 180))
     u.hy.value = (cy + dy) / 2 + 30 * k
     u.k.value = k
     u.f.value = Math.floor(f)
     u.catOn.value = cat && f < 246 ? 1 : 0
-    if (cat) u.toCat.value.copy(lies(520, 560, 244, 66, way(CAT, f, 1), way(CAT, f, 2), 1, ((keys(f, [1, 8], [42, 0], [70, -3], [95, 3], [130, 6], [190, -4], [246, -6]) + 0.8 * Math.sin(f * 0.07)) * Math.PI) / 180))
+    if (cat) u.toCat.value.copy(lies(480, 480, 247, 65, way(CAT, f, 1), way(CAT, f, 2), 1, ((keys(f, [1, 8], [42, 0], [70, -3], [95, 3], [130, 6], [190, -4], [246, -6]) + 0.8 * Math.sin(f * 0.07)) * Math.PI) / 180))
     const list = hand && f <= 94 ? HAND : hand && f >= 1553 && f < 1592 ? AGAIN : null
     u.handOn.value = list ? 1 : 0
     if (list) {
       u.pressed.value = list === HAND ? ss(70, 79, f) : 1
       // the tip of the finger sits elsewhere in the two pictures
-      for (const [m, x, y] of [[u.toHover, 290, 55], [u.toPress, 300, 215]]) m.value.copy(lies(890, 890, x, y, way(list, f, 1), way(list, f, 2), 1, (-2 * Math.sin(f * 0.05) * Math.PI) / 180))
+      for (const [m, x, y] of [[u.toHover, 246, 108], [u.toPress, 303, 251]]) m.value.copy(lies(890, 890, x, y, way(list, f, 1), way(list, f, 2), 1, (-2 * Math.sin(f * 0.05) * Math.PI) / 180))
     }
     const [vw, vh] = [Math.round(w), Math.round(h)]
     const tone = R.toneMapping

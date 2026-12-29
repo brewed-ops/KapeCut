@@ -28,7 +28,7 @@ const motion = (() => {
     words: given.words.map((w) => ({ ...w })),
     items: given.items.map((i) => ({ ...i })),
     logo: { mark: given.logo.mark ?? null, name: given.logo.name.map((p) => ({ ...p })) },
-    room: { wall: '#6b3f04', light: ['#a52c78', '#7a3cb0', '#2f92d4'], lamp: '#f2b807', ...given.room },
+    room: given.room ? { wall: '#6b3f04', light: ['#a52c78', '#7a3cb0', '#2f92d4'], lamp: '#f2b807', ...given.room } : null, // null: the picture of one
   }
   const VIDEO = film.video ? { from: 0, ...film.video } : null
   const BUILD = Math.round(clamp(film.build, 3.6, 14) * 60)
@@ -206,8 +206,8 @@ const motion = (() => {
     worlds.size(wideS)
   }
   const ready = async (name) => {
-    const files = [...new Set([...Object.values(film.figure ?? {}), film.friend, typeof film.logo.mark === 'string' ? film.logo.mark : null, ...[film.product, film.bits, ...film.items].map((v) => v?.thing).filter((t) => typeof t === 'string' && /\.(png|webp|jpe?g|svg)$/i.test(t))].filter(Boolean))]
-    const [pictures, base, hover, press] = await Promise.all([VIDEO ? [] : Promise.all(files.map(image)), name === 'build' ? image(near('room/editor.webp')) : null, image(near('room/hand-hover.webp')), image(near('room/hand-press.webp')), ...faces.map((f) => f.load())])
+    const files = [...new Set([...Object.values(film.figure ?? {}), ...(typeof film.friend === 'string' ? [film.friend] : Object.values(film.friend ?? {})), typeof film.logo.mark === 'string' ? film.logo.mark : null, ...[film.product, film.bits, ...film.items].map((v) => v?.thing).filter((t) => typeof t === 'string' && /\.(png|webp|jpe?g|svg)$/i.test(t))].filter(Boolean))]
+    const [pictures, base, hover, press, cat, wall] = await Promise.all([VIDEO ? [] : Promise.all(files.map(image)), name === 'build' ? image(near('room/editor.webp')) : null, image(near('room/hand-hover.webp')), image(near('room/hand-press.webp')), image(near('room/cat.webp')), film.room ? null : image(near('room/wall.webp')), ...faces.map((f) => f.load())])
     if (VIDEO) {
       if (typeof kcVideo === 'undefined') throw new Error('film.js has a video: load /kc-video.js before motion.js in this Scene')
       clip = kcVideo(VIDEO.src)
@@ -222,7 +222,7 @@ const motion = (() => {
     soft = small.getContext('2d')
     worlds.size(wideS)
     const R = await worlds.boot(film, files.map((f, i) => [f, pictures[i]]), Math.max(wideS, main.canvas.width), Math.max(screen.height, main.canvas.height))
-    room.boot(R, film.room, [hover, press])
+    room.boot(R, film.room, { hover, press, cat, wall })
     if (name === 'build') {
       for (const n of ['worlds', 'end']) take(parts(n), editsOf(n))
       const pieces = cuts()

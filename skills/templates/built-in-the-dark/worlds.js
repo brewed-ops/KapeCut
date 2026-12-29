@@ -549,6 +549,8 @@ const worlds = (() => {
     }
     return cutout(file, tall)
   }
+  /** The second one, in the pose of a picture: close, hill or world3. */
+  const friend = (pose, tall) => cutout(typeof film.friend === 'string' ? film.friend : film.friend[pose] ?? film.friend.stand, tall)
   const cutout = (file, tall) => {
     if (!bodies.has(file)) {
       const img = pictures.get(file)
@@ -584,7 +586,7 @@ const worlds = (() => {
       return [g, move]
     })
     w.close = film.figure ? figure('close', VH * 1.12) : group(turnedAside(model(film.items[0], film.items[0].color)))
-    w.friend = film.friend ? cutout(film.friend, VH * 0.98) : group(turnedAside(model(film.items[1], film.items[1].color)))
+    w.friend = film.friend ? friend('close', VH * 0.98) : group(turnedAside(model(film.items[1], film.items[1].color)))
     w.add(w.close, w.friend)
     return w
   }
@@ -652,7 +654,7 @@ const worlds = (() => {
     spread(far, 700, false)
     for (let i = 0; i < 7; i++) w.add(mesh(new T.ConeGeometry(7 + hash(i) * 5, 5 + hash(i + 3) * 6, 40, 1), std(i % 2 ? o.hills[0] : o.hills[1], 1), -32 + i * 10.6, -2.2, -34 - hash(i + 8) * 10))
     if (film.figure) w.figure = place(figure('sit', 3.55), 53.5, 49, 0), w.add(w.figure)
-    if (film.friend) w.friend = place(cutout(film.friend, 2.5), 27.5, 60, 0.5), w.add(w.friend)
+    if (film.friend) w.friend = place(friend('hill', 2.5), 27.5, 60, 0.5), w.add(w.friend)
     w.product = product(film.figure ? 0.66 : 1.25, film.figure ? 1.34 : 2.5)
     w.add(w.product)
     w.clouds = [[-11, 5.2, -20, 2.2], [12, 6.4, -24, 2.6], [2, 8.6, -30, 2.4]].map(([x, y, z, s], i) => { const c = cloud(9, i * 20, o.cloud ?? blend(o.sky[2], '#ffffff', 0.55)); c.position.set(x, y, z); c.scale.setScalar(s); w.add(c); return c })
@@ -1141,10 +1143,10 @@ const worlds = (() => {
     w.kind = kind
     w.words = new T.Group()
     w.add(w.words)
-    w.figure = figure(`world${n + 1}`, VH * [0.6, 0.86, 0.79, film.figure ? 1.08 : 0.98][n])
+    w.figure = figure(`world${n + 1}`, VH * [0.6, 0.86, 0.79, 0.98][n])
     w.actors = group(w.figure)
     if (n === 2) {
-      if (film.friend) { w.friend = cutout(film.friend, VH * 0.52); w.figure.position.set(wx(43), wy(50), 0); w.friend.position.set(wx(59.5), wy(62.5), 0.35); w.actors.add(w.friend) }
+      if (film.friend) { w.friend = friend('world3', VH * 0.52); w.figure.position.set(wx(43), wy(50), 0); w.friend.position.set(wx(59.5), wy(62.5), 0.35); w.actors.add(w.friend) }
       else w.figure.position.set(wx(50), wy(47), 0)
       const m = model(film.items[1], film.items[1].color)
       m.scale.setScalar(3.4 / Math.max(sizeOf(m)[1], sizeOf(m)[0] * 0.8))
@@ -1198,7 +1200,6 @@ const worlds = (() => {
   /** World n at f. row: the move of its ground while it passes behind the shelf, without its word. */
   const world4 = (n, g, f, row) => {
     const w = get(`world${n}`, () => slotWorld(n))
-    const has = film.figure ? 1 : 0
     w.kind.live?.(w, f)
     setWord(w, n)
     const word = film.words[n]
@@ -1245,7 +1246,7 @@ const worlds = (() => {
     } else {
       over = curve('ground4', Math.max(f, 1238))
       pin(w.figure, curve('figure4', Math.max(f, 1236)), over, 0.2)
-      w.figure.position.y -= has ? 1.05 : 0.35
+      w.figure.position.y -= 0.35
       w.figure.rotation.y = -0.2 + 0.08 * bob(f, 0, 0.05)
       const o = out3((f - 1266) / 14)
       w.words.visible = f < 1279

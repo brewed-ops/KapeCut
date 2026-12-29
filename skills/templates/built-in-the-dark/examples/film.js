@@ -40,14 +40,15 @@ window.FILM = {
 
   // pictures with a clear ground; null for a film without anyone in it
   figure: {
-    close: '../figures/kape-closeup.png',
+    close: '../figures/kape-close.png',
     sit: '../figures/kape-sit.png',
     world1: '../figures/kape-present.png',
     world2: '../figures/kape-jump.png',
-    world3: '../figures/kape-idle.png',
-    world4: '../figures/kape-hips.png',
+    world3: '../figures/kape-coat.png',
+    world4: '../figures/kape-portafilter.png',
   },
-  friend: '../figures/cat.png', // a second one, or null
+  // a second one: one picture, or one for each place it is in; null for nobody
+  friend: { stand: '../figures/cat-sit.png', world3: '../figures/cat-scarf.png' },
 
   // the machine that floats apart; null: a film without it, 1.9 s shorter
   parts: { body: '#f3dfbf', metal: '#e0a24a', accent: '#d9531c', wood: '#8a4c22', tool: null, dials: ['92°C', '9 bar'], hint: 'press to pour' },
