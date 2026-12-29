@@ -1,4 +1,4 @@
-import { app, BrowserWindow, clipboard, dialog, Menu, nativeTheme, net, protocol, shell, type WebContents } from 'electron'
+import { app, BrowserWindow, clipboard, dialog, Menu, nativeTheme, net, powerMonitor, protocol, shell, type WebContents } from 'electron'
 import { existsSync, readFileSync, realpathSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { join, resolve, sep } from 'node:path'
@@ -10,7 +10,8 @@ import { handleConnect } from './connect-bridge'
 import { APP_URL, handle, isAppPage, on } from './app-sender'
 import { fileUnder } from './file-under'
 import { watchProject } from './watch-project'
-import { exporting, handleExport } from './export'
+import { askClose, closeQuestion } from './ask-close'
+import { endExport, exporting, handleExport } from './export'
 import { EDIT_ROLES, menuTemplate, type EditRole, type MenuModel } from './menu'
 import { addRecent, removeRecent } from './recent-projects'
 import { readActivity } from './activity-file'
@@ -340,7 +341,7 @@ app.whenReady().then(() => {
   handle('tools:passed', () => passed)
   handle('tools:recheck', async () => (await refreshPath(), checks()))
   handle('tools:run', (_e, id: unknown) => runInstall(id))
-  handleExport(() => projectDir)
+  handleExport(() => projectDir, () => setMenu(shown)) // Reload is off while one runs
   let settings = readSettings(settingsFile())
   // e2e and shots set KAPECUT_GUIDE_SEEN=1 (scripts/ready-env.mjs): every launch has a fresh profile, so the Guide
   // would open over the editor in each; guide.e2e.ts clears it to test the first launch.
@@ -418,7 +419,7 @@ app.whenReady().then(() => {
     shown = model
     Menu.setApplicationMenu(
       Menu.buildFromTemplate(
-        menuTemplate(model, process.platform === 'darwin', (id, arg, byKey) => !win.isDestroyed() && win.webContents.send('menu:run', id, arg, byKey), sheet),
+        menuTemplate(model, process.platform === 'darwin', (id, arg, byKey) => !win.isDestroyed() && win.webContents.send('menu:run', id, arg, byKey), sheet, exporting()),
       ),
     )
   }
@@ -455,6 +456,12 @@ app.whenReady().then(() => {
   handle('window:minimize', () => win.minimize())
   handle('window:toggle-maximize', () => (win.isMaximized() ? win.unmaximize() : win.maximize()))
   handle('window:close', () => win.close())
+  // An Export would be lost: one question for the window and for the whole app, whichever way it goes.
+  const gate = askClose({ exporting, ask: async () => (await dialog.showMessageBox(win, closeQuestion(agent?.working()))).response === 0 })
+  win.on('close', (e) => gate.leaving(e, () => win.close()))
+  app.on('before-quit', (e) => gate.leaving(e, () => app.quit()))
+  powerMonitor.on('shutdown', gate.shutdown) // a Mac and Linux, before they ask the app to quit
+  win.on('session-end', gate.shutdown) // Windows
   handle('window:is-maximized', () => win.isMaximized())
   // Also on a double-click of the header or a drag to the screen edge, so the button's icon always matches.
   const sendMaximized = (maximized: boolean) => !win.isDestroyed() && win.webContents.send('window:maximized', maximized)
@@ -550,10 +557,10 @@ app.on('will-quit', (e) => {
     e.preventDefault()
     return void Promise.all([studying?.stop(), agent?.stop(), connecting?.stop(), tools.stop(), words.stop()]).finally(() => setTimeout(() => app.quit())) // not at once, as below
   }
-  // The last words of the notes, and a clip on its way: stopped, and what it left half gone.
+  // The last words of the notes, a clip on its way and an Export: stopped, and what they left half gone.
   if (!kept) {
     e.preventDefault()
-    return void Promise.race([Promise.all([saved(), clips?.ended()]), new Promise((r) => setTimeout(r, 3000))]).finally(() => ((kept = true), setTimeout(() => app.quit()))) // not at once: Electron passes over a quit asked for inside this one
+    return void Promise.race([Promise.all([saved(), clips?.ended(), endExport()]), new Promise((r) => setTimeout(r, 3000))]).finally(() => ((kept = true), setTimeout(() => app.quit()))) // not at once: Electron passes over a quit asked for inside this one
   }
   try {
     rmSync(sessionFile(), { force: true })

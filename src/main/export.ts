@@ -17,6 +17,7 @@ let placing: Promise<string> | null = null // a finished film on its way to its 
 let written: string | null = null // the file the last finished Export made: the only one export:show opens a folder for
 let fullSpeed: WebContents | null = null // the page an Export runs in, unthrottled meanwhile
 let run = 0 // bumped each time an Export starts or stops running: a reload keeps the WebContents, so it tells pages apart
+let turned = () => {} // exporting() may have changed
 const part = (j: Job) => join(j.scratch, 'encoded.mp4')
 const remuxed = (j: Job) => join(j.scratch, 'remuxed.mp4')
 
@@ -26,6 +27,7 @@ function discard() {
   if (!job) return discarding
   const { scratch, file, ffmpeg } = job
   job = null
+  turned()
   ffmpeg?.kill()
   return (discarding = (async () => {
     await file.close().catch(() => {})
@@ -71,7 +73,12 @@ const NO_TOOLS = 'the video tools could not be started. Restart KapeCut, then ex
 /** Whether an Export is writing: quitting now would throw it away. */
 export const exporting = () => job !== null || placing !== null
 
-export function handleExport(projectDir: () => string | null) {
+/** Before the app quits: the scratch files go, and a finished film gets its place first. */
+export const endExport = () => Promise.allSettled([discard(), placing])
+
+/** changed: exporting() may be another now. */
+export function handleExport(projectDir: () => string | null, changed = () => {}) {
+  turned = changed
   // The Audio files as ffmpeg inputs. Throws naming a missing file, or when this ffmpeg cannot mix.
   async function checkAudio(audio: unknown) {
     const dir = projectDir()
@@ -83,7 +90,6 @@ export function handleExport(projectDir: () => string | null) {
   // Before the Scenes open at another size, which can take a while, so a missing file is reported first.
   handle('export:check', (_e, audio: unknown) => checkAudio(audio).then(() => {}))
   const discardNow = () => void discard().catch((e) => console.warn('[kapecut] Could not remove the Export scratch folder:', e))
-  app.on('before-quit', discardNow) // best effort: don't leave scratch files behind when the app closes mid-Export
   handle('export:begin', async (e, defaultName: string, audio: unknown, part: unknown) => {
     // A page reloaded or crashed during an await here has dropped this Export, and a newer one may run.
     const mine = run
@@ -113,6 +119,7 @@ export function handleExport(projectDir: () => string | null) {
         throw err
       }
       job = { target, scratch, file, dir, audio: inputs, range }
+      turned()
     } catch (err) {
       await rm(scratch, { recursive: true, force: true })
       throw err
@@ -141,6 +148,7 @@ export function handleExport(projectDir: () => string | null) {
       return (written = await placing!)
     } finally {
       placing = null
+      turned()
     }
   })
   // Takes nothing from the page: a Scene shares its origin. false: the file is not there any more.

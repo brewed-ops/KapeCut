@@ -33,9 +33,9 @@ const plain = (label: string) => label.replaceAll('&', '&&') // one & marks a mn
  * The native menu: the window menus' items, then what only the OS side has (the app menu, close or quit, reload, devtools,
  * the Window menu). Shown on a Mac; elsewhere hidden with the frame, where it still answers accelerators. No page zoom
  * (#52): zoomed, the panels left the picture no room. sheet: a Mac's own open or save panel is over the window, and has
- * undo for the text typed there.
+ * undo for the text typed there. exporting: a reload would throw the Export away.
  */
-export function menuTemplate(model: MenuModel, mac: boolean, run: RunFromMenu, sheet = false): MenuItemConstructorOptions[] {
+export function menuTemplate(model: MenuModel, mac: boolean, run: RunFromMenu, sheet = false, exporting = false): MenuItemConstructorOptions[] {
   const clicks = (id: string, arg?: string): MenuItemConstructorOptions['click'] => (_item, _win, e) => run(id, arg, !!e?.triggeredByAccelerator)
   const item = (i: MenuEntry): MenuItemConstructorOptions => {
     if ('type' in i) return { type: 'separator' }
@@ -58,7 +58,7 @@ export function menuTemplate(model: MenuModel, mac: boolean, run: RunFromMenu, s
       label: m.label,
       submenu: [...m.items.map(item), ...(n ? [] : [{ type: 'separator' as const }, { role: mac ? ('close' as const) : ('quit' as const) }])],
     })),
-    { label: 'View', submenu: [{ role: 'reload' }, { role: 'forceReload' }, { role: 'toggleDevTools' }, { type: 'separator' }, { role: 'togglefullscreen' }] },
+    { label: 'View', submenu: [{ role: 'reload', enabled: !exporting }, { role: 'forceReload', enabled: !exporting }, { role: 'toggleDevTools' }, { type: 'separator' }, { role: 'togglefullscreen' }] },
     { role: 'windowMenu' },
   ]
 }

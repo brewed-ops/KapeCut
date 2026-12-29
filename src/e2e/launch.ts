@@ -55,6 +55,8 @@ async function trace(app: ElectronApplication) {
   const close = app.close.bind(app)
   app.close = async () => {
     if (gone) return close()
+    // A test that ends mid-Export: the question before KapeCut closes is native, and nobody is there to answer it.
+    await Promise.race([app.evaluate(({ dialog }) => void (dialog.showMessageBox = (async () => ({ response: 0, checkboxChecked: false })) as typeof dialog.showMessageBox)).catch(() => {}), new Promise((r) => setTimeout(r, 2_000).unref())])
     // tracing.stop has no timeout of its own: a wedged driver must not keep close from killing the app
     await Promise.race([save(), new Promise((r) => setTimeout(r, 10_000).unref())])
     return close()
