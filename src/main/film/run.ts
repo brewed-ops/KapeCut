@@ -68,9 +68,11 @@ export async function work(o: Work, prompt: string | null): Promise<Over> {
       o.stop.throwIfAborted()
       await asks.change(ask.id, { state: 'working' })
       o.doing('ask', ask)
-      const { end, said: last } = await o.round('ask', await askPrompt(o, ask))
+      // Stopped before it even began, or ended in any other way: it waits again, never lost.
+      const back = () => asks.change(ask.id, { state: 'waiting' })
+      const { end, said: last } = await askPrompt(o, ask).then((text) => o.round('ask', text)).catch(async (e) => (await back(), Promise.reject(e)))
       if (end.kind !== 'done') {
-        await asks.change(ask.id, { state: 'waiting' })
+        await back()
         return over(end)
       }
       const problem = await takeHand(project, o.edited)

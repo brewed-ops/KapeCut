@@ -26,8 +26,11 @@ if (process.argv.at(-1) === 'status') {
 
 let text = ''
 for await (const chunk of process.stdin.setEncoding('utf8')) text += chunk
-if (!process.env.STAND_IN_DIR) writeFileSync('got.json', JSON.stringify({ args: process.argv.slice(2), text }))
-else if (!/moment by moment/.test(text)) process.env.STAND_IN = 'film' // Start, after the study
+// What a run is for (#118): its instructions are the first line of the text. Both are noted beside got.json, one line for each.
+const round = text.startsWith('# Look at') ? 'look' : text.startsWith('# One change') ? 'change' : ''
+if (round) appendFileSync(`${round}s.jsonl`, `${JSON.stringify({ args: process.argv.slice(2), text, effort: process.env.CLAUDE_CODE_EFFORT_LEVEL, look: round === 'look' ? JSON.parse(readFileSync('.kapecut/film/look/look.json', 'utf8')) : null })}\n`)
+else if (!process.env.STAND_IN_DIR) writeFileSync('got.json', JSON.stringify({ args: process.argv.slice(2), text }))
+if (!round && process.env.STAND_IN_DIR && !/moment by moment/.test(text)) process.env.STAND_IN = 'film' // Start, after the study
 
 const plays = {
   done: () => play(process.argv[2] === 'exec' ? 'codex-done' : 'claude-done'),
@@ -77,6 +80,27 @@ const plays = {
     writeFileSync('project.json', JSON.stringify({ ...rest, size, scenes: ['first-pour.html'] }))
     tool('Edit', 'project.json')
     await until('end.txt')
+    say({ type: 'result', subtype: 'success', is_error: false })
+  },
+  // Puts right what KapeCut found: words far out of the picture come back in, unless stubborn.txt is there.
+  look() {
+    say(started)
+    for (const { scene, faults } of JSON.parse(readFileSync('.kapecut/film/look/look.json', 'utf8')).scenes)
+      if (faults.length && !existsSync('stubborn.txt')) writeFileSync(scene, readFileSync(scene, 'utf8').replaceAll('9000', '90'))
+    say({ type: 'assistant', message: { content: [{ type: 'text', text: 'A cup is filled. I made the words large.' }] } })
+    say({ type: 'result', subtype: 'success', is_error: false })
+  },
+  // One change, by a word of the request: bigger, away (the words leave the picture), mine (a hand edit), wait (for go-ask.txt), used-up.
+  async change() {
+    const request = JSON.parse(text.slice(text.lastIndexOf('The request: ') + 13))
+    say(started)
+    while (/wait/.test(request) && !existsSync('go-ask.txt')) await new Promise((r) => setTimeout(r, 50))
+    if (/used-up/.test(request) && !existsSync('plan-back.txt')) return plays['used-up']()
+    const edit = (from, to) => writeFileSync('first-pour.html', readFileSync('first-pour.html', 'utf8').replace(from, to))
+    if (/bigger/.test(request)) edit('80px', '107px')
+    if (/away/.test(request)) edit('90, 600', '9000, 600')
+    if (/mine/.test(request)) writeFileSync('.kapecut/film/hand.json', JSON.stringify([{ scene: 'first-pour.html', part: 'title', value: 'size', to: 190 }, { scene: 'first-pour.html', part: 'title', value: 'color', to: '#000000' }]))
+    say({ type: 'assistant', message: { content: [{ type: 'text', text: `Done: ${request}` }] } })
     say({ type: 'result', subtype: 'success', is_error: false })
   },
   // Describes the moments of a video as the study asks (#117), one after the other. STAND_IN_DIR, a folder of the test, says how, in how.txt:
@@ -137,4 +161,4 @@ const plays = {
   },
 }
 // By a file too: the e2e test changes it while the app runs.
-plays[existsSync('stand-in.txt') ? readFileSync('stand-in.txt', 'utf8') : (process.env.STAND_IN ?? 'done')]()
+plays[round || (existsSync('stand-in.txt') ? readFileSync('stand-in.txt', 'utf8') : (process.env.STAND_IN ?? 'done'))]()
