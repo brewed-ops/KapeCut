@@ -13,7 +13,8 @@ import type { UpdateStatus } from '../main/update-status'
 import type { Activity } from './crew/activity'
 import type { Range } from './notes/notes'
 import type { Choice } from './new-project/choice'
-import type { Clip, FootageProgress, Seen, Taken as TakenClips } from './footage/footage'
+import type { Clip, FootageProgress, Into, Picked, Seen, Taken as TakenClips } from './footage/footage'
+import type { Brief } from './new-project/brief'
 import type { Reference } from './style/reference'
 import type { ListedTemplate, Style } from './style/template'
 import type { TimeShift } from './timeline/strip-edits'
@@ -104,6 +105,8 @@ export type Bridge = {
     take(file: File): Promise<void>
     /** The same for a file from the open dialog. false: the user picked none. */
     choose(): Promise<boolean>
+    /** The same for the video to follow, from the Project's copy of it. The brief then says it was studied. */
+    study(): Promise<void>
     cancel(): Promise<void>
     /** Makes the Agent's Style the Project's. 'edited': as with a Template, ask and call again with sure. */
     use(sure: boolean): Promise<'done' | 'edited'>
@@ -112,15 +115,25 @@ export type Bridge = {
     /** How far the stills are, 0 to 1. */
     onProgress(cb: (done: number) => void): void
   }
+  /** What the user told the new Project (#115, ADR 0018): null, nothing yet. set keeps what it is given and leaves the rest; main alone says
+   *  what `follow` and `studied` are. Quitting waits for it. */
+  brief: {
+    get(): Promise<Brief | null>
+    set(told: { [K in 'way' | 'notes' | 'captions']?: Brief[K] }): Promise<void>
+  }
   /** The user's own clips (#114, ADR 0017), each with its voice as an Audio file. One job at a time, none during an Export. */
   footage: {
     /** Those still on the disk, in the order they came. */
     list(): Promise<Clip[]>
     /** Copies dropped videos, and those in dropped folders, into the Project. Clips that cannot be used are in `refused`; it
-     *  throws only when none can be taken now. A Project switch or a reload of the page stops it. */
-    take(files: File[]): Promise<TakenClips>
-    /** The same for what the open dialog picks. null: the user picked nothing. */
-    choose(): Promise<TakenClips | null>
+     *  throws only when none can be taken now. A Project switch or a reload of the page stops it. into 'follow': one video, which
+     *  becomes the one to follow in the brief; the one before goes to the OS trash once it is there. */
+    take(what: File[] | Picked, into: Into): Promise<TakenClips>
+    /** The open dialog, for take. one: a single clip. null: the user picked nothing. */
+    pick(into: Into, one: boolean): Promise<Picked | null>
+    /** The video went into the wrong box: a clip becomes the video to follow and changes places with the one there, the video to
+     *  follow becomes a clip. Nothing is copied. */
+    move(file: string): Promise<void>
     /** Ends the copying: the job then resolves with `stopped`. */
     stop(): Promise<void>
     /** Takes a clip and its voice out of the Project, to the OS trash. The film is not looked at. */

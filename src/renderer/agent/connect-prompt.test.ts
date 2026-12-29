@@ -163,3 +163,12 @@ it('no prompt names a particular Agent or a skill install', () => {
   for (const prompt of [referencePrompt({ ...at, kind: 'picture', style: { name: null } }), connectPrompt({ ...at, state: 'ready' }), fixPrompt({ ...at, open: [1] }), sceneFixPrompt({ ...at, scene: 'a.html', error: 'x' }), partsPrompt({ ...at, scenes: ['a.html'] }), editablePrompt({ ...at, scenes: ['a.html'] }), restylePrompt({ ...at, scenes: ['a.html'], style: { name: 'Paper' } }), stylePrompt({ ...at, scenes: ['a.html'], missing: ['style/style.md', 'style/motion.js'] })])
     expect(prompt.replace(at.skill, '')).not.toMatch(/claude|skill/i)
 })
+
+it('says where what the user told the new Project is, before anything it would ask', () => {
+  const line = 'What I told KapeCut about this video is in `.kapecut/brief.json`: read it first and follow "What the user told KapeCut" in the instructions. Ask me only what it does not say.'
+  expect(connectPrompt({ ...at, state: 'started', told: true })).toContain(`${head}${line}\nproject.json has the size I picked`)
+  expect(connectPrompt({ ...at, state: 'started' })).not.toContain('brief.json')
+  const study = { ...at, kind: 'video', style: null } as const
+  expect(referencePrompt({ ...study, told: true })).toContain(`${line}\nI like how a video looks and moves.`)
+  expect(referencePrompt(study)).not.toContain('brief.json')
+})

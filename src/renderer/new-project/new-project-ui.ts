@@ -1,11 +1,9 @@
 import { kapecut } from '../bridge'
 import { $, errorText } from '../dom'
 import { PLATFORMS, WIDE_PLATFORMS, type PlatformId } from '../zone/zone'
+import type { Way } from './brief'
 import { FIRST, SHAPES, withPlatform, zoneSays, type Choice, type Shape } from './choice'
 import { wirePreview } from './preview'
-
-/** How the user goes on: with a video to follow, with their own words, or with an Agent they run themselves. */
-export type Way = 'follow' | 'scratch' | 'agent'
 
 const PAGE = `
   <div class="shape"><canvas aria-hidden="true"></canvas><p id="new-zone" role="status"></p></div>

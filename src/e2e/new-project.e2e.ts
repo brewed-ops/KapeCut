@@ -132,14 +132,14 @@ test('all of it by keyboard, each thing with its name, role and state', async ()
   })
 })
 
-test('it fits every window the app allows, and Follow a video opens the box for it', async () => {
+test('it fits every window the app allows, and Follow a video opens the screen for it', async () => {
   await withFolder(async (page) => {
     for (const [width, height] of [[1000, 600], [1199, 700], [1280, 900], [1920, 1080]]) {
       await page.setViewportSize({ width, height })
       expect(await page.locator('#new').evaluate((el) => [el.scrollHeight <= el.clientHeight, el.scrollWidth <= el.clientWidth]), `${width}x${height}`).toEqual([true, true])
     }
     await page.getByRole('button', { name: /^Follow a video/ }).click()
-    await expect(page.getByRole('dialog', { name: 'Use a look you like.' })).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'Drop in two videos.' })).toBeFocused()
   })
 })
 

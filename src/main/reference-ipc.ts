@@ -1,5 +1,7 @@
 import { app, BrowserWindow, dialog, type IpcMainInvokeEvent } from 'electron'
+import { join } from 'node:path'
 import { handle } from './app-sender'
+import { changeBrief, readBrief } from './brief'
 import { readReference, removeReference, takeReference, useReference } from './reference'
 import type { Trash } from './templates'
 
@@ -25,7 +27,9 @@ export function handleReference(o: { project: () => string | null; known: string
     e.sender.once('did-navigate', stop)
     app.once('before-quit', stop)
     try {
+      const isFollowed = async () => ((f) => !!f && join(dir, f.file) === file)((await readBrief(dir))?.follow)
       await takeReference(dir, file, { signal: mine.signal, trash: o.trash, progress: (done) => !e.sender.isDestroyed() && e.sender.send('reference:progress', done) })
+      if (await readBrief(dir)) await changeBrief(dir, { studied: (await isFollowed()) || undefined })
     } finally {
       job = undefined
       app.off('before-quit', stop)
@@ -37,6 +41,13 @@ export function handleReference(o: { project: () => string | null; known: string
     return dir && readReference(dir)
   })
   handle('reference:take', take)
+  // The video to follow (#115), from the Project's own copy.
+  handle('reference:study', async (e) => {
+    const dir = project()
+    const follow = (await readBrief(dir))?.follow
+    if (!follow) throw new Error('Add the video to follow first')
+    return take(e, join(dir, follow.file))
+  })
   handle('reference:choose', async (e) => {
     project()
     const win = BrowserWindow.fromWebContents(e.sender)
@@ -52,5 +63,9 @@ export function handleReference(o: { project: () => string | null; known: string
   })
   handle('reference:cancel', () => job?.abort())
   handle('reference:use', (_e, sure: unknown) => useReference(project(), o.known, o.trash, sure === true))
-  handle('reference:remove', () => removeReference(project(), o.trash))
+  handle('reference:remove', async () => {
+    const dir = project()
+    await removeReference(dir, o.trash)
+    if (await readBrief(dir)) await changeBrief(dir, { studied: undefined })
+  })
 }

@@ -12,7 +12,8 @@ import type { UndoNames } from '../main/undo-list'
 import type { UpdateStatus } from '../main/update-status'
 import type { FilmLook, Loaded, Pick } from '../main/save-template'
 import type { Activity } from '../renderer/crew/activity'
-import type { Clip, FootageProgress, Seen, Taken as TakenClips } from '../renderer/footage/footage'
+import type { Clip, FootageProgress, Into, Picked, Seen, Taken as TakenClips } from '../renderer/footage/footage'
+import type { Brief } from '../renderer/new-project/brief'
 import type { Reference } from '../renderer/style/reference'
 import type { ListedTemplate, Style } from '../renderer/style/template'
 import type { SceneEntry } from '../renderer/viewer/project'
@@ -101,16 +102,23 @@ const bridge = {
     get: (): Promise<Reference | null> => ipcRenderer.invoke('reference:get'),
     take: (file: File): Promise<void> => ipcRenderer.invoke('reference:take', webUtils.getPathForFile(file)),
     choose: (): Promise<boolean> => ipcRenderer.invoke('reference:choose'),
+    study: (): Promise<void> => ipcRenderer.invoke('reference:study'),
     cancel: (): Promise<void> => ipcRenderer.invoke('reference:cancel'),
     use: (sure: boolean): Promise<'done' | 'edited'> => ipcRenderer.invoke('reference:use', sure),
     remove: (): Promise<void> => ipcRenderer.invoke('reference:remove'),
     onProgress: (cb: (done: number) => void) => void ipcRenderer.on('reference:progress', (_e, done: number) => cb(done)),
   },
-  // The user's own clips (#114). Only a real File has a path; a dropped folder is one too.
+  // What the user told the new Project (#115).
+  brief: {
+    get: (): Promise<Brief | null> => ipcRenderer.invoke('brief:get'),
+    set: (told: Partial<Brief>): Promise<void> => ipcRenderer.invoke('brief:set', told),
+  },
+  // The user's own clips (#114). Only a real File has a path; a dropped folder is one too. What the dialog picked stays in main.
   footage: {
     list: (): Promise<Clip[]> => ipcRenderer.invoke('footage:list'),
-    take: (files: File[]): Promise<TakenClips> => ipcRenderer.invoke('footage:take', files.map((f) => webUtils.getPathForFile(f))),
-    choose: (): Promise<TakenClips | null> => ipcRenderer.invoke('footage:choose'),
+    take: (what: File[] | Picked, into: Into): Promise<TakenClips> => ipcRenderer.invoke('footage:take', Array.isArray(what) ? what.map((f) => webUtils.getPathForFile(f)) : what.id, into),
+    pick: (into: Into, one: boolean): Promise<Picked | null> => ipcRenderer.invoke('footage:pick', into, one),
+    move: (file: string): Promise<void> => ipcRenderer.invoke('footage:move', file),
     stop: (): Promise<void> => ipcRenderer.invoke('footage:stop'),
     remove: (file: string): Promise<void> => ipcRenderer.invoke('footage:remove', file),
     onProgress: (cb: (p: FootageProgress | null) => void) => void ipcRenderer.on('footage:progress', (_e, p: FootageProgress | null) => cb(p)),
