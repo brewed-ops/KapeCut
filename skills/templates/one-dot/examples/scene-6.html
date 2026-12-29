@@ -1,0 +1,122 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="UTF-8" />
+    <title>The name</title>
+    <style>html, body { margin: 0; } canvas { display: block; }</style>
+  </head>
+  <body>
+    <canvas id="c" width="1080" height="1920"></canvas>
+    <script src="../kc-parts.js"></script>
+    <script src="../wispy.js"></script>
+    <script src="../motion.js?v=1"></script>
+    <script>
+      const { W, H, S } = motion.page()
+      const { mix, smooth, clamp, out, into, ring, spring, keys, C } = motion
+      const MID = H / 2 + S * 0.04
+
+      window.TOTAL = 4.7
+      window.EVENTS = [{ name: 'out it comes', t: 1.78 }, { name: 'full stop', t: 2.28 }, { name: 'day', t: 3.4 }]
+      window.renderAt = kcParts(
+        [
+          { id: 'night', lane: 'light', label: 'night', from: 0, color: C.night },
+          { id: 'day', lane: 'light', label: 'day', from: 3.4, color: C.paper },
+          { id: 'name', lane: 'type', text: 'Wispy', from: 0.04, x: W / 2 - S * 0.42, y: MID - S * 0.2, w: S * 0.76, h: S * 0.36, size: S * 0.32, color: C.pale, ease: 'calm' },
+          { id: 'line', lane: 'type', text: 'A quiet place for small ideas', from: 2.4, x: W / 2 - S * 0.41, y: MID + S * 0.22, w: S * 0.78, h: S * 0.08, size: S * 0.058, color: C.pale, ease: 'calm' },
+          { id: 'dot', lane: 'layout', label: 'the dot', from: 1.78, color: C.dot, size: S * 0.036 },
+          { id: 'ghost', lane: 'layout', label: 'the ghost', from: 0, x: W / 2 - S * 0.1, y: MID - S * 0.42, w: S * 0.2, h: S * 0.258, homeX: W / 2 - S * 0.1, homeY: MID - S * 0.42, color: C.dot, turn: 0 },
+        ],
+        motion.film((g, u, { night, day, name, line, dot, ghost }) => {
+          const N = motion.lay(name)
+          const T = motion.lay(line)
+          const OUT = dot.from
+          const STOP = OUT + 0.5
+          const DAY = day.from
+          // it floats in, low over the letters, and each stands there once its light has been on it
+          const seat = N.letters[Math.max(0, N.letters.length - 2)] ?? N.letters[0]
+          const roof = Math.min(...N.letters.slice(-3).map((l) => l.top)) - S * 0.005
+          const SIT = OUT - 0.42
+          const X = (v) => mix(-S * 0.13, seat.mid, 1 - (1 - clamp(v / SIT)) ** 1.7)
+          const feet = motion.dragged(ghost, (v) => {
+            const p = clamp((v - SIT + 0.34) / 0.34)
+            const s = v - SIT
+            const wave = Math.sin(v * 5.2) * S * 0.018 * (1 - p)
+            const slow = clamp((X(v + 0.05) - X(v - 0.05)) / (S * 0.1))
+            const hic = smooth((v - OUT + 0.2) / 0.14) * (1 - smooth((v - OUT) / 0.05)) * 0.24
+            const k = ring(s, 24, 8) * 0.3 - ring(v - OUT, 24, 8) * 0.34
+            return { x: X(v), y: mix(roof - S * 0.13 + wave, roof, p * p), r: slow * 13, sx: 1 + (k + hic) * 0.6, sy: 1 - k - hic }
+          })
+          // the dot pops out from under the hem and stops where a line ends
+          const px = N.right + S * 0.012 + dot.size
+          const [fx, fy] = [seat.mid, roof]
+          const d = motion.throws(
+            [
+              { at: OUT, x: fx + S * 0.03, y: fy - S * 0.01, hard: 0 },
+              { at: STOP, x: px, y: N.base, up: S * 0.3, hard: 0.6 },
+              { at: STOP + 0.24, x: px, y: N.base, up: S * 0.05, hard: 0.3 },
+            ],
+            u,
+          )
+          const inside = u < OUT ? 1 : 1 - smooth((u - OUT) / 0.16)
+          const f = feet(u)
+          const belly = [f.x, f.y - ghost.h * 0.42]
+          const free = u >= OUT ? 1 : 0
+          const breath = 1 + 0.05 * Math.sin(u * 4)
+          const lamp = { x: d.x, y: d.y - dot.size }
+          // morning: the dot's light goes over all of it, and what was pale is ink
+          const s = clamp((u - DAY) / 0.62)
+          const grow = into(s, 2.4) * Math.hypot(W, H) * 1.05
+          const press = smooth((u - DAY + 0.26) / 0.22) * (1 - smooth((u - DAY) / 0.1)) * 0.34 - ring(u - DAY, 20, 7) * 0.2 * (u > DAY ? 1 : 0)
+
+          const cam = { zoom: keys([[0, 1.1], [SIT, 1], [5.2, 1.03]], u), hits: [[SIT, 0.004], [STOP, 0.006]] }
+          const act = {
+            pose: [[-9, 'proud'], [SIT - 0.1, 'ready'], [OUT - 0.16, 'squeeze'], [OUT + 0.05, 'fright'], [STOP + 0.2, 'idle'], [STOP + 0.5, 'proud'], [DAY + 0.35, 'cheer']],
+            look: [[-9, 0.8, 0.5], [SIT, 0.2, 0.2], [OUT + 0.06, 0.6, -0.6], [OUT + 0.3, 0.9, 0.2], [STOP, 0.8, 0.9], [STOP + 0.8, 0.3, 0.3], [DAY + 0.3, 0, 0]],
+            seed: 5,
+            light: { color: dot.color, x: 1, y: 0.7, k: 0.55 * free * (1 - s) },
+          }
+          const born = (l) => {
+            // the moment the light comes over a letter
+            let t = 0
+            while (t < SIT && X(t) < l.mid - S * 0.1) t += 1 / 60
+            return name.from + t
+          }
+          const words = (c, color, tint, ink) => {
+            motion.word(c, N, N.letters, color, (l) => {
+              const w = motion.called({ ...name, color }, N, u - born(l), tint)
+              const far = (seat.mid - l.mid) / S
+              const k = ring(u - SIT - Math.abs(far) * 0.15, 22, 8) * Math.exp(-((far / 0.2) ** 2)) + ring(u - STOP - Math.abs(px - l.mid) / S * 0.12, 24, 9) * Math.exp(-((px - l.mid) / S / 0.2)) * 0.5
+              return { ...w, sy: 1 - k * 0.12, y: w.y }
+            })
+            T.words.forEach((w) => motion.word(c, T, w.letters, color, () => motion.called({ ...line, color }, T, u - line.from - w.i * 0.07, tint)))
+          }
+          if (!motion.dry) (g.fillStyle = night.color), g.fillRect(0, 0, W, H)
+          motion.camera(g, u, cam, () => {
+            const k = inside * breath
+            motion.soft(g, ...belly, S * 0.75, S * 0.75, dot.color, 0.32 * k)
+            motion.soft(g, lamp.x, lamp.y, S * 0.62, S * 0.62, dot.color, 0.27 * free * (1 - inside) * breath)
+            const lights = [{ x: belly[0], y: belly[1], r: S * 0.75, k }, { x: lamp.x, y: lamp.y, r: S * 1.25, k: free * (1 - inside) }]
+            motion.lit(g, lights, 0.3 + 0.5 * smooth((u - STOP) / 0.6), (l) => words(l, name.color, dot.color))
+            let places
+            const body = (l) => (places = motion.ghost(l, u, ghost, feet, act))
+            motion.lit(g, [{ ...lights[0] }, { ...lights[1], r: S * 1.5 }], 0.32, body, { after: (l) => motion.lantern(l, places, dot.color, k) })
+            if (s > 0 && !motion.dry) {
+              g.save()
+              g.beginPath()
+              g.arc(px, N.base - dot.size, grow, 0, 7)
+              g.clip()
+              motion.paper(g, day)
+              words(g, C.ink, C.ink)
+              body(g)
+              g.restore()
+            }
+            if (u >= OUT) motion.dot(g, { ...d, sx: (d.sx ?? 1) + press * 0.7, sy: (d.sy ?? 1) - press }, dot.size, dot.color, smooth((u - OUT) / 0.08))
+            motion.tick(g, px, N.base - dot.size, dot.size * 0.8, u - STOP, dot.color)
+          })
+        }),
+      )
+      window.ready = motion.ready
+      motion.still()
+    </script>
+  </body>
+</html>

@@ -1,0 +1,122 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="UTF-8" />
+    <title>It comes back</title>
+    <style>html, body { margin: 0; } canvas { display: block; }</style>
+  </head>
+  <body>
+    <canvas id="c" width="1080" height="1920"></canvas>
+    <script src="../kc-parts.js"></script>
+    <script src="../wispy.js"></script>
+    <script src="../motion.js?v=1"></script>
+    <script>
+      const { W, H, S } = motion.page()
+      const { mix, smooth, clamp, out, into, ring, spring, keys, C } = motion
+      const FLOOR = H / 2 + S * 0.42
+
+      window.TOTAL = 5.75
+      window.EVENTS = [{ name: 'on its head', t: 2.5 }, { name: 'light', t: 3.76 }]
+      window.renderAt = kcParts(
+        [
+          { id: 'night', lane: 'light', label: 'night', from: 0, color: C.night },
+          { id: 'line', lane: 'type', text: 'There you are', from: 4, x: W / 2 - S * 0.42, y: H / 2 - S * 0.36, w: S * 0.84, h: S * 0.17, size: S * 0.128, color: C.pale, ease: 'calm' },
+          { id: 'dot', lane: 'layout', label: 'the dot', from: 0.55, color: C.dot, size: S * 0.026 },
+          { id: 'ghost', lane: 'layout', label: 'the ghost', from: 0, x: W / 2 - S * 0.15, y: FLOOR - S * 0.387, w: S * 0.3, h: S * 0.387, homeX: W / 2 - S * 0.15, homeY: FLOOR - S * 0.387, color: C.dot, turn: 0 },
+        ],
+        motion.film((g, u, { night, line, dot, ghost }) => {
+          const L = motion.lay(line, 'middle')
+          const HEAD = dot.from + 1.95
+          const ROLL = HEAD + 0.62
+          const DOWN = ROLL + 0.34
+          const LIGHT = DOWN + 0.3 // it is under the sheet
+          const feet = motion.dragged(ghost, (v) => {
+            const k = ring(v - HEAD, 21, 8)
+            const lean = keys([[ROLL - 0.25, 0], [ROLL + 0.1, 8], [DOWN, 11], [LIGHT, 0]], v)
+            const up = Math.sin(Math.PI * clamp((v - DOWN + 0.08) / 0.38)) * S * 0.075
+            const on = v - LIGHT
+            const joy = Math.max(0, Math.sin(clamp((on - 0.42) / 0.34) * Math.PI)) * S * 0.07
+            const go = into((v - 5.2) / 0.5, 2.2) // on to the next word
+            const low = smooth((v - 5) / 0.2) * (1 - go)
+            return { x: W / 2 - low * S * 0.03 + go * S * 0.95, y: FLOOR - up - joy - go * S * 0.2, r: lean - low * 6 + go * 15, sx: 1 + k * 0.1 - ring(on, 20, 6) * 0.13, sy: 1 - low * 0.12 - k * 0.14 + ring(on, 20, 6) * 0.17 }
+          })
+          const top = (v) => {
+            const f = feet(v)
+            const h = ghost.h * 0.945 * f.sy * (1 - 0.1 * (1 - smooth((v - HEAD - 0.1) / 0.3)))
+            return [f.x + Math.sin((f.r * Math.PI) / 180) * h, f.y - Math.cos((f.r * Math.PI) / 180) * h]
+          }
+          // a speck far off, that takes its time; then the head, the shoulder, the floor, under the hem
+          const [hx, hy] = top(HEAD)
+          const wander = (v) => {
+            const p = clamp((v - dot.from) / (HEAD - dot.from))
+            const q = smooth(p)
+            const loose = (1 - q) * S
+            return { x: mix(W / 2 + S * 0.3, hx, q) + Math.sin(p * 9.5) * loose * 0.2, y: mix(H / 2 - S * 0.62, hy, p ** 1.6) + Math.sin(p * 13 + 1) * loose * 0.055, sx: 1, sy: 1, r: 0, z: mix(0.3, 1, q) }
+          }
+          const at = (v) => {
+            if (v < HEAD) return wander(v)
+            if (v < ROLL) {
+              const [x, y] = top(v)
+              return { x, y: y - Math.abs(Math.sin(clamp((v - HEAD) / 0.3) * Math.PI)) * S * 0.028, sx: 1, sy: 1 - ring(v - HEAD, 30, 11) * 0.3, r: 0 }
+            }
+            const [x0, y0] = top(ROLL)
+            return motion.throws(
+              [
+                { at: ROLL, x: x0, y: y0, hard: 0 },
+                { at: ROLL + 0.16, x: W / 2 + ghost.w * 0.5, y: FLOOR - ghost.h * 0.6, up: S * 0.012, hard: 0 },
+                { at: DOWN, x: W / 2 + ghost.w * 0.72, y: FLOOR, up: S * 0.01, hard: 0.5 },
+                { at: LIGHT - 0.05, from: DOWN + 0.05, x: W / 2, y: FLOOR, up: S * 0.02, hard: 0 },
+              ],
+              v,
+            )
+          }
+          const d = at(u)
+          const seen = smooth((u - dot.from) / 0.7)
+          const under = u >= LIGHT - 0.06
+          const on = u - LIGHT
+          const glow = on > 0 ? clamp(spring(on, 120, 9) + 0.05 * Math.sin(u * 5) * smooth(on), 0, 1.25) : 0
+
+          const cam = { y: H / 2 + keys([[0, 0], [HEAD, S * 0.02], [LIGHT, S * 0.03], [LIGHT + 0.5, -S * 0.02]], u), zoom: keys([[0, 1], [HEAD, 1.09], [ROLL, 1.12], [LIGHT, 1.14], [LIGHT + 0.35, 1], [6, 1.03]], u), hits: [[LIGHT, 0.008]] }
+          if (!motion.dry) (g.fillStyle = night.color), g.fillRect(0, 0, W, H)
+          motion.camera(g, u, cam, () => {
+            const f = feet(u)
+            const mid = [f.x, f.y - ghost.h * 0.42]
+            // the light on the ground and in the air
+            const far = S * (0.75 + 0.35 * out(on / 0.6))
+            motion.soft(g, ...mid, far, far, dot.color, 0.34 * glow)
+            motion.soft(g, f.x, FLOOR + S * 0.012, S * 0.62 * glow, S * 0.1 * glow, '#c8f5a8', 0.55 * glow)
+            if (!under) {
+              const low = clamp(1 - (FLOOR - d.y) / (S * 0.5))
+              motion.soft(g, d.x, FLOOR + S * 0.008, S * 0.24, S * 0.035, dot.color, 0.4 * low * seen)
+              motion.soft(g, d.x, d.y - dot.size, S * 0.16 * (d.z ?? 1), S * 0.16 * (d.z ?? 1), dot.color, 0.3 * seen)
+            }
+            const lamp = under ? { x: mid[0], y: mid[1], r: S * 0.9, k: glow } : { x: d.x, y: d.y - dot.size, r: S * 0.42 * (d.z ?? 1), k: 0.95 * seen }
+            motion.lit(g, [{ x: mid[0], y: mid[1], r: S * 1.7, k: glow }], 0.55 * smooth(on) * (1 - smooth((u - 5.45) / 0.25)), (l) =>
+              L.words.forEach((w) =>
+                motion.word(l, L, w.letters, line.color, () => motion.called(line, L, (u - line.from - w.i * 0.16) * 0.8, dot.color)),
+              ),
+            )
+            let places
+            motion.lit(
+              g,
+              [lamp],
+              0.24,
+              (l) =>
+                (places = motion.ghost(l, u, ghost, feet, {
+                  pose: [[-9, 'idle'], [-0.44, 'sleep'], [HEAD + 0.12, 'idle'], [ROLL + 0.1, 'ready'], [LIGHT, 'fright'], [LIGHT + 0.42, 'cheer'], [LIGHT + 1.15, 'proud']],
+                  look: [[-9, 0, 0.3], [HEAD + 0.2, 0, -1], [ROLL, 0.5, -0.7], [ROLL + 0.2, 0.9, 0.5], [DOWN + 0.12, 0.3, 1], [LIGHT + 0.42, 0, 0], [LIGHT + 1.2, 0, 0.2]],
+                  seed: 5 + 3.5 / 7.3, // the same breath as before the cut
+                  light: { color: dot.color, x: under ? 0 : clamp((d.x - W / 2) / ghost.w, -1, 1), y: under ? 1 : clamp((d.y - mid[1]) / ghost.h * 2, -1, 1), k: under ? 0 : 0.5 * seen * clamp(1 - Math.hypot(d.x - mid[0], d.y - mid[1]) / (S * 0.55)) * 1.6 },
+                })),
+              { after: (l) => motion.lantern(l, places, dot.color, glow) },
+            )
+            if (!under) motion.dot(g, d, dot.size, dot.color, (d.z ?? 1) * seen)
+            else if (motion.dry) motion.mark(g, W / 2, FLOOR)
+          })
+        }),
+      )
+      window.ready = motion.ready
+      motion.still()
+    </script>
+  </body>
+</html>
