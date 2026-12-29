@@ -148,8 +148,8 @@ test('the steps: the Crew at the key, clips that grow behind the marker with no 
     await pass(page, 0.4)
     expect(await step(page)).toBe('press')
     expect((await out(page)).length).toBeGreaterThan(8)
-    await expect(page.locator('#replay-stage .badge')).toBeVisible()
-    await expect(page.locator('#replay-stage .badge')).toHaveText('Replay, crew building')
+    await expect(page.locator('#replay-now .badge')).toBeVisible()
+    await expect(page.locator('#replay-now .badge')).toHaveText('Replay, crew building')
 
     await pass(page, 1.6) // 2 s: 1.45 of 6.2 s, so 0.67 s into the film of 4
     expect(await step(page)).toBe('build')
@@ -344,7 +344,7 @@ test('with reduced motion nothing flies: clips fade in whole, and the Stage open
     expect((await clips(page)).filter((c) => c.includes('growing'))).toEqual([])
     await expect(page.locator('#replay-stage .cover')).toBeHidden()
     await expect(page.locator('#replay-stage .film')).toBeVisible()
-    await expect(page.locator('#replay-stage .badge')).toHaveText('Replay, crew building')
+    await expect(page.locator('#replay-now .badge')).toHaveText('Replay, crew building')
     await pass(page, 5)
     expect(await step(page)).toBe('play')
     await expect(page.locator('#replay-stage .cover')).toBeHidden()

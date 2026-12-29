@@ -61,6 +61,8 @@ What a cursor does (#118) is in its tag, beside its name, in the same type: at m
 - The tag stays clear of the clip in hand and inside the Timeline, and turns to the left where it would run out of it.
 - A colour that changes soaks in without a swing, as one that shot past would flash.
 - Reduce motion: nothing travels. The change is there, and the cursor stands beside it with its words.
+- A Replay build names what is being placed, and that it is a replay, in the Stage's title row: nothing is written over the
+  picture, whose first line is often a big title.
 
 ## Selection
 
