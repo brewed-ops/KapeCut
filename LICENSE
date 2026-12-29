@@ -29,7 +29,8 @@ outside KapeCut.
 Wispy, the ghost character, and KAPE, the pixel character, belong to BrewedOps: their look,
 and the art in resources/wispy/wispy.js, in every copy of that file
 (skills/templates/*/wispy.js), in skills/templates/*/kape/ and in
-skills/templates/rule-by-rule/shop/, and in the clips and stills of the Templates that show
+skills/templates/rule-by-rule/shop/, in skills/templates/red-thread/plates/ and
+skills/templates/lost-on-the-map/pictures/, and in the clips and stills of the Templates that show
 them. They are not covered by the MIT License above and may not be reused outside KapeCut.
 
 The fonts in src/renderer/styles/fonts (Archivo Black, Geist, Geist Mono) are under
