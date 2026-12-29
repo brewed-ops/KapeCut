@@ -116,6 +116,7 @@ test('while text is typed the keys and both menus undo the typing, not the film'
     const text = page.locator('#note-pop textarea')
     await text.pressSequentially('Bigger')
     await expect.poll(async () => (await native(app, 'Edit')).slice(0, 2)).toMatchObject([{ label: 'Undo', role: 'undo' }, { label: 'Redo', role: 'redo' }])
+    expect((await native(app, 'Edit')).map((i) => i.role?.toLowerCase())).toEqual(expect.arrayContaining(['cut', 'copy', 'paste', 'selectall'])) // so are these the text's (#94)
     await undo(page)
     await expect(text).not.toHaveValue('Bigger')
     await redo(page)
