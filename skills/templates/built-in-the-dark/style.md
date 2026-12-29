@@ -124,7 +124,7 @@ They hold Latin letters. `Reel Round` has no letters beyond Western Europe: for 
 
 ## While it plays
 
-In the app, playing draws a lighter picture: 0.6 of the size, at most 2 drawings in a blur. A still, a stop and the Export are always the full one. The Scene knows by the time it is asked for: playing falls between two Frames. A Strip at a speed other than 0.5, 1, 1.5, 2 and so on also falls between them: Export such a film at another size than the design's, or keep to those speeds.
+In the app, playing draws a lighter picture: 0.6 of the size, at most 2 drawings in a blur. A still, a stop and the Export are always the full one.
 
 ## Pace
 

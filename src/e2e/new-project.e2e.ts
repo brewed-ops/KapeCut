@@ -147,7 +147,7 @@ test('an existing Project never shows it, started or finished; one with a broken
   const [started, older] = [temp(), temp()]
   writeFileSync(join(started, 'project.json'), JSON.stringify({ size: { w: 1080, h: 1920 }, fps: 30, platforms: [], scenes: [] }))
   mkdirSync(join(older, 'style'))
-  for (const f of ['style.md', 'template.json', 'motion.js']) writeFileSync(join(older, 'style', f), readFileSync(join('skills/templates/stand-in', f)))
+  for (const f of ['style.md', 'template.json', 'motion.js']) writeFileSync(join(older, 'style', f), readFileSync(join('src/e2e/fixtures/templates/stand-in', f)))
   const seen = (page: Page) => page.evaluate(() => (window as unknown as { asked?: boolean }).asked)
   const watch = (page: Page) =>
     page.addInitScript(() => {

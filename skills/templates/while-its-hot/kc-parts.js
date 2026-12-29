@@ -12,6 +12,8 @@
 //
 // The user may give a place, a size, a turn or an opacity points over time; the drawing gets the number it is at t.
 //
+// KapeCut adds the captions of what is said in the user's clips (captions.mjs) as Parts of their own and draws them here, over the Scene.
+//
 // One file for all who need the rules: a Scene loads it as a classic script, KapeCut and check-scenes.mjs import it. So it
 // has no import or export and touches the page only inside kcParts.
 globalThis.kcParts ??= (() => {
@@ -182,21 +184,85 @@ globalThis.kcParts ??= (() => {
     return Object.freeze({ ...v, on, enter, leave })
   }
 
+  /** The captions of a Scene: none where it has a Part of that name, cut at its end, and all in the first of their rows that is free of the Scene's own words, or the freest. */
+  const placeCaptions = (given, scene, total) => {
+    const captions = (Array.isArray(given) ? given : []).filter((c) => c.from < total && !scene.some((p) => p.id === c.id)).map((c) => ({ ...c, to: Math.min(c.to, total) }))
+    const words = scene.filter((p) => p.lane === 'type' && [p.x, p.y, p.w, p.h].every(Number.isFinite))
+    const row = (c, i) => c.rows[Math.min(i, c.rows.length - 1)]
+    const taken = (i) => {
+      const over = (c, p) => (p.x < c.x + c.w && p.x + p.w > c.x && p.y < row(c, i) + c.h && p.y + p.h > row(c, i) ? Math.max(0, Math.min(c.to, p.to) - Math.max(c.from, p.from)) : 0)
+      return captions.reduce((sum, c) => sum + words.reduce((s, p) => s + over(c, p), 0), 0)
+    }
+    const count = Math.max(1, ...captions.map((c) => c.rows.length))
+    const best = Array.from({ length: count }, (_, i) => [taken(i), i]).sort((a, b) => a[0] - b[0] || a[1] - b[1])[0][1]
+    return captions.map((c) => ({ ...c, y: row(c, best) }))
+  }
+
+  const LINE = 1.25 // of the letters' size
+  const PAD = 0.25
+  /** One caption on a plate that lets a little of the picture through: two rows at most, as large as its box allows. k: pixels of the canvas to one of the film. */
+  const drawCaption = (g, k, v, t) => {
+    const rows = v.text.trim().split(/\s*\n\s*/).map((row) => row.split(/\s+/))
+    if (!rows[0][0]) return
+    const font = (size) => (g.font = `700 ${size}px ${v.font}`)
+    const wide = (words) => g.measureText(words.join(' ')).width
+    g.save()
+    try {
+      Object.assign(g, { globalAlpha: v.opacity, globalCompositeOperation: 'source-over', filter: 'none', shadowColor: 'transparent', shadowBlur: 0, textAlign: 'left', textBaseline: 'alphabetic', direction: 'ltr', letterSpacing: '0px', wordSpacing: '0px', fontKerning: 'auto' })
+      g.setTransform(k, 0, 0, k, 0, 0)
+      g.translate(v.x + v.w / 2, v.y + v.h / 2)
+      g.rotate((v.turn * Math.PI) / 180)
+      font(v.size)
+      const room = v.w - v.size * PAD * 4
+      let lines = rows.length > 1 ? [rows[0], rows.slice(1).flat()] : rows
+      if (lines.length === 1 && wide(lines[0]) > room) {
+        const cuts = lines[0].slice(1).map((_, i) => [lines[0].slice(0, i + 1), lines[0].slice(i + 1)])
+        const longest = (cut) => Math.max(...cut.map(wide))
+        if (cuts.length) lines = cuts.reduce((a, b) => (longest(b) < longest(a) ? b : a))
+      }
+      const size = Math.min(v.size, (v.size * v.w) / (Math.max(...lines.map(wide)) + v.size * PAD * 4), v.h / (lines.length * LINE + PAD * 2))
+      font(size)
+      const width = Math.max(...lines.map(wide)) + size * PAD * 4
+      const height = size * (lines.length * LINE + PAD * 2)
+      g.globalAlpha = v.opacity * 0.86 // HIDES in captions.mjs
+      g.fillStyle = v.ground
+      g.beginPath()
+      g.roundRect(-width / 2, -height / 2, width, height, size * 0.3)
+      g.fill()
+      g.globalAlpha = v.opacity
+      // Which word is said: not known once the user wrote more or fewer of them.
+      const now = lines.flat().length === v.words.length ? v.words.findLastIndex(([from]) => from <= t + 1e-6) : -1
+      let n = 0
+      lines.forEach((words, i) => {
+        let x = -wide(words) / 2
+        for (const word of words) {
+          g.fillStyle = n++ === now ? v.accent : v.color
+          g.fillText(word, x, -height / 2 + size * (PAD + LINE * i + LINE / 2 + 0.35))
+          x += wide([word, ''])
+        }
+      })
+    } finally {
+      g.restore()
+    }
+  }
+
   const kcParts = (list, draw) => {
     const total = window.TOTAL
     if (typeof total !== 'number') throw new Error('Set window.TOTAL before kcParts')
     if (kcParts.live) throw new Error('kcParts is called once per Scene, with all its Parts in one list')
     if (!Array.isArray(list) || typeof draw !== 'function') throw new Error('kcParts needs a list of Parts and a function (t, parts) that draws')
-    const scene = list.map((part) => ({ ...part, to: part.to ?? total }))
-    const byId = new Map() // the first one with an id has it
-    for (const part of scene) if (typeof part.id === 'string' && !byId.has(part.id)) byId.set(part.id, part)
-    const { size, edits: first } = given()
+    const its = list.map((part) => ({ ...part, to: part.to ?? total }))
+    const { size, edits: first, captions: said } = given()
+    let scene // the Scene's own Parts, then the captions
+    let captions = []
+    let byId // the first one with an id has it
+    let edited = {} // the edits as they were last given
     let values // the Scene's Parts with the edits over them, in the list's order
     let parts // window.PARTS
 
     const live = {
       /** Each Part's own values, by id: what can be changed, and what it goes back to. */
-      own: Object.fromEntries([...byId].map(([id, part]) => [id, Object.fromEntries([...VALUES.keys()].filter((n) => gives(part, n)).map((n) => [n, part[n]]))])),
+      own: {},
       /** What was skipped of the edits, a line each. */
       problems: [],
       /** The ids of edits whose Part this Scene has not. */
@@ -208,6 +274,7 @@ globalThis.kcParts ??= (() => {
       },
       /** Takes this Scene's edits, all of them, in place of the last ones. The next renderAt and window.PARTS have them. */
       set(edits) {
+        edited = edits
         const all = new Map(isObject(edits) ? Object.entries(edits) : [])
         live.problems = []
         live.gone = [...all.keys()].filter((id) => !byId.has(id)).slice(0, MAX_LISTED)
@@ -222,8 +289,18 @@ globalThis.kcParts ??= (() => {
           }),
         )
       },
+      /** Takes the captions of this Scene, all of them, in place of the last ones. */
+      captions(given) {
+        captions = placeCaptions(given, its, total)
+        scene = [...its, ...captions]
+        byId = new Map()
+        for (const part of scene) if (typeof part.id === 'string' && !byId.has(part.id)) byId.set(part.id, part)
+        live.own = Object.fromEntries([...byId].map(([id, part]) => [id, Object.fromEntries([...VALUES.keys()].filter((n) => gives(part, n)).map((n) => [n, part[n]]))]))
+        live.set(edited)
+      },
     }
-    live.set(first)
+    edited = first
+    live.captions(said)
     live.problems.forEach(say)
     kcParts.live = live
     Object.defineProperty(window, 'PARTS', {
@@ -235,7 +312,14 @@ globalThis.kcParts ??= (() => {
     return (t) => {
       const now = {}
       scene.forEach(({ id }, i) => byId.get(id) === scene[i] && (now[id] = partAt(values[i], t, total)))
-      return draw(t, now)
+      const drawn = draw(t, now)
+      const on = captions.filter(({ id }) => now[id]?.on)
+      const over = () => {
+        const g = document.getElementById('c')?.getContext('2d')
+        if (g) for (const { id } of on) drawCaption(g, g.canvas.width / size.w, now[id], t)
+      }
+      if (!on.length) return drawn
+      return typeof drawn?.then === 'function' ? drawn.then(over) : (over(), drawn)
     }
   }
   return Object.assign(kcParts, { EASES, POINT_EASES, POINTED, VALUES, readEdits, merge, valuesAt })

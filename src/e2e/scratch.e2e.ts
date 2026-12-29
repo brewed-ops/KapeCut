@@ -17,7 +17,7 @@ async function withScratch(play: string, ...runs: ((on: On) => Promise<unknown>)
   else (writeFileSync(join(bin, 'claude'), `#!/bin/sh\nexec "${process.execPath}" "${STAND_IN}" "$@"\n`), chmodSync(join(bin, 'claude'), 0o755))
   try {
     for (const [i, run] of runs.entries()) {
-      const { app, page } = await launch({ project: dir, userData, waitForExport: false, env: { PATH: bin + delimiter + process.env.PATH, STAND_IN: play } })
+      const { app, page } = await launch({ project: dir, userData, waitForExport: false, env: { PATH: bin + delimiter + process.env.PATH, STAND_IN: play, KAPECUT_TEMPLATES: 'src/e2e/fixtures/templates' } })
       try {
         await app.evaluate(({ shell }, bin) => {
           const { renameSync } = process.getBuiltinModule('node:fs')

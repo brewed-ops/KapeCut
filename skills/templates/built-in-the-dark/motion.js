@@ -157,10 +157,11 @@ const motion = (() => {
   let still = false // the picture that stays after playing is being drawn
   const use = (s) => { on = s; worlds.size(s.w) }
   /**
-   * Whether t is a moment the app asks for only while it plays: between two Frames. A still and the Export ask for whole Frames
-   * (or halves, in a Strip at another speed). So what a Frame looks like still depends on its time alone.
+   * Whether t is a moment the app asks for only while it plays: between two Frames. A still asks for whole Frames (or halves, in a Strip
+   * at another speed). The Export asks for any, and the app says that it is one: it always gets the full picture.
    */
-  const playing = (t) => quick && !still && Math.abs(t * 120 - Math.round(t * 120)) > 0.06
+  const exporting = () => { try { return top.document.body.hasAttribute('data-exporting') } catch { return false } }
+  const playing = (t) => quick && !still && !exporting() && Math.abs(t * 120 - Math.round(t * 120)) > 0.06
   const slug = (t) => t.toLowerCase().normalize('NFD').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'scene'
   /** The pieces of the film as the editor shows them: file, from and to in the film's own time, and the Frame of its small picture. */
   const cuts = () => {
