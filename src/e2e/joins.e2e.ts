@@ -239,7 +239,7 @@ test('a Scene that throws in a join says so, and is well again once it is fixed;
   const dir = project([{ file: 'a.html', to: 1 }, { file: 'b.html', from: 1, join: { kind: 'fade', length: 0.8 } }], { a: page_(flat('a').replace('=> {', "=> { if (t > 1.1) throw new Error('boom');")), b: slow(flat('b')) })
   await withFilm(dir, async (page) => {
     await seek(page, 1.2)
-    await expect(page.locator('.error')).toContainText('a.html: renderAt(1.20) failed: boom')
+    await expect(page.locator('.error')).toContainText('a.html: renderAt(1.20) failed: Error: boom')
     writeFileSync(join_(dir, 'a.html'), slow(flat('a')))
     await expect(page.locator('.error')).toHaveCount(0)
     await expect(page.locator('#stage-join')).toBeVisible()

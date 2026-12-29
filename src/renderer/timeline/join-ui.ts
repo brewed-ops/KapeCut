@@ -48,12 +48,14 @@ export function wireJoins(o: { fps: number; strips: HTMLElement; track: HTMLElem
   const framesOf = (c: SceneCut) => frameCount(c.end - c.start, fps)
   const says = (c: SceneCut, join: Join) => `${rowOf(join).label} into ${fileOf(film.scenes()[c.scene])}, ${framesOf(c) ? `${(c.end - c.start).toFixed(2)}s` : 'no room for it'}`
 
+  let told: string | undefined // of the one picked, as the line under the Timeline has it
+  const about = () => {
+    const on = picked()
+    const cut = on && cutAt(on.at)
+    return on && (cut ? `${says(cut, on.join)}. Comma and full stop change its length, Delete removes it` : `${rowOf(on.join).label}, not shown here`)
+  }
   const changed = select.also({
-    says() {
-      const on = picked()
-      const cut = on && cutAt(on.at)
-      return on && (cut ? `${says(cut, on.join)}. Comma and full stop change its length, Delete removes it` : `${rowOf(on.join).label}, not shown here`)
-    },
+    says: () => (told = about()),
     letGo: () => void ((held = undefined), close()),
     remove() {
       const on = picked()
@@ -258,7 +260,8 @@ export function wireJoins(o: { fps: number; strips: HTMLElement; track: HTMLElem
       for (const c of cuts) if (c.end > c.start) (o.strips.children[c.before] as HTMLElement | undefined)?.style.setProperty('--join', `${(c.cut - c.start) * o.scale()}px`) // the length written there stays clear of the band
       Object.assign(layer.style, { top: `${o.strips.offsetTop}px`, height: `${o.strips.offsetHeight}px` })
       if (focused !== undefined) layer.querySelector<HTMLElement>(`[data-at="${focused}"] > .bar`)?.focus({ preventScroll: true })
-      mark()
+      if (told === about()) mark()
+      else changed() // an edit is told of before the film is laid out with it, so its length was the old one
       if (pop.matches(':popover-open')) fill()
     },
   }
