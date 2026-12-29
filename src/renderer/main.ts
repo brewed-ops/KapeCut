@@ -549,12 +549,13 @@ async function openProject(dir: string, opened: Project & { name: string }, path
     parts: () => film,
     clip: (part) => tl.clipBox(part),
     stage: () => ({ scene: shown?.file, size: project.size }),
+    playing: () => tr.playing,
   })
   $('note-tools').hidden = false
   $('timeline').hidden = false
   new ResizeObserver(() => (slots.forEach((s) => fit(project.size, s.frame)), fit(project.size, joined))).observe(well)
   const audio = createAudio(new AudioContext()) // one per page: switching Projects reloads the page
-  const tr = wireTransport(project.fps, render, audio, takeTime(dir), () => (replay.running() ? undefined : tl.range.loop())) // a replay plays the whole film
+  const tr = wireTransport(project.fps, render, audio, takeTime(dir), () => (replay.running() ? undefined : tl.range.loop()), () => (carried.end(), live.giveWay())) // a replay plays the whole film. The Crew gives way to any (ADR 0022)
   const hand = wirePartEdits({
     fps: project.fps,
     film: () => film,
@@ -1414,7 +1415,7 @@ function loadedBy(frame: HTMLIFrameElement) {
 /** A Scene's renderAt threw: render has shown its Scene error already. */
 class SceneThrew extends Error {}
 
-function wireTransport(fps: number, render: (t: number) => unknown, audio: ReturnType<typeof createAudio>, start: number, loop: () => { start: number; end: number } | undefined) {
+function wireTransport(fps: number, render: (t: number) => unknown, audio: ReturnType<typeof createAudio>, start: number, loop: () => { start: number; end: number } | undefined, onStart: () => void) {
   const scrub = $('scrub') as HTMLInputElement
   const play = $('play')
   const [time, total, frameNo, state] = ['time', 'total', 'frame-no', 'play-state'].map($)
@@ -1437,6 +1438,7 @@ function wireTransport(fps: number, render: (t: number) => unknown, audio: Retur
     total: 0,
     start,
     loop,
+    onStart,
     // A suspended context's clock stands still, so scheduling now would start the sound late: wait, then join in.
     onPlay: (t) => (audio.context.state === 'suspended' ? void audio.context.resume().then(() => tr.sounds && audio.play(tr.time)) : audio.play(t)),
     onStop: () => audio.stop(),
