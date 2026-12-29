@@ -1,0 +1,78 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="UTF-8" />
+    <title>Stop one</title>
+    <style>html, body { margin: 0; } canvas { display: block; }</style>
+  </head>
+  <body>
+    <canvas id="c" width="1080" height="1920"></canvas>
+    <script src="../kc-parts.js"></script>
+    <script src="../wispy.js"></script>
+    <script src="../motion.js?v=1"></script>
+    <script>
+      const { W, H, S } = motion.page()
+      const { mix, smooth, clamp, out, into, ring, spring, keys, C, FLOOR, RAD } = motion
+
+      const START = 4.3
+      window.TOTAL = 5.2
+      window.EVENTS = [{ name: 'stops one', t: 0.62 }, { name: 'all slip', t: 3.75 }]
+      window.renderAt = kcParts(
+        [
+          { id: 'name', lane: 'layout', label: 'the name, in beads', text: 'Wispy', from: 0, x: W / 2 - S * 0.45, y: H / 2 - S * 0.26, w: S * 0.9, h: S * 0.5, size: S * 0.4, color: C.mint, ease: 'pop' },
+          { id: 'tally', lane: 'type', text: 'in step', from: 0, x: W / 2 - S * 0.2, y: H / 2 + S * 0.575, w: S * 0.4, h: S * 0.08, size: S * 0.046, color: '#a9c2ad', ease: 'pop' },
+          { id: 'words', lane: 'type', text: 'You stop one.', mark: 'stop', from: 0.25, to: 1.65, x: W / 2 - S * 0.44, y: H / 2 + S * 0.44, w: S * 0.88, h: S * 0.13, size: S * 0.074, color: C.white, ease: 'pop' },
+          { id: 'words-2', lane: 'type', text: 'The next one slips.', mark: 'slips', from: 1.85, to: 3.6, x: W / 2 - S * 0.44, y: H / 2 + S * 0.44, w: S * 0.88, h: S * 0.13, size: S * 0.074, color: C.white, ease: 'pop' },
+          { id: 'words-3', lane: 'type', text: 'Every time.', mark: 'every', from: 3.85, x: W / 2 - S * 0.44, y: H / 2 + S * 0.44, w: S * 0.88, h: S * 0.13, size: S * 0.074, color: C.white, ease: 'pop' },
+          { id: 'ghost', lane: 'layout', label: 'the ghost', from: 0, x: W / 2 - S * 0.09, y: H / 2, w: S * 0.17, h: S * 0.219, homeX: W / 2 - S * 0.09, homeY: H / 2, color: C.mint, turn: 0 },
+        ],
+        motion.film((g, u, { name, tally, words, 'words-2': next, 'words-3': every, ghost }) => {
+          const T = u + START
+          const list = motion.strings(name)
+          // it holds one string after the other: [from, x, until]
+          const holds = [[0.6, -0.02, 1.75], [1.98, 0.3, 2.75], [2.55, -0.26, 3.3], [3.02, 0.14, 3.75], [3.42, -0.12, 3.8]].map(([at, x, to]) => ({ at, to, s: motion.nearest(list, x, 0.57) }))
+          const held = (s, v) => holds.reduce((k, h) => (h.s === s ? Math.max(k, smooth((v - h.at) / 0.12) * (1 - smooth((v - h.to) / 0.5))) : k), 0)
+          const angle = (s, T) => motion.adrift(s, T) * (1 - held(s, T - START))
+          const wild = smooth((u - 3.7) / 0.5)
+          const cam = { x: keys([[0, 0], [1.5, 0.01], [2.1, 0.06], [2.6, -0.04], [3.1, 0.03], [3.5, 0]], u), y: keys([[0, 0.46], [0.9, 0.5], [3.4, 0.5], [4.3, 0.47]], u), zoom: keys([[0, 1], [0.9, 1.14], [3.5, 1.12], [4.4, 1.03]], u) }
+          motion.wall(g, cam, { light: { x: 0, y: 0.4, k: 1 } })
+          motion.view(g, cam, () => {
+            const spot = (h) => ({ x: h.s.x * S, y: FLOOR * S })
+            const HIT = 4.02
+            const stops = [{ at: -9, x: 0, y: FLOOR * S }, ...holds.map((h, i) => ({ at: h.at - 0.03, ...spot(h), air: i ? [0, 0.24, 0.34, 0.27, 0.24][i] : 0.24, up: S * 0.05, hard: 0.25 }))]
+            const way = motion.dragged(ghost, (v) => {
+              const f = motion.hops(stops, v)
+              // it stops a string with its head, on its toes when the string is short
+              holds.forEach((h, i) => {
+                const off = (holds[i + 1]?.at ?? 4.1) - 0.36
+                const k = smooth((v - h.at + 0.06) / 0.09) * (1 - smooth((v - off) / 0.1))
+                f.sy *= mix(1, clamp((FLOOR - h.s.end + 0.008) / (ghost.h / S), 0.7, 1.35), k)
+              })
+              // hit from the side, more than once
+              const r = 26 * ring(v - HIT, 9, 2.4) - 16 * ring(v - HIT - 0.45, 12, 3)
+              return { ...f, x: f.x + S * 0.05 * out((v - HIT) / 0.3), r: f.r + r }
+            })
+            const f = way(u)
+            motion.shade(g, f.x / S, FLOOR + 0.012, 0.13)
+            motion.line(g, u, [])
+            motion.hang(g, T, list, angle, (s) => ({ k: held(s, u), size: 1 + 0.35 * holds.reduce((a, h) => a + (h.s === s ? ring(u - h.at, 18, 8) : 0), 0) }), { color: name.color })
+            motion.ghost(g, u, { ...ghost, x: f.x - ghost.w / 2, y: f.y - ghost.h }, way, {
+              pose: [[-9, 'fright'], [0.3, 'stern'], [0.75, 'proud'], [1.62, 'fright'], [2.3, 'ready'], [2.7, 'strain'], [3.8, 'fright'], [HIT, 'squeeze'], [HIT + 0.75, 'droopy']],
+              look: [[-9, 0.8, -0.8], [0.3, 0.2, -0.6], [0.8, 0, 0], [1.55, 0.9, -0.5], [2.3, -1, -0.5], [2.8, 0.9, -0.5], [3.25, -0.8, -0.5], [3.7, 0.5, -0.9], [HIT + 0.8, 0, -1]],
+              light: { color: C.mint, x: 0, y: -1, k: 0.3 },
+              shade: 0.4,
+              seed: 5,
+            })
+          })
+          const n = holds.filter((h) => u >= h.at && u < h.to).length
+          motion.tally(g, u, tally, n, list.length, Math.max(0, ...holds.map((h) => ring(u - h.at, 18, 9))))
+          motion.slip(g, u, words, [0, 0.25, 0.5], { r: 1.2 * ring(u - 0.62, 16, 6) })
+          motion.slip(g, u, next, [0, 0.2, 0.4, 0.62], { r: -1.6 * ring(u - 2.5, 16, 5) })
+          motion.slip(g, u, every, [0, 0.24], { r: 2.4 * ring(u - 4.09, 14, 4) })
+        }),
+      )
+      window.ready = motion.ready
+      motion.still()
+    </script>
+  </body>
+</html>
