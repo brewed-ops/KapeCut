@@ -242,9 +242,9 @@ const room = (() => {
   const way = (list, f, i) => keys(f, ...list.map((p) => [p[0], p[i]]))
   /**
    * Draws the room on g, w x h pixels. view: the part of the room that is seen, [x, y, width, height]. screen: a canvas with the picture on
-   * the laptop. f: Frame of the film, for the light and the hands. c: Frame of the hand camera. cat, hand: whether they are there.
+   * the laptop. share: how much of the size is drawn, the rest is stretched. f: Frame of the film, for the light and the hands. c: Frame of the hand camera. cat, hand: whether they are there.
    */
-  const draw = (g, w, h, { view, screen, f, c, cat, hand }) => {
+  const draw = (g, w, h, { view, screen, f, c, cat, hand, share = 1 }) => {
     const u = mat.uniforms
     const [ax, ay, bx, by, cx, cy, dx, dy, lx, ly, lw, turn] = held(c)
     if (u.screen.value?.image !== screen) { u.screen.value?.dispose(); u.screen.value = texture(screen) }
@@ -278,7 +278,7 @@ const room = (() => {
       // the tip of the finger sits elsewhere in the two pictures
       for (const [m, x, y] of [[u.toHover, 246, 108], [u.toPress, 303, 251]]) m.value.copy(lies(890, 890, x, y, way(list, f, 1), way(list, f, 2), 1, (-2 * Math.sin(f * 0.05) * Math.PI) / 180))
     }
-    const [vw, vh] = [Math.round(w), Math.round(h)]
+    const [vw, vh] = [Math.round(w * share), Math.round(h * share)]
     const tone = R.toneMapping
     R.toneMapping = T.NoToneMapping
     R.setViewport(0, 0, vw, vh)
@@ -286,7 +286,7 @@ const room = (() => {
     R.setScissorTest(true)
     R.render(quad, cam)
     R.toneMapping = tone
-    g.drawImage(R.domElement, 0, R.domElement.height - vh, vw, vh, 0, 0, vw, vh)
+    g.drawImage(R.domElement, 0, R.domElement.height - vh, vw, vh, 0, 0, w, h)
   }
   return { boot, draw, held }
 })()

@@ -46,7 +46,7 @@ Never make up a price, a number, a name, a place, a prize or a customer. Ask, or
 | `items` | What stands on the shelf: 5 to 13 times `{ thing, color, name }`. The camera stops at the first five and says their names. Name up to 14 letters. Without a shelf at least three are still needed, they appear in the other pictures |
 | `shelf` | `{ board, count }`: its colour, and the small word before 1 to 5 (`'No.'`), or `''` |
 | `logo` | `{ mark, name }`, see [Logo](#logo) |
-| `room` | Only when the user wants another: `{ wall, light: [outside, between, middle], lamp }` |
+| `room` | Only when the user wants another: `{ wall, light: [outside, between, middle], lamp }`. The wall is then painted in these colours; without it, it is a picture, which looks better |
 
 ### Things
 
@@ -75,15 +75,15 @@ A place may come twice with other colours and things. Any of them takes its own 
 
 ### Who is in it
 
-`figure` holds pictures with a clear ground, whole and upright: `close` (head and shoulders, looks to the left), `sit`, `world1` to `world4`, and `stand` for every one that is missing. So one picture is enough: `figure: { stand: 'me.png' }`. At least 700 pixels high. `world1` looks best with an arm out to the right, `world2` in a jump, `world4` is cut off by the counter at the hips. Pixel art becomes little blocks when you add `pixels: true`; everything else is puffed up softly.
+`figure` holds pictures with a clear ground, whole and upright: `close` (head and shoulders, looks to the left), `sit`, `world1` to `world4`, and `stand` for every one that is missing. So one picture is enough: `figure: { stand: 'me.png' }`. At least 700 pixels high. `world1` looks best with an arm out to the right, `world2` in a jump, `world4` has its left arm up and stands behind the counter. Pixel art becomes little blocks when you add `pixels: true`; everything else is puffed up softly.
 
-`friend` is a second picture, a pet or a colleague, or `null`.
+`friend` is a second one, a pet or a colleague: one picture, or `{ stand, close, hill, world3 }`, of which only `stand` is needed; `null` for nobody. `world3` stands upright beside the figure, the others sit.
 
 - **A real person**: only a picture the user gave, cut out, not changed in any other way.
 - **Drawn**: draw one yourself, in code, to a canvas, and save it as PNG. The whole body, thick outline, light from the left.
 - **Nobody**: `figure: null, friend: null`. Then the product is the star: it sits on the hill, stands in all four worlds, and the first things of the shelf come past the camera in the opening. This is the best choice when there is no good picture. A weak drawing is worse than none.
 
-KAPE and the cat in `figures/` belong to BrewedOps and are not under the MIT License of the rest: keep them for films about KapeCut. The same goes for the door and the thing called `mark` and for KapeCut's mark as a logo. The cat behind the laptop (`cat`) is only a shadow and may stay.
+KAPE and the cat in `figures/` and the cat, hands and wall in `room/` belong to BrewedOps and are not under the MIT License of the rest: keep KAPE and the cat of `figures/` for films about KapeCut. The room is part of every film made with this Template and stays. The same goes for the door and the thing called `mark` and for KapeCut's mark as a logo. The cat behind the laptop (`cat`) is only a shadow and may stay.
 
 ### Logo
 
@@ -95,7 +95,7 @@ KAPE and the cat in `figures/` belong to BrewedOps and are not under the MIT Lic
 
 ## Colours
 
-The room never changes with the film: wall `#6b3f04`, light on it `#a52c78`, `#7a3cb0`, `#2f92d4`, lamp `#f2b807`. The title is `#e9e6e1`.
+The room never changes with the film: wall `#6b3f04`, light on it `#a5288c`, `#7a3cb0`, `#2f9ad8`, lamp `#f2b807`. The title is `#e9e6e1`.
 
 The film on the laptop is loud, so that it lights the desk. Each world has one ground colour that no neighbour has, words nearly white (`#fff6e6`, `#fdfdfb`) with a side in the world's light. The four door colours are the light lines of the whole film; take two warm, one nearly white, one that is the opposite of the ground, as `#ffb43a`, `#ff5a2c`, `#fff1dc`, `#b7a6ff`.
 
@@ -122,6 +122,10 @@ They hold Latin letters. `Reel Round` has no letters beyond Western Europe: for 
 - **The shelf** goes on with a step every 0.35; each step opens the world behind it, back to the first.
 - **Blur**: fast passages are drawn 3 or 4 times in one Frame. `FAST` in `motion.js` has them.
 
+## While it plays
+
+In the app, playing draws a lighter picture: 0.6 of the size, at most 2 drawings in a blur. A still, a stop and the Export are always the full one. The Scene knows by the time it is asked for: playing falls between two Frames. A Strip at a speed other than 0.5, 1, 1.5, 2 and so on also falls between them: Export such a film at another size than the design's, or keep to those speeds.
+
 ## Pace
 
 26.8 as it comes: build 10.5, out of the screen 5.5, four worlds 5.3, shelf and logo 5.5. In `film.js`:
@@ -145,7 +149,19 @@ The user has a video and wants only the room, the build and then their film on t
 video: { src: 'film.mp4', from: 0, seconds: 14 }, // which part of it
 ```
 
-Two Scenes are enough. In `scene-1.html` and a copy of it, `scene-2.html`, add `<script src="/kc-video.js"></script>` before the other scripts. In `scene-2.html` write `'video'` for each `'build'`. The build then shows pieces of their film: in the viewer, on the clips, in the library. `title`, `second`, `name`, `build`, `tone` and `doors` still count; leave the rest of `film.js` as it is, it is not drawn. A wide film fills the laptop's screen, a tall one stands in its middle over a soft copy of itself. `kcVideo` gives no sound: add their sound as an Audio file that starts with Scene 2.
+Two Scenes are enough. In `scene-1.html` and a copy of it, `scene-2.html`, add `<script src="/kc-video.js"></script>` before the other scripts. In `scene-2.html` write `'video'` for each `'build'`. The build then shows pieces of their film: in the viewer, on the clips, in the library. `title`, `second`, `name`, `build`, `tone` and `doors` still count; leave the rest of `film.js` as it is, it is not drawn. A wide film fills the laptop's screen, a tall one stands in its middle over a soft copy of itself.
+
+**Their sound does not come along by itself**: `kcVideo` gives pictures only. Take it out of the video and put it in `project.json`, or their film is silent:
+
+```
+ffmpeg -i film.mp4 -vn -c:a aac film-sound.m4a
+```
+
+```json
+"audio": [{ "file": "film-sound.m4a", "start": 6, "from": 0, "to": 14, "volume": 1 }]
+```
+
+`start` is `build`, `from` is the video's `from`, `to` is `from` + `seconds`. When you change one of them in `film.js`, change it here too.
 
 ## Changed by hand
 

@@ -211,6 +211,7 @@ const worlds = (() => {
     g.restore()
   }
   let sharp = true // false: the next picture is a further sample of the same Frame, its shadows are still good
+  let warming = null // a Map while worlds are only made, not drawn
   const shoot = (w, over, sway = 0) => {
     const c = w.cam
     c.position.set(Math.sin(sway) * Z, 0, Math.cos(sway) * Z)
@@ -220,6 +221,7 @@ const worlds = (() => {
     c.projectionMatrixInverse.copy(c.projectionMatrix).invert()
     R.toneMapping = T.ACESFilmicToneMapping
     R.toneMappingExposure = w.exposure
+    if (warming) { if (!warming.has(w)) warming.set(w, R.compileAsync(w.scene, c)); return }
     R.setViewport(0, 0, W * q, H * q)
     R.setScissor(0, 0, W * q, H * q)
     R.setScissorTest(true)
@@ -1643,6 +1645,12 @@ const worlds = (() => {
     g.fillRect(0, 0, W, H)
     SHOTS.find(([to]) => f < to)[1](g, f)
   }
+  /** Makes the worlds of these Frames and has the graphics card build all their shaders side by side, which is far faster than one after the other. */
+  const warm = async (g, list) => {
+    warming = new Map()
+    try { for (const f of list) draw(g, f) } finally { list = [...warming.values()]; warming = null }
+    await Promise.all(list)
+  }
   /** Says what the film is made of. given: film.js, all its values filled in; wide, high: the largest picture asked for, in pixels. */
   const boot = async (given, files, wide, high) => {
     film = given
@@ -1656,6 +1664,7 @@ const worlds = (() => {
     P.core = blend(film.tone, '#ffffff', 0.88)
     film.doors = film.doors.map((d) => ({ ...d, ...shapes.shape(d.shape) }))
     R = new T.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true, powerPreference: 'high-performance' })
+    R.debug.checkShaderErrors = false // the check waits for each shader
     R.setPixelRatio(1)
     R.setSize(wide, high, false)
     R.shadowMap.enabled = true
@@ -1664,5 +1673,5 @@ const worlds = (() => {
     env = new T.PMREMGenerator(R).fromScene(new T.RoomEnvironment(), 0.04).texture
     return R
   }
-  return { W, H, PX, PY, clamp, mix, ss, out3, out5, keys, blend, rgba, neon, rings, glow, dust, size, sheet, wipe, draw, boot, shape: shapes.shape, places: PLACES, things: THINGS, get renderer() { return R }, get q() { return q }, P }
+  return { W, H, PX, PY, clamp, mix, ss, out3, out5, keys, blend, rgba, neon, rings, glow, dust, size, sheet, wipe, draw, warm, boot, shape: shapes.shape, places: PLACES, things: THINGS, get renderer() { return R }, get q() { return q }, P }
 })()

@@ -505,8 +505,8 @@ const editor = (() => {
     for (const [c, o] of clips.map((c) => [c, clipAt(c, f)]).filter(([, o]) => o?.moves).sort((a, b) => a[1].up - b[1].up)) drawClip(g, c, o)
     arrows(g, f, list)
   }
-  /** The editor at f on g. picture(what film.at gave): that moment of the film as an image. */
-  const draw = (g, f, picture) => {
+  /** The editor at f on g. picture(what film.at gave): that moment of the film as an image. n: how many drawings make the Crew's blur. */
+  const draw = (g, f, picture, n = 7) => {
     wipe(g)
     still(g, f, picture)
     for (const c of clips.slice(0, film.pieces.length)) { const e = (f - c.land) / 26; if (e > 0 && e < 1) rings(g, c.x + c.w / 2, c.y + c.h / 2 + 20, mix(60, 190, out3(e)), [[1, 0.08, 0.75]], (1 - e) * 0.9) }
@@ -526,7 +526,6 @@ const editor = (() => {
     if (f < 86) return moving(g, f, null, list)
     const [blur, b] = sheet('crew')
     const [one, o] = sheet('crew one')
-    const n = 7
     for (let i = 0; i < n; i++) {
       wipe(o)
       const t = f + (i / (n - 1) - 0.5) * 0.55

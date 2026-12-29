@@ -267,6 +267,7 @@ const shapes = (() => {
     if (dots) t.magFilter = T.NearestFilter
     return t
   }
+  const SIDES = [[-1, 0], [1, 0], [0, -1], [0, 1]]
   /** Pixel art as little blocks, one per pixel, deeper towards the middle. 1 high, its middle at 0. */
   const blocks = (img) => {
     const c = cut(img, 420)
@@ -280,10 +281,15 @@ const shapes = (() => {
       const ink = px[i * 4] + px[i * 4 + 1] + px[i * 4 + 2] < 95 ? 1 : 0 // ink lies a little back, so lines read as seams
       return Math.max(1, Math.round(Math.sqrt(Math.max(0, 1 - (1 - Math.min(1, d / R)) ** 2)) * R - ink))
     })
-    const pos = []
-    const nor = []
-    const uv = []
-    const add = (P, n, U) => { for (const i of [0, 1, 2, 0, 2, 3]) pos.push(P[i][0] / h, P[i][1] / h, P[i][2] / h), nor.push(...n), uv.push(U[i][0] / w, 1 - U[i][1] / h) }
+    // faces go into arrays that grow, four corners each
+    let [pos, nor, uv, many] = [new Float32Array(3 << 16), new Int8Array(3 << 16), new Float32Array(2 << 16), 0]
+    const corner = (x, y, z, n, m, l, s, t) => {
+      if (many * 3 === pos.length) [pos, nor, uv] = [pos, nor, uv].map((a) => { const b = new a.constructor(a.length * 2); b.set(a); return b })
+      pos[many * 3] = x / h, pos[many * 3 + 1] = y / h, pos[many * 3 + 2] = z / h
+      nor[many * 3] = n * 127, nor[many * 3 + 1] = m * 127, nor[many * 3 + 2] = l * 127
+      uv[many * 2] = s / w, uv[many * 2 + 1] = 1 - t / h
+      many++
+    }
     const X = (x) => x - w / 2
     const Y = (y) => h / 2 - y
     for (let y = 0; y < h; y++)
@@ -292,7 +298,10 @@ const shapes = (() => {
         if (d < 0) { x++; continue }
         let e = x + 1
         while (e < w && deep[y * w + e] === d) e++
-        add([[X(x), Y(y + 1), d], [X(e), Y(y + 1), d], [X(e), Y(y), d], [X(x), Y(y), d]], [0, 0, 1], [[x, y + 1], [e, y + 1], [e, y], [x, y]])
+        corner(X(x), Y(y + 1), d, 0, 0, 1, x, y + 1)
+        corner(X(e), Y(y + 1), d, 0, 0, 1, e, y + 1)
+        corner(X(e), Y(y), d, 0, 0, 1, e, y)
+        corner(X(x), Y(y), d, 0, 0, 1, x, y)
         x = e
       }
     const low = (x, y) => (x < 0 || y < 0 || x >= w || y >= h ? -1 : deep[y * w + x])
@@ -300,16 +309,25 @@ const shapes = (() => {
       for (let x = 0; x < w; x++) {
         const d = deep[y * w + x]
         if (d < 0) continue
-        const U = Array(4).fill([x + 0.5, y + 0.5])
-        for (const [dx, dy, A, B] of [[-1, 0, [x, y], [x, y + 1]], [1, 0, [x + 1, y + 1], [x + 1, y]], [0, -1, [x + 1, y], [x, y]], [0, 1, [x, y + 1], [x + 1, y + 1]]]) {
+        // a side where the neighbour lies lower: left, right, above, below
+        for (let k = 0; k < 4; k++) {
+          const [dx, dy] = SIDES[k]
           const o = low(x + dx, y + dy)
           if (o >= d) continue
           const z = o < 0 ? -d : o
-          add([[X(A[0]), Y(A[1]), z], [X(B[0]), Y(B[1]), z], [X(B[0]), Y(B[1]), d], [X(A[0]), Y(A[1]), d]], [dx, -dy, 0], U)
+          const [ax, ay] = [x + (k === 1 || k === 2 ? 1 : 0), y + (k === 1 || k === 3 ? 1 : 0)]
+          const [bx, by] = [x + (k === 1 || k === 3 ? 1 : 0), y + (k === 0 || k === 3 ? 1 : 0)]
+          corner(X(ax), Y(ay), z, dx, -dy, 0, x + 0.5, y + 0.5)
+          corner(X(bx), Y(by), z, dx, -dy, 0, x + 0.5, y + 0.5)
+          corner(X(bx), Y(by), d, dx, -dy, 0, x + 0.5, y + 0.5)
+          corner(X(ax), Y(ay), d, dx, -dy, 0, x + 0.5, y + 0.5)
         }
       }
+    const faces = new Uint32Array((many / 4) * 6)
+    for (let i = 0, v = 0; v < many; v += 4) for (const c of [0, 1, 2, 0, 2, 3]) faces[i++] = v + c
     const g = new T.BufferGeometry()
-    for (const [n, l, s] of [['position', pos, 3], ['normal', nor, 3], ['uv', uv, 2]]) g.setAttribute(n, new T.BufferAttribute(new Float32Array(l), s))
+    for (const [n, l, s] of [['position', pos, 3], ['normal', nor, 3], ['uv', uv, 2]]) g.setAttribute(n, new T.BufferAttribute(l.slice(0, many * s), s, n === 'normal'))
+    g.setIndex(new T.BufferAttribute(faces, 1))
     return { geometry: g, map: picture(c, true), wide: w / h }
   }
   /** A photo or drawing with a clear ground, puffed up a little so that light runs over it. 1 high, its middle at 0. */

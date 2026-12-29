@@ -145,7 +145,22 @@ const motion = (() => {
     await i.decode().catch(() => { throw new Error(`film.js: the picture "${path}" cannot be opened`) })
     return i
   }
-  let screen, over, soft, small, wideS, clip
+  let clip
+  // The canvases of one size of the laptop's screen. The full size is for every still and the Export, a smaller one for playing in the app.
+  const sizeOf = (share) => {
+    const w = Math.max(320, Math.round((1120 * k * scale * share) / 32) * 32) // the laptop's screen is a little wider than the picture
+    const [screen, over] = [canvas(w, (w * 9) / 16), canvas(w, (w * 9) / 16)]
+    const small = canvas(screen.width / 4, screen.height / 4)
+    return { w, share, screen, over, small, soft: small.getContext('2d') }
+  }
+  let best, quick, on // on: the one in use
+  let still = false // the picture that stays after playing is being drawn
+  const use = (s) => { on = s; worlds.size(s.w) }
+  /**
+   * Whether t is a moment the app asks for only while it plays: between two Frames. A still and the Export ask for whole Frames
+   * (or halves, in a Strip at another speed). So what a Frame looks like still depends on its time alone.
+   */
+  const playing = (t) => quick && !still && Math.abs(t * 120 - Math.round(t * 120)) > 0.06
   const slug = (t) => t.toLowerCase().normalize('NFD').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'scene'
   /** The pieces of the film as the editor shows them: file, from and to in the film's own time, and the Frame of its small picture. */
   const cuts = () => {
@@ -193,7 +208,7 @@ const motion = (() => {
   /** Draws the pictures of the film that the editor asks for, before it draws. */
   const fetch = async (list, wide) => {
     for (const n of list) {
-      const key = `${n}`
+      const key = `${n} ${wide}`
       const had = kept.get(key)
       if (had) { kept.delete(key); kept.set(key, had); continue } // the newest again: the oldest goes first, never one this Frame needs
       const c = canvas(wide, (wide * 9) / 16)
@@ -203,7 +218,7 @@ const motion = (() => {
       kept.set(key, c)
       if (kept.size > 6) kept.delete(kept.keys().next().value)
     }
-    worlds.size(wideS)
+    worlds.size(on.w)
   }
   const ready = async (name) => {
     const files = [...new Set([...Object.values(film.figure ?? {}), ...(typeof film.friend === 'string' ? [film.friend] : Object.values(film.friend ?? {})), typeof film.logo.mark === 'string' ? film.logo.mark : null, ...[film.product, film.bits, ...film.items].map((v) => v?.thing).filter((t) => typeof t === 'string' && /\.(png|webp|jpe?g|svg)$/i.test(t))].filter(Boolean))]
@@ -214,34 +229,34 @@ const motion = (() => {
       await clip.ready
       if (VIDEO.from + VIDEO.seconds > clip.duration + 0.05) throw new Error(`film.js: the video is ${clip.duration.toFixed(2)} s long, less than from + seconds`)
     }
-    // the laptop's screen is a little wider than the picture; no more pixels than are seen
-    wideS = Math.max(320, Math.round((1120 * k * scale) / 32) * 32)
-    screen = canvas(wideS, (wideS * 9) / 16)
-    over = canvas(screen.width, screen.height)
-    small = canvas(screen.width / 4, screen.height / 4)
-    soft = small.getContext('2d')
-    worlds.size(wideS)
-    const R = await worlds.boot(film, files.map((f, i) => [f, pictures[i]]), Math.max(wideS, main.canvas.width), Math.max(screen.height, main.canvas.height))
+    best = sizeOf(1)
+    if (top !== window && !new URLSearchParams(location.search).has('scale')) quick = sizeOf(QUICK)
+    use(best)
+    const R = await worlds.boot(film, files.map((f, i) => [f, pictures[i]]), Math.max(best.w, main.canvas.width), Math.max(best.screen.height, main.canvas.height))
     room.boot(R, film.room, { hover, press, cat, wall })
     if (name === 'build') {
       for (const n of ['worlds', 'end']) take(parts(n), editsOf(n))
       const pieces = cuts()
       const total = pieces.at(-1).b
-      for (const p of pieces) { await fetch([p.still], 320); p.still = kept.get(`${p.still}`) }
-      kept = new Map()
       const at = (v) => (VIDEO ? v * (total - 0.05) : ((p) => p.from + ((v * total - p.a) / (p.b - p.a)) * (p.to - p.from))(pieces.find((p) => v * total < p.b) ?? pieces.at(-1)))
       const lanes = pieces.flatMap((p) => { const l = p.b - p.a; return [[1, p.layout, p.a, p.b - l * 0.06], [2, p.type, p.a + l * 0.07, p.b - l * 0.06], [3, p.camera, p.a + l * 0.05, p.a + l * 0.72], [4, p.light, p.a + l * 0.09, p.a + l * 0.66]].filter((c) => c[1]) })
       const find = (n) => pieces[Math.min(n, pieces.length - 1)]
+      const seen = [0.06, 0.12, 0.3, 0.36, 0.48, 0.6, 0.64, 0.7, 0.78, 0.86].map(at)
+      if (!VIDEO) await worlds.warm(best.over.getContext('2d'), [...pieces.map((p) => p.still), ...seen])
+      for (const p of pieces) { await fetch([p.still], 320); p.still = kept.get(`${p.still} 320`) }
+      kept = new Map()
       editor.boot({ name: film.name, seconds: total, pieces, clips: lanes, code: code(), doors: film.doors, at, marks: [[pieces[0].file, 0], [find(4).file, find(4).a], [find(pieces.length - 1).file, find(pieces.length - 1).a]].map(([t, s]) => [t.replace('.html', ''), s]) }, base, BUILD)
-      for (const v of [0.06, 0.12, 0.3, 0.36, 0.48, 0.6, 0.64, 0.7, 0.78, 0.86]) await fetch([at(v)], Math.ceil((899 * worlds.q) / 16) * 16)
+      for (const v of seen) await fetch([v], Math.ceil((899 * worlds.q) / 16) * 16)
       kept = new Map()
       for (const t of [0.2, 3, 6]) await film_(name)(Math.min(t, seconds(name) - 0.1), null)
     } else if (name !== 'video') {
       // every world is built and its light worked out now, so that no Frame has to wait for it
       take(parts(name), Object.fromEntries(parts(name).map((p) => [p.id, { ...p, on: true }])))
       if (name !== 'worlds') take(parts('worlds'), editsOf('worlds'))
-      const g = screen.getContext('2d')
-      for (const f of { open: [650, 716, 760, 800, 890, 905, 950], worlds: [980, 1052, 1100, 1150, 1210, 1235, 1262], end: [1300, 1340, 1365, 1385, 1400, 1430, 1450, 1500] }[name]) if (whenIs(name, f) !== null) worlds.draw(g, f)
+      const g = best.screen.getContext('2d')
+      const list = { open: [650, 716, 760, 800, 890, 905, 950], worlds: [980, 1052, 1100, 1150, 1210, 1235, 1262], end: [1300, 1340, 1365, 1385, 1400, 1430, 1450, 1500] }[name].filter((f) => whenIs(name, f) !== null)
+      await worlds.warm(g, list)
+      for (const f of list) worlds.draw(g, f)
     }
     await new Promise((r) => requestAnimationFrame(() => r()))
   }
@@ -311,11 +326,13 @@ const motion = (() => {
   // show, with more nothing changes. Elsewhere one drawing is enough, so most of the film costs a third of what it would.
   const FAST = [[630, 641, 4], [640, 647, 3], [674, 681, 4], [680, 685, 3], [694, 697, 3], [696, 699, 4], [698, 701, 3], [714, 717, 3], [716, 721, 4], [720, 725, 3], [736, 741, 3], [782, 785, 3], [784, 789, 4], [788, 821, 3], [840, 843, 3], [844, 847, 3], [846, 865, 4], [864, 887, 3], [896, 913, 3], [944, 947, 3], [946, 961, 4], [960, 979, 3], [1044, 1051, 3], [1050, 1057, 4], [1056, 1063, 3], [1064, 1091, 3], [1110, 1113, 3], [1134, 1137, 3], [1146, 1159, 3], [1206, 1209, 3], [1210, 1221, 3], [1228, 1239, 4], [1238, 1245, 3], [1266, 1269, 4], [1268, 1277, 3], [1280, 1287, 3], [1306, 1321, 3], [1330, 1339, 3], [1338, 1341, 4], [1340, 1347, 3], [1350, 1353, 3], [1352, 1359, 4], [1372, 1387, 3], [1390, 1393, 3], [1392, 1399, 4], [1398, 1401, 3], [1410, 1429, 3], [1474, 1483, 3], [1484, 1493, 3], [1494, 1497, 3], [1496, 1503, 4], [1502, 1513, 3], [1514, 1529, 3], [1532, 1539, 3]]
   const SHUTTER = 0.55 // of a Frame
+  const [QUICK, BLUR, CREW] = [0.6, 2, 3] // while playing: the share of the size, and the most drawings in a Frame of the film and of the Crew
   const full = (name, n) => {
     const f = frameAt(name, n)
+    const { screen, over, small, soft } = on
     const g = screen.getContext('2d')
     const o = over.getContext('2d')
-    const many = FAST.find(([a, b]) => f >= a && f < b)?.[2] ?? 1
+    const many = Math.min(on.share < 1 ? BLUR : 9, FAST.find(([a, b]) => f >= a && f < b)?.[2] ?? 1)
     for (let i = 0; i < many; i++) {
       const d = many > 1 ? (i / (many - 1) - 0.5) * SHUTTER : 0
       const low = PLAN[name][0][0]
@@ -342,13 +359,15 @@ const motion = (() => {
     const n = t * 60
     let [f, c] = [0, 0]
     let [cat, hand] = [film.cat, true]
+    use(playing(t) ? quick : best)
+    const { screen } = on
     if (name === 'build') {
       f = 1 + n
       c = 1 + (n * 629) / BUILD
       if (now) (hand = now.hand.on), (cat = film.cat && now.cat.on)
       const wide = Math.ceil((899 * worlds.q) / 16) * 16
       await fetch(editor.needs(f), wide)
-      editor.draw(screen.getContext('2d'), f, (v) => kept.get(`${v}`))
+      editor.draw(screen.getContext('2d'), f, (v) => kept.get(`${v} ${wide}`), on.share < 1 ? CREW : 7)
     } else if (name === 'video') {
       f = 700
       c = 631 + n
@@ -362,7 +381,7 @@ const motion = (() => {
       c = 631 + n + FULL.slice(0, FULL.indexOf(name)).reduce((s, v) => s + frames(v), 0)
     }
     main.setTransform(1, 0, 0, 1, 0, 0)
-    room.draw(main, main.canvas.width, main.canvas.height, { view, screen, f: name === 'build' ? Math.min(f, 630) : f, c, cat: cat && name === 'build', hand: hand && (name !== 'video') })
+    room.draw(main, main.canvas.width, main.canvas.height, { view, screen, f: name === 'build' ? Math.min(f, 630) : f, c, cat: cat && name === 'build', hand: hand && (name !== 'video'), share: on.share })
     if (!now) return
     main.setTransform(scale, 0, 0, scale, 0, 0)
     words(main, now.title, t, true)
@@ -371,7 +390,14 @@ const motion = (() => {
   const made = {}
   const LATEST = {}
   /** What renderAt does in a Scene. Frames are drawn one after the other: a video is asked for one picture at a time. */
-  const draws = (name) => (t, now) => (LATEST.done = (LATEST.done ?? Promise.resolve()).catch(() => {}).then(() => film_(name)(t, now)))
+  const draws = (name) => (t, now) => {
+    const draw = () => (LATEST.done = (LATEST.done ?? Promise.resolve()).catch(() => {}).then(() => film_(name)(t, now)))
+    clearTimeout(LATEST.stood)
+    const done = draw()
+    // it stopped between two Frames: the picture that stays is a good one
+    if (playing(t)) LATEST.stood = setTimeout(() => { still = true; draw().finally(() => (still = false)) }, 150)
+    return done
+  }
 
   /** The beats that want a sound, as { name, t }. */
   const events = (name) => {
