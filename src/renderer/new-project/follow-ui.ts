@@ -6,8 +6,8 @@ import { icon } from '../icons'
 import { provide } from '../menus/commands'
 import { study } from '../style/reference-ui'
 import { projectUrl } from '../viewer/project'
-import { MAX_NOTES, type Brief, type Followed } from './brief'
-import { boxFor, isLink, lengthSays, refusedSays, whySays } from './follow'
+import { MAX_NOTES, type Brief, type Followed, type Way } from './brief'
+import { boxFor, isLink, lengthSays, refusedSays, scratchSays, TAPS, whySays, withTap } from './follow'
 
 const BOXES: Record<Into, { name: string; text: string; swap: string; other: Into }> = {
   follow: { name: 'Video to follow', text: 'The one you want yours to look and move like.', swap: 'This is my footage', other: 'footage' },
@@ -25,32 +25,49 @@ const box = (id: Into) => `
       <div class="adding"><span class="what"></span><button class="stop">Stop</button><progress max="1"></progress></div>
     </div>
   </div>`
+/** What is not the same for the two ways in. */
+const SAYS = {
+  follow: { title: 'Drop in two videos.', footage: BOXES.footage.text, notes: 'Anything it should remember. For example: my shop is called Kape Corner, use brown and cream, end with our phone number.' },
+  scratch: { title: 'What is your video about?', footage: 'Only if you have some.', notes: 'Say it the way you would tell a friend.' },
+}
 const PAGE = `
-  <h2 id="follow-title" tabindex="-1">Drop in two videos.</h2>
+  <h2 id="follow-title" tabindex="-1"></h2>
   <div class="boxes">
     ${box('follow')}${box('footage')}
     <div class="tell">
-      <label for="brief-notes">Notes for the AI</label>
-      <textarea id="brief-notes" maxlength="${MAX_NOTES}" placeholder="Anything it should remember. For example: my shop is called Kape Corner, use brown and cream, end with our phone number."></textarea>
+      <label for="brief-notes" id="notes-label">Notes for the AI</label>
+      <textarea id="brief-notes" maxlength="${MAX_NOTES}"></textarea>
+      <div class="help">
+        <h3 id="taps-title">Not sure what to write? Tap one.</h3>
+        <div class="taps" role="group" aria-labelledby="taps-title"></div>
+      </div>
+      <div class="look" role="group" aria-label="Look"><img alt="" hidden /><p id="look-text"></p><button id="look-pick"></button><button id="look-none">Let the AI pick</button></div>
       <label class="captions"><input type="checkbox" id="brief-captions" />Captions from what I say</label>
     </div>
     <p class="under">Somebody else’s video? Using it is up to you.</p>
     <p class="under" id="no-footage">No footage? Then the AI draws everything.</p>
   </div>
-  <div class="foot"><button class="back">Back</button><p id="follow-why" role="status"></p><button class="primary" id="follow-study">Study the video</button></div>`
+  <div class="foot"><button class="back">Back</button><p id="follow-why" role="status"></p><button class="primary" id="follow-study">Study the video</button><button class="primary" id="scratch-start">Start</button></div>`
 
 /** One lot of files on its way in. into: where main puts it; box: where it shows and ends up, which the user may change meanwhile. replaces: the clip that goes once it is there. */
 type Job = { into: Into; box: Into; name: string; what: Parameters<typeof kapecut.footage.take>[0]; replaces?: string; off?: boolean }
 
 /**
- * The second screen of a new Project (#115, the approved mockup): the video to follow, the user's own footage, the notes for the AI. It
- * stands in the editor's place, as the first one does. All of it is in the Project the moment it is there or typed (main's brief.ts and
- * footage.ts); this only shows it. studied: the user goes on, to the editor.
+ * The second screen of a new Project (the approved mockup), for both ways in: the video to follow, the user's own footage and the notes
+ * for the AI (#115), or what the film is about, taps that help to begin, a look and the footage (#119). The words are the same notes in
+ * the brief, so going from one way to the other loses none. It stands in the editor's place, as the first one does. All of it is in the
+ * Project the moment it is there or typed (main's brief.ts and footage.ts); this only shows it. studied: the user goes on, to the
+ * editor. start: the one Start (agent/run-ui.ts), false when the user said not now. started: the AI is at work. look: opens the wall.
  */
-export function wireFollow(o: { back: () => unknown; studied: () => unknown }) {
+export function wireFollow(o: { back: () => unknown; studied: () => unknown; start: () => Promise<boolean>; started: () => unknown; look: () => unknown }) {
   const screen = $('follow')
   screen.innerHTML = PAGE
   const [notes, captions, why, go] = [$('brief-notes') as HTMLTextAreaElement, $('brief-captions') as HTMLInputElement, $('follow-why'), $('follow-study') as HTMLButtonElement]
+  const begin = $('scratch-start') as HTMLButtonElement
+  const [pickLook, noLook] = [$('look-pick'), $('look-none')]
+  let way: 'follow' | 'scratch' = 'follow'
+  let starting = false // Start was pressed: the clips on their way in are waited for, and the user's AI is made ready
+  let waits: (() => void)[] = [] // for the clips
   const still = matchMedia('(prefers-reduced-motion: reduce)')
   let follow: Followed | null = null
   let studied = false
@@ -133,7 +150,7 @@ export function wireFollow(o: { back: () => unknown; studied: () => unknown }) {
       b.swap.title = b.id === 'follow' ? 'Move it to Your footage' : 'Make it the video to follow'
       paint(b.pic, has?.file ?? '', has ?? undefined)
       const at = clips.indexOf(has as Clip)
-      const text = !has ? (adding ? '' : BOXES[b.id].text) : b.id === 'footage' && clips.length > 1 ? `${at + 1} of ${clips.length}, ${lengthSays(has.seconds)}` : lengthSays(has.seconds)
+      const text = !has ? (adding ? '' : b.id === 'footage' ? SAYS[way].footage : BOXES[b.id].text) : b.id === 'footage' && clips.length > 1 ? `${at + 1} of ${clips.length}, ${lengthSays(has.seconds)}` : lengthSays(has.seconds)
       if (b.text.textContent !== text) b.text.textContent = text
       if (b.says.textContent !== said[b.id]) b.says.textContent = said[b.id]
       b.adding.hidden = !adding
@@ -148,9 +165,13 @@ export function wireFollow(o: { back: () => unknown; studied: () => unknown }) {
       if (hadFocus && !(b.el.contains(document.activeElement) && document.activeElement!.checkVisibility())) (adding ? b.stop : has ? b.change : b.drop).focus()
     }
     $('no-footage').classList.toggle('gone', clips.length > 0)
-    const line = wrong || whySays({ follow: !!follow, adding: busyBox() })
+    const adding = busyBox()
+    if (adding !== 'footage') waits.splice(0).forEach((go) => go())
+    const words = !!notes.value.trim()
+    const line = wrong || (way === 'follow' ? whySays({ follow: !!follow, adding }) : scratchSays({ words, adding: adding === 'footage', starting }))
     if (why.textContent !== line) why.textContent = line
     go.disabled = !follow
+    begin.disabled = !words || starting
     play()
   }
   const drawRow = (row: HTMLElement, on?: string) => {
@@ -270,11 +291,12 @@ export function wireFollow(o: { back: () => unknown; studied: () => unknown }) {
 
   const active = () => !screen.hidden && !document.querySelector('dialog[open]')
   const mark = (id?: Into) => boxes.forEach((b) => b.el.classList.toggle('aim', b.id === id))
+  const free = (count: number): Into => (way === 'scratch' ? 'footage' : boxFor({ follow: !!follow || busyBox() === 'follow', count }))
   const boxAt = (e: DragEvent, count: number) =>
     boxes.find(({ el }) => {
       const { left, right, top, bottom } = el.getBoundingClientRect()
       return e.clientX >= left && e.clientX < right && e.clientY >= top && e.clientY < bottom
-    })?.id ?? boxFor({ follow: !!follow || busyBox() === 'follow', count })
+    })?.id ?? free(count)
   const heard = (e: Event) => (e.preventDefault(), e.stopImmediatePropagation())
   const withFiles = (e: DragEvent) => active() && !!e.dataTransfer?.types.includes('Files')
   window.addEventListener('dragover', (e) => withFiles(e) && (heard(e), mark(boxAt(e, e.dataTransfer!.items.length))), true)
@@ -289,7 +311,7 @@ export function wireFollow(o: { back: () => unknown; studied: () => unknown }) {
   window.addEventListener('paste', (e) => {
     if (!active()) return
     const files = [...(e.clipboardData?.files ?? [])]
-    const into = boxes.find((b) => b.el.contains(document.activeElement))?.id ?? boxFor({ follow: !!follow || busyBox() === 'follow', count: files.length })
+    const into = boxes.find((b) => b.el.contains(document.activeElement))?.id ?? free(files.length)
     if (files.length) return heard(e), drop(into, files)
     if (document.activeElement === notes) return // words, for the notes
     if (isLink(e.clipboardData?.getData('text') ?? '')) (said[into] = 'KapeCut cannot get a video from a link. Save the video first, then drop the file here.'), draw()
@@ -299,12 +321,18 @@ export function wireFollow(o: { back: () => unknown; studied: () => unknown }) {
 
   // ---- the notes, and on
 
-  const tell = (told: Parameters<typeof kapecut.brief.set>[0]) =>
-    kapecut.brief.set(told).catch((e) => {
-      wrong = `Your notes could not be saved: ${errorText(e)}`
+  let told: Promise<unknown> = Promise.resolve() // the last of it, once it is on the disk
+  const tell = (what: Parameters<typeof kapecut.brief.set>[0]) =>
+    (told = kapecut.brief.set(what).catch((e) => {
+      wrong = `What you wrote could not be saved: ${errorText(e)}`
       draw()
-    })
-  notes.addEventListener('input', () => void tell({ notes: notes.value }))
+    }))
+  // From scratch the first letter makes the brief: a Project nobody wrote for has none.
+  notes.addEventListener('input', () => {
+    wrong = ''
+    void tell({ notes: notes.value, ...(way === 'scratch' && { way }) })
+    draw()
+  })
   captions.addEventListener('change', () => void tell({ captions: captions.checked }))
 
   const show = (on: boolean) => {
@@ -312,7 +340,68 @@ export function wireFollow(o: { back: () => unknown; studied: () => unknown }) {
     screen.classList.toggle('open', on)
     play()
   }
-  screen.querySelector('.back')!.addEventListener('click', () => (show(false), o.back()))
+  screen.querySelector('.back')!.addEventListener('click', () => (leave(), o.back()))
+  /** Off to somewhere else: a Start that still waits for the clips does not happen. */
+  const leave = () => {
+    starting = false
+    show(false)
+  }
+
+  // ---- from scratch: taps, a look, Start
+
+  screen.querySelector('.taps')!.append(
+    ...TAPS.map((tap) => {
+      const button = Object.assign(document.createElement('button'), { textContent: tap.name })
+      button.addEventListener('click', () => {
+        const { at, put, caret } = withTap(notes.value, tap)
+        notes.focus()
+        notes.setSelectionRange(at, at)
+        // As if typed: one Undo takes it out again, and it is saved as every letter is.
+        if (put) document.execCommand('insertText', false, put)
+        notes.setSelectionRange(caret, caret)
+      })
+      return button
+    }),
+  )
+  const drawLook = async () => {
+    const style = await kapecut.templates.style().catch(() => null)
+    const picture = screen.querySelector<HTMLImageElement>('.look img')!
+    picture.hidden = true
+    picture.onload = () => (picture.hidden = false) // a look from the user's own video has no picture
+    if (style) picture.src = `${projectUrl('style/still.jpg')}?v=${Date.now()}`
+    $('look-text').textContent = style ? `Look: ${style.name ?? 'your own'}` : 'Your AI picks the look.'
+    pickLook.textContent = style ? 'Change' : 'Pick one yourself'
+    pickLook.setAttribute('aria-label', style ? 'Change the look' : 'Pick a look yourself')
+    noLook.hidden = !style
+  }
+  pickLook.addEventListener('click', () => (leave(), o.look()))
+  noLook.addEventListener('click', async () => {
+    wrong = ''
+    await kapecut.templates.none().catch((e) => (wrong = `${errorText(e)}.`))
+    await drawLook()
+    pickLook.focus()
+    draw()
+  })
+  begin.addEventListener('click', async () => {
+    wrong = ''
+    starting = true
+    draw()
+    try {
+      await kapecut.brief.set({ way: 'scratch', notes: notes.value })
+      if (busyBox() === 'footage') {
+        await new Promise<void>((go) => waits.push(go))
+        if (said.footage) return // a clip did not come in: the box says why, and the user decides
+      }
+      if (!starting || !(await o.start())) return
+      show(false)
+      o.started()
+    } catch (e) {
+      wrong = errorText(e)
+    } finally {
+      starting = false
+      draw()
+    }
+  })
   /**
    * The user goes on. Until the teardown is there (#116, #117) this makes the stills an Agent writes the Style from (#84) and shows its
    * prompt. The teardown's own screen begins here, with connect() first: everything it needs is in the brief by now.
@@ -332,15 +421,32 @@ export function wireFollow(o: { back: () => unknown; studied: () => unknown }) {
 
   return {
     showing: () => !screen.hidden,
-    hide: () => show(false),
-    /** Shows it as it was left. */
-    async open() {
+    hide: leave,
+    /** Shows it as it was left. looked: back from the wall. */
+    async open(to: Extract<Way, 'follow' | 'scratch'>, looked = false) {
+      way = to
+      const says = SAYS[way]
+      screen.dataset.way = way
+      $('follow-title').textContent = says.title
+      notes.placeholder = says.notes
+      notes.setAttribute('aria-labelledby', way === 'scratch' ? 'follow-title' : 'notes-label')
+      const [all, tell_] = [screen.querySelector('.boxes')!, screen.querySelector('.tell')!]
+      if (way === 'scratch') all.prepend(tell_) // Tab goes as the eye does
+      else all.querySelector('[data-box="footage"]')!.after(tell_)
+      begin.hidden = way !== 'scratch'
+      go.hidden = way !== 'follow'
       show(true)
-      $('follow-title').focus()
+      ;(way === 'follow' ? $('follow-title') : looked ? pickLook : notes).focus()
+      if (way === 'scratch') void drawLook()
+      notes.readOnly = true // what was written comes first: a letter before it would be all there is
+      await told
       const brief: Brief | null = await refresh().catch((e) => ((wrong = errorText(e)), draw(), null))
-      if (document.activeElement !== notes) notes.value = brief?.notes ?? ''
+      if (!wrong) notes.value = brief?.notes ?? ''
+      notes.readOnly = false
       captions.checked = brief?.captions ?? true
-      await tell({ way: 'follow', captions: captions.checked })
+      draw()
+      if (way === 'follow') await tell({ way, captions: captions.checked })
+      else if (brief && brief.way !== way) await tell({ way })
     },
   }
 }

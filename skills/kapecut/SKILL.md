@@ -23,6 +23,35 @@ While you work, say what you did in the [activity log](#activity-log): the user 
 
 Then, with no `project.json` in the folder, or one whose `scenes` is empty (the user picked the size and where to post in KapeCut, and nothing is built yet), go on with the steps below, or with [Style from a reference](#style-from-a-reference) when the user asks for that. With Scenes in it, the video exists: ask the user what to change, follow fix-notes.md for Notes and [Add Parts to an older Project](#add-parts-to-an-older-project) when asked for Parts, [Make an older film editable](#make-an-older-film-editable) when asked for Parts the user can edit, [Restyle a film](#restyle-a-film) when asked to redraw it in its new Style, [Style from a reference](#style-from-a-reference) when asked for one, and for anything else edit the Scenes and `project.json` as the steps below describe, ending with the still check (step 6) and the final check (step 7).
 
+## KapeCut started you
+
+For a prompt that says so: the user pressed Start in KapeCut, which runs you and shows your work. Most of them have never made a film, and nobody can answer you. **Where another part of these instructions says to ask, wait or get a yes, decide yourself and go on.** Skip the Session file: you are in the right folder. A question at the end instead of a film is a failure.
+
+1. **Read** `.kapecut/brief.json` ([What the user told KapeCut](#what-the-user-told-kapecut)), `project.json`, `.kapecut/footage.json` when it is there, and `style/` when there is one ([Style](#style)), looking at its examples as code. Then, of this file, [Parts](#parts), [The Scene contract](#the-scene-contract) and [Safe zone](#safe-zone). Leave the rest until you need it.
+
+2. **Decide what is open.** With `way` `scratch`, `notes` is all there is: what the film is about, often three words. What it says wins. For the rest:
+   - *Length*: 12 to 20 seconds, 4 to 6 Scenes. `fps`: 30.
+   - *Language*: the one the notes are in.
+   - *The point*: one thing the viewer should feel or do. The first Scene makes them stop within a second, with a picture and at most five words, and is not a title card. Each Scene after it adds one new thing. The last one says what to do or remember, and holds for at least 1.5 seconds.
+   - *Words*: few, short and concrete, as a person would say them. No slogans that would fit any other film.
+   - *Facts*: **never make one up.** No name, price, date, address, phone number, link, opening time, discount, number or quote that the user did not give, and no empty place for one ("[your shop]", "Name here"). Without a name the film says "our coffee shop"; without a date, "opening soon".
+   - *Look*, without a Style: choose it from the subject, not from habit: three or four colours the subject has, one heavy typeface and one plain one that every computer has, one way of moving. Draw the subject itself, large and in simple shapes with some depth and detail (the cup, the steam, the door that opens), and let it act: it pours, opens, lands, turns. At least half of the picture is drawing, not empty ground. No Scene is only words on a flat colour, no two Scenes in a row have the same layout, and something moves all the time.
+   - *Footage*: when there are clips, they are what the film is about: use them in most Scenes.
+
+3. **Build one Scene at a time, so the user sees the film grow.** Plan it all in a few lines, then: write the page of the first Scene, add its name to `scenes` in `project.json`, add its lines to the [activity log](#activity-log), and only then start the next. Never list a page that is not there yet. Give each page a name that says what is in it (`first-pour.html`): the user reads it. Aim for the first Scene within a few minutes. Write files with your file tools and only inside the Project: text piped into a file by a command, several commands in one and paths outside it are refused here.
+
+4. **Check by reading.** In this run no browser can start, so there are no stills, and `check-scenes.mjs` and `check-style.mjs` cannot work. Do not try them, a browser or an install: it only costs time. Instead read every page once more after you wrote it, and work out with numbers:
+   - it follows [The Scene contract](#the-scene-contract): the canvas size, `TOTAL`, `renderAt`, `ready`, `kc-parts.js` loaded first, and every file it names is there;
+   - every variable is declared, and drawing state (alpha, transform, font, align) is set or restored for each thing;
+   - at the start, the middle and the end, each text fits its box at its size (a heavy letter is about 0.7 of the size wide, a capital more), lies inside the safe zone and over no other text;
+   - one Scene ends in a way the next can begin from.
+
+   Where you can run commands, also parse each script: `node -e "for (const f of process.argv.slice(1)) for (const m of require('fs').readFileSync(f, 'utf8').matchAll(/<script>([\s\S]*?)<\/script>/g)) new Function(m[1])" *.html`.
+
+5. **End** with two or three plain sentences for the user, no file names: what the film shows, what you decided for them, and that nobody has watched it yet, so they should play it once. Never call it checked or tested.
+
+Sound: you cannot make music or a voice. Leave the film silent, unless the user gave a sound, and mark the beats in `window.EVENTS`.
+
 ## Steps
 
 1. **Format.** Ask the user, before writing any file, unless the brief or `project.json` already says it. A `size` and `platforms` in `project.json` are the user's own choice: keep them. Its `fps` is only KapeCut's start value, so still ask for that.
@@ -147,6 +176,7 @@ Each entry of `audio` is one sound on the Timeline. It plays its whole file, or 
 { "version": 1, "way": "follow", "notes": "My shop is Kape Corner. Use brown and cream. End with 555 0101.", "captions": true, "follow": { "file": ".kapecut/follow/video.mp4", "voice": ".kapecut/follow/video.voice.flac", "seconds": 8, "width": 1080, "height": 1920 } }
 ```
 
+- `way`: `follow` with a video to follow, `scratch` when the user said in their own words what the film is about: then `notes` is that. `agent` or missing: they said nothing more.
 - `notes`: what the user wants remembered in the whole film. Names, numbers and colours go in letter for letter. They win over the Style and over your own taste. Do not ask again for what they say.
 - `captions`: `true`, what the user says in their clips stands on screen as text, in time with the voice. Never guess words: when you cannot listen to a clip, ask the user for them. `false`: no captions. Not there: the user was not asked.
 - `follow`, when `way` is `follow`: the video whose look, timing and motion the film takes. It is there to look at only: no picture, sound, word, logo or person of it goes in the film, and nothing outside `.kapecut` names it.

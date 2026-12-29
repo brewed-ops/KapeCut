@@ -65,6 +65,23 @@ body:has(> #follow.open) > main { visibility: hidden; }
 #follow textarea::placeholder { color: var(--dim); opacity: 1; }
 #follow .captions { flex: none; display: flex; align-items: center; gap: 10px; margin-top: 3px; color: var(--muted); font-size: 14px; line-height: var(--lead-dense); cursor: pointer; }
 #follow .captions input { flex: none; width: 16px; height: 16px; margin: 0; accent-color: var(--accent); }
+
+/* From scratch (#119): the words take the room, the footage stands beside them. */
+#follow :is(.help, .look) { display: none; }
+#follow[data-way='scratch'] { max-height: 780px; }
+#follow[data-way='scratch'] :is([data-box='follow'], .swap, .under, .captions, #notes-label) { display: none; }
+#follow[data-way='scratch'] .boxes { grid-template: minmax(0, 1fr) / minmax(0, 1fr) minmax(0, 320px); gap: 28px; }
+#follow[data-way='scratch'] .tell { gap: 0; }
+#follow[data-way='scratch'] textarea { padding: 16px 18px; font-size: 18px; line-height: var(--lead-body); }
+#follow[data-way='scratch'] .help { display: block; flex: none; margin-top: 18px; }
+#follow h3 { margin: 0 0 10px; color: var(--text); font: 600 15px/var(--lead-label) var(--sans); }
+#follow .taps { display: flex; flex-wrap: wrap; gap: 8px; }
+#follow .taps button { height: 38px; padding: 0 14px; border: 1px solid var(--frame); border-radius: var(--radius); background: var(--panel); color: var(--muted); font: 400 14px/var(--lead-label) var(--sans); white-space: nowrap; }
+#follow .taps button:hover { border-color: var(--accent); background: var(--panel-2); color: var(--text); }
+#follow[data-way='scratch'] .look { display: flex; flex: none; align-items: center; gap: 6px 16px; min-height: 46px; margin-top: 18px; color: var(--muted); font-size: 14px; line-height: var(--lead-dense); }
+#follow .look img { width: 46px; height: 46px; border-radius: var(--radius); object-fit: cover; }
+#follow .look p { margin: 0; overflow-wrap: anywhere; }
+#follow .look button { flex: none; padding: 6px 0; border: 0; background: none; color: var(--text); font: 400 14px/var(--lead-label) var(--sans); text-decoration: underline; text-underline-offset: 4px; }
 #follow .under { margin: 0; color: var(--muted); font-size: 14px; line-height: var(--lead-dense); transition: opacity var(--dur-fast) var(--ease-out); }
 #follow .under.gone { visibility: hidden; opacity: 0; }
 
@@ -72,11 +89,12 @@ body:has(> #follow.open) > main { visibility: hidden; }
 #follow .back { margin-right: auto; padding: 10px 0; border: 0; background: none; color: var(--muted); font: 400 15px/var(--lead-label) var(--sans); text-decoration: underline; text-underline-offset: 4px; }
 #follow .back:hover { color: var(--text); }
 #follow-why { margin: 0; color: var(--muted); font-size: 14px; line-height: var(--lead-dense); text-align: right; }
-#follow-study { flex: none; height: 46px; padding: 0 22px; font-size: 15px; line-height: var(--lead-label); }
+#follow .foot .primary { flex: none; height: 46px; padding: 0 22px; font-size: 15px; line-height: var(--lead-label); }
 @media (height < 760px) {
   #follow { gap: 14px; padding-block: 8px 14px; }
   #follow h2 { font-size: 32px; line-height: var(--lead-display); }
   #follow .boxes { gap: 8px 22px; }
-  #follow-study { height: 40px; }
+  #follow .foot .primary { height: 40px; }
+  #follow[data-way='scratch'] :is(.help, .look) { margin-top: 12px; }
 }
 @media (width < 1200px) { #follow .boxes { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 250px); } }

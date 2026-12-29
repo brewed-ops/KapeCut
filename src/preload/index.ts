@@ -84,6 +84,7 @@ const bridge = {
     list: (): Promise<ListedTemplate[]> => ipcRenderer.invoke('templates:list'),
     // Main takes only a folder on its own list. The old Style goes to the trash; an edited one only when sure.
     use: (id: string, sure: boolean): Promise<'done' | 'edited'> => ipcRenderer.invoke('templates:use', id, sure),
+    none: (): Promise<void> => ipcRenderer.invoke('templates:none'),
     style: (): Promise<Style | null> => ipcRenderer.invoke('project:style'),
     // Main refuses any Template but the user's own.
     rename: (id: string, name: string): Promise<void> => ipcRenderer.invoke('templates:rename', id, name),
@@ -184,10 +185,10 @@ const bridge = {
     found: (): Promise<AgentName[]> => ipcRenderer.invoke('agent:found'),
     start: (agent: AgentName, text: string): Promise<void> => ipcRenderer.invoke('agent:start', agent, text),
     stop: (): Promise<void> => ipcRenderer.invoke('agent:stop'),
-    onNews: (cb: (news: AgentNews) => void) => {
+    onNews: (cb: (news: AgentNews) => void): Promise<void> => {
       let early: AgentNews[] | null = [] // came before the answer to the first ask, which may have them too
       ipcRenderer.on('agent:news', (_e, news: AgentNews) => (early ? void early.push(news) : cb(news)))
-      void ipcRenderer.invoke('agent:news').then((past: AgentNews[]) => {
+      return ipcRenderer.invoke('agent:news').then((past: AgentNews[]) => {
         const last = past.at(-1)
         const newer = early!.filter((e) => !last || e.run > last.run || (e.run === last.run && e.n > last.n))
         early = null

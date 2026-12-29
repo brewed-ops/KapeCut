@@ -17,6 +17,13 @@ const child = ({ own = false, deaf = false, stdio = 'ignore' } = {}) =>
 /** Notes pids in children.json, then says it is at work: by then they can be looked for. */
 const note = (...pids) => (writeFileSync('children.json', JSON.stringify(pids)), say(started))
 
+// Signed in, when KapeCut asks (#112).
+if (process.argv.at(-1) === 'status') {
+  if (process.argv[2] === 'auth') say({ loggedIn: true, authMethod: 'claude.ai', subscriptionType: 'pro' })
+  else process.stderr.write('Logged in using ChatGPT\n')
+  process.exit(0)
+}
+
 let text = ''
 for await (const chunk of process.stdin.setEncoding('utf8')) text += chunk
 writeFileSync('got.json', JSON.stringify({ args: process.argv.slice(2), text }))
@@ -52,6 +59,25 @@ const plays = {
   // Done, and leaves a program at work that holds its output open.
   'done-leaves-child': () => (note(child({ stdio: 'inherit' })), say({ type: 'result', subtype: 'success', is_error: false }), setTimeout(() => process.exit(0), 300)),
   'done-stays': () => (say(started), say({ type: 'result', subtype: 'success', is_error: false }), forever()),
+  // Reads the brief and makes a film of one Scene from it, as the film prompt asks (#119). It goes on once go-on.txt is there.
+  async film() {
+    const tool = (name, file) => say({ type: 'assistant', message: { content: [{ type: 'tool_use', name, input: { file_path: join(process.cwd(), file) } }] } })
+    const until = async (file) => {
+      while (!existsSync(file)) await new Promise((r) => setTimeout(r, 50))
+    }
+    say(started)
+    const { notes } = JSON.parse(readFileSync('.kapecut/brief.json', 'utf8'))
+    tool('Read', '.kapecut/brief.json')
+    writeFileSync('.kapecut/agent.json', JSON.stringify({ version: 1, connected: new Date().toISOString() }))
+    await until('go-on.txt')
+    const { size, ...rest } = JSON.parse(readFileSync('project.json', 'utf8'))
+    writeFileSync('first-pour.html', `<canvas id="c" width="${size.w}" height="${size.h}"></canvas><script>window.TOTAL = 2; window.renderAt = () => { const g = document.querySelector('#c').getContext('2d'); g.fillStyle = '#6b2f1f'; g.fillRect(0, 0, ${size.w}, ${size.h}); g.fillStyle = '#f3e3c8'; g.font = '80px sans-serif'; g.fillText(${JSON.stringify(notes.slice(0, 20))}, 90, 600) }</script>`)
+    tool('Write', 'first-pour.html')
+    writeFileSync('project.json', JSON.stringify({ ...rest, size, scenes: ['first-pour.html'] }))
+    tool('Edit', 'project.json')
+    await until('end.txt')
+    say({ type: 'result', subtype: 'success', is_error: false })
+  },
   hook() {
     process.stderr.write('SessionStart hook failed with exit code 2: SECRET sk-ant-abcdef123456\n')
     process.exitCode = 1

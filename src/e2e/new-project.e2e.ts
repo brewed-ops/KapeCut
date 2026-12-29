@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { boxOf } from './box'
 import { launch } from './launch'
-import { fromScratch, pick, startWithoutStyle } from './menu'
+import { fromScratch, pick, startWithoutStyle, toEditor } from './menu'
 
 // The first screen of a new Project (#113): where it will be posted, what size, how to start.
 const cleanUp = (...dirs: string[]) => {
@@ -154,7 +154,7 @@ test('an existing Project never shows it, started or finished; one with a broken
       new MutationObserver(() => document.querySelector('#new:not([hidden])') && Object.assign(window, { asked: true })).observe(document, { subtree: true, childList: true, attributes: true })
     })
   try {
-    for (const [dir, ready] of [[started, '#pick'], [older, '.set-up'], ['examples/three-scenes', '#strips > *'], [broken(), '.error']]) {
+    for (const [dir, ready] of [[started, '#follow'], [older, '.set-up'], ['examples/three-scenes', '#strips > *'], [broken(), '.error']]) {
       const { app, page } = await launch({ project: dir, waitForExport: false })
       try {
         await watch(page)
@@ -189,7 +189,7 @@ test('New project needs no folder of the user: it makes one, from the first laun
     await place(page, 'YouTube').click()
     await fromScratch(page)
     expect(saved(join(videos, 'KapeCut', 'New video')).platforms).toEqual(['youtube'])
-    await page.getByRole('button', { name: 'Start without a style' }).click()
+    await toEditor(page)
     await pick(page, 'File', 'New project')
     await expect(page.locator('#project')).toContainText('New video 2', { timeout: 15_000 })
     await expect(page.locator('#new')).toBeVisible()

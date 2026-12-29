@@ -26,3 +26,36 @@ export function whySays({ follow, adding }: { follow: boolean; adding: Into | nu
 export const boxFor = ({ follow, count }: { follow: boolean; count: number }): Into => (follow || count > 1 ? 'footage' : 'follow')
 
 export const isLink = (text: string) => /^(https?:\/\/|www\.)\S+$/i.test(text.trim())
+
+/** What helps to begin when nobody knows what to write (#119). begins: the user goes on from it; else it is a whole wish. */
+export const TAPS = [
+  { name: 'Sell something', text: 'I want to sell ', begins: true },
+  { name: 'Teach something', text: 'I want to show people how to ', begins: true },
+  { name: 'Tell a story', text: 'This is the story of ', begins: true },
+  { name: 'Announce something', text: 'I want to announce ', begins: true },
+  { name: '15 seconds long', text: 'Make it 15 seconds long.', begins: false },
+  { name: 'Funny', text: 'Make it funny.', begins: false },
+] as const
+export type Tap = (typeof TAPS)[number]
+
+/** Where a tap puts its words and where the user writes on. It only ever adds: a line of its own, nothing that is there already. */
+export function withTap(text: string, tap: Tap): { at: number; put: string; caret: number } {
+  // A beginning nobody finished yet: the end of its line.
+  let open = -1
+  let end = 0
+  for (const line of text.split('\n')) {
+    end += line.length
+    if (TAPS.some((t) => t.begins && line.trimEnd().endsWith(t.text.trimEnd()) && (tap.begins ? t === tap : true))) open = end
+    end++
+  }
+  const at = text.length
+  const put = (tap.begins ? open >= 0 : text.includes(tap.text)) ? '' : (text && !/\n$/.test(text) ? '\n' : '') + tap.text
+  return { at, put, caret: open >= 0 ? open : at + put.length }
+}
+
+/** The line beside Start. starting: it was pressed. */
+export function scratchSays({ words, adding, starting }: { words: boolean; adding: boolean; starting: boolean }) {
+  if (!words) return 'Write a few words first.'
+  if (!adding) return ''
+  return starting ? 'Your film starts when your clips are in.' : 'Your clips are still coming in. You can press Start.'
+}
