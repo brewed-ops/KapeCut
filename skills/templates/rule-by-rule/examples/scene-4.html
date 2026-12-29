@@ -118,6 +118,22 @@
                 motion.dusk(g, u, { low: card.y + card.h * 0.845, lit: warm, pool: [to.x, 0.8] })
                 g.restore()
               }
+              // the lines of the Scene before go back into their jobs
+              const tie = 1 - smooth(u / 0.3)
+              if (tie > 0 && !motion.dry) jobs.forEach((j, i) => {
+                const [px, py] = [to.x + ([110, 175, 235, 150, 390][i] - 380) * to.z, to.y + ([600, 500, 415, 330, 200][i] - 640 + LIFT[i]) * to.z]
+                const [x0, y0] = [j.x + S * 0.052 + motion.wide(j.text, j.size, 650) + S * 0.014, j.y + j.h / 2 - S * 0.004]
+                g.strokeStyle = 'rgba(18,19,22,.34)'
+                g.lineWidth = S * 0.0024
+                g.beginPath()
+                g.moveTo(x0, y0)
+                g.lineTo(mix(x0, px, tie), mix(y0, py, tie))
+                g.stroke()
+                g.fillStyle = C.ink
+                g.beginPath()
+                g.arc(mix(x0, px, tie), mix(y0, py, tie), S * 0.0045 * Math.min(1, tie * 4), 0, 7)
+                g.fill()
+              })
               jobs.forEach((j, i) => {
                 const gone = i ? smooth((u - GO) / 0.3) * (1 - spring(u - LANDS[i - 1] - 0.1, 200, 20)) : 0
                 const o = 1 - smooth((u - DUSK) / 0.35)
