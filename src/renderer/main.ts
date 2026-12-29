@@ -250,8 +250,9 @@ async function openProject(dir: string, opened: Project & { name: string }, path
   const readEditsFile = async () => {
     const made = handMade
     const res = await fetch('/project/edits.json', { cache: 'no-store' })
-    if (handWrites || made !== handMade) return // older than what the page has; it is read again after the last write
-    editsBroken = res.ok || res.status === 404 ? handEdits.read(res.ok ? await res.text() : '') : ['edits.json could not be read. Save it again'] // the last good ones stay
+    const text = res.ok ? await res.text() : ''
+    if (handWrites || made !== handMade) return // older than what the page has, asked after the last wait; it is read again after the last write
+    editsBroken = res.ok || res.status === 404 ? handEdits.read(text) : ['edits.json could not be read. Save it again'] // the last good ones stay
   }
   // Said in the Library's line, and only when it is news: every reload comes by here.
   let editsSaid = ''

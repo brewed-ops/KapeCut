@@ -69,7 +69,7 @@ async function drag(page: Page, from: [number, number], to: [number, number], w?
 }
 /** The picture's colour at a Design pixel. */
 const pixel = (page: Page, x: number, y: number) =>
-  page.evaluate(([x, y]) => Array.from(document.querySelector<HTMLIFrameElement>('iframe.current')!.contentDocument!.querySelector('canvas')!.getContext('2d')!.getImageData(x, y, 1, 1).data.slice(0, 3)), [x, y])
+  page.evaluate(([x, y]) => Array.from(document.querySelector<HTMLIFrameElement>('iframe.current')?.contentDocument?.querySelector('canvas')?.getContext('2d')?.getImageData(x, y, 1, 1).data.slice(0, 3) ?? []), [x, y]) // none while a saved page opens
 const [RED, GREEN, GROUND] = [[204, 0, 0], [0, 204, 0], [32, 48, 64]]
 const control = (page: Page, name: string) => page.locator('#part-controls').getByLabel(name, { exact: true })
 
@@ -236,6 +236,28 @@ test('the arrow keys move it by a pixel, with Shift by ten, and step Frames agai
     await page.keyboard.press('ArrowRight')
     await expect(page.locator('#frame-no')).toHaveText('F 1')
     expect(edits(dir)).toEqual({ dot: { x: 851, y: 110 } })
+  }))
+
+test('a key pressed while edits.json is read again is not lost', () =>
+  withFilm(async (page, dir) => {
+    await click(page, 900, 150)
+    await page.evaluate(() => {
+      const text = Response.prototype.text
+      const w = window as unknown as { reads: number }
+      w.reads = 0
+      Response.prototype.text = async function () {
+        const said = await text.call(this)
+        if (this.url.endsWith('/edits.json')) (w.reads++, await new Promise((done) => setTimeout(done, 500)))
+        return said
+      }
+    })
+    const reads = (n: number) => page.waitForFunction((n) => (window as unknown as { reads: number }).reads === n, n)
+    for (const n of [1, 2]) {
+      await page.keyboard.press('ArrowRight')
+      await reads(n) // the file is read, and the page has not taken it yet
+    }
+    await page.keyboard.press('ArrowRight')
+    await expect.poll(() => edits(dir)).toEqual({ dot: { x: 853 } })
   }))
 
 test('its name stands clear of the corners, on a thin box and on one as large as the picture', () =>
