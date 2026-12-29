@@ -90,6 +90,8 @@ The video brings its own room, so the corner and the table are not drawn, and th
 
 **KAPE.** `kape.js` draws it from the pictures in `kape/`. It is pixel art: at rest a whole number of screen pixels to one of the art (3 at the table, 4 for the sip), never turned. The lamp lights its hair and the window its left side. `pose` is `[[from, name], ...]`, one pose to each thing it says; the names are at the top of the file. KAPE and its art belong to BrewedOps and are not under the MIT License of the rest: keep it for films about KapeCut, and put the user's own video in for all others.
 
+**No video, and not a film about KapeCut.** Then nobody talks to the camera, and KAPE stays out. Draw the one the film is about: a customer, the maker, or the thing itself with two eyes. It is the one who looked for it: it has the thing in its hand in Scene 1 already, walks the map as a small figure, and finds it in Scene 6. It has KAPE's place, size and light, and a new pose on the same Frames. KAPE is drawn in `corner` of `motion.js`: copy that function into a script of your own and draw yours where it calls `kape.draw`. Draw it whole, down to where the picture or the table cuts it off, with both hands to be seen and the light on all of it: a body that goes dark under the chest looks unfinished. `SAY` is the voice: leave it empty, and let the words come at their own times. No pictures of the stops either: draw each as one thing on one strong colour.
+
 ## The examples
 
 - `examples/scene-1.html`: the want, five words by size, a sip that does not convince, into the phone.

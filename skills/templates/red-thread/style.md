@@ -20,6 +20,8 @@ Sizes below are parts of the picture's short side `S`. Times are seconds.
 
 A second lamp from behind may be blue `#5a6cff`, at a third of the first one's strength. No other colour. The thread is the only thing that is red and sharp at once.
 
+How dark, measured on the examples, of 255: outside the heat, half of each picture is under 28, in most Scenes under 16, while the brightest tenth is over 80, mostly over 130. So the wall is black 0.5 from the lamp, never an even brown, and a painted word loses its light with it.
+
 ## Type
 
 `Thread` (League Gothic, in `fonts/`), loaded by `motion.js`. Capitals only.
@@ -34,6 +36,7 @@ A second lamp from behind may be blue `#5a6cff`, at a third of the first one's s
 - One thing in each picture, 0.5 to 0.8 high, and never two at the same height in a row.
 - The small words stand on one line, a third from the top or on the thread, and go round the thing: some left of it, some right.
 - The big word passes behind the thing. A third of a letter may be hidden, never a whole one.
+- No word starts nearer to an edge of the picture than 0.09, and none touches the thing: 0.05 of dark stay between them.
 - The thread comes in where it left the last picture. Work out that point first; the words follow from it.
 
 ## Motion
@@ -66,6 +69,8 @@ The cuts are hard. What joins them is the thread: it leaves at a point and comes
 ## The plates
 
 A plate is one still life kept as five pictures in `plates/`: `key` (what the lamp lights), `rim` (a second light from behind), `alb` (own colours), `nrm` (which way each point faces), `dep` (near is white). `motion.lit` puts them together while the lamp, the camera and the thread move. They come out of any 3D program: the same picture once with each light alone, and the three data passes.
+
+With neither 3D nor photos: build each thing from plain solids (boxes, rounds, a turned shape) in a small shader of your own, and draw the five pictures from it once, when the Scene loads. Real folds, wood and paper come from a fine unevenness in `nrm`. Keep the room out of it: one thing, a piece of table, the dark.
 
 With only photos: give each one as `key`, dark and with one lamp in it. Then the lamp still grows, the thread still glows on it and the word still goes over it, but not behind the thing. A rough `dep`, painted by hand in greys, brings that back too, and gives the heat.
 

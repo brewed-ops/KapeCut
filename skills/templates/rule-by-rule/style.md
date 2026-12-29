@@ -104,6 +104,8 @@ A video keeps its place: `pose` does nothing then, `move` and `close` do. Let th
 
 **KAPE.** `kape.js` draws it from the pictures in `kape/`. It is pixel art: always a whole number of screen pixels to one of the art, never smoothed, stretched or turned. It moves by changing its pose on the Frame of a word or a blow, with a small hop. `pose` is `[[from, name], ...]`; the names are at the top of the file. `say` moves the mouth, `blink` shuts the eyes, `close` is the near view. KAPE belongs to BrewedOps and is not under the MIT License of the rest: keep it for films about KapeCut, and put the user's own video in for all others.
 
+**No video, and not a film about KapeCut.** Then nobody talks to the camera, and KAPE stays out. Draw the one the film is about: a customer, the maker, or the thing itself with two eyes. It works on the card: it holds it, shakes it, cuts it and puts the pieces on, so its hands are what one looks at. It has KAPE's place, size and light, and a new pose on the same Frames. KAPE is drawn in `speaks` of `motion.js`: copy that function into a script of your own and draw yours where it calls `kape.draw`. Draw it whole, down to where the picture or the table cuts it off, with both hands to be seen and the light on all of it: a body that goes dark under the chest looks unfinished. Without a voice there is no caption: leave `SAY` and its Part out, and let the large words tell it. The pill with the microphone goes with the voice: leave it out.
+
 ## The examples
 
 - `examples/scene-1.html`: the bad list, the promise on the blind, the light goes off.
