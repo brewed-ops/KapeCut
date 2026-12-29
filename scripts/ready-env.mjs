@@ -66,6 +66,8 @@ export default function readyEnv() {
   process.env.KAPECUT_GUIDE_SEEN ??= '1' // the Guide's first-launch open never covers a spec's window (guide.e2e.ts tests it)
   // No test and no shot fetches the real video tools (#121): a computer without a good ffmpeg finds "no internet" here.
   process.env.KAPECUT_TOOLS_SOURCE ??= JSON.stringify({ version: 'none', addresses: ['http://127.0.0.1:9/none'], bytes: 1, unpacked: 1, sha256: '', files: { ffmpeg: '', ffprobe: '' } })
+  // Nor what hears speech (#120): some 580 MB.
+  process.env.KAPECUT_SPEECH_SOURCE ??= JSON.stringify([{ name: 'engine.cjs', addresses: ['http://127.0.0.1:9/none'], bytes: 584_000_000, sha256: '' }])
   process.env.KAPECUT_HIDDEN ||= '1' // no window on screen, no focus steal (#91); KAPECUT_HIDDEN=0 shows them for debugging
   return () => {
     try {

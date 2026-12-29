@@ -2,6 +2,7 @@ import { kapecut } from '../bridge'
 import { $, errorText } from '../dom'
 import { stillOf } from '../files/files-ui'
 import { progressSays, type Clip, type FootageProgress, type Into, type Taken } from '../footage/footage'
+import { captionsQuestion } from '../captions/ask-ui'
 import { icon } from '../icons'
 import { provide } from '../menus/commands'
 import { waitTools } from '../video-tools/video-tools-ui'
@@ -42,7 +43,6 @@ const PAGE = `
         <div class="taps" role="group" aria-labelledby="taps-title"></div>
       </div>
       <div class="look" role="group" aria-label="Look"><img alt="" hidden /><p id="look-text"></p><button id="look-pick"></button><button id="look-none">Let the AI pick</button></div>
-      <label class="captions"><input type="checkbox" id="brief-captions" />Captions from what I say</label>
     </div>
     <p class="under">Somebody else’s video? Using it is up to you.</p>
     <p class="under" id="no-footage">No footage? Then the AI draws everything.</p>
@@ -62,9 +62,12 @@ type Job = { into: Into; box: Into; name: string; what: Parameters<typeof kapecu
 export function wireFollow(o: { back: () => unknown; study: () => Promise<boolean>; start: () => Promise<boolean>; started: () => unknown; look: () => unknown }) {
   const screen = $('follow')
   screen.innerHTML = PAGE
-  const [notes, captions, why, go] = [$('brief-notes') as HTMLTextAreaElement, $('brief-captions') as HTMLInputElement, $('follow-why'), $('follow-study') as HTMLButtonElement]
+  const [notes, why, go] = [$('brief-notes') as HTMLTextAreaElement, $('follow-why'), $('follow-study') as HTMLButtonElement]
   const begin = $('scratch-start') as HTMLButtonElement
+  const captions = captionsQuestion({ wrong: (e) => ((wrong = `Your answer could not be saved: ${errorText(e)}`), draw()) })
+  screen.querySelector('.tell')!.append(captions.el)
   const [pickLook, noLook] = [$('look-pick'), $('look-none')]
+  const foot = screen.querySelector<HTMLElement>('.foot')!
   let way: 'follow' | 'scratch' = 'follow'
   let going = false // Study was pressed: the user's AI is made ready
   let starting = false // Start was pressed: the clips on their way in are waited for, and the user's AI is made ready
@@ -165,6 +168,7 @@ export function wireFollow(o: { back: () => unknown; study: () => Promise<boolea
       if (hadFocus && !(b.el.contains(document.activeElement) && document.activeElement!.checkVisibility())) (adding ? b.stop : has ? b.change : b.drop).focus()
     }
     $('no-footage').classList.toggle('gone', clips.length > 0)
+    captions.show(clips.filter((c) => c.voice).length)
     const adding = busyBox()
     if (adding !== 'footage') waits.splice(0).forEach((go) => go())
     const words = !!notes.value.trim()
@@ -332,7 +336,6 @@ export function wireFollow(o: { back: () => unknown; study: () => Promise<boolea
     void tell({ notes: notes.value, ...(way === 'scratch' && { way }) })
     draw()
   })
-  captions.addEventListener('change', () => void tell({ captions: captions.checked }))
 
   const show = (on: boolean) => {
     screen.hidden = !on
@@ -343,6 +346,7 @@ export function wireFollow(o: { back: () => unknown; study: () => Promise<boolea
   /** Off to somewhere else: a Start that still waits for the clips does not happen. */
   const leave = () => {
     starting = false
+    captions.leave()
     show(false)
   }
 
@@ -391,6 +395,7 @@ export function wireFollow(o: { back: () => unknown; study: () => Promise<boolea
         await new Promise<void>((go) => waits.push(go))
         if (said.footage) return // a clip did not come in: the box says why, and the user decides
       }
+      if (!(await captions.settled(foot, go))) return
       if (clips.length) await waitTools((text) => ((wrong = text), draw())) // the AI looks into the clips with them
       if (!starting || !(await o.start())) return
       show(false)
@@ -408,6 +413,7 @@ export function wireFollow(o: { back: () => unknown; study: () => Promise<boolea
     draw()
     try {
       await told // the notes, before the AI is there
+      if (!(await captions.settled(foot, go))) return
       if (await o.study()) show(false)
     } catch (e) {
       wrong = errorText(e)
@@ -441,9 +447,9 @@ export function wireFollow(o: { back: () => unknown; study: () => Promise<boolea
       const brief: Brief | null = await refresh().catch((e) => ((wrong = errorText(e)), draw(), null))
       if (!wrong) notes.value = brief?.notes ?? ''
       notes.readOnly = false
-      captions.checked = brief?.captions ?? true
+      captions.set(brief?.captions)
       draw()
-      if (way === 'follow') await tell({ way, captions: captions.checked })
+      if (way === 'follow') await tell({ way })
       else if (brief && brief.way !== way) await tell({ way })
     },
   }

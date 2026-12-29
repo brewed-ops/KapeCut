@@ -34,6 +34,7 @@
 @import '../agent/run.css';
 @import '../new-project/new-project.css';
 @import '../new-project/follow.css';
+@import '../captions/ask.css';
 @import '../new-project/study.css';
 
 /* [hidden] wins over every display rule, ID rules too (#95). Layered !important beats unlayered !important, and a

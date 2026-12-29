@@ -96,6 +96,87 @@ test('at the end it plays from the start, once, and not for a user who is at wor
   })
 })
 
+/** Saves of the AI that land while the finished film plays: what a Scene loads, and the Scene itself, longer. Resolves once its page was opened again. */
+async function lateSave(page: Page, put: On['put'], read: On['read']) {
+  await page.evaluate(() => ((document.querySelector<HTMLIFrameElement>('iframe.current')!.contentWindow as any).old = true))
+  put('late.txt', 'x')
+  put('first-pour.html', read('first-pour.html').replace('TOTAL = 2', 'TOTAL = 5'))
+  await expect.poll(() => page.evaluate(() => (document.querySelector<HTMLIFrameElement>('iframe.current')?.contentWindow as any)?.old), { intervals: [50] }).toBeUndefined()
+  await expect(page.locator('#total')).toContainText('4.97s', { timeout: 10_000 })
+}
+
+test('a save that lands late does not end the first showing: it goes on to the end of the film, once', async () => {
+  await withFilm(async ({ page, put, read }) => {
+    put('go-on.txt')
+    await expect(page.locator('#scene-list > li')).toHaveCount(1, { timeout: 15_000 })
+    put('end.txt')
+    await expect.poll(() => playing(page), { timeout: 30_000, intervals: [30] }).toBe(true)
+    await lateSave(page, put, read)
+    await expect.poll(() => playing(page), { timeout: 3_000, intervals: [30] }).toBe(true)
+    await expect.poll(() => playing(page), { timeout: 15_000 }).toBe(false)
+    await expect.poll(() => page.locator('#time').textContent()).toContain('4.97')
+    put('late.txt', 'y') // the showing is over: nothing plays any more
+    await page.waitForTimeout(1500)
+    expect(await playing(page)).toBe(false)
+  })
+})
+
+test('a user who pressed something in the first showing is at work: a save that lands late plays nothing', async () => {
+  await withFilm(async ({ page, put, read }) => {
+    put('go-on.txt')
+    await expect(page.locator('#scene-list > li')).toHaveCount(1, { timeout: 15_000 })
+    put('end.txt')
+    await expect.poll(() => playing(page), { timeout: 30_000, intervals: [30] }).toBe(true)
+    await page.keyboard.press('Shift')
+    await lateSave(page, put, read)
+    await page.waitForTimeout(800)
+    expect(await playing(page)).toBe(false)
+  })
+})
+
+test('the picture keeps its size from working to done and back; a long answer opens on a click', async () => {
+  await withFilm(async ({ page, put }) => {
+    put('go-on.txt')
+    await expect(page.locator('#scene-list > li')).toHaveCount(1, { timeout: 15_000 })
+    for (const [width, height] of [[1000, 600], [1280, 900]]) {
+      await page.setViewportSize({ width, height })
+      await page.waitForTimeout(400)
+      const size = await page.locator('#stage-well').evaluate((el) => el.clientHeight)
+      // Every size it has from here on, also one it has for a moment only.
+      await page.evaluate(() => {
+        const [well, w] = [document.querySelector('#stage-well')!, window as any]
+        w.sizes = new Set()
+        w.watch?.disconnect()
+        ;(w.watch = new ResizeObserver(() => w.sizes.add(well.clientHeight))).observe(well)
+      })
+      if (width === 1000) {
+        await ask(page, 'a calmer one')
+        await expect(page.locator('#ask-says')).toHaveText(/^Noted/)
+        put('end.txt')
+        await expect(says(page)).toHaveText(/^Your film is ready/, { timeout: 40_000 })
+      }
+      const long = 'make every word in the first Scene warmer, and tell me at length what you did to each of them, and why it is '.repeat(4).trim()
+      expect((await page.evaluate(() => [...(window as any).sizes])).filter((h) => h !== size)).toEqual([])
+      await ask(page, `${long} wait`)
+      await expect(box(page)).toHaveValue('') // the box grew with the words, by the user's own hand: watched again from here
+      await expect.poll(() => page.locator('#stage-well').evaluate((el) => el.clientHeight)).toBe(size)
+      await page.evaluate(() => (window as any).sizes.clear())
+      await expect(says(page)).toHaveText('Claude is changing your film.')
+      put('go-ask.txt')
+      await expect(says(page)).toHaveText(`Done: ${long} wait`, { timeout: 30_000 })
+      const all = page.getByRole('button', { name: 'Read all' })
+      await expect(all).toBeVisible()
+      expect((await page.evaluate(() => [...(window as any).sizes])).filter((h) => h !== size)).toEqual([])
+      expect(await says(page).evaluate((el) => getComputedStyle(el).fontWeight)).toBe('400')
+      await all.click()
+      await expect(page.locator('#run-says')).toHaveClass(/open/)
+      await page.getByRole('button', { name: 'Show less' }).click()
+      await expect(all).toBeVisible()
+      expect(await page.locator('#stage-well').evaluate((el) => el.clientHeight)).toBe(size)
+    }
+  })
+})
+
 test('a fault that stays is told; the box and Go on are there after KapeCut was closed in the middle', async () => {
   await withFilm(
     async ({ page, put, dir }) => {

@@ -4,7 +4,8 @@ import type { Ask, Doing, Fault, FilmList, Look, Seen } from '../../renderer/age
 import { freeArea, readPlatforms, type PlatformId } from '../../renderer/zone/zone'
 import { frameNear } from '../../renderer/viewer/project-time'
 import type { AgentEvent, End } from '../agents'
-import { lookOutside, lostEdits, putBack, saveHandEdit } from '../project-files'
+import { readBrief } from '../brief'
+import { lookOutside, lostEdits, putBack, saveCaptions, saveHandEdit } from '../project-files'
 import { readHandEdits } from '../hand-edits'
 import { FILM, filmPath, putFile, putJson, putState, readJson, readState, scenesNow, type Asks, type State } from './files'
 import { cutsOff, type Planned } from './plan'
@@ -26,6 +27,8 @@ export type Work = {
   /** The page draws and checks the film, or lists what is in it. null: it could not. */
   look: (look: Look) => Promise<Seen[] | null>
   list: () => Promise<FilmList | null>
+  /** Waits a while for the words of the user's clips (#120). */
+  heard?: (stop: AbortSignal) => Promise<void>
   doing: (doing: Doing, ask?: Ask) => void
   /** edits.json was changed for the AI: the page reads it again. */
   edited: () => void
@@ -59,6 +62,7 @@ export async function work(o: Work, prompt: string | null): Promise<Over> {
       said = last
       if (!(await scenesNow(project)).length) return over(DONE)
       await keepMine(project)
+      await captionsAsTold(project)
       await put({ step: 'look' })
     }
   }
@@ -122,6 +126,7 @@ async function ready(o: Work, follow: Awaited<ReturnType<typeof planFor>>) {
   }
   if (o.skill) await takeHelper(o.project, o.skill).catch(failed('The Parts helper'))
   await follow?.write().catch(failed('The video to follow'))
+  await o.heard?.(o.stop).catch(failed('What is said in the clips'))
   await prepareClips(o.project, o.stop).catch(failed('The clips'))
 }
 
@@ -129,6 +134,12 @@ async function ready(o: Work, follow: Awaited<ReturnType<typeof planFor>>) {
 async function keepMine(project: string) {
   await lookOutside(project)
   if (lostEdits(project).length) await putBack(project).catch((e) => console.error('[kapecut] Hand edits could not be put back:', e))
+}
+
+/** Captions are on or off as the user said, whatever the AI made of it (#120). */
+async function captionsAsTold(project: string) {
+  const told = (await readBrief(project))?.captions
+  if (told !== undefined) await saveCaptions(project, told).catch((e) => console.error('[kapecut] The captions could not be turned on or off:', e))
 }
 
 function cutFaults({ plan, fps }: { plan: Planned[]; fps: number }, seen: Seen[]): Fault[] {
@@ -180,16 +191,19 @@ async function askPrompt(o: Work, ask: Ask) {
   return instructions(o.skill, 'change.md', `The film now: ${JSON.stringify(about)}\n\nThe request: ${JSON.stringify(ask.text)}`)
 }
 
-/** Makes the changes of hand edits the AI wrote down (change.md): only of values the user set, and as one step for Undo. Says what went wrong, for the user. */
+/** Makes the changes of hand edits the AI wrote down (change.md): only of values the user set or of a caption, which is KapeCut's own Part, and as one step for Undo. Says what went wrong, for the user. */
 async function takeHand(project: string, edited: () => void): Promise<string> {
   const list = await readJson(filmPath(project, 'hand.json'))
   if (!Array.isArray(list)) return ''
   try {
     const has = (await readHandEdits(project)).edits.scenes
+    const scenes = await scenesNow(project)
     const changes: Record<string, Record<string, Record<string, unknown>>> = {}
     for (const c of list) {
       const [scene, part, value] = [c?.scene, c?.part, c?.value].map(String)
-      if (c?.to === undefined || !Object.hasOwn(has, scene) || !Object.hasOwn(has[scene], part) || !Object.hasOwn(has[scene][part], value)) continue
+      const byHand = Object.hasOwn(has, scene) && Object.hasOwn(has[scene], part) && Object.hasOwn(has[scene][part], value)
+      const caption = part.startsWith('says-') && value === 'text' && typeof c?.to === 'string' && scenes.includes(scene)
+      if (c?.to === undefined || !(byHand || caption)) continue
       ;((changes[scene] ??= {})[part] ??= {})[value] = c.to
     }
     if (Object.keys(changes).length) await saveHandEdit(project, { name: 'Change by your AI', changes }), edited()

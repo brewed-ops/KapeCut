@@ -63,8 +63,10 @@ export function wireAsk(o: { working: () => boolean; changed: () => void }) {
       const when = await kapecut.agent.ask(agent, words, scene, sceneTime)
       if (text.value.trim() === words) text.value = ''
       draft()
+      says.className = when === 'waits' ? 'noted' : ''
       says.textContent = when === 'waits' ? 'Noted. It comes next, after what is being made now.' : ''
     } catch (e) {
+      says.className = ''
       says.textContent = `${errorText(e)}.`
     } finally {
       sending = false

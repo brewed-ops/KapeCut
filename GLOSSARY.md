@@ -167,6 +167,10 @@ _Avoid_: asset, media, upload
 The sound of a **Clip** as an **Audio file** that names its Scene. It has its start in Scene time and is heard wherever a **Strip** shows that Scene, so it is always with its picture: it moves, is cut and goes away with the Scene, and is silent on a **Hold**.
 _Avoid_: linked audio, original sound
 
+**Captions**:
+What is said in the user's Clips, as words on screen in time with their Voice (ADR 0023). KapeCut hears the words and makes the lines; each line is a Part of the Scene that has the Voice, and the user corrects it like any other. The Agent sets only how they look.
+_Avoid_: subtitles, transcript
+
 **Slip**:
 Playing another piece of an Audio file, or other moments of a Scene, as long, in the same place of the film. A Hold that is slipped holds another moment. Y held and a drag slips a Strip, with its first and last Frame shown. For a sound it is the grip at the foot of its block; the brackets `[` and `]` slip either by a Frame.
 _Avoid_: slide (that moves a thing between its neighbours), offset
@@ -370,6 +374,7 @@ The set of Pixel KAPE pictures (poses, mouth shapes, blinks) that Scenes can pla
 - An **Export** produces one MP4 at one **Export resolution**
 - A **Project** has at most one **Narration**
 - A **Clip** has at most one **Voice**
+- A **Scene** with a **Voice** has zero or more **Captions**, made anew from the words and never stored
 - A **Project** is posted on zero or more **Platforms**; together they leave one **Safe zone**
 - A **Note** belongs to one **Project** and has exactly one **Mark**
 - A **Project** has zero or more **Audio files**, each placed in **Project time**

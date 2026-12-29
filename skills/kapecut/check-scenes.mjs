@@ -16,6 +16,7 @@ import { homedir, tmpdir } from 'node:os'
 import { delimiter, dirname, join, relative, resolve } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import './kc-parts.js' // puts kcParts on globalThis
+import { captionParts, readWords, WORDS } from './captions.mjs'
 import { covered, readPlatforms } from './safe-zones.mjs'
 import { sameFilm, tryParts } from './same-film.mjs'
 import { isVoiceOf, outOfStep, playSound, readCut } from './sounds.mjs'
@@ -94,6 +95,10 @@ const editsFile = join(dir, 'edits.json')
 const { scenes: edits, problems: editProblems } = globalThis.kcParts.readEdits(existsSync(editsFile) ? readFileSync(editsFile, 'utf8') : '')
 /** A Scene's path as edits.json has it. */
 const editKey = (file) => String(file).split('/').filter((p) => p && p !== '.').join('/')
+// What KapeCut heard in the user's clips (#120): it puts the captions in the Scenes, here as there.
+const wordsFile = join(dir, WORDS)
+const words = readWords(existsSync(wordsFile) ? readFileSync(wordsFile, 'utf8') : '')
+const captionsOf = (file) => captionParts({ file, audio: project.audio, words, size, platforms, captions: project.captions })
 const lost = (id, file) => `edits.json: "${id}" in ${file} changes nothing, as its Part is gone. It is kept`
 /** Is each kc-parts.js the Scene loads there, and the one of this folder? Without it the page cannot be opened alone. */
 function checkHelper(urls, errors, warnings) {
@@ -136,7 +141,7 @@ async function newPage(browser, file) {
   // KapeCut's /kc-video.js is not there outside KapeCut: the stand-in draws the video, and the load error is expected.
   await page.addInitScript({ path: STAND_IN })
   await page.addInitScript({ path: HELPER })
-  await page.addInitScript((given) => void (window.kapecutEdits = () => given), { size, edits: editsOf(file) })
+  await page.addInitScript((given) => void (window.kapecutEdits = () => given), { size, edits: editsOf(file), captions: captionsOf(file) })
   return page
 }
 

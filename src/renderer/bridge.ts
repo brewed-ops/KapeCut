@@ -16,6 +16,7 @@ import type { Activity } from './crew/activity'
 import type { Range } from './notes/notes'
 import type { Choice } from './new-project/choice'
 import type { Clip, FootageProgress, Into, Picked, Seen, Taken as TakenClips } from './footage/footage'
+import type { CaptionsNews } from './captions/says'
 import type { Brief } from './new-project/brief'
 import type { Study } from './new-project/teardown'
 import type { Reference } from './style/reference'
@@ -190,6 +191,17 @@ export type Bridge = {
     stop(): Promise<void>
     about(what: 'licence' | 'source'): Promise<void>
     onNews(cb: (state: ToolsState) => void): void
+  }
+  /** Captions from what is said in the clips (#120, ADR 0023). begin fetches what it needs, whose size `state` says, and listens. */
+  captions: {
+    state(): Promise<CaptionsNews>
+    begin(): Promise<void>
+    stop(): Promise<void>
+    /** That nobody speaks was read. */
+    seen(): Promise<void>
+    onNews(cb: (news: CaptionsNews) => void): void
+    /** There are new words in .kapecut/words.json. */
+    onHeard(cb: () => void): void
   }
   /** ffmpeg and ffprobe only, for Export. Waits until they are there. */
   media(): Promise<Media>

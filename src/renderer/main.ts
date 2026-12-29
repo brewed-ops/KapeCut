@@ -30,6 +30,8 @@ import { wireGuide } from './guide/guide-ui'
 import { fillIcons, icon } from './icons'
 import { wireSetup } from './setup/setup-ui'
 import { ffmpegDetail } from './setup/setup'
+import { captionParts, readWords, WORDS, type CaptionPart, type Words } from './captions/captions'
+import { wireCaptions } from './captions/captions-ui'
 import { toolsWait, waitTools, wireVideoTools } from './video-tools/video-tools-ui'
 import { wireFootage } from './footage/footage-ui'
 import { nearest, openVideo } from './video/kc-video'
@@ -197,14 +199,19 @@ async function openProject(dir: string, opened: Project & { name: string }, path
   const win = (slot: Slot) => slot.frame.contentWindow as unknown as SceneWindow
   // The values the user changed by hand (ADR 0015). A Scene asks for its own as it opens; its page here or in an Export.
   const handEdits = createEdits()
+  // What was heard in the clips (#120), which the Scenes get as Parts of their own.
+  let words: Words = {}
+  const captionsOf = (file: string): CaptionPart[] => captionParts({ file, audio: project.audio, words, size: project.size, platforms: project.platforms ?? [], captions: project.captions })
   const giveEdits = (href: string) => {
     const { pathname } = new URL(href)
-    if (pathname.startsWith('/project/')) return { size: project.size, edits: handEdits.of(decodeURIComponent(pathname.slice('/project/'.length))) }
+    if (!pathname.startsWith('/project/')) return
+    const file = decodeURIComponent(pathname.slice('/project/'.length))
+    return { size: project.size, edits: handEdits.of(file), captions: captionsOf(file) }
   }
   /** Hands an open Scene its edits as they are now, and reads its Parts again. */
   const applyEdits = (slot: Slot) => {
     if (slot.error || slot.total === undefined) return
-    slot.skipped = setEdits(win(slot), handEdits.of(slot.file))
+    slot.skipped = setEdits(win(slot), handEdits.of(slot.file), captionsOf(slot.file))
     const [edits, own] = [handEdits.of(slot.file), ownValues(win(slot))]
     const isEdited = (id: string) => Object.hasOwn(edits, id) && Object.hasOwn(own, id) && Object.keys(edits[id]).some((name) => name in own[id])
     slot.parts = sceneParts(win(slot), slot.total, project.size).map((p) => {
@@ -213,7 +220,7 @@ async function openProject(dir: string, opened: Project & { name: string }, path
       return { ...p, edited: true as const, ...(moves.length && { moves }) }
     })
   }
-  const givenNow = (slot: Slot) => JSON.stringify(handEdits.of(slot.file))
+  const givenNow = (slot: Slot) => JSON.stringify([handEdits.of(slot.file), captionsOf(slot.file)])
   /** Shows the hand edits as they are now everywhere, on the Frame on screen: the Stage, the clips and what follows the Parts. */
   const showEdits = () => {
     carried.end() // the user's own hands
@@ -271,6 +278,16 @@ async function openProject(dir: string, opened: Project & { name: string }, path
       if (!--handWrites) void queueSave('edits.json')
     }
   }
+  /** The captions may be others now: the words, the voices, where the film is posted or how they look changed. */
+  const showCaptions = async () => {
+    showEdits()
+    for (const slot of slots.values()) if (slot.given !== undefined && slot.given !== givenNow(slot)) return void queueSave('edits.json') // takes the small pictures again
+  }
+  const readWordsFile = async () => {
+    const res = await fetch(`/project/${WORDS}`, { cache: 'no-store' }).catch(() => null)
+    words = res?.ok ? readWords(await res.text()) : {}
+  }
+  kapecut.captions.onHeard(() => void readWordsFile().then(showCaptions))
   let editsBroken: string[] = []
   const readEditsFile = async () => {
     const made = handMade
@@ -282,7 +299,8 @@ async function openProject(dir: string, opened: Project & { name: string }, path
   // Said in the Library's line, and only when it is news: every reload comes by here.
   let editsSaid = ''
   const sayEdits = () => {
-    const lost = handEdits.left([...slots.values()].map((s) => ({ file: s.file, ids: s.error ? undefined : (s.parts ?? []).flatMap((p) => p.id ?? []) })))
+    // A corrected caption waits without a word while the captions are off, or its words are cut away.
+    const lost = handEdits.left([...slots.values()].map((s) => ({ file: s.file, ids: s.error ? undefined : (s.parts ?? []).flatMap((p) => p.id ?? []) }))).filter((l) => !l.startsWith('"says-'))
     const skipped = [...slots.values()].flatMap((s) => (s.skipped ?? []).map((line) => `${s.file}: ${line}`))
     const all = [...editsBroken, ...(skipped.length ? [`Some of your changes were skipped. ${skipped.join('. ')}`] : []), ...(lost.length ? [`Kept, but their Part is gone: ${lost.join(', ')}`] : [])]
     const line = all.join('. ').slice(0, 600)
@@ -895,6 +913,7 @@ async function openProject(dir: string, opened: Project & { name: string }, path
     project = { ...project, ...change }
     showFollows()
     if (change.audio) (void loadAudio(true), void files.refresh())
+    if (change.audio || change.platforms) void showCaptions()
     // In the queue, as an open Scene page must not go while a reload waits for it.
     if (change.scenes) queue = queue.catch(() => {}).then(() => reload(sync())).then(() => (seek !== undefined && tr.seek(seek), files.refresh())).catch((e) => showError(errorText(e), 'Project error'))
     edits++
@@ -964,10 +983,11 @@ async function openProject(dir: string, opened: Project & { name: string }, path
   // The first Scene of a film the user's AI made: the Crew sets it down (#118). The page reloaded for it.
   const first = sessionStorage.getItem(FIRST_SCENE) === dir && live.cursors()
   sessionStorage.removeItem(FIRST_SCENE)
-  let queue = readEditsFile().then(() => reload(sync(), first ? carried.nothing() : undefined))
+  let queue = Promise.all([readEditsFile(), readWordsFile()]).then(() => reload(sync(), first ? carried.nothing() : undefined))
   // One reload at a time; saves landing meanwhile collapse into one pass over every file saved.
   const saved = new Set<string>()
   let byOthers = false // some of them were not KapeCut's own
+  let [touched, showing] = [0, 0] // when the user last pressed something, and when the finished film began to play by itself
   const applySaves = async () => {
     const changed = [...saved]
     const before = byOthers && live.cursors() ? carried.before() : undefined
@@ -999,8 +1019,8 @@ async function openProject(dir: string, opened: Project & { name: string }, path
     }
     const fresh = sync()
     const others = changed.filter((f) => f !== 'project.json' && f !== 'edits.json')
-    if (changed.includes('edits.json')) {
-      await readEditsFile()
+    if (changed.includes('edits.json') || changed.includes('project.json')) {
+      if (changed.includes('edits.json')) await readEditsFile()
       for (const slot of slots.values()) {
         if (slot.error || slot.total === undefined || others.includes(slot.file)) continue // it opens below
         applyEdits(slot)
@@ -1015,9 +1035,10 @@ async function openProject(dir: string, opened: Project & { name: string }, path
     const shared = others.some((f) => !slots.has(f) && !isAudio(f) && !/(^|\/)\./.test(f))
     // Nothing new to open: a film that plays goes on (a marker put in while it plays has project.json read again).
     const { speed } = tr
+    const first = tr.playing && showing > touched // the film's first showing: what the AI saved last ends it for nobody but a user at work
     const goesOn = tr.playing && !shared && !fresh.length && !others.some((f) => slots.has(f)) && JSON.stringify(project.scenes) === order
     await reload(shared ? [...slots.values()] : [...new Set([...fresh, ...others.filter((f) => slots.has(f)).map((f) => slots.get(f)!)])], before)
-    if (goesOn && !viewerPaused) tr.play(speed)
+    if ((goesOn || (first && showing > touched && !exporting)) && !viewerPaused) tr.play(speed)
   }
   const queueSave = (file: string) => {
     if (encoding && !encoding.savesWaiting) showProgress(Object.assign(encoding, { savesWaiting: true }))
@@ -1048,7 +1069,9 @@ async function openProject(dir: string, opened: Project & { name: string }, path
     if (ask.kind === 'look') return lookAt({ size: project.size, fps: project.fps, platforms: project.platforms ?? [], scenes: project.scenes, audio: project.audio, edits: handEdits.saved, lengthOf: lengthOfSound, url: projectUrl }, ask.look, stopped)
     return layout.rows().map(({ file, start }): FilmList[number] => {
       const edits = handEdits.saved(file)
-      return { scene: file, from: round2(start), seconds: round2(slots.get(file)?.total ?? 0), parts: (slots.get(file)?.parts ?? []).map((p) => ({ ...(p.id && { id: p.id }), lane: p.lane, name: p.label, from: round2(p.from), to: round2(p.to), ...(p.id && edits[p.id] && { 'by hand': Object.keys(edits[p.id]) }) })) }
+      const said = new Map(captionsOf(file).map((c) => [c.id, c.text]))
+      const nameOf = (p: Part) => (p.id && said.has(p.id) ? (edits[p.id]?.text ?? said.get(p.id)!) : p.label) // all of a caption: a word in it may have to be corrected
+      return { scene: file, from: round2(start), seconds: round2(slots.get(file)?.total ?? 0), parts: (slots.get(file)?.parts ?? []).map((p) => ({ ...(p.id && { id: p.id }), lane: p.lane, name: nameOf(p), from: round2(p.from), to: round2(p.to), ...(p.id && edits[p.id] && { 'by hand': Object.keys(edits[p.id]) }) })) }
     })
   })
   // The Scenes that are still to come (#118), while the film is made: after the last one on the Timeline.
@@ -1063,18 +1086,18 @@ async function openProject(dir: string, opened: Project & { name: string }, path
   })
   // The film is done: it plays from its start, once, unless the user is at work in it.
   const WORKS = 15_000 // ms after the last press of a key or the mouse
-  let touched = 0
   for (const type of ['pointerdown', 'keydown', 'wheel']) window.addEventListener(type, () => (touched = Date.now()), { capture: true, passive: true })
   const playOnce = async () => {
     const [view, end] = [run.view(), run.view()?.end]
     if (end?.kind !== 'done' || end.about !== 'film' || sessionStorage.getItem('film-played') === String(end.at)) return
     sessionStorage.setItem('film-played', String(end.at))
-    await queue.catch(() => {})
     if (document.hidden) await new Promise((r) => document.addEventListener('visibilitychange', r, { once: true }))
+    for (let was; was !== queue; ) await (was = queue).catch(() => {}) // a save that came meanwhile too
     const busy = Date.now() - touched < WORKS || run.writing() || tr.playing || exporting || exportQueued || viewerPaused || projectError || [...document.querySelectorAll('dialog[open], .pop')].some((el) => el.checkVisibility())
     if (busy || run.view() !== view) return
     tr.seek(0)
     tr.play()
+    showing = Date.now()
   }
   run.onChange(() => (void showPlan(), void playOnce()))
   void queue.catch(() => {}).then(() => (void showPlan(), playOnce()))
@@ -1637,6 +1660,7 @@ okRemove.addEventListener('click', async () => {
 // Nothing opens until the Setup window's checks pass (#89): Open folder, drops and recent Projects wait for it.
 let checked = false
 wireVideoTools()
+wireCaptions()
 const ready = wireSetup().then(() => {
   checked = true
   const enabled = () => !exporting && !exportQueued

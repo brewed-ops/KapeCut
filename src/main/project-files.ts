@@ -214,6 +214,16 @@ export function saveEdit(dir: string, edit: unknown): Promise<boolean> {
   })
 }
 
+/** Turns the captions on or off (#120); how they look stays as the film has it. look: for a film that has none. */
+export const saveCaptions = (dir: string, on: boolean, look: object = {}): Promise<void> =>
+  edited(async () => {
+    await editProject(dir, (json) => {
+      const { captions, ...rest } = json
+      const has = typeof captions === 'object' && captions !== null
+      return has === on ? null : on ? { ...rest, captions: look } : rest
+    })
+  })
+
 /** parseProject, which also refuses a sound that a link leads outside the Project. */
 function openable(dir: string, json: Record<string, unknown>) {
   const project = parseProject(json)
