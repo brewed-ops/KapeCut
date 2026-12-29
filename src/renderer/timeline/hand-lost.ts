@@ -6,7 +6,7 @@ import type { Lost } from '../../main/hand-wins'
 const WORDS: Record<string, string> = {
   from: 'start', to: 'end', hold: 'held moment', off: 'on or off', join: 'way in',
   fadeIn: 'fades', fadeOut: 'fades', points: 'volume', time: 'place',
-  x: 'place', y: 'place', w: 'size', h: 'size', color: 'colour', text: 'words', ease: 'easing',
+  x: 'place', y: 'place', w: 'size', h: 'size', color: 'colour', text: 'words', ease: 'easing', turn: 'turn', opacity: 'opacity',
 }
 /** A setting this list does not have is said by its own name, so a new one needs no line here. */
 const wordOf = (kind: Lost['kind'], key: string) => (kind === 'sound' && key === 'start' ? 'place' : Object.hasOwn(WORDS, key) ? WORDS[key] : key.replace(/[A-Z]/g, (c) => ` ${c.toLowerCase()}`))

@@ -1,12 +1,21 @@
 import type { PartEase } from './parts'
+import type { Size } from './project'
 // Plain JS without exports: a Scene loads the same file as a classic script. It puts kcParts on globalThis.
 import '../../../skills/kapecut/kc-parts.js'
 
 // The values the user changed by hand (ADR 0015): edits.json as the page holds it, and what a drag shows before it is saved.
 // Nothing in here is checked value by value: kc-parts.js does that inside the Scene, for every reader alike.
 
-/** One Part's changed values, by the names a Scene gives kcParts. Only the changed ones are there. */
-export type PartEdit = { from?: number; to?: number; x?: number; y?: number; w?: number; h?: number; size?: number; text?: string; color?: string; ease?: PartEase }
+/** One Part's values as they are at one moment, by the names a Scene gives kcParts. */
+export type PartValues = { from?: number; to?: number; x?: number; y?: number; w?: number; h?: number; size?: number; turn?: number; opacity?: number; text?: string; color?: string; ease?: PartEase }
+export type PointEase = 'even' | 'smooth' | PartEase
+/** Seconds from the Part's own from, the value then, and how it is got to from the point before. */
+export type Point = [t: number, value: number, ease?: PointEase]
+export type Points = { points: Point[] }
+/** The values that may have points over time (#106). */
+export type MovingName = 'x' | 'y' | 'w' | 'h' | 'size' | 'turn' | 'opacity'
+/** One Part's changed values. Only the changed ones are there. */
+export type PartEdit = { [K in keyof PartValues]: PartValues[K] | (K extends MovingName ? Points : never) }
 /** A Scene's edits, by Part id. */
 export type SceneEdits = Record<string, PartEdit>
 /** Edits by Scene file, as `scenes` in edits.json. */
@@ -16,12 +25,18 @@ export type EditChanges = Record<string, Record<string, { [K in keyof PartEdit]:
 
 type Rules = {
   EASES: Record<PartEase, (p: number) => number>
+  POINT_EASES: Record<PointEase, (p: number) => number>
+  POINTED: Record<MovingName, [min: number, max: number]>
   /** What a value may be, by its name: the test, and what it needs when that fails. */
   VALUES: ReadonlyMap<string, readonly [(value: unknown) => boolean, string]>
   readEdits(text: string): { scenes: Edits; problems: string[] }
+  /** A Part's own values with its edit over them: what a Scene has of it, points and all. */
+  merge(own: PartEdit, edit: PartEdit, scene: { total: number; size: Size }): PartEdit
+  /** Those values s seconds after its from. */
+  valuesAt(values: PartEdit, s: number): PartValues
 }
 const rules = (globalThis as unknown as { kcParts: Rules }).kcParts
-export const { EASES, VALUES, readEdits } = rules
+export const { EASES, POINT_EASES, POINTED, VALUES, readEdits, merge, valuesAt } = rules
 
 /** A Scene's path as edits.json has it: from the Project folder, without ./ or a doubled /. */
 export const editKey = (file: string) => file.split('/').filter((p) => p && p !== '.').join('/')

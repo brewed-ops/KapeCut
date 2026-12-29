@@ -7,8 +7,8 @@ import * as rules from '../../../skills/kapecut/read-parts.mjs'
 // The Parts of the Scenes (ADR 0009): what a Scene's window.PARTS may hold, and where each Part sits in the film.
 export type PartLane = 'layout' | 'type' | 'camera' | 'light'
 export type PartEase = 'spring' | 'pop' | 'settle' | 'calm'
-/** A Part as KapeCut keeps it: a checked copy. from, to: Scene time. box: Design size pixels, inside the picture. color: lower case hex. id: it can be edited (ADR 0015). edited: the user changed a value of it. */
-export type Part = { id?: string; edited?: true; lane: PartLane; label: string; from: number; to: number; box?: { x: number; y: number; w: number; h: number }; ease?: PartEase; color?: string }
+/** A Part as KapeCut keeps it: a checked copy. from, to: Scene time. box: Design size pixels, inside the picture. color: lower case hex. id: it can be edited (ADR 0015). edited: the user changed a value of it. moves: when it has points (#106), in seconds from its own start; a box is then all it goes over. */
+export type Part = { id?: string; edited?: true; moves?: number[]; lane: PartLane; label: string; from: number; to: number; box?: { x: number; y: number; w: number; h: number }; ease?: PartEase; color?: string }
 
 /** The Lanes of the Parts, in the Timeline's order. */
 export const PART_LANES: readonly PartLane[] = rules.PART_LANES
@@ -23,8 +23,9 @@ export const readParts: (list: unknown, scene: { total: number; size: Size; ids?
  * them. scene: the Strip's place in project.json's `scenes`. start, end: what that Strip shows of it, in Project time.
  * begins: it starts there; false when the Strip comes in later. It is on at whole-video Frame f while firstFrame <= f <
  * endFrame: one Frame or more, all of them its own Strip's.
+ * points: those of `moves` the clip shows, with their Project time.
  */
-export type FilmPart = Part & { file: string; scene: number; start: number; end: number; begins: boolean; firstFrame: number; endFrame: number }
+export type FilmPart = Part & { points?: { t: number; time: number }[]; file: string; scene: number; start: number; end: number; begins: boolean; firstFrame: number; endFrame: number }
 
 /** Every Part of the film in Project time: Strip by Strip, in each by start (the later one is drawn on top). partsOf: a Scene's own list. */
 export const filmParts = (layout: SceneLayout, partsOf: (file: string) => readonly Part[], fps: number): FilmPart[] =>
@@ -35,7 +36,9 @@ export const filmParts = (layout: SceneLayout, partsOf: (file: string) => readon
         const shown = layout.spanIn(scene, part.from, part.to)
         if (!shown) return []
         const endFrame = Math.max(frameCount(shown.end, fps), frameCount(start, fps) + 1)
-        return [{ ...part, file, scene, ...shown, firstFrame: Math.min(frameCount(shown.start, fps), endFrame - 1), endFrame }]
+        const clock = part.moves && layout.clock(scene) // a hold has none: no time passes in it
+        const points = clock && part.moves!.map((t) => ({ t, time: clock.of(part.from + t) })).filter(({ time }) => time > shown.start - 1e-6 && time < shown.end + 1e-6)
+        return [{ ...part, ...(points && { points }), file, scene, ...shown, firstFrame: Math.min(frameCount(shown.start, fps), endFrame - 1), endFrame }]
       }),
   )
 

@@ -114,6 +114,17 @@ describe('filmParts', () => {
     expect(spots(filmParts([at(b, 0, 2), at(a, 2, 3)], 30))).toEqual([['b', 0, 0, 2], ['a', 1, 2.5, 3]])
   })
 
+  it('puts the points of a Part where each Strip shows them: cut, split and sped up with the Scene, none in a hold (#106)', () => {
+    const moving = { ...part(0.5, 2.5), moves: [-0.2, 0, 1, 2, 2.2] } // the outer two were trimmed off
+    const times = (strip?: Partial<SceneState>) => filmParts([{ ...at([moving], 0, 3), strip }], 30).map((p) => p.points?.map(({ t, time }) => [t, Number(time.toFixed(3))]))[0]
+    expect(times()).toEqual([[0, 0.5], [1, 1.5], [2, 2.5]])
+    expect(times({ to: 1.2 })).toEqual([[0, 0.5]]) // the two halves of a split
+    expect(times({ from: 1.2 })).toEqual([[1, 0.3], [2, 1.3]])
+    expect(times({ speed: 2 })).toEqual([[0, 0.25], [1, 0.75], [2, 1.25]])
+    expect(times({ hold: 1, length: 2 })).toBeUndefined()
+    expect(filmParts([at([part(0, 1)], 0, 3)], 30)[0]).not.toHaveProperty('points')
+  })
+
   it('orders the Parts of a Scene by start, so the later one is drawn on top', () => {
     expect(filmParts([at([part(1, 2, 'late'), part(0, 3, 'early'), part(1, 3, 'late too')], 0, 3)], 30).map((p) => p.label)).toEqual(['early', 'late', 'late too'])
   })
