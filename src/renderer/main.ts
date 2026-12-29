@@ -392,6 +392,7 @@ async function openProject(dir: string, opened: Project & { name: string }, path
       if (!head.ok) throw new Error(`Scene file ${slot.file} ${head.status === 404 ? 'not found in the Project' : 'could not be read'}`)
       const loaded = new Promise((r) => slot.frame.addEventListener('load', r, { once: true }))
       slot.drawn = slot.asked = undefined
+      const given = givenNow(slot) // it asks for them as it opens
       slot.frame.src = `${src}?v=${Date.now()}`
       await loaded
       // The canvas is the Scene's output (ADR 0001): show it alone at 0,0, as Export does, whatever the page's own CSS.
@@ -401,6 +402,7 @@ async function openProject(dir: string, opened: Project & { name: string }, path
       )
       const w = win(slot)
       const total = (slot.total = (await openScene(w, project.size, t)).total)
+      if (!slot.asked) slot.drawn = { at: Math.min(t, total), given }
       lengths.set(slot.file, total)
       slot.beats = sceneBeats(w, total)
       slot.error = slot.drawError = slot.thumbs = undefined
@@ -426,6 +428,11 @@ async function openProject(dir: string, opened: Project & { name: string }, path
     }
     return taken.map((picture) => picture.catch(() => ''))
   }
+  /** Once the graphics card has drawn what this Scene's canvas was given: its script is done long before. A second at most. */
+  const there = async (slot: Slot) => {
+    const canvas = canvasOf(slot)
+    if (canvas) await Promise.race([smallCopy(canvas), new Promise((r) => setTimeout(r, 1000))])
+  }
   /** The same from a page of its own, as small as they are: a Scene can take the graphics card half a second for one at full size, which stops the
    *  cursors too. One at a time. null: this Scene cannot be opened small, or its picture says nothing (it threw). */
   const SMALL = 384 // px, the longest side: twice what is kept, so its edges stay smooth
@@ -436,6 +443,7 @@ async function openProject(dir: string, opened: Project & { name: string }, path
       const { w, h } = scaleSize(project.size, scale)
       const frame = Object.assign(document.createElement('iframe'), { className: 'export', width: String(w), height: String(h) })
       try {
+        await there(slot) // a page that asks for a canvas while the card is busy waits for it, and the whole editor with it
         document.body.append(frame)
         const loaded = new Promise((r) => frame.addEventListener('load', r, { once: true }))
         frame.src = `${projectUrl(slot.file)}?scale=${scale}&v=${Date.now()}`
@@ -843,7 +851,7 @@ async function openProject(dir: string, opened: Project & { name: string }, path
     },
     follows: live.follows,
     time: () => tr.time,
-    go: (t) => (tr.playing || exporting || replay.running() || tr.goTo(t), drawing),
+    go: (t) => (tr.playing || exporting || replay.running() || tr.goTo(t), drawing.then(() => shown && there(shown))),
     enters: live.enters,
     cover: () => {
       const { slot, sceneTime } = slotAt(tr.time)

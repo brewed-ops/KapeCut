@@ -1,4 +1,5 @@
-// How light KapeCut is while the user's AI works: a stand-in for it saves six Scenes, then KapeCut checks the film. A hidden window, about a minute.
+// How light KapeCut is while the user's AI works: a stand-in for it writes a long Scene letter by letter, which comes into the film and is gone through
+// (ADR 0022), then saves six Scenes, and KapeCut checks the film. A hidden window, about a minute.
 // Usage: node scripts/measure-work.mjs [projectDir] [--slow=4] [--profile=out.cpuprofile] [--json] [--whole] [--saves=200]   Build first.
 // projectDir is copied, never changed; without one a film of six Scenes is made. --slow: the pages' processor that many times slower, as many laptops are.
 // The check is measured for its first 12 seconds; --whole: until it is done, which can take a minute more.
@@ -60,7 +61,28 @@ say({ type: 'system', subtype: 'init' })
 const { scenes } = JSON.parse(readFileSync('project.json', 'utf8'))
 const files = [...new Set(scenes.map((s) => s.file ?? s))]
 if (text.startsWith('# One change')) {
-  writeFileSync(${JSON.stringify(join(root, 'begun'))}, '')
+  const mark = (name) => writeFileSync(${JSON.stringify(root)} + '/' + name, '')
+  // A page of 40,000 letters, twenty pieces of it a second: the longest Scene, with its own code again as text that does nothing
+  const long = files.map((f) => readFileSync(f, 'utf8')).sort((a, b) => b.length - a.length)[0]
+  const code = [...long.matchAll(/<script>([^]*?)<\\/script>/g)].map((m) => m[1]).join('\\n')
+  const page = long + '\\n<script type="text/plain">\\n' + code.repeat(Math.ceil(Math.max(1, 40000 - long.length) / code.length)).slice(0, 40000) + '\\n</script>\\n'
+  const input = { file_path: process.cwd() + '/typed.html', content: page }
+  const event = (event) => say({ type: 'stream_event', event })
+  event({ type: 'content_block_start', index: 1, content_block: { type: 'tool_use', name: 'Write', input: {} } })
+  mark('typing')
+  const json = JSON.stringify(input)
+  for (let i = 0, size = Math.ceil(json.length / 160); i < json.length; i += size) {
+    event({ type: 'content_block_delta', index: 1, delta: { type: 'input_json_delta', partial_json: json.slice(i, i + size) } })
+    await new Promise((r) => setTimeout(r, 50))
+  }
+  event({ type: 'content_block_stop', index: 1 })
+  mark('typed')
+  say({ type: 'assistant', message: { content: [{ type: 'tool_use', name: 'Write', input }] } })
+  writeFileSync('typed.html', page)
+  const film = JSON.parse(readFileSync('project.json', 'utf8'))
+  writeFileSync('project.json', JSON.stringify({ ...film, scenes: [...film.scenes, 'typed.html'] }))
+  await new Promise((r) => setTimeout(r, 7000))
+  mark('begun')
   for (const [i, file] of files.slice(0, 6).entries()) {
     await new Promise((r) => setTimeout(r, i ? ${GAP} : 300))
     say({ type: 'assistant', message: { content: [{ type: 'tool_use', name: 'Write', input: { file_path: process.cwd() + '/' + file } }] } })
@@ -94,13 +116,14 @@ try {
   await page.evaluate(() => {
     const m = (window.meter = { gaps: [], tasks: [], on: false, last: 0 })
     new PerformanceObserver((l) => m.on && m.tasks.push(...l.getEntries().map((e) => e.duration))).observe({ type: 'longtask' })
-    const tick = (t) => {
+    const tick = (run) => (t) => {
+      if (run !== m.run) return // of the measure before
       if (m.on && m.last) m.gaps.push(t - m.last)
       m.last = m.on ? t : 0
-      if (m.on) requestAnimationFrame(tick)
+      if (m.on) requestAnimationFrame(tick(run))
     }
     // At rest the meter's own Frames would be all there is: it only counts the Crew's then.
-    m.start = (frames) => (Object.assign(m, { gaps: [], tasks: [], on: true, last: 0, crew: window.kapecutCrew.stats().frames }), frames && requestAnimationFrame(tick))
+    m.start = (frames) => (Object.assign(m, { gaps: [], tasks: [], on: true, last: 0, crew: window.kapecutCrew.stats().frames }), frames && requestAnimationFrame(tick((m.run = {}))))
     m.stop = () => ((m.on = false), { gaps: m.gaps, tasks: m.tasks, crew: window.kapecutCrew.stats().frames - m.crew })
   })
   const usage = () => app.evaluate(({ app }) => app.getAppMetrics().map((p) => ({ type: p.name ?? p.type, pid: p.pid, cpu: p.cpu.cumulativeCPUUsage ?? 0, mb: p.memory.workingSetSize / 1024 })))
@@ -149,7 +172,10 @@ try {
     const box = page.getByRole('textbox', { name: 'Ask for a change' })
     await box.fill('save them all')
     await box.press('Enter')
-    await until(() => existsSync(join(root, 'begun')), 'the AI to begin')
+    const come = (name) => until(() => existsSync(join(root, name)), name)
+    await come('typing')
+    await measure('a Scene is typed', () => come('typed'))
+    await measure('it comes in', () => come('begun'))
     await measure('six Scenes land', () => until(() => existsSync(join(root, 'ended')), 'the AI to end'))
     const done = async () => /^Done/.test((await page.locator('#run-text').textContent()) ?? '')
     await wait(500) // the AI's program ends
