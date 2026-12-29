@@ -25,7 +25,7 @@ function didSays({ what, file }: Extract<AgentNews, { kind: 'does' }>) {
 
 export function heard(view: RunView | null, news: AgentNews): RunView {
   const now = view?.run === news.run ? view : { run: news.run, agent: news.agent, from: news.at, did: '', end: null }
-  if (news.kind === 'started' || news.kind === 'says') return now
+  if (news.kind === 'started' || news.kind === 'says' || news.kind === 'step') return now
   if (news.kind === 'does') return { ...now, did: didSays(news) || now.did }
   return { ...now, end: news }
 }

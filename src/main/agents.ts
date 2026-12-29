@@ -142,7 +142,7 @@ export function reader(agent: AgentName, project: string): (line: unknown) => He
  * elsewhere. Their sign-in stays. job 'study' (#117): it looks at pictures of somebody else's video and writes what it sees, so it gets
  * what that takes and no more.
  */
-export function agentArgs(agent: AgentName, os: Os, settings: string, job: 'film' | 'study' = 'film'): string[] {
+export function agentArgs(agent: AgentName, os: Os, settings: string, job: 'film' | 'look' | 'ask' | 'study' = 'film'): string[] {
   if (agent === 'claude') {
     // Claude has no sandbox on Windows, so no command there could be kept in the Project: file tools only.
     const tools = job === 'study' ? 'Read,Write' : `Read,Edit,Write,Glob,Grep${os === 'win' ? '' : ',Bash'}`
@@ -155,6 +155,7 @@ export function agentArgs(agent: AgentName, os: Os, settings: string, job: 'film
     ...['hooks', 'apps', 'plugins', 'browser_use', 'computer_use'].map((f) => `features.${f}=false`),
     // The sandbox that asks for no administrator: the newest where Windows has it.
     ...(os === 'win' ? ['features.prefer_mxc=true', 'windows.sandbox=unelevated'] : []),
+    ...(job === 'ask' ? ['model_reasoning_effort=low'] : []), // a small change needs no long thought
   ]
   return ['exec', '--json', '--sandbox', 'workspace-write', '--skip-git-repo-check', '--ignore-user-config', '--ignore-rules', '--color', 'never', ...config.flatMap((c) => ['-c', c]), '-']
 }
@@ -171,6 +172,12 @@ export function claudeSettings(os: Os, reads: string[], isFolder: (path: string)
     ...(os !== 'win' && { sandbox: { enabled: true, failIfUnavailable: true, autoAllowBashIfSandboxed: true, allowUnsandboxedCommands: false } }),
   }
 }
+
+/**
+ * How long Claude thinks before it acts. At its own setting it planned a whole film for 142 of the 210 s before the first Scene (#118). In the
+ * environment, as an older version passes over a name it does not know there and stops at a flag. The study keeps Claude's own.
+ */
+export const effortEnv = (job: 'film' | 'look' | 'ask' | 'study') => (job === 'study' ? {} : { CLAUDE_CODE_EFFORT_LEVEL: job === 'ask' ? 'low' : 'medium' })
 
 type Env = Record<string, string | undefined>
 // Ours (Electron would start as plain Node), and those of a Claude session KapeCut itself was started from.
