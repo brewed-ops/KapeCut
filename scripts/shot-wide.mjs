@@ -5,7 +5,7 @@
 // lanes), library.png (a tile of each kind, one with the mouse on it), scene-drag.png (a Scene dragged: where it lands),
 // code-changed.png (a save just marked its lines), code-long.png (a cut line, scrolled down) and code-gone.png (the
 // Scene's file deleted), long.png (30 Scenes) and laptop.png (the same at 1280 x 720, both grids scrolled),
-// not-connected.png, small.png (1000 x 600), parts-zoom.png (zoomed in, a clip focused), motion.png (a Part's easing on its curve), parts-hidden.png, parts-odd.png
+// not-connected.png, small.png (1000 x 600), parts-zoom.png (zoomed in, a clip focused), motion.png (a Part's easing on its curve, and the offer to make it editable), parts-hidden.png, parts-odd.png
 // (long labels, three rows of Parts that are on together, slivers, 200 Parts), win32.png (the app's own window buttons).
 import { _electron as electron } from '@playwright/test'
 import { copyFileSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
@@ -131,7 +131,7 @@ try {
     await page.setViewportSize(WIDE)
 
     for (const f of ['voice.wav', 'not-a-picture.png']) writeFileSync(join(dir, f), f === 'voice.wav' ? wav(4) : f)
-    await page.locator('#file-list li[data-file="voice.wav"] .pic path').waitFor()
+    await page.locator('#file-list li[data-file="voice.wav"] .pic path').first().waitFor()
     await page.locator('#file-list li[data-file="beat.wav"]').hover()
     await page.waitForTimeout(500)
     await shoot(page, 'library')

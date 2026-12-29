@@ -81,7 +81,13 @@ drawing gets its values per Frame, no Scene changes. A KapeCut from before that 
 `turn` and `opacity` join the table then, and only Scenes that give and draw them can be changed there.
 
 **Older films** stay as they are: a Scene without the helper plays and checks as before, and an `id` in a list it writes itself
-is not read, as nothing would follow it. #104 has an Agent rewrite them.
+is not read, as nothing would follow it. The Editable Parts prompt (#104) has an Agent rewrite them, those without Parts in the same
+go: one prompt is enough. The older Parts prompt stays for who wants clips on the Timeline and no line of the drawing touched.
+
+"The same picture" is proven, not looked at: `check-scenes.mjs --same-as=<copy>` draws every Frame of both films and compares all
+pixels. It draws them without the graphics card: with it, an untouched Scene came out a colour level apart from one page to the
+next in 62 of 75 Frames, so no real difference could be told from noise. The same run changes each value of each Part and looks
+whether the picture follows, as a value the drawing never reads is a control that does nothing.
 
 **Not solved here:** a beat in `window.EVENTS` does not move with a Part. And when the user asks the Agent to change a value they
 set by hand, the Agent changes the Scene and has to say that the edit still covers it.
