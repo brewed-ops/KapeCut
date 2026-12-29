@@ -1,0 +1,9 @@
+/* Scenes that are still to come (#118): an outline in the Scenes colour, empty, as they are nothing yet. */
+#to-come { position: absolute; left: 0; right: 0; margin: 0; padding: 0; list-style: none; pointer-events: none; }
+:is(#to-come, #to-come-first) > li { display: flex; align-items: center; gap: 6px; min-width: 0; padding: 0 6px; overflow: hidden; border: 1.5px dashed color-mix(in srgb, var(--crew-scenes) 70%, var(--frame)); border-radius: 4px; color: var(--muted); font: 500 11px/var(--lead-label) var(--sans); container-type: inline-size; }
+#to-come > li { position: absolute; top: 0; bottom: 0; }
+:is(#to-come, #to-come-first) span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+:is(#to-come, #to-come-first) .len { flex: none; margin-left: auto; font: 500 10px/var(--lead-label) var(--mono); }
+@container (max-width: 90px) { :is(#to-come, #to-come-first) .len { display: none; } }
+#to-come-first { flex: none; display: flex; gap: 4px; height: 34px; margin: 0 9px 9px; padding: 0; list-style: none; }
+#to-come-first > li { flex: 1 1 0; }

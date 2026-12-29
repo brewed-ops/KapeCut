@@ -21,6 +21,9 @@ import { kapecut, type Editable, type ExportSound } from './bridge'
 import { $, errorText, lockConfirm, toast } from './dom'
 import { connectPrompt, editablePrompt, filmPrompt, fixPrompt, partsPrompt, referencePrompt, restylePrompt, sceneFixPrompt, stylePrompt } from './agent/connect-prompt'
 import { wireRun, type RunOf } from './agent/run-ui'
+import { lookAt, watched } from './agent/look'
+import { PLAN, readPlan, toCome, type FilmList, type Plan } from './agent/film'
+import { showFirst } from './timeline/to-come'
 import { isConnected, wireAgentStatus } from './agent/status-ui'
 import { showSettingsRecent, wireSettings } from './settings/settings-ui'
 import { wireGuide } from './guide/guide-ui'
@@ -113,6 +116,7 @@ kapecut.window.onMaximized((maximized) => {
 const folderName = (dir: string) => dir.split(/[\\/]/).filter(Boolean).pop() ?? dir
 
 const SET_UP = 'set-up'
+const round2 = (n: number) => Math.round(n * 100) / 100
 // What the Connect prompt asks the Agent to do; follows project.json breaking and being fixed under an open Project.
 let projectState: Parameters<typeof connectPrompt>[0]['state'] = 'error'
 const PROJECT_TMP = /^(project|edits)\.json\..*\.tmp$/ // temp files of a write of either, before its rename
@@ -176,7 +180,7 @@ function takeTime(dir: string): number {
 }
 
 /** paths: the Session file's and the shipped SKILL.md's, which the fix prompt names. */
-async function openProject(dir: string, opened: Project & { name: string }, paths: { session: string; skill: string }, live: ReturnType<typeof wireLive>) {
+async function openProject(dir: string, opened: Project & { name: string }, paths: { session: string; skill: string }, live: ReturnType<typeof wireLive>, run: RunOf) {
   let project = opened
   let laid = project.scenes // the Strips the page has laid out: project.scenes, but for the moment between an edit of them and its sync()
   let projectError: string | undefined // project.json broke after opening; the last good Scene order keeps playing
@@ -239,7 +243,7 @@ async function openProject(dir: string, opened: Project & { name: string }, path
     if (!next && [...slots.values()].some((s) => s.given !== undefined && s.given !== givenNow(s))) void queueSave('edits.json') // a picture was taken mid-drag
     return true
   }
-  Object.assign(window, { kapecutVideo: (url: string) => openVideo(url, nearest(project.fps)) }) // what a Scene's /kc-video.js calls (ADR 0007, 0017)
+  Object.assign(window, { kapecutVideo: (url: string, from?: Window) => watched(openVideo(url, nearest(project.fps)), url, from) }) // what a Scene's /kc-video.js calls (ADR 0007, 0017)
   Object.assign(window, { kapecutEdits: Object.assign(giveEdits, { preview }) })
   // The way in for every edit of a Part (#102): shown at once, then written into edits.json by main, which gives it to Undo by
   // its name. The file is read again after the last write, as main may have refused one. hold: as in saveEdit.
@@ -1031,9 +1035,48 @@ async function openProject(dir: string, opened: Project & { name: string }, path
     // An Export's MP4 (own too) still reloads, as a Scene may draw it.
     if (own && fileKind(file) !== 'video') return
     if (fileKind(file) === 'audio' && !isAudio(file)) return // a sound file off the Timeline: only the Library shows it
+    if (file === PLAN) return void showPlan()
     byOthers ||= !own
-    queueSave(file)
+    queueSave(file).then(() => showPlan())
   })
+  // Main asks for the AI, which cannot see its own film (#118): what is saved by then, and never in the middle of an Export.
+  kapecut.agent.onFilm(async (ask, stopped) => {
+    await queueSave('project.json')
+    while ((exporting || exportQueued) && !stopped()) await new Promise((r) => setTimeout(r, 500))
+    if (projectError) return [{ file: 'project.json', total: null, frames: 0, faults: [{ kind: 'broken', scene: 'project.json', why: projectError }], notes: [], jumps: [], picture: null }]
+    if (ask.kind === 'look') return lookAt({ size: project.size, fps: project.fps, platforms: project.platforms ?? [], scenes: project.scenes, audio: project.audio, edits: handEdits.saved, lengthOf: lengthOfSound, url: projectUrl }, ask.look, stopped)
+    return layout.rows().map(({ file, start }): FilmList[number] => {
+      const edits = handEdits.saved(file)
+      return { scene: file, from: round2(start), seconds: round2(slots.get(file)?.total ?? 0), parts: (slots.get(file)?.parts ?? []).map((p) => ({ ...(p.id && { id: p.id }), lane: p.lane, name: p.label, from: round2(p.from), to: round2(p.to), ...(p.id && edits[p.id] && { 'by hand': Object.keys(edits[p.id]) }) })) }
+    })
+  })
+  // The Scenes that are still to come (#118), while the film is made: after the last one on the Timeline.
+  run.where(() => {
+    const { slot, sceneTime } = slotAt(tr.time)
+    return { scene: slot.file, sceneTime }
+  })
+  const showPlan = wirePlan(run, () => [...pages(), layout.duration], (plan) => {
+    const list = toCome(plan, pages(), layout.duration)
+    tl.toCome(list)
+    return list
+  })
+  // The film is done: it plays from its start, once, unless the user is at work in it.
+  const WORKS = 15_000 // ms after the last press of a key or the mouse
+  let touched = 0
+  for (const type of ['pointerdown', 'keydown', 'wheel']) window.addEventListener(type, () => (touched = Date.now()), { capture: true, passive: true })
+  const playOnce = async () => {
+    const [view, end] = [run.view(), run.view()?.end]
+    if (end?.kind !== 'done' || end.about !== 'film' || sessionStorage.getItem('film-played') === String(end.at)) return
+    sessionStorage.setItem('film-played', String(end.at))
+    await queue.catch(() => {})
+    if (document.hidden) await new Promise((r) => document.addEventListener('visibilitychange', r, { once: true }))
+    const busy = Date.now() - touched < WORKS || run.writing() || tr.playing || exporting || exportQueued || viewerPaused || projectError || [...document.querySelectorAll('dialog[open], .pop')].some((el) => el.checkVisibility())
+    if (busy || run.view() !== view) return
+    tr.seek(0)
+    tr.play()
+  }
+  run.onChange(() => (void showPlan(), void playOnce()))
+  void queue.catch(() => {}).then(() => (void showPlan(), playOnce()))
   const templates = wireTemplatesTab({
     scenes: pages,
     copyPrompt: (style) => copyPrompt(restylePrompt({ project: dir, ...paths, scenes: pages(), style })),
@@ -1415,6 +1458,24 @@ function wireTransport(fps: number, render: (t: number) => unknown, audio: Retur
 // Set-up state (GLOSSARY): the film has no Scenes yet. The Library works; Scenes, Timeline, Export, Note and Pencil wait
 // for the Agent. begun: what the user was asked first; without it the first screen of a new Project comes up. brief: what they
 // told it since: a Project goes on at the second screen, for the way it was begun (#115, #119), until an Agent works on it.
+/**
+ * How the film will go (#118), from the plan the AI wrote, while the film is made. show: puts what is still to come on the Timeline and gives it back. What
+ * this returns reads the plan again.
+ */
+function wirePlan(run: RunOf, there: () => unknown[], show: (plan: Plan) => { n: number }[]) {
+  let shown = ''
+  const again = async () => {
+    const plan = run.making() ? readPlan(await fetch(projectUrl(PLAN), { cache: 'no-store' }).then((r) => (r.ok ? r.json() : null)).catch(() => null)) : []
+    const now = JSON.stringify([plan, there(), run.making()])
+    if (now === shown) return
+    shown = now
+    const comes = show(plan)
+    run.progress(() => (comes.length ? `Scene ${comes[0].n} of ${plan.length}` : ''))
+  }
+  void again()
+  return again
+}
+
 function showSetUp(dir: string, run: RunOf, begun?: Start, brief?: Brief | null) {
   showName(begun?.name ?? folderName(dir), ' · set up')
   stage.insertAdjacentHTML(
@@ -1437,7 +1498,13 @@ function showSetUp(dir: string, run: RunOf, begun?: Start, brief?: Brief | null)
   kapecut.onFileSaved((file, own) => {
     if (file === 'project.json' && !own) sessionStorage.setItem(FIRST_SCENE, dir)
   })
-  kapecut.onFileSaved((file) => reopenOn(file) || PROJECT_TMP.test(file) || void files.refresh(file))
+  const showPlan = wirePlan(run, () => [], (plan) => {
+    const list = toCome(plan, [], 0)
+    showFirst($('to-come-first'), list)
+    $('tl-waiting').hidden = !!list.length
+    return list
+  })
+  kapecut.onFileSaved((file) => (file === PLAN && void showPlan()) || reopenOn(file) || PROJECT_TMP.test(file) || void files.refresh(file))
   const chosen = stage.querySelector('.set-up')!.appendChild(Object.assign(document.createElement('p'), { className: 'chosen', hidden: true }))
   // The style screen comes next, unless the Project has its Style; what it picks shows under the Stage's text.
   const styleLine = stage.querySelector('.set-up')!.appendChild(Object.assign(document.createElement('p'), { className: 'eyebrow', hidden: true }))
@@ -1486,7 +1553,7 @@ function showSetUp(dir: string, run: RunOf, begun?: Start, brief?: Brief | null)
     if (follows.showing() || studies.showing()) way = 'scratch', follows.hide(), studies.hide()
     await wall.open()
   }
-  run.onChange(showRun)
+  run.onChange(() => (showRun(), void showPlan()))
   showRun()
   if (begun) {
     showChosen(begun)
@@ -1611,12 +1678,15 @@ state
       provide({ connect: { run: connect, label: () => (isConnected() ? 'Agent connected, copy again' : 'Connect your agent') } })
     }
     if (project) $('main').classList.add('open') // the panels around the Stage
-    const run = wireRun({ prompt: () => filmPrompt({ project: current!, skill }), film: () => projectState === 'ready' })
+    // Begun on KapeCut's own screens; one the user makes with an Agent of their own keeps the prompts to copy.
+    const way = current ? await kapecut.brief.get().then((b) => b?.way, () => undefined) : undefined
+    const ours = () => !!way && way !== 'agent'
+    const run = wireRun({ prompt: () => filmPrompt({ project: current!, skill }), film: () => projectState === 'ready', ours })
     if (current) await run.ready.catch((e) => console.error('[kapecut] What your AI did could not be read:', e))
     if (current && project) wireReference(async ({ kind }) => copyPrompt(referencePrompt({ project: current, session, skill, kind, style: await kapecut.templates.style().catch(() => null), told: await told() })))
     if (project === SET_UP) return showSetUp(current!, run)
     if (project && 'begun' in project) return showSetUp(current!, run, project.begun, await kapecut.brief.get().catch(() => null))
-    if (project) return openProject(current!, project, { session, skill }, live).catch((e) => showError(errorText(e), 'Project error'))
+    if (project) return openProject(current!, project, { session, skill }, live, run).catch((e) => showError(errorText(e), 'Project error'))
     if (project === null) {
       showError('Start a new video. Open a Project folder, or drop one on the window, to go on with one you have.', 'No Project')
       const fresh = Object.assign(document.createElement('button'), { className: 'primary', innerHTML: icon('add') + 'New project' })

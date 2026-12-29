@@ -147,7 +147,9 @@ export function wireLive(opened: number, cursors: boolean) {
     const inFilm = strips.filter((el) => !el.classList.contains('off'))
     const r = (strip ?? inFilm.at(-1))?.getBoundingClientRect()
     if (!r || !box.width) {
-      // No film yet: under the words that say so
+      // No film yet: where its first Scene comes, or under the words that say there is none
+      const first = $('to-come-first').firstElementChild?.getBoundingClientRect()
+      if (first?.width) return { left: first.left + 12, right: first.right - 14, top: first.top + first.height * 0.45, bottom: first.top + first.height * 0.75 }
       const [panel, waits] = [$('timeline').getBoundingClientRect(), $('tl-waiting').getBoundingClientRect()]
       if (!panel.width) return
       const top = Math.min(panel.bottom - 34, Math.max(waits.bottom + 16, panel.top + panel.height * 0.6))
@@ -169,7 +171,7 @@ export function wireLive(opened: number, cursors: boolean) {
       if (!work) return null
       crew.say(id, saysNow(work, Date.now()))
       const r = room(work)
-      return r ? { ...wander(performance.now(), r, crew.still()), above: !!$('strips').children.length, edge: $('timeline').getBoundingClientRect().right } : null
+      return r ? { ...wander(performance.now(), r, crew.still()), above: !!$('strips').children.length || !!$('to-come-first').children.length, edge: $('timeline').getBoundingClientRect().right } : null
     })
   }
   const leaveWork = (was: Work) => {

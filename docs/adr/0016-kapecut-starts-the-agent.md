@@ -46,7 +46,7 @@ node and the Agent), found by parent and by name: ended is what has one of those
 (`filmPrompt`). That prompt names files and holds no word of the user: what they wrote is in the brief (ADR 0018). It says that nobody can
 answer; what the Agent then decides by itself is in SKILL.md, "KapeCut started you", so it can grow without the prompt. The page keeps no
 state of a Run: it hears the news again after a reload, and `run-view.ts` makes the words from them. It says only what the Agent did,
-once it did it, and never that a film was checked: in Claude's sandbox on a Mac no browser can start, so the Agent cannot see its Scenes.
+once it did it. A Run may start the program several times, and KapeCut draws and checks the film for it (ADR 0021).
 
 **Ending.** Stop, opening another Project (after a question) and quitting (without one) end the program and all it started. On a Mac it gets
 a polite end, then everything seen under it is ended, by parent and by process group, as Agents give commands a group of their

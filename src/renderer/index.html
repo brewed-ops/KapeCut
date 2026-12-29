@@ -187,10 +187,18 @@
         <!-- Until the Agent is connected (agent/status-ui.ts); from then on the Crew menu copies the prompt again. -->
         <div id="run-bar" role="group" aria-label="Your AI" hidden>
           <i aria-hidden="true"></i>
-          <div><p id="run-text" role="status"></p><p id="run-did"></p></div>
+          <div><p id="run-text" role="status"></p><p id="run-did"></p><p id="run-faults"></p></div>
           <div id="run-next"></div>
           <button id="run-shut" aria-label="Close this message" title="Close"><svg data-icon="dismiss"></svg></button>
         </div>
+        <!-- A change in the user's own words (#118): agent/ask-ui.ts -->
+        <form id="ask-bar" hidden>
+          <div class="pop" id="ask-log" role="dialog" aria-label="What you asked for" tabindex="-1" hidden><ol id="ask-list"></ol></div>
+          <button type="button" id="ask-past" aria-expanded="false" aria-controls="ask-log" title="What you asked for, and what your AI said" hidden></button>
+          <textarea id="ask-text" rows="1" maxlength="2000" aria-label="Ask for a change" aria-describedby="ask-says" placeholder="Ask for a change"></textarea>
+          <button class="primary" id="ask-send" disabled>Ask</button>
+          <p id="ask-says" role="status"></p>
+        </form>
         <div id="connect-bar" hidden>
           <button class="primary connect" id="connect" title="Copies a prompt for your Agent naming this Project"><svg data-icon="plug-disconnected"></svg>Connect your agent</button>
           <span class="model-warning" id="connect-warning">Results depend on the AI model you use</span>
@@ -275,6 +283,8 @@
           <span id="spec"></span>
         </div>
         <p class="tl-waiting" id="tl-waiting" hidden>The Timeline fills when your Agent writes the first Scene.</p>
+        <!-- The Scenes that are still to come (#118): timeline/to-come.ts; before the first one they stand here -->
+        <ol id="to-come-first" aria-label="Scenes to come" hidden></ol>
         <p id="tl-selected" role="status"></p>
         <!-- Hand edits a save from outside changed (#105): timeline/hand-lost-ui.ts, timeline/hand-lost.css -->
         <div role="status"><div id="hand-lost" hidden><span id="hand-lost-text"></span><button id="hand-lost-keep" title="Leaves the film as it was saved">Keep it</button><button id="hand-lost-back" title="Your own values again; everything else that was saved stays. Undo takes it back">Put mine back</button></div></div>
@@ -297,6 +307,7 @@
               <div class="marker-lane" id="marker-lane" hidden></div>
               <div class="note-lane" id="note-lane" data-lane="notes"></div>
               <div class="strips" id="strips" data-lane="scenes" role="listbox" aria-label="Scenes on the Timeline" aria-multiselectable="true" aria-orientation="horizontal"></div>
+              <ol id="to-come" aria-label="Scenes to come" hidden></ol>
               <!-- The joins between Scenes (#107): timeline/join-ui.ts, timeline/join.css -->
               <div class="joins" id="joins"></div>
               <!-- The Part Lanes (#72): timeline/part-lanes.ts, timeline/part-lanes.css -->

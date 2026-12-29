@@ -96,6 +96,10 @@ measured. What was found stands on four Lanes in the colours of scenes, camera, 
 While KapeCut runs the user's AI (#119) a line stands under the Stage: a small `--accent` dot that fades in and out (still with Reduce motion), what is going on in `--text`,
 what was done last in `--muted`. Stop takes Export's place in the header, quiet: `--panel-2` with a `--frame` line. The one button after a Run is the main amber one.
 
+Under that line is the box for a change (#118), one row that grows with the words, at most 640 px wide: "N asked" quiet and underlined, the field on `--panel-2`,
+Ask in amber. What was asked and answered opens over it. It is there for a film begun in KapeCut. Scenes still to come are dashed outlines in the Scenes colour,
+with no fill, after the last Scene on the Timeline, or in its place before the first.
+
 ## Code
 
 The Code panel (#71) is coloured in quiet tones, never the Lane and Crew colours: plain text `--muted`, tags and keywords

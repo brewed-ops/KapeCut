@@ -18,7 +18,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url'
 import './kc-parts.js' // puts kcParts on globalThis
 import { covered, readPlatforms } from './safe-zones.mjs'
 import { sameFilm, tryParts } from './same-film.mjs'
-import { isVoiceOf, playSound, readCut } from './sounds.mjs'
+import { isVoiceOf, outOfStep, playSound, readCut } from './sounds.mjs'
 import { joinFrames, joinProgress, momentAt, momentPast, plainEntry, playStrip, readStrip } from './strips.mjs'
 
 const HERE = dirname(fileURLToPath(import.meta.url))
@@ -201,17 +201,6 @@ async function checkJoins(browser, out) {
 
 /** The voices of clips that this Scene shows (ADR 0017). */
 const voicesOf = (file) => (Array.isArray(project.audio) ? project.audio : []).filter((a) => a && isVoiceOf(a, file))
-const bare = (path) => path.replace(/.*[\\/]/, '').replace(/(\.voice)?\.\w+$/, '')
-/** What is wrong when a Scene draws a clip at another second than its voice has at Scene time t. asked: what it drew, as [url, seconds]. */
-function outOfStep(voice, t, asked, length = Infinity) {
-  const { from = 0, to = length } = voice
-  const second = from + t - voice.start
-  if (second < from || second > Math.min(to, length)) return
-  const drew = asked.filter(([url]) => bare(decodeURIComponent(new URL(url).pathname)) === bare(voice.file)).map(([, at]) => at)
-  // The last picture of a clip holds, and a Scene may show something else while the voice goes on.
-  const off = Math.min(...drew.map((at) => Math.abs(at - second)))
-  if (drew.length && off > 1 / fps + 1e-6) return `the voice ${voice.file} is not in step: at ${t.toFixed(2)}s the Scene draws second ${drew[0].toFixed(2)} of the clip, and the voice is at second ${second.toFixed(2)}`
-}
 
 let parts = 0
 let editable = 0
@@ -286,7 +275,7 @@ async function checkScene(browser, url, out, own, warnings, file, lines) {
       if (path) await page.locator('#c').screenshot({ path: `${path}.png` })
       const asked = voices.length ? await page.evaluate(() => window.kcVideoAsked) : []
       for (const { voice, length } of voices) {
-        const wrong = !parted.has(voice) && outOfStep(voice, t, asked, length)
+        const wrong = !parted.has(voice) && outOfStep(voice, t, asked, fps, length)
         if (wrong) parted.add(voice), errors.push(wrong)
       }
     }

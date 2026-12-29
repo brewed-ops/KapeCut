@@ -34,6 +34,7 @@ import { wireSoundDrags } from './sound-drags'
 import type { Edge } from './strip-edits'
 import { takesWhole, wireStripTool } from './strip-tool'
 import { isVoice } from './film-edits'
+import { wireToCome, type Coming } from './to-come'
 import { readoutOf, wireTrim, type TrimFilm } from './trim'
 
 /** A Strip as the Timeline draws it: start, end in Project time, both its place when it is off. len: seconds it plays. problem: its Scene got shorter than it. */
@@ -92,8 +93,9 @@ export function wireTimeline(fps: number, tr: ReturnType<typeof createTransport>
   // to come.
   let drawn = 0
   let drawnLength = 0
+  let tail = 0 // seconds of Scenes that are still to come (to-come.ts): room after the film, no part of it
   let notes: ReturnType<typeof wireNotes> | undefined
-  const fit = () => (duration ? Math.max(0, scroll.clientWidth - 2 * pad()) / duration : 0)
+  const fit = () => (duration ? Math.max(0, scroll.clientWidth - 2 * pad()) / (duration + tail) : 0)
   const k = () => drawn
 
   // All a drag can catch on; of two at one time, the first here names the line. Only what shows: hidden Part Lanes catch nothing.
@@ -150,6 +152,8 @@ export function wireTimeline(fps: number, tr: ReturnType<typeof createTransport>
     edges,
     held: holdLayout,
   })
+
+  const comes = wireToCome($('to-come'), strips)
 
   const range = wireRange({ fps, tr, edges, key: dir, frames: () => frameCount(duration, fps), scale: k, snapping, adding: () => !!notes?.picksSpan() })
 
@@ -288,12 +292,13 @@ export function wireTimeline(fps: number, tr: ReturnType<typeof createTransport>
   const drawTimeline = () => {
     const px = (drawn = pps ?? fit())
     drawnLength = duration
-    track.style.width = `${duration * px}px`
+    const whole = duration + tail
+    track.style.width = `${whole * px}px`
     ruler.replaceChildren(
-      ...rulerTicks(duration, px).map(({ t, label }) => {
+      ...rulerTicks(whole, px).map(({ t, label }) => {
         const tick = Object.assign(document.createElement('span'), { textContent: label })
         tick.style.left = `${t * px}px`
-        if (t > 0 && (duration - t) * px < 24) tick.className = 'end' // centred, it would hang past the track's end
+        if (t > 0 && (whole - t) * px < 24) tick.className = 'end' // centred, it would hang past the track's end
         return tick
       }),
     )
@@ -398,6 +403,7 @@ export function wireTimeline(fps: number, tr: ReturnType<typeof createTransport>
     }
     playhead.style.left = `${Math.min(now, duration) * px}px`
     mark()
+    comes.place(px)
     joins.layout(list) // it reads where the Strips are, so after all that moves them: each look in between has the page laid out once more
     drawLabels()
     markEnd()
@@ -940,6 +946,12 @@ export function wireTimeline(fps: number, tr: ReturnType<typeof createTransport>
     scenes(next: StripView[], total: number, nextParts: FilmPart[], nextBeats: FilmBeat[]) {
       ;[list, duration, film, beats] = [next, total, nextParts, nextBeats]
       parts.set(film, beats)
+      refit()
+    },
+    /** Scenes that are still to come after the film. */
+    toCome(next: Coming[]) {
+      tail = next.length ? next.at(-1)!.to - next[0].from : 0
+      comes.set(next)
       refit()
     },
     /** The Parts with other values, mid-drag too: only their clips are drawn then. */

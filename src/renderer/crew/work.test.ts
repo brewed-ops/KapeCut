@@ -37,6 +37,23 @@ test('once it speaks of something else, the last Scene is not named any more', (
   expect(hear(...drew, { kind: 'says', text: 'Next is last-sip.html' })?.bench).toEqual({ on: 'space' })
 })
 
+test('a change that was asked for is about the Scene on the Stage, also when the AI does not name it', () => {
+  const asked = [{ kind: 'started' }, { kind: 'step', doing: 'ask', ask: 1, scene: 'scenes/basil.html' }] as unknown as AgentEvent[]
+  const basil = { on: 'scene', file: 'scenes/basil.html' }
+  expect(hear(...asked)).toMatchObject({ bench: basil, says: 'working on “basil”' })
+  expect(hear(...asked, does('reads', 'project.json'))).toMatchObject({ bench: basil, says: 'looking at the film' })
+  expect(hear(...asked, { kind: 'says', text: 'I make the words larger.' })).toMatchObject({ bench: basil, goes: 'working on “basil”' })
+  expect(hear(...asked, does('writes', 'scenes/first-pour.html'))?.bench).toEqual({ on: 'scene', file: 'scenes/first-pour.html' }) // what it really does counts more
+  expect(hear(...asked, { kind: 'step', doing: 'looks' } as never)).toMatchObject({ bench: { on: 'film' }, says: 'looking at the film' })
+  expect(hear({ kind: 'started' }, { kind: 'step', doing: 'ask', scene: 'gone.html' } as never)?.bench).toEqual({ on: 'film' })
+})
+
+test('the files that are no part of the film send no cursor there', () => {
+  expect(hear({ kind: 'started' }, does('writes', '.kapecut/plan.json'))).toMatchObject({ bench: { on: 'film' }, says: 'planning your film' })
+  expect(hear({ kind: 'started' }, does('writes', '.kapecut/film/hand.json'))?.says).toBe('getting to work')
+  expect(hear({ kind: 'started' }, does('reads', '.kapecut/film/look/1.jpg'))?.says).toBe('looking at the film')
+})
+
 test('a line that names two Scenes, or none, names no place', () => {
   expect(named('First pour, then basil', SCENES)).toBeUndefined()
   expect(named('All good', SCENES)).toBeUndefined()

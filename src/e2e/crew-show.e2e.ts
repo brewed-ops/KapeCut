@@ -1,7 +1,7 @@
 import { expect, test, type ElectronApplication, type Page } from '@playwright/test'
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { chmodSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { delimiter, join, resolve } from 'node:path'
 import type { crew } from '../renderer/crew/crew-ui'
 import type { CursorId } from '../renderer/crew/motion'
 import { launch } from './launch'
@@ -123,6 +123,46 @@ test('while a Run goes on a cursor is at work, also with no save for long; at it
     await news({ kind: 'done' })
     await expect.poll(() => at(page, 'timeline-scenes'), { timeout: 5000 }).toBeNull()
   })
+})
+
+test('a request typed in the box brings a cursor to its Scene within 2 seconds, and what comes of it is carried', async () => {
+  test.setTimeout(60_000)
+  const root = mkdtempSync(join(tmpdir(), 'kapecut-show-ask-'))
+  const [dir, bin] = ['Film', 'bin'].map((name) => join(root, name))
+  for (const d of [dir, bin]) mkdirSync(d)
+  const stand = resolve('src/main/stand-in-agent.mjs')
+  if (process.platform === 'win32') writeFileSync(join(bin, 'claude.cmd'), `@ECHO off\r\n"${process.execPath}" "${stand}" %*\r\n`)
+  else (writeFileSync(join(bin, 'claude'), `#!/bin/sh\nexec "${process.execPath}" "${stand}" "$@"\n`), chmodSync(join(bin, 'claude'), 0o755))
+  writeFileSync(join(dir, 'one.html'), scene(0.2, 'one word'))
+  writeFileSync(join(dir, 'first-pour.html'), scene(0.2, 'at 80px')) // the stand-in makes 107px of it
+  writeFileSync(join(dir, 'project.json'), film(['one.html', 'first-pour.html']))
+  const { app, page } = await launch({ project: dir, env: { PATH: bin + delimiter + process.env.PATH } })
+  try {
+    await page.setViewportSize({ width: 1280, height: 900 })
+    await expect(page.locator('#part-lanes button')).toHaveCount(4)
+    const ruler = (await page.locator('#ruler').boundingBox())!
+    const pour = (await page.locator('#strips > div').nth(1).boundingBox())!
+    await page.mouse.click(pour.x + pour.width * 0.6, ruler.y + ruler.height - 4)
+    await expect(page.locator('#strips > div').nth(1)).toHaveAttribute('aria-current', 'true')
+    const box = page.getByRole('textbox', { name: 'Ask for a change' })
+    await box.fill('wait, then bigger')
+    await box.press('Enter')
+    const there = async () => {
+      const p = await at(page, 'timeline-scenes')
+      return !!p && p.x > pour.x - 8 && p.x < pour.x + pour.width + 8 && p.y > pour.y - 8 && p.y < pour.y + pour.height + 8
+    }
+    await expect.poll(there, { timeout: 2000, intervals: [50] }).toBe(true)
+    writeFileSync(join(dir, 'go-ask.txt'), '')
+    await expect(says(page)).toHaveText('The Crew: Changed the words to “at 107px”.', { timeout: 15_000 })
+    await expect(page.locator('#run-text')).toHaveText(/^Done/, { timeout: 15_000 })
+    await expect(showing(page)).toHaveCount(0, { timeout: 9000 })
+    expect(await left(page)).toBe(0)
+    await expect(page.locator('#part-lanes [data-lane="type"] button')).toHaveText(['one word', 'at 107px'])
+    await expect.poll(() => at(page, 'timeline-scenes'), { timeout: 5000 }).toBeNull()
+  } finally {
+    await app.close()
+    rmSync(root, { recursive: true, force: true, maxRetries: 10 })
+  }
 })
 
 test('with reduced motion the change is just there, with who did it', async () => {
