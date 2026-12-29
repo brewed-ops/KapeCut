@@ -35,7 +35,7 @@ try {
   const ffmpeg = (...args) => execFileSync('ffmpeg', ['-v', 'error', '-y', ...args], { timeout: 120_000 })
   // 540 on the short side: sharp at 2x on a tile. A keyframe at the start is all a loop needs.
   const small = "scale='if(gt(iw,ih),-2,540)':'if(gt(iw,ih),540,-2)'"
-  ffmpeg('-i', film, '-an', '-vf', small, '-c:v', 'libx264', '-crf', '24', '-preset', 'slow', '-pix_fmt', 'yuv420p', '-movflags', '+faststart', join(dir, 'clip.mp4'))
+  ffmpeg('-i', film, '-an', '-vf', small, '-c:v', 'libx264', '-crf', '27', '-preset', 'veryslow', '-pix_fmt', 'yuv420p', '-movflags', '+faststart', join(dir, 'clip.mp4'))
   const seconds = Number(execFileSync('ffprobe', ['-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', join(dir, 'clip.mp4')], { encoding: 'utf8', timeout: 30_000 }))
   ffmpeg('-ss', String(at ?? seconds / 2), '-i', join(dir, 'clip.mp4'), '-frames:v', '1', '-q:v', '3', join(dir, 'still.jpg'))
   for (const f of ['clip.mp4', 'still.jpg']) console.log(`${join(dir, f)}  ${Math.round(statSync(join(dir, f)).size / 1024)} KB`)
