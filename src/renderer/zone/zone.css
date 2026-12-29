@@ -33,6 +33,11 @@
 }
 @container (width < 400px) { /* the switch's first word goes too, its name stays whole for a screen reader */
   #scene-count { display: none; }
+  #view .tools button { padding-inline: 5px; }
   #safe-zone .safe { position: absolute; opacity: 0; }
-  #safe-zone span:not(.safe)::first-letter { text-transform: uppercase; }
+  #safe-zone > span::first-letter { text-transform: uppercase; }
+}
+@container (width < 340px) { /* the smallest window: the switch and the pencil without a word, each with its title */
+  #safe-zone > span, #pen .label { position: absolute; opacity: 0; }
+  #view #pen .ico { display: block; }
 }
