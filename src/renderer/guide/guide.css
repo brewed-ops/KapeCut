@@ -1,11 +1,28 @@
-#guide-panel .body > h3 { margin: 8px 0 0; font: 18px/var(--lead-display) var(--display); letter-spacing: var(--track-display); }
-#guide-panel .tips { margin: 0; padding: 0 0 0 16px; }
-#guide-panel .tips li { display: list-item; padding: 4px 0; border: 0; color: var(--muted); font-size: 13px; line-height: var(--lead-body); }
+/* The Guide (#27): a wide window, its steps or its keys (#108) at a time. The window's own look is in app.css; guide-ui.ts */
+#guide-panel .body { flex: 1; padding: 0 28px 20px; }
+#guide-panel header { flex: none; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 20px; padding: 8px 28px 16px; }
+#guide-panel .tabs { display: flex; gap: 4px; }
+#guide-panel .tabs button { height: var(--control-h); padding: 0 16px; border: 1.5px solid var(--frame); border-radius: 999px; background: none; color: var(--muted); font: 500 13px/var(--lead-label) var(--sans); cursor: pointer; }
+#guide-panel .tabs button:hover { background: var(--panel-2); color: var(--text); }
+#guide-panel .tabs button[aria-selected='true'] { border-color: var(--accent); color: var(--accent); }
+#guide-panel :is(.tabs button, section):focus-visible { outline: 1.5px solid var(--accent); outline-offset: 2px; }
+#guide-steps > h3 { margin: 10px 0 0; font: 18px/var(--lead-display) var(--display); letter-spacing: var(--track-display); }
+#guide-panel .tips { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0 28px; }
+#guide-panel .tips li { display: block; padding: 8px 0 0; border: 0; color: var(--muted); font-size: 13px; line-height: var(--lead-body); }
 #guide-panel .tips b { color: var(--text); font-weight: 600; }
-/* The list of keys under the Guide's steps (#108): guide-ui.ts */
-#guide-keys h3 { margin: 12px 0 0; font: 18px/var(--lead-display) var(--display); letter-spacing: var(--track-display); scroll-margin-top: 14px; }
-#guide-keys h4 { margin: 18px 0 4px; color: var(--accent); font: 500 11px/var(--lead-label) var(--mono); }
+#guide-keys { columns: 3; column-gap: 28px; }
+#guide-keys h3 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); } /* the tab says it to the eye */
+#guide-keys > div { margin-bottom: 14px; }
+#guide-keys h4 { margin: 0 0 4px; color: var(--accent); font: 500 11px/var(--lead-label) var(--mono); break-after: avoid; }
 #guide-keys ul { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--frame); }
-#guide-panel #guide-keys li { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; padding: 6px 0; border-bottom: 1px solid var(--frame); color: var(--muted); font-size: 13px; line-height: var(--lead-body); }
+#guide-panel #guide-keys li { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; padding: 2px 0; border: 0; border-bottom: 1px solid var(--frame); color: var(--muted); font-size: 12px; line-height: var(--lead-dense); break-inside: avoid; }
 #guide-keys li > :last-child { flex: none; display: flex; gap: 4px; }
 #guide-keys kbd { padding: 2px 6px; border: 1px solid var(--frame); border-radius: 4px; color: var(--text); font: 500 11px/var(--lead-label) var(--mono); }
+@media (width >= 1000px) and (height >= 860px) { /* room for all nine and larger type */
+  #guide-panel ol li { padding: 18px 0 22px; }
+  #guide-panel :is(ol p, .tips li) { font-size: 14px; line-height: var(--lead-body); }
+}
+@media (width < 940px) {
+  #guide-panel :is(ol, .tips) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  #guide-keys { columns: 2; }
+}

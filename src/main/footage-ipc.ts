@@ -87,7 +87,7 @@ export function handleFootage(o: { project: () => string | null; trash: Trash; b
     if (!Array.isArray(paths) || !paths.length || !paths.every((p) => typeof p === 'string' && p)) throw new Error('This is not a file on your computer. Save it first, then drop it here')
     return take(e.sender, paths, asInto(into))
   })
-  handle('footage:pick', async (e, into: unknown, one: unknown): Promise<Picked | null> => {
+  handle('footage:pick', async (e, into: unknown): Promise<Picked | null> => {
     open()
     const follow = asInto(into) === 'follow'
     const win = BrowserWindow.fromWebContents(e.sender)
@@ -95,7 +95,7 @@ export function handleFootage(o: { project: () => string | null; trash: Trash; b
     // Only a Mac's dialog picks files and folders in one.
     const pick = await dialog.showOpenDialog(win, {
       title: follow ? 'Pick the video to follow' : 'Pick your files',
-      properties: ['openFile', ...(follow || one === true ? [] : ['multiSelections' as const, ...(process.platform === 'darwin' ? (['openDirectory'] as const) : [])])],
+      properties: ['openFile', ...(follow ? [] : ['multiSelections' as const, ...(process.platform === 'darwin' ? (['openDirectory'] as const) : [])])],
       filters: [{ name: follow ? 'Videos' : 'Videos, pictures, sound, fonts', extensions: ['mp4', 'mov', 'm4v', 'webm', 'mkv', 'avi', 'wmv', 'flv', 'mpg', 'mpeg', 'mts', 'm2ts', '3gp', ...(follow ? [] : ['png', 'jpg', 'jpeg', 'webp', 'gif', 'svg', 'heic', 'heif', 'avif', 'bmp', 'mp3', 'wav', 'm4a', 'flac', 'aac', 'ogg', 'ttf', 'otf', 'woff', 'woff2'])] }, { name: 'All files', extensions: ['*'] }],
     })
     if (pick.canceled || !pick.filePaths.length) return null

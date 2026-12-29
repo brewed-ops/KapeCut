@@ -1603,7 +1603,7 @@ function showSetUp(dir: string, run: RunOf, begun?: Start, brief?: Brief | null)
   for (const id of ['scenes-waiting', 'timeline', 'tl-waiting', 'note-tools']) $(id).hidden = false
   for (const id of ['tl-body', 'zoom']) $(id).hidden = true
   for (const id of ['note', 'pen']) ($(id) as HTMLButtonElement).disabled = true
-  $('files-empty').textContent = 'Empty folder. Copy pictures, PDFs, audio or fonts into it (or drop them on this window). They show here as they land.'
+  $('files-empty').textContent = 'Nothing here yet. Add your files: photos, logo, music, clips. Press + or drop them on the window.'
   const files = wireFiles({ dir, scenes: () => [], audio: () => [], place: () => files.say($('tl-waiting').textContent ?? '') })
   kapecut.onFileSaved((file, own) => {
     if (file === 'project.json' && !own) sessionStorage.setItem(FIRST_SCENE, dir)

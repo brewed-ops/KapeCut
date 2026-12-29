@@ -131,7 +131,7 @@ const bridge = {
     list: (): Promise<Clip[]> => ipcRenderer.invoke('footage:list'),
     files: (): Promise<Asset[]> => ipcRenderer.invoke('footage:files'),
     take: (what: File[] | Picked, into: Into): Promise<TakenClips> => ipcRenderer.invoke('footage:take', Array.isArray(what) ? what.map((f) => webUtils.getPathForFile(f)) : what.id, into),
-    pick: (into: Into, one: boolean): Promise<Picked | null> => ipcRenderer.invoke('footage:pick', into, one),
+    pick: (into: Into): Promise<Picked | null> => ipcRenderer.invoke('footage:pick', into),
     move: (file: string): Promise<void> => ipcRenderer.invoke('footage:move', file),
     stop: (): Promise<void> => ipcRenderer.invoke('footage:stop'),
     remove: (file: string): Promise<void> => ipcRenderer.invoke('footage:remove', file),
@@ -196,6 +196,7 @@ const bridge = {
     setTheme: async (t: Theme): Promise<Theme> => ((theme = await ipcRenderer.invoke('settings:theme', t)), paint(), theme),
     setLiveCursors: (on: boolean): Promise<boolean> => ipcRenderer.invoke('settings:live-cursors', on),
     setSnapping: (on: boolean): Promise<boolean> => ipcRenderer.invoke('settings:snapping', on),
+    setSafeZone: (on: boolean): Promise<boolean> => ipcRenderer.invoke('settings:safe-zone', on),
     markGuideSeen: (): Promise<boolean> => ipcRenderer.invoke('settings:guide-seen'),
   },
   // Nothing takes a URL or a version: main acts on the status it holds (src/main/updates.ts).

@@ -1,4 +1,5 @@
-import { $ } from '../dom'
+import { kapecut } from '../bridge'
+import { $, errorText } from '../dom'
 import { menusChanged, provide } from '../menus/commands'
 import { inTurn } from '../menus/turn'
 import type { FilmPart } from '../viewer/parts'
@@ -9,15 +10,30 @@ const SVG = 'http://www.w3.org/2000/svg'
 
 /**
  * Where the video will be posted (#88, ADR 0012): the picker beside the Stage and in the Scene menu, and the safe zone,
- * a layer over the picture that shades what those apps cover and marks each type Part that reaches into it. It is page
+ * a layer over the picture that shades what those apps cover and marks each type Part that reaches into it. Only the user's own
+ * toggle shows it, and that is kept in the Settings. It is page
  * furniture: a Scene's canvas, so its thumbnail, a Note's picture and the Export, never has it. Styles: zone.css.
  * platforms: project.json's, as the page has it. pick: a new choice, to show and to write. film: every Part.
  */
 export function wireZone(o: { size: Size; platforms(): readonly PlatformId[]; pick(ids: PlatformId[]): void; film(): readonly FilmPart[] }) {
-  const [layer, button, now, pop, list] = ['zone', 'post-to', 'post-to-now', 'zone-pop', 'zone-platforms'].map($)
+  const [layer, button, now, pop, list, power] = ['zone', 'post-to', 'post-to-now', 'zone-pop', 'zone-platforms', 'safe-zone'].map($)
   const { w, h } = o.size
   const fits = isNineSixteen(o.size)
-  let open = true // the user's choice for this sitting; with no platform there is nothing to show either way
+  let on = false // the user's choice; with no platform there is nothing to show either way
+  let asked = false // they turned it on with no app picked yet: it is on from the first one they pick now
+  void kapecut.settings.get().then((s) => ((on = s.safeZone === true), draw()), () => {}) // unreadable: it stays off
+  const turn = async (to: boolean) => {
+    asked = false
+    on = to
+    draw()
+    try {
+      await kapecut.settings.setSafeZone(to)
+    } catch (e) {
+      on = !to
+      draw()
+      $('export-status').textContent = `Could not save Safe zone: ${errorText(e)}`
+    }
+  }
 
   const svg = document.createElementNS(SVG, 'svg')
   svg.setAttribute('viewBox', `0 0 ${w} ${h}`) // Design size pixels, so it follows the picture at any window size
@@ -28,13 +44,14 @@ export function wireZone(o: { size: Size; platforms(): readonly PlatformId[]; pi
     svg.append(path)
     return path
   })
-  layer.append(svg)
+  const says = Object.assign(document.createElement('span'), { className: 'says', textContent: 'Safe zone - not in your video' })
+  layer.append(svg, says)
 
   const toggle = (id: PlatformId) =>
     inTurn(() => {
       const ids = o.platforms()
-      open = true // a new pick is meant to be seen
       o.pick(ids.includes(id) ? ids.filter((p) => p !== id) : readPlatforms([...ids, id])) // a wide one that is there stays
+      if (asked && some()) void turn(true)
       draw() // also when it was refused: the ticks go back to what is so
     })
   const tick = (text: string, change: () => void) => {
@@ -50,7 +67,12 @@ export function wireZone(o: { size: Size; platforms(): readonly PlatformId[]; pi
     t.label.title = `${p.source} (${p.date})`
     return { id: p.id, ...t }
   })
-  const flip = () => ((open = !open), draw())
+  /** With no app picked, or a film of another shape, the picker says what is missing. */
+  const flip = () => {
+    if (some()) return void turn(!on)
+    asked = fits
+    show()
+  }
   const showing = tick('Show safe zone (S)', flip)
   showing.label.className = 'show'
   if (fits) list.append(...ticks.map((t) => t.label), showing.label)
@@ -60,6 +82,7 @@ export function wireZone(o: { size: Size; platforms(): readonly PlatformId[]; pi
   }
 
   const close = (back = false) => {
+    asked = false
     pop.hidden = true
     button.setAttribute('aria-expanded', 'false')
     if (back) button.focus()
@@ -70,6 +93,7 @@ export function wireZone(o: { size: Size; platforms(): readonly PlatformId[]; pi
     ;(pop.querySelector('input') ?? pop).focus()
   }
   button.addEventListener('click', () => (pop.hidden ? show() : close()))
+  power.addEventListener('click', flip)
   pop.addEventListener('keydown', (e) => {
     if (e.key === 'Escape') close(true)
     else if (e.key !== ' ') return // Space ticks the box in focus, it does not play
@@ -105,23 +129,25 @@ export function wireZone(o: { size: Size; platforms(): readonly PlatformId[]; pi
     const ids = o.platforms()
     const any = some()
     const names = ids.map(nameOf)
-    layer.hidden = !any || !open
+    layer.hidden = !any || !on
     const outline = any ? `M${freeOutline(ids, o.size).join('L')}Z` : ''
     shade.setAttribute('d', outline && `M0 0H${w}V${h}H0Z${outline}`) // the whole picture less the free area (evenodd)
     edge.setAttribute('d', outline)
+    const top = any ? freeArea(ids, o.size)[0] : undefined
+    if (top) Object.assign(says.style, { left: `${(top.x / w) * 100}%`, bottom: `${(1 - top.y / h) * 100}%` })
     now.textContent = !names.length ? 'Post to' : names.length > 1 ? `${names.length} apps` : names[0]
     button.setAttribute('aria-label', `Where it will be posted${names.length ? `: ${names.join(', ')}` : ''}`)
-    button.classList.toggle('on', !layer.hidden)
+    power.setAttribute('aria-checked', String(!layer.hidden))
     for (const t of ticks) t.box.checked = ids.includes(t.id)
-    showing.box.checked = any && open
+    showing.box.checked = any && on
     showing.box.disabled = !any
     mark()
     menusChanged()
   }
-  ;(button as HTMLButtonElement).disabled = false
+  for (const b of [button, power]) (b as HTMLButtonElement).disabled = false
   provide({
     'post-to': { run: (id) => toggle(id as PlatformId), items: () => (fits ? PLATFORMS.map((p) => ({ arg: p.id, label: p.name, checked: o.platforms().includes(p.id) })) : []) },
-    'safe-zone': { run: flip, enabled: some, checked: () => some() && open, refused: show }, // the picker says why there is none
+    'safe-zone': { run: flip, enabled: some, checked: () => some() && on, refused: show }, // the picker says why there is none
   })
   draw()
 

@@ -2,40 +2,46 @@ import { seesSays } from '../connect/words'
 import { kapecut } from '../bridge'
 import { $, errorText } from '../dom'
 import { stillOf } from '../files/files-ui'
-import { progressSays, unseenSays, type Clip, type FootageProgress, type Into, type Taken } from '../footage/footage'
+import { progressSays, unseenSays, type Asset, type Clip, type FootageProgress, type Into, type Own, type Taken } from '../footage/footage'
 import { captionsQuestion } from '../captions/ask-ui'
-import { icon } from '../icons'
+import { icon, type IconName } from '../icons'
 import { provide } from '../menus/commands'
 import { waitTools } from '../video-tools/video-tools-ui'
 import { projectUrl } from '../viewer/project'
 import { MAX_NOTES, type Brief, type Followed, type Way } from './brief'
-import { boxFor, isLink, lengthSays, refusedSays, scratchSays, TAPS, whySays, withTap } from './follow'
+import { boxFor, detailSays, isLink, isVideo, lengthSays, refusedSays, scratchSays, TAPS, whySays, withTap } from './follow'
 
-const BOXES: Record<Into, { name: string; text: string; swap: string; other: Into }> = {
-  follow: { name: 'Video to follow', text: 'The one you want yours to look and move like.', swap: 'This is my footage', other: 'footage' },
-  footage: { name: 'Your footage', text: 'You talking, your product, anything you filmed. One clip or many.', swap: 'Follow this one', other: 'follow' },
+const BOXES: Record<Into, { name: string; text: string; swap: string; title: string; other: Into }> = {
+  follow: { name: 'Video to follow', text: 'The one you want yours to look and move like.', swap: 'This is my own clip', title: 'Move it to Your files', other: 'footage' },
+  footage: { name: 'Your files', text: 'Your clips, photos, logo, music. One file or many.', swap: 'Follow this one', title: 'Make it the video to follow', other: 'follow' },
 }
-const box = (id: Into) => `
-  <div class="box" data-box="${id}" role="group" aria-labelledby="box-${id}">
+const line = (id: Into, act: string) => `
+  <div class="line"><div><b id="box-${id}">${BOXES[id].name}</b><span id="box-${id}-text"></span></div><div class="acts"><button class="act">${act}</button></div></div>`
+const adding = (id: Into) => `
+  <p class="says" role="status"></p>
+  <div class="adding"><span class="what"></span>${id === 'footage' ? `<button class="swap" title="${BOXES[id].title}">${BOXES[id].swap}</button>` : ''}<button class="stop">Stop</button><progress max="1"></progress></div>`
+/** The video to follow becomes the film itself; the user's own files a list. */
+const PAGE_BOXES = `
+  <div class="box" data-box="follow" role="group" aria-labelledby="box-follow">
     <div class="pic" aria-hidden="true"></div>
-    <button class="drop" aria-labelledby="box-${id}" aria-describedby="box-${id}-text">${icon('arrow-down-to-line')}</button>
-    <div class="over"><button class="swap">${BOXES[id].swap}</button>${id === 'footage' ? `<button class="out" title="Take it out">${icon('dismiss')}</button>` : ''}</div>
-    <div class="base">
-      <div class="clips" role="group" aria-label="Your clips"></div>
-      <div class="line"><div><b id="box-${id}">${BOXES[id].name}</b><span id="box-${id}-text"></span></div><div class="acts"><button class="change">Change</button>${id === 'footage' ? '<button class="more">Add more</button>' : ''}</div></div>
-      <p class="says" role="status"></p>
-      <div class="adding"><span class="what"></span><button class="stop">Stop</button><progress max="1"></progress></div>
-    </div>
+    <button class="drop" aria-labelledby="box-follow" aria-describedby="box-follow-text">${icon('arrow-down-to-line')}</button>
+    <div class="over"><button class="swap" title="${BOXES.follow.title}">${BOXES.follow.swap}</button></div>
+    <div class="base">${line('follow', 'Change')}${adding('follow')}</div>
+  </div>
+  <div class="box" data-box="footage" role="group" aria-labelledby="box-footage">
+    <button class="drop" aria-describedby="box-footage-text">${icon('arrow-down-to-line')}<span class="cta">Add your files</span></button>
+    <div class="base">${line('footage', 'Add more')}<ul class="mine" aria-label="What you added"></ul>${adding('footage')}</div>
   </div>`
+const KIND_ICON: Record<'video' | Asset['kind'], IconName> = { video: 'video', image: 'image', sound: 'music-note-2', font: 'document' }
 /** What is not the same for the two ways in. */
 const SAYS = {
-  follow: { title: 'Drop in two videos.', footage: BOXES.footage.text, notes: 'Anything it should remember. For example: my shop is called Kape Corner, use brown and cream, end with our phone number.' },
-  scratch: { title: 'What is your video about?', footage: 'Only if you have some.', notes: 'Say it the way you would tell a friend.' },
+  follow: { title: 'Drop in a video and your files.', footage: BOXES.footage.text, notes: 'Anything it should remember. For example: my shop is called Kape Corner, use brown and cream, end with our phone number.' },
+  scratch: { title: 'What is your video about?', footage: 'Photos, logo, music, clips. Only if you have some.', notes: 'Say it the way you would tell a friend.' },
 }
 const PAGE = `
   <h2 id="follow-title" tabindex="-1"></h2>
   <div class="boxes">
-    ${box('follow')}${box('footage')}
+    ${PAGE_BOXES}
     <div class="tell">
       <label for="brief-notes" id="notes-label">Notes for your AI</label>
       <textarea id="brief-notes" maxlength="${MAX_NOTES}"></textarea>
@@ -46,16 +52,16 @@ const PAGE = `
       <div class="look" role="group" aria-label="Look"><img alt="" hidden /><p id="look-text"></p><button id="look-pick"></button><button id="look-none">Let your AI pick</button></div>
     </div>
     <p class="under">Somebody else’s video? Using it is up to you.</p>
-    <p class="under" id="no-footage">No footage? Then your AI draws everything.</p>
+    <p class="under" id="no-footage">No files? Then your AI draws everything.</p>
   </div>
   <div class="foot"><button class="back">Back</button><p class="sees">${seesSays()}</p><p id="follow-why" role="status"></p><button class="primary" id="follow-study">Study the video</button><button class="primary" id="scratch-start">Start</button></div>`
 
-/** One lot of files on its way in. into: where main puts it; box: where it shows and ends up, which the user may change meanwhile. replaces: the clip that goes once it is there. */
-type Job = { into: Into; box: Into; name: string; what: Parameters<typeof kapecut.footage.take>[0]; replaces?: string; off?: boolean }
+/** One lot of files on its way in. into: where main puts it; box: where it shows and ends up, which the user may change meanwhile. */
+type Job = { into: Into; box: Into; name: string; what: Parameters<typeof kapecut.footage.take>[0]; off?: boolean }
 
 /**
- * The second screen of a new Project (the approved mockup), for both ways in: the video to follow, the user's own footage and the notes
- * for the AI (#115), or what the film is about, taps that help to begin, a look and the footage (#119). The words are the same notes in
+ * The second screen of a new Project (the approved mockup), for both ways in: the video to follow, the user's own files and the notes
+ * for the AI (#115), or what the film is about, taps that help to begin, a look and the files (#119). The words are the same notes in
  * the brief, so going from one way to the other loses none. It stands in the editor's place, as the first one does. All of it is in the
  * Project the moment it is there or typed (main's brief.ts and footage.ts); this only shows it. study: the user goes on, to the
  * study's own screen (study-ui.ts): false when they said not now. start: the one Start (agent/run-ui.ts), false when the user said not now. started: the AI is at work. look: opens the wall.
@@ -71,19 +77,18 @@ export function wireFollow(o: { back: () => unknown; study: () => Promise<boolea
   const foot = screen.querySelector<HTMLElement>('.foot')!
   let way: 'follow' | 'scratch' = 'follow'
   let going = false // Study was pressed: the user's AI is made ready
-  let starting: AbortController | null = null // Start was pressed: the clips on their way in are waited for, and the user's AI is made ready. Aborted by Back
-  let waits: (() => void)[] = [] // for the clips
+  let starting: AbortController | null = null // Start was pressed: the files on their way in are waited for, and the user's AI is made ready. Aborted by Back
+  let waits: (() => void)[] = [] // for the files
   const still = matchMedia('(prefers-reduced-motion: reduce)')
   let follow: Followed | null = null
   let clips: Clip[] = []
-  let shown = '' // which of the clips is on top
+  let files: Asset[] = [] // the pictures, sounds and fonts
   const said: Record<Into, string> = { follow: '', footage: '' }
   let wrong = '' // why the user could not go on
   const jobs: Job[] = [] // the first one is at work
   let progress: FootageProgress | null = null
 
-  const inBox = (id: Into) => (id === 'follow' ? follow : (clips.find((c) => c.file === shown) ?? clips.at(-1) ?? null))
-  const nameIn = (id: Into) => (id === 'follow' ? 'the video to follow' : (inBox(id) as Clip).name)
+  const mine = (): Own[] => [...clips, ...files]
 
   // ---- the pictures
 
@@ -131,44 +136,42 @@ export function wireFollow(o: { back: () => unknown; study: () => Promise<boolea
   const boxes = [...screen.querySelectorAll<HTMLElement>('.box')].map((el) => {
     const id = el.dataset.box as Into
     const part = <T extends HTMLElement>(name: string) => el.querySelector<T>(`.${name}`)
-    return { id, el, pic: part('pic')!, drop: part('drop')!, over: part('over')!, swap: part('swap')!, out: part('out'), row: part('clips')!, text: $(`box-${id}-text`), acts: part('acts')!, change: part('change')!, more: part('more'), says: part('says')!, adding: part('adding')!, what: part('what')!, stop: part<HTMLButtonElement>('stop')!, bar: part<HTMLProgressElement & HTMLElement>('adding')!.querySelector('progress')! }
+    return { id, el, pic: part('pic'), drop: part('drop')!, over: part('over'), swap: part('swap')!, list: part('mine'), text: $(`box-${id}-text`), acts: part('acts')!, act: part('act')!, says: part('says')!, adding: part('adding')!, what: part('what')!, stop: part<HTMLButtonElement>('stop')!, bar: part('adding')!.querySelector('progress')! }
   })
   /** The box something is coming into. Clips added from elsewhere (the File menu) have no job of ours. */
   const busyBox = () => (jobs.length ? jobs[0].box : progress ? (progress.follow ? 'follow' : 'footage') : null)
 
   const draw = () => {
     for (const b of boxes) {
-      const has = inBox(b.id)
-      const mine = jobs.filter((j) => j.box === b.id && !j.off)
+      const has = b.id === 'follow' ? !!follow : mine().length > 0
+      const waiting = jobs.filter((j) => j.box === b.id && !j.off)
       const atWork = busyBox() === b.id && !jobs[0]?.off
-      const adding = atWork || mine.length > 0
+      const adding = atWork || waiting.length > 0
       const hadFocus = b.el.contains(document.activeElement)
-      b.el.classList.toggle('has', !!has)
+      b.el.classList.toggle('has', has)
       b.el.classList.toggle('busy', adding)
-      b.drop.hidden = !!has || adding
+      b.drop.hidden = has || adding
       b.acts.hidden = !has
       // What is still coming in can go to the other box too: it ends up there, and nothing is done twice.
-      b.over.hidden = !has && !(atWork && progress?.of === 1 && jobs.length > 0)
-      if (b.out) b.out.hidden = !has
-      if (b.out && has) b.out.setAttribute('aria-label', `Take out ${nameIn(b.id)}`)
-      b.swap.title = b.id === 'follow' ? 'Move it to Your footage' : 'Make it the video to follow'
-      paint(b.pic, has?.file ?? '', has ?? undefined)
-      const at = clips.indexOf(has as Clip)
-      const text = !has ? (adding ? '' : b.id === 'footage' ? SAYS[way].footage : BOXES[b.id].text) : b.id === 'footage' && clips.length > 1 ? `${at + 1} of ${clips.length}, ${lengthSays(has.seconds)}` : lengthSays(has.seconds)
+      const turns = atWork && progress?.of === 1 && jobs.length > 0 && isVideo(progress.name)
+      if (b.over) b.over.hidden = !has && !turns
+      else b.swap.hidden = !turns
+      if (b.pic) paint(b.pic, follow?.file ?? '', follow ?? undefined)
+      const text = has ? (follow && b.id === 'follow' ? lengthSays(follow.seconds) : '') : adding ? '' : b.id === 'footage' ? SAYS[way].footage : BOXES[b.id].text
       if (b.text.textContent !== text) b.text.textContent = text
       if (b.says.textContent !== said[b.id]) b.says.textContent = said[b.id]
       b.adding.hidden = !adding
-      const next = mine.slice(atWork && jobs[0]?.box === b.id ? 1 : 0)
+      const next = waiting.slice(atWork && jobs[0]?.box === b.id ? 1 : 0)
       const what = [...(atWork ? [progress ? progressSays(progress) : `Copying ${jobs[0]?.name ?? ''}`] : []), ...(next.length ? [`Next: ${next.map((j) => j.name).join(', ')}`] : [])].join('. ')
       if (b.what.textContent !== what) b.what.textContent = b.what.title = what
       b.bar.hidden = !atWork
       b.bar.value = progress?.done ?? 0
       b.bar.setAttribute('aria-label', `Adding to ${BOXES[b.id].name}`)
-      if (b.id === 'footage') drawRow(b.row, has?.file)
+      if (b.list) drawList(b.list)
       // What had the focus may be gone: on to what stands in its place.
-      if (hadFocus && !(b.el.contains(document.activeElement) && document.activeElement!.checkVisibility())) (adding ? b.stop : has ? b.change : b.drop).focus()
+      if (hadFocus && !(b.el.contains(document.activeElement) && document.activeElement!.checkVisibility())) (adding ? b.stop : has ? b.act : b.drop).focus()
     }
-    $('no-footage').classList.toggle('gone', clips.length > 0)
+    $('no-footage').classList.toggle('gone', mine().length > 0)
     captions.show(clips.filter((c) => c.voice).length)
     const adding = busyBox()
     if (adding !== 'footage') waits.splice(0).forEach((go) => go())
@@ -179,34 +182,52 @@ export function wireFollow(o: { back: () => unknown; study: () => Promise<boolea
     begin.disabled = !words || !!starting
     play()
   }
-  const drawRow = (row: HTMLElement, on?: string) => {
-    row.hidden = clips.length < 2
-    const had = new Map([...row.children].map((el) => [(el as HTMLElement).dataset.key, el as HTMLButtonElement]))
-    const now = row.hidden ? [] : clips
-    const tiles = now.map((c) => {
-      const old = had.get(`${c.file}?v=${came.get(c.file) ?? 0}`)
-      if (old) return old
-      const tile = document.createElement('button')
-      tile.title = c.name
-      tile.setAttribute('aria-label', `${c.name}, ${lengthSays(c.seconds)}`)
-      tile.addEventListener('click', () => ((shown = c.file), draw()))
-      paint(tile, c.file)
-      return tile
+  /** A row for each of the user's files: a still, its name and what it is, and out again. A row that is there stays. */
+  const drawList = (list: HTMLElement) => {
+    list.hidden = !mine().length
+    const had = new Map([...list.children].map((el) => [(el as HTMLElement).dataset.key, el as HTMLElement]))
+    const rows = mine().map((own) => {
+      const key = `${own.file}?v=${came.get(own.file) ?? 0}`
+      return had.get(key) ?? rowOf(own, key)
     })
-    if (tiles.length !== row.children.length || tiles.some((t, i) => t !== row.children[i])) row.replaceChildren(...tiles)
-    tiles.forEach((t, i) => t.setAttribute('aria-pressed', String(now[i].file === on)))
-    if (tiles.length) tiles[now.findIndex((c) => c.file === on)]?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
+    if (rows.length === list.children.length && rows.every((row, i) => row === list.children[i])) return
+    const added = had.size ? rows.filter((row) => !row.isConnected) : []
+    list.replaceChildren(...rows)
+    added.at(-1)?.scrollIntoView({ block: 'nearest' })
+  }
+  const rowOf = (own: Own, key: string) => {
+    const row = document.createElement('li')
+    row.dataset.key = key
+    row.innerHTML = `<span class="pic" aria-hidden="true">${icon(KIND_ICON['kind' in own ? own.kind : 'video'])}</span><div><b></b><span></span></div>${'kind' in own ? '' : `<button class="swap" title="${BOXES.footage.title}">${BOXES.footage.swap}</button>`}<button class="out">${icon('dismiss')}</button>`
+    const [pic, name, detail, out] = ['.pic', 'b', 'div > span', '.out'].map((q) => row.querySelector<HTMLElement>(q)!)
+    pic.classList.toggle('font', 'kind' in own && own.kind === 'font')
+    name.textContent = name.title = own.name
+    detail.textContent = detail.title = detailSays(own)
+    out.title = 'Take it out'
+    out.setAttribute('aria-label', `Take out ${own.name}`)
+    out.addEventListener('click', () => void takeOut(own))
+    const swap = row.querySelector<HTMLElement>('.swap')
+    swap?.setAttribute('aria-label', `${BOXES.footage.swap}: ${own.name}`)
+    swap?.addEventListener('click', () => void move('footage', own.file))
+    const small = 'small' in own && own.small
+    if (!('kind' in own)) void pictureOf(own.file).then((c) => pic.replaceChildren(copyOf(c, 96)), () => {}) // the icon stays
+    else if (small) {
+      const img = Object.assign(new Image(), { alt: '', draggable: false, src: `${projectUrl(small)}?v=${came.get(own.file) ?? 0}` })
+      img.onload = () => pic.replaceChildren(img)
+    }
+    return row
   }
 
   // ---- in, out and over
 
   /** moved: the video to follow is another one, also under the same name. */
   const refresh = async (moved = false) => {
-    const [brief, list] = await Promise.all([kapecut.brief.get(), kapecut.footage.list()])
+    const [brief, list, others] = await Promise.all([kapecut.brief.get(), kapecut.footage.list(), kapecut.footage.files()])
     if (brief?.follow && (moved || brief.follow.file !== follow?.file)) fresh(brief.follow.file)
-    for (const c of list) if (!clips.some((old) => old.file === c.file)) fresh(c.file)
+    for (const own of [...list, ...others]) if (!mine().some((old) => old.file === own.file)) fresh(own.file)
     follow = brief?.follow ?? null
     clips = list
+    files = others
     draw()
     return brief
   }
@@ -215,11 +236,8 @@ export function wireFollow(o: { back: () => unknown; study: () => Promise<boolea
     try {
       taken = await kapecut.footage.take(job.what, job.into)
       said[job.box] = refusedSays(taken)
-      const file = (taken.added.at(-1) ?? taken.already.at(-1))?.file
-      if (file && job.box !== job.into) await kapecut.footage.move(file)
-      if (taken.added.length && job.replaces && job.box === 'footage') await kapecut.footage.remove(job.replaces)
-      if (file && job.into === 'footage') shown = file
-      if (job.box !== job.into) shown = ''
+      const own = taken.added.at(-1) ?? taken.already.at(-1)
+      if (own && !('kind' in own) && job.box !== job.into) await kapecut.footage.move(own.file)
     } catch (e) {
       said[job.box] = `${errorText(e)}.`
     }
@@ -249,21 +267,19 @@ export function wireFollow(o: { back: () => unknown; study: () => Promise<boolea
     draw()
   }
   const drop = (into: Into, files: File[]) => files.length && void add({ into, what: files, name: files.length === 1 ? files[0].name : `${files.length} files` })
-  const pick = async (into: Into, replaces?: string) => {
-    const picked = await kapecut.footage.pick(into, !!replaces).catch((e) => void ((said[into] = `${errorText(e)}.`), draw()))
-    if (picked) void add({ into, what: picked, name: picked.name, replaces })
+  const pick = async (into: Into) => {
+    const picked = await kapecut.footage.pick(into).catch((e) => void ((said[into] = `${errorText(e)}.`), draw()))
+    if (picked) void add({ into, what: picked, name: picked.name })
   }
-  const move = async (id: Into) => {
+  /** file: which one of the user's own; none: what is still coming in. */
+  const move = async (id: Into, file = id === 'follow' ? follow?.file : undefined) => {
     said.follow = said.footage = wrong = ''
     const other = BOXES[id].other
-    // The one still coming in, when that is what the box shows.
-    if (!inBox(id)) {
+    if (!file) {
       if (jobs[0]?.box === id) jobs[0].box = other
       return draw()
     }
-    const back = follow?.file
-    await kapecut.footage.move(inBox(id)!.file).catch((e) => (said[id] = `${errorText(e)}.`))
-    if (id === 'follow' || back) shown = '' // what came over is the last of them
+    await kapecut.footage.move(file).catch((e) => (said[id] = `${errorText(e)}.`))
     await refresh(true)
     const to = boxes.find((b) => b.id === other)!
     to.el.classList.add('landed')
@@ -271,19 +287,21 @@ export function wireFollow(o: { back: () => unknown; study: () => Promise<boolea
   }
   for (const b of boxes) {
     b.drop.addEventListener('click', () => void pick(b.id))
-    b.change.addEventListener('click', () => void pick(b.id, b.id === 'footage' ? inBox('footage')?.file : undefined))
-    b.more?.addEventListener('click', () => void pick(b.id))
+    b.act.addEventListener('click', () => void pick(b.id))
     b.swap.addEventListener('click', () => void move(b.id))
     b.stop.addEventListener('click', () => stop(b.id))
-    // No film uses a clip yet: this screen is only there while the Project has no Scenes. The user's own file stays where it is.
-    b.out?.addEventListener('click', async () => {
-      const clip = inBox('footage') as Clip
-      const next = clips[clips.indexOf(clip) + 1] ?? clips[clips.indexOf(clip) - 1]
-      said.footage = ''
-      await kapecut.footage.remove(clip.file).then(() => (said.footage = `Took out ${clip.name}. Your own file is still where it was.`), (e) => (said.footage = `${errorText(e)}.`))
-      shown = next?.file ?? ''
-      await refresh()
-    })
+  }
+  // No film uses a file yet: this screen is only there while the Project has no Scenes. The user's own file stays where it is.
+  const takeOut = async (own: Own) => {
+    const at = mine().indexOf(own)
+    said.footage = ''
+    await kapecut.footage.remove(own.file).then(() => (said.footage = `Took out ${own.name}. Your own file is still where it was.`), (e) => (said.footage = `${errorText(e)}.`))
+    await refresh()
+    // The keyboard goes on from the row that took its place.
+    if (document.activeElement === document.body || screen.querySelector('.box[data-box="footage"]')!.contains(document.activeElement)) {
+      const outs = screen.querySelectorAll<HTMLElement>('.mine .out')
+      ;(outs[Math.min(at, outs.length - 1)] ?? boxes[1].drop).focus()
+    }
   }
   kapecut.footage.onProgress((p) => {
     progress = p
@@ -344,7 +362,7 @@ export function wireFollow(o: { back: () => unknown; study: () => Promise<boolea
     play()
   }
   screen.querySelector('.back')!.addEventListener('click', () => (leave(), o.back()))
-  /** Off to somewhere else: a Start that still waits for the clips does not happen. */
+  /** Off to somewhere else: a Start that still waits for the files does not happen. */
   const leave = () => {
     if (starting) wrong = '' // what it waited for
     starting?.abort()
@@ -397,7 +415,7 @@ export function wireFollow(o: { back: () => unknown; study: () => Promise<boolea
       await kapecut.brief.set({ way: 'scratch', notes: notes.value })
       if (busyBox() === 'footage') {
         await new Promise<void>((go) => waits.push(go))
-        if (off() || said.footage) return // a clip did not come in: the box says why, and the user decides
+        if (off() || said.footage) return // a file did not come in: the box says why, and the user decides
       }
       if (!(await captions.settled(foot, go)) || off()) return
       if (clips.length) await waitTools((text) => ((wrong = text), draw()), mine.signal) // the AI looks into the clips with them

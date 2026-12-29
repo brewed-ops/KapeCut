@@ -100,6 +100,13 @@ test('the study: the same ends, and a video that is gone or broken', async () =>
     const shot = (colour: string, x: number) => ['-f', 'lavfi', '-i', `color=${colour}:s=180x320:r=30:d=0.8,drawbox=x=${x}:y=60:w=70:h=120:c=white:t=fill`]
     // Each try ends after one more moment, so there are more of them than ways to end.
     ff(...Array.from({ length: 10 }, (_, i) => shot(['red', 'blue', 'green'][i % 3], 10 + 45 * (i % 3))).flat(), '-filter_complex', 'concat=n=10', '-pix_fmt', 'yuv420p', nice)
+    // What the box for the video to follow does not take: only a video can be followed.
+    ff('-f', 'lavfi', '-i', 'sine=d=1', join(root, 'song.mp4'))
+    ff('-f', 'lavfi', '-i', 'color=red:s=64x64:d=0.04', '-frames:v', '1', join(root, 'picture.png'))
+    for (const [what, file, why] of [['only sound', 'song.mp4', 'it has only sound, no picture'], ['a picture', 'picture.png', 'it is a picture, not a video']]) {
+      await pickFile(on, 'follow', join(root, file))
+      await met(`${what} to follow`, page.locator('[data-box="follow"] [role=status]').first(), new RegExp(`${why}\\.$`), { in: page.locator('[data-box="follow"]'), named: [] })
+    }
     await pickFile(on, 'follow', nice)
     await expect(page.locator('[data-box="follow"].has:not(.busy)')).toBeVisible({ timeout: 30_000 })
     const [why, acts] = [page.locator('#study-why'), page.locator('.study-acts')]
@@ -128,21 +135,21 @@ test('the study: the same ends, and a video that is gone or broken', async () =>
   })
 })
 
-test('your clips: what cannot be used is named, with why', async () => {
+test('your files: what cannot be used is named, with why', async () => {
   await withApp('footage', { way: 'scratch', standIn: 'film' }, async (on) => {
     const { page, root, met } = on
     const make = (name: string, text = '') => (writeFileSync(join(root, name), text), join(root, name))
-    ff('-f', 'lavfi', '-i', 'sine=d=1', join(root, 'song.mp4'))
-    ff('-f', 'lavfi', '-i', 'color=red:s=64x64:d=0.04', '-frames:v', '1', join(root, 'picture.png'))
     ff('-f', 'lavfi', '-i', 'color=red:s=64x64:d=1', '-pix_fmt', 'yuv420p', join(root, 'whole.mp4'))
     const half = execFileSync(process.execPath, ['-e', `const f=require('fs');const b=f.readFileSync(${JSON.stringify(join(root, 'whole.mp4'))});process.stdout.write(b.subarray(0,300))`])
     writeFileSync(join(root, 'half.mp4'), half)
+    const broken = join(root, 'broken.png')
+    writeFileSync(broken, Buffer.concat([Buffer.from('89504e470d0a1a0a', 'hex'), Buffer.alloc(200)]))
     const [box, says] = [page.locator('[data-box="footage"]'), page.locator('[data-box="footage"] [role=status], [data-box="footage"] [role=alert]').first()]
     for (const [what, file, why] of [
-      ['no video', make('list.pdf', 'words'), 'it is not a video'],
+      ['no file for a film', make('list.pdf', 'words'), 'it is not a video, picture, sound or font. Save it as a PNG or JPG, then add that'],
       ['empty', make('empty.mp4'), 'it is empty'],
-      ['only sound', join(root, 'song.mp4'), 'it has only sound, no picture'],
-      ['a picture', join(root, 'picture.png'), 'it is a picture, not a video'],
+      ['a broken picture', broken, 'it is broken or not complete'],
+      ['a picture that needs another file', make('needs.svg', '<svg xmlns="http://www.w3.org/2000/svg"><image href="https://example.com/a.png"/></svg>'), 'a part of it is in another file. Save it as a PNG, then add that'],
       ['half a file', join(root, 'half.mp4'), 'it is broken or not complete'],
       ['gone', join(root, 'never-there.mp4'), 'it is not there any more'],
     ]) {

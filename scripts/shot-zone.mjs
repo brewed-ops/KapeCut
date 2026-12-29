@@ -1,6 +1,6 @@
 // Screenshots of the safe zone (#88): where the video will be posted, picked beside the Stage, and what those apps cover.
 // Usage: node scripts/shot-zone.mjs [outDir]   (default: test-results/zone). Build first.
-// Writes: none.png (nothing picked), tall-{1440,1000}.png (TikTok and YouTube Shorts: its step, a type Part marked),
+// Writes: none.png (nothing picked), off-1440.png (two apps ticked, the safe zone off, as it is at first), tall-{1440,1000}.png (TikTok and YouTube Shorts: its step, a type Part marked),
 // pop-{1440,1000}.png (the picker open), pop-{light,coffee,glass}.png, menu.png (Scene > Post to), wide.png (16:9: says why).
 import { _electron as electron } from '@playwright/test'
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
@@ -46,6 +46,8 @@ try {
     await shoot('none')
     await page.locator('#post-to').click()
     for (const name of ['TikTok', 'YouTube Shorts']) await page.getByRole('checkbox', { name }).check()
+    await shoot('off-1440')
+    await page.getByRole('checkbox', { name: /Show safe zone/ }).check()
     await shoot('pop-1440')
     for (const theme of ['light', 'coffee', 'glass', 'dark']) {
       await page.locator(`input[name="theme"][value="${theme}"]`).evaluate((el) => el.click())

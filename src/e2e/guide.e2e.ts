@@ -37,7 +37,7 @@ test('the Guide opens by itself on the first launch only; the Crew menu opens it
     // The whole way, each step naming the real button or menu item it points at.
     const steps = guide().locator('ol > li')
     await expect(steps).toHaveCount(9)
-    for (const [i, labels] of [['New project'], ['Follow a video', 'From scratch'], ['Yes'], [], ['Start'], ['Note', 'Ask your AI'], ['Undo'], ['Post to'], ['Export']].entries())
+    for (const [i, labels] of [['New project'], ['Follow a video', 'From scratch'], ['Yes'], [], ['Start'], ['Note', 'Ask your AI'], ['Undo'], ['Post to', 'Safe zone'], ['Export']].entries())
       await expect(steps.nth(i).locator('.button-name')).toHaveText(labels)
     // Kept in settings.json before the app closes, so the relaunch below reads it.
     await expect.poll(() => seenOnDisk(userData), { timeout: 15_000 }).toBe(true)
@@ -51,10 +51,22 @@ test('the Guide opens by itself on the first launch only; the Crew menu opens it
     await expect(guide()).toBeHidden()
     await pick(page, 'Crew', 'Guide')
     await expect(guide()).toBeVisible()
+    // Wide, and all of it at once in a window most people have; two tabs, by click and by keyboard.
+    await page.setViewportSize({ width: 1280, height: 900 })
+    const size = await guide().evaluate((p) => [p.getBoundingClientRect().width, p.querySelector('.body')!.scrollHeight - p.querySelector('.body')!.clientHeight])
+    expect(size).toEqual([1040, 0])
+    await guide().getByRole('tab', { name: 'Steps' }).press('ArrowRight')
+    await expect(guide().getByRole('tab', { name: 'Keys' })).toBeFocused()
+    await expect(guide().getByRole('tabpanel', { name: 'Keys' })).toBeVisible()
+    await expect(steps.first()).toBeHidden()
+    await guide().getByRole('tab', { name: 'Steps' }).click()
+    await expect(steps.first()).toBeVisible()
+    await page.setViewportSize({ width: 800, height: 600 })
+    expect(await guide().evaluate((p) => [p.getBoundingClientRect().width <= innerWidth, p.querySelector('.body')!.scrollWidth <= p.querySelector('.body')!.clientWidth])).toEqual([true, true])
     // A short window: the steps scroll inside the panel, so the last one is reachable.
     await page.setViewportSize({ width: 1000, height: 420 })
     // The wheel, not scrollIntoView: script scrolls even an overflow: hidden box, a user cannot.
-    await page.locator('#guide-panel h2').hover()
+    await page.locator('#guide-panel ol').hover({ position: { x: 20, y: 20 } })
     await page.mouse.wheel(0, 2000)
     // Inside the panel, not cut off by its rounded frame (a flex body without min-height 0 never scrolls).
     const bottoms = () => page.locator('#guide-panel').evaluate((p) => [p.querySelector('li:last-child')!.getBoundingClientRect().bottom, p.getBoundingClientRect().bottom])

@@ -12,11 +12,13 @@ import { linesOfWords } from '../../renderer/captions/captions'
 import { wordsIn } from '../captions'
 import { FILM, filmPath, noScenes, putFile, putJson, readJson } from './files'
 import { digestOf, planOf, type Planned } from './plan'
+import { wholeIn } from './whole'
 
 // What KapeCut lays ready before the AI starts on a film (#118), so it neither works that out nor needs a command for it.
 
 const SIDE = 270 // pixels, the shorter side of one still of a clip
 const SHORTEST = 0.25 // seconds somebody must speak to count
+const LOOKS = 30_000 // ms for all clips together to find where their picture is not whole; those there was no time for are not told of
 
 /** The Parts helper beside the Scenes: on Windows the AI could only copy it by writing all of it out. */
 export async function takeHelper(project: string, skill: string) {
@@ -44,12 +46,13 @@ async function dropFrom(project: string, own: RegExp) {
   for (const f of await readdir(filmPath(project, '')).catch(() => [])) if (own.test(f)) await rm(filmPath(project, f), { force: true, maxRetries: 5 })
 }
 
-/** One picture of each of the user's clips, Frames of it in order of time, when somebody speaks in it and, once KapeCut heard it, what. An AI cannot watch or hear one. Those past MOST_SEEN are named only: each picture is time before the AI starts and one more it has to read. */
+/** One picture of each of the user's clips, Frames of it in order of time, in which seconds its picture is whole when it is not all the time, when somebody speaks in it and, once KapeCut heard it, what. An AI cannot watch or hear one. Those past MOST_SEEN are named only: each picture is time before the AI starts and one more it has to read. */
 export async function prepareClips(project: string, stop: AbortSignal) {
   const found = await readFootage(project)
   if (!found.length) return dropFrom(project, /^clip(s\.json|-\d+\.jpg)$/) // the user took them all out: no AI looks for them
   const clips = []
   const words = await wordsIn(project)
+  const inTime = AbortSignal.any([stop, AbortSignal.timeout(LOOKS)])
   const saysOf = (voice: string | null) => (voice && Object.hasOwn(words, voice) ? { says: linesOfWords(words[voice], { w: 1080, h: 1920 }).map((l) => ({ from: l[0][1], to: l.at(-1)![2], text: l.map(([w]) => w).join(' ') })) } : {})
   for (const [i, { file, voice, seconds, width, height }] of found.slice(0, MOST_SEEN).entries()) {
     const wide = width > height
@@ -66,7 +69,8 @@ export async function prepareClips(project: string, stop: AbortSignal) {
       const out = filmPath(project, picture)
       await putJson(project, 'clips.json', { version: 1, clips }) // makes the folder
       await run('ffmpeg', ['-v', 'error', '-y', '-nostdin', ...times.flatMap((t) => ['-ss', String(t), ...input, '-i', join(project, file)]), '-filter_complex', `${scaled};${times.map((_, n) => `[s${n}]`).join('')}xstack=inputs=${count}:layout=${spots}:fill=white`, '-frames:v', '1', '-q:v', '4', out], { stop, behind: true })
-      clips.push({ file, voice, seconds, width, height, picture: `${FILM}/${picture}`, times, ...saysOf(voice), ...(voice && { speaks: await speaksIn(join(project, voice), seconds, stop) }) })
+      const whole = inTime.aborted ? null : await wholeIn(join(project, file), input, { seconds, width, height }, inTime).catch((e) => (stop.throwIfAborted(), console.error('[kapecut] Where a clip is whole is not known:', e), null))
+      clips.push({ file, voice, seconds, width, height, picture: `${FILM}/${picture}`, times, ...whole, ...saysOf(voice), ...(voice && { speaks: await speaksIn(join(project, voice), seconds, stop) }) })
     } catch (e) {
       stop.throwIfAborted()
       console.error('[kapecut] A clip could not be shown to the AI:', e)

@@ -18,7 +18,7 @@ export const nameOf = (agent: AgentName) => CHOICES.find((c) => c.agent === agen
 export const readOn = new Date(`${READ}T00:00:00Z`).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' })
 
 /** What goes to the maker of the user's AI, for beside Start. By what main lays ready (film/prepare.ts) and what the AI can open. */
-export const seesSays = (name = 'Your AI') => `Your videos stay on this computer. ${name} gets what you write, still pictures from your videos and, for captions, the words you say in them.`
+export const seesSays = (name = 'Your AI') => `Your videos stay on this computer. ${name} gets what you write, your photos and logo, still pictures from your videos and, for captions, the words you say in them.`
 
 /** step: which of the three it is at, from 0. */
 export function progressView(agent: AgentName, p: Progress): { step: number; title: string; text: string; status: string; button?: string } {

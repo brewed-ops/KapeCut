@@ -148,8 +148,8 @@ export type Bridge = {
      *  throws only when none can be taken now. A Project switch or a reload of the page stops it. into 'follow': one video, which
      *  becomes the one to follow in the brief; the one before goes to the OS trash once it is there. */
     take(what: File[] | Picked, into: Into): Promise<TakenClips>
-    /** The open dialog, for take. one: a single clip. null: the user picked nothing. */
-    pick(into: Into, one: boolean): Promise<Picked | null>
+    /** The open dialog, for take. null: the user picked nothing. */
+    pick(into: Into): Promise<Picked | null>
     /** The video went into the wrong box: a clip becomes the video to follow and changes places with the one there, the video to
      *  follow becomes a clip. Nothing is copied. */
     move(file: string): Promise<void>
@@ -226,6 +226,8 @@ export type Bridge = {
     setLiveCursors(on: boolean): Promise<boolean>
     /** Whether a drag on the Timeline catches on what is near (#95). */
     setSnapping(on: boolean): Promise<boolean>
+    /** Whether the safe zone shows over the picture (#88). */
+    setSafeZone(on: boolean): Promise<boolean>
     /** Keeps the Guide seen, so it never opens by itself again (#27). */
     markGuideSeen(): Promise<boolean>
   }

@@ -3,12 +3,17 @@
 .zone svg { position: absolute; inset: 0; width: 100%; height: 100%; }
 .zone .shade { fill: var(--zone-shade); fill-rule: evenodd; }
 .zone .edge { fill: none; stroke: var(--zone-edge); stroke-width: 1.5; stroke-dasharray: 5 4; vector-effect: non-scaling-stroke; }
+/* What it is, at its top edge: nobody takes the lines for a part of the film. */
+.zone .says { position: absolute; padding: 2px 6px 3px; background: var(--film-foot); color: var(--stage-handle); font: 600 10px/var(--lead-label) var(--sans); white-space: nowrap; }
 .zone .reaches { position: absolute; border: 2px solid var(--accent); box-shadow: 0 0 0 1.5px var(--zone-ring), inset 0 0 0 1.5px var(--zone-ring); } /* the ring: seen on a film in the accent's own colour */
 .zone .reaches span { position: absolute; bottom: 100%; left: -2px; padding: 2px 5px; background: var(--accent); box-shadow: 0 0 0 1.5px var(--zone-ring); color: var(--bg); font: 600 10px/var(--lead-label) var(--sans); white-space: nowrap; }
 .zone .reaches.end span { left: auto; right: -2px; }
 
-.tools #post-to { flex: none; white-space: nowrap; } /* a long Scene name gives way, not this */
-.tools #post-to.on { color: var(--accent); }
+.tools :is(#post-to, #safe-zone) { flex: none; white-space: nowrap; } /* a long Scene name gives way, not this */
+.tools #safe-zone[aria-checked='true'] { color: var(--accent); }
+#safe-zone i { position: relative; width: 20px; height: 12px; border: 1.5px solid currentColor; border-radius: 6px; }
+#safe-zone i::after { content: ''; position: absolute; top: 1.5px; left: 1.5px; width: 6px; height: 6px; border-radius: 3px; background: currentColor; transition: translate var(--dur-fast) var(--ease-out); }
+#safe-zone[aria-checked='true'] i::after { translate: 8px 0; }
 #zone-pop { top: calc(var(--title-h) + 4px); right: 8px; background: linear-gradient(var(--panel-2) 0 0), var(--bg); } /* solid where a theme's panels are not: the film is under it */
 #zone-pop:focus { outline: none; } /* it takes focus only when it holds no box to tick */
 #zone-platforms { display: grid; gap: 2px; }
@@ -26,6 +31,8 @@
   #post-to-now { display: none; }
   #post-to .short { display: inline; }
 }
-@container (width < 400px) {
+@container (width < 400px) { /* the switch's first word goes too, its name stays whole for a screen reader */
   #scene-count { display: none; }
+  #safe-zone .safe { position: absolute; opacity: 0; }
+  #safe-zone span:not(.safe)::first-letter { text-transform: uppercase; }
 }
