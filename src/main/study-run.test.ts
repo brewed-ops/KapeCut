@@ -30,11 +30,12 @@ let told: Study[]
 let news: AgentNews[]
 let agent: ReturnType<typeof handleAgent>
 let study: ReturnType<typeof handleStudy>
+let tools: (signal: AbortSignal) => Promise<void>
 const call = async (name: string, ...args: unknown[]) => handlers.get(name)!({}, ...args)
 const open = () => {
   ;(told = []), (news = [])
   agent = handleAgent({ project: () => project, data: join(root, 'data'), reads: [join(root, 'bin')], tell: (n) => news.push(n), ask: async () => true, studying: () => study.busy() })
-  study = handleStudy({ project: () => project, agents: agent, tell: (s) => told.push(s) })
+  study = handleStudy({ project: () => project, agents: agent, tell: (s) => told.push(s), tools: (signal) => tools(signal) })
 }
 const follow = async (name: string) => {
   copyFileSync(join(films, name), join(project, '.kapecut/follow/video.mp4'))
@@ -51,6 +52,7 @@ beforeEach(async () => {
   vi.stubEnv('STAND_IN', 'study')
   vi.stubEnv('STAND_IN_DIR', says)
   await follow('one.mp4')
+  tools = async () => {}
   open()
 })
 afterEach(async () => {
@@ -66,6 +68,20 @@ const go = async () => {
 }
 const onDisk = (): Teardown => JSON.parse(readFileSync(join(project, '.kapecut/follow/teardown.json'), 'utf8'))
 const runs = () => (existsSync(join(says, 'runs.jsonl')) ? readFileSync(join(says, 'runs.jsonl'), 'utf8').trim().split('\n').map((l) => JSON.parse(l)) : [])
+
+test('without the video tools it waits, Stop ends that, and it goes on by itself once they are there (#121)', async () => {
+  let there = () => {}
+  tools = (signal) => new Promise((done, fail) => ((there = done), signal.addEventListener('abort', () => fail(new Error('Stopped')))))
+  await call('study:start', 'claude')
+  await vi.waitFor(() => expect(told.at(-1)).toMatchObject({ at: 'measuring', working: true, frames: null }))
+  await call('study:stop')
+  expect(told.at(-1)).toMatchObject({ working: false, wrong: '', end: { kind: 'failed' } })
+  expect(runs()).toEqual([])
+  const end = go()
+  await vi.waitFor(() => expect(told.at(-1)!.working).toBe(true))
+  there()
+  expect(await end).toMatchObject({ at: 'done', working: false })
+})
 
 test('measured, then described: the numbers are KapeCut’s, the bar only grows, and nothing says a film was made', async () => {
   how('obeys') // writes other files and other facts, as a still may tell it to

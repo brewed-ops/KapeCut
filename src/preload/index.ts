@@ -8,6 +8,7 @@ import type { Settings, Theme } from '../main/settings'
 import type { Lost } from '../main/hand-wins'
 import type { Taken } from '../main/project-files'
 import type { Checks, Media } from '../main/setup-checks'
+import type { ToolsState } from '../main/video-tools'
 import type { UndoNames } from '../main/undo-list'
 import type { UpdateStatus } from '../main/update-status'
 import type { FilmLook, Loaded, Pick } from '../main/save-template'
@@ -161,6 +162,14 @@ const bridge = {
   // True once every check has passed in this run: a page reload (a Project switch) skips the Setup window.
   setupPassed: (): Promise<boolean> => ipcRenderer.invoke('tools:passed'),
   media: (): Promise<Media> => ipcRenderer.invoke('tools:media'),
+  // Main fetches them from one fixed address; the page only says when (src/main/video-tools.ts).
+  videoTools: {
+    state: (): Promise<ToolsState> => ipcRenderer.invoke('video-tools:state'),
+    begin: (): Promise<void> => ipcRenderer.invoke('video-tools:begin'),
+    stop: (): Promise<void> => ipcRenderer.invoke('video-tools:stop'),
+    about: (what: 'licence' | 'source'): Promise<void> => ipcRenderer.invoke('video-tools:about', what),
+    onNews: (cb: (state: ToolsState) => void) => void ipcRenderer.on('video-tools:news', (_e, state: ToolsState) => cb(state)),
+  },
   // Re-reads PATH from the registry first (Windows), so a tool installed since launch is found.
   recheckTools: (): Promise<Checks> => ipcRenderer.invoke('tools:recheck'),
   // Copies the repo's skills/kapecut over ~/.claude/skills/kapecut. Main fixes both paths.

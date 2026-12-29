@@ -1,0 +1,17 @@
+FFmpeg in KapeCut
+
+KapeCut reads and writes videos with two separate programs, ffmpeg and ffprobe, from the FFmpeg project
+(https://ffmpeg.org). They are not part of KapeCut and not under KapeCut's own licence. When this computer has none
+that will do, KapeCut fetches them into its own folder and starts them as programs of their own.
+
+Which one:   FFmpeg 8.1.4, as built by the Jellyfin project: jellyfin-ffmpeg 8.1.4-1, "portable", "gpl"
+From:        https://github.com/jellyfin/jellyfin-ffmpeg/releases/tag/v8.1.4-1
+             or, when that does not answer, https://repo.jellyfin.org/files/ffmpeg/
+Licence:     GNU General Public License, version 3 or later (GPL-3.0.txt, beside this file). It holds libx264 and
+             libx265, which are under the GPL, and other libraries under licences that go with it.
+Source code: https://github.com/jellyfin/jellyfin-ffmpeg/tree/v8.1.4-1
+             The makers' changes are in debian/patches there; the libraries it is built with, their versions and the
+             build itself are in builder/.
+
+KapeCut changes nothing in them. You may use, share and change them under that licence. They come with no warranty.
+FFmpeg is a trademark of Fabrice Bellard, originator of the FFmpeg project.

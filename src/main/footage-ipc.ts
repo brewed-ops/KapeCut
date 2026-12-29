@@ -4,6 +4,7 @@ import type { Into, Picked, Seen, Taken } from '../renderer/footage/footage'
 import { handle } from './app-sender'
 import { moveClip, readFootage, removeFootage, takeFootage } from './footage'
 import type { Trash } from './templates'
+import type { VideoTools } from './video-tools'
 
 const LOOK = 60_000 // ms the page has to open a clip and draw two pictures of it
 
@@ -12,7 +13,7 @@ const LOOK = 60_000 // ms the page has to open a clip and draw two pictures of i
  * real OS drop only (ADR 0004), or from the open dialog. busy: an Export runs. The page itself opens each copy before it goes
  * into the Project: only it knows what this computer can play.
  */
-export function handleFootage(o: { project: () => string | null; trash: Trash; busy: () => boolean }) {
+export function handleFootage(o: { project: () => string | null; trash: Trash; busy: () => boolean; tools: VideoTools }) {
   let job: AbortController | undefined
   let ended: Promise<unknown> = Promise.resolve()
   let picks = 0
@@ -54,6 +55,9 @@ export function handleFootage(o: { project: () => string | null; trash: Trash; b
     app.once('before-quit', stop)
     const tell = (channel: string, ...news: unknown[]) => page.isDestroyed() || page.send(channel, ...news)
     try {
+      // Waits for the video tools as long as it takes. After a stop takeFootage says so itself.
+      if (o.tools.state().kind !== 'ready') tell('footage:progress', { name: basename(paths[0]), at: 1, of: paths.length, done: 0, waiting: true, ...(into === 'follow' && { follow: true }) })
+      await o.tools.ready(mine.signal).catch(() => {})
       const work = takeFootage(dir, paths, { signal: mine.signal, check: check(page), progress: (p) => tell('footage:progress', p), into, trash: o.trash })
       ended = work.catch(() => {})
       return await work
