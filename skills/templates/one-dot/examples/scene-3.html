@@ -1,0 +1,135 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="UTF-8" />
+    <title>The faster it runs</title>
+    <style>html, body { margin: 0; } canvas { display: block; }</style>
+  </head>
+  <body>
+    <canvas id="c" width="1080" height="1920"></canvas>
+    <script src="../kc-parts.js"></script>
+    <script src="../wispy.js"></script>
+    <script src="../motion.js?v=1"></script>
+    <script>
+      const { W, H, S } = motion.page()
+      const { mix, smooth, clamp, out, into, ring, keys, C } = motion
+      const FLOOR = H / 2 + S * 0.62
+      const line = (id, text, i) => ({ id, lane: 'type', text, from: 0, x: W / 2 - S * 0.42, y: H / 2 - S * 0.54 + S * 0.215 * i, w: S * 0.86, h: S * 0.185, size: S * 0.152, color: C.ink, ease: 'calm' })
+      const PASS = [0.86, 0.68, 0.5, 0.38, 0.27, 0.21, 0.17, 0.15, 0.17] // how long it takes through each line, the last along the floor
+
+      window.TOTAL = 4.86
+      window.EVENTS = [{ name: 'run', t: 0 }, { name: 'crash', t: 3.2 }]
+      window.renderAt = kcParts(
+        [
+          { id: 'paper', lane: 'light', label: 'paper', from: 0, color: C.paper },
+          line('one', 'The more', 0),
+          line('two', 'you chase it,', 1),
+          line('three', 'the faster', 2),
+          line('four', 'it runs.', 3),
+          { id: 'dot', lane: 'layout', label: 'the dot', from: 0, color: C.dot, size: S * 0.024 },
+          { id: 'ghost', lane: 'layout', label: 'the ghost', from: 0, x: W / 2 - S * 0.095, y: FLOOR - S * 0.245, w: S * 0.19, h: S * 0.245, homeX: W / 2 - S * 0.095, homeY: FLOOR - S * 0.245, color: C.dot, turn: 0 },
+        ],
+        motion.film((g, u, { paper, one, two, three, four, dot, ghost }) => {
+          const lines = [one, two, three, four].map((p) => ({ p, ...motion.lay(p) }))
+          const START = one.from - 0.14
+          // one long way: through a line, out on the right, in again on the left, a line lower
+          const P = W * 1.3
+          const starts = PASS.map((_, i) => START + PASS.slice(0, i).reduce((a, b) => a + b, 0))
+          const END = starts.at(-1) + PASS.at(-1)
+          const gone = (v) => {
+            let i = PASS.length - 1
+            while (i && v < starts[i]) i--
+            return (i + (v - starts[i]) / PASS[i]) * P
+          }
+          const when = (far) => {
+            const i = clamp(Math.floor(far / P), 0, PASS.length - 1)
+            return starts[i] + (far / P - i) * PASS[i]
+          }
+          const at = (far) => {
+            const i = Math.max(0, Math.floor(far / P))
+            return { i, x: far - i * P - W * 0.15 }
+          }
+          const rowY = (i) => (i >= 8 ? FLOOR : lines[i % 4].base)
+          const GAP = (v) => S * mix(0.34, 0.24, clamp((v - START) / 2.5))
+
+          // the crash into the edge of the picture
+          const wall = W - ghost.w * 0.42
+          const CRASH = when(8 * P + W * 0.15 + wall + S * 0.24)
+          const SLIDE = CRASH + 0.42
+          const SIT = SLIDE + 0.34
+          const feet = motion.dragged(ghost, (v) => {
+            if (v < CRASH) {
+              const far = gone(v) - GAP(v)
+              const { i, x } = at(far)
+              const step = Math.abs(Math.sin((far / S) * 7.5))
+              return { x, y: rowY(i) + S * 0.028 - step * S * 0.03, r: 13 + step * 5, sx: 1.05 - step * 0.05, sy: 0.96 + step * 0.06 }
+            }
+            const s = v - CRASH
+            const hit = Math.exp(-s * 5) * 0.5 + ring(s, 34, 9) * 0.16
+            const up = FLOOR - S * 0.13
+            const slide = into((v - SLIDE + 0.2) / (SIT - SLIDE + 0.2), 2)
+            const sat = ring(v - SIT, 22, 8)
+            const free = smooth((v - SIT) / 0.4)
+            const thin = 1 - hit * 0.95 + sat * 0.3
+            return { x: W - ghost.w * 0.44 * thin - free * S * 0.17, y: mix(up, FLOOR, slide), r: mix(-4, 7, slide) * (1 - free) + ring(v - SIT - 0.1, 9, 3) * 7, sx: thin, sy: 1 + hit * 0.42 - sat * 0.4 }
+          })
+          // the dot stops dead, hops over whoever cannot, and has a look
+          const HALT = when(8 * P + W * 0.15 + W * 0.52)
+          const dots = [
+            { at: HALT, x: W * 0.52, y: FLOOR, hard: 0.5 },
+            { at: HALT + 0.42, from: HALT + 0.02, x: W * 0.5, y: FLOOR, up: S * 0.34, hard: 0.5 },
+            { at: HALT + 0.68, x: W * 0.5, y: FLOOR, up: S * 0.08, hard: 0.3 },
+            { at: SIT + 0.28, from: SIT - 0.02, x: W * 0.6, y: FLOOR, up: S * 0.12, hard: 0.4 },
+            { at: SIT + 0.86, from: SIT + 0.52, x: W * 0.3, y: -S * 0.2, up: S * 0.05, hard: 0 },
+          ]
+          const run = at(gone(u))
+          const d = u < HALT ? { x: run.x, y: run.i >= 8 ? FLOOR : rowY(run.i) - lines[0].size * 0.24, sx: 1.12, sy: 0.92, r: 0.01 } : motion.throws(dots, u)
+
+          const fast = clamp((u - starts[2]) / 1.5) * (u < CRASH ? 1 : 0)
+          const slant = fast * 0.16 - ring(u - CRASH, 19, 5) * 0.2
+          motion.paper(g, paper)
+          motion.camera(g, u, { zoom: 1 + 0.03 * smooth((u - starts[3]) / 1), r: 0, hits: [[CRASH, 0.03, 0], ...starts.slice(4).map((s, i) => [s + 0.05, 0.004 + i * 0.0012, 0])] }, () => {
+            const f = feet(u)
+            const down = at(gone(u) - GAP(u)).i >= 8
+            lines.forEach((L, row) => {
+              const leave = SIT + 0.42 + (3 - row) * 0.07
+              g.save()
+              g.transform(1, 0, -slant, 1, slant * (L.base - L.size * 0.3), 0)
+              motion.word(g, L, L.letters, L.p.color, (l) => {
+                const far = l.mid + W * 0.15 + row * P
+                const born = when(far)
+                const c = motion.called(L.p, L, u - born, dot.color)
+                let [y, r, wave] = [0, 0, 0]
+                for (const lap of [0, 1]) {
+                  const by = far + lap * 4 * P
+                  // the ghost shoulders through: letters part, up and down in turn, and swing back when it is gone
+                  const way = (l.i + row) % 2 ? 1 : -1
+                  const near = (gone(Math.min(u, CRASH)) - GAP(u) - by) / S
+                  const open = Math.exp(-((near / (near < 0 ? 0.1 : 0.17)) ** 2))
+                  const later = u - when(by) - 0.12
+                  y += way * (way < 0 ? 0.13 : 0.085) * S * open + way * ring(later, 21, 6) * S * 0.026 * (later > 0 ? 1 : 0)
+                  r += way * 24 * open + ring(later, 17, 5) * 10 * way
+                  if (lap) wave = Math.max(wave, u > when(by) ? Math.exp(-(u - when(by)) / 0.1) : 0)
+                }
+                const k = ring(u - CRASH - (W - l.mid) / S * 0.1, 26, 7)
+                const o = motion.sent(L, u - leave - ((L.letters.length - l.i) / L.letters.length) * 0.08)
+                return { x: k * S * 0.022, y: c.y + y + o.y, r: r + k * 7 * (l.i % 2 ? 1 : -1), o: (c.o ?? 1) * o.o, blur: Math.max(c.blur ?? 0, o.blur), color: motion.blend(c.color ?? L.p.color, dot.color, wave) }
+              })
+              g.restore()
+            })
+            if (down || u > CRASH) motion.shadow(g, f.x - S * 0.01, FLOOR + S * 0.006, ghost.w * 1.3, S * 0.06, 0.32 * clamp(1 - (FLOOR - f.y) / (S * 0.4)))
+            if (u > HALT) motion.shadow(g, d.x, FLOOR + S * 0.003, S * 0.075, S * 0.02, 0.32 * clamp(1 - (FLOOR - d.y) / (S * 0.25)))
+            motion.ghost(g, u, ghost, feet, {
+              pose: [[-9, 'ready'], [starts[2], 'stern'], [starts[4], 'strain'], [CRASH - 0.03, 'squeeze'], [SIT - 0.05, 'droopy']],
+              look: [[-9, 1, 0], [starts[2], 1, 0.1], [CRASH, 0.4, 0], [SIT, -0.6, 0.2], [SIT + 0.4, -0.9, 0], [SIT + 0.72, -0.8, -0.9], [SIT + 1, -0.3, 0.6]],
+              seed: 5,
+            })
+            motion.dot(g, d, dot.size, dot.color)
+          })
+        }),
+      )
+      window.ready = motion.ready
+      motion.still()
+    </script>
+  </body>
+</html>

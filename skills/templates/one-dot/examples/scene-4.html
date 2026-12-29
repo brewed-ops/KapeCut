@@ -1,0 +1,99 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="UTF-8" />
+    <title>So stop</title>
+    <style>html, body { margin: 0; } canvas { display: block; }</style>
+  </head>
+  <body>
+    <canvas id="c" width="1080" height="1920"></canvas>
+    <script src="../kc-parts.js"></script>
+    <script src="../wispy.js"></script>
+    <script src="../motion.js?v=1"></script>
+    <script>
+      const { W, H, S } = motion.page()
+      const { mix, smooth, clamp, out, into, ring, spring, keys, C } = motion
+      const FLOOR = H / 2 + S * 0.62
+      const GX = W - S * 0.19 * 0.44 - S * 0.17 // where it sat down
+
+      window.TOTAL = 3.5
+      window.EVENTS = [{ name: 'full stop', t: 1.1 }, { name: 'swell', t: 1.62 }, { name: 'swell', t: 2.06 }, { name: 'night', t: 2.5 }]
+      window.renderAt = kcParts(
+        [
+          { id: 'paper', lane: 'light', label: 'paper', from: 0, color: C.paper },
+          { id: 'line', lane: 'type', text: 'So stop', from: 0.08, x: W / 2 - S * 0.4, y: H / 2 - S * 0.15, w: S * 0.72, h: S * 0.24, size: S * 0.21, color: C.ink, ease: 'calm' },
+          { id: 'stop', lane: 'layout', label: 'the full stop', from: 0.86, color: C.night, size: S * 0.03 },
+          { id: 'ghost', lane: 'layout', label: 'the ghost', from: 0, x: GX - S * 0.095, y: FLOOR - S * 0.245, w: S * 0.19, h: S * 0.245, homeX: GX - S * 0.095, homeY: FLOOR - S * 0.245, color: C.dot, turn: 0 },
+        ],
+        motion.film((g, u, { paper, line, stop, ghost }) => {
+          const L = motion.lay(line)
+          const LAND = stop.from + 0.22
+          const beats = [[LAND + 0.5, 0.075], [LAND + 0.94, 0.17], [LAND + 1.36, 0.42]]
+          const FLOOD = LAND + 1.72
+          let r = stop.size
+          for (const [at, to] of beats) r += (to * S - (at === beats[0][0] ? stop.size : beats[beats.findIndex((b) => b[0] === at) - 1][1] * S)) * spring(u - at, 260, 15)
+          const flood = into((u - FLOOD + 0.1) / 0.34, 2.2)
+          r += flood * Math.hypot(W, H) * 1.7
+          // it drops behind the last letter and stands on the line
+          const p = clamp((u - stop.from) / 0.22)
+          const px = L.right + S * 0.05 + Math.min(S * 0.45, Math.max(0, r - stop.size)) * 0.18
+          const py = L.base - r + Math.min(r - stop.size, S * 0.5) * 0.35 + flood * Math.hypot(W, H) * 1.7 - (1 - p * p) * H * 0.62
+          const knock = ring(u - LAND, 30, 11)
+
+          const NIGHT = FLOOD + 0.12
+          const over = smooth((u - NIGHT) / 0.42) // the camera finds it in the dark
+          const feet = motion.dragged(ghost, (v) => {
+            const o = smooth((v - NIGHT) / 0.42)
+            const jolt = ring(v - LAND - 0.05, 24, 9) * 0.1 + beats.reduce((s, [at]) => s + ring(v - at - 0.03, 22, 8) * 0.07, 0)
+            const pant = Math.sin(v * 11) * 0.022 * (1 - smooth((v - 1.3) / 1))
+            return { x: mix(GX, W / 2, o), y: mix(FLOOR, H / 2 + S * 0.42, o), z: mix(1, 0.3 / 0.19, o), sx: 1 + jolt - pant, sy: 1 - jolt + pant, r: 0 }
+          })
+          motion.paper(g, paper)
+          motion.camera(g, u, { hits: [[LAND, 0.012], [beats[0][0], 0.005], [beats[1][0], 0.008], [beats[2][0], 0.012]] }, () => {
+            // what grows shoves the words along, letter against letter
+            const dx = new Map()
+            let edge = Infinity
+            for (const l of [...L.letters].reverse()) {
+              const dy = l.char === ' ' ? 0 : clamp(py - (L.base - L.size * 0.25), -r, r)
+              const free = Math.min(edge, u > stop.from + 0.2 ? px - Math.sqrt(Math.max(0, r * r - dy * dy)) - S * 0.012 : Infinity)
+              const x = Math.min(0, free - (l.x + l.w))
+              dx.set(l, x)
+              edge = l.x + x + S * 0.004
+            }
+            L.words.forEach((w) =>
+              motion.word(g, L, w.letters, line.color, (l) => {
+                const c = motion.called(line, L, (u - line.from - w.i * 0.3) * 0.7, line.color)
+                const far = (px - l.mid) / S
+                const k = ring(u - LAND - far * 0.12, 24, 9) * Math.exp(-far * 2.2)
+                const x = dx.get(l)
+                return { ...c, x, y: c.y - k * S * 0.03, r: -k * 9 + clamp(x / S, -0.3, 0) * 16 * Math.sin(l.i * 2.1) }
+              }),
+            )
+            if (u >= stop.from) {
+              if (motion.dry) motion.mark(g, px, py), motion.mark(g, px - r * 0.7 * (1 - flood), py)
+              else
+                motion.put(g, px, py + r, 0, 1 + knock * 0.35, 1 - knock * 0.5, () => {
+                  g.fillStyle = stop.color
+                  g.beginPath()
+                  g.arc(0, -r, r, 0, 7)
+                  g.fill()
+                })
+            }
+            const f = feet(u)
+            const dark = smooth((u - FLOOD - 0.02) / 0.3)
+            motion.shadow(g, f.x - S * 0.01, FLOOR + S * 0.006, ghost.w * 1.3, S * 0.06, 0.32 * (1 - dark))
+            motion.lit(g, [], mix(1, 0.24, dark), (l) =>
+              motion.ghost(l, u, ghost, feet, {
+                pose: [[-9, 'droopy'], [LAND + 0.05, 'fright'], [LAND + 0.4, 'droopy'], [beats[1][0], 'idle'], [NIGHT + 0.14, 'sleep']],
+                look: [[-9, -0.3, 0.6], [0.35, -0.8, -0.3], [LAND, -0.7, -0.5], [beats[1][0], -0.6, -0.6], [beats[2][0], -0.3, -0.7], [NIGHT, 0, 0.3]],
+                seed: 5,
+              }),
+            )
+          })
+        }),
+      )
+      window.ready = motion.ready
+      motion.still()
+    </script>
+  </body>
+</html>

@@ -1,0 +1,10 @@
+{
+  "version": 1,
+  "name": "One dot",
+  "line": "A small actor chases one bright dot through quiet words, gives up in the dark, and the dot comes back by itself.",
+  "kinds": ["story", "launch", "app", "teaser"],
+  "goodFor": "A calm app, an idea or a lesson told as a small story",
+  "bring": "One short thought in 4 to 6 lines and your product's name",
+  "colors": ["#dddbde", "#0c0f0d", "#6fd644", "#050806", "#eef3ea"],
+  "formats": ["9:16"]
+}

@@ -1,0 +1,153 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="UTF-8" />
+    <title>The drum</title>
+    <style>html, body { margin: 0; } canvas { display: block; }</style>
+  </head>
+  <body>
+    <canvas id="c" width="1080" height="1920"></canvas>
+    <script src="../kc-parts.js"></script>
+    <script src="../wispy.js"></script>
+    <script src="../motion.js?v=1"></script>
+    <script>
+      const { W, H, S } = motion.page()
+      const { mix, smooth, clamp, out, into, ring, keys, C } = motion
+      const STEP = 25 // degrees from row to row
+      const R = S * 0.52
+      const MID = H / 2 + S * 0.06
+
+      window.TOTAL = 5.3
+      window.EVENTS = [{ name: 'land', t: 0.3 }, { name: 'land', t: 0.95 }, { name: 'land', t: 1.5 }, { name: 'slip', t: 3.0 }, { name: 'stop', t: 4.2 }]
+      window.renderAt = kcParts(
+        [
+          { id: 'paper', lane: 'light', label: 'paper', from: 0, color: C.paper },
+          { id: 'list', lane: 'type', label: 'the list', text: 'Later\nTonight\nTomorrow\nMonday\nSomeday', from: 0, x: W / 2 - S * 0.4, y: MID - S * 0.11, w: S * 0.8, h: S * 0.22, size: S * 0.185, color: C.ink, ease: 'calm' },
+          { id: 'dot', lane: 'layout', label: 'the dot', from: 0, color: C.dot, size: S * 0.024 },
+          { id: 'ghost', lane: 'layout', label: 'the ghost', from: 0, x: W / 2 - S * 0.1, y: MID - S * 0.35, w: S * 0.2, h: S * 0.258, homeX: W / 2 - S * 0.1, homeY: MID - S * 0.35, color: C.dot, turn: 0 },
+        ],
+        motion.film((g, u, { paper, list, dot, ghost }) => {
+          const names = list.text.split('\n').filter((n) => n.trim())
+          const n = names.length
+          const middle = list.y + list.h / 2
+          // the drum has more rows than names: the last one comes round again and again
+          const nameOf = (i) => names[i < n ? Math.max(0, i) : n - 1]
+          const L = (i) => motion.lay(list, 'middle', nameOf(i))
+          const tall = list.size * 0.7
+          // it lands on row 0, 1, 2 ... : every landing turns the drum by one row under its weight
+          const LAND = [0.3, 0.95, 1.5, 1.95, 2.3, 2.58, 2.8, 2.98]
+          const SLIP = LAND.at(-1)
+          const STOP = 4.25
+          const last = LAND.length - 1
+          const END = last + 5 // the row that is in front when it stands still
+          const turn = (v) => {
+            let a = 0
+            for (let i = 1; i <= last; i++) a += motion.spring(v - LAND[i] + 0.02, 330 + i * 60, 24 + i * 2)
+            // then it runs away, and swings to a stop
+            const s = clamp((v - SLIP) / (STOP - SLIP))
+            a += (END - last) * (1 - (1 - s) ** 2.1) * (v > SLIP ? 1 : 0)
+            return a + ring(v - STOP + 0.06, 13, 4.2) * 0.13
+          }
+          const angle = (i, v) => (turn(v) - i) * STEP
+          const place = (i, v) => {
+            const d = motion.drum(angle(i, v), R)
+            return { ...d, y: middle + d.y }
+          }
+          /** The top of the letters of row i at the end where the dot likes to sit. */
+          const edge = (i, v) => {
+            const p = place(i, v)
+            const line = L(i)
+            return [W / 2 + (line.right - W / 2) * p.near, p.y - (tall / 2) * p.sy * p.near]
+          }
+          const seat = (i) => {
+            const line = L(i)
+            const side = i % 2 ? -1 : 1
+            return W / 2 + side * line.wide * 0.27
+          }
+
+          // the ghost runs up the list and never gets higher; then it slips and goes round with it
+          const stops = LAND.map((at, i) => ({ at, x: seat(i), y: (v) => edge(i, v)[1] + S * 0.004, air: i ? Math.min(0.24, (at - LAND[i - 1]) * 0.66) : 0.26, up: S * mix(0.17, 0.05, i / last), hard: mix(0.6, 0.25, i / last), crouch: i < 5 ? 0.24 : 0.1 }))
+          stops.unshift({ at: -1, x: W / 2 - S * 0.25, y: H + S * 0.5 })
+          stops[1].up = S * 0.3
+          stops[1].air = 0.3
+          // hung over its row: under the drum, behind it, and over the top again
+          const hung = (v) => {
+            const i = v < 3.62 ? last : END
+            const p = place(i, v)
+            const k = smooth((v - SLIP) / 0.14)
+            const sy = Math.max(0.02, p.sy)
+            return { x: seat(i), y: p.y - (tall / 2) * p.near * sy + S * 0.04 * p.near * sy * k, sx: p.near * (1 + 0.1 * k), sy: sy * p.near * mix(1, 0.86, k), r: 0, i, a: angle(i, v) }
+          }
+          const feet = motion.dragged(ghost, (v) => (v < SLIP + 0.02 ? motion.hops(stops, v) : hung(v)))
+          const h = feet(u)
+          const seen = u < SLIP + 0.02 || Math.abs(h.a) < 84
+
+          // the dot is always one row further up, off just before the paws come down
+          const dots = []
+          LAND.forEach((at, i) => {
+            const y = (k) => (v) => edge(k, v)[1] - S * 0.008
+            if (!i) dots.push({ at: 0, x: seat(0), y: y(0), hard: 0 })
+            const off = at - (i < 5 ? 0.07 : 0.05)
+            dots.push({ at: off + (i < 5 ? 0.24 : 0.12), from: off, x: seat(i + 1), y: y(i + 1), up: S * mix(0.13, 0.05, i / last), hard: 0.4 })
+          })
+          // out of the spin it goes up, waits, and comes down on the last word
+          const over = middle - R * 1.02
+          dots.push({ at: SLIP + 0.42, from: SLIP + 0.1, x: W / 2 + S * 0.05, y: over - S * 0.12, up: S * 0.02, hard: 0 })
+          const line = L(END)
+          const perch = (v) => edge(END, v)[1] - S * 0.008
+          dots.push({ at: STOP + 0.16, from: STOP - 0.2, x: W / 2 + line.wide * 0.3, y: perch, up: S * 0.16, hard: 0.5 })
+          dots.push({ at: STOP + 0.5, from: STOP + 0.28, x: W / 2 + line.wide * 0.12, y: perch, up: S * 0.07, hard: 0.4 })
+          dots.push({ at: STOP + 1.05, from: STOP + 0.66, x: W + S * 0.3, y: middle - S * 0.35, up: S * 0.05, hard: 0 })
+          const d = motion.throws(dots, u)
+
+          const cam = {
+            zoom: keys([[0, 1], [2.3, 1.05], [SLIP, 1.12], [STOP - 0.2, 1], [STOP + 0.9, 1.08]], u),
+            r: keys([[1.9, 0], [SLIP, -1.6], [SLIP + 0.5, 1.2], [STOP, 0]], u),
+            hits: LAND.map((at, i) => [at, mix(0.009, 0.004, i / last)]),
+          }
+          const rows = () => {
+            const now = turn(u)
+            for (let i = Math.floor(now) - 4; i <= Math.ceil(now) + 4; i++) {
+              const a = angle(i, u)
+              if (Math.abs(a) > 86) continue
+              const p = place(i, u)
+              const line = L(i)
+              const front = Math.exp(-((a / 13) ** 2))
+              const lit = i >= 0 && i <= last ? u - LAND[i] : 9
+              const weight = i >= 0 && i <= last ? ring(lit, 20, 7) * mix(1, 0.35, i / last) : 0
+              const side = seat(i) - W / 2
+              g.save()
+              g.translate(W / 2, p.y)
+              // the row gives way where the ghost comes down
+              g.rotate(((weight * 5 * Math.sign(side)) * Math.PI) / 180)
+              g.scale(p.near, p.near * p.sy)
+              g.translate(-W / 2, tall / 2 - line.base)
+              motion.word(g, line, line.letters, list.color, (l) => {
+                const far = Math.abs(l.mid - W / 2 - side) / S
+                const k = ring(lit - far * 0.22, 24, 9) * Math.exp(-((far / 0.12) ** 2))
+                // the dot's colour runs through the word it has just left
+                const wave = Math.exp(-(((lit - 0.02 - far * 0.55) / 0.09) ** 2)) * (lit < 1 ? 1 : 0)
+                return { sy: 1 - k * 0.22, y: k * S * 0.006, blur: Math.max(0, (Math.abs(a) - 14) / 60) * S * 0.0125, o: mix(0.62, 1, front) * smooth((86 - Math.abs(a)) / 34), color: motion.blend(motion.blend(C.faded, list.color, front), dot.color, wave) }
+              })
+              g.restore()
+            }
+          }
+          motion.paper(g, paper)
+          motion.camera(g, u, cam, () => {
+            rows()
+            if (seen)
+              motion.ghost(g, u, ghost, feet, {
+                pose: [[-9, 'ready'], [LAND[1] + 0.05, 'cheer'], [LAND[2] - 0.1, 'ready'], [LAND[4], 'strain'], [SLIP - 0.02, 'fright'], [SLIP + 0.3, 'squeeze'], [STOP + 0.1, 'droopy'], [STOP + 0.62, 'stern']],
+                look: [[-9, 0.2, -0.8], [LAND[0] + 0.1, -0.7, -0.8], [LAND[1] + 0.1, 0.7, -0.8], [LAND[2] + 0.1, -0.7, -0.8], [LAND[3] + 0.1, 0.4, -0.8], [SLIP, 0, 0.8], [STOP + 0.2, 0.9, -0.5], [STOP + 0.55, 0.7, -0.4], [STOP + 0.8, 1, -0.2]],
+                reach: u > SLIP ? { L: [[SLIP, null], [SLIP + 0.04, 30, 108]], R: [[SLIP, null], [SLIP + 0.04, 170, 108]] } : undefined,
+                seed: 9,
+              })
+            motion.dot(g, d, dot.size, dot.color)
+          })
+        }),
+      )
+      window.ready = motion.ready
+      motion.still()
+    </script>
+  </body>
+</html>

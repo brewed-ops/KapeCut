@@ -1,0 +1,76 @@
+# In step
+
+Beads hang on strings from one white line, and every string swings to its own beat. It looks like a mess. It is a name: each string carries the squares that one column of the letters needs, so it can be read only while they all hang the same way. A small actor tries to stop them one by one and fails. Then it gets up on the line and moves that.
+
+Before any code, write in one sentence what the strings are in this film (tools, people, days), what stopping one by one looks like, and what the line is. The name is in the picture from the third second on; nobody may see it before the strings agree.
+
+Sizes below are parts of the picture's short side `S`. In the world `y` is 0 at the line and grows downwards, the floor is at 0.84. Times are seconds.
+
+## Colours
+
+| Use | Colour |
+|---|---|
+| The wall | `#19351d`, `#28592f` where the lamp points, `#0c1a0e` where it does not |
+| Its squares | `#4c7a53` at 34% |
+| Out of step | `#7b9484` |
+| In step, and the field behind a marked word | `#97f9a2` |
+| The line, the slip | `#fafcfa` |
+| Words on the slip | `#0e1f11` |
+
+The bright green has to be earned: a string gets it when it is in step or held still. It turns white for 0.35 at that moment.
+
+## Type
+
+`Step Grotesk` (Bricolage Grotesque, in `fonts/`), loaded by `motion.js`.
+
+- What is said: weight 800, 0.074, in a white slip that grows word by word. One word of each line gets the green field (`mark` on the Part, else the longest). `motion.slip`.
+- The count: 0.046, under the slip. `motion.tally`.
+- The name: the condensed cut at 800, cut into squares of 0.0225, 0.9 wide and 0.5 high. `motion.strings` does it for any word; 3 to 7 letters read best.
+
+Lines of 2 to 6 words, the shorter the better.
+
+## Layout
+
+- The line at a quarter from the top, the beads below it, the slip at 1.39 from the top, the count under that. They stay there in every Scene.
+- The actor is 0.17 wide: small on the floor, then on top of it all.
+- One square of the wall is two beads wide (`CELL`, 0.045). When the strings hang still the name sits in the squares.
+- Every bead throws its shadow 0.03 to the right and 0.042 down on the wall. That is the depth: keep it.
+
+## Motion
+
+- **Adrift**: each string swings 17 to 32 degrees at its own speed (4.1 to 6.6 radians a second). `motion.adrift`. The lower beads come 0.055 later for each 1 of length, so a string bends a little.
+- **Held**: a string stops in 0.12 when the actor's head is under it, and is off again 0.5 after it left. The stays get shorter: 1.15, 0.5, 0.4, 0.35.
+- **The throw**: the actor hangs on one string through 26, 26, 44 and 72 degrees, lets go, turns once in 0.72 and lands on the line, which gives way by 0.06.
+- **The beat**: ten hops, 0.475 apart. Each dents the line (`hits`, `motion.sag`) and the dent runs out to both sides at 1.5 a second. A string joins as the actor passes: 0.55 from its own swing to the common one. Each swings a little after the one to its left, so what is in step moves as a wave.
+- **As one**: the wave gets slower and wider, up to 41 degrees, while the strings close up until the whole name swings as a sheet. The camera goes along and leans by a ninth of the angle. Then it dies away in 2 s.
+- **The light** goes through the name once, from left to right, in 0.7.
+- **One hop**: 10 degrees that run from the middle to both ends and back to rest in 1.2.
+- **Camera**: `motion.view` with `x`, `y`, `zoom`, `r`. Close (1.75) for the one string, about 1 for the rest.
+- **Blur**: `motion.film` around every Scene draws a fast Frame up to 32 times and averages.
+
+## Pace
+
+29 s, six Scenes. A calm first 2 s, then noise and a chase that gets quicker, a throw, a steady beat for 5 s, the widest swing at 21 s, and then 1.5 s in which nothing moves and the name is there. The last Frame is the first one: one string, one actor under it.
+
+The strings swing on through every cut: a Scene adds its `START` to its own time. When you change a Scene's length, change the `START` of those after it.
+
+## Avoid
+
+- The name in plain letters anywhere before the end.
+- A string that joins without the actor passing over it.
+- More than one marked word in a line.
+- Bright green on anything that is not in step.
+- Beads that fall, break or fly off. They only swing.
+
+## The actor
+
+`wispy.js` draws Wispy, a small ghost, from its Part: place, size and turn. Its poses, paws, look and mouth are listed at the top of the file. Wispy belongs to BrewedOps and is not under the MIT License of the rest: keep it for films about Wispy. For another film use the user's own figure or product, small and with a clear foot to land on. `motion.hops` gives its feet (`x`, `y`, `r`, `sx`, `sy`).
+
+## The examples
+
+- `examples/scene-1.html`: one string, then all of them.
+- `examples/scene-2.html`: the actor stops one after the other; they slip.
+- `examples/scene-3.html`: it holds on, is thrown, and lands on the line.
+- `examples/scene-4.html`: the beat; the strings join from left to right.
+- `examples/scene-5.html`: they swing as one and come to rest as the name.
+- `examples/scene-6.html`: the name, one hop, and back to the one string.
