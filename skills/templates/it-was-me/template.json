@@ -1,0 +1,10 @@
+{
+  "version": 1,
+  "name": "It was me",
+  "line": "A small ghost watches the crime film it made, paws on its mouth, until the film finds the thief.",
+  "kinds": ["story", "teaser", "app"],
+  "goodFor": "A reaction to something you made: a film, a page, a game, shown on the screen where it was made",
+  "bring": "One proud line, the thing itself, three short words for the floor, and the line that turns the first one round",
+  "colors": ["#1c0e0a", "#ff6020", "#8fb0ff", "#d98a3c", "#3a140a", "#fff6e8"],
+  "formats": ["9:16"]
+}

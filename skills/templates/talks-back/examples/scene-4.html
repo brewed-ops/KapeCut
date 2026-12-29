@@ -1,0 +1,116 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="UTF-8" />
+    <title>My turn</title>
+    <style>html, body { margin: 0; } canvas { display: block; }</style>
+  </head>
+  <body>
+    <canvas id="c" width="1080" height="1920"></canvas>
+    <script src="../kc-parts.js"></script>
+    <script src="../three.js"></script>
+    <script src="../motion.js?v=1"></script>
+    <script>
+      const { W, H, S } = motion.page()
+      const { mix, smooth, out, into, clamp, spring, ring, along, way, C } = motion
+      const said = (id, text, from, to, size = 0.105) => ({ id, lane: 'type', text, from, to, x: W / 2 - S * 0.45, y: H / 2 + S * 0.31, w: S * 0.9, h: S * 0.15, size: S * size, color: '#ffffff', ease: 'pop' })
+      const box = { x: W / 2 - S * 0.28, y: H / 2 - S * 0.43, w: S * 0.56, h: S * 0.66 }
+
+      const note = (id, text, from, to, color) => ({ id, lane: 'type', text, from, to, x: W / 2 - S * 0.46, y: H / 2 - S * 0.78, w: S * 0.92, h: S * 0.33, size: S * 0.3, color })
+      const job = (id, text, from, to) => ({ id, lane: 'type', text, from, to, x: W / 2 - S * 0.4, y: H / 2 + S * 0.485, w: S * 0.8, h: S * 0.075, size: S * 0.04, color: C.ink })
+      window.TOTAL = 7
+      window.EVENTS = [{ name: 'hic', t: 0.42 }, { name: 'burp', t: 0.95 }, { name: 'catch', t: 1.42 }, { name: 'thud', t: 2.72 }, { name: 'poke', t: 3.3 }, { name: 'name', t: 4.35 }, { name: 'bite', t: 5.72 }]
+      window.renderAt = kcParts(
+        [
+          { id: 'ground', lane: 'light', label: 'ground', from: 0, color: C.mint },
+          note('name', 'Wispy', 4.3, 7, '#ffffff'),
+          said('turn', 'My turn.', 1.5, 2.5),
+          { ...said('ow', 'Ow!', 3.42, 4.3, 0.15), x: W / 2 + S * 0.05, w: S * 0.44 },
+          job('job', 'Making a friend', 2.2, 7),
+          { id: 'ghost', lane: 'layout', label: 'the ghost', from: 0, ...box, homeX: box.x, homeY: box.y, homeW: box.w, homeH: box.h, color: C.white },
+          { id: 'box', lane: 'layout', label: 'the box', from: 2.38, x: W / 2 + S * 0.09, y: H / 2 - S * 0.14, w: S * 0.36, h: S * 0.36, homeX: W / 2 + S * 0.09, homeY: H / 2 - S * 0.14, homeW: S * 0.36, homeH: S * 0.36, color: C.clay },
+        ],
+        motion.film({
+          back: (g, u, p) => {
+            motion.ground(g, u, p.ground)
+            motion.note(g, u, p.name, (i, n) => {
+              const k = spring(u - p.name.from - i * 0.05, 300, 13)
+              return { sx: k, sy: k, r: 0.1 * ring(u - p.name.from - i * 0.05, 12, 4) * (i % 2 ? 1 : -1), y: 0.012 * Math.sin(u * 2.4 + i) }
+            })
+          },
+          actors: (u, p) => {
+            const [HIC, BURP, CATCH] = [0.42, 0.95, 1.42]
+            const LAND = p.box.from + 0.34
+            const POKE = LAND + 0.58
+            const side = clamp(spring(u - 1.95, 45, 12), 0, 1.05)
+            const hic = ring(u - HIC, 22, 7)
+            const swell = smooth((u - BURP + 0.3) / 0.24) * (1 - smooth((u - BURP + 0.02) / 0.05))
+            const burp = ring(u - BURP, 19, 6)
+            const catched = ring(u - CATCH, 18, 6)
+            const thud = ring(u - LAND, 20, 7)
+            const poke = u < POKE ? smooth((u - POKE + 0.05) / 0.05) : Math.exp(-8 * (u - POKE)) * Math.cos(23 * (u - POKE))
+            const EAT = 5.72
+            // the cursor swings down on the box, up again, and down once more
+            const jab = smooth((u - POKE + 0.4) / 0.24) * -0.22 + smooth((u - POKE + 0.13) / 0.13) * 1.22 - smooth((u - POKE - 0.05) / 0.4) + smooth((u - EAT + 0.5) / 0.42) * 0.86 - smooth((u - EAT - 0.1) / 0.3) * 0.86
+            const laugh = smooth((u - POKE - 0.35) / 0.2) * (1 - smooth((u - 4.95) / 0.3))
+            const ha = laugh * Math.sin((u - POKE) * 20)
+            const sy = 1 + 0.012 * Math.sin((u + 20.1) * 2.6) + 0.1 * hic + 0.14 * swell - 0.24 * burp - 0.08 * catched + 0.035 * thud + 0.03 * ha
+            const sx = 1 / Math.sqrt(sy) * (1 + 0.05 * swell)
+            const size = mix(1, 0.86, side)
+            const X = -0.47 * side
+            // the right paw goes up for the catch, then holds on to it
+            const up = smooth((u - 1.0) / 0.25)
+            const paw = [(0.12 - 0.13 * side) * up - 0.36 * jab, (0.36 - 0.06 * side) * up + 0.17 * jab + 0.03 * ha, 0.24 * up + 0.28 * Math.max(0, jab)]
+            const at = [X + size * (0.66 + paw[0]), size * (0.38 + paw[1]) * sy, 0.35 + paw[2]]
+            const roll = 0.3 - 0.12 * side - 1.62 * jab - 0.16 * catched + 0.05 * ha
+            const grip = motion.held(at, roll, 0.72)
+            const f = clamp((u - BURP) / (CATCH - BURP))
+            const hand = u < BURP ? null : f < 1 ? { ...grip, x: mix(X + 0.02, grip.x, f), y: mix(0.72, grip.y, f) + 3.1 * f * (1 - f), z: mix(0.5, grip.z, f) + 1.2 * f * (1 - f), roll: roll + (1 - f) * 9.4, size: 0.72 * clamp(f * 7 + 0.25) } : u < EAT + 0.03 ? { ...grip, size: 0.72 * (1 - 0.4 * smooth((u - EAT + 0.02) / 0.05)) } : null
+            const ghost = {
+              x: X, size, y: 0.03 * Math.abs(ha),
+              yaw: along(u, [[0, 0], [1.05, 0.2, 90, 14], [1.6, 0, 60, 12], [2.1, 0.42, 45, 11], [4.6, 0.12, 40, 11], [5.2, 0.36, 60, 12], [6.35, 0, 60, 12]]),
+              roll: -0.04 * side - 0.06 * jab + 0.05 * ring(u - EAT, 14, 4),
+              body: { sx, sz: sx, sy, bend: 0.06 * ring(u - 1.95, 8, 2.6) + 0.09 * jab * side - 0.04 * poke, lean: -0.14 * swell + 0.12 * Math.max(0, burp), belly: 0.1 + 0.16 * swell - 0.1 * smooth((u - BURP) / 0.1), hem: 1,
+                dents: [{ x: 0.16, y: 0.42, z: 0.52, r: 0.12, px: 0.05, py: 0.05, pz: 0.22 * Math.max(0, hic) + 0.1 * (u < BURP ? smooth((u - 0.36) / 0.1) : 0) * (1 - smooth((u - BURP + 0.12) / 0.1)) }] },
+              seed: 42.21, color: p.ghost.color, blush: 1.1,
+              look: [along(u, [[0, 0], [HIC + 0.05, 0.2, 200, 20], [BURP + 0.05, 0.7, 200, 20], [1.6, 0, 160, 18], [2.1, 0.9, 120, 18], [4.7, 0.1, 90, 16], [5.2, 0.9, 120, 18], [6.3, 0, 160, 18]]), along(u, [[0, 0], [HIC + 0.05, -1, 200, 20], [BURP + 0.05, 1, 200, 20], [1.6, 0, 160, 18], [2.1, -0.1, 120, 18], [LAND, -0.4, 160, 18], [4.7, 0, 90, 16], [5.2, -0.3, 120, 18], [6.3, 0, 160, 18]])],
+              eyes: { happy: u < 0.34 ? 1 : laugh > 0.4 ? 1 : 0, size: 1 + 0.16 * smooth((u - 0.4) / 0.08) * (1 - smooth((u - 1.5) / 0.2)) + 0.24 * smooth((u - EAT - 0.06) / 0.08), open: motion.blink(u, [BURP - 0.12, 1.75, LAND - 0.02, 5.03, 6.28, 6.46]), lid: along(u, [[0, 0], [2.95, 0.25, 160, 20], [POKE, 0, 200, 22]]) },
+              mouth: { w: along(u, [[0, 0.13], [HIC, 0.05, 300, 18], [BURP - 0.03, 0.17, 700, 34], [BURP + 0.3, 0.11, 200, 18], [POKE + 0.3, 0.13, 260, 18], [5.0, 0.11, 100, 16], [EAT + 0.06, 0.05, 400, 24]]), o: along(u, [[0, 0.012], [HIC, 0.05, 300, 18], [BURP - 0.28, 0.014, 300, 24], [BURP - 0.03, 0.17, 700, 34], [BURP + 0.3, 0.06, 200, 18], [2.0, 0.013, 200, 20], [POKE + 0.3, 0.1, 260, 18], [5.0, 0.013, 100, 16], [EAT + 0.06, 0.055, 400, 24]]) + 0.012 * ha, smile: along(u, [[0, 0.055], [HIC, 0, 200, 20], [BURP + 0.3, 0.04, 200, 18], [EAT + 0.06, 0, 300, 24]]) },
+              paws: [{ y: 0.06 * laugh, x: 0.1 * laugh, z: 0.05 * laugh }, { x: paw[0], y: paw[1], z: paw[2] }],
+            }
+            const fall = clamp((u - p.box.from) / 0.34)
+            const awake = u - POKE - 0.14
+            const bite = u - EAT
+            const reach = smooth((u - EAT + 0.13) / 0.11) * (1 - smooth((u - EAT - 0.12) / 0.25))
+            const chew = smooth((bite - 0.2) / 0.1) * (1 - smooth((bite - 0.75) / 0.1)) * Math.sin(bite * 19)
+            const by = 1 + 0.14 * reach - 0.2 * ring(bite - 0.14, 18, 7) + 0.04 * chew - 0.3 * thud - 0.12 * Math.max(0, poke) + 0.1 * ring(awake, 20, 7) + 0.014 * Math.sin(u * 2.9) * (awake > 0 ? 1 : 0)
+            const bx = 1 / Math.sqrt(Math.max(0.4, by))
+            const box = u < p.box.from ? null : {
+              x: 0.63 + 0.04 * Math.max(0, poke) - 0.1 * reach, z: 0.12 * reach, size: 0.72, y: fall < 1 ? 4 * (1 - fall * fall) : 0.1 * Math.max(0, Math.sin(clamp(awake / 0.24) * Math.PI)),
+              yaw: along(u, [[0, 0.5], [POKE + 0.1, -0.32, 90, 11], [4.5, -0.1, 40, 11], [EAT - 0.12, -0.45, 400, 30], [EAT + 0.4, 0, 60, 12]]), roll: 0.5 * (1 - fall) + 0.14 * reach - 0.1 * ring(u - LAND, 13, 6) - 0.05 * Math.max(0, poke),
+              body: { box: 0.97, ball: 0.03, sx: bx, sz: bx, sy: by, bend: 0.1 * ring(u - POKE, 15, 5), dents: [{ x: -0.5, y: 0.62, z: 0.2, r: 0.26, px: 0.24 * Math.max(0, poke), py: 0, pz: 0 }] },
+              color: p.box.color, paint: -1, blush: 0, seed: 4,
+              look: [along(u, [[0, 0], [POKE + 0.2, -1, 200, 20], [4.6, 0, 90, 16], [5.3, -0.9, 160, 18], [EAT + 0.4, 0, 160, 18]]), 0.25 * (1 - smooth((u - 4.6) / 0.3)) + 0.3 * smooth((u - 5.3) / 0.2) * (1 - smooth((u - EAT) / 0.2))],
+              eyes: { y: 0.67, each: [{ x: -0.25, on: spring(awake, 420, 15) }, { x: 0.25, on: spring(awake - 0.06, 420, 15) }], size: 1.12, happy: bite > 0.8 ? 1 : 0, open: motion.blink(u, [POKE + 0.42, 4.7, EAT + 0.73]), lid: along(u, [[0, 0], [4.0, 0.4, 160, 20], [EAT - 0.12, 0, 300, 24]]), stern: 0.6 },
+              mouth: { y: 0.42, on: spring(awake - 0.03, 420, 16), w: along(u, [[0, 0.08], [4.05, 0.07, 160, 18], [EAT - 0.13, 0.27, 800, 40], [EAT, 0.12, 1400, 60], [EAT + 0.8, 0.13, 260, 16]]), o: along(u, [[0, 0.1], [4.0, 0.013, 200, 20], [EAT - 0.13, 0.24, 800, 40], [EAT, 0.012, 1600, 70]]) + 0.012 * Math.max(0, chew), smile: along(u, [[0, 0], [4.05, -0.03, 160, 18], [EAT - 0.13, 0, 400, 34], [EAT + 0.8, 0.055, 260, 16]]) },
+              paws: [{ on: 0 }, { on: 0 }],
+            }
+            return {
+              ground: p.ground.color,
+              camera: { far: along(u, [[0, 7.2], [2.0, 7.46, 30, 10], [4.4, 7.2, 6, 5]]), y: 0.5 - 0.03 * thud },
+              actors: [motion.follow(p.ghost, ghost), box && motion.follow(p.box, box)],
+              hand,
+            }
+          },
+          front: (g, u, p) => {
+            motion.pill(g, u, p.job)
+            motion.says(g, u, p.turn)
+            motion.says(g, u, p.ow)
+          },
+        }),
+      )
+      window.ready = motion.ready
+      motion.still()
+    </script>
+  </body>
+</html>
