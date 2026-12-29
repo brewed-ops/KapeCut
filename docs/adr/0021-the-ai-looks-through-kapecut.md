@@ -12,11 +12,19 @@ small, it works the same for Claude and Codex, and nothing is lost with a sessio
    as Scenes with exact lengths (`plan.ts`). No AI does sums with cuts.
 2. The film round. The AI writes the plan first, `.kapecut/plan.json`, then a Scene at a time. The Timeline shows what is still to come from that plan.
 3. What the user asked for meanwhile, a round each.
-4. KapeCut draws every Scene in a hidden page of its own (`renderer/agent/look.ts`), and checks it: it opens and draws, it is not
+4. KapeCut draws every Scene in a hidden window of its own (`src/main/film/look-window.ts`, `renderer/agent/look.ts`), and checks it: it opens and draws, it is not
    empty, words at rest stay in the picture, out of the apps' buttons and off each other, a clip and its voice are at the same second, the
    cuts are where the video has them. Then a look round: the AI gets six Frames of each Scene in one picture, and the faults. **At most two such rounds** after a film, the
    second only when a fault is left. After a change KapeCut checks by itself, and starts one more round only when the change broke something.
 5. What is still wrong then is told to the user in plain words.
+
+**Why a window of its own.** At first the check ran in the editor's page. Reading a drawn picture back waits for the graphics card, some 300 ms for a
+heavy Scene, and that wait was the editor's: 1 to 13 Frames a second for as long as the check took. Now the editor only hands over what it alone knows
+(`look-job.ts`: what is saved, the hand edits, the captions, the lengths of the sounds) and gets the faults and pictures back. The window is made for one check and
+destroyed at its end, with all its memory; Stop destroys it too, so a Scene that never ends hangs nothing else. The windows still share one graphics card, which does one
+thing after the other. So each Scene there draws in pieces of some 8 ms and waits for the card after each (`src/preload/look.ts`): the same calls, so the same picture, and
+the editor's Frames come in between. That costs the check about an eighth more time. Which Scene it is at goes to the editor as
+`film:at` (its file, its number, how many).
 
 **On disk**, in `.kapecut/film/`: `run.json` (what is next, and the faults), `asks.json` (every request and its answer), and what is laid ready.
 So Go on works after a crash or a dead battery: it begins at the step that was not done. `step` is how far the whole film is: `film`, `look`, `done`, or `left`
@@ -39,6 +47,7 @@ one line per Scene and then the first page, and Claude's effort is `medium` for 
 **Known limits.** Words drawn on a second canvas, or behind a mask, are not checked. Words over a picture that has see-through parts count as covered by it. The
 two look rounds cost time and tokens on every film, also on one without a fault: a fault no rule knows is only seen by looking.
 
+Considered: having those Scenes draw on the processor (`willReadFrequently`): one with WebGL then took five times as long, and its pictures were not the same.
 Considered: check-scenes.mjs started by KapeCut (it needs Chrome or Edge on the user's computer, and Playwright for stills); a server the AI
 calls for a still (a second way in for programs, and one more thing that can be refused); one long session that is resumed (it carries all of the
 film's text into each small change, and is gone with the program's own history).

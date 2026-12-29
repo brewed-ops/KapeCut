@@ -1,0 +1,64 @@
+import { contextBridge, ipcRenderer } from 'electron'
+import type { LookAt, LookBridge } from '../renderer/agent/look-job'
+import type { Seen } from '../renderer/agent/film'
+
+// For the window that checks the film (src/main/film/look-window.ts). It runs in that page and in each Scene it opens, before any script of theirs.
+if (process.isMainFrame) {
+  // All that page can say to main. Taken once, before any Scene loads, as in index.ts.
+  const bridge: LookBridge = {
+    job: () => ipcRenderer.invoke('look:job'),
+    at: (at: LookAt) => ipcRenderer.send('look:at', at),
+    done: (seen: Seen[]) => ipcRenderer.send('look:done', seen),
+  }
+  let taken = false
+  contextBridge.exposeInMainWorld('kapecutLook', {
+    take: () => {
+      if (taken) throw new Error('The KapeCut bridge is already taken')
+      taken = true
+      return bridge
+    },
+  })
+} else contextBridge.executeInMainWorld({ func: inPieces })
+
+/**
+ * Has a Scene draw a picture in pieces, and wait after each until the graphics card is done with it. All windows share that card, and it does one thing after
+ * the other: a picture with a few thousand strokes and blurs, sent at once, keeps the editor's own Frames waiting for a third of a second. What is
+ * drawn is the same, call for call. It runs in the Scene's page, so it names nothing from out here.
+ */
+function inPieces() {
+  const PIECE = 8 // ms of the card, half a Frame of the editor
+  const BLURRED = 40 // strokes that cost as much as one with a filter
+  const glass = new OffscreenCanvas(1, 1).getContext('webgl')
+  const pixel = new Uint8Array(4)
+  if (glass) {
+    const texture = glass.createTexture()
+    glass.bindTexture(glass.TEXTURE_2D, texture)
+    glass.bindFramebuffer(glass.FRAMEBUFFER, glass.createFramebuffer())
+    glass.framebufferTexture2D(glass.FRAMEBUFFER, glass.COLOR_ATTACHMENT0, glass.TEXTURE_2D, texture, 0)
+    addEventListener('pagehide', () => glass.getExtension('WEBGL_lose_context')?.loseContext()) // the browser keeps only some 16 of them
+  }
+  /** Until all that was drawn on a canvas is there. A pixel read back is the one thing that waits for it. */
+  const done = (canvas: HTMLCanvasElement | OffscreenCanvas) => {
+    if (!glass) return
+    try {
+      glass.texImage2D(glass.TEXTURE_2D, 0, glass.RGBA, glass.RGBA, glass.UNSIGNED_BYTE, canvas)
+      glass.readPixels(0, 0, 1, 1, glass.RGBA, glass.UNSIGNED_BYTE, pixel)
+    } catch {} // one that may not be read: it draws on without a wait
+  }
+  let sent = 0 // since the last wait, in strokes
+  let piece = BLURRED // how many go in one, by how long the last ones took
+  for (const { prototype } of [CanvasRenderingContext2D, OffscreenCanvasRenderingContext2D] as unknown as { prototype: Record<string, (...args: unknown[]) => unknown> }[])
+    for (const name of ['stroke', 'fill', 'fillText', 'strokeText', 'fillRect', 'strokeRect', 'drawImage']) {
+      const own = prototype[name]
+      prototype[name] = function (this: CanvasRenderingContext2D, ...args) {
+        own.apply(this, args)
+        sent += this.filter === 'none' && !this.shadowBlur ? 1 : BLURRED
+        if (sent < piece) return
+        const from = performance.now()
+        done(this.canvas)
+        const took = performance.now() - from
+        piece = Math.max(10, Math.min(600, piece * Math.max(0.4, Math.min(1.5, PIECE / took))))
+        sent = 0
+      }
+    }
+}

@@ -1,4 +1,4 @@
-import { NO_SCENES, parseProject, parseStart, projectUrl, type Audio, type Project, type SceneEntry, type Size, type Start } from './viewer/project'
+import { NO_SCENES, parseProject, parseStart, projectUrl, scaleSize, type Audio, type Project, type SceneEntry, type Size, type Start } from './viewer/project'
 import { filmBeats, type Beat } from './viewer/events'
 import { filmParts, fullColour, partsOn, type FilmPart, type Part } from './viewer/parts'
 import { createEdits, editKey, merge, valuesAt, type EditChanges, type Edits, type SceneEdits } from './viewer/edits'
@@ -6,6 +6,7 @@ import { askedOutside, openScene, ownValues, partTimes, sceneBeats, sceneParts, 
 import { createTransport, MAX_SPEED } from './viewer/transport'
 import { frameAt } from './viewer/project-time'
 import { createSmooth } from './viewer/smooth'
+import { smallCopy } from './viewer/small'
 import type { Frames } from './timeline/range'
 import { createMixer, type Mix } from './viewer/joins'
 import { sceneLayout, type SceneState } from './viewer/scene-layout'
@@ -24,7 +25,6 @@ import { ASK_LABELS, ASKS, brokenAsk } from './agent/asks'
 import { brokenSays, isOurs, onOurs, setOurs } from './agent/ours'
 import { connectPrompt, editablePrompt, filmPrompt, fixPrompt, partsPrompt, referencePrompt, restylePrompt, sceneFixPrompt, stylePrompt } from './agent/connect-prompt'
 import { wireRun, type RunOf } from './agent/run-ui'
-import { lookAt, watched } from './agent/look'
 import { PLAN, readPlan, toCome, type FilmList, type Plan } from './agent/film'
 import { showFirst } from './timeline/to-come'
 import { isConnected, wireAgentStatus } from './agent/status-ui'
@@ -172,16 +172,8 @@ function showName(name: string, detail = '') {
 
 // A Scene's page, one however many Strips it has. total: unknown until it first opens. drawError: its renderAt threw, kept
 // until a draw passes (error: it failed to open). thumbs: its pictures by Scene time, '' for one that could not be taken. given: the hand edits they
-// were taken with.
-type Slot = { file: string; frame: HTMLIFrameElement; total?: number; error?: string; drawError?: string; thumbs?: Map<number, string>; given?: string; parts?: Part[]; beats?: Beat[]; skipped?: string[] }
-
-// A small copy of the Scene canvas as it is now, longest side 192 px (sharp at 2x in the 96 px list slot).
-function smallCopy(c: HTMLCanvasElement) {
-  const k = 192 / Math.max(c.width, c.height)
-  const t = Object.assign(document.createElement('canvas'), { width: Math.round(c.width * k), height: Math.round(c.height * k) })
-  t.getContext('2d')!.drawImage(c, 0, 0, t.width, t.height)
-  return t.toDataURL()
-}
+// were taken with. drawn: the Scene time its canvas shows, and the edits it is drawn with; undefined when that is not known. asked: which draw was the last.
+type Slot = { file: string; frame: HTMLIFrameElement; total?: number; error?: string; drawError?: string; thumbs?: Map<number, string>; given?: string; drawn?: { at: number; given: string }; asked?: object; parts?: Part[]; beats?: Beat[]; skipped?: string[] }
 
 // The Project time over the page's own reload for a new Design size or fps; taken once, so any other open starts at 0.
 const KEPT_TIME = 'kept-time'
@@ -202,6 +194,8 @@ async function openProject(dir: string, opened: Project & { name: string }, path
   let layout = sceneLayout([], project.fps)
   let film: FilmPart[] = [] // every Part in Project time, new after each reload
   let shown: Slot | undefined // the Scene page on screen
+  let begun = false // the film opened: from here somebody is at work, and a picture may not hold up the cursors
+  let same = false // the next draw is the one a reload ends with
   let peeking: { scene: number; file: string; sceneTime: number } | null = null // what a trim's drag has the Stage show instead
   const lengths = new Map<string, number>() // of every Scene that opened, also once it left the film
   let drawing: Promise<unknown> = Promise.resolve() // the last draw, done or not
@@ -218,6 +212,16 @@ async function openProject(dir: string, opened: Project & { name: string }, path
     if (!pathname.startsWith('/project/')) return
     const file = decodeURIComponent(pathname.slice('/project/'.length))
     return { size: project.size, edits: handEdits.of(file), captions: captionsOf(file) }
+  }
+  /** Every draw of a Scene's page in the viewer goes through here, so a reload can tell a picture that is there already. */
+  const draw = (slot: Slot, at: number): unknown => {
+    slot.drawn = undefined
+    const is = { at, given: givenNow(slot) }
+    const mine = (slot.asked = {})
+    const later = win(slot).renderAt?.(at)
+    if (!later) slot.drawn = is
+    else void Promise.resolve(later).then(() => slot.asked === mine && (slot.drawn = is), () => {}) // unless it was asked for something else meanwhile
+    return later
   }
   /** Hands an open Scene its edits as they are now, and reads its Parts again. */
   const applyEdits = (slot: Slot) => {
@@ -261,7 +265,7 @@ async function openProject(dir: string, opened: Project & { name: string }, path
     if (!next && [...slots.values()].some((s) => s.given !== undefined && s.given !== givenNow(s))) void queueSave('edits.json') // a picture was taken mid-drag
     return true
   }
-  Object.assign(window, { kapecutVideo: (url: string, from?: Window) => watched(openVideo(url, nearest(project.fps)), url, from) }) // what a Scene's /kc-video.js calls (ADR 0007, 0017)
+  Object.assign(window, { kapecutVideo: (url: string) => openVideo(url, nearest(project.fps)) }) // what a Scene's /kc-video.js calls (ADR 0007, 0017)
   Object.assign(window, { kapecutEdits: Object.assign(giveEdits, { preview }) })
   // The way in for every edit of a Part (#102): shown at once, then written into edits.json by main, which gives it to Undo by
   // its name. The file is read again after the last write, as main may have refused one. hold: as in saveEdit.
@@ -385,6 +389,7 @@ async function openProject(dir: string, opened: Project & { name: string }, path
       const head = await fetch(src, { method: 'HEAD' })
       if (!head.ok) throw new Error(`Scene file ${slot.file} ${head.status === 404 ? 'not found in the Project' : 'could not be read'}`)
       const loaded = new Promise((r) => slot.frame.addEventListener('load', r, { once: true }))
+      slot.drawn = slot.asked = undefined
       slot.frame.src = `${src}?v=${Date.now()}`
       await loaded
       // The canvas is the Scene's output (ADR 0001): show it alone at 0,0, as Export does, whatever the page's own CSS.
@@ -404,18 +409,49 @@ async function openProject(dir: string, opened: Project & { name: string }, path
     }
   }
 
-  /** Small pictures of an open Scene at these times, '' for one that could not be taken. The page is left on the last of them. */
+  /** Small pictures of an open Scene at these times, '' for one that could not be taken. The page is left on the last of them: by then all are
+   *  taken, and what they resolve to is still being made. */
   const smallAt = async (slot: Slot, times: readonly number[]) => {
-    const taken: string[] = []
+    const taken: Promise<string>[] = []
     for (const at of times) {
       try {
-        await win(slot).renderAt!(at)
+        await draw(slot, at)
         const canvas = canvasOf(slot)
-        taken.push(canvas ? smallCopy(canvas) : '')
+        taken.push(canvas ? smallCopy(canvas) : Promise.resolve(''))
       } catch {
-        taken.push('')
+        taken.push(Promise.resolve(''))
       }
     }
+    return taken.map((picture) => picture.catch(() => ''))
+  }
+  /** The same from a page of its own, as small as they are: a Scene can take the graphics card half a second for one at full size, which stops the
+   *  cursors too. One at a time. null: this Scene cannot be opened small, or its picture says nothing (it threw). */
+  const SMALL = 384 // px, the longest side: twice what is kept, so its edges stay smooth
+  let smallOnes: Promise<unknown> = Promise.resolve()
+  const smallApart = (slot: Slot, times: readonly number[]): Promise<string[] | null> => {
+    const taken = smallOnes.then(async () => {
+      const scale = SMALL / Math.max(project.size.w, project.size.h)
+      const { w, h } = scaleSize(project.size, scale)
+      const frame = Object.assign(document.createElement('iframe'), { className: 'export', width: String(w), height: String(h) })
+      try {
+        document.body.append(frame)
+        const loaded = new Promise((r) => frame.addEventListener('load', r, { once: true }))
+        frame.src = `${projectUrl(slot.file)}?scale=${scale}&v=${Date.now()}`
+        await loaded
+        const page = frame.contentWindow as unknown as SceneWindow
+        const canvas = () => page.document.getElementById('c') as unknown as HTMLCanvasElement
+        await openScene(page, project.size, times[0], scale)
+        const taken = [smallCopy(canvas())]
+        for (const at of times.slice(1)) taken.push((await page.renderAt!(at), smallCopy(canvas())))
+        const made = await Promise.all(taken)
+        return made.every(Boolean) ? made : null
+      } catch {
+        return null
+      } finally {
+        frame.remove()
+      }
+    })
+    smallOnes = taken
     return taken
   }
   // Takes the pictures a Scene's Strips have not got yet, then draws Project time t again on the page that shows it.
@@ -426,17 +462,20 @@ async function openProject(dir: string, opened: Project & { name: string }, path
     const missing = [...slot.thumbs.keys()].filter((at) => slot.thumbs!.get(at) === undefined)
     if (!missing.length) return
     slot.given = givenNow(slot)
+    const { thumbs } = slot
     // A Strip's thumbnail is the middle of what it shows, drawn by the Scene itself, then back to the Frame on screen. With
     // a sync renderAt all of it runs before the next paint (awaits are microtasks), so no flash and a WebGL buffer is still there.
     // shortcut: an async renderAt can flash the middle Frame on screen; capture off screen if a real Scene shows it.
     // A failed capture (tainted canvas) costs only the thumbnail: the Scene itself plays and exports.
-    const w = win(slot)
+    const apart = begun && (await smallApart(slot, missing))
+    if (apart) return missing.forEach((at, i) => thumbs.set(at, apart[i]))
     const taken = await smallAt(slot, missing)
-    missing.forEach((at, i) => slot.thumbs?.set(at, taken[i]))
     try {
       const now = slotAt(t)
-      await w.renderAt!(now.slot === slot ? now.sceneTime : 0)
+      if (now.slot === slot) await draw(slot, now.sceneTime) // one that is not on screen is drawn again before it shows
     } catch {} // the next draw says so, on the Stage
+    const made = await Promise.all(taken)
+    missing.forEach((at, i) => thumbs.set(at, made[i]))
   }
 
   const showSceneError = (scene: string, error: string) =>
@@ -456,7 +495,7 @@ async function openProject(dir: string, opened: Project & { name: string }, path
         on = slots.get(file)!
         const [slot, canvas] = [on, canvasOf(on)]
         if (!canvas) throw new Error(`${file} has no canvas`)
-        return { canvas, renderAt: async (time) => (await win(slot).renderAt!((at = time)), going()) }
+        return { canvas, renderAt: async (time) => (await draw(slot, (at = time)), going()) }
       })
       mixing = undefined
       // One that is late still shows while the next is on its way, or a slow Scene would show nothing of its join.
@@ -491,6 +530,8 @@ async function openProject(dir: string, opened: Project & { name: string }, path
     const { slot, sceneTime, scene } = held ? { ...peeking!, slot: held } : slotAt(t)
     tl.at(t, scene)
     const me = ++draws
+    const ends = same
+    same = false
     scenes.mark(scene)
     $('scene-name').textContent = slot.file
     $('scene-count').textContent = `${scene + 1} of ${laid.length}`
@@ -535,7 +576,8 @@ async function openProject(dir: string, opened: Project & { name: string }, path
     }
     let drawn: unknown
     try {
-      drawn = win(slot).renderAt?.(sceneTime)
+      // A reload ends with a draw of the Frame on screen. A Scene can take the graphics card half a second for it, which stops every window: never for the same picture.
+      drawn = ends && slot === shown && slot.drawn?.at === sceneTime && slot.drawn.given === givenNow(slot) ? undefined : draw(slot, sceneTime)
     } catch (e) {
       failed(e)
     }
@@ -626,11 +668,11 @@ async function openProject(dir: string, opened: Project & { name: string }, path
       await drawing // a join copies the page as it is drawn (#107)
       const slot = slots.get(at.file)
       const taken = slot && !slot.error && !exporting && !tr.reloading && !replay.covers() ? await smallAt(slot, times) : []
-      if (tr.reloading) return taken
+      if (tr.reloading) return Promise.all(taken)
       try {
         await render(tr.time) // what `peeking` says by now: the drag may be over
       } catch {} // the Stage says what a Scene threw
-      return taken
+      return Promise.all(taken)
     },
     pause: () => tr.pause(),
   }, hand, dir)
@@ -753,7 +795,7 @@ async function openProject(dir: string, opened: Project & { name: string }, path
     frame: async (file, t) => {
       const slot = slots.get(file)!
       if (slot.error) throw new Error(slot.error)
-      await win(slot).renderAt!(t)
+      await draw(slot, t)
       const canvas = canvasOf(slot)
       if (!canvas) throw new Error(`${file} has no canvas`)
       return canvas
@@ -776,11 +818,13 @@ async function openProject(dir: string, opened: Project & { name: string }, path
     overlay: (edits) => {
       const { slot, sceneTime } = slotAt(tr.time)
       if (tr.reloading || !slot || slot.error || slot !== shown) return !edits
+      if (!edits && slot.drawn?.at === sceneTime) return true // nothing was laid over it: a hand's edits forget what is drawn
       const own = handEdits.of(slot.file)
+      slot.drawn = slot.asked = undefined
       setEdits(win(slot), edits ? { ...own, ...Object.fromEntries(Object.entries(edits).map(([id, now]) => [id, { ...own[id], ...now }])) } : own)
       if (!edits) return void Promise.resolve(render(tr.time)).catch(() => {}), true // the Stage says what a Scene threw
       try {
-        return !(win(slot).renderAt!(sceneTime) as unknown) // one that draws later cannot follow a hand
+        return !win(slot).renderAt!(sceneTime) // one that draws later cannot follow a hand
       } catch {
         return false
       }
@@ -790,7 +834,7 @@ async function openProject(dir: string, opened: Project & { name: string }, path
       const canvas = slot === shown && canvasOf(slot)
       if (!canvas) return () => {}
       try {
-        if (win(slot).renderAt!(sceneTime) as unknown) return () => {} // a WebGL picture is there only right after it was drawn
+        if (!keepsPicture(canvas) && draw(slot, sceneTime)) return () => {} // a WebGL picture is there only right after it was drawn
         const copy = Object.assign(document.createElement('canvas'), { className: 'stage-copy', width: canvas.width, height: canvas.height })
         copy.getContext('2d')!.drawImage(canvas, 0, 0)
         slot.frame.after(copy)
@@ -979,6 +1023,7 @@ async function openProject(dir: string, opened: Project & { name: string }, path
         await Promise.all(list.map((s) => load(s, s === slot ? sceneTime : 0)))
         retime() // what each Strip shows now, which its picture is of
         await Promise.all([...slots.values()].map((s) => takeThumbs(s, t)))
+        begun = true
       } finally {
         retime() // even after a throw: the list, Notes and Timeline show the lengths and errors the Scenes have now
         void placeSounds() // the voices of clips go where their pictures are now
@@ -994,6 +1039,7 @@ async function openProject(dir: string, opened: Project & { name: string }, path
           filmBeats(layout, (file) => slots.get(file)!.beats ?? []),
         )
         if (before) carried.after(before)
+        same = true
       }
       return { total: layout.duration }
     })
@@ -1074,7 +1120,7 @@ async function openProject(dir: string, opened: Project & { name: string }, path
     }
     if (changed.includes('project.json') || others.some(isAudio)) void loadAudio(!others.some(isAudio))
     // A saved file no Scene is named after (a script, an image) may be used by any Scene. Dotfiles and .git
-    // (editor swap files, git) are not. Folders never arrive: watchProject drops them.
+    // (editor swap files, git) are not, nor is one no page ever asked for (below). Folders never arrive: watchProject drops them.
     const shared = others.some((f) => !slots.has(f) && !isAudio(f) && !/(^|\/)\./.test(f))
     // Nothing new to open: a film that plays goes on (a marker put in while it plays has project.json read again).
     const { speed } = tr
@@ -1089,7 +1135,7 @@ async function openProject(dir: string, opened: Project & { name: string }, path
     saved.add(file)
     return queue
   }
-  kapecut.onFileSaved((file, own) => {
+  kapecut.onFileSaved((file, own, _copied, asked) => {
     // Notes never change a Scene. Main sends notes.json only when someone else (Claude) wrote it.
     if (file === 'notes.json') return void notes.reload().then((done) => live.saved(file, done))
     if (/^notes(\.json\.|\/note-\d+\.png)/.test(file)) return // the Notes' pictures, and temp files of a notes.json write
@@ -1101,16 +1147,21 @@ async function openProject(dir: string, opened: Project & { name: string }, path
     if (own && fileKind(file) !== 'video') return
     if (fileKind(file) === 'audio' && !isAudio(file)) return // a sound file off the Timeline: only the Library shows it
     if (file === PLAN) return void showPlan()
+    if (!asked && !slots.has(file) && !isAudio(file) && file !== 'project.json' && file !== 'edits.json') return // what the AI keeps for itself: no Scene is any different
     byOthers ||= !own
     queueSave(file).then(() => showPlan())
   })
   // Main asks for the AI, which cannot see its own film (#118): what is saved by then, and never in the middle of an Export.
-  kapecut.agent.onFilm(async (ask, stopped) => {
+  kapecut.agent.onFilm(async (ask, stopped, look) => {
     byOthers = true // what is new by then is the AI's: the Crew goes on with what it carries
     await queueSave('project.json')
     while ((exporting || exportQueued) && !stopped()) await new Promise((r) => setTimeout(r, 500))
     if (projectError) return [{ file: 'project.json', total: null, frames: 0, faults: [{ kind: 'broken', scene: 'project.json', why: projectError }], notes: [], jumps: [], picture: null }]
-    if (ask.kind === 'look') return lookAt({ size: project.size, fps: project.fps, platforms: project.platforms ?? [], scenes: project.scenes, audio: project.audio, edits: handEdits.saved, lengthOf: lengthOfSound, url: projectUrl }, ask.look, stopped)
+    if (ask.kind === 'look') {
+      const given = Object.fromEntries([...new Set(project.scenes.map(fileOf))].map((file) => [editKey(file), { edits: handEdits.saved(file), captions: captionsOf(file) }]))
+      const lengths = Object.fromEntries(project.audio.map(({ file }) => [file, lengthOfSound(file)]).filter(([, s]) => s !== undefined)) as Record<string, number>
+      return look({ size: project.size, fps: project.fps, platforms: project.platforms ?? [], scenes: project.scenes, audio: project.audio, given, lengths })
+    }
     return layout.rows().map(({ file, start }): FilmList[number] => {
       const edits = handEdits.saved(file)
       const said = new Map(captionsOf(file).map((c) => [c.id, c.text]))
@@ -1203,7 +1254,11 @@ async function openProject(dir: string, opened: Project & { name: string }, path
         return exportProject(
           { ...project, audio },
           states(),
-          (file) => slots.get(file)!.frame,
+          (file) => {
+            const slot = slots.get(file)!
+            slot.drawn = slot.asked = undefined // it may draw in this page itself
+            return slot.frame
+          },
           resolution,
           range,
         )
@@ -1494,6 +1549,15 @@ async function openForExport(size: Size, files: string[], resolution: Size & { s
 function loadedBy(frame: HTMLIFrameElement) {
   const all = frame.contentWindow?.performance.getEntriesByType('resource') ?? []
   return all.map((e) => new URL(e.name).pathname).filter((p) => p.startsWith('/project/')).map((p) => decodeURIComponent(p.slice('/project/'.length)))
+}
+
+/** A canvas drawn on in 2D has its picture until the next draw. */
+function keepsPicture(canvas: HTMLCanvasElement) {
+  try {
+    return !!canvas.getContext('2d')
+  } catch {
+    return false // it draws through an OffscreenCanvas
+  }
 }
 
 /** A Scene's renderAt threw: render has shown its Scene error already. */
