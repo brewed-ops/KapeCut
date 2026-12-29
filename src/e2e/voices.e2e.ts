@@ -117,19 +117,19 @@ test('a voice used whole plays without a gap', () => {
 test('a voice that another program changed plays as it is now; one that is damaged says so, one that is gone too', () =>
   open([cut('a.html', 10, 13)], async (page, dir) => {
     const lane = page.locator('#lanes > div').first()
-    const put = (data: Buffer | string) => {
+    const put = async (data: Buffer | string) => {
       writeFileSync(join(src, 'next'), data)
-      renameSync(join(src, 'next'), join(dir, VOICE))
+      await expect(() => renameSync(join(src, 'next'), join(dir, VOICE))).toPass({ timeout: 5000 }) // Windows lets nobody replace it while the app reads it
     }
     await expect.poll(() => decoded(page)).toBeGreaterThan(3)
     const wave = lane.locator('.lane > svg path')
     const d = await wave.getAttribute('d')
-    put('no sound')
+    await put('no sound')
     await expect(lane.locator('.badge')).toBeVisible()
     await expect(lane).toContainText('not a sound file this app can play')
     rmSync(join(dir, VOICE))
     await expect(lane).toContainText('not found in the Project')
-    put(readFileSync(join(src, 'other.flac')))
+    await put(readFileSync(join(src, 'other.flac')))
     await expect(lane.locator('.badge')).toBeHidden()
     await expect(wave).not.toHaveAttribute('d', d!)
     await expect(page.locator('#export')).toBeEnabled()
