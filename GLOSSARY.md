@@ -190,6 +190,10 @@ _Avoid_: Claude (except for what only Claude Code has), AI, bot, model
 The eight named cursors that show the Agent's work by job: scenes, layout, type, camera, light, sound, code and review. A job, not a count of AIs: one Agent may do all eight, and one member may show two cursors.
 _Avoid_: agents, bots, swarm
 
+**Connect your AI**:
+The window that makes Claude Code or Codex ready for a **Run**: it installs it with its maker's own installer and opens its maker's sign-in page. Shown only while none is ready, or when the user changes it in Settings.
+_Avoid_: login, authenticate; the Connect prompt is another thing
+
 **Run**:
 One job the Agent does because the user pressed a button: KapeCut starts the user's own Claude Code or Codex in the Project folder, hears what it does and can stop it (ADR 0016). One at a time. In the interface it is "your AI", "Claude" or "ChatGPT".
 _Avoid_: session, task, process

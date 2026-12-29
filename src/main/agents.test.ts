@@ -175,3 +175,9 @@ describe('the command line', () => {
     for (const bad of ['a"b', 'a\nb', 'a\rb']) expect(() => launchLine('C:\\codex.cmd', [bad], 'win', {})).toThrow()
   })
 })
+
+test('an account whose plan does not have the program is told apart from no sign-in and a used-up plan', () => {
+  for (const [agent, words] of [['codex', 'To use Codex with your ChatGPT plan, upgrade to Plus: https://chatgpt.com/explore/plus.'], ['claude', 'Your account does not have access to Claude Code. Please run /login'], ['claude', 'Claude Code access has not been granted for this account. Contact your administrator.']] as const)
+    expect(meaning(agent, words)).toMatchObject({ kind: 'failed', reason: 'wrong-plan' })
+  expect(meaning('codex', 'You’ve hit your usage limit. Upgrade to Pro, or try again later.').kind).toBe('plan-used-up')
+})

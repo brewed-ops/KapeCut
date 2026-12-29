@@ -1,6 +1,8 @@
 import { contextBridge, ipcRenderer, webUtils } from 'electron'
 import type { AgentNews } from '../main/agent-bridge'
 import type { AgentName } from '../main/agents'
+import type { Problem, Progress } from '../main/connect'
+import type { Connected } from '../main/connect-bridge'
 import type { EditRole, MenuModel } from '../main/menu'
 import type { Settings, Theme } from '../main/settings'
 import type { Lost } from '../main/hand-wins'
@@ -167,6 +169,13 @@ const bridge = {
         for (const news of [...past, ...newer]) cb(news)
       })
     },
+  },
+  // Only an Agent's name: main picks the maker's installer and sign-in command (#112).
+  connect: {
+    look: (): Promise<Connected> => ipcRenderer.invoke('connect:look'),
+    begin: (agent: AgentName, again: boolean): Promise<'ready' | Problem | 'stopped'> => ipcRenderer.invoke('connect:begin', agent, again),
+    stop: (): Promise<void> => ipcRenderer.invoke('connect:stop'),
+    onProgress: (cb: (p: Progress) => void) => void ipcRenderer.on('connect:progress', (_e, p: Progress) => cb(p)),
   },
   activity: {
     read: (from: number | null): Promise<Activity> => ipcRenderer.invoke('activity:read', from),

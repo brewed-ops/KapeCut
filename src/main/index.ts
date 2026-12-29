@@ -4,6 +4,7 @@ import { homedir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { handleAgent } from './agent-bridge'
+import { handleConnect } from './connect-bridge'
 import { APP_URL, handle, isAppPage, on } from './app-sender'
 import { fileUnder } from './file-under'
 import { watchProject } from './watch-project'
@@ -21,9 +22,9 @@ import { handleTemplates, serveTemplates } from './template-bridge'
 import { handleUpdates } from './updates'
 import { blurs, ground, readSettings, withIdleMinutes, withLiveCursors, withSnapping, withTheme, writeSettings, type Settings } from './settings'
 import { runInstall } from './terminal'
-import { allPass, installSkill, mediaChecks, refreshPath, runChecks, skillState, withInstallDirs, type Checks } from './setup-checks'
+import { allPass, installSkill, mediaChecks, refreshPath, runChecks, skillState, withInstallDirs, withWindowsInstallDirs, type Checks } from './setup-checks'
 
-if (process.platform !== 'win32') process.env.PATH = withInstallDirs(process.env.PATH ?? '', homedir())
+process.env.PATH = process.platform === 'win32' ? withWindowsInstallDirs(process.env.PATH ?? '', process.env) : withInstallDirs(process.env.PATH ?? '', homedir())
 
 // The app page and the Project's Scenes share one origin so the viewer can call renderAt() inside the Scene frame.
 protocol.registerSchemesAsPrivileged([
@@ -87,6 +88,8 @@ function useProject(win: BrowserWindow, dir: string) {
 
 // The Agent KapeCut started, if any (ADR 0016). It works on the open Project only.
 let agent: ReturnType<typeof handleAgent> | undefined
+// Connect your AI (#112), while it installs or signs in.
+let connecting: ReturnType<typeof handleConnect> | undefined
 
 // A fresh page per Project, so nothing of the old one (Scene frame, transport, listeners) survives.
 async function openProject(win: BrowserWindow, dir: string) {
@@ -370,6 +373,14 @@ app.whenReady().then(() => {
       return (await dialog.showMessageBox(win, ask)).response === 0
     },
   })
+  connecting = handleConnect({
+    picked: () => settings.agent,
+    pick: (agent) => save({ ...settings, agent }).catch((e) => console.error('[kapecut] could not save which AI is used:', e)),
+    online: () => net.isOnline(),
+    tell: (p) => win.isDestroyed() || win.webContents.send('connect:progress', p),
+    done: () => hidden || win.isDestroyed() || (win.show(), app.focus({ steal: true })),
+  })
+  win.webContents.on('did-navigate', () => void connecting?.stop()) // its dialog went with the page
   // KAPECUT_PROJECT (set by the e2e tests) wins over the last opened Project.
   const start = [process.env.KAPECUT_PROJECT, readRecent()[0]].find(isFolder)
   if (start) onPass = () => useProject(win, start)
@@ -419,9 +430,9 @@ app.on('window-all-closed', () => app.quit())
 // With KapeCut closed no Project is open: Claude finds no Session file and stops, instead of trusting the last one.
 app.on('will-quit', (e) => {
   // The Agent and all it started end first: they would go on writing with nobody watching. Then this runs again.
-  if (agent?.busy()) {
+  if (agent?.busy() || connecting?.busy()) {
     e.preventDefault()
-    return void agent.stop().finally(() => app.quit())
+    return void Promise.all([agent?.stop(), connecting?.stop()]).finally(() => app.quit())
   }
   try {
     rmSync(sessionFile(), { force: true })
