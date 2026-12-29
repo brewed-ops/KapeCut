@@ -14,6 +14,9 @@ import type { Audio, Project, SceneEntry } from './viewer/project'
 /** The keys of project.json the page may change by itself (EDITABLE in src/main/project-files.ts). */
 export type Editable = { audio?: Project['audio']; platforms?: Project['platforms']; markers?: Project['markers']; scenes?: Project['scenes'] }
 
+/** An Audio file for the Export. length: seconds it is long, as the page decoded it. */
+export type ExportSound = Audio & { length?: number }
+
 /** What main offers the app page (src/preload/index.ts). */
 export type Bridge = {
   project: {
@@ -158,9 +161,9 @@ export type Bridge = {
   }
   export: {
     /** Throws naming a missing Audio file, or when ffmpeg cannot mix. */
-    check(audio: Audio[]): Promise<void>
+    check(audio: ExportSound[]): Promise<void>
     /** range: the Project time the video shows, when that is not the whole film. */
-    begin(defaultName: string, audio: Audio[], range?: Range): Promise<string | null>
+    begin(defaultName: string, audio: ExportSound[], range?: Range): Promise<string | null>
     write(data: Uint8Array, position: number): Promise<void>
     finish(): Promise<void>
     abort(): Promise<void>

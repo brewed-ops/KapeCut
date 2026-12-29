@@ -1,8 +1,10 @@
 import { stat } from 'node:fs/promises'
+import type { Audio } from '../renderer/viewer/project'
+import { gainPoints, playSound, readCut, type GainPoint } from '../renderer/viewer/sounds'
 import { fileUnder } from './file-under'
 
 /** An Audio file of the Project (file as project.json names it), resolved to its path on disk. */
-export type AudioInput = { file: string; path: string; start: number; volume: number }
+export type AudioInput = Audio & { path: string; length?: number }
 
 /** The seconds of the film a video shows. */
 export type Range = { start: number; end: number }
@@ -11,21 +13,24 @@ const isNumber = (n: unknown): n is number => typeof n === 'number' && Number.is
 
 /**
  * The Project's Audio files (project.json's `audio`, as the page sends it) as ffmpeg inputs. Throws naming the first
- * file that is missing. start and volume go into an ffmpeg filter string, so anything but a plain number is refused.
+ * file that is missing. Its numbers go into an ffmpeg filter string, so anything but a plain number is refused. length: seconds the
+ * file plays, as the page decoded it, so a piece ends in the Export where it ends in the app; not known, it is left out.
  */
 export async function audioInputs(dir: string, list: unknown): Promise<AudioInput[]> {
   if (!Array.isArray(list)) throw new Error('Audio must be a list')
   const inputs: AudioInput[] = []
   for (const a of list) {
-    const { file, start, volume } = a ?? {}
+    const { file, start, volume, length } = a ?? {}
     if (typeof file !== 'string') throw new Error('Audio must list {file, start, volume}')
     if (!isNumber(start) || start < 0 || !isNumber(volume) || volume < 0 || volume > 1) throw new Error(`Audio file ${file} has a bad start or volume`)
+    if (length !== undefined && (!isNumber(length) || length < 0)) throw new Error(`Audio file ${file} has a bad length`)
+    const cut = readCut(a, `Audio file ${file}: audio`)
     // The same containment rule that serves it to the editor: encode each part so fileUnder's decode gives the name back.
     const path = fileUnder(dir, '/' + file.split('/').map(encodeURIComponent).join('/'))
     if (!path) throw new Error(`Audio file ${file} must be inside the Project folder`)
     const found = await stat(path).catch(() => null)
     if (!found?.isFile()) throw new Error(`Audio file ${file} is missing from the Project`)
-    inputs.push({ file, path, start, volume })
+    inputs.push({ file, path, start, volume, ...cut, ...(length !== undefined && { length }) })
   }
   return inputs
 }
@@ -38,9 +43,34 @@ export function readRange(range: any): Range | undefined {
   return { start, end }
 }
 
+const RATE = 48000
+const samples = (seconds: number) => Math.round(seconds * RATE)
+
+/** The points of a gain as an ffmpeg expression of t, for aeval: a straight line between two, sample by sample as WebAudio ramps. */
+function gainText(points: GainPoint[]) {
+  return points.slice(1).reduceRight(
+    (rest, p, i) => {
+      const a = points[i]
+      return `if(lt(t,${p.time}),${a.gain}+(t-${a.time})*${(p.gain - a.gain) / (p.time - a.time)},${rest})`
+    },
+    String(points.at(-1)!.gain),
+  )
+}
+
+/** The filters that cut a sound to the piece that plays and give it its volume, on 48 kHz stereo. undefined: nothing of it plays. */
+function pieceOf(a: AudioInput) {
+  const play = playSound(a, a.length ?? Infinity)
+  if (!play.len) return
+  // Counted in samples of the file, as WebAudio counts, whatever times the file gives them.
+  const cut = a.from || a.to !== undefined ? `atrim=start_sample=${samples(play.from)}${play.len < Infinity ? `:end_sample=${samples(play.from + play.len)}` : ''},` : ''
+  const points = gainPoints(a, play)
+  const gain = gainText(points)
+  return cut + (points.length > 1 ? `asetpts=N/SR/TB,aeval='val(0)*(${gain})|val(1)*(${gain})':c=same` : `${cut && 'asetpts=N/SR/TB,'}volume=${a.volume}`)
+}
+
 /**
- * ffmpeg args that copy the encoded H.264 into out (faststart, BT.709 tags) and, when there is audio, mix every file at
- * its start and volume into one AAC track cut to the video's length. No audio: video only.
+ * ffmpeg args that copy the encoded H.264 into out (faststart, BT.709 tags) and, when there is audio, mix every file, cut and
+ * faded, at its start and volume into one AAC track cut to the video's length. No audio: video only.
  * range: the seconds of the film the video shows, when not all of it; the finished mix is cut to it.
  */
 export function remuxArgs(encoded: string, audio: AudioInput[], out: string, range?: Range) {
@@ -56,15 +86,16 @@ export function remuxArgs(encoded: string, audio: AudioInput[], out: string, ran
   // mono's FC from 5.1's, and channels other than FL FR FC SL SR BL BR (BC, FLC, FRC, LFE) are dropped; probe channel
   // layouts if Projects start using surround files.
   // normalize=0 keeps each file at its own volume, not 1/n. apad + -shortest: silence after the last sound, cut where
-  // the video ends. adelay takes at most 2^31-1 ms; a start that late is past any video anyway.
+  // the video ends. adelay counts samples (S), so the halves of a split meet; a start past 2^31-1 of them is past any video anyway.
+  // asetpts: a file cut in the middle of a block leaves a wrong length on it (atrim), and the AAC track then came out 0.02 s long.
   const lanes = audio.map(
     (a, i) =>
-      `[${i + 1}:a]pan=stereo|FL=FL+FC+0.707*SL+0.707*BL|FR=FR+FC+0.707*SR+0.707*BR,aresample=48000,volume=${a.volume},` +
-      `adelay=${Math.min(Math.round(a.start * 1000), 2 ** 31 - 1)}:all=1[a${i}]`,
+      `[${i + 1}:a]pan=stereo|FL=FL+FC+0.707*SL+0.707*BL|FR=FR+FC+0.707*SR+0.707*BR,aresample=${RATE},${pieceOf(a) ?? 'volume=0'},` +
+      `adelay=${Math.min(samples(a.start), 2 ** 31 - 1)}S:all=1[a${i}]`,
   )
-  // By sample, at the 48 kHz every input has by now: a Frame is a whole number of them at 30 and 60 fps.
-  const cut = range ? `,atrim=start_sample=${Math.round(range.start * 48000)}:end_sample=${Math.round(range.end * 48000)},asetpts=PTS-STARTPTS` : ''
-  const mix = `${audio.map((_, i) => `[a${i}]`).join('')}amix=inputs=${audio.length}:normalize=0,apad${cut}[mix]`
+  // By sample: a Frame is a whole number of them at 30 and 60 fps.
+  const cut = range ? `,atrim=start_sample=${samples(range.start)}:end_sample=${samples(range.end)},asetpts=N/SR/TB` : ''
+  const mix = `${audio.map((_, i) => `[a${i}]`).join('')}amix=inputs=${audio.length}:normalize=0,asetpts=N/SR/TB,apad${cut}[mix]`
   return [...head, ...audio.flatMap((a) => ['-i', a.path]), '-filter_complex', [...lanes, mix].join(';'),
     '-map', '0:v', '-map', '[mix]', ...video, '-c:a', 'aac', '-b:a', '192k', '-shortest', ...tail]
 }

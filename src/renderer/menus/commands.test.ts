@@ -105,6 +105,15 @@ test('comma and full stop nudge, ten Frames with Shift, whatever Shift makes of 
   expect(id(press('Escape', 'Escape'))).toBe('select-none')
 })
 
+test('the brackets are found by their place, as Alt makes other signs of them; alone they slip, with Alt they trim', () => {
+  const id = (e: KeyboardEvent) => c.commandFor(e, true)
+  expect(id(press('\u201c', 'BracketLeft', { altKey: true }))).toBe('trim-start') // what a Mac makes of Option and [
+  expect(id(press('\u2018', 'BracketRight', { altKey: true }))).toBe('trim-end')
+  expect([id(press('[', 'BracketLeft')), id(press('\u00fc', 'BracketLeft'))]).toEqual(['slip-back', 'slip-back'])
+  expect(id(press('b', 'KeyB', { metaKey: true }))).toBe('split')
+  expect(entry('trim-start', true)).toMatchObject({ key: '\u2325[' })
+})
+
 test('no key belongs to two commands', () => {
   const keys = c.MENUS.flatMap((m) => m.items).flatMap((i) => (i === '-' ? [] : [...(i.keys ?? [])]))
   expect(new Set(keys).size).toBe(keys.length)

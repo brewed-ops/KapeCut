@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { createAudio, peaks, wavePath } from './audio'
+import { createAudio, peaks, strongestHit, wavePath } from './audio'
 
 // An AudioContext stand-in that records what each source was asked to do. Its clock is set by hand.
 function fakeContext() {
@@ -73,6 +73,32 @@ describe('createAudio', () => {
     expect(sources[1].started![0]).toBeCloseTo(11.96)
   })
 
+  it('plays only the piece a sound is cut to, from the middle of it too, and not once that is over', () => {
+    const { ctx } = fakeContext()
+    const calls: number[][] = []
+    const make = ctx.createBufferSource
+    ctx.createBufferSource = () => ({ ...make(), start: (...args: number[]) => void calls.push(args) }) as unknown as ReturnType<typeof make>
+    const audio = createAudio(ctx as unknown as AudioContext)
+    audio.setLanes([{ ...lane(3, 10), from: 2, to: 6 }])
+    audio.play(1)
+    audio.play(4)
+    audio.play(7)
+    expect(calls).toEqual([
+      [12, 2, 4], // 2 s from now, 2 s into the file, for 4 s
+      [10, 3, 3],
+    ])
+  })
+
+  it('a fade is a line from where it is now to where it ends', () => {
+    const { ctx } = fakeContext()
+    const set: [string, number, number][] = []
+    ctx.createGain = () => ({ gain: { value: 1, setValueAtTime: (g: number, t: number) => set.push(['at', g, t]), linearRampToValueAtTime: (g: number, t: number) => set.push(['to', g, t]) }, connect: (n: unknown) => n, disconnect() {} })
+    const audio = createAudio(ctx as unknown as AudioContext)
+    audio.setLanes([{ ...lane(0, 10, 0.5), fadeIn: 2, fadeOut: 1 }])
+    audio.play(1)
+    expect(set).toEqual([['at', 0.25, 10], ['to', 0.5, 11], ['to', 0.5, 18], ['to', 0, 19]])
+  })
+
   it('mute silences the editor and unmute brings it back', () => {
     const { ctx } = fakeContext()
     const audio = createAudio(ctx as unknown as AudioContext)
@@ -95,6 +121,14 @@ describe('peaks', () => {
   it('never makes more buckets than samples', () => {
     expect(peaks([new Float32Array([0.5])], 4)).toEqual([0.5])
   })
+})
+
+describe('strongestHit', () => {
+  it('finds where a sound gets louder the most, inside the piece only', () => {
+    const p = [0, 0.1, 0.9, 0.5, 0.1, 0.6, 0.2]
+    expect([strongestHit(p, 0, 7), strongestHit(p, 3, 7)]).toEqual([2, 5])
+  })
+  it('an even sound has none', () => expect(strongestHit([0.5, 0.52, 0.5, 0.49], 0, 4)).toBeUndefined())
 })
 
 describe('wavePath', () => {

@@ -1,4 +1,5 @@
 import type { Audio } from './project'
+import { gainAt, gainPoints, playSound } from './sounds'
 
 /** An Audio file of the open Project: decoded (buffer) or failed (error), never both. */
 export type Lane = Audio & { buffer?: AudioBuffer; error?: string }
@@ -27,15 +28,23 @@ export function createAudio(ctx: AudioContext) {
       stop()
       const now = ctx.currentTime
       const lag = ctx.outputLatency || 0 // a sample started now is heard this much later, when the video is further on
-      for (const { buffer, start, volume } of lanes) {
-        const into = t + lag - start // seconds into the file; negative: it starts later
-        if (!buffer || into >= buffer.duration) continue
+      for (const sound of lanes) {
+        const { buffer, start } = sound
+        if (!buffer) continue
+        const play = playSound(sound, buffer.duration)
+        const into = t + lag - start // seconds into the piece that plays; negative: it starts later
+        if (into >= play.len) continue
         const src = ctx.createBufferSource()
         const gain = ctx.createGain()
         src.buffer = buffer
-        gain.gain.value = volume
+        const points = gainPoints(sound, play)
+        gain.gain.value = gainAt(points, Math.max(0, into))
+        if (points.length > 1) {
+          gain.gain.setValueAtTime(gain.gain.value, now + Math.max(0, -into))
+          for (const p of points) if (p.time > into && p.time > 0) gain.gain.linearRampToValueAtTime(p.gain, now + p.time - into)
+        }
         src.connect(gain).connect(master)
-        src.start(now + Math.max(0, -into), Math.max(0, into))
+        src.start(now + Math.max(0, -into), play.from + Math.max(0, into), play.len - Math.max(0, into))
         sources.push(src)
       }
     },
@@ -70,6 +79,17 @@ export function peaks(channels: Float32Array[], n: number) {
     for (const c of channels) for (let j = Math.floor((i * len) / n); j < Math.floor(((i + 1) * len) / n); j++) max = Math.max(max, Math.abs(c[j]))
     return max
   })
+}
+
+/** The bucket from `a` up to `b` where a sound gets louder the most, its hit; undefined for one that is even. */
+export function strongestHit(p: number[], a: number, b: number) {
+  let [best, rise] = [-1, 0]
+  let top = 0
+  for (let i = a; i < b && i < p.length; i++) {
+    top = Math.max(top, p[i])
+    if (i > a && p[i] - p[i - 1] > rise) [best, rise] = [i, p[i] - p[i - 1]]
+  }
+  return rise > top / 4 ? best : undefined
 }
 
 const num = (n: number) => +n.toFixed(3)

@@ -5,6 +5,7 @@ import { clamp, type CursorId, type Goal, type World } from '../crew/motion'
 import { $ } from '../dom'
 import { askFirst, menusChanged, provide } from '../menus/commands'
 import { peaks, type Lane as AudioLane } from '../viewer/audio'
+import { playSound } from '../viewer/sounds'
 import { fullColour, PART_LANES, type FilmPart } from '../viewer/parts'
 import type { Size } from '../viewer/project'
 import type { createTransport } from '../viewer/transport'
@@ -87,10 +88,13 @@ export function wireReplay(o: Wiring) {
     const film = o.film()
     const calm = matchMedia('(prefers-reduced-motion: reduce)').matches
     // The rows of the Audio files that are heard; a file that failed or starts after the end has none
-    const heard = o.lanes().flatMap(({ file, start, buffer }, row) => {
-      if (!buffer || start >= film.duration) return []
-      const channels = Array.from({ length: buffer.numberOfChannels }, (_, c) => buffer.getChannelData(c))
-      return [{ row, sound: { name: file, start, end: start + buffer.duration, peaks: peaks(channels, Math.ceil(buffer.duration * PEAKS_PER_SECOND)) } }]
+    const heard = o.lanes().flatMap((lane, row) => {
+      const { file, start, buffer } = lane
+      const { from, len } = playSound(lane, buffer?.duration ?? 0)
+      if (!buffer || !len || start >= film.duration) return []
+      const at = (t: number) => Math.round(t * buffer.sampleRate)
+      const channels = Array.from({ length: buffer.numberOfChannels }, (_, c) => buffer.getChannelData(c).subarray(at(from), at(from + len)))
+      return [{ row, sound: { name: file, start, end: start + len, peaks: peaks(channels, Math.ceil(len * PEAKS_PER_SECOND)) } }]
     })
     const plan: Plan = planReplay({ ...film, size: o.size, sounds: heard.map((h) => h.sound) }, calm)
 

@@ -1,11 +1,12 @@
 import { readPlatforms, type PlatformId } from '../zone/zone'
+import { readCut, type Cut } from './sounds'
 import { fileOf, readStrip, type SceneEntry } from './strips'
 
 export type { SceneEntry } from './strips'
 
 export type Size = { w: number; h: number }
-/** An Audio file: `file` inside the Project folder, played from `start` (Project time) at `volume` 0..1. */
-export type Audio = { file: string; start: number; volume: number }
+/** An Audio file: `file` inside the Project folder, played from `start` (Project time) at `volume` 0..1, whole or cut (sounds.ts). */
+export type Audio = { file: string; start: number; volume: number } & Cut
 /** A moment the user marked: `time` is Project time. id: what an edit finds it by; one the Agent wrote may have none. */
 export type Marker = { id?: string; time: number; name?: string }
 /** scenes: the Strips in play order, as project.json has them (ADR 0013). platforms: where it will be posted; left out until someone picked, in KapeCut or with the Agent. markers: left out until there is one. */
@@ -57,5 +58,5 @@ function parseAudio(a: any, i: number): Audio {
   if (outside(file)) throw new Error(`${key}.file "${file}" must be a file inside the Project folder`)
   if (!isNumber(start) || start < 0) throw new Error(`${key}.start must be seconds of Project time, 0 or more`)
   if (!isNumber(volume) || volume < 0 || volume > 1) throw new Error(`${key}.volume must be 0 to 1`)
-  return { file, start, volume }
+  return { file, start, volume, ...readCut(a, key) }
 }
