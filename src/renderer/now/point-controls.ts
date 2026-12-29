@@ -49,7 +49,7 @@ export function pointRow(hand: PartEdits, part: () => FilmPart) {
       if (t !== undefined && hand.mayEdit()) hand.save('Change easing of point', hand.change(part(), eased(values!, t, ease)))
     })
   })
-  controls.append(kinds, way)
+  controls.append(kinds)
   el.append(head, controls)
 
   return {
@@ -69,8 +69,9 @@ export function pointRow(hand: PartEdits, part: () => FilmPart) {
       }
       back.disabled = !times.some((t) => t < s - near)
       on.disabled = !times.some((t) => t > s + near)
-      way.hidden = t === undefined || t === times[0] // nothing comes before the first
-      if (!way.hidden) pick.value = easeAt(values, t!)
+      if (t === undefined || t === times[0]) return way.remove() // nothing comes before the first
+      if (!way.parentNode) controls.append(way) // once, or it would lose the focus
+      pick.value = easeAt(values, t)
     },
   }
 }

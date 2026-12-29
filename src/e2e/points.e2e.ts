@@ -140,7 +140,9 @@ test('on the Timeline a dot moves in time with a readout, by keys too, and is ta
     expect(square(dir).y.points[1]).toEqual([1, 100, 'even'])
     await undo(page)
     await expect.poll(() => square(dir)).toEqual(MOVING)
-    // Not past the one beside it.
+    // Not past the one beside it. The clip is drawn anew after the file: until then its dot is at 1 s.
+    const [bar, last] = [await boxOf(clip(page)), dots(page).nth(1)]
+    await expect.poll(async () => (await boxOf(last)).x).toBeGreaterThan(bar.x + bar.width / 2)
     await dragDot(page, 1, -2.9)
     await page.mouse.up()
     await expect.poll(() => square(dir).x.points[1][0]).toBeCloseTo(1 / 30, 4)

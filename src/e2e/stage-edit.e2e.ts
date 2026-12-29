@@ -368,7 +368,7 @@ test('the panel has only what the Part gives; colour and easing change with one 
   withFilm(async (page, dir, app) => {
     await click(page, 700, 650)
     const [film, eases] = [page.getByRole('group', { name: 'Colours of the film' }).getByRole('button'), page.getByRole('group', { name: 'Easing' }).getByRole('button')]
-    await expect(page.locator('#part-controls .row .head > span')).toHaveText(['Place', 'Colour', 'Easing'])
+    await expect(page.locator('#part-controls .row .head > span')).toHaveText(['Place', 'Colour', 'Easing', 'Points'])
     await expect(page.locator('#part-controls label')).toHaveText(['Left', 'Top', 'Width', 'Height'])
     await expect(film).toHaveCount(4)
     await film.nth(3).click()
@@ -398,7 +398,7 @@ test('the panel has only what the Part gives; colour and easing change with one 
     await expect.poll(() => undoName(app)).toBe('Undo Change easing')
 
     await click(page, 900, 150)
-    await expect(page.locator('#part-controls .row .head > span')).toHaveText(['Place', 'Colour'])
+    await expect(page.locator('#part-controls .row .head > span')).toHaveText(['Place', 'Colour', 'Points'])
     await control(page, 'Left').fill('99999')
     await page.keyboard.press('Enter')
     await expect(page.locator('#files-status')).toContainText('Left was not changed')
