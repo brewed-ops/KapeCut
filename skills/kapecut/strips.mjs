@@ -11,7 +11,9 @@ export const frameAt = (t, fps) => Math.floor(t * fps + EPS)
 
 export const MIN_SPEED = 0.25
 export const MAX_SPEED = 4
-export const JOINS = ['fade']
+/** The kinds of join, each with what it takes besides its length. */
+export const JOINS = { fade: [], dip: ['color'], push: ['side'], wipe: ['side'] }
+export const SIDES = ['right', 'left', 'top', 'bottom']
 const FIELDS = ['file', 'from', 'to', 'speed', 'hold', 'length', 'off', 'join']
 
 /** Entry `i` of `scenes` as an object. Throws a message for the user that names it. */
@@ -35,8 +37,14 @@ export function readStrip(entry, i) {
     if (!(seconds(length) && length > 0)) refuse('"length" must say how many seconds it holds, more than 0')
   } else if (length !== undefined) refuse('"length" goes with "hold" only')
   if (off !== undefined && typeof off !== 'boolean') refuse('"off" must be true or false')
-  if (join !== undefined && !(join && JOINS.includes(join.kind) && seconds(join.length) && join.length > 0 && Object.keys(join).length === 2))
-    refuse('"join" must be { "kind": "fade", "length": seconds }')
+  if (join !== undefined) {
+    if (!(join && Object.hasOwn(JOINS, join.kind) && seconds(join.length) && join.length > 0))
+      refuse('"join" must be { "kind": "fade", "length": seconds }, with "fade", "dip", "push" or "wipe" as its kind')
+    const more = Object.keys(join).find((k) => k !== 'kind' && k !== 'length' && !JOINS[join.kind].includes(k))
+    if (more) refuse(`"join" of the kind "${join.kind}" takes no "${more}"`)
+    if (join.color !== undefined && !/^#[0-9a-f]{6}$/i.test(join.color)) refuse('"join" takes a "color" such as "#000000"')
+    if (join.side !== undefined && !SIDES.includes(join.side)) refuse('"join" takes a "side" of "right", "left", "top" or "bottom"')
+  }
   return strip
 }
 
@@ -85,4 +93,31 @@ export function showsMoment(play, t, fps) {
   if (!play.speed) return Math.abs(t - play.from) < EPS
   if (t < play.from - EPS) return false
   return play.toEnd ? frameAt(intoStrip(play, t), fps) < play.frames : t < play.end - EPS
+}
+
+/**
+ * The Frames a join `length` seconds long has on each side of its cut, between Strips of `out` and `into` Frames. It takes at
+ * most half of each, so two joins never meet and a short Strip is still seen by itself. most: the Frames it could have here.
+ */
+export function joinFrames(length, out, into, fps) {
+  const most = 2 * Math.min(Math.floor(out / 2), Math.floor(into / 2))
+  const frames = Math.min(frameCount(length, fps), most)
+  return { before: Math.floor(frames / 2), after: Math.ceil(frames / 2), most }
+}
+
+/** How far a join is `past` seconds after its cut (under 0: before it). Even steps, over 0 on its first Frame and under 1 on its last. */
+export function joinProgress({ before, after }, past, fps) {
+  const f = Math.round(past * fps)
+  return ((Math.abs(past * fps - f) < EPS ? f : past * fps) + before + 1) / (before + after + 1)
+}
+
+/**
+ * The Scene time a playing Strip shows `into` seconds after its start when a join has it play on past its ends: what was
+ * trimmed off there, then its Scene's first or last Frame, held. total: its Scene's length. Inside its ends as momentAt.
+ */
+export function momentPast({ from, speed }, total, into, fps) {
+  const f = Math.round(into * fps)
+  const at = from + (Math.abs(into * fps - f) < EPS ? f / fps : into) * speed
+  if (!speed || at < 0) return speed ? 0 : from
+  return at < total - EPS ? at : from + (Math.max(0, frameCount((total - from) / speed, fps) - 1) / fps) * speed
 }

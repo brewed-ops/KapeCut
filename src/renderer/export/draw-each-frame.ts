@@ -1,4 +1,5 @@
 import type { Frames } from '../timeline/range'
+import type { Mix } from '../viewer/joins'
 import type { SceneLayout } from '../viewer/scene-layout'
 
 /** A Scene page open for the Export. */
@@ -9,6 +10,8 @@ type Options<S extends Scene> = {
   layout: SceneLayout
   /** The one page of a Scene, however many Strips it has. */
   page: (file: string) => S
+  /** Draws the two moments of a join as one picture (viewer/joins.ts). Left out: a film without joins. */
+  mix?: (mix: Mix, page: (file: string) => S) => Promise<S>
   fps: number
   /** Only these Frames of it. Left out: the whole film. */
   range?: Frames
@@ -20,11 +23,11 @@ type Options<S extends Scene> = {
 
 /**
  * Draws every Frame of the film in order and hands each to the encoder as one video. Whole-video Frame n is Project time
- * n / fps (less where a range starts), and the layout says which Scene shows then and at which Scene time, as for the viewer.
+ * n / fps (less where a range starts), and the layout says which Scene shows then and at which Scene time, or which two at a join, as for the viewer.
  * The canvas is captured right after renderAt resolves, with no task in between, so a WebGL canvas without
  * preserveDrawingBuffer still holds the Frame, as long as renderAt resolves in the task that drew (ADR 0001).
  */
-export async function drawEachFrame<S extends Scene>({ layout, page, fps, range, add, signal, onProgress }: Options<S>) {
+export async function drawEachFrame<S extends Scene>({ layout, page, mix, fps, range, add, signal, onProgress }: Options<S>) {
   const { frames } = layout
   if (!(frames >= 1)) throw new Error('Video has no length: set window.TOTAL to each Scene\'s duration in seconds')
   const [from, to] = range ? [range.from, Math.min(range.to, frames)] : [0, frames]
@@ -32,8 +35,9 @@ export async function drawEachFrame<S extends Scene>({ layout, page, fps, range,
   for (let n = from; n < to; n++) {
     signal.throwIfAborted()
     const { file, sceneTime } = layout.locate(n / fps)
-    const scene = page(file)
-    await scene.renderAt(sceneTime)
+    const both = mix && layout.mixAt(n / fps)
+    const scene = both ? await mix(both, page) : page(file)
+    if (!both) await scene.renderAt(sceneTime)
     await add(scene, (n - from) / fps, 1 / fps)
     onProgress((n + 1 - from) / (to - from))
   }

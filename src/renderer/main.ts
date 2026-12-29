@@ -5,7 +5,9 @@ import { createEdits, editKey, type EditChanges, type Edits } from './viewer/edi
 import { openScene, ownValues, partTimes, partValues, sceneBeats, sceneParts, setEdits, type SceneWindow } from './viewer/scene'
 import { createTransport, MAX_SPEED } from './viewer/transport'
 import { frameAt } from './viewer/project-time'
+import { createSmooth } from './viewer/smooth'
 import type { Frames } from './timeline/range'
+import { createMixer, type Mix } from './viewer/joins'
 import { sceneLayout, type SceneState } from './viewer/scene-layout'
 import { fileOf, stripOf } from './viewer/strips'
 import { createAudio, loadLanes, type Lane } from './viewer/audio'
@@ -79,7 +81,7 @@ function showError(message: string, label: string, fix?: string) {
 }
 
 // Fit the Scene's Design size into the Stage without changing its aspect ratio.
-function fit(size: Size, frame: HTMLIFrameElement) {
+function fit(size: Size, frame: HTMLElement) {
   const k = Math.min(well.clientWidth / size.w, well.clientHeight / size.h)
   stage.style.width = `${size.w * k}px`
   stage.style.height = `${size.h * k}px`
@@ -166,6 +168,7 @@ async function openProject(dir: string, opened: Project & { name: string }, path
   let peeking: { scene: number; file: string; sceneTime: number } | null = null // what a trim's drag has the Stage show instead
   const lengths = new Map<string, number>() // of every Scene that opened, also once it left the film
   let drawing: Promise<unknown> = Promise.resolve() // the last draw, done or not
+  let alone: Promise<unknown> = Promise.resolve() // the last one of a single Scene
   let draws = 0 // bumped per draw, so a slow async draw never shows its page over a later one
   const win = (slot: Slot) => slot.frame.contentWindow as unknown as SceneWindow
   // The values the user changed by hand (ADR 0015). A Scene asks for its own as it opens; its page here or in an Export.
@@ -264,7 +267,21 @@ async function openProject(dir: string, opened: Project & { name: string }, path
   const pages = () => [...new Set(laid.map(fileOf))]
   const lastSeen = new Map<string, string>() // the picture of a page that left the film, for the Scenes grid
   const thumbOf = (i: number) => slots.get(fileOf(laid[i]))?.thumbs?.get(layout.middle(i))
+  // The picture of a join, over the pages while it plays (#107). mixing: the one being drawn, and since when; next: the time asked for meanwhile, the newest.
+  const mixer = createMixer()
+  const joined = $('stage-join') as HTMLCanvasElement
+  Object.assign(joined, { width: project.size.w, height: project.size.h })
+  let mixing: { since: number } | undefined
+  const MIX_LIMIT = 15_000 // ms, as for a Scene to open: one that never answers must not keep the Stage
+  /** What is being drawn is of no use any more: its pages are replaced, or it never ends. */
+  const dropMix = () => {
+    mixing = next = undefined
+    alone = Promise.resolve()
+  }
+  let next: number | undefined
+  const smooth = createSmooth(project.fps, (a, b) => files.say(`${a === b ? `${a} drawn twice` : `${a} and ${b} drawn`} at once is more than this computer can do in time, so their join is not smooth here. The Export has every Frame of it`))
   const show = (slot: Slot) => {
+    joined.hidden = true
     shown?.frame.classList.remove('current')
     slot.frame.classList.add('current')
     shown = slot
@@ -352,8 +369,52 @@ async function openProject(dir: string, opened: Project & { name: string }, path
 
   const showSceneError = (scene: string, error: string) =>
     showError(error, 'Scene error', sceneFixPrompt({ project: dir, ...paths, scene, error }))
+  /** Draws the two moments of a join as one picture, one at a time: a time asked for meanwhile is drawn once this one is done. */
+  const drawMix = async (mix: Mix, t: number, me: number, scene: Slot): Promise<unknown> => {
+    let on = scene
+    let at = 0
+    const mine = (mixing = { since: performance.now() })
+    const going = () => {
+      if (mixing !== mine) throw new Error('dropped')
+    }
+    try {
+      await alone // an async Scene may still draw what it was asked for before
+      const picture = await mixer(mix, (file) => {
+        going()
+        on = slots.get(file)!
+        const [slot, canvas] = [on, canvasOf(on)]
+        if (!canvas) throw new Error(`${file} has no canvas`)
+        return { canvas, renderAt: async (time) => (await win(slot).renderAt!((at = time)), going()) }
+      })
+      mixing = undefined
+      // One that is late still shows while the next is on its way, or a slow Scene would show nothing of its join.
+      if ((me === draws || next !== undefined) && scene.frame.isConnected && !exporting) {
+        joined.getContext('2d')!.drawImage(picture, 0, 0)
+        if (scene.drawError ?? slots.get(mix.out.file)?.drawError ?? slots.get(mix.in.file)?.drawError) {
+          for (const { file } of [mix.out, mix.in]) if (slots.has(file)) slots.get(file)!.drawError = undefined
+          if (!projectError) stage.querySelector('.error')?.remove()
+        }
+        if (shown !== scene) show(scene)
+        joined.hidden = false
+        if (tr.sounds) smooth.drew(frameAt(t, project.fps), mix)
+        else smooth.left()
+      }
+    } catch (e) {
+      if (mixing !== mine) return
+      mixing = undefined
+      if (me === draws && next === undefined && on.frame.isConnected) {
+        on.drawError = `${on.file}: renderAt(${at.toFixed(2)}) failed: ${errorText(e)}`
+        if (!projectError) showSceneError(on.file, on.drawError)
+        show(scene)
+        throw new SceneThrew()
+      }
+    }
+    const later = next
+    next = undefined
+    if (later !== undefined) return render(later)
+  }
   // Draws Project time t. At a cut the next Scene page shows only once it has drawn, so no blank Frame shows.
-  const render = (t: number) => {
+  const render = (t: number): unknown => {
     const held = peeking && slots.get(peeking.file)
     const { slot, sceneTime, scene } = held ? { ...peeking!, slot: held } : slotAt(t)
     tl.at(t, scene)
@@ -374,6 +435,15 @@ async function openProject(dir: string, opened: Project & { name: string }, path
     if (slot.error) return show(slot)
     if (replay.covers()) return // pictures of the film hide it (#79)
     if (exporting) return // an Export may be drawing the viewer's own pages, so only the labels move
+    if (mixing && performance.now() - mixing.since < MIX_LIMIT) return void (next = t)
+    if (mixing) dropMix()
+    const mix = held ? undefined : layout.mixAt(t)
+    if (mix) {
+      const done = drawMix(mix, t, me, slot)
+      drawing = done.catch(() => {})
+      return done
+    }
+    smooth.left()
     // Only a throw from the Scene's own renderAt is a Scene error, at the Scene time it was given. Only the newest draw
     // decides it: an older one landing late says nothing about the Frame on screen.
     const failed = (e: unknown) => {
@@ -385,7 +455,9 @@ async function openProject(dir: string, opened: Project & { name: string }, path
       throw new SceneThrew()
     }
     const passed = () => {
-      if (me !== draws || !slot.drawError) return
+      if (me !== draws) return
+      joined.hidden = true
+      if (!slot.drawError) return
       slot.drawError = undefined
       if (!projectError) stage.querySelector('.error')?.remove()
     }
@@ -396,7 +468,7 @@ async function openProject(dir: string, opened: Project & { name: string }, path
       failed(e)
     }
     const done = Promise.resolve(drawn).then(passed, failed)
-    drawing = done.catch(() => {})
+    drawing = alone = done.catch(() => {})
     if (slot === shown) return done
     return done.then(() => me === draws && slot.frame.isConnected && show(slot))
   }
@@ -420,7 +492,7 @@ async function openProject(dir: string, opened: Project & { name: string }, path
   })
   $('note-tools').hidden = false
   $('timeline').hidden = false
-  new ResizeObserver(() => slots.forEach((s) => fit(project.size, s.frame))).observe(well)
+  new ResizeObserver(() => (slots.forEach((s) => fit(project.size, s.frame)), fit(project.size, joined))).observe(well)
   const audio = createAudio(new AudioContext()) // one per page: switching Projects reloads the page
   const tr = wireTransport(project.fps, render, audio, takeTime(dir), () => (replay.running() ? undefined : tl.range.loop())) // a replay plays the whole film
   const hand = wirePartEdits({
@@ -463,6 +535,7 @@ async function openProject(dir: string, opened: Project & { name: string }, path
     scenes: () => project.scenes,
     total: (file) => slots.get(file)?.total,
     follows: () => !!project.soundFollows,
+    cuts: () => layout.cuts(),
     peek: (at) => {
       peeking = at
       if (!tr.reloading) void Promise.resolve(render(tr.time)).catch(() => {}) // the Stage says what a Scene threw
@@ -490,6 +563,7 @@ async function openProject(dir: string, opened: Project & { name: string }, path
     select,
     parts: () => {
       const { scene } = layout.locate(tr.time)
+      if (layout.mixAt(tr.time)?.join.kind === 'push') return [] // it moves the picture from under them (#107)
       return partsOn(film, frameAt(tr.time, project.fps)).filter((p) => p.scene === scene)
     },
     values: valuesOf,
@@ -512,6 +586,7 @@ async function openProject(dir: string, opened: Project & { name: string }, path
     const tell = (past: boolean) => ((looked = key), stageEdit.past(past ? part : undefined), around.past(past ? part : undefined))
     if (!key || !handEdits.of(part.file)[part.id!]) return tell(false) // as its Scene has it
     lookSoon = setTimeout(async () => {
+      await drawing // a join copies the page as it is drawn (#107)
       if (key === looked) return
       const slot = slots.get(part.file)
       const canvas = slot && canvasOf(slot)
@@ -542,6 +617,7 @@ async function openProject(dir: string, opened: Project & { name: string }, path
     },
     canvas: () => {
       const { slot } = slotAt(tr.time)
+      if (!joined.hidden) return joined // what the user marks is the two at once
       return slot.error ? null : canvasOf(slot)
     },
     layout: () => layout,
@@ -713,6 +789,7 @@ async function openProject(dir: string, opened: Project & { name: string }, path
   const reload = (list: Slot[]) => {
     replay.stop()
     return tr.reload(async (t) => {
+      dropMix()
       try {
         const { slot, sceneTime } = slotAt(t)
         await Promise.all(list.map((s) => load(s, s === slot ? sceneTime : 0)))
@@ -870,6 +947,7 @@ async function openProject(dir: string, opened: Project & { name: string }, path
     queue = queue
       .catch(() => {})
       .then(replay.settled) // it may draw the same pages
+      .then(() => Promise.race([drawing, new Promise((r) => setTimeout(r, 3000))])) // and so may a join, or a Scene that never ends
       .then(async () => {
         const audio = await exportSounds()
         exportQueued = false // exportProject sets exporting from here, or refuses

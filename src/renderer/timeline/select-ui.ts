@@ -5,17 +5,19 @@ import { inTurn } from '../menus/turn'
 import { projectUrl, type Audio, type SceneEntry } from '../viewer/project'
 import { frameAt, frameCount } from '../viewer/project-time'
 import { playSound } from '../viewer/sounds'
-import { fileOf, plainEntry, stripOf } from '../viewer/strips'
+import { fileOf, plainEntry, stripOf, type Join } from '../viewer/strips'
 import { copied, edited, keepsLocked, moved, nearestCut, placed, removed, type Clip, type Film, type Row } from './film-edits'
 import type { PartEdits } from './part-edits'
 import { all, count, follow, has, joined, KINDS, NONE, only, toggled, upTo, type Kind, type Lists, type Selection, type Thing } from './selection'
 import { faded, louder, pointAdded, pointAt, pointMoved, pointRemoved, slipped, split as splitSound, trimmed as trimmedSound, trimRange, type End } from './sound-edits'
-import { split, trimmed, type Edge, type Ripple } from './strip-edits'
+import { split, trimmed, unjoined, type Edge, type Ripple } from './strip-edits'
 
 const MAC = document.documentElement.dataset.platform === 'darwin'
 type Keys = { shiftKey: boolean; ctrlKey: boolean; metaKey: boolean }
 /** What Split and the trims to the playhead do to what is picked of one kind: the lists it changes, the places picked then and how many things it cut, or why not. */
 type Cut = { change: Partial<Film>; places: readonly number[]; n: number; seek?: number; solo?: number[] } | string
+/** A thing that is picked by itself, never with others: a join (join-ui.ts). The keys for what is picked are its own then. says: undefined while it is not. */
+export type Alone = { says(): string | undefined; letGo(): void; remove(): void; nudge(frames: number, hold: string): void }
 const some = (n: number, one: string) => (n === 1 ? one : `${n} ${one}s`)
 /** What an edit of these is called, for Undo: "Remove Scene", "Move 2 sounds". */
 const named = (verb: string, strips: number, sounds: number, parts = 0) => {
@@ -68,6 +70,8 @@ export function wireSelect(o: {
   let clip: Clip | undefined
   const watchers: (() => void)[] = []
   const line = $('tl-selected')
+  let byItself: Alone | undefined
+  const isAlone = () => byItself?.says() !== undefined
   let end: { edge: Edge; was: number } | undefined // the end of the one Strip picked that the nudge keys trim, and how long that was then
 
   /** Where the one Strip is that is picked, with nothing else. */
@@ -78,7 +82,7 @@ export function wireSelect(o: {
       return n ? [`${n} ${one}${n === 1 ? '' : 's'}`] : []
     })
     const on = end && edgeStrip(picked)
-    const text = on ? `${end!.edge === 'start' ? 'Start' : 'End'} of ${fileOf(o.film().scenes[picked.strip[0]])}, ${(on.end - on.start).toFixed(2)}s long. Comma and full stop trim it` : what.length ? `${[what.slice(0, -1).join(', '), what.at(-1)].filter(Boolean).join(' and ')} selected` : line.textContent ? 'Nothing selected' : ''
+    const text = byItself?.says() ?? (on ? `${end!.edge === 'start' ? 'Start' : 'End'} of ${fileOf(o.film().scenes[picked.strip[0]])}, ${(on.end - on.start).toFixed(2)}s long. Comma and full stop trim it` : what.length ? `${[what.slice(0, -1).join(', '), what.at(-1)].filter(Boolean).join(' and ')} selected` : line.textContent ? 'Nothing selected' : '')
     if (line.textContent !== text) line.textContent = text
     for (const f of watchers) f()
     menusChanged()
@@ -98,6 +102,7 @@ export function wireSelect(o: {
   const set = (next: Selection) => {
     now()
     end = undefined
+    byItself?.letGo()
     picked = next
     changed()
   }
@@ -199,10 +204,11 @@ export function wireSelect(o: {
   }
   let hold = '' // the key press going on
   const nudge = (frames: number): Command => ({
-    enabled: () => now().sound.length + now().part.length > 0 || !!edge(),
+    enabled: () => now().sound.length + now().part.length > 0 || !!edge() || isAlone(),
     refused: () => now().strip.length && say('Scenes follow each other with no gap, so only sounds are nudged, and Parts inside a Scene. Press Shift+[ or Shift+] first to trim the start or the end of a Scene; Alt with an arrow key moves one'),
     run: (_row, e) => {
       if (!e?.repeat) hold = crypto.randomUUID()
+      if (isAlone()) return byItself!.nudge(frames, e ? hold : crypto.randomUUID())
       const on = edge()
       if (on) return void trim(on.at, on.edge, frames, { hold: e && hold, keepEnd: true })
       const { audio } = o.film()
@@ -432,9 +438,9 @@ export function wireSelect(o: {
     cut: { run: () => onlyParts() || (copy(unlocked(now())), remove('Cut')), enabled: () => !marked() && any() },
     paste: { run: () => paste().catch((e) => say(String(e))), enabled: () => !!clip },
     duplicate: { run: duplicate, enabled: any },
-    remove: { run: () => remove('Remove'), enabled: any, takesKey: (e) => !e.shiftKey && (e.target === document.body || $('timeline').contains(e.target as Node) || e.target === $('part-stage')) },
+    remove: { run: () => (isAlone() ? byItself!.remove() : remove('Remove')), enabled: () => any() || isAlone(), takesKey: (e) => !e.shiftKey && (e.target === document.body || $('timeline').contains(e.target as Node) || e.target === $('part-stage')) },
     'select-all': { run: () => set(all(lists())) },
-    'select-none': { run: () => set(NONE), enabled: any, takesKey: () => any() && !o.busy() && !$('main').dataset.replay && !document.querySelector(':popover-open') },
+    'select-none': { run: () => set(NONE), enabled: () => any() || isAlone(), takesKey: () => (any() || isAlone()) && !o.busy() && !$('main').dataset.replay && !document.querySelector(':popover-open') },
     'slip-back': onSounds(slipSounds(-1), noMore),
     'slip-on': onSounds(slipSounds(1), noMore),
     'fade-in': onSounds(fadeSounds('start'), offSound),
@@ -500,6 +506,14 @@ export function wireSelect(o: {
     /** Strip i as `next`, whose `edge` was dragged. False: refused, and why is said. */
     trimTo: (i: number, next: SceneEntry, edge: Edge) => make('Trim Scene', entryAt(i, next, edge).change, now()),
     say,
+    /** Something else that can be picked. Returns what to call when that changed. */
+    also: (thing: Alone) => ((byItself = thing), changed),
+    /** How Strip i comes in from the one before it: `join`, or a hard cut. False: refused, and why is said. */
+    joinTo(i: number, join: Join | undefined, name: string, hold?: string) {
+      const { scenes } = o.film()
+      const next = join ? { ...stripOf(scenes[i]), join } : unjoined(scenes[i])
+      return make(name, { scenes: scenes.map((s, j) => (j === i ? plainEntry(next) : s)) }, now(), { hold })
+    },
     film: o.film,
     rows: o.rows,
     time: o.time,

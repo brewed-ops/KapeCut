@@ -13,6 +13,7 @@ import { playSound } from '../viewer/sounds'
 import { follow, rubberband, rulerTicks, unrubberband, zoomAt, zoomed } from '../viewer/timeline'
 import type { createTransport } from '../viewer/transport'
 import { wireEdgeDrag } from './edge-drag'
+import { wireJoins, type JoinFilm } from './join-ui'
 import { wireMarkers } from './markers'
 import { wireMarquee } from './marquee'
 import { speedText, wirePace } from './pace'
@@ -45,9 +46,10 @@ const WAVE_PER_SECOND = 50 // waveform buckets per second of audio: sharp enough
 // A click picks a Strip or a sound, a drag from free room in a Lane (or anywhere under the ruler with Shift or Mod) all it goes
 // around; what is picked, and the commands on it, is `select` (select-ui.ts). Sounds picked together move together.
 // Either end of a Strip drags (trim.ts, over edge-drag.ts); `trims` is what that asks of the film.
+// The joins between Strips, over their cuts, are join-ui.ts.
 // The handles on a sound's block, which trim, fade and slip it, are sound-drags.ts.
 type Edits<T> = { list(): T[]; edit(name: string, list: T[], hold?: string): void }
-export function wireTimeline(fps: number, tr: ReturnType<typeof createTransport>, audio: Edits<Audio>, marks: Edits<Marker>, select: Select, trims: TrimFilm, hand: PartEdits, dir: string) {
+export function wireTimeline(fps: number, tr: ReturnType<typeof createTransport>, audio: Edits<Audio>, marks: Edits<Marker>, select: Select, trims: TrimFilm & Pick<JoinFilm, 'cuts'>, hand: PartEdits, dir: string) {
   const [timeline, labels, scroll, track, ruler, noteLane, strips, lanes, playhead, dropAt] = ['timeline', 'tl-labels', 'tl-scroll', 'tl-track', 'ruler', 'note-lane', 'strips', 'lanes', 'playhead', 'drop-at'].map($)
   const pad = () => parseFloat(getComputedStyle(scroll).paddingLeft) // .tl-scroll pads both sides alike
   const MAX_PPS = 40 * frameCount(1, fps) // zoomed all the way in, a Frame is 40 px wide
@@ -122,6 +124,7 @@ export function wireTimeline(fps: number, tr: ReturnType<typeof createTransport>
     },
     idle: () => markEnd(),
   })
+  const joins = wireJoins({ fps, strips, track, drag: edges, select, film: { scenes: trims.scenes, cuts: trims.cuts, time: () => tr.time }, scale: k, layout: () => (layoutPending = true), adding: () => !!notes?.picksSpan() })
   const soundDrags = wireSoundDrags({ fps, scale: k, end: () => drawnLength, snapping, select, hold: holdLayout, free: () => !lanesHeld, saved: () => (layoutPending = false) })
   const markers = wireMarkers({
     fps,
@@ -308,6 +311,7 @@ export function wireTimeline(fps: number, tr: ReturnType<typeof createTransport>
     )
     const strip = onStrip([...strips.children])
     if (strip >= 0) focusStrip(strip)
+    joins.layout(list)
     parts.layout(px)
     parts.at(now, duration)
     markers.layout()
