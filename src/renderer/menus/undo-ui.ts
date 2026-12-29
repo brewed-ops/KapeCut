@@ -23,10 +23,11 @@ export function wireUndo(o: {
 }) {
   let names: UndoNames = {}
   kapecut.project.onUndoNames((now) => ((names = now), menusChanged()))
-  // A pointer held down is a drag: it writes from what it began with, so undo waits for it.
+  // A pointer held down is a drag: it writes from what it began with, so undo waits for it. One that was pressed in another
+  // window and only passes over is none.
   let held = false
   for (const type of ['pointerdown', 'pointermove', 'pointerup', 'pointercancel'] as const)
-    window.addEventListener(type, (e) => void (held = type !== 'pointercancel' && e.buttons > 0), true)
+    window.addEventListener(type, (e) => void (held = (held || type === 'pointerdown') && type !== 'pointercancel' && e.buttons > 0), true)
 
   let said = false // the message showing is one of these: the next step that goes well clears it
   const say = (text: string) => ((said = !!text), o.say(text))

@@ -465,6 +465,10 @@ for (const [w, h] of [[1600, 900], [1080, 1920]] as const)
       await expect(clip(page, 'A line much')).toBeVisible()
       for (const [width, height] of [[1440, 900], [1000, 600]]) {
         await page.setViewportSize({ width, height })
+        // The Stage is laid out a moment after the window: until then a click lands where it was.
+        await page.waitForFunction((width) => innerWidth === width, width)
+        let was = ''
+        await expect.poll(async () => was === (was = JSON.stringify(await boxOf(page.locator('#stage')))), { intervals: [100] }).toBe(true)
         for (const [label, x, y] of [['A line', 150, 80], ['card', w - 60, h - 60]] as const) {
           await click(page, w / 2, h - 30, w)
           await click(page, x, y, w)

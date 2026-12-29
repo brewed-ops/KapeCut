@@ -156,6 +156,8 @@ test("what the Agent changed since is left alone and said; its other changes sta
     await page.mouse.move(0, 0)
     await page.mouse.up() // far left: the start of the film
     await expect.poll(() => read(dir).audio[0].start).toBe(0)
+    // A pointer pressed in another window passes over: that is no drag here.
+    await page.evaluate(() => document.body.dispatchEvent(new PointerEvent('pointermove', { bubbles: true, buttons: 1 })))
     await undo(page)
     await expect.poll(() => read(dir).audio[0].start).toBeCloseTo(1 / 30, 5)
     await expect(status).toHaveText('')

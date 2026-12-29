@@ -89,7 +89,8 @@ for (const [kind, draw] of [['flat', flat], ['3D', deep]] as const)
       close(stage, want, 2)
       await page.locator('#export').click()
       await expect(page.locator('#export-status')).toHaveText(/^Exported /, { timeout: 60_000 })
-      close(inFile(out, 1440, 1080), stage, 9) // H.264 is lossy
+      // H.264 is lossy, and some encoders trail a slow change by a few Frames. Still less than the 20 a Frame of the first fade is.
+      close(inFile(out, 1440, 1080), stage, 16)
     }, answerSave(out))
     expect(JSON.parse(readFileSync(join_(dir, 'project.json'), 'utf8')).scenes).toEqual(film)
   })
