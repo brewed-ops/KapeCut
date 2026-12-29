@@ -51,7 +51,6 @@ export function wireZone(o: { size: Size; platforms(): readonly PlatformId[]; pi
     inTurn(() => {
       const ids = o.platforms()
       o.pick(ids.includes(id) ? ids.filter((p) => p !== id) : readPlatforms([...ids, id])) // a wide one that is there stays
-      if (asked && some()) void turn(true)
       draw() // also when it was refused: the ticks go back to what is so
     })
   const tick = (text: string, change: () => void) => {
@@ -126,6 +125,7 @@ export function wireZone(o: { size: Size; platforms(): readonly PlatformId[]; pi
 
   const some = () => fits && PLATFORMS.some((p) => o.platforms().includes(p.id)) // one with numbers for this shape
   const draw = () => {
+    if (asked && some()) return void turn(true) // draws
     const ids = o.platforms()
     const any = some()
     const names = ids.map(nameOf)
@@ -147,7 +147,7 @@ export function wireZone(o: { size: Size; platforms(): readonly PlatformId[]; pi
   for (const b of [button, power]) (b as HTMLButtonElement).disabled = false
   provide({
     'post-to': { run: (id) => toggle(id as PlatformId), items: () => (fits ? PLATFORMS.map((p) => ({ arg: p.id, label: p.name, checked: o.platforms().includes(p.id) })) : []) },
-    'safe-zone': { run: flip, enabled: some, checked: () => some() && on, refused: show }, // the picker says why there is none
+    'safe-zone': { run: flip, enabled: some, checked: () => some() && on, refused: flip }, // the picker says why there is none
   })
   draw()
 

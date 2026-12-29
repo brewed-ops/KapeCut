@@ -27,6 +27,9 @@
 
 /* The tall window's title row: no room for an app's name, then none for the count either, so the Scene's name stays whole. */
 #post-to .short { display: none; }
+@container (width < 640px) { /* the title makes room for the switch */
+  #view .title { display: none; }
+}
 @container (width < 520px) {
   #post-to-now { display: none; }
   #post-to .short { display: inline; }

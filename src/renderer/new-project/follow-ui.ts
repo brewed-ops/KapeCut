@@ -293,7 +293,7 @@ export function wireFollow(o: { back: () => unknown; study: () => Promise<boolea
   }
   // No film uses a file yet: this screen is only there while the Project has no Scenes. The user's own file stays where it is.
   const takeOut = async (own: Own) => {
-    const at = mine().indexOf(own)
+    const at = mine().findIndex((o) => o.file === own.file)
     said.footage = ''
     await kapecut.footage.remove(own.file).then(() => (said.footage = `Took out ${own.name}. Your own file is still where it was.`), (e) => (said.footage = `${errorText(e)}.`))
     await refresh()

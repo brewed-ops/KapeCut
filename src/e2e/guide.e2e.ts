@@ -53,14 +53,14 @@ test('the Guide opens by itself on the first launch only; the Crew menu opens it
     await expect(guide()).toBeVisible()
     // Wide, and all of it at once in a window most people have; two tabs, by click and by keyboard.
     await page.setViewportSize({ width: 1280, height: 900 })
-    const size = await guide().evaluate((p) => [p.getBoundingClientRect().width, p.querySelector('.body')!.scrollHeight - p.querySelector('.body')!.clientHeight])
+    const size = await guide().evaluate((p) => [(p as HTMLElement).offsetWidth, p.querySelector('.body')!.scrollHeight - p.querySelector('.body')!.clientHeight])
     expect(size).toEqual([1040, 0])
     await guide().getByRole('tab', { name: 'Steps' }).press('ArrowRight')
     await expect(guide().getByRole('tab', { name: 'Keys' })).toBeFocused()
     await expect(guide().getByRole('tabpanel', { name: 'Keys' })).toBeVisible()
-    await expect(steps.first()).toBeHidden()
+    await expect(guide().locator('ol > li').first()).toBeHidden()
     await guide().getByRole('tab', { name: 'Steps' }).click()
-    await expect(steps.first()).toBeVisible()
+    await expect(guide().locator('ol > li').first()).toBeVisible()
     await page.setViewportSize({ width: 800, height: 600 })
     expect(await guide().evaluate((p) => [p.getBoundingClientRect().width <= innerWidth, p.querySelector('.body')!.scrollWidth <= p.querySelector('.body')!.clientWidth])).toEqual([true, true])
     // A short window: the steps scroll inside the panel, so the last one is reachable.

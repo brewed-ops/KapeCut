@@ -125,7 +125,7 @@ test('the safe zone is off at first, a moved Part does not bring it, and what th
     }, { userData })
     await withFilm(1080, 1920, { platforms: ['tiktok'] }, async (page) => {
       await expect(zone(page)).toBeVisible()
-      await toggle(page).press('Space')
+      await toggle(page).press('Enter') // Space plays, as on every button here
       await expect(zone(page)).toBeHidden()
       await expect.poll(() => settings()).not.toHaveProperty('safeZone')
     }, { userData })

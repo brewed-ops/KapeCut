@@ -327,8 +327,8 @@ test('it fits every window the app allows, empty and full', async () => {
         const [over, base] = [await page.locator('[data-box="follow"] .over').boundingBox(), await boxOf(page.locator('[data-box="follow"] .base'))]
         if (over) expect(over.y + over.height, `${width}x${height}: the buttons are clear of the foot`).toBeLessThanOrEqual(base.y)
         // Of the list of files at least one row is there whole, and the rest scrolls.
-        const [list, row] = [await page.locator('.mine').boundingBox(), await page.locator('.mine li').first().boundingBox()]
-        if (list) expect(list.height, `${width}x${height}: room for a file`).toBeGreaterThanOrEqual(row!.height)
+        const list = await page.locator('.mine').boundingBox()
+        if (list) expect(list.height, `${width}x${height}: room for a file`).toBeGreaterThanOrEqual((await boxOf(page.locator('.mine li').first())).height)
       }
     }
     await fits()

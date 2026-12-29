@@ -51,10 +51,10 @@
     <!-- Guide (#27, #122): the whole way, each step naming its real menu or button. Opens by itself once, after Setup passes. guide/guide-ui.ts -->
     <dialog id="guide-panel" class="window" aria-labelledby="guide-title" closedby="any" tabindex="-1">
       <div class="titlebar"><span class="title">Guide</span><button id="guide-close" aria-label="Close Guide"><svg data-icon="dismiss"></svg></button></div>
-      <header>
+      <div class="guide-head">
         <h2 id="guide-title">From an idea to <b>a finished video.</b></h2>
         <div class="tabs" role="tablist" aria-label="Guide"><button role="tab" id="guide-tab-steps" aria-controls="guide-steps" aria-selected="true">Steps</button><button role="tab" id="guide-tab-keys" aria-controls="guide-keys" aria-selected="false" tabindex="-1">Keys</button></div>
-      </header>
+      </div>
       <div class="body">
         <section id="guide-steps" role="tabpanel" aria-labelledby="guide-tab-steps" tabindex="0">
         <ol>
