@@ -215,7 +215,6 @@ header #export-status.done { flex-shrink: 1; overflow: hidden; text-overflow: el
 #project:has(+ .done) { min-width: 48px; flex-shrink: 20; } /* the file is mostly named after it */
 @media (max-width: 1180px) { .done ~ #crew-dock { width: 0; margin-left: -8px; } } /* a small window: the way to the finished film has the dock's room */
 #export-show { align-self: center; height: var(--control-h); padding: 0 12px; border: 0; border-radius: var(--radius); background: var(--panel-2); box-shadow: inset 0 0 0 1px var(--frame); color: var(--text); font: 600 12px/var(--lead-label) var(--sans); cursor: pointer; }
-#export-show[hidden] { display: none; }
 #export-show:hover { box-shadow: inset 0 0 0 1px var(--accent); }
 #export-show:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .primary:disabled, .transport button:disabled { opacity: 0.4; cursor: default; } /* transport: an Export runs (#123) */
