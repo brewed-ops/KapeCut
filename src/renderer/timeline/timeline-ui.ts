@@ -215,7 +215,7 @@ export function wireTimeline(fps: number, tr: ReturnType<typeof createTransport>
       const solo = alone.includes(i)
       row.classList.toggle('unheard', !!lane.muted || (alone.length > 0 && !solo))
       row.querySelector<HTMLElement>('.solo-says')!.hidden = !solo
-      if (isVoice(lane)) row.querySelector('.lane')!.setAttribute('aria-pressed', String(on))
+      if (isVoice(lane)) for (const piece of row.querySelectorAll('.lane')) piece.setAttribute('aria-pressed', String(on))
       else row.querySelector('.lane')!.setAttribute('aria-valuetext', `${saysOf(lane)}${solo ? ', solo for listening only' : ''}${on ? ', selected' : ''}`)
       markLane(i)
     })

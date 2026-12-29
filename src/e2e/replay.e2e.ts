@@ -213,6 +213,32 @@ test('two clips that start together open in a row each, and the cursor holds eac
   )
 })
 
+test('a clip\'s voice in pieces: none stands on the empty Timeline, each is drawn out from its own start, and all are back after', async () => {
+  await withFilm(async ({ page, dir }) => {
+    const voice = { file: 'tone.wav', scene: 'one.html', start: 0, volume: 1 }
+    writeFileSync(join(dir, 'project.json'), JSON.stringify({ name: 'Replay', size: { w: 192, h: 108 }, fps: 30, scenes: [{ file: 'one.html', to: 1 }, 'two.html', { file: 'one.html', from: 1 }], audio: [voice] }))
+    const pieces = page.locator('#lanes .lane')
+    await expect(page.locator('#lanes .lane > svg')).toHaveCount(2)
+    /** Each piece: hidden, how much of its end is cut off, whole. */
+    const shown = () => pieces.evaluateAll((all) => all.map((el) => (getComputedStyle(el).visibility === 'hidden' ? 'hidden' : (el as HTMLElement).style.clipPath ? 'growing' : 'whole')))
+    await reach(page, 'empty', 0)
+    expect(await shown()).toEqual(['hidden', 'hidden'])
+    await expect(key(page)).toBeVisible()
+    await page.keyboard.press('Enter')
+    const seen = new Set<string>()
+    for (let i = 0; i < 80; i++) {
+      await pass(page, 0.1)
+      seen.add((await shown()).join())
+    }
+    expect([...seen]).toEqual(expect.arrayContaining(['hidden,hidden', 'growing,hidden', 'whole,hidden', 'whole,growing', 'whole,whole']))
+    expect([...seen].some((s) => /^(hidden|growing),(growing|whole)/.test(s))).toBe(false)
+    await page.keyboard.press('Escape')
+    await reach(page, 'empty', 0)
+    await page.keyboard.press('Escape')
+    expect(await shown()).toEqual(['whole', 'whole'])
+  })
+})
+
 test('Escape ends it at any moment, with the window as it was', async () => {
   test.setTimeout(60_000)
   await withFilm(async ({ page }) => {
