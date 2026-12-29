@@ -246,6 +246,8 @@
         <p class="tl-waiting" id="tl-waiting" hidden>The Timeline fills when your Agent writes the first Scene.</p>
         <p id="tl-selected" role="status"></p>
         <div class="tl-body" id="tl-body">
+          <!-- What a drag of a Part has to say (#102): timeline/part-edits.ts, timeline/part-lanes.css -->
+          <div class="part-note" id="part-note" role="status" hidden><span id="part-note-text"></span><button id="part-note-prompt" title="Copies a prompt for your Agent: it makes the Parts of this film editable and keeps the picture">Copy prompt</button></div>
           <!-- The Lanes' names, one beside each row with data-lane; timeline-ui.ts writes them. -->
           <div class="tl-labels" id="tl-labels"></div>
           <button id="loop" aria-pressed="false" aria-keyshortcuts="Shift+L" title="Loop (Shift+L): plays the range again and again, or the whole film when there is none. I and O mark the range at the playhead">Loop</button>

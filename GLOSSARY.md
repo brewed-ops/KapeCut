@@ -83,7 +83,7 @@ One named thing inside a Scene that starts and ends at a Scene time: a headline,
 _Avoid_: layer, clip, element, track
 
 **Hand edit**:
-A value of a Part the user changed in KapeCut: its start, end, words, place, size, colour or easing. Kept in `edits.json`, which only KapeCut writes, and it wins over the Scene's own value (ADR 0015).
+A value of a Part the user changed in KapeCut: its start, end, words, place, size, colour or easing. Kept in `edits.json`, which only KapeCut writes, and it wins over the Scene's own value (ADR 0015). It shows in every Strip of the Scene. A clip with one has a small dark dot; Edit > Put Part back takes it out.
 _Avoid_: override, tweak
 
 **Lane**:
@@ -104,7 +104,7 @@ The line on the Timeline at the Project time on screen. Dragging it seeks. It is
 _Avoid_: cursor, scrubber
 
 **Selection**:
-What is picked on the Timeline, one or many: Strips and sounds together. Cut, Copy, Paste, Duplicate, Remove and Nudge work on it. When another list of Scenes or sounds is saved it stays on the same things; one that is gone, or cannot be told from its twin, is let go.
+What is picked on the Timeline, one or many: Strips, sounds and Parts that can be edited, together. Cut, Copy, Paste, Duplicate and Remove work on the Strips and sounds in it, Nudge on the sounds and Parts. When another list of Scenes or sounds is saved it stays on the same things; one that is gone, or cannot be told from its twin, is let go.
 _Avoid_: highlight, focus (that is where the keyboard is)
 
 **Not in the film**:
@@ -247,7 +247,7 @@ The short step panel Crew > Guide opens: open a folder, connect your Agent, watc
 _Avoid_: tutorial, tour, onboarding
 
 **Undo**:
-Taking back the newest edit the app made to the Project's film: a sound moved, added, removed, trimmed, split, slipped or faded, a Scene trimmed, split, moved, removed or pasted, Sound follows turned on or off, the Platforms picked, a Marker added, named, moved or removed. Edit > Undo names it ("Undo Move sound"); Redo makes it again. One drag or one held key is one edit. What the Agent changed since stays as the Agent has it. The list of edits ends when a Project opens. Notes, the Style and a deleted Scene are not undone. While text is typed, Undo is for the typing.
+Taking back the newest edit the app made to the Project's film: a Part moved, trimmed or put back, a sound moved, added, removed, trimmed, split, slipped or faded, a Scene trimmed, split, moved, removed or pasted, Sound follows turned on or off, the Platforms picked, a Marker added, named, moved or removed. Edit > Undo names it ("Undo Move sound"); Redo makes it again. One drag or one held key is one edit. What the Agent changed since stays as the Agent has it. The list of edits ends when a Project opens. Notes, the Style and a deleted Scene are not undone. While text is typed, Undo is for the typing.
 _Avoid_: history, revert
 
 **Recent Projects**:

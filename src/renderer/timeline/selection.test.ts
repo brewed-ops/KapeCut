@@ -1,7 +1,7 @@
 import { expect, test } from 'vitest'
 import { all, count, follow, has, joined, NONE, only, toggled, upTo, type Lists } from './selection'
 
-const lists = (strip: unknown[], sound: unknown[] = []): Lists => ({ strip, sound })
+const lists = (strip: unknown[], sound: unknown[] = []): Lists => ({ strip, sound, part: [] })
 
 test('a click takes one thing, Mod adds or takes one away, Shift takes all up to it', () => {
   const one = only('strip', 2)

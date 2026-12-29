@@ -3,9 +3,11 @@ import { copyFile, lstat, readdir, readFile, realpath, stat } from 'node:fs/prom
 import { basename, extname, join, relative, resolve, sep } from 'node:path'
 import { isDeepStrictEqual as same } from 'node:util'
 import { LAST_SCENE, parseProject, type SceneEntry } from '../renderer/viewer/project'
+import { withChanges } from '../renderer/viewer/edits'
 import { fileOf, plainEntry } from '../renderer/viewer/strips'
 import { followed, type Ripple } from '../renderer/timeline/strip-edits'
 import { applyChanges, changesBetween } from './changes'
+import { EDITS, readHandEdits, readHandChange, writeHandEdits } from './hand-edits'
 import { staysUnder } from './file-under'
 import { forgetCopied, lastOwnWrite, markCopied, markLanded, ownLanded, writeOwned } from './owned-writes'
 import { createUndoList, type UndoList, type UndoNames } from './undo-list'
@@ -150,13 +152,30 @@ function openable(dir: string, json: Record<string, unknown>) {
   return project
 }
 
+/**
+ * One edit of the Parts' values in edits.json (ADR 0015), on Undo's list like saveEdit's and queued with them. `changes` says
+ * by Scene and Part id what each value is now, or null for the Scene's own again (EditChanges in viewer/edits.ts); all else in
+ * the file stays. A file KapeCut cannot read is never written over. hold: as in saveEdit; one step may span both files.
+ */
+export function saveHandEdit(dir: string, edit: unknown): Promise<void> {
+  const list = listOf(dir)
+  return queued(async () => {
+    const { name, changes, hold } = readHandChange(edit)
+    const before = await readHandEdits(dir)
+    const after = { ...before, scenes: withChanges(before.scenes, changes) }
+    if (same(before, after)) return
+    await writeHandEdits(dir, after)
+    list?.add(name, { [EDITS]: before }, { [EDITS]: after }, hold)
+  })
+}
+
 /** What became of an undo or redo. kept: how much of it someone else had changed since, which stays as they have it.
  *  cannot: it cannot be undone, and why. */
 export type Taken = { name: string; kept: 'none' | 'some' | 'all' } | { name: string; cannot: string }
 
 /**
  * Undoes the newest edit, or makes the last one undone again; null when there is none. Queued with the writes, so it
- * takes an edit still on its way too. A failed write leaves the list as it was. The page reads project.json again after.
+ * takes an edit still on its way too. A failed write leaves the list as it was. The page reads project.json and edits.json again after.
  */
 export function takeStep(dir: string, way: 'undo' | 'redo'): Promise<Taken | null> {
   const list = listOf(dir)
@@ -167,8 +186,10 @@ export function takeStep(dir: string, way: 'undo' | 'redo'): Promise<Taken | nul
     if (step.cannot !== undefined) return step.done(), { name, cannot: step.cannot }
     let kept: 'none' | 'some' | 'all' = 'none'
     let [before, after]: unknown[] = []
+    const hand = step.files.includes(EDITS) ? await readHandEdits(dir) : undefined
+    let handNext = hand
     await editProject(dir, (json) => {
-      before = after = { [PROJECT]: json }
+      before = after = { [PROJECT]: json, ...(hand && { [EDITS]: hand }) }
       const { value, left } = step.apply(before)
       const next = (value as { [PROJECT]: Record<string, unknown> })[PROJECT]
       try {
@@ -177,11 +198,13 @@ export function takeStep(dir: string, way: 'undo' | 'redo'): Promise<Taken | nul
         kept = 'all' // what others wrote since does not go with it
         return null
       }
-      if (left) kept = same(next, json) ? 'all' : 'some'
-      if (same(next, json)) return null
+      if (left) kept = same(value, before) ? 'all' : 'some'
+      if (same(value, before)) return null
       after = value
-      return next
+      if (hand) handNext = (value as { [EDITS]: typeof hand })[EDITS]
+      return same(next, json) ? null : next
     })
+    if (handNext && !same(handNext, hand)) await writeHandEdits(dir, handNext)
     step.done(before, after)
     return { name, kept }
   })

@@ -57,6 +57,7 @@ const LIST = [
       { id: 'nudge-on', label: 'Nudge a Frame later', keys: ['.'], repeat: true },
       { id: 'nudge-back-10', label: 'Nudge 10 Frames earlier', keys: ['Shift+Comma'], repeat: true },
       { id: 'nudge-on-10', label: 'Nudge 10 Frames later', keys: ['Shift+Period'], repeat: true },
+      { id: 'part-back', label: "Put Part back to the Scene's values" },
       '-',
       { id: 'split', label: 'Split at the playhead', keys: ['Mod+B'] },
       { id: 'trim-start', label: 'Trim start to the playhead', keys: ['Alt+BracketLeft'] },

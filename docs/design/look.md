@@ -55,6 +55,7 @@ that works on it.
 
 What is picked on the Timeline (#94) has a 2 px `--accent` line with a dark one (`--on-crew`) inside it, so it shows on every Lane
 colour in every theme. The Strip under the playhead is lighter, picked or not. A drag around things is a thin accent box.
+A Part changed by hand (#102) has a small dot in `--on-crew` at its top right: quiet, and not told by colour alone.
 
 ## Safe zone
 
