@@ -1,16 +1,16 @@
-import { inTurn } from '../menus/turn'
+import { inTurn, whoSince } from '../menus/turn'
 import type { Lane } from '../viewer/audio'
 import type { Audio } from '../viewer/project'
 import { gainAt, playSound, volumeLine } from '../viewer/sounds'
 import type { Select } from './select-ui'
+import { placeIn } from './selection'
 import type { SnapPoint } from './snap'
 import type { EdgeDrag } from './edge-drag'
-import { onEscape } from './escape'
+import { NEAR, onEscape } from './press'
 import type { Snapping } from './snapping'
 import { faded, lineMoved, pointAdded, pointMoved, pointRange, pointRemoved, slipped, slipRange, trimmed, trimRange, type End } from './sound-edits'
 import { readoutOf } from './trim'
 
-const NEAR = 4 // px: a press that moves less is a click
 const GRIPS = [
   ['trim start', 'Drag to trim the start'],
   ['trim end', 'Drag to trim the end'],
@@ -21,6 +21,9 @@ const GRIPS = [
 const POINT = 'Drag for its volume and its time, with Shift in small steps. Double-click or Delete takes it out'
 const LINE = 'Drag up or down for the volume, with Shift in small steps. Double-click for a volume point'
 const RISE = 2 // px up or down that are a drag of the volume: the whole way from silent to full may be 18 px
+/** The values of `next` that are not as in `was`; one it has no more is undefined. */
+const changesOf = (was: Audio, next: Audio): Partial<Audio> =>
+  Object.fromEntries((Object.keys({ ...was, ...next }) as (keyof Audio)[]).filter((k) => JSON.stringify(was[k]) !== JSON.stringify(next[k])).map((k) => [k, next[k]]))
 const svg = (tag: string, className: string) => {
   const el = document.createElementNS('http://www.w3.org/2000/svg', tag)
   el.setAttribute('class', className)
@@ -137,11 +140,11 @@ export function wireSoundDrags(o: { fps: number; edges: EdgeDrag; scale(): numbe
      */
     const wire = (at: HTMLElement | SVGSVGElement, change: Change, name: string, moves: (dx: number, dy: number) => boolean = sideways) => {
       const grip = at as HTMLElement // both hear the same events
-      let drag: { id: number; x: number; y: number; last: number; up: number; far: boolean; next: Audio; saved?: boolean } | undefined
+      let drag: { id: number; x: number; y: number; last: number; up: number; far: boolean; next: Audio; saved?: boolean; before: Audio[]; who(): string; free(): void } | undefined
       const over = () => {
         const saved = drag?.saved
+        drag?.free()
         drag = undefined
-        onEscape()
         o.snapping.end()
         o.edges.hide()
         if (!saved) place(row, sound, duration)
@@ -153,8 +156,7 @@ export function wireSoundDrags(o: { fps: number; edges: EdgeDrag; scale(): numbe
         grip.setPointerCapture(id)
         o.hold(true)
         row.classList.add('held', 'editing')
-        drag = { id, x, y, last: y, up: 0, far: false, next: sound }
-        onEscape(over)
+        drag = { id, x, y, last: y, up: 0, far: false, next: sound, before: o.select.film().audio, who: whoSince(), free: onEscape(over) }
       }
       grip.addEventListener('pointermove', (e) => {
         if (e.pointerId !== drag?.id || !o.scale()) return
@@ -172,8 +174,18 @@ export function wireSoundDrags(o: { fps: number; edges: EdgeDrag; scale(): numbe
         if (e.pointerId !== drag?.id) return
         if (!drag.far) o.select.click('sound', i, e) // one of many: now it alone
         else if (JSON.stringify(drag.next) !== JSON.stringify(sound)) {
-          drag.saved = o.select.changeSound(i, sound, drag.next, name)
-          if (drag.saved) o.saved() // now: its own layout may come before the pointer is let go, and that one counts
+          const was = drag
+          was.id = NaN // no pointer has it any more
+          inTurn(() => {
+            if (drag !== was) return // Escape, while an undo was on its way
+            const { audio } = o.select.film()
+            const at = placeIn(was.before, audio, i) ?? i
+            // An undo of this very sound came between: what the drag changed goes on it as it is now.
+            const undone = was.who() === 'Undo' && audio[at]?.file === lane.file
+            was.saved = o.select.changeSound(at, undone ? audio[at] : sound, undone ? { ...audio[at], ...changesOf(sound, was.next) } : was.next, name)
+            if (was.saved) o.saved() // its own layout is the one that counts
+            over()
+          })
         }
       })
       grip.addEventListener('lostpointercapture', (e) => e.pointerId === drag?.id && over())

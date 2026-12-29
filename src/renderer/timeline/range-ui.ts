@@ -3,12 +3,10 @@ import { menusChanged, provide } from '../menus/commands'
 import { frameAt, frameCount } from '../viewer/project-time'
 import type { createTransport } from '../viewer/transport'
 import type { EdgeDrag } from './edge-drag'
-import { onEscape } from './escape'
+import { NEAR, onEscape } from './press'
 import { movedTo, rangeIn, rescaled, withEnd, withStart, type Frames, type Marks } from './range'
 import type { Snapping } from './snapping'
 import { readoutOf } from './trim'
-
-const NEAR = 4 // px: a press that moves less is a click
 
 /**
  * The range (#93): a stretch of the film to play again and again (Loop) or to export alone. I and O set its ends at the
@@ -67,15 +65,14 @@ export function wireRange(o: { fps: number; tr: ReturnType<typeof createTranspor
   const xIn = (e: PointerEvent) => e.clientX - bar.parentElement!.getBoundingClientRect().left // in the track, so a scroll meanwhile counts
   /** ends: the edges that move with this element, by which they catch. to: puts them where the drag has them, from the range it began with. */
   const drags = (el: HTMLElement, ends: (keyof Frames)[], to: (range: Frames, edge: keyof Frames, frame: number) => void, click?: (e: PointerEvent) => void) => {
-    let held: { id: number; x: number; range: Frames; far: boolean } | undefined
+    let held: { id: number; x: number; range: Frames; far: boolean; free(): void } | undefined
     el.addEventListener('pointerdown', (e) => {
       const range = now()
       if (e.button !== 0 || held || !range || o.adding()) return
       e.stopPropagation() // the track would seek
       el.setPointerCapture(e.pointerId)
-      held = { id: e.pointerId, x: xIn(e), range, far: false }
       const was = marks
-      onEscape(() => (set(was), over()))
+      held = { id: e.pointerId, x: xIn(e), range, far: false, free: onEscape(() => (set(was), over())) }
     })
     el.addEventListener('pointermove', (e) => {
       if (e.pointerId !== held?.id || !o.scale()) return
@@ -100,8 +97,8 @@ export function wireRange(o: { fps: number; tr: ReturnType<typeof createTranspor
     })
     el.addEventListener('pointerup', (e) => void (e.pointerId === held?.id && !held.far && click?.(e)))
     const over = () => {
+      held?.free()
       held = undefined
-      onEscape()
       snapping.end()
       o.edges.hide()
     }

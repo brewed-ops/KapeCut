@@ -265,3 +265,27 @@ test('a drag of a sound says the time and the change; Escape in the middle of a 
     }
     expect(sounds(dir)).toEqual([PLAIN])
   }))
+
+test('while a Note is put in, [ and ] are the ends of its span: what is picked is not slipped', () =>
+  withFilm([{ ...PLAIN, from: 1, to: 2 }], async (page, dir) => {
+    const was = readFileSync(join(dir, 'project.json'), 'utf8')
+    const slips = async () => {
+      await page.keyboard.press('n')
+      await expect(page.locator('#note')).toHaveAttribute('aria-pressed', 'true')
+      for (const key of ['[', ']']) await page.keyboard.press(key)
+      await expect(page.locator('#note-pop')).toBeVisible()
+      await page.keyboard.press('Escape')
+      await page.keyboard.press('Escape')
+      await expect(page.locator('#note')).toHaveAttribute('aria-pressed', 'false')
+    }
+    await lane(page).click({ position: { x: 40, y: 8 } })
+    await slips()
+    const b = await boxOf(page.locator('#strips > div').first())
+    await page.mouse.click(b.x + b.width / 2, b.y + b.height / 2)
+    await slips()
+    await page.waitForTimeout(300)
+    expect(readFileSync(join(dir, 'project.json'), 'utf8')).toBe(was)
+    await lane(page).click({ position: { x: 40, y: 8 } })
+    await page.keyboard.press(']') // and is again once it is over
+    await become(page, dir, [{ from: 1 - 1 / 30, to: 2 - 1 / 30 }])
+  }))

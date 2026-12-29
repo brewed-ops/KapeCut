@@ -404,3 +404,27 @@ test('in a low window the Edit menu scrolls: its last item is reached, and a lis
     await list.getByText('the drop').click()
     await expect(page.locator('#frame-no')).toHaveText('F 60')
   }, { markers: [{ time: 2, name: 'the drop' }] }))
+
+test('a sound dragged while the Agent saves the list in another order is the one that moves, not one from the same file', () =>
+  withFilm(async (page, dir) => {
+    const [first, second] = [{ ...sound('x.wav', 0.5), to: 0.2 }, { ...sound('x.wav', 0.7), from: 0.2 }]
+    await page.locator('#snap').click()
+    const b = await lane(page, 1).boundingBox()
+    const px = (await page.locator('#tl-track').boundingBox())!.width / 3.5
+    await page.mouse.move(b!.x + b!.width / 2, b!.y + b!.height / 2)
+    await page.mouse.down()
+    await page.mouse.move(b!.x + b!.width / 2 + px, b!.y + b!.height / 2, { steps: 6 })
+    save(dir, { ...START, name: 'By the Agent', audio: [second, first] })
+    await expect(page).toHaveTitle('By the Agent - KapeCut')
+    await page.mouse.up()
+    await expect.poll(() => read(dir).audio).toEqual([{ ...second, start: expect.closeTo(1.7, 1) }, first])
+    // Gone meanwhile: that is said, and nothing moves.
+    await lane(page, 0).hover()
+    await page.mouse.down()
+    await page.mouse.move(b!.x + 300, b!.y, { steps: 6 })
+    save(dir, { ...START, audio: [first] })
+    await expect(page).toHaveTitle('Select - KapeCut')
+    await page.mouse.up()
+    await expect(page.locator('#files-status')).toContainText('Your Agent changed x.wav while you dragged')
+    expect(read(dir).audio).toEqual([first])
+  }, { audio: [{ ...sound('x.wav', 0.5), to: 0.2 }, { ...sound('x.wav', 0.7), from: 0.2 }] }))

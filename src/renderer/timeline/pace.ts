@@ -5,7 +5,7 @@ import type { SceneEntry } from '../viewer/project'
 import { frameAt } from '../viewer/project-time'
 import { fileOf, MAX_SPEED, MIN_SPEED, plainEntry, playStrip, stripOf } from '../viewer/strips'
 import type { Select } from './select-ui'
-import { NONE, only } from './selection'
+import { NONE, only, placeIn, type Selection } from './selection'
 import { atSpeed, heldAt } from './strip-edits'
 
 const HOLD = 1 // seconds a new hold lasts, until its ends are dragged
@@ -35,27 +35,27 @@ export function wirePace(o: { fps: number; select: Select; strips: HTMLElement; 
    * The Strips at `places` become what `to` makes of them: longer, shorter or out of the film. What is on screen stays on
    * screen, where it is still in the film, unless `seek` says which Strip to go to. False: refused, and why is said.
    */
-  const change = (name: string, places: readonly number[], to: (entry: SceneEntry) => SceneEntry, seek?: number) => {
+  const change = (name: string, places: readonly number[], to: (entry: SceneEntry) => SceneEntry, seek?: number, then: Selection = { ...select.now(), strip: places }) => {
     const next = scenes().map((entry, i) => (places.includes(i) ? plainEntry(to(entry)) : entry))
     const [was, is] = [select.rows(), select.rows(next)]
     const lasts = (rows: typeof was, i: number) => rows[i].end - rows[i].start
     const ripples = [...places].reverse().map((i) => ({ at: was[i].start + Math.min(lasts(was, i), lasts(is, i)), by: lasts(is, i) - lasts(was, i) }))
     const on = select.under()
     const time = seek !== undefined ? is[seek].start : on < 0 ? undefined : is[on].start + frameAt(((select.time() - was[on].start) * lasts(is, on)) / lasts(was, on), fps) / fps
-    return select.change(name, { scenes: next }, ripples, { ...select.now(), strip: places }, time)
+    return select.change(name, { scenes: next }, ripples, then, time)
   }
 
   /** Strips at `places` play at `speed`; a hold among them stays as it is. */
-  const setSpeed = (places: readonly number[], speed: number) => {
+  const setSpeed = (places: readonly number[], speed: number, then?: Selection) => {
     const moving = places.filter((i) => atSpeed(scenes()[i], speed))
-    return moving.length > 0 && change(moving.length === 1 ? 'Change speed' : `Change speed of ${moving.length} Scenes`, moving, (entry) => atSpeed(entry, speed)!)
+    return moving.length > 0 && change(moving.length === 1 ? 'Change speed' : `Change speed of ${moving.length} Scenes`, moving, (entry) => atSpeed(entry, speed)!, undefined, then)
   }
 
   // The small window. However it closes, a speed that was typed is set, but for Escape.
   const pop = $('speed-pop') as HTMLFormElement
   const field = pop.querySelector('input')!
   const says = $('speed-says')
-  let asked: { given: string } | undefined // open; given: what the field said before anyone typed
+  let asked: { given: string; scenes: SceneEntry[]; places: readonly number[] } | undefined // open; given: what the field said before anyone typed; places: the Strips it is for, in that list
   const typed = () => {
     const speed = field.valueAsNumber
     return speed >= MIN_SPEED && speed <= MAX_SPEED ? speed : undefined
@@ -76,7 +76,7 @@ export function wirePace(o: { fps: number; select: Select; strips: HTMLElement; 
   const fill = () => {
     const now = speeds()
     field.value = now.length === 1 ? String(Number(now[0].toFixed(2))) : ''
-    asked = { given: field.value }
+    asked = { given: field.value, scenes: scenes(), places: moving() }
     show()
   }
   const close = (keep: boolean) => {
@@ -85,7 +85,7 @@ export function wirePace(o: { fps: number; select: Select; strips: HTMLElement; 
     if (pop.matches(':popover-open')) pop.hidePopover()
     if (pop.contains(document.activeElement)) (document.activeElement as HTMLElement).blur() // hidden it would still take the next key as typing
     const speed = typed()
-    if (was && keep && speed !== undefined && field.value !== was.given) inTurn(() => setSpeed(moving(), speed))
+    if (was && keep && speed !== undefined && field.value !== was.given) inTurn(() => setSpeed(was.places.flatMap((i) => placeIn(was.scenes, scenes(), i) ?? []), speed, select.now())) // the press that closed it may have picked something else
   }
   const ask = () => {
     const places = targets()

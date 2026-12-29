@@ -488,3 +488,31 @@ for (const [w, h] of [[1600, 900], [1080, 1920]] as const)
         }
       }
     }, { w, h }))
+
+for (const way of ['the menu', 'the key, in a drag'] as const)
+  test(`an Export asked for by ${way} while a value is not kept yet has what is saved, and the Stage shows that`, async () => {
+    const out = join(mkdtempSync(join(tmpdir(), 'kapecut-stage-out-')), 'out.mp4')
+    await withFilm(async (page, dir, app) => {
+      await click(page, 150, 250)
+      await expect(control(page, 'Left')).toHaveValue('100')
+      if (way === 'the menu') {
+        await control(page, 'Left').fill('300') // typed, not left
+        await expect.poll(() => pixel(page, 950, 650)).toEqual(RED)
+        await app.evaluate(({ Menu }) => Menu.getApplicationMenu()!.items.find((i) => i.label === 'File')!.submenu!.items.find((i) => i.label === 'Export...')!.click())
+      } else {
+        await drag(page, [150, 250], [350, 250])
+        await expect.poll(() => pixel(page, 950, 650)).toEqual(RED)
+        await page.keyboard.press('ControlOrMeta+e')
+        await page.mouse.up()
+      }
+      await expect(page.locator('#export-status')).toHaveText(/^Exported /, { timeout: 60_000 })
+      const x = edits(dir)?.card?.x ?? 100
+      if (way === 'the menu') expect(x).toBe(300) // typed words are kept, as when the field is left
+      await expect(control(page, 'Left')).toHaveValue(String(x))
+      const has = x > 200 ? RED : GROUND
+      await expect.poll(() => pixel(page, 950, 650)).toEqual(has)
+      const film = [...execFileSync('ffmpeg', ['-v', 'error', '-i', out, '-frames:v', '1', '-vf', 'scale=1600:900,crop=2:2:950:650', '-pix_fmt', 'rgb24', '-f', 'rawvideo', '-'], { timeout: 30_000 }).subarray(0, 3)]
+      expect(film.map((v, i) => Math.abs(v - has[i]) < 30)).toEqual([true, true, true])
+    }, { onLaunch: answerSave(out) })
+    rmSync(out, { force: true })
+  })

@@ -1,10 +1,11 @@
 import { $ } from '../dom'
+import { inTurn } from '../menus/turn'
 import { frameAt } from '../viewer/project-time'
 import { rubberband } from '../viewer/timeline'
+import { NEAR, onEscape } from './press'
 import type { SnapPoint } from './snap'
 import type { Snapping } from './snapping'
 
-const NEAR = 4 // px: a press that moves less is a click
 const SOFT = 24 // px: past where it can go, the edge gives at most this much
 
 /** What a drag does to the edge it holds. Times are Project time. */
@@ -22,7 +23,7 @@ export type Edged = {
   not?(point: SnapPoint): boolean
   /** It is at `time` now, on a Frame, shown `over` px further where it can go no more: draw it, and say what the readout reads. */
   move(time: number, over: number): string
-  /** Let go at another time than it began at. False: it did not go well, so all goes back. */
+  /** Let go at another time than it began at, once the undos on their way are done. False: it did not go well, so all goes back. */
   drop(time: number): boolean
   /** It never moved. */
   click(e: PointerEvent): void
@@ -39,7 +40,7 @@ export type Edged = {
 export function wireEdgeDrag(o: { fps: number; track: HTMLElement; scroll: HTMLElement; snapping: Snapping; scale(): number; held(on: boolean): void }) {
   const { fps, track, scroll, snapping, scale } = o
   const readout = $('edge-at')
-  let drag: { id: number; edge: Edged; x: number; grab: number; last: number; time: number; far: boolean } | undefined
+  let drag: { id: number; edge: Edged; x: number; grab: number; last: number; time: number; far: boolean; free(): void } | undefined
   const xOf = (e: PointerEvent) => e.clientX - track.getBoundingClientRect().left
 
   /** by: a block the drag is of, which the readout stands over. Left out: it is under the Scenes. */
@@ -61,6 +62,7 @@ export function wireEdgeDrag(o: { fps: number; track: HTMLElement; scroll: HTMLE
     const was = drag
     if (!was) return
     drag = undefined
+    was.free()
     snapping.end()
     readout.hidden = true
     was.edge.end(dropped)
@@ -84,19 +86,21 @@ export function wireEdgeDrag(o: { fps: number; track: HTMLElement; scroll: HTMLE
   })
   track.addEventListener('pointerup', (e) => {
     if (e.pointerId !== drag?.id) return
-    const { edge, far, time } = drag
-    if (far) return end(Math.abs(time - edge.time) > 1e-6 && edge.drop(time))
+    const was = drag
+    const { edge, far, time } = was
+    if (far && Math.abs(time - edge.time) > 1e-6) {
+      was.id = NaN // no pointer has it any more
+      return inTurn(() => drag === was && end(edge.drop(time)))
+    }
     end(false)
-    edge.click(e)
+    if (!far) edge.click(e)
   })
   track.addEventListener('lostpointercapture', (e) => e.pointerId === drag?.id && end(false))
-  // First, so Escape does nothing else; the pointer is still down, and what it does from here is nothing.
-  window.addEventListener('keydown', (e) => e.key === 'Escape' && drag && (e.preventDefault(), e.stopImmediatePropagation(), end(false)), true)
 
   return {
     start(e: PointerEvent, edge: Edged) {
       if (drag) return
-      drag = { id: e.pointerId, edge, x: e.clientX, grab: xOf(e) - edge.time * scale(), last: e.clientX, time: edge.time, far: false }
+      drag = { id: e.pointerId, edge, x: e.clientX, grab: xOf(e) - edge.time * scale(), last: e.clientX, time: edge.time, far: false, free: onEscape(() => end(false)) }
       o.held(true)
     },
     show,

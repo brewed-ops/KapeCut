@@ -1,3 +1,4 @@
+import { whoSince } from '../menus/turn'
 import type { SceneEntry } from '../viewer/project'
 import { frameAt, frameCount } from '../viewer/project-time'
 import { fileOf, playStrip, stripOf } from '../viewer/strips'
@@ -50,6 +51,7 @@ export function wireTrim(o: { fps: number; strips: HTMLElement; drag: EdgeDrag; 
     // Once let go, what is after it in the film goes elsewhere, so it is no place to catch on; nor is the end it had.
     const stays = (p: SnapPoint) => (/^(cut|beat|part)/.test(p.of) || (film.follows() && /^(sound|marker)/.test(p.of)) ? p.time > start + 1e-6 && p.time < end - 1e-6 : edge === 'end' || p.time > start + 1e-6)
     let moved = false
+    const who = whoSince()
     drag.start(e, {
       time,
       least: time + least / fps,
@@ -77,7 +79,7 @@ export function wireTrim(o: { fps: number; strips: HTMLElement; drag: EdgeDrag; 
         if (speeds && place !== undefined && o.setSpeed([place], at(t).speed ?? 1)) return true
         const next = !speeds && place !== undefined && withEdge(now[place], at(t), edge)
         if (next) return select.trimTo(place, next, edge)
-        if (!speeds || place === undefined || stripOf(now[place]).hold !== undefined) select.say(`Your Agent changed ${file} while you dragged, so ${speeds ? 'its speed is as it was' : 'it was not trimmed'}. Look at it, then try again`)
+        if (!speeds || place === undefined || stripOf(now[place]).hold !== undefined) select.say(`${who()} changed ${file} while you dragged, so ${speeds ? 'its speed is as it was' : 'it was not trimmed'}. Look at it, then try again`)
         return false
       },
       click,

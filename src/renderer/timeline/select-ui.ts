@@ -2,6 +2,7 @@ import { kapecut, type Editable } from '../bridge'
 import { $, toast } from '../dom'
 import { menusChanged, provide, type Command } from '../menus/commands'
 import { inTurn } from '../menus/turn'
+import type { EditChanges } from '../viewer/edits'
 import { projectUrl, type Audio, type SceneEntry } from '../viewer/project'
 import { frameAt, frameCount } from '../viewer/project-time'
 import { playSound } from '../viewer/sounds'
@@ -446,8 +447,8 @@ export function wireSelect(o: {
     remove: { run: () => (isAlone() ? byItself!.remove() : remove('Remove')), enabled: () => any() || isAlone(), takesKey: (e) => !e.shiftKey && (e.target === document.body || $('timeline').contains(e.target as Node) || e.target === $('part-stage')) },
     'select-all': { run: () => set(all(lists())) },
     'select-none': { run: () => set(NONE), enabled: () => any() || isAlone(), takesKey: () => (any() || isAlone()) && !o.busy() && !$('main').dataset.replay && !document.querySelector(':popover-open') },
-    'slip-back': onSounds(slipSounds(-1), noMore),
-    'slip-on': onSounds(slipSounds(1), noMore),
+    'slip-back': { ...onSounds(slipSounds(-1), noMore), takesKey: () => !o.busy() }, // [ and ] are a Note's while one is put in
+    'slip-on': { ...onSounds(slipSounds(1), noMore), takesKey: () => !o.busy() },
     'fade-in': onSounds(fadeSounds('start'), offSound),
     'fade-out': onSounds(fadeSounds('end'), offSound),
     louder: onSounds(turn(LEVEL), 'This sound is at its loudest'),
@@ -498,8 +499,15 @@ export function wireSelect(o: {
     /** A drag around things: these, and what `kept` had. */
     around: (things: Thing[], kept: Selection) => set(joined(kept, things)),
     set,
-    clear: () => count(now()) && set(NONE),
+    clear: () => (count(now()) || isAlone()) && set(NONE),
+    busy: o.busy,
     moveSounds,
+    /** Moves sounds and Parts together, as one step: the sound at `lead` to `to`, the Parts by `changes`, which are of `parts` of them. */
+    moveBoth(sounds: readonly number[], lead: number, to: number, parts: number, changes: EditChanges) {
+      const [name, press] = [named('Move', 0, unlocked({ ...NONE, sound: sounds }).sound.length, parts), crypto.randomUUID()]
+      o.parts.save(name, changes, press)
+      return moveSounds(sounds, lead, to, press, name)
+    },
     /** The sounds listened to alone, by their place. */
     solo: () => (now(), solo.sound),
     /** One Lane's own switch, whatever is picked. */

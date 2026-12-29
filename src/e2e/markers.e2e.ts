@@ -184,3 +184,16 @@ test('a drag of a marker says its time and the change, and Escape leaves it wher
     expect(read(dir).markers).toEqual([{ id: 'm1', time: 2 }])
   }, { markers: [{ id: 'm1', time: 2 }] })
 })
+
+test('Delete held down on a marker removes that one, not the ones that get its place', async () => {
+  const list = [1, 3, 5, 7].map((time, i) => ({ id: `m${i + 1}`, time }))
+  await withFilm(async (page, dir) => {
+    await markers(page).nth(1).focus()
+    await page.keyboard.down('Delete')
+    await expect(markers(page)).toHaveCount(3)
+    for (let i = 0; i < 4; i++) await page.keyboard.down('Delete') // it repeats
+    await page.keyboard.up('Delete')
+    await page.waitForTimeout(300)
+    expect(read(dir).markers).toEqual([list[0], list[2], list[3]])
+  }, { markers: list })
+})

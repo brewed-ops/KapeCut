@@ -280,3 +280,14 @@ test('at 0.25x and 4x the Stage plays every moment between two Frames, evenly, a
       played.forEach((t, i) => expect(Math.abs(t - played[0] - ((took[i + 1] - took[1]) / 1000) * speed)).toBeLessThan(0.05 * speed))
     }
   }, { scenes: [{ file: 'a.html', speed: 0.25 }, { file: 'b.html', speed: 4 }, 'c.html'] }))
+
+test('a typed speed is kept for its Scene when the next press picks a sound', () =>
+  withFilm(async (page, dir) => {
+    await strip(page, 1).click({ position: { x: 40, y: 8 } })
+    await page.keyboard.press('Shift+F')
+    await page.locator('#speed-pop').getByRole('spinbutton', { name: 'Speed' }).fill('2')
+    await page.locator('#lanes .lane').first().click()
+    await expect(page.locator('#speed-pop')).toBeHidden()
+    await expect.poll(() => read(dir).scenes).toEqual(['a.html', { file: 'b.html', speed: 2 }, 'c.html'])
+    await expect(page.locator('#tl-selected')).toHaveText('1 sound selected')
+  }))

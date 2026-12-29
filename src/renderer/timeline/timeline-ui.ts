@@ -2,7 +2,7 @@ import { $ } from '../dom'
 import { AUDIO_FILE_TYPE } from '../files/files-ui'
 import { icon } from '../icons'
 import { provide } from '../menus/commands'
-import { inTurn } from '../menus/turn'
+import { inTurn, whoSince } from '../menus/turn'
 import type { wireNotes } from '../notes/notes-ui'
 import { peaks, strongestHit, wavePath, type Lane } from '../viewer/audio'
 import type { FilmBeat } from '../viewer/events'
@@ -14,18 +14,19 @@ import { follow, rubberband, rulerTicks, unrubberband, zoomAt, zoomed } from '..
 import type { createTransport } from '../viewer/transport'
 import { wireAdjust } from './adjust-ui'
 import { wireEdgeDrag } from './edge-drag'
-import { onEscape } from './escape'
 import { wireJoins, type JoinFilm } from './join-ui'
 import { wireMarkers } from './markers'
 import { wireMarquee } from './marquee'
 import { speedText, wirePace } from './pace'
-import { wirePartDrag } from './part-drag'
+import { wirePartDrag, type SoundsAlong } from './part-drag'
 import { partName, type PartEdits } from './part-edits'
 import { wirePartLanes } from './part-lanes'
 import { wirePartPoints } from './part-points'
+import type { PartMove } from './part-times'
+import { NEAR, NO_KEYS, onEscape } from './press'
 import { wireRange } from './range-ui'
 import type { Select } from './select-ui'
-import type { Kind } from './selection'
+import { placeIn, type Kind } from './selection'
 import type { Catch, SnapPoint } from './snap'
 import { wireSnapping } from './snapping'
 import { wireSoundDrags } from './sound-drags'
@@ -35,7 +36,6 @@ import { readoutOf, wireTrim, type TrimFilm } from './trim'
 
 /** A Strip as the Timeline draws it: start, end in Project time, both its place when it is off. len: seconds it plays. problem: its Scene got shorter than it. */
 export type StripView = { file: string; start: number; end: number; len: number; off?: boolean; speed?: number; hold?: number; problem?: string; thumb?: string; error: boolean }
-const NO_KEYS = { shiftKey: false, ctrlKey: false, metaKey: false }
 const PLAYHEAD_HALF = 7 // px: half the playhead's widest part, its 12 px head, plus a pixel
 const SAYS = 224 // px: room for what a soloed Lane says of the Export
 const WAVE_PER_SECOND = 50 // waveform buckets per second of audio: sharp enough at the Timeline's usual zooms
@@ -435,6 +435,38 @@ export function wireTimeline(fps: number, tr: ReturnType<typeof createTransport>
   const groupOf = (i: number, file: string) => (picked('sound', i, file) ? select.now().sound : [i])
   /** Those of them a drag moves: a locked one stays. */
   const freeOf = (group: readonly number[]) => group.filter((n) => !audio.list()[n]?.locked)
+  /** Where the ends of these sounds are, in seconds from `from`. */
+  const endsOf = (group: readonly number[], laid: readonly { lane: Lane }[], from = 0) =>
+    group.flatMap((n) => {
+      const [{ start }, length] = [laid[n].lane, lengthOf(laid[n].lane)]
+      return [start - from, ...(length ? [start - from + length] : [])]
+    })
+  /** The picked sounds, as a drag of picked Parts takes them along. */
+  const soundsAlong = (): SoundsAlong | undefined => {
+    const [before, laid, places] = [audio.list(), waves, select.now().sound]
+    const free = freeOf(places).filter((n) => laid[n])
+    if (!free.length) return
+    const ends = endsOf(free, laid)
+    const rows = free.flatMap((n) => lanes.children[n] ?? [])
+    for (const row of rows) row.classList.add('held')
+    return {
+      own: free.map((n) => `sound ${n}`),
+      edges: (by) => ends.map((t) => t + by),
+      least: -Math.min(...free.map((n) => laid[n].lane.start)),
+      show: (by) => rows.forEach((row) => shiftRow(row, by * k())),
+      end() {
+        for (const row of rows) (row.classList.remove('held'), shiftRow(row, 0))
+      },
+      save: (by, parts, changes) =>
+        inTurn(() => {
+          const now = audio.list()
+          const there = (list: readonly number[]) => list.flatMap((n) => placeIn(before, now, n) ?? [])
+          const [lead] = there(free)
+          if (lead === undefined) hand.save(parts > 1 ? `Move ${parts} Parts` : 'Move Part', changes)
+          else select.moveBoth(there(places), lead, now[lead].start + by, parts, changes)
+        }),
+    }
+  }
   const moveLane = (i: number, file: string, start: number, hold?: string) => {
     const group = groupOf(i, file)
     settles = settles.filter((s) => !group.includes(s.i)) // a key press moves in one step
@@ -452,13 +484,9 @@ export function wireTimeline(fps: number, tr: ReturnType<typeof createTransport>
     e.stopPropagation() // not the transport's Frame step
   }
   let held = '' // the arrow key press going on; a relayout replaces the lane under it
-  // Lane i's start in the list, a save while it was held included; else the start its block was laid out at.
-  const listedStart = (i: number, lane: Lane) => {
-    const a = audio.list()[i]
-    return a?.file === lane.file ? a.start : lane.start
-  }
   // One Audio file's block: a slider over its start, in Frames. Dragging previews by transform and writes on release.
   const laneControl = (lane: Lane, i: number) => {
+    const laid = waves // as they are drawn: a save during a drag brings others
     const el = Object.assign(document.createElement('div'), { className: 'lane', tabIndex: 0, title: lane.locked ? 'Locked, so it stays as it is. Click L beside its Lane to unlock it' : 'Click to select, drag or arrow keys to move, Delete to remove' })
     el.setAttribute('role', 'slider')
     el.setAttribute('aria-label', `${lane.file} start`)
@@ -469,23 +497,26 @@ export function wireTimeline(fps: number, tr: ReturnType<typeof createTransport>
     // over: px the block shows past the Timeline's start (rubber-band), which it springs back from on release. far: it
     // went NEAR px or more, so it is a drag, not a click.
     // x: in the track, so a view that scrolls under the pointer moves it too.
-    let drag: { x: number; last: number; to: number; over: number; far: boolean } | null = null
+    // before: the list it began with. move: the picked Parts, which go along, `by` seconds.
+    let drag: { x: number; last: number; to: number; over: number; far: boolean; before: Audio[]; who(): string; group: readonly number[]; parts: readonly number[]; move?: PartMove; by: number; free(): void } | null = null
     // The one pointer dragging this block (counted in lanesHeld): another on it, or a capture on a child (a pen's other
     // button) bubbling here, is ignored.
     let heldBy: number | null = null
     let group = [i] // the lanes this drag moves, this one among them
     const rows = () => group.flatMap((n) => lanes.children[n] ?? [])
-    const least = () => lane.start - Math.min(...group.map((n) => waves[n].lane.start)) // so none of them goes before the film starts
+    const least = () => lane.start - Math.min(...group.map((n) => laid[n].lane.start)) // so none of them goes before the film starts
     el.addEventListener('pointerdown', (e) => {
       if (e.button !== 0) return
       e.stopPropagation() // the track would seek
-      if (heldBy !== null) return
+      if (heldBy !== null || drag) return
       if (select.is('sound', i, lane.file)) {
         if (select.adds(e)) return select.click('sound', i, e)
         if (!select.has('sound', i)) select.click('sound', i, NO_KEYS)
       }
       if (lane.locked) return el.focus({ preventScroll: true })
-      group = freeOf(groupOf(i, lane.file))
+      const all = groupOf(i, lane.file)
+      const parts = picked('sound', i, lane.file) ? select.now().part : []
+      group = freeOf(all).filter((n) => laid[n])
       el.setPointerCapture(e.pointerId)
       heldBy = e.pointerId
       lanesHeld++
@@ -497,8 +528,7 @@ export function wireTimeline(fps: number, tr: ReturnType<typeof createTransport>
       shiftRow(row, live)
       const from = least() * k()
       const shown = lane.start * k() + live - from // px its start shows at, from the first place it can have
-      drag = { x: e.clientX + scroll.scrollLeft - ((shown < 0 ? unrubberband(shown, pad()) : shown) + from - lane.start * k()), last: e.clientX, to: lane.start, over: 0, far: false }
-      onEscape(over)
+      drag = { x: e.clientX + scroll.scrollLeft - ((shown < 0 ? unrubberband(shown, pad()) : shown) + from - lane.start * k()), last: e.clientX, to: lane.start, over: 0, far: false, before: audio.list(), who: whoSince(), group: all, parts, by: 0, free: onEscape(over) }
     })
     el.addEventListener('pointermove', (e) => {
       if (!drag || e.pointerId !== heldBy || !k()) return
@@ -510,46 +540,68 @@ export function wireTimeline(fps: number, tr: ReturnType<typeof createTransport>
       const from = px / k()
       const start = least()
       // Every end of every sound that moves can catch, this one's first. off: seconds from this one's start.
-      const offs = [i, ...group.filter((n) => n !== i)].flatMap((n) => {
-        const [{ start }, length] = [waves[n].lane, lengthOf(waves[n].lane)]
-        return [start - lane.start, ...(length ? [start - lane.start + length] : [])]
-      })
+      const offs = endsOf([i, ...group.filter((n) => n !== i)], laid, lane.start)
       const near = Math.abs(dx) < NEAR
-      const mine = new Set(group.map((n) => `sound ${n}`))
-      const caught = near ? snapping.end() : snapping.catchAt(offs.map((off) => from + off), e, { not: (p) => mine.has(p.of), fits: (by) => from + by > start - 1e-9 })
-      drag.to = near ? lane.start : Math.max(start, caught ? caught.point.time - offs[caught.edge] : frameAt(from, fps) / fps)
+      if (!near && !drag.far && drag.parts.length && (drag.move = hand.grabAll(drag.parts))) (tr.pause(), parts.hold(true))
+      const { move } = drag
+      const mine = new Set([...group.map((n) => `sound ${n}`), ...drag.parts.map((n) => `part ${hand.list()[n]}`)])
+      const fits = (by: number) => from + by > start - 1e-9 && (!move || move.fits(from + by - lane.start))
+      const caught = near ? snapping.end() : snapping.catchAt([...offs.map((off) => from + off), ...(move?.edges(from - lane.start) ?? [])], e, { not: (p) => mine.has(p.of), fits })
+      const free = frameAt(from, fps) / fps
+      drag.to = near ? lane.start : Math.max(start, caught ? (caught.edge < offs.length ? caught.point.time - offs[caught.edge] : from + caught.by) : move && !move.fits(free - lane.start) ? lane.start + move.near(from - lane.start) : free)
+      if (move && drag.to - lane.start !== drag.by) hand.show(move.changes((drag.by = drag.to - lane.start)))
       drag.over = !near && !caught && px < start * k() ? rubberband(px - start * k(), pad()) : 0
       drag.far ||= !near
       for (const row of rows()) shiftRow(row, (drag.to - lane.start) * k() + drag.over)
       if (near) edges.hide()
       else edges.show(drag.to * k(), readoutOf(drag.to, lane.start), el)
     })
+    /** Moves what the drag had, wherever a save or an undo meanwhile put it in the list. False: it did not, and why is said. */
+    const drop = ({ to, before, who, group, parts, move, by }: NonNullable<typeof drag>) => {
+      const now = audio.list()
+      const at = placeIn(before, now, i)
+      if (at === undefined) return select.say(`${who()} changed ${lane.file} while you dragged, so it was not moved. Look at it, then try again`), false
+      if (now[at].start === to) return false // nothing to write
+      const places = group.flatMap((n) => placeIn(before, now, n) ?? [])
+      settles = settles.filter((s) => !places.includes(s.i))
+      return move ? select.moveBoth(places, at, to, parts.length, move.changes(by)) : select.moveSounds(places, at, to)
+    }
     el.addEventListener('pointerup', (e) => {
-      if (drag && e.pointerId === heldBy && !drag.far && select.is('sound', i, lane.file)) select.click('sound', i, NO_KEYS) // one of many: now it alone
-      // Nothing to write (a click, or let go where the list has it): it springs back below.
-      if (!drag || e.pointerId !== heldBy || !drag.far || drag.to === listedStart(i, lane)) return
-      moveLane(i, lane.file, drag.to)
-      if (listedStart(i, lane) !== drag.to || audio.list()[i]?.file !== lane.file) return // refused: it springs back below
-      // Moved: this block holds where it shows until its own edit lays the lanes out anew (after saveAudio's await,
-      // with whatever came meanwhile: loadLanes never rejects), and past the start the new block springs back from
-      // there. A layout held back by the drag is dropped: run now, it would jump the block back to its old start.
-      if (drag.over) for (const n of group) settleLane(n, waves[n].lane.file) // moveLane dropped any spring they had
-      drag = null
-      layoutPending = false
+      if (!drag || e.pointerId !== heldBy) return
+      if (!drag.far) return void (select.is('sound', i, lane.file) && select.click('sound', i, NO_KEYS)) // one of many: now it alone
+      const was = drag
+      heldBy = null // no pointer has it any more
+      inTurn(() => {
+        if (drag !== was) return // Escape, while an undo was on its way
+        // Moved: this block holds where it shows until its own edit lays the lanes out anew (after saveAudio's await,
+        // with whatever came meanwhile: loadLanes never rejects), and past the start the new block springs back from
+        // there. A layout held back by the drag is dropped: run now, it would jump the block back to its old start.
+        // Not moved (refused, or let go where the list has it): it springs back.
+        const moved = drop(was)
+        if (moved) {
+          if (was.over) for (const n of group) settleLane(n, laid[n].lane.file)
+          layoutPending = false
+        }
+        over(moved)
+      })
     })
-    const over = () => {
+    const over = (moved = false) => {
       heldBy = null
-      onEscape()
+      drag?.free()
+      if (drag?.move) {
+        parts.hold(false)
+        if (!moved) (hand.show(null), hand.hush())
+      }
       snapping.end()
       edges.hide()
       for (const row of rows()) row.classList.remove('held')
       // Off its rest (refused, rubber-banded, let go where it is): a layout during its spring starts the new block where
       // it shows. Settled with no layout, the spring is done.
-      for (const n of drag ? group : []) {
+      for (const n of drag && !moved ? group : []) {
         const row = lanes.children[n]
         const block = row?.querySelector<HTMLElement>('.lane')
         if (!block) continue
-        if (Math.abs(block.getBoundingClientRect().left - (row.getBoundingClientRect().left + restOf(block))) >= 0.5) springsOut(block, settleLane(n, waves[n].lane.file))
+        if (Math.abs(block.getBoundingClientRect().left - (row.getBoundingClientRect().left + restOf(block))) >= 0.5) springsOut(block, settleLane(n, laid[n].lane.file))
         shiftRow(row, 0) // springs back from where it shows
       }
       drag = null
@@ -614,8 +666,7 @@ export function wireTimeline(fps: number, tr: ReturnType<typeof createTransport>
   // a click), and the first and last Frame it covers.
   let span: { from: number; x: number; caught?: Catch; far: boolean; frames: [number, number] } | null = null
   let pressed: { i: number; file: string; x: number } | null = null // a press on a Strip, until it moves NEAR px: then it is a click
-  const NEAR = 4
-  const partDrag = wirePartDrag({ track, scale: k, snapping, edges, clip: (part) => parts.clips().find((c) => c.part.id === part.id && c.part.scene === part.scene)?.el, select, hand, goTo, pause: () => tr.pause(), held: (on) => (parts.hold(on), holdLayout(on)) })
+  const partDrag = wirePartDrag({ track, scale: k, snapping, edges, sounds: soundsAlong, clip: (part) => parts.clips().find((c) => c.part.id === part.id && c.part.scene === part.scene)?.el, select, hand, goTo, pause: () => tr.pause(), held: (on) => (parts.hold(on), holdLayout(on)) })
   const partPoints = wirePartPoints({ fps, box: $('part-lanes'), lanes: parts, edges, hand, select, pause: () => tr.pause() })
   const around = wireMarquee({
     track,

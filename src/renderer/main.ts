@@ -211,9 +211,9 @@ async function openProject(dir: string, opened: Project & { name: string }, path
     stageEdit.draw()
     lookPast()
   }
-  /** Shows values that are not saved yet, over the saved ones, on the Frame on screen; null takes them off. False during an Export. */
+  /** Shows values that are not saved yet, over the saved ones, on the Frame on screen; null takes them off. False during an Export, which has what is saved. */
   const preview = (next: Edits | null) => {
-    if (exporting || exportQueued) return false
+    if (next && (exporting || exportQueued)) return false
     handEdits.preview(next)
     showEdits()
     if (!next && [...slots.values()].some((s) => s.given !== undefined && s.given !== givenNow(s))) void queueSave('edits.json') // a picture was taken mid-drag
@@ -984,6 +984,8 @@ async function openProject(dir: string, opened: Project & { name: string }, path
   $('export-what-cancel').onclick = () => what.close()
   $('export-film').onclick = () => (what.close(), startExport())
   const startExport = (range?: Frames) => {
+    ;(document.activeElement as HTMLElement | null)?.blur() // a field of the Motion panel keeps what was typed in it
+    preview(null) // and a drag going on is not in the film
     exportButton.disabled = true
     exportQueued = true
     tr.pause()

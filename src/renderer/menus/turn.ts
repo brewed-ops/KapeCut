@@ -1,3 +1,4 @@
+let landed = 0 // how many of them are done
 let line: Promise<unknown> | undefined // the undos on their way and what was asked for after them, in the order asked
 
 /** Puts a job at the end of the line: an undo or a redo, done once the page shows the film without that edit. */
@@ -5,7 +6,7 @@ export function takeTurn(job: () => unknown) {
   const me: Promise<unknown> = (line ?? Promise.resolve())
     .then(job)
     .catch((e) => console.error('[kapecut] An edit failed:', e))
-    .finally(() => void (line === me && (line = undefined)))
+    .finally(() => void (landed++, line === me && (line = undefined)))
   line = me
 }
 
@@ -16,3 +17,9 @@ export function takeTurn(job: () => unknown) {
  * `edits` do already (commands.ts).
  */
 export const inTurn = (edit: () => unknown) => void (line ? takeTurn(edit) : edit())
+
+/** Call it as a drag begins. What it returns says who changed the film since: an undo that was on its way then, else the Agent. */
+export function whoSince() {
+  const was = landed
+  return () => (landed === was ? 'Your Agent' : 'Undo')
+}

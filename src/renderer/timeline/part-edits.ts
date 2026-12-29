@@ -114,7 +114,11 @@ export function wirePartEdits(o: {
     }
     return next
   }
-  const keep = (name: string, changes: EditChanges, key?: string) => (o.save(name, changes, key), inAll(changes))
+  const keep = (name: string, changes: EditChanges, key?: string) => {
+    if (!mayEdit()) return o.show(null) // an Export began in the middle of a drag
+    o.save(name, changes, key)
+    inAll(changes)
+  }
   const save = (name: string, given: EditChanges, key?: string) => {
     const changes = here(given)
     if (changes) keep(name, changes, key)
@@ -146,6 +150,12 @@ export function wirePartEdits(o: {
   return {
     list,
     at: placeOf,
+    /** The Parts at `places` as a sound's drag takes them along. undefined: not now, and why is said. */
+    grabAll(places: readonly number[]) {
+      if (!mayEdit()) return
+      const held = places.map((at) => hold(at))
+      return held.some((p) => !p) ? void still() : partMove(held as HeldPart[], undefined, o.fps)
+    },
     /** Begins a move of the Parts at `places` by the clip that was grabbed, or of one end of it. undefined: not now, and why is said. */
     grab(part: FilmPart, places: readonly number[], end?: PartEnd) {
       if (!mayEdit()) return
