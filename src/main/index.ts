@@ -163,9 +163,9 @@ function handleProjectFiles() {
     return takeStep(await dir(), way)
   })
   // Not while an Export writes its file. The page turns the trash off for the whole Export, from the click on.
-  handle('project:delete-scene', async (_e, index: unknown, file: unknown) => {
+  handle('project:delete-scene', async (_e, index: unknown, file: unknown, cut: unknown) => {
     if (exporting()) throw new Error('Delete Scenes once the Export is done')
-    return deleteScene(await dir(), index, file, (p) => shell.trashItem(p))
+    return deleteScene(await dir(), index, file, (p) => shell.trashItem(p), cut)
   })
   handle('project:trash-page', async (_e, file: unknown) => {
     if (exporting()) throw new Error('Delete Scenes once the Export is done')

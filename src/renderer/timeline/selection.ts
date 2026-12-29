@@ -37,7 +37,7 @@ export function joined(s: Selection, things: Iterable<Thing>): Selection {
 const nameOf = (entry: unknown) => (typeof entry === 'string' ? entry : (entry as { file?: string; id?: string } | null)?.file ?? (entry as { id?: string } | null)?.id)
 
 /** Where the thing at `at` is in the list as it is now; undefined when it is gone, or cannot be told from one like it. */
-function placeIn(before: readonly unknown[], after: readonly unknown[], at: number) {
+export function placeIn(before: readonly unknown[], after: readonly unknown[], at: number) {
   // The n-th of those that look the same is still the n-th, as long as there are as many.
   const nth = (key: (entry: unknown) => unknown) => {
     const [was, is] = [before, after].map((list) => list.flatMap((entry, i) => (key(entry) === key(before[at]) ? [i] : [])))

@@ -54,7 +54,7 @@ const bridge = {
     },
     // Main checks the Scene is still `file` at `index` in project.json, and refuses the last one. Resolves to the list it
     // took the Scene from.
-    deleteScene: (index: number, file: string): Promise<SceneEntry[]> => ipcRenderer.invoke('project:delete-scene', index, file),
+    deleteScene: (index: number, file: string, cut: { at: number; by: number }): Promise<SceneEntry[]> => ipcRenderer.invoke('project:delete-scene', index, file, cut),
     // Main refuses a page the film still shows, and anything but a page inside the Project.
     trashPage: (file: string): Promise<void> => ipcRenderer.invoke('project:trash-page', file),
     // Main checks both Scenes are still where the page has them.

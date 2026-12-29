@@ -18,6 +18,14 @@ _Avoid_: clip, segment, shot, track
 A Strip that shows one moment of its Scene for a while.
 _Avoid_: freeze frame, still (that is a picture for checking)
 
+**Trim**:
+Moving an end of a Strip, by drag or by key, so it starts later or ends sooner. What is trimmed off stays in the Scene and can be pulled out again; the film closes up by itself.
+_Avoid_: cut (that takes what is selected away), crop
+
+**Split**:
+Making one Strip two at the playhead, which together show what it did, Frame for Frame.
+_Avoid_: cut, blade, razor
+
 **Join**:
 How a Strip comes in from the one before, when that is not a hard cut. Kept in project.json, not drawn yet.
 _Avoid_: transition, effect
@@ -104,8 +112,12 @@ A Scene's page in the Project folder that no Strip shows. The rows under the Sce
 _Avoid_: unused, deleted, orphan
 
 **Marker**:
-A moment of the film the user marked, with a name or without one, in `markers` in project.json. It is a Project time, so it stays where it is when Scenes move. On the Timeline only: never in a Scene's picture, a Note's or an Export.
+A moment of the film the user marked, with a name or without one, in `markers` in project.json. It is a Project time, so it stays where it is when Scenes move, unless **Sound follows** is on. On the Timeline only: never in a Scene's picture, a Note's or an Export.
 _Avoid_: cue, bookmark, flag, pin (that is a Note's number)
+
+**Sound follows**:
+A switch of the Project (`soundFollows` in project.json), off until the user turns it on: when a trim, a removal or a Scene put in makes the film longer or shorter, the Audio files and Markers that start after that place move with it. Off, they stay at their Project time. Changing the order of the Scenes moves none.
+_Avoid_: ripple, link, lock
 
 **Snapping**:
 A dragged edge on the Timeline catching on what is within a few screen pixels: the playhead, a cut, the start or end of a clip or an Audio file, a beat or a Marker. A line names what it caught on. On until the user turns it off, on this computer; Alt (Option) skips it while it is held.
@@ -224,7 +236,7 @@ The short step panel Crew > Guide opens: open a folder, connect your Agent, watc
 _Avoid_: tutorial, tour, onboarding
 
 **Undo**:
-Taking back the newest edit the app made to the Project's film: a sound moved, added or removed, a Scene moved, removed or pasted, the Platforms picked, a Marker added, named, moved or removed. Edit > Undo names it ("Undo Move sound"); Redo makes it again. One drag or one held key is one edit. What the Agent changed since stays as the Agent has it. The list of edits ends when a Project opens. Notes, the Style and a deleted Scene are not undone. While text is typed, Undo is for the typing.
+Taking back the newest edit the app made to the Project's film: a sound moved, added or removed, a Scene trimmed, split, moved, removed or pasted, Sound follows turned on or off, the Platforms picked, a Marker added, named, moved or removed. Edit > Undo names it ("Undo Move sound"); Redo makes it again. One drag or one held key is one edit. What the Agent changed since stays as the Agent has it. The list of edits ends when a Project opens. Notes, the Style and a deleted Scene are not undone. While text is typed, Undo is for the typing.
 _Avoid_: history, revert
 
 **Recent Projects**:

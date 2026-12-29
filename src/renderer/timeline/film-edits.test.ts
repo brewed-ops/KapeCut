@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { copied, moved, nearestCut, placed, removed, type Film } from './film-edits'
+import { copied, edited, moved, nearestCut, placed, removed, type Film } from './film-edits'
 import { only, toggled } from './selection'
 
 const sound = (file: string, start: number, more = {}) => ({ file, start, volume: 1, ...more })
@@ -40,4 +40,18 @@ test('moving sounds: the one that leads goes exactly there, the rest go along, a
 
 test('the cut nearest to a time: both ends of the film count', () => {
   expect([0, 0.4, 0.6, 1.2, 1.3, 2.9].map((t) => nearestCut(rows, t))).toEqual([{ index: 0, time: 0 }, { index: 0, time: 0 }, { index: 1, time: 1 }, { index: 1, time: 1 }, { index: 2, time: 1.5 }, { index: 3, time: 3 }])
+})
+
+test('sounds and markers stay where they are, or follow what was put in and taken out before them; what the edit adds stays put', () => {
+  const marked: Film = { ...film, markers: [{ time: 0.2 }, { time: 2.5, name: 'end' }] }
+  const cuts = [{ at: 1.5, by: -1.5 }, { at: 0, by: -1 }] // the third Strip and the first
+  const without = (f: Film) => removed(f, toggled(only('strip', 0), 'strip', 2))
+  expect(edited(marked, cuts, without)).toEqual({ scenes: [cut] })
+  const on = { ...marked, soundFollows: true }
+  expect(edited(on, cuts, without)).toEqual({ scenes: [cut], audio: [sound('x.wav', 0), sound('y.wav', 0.5, { volume: 0.3 })], markers: [{ time: 0 }, { time: 0.5, name: 'end' }] })
+  const clip = { scenes: ['d.html'], audio: [sound('z.wav', 0.1)] }
+  expect(edited(on, [{ at: 1, by: 2 }], (f) => placed(f, clip, { index: 1, time: 1 }).change)).toEqual({
+    scenes: ['a.html', 'd.html', cut, 'c.html'], audio: [sound('x.wav', 0.5), sound('y.wav', 4, { volume: 0.3 }), sound('z.wav', 1.1)], markers: [{ time: 0.2 }, { time: 4.5, name: 'end' }],
+  })
+  expect(edited(on, [{ at: 9, by: 1 }], (f) => ({ scenes: f.scenes }))).toEqual({ scenes: film.scenes }) // nothing that late: not written
 })

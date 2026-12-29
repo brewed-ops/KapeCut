@@ -1,4 +1,5 @@
 import type { EditRole, MenuEntry, MenuModel } from '../../main/menu'
+import { inTurn } from './turn'
 
 /**
  * Every action of the app, once (#67). The window menus (menus-ui.ts), the native menu bar (src/main/menu.ts) and the
@@ -57,6 +58,12 @@ const LIST = [
       { id: 'nudge-back-10', label: 'Nudge 10 Frames earlier', keys: ['Shift+Comma'], repeat: true },
       { id: 'nudge-on-10', label: 'Nudge 10 Frames later', keys: ['Shift+Period'], repeat: true },
       '-',
+      { id: 'split', label: 'Split at the playhead', keys: ['Mod+B'] },
+      { id: 'trim-start', label: 'Trim start to the playhead', keys: ['Alt+BracketLeft'] },
+      { id: 'trim-end', label: 'Trim end to the playhead', keys: ['Alt+BracketRight'] },
+      { id: 'pick-start', label: 'Pick the start of the Scene', keys: ['BracketLeft'] },
+      { id: 'pick-end', label: 'Pick the end of the Scene', keys: ['BracketRight'] },
+      '-',
       { id: 'note', label: 'New Note', keys: ['N'] },
       { id: 'pen', label: 'Pencil Note', keys: ['P'] },
       { id: 'hide-done', label: 'Hide done Notes' },
@@ -96,6 +103,7 @@ const LIST = [
     items: [
       { id: 'add-audio', label: 'Add audio at the playhead' },
       { id: 'mute', label: 'Mute audio', keys: ['M'] },
+      { id: 'sound-follows', label: 'Sound follows the Scenes' },
     ],
   },
   {
@@ -145,23 +153,29 @@ let ask = (_id: string) => true
 /** Asked before a command runs, from a menu or its key; false drops it. For a Replay build, which has the window meanwhile. */
 export const askFirst = (f: typeof ask) => void (ask = f)
 
+// Undo and Redo put themselves in the line; anything else asked for after them waits for them.
+const turn = (id: string, run: () => void) => (id === 'undo' || id === 'redo' ? run() : inTurn(run))
+
 /** Runs a command from a menu; nothing when it, or the row picked, is greyed or gone. */
-export function runCommand(id: string, arg?: string) {
-  const c = commands[id]
-  if (!c || !can(c)) return
-  if (c.items && !c.items().some((r) => r.arg === arg && r.enabled !== false)) return
-  if (ask(id)) c.run(arg)
-}
+export const runCommand = (id: string, arg?: string) =>
+  turn(id, () => {
+    const c = commands[id]
+    if (!c || !can(c)) return
+    if (c.items && !c.items().some((r) => r.arg === arg && r.enabled !== false)) return
+    if (ask(id)) c.run(arg)
+  })
 
 /** Whether a command wants this press; one not provided yet leaves it alone. */
 export const takesKey = (id: CommandId, e: KeyboardEvent) => !!commands[id] && (commands[id].takesKey?.(e) ?? true)
 
 /** Runs a command from its key. */
 export function runKey(id: CommandId, e?: KeyboardEvent) {
-  const c = commands[id]
   if (e?.repeat && !rows.find((r) => r.id === id)?.repeat) return // holding Space would flicker play / pause
-  if (!can(c)) c?.refused?.()
-  else if (ask(id)) c?.run(undefined, e)
+  turn(id, () => {
+    const c = commands[id]
+    if (!can(c)) c?.refused?.()
+    else if (ask(id)) c?.run(undefined, e)
+  })
 }
 
 // Keys named by their place, so they answer whatever the layout or Shift makes of them. Any other key is its character.
@@ -174,6 +188,8 @@ const PLACES: Record<string, string[]> = {
   Escape: ['Escape'],
   Comma: ['Comma'],
   Period: ['Period'],
+  BracketLeft: ['BracketLeft'], // Option makes other characters of these on a Mac
+  BracketRight: ['BracketRight'],
   '+': ['Equal', 'NumpadAdd'],
   '-': ['Minus', 'NumpadSubtract'],
 }
@@ -200,7 +216,7 @@ export const isTyping = (el: EventTarget | null) =>
   el instanceof HTMLTextAreaElement || (el instanceof HTMLInputElement && !['range', 'radio', 'checkbox', 'button'].includes(el.type))
 
 const MAC_KEYS: Record<string, string> = { Mod: '\u2318', Shift: '\u21e7', Alt: '\u2325', Delete: '\u232b' }
-const SIGNS: Record<string, string> = { Comma: ',', Period: '.' }
+const SIGNS: Record<string, string> = { Comma: ',', Period: '.', BracketLeft: '[', BracketRight: ']' }
 const ARROWS: Record<string, string> = { ArrowLeft: '\u2190', ArrowRight: '\u2192' }
 const keyText = (key: string, mac: boolean) => {
   const parts = key.split(/\+(?=.)/).map((k) => ARROWS[k] ?? SIGNS[k] ?? (mac ? MAC_KEYS[k] : k === 'Mod' ? 'Ctrl' : undefined) ?? k)

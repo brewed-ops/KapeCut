@@ -155,3 +155,14 @@ test('watchers hear of a change once per batch, and only when the menus really d
   await new Promise((r) => setTimeout(r))
   expect(seen).toHaveBeenCalledTimes(2)
 })
+
+test('the square brackets answer by place, as Option makes other characters of them on a Mac', () => {
+  const id = (e: KeyboardEvent, mac = false) => c.commandFor(e, mac)
+  expect(id(press('[', 'BracketLeft'))).toBe('pick-start')
+  expect(id(press(']', 'BracketRight'))).toBe('pick-end')
+  expect(id(press('\u201c', 'BracketLeft', { altKey: true }), true)).toBe('trim-start')
+  expect(id(press(']', 'BracketRight', { altKey: true }))).toBe('trim-end')
+  expect(id(press('b', 'KeyB', { metaKey: true }), true)).toBe('split')
+  expect(entry('trim-start')).toMatchObject({ key: 'Alt+[' })
+  expect(entry('split')).toMatchObject({ key: 'Ctrl+B', accelerator: 'CmdOrCtrl+B' })
+})
