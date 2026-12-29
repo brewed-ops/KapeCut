@@ -13,7 +13,7 @@ last four end a Run, and exactly one of them does. The page gives an Agent's nam
 **The text is data.** It goes in on standard input, so no command line has it, and slash commands are off in Claude. An npm install on
 Windows is a `.cmd`, which only `cmd.exe` runs: that line holds fixed flags and one path of ours, each quoted and escaped.
 
-**It writes in the Project folder only.** No mode that skips the permission checks is ever used.
+**It writes in the Project folder only**, and what it may read is in ADR 0024. No mode that skips the permission checks is ever used.
 
 | | Mac | Windows |
 |---|---|---|
@@ -24,7 +24,7 @@ Windows is a `.cmd`, which only `cmd.exe` runs: that line holds fixed flags and 
 - A Project that holds the home folder or KapeCut's app data is refused, as "in the Project" would then be everything.
 - **The user's own settings, hooks, plugins and servers are not loaded**, nor those in the Project. Their lists add to ours: an extra
   folder or allowed command there would let a Run write elsewhere, and a hook runs outside any sandbox. The price: a model, a
-  proxy or a company's provider set there is not used. The sign-in is, and so is what the user set in the environment. A company's managed
+  proxy or a company's provider set there is not used. The sign-in is, and so are those names in the environment that a program or the sign-in needs (ADR 0024). A company's managed
   settings always load; when they or anything like them break a Run, the user is told it is that.
 
 **It never** asks for, reads, copies or stores a password, key or token, and never signs in for the user: "needs sign-in" is an event,
