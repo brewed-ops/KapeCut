@@ -7,6 +7,7 @@
 .strips .edge.end::after { right: 2px; }
 .strips .edge:hover::after { opacity: 0.55; }
 .strips .edge.picked::after, .strips > .trimming .edge::after { opacity: 1; }
+.strips > :has(> .edge.end:is(:hover, .picked)) > .len { transform: translateX(-5px); } /* clear of the bar */
 /* In hand it lies over its neighbours; the film closes up once it is let go. At its Scene's own start or end it gives a little. */
 .strips > .trimming { z-index: 2; box-shadow: 0 0 0 1.5px var(--on-crew); }
 .strips > .trimming .len { visibility: hidden; } /* the readout has the new one */
