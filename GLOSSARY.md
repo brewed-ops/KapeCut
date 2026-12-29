@@ -107,6 +107,10 @@ _Avoid_: unused, deleted, orphan
 A moment of the film the user marked, with a name or without one, in `markers` in project.json. It is a Project time, so it stays where it is when Scenes move. On the Timeline only: never in a Scene's picture, a Note's or an Export.
 _Avoid_: cue, bookmark, flag, pin (that is a Note's number)
 
+**Range**:
+A stretch of the film between an in and an out point, in whole Frames, that Loop plays again and again and an Export can take alone. With one point set it runs to that end of the film. A working mark, not part of the film: it is kept with the window until KapeCut closes, never in project.json, so the Agent does not see it and Undo does not hold it.
+_Avoid_: selection (that is what is picked), work area, in/out
+
 **Snapping**:
 A dragged edge on the Timeline catching on what is within a few screen pixels: the playhead, a cut, the start or end of a clip or an Audio file, a beat or a Marker. A line names what it caught on. On until the user turns it off, on this computer; Alt (Option) skips it while it is held.
 _Avoid_: magnet, sticky

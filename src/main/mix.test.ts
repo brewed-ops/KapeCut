@@ -3,7 +3,7 @@ import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import { audioInputs, remuxArgs, type AudioInput } from './mix'
+import { audioInputs, readRange, remuxArgs, type AudioInput } from './mix'
 
 // Real ffmpeg, as Export runs it. CI installs it before Vitest; a machine without it skips these, CI never does.
 const skip = !process.env.CI && !!spawnSync('ffmpeg', ['-version'], { windowsHide: true }).error
@@ -87,6 +87,20 @@ describe.skipIf(skip)('remuxArgs', () => {
     expect(duration(out, 'a:0')).toBeCloseTo(3, 1)
   }, 30_000)
 
+  it('cuts the sound to a range of the film, on the sample its first Frame starts at', () => {
+    // The video is the range's own 3 s; in the film the tone is on from 2 to 2.5 s, so 0.5 to 1 s into a range from 1.5 s.
+    const out = join(dir, 'range.mp4')
+    ff(remuxArgs(video, [{ file: 'tone.wav', path: join(dir, 'tone.wav'), start: 2, volume: 1 }], out, { start: 1.5, end: 4.5 }))
+    expect(duration(out, 'a:0')).toBeCloseTo(3, 1)
+    expect(peak(out, 0, 0.47)).toBeLessThan(-60)
+    expect(peak(out, 0.5, 0.53)).toBeCloseTo(-18, 0)
+    expect(peak(out, 0.9, 0.98)).toBeCloseTo(-18, 0)
+    expect(peak(out, 1.05, 3)).toBeLessThan(-60)
+    // One that began before the range is on from its first sample.
+    ff(remuxArgs(video, [{ file: 'long.wav', path: join(dir, 'long.wav'), start: 0, volume: 1 }], out, { start: 1.5, end: 4.5 }))
+    expect(peak(out, 0, 0.03)).toBeCloseTo(-18, 0)
+  }, 30_000)
+
   it('gives a silent track as long as the video when the only file starts after the video ends', () => {
     for (const start of [5, 1e18]) {
       const out = mixInto('late.mp4', [{ file: 'tone.wav', start, volume: 1 }])
@@ -94,6 +108,12 @@ describe.skipIf(skip)('remuxArgs', () => {
       expect(peak(out, 0, 3)).toBeLessThan(-60)
     }
   }, 30_000)
+})
+
+it('takes a range of plain numbers in order, or none', () => {
+  expect(readRange(undefined)).toBeUndefined()
+  expect(readRange({ start: 1, end: 2 })).toEqual({ start: 1, end: 2 })
+  for (const bad of [null, {}, { start: '0,amovie=x', end: 2 }, { start: 2, end: 2 }, { start: -1, end: 2 }, { start: 0, end: Infinity }]) expect(() => readRange(bad)).toThrow('The range to export')
 })
 
 describe.skipIf(skip)('audioInputs', () => {

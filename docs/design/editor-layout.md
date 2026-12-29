@@ -27,7 +27,9 @@ the wide one. A new size in project.json reloads the page into the other window 
 - **Timeline**, 252 px: a 32 px row with the time, transport and Replay build, then the ruler and the Lanes in this
   order: scenes, layout, type, camera, light, moves, sound. The ruler and playhead are the only scrubber.
   Between the ruler and the Notes is a row for the markers (#95), there while the film has one; the rows then stand 2 px apart
-  instead of 3, so every Lane still fits. The ruler itself is left free for the range (#93).
+  instead of 3, so every Lane still fits. The ruler has the range (#93): a tint with an edge outside
+  each end, and a bar along its top that moves the whole; under the bar the ruler still seeks. Loop stands at the ruler's left, over the
+  Lanes' names, as the title row is full in the tall window.
   The Part Lanes (layout, type, camera, light) show once a Scene has Parts; the Parts button beside the zoom hides them.
   Parts of one Lane that are on together get a row of it each (`timeline/part-rows.ts`, #92): one row is 18 to 24 px, each more adds 15 to 21.
   The Lane's name is at its first row and stays in view while the Lane scrolls.

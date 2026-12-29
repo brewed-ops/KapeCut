@@ -4,6 +4,9 @@ import { fileUnder } from './file-under'
 /** An Audio file of the Project (file as project.json names it), resolved to its path on disk. */
 export type AudioInput = { file: string; path: string; start: number; volume: number }
 
+/** The seconds of the film a video shows. */
+export type Range = { start: number; end: number }
+
 const isNumber = (n: unknown): n is number => typeof n === 'number' && Number.isFinite(n)
 
 /**
@@ -27,11 +30,20 @@ export async function audioInputs(dir: string, list: unknown): Promise<AudioInpu
   return inputs
 }
 
+/** The range an Export was asked for, undefined for the whole film. Its numbers go into the filter string too. */
+export function readRange(range: any): Range | undefined {
+  if (range === undefined) return
+  const { start, end } = range ?? {}
+  if (!isNumber(start) || !isNumber(end) || start < 0 || end <= start) throw new Error('The range to export is not one')
+  return { start, end }
+}
+
 /**
  * ffmpeg args that copy the encoded H.264 into out (faststart, BT.709 tags) and, when there is audio, mix every file at
  * its start and volume into one AAC track cut to the video's length. No audio: video only.
+ * range: the seconds of the film the video shows, when not all of it; the finished mix is cut to it.
  */
-export function remuxArgs(encoded: string, audio: AudioInput[], out: string) {
+export function remuxArgs(encoded: string, audio: AudioInput[], out: string, range?: Range) {
   // h264_metadata writes BT.709 into the stream itself, the -color_* flags into the container.
   const video = ['-c:v', 'copy', '-bsf:v', 'h264_metadata=colour_primaries=1:transfer_characteristics=1:matrix_coefficients=1',
     '-color_primaries', 'bt709', '-color_trc', 'bt709', '-colorspace', 'bt709']
@@ -50,7 +62,9 @@ export function remuxArgs(encoded: string, audio: AudioInput[], out: string) {
       `[${i + 1}:a]pan=stereo|FL=FL+FC+0.707*SL+0.707*BL|FR=FR+FC+0.707*SR+0.707*BR,aresample=48000,volume=${a.volume},` +
       `adelay=${Math.min(Math.round(a.start * 1000), 2 ** 31 - 1)}:all=1[a${i}]`,
   )
-  const mix = `${audio.map((_, i) => `[a${i}]`).join('')}amix=inputs=${audio.length}:normalize=0,apad[mix]`
+  // By sample, at the 48 kHz every input has by now: a Frame is a whole number of them at 30 and 60 fps.
+  const cut = range ? `,atrim=start_sample=${Math.round(range.start * 48000)}:end_sample=${Math.round(range.end * 48000)},asetpts=PTS-STARTPTS` : ''
+  const mix = `${audio.map((_, i) => `[a${i}]`).join('')}amix=inputs=${audio.length}:normalize=0,apad${cut}[mix]`
   return [...head, ...audio.flatMap((a) => ['-i', a.path]), '-filter_complex', [...lanes, mix].join(';'),
     '-map', '0:v', '-map', '[mix]', ...video, '-c:a', 'aac', '-b:a', '192k', '-shortest', ...tail]
 }

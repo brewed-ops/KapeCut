@@ -3,8 +3,9 @@ import { filmBeats, type Beat } from './viewer/events'
 import { filmParts, type FilmPart, type Part } from './viewer/parts'
 import { createEdits, type Edits } from './viewer/edits'
 import { openScene, sceneBeats, sceneParts, setEdits, type SceneWindow } from './viewer/scene'
-import { createTransport } from './viewer/transport'
+import { createTransport, MAX_SPEED } from './viewer/transport'
 import { frameAt } from './viewer/project-time'
+import type { Frames } from './timeline/range'
 import { sceneLayout, type SceneState } from './viewer/scene-layout'
 import { fileOf, stripOf } from './viewer/strips'
 import { createAudio, loadLanes, type Lane } from './viewer/audio'
@@ -360,7 +361,7 @@ async function openProject(dir: string, opened: Project & { name: string }, path
   $('timeline').hidden = false
   new ResizeObserver(() => slots.forEach((s) => fit(project.size, s.frame))).observe(well)
   const audio = createAudio(new AudioContext()) // one per page: switching Projects reloads the page
-  const tr = wireTransport(project.fps, render, audio, takeTime(dir))
+  const tr = wireTransport(project.fps, render, audio, takeTime(dir), () => (replay.running() ? undefined : tl.range.loop())) // a replay plays the whole film
   const select = wireSelect({
     fps: project.fps,
     film: () => project,
@@ -376,7 +377,7 @@ async function openProject(dir: string, opened: Project & { name: string }, path
   const tl = wireTimeline(project.fps, tr, { list: () => project.audio, edit: (name, audio, hold) => void saveEdit(name, { audio }, hold) }, {
     list: () => project.markers ?? [],
     edit: (name, markers, hold) => void saveEdit(name, { markers }, hold),
-  }, select)
+  }, select, dir)
   // A Note finds its Frame by Scene + Scene time, so it stays put when Claude re-orders the Scenes; a span by its start.
   const notes = wireNotes({
     size: project.size,
@@ -444,7 +445,7 @@ async function openProject(dir: string, opened: Project & { name: string }, path
     for (const l of fresh) have.set(l.file, l)
     const lanes = (decoded = list.map((a) => ({ ...have.get(a.file)!, ...a })))
     audio.setLanes(lanes)
-    if (tr.playing) audio.play(tr.time) // decoded while playing: join in at the Frame on screen
+    if (tr.sounds) audio.play(tr.time) // decoded while playing: join in at the Frame on screen
     mute.hidden = !lanes.length
     menusChanged()
     tl.lanes(lanes)
@@ -610,9 +611,10 @@ async function openProject(dir: string, opened: Project & { name: string }, path
     // (editor swap files, git) are not. Folders never arrive: watchProject drops them.
     const shared = others.some((f) => !slots.has(f) && !isAudio(f) && !/(^|\/)\./.test(f))
     // Nothing new to open: a film that plays goes on (a marker put in while it plays has project.json read again).
+    const { speed } = tr
     const goesOn = tr.playing && !shared && !fresh.length && !others.some((f) => slots.has(f)) && JSON.stringify(project.scenes) === order
     await reload(shared ? [...slots.values()] : [...new Set([...fresh, ...others.filter((f) => slots.has(f)).map((f) => slots.get(f)!)])])
-    if (goesOn && !viewerPaused) tr.play()
+    if (goesOn && !viewerPaused) tr.play(speed)
   }
   const queueSave = (file: string) => {
     if (encoding && !encoding.savesWaiting) showProgress(Object.assign(encoding, { savesWaiting: true }))
@@ -656,6 +658,18 @@ async function openProject(dir: string, opened: Project & { name: string }, path
       kapecut.export.abort().catch(() => {}) // also stops ffmpeg if the remux has started; the export's own catch reports
       return
     }
+    const range = tl.range.now()
+    if (!range || range.to - range.from === layout.frames) return startExport()
+    tr.pause()
+    const at = (frame: number) => `${(frame / project.fps).toFixed(2)}s`
+    $('export-what-text').textContent = `The range, ${at(range.from)} to ${at(range.to)} (${range.to - range.from} Frames), or the whole film, ${at(layout.frames)}?`
+    $('export-range').onclick = () => (what.close(), startExport(range))
+    what.showModal()
+  }
+  const what = $('export-what') as HTMLDialogElement
+  $('export-what-cancel').onclick = () => what.close()
+  $('export-film').onclick = () => (what.close(), startExport())
+  const startExport = (range?: Frames) => {
     exportButton.disabled = true
     exportQueued = true
     tr.pause()
@@ -674,6 +688,7 @@ async function openProject(dir: string, opened: Project & { name: string }, path
           states(),
           (file) => slots.get(file)!.frame,
           resolution,
+          range,
         )
       })
       .finally(() => (pauseViewer(false), scenes.lock(), tr.seek(tr.time))) // the viewer shows the transport's Frame again
@@ -778,9 +793,9 @@ function drawable(frame: HTMLIFrameElement, total: number) {
 
 /**
  * Exports the film as one MP4 at the given Export resolution. strips: as the viewer lays them out. frameOf: the viewer's
- * page for a Scene. One that is off is not needed, so it may be broken.
+ * page for a Scene. One that is off is not needed, so it may be broken. range: only these Frames.
  */
-async function exportProject(project: Project & { name: string }, strips: SceneState[], frameOf: (file: string) => HTMLIFrameElement, resolution: ExportResolution) {
+async function exportProject(project: Project & { name: string }, strips: SceneState[], frameOf: (file: string) => HTMLIFrameElement, resolution: ExportResolution, range?: Frames) {
   const list = [...new Map(strips.filter((s) => !s.off).map((s) => [s.file, s])).values()] // each Scene once
   const broken = list.find((s) => s.error || s.total === undefined || !drawable(frameOf(s.file), s.total))
   if (broken) return refuse(`Scene ${broken.file} is not open. Fix its Scene error, save, then Export`)
@@ -808,7 +823,9 @@ async function exportProject(project: Project & { name: string }, strips: SceneS
       layout = sceneLayout(strips.map((s) => ({ ...s, total: pages!.scenes.get(s.file)?.total })), project.fps)
       if (!list.length) throw new Error('Every Scene is turned off, so there is nothing to export')
       if (!layout.frames) throw new Error('The video has no length. Set window.TOTAL in a Scene, save, then Export')
-      path = await kapecut.export.begin(project.name.replace(/[\\/:*?"<>|]/g, '-') + '.mp4', project.audio) // a name Windows accepts
+      if (range && range.from >= layout.frames) throw new Error('The range is past the end of the film')
+      const seconds = range && { start: range.from / project.fps, end: Math.min(range.to, layout.frames) / project.fps }
+      path = await kapecut.export.begin(project.name.replace(/[\\/:*?"<>|]/g, '-') + (range ? ' range.mp4' : '.mp4'), project.audio, seconds) // a name Windows accepts
     }
   } catch (e) {
     exportStatus.textContent = ctl.signal.aborted ? 'Export cancelled' : `Export failed: ${errorText(e)}`
@@ -830,6 +847,7 @@ async function exportProject(project: Project & { name: string }, strips: SceneS
       layout,
       page: (file) => pages!.scenes.get(file)!,
       fps: project.fps,
+      range,
       sink: kapecut.export,
       signal: ctl.signal,
       onProgress: (done) => showProgress(encoding && Object.assign(encoding, { done })),
@@ -911,7 +929,7 @@ function loadedBy(frame: HTMLIFrameElement) {
 /** A Scene's renderAt threw: render has shown its Scene error already. */
 class SceneThrew extends Error {}
 
-function wireTransport(fps: number, render: (t: number) => unknown, audio: ReturnType<typeof createAudio>, start: number) {
+function wireTransport(fps: number, render: (t: number) => unknown, audio: ReturnType<typeof createAudio>, start: number, loop: () => { start: number; end: number } | undefined) {
   const scrub = $('scrub') as HTMLInputElement
   const play = $('play')
   const [time, total, frameNo, state] = ['time', 'total', 'frame-no', 'play-state'].map($)
@@ -920,20 +938,22 @@ function wireTransport(fps: number, render: (t: number) => unknown, audio: Retur
     play.classList.toggle('playing', on)
     play.setAttribute('aria-label', on ? 'Pause' : 'Play')
     state.classList.toggle('playing', on)
-    state.textContent = on ? 'Playing' : 'Paused'
+    // No longer than Playing: the title row is full in the tall window.
+    state.textContent = !on ? 'Paused' : tr.sounds ? 'Playing' : `${tr.speed > 0 ? 'Fast' : 'Back'} ${Math.abs(tr.speed)}x`
   }
   const fail = (t: number, e: unknown) => {
     tr.pause()
     showPlaying(false) // an async failure lands after draw already set the icon
     if (!(e instanceof SceneThrew)) showError(`Drawing ${t.toFixed(2)}s failed: ${errorText(e)}`, 'Error')
   }
-  let wasPlaying = false
+  let wasSpeed = 0
   const tr = createTransport({
     fps,
     total: 0,
     start,
+    loop,
     // A suspended context's clock stands still, so scheduling now would start the sound late: wait, then join in.
-    onPlay: (t) => (audio.context.state === 'suspended' ? void audio.context.resume().then(() => tr.playing && audio.play(tr.time)) : audio.play(t)),
+    onPlay: (t) => (audio.context.state === 'suspended' ? void audio.context.resume().then(() => tr.sounds && audio.play(tr.time)) : audio.play(t)),
     onStop: () => audio.stop(),
     draw(t) {
       // A Scene that throws stops playback instead of leaving it stuck on Pause.
@@ -948,8 +968,8 @@ function wireTransport(fps: number, render: (t: number) => unknown, audio: Retur
       total.textContent = `/ ${tr.end.toFixed(2)}s`
       frameNo.textContent = `F ${tr.frame}`
       showPlaying(tr.playing)
-      if (tr.playing !== wasPlaying) menusChanged()
-      wasPlaying = tr.playing
+      if (tr.speed !== wasSpeed) menusChanged()
+      wasSpeed = tr.speed
     },
   })
   const toggle = () => (tr.toggle(), tr.seek(tr.time)) // seek refreshes the play icon
@@ -958,8 +978,14 @@ function wireTransport(fps: number, render: (t: number) => unknown, audio: Retur
   $('fwd').addEventListener('click', () => tr.step(1))
   scrub.addEventListener('input', () => (tr.pause(), tr.seek(Number(scrub.value))))
   const enabled = () => !viewerPaused // an Export runs
+  const shuttle = (way: 1 | -1) => (tr.shuttle(way), tr.seek(tr.time))
+  /** What the next press does. speed: that way. */
+  const faster = (way: string, speed: number) => (speed <= 0 ? way : speed < MAX_SPEED ? `${way} at ${2 * speed}x` : `${way}, ${MAX_SPEED}x is the fastest`)
   provide({
     play: { run: toggle, enabled, label: () => (tr.playing ? 'Pause' : 'Play'), takesKey: (e) => !(e.target as Element).closest?.('.error') }, // an error's own button takes Space
+    'play-back': { run: () => shuttle(-1), enabled, label: () => faster('Play backward', -tr.speed) },
+    stop: { run: () => (tr.pause(), tr.seek(tr.time)), enabled: () => tr.playing },
+    'play-forward': { run: () => shuttle(1), enabled, label: () => faster('Play forward', tr.speed) },
     'previous-frame': { run: () => tr.step(-1), enabled },
     'next-frame': { run: () => tr.step(1), enabled },
   })
