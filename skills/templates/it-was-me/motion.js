@@ -874,9 +874,9 @@ void main() {
     const flick = (0.75 + 0.12 * Math.sin(u * 7) + 0.1 * Math.sin(u * 11.7)) * (0.35 + 0.65 * reel.dark) * on
     list.push({ art: back(), m: move(0.1, 1.2, -2.6), w: 6.4, h: 6.4, light: [0.9, 0.9, 0.9] })
     list.push({ art: desk(), m: times(move(0.1, -0.035, 0.5), tip(-Math.PI / 2)), w: 5.6, h: 4, light: [0.95, 0.95, 0.95] })
-    // the ghost behind the lid
+    // the ghost behind the lid; it floats, one's own actor stands on the table
     if (u > 14) {
-      const y = along(u, [[0, -0.75], [AT.peek, 0.4, 210, 17], [AT.up, 0.64, 170, 14], [AT.shut - 0.35, 0.66, 200, 16], [AT.shut + 0.12, 0.09, 120, 14]])
+      const y = along(u, [[0, -0.75], [AT.peek, 0.4, 210, 17], [AT.up, 0.64, 170, 14], [AT.shut - 0.35, 0.66, 200, 16], [AT.shut + 0.12, mine.actor ? -0.03 : 0.09, 120, 14]])
       const chew = smooth((u - AT.up - 0.25) / 0.1) * (1 - smooth((u - AT.down - 0.35) / 0.1))
       const gulp = u - AT.down - 0.45
       const squash = 0.035 * chew * Math.sin(u * 17) + 0.1 * ring(gulp, 17, 6) + 0.09 * ring(u - AT.peek, 18, 6) + 0.07 * ring(u - AT.shut - 0.42, 22, 7) + 0.09 * ring(u - AT.bite, 24, 7) + 0.03 * smooth((u - AT.bite - 0.2) / 0.1) * Math.sin(u * 19)
