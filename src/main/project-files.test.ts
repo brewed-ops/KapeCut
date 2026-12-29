@@ -210,6 +210,11 @@ describe('deleteScene', () => {
     const off = film()
     await deleteScene(off.dir, 1, 'b.html', trash, cut)
     expect(read(off.dir)).toEqual({ ...off.json, scenes: ['a.html', 'c.html'] })
+    // A locked sound stays (#100).
+    const locked = film(true)
+    writeFileSync(join(locked.dir, 'project.json'), JSON.stringify({ ...locked.json, audio: [{ file: 'a.wav', start: 3, locked: true }, { file: 'b.wav', start: 3 }] }))
+    await deleteScene(locked.dir, 1, 'b.html', trash, cut)
+    expect(read(locked.dir).audio).toEqual([{ file: 'a.wav', start: 3, locked: true }, { file: 'b.wav', start: 2 }])
     const stuck = film(true)
     await expect(deleteScene(stuck.dir, 1, 'b.html', async () => Promise.reject(new Error('busy')), cut)).rejects.toThrow('busy')
     expect(read(stuck.dir)).toEqual(stuck.json)
@@ -575,6 +580,38 @@ describe('takeStep', () => {
     expect(read(dir).scenes).toEqual(['a.html', 'c.html'])
     await takeStep(dir, 'undo')
     expect(read(dir)).toEqual({ ...START, scenes: ['a.html', 'c.html'] })
+  })
+
+  it('an edit whose Scene was deleted since says what came after it, and nobody else is named', async () => {
+    const dir = film()
+    writeFileSync(join(dir, 'b.html'), 'b')
+    await writePlatforms(dir, ['tiktok'])
+    await saveEdit(dir, { name: 'Trim Scene', to: { scenes: ['a.html', { file: 'b.html', from: 0.2 }, 'c.html'] } })
+    await deleteScene(dir, 1, 'b.html', async (p) => rmSync(p))
+    await takeStep(dir, 'undo')
+    expect(await takeStep(dir, 'undo')).toEqual({ name: 'Trim Scene', kept: 'all', under: 'Delete Scene' })
+    expect(await takeStep(dir, 'undo')).toEqual({ name: 'Change platforms', kept: 'none' }) // not touched by it
+    expect(read(dir)).toEqual({ ...START, scenes: ['a.html', 'c.html'] })
+  })
+
+  it('a Scene taken out whose page went to the trash after is not put back without it', async () => {
+    const dir = film()
+    writeFileSync(join(dir, 'b.html'), 'b')
+    await writePlatforms(dir, ['tiktok'])
+    await saveEdit(dir, { name: 'Remove Scene', to: { scenes: ['a.html', 'c.html'] } })
+    await trashPage(dir, 'b.html', async (p) => rmSync(p))
+    expect(await takeStep(dir, 'undo')).toMatchObject({ name: 'Delete Scene', cannot: expect.stringContaining('trash') })
+    expect(await takeStep(dir, 'undo')).toMatchObject({ name: 'Remove Scene', cannot: expect.stringContaining('trash') })
+    expect(read(dir).scenes).toEqual(['a.html', 'c.html'])
+    expect(await takeStep(dir, 'undo')).toEqual({ name: 'Change platforms', kept: 'none' }) // on to the one before
+    // Taken out of the trash again by the user, it comes back as ever.
+    await saveEdit(dir, { name: 'Remove Scene', to: { scenes: ['c.html'] } })
+    writeFileSync(join(dir, 'a.html'), 'a')
+    await trashPage(dir, 'a.html', async (p) => rmSync(p))
+    writeFileSync(join(dir, 'a.html'), 'a')
+    await takeStep(dir, 'undo')
+    expect(await takeStep(dir, 'undo')).toEqual({ name: 'Remove Scene', kept: 'none' })
+    expect(read(dir).scenes).toEqual(['a.html', 'c.html'])
   })
 
   it('a Scene deleted while another Strip keeps its page is one step like any other, and so is an entry with no page to trash', async () => {

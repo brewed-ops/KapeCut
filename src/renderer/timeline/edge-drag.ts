@@ -1,10 +1,11 @@
 import { $ } from '../dom'
+import { inTurn } from '../menus/turn'
 import { frameAt } from '../viewer/project-time'
 import { rubberband } from '../viewer/timeline'
+import { NEAR, onEscape } from './press'
 import type { SnapPoint } from './snap'
 import type { Snapping } from './snapping'
 
-const NEAR = 4 // px: a press that moves less is a click
 const SOFT = 24 // px: past where it can go, the edge gives at most this much
 
 /** What a drag does to the edge it holds. Times are Project time. */
@@ -22,7 +23,7 @@ export type Edged = {
   not?(point: SnapPoint): boolean
   /** It is at `time` now, on a Frame, shown `over` px further where it can go no more: draw it, and say what the readout reads. */
   move(time: number, over: number): string
-  /** Let go at another time than it began at. False: it did not go well, so all goes back. */
+  /** Let go at another time than it began at, once the undos on their way are done. False: it did not go well, so all goes back. */
   drop(time: number): boolean
   /** It never moved. */
   click(e: PointerEvent): void
@@ -32,14 +33,15 @@ export type Edged = {
 
 /**
  * The drag of an edge on the Timeline (#96): a trim, and whatever else moves one time along it. Call start() from a press on
- * the track, which then has the pointer; one at a time. It lands on Frames, catches on what is near, scrolls the view when
+ * the track, which then has the pointer; one pointer at a time. It lands on Frames, catches on what is near, scrolls the view when
  * pulled past its side, gives softly past where it can go, and shows a readout at the edge. Escape, or the OS taking the
  * pointer back, puts all back. held: a layout waits while it goes on.
  */
 export function wireEdgeDrag(o: { fps: number; track: HTMLElement; scroll: HTMLElement; snapping: Snapping; scale(): number; held(on: boolean): void }) {
   const { fps, track, scroll, snapping, scale } = o
   const readout = $('edge-at')
-  let drag: { id: number; edge: Edged; x: number; grab: number; last: number; time: number; far: boolean } | undefined
+  type Drag = { id: number; edge: Edged; x: number; grab: number; last: number; time: number; far: boolean; over?: boolean; free(): void }
+  let drag: Drag | undefined // the one the pointer has, or the last one let go while it waits for its turn
   const xOf = (e: PointerEvent) => e.clientX - track.getBoundingClientRect().left
 
   /** by: a block the drag is of, which the readout stands over. Left out: it is under the Scenes. */
@@ -57,12 +59,15 @@ export function wireEdgeDrag(o: { fps: number; track: HTMLElement; scroll: HTMLE
     if (e.clientX > view.right) scroll.scrollLeft += Math.max(0, Math.min(moved, e.clientX - view.right))
     else if (e.clientX < view.left) scroll.scrollLeft += Math.min(0, Math.max(moved, e.clientX - view.left))
   }
-  const end = (dropped: boolean) => {
-    const was = drag
-    if (!was) return
-    drag = undefined
-    snapping.end()
-    readout.hidden = true
+  const end = (was: Drag, dropped: boolean) => {
+    if (was.over) return
+    was.over = true
+    was.free()
+    if (drag === was) {
+      drag = undefined
+      snapping.end()
+      readout.hidden = true
+    }
     was.edge.end(dropped)
     o.held(false)
   }
@@ -84,19 +89,22 @@ export function wireEdgeDrag(o: { fps: number; track: HTMLElement; scroll: HTMLE
   })
   track.addEventListener('pointerup', (e) => {
     if (e.pointerId !== drag?.id) return
-    const { edge, far, time } = drag
-    if (far) return end(Math.abs(time - edge.time) > 1e-6 && edge.drop(time))
-    end(false)
-    edge.click(e)
+    const was = drag
+    const { edge, far, time } = was
+    if (far && Math.abs(time - edge.time) > 1e-6) {
+      was.id = NaN // no pointer has it any more
+      return inTurn(() => was.over || end(was, edge.drop(time))) // over: Escape, while an undo was on its way
+    }
+    end(was, false)
+    if (!far) edge.click(e)
   })
-  track.addEventListener('lostpointercapture', (e) => e.pointerId === drag?.id && end(false))
-  // First, so Escape does nothing else; the pointer is still down, and what it does from here is nothing.
-  window.addEventListener('keydown', (e) => e.key === 'Escape' && drag && (e.preventDefault(), e.stopImmediatePropagation(), end(false)), true)
+  track.addEventListener('lostpointercapture', (e) => e.pointerId === drag?.id && end(drag, false))
 
   return {
     start(e: PointerEvent, edge: Edged) {
-      if (drag) return
-      drag = { id: e.pointerId, edge, x: e.clientX, grab: xOf(e) - edge.time * scale(), last: e.clientX, time: edge.time, far: false }
+      if (drag && !Number.isNaN(drag.id)) return // one that was let go and waits for an undo lands on its own
+      const now: Drag = { id: e.pointerId, edge, x: e.clientX, grab: xOf(e) - edge.time * scale(), last: e.clientX, time: edge.time, far: false, free: onEscape(() => end(now, false)) }
+      drag = now
       o.held(true)
     },
     show,

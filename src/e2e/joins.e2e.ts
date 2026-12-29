@@ -6,6 +6,7 @@ import { join as join_ } from 'node:path'
 import { boxOf } from './box'
 import { answerSave, launch } from './launch'
 import { pick } from './menu'
+import { wav } from './wav'
 
 // Joins between Scenes (#107). A Scene fills its canvas with one colour that says which moment it is: flat ones on a 2D canvas,
 // deep ones on a WebGL canvas without preserveDrawingBuffer, which is empty once it was on screen (ADR 0001).
@@ -182,6 +183,7 @@ test('by mouse: the handle at a cut drags a cross fade out, its ends drag its le
     await letGo()
     expect(scenesOf(dir)).toEqual(HAND)
     await drag(x, y, 0.2)
+    await expect(page.locator('#edge-at')).toBeVisible()
     await expect(page.locator('#edge-at')).toHaveText('0.40s  +0.40s')
     await letGo()
     await expect.poll(() => joinsOf(dir)).toEqual([null, { kind: 'fade', length: expect.closeTo(0.4, 5) }, null])
@@ -286,5 +288,36 @@ test('a Part keeps its frame on the Stage through a fade; through a push, which 
     await seek(page, 1.7)
     await expect(page.locator('#stage-join')).toBeVisible()
     await expect(frames).toHaveCount(1)
+  })
+})
+
+test('a click on free room lets go of a picked join, so Delete does not remove it', async () => {
+  const dir = project([HAND[0], { file: 'b.html', join: { kind: 'fade', length: 0.4 } }], {}, { markers: [{ id: 'm1', time: 1 }], audio: [{ file: 'x.wav', start: 0, volume: 1 }] })
+  writeFileSync(join_(dir, 'x.wav'), wav(0.3))
+  await withFilm(dir, async (page) => {
+    const was = scenesOf(dir)
+    const b = await boxOf(bar(page, 1))
+    await page.mouse.click(b.x + b.width / 2, b.y + b.height / 2)
+    await expect(page.locator('#join-pop')).toBeVisible()
+    await page.keyboard.press('Escape')
+    await expect(page.locator('#joins > .picked')).toHaveCount(1)
+    const [lane, track] = [await boxOf(page.locator('#lanes > div').first()), await boxOf(page.locator('#tl-track'))]
+    await page.mouse.click(track.x + track.width * 0.8, lane.y + lane.height / 2)
+    await expect(page.locator('#joins > .picked')).toHaveCount(0)
+    await page.keyboard.press('Delete')
+    await page.waitForTimeout(300)
+    expect(scenesOf(dir)).toEqual(was)
+  })
+})
+
+test('the menu makes a join longer and shorter by a Frame', async () => {
+  const dir = project([HAND[0], { file: 'b.html', join: { kind: 'fade', length: 0.4 } }])
+  await withFilm(dir, async (page) => {
+    await pick(page, 'Scene', 'Join at the cut', 'A Frame longer')
+    await expect.poll(() => joinsOf(dir)[1].length).toBeCloseTo(13 / 30, 5)
+    await pick(page, 'Scene', 'Join at the cut', 'A Frame shorter')
+    await pick(page, 'Scene', 'Join at the cut', 'A Frame shorter')
+    await expect.poll(() => joinsOf(dir)[1].length).toBeCloseTo(11 / 30, 5)
+    expect(joinsOf(dir)[1].kind).toBe('fade')
   })
 })

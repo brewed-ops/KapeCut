@@ -42,6 +42,8 @@ export function wireNow(fps: number, tall: boolean, picked: (part: FilmPart) => 
     },
     /** The words of this Part go past their box; undefined: of none. */
     past: change.past,
+    /** The keys go to the first field of the picked Part. */
+    edit: change.focus,
   }
 }
 type Panel = { set(film: readonly FilmPart[]): void; at(on: FilmPart[], sceneTime: number, scene: number): void }

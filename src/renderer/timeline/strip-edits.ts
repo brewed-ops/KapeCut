@@ -1,4 +1,4 @@
-import { frameCount } from '../viewer/project-time'
+import { frameCount, tidyFine } from '../viewer/project-time'
 import { fileOf, MAX_SPEED, MIN_SPEED, momentAt, playStrip, stripOf, type SceneEntry, type Strip } from '../viewer/strips'
 
 // Trimming and splitting a Strip (#96), its speed and a hold (#98), counted in Frames of the film. Only its entry changes, never the Scene's page, so
@@ -7,9 +7,8 @@ import { fileOf, MAX_SPEED, MIN_SPEED, momentAt, playStrip, stripOf, type SceneE
 /** An end of a Strip. */
 export type Edge = 'start' | 'end'
 /** Film time put in (by over 0) or taken out from `at` on, in Project time. */
-export type Ripple = { at: number; by: number }
+export type TimeShift = { at: number; by: number }
 
-const tidy = (t: number) => Math.round(t * 1e9) / 1e9 // finer than strips.mjs tells two times apart, so no Frame is won or lost
 /** How it plays, one of which nothing is left (its Scene got shorter) at its own speed again, to be pulled back into it. */
 function playOf(strip: Strip, total: number, fps: number) {
   const play = playStrip(strip, total, fps)
@@ -33,14 +32,14 @@ export function trimmed(entry: SceneEntry, total: number, fps: number, edge: Edg
   const { least, most } = reach(entry, total, fps, edge)
   by = Math.min(Math.max(by, least), most)
   if (!by) return strip
-  if (strip.hold !== undefined) return { ...strip, length: tidy((frames + (edge === 'end' ? by : -by)) / fps) }
+  if (strip.hold !== undefined) return { ...strip, length: tidyFine((frames + (edge === 'end' ? by : -by)) / fps) }
   if (edge === 'start') {
     const { from: _, ...rest } = strip
-    const at = tidy(Math.max(0, from + (by / fps) * speed))
+    const at = tidyFine(Math.max(0, from + (by / fps) * speed))
     return at ? { ...rest, from: at } : rest
   }
   const { to: _, ...rest } = strip
-  return by === most ? rest : { ...rest, to: tidy(from + ((frames + by) / fps) * speed) } // at the Scene's end it follows it again
+  return by === most ? rest : { ...rest, to: tidyFine(from + ((frames + by) / fps) * speed) } // at the Scene's end it follows it again
 }
 
 /**
@@ -110,8 +109,8 @@ export function lasting(entry: SceneEntry, total: number, fps: number, frames: n
   if (frames === at(1)) return atSpeed(strip, 1)!
   if (frames <= least) return atSpeed(strip, MAX_SPEED)!
   if (frames >= most) return atSpeed(strip, MIN_SPEED)!
-  const speed = tidy(span / (frames / fps))
-  return atSpeed(strip, at(speed) > frames ? tidy(speed + 1e-8) : speed)! // rounded down it can last a Frame more
+  const speed = tidyFine(span / (frames / fps))
+  return atSpeed(strip, at(speed) > frames ? tidyFine(speed + 1e-8) : speed)! // rounded down it can last a Frame more
 }
 
 /** The entry with its Frame `at` held for `length` seconds before it goes on. hold: which of the Strips that is. undefined: it is a hold, or has no such Frame. */
@@ -127,5 +126,5 @@ export function heldAt(entry: SceneEntry, total: number, fps: number, at: number
 }
 
 /** Times that follow the film: from the edit on they move with it. One inside what was taken out waits at the cut. */
-export const followed = (times: readonly number[], { at, by }: Ripple) =>
+export const followed = (times: readonly number[], { at, by }: TimeShift) =>
   times.map((t) => (t < at - 1e-6 ? t : Math.max(at, Math.round((t + by) * 1e6) / 1e6)))

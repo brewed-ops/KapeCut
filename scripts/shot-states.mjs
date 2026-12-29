@@ -33,6 +33,8 @@
 // menu-empty.png (no Project: greyed): the window menus (#67), File and Sound with a list open.
 // guide.png and guide-min.png (a first launch: the Guide opens by itself; again at the minimum window), empty-editor.png
 // (the Guide closed: the empty editor's model warning line), guide-{light,coffee,glass}.png (the Guide from the Crew menu).
+// markers.png, volume.png (a sound picked: its volume line and points), joins.png (a dip picked, its window), stage-edit.png (a Part
+// picked, its times changed by hand) and range.png (In and Out set, Loop on): editing on the Timeline and the Stage (#109).
 import { _electron as electron } from '@playwright/test'
 import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -226,6 +228,62 @@ try {
 } finally {
   await first.close()
   rmSync(firstData, { recursive: true, force: true, maxRetries: 10 })
+}
+
+// Editing on the Timeline and the Stage (#109), on a film with a sound, markers, joins and Parts, one changed by hand.
+const [editDir, editData] = ['film', 'user'].map((n) => mkdtempSync(join(tmpdir(), `kapecut-shot-${n}-`)))
+const editScene = (bg) => `<!doctype html><canvas id="c" width="1920" height="1080"></canvas><script src="kc-parts.js"></script><script>
+const g = document.getElementById('c').getContext('2d')
+window.TOTAL = 4
+window.renderAt = kcParts([
+  { id: 'card', lane: 'layout', label: 'card', from: 0, x: 240, y: 270, w: 1440, h: 540, color: '#f4ecd8', ease: 'settle' },
+  { id: 'title', lane: 'type', text: 'Fresh bread', from: 0.5, to: 3, x: 620, y: 410, w: 680, h: 130, size: 110, color: '#201c18', ease: 'pop' },
+], (t, { card, title }) => {
+  g.fillStyle = '${bg}'; g.fillRect(0, 0, 1920, 1080)
+  g.fillStyle = card.color; g.fillRect(card.x, card.y, card.w, card.h)
+  if (title.on) { g.fillStyle = title.color; g.font = 'bold ' + title.size + 'px sans-serif'; g.textBaseline = 'middle'; g.fillText(title.text, title.x, title.y + title.h / 2) }
+})</script>`
+for (const [file, bg] of [['bread.html', '#b5541c'], ['cup.html', '#7fa08c'], ['end.html', '#201c18']]) writeFileSync(join(editDir, file), editScene(bg))
+cpSync(resolve('skills/kapecut/kc-parts.js'), join(editDir, 'kc-parts.js'))
+// 8 s of a tone that swells, mono 16-bit at 8 kHz: long enough to hold points.
+const tone = Buffer.alloc(44 + 8 * 16000)
+tone.write('RIFF', 0), tone.writeUInt32LE(tone.length - 8, 4), tone.write('WAVEfmt ', 8), tone.writeUInt32LE(16, 16), tone.writeUInt16LE(1, 20), tone.writeUInt16LE(1, 22)
+tone.writeUInt32LE(8000, 24), tone.writeUInt32LE(16000, 28), tone.writeUInt16LE(2, 32), tone.writeUInt16LE(16, 34), tone.write('data', 36), tone.writeUInt32LE(tone.length - 44, 40)
+for (let i = 0; i < 64000; i++) tone.writeInt16LE(Math.round(Math.sin(i / 4) * 24000 * Math.sin(i / 3000) ** 2), 44 + i * 2)
+writeFileSync(join(editDir, 'music.wav'), tone)
+writeFileSync(join(editDir, 'edits.json'), JSON.stringify({ version: 1, scenes: { 'bread.html': { title: { from: 1 } } } }))
+writeFileSync(join(editDir, 'project.json'), JSON.stringify({
+  name: 'bakery', size: { w: 1920, h: 1080 }, fps: 30,
+  scenes: ['bread.html', { file: 'cup.html', join: { kind: 'push', length: 1 } }, { file: 'end.html', join: { kind: 'dip', length: 0.6, color: '#c8502a' } }],
+  markers: [{ time: 2, name: 'Drop' }, { time: 6 }, { time: 9.5, name: 'Logo' }],
+  audio: [{ file: 'music.wav', start: 1, fadeIn: 1, points: [{ time: 2.5, volume: 0.9 }, { time: 4, volume: 0.3 }] }],
+}))
+const edit = await electron.launch({ args: ['.', `--user-data-dir=${editData}`], env: { ...process.env, KAPECUT_PROJECT: editDir } })
+try {
+  const page = await edit.firstWindow()
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await page.locator('#export:enabled').waitFor({ timeout: 30_000 })
+  await page.locator('#lanes .lane > svg').waitFor()
+  const seek = (t) => page.locator('#scrub').evaluate((el, t) => (Object.assign(el, { step: 'any', value: String(t) }), el.dispatchEvent(new Event('input'))), t)
+  const state = async (name) => (await page.waitForTimeout(400), await shoot(page, name)) // the panels have been drawn anew
+  await seek(2)
+  await state('markers')
+  await page.locator('#lanes .lane').click({ position: { x: 60, y: 7 } })
+  await state('volume')
+  await page.keyboard.press('Escape')
+  await page.locator('#joins > [data-at="2"] > .bar').click()
+  await page.locator('#join-pop').waitFor()
+  await state('joins')
+  await page.keyboard.press('Escape')
+  await page.locator('#part-lanes button', { hasText: 'Fresh bread' }).first().click()
+  await state('stage-edit')
+  await page.keyboard.press('Escape')
+  for (const [t, key] of [[3, 'i'], [7, 'o']]) (await seek(t), await page.keyboard.press(key))
+  await page.keyboard.press('Shift+L')
+  await state('range')
+} finally {
+  await edit.close()
+  for (const d of [editDir, editData]) rmSync(d, { recursive: true, force: true, maxRetries: 10 })
 }
 
 writeFileSync(join(userData, 'recent-projects.json'), JSON.stringify([dir])) // Settings lists a recent Project

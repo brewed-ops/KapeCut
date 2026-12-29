@@ -72,12 +72,14 @@ export function wireMenus() {
     listBox()?.remove()
     bar.querySelector('[data-id][aria-expanded="true"]')?.setAttribute('aria-expanded', 'false')
   }
+  let openedAt = 0 // how far the menu was scrolled as its list opened
   const openList = (el: HTMLElement) => {
     const i = model[shown].items.filter(isItem).find((i) => i.id === el.dataset.id)
     if (!i?.items || greyed(el)) return
     if (el.getAttribute('aria-expanded') === 'true') return
     closeList()
     const list = box(i.label, 'list')
+    openedAt = el.parentElement!.scrollTop
     list.append(...i.items.map(itemEl))
     el.setAttribute('aria-expanded', 'true')
     el.after(list)
@@ -96,7 +98,8 @@ export function wireMenus() {
     model = menuModel(MAC, typing())
     const menu = box(model[n].label, 'drop')
     menu.append(...model[n].items.map((i) => (isItem(i) ? itemEl(i) : document.createElement('hr'))))
-    menu.addEventListener('scroll', closeList) // it stands still while its item goes
+    // It stands still while its item goes. The event of a scroll that brought the item into view comes after its list is open.
+    menu.addEventListener('scroll', () => menu.scrollTop !== openedAt && closeList())
     tops[n].after(menu)
     tops[n].setAttribute('aria-expanded', 'true')
     focusTop(n)

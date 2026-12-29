@@ -1,7 +1,7 @@
 import { expect, test } from 'vitest'
 import { sceneLayout } from '../viewer/scene-layout'
 import type { Strip } from '../viewer/strips'
-import { nudged, partMove, type HeldPart } from './part-times'
+import { nudged, partMove, timesBack, type HeldPart } from './part-times'
 
 // Moving and trimming Parts (#102): how far they may go in the film, and which Scene times that gives. 30 fps; b.html is 3 s.
 const FPS = 30
@@ -98,4 +98,15 @@ test('a nudge goes to the Frame before or after, from between two Frames to the 
 test('a Strip that is off or holds one moment has no clock: no time passes in it', () => {
   const layout = sceneLayout([{ file: 'a.html', total: 1, off: true }, { file: 'a.html', total: 1, hold: 0.5, length: 1 }], FPS)
   expect([layout.clock(0), layout.clock(1)]).toEqual([undefined, undefined])
+})
+
+test('the times back to its Scene\'s: points stay on their moment after a trimmed start, and go along with a Part that was moved whole', () => {
+  const own = { from: 1, to: 3, x: { points: [[0.5, 10], [1.5, 90]] as [number, number][] } }
+  // Its start trimmed by hand to 1.4: the same moments are 0.4 earlier after the start.
+  const trimmed = { ...own, from: 1.4, x: { points: [[0.1, 10], [1.1, 90]] as [number, number][] } }
+  expect(timesBack(trimmed, own)).toEqual({ from: null, to: null, x: null })
+  // A point changed by hand too stays changed.
+  expect(timesBack({ ...trimmed, x: { points: [[0.1, 10], [1.1, 70]] } }, own)).toEqual({ from: null, to: null, x: { points: [[0.5, 10], [1.5, 70]] } })
+  expect(timesBack({ ...own, from: 2, to: 4 }, own)).toEqual({ from: null, to: null })
+  expect(timesBack({ ...own, to: 2 }, own)).toEqual({ from: null, to: null })
 })

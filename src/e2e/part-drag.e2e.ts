@@ -143,6 +143,7 @@ test('in a cut and sped up Strip it moves at that speed, every Strip of the Scen
     expect(await stage(page)).toEqual([RED, INK])
     expect(await span(page, 'card', 1)).toEqual([4.6, 5.1])
     expect(await span(page, 'card')).toEqual([1.6, 2.6])
+    await expect(page.locator('#part-note')).toBeVisible()
     await expect(page.locator('#part-note')).toHaveText(/a\.html is in the film 2 times\. This changes all of them/)
     await expect(page.locator('#part-note-prompt')).toBeHidden()
     await page.mouse.up()
@@ -175,6 +176,7 @@ test('Parts picked together move together; a nudge takes picked sounds along as 
     await expect(page.locator('#tl-selected')).toHaveText('2 Parts selected')
     await seek(page, 3.5)
     await hold(page, 'card', 1.5, { px: 5 }) // its end is at 3.5 s, 5 px on: the playhead
+    await expect(page.locator('#snap-at')).toBeVisible()
     await expect(page.locator('#snap-at')).toHaveText('Playhead')
     await page.mouse.up()
     await expect(page.locator('#snap-at')).toBeHidden()
@@ -216,11 +218,13 @@ test('a drag says the time and the change, and scrolls the view when it is pulle
     await snapOff(page)
     const says = page.locator('#edge-at')
     await hold(page, 'card', 1)
+    await expect(says).toBeVisible()
     await expect(says).toHaveText('2.00s  +1.00s') // where it starts
     await page.keyboard.press('Escape')
     await expect(says).toBeHidden()
     await page.mouse.up()
     await hold(page, 'card', 0.5, { end: 'to' })
+    await expect(says).toBeVisible()
     await expect(says).toHaveText('1.50s  +0.50s') // how long it is
     await page.keyboard.press('Escape')
     await page.mouse.up()
@@ -365,3 +369,102 @@ test('Parts stay as they are while an Export runs, and the film that comes out h
   expect(at(1.7)[0]).toBeLessThan(50)
   rmSync(out, { force: true })
 })
+
+test('a second finger during a drag of a Part changes nothing about it, and the Timeline is free after', () =>
+  withFilm(async (page, dir) => {
+    await snapOff(page)
+    const other = await boxOf(clip(page, 'words'))
+    await hold(page, 'card', 0.5)
+    const touch = await page.context().newCDPSession(page)
+    const at = { x: other.x + other.width / 2, y: other.y + other.height / 2 }
+    await touch.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [at] })
+    await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
+    await page.mouse.up()
+    await expect.poll(() => edits(dir)).toEqual({ card: { from: 1.5, to: 2.5 } })
+    const { width } = await boxOf(page.locator('#tl-track'))
+    await page.locator('#zoom-in').click()
+    await expect.poll(async () => (await boxOf(page.locator('#tl-track'))).width).toBeGreaterThan(width * 1.5)
+  }))
+
+test('a Part and a sound picked together move together, whichever is dragged, as one step; a locked sound stays', () => {
+  const sound = (start: number, more = {}) => ({ file: 'tone.wav', start, volume: 1, ...more })
+  const AUDIO = [sound(0.8), sound(3), sound(2, { locked: true })]
+  return withFilm(async (page, dir, app) => {
+    const starts = () => JSON.parse(readFileSync(join(dir, 'project.json'), 'utf8')).audio.map((a: { start: number }) => a.start)
+    const lane = (i: number) => page.locator('#lanes .lane').nth(i)
+    const x = async (at: ReturnType<typeof lane>) => (await boxOf(at)).x
+    const px = await pps(page)
+    await expect(page.locator('#lanes .lane > svg')).toHaveCount(3)
+    await snapOff(page)
+    const back = async () => {
+      await page.keyboard.press('ControlOrMeta+z')
+      await expect.poll(starts).toEqual([0.8, 3, 2])
+      await expect.poll(() => edits(dir)).toBeUndefined()
+      await expect.poll(() => span(page, 'card')).toEqual([1, 2])
+      await expect.poll(async () => (await x(lane(0))) - (await x(page.locator('#tl-track')))).toBeCloseTo(0.8 * px, -0.5)
+    }
+    await clip(page, 'card').click()
+    for (const i of [0, 2]) await lane(i).click({ modifiers: ['ControlOrMeta'] })
+    await expect(page.locator('#tl-selected')).toHaveText('2 sounds and 1 Part selected')
+
+    // By the Part: both follow the pointer
+    const [part, first, last] = [await x(clip(page, 'card')), await x(lane(0)), await x(lane(2))]
+    await hold(page, 'card', 0.5)
+    expect((await x(clip(page, 'card'))) - part).toBeCloseTo(0.5 * px, -0.5)
+    expect((await x(lane(0))) - first).toBeCloseTo(0.5 * px, -0.5)
+    expect(await x(lane(2))).toBeCloseTo(last, 0)
+    await page.keyboard.press('Escape')
+    await page.mouse.up()
+    await expect.poll(() => x(lane(0))).toBeCloseTo(first, 0)
+    expect(starts()).toEqual([0.8, 3, 2])
+    await hold(page, 'card', 0.5)
+    await page.mouse.up()
+    await expect.poll(starts).toEqual([expect.closeTo(1.3, 1), 3, 2])
+    await expect.poll(() => edits(dir)).toEqual({ card: { from: 1.5, to: 2.5 } })
+    await expect(page.locator('#files-status')).toContainText('The locked sound stayed as it was')
+    await expect.poll(async () => (await native(app, 'Edit'))[0].label).toBe('Undo Move 2 things')
+    await back()
+
+    // By the sound: as far as the first of them goes, here the sound
+    const b = await boxOf(lane(0))
+    const pull = async (by: number) => {
+      await page.mouse.move(b.x + 12, b.y + b.height - 5)
+      await page.mouse.down()
+      await page.mouse.move(b.x + 12 + by * px, b.y + b.height - 5, { steps: 6 })
+    }
+    await pull(1)
+    await expect.poll(() => span(page, 'card')).toEqual([2, 3])
+    await page.mouse.up()
+    await expect.poll(starts).toEqual([expect.closeTo(1.8, 1), 3, 2])
+    await expect.poll(() => edits(dir)).toEqual({ card: { from: 2, to: 3 } })
+    await back()
+    await pull(-1)
+    await page.mouse.up()
+    await expect.poll(starts).toEqual([0, 3, 2])
+    await expect.poll(() => edits(dir)?.card.from).toBeCloseTo(0.2, 2)
+    await back()
+    await pull(1)
+    await page.keyboard.press('Escape')
+    await page.mouse.up()
+    await expect.poll(() => span(page, 'card')).toEqual([1, 2])
+    expect([starts(), edits(dir)]).toEqual([[0.8, 3, 2], undefined])
+  }, { audio: AUDIO })
+})
+
+test('only the times of a Part go back to the Scene, from the Motion panel, and what else was changed stays', () =>
+  withFilm(async (page, dir) => {
+    const back = page.getByRole('button', { name: 'Put back: Times' })
+    await clip(page, 'bar').click()
+    await expect(page.locator('#part-controls')).toBeVisible()
+    await expect(back).toBeHidden() // its times are the Scene's
+    writeFileSync(join(dir, 'edits.json'), JSON.stringify({ version: 1, scenes: { 'a.html': { card: { from: 1.5, to: 2.5, x: 20 } } } }))
+    await expect.poll(() => span(page, 'card')).toEqual([1.5, 2.5])
+    await clip(page, 'card').click()
+    await expect(page.locator('#part-controls')).toContainText('1.50s to 2.50s')
+    await back.click()
+    await expect.poll(() => edits(dir)).toEqual({ card: { x: 20 } })
+    await expect.poll(() => span(page, 'card')).toEqual([1, 2])
+    await expect(back).toBeHidden()
+    await page.keyboard.press('ControlOrMeta+z')
+    await expect.poll(() => edits(dir)).toEqual({ card: { from: 1.5, to: 2.5, x: 20 } })
+  }, { page: scene().replace("from: 1, to: 2 }", "from: 1, to: 2, x: 0, y: 0, w: 96, h: 108 }") }))

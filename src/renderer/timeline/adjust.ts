@@ -1,4 +1,4 @@
-import { frameAt, frameCount } from '../viewer/project-time'
+import { frameAt, frameCount, tidyFine } from '../viewer/project-time'
 import { fileOf, plainEntry, playStrip, stripOf, type SceneEntry, type Strip } from '../viewer/strips'
 import type { Row } from './film-edits'
 import { reach, trimmed, type Edge } from './strip-edits'
@@ -17,8 +17,6 @@ export type Adjust = {
   to(by: number): { scenes: SceneEntry[]; by: number }
 }
 
-const tidy = (t: number) => Math.round(t * 1e9) / 1e9 // as strip-edits.ts
-
 /** Why this Strip cannot be worked on; '' when it can. */
 const wrong = (entry: SceneEntry, total: number | undefined, fps: number) => {
   const strip = stripOf(entry)
@@ -32,7 +30,7 @@ function slip(entry: SceneEntry, total: number, fps: number) {
   const { from, end, speed, frames } = playStrip(strip, total, fps)
   if (strip.hold !== undefined) {
     const last = (frameCount(total, fps) - 1) / fps
-    return { least: Math.min(0, -frameAt(last - from, fps)) || 0, most: frameAt(from, fps), at: (by: number): Strip => ({ ...strip, hold: tidy(Math.max(0, from - by / fps)) }) }
+    return { least: Math.min(0, -frameAt(last - from, fps)) || 0, most: frameAt(from, fps), at: (by: number): Strip => ({ ...strip, hold: tidyFine(Math.max(0, from - by / fps)) }) }
   }
   const least = frames - frameCount((total - from) / speed, fps) || 0
   return {
@@ -40,7 +38,7 @@ function slip(entry: SceneEntry, total: number, fps: number) {
     most: frameAt(from / speed, fps),
     at(by: number): Strip {
       const { from: _, to: __, ...rest } = strip
-      const go = (t: number) => tidy(Math.max(0, t - (by / fps) * speed))
+      const go = (t: number) => tidyFine(Math.max(0, t - (by / fps) * speed))
       return { ...rest, ...(go(from) && { from: go(from) }), ...(by !== least && { to: go(end) }) } // at the Scene's end it follows it again
     },
   }

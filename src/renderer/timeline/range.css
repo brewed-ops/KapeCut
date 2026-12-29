@@ -13,7 +13,7 @@
 [data-replay]:not([data-replay='play']) .range { visibility: hidden; }
 
 /* Loop stands at the ruler's left, in the names' column: the title row has no room to spare. It scrolls with the ruler. */
-#loop { position: absolute; z-index: 1; top: 0; left: 8px; height: 16px; padding: 0 6px; border: 1px solid var(--frame); border-radius: 4px; background: none; color: var(--muted); font: 500 11px/var(--lead-label) var(--sans); cursor: pointer; }
+#loop { position: absolute; z-index: 1; top: 0; left: 8px; height: var(--control-h-loop); padding: 0 var(--control-gap); border: 1px solid var(--frame); border-radius: 4px; background: none; color: var(--muted); font: 500 11px/var(--lead-label) var(--sans); cursor: pointer; }
 #loop:hover { background: var(--panel-2); color: var(--text); }
 #loop[aria-pressed='true'] { border-color: var(--accent); color: var(--accent); }
 #loop:focus-visible { outline: 1.5px solid var(--accent); outline-offset: 1px; }

@@ -311,3 +311,17 @@ test('what plays is what is exported, points, fades and mute alike, and a solo t
     rmSync(dir, { recursive: true, force: true, maxRetries: 10 })
   }
 })
+
+test('Escape in the middle of a drag of the volume line leaves the volume as it was', () =>
+  withFilm([PLAIN], async (page, dir) => {
+    const from = await spot(page, 3, 1)
+    await page.mouse.move(from.x, from.y)
+    await page.mouse.down()
+    await page.mouse.move(from.x, from.y + from.high / 2, { steps: 6 })
+    await expect(lane(page).locator('.level')).toBeVisible()
+    await page.keyboard.press('Escape')
+    await expect(lane(page).locator('.level')).toHaveCount(0)
+    await page.mouse.up()
+    await page.waitForTimeout(300)
+    expect(sounds(dir)).toEqual([PLAIN])
+  }))

@@ -1,11 +1,11 @@
 import type { Audio } from '../viewer/project'
+import { tidy } from '../viewer/project-time'
 import { gainAt, playSound, volumeLine, type VolumePoint } from '../viewer/sounds'
 
 // What a hand does to one sound (#99, its volume #100), as a new entry of project.json's `audio`. duration: seconds its file is long. Times are
 // Project time. An edit that cannot go as far as asked goes as far as it can.
 export type End = 'start' | 'end'
 
-const tidy = (t: number) => Math.round(t * 1e6) / 1e6 // 0.7 + 0.1 is 0.7999...
 const between = (t: number, [least, most]: readonly [number, number]) => Math.min(Math.max(t, least), most)
 
 /** `a` with these changes, saying nothing it need not: a sound that plays whole again, or fades no more, is a plain one. */

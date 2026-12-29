@@ -1,7 +1,6 @@
+import { NEAR, onEscape } from './press'
 import type { Select } from './select-ui'
 import { NONE, type Selection, type Thing } from './selection'
-
-const NEAR = 4 // px: a press that moves less is a click
 
 /**
  * A drag around things on the Timeline (#94): what the box touches is picked, with Shift or Mod on top of what was.
@@ -10,8 +9,9 @@ const NEAR = 4 // px: a press that moves less is a click
 export function wireMarquee(o: { track: HTMLElement; scroll: HTMLElement; box: HTMLElement; select: Select; things(): (Thing & { el: Element })[] }) {
   const { track, scroll, box, select } = o
   // x, y: where it began, from the track's corner, so it stays there while the view scrolls.
-  let drag: { id: number; x: number; y: number; px: number; py: number; far: boolean; before: Selection; kept: Selection; click(): void } | undefined
+  let drag: { id: number; x: number; y: number; px: number; py: number; far: boolean; before: Selection; kept: Selection; click(): void; free(): void } | undefined
   const end = () => {
+    drag?.free()
     drag = undefined
     box.hidden = true
   }
@@ -48,17 +48,16 @@ export function wireMarquee(o: { track: HTMLElement; scroll: HTMLElement; box: H
     if (drag.far) select.set(drag.before)
     end()
   }
-  track.addEventListener('lostpointercapture', cancel) // after a pointerup there is none left
-  // First, so Escape does nothing else; the pointer is still down, and what it does from here is nothing.
-  window.addEventListener('keydown', (e) => e.key === 'Escape' && drag && (e.preventDefault(), e.stopImmediatePropagation(), cancel()), true)
+  track.addEventListener('lostpointercapture', (e) => e.pointerId === drag?.id && cancel()) // after a pointerup there is none left
 
   return {
     /** Begins one from a press on the track, which has the pointer captured. adds: on top of what is picked. click: it never moved. */
     start(e: PointerEvent, adds: boolean, click: () => void) {
+      if (drag) return
       const t = track.getBoundingClientRect()
       const before = select.now()
       const kept = adds ? before : NONE
-      drag = { id: e.pointerId, x: Math.min(Math.max(e.clientX - t.left, 0), t.width), y: e.clientY - t.top, px: e.clientX, py: e.clientY, far: false, before, kept, click }
+      drag = { id: e.pointerId, x: Math.min(Math.max(e.clientX - t.left, 0), t.width), y: e.clientY - t.top, px: e.clientX, py: e.clientY, far: false, before, kept, click, free: onEscape(cancel) }
     },
   }
 }

@@ -6,7 +6,7 @@ import type { wireNotes } from '../notes/notes-ui'
 import { LAST_SCENE, whyKept, type SceneEntry } from '../viewer/project'
 import { frameCount } from '../viewer/project-time'
 import { fileOf } from '../viewer/strips'
-import type { Ripple } from '../timeline/strip-edits'
+import type { TimeShift } from '../timeline/strip-edits'
 
 type Options = {
   fps: number
@@ -210,7 +210,7 @@ export function wireScenes(o: Options) {
   const deleteStatus = $('delete-scene-status')
   const [okDelete, cancelDelete] = ['delete-scene-ok', 'delete-scene-cancel'].map($) as HTMLButtonElement[]
   const detail = confirmDelete.querySelector('.detail')!
-  let deleting: { index: number; file: string; cut: Ripple } | undefined
+  let deleting: { index: number; file: string; cut: TimeShift } | undefined
   /** A Scene's place in the order, and that order: one that is not in the film counts as if it came last, so all its Notes are its own. */
   const within = (index: number, file: string, order: SceneEntry[]): [number, SceneEntry[]] => (index < 0 ? [order.length, [...order, file]] : [index, order])
   // index: -1 for a page that is not in the film. file: the tile's own, so a grid about to redraw after an Agent's re-order never names another Scene.
@@ -277,6 +277,7 @@ export function wireScenes(o: Options) {
   // The pages that are not in the film. Rows and not tiles: a name says more than a picture that may be missing.
   const [spareBox, spareList] = [$('spare-scenes'), $('spare-list')]
   let spares: { file: string; thumb?: string }[] = []
+  provide({ 'put-back': { run: (file) => file && o.putIn(file), items: () => spares.map(({ file }) => ({ arg: file, label: file, enabled: !o.paused() })) } })
   const drawSpares = () => {
     const focused = [...spareList.querySelectorAll('button')].indexOf(document.activeElement as HTMLButtonElement)
     spareBox.hidden = !spares.length
@@ -309,7 +310,7 @@ export function wireScenes(o: Options) {
     render,
     /** The Scene pages of the folder that are not in the film. */
     spare(list: { file: string; thumb?: string }[]) {
-      if (JSON.stringify(list) !== JSON.stringify(spares)) ((spares = list), drawSpares())
+      if (JSON.stringify(list) !== JSON.stringify(spares)) ((spares = list), drawSpares(), menusChanged())
     },
     /** Runs a job in turn with the Scene moves asked for, so an undo never overtakes one. */
     inTurn: (job: () => Promise<unknown>) => (moves = moves.then(job).catch((e) => void (status.textContent = errorText(e)))),

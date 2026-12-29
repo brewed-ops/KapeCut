@@ -279,3 +279,100 @@ test('an edit made right after an undo waits for it, then lands: nobody is blame
     await app.close()
   }
 })
+
+test('a drag let go while an undo is still on its way waits for it, then lands: nobody is blamed', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'kapecut-undo-drag-'))
+  const START = { name: 'Drags', size: { w: 108, h: 192 }, fps: 30, scenes: ['a.html', 'b.html', { file: 'c.html', from: 0.5, to: 1.5 }], audio: [{ file: 'tone.wav', start: 0.5, volume: 1 }, { file: 'click.wav', start: 0.5, volume: 1 }] }
+  save(dir, START)
+  for (const s of ['a.html', 'b.html', 'c.html']) writeFileSync(join(dir, s), scene.replace('TOTAL = 0.5', 'TOTAL = 2'))
+  for (const s of ['tone.wav', 'click.wav']) writeFileSync(join(dir, s), wav(1))
+  const { app, page } = await launch({ project: dir })
+  const strip = (i: number) => page.locator('#strips > div').nth(i)
+  /** Undo and a whole drag from (x, y), while the page is slow to read the film again: the undo is not back yet when the drag lets go. */
+  const undoAndDrag = async (x: number, y: number, by: number) => {
+    await page.mouse.move(x, y)
+    await undo(page)
+    await page.mouse.down()
+    await page.mouse.move(x + by, y, { steps: 3 })
+    await page.mouse.up()
+  }
+  try {
+    await expect(page.locator('#lanes .lane > svg')).toHaveCount(2)
+    await page.evaluate(() => {
+      const now = window.fetch
+      window.fetch = async (...a) => (String(a[0]).endsWith('project.json') && (await new Promise((r) => setTimeout(r, 600))), now(...a))
+    })
+    await page.locator('#snap').click()
+    const px = (await page.locator('#tl-track').boundingBox())!.width / 5
+    const strips = async (i: number) => (await strip(i).boundingBox())!
+    const back = async () => {
+      await expect(page.locator('#files-status')).not.toContainText('changed')
+      await undo(page)
+      await expect.poll(() => read(dir)).toEqual(START)
+      await page.keyboard.press('Escape')
+      await page.waitForTimeout(700) // the page has read it too
+    }
+    // An end of a Scene, trimmed a Frame by key, undone and dragged at once
+    const a = await strips(0)
+    await page.mouse.click(a.x + a.width / 2, a.y + a.height / 2)
+    await page.keyboard.press('Shift+]')
+    await page.keyboard.press(',')
+    await expect.poll(() => read(dir).scenes[0]).toEqual({ file: 'a.html', to: expect.closeTo(2 - 1 / 30, 5) })
+    await page.waitForTimeout(700)
+    const b = await strips(0)
+    await undoAndDrag(b.x + b.width - 3, b.y + b.height / 2, -0.5 * px)
+    await expect.poll(() => read(dir).scenes).toEqual([{ file: 'a.html', to: expect.closeTo(1.5, 1) }, 'b.html', START.scenes[2]])
+    await back()
+
+    // Two at once: the second begins while the first, let go, still waits for the undo
+    await page.mouse.click(a.x + a.width / 2, a.y + a.height / 2)
+    await page.keyboard.press('Shift+]')
+    await page.keyboard.press(',')
+    await expect.poll(() => read(dir).scenes[0]).toEqual({ file: 'a.html', to: expect.closeTo(2 - 1 / 30, 5) })
+    await page.waitForTimeout(700)
+    const [first, last] = [await strips(0), await strips(2)]
+    await undoAndDrag(first.x + first.width - 3, first.y + first.height / 2, -0.5 * px)
+    await page.mouse.move(last.x + last.width - 3, last.y + last.height / 2)
+    await page.mouse.down()
+    await page.mouse.move(last.x + last.width - 3 - 0.3 * px, last.y + last.height / 2, { steps: 3 })
+    await page.mouse.up()
+    await expect.poll(() => read(dir).scenes).toEqual([{ file: 'a.html', to: expect.closeTo(1.5, 1) }, 'b.html', { file: 'c.html', from: 0.5, to: expect.closeTo(1.2, 1) }])
+    await undo(page)
+    await expect.poll(() => read(dir).scenes[2]).toEqual(START.scenes[2])
+    await page.waitForTimeout(700)
+    await back()
+
+    // A slip of a Scene that was just slipped
+    const c = await strips(2)
+    await page.mouse.click(c.x + c.width / 2, c.y + c.height / 2)
+    await page.keyboard.press(']')
+    await expect.poll(() => read(dir).scenes[2].from).toBeCloseTo(0.5 - 1 / 30, 5)
+    await page.waitForTimeout(700)
+    await page.keyboard.down('y')
+    await undoAndDrag(c.x + c.width / 2, c.y + c.height / 2, 0.3 * px)
+    await page.keyboard.up('y')
+    await expect.poll(() => read(dir).scenes[2]).toEqual({ file: 'c.html', from: expect.closeTo(0.2, 1), to: expect.closeTo(1.2, 1) })
+    await back()
+
+    // A sound that was just moved: moved again, and pulled by its end
+    const step = async () => {
+      await lane(page).focus()
+      await page.keyboard.press('ArrowRight')
+      await expect.poll(() => read(dir).audio[0].start).toBeCloseTo(0.5 + 1 / 30, 5)
+      await page.waitForTimeout(700)
+    }
+    await step()
+    const d = (await lane(page).boundingBox())!
+    await undoAndDrag(d.x + d.width / 2 + 10, d.y + d.height - 6, px)
+    await expect.poll(() => read(dir).audio.map((s: { start: number }) => s.start)).toEqual([expect.closeTo(1.5, 1), 0.5])
+    await back()
+    await step()
+    await lane(page).hover()
+    const grip = (await lane(page).locator('.trim.end').boundingBox())!
+    await undoAndDrag(grip.x + grip.width / 2, grip.y + grip.height / 2, -0.4 * px)
+    await expect.poll(() => read(dir).audio).toEqual([{ ...START.audio[0], to: expect.closeTo(0.6, 1) }, START.audio[1]])
+    await back()
+  } finally {
+    await app.close()
+  }
+})

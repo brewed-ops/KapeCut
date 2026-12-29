@@ -62,18 +62,20 @@ export function createAudio(ctx: AudioContext) {
 }
 
 /** Decodes each Audio file of the Project; a file that is missing or will not decode gets an error on its own lane. */
-export const loadLanes = (ctx: BaseAudioContext, list: Audio[], url: (file: string) => string) =>
-  Promise.all(
-    list.map(async (a): Promise<Lane> => {
-      try {
-        const res = await fetch(url(a.file), { cache: 'no-store' })
-        if (!res.ok) throw new Error(res.status === 404 ? 'not found in the Project' : 'could not be read')
-        return { ...a, buffer: await ctx.decodeAudioData(await res.arrayBuffer()) }
-      } catch (e) {
-        return { ...a, error: `${a.file}: ${e instanceof DOMException ? 'not a sound file this app can play' : e instanceof Error ? e.message : e}` }
-      }
-    }),
-  )
+export const loadLanes = (ctx: BaseAudioContext, list: Audio[], url: (file: string) => string) => {
+  const decode = async (file: string): Promise<Pick<Lane, 'buffer' | 'error'>> => {
+    try {
+      const res = await fetch(url(file), { cache: 'no-store' })
+      if (!res.ok) throw new Error(res.status === 404 ? 'not found in the Project' : 'could not be read')
+      return { buffer: await ctx.decodeAudioData(await res.arrayBuffer()) }
+    } catch (e) {
+      return { error: `${file}: ${e instanceof DOMException ? 'not a sound file this app can play' : e instanceof Error ? e.message : e}` }
+    }
+  }
+  // Once per file: a song cut in 20 pieces is 20 sounds, and decoded it takes some 80 MB for 4 minutes.
+  const files = new Map([...new Set(list.map((a) => a.file))].map((file) => [file, decode(file)]))
+  return Promise.all(list.map(async (a): Promise<Lane> => ({ ...a, ...(await files.get(a.file)!) })))
+}
 
 /** The loudest sample across all channels in each of n even buckets (fewer when there are fewer samples). */
 export function peaks(channels: Float32Array[], n: number) {

@@ -57,6 +57,7 @@ test('either end drags: the Stage shows the Frame at it, a readout the time and 
   withFilm(async (page, dir) => {
     await seek(page, 5)
     await hold(page, 1, 'end', -0.5)
+    await expect(page.locator('#edge-at')).toBeVisible()
     await expect(page.locator('#edge-at')).toHaveText('1.50s  -0.50s')
     expect(await onStage(page)).toEqual(['b.html', near(1.5 - 1 / 30)])
     await expect(page.locator('#frame-no')).toHaveText('F 150') // the playhead stays
@@ -68,6 +69,7 @@ test('either end drags: the Stage shows the Frame at it, a readout the time and 
     expect(read(dir)).toMatchObject({ audio: START.audio, markers: START.markers }) // sound stays where it is
 
     await hold(page, 1, 'start', 0.4)
+    await expect(page.locator('#edge-at')).toBeVisible()
     await expect(page.locator('#edge-at')).toHaveText('1.10s  -0.40s')
     expect(await onStage(page)).toEqual(['b.html', near(0.4)])
     await page.mouse.up()
@@ -77,6 +79,7 @@ test('either end drags: the Stage shows the Frame at it, a readout the time and 
     // What was trimmed off comes back, up to the Scene's own start and end and no further.
     await hold(page, 1, 'end', 1.5)
     await expect(strip(page, 1)).toHaveClass(/stop/)
+    await expect(page.locator('#edge-at')).toBeVisible()
     await expect(page.locator('#edge-at')).toHaveText('1.60s  +0.50s')
     await page.mouse.up()
     await expect.poll(() => read(dir).scenes[1]).toEqual({ file: 'b.html', from: expect.closeTo(0.4, 5) })
@@ -88,6 +91,7 @@ test('either end drags: the Stage shows the Frame at it, a readout the time and 
 
     // Never under one Frame.
     await hold(page, 0, 'end', -4)
+    await expect(page.locator('#edge-at')).toBeVisible()
     await expect(page.locator('#edge-at')).toHaveText('0.03s  -1.97s')
     await page.mouse.up()
     await expect.poll(() => read(dir).scenes[0]).toEqual({ file: 'a.html', to: expect.closeTo(1 / 30, 5) })
@@ -120,6 +124,7 @@ test('Escape puts all back; a press that does not move is a click; an end catche
 
     await seek(page, 3)
     await hold(page, 1, 'end', -0.96, false)
+    await expect(page.locator('#snap-at')).toBeVisible()
     await expect(page.locator('#snap-at')).toHaveText('Playhead')
     await page.mouse.up()
     await expect.poll(() => read(dir).scenes[1]).toEqual({ file: 'b.html', to: expect.closeTo(1, 8) })
@@ -127,6 +132,7 @@ test('Escape puts all back; a press that does not move is a click; an end catche
     await expect.poll(() => read(dir)).toEqual(START)
     await total(page, 6)
     await hold(page, 2, 'end', -1.46, false)
+    await expect(page.locator('#snap-at')).toBeVisible()
     await expect(page.locator('#snap-at')).toHaveText('Start of y.wav')
     await page.mouse.up()
     await expect.poll(() => read(dir).scenes[2]).toEqual({ file: 'c.html', to: expect.closeTo(0.5, 8) })
@@ -206,20 +212,24 @@ test('no mouse: Shift with [ or ] picks an end, comma and full stop trim it by a
     await strip(page, 1).focus()
     await page.keyboard.press('Enter')
     await page.keyboard.press('Shift+BracketRight')
+    await expect(page.locator('#edge-at')).toBeVisible()
     await expect(page.locator('#edge-at')).toHaveText('2.00s  +0.00s')
     await expect(page.locator('#tl-selected')).toContainText('End of b.html, 2.00s long')
     await expect.poll(() => onStage(page)).toEqual(['b.html', near(59 / 30)])
     await page.keyboard.press('Shift+Comma')
+    await expect(page.locator('#edge-at')).toBeVisible()
     await expect(page.locator('#edge-at')).toHaveText('1.67s  -0.33s')
     await expect.poll(() => onStage(page)).toEqual(['b.html', near(49 / 30)])
     for (let i = 0; i < 5; i++) await page.keyboard.down(',')
     await page.keyboard.up(',')
+    await expect(page.locator('#edge-at')).toBeVisible()
     await expect(page.locator('#edge-at')).toHaveText('1.50s  -0.50s')
     await expect.poll(() => read(dir).scenes[1]).toEqual({ file: 'b.html', to: 1.5 })
     await undo(page)
     await expect.poll(() => read(dir).scenes[1]).toEqual({ file: 'b.html', to: expect.closeTo(5 / 3, 5) })
     await undo(page)
     await expect.poll(() => read(dir)).toEqual(START)
+    await expect(page.locator('#edge-at')).toBeVisible()
     await expect(page.locator('#edge-at')).toHaveText('2.00s  +0.00s')
     await page.keyboard.press('.')
     await expect(page.locator('#files-status')).toContainText('This is where b.html ends')
