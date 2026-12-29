@@ -169,7 +169,7 @@ test('an empty folder opens in Set-up state: Files live, Scenes and Timeline wai
   await expect(page.locator('#tl-waiting')).toBeVisible()
   await expect(page.locator('#tl-scroll')).toBeHidden()
   await expect(page.locator('#files-empty')).toBeVisible()
-  await expect(page.locator('#files-empty')).toContainText('Empty folder. Copy pictures')
+  await expect(page.locator('#files-empty')).toContainText('Nothing here yet. Add your files')
   await expect(page.locator('#export')).toBeDisabled()
   await expect(page.locator('#note')).toBeDisabled()
   await expect(page.locator('#pen')).toBeDisabled()

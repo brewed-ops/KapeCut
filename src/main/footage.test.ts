@@ -5,7 +5,8 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { beforeAll, describe, expect, test } from 'vitest'
 import { readBrief } from './brief'
-import { moveClip, readFootage, removeFootage, takeFootage, type FootageProgress } from './footage'
+import type { Taken } from '../renderer/footage/footage'
+import { moveClip, readFootage, removeFootage, takeFootage, type Clip, type FootageProgress } from './footage'
 import { ownCopy } from './owned-writes'
 import { listFiles } from './project-files'
 
@@ -33,8 +34,8 @@ describe.skipIf(skip)('taking the clips of the user', { timeout: 60_000 }, () =>
     }
     return found
   }
-  const run = (project: string, paths: string[], o: { signal?: AbortSignal; progress?: (p: FootageProgress) => void; check?: Parameters<typeof takeFootage>[2]['check']; room?: () => Promise<number> } = {}) =>
-    takeFootage(project, paths, { signal: new AbortController().signal, progress: () => {}, check: async () => ({ width: 64, height: 48, seconds: 3 }), ...o })
+  const run = async (project: string, paths: string[], o: { signal?: AbortSignal; progress?: (p: FootageProgress) => void; check?: Parameters<typeof takeFootage>[2]['check']; room?: () => Promise<number> } = {}) =>
+    (await takeFootage(project, paths, { signal: new AbortController().signal, progress: () => {}, check: async () => ({ width: 64, height: 48, seconds: 3 }), ...o })) as Taken & { added: Clip[] }
   const inside = (project: string) => (existsSync(join(project, 'footage')) ? readdirSync(join(project, 'footage')).sort() : [])
   /** What is in the hidden folder but the list and the waves of the voices. */
   const left = (project: string) => (existsSync(join(project, '.kapecut')) ? readdirSync(join(project, '.kapecut')).filter((f) => f !== 'footage.json' && f !== 'waves') : [])
@@ -97,16 +98,16 @@ describe.skipIf(skip)('taking the clips of the user', { timeout: 60_000 }, () =>
 
   test('what cannot be used is named with the reason, and the others go on', async () => {
     const project = temp('project')
-    const got = await run(project, [at('text.mp4'), at('empty.mov'), at('half.mp4'), at('sound.m4a'), at('photo.jpg'), at('gone.mp4'), at('talk.mp4')])
+    const got = await run(project, [at('text.mp4'), at('empty.mov'), at('half.mp4'), at('gone.mp4'), at('talk.mp4')])
     expect(got.added.map((c) => c.name)).toEqual(['talk.mp4'])
     expect(got.refused).toEqual([
-      { name: 'text.mp4', why: 'it is not a video' },
+      { name: 'text.mp4', why: 'it is not a video, picture, sound or font' },
       { name: 'empty.mov', why: 'it is empty' },
       { name: 'half.mp4', why: 'it is broken or not complete' },
-      { name: 'sound.m4a', why: 'it has only sound, no picture' },
-      { name: 'photo.jpg', why: 'it is a picture, not a video' },
       { name: 'gone.mp4', why: 'it is not there any more' },
     ])
+    // Only a video can be followed.
+    for (const [name, why] of [['sound.m4a', 'it has only sound, no picture'], ['photo.jpg', 'it is a picture, not a video']]) expect((await follow(project, at(name))).refused).toEqual([{ name, why }])
     expect(inside(project)).toEqual(['talk.mp4', 'talk.voice.flac'])
     expect(left(project)).toEqual([])
   })
@@ -219,7 +220,7 @@ describe.skipIf(skip)('taking the clips of the user', { timeout: 60_000 }, () =>
     expect(got.added.map((c) => c.name)).toEqual(['b.mp4', 'a.mp4'])
     expect(got.refused).toEqual([])
     const none = temp('none')
-    expect((await run(project, [none])).refused).toEqual([{ name: none.split(/[\\/]/).pop(), why: 'there is no video in this folder' }])
+    expect((await run(project, [none])).refused).toEqual([{ name: none.split(/[\\/]/).pop(), why: 'there is no video, picture, sound or font in this folder' }])
   })
 
   test('names a Scene can use, never over a file that is there', async () => {

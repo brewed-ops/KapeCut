@@ -24,6 +24,16 @@ test('shows the AI each clip as one picture with its times, and says when somebo
   for (const [i, want] of [1, 2.5, 4, 5].entries()) expect(Math.abs(clips[0].speaks.flat()[i] - want)).toBeLessThan(0.15)
   expect(existsSync(join(dir, clips[0].picture))).toBe(true)
 })
+test('tells the AI which seconds of a clip have a whole picture, when not all of them do', async () => {
+  mkdirSync(join(dir, 'footage'))
+  mkdirSync(join(dir, '.kapecut'))
+  execFileSync('ffmpeg', ['-v', 'error', '-y', '-f', 'lavfi', '-i', "testsrc2=s=180x320:r=30:d=3,drawbox=c=black:t=fill:enable='gt(t,2)'", '-pix_fmt', 'yuv420p', join(dir, 'footage/end.mp4')], { timeout: 30_000 })
+  writeFileSync(join(dir, '.kapecut/footage.json'), JSON.stringify({ version: 1, clips: [{ file: 'footage/end.mp4', voice: null, name: 'end.mp4', seconds: 3, width: 180, height: 320 }] }))
+  await prepareClips(dir, new AbortController().signal)
+  const { whole } = JSON.parse(readFileSync(join(dir, '.kapecut/film/clips.json'), 'utf8')).clips[0]
+  expect(whole).toEqual([[0, expect.any(Number)]])
+  expect(Math.abs(whole[0][1] - 2)).toBeLessThan(0.15)
+})
 test('what is said goes to the AI as data with its seconds, once KapeCut heard it', async () => {
   mkdirSync(join(dir, 'footage'))
   mkdirSync(join(dir, '.kapecut'))

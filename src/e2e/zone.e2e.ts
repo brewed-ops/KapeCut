@@ -39,13 +39,24 @@ const zone = (page: Page) => page.locator('#zone')
 /** Whether the shade covers these Design pixels. */
 const shaded = (page: Page, ...points: [number, number][]) =>
   page.locator('#zone .shade').evaluate((el, points) => points.map(([x, y]) => (el as SVGPathElement).isPointInFill(new DOMPoint(x, y))), points)
+const toggle = (page: Page) => page.getByRole('switch', { name: 'Safe zone' })
 const seek = (page: Page, t: number) => page.locator('#scrub').evaluate((el: HTMLInputElement, t) => ((el.value = String(t)), el.dispatchEvent(new Event('input'))), t)
 
 test('pick where it will be posted beside the Stage or in the Scene menu: the Stage shades what is covered, project.json keeps it', async () => {
   await withFilm(1080, 1920, {}, async (page, dir) => {
     await expect(zone(page)).toBeHidden() // an older Project opens as before
+    await expect(toggle(page)).not.toBeChecked()
     expect(saved(dir)).not.toHaveProperty('platforms')
-    // S with nothing picked opens the choice.
+    // Where it is posted, picked alone, shows nothing over the film.
+    await button(page).click()
+    await page.locator('#zone-pop').getByRole('checkbox', { name: 'TikTok' }).check()
+    await expect.poll(() => saved(dir).platforms).toEqual(['tiktok'])
+    await expect(zone(page)).toBeHidden()
+    await expect(page.locator('#zone-pop').getByRole('checkbox', { name: /Show safe zone/ })).not.toBeChecked()
+    await page.locator('#zone-pop').getByRole('checkbox', { name: 'TikTok' }).uncheck()
+    await expect.poll(() => saved(dir).platforms).toEqual([])
+    await page.keyboard.press('Escape')
+    // Turned on with nothing picked: it opens the choice, and shows from the first pick.
     await page.keyboard.press('s')
     const pop = page.locator('#zone-pop')
     await expect(pop).toBeVisible()
@@ -54,6 +65,8 @@ test('pick where it will be posted beside the Stage or in the Scene menu: the St
     await expect(pop.getByRole('checkbox', { name: 'TikTok' })).toBeFocused()
     await page.keyboard.press('Space') // ticks it, and does not play
     await expect(zone(page)).toBeVisible()
+    await expect(zone(page)).toContainText('Safe zone - not in your video')
+    await expect(toggle(page)).toBeChecked()
     await expect(page.locator('#play-state')).toHaveText('Paused')
     // TikTok's right side covers 120 px, and 300 from y 840 down.
     expect(await shaded(page, [900, 500], [900, 1000], [700, 1000], [60, 1000], [500, 100], [500, 1400])).toEqual([false, true, false, true, true, true])
@@ -72,7 +85,12 @@ test('pick where it will be posted beside the Stage or in the Scene menu: the St
     // One key, and the menu.
     await page.keyboard.press('s')
     await expect(zone(page)).toBeHidden()
+    await expect(toggle(page)).not.toBeChecked()
     await pick(page, 'Scene', 'Show safe zone')
+    await expect(zone(page)).toBeVisible()
+    await toggle(page).click()
+    await expect(zone(page)).toBeHidden()
+    await toggle(page).click()
     await expect(zone(page)).toBeVisible()
     await pick(page, 'Scene', 'Post to', 'TikTok')
     await expect.poll(() => saved(dir).platforms).toEqual(['youtube-shorts'])
@@ -91,9 +109,35 @@ test('pick where it will be posted beside the Stage or in the Scene menu: the St
   })
 })
 
+test('the safe zone is off at first, a moved Part does not bring it, and what the user chose is there in the next launch', async () => {
+  const root = mkdtempSync(join(tmpdir(), 'kapecut-zone-user-'))
+  const userData = join(root, 'user')
+  const settings = () => JSON.parse(readFileSync(join(userData, 'settings.json'), 'utf8'))
+  try {
+    await withFilm(1080, 1920, { platforms: ['tiktok'] }, async (page) => {
+      await expect(button(page)).toHaveAccessibleName('Where it will be posted: TikTok')
+      await expect(zone(page)).toBeHidden()
+      await button(page).click()
+      await expect(zone(page)).toBeHidden()
+      await toggle(page).click()
+      await expect(zone(page)).toBeVisible()
+      await expect.poll(() => settings().safeZone).toBe(true)
+    }, { userData })
+    await withFilm(1080, 1920, { platforms: ['tiktok'] }, async (page) => {
+      await expect(zone(page)).toBeVisible()
+      await toggle(page).press('Enter') // Space plays, as on every button here
+      await expect(zone(page)).toBeHidden()
+      await expect.poll(() => settings()).not.toHaveProperty('safeZone')
+    }, { userData })
+  } finally {
+    rmSync(root, { recursive: true, force: true, maxRetries: 10 })
+  }
+})
+
 test('the Stage marks a type Part while it is on screen under what a platform covers', async () => {
   await withFilm(1080, 1920, { platforms: ['tiktok', 'instagram-reels'] }, async (page) => {
     const marks = page.locator('#zone .reaches')
+    await toggle(page).click()
     await expect(zone(page)).toBeVisible()
     await expect(marks).toHaveCount(0)
     await seek(page, 1.5)
@@ -109,6 +153,7 @@ test('the Stage marks a type Part while it is on screen under what a platform co
 
 test('the zone lies on the picture, and its button fits the title row, at every window size', async () => {
   await withFilm(1080, 1920, { platforms: ['instagram-reels'] }, async (page) => { // the longest name
+    await toggle(page).click()
     for (const [width, height] of [[1000, 600], [1000, 1000], [1199, 700], [1440, 900], [1920, 1080]]) {
       await page.setViewportSize({ width, height })
       await expect(async () => {
@@ -117,7 +162,7 @@ test('the zone lies on the picture, and its button fits the title row, at every 
         const picture = await page.locator('#stage iframe.current').boundingBox()
         expect(Math.abs(picture!.width - stage.width)).toBeLessThan(1)
       }).toPass({ timeout: 5000 })
-      const [row, tool] = [(await page.locator('#view .titlebar').boundingBox())!, (await button(page).boundingBox())!]
+      const [row, tool] = [(await page.locator('#view .titlebar').boundingBox())!, (await toggle(page).boundingBox())!]
       expect(tool.x + tool.width).toBeLessThanOrEqual(row.x + row.width)
       expect(await page.locator('#view .titlebar').evaluate((el) => el.scrollWidth <= el.clientWidth), `${width}`).toBe(true)
       expect(await page.locator('#scene-name').evaluate((el) => el.scrollWidth <= el.clientWidth), `${width}`).toBe(true)
@@ -150,6 +195,7 @@ test('the zone is never in a thumbnail, a Note picture or an exported film', asy
   const out = join(outDir, 'out.mp4')
   const green = (px: number[]) => px.every((v, i) => Math.abs(v - GREEN[i]) < 12)
   await withFilm(1080, 1920, { platforms: ['tiktok'] }, async (page, dir) => {
+    await toggle(page).click()
     await seek(page, 1.5)
     await expect(page.locator('#zone .reaches')).toBeVisible()
     // A thumbnail made while it shows.

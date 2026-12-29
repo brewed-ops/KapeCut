@@ -50,7 +50,7 @@ export const filmPrompt = ({ project, skill }: { project: string; skill: string 
   `${readFirst(skill)}, then follow "KapeCut started you" in them.
 Project folder (open in KapeCut now, and the folder you are in): ${oneLine(project)}
 Write ${HANDSHAKE} in it first, so KapeCut shows you as connected.
-What the user told KapeCut is in \`.kapecut/brief.json\`, their clips in \`.kapecut/footage.json\` and their size in \`project.json\`. With a \`style/style.md\` there, that is the look they picked.
+What the user told KapeCut is in \`.kapecut/brief.json\`, their clips, pictures, logo, music and fonts in \`.kapecut/footage.json\` and their size in \`project.json\`. With a \`style/style.md\` there, that is the look they picked.
 Make the whole film now. Nobody can answer you, so never ask anything and never wait for a yes: decide what they left open. When the film has Scenes already, an earlier run was cut short: keep those and finish it.`
 
 /** Told: the user filled in the brief (#115), so whatever prompt they give an Agent, it hears of it. */

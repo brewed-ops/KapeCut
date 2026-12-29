@@ -18,7 +18,8 @@ function didSays({ what, file }: Extract<AgentNews, { kind: 'does' }>, doing?: D
   if (what === 'reads') {
     if (file === '.kapecut/brief.json') return 'Read what you wrote'
     if (file.startsWith('.kapecut/film/follow')) return 'Went through the video you follow'
-    if (file === '.kapecut/footage.json' || file.startsWith('footage/') || file.startsWith('.kapecut/film/clip')) return 'Looked at your clips'
+    if (file === '.kapecut/footage.json' || file.startsWith('footage/') || file.startsWith('.kapecut/small/')) return 'Looked at your files'
+    if (file.startsWith('.kapecut/film/clip')) return 'Looked at your clips'
     if (file.startsWith('style/')) return 'Learned the look you picked'
   }
   if (what === 'writes' && /^[^.].*\.html$/.test(file)) return `${doing ? 'Changed' : 'Drew'} “${titleOf(file)}”`

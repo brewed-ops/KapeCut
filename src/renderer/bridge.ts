@@ -15,7 +15,7 @@ import type { UpdateStatus } from '../main/update-status'
 import type { Activity } from './crew/activity'
 import type { Range } from './notes/notes'
 import type { Choice } from './new-project/choice'
-import type { Clip, FootageProgress, Into, Picked, Seen, Taken as TakenClips } from './footage/footage'
+import type { Asset, Clip, FootageProgress, Into, Look, Opens, Picked, Taken as TakenClips } from './footage/footage'
 import type { CaptionsNews } from './captions/says'
 import type { Brief } from './new-project/brief'
 import type { Study } from './new-project/teardown'
@@ -138,29 +138,31 @@ export type Bridge = {
     copy(): Promise<void>
     onNews(cb: (study: Study) => void): void
   }
-  /** The user's own clips (#114, ADR 0017), each with its voice as an Audio file. One job at a time, none during an Export. */
+  /** The user's own clips (#114, ADR 0017), each with its voice as an Audio file, and their pictures, sounds and fonts. One job at a time, none during an Export. */
   footage: {
     /** Those still on the disk, in the order they came. */
     list(): Promise<Clip[]>
-    /** Copies dropped videos, and those in dropped folders, into the Project. Clips that cannot be used are in `refused`; it
+    /** The other files of the user's: pictures, sounds, fonts. */
+    files(): Promise<Asset[]>
+    /** Copies dropped files, and those in dropped folders, into the Project. What cannot be used is in `refused`; it
      *  throws only when none can be taken now. A Project switch or a reload of the page stops it. into 'follow': one video, which
      *  becomes the one to follow in the brief; the one before goes to the OS trash once it is there. */
     take(what: File[] | Picked, into: Into): Promise<TakenClips>
-    /** The open dialog, for take. one: a single clip. null: the user picked nothing. */
-    pick(into: Into, one: boolean): Promise<Picked | null>
+    /** The open dialog, for take. null: the user picked nothing. */
+    pick(into: Into): Promise<Picked | null>
     /** The video went into the wrong box: a clip becomes the video to follow and changes places with the one there, the video to
      *  follow becomes a clip. Nothing is copied. */
     move(file: string): Promise<void>
     /** Ends the copying: the job then resolves with `stopped`. */
     stop(): Promise<void>
-    /** Takes a clip and its voice out of the Project, to the OS trash. The film is not looked at. */
+    /** Takes a clip and its voice, or another file, out of the Project, to the OS trash. The film is not looked at. */
     remove(file: string): Promise<void>
     /** How long the voice of a clip is and how its wave looks; the first time for one an older KapeCut took in it is worked out now. null: this is no such file, or it cannot be done. */
     wave(file: string): Promise<VoiceWave | null>
     /** How far the copying is, whoever began it; null: it ended. */
     onProgress(cb: (p: FootageProgress | null) => void): void
-    /** Main asks whether the app can play a copy: how it looks, or a throw in plain words. */
-    onCheck(look: (file: string) => Promise<Seen>): void
+    /** Main asks whether the app can play or draw a copy: how it looks, or a throw in plain words. */
+    onCheck(look: (file: string, kind: Opens) => Promise<Look>): void
   }
   /** The open Project's files ('/'-separated). choose copies picked files in and resolves to a message. */
   files: {
@@ -224,6 +226,8 @@ export type Bridge = {
     setLiveCursors(on: boolean): Promise<boolean>
     /** Whether a drag on the Timeline catches on what is near (#95). */
     setSnapping(on: boolean): Promise<boolean>
+    /** Whether the safe zone shows over the picture (#88). */
+    setSafeZone(on: boolean): Promise<boolean>
     /** Keeps the Guide seen, so it never opens by itself again (#27). */
     markGuideSeen(): Promise<boolean>
   }

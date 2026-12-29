@@ -81,12 +81,16 @@ screen is filled with the accent. On its clip each point is a small `--on-crew` 
 
 The zone (#88) lies over a film of any colour, so `--zone-shade` and `--zone-edge` are the same in every theme: a dark
 veil and a dashed cream line. A Part that reaches under it has a solid accent frame between two dark lines
-(`--zone-ring`), so it shows on an amber film too; a Note's box is dashed.
+(`--zone-ring`), so it shows on an amber film too; a Note's box is dashed. It is off until its switch beside the Stage is turned on, a small pill with a
+dot, amber when on; then a label on `--film-foot` at its top edge says that it is not in the video.
 
 ## A video in a box
 
 On the Follow screen (#115) a box becomes the video dropped in it. What stands on it, names, lengths and buttons, is cream on a dark foot (`--film-foot`) in
 every theme, as it lies over a film of any colour. An empty box is a dashed `--dim` line on `--panel`, amber while a file is held over it.
+
+The box beside it, Your files, is a list on `--panel`: a row for each with a still of 48 px, its name in `--text`, what it is in `--muted`, and a cross that takes it out. An
+empty one has the main amber button. A sound has the note as its still, a font a few of its letters on white.
 
 ## The study of a video
 
