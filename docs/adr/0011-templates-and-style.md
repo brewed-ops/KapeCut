@@ -126,6 +126,10 @@ Style in use by it. A film keeps its copy, old name included, when its Template 
   a Stop, a reload or a crash leaves no Template.
 - A film with no guide or no motion helper cannot be saved: the window says which, and copies the Style prompt.
 
+**Wispy in many Templates.** A Template must be whole by itself, so each that shows Wispy ships its own `wispy.js`, as with
+`kc-parts.js`. The source is `resources/wispy/wispy.js`, outside what the installer packs; `npm run wispy:copy` copies it and a
+unit test fails while a copy differs. Considered: one shared file beside the Templates (a copied Style would lose it).
+
 **Not in `skills/kapecut/`**: that folder is copied whole into `~/.claude/skills` and hashed at every launch. Dozens of clips
 would weigh on both, and each new Template would call the user's copy outdated.
 

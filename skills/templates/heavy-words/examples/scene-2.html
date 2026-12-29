@@ -1,0 +1,134 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="UTF-8" />
+    <title>Everything wants you now</title>
+    <style>html, body { margin: 0; } canvas { display: block; }</style>
+  </head>
+  <body>
+    <canvas id="c" width="1080" height="1920"></canvas>
+    <script src="../kc-parts.js"></script>
+    <script src="../wispy.js"></script>
+    <script src="../motion.js?v=1"></script>
+    <script>
+      const { g: main, W, H, S } = motion.page()
+      const { mix, spring, ring, smooth, out, into, clamp, hash, C } = motion
+      const left = W / 2 - S * 0.425
+      const floor = H / 2 + S * 0.28
+      const HIT = 0.2 // s from the start of the big word until it meets the ghost
+      const PUSH = 1.55 // s that the ghost holds it, from the hit on
+
+      window.TOTAL = 4.9
+      window.EVENTS = [{ name: 'slam', t: 0.42 }, { name: 'slam', t: 0.82 }, { name: 'crash', t: 1.4 }, { name: 'shove', t: 2.95 }]
+      window.renderAt = kcParts(
+        [
+          { id: 'paper', lane: 'light', label: 'paper', from: 0, color: C.paper },
+          { id: 'everything', lane: 'type', text: 'Everything', from: 0.25, x: left, y: H / 2 - S * 0.64, w: S * 0.85, h: S * 0.16, size: S * 0.19, color: C.ink, ease: 'pop' },
+          { id: 'wants-you', lane: 'type', text: 'wants you', from: 0.65, x: left, y: H / 2 - S * 0.45, w: S * 0.85, h: S * 0.18, size: S * 0.21, color: C.ink, ease: 'pop' },
+          { id: 'now', lane: 'type', text: 'now', from: 1.2, x: W / 2 - S * 0.185, y: floor - S * 0.32, w: S * 0.655, h: S * 0.4, size: S * 0.46, color: C.ink, ease: 'pop' },
+          { id: 'ghost', lane: 'layout', label: 'the ghost', from: 0, x: W / 2 - S * 0.14, y: floor - S * 0.36, w: S * 0.28, h: S * 0.36, homeX: W / 2 - S * 0.14, homeY: floor - S * 0.36, color: C.blue, turn: 0 },
+        ],
+        motion.film((g, u, { paper, everything, 'wants-you': wants, now, ghost }) => {
+          const hit = now.from + HIT
+          const shove = hit + PUSH
+          const stand = W / 2 - S * 0.02
+          const half = ghost.w * 0.48
+          const rest = now.x + S * 0.012 // the left foot of the big word
+          /** How far the big word is from its place: it crashes in, leans on the ghost, gives way a little, then flies. */
+          const lean = (v) => {
+            if (v < hit) return mix(S * 1.35, stand + half - rest, clamp((v - now.from) / HIT))
+            const slide = (stand + half - rest) * (1 - out((v - hit) / 0.5, 3))
+            const held = clamp((v - hit - 0.5) / 0.3) * clamp((shove - v) / 0.05)
+            const back = S * 0.034 * smooth((v - hit - 0.75) / 0.6) - S * 0.05 * smooth((v - shove + 0.2) / 0.16)
+            return slide + (v < shove ? back : 0) + held * S * 0.0035 * Math.sin(v * 71)
+          }
+          const edge = (v) => rest + lean(v)
+          const feet = (v) => {
+            if (v < 0.2) {
+              // still falling from the knock on the head
+              const p = clamp(v / 0.2)
+              return { x: mix(left + S * 0.658, stand, p), y: mix(floor - S * 0.17, floor, p * p), r: mix(0, 9, Math.sin(p * 3.1)), sx: 0.96, sy: 1.06 }
+            }
+            const slam = ring(v - 0.2, 25, 9) * 0.45
+            const jump = [everything.from + 0.17, wants.from + 0.17].reduce((sum, at) => sum + Math.max(0, Math.sin(clamp((v - at - 0.03) / 0.2) * Math.PI)), 0)
+            if (v < hit) return { x: stand, y: floor - jump * S * 0.05, sx: 1 + slam * 0.7 - jump * 0.05, sy: 1 - slam + jump * 0.08 }
+            if (v < shove) {
+              const tight = smooth((v - hit - 0.1) / 0.35)
+              const jolt = ring(v - hit, 22, 10)
+              const load = smooth((v - shove + 0.2) / 0.16)
+              const x = edge(v) - half * (1 - 0.3 * jolt + 0.62 * tight - 0.3 * load)
+              return { x, y: floor, r: mix(-9 * jolt - 14 * clamp((v - hit) / 0.05) * (1 - tight), 17, tight) + 6 * load, sx: 1 - 0.3 * jolt - 0.06 * tight - 0.1 * load, sy: 1 + 0.2 * jolt - 0.02 * tight - 0.14 * load }
+            }
+            // it bursts out along the floor, brakes on its heels, stands
+            const s = v - shove
+            const x0 = edge(shove - 0.001) - half * 1.32
+            const run = out(s / 0.62, 4)
+            const brake = Math.exp(-(((s - 0.22) / 0.13) ** 2))
+            const dash = Math.exp(-((s / 0.09) ** 2))
+            return { x: mix(x0, W / 2 + S * 0.02, run), y: floor - S * 0.05 * Math.sin(clamp(s / 0.3) * Math.PI), r: 30 * dash - 20 * brake + 7 * ring(s - 0.4, 14, 6), sx: 1 + 0.2 * dash - 0.06 * brake, sy: 1 - 0.16 * dash + 0.06 * brake }
+          }
+          const cam = motion.shake(u, [[everything.from + 0.17, 0.014], [wants.from + 0.17, 0.016], [hit, 0.022, 180], [shove + 0.03, 0.03, 0]])
+          motion.paper(g, u, paper)
+          motion.camera(g, cam, () => {
+            // the two lines above lose their hold when the big word goes: letter by letter they tip and fall
+            const line = (part, other) => {
+              const land = motion.dropped(part, u, 0.17, other)
+              motion.word(g, u, part, (l, i, at) => {
+                const at0 = land(l, i, at)
+                const s = u - shove - 0.1 - hash(i * 3.3 + part.y) * 0.22
+                const shiver = ring(u - hit, 40, 9) * S * 0.006 + ring(u - shove, 40, 9) * S * 0.01
+                if (s <= 0) return { ...at0, y: at0.y + shiver * (i % 2 ? 1 : -1) }
+                const side = hash(i * 7.1 + part.y) - 0.42
+                return { x: side * s * S * 0.5, y: s * s * S * 6.2 - s * S * 0.35, r: side * s * 420 }
+              })
+            }
+            line(everything, false)
+            line(wants, true)
+            const gone = u - shove
+            const f = feet(u)
+            const flat = clamp(1 - (floor - f.y) / (S * 0.3))
+            motion.shadow(g, f.x + S * 0.02, floor + S * 0.008, ghost.w * 1.25 * f.sx, S * 0.06, 0.34 * flat)
+            if (gone < 0.6) motion.shadow(g, rest + lean(u) + now.w / 2 + Math.max(0, gone) * S * 3, floor + S * 0.012, now.w * 1.1, S * 0.05, 0.22 * clamp(1 - gone * 4))
+            motion.word(g, u, now, (l, i) => {
+              const x = lean(Math.min(u, shove))
+              const jolt = ring(u - hit - i * 0.02, 24, 10)
+              // pushed from the left: the first letter hits the next, and that one the last
+              const s = gone - i * 0.022
+              if (s <= 0) return { x: x - jolt * S * 0.02 * (2 - i), r: -5 * jolt - 3.5 * clamp((hit - u) / 0.1) * (u < hit ? 1 : 0), sx: 1 - 0.13 * jolt + (gone > 0 ? -0.12 : 0), sy: 1 + 0.07 * jolt }
+              return { x: x + S * (3.4 * s + 2.2 * s * s) * (1 + i * 0.16), y: -S * (1.25 - i * 0.36) * s + S * 2.4 * s * s, r: (150 + i * 90) * s, sx: 1 + 0.1 * Math.exp(-s * 20) }
+            })
+            // dust from the heels
+            for (let i = 0; i < 9; i++) {
+              for (const [when, from, way] of [[hit + 0.03, stand - half * 0.4, -1], [shove + 0.16, W / 2 - S * 0.06, 1]]) {
+                const s = u - when - (i % 5) * 0.028
+                if (s <= 0 || s > 0.55 || motion.dry) continue
+                const p = out(s / 0.55, 3)
+                const x = from + way * (S * 0.03 * (i % 5) + p * S * (0.05 + 0.13 * hash(i + when)))
+                g.fillStyle = `rgba(190,186,172,${0.7 * (1 - s / 0.55) ** 1.5})`
+                g.beginPath()
+                g.arc(x, floor - p * S * 0.07 * hash(i * 2.1), S * (0.008 + 0.022 * p) * (0.6 + hash(i * 5)), 0, 7)
+                g.fill()
+              }
+            }
+            const e = edge(u)
+            const holds = u > hit && u < shove + 0.12
+            const y = floor - ghost.h * 0.36
+            motion.ghost(g, u, ghost, feet, {
+              pose: [[-9, 'fright'], [0.3, 'idle'], [everything.from + 0.17, 'fright'], [hit + 0.42, 'strain'], [shove, 'stern'], [shove + 0.5, 'drowsy'], [shove + 1.05, 'proud'], [window.TOTAL - 0.3, 'fright']],
+              look: [[-9, 0, 0], [everything.from + 0.1, 0.2, -1], [now.from, 1, 0.1], [hit + 0.4, 0.75, 0.2], [shove + 0.45, 0, 0.5], [shove + 1.05, 0, 0], [window.TOTAL - 0.34, 0.1, -1]],
+              px: holds,
+              reach: holds ? { L: [[hit - 0.01, e - S * 0.004, y + S * 0.05]], R: [[hit - 0.01, e - S * 0.012, y - S * 0.02]] } : undefined,
+              behind: holds ? ['L'] : undefined,
+              seed: 5,
+            })
+          })
+          // something big is on its way: its shadow comes down over the floor
+          const dark = into((u - window.TOTAL + 0.55) / 0.55, 2)
+          motion.shadow(g, W / 2, floor, S * mix(0.5, 2.2, dark), S * mix(0.12, 0.8, dark), 0.42 * dark)
+        }),
+      )
+      window.ready = motion.ready
+      motion.still()
+    </script>
+  </body>
+</html>

@@ -1,4 +1,4 @@
-import { readdirSync, readFileSync } from 'node:fs'
+import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { expect, test } from 'vitest'
 
 const pkg = JSON.parse(readFileSync('package.json', 'utf8'))
@@ -28,4 +28,12 @@ test('every shipped Template has the kc-parts.js of the instructions', () => {
   const [ours, ...copies] = ['skills/kapecut', ...readdirSync('skills/templates').map((d) => `skills/templates/${d}`)].map((d) => readFileSync(`${d}/kc-parts.js`, 'utf8'))
   expect(copies.length).toBeGreaterThan(0)
   for (const copy of copies) expect(copy).toBe(ours)
+})
+
+// Wispy is drawn once, in resources/wispy, and copied into each Template that uses it: npm run wispy:copy
+test('every Template that draws Wispy has the wispy.js of resources/wispy', () => {
+  const ours = readFileSync('resources/wispy/wispy.js', 'utf8')
+  const copies = readdirSync('skills/templates').map((d) => `skills/templates/${d}/wispy.js`).filter((f) => existsSync(f))
+  expect(copies.length).toBeGreaterThan(0)
+  for (const f of copies) expect(readFileSync(f, 'utf8') === ours, `${f} is not the source: npm run wispy:copy`).toBe(true)
 })

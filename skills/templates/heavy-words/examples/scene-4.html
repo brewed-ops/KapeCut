@@ -1,0 +1,243 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="UTF-8" />
+    <title>Just this</title>
+    <style>html, body { margin: 0; } canvas { display: block; }</style>
+  </head>
+  <body>
+    <canvas id="c" width="1080" height="1920"></canvas>
+    <script src="../kc-parts.js"></script>
+    <script src="../wispy.js"></script>
+    <script src="../motion.js?v=1"></script>
+    <script>
+      const { g: main, W, H, S } = motion.page()
+      const { mix, spring, ring, smooth, out, into, clamp, hash, C } = motion
+      const START = H / 2 + S * 0.25 // where the Scene before left the ghost
+      const deck = H / 2 - S * 0.15
+      const left = W / 2 - S * 0.425
+      const word = (id, text, from, y, to) => ({ id, lane: 'type', text, from, to, x: left, y: deck + S * y, w: S * 0.85, h: S * 0.25, size: S * 0.27, color: C.white, ease: 'pop' })
+
+      window.TOTAL = 6.2
+      window.EVENTS = [{ name: 'card', t: 0.32 }, { name: 'start', t: 1.62 }, { name: 'done', t: 4.2 }, { name: 'next', t: 4.74 }]
+      window.renderAt = kcParts(
+        [
+          { id: 'deep', lane: 'light', label: 'the deep', from: 0, color: C.blue },
+          word('just', 'Just', 0.62, -0.472, 2.2),
+          word('this', 'this.', 0.74, -0.248, 2.25),
+          word('then', 'Then', 4.84, -0.472),
+          word('next', 'this.', 4.97, -0.248),
+          { id: 'card', lane: 'layout', label: 'the card', from: 0.1, x: left, y: deck, w: S * 0.85, h: S * 0.42, color: C.white },
+          { id: 'task', lane: 'type', text: 'Write the first page', from: 0.1, to: 5.1, x: left + S * 0.055, y: deck + S * 0.04, w: S * 0.6, h: S * 0.07, size: S * 0.056, color: C.ink },
+          { id: 'task-2', lane: 'type', text: 'Call Mom back', from: 4.74, x: left + S * 0.055, y: deck + S * 0.04, w: S * 0.6, h: S * 0.07, size: S * 0.056, color: C.ink },
+          { id: 'time', lane: 'type', text: '25:00', from: 0.1, x: left + S * 0.048, y: deck + S * 0.175, w: S * 0.46, h: S * 0.2, size: S * 0.19, color: C.ink },
+          { id: 'start', lane: 'type', text: 'Start', from: 0.1, x: left + S * 0.56, y: deck + S * 0.245, w: S * 0.235, h: S * 0.115, size: S * 0.058, color: '#ffffff', fill: C.blue },
+          { id: 'waiting', lane: 'layout', label: 'what can wait', from: 0.1, texts: ['Pay the bill', 'Water the plants', 'Fix the door'] },
+          { id: 'ghost', lane: 'layout', label: 'the ghost', from: 0, x: W / 2 - S * 0.14, y: deck - S * 0.36, w: S * 0.28, h: S * 0.36, homeX: W / 2 - S * 0.14, homeY: deck - S * 0.36, color: C.blue, turn: 0 },
+        ],
+        motion.film((g, u, { deep, just, this: that, then, next, card, task, 'task-2': task2, time, start, waiting, ghost }) => {
+          const PRESS = 1.62
+          const SIT = 2.2
+          const DONE = 4.2
+          const FLIP = 4.74 // it kicks the card that is done away and the next one comes up
+          const right = W / 2 + S * 0.28
+          const LEAP = window.TOTAL - 0.3 // out at the top, and the camera goes after it
+          const after = H * 1.2 * into((u - LEAP - 0.04) / 0.27, 2)
+          /** The card's top edge: it comes up from below, takes the ghost along, gives under every weight. */
+          const lift = (v) => (1 - spring(v - card.from, 95, 13)) * S * 1.25
+          const dip = (v) => S * (0.03 * ring(v - PRESS, 24, 8) + 0.022 * ring(v - SIT, 24, 9) + 0.02 * ring(v - DONE - 0.36, 24, 9) + 0.03 * ring(v - FLIP - 0.42, 24, 8))
+          const top = (v) => card.y + lift(v) + dip(v)
+          const press = (v) => S * 0.016 * smooth((v - PRESS + 0.012) / 0.03) * (1 - 0.55 * smooth((v - SIT + 0.35) / 0.12))
+          const button = (v) => start.y + dip(v) + lift(v) + press(v)
+          const stops = [
+            { at: 0.3, x: W / 2, y: top },
+            { at: 0.86, x: right, y: top, up: S * 0.12, air: 0.28, hard: 0.35 },
+            { at: PRESS, x: start.x + start.w / 2, y: button, up: S * 0.3, air: 0.4, hard: 0.75, crouch: 0.32 },
+            { at: SIT, x: W / 2 - S * 0.1, y: top, up: S * 0.36, air: 0.38, spin: -1, hard: 0.45 },
+            { at: DONE + 0.36, x: W / 2 - S * 0.02, y: top, up: S * 0.16, air: 0.24, hard: 0.35 },
+            { at: FLIP + 0.42, x: right, y: top, up: S * 0.34, air: 0.42, spin: 1, hard: 0.6 },
+            { at: LEAP + 0.3, x: right - S * 0.12, y: -S * 0.5 - H * 1.2, up: 0, air: 0.3, crouch: 0.4 },
+          ]
+          // until the card meets it, it hangs in the dark where the last Scene left it
+          const meet = (() => {
+            let v = card.from
+            while (v < 1 && top(v) > START) v += 0.004
+            return v
+          })()
+          const feet = (v) => {
+            if (v < meet) return { x: W / 2, y: START }
+            const f = motion.hops(stops, Math.max(v, 0.31))
+            const k = ring(v - meet, 20, 7) * 0.34
+            return { ...f, sx: f.sx + k * 0.7, sy: f.sy - k }
+          }
+          const sit = u >= SIT && u < DONE + 0.12
+          const calm = smooth((u - SIT) / 0.9) * (1 - smooth((u - DONE + 0.1) / 0.3))
+          const cam = motion.shake(u, [[meet, 0.006], [PRESS, 0.014], [FLIP + 0.42, 0.012]])
+          cam.zoom *= 1 + 0.07 * smooth((u - SIT) / 2) * (1 - smooth((u - DONE) / 0.4))
+          const f = feet(u)
+          motion.deep(g, u, deep, mix(f.x, W / 2, 0.5), mix(Math.max(0, f.y - S * 0.12), deck, 0.5))
+          cam.y += after
+          motion.camera(g, { y: after * 0.5 }, () => motion.drift(g, u + 2.1, 1))
+          motion.camera(g, cam, () => {
+            const edge = top(u)
+            g.save()
+            g.beginPath()
+            g.rect(-W, -H, W * 3, H + edge + S * 0.03)
+            g.clip()
+            // each word is pushed up from behind the card's edge, and goes back down when the work starts
+            const rises = (p, away) =>
+              motion.word(g, u, p, (l, i) => {
+                const s = u - p.from - i * 0.028
+                const low = card.y + S * 0.06 - p.y
+                const back = away === undefined ? 0 : into((u - away - i * 0.018) / 0.2, 2)
+                return { y: low * (1 - spring(s, 230, 17)) + low * 1.25 * back + dip(u) * 0.6, sy: 1 + 0.35 * Math.exp(-s * 12) * clamp(s * 40), r: ring(s, 15, 7) * 5 * (i % 2 ? 1 : -1) }
+              })
+            rises(just, 1.9)
+            rises(that, 1.86)
+            rises(then)
+            rises(next)
+            g.restore()
+
+            const cx = card.x + card.w / 2
+            const kick = u - FLIP
+            const paint = (c, w, h) => {
+              const k = c.createLinearGradient(0, 0, 0, h)
+              k.addColorStop(0, '#ffffff')
+              k.addColorStop(1, '#dfe2f8')
+              c.fillStyle = k
+              c.fillRect(0, 0, w, h)
+            }
+            // what can wait does wait: in the dark below, each further off than the one before
+            const up = kick <= 0 ? 0 : spring(kick, 190, 17)
+            const queue = [task2.text, ...waiting.texts]
+            for (let k = queue.length; k >= 1; k--) {
+              const n = Math.max(0, k - up)
+              const z = 1 / (1 + 0.24 * n)
+              const y = card.y + card.h / 2 + S * 0.235 * n - S * 0.014 * n * n + lift(u - 0.05 * k) * (1 + 0.1 * k) + dip(u) * (k === 1 ? up : 0.3)
+              if (k === 1 && kick > 0) {
+                motion.shadow(g, cx, y + card.h * 0.55 * z, card.w * 1.05, S * 0.12, 0.5 * up, '0,0,8')
+                motion.put(g, cx, y, 1.1 * ring(kick - 0.42, 21, 7), z, z, () => face(card.y + card.h / 2, task2, true))
+              }
+              const veil = k === 1 ? 1 - smooth(kick / 0.2) : 1
+              if (veil <= 0) continue
+              const tone = motion.blend(C.deep, C.blue, 0.42 - 0.085 * n)
+              const dim = motion.slip(`wait${k}${queue[k - 1]}`, card.w, card.h, (c, w, h) => {
+                c.fillStyle = motion.blend(C.deep, '#8f9bff', 0.62 - 0.1 * k)
+                motion.setFont(c, S * 0.062)
+                c.letterSpacing = `${-0.0016 * S}px`
+                c.fillText(queue[k - 1], S * 0.055, h - S * 0.045)
+              }, { color: tone, round: 0.06, dark: 0.5, soft: 0.0006 + 0.0014 * (k - 1) })
+              g.save()
+              g.globalAlpha *= veil
+              motion.put(g, cx, y, 0, z, z, () => dim(g))
+              g.restore()
+            }
+            // the card in hand
+            function face(cy, words, fresh) {
+              motion.slip('card', card.w, card.h, paint, { color: card.color, round: 0.06, dark: 0.5 })(g)
+              g.translate(-cx, -cy)
+              motion.word(g, u, words)
+              const line = fresh ? 0 : out((u - DONE - 0.06) / 0.24, 3)
+              if (line > 0 && !motion.dry) {
+                g.fillStyle = C.blue
+                g.beginPath()
+                g.roundRect(words.x - S * 0.008, words.y + words.h * 0.5, (motion.lay(words).wide + S * 0.016) * line, S * 0.009, S * 0.005)
+                g.fill()
+              }
+              // the time on the card, minutes and seconds, goes by while it works: the rollers start slowly, run, and stop on zero
+              const way = clamp((u - PRESS - 0.15) / (DONE - PRESS - 0.15))
+              const p = fresh ? 0 : smooth(way) * 0.55 + 0.45 * way
+              const [min, sec] = time.text.split(':').map((v) => Number(v) || 0)
+              const all = min * 60 + (sec ?? 0)
+              const rest = all * (1 - p)
+              const roll = (v, share) => Math.floor(v) + smooth((v - Math.floor(v) - 1 + share) / share)
+              const at = p === 0 ? [Math.floor(min / 10), min % 10, Math.floor((sec ?? 0) / 10), (sec ?? 0) % 10] : p >= 1 ? [0, 0, 0, 0] : [roll(rest / 600, 0.08), roll(rest / 60, 0.25), roll((rest / 10) % 6, 0.5), rest]
+              motion.rollers(g, u, time, at)
+              if (motion.dry) return
+              // the button; while the time runs, a line fills in it
+              const by = fresh ? 0 : press(u)
+              const lit = fresh ? 0 : smooth((u - PRESS) / 0.1)
+              const pill = (y, color) => {
+                g.fillStyle = color
+                g.beginPath()
+                g.roundRect(start.x, start.y + y, start.w, start.h, S * 0.04)
+                g.fill()
+              }
+              pill(S * 0.02, motion.blend(start.fill, C.deep, 0.55))
+              pill(by, start.fill)
+              g.fillStyle = start.color
+              motion.setFont(g, motion.lay(start).size)
+              g.textAlign = 'center'
+              g.globalAlpha = 1 - lit
+              g.fillText(start.text, start.x + start.w / 2, start.y + by + start.h * 0.66)
+              if (lit > 0) {
+                const [x, y, w, h] = [start.x + S * 0.035, start.y + by + start.h / 2 - S * 0.008, start.w - S * 0.07, S * 0.016]
+                for (const [o, k] of [[0.35, 1], [1, p]]) {
+                  g.globalAlpha = o * lit
+                  g.beginPath()
+                  g.roundRect(x, y, Math.max(h, w * k), h, h)
+                  g.fill()
+                }
+              }
+              g.textAlign = 'left'
+              g.globalAlpha = 1
+            }
+            if (kick < 0.5) {
+              const s = Math.max(0, kick)
+              const cy = edge + card.h / 2
+              motion.shadow(g, cx, edge + card.h + S * 0.05, card.w * 1.05, S * 0.12, 0.5 * (1 - s * 3), '0,0,8')
+              // pushed off its place by the jump: down on the side the ghost leaves from, then out of the picture
+              motion.put(g, cx - S * 2.6 * s * (0.3 + s * 2), cy + S * 1.1 * s + S * 5 * s * s, 0.8 * ring(u - PRESS, 21, 7) - 150 * s, 1, 1, () => {
+                face(card.y + card.h / 2, task, false)
+              })
+            }
+            // what the press throws off: a ring and bits
+            const s = u - PRESS
+            if (s > 0 && s < 0.6 && !motion.dry) {
+              const q = out(s / 0.45, 3)
+              const [x, y] = [start.x + start.w / 2, start.y + dip(u)]
+              g.strokeStyle = `rgba(255,255,255,${0.9 * (1 - q)})`
+              g.lineWidth = S * 0.02 * (1 - q)
+              g.beginPath()
+              g.ellipse(x, y, S * 0.34 * q, S * 0.34 * q * 0.42, 0, 0, 7)
+              g.stroke()
+              for (let i = 0; i < 12; i++) {
+                const a = -Math.PI * (0.08 + 0.84 * (i / 11))
+                const far = S * (0.16 + 0.2 * hash(i * 3)) * out(s / 0.6, 2)
+                motion.put(g, x + Math.cos(a) * far * 1.2, y + Math.sin(a) * far + s * s * S * 0.9, hash(i) * 360 + s * 500, 1, 1, () => {
+                  g.fillStyle = i % 3 ? C.white : '#7f8bff'
+                  const r = S * 0.012 * (1 - s / 0.6)
+                  g.fillRect(-r, -r * 0.5, r * 2, r)
+                })
+              }
+            }
+            const open = u < SIT ? 0 : spring(u - SIT - 0.12, 260, 17) * (1 - smooth((u - DONE + 0.04) / 0.12))
+            motion.shadow(g, f.x, (u > PRESS - 0.2 && u < SIT - 0.3 ? button(u) : edge) + S * 0.004, ghost.w * 1.1, S * 0.035, u < meet ? 0 : 0.4 * (1 - (f.air ?? 0)), '10,16,90')
+            motion.ghost(g, u, ghost, feet, {
+              pose: [[-9, 'proud'], [meet, 'fright'], [0.75, 'ready'], [PRESS - 0.4, 'stern'], [PRESS + 0.12, 'proud'], [SIT + 0.2, 'talk'], [DONE, 'cheer'], [FLIP + 0.2, 'proud'], [FLIP + 0.72, 'ready']],
+              look: [[-9, 0, 0], [meet - 0.05, 0, 0.9], [0.62, 0.3, -0.5], [1.05, 0.2, 0.9], [PRESS + 0.1, 0, 0], [SIT + 0.15, 0.65, 0.6], [DONE, 0, -0.1], [FLIP + 0.1, 0.4, 0.4], [FLIP + 0.55, -0.7, -0.3], [window.TOTAL - 0.3, 0, -1]],
+              wear: ['band'],
+              laptop: open,
+              float: 0,
+              light: { color: '#5f6cff', x: 0, y: 1, k: 0.4 },
+              shade: 0.22,
+              blink: sit ? [SIT + 0.9] : [],
+              seed: 9,
+            })
+          })
+          // while it works, the rest of the picture goes quiet
+          if (calm > 0 && !motion.dry) {
+            const dark = g.createRadialGradient(W / 2, deck, S * 0.45, W / 2, deck, S * 1.05)
+            dark.addColorStop(0, 'rgba(4,8,25,0)')
+            dark.addColorStop(1, `rgba(4,8,25,${0.75 * calm})`)
+            g.fillStyle = dark
+            g.fillRect(0, 0, W, H)
+          }
+          motion.drift(g, u + 2.1, 1, true)
+        }),
+      )
+      window.ready = motion.ready
+      motion.still()
+    </script>
+  </body>
+</html>

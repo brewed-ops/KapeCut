@@ -17,6 +17,9 @@ const cleanUp = (...dirs: string[]) => {
     }
 }
 const STAND_IN = 'skills/templates/stand-in'
+/** The names on the shipped wall. */
+const NAMES: string[] = readdirSync('skills/templates').map((d) => JSON.parse(readFileSync(`skills/templates/${d}/template.json`, 'utf8')).name)
+const SHIPPED = NAMES.length
 const inStyle = (n: number) => readFileSync(`${STAND_IN}/examples/scene-${n}.html`, 'utf8').replaceAll('src="../', 'src="style/')
 /** A Scene that cannot draw without its picture. */
 const PHOTO = `<canvas id="c" width="1080" height="1920"></canvas><script src="style/motion.js"></script><script>
@@ -76,7 +79,7 @@ test('a film\'s look is saved, stands on the wall, and its examples draw in anot
   try {
     const { page } = first
     await tab(page, 'Templates').click()
-    await expect(page.locator('#templates').getByRole('option')).toHaveCount(1)
+    await expect(page.locator('#templates').getByRole('option')).toHaveCount(SHIPPED)
     await expect(page.locator('#templates .tpl-own')).toBeHidden() // a shipped one has no Rename or Delete
     await pick(page, 'File', 'Save as Template...')
     await expect(dialog(page)).toBeVisible()
@@ -126,7 +129,7 @@ test('a film\'s look is saved, stands on the wall, and its examples draw in anot
     const { page } = next
     const mine = page.locator('#pick').getByRole('option', { name: 'Bakery look' })
     await expect(mine).toBeVisible({ timeout: 15_000 })
-    await expect(page.locator('#pick [role="option"] .name')).toHaveText(['Bakery look', 'Stand-in'])
+    await expect(page.locator('#pick [role="option"] .name')).toHaveText(['Bakery look', ...NAMES].sort((a, b) => a.localeCompare(b)))
     await mine.click()
     await page.getByRole('button', { name: 'Use this style' }).click()
     await expect(page.locator('.set-up')).toContainText('Style: Bakery look')
@@ -154,10 +157,10 @@ test('a film\'s look is saved, stands on the wall, and its examples draw in anot
     await expect(page.locator('#delete-template')).toContainText('Delete Slow bread?')
     await expect(page.locator('#delete-template-cancel')).toBeFocused()
     await page.keyboard.press('Escape')
-    await expect(page.locator('#templates').getByRole('option')).toHaveCount(2)
+    await expect(page.locator('#templates').getByRole('option')).toHaveCount(SHIPPED + 1)
     await page.locator('#templates').getByRole('button', { name: 'Delete' }).click()
     await page.locator('#delete-template-ok').click()
-    await expect(page.locator('#templates').getByRole('option')).toHaveCount(1)
+    await expect(page.locator('#templates').getByRole('option')).toHaveCount(SHIPPED)
     expect(readdirSync(own)).toEqual([])
     expect(readdirSync(bin)).toEqual(['bakery-look'])
     await expect(page.locator('#templates-now')).toHaveText('Style: Bakery look')

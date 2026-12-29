@@ -1,0 +1,6 @@
+{
+  "name": "Rule by rule",
+  "size": { "w": 1080, "h": 1920 },
+  "fps": 30,
+  "scenes": ["examples/scene-1.html", "examples/scene-2.html", "examples/scene-3.html", "examples/scene-4.html", "examples/scene-5.html"]
+}

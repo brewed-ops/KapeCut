@@ -1,0 +1,111 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="UTF-8" />
+    <title>Give it an end</title>
+    <style>html, body { margin: 0; } canvas { display: block; }</style>
+  </head>
+  <body>
+    <canvas id="c" width="1080" height="1920"></canvas>
+    <script src="../kc-parts.js"></script>
+    <script src="../wispy.js"></script>
+    <script src="../motion.js?v=1"></script>
+    <script>
+      const { W, H, S } = motion.page()
+      const { mix, spring, ring, smooth, out, into, clamp, hash, C } = motion
+      motion.speaker(null) // a person instead of Wispy: motion.speaker(kcVideo('../speaker.mp4')), see style.md
+      const high = H / 2 - S * 0.555
+      const left = W / 2 - S * 0.4625
+      const SAY = [[0.12, 0.36, 'Rule'], [0.36, 0.66, 'two.'], [0.9, 1.1, 'Give'], [1.1, 1.24, 'it'], [1.24, 1.4, 'an'], [1.4, 1.75, 'end.'], [2.05, 2.4, 'Twenty'], [2.4, 2.66, 'five'], [2.66, 3.05, 'minutes.'], [3.45, 3.62, 'Then'], [3.62, 3.76, 'you'], [3.76, 4.15, 'stop.']]
+
+      window.TOTAL = 4.6
+      window.EVENTS = [{ name: 'number', t: 0.04 }, { name: 'wind', t: 1.75 }, { name: 'bell', t: 3.12 }]
+      window.renderAt = kcParts(
+        [
+          { id: 'wall', lane: 'light', label: 'the wall', from: 0, color: C.warm },
+          { id: 'number', lane: 'type', text: '2', from: 0.04, x: left, y: high - S * 0.1, w: S * 0.066, h: S * 0.066, size: S * 0.042, color: C.white },
+          { id: 'title', lane: 'type', text: 'Give it an end', from: 0.78, x: left + S * 0.09, y: high - S * 0.107, w: S * 0.6, h: S * 0.08, size: S * 0.064, color: C.white },
+          { id: 'card', lane: 'layout', label: 'the card', from: 0, x: left, y: high, w: S * 0.925, h: S * 0.516, color: C.paper },
+          { id: 'line-1', lane: 'type', text: 'Write the', from: 0, x: left + S * 0.055, y: high + S * 0.05, w: S * 0.48, h: S * 0.13, size: S * 0.112, color: C.ink },
+          { id: 'line-2', lane: 'type', text: 'first line', from: 0, x: left + S * 0.055, y: high + S * 0.165, w: S * 0.48, h: S * 0.13, size: S * 0.112, color: C.ink },
+          { id: 'time', lane: 'type', text: '25', from: 0, x: left + S * 0.56, y: high + S * 0.095, w: S * 0.31, h: S * 0.31, size: S * 0.1, color: C.accent },
+          { id: 'voice', lane: 'type', text: 'Rule two. Give it an end.', from: 0.04, x: W / 2 - S * 0.4, y: high + S * 0.5385, w: S * 0.8, h: S * 0.074, size: S * 0.041, color: C.ink },
+          { id: 'speaker', lane: 'layout', label: 'the speaker', from: 0, x: W / 2 - S * 0.313, y: high + S * 0.607, w: S * 0.626, h: S * 0.804, color: C.accent, turn: 0, startAt: 9.7 },
+        ],
+        motion.film((g, u, p) => {
+          const { wall, number, title, card, voice, speaker, time } = p
+          const [WIND, WOUND] = [1.75, 3.08]
+          const [cx, cy, R] = [time.x + time.w / 2, time.y + time.h / 2, time.w * 0.43]
+          // three pushes round, each a little shorter: a dial with a spring in it
+          const turn = (v) => {
+            const s = clamp((v - WIND) / (WOUND - WIND))
+            const step = s * 3
+            const i = Math.min(2, Math.floor(step))
+            return clamp((i + smooth((step - i) / 0.8)) / 3)
+          }
+          const knob = (v) => {
+            const a = -Math.PI / 2 + turn(v) * Math.PI * 2
+            return [cx + Math.cos(a) * R * big(v), cy + Math.sin(a) * R * big(v)]
+          }
+          const big = (v) => 1 + 0.12 * spring(v - 1.35, 260, 18) - 0.12 * spring(v - WOUND - 0.05, 300, 12)
+          const bell = u - WOUND - 0.06
+          const cam = motion.shake(u, [[number.from + 0.05, 0.004], [WOUND + 0.06, 0.007]])
+          cam.x += S * 0.0022 * Math.sin(u * 1.7 + 2)
+          cam.y += S * 0.0026 * Math.sin(u * 2.3 + 3)
+          // the eye goes to the dial, and comes back when it rings
+          const close = smooth((u - 1.2) / 0.5) * (1 - smooth((u - WOUND - 0.25) / 0.45))
+          motion.wall(g, u, wall, 0)
+          motion.camera(g, cam, () => {
+            motion.board(g, card, { r: 0.5 * ring(bell, 30, 6), y: S * 0.005 * ring(bell, 30, 6) }, () => {
+              const z = 1.03 + 0.2 * close
+              motion.camera(g, { zoom: z, x: -S * 0.05 * close, y: 0 }, () => {
+                motion.kept(g, card, p['line-1'], p['line-2'], 1, () => ({ o: 1 - 0.88 * close }))
+                const shake = bell > 0 && bell < 0.75 ? 7 * Math.sin(bell * 60) * (1 - bell / 0.75) : 0
+                motion.dial(g, time, { turn: turn(u), ask: u < WIND ? 1 : 0, z: big(u), r: shake })
+                // what the bell sends out
+                if (bell > 0 && bell < 0.7 && !motion.dry)
+                  for (let i = 0; i < 14; i++) {
+                    const a = (i / 14) * Math.PI * 2 + 0.2
+                    const [r0, r1] = [R * (1.28 + 0.75 * out(bell / 0.45, 3)), R * (1.28 + 0.95 * out(bell / 0.3, 3))]
+                    g.strokeStyle = time.color
+                    g.globalAlpha = 1 - smooth((bell - 0.2) / 0.4)
+                    g.lineWidth = S * 0.009 * (1 - bell / 0.8)
+                    g.lineCap = 'round'
+                    g.beginPath()
+                    g.moveTo(cx + Math.cos(a) * r0, cy + Math.sin(a) * r0)
+                    g.lineTo(cx + Math.cos(a) * r1, cy + Math.sin(a) * r1)
+                    g.stroke()
+                    g.globalAlpha = 1
+                  }
+              }, [cx, cy])
+            })
+            motion.head(g, u, number, title, [2, 3, card.x + card.w, number.y + number.h * 0.52])
+            // where the knob is in the picture, with the eye so close
+            const seen = (v) => {
+              const c = smooth((v - 1.2) / 0.5) * (1 - smooth((v - WOUND - 0.25) / 0.45))
+              const [x, y] = knob(v)
+              return [cx + (x - cx) * (1.03 + 0.2 * c) - S * 0.05 * c, cy + (y - cy) * (1.03 + 0.2 * c) + S * 0.012]
+            }
+            motion.speaks(g, u, speaker, {
+              say: SAY,
+              pose: [[-9, 'talk'], [1.3, 'stern'], [WIND, 'strain'], [WOUND, 'fright'], [WOUND + 0.45, 'proud'], [WOUND + 0.9, 'talk']],
+              look: [[-9, 0, 0], [0.95, 0.5, -0.8], [1.45, 0, 0], [WIND - 0.1, 0.7, -0.8], [WOUND - 0.3, 0.4, -0.9], [WOUND + 0.4, 0, 0]],
+              move: (v) => ({ r: 2.4 * smooth((v - WIND) / 0.2) * (1 - smooth((v - WOUND) / 0.12)) - 2.5 * ring(v - WOUND, 17, 5), y: S * 0.014 * Math.sin(turn(v) * 18.85) * (v < WOUND ? 1 : 0) - S * 0.018 * ring(v - WOUND, 22, 6) }),
+              reach: {
+                // two paws up for rule two
+                R: [[-9, null], [0.05, W / 2 + S * 0.37, card.y + card.h + S * 0.235], [0.85, null], [WIND - 0.35, ...seen(WIND)], ...motion.along(WIND - 0.05, WOUND, seen, false), [WOUND + 0.04, W / 2 + S * 0.42, card.y + card.h + S * 0.1], [WOUND + 0.7, null]],
+                L: [[-9, null], [0.12, W / 2 - S * 0.37, card.y + card.h + S * 0.235], [0.9, null], [WOUND + 0.02, W / 2 - S * 0.38, card.y + card.h + S * 0.2], [WOUND + 0.65, null]],
+              },
+              px: true,
+              seed: 21,
+            }, 0)
+            motion.voice(g, u, voice, SAY)
+            motion.mic(g, W / 2 + S * 0.02, H - S * 0.13, ring(bell, 30, 5) * 2)
+          })
+        }),
+      )
+      window.ready = motion.ready
+      motion.still()
+    </script>
+  </body>
+</html>

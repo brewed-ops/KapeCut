@@ -1,0 +1,139 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="UTF-8" />
+    <title>Now start</title>
+    <style>html, body { margin: 0; } canvas { display: block; }</style>
+  </head>
+  <body>
+    <canvas id="c" width="1080" height="1920"></canvas>
+    <script src="../kc-parts.js"></script>
+    <script src="../wispy.js"></script>
+    <script src="../motion.js?v=1"></script>
+    <script>
+      const { W, H, S } = motion.page()
+      const { mix, spring, ring, smooth, out, into, clamp, hash, C } = motion
+      motion.speaker(null) // a person instead of Wispy: motion.speaker(kcVideo('../speaker.mp4')), see style.md
+      const high = H / 2 - S * 0.555
+      const left = W / 2 - S * 0.4625
+      const bad = (i, text, tag, fill, tagFill) => ({ id: `row-${i}`, lane: 'type', text, tag, fill, tagFill, from: 0, x: left + S * 0.024, y: high + S * (0.02 + 0.0805 * (i - 1)), w: S * 0.877, h: S * 0.073, size: S * 0.044, color: C.ink })
+      const SAY = [[0.14, 0.4, 'From'], [0.4, 0.8, 'this.'], [1.16, 1.36, 'To'], [1.36, 1.75, 'this.'], [2.1, 2.36, 'Now'], [2.36, 2.85, 'start.']]
+
+      window.TOTAL = 7.1
+      window.EVENTS = [{ name: 'blind snaps up', t: 1.02 }, { name: 'start', t: 3 }, { name: 'land', t: 4.12 }, { name: 'light on', t: 7 }]
+      window.renderAt = kcParts(
+        [
+          { id: 'wall', lane: 'light', label: 'the wall', from: 0, color: C.warm },
+          { id: 'title', lane: 'type', text: 'One line left', from: 1.3, to: 3, x: left + S * 0.004, y: high - S * 0.107, w: S * 0.6, h: S * 0.08, size: S * 0.064, color: C.white },
+          { id: 'card', lane: 'layout', label: 'the card', from: 0, x: left, y: high, w: S * 0.925, h: S * 0.516, color: C.paper },
+          bad(1, 'Work on project', 'URGENT', '#ff6b6b', '#8c0f1f'),
+          bad(2, 'Emails!!!', 'NOW', '#ffd23f', '#d81e5b'),
+          bad(3, 'Fix everything', 'TODAY', '#7bdc93', '#0b6b3a'),
+          bad(4, 'Gym??', 'LATE', '#6cc4ff', '#1747a6'),
+          bad(5, 'Read 40 tabs', 'ASAP', '#ff9fd6', '#9c1f78'),
+          bad(6, 'Be better', 'OVERDUE', '#b9a2ff', '#4b2bb5'),
+          { id: 'line-1', lane: 'type', text: 'Write the', from: 0, x: left + S * 0.055, y: high + S * 0.05, w: S * 0.48, h: S * 0.13, size: S * 0.112, color: C.ink },
+          { id: 'line-2', lane: 'type', text: 'first line', from: 0, x: left + S * 0.055, y: high + S * 0.165, w: S * 0.48, h: S * 0.13, size: S * 0.112, color: C.ink },
+          { id: 'time', lane: 'type', text: '25', from: 0, x: left + S * 0.56, y: high + S * 0.095, w: S * 0.31, h: S * 0.31, size: S * 0.1, color: C.accent },
+          { id: 'start', lane: 'type', text: 'Start', from: 0, x: left + S * 0.055, y: high + S * 0.345, w: S * 0.3, h: S * 0.105, size: S * 0.055, color: C.white, fill: C.accent },
+          { id: 'end-1', lane: 'type', text: 'Stop planning.', from: 4.05, x: left, y: high + S * 0.61, w: S * 0.9, h: S * 0.13, size: S * 0.128, color: '#74787f' },
+          { id: 'end-2', lane: 'type', text: 'Start small.', from: 4.45, x: left, y: high + S * 0.745, w: S * 0.9, h: S * 0.13, size: S * 0.128, color: C.white },
+          { id: 'end-3', lane: 'type', text: 'Wispy keeps you company.', from: 5, x: left + S * 0.004, y: high + S * 0.905, w: S * 0.8, h: S * 0.07, size: S * 0.052, color: C.accent },
+          { id: 'voice', lane: 'type', text: 'From this. To this. Now start.', from: 0.02, x: W / 2 - S * 0.4, y: high + S * 0.5385, w: S * 0.8, h: S * 0.074, size: S * 0.041, color: C.ink },
+          { id: 'speaker', lane: 'layout', label: 'the speaker', from: 0, x: W / 2 - S * 0.313, y: high + S * 0.607, w: S * 0.626, h: S * 0.804, color: C.accent, turn: 0, startAt: 21.1 },
+        ],
+        motion.film((g, u, p) => {
+          const { wall, title, card, voice, speaker, time, start } = p
+          const rows = [1, 2, 3, 4, 5, 6].map((i) => p[`row-${i}`])
+          const [SLIP, PRESS, DUCK, UP] = [0.98, 3, 3.3, 3.82]
+          const LIGHT = window.TOTAL - 0.1 // and the film can begin again
+          const on = u < PRESS || u >= LIGHT ? 1 : 0
+          const cord = [card.x + card.w * 0.95, card.y + card.h + S * 0.07]
+          const pull = S * 0.03 * smooth((u - LIGHT + 0.1) / 0.1)
+          const reach = [cord[0], card.y - S * 0.13]
+          const down = (v) => (v < SLIP ? 1 + 0.01 * Math.sin(v * 9) : Math.max(0, 1 - 1.25 * into((v - SLIP) / 0.17, 1.6)))
+          const bar = (v) => card.y + card.h * Math.min(1, down(v)) - S * 0.005
+          const hand = card.x + card.w * 0.845
+          const press = (v) => smooth((v - PRESS + 0.03) / 0.04) 
+          const run = u < PRESS ? 0 : 0.012 * (u - PRESS) + 0.004
+          const lift = ring(u - UP - 0.3, 22, 7)
+          const cam = motion.shake(u, [[SLIP + 0.16, 0.012, -90], [PRESS, 0.012], [UP + 0.3, 0.007]])
+          cam.x += S * 0.0022 * Math.sin(u * 1.7 + 4) * on
+          cam.zoom *= 1 + 0.035 * smooth((u - UP) / 2.6)
+          motion.wall(g, u, wall, on)
+          motion.camera(g, cam, () => {
+            motion.cord(g, ...cord, pull, on)
+            // it went down at the front and comes up small behind the card, to do the work
+            const small = { ...speaker, x: card.x + card.w * 0.63, y: card.y - S * 0.222, w: S * 0.178, h: S * 0.2287 }
+            if (u >= UP)
+              motion.dry ? motion.mark(g, small.x, small.y + S * 0.3 * (1 - spring(u - UP, 210, 16))) : wispy.draw(g, u, small, {
+                float: 0,
+                wear: ['band'],
+                pose: [[-9, 'proud'], [UP + 0.5, 'talk']],
+                look: [[-9, 0, 0], [UP + 0.45, 0.6, 0.6], [LIGHT - 0.5, 0.6, -0.4]],
+                move: (v) => ({ y: S * 0.3 * (1 - spring(v - UP, 210, 16)) }),
+                laptop: spring(u - UP - 0.42, 260, 17) * (1 - smooth((u - LIGHT + 0.62) / 0.12)),
+                reach: { R: [[-9, null], [LIGHT - 0.4, ...reach], [LIGHT - 0.1, reach[0], reach[1] + S * 0.04]] },
+                px: true,
+                light: { color: '#ffd9a8', x: 0.6, y: 0.4, k: 0.5 },
+                shade: 0.45,
+                blink: [5.2],
+                seed: 41,
+              })
+            const jolt = ring(u - SLIP - 0.16, 30, 8)
+            motion.board(g, card, { y: -S * 0.02 * jolt + S * 0.012 * press(u) * Math.exp(-Math.max(0, u - PRESS) * 9) + S * 0.006 * lift, r: 0.9 * jolt - 0.5 * ring(u - PRESS, 22, 7) }, () => {
+              motion.kept(g, card, p['line-1'], p['line-2'], 1)
+              motion.dial(g, time, { run, z: 1 + 0.03 * ring(u - PRESS, 20, 5) })
+              motion.button(g, { ...start, fill: motion.blend(start.fill, '#cfccc3', smooth((u - PRESS - 0.1) / 0.3)) }, press(u), 1)
+              if (u < SLIP + 0.2)
+                motion.blind(g, card, Math.min(1, down(u)), (c) => {
+                  c.fillStyle = '#fff3b8'
+                  c.fillRect(card.x, card.y, card.w, card.h)
+                  rows.forEach((r, i) => motion.row(c, r, { r: [-1.1, 0.7, -0.6, 1.2, -0.9, 0.8][i], x: [0, 5, -4, 7, -3, 2][i] }))
+                }, 'before', 14 * smooth((u - SLIP) / 0.05))
+            })
+            motion.cord(g, ...cord, pull, on, true)
+            if (u < title.to) motion.head(g, u, null, title)
+            const hit = [start.x + start.w * 0.6, start.y + start.h * 0.55 + S * 0.014 * press(u)]
+            const gone = u - DUCK
+            if (gone < 0.5)
+              motion.speaks(g, u, speaker, {
+                say: SAY,
+                pose: [[-9, 'talk'], [SLIP + 0.05, 'proud'], [1.9, 'talk'], [PRESS - 0.3, 'stern'], [PRESS + 0.06, 'proud']],
+                look: [[-9, 0.4, -0.7], [0.3, 0, 0], [SLIP + 0.05, 0.3, -0.8], [1.5, 0, 0], [PRESS - 0.32, -0.4, -0.9], [PRESS + 0.1, 0, 0]],
+                move: (v) => {
+                  const s = v - DUCK
+                  // up a little, then down and out of the picture
+                  return { y: s < 0 ? -S * 0.012 * ring(v - SLIP, 20, 6) : -S * 0.05 * Math.sin(clamp(s / 0.2) * Math.PI) + S * 1.35 * into((s - 0.12) / 0.3, 2), sy: 1 + 0.05 * smooth((s - 0.1) / 0.1) - 0.05 * smooth(s / 0.08) * (s < 0.1 ? 1 : 0), r: -3 * ring(v - SLIP, 15, 5) }
+                },
+                reach: {
+                  R: [[-9, hand, bar(0)], ...motion.along(-0.1, SLIP, (v) => [hand, bar(v)], false), [SLIP + 0.02, hand + S * 0.04, card.y + card.h + S * 0.1], [1.4, null]],
+                  L: [[-9, null], [2.05, W / 2 - S * 0.4, card.y + card.h + S * 0.16], [PRESS - 0.34, hit[0], start.y - S * 0.05], [PRESS - 0.07, ...hit], [PRESS + 0.18, null]],
+                },
+                px: true,
+                seed: 3,
+              }, on)
+            motion.voice(g, u, voice, SAY, PRESS + 0.12)
+            motion.mic(g, W / 2 + S * 0.02, H - S * 0.13 + S * 0.62 * into((u - DUCK - 0.35) / 0.4, 2), ring(u - DUCK - 0.2, 13, 3) * 12)
+            // the place where it stood says the rest, without a voice
+            for (const [i, e] of [p['end-1'], p['end-2'], p['end-3']].entries()) {
+              if (u < e.from) continue
+              const px = motion.fit(e, i < 2 ? 650 : 550)
+              g.save()
+              g.beginPath()
+              g.rect(0, e.y - S * 0.012, W, e.h * 1.1 + S * 0.012)
+              g.clip()
+              motion.letters(e.text, px, i < 2 ? 650 : 550).forEach((l, j) => {
+                const z = spring(u - e.from - j * 0.016, 260, 21)
+                motion.put(g, e.x + l.x, e.y + e.h * 0.78 + e.h * 1.2 * (1 - z), 9 * (1 - Math.min(1, z)), 1, 1, () => motion.text(g, l.char, 0, 0, px, e.color, i < 2 ? 650 : 550))
+              })
+              g.restore()
+            }
+          })
+        }),
+      )
+      window.ready = motion.ready
+      motion.still()
+    </script>
+  </body>
+</html>

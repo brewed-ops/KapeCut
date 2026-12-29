@@ -41,6 +41,7 @@ test('from the wall to an Agent\'s first Scene: the shipped stand-in becomes the
     await expect(page.getByRole('heading', { name: 'Pick how it moves.' })).toBeVisible({ timeout: 15_000 })
     await expect(page.locator('.set-up')).toBeHidden() // the editor waits behind it
     await expect(tile(page, 'Stand-in').locator('.tag')).toHaveText('Placeholder') // marked as one
+    await tile(page, 'Stand-in').click()
     await expect.poll(() => playing(page)).toEqual(['Stand-in']) // the clip made from its examples
     await page.getByRole('button', { name: 'Use this style' }).click()
 
@@ -80,7 +81,7 @@ test('Start without a style and Escape leave the folder as it was; New from temp
     expect(await connectPrompt(app, page)).not.toContain('Style')
 
     await pick(page, 'File', 'New from template...')
-    await expect(tile(page, 'Stand-in')).toBeFocused()
+    await expect(wall(page).getByRole('option').first()).toBeFocused()
     await page.keyboard.press('Escape')
     await expect(page.locator('#pick')).toBeHidden()
 

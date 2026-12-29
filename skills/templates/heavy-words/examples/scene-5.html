@@ -1,0 +1,145 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="UTF-8" />
+    <title>Wispy</title>
+    <style>html, body { margin: 0; } canvas { display: block; }</style>
+  </head>
+  <body>
+    <canvas id="c" width="1080" height="1920"></canvas>
+    <script src="../kc-parts.js"></script>
+    <script src="../wispy.js"></script>
+    <script src="../motion.js?v=1"></script>
+    <script>
+      const { g: main, W, H, S } = motion.page()
+      const { mix, spring, ring, smooth, out, into, clamp, hash, C } = motion
+      const left = W / 2 - S * 0.425
+      const base = H / 2 + S * 0.04
+
+      window.TOTAL = 4.3
+      window.EVENTS = [{ name: 'dot', t: 0.72 }, { name: 'to the lens', t: 3.95 }]
+      window.renderAt = kcParts(
+        [
+          { id: 'deep', lane: 'light', label: 'the deep', from: 0, color: C.blue },
+          { id: 'name', lane: 'type', text: 'Wispy', from: 0, x: left, y: base - S * 0.32, w: S * 0.85, h: S * 0.4, size: S * 0.4, color: C.white, ease: 'pop' },
+          { id: 'line', lane: 'type', text: 'One thing at a time.', from: 1.15, x: left + S * 0.012, y: base + S * 0.145, w: S * 0.8, h: S * 0.1, size: S * 0.084, color: C.white, ease: 'pop' },
+          { id: 'ghost', lane: 'layout', label: 'the ghost', from: 0, x: W / 2 - S * 0.0825, y: H / 2, w: S * 0.165, h: S * 0.212, homeX: W / 2 - S * 0.0825, homeY: H / 2, color: C.blue, turn: 0 },
+        ],
+        motion.film((g, u, { deep, name, line, ghost }) => {
+          const LAND = name.from + 0.72
+          const JUMP = 3.72
+          const { letters } = motion.lay(name)
+          // it is the dot of the i; without an i it stands on the letter in the middle
+          const n = Math.max(0, letters.some((l) => l.char === 'i') ? letters.findIndex((l) => l.char === 'i') : Math.floor(letters.length / 2))
+          const it = letters[n]
+          const X = name.x + it.x + it.w / 2
+          const foot = name.y + name.h * 0.8
+          const stem = it.char === 'i' ? letters.reduce((a, l) => ('acemnorsuvwxz'.includes(l.char) ? Math.max(a, l.top) : a), 0) || it.top * 0.74 : it.top
+          /** How tall the stem is: it gives way under the ghost and throws it off at the end. */
+          const tall = (v) => {
+            const crouch = smooth((v - JUMP + 0.3) / 0.22) * 0.3
+            return Math.max(0.1, 1 - ring(v - LAND, 21, 6) * 0.62 - (v < JUMP ? crouch : crouch * Math.exp(-(v - JUMP) * 30) - ring(v - JUMP, 24, 7) * 0.3))
+          }
+          const home = S * 0.28 / ghost.w // its size in the first Scene
+          const feet = (v) => {
+            if (v < LAND) {
+              const p = clamp((v - LAND + 0.42) / 0.42)
+              return { x: mix(X + S * 0.1, X, p), y: mix(-S * 0.3, foot - stem, p * p), r: mix(200, 360, p) - 360, sx: 0.92, sy: 1.1 }
+            }
+            if (v < JUMP) {
+              const k = ring(v - LAND, 21, 6) * 0.4
+              const crouch = smooth((v - JUMP + 0.3) / 0.22) * 0.26
+              return { x: X, y: foot - stem * tall(v), sx: 1 + (k + crouch) * 0.7, sy: 1 - k - crouch }
+            }
+            // to the lens: where the film begins
+            const p = clamp((v - JUMP) / (window.TOTAL - JUMP))
+            const z = 1 / mix(1, 1 / (home * 7.4), out(p, 1.5))
+            return { x: mix(X, W / 2 - S * 0.1, smooth(p)), y: mix(foot - stem, H / 2 + S * 1.75, into(p, 1.6)) - S * 0.42 * Math.sin(Math.PI * Math.min(1, p * 1.15)) * (1 - p), z, r: -9 * Math.sin(p * 3), sx: 1 - 0.12 * Math.exp(-p * 9), sy: 1 + 0.24 * Math.exp(-p * 9) }
+          }
+          const cam = motion.shake(u, [[LAND, 0.014], [JUMP, 0.01]])
+          cam.zoom *= 1 + 0.03 * smooth((u - LAND) / 3)
+          motion.deep(g, u, deep, X, base - S * 0.12)
+          motion.drift(g, u + 8, 1)
+          const all = (g, wet) => {
+            // the letters come down where the ghost went up, one after the other, and are knocked by the landing
+            const rise = (l, i) => {
+              const s = u - name.from + 0.06 - [0, 0.16, 0.06, 0.11, 0.2][i % 5]
+              const far = (l.x + l.w / 2 - it.x - it.w / 2) / S
+              const knock = ring(u - LAND - Math.abs(far) * 0.13, 23, 7)
+              const push = ring(u - JUMP - Math.abs(far) * 0.13, 23, 7)
+              return { y: -S * 1.3 * (1 - spring(s, 210, 19)) - Math.abs(knock) * S * 0.05 * Math.exp(-Math.abs(far) * 1.4), r: knock * 9 * Math.sign(far) + push * 5 * Math.sign(far), sy: i === n ? 1 : 1 + 0.14 * Math.exp(-Math.max(0, s) * 9) - 0.1 * ring(s - 0.13, 20, 8) }
+            }
+            // the i without its dot: the ghost is the dot
+            motion.word(g, u, { ...name }, (l, i, at) => (i === n && l.char === 'i' ? { o: 0 } : rise(l, i)))
+            if (it.char === 'i') {
+              const at = rise(it, n)
+              const w = it.w * 0.45
+              if (motion.dry) motion.mark(g, X, foot + at.y)
+              else {
+                const k = tall(u)
+                g.fillStyle = name.color
+                const wide = w * (1 + (1 - k) * 0.35)
+                g.fillRect(X - wide / 2, foot + at.y - stem * k, wide, stem * k)
+              }
+            }
+            if (!wet && u >= line.from) {
+              g.save()
+              g.beginPath()
+              g.rect(-W, line.y - S * 0.01, W * 3, line.h * 1.12)
+              g.clip()
+              motion.word(g, u, line, (l, i) => {
+                const s = u - line.from - i * 0.021
+                return { y: line.h * 1.1 * (1 - spring(s, 260, 22)), r: 8 * Math.exp(-Math.max(0, s) * 11) }
+              }, motion.blend(line.color, C.blue, 0.22), 500)
+              g.restore()
+            }
+            const f = feet(u)
+            motion.ghost(g, u, ghost, feet, {
+              pose: [[-9, 'fright'], [LAND + 0.22, 'ready'], [LAND + 0.75, 'proud'], [2.3, 'idle'], [3.1, 'ready'], [JUMP, 'cheer'], [JUMP + 0.22, 'fright']],
+              look: [[-9, 0, 0.6], [LAND + 0.2, -0.6, 0.6], [LAND + 0.55, 0.7, 0.6], [LAND + 0.85, 0, 0], [line.from + 0.5, 0, 0.9], [2.25, 0, 0], [3.35, 0, -0.2]],
+              wear: ['band'],
+              light: { color: '#5f6cff', x: 0, y: 1, k: 0.35 * (1 - smooth((u - JUMP) / 0.3)) },
+              shade: 0.2 * (1 - smooth((u - JUMP) / 0.3)),
+              blink: [2.6],
+              seed: 4,
+            })
+          }
+          // the dark is still water now: the name stands on it
+          if (!motion.dry) {
+            const pool = motion.sheet('pool').getContext('2d')
+            pool.setTransform(1, 0, 0, 1, 0, 0)
+            pool.clearRect(0, 0, pool.canvas.width, pool.canvas.height)
+            pool.setTransform(g.getTransform())
+            motion.camera(pool, cam, () => {
+              pool.translate(0, foot * 2 + S * 0.54)
+              pool.scale(1, -1)
+              if (u < JUMP) all(pool, false)
+            })
+            const fade = pool.createLinearGradient(0, foot + S * 0.27, 0, foot + S * 0.88)
+            fade.addColorStop(0, 'rgba(0,0,0,.34)')
+            fade.addColorStop(1, 'rgba(0,0,0,0)')
+            pool.globalCompositeOperation = 'destination-in'
+            pool.fillStyle = fade
+            pool.fillRect(0, 0, W, H)
+            pool.globalCompositeOperation = 'source-over'
+            g.save()
+            g.setTransform(1, 0, 0, 1, 0, 0)
+            g.globalAlpha *= clamp((u - 0.3) * 3) * (1 - smooth((u - JUMP + 0.1) / 0.1))
+            // the water moves: thin slices, each a little beside the one above
+            const [w, h] = [pool.canvas.width, pool.canvas.height]
+            const thin = Math.max(2, Math.round(h / 320))
+            for (let y = Math.floor(h * ((foot + S * 0.27) / H)); y < h; y += thin) {
+              const d = y / h - (foot + S * 0.2) / H
+              g.drawImage(pool.canvas, 0, y, w, thin, Math.sin(y / h * 210 - u * 3.4) * w * 0.022 * d * (1 + 3 * Math.exp(-((u - LAND - d * 2) ** 2) * 14)), y, w, thin)
+            }
+            g.restore()
+          }
+          motion.camera(g, cam, () => all(g, false))
+          motion.drift(g, u + 8, 1, true)
+        }),
+      )
+      window.ready = motion.ready
+      motion.still()
+    </script>
+  </body>
+</html>

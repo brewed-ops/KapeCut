@@ -1,0 +1,172 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="UTF-8" />
+    <title>Keep only one</title>
+    <style>html, body { margin: 0; } canvas { display: block; }</style>
+  </head>
+  <body>
+    <canvas id="c" width="1080" height="1920"></canvas>
+    <script src="../kc-parts.js"></script>
+    <script src="../wispy.js"></script>
+    <script src="../motion.js?v=1"></script>
+    <script>
+      const { W, H, S } = motion.page()
+      const { mix, spring, ring, smooth, out, into, clamp, hash, C } = motion
+      motion.speaker(null) // a person instead of Wispy: motion.speaker(kcVideo('../speaker.mp4')), see style.md
+      const high = H / 2 - S * 0.555
+      const left = W / 2 - S * 0.4625
+      const bad = (i, text, tag, fill, tagFill) => ({ id: `row-${i}`, lane: 'type', text, tag, fill, tagFill, from: 0, x: left + S * 0.024, y: high + S * (0.02 + 0.0805 * (i - 1)), w: S * 0.877, h: S * 0.073, size: S * 0.044, color: C.ink })
+      const SAY = [[0.12, 0.36, 'Rule'], [0.36, 0.7, 'three.'], [1, 1.22, 'Keep'], [1.22, 1.46, 'only'], [1.46, 1.85, 'one.'], [5.95, 6.4, 'Better.']]
+
+      window.TOTAL = 6.8
+      window.EVENTS = [{ name: 'number', t: 0.04 }, { name: 'grab', t: 2.1 }, { name: 'shake', t: 2.45 }, { name: 'shake', t: 2.75 }, { name: 'tip out', t: 3.2 }, { name: 'on the head', t: 3.95 }, { name: 'open', t: 5.55 }]
+      window.renderAt = kcParts(
+        [
+          { id: 'wall', lane: 'light', label: 'the wall', from: 0, color: C.warm },
+          { id: 'number', lane: 'type', text: '3', from: 0.04, x: left, y: high - S * 0.1, w: S * 0.066, h: S * 0.066, size: S * 0.042, color: C.white },
+          { id: 'title', lane: 'type', text: 'Keep only one', from: 0.86, x: left + S * 0.09, y: high - S * 0.107, w: S * 0.6, h: S * 0.08, size: S * 0.064, color: C.white },
+          { id: 'card', lane: 'layout', label: 'the card', from: 0, x: left, y: high, w: S * 0.925, h: S * 0.516, color: '#fff3b8' },
+          bad(2, 'Emails!!!', 'NOW', '#ffd23f', '#d81e5b'),
+          bad(3, 'Fix everything', 'TODAY', '#7bdc93', '#0b6b3a'),
+          bad(4, 'Gym??', 'LATE', '#6cc4ff', '#1747a6'),
+          bad(5, 'Read 40 tabs', 'ASAP', '#ff9fd6', '#9c1f78'),
+          bad(6, 'Be better', 'OVERDUE', '#b9a2ff', '#4b2bb5'),
+          { id: 'line-1', lane: 'type', text: 'Write the', from: 0, x: left + S * 0.055, y: high + S * 0.05, w: S * 0.48, h: S * 0.13, size: S * 0.112, color: C.ink },
+          { id: 'line-2', lane: 'type', text: 'first line', from: 0, x: left + S * 0.055, y: high + S * 0.165, w: S * 0.48, h: S * 0.13, size: S * 0.112, color: C.ink },
+          { id: 'time', lane: 'type', text: '25', from: 0, x: left + S * 0.56, y: high + S * 0.095, w: S * 0.31, h: S * 0.31, size: S * 0.1, color: C.accent },
+          { id: 'start', lane: 'type', text: 'Start', from: 5.6, x: left + S * 0.055, y: high + S * 0.345, w: S * 0.3, h: S * 0.105, size: S * 0.055, color: C.white, fill: C.accent },
+          { id: 'voice', lane: 'type', text: 'Rule three. Keep only one.', from: 0.04, x: W / 2 - S * 0.4, y: high + S * 0.5385, w: S * 0.8, h: S * 0.074, size: S * 0.041, color: C.ink },
+          { id: 'speaker', lane: 'layout', label: 'the speaker', from: 0, x: W / 2 - S * 0.313, y: high + S * 0.607, w: S * 0.626, h: S * 0.804, color: C.accent, turn: 0, startAt: 14.3 },
+        ],
+        motion.film((g, u, p) => {
+          const { wall, number, title, card, voice, speaker, time, start } = p
+          const rows = [2, 3, 4, 5, 6].map((i) => p[`row-${i}`])
+          const [GRAB, TIP, OPEN] = [2.1, 3.2, 5.55]
+          const HAT = 1 // this row lands on the speaker's head
+          const LAND = 3.95
+          const SHED = 5.1
+          /** The board in its hands: three hard shakes, then over it goes and back. */
+          const hold = (v) => {
+            const k = smooth((v - GRAB) / 0.12) * (1 - smooth((v - TIP - 0.75) / 0.2))
+            const load = smooth((v - GRAB - 0.05) / 0.2) * (1 - smooth((v - GRAB - 0.27) / 0.08))
+            let [y, r] = [-S * 0.018 * load, 0]
+            for (const [i, at] of [GRAB + 0.35, GRAB + 0.65, GRAB + 0.9].entries()) {
+              const s = (v - at) / 0.26
+              if (s > 0 && s < 1) (y += S * 0.06 * Math.sin(s * Math.PI * 2) * (1 + i * 0.2)), (r += [5, -6, 8][i] * Math.sin(s * Math.PI * 2))
+            }
+            // tipped: the lower edge comes at us, everything loose slides
+            const tip = spring(v - TIP, 260, 17) * (1 - spring(v - TIP - 0.62, 170, 15))
+            return { y: (y + S * -0.05 * tip) * 1, r: r - 13 * tip, k, tip }
+          }
+          const at = hold(u)
+          // when each row lets go, and the time of the fall: fast, then nearly nothing, then fast
+          const free = (i) => TIP + 0.03 + [0.02, 0, 0.09, 0.05, 0.12][i]
+          const slow = (s) => 0.2 * out(s / 0.16, 2) + Math.max(0, s - 0.08) * 0.24 + into((s - 0.38) / 0.4, 2) * 0.5
+          const W2 = W / 2
+          // the top of its head
+          const crown = (v) => wispy.where(v, speaker, { ...act, move: body }).head[1]
+          const body = (v) => {
+            const pull = hold(v)
+            const hit = ring(v - LAND, 21, 7)
+            const shed = clamp((v - SHED) / 0.42)
+            return { x: S * 0.03 * Math.sin(shed * Math.PI * 4) * (1 - shed) * (shed > 0 ? 1 : 0), y: S * 0.045 * Math.max(0, hit) + pull.y * 0.35, r: pull.r * 0.35 + 7 * Math.sin(shed * Math.PI * 4) * (1 - shed) * (shed > 0 ? 1 : 0), sx: 1 + 0.05 * hit, sy: 1 - 0.08 * hit }
+          }
+          const act = { float: 0.5, tall: 60, pose: [[-9, 'talk'], [GRAB - 0.05, 'stern'], [GRAB + 0.32, 'strain'], [TIP + 0.12, 'fright'], [LAND, 'squeeze'], [LAND + 0.28, 'drowsy'], [SHED, 'squeeze'], [SHED + 0.45, 'talk'], [OPEN + 0.15, 'proud'], [OPEN + 0.7, 'talk']] }
+          const drop = (i, v) => {
+            const s = Math.max(0, v - free(i))
+            const q = slow(s)
+            const r = rows[i]
+            const side = [-0.34, 0.03, 0.4, -0.52, 0.3][i]
+            const y0 = r.y + r.h / 2
+            if (i === HAT && v >= LAND) {
+              const top = crown(v) - r.h * 0.42
+              const lag = Math.sin((v - LAND) * 3) * Math.exp(-(v - LAND) * 1.5)
+              if (v < SHED + 0.2) return { x: body(v).x * 1.6 - r.x - r.w / 2 + W2 + S * 0.02, y: top - y0 + r.h / 2 - r.h / 2, r: -5 + 5 * ring(v - LAND, 17, 5) + 3 * lag + body(v).r * 1.2, sx: 0.86, sy: 0.86 }
+              const f = v - SHED - 0.2
+              return { x: S * 0.02 - r.x - r.w / 2 + W2 + S * 1.9 * f, y: top - y0 - S * 0.5 * f + S * 3.4 * f * f, r: -5 + 260 * f, sx: 0.86, sy: 0.86 }
+            }
+            if (i === HAT) {
+              const k = clamp(s / (LAND - free(i)))
+              const way = clamp(slow(s) / slow(LAND - free(i)))
+              return { x: mix(0, S * 0.02 - r.x - r.w / 2 + W2, k), y: mix(0, crown(LAND) - r.h * 0.42 - y0, way * way * 0.7 + way * 0.3), r: mix(at.r, -5, k) + 14 * Math.sin(k * 5) * (1 - k), sx: mix(1, 0.86, k), sy: mix(1, 0.86, k) }
+            }
+            return { x: side * S * 1.3 * q, y: S * (0.35 * q + 3.1 * q * q), r: at.r * Math.exp(-s * 3) + side * 210 * q, sx: 1 + q * [0.5, 0, 0.75, -0.25, 0.3][i], sy: (1 + q * [0.5, 0, 0.75, -0.25, 0.3][i]) * Math.cos(q * (2 + i)) }
+          }
+          // it is still open from the rule before; then the others are back
+          const shut = spring(u - 0.3, 170, 20)
+          const k = u < OPEN ? Math.max(0, 1 - shut) : spring(u - OPEN, 150, 17)
+          const cam = motion.shake(u, [[number.from + 0.05, 0.004], [GRAB + 0.48, 0.008], [GRAB + 0.78, 0.01], [TIP + 0.1, 0.016], [LAND, 0.013]])
+          cam.x += S * 0.0022 * Math.sin(u * 1.7 + 4)
+          cam.y += S * 0.0026 * Math.sin(u * 2.3 + 5)
+          // a long look at it with that thing on its head
+          cam.zoom *= 1.03 + 0.035 * smooth((u - LAND - 0.1) / 0.9) * (1 - smooth((u - SHED) / 0.35))
+          cam.y -= S * 0.02 * smooth((u - LAND - 0.1) / 0.9) * (1 - smooth((u - SHED) / 0.35))
+          const grips = (v) => {
+            const a = hold(v)
+            const [cx, cy] = [card.x + card.w / 2, card.y + card.h / 2]
+            return (side) => {
+              const [dx, dy] = [side * card.w * 0.485, card.h * 0.36]
+              const rad = a.r * motion.RAD
+              return [cx + dx * Math.cos(rad) - dy * Math.sin(rad), cy + a.y + dx * Math.sin(rad) + dy * Math.cos(rad)]
+            }
+          }
+          motion.wall(g, u, wall, 0)
+          motion.camera(g, cam, () => {
+            const fly = (i) => {
+              if (u < free(i)) return
+              const a = drop(i, u)
+              if (rows[i].y + a.y < H * 1.2) motion.row(g, rows[i], { ...a, free: true })
+            }
+            motion.board(g, card, { y: at.y + S * 0.008 * ring(u - OPEN - 0.05, 20, 6), r: at.r }, () => {
+              if (!motion.dry) {
+                const clean = Math.max(smooth((u - TIP - 0.1) / 0.3), u < OPEN ? clamp(k) : 0)
+                g.fillStyle = motion.blend(card.color, C.paper, clean)
+                g.fillRect(card.x, card.y, card.w, card.h)
+                // the row of the one that stays
+                g.fillStyle = motion.blend('#ffffff', C.paper, clamp(k))
+                g.globalAlpha = 1 - clamp(k)
+                g.fillRect(card.x + S * 0.024, card.y + S * 0.02, S * 0.877, S * 0.073)
+                g.globalAlpha = 1
+              }
+              rows.forEach((r, i) => {
+                if (u >= free(i)) return
+                const loose = at.k * (1 + clamp((u - GRAB - 0.3) / 0.8))
+                motion.row(g, r, { r: [0.7, -0.6, 1.2, -0.9, 0.8][i] + ring(u - GRAB - 0.48 - i * 0.02, 24, 5) * 9 * (i % 2 ? 1 : -1) + ring(u - GRAB - 0.78 - i * 0.02, 24, 5) * 14 * (i % 2 ? -1 : 1), x: [5, -4, 7, -3, 2][i] + loose * S * 0.014 * Math.sin(u * 37 + i * 2), y: -at.y * 0.5 * (0.6 + hash(i)) + (u < 2 ? S * 0.56 * (1 - spring(u - 0.3 - i * 0.03, 170, 19)) : 0) })
+              })
+              motion.kept(g, card, p['line-1'], p['line-2'], k)
+              // its time goes along: a small dial at the end of the row, then a large one
+              const small = 0.17
+              motion.dial(g, time, { z: mix(small, 1, k), x: mix(card.x + card.w * 0.93 - time.x - time.w / 2, 0, k), y: mix(card.y + S * 0.0565 - time.y - time.h / 2, 0, k) })
+              motion.button(g, start, 0, spring(u - start.from - 0.12, 300, 17))
+            })
+            motion.head(g, u, number, title, [3, 3, card.x + card.w, number.y + number.h * 0.52])
+            fly(3)
+            const paws = motion.along(GRAB, TIP + 0.8, (v) => grips(v)(1), false)
+            const pawsL = motion.along(GRAB, TIP + 0.8, (v) => grips(v)(-1), false)
+            motion.speaks(g, u, speaker, {
+              say: SAY,
+              ...act,
+              look: [[-9, 0, 0], [1.05, 0, -0.8], [1.5, 0, 0], [GRAB - 0.1, 0, -0.9], [LAND - 0.05, 0, -1], [LAND + 0.3, 0, 0], [LAND + 0.75, 0, -1], [SHED - 0.12, 0, 0], [OPEN - 0.05, 0, -0.9], [OPEN + 0.35, 0, 0]],
+              blink: [LAND + 0.5],
+              move: body,
+              reach: {
+                R: [[-9, null], [0.05, W2 + S * 0.37, card.y + card.h + S * 0.235], [0.9, null], [GRAB - 0.25, ...grips(GRAB)(1)], ...paws, [TIP + 0.85, W2 + S * 0.4, card.y + card.h + S * 0.2], [LAND + 0.25, null]],
+                L: [[-9, null], [0.12, W2 - S * 0.37, card.y + card.h + S * 0.235], [0.95, null], [GRAB - 0.2, ...grips(GRAB)(-1)], ...pawsL, [TIP + 0.9, W2 - S * 0.4, card.y + card.h + S * 0.2], [LAND + 0.3, null]],
+              },
+              px: true,
+              seed: 31,
+            }, 0)
+            // quiet while the list is falling: nothing is said, so there is no pill
+            motion.voice(g, u, { ...voice, from: u < 3 ? voice.from : 5.75 }, u < 3 ? SAY.slice(0, 5) : SAY.slice(5), u < 3 ? GRAB - 0.05 : Infinity)
+            for (const i of [0, 4, 2]) fly(i)
+            fly(HAT)
+            motion.mic(g, W2 + S * 0.02, H - S * 0.13, ring(u - LAND, 17, 4) * 6 + ring(u - 3.75, 15, 4) * 9)
+          })
+        }),
+      )
+      window.ready = motion.ready
+      motion.still()
+    </script>
+  </body>
+</html>
