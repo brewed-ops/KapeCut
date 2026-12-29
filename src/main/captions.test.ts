@@ -6,7 +6,7 @@ import type { AddressInfo } from 'node:net'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
-import type { CaptionsNews } from '../renderer/captions/says'
+import { lineSays, type CaptionsNews } from '../renderer/captions/says'
 import { captionWords, wordsIn, type Hear } from './captions'
 import type { Fixed } from './fetched'
 import { ENGINE, MODEL, speechTools, SPEECH, VOICE } from './speech-tools'
@@ -63,7 +63,7 @@ const makeTools = (more = {}) => speechTools({ dir: join(root, 'data', 'speech')
 function open(hear: Hear = async (sound) => [['Hello', 0, sound.length / 32_000]], more = {}) {
   let words: ReturnType<typeof captionWords>
   const tools = makeTools({ tell: () => words?.tell(), ...more })
-  words = captionWords({ project: () => project, tools, bytes: 584_000_000, video: async () => {}, hear, over: () => over++, tell: (n) => news.push(n), heard: () => heard.push('heard') })
+  words = captionWords({ project: () => project, tools, bytes: 584_000_000, video: async () => {}, hear, over: () => over++, tell: (n) => news.push(n), heard: () => heard.push('heard'), turned: () => {} })
   return { words, tools }
 }
 const until = (what: () => unknown) => vi.waitFor(() => expect(what()).toBeTruthy(), { timeout: 20_000, interval: 10 })
@@ -118,7 +118,7 @@ test('captions the user does not want are not listened for', async () => {
 })
 
 test('nobody speaks: said once', async () => {
-  clip('sea'), film({})
+  clip('sea'), film({}), brief(true)
   const { words } = open(async () => [])
   await words.want()
   await until(() => words.state().silent)
@@ -129,7 +129,7 @@ test('nobody speaks: said once', async () => {
 })
 
 test('Stop ends the download; the next try goes on where it was', async () => {
-  clip('talk'), film({})
+  clip('talk'), film({}), brief(true)
   how = 'half'
   const { words, tools } = open()
   await words.want()
@@ -149,25 +149,99 @@ test('Stop ends the download; the next try goes on where it was', async () => {
   expect(goesOnAt).toBeLessThanOrEqual(150_000)
 })
 
-test('after Stop the film is made without: nothing is fetched again until the user asks', async () => {
-  clip('talk'), film({})
+const told = () => JSON.parse(readFileSync(join(project, '.kapecut/brief.json'), 'utf8')).captions
+const has = () => JSON.parse(readFileSync(join(project, 'project.json'), 'utf8')).captions
+const half = (tools: ReturnType<typeof makeTools>) => until(() => { const s = tools.state(); return s.kind === 'getting' && s.done > 0.7 })
+
+test('a Yes is kept and fetches at once; a No is kept, fetches nothing and is never spoken of', async () => {
+  clip('talk'), film()
   how = 'half'
   const { words, tools } = open()
-  await words.want()
-  await until(() => { const s = tools.state(); return s.kind === 'getting' && s.done > 0.7 })
-  await words.stop()
-  how = 'fine'
+  await words.look()
+  expect([words.state().told, lineSays(words.state())]).toEqual([undefined, null])
+  await words.answer(true)
+  await half(tools)
+  expect([told(), words.state().told]).toEqual([true, true])
+  await words.answer(false)
+  expect([told(), words.state().told, tools.state().kind, words.busy(), lineSays(words.state())]).toEqual([false, false, 'stopped', false, null])
   asked = []
-  // The film is started, or gone on with.
   await words.want()
-  await words.soon(60_000, new AbortController().signal)
-  expect([words.busy(), tools.state().kind, asked]).toEqual([false, 'stopped', []])
-  words.begin()
+  expect([words.busy(), asked]).toEqual([false, []])
+})
+
+test('Stop is a No that is kept: the line offers it once more, and the next launch fetches nothing and says nothing', async () => {
+  clip('talk'), film()
+  how = 'half'
+  const first = open()
+  await first.words.answer(true)
+  await half(first.tools)
+  await first.words.answer(false, true)
+  expect([told(), lineSays(first.words.state())?.button]).toEqual([false, 'Get it'])
+  asked = []
+  await first.words.want() // the film is started, or gone on with
+  await first.words.soon(60_000, new AbortController().signal)
+  const next = open()
+  await next.tools.look()
+  await next.words.want()
+  expect([next.words.busy(), lineSays(next.words.state()), asked]).toEqual([false, null, []])
+  how = 'fine'
+  await first.words.answer(true)
+  await until(() => heard.length)
+  expect(told()).toBe(true)
+})
+
+test('KapeCut that closes is no answer: the next launch goes on', async () => {
+  clip('talk'), film()
+  how = 'half'
+  const { words, tools } = open()
+  await words.answer(true)
+  await half(tools)
+  await words.stop()
+  expect(told()).toBe(true)
+  how = 'fine'
+  await open().words.want()
   await until(() => heard.length)
 })
 
+test('a film that has captions loses them with a Stop and gets the same ones back; asked for again later, the size is said first', async () => {
+  clip('talk'), film({ color: '#ffffff' })
+  how = 'half'
+  const { words, tools } = open()
+  await words.want()
+  expect(asked).toEqual([]) // nobody said yes on this computer
+  await words.answer(true)
+  await half(tools)
+  await words.answer(false, true)
+  expect(has()).toBeUndefined()
+  await words.answer(true)
+  expect(has()).toEqual({ color: '#ffffff' })
+  await words.answer(false)
+  film({}) // "add captions", through Ask for a change
+  const next = open()
+  await next.tools.look()
+  await next.words.want()
+  expect([lineSays(next.words.state())?.button, next.words.busy()]).toEqual(['Get it', false])
+})
+
+test('captions that are on screen already stay when more is stopped', async () => {
+  clip('talk'), film({}), brief(true)
+  const { words } = open()
+  await words.want()
+  await until(() => heard.length && !words.busy())
+  await words.answer(false, true)
+  expect(has()).toEqual({})
+})
+
+test('two answers one after the other: the last one counts', async () => {
+  clip('talk'), film()
+  how = 'half'
+  const { words, tools } = open()
+  await Promise.all([words.answer(true), words.answer(false)])
+  expect([told(), words.busy(), tools.busy()]).toEqual([false, false, false])
+})
+
 test('stopped while it listens, it stays stopped, so KapeCut can close', async () => {
-  clip('talk'), film({})
+  clip('talk'), film({}), brief(true)
   let hears = 0
   const { words } = open((_sound, stop) => new Promise((_, fail) => (hears++, stop.addEventListener('abort', () => fail(stop.reason)))))
   await words.want()
@@ -179,7 +253,7 @@ test('stopped while it listens, it stays stopped, so KapeCut can close', async (
 })
 
 test('without the internet, and with files that are not the real ones, it says so and nothing is kept', async () => {
-  clip('talk'), film({})
+  clip('talk'), film({}), brief(true)
   const off = open(undefined, { online: () => false })
   await off.words.want()
   await until(() => off.tools.state().kind === 'problem')
@@ -195,7 +269,7 @@ test('without the internet, and with files that are not the real ones, it says s
 })
 
 test('a clip that cannot be heard is said, the others are heard, and it is not tried for ever', async () => {
-  clip('bad'), clip('good', 2), film({})
+  clip('bad'), clip('good', 2), film({}), brief(true)
   let tries = 0
   const { words } = open(async (sound) => {
     tries++
@@ -209,7 +283,7 @@ test('a clip that cannot be heard is said, the others are heard, and it is not t
 })
 
 test('the AI waits a while for words that are on their way, never for the download', async () => {
-  clip('talk'), film({})
+  clip('talk'), film({}), brief(true)
   let go = () => {}
   const { words, tools } = open(() => new Promise((done) => (go = () => done([['Hi', 0, 1]]))))
   how = 'half'

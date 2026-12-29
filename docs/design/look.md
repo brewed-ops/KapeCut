@@ -147,3 +147,6 @@ watched. The line under the header is the video tools' own, a second row when bo
 The line under the header while the download runs says its size, and that the film is made without captions when it is stopped. Its button is **Stop download**, as the study has a Stop of its own. After that
 nothing is fetched until the user presses **Get it**.
 
+The question "Captions from what you say?" stands under the notes, and in the row of Study or Start when it is still open there. Its two answers are the
+same button, in the look of the taps, and neither is the primary one: only the answer given has the accent's edge and a tick.
+

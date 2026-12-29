@@ -156,34 +156,142 @@ test('without internet it says so and the film is there; captions that are off a
   }
 })
 
-test('a film that is made: from scratch the choice comes with a clip that has a voice, Start gets it, and the film has captions', async () => {
+/** A new Project, at the screen of one way in. standIn: what the user's AI does. bring: puts a clip with a voice in a box. */
+async function withNew(way: RegExp, standIn: string, run: (on: { page: Page; dir: string; bring: (box: string) => Promise<void> }) => Promise<unknown>, after?: (page: Page, dir: string) => Promise<unknown>) {
   const root = temp()
-  const [dir, bin] = ['Film', 'bin'].map((n) => join(root, n))
+  const [dir, bin, userData] = ['Film', 'bin', 'user'].map((n) => join(root, n))
   for (const d of [dir, bin]) mkdirSync(d)
   const agent = resolve('src/main/stand-in-agent.mjs')
   if (process.platform === 'win32') writeFileSync(join(bin, 'claude.cmd'), `@ECHO off\r\n"${process.execPath}" "${agent}" %*\r\n`)
   else (writeFileSync(join(bin, 'claude'), `#!/bin/sh\nexec "${process.execPath}" "${agent}" "$@"\n`), chmodSync(join(bin, 'claude'), 0o755))
   const clip = join(root, 'talk.mp4')
   ffmpeg('-f', 'lavfi', '-i', 'testsrc=s=90x160:r=30:d=5', '-f', 'lavfi', '-i', 'sine=d=5:f=300', '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-c:a', 'aac', clip)
-  const { app, page } = await launch({ project: dir, waitForExport: false, env: { ...server.env, PATH: bin + delimiter + process.env.PATH, STAND_IN: 'film' } })
+  const env = { ...server.env, PATH: bin + delimiter + process.env.PATH, STAND_IN: standIn, ...(standIn === 'study' && { STAND_IN_DIR: bin }) }
+  const { app, page } = await launch({ project: dir, userData, waitForExport: false, env })
   try {
-    await page.getByRole('button', { name: /^From scratch/ }).click({ timeout: 15_000 })
-    const choice = page.getByRole('checkbox', { name: 'Captions from what I say' })
-    await expect(choice).toBeHidden()
-    await page.getByRole('textbox', { name: 'What is your video about?' }).fill('My candle shop')
+    await page.getByRole('button', { name: way }).click({ timeout: 15_000 })
     await app.evaluate(({ dialog }, clip) => void (dialog.showOpenDialog = (async () => ({ canceled: false, filePaths: [clip] })) as typeof dialog.showOpenDialog), clip)
-    await page.getByRole('group', { name: 'Your footage', exact: true }).getByRole('button', { name: 'Your footage' }).click()
-    await expect(choice).toBeChecked({ timeout: 20_000 })
-    await expect(page.locator('#captions-about')).toHaveText(/^KapeCut gets \d+ MB for this, only once\. Your words stay on this computer\.$/)
-    await expect(line(page)).toBeHidden() // said by the choice: nothing is fetched yet
-    await choice.click()
-    await expect(page.locator('#captions-about')).toHaveText('')
-    await choice.click()
-    for (const f of ['go-on.txt', 'end.txt']) writeFileSync(join(dir, f), '')
-    await page.getByRole('button', { name: 'Start', exact: true }).click()
-    await expect.poll(() => existsSync(join(dir, '.kapecut/words.json')) && Object.values(JSON.parse(readFileSync(join(dir, '.kapecut/words.json'), 'utf8')).clips as Record<string, { words: unknown[] }>)[0].words.length, { timeout: 30_000 }).toBe(9)
-    await expect.poll(() => JSON.parse(readFileSync(join(dir, 'project.json'), 'utf8')).captions, { timeout: 30_000 }).toEqual({})
+    await run({ page, dir, bring: async (box) => {
+      const el = page.getByRole('group', { name: box, exact: true })
+      await el.getByRole('button', { name: box }).click()
+      await expect(el).toContainText('5 seconds', { timeout: 20_000 })
+    } })
   } finally {
     await app.close()
   }
+  if (!after) return
+  const next = await launch({ project: dir, userData, waitForExport: false, env })
+  try {
+    await after(next.page, dir)
+  } finally {
+    await next.app.close()
+  }
+}
+const question = (page: Page) => page.getByRole('group', { name: 'Captions from what you say?' })
+const yes = (page: Page) => question(page).getByRole('button', { name: /^Yes/ })
+const no = (page: Page) => question(page).getByRole('button', { name: 'No captions' })
+const brief = (dir: string) => JSON.parse(readFileSync(join(dir, '.kapecut/brief.json'), 'utf8')).captions
+const inFilm = (dir: string) => JSON.parse(readFileSync(join(dir, 'project.json'), 'utf8')).captions
+const goOn = (dir: string) => ['go-on.txt', 'end.txt'].forEach((f) => writeFileSync(join(dir, f), ''))
+
+test('from scratch: asked once a clip has a voice, with nothing chosen; Yes fetches at once, Stop is a No, and the film has captions', async () => {
+  await withNew(/^From scratch/, 'film', async ({ page, dir, bring }) => {
+    await page.getByRole('textbox', { name: 'What is your video about?' }).fill('My candle shop')
+    await expect(question(page)).toBeHidden()
+    await bring('Your footage')
+    await expect(yes(page)).toHaveText(/^Yes, get them \(\d+ MB, once\)$/)
+    for (const b of [yes(page), no(page)]) await expect(b).toHaveAttribute('aria-pressed', 'false')
+    expect(brief(dir)).toBeUndefined()
+
+    await no(page).click()
+    await expect(no(page)).toHaveAttribute('aria-pressed', 'true')
+    await expect.poll(() => brief(dir)).toBe(false)
+    await expect(line(page)).toBeHidden()
+
+    server.set('slow')
+    await yes(page).click()
+    await expect(line(page)).toContainText(/Getting \d+ MB for captions/)
+    await expect(yes(page)).toHaveAttribute('aria-pressed', 'true')
+    await get(page, 'Stop').click()
+    await expect(no(page)).toHaveAttribute('aria-pressed', 'true')
+    await expect.poll(() => brief(dir)).toBe(false)
+
+    server.set('fine')
+    await yes(page).click()
+    await expect(yes(page)).toHaveText('Yes', { timeout: 20_000 }) // it is there now
+    goOn(dir)
+    await page.getByRole('button', { name: 'Start', exact: true }).click()
+    await expect(page.locator('#follow')).toBeHidden({ timeout: 15_000 }) // not asked again
+    await expect.poll(() => existsSync(join(dir, '.kapecut/words.json')) && Object.values(JSON.parse(readFileSync(join(dir, '.kapecut/words.json'), 'utf8')).clips as Record<string, { words: unknown[] }>)[0].words.length, { timeout: 30_000 }).toBe(9)
+    await expect.poll(() => inFilm(dir), { timeout: 30_000 }).toEqual({})
+  })
+})
+
+test('still open at Start, it is asked there and Start goes on by itself; a No is never spoken of again', async () => {
+  await withNew(
+    /^From scratch/,
+    'film',
+    async ({ page, dir, bring }) => {
+      await page.getByRole('textbox', { name: 'What is your video about?' }).fill('My candle shop')
+      await bring('Your footage')
+      const start = page.getByRole('button', { name: 'Start', exact: true })
+      await start.dblclick() // the second click answers nothing
+      await expect(question(page)).toBeFocused()
+      await expect(page.locator('#follow .foot').getByRole('button', { name: 'No captions' })).toBeVisible()
+      await expect(start).toBeDisabled()
+      expect(brief(dir)).toBeUndefined()
+
+      // Back, and on again: still open, where it stood.
+      await page.getByRole('button', { name: 'Back' }).click()
+      await page.getByRole('button', { name: /^From scratch/ }).click()
+      await expect(page.locator('#follow .tell').getByRole('button', { name: 'No captions' })).toBeVisible()
+      goOn(dir)
+      await start.click()
+      await no(page).click()
+      await expect(page.locator('#follow')).toBeHidden({ timeout: 15_000 })
+      await expect(page.locator('#export')).toBeEnabled({ timeout: 40_000 })
+      expect([brief(dir), inFilm(dir)]).toEqual([false, undefined])
+      await expect(line(page)).toBeHidden()
+    },
+    async (page) => {
+      await expect(page.locator('#export')).toBeEnabled({ timeout: 40_000 })
+      await expect(line(page)).toBeHidden()
+    },
+  )
+})
+
+test('following a video: asked at Study, by keyboard, and not again at Start', async () => {
+  await withNew(/^Follow a video/, 'study', async ({ page, dir, bring }) => {
+    await bring('Video to follow')
+    await expect(question(page)).toBeHidden() // its voice is not the user's
+    await bring('Your footage')
+    await expect(question(page)).toBeVisible()
+    await page.getByRole('button', { name: 'Study the video' }).press('Enter')
+    await expect(question(page)).toBeFocused()
+    await page.keyboard.press('Tab')
+    await expect(yes(page)).toBeFocused()
+    await page.keyboard.press('Enter')
+    await expect(page.locator('#study')).toBeVisible({ timeout: 15_000 })
+    expect(brief(dir)).toBe(true)
+    await page.locator('#study').getByRole('button', { name: 'Start', exact: true }).click({ timeout: 40_000 })
+    await expect(page.locator('#study')).toBeHidden({ timeout: 15_000 })
+  })
+})
+
+test('a clip that came in after Study: asked at the Start of the study, which goes on by itself', async () => {
+  await withNew(/^Follow a video/, 'study', async ({ page, dir, bring }) => {
+    await bring('Video to follow')
+    await page.getByRole('button', { name: 'Study the video' }).click()
+    const start = page.locator('#study').getByRole('button', { name: 'Start', exact: true })
+    await expect(start).toBeVisible({ timeout: 40_000 })
+    mkdirSync(join(dir, 'footage'), { recursive: true })
+    ffmpeg('-f', 'lavfi', '-i', 'sine=d=2', join(dir, VOICE))
+    writeFileSync(join(dir, 'footage/talk.mp4'), 'x')
+    writeFileSync(join(dir, '.kapecut/footage.json'), JSON.stringify({ version: 1, clips: [{ file: 'footage/talk.mp4', voice: VOICE, name: 'talk.mp4', seconds: 2, width: 90, height: 160 }] }))
+    await start.click()
+    await expect(question(page)).toBeFocused()
+    await no(page).click()
+    await expect(page.locator('#study')).toBeHidden({ timeout: 15_000 })
+    expect(brief(dir)).toBe(false)
+  })
 })

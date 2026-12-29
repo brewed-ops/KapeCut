@@ -53,10 +53,19 @@ of a real person speaking Taglish was found. So that is **not proven**; the user
 ## Fetching
 
 As ADR 0020 (`src/main/fetched.ts`, now shared): fixed files, each with its size and SHA-256, fetched beside their place and moved in last. New: half a file stays
-after a stop or a lost connection, and the next try goes on there. The size is said before: by the choice "Captions from what I say", or in the line under
+after a stop or a lost connection, and the next try goes on there. The size is said before: in the question's Yes, or in the line under
 the header when a film asks for captions later. The engine and the detector are hashed at every launch, the model by its size only, as reading it takes seconds.
 Everything is MIT but for Microsoft's four files, which its terms let a program bring along, and listed in `resources/licences/speech/SPEECH.txt`, which goes beside the files, and in Settings > Setup. The engine has two addresses, the model one
 (Hugging Face, at a fixed commit): an address of our own would be one more line.
+
+## Asked, once per Project
+
+- **A question with two equal answers**, "Captions from what you say?", and nothing chosen beforehand: some 580 MB is the user's to decide. It comes with the first clip that has a
+  voice. Still open at Study or Start, it is asked in the row of that button, which then goes on by itself. Without such a clip nobody is asked.
+- **The answer is `captions` in the brief** (ADR 0018), absent until then. Yes fetches at once. No fetches nothing and is not spoken of again.
+- **Stop is a No that is kept**, so going on after a restart fetches nothing; until KapeCut closes the line offers it once more. In a film that is made it also takes `captions` out of
+  `project.json`, unless some are on screen already. Closing KapeCut is no answer: the next launch goes on.
+- **Later** the user asks for captions through Ask for a change: the line under the header then says the size, and nothing is fetched before **Get it**.
 
 ## In the film
 

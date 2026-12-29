@@ -74,8 +74,8 @@ Clips and Export need the video tools (FFmpeg). If your computer has none, KapeC
 itself when you open a Project, 33 to 69 MB, and shows a line under the header until they are there. You can go on
 meanwhile. Without internet it says so: click **Try again** when you are back online.
 
-Captions from what you say in your clips need one more download, almost 600 MB, only when you want them. KapeCut tells you
-before. It listens on your computer: your voice goes nowhere.
+Captions from what you say in your clips need one more download, almost 600 MB. KapeCut asks you
+first, and gets nothing when you say no. It listens on your computer: your voice goes nowhere.
 
 Your films are written by an Agent: Claude Code, Codex, OpenCode, Gemini CLI, Grok CLI or Cursor Agent. It can wait: without one
 you can still start a Project. **Settings > Setup** lists everything KapeCut looks for.

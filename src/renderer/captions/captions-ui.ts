@@ -1,15 +1,14 @@
 import { kapecut } from '../bridge'
 import { $ } from '../dom'
-import { choiceSays, lineSays, type CaptionsNews } from './says'
+import { lineSays, type CaptionsNews } from './says'
 
-// Captions on the page (#120): the line under the header while they get ready, shared with the video tools' place, and the words of the choice.
+// Captions on the page (#120): the line under the header while they get ready, shared with the video tools' place.
 
 let now: CaptionsNews | undefined
 const heard = new Set<() => void>()
 /** Called on every change. */
 export const onCaptions = (cb: () => void) => void heard.add(cb)
-/** The words under the choice. clips: how many have a voice. */
-export const choiceNow = (choice: { on: boolean; clips: number }) => (now ? choiceSays(now, choice) : '')
+export const captionsNow = () => now
 
 export function wireCaptions() {
   const [box, text, bar, button] = [$('captions-line'), $('captions-line-text'), $('captions-line-bar') as HTMLProgressElement, $('captions-line-do')]
