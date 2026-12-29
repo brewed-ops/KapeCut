@@ -357,7 +357,7 @@ const motion = (() => {
       const lit = layer('lit', w, h)
       lit.drawImage(layers.own, 0, 0)
       lit.globalCompositeOperation = 'multiply'
-      lit.fillStyle = light.shade
+      lit.fillStyle = blend(light.shade, '#d8c8b4', 0.45) // the green of the tiles, but skin stays skin in the dark
       lit.fillRect(0, 0, w, h)
       for (const [color, k] of light.top) {
         const f = lit.createLinearGradient(0, 188 * q, 0, 460 * q)
