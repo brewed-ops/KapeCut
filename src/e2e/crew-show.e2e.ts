@@ -6,6 +6,7 @@ import type { crew } from '../renderer/crew/crew-ui'
 import type { CursorId } from '../renderer/crew/motion'
 import { answerSave, launch } from './launch'
 import { pick } from './menu'
+import { wav } from './wav'
 
 // A save of the Agent carried out by the Crew, and a cursor at work while a Run goes on (#118). What moves how is show.test.ts;
 // here: the real page shows it, ends with the film as it is on the disk, and gives way to the user at once.
@@ -21,9 +22,9 @@ window.renderAt = () => {}
 </script>`
 const film = (scenes: string[]) => JSON.stringify({ name: 'Show', size: { w: 192, h: 108 }, fps: 30, scenes })
 
-async function withApp(run: (at: { page: Page; app: ElectronApplication; save: (file: string, text: string) => void }) => Promise<void>, calm = false) {
+async function withApp(run: (at: { page: Page; app: ElectronApplication; save: (file: string, text: string | Uint8Array) => void }) => Promise<void>, calm = false) {
   const dir = mkdtempSync(join(tmpdir(), 'kapecut-show-'))
-  const save = (file: string, text: string) => writeFileSync(join(dir, file), text)
+  const save = (file: string, text: string | Uint8Array) => writeFileSync(join(dir, file), text)
   for (const f of ['one', 'two', 'three']) save(`${f}.html`, scene(0.2, `${f} word`))
   save('project.json', film(['one.html', 'two.html', 'three.html']))
   const { app, page } = await launch({ project: dir })
@@ -218,6 +219,51 @@ test('Undo, an Export and another Project each end a show at once, with the film
   })
   rmSync(other, { recursive: true, force: true, maxRetries: 10 })
   expect(broken).toEqual([])
+})
+
+test('the film comes first: Play ends a show before the next picture, and while it plays nothing is carried and no cursor is out', async () => {
+  test.setTimeout(60_000)
+  await withApp(async ({ page, app, save }) => {
+    let n = 0
+    const news = (e: object) => app.evaluate(({ BrowserWindow }, e) => BrowserWindow.getAllWindows()[0].webContents.send('agent:news', e), { run: 1, n: n++, at: Date.now(), agent: 'claude', ...e })
+    save('tone.wav', wav(1))
+    await page.locator('#loop').click() // so it plays for as long as this takes
+    await news({ kind: 'started' })
+    await expect.poll(() => at(page, 'timeline-scenes')).not.toBeNull()
+    save('project.json', film(['three.html', 'one.html', 'two.html']))
+    await expect(showing(page)).toHaveCount(1)
+    // Asked in the same task as the press: no picture of the film was drawn beside the show
+    const then = await page.evaluate(() => {
+      document.getElementById('play')!.click()
+      return [document.querySelectorAll('.crew-show').length, [...document.querySelectorAll<HTMLElement>('#strips > div, #part-lanes button')].filter((el) => el.style.transform || el.classList.contains('carried')).length]
+    })
+    expect(then).toEqual([0, 0])
+    expect((await names(page)).map(([file]) => file)).toEqual(['three.html', 'one.html', 'two.html'])
+    await expect.poll(() => page.evaluate(() => document.querySelector<HTMLElement>('#crew-layer')!.hidden), { timeout: 5000 }).toBe(true) // all home, and the canvas over the window is gone
+
+    // A save the film plays on with: told, not carried
+    await page.evaluate(() => {
+      const w = window as unknown as Hooked & { seen: string[] }
+      w.seen = []
+      const look = () => {
+        if (document.querySelector('.crew-show')) w.seen.push('show')
+        if (!document.querySelector<HTMLElement>('#crew-layer')!.hidden) w.seen.push('cursor')
+        requestAnimationFrame(look)
+      }
+      look()
+    })
+    save('project.json', JSON.stringify({ ...JSON.parse(film(['three.html', 'one.html', 'two.html'])), audio: [{ file: 'tone.wav', start: 1, volume: 1 }] }))
+    await expect(page.locator('#lanes .lane')).toHaveCount(1)
+    await expect(page.locator('#crew-list li').last()).toContainText('project.json')
+    await page.waitForTimeout(1200)
+    await expect(page.locator('#play-state')).toHaveText('Playing')
+    expect(await page.evaluate(() => (window as unknown as { seen: string[] }).seen)).toEqual([])
+
+    await page.locator('#play').click() // it stands still: the one at work is back
+    await expect.poll(() => at(page, 'timeline-scenes'), { timeout: 5000 }).not.toBeNull()
+    save('project.json', film(['one.html', 'two.html', 'three.html']))
+    await expect(showing(page)).toHaveCount(1) // and what is saved is carried again
+  })
 })
 
 test('with reduced motion the change is just there, with who did it', async () => {
