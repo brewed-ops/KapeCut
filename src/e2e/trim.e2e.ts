@@ -8,7 +8,10 @@ import { pick } from './menu'
 import { wav } from './wav'
 
 // Trimming and splitting Scenes (#96). Three Scenes of 2 s at 30 fps, so the film is 6 s. Each keeps the Scene time it drew last.
-const scene = (total = 2) => `<canvas id="c" width="192" height="108"></canvas><script>window.TOTAL = ${total}; window.renderAt = (t) => { window.at = t }</script>`
+const canvas = `<canvas id="c"></canvas><script>
+  const k = Number(new URLSearchParams(location.search).get('scale') ?? 1)
+  Object.assign(document.getElementById('c'), { width: 2 * Math.round(96 * k), height: 2 * Math.round(54 * k) })`
+const scene = (total = 2) => `${canvas}; window.TOTAL = ${total}; window.renderAt = (t) => { window.at = t }</script>`
 const sound = (file: string, start: number) => ({ file, start, volume: 1 })
 const START = { name: 'Trim', size: { w: 192, h: 108 }, fps: 30, scenes: ['a.html', 'b.html', 'c.html'], audio: [sound('x.wav', 0), sound('y.wav', 4.5)], markers: [{ id: 'm1', time: 5, name: 'end' }] }
 type Film = typeof START & { soundFollows?: boolean; scenes: unknown[] }
@@ -174,7 +177,7 @@ test('a Scene and a sound selected together are cut together, in one step; a sou
   withFilm(async (page, dir) => {
     const both = async () => {
       await strip(page, 2).click()
-      await page.locator('#lanes .lane').nth(1).click({ position: { x: 20, y: 6 }, modifiers: ['ControlOrMeta'] })
+      await page.locator('#lanes .lane').nth(1).click({ position: { x: 40, y: 8 }, modifiers: ['ControlOrMeta'] })
       await expect(page.locator('#tl-selected')).toHaveText('1 Scene and 1 sound selected')
       await seek(page, 4.7)
     }
@@ -293,7 +296,7 @@ test('not while an Export runs, by drag or by key, and it says why', () => {
   return withFilm(async (page, dir, app) => {
     await answerSave(out)(app)
     // The Export stops at a Frame of c.html until it is let go on.
-    writeFileSync(join(dir, 'c.html'), `<canvas id="c" width="192" height="108"></canvas><script>window.TOTAL = 2; const gate = new Promise((r) => (window.openGate = r))
+    writeFileSync(join(dir, 'c.html'), `${canvas}; window.TOTAL = 2; const gate = new Promise((r) => (window.openGate = r))
       window.renderAt = async (t) => { window.at = t; if (t > 1 && parent.document.getElementById('export-label').textContent === 'Cancel') { window.held = true; await gate } }</script>`)
     await expect.poll(() => page.evaluate(() => [...document.querySelectorAll('iframe')].some((f) => (f.contentWindow as any)?.openGate))).toBe(true)
     await seek(page, 1)

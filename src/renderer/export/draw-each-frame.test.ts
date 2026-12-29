@@ -64,6 +64,17 @@ it('stops before the next Frame once cancelled, in any Scene', async () => {
   expect(r.log.filter((l) => l.startsWith('add'))).toHaveLength(5)
 })
 
+it('draws only the Frames of a range, as the film has them, and the video starts at 0', async () => {
+  const r = recorder({ a: 0.1, b: 0.1 }) // 3 Frames each
+  const progress: number[] = []
+  const layout = sceneLayout([{ file: 'a', total: 0.1 }, { file: 'b', total: 0.1 }], 30)
+  const range = (from: number, to: number) => drawEachFrame<(typeof r.scenes)[number]>({ layout, page: (file) => r.scenes.find((s) => s.name === file)!, fps: 30, add: r.add, signal: new AbortController().signal, onProgress: (p) => progress.push(p), range: { from, to } })
+  await range(2, 4)
+  expect(r.log).toEqual(['a draw 0.06666666666666667', 'add a 0 0.03333333333333333', 'b draw 0', 'add b 0.03333333333333333 0.03333333333333333'])
+  expect(progress).toEqual([0.5, 1])
+  await expect(range(6, 9)).rejects.toThrow('The range is past the end of the film')
+})
+
 it('refuses a video with no length', async () => {
   await expect(run(recorder({ a: 0, b: 0 }))).rejects.toThrow(/window.TOTAL/)
 })

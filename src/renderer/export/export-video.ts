@@ -1,4 +1,5 @@
 import { canEncodeVideo as canEncode, Mp4OutputFormat, Output, Quality, QUALITY_HIGH, StreamTarget, VideoSample, VideoSampleSource } from 'mediabunny'
+import type { Frames } from '../timeline/range'
 import type { SceneLayout } from '../viewer/scene-layout'
 import { drawEachFrame, type Scene } from './draw-each-frame'
 
@@ -14,6 +15,8 @@ export async function exportVideo(opts: {
   layout: SceneLayout
   page: (file: string) => OpenScene
   fps: number
+  /** Only these Frames of it. Left out: the whole film. */
+  range?: Frames
   sink: Sink
   signal: AbortSignal
   onProgress: (done: number) => void

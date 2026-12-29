@@ -119,6 +119,10 @@ _Avoid_: cue, bookmark, flag, pin (that is a Note's number)
 A switch of the Project (`soundFollows` in project.json), off until the user turns it on: when a trim, a removal or a Scene put in makes the film longer or shorter, the Audio files and Markers that start after that place move with it. Off, they stay at their Project time. Changing the order of the Scenes moves none.
 _Avoid_: ripple, link, lock
 
+**Range**:
+A stretch of the film between an in and an out point, in whole Frames, that Loop plays again and again and an Export can take alone. With one point set it runs to that end of the film. A working mark, not part of the film: it is kept with the window until KapeCut closes, never in project.json, so the Agent does not see it and Undo does not hold it.
+_Avoid_: selection (that is what is picked), work area, in/out
+
 **Snapping**:
 A dragged edge on the Timeline catching on what is within a few screen pixels: the playhead, a cut, the start or end of a clip or an Audio file, a beat or a Marker. A line names what it caught on. On until the user turns it off, on this computer; Alt (Option) skips it while it is held.
 _Avoid_: magnet, sticky

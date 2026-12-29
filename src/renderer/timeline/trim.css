@@ -1,5 +1,6 @@
 /* Trimming a Strip (#96): its two ends, and the readout beside the one in hand. */
-.strips .edge { position: absolute; top: 0; bottom: 0; z-index: 1; width: min(8px, 25cqi); padding: 0; cursor: ew-resize; }
+.strips .edge { position: absolute; top: 0; bottom: 0; z-index: 1; width: min(5px, 25cqi); padding: 0; cursor: ew-resize; }
+.strips > [aria-selected='true'] > .edge { width: min(9px, 25cqi); } /* elsewhere a press this near the end still moves the playhead */
 .strips .edge.start { left: 0; }
 .strips .edge.end { right: 0; }
 .strips .edge::after { content: ''; position: absolute; top: 3px; bottom: 3px; width: 3px; border-radius: 2px; background: var(--on-crew); opacity: 0; }

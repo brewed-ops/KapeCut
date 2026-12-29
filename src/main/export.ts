@@ -3,10 +3,10 @@ import { execFile, spawn, type ChildProcess } from 'node:child_process'
 import { mkdtemp, open, rename, rm, type FileHandle } from 'node:fs/promises'
 import { basename, dirname, join } from 'node:path'
 import { handle } from './app-sender'
-import { audioInputs, remuxArgs, type AudioInput } from './mix'
+import { audioInputs, readRange, remuxArgs, type AudioInput, type Range } from './mix'
 import { markLanded, ownLanded } from './owned-writes'
 
-type Job = { target: string; scratch: string; file: FileHandle; dir: string; audio: AudioInput[]; ffmpeg?: ChildProcess }
+type Job = { target: string; scratch: string; file: FileHandle; dir: string; audio: AudioInput[]; range?: Range; ffmpeg?: ChildProcess }
 
 // One Export at a time. The encoded MP4 streams into a fresh scratch folder beside <target>, ffmpeg remuxes it there
 // and mixes in the Audio files, and only a finished remux is renamed over <target>, so cancelling never touches a file
@@ -36,7 +36,7 @@ async function remux(current: Job) {
   const audio = await audioInputs(current.dir, current.audio)
   if (job !== current) throw new Error('Export cancelled')
   // No shell: paths come from the user and must not be parsed by cmd.exe.
-  const ffmpeg = (current.ffmpeg = spawn('ffmpeg', remuxArgs(part(current), audio, remuxed(current)), { windowsHide: true }))
+  const ffmpeg = (current.ffmpeg = spawn('ffmpeg', remuxArgs(part(current), audio, remuxed(current), current.range), { windowsHide: true }))
   let err = ''
   ffmpeg.stderr.on('data', (d) => (err += d))
   return new Promise<void>((done, fail) => {
@@ -72,9 +72,10 @@ export function handleExport(projectDir: () => string | null) {
   handle('export:check', (_e, audio: unknown) => checkAudio(audio).then(() => {}))
   const discardNow = () => void discard().catch((e) => console.warn('[kapecut] Could not remove the Export scratch folder:', e))
   app.on('before-quit', discardNow) // best effort: don't leave scratch files behind when the app closes mid-Export
-  handle('export:begin', async (e, defaultName: string, audio: unknown) => {
+  handle('export:begin', async (e, defaultName: string, audio: unknown, part: unknown) => {
     // A page reloaded or crashed during an await here has dropped this Export, and a newer one may run.
     const mine = run
+    const range = readRange(part)
     const stillRunning = () => {
       if (run !== mine) throw new Error('Export stopped: the window reloaded or crashed')
       if (fullSpeed !== e.sender) throw new Error('Export stopped: the window could not keep running at full speed')
@@ -99,7 +100,7 @@ export function handleExport(projectDir: () => string | null) {
         await file.close().catch(() => {}) // the reason it stopped matters more
         throw err
       }
-      job = { target, scratch, file, dir, audio: inputs }
+      job = { target, scratch, file, dir, audio: inputs, range }
     } catch (err) {
       await rm(scratch, { recursive: true, force: true })
       throw err
