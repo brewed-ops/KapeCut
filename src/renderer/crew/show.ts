@@ -44,6 +44,8 @@ const EACH = 3 // of them by one cursor
 const NEXT = 0.3 // s between two cursors that set off
 const CARD = 150 // px a new Scene is wide at most while it is carried
 const LONG = 9 // s, then it is over whatever is still on its way
+const LAG = 1 // s a show may fall behind on a computer that is too slow for it, before what is true takes its place
+const TRIAL = 0.25 // the same for the show after one that did, until one gets to its end
 const { min, max, hypot, abs } = Math
 const clamp = (x: number, a = 0, b = 1) => min(b, max(a, x))
 
@@ -144,6 +146,9 @@ export function createShow(at: Places) {
   let acts: { act: Act; run?: Run; done: boolean; since: number; goal: Goal | null }[] = []
   const drawn = new Map<string, Drawn>()
   let loose = false // the clips that only make room are on their way
+  let [lag, longest] = [0, 0] // s this show is behind the wall clock, and the most a single Frame added to that
+  let late = false
+  let most = LAG
   const sets = new Map<string, { key: string; at: number }[]>() // the Parts that open once their Scene lies there
   const free = new Map<string, number>() // when one that waits goes by itself
   /** The values the picture has of a Part instead of its own, and the words on its clip. */
@@ -424,8 +429,8 @@ export function createShow(at: Places) {
     sets.clear()
     values.clear()
     labels.clear()
-    time = 0
-    loose = false
+    time = lag = longest = 0
+    loose = late = false
   }
 
   return {
@@ -436,7 +441,7 @@ export function createShow(at: Places) {
     save(before: FilmNow, after: FilmNow, changes: readonly Change[], was: ReadonlyMap<string, Thing>, now: readonly Thing[]): { told: string[]; more: number } {
       const { acts: next, more } = plan(changes, before, after, (key) => !!at.shown(key))
       if (!next.length) return { told: [], more }
-      if (!acts.some((a) => !a.done)) [time, loose] = [0, false]
+      if (!acts.some((a) => !a.done)) [time, lag, longest, loose, late] = [0, 0, 0, false, false]
       // Work on something that is changed again is taken up anew, by the cursor that has it now
       acts = acts.filter((a) => !a.done && !next.some((n) => n.change.key === a.act.change.key && n.change.kind === a.act.change.kind))
       acts.push(...next.map((act) => ({ act, done: false, since: 0, goal: null })))
@@ -534,8 +539,18 @@ export function createShow(at: Places) {
       if ('size' in kept.now && plain(had.size) && plain(own.size)) kept.now.size = max(1, had.size + (own.size - had.size) * p)
       if ('turn' in kept.now && plain(own.turn)) kept.now.turn = (plain(had.turn) ? had.turn + (own.turn - had.turn) * p : own.turn) + (load.turn.x * 180) / Math.PI
     },
-    /** Some seconds on. */
-    step(seconds: number): Partial<Record<CursorId, Goal | null>> {
+    /**
+     * Some seconds on. `real` is how many went by on the wall: more, when the computer draws too few pictures and the show runs
+     * slow. One long stall is forgiven; a show that falls behind Frame after Frame is over, and the next one is on trial.
+     */
+    step(seconds: number, real = seconds): Partial<Record<CursorId, Goal | null>> {
+      lag += real - seconds
+      longest = max(longest, real - seconds)
+      if (lag - longest > most) {
+        clear()
+        ;[late, most] = [true, TRIAL]
+        return {}
+      }
       time += seconds
       const origin = at.track()
       const stage = at.stage()
@@ -585,7 +600,10 @@ export function createShow(at: Places) {
         busy.add(a.act.id)
         if (a.goal) goals[a.act.id] ??= a.goal
       }
-      if (acts.every((a) => a.done)) letLoose()
+      if (acts.every((a) => a.done)) {
+        letLoose()
+        most = LAG // it kept up
+      }
       for (const [key, { now }] of values) if (!Object.keys(now).length) values.delete(key) // the film's own again
       if (time > LONG + 1.2 * acts.length) clear()
       return goals
@@ -621,6 +639,10 @@ export function createShow(at: Places) {
     },
     /** Every thing is what it is, now. */
     end: clear,
+    /** The computer was too slow for it: all is in its place, and nobody stays. */
+    get late() {
+      return late
+    },
     get over() {
       return acts.every((a) => a.done) && !drawn.size && !values.size
     },
