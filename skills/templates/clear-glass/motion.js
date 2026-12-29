@@ -142,7 +142,7 @@ const motion = (() => {
           pearl *= .80 + .32 * n.z; pearl += .5 * win + .12 * fr; g = mix(g, pearl, lv * .93 * step(.001, state.x));
           g += core * 1.6 * exp(-pow((e.y - mix(.62, -.66, state.x)) * 16., 2.)) * step(.001, state.x) * (1. - step(.999, state.x));
           // what makes it somebody
-          if (own > .5) { vec4 pt = texture2D(E, clamp(e / 1.5 + .5, 0., 1.)); vec3 mc = lin(pt.rgb / max(pt.a, .001)) * (.72 + .36 * n.z) + .45 * win; g = mix(g, mc, pt.a * state.y); }
+          if (own > .5) { vec4 pt = texture2D(E, clamp(e / 1.5 + .5, 0., 1.)); vec3 mc = lin(pt.rgb / max(pt.a, .001)) * (.72 + .36 * n.z) + .45 * win; g = mix(g, mc, pt.a * state.y * mix(.14, 1., lv * step(.001, state.x))); }
           float see = state.y * (1. - own); float by = e.y + .185 + .020 * cos(e.x * 4.2); float b = smoothstep(.043, .037, abs(by)); vec3 bc = bandc * (.55 + .6 * n.z) + bandc * win; g = mix(g, mix(g * bandc * 3.2 + bandc * .12, bc, .35 + .6 * state.x), b * see);
           vec2 ey = vec2(abs(e.x - face.x * .5) - .128, e.y + .005 - face.y * .5) ; float op = max(face.z, .10); float ed = length(ey / vec2(.032, .055 * op)) - 1.; float eye = smoothstep(.06, -.06, ed * 1.); if (face.z < .16) { vec2 lid = ey + vec2(0., .016); float lr = length(lid); eye = smoothstep(.0085, .0055, abs(lr - .034)) * smoothstep(.40, .62, lid.y / max(lr, .001)); } 
           vec3 ink = vec3(.006, .005, .010); g = mix(g, ink, eye * see); vec2 gm = vec2(e.x - face.x * .5, e.y + .005 - face.y * .5); float gi = max(smoothstep(.0125, .0095, length(gm - vec2(-.136 + face.x * .1, -.022))), smoothstep(.0125, .0095, length(gm - vec2(.120 + face.x * .1, -.022)))); g = mix(g, vec3(1.), gi * see * step(.5, op));
