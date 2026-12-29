@@ -96,7 +96,7 @@ function run(line: Line, env: Env, stdin: 'ignore' | 'pipe', on?: (text: string)
 export async function stateOf(agent: AgentName, env: Env = process.env): Promise<State> {
   const program = findOnPath(agent, env)
   if (!program) return 'missing'
-  const asked = run(launchLine(program, STATUS[agent], HOST, env), itsEnv(env), 'ignore')
+  const asked = run(launchLine(program, STATUS[agent], HOST, env), itsEnv(agent, env), 'ignore')
   const late = setTimeout(() => asked.child()?.kill('SIGKILL'), 30_000)
   const said = await asked.ended
   clearTimeout(late)
@@ -152,7 +152,7 @@ export function connectAgent(o: { agent: AgentName; again: boolean; renew?: bool
       let last = Date.now()
       let gaveUp = false
       on({ kind: 'downloading', mb: 0 })
-      const work = run(installLine(o.agent, HOST, env), { ...itsEnv(env), TMPDIR: tmp, TMP: tmp, TEMP: tmp, CODEX_NON_INTERACTIVE: '1' }, 'ignore', (text) => {
+      const work = run(installLine(o.agent, HOST, env), { ...itsEnv(o.agent, env), TMPDIR: tmp, TMP: tmp, TEMP: tmp, CODEX_NON_INTERACTIVE: '1' }, 'ignore', (text) => {
         last = Date.now()
         if (!setting && /Setting up Claude|==> Installing standalone/.test(text)) (setting = true), on({ kind: 'setting-up' })
       })
@@ -184,7 +184,7 @@ export function connectAgent(o: { agent: AgentName; again: boolean; renew?: bool
     if (!program) return 'install'
     on({ kind: 'signing-in' })
     // Its input stays open and empty: it may wait there for a code, which KapeCut never asks for or passes on.
-    const work = run(launchLine(program, LOGIN[o.agent], HOST, env), itsEnv(env), 'pipe')
+    const work = run(launchLine(program, LOGIN[o.agent], HOST, env), itsEnv(o.agent, env), 'pipe')
     // The program alone, never all it started: that may be the user's browser.
     end = async () => {
       const p = work.child()

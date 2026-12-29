@@ -40,6 +40,8 @@ import { ABOUT, sourceFor, videoTools, type Source } from './video-tools'
 import { allPass, installSkill, mediaChecks, refreshPath, runChecks, skillState, withInstallDirs, withWindowsInstallDirs, type Checks } from './setup-checks'
 
 process.env.PATH = process.platform === 'win32' ? withWindowsInstallDirs(process.env.PATH ?? '', process.env) : withInstallDirs(process.env.PATH ?? '', homedir())
+// Windows: ffmpeg and the rest are looked for on PATH only, never first in the folder they are to work in.
+process.env.NoDefaultCurrentDirectoryInExePath = '1'
 
 // The app page and the Project's Scenes share one origin so the viewer can call renderAt() inside the Scene frame.
 protocol.registerSchemesAsPrivileged([
@@ -471,7 +473,7 @@ app.whenReady().then(() => {
   agent = handleAgent({
     project: () => projectDir,
     data: app.getPath('userData'),
-    reads: [SKILL_FROM, sessionFile()],
+    reads: [SKILL_FROM],
     tell: (news) => win.isDestroyed() || win.webContents.send('agent:news', news),
     ask: async (name) => {
       const ask: Electron.MessageBoxOptions = { type: 'question', buttons: ['Stop and close', 'Keep working'], defaultId: 1, cancelId: 1, message: `${name} is still working on this film. Stop it and close the film?`, detail: 'What it finished is kept.' }
