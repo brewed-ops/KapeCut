@@ -4,7 +4,7 @@ import { frameAt } from '../viewer/project-time'
 import type { EdgeDrag } from './edge-drag'
 import { partName, type PartEdits } from './part-edits'
 import type { PartLanes } from './part-lanes'
-import { pointMoved, pointRemoved, pointTimes } from './point-edits'
+import { pointMoved, pointTimes } from './point-edits'
 import type { Select } from './select-ui'
 import { readoutOf } from './trim'
 
@@ -34,10 +34,6 @@ export function wirePartPoints(o: { fps: number; box: HTMLElement; lanes: PartLa
       at: (time: number) => clock.at(time) - values.from!,
     }
   }
-  const remove = (part: FilmPart, t: number) => {
-    const values = hand.values(part)
-    if (values && hand.mayEdit()) hand.save('Remove point', hand.change(part, pointRemoved(values, t)))
-  }
   let clicked: { name: string; t: number; when: number } | undefined
 
   let held = '' // the key press going on: its writes are one step
@@ -51,7 +47,7 @@ export function wirePartPoints(o: { fps: number; box: HTMLElement; lanes: PartLa
     e.stopPropagation()
     if (!e.repeat) held = crypto.randomUUID()
     const hold = held
-    if (gone) return void (e.repeat || inTurn(() => remove(part, part.points![n].t)))
+    if (gone) return void (e.repeat || inTurn(() => hand.removePoint(part, part.points![n].t)))
     inTurn(() => {
       // As it is by now: a held key presses again before the clips are drawn anew.
       const now = lanes.partAt(document.activeElement) ?? part
@@ -91,7 +87,7 @@ export function wirePartPoints(o: { fps: number; box: HTMLElement; lanes: PartLa
           const name = partName(part)
           const twice = clicked?.name === name && clicked.t === t && e.timeStamp - clicked.when < TWICE
           clicked = twice ? undefined : { name, t, when: e.timeStamp }
-          if (twice) return inTurn(() => remove(part, t))
+          if (twice) return inTurn(() => hand.removePoint(part, t))
           o.select.click('part', at, NO_KEYS)
           hand.goToPoint(part, t)
           lanes.focusPoint(part, n)

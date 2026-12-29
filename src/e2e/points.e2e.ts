@@ -161,6 +161,14 @@ test('on the Timeline a dot moves in time with a readout, by keys too, and is ta
     await dots(page).first().dblclick()
     await expect(dots(page)).toHaveCount(0)
     await expect.poll(() => square(dir)).toBeUndefined() // the Scene's own place again
+    // The same by its switch and by key: the last one goes too.
+    for (const out of [() => kind(page, 'Place').click(), () => page.keyboard.press('Shift+K')]) {
+      await kind(page, 'Place').click()
+      await expect(dots(page)).toHaveCount(1)
+      await out()
+      await expect(dots(page)).toHaveCount(0)
+      await expect.poll(() => square(dir)).toBeUndefined()
+    }
   }, { edits: MOVING }))
 
 test('size, turn and opacity have points of their own; easing is chosen for the point here; a typed number is for this moment', () =>
