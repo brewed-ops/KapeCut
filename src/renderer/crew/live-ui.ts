@@ -8,7 +8,7 @@ import type { Size } from '../viewer/project'
 import { lineStep } from './activity'
 import { crew } from './crew-ui'
 import { clamp, MEMBERS, type CursorId, type Goal, type Point } from './motion'
-import { gather, inSight, meet, nextBeat, partOf, quiet, savedStep, type Film, type Past, type Step, type Target } from './steps'
+import { gather, meet, nextBeat, partOf, quiet, savedStep, type Film, type Past, type Step, type Target } from './steps'
 
 const SOON = 120 // ms a save waits for the ones that come with it
 const BEAT = 900 // ms between two moves, so a run of saves is a few flights, not a swarm
@@ -31,6 +31,8 @@ type Follow = {
   /** Where the film shows Scene time t of a Scene, in Project time; NaN while it does not. */
   timeOf(scene: string, t: number): number
   parts(): FilmPart[]
+  /** Where a Part's clip is, undefined while the Timeline draws none. */
+  clip(part: FilmPart): Rect | undefined
   /** The Scene on the Stage, and its Design size. */
   stage(): { scene?: string; size: Size }
 }
@@ -67,22 +69,16 @@ const tile = (file: string) => {
  * all; the log and the header work either way.
  */
 export function wireLive(opened: number, cursors: boolean) {
-  let follow: Follow = { film: () => ({ scenes: [], audio: [] }), code: () => undefined, rows: () => [], timeOf: () => NaN, parts: () => [], stage: () => ({ size: { w: 1, h: 1 } }) }
+  let follow: Follow = { film: () => ({ scenes: [], audio: [] }), code: () => undefined, rows: () => [], timeOf: () => NaN, parts: () => [], clip: () => undefined, stage: () => ({ size: { w: 1, h: 1 } }) }
 
-  /** The end of a Part's clip, as far as it shows. Before the Scene has the Part, and with the Lanes hidden: its moment there. */
+  /** The end of a Part's clip, in its own row. Before the Scene has the Part, and with the Lanes hidden: its moment there. */
   const clipEnd = (t: Extract<Target, { on: 'part' }>): Goal | undefined => {
     const part = partOf(follow.parts(), t)
     const lane = $('part-lanes').querySelector(`:scope > [data-lane="${t.lane}"]`)
-    if (part && lane) {
-      const row = follow.parts().filter((p) => p.lane === t.lane) // the clips' own order, the later ones on top
-      const n = row.indexOf(part)
-      const over = row.slice(n + 1).filter((p) => p.scene === part.scene).length
-      const [clip, ...others] = [...lane.querySelectorAll(':scope > button')].slice(n, n + 1 + over).map((el) => el.getBoundingClientRect())
-      if (clip) {
-        const { left, right } = inSight(clip, others)
-        const x = Math.max((left + right) / 2, Math.min(right - 6, $('tl-scroll').getBoundingClientRect().right - TAG))
-        return middle({ left: x, right: x, top: clip.top, bottom: clip.bottom }, $('tl-scroll'))
-      }
+    const clip = part && follow.clip(part)
+    if (clip) {
+      const x = Math.max((clip.left + clip.right) / 2, Math.min(clip.right - 6, $('tl-scroll').getBoundingClientRect().right - TAG))
+      return middle({ ...clip, left: x, right: x }, $('tl-scroll'))
     }
     const rows = follow.rows()
     const time = part ? part.start : t.at === undefined ? NaN : follow.timeOf(t.scene, t.at)

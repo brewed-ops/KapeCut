@@ -1,7 +1,7 @@
 import { expect, test } from 'vitest'
 import type { FilmPart } from '../viewer/parts'
 import { lineStep } from './activity'
-import { gather, inSight, meet, nextBeat, partOf, savedStep, type Film, type Past } from './steps'
+import { gather, meet, nextBeat, partOf, savedStep, type Film, type Past } from './steps'
 
 const film: Film = { scenes: ['one.html', 'two.html'], audio: ['voice.wav'] }
 
@@ -124,14 +124,4 @@ test('a line finds its Part by Scene, Lane and label, the nearest in time when t
   expect(partOf(parts, { ...name, at: 1.9 })).toBe(parts[2]) // no label: what starts there
   expect(partOf(parts, { ...name, label: 'Not yet', at: 0 })).toBeUndefined() // the save with it has still to come
   expect(partOf(parts, name)).toBeUndefined()
-})
-
-test('of a clip under others, the end is what still shows of it', () => {
-  const clip = (left: number, right: number) => ({ left, right })
-  expect(inSight(clip(0, 100), [])).toEqual(clip(0, 100))
-  expect(inSight(clip(0, 100), [clip(60, 200)])).toEqual(clip(0, 60))
-  expect(inSight(clip(0, 100), [clip(20, 50), clip(200, 300)])).toEqual(clip(50, 100))
-  expect(inSight(clip(0, 100), [clip(10, 60), clip(50, 100)])).toEqual(clip(0, 10))
-  expect(inSight(clip(0, 100), [clip(40, 98)])).toEqual(clip(0, 40)) // the gap between two clips is no place
-  expect(inSight(clip(0, 100), [clip(0, 100)])).toEqual(clip(0, 100)) // all of it hidden: its own place
 })

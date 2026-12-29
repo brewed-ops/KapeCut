@@ -10,7 +10,8 @@
 }
 #replay-state { color: var(--text); text-transform: uppercase; letter-spacing: var(--track-caps); font-size: 10px; line-height: var(--lead-label); }
 [data-replay] #replay-state::before { content: ''; display: inline-block; width: 7px; height: 7px; margin-right: 6px; border-radius: 50%; background: var(--accent); }
-main:not([data-replay]) #replay-state, [data-replay] #play-state { display: none; }
+main:not([data-replay]) #replay-state, [data-replay] :is(#play-state, #frame-no) { display: none; } /* the Frame makes room for the longer words */
+[data-replay] #clock { overflow: hidden; } /* never over the transport */
 
 /* The Stage: empty but for the key, then the badge that says what this is. */
 #replay-stage { position: absolute; inset: 0; z-index: 1; pointer-events: none; } /* over the Note marks, under the cursors */

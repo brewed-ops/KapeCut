@@ -5,7 +5,7 @@ import { clamp, type CursorId, type Goal, type World } from '../crew/motion'
 import { $ } from '../dom'
 import { askFirst, menusChanged, provide } from '../menus/commands'
 import { peaks, type Lane as AudioLane } from '../viewer/audio'
-import { fullColour, PART_LANES } from '../viewer/parts'
+import { fullColour, PART_LANES, type FilmPart } from '../viewer/parts'
 import type { Size } from '../viewer/project'
 import type { createTransport } from '../viewer/transport'
 import { planReplay, PLAY_AT, replayAt, tapsIn, type ClipShow, type Film, type Plan, type Show, type Spot } from './replay'
@@ -16,6 +16,8 @@ type Wiring = {
   film(): Pick<Film, 'duration' | 'scenes' | 'parts'>
   /** The Audio files as the Timeline has them, a row each. */
   lanes(): AudioLane[]
+  /** Where a Part's clip is in the window, as high as its row of the Lane. */
+  clip(part: FilmPart): Pick<DOMRect, 'top' | 'bottom'> | undefined
   /** False while an Export runs or project.json is broken. */
   ready(): boolean
   showAll(): (seek: () => void, whole: boolean) => void
@@ -126,6 +128,7 @@ export function wireReplay(o: Wiring) {
         px: t.width / (film.duration || 1),
         view: rectOf(scroll),
         lanes: Object.fromEntries(LANES.map((name) => [name, lane(track.querySelector(`[data-lane="${name}"]`))])),
+        rows: film.parts.map(o.clip), // of each Part, as a Lane may have several
         sounds: sounds.map(lane),
         picture,
         k: picture ? picture.w / o.size.w : 1,
@@ -139,6 +142,12 @@ export function wireReplay(o: Wiring) {
       }
     }
     const where = () => (geo ??= measure())
+    /** The row clip i of the plan is in: the Scenes', or its Part's own. */
+    const rowOf = (i: number) => {
+      const g = where()
+      const own = g.rows[i - film.scenes.length]
+      return own ? { y: own.top, h: own.bottom - own.top } : g.lanes[plan.clips[i].lane]
+    }
 
     const paintClips = () => {
       const { px } = where()
@@ -288,8 +297,9 @@ export function wireReplay(o: Wiring) {
       }
       if (spot.on === 'key') return g.key && { x: g.key.x + g.key.w / 2 + 230 * Math.cos(spot.turn), y: g.key.y + g.key.h / 2 + 135 * Math.sin(spot.turn) }
       if (spot.on === 'lane') {
-        const row = g.lanes[spot.lane]
-        return row && { x: g.track.x + spot.time * g.px, y: row.y + row.h / 2, clip: spot.clip }
+        const row = spot.clip === null ? g.lanes[spot.lane] : rowOf(Number(spot.clip))
+        const y = row && row.y + row.h / 2
+        return y === null ? null : { x: g.track.x + spot.time * g.px, y: g.view ? clamp(y, g.view.y + 8, g.view.y + g.view.h - 8) : y, clip: spot.clip } // a Lane of many rows goes on under the fold
       }
       if (spot.on === 'sound') {
         const row = g.sounds[spot.sound]
@@ -335,7 +345,7 @@ export function wireReplay(o: Wiring) {
       g.clip()
       const box = (i: number) => {
         const { lane, start } = plan.clips[i]
-        const row = at.lanes[lane]
+        const row = rowOf(i)
         const inset = lane === 'scenes' ? 2 : 0
         const x = at.track.x + start * at.px + inset
         return row && { x, y: row.y, w: Math.max(3, (show.clips[i]!.to - start) * at.px - 2 - inset), h: row.h }

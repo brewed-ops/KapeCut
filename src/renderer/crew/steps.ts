@@ -97,12 +97,3 @@ export function partOf(parts: readonly FilmPart[], { scene, lane, label, at }: P
   const far = (p: FilmPart) => Math.abs(p.from - (at ?? 0))
   return parts.filter((p) => p.file === scene && p.lane === lane && (label === undefined || p.label.toLowerCase() === label.toLowerCase())).sort((a, b) => far(a) - far(b))[0]
 }
-
-const SLIVER = 6 // px: less of a clip than this is no place to point at
-type Span = { left: number; right: number }
-/** The last piece of a clip that shows under the ones drawn over it; the whole clip when none does. */
-export function inSight(clip: Span, over: readonly Span[]): Span {
-  let shows: Span[] = [clip]
-  for (const o of over) shows = shows.flatMap((s) => (o.right <= s.left || o.left >= s.right ? [s] : [{ left: s.left, right: o.left }, { left: o.right, right: s.right }].filter((p) => p.right - p.left > SLIVER)))
-  return shows.at(-1) ?? clip
-}

@@ -79,7 +79,7 @@ A value of a Part the user changed in KapeCut: its start, end, words, place, siz
 _Avoid_: override, tweak
 
 **Lane**:
-One row of the Timeline, holding one kind of Part or one Audio file. The Part Lanes are layout, type, camera and light, in that order, with the moves Lane under them: a dot where each Part starts and at each beat of `window.EVENTS`. One button hides them.
+A strip across the Timeline, holding one kind of Part or one Audio file. Parts of one Lane that are on together get a row of it each, so no clip hides another. The Part Lanes are layout, type, camera and light, in that order, with the moves Lane under them: a dot where each Part starts and at each beat of `window.EVENTS`. One button hides them.
 _Avoid_: track, layer
 
 **Scene layout**:

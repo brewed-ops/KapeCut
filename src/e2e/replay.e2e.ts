@@ -193,6 +193,25 @@ test('the steps: the Crew at the key, clips that grow behind the marker with no 
   })
 })
 
+test('two clips that start together open in a row each, and the cursor holds each in its own', async () => {
+  const parts = `[{ lane: 'type', label: 'headline', from: 0.2, to: 1.2 }, { lane: 'type', label: 'caption', from: 0.2, to: 1.9 }]`
+  await withFilm(
+    async ({ page }) => {
+      await reach(page, 'build', 1)
+      const rows = () => page.locator('#part-lanes button').evaluateAll((all) => all.slice(0, 2).map((el) => el.getBoundingClientRect()).map((r) => r.top + r.height / 2))
+      const held = new Set<number>()
+      for (let i = 0; i < 24; i++) {
+        await pass(page, 0.1)
+        const [hand, ys] = [await page.evaluate(() => (window as unknown as Hooked).kapecutCrew.at('timeline-type')?.y), await rows()]
+        expect(ys[1] - ys[0]).toBeGreaterThan(12)
+        for (const [n, y] of ys.entries()) if (hand !== undefined && Math.abs(hand - y) < 5) held.add(n)
+      }
+      expect([...held].sort()).toEqual([0, 1])
+    },
+    { parts },
+  )
+})
+
 test('Escape ends it at any moment, with the window as it was', async () => {
   test.setTimeout(60_000)
   await withFilm(async ({ page }) => {

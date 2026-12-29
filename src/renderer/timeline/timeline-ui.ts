@@ -94,16 +94,24 @@ export function wireTimeline(fps: number, tr: ReturnType<typeof createTransport>
     held: holdLayout,
   })
 
-  // Each row's name, at the left of the view: beside its row however far the Lanes are scrolled.
-  const placeLabels = () => void (labels.style.translate = `0 ${-scroll.scrollTop}px`)
+  // Each row's name, at the left of the view: beside its row however far the Lanes are scrolled. A Lane of several rows
+  // has it at the first, and it stays in view while any of them is.
+  let tall: { el: HTMLElement; top: number; room: number }[] = []
+  const placeLabels = () => {
+    labels.style.translate = `0 ${-scroll.scrollTop}px`
+    for (const { el, top, room } of tall) el.style.translate = `0 ${Math.min(Math.max(0, scroll.scrollTop - top), room)}px`
+  }
   const drawLabels = () => {
     const top = track.getBoundingClientRect().top
+    tall = []
     labels.replaceChildren(
       ...[...track.querySelectorAll<HTMLElement>('[data-lane]')].map((row) => {
         const el = Object.assign(document.createElement('span'), { textContent: row.dataset.lane })
         const r = row.getBoundingClientRect()
         el.style.top = `${r.top - top}px`
-        el.style.height = `${r.height}px`
+        const high = r.height / (Number(row.style.getPropertyValue('--rows')) || 1)
+        el.style.height = `${high}px`
+        if (high < r.height) tall.push({ el, top: r.top - top, room: r.height - high })
         el.style.setProperty('--lane', `var(--crew-${row.dataset.lane}, var(--accent))`)
         return el
       }),
@@ -486,6 +494,8 @@ export function wireTimeline(fps: number, tr: ReturnType<typeof createTransport>
 
   return {
     layoutNotes,
+    /** Where a Part's clip is in the window (part-lanes.ts). */
+    clipBox: parts.clipBox,
     /** The Notes whose markers the lane shows and whose drags pick spans. */
     showNotes(n: ReturnType<typeof wireNotes>) {
       notes = n
@@ -521,6 +531,7 @@ export function wireTimeline(fps: number, tr: ReturnType<typeof createTransport>
       pps = null
       parts.force(true)
       layout()
+      scroll.scrollTop = 0
       return (seek: () => void, whole: boolean) => {
         pps = zoom
         parts.force(false)
