@@ -1,7 +1,7 @@
 import { expect, test, type ElectronApplication, type Page } from '@playwright/test'
 import { answerSave, launch } from './launch'
 import { execFileSync, spawnSync } from 'node:child_process'
-import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import type { Audio } from '../renderer/viewer/project'
@@ -91,6 +91,77 @@ test('EXPORT writes a 1 s Scene as a faststart H.264 MP4 with BT.709 tags', asyn
   const bytes = readFileSync(out).toString('latin1')
   expect(bytes.indexOf('moov')).toBeLessThan(bytes.indexOf('mdat'))
   expect(scratchLeft(dir)).toEqual([])
+})
+
+// What somebody who only wants to post the film needs next: its name, and the way to it.
+test('after an Export the header names the file and its button opens the folder with it; the button is whole in every window', async () => {
+  const dir = project(0.2)
+  const film = { size: { w: 1080, h: 1920 }, fps: 30, scenes: ['one.html'], name: 'The grand opening of my coffee shop on Saturday' }
+  writeFileSync(join(dir, 'project.json'), JSON.stringify(film))
+  const name = `${film.name}.mp4`
+  const out = join(dir, name)
+  const { app, page } = await launch({ project: dir, onLaunch: answerSave(out) })
+  try {
+    await app.evaluate(({ shell }) => {
+      const g = globalThis as { shown?: string[] }
+      g.shown = []
+      shell.showItemInFolder = (path) => void g.shown!.push(path)
+    })
+    const shown = () => app.evaluate(() => (globalThis as { shown?: string[] }).shown)
+    const status = page.locator('#export-status')
+    const show = page.locator('#export-show')
+    await expect(show).toBeHidden()
+    await page.locator('#export').click()
+    await expect(status).toHaveText(`Exported ${name}`, { timeout: 20_000 })
+    await expect(status).toHaveAttribute('title', out)
+    await expect(show).toHaveText(process.platform === 'darwin' ? 'Show in Finder' : 'Show in folder')
+    await expect(show).toHaveAccessibleDescription(out) // the whole path, for the screen reader
+    await expect(page.locator('#export')).toBeFocused() // it took no focus
+
+    const longName = (await page.locator('#project').textContent())!
+    const shots = process.env.KAPECUT_WALK
+    if (shots) mkdirSync(shots, { recursive: true })
+    for (const [platform, label] of [['darwin', 'Show in Finder'], ['win32', 'Show in folder']]) // each has its own window buttons in the header
+      for (const [theme, width, height] of [['dark', 1280, 800], ['light', 1280, 800], ['light', 1000, 600], ['dark', 1000, 600]] as const)
+        for (const film of ['long', 'New video']) {
+          const where = `${film} ${platform} ${theme} ${width}`
+          await page.setViewportSize({ width, height })
+          await page.evaluate(([p, t, l]) => (Object.assign(document.documentElement.dataset, { platform: p, theme: t }), (document.getElementById('export-show')!.textContent = l)), [platform, theme, label])
+          const names = film === 'long' ? [longName, `Exported ${name}`] : [film, `Exported ${film}.mp4`]
+          await page.evaluate((n) => ['project', 'export-status'].forEach((id, i) => (document.getElementById(id)!.textContent = n[i])), names)
+          const at = () =>
+            page.evaluate(() => {
+              const on = [...document.querySelectorAll<HTMLElement>('header > *')].filter((el) => el.checkVisibility() && el.offsetWidth).map((el) => ({ id: el.id || el.className || el.tagName, box: el.getBoundingClientRect() }))
+              const [status, button] = ['export-status', 'export-show'].map((id) => document.getElementById(id)!)
+              return {
+                over: on.filter((a, i) => (on[i + 1] ? a.box.right > on[i + 1].box.left + 0.5 : a.box.right > innerWidth)).map((a) => a.id),
+                cut: button.scrollWidth > button.clientWidth,
+                lines: Math.round(status.offsetHeight / parseFloat(getComputedStyle(status).lineHeight)),
+                name: status.clientWidth,
+              }
+            })
+          await expect.poll(at, { message: where }).toMatchObject({ over: [], cut: false, lines: 1 })
+          expect((await at()).name, where).toBeGreaterThanOrEqual(72) // "Exported" and the first letters
+          if (film !== 'long' && `${platform} ${width}` !== 'win32 1000') expect(await status.evaluate((el) => el.scrollWidth - el.clientWidth), where).toBeLessThanOrEqual(0) // the name a film has at first; Windows' smallest window has no room for its end
+          if (shots) await page.screenshot({ path: join(shots, `done-${where.replaceAll(' ', '-')}.png`) })
+        }
+
+    await status.evaluate((el, text) => (el.textContent = text), `Exported ${name}`)
+    await show.click()
+    await expect.poll(shown).toEqual([out])
+    await expect(status).toHaveText(`Exported ${name}`) // it stays
+
+    rmSync(out)
+    await show.focus()
+    await page.keyboard.press('Enter')
+    await expect(status).toHaveText('That file is gone. Export it again')
+    await expect(show).toBeHidden()
+    await expect(page.locator('#export')).toBeFocused() // the button that had it is away
+    expect(await shown()).toHaveLength(1)
+  } finally {
+    await app.close()
+    rmSync(dir, { recursive: true, force: true, maxRetries: 10 })
+  }
 })
 
 test('Export resolution: all four listed, 1080p by default; 720p draws the Scene at 720x1280', async () => {

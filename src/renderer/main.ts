@@ -1223,10 +1223,30 @@ const exportStatus = $('export-status')
 const exportProgress = $('export-progress')
 // Done is the one status in amber, whichever code wrote the text before or after it.
 const EXPORTED = 'Exported '
+const GONE = 'That file is gone. Export it again'
+const exportShow = $('export-show') as HTMLButtonElement
+exportShow.textContent = document.documentElement.dataset.platform === 'darwin' ? 'Show in Finder' : 'Show in folder'
 new MutationObserver(() => {
-  exportStatus.classList.toggle('done', !!exportStatus.textContent?.startsWith(EXPORTED))
-  exportStatus.classList.toggle('failed', !!exportStatus.textContent?.startsWith('Export failed'))
+  const text = exportStatus.textContent ?? ''
+  const done = text.startsWith(EXPORTED)
+  exportStatus.classList.toggle('done', done)
+  exportStatus.classList.toggle('eyebrow', !done) // a sentence with a name in it, not a small label
+  exportStatus.classList.toggle('failed', text.startsWith('Export failed') || text === GONE)
+  if (!done) exportStatus.title = ''
+  if (!done && document.activeElement === exportShow) {
+    // It goes away with the focus on it: Export has it next, once it is on again.
+    exportShow.blur()
+    if (exportButton.disabled) exportHeld = true
+    else exportButton.focus()
+  }
+  exportShow.hidden = !done
 }).observe(exportStatus, { childList: true })
+exportShow.addEventListener('click', () =>
+  kapecut.export.show().then(
+    (there) => there || (exportStatus.textContent = GONE),
+    (e) => (exportStatus.textContent = `Could not open the folder: ${errorText(e)}`),
+  ),
+)
 
 const titleOf = (page: string) => page.replace(/^.*\//, '').replace(/\.html$/, '').replace(/[-_]+/g, ' ')
 const projectFix = (error: string): Fix => ({ plain: 'Something in your film is broken, so it cannot be shown as it is now.', ask: brokenAsk('project.json', error) })
@@ -1368,7 +1388,9 @@ async function exportProject(project: Omit<Project, 'audio'> & { name: string; a
     ctl.signal.throwIfAborted()
     exportStatus.textContent = 'Finishing MP4'
     await kapecut.export.finish()
-    exportStatus.textContent = EXPORTED + path
+    exportStatus.textContent = EXPORTED + path.replace(/^.*[\\/]/, '')
+    exportStatus.title = path
+    exportShow.setAttribute('aria-description', path)
   } catch (e) {
     await kapecut.export.abort().catch(() => {}) // the status below matters more than a leftover temp file
     exportStatus.textContent = ctl.signal.aborted ? 'Export cancelled' : `Export failed: ${errorText(e)}`

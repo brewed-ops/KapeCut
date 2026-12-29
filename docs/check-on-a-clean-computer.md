@@ -35,7 +35,7 @@ Mac for the Mac and on Windows for Windows. Copy it to the clean user, for examp
 8. Ask: "Make the title bigger". Then put one Note on the picture and press **Ask your AI** under Notes.
    **Expect:** the title changes, the Note gets its check.
 9. In the Templates tab use another look, then **Ask your AI to redraw**. **Expect:** same words and lengths, new look.
-10. Export, and play the file. **Expect:** picture, voice and captions together.
+10. Export, press **Show in Finder** (Windows: **Show in folder**), and play the file. **Expect:** its folder opens with the file picked; picture, voice and captions together.
 11. During a second Start, turn the internet off. **Expect:** one sentence and **Go on**. Turn it on and press it.
 
 Write down each step that went another way: the whole sentence on the screen, and a picture of it without your account name.

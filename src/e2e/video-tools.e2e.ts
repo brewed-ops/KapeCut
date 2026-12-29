@@ -2,7 +2,7 @@ import { expect, test, type ElectronApplication, type Page } from '@playwright/t
 import { execFileSync, spawnSync } from 'node:child_process'
 import { chmodSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import { homedir, tmpdir, userInfo } from 'node:os'
-import { delimiter, join, resolve } from 'node:path'
+import { basename, delimiter, join, resolve } from 'node:path'
 import { findOnPath, withInstallDirs } from '../main/setup-checks'
 import { standInTools } from '../main/stand-in-tools'
 import { answerSave, launch } from './launch'
@@ -86,7 +86,7 @@ test('Export waits for them, can be cancelled meanwhile, and then exports', asyn
     await button.click()
     await expect(button).toHaveText('Cancel')
     server.goOn()
-    await expect(page.locator('#export-status')).toHaveText(`Exported ${out}`, { timeout: 30_000 })
+    await expect(page.locator('#export-status')).toHaveText(`Exported ${basename(out)}`, { timeout: 30_000 })
     expect(readFileSync(out).subarray(4, 8).toString()).toBe('ftyp')
   }, (root) => answerSave((out = join(root, 'out.mp4'))))
 })
@@ -103,7 +103,7 @@ test('taken off the computer while KapeCut is open, they are fetched again and t
     await page.locator('#export').click()
     await expect(page.locator('#export-status')).toHaveText('Waiting for the video tools')
     server.goOn()
-    await expect(page.locator('#export-status')).toHaveText(`Exported ${out}`, { timeout: 30_000 })
+    await expect(page.locator('#export-status')).toHaveText(`Exported ${basename(out)}`, { timeout: 30_000 })
   }, (root) => answerSave((out = join(root, 'out.mp4'))))
 })
 
