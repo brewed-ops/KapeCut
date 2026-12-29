@@ -1,15 +1,12 @@
 import { execFile } from 'node:child_process'
-import { createHash } from 'node:crypto'
-import { createReadStream, createWriteStream } from 'node:fs'
-import { chmod, copyFile, lstat, mkdir, readdir, rm, statfs } from 'node:fs/promises'
-import { delimiter, dirname, join } from 'node:path'
-import { pipeline } from 'node:stream/promises'
-import { move } from './owned-writes'
+import { chmod, copyFile, lstat, readdir } from 'node:fs/promises'
+import { delimiter, join } from 'node:path'
+import { fetched, hashOf, Refused, Unfit, type FetchState, type Net } from './fetched'
 import { ffmpegNewEnough, ffmpegVersion, findOnPath } from './setup-checks'
 
 // The video tools (#121, ADR 0020): ffmpeg and ffprobe. The user's own when they can do what KapeCut needs; else one fixed build,
 // fetched once into KapeCut's own folder and put first on PATH, for KapeCut and the programs it starts only. Everything that runs
-// ffmpeg finds it by name, so nothing else has to know. Who needs them waits for ready().
+// ffmpeg finds it by name, so nothing else has to know. How they are fetched: fetched.ts.
 
 const TOOLS = ['ffmpeg', 'ffprobe'] as const
 type Tool = (typeof TOOLS)[number]
@@ -79,71 +76,34 @@ export function hasAll(list: string, names: string[]) {
   return names.every((n) => has.has(n))
 }
 
-/** offline: no address could be reached. full: no room on the disk. blocked: this computer does not let them be kept or run. failed: what came is not the file. */
-export type Trouble = 'offline' | 'full' | 'blocked' | 'failed'
-/** done: 0 to 1, never back. stopped: by the user. */
-export type ToolsState = { kind: 'ready' } | { kind: 'missing' } | { kind: 'getting'; done: number } | { kind: 'stopped' } | { kind: 'problem'; why: Trouble }
+export type ToolsState = FetchState
 
 type Env = Record<string, string | undefined>
 const EXE = process.platform === 'win32' ? '.exe' : ''
-const MARGIN = 100 * 2 ** 20 // bytes left free on the disk
-const QUIET = 30_000 // ms without a byte: the connection is gone
-
-/** Not the file it should be, or none at all. */
-class Unfit extends Error {}
-/** This computer refuses it. */
-class Refused extends Error {}
 
 const out = (program: string, args: string[], env: Env) =>
   new Promise<string | null>((done) => execFile(program, args, { windowsHide: true, timeout: 60_000, maxBuffer: 2 ** 24, env: env as NodeJS.ProcessEnv }, (e, said) => done(e ? null : said)))
-
-async function hashOf(file: string) {
-  const hash = createHash('sha256')
-  await pipeline(createReadStream(file, { highWaterMark: 2 ** 20 }), hash)
-  return hash.digest('hex')
-}
-
-function troubleOf(e: unknown): Trouble {
-  const { code, message } = e as NodeJS.ErrnoException
-  if (code === 'ENOSPC' || /no space left|not enough space|disk full/i.test(message)) return 'full'
-  if (e instanceof Refused || ['EACCES', 'EPERM', 'EROFS'].includes(code ?? '')) return 'blocked'
-  return e instanceof Unfit ? 'failed' : 'offline'
-}
 
 /**
  * dir: where ours are kept. source: undefined where there is no build of ours (Linux): the Setup window's then. licences: the folder
  * whose files go beside them. tell: every change, for the page. works: runs a program once to see that this computer allows it.
  */
-export function videoTools(o: {
+export function videoTools(o: Net & {
   dir: string
   source: Source | undefined
   licences: string
-  fetch: typeof fetch
-  online: () => boolean
   tell: (state: ToolsState) => void
   /** Whose PATH they go on: this process's. */
   env?: Env
-  room?: () => Promise<number>
   works?: (program: string) => Promise<boolean>
-  quiet?: number
   /** Tests: as if the user had none. */
   ignoreOwn?: boolean
 }) {
   const { dir, source } = o
   const env = o.env ?? process.env
   const works = o.works ?? (async (program) => (await out(program, ['-version'], env)) !== null)
-  let state: ToolsState = { kind: 'missing' }
-  let job: { stop: AbortController; ended: Promise<void> } | undefined
-  let looking: Promise<void> | undefined
-  const waiting = new Set<() => void>()
-
-  const set = (next: ToolsState) => {
-    state = next
-    o.tell(state)
-    if (state.kind === 'ready') (waiting.forEach((go) => go()), waiting.clear())
-  }
   const others = () => (env.PATH ?? '').split(delimiter).filter((d) => d && d !== dir)
-  const use = () => ((env.PATH = [dir, ...others()].join(delimiter)), set({ kind: 'ready' }))
+  const first = () => void (env.PATH = [dir, ...others()].join(delimiter))
 
   /** The user's own can do all of it. env: without ours on PATH. */
   const ownWill = async (env: Env) => {
@@ -161,159 +121,38 @@ export function videoTools(o: {
     }
     return true
   }
-
-  async function load(address: string, to: string, stop: AbortSignal, on: (bytes: number) => void) {
-    const silent = new AbortController()
-    let timer: ReturnType<typeof setTimeout> | undefined
-    const heard = () => (clearTimeout(timer), (timer = setTimeout(() => silent.abort(), o.quiet ?? QUIET)))
-    const signal = AbortSignal.any([stop, silent.signal])
-    heard()
-    try {
-      const res = await o.fetch(address, { signal })
-      if (!res.ok || !res.body) throw new Unfit(`${address} answered ${res.status}`)
-      const hash = createHash('sha256')
-      let got = 0
-      await pipeline(
-        res.body as unknown as AsyncIterable<Uint8Array>,
-        async function* (from: AsyncIterable<Uint8Array>) {
-          for await (const data of from) {
-            heard()
-            if ((got += data.length) > source!.bytes) throw new Unfit(`${address} sent too much`)
-            hash.update(data)
-            on(got)
-            yield data
-          }
-        },
-        createWriteStream(to),
-        { signal },
-      )
-      if (hash.digest('hex') !== source!.sha256) throw new Unfit(`${address} sent another file`)
-    } finally {
-      clearTimeout(timer)
-    }
-  }
-
   /** The two programs out of the archive, by name and nothing else, with the tar every Mac and Windows 10 has. */
-  const unpack = (cwd: string, stop: AbortSignal) => {
+  const unpack = (cwd: string, to: string, stop: AbortSignal) => {
     const tar = process.platform === 'win32' ? join(env.SystemRoot ?? 'C:\\Windows', 'System32', 'tar.exe') : '/usr/bin/tar'
     return new Promise<void>((done, fail) =>
-      execFile(tar, ['-xf', 'archive', '-C', 'tools', ...TOOLS.map((t) => t + EXE)], { cwd, windowsHide: true, signal: stop }, (e, _out, said) => (e ? fail(new Unfit(`tar: ${said.trim() || e.message}`)) : done())),
+      execFile(tar, ['-xf', 'archive', '-C', to, ...TOOLS.map((t) => t + EXE)], { cwd, windowsHide: true, signal: stop }, (e, _out, said) => (e ? fail(new Unfit(`tar: ${said.trim() || e.message}`)) : done())),
     )
   }
 
-  async function get(stop: AbortSignal) {
-    const home = dirname(dir)
-    await mkdir(home, { recursive: true })
-    // Left by a KapeCut that was killed half way. One that still runs may be at work on its own.
-    for (const name of await readdir(home)) {
-      const pid = Number(/^video-tools-new-(\d+)$/.exec(name)?.[1])
-      if (pid && (pid === process.pid || !isAlive(pid))) await rm(join(home, name), { recursive: true, force: true, maxRetries: 5 })
-    }
-    const free = await (o.room ?? (async () => ((s) => s.bavail * s.bsize)(await statfs(home))))()
-    if (free < source!.bytes + source!.unpacked + MARGIN) throw Object.assign(new Error('no room'), { code: 'ENOSPC' })
-    if (!o.online()) throw new Error('no internet')
-    const tmp = join(home, `video-tools-new-${process.pid}`)
-    const made = join(tmp, 'tools')
-    try {
-      await mkdir(made, { recursive: true })
-      let shown = 0
-      let first: unknown
-      let done = false
-      for (const address of source!.addresses) {
-        try {
-          await load(address, join(tmp, 'archive'), stop, (bytes) => {
-            const part = Math.floor((100 * bytes) / source!.bytes) / 100
-            if (part > shown) set({ kind: 'getting', done: (shown = part) })
-          })
-          done = true
-          break
-        } catch (e) {
-          if (stop.aborted || ['full', 'blocked'].includes(troubleOf(e))) throw e
-          console.error('[kapecut] The video tools did not come from one address:', e instanceof Error ? e.message : e)
-          if (!(first instanceof Unfit)) first = e // one that answered says more than one that did not
-        }
-      }
-      if (!done) throw first
-      await unpack(tmp, stop)
-      if (!(await whole(made))) throw new Unfit('a program in the archive is another one')
-      for (const t of TOOLS) {
-        await chmod(join(made, t + EXE), 0o755)
-        if (!(await works(join(made, t + EXE)))) throw new Refused(`${t} may not run here`)
-      }
-      for (const name of await readdir(o.licences)) await copyFile(join(o.licences, name), join(made, name))
-      stop.throwIfAborted()
-      // Another KapeCut may have been quicker.
-      if (await whole(dir)) return
-      await rm(dir, { recursive: true, force: true, maxRetries: 5 })
-      await move(made, dir)
-    } finally {
-      await rm(tmp, { recursive: true, force: true, maxRetries: 5 }).catch((e) => console.error('[kapecut] Half of the video tools stays:', e)) // the next try clears it
-    }
-  }
-
-  /** Which ones there are. Fetches nothing. Again after an install, or when they are gone. */
-  const look = () =>
-    (looking = (async () => {
-      if (job) return
+  return fetched({
+    ...o,
+    called: 'The video tools',
+    files: source && [{ name: 'archive', addresses: source.addresses, bytes: source.bytes, sha256: source.sha256 }],
+    space: source?.unpacked ?? 0,
+    whole,
+    own: async () => {
       const PATH = others().join(delimiter)
-      if (!source || (await ownWill({ ...env, PATH }))) return (env.PATH = PATH), set({ kind: 'ready' })
-      if (await whole(dir)) return use()
-      // One that is not what it should be goes. The folder is on PATH before anything is in it: an Agent started meanwhile finds them as they land.
-      const gone = await rm(dir, { recursive: true, force: true, maxRetries: 5 }).then(() => true, () => false)
-      env.PATH = gone ? [dir, ...others()].join(delimiter) : PATH
-      if (state.kind === 'ready') set({ kind: 'missing' }) // else what the last try came to stays said
-    })())
-
-  /** Fetches them unless they are there or on their way. */
-  async function begin() {
-    await (looking ?? look())
-    if (job || state.kind === 'ready') return
-    const stop = new AbortController()
-    set({ kind: 'getting', done: 0 })
-    const ended = get(stop.signal).then(
-      () => ((job = undefined), use()),
-      (e) => {
-        job = undefined
-        if (stop.signal.aborted) return set({ kind: 'stopped' })
-        console.error('[kapecut] The video tools could not be fetched:', e instanceof Error ? e.message : e)
-        set({ kind: 'problem', why: troubleOf(e) })
-      },
-    )
-    job = { stop, ended }
-  }
-
-  return {
-    look,
-    begin,
-    state: () => state,
-    /** Resolves once they can be used, and has them fetched when they are not there. Trouble does not end the wait: the user tries again. signal: gives up. */
-    async ready(signal?: AbortSignal) {
-      if (signal?.aborted) throw new Error('Stopped')
-      await begin()
-      if (state.kind === 'ready') return
-      await new Promise<void>((done, fail) => {
-        const gone = () => (waiting.delete(go), fail(new Error('Stopped')))
-        const go = () => (signal?.removeEventListener('abort', gone), done())
-        if (signal?.aborted) return gone()
-        waiting.add(go)
-        signal?.addEventListener('abort', gone, { once: true })
-      })
+      const will = await ownWill({ ...env, PATH })
+      if (will) env.PATH = PATH
+      return will
     },
-    busy: () => !!job,
-    /** Resolves once nothing half is left. */
-    async stop() {
-      job?.stop.abort()
-      await job?.ended
+    use: first,
+    // The folder is on PATH before anything is in it: an Agent started meanwhile finds them as they land.
+    gone: (cleared) => (cleared ? first() : void (env.PATH = others().join(delimiter))),
+    async make(from, to, stop) {
+      await unpack(from, to, stop)
+      if (!(await whole(to))) throw new Unfit('a program in the archive is another one')
+      for (const t of TOOLS) {
+        await chmod(join(to, t + EXE), 0o755)
+        if (!(await works(join(to, t + EXE)))) throw new Refused(`${t} may not run here`)
+      }
+      for (const name of await readdir(o.licences)) await copyFile(join(o.licences, name), join(to, name))
     },
-  }
+  })
 }
 export type VideoTools = ReturnType<typeof videoTools>
-
-function isAlive(pid: number) {
-  try {
-    process.kill(pid, 0)
-    return true
-  } catch (e) {
-    return (e as NodeJS.ErrnoException).code === 'EPERM'
-  }
-}

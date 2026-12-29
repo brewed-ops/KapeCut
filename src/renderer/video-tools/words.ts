@@ -1,4 +1,5 @@
-import type { ToolsState, Trouble } from '../../main/video-tools'
+import type { Trouble } from '../../main/fetched'
+import type { ToolsState } from '../../main/video-tools'
 
 // What KapeCut says while it fetches the video tools (#121). Plain words: no program is named.
 
