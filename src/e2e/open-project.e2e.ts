@@ -1,7 +1,8 @@
 import { expect, test, type ElectronApplication, type Page } from '@playwright/test'
 import { launch } from './launch'
 import { item, open, openSettings, pick, startWithoutStyle } from './menu'
-import { mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { spawn } from 'node:child_process'
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
@@ -258,4 +259,29 @@ test('removing a recent Project takes it off the list for good, leaves its folde
   await expect.poll(() => pixel(page)).toEqual([0, 0, 255])
   expect(JSON.parse(readFileSync(join(userData, 'recent-projects.json'), 'utf8'))).toEqual([b, gone])
   await app.close()
+})
+
+test('started once more: the second one ends at once and the first goes on; one with a folder of its own opens beside it', async () => {
+  const root = mkdtempSync(join(tmpdir(), 'kapecut-e2e-'))
+  const a = project(root, 'Alpha', 'a.html', '#ff0000')
+  const userData = join(root, 'user')
+  const { app, page } = await launch({ project: a, userData })
+  try {
+    await app.evaluate(({ app }) => void app.on('second-instance', () => ((globalThis as { again?: number }).again = ((globalThis as { again?: number }).again ?? 0) + 1)))
+    const second = spawn(await app.evaluate(() => process.execPath), ['.', `--user-data-dir=${userData}`], { env: { ...process.env, KAPECUT_PROJECT: a }, stdio: 'ignore' })
+    try {
+      const code = await Promise.race([new Promise((done) => second.once('exit', done)), new Promise((done) => setTimeout(done, 20_000, 'still open'))])
+      expect(code).toBe(0)
+    } finally {
+      second.kill('SIGKILL')
+    }
+    expect(await app.evaluate(() => (globalThis as { again?: number }).again)).toBe(1)
+    expect(existsSync(join(userData, 'session.json'))).toBe(true) // the first one's: an Agent reads there which Project is open
+    await expect.poll(() => pixel(page)).toEqual([255, 0, 0])
+    const other = await launch({ project: a })
+    await expect.poll(() => pixel(other.page)).toEqual([255, 0, 0])
+    await other.app.close()
+  } finally {
+    await app.close()
+  }
 })

@@ -7,7 +7,7 @@ import { handle } from './app-sender'
 import { openAsks, putState, readState, scenesNow, type Asks } from './film/files'
 import { inner, work, type Job, type Work } from './film/run'
 import { MAX_ASK, type Ask, type Doing, type Fault, type Left } from '../renderer/agent/film'
-import { findOnPath } from './setup-checks'
+import { findProgram } from './setup-checks'
 import { HOST } from './terminal'
 
 /**
@@ -62,7 +62,7 @@ export function handleAgent(o: { project: () => string | null; data: string; rea
     }
   }
 
-  handle('agent:found', () => RUNNABLE.filter((a) => findOnPath(a)))
+  handle('agent:found', () => RUNNABLE.filter((a) => findProgram(a)))
   handle('agent:news', () => (past && past.project === o.project() ? past.news : []))
   handle('agent:stop', () => now?.stop())
   handle('agent:asks', async () => {
@@ -95,7 +95,7 @@ export function handleAgent(o: { project: () => string | null; data: string; rea
     const agent = RUNNABLE.find((a) => a === name)
     if (!agent) throw new Error('KapeCut cannot start that AI')
     if (now) throw new Error(`${CALLED[now.agent]} is still working`)
-    const program = findOnPath(agent)
+    const program = findProgram(agent)
     if (!program) throw new Error(`${CALLED[agent]} is not installed on this computer`)
     return { agent, program }
   }
