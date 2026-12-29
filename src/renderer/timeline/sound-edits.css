@@ -26,7 +26,7 @@
 .volume polyline { fill: none; vector-effect: non-scaling-stroke; }
 .volume.plain polyline { opacity: 0; transition: opacity var(--dur-fast) var(--ease-out); }
 .lanes > :is(:hover, :focus-within, .picked, .editing) > .lane > .volume polyline { opacity: 1; }
-.volume .line { stroke: var(--text); stroke-width: 1.5px; }
+.volume .line { stroke: var(--text); stroke-width: 1.5px; pointer-events: none; } /* it lies over what takes the press */
 .volume .edge { stroke: transparent; stroke-width: 7px; pointer-events: stroke; cursor: ns-resize; }
 .lanes > .locked .edge { pointer-events: none; }
 .lane > .point { z-index: 2; top: calc(14px + (100% - 16px) * var(--down)); width: 8px; height: 8px; margin: -4px 0 0 -4px; border: 1.5px solid var(--bg); border-radius: 2px; background: var(--text); cursor: move; }
