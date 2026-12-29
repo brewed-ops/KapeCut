@@ -338,6 +338,27 @@ const motion = (() => {
     }
     return l
   }
+  /**
+   * The next Scene's day opens inside the clear one, in its own shape, and goes on opening over the cut: light never comes in one Frame.
+   * h: how tall the opening is. Before the cut (day false) the day lies on the night; after it the night still stands round the day.
+   */
+  const dawn = (g, h, day = false) => {
+    if (h <= 0) return
+    const shape = (k) => {
+      const p = new Path2D()
+      const half = new Path2D('M0 -.5C.2 -.5 .36 -.38 .36 -.12L.36 -.05C.44 .02 .5 .1 .46 .17C.43 .22 .38 .2 .365 .17L.38 .36C.36 .46 .28 .5 .2 .5C.1 .5 .08 .42 0 .42C-.08 .42 -.1 .5 -.2 .5C-.28 .5 -.36 .46 -.38 .36L-.365 .17C-.38 .2 -.43 .22 -.46 .17C-.5 .1 -.44 .02 -.36 -.05L-.36 -.12C-.36 -.38 -.2 -.5 0 -.5Z')
+      p.addPath(half, new DOMMatrix([h * k, 0, 0, h * k, W / 2, H / 2]))
+      if (day) p.rect(-W, -H, W * 3, H * 3)
+      return p
+    }
+    const rims = [[1, '#c9f1f5'], [1.035, '#4f9fb8'], [1.1, C.navy], [1.2, C.night]]
+    const sky = g.createLinearGradient(0, H / 2 - h * 0.5, 0, H / 2 - h * 0.18) // the light of the day comes from above
+    for (const [at, color] of [[0, '#8fecec'], [0.35, '#74e8e8'], [1, C.paper]]) sky.addColorStop(at, color)
+    g.save()
+    g.filter = `blur(${h * 0.018 * scale}px)`
+    for (const [k, color] of day ? rims : [[1.2, C.navy], [1.1, '#4f9fb8'], [1.035, '#c9f1f5'], [1, sky]]) (g.fillStyle = color), g.fill(shape(k), 'evenodd')
+    g.restore()
+  }
   const line = (g, text, x, y, size, color, { weight = 500, alpha = 1, align = 'left' } = {}) => {
     g.save()
     font(g, size, weight)
@@ -354,5 +375,5 @@ const motion = (() => {
     const t = new URLSearchParams(location.search).get('t')
     if (t !== null) window.ready.then(() => window.renderAt(Number(t)), (e) => (document.body.textContent = `window.ready failed: ${e}`))
   }
-  return { get ready() { return ready() }, page, film, still, C, clamp, mix, smooth, out, into, both, hash, spring, ringing, along, blend, rgb, spot, font, lay, say, line, get scale() { return scale } }
+  return { get ready() { return ready() }, page, film, still, C, clamp, mix, smooth, out, into, both, hash, spring, ringing, along, blend, rgb, spot, font, lay, say, dawn, line, get scale() { return scale } }
 })()

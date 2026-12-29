@@ -83,7 +83,7 @@
             cam: { zoom: 1 + 0.05 * smooth(u / 4.6) + leap * 0.4, rx: 0.02 * Math.sin(u), ry: 0.05 * Math.sin(u * 0.8) },
             glass: u > 2.65 ? { x: mix(x, W / 2, leap), y, h: ghost.h * (1 + leap * 11), lean: clamp((motion.along([[2.7, 0.3], [3.6, 0.05], [4.3, 0]], u))), turn: 0.05 * Math.sin(u * 2), seen: 0, fill: 0 } : null,
             far: 0.35 * (1 - leap),
-            over: (g) => leap > 0.4 && ((g.globalAlpha = smooth((leap - 0.4) / 0.6)), (g.fillStyle = C.paper), g.fillRect(0, 0, W, H), (g.globalAlpha = 1)),
+            over: (g) => motion.dawn(g, S * along([[4.93, 0], [5.2, 1.0, Math.sqrt]], u)), // it brings the day in with it
           }
         }),
       )

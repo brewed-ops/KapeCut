@@ -430,6 +430,17 @@ const motion = (() => {
     g.drawImage(sheets.get('paper'), -W * 0.06 + move, -H * 0.06, W * 1.12, H * 1.12)
     g.restore()
   }
+  /** The paper is still in the shadow it came out of: k 1 to 0. Its far end gets the light first. */
+  const shade = (g, k) => {
+    if (dry || k <= 0) return
+    const f = g.createLinearGradient(0, 0, W * 0.25, H)
+    f.addColorStop(0, `rgba(18,16,14,${clamp(k * 0.7)})`)
+    f.addColorStop(1, `rgba(18,16,14,${clamp(k * 1.3)})`)
+    g.save()
+    g.fillStyle = f
+    g.fillRect(-W, -H, W * 3, H * 3)
+    g.restore()
+  }
   /** A line from a thing to its words: a slanted piece, a level piece, then the words are typed on it. */
   const callout = (g, u, part, [x, y], { side = 1, gone = 0 } = {}) => {
     const s = u - part.from
@@ -682,5 +693,5 @@ const motion = (() => {
     const t = new URLSearchParams(location.search).get('t')
     if (t !== null) window.ready.then(() => window.renderAt(Number(t)), (e) => (document.body.textContent = `window.ready failed: ${e}`))
   }
-  return { get ready() { return Promise.all(loading) }, page, film, mark, still, C, clamp, mix, smooth, out, into, both, hash, spring, ringing, along, blend, rgb, under, spot, chart, sleeper, flyer, paper, callout, way, on, trail, font, lay, title, typed, slip, circle, poof, picture, run, ring, sheet, mottle, get dry() { return dry }, get scale() { return scale } }
+  return { get ready() { return Promise.all(loading) }, page, film, mark, still, C, clamp, mix, smooth, out, into, both, hash, spring, ringing, along, blend, rgb, under, spot, chart, sleeper, flyer, paper, shade, callout, way, on, trail, font, lay, title, typed, slip, circle, poof, picture, run, ring, sheet, mottle, get dry() { return dry }, get scale() { return scale } }
 })()

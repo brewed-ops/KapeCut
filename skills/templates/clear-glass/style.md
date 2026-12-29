@@ -50,7 +50,7 @@ The bands are light on a wall and not a gradient under a page: at least half of 
 
 23 to 26 s, five Scenes. The first Scene goes from one sheet to ten in 1.4, then all of it is slowed by the glass. The order is made in even steps of 0.36. The light comes at about two thirds of the way in, after 0.7 of almost nothing; the eyes open 0.35 after it is full. The end has 1.2 without a move but the light going out.
 
-Every cut goes through the glass: it comes at the lens and the next Scene is what is seen in it; it sinks out at the bottom and comes in at the top; it stays in its place while the list closes round it; the sheets open and it goes on.
+Every cut goes through the glass: it comes at the lens and the next Scene is what is seen in it, day in the shape of the clear one, which opens over about 0.5 s and across the cut (`motion.dawn`), so that dark never turns to white in a Frame; it sinks out at the bottom and comes in at the top; it stays in its place while the list closes round it; the sheets open and it goes on.
 
 ## Avoid
 

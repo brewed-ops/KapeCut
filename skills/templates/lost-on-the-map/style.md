@@ -54,7 +54,7 @@ Colour is only on what counts now: at most three countries are lit, and each goe
 
 26 to 28 s, six Scenes. The stops of the search come 0.95, 0.8, 0.65, 0.5, 0.38, 0.3, 0.26 apart, then "wait" holds for 0.6. The pull back takes 1.15 and then nothing moves for more than a second but one breath. That is the loudest moment, and it is silent.
 
-Cuts hide in one thing that fills the picture: the camera falls off the map and lands on paper; the pen's ring opens into a hole; the lens dives into the white of the photo and comes back out of the white of the plan, before it is cut open; the yellow phone becomes a yellow country. The last Scene flies the way of the first one to its end.
+Cuts hide in one thing that fills the picture: the camera falls off the map and the paper comes up out of the dark in its own shadow, the same way the map goes, and gets its light in the 0.4 s after it lands (`motion.shade`), so that dark never turns to white in a Frame; the pen's ring opens into a hole; the lens dives into the white of the photo and comes back out of the white of the plan, before it is cut open; the yellow phone becomes a yellow country. The last Scene flies the way of the first one to its end.
 
 ## Avoid
 

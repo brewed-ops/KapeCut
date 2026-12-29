@@ -89,7 +89,7 @@
             motion.title(g, u, one, { spread: 0.35, gone: away })
             motion.title(g, u, two, { spread: 0.4, gone: away })
           },
-          (u) => ({ soft: along([[0, 6], [0.6, 14], [1.2, 5], [4.4, 5], [5.1, 9]], u), bend: along([[0, 0.03], [0.55, 0.18], [1.2, 0.03]], u), focus: [0.5, 0.52], flash: u >= SEES && u < SEES + 0.034 ? 1 : 0 }),
+          (u) => ({ soft: along([[0, 6], [0.6, 14], [1.2, 5], [4.4, 5], [5.1, 9]], u), bend: along([[0, 0.03], [0.55, 0.18], [1.2, 0.03]], u), focus: [0.5, 0.52], flash: u >= SEES && u < SEES + 0.034 ? 0.8 : 0 }),
         ),
       )
       window.ready = motion.ready

@@ -31,6 +31,7 @@
             // blurred until it has gone over them: they are clear only behind it
             back: (g) => motion.say(g, u, line, { weight: 600, each: 0.05, long: 0.7, sharp: (at) => smooth((x + S * 0.10 - at) / (S * 0.16)), gone: smooth((u - 3.75) / 0.4), shift: 0.1 }),
             glass: { x, y: (ghost.y + ghost.h / 2) + S * 0.02 * Math.sin(u * 3.2) - S * 0.03 * crouch + fall * S * 1.15, h: ghost.h, lean: 0.22 * speed - 0.08 * ringing(u - 2.6, 9, 3), turn: 0.05 * Math.sin(u * 2.1), squash: 1 - 0.1 * crouch + 0.22 * fall },
+            over: (g) => u < 0.36 && motion.dawn(g, S * along([[0, 1.0], [0.1, 1.2], [0.36, 4.6, (k) => k * k]], u), true), // the day goes on opening
             far: 0.12,
           }
         }),

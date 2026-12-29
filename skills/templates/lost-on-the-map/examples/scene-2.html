@@ -42,12 +42,13 @@
             motion.mark(g, W * 0.9, H * 0.8)
 
             g.save()
-            g.translate(cx, cy - (1 - fall) * S * 0.9)
+            g.translate(cx, cy + (1 - fall) * S * 0.9)
             g.scale(push, push)
             g.rotate(-0.012 * u)
             g.translate(-cx, -cy)
             motion.mark(g, cx, cy)
             motion.paper(g, paper.color)
+            motion.shade(g, along([[0, 0.46], [0.1, 0.23], [0.42, 0]], u)) // and then it lies in the light
             motion.typed(g, u, later, { face: { weight: 700, stretch: 75, track: -0.02 }, each: 0.032, block: '#23211f' })
             motion.circle(g, cx, cy + S * 0.003, S * 0.215, S * 0.066, out((u - ring.from) / 0.42, 2), { color: ring.color, wide: S * 0.006, turns: 1.2 })
             g.restore()
