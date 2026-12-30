@@ -1,5 +1,5 @@
 import { app, BrowserWindow, clipboard, dialog, Menu, nativeTheme, net, powerMonitor, protocol, shell, type WebContents } from 'electron'
-import { existsSync, readFileSync, realpathSync, rmSync, statSync, writeFileSync } from 'node:fs'
+import { existsSync, readFileSync, realpathSync, rmSync, statSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { join, resolve, sep } from 'node:path'
 import { pathToFileURL } from 'node:url'
@@ -17,7 +17,7 @@ import { savedNews } from './saved-news'
 import { askClose, closeQuestion } from './ask-close'
 import { endExport, exporting, handleExport } from './export'
 import { EDIT_ROLES, menuTemplate, type EditRole, type MenuModel } from './menu'
-import { addRecent, removeRecent } from './recent-projects'
+import { addRecent, recentProjects, removeRecent } from './recent-projects'
 import { readActivity } from './activity-file'
 import { ACTIVITY } from '../renderer/crew/activity'
 import { ownNotesWrite, writeNoteImage, writeNotes } from './notes-files'
@@ -75,7 +75,6 @@ const sameName = (file: string) => file.normalize().toLowerCase() // as a Mac an
 let opens = 0 // which open of a Project this is: the page's own reloads keep it, opening a Project again does not
 let stopWatch = () => {}
 const rendererDir = join(__dirname, '../renderer')
-const recentFile = () => join(app.getPath('userData'), 'recent-projects.json')
 const sessionFile = () => join(app.getPath('userData'), 'session.json')
 const settingsFile = () => join(app.getPath('userData'), 'settings.json')
 const MAX_CLIPBOARD = 64 * 1024 // a prompt, never a file's worth
@@ -87,16 +86,8 @@ const isFolder = (dir: unknown) => {
   }
 }
 
-// The list as saved, folders that are gone included: a drive plugged back in brings them back.
-function savedRecent(): string[] {
-  try {
-    const list: unknown = JSON.parse(readFileSync(recentFile(), 'utf8'))
-    return Array.isArray(list) ? list.filter((d) => typeof d === 'string') : []
-  } catch {
-    return [] // first launch, or an unreadable list: start without recents
-  }
-}
-const readRecent = () => savedRecent().filter(isFolder)
+const recent = recentProjects(join(app.getPath('userData'), 'recent-projects.json'))
+const readRecent = () => recent.saved().filter(isFolder)
 
 // File-based hand-off: an agent saves a Scene, the viewer reloads it. The old Project's watch stops first.
 function useProject(win: BrowserWindow, dir: string) {
@@ -135,7 +126,7 @@ let studying: ReturnType<typeof handleStudy> | undefined
 let connecting: ReturnType<typeof handleConnect> | undefined
 
 // KAPECUT_TRUST=1 (the e2e tests and shots, never the installed app): no folder is asked about.
-const known = knownProjects(join(app.getPath('userData'), 'known-projects.json'), savedRecent)
+const known = knownProjects(join(app.getPath('userData'), 'known-projects.json'), recent.saved)
 const asksNobody = !app.isPackaged && process.env.KAPECUT_TRUST === '1'
 /** Whether this folder may be opened (ADR 0024). A film KapeCut does not know is asked about first, once: until then nothing of it is read by the page or the AI. */
 async function mayOpen(win: BrowserWindow, dir: string) {
@@ -152,12 +143,8 @@ async function openProject(win: BrowserWindow, dir: string) {
   if (!(await mayOpen(win, dir))) return
   if (agent && !(await agent.leave())) return 'Your AI is still working on this film'
   await studying?.stop()
+  await recent.change((list) => addRecent(list, resolve(dir))).catch((e) => console.error('[kapecut] could not save recent Projects:', e)) // the Project still opens
   useProject(win, dir)
-  try {
-    writeFileSync(recentFile(), JSON.stringify(addRecent(savedRecent(), projectDir!)))
-  } catch (e) {
-    console.error('[kapecut] could not save recent Projects:', e) // the Project still opens
-  }
   win.webContents.reload()
 }
 
@@ -593,11 +580,7 @@ app.whenReady().then(async () => {
     readRecent().includes(dir) ? openProject(win, dir) : `${dir} is not a recent Project`,
   )
   // Off the list only: the folder is never touched, and an open Project stays open (#18). Resolves to the new list.
-  handle('project:removeRecent', (_e, dir: unknown) => {
-    const recent = removeRecent(savedRecent(), dir) // the saved list, so no other entry goes with it
-    writeFileSync(recentFile(), JSON.stringify(recent))
-    return recent.filter(isFolder)
-  })
+  handle('project:removeRecent', async (_e, dir: unknown) => (await recent.change((list) => removeRecent(list, dir))).filter(isFolder))
   handle('project:choose', async () => {
     const pick = await dialog.showOpenDialog(win, { title: 'Open a Project folder', properties: ['openDirectory'] })
     if (!pick.canceled && pick.filePaths[0]) return openProject(win, pick.filePaths[0])
