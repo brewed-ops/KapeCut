@@ -554,14 +554,13 @@ export function wireTimeline(fps: number, tr: ReturnType<typeof createTransport>
       end() {
         for (const row of rows) (row.classList.remove('held'), shiftRow(row, 0))
       },
-      save: (by, parts, changes) =>
-        inTurn(() => {
-          const now = audio.list()
-          const there = (list: readonly number[]) => list.flatMap((n) => placeIn(before, now, n) ?? [])
-          const [lead] = there(free)
-          if (lead === undefined) hand.save(parts > 1 ? `Move ${parts} Parts` : 'Move Part', changes)
-          else select.moveBoth(there(places), lead, now[lead].start + by, parts, changes)
-        }),
+      save(by, parts, changes) {
+        const now = audio.list()
+        const there = (list: readonly number[]) => list.flatMap((n) => placeIn(before, now, n) ?? [])
+        const [lead] = there(free)
+        if (lead === undefined) hand.save(parts > 1 ? `Move ${parts} Parts` : 'Move Part', changes)
+        else select.moveBoth(there(places), lead, now[lead].start + by, parts, changes)
+      },
     }
   }
   const moveLane = (i: number, file: string, start: number, hold?: string) => {
@@ -763,7 +762,7 @@ export function wireTimeline(fps: number, tr: ReturnType<typeof createTransport>
   // a click), and the first and last Frame it covers.
   let span: { from: number; x: number; caught?: Catch; far: boolean; frames: [number, number] } | null = null
   let pressed: { i: number; file: string; x: number } | null = null // a press on a Strip, until it moves NEAR px: then it is a click
-  const partDrag = wirePartDrag({ track, scale: k, snapping, edges, sounds: soundsAlong, clip: (part) => parts.clips().find((c) => c.part.id === part.id && c.part.scene === part.scene)?.el, select, hand, goTo, pause: () => tr.pause(), held: (on) => (parts.hold(on), holdLayout(on)) })
+  const partDrag = wirePartDrag({ track, scale: k, snapping, edges, sounds: soundsAlong, clip: (part) => parts.clips().find((c) => c.part.id === part.id && c.part.scene === part.scene)?.el, select, hand, goTo, pause: () => tr.pause(), keepRows: parts.hold, drag })
   const partPoints = wirePartPoints({ fps, box: $('part-lanes'), lanes: parts, edges, hand, select, pause: () => tr.pause() })
   const around = wireMarquee({
     track,
