@@ -236,7 +236,7 @@ header #export-status.done { flex-shrink: 1; overflow: hidden; text-overflow: el
 #stage-well { flex: 1; min-height: 0; margin: 0 5px 5px; display: grid; place-content: center; border-radius: 3px; background: var(--stage); overflow: hidden; }
 #connect-bar { flex: none; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 12px; padding: 4px 9px 9px; }
 
-/* The panel (docs/design/settings-reference.png): section nav on the left, a header naming the section, cards of rows
+/* The panel: section nav on the left, a header naming the section, cards of rows
    with the label and a line about it on the left and the control on the right. */
 #settings-panel { width: min(860px, calc(100vw - 96px)); height: min(580px, calc(100dvh - 96px)); max-width: none; max-height: none; margin: auto; padding: 0; border: 1.5px solid var(--frame); border-radius: var(--radius-float); background: var(--bg); color: var(--text); box-shadow: var(--shadow); overflow: hidden; }
 #settings-panel[open] { display: grid; grid-template-columns: 200px minmax(0, 1fr); }
