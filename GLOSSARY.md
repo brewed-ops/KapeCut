@@ -242,8 +242,12 @@ _Avoid_: history, activity feed
 `.kapecut/activity.jsonl` in the Project, where the Agent adds one line per step, so the Crew goes to the exact Part (ADR 0010). An extra: without it the Crew follows the saves.
 _Avoid_: Crew log (that is the panel), session log
 
+**Crew sounds**:
+The small sounds of what the Crew does, live and in a Replay build (ADR 0026). Made by KapeCut, never part of the film or an Export. One switch in the Crew menu.
+_Avoid_: sound effects (those are the film's)
+
 **Replay build**:
-A fast, staged showing of a finished Project being put together by the Crew, started by the user and labelled as a replay. Never the Agent's work as it happens.
+A fast, staged showing of a finished Project being put together by the Crew, started by the user and labelled as a replay. At its end the film bursts out over the whole window and plays. Never the Agent's work as it happens.
 _Avoid_: live build, simulation
 
 **Template**:

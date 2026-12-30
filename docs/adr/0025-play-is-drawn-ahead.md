@@ -41,7 +41,7 @@ A file that held two things while a Scene drew, or that cannot be read: nothing 
 - A record is only ever added to, and each picture has its own sum. One cut off or broken is good up to there, and goes on from there; anything else that goes wrong costs the time to draw.
 
 **Not in the way.** All windows share one graphics card. The window draws a picture in pieces and waits for the card after each: 8 ms while the AI works or the user just pressed something, 24 ms while a light Scene plays
-by itself with a second in reserve, whole when nothing else goes on or the Stage shows pictures: each one more is there before a heavier Scene comes. It holds still during an Export, the AI's check, a Replay build and while the editor loads.
+by itself with a second in reserve, whole when nothing else goes on or the Stage shows pictures: each one more is there before a heavier Scene comes. It holds still during an Export, the AI's check and while the editor loads. During a Replay build it goes on at 8 ms, and draws that one's pictures too (ADR 0026), which are not kept on disk.
 
 **A Scene should be light all the same.** Heavy ones cost the Export and the check too. Nearly always it is one of two things: `ctx.filter` for each letter or stroke, which costs a layer for every call, and
 `imageSmoothingQuality = 'high'` on a picture made larger. Both have a twin that looks the same at a tenth. The Templates use those now, `SKILL.md` says how, and the check

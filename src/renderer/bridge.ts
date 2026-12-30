@@ -223,11 +223,14 @@ export type Bridge = {
   /** settings.json in app data. Each setter resolves to the value saved; main refuses idle minutes but 1 to 120 and a
    *  theme not in Theme. setTheme also repaints the page (the preload keeps data-theme on <html>). */
   settings: {
-    get(): Promise<Settings>
+    /** hushed: a hidden run, where nothing of the Crew is heard. */
+    get(): Promise<Settings & { hushed?: true }>
     setIdleMinutes(n: number): Promise<number>
     setTheme(t: Theme): Promise<Theme>
     /** Whether the Crew's cursors fly for what the Agent saves (#76). */
     setLiveCursors(on: boolean): Promise<boolean>
+    /** Whether the Crew is heard (ADR 0026). */
+    setCrewSounds(on: boolean): Promise<boolean>
     /** Whether a drag on the Timeline catches on what is near (#95). */
     setSnapping(on: boolean): Promise<boolean>
     /** Whether the safe zone shows over the picture (#88). */

@@ -159,6 +159,7 @@ const LIST = [
     items: [
       { id: 'connect', label: 'Connect my AI program' },
       { id: 'live-cursors', label: 'Live cursors' },
+      { id: 'crew-sounds', label: 'Crew sounds' },
       { id: 'replay-build', label: 'Replay build', keys: ['R'] },
       { id: 'guide', label: 'Guide' },
       { id: 'keys', label: 'Keys' },

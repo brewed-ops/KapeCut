@@ -259,8 +259,11 @@ test('a Scene that throws in a join says so, and is well again once it is fixed;
       await page.keyboard.press('k')
     }
     await page.evaluate(() => document.querySelectorAll<HTMLIFrameElement>('.stage iframe').forEach((f) => ((f.contentWindow as any).slow = 80)))
-    await play()
-    await expect(say).toContainText('a.html and b.html drawn at once is more than this computer can do in time')
+    // Not in the first Play when that begins before KapeCut knows that nothing is drawn ahead of these Scenes.
+    await expect(async () => {
+      await play()
+      await expect(say).toContainText('a.html and b.html drawn at once is more than this computer can do in time', { timeout: 500 })
+    }).toPass({ timeout: 30_000 })
   })
 })
 

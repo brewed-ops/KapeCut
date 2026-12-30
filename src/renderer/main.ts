@@ -52,6 +52,7 @@ import { wireSelect } from './timeline/select-ui'
 import { wireTimeline } from './timeline/timeline-ui'
 import { wireCode } from './code/code-ui'
 import { wireCrew } from './crew/crew-ui'
+import { sounds } from './crew/sound-ui'
 import { wireLive } from './crew/live-ui'
 import { wireStyleScreen } from './style/style-screen'
 import { wireSaveTemplate } from './style/save-template'
@@ -601,10 +602,11 @@ async function openProject(dir: string, opened: Project & { name: string }, path
     },
     now: () => {
       const loop = tl.range.loop()
-      return { frame: tr.frame, speed: tr.speed, loop: loop && { from: frameAt(loop.start, project.fps), to: frameAt(loop.end, project.fps) } }
+      return { frame: replay.covers() ? 0 : tr.frame, speed: tr.speed, loop: loop && { from: frameAt(loop.start, project.fps), to: frameAt(loop.end, project.fps) } }
     },
     piece: (): number | null => {
-      if (exporting || exportQueued || viewerPaused || looking || tr.reloading || replay.running()) return null
+      if (exporting || exportQueued || viewerPaused || looking || tr.reloading) return null
+      if (replay.running() && !tr.playing) return AT_WORK // the film plays right after
       // Pictures play whatever the card does, so the more there are before a heavier Scene the better. A light Scene draws itself meanwhile.
       if (tr.playing) return ahead.draws(layout.locate(tr.time).file ?? '') || ahead.reserve(tr.frame, tr.speed < 0 ? -1 : 1, RESERVE) < RESERVE ? WHOLE : WITH_PLAY
       if (run.working() || carried.carrying() || Date.now() - touched < 1000) return AT_WORK
@@ -619,6 +621,7 @@ async function openProject(dir: string, opened: Project & { name: string }, path
   let soft: { one: Read } | undefined // the Stage shows one of those pictures
   let own = 0 // bumped each time a Scene draws itself: a picture on its way is not wanted any more
   const WAITS = 1000 // ms
+  let pictured = 0 // how often the Stage had another picture of the film
   let lastNew = 0 // when the Stage last had another picture, or began to play
   const SLOW = 60 // ms the graphics card takes for a Frame of a heavy Scene, at least
   const timed = new Map<number, 'now' | 'slow'>() // by the page (Slot.v): one is being drawn, or took that long
@@ -667,6 +670,7 @@ async function openProject(dir: string, opened: Project & { name: string }, path
       if (shown !== slot) show(slot)
       joined.hidden = false
       soft = { one }
+      pictured++
       lastNew = performance.now()
     }
     void (one.pictures ? put() : one.there.then(() => (one.pictures && reads.get(frame) === one ? put() : undefined))).catch(() => {}) // the next Frame has another
@@ -701,7 +705,7 @@ async function openProject(dir: string, opened: Project & { name: string }, path
     else if (problem) showSceneError(slot.file, problem)
     else stage.querySelector('.error')?.remove()
     if (slot.error) return show(slot)
-    if (replay.covers()) return // pictures of the film hide it (#79)
+    if (replay.covers()) return ahead.look() // pictures of the film hide it (#79), and what it plays next is drawn
     if (exporting) return // an Export may be drawing the viewer's own pages, so only the labels move
     ahead.look()
     if (tr.playing && !held && !problem && showKept(frameAt(t, project.fps), slot)) return smooth.left()
@@ -729,6 +733,7 @@ async function openProject(dir: string, opened: Project & { name: string }, path
     }
     const passed = () => {
       if (me !== draws) return
+      pictured++
       joined.hidden = true
       soft = undefined
       if (!slot.drawError) return
@@ -780,6 +785,7 @@ async function openProject(dir: string, opened: Project & { name: string }, path
   $('timeline').hidden = false
   new ResizeObserver(() => (slots.forEach((s) => fit(project.size, s.frame)), fit(project.size, joined))).observe(well)
   const audio = createAudio(new AudioContext()) // one per page: switching Projects reloads the page
+  sounds.use(audio.context)
   const tr = wireTransport(project.fps, render, audio, takeTime(dir), () => (replay.running() ? undefined : tl.range.loop()), () => (carried.end(), live.giveWay()), still) // a replay plays the whole film. The Crew gives way to any (ADR 0022)
   const hand = wirePartEdits({
     fps: project.fps,
@@ -952,6 +958,7 @@ async function openProject(dir: string, opened: Project & { name: string }, path
   })
   tl.showNotes(notes)
   // Before this page's own listeners for saves, so a save ends a replay first.
+  const oneSize = new Set<string>()
   const replay = wireReplay({
     tr,
     size: project.size,
@@ -964,16 +971,27 @@ async function openProject(dir: string, opened: Project & { name: string }, path
     keepTabs: panels.keep,
     front: panels.show,
     urlOf: projectUrl,
-    moment: (t) => layout.locate(t).sceneTime,
-    frame: async (file, t) => {
-      const slot = slots.get(file)!
-      if (slot.error) throw new Error(slot.error)
-      await draw(slot, t)
-      const canvas = canvasOf(slot)
-      if (!canvas) throw new Error(`${file} has no canvas`)
-      return canvas
+    // By the window that draws ahead (ADR 0025), so a heavy Scene never holds up the Crew. sharp: as large as the window. None of them is kept (quick).
+    picture: async (t, sharp) => {
+      const { file, sceneTime } = layout.locate(t)
+      const slot = file === undefined ? undefined : slots.get(file)
+      if (!slot || slot.error || slot.total === undefined || file === undefined) return null
+      const { w, h } = project.size
+      const wide = Math.min(innerWidth, (innerHeight * w) / h) * Math.min(2, devicePixelRatio || 1)
+      const small = Math.min(1, sharp ? wide / w : Math.sqrt(SMALL_ONE / (w * h)))
+      const ask = (scale: number) => kapecut.ahead.draw({
+        file, v: slot.v, at: sceneTime, piece: AT_WORK, quick: true, size: project.size, fps: project.fps, scale,
+        given: { edits: handEdits.of(file), captions: captionsOf(file), ground: getComputedStyle(stage).backgroundColor },
+      })
+      const page = slot.v + (sharp ? 0.5 : 0)
+      let answer = oneSize.has(page + file) ? null : await ask(small)
+      if (answer && 'no' in answer && small < 1) oneSize.add(page + file) // a page that draws at its own size only
+      if (oneSize.has(page + file)) answer = await ask(1)
+      if (!answer || !('picture' in answer)) return null
+      return createImageBitmap(new Blob([answer.picture], { type: 'image/jpeg' }), { resizeWidth: Math.round(w * small), resizeQuality: 'medium' })
     },
-    drawn: () => drawing,
+    drawn: () => pictured,
+    sounds,
   })
   // What a save of someone else changed is carried out by the Crew (#118), over the film as it is now.
   const carried = wireShow({
@@ -1444,7 +1462,6 @@ async function openProject(dir: string, opened: Project & { name: string }, path
     // In the reload queue, so a save waits for the Export instead of swapping the Scene page under it.
     queue = queue
       .catch(() => {})
-      .then(replay.settled) // it may draw the same pages
       .then(() => Promise.race([drawing, new Promise((r) => setTimeout(r, 3000))])) // and so may a join, or a Scene that never ends
       .then(async () => {
         const audio = await exportSounds()
@@ -2046,7 +2063,9 @@ state
     })
     // Something an Agent has to know of: more than which way in it was.
     const told = () => kapecut.brief.get().then((b) => !!b && (b.way === 'follow' || !!b.notes.trim()), () => false)
-    const live = wireLive(opened, !(await settingsNow.catch(() => null))?.cursorsOff)
+    const kept = await settingsNow.catch(() => null)
+    sounds.wire(kept)
+    const live = wireLive(opened, !kept?.cursorsOff)
     if (current) {
       void wireAgentStatus(opened) // shows Connect once it knows which face it has
       projectState = project === SET_UP ? 'set-up' : !project ? 'error' : 'begun' in project ? 'started' : 'ready'

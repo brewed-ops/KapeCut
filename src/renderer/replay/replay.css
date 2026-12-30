@@ -19,25 +19,25 @@ main:not([data-replay]) #replay-state, [data-replay] :is(#play-state, #frame-no)
 #replay-stage { position: absolute; inset: 0; z-index: 1; pointer-events: none; } /* over the Note marks, under the cursors */
 #replay-stage .cover { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: 12px; background: var(--replay-stage); pointer-events: auto; }
 #replay-stage .film { position: absolute; inset: 0; width: 100%; height: 100%; }
-#replay-stage .done { font: 11px/var(--lead-label) var(--mono); }
 #replay-stage .eyebrow { color: var(--replay-text); }
 #replay-stage p { margin: 0; color: var(--replay-dim); font-size: 13px; line-height: var(--lead-dense); }
 #replay-stage .key { padding: 12px 20px 13px; border: 0; border-radius: 8px; background: var(--keycap); box-shadow: 0 5px 0 var(--keycap-edge); color: var(--on-crew); font: 600 15px/var(--lead-label) var(--mono); cursor: pointer; }
 #replay-stage .key:focus-visible { outline: 2px solid var(--accent); outline-offset: 7px; }
 #replay-stage .key.down { translate: 0 4px; background: var(--accent); color: var(--bg); box-shadow: 0 1px 0 var(--keycap-edge); }
 
-/* The Stage's title row while the Crew builds: what is being placed, and that it is a replay. Outside the picture, whose first line
-   is often a big title. The row's own words and tools, which take no click before the film plays, make room for it. */
-#replay-now { flex: 1 1 0; min-width: 0; display: flex; align-items: center; gap: 12px; }
+/* The Stage's title row while the Crew builds says that it is a replay. The row's own words and tools, which take no click before the film plays, make room for it. */
+#replay-now { flex: 1 1 0; min-width: 0; display: flex; justify-content: flex-end; }
 main:not(:is([data-replay='press'], [data-replay='build'], [data-replay='back'])) #replay-now, :is([data-replay='press'], [data-replay='build'], [data-replay='back']) #view .titlebar > :not(.title, #replay-now) { display: none; }
-#replay-now .chips { flex: 1 1 0; min-width: 0; display: flex; gap: 12px; }
-#replay-now .chips > span { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; color: var(--text); font: 500 11px/var(--lead-label) var(--sans); white-space: nowrap; }
-#replay-now i { color: var(--dim); font-style: normal; }
-#replay-now b { font-weight: 500; }
 #replay-now .badge { flex: none; display: flex; align-items: center; color: var(--text); font: 600 11px/var(--lead-label) var(--mono); white-space: nowrap; }
 #replay-now .badge::before { content: ''; width: 6px; height: 6px; margin-right: 6px; border-radius: 50%; background: var(--accent); }
-@container (width < 640px) { #replay-now i { display: none; } } /* the dot says whose it is */
-@container (width < 400px) { #replay-now .badge span, #replay-now .chips > :nth-child(2):not(:last-child) { display: none; } } /* the Scene and the newest piece */
+@container (width < 400px) { #replay-now .badge span { display: none; } }
+
+/* The burst (ADR 0026): the film leaves its panel for the whole window, in the top layer, where it stays while it plays. */
+#stage:popover-open { position: fixed; inset: 50% auto auto 50%; margin: 0; padding: 0; border: 0; max-width: none; max-height: none; overflow: hidden; transform-origin: 50% 50%; }
+#stage.homing { transition: transform var(--dur-s) var(--ease-spring); }
+#replay-ground.homing { opacity: 0; transition: opacity var(--dur-s) var(--ease-out); }
+#replay-ground { width: 100vw; height: 100vh; max-width: none; max-height: none; margin: 0; padding: 0; border: 0; background: var(--replay-stage); }
+#crew-layer:popover-open { width: 100vw; height: 100vh; max-width: none; max-height: none; margin: 0; padding: 0; border: 0; background: none; }
 
 /* Not there yet, or not part of it: Notes and the safe zone wait for the film to play. */
 [data-replay]:not([data-replay='play']) :is(#marks, #zone, #note-lane > *), [data-replay] :is(#code-text, #code-problem, #crew-lines, #crew-empty) { visibility: hidden; }
@@ -46,13 +46,6 @@ main:not(:is([data-replay='press'], [data-replay='build'], [data-replay='back'])
 :is(#scene-list, #file-list) > .replay-waits > *, #scene-list:has(> :first-child.replay-waits)::before { opacity: 0; }
 #scene-list > .replay-waits { border-radius: var(--tile-radius); outline: 1px solid var(--frame); outline-offset: -1px; }
 #swatches > .replay-waits { opacity: 0.25; }
-
-/* The clips as they are built. A clip in hand is lighter by --lit, and may spring past its row. */
-[data-replay]:not([data-replay='play']) {
-  & #part-lanes > [data-lane] { overflow: visible; }
-  & #part-lanes button { background: color-mix(in srgb, white calc(var(--lit, 0) * 100%), var(--lane)); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--lane) 65%, var(--on-crew)); }
-  & .strips > div { background-color: color-mix(in srgb, white calc(var(--lit, 0) * 100%), var(--crew-scenes)); }
-}
 
 /* What the code and review members write, over the panels' own text, which stays as it was. */
 [data-replay] :is(#code, #crew-log) { position: relative; }

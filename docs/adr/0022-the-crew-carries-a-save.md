@@ -54,5 +54,7 @@ seconds once it is saved, which is a way of showing it, not the time it took. Th
 **The check is seen.** While KapeCut looks the film over, the Strip of the Scene it is at is lit, and the bar says "Checking Scene 3 of 6". The check runs
 in a window of its own (ADR 0021) and says so as a Scene's turn comes, so the number cannot run ahead of the work.
 
+**It is heard** (ADR 0026): something taken hold of, something set down, a letter, a flight. Only what a cursor truly does, quietly, at most six sounds a second. "Crew sounds" in the Crew menu turns it off.
+
 Considered: playing the show first and the film after (it would hold back what is on the disk, and Export with it); asking the AI
 to describe its changes (more calls, and it could be wrong); fixed-length moves (they cannot be taken over halfway).

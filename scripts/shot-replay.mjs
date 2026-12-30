@@ -46,9 +46,9 @@ const wav = (seconds) => { // a click on every half second
   for (let i = 0; i < n; i++) b.writeInt16LE(Math.round(26000 * Math.exp(-(i % 4000) / 500) * Math.sin(i / 3)), 44 + i * 2)
   return b
 }
-const STILLS = [0, 0.2, 0.45, 0.7, 0.8, 1.5, 2.6, 2.7, 2.8, 4, 6.5, 6.9, 7.2, 7.35, 7.45, 7.55, 7.7, 8.1]
-const LOOKS = [0, 0.45, 2.7, 4.1, 7.45, 8.1]
-const END = 9 // s: past the start of the film, with the last ones home
+const STILLS = [0, 0.1, 0.3, 0.6, 1, 1.5, 2.2, 3, 4, 5, 6, 7, 8, 8.5, 8.8, 9, 9.2, 9.3, 9.45, 9.7]
+const LOOKS = [0, 0.45, 2.7, 5, 8.8, 9.25]
+const END = 10.5 // s: past the start of the film, with the last ones home
 
 async function shootFilm(shape, w, h) {
   const dir = mkdtempSync(join(tmpdir(), 'kapecut-replay-'))
@@ -76,7 +76,8 @@ async function shootFilm(shape, w, h) {
       }
     })
     await page.locator('#replay').click()
-    await page.locator('#replay-stage .key').waitFor() // the pictures are made
+    await page.locator('#replay-stage .key').waitFor()
+    await page.waitForTimeout(5000) // the sharp pictures; without them it builds with small ones
     const took = []
     const pass = async (n) => took.push(...(await page.evaluate(async (n) => {
       const ms = []
@@ -106,17 +107,7 @@ async function shootFilm(shape, w, h) {
         await page.waitForTimeout(300)
         await page.keyboard.press('Escape')
         await page.evaluate(() => { for (let i = 0; i < 300; i++) window.kapecutCrew.frame(1 / 60) }) // the last cursors go home
-        if (look === 'small') {
-          // One Scene slow to draw: the Stage says it is getting ready
-          await page.evaluate(() => {
-            const w = document.querySelectorAll('#stage iframe')[3].contentWindow
-            const draw = w.renderAt
-            w.renderAt = async (t) => (await new Promise((r) => setTimeout(r, 1500)), (w.renderAt = draw)(t))
-          })
-          await page.keyboard.press('r')
-          await page.waitForTimeout(700)
-          await page.screenshot({ path: join(out, `${shape}-getting-ready.png`) })
-        } else await page.keyboard.press('r')
+        await page.keyboard.press('r')
         await page.locator('#replay-stage .key').waitFor()
         await page.screenshot({ path: join(out, `${shape}-${look}-key.png`) })
         at = 0
