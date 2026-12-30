@@ -9,7 +9,7 @@ import { followed, withJoins, type TimeShift } from '../renderer/timeline/strip-
 import { applyChanges, changesBetween } from './changes'
 import { EDITS, readHandEdits, readHandChange, writeHandEdits, type HandEdits } from './hand-edits'
 import { createHandWins, type HandWins, type Lost } from './hand-wins'
-import { staysUnder } from './file-under'
+import { inside, staysUnder } from './file-under'
 import { forgetCopied, lastOwnWrite, markCopied, markLanded, overSaves, ownLanded, readNow, readText, unlessHalf, writeOwned } from './owned-writes'
 import { createUndoList, type UndoList, type UndoNames } from './undo-list'
 import { MAX_LISTED } from '../renderer/files/kind'
@@ -29,7 +29,7 @@ export async function copyIn(dir: string, src: string): Promise<{ name: string; 
   if (!found?.isFile()) throw new Error(`${name} is not a file`)
   if (found.size > MAX_FILE) throw new Error(`${name} is over 1 GB`)
   const [real, root] = [await realpath(src), await realpath(dir)]
-  if (real.startsWith(root + sep)) return { name: relative(root, real).split(sep).join('/'), copied: false }
+  if (inside(root, real)) return { name: relative(root, real).split(sep).join('/'), copied: false }
   const ext = extname(name)
   for (let i = 1; i < 1000; i++) {
     const to = i === 1 ? name : `${name.slice(0, name.length - ext.length)}-${i}${ext}`

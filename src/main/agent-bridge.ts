@@ -1,11 +1,12 @@
 import { execFile } from 'node:child_process'
 import { appendFileSync, mkdtempSync, realpathSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { homedir, tmpdir } from 'node:os'
-import { isAbsolute, join, relative } from 'node:path'
+import { join, relative } from 'node:path'
 import { runAgent, type Run } from './agent-run'
 import { agentArgs, agentEnv, CALLED, claudeSettings, effortEnv, failed, itsEnv, launchLine, logLine, readsLimited, realFolders, RUNNABLE, scrub, sharedTools, signInNames, toolFolders, type AgentAside, type AgentEvent, type AgentName, type End, type Reach } from './agents'
 import { handle } from './app-sender'
 import { openAsks, putState, readState, scenesNow, type Asks } from './film/files'
+import { inside } from './file-under'
 import { inner, work, type Job, type Work } from './film/run'
 import { MAX_ASK, type Ask, type Doing, type Fault, type Left } from '../renderer/agent/film'
 import { findOnPath, findProgram } from './setup-checks'
@@ -25,10 +26,6 @@ const KEPT = 2000 // events a page loaded again hears
 const TOGETHER = 80 // ms of a page's text that go to the window as one
 const ALIVE = 1000 // ms without other news after which a sign of life is told
 
-const holds = (dir: string, path: string) => {
-  const rel = relative(dir, path)
-  return !rel || (rel.split(/[\\/]/)[0] !== '..' && !isAbsolute(rel))
-}
 const real = (path: string) => {
   try {
     return realpathSync.native(path)
@@ -147,7 +144,7 @@ export function handleAgent(o: { project: () => string | null; data: string; rea
     if (o.studying?.()) throw new Error('KapeCut is still studying your video')
     // All in it may be written: so no home folder and no whole disk.
     const project = real(open)
-    if ([homedir(), o.data].some((dir) => holds(project, real(dir)))) throw new Error('This film lies loose among your other files, where your AI must not work. Make a new one with File > New project')
+    if ([homedir(), o.data].some((dir) => !relative(project, real(dir)) || inside(project, real(dir)))) throw new Error('This film lies loose among your other files, where your AI must not work. Make a new one with File > New project')
     return { open, project }
   }
   /** One run, as the page knows it. first: the AI it begins with. prompt: for the film; null: only what was asked for. */
