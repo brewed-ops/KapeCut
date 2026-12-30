@@ -397,6 +397,26 @@ test('what each save changed is kept in the hidden folder, and the replay tells 
   )
 })
 
+test('a Scene that is saved in steps is replayed in them: its Parts first, then their drawings in the order they came', async () => {
+  const two = `[{ id: 'sky', lane: 'layout', label: 'sky', from: 0.2, to: 1.8, box: { x: 10, y: 10, w: 90, h: 20 } }, { id: 'sun', lane: 'layout', label: 'sun', from: 0.6, to: 1.8, box: { x: 10, y: 50, w: 40, h: 40 } }]`
+  await withFilm(
+    async ({ page, dir }) => {
+      const file = join(dir, '.kapecut', 'film', 'history.json')
+      const kept = () => (existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')).saves.length : 0)
+      const drawn = (...ids: string[]) => scene(two).replace('</script>', `const draw = {}\n${ids.map((id) => `draw.${id} = () => {}`).join('\n')}\n</script>`)
+      for (const [i, ids] of [['sun'], ['sun', 'sky']].entries()) {
+        writeFileSync(join(dir, 'one.html'), drawn(...ids))
+        await expect.poll(kept).toBe(i + 1)
+      }
+      await pass(page, 8) // the live Crew is done with it
+      await reach(page, 'build', 0.2)
+      const told = await page.evaluate(() => (window as unknown as { kapecutReplay(): { steps: { what: string; says: string }[] } }).kapecutReplay().steps.filter((s) => / drawn$/.test(s.what)).map((s) => s.says))
+      expect(told).toEqual(['sun drawn', 'sky drawn'])
+    },
+    { parts: two },
+  )
+})
+
 test('with reduced motion nothing flies: clips fade in whole, and the Stage opens (#79)', async () => {
   await withFilm(async ({ page }) => {
     await page.emulateMedia({ reducedMotion: 'reduce' })

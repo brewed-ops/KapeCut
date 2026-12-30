@@ -6,7 +6,7 @@ to a second at a time. And nothing of it was heard.
 
 **A Replay build is that film's build, with the user's film in it.** `replay/replay.ts` has its beats, curves and numbers, in Frames since the key, as a pure function of the film,
 of where things are in the window (`Room`) and of the Frame. Up to 72 arrows build the film; then they come together, the film spools back and bursts out over the whole window, where it plays.
-It takes 9.6 s whatever the film's length. In a film of thousands of Parts some 64 clips are carried and the rest appear.
+It takes 9.6 s whatever the film's length. In a film of thousands of Parts some 80 clips are carried and the rest appear.
 
 **Every arrow does something that is so.** At first most of them flew to a random place or took up a clip again that lay in its place already. Someone who looks closely must be able to follow the
 build, so `replay/steps.ts` takes the film apart into steps, each with a name of its own that no other step has: a clip comes, its start and its end are drawn out, its words are typed, its Part gets its place,
@@ -14,9 +14,11 @@ size, colour and turn on the Stage, its easing, its row in the list, the lines o
 end, and for nothing else. A small film has as many steps as a large one shows, for it is shown in more detail; one with almost nothing in it has fewer arrows.
 
 - **From empty to finished, in the order of the film.** A Part comes to the Timeline and in a picture of its own to the Stage at the same time. No picture is shown twice, and the Stage only goes forward.
-- **In the order it was made, where that is known.** `replay/history.ts` puts down what each save changed: what came and went, which times, words, colours, sizes, places and easings were given another value, when, and
-  whether the AI, KapeCut's check or the user did it. A replay then shows each correction once, from the value there was to the one there is. One that was taken back is not shown, and where the last known
+- **In the order it was made, where that is known.** `replay/history.ts` puts down what each save changed: what came and went, which times, words, colours, sizes, places and easings were given another value, which Parts got their drawing or another one
+  (a long Scene is saved in steps, ADR 0022), when, and whether the AI, KapeCut's check or the user did it. A replay then shows each correction once, from the value there was to the one there is. One that was taken back is not shown, and where the last known
   value is not the film's own nothing is said. Without a history the film is told from what it is, and no correction is spoken of.
+- **No arrow goes where nothing is seen.** The code, the list of Parts and the easing are those of one Scene or Part at a time, so an arrow works there only while they are its own. A row of the Timeline that is out of view gets
+  none: they would hang at its edge.
 - **The history is small and stays here**: `.kapecut/film/history.json` in the Project, at most 150 saves, 600 values and 1 MB, written whole and one after the other. It is read as anybody's file: checked, and
   as good as none when it is wrong. No Export and no Template has a file of that folder. A film that is only opened gets none, and one of more than 1500 things has none. A change made while KapeCut was closed is put down without the replay saying who made it.
 

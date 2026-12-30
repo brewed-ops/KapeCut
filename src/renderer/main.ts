@@ -983,9 +983,11 @@ async function openProject(dir: string, opened: Project & { name: string }, path
   // Before this page's own listeners for saves, so a save ends a replay first.
   const oneSize = new Set<string>()
   // How the film is made, a save at a time, for its Replay build (ADR 0026)
+  const pageText = (file: string) => fetch(projectUrl(file), { cache: 'no-store' }).then((r) => (r.ok ? r.text() : Promise.reject(new Error(String(r.status)))))
   const making = wireHistory({
     begun: sessionStorage.getItem(FIRST_SCENE) === dir,
     film: () => ([...slots.values()].some((s) => s.error || s.total === undefined) ? null : filmNow(layout.rows(), film, (p) => (p.id ? givenOf(slots.get(p.file), p.id, handEdits.saved(p.file)) : undefined), project.audio)),
+    page: pageText,
     read: kapecut.project.history,
     write: (history) => kapecut.project.keepHistory(dir, history),
   })
@@ -1056,7 +1058,7 @@ async function openProject(dir: string, opened: Project & { name: string }, path
     time: () => tr.time,
     go: (t) => (tr.playing || exporting || replay.running() || tr.seek(t), drawing.then(() => shown && there(shown))),
     enters: live.enters,
-    page: (file) => fetch(projectUrl(file), { cache: 'no-store' }).then((r) => (r.ok ? r.text() : Promise.reject(new Error(String(r.status))))),
+    page: pageText,
     unsaved: () => unsaved.things(),
     cover: () => {
       const { slot, sceneTime } = slotAt(tr.time)

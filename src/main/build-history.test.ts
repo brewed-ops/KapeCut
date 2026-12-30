@@ -8,7 +8,7 @@ let dir: string
 beforeEach(() => void (dir = mkdtempSync(join(tmpdir(), 'kapecut-history-'))))
 afterEach(() => rmSync(dir, { recursive: true, force: true }))
 const file = () => join(dir, '.kapecut', 'film', 'history.json')
-const history = (n = 1) => ({ version: 1, film: { strips: [{ key: 'a.html', file: 'a.html', start: 0, end: n }], parts: [], sounds: [] }, base: [], saves: [{ at: n, by: 'ai', came: ['a.html'], gone: [], fixed: [] }] })
+const history = (n = 1) => ({ version: 1, film: { strips: [{ key: 'a.html', file: 'a.html', start: 0, end: n }], parts: [], sounds: [] }, draws: { 'a.html b': 'x1' }, base: [], saves: [{ at: n, by: 'ai', came: ['a.html'], gone: [], fixed: [], drew: [], redrew: [] }] })
 
 test('it is kept in the hidden folder of the Project, and read back as it was', async () => {
   expect(await readHistory(dir)).toBeNull()

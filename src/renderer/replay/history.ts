@@ -1,11 +1,13 @@
 import type { FilmNow } from '../crew/changes'
-import { asHistory, storyOf, withFilm, type By, type History, type Story } from './story'
+import { asHistory, drawsOf, storyOf, withFilm, type By, type History, type Story } from './story'
 
 type Wiring = {
   /** This page has the film's first Scene, just made: all of its making is seen. */
   begun: boolean
   /** The film as it is now; null while a Scene of it does not open. */
   film(): FilmNow | null
+  /** The text of a Scene's page as it is on the disk. */
+  page(file: string): Promise<string>
   read(): Promise<unknown>
   write(history: History): Promise<void>
 }
@@ -14,7 +16,7 @@ type Wiring = {
  * Keeps how the film is made (ADR 0026), a save at a time. Nothing waits for it, and nothing but a Replay build reads it: one that cannot be
  * read or written is as good as none. A film that is only looked at has none written into its folder.
  */
-export function wireHistory({ begun, film, read, write }: Wiring) {
+export function wireHistory({ begun, film, page, read, write }: Wiring) {
   let history: History | null = null
   let by: By | null = null
   let opened = false
@@ -36,7 +38,12 @@ export function wireHistory({ begun, film, read, write }: Wiring) {
       if (!now) return
       opened = true
       const at = Date.now()
-      line = line.then(() => ((history = withFilm(history, now, who, at, begun)), keep()))
+      const files = [...new Set(now.strips.map((s) => s.file))]
+      const pages = Promise.all(files.map(async (file) => [file, await page(file)] as const)).then((all) => drawsOf(new Map(all)), () => undefined)
+      line = line.then(async () => {
+        history = withFilm(history, now, who, at, begun, await pages)
+        await keep()
+      })
     },
     story(): Story | null {
       const now = history && film()

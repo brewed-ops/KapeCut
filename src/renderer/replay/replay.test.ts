@@ -2,7 +2,7 @@ import { expect, test } from 'vitest'
 import { currentPart, type FilmPart, type PartLane } from '../viewer/parts'
 import { cardAt, clipAt, cuesIn, END, FIRST, handAt, handsThere, LAST, markAt, panOf, planReplay, PLAY_AT, replayAt, tapOf, typing, type Film, type Plan, type Room } from './replay'
 import { linesAbout } from './steps'
-import { filmNow, storyOf, withFilm, type History } from './story'
+import { drawsOf, filmNow, storyOf, withFilm, type History } from './story'
 
 // A replay is a pure function of the film, where things are in the window, and the Frames since the key (#78, ADR 0026).
 const part = (lane: PartLane, start: number, end: number, more: Partial<FilmPart> = {}): FilmPart => ({
@@ -351,7 +351,7 @@ test('whatever flies is in the hand of an arrow', () => {
 test('a film of an hour with thousands of Parts: all are there at the end, and the arrows carry no more than they can', () => {
   const plan = planReplay(long)
   expect(plan.clips).toHaveLength(3900)
-  expect(plan.clips.filter((c) => c.flies).length).toBeLessThanOrEqual(65)
+  expect(plan.clips.filter((c) => c.flies).length).toBeLessThanOrEqual(81)
   expect(plan.steps.length).toBeLessThanOrEqual(570)
 })
 
@@ -473,4 +473,50 @@ test('each correction is shown once, from the value there was to the one there i
   expect(clipAt(plan, at, i, after.b)!.left).toBeCloseTo(0)
   expect(clipAt(plan, at, i, END)).toMatchObject({ left: 0, part: 1 })
   for (const l of flights(plan)) if (!['home', 'together'].includes(l.why)) expect(plan.steps.some((s) => s.what === l.why)).toBe(true)
+})
+
+test('a film saved in steps is built in those steps: all its Parts first, then each is drawn, in the order it was', () => {
+  const [w, box] = [(id: string, from: number) => word(id.toUpperCase(), from), (id: string, from: number) => ({ ...word(id.toUpperCase(), from), lane: 'layout' as const })]
+  const parts = [w('title', 0.5), box('barn', 1.5), box('tree', 2.5), box('well', 3.5), w('end', 6)]
+  const code = (...ids: string[]) => drawsOf(new Map([['one.html', ids.map((id) => `draw.${id} = () => 1`).join('\n')]]))
+  let h: History | null = null
+  for (const ids of [['title', 'end'], ['title', 'end', 'well'], ['title', 'end', 'well', 'barn'], ['title', 'end', 'well', 'barn', 'tree']]) h = withFilm(h, state(parts), 'ai', ids.length, true, code(...ids))
+  const f = { ...told(), parts, story: storyOf(h, state(parts)) }
+  const plan = planReplay(f)
+  const drawn = plan.steps.filter((s) => s.what.endsWith(' drawn'))
+  expect(drawn.map((s) => s.says)).toEqual(['WELL drawn', 'BARN drawn', 'TREE drawn'])
+  expect(drawn.map((s) => s.on.on)).toEqual(['mark', 'mark', 'mark'])
+  expect(Math.max(...plan.clips.map((c) => c.land))).toBeLessThan(drawn[0].a + 9)
+  const own = plan.views.filter((v) => v.own && v.part !== null).map((v) => f.parts[v.part!].label)
+  expect(own).toEqual(['TITLE', 'END', 'WELL', 'BARN', 'TREE'])
+})
+
+test('of many Parts none is drawn before one of an earlier save, and nothing is done to one on the Stage before it is drawn', () => {
+  // Long ones that are in each other's pictures, saved in another order than that of the film
+  const parts = Array.from({ length: 24 }, (_, i) => ({ ...word(`P${i}`, 0.3 * i), end: 0.3 * i + 5, to: 0.3 * i + 5, lane: 'layout' as const }))
+  const ids = parts.map((p) => p.id!)
+  const code = (n: number) => drawsOf(new Map([['one.html', ids.filter((_, i) => (i * 7) % 24 < n).map((id) => `draw.${id} = () => 1`).join('\n')]]))
+  let h: History | null = null
+  for (const n of [0, 5, 9, 14, 19, 24]) h = withFilm(h, state(parts), 'ai', n, true, code(n))
+  const story = storyOf(h, state(parts))!
+  const plan = planReplay({ ...told(), parts, story })
+  const save = new Map(story.drew.map((d) => [d.key, d.save]))
+  const drawn = plan.steps.filter((s) => s.what.endsWith(' drawn'))
+  expect(drawn).toHaveLength(24)
+  const order = drawn.map((s) => save.get(plan.clips[s.clip].key)!)
+  expect(order).toEqual([...order].sort((a, b) => a - b))
+  for (const d of drawn) for (const s of plan.steps) if (s.mark && s.clip === d.clip) expect(s.a).toBeGreaterThanOrEqual(d.a)
+})
+
+test('no arrow goes to a row of the Timeline that is out of view, and nothing is heard there', () => {
+  const f = FILMS['1 Scene, 19 Parts']
+  const under = f.parts.map((p) => p.lane === 'light')
+  const plan = planReplay({ ...f, unseen: { clips: [false, ...under], moves: true, sounds: [true] } })
+  const spots = plan.hands.flatMap((h) => h.way.flatMap((l) => [l.from, l.to]))
+  expect(spots.filter((s) => s.on === 'lane' || (s.on === 'clip' && under[s.i - 1]))).toEqual([])
+  expect(plan.cues.filter((c) => c.x?.on === 'clip' && under[c.x.i - 1])).toEqual([])
+  // They are in the film all the same
+  expect(plan.clips.every((c) => c.land <= LAST)).toBe(true)
+  for (const [i, p] of f.parts.entries()) if (under[i]) expect(plan.lines.some((l) => l.did === `${p.label} placed`)).toBe(true)
+  expect(plan.steps.some((s) => s.what.endsWith(' light'))).toBe(true)
 })

@@ -1,7 +1,7 @@
 import type { Member } from '../crew/motion'
 import { currentPart, fullColour, lightColours, PART_EASES } from '../viewer/parts'
 import type { Clip, Film, Rect, View } from './replay'
-import type { Fix } from './story'
+import { BY, type Drew, type Fix } from './story'
 
 /**
  * What there is to do in a Replay build (ADR 0026): the film taken apart into true steps, each once and each with its reason. Pure, and
@@ -78,13 +78,18 @@ export function linesAbout(text: string, parts: readonly { id?: string; label: s
   return { lines, own, page, rest }
 }
 
-type Told = { film: Film; clips: readonly Clip[]; views: readonly View[]; moments: readonly number[]; here: readonly Member[]; fixes: readonly Fix[]; /** The last Frame of work. */ last: number }
+type Told = { film: Film; clips: readonly Clip[]; views: readonly View[]; moments: readonly number[]; here: readonly Member[]; fixes: readonly Fix[]; drew: readonly Drew[]; /** The last Frame of work. */ last: number }
 
 /** Every step of a film. Of a clip that no arrow brings there is none. */
-export function stepsOf({ film, clips, views, moments, here, fixes, last }: Told): Step[] {
+export function stepsOf({ film, clips, views, moments, here, fixes, drew, last }: Told): Step[] {
   const { scenes, parts, sounds, size } = film
   const steps: Step[] = []
-  const add = (s: Step) => void steps.push(s)
+  const under = film.unseen
+  // What is out of view is there in the end, but no arrow goes to it: it would hang at the edge of the Timeline
+  const add = (s: Step) => {
+    if (under && (s.on.on === 'clip' ? under.clips[s.on.i] : s.on.on === 'lane' && (s.on.lane === 'moves' ? under.moves : under.sounds[s.on.row]))) return
+    steps.push(s)
+  }
   const can = (m: Member, or: Member = 'scenes'): Member => (here.includes(m) ? m : here.includes(or) ? or : 'scenes')
   const partClip = (i: number) => scenes.length + i
   const colours = lightColours(parts).map((c) => c.color) // a swatch each
@@ -98,12 +103,13 @@ export function stepsOf({ film, clips, views, moments, here, fixes, last }: Told
     return t >= parts[i].start && t < parts[i].end
   }
   const busy = new Map<number, number>() // how many are at work on the picture of a view
-  /** When something is done to Part i on the Stage: while its picture is there. */
-  const onStage = (i: number, only?: number): number | undefined => {
+  const drawnAt = new Map<number, { at: number; stage: boolean }>() // when a Part gets its drawing, if that came later than itself
+  /** When something is done to Part i on the Stage: while its picture is there, and it is drawn. from, to: and then only. most: with so many at work there. */
+  const onStage = (i: number, only?: number, from = 0, to = last - 6, most = 8): number | undefined => {
     for (const view of only === undefined ? showing(i).filter((v) => !views[v].fix) : [only]) {
       const n = busy.get(view) ?? 0
-      const at = views[view].a + 11 + n * 2
-      if (n > 7 || at < clips[partClip(i)].land || at > last - 6) continue
+      const at = max(views[view].a + 11 + n * 2, from)
+      if (n >= most || at < clips[partClip(i)].land || at > to || at < (drawnAt.get(i)?.at ?? 0)) continue
       if (!shownAt(i, at)) continue
       busy.set(view, n + 1)
       return at
@@ -134,6 +140,29 @@ export function stepsOf({ film, clips, views, moments, here, fixes, last }: Told
     if (at + 12 > run.to) return // it is just there
     inList.set(parts[i].scene, mine + 1)
     return at
+  }
+
+  // The drawings come in the order they were saved: each save has the time from its first picture to that of the next one
+  const later = drew.flatMap((d) => {
+    const i = clips.findIndex((c) => c.key === d.key) - scenes.length
+    return d.again || i < 0 || !clips[partClip(i)].flies ? [] : [{ i, save: d.save }]
+  })
+  const saveOf = new Map(later.map((d) => [d.i, d.save]))
+  const pictured = views.flatMap((v) => (v.own && v.part !== null && saveOf.has(v.part) ? [{ part: v.part, a: v.a, save: saveOf.get(v.part)! }] : []))
+  const saves = [...new Set(later.map((d) => d.save))].sort((a, b) => a - b)
+  let earliest = 0
+  for (const save of saves) {
+    const from = max(earliest, pictured.find((v) => v.save >= save)?.a ?? 0)
+    const to = max(from, min(last - 14, (pictured.find((v) => v.save > save)?.a ?? last) - 4))
+    // On the Stage first the one its picture is for, then one whose clip is out of view: it is seen nowhere else
+    const first = ({ i }: { i: number }) => (pictured.some((v) => v.part === i) ? 0 : under?.clips[partClip(i)] ? 1 : 2)
+    const these = later.filter((d) => d.save === save).sort((a, b) => first(a) - first(b))
+    for (const [k, { i }] of these.entries()) {
+      const stage = boxOf(i) && parts[i].lane !== 'camera' ? onStage(i, undefined, from, to, 4) : undefined
+      const at = stage ?? min(last - 14, max(from + 7 + round((k * max(0, to - from - 7)) / these.length), clips[partClip(i)].land + 7))
+      drawnAt.set(i, { at, stage: stage !== undefined })
+      earliest = max(earliest, at)
+    }
   }
 
   for (const [i, s] of scenes.entries()) {
@@ -187,11 +216,22 @@ export function stepsOf({ film, clips, views, moments, here, fixes, last }: Told
     const box = boxOf(i)
     const stage = (what: string, says: string, who: Member, mark: Omit<Mark, 'box'>, len = 13, at: (Spot & { on: 'mark' })['at'] = 'corner', view?: number) => {
       const from = box && onStage(i, view)
-      if (!box || from === undefined) return
+      if (!box || from === undefined) return false
       const id = `${name} ${what}`
       add({ what: id, says, who, on: { on: 'mark', what: id, at }, len, clip: n, rank: 1, at: from, mark: { ...mark, box } })
+      return true
     }
     const plain = { draws: 'whole' as const, grow: [1, 1] as [number, number], by: [0, 0] as [number, number], turn: 0 }
+    // It was there without a drawing, and got one with a later save
+    const mine = drew.filter((d) => d.key === key)
+    const first = mine.find((d) => !d.again)
+    if (first) {
+      const { at, stage: there } = drawnAt.get(i)!
+      const one = { name: 'drawn', says: `${p.label} drawn${BY[first.by]}`, who: lane, at }
+      if (there) own({ ...one, on: { on: 'mark', what: `${name} drawn`, at: 'corner' }, len: 16, rank: 1, mark: { ...plain, grow: [1, 0.04], box: box! } })
+      else own({ ...one, on: { on: 'clip', i: n, at: 'body' }, len: 12, rank: 1, tap: true })
+    }
+    for (const [k, d] of mine.filter((d) => d.again).entries()) own({ name: `drawn again ${k}`, says: `${p.label} drawn again${BY[d.by]}`, who: d.by === 'check' ? 'review' : lane, on: { on: 'clip', i: n, at: 'body' }, len: 12, rank: 5, save: d.save, needs: [...needs], tap: true })
     if (box && lane !== 'camera') {
       stage('stands', `${p.label} at ${px(box.x)}, ${px(box.y)}`, lane, { ...plain, draws: 'lines', by: [size.w * 0.12, size.h * 0.08] }, 13, 'top')
       stage('width', `${p.label} ${px(box.w)} px wide`, lane, { ...plain, draws: 'wide', grow: [0.3, 1], says: `${px(box.w)} px` }, 14, 'right')
@@ -263,11 +303,11 @@ export function stepsOf({ film, clips, views, moments, here, fixes, last }: Told
 
   // The code: where each thing of the film is written
   const row = new Map<number, number>()
-  const code = (scene: number, clip: number, line: number, lines: readonly string[], about: string, rank: number) => {
+  const code = (scene: number, clip: number, line: number, lines: readonly string[], about: string, rank: number, needs?: string[]) => {
     const at = row.get(scene) ?? 0
     row.set(scene, at + 1)
     const text = lines[line].slice(0, 200)
-    add({ what: `code ${scene}:${line + 1}`, says: `line ${line + 1}, ${about}`, who: 'code', on: { on: 'code', scene, row: at }, len: 14 + min(20, ceil(text.trim().length / 4)), clip, rank, code: { scene, line, text } })
+    add({ what: `code ${scene}:${line + 1}`, says: `line ${line + 1}, ${about}`, who: 'code', on: { on: 'code', scene, row: at }, len: 14 + min(20, ceil(text.trim().length / 4)), clip, rank, needs, code: { scene, line, text } })
   }
   for (const [i, s] of scenes.entries()) {
     const text = film.code?.[i]
@@ -275,7 +315,7 @@ export function stepsOf({ film, clips, views, moments, here, fixes, last }: Told
     const mine = parts.flatMap((p, n) => (p.scene === i && clips[partClip(n)].flies ? [n] : []))
     const { lines, own, page, rest } = linesAbout(text, mine.map((n) => parts[n]))
     page.forEach((line, k) => code(i, i, line, lines, s.file, 0.9 + k * 0.3))
-    own.forEach((all, k) => all.slice(0, 12).forEach((line, r) => code(i, partClip(mine[k]), line, lines, parts[mine[k]].label, 1.2 + r * 0.6)))
+    own.forEach((all, k) => all.slice(0, 12).forEach((line, r) => code(i, partClip(mine[k]), line, lines, parts[mine[k]].label, 1.2 + r * 0.6, r ? [`part ${mine[k]} drawn`] : undefined)))
     rest.slice(0, 90).forEach((line, k) => code(i, i, line, lines, s.file, 7 + k * 0.4))
   }
 

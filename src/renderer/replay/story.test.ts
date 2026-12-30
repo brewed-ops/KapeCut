@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest'
 import type { FilmPart } from '../viewer/parts'
-import { asHistory, filmNow, MOST_BYTES, MOST_FIXES, MOST_SAVES, MOST_THINGS, saveOf, storyOf, withFilm, type History } from './story'
+import { asHistory, drawsOf, filmNow, MOST_BYTES, MOST_FIXES, MOST_SAVES, MOST_THINGS, saveOf, storyOf, withFilm, type History } from './story'
 
 // How a film was made, and what a Replay build may say of it (ADR 0026)
 const rows = [{ file: 'one.html', start: 0, end: 10 }]
@@ -12,7 +12,7 @@ const made = (...films: ReturnType<typeof now>[]) => films.reduce<History | null
 test('each save keeps what came, went and got another value, by whom and when', () => {
   const was = now(word('plant', 1), word('pot', 3))
   expect(saveOf(was, now(word('plant', 1, wide(200)), word('fish', 5)), 'check', 77)).toEqual({
-    at: 77, by: 'check', came: ['one.html #fish'], gone: ['one.html #pot'], fixed: [{ key: 'one.html #plant', what: 'size', was: [300, 80], now: [200, 80] }],
+    at: 77, by: 'check', came: ['one.html #fish'], gone: ['one.html #pot'], fixed: [{ key: 'one.html #plant', what: 'size', was: [300, 80], now: [200, 80] }], drew: [], redrew: [],
   })
   expect(saveOf(was, was, 'ai', 1)).toBeNull()
 })
@@ -69,5 +69,21 @@ test('a file anyone can write: what is no history is none, and what is wrong in 
   const h = JSON.parse(JSON.stringify(made(now(word('plant', 1, wide(420))), now(word('plant', 1)))))
   for (const bad of [null, 3, 'x', [], {}, { ...h, version: 2 }, { ...h, film: null }, { ...h, film: { ...h.film, parts: [{ key: 'a' }] } }, { ...h, film: { ...h.film, strips: 'no' } }]) expect(asHistory(bad)).toBeNull()
   const odd = { ...h, saves: [...h.saves, null, { at: 'x', by: 'ai' }, { at: 1, by: 'nobody' }, { at: 1, by: 'ai', came: [3, 'ok'], gone: 'no', fixed: [{ key: 'a', what: 'size', was: 'x', now: [1, 2] }, { key: 'a', what: 'nothing', was: 1, now: 2 }] }] }
-  expect(asHistory(odd)!.saves.slice(h.saves.length)).toEqual([{ at: 1, by: 'ai', came: ['ok'], gone: [], fixed: [] }])
+  expect(asHistory(odd)!.saves.slice(h.saves.length)).toEqual([{ at: 1, by: 'ai', came: ['ok'], gone: [], fixed: [], drew: [], redrew: [] }])
+})
+
+const page = (...ids: string[]) => new Map([['one.html', ids.map((id) => `draw.${id.replace('!', '')} = () => fill(${id.length})`).join('\n')]])
+
+test('a film saved in steps: its Parts come first, then which of them each save drew, and which it drew again', () => {
+  const film = now(word('plant', 1), word('pot', 3), word('fish', 5))
+  let h = withFilm(null, film, 'ai', 1, true, drawsOf(page('plant')))
+  h = withFilm(h, film, 'ai', 2, true, drawsOf(page('plant', 'pot')))
+  h = withFilm(h, film, 'check', 3, true, drawsOf(page('plant!', 'pot', 'fish')))
+  expect(h!.saves.map((s) => [s.came.length, s.drew, s.redrew])).toEqual([[4, [], []], [0, ['one.html #pot'], []], [0, ['one.html #fish'], ['one.html #plant']]])
+  const story = storyOf(asHistory(JSON.parse(JSON.stringify(h))), film)!
+  expect(story.drew.map((d) => [d.key, d.save, d.again, d.by])).toEqual([['one.html #pot', 2, false, 'ai'], ['one.html #fish', 3, false, 'check'], ['one.html #plant', 3, true, 'check']])
+  // KapeCut closed and opened again: the same page is no new drawing
+  expect(withFilm(asHistory(JSON.parse(JSON.stringify(h))), film, 'ai', 4, false, drawsOf(page('plant!', 'pot', 'fish')))!.saves).toHaveLength(3)
+  // and one that could not be read is no change
+  expect(withFilm(h, film, 'ai', 4, false, undefined)!.saves).toHaveLength(3)
 })

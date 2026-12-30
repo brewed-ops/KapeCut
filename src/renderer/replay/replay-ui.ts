@@ -126,13 +126,20 @@ export function wireReplay(o: Wiring) {
       const pieces = all.filter((l) => l.entry === row).map((l) => ({ start: l.start, end: l.start + playSound(l, secondsOf(l) ?? 0).len }))
       return [{ row, pieces, sound: { name: file, start, end: start + len, volume: lane.volume } }]
     })
-    const plan: Plan = planReplay({ ...film, size: o.size, sounds: heard.map((h) => h.sound), values: film.parts.map((p) => o.values(p)), code: film.scenes.map((s) => pages.get(s.file)), story: o.story() }, calm)
-    planned = plan
-
     // What it all goes back to
     const before = { time: tr.time, focus: document.activeElement as HTMLElement | null, file: $('code-file').textContent }
     const tabsBack = o.keepTabs()
     const viewBack = o.showAll()
+    // A row that lies under the fold gets no arrow
+    const fold = rectOf(scroll)
+    const under = (r: Rect | null | undefined) => !!r && !!fold && (r.y + r.h / 2 > fold.y + fold.h || r.y + r.h / 2 < fold.y)
+    const clipRow = (p: FilmPart): Rect | null => {
+      const own = o.clip(p)
+      return own ? { x: 0, y: own.top, w: 0, h: own.bottom - own.top } : rectOf(track.querySelector(`[data-lane="${p.lane}"]`))
+    }
+    const unseen = { clips: [...film.scenes.map(() => false), ...film.parts.map((p) => under(clipRow(p)))], moves: under(rectOf($('moves'))), sounds: heard.map(({ row }) => under(rectOf($('lanes').children[row]))) }
+    const plan: Plan = planReplay({ ...film, unseen, size: o.size, sounds: heard.map((h) => h.sound), values: film.parts.map((p) => o.values(p)), code: film.scenes.map((s) => pages.get(s.file)), story: o.story() }, calm)
+    planned = plan
     const aside = [...main.querySelectorAll<HTMLElement>(ASIDE)].filter((el) => !el.inert)
 
     let f: number | null = null // Frames since the key, null before it

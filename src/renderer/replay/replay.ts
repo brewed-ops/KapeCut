@@ -28,6 +28,8 @@ export type Film = {
   /** The page of each Scene, as text; undefined for one not read. */
   code?: readonly (string | undefined)[]
   story?: Story | null
+  /** What of the Timeline is out of view: by clip, the dots, and by sound. */
+  unseen?: { clips: readonly boolean[]; moves: boolean; sounds: readonly boolean[] }
 }
 export type Lane = 'scenes' | PartLane
 export type Point = { x: number; y: number }
@@ -134,7 +136,7 @@ export type Plan = {
   cues: Cue[]
 }
 
-const MANY = 64 // clips that arrows carry
+const MANY = 80 // clips that arrows carry
 const MOST = VIEWS.length // pictures
 const GAP = 0.2 // s between two moments: any nearer they look alike
 const OWN = 22 // of the pictures, by which the last Part has come: what is left is for its details and for the film to go on
@@ -225,12 +227,14 @@ export function planReplay(film: Film, still = false): Plan {
   const flies = (i: number) => floor(i / step) !== floor((i - 1) / step)
   const names = namesOf(scenes, parts)
   const came = (i: number) => story?.came.get(names[i]) ?? 0
+  const drawn = new Map(story?.drew.flatMap((d) => (d.again ? [] : [[d.key, d.save]])))
+  const seenFrom = (i: number) => drawn.get(names[i]) ?? came(i) // with which save it is to be seen on the Stage
   const clips: Clip[] = [
     ...scenes.map((s) => ({ lane: 'scenes' as Lane, start: s.start, end: s.end, label: s.file })),
     ...parts.map((p) => ({ lane: p.lane as Lane, start: p.start, end: p.end, label: p.label })),
   ].map((c, i) => ({ ...c, key: names[i], land: 0, flies: flies(i), work: [] }))
 
-  const moments = momentsOf(film, clips, came)
+  const moments = momentsOf(film, clips, seenFrom)
   const comes = moments.reduce((last, m, i) => (m.own ? i : last), 0) // the last thing that is new
   const after = moments.length - comes - 1
   const room = MOST - (moments.at(-1)!.fix ? 1 : 0) // the last picture comes too late to put something right in it
@@ -256,10 +260,10 @@ export function planReplay(film: Film, still = false): Plan {
     })
     return { a, picture: i, cards, from, scene: m.scene, part: m.part, own: m.own, ...(m.fix && { fix: m.fix }), of }
   })
-  landAll(film, clips, views, came)
+  landAll(film, clips, views, came, (i) => seenFrom(i) > came(i))
 
   const here: Member[] = ['scenes', ...PART_LANES.filter((l) => parts.some((p) => p.lane === l)), ...(sounds.length ? ['sound' as const] : []), 'code', ...(parts.length ? ['review' as const] : [])]
-  const steps = timed(film, clips, stepsOf({ film, clips, views, moments: moments.map((m) => m.t), here, fixes: story?.fixes ?? [], last: LAST }), came)
+  const steps = timed(film, clips, stepsOf({ film, clips, views, moments: moments.map((m) => m.t), here, fixes: story?.fixes ?? [], drew: story?.drew ?? [], last: LAST }), came)
   if (!still) for (const s of steps) if (s.work) clips[s.clip].work.push({ a: s.a, b: s.b, ...s.work })
   const shown = still ? views.filter((_, i) => i % 3 === 0) : views
   const marks = still ? [] : steps.flatMap((s) => (s.mark ? [{ ...s, mark: s.mark }] : []))
@@ -268,7 +272,7 @@ export function planReplay(film: Film, still = false): Plan {
   for (const all of code.values()) all.forEach((s, row) => (s.on = steps.find((d) => d.what === s.what)!.on = { on: 'code', scene: s.code.scene, row })) // in the order they are written
 
   const lines: Plan['lines'] = steps.flatMap((s) => (s.quiet ? [] : [{ at: s.what.endsWith(' comes') ? s.b : s.a + 4, member: s.who, did: s.says }]))
-  clips.forEach((c) => !c.flies && lines.push({ at: c.land + 3, member: c.lane, did: `${c.label} placed` }))
+  clips.forEach((c, i) => (!c.flies || film.unseen?.clips[i]) && lines.push({ at: c.land + 3, member: c.lane, did: `${c.label} placed` }))
   for (const g of story?.gone ?? []) {
     const after = clips.reduce((at, c, i) => (came(i) <= g.save && c.land > at ? c.land : at), 0)
     lines.push({ at: min(after + 24, LAST - 4), member: 'scenes', did: `${g.name} taken out again` })
@@ -286,16 +290,17 @@ export function planReplay(film: Film, still = false): Plan {
   })
   const lights = still ? [] : lightsOf(film, clips, steps)
   const hands = still ? [] : handsOf(steps)
-  return { film, still, steps, clips, lines, pictures: moments.map((m) => m.t), views: shown, marks, code, dots, colours, hands, lights, cues: cuesOf(clips, shown, lights, hands, marks, still) }
+  return { film, still, steps, clips, lines, pictures: moments.map((m) => m.t), views: shown, marks, code, dots, colours, hands, lights, cues: cuesOf(clips, film.unseen?.clips ?? [], shown, lights, hands, marks, still) }
 }
 
 /** When each clip lies there: with its own picture, else between those beside it. A Part never before its Scene, nothing before what it was made after. */
-function landAll({ scenes, parts }: Film, clips: Clip[], views: readonly View[], came: (i: number) => number) {
+function landAll({ scenes, parts }: Film, clips: Clip[], views: readonly View[], came: (i: number) => number, later: (i: number) => boolean) {
   const n = scenes.length
   const order = [...clips.keys()].sort((a, b) => came(a) - came(b) || clips[a].start - clips[b].start || a - b)
   const at = new Map<number, number>()
   for (const v of views) {
     if (!v.own) continue
+    if (v.part !== null && later(n + v.part)) continue // it lies there before it is drawn
     if (v.part !== null) at.set(n + v.part, v.a + 9)
     else at.set(v.scene, v.a + 7)
   }
@@ -319,6 +324,7 @@ function landAll({ scenes, parts }: Film, clips: Clip[], views: readonly View[],
     before = max(before, at.get(i)!)
   }
   fill(max(before + 4, min(LAST - 90, before + gap.length * 4)))
+  for (const v of views) if (v.own && v.part !== null && later(n + v.part)) at.set(n + v.part, min(at.get(n + v.part)!, v.a + 4))
   for (const i of clips.keys()) clips[i].land = at.get(i)!
   // Scenes first: some Frames before the first thing in them
   for (const i of scenes.keys()) clips[i].land = max(17, min(clips[i].land, ...parts.flatMap((p, k) => (p.scene === i ? [clips[n + k].land - 9] : []))))
@@ -466,12 +472,13 @@ const ARP = [0, 2, 4, 3, 1, 4, 2, 3]
 const tone = (n: number) => 2 ** ((n - 60) / 12)
 
 /** Every sound, each on its picture: what lands, snaps, is grabbed or flies, and the soft bed that rises to the burst. */
-function cuesOf(clips: Clip[], views: View[], lights: Light[], hands: Hand[], marks: Plan['marks'], still: boolean): Cue[] {
+function cuesOf(clips: Clip[], unseen: readonly boolean[], views: View[], lights: Light[], hands: Hand[], marks: Plan['marks'], still: boolean): Cue[] {
   const cues: Cue[] = []
   const cue = (at: number, sfx: Sfx, level: number, x: Spot | null = null, rate = 1) => cues.push({ at, sfx, gain: db(level), rate, x })
   cue(0, 'key', -3)
   cue(1, 'pop', -13)
   clips.forEach((c, i) => {
+    if (unseen[i]) return
     if (still ? c.lane !== 'scenes' || i % max(1, round(clips.length / 24)) : !c.flies) return
     const x: Spot = { on: 'clip', i, at: 'body' }
     cue(c.land, c.lane === 'scenes' ? 'jug' : 'bubble', (c.lane === 'scenes' ? -9 : -13) - (still ? 6 : 0), x, 2 ** (SCALE[i % 8] / 24))
