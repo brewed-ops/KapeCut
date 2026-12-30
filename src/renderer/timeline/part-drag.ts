@@ -47,7 +47,7 @@ export function wirePartDrag(o: {
   held(on: boolean): void
 }) {
   const { track, snapping, select, hand } = o
-  let drag: { id: number; x: number; last: number; part: FilmPart; end?: PartEnd; far: boolean; move?: PartMove; own: Set<string>; by: number; along?: SoundsAlong; free(): void } | undefined
+  let drag: { id: number; x: number; last: PointerEvent; part: FilmPart; end?: PartEnd; far: boolean; move?: PartMove; own: Set<string>; by: number; along?: SoundsAlong; free(): void } | undefined
   const xOf = (e: PointerEvent) => e.clientX - track.getBoundingClientRect().left // in the track, so scrolling moves it too
   const finish = () => {
     const was = drag
@@ -85,7 +85,7 @@ export function wirePartDrag(o: {
     const { move, own, part, end, along } = drag
     if (!move) return
     o.edges.pull(e, drag.last)
-    drag.last = e.clientX
+    drag.last = e
     const raw = (xOf(e) - drag.x) / o.scale()
     const caught = snapping.catchAt([...move.edges(raw), ...(along?.edges(raw) ?? [])], e, { not: (p) => own.has(p.of) || !!along?.own.includes(p.of), fits: (by) => move.fits(raw + by) && raw + by >= (along?.least ?? -Infinity) - 1e-9 })
     const by = caught ? raw + caught.by : Math.max(move.near(raw), along?.least ?? -Infinity)
@@ -110,6 +110,6 @@ export function wirePartDrag(o: {
 
   return {
     /** Begins one from a press on a Part that can be edited; the track has the pointer captured. */
-    start: (e: PointerEvent, part: FilmPart, end?: PartEnd) => void (drag ??= { id: e.pointerId, x: xOf(e), last: e.clientX, part, end, far: false, own: new Set([`part ${partName(part)}`]), by: 0, free: onEscape(cancel) }),
+    start: (e: PointerEvent, part: FilmPart, end?: PartEnd) => void (drag ??= { id: e.pointerId, x: xOf(e), last: e, part, end, far: false, own: new Set([`part ${partName(part)}`]), by: 0, free: onEscape(cancel) }),
   }
 }

@@ -1,6 +1,5 @@
 import { $ } from '../dom'
 import { provide, type Command } from '../menus/commands'
-import { whoSince } from '../menus/turn'
 import { frameAt } from '../viewer/project-time'
 import { endMoments } from '../viewer/scene-layout'
 import { fileOf, stripOf, type Strip } from '../viewer/strips'
@@ -123,7 +122,6 @@ export function wireAdjust(o: { fps: number; strips: HTMLElement; drag: EdgeDrag
       const by = (t: number) => frameAt(t - time + 0.5 / fps, fps) // the nearest
       // Its neighbours' moments stay where they are in the film; the cuts it moves do not, nor what is inside a Scene that slides.
       const goes = (p: SnapPoint) => inScenes(p) && p.time > time - 1e-6 && p.time < (how === 'slide' ? end : time) + 1e-6
-      const who = whoSince()
       let last: number | undefined // Frames along, as it is drawn
       const draw = (frames: number, over: number) => {
         const px = o.scale()
@@ -175,15 +173,15 @@ export function wireAdjust(o: { fps: number; strips: HTMLElement; drag: EdgeDrag
           const long = (n: number) => rows[n].end - rows[n].start
           return how === 'roll' ? `${secs(long(places[0]) + frames / fps)} | ${secs(long(places[1]) - frames / fps)}  ${change(frames / fps)}` : `Starts at ${secs(start + frames / fps)}  ${change(frames / fps)}`
         },
-        drop(t) {
+        drop(t, who) {
           const now = film.scenes()
           const place = now === before ? i : placeIn(before, now, i)
           const again = place === undefined ? '' : find(how, place, edge)
           // The Agent may have saved meanwhile: only the very Strips the drag was about, still side by side, are changed. What an undo the user asked for made of them is.
-          const same = typeof again === 'object' && again.places.length === places.length && (who() === 'Undo' || again.places.every((p, n) => JSON.stringify(now[p]) === JSON.stringify(before[places[n]])))
+          const same = typeof again === 'object' && again.places.length === places.length && (who === 'Undo' || again.places.every((p, n) => JSON.stringify(now[p]) === JSON.stringify(before[places[n]])))
           const next = same && again.to(by(t))
           if (next && next.by === by(t)) return select.change(NAMES[how], { scenes: next.scenes }, [], select.now())
-          select.say(`${who()} changed ${fileOf(before[i])} or a Scene beside it while you dragged, so your drag was not saved. Look at it, then try again`)
+          select.say(`${who} changed ${fileOf(before[i])} or a Scene beside it while you dragged, so your drag was not saved. Look at it, then try again`)
           return false
         },
         click,

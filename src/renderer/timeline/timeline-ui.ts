@@ -14,6 +14,7 @@ import { playSound, type Placed } from '../viewer/sounds'
 import { follow, rubberband, rulerTicks, unrubberband, zoomAt, zoomed } from '../viewer/timeline'
 import type { createTransport } from '../viewer/transport'
 import { wireAdjust } from './adjust-ui'
+import { startDrag, type StartDrag } from './drag'
 import { wireEdgeDrag } from './edge-drag'
 import { wireJoins, type JoinFilm } from './join-ui'
 import { soundRows } from './sound-rows'
@@ -119,7 +120,19 @@ export function wireTimeline(fps: number, tr: ReturnType<typeof createTransport>
     layoutPending = false
     layout()
   }
-  const edges = wireEdgeDrag({ fps, track, scroll, snapping, scale: k, held: holdLayout })
+  /** A drag of something on the Timeline (drag.ts): a layout waits for it, and its readout and the line it caught on go with it. */
+  const drag: StartDrag = (el, press, kind) => {
+    holdLayout(true)
+    startDrag(el, press, {
+      ...kind,
+      end(dropped) {
+        kind.end(dropped)
+        if (lanesHeld === 1) (snapping.end(), edges.hide()) // else another one has them
+        holdLayout(false)
+      },
+    })
+  }
+  const edges = wireEdgeDrag({ fps, track, scroll, snapping, scale: k, drag })
   const pace = wirePace({ fps, select, strips, scroll, pause: () => tr.pause() })
   const trim = wireTrim({ fps, strips, drag: edges, select, film: trims, scale: k, layout: () => (layoutPending = true), setSpeed: pace.setSpeed })
   const adjusts = wireAdjust({ fps, strips, drag: edges, select, film: trims, scale: k, layout: () => (layoutPending = true) })
@@ -255,7 +268,7 @@ export function wireTimeline(fps: number, tr: ReturnType<typeof createTransport>
     strips.querySelector('.edge.picked')?.classList.remove('picked')
     const on = select.edge()
     const s = on && list[on.at]
-    if (!on || !s || s.off || !select.is('strip', on.at, s.file)) return edges.hide()
+    if (!on || !s || s.off || !select.is('strip', on.at, s.file)) return void (lanesHeld || edges.hide())
     strips.children[on.at]?.querySelector(`.edge.${on.edge}`)?.classList.add('picked')
     edges.show((on.edge === 'start' ? s.start : s.end) * k(), readoutOf(s.end - s.start, on.was))
   }
@@ -582,7 +595,7 @@ export function wireTimeline(fps: number, tr: ReturnType<typeof createTransport>
     // went NEAR px or more, so it is a drag, not a click.
     // x: in the track, so a view that scrolls under the pointer moves it too.
     // before: the list it began with. move: the picked Parts, which go along, `by` seconds.
-    let drag: { x: number; last: number; to: number; over: number; far: boolean; before: Audio[]; who(): string; group: readonly number[]; parts: readonly number[]; move?: PartMove; by: number; free(): void } | null = null
+    let drag: { x: number; last: PointerEvent; to: number; over: number; far: boolean; before: Audio[]; who(): string; group: readonly number[]; parts: readonly number[]; move?: PartMove; by: number; free(): void } | null = null
     // The one pointer dragging this block (counted in lanesHeld): another on it, or a capture on a child (a pen's other
     // button) bubbling here, is ignored.
     let heldBy: number | null = null
@@ -612,12 +625,12 @@ export function wireTimeline(fps: number, tr: ReturnType<typeof createTransport>
       shiftRow(row, live)
       const from = least() * k()
       const shown = lane.start * k() + live - from // px its start shows at, from the first place it can have
-      drag = { x: e.clientX + scroll.scrollLeft - ((shown < 0 ? unrubberband(shown, pad()) : shown) + from - lane.start * k()), last: e.clientX, to: lane.start, over: 0, far: false, before: audio.list(), who: whoSince(), group: all, parts, by: 0, free: onEscape(over) }
+      drag = { x: e.clientX + scroll.scrollLeft - ((shown < 0 ? unrubberband(shown, pad()) : shown) + from - lane.start * k()), last: e, to: lane.start, over: 0, far: false, before: audio.list(), who: whoSince(), group: all, parts, by: 0, free: onEscape(over) }
     })
     el.addEventListener('pointermove', (e) => {
       if (!drag || e.pointerId !== heldBy || !k()) return
       if (drag.far) edges.pull(e, drag.last)
-      drag.last = e.clientX
+      drag.last = e
       const dx = e.clientX + scroll.scrollLeft - drag.x
       const px = lane.start * k() + dx // where the block's start would be
       // A click (under NEAR px) moves nothing, so a start Claude set between Frames is not snapped by it.
