@@ -14,7 +14,8 @@ export const MAX_SPEED = 4
 /** The kinds of join, each with what it takes besides its length. */
 export const JOINS = { fade: [], dip: ['color'], push: ['side'], wipe: ['side'] }
 export const SIDES = ['right', 'left', 'top', 'bottom']
-const FIELDS = ['file', 'from', 'to', 'speed', 'hold', 'length', 'off', 'join']
+/** All an entry may say. */
+export const FIELDS = ['file', 'from', 'to', 'speed', 'hold', 'length', 'off', 'join']
 
 /** Entry `i` of `scenes` as an object. Throws a message for the user that names it. */
 export function readStrip(entry, i) {

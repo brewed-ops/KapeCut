@@ -127,13 +127,17 @@ const plays = {
     say({ type: 'assistant', message: { content: [{ type: 'text', text: 'A cup is filled. I made the words large.' }] } })
     say({ type: 'result', subtype: 'success', is_error: false })
   },
-  // One change, by a word of the request: bigger, away or edge (the words leave the picture, or half of them), mine (a hand edit), spelled (a caption), add captions, no captions, wait (for go-ask.txt), used-up.
+  // One change, by a word of the request: bigger, away or edge (the words leave the picture, or half of them), odd (settings no Scene has), torn (half a project.json), mine (a hand edit), spelled (a caption), add captions, no captions, wait (for go-ask.txt), used-up.
   async change() {
     const request = JSON.parse(text.slice(text.lastIndexOf('The request: ') + 13))
     say(started)
     while (/wait/.test(request) && !existsSync('go-ask.txt')) await new Promise((r) => setTimeout(r, 50))
     if (/used-up/.test(request) && !existsSync('plan-back.txt')) return plays['used-up']()
     const edit = (from, to) => writeFileSync('first-pour.html', readFileSync('first-pour.html', 'utf8').replace(from, to))
+    const film = (to) => writeFileSync('project.json', JSON.stringify({ ...JSON.parse(readFileSync('project.json', 'utf8')), ...to }))
+    if (/odd/.test(request)) film({ scenes: [{ file: 'first-pour.html', audio: { file: 'rain.wav', volume: 0.5 }, title: 'Pour' }] })
+    if (/torn/.test(request)) writeFileSync('project.json', '{ "scenes": [')
+    if (/project\.json does not work/.test(request) && !existsSync('stubborn.txt')) writeFileSync('project.json', JSON.stringify({ size: { w: 1080, h: 1920 }, scenes: ['first-pour.html'] }))
     if (/bigger/.test(request)) edit('80px', '107px')
     if (/away/.test(request)) edit('200, 600', '9000, 600')
     if (/edge/.test(request)) edit('200, 600', '900, 600')

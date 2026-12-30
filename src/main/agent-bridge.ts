@@ -246,9 +246,11 @@ export function handleAgent(o: { project: () => string | null; data: string; rea
     const where = place()
     const who = now ? null : ready(name)
     const asks = await asksOf(where.open)
-    const kept = asks.add({ text: text.trim(), ...(typeof scene === 'string' && scene && { scene: scene.slice(0, 300), ...(Number.isFinite(sceneTime) && { sceneTime: Math.round(Number(sceneTime) * 100) / 100 }) }) })
+    // The same once more while it waits, say a button pressed twice, is one request.
+    const twin = asks.all().find((a) => a.state === 'waiting' && a.text === text.trim() && a.scene === (typeof scene === 'string' && scene ? scene.slice(0, 300) : undefined))
+    const kept = twin ? Promise.resolve() : asks.add({ text: text.trim(), ...(typeof scene === 'string' && scene && { scene: scene.slice(0, 300), ...(Number.isFinite(sceneTime) && { sceneTime: Math.round(Number(sceneTime) * 100) / 100 }) }) })
     const picked = RUNNABLE.find((a) => a === name)
-    if (picked) now?.later?.set(asks.all().at(-1)!.id, picked)
+    if (picked) now?.later?.set((twin ?? asks.all().at(-1)!).id, picked)
     await kept
     if (now || !who) {
       if (!now && who === null) go(ready(name).agent, where, null) // the one it waited for ended meanwhile

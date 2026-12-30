@@ -20,6 +20,8 @@ in project.json is a **Strip**: one place of a Scene in the film, saying which p
   Any other entry is written back exactly as it was.
 - A bad entry is refused by number, file and field. A field KapeCut does not know is refused too: a typo such as `spede`
   would otherwise play the wrong film without a word. An older KapeCut refuses every film with an object in `scenes`.
+  Only after its own AI wrote does KapeCut take such a field out (`src/main/film/mend.ts`), as that user cannot; a sound in it
+  goes to `audio`. What it cannot put right by itself it asks the AI to.
 - `join`: how the Strip comes in from the one before it, over `length` seconds: `fade`, `dip` (with a `color`, black left out),
   `push` or `wipe` (with a `side`, the right left out). See Joins below. A new kind is added to `JOINS` with the code that draws it.
 
