@@ -1,11 +1,11 @@
 import { createHash } from 'node:crypto'
-import { lstat, mkdir, open, readFile, rm } from 'node:fs/promises'
+import { lstat, mkdir, open, rm } from 'node:fs/promises'
 import { join } from 'node:path'
 import type { Facts, Moment, Part, Teardown } from './study/shape'
 import { PARTS } from './study/shape'
 import { FOLLOW, hiddenHome } from './brief'
 import { staysUnder } from './file-under'
-import { forgetCopied, markCopied, writeAtomic } from './owned-writes'
+import { forgetCopied, markCopied, readText, writeAtomic } from './owned-writes'
 import { factsOf } from './study/moments'
 import { asSaid, momentOf } from './study/said'
 import type { Measured } from './study/study'
@@ -23,14 +23,16 @@ function pathOf(project: string, file: string) {
   if (!staysUnder(project, path)) throw new Error(`${FOLLOW} links outside the Project`)
   return path
 }
+/** null: none yet, or broken. Throws while another program holds it, as the study would begin anew over what was found. */
 async function read(project: string, file: string): Promise<Record<string, unknown> | null> {
+  const path = pathOf(project, file)
+  if ((await lstat(path).catch(() => null))?.size! > MOST) return null
+  const text = await readText(path)
   try {
-    const path = pathOf(project, file)
-    if ((await lstat(path)).size > MOST) return null
-    const json = JSON.parse(await readFile(path, 'utf8'))
+    const json = JSON.parse(text)
     return json?.version === 1 && typeof json.key === 'string' ? json : null
   } catch {
-    return null // none yet, or not readable
+    return null
   }
 }
 async function write(project: string, file: string, data: object, space?: number) {
@@ -101,12 +103,12 @@ export async function readMoments(project: string, key: string, facts: Facts[]):
 /** How a study stands on the disk, for the video at file: null when none was begun, or it was of another. */
 export async function readTeardown(project: string, file: string): Promise<Teardown | null> {
   const key = await keyOf(file).catch(() => '')
-  const measured = key && (await readMeasured(project, key))
-  if (!measured) return null
   try {
+    const measured = key && (await readMeasured(project, key))
+    if (!measured) return null
     const facts = factsOf(measured)
     return teardownOf(key, measured, facts, await readMoments(project, key, facts))
   } catch {
-    return null // somebody else's hand was in the file: measured again
+    return null // held, or somebody else's hand was in the file: measured again
   }
 }

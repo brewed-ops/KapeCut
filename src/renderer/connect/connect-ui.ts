@@ -4,7 +4,7 @@ import type { Problem, Progress } from '../../main/connect'
 import { kapecut } from '../bridge'
 import { $, errorText } from '../dom'
 import { ais, lookAis, useAi } from './ais'
-import { CHOICES, nameOf, otherReady, pickSays, problemView, progressView, readOn } from './words'
+import { CHOICES, nameOf, otherReady, pickSays, problemView, progressView, readOn, readsSays } from './words'
 
 // Connect your AI (#112), the one way in: connect(). What each step says is in words.ts, the work is main's.
 
@@ -107,7 +107,7 @@ function show(look: Connected, after: Ask['after'], to?: AgentName) {
       const button = document.createElement('button')
       const line = (tag: string, text: string) => Object.assign(document.createElement(tag), { textContent: text })
       const tag = look.used === agent ? 'In use' : look.states[agent] === 'ready' ? 'Signed in' : ''
-      button.append(line('b', name), ...(tag ? [line('em', tag)] : []), line('span', needs))
+      button.append(line('b', name), ...(tag ? [line('em', tag)] : []), line('span', needs), ...(agent === 'codex' && readsSays(look) ? [line('span', readsSays(look))] : []))
       button.addEventListener('click', () => void begin(agent))
       return button
     }),

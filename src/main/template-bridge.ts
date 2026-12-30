@@ -7,6 +7,7 @@ import { handle } from './app-sender'
 import { exporting } from './export'
 import { ranged } from './ranged'
 import { fileUnder } from './file-under'
+import { writeWhole } from './owned-writes'
 import { addFixed } from './project-files'
 import { dropOldStages, dropStage, encodedIn, finishTemplate, lookAtFilm, renameTemplate, stageTemplate, type Loaded, type Pick, type Stage } from './save-template'
 import { changeStyle, dropStyle, listAllTemplates, readStyle, templateAt, type Roots } from './templates'
@@ -142,7 +143,7 @@ export function handleTemplates(roots: Roots, projectDir: () => string | null, r
       throw err
     }
   })
-  handle('template:write', async (_e, data: Uint8Array, position: number) => void (await running().file.write(data, 0, data.byteLength, position)))
+  handle('template:write', async (_e, data: Uint8Array, position: number) => writeWhole(running().file, data, position))
   handle('template:finish', async (_e, stillAt: unknown) => {
     const { file, stage, stop: ctl } = running()
     const me = job

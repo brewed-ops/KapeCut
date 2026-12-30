@@ -48,7 +48,7 @@ test('never in silence: Start asks which; in the editor another one is picked wh
     await expect(page.locator('#scene-list > li')).toHaveCount(1, { timeout: 15_000 })
     await expect(control(page)).toHaveAccessibleName('Your AI: Claude. Change')
     await control(page).click()
-    await expect(list(page)).toHaveAccessibleDescription('Claude is at work. Another pick counts from the next thing you ask for.')
+    await expect(list(page)).toHaveAccessibleDescription(/^Claude is at work\. Another pick counts from the next thing you ask for\./)
     await row(page, 'ChatGPT').click()
     await expect(control(page)).toHaveAccessibleName('Your AI: ChatGPT. Change')
     await expect(page.locator('#ask-says')).toHaveText('ChatGPT works from the next thing you ask for.')

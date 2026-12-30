@@ -2,7 +2,7 @@ import { NO_SCENES, parseProject, parseStart, projectUrl, scaleSize, type Audio,
 import { filmBeats, type Beat } from './viewer/events'
 import { filmParts, fullColour, partsOn, type FilmPart, type Part } from './viewer/parts'
 import { createEdits, editKey, merge, valuesAt, type EditChanges, type Edits, type SceneEdits } from './viewer/edits'
-import { askedOutside, openScene, ownValues, partTimes, sceneBeats, sceneParts, setEdits, type SceneWindow } from './viewer/scene'
+import { askedOutside, canvasIn, NO_CANVAS, openScene, ownValues, partTimes, sceneBeats, sceneParts, setEdits, type SceneWindow } from './viewer/scene'
 import { createTransport, MAX_SPEED } from './viewer/transport'
 import { frameAt } from './viewer/project-time'
 import { createSmooth } from './viewer/smooth'
@@ -353,8 +353,7 @@ async function openProject(dir: string, opened: Project & { name: string }, path
     if (line || $('files-status').textContent === editsSaid) files.say(line)
     editsSaid = line
   }
-  // The Scene's output canvas (ADR 0001), as the DOM element, so it can be drawn from. null when the page has none.
-  const canvasOf = (slot: Slot) => win(slot).document.getElementById('c') as unknown as HTMLCanvasElement | null
+  const canvasOf = (slot: Slot) => canvasIn(win(slot).document)
   const slotAt = (t: number) => {
     const at = layout.locate(t)
     return { ...at, slot: slots.get(at.file)! }
@@ -484,11 +483,15 @@ async function openProject(dir: string, opened: Project & { name: string }, path
         frame.src = `${projectUrl(slot.file)}?scale=${scale}&v=${Date.now()}`
         await loaded
         const page = frame.contentWindow as unknown as SceneWindow
-        const canvas = () => page.document.getElementById('c') as unknown as HTMLCanvasElement
+        const copy = () => {
+          const canvas = canvasIn(page.document)
+          if (!canvas) throw new Error(NO_CANVAS)
+          return smallCopy(canvas)
+        }
         const take = async () => {
           await openScene(page, project.size, times[0], scale)
-          const taken = [smallCopy(canvas())]
-          for (const at of times.slice(1)) taken.push((await page.renderAt!(at), smallCopy(canvas())))
+          const taken = [copy()]
+          for (const at of times.slice(1)) taken.push((await page.renderAt!(at), copy()))
           return Promise.all(taken)
         }
         const made = await Promise.race([take(), new Promise<null>((r) => setTimeout(r, SMALL_LATE, null))]) // the next ones wait for this
@@ -1676,7 +1679,7 @@ type ExportPages = { scenes: Map<string, { canvas: HTMLCanvasElement; renderAt: 
 
 // A Scene page's output canvas and renderAt (ADR 0001), or null when it has lost either.
 function drawable(frame: HTMLIFrameElement, total: number) {
-  const canvas = frame.contentDocument?.querySelector<HTMLCanvasElement>('canvas#c')
+  const canvas = frame.contentDocument && canvasIn(frame.contentDocument)
   const renderAt = (frame.contentWindow as unknown as SceneWindow | null)?.renderAt
   return canvas && typeof renderAt === 'function' ? { canvas, renderAt, total } : null
 }

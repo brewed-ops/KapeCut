@@ -1,8 +1,7 @@
-import { readFileSync } from 'node:fs'
 import { release } from 'node:os'
 import { RUNNABLE, type AgentName } from './agents'
 import { IDLE_MS } from '../renderer/agent/status'
-import { writeAtomic } from './owned-writes'
+import { readNow, writeAtomic } from './owned-writes'
 
 export type Theme = 'dark' | 'light' | 'coffee' | 'glass' | 'system'
 /** The app-wide Settings, from settings.json in app data: `{ version: 2, idleMinutes, theme, guideSeen }`,
@@ -27,16 +26,25 @@ const RENAMED = new Map<unknown, Theme>([['light', 'coffee'], ['glass', 'light']
 const validIdle = (n: unknown): n is number => Number.isInteger(n) && (n as number) >= 1 && (n as number) <= 120
 const validTheme = (t: unknown): t is Theme => THEMES.includes(t)
 
+const unread = new Set<string>() // held by another program when they were read: what follows is made from the defaults
 /** The Settings in file; a missing or bad file gives the defaults, a bad value its own default. */
 export function readSettings(file: string): Settings {
   const defaults: Settings = { idleMinutes: IDLE_MS / 60_000, theme: 'dark', guideSeen: false }
+  let text: string | null
   try {
-    const s = JSON.parse(readFileSync(file, 'utf8'))
+    text = readNow(file)
+    unread.delete(file)
+  } catch {
+    unread.add(file)
+    return defaults
+  }
+  try {
+    const s = JSON.parse(text ?? 'null')
     if (s?.version !== 1 && s?.version !== 2) return defaults
     const theme = s.version === 1 ? RENAMED.get(s.theme) : s.theme
     return { idleMinutes: validIdle(s.idleMinutes) ? s.idleMinutes : defaults.idleMinutes, theme: validTheme(theme) ? theme : defaults.theme, guideSeen: s.guideSeen === true, ...(s.cursorsOff === true && { cursorsOff: true }), ...(s.liveBuildOff === true && { liveBuildOff: true }), ...(s.crewSoundsOff === true && { crewSoundsOff: true }), ...(s.snappingOff === true && { snappingOff: true }), ...(s.safeZone === true && { safeZone: true }), ...(RUNNABLE.includes(s.agent) && { agent: s.agent }), ...(Array.isArray(s.renewed) && { renewed: RUNNABLE.filter((a) => s.renewed.includes(a)) }) }
   } catch {
-    return defaults // first launch, or an unreadable file
+    return defaults // broken
   }
 }
 
@@ -79,7 +87,8 @@ export function withSafeZone({ safeZone: _was, ...settings }: Settings, on: unkn
 let last: Promise<unknown> = Promise.resolve()
 
 /** Writes go in turn, so the last change is the one on disk. Resolves to the Settings written. */
-export function writeSettings(file: string, settings: Settings): Promise<Settings> {
+export async function writeSettings(file: string, settings: Settings): Promise<Settings> {
+  if (unread.has(file)) throw new Error('settings.json could not be read when KapeCut started, so your change was not saved. Restart KapeCut, then try again')
   const write = last.then(() => writeAtomic(file, JSON.stringify({ version: 2, ...settings })))
   last = write.catch(() => {}) // a failed write never blocks the next
   return write.then(() => settings)

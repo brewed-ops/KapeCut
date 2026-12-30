@@ -3,7 +3,9 @@ import { execFile, spawn, type ChildProcess } from 'node:child_process'
 import { access, mkdtemp, open, rm, writeFile, type FileHandle } from 'node:fs/promises'
 import { basename, dirname, join } from 'node:path'
 import { handle } from './app-sender'
+import { dropOldExports } from './left-over'
 import { audioInputs, filterFromFile, readRange, remuxArgs, type AudioInput, type Range } from './mix'
+import { writeWhole } from './owned-writes'
 import { placeExport } from './place-export'
 import { ffmpegVersion } from './setup-checks'
 
@@ -107,6 +109,7 @@ export function handleExport(projectDir: () => string | null, changed = () => {}
     if (pick.canceled || !pick.filePath) return null
     stillRunning() // the page may have gone while the dialog was open
     const target = pick.filePath
+    void dropOldExports(dirname(target)) // not waited for: a Mac may ask the user first whether KapeCut may look into that folder
     // Beside the target so the final rename stays on one drive.
     const scratch = await mkdtemp(join(dirname(target), '.kapecut-export-'))
     try {
@@ -128,7 +131,7 @@ export function handleExport(projectDir: () => string | null, changed = () => {}
   })
   handle('export:write', async (_e, data: Uint8Array, position: number) => {
     if (!job) throw new Error('No Export in progress')
-    await job.file.write(data, 0, data.byteLength, position)
+    await writeWhole(job.file, data, position)
   })
   handle('export:finish', async () => {
     if (!job) throw new Error('No Export in progress')

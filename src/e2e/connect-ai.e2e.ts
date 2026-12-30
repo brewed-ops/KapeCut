@@ -1,5 +1,5 @@
 import { expect, test, type ElectronApplication, type Page } from '@playwright/test'
-import { existsSync, mkdtempSync, readFileSync, realpathSync, rmSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { findOnPath, withInstallDirs } from '../main/setup-checks'
@@ -12,13 +12,13 @@ import { openSettings } from './menu'
 const WIN = process.platform === 'win32'
 const DIRS = WIN ? [] : ['/usr/bin', '/bin']
 
-async function start(root: string, set: (pc: ReturnType<typeof standInComputer>) => void) {
+async function start(root: string, set: (pc: ReturnType<typeof standInComputer>) => void, project?: string) {
   const pc = standInComputer(root)
   set(pc)
   // ffmpeg by its own folder: the PATH of this computer may hold the real programs.
   const ffmpeg = dirname(findOnPath('ffmpeg') ?? findOnPath('ffmpeg', { PATH: withInstallDirs('', '/') })!)
   const PATH = [pc.bin, ...DIRS, ...(WIN ? [ffmpeg, process.env.PATH ?? ''] : [])].join(WIN ? ';' : ':')
-  const { app, page } = await launch({ waitForExport: false, userData: join(root, 'user'), env: { PATH, HOME: pc.home, USERPROFILE: pc.home, STAND_IN_HOME: pc.home } })
+  const { app, page } = await launch({ waitForExport: false, project, userData: join(root, 'user'), env: { PATH, HOME: pc.home, USERPROFILE: pc.home, STAND_IN_HOME: pc.home } })
   return { pc, app, page, dialog: page.getByRole('dialog', { name: /./ }).and(page.locator('#connect-ai')) }
 }
 const calls = (home: string) => (existsSync(join(home, 'calls.txt')) ? readFileSync(join(home, 'calls.txt'), 'utf8') : '')
@@ -177,3 +177,35 @@ test('not on this computer: installed with progress, signed in and used, with no
     }
   })
 })
+
+test('before Start it says what ChatGPT can read beyond the film, and an old one can be made new there', () =>
+  inRoot(async (root) => {
+    const project = join(root, 'Film')
+    mkdirSync(project)
+    const { app, page, dialog, pc } = await start(root, (pc) => (pc.has('codex'), pc.signedIn('codex'), pc.set('codex-version', '0.137.0'), pc.set('how-install', 'slow')), project)
+    try {
+      await page.getByRole('button', { name: /^From scratch/ }).click({ timeout: 20_000 })
+      const line = page.locator('#follow .reads')
+      const renew = line.getByRole('button', { name: 'Get the new one' })
+      const says = `${WIN ? 'On Windows, ChatGPT' : 'This version of ChatGPT'} can read every file you can open on this computer, not only your film.`
+      await expect(line).toBeVisible({ timeout: 15_000 })
+      await expect(line).toContainText(says)
+      await page.getByRole('button', { name: /^Your AI: / }).click()
+      await expect(page.getByRole('menu', { name: 'Your AI' })).toHaveAccessibleDescription(says)
+      await page.keyboard.press('Escape')
+      for (const [width, height] of [[1280, 900], [1000, 600]]) {
+        await page.setViewportSize({ width, height })
+        await expect(line).toBeInViewport({ ratio: 1 })
+        await expect(page.getByRole('button', { name: 'Start', exact: true })).toBeInViewport({ ratio: 1 })
+      }
+      if (WIN) return void (await expect(renew).toBeHidden()) // a newer one is no help there
+      await renew.click()
+      await expect(dialog.locator('#connect-ai-status')).toHaveText('Downloading, 3 MB so far', { timeout: 15_000 })
+      pc.set('codex-version', '0.178.0')
+      pc.set('go-on', '')
+      await expect(dialog).toBeHidden({ timeout: 15_000 })
+      await expect(line).toBeHidden({ timeout: 15_000 })
+    } finally {
+      await app.close()
+    }
+  }))

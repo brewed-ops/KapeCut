@@ -1,4 +1,4 @@
-import { rename, rm, writeFile } from 'node:fs/promises'
+import { readFile, rename, rm, stat, writeFile, type FileHandle } from 'node:fs/promises'
 import { closeSync, fstatSync, openSync, readFileSync, renameSync, statSync } from 'node:fs'
 import { basename, dirname, resolve } from 'node:path'
 import { setTimeout as sleep } from 'node:timers/promises'
@@ -49,6 +49,19 @@ const orGone = (tmp: string, moving: Promise<void>) =>
     throw e
   })
 
+/** Writes a piece of a video at its place, all of it: a disk that is nearly full may take only a part and say no word. Throws in words for the user. */
+export async function writeWhole(file: FileHandle, data: Uint8Array, position: number) {
+  const full = () => new Error('the disk is full. Make some room, then try again')
+  for (let at = 0; at < data.byteLength; ) {
+    const { bytesWritten } = await file.write(data, at, data.byteLength - at, position + at).catch((e) => {
+      console.error('[kapecut] A piece of a video could not be written:', e)
+      throw e.code === 'ENOSPC' ? full() : new Error('the video could not be written to the disk. Try again')
+    })
+    if (!bytesWritten) throw full()
+    at += bytesWritten
+  }
+}
+
 /** Someone else saved the file this names since it was read: what was made from it would take their save away. */
 export class SavedMeanwhile extends Error {}
 /** Whether another app has the file open, as Windows says it. */
@@ -72,11 +85,39 @@ const textNow = (file: string) => {
     throw e
   }
 }
-const openElsewhere = (file: string) => (e: unknown) => {
+const openElsewhere = (file: string) => (e: unknown): never => {
   throw isOpen(e) ? new Error(`${basename(file)} is open in another app or locked, so your change was not saved. Try again in a moment`) : e
 }
 /** What a file others save too holds, '' without one, with that retry. */
 export const readText = (file: string) => retried(() => textNow(file)).catch(openElsewhere(file))
+/**
+ * A JSON file of KapeCut's own in the Project's hidden folder, read to be changed and written back; null when there is none. Throws, in words for the
+ * user, while another program holds it and when KapeCut cannot use it: a write made from nothing would lose what is in it. most: bytes.
+ */
+export async function readToChange(file: string, most: number): Promise<Record<string, unknown> | null> {
+  const text = await retried(async () => ((await stat(file)).size > most ? '' : readFile(file, 'utf8'))).catch((e: NodeJS.ErrnoException) => {
+    if (e.code === 'ENOENT') return null
+    return isOpen(e) ? openElsewhere(file)(e) : ''
+  })
+  if (text === null) return null
+  try {
+    const json = JSON.parse(text)
+    if (json?.version === 1) return json
+  } catch {} // not whole
+  throw new Error(`${basename(file)} cannot be used as it is, so KapeCut left it alone and saved nothing. Take it out of the hidden folder .kapecut of this Project, then try again`)
+}
+/** The text of a file of KapeCut's own that has to be known before anything goes on, null without one, with that retry. */
+export function readNow(file: string): string | null {
+  for (let i = 0; ; i++) {
+    try {
+      return readFileSync(file, 'utf8')
+    } catch (e) {
+      if ((e as NodeJS.ErrnoException).code === 'ENOENT') return null
+      if (i >= 40 || !isOpen(e)) throw e
+      Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 25)
+    }
+  }
+}
 /** A file that cannot be read as it is may be half written. Throws SavedMeanwhile when it is another one a moment later. */
 export async function unlessHalf(file: string, text: string) {
   await sleep(25)

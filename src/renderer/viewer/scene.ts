@@ -5,7 +5,7 @@ import { scaleSize, type Size } from './project'
 
 /** The parts of a Scene page's window we use (ADR 0001). */
 export type SceneWindow = {
-  document: { getElementById(id: string): { width: number; height: number } | null; fonts?: { ready: Promise<unknown> } }
+  document: { getElementById(id: string): HTMLElement | null; fonts?: { ready: Promise<unknown> } }
   ready?: Promise<unknown>
   TOTAL?: number
   renderAt?: (t: number) => unknown
@@ -14,6 +14,13 @@ export type SceneWindow = {
   ReportingObserver?: typeof ReportingObserver
   kcParts?: { live?: { set(edits: SceneEdits): void; captions?(parts: object[]): void; problems: unknown; own: unknown } } // ADR 0015: there once the Scene gave it its Parts
 }
+
+/** The canvas a Scene draws on (ADR 0001), null when its page has none, or something else by that name. Asked anew each time: a page may put in another. */
+export function canvasIn(document: SceneWindow['document']): HTMLCanvasElement | null {
+  const c = document.getElementById('c')
+  return c?.localName === 'canvas' ? (c as HTMLCanvasElement) : null // by name: a page's elements are of its own window's classes
+}
+export const NO_CANVAS = 'Scene has no <canvas id="c">'
 
 const TIMEOUT_MS = 15_000
 
@@ -103,8 +110,8 @@ async function show(win: SceneWindow, size: Size, t: number, scale: number) {
   await (win.ready ?? win.document.fonts?.ready)
   // Checked after ready: a Scene may define renderAt during its own setup.
   if (typeof win.renderAt !== 'function') throw new Error('Scene has no window.renderAt(t)')
-  const c = win.document.getElementById('c')
-  if (!c) throw new Error('Scene has no <canvas id="c">')
+  const c = canvasIn(win.document)
+  if (!c) throw new Error(NO_CANVAS)
   const want = scaleSize(size, scale)
   if (c.width !== want.w || c.height !== want.h)
     throw new Error(

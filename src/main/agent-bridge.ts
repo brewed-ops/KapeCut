@@ -1,11 +1,12 @@
-import { execFile } from 'node:child_process'
 import { appendFileSync, mkdtempSync, realpathSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { homedir, tmpdir } from 'node:os'
-import { isAbsolute, join, relative } from 'node:path'
+import { join, relative } from 'node:path'
 import { runAgent, type Run } from './agent-run'
-import { agentArgs, agentEnv, CALLED, claudeSettings, effortEnv, failed, itsEnv, launchLine, logLine, readsLimited, realFolders, RUNNABLE, scrub, sharedTools, signInNames, toolFolders, type AgentAside, type AgentEvent, type AgentName, type End, type Reach } from './agents'
+import { agentArgs, agentEnv, CALLED, claudeSettings, effortEnv, failed, logLine, readsLimited, realFolders, RUNNABLE, scrub, sharedTools, signInNames, toolFolders, type AgentAside, type AgentEvent, type AgentName, type End, type Reach } from './agents'
 import { handle } from './app-sender'
+import { versionOf } from './connect'
 import { openAsks, putState, readState, scenesNow, type Asks } from './film/files'
+import { inside } from './file-under'
 import { inner, work, type Job, type Work } from './film/run'
 import { MAX_ASK, type Ask, type Doing, type Fault, type Left } from '../renderer/agent/film'
 import { findOnPath, findProgram } from './setup-checks'
@@ -25,10 +26,6 @@ const KEPT = 2000 // events a page loaded again hears
 const TOGETHER = 80 // ms of a page's text that go to the window as one
 const ALIVE = 1000 // ms without other news after which a sign of life is told
 
-const holds = (dir: string, path: string) => {
-  const rel = relative(dir, path)
-  return !rel || (rel.split(/[\\/]/)[0] !== '..' && !isAbsolute(rel))
-}
 const real = (path: string) => {
   try {
     return realpathSync.native(path)
@@ -53,7 +50,10 @@ export function handleAgent(o: { project: () => string | null; data: string; rea
   let past: { project: string; news: AgentNews[] } | undefined
   let asked: { project: string; asks: Promise<Asks> } | undefined
   const asksOf = (project: string) => {
-    if (asked?.project !== project) asked = { project, asks: openAsks(project, (all) => o.project() === project && o.told?.(all)) }
+    if (asked?.project !== project) {
+      const mine = (asked = { project, asks: openAsks(project, (all) => o.project() === project && o.told?.(all)) })
+      mine.asks.catch(() => asked === mine && (asked = undefined)) // read again the next time
+    }
     return asked.asks
   }
   const log = (agent: AgentName, e: AgentEvent) => {
@@ -71,15 +71,15 @@ export function handleAgent(o: { project: () => string | null; data: string; rea
   handle('agent:stop', () => now?.stop())
   handle('agent:asks', async () => {
     const project = o.project()
-    return project ? (await asksOf(project)).all() : []
+    return project ? asksOf(project).then((asks) => asks.all(), () => []) : [] // what cannot be read is said once something is asked
   })
   handle('agent:left', async (): Promise<Left> => {
     const project = o.project()
     if (!project || now) return null
-    const [state, asks] = [await readState(project), await asksOf(project)]
+    const [state, asks] = await Promise.all([readState(project).catch(() => null), asksOf(project).catch(() => null)])
     const film = !!state && (await scenesNow(project)).length > 0
     if (film && (state.step === 'film' || state.step === 'look')) return state.step
-    return asks.next() ? 'asks' : film && state.changed ? 'look' : null
+    return asks?.next() ? 'asks' : film && state.changed ? 'look' : null
   })
   /** The user closed the line about what is left: the film is as they want it. No file of it changes, and nothing is made by itself. */
   handle('agent:leave', async () => {
@@ -107,16 +107,6 @@ export function handleAgent(o: { project: () => string | null; data: string; rea
     return { agent, program }
   }
   const settings = join(o.data, 'claude-settings.json') // there while Claude runs: it names the Project
-  const versions = new Map<string, Promise<string>>()
-  /** What `--version` says, '' when it says nothing. Asked once for each program: a new version has a path or a time of its own. */
-  const versionOf = (agent: AgentName, program: string) => {
-    const key = `${program} ${statSync(program, { throwIfNoEntry: false })?.mtimeMs}`
-    if (!versions.has(key)) {
-      const { file, args, options } = launchLine(program, ['--version'], HOST, process.env)
-      versions.set(key, new Promise((done) => execFile(file, args, { ...options, encoding: 'utf8', env: itsEnv(agent, process.env) as NodeJS.ProcessEnv, timeout: 20_000 }, (e, out) => done(e ? '' : out))))
-    }
-    return versions.get(key)!
-  }
   /** Starts the program once in folder, a real path: all in it may be written, and nothing else. What it may read: ADR 0024. */
   const begin = async ({ agent, program: named }: ReturnType<typeof ready>, folder: string, tmp: string, text: string, job: Job | 'study', on: (e: AgentEvent) => void, aside?: (a: AgentAside) => void, alive?: () => void): Promise<Run> => {
     const windows = HOST === 'win'
@@ -144,7 +134,7 @@ export function handleAgent(o: { project: () => string | null; data: string; rea
     if (o.studying?.()) throw new Error('KapeCut is still studying your video')
     // All in it may be written: so no home folder and no whole disk.
     const project = real(open)
-    if ([homedir(), o.data].some((dir) => holds(project, real(dir)))) throw new Error('This film lies loose among your other files, where your AI must not work. Make a new one with File > New project')
+    if ([homedir(), o.data].some((dir) => !relative(project, real(dir)) || inside(project, real(dir)))) throw new Error('This film lies loose among your other files, where your AI must not work. Make a new one with File > New project')
     return { open, project }
   }
   /** One run, as the page knows it. first: the AI it begins with. prompt: for the film; null: only what was asked for. */

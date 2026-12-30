@@ -395,3 +395,13 @@ test('a film that was to have captions against the user\'s No says so, until the
   words.seen()
   expect(lineSays(words.state())).toBeNull()
 })
+
+test('a words list that cannot be used is not written over with only the new words', async () => {
+  clip('talk'), film({}), brief(true)
+  const file = join(project, '.kapecut/words.json')
+  writeFileSync(file, '{ "version": 1, "clips": { "footage/old.voice.flac"')
+  const { words } = open()
+  await words.want()
+  await until(() => words.state().failed && !words.busy())
+  expect(readFileSync(file, 'utf8')).toBe('{ "version": 1, "clips": { "footage/old.voice.flac"')
+})

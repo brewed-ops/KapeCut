@@ -1,15 +1,15 @@
-import { existsSync, mkdtempSync, readFileSync, realpathSync, rmSync } from 'node:fs'
+import { existsSync, mkdtempSync, readFileSync, realpathSync, rmSync, utimesSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { delimiter, join } from 'node:path'
-import { afterEach, beforeEach, expect, test, vi } from 'vitest'
+import { afterEach, beforeEach, expect, onTestFinished, test, vi } from 'vitest'
 import type { AgentName } from './agents'
-import { connectAgent, INSTALLERS, installLine, readStatus, stateOf, whyNot, type Connecting, type Progress } from './connect'
+import { codexReadsAll, connectAgent, INSTALLERS, installLine, readStatus, stateOf, whyNot, type Connecting, type Progress } from './connect'
 import { findOnPath, findProgram, makersFirst } from './setup-checks'
 import { standInComputer } from './stand-in-connect'
 
 // Every program and installer here is a stand-in: no account, no network.
 vi.setConfig({ testTimeout: 60_000, hookTimeout: 30_000 })
-const MAC = process.platform !== 'win32' // Windows' installer runs through PowerShell, which no stand-in replaces
+const MAC = process.platform !== 'win32'
 let root: string
 let pc: ReturnType<typeof standInComputer>
 let env: Record<string, string | undefined>
@@ -20,7 +20,8 @@ beforeEach(() => {
   jobs = []
   const system = MAC ? '/usr/bin:/bin' : process.env.PATH
   env = { ...process.env, HOME: pc.home, USERPROFILE: pc.home, STAND_IN_HOME: pc.home, PATH: [pc.bin, join(pc.home, '.local', 'bin'), system].join(delimiter), Path: undefined }
-  if (!MAC) env = Object.fromEntries(Object.entries(env).filter(([k]) => k !== 'Path'))
+  // PSModulePath: tests started from PowerShell 7 hand on its folders, which the older one of an installer cannot load from.
+  if (!MAC) env = Object.fromEntries(Object.entries(env).filter(([k]) => !/^(Path|PSModulePath)$/.test(k)))
 })
 afterEach(async () => {
   await Promise.all(jobs.map((j) => j.stop()))
@@ -31,6 +32,14 @@ function begin(agent: AgentName, o: { again?: boolean; renew?: boolean; online?:
   const job = connectAgent({ agent, again: false, online: () => true, refresh: async () => {}, on: (p) => heard.push(p), env, ...o })
   jobs.push(job)
   return { job, heard, until: (kind: Progress['kind']) => vi.waitFor(() => expect(heard.map((h) => h.kind)).toContain(kind), 40_000) }
+}
+/** The maker's installer is a stand-in from now on. Gives what the maker's line fetches it with. */
+function standInInstaller(agent: AgentName) {
+  const real = INSTALLERS[agent]
+  if (MAC) return `curl ${real.sh.split(' ')[2]}`
+  INSTALLERS[agent] = { ...real, ps1: pc.web + real.ps1 }
+  onTestFinished(() => void (INSTALLERS[agent] = real))
+  return real.ps1.split(' |')[0]
 }
 const calls = () => (existsSync(join(pc.home, 'calls.txt')) ? readFileSync(join(pc.home, 'calls.txt'), 'utf8').trim().split('\n') : [])
 
@@ -94,7 +103,8 @@ test.each([['codex', 'login'], ['claude', 'auth login']] as const)('%s, there bu
   expect(heard).toEqual([{ kind: 'signing-in' }]) // nothing of what the program printed
 })
 
-test.skipIf(!MAC).each(['codex', 'claude'] as const)('%s, not there: installed in the home folder, then signed in, without a restart', async (agent) => {
+test.each(['codex', 'claude'] as const)('%s, not there: installed in the home folder, then signed in, without a restart', async (agent) => {
+  const fetched = standInInstaller(agent)
   pc.set('page-done', 'pro')
   pc.set('how-install', 'slow')
   expect(await stateOf(agent, env)).toBe('missing')
@@ -103,12 +113,13 @@ test.skipIf(!MAC).each(['codex', 'claude'] as const)('%s, not there: installed i
   pc.set('go-on', '')
   expect(await job.ended).toBe('ready')
   expect(heard.map((h) => h.kind).filter((k, i, all) => k !== all[i - 1])).toEqual(['downloading', 'setting-up', 'signing-in'])
-  expect(findOnPath(agent, env)).toBe(join(pc.home, '.local', 'bin', agent))
+  expect(findOnPath(agent, env)).toBe(join(pc.home, '.local', 'bin', MAC ? agent : `${agent}.cmd`))
   expect(readFileSync(join(pc.home, 'quiet.txt'), 'utf8').trim()).toBe('1') // it asks nothing in a terminal nobody sees
-  expect(calls()[0]).toBe(`curl ${INSTALLERS[agent].sh.split(' ')[2]}`)
+  expect(calls()[0]).toBe(fetched)
 })
 
-test.skipIf(!MAC).each([['offline', 'offline'], ['blocked', 'blocked'], ['broken', 'install']] as const)('an install that is %s says so, and no sign-in opens', async (how, why) => {
+test.each([['offline', 'offline'], ['blocked', 'blocked'], ['broken', 'install']] as const)('an install that is %s says so, and no sign-in opens', async (how, why) => {
+  standInInstaller('codex')
   pc.set('how-install', how)
   const { job, heard } = begin('codex')
   expect(await job.ended).toBe(why)
@@ -224,4 +235,11 @@ test('Not now ends what runs, and says stopped', async () => {
 test.skipIf(!MAC)('an installer that says nothing and loads nothing for too long is ended', async () => {
   pc.set('how-install', 'slow')
   expect(await begin('codex', { quiet: 3000 }).job.ended).toBe('install')
+})
+
+test('it knows where ChatGPT can read all the user can: on Windows, or a version from before 0.138', async () => {
+  if (!MAC) return void expect(await codexReadsAll(env)).toBe('windows')
+  const says = async (version: string) => (pc.set('codex-version', version), pc.has('codex'), utimesSync(join(pc.bin, 'codex'), 1, version.length + Number(version.split('.')[1])), codexReadsAll(env))
+  expect(await says('0.137.0')).toBe('old')
+  expect(await says('0.138.0')).toBeNull()
 })

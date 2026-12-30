@@ -1,7 +1,7 @@
 import { expect, test } from 'vitest'
 import { usedOf, type Problem } from '../../main/connect'
 import type { Connected } from '../../main/connect-bridge'
-import { CHOICES, listSays, otherReady, pickSays, problemView, progressView, READ, readOn, switchedSays } from './words'
+import { CHOICES, listSays, otherReady, pickSays, problemView, progressView, READ, readOn, readsSays, switchedSays } from './words'
 
 test('ChatGPT first, then Claude, each with what account it needs and the day that was read', () => {
   expect(CHOICES.map((c) => c.name)).toEqual(['ChatGPT', 'Claude'])
@@ -35,7 +35,7 @@ test('the user’s pick is used, or the only one that is ready; of two nobody pi
   expect(usedOf(null, { claude: 'missing', codex: 'wrong-plan' })).toBeNull()
 })
 
-const now = (picked: Connected['picked'], claude: Connected['states']['claude'], codex: Connected['states']['codex']): Connected => ({ picked, states: { claude, codex }, used: usedOf(picked, { claude, codex }) })
+const now = (picked: Connected['picked'], claude: Connected['states']['claude'], codex: Connected['states']['codex']): Connected => ({ picked, readsAll: null, states: { claude, codex }, used: usedOf(picked, { claude, codex }) })
 test('beside Start: which AI will work, or that one is still to be picked', () => {
   expect(pickSays(null)).toEqual({ name: 'Your AI', act: 'Pick' })
   expect(pickSays(now(null, 'ready', 'missing'))).toEqual({ name: 'Claude', act: 'Change' })
@@ -56,4 +56,10 @@ test('the other one is offered only when it is signed in, and a pick while one w
   expect(otherReady(null, 'claude')).toBeNull()
   expect(switchedSays('codex', 'claude')).toBe('ChatGPT works from the next thing you ask for.')
   expect([switchedSays('claude', 'claude'), switchedSays('claude', null)]).toEqual(['', ''])
+})
+test('what ChatGPT can read beyond the film is one plain sentence, only where that is so', () => {
+  const says = (readsAll: Connected['readsAll']) => readsSays({ ...now('codex', 'ready', 'ready'), readsAll })
+  expect([says(null), readsSays(null)]).toEqual(['', ''])
+  expect(says('windows')).toBe('On Windows, ChatGPT can read every file you can open on this computer, not only your film.')
+  expect(says('old')).toBe('This version of ChatGPT can read every file you can open on this computer, not only your film.')
 })
