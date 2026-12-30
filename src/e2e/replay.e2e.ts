@@ -1,6 +1,6 @@
 import { expect, test, type ElectronApplication, type Page } from '@playwright/test'
 import { execFileSync } from 'node:child_process'
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { crew } from '../renderer/crew/crew-ui'
@@ -151,15 +151,15 @@ test('the steps: the key is there at once, clips are carried in, all lie in thei
     expect(await step(page)).toBe('build')
     await expect(page.locator('#crew-layer')).toBeVisible()
     await expect(page.locator('#replay-now .badge')).toHaveText('Replay, crew building')
-    await pass(page, 0.4) // the first Scene lies there, the second comes later
+    await pass(page, 0.8) // the first Scene lies there, as long as it is; the second comes later
     expect(await clips(page)).toContain('one.html')
     expect(await clips(page)).not.toContain('two.html')
     await expect(page.locator('#agent-status [data-face="working"]')).toHaveCSS('opacity', '1')
     await typed(page)
-    await expect(page.locator('.replay-code .ln:visible').first()).toContainText('PARTS')
+    await expect(page.locator('.replay-code .ln:visible').first()).toContainText('<canvas')
     await expect(page.locator('.replay-log li').first()).toContainText('cut one.html at 0.00s')
 
-    await pass(page, 8.2) // 8.9 s: the Crew comes together
+    await pass(page, 7.8) // 8.9 s: the Crew comes together
     expect(await step(page)).toBe('back')
     expect(await clips(page)).toEqual(['one.html', 'two.html', 'headline', 'headline', 'push in', 'push in', 'amber', 'amber'])
     await expect(page.locator('#play-state')).toHaveText('Paused') // and no sound of the film
@@ -372,6 +372,28 @@ test('a film without Parts: scenes, code and sound build it', async () => {
       expect(await clips(page)).toEqual(['one.html', 'two.html'])
     },
     { parts: '' },
+  )
+})
+
+test('what each save changed is kept in the hidden folder, and the replay tells the corrections once', async () => {
+  const headline = (w: number, from = 0.5) => `[{ id: 'head', lane: 'type', label: 'headline', from: ${from}, to: 1.5, box: { x: 10, y: 10, w: ${w}, h: 20 } }]`
+  await withFilm(
+    async ({ page, dir }) => {
+      const file = join(dir, '.kapecut', 'film', 'history.json')
+      const kept = () => (existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')).saves.length : 0)
+      expect(kept()).toBe(0) // only looked at: nothing is written
+      for (const [i, w] of [60, 40].entries()) {
+        writeFileSync(join(dir, 'one.html'), scene(headline(w, i ? 0.8 : 0.5)))
+        await expect.poll(kept).toBe(i + 1)
+      }
+      await pass(page, 8) // the live Crew is done with it
+      await reach(page, 'build', 0.2)
+      const told = await page.evaluate(() => (window as unknown as { kapecutReplay(): { steps: { what: string; says: string }[] } }).kapecutReplay().steps.filter((s) => / fix \d+$/.test(s.what)).map((s) => s.says))
+      expect(told.sort()).toEqual(['headline from 100 to 60 px', 'headline from 60 to 40 px', 'headline starts 0.50s to 0.80s'])
+      await pass(page, 8.5)
+      await expect(page.locator('.replay-log')).toContainText('headline from 60 to 40 px')
+    },
+    { parts: headline(100) },
   )
 })
 

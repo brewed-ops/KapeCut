@@ -67,6 +67,10 @@ export type Bridge = {
     /** Puts all of them back in one step and keeps what else was saved. Read project.json and edits.json again after.
      *  Throws during an Export. */
     putBack(): Promise<void>
+    /** How the open film was made (ADR 0026), null when nothing is known of it: what the page gave keepHistory. */
+    history(): Promise<unknown>
+    /** dir: the Project it is of. Nothing happens when that is no longer the open one. Throws when it is too big, or no history. */
+    keepHistory(dir: string, history: object): Promise<void>
     /** The film stays as saved, and those are no hand edits any more. */
     keepOutside(): Promise<void>
     /** Takes Scene `index` (named `file`) out of project.json and moves its page to the OS trash. Throws on the last Scene,

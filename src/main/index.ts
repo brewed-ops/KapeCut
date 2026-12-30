@@ -29,6 +29,7 @@ import { handleFootage } from './footage-ipc'
 import { flacPart } from './flac-part'
 import { ranged } from './ranged'
 import { WAVES } from './voice-wave'
+import { readHistory, writeHistory } from './build-history'
 import { captionWords } from './captions'
 import { earsProcess } from './ears-process'
 import { ENGINE, MODEL, speechFor, speechTools, VOICE } from './speech-tools'
@@ -296,6 +297,11 @@ function handleProjectFiles() {
   handle('notes:image', async (_e, n: unknown, png: unknown) => writeNoteImage(await dir(), n, png))
   handle('files:list', async () => listFiles(await dir()))
   handle('activity:read', (_e, from: unknown) => (projectDir ? readActivity(projectDir, from) : { lines: [], next: 0 }))
+  // How the film was made (ADR 0026). dir: the Project the page has open, so that none is written into the next one.
+  handle('history:read', () => (projectDir ? readHistory(projectDir) : null))
+  handle('history:write', async (_e, of: unknown, json: unknown) => {
+    if (of === (await dir())) await writeHistory(await dir(), json)
+  })
   handle('project:start', async (_e, choice: unknown) => startProject(await dir(), choice))
   handle('brief:get', () => (projectDir ? readBrief(projectDir) : null))
   // Only what the user tells: which video is followed and whether it was studied is main's to say.

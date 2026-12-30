@@ -1,6 +1,6 @@
 import { ribbon, type Look } from '../crew/draw'
 import { MEMBERS } from '../crew/motion'
-import { back, cardAt, clamp, clipAt, END, farOf, hash, handAt, handsThere, jerk, LAST, mix, out3, tapOf, unit, type Plan, type Point, type Room, type Shape, type Show } from './replay'
+import { back, cardAt, clamp, clipAt, END, farOf, hash, handAt, handsThere, jerk, LAST, markAt, mix, out3, tapOf, unit, type Plan, type Point, type Room, type Shape, type Show } from './replay'
 
 /**
  * What a Replay build draws over the window (ADR 0026): cards, clips in the air, light, ribbons and arrows, all at one Frame of
@@ -114,11 +114,14 @@ export function createLight(plan: Plan) {
     }
   }
 
+  /** Each card has the colour of the one that brings it. */
   const drawCards = (g: G, room: Room, f: number, show: Show, faces: Faces, look: Look) => {
     if (!show.apart || show.view < 0) return
     const pic = faces.view(show.view)
     const u = unit(room)
-    plan.views[show.view].cards.forEach((_, i) => {
+    const { of, cards } = plan.views[show.view]
+    cards.forEach((_, i) => {
+      const ink = look.colours[of[i] === null ? 0 : MEMBERS.indexOf(plan.film.parts[of[i]!].lane)]
       const now = cardAt(plan, room, show.view, i, f)
       if (!now) return
       const was = cardAt(plan, room, show.view, i, f - 0.65)
@@ -132,14 +135,14 @@ export function createLight(plan: Plan) {
           const [w, h] = 'naturalWidth' in pic ? [pic.naturalWidth, pic.naturalHeight] : [pic.width, pic.height]
           g.drawImage(pic, c.of[0] * w, c.of[1] * h, c.of[2] * w, c.of[3] * h, -c.w / 2, -c.h / 2, c.w, c.h)
         } else {
-          g.fillStyle = look.colours[[0, 3, 1, 7][i]]
+          g.fillStyle = ink
           g.fillRect(-c.w / 2, -c.h / 2, c.w, c.h)
         }
         const edge = clamp(1.7 - (c.k - 1) / 0.35)
         if (edge > 0 && !ago) {
           g.globalAlpha = edge
           g.lineWidth = 2.5 * u
-          g.strokeStyle = look.colours[[0, 3, 1, 7][i]]
+          g.strokeStyle = ink
           g.strokeRect(-c.w / 2, -c.h / 2, c.w, c.h)
           // it catches the light as it snaps in
           const lit = c.k < 0.7 ? 0 : 0.16 * (1 - clamp((c.k - 0.72) / 0.35))
@@ -154,11 +157,11 @@ export function createLight(plan: Plan) {
   const drawClips = (g: G, room: Room, f: number, faces: Faces, look: Look) => {
     const u = unit(room)
     for (const [i, c] of plan.clips.entries()) {
-      if (!c.flies || f < c.land - 17 || f > (c.work.at(-1)?.b ?? c.land) + 40) continue
+      if (!c.flies || f < c.land - 17 || f > c.work.reduce((last, w) => max(last, w.b), c.land) + 40) continue
       const [now, at] = [clipAt(plan, room, i, f), room.clip(i)]
       if (!now || !at || (!now.moves && now.white < 0.02)) continue
       const wide = Math.round(at.w)
-      const s = sprite(`clip ${i} ${wide} ${Math.round(at.h)} ${faces.thumb(i) ? 1 : 0}`, wide + 2, at.h + 2, 1, 1, (h) => {
+      const s = sprite(`clip ${i} ${wide} ${Math.round(at.h)} ${faces.thumb(i) ? 1 : 0} ${now.label === undefined ? 1 : 0}`, wide + 2, at.h + 2, 1, 1, (h) => {
         h.beginPath()
         h.roundRect(0, 0, wide, at.h, 4)
         h.fillStyle = faces.colour(i)
@@ -172,6 +175,7 @@ export function createLight(plan: Plan) {
           h.drawImage(thumb, 0, 0, min(tw, (w / (at.h - 6)) * th), th, 3, 3, w, at.h - 6)
           left = w + 11
         }
+        if (now.label !== undefined) return // it is typed on it below
         h.fillStyle = look.ink
         h.font = look.font
         h.textBaseline = 'middle'
@@ -184,21 +188,72 @@ export function createLight(plan: Plan) {
         g.translate(at.x + b.dx + at.w / 2, at.y + b.dy + at.h / 2)
         g.rotate(b.turn)
         g.scale(b.size, b.size)
-        const w = max(3, at.w * b.part)
+        const [x, w] = [-at.w / 2 + at.w * b.left, max(3, at.w * (b.part - b.left))]
         if (now.moves) {
-          if (!ago && now.up > 0.05) ((g.fillStyle = `rgb(0 0 0 / ${0.28 * now.up})`), g.beginPath(), g.roundRect(-at.w / 2 + 2, -at.h / 2 + 7 * now.up * u, w, at.h, 4), g.fill())
-          if (b.part < 1) (g.beginPath(), g.roundRect(-at.w / 2, -at.h / 2, w, at.h, 4), g.clip())
+          if (!ago && now.up > 0.05) ((g.fillStyle = `rgb(0 0 0 / ${0.28 * now.up})`), g.beginPath(), g.roundRect(x + 2, -at.h / 2 + 7 * now.up * u, w, at.h, 4), g.fill())
+          // Longer than it will be, where a correction still has to come: then the colour alone
+          if (b.part > 1 || b.left < 0) ((g.fillStyle = faces.colour(i)), g.beginPath(), g.roundRect(x, -at.h / 2, w, at.h, 4), g.fill())
+          if (b.part - b.left < 1) (g.beginPath(), g.roundRect(x, -at.h / 2, w, at.h, 4), g.clip())
           g.drawImage(s.c, -at.w / 2 - 1, -at.h / 2 - 1, s.w, s.h)
+          if (b.label && w > 24) ((g.fillStyle = look.ink), (g.font = look.font), (g.textBaseline = 'middle'), g.fillText(b.label, x + 6, 0.5))
         }
         if (!ago && now.white > 0.02) {
           g.globalAlpha = now.white * 0.85
           g.fillStyle = 'white'
           g.beginPath()
-          g.roundRect(-at.w / 2, -at.h / 2, w, at.h, 4)
+          g.roundRect(x, -at.h / 2, w, at.h, 4)
           g.fill()
         }
         g.restore()
       })
+    }
+  }
+
+  /** What an arrow gives a Part on the Stage: its sides, its corners, the lines it stands on, or all round it. */
+  const drawMarks = (g: G, room: Room, f: number, look: Look) => {
+    const u = unit(room)
+    const { stage } = room
+    for (const m of plan.marks) {
+      const at = markAt(room, film, m, f)
+      if (!at || at.a < 0.02) continue
+      const [w, h] = [at.w / 2, at.h / 2]
+      const { draws, color, says } = m.mark
+      const ink = color ?? look.colours[MEMBERS.indexOf(m.who)]
+      const line = new Path2D()
+      if (draws === 'lines') (line.moveTo(stage.x - at.x, -h), line.lineTo(stage.x + stage.w - at.x, -h), line.moveTo(-w, stage.y - at.y), line.lineTo(-w, stage.y + stage.h - at.y))
+      else if (draws === 'wide') for (const x of [-w, w]) (line.moveTo(x, -h), line.lineTo(x, h))
+      else if (draws === 'high') for (const y of [-h, h]) (line.moveTo(-w, y), line.lineTo(w, y))
+      else if (draws === 'corners') {
+        const d = min(12 * u, w, h)
+        for (const [x, y] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) (line.moveTo(x * w, y * (h - d)), line.lineTo(x * w, y * h), line.lineTo(x * (w - d), y * h))
+      } else line.roundRect(-w, -h, 2 * w, 2 * h, 4 * u)
+      g.save()
+      g.beginPath()
+      g.rect(stage.x, stage.y, stage.w, stage.h)
+      g.clip()
+      g.translate(at.x, at.y)
+      g.rotate(at.turn)
+      g.globalAlpha = at.a * (draws === 'lines' ? 0.6 : 0.95)
+      g.lineCap = 'round'
+      g.strokeStyle = look.ink
+      g.lineWidth = 3.4 * u
+      g.stroke(line)
+      g.strokeStyle = ink
+      g.lineWidth = (draws === 'lines' ? 1.2 : 2) * u
+      g.stroke(line)
+      if (says) {
+        g.font = look.font
+        const wide = g.measureText(says).width + 12
+        const [x, y] = [clamp(-wide / 2, stage.x - at.x + 2, stage.x + stage.w - at.x - wide - 2), min(h + 5, stage.y + stage.h - at.y - 19)]
+        g.fillStyle = ink
+        g.beginPath()
+        g.roundRect(x, y, wide, 16, 5)
+        g.fill()
+        g.fillStyle = look.ink
+        g.textBaseline = 'middle'
+        g.fillText(says, x + 6, y + 8.5)
+      }
+      g.restore()
     }
   }
 
@@ -261,9 +316,8 @@ export function createLight(plan: Plan) {
       }
       ribbon(g, line, (h.big ? 6 : 4.4) * u, look.colours[h.who], clamp((fast - 6 * u) / (20 * u)), look.dark)
     }
-    const gone = clamp((END - f) / 5)
-    for (const { h, at, now, before, fast } of hands) {
-      const size = (h.big ? 1.7 : 1.28) * u * clamp((h.from < 0 ? waited - h.k * 2.2 : f - h.from) / 5) * gone
+        for (const { h, at, now, before, fast } of hands) {
+      const size = (h.big ? 1.7 : 1.28) * u * clamp((h.from < 0 ? waited - h.k * 2.2 : f - h.from) / 5) * clamp((h.until - f) / 5)
       if (size <= 0.02) continue
       const tapped = tapOf(h, f)
       if (tapped !== undefined) {
@@ -377,6 +431,7 @@ export function createLight(plan: Plan) {
           neon(g, ring, key.x + key.w / 2, key.y + key.h / 2, 1, 0, look.accent, 1.8, 0.9 * (1 - q), look)
         }
       }
+      drawMarks(g, room, f, look)
       drawClips(g, room, f, faces, look)
       if (f < LAST + 30) drawLights(g, room, f, look)
       drawHands(g, room, f, waited, look)

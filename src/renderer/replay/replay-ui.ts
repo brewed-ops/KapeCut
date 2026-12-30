@@ -1,5 +1,6 @@
 import { kapecut } from '../bridge'
 import { colour, type Kind } from '../code/colour'
+import type { PartEdit } from '../viewer/edits'
 import { crew } from '../crew/crew-ui'
 import type { Look } from '../crew/draw'
 import type { Sounds } from '../crew/sound-ui'
@@ -7,18 +8,23 @@ import { $ } from '../dom'
 import { askFirst, menusChanged, provide } from '../menus/commands'
 import { partOf, secondsOf, type PlacedLane } from '../viewer/audio'
 import { playSound } from '../viewer/sounds'
-import { fullColour, PART_LANES, type FilmPart } from '../viewer/parts'
+import { PART_LANES, type FilmPart } from '../viewer/parts'
 import type { Size } from '../viewer/project'
 import type { createTransport } from '../viewer/transport'
 import { createLight, type Pic } from './light'
 import { gather, type Ask } from './pictures'
-import { clamp, clipAt, cuesIn, out3, panOf, PLAY_AT, planReplay, replayAt, type Film, type Plan, type Rect, type Room, type Show } from './replay'
+import { clamp, clipAt, codeUp, cuesIn, LINE, out3, panOf, PLAY_AT, planReplay, replayAt, type Film, type Plan, type Rect, type Room, type Show } from './replay'
+import type { Story } from './story'
 
 type Wiring = {
   tr: ReturnType<typeof createTransport>
   size: Size
   fps: number
-  film(): Pick<Film, 'duration' | 'scenes' | 'parts'>
+  film(): Pick<Film, 'duration' | 'scenes' | 'parts' | 'joins' | 'beats'>
+  /** A Part's values: its Scene's own with the hand edits over them. */
+  values(part: FilmPart): PartEdit | undefined
+  /** How the film was made, as far as that is known. */
+  story(): Story | null
   /** The Audio files as the Timeline has them, a row each. */
   lanes(): PlacedLane[]
   /** Where a Part's clip is in the window, as high as its row of the Lane. */
@@ -38,13 +44,10 @@ type Wiring = {
 }
 
 const LANES = ['scenes', ...PART_LANES] as const
-const LINE = 17 // px, the height of a .ln in code.css
 const CODE_LEFT = 44 // px, where its text starts
 const LOG_ROWS = 14
-const AHEAD = 4 // Scenes whose code is made ready before they come
-const FIRST = 40 // and before the key: with more, each is there too short to notice
-const CUT = 200 // characters of a line: more never fits the panel
-const DEEP = 40_000 // characters: colouring reads a file from its start, so code further in stays plain
+const READ = 40 // Scenes whose code is written: with more, each is there too short to notice
+const DEEP = 120_000 // characters: colouring reads a file from its start, so code further in stays plain
 const EARLY = 6 // Frames a sound is given to the sound card before it is due
 const FADE = 0.14 // s in which the sounds go before the film's own comes in
 const HOME = 360 // ms, --dur-s and a Frame: the film is back in its panel
@@ -60,8 +63,8 @@ const rectOf = (el: Element | null | undefined): Rect | null => {
 }
 const middle = (r: Rect, across = 0.5, down = 0.5) => ({ x: r.x + r.w * across, y: r.y + r.h * down })
 
-/** A Scene's code as it is typed: rows of the file from its Parts on, in the Code panel's own look. */
-type Typed = { rows: HTMLElement[]; chars: number[]; total: number; at: number }
+/** A Scene's code as it is written: the lines about what is built, in the Code panel's own look. */
+type Typed = { block: HTMLElement; rows: HTMLElement[]; shown: string[] }
 
 /**
  * Replay build (#78): empties the window, waits for one key, and has the Crew put the finished film together again. What is
@@ -90,8 +93,22 @@ export function wireReplay(o: Wiring) {
   $('crew-log').append(logBox)
 
   let run: ReturnType<typeof begin> | null = null
+  let planned: Plan | null = null
   let running = false // from before begin() draws its first moment
   let lands: (() => void) | null = null // while the film is on its way back to its panel: puts it there at once
+
+  // The pages of the film as text, read again each time it is laid out anew: a replay has them at its start
+  let pages = new Map<string, string>()
+  let reading = 0
+  const readPages = async () => {
+    const mine = ++reading
+    pages = new Map()
+    for (const file of [...new Set(o.film().scenes.map((s) => s.file))].slice(0, READ)) {
+      const text = await fetch(o.urlOf(file), { cache: 'no-store' }).then((r) => (r.ok ? r.text() : ''), () => '')
+      if (mine !== reading) return
+      pages.set(file, text)
+    }
+  }
 
   /** Everything of one replay, from the empty window to the end. */
   function begin() {
@@ -107,9 +124,10 @@ export function wireReplay(o: Wiring) {
       const part = partOf(lane, { from, len })
       if (!part || !len || start >= film.duration) return []
       const pieces = all.filter((l) => l.entry === row).map((l) => ({ start: l.start, end: l.start + playSound(l, secondsOf(l) ?? 0).len }))
-      return [{ row, pieces, sound: { name: file, start, end: start + len } }]
+      return [{ row, pieces, sound: { name: file, start, end: start + len, volume: lane.volume } }]
     })
-    const plan: Plan = planReplay({ ...film, size: o.size, sounds: heard.map((h) => h.sound) }, calm)
+    const plan: Plan = planReplay({ ...film, size: o.size, sounds: heard.map((h) => h.sound), values: film.parts.map((p) => o.values(p)), code: film.scenes.map((s) => pages.get(s.file)), story: o.story() }, calm)
+    planned = plan
 
     // What it all goes back to
     const before = { time: tr.time, focus: document.activeElement as HTMLElement | null, file: $('code-file').textContent }
@@ -134,7 +152,7 @@ export function wireReplay(o: Wiring) {
     /* The Timeline: its own clips, shown as far as they are built */
     let clips: HTMLElement[] = []
     let painted: (string | undefined)[] = []
-    let dots: { el: HTMLElement; time: number; on?: boolean }[] = []
+    let dots: { el: HTMLElement; at: number; on?: boolean }[] = []
     let sounds: HTMLElement[] = []
     let blocks: { el: HTMLElement; start: number; end: number }[] = [] // of those rows: a clip's voice has one for each of its pieces
     let soundTo = -1
@@ -147,7 +165,7 @@ export function wireReplay(o: Wiring) {
         return (lane === 'scenes' ? strips : (rows.get(lane) ?? []))[n]
       })
       painted = []
-      dots = ([...$('moves').children] as HTMLElement[]).map((el) => ({ el, time: (parseFloat(el.style.left) / track.clientWidth) * film.duration }))
+      dots = ([...$('moves').children] as HTMLElement[]).map((el, i) => ({ el, at: plan.dots[i] ?? 0 }))
       sounds = heard.map(({ row }) => $('lanes').children[row] as HTMLElement)
       blocks = heard.flatMap(({ pieces }, i) => [...(sounds[i]?.querySelectorAll<HTMLElement>('.lane') ?? [])].flatMap((el, n) => (pieces[n] ? [{ el, ...pieces[n] }] : [])))
       soundTo = -1
@@ -160,7 +178,6 @@ export function wireReplay(o: Wiring) {
     let geo: Geometry | null = null
     function measure() {
       const t = track.getBoundingClientRect()
-      const probe = codeBox.querySelector('.probe') ?? codeBox.appendChild(Object.assign(document.createElement('span'), { className: 'probe', textContent: '0'.repeat(100) }))
       const view = { w: innerWidth, h: innerHeight }
       const timeline = rectOf(scroll) ?? { x: 0, y: view.h * 0.7, w: view.w, h: view.h * 0.3 }
       const picture = rectOf(stage) ?? { x: view.w * 0.3, y: view.h * 0.1, w: view.w * 0.4, h: view.h * 0.4 }
@@ -179,8 +196,20 @@ export function wireReplay(o: Wiring) {
       const [left, right] = [side(8, picture.x - 16), side(picture.x + picture.w + 8, view.w - picture.x - picture.w - 16)]
       const dock = rectOf($('crew-dock')) ?? { x: view.w / 2, y: 0, w: 0, h: 40 }
       const tiles = rectOf($('scene-list'))
-      const room: Room = { view, stage: picture, timeline, left, right, from: [middle(tiles && tiles.h > 30 ? tiles : left), middle(timeline), middle(right)], dock: middle(dock), clip: (i) => boxes[i] }
-      return { room, px, key: rectOf(key), code: rectOf($('code').classList.contains('behind') ? null : codeBox), ch: probe.getBoundingClientRect().width / 100 }
+      const inFront = (panel: string, el: Element) => rectOf($(panel).classList.contains('behind') ? null : el)
+      const list = inFront('parts', $('part-list'))
+      const [swatches, tileBoxes] = ['swatches', 'scene-list'].map((id) => [...$(id).children].map((el) => rectOf(el)))
+      const motion = inFront('motion', $('motion'))
+      const [dotRow, soundRows] = [rectOf($('moves')), sounds.map((el) => rectOf(el))]
+      const room: Room = { view, stage: picture, timeline, left, right, from: [middle(tiles && tiles.h > 30 ? tiles : left), middle(timeline), middle(right)], dock: middle(dock), clip: (i) => boxes[i],
+        code: inFront('code', codeBox), motion: inFront('motion', motion && !$('motion-curve').hidden ? $('motion-curve') : $('motion')), swatch: (k) => swatches[k] ?? null, tile: (i) => tileBoxes[i] ?? null,
+        parts: list && { ...list, row: rectOf($('part-list').firstElementChild)?.h ?? 20 },
+        lane: (lane, row) => {
+          const r = lane === 'moves' ? dotRow : (soundRows[row] ?? null)
+          return r && r.y < timeline.y + timeline.h - 4 && r.y + r.h > timeline.y ? { x: t.x, y: r.y, w: t.width, h: r.h } : null
+        },
+      }
+      return { room, px, key: rectOf(key) }
     }
     const where = () => (geo ??= measure())
 
@@ -196,13 +225,13 @@ export function wireReplay(o: Wiring) {
         el.style.visibility = now === 'hidden' ? now : ''
         el.style.opacity = now === 'hidden' ? '' : now
       }
+      for (const d of dots) {
+        const on = f !== null && d.at <= f
+        if (d.on !== on) d.el.style.visibility = (d.on = on) ? '' : 'hidden'
+      }
       const to = f === null ? 0 : show.heard * film.duration
       if (to === soundTo) return
       soundTo = to
-      for (const d of dots) {
-        const on = to > 0 && d.time <= to + 1e-6
-        if (d.on !== on) d.el.style.visibility = (d.on = on) ? '' : 'hidden'
-      }
       for (const { el, start, end } of blocks) {
         el.style.visibility = to > start ? '' : 'hidden'
         // Fades in whole with reduced motion; else its wave is drawn out
@@ -215,18 +244,23 @@ export function wireReplay(o: Wiring) {
     const waits = (list: string, there: number) => {
       for (const [i, el] of [...$(list).children].entries()) el.classList.toggle('replay-waits', i >= there)
     }
-    const colours = plan.film.parts.flatMap((p) => (p.lane === 'light' && p.color ? [{ start: p.start, color: fullColour(p.color) }] : []))
+    const partRows = plan.film.parts.map((p, i) => ({ scene: p.scene, at: plan.steps.find((s) => s.what === `part ${i} listed`)?.a ?? plan.clips[film.scenes.length + i].land }))
     let tiles = ''
     const paintTiles = () => {
       const empty = step === 'empty' || step === 'press'
       const files = empty ? 0 : Math.ceil(show.filesIn * $('file-list').children.length)
-      const lights = empty ? 0 : new Set(colours.filter((c) => step !== 'build' || c.start <= show.heard * film.duration).map((c) => c.color)).size
-      const now = [show.scenesIn, files, lights].join()
+      const lights = empty ? 0 : plan.colours.filter((at) => at <= show.f).length
+      // The list of Parts is that of the Scene on the Stage, in the order of the film
+      const rows = [...$('part-list').children] as HTMLElement[]
+      const scene = film.scenes.findIndex((s) => show.time >= s.start && show.time < s.end)
+      const waiting = empty ? '' : partRows.flatMap((p) => (p.scene === scene ? [step === 'build' && p.at > show.f ? 'w' : '.'] : [])).join('')
+      const now = [show.scenesIn, files, lights, rows.length, scene, waiting].join()
       if (now === tiles) return
       tiles = now
       waits('scene-list', empty ? 0 : show.scenesIn)
       waits('file-list', files)
       waits('swatches', lights)
+      rows.forEach((el, i) => el.classList.toggle('replay-waits', waiting[i] === 'w'))
     }
     let logged = -1
     const paintLog = () => {
@@ -247,70 +281,66 @@ export function wireReplay(o: Wiring) {
       while (logBox.children.length > LOG_ROWS) logBox.firstElementChild!.remove()
     }
 
-    const typed = new Map<number, Typed | null>() // null while its file is read
+    const typed = new Map<number, Typed>()
     const ranges: [Highlight, StaticRange][] = []
     let ended = false
-    const prepare = async (scene: number) => {
-      if (typed.has(scene) || !film.scenes[scene]) return
-      typed.set(scene, null)
-      const { file } = film.scenes[scene]
-      const text = await fetch(o.urlOf(file), { cache: 'no-store' }).then((r) => (r.ok ? r.text() : ''), () => '')
-      if (ended) return
-      const found = text.search(/\bPARTS\s*=/)
-      const from = text.lastIndexOf('\n', Math.max(0, found >= 0 ? found : text.search(/\brenderAt\s*=/))) + 1
-      const first = text.slice(0, from).split('\n').length
-      const count = Math.max(4, Math.floor((where().code?.h ?? 200) / LINE))
+    /** The rows of a Scene's code, each hidden until it is written. */
+    const prepare = (scene: number) => {
+      const was = typed.get(scene)
+      if (was) return was
+      const lines = plan.code.get(scene) ?? []
       const block = Object.assign(document.createElement('div'), { hidden: true })
-      let at = from
-      const lines = text.slice(from, from + 40_000).split('\n', count).map((line) => {
-        const start = at
-        at += line.length + 1
-        return { start, text: line.replace(/\r$/, '').slice(0, CUT) }
-      })
-      const rows = lines.map((line, i) => {
-        const row = Object.assign(document.createElement('div'), { className: 'ln', textContent: line.text })
-        row.dataset.n = String(first + i)
+      const rows = lines.map(({ code: { line, text } }) => {
+        const row = Object.assign(document.createElement('div'), { className: 'ln', textContent: text })
+        row.dataset.n = String(line + 1)
         row.style.visibility = 'hidden'
         return row
       })
       block.append(...rows)
       codeBox.append(block)
-      typed.set(scene, { rows, chars: lines.map((l) => l.text.length + 1), total: lines.reduce((sum, l) => sum + l.text.length + 1, 0), at: -1 })
-      if (from > DEEP) return
-      for (const p of colour(text)) {
-        if (p.from >= at) break
-        for (const [i, l] of lines.entries()) {
-          const [a, b] = [Math.max(p.from, l.start), Math.min(p.to, l.start + l.text.length)]
-          const node = rows[i].firstChild
+      const now = { block, rows, shown: [] }
+      typed.set(scene, now)
+      const page = pages.get(film.scenes[scene].file) ?? ''
+      if (page.length > DEEP) return now
+      const starts = [0]
+      for (let at = page.indexOf('\n'); at >= 0; at = page.indexOf('\n', at + 1)) starts.push(at + 1)
+      const at = lines.map(({ code }) => ({ start: starts[code.line], end: starts[code.line] + code.text.length }))
+      const order = [...at.keys()].sort((a, b) => at[a].start - at[b].start)
+      let next = 0
+      for (const p of colour(page)) {
+        while (next < order.length && at[order[next]].end <= p.from) next++
+        for (let k = next; k < order.length && at[order[k]].start < p.to; k++) {
+          const { start, end } = at[order[k]]
+          const node = rows[order[k]].firstChild
+          const [a, b] = [Math.max(p.from, start), Math.min(p.to, end)]
           if (a >= b || !node) continue
-          const range = new StaticRange({ startContainer: node, startOffset: a - l.start, endContainer: node, endOffset: b - l.start })
+          const range = new StaticRange({ startContainer: node, startOffset: a - start, endContainer: node, endOffset: b - start })
           const paint = CSS.highlights.get(`code-${p.kind satisfies Kind}`)
           paint?.add(range)
           if (paint) ranges.push([paint, range])
         }
       }
+      return now
     }
     let coded = -1 // the Scene whose code shows
     const paintCode = () => {
-      if (step === 'empty' || step === 'press') return
-      const scene = show.code?.scene ?? Math.max(0, film.scenes.length - 1)
-      for (let i = scene; i <= scene + AHEAD; i++) void prepare(i)
-      const now = typed.get(scene)
-      if (!now) return
-      if (coded !== scene) {
-        for (const el of codeBox.querySelectorAll<HTMLElement>(':scope > div')) el.hidden = el !== now.rows[0]?.parentElement
-        coded = scene
-        $('code-file').textContent = film.scenes[scene].file
+      if (show.code === null || step === 'empty') return
+      const now = prepare(show.code)
+      if (coded !== show.code) {
+        for (const t of typed.values()) t.block.hidden = t !== now
+        coded = show.code
+        $('code-file').textContent = film.scenes[coded].file
       }
-      let left = Math.floor((show.code?.typed ?? 1) * now.total)
-      if (left === now.at) return
-      now.at = left
-      for (const [i, row] of now.rows.entries()) {
-        const n = Math.min(left, now.chars[i])
-        row.style.visibility = left > 0 ? '' : 'hidden'
-        row.style.clipPath = n > 0 && n < now.chars[i] ? `inset(0 calc(100% - ${CODE_LEFT}px - ${n}ch) 0 0)` : ''
-        left -= n
-      }
+      plan.code.get(coded)?.forEach(({ a, b, code: { text } }, i) => {
+        const n = Math.ceil(clamp((show.f - a) / (b - a)) * text.length)
+        const style = show.f < a ? 'none' : n < text.length ? `inset(0 calc(100% - ${CODE_LEFT}px - ${n}ch) 0 0)` : ''
+        if (now.shown[i] === style) return
+        now.shown[i] = style
+        now.rows[i].style.visibility = style === 'none' ? 'hidden' : ''
+        now.rows[i].style.clipPath = style === 'none' ? '' : style
+      })
+      const up = codeUp(plan, coded, show.f, where().room.code?.h ?? 200)
+      now.block.style.transform = up ? `translateY(${(-up * LINE).toFixed(1)}px)` : ''
     }
 
     /* The Stage: one picture of the film under the cards, another when they have come together */
@@ -473,18 +503,19 @@ export function wireReplay(o: Wiring) {
       comeHome(false)
       show = replayAt(plan, 0)
       pictures.again()
-      for (const t of typed.values()) if (t) t.at = -1
       setStep('empty')
       crew.home() // the live ones: they wait
       collect()
       draw()
       if (!document.activeElement?.closest('[role="menu"], [role="menubar"], dialog')) key.focus({ preventScroll: true })
     }
-    // The code while nobody waits for it: a file at a time
+    // The sounds and the code while nobody waits for them: a Scene at a time
     const getReady = async () => {
       await o.sounds.ready()
-      for (let i = 0; i < Math.min(FIRST, film.scenes.length) && !ended; i++) {
-        await prepare(i)
+      for (const i of film.scenes.keys()) {
+        if (ended) return
+        if (!plan.code.has(i)) continue
+        prepare(i)
         await new Promise((r) => setTimeout(r, 30))
       }
     }
@@ -602,8 +633,12 @@ export function wireReplay(o: Wiring) {
   kapecut.onFileSaved((file, own) => void (own || /(^|\/)(\.|node_modules\/)/.test(file) || stop()))
   // What can() answers changes with a load (the strips are drawn anew) and an Export (Play is off meanwhile)
   const watch = new MutationObserver(() => queueMicrotask(refresh))
+  new MutationObserver(() => queueMicrotask(() => run || void readPages())).observe($('strips'), { childList: true })
   watch.observe($('strips'), { childList: true })
   watch.observe($('play'), { attributeFilter: ['disabled'] })
+
+  // What the tests and shots read: what each arrow does, and why
+  Object.assign(window, { kapecutReplay: () => planned })
 
   return {
     running: () => running,
