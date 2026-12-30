@@ -1,6 +1,6 @@
 import { expect, test, type ElectronApplication, type Locator, type Page } from '@playwright/test'
 import { execFileSync } from 'node:child_process'
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { delimiter, join, resolve } from 'node:path'
 import { failed } from '../main/agents'
@@ -218,5 +218,13 @@ test('a film that broke is mended by the user’s AI, and an Export that fails s
     await expect(page.locator('#run-bar')).toBeHidden() // no "Your film is ready" under it
     await error.getByRole('button', { name: 'Ask your AI to fix it' }).click()
     await expect(page.locator('#run-text')).toHaveText(/project\.json does not work any more\. Put it right\./, { timeout: 30_000 }) // the stand-in repeats what it was asked
+    writeFileSync(file, readFileSync(file, 'utf8').replace('throw new Error("cup is not defined")', ''))
+    await expect(error).toBeHidden()
+    // A setting no Scene has, written by the AI: the film shows again once a run begins, with nothing for the AI to mend.
+    writeFileSync(join(dir, 'project.json'), JSON.stringify({ size: { w: 1080, h: 1920 }, scenes: [{ file: 'first-pour.html', audio: 'gone.wav' }] }))
+    await expect(error.locator('p')).toHaveText('Something in your film is broken, so it cannot be shown as it is now.')
+    await error.getByRole('button', { name: 'Ask your AI to fix it' }).click()
+    await expect(error).toBeHidden({ timeout: 30_000 })
+    await expect.poll(() => readFileSync(join(dir, 'project.json'), 'utf8')).not.toContain('gone.wav')
   })
 })

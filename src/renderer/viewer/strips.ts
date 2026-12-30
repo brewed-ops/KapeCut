@@ -14,6 +14,8 @@ export type Strip = { file: string; from?: number; to?: number; speed?: number; 
 /** An entry as project.json has it: a plain file name when it says nothing more. */
 export type SceneEntry = string | Strip
 
+/** All an entry may say. */
+export const FIELDS: readonly string[] = rules.FIELDS
 export const MIN_SPEED: number = rules.MIN_SPEED
 export const MAX_SPEED: number = rules.MAX_SPEED
 /** Entry `i` of `scenes`, untrusted, as an object. Throws a message for the user that names it. */

@@ -2,6 +2,7 @@ import { readFile, rm } from 'node:fs/promises'
 import { join } from 'node:path'
 import type { Ask, Doing, Fault, FilmList, Look, Seen } from '../../renderer/agent/film'
 import { freeArea, readPlatforms, type PlatformId } from '../../renderer/zone/zone'
+import { brokenAsk } from '../../renderer/agent/asks'
 import { frameNear } from '../../renderer/viewer/project-time'
 import type { AgentEvent, End } from '../agents'
 import { changeBrief, readBrief } from '../brief'
@@ -9,6 +10,7 @@ import { roundBegins, roundEnds, saveCaptions, saveHandEdit, scenesByAi } from '
 import { readHandEdits } from '../hand-edits'
 import { fieldsOf, FILM, filmPath, noScenes, putFile, putJson, putState, readJson, readState, scenesNow, type Asks, type State } from './files'
 import { cutsOff, type Planned } from './plan'
+import { mend } from './mend'
 import { dropOldPlan, planFor, prepareClips, takeHelper } from './prepare'
 
 // One press of Start, Go on or Ask, from the first to the last thing the AI does for it (#118, ADR 0020). The AI cannot see what it draws
@@ -16,6 +18,8 @@ import { dropOldPlan, planFor, prepareClips, takeHelper } from './prepare'
 
 /** How often the AI is asked to look at a film it made, and to put right what a change of one broke. */
 const LOOKS = { film: 2, ask: 1 }
+/** How often it is asked to mend a project.json that KapeCut cannot read. */
+const MENDS = 2
 
 export type Job = 'film' | 'look' | 'ask'
 export type Work = {
@@ -52,6 +56,7 @@ export async function work(o: Work, prompt: string | null): Promise<Over> {
   const over = (end: End): Over => ({ end, said, faults: state.faults })
   const follow = await planFor(project).catch((e) => (console.error('[kapecut] What happens in the video to follow could not be read:', e), null))
 
+  await mended() // by an earlier run, or an older KapeCut that did not look
   if (prompt !== null) {
     // Go on: a film that was made already is only looked at. An older KapeCut did not write down that a change of one was not looked at yet.
     const made = kept && kept.step !== 'film' && (await scenesNow(project)).length > 0
@@ -64,6 +69,8 @@ export async function work(o: Work, prompt: string | null): Promise<Over> {
       const { end, said: last } = await round('film', prompt)
       if (end.kind !== 'done') return over(end)
       said = last
+      const cut = await readable()
+      if (cut) return over(cut)
       if (!(await scenesNow(project)).length) return over(DONE)
       if (await captionsAsTold(project)) o.refused?.()
       await put({ step: 'look' })
@@ -79,6 +86,7 @@ export async function work(o: Work, prompt: string | null): Promise<Over> {
       const back = () => asks.change(ask.id, { state: 'waiting' })
       const captions = await captionsNow(project)
       const { end, said: last } = await askPrompt(o, ask).then((text) => o.round('ask', text)).catch(async (e) => (await back(), Promise.reject(e)))
+      await mended()
       if (end.kind !== 'done') {
         await back()
         return over(end)
@@ -95,14 +103,32 @@ export async function work(o: Work, prompt: string | null): Promise<Over> {
   }
 
   /** A round in which nobody asked for a change of the user's own: what the AI took of it comes back (ADR 0015), however the round ended. */
-  async function round(job: 'film' | 'look', text: string) {
+  async function round(job: Job, text: string) {
     await roundBegins(project, await noScenes(project))
     try {
       return await o.round(job, text)
     } finally {
+      await mended()
       if (await roundEnds(project).catch((e) => (console.error('[kapecut] Hand edits could not be put back:', e), false))) o.edited()
       await noteByAi(project)
     }
+  }
+
+  /** What is still wrong with project.json, once what KapeCut can put right is. */
+  function mended() {
+    return mend(project).catch((e) => (console.error('[kapecut] project.json could not be looked at:', e), null))
+  }
+  /** Has the AI mend a project.json that KapeCut cannot read, as nothing of the film shows till then. Resolves to how it ended when it was not done. */
+  async function readable(): Promise<End | null> {
+    for (let i = 0; i < MENDS; i++) {
+      const why = await mended()
+      if (!why) return null
+      o.stop.throwIfAborted()
+      o.doing('fixes')
+      const { end } = await round('ask', await askPrompt(o, { text: brokenAsk('project.json', why) }))
+      if (end.kind !== 'done') return end
+    }
+    return null
   }
 
   /** all: the AI sees every Scene, else only when there is a fault that was not there before. Resolves to how it ended when it was not done. What is to be done next changes only once it is. */
@@ -111,6 +137,8 @@ export async function work(o: Work, prompt: string | null): Promise<Over> {
     const known = new Set(state.faults.map(same))
     for (let i = 0; ; i++) {
       o.stop.throwIfAborted()
+      const cut = await readable()
+      if (cut) return cut
       if (all || i) o.doing('looks')
       const seen = await o.look({ jumps: follow ? follow.plan.map((s) => s.cuts) : [], pictures: true })
       o.stop.throwIfAborted()
@@ -208,7 +236,7 @@ async function freeOf(project: string) {
 const instructions = async (skill: string | undefined, file: string, more: string) => `${skill ? await readFile(join(skill, file), 'utf8') : ''}\n${more}`
 
 /** All of a change on standard input, so the AI can begin with the page itself. What the user wrote is JSON at the end: data, on no command line. */
-async function askPrompt(o: Work, ask: Ask) {
+async function askPrompt(o: Work, ask: Pick<Ask, 'text' | 'scene' | 'sceneTime'>) {
   await rm(filmPath(o.project, 'hand.json'), { force: true })
   const film = await o.list()
   const about = { ...(await freeOf(o.project)), ...(film ? { film } : { film: await scenesNow(o.project) }), ...(ask.scene && { 'on screen': { scene: ask.scene, second: ask.sceneTime } }) }

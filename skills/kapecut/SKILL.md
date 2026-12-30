@@ -148,6 +148,7 @@ Each entry of `scenes` is a Strip: one place of a Scene in the film. A plain fil
 - `speed`: 0.25 to 4. At 2 the part takes half its time in the film.
 - `hold`, `length`: shows the one moment `hold` for `length` seconds, in place of `from`, `to` and `speed`.
 - `off`: `true` leaves it out of the film and the Export. Its page stays.
+- Nothing else: KapeCut refuses the film for any other key. A sound of a Scene is an entry of `audio` with `scene` ([Sounds](#sounds)), never a key here.
 - `join`: how it comes in from the one before, in place of a hard cut. `length` is in seconds. `kind`: `fade` (a cross fade), `dip` (down to a colour and up again; `"color": "#ffffff"`, black when left out), `push` (the new one pushes the old one out) or `wipe` (the new one is uncovered); the last two take `"side"`: `right` (when left out), `left`, `top` or `bottom`, where the new one comes from.
 
 A join lies around the cut, half on each side, and the film keeps its length. While it lasts both Scenes go on past their cut: the one before shows what comes after its `to`, the new one what comes before its `from`. Where a Scene has nothing there its first or last Frame holds still, so for a join in which both keep moving, trim both sides by half of `length` or more. A join takes at most half of each Scene, and is shorter than it says when that is not enough. Two entries of one Scene may be joined too. **Never draw a join into a Scene's code**, and add one only when the user asks for it.
