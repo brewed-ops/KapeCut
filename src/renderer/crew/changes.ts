@@ -20,6 +20,8 @@ export type Change = { on: On; key: string } & (
   | { kind: 'colour'; was: string; now: string }
   /** Where it is in the picture, how large or how turned. */
   | { kind: 'place'; sized: boolean }
+  /** The code that draws it is new or another (page-parts.ts). */
+  | { kind: 'drawn' }
   /** Something else of it, which has no way to be shown moving. */
   | { kind: 'other' }
 )
@@ -75,8 +77,8 @@ function partChanges(was: PartNow, now: PartNow): Change[] {
   return out
 }
 
-/** Everything that is different, Scenes first, each thing in the order of the film. What went is by its key of before. */
-export function changesOf(before: FilmNow, after: FilmNow): Change[] {
+/** Everything that is different, Scenes first, each thing in the order of the film. What went is by its key of before. drew: whether the page draws that Part in another way now. */
+export function changesOf(before: FilmNow, after: FilmNow, drew: (part: PartNow) => boolean = () => false): Change[] {
   const out: Change[] = []
   const lists = <T extends { key: string }>(on: On, was: readonly T[], now: readonly T[], differs: (a: T, b: T) => Change[]) => {
     const [old, fresh] = [byKey(was), byKey(now)]
@@ -104,7 +106,10 @@ export function changesOf(before: FilmNow, after: FilmNow): Change[] {
     'part',
     before.parts.filter((p) => still.has(p.strip)).map((p) => ({ ...p, key: names.get(p.key) ?? p.key })),
     after.parts.filter((p) => there.has(p.strip)),
-    partChanges,
+    (a, b) => {
+      const own = partChanges(a, b)
+      return own.length || !drew(b) ? own : [{ on: 'part', key: b.key, kind: 'drawn' }]
+    },
   )
   lists('sound', before.sounds, after.sounds, (a, b) => {
     const on = { on: 'sound' as const, key: b.key }

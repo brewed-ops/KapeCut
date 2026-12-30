@@ -45,11 +45,11 @@ function theatre({ still = false, shown = false } = {}) {
     show,
     cursor,
     load: (name: string) => crew.loads[name],
-    save(before: FilmNow, after: FilmNow, toured?: ReadonlySet<string>) {
+    save(before: FilmNow, after: FilmNow, toured?: ReadonlySet<string>, drew?: () => boolean) {
       const was = new Map(things(before).map((t) => [t.key, t]))
       now = things(after)
       parts = after.parts
-      return show.save(before, after, changesOf(before, after), was, now, toured)
+      return show.save(before, after, changesOf(before, after, drew), was, now, toured)
     },
     /** Frames until it is over. Returns how many seconds that took. */
     run(most = 12, seen: (t: number) => void = () => {}) {
@@ -182,14 +182,104 @@ test('a new Scene comes from its tile, and its Parts open once it lies there', (
   expect(s.show.over).toBe(true)
 })
 
-test('a big save is summed up: six by hand, the rest together, all of it in some seconds', () => {
+/** Which hands had something in them, how many at once at most, and what each carried. */
+function hands(s: ReturnType<typeof theatre>, most = 20) {
+  const carried = new Map<string, Set<string>>()
+  let together = 0
+  const took = s.run(most, () => {
+    const now = [...s.show.drawn].filter(([, d]) => d.goal.way === 'hand')
+    for (const [key, d] of now) carried.set(d.goal.by!, (carried.get(d.goal.by!) ?? new Set()).add(key))
+    together = Math.max(together, new Set(now.map(([, d]) => d.goal.by)).size)
+  })
+  return { carried, together, took, all: [...carried.values()].flatMap((k) => [...k]) }
+}
+const LANES = ['type', 'layout', 'type', 'camera', 'type', 'light'] as const
+const inside = (n: number) => Array.from({ length: n }, (_, i) => part(`p${i}`, i * 0.5, i * 0.5 + 3, { lane: LANES[i % 6] }))
+
+test('a save with many changes has many hands at once: every Part is carried, and only the first are read out', () => {
   const s = theatre()
   const many = (by: number) => film([strip('a', 0, 12)], Array.from({ length: 30 }, (_, i) => part(`p${i}`, (i % 10) + by, (i % 10) + 0.6 + by, { lane: (['type', 'layout', 'camera'] as const)[i % 3] })))
   const { told, more } = s.save(many(0), many(0.3))
   expect(told).toHaveLength(6)
   expect(more).toBe(24)
-  expect(s.run()).toBeLessThan(8)
+  const { all, together, took } = hands(s)
+  expect(new Set(all).size).toBe(30)
+  expect(together).toBeGreaterThanOrEqual(4)
+  expect(took).toBeLessThan(12)
   expect(s.show.over).toBe(true)
+})
+
+test('the Parts of a new Scene are drawn out by hand once it lies there, several at once', () => {
+  const s = theatre()
+  s.save(film([]), film([strip('a', 0, 14)], inside(19)))
+  let early = 0
+  let together = 0
+  const by = new Set<string>()
+  const keys = new Set<string>()
+  const took = s.run(20, () => {
+    const now = [...s.show.drawn].filter(([key, d]) => d.goal.way === 'hand' && key !== 'a')
+    if (!s.show.landed('a')) early += now.length
+    now.forEach(([key, d]) => (keys.add(key), by.add(d.goal.by!)))
+    together = Math.max(together, now.length)
+  })
+  expect(early).toBe(0)
+  expect(keys.size).toBe(19)
+  expect(by.size).toBeGreaterThanOrEqual(7)
+  expect(together).toBeGreaterThanOrEqual(4)
+  expect(took).toBeLessThan(12)
+  expect(s.show.over).toBe(true)
+})
+
+test('a press where one thing is carried drops that one alone; the others go on', () => {
+  const s = theatre()
+  const at = (by: number) => film([strip('a', 0, 12)], [part('one', by, by + 1), part('two', by, by + 1, { lane: 'layout' })])
+  s.save(at(0), at(6))
+  while (s.show.drawn.get('one')?.goal.way !== 'hand') s.run(1 / 60)
+  s.show.drop('one')
+  expect(s.show.drawn.has('one')).toBe(false)
+  expect(s.show.over).toBe(false)
+  expect(hands(s).all).toEqual(['two'])
+  expect(s.show.over).toBe(true)
+})
+
+test('what the Timeline is zoomed to in the middle of it, each clip ends in its place there', () => {
+  const s = theatre()
+  const at = (by: number) => film([strip('a', 0, 9)], [part('one', by, by + 1), part('two', by, by + 1, { lane: 'layout' })])
+  s.save(at(0), at(4))
+  s.run(0.1)
+  s.show.laid(things(at(4)).map((t) => ({ ...t, box: { ...t.box, l: t.box.l * 2, r: t.box.r * 2 } })), 2)
+  expect(s.show.loads().two).toMatchObject({ rest: { l: 800, r: 1000 } })
+  let last = 0
+  s.run(12, () => (last = s.load('two')?.l.x ?? last))
+  expect(last).toBeCloseTo(800, 0)
+})
+
+test('a Part whose drawing is new has its frame pulled open over it, by the hand of its kind', () => {
+  const s = theatre({ shown: true })
+  const f = film([strip('a', 0, 5)], [part('cup', 0, 3, { lane: 'layout', box: { x: 100, y: 100, w: 600, h: 300 } }), part('sky', 0, 3, { lane: 'light' })])
+  expect(s.save(f, f, undefined, () => true).told).toEqual(['Drew “cup”', 'Drew “sky”'])
+  const wide: number[] = []
+  s.run(12, () => {
+    const load = s.load('piece cup')
+    if (load && s.show.drawn.get('piece cup')?.goal.way === 'hand') wide.push(load.r.x - load.l.x)
+  })
+  expect(wide[0]).toBeLessThan(40)
+  expect(wide.at(-1)).toBeGreaterThan(260)
+  expect(s.show.over).toBe(true)
+})
+
+test('many drawings are placed in the picture by several hands at once, and a picture that goes takes them all along', () => {
+  const s = theatre({ shown: true })
+  const cups = Array.from({ length: 6 }, (_, i) => part(`cup ${i}`, 0, 3, { lane: 'layout', box: { x: 100 + 90 * i, y: 100 + 60 * i, w: 300, h: 200 } }))
+  const f = film([strip('a', 0, 5)], cups)
+  const inHand = () => [...s.show.drawn].filter(([name, d]) => name.startsWith('piece ') && d.goal.way === 'hand').length
+  s.save(f, f, undefined, () => true)
+  let most = 0
+  for (let i = 0; i < 180 && most < 3; i++) (s.run(1 / 60), (most = Math.max(most, inHand())))
+  expect(most).toBeGreaterThanOrEqual(3)
+  s.show.leavePicture()
+  s.run(3)
+  expect([inHand(), s.show.over]).toEqual([0, true])
 })
 
 test('a new save in the middle takes over from where things are', () => {
@@ -296,10 +386,10 @@ test('the Parts of a Scene that is gone through wait for their turn, however lon
   expect(s.show.over).toBe(false)
   expect(['one', 'two'].map((k) => s.load(k).open.x)).toEqual([0, 0])
   s.show.open(['one'])
-  s.run(1)
+  s.run(3) // its hand comes from the dock
   expect(s.show.drawn.has('two')).toBe(true)
   expect(s.show.drawn.has('one')).toBe(false) // it lies there
   s.show.open()
-  expect(s.run(3)).toBeLessThan(2)
+  expect(s.run(4)).toBeLessThan(3)
   expect(s.show.over).toBe(true)
 })

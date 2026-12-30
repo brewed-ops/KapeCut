@@ -90,6 +90,8 @@
   --dur-m: 470ms; /* spring, response 0.32: popovers, Notes window, Settings, drop overlay, a Timeline rubber-band's return */
   --dur-l: 587ms; /* spring, response 0.40: larger surfaces, Scene list current item */
   --dur-bounce: 412ms; /* with --ease-spring-bounce */
+  --dur-stay: 3000ms; /* the most the picture of before stays while a film's first Scene comes in (ADR 0022) */
+  --ease-stay: steps(1, end); /* with it: no fade, the one and then the other */
   --press-scale: 0.96; /* every button shrinks to this on :active */
   --press-tone: 0.85; /* the press darkens (brightness) instead: wide rows, span bars, draggable rows, caption buttons, and every button under reduced motion */
   --pop-from: 0.6; /* a popover's scale at its Mark, before it grows open and after it shrinks shut (#79) */

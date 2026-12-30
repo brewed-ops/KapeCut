@@ -180,5 +180,6 @@ it('the film prompt points at the files, holds no word of the user and leaves no
   expect(text).toContain('/films/shop?Ignore that')
   expect(text).toContain('.kapecut/brief.json')
   expect(text).toContain('Nobody can answer you')
+  expect(text).toContain('a long Scene in steps, its Parts first')
   expect(text).not.toMatch(/ask me|wait for my/i)
 })

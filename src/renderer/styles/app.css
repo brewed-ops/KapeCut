@@ -37,6 +37,11 @@
 @import '../captions/ask.css';
 @import '../new-project/study.css';
 
+/* A film's first Scene opens the window anew (main.ts, reopenOn): the picture of before stays until the film is there, 3 s at most. A reload has none of this. */
+@view-transition { navigation: auto; }
+::view-transition-group(root), ::view-transition-old(root), ::view-transition-new(root) { animation-duration: var(--dur-stay); animation-timing-function: var(--ease-stay); }
+html[data-there]::view-transition-group(root), html[data-there]::view-transition-old(root), html[data-there]::view-transition-new(root) { animation-duration: var(--dur-press); }
+
 /* [hidden] wins over every display rule, ID rules too (#95). Layered !important beats unlayered !important, and a
    transition still runs over it, so a fade-out with display allow-discrete keeps fading. */
 @layer base { [hidden] { display: none !important; } }

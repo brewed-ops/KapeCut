@@ -61,6 +61,7 @@ What a cursor does (#118) is in its tag, beside its name, in the same type: at m
 - The tag stays clear of the clip in hand and inside the Timeline, and turns to the left where it would run out of it.
 - A colour that changes soaks in without a swing, as one that shot past would flash.
 - Reduce motion: nothing travels. The change is there, and the cursor stands beside it with its words.
+- A clip of a page that is not saved yet has a dashed line in its Lane's colour and only a faint fill. Saved, it is an ordinary clip in the same place.
 - Between two things heard a cursor rests where the last work was. It never wanders to look busy.
 - The Scene being written or checked has its Strip lit (`data-now`), also among the Scenes still to come.
 - "Follow your AI" stands in the bar under the picture, only once the user has taken over. The picture keeps its size.

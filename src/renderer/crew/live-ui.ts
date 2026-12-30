@@ -10,6 +10,7 @@ import { lineStep } from './activity'
 import { crew } from './crew-ui'
 import { clamp, MEMBERS, type CursorId, type Goal, type Point } from './motion'
 import { pageName, short } from './show'
+import type { Unsaved } from './unsaved-ui'
 import { atCheck, checkSays, heardWork, saysNow, sceneOf, type Check, type Work } from './work'
 import { gather, meet, nextBeat, partOf, quiet, savedStep, type Film, type Past, type Step, type Target } from './steps'
 
@@ -89,6 +90,8 @@ const tile = (file: string) => {
 export function wireLive(opened: number, cursors: boolean) {
   let follow: Follow = { film: () => ({ scenes: [], audio: [] }), code: () => undefined, rows: () => [], timeOf: () => NaN, parts: () => [], clip: () => undefined, stage: () => ({ size: { w: 1, h: 1 } }), playing: () => false, go: () => {}, touring: () => false, carrying: () => false, stay: () => {} }
   let pen: Pen = { write: () => {}, written: () => {}, bring: () => {}, drop: () => {}, caret: () => undefined, writing: () => undefined }
+
+  let unsaved: Pick<Unsaved, 'hear'> = { hear: () => {} }
 
   /** The end of a Part's clip, in its own row. Before the Scene has the Part, and with the Lanes hidden: its moment there. */
   const clipEnd = (t: Extract<Target, { on: 'part' }>): Goal | undefined => {
@@ -280,6 +283,7 @@ export function wireLive(opened: number, cursors: boolean) {
     if (news.kind === 'types') typed = { file: news.file, over: news.over ?? typed?.over, text: (typed?.file === news.file ? typed.text : '') + news.text }
     if (news.kind === 'types') show()
     if (news.kind === 'does' && news.what === 'writes' && typed && news.file === typed.file) (pen.written(typed.file), (typed = undefined))
+    unsaved.hear(work && cursors ? typed : undefined, !work) // the Parts of a page as they are written
     if (!work) return void (clearInterval(looking), (typed = undefined), pen.writing() && !follow.touring() && pen.drop(), arrange())
     if (!was) looking = setInterval(() => arrange(), 300)
     // A page that is saved now is about to be drawn anew: the Stage goes there a moment later, not to the old picture first
@@ -455,6 +459,8 @@ export function wireLive(opened: number, cursors: boolean) {
       pen = p
       show()
     },
+    /** What shows the Parts of a page that is being written. */
+    unsaved: (u: typeof unsaved) => void (unsaved = u),
     follows,
     hand,
     /** The playhead goes through a new Scene now: its code is seen too, quickly when nobody saw it being written. */

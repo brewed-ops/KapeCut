@@ -99,7 +99,7 @@ test('a cursor leaves the dock, takes no click, stays under menus and dialogs, a
 test('everyone gets home when the window changes size halfway, and then nothing runs, in front or in the background', async () => {
   await withApp(async (page) => {
     await page.evaluate((ids) => ids.forEach((id, i) => (window as unknown as Hooked).kapecutCrew.send(id, { x: 100 + i * 110, y: 850 - i * 40 })), IDS)
-    await expect.poll(async () => (await out(page)).length).toBe(12)
+    await expect.poll(async () => (await out(page)).length).toBe(IDS.length)
     await page.setViewportSize({ width: 1000, height: 600 })
     await home(page)
     await expect.poll(() => out(page)).toEqual([])
@@ -141,7 +141,7 @@ test('with reduced motion a cursor appears in place and disappears in place', as
   })
 })
 
-test('twelve cursors in flight take under 2 ms of script a Frame', async () => {
+test('all cursors in flight take under 2 ms of script a Frame', async () => {
   await withApp(async (page) => {
     const median = await page.evaluate((ids) => {
       const { hold, frame, send, stats } = (window as unknown as Hooked).kapecutCrew

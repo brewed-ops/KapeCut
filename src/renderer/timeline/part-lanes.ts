@@ -22,12 +22,14 @@ export function wirePartLanes(fps: number, { goTo, changed, picked }: { goTo(par
   const [box, button] = [$('part-lanes'), $('part-lanes-toggle')]
   const moves = wireMovesLane()
   let parts: FilmPart[] = []
+  let ghosts: FilmPart[] = [] // Parts of a page that is still being written (crew/unsaved-ui.ts): seen, and nothing else
   let beats: FilmBeat[] = []
   let open = true // the user's choice; with no Parts there is nothing to show either way
   let forced = false // a Replay build shows them whatever the choice
   let stale = false // the clips are drawn from an older list, or shown when they should not be
   // next: when the one after it in its row starts
   let clips: { part: FilmPart; key: string; el: HTMLElement; on: boolean; row: number; rows: number; next: number }[] = []
+  const isGhost = ({ part }: { part: FilmPart }) => ghosts.includes(part)
   let clipOf = new Map<FilmPart, (typeof clips)[number]>()
   // While Parts are dragged each clip stays in its row, and each Lane as high as it is: nothing jumps under the pointer.
   let kept: { rows: Map<string, number>; lanes: Map<string, number> } | undefined
@@ -43,6 +45,7 @@ export function wirePartLanes(fps: number, { goTo, changed, picked }: { goTo(par
   }
   const mark = () => {
     for (const { part, el } of clips) {
+      if (isGhost({ part })) continue
       const on = !!part.id && picked(part)
       el.classList.toggle('picked', on)
       const says = [on && 'selected', part.edited && 'changed by hand'].filter(Boolean).join(', ')
@@ -55,17 +58,26 @@ export function wirePartLanes(fps: number, { goTo, changed, picked }: { goTo(par
     stale = false
     const seen = open || forced
     moves.set(seen ? parts : [], seen ? beats : [])
-    const placed = partRows(parts)
-    const keys = keysOf(parts)
+    const all = ghosts.length ? [...parts, ...ghosts].sort((a, b) => a.start - b.start) : parts
+    const placed = partRows(all)
+    const keys = keysOf(all)
     const active = document.activeElement
     const focused = clips.find((c) => c.el.contains(active))?.key
     const onPoint = active instanceof HTMLElement ? active.dataset.n : undefined
-    clips = (seen ? parts : []).map((part, i) => {
+    clips = (seen ? all : []).map((part, i) => {
       const key = keys[i]
       // One that a drag brings into another Strip has no row yet: it waits in the first.
       const { row, rows } = kept ? { row: kept.rows.get(key) ?? 0, rows: kept.lanes.get(part.lane) ?? 1 } : placed.get(part)!
       const el = Object.assign(document.createElement('button'), { title: `${part.label}, ${part.start.toFixed(2)}s to ${part.end.toFixed(2)}s${part.edited ? '\nChanged by hand. Edit > Put Part back takes that out' : ''}` })
       el.append(Object.assign(document.createElement('span'), { textContent: part.label })) // a Scene's own words: text, never markup
+      if (ghosts.includes(part)) {
+        el.className = 'unsaved'
+        el.tabIndex = -1
+        el.setAttribute('aria-disabled', 'true')
+        el.setAttribute('aria-description', 'being written, not saved yet')
+        el.style.setProperty('--row', String(row))
+        return { part, key, el, on: false, row, rows, next: Infinity }
+      }
       if (part.id) el.append(...(part.points ?? []).map(({ time }, n) => {
         const point = Object.assign(document.createElement('i'), { className: 'point', tabIndex: -1, title: 'Point: drag to move it in time, double-click or Delete to take it out' })
         point.dataset.n = String(n)
@@ -114,7 +126,7 @@ export function wirePartLanes(fps: number, { goTo, changed, picked }: { goTo(par
   button.addEventListener('click', toggle)
   provide({ 'part-lanes': { run: toggle, enabled: any, checked: () => open && any() } })
 
-  return {
+  const lanes = {
     /** The film's Parts and beats, new after a reload; drawn on the next layout. */
     set(next: FilmPart[], hits: FilmBeat[]) {
       ;[parts, beats] = [next, hits]
@@ -127,7 +139,13 @@ export function wirePartLanes(fps: number, { goTo, changed, picked }: { goTo(par
     },
     /** Another selection. */
     mark,
-    clips: () => clips,
+    clips: () => clips.filter((c) => !isGhost(c)),
+    /** Parts that are being written, beside the film's own; drawn on the next layout. */
+    unsaved(next: FilmPart[]) {
+      ghosts = next
+      stale = true
+    },
+    ghosts: () => clips.filter(isGhost),
     /** Which point of its clip a press is on, or has the focus. */
     pointAt(target: Element | null) {
       const point = target?.closest<HTMLElement>('#part-lanes .point')
@@ -171,7 +189,12 @@ export function wirePartLanes(fps: number, { goTo, changed, picked }: { goTo(par
       }
     },
     /** The Part whose clip is at a point, by the element there: a press's target. No clip lies on another. */
-    partAt: (target: EventTarget | null) => clips.find((c) => c.el.contains(target as Node | null))?.part,
+    partAt: (target: EventTarget | null) => clips.find((c) => !isGhost(c) && c.el.contains(target as Node | null))?.part,
+    /** The same as a box, for one that is not saved yet too. */
+    ghostBox(part: FilmPart) {
+      const b = lanes.clipBox(part)
+      return b && { l: b.left, r: b.right, t: b.top, b: b.bottom }
+    },
     /** Where a Part's clip is in the window, as high as its row; it may be scrolled away. undefined while it has none. */
     clipBox(part: FilmPart) {
       const clip = clipOf.get(part)
@@ -182,5 +205,6 @@ export function wirePartLanes(fps: number, { goTo, changed, picked }: { goTo(par
       return { left, right, top: lane.top + clip.row * high, bottom: lane.top + (clip.row + 1) * high }
     },
   }
+  return lanes
 }
 export type PartLanes = ReturnType<typeof wirePartLanes>

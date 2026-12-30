@@ -8,12 +8,12 @@ import { copyLoad, createLoad, moveLoad, type Load, type LoadGoal } from './load
 export const MEMBERS = ['scenes', 'layout', 'type', 'camera', 'light', 'sound', 'code', 'review'] as const
 export type Member = (typeof MEMBERS)[number]
 
-/** Each cursor: a member shows one on its Lane (timeline-), one on the Stage or a panel beside it, or both. */
-const IDS = ['timeline-scenes', 'timeline-layout', 'timeline-type', 'timeline-camera', 'timeline-light', 'timeline-sound', 'stage-layout', 'stage-type', 'stage-camera', 'stage-light', 'code', 'review'] as const
+/** Each cursor: a member shows one on its Lane (timeline-), one on the Stage or a panel beside it, or both. second-, third-: more hands on its Lane, for a save with many Parts of one kind (ADR 0022). */
+const IDS = ['timeline-scenes', 'timeline-layout', 'timeline-type', 'timeline-camera', 'timeline-light', 'timeline-sound', 'stage-layout', 'stage-type', 'stage-camera', 'stage-light', 'code', 'review', 'second-layout', 'second-type', 'second-camera', 'second-light', 'third-layout', 'third-type'] as const
 export type CursorId = (typeof IDS)[number]
 export const CURSORS = IDS.map((id) => {
   const member = MEMBERS.indexOf(id.replace(/^\w+-/, '') as Member)
-  return { id, member, lane: id.startsWith('timeline-') }
+  return { id, member, lane: /^(timeline|second|third)-/.test(id) }
 })
 
 export type Point = { x: number; y: number }
@@ -24,6 +24,8 @@ export type Goal = Point & {
    * its end along in strokes. null: nothing to hold, so it floats loose just ahead. Left out: it goes to x and y.
    */
   clip?: string | null
+  /** It is in the picture, whoever works there: the Timeline does not hold it. */
+  onStage?: boolean
   /** Its name tag stands over the arrow, clear of the names in the row it works on (#118). */
   above?: boolean
   /** Its name tag stays left of this, in window px: what is beyond is read by the user. Left out: the window's own edge. */
