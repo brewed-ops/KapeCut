@@ -65,6 +65,7 @@ export async function listTemplates(root: string, say: (line: string) => void): 
 /** Where Templates are: KapeCut's own, which an update replaces, and the user's, in app data (#85). */
 export type Roots = { shipped: string; own: string }
 const OWN = 'own:' // before the folder's name in the id of one of the user's: a folder of the same name may be in both
+export const ownId = (folder: string) => OWN + folder
 
 /** The folder an id of the list stands for, as its root and its name there. Null for anything that is not one plain name. */
 export function templateAt(roots: Roots, id: unknown): [root: string, folder: string] | null {
@@ -78,7 +79,7 @@ export function templateAt(roots: Roots, id: unknown): [root: string, folder: st
 export async function listAllTemplates({ shipped, own }: Roots, say: (line: string) => void): Promise<ListedTemplate[]> {
   const mine = (await there(own)) ? await listTemplates(own, say) : [] // none saved yet
   return [
-    ...mine.map((t) => ({ ...t, id: OWN + t.id, own: true, kinds: [...new Set([...t.kinds, 'yours'])] })),
+    ...mine.map((t) => ({ ...t, id: ownId(t.id), own: true, kinds: [...new Set([...t.kinds, 'yours'])] })),
     ...(await listTemplates(shipped, say)).map((t) => ({ ...t, own: false })),
   ]
 }
