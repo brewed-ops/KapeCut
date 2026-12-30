@@ -285,7 +285,6 @@ export type Bridge = {
     stop(): Promise<void>
     onProgress(cb: (p: Progress) => void): void
   }
-  /** The activity log (ADR 0010). */
   /** The hidden window that draws the film ahead of Play (ADR 0025). For viewer/ahead.ts alone. */
   ahead: {
     /** One at a time, in the order asked. null: it did not answer, or the window was closed. */
@@ -293,6 +292,7 @@ export type Bridge = {
     /** Closes it, with all its memory. The next draw opens another. */
     close(): Promise<void>
   }
+  /** The activity log (ADR 0010). */
   activity: {
     /** The lines added since byte `from`; null: those already there. */
     read(from: number | null): Promise<Activity>
