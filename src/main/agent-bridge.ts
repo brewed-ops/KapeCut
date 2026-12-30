@@ -117,7 +117,7 @@ export function handleAgent(o: { project: () => string | null; data: string; rea
     }
     return versions.get(key)!
   }
-  /** Starts the program once in folder, a real path: all in it may be written, and nothing else. What it may read: ADR 0024. */
+  /** Starts the program once. folder: a path without symbolic links, the only place the program may write to. What it may read: ADR 0024. */
   const begin = async ({ agent, program: named }: ReturnType<typeof ready>, folder: string, tmp: string, text: string, job: Job | 'study', on: (e: AgentEvent) => void, aside?: (a: AgentAside) => void, alive?: () => void): Promise<Run> => {
     const windows = HOST === 'win'
     const program = windows ? named : real(named) // Codex starts itself again inside its sandbox, where the links to it may not be there
@@ -142,7 +142,7 @@ export function handleAgent(o: { project: () => string | null; data: string; rea
     const open = o.project()
     if (!open) throw new Error('No Project open')
     if (o.studying?.()) throw new Error('KapeCut is still studying your video')
-    // All in it may be written: so no home folder and no whole disk.
+    // The Agent may write anywhere in the Project folder, so that folder must not contain the home folder or the app's data.
     const project = real(open)
     if ([homedir(), o.data].some((dir) => holds(project, real(dir)))) throw new Error('This film lies loose among your other files, where your AI must not work. Make a new one with File > New project')
     return { open, project }

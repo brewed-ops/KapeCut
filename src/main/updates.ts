@@ -50,7 +50,7 @@ export function handleUpdates(page: WebContents) {
     if (exporting()) throw new Error('Cancel the Export before restarting to update') // quitting would throw it away
     if (status.state === 'ready') autoUpdater.quitAndInstall(true, true)
   })
-  // The user pastes and runs it: nothing runs by itself, and the line is ours, never the page's or the feed's.
+  // KapeCut only copies the command and opens Terminal; the user runs it. Its text is a constant of the app, never from the page or the update server.
   handle('updates:byLine', async () => {
     if (status.state !== 'out') return
     clipboard.writeText(MAC_LINE)

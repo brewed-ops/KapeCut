@@ -49,7 +49,7 @@ import { ABOUT, sourceFor, videoTools, type Source } from './video-tools'
 import { allPass, installSkill, makersFirst, mediaChecks, refreshPath, runChecks, skillState, withInstallDirs, withWindowsInstallDirs, type Checks } from './setup-checks'
 
 process.env.PATH = process.platform === 'win32' ? withWindowsInstallDirs(process.env.PATH ?? '', process.env) : withInstallDirs(process.env.PATH ?? '', homedir())
-// Windows: ffmpeg and the rest are looked for on PATH only, never first in the folder they are to work in.
+// Windows looks for a program in the working folder before PATH. Off, so that a Project holding its own ffmpeg.exe never gets it run.
 process.env.NoDefaultCurrentDirectoryInExePath = '1'
 
 // One KapeCut for each user data folder: two on one Project would start two AIs in it. A second start brings the first window forward. A dev build shares
@@ -288,14 +288,14 @@ function handleProjectFiles() {
   handle('notes:image', async (_e, n: unknown, png: unknown) => writeNoteImage(await dir(), n, png))
   handle('files:list', async () => listFiles(await dir()))
   handle('activity:read', (_e, from: unknown) => (projectDir ? readActivity(projectDir, from) : { lines: [], next: 0 }))
-  // How the film was made (ADR 0026). dir: the Project the page has open, so that none is written into the next one.
+  // How the film was made (ADR 0026). of: the Project the page had open when it sent this. Another one may be open by now, and must not get this history.
   handle('project:history', () => (projectDir ? readHistory(projectDir) : null))
   handle('project:keepHistory', async (_e, of: unknown, json: unknown) => {
     if (of === (await dir())) await writeHistory(await dir(), json)
   })
   handle('project:start', async (_e, choice: unknown) => startProject(await dir(), choice))
   handle('brief:get', () => (projectDir ? readBrief(projectDir) : null))
-  // Only what the user tells: which video is followed and whether it was studied is main's to say.
+  // Only these three fields are taken from the page. Main sets the others itself: which video is followed, and whether it was studied.
   handle('brief:set', async (_e, told: unknown) => {
     const { way, notes, captions } = (told ?? {}) as Partial<Brief>
     await changeBrief(await dir(), { ...(way !== undefined && { way }), ...(notes !== undefined && { notes }) })
@@ -554,7 +554,7 @@ app.whenReady().then(async () => {
   // KAPECUT_PROJECT (set by the e2e tests) wins over the last opened Project.
   const start = [switches.KAPECUT_PROJECT, readRecent()[0]].find(isFolder)
   if (start && start === switches.KAPECUT_PROJECT) known.add(start) // trusted without the question: only a test or a developer can set the variable (switches.ts)
-  // One that is not known any more (another folder has its name now) waits for the answer, with no Project open.
+  // Another folder may have taken the path of the last Project since. It is not trusted, so the user is asked first, with no Project open.
   if (start) onPass = () => (known.has(start) ? useProject(win, start) : void openProject(win, start))
   // Update replaces the folder whole and the user may have edited their copy, so main asks, whatever the page did.
   handle('installSkill', async () => {
@@ -606,7 +606,7 @@ app.on('will-quit', (e) => {
     e.preventDefault()
     return void Promise.all([studying?.stop(), agent?.stop(), connecting?.stop(), tools.stop(), words.stop()]).finally(() => setTimeout(() => app.quit())) // not at once, as below
   }
-  // The last words of the notes, a clip on its way and an Export: stopped, and what they left half gone.
+  // Waits up to 3 seconds: for the brief to be saved, and for an unfinished copy or Export to stop and delete its partial files.
   if (!kept) {
     e.preventDefault()
     return void Promise.race([Promise.all([saved(), clips?.ended(), endExport()]), new Promise((r) => setTimeout(r, 3000))]).finally(() => ((kept = true), setTimeout(() => app.quit()))) // not at once: Electron passes over a quit asked for inside this one

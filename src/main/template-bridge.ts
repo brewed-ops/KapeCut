@@ -23,7 +23,7 @@ const send = (file: string) => net.fetch(pathToFileURL(file).href)
 
 /** Answers /templates/<id>/ and /saving/, null for any other path. */
 export function serveTemplates(roots: Roots, pathname: string, range: string | null = null): Response | Promise<Response> | null {
-  // Of a Template the page reads only what a tile shows; the rest reaches a Project by the copy.
+  // The page may read only a Template's preview clip and still image. Its other files are served only once they are copied into a Project.
   const tile = /^\/templates\/([^/]+)\/(clip\.mp4|still\.jpg)$/.exec(pathname)
   if (tile) {
     const at = templateAt(roots, decode(tile[1]))
@@ -31,7 +31,7 @@ export function serveTemplates(roots: Roots, pathname: string, range: string | n
     return media ? send(media).catch(missing) : missing()
   }
   if (!pathname.startsWith('/saving/')) return null
-  // The examples of the Template being saved, drawn from its own folder: what they lack here they would lack anywhere.
+  // The Scenes of a Template being saved are served from its own folder, not the Project's: a file that was not copied in is missing here too, and is listed.
   const stage = job?.stage
   const file = stage && fileUnder(stage.dir, pathname.slice('/saving'.length))
   if (!file) return missing()
