@@ -5,8 +5,8 @@ import { exporting } from './export'
 import { MAC_LINE, type UpdateStatus } from './update-status'
 
 /**
- * Updates from GitHub Releases (#138, ADR 0006). Nothing downloads without a click. Windows and Linux download, then
- * install on Restart; the Mac, ad-hoc signed, says a version is out and helps with the line that installs it.
+ * Updates from GitHub Releases (#138, ADR 0006). Nothing downloads without a click. Windows downloads, then
+ * installs on Restart; the Mac, ad-hoc signed, says a version is out and helps with the line that installs it.
  */
 export function handleUpdates(page: WebContents) {
   // e2e points an unpackaged app at a local feed (a dev-app-update.yml); a packaged app always reads its own config.
