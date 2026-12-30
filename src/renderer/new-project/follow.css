@@ -120,7 +120,8 @@ body:has(> #follow.open) > main { visibility: hidden; }
 #follow .back { margin-right: auto; padding: 10px 0; border: 0; background: none; color: var(--muted); font: 400 15px/var(--lead-label) var(--sans); text-decoration: underline; text-underline-offset: 4px; }
 #follow .back:hover { color: var(--text); }
 #follow .sees { display: none; max-width: 62ch; margin: 0 auto 0 0; color: var(--muted); font-size: 13px; line-height: var(--lead-dense); }
-#follow[data-way='scratch'] .sees { display: block; }
+#follow[data-way='scratch'] .sees, #follow .sees:has(> .reads:not(:empty)) { display: block; }
+#follow:not([data-way='scratch']) .sees > span:first-child { display: none; }
 #follow[data-way='scratch'] .back { margin-right: 0; }
 #follow[data-way='scratch'] .foot:has(> .captions-ask) .back { margin-right: auto; }
 #follow-why { margin: 0; color: var(--muted); font-size: 14px; line-height: var(--lead-dense); text-align: right; }

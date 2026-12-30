@@ -1,10 +1,10 @@
-import { execFile } from 'node:child_process'
 import { appendFileSync, mkdtempSync, realpathSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { homedir, tmpdir } from 'node:os'
 import { join, relative } from 'node:path'
 import { runAgent, type Run } from './agent-run'
-import { agentArgs, agentEnv, CALLED, claudeSettings, effortEnv, failed, itsEnv, launchLine, logLine, readsLimited, realFolders, RUNNABLE, scrub, sharedTools, signInNames, toolFolders, type AgentAside, type AgentEvent, type AgentName, type End, type Reach } from './agents'
+import { agentArgs, agentEnv, CALLED, claudeSettings, effortEnv, failed, logLine, readsLimited, realFolders, RUNNABLE, scrub, sharedTools, signInNames, toolFolders, type AgentAside, type AgentEvent, type AgentName, type End, type Reach } from './agents'
 import { handle } from './app-sender'
+import { versionOf } from './connect'
 import { openAsks, putState, readState, scenesNow, type Asks } from './film/files'
 import { inside } from './file-under'
 import { inner, work, type Job, type Work } from './film/run'
@@ -107,16 +107,6 @@ export function handleAgent(o: { project: () => string | null; data: string; rea
     return { agent, program }
   }
   const settings = join(o.data, 'claude-settings.json') // there while Claude runs: it names the Project
-  const versions = new Map<string, Promise<string>>()
-  /** What `--version` says, '' when it says nothing. Asked once for each program: a new version has a path or a time of its own. */
-  const versionOf = (agent: AgentName, program: string) => {
-    const key = `${program} ${statSync(program, { throwIfNoEntry: false })?.mtimeMs}`
-    if (!versions.has(key)) {
-      const { file, args, options } = launchLine(program, ['--version'], HOST, process.env)
-      versions.set(key, new Promise((done) => execFile(file, args, { ...options, encoding: 'utf8', env: itsEnv(agent, process.env) as NodeJS.ProcessEnv, timeout: 20_000 }, (e, out) => done(e ? '' : out))))
-    }
-    return versions.get(key)!
-  }
   /** Starts the program once in folder, a real path: all in it may be written, and nothing else. What it may read: ADR 0024. */
   const begin = async ({ agent, program: named }: ReturnType<typeof ready>, folder: string, tmp: string, text: string, job: Job | 'study', on: (e: AgentEvent) => void, aside?: (a: AgentAside) => void, alive?: () => void): Promise<Run> => {
     const windows = HOST === 'win'

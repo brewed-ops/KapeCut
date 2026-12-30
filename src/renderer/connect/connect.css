@@ -55,3 +55,5 @@
 .ai-list em { color: var(--muted); font-size: 13px; font-style: normal; line-height: var(--lead-label); }
 .ai-list p { margin: 4px 10px 8px; color: var(--muted); font: 400 12px/var(--lead-dense) var(--sans); }
 .ai-list p:empty { display: none; }
+.reads button { padding: 0; border: 0; background: none; color: var(--text); font: inherit; text-decoration: underline; text-underline-offset: 4px; cursor: pointer; }
+.reads button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }

@@ -9,6 +9,10 @@ const home = process.env.STAND_IN_HOME
 const [agent, ...args] = process.argv.slice(2)
 const signed = join(home, `${agent}-signed-in.txt`)
 const read = (file) => (existsSync(file) ? readFileSync(file, 'utf8').trim() : '')
+if (args.at(-1) === '--version') {
+  console.log(agent === 'codex' ? `codex-cli ${read(join(home, 'codex-version.txt')) || '0.178.0'}` : '2.1.358 (Claude Code)')
+  process.exit(0)
+}
 appendFileSync(join(home, 'calls.txt'), `${[basename(agent), ...args].join(' ')}\n`)
 
 if (args.at(-1) === 'status') {

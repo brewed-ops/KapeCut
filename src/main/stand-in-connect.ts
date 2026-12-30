@@ -48,7 +48,7 @@ SCRIPT
     /** The program, there before KapeCut looks. opencode: an Agent it does not start itself, for the Setup window. */
     has: (agent: AgentName | 'opencode') => put(bin, agent),
     signedIn: (agent: AgentName, plan = 'plus') => writeFileSync(join(home, `${agent}-signed-in.txt`), plan),
-    /** how-install: offline, blocked, broken, slow. how-login: offline, refused, browser. go-on, page-done: lets a waiting one go on. */
-    set: (name: 'how-install' | 'how-login' | 'go-on' | 'page-done', to: string) => writeFileSync(join(home, `${name}.txt`), to),
+    /** how-install: offline, blocked, broken, slow. how-login: offline, refused, browser. go-on, page-done: lets a waiting one go on. codex-version: what it says it is. */
+    set: (name: 'how-install' | 'how-login' | 'go-on' | 'page-done' | 'codex-version', to: string) => writeFileSync(join(home, `${name}.txt`), to),
   }
 }

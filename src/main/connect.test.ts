@@ -1,9 +1,9 @@
-import { existsSync, mkdtempSync, readFileSync, realpathSync, rmSync } from 'node:fs'
+import { existsSync, mkdtempSync, readFileSync, realpathSync, rmSync, utimesSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { delimiter, join } from 'node:path'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import type { AgentName } from './agents'
-import { connectAgent, INSTALLERS, installLine, readStatus, stateOf, whyNot, type Connecting, type Progress } from './connect'
+import { codexReadsAll, connectAgent, INSTALLERS, installLine, readStatus, stateOf, whyNot, type Connecting, type Progress } from './connect'
 import { findOnPath, findProgram, makersFirst } from './setup-checks'
 import { standInComputer } from './stand-in-connect'
 
@@ -224,4 +224,11 @@ test('Not now ends what runs, and says stopped', async () => {
 test.skipIf(!MAC)('an installer that says nothing and loads nothing for too long is ended', async () => {
   pc.set('how-install', 'slow')
   expect(await begin('codex', { quiet: 3000 }).job.ended).toBe('install')
+})
+
+test('it knows where ChatGPT can read all the user can: on Windows, or a version from before 0.138', async () => {
+  if (!MAC) return void expect(await codexReadsAll(env)).toBe('windows')
+  const says = async (version: string) => (pc.set('codex-version', version), pc.has('codex'), utimesSync(join(pc.bin, 'codex'), 1, version.length + Number(version.split('.')[1])), codexReadsAll(env))
+  expect(await says('0.137.0')).toBe('old')
+  expect(await says('0.138.0')).toBeNull()
 })

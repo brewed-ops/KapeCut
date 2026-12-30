@@ -1,10 +1,10 @@
-import { spawn, type ChildProcess, type SpawnOptions } from 'node:child_process'
+import { execFile, spawn, type ChildProcess, type SpawnOptions } from 'node:child_process'
 import { mkdtempSync, readdirSync, rmSync, statSync } from 'node:fs'
 import { homedir, tmpdir } from 'node:os'
 import { join, win32 } from 'node:path'
 import type { Os } from '../renderer/setup/setup'
 import { endAll, endSignIn } from './agent-run'
-import { itsEnv, launchLine, OFFLINE, RUNNABLE, type AgentName } from './agents'
+import { itsEnv, launchLine, OFFLINE, readsLimited, RUNNABLE, type AgentName } from './agents'
 import { findProgram, makersFirst } from './setup-checks'
 import { HOST } from './terminal'
 
@@ -101,6 +101,23 @@ export async function stateOf(agent: AgentName, env: Env = process.env): Promise
   const said = await asked.ended
   clearTimeout(late)
   return said.started ? readStatus(agent, said) : 'missing'
+}
+
+const versions = new Map<string, Promise<string>>()
+/** What `--version` says, '' when it says nothing. Asked once for each program: a new version has a path or a time of its own. */
+export function versionOf(agent: AgentName, program: string, env: Env = process.env) {
+  const key = `${program} ${statSync(program, { throwIfNoEntry: false })?.mtimeMs}`
+  if (!versions.has(key)) {
+    const { file, args, options } = launchLine(program, ['--version'], HOST, env)
+    versions.set(key, new Promise((done) => execFile(file, args, { ...options, encoding: 'utf8', env: itsEnv(agent, env) as NodeJS.ProcessEnv, timeout: 20_000 }, (e, out) => done(e ? '' : out))))
+  }
+  return versions.get(key)!
+}
+/** Why Codex can read all that the user can here (ADR 0024): it runs on Windows, or it is an old one. null: it cannot, or a new one would be fetched first. */
+export async function codexReadsAll(env: Env = process.env): Promise<'windows' | 'old' | null> {
+  if (HOST === 'win') return 'windows'
+  const program = findProgram('codex', env)
+  return !program || readsLimited(HOST, await versionOf('codex', program, env), { project: '', tmp: '', reads: [], tools: [] }) ? null : 'old'
 }
 
 /** The user's pick when it is ready; without a pick, the only one that is. Of two that are ready the user picks: never in silence. */
