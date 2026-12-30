@@ -1,0 +1,344 @@
+import type { Beat } from './events'
+import type { Mix } from './joins'
+import type { Part } from './parts'
+import type { SceneEntry } from './project'
+import { sceneLayout, type SceneState } from './scene-layout'
+import { fileOf, stripOf } from './strips'
+
+/** A Scene's page as it is needed here (scene-frame.ts has the real one). It says itself why something in it failed. */
+export type ScenePage = {
+  /** Loads the file as it is now, and draws Scene time t with the hand edits as they are now. */
+  open(t: number): Promise<{ total: number; beats: Beat[] }>
+  /** Hands it the hand edits and captions as they are now; its Parts with those, and what it skipped. */
+  give(total: number): { parts: Part[]; skipped: string[] }
+  /** Draws Scene time t; a promise when the picture comes later. */
+  draw(t: number): unknown
+  close(): void
+}
+
+/**
+ * A Scene, one however many Strips it has. total: unknown until it first opens. error: it failed to open. drawError: its renderAt threw, kept until a draw
+ * passes. v: another number each time its page is opened.
+ */
+export type Scene<P extends ScenePage = ScenePage> = { file: string; page: P; v: number; total?: number; error?: string; drawError?: string; parts?: Part[]; beats?: Beat[]; skipped?: string[] }
+/** A moment of a Scene, in Strip `scene`. */
+type Moment = { scene: number; file: string; sceneTime: number }
+/** What the Stage is to show: Project time t, or the moment of `peek`. */
+export type Shown<P extends ScenePage> = { t: number; slot: Scene<P>; scene: number; sceneTime: number }
+/** What lies over the page on the Stage: a join, or a picture that was drawn ahead. */
+type Over = 'join' | 'ahead' | undefined
+
+/** What the pages need of the transport: it holds the playhead, and stands still while they load. */
+type Playhead = { readonly time: number; readonly reloading: boolean; reload(open: (t: number) => Promise<{ total: number }>): Promise<void> }
+
+type Options<P extends ScenePage, Picture> = {
+  tr: () => Playhead
+  fps: number
+  scenes: SceneEntry[]
+  /** A page for this file, with nothing in it yet. */
+  page: (file: string) => P
+  /** All a Scene is drawn from besides its file, in one text: hand edits and captions. */
+  given: (file: string) => string
+  /** Draws a join from the pages; of its picture's life only the task it resolves in is sure. */
+  mix: (mix: Mix, page: (file: string) => { page: P; renderAt: (t: number) => Promise<void> }) => Promise<Picture>
+  /** Puts this page on the Stage, with the picture over it if there is one. */
+  stage: (page: P, picture?: Picture) => void
+  /** The Stage is not the film's now: nothing is drawn. */
+  taken: () => boolean
+  /** Shows a picture drawn ahead in the Scene's place, now or soon, through `put`. False: the Scene is to draw. */
+  ahead: (on: Shown<P>, put: (picture: Picture) => boolean) => boolean
+  /** Takes in all files that were saved since it last did. Says itself what went wrong. */
+  take: (files: string[]) => Promise<void>
+}
+
+const MIX_LIMIT = 15_000 // ms, as for a Scene to open: one that never answers must not keep the Stage
+
+/** A Scene's renderAt threw. Who listens to `trouble` was told. */
+export class SceneThrew extends Error {}
+
+/**
+ * The pages of the film's Scenes: in which order they load and draw, what the Stage shows, and whether the picture is there. One thing at a time holds the
+ * pages; what asks for them meanwhile waits for its turn. No DOM in here.
+ */
+export function createScenePages<P extends ScenePage, Picture>({ tr, fps, scenes, page, given, mix: drawJoin, stage, taken, ahead, take }: Options<P, Picture>) {
+  // shortcut: every Scene page stays loaded, so the next one is always preloaded; keep only current + next if long Projects use too much memory.
+  const slots = new Map<string, Scene<P>>()
+  let laid = scenes
+  let layout = sceneLayout([], fps)
+  let opens = 0
+  let held: Moment | null = null
+
+  let queue: Promise<unknown> = Promise.resolve()
+  let loaded: Promise<unknown> = Promise.resolve() // the last load, with the Frame it ends with
+  const saved = new Set<string>()
+  let taking: Promise<unknown> = queue // the turn those are taken in
+
+  let on: Scene<P> | undefined // the one on the Stage
+  let over: Over
+  let draws = 0 // one for each time asked for, so a slow draw never shows its page over a later one
+  let own = 0 // of those, the ones a Scene draws itself: a picture drawn ahead that comes after is not wanted any more
+  let fresh = false // the next draw is the one a load ends with
+  let drawing: Promise<unknown> = Promise.resolve() // the last picture asked for, there or not
+  let alone: Promise<unknown> = Promise.resolve() // the last one of a single Scene
+  let mixing: { since: number } | undefined // the join that is being drawn
+  let next: number | undefined // the time asked for meanwhile, the newest
+  // What a page's canvas shows, unless that is not known; and which draw was its last
+  const canvases = new WeakMap<Scene<P>, { at?: number; given?: string; asked?: object }>()
+
+  const inFilm = (slot: Scene<P>) => slots.get(slot.file) === slot
+  const hears = { show: [] as ((on: Shown<P>) => void)[], drawn: [] as ((on: { t: number; mix?: Mix }) => void)[], trouble: [] as ((slot: Scene<P>) => void)[] }
+  const tell = <T>(list: ((what: T) => void)[], what: T) => list.forEach((hear) => hear(what))
+
+  const states = (scenes: SceneEntry[] = laid): SceneState[] => scenes.map((entry) => ({ ...stripOf(entry), total: slots.get(fileOf(entry))?.total, error: slots.get(fileOf(entry))?.error }))
+  const retime = () => (layout = sceneLayout(states(), fps))
+  const at = (t: number) => {
+    const { scene, file, sceneTime } = layout.locate(t)
+    return { scene, sceneTime, slot: slots.get(file!)! }
+  }
+
+  const stand = (slot: Scene<P>, picture?: Picture, by?: Over) => {
+    stage(slot.page, picture)
+    on = slot
+    over = by
+  }
+  const draw = (slot: Scene<P>, t: number): unknown => {
+    const mine = {}
+    const is = { at: t, given: given(slot.file), asked: mine }
+    canvases.set(slot, { asked: mine })
+    const later = slot.page.draw(t)
+    if (!later) canvases.set(slot, is)
+    else void Promise.resolve(later).then(() => canvases.get(slot)?.asked === mine && canvases.set(slot, is), () => {}) // unless it was asked for something else meanwhile
+    return later
+  }
+  const give = (slot: Scene<P>) => {
+    if (slot.error || slot.total === undefined) return
+    Object.assign(slot, slot.page.give(slot.total))
+  }
+  /** A failure stays with that Scene. */
+  const open = async (slot: Scene<P>, t: number) => {
+    try {
+      const before = { given: given(slot.file) } // it asks for them as it opens
+      canvases.delete(slot)
+      slot.v = ++opens // what was drawn of it before is old from here
+      const { total, beats } = await slot.page.open(t)
+      if (!canvases.has(slot)) canvases.set(slot, { at: Math.min(t, total), ...before })
+      Object.assign(slot, { total, beats, error: undefined, drawError: undefined })
+    } catch (e) {
+      Object.assign(slot, { error: `${slot.file}: ${e instanceof Error ? e.message : e}`, parts: undefined, beats: undefined, skipped: undefined }) // nothing the Scene no longer draws
+    }
+  }
+
+  const failed = (slot: Scene<P>, t: number, e: unknown) => {
+    slot.drawError = `${slot.file}: renderAt(${t.toFixed(2)}) failed: ${e instanceof Error ? e.message : e}`
+    tell(hears.trouble, slot)
+    if (inFilm(slot)) stand(slot) // the error over its own Scene, not the one before
+  }
+  const passed = (t: number, slots: Scene<P>[], mix?: Mix) => {
+    const well = slots.filter((s) => s.drawError)
+    for (const slot of well) slot.drawError = undefined
+    if (well.length) tell(hears.trouble, well[0])
+    tell(hears.drawn, { t, mix })
+  }
+  /** What is being drawn is of no use any more: its pages are replaced, or it never ends. */
+  const dropMix = () => {
+    mixing = next = undefined
+    alone = Promise.resolve()
+  }
+  /** Draws the two moments of a join as one picture, one at a time: a time asked for meanwhile is drawn once this one is done. */
+  const drawMix = async (mix: Mix, t: number, me: number, under: Scene<P>): Promise<unknown> => {
+    let last = { slot: under, at: 0 }
+    const mine = (mixing = { since: performance.now() })
+    const going = () => {
+      if (mixing !== mine) throw new Error('dropped')
+    }
+    try {
+      await alone // an async Scene may still draw what it was asked for before
+      const picture = await drawJoin(mix, (file) => {
+        going()
+        const slot = slots.get(file)!
+        last = { slot, at: 0 }
+        return { page: slot.page, renderAt: async (at) => (await draw(slot, (last.at = at)), going()) }
+      })
+      mixing = undefined
+      // One that is late still shows while the next is on its way, or a slow Scene would show nothing of its join.
+      if ((me === draws || next !== undefined) && inFilm(under) && !taken()) {
+        stand(under, picture, 'join')
+        passed(t, [mix.out, mix.in].flatMap(({ file }) => slots.get(file) ?? []), mix)
+      }
+    } catch (e) {
+      if (mixing !== mine) return
+      mixing = undefined
+      if (me === draws && next === undefined && inFilm(last.slot)) {
+        failed(last.slot, last.at, e)
+        throw new SceneThrew()
+      }
+    }
+    const later = next
+    next = undefined
+    if (later !== undefined) return render(later)
+  }
+  // At a cut the next Scene page shows only once it has drawn, so no blank Frame shows.
+  const render = (t: number): unknown => {
+    const slot = held && slots.get(held.file)
+    const now = { t, ...(slot ? { slot, scene: held!.scene, sceneTime: held!.sceneTime } : at(t)) }
+    const me = ++draws
+    const ends = fresh
+    fresh = false
+    tell(hears.show, now)
+    tell(hears.trouble, now.slot)
+    if (now.slot.error) return stand(now.slot)
+    if (taken()) return
+    const was = own
+    if (ahead(now, (picture) => {
+      if (was !== own || !inFilm(now.slot)) return false
+      stand(now.slot, picture, 'ahead')
+      return true
+    })) return
+    own++
+    return drawOwn(now, me, ends)
+  }
+  const drawOwn = ({ t, slot, sceneTime }: Shown<P>, me: number, ends: boolean): unknown => {
+    if (mixing && performance.now() - mixing.since < MIX_LIMIT) return void (next = t)
+    if (mixing) dropMix()
+    const mix = held && slots.has(held.file) ? undefined : layout.mixAt(t)
+    if (mix) return drawMix(mix, t, me, slot)
+    // Only the newest draw decides whether there is a Scene error: an older one landing late says nothing about the Frame on screen.
+    const threw = (e: unknown) => {
+      if (me === draws) failed(slot, sceneTime, e)
+      throw new SceneThrew()
+    }
+    let drawn: unknown
+    try {
+      // A load ends with a draw of the Frame on screen. A Scene can take the graphics card half a second for it, which stops every window: never for the same picture.
+      const has = canvases.get(slot)
+      drawn = ends && slot === on && has?.at === sceneTime && has.given === given(slot.file) ? undefined : draw(slot, sceneTime)
+    } catch (e) {
+      threw(e)
+    }
+    const done = Promise.resolve(drawn).then(() => {
+      if (me !== draws || !inFilm(slot)) return
+      stand(slot)
+      passed(t, [slot])
+    }, threw)
+    alone = done.catch(() => {})
+    return done
+  }
+
+  const pages = {
+    /** The Scenes of the film, by file. */
+    slots: slots as ReadonlyMap<string, Scene<P>>,
+    /** Where each Strip lies, by the lengths its Scene has now. Another object after each change. */
+    get layout() {
+      return layout
+    },
+    /** The Strips as they are laid out: project.json's, but for the moment between an edit of them and its turn. */
+    get laid() {
+      return laid
+    },
+    states,
+    files: () => [...new Set(laid.map(fileOf))],
+    at,
+    /** The Scene on the Stage, and what lies over its page. */
+    get on() {
+      return on
+    },
+    get over() {
+      return over
+    },
+
+    /** Pages are being replaced, so nothing can be asked of them. */
+    get loading() {
+      return tr().reloading
+    },
+    /** Resolves once no page loads and the picture last asked for is there, or its Scene threw. Also to be asked within a turn. */
+    async there() {
+      do await loaded.then(() => drawing)
+      while (pages.loading) // another save came right after
+    },
+    /** Does the job once all that was asked for before is done, however that ended. No page is replaced meanwhile. */
+    turn<T>(job: () => T | Promise<T>): Promise<T> {
+      const mine = queue.catch(() => {}).then(job)
+      queue = mine
+      return mine
+    },
+    /** This file was saved. All that are saved before their turn comes are taken in at once. */
+    changed(file: string): Promise<unknown> {
+      if (!saved.size) taking = pages.turn(() => {
+        const files = [...saved]
+        saved.clear()
+        return take(files)
+      })
+      saved.add(file)
+      return taking
+    },
+    /** Nothing waits for its turn any more. */
+    async settled() {
+      for (let was; was !== queue; ) await (was = queue).catch(() => {})
+    },
+
+    /** Within a turn: lays the film out by these Strips. Pages no Strip shows any more go; the Scenes that are new, to be loaded, come back. */
+    lay(scenes: SceneEntry[]): Scene<P>[] {
+      laid = scenes
+      const files = pages.files()
+      for (const [file, slot] of slots) if (!files.includes(file)) (slot.page.close(), slots.delete(file))
+      if (on && !inFilm(on)) on = undefined
+      const added = files.filter((f) => !slots.has(f)).map((file) => ({ file, page: page(file), v: ++opens }) as Scene<P>)
+      for (const slot of added) slots.set(slot.file, slot)
+      retime()
+      return added
+    },
+    /**
+     * Within a turn: loads the pages of these Scenes, then draws the Frame at the playhead, which stays. then: with all of them there, before that Frame;
+     * a throw of it is the load's.
+     */
+    load(list: Scene<P>[], then: (t: number) => unknown): Promise<void> {
+      const mine = tr().reload(async (t) => {
+        dropMix()
+        const { slot, sceneTime } = at(t)
+        await Promise.all(list.map((s) => open(s, s === slot ? sceneTime : 0)))
+        retime()
+        for (const slot of slots.values()) give(slot) // all: a drag may have gone on, and what a voice says in a Scene hangs on where that lies now
+        await then(t)
+        fresh = true
+        return { total: layout.duration }
+      })
+      loaded = mine.catch(() => {})
+      return mine
+    },
+    /** Hands an open Scene its hand edits and captions as they are now. */
+    give,
+
+    /** Draws Project time t. The promise is for the picture; it rejects with SceneThrew when the Scene did. */
+    show(t: number): unknown {
+      const later = render(t)
+      if (later) drawing = Promise.resolve(later).catch(() => {})
+      return later
+    },
+    /** Draws the Frame on the Stage anew, unless a load is about to. What a Scene threw is told to `trouble`. */
+    async again() {
+      if (pages.loading) return
+      try {
+        await pages.show(tr().time)
+      } catch {}
+    },
+    /** What the Stage shows in place of the playhead's Frame, from the next draw on; null: that again. */
+    peek: (moment: Moment | null) => void (held = moment),
+    get peeking() {
+      return held
+    },
+    /** Draws a moment in the Scene's own page, for a copy of it. The Stage may show that page: `again` puts it right. */
+    draw,
+    /** Somebody else draws in this page from here. */
+    lend: (slot: Scene<P>) => void canvases.set(slot, { asked: {} }),
+    /** The Scene time its canvas shows, undefined when that is not known. */
+    showing: (slot: Scene<P>) => canvases.get(slot)?.at,
+
+    /** Each time the Stage is to show something, before that is drawn; also when nothing is, as the Stage is taken. */
+    onShow: (hear: (on: Shown<P>) => void) => void hears.show.push(hear),
+    /** The Scenes drew what the Stage shows now: a join, or a moment of one. Not for a picture drawn ahead. */
+    onDrawn: (hear: (on: { t: number; mix?: Mix }) => void) => void hears.drawn.push(hear),
+    /** The Scene the Stage is to show, whose errors may be others now: at each onShow, and when it threw or draws again. */
+    onTrouble: (hear: (slot: Scene<P>) => void) => void hears.trouble.push(hear),
+  }
+  return pages
+}
