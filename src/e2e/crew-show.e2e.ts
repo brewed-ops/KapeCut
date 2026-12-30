@@ -1,9 +1,10 @@
 import { expect, test, type ElectronApplication, type Page } from '@playwright/test'
-import { chmodSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { delimiter, join, resolve } from 'node:path'
 import type { crew } from '../renderer/crew/crew-ui'
 import type { CursorId } from '../renderer/crew/motion'
+import { fakeAgent } from './fake-agent'
 import { answerSave, launch } from './launch'
 import { pick } from './menu'
 import { wav } from './wav'
@@ -137,8 +138,7 @@ test('a request typed in the box brings a cursor to its Scene within 2 seconds, 
   const [dir, bin] = ['Film', 'bin'].map((name) => join(root, name))
   for (const d of [dir, bin]) mkdirSync(d)
   const stand = resolve('src/main/stand-in-agent.mjs')
-  if (process.platform === 'win32') writeFileSync(join(bin, 'claude.cmd'), `@ECHO off\r\n"${process.execPath}" "${stand}" %*\r\n`)
-  else (writeFileSync(join(bin, 'claude'), `#!/bin/sh\nexec "${process.execPath}" "${stand}" "$@"\n`), chmodSync(join(bin, 'claude'), 0o755))
+  fakeAgent(bin, stand)
   mkdirSync(join(dir, '.kapecut'))
   writeFileSync(join(dir, '.kapecut', 'brief.json'), JSON.stringify({ version: 1, way: 'scratch', notes: '' })) // begun in KapeCut, so the box is there
   writeFileSync(join(dir, 'one.html'), scene(0.2, 'one word'))

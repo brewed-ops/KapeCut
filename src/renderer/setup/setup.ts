@@ -26,7 +26,7 @@ export const installCommand = (id: unknown, os: Os) => (typeof id === 'string' &
 const tool = (id: string, name: string, ok: boolean, detail: string, command: string): Row => ({ id, name, ok, detail, command: ok ? undefined : command })
 
 /** The ffmpeg row's text, also what Export says when it cannot start. */
-export function ffmpegDetail(c: Media) {
+function ffmpegDetail(c: Media) {
   if (c.ffmpeg) return c.ffprobe ? `ffmpeg ${c.ffmpegVersion} and ffprobe on PATH` : 'ffprobe is not on PATH. It comes with ffmpeg'
   if (c.ffmpegVersion === 'unknown') return 'ffmpeg runs but names no version. Export needs 4.4 or newer'
   return c.ffmpegVersion ? `ffmpeg ${c.ffmpegVersion} is too old. Export needs 4.4 or newer` : 'ffmpeg is not on PATH. Export encodes the MP4 with it'

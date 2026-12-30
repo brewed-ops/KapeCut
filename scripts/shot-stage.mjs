@@ -2,14 +2,11 @@
 // (default: test-results/stage). Build first. Writes per window (wide, tall, small, small-tall): <window>-picked, -drag (caught
 // on two lines), -corner, -words (typed in place, past their box), -panel (the rest of the panel); from the wide one also
 // path.png (points, one on screen), path-between.png, path-panel.png, two.png, under.png, thin.png, whole.png, bright.png, off.png (not on screen) and {light,coffee,glass}.png.
-import { _electron as electron } from '@playwright/test'
-import { cpSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { cpSync, mkdirSync, mkdtempSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
-import readyEnv from './ready-env.mjs'
+import { launch } from './launch.mjs'
 
-delete process.env.ELECTRON_RUN_AS_NODE // VS Code's terminal sets it to 1, and Electron then starts as plain Node
-const dropEnv = readyEnv()
 const out = resolve(process.argv[2] ?? 'test-results/stage')
 mkdirSync(out, { recursive: true })
 
@@ -32,11 +29,11 @@ window.renderAt = kcParts([
 }
 
 async function film(w, h, run) {
-  const [dir, userData] = ['film', 'user'].map((n) => mkdtempSync(join(tmpdir(), `kapecut-stage-${n}-`)))
+  const dir = mkdtempSync(join(tmpdir(), 'kapecut-stage-film-'))
   writeFileSync(join(dir, 'bread.html'), scene(w, h))
   cpSync('skills/kapecut/kc-parts.js', join(dir, 'kc-parts.js'))
   writeFileSync(join(dir, 'project.json'), JSON.stringify({ name: 'bakery', size: { w, h }, fps: 30, scenes: ['bread.html'], ...(h > w && { platforms: ['tiktok'] }) }))
-  const app = await electron.launch({ args: ['.', `--user-data-dir=${userData}`], env: { ...process.env, KAPECUT_PROJECT: dir } })
+  const app = await launch(dir)
   try {
     const page = await app.firstWindow()
     await page.setViewportSize({ width: 1440, height: 900 })
@@ -44,7 +41,6 @@ async function film(w, h, run) {
     await run(page, async (name) => (await page.waitForTimeout(400), await page.screenshot({ path: join(out, `${name}.png`) }), console.log(join(out, `${name}.png`))))
   } finally {
     await app.close()
-    for (const d of [dir, userData]) rmSync(d, { recursive: true, force: true, maxRetries: 10 })
   }
 }
 /** In shares of the picture. */
@@ -82,54 +78,50 @@ async function round(page, shoot, name) {
   await shoot(`${name}-words`)
   await page.keyboard.press('Escape')
 }
-try {
-  await film(1920, 1080, async (page, shoot) => {
-    await round(page, shoot, 'wide')
-    await page.mouse.click(...(await at(page, 0.5, 0.45)))
-    await page.keyboard.down('Shift')
-    await page.mouse.click(...(await at(page, 0.5, 0.56)))
-    await page.keyboard.up('Shift')
-    await shoot('two')
-    await clip(page, 'rule')
-    await shoot('thin')
-    const seek = (t) => page.locator('#scrub').evaluate((el, t) => ((el.step = 'any'), (el.value = String(t)), el.dispatchEvent(new Event('input'))), t)
-    await clip(page, 'from 7 am')
-    await page.locator('#part-controls .kinds').getByRole('button', { name: 'Place' }).click()
-    for (const [t, y, x] of [[1.5, 0.75, 0.3], [3, 0.3, 0.75]]) {
-      await seek(t)
-      const f = await page.locator('#part-stage .frame').boundingBox()
-      await hold(page, [f.x + f.width / 2, f.y + f.height / 2], await at(page, x, y))
-      await page.mouse.up()
-    }
-    await shoot('path')
-    await page.locator('#part-controls').evaluate((el) => el.scrollTo(0, 9999))
-    await shoot('path-panel')
-    await seek(2)
-    await shoot('path-between')
-    await page.locator('#part-controls').evaluate((el) => el.scrollTo(0, 0))
-    await seek(0)
-    await clip(page, 'background')
-    await shoot('whole')
-    await page.getByLabel('Colour as a hex code').fill('#ffffff')
-    await page.keyboard.press('Enter')
-    await clip(page, 'card')
-    await shoot('bright')
-    for (const theme of ['light', 'coffee', 'glass', 'dark']) {
-      await page.locator(`input[name="theme"][value="${theme}"]`).evaluate((el) => el.click())
-      if (theme !== 'dark') await shoot(theme)
-    }
-    await clip(page, 'Fresh bread')
-    await page.locator('#scrub').evaluate((el) => ((el.step = 'any'), (el.value = '3.5'), el.dispatchEvent(new Event('input'))))
-    await shoot('off')
-    await page.locator('#scrub').evaluate((el) => ((el.value = '0'), el.dispatchEvent(new Event('input'))))
-    await page.setViewportSize({ width: 1000, height: 600 })
-    await round(page, shoot, 'small')
-  })
-  await film(1080, 1920, async (page, shoot) => {
-    await round(page, shoot, 'tall')
-    await page.setViewportSize({ width: 1000, height: 600 })
-    await round(page, shoot, 'small-tall')
-  })
-} finally {
-  dropEnv()
-}
+await film(1920, 1080, async (page, shoot) => {
+  await round(page, shoot, 'wide')
+  await page.mouse.click(...(await at(page, 0.5, 0.45)))
+  await page.keyboard.down('Shift')
+  await page.mouse.click(...(await at(page, 0.5, 0.56)))
+  await page.keyboard.up('Shift')
+  await shoot('two')
+  await clip(page, 'rule')
+  await shoot('thin')
+  const seek = (t) => page.locator('#scrub').evaluate((el, t) => ((el.step = 'any'), (el.value = String(t)), el.dispatchEvent(new Event('input'))), t)
+  await clip(page, 'from 7 am')
+  await page.locator('#part-controls .kinds').getByRole('button', { name: 'Place' }).click()
+  for (const [t, y, x] of [[1.5, 0.75, 0.3], [3, 0.3, 0.75]]) {
+    await seek(t)
+    const f = await page.locator('#part-stage .frame').boundingBox()
+    await hold(page, [f.x + f.width / 2, f.y + f.height / 2], await at(page, x, y))
+    await page.mouse.up()
+  }
+  await shoot('path')
+  await page.locator('#part-controls').evaluate((el) => el.scrollTo(0, 9999))
+  await shoot('path-panel')
+  await seek(2)
+  await shoot('path-between')
+  await page.locator('#part-controls').evaluate((el) => el.scrollTo(0, 0))
+  await seek(0)
+  await clip(page, 'background')
+  await shoot('whole')
+  await page.getByLabel('Colour as a hex code').fill('#ffffff')
+  await page.keyboard.press('Enter')
+  await clip(page, 'card')
+  await shoot('bright')
+  for (const theme of ['light', 'coffee', 'glass', 'dark']) {
+    await page.locator(`input[name="theme"][value="${theme}"]`).evaluate((el) => el.click())
+    if (theme !== 'dark') await shoot(theme)
+  }
+  await clip(page, 'Fresh bread')
+  await page.locator('#scrub').evaluate((el) => ((el.step = 'any'), (el.value = '3.5'), el.dispatchEvent(new Event('input'))))
+  await shoot('off')
+  await page.locator('#scrub').evaluate((el) => ((el.value = '0'), el.dispatchEvent(new Event('input'))))
+  await page.setViewportSize({ width: 1000, height: 600 })
+  await round(page, shoot, 'small')
+})
+await film(1080, 1920, async (page, shoot) => {
+  await round(page, shoot, 'tall')
+  await page.setViewportSize({ width: 1000, height: 600 })
+  await round(page, shoot, 'small-tall')
+})

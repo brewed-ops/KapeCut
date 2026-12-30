@@ -1,9 +1,10 @@
 import { expect, test, type ElectronApplication, type Locator, type Page } from '@playwright/test'
 import { execFileSync } from 'node:child_process'
-import { chmodSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { delimiter, join, resolve } from 'node:path'
 import { failed } from '../main/agents'
+import { fakeAgent } from './fake-agent'
 import { launch } from './launch'
 
 // Every error a user can meet between Start and the finished film (#122), on the real screens: one plain sentence and a control that helps. What a
@@ -21,8 +22,7 @@ async function withApp(area: string, o: { way: 'scratch' | 'follow'; standIn: st
   const root = mkdtempSync(join(tmpdir(), 'kapecut-errors-'))
   const [dir, bin, says] = ['Film', 'bin', 'says'].map((name) => join(root, name))
   for (const d of [dir, bin, says]) mkdirSync(d)
-  if (process.platform === 'win32') writeFileSync(join(bin, 'claude.cmd'), `@ECHO off\r\n"${process.execPath}" "${STAND_IN}" %*\r\n`)
-  else (writeFileSync(join(bin, 'claude'), `#!/bin/sh\nexec "${process.execPath}" "${STAND_IN}" "$@"\n`), chmodSync(join(bin, 'claude'), 0o755))
+  fakeAgent(bin, STAND_IN)
   const { app, page } = await launch({ project: dir, waitForExport: false, env: { PATH: bin + delimiter + process.env.PATH, STAND_IN: o.standIn, ...(o.standIn === 'study' && { STAND_IN_DIR: says }) } })
   const met: Met = async (what, at, sentence, help, played = true) => {
     await expect(at, what).toHaveText(sentence, { timeout: 20_000 })

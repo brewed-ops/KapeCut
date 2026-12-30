@@ -35,7 +35,7 @@ export type AgentAside = { kind: 'types'; file: string; text: string; over?: str
 /** stopped: by the user, a closed Project or quitting. settings: the user's or their company's own hooks or settings. old:
  *  the program does not know what KapeCut asks of it. silent: nothing came for too long. wrong-plan: the account's plan does
  *  not have this program. */
-export type Failure = 'wrong-plan' | 'stopped' | 'not-installed' | 'settings' | 'old' | 'offline' | 'silent' | 'crashed'
+type Failure = 'wrong-plan' | 'stopped' | 'not-installed' | 'settings' | 'old' | 'offline' | 'silent' | 'crashed'
 export type Heard = AgentEvent
 export type End = Extract<AgentEvent, { kind: 'needs-sign-in' | 'plan-used-up' | 'done' | 'failed' }>
 

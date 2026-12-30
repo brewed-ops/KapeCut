@@ -1,8 +1,9 @@
 import { expect, test, type ElectronApplication, type Page } from '@playwright/test'
-import { chmodSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { delimiter, join, resolve } from 'node:path'
 import type { crew } from '../renderer/crew/crew-ui'
+import { fakeAgent } from './fake-agent'
 import { launch } from './launch'
 
 // The editor goes along with the user's AI while it works, until the user takes over (ADR 0022).
@@ -123,8 +124,7 @@ test("KapeCut's look at the film is seen: which Scene, on its Strip and in words
   const [dir, bin] = ['Film', 'bin'].map((name) => join(root, name))
   for (const d of [dir, bin, join(dir, '.kapecut')]) mkdirSync(d)
   const stand = resolve('src/main/stand-in-agent.mjs')
-  if (process.platform === 'win32') writeFileSync(join(bin, 'claude.cmd'), `@ECHO off\r\n"${process.execPath}" "${stand}" %*\r\n`)
-  else (writeFileSync(join(bin, 'claude'), `#!/bin/sh\nexec "${process.execPath}" "${stand}" "$@"\n`), chmodSync(join(bin, 'claude'), 0o755))
+  fakeAgent(bin, stand)
   writeFileSync(join(dir, '.kapecut', 'brief.json'), JSON.stringify({ version: 1, way: 'scratch', notes: '' }))
   writeFileSync(join(dir, 'one.html'), scene('one'))
   writeFileSync(join(dir, 'first-pour.html'), scene('at 80px')) // the stand-in makes 107px of it

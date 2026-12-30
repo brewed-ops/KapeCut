@@ -1,5 +1,5 @@
 import { createReadStream, createWriteStream } from 'node:fs'
-import { lstat, mkdir, readdir, rename, rm, rmdir, stat, statfs, writeFile } from 'node:fs/promises'
+import { lstat, mkdir, readdir, rm, rmdir, stat, statfs, writeFile } from 'node:fs/promises'
 import { basename, extname, join, resolve } from 'node:path'
 import { pipeline } from 'node:stream/promises'
 import type { Asset, Clip, FootageProgress, Into, Look, Opens, Own, Taken } from '../renderer/footage/footage'
@@ -527,7 +527,6 @@ async function takeOne(project: string, f: Found, tmp: string, o: Omit<Options, 
       seen = await look(name)
     }
     const video = join(tmp, name)
-    const ext = extname(name)
     const sound = info.sound ? join(tmp, 'voice.flac') : null
     if (sound) {
       // Sound may start late or have holes, which aresample fills with silence. Its own limit for a hole is 0.1 s, which would

@@ -1,9 +1,10 @@
 import { expect, test, type Page } from '@playwright/test'
 import { execFileSync } from 'node:child_process'
-import { chmodSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { basename, delimiter, join, resolve } from 'node:path'
 import { standInSpeech, TALK } from '../main/stand-in-speech'
+import { fakeAgent } from './fake-agent'
 import { answerSave, launch } from './launch'
 
 // A voice recording added as a sound file is a voice as a clip's is (ADR 0023). What hears it is the stand-in: "Good morning. This is Lumon, a small candle shop.",
@@ -143,8 +144,7 @@ test('from scratch: a voice and music are told apart, the question comes with th
   const [dir, bin] = ['Film', 'bin'].map((n) => join(root, n))
   for (const d of [dir, bin]) mkdirSync(d)
   const agent = resolve('src/main/stand-in-agent.mjs')
-  if (process.platform === 'win32') writeFileSync(join(bin, 'claude.cmd'), `@ECHO off\r\n"${process.execPath}" "${agent}" %*\r\n`)
-  else (writeFileSync(join(bin, 'claude'), `#!/bin/sh\nexec "${process.execPath}" "${agent}" "$@"\n`), chmodSync(join(bin, 'claude'), 0o755))
+  fakeAgent(bin, agent)
   const files = ['my-voice.m4a', 'soft-music.mp3'].map((f) => join(root, f))
   ffmpeg('-f', 'lavfi', '-i', TALK, files[0])
   ffmpeg('-f', 'lavfi', '-i', 'sine=d=8:f=220', '-f', 'lavfi', '-i', 'sine=d=8:f=277', '-filter_complex', 'amix', files[1])

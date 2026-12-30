@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect, test } from 'vitest'
 import { changeBrief, readBrief, saved } from './brief'
-import { canHold, hold } from './hold-file'
+import { canHold, hold } from '../e2e/hold-file'
 
 const temp = () => mkdtempSync(join(tmpdir(), 'kapecut-brief-'))
 const file = (project: string) => join(project, '.kapecut', 'brief.json')

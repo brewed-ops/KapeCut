@@ -2,22 +2,19 @@
 // Usage: npm run build, then node scripts/shot-connect.mjs [outDir]   (default: test-results/connect)
 // choose, download, setup, sign-in, the problems (offline, blocked, full, install, sign-in-not, plan-claude, plan-chatgpt), settings and
 // change, each in dark and light; choose and sign-in also at 1000 x 600 (-min) and in coffee and glass.
-import { _electron as electron } from '@playwright/test'
-import { mkdirSync, mkdtempSync, realpathSync, rmSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, realpathSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
-import readyEnv from './ready-env.mjs'
+import { launch } from './launch.mjs'
 import { standInComputer } from '../src/main/stand-in-connect.ts'
 
-delete process.env.ELECTRON_RUN_AS_NODE // VS Code's terminal sets it to 1, and Electron then starts as plain Node
 const out = resolve(process.argv[2] ?? 'test-results/connect')
 mkdirSync(out, { recursive: true })
-const dropEnv = readyEnv()
 const root = realpathSync(mkdtempSync(join(tmpdir(), 'kapecut-shot-')))
 const pc = standInComputer(root)
 pc.has('codex')
 pc.signedIn('codex')
-const app = await electron.launch({ args: ['.', `--user-data-dir=${join(root, 'user')}`], env: { ...process.env, KAPECUT_PROJECT: '', PATH: `${pc.bin}:/usr/bin:/bin`, HOME: pc.home, STAND_IN_HOME: pc.home } })
+const app = await launch('', { userData: join(root, 'user'), env: { PATH: `${pc.bin}:/usr/bin:/bin`, HOME: pc.home, STAND_IN_HOME: pc.home } })
 try {
   const page = await app.firstWindow()
   await page.setViewportSize({ width: 1280, height: 900 })
@@ -85,6 +82,4 @@ try {
   await shoot('change')
 } finally {
   await app.close()
-  rmSync(root, { recursive: true, force: true, maxRetries: 10 })
-  dropEnv()
 }

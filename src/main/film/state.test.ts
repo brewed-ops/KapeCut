@@ -10,7 +10,7 @@ import type { End } from '../agents'
 const planned = vi.hoisted(() => ({ now: null as null | object }))
 vi.mock('./prepare', async (own) => ({ ...(await own<object>()), planFor: async () => planned.now }))
 import { lookOutside, lostEdits, openUndoList, saveEdit, saveHandEdit, scenesByAi } from '../project-files'
-import { canHold, hold } from '../hold-file'
+import { canHold, hold } from '../../e2e/hold-file'
 import { noScenes, openAsks, readState, scenesNow } from './files'
 import { work, type Job, type Work } from './run'
 

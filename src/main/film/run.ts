@@ -38,7 +38,7 @@ export type Work = {
   stop: AbortSignal
 }
 /** faults: what is still wrong. unchecked: the page could not look at the film, so nobody knows. */
-export type Over = { end: End; said: string; faults: Fault[]; unchecked?: true }
+type Over = { end: End; said: string; faults: Fault[]; unchecked?: true }
 
 const DONE: End = { kind: 'done' }
 

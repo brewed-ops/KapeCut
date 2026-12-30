@@ -1,8 +1,9 @@
 import { expect, test, type ElectronApplication, type Page } from '@playwright/test'
 import { execFileSync } from 'node:child_process'
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { delimiter, join, resolve } from 'node:path'
+import { fakeAgent } from './fake-agent'
 import { launch } from './launch'
 
 // The study of the video to follow (#117): measured, then described by the user's AI. Here that is the stand-in: no account, nothing real.
@@ -13,8 +14,7 @@ async function withStudy(...runs: ((on: On) => Promise<unknown>)[]) {
   const root = mkdtempSync(join(tmpdir(), 'kapecut-study-e2e-'))
   const [dir, bin, userData, says] = ['Film', 'bin', 'user', 'says'].map((name) => join(root, name))
   for (const d of [dir, bin, says]) mkdirSync(d)
-  if (process.platform === 'win32') writeFileSync(join(bin, 'claude.cmd'), `@ECHO off\r\n"${process.execPath}" "${STAND_IN}" %*\r\n`)
-  else (writeFileSync(join(bin, 'claude'), `#!/bin/sh\nexec "${process.execPath}" "${STAND_IN}" "$@"\n`), chmodSync(join(bin, 'claude'), 0o755))
+  fakeAgent(bin, STAND_IN)
   const video = join(root, 'somebody-s-video.mp4')
   // Three shots of 0.8 s. drawbox: something with edges in each.
   const shot = (colour: string, x: number) => ['-f', 'lavfi', '-i', `color=${colour}:s=180x320:r=30:d=0.8,drawbox=x=${x}:y=60:w=70:h=120:c=white:t=fill`]

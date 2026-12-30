@@ -1,8 +1,9 @@
 import { expect, test, type ElectronApplication, type Page } from '@playwright/test'
 import { execFileSync } from 'node:child_process'
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { delimiter, join, resolve } from 'node:path'
+import { fakeAgent } from './fake-agent'
 import { launch } from './launch'
 
 // From scratch (#119): a few words, then Start, which runs the user's own AI. Here that is the stand-in: no account, nothing real.
@@ -13,8 +14,7 @@ async function withScratch(play: string, ...runs: ((on: On) => Promise<unknown>)
   const root = mkdtempSync(join(tmpdir(), 'kapecut-scratch-e2e-'))
   const [dir, bin, userData] = ['Film', 'bin', 'user'].map((name) => join(root, name))
   for (const d of [dir, bin]) mkdirSync(d)
-  if (process.platform === 'win32') writeFileSync(join(bin, 'claude.cmd'), `@ECHO off\r\n"${process.execPath}" "${STAND_IN}" %*\r\n`)
-  else (writeFileSync(join(bin, 'claude'), `#!/bin/sh\nexec "${process.execPath}" "${STAND_IN}" "$@"\n`), chmodSync(join(bin, 'claude'), 0o755))
+  fakeAgent(bin, STAND_IN)
   try {
     for (const [i, run] of runs.entries()) {
       const { app, page } = await launch({ project: dir, userData, waitForExport: false, env: { PATH: bin + delimiter + process.env.PATH, STAND_IN: play, KAPECUT_TEMPLATES: 'src/e2e/fixtures/templates' } })

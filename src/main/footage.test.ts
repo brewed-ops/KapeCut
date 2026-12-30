@@ -7,7 +7,7 @@ import { beforeAll, describe, expect, test } from 'vitest'
 import { readBrief } from './brief'
 import type { Taken } from '../renderer/footage/footage'
 import { moveClip, readAssets, readFootage, removeFootage, setVoice, takeFootage, type Clip, type FootageProgress } from './footage'
-import { canHold, hold } from './hold-file'
+import { canHold, hold } from '../e2e/hold-file'
 import { ownCopy } from './owned-writes'
 import { listFiles } from './project-files'
 

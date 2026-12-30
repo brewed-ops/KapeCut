@@ -37,8 +37,8 @@ const MUSIC: Record<string, Int16Array> = {
 }
 const guess = async (x: Int16Array, name = 'recording 3.wav') => isVoice(await traitsOf(x), name)
 
-test('ten kinds of music, with drums and with gaps too, are music', async () => {
-  for (const [name, x] of Object.entries(MUSIC)) expect([name, await guess(x)]).toEqual([name, false])
+test.each(Object.entries(MUSIC))('%s: is music', async (_, x) => {
+  expect(await guess(x)).toBe(false)
 })
 
 test('a pitch that glides from syllable to syllable, with pauses of no beat, is a voice', async () => {

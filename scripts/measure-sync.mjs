@@ -2,15 +2,13 @@
 // Usage: node scripts/measure-sync.mjs [seconds] [--no-play]   (after npm run build; default 300, playback takes as long as the film)
 // The clip is made here: turned, at 29.97 fps with uneven gaps, a white picture and a click together about each second. The app
 // itself copies it in and makes its voice. Prints the worst and the last distance of a flash and its click.
-import { _electron as electron } from '@playwright/test'
 import { execFileSync } from 'node:child_process'
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdtempSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import readyEnv from './ready-env.mjs'
+import { launch } from './launch.mjs'
 
 const seconds = Number(process.argv.find((a) => /^\d+$/.test(a)) ?? 300)
-const dropEnv = readyEnv()
 const dir = mkdtempSync(join(tmpdir(), 'kapecut-sync-'))
 const user = mkdtempSync(join(tmpdir(), 'kapecut-sync-user-'))
 const out = join(user, 'out.mp4')
@@ -34,7 +32,7 @@ writeFileSync(join(dir, 'clip.html'), `<canvas id="c"></canvas><script src="/kc-
 writeFileSync(join(dir, 'plain.html'), '<canvas id="c" width="192" height="108"></canvas><script>window.TOTAL = 1; window.renderAt = () => {}</script>')
 project({ scenes: ['plain.html'] })
 
-const app = await electron.launch({ args: ['.', `--user-data-dir=${user}`], env: { ...process.env, KAPECUT_PROJECT: dir } })
+const app = await launch(dir, { userData: user })
 const say = (what, off) => {
   const worst = off.reduce((a, b) => (Math.abs(b) > Math.abs(a) ? b : a), 0)
   const mean = (list) => list.reduce((a, b) => a + b, 0) / list.length
@@ -110,6 +108,4 @@ try {
   say('Export, flash after click', flashes.map((f) => 1000 * clicks.reduce((best, c) => (Math.abs(f - c) < Math.abs(best) ? f - c : best), Infinity)))
 } finally {
   await app.close()
-  for (const d of [dir, user]) rmSync(d, { recursive: true, force: true, maxRetries: 10 })
-  dropEnv?.()
 }

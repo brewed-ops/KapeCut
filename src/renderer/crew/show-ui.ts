@@ -16,7 +16,7 @@ import { createShow, pageName, short, type Drawn, type Lane, type Shown, type Th
 import { momentFor, planTour, tourAt, type Placed, type Tour } from './tour'
 
 /** What the Timeline has laid out, in its own order: a block per Strip, per Part it draws and per sound that is no clip's voice. */
-export type Laid = { /** The user drags something of it, so it is not laid out anew yet. */ held: boolean; px: number; track: HTMLElement; strips: HTMLElement[]; parts: { part: FilmPart; el: HTMLElement }[]; sounds: { sound: Sound; el: HTMLElement }[] }
+type Laid = { /** The user drags something of it, so it is not laid out anew yet. */ held: boolean; px: number; track: HTMLElement; strips: HTMLElement[]; parts: { part: FilmPart; el: HTMLElement }[]; sounds: { sound: Sound; el: HTMLElement }[] }
 type Row = { file: string; start: number; end: number; from?: number; speed?: number; hold?: number; off?: boolean; error?: string; thumb?: string }
 export type Sound = { file: string; start: number; from?: number; to?: number; volume?: number; muted?: boolean }
 type Film = {
@@ -52,7 +52,7 @@ const LINGER = 1.1 // s a cursor stays where it let go, before it is called else
 const SLOW = 11 // ms a Scene may take to draw with the show; one that needs more shows its own picture
 const COVERED = 600 // ms the old picture may stay once the new film is there
 const HEAVY = 34 // ms, script and graphics card: a Scene that takes longer to draw stops the cursors that long, so it is shown at fewer moments on the way through it
-const { abs, max, min } = Math
+const { max, min } = Math
 const said = (text: string) => text.replace(/\s+/g, ' ').trim()
 
 /**
@@ -559,4 +559,3 @@ export function wireShow(o: Film) {
     },
   }
 }
-export type ShowUi = ReturnType<typeof wireShow>

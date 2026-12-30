@@ -145,7 +145,7 @@ export function lookOutside(dir: string): Promise<void> {
 }
 
 /** Where a Run notes which settings of the Scenes the AI wrote: on disk they look like the user's own. */
-export const BY_AI = '.kapecut/film/by-ai.json'
+const BY_AI = '.kapecut/film/by-ai.json'
 export async function scenesByAi(dir: string) {
   await lookOutside(dir)
   return handOf(dir)?.ai()

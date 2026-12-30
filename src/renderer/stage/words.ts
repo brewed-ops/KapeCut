@@ -2,7 +2,7 @@ import { VALUES } from '../viewer/edits'
 
 const MAX = 500 // characters, as VALUES has it
 /** Typed or pasted text as a Part may have it: a tab is a space, any other sign it may not have goes. */
-export const plainWords = (text: string) => {
+const plainWords = (text: string) => {
   const words = text.replace(/\r\n?/g, '\n').replace(/\t/g, ' ').slice(0, MAX)
   return VALUES.get('text')![0](words) ? words : [...words].filter((c) => VALUES.get('text')![0](c)).join('')
 }

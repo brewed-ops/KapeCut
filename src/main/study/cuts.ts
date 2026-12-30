@@ -83,7 +83,7 @@ function flashEnds(looks: Look[], f: number): number | null {
 }
 
 /** Whether Frame f cuts, given the Frames up to AHEAD after it (or to the end) and the last cut before. */
-export function hardCut(looks: Look[], f: number, last: number): Cut['how'] | null {
+function hardCut(looks: Look[], f: number, last: number): Cut['how'] | null {
   const [now, next] = [looks[f], looks[f + 1]]
   const none = { diff: 0, match: null, far: 0 }
   const beside = Math.max(f > 1 && last !== f - 1 ? looks[f - 1].diff : 0, next?.diff ?? 0)
@@ -109,7 +109,7 @@ export function hardCut(looks: Look[], f: number, last: number): Cut['how'] | nu
 }
 
 /** The picture is back at Frame `to`. */
-export type Flash = { frame: number; to: number }
+type Flash = { frame: number; to: number }
 
 /** The hard cuts from the Frames one by one: call for each f in order once AHEAD more are there. */
 export class HardCuts {

@@ -35,7 +35,7 @@ export type Target =
   /** Where a Part rests on the Stage, while its Scene is the one on screen. */
   | ({ on: 'box' } & PartName)
 /** A Part as a line names it. at: Scene time. */
-export type PartName = { scene: string; lane: PartLane; label?: string; at?: number }
+type PartName = { scene: string; lane: PartLane; label?: string; at?: number }
 
 /** The files the film names, before the save. */
 export type Film = { scenes: string[]; audio: string[] }

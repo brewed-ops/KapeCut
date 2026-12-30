@@ -40,8 +40,9 @@ test.each<[Sfx, number, number, number]>([
   ['air', 450, 900, 0.3], ['flit', 600, 1000, 0.1], ['chime', 3300, 5500, 0.6], ['splash', 700, 3800, 0.5], ['rise', 3000, 6700, 1.31],
 ])('%s: its height and length', (sfx, low, high, long) => {
   const x = makeSound(sfx, RATE)
-  expect(centre(x)).toBeGreaterThan(low)
-  expect(centre(x)).toBeLessThan(high)
+  const middle = centre(x)
+  expect(middle).toBeGreaterThan(low)
+  expect(middle).toBeLessThan(high)
   expect(heard(x)).toBeLessThan(long)
 })
 

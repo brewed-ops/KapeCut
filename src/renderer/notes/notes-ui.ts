@@ -18,7 +18,7 @@ type Mark = Only<'point'> | Only<'box'> | Only<'stroke'> | Only<'range'>
  * whose row (added) or check (done) grows in once the save lands. */
 type Write = { next: NotesFile; image?: [number, Uint8Array | null]; enters?: { n: number; was: 'added' | 'done' } }
 /** A Note on the Timeline: a marker at `start`, or a bar to `end` for a span. In Project time. */
-export type TimelineMarker = { n: number; done: boolean; start: number; end?: number; draft?: boolean }
+type TimelineMarker = { n: number; done: boolean; start: number; end?: number; draft?: boolean }
 
 /** A Note half typed as its page went, kept with the window for the next page of the same Project. frame: its picture, a data URL. */
 type Kept = { text: string; editing?: number; here: Here & Pick<Note, 'scenes'>; mark: Mark; size: Size; frame?: string }

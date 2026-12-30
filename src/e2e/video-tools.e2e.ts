@@ -5,6 +5,7 @@ import { homedir, tmpdir, userInfo } from 'node:os'
 import { basename, delimiter, join, resolve } from 'node:path'
 import { findOnPath, withInstallDirs } from '../main/setup-checks'
 import { standInTools } from '../main/stand-in-tools'
+import { fakeAgent } from './fake-agent'
 import { answerSave, launch } from './launch'
 
 // The video tools (#121) on a computer that has none: fetched from a server on this one, which hands over this machine's own ffmpeg.
@@ -29,8 +30,7 @@ async function without(how: Parameters<Server['set']>[0], fill: (dir: string) =>
     server.set(how)
     fill(dir)
     const standIn = resolve('src/main/stand-in-agent.mjs')
-    if (process.platform === 'win32') writeFileSync(join(bin, 'claude.cmd'), `@ECHO off\r\n"${process.execPath}" "${standIn}" %*\r\n`)
-    else (writeFileSync(join(bin, 'claude'), `#!/bin/sh\nexec "${process.execPath}" "${standIn}" "$@"\n`), chmodSync(join(bin, 'claude'), 0o755))
+    fakeAgent(bin, standIn)
     const env = { KAPECUT_TOOLS_SOURCE: JSON.stringify({ ...server.source, ignoreOwn: true }), PATH: bin + delimiter + process.env.PATH, STAND_IN: 'film' }
     const { app, page } = await launch({ project: dir, userData: user, waitForExport: false, env, onLaunch: onLaunch?.(root) })
     try {

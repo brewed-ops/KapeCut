@@ -3,7 +3,7 @@ import { plainLine } from '../../../skills/kapecut/read-parts.mjs'
 import { fileKind } from '../files/kind'
 import { PART_LANES, type PartLane } from '../viewer/parts'
 import { outside } from '../viewer/project'
-import { MEMBERS, type Member } from './motion'
+import { MEMBERS } from './motion'
 import type { Moves, Step } from './steps'
 
 // The activity log (#77, ADR 0010): the file the Agent adds a line to for each step. Any program may write there, so all

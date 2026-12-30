@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, expect, test } from 'vitest'
 import { readHistory, writeHistory } from './build-history'
-import { canHold, hold } from './hold-file'
+import { canHold, hold } from '../e2e/hold-file'
 
 let dir: string
 beforeEach(() => void (dir = mkdtempSync(join(tmpdir(), 'kapecut-history-'))))

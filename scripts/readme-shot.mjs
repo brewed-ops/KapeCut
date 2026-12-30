@@ -4,23 +4,20 @@
 //                                 itself as KapeCut exports it) and docs/media/kapecut-replay.webp, the moving preview
 // The film is taken Frame by Frame, so a busy computer changes nothing but the time it takes (some minutes, about 1 GB in the temp folder).
 // It needs ffmpeg, and img2webp from Google's WebP tools (brew install webp).
-import { _electron as electron } from '@playwright/test'
 import { execFileSync } from 'node:child_process'
-import { mkdirSync, mkdtempSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readdirSync, statSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { makeSound } from '../src/renderer/crew/sounds.ts'
-import readyEnv from './ready-env.mjs'
+import { launch } from './launch.mjs'
 import { makeDemo } from './replay-demo.mjs'
 
-delete process.env.ELECTRON_RUN_AS_NODE // VS Code's terminal sets it to 1, and Electron then starts as plain Node
 const film = process.argv[2] === 'film'
 const STILL = 3.5 // seconds into the Replay build
 const POSTER = 4.45 // the time of the film that the finished window shows first: GitHub takes the first Frame as the poster
 const [REST, PRESS, WAIT, BUILD] = [42, 9, 24, 573] // Frames: the finished film, Replay build pressed, the empty window, the build until the film plays (replay.ts, PLAY_AT)
 const RATE = 48000
 
-const dropEnv = readyEnv()
 const work = mkdtempSync(join(tmpdir(), 'kapecut-readme-'))
 const dir = join(work, 'your-cut-is-served')
 const frames = join(work, 'frames')
@@ -31,7 +28,7 @@ const made = (file) => console.log(`${file}  ${(statSync(file).size / 1e6).toFix
 
 let plan
 // sRGB, whatever screen the hidden window is on: on a wide-gamut one the pictures would hold that screen's own numbers, and the film would be dull
-const app = await electron.launch({ args: ['.', '--force-color-profile=srgb', `--user-data-dir=${join(work, 'user')}`], env: { ...process.env, KAPECUT_PROJECT: dir } })
+const app = await launch(dir, { userData: join(work, 'user'), args: ['--force-color-profile=srgb'] })
 try {
   const page = await app.firstWindow()
   // 16:9, so the finished film fills the window to its edges at the end of the build
@@ -141,6 +138,4 @@ try {
   }
 } finally {
   if (process.env.KEEP && film) execFileSync('cp', [join(work, 'film.mp4'), join(work, 'build.f32'), process.env.KEEP])
-  rmSync(work, { recursive: true, force: true, maxRetries: 10 })
-  dropEnv()
 }

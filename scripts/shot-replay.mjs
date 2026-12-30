@@ -2,15 +2,13 @@
 // Usage: node scripts/shot-replay.mjs [outDir] [wide|tall|both] [--clip] [--looks]   (default: test-results/replay both). Build first.
 // --looks: a few moments in the smallest window (1000 x 700) and in Light, Coffee and Glass, as {wide,tall}-{small,light,coffee,glass}-<s>.png.
 // Writes: {wide,tall}-<seconds since the key>.png, and with --clip {wide,tall}.mp4 at 30 fps (needs ffmpeg). Prints the script time.
-import { _electron as electron } from '@playwright/test'
 import { spawnSync } from 'node:child_process'
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
-import readyEnv from './ready-env.mjs'
+import { launch } from './launch.mjs'
+import { wav } from '../src/e2e/wav.ts'
 
-delete process.env.ELECTRON_RUN_AS_NODE // VS Code's terminal sets it to 1, and Electron then starts as plain Node
-const dropEnv = readyEnv()
 const args = process.argv.slice(2).filter((a) => !a.startsWith('--'))
 const [clip, looks] = ['--clip', '--looks'].map((a) => process.argv.includes(a))
 const out = resolve(args[0] ?? 'test-results/replay')
@@ -37,27 +35,18 @@ window.renderAt = (t) => {
 }
 </script>
 `
-const wav = (seconds) => { // a click on every half second
-  const n = Math.round(seconds * 8000)
-  const b = Buffer.alloc(44 + n * 2)
-  b.write('RIFF', 0); b.writeUInt32LE(36 + n * 2, 4); b.write('WAVEfmt ', 8); b.writeUInt32LE(16, 16)
-  b.writeUInt16LE(1, 20); b.writeUInt16LE(1, 22); b.writeUInt32LE(8000, 24); b.writeUInt32LE(16000, 28); b.writeUInt16LE(2, 32); b.writeUInt16LE(16, 34)
-  b.write('data', 36); b.writeUInt32LE(n * 2, 40)
-  for (let i = 0; i < n; i++) b.writeInt16LE(Math.round(26000 * Math.exp(-(i % 4000) / 500) * Math.sin(i / 3)), 44 + i * 2)
-  return b
-}
+const sound = (i) => 26000 * Math.exp(-(i % 4000) / 500) * Math.sin(i / 3) // a click on every half second
 const STILLS = [0, 0.1, 0.3, 0.6, 1, 1.5, 2.2, 3, 4, 5, 6, 7, 8, 8.5, 8.8, 9, 9.2, 9.3, 9.45, 9.7]
 const LOOKS = [0, 0.45, 2.7, 5, 8.8, 9.25]
 const END = 10.5 // s: past the start of the film, with the last ones home
 
 async function shootFilm(shape, w, h) {
   const dir = mkdtempSync(join(tmpdir(), 'kapecut-replay-'))
-  const userData = mkdtempSync(join(tmpdir(), 'kapecut-replay-user-'))
   const frames = mkdtempSync(join(tmpdir(), 'kapecut-replay-frames-'))
   for (const s of FILM) writeFileSync(join(dir, `${s[0]}.html`), scene(s, w, h))
-  writeFileSync(join(dir, 'beat.wav'), wav(9.5))
+  writeFileSync(join(dir, 'beat.wav'), wav(9.5, sound))
   writeFileSync(join(dir, 'project.json'), JSON.stringify({ name: 'one_key', size: { w, h }, fps: 60, scenes: FILM.map(([word]) => `${word}.html`), audio: [{ file: 'beat.wav', start: 0 }] }))
-  const app = await electron.launch({ args: ['.', `--user-data-dir=${userData}`], env: { ...process.env, KAPECUT_PROJECT: dir } })
+  const app = await launch(dir)
   try {
     const page = await app.firstWindow()
     await page.setViewportSize({ width: 1440, height: 900 })
@@ -124,12 +113,7 @@ async function shootFilm(shape, w, h) {
     }
   } finally {
     await app.close()
-    for (const d of [dir, userData, frames]) rmSync(d, { recursive: true, force: true, maxRetries: 10 })
   }
 }
-try {
-  if (args[1] !== 'tall') await shootFilm('wide', 1920, 1080)
-  if (args[1] !== 'wide') await shootFilm('tall', 1080, 1920)
-} finally {
-  dropEnv()
-}
+if (args[1] !== 'tall') await shootFilm('wide', 1920, 1080)
+if (args[1] !== 'wide') await shootFilm('tall', 1080, 1920)

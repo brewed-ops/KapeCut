@@ -2,7 +2,7 @@ import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'n
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, expect, it } from 'vitest'
-import { canHold, hold } from './hold-file'
+import { canHold, hold } from '../e2e/hold-file'
 import { BACKGROUND, blurs, CLEAR, ground, readSettings, SWITCHES, withIdleMinutes, withSwitch, withTheme, writeSettings, type Settings } from './settings'
 
 it("the window's ground is --bg of each palette in tokens.css", () => {

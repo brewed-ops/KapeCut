@@ -1,21 +1,12 @@
 // Screenshot of the built app on a Project, for PR evidence and visual checks.
 // Usage: npm run shot -- [projectDir] [out.png] [WxH]   (defaults: examples/three-scenes, test-results/shot.png, 1440x900)
-import { _electron as electron } from '@playwright/test'
-import { mkdtempSync } from 'node:fs'
-import { tmpdir } from 'node:os'
-import { join, resolve } from 'node:path'
-import readyEnv from './ready-env.mjs'
+import { resolve } from 'node:path'
+import { launch } from './launch.mjs'
 
-delete process.env.ELECTRON_RUN_AS_NODE // VS Code's terminal sets it to 1, and Electron then starts as plain Node
-const dropEnv = readyEnv() // past the Setup window, the real home untouched
 
 const [dir = 'examples/three-scenes', out = 'test-results/shot.png', size = '1440x900'] = process.argv.slice(2)
 const [width, height] = size.split('x').map(Number)
-const userData = mkdtempSync(join(tmpdir(), 'kapecut-shot-')) // never touches the real recent-Projects list
-const app = await electron.launch({
-  args: ['.', `--user-data-dir=${userData}`],
-  env: { ...process.env, KAPECUT_PROJECT: resolve(dir) },
-})
+const app = await launch(resolve(dir))
 try {
   const page = await app.firstWindow()
   await page.setViewportSize({ width, height })
@@ -26,5 +17,4 @@ try {
   console.log(resolve(out))
 } finally {
   await app.close()
-  dropEnv()
 }

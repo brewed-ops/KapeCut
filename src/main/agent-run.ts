@@ -178,7 +178,8 @@ export function runAgent(o: { agent: AgentName; program: string; args: string[];
   }
   heard()
 
-  const read = reader(o.agent, o.project, (a) => void (ending || over || o.aside?.(a)))
+  const typed: AgentAside[] = [] // of one line: it may hold the name of a page and the first of its text, and the name goes first
+  const read = reader(o.agent, o.project, (a) => void (ending || over || (a.kind === 'types' ? typed.push(a) : o.aside?.(a))))
   const line = (text: string) => {
     let json: unknown
     try {
@@ -193,6 +194,7 @@ export function runAgent(o: { agent: AgentName; program: string; args: string[];
         setTimeout(() => void (over || stopAs()), o.settle ?? SETTLE).unref()
       } else o.on(e)
     }
+    for (const a of typed.splice(0)) o.aside?.(a)
   }
   const decoder = new StringDecoder('utf8')
   let rest = ''

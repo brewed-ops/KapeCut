@@ -1,4 +1,4 @@
-import { chmodSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -7,11 +7,12 @@ import { afterAll, afterEach, beforeAll, beforeEach, expect, test, vi } from 'vi
 const { handlers, copied } = vi.hoisted(() => ({ handlers: new Map<string, (...a: unknown[]) => unknown>(), copied: [] as string[] }))
 vi.mock('./app-sender', () => ({ handle: (name: string, fn: (...a: unknown[]) => unknown) => handlers.set(name, fn) }))
 vi.mock('electron', () => ({ clipboard: { writeText: (text: string) => copied.push(text) } }))
+import { fakeAgent } from '../e2e/fake-agent'
 import { shareOf, type Study } from '../renderer/new-project/teardown'
 import type { Teardown } from './study/shape'
 import { handleAgent, type AgentNews } from './agent-bridge'
 import { changeBrief, putBrief, readBrief } from './brief'
-import { canHold, hold } from './hold-file'
+import { canHold, hold } from '../e2e/hold-file'
 import { handleStudy } from './study-ipc'
 import { film, photo, shoot } from './study/made-films'
 
@@ -47,8 +48,7 @@ beforeEach(async () => {
   ;[project, says] = [join(root, 'film'), join(root, 'says')]
   const bin = join(root, 'bin')
   for (const dir of [project, bin, says, join(root, 'data'), join(project, '.kapecut/follow')]) mkdirSync(dir, { recursive: true })
-  if (process.platform === 'win32') writeFileSync(join(bin, 'claude.cmd'), `@ECHO off\r\n"${process.execPath}" "${at('stand-in-agent.mjs')}" %*\r\n`)
-  else (writeFileSync(join(bin, 'claude'), `#!/bin/sh\nexec "${process.execPath}" "${at('stand-in-agent.mjs')}" "$@"\n`), chmodSync(join(bin, 'claude'), 0o755))
+  fakeAgent(bin, at('stand-in-agent.mjs'))
   vi.stubEnv('PATH', `${bin}${process.platform === 'win32' ? ';' : ':'}${process.env.PATH}`)
   vi.stubEnv('STAND_IN', 'study')
   vi.stubEnv('STAND_IN_DIR', says)

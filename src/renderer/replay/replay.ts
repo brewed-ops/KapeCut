@@ -109,9 +109,9 @@ type Light = { why: string; shape: Shape; a: number; b: number; from: number; to
 /** why: the step it is of, or 'waits', 'home', 'together'. */
 type Leg = { a: number; b: number; from: Spot; to: Spot; bow: number; why: string; tap?: number }
 /** from: the Frame it comes out. until: it is home. big: one of the first eight. */
-export type Hand = { who: number; k: number; from: number; until: number; big: boolean; way: Leg[] }
+type Hand = { who: number; k: number; from: number; until: number; big: boolean; way: Leg[] }
 /** x: what it is heard at, for left and right; null: the middle. gain: 1 is the loudest any of them is. */
-export type Cue = { at: number; sfx: Sfx; gain: number; rate: number; x: Spot | null }
+type Cue = { at: number; sfx: Sfx; gain: number; rate: number; x: Spot | null }
 export type Done = Step & { a: number; b: number }
 export type Plan = {
   film: Film
@@ -532,7 +532,7 @@ export function cuesIn(plan: Plan, from: number, to: number) {
 /** How large what flies is in this window: 1 in one of 1920 px. */
 export const unit = (room: Room) => clamp(room.view.w / 1920, 0.62, 1.1)
 /** dx, dy: from its place. left, part: from which share of its length to which it shows. label: what is typed on it by now, undefined for all. up: 0 it lies, 1 it is held up. white: 0 to 1, as it lands. moves: it is drawn over the window, its own element waits. */
-export type ClipShow = { dx: number; dy: number; turn: number; size: number; left: number; part: number; label?: string; up: number; white: number; moves: boolean; shown: number }
+type ClipShow = { dx: number; dy: number; turn: number; size: number; left: number; part: number; label?: string; up: number; white: number; moves: boolean; shown: number }
 const REST: ClipShow = { dx: 0, dy: 0, turn: 0, size: 1, left: 0, part: 1, up: 0, white: 0, moves: false, shown: 1 }
 
 /** One text becoming another, a letter at a time: what differs goes, and the new comes. */

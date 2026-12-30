@@ -7,7 +7,7 @@ import { pageName } from './show'
  * What the user's AI is at right now, from the news of its Run (#118): which cursor works where. Only what was
  * really heard. Pure: live-ui.ts finds the place in the window, and agent/telling.ts has the words.
  */
-export type Bench =
+type Bench =
   /** A Scene's Strip. */
   | { on: 'scene'; file: string }
   /** The film, no Scene of it known: anywhere along the Strips. */

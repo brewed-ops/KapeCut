@@ -437,4 +437,3 @@ export function wireStageEdit(o: {
     },
   }
 }
-export type StageEdit = ReturnType<typeof wireStageEdit>

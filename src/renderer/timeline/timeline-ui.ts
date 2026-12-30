@@ -4,7 +4,7 @@ import { icon } from '../icons'
 import { provide } from '../menus/commands'
 import { inTurn } from '../menus/turn'
 import type { wireNotes } from '../notes/notes-ui'
-import { peaks, secondsOf, strongestHit, wavePath, type Lane, type PlacedLane } from '../viewer/audio'
+import { peaks, secondsOf, strongestHit, wavePath, type Lane } from '../viewer/audio'
 import { WAVE_PER_SECOND } from '../viewer/voices'
 import type { FilmBeat } from '../viewer/events'
 import type { FilmPart } from '../viewer/parts'
@@ -40,7 +40,7 @@ import { wireToCome, type Coming } from './to-come'
 import { readoutOf, wireTrim, type TrimFilm } from './trim'
 
 /** A Strip as the Timeline draws it: start, end in Project time, both its place when it is off. len: seconds it plays. problem: its Scene got shorter than it. */
-export type StripView = { file: string; start: number; end: number; len: number; off?: boolean; speed?: number; hold?: number; problem?: string; thumb?: string; error: boolean }
+type StripView = { file: string; start: number; end: number; len: number; off?: boolean; speed?: number; hold?: number; problem?: string; thumb?: string; error: boolean }
 const PLAYHEAD_HALF = 7 // px: half the playhead's widest part, its 12 px head, plus a pixel
 const SAYS = 224 // px: room for what a soloed Lane says of the Export
 
