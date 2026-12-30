@@ -79,6 +79,11 @@ export async function launch({ project = '', userData, env = {}, waitForExport =
     await onLaunch?.(app) // first: its stderr listeners miss nothing
     await trace(app)
     const page = await app.firstWindow()
+    // The editor is made first, but the system lists windows in any order, and a hidden one draws the film for a while (ADR 0025): [0] is the editor.
+    await app.evaluate(({ BrowserWindow }) => {
+      const all = BrowserWindow.getAllWindows.bind(BrowserWindow)
+      BrowserWindow.getAllWindows = () => all().sort((a, b) => a.id - b.id)
+    })
     if (!realSize) await page.setViewportSize(SIZE)
     if (waitForExport) await expect(page.locator('#export')).toBeEnabled({ timeout: 15_000 })
     return { app, page }

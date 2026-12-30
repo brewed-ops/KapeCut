@@ -145,7 +145,7 @@ test('empty state, clear project.json errors, recent Projects, last Project reop
   expect(opened).toBeNull()
   await expect.poll(() => app.evaluate(() => (globalThis as { seen?: boolean[] }).seen)).toEqual([true])
   expect(page.url()).toBe('kapecut://app/index.html')
-  expect(await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().length)).toBe(1)
+  await expect.poll(() => app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().length), { timeout: 30_000 }).toBe(1)
   // A top URL changed in place (no navigation to refuse) sends the window back to the app page, which works again.
   await page.evaluate(() => {
     ;(window as { old?: boolean }).old = true

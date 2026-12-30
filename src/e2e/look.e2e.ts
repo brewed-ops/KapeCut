@@ -45,7 +45,7 @@ test('the check says which Scene it is at and finds what is wrong, while the edi
     expect((await editor.evaluate(() => (window as any).tasks as number[])).filter((ms) => ms >= 150)).toEqual([])
     // Nothing of it is left once it is done.
     await expect(editor.locator('#run-text')).toHaveText(/^Done/, { timeout: 30_000 })
-    expect(await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().length)).toBe(1)
+    await expect.poll(() => app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().length), { timeout: 30_000 }).toBe(1) // the one that draws for Play goes too, once it is done
   } finally {
     await app.close()
     rmSync(root, { recursive: true, force: true, maxRetries: 10 })
