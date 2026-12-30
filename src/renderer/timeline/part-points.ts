@@ -80,7 +80,11 @@ export function wirePartPoints(o: { fps: number; box: HTMLElement; lanes: PartLa
           hand.show(changes(time))
           return readoutOf(time, can.time)
         },
-        drop: (time) => (hand.save('Move point', changes(time)), true),
+        drop(time, who) {
+          if (hand.at(part) < 0) return hand.say(`${who} took this Part out meanwhile, so its point was not moved`), false
+          hand.save('Move point', changes(time))
+          return true
+        },
         click() {
           const at = hand.at(part)
           if (at < 0) return
