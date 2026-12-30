@@ -1,6 +1,6 @@
 // Says if a Template folder (ADR 0011) is ready to ship: npm run template:check -- <template folder> [still at, seconds]
 // One line per problem, FAIL <file>: <why>. When there is none it makes clip.mp4 and still.jpg from the example Scenes
-// (template-clip.mjs). Exits 0 when ready, 1 when not, 2 when it could not check.
+// (template-clip.mjs), then plays it in the app (measure-play.mjs). Exits 0 when ready, 1 when not, 2 when it could not check.
 import { chromium } from '@playwright/test'
 import { spawn } from 'node:child_process'
 import { closeSync, cpSync, mkdtempSync, openSync, readdirSync, readFileSync, readSync, rmSync, statSync, writeFileSync } from 'node:fs'
@@ -341,9 +341,20 @@ if (!problems.size) {
   else {
     files.push(...MADE.filter((f) => !files.includes(f)))
     readCard(card, sizes())
+    // CI's computers have no graphics card to speak of, so what they measure says nothing of a user's.
+    if (!process.env.CI) {
+      console.log('Playing it in the app, to see that it is smooth...')
+      const { code, out } = await run('scripts/measure-play.mjs', dir)
+      for (const [, file, why] of out.matchAll(/^SLOW (.+?): (.+)$/gm)) fail(file, `plays too slowly on this computer: ${why}. SKILL.md says what makes a Scene heavy`)
+      if (code === 2) cannot = `Could not play it in the app: ${out.trim()}`
+    }
   }
 }
 
+if (cannot) {
+  console.error(cannot)
+  process.exit(2)
+}
 for (const p of [...problems].sort()) console.log(`FAIL ${p}`)
 if (formats.length && good.length) console.log(`Stills of every Scene in ${formats.join(', ')}, to look at: ${stills}`)
 if (pictures.length) console.log(`Look at the pictures it ships, which must be your own and never from the source: ${pictures.join(', ')}`)
