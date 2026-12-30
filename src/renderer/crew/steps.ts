@@ -40,9 +40,8 @@ export type PartName = { scene: string; lane: PartLane; label?: string; at?: num
 /** The files the film names, before the save. */
 export type Film = { scenes: string[]; audio: string[] }
 
-/** The Step a saved file is, undefined for one the Library never lists. done: the Notes a saved notes.json newly marks done. */
-export function savedStep(file: string, film: Film, done: number[] = []): Step | undefined {
-  if (/(^|\/)(\.|node_modules\/)/.test(file)) return
+/** The Step a saved file is. done: the Notes a saved notes.json newly marks done. */
+export function savedStep(file: string, film: Film, done: number[] = []): Step {
   const step = (member: Member, moves: Moves, did = `saved ${file}`): Step => ({ file, member, did, moves })
   if (film.scenes.includes(file)) return step('scenes', { 'timeline-scenes': { on: 'strip', scene: file }, code: { on: 'code', scene: file } })
   if (file === 'project.json') return step('scenes', { 'timeline-scenes': { on: 'strip', newTo: film.scenes } }, 'changed the film')

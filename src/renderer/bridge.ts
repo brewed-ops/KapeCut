@@ -10,6 +10,8 @@ import type { FilmLook, Loaded, Pick } from '../main/save-template'
 import type { Settings, Theme } from '../main/settings'
 import type { Lost } from '../main/hand-wins'
 import type { Taken } from '../main/project-files'
+import type { Saved } from '../main/saved-news'
+export type { Saved }
 import type { Checks, Media } from '../main/setup-checks'
 import type { ToolsState } from '../main/video-tools'
 import type { UndoNames } from '../main/undo-list'
@@ -310,9 +312,8 @@ export type Bridge = {
     /** Called when the file changed: added to, shortened or deleted. */
     onAdded(cb: () => void): void
   }
-  /** own: the app wrote it itself (an Export's MP4), so it is not Claude activity. copied: the user added it through the
-   *  app (a drop, Add files): activity, but not the Agent's work. */
-  onFileSaved(cb: (file: string, own: boolean, copied: boolean, asked: boolean) => void): void
+  /** For files/saves.ts alone, which has the order everyone hears it in. */
+  onFileSaved(cb: (saved: Saved) => void): void
   notes: {
     write(json: string): Promise<void>
     image(n: number, png: Uint8Array | null): Promise<void>

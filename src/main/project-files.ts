@@ -12,7 +12,7 @@ import { createHandWins, type HandWins, type Lost } from './hand-wins'
 import { staysUnder } from './file-under'
 import { forgetCopied, lastOwnWrite, markCopied, markLanded, overSaves, ownLanded, readText, unlessHalf, writeOwned } from './owned-writes'
 import { createUndoList, type UndoList, type UndoNames } from './undo-list'
-import { MAX_LISTED } from '../renderer/files/kind'
+import { isHalf, isHidden, MAX_LISTED } from '../renderer/files/kind'
 
 const MAX_FILE = 2 ** 30 // a whole audio file is decoded in memory; an hour of 48 kHz stereo WAV is ~700 MB
 const MAX_PROJECT_JSON = 2 ** 20
@@ -70,8 +70,8 @@ export async function listFiles(dir: string) {
     })
     for (const d of entries) {
       const path = at ? `${at}/${d.name}` : d.name
-      if (found.length > MAX_LISTED || d.name.startsWith('.') || d.name === 'node_modules') continue
-      if (/^(project\.json|notes\.json|edits\.json|notes)$|^(project|notes|edits)\.json\..*\.tmp$/.test(path)) continue
+      if (found.length > MAX_LISTED || isHidden(d.name)) continue
+      if (/^(project\.json|notes\.json|edits\.json|notes)$/.test(path) || isHalf(path)) continue
       if (d.isDirectory()) await walk(path)
       else if (d.isFile()) found.push(path)
     }

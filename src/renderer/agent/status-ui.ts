@@ -1,5 +1,5 @@
-import { kapecut } from '../bridge'
 import { $ } from '../dom'
+import { onSaved } from '../files/saves'
 import { menusChanged } from '../menus/commands'
 import { isOurs, onOurs } from './ours'
 import { agentStatus, HANDSHAKES, IDLE_MS } from './status'
@@ -93,10 +93,10 @@ export async function wireAgentStatus(opened: number) {
   }
   // Listening before the first check, so a handshake written meanwhile is not missed. Deleting it (or its folder)
   // disconnects; the skill leaves one handshake, deleting an old claude.json once it writes agent.json.
-  kapecut.onFileSaved(async (file, own) => {
+  onSaved('status', async ({ what, by }) => {
     const ofRun = late()
-    if (HANDSHAKES.some((h) => file === h || h.startsWith(file + '/'))) await check()
-    if (own || ofRun) show()
+    if (what === 'handshake') await check()
+    if (by === 'kapecut' || ofRun) show()
     else activity()
   })
   for (const type of ['pointerdown', 'keydown', 'wheel']) window.addEventListener(type, activity, { capture: true, passive: true })

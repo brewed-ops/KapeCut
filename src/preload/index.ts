@@ -10,6 +10,7 @@ import type { EditRole, MenuModel } from '../main/menu'
 import type { Settings, Theme } from '../main/settings'
 import type { Lost } from '../main/hand-wins'
 import type { Taken } from '../main/project-files'
+import type { Saved } from '../main/saved-news'
 import type { Checks, Media } from '../main/setup-checks'
 import type { ToolsState } from '../main/video-tools'
 import type { UndoNames } from '../main/undo-list'
@@ -279,7 +280,7 @@ const bridge = {
     read: (from: number | null): Promise<Activity> => ipcRenderer.invoke('activity:read', from),
     onAdded: (cb: () => void) => void ipcRenderer.on('activity-added', () => cb()),
   },
-  onFileSaved: (cb: (file: string, own: boolean, copied: boolean, asked: boolean) => void) => void ipcRenderer.on('file-saved', (_e, file: string, own: boolean, copied: boolean, asked = true) => cb(file, own, copied, asked)),
+  onFileSaved: (cb: (saved: Saved) => void) => void ipcRenderer.on('file-saved', (_e, saved: Saved) => cb(saved)),
   notes: {
     write: (json: string): Promise<void> => ipcRenderer.invoke('notes:write', json),
     // null deletes the picture.

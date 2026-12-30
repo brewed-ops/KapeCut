@@ -39,12 +39,8 @@ test('any other file sends layout to its Library tile, a page that is not a Scen
     expect(savedStep(file, film)).toEqual({ file, member: 'layout', did: `saved ${file}`, moves: { 'stage-layout': { on: 'tile', file } } })
 })
 
-test('what the Library never lists is no step: hidden files, packages', () => {
-  for (const file of ['.kapecut/agent.json', '.git/index', 'img/.DS_Store', 'node_modules/three/three.js']) expect(savedStep(file, film)).toBeUndefined()
-})
-
 test('many saves at once: one move per member, the newest wins, and a line each', () => {
-  const steps = ['a.png', 'one.html', 'b.png', 'two.html', 'c.png'].map((f) => savedStep(f, film)!)
+  const steps = ['a.png', 'one.html', 'b.png', 'two.html', 'c.png'].map((f) => savedStep(f, film))
   const { lines, moves } = gather(steps)
   expect(moves).toEqual({
     'stage-layout': { on: 'tile', file: 'c.png' },
@@ -55,14 +51,14 @@ test('many saves at once: one move per member, the newest wins, and a line each'
 })
 
 test('two steps about one file are one, the later one', () => {
-  const steps = ['one.html', 'a.png', 'one.html'].map((f) => savedStep(f, film)!)
+  const steps = ['one.html', 'a.png', 'one.html'].map((f) => savedStep(f, film))
   expect(gather(steps).lines.map((l) => l.file)).toEqual(['a.png', 'one.html'])
   expect(gather([])).toEqual({ lines: [], moves: {} })
 })
 
 // The Agent's own lines (#77)
 const said = (agent: string, label: string, scene = 'one.html', at = 0) => ({ ...lineStep(JSON.stringify({ agent, action: 'placed', scene, label }))!, at }) as Past
-const save = (file: string, at = 0) => ({ ...savedStep(file, film)!, at }) as Past
+const save = (file: string, at = 0) => ({ ...savedStep(file, film), at }) as Past
 
 test('lines about different Parts of one Scene each keep their line and their move', () => {
   const { lines, moves } = gather([said('type', 'headline'), said('camera', 'push in'), said('light', 'amber')])

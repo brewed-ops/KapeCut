@@ -1,4 +1,3 @@
-import { kapecut } from '../bridge'
 import { colour, type Kind } from '../code/colour'
 import type { PartEdit } from '../viewer/edits'
 import { crew } from '../crew/crew-ui'
@@ -7,6 +6,7 @@ import { inView } from '../crew/reveal'
 import { wireReveal } from '../crew/reveal-ui'
 import type { Sounds } from '../crew/sound-ui'
 import { $ } from '../dom'
+import { onSaved } from '../files/saves'
 import { askFirst, menusChanged, provide } from '../menus/commands'
 import { partOf, secondsOf, type PlacedLane } from '../viewer/audio'
 import { playSound } from '../viewer/sounds'
@@ -658,8 +658,8 @@ export function wireReplay(o: Wiring) {
     else if (run.full()) finish(false)
   }, true)
   addEventListener('click', (e) => (e.target as Element).closest?.('#export') && stop(), true)
-  // The Agent, or the user in another app, saved something: the real Crew has the window again. A dotfile is not a save.
-  kapecut.onFileSaved((file, own) => void (own || /(^|\/)(\.|node_modules\/)/.test(file) || stop()))
+  // The Agent, or the user in another app, saved something: the real Crew has the window again.
+  onSaved('replay', ({ by, hidden }) => by !== 'kapecut' && !hidden && stop())
   // What can() answers changes with a load (the strips are drawn anew) and an Export (Play is off meanwhile)
   const watch = new MutationObserver(() => queueMicrotask(refresh))
   new MutationObserver(() => queueMicrotask(() => run || void readPages())).observe($('strips'), { childList: true })

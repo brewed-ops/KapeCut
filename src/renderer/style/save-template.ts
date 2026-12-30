@@ -1,6 +1,7 @@
 import type { FilmLook, Media } from '../../main/save-template'
 import { kapecut } from '../bridge'
 import { $, errorText, toast } from '../dom'
+import { onSaved } from '../files/saves'
 import { exportVideo } from '../export/export-video'
 import { isOurs, onOurs } from '../agent/ours'
 import { menusChanged, provide } from '../menus/commands'
@@ -261,8 +262,8 @@ export function wireSaveTemplate(o: Options) {
     at('prompt').textContent = isOurs() ? 'Ask your AI' : 'Copy prompt'
   })
   // The Agent writes what was missing while the window waits.
-  kapecut.onFileSaved((file) => {
-    if (dialog.open && !saving && !at('lack').hidden && /^style\//.test(file)) void fill(true).catch((e) => (status.textContent = errorText(e)))
+  onSaved('style', ({ what }) => {
+    if (dialog.open && !saving && !at('lack').hidden && what === 'style') void fill(true).catch((e) => (status.textContent = errorText(e)))
   })
   provide({ 'save-template': { run: show, enabled: () => o.free() && !saving && o.scenes().length > 0 } })
   menusChanged()
