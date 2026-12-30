@@ -12,7 +12,7 @@ the scenes, you mark notes on frames, it fixes them, you export MP4. No AI image
 | Look | Ink + amber + grain, not the white + blue KAPE palette |
 | Built in | Pixel KAPE mascot (poses, lip sync) + Kenneth's ElevenLabs voice |
 | Presets | Short-form: 9:16 safe zone guide, FB / Reels / YouTube export presets, captions from the voice track |
-| Audience | Open source under brewed-ops, like KAPEVault. The repo is public |
+| Audience | Free with its source open, under brewed-ops: anyone may change it, nobody may sell it (MIT + Commons Clause, see LICENSE). Call it "free", never "open source". The repo is public |
 | Name | KapeCut |
 
 First grilling answers: `docs/first-grilling.md`, `GLOSSARY.md`, `docs/adr/`.
@@ -38,7 +38,7 @@ Matt Pocock's loop (plugin `mattpocock-skills`, user-wide):
 - Secrets (ElevenLabs key) never enter the repo: it is public. `scripts/hooks/pre-push` refuses broken types, long dashes and the names in
   `.git/private-names.txt`.
 - Icons are Jiggicons (paid, licensed for KapeCut), all in `src/renderer/icons.ts`: copy in only the icons the app
-  uses, never the whole set. LICENSE excludes them from MIT.
+  uses, never the whole set. LICENSE excludes them.
 - Code ponytail-style (`ponytail:ponytail`, full): smallest change that fully solves the ticket, no abstractions or
   options nobody asked for, reuse before adding. Where it clashes with `/implement`, test-first wins: every ticket
   still starts with a failing test. Review is the two passes in the workflow; `/ponytail-review` only when a diff

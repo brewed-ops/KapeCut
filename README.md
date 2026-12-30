@@ -153,5 +153,15 @@ e2e and shots keep the KapeCut window see-through, click-through and unfocused; 
 
 ## License
 
-MIT, except the icons in `src/renderer/icons.ts` (Jiggicons, licensed for KapeCut only). FFmpeg, which KapeCut fetches and runs as a
-separate program, is under the GNU GPL ([ADR 0020](docs/adr/0020-the-video-tools.md)). See [LICENSE](LICENSE).
+KapeCut is free, and its code is open for anyone to read and change. **You may not sell it.**
+
+| You may | You may not |
+|---|---|
+| Use it for anything, paid client work included | Sell KapeCut |
+| Sell the videos you make with it | Sell your changed version of it |
+| Change it, and share your version for free | Sell a service that is mostly KapeCut |
+
+These are the MIT License with the [Commons Clause](https://commonsclause.com/), so it is "source available" and not "open source"
+in the strict sense. Versions 0.0.5 and older stay under the MIT License alone. The icons in `src/renderer/icons.ts` (Jiggicons) are
+licensed for KapeCut only, and the characters Wispy and KAPE belong to BrewedOps. FFmpeg, which KapeCut fetches and runs as a
+separate program, is under the GNU GPL ([ADR 0020](docs/adr/0020-the-video-tools.md)). The terms that count are in [LICENSE](LICENSE).

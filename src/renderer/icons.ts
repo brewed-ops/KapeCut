@@ -1,4 +1,4 @@
-// Jiggicons (outline), licensed for KapeCut and not covered by the MIT License (see LICENSE). Only the icons the app
+// Jiggicons (outline), licensed for KapeCut and not covered by KapeCut's own terms (see LICENSE). Only the icons the app
 // uses are copied here, never the whole set; never use one in the KapeCut logo.
 
 /** Each icon's inner SVG markup, drawn on a 24 x 24 grid in currentColor. */
