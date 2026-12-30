@@ -1,13 +1,13 @@
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { afterEach, beforeEach, expect, test } from 'vitest'
+import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { canHold, hold } from './hold-file'
 import { holdsFilm, knownProjects, trustQuestion } from './trust'
 
 let root: string
 beforeEach(() => (root = realpathSync(mkdtempSync(join(tmpdir(), 'kapecut-trust-')))))
-afterEach(() => rmSync(root, { recursive: true, force: true, maxRetries: 5 }))
+afterEach(() => (vi.restoreAllMocks(), rmSync(root, { recursive: true, force: true, maxRetries: 5 })))
 const folder = (name: string) => (mkdirSync(join(root, name), { recursive: true }), join(root, name))
 const list = () => join(root, 'data', 'known-projects.json')
 const book = (before: string[] = []) => knownProjects(list(), () => before)
@@ -80,6 +80,7 @@ test.skipIf(!canHold)('a list that another program holds is not written over: th
   const [film, other] = [folder('film'), folder('other')]
   book().add(film)
   const letGo = hold(list())
+  vi.spyOn(Atomics, 'wait').mockReturnValue('timed-out') // it asks 40 times as ever, but no second goes by each time
   const now = book([other])
   expect([now.has(film), now.has(other)]).toEqual([false, false]) // asked about, as nobody can say
   now.add(other)
