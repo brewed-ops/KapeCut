@@ -53,6 +53,7 @@ test('the check says which Scene it is at and finds what is wrong, while the edi
 })
 
 test('a Scene that makes each letter soft for every picture is told to the AI as heavy to play', async () => {
+  test.setTimeout(180_000) // a computer without a graphics card draws each of these pictures for over a second
   const root = mkdtempSync(join(tmpdir(), 'kapecut-heavy-e2e-'))
   const [dir, bin] = ['Film', 'bin'].map((n) => join(root, n))
   for (const d of [join(dir, '.kapecut'), bin]) mkdirSync(d, { recursive: true })
@@ -67,7 +68,7 @@ test('a Scene that makes each letter soft for every picture is told to the AI as
     await box.fill('put it at the edge')
     await box.press('Enter')
     const file = join(dir, 'looks.jsonl')
-    await expect.poll(() => existsSync(file), { timeout: 30_000 }).toBe(true)
+    await expect.poll(() => existsSync(file), { timeout: 120_000 }).toBe(true)
     const { scenes } = JSON.parse(readFileSync(file, 'utf8').split('\n')[0]).look
     expect(scenes[0].notes).toContainEqual(expect.stringMatching(/^Heavy to play: it draws 40 things with `filter`/))
   } finally {

@@ -94,8 +94,11 @@ async function film(on: On) {
   await expect(button(page, 'Stop')).toBeVisible({ timeout: 30_000 })
   await expect(page.locator('.set-up h2')).toHaveText('Making your film.')
   await seen('making')
-  put('.kapecut/plan.json', JSON.stringify({ version: 1, scenes: [{ file: 'first-pour.html', seconds: 2, says: 'The first cup' }, { file: 'end.html', seconds: 3, says: 'Opening day' }] }))
-  await expect(page.locator('#to-come-first > li')).toHaveCount(2)
+  // Start takes an earlier plan away before the AI begins, so one written too soon goes with it (a slow computer): written until it shows.
+  await expect(async () => {
+    put('.kapecut/plan.json', JSON.stringify({ version: 1, scenes: [{ file: 'first-pour.html', seconds: 2, says: 'The first cup' }, { file: 'end.html', seconds: 3, says: 'Opening day' }] }))
+    await expect(page.locator('#to-come-first > li')).toHaveCount(2, { timeout: 3000 })
+  }).toPass({ timeout: 30_000 })
   await seen('what is to come')
   put('go-on.txt')
   await expect(page.locator('#scene-list > li')).toHaveCount(1, { timeout: 20_000 })
