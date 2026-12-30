@@ -432,6 +432,22 @@ describe('a film with Strips (ADR 0013)', () => {
   })
 })
 
+describe('saveEdit, the name', () => {
+  it('gives the Project another name, also one that had none; Undo puts it back and the folder keeps its own', async () => {
+    const { name: _, ...nameless } = PROJECT as typeof PROJECT & { name?: string }
+    for (const was of [{ ...nameless, name: 'Untitled' }, nameless]) {
+      const dir = project(was)
+      openUndoList(dir)
+      await saveEdit(dir, { name: 'Rename Project', from: {}, to: { name: 'Kape Tuesday' } })
+      expect(read(dir)).toEqual({ ...was, name: 'Kape Tuesday' })
+      expect(undoNames(dir)).toEqual({ undo: { name: 'Rename Project' } })
+      await takeStep(dir, 'undo')
+      expect(read(dir)).toEqual(was)
+      await expect(saveEdit(dir, { name: 'Rename Project', from: {}, to: { name: ' ' } })).rejects.toThrow('"name" must be non-empty')
+    }
+  })
+})
+
 describe('saveEdit, from what the page showed', () => {
   const sound = (file: string, start: number, more = {}) => ({ file, start, volume: 1, ...more })
 

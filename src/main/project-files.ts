@@ -197,7 +197,7 @@ export function putBack(dir: string, taken = false): Promise<void> {
 export const keepOutside = (dir: string): Promise<void> => queued(async () => handOf(dir)?.keep())
 
 /** What the page may change in project.json through saveEdit. A new kind of edit adds its key here. */
-const EDITABLE = ['audio', 'platforms', 'markers', 'scenes', 'soundFollows'] as const
+const EDITABLE = ['name', 'audio', 'platforms', 'markers', 'scenes', 'soundFollows'] as const
 type Editable = (typeof EDITABLE)[number]
 
 /**

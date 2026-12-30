@@ -44,6 +44,7 @@ import { wireFootage } from './footage/footage-ui'
 import { nearest, openVideo } from './video/kc-video'
 import { menusChanged, provide } from './menus/commands'
 import { wireMenus } from './menus/menus-ui'
+import { askName } from './menus/rename-project'
 import { inTurn } from './menus/turn'
 import { wireUndo } from './menus/undo-ui'
 import { wireScenes } from './scenes/scenes-ui'
@@ -777,7 +778,8 @@ async function openProject(dir: string, opened: Project & { name: string }, path
     return done.then(() => me === draws && slot.frame.isConnected && show(slot))
   }
 
-  showName(project.name, ` · ${project.fps} fps`)
+  const showProject = () => showName(project.name, ` · ${project.fps} fps`)
+  showProject()
   const listed = listResolutions(project) // a new Design size or fps reloads the page, so once per open
   for (const id of ['clock', 'transport']) $(id).hidden = false
   $('tl-title').hidden = true // the time takes its place
@@ -1239,6 +1241,10 @@ async function openProject(dir: string, opened: Project & { name: string }, path
     follows.setAttribute('aria-pressed', String(!!project.soundFollows))
     menusChanged()
   }
+  provide({
+    'rename-project': { run: () => askName(project.name, (name) => void inTurn(() => saveEdit('Rename Project', { name }))) },
+    save: { run: () => toast('Nothing to press: KapeCut saves every change by itself') },
+  })
   const toggleFollows = () => inTurn(() => saveEdit('Sound follows', { soundFollows: !project.soundFollows }))
   follows.addEventListener('click', toggleFollows)
   provide({ 'sound-follows': { run: toggleFollows, checked: () => !!project.soundFollows } })
@@ -1255,7 +1261,9 @@ async function openProject(dir: string, opened: Project & { name: string }, path
     live.hand()
     carried.end()
     const from = Object.fromEntries(Object.keys(change).map((k) => [k, project[k as keyof Editable]])) as Editable
+    delete from.name // where the file has none the page shows the folder's
     project = { ...project, ...change }
+    if (change.name) showProject()
     showFollows()
     if (change.audio) (void loadAudio(true), void files.refresh())
     if (change.audio || change.platforms) void showCaptions()
@@ -1374,7 +1382,7 @@ async function openProject(dir: string, opened: Project & { name: string }, path
         // shortcut: a new Design size or fps reopens the page; rebuild in place if that turns out common.
         if (next.size.w !== project.size.w || next.size.h !== project.size.h || next.fps !== project.fps) return keepTime(dir, tr.time), location.reload()
         const busy = writing || writes || made !== edits
-        project = busy ? { ...next, audio: project.audio, platforms: project.platforms, markers: project.markers, scenes: project.scenes, soundFollows: project.soundFollows } : next
+        project = busy ? { ...next, name: project.name, audio: project.audio, platforms: project.platforms, markers: project.markers, scenes: project.scenes, soundFollows: project.soundFollows } : next
         showFollows()
         if (busy && writes) behind = true
         else if (busy) queueSave('project.json')
@@ -1384,7 +1392,7 @@ async function openProject(dir: string, opened: Project & { name: string }, path
         projectError = errorText(e)
         projectState = 'error'
       }
-      showName(project.name, ` · ${project.fps} fps`)
+      showProject()
       zone.draw()
       void files.refresh() // the Scenes it leaves out and the Audio files it adds
     }
