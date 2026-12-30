@@ -3,6 +3,7 @@ import { filmBeats, type Beat } from './viewer/events'
 import { filmParts, fullColour, partsOn, type FilmPart, type Part } from './viewer/parts'
 import { createEdits, editKey, merge, valuesAt, type EditChanges, type Edits, type SceneEdits } from './viewer/edits'
 import { askedOutside, openScene, ownValues, partTimes, sceneBeats, sceneParts, setEdits, type SceneWindow } from './viewer/scene'
+import { createScenePages } from './viewer/scene-pages'
 import { createTransport, MAX_SPEED } from './viewer/transport'
 import { frameAt } from './viewer/project-time'
 import { createSmooth } from './viewer/smooth'
@@ -226,10 +227,14 @@ async function openProject(dir: string, opened: Project & { name: string }, path
   let same = false // the next draw is the one a reload ends with
   let peeking: { scene: number; file: string; sceneTime: number } | null = null // what a trim's drag has the Stage show instead
   const lengths = new Map<string, number>() // of every Scene that opened, also once it left the film
-  let drawing: Promise<unknown> = Promise.resolve() // the last draw, done or not
   let alone: Promise<unknown> = Promise.resolve() // the last one of a single Scene
   let draws = 0 // bumped per draw, so a slow async draw never shows its page over a later one
   let opens = 0
+  const pages = createScenePages({
+    tr: () => tr,
+    draw: (t) => render(t),
+    take: (files) => applySaves(files).catch((e) => showError(errorText(e), 'Project error')),
+  })
   const win = (slot: Slot) => slot.frame.contentWindow as unknown as SceneWindow
   // The values the user changed by hand (ADR 0015). A Scene asks for its own as it opens; its page here or in an Export.
   const handEdits = createEdits()
@@ -269,10 +274,10 @@ async function openProject(dir: string, opened: Project & { name: string }, path
   const showEdits = () => {
     carried.redrawn() // with the user's own values
     for (const slot of slots.values()) applyEdits(slot)
-    if (tr.reloading) return // it ends with all of this
+    if (pages.loading) return // it ends with all of this
     setFilm()
     tl.parts(film)
-    void Promise.resolve(render(tr.time)).catch(() => {}) // the Stage says what a Scene threw
+    void pages.again()
   }
   /** A Part's values with these edits of its Scene, points and all. */
   const givenOf = (slot: Slot | undefined, id: string, edits: SceneEdits) => {
@@ -363,7 +368,7 @@ async function openProject(dir: string, opened: Project & { name: string }, path
   const statesOf = (scenes: SceneEntry[]): SceneState[] => scenes.map((entry) => ({ ...stripOf(entry), total: slots.get(fileOf(entry))?.total, error: slots.get(fileOf(entry))?.error }))
   const states = () => statesOf(laid)
   const retime = () => (layout = sceneLayout(states(), project.fps))
-  const pages = () => [...new Set(laid.map(fileOf))]
+  const sceneFiles = () => [...new Set(laid.map(fileOf))]
   const lastSeen = new Map<string, string>() // the picture of a page that left the film, for the Scenes grid
   const thumbOf = (i: number) => {
     const slot = slots.get(fileOf(laid[i]))
@@ -394,14 +399,14 @@ async function openProject(dir: string, opened: Project & { name: string }, path
   const sync = () => {
     laid = project.scenes
     for (const [file, slot] of slots) {
-      if (pages().includes(file)) continue
+      if (sceneFiles().includes(file)) continue
       const thumb = [...(slot.thumbs?.values() ?? [])].find(Boolean)
       if (thumb) lastSeen.set(file, thumb)
       slot.frame.remove()
       slots.delete(file)
     }
     if (shown && !slots.has(shown.file)) shown = undefined
-    const fresh = pages()
+    const fresh = sceneFiles()
       .filter((f) => !slots.has(f))
       .map((file) => {
         const frame = Object.assign(document.createElement('iframe'), { width: String(project.size.w), height: String(project.size.h) })
@@ -504,7 +509,7 @@ async function openProject(dir: string, opened: Project & { name: string }, path
   }
   /** Pictures that came in go where they are shown. During a reload that is done at its end. */
   const showThumbs = () => {
-    if (tr.reloading) return
+    if (pages.loading) return
     const all = laid.map((_, i) => thumbOf(i))
     tl.thumbs(all)
     scenes.thumbs(all)
@@ -542,8 +547,8 @@ async function openProject(dir: string, opened: Project & { name: string }, path
     void smallApart(slot, missing, wanted).then((apart) => {
       if (apart) return put(apart)
       // In turn with the reloads and an Export, as it draws in the Scene's own page.
-      queue = queue.catch(() => {}).then(async () => {
-        await drawing
+      void pages.turn(async () => {
+        await pages.there()
         if (wanted() && !slot.error && !exporting && !replay.covers()) await here(tr.time)
       })
     })
@@ -628,7 +633,7 @@ async function openProject(dir: string, opened: Project & { name: string }, path
       return { frame: replay.covers() ? 0 : tr.frame, speed: tr.speed, loop: loop && { from: frameAt(loop.start, project.fps), to: frameAt(loop.end, project.fps) } }
     },
     piece: (): number | null => {
-      if (exporting || exportQueued || viewerPaused || looking || tr.reloading) return null
+      if (exporting || exportQueued || viewerPaused || looking || pages.loading) return null
       if (replay.running() && !tr.playing) return AT_WORK // the film plays right after
       // Pictures play whatever the card does, so the more there are before a heavier Scene the better. A light Scene draws itself meanwhile.
       if (tr.playing) return ahead.draws(layout.locate(tr.time).file ?? '') || ahead.reserve(tr.frame, tr.speed < 0 ? -1 : 1, RESERVE) < RESERVE ? WHOLE : WITH_PLAY
@@ -703,7 +708,7 @@ async function openProject(dir: string, opened: Project & { name: string }, path
   const still = (t: number) => {
     if (!soft) return t
     const was = draws
-    setTimeout(() => soft && !tr.playing && !tr.reloading && was === draws && tr.seek(tr.time)) // whoever stopped it did not ask for a picture
+    setTimeout(() => soft && !tr.playing && !pages.loading && was === draws && tr.seek(tr.time)) // whoever stopped it did not ask for a picture
     return frameAt(t, project.fps) / project.fps
   }
   // Draws Project time t. At a cut the next Scene page shows only once it has drawn, so no blank Frame shows.
@@ -738,11 +743,7 @@ async function openProject(dir: string, opened: Project & { name: string }, path
     if (mixing && performance.now() - mixing.since < MIX_LIMIT) return void (next = t)
     if (mixing) dropMix()
     const mix = held ? undefined : layout.mixAt(t)
-    if (mix) {
-      const done = drawMix(mix, t, me, slot)
-      drawing = done.catch(() => {})
-      return done
-    }
+    if (mix) return drawMix(mix, t, me, slot)
     smooth.left()
     // Only a throw from the Scene's own renderAt is a Scene error, at the Scene time it was given. Only the newest draw
     // decides it: an older one landing late says nothing about the Frame on screen.
@@ -771,7 +772,7 @@ async function openProject(dir: string, opened: Project & { name: string }, path
       failed(e)
     }
     const done = Promise.resolve(drawn).then(passed, failed)
-    drawing = alone = done.catch(() => {})
+    alone = done.catch(() => {})
     if (tr.playing && !timed.has(slot.v) && !ahead.knows(slot.file)) void timeIt(slot)
     if (slot === shown) return done
     return done.then(() => me === draws && slot.frame.isConnected && show(slot))
@@ -786,7 +787,7 @@ async function openProject(dir: string, opened: Project & { name: string }, path
   const code = wireCode(projectUrl)
   live.pen(code)
   live.follow({
-    film: () => ({ scenes: pages(), audio: project.audio.map((a) => a.file) }),
+    film: () => ({ scenes: sceneFiles(), audio: project.audio.map((a) => a.file) }),
     code: code.touched,
     rows: () => layout.rows(),
     timeOf: (scene, sceneTime) => layout.noteTime({ scene, sceneTime }),
@@ -809,7 +810,7 @@ async function openProject(dir: string, opened: Project & { name: string }, path
   new ResizeObserver(() => (slots.forEach((s) => fit(project.size, s.frame)), fit(project.size, joined))).observe(well)
   const audio = createAudio(new AudioContext()) // one per page: switching Projects reloads the page
   sounds.use(audio.context)
-  const tr = wireTransport(project.fps, render, audio, takeTime(dir), () => (replay.running() ? undefined : tl.range.loop()), () => (carried.end(), live.giveWay()), still) // a replay plays the whole film. The Crew gives way to any (ADR 0022)
+  const tr = wireTransport(project.fps, pages.show, audio, takeTime(dir), () => (replay.running() ? undefined : tl.range.loop()), () => (carried.end(), live.giveWay()), still) // a replay plays the whole film. The Crew gives way to any (ADR 0022)
   const hand = wirePartEdits({
     fps: project.fps,
     film: () => film,
@@ -862,17 +863,14 @@ async function openProject(dir: string, opened: Project & { name: string }, path
     cuts: () => layout.cuts(),
     peek: (at) => {
       peeking = at
-      if (!tr.reloading) void Promise.resolve(render(tr.time)).catch(() => {}) // the Stage says what a Scene threw
+      void pages.again()
     },
     pictures: async (at, times) => {
       peeking = at
-      await drawing // a join copies the page as it is drawn (#107)
+      await pages.there() // a join copies the page as it is drawn (#107)
       const slot = slots.get(at.file)
-      const taken = slot && !slot.error && !exporting && !tr.reloading && !replay.covers() ? await smallAt(slot, times) : []
-      if (tr.reloading) return Promise.all(taken)
-      try {
-        await render(tr.time) // what `peeking` says by now: the drag may be over
-      } catch {} // the Stage says what a Scene threw
+      const taken = slot && !slot.error && !exporting && !replay.covers() ? await smallAt(slot, times) : []
+      await pages.again() // what `peeking` says by now: the drag may be over
       return Promise.all(taken)
     },
     pause: () => tr.pause(),
@@ -931,12 +929,12 @@ async function openProject(dir: string, opened: Project & { name: string }, path
     clearTimeout(lookSoon)
     const tell = (past: boolean) => ((looked = key), stageEdit.past(past ? part : undefined), around.past(past ? part : undefined))
     if (!key || !handEdits.of(part.file)[part.id!]) return tell(false) // as its Scene has it
-    lookSoon = setTimeout(async () => {
-      await drawing // a join copies the page as it is drawn (#107)
-      if (key === looked) return
+    const mine = (lookSoon = setTimeout(async () => {
+      await pages.there() // a join copies the page as it is drawn (#107)
+      if (key === looked || mine !== lookSoon) return
       const slot = slots.get(part.file)
       const canvas = slot && canvasOf(slot)
-      if (!slot || !canvas || slot.error || slot.drawError || peeking || tr.playing || tr.reloading || viewerPaused || exporting || replay.running()) return
+      if (!slot || !canvas || slot.error || slot.drawError || peeking || tr.playing || viewerPaused || exporting || replay.running()) return
       // Only a Scene that waits while it draws is seen at it: the picture that was there covers it meanwhile.
       const cover = () => {
         if (slot !== shown) return () => {}
@@ -947,10 +945,10 @@ async function openProject(dir: string, opened: Project & { name: string }, path
       }
       const past = await goesPast(win(slot), canvas, { id: part.id!, edits: handEdits.of(part.file), size: project.size, total: slot.total!, cover })
       applyEdits(slot) // what they are by now
-      await Promise.resolve(render(tr.time)).catch(() => {})
+      await pages.again()
       const [now] = film.filter(isPicked)
       if (now && JSON.stringify([now.file, now.id, allOf(now)]) === key) tell(past)
-    }, 120)
+    }, 120))
   }
   select.watch(() => (around.again(), lookPast()))
   // A Note finds its Frame by Scene + Scene time, so it stays put when Claude re-orders the Scenes; a span by its start.
@@ -967,7 +965,7 @@ async function openProject(dir: string, opened: Project & { name: string }, path
       if (!joined.hidden && !soft) return joined // what the user marks is the two at once
       return slot.error ? null : canvasOf(slot)
     },
-    loading: () => (tr.reloading ? untilDrawn() : undefined),
+    loading: () => (pages.loading ? pages.there() : undefined),
     layout: () => layout,
     frame: () => tr.frame,
     pause: () => (tr.pause(), soft && tr.seek(tr.time)), // it takes the picture at once
@@ -1000,7 +998,7 @@ async function openProject(dir: string, opened: Project & { name: string }, path
     lanes: () => placedLanes(),
     clip: tl.clipBox,
     ready: () => !projectError && !viewerPaused,
-    loaded: () => untilDrawn(),
+    loaded: pages.there,
     showAll: tl.showAll,
     keepTabs: panels.keep,
     front: panels.show,
@@ -1042,12 +1040,12 @@ async function openProject(dir: string, opened: Project & { name: string }, path
     },
     overlay: (edits) => {
       const { slot, sceneTime } = slotAt(tr.time)
-      if (tr.reloading || !slot || slot.error || slot !== shown) return !edits
+      if (pages.loading || !slot || slot.error || slot !== shown) return !edits
       if (!edits && slot.drawn?.at === sceneTime) return true // nothing was laid over it: a hand's edits forget what is drawn
       const own = handEdits.of(slot.file)
       slot.drawn = slot.asked = undefined
       setEdits(win(slot), edits ? { ...own, ...Object.fromEntries(Object.entries(edits).map(([id, now]) => [id, { ...own[id], ...now }])) } : own)
-      if (!edits) return void Promise.resolve(render(tr.time)).catch(() => {}), true // the Stage says what a Scene threw
+      if (!edits) return void pages.again(), true
       try {
         return !win(slot).renderAt!(sceneTime) // one that draws later cannot follow a hand
       } catch {
@@ -1056,7 +1054,12 @@ async function openProject(dir: string, opened: Project & { name: string }, path
     },
     follows: live.follows,
     time: () => tr.time,
-    go: (t) => (tr.playing || exporting || replay.running() || tr.seek(t), drawing.then(() => shown && there(shown))),
+    go: async (t) => {
+      if (!tr.playing && !exporting && !replay.running()) tr.seek(t)
+      if (pages.loading) return // that ends with it
+      await pages.there()
+      if (shown) await there(shown)
+    },
     enters: live.enters,
     page: pageText,
     unsaved: () => unsaved.things(),
@@ -1081,13 +1084,13 @@ async function openProject(dir: string, opened: Project & { name: string }, path
       const i = laid.findIndex((s) => fileOf(s) === file && !stripOf(s).off)
       const row = layout.rows()[i]
       if (row) return { scene: i, from: row.start, to: row.end }
-      const list = toCome(planned, pages(), layout.duration)
+      const list = toCome(planned, sceneFiles(), layout.duration)
       const next = list.find((c) => c.file === file)
       const from = next?.from ?? layout.duration
       return { scene: laid.length + (next ? list.indexOf(next) : 0), from, to: next?.to ?? from + (seconds ?? 5) }
     },
     film: () => film,
-    set: (list) => tl.unsaved(list, !tr.reloading),
+    set: (list) => tl.unsaved(list, !pages.loading),
     clips: tl.unsavedClips,
     clip: tl.partBox,
     picture(part) {
@@ -1188,7 +1191,7 @@ async function openProject(dir: string, opened: Project & { name: string }, path
   // The Style's own examples are not the film's. Each page is read once, and again when it was saved.
   const isScene = new Map<string, Promise<boolean>>()
   const findSpare = async (listed: string[]) => {
-    const found = listed.filter((f) => /\.html?$/i.test(f) && !f.startsWith('style/') && !pages().includes(f))
+    const found = listed.filter((f) => /\.html?$/i.test(f) && !f.startsWith('style/') && !sceneFiles().includes(f))
     const read = (f: string) => {
       const is: Promise<boolean> = fetch(projectUrl(f), { cache: 'no-store' }).then((r) => (r.ok ? r.text() : Promise.reject(new Error(r.statusText)))).then((page) => /\brenderAt\b/.test(page))
         .catch(() => (isScene.get(f) === is && isScene.delete(f), false)) // not known: asked again next time
@@ -1196,11 +1199,11 @@ async function openProject(dir: string, opened: Project & { name: string }, path
     }
     for (const f of found) if (!isScene.has(f)) read(f)
     const are = await Promise.all(found.map((f) => isScene.get(f)!))
-    return found.filter((f, i) => are[i] && !pages().includes(f))
+    return found.filter((f, i) => are[i] && !sceneFiles().includes(f))
   }
   const files = wireFiles({
     dir,
-    scenes: pages,
+    scenes: sceneFiles,
     audio: () => project.audio.map((a) => a.file),
     place: (file) => inTurn(() => place(file)),
     spare: { find: findSpare, show: (list) => scenes.spare(list.map((file) => ({ file, thumb: lastSeen.get(file) }))) },
@@ -1258,8 +1261,13 @@ async function openProject(dir: string, opened: Project & { name: string }, path
     showFollows()
     if (change.audio) (void loadAudio(true), void files.refresh())
     if (change.audio || change.platforms) void showCaptions()
-    // In the queue, as an open Scene page must not go while a reload waits for it.
-    if (change.scenes) queue = queue.catch(() => {}).then(() => reload(sync())).then(() => (seek !== undefined && tr.seek(seek), files.refresh())).catch((e) => showError(errorText(e), 'Project error'))
+    // In its turn, as an open Scene page must not go while a reload waits for it.
+    if (change.scenes)
+      pages.turn(async () => {
+        await reload(sync())
+        if (seek !== undefined) tr.seek(seek)
+        await files.refresh()
+      }).catch((e) => showError(errorText(e), 'Project error'))
     edits++
     writes++
     try {
@@ -1274,12 +1282,11 @@ async function openProject(dir: string, opened: Project & { name: string }, path
   }
 
   let planned: Plan = [] // how the film will go, while it is made
-  let reloaded: Promise<unknown> = Promise.resolve() // the newest reload, and the Frame it ends with
   // Reloads the given Scene pages and keeps the Project time; the Scene on screen reopens at its own Scene time.
   const reload = (list: Slot[], before?: Before) => {
     replay.stop()
     if (!before) carried.end()
-    const loaded = tr.reload(async (t) => {
+    return pages.load(async (t) => {
       dropMix()
       try {
         const { slot, sceneTime } = slotAt(t)
@@ -1301,7 +1308,7 @@ async function openProject(dir: string, opened: Project & { name: string }, path
         sayEdits()
         menusChanged()
         notes.renderList() // new Scene lengths and order: flags and labels
-        if (planned.length) tl.toCome(toCome(planned, pages(), layout.duration)) // a Scene that came in takes its place, so the Timeline keeps its scale
+        if (planned.length) tl.toCome(toCome(planned, sceneFiles(), layout.duration)) // a Scene that came in takes its place, so the Timeline keeps its scale
         unsaved.saved()
         tl.scenes(
           layout.rows().map((r, i) => ({ ...r, thumb: thumbOf(i), error: !!r.error })),
@@ -1315,12 +1322,6 @@ async function openProject(dir: string, opened: Project & { name: string }, path
       }
       return { total: layout.duration }
     })
-    reloaded = loaded.catch(() => {}).then(() => drawing)
-    return loaded
-  }
-  const untilDrawn = async () => {
-    do await reloaded
-    while (tr.reloading) // another save came right after
   }
 
   const scenes = wireScenes({
@@ -1348,22 +1349,21 @@ async function openProject(dir: string, opened: Project & { name: string }, path
   // The page is new, so what had the focus is gone: on the film, from where Tab goes on (#122).
   if (sessionStorage.getItem(FIRST_SCENE) === dir && document.activeElement === document.body) $('stage-well').focus()
   sessionStorage.removeItem(FIRST_SCENE)
-  let queue = Promise.all([readEditsFile(), readWordsFile()]).then(() => reload(sync(), first ? carried.nothing(firstThings()) : undefined))
-  void queue.then(() => carried.read(pages()), () => {}) // what each page draws now, to tell what a save changes
-  void queue.then(notes.resume, () => {}) // a queue that failed says so itself
-  void queue.then(isThere, isThere)
+  const filmOpen = pages.turn(async () => {
+    await Promise.all([readEditsFile(), readWordsFile()])
+    await reload(sync(), first ? carried.nothing(firstThings()) : undefined)
+  })
+  void filmOpen.then(() => carried.read(sceneFiles()), () => {}) // what each page draws now, to tell what a save changes
+  void filmOpen.then(notes.resume, () => {}) // a queue that failed says so itself
+  void filmOpen.then(isThere, isThere)
   void filmThere.then(() => (document.documentElement.dataset.there = ''))
-  // One reload at a time; saves landing meanwhile collapse into one pass over every file saved.
-  const saved = new Set<string>()
   let byOthers = false // some of them are the AI's
   let showing = 0 // when the finished film began to play by itself
-  const applySaves = async () => {
-    const changed = [...saved]
+  const applySaves = async (changed: string[]) => {
     const before = byOthers && live.cursors() ? carried.before() : undefined
     if (byOthers) making.is(['looks', 'fixes'].includes(run.view()?.doing ?? '') ? 'check' : 'ai')
     byOthers = false
     const order = JSON.stringify(project.scenes)
-    saved.clear()
     if (changed.includes('project.json')) {
       try {
         const [writing, made] = [writes, edits]
@@ -1412,9 +1412,7 @@ async function openProject(dir: string, opened: Project & { name: string }, path
   }
   const queueSave = (file: string) => {
     if (encoding && !encoding.savesWaiting) showProgress(Object.assign(encoding, { savesWaiting: true }))
-    if (!saved.size) queue = queue.catch(() => {}).then(applySaves).catch((e) => showError(errorText(e), 'Project error'))
-    saved.add(file)
-    return queue
+    return pages.changed(file)
   }
   onSaved('film', ({ file, what, by, drawn }) => {
     // Notes never change a Scene. Main sends notes.json only when someone else (Claude) wrote it.
@@ -1452,9 +1450,9 @@ async function openProject(dir: string, opened: Project & { name: string }, path
     const { slot, sceneTime } = slotAt(tr.time)
     return { scene: slot.file, sceneTime }
   })
-  const showPlan = wirePlan(run, () => [...pages(), layout.duration], (plan) => {
+  const showPlan = wirePlan(run, () => [...sceneFiles(), layout.duration], (plan) => {
     planned = plan
-    const list = toCome(plan, pages(), layout.duration)
+    const list = toCome(plan, sceneFiles(), layout.duration)
     tl.toCome(list)
     return list
   })
@@ -1468,7 +1466,7 @@ async function openProject(dir: string, opened: Project & { name: string }, path
     if (end?.kind !== 'done' || end.about !== 'film' || sessionStorage.getItem('film-played') === String(end.at)) return
     sessionStorage.setItem('film-played', String(end.at))
     if (document.hidden) await new Promise((r) => document.addEventListener('visibilitychange', r, { once: true }))
-    for (let was; was !== queue; ) await (was = queue).catch(() => {}) // a save that came meanwhile too
+    await pages.settled() // a save that came meanwhile too
     const busy = () => Date.now() - touched < WORKS || run.writing() || tr.playing || exporting || exportQueued || viewerPaused || projectError || [...document.querySelectorAll('dialog[open], .pop')].some((el) => el.checkVisibility())
     if (busy() || run.view() !== view) return
     await Promise.race([ahead.ready(), new Promise((r) => setTimeout(r, READY))]) // so that it is smooth
@@ -1478,10 +1476,10 @@ async function openProject(dir: string, opened: Project & { name: string }, path
     showing = Date.now()
   }
   run.onChange(() => (void showPlan(), void playOnce()))
-  void queue.catch(() => {}).then(() => (void showPlan(), playOnce()))
+  void filmOpen.catch(() => {}).then(() => (void showPlan(), playOnce()))
   const templates = wireTemplatesTab({
-    scenes: pages,
-    redraw: (style) => (isOurs() ? run.ask(ASKS.redraw) : copyPrompt(restylePrompt({ project: dir, ...paths, scenes: pages(), style }))),
+    scenes: sceneFiles,
+    redraw: (style) => (isOurs() ? run.ask(ASKS.redraw) : copyPrompt(restylePrompt({ project: dir, ...paths, scenes: sceneFiles(), style }))),
     changed: () => (void files.refresh(), queueSave('style/style.md')), // any Scene may load a file of the Style
   })
   wireSaveTemplate({
@@ -1494,7 +1492,7 @@ async function openProject(dir: string, opened: Project & { name: string }, path
     free: () => !exporting && !exportButton.disabled,
     open: (files, url, signal) => openForExport(project.size, files, { ...project.size, scale: 1 }, signal, url),
     busy: (on) => ((exportQueued = exportButton.disabled = on), tr.pause(), pauseViewer(on)),
-    write: (missing) => (isOurs() ? run.ask(ASKS.look) : copyPrompt(stylePrompt({ project: dir, ...paths, scenes: pages(), missing }))),
+    write: (missing) => (isOurs() ? run.ask(ASKS.look) : copyPrompt(stylePrompt({ project: dir, ...paths, scenes: sceneFiles(), missing }))),
     saved: () => templates.reread(),
   })
   exportButton.onclick = () => {
@@ -1523,17 +1521,16 @@ async function openProject(dir: string, opened: Project & { name: string }, path
     tr.pause()
     pauseViewer(true)
     scenes.lock()
-    // In the reload queue, so a save waits for the Export instead of swapping the Scene page under it.
-    queue = queue
-      .catch(() => {})
-      .then(() => Promise.race([drawing, new Promise((r) => setTimeout(r, 3000))])) // and so may a join, or a Scene that never ends
-      .then(async () => {
+    // In its turn, so a save waits for the Export instead of swapping the Scene page under it.
+    void pages.turn(async () => {
+      try {
+        await Promise.race([pages.there(), new Promise((r) => setTimeout(r, 3000))]) // a join may still draw, or a Scene that never ends
         const audio = await exportSounds()
         exportQueued = false // exportProject sets exporting from here, or refuses
         if (projectError) return refuse(brokenSays('export')) // its Scene list is not the one on screen
         const resolution = resolutions.find((r) => r.label === picker.value)
         if (!resolution) return refuse('Pick an Export resolution')
-        return exportProject(
+        await exportProject(
           { ...project, audio },
           states(),
           (file) => {
@@ -1544,10 +1541,14 @@ async function openProject(dir: string, opened: Project & { name: string }, path
           resolution,
           range,
         )
-      })
-      .finally(() => (pauseViewer(false), scenes.lock(), tr.seek(tr.time))) // the viewer shows the transport's Frame again
+      } finally {
+        pauseViewer(false)
+        scenes.lock()
+        tr.seek(tr.time) // the viewer shows the transport's Frame again
+      }
+    })
   }
-  await Promise.all([queue, listed])
+  await Promise.all([filmOpen, listed])
   exportOff(false)
 }
 
@@ -1633,7 +1634,7 @@ const copyPrompt = (text: string) =>
     (e) => ((exportStatus.textContent = COPY_FAILED + errorText(e)), false),
   )
 let exporting: AbortController | null = null
-// Export clicked but still waiting in the reload queue (a Scene reload ahead of it): a Project switch is refused already.
+// Export clicked but still waiting for its turn (a Scene reload ahead of it): a Project switch is refused already.
 let exportQueued = false
 // The picker is locked while an Export runs: the resolution was read when it started.
 function setExporting<C extends AbortController | null>(ctl: C) {
@@ -1663,7 +1664,7 @@ provide({
     items: () => resolutions.map((r) => ({ arg: r.label, label: `${r.label}${r.unsupported ? ` · ${r.unsupported}` : ''}`, enabled: !r.unsupported, checked: r.label === picker.value })),
   },
 })
-// Set while Frames encode. A save that lands then waits in the reload queue; the status says so, or it looks lost.
+// Set while Frames encode. A save that lands then waits for its turn; the status says so, or it looks lost.
 let encoding: { done: number; savesWaiting: boolean } | null = null
 const showProgress = (e: typeof encoding) => {
   if (!e) return
