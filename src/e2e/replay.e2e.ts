@@ -398,22 +398,29 @@ test('what each save changed is kept in the hidden folder, and the replay tells 
 })
 
 test('a Scene that is saved in steps is replayed in them: its Parts first, then their drawings in the order they came', async () => {
-  const two = `[{ id: 'sky', lane: 'layout', label: 'sky', from: 0.2, to: 1.8, box: { x: 10, y: 10, w: 90, h: 20 } }, { id: 'sun', lane: 'layout', label: 'sun', from: 0.6, to: 1.8, box: { x: 10, y: 50, w: 40, h: 40 } }]`
+  // Made as SKILL.md has a long one made: kcParts gives the Parts their ids, and each has a drawing of its own
+  const steps = (...ids: string[]) => `<canvas id="c" width="192" height="108"></canvas>
+<script src="kc-parts.js"></script>
+<script>
+window.TOTAL = 2
+const draw = {}
+window.renderAt = kcParts([{ id: 'sky', lane: 'layout', label: 'sky', from: 0.2, to: 1.8, box: { x: 10, y: 10, w: 90, h: 20 } }, { id: 'sun', lane: 'layout', label: 'sun', from: 0.6, to: 1.8, box: { x: 10, y: 50, w: 40, h: 40 } }], (t, p) => { for (const id in draw) draw[id](p[id], t) })
+${ids.map((id) => `draw.${id} = () => {}`).join('\n')}
+</script>`
   await withFilm(
     async ({ page, dir }) => {
       const file = join(dir, '.kapecut', 'film', 'history.json')
       const kept = () => (existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')).saves.length : 0)
-      const drawn = (...ids: string[]) => scene(two).replace('</script>', `const draw = {}\n${ids.map((id) => `draw.${id} = () => {}`).join('\n')}\n</script>`)
-      for (const [i, ids] of [['sun'], ['sun', 'sky']].entries()) {
-        writeFileSync(join(dir, 'one.html'), drawn(...ids))
+      for (const [i, ids] of [[], ['sun'], ['sun', 'sky']].entries()) {
+        writeFileSync(join(dir, 'one.html'), steps(...ids))
         await expect.poll(kept).toBe(i + 1)
       }
       await pass(page, 8) // the live Crew is done with it
       await reach(page, 'build', 0.2)
-      const told = await page.evaluate(() => (window as unknown as { kapecutReplay(): { steps: { what: string; says: string }[] } }).kapecutReplay().steps.filter((s) => / drawn$/.test(s.what)).map((s) => s.says))
+      const told = await page.evaluate(() => (window as unknown as { kapecutReplay(): { steps: { what: string; says: string }[] } }).kapecutReplay().steps.filter((s) => /^part \d+ drawn$/.test(s.what)).map((s) => s.says))
       expect(told).toEqual(['sun drawn', 'sky drawn'])
     },
-    { parts: two },
+    { parts: '' },
   )
 })
 
