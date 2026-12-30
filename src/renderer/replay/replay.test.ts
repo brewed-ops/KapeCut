@@ -511,6 +511,14 @@ test('a film saved a whole Scene at a time is told as that: a Scene with all tha
   expect(Math.abs(plan.steps.length - plain.steps.length)).toBeLessThan(20)
 })
 
+test('towards the end there are most arrows, with work that was kept for it', () => {
+  const plan = planReplay(FILMS['1 Scene, 19 Parts'])
+  const busy = (f: number) => handsThere(plan, f).length
+  expect(busy(460)).toBeGreaterThanOrEqual(58)
+  expect(busy(480)).toBeGreaterThanOrEqual(58)
+  expect(busy(460)).toBeGreaterThan(busy(317))
+})
+
 test('of many Parts none is drawn before one of an earlier save, and nothing is done to one on the Stage before it is drawn', () => {
   // Long ones that are in each other's pictures, saved in another order than that of the film
   const parts = Array.from({ length: 24 }, (_, i) => ({ ...word(`P${i}`, 0.3 * i), end: 0.3 * i + 5, to: 0.3 * i + 5, lane: 'layout' as const }))

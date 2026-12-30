@@ -276,8 +276,8 @@ export function stepsOf({ film, clips, views, moments, here, fixes, drew, last }
     const listed = parts.flatMap((q, k) => (q.scene === p.scene ? [k] : [])).indexOf(i)
     const at = listAt(i)
     if (at !== undefined) own({ name: 'listed', says: `${p.label} in the list of Parts`, who: lane, on: { on: 'panel', panel: 'parts', k: listed }, len: 12, rank: 2.2, at, tap: true })
-    add({ what: `${name} checked`, says: `${p.label} in its place`, who: 'review', on: { on: 'clip', i: n, at: 'along' }, len: 20, clip: n, rank: 6, needs: [...needs], tap: true })
-    for (const end of p.begins ? (['start', 'end'] as const) : (['end'] as const)) add({ what: `${name} ${end} checked`, says: `${p.label} ${end === 'start' ? 'begins' : 'ends'} where it should`, who: 'review', on: { on: 'clip', i: n, at: end }, len: 9, clip: n, rank: 6.5, needs: [...needs], tap: true, quiet: true })
+    add({ what: `${name} checked`, says: `${p.label} in its place`, who: 'review', on: { on: 'clip', i: n, at: 'along' }, len: 26, clip: n, rank: 6, needs: [...needs], tap: true })
+    for (const end of p.begins ? (['start', 'end'] as const) : (['end'] as const)) add({ what: `${name} ${end} checked`, says: `${p.label} ${end === 'start' ? 'begins' : 'ends'} where it should`, who: 'review', on: { on: 'clip', i: n, at: end }, len: 14, clip: n, rank: 6.5, needs: [...needs], tap: true, quiet: true })
   }
 
   // And each Part is looked at again in the later pictures that have it, along the whole of it: by its own member and by review in turn

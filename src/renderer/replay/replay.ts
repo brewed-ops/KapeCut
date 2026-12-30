@@ -357,7 +357,7 @@ function timed({ duration, sounds }: Film, clips: readonly Clip[], all: Step[], 
   const landed = (save: number) => max(0, ...clips.map((c, i) => (came(i) <= save ? c.land : 0)))
   const from = new Map(waits.map((s) => [s, max(s.clip < 0 ? 20 : clips[s.clip].land + 7, s.save === undefined ? 0 : landed(s.save) + 6)]))
   const stop = LAST - 12
-  const weight = (f: number) => max(3, keys(f, HOW_MANY) - 14) * (f > 440 ? 1.5 : 1) // some are at the pictures all the time
+  const weight = (f: number) => max(3, keys(f, HOW_MANY) - 14) * (f > 420 ? 2.6 : 1) // some are at the pictures all the time
   let rest = 0
   for (let f = 20; f <= stop; f++) rest += weight(f)
   const writing = (f: number) => out.filter((s) => s.code && s.a <= f && f < s.b + 6).length
@@ -383,7 +383,7 @@ function timed({ duration, sounds }: Film, clips: readonly Clip[], all: Step[], 
         const i = lot.list.findIndex((s) => from.get(s)! <= f && (!s.code || open(s, f)) && (s.needs ?? []).every((n) => !has.has(n) || (done.get(n) ?? Infinity) <= f))
         if (i < 0) break
         const [s] = lot.list.splice(i, 1)
-        put(s, f, min(f + s.len, LAST + 2))
+        put(s, f, min(f + s.len, LAST))
         lot.share--
       }
     }
@@ -425,11 +425,12 @@ const IDLE = 30 // Frames an arrow may wait for its next work; with less than th
 function handsOf(steps: readonly Done[]): Hand[] {
   type Line = { who: number; jobs: Done[]; end: number }
   const all: Line[] = []
+  const stays = (end: number) => end >= LAST - 44 // too late to go home: it is there when they come together
   for (const s of steps) {
     const who = MEMBERS.indexOf(s.who)
-    // While there is room for more arrows another one comes for it, and that one goes home
-    const out = all.filter((h) => h.end + HOME > s.a - TRAVEL).length
-    const free = out < keys(s.a, HOW_MANY) - 4 ? [] : all.filter((h) => h.who === who && h.end + TRAVEL - 2 <= s.a && s.a - h.end <= IDLE + TRAVEL)
+    // While there is room for more arrows another one comes for it, and that one goes home. With nearly all of them out, one that has just finished hurries to it
+    const out = all.filter((h) => stays(h.end) || h.end + HOME > s.a - TRAVEL).length
+    const free = out < keys(s.a, HOW_MANY) - 4 ? [] : all.filter((h) => h.who === who && h.end + (out < ALL - 8 ? TRAVEL - 2 : 3) <= s.a && (stays(h.end) || s.a - h.end <= IDLE + TRAVEL))
     const h = free.reduce<Line | undefined>((best, h) => (!best || h.end > best.end ? h : best), undefined)
     if (h) (h.jobs.push(s), (h.end = max(h.end, s.b)))
     else all.push({ who, jobs: [s], end: s.b })
@@ -448,7 +449,7 @@ function handsOf(steps: readonly Done[]): Hand[] {
       way.push({ a: there, b: max(there, j.b), from: j.on, to: j.on, bow: 0, why: j.what, ...(j.tap && { tap: there }) })
       ;[t, p] = [max(there, j.b), j.on]
     }
-    if (end < LAST - 44) {
+    if (!stays(end)) {
       way.push({ a: t, b: t + 5, from: p, to: p, bow: 0, why: 'waits' }, { a: t + 5, b: t + HOME, from: p, to: { on: 'dock' }, bow: (hash(k + 5) - 0.5) * 0.4, why: 'home' })
       return { k, who, from, until: t + HOME, big: k < 8, way }
     }
