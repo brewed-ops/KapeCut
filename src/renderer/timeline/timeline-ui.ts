@@ -169,7 +169,7 @@ export function wireTimeline(fps: number, tr: ReturnType<typeof createTransport>
 
   const comes = wireToCome($('to-come'), strips)
 
-  const range = wireRange({ fps, tr, edges, key: dir, frames: () => frameCount(duration, fps), scale: k, snapping, adding: () => !!notes?.picksSpan() })
+  const range = wireRange({ fps, tr, edges, drag, key: dir, frames: () => frameCount(duration, fps), scale: k, snapping, adding: () => !!notes?.picksSpan() })
 
   // Each row's name, at the left of the view: beside its row however far the Lanes are scrolled. A Lane of several rows
   // has it at the first, and it stays in view while any of them is.

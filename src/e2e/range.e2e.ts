@@ -317,3 +317,20 @@ test('a drag of the range says how long it is, and Escape puts it back', async (
     await range(page, 30, 60)
   })
 })
+
+test('the system takes the finger off a drag of the range: it is as it was', async () => {
+  await withFilm(async (page) => {
+    await mark(page, 30, 59)
+    const b = await boxOf(edge(page, 'end'))
+    const [x, y] = [b.x + b.width / 2, b.y + b.height / 2]
+    const by = (await xOf(page, 30)) - (await xOf(page, 0))
+    const touch = await page.context().newCDPSession(page)
+    const send = (type: 'touchStart' | 'touchMove' | 'touchCancel', at?: number) => touch.send('Input.dispatchTouchEvent', { type, touchPoints: at === undefined ? [] : [{ x: at, y }] })
+    await send('touchStart', x)
+    for (const part of [0.5, 1]) await send('touchMove', x + part * by)
+    await range(page, 30, 90)
+    await send('touchCancel')
+    await range(page, 30, 60)
+    await expect(page.locator('#edge-at')).toBeHidden()
+  })
+})
