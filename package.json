@@ -22,6 +22,7 @@
     "shot:sizes": "node scripts/shot-sizes.mjs",
     "dist": "electron-vite build && electron-builder --publish never",
     "shot:readme": "electron-vite build && node scripts/readme-shot.mjs",
+    "film:readme": "electron-vite build && node scripts/readme-shot.mjs film",
     "footage:demo": "electron-vite build && node scripts/demo-footage.mjs",
     "shot:style": "electron-vite build && node scripts/shot-style.mjs",
     "template:check": "electron-vite build && node scripts/check-template.mjs",

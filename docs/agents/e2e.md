@@ -87,8 +87,8 @@ without focus. Why it stays shown and on screen: the comment above it in `src/ma
 - Shoot a plain state of a window (nothing on a timer) before any timed state such as a toast: a window's first shot
   takes about 3 s, longer than `HOLD` (`src/renderer/dom.ts`), and the plain shot warms capture
   (`setup-window-prompt` in `scripts/shot-states.mjs`).
-- The README image is `npm run shot:readme` (`scripts/readme-shot.mjs` on the demo Project from
-  `scripts/readme-demo.mjs`, the Lumen 3D ad). The raw footage for the demo film is
+- The README image is `npm run shot:readme`, its film and moving preview `npm run film:readme` (`scripts/readme-shot.mjs` on the
+  demo Project from `scripts/replay-demo.mjs`, a film about KapeCut in 16:9). The raw footage for the demo film is
   `npm run footage:demo -- <out> <clip.mp4>` (`scripts/demo-footage.mjs`: a UGC edit of a talking-head clip from
   `scripts/ugc-demo.mjs`, then the Lumen ad, recorded at 2x with each step's time and boxes). Never commit the clip.
   The packaged app: `npm run dist`, then `npm run smoke:packaged` (Windows).
