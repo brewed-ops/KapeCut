@@ -1,8 +1,8 @@
-import { NO_SCENES, parseProject, parseStart, projectUrl, type Audio, type Project, type Size, type Start } from './viewer/project'
+import { NO_SCENES, parseProject, parseStart, projectUrl, type Project, type Size, type Start } from './viewer/project'
 import { filmBeats } from './viewer/events'
 import { filmParts, fullColour, partsOn, type FilmPart, type Part } from './viewer/parts'
 import { createEdits, editKey, merge, valuesAt, type EditChanges, type Edits, type SceneEdits } from './viewer/edits'
-import { canvasIn, openScene, ownValues, partTimes, setEdits, type SceneWindow } from './viewer/scene'
+import { ownValues, partTimes, setEdits } from './viewer/scene'
 import { createOwnFile } from './viewer/own-file'
 import { sceneFrame, smallApart, type SceneFrame } from './viewer/scene-frame'
 import { createScenePages, SceneThrew, type Scene, type Shown } from './viewer/scene-pages'
@@ -12,20 +12,20 @@ import { createSmooth } from './viewer/smooth'
 import { createAhead } from './viewer/ahead'
 import type { AheadAsk } from './viewer/ahead-job'
 import { smallCopy } from './viewer/small'
-import type { Frames } from './timeline/range'
 import { createMixer, joinSteps } from './viewer/joins'
-import { sceneLayout, type SceneState } from './viewer/scene-layout'
+import { sceneLayout } from './viewer/scene-layout'
 import { fileOf, stripOf } from './viewer/strips'
 import { createAudio, loadLanes, secondsOf, type Lane, type PlacedLane } from './viewer/audio'
 import { asVoice, decodePart, fillVoices } from './viewer/voices'
 import { isVoiceOf, placedSounds } from './viewer/sounds'
-import { canEncodeVideo, exportVideo } from './export/export-video'
-import { DEFAULT_RESOLUTION, exportResolutions, type ExportResolution } from './export/resolution'
+import { exporting, exportFree, holdForTemplate, saveWaits, wireExport } from './export/export-ui'
+import { exportOff, sayInHeader } from './export/header-line'
+import { drawable } from './export/open-scenes'
 import { wireNotes } from './notes/notes-ui'
 import { wireFiles } from './files/files-ui'
 import { fileKind } from './files/kind'
 import { onSaved } from './files/saves'
-import { kapecut, type Editable, type ExportSound } from './bridge'
+import { kapecut, type Editable } from './bridge'
 import { $, errorText, lockConfirm, toast } from './dom'
 import { ASK_LABELS, ASKS, brokenAsk } from './agent/asks'
 import { brokenSays, isOurs, onOurs, setOurs } from './agent/ours'
@@ -42,7 +42,7 @@ import { fillIcons, icon } from './icons'
 import { wireSetup } from './setup/setup-ui'
 import { captionParts, readWords, WORDS, type CaptionPart, type Words } from './captions/captions'
 import { wireCaptions } from './captions/captions-ui'
-import { toolsWait, waitTools, wireVideoTools } from './video-tools/video-tools-ui'
+import { wireVideoTools } from './video-tools/video-tools-ui'
 import { wireFootage } from './footage/footage-ui'
 import { nearest, openVideo } from './video/kc-video'
 import { menusChanged, provide } from './menus/commands'
@@ -574,7 +574,6 @@ async function openProject(dir: string, opened: Project & { name: string }, path
 
   const showProject = () => showName(project.name, ` · ${project.fps} fps`)
   showProject()
-  const listed = listResolutions(project) // a new Design size or fps reloads the page, so once per open
   for (const id of ['clock', 'transport']) $(id).hidden = false
   $('tl-title').hidden = true // the time takes its place
   setShape(project.size)
@@ -1191,7 +1190,7 @@ async function openProject(dir: string, opened: Project & { name: string }, path
     if ((goesOn || (first && showing > touched)) && may.work()) tr.play(speed)
   }
   const queueSave = (file: string) => {
-    if (encoding && !encoding.savesWaiting) showProgress(Object.assign(encoding, { savesWaiting: true }))
+    saveWaits()
     return pages.changed(file)
   }
   onSaved('film', ({ file, what, by, drawn }) => {
@@ -1269,343 +1268,62 @@ async function openProject(dir: string, opened: Project & { name: string }, path
       const { page: { frame }, parts } = slots.get(file)!
       return { file, error, thumb: thumbOf(i), loaded: loadedBy(frame), colors: (parts ?? []).flatMap((p) => (p.lane === 'light' && p.color ? [p.color] : [])) }
     }),
-    free: () => may.work() && !exportButton.disabled,
-    open: (files, url, signal) => openForExport(project.size, files, { ...project.size, scale: 1 }, signal, url),
-    busy: (on) => ((exportButton.disabled = on), tr.pause(), pauseViewer(on)),
+    free: exportFree,
+    busy: (on) => (tr.pause(), holdForTemplate(on)),
     write: (missing) => (isOurs() ? run.ask(ASKS.look) : copyPrompt(stylePrompt({ project: dir, ...paths, scenes: pages.files(), missing }))),
     saved: () => templates.reread(),
   })
-  exportButton.onclick = () => {
-    if (exporting) {
-      exporting.abort()
-      kapecut.export.abort().catch(() => {}) // also stops ffmpeg if the remux has started; the export's own catch reports
-      return
-    }
-    const range = tl.range.now()
-    if (!range || range.to - range.from === pages.layout.frames) return startExport()
-    tr.pause()
-    const at = (frame: number) => `${(frame / project.fps).toFixed(2)}s`
-    $('export-what-text').textContent = `The range, ${at(range.from)} to ${at(range.to)} (${range.to - range.from} Frames), or the whole film, ${at(pages.layout.frames)}?`
-    $('export-range').onclick = () => (what.close(), startExport(range))
-    what.showModal()
-  }
-  const what = $('export-what') as HTMLDialogElement
-  $('export-what-cancel').onclick = () => what.close()
-  $('export-film').onclick = () => (what.close(), startExport())
-  const startExport = (range?: Frames) => {
-    if (document.activeElement !== exportButton) (document.activeElement as HTMLElement | null)?.blur() // a field of the Motion panel keeps what was typed in it
-    preview(null) // and a drag going on is not in the film
-    carried.end()
-    exportOff(true)
-    tr.pause()
-    pauseViewer(true)
-    scenes.lock()
-    // In its turn, so a save waits for the Export instead of swapping the Scene page under it.
-    void pages.turn(async () => {
-      try {
-        await Promise.race([pages.there(), new Promise((r) => setTimeout(r, 3000))]) // a join may still draw, or a Scene that never ends
-        const audio = await exportSounds()
-        if (projectError) return refuse(brokenSays('export')) // its Scene list is not the one on screen
-        const resolution = resolutions.find((r) => r.label === picker.value)
-        if (!resolution) return refuse('Pick an Export resolution')
-        await exportProject(
-          { ...project, audio },
-          pages.states(),
-          (file) => {
-            const slot = slots.get(file)!
-            pages.lend(slot)
-            return slot.page.frame
-          },
-          resolution,
-          range,
-        )
-      } finally {
-        pauseViewer(false)
-        scenes.lock()
-        tr.seek(tr.time) // the viewer shows the transport's Frame again
-      }
-    })
-  }
+  const listed = wireExport({
+    size: project.size,
+    fps: project.fps,
+    range: tl.range.now,
+    frames: () => pages.layout.frames,
+    pause: () => tr.pause(),
+    begins() {
+      preview(null) // a drag going on is not in the film
+      carried.end()
+      tr.pause()
+      scenes.lock()
+    },
+    turn: pages.turn,
+    async ready() {
+      await Promise.race([pages.there(), new Promise((r) => setTimeout(r, 3000))]) // a join may still draw, or a Scene that never ends
+      const audio = await exportSounds()
+      return projectError ? brokenSays('export') : { name: project.name, audio, strips: pages.states() } // a broken one has a Scene list that is not the one on screen
+    },
+    shown(file) {
+      const slot = slots.get(file)!
+      if (slot.error || slot.total === undefined) return null
+      pages.lend(slot)
+      return drawable(slot.page.frame, slot.total)
+    },
+    ended() {
+      scenes.lock()
+      tr.seek(tr.time) // the viewer shows the transport's Frame again
+    },
+  })
   await Promise.all([filmOpen, listed])
   exportOff(false)
 }
 
-const picker = $('resolution') as HTMLSelectElement
-let resolutions: ExportResolution[] = []
-// Every Export resolution, 1080p picked; one this machine cannot encode is listed greyed out with the reason.
-async function listResolutions(project: Project) {
-  resolutions = await exportResolutions(project.size, project.fps, canEncodeVideo)
-  picker.replaceChildren(
-    ...resolutions.map((r) =>
-      Object.assign(document.createElement('option'), {
-        value: r.label,
-        textContent: `${r.label}${r.unsupported ? ` · ${r.unsupported}` : ''}`,
-        title: `${r.w}x${r.h}`,
-        disabled: !!r.unsupported,
-      }),
-    ),
-  )
-  const usable = resolutions.filter((r) => !r.unsupported)
-  // None usable: the default stays picked, greyed out, and preflight says why on Export.
-  picker.value = (usable.find((r) => r.label === DEFAULT_RESOLUTION) ?? usable[0])?.label ?? DEFAULT_RESOLUTION
-  picker.disabled = false
-  menusChanged()
-}
-picker.addEventListener('change', menusChanged)
-
-const exportButton = $('export') as HTMLButtonElement
-/** Off for a moment, a button loses the focus: it comes back with it, so Cancel is there for the keyboard (#122). */
-let exportHeld = false
-const exportOff = (off: boolean) => {
-  if (off) exportHeld ||= document.activeElement === exportButton
-  exportButton.disabled = off
-  if (off) return
-  if (exportHeld && document.activeElement === document.body) exportButton.focus()
-  exportHeld = false
-}
-new MutationObserver(menusChanged).observe(exportButton, { attributeFilter: ['disabled'] })
-const exportLabel = $('export-label')
-const exportStatus = $('export-status')
-// Fills the Export button while Frames encode: a transform, so the bar never re-lays out the header.
-const exportProgress = $('export-progress')
-// Done is the one status in amber, whichever code wrote the text before or after it.
-const EXPORTED = 'Exported '
-const GONE = 'That file is gone. Export it again'
-let besideSaid = '' // why the last film is not in the file the user picked, as the Library's line has it
-const exportShow = $('export-show') as HTMLButtonElement
-exportShow.textContent = document.documentElement.dataset.platform === 'darwin' ? 'Show in Finder' : 'Show in folder'
-new MutationObserver(() => {
-  const text = exportStatus.textContent ?? ''
-  const done = text.startsWith(EXPORTED)
-  exportStatus.classList.toggle('done', done)
-  exportStatus.classList.toggle('eyebrow', !done) // a sentence with a name in it, not a small label
-  exportStatus.classList.toggle('failed', text.startsWith('Export failed') || text === GONE)
-  if (!done) exportStatus.title = ''
-  if (!done && document.activeElement === exportShow) {
-    // It goes away with the focus on it: Export has it next, once it is on again.
-    exportShow.blur()
-    if (exportButton.disabled) exportHeld = true
-    else exportButton.focus()
-  }
-  exportShow.hidden = !done
-}).observe(exportStatus, { childList: true })
-exportShow.addEventListener('click', () =>
-  kapecut.export.show().then(
-    (there) => there || (exportStatus.textContent = GONE),
-    (e) => (exportStatus.textContent = `Could not open the folder: ${errorText(e)}`),
-  ),
-)
+const may = stageUse(exporting, () => onStage)
+let onStage: OnStage // set as a Project opens
 
 const titleOf = (page: string) => page.replace(/^.*\//, '').replace(/\.html$/, '').replace(/[-_]+/g, ' ')
 const projectFix = (error: string): Fix => ({ plain: 'Something in your film is broken, so it cannot be shown as it is now.', ask: brokenAsk('project.json', error) })
 onOurs(menusChanged)
-const COPY_FAILED = 'Could not copy the prompt: '
+let copyFailed = () => {} // takes that off the header's line
 // Connect and the fix prompt: a failed copy says why in the header's message line, beside the other "could not"
 // messages, and the next good copy clears it (only it, never an Export message).
 const copyPrompt = (text: string) =>
   kapecut.clipboard.write(text).then(
     () => {
       toast('Prompt copied')
-      if (exportStatus.textContent?.startsWith(COPY_FAILED)) exportStatus.textContent = ''
+      copyFailed()
       return true
     },
-    (e) => ((exportStatus.textContent = COPY_FAILED + errorText(e)), false),
+    (e) => ((copyFailed = sayInHeader(`Could not copy the prompt: ${errorText(e)}`)), false),
   )
-let exporting: AbortController | null = null
-// The picker is locked while an Export runs: the resolution was read when it started.
-function setExporting<C extends AbortController | null>(ctl: C) {
-  picker.disabled = !!ctl
-  $('export-paused').hidden = !ctl // the pages draw nothing on it from here (#123), so the stage says why
-  exporting = ctl
-  menusChanged()
-  return ctl
-}
-// From the Export click until it ends or is refused (#123): play, step, their keys and new Notes are off. Seeks still
-// move the playhead and labels. The click's seek redraws the playhead's Frame after.
-let viewerPaused = false
-let onStage: OnStage // set as a Project opens
-const may = stageUse(() => (exporting ? 'draws' : viewerPaused ? 'waits' : undefined), () => onStage)
-function pauseViewer(on: boolean) {
-  viewerPaused = on
-  // Full speed even when hidden or minimised, from the click: the queued Scene reloads and the reopen run in it too (#51).
-  kapecut.export.setRunning(on).catch((e) => console.warn('[kapecut] Could not set the window\'s full speed for the Export:', e)) // main's begin refuses it then
-  for (const id of ['play', 'back', 'fwd', 'note', 'pen']) ($(id) as HTMLButtonElement).disabled = on
-  menusChanged()
-}
-const refuse = (why: string) => void ((exportOff(false)), (exportStatus.textContent = why))
-provide({
-  export: { run: () => exportButton.click(), enabled: () => !exporting && !exportButton.disabled },
-  'cancel-export': { run: () => exportButton.click(), enabled: () => !!exporting && !exportButton.disabled },
-  'export-size': {
-    run: (size) => ((picker.value = size!), menusChanged()),
-    enabled: () => !picker.disabled,
-    items: () => resolutions.map((r) => ({ arg: r.label, label: `${r.label}${r.unsupported ? ` · ${r.unsupported}` : ''}`, enabled: !r.unsupported, checked: r.label === picker.value })),
-  },
-})
-// Set while Frames encode. A save that lands then waits for its turn; the status says so, or it looks lost.
-let encoding: { done: number; savesWaiting: boolean } | null = null
-const showProgress = (e: typeof encoding) => {
-  if (!e) return
-  exportProgress.style.transform = `scaleX(${e.done})`
-  exportStatus.textContent = `Exporting ${Math.floor(e.done * 100)}%${e.savesWaiting ? ' · saves apply after Export' : ''}`
-}
-
-// By Scene file. total: the length the page itself reports.
-type ExportPages = { scenes: Map<string, { canvas: HTMLCanvasElement; renderAt: (t: number) => unknown; total: number }>; close: () => void }
-
-// A Scene page's output canvas and renderAt (ADR 0001), or null when it has lost either.
-function drawable(frame: HTMLIFrameElement, total: number) {
-  const canvas = frame.contentDocument && canvasIn(frame.contentDocument)
-  const renderAt = (frame.contentWindow as unknown as SceneWindow | null)?.renderAt
-  return canvas && typeof renderAt === 'function' ? { canvas, renderAt, total } : null
-}
-
-/**
- * Exports the film as one MP4 at the given Export resolution. strips: as the viewer lays them out. frameOf: the viewer's
- * page for a Scene. One that is off is not needed, so it may be broken. range: only these Frames.
- */
-async function exportProject(project: Omit<Project, 'audio'> & { name: string; audio: ExportSound[] }, strips: SceneState[], frameOf: (file: string) => HTMLIFrameElement, resolution: ExportResolution, range?: Frames) {
-  const list = [...new Map(strips.filter((s) => !s.off).map((s) => [s.file, s])).values()] // each Scene once
-  const broken = list.find((s) => s.error || s.total === undefined || !drawable(frameOf(s.file), s.total))
-  if (broken) return refuse(`Scene ${broken.file} is not open. Fix its Scene error, save, then Export`)
-  exportOff(true) // no second Export while the checks and the save dialog are open
-  const ctl = setExporting(new AbortController()) // from here a Project switch is refused, the checks and save dialog included
-  let path: string | null = null
-  let pages: ExportPages | undefined
-  let layout = sceneLayout(strips, project.fps)
-  // Each clip's voice where these Strips show it (ADR 0017): main only gets sounds in Project time.
-  const sounds = () => placedSounds(project.audio, layout.strips(), (file) => project.audio.find((a) => a.file === file)?.length)
-  try {
-    if (!toolsWait()) await kapecut.media() // gone since KapeCut opened: then it fetches them, and this waits too
-    if (toolsWait()) {
-      exportLabel.textContent = 'Cancel'
-      exportOff(false)
-      await waitTools((text) => (exportStatus.textContent = text), ctl.signal)
-      exportLabel.textContent = 'Export'
-      exportOff(true)
-    }
-    if (await preflight(project, sounds(), resolution)) {
-      // At the Design size the viewer's own pages draw the Export, as they already are; any other size opens each Scene
-      // again at ?scale=. Either way every page is open before the first Frame, so a save never lands mid-file.
-      if (resolution.scale === 1) pages = { scenes: new Map(list.map((s) => [s.file, drawable(frameOf(s.file), s.total!)!])), close: () => {} }
-      else {
-        exportStatus.textContent = `Opening Scenes at ${resolution.w}x${resolution.h}`
-        exportLabel.textContent = 'Cancel' // a Scene may take up to 15 s to open
-        exportOff(false)
-        pages = await openForExport(project.size, list.map((s) => s.file), resolution, ctl.signal)
-        exportLabel.textContent = 'Export'
-        exportOff(true)
-        // Clears only its own line: a refusal shown meanwhile (a Project switch) stays.
-        if (exportStatus.textContent?.startsWith('Opening Scenes')) exportStatus.textContent = ''
-      }
-      // Checked before the save dialog, so the user never picks a file for nothing. The lengths are the pages' own.
-      layout = sceneLayout(strips.map((s) => ({ ...s, total: pages!.scenes.get(s.file)?.total })), project.fps)
-      if (!list.length) throw new Error('Every Scene is turned off, so there is nothing to export')
-      if (!layout.frames) throw new Error('The video has no length. Set window.TOTAL in a Scene, save, then Export')
-      if (range && range.from >= layout.frames) throw new Error('The range is past the end of the film')
-      const seconds = range && { start: range.from / project.fps, end: Math.min(range.to, layout.frames) / project.fps }
-      path = await kapecut.export.begin(project.name.replace(/[\\/:*?"<>|]/g, '-') + (range ? ' range.mp4' : '.mp4'), sounds(), seconds) // a name Windows accepts
-    }
-  } catch (e) {
-    exportStatus.textContent = ctl.signal.aborted ? 'Export cancelled' : `Export failed: ${errorText(e)}`
-  } finally {
-    exportOff(false)
-    if (!path) {
-      setExporting(null)
-      exportLabel.textContent = 'Export'
-      pages?.close()
-    }
-  }
-  if (!path || !pages) return
-  exportLabel.textContent = 'Cancel'
-  try {
-    encoding = { done: 0, savesWaiting: false }
-    exportProgress.style.transform = 'scaleX(0)'
-    exportProgress.hidden = false
-    document.body.toggleAttribute('data-exporting', true)
-    await exportVideo({
-      layout,
-      page: (file) => pages!.scenes.get(file)!,
-      fps: project.fps,
-      range,
-      sink: kapecut.export,
-      signal: ctl.signal,
-      onProgress: (done) => showProgress(encoding && Object.assign(encoding, { done })),
-    })
-    encoding = null
-    ctl.signal.throwIfAborted()
-    exportStatus.textContent = 'Finishing MP4'
-    const [picked, at] = [path, await kapecut.export.finish()]
-    const nameOf = (file: string) => file.replace(/^.*[\\/]/, '')
-    const why = at === picked ? '' : `${nameOf(picked)} is locked or open in another app, so your new film is beside it as ${nameOf(at)}`
-    exportStatus.textContent = EXPORTED + nameOf(at)
-    exportStatus.title = at
-    if (why || $('files-status').textContent === besideSaid) $('files-status').textContent = besideSaid = why
-    exportShow.setAttribute('aria-description', at)
-  } catch (e) {
-    await kapecut.export.abort().catch(() => {}) // the status below matters more than a leftover temp file
-    exportStatus.textContent = ctl.signal.aborted ? 'Export cancelled' : `Export failed: ${errorText(e)}`
-  } finally {
-    encoding = null
-    exportProgress.hidden = true
-    document.body.toggleAttribute('data-exporting', false)
-    setExporting(null)
-    exportLabel.textContent = 'Export'
-    pages.close()
-  }
-}
-
-/** Says why an Export cannot start, or returns true. */
-async function preflight(project: Pick<Project, 'fps'>, sounds: Audio[], resolution: ExportResolution) {
-  const say = (text: string) => ((exportStatus.textContent = text), false)
-  const media = await kapecut.media()
-  if (!media.ffmpeg || !media.ffprobe) return say('The video tools are missing or too old. Get the newest ones, then restart KapeCut')
-  await kapecut.export.check(sounds)
-  if (!(await canEncodeVideo(resolution.w, resolution.h, project.fps))) return say(`This computer cannot make a video of ${resolution.w}x${resolution.h} at ${project.fps} fps. Pick a smaller size beside Export`)
-  return true
-}
-
-/**
- * Opens each Scene again, one after another, in a hidden page of its own at ?scale=, so the Export draws every Frame at
- * the Export resolution rather than upscaling. Each page reads its Scene file as it is now. close() removes them.
- * shortcut: every Scene has two pages while exporting (WebGL Scenes hold two contexts each; Chromium keeps about 16);
- * open one at a time during the encode if long WebGL Projects lose contexts, once saves can be held back for it.
- * url: where a page is, when it is not the film's own (a Template being saved, #85).
- */
-async function openForExport(size: Size, files: string[], resolution: Size & { scale: number }, signal: AbortSignal, url = projectUrl): Promise<ExportPages> {
-  const frames: HTMLIFrameElement[] = []
-  const close = () => frames.forEach((f) => f.remove())
-  // Cancel stops the wait at once; a page still opening is removed and its own timeout settles unseen.
-  const cancelled = new Promise<never>((_, fail) => signal.addEventListener('abort', () => fail(new Error('Export cancelled')), { once: true }))
-  const open = async () => {
-    const scenes: ExportPages['scenes'] = new Map()
-    for (const file of files) {
-      signal.throwIfAborted()
-      const frame = Object.assign(document.createElement('iframe'), { className: 'export', width: String(resolution.w), height: String(resolution.h) })
-      frame.dataset.export = file
-      frames.push(frame)
-      document.body.append(frame)
-      const loaded = new Promise((r) => frame.addEventListener('load', r, { once: true }))
-      frame.src = `${url(file)}?scale=${resolution.scale}&v=${Date.now()}` // ?v=: never a cached copy from before a save
-      await loaded
-      // One at a time, so each Scene gets openScene's whole 15 s however many there are.
-      const { total } = await openScene(frame.contentWindow as unknown as SceneWindow, size, 0, resolution.scale).catch((e) =>
-        Promise.reject(new Error(`${file}: ${errorText(e)}`)),
-      )
-      const scene = drawable(frame, total)
-      if (!scene) throw new Error(`${file}: Scene lost its canvas#c or renderAt`)
-      scenes.set(file, scene)
-    }
-    return scenes
-  }
-  try {
-    return { scenes: await Promise.race([open(), cancelled]), close }
-  } catch (e) {
-    close()
-    throw e
-  }
-}
-
 /** The Project files a Scene page has loaded, by its own record. */
 function loadedBy(frame: HTMLIFrameElement) {
   const all = frame.contentWindow?.performance.getEntriesByType('resource') ?? []
@@ -1798,10 +1516,10 @@ function showSetUp(dir: string, run: RunOf, live: ReturnType<typeof wireLive>, b
   const studies = wireStudy({ back: () => follows.open('follow'), start: run.start, started })
   const follows = wireFollow({ back: () => asks.open(last), study: studies.begin, start: run.start, started, look: () => wall.open() })
   newFromTemplate = async () => {
-    if (run.working()) return void (exportStatus.textContent = 'Your AI is at work on this film. Press Stop first')
+    if (run.working()) return void sayInHeader('Your AI is at work on this film. Press Stop first')
     if (asks.showing()) await asks.start('scratch')
     if (asks.showing()) return // it says why not
-    if (studies.working()) return void (exportStatus.textContent = 'KapeCut is studying your video. Press Stop first')
+    if (studies.working()) return void sayInHeader('KapeCut is studying your video. Press Stop first')
     if (follows.showing() || studies.showing()) way = 'scratch', follows.hide(), studies.hide()
     await wall.open()
   }
@@ -1827,10 +1545,10 @@ const WALL = 'wall-asked'
 const wallAsked = !!sessionStorage.getItem(WALL)
 sessionStorage.removeItem(WALL)
 async function switchProject(open: () => Promise<string | undefined>, wall = false) {
-  if (!may.work()) return void (exportStatus.textContent = 'Cancel the Export before opening another Project')
+  if (!may.work()) return void sayInHeader('Cancel the Export before opening another Project')
   sessionStorage[wall ? 'setItem' : 'removeItem'](WALL, '1')
   const problem = await open().catch(errorText)
-  if (problem) exportStatus.textContent = problem
+  if (problem) sayInHeader(problem)
 }
 const chooseProject = () => switchProject(kapecut.project.choose)
 const newProject = () => switchProject(kapecut.project.create)
@@ -1845,7 +1563,7 @@ window.addEventListener('drop', async (e) => {
   if (!files.length) return
   if (!checked) return void ($('setup-status').textContent = 'Install what is missing first, then drop it again')
   const message = await kapecut.project.drop(files, may.work()).catch(errorText)
-  if (message) ($('files').hidden || !$('pick').hidden ? exportStatus : $('files-status')).textContent = message
+  if (message) $('files').hidden || !$('pick').hidden ? sayInHeader(message) : ($('files-status').textContent = message)
 })
 
 // Settings' list; File > Recent Projects draws its own from recentNow.

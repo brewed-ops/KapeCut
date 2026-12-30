@@ -3,6 +3,7 @@ import { kapecut } from '../bridge'
 import { $, errorText, toast } from '../dom'
 import { onSaved } from '../files/saves'
 import { exportVideo } from '../export/export-video'
+import { openScenes } from '../export/open-scenes'
 import { isOurs, onOurs } from '../agent/ours'
 import { menusChanged, provide } from '../menus/commands'
 import { scaleSize, type Size } from '../viewer/project'
@@ -39,15 +40,12 @@ const PAGE = `<dialog class="confirm" id="save-template" aria-labelledby="save-t
 
 /** A Scene of the open film. error: it did not open. loaded: the Project files its page has loaded. colors: of its light Parts. */
 export type FilmScene = { file: string; thumb?: string; error?: string; loaded: string[]; colors: string[] }
-type Drawn = { canvas: HTMLCanvasElement; renderAt: (t: number) => unknown; total: number }
 type Options = {
   size: Size
   fps: number
   scenes(): FilmScene[]
   /** Not while an Export runs or waits. */
   free(): boolean
-  /** Opens pages out of sight at the Design size, as an Export does, by page. A failure starts with the page's name and a colon. */
-  open(pages: string[], url: (page: string) => string, signal: AbortSignal): Promise<{ scenes: Map<string, Drawn>; close(): void }>
   /** A save runs: nothing else may Export or change the Project. */
   busy(on: boolean): void
   /** Has the user's AI write what is missing: asks it, or copies the prompt for it. */
@@ -161,7 +159,7 @@ export function wireSaveTemplate(o: Options) {
   /** Draws the staged Scenes, from the Template's own folder, into the clip; the length in seconds to take the still at. */
   const makeClip = async (scenes: { file: string; page: string }[], signal: AbortSignal) => {
     progress('Opening the Scenes from the Template')
-    const pages = await o.open(scenes.map((s) => s.page), (page) => `/saving/${page.split('/').map(encodeURIComponent).join('/')}`, signal)
+    const pages = await openScenes(o.size, scenes.map((s) => s.page), { ...o.size, scale: 1 }, signal, (page) => `/saving/${page.split('/').map(encodeURIComponent).join('/')}`)
     try {
       const k = Math.min(1, SHORT_SIDE / Math.min(o.size.w, o.size.h))
       const { w, h } = scaleSize(o.size, k)

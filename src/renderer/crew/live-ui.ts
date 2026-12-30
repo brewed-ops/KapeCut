@@ -3,6 +3,7 @@ import { showWorking } from '../agent/status-ui'
 import { tellings } from '../agent/telling-ui'
 import { kapecut } from '../bridge'
 import { $, errorText } from '../dom'
+import { sayInHeader } from '../export/header-line'
 import { MAX_LISTED } from '../files/kind'
 import { onSaved } from '../files/saves'
 import { menusChanged, provide } from '../menus/commands'
@@ -332,7 +333,7 @@ export function wireLive(opened: number, cursors: boolean) {
           await kapecut.settings.setSwitch('cursorsOff', was)
         } catch (e) {
           cursors = was
-          $('export-status').textContent = `Could not save Live cursors: ${errorText(e)}`
+          sayInHeader(`Could not save Live cursors: ${errorText(e)}`)
         }
         menusChanged()
       },
