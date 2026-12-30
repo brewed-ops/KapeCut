@@ -363,8 +363,8 @@ test('a second finger on the Timeline while the playhead is dragged is no end to
     const touch = await page.context().newCDPSession(page)
     await touch.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: x(0.9), y }] })
     await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
-    await page.mouse.move(x(0.6), y, { steps: 3 })
-    await expect(page.locator('#frame-no')).toHaveText('F 27') // of 45
+    await page.mouse.move(x(27.5 / 45), y, { steps: 3 })
+    await expect(page.locator('#frame-no')).toHaveText('F 27')
     await page.mouse.up()
   })
 })
