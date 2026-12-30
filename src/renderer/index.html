@@ -13,7 +13,7 @@
       <nav id="menus" role="menubar" aria-label="Menus"></nav>
       <span id="project">No Project open</span>
       <span class="eyebrow" id="export-status" role="status"></span>
-      <!-- After an Export: the folder with the file in it. main.ts names it as this OS does -->
+      <!-- After an Export: the folder with the file in it. export/export-ui.ts names it as this OS does -->
       <button id="export-show" hidden></button>
       <!-- The Crew's dock (#75): crew/crew-ui.ts, crew/crew.css -->
       <div id="crew-dock" aria-hidden="true"><canvas id="crew-dots"></canvas></div>
@@ -407,7 +407,7 @@
       <p id="delete-scene-status" role="status"></p>
       <div class="row"><button id="delete-scene-cancel">Cancel</button><button class="primary" id="delete-scene-ok"><svg data-icon="delete"></svg>Delete</button></div>
     </dialog>
-    <!-- What to export, asked when the film has a range (#93). main.ts -->
+    <!-- What to export, asked when the film has a range (#93). export/export-ui.ts -->
     <dialog class="confirm" id="export-what" aria-labelledby="export-what-title" closedby="any">
       <h2 class="eyebrow" id="export-what-title">Export</h2>
       <p id="export-what-text"></p>

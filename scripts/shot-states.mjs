@@ -395,7 +395,7 @@ try {
   await shot('export-progress')
   await page.locator('#export-status.done').waitFor({ timeout: 60_000 })
   await shot('exported')
-  await page.locator('#export-status').evaluate((el) => (el.textContent = '')) // later shots keep the header as before
+  await page.locator('#export-status').evaluate((el) => (Object.assign(el, { textContent: '', className: 'eyebrow' }), (document.getElementById('export-show').hidden = true))) // later shots keep the header as before
   await page.evaluate(() => {
     const [item, trackEl, over] = ['#file-list li[data-file="click.wav"]', '#tl-track', '#tl-scroll'].map((s) => {
       const el = document.querySelector(s)

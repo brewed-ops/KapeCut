@@ -1,5 +1,6 @@
 import { kapecut } from '../bridge'
 import { $, errorText } from '../dom'
+import { sayInHeader } from '../export/header-line'
 import { menusChanged, provide } from '../menus/commands'
 import { makeSound, SFX, type Sfx } from './sounds'
 
@@ -76,7 +77,7 @@ function createSounds() {
               await kapecut.settings.setSwitch('crewSoundsOff', was)
             } catch (e) {
               turn(was)
-              $('export-status').textContent = `Could not save Crew sounds: ${errorText(e)}`
+              sayInHeader(`Could not save Crew sounds: ${errorText(e)}`)
             }
           },
           checked: () => on,
