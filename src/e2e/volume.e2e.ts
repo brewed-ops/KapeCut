@@ -81,7 +81,7 @@ test('the line sets the volume; points go on it, move and leave it, each one ste
     expect(sounds(dir)[0].points![1].time).toBe(3) // straight down: its time stays
     // Escape leaves it as it was.
     await drag(page, await spot(page, 4, sounds(dir)[0].points![1].volume), 60, 0, () => page.keyboard.press('Escape'))
-    expect(sounds(dir)[0].points![1].time).toBe(3)
+    expect(sounds(dir)[0].points![1].time).toBe(3) // unchanged
     // A point that was clicked has the keys.
     await points(page).nth(1).click()
     await page.keyboard.press('Delete')
@@ -210,7 +210,7 @@ test('a locked sound stays as it is, whatever is asked of it, and an undo of old
       await expect(status(page), row).toHaveText(/^This sound is locked/)
     }
     await lane(page).press('ArrowRight')
-    expect(readFileSync(join(dir, 'project.json'), 'utf8')).toBe(before)
+    expect(readFileSync(join(dir, 'project.json'), 'utf8')).toBe(before) // unchanged
 
     // With others picked too, those change and it stays.
     await page.keyboard.press('ControlOrMeta+a')

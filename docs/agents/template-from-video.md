@@ -102,6 +102,8 @@ It says `READY`, or one `FAIL <file>: <why>` per problem. Fix each at its cause 
 makes `clip.mp4` and `still.jpg` from the examples, so run it after the last edit of any file. Then open the stills it
 names, in every format: it finds cut off words, not an ugly picture.
 
+Last it plays the Template in the app and fails a Scene under 28 of 30 pictures a second (`npm run measure:play -- <folder>` alone). Run nothing heavy beside it.
+
 Then try the hand edits: put an `edits.json` in a copy of the folder that changes the words, place, size, colour, start and easing of
 every Part, run `check-scenes.mjs` on it, and look at the stills. Each change must show, and nothing else may move.
 

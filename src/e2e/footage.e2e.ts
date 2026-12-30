@@ -275,7 +275,7 @@ test('whatever is done to a Scene on the Timeline, its voice goes along; what wo
     await page.mouse.down()
     await page.mouse.move(b.x + 140, b.y + 8, { steps: 5 })
     await page.mouse.up()
-    expect(read(dir)).toEqual(first)
+    expect(read(dir)).toEqual(first) // unchanged
     await lane.click({ position: { x: 30, y: 8 } })
     await page.keyboard.press('Delete')
     await expect.poll(() => read(dir).audio).toHaveLength(2)

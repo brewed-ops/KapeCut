@@ -300,7 +300,7 @@ test('a removed Strip leaves its page: the Scenes grid has it as not in the film
     const confirm = page.getByRole('dialog', { name: 'Delete Scene' })
     await expect(confirm).toContainText('Delete b.html and its 2 Notes?')
     await confirm.getByRole('button', { name: 'Cancel' }).click()
-    expect(existsSync(join(dir, 'b.html'))).toBe(true)
+    expect(existsSync(join(dir, 'b.html'))).toBe(true) // unchanged
     await spares.getByRole('button', { name: 'Delete Scene b.html' }).click()
     await confirm.getByRole('button', { name: 'Delete', exact: true }).click()
     await expect(confirm).toBeHidden()
