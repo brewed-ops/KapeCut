@@ -169,7 +169,7 @@ test('Start: the AI gets files and no word of the user, is seen at work, stopped
     await expect(page.locator('#run-did')).toHaveText('Drew “first pour”')
     await expect(page.getByRole('button', { name: 'Stop' })).toBeVisible()
     writeFileSync(join(dir, 'end.txt'), '')
-    await expect(status(page)).toHaveText('Your film is ready. Watch it once before you post it.')
+    await expect(status(page)).toHaveText('Your film is ready. Watch it once before you post it.', { timeout: 30_000 }) // two checks of the film before it
     await expect(page.locator('#export')).toBeEnabled({ timeout: 15_000 })
     await page.getByRole('button', { name: 'Close this message' }).click()
     await expect(page.locator('#run-bar')).toBeHidden()
