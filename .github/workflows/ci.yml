@@ -5,16 +5,39 @@ on:
     branches: [main]
   pull_request:
 
+concurrency: # a new push to a pull request stops the run of the push before; a run on main is alone in its group
+  group: ci-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
+
 jobs:
+  types: # once, before ten computers start on code that cannot build
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+      - name: No long dashes
+        run: |
+          if git grep -nIF -e "$(printf '\342\200\224')"; then
+            echo "::error::The lines above hold a long dash. KapeCut writes a plain hyphen (-) instead: replace it and push again."
+            exit 1
+          fi
+      - run: npm ci --ignore-scripts
+      - run: npm run typecheck
   check:
+    needs: types
     # Windows, the platform KapeCut ships on, and macOS, which gets the .dmg. Electron e2e runs headed on both without a
     # display server.
     strategy:
       fail-fast: false
       matrix:
         os: [windows-latest, macos-latest]
+        part: [1, 2, 3, 4, 5, 6, 7] # of the e2e files: a fifth of them, with the unit tests, came to 20 minutes on a slow Mac
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 20 # a run takes 5 to 8; the 6 h default let a hung Mac e2e bill ~2 h (#141)
+    timeout-minutes: 20 # a part takes about 8; the 6 h default let a hung Mac e2e bill ~2 h (#141)
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
@@ -22,17 +45,17 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci
-      - run: npm run typecheck
       # The audio mix tests and the export e2e need ffmpeg + ffprobe on PATH.
       - if: runner.os == 'Windows'
         run: choco install ffmpeg -y --no-progress
       - if: runner.os == 'macOS'
         run: brew install ffmpeg
-      - run: npm test
-      - run: npm run e2e
+      - if: matrix.part == 1
+        run: npm test
+      - run: npm run e2e -- --shard=${{ matrix.part }}/7
       - if: failure() || cancelled() # a job past timeout-minutes ends cancelled, not failed
         uses: actions/upload-artifact@v4
         with:
-          name: e2e-results-${{ matrix.os }}
+          name: e2e-results-${{ matrix.os }}-${{ matrix.part }}
           path: test-results
           if-no-files-found: ignore

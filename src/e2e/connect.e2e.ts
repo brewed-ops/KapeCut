@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test'
 import { launch } from './launch'
+import { pick, startWithoutStyle } from './menu'
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -21,7 +22,7 @@ const readSession =(userData: string) => {
   }
 }
 
-test('opening a Project writes the Session file; Connect your agent copies the Connect prompt and says so', async () => {
+test('opening a Project writes the Session file; Connect my AI program copies the Connect prompt and says so', async () => {
   const root = mkdtempSync(join(tmpdir(), 'kapecut-e2e-'))
   try {
     const userData = join(root, 'user')
@@ -34,13 +35,14 @@ test('opening a Project writes the Session file; Connect your agent copies the C
 
     const { app, page } = await launch({ project: empty, userData, waitForExport: false })
     await expect.poll(() => readSession(userData)).toEqual({ version: 1, project: empty })
+    await startWithoutStyle(page)
     await expect(page.locator('.set-up')).toBeVisible()
     await expect(page.locator('#notes-foot')).toBeHidden() // no Notes before Scenes: no Copy Prompt, no empty foot
 
     const clipboard = () => app.evaluate(({ clipboard }) => clipboard.readText())
     await app.evaluate(({ clipboard }) => clipboard.writeText(''))
     await expect(page.locator('#toast')).toBeHidden()
-    await page.getByRole('button', { name: 'Connect your agent' }).click()
+    await page.getByRole('button', { name: 'Connect my AI program' }).click()
     await expect(page.locator('#toast')).toBeVisible()
     await expect(page.getByRole('status').filter({ has: page.locator('#toast') })).toContainText('Prompt copied') // announced
     const prompt = await clipboard()
@@ -57,18 +59,17 @@ test('opening a Project writes the Session file; Connect your agent copies the C
     await app.evaluate(({ dialog }, filePath) => {
       dialog.showOpenDialog = (async () => ({ canceled: false, filePaths: [filePath] })) as typeof dialog.showOpenDialog
     }, built)
-    await page.locator('#projects summary').click()
-    await page.locator('#open-folder').click()
+    await pick(page, 'File', 'Open folder...')
     await expect.poll(() => readSession(userData)).toEqual({ version: 1, project: built })
     await expect(page.locator('#export')).toBeEnabled()
-    await page.getByRole('button', { name: 'Connect your agent' }).click()
+    await page.getByRole('button', { name: 'Connect my AI program' }).click()
     await expect.poll(clipboard).toContain(`Project folder (open in KapeCut now): ${built}\n`)
     expect(await clipboard()).toContain('project.json is set.')
 
     // A broken project.json: the prompt asks the Agent to fix it first.
     writeFileSync(join(built, 'project.json'), '{ not json')
     await expect(page.locator('.error')).toContainText('project.json is not valid JSON')
-    await page.getByRole('button', { name: 'Connect your agent' }).click()
+    await page.getByRole('button', { name: 'Connect my AI program' }).click()
     await expect.poll(clipboard).toContain('project.json has an error')
 
     await app.close()
@@ -92,6 +93,7 @@ test('a Session file that cannot be written still opens the Project', async () =
       waitForExport: false,
       onLaunch: (app) => app.process().stderr?.on('data', (d: Buffer) => (stderr += String(d))),
     })
+    await startWithoutStyle(page)
     await expect(page.locator('.set-up')).toBeVisible()
     await expect.poll(() => stderr, { timeout: 15_000 }).toContain('could not write the Session file')
     await app.close()

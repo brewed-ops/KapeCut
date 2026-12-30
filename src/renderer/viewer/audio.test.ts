@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { createAudio, peaks, wavePath } from './audio'
+import { createAudio, loadLanes, peaks, strongestHit, wavePath } from './audio'
 
 // An AudioContext stand-in that records what each source was asked to do. Its clock is set by hand.
 function fakeContext() {
@@ -55,6 +55,23 @@ describe('createAudio', () => {
     expect(sources[1].stopped).toBe(true)
   })
 
+  it('says which Project time is heard now, by the clock of the sound card; nothing without a sound', () => {
+    const { ctx } = fakeContext()
+    // What leaves the speaker is 0.05 s behind, and was read 0.01 s ago.
+    const audio = createAudio(Object.assign(ctx, { outputLatency: 0.05, getOutputTimestamp: () => ({ contextTime: ctx.currentTime - 0.06, performanceTime: performance.now() - 10 }) }) as unknown as AudioContext)
+    expect(audio.heard()).toBeUndefined()
+    audio.setLanes([lane(0, 60)])
+    audio.play(3)
+    expect(audio.heard()).toBeCloseTo(3, 2)
+    ctx.currentTime += 20
+    expect(audio.heard()).toBeCloseTo(23, 2)
+    audio.stop()
+    expect(audio.heard()).toBeUndefined()
+    audio.setLanes([lane(0, 2)])
+    audio.play(30) // nothing plays from there on
+    expect(audio.heard()).toBeUndefined()
+  })
+
   it('skips a lane with no buffer (a bad file) and plays the others', () => {
     const { ctx, sources } = fakeContext()
     const audio = createAudio(ctx as unknown as AudioContext)
@@ -71,6 +88,43 @@ describe('createAudio', () => {
     audio.play(1)
     expect(sources[0].started![1]).toBeCloseTo(1.04)
     expect(sources[1].started![0]).toBeCloseTo(11.96)
+  })
+
+  it('plays only the piece a sound is cut to, from the middle of it too, and not once that is over', () => {
+    const { ctx } = fakeContext()
+    const calls: number[][] = []
+    const make = ctx.createBufferSource
+    ctx.createBufferSource = () => ({ ...make(), start: (...args: number[]) => void calls.push(args) }) as unknown as ReturnType<typeof make>
+    const audio = createAudio(ctx as unknown as AudioContext)
+    audio.setLanes([{ ...lane(3, 10), from: 2, to: 6 }])
+    audio.play(1)
+    audio.play(4)
+    audio.play(7)
+    expect(calls).toEqual([
+      [12, 2, 4], // 2 s from now, 2 s into the file, for 4 s
+      [10, 3, 3],
+    ])
+  })
+
+  it('a fade is a line from where it is now to where it ends', () => {
+    const { ctx } = fakeContext()
+    const set: [string, number, number][] = []
+    ctx.createGain = () => ({ gain: { value: 1, setValueAtTime: (g: number, t: number) => set.push(['at', g, t]), linearRampToValueAtTime: (g: number, t: number) => set.push(['to', g, t]) }, connect: (n: unknown) => n, disconnect() {} })
+    const audio = createAudio(ctx as unknown as AudioContext)
+    audio.setLanes([{ ...lane(0, 10, 0.5), fadeIn: 2, fadeOut: 1 }])
+    audio.play(1)
+    expect(set).toEqual([['at', 0.25, 10], ['to', 0.5, 11], ['to', 0.5, 18], ['to', 0, 19]])
+  })
+
+  it('solo plays only the sounds picked for it, by their place, and none picked plays all', () => {
+    const { ctx, sources } = fakeContext()
+    const audio = createAudio(ctx as unknown as AudioContext)
+    audio.setLanes([lane(0, 5, 0.1), lane(0, 5, 0.2), lane(0, 5, 0.3)], [1])
+    audio.play(0)
+    expect(sources.map((s) => s.volume)).toEqual([0.2])
+    audio.setSolo([])
+    audio.play(0)
+    expect(sources.slice(1).map((s) => s.volume)).toEqual([0.1, 0.2, 0.3])
   })
 
   it('mute silences the editor and unmute brings it back', () => {
@@ -97,8 +151,34 @@ describe('peaks', () => {
   })
 })
 
+describe('strongestHit', () => {
+  it('finds where a sound gets louder the most, inside the piece only', () => {
+    const p = [0, 0.1, 0.9, 0.5, 0.1, 0.6, 0.2]
+    expect([strongestHit(p, 0, 7), strongestHit(p, 3, 7)]).toEqual([2, 5])
+  })
+  it('an even sound has none', () => expect(strongestHit([0.5, 0.52, 0.5, 0.49], 0, 4)).toBeUndefined())
+})
+
 describe('wavePath', () => {
   it('outlines the peaks above and below the middle line, one unit per bucket', () => {
     expect(wavePath([0.5, 1])).toBe('M0 0L0 -0.5L1 -0.5L1 -1L2 -1L2 1L1 1L1 0.5L0 0.5Z')
   })
+})
+
+it('loadLanes reads and decodes a file once, however many sounds are cut from it', async () => {
+  const reads: string[] = []
+  const real = globalThis.fetch
+  globalThis.fetch = (async (url: string) => (reads.push(url), url === 'gone.wav' ? new Response('', { status: 404 }) : new Response('x'))) as unknown as typeof fetch
+  let decodes = 0
+  try {
+    const ctx = { decodeAudioData: async () => ({ duration: ++decodes }) } as unknown as BaseAudioContext
+    const cut = (file: string, start: number) => ({ file, start, volume: 1 })
+    const lanes = await loadLanes(ctx, [cut('song.wav', 0), cut('hit.wav', 1), cut('song.wav', 2), cut('gone.wav', 3), cut('song.wav', 4), cut('gone.wav', 5)], (f) => f)
+    expect(reads.sort()).toEqual(['gone.wav', 'hit.wav', 'song.wav'])
+    expect(decodes).toBe(2)
+    expect(lanes.map((l) => [l.start, !!l.buffer, l.error])).toEqual([[0, true, undefined], [1, true, undefined], [2, true, undefined], [3, false, 'gone.wav: not found in the Project'], [4, true, undefined], [5, false, 'gone.wav: not found in the Project']])
+    expect(lanes[0].buffer).toBe(lanes[4].buffer)
+  } finally {
+    globalThis.fetch = real
+  }
 })

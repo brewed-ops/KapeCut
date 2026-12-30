@@ -1,6 +1,8 @@
 import { expect, test, type ElectronApplication, type Page } from '@playwright/test'
 import { launch } from './launch'
-import { mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { item, open, openSettings, pick, startWithoutStyle } from './menu'
+import { spawn } from 'node:child_process'
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
@@ -26,8 +28,21 @@ const answerDialog = (app: ElectronApplication, dir: string) =>
 
 async function openViaDialog(app: ElectronApplication, page: Page, dir: string) {
   await answerDialog(app, dir)
-  await page.locator('#projects summary').click()
-  await page.locator('#open-folder').click()
+  await pick(page, 'File', 'Open folder...')
+}
+
+// The names File > Recent Projects lists.
+async function recents(page: Page) {
+  await open(page, 'File')
+  await item(page, 'Recent Projects').click()
+  const names = await page.getByRole('menu', { name: 'Recent Projects', exact: true }).locator('.label').allTextContents()
+  await page.keyboard.press('Escape')
+  return names
+}
+async function noRecents(page: Page) {
+  await open(page, 'File')
+  for (const name of ['Recent Projects', 'Remove from Recent Projects']) await expect(item(page, name)).toHaveAttribute('aria-disabled', 'true')
+  await page.keyboard.press('Escape')
 }
 
 // Top-left pixel of the Scene canvas, or null while no Scene is drawn.
@@ -36,6 +51,31 @@ const pixel = (page: Page) =>
     const c = document.querySelector('iframe')?.contentDocument?.querySelector('canvas')
     return c ? Array.from(c.getContext('2d')!.getImageData(0, 0, 1, 1).data.slice(0, 3)) : null
   }).catch(() => null) // the page reloaded mid-read; the poll tries again
+
+test('a Project gets another name from the File menu: the folder keeps its own, Undo has it, and Save says it is not needed', async () => {
+  const root = mkdtempSync(join(tmpdir(), 'kapecut-e2e-'))
+  const dir = project(root, 'new-film-2', 'a.html', '#ff0000') // no name in project.json: the folder's shows
+  const { app, page } = await launch({ project: dir, userData: join(root, 'user') })
+  const named = () => JSON.parse(readFileSync(join(dir, 'project.json'), 'utf8')).name
+  await pick(page, 'File', 'Rename Project...')
+  const name = page.getByRole('dialog', { name: 'Rename the Project' }).getByLabel('Name')
+  await expect(name).toHaveValue('new-film-2')
+  await name.fill('Kape Tuesday')
+  await page.keyboard.press('Enter')
+  await expect(page.locator('#project')).toHaveText('Kape Tuesday · 30 fps')
+  await expect(page).toHaveTitle('Kape Tuesday - KapeCut')
+  await expect.poll(named).toBe('Kape Tuesday')
+  expect(existsSync(dir)).toBe(true)
+  await page.keyboard.press('ControlOrMeta+z')
+  await expect(page.locator('#project')).toHaveText('new-film-2 · 30 fps')
+  await expect.poll(named).toBe(undefined)
+
+  await page.keyboard.press('ControlOrMeta+s')
+  await expect(page.locator('#toast')).toContainText('KapeCut saves every change by itself')
+  // No box marks a word it does not know: Taglish is most of what is typed here
+  expect(await page.evaluate(() => [...document.querySelectorAll<HTMLElement>('input, textarea')].filter((el) => el.spellcheck).map((el) => el.id || el.ariaLabel))).toEqual([])
+  await app.close()
+})
 
 test('opening Project B closes A: B is drawn, A is no longer watched or served', async () => {
   const root = mkdtempSync(join(tmpdir(), 'kapecut-e2e-'))
@@ -79,6 +119,7 @@ test('empty state, clear project.json errors, recent Projects, last Project reop
   await expect(page).toHaveTitle('KapeCut')
 
   await openViaDialog(app, page, empty)
+  await startWithoutStyle(page)
   await expect(page.locator('.set-up')).toBeVisible()
   await openViaDialog(app, page, broken)
   await expect(page.locator('.error')).toContainText('project.json is not valid JSON')
@@ -89,10 +130,10 @@ test('empty state, clear project.json errors, recent Projects, last Project reop
 
   ;({ app, page } = await launch({ userData })) // reopens Alpha
   await expect.poll(() => pixel(page)).toEqual([255, 0, 0])
-  await page.locator('#projects summary').click()
-  await expect(page.locator('#recent > div')).toHaveText(['Alpha', 'Broken', 'Empty'])
-  await page.locator('#recent').getByRole('button', { name: 'Empty', exact: true }).click()
+  expect(await recents(page)).toEqual(['Alpha', 'Broken', 'Empty'])
+  await pick(page, 'File', 'Recent Projects', 'Empty')
   await expect(page.locator('.set-up')).toBeVisible()
+  await expect(page.locator('#new, #follow, #pick').filter({ visible: true })).toHaveCount(0) // "Use my own AI program" was said the first time
 
   // Writing the missing files opens the Project without the user reopening it.
   writeFileSync(join(empty, 'e.html'), sceneHtml('#0000ff'))
@@ -129,11 +170,12 @@ test('empty state, clear project.json errors, recent Projects, last Project reop
   expect(opened).toBeNull()
   await expect.poll(() => app.evaluate(() => (globalThis as { seen?: boolean[] }).seen)).toEqual([true])
   expect(page.url()).toBe('kapecut://app/index.html')
-  expect(await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().length)).toBe(1)
+  await expect.poll(() => app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().length), { timeout: 30_000 }).toBe(1)
   // A top URL changed in place (no navigation to refuse) sends the window back to the app page, which works again.
+  // In a moment of its own: the window may go back before this has answered
   await page.evaluate(() => {
     ;(window as { old?: boolean }).old = true
-    document.querySelector('iframe')!.contentWindow!.top!.history.replaceState(null, '', '/project/e.html')
+    setTimeout(() => document.querySelector('iframe')!.contentWindow!.top!.history.replaceState(null, '', '/project/e.html'))
   })
   await expect.poll(() => page.evaluate(() => !(window as { old?: boolean }).old && location.href).catch(() => null)).toBe('kapecut://app/index.html')
   await expect.poll(() => pixel(page)).toEqual([0, 0, 255])
@@ -145,14 +187,15 @@ test('an empty folder opens in Set-up state: Files live, Scenes and Timeline wai
   const dir = join(root, 'Lumen')
   mkdirSync(dir)
   const { app, page } = await launch({ project: dir, userData: join(root, 'user'), waitForExport: false })
+  await startWithoutStyle(page)
   await expect(page.locator('.set-up')).toBeVisible()
-  await expect(page.locator('.set-up')).toContainText('Drop your files in.Your Agent builds the rest.')
+  await expect(page.locator('.set-up')).toContainText('Drop your files in.Your AI builds the rest.')
   await expect(page.locator('.error')).toBeHidden()
   await expect(page.locator('#scenes-waiting')).toBeVisible()
   await expect(page.locator('#tl-waiting')).toBeVisible()
   await expect(page.locator('#tl-scroll')).toBeHidden()
   await expect(page.locator('#files-empty')).toBeVisible()
-  await expect(page.locator('#files-empty')).toContainText('Empty folder. Copy pictures')
+  await expect(page.locator('#files-empty')).toContainText('Nothing here yet. Add your files')
   await expect(page.locator('#export')).toBeDisabled()
   await expect(page.locator('#note')).toBeDisabled()
   await expect(page.locator('#pen')).toBeDisabled()
@@ -200,46 +243,30 @@ test('removing a recent Project takes it off the list for good, leaves its folde
   writeFileSync(join(userData, 'recent-projects.json'), JSON.stringify([a, b, gone]))
   let { page, app } = await launch({ userData }) // reopens Alpha, the first on the list
   await expect.poll(() => pixel(page)).toEqual([255, 0, 0])
-  await page.locator('#projects summary').click()
-  const row = (name: string) => page.locator('#recent > div', { hasText: name })
-  const x = (name: string) => row(name).getByRole('button', { name: `Remove ${name} from Recent Projects` })
-  // Unseen until its row is hovered or the list has focus, but always in the Tab order.
-  const opacity = (name: string) => row(name).locator('.del').evaluate((el) => getComputedStyle(el).opacity)
-  await expect.poll(() => opacity('Beta')).toBe('0')
-  await row('Beta').hover()
-  await expect.poll(() => opacity('Beta')).toBe('1')
-  // Shift+Tab back into the menu from the next control reaches the last row's X first (#18). The pointer leaves the row.
-  await page.locator('#guide').hover()
-  await expect.poll(() => opacity('Beta')).toBe('0')
-  await page.locator('#guide').focus()
-  await page.keyboard.press('Shift+Tab')
-  await expect(x('Beta')).toBeFocused()
-  await expect.poll(() => opacity('Beta')).toBe('1')
-  await page.keyboard.press('Shift+Tab')
-  await expect(row('Beta').getByRole('button', { name: 'Beta', exact: true })).toBeFocused()
+  expect(await recents(page)).toEqual(['Alpha', 'Beta'])
+  const remove = (name: string) => pick(page, 'File', 'Remove from Recent Projects', name)
 
   // Cancel keeps it.
-  await x('Beta').click()
+  await remove('Beta')
   const warn = page.getByRole('dialog', { name: 'Remove from Recent Projects' })
+  await expect(warn).toContainText('Remove Beta from the list?')
   await expect(warn).toContainText('The folder and its files stay on disk.')
   await warn.getByRole('button', { name: 'Cancel' }).click()
   await expect(warn).toBeHidden()
-  await expect(page.locator('#recent > div')).toHaveText(['Alpha', 'Beta'])
+  expect(await recents(page)).toEqual(['Alpha', 'Beta'])
 
-  await row('Beta').hover()
-  await x('Beta').click()
+  await remove('Beta')
   await warn.getByRole('button', { name: 'Remove', exact: true }).click()
   await expect(warn).toBeHidden()
-  await expect(page.locator('#recent > div')).toHaveText(['Alpha'])
-  await expect(row('Alpha').getByRole('button', { name: 'Alpha', exact: true })).toBeFocused() // not the gone X
+  expect(await recents(page)).toEqual(['Alpha'])
   // The open Project too, by keyboard: Space presses Remove (not Play behind it), and the Project stays open.
-  await x('Alpha').click()
+  await remove('Alpha')
   await warn.getByRole('button', { name: 'Remove', exact: true }).focus()
   await page.keyboard.press('Space')
-  await expect(page.locator('#recent > div')).toHaveCount(0)
-  await expect(page.locator('#open-folder')).toBeFocused()
+  await expect(warn).toBeHidden()
+  await noRecents(page)
   await expect(page.locator('#play')).toHaveAttribute('aria-label', 'Play')
-  await page.locator('#settings').click()
+  await openSettings(page)
   await expect(page.locator('#settings-recent')).toHaveText('None yet')
   await page.keyboard.press('Escape')
   await expect.poll(() => pixel(page)).toEqual([255, 0, 0])
@@ -252,10 +279,35 @@ test('removing a recent Project takes it off the list for good, leaves its folde
   // Still gone after a relaunch, so nothing reopens.
   ;({ page, app } = await launch({ project: '', userData, waitForExport: false }))
   await expect(page.locator('.error')).toContainText('Open a Project folder')
-  await expect(page.locator('#recent > div')).toHaveCount(0)
+  await noRecents(page)
   // Opening a Project keeps the gone folder's entry too.
   await openViaDialog(app, page, b)
   await expect.poll(() => pixel(page)).toEqual([0, 0, 255])
   expect(JSON.parse(readFileSync(join(userData, 'recent-projects.json'), 'utf8'))).toEqual([b, gone])
   await app.close()
+})
+
+test('started once more: the second one ends at once and the first goes on; one with a folder of its own opens beside it', async () => {
+  const root = mkdtempSync(join(tmpdir(), 'kapecut-e2e-'))
+  const a = project(root, 'Alpha', 'a.html', '#ff0000')
+  const userData = join(root, 'user')
+  const { app, page } = await launch({ project: a, userData })
+  try {
+    await app.evaluate(({ app }) => void app.on('second-instance', () => ((globalThis as { again?: number }).again = ((globalThis as { again?: number }).again ?? 0) + 1)))
+    const second = spawn(await app.evaluate(() => process.execPath), ['.', `--user-data-dir=${userData}`], { env: { ...process.env, KAPECUT_PROJECT: a }, stdio: 'ignore' })
+    try {
+      const code = await Promise.race([new Promise((done) => second.once('exit', done)), new Promise((done) => setTimeout(done, 20_000, 'still open'))])
+      expect(code).toBe(0)
+    } finally {
+      second.kill('SIGKILL')
+    }
+    expect(await app.evaluate(() => (globalThis as { again?: number }).again)).toBe(1)
+    expect(existsSync(join(userData, 'session.json'))).toBe(true) // the first one's: an Agent reads there which Project is open
+    await expect.poll(() => pixel(page)).toEqual([255, 0, 0])
+    const other = await launch({ project: a })
+    await expect.poll(() => pixel(other.page)).toEqual([255, 0, 0])
+    await other.app.close()
+  } finally {
+    await app.close()
+  }
 })

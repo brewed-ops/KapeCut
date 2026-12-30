@@ -1,58 +1,178 @@
 import { kapecut } from '../bridge'
 import { $, errorText, HOLD } from '../dom'
 import { icon, type IconName } from '../icons'
+import { menusChanged, provide } from '../menus/commands'
+import { loadLanes, peaks, wavePath } from '../viewer/audio'
+import { projectUrl } from '../viewer/project'
+import { openVideo } from '../video/kc-video'
 import { fileKind, MAX_LISTED, type Kind } from './kind'
 
-/** Drag data of an audio file in the Files panel: its path in the Project. */
+/** Drag data of an audio file in the Library: its path in the Project. */
 export const AUDIO_FILE_TYPE = 'application/x-kapecut-audio'
 
 // Every Kind, so a new one in kind.ts fails typecheck here until it has an icon.
 const KIND_ICON: Record<Kind, IconName> = { audio: 'music-note-2', video: 'video', image: 'image', font: 'document', other: 'document' }
-/** The icon before a file's name: its kind, or code for a page that is not a Scene. */
-const kindIcon = (file: string, kind: Kind) => icon(/\.html?$/i.test(file) ? 'code' : KIND_ICON[kind], 'kind-icon')
+const STYLE = 'style' // the Style's one tile
+/** The icon over a file's name: its kind, or code for a page that is not a Scene. */
+const kindIcon = (file: string, kind: Kind) => icon(file === STYLE ? 'folder-open' : /\.html?$/i.test(file) ? 'code' : KIND_ICON[kind], 'kind-icon')
+
+const WAVE_BUCKETS = 48 // of a tile's wave, about one per pixel
+
+/** An audio file's whole wave, its loudest sample as tall as the tile, so a quiet file shows one too. */
+async function waveOf(file: string) {
+  const voice = await kapecut.footage.wave(file).catch(() => null)
+  // Its own low rate, a third of the samples: this is only looked at. shortcut: decodes the whole file, as the Timeline does.
+  const [{ buffer, error }] = voice ? [{ buffer: undefined, error: undefined }] : await loadLanes(new OfflineAudioContext(1, 1, 16_000), [{ file, start: 0, volume: 1 }], projectUrl)
+  if (!voice && !buffer) throw new Error(error)
+  const p = peaks(voice ? [Float32Array.from(voice.peaks)] : Array.from({ length: buffer!.numberOfChannels }, (_, c) => buffer!.getChannelData(c)), WAVE_BUCKETS)
+  const top = Math.max(...p) || 1
+  const wave = { d: wavePath(p.map((v) => v / top)), n: p.length }
+  return `<svg viewBox="0 -1 ${wave.n} 2" preserveAspectRatio="none" aria-hidden="true"><path d="${wave.d}" /></svg>`
+}
+
+/** A small picture from a video file: a second in, past a fade from black, or the middle of a shorter one. side: its shorter one, in pixels. */
+export async function stillOf(file: string, side = 96) {
+  const video = openVideo(new URL(projectUrl(file), location.href).href)
+  try {
+    await video.ready
+    const from = await video.frameAt(Math.min(1, video.duration / 2))
+    const k = Math.min(1, side / Math.min(from.width, from.height)) // sharp at 2x and more in its tile
+    const still = Object.assign(document.createElement('canvas'), { width: Math.round(from.width * k), height: Math.round(from.height * k) })
+    still.getContext('2d')!.drawImage(from, 0, 0, still.width, still.height)
+    return still
+  } finally {
+    video.close()
+  }
+}
 
 /**
- * The Files panel: every file in the Project folder but project.json, the Notes and the Scene pages (`scenes`), plus the
- * Audio files project.json names (`audio`), each with its kind. A row copies its path (what a Scene or project.json
- * names it by); an audio row drags onto the Timeline, or its + button (the keyboard's way) places it at the playhead.
+ * The Library: every file in the Project folder but project.json, the Notes and the Scene pages (`scenes`), plus the
+ * Audio files project.json names (`audio`), as tiles: images and videos as their picture, audio as its wave over its
+ * name, the rest (and one that cannot be drawn) as the icon of its kind over its name. A tile copies its path (what a
+ * Scene or project.json names it by); an audio tile drags onto the Timeline, or its + button (the keyboard's way)
+ * places it at the playhead.
  * Files dropped on the window are copied in by main; the watcher's events call refresh.
- * `dir`, the Project folder, shows under the title.
+ * `dir`, the Project folder, shows under the title. spare: which of these files are Scene pages that are not in the film: the
+ * Scenes grid lists those too. changed: the file just saved. It hears of every new list.
  */
-export function wireFiles(opts: { dir: string; scenes: () => string[]; audio: () => string[]; place: (file: string) => void }) {
+export function wireFiles(opts: { dir: string; scenes: () => string[]; audio: () => string[]; place: (file: string) => void; spare?: { find(files: string[]): Promise<string[]>; show(files: string[]): void } }) {
   const [panel, list, status, empty, path] = ['files', 'file-list', 'files-status', 'files-empty', 'files-path'].map($)
   panel.hidden = false
   path.textContent = path.title = opts.dir
   const say = (text: string) => (status.textContent = text)
   let refreshes = 0 // a later refresh wins, so two quick saves never list out of order
   let listed: Set<string> | undefined // undefined until the first list, which shows at once
-  const refresh = async () => {
+  // The user's own sounds: a voice, whose words can be captions, or music. KapeCut guessed, and they can say otherwise.
+  let sounds = new Map<string, boolean>()
+  const showSounds = () => {
+    for (const li of list.querySelectorAll<HTMLElement>(':scope > li')) {
+      const voice = sounds.get(li.dataset.file!)
+      const has = li.querySelector<HTMLButtonElement>('.is')
+      if (voice === undefined) has?.remove()
+      else {
+        const is = has ?? li.insertBefore(Object.assign(document.createElement('button'), { className: 'is' }), li.firstChild)
+        is.textContent = voice ? 'My voice' : 'Music'
+        is.title = voice ? 'Your voice, for captions. Click if it is music' : 'Music. Click if it is your voice'
+        is.setAttribute('aria-label', `${li.dataset.file}: ${voice ? 'your voice. Make it music' : 'music. Make it your voice'}`)
+        is.onclick = () => kapecut.footage.voice(li.dataset.file!, !voice).then(readSounds, (e) => say(errorText(e)))
+      }
+    }
+  }
+  const readSounds = async () => {
+    const own = await kapecut.footage.files().catch(() => null)
+    if (!own) return
+    sounds = new Map(own.flatMap((o) => (o.kind === 'sound' ? [[o.file, !!o.voice]] : [])))
+    showSounds()
+  }
+  // Pictures are drawn as their tile first scrolls into view. Waves and stills one at a time: each reads its whole file.
+  const seen = new IntersectionObserver(
+    (all) => {
+      for (const { isIntersecting, target } of all) if (isIntersecting) (seen.unobserve(target), draw(target as HTMLElement))
+    },
+    { root: list },
+  )
+  /** Draws a tile's picture (again), once it is in view. */
+  const look = (li: HTMLElement) => (seen.unobserve(li), seen.observe(li))
+  const drawn = new WeakMap<Element, number>() // a tile's latest draw: a file saved again while it was read wins
+  let reading: Promise<unknown> = Promise.resolve()
+  const draw = (li: HTMLElement) => {
+    const file = li.dataset.file!
+    const kind = fileKind(file)
+    if (kind !== 'image' && kind !== 'video' && kind !== 'audio') return
+    const me = (drawn.get(li) ?? 0) + 1
+    drawn.set(li, me)
+    const latest = () => li.isConnected && drawn.get(li) === me
+    const pic = li.querySelector('.pic')!
+    const read = async () => {
+      if (!latest()) return
+      let look: Node | string
+      try {
+        if (kind === 'audio') look = await waveOf(file)
+        else if (kind === 'video') look = await stillOf(file)
+        else {
+          // draggable false: a dragged picture counts as a file from disk, and the window would copy it in.
+          look = Object.assign(new Image(), { src: `${projectUrl(file)}?v=${Date.now()}`, alt: '', draggable: false })
+          await (look as HTMLImageElement).decode()
+        }
+      } catch {
+        look = kindIcon(file, kind) // empty, half written or not a kind this app can draw
+      }
+      if (!latest()) return
+      li.classList.toggle('picture', typeof look !== 'string')
+      if (typeof look === 'string') pic.innerHTML = look
+      else pic.replaceChildren(look)
+    }
+    if (kind === 'image') void read()
+    else reading = reading.then(read)
+  }
+  /** changed: a file just saved, whose picture may be another now. */
+  const refresh = async (changed?: string) => {
     const me = ++refreshes
+    const old = changed && [...list.querySelectorAll<HTMLElement>(':scope > li')].find((li) => li.dataset.file === changed)
+    if (old) look(old)
     const read = await kapecut.files.list().catch((e) => void say(errorText(e)))
     if (me !== refreshes) return
     const inFolder = read ?? []
-    if (inFolder.length > MAX_LISTED) say(`The Project folder holds more files than Files lists (${MAX_LISTED})`)
+    if (inFolder.length > MAX_LISTED) say(`The Project folder holds more files than the Library lists (${MAX_LISTED})`)
+    const spare = (await opts.spare?.find(inFolder.slice(0, MAX_LISTED))) ?? []
+    if (me !== refreshes) return
+    if (read) opts.spare?.show(spare)
     const scenes = new Set(opts.scenes())
-    const all = [...new Set([...inFolder.slice(0, MAX_LISTED), ...opts.audio()])].filter((f) => !scenes.has(f)).sort()
-    // Rows already listed stay in place (moving a node would restart its entry motion); a file the last list lacked
-    // enters with motion (app.css #file-list li.new).
+    // The Style (ADR 0011) is one item, its guide says it is one; a folder of the user's own by that name lists its files.
+    const shown = inFolder.slice(0, MAX_LISTED)
+    const folded = shown.includes('style/style.md') ? [STYLE, ...shown.filter((f) => !f.startsWith('style/'))] : shown
+    const all = [...new Set([...folded, ...opts.audio()])].filter((f) => !scenes.has(f)).sort()
+    // Tiles already listed stay in place (moving a node would restart its entry motion); a file the last list lacked
+    // enters with motion (library.css #file-list li.new).
     const had = listed
     if (read) listed = new Set(all) // a failed read keeps the last list, so the next good one does not mark every file new
     const rows = new Map([...list.querySelectorAll<HTMLElement>(':scope > li')].map((li) => [li.dataset.file, li]))
-    for (const [file, li] of rows) if (!all.includes(file!)) li.remove()
+    for (const [file, li] of rows) if (!all.includes(file!)) (seen.unobserve(li), li.remove())
     let prev: Element | null = null
     for (const f of all) {
-      const li = rows.get(f) ?? (had && !had.has(f) ? Object.assign(row(f), { className: 'new' }) : row(f))
+      const li = rows.get(f) ?? row(f)
+      if (!rows.has(f)) (li.classList.toggle('new', !!had && !had.has(f)), look(li))
       if (li.previousElementSibling !== prev || !li.isConnected) (prev ? prev.after(li) : list.prepend(li))
       prev = li
     }
     empty.hidden = all.length > 0
+    void readSounds()
+    menusChanged() // Sound lists the audio files
   }
   const row = (file: string) => {
     const kind = fileKind(file)
     const item = document.createElement('li')
     item.dataset.file = file
-    item.innerHTML = `${kindIcon(file, kind)}<span class="name"></span><span class="kind">${kind}</span><button class="copy">${icon('copy')}</button>`
-    item.querySelector('.name')!.textContent = file
+    item.title = file
+    // A picture's tile is a square with no room for a name, from the start, so it does not change size as it loads.
+    item.classList.toggle('picture', kind === 'image' || kind === 'video')
+    item.innerHTML = `<span class="pic">${kindIcon(file, kind)}</span><span class="name"><span class="folder"></span></span><span class="kind">${kind}</span><button class="copy">${icon('copy')}</button>`
+    // The folder is only for screen readers and the tooltip: the tile has room for the file's own name.
+    const own = file.lastIndexOf('/') + 1
+    item.querySelector('.folder')!.textContent = file.slice(0, own)
+    // Its end always shows: sound-10.wav and sound-11.wav differ only there.
+    const cut = Math.max(own, file.length - 6)
+    for (const part of [file.slice(own, cut), file.slice(cut)]) item.querySelector('.name')!.append(Object.assign(document.createElement('span'), { className: 'part', textContent: part }))
     const copy = item.querySelector('button')!
     copy.setAttribute('aria-label', `Copy the path ${file}`)
     copy.title = 'Copy the path, for a Scene to use'
@@ -77,13 +197,17 @@ export function wireFiles(opts: { dir: string; scenes: () => string[]; audio: ()
     }
     return item
   }
-  $('files-add').addEventListener('click', () => kapecut.files.choose().then((m) => (m && say(m), refresh()), (e) => say(errorText(e))))
+  const choose = () => kapecut.files.choose().then((m) => (m && say(m), refresh()), (e) => say(errorText(e)))
+  $('files-add').addEventListener('click', choose)
+  provide({ 'add-files': { run: choose } })
 
-  // Files from disk dropped anywhere land here, so the panel shows the drop state while they are over the window.
+  // Files from disk dropped anywhere land here, so the Library shows the drop state while they are over the window.
   const fromDisk = (e: DragEvent) => !!e.dataTransfer?.types.includes('Files')
   window.addEventListener('dragover', (e) => fromDisk(e) && panel.classList.add('dropping'))
   window.addEventListener('dragleave', (e) => !e.relatedTarget && panel.classList.remove('dropping')) // left the window
   window.addEventListener('drop', () => panel.classList.remove('dropping'))
   void refresh()
-  return { refresh, say }
+  /** The files listed now. */
+  const files = () => [...(listed ?? [])]
+  return { refresh, say, files }
 }

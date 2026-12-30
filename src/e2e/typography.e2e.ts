@@ -53,6 +53,7 @@ test('every text role takes its tracking and leading from the type tokens, and a
   const dir = project()
   const { app, page } = await launch({ project: dir })
   try {
+    await page.setViewportSize({ width: 1280, height: 800 }) // a small screen (macOS CI) opens a window under 1200 px, where Notes is a tab
     await expect(page.locator('#note-list .jump')).toBeVisible()
     expect(await offTokens(page)).toEqual([])
 
@@ -66,7 +67,7 @@ test('every text role takes its tracking and leading from the type tokens, and a
     })
     expect(await offTokens(page)).toEqual([])
     // The edit reached the page: 0.21em on the 11px time.
-    await expect(page.locator('#time')).toHaveCSS('letter-spacing', '2.31px')
+    await expect(page.locator('#time')).toHaveCSS('letter-spacing', '3.15px')
   } finally {
     await app.close()
     rmSync(dir, { recursive: true, force: true, maxRetries: 10 })

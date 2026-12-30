@@ -6,6 +6,8 @@ import { basename, delimiter, dirname, join } from 'node:path'
 
 /** What the Setup window checks on every launch (#89). Settings lists the same. */
 export type Checks = {
+  /** KapeCut fetches ffmpeg by itself on this computer (video-tools.ts), so a missing one holds nothing back. */
+  gets: boolean
   /** ffmpeg 4.4 or newer runs. ffmpegVersion: what `ffmpeg -version` names, 'unknown' when it names none, null when it does not run. */
   ffmpeg: boolean
   ffmpegVersion: string | null
@@ -53,6 +55,17 @@ export function findOnPath(name: string, env: Env = process.env) {
     }
   }
   return null
+}
+
+// Agents KapeCut got the newest of (Connect your AI). An older copy from npm or Homebrew may stand before it on PATH and would be found again and again.
+let fresh: readonly Agent[] = []
+/** Which those are; given, from now on. Settings keep them. */
+export const makersFirst = (agents = fresh) => (fresh = agents)
+/** An Agent's program: the maker's own copy when KapeCut renewed it, else the first on PATH. */
+export function findProgram(name: Agent, env: Env = process.env) {
+  if (!fresh.includes(name)) return findOnPath(name, env)
+  const dir = process.platform !== 'win32' ? join(env.HOME ?? homedir(), '.local/bin') : name === 'codex' ? join(env.LOCALAPPDATA ?? '', 'Programs\\OpenAI\\Codex\\bin') : join(env.USERPROFILE ?? homedir(), '.local\\bin')
+  return findOnPath(name, { PATH: dir, PATHEXT: env.PATHEXT }) ?? findOnPath(name, env)
 }
 
 export const findAgent = (env: Env = process.env) => AGENTS.find((a) => findOnPath(a, env)) ?? null
@@ -120,7 +133,7 @@ const BROWSERS_MAC = ['Google Chrome', 'Microsoft Edge', 'Chromium']
 const BROWSERS_LINUX = ['google-chrome', 'google-chrome-stable', 'chromium', 'chromium-browser', 'microsoft-edge', 'com.google.Chrome', 'org.chromium.Chromium', 'com.microsoft.Edge']
 
 /** Chrome or Edge at their install paths (on Windows they are not on PATH), for the skill's stills. Any Chromium works. */
-export function findBrowser(env: Env = process.env) {
+function findBrowser(env: Env = process.env) {
   if (process.platform === 'win32')
     return [env['ProgramFiles(x86)'], env.ProgramFiles, env.LOCALAPPDATA].some((root) => root && BROWSERS_WIN.some((b) => isFile(join(root, b))))
   // ~/Applications: a Mac install without admin rights
@@ -129,8 +142,9 @@ export function findBrowser(env: Env = process.env) {
   return BROWSERS_LINUX.some((b) => findOnPath(b, env))
 }
 
-/** Every check passed: the Setup window lets the user in. The skill is an optional extra for Claude Code (ADR 0008). */
-export const allPass = (c: Checks) => c.ffmpeg && c.ffprobe && !!c.agent && c.browser
+/** The Setup window lets the user in. An Agent is not asked for: KapeCut connects it when it is needed (#112). Nor is a browser: only an
+ *  Agent's own check of its Scenes uses one (#121). The skill is an optional extra for Claude Code (ADR 0008). */
+export const allPass = (c: Checks) => c.gets || (c.ffmpeg && c.ffprobe)
 
 // No shell, the same way Export spawns ffmpeg, so a found ffmpeg is one Export can run (an ffmpeg.cmd would not be).
 // 30 s: a first run after boot can wait on the virus scanner, and a timeout would lock the editor as "not on PATH".
@@ -146,8 +160,9 @@ export async function mediaChecks(): Promise<Media> {
   return { ffmpeg: !!version && ffmpegNewEnough(version), ffmpegVersion: version, ffprobe: ffprobeOut !== null }
 }
 
-export async function runChecks(skillFrom: string, skillTo: string): Promise<Checks> {
+export async function runChecks(skillFrom: string, skillTo: string, gets: boolean): Promise<Checks> {
   return {
+    gets,
     ...(await mediaChecks()),
     agent: findAgent(),
     skill: skillState(skillFrom, skillTo),
@@ -176,6 +191,16 @@ export function withInstallDirs(path: string, home: string) {
   const dirs = path.split(':').filter(Boolean)
   for (const dir of ['/opt/homebrew/bin', '/usr/local/bin', `${home}/.local/bin`]) if (!dirs.includes(dir)) dirs.push(dir)
   return dirs.join(':')
+}
+
+/** The same on Windows, for where the makers' installers put Claude Code and Codex: Claude's leaves PATH as it is (#112). */
+export function withWindowsInstallDirs(path: string, env: Env) {
+  const dirs = path.split(';').filter(Boolean)
+  for (const [root, rest] of [[env.USERPROFILE, '.local\\bin'], [env.LOCALAPPDATA, 'Programs\\OpenAI\\Codex\\bin']] as const) {
+    const dir = root && `${root}\\${rest}`
+    if (dir && !dirs.some((d) => d.toLowerCase() === dir.toLowerCase())) dirs.push(dir)
+  }
+  return dirs.join(';')
 }
 
 const PATH_KEYS = ['HKLM\\SYSTEM\\CurrentControlSet\\Control\\Session Manager\\Environment', 'HKCU\\Environment']

@@ -39,7 +39,17 @@ test.each([
   const file = lockFile()
   writeFileSync(file, holder())
   if (ageSeconds) utimesSync(file, Date.now() / 1000 - ageSeconds, Date.now() / 1000 - ageSeconds)
-  const start = Date.now()
-  holdLock(file, () => {})()
-  expect(Date.now() - start).toBeLessThan(500)
+  const said: string[] = []
+  holdLock(file, (m: string) => said.push(m))()
+  expect(said).toEqual([]) // it says so when it waits
+})
+
+test('a script started by the run that holds the lock goes on under it, and leaves it in place', () => {
+  const file = lockFile()
+  const release = holdLock(file, () => {})
+  const child = (env: object) => spawnSync(process.execPath, ['--input-type=module', '-e', `import { holdLock } from './scripts/ready-env.mjs'; holdLock(${JSON.stringify(file)}, () => {})(); console.log('went on')`], { env: { ...process.env, ...env }, encoding: 'utf8', timeout: 1500 })
+  expect(child({ KAPECUT_E2E_LOCK: String(process.pid) }).stdout).toContain('went on')
+  expect(existsSync(file)).toBe(true)
+  expect(child({ KAPECUT_E2E_LOCK: '1' }).stdout).toBe('') // another run's child waits
+  release()
 })

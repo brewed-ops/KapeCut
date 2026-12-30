@@ -1,0 +1,114 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="UTF-8" />
+    <title>Cup after cup</title>
+    <style>html, body { margin: 0; } canvas { display: block; }</style>
+  </head>
+  <body>
+    <canvas id="c" width="1080" height="1920"></canvas>
+    <script src="../kc-parts.js"></script>
+    <script src="../kape.js"></script>
+    <script src="../motion.js?v=1"></script>
+    <script>
+      const { W, H, S } = motion.page()
+      const { mix, spring, ring, smooth, out, into, clamp, hash, C } = motion
+      motion.speaker(null) // your own video instead of KAPE: motion.speaker(kcVideo('../speaker.mp4')), see style.md
+      const mid = H / 2
+      // where the cups are on the way (0 to 1), when it gets there, and what it makes of them
+      const STOPS = [{ at: 0.004, t: 0, cup: 'far', pose: 'look-far', side: 1 }, { at: 0.107, t: 1.2, cup: 'sweet', pose: 'whoa', side: -1 }, { at: 0.345, t: 2.15, cup: 'small', pose: 'magnify', side: 1 }, { at: 0.585, t: 3.05, cup: 'hot', pose: 'jump', side: -1 }, { at: 0.76, t: 3.95, cup: 'fancy', pose: 'empty-wallet', side: 1 }, { at: 0.885, t: 4.85, cup: 'late', pose: 'facepalm', side: -1 }]
+
+      window.TOTAL = 5.7
+      window.EVENTS = [{ name: 'far', t: 0 }, { name: 'sweet', t: 1.2 }, { name: 'small', t: 2.15 }, { name: 'hot', t: 3.05 }, { name: 'fancy', t: 3.95 }, { name: 'late', t: 4.85 }]
+      window.renderAt = kcParts(
+        [
+          { id: 'ground', lane: 'light', label: 'the map', from: 0, color: C.night },
+          { id: 'too-1', lane: 'type', text: 'Too', from: 0.3, to: 1.08, x: W / 2 - S * 0.43, y: mid - S * 0.74, w: S * 0.4, h: S * 0.12, size: S * 0.13, color: C.white },
+          { id: 'why-1', lane: 'type', text: 'far.', from: 0.46, to: 1.08, x: W / 2 - S * 0.44, y: mid - S * 0.635, w: S * 0.9, h: S * 0.25, size: S * 0.275, color: C.yellow },
+          { id: 'too-2', lane: 'type', text: 'Too', from: 1.22, to: 2.03, x: W / 2 - S * 0.43, y: mid - S * 0.74, w: S * 0.4, h: S * 0.12, size: S * 0.13, color: C.white },
+          { id: 'why-2', lane: 'type', text: 'sweet.', from: 1.36, to: 2.03, x: W / 2 - S * 0.44, y: mid - S * 0.635, w: S * 0.9, h: S * 0.25, size: S * 0.275, color: C.yellow },
+          { id: 'too-3', lane: 'type', text: 'Too', from: 2.17, to: 2.9299999999999997, x: W / 2 - S * 0.43, y: mid - S * 0.74, w: S * 0.4, h: S * 0.12, size: S * 0.13, color: C.white },
+          { id: 'why-3', lane: 'type', text: 'small.', from: 2.31, to: 2.9299999999999997, x: W / 2 - S * 0.44, y: mid - S * 0.635, w: S * 0.9, h: S * 0.25, size: S * 0.275, color: C.yellow },
+          { id: 'too-4', lane: 'type', text: 'Too', from: 3.07, to: 3.83, x: W / 2 - S * 0.43, y: mid - S * 0.74, w: S * 0.4, h: S * 0.12, size: S * 0.13, color: C.white },
+          { id: 'why-4', lane: 'type', text: 'hot.', from: 3.21, to: 3.83, x: W / 2 - S * 0.44, y: mid - S * 0.635, w: S * 0.9, h: S * 0.25, size: S * 0.275, color: C.yellow },
+          { id: 'too-5', lane: 'type', text: 'Too', from: 3.97, to: 4.7299999999999995, x: W / 2 - S * 0.43, y: mid - S * 0.74, w: S * 0.4, h: S * 0.12, size: S * 0.13, color: C.white },
+          { id: 'why-5', lane: 'type', text: 'fancy.', from: 4.11, to: 4.7299999999999995, x: W / 2 - S * 0.44, y: mid - S * 0.635, w: S * 0.9, h: S * 0.25, size: S * 0.275, color: C.yellow },
+          { id: 'too-6', lane: 'type', text: 'Too', from: 4.869999999999999, to: 6.0, x: W / 2 - S * 0.43, y: mid - S * 0.74, w: S * 0.4, h: S * 0.12, size: S * 0.13, color: C.white },
+          { id: 'why-6', lane: 'type', text: 'late.', from: 5.01, to: 6.0, x: W / 2 - S * 0.44, y: mid - S * 0.635, w: S * 0.9, h: S * 0.25, size: S * 0.275, color: C.yellow },
+        ],
+        motion.film((g, u, p) => {
+          const RUN = 0.42 // from one cup to the next
+          const now = STOPS.findLastIndex((s) => u >= s.t - RUN)
+          const last = STOPS[Math.max(0, now - (u < STOPS[now].t && now > 0 ? 1 : 0))]
+          const next = STOPS[now]
+          const k = next === last ? 1 : smooth((u - next.t + RUN) / RUN)
+          const share = mix(last.at, next.at, k)
+          const side = mix(last.side, next.side, k)
+          const open = out(u / 0.6, 3) // the first picture falls out of the phone onto the map
+          const zoom = mix(2.35, 2.05, Math.sin(k * Math.PI) * (next === last ? 0 : 1)) * (1 + 0.012 * Math.sin(u * 1.4))
+          const at = motion.spot(share)
+          const on = [W / 2 - side * S * 0.17, H * 0.8]
+          const cam = motion.shake(u, STOPS.map((s) => [s.t + 0.1, 0.007]))
+          // at the end the camera tilts down, off the map, to the desk where the folder will lie
+          const tilt = smooth((u - 5.2) / 0.45)
+          cam.y -= H * tilt
+          const running = u > next.t - RUN && u < next.t
+          // pose and side are set once a Frame: a picture that turns round inside the Frame would be seen twice
+          const goal = STOPS.findLast((s, i) => !i || motion.now >= s.t - RUN)
+          const legs = goal !== STOPS[0] && motion.now < goal.t
+          const ahead = legs && motion.spot(goal.at)[0] < motion.spot(STOPS[STOPS.indexOf(goal) - 1].at)[0] ? -1 : 1
+          motion.camera(g, cam, () => {
+            motion.map(g, { at, on, zoom, turn: 2.4 * side + 0.5 * Math.sin(u), dark: 0.26 }, (g, z) => {
+              motion.line(g, share, 13)
+              STOPS.forEach((s, i) => {
+                if (i > now || (i === 5 && u > 5.2)) return // the last one is on its way to the folder
+                const [x, y] = motion.spot(s.at)
+                const born = i ? s.t - 0.06 : -1
+                const j = i ? spring(u - born, 260, 17) : 1
+                if (u < born) return
+                // it hangs from a pin over its place, thrown there, still swinging
+                const swing = i ? 16 * Math.exp(-(u - born) * 3.4) * Math.cos((u - born) * 13) : 0
+                const [px, py] = [x + s.side * 118, y - 560]
+                const w = 290
+                motion.put(g, i ? px : mix(at[0] + (W / 2 - on[0]) / z, px, open), i ? py : mix(at[1] + (H / 2 - on[1]) / z - 146 * 1, py, open), -s.side * 3 + swing * s.side, 1, 1, () => {
+                  const big = i ? mix(1.7, 1, clamp(j)) : mix(3.6, 1, open)
+                  motion.put(g, 0, 146, 0, big, big, () => motion.photo(g, s.cup, w, { edge: i ? 0.045 : 0.045 * open, lift: i ? 1 - clamp(j) + 0.35 : 1 - open + 0.35 }))
+                  motion.pin(g, 11)
+                })
+              })
+              const step = Math.floor(motion.now / 0.09) % 2 ? 'walk' : 'walk-b'
+              motion.walker(g, u, z, {
+                x: at[0], y: at[1] + 4, pix: 2, flip: legs ? ahead : goal.side,
+                hop: running ? S * 0.03 * Math.abs(Math.sin(k * Math.PI * 5)) : next.pose === 'jump' ? S * 0.16 * Math.abs(Math.sin((u - next.t) * 7.2)) * Math.exp(-(u - next.t) * 1.2) : 0,
+                act: { pose: legs ? [[goal.t - RUN, step]] : [[-9, 'idle'], [goal.t + 0.14, goal.pose]], blink: [] },
+              })
+            })
+          })
+          if (tilt > 0) {
+            const edge = H * (1 - tilt)
+            if (motion.dry) motion.mark(g, W / 2, edge)
+            else {
+              motion.shadow(g, W / 2, edge, W * 2.4, S * 0.16, 0.6, '24,14,6')
+              g.fillStyle = C.pale
+              g.fillRect(-W, edge, W * 3, H * 2)
+              g.fillStyle = 'rgba(46,50,62,.44)' // in the shade still
+              g.fillRect(-W, edge, W * 3, H * 2)
+            }
+          }
+          // the last cup is taken off its pin and thrown at the folder
+          if (u > 5.2) {
+            const q = smooth((u - 5.2) / 0.47)
+            motion.put(g, mix(W * 0.345, W / 2, q), mix(H * 0.293, H * 0.4, q), mix(3, -12, q), 1, 1, () => motion.photo(g, 'late', S * mix(0.63, 0.74, q)))
+          }
+          STOPS.forEach((s, i) => {
+            const [a, b] = [p[`too-${i + 1}`], p[`why-${i + 1}`]]
+            const away = i < 5 ? STOPS[i + 1].t - RUN + 0.06 : 5.2
+            for (const w of [a, b]) motion.word(g, u, w, { hits: [a.from, b.from], away, dir: [i % 2 ? 1 : -1, i === 5 ? -0.6 : 0] })
+          })
+        }),
+      )
+      window.ready = motion.ready
+      motion.still()
+    </script>
+  </body>
+</html>

@@ -1,0 +1,32 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="UTF-8" />
+    <title>Three lines</title>
+    <style>html, body { margin: 0; } canvas { display: block; }</style>
+  </head>
+  <body>
+    <canvas id="c" width="1080" height="1920"></canvas>
+    <script src="../kc-parts.js"></script>
+    <script src="../motion.js?v=2"></script>
+    <script>
+      const { g, W, H, S } = motion.page()
+      const left = W / 2 - S * 0.38
+      const lines = ['One line here', 'One more here', 'And a third'].flatMap((text, i) => {
+        const [from, middle] = [0.1 + i * 0.3, H / 2 + (i - 1) * S * 0.2 - S * 0.035]
+        return [
+          { id: `marker-${i + 1}`, lane: 'layout', label: `marker ${i + 1}`, from, x: left, y: middle - S * 0.035, w: S * 0.05, h: S * 0.07, color: '#3f6f8f', ease: 'settle' },
+          { id: `line-${i + 1}`, lane: 'type', text, from: from + 0.08, x: left + S * 0.1, y: middle - S * 0.0542, w: S * 0.62, h: S * 0.11, size: S * 0.095, color: '#1d1c1a', ease: 'settle' },
+        ]
+      })
+
+      window.TOTAL = 2.4
+      window.renderAt = kcParts([{ id: 'paper', lane: 'light', label: 'paper', from: 0, color: '#e9e6df' }, ...lines], (t, { paper, ...rest }) => {
+        motion.ground(g, t, paper)
+        for (const part of Object.values(rest)) part.lane === 'type' ? motion.words(g, t, part) : motion.block(g, t, part)
+      })
+      window.ready = motion.ready
+      motion.still()
+    </script>
+  </body>
+</html>

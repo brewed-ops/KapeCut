@@ -1,0 +1,52 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="UTF-8" />
+    <title>Cold</title>
+    <style>html, body { margin: 0; } canvas { display: block; }</style>
+  </head>
+  <body>
+    <canvas id="c" width="1080" height="1920"></canvas>
+    <script src="../kc-parts.js"></script>
+    <script src="../kape.js"></script>
+    <script src="../motion.js"></script>
+    <script>
+      const { W, H, S } = motion.page()
+      const { mix, spring, ring, smooth, out, into, clamp, C } = motion
+      motion.speaker(null) // your own video instead of KAPE: motion.speaker(kcVideo('../speaker.mp4')), see style.md
+      const SAY = [[1.75, 2.2, 'Cold.', 1]]
+      const SIP = 0.75
+      const OUT = 2.75 // the last of the light goes
+
+      window.TOTAL = 4.1
+      window.EVENTS = [{ name: 'the sip', t: SIP }, { name: 'cold', t: 1.75 }, { name: 'the light goes out', t: OUT }]
+      window.renderAt = kcParts(
+        [
+          { id: 'heat', lane: 'type', text: '36°', from: -1, x: S * 0.06, y: S * 0.06, w: S * 0.86, h: S * 0.5, size: S * 0.46, color: C.hot },
+          { id: 'cold', lane: 'type', text: '*Cold.*', from: 1.75, x: S * 0.1, y: S * 1.14, w: S * 0.8, h: S * 0.4, size: S * 0.42, color: '#dfe8ff' },
+          { id: 'caption', lane: 'type', text: 'the word that is said', from: 0, x: W / 2 - S * 0.4, y: S * 1.5, w: S * 0.8, h: S * 0.08, size: S * 0.052, color: C.ink },
+          { id: 'speaker', lane: 'layout', label: 'the speaker', from: 0, x: 0, y: 0, w: W, h: H, color: C.paper, startAt: 10.9 },
+        ],
+        motion.film((g, u, p) => {
+          const now = motion.now
+          const heat = mix(36, 24, smooth(now / 2.6))
+          const dying = now > OUT - 0.5 && now < OUT ? (motion.hash(Math.floor(now * 24)) < 0.5 ? 0.15 : 1) : now >= OUT ? 0 : 1
+          const pan = S * 0.03 * smooth(u / 4.1)
+          motion.camera(g, { zoom: 1.03 + 0.05 * smooth(u / 4.1) }, () => {
+            motion.scene(g, u, p.speaker, {
+              eye: [W * 0.5, S * 0.98], pix: 5, pan, deg: heat, on: dying, lampAt: [0, -1.2],
+              act: { say: SAY, blink: [0.3, 1.45, 2.5, 3.35], pose: [[-9, 'hips'], [SIP, 'sip-cold'], [1.62, 'hips'], [OUT + 0.15, 'whoa'], [3.5, 'facepalm']] },
+              between: (g) => {
+                for (let i = 0; i < 20; i++) motion.hang(g, u, i, { pan, deg: heat, on: dying, drop: i === 1 ? 3.05 : Infinity })
+                motion.number(g, u, p.heat, heat, { on: dying, swing: 0.8 * Math.sin(u * 1.6), dx: pan * -0.25 })
+              },
+              front: (g) => motion.weave(g, u, p.cold, { near: true, gone: OUT }),
+            })
+          }, [W * 0.5, S * 0.9])
+        }),
+      )
+      window.ready = motion.ready
+      motion.still()
+    </script>
+  </body>
+</html>

@@ -6,6 +6,7 @@ import type { AddressInfo } from 'node:net'
 import { homedir, tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { launch } from './launch'
+import { openSettings } from './menu'
 
 const current = JSON.parse(readFileSync(resolve('package.json'), 'utf8')).version as string
 const installer = Buffer.from('not a real installer')
@@ -15,7 +16,7 @@ const feedFor = (version: string) =>
   `version: ${version}\nfiles:\n  - url: kapecut-${version}.exe\n    sha512: ${sha512}\n    size: ${installer.length}\n` +
   `path: kapecut-${version}.exe\nsha512: ${sha512}\nreleaseDate: '2026-11-24T00:00:00.000Z'\n`
 
-test('Settings > Updates: the launch check, Check for updates, and the next step (Update then Restart, or the Mac Release page)', async () => {
+test('Settings > Updates: the launch check, Check for updates, and the next step (Update then Restart, or the line a Mac installs with)', async () => {
   // The fake feed: a failure at launch, then whatever version `latest` names.
   let latest: string | null = null
   const server = createServer((req, res) => {
@@ -30,7 +31,7 @@ test('Settings > Updates: the launch check, Check for updates, and the next step
   writeFileSync(config, `provider: generic\nurl: http://127.0.0.1:${(server.address() as AddressInfo).port}/\nupdaterCacheDirName: ${cacheDir}\n`)
   const { app, page } = await launch({ env: { KAPECUT_UPDATE_CONFIG: config }, waitForExport: false })
   try {
-    await page.getByRole('button', { name: 'Settings', exact: true }).click()
+    await openSettings(page)
     const panel = page.getByRole('dialog', { name: 'Settings' })
     await panel.getByRole('navigation').getByRole('button', { name: 'Updates' }).click()
     await expect(panel.locator('#settings-title')).toHaveText('Updates')
@@ -47,20 +48,20 @@ test('Settings > Updates: the launch check, Check for updates, and the next step
     await panel.getByRole('button', { name: 'Check for updates' }).click()
     await expect(text).toHaveText(/^v9\.9\.9 is out\./)
     if (process.platform === 'darwin') {
-      // Ad-hoc signed: no install, the Release page opens in the browser instead.
-      await app.evaluate(({ shell }) => {
-        const g = globalThis as { opened?: string[] }
-        g.opened = []
-        shell.openExternal = (async (url: string) => void g.opened!.push(url)) as typeof shell.openExternal
+      // Ad-hoc signed: no install. The line is copied and Terminal opens; both are stand-ins here.
+      await app.evaluate(({ clipboard, shell }) => {
+        const did = ((globalThis as { did?: string[] }).did = [] as string[])
+        clipboard.writeText = async (text) => void did.push(text)
+        shell.openPath = async (path) => (did.push(path), '')
       })
       await expect(panel.getByRole('button', { name: 'Update to v9.9.9' })).toHaveCount(0)
-      await panel.getByRole('button', { name: 'Open Release page' }).click()
+      await panel.getByRole('button', { name: 'Copy the line and open Terminal' }).click()
       await expect
-        .poll(() => app.evaluate(() => (globalThis as { opened?: string[] }).opened))
-        .toEqual(['https://github.com/brewed-ops/KapeCut/releases/tag/v9.9.9'])
+        .poll(() => app.evaluate(() => (globalThis as { did?: string[] }).did))
+        .toEqual(['curl -fsSL https://kapecut.brewedops.cloud/install.sh | bash', '/System/Applications/Utilities/Terminal.app'])
     } else {
       // Nothing downloads before the click.
-      await expect(panel.getByRole('button', { name: 'Open Release page' })).toHaveCount(0)
+      await expect(panel.getByRole('button', { name: 'Copy the line and open Terminal' })).toHaveCount(0)
       await panel.getByRole('button', { name: 'Update to v9.9.9' }).click()
       await expect(text).toHaveText('v9.9.9 is downloaded.', { timeout: 15_000 })
       // Not clicked: it would quit the app and run the "installer".

@@ -1,0 +1,397 @@
+import type { SpawnOptions } from 'node:child_process'
+import { existsSync, readdirSync, realpathSync } from 'node:fs'
+import { dirname, join, posix, relative, sep, win32 } from 'node:path'
+import type { Os } from '../renderer/setup/setup'
+import { inside } from './file-under'
+import { jsonStrings } from './json-strings'
+
+// The Agents KapeCut can start itself (ADR 0016): how each is started, and what its stream of JSON lines says as the few
+// events of our own. Nothing here runs anything; agent-run.ts does.
+
+export const RUNNABLE = ['claude', 'codex'] as const
+export type AgentName = (typeof RUNNABLE)[number]
+
+/**
+ * What a run says. why: what a command is for, in the Agent's own words, when it gave any that are plain. file: '/'-separated in the Project, null when it is no file of it. resets: an ISO time. message: a plain
+ * sentence for the user. detail: the program's own words, without anything that looks like a credential.
+ */
+export type AgentEvent =
+  | { kind: 'started' }
+  | { kind: 'says'; text: string }
+  | { kind: 'does'; what: 'reads' | 'writes' | 'runs'; file: string | null; why?: string }
+  /** It has begun to write this file; `does` follows once all of it is there. Only Claude tells. */
+  | { kind: 'begins'; what: 'writes'; file: string }
+  | { kind: 'needs-sign-in'; message: string }
+  | { kind: 'plan-used-up'; message: string; resets?: string }
+  | { kind: 'done' }
+  | { kind: 'failed'; reason: Failure; message: string; detail?: string }
+/**
+ * What is heard beside the events, for the page alone: it is in no log. types: more of the text of a Scene page while the Agent writes it, only Claude
+ * tells. over: on the first piece of an Edit, the words of the file it takes the place of. thinks: what it had in hand is done, and it thinks on.
+ * thought: its own summary of the thought at hand, all of it so far, only its last MOST_THOUGHT characters. Some models give it in one piece at the end. readies: it writes a command.
+ * waits: its maker's service does not answer, and it tries again by itself.
+ */
+export type AgentAside = { kind: 'types'; file: string; text: string; over?: string } | { kind: 'thinks' } | { kind: 'thought'; text: string } | { kind: 'readies' } | { kind: 'waits'; why: 'offline' | 'busy' }
+/** stopped: by the user, a closed Project or quitting. settings: the user's or their company's own hooks or settings. old:
+ *  the program does not know what KapeCut asks of it. silent: nothing came for too long. wrong-plan: the account's plan does
+ *  not have this program. */
+type Failure = 'wrong-plan' | 'stopped' | 'not-installed' | 'settings' | 'old' | 'offline' | 'silent' | 'crashed'
+export type Heard = AgentEvent
+export type End = Extract<AgentEvent, { kind: 'needs-sign-in' | 'plan-used-up' | 'done' | 'failed' }>
+
+/** The names the user knows them by. */
+export const CALLED: Record<AgentName, string> = { claude: 'Claude', codex: 'ChatGPT' }
+
+export const failed = (agent: AgentName, reason: Failure, detail?: string): End => {
+  const name = CALLED[agent]
+  const message = {
+    stopped: `${name} was stopped. What it finished is kept.`,
+    'not-installed': `${name} is not installed on this computer.`,
+    settings: `${name} cannot work with the way it is set up on this computer. Use another AI, or ask the person who looks after this computer.`,
+    old: `This version of ${name} is too old for KapeCut. Get the new one, or use another AI.`,
+    offline: `${name} could not reach the internet. Check your connection, then press Go on.`,
+    silent: `${name} said nothing for a long time, so KapeCut stopped it. Press Go on to go on where it was.`,
+    crashed: `${name} stopped before it was done. Press Go on to go on where it was.`,
+    'wrong-plan': `Your ${name} account’s plan does not work here. Use another account or another AI.`,
+  }[reason]
+  return { kind: 'failed', reason, message, detail }
+}
+
+const SIGN_IN = /not logged in|\/login\b|(log|sign) ?in again|login (has )?expired|failed to authenticate|authentication_failed|invalid (api key|authentication)|\b401\b|oauth (token|session)/i
+const PLAN = /hit your .*(limit|cap|budget)|(?<!not your )usage limit|out of credits|credit balance|quota exceeded|spend (limit|cap)|exceeds your group.s budget/i
+const WRONG_PLAN = /to use codex with your chatgpt plan|upgrade to (plus|pro)\b|not have access to claude|claude code access has not been granted/i
+const OLD = /unknown option|unexpected argument|unrecognized (option|subcommand)|invalid value .* for '--/i
+const SETTINGS = /\bhooks?\b|\b(error|invalid|failed|cannot|can.t|could not|required|denied|blocked|refused)\b.*\b(settings|config(uration)?|managed|policy|requirements|sandbox)\b/i
+export const OFFLINE = /unable to connect|ENOTFOUND|ECONNREFUSED|ETIMEDOUT|EAI_AGAIN|error sending request|stream disconnected|waiting for network|network is unreachable/i
+
+/** Why a run ended without being done, from the program's own error words (never the Agent's answers). */
+export function meaning(agent: AgentName, words: string): End {
+  // Claude warns about its sandbox on every run: that explains nothing.
+  const lines = words.split('\n').map((l) => l.trim()).filter((l) => l && !l.startsWith('⚠'))
+  const text = lines.join('\n')
+  if (PLAN.test(text)) return { kind: 'plan-used-up', message: `Your ${CALLED[agent]} plan is used up for now. Go on when it is back, or use another AI.` }
+  if (WRONG_PLAN.test(text)) return failed(agent, 'wrong-plan') // before sign-in: Claude's words for it name /login too
+  if (SIGN_IN.test(text)) return { kind: 'needs-sign-in', message: `Sign in to ${CALLED[agent]} to go on.` }
+  const why: Failure = OLD.test(text) ? 'old' : SETTINGS.test(text) ? 'settings' : OFFLINE.test(text) ? 'offline' : 'crashed'
+  const test = { old: OLD, settings: SETTINGS, offline: OFFLINE, crashed: /(?:)/ }[why]
+  const line = lines.filter((l) => test.test(l)).pop()
+  return failed(agent, why, line && scrub(line).slice(0, 300))
+}
+
+/** Words without what looks like a credential or an email address. */
+export const scrub = (words: string) =>
+  words
+    .replace(/\bBearer\s+\S+/gi, '[hidden]')
+    .replace(/\b(sk|sess|rk|pk|ghp|gho|ghs|github_pat|xox[a-z])[-_][\w-]{6,}/gi, '[hidden]')
+    .replace(/\beyJ[\w-]*(\.[\w-]*)*/g, '[hidden]')
+    .replace(/[\w.+-]+@[\w-]+(\.[\w-]+)+/g, '[hidden]')
+    .replace(/[A-Za-z0-9_+=-]{28,}/g, (s) => (/\d/.test(s) && /[a-z]/i.test(s) ? '[hidden]' : s))
+
+/** One line of the log on disk. Field by field: the Agent's words, files and errors may hold a secret, so none is in it. */
+export function logLine(agent: AgentName, e: AgentEvent, now = Date.now()) {
+  const more = e.kind === 'does' ? { what: e.what } : e.kind === 'failed' ? { reason: e.reason } : {}
+  return `${JSON.stringify({ at: new Date(now).toISOString(), agent, kind: e.kind, ...more })}\n`
+}
+
+type Any = Record<string, any>
+const obj = (v: unknown): Any => (v && typeof v === 'object' ? v : {})
+const list = (v: unknown): unknown[] => (Array.isArray(v) ? v : [])
+const str = (v: unknown) => (typeof v === 'string' ? v : '')
+
+const TOOLS: Record<string, 'reads' | 'writes' | 'runs'> = { Read: 'reads', Glob: 'reads', Grep: 'reads', Write: 'writes', Edit: 'writes', NotebookEdit: 'writes', Bash: 'runs', PowerShell: 'runs' }
+
+const MOST_THOUGHT = 2000
+/** What a command is for, when the Agent said so in plain words: nothing with a path, a flag or a piece of code in it. */
+const purpose = (words: unknown) => {
+  const line = scrub(str(words).replace(/\s+/g, ' ').trim())
+  return line && line.length <= 120 && !/[/\\`$|<>{}=]|--|\.\w/.test(line) ? { why: line } : {}
+}
+
+const MOST_TYPED = 400_000 // characters of one page that are told while it is written; the saved file has the rest
+const isPage = (file: string) => /^[^.].*\.html?$/i.test(file) && !file.startsWith('style/')
+
+/** Reads one run's lines, each already parsed. A line of an unknown shape says nothing. project: as the Agent knows it. aside: hears what is no event. */
+export function reader(agent: AgentName, project: string, aside: (a: AgentAside) => void = () => {}): (line: unknown) => Heard[] {
+  const path = /^[a-z]:\\/i.test(project) ? win32 : posix
+  const inProject = (file: unknown) => {
+    if (!str(file)) return null
+    const at = path.resolve(project, str(file))
+    return inside(project, at, path) ? path.relative(project, at).replaceAll('\\', '/') : null
+  }
+  const says = (text: unknown): Heard[] => (str(text).trim() ? [{ kind: 'says', text: scrub(str(text).trim()) }] : [])
+
+  let resets: string | undefined
+  let writing: { index: unknown; feed: (json: string) => void } | undefined // what a tool that writes is given
+  let out: Heard[] = []
+  /** Takes in the input of one Write or Edit as it comes. The file is said once its name is whole, its text from then on. */
+  const input = () => {
+    let [path, over, kept, typed, told] = ['', '', '', 0, false]
+    let file: string | null | undefined // undefined: not known yet
+    const type = (more: string) => {
+      const text = more.slice(0, MOST_TYPED - typed)
+      typed += text.length
+      if (!text || !file || !isPage(file)) return
+      aside({ kind: 'types', file, text, ...(!told && over && { over }) })
+      told = true
+    }
+    return jsonStrings((name, piece, done) => {
+      if (name === 'file_path' || name === 'notebook_path') {
+        if (path.length < 4000) path += piece
+        if (!done || file !== undefined) return
+        file = inProject(path)
+        if (file) out.push({ kind: 'begins', what: 'writes', file })
+        type(kept)
+      } else if (name === 'old_string') over = (over + piece).slice(0, MOST_TYPED)
+      else if (name !== 'content' && name !== 'new_string') return
+      else if (file === undefined) kept = (kept + piece).slice(0, MOST_TYPED) // the text came before the name
+      else type(piece)
+    })
+  }
+  let thought = ''
+  /** Only up to its last whole word, so that what looks like a credential is seen whole before it is told. */
+  const thinks = (more: string, whole = false) => {
+    thought = (thought + more).slice(-10 * MOST_THOUGHT)
+    const text = scrub(whole ? thought : thought.slice(0, thought.search(/\s\S*$/) + 1)).trim().slice(-MOST_THOUGHT)
+    if (text && (whole || /\s/.test(more))) aside({ kind: 'thought', text })
+  }
+  const begins = (event: Any): Heard[] => {
+    if (event.type === 'message_start') aside({ kind: 'thinks' })
+    if (event.type === 'content_block_stop' && thought) (thinks('', true), (thought = ''))
+    if (event.type === 'content_block_delta' && obj(event.delta).type === 'thinking_delta') thinks(str(event.delta.thinking))
+    if (event.type === 'content_block_start') {
+      const { type, name } = obj(event.content_block)
+      thought = ''
+      if (type === 'thinking') aside({ kind: 'thinks' })
+      if (type === 'tool_use' && Object.hasOwn(TOOLS, str(name)) && TOOLS[name] === 'runs') aside({ kind: 'readies' })
+      writing = type === 'tool_use' && Object.hasOwn(TOOLS, str(name)) && TOOLS[name] === 'writes' ? { index: event.index, feed: input() } : undefined
+    }
+    out = []
+    if (event.type === 'content_block_delta' && event.index === writing?.index) writing?.feed(str(obj(event.delta).partial_json))
+    return out
+  }
+  const claude = (line: Any): Heard[] => {
+    if (line.type === 'system' && line.subtype === 'init') return [{ kind: 'started' }]
+    if (line.type === 'stream_event') return begins(obj(line.event))
+    if (line.type === 'system' && line.subtype === 'api_retry') {
+      const status = line.error_status
+      if (status === null) aside({ kind: 'waits', why: 'offline' })
+      else if (status === 429 || status >= 500) aside({ kind: 'waits', why: 'busy' })
+    }
+    if (line.type === 'rate_limit_event') {
+      const { status, resetsAt } = obj(line.rate_limit_info)
+      const at = status === 'rejected' && Number.isFinite(resetsAt) ? new Date(resetsAt * 1000) : null
+      resets = at && Number.isFinite(at.getTime()) ? at.toISOString() : undefined
+    }
+    // An error answer is the program's words, not Claude's; the result line says it again.
+    if (line.type === 'assistant' && !line.error)
+      return list(obj(line.message).content).flatMap((c): Heard[] => {
+        const { type, text, name, input } = obj(c)
+        if (type === 'text') return says(text)
+        const what = type === 'tool_use' && Object.hasOwn(TOOLS, str(name)) && TOOLS[name]
+        return what ? [{ kind: 'does', what, file: inProject(obj(input).file_path ?? obj(input).notebook_path), ...(what === 'runs' && purpose(obj(input).description)) }] : []
+      })
+    if (line.type === 'result') {
+      if (line.subtype === 'success' && !line.is_error) return [{ kind: 'done' }]
+      const end = meaning('claude', [str(line.result), ...list(line.errors).map(str)].join('\n'))
+      return [end.kind === 'plan-used-up' && resets ? { ...end, resets } : end]
+    }
+    return []
+  }
+  const codex = (line: Any): Heard[] => {
+    if (line.type === 'thread.started') return [{ kind: 'started' }]
+    if (line.type === 'turn.completed') return [{ kind: 'done' }]
+    if (line.type === 'turn.failed') return [meaning('codex', str(obj(line.error).message))]
+    if (line.type === 'turn.started') aside({ kind: 'thinks' })
+    if (line.type === 'error' && (OFFLINE.test(str(line.message)) || /reconnect/i.test(str(line.message)))) aside({ kind: 'waits', why: 'offline' })
+    const item = obj(line.item)
+    if (line.type === 'item.started' && item.type === 'command_execution') return [{ kind: 'does', what: 'runs', file: null }]
+    if (line.type === 'item.completed' && (item.type === 'command_execution' || item.type === 'file_change')) aside({ kind: 'thinks' })
+    if (line.type !== 'item.completed') return [] // an 'error' line too: Codex tries again by itself, and says turn.failed when it gives up
+    if (item.type === 'agent_message') return says(item.text)
+    if (item.type === 'reasoning') thinks(str(item.text), true), (thought = '')
+    if (item.type === 'file_change') return list(item.changes).map((c) => ({ kind: 'does', what: 'writes', file: inProject(obj(c).path) }))
+    return []
+  }
+  const read = { claude, codex }[agent]
+  return (line) => read(obj(line))
+}
+
+/**
+ * The flags. All fixed but settings, a file of KapeCut's own: the job itself goes in on standard input. Nothing of the owner's
+ * settings is loaded: their lists of extra folders, allowed commands and servers would add to ours and let a run write
+ * elsewhere. Their sign-in stays. job 'study' (#117): it looks at pictures of somebody else's video and writes what it sees, so it gets
+ * what that takes and no more. limits: what Codex may reach, for a version that can be told (readsLimited).
+ */
+export function agentArgs(agent: AgentName, os: Os, settings: string, job: 'film' | 'look' | 'ask' | 'study' = 'film', limits?: Reach): string[] {
+  if (agent === 'claude') {
+    // Claude has no sandbox on Windows, so no command there could be kept in the Project: file tools only.
+    const tools = job === 'study' ? 'Read,Write' : `Read,Edit,Write,Glob,Grep${os === 'win' ? '' : ',Bash'}`
+    return ['-p', '--output-format', 'stream-json', '--verbose', ...(job === 'study' ? [] : ['--include-partial-messages']), '--permission-mode', 'acceptEdits', '--tools', tools, '--setting-sources', '', '--settings', settings, '--strict-mcp-config', '--disable-slash-commands', '--no-chrome']
+  }
+  const config = [
+    'approval_policy=never', // what the sandbox refuses stays refused: nobody is there to say yes
+    // It has a temp folder of its own (agentEnv). A profile and --sandbox do not go together: with both, the profile is passed over.
+    ...(limits ? ['default_permissions=kapecut', `permissions.kapecut.filesystem=${codexReach(limits)}`] : ['sandbox_workspace_write.exclude_slash_tmp=true']),
+    'project_doc_max_bytes=0', // an AGENTS.md in the Project may be a stranger's
+    'shell_environment_policy.ignore_default_excludes=false', // its commands do not get names with KEY, SECRET or TOKEN
+    // These work outside the sandbox. By -c, as an unknown name there is no error in an older version.
+    ...['hooks', 'apps', 'plugins', 'browser_use', 'computer_use'].map((f) => `features.${f}=false`),
+    // The sandbox that asks for no administrator: the newest where Windows has it.
+    ...(os === 'win' ? ['features.prefer_mxc=true', 'windows.sandbox=unelevated'] : []),
+    ...(job === 'ask' ? ['model_reasoning_effort=low'] : []), // a small change needs no long thought
+  ]
+  return ['exec', '--json', ...(limits ? [] : ['--sandbox', 'workspace-write']), '--skip-git-repo-check', '--ignore-user-config', '--ignore-rules', '--color', 'never', ...config.flatMap((c) => ['-c', c]), '-']
+}
+
+/**
+ * What an Agent may reach on the disk (ADR 0024), beside what the system itself needs. writes: the Project and the temp folder of the run.
+ * reads: the instructions. tools: where the programs are that it and its commands start (toolFolders).
+ */
+export type Reach = { project: string; tmp: string; reads: string[]; tools: string[] }
+
+// The Project by its name for the folder it is started in: a path with [ ] or * in it is read as a pattern, and refused.
+const codexReach = ({ tmp, reads, tools }: Reach) =>
+  `{${[[':minimal', 'read'], ...[...reads, ...tools].map((p) => [p, 'read']), [tmp, 'write']].map((l) => l.map((v) => JSON.stringify(v)).join('=')).join(',')},":workspace_roots"={"."="write"}}`
+
+/** Where these programs really are, when that is in the home folder. */
+export const realFolders = (programs: (string | null)[], home: string, real: (path: string) => string = realpathSync) =>
+  [...new Set(programs.flatMap((p) => (p ? [dirname(real(p))] : [])))].filter((dir) => inside(home, dir))
+
+/** Homebrew's and MacPorts' programs, which are not of the system. Not all they keep: their `var` has databases, their `etc` settings. */
+export function sharedTools(tops = ['/opt/homebrew', '/usr/local', '/home/linuxbrew/.linuxbrew', '/opt/local']): string[] {
+  const own = /^(bin|sbin|opt|Cellar|Caskroom|Frameworks|lib|libexec|share)$/
+  const within = (dir: string, name: RegExp) => {
+    try {
+      return readdirSync(dir).filter((d) => name.test(d)).map((d) => join(dir, d))
+    } catch {
+      return [] // not on this computer
+    }
+  }
+  const system = ['/System/Library/OpenSSL', '/etc/ssl'].filter((d) => existsSync(d)) // without its settings Node does not start
+  return [...system, ...tops.flatMap((top) => [...within(top, own), ...within(join(top, 'etc'), /^(openssl|ca-certificates|fonts$)/)])]
+}
+
+/** Codex knows permission profiles from 0.138 on. On Windows they are not tried yet, so there it runs as before (ADR 0024). version: what `codex --version` says. */
+export function readsLimited(os: Os, version: string, { tmp, reads, tools }: Reach) {
+  const [, major, minor] = /(\d+)\.(\d+)\.\d+/.exec(version) ?? []
+  return os !== 'win' && (Number(major) > 0 || Number(minor) >= 138) && ![tmp, ...reads, ...tools].some((p) => /[[\]*?]/.test(p))
+}
+
+/**
+ * The settings Claude runs with. Its file tools ask before they read outside the Project, and nobody is there to say yes, so only the instructions
+ * are named. Its commands keep out of the home folder but for `can`; a version that does not know a name here passes over it. own: the names in
+ * its environment that no command gets. (blockReadsOutsideWorkingDirectories would do for both, but then Claude refuses most commands with node or a variable.)
+ */
+export function claudeSettings(os: Os, can: Reach, own: string[] = []) {
+  const rule = (path: string) => {
+    const from = os === 'win' ? path.replace(/^([a-z]):/i, (_, d: string) => `/${d.toLowerCase()}`).replaceAll('\\', '/') : path
+    return `Read(/${from.replace(/[[\]*?!\\]/g, '\\$&')}/**)`
+  }
+  return {
+    permissions: { allow: can.reads.map(rule), blockWritesOutsideWorkingDirectories: true, disableBypassPermissionsMode: 'disable' },
+    disableAllHooks: true,
+    showThinkingSummaries: true, // its thoughts come in plain words, at no cost (ADR 0027)
+    ...(os !== 'win' && {
+      sandbox: {
+        enabled: true,
+        failIfUnavailable: true,
+        autoAllowBashIfSandboxed: true,
+        allowUnsandboxedCommands: false,
+        filesystem: { denyRead: ['~/'], allowRead: [can.project, can.tmp, ...can.reads, ...can.tools] },
+        credentials: { envVars: own.map((name) => ({ name, mode: 'deny' })) },
+      },
+    }),
+  }
+}
+
+/**
+ * The folders in the home folder that these programs need to start, each a real path. A version manager's hidden folder (.nvm, .volta) counts
+ * whole, as its programs are small ones that look for the real one there; else the folder of the program, or the one that holds its `bin`.
+ */
+export function toolFolders(programs: (string | null)[], home: string, real: (path: string) => string = realpathSync): string[] {
+  const found = new Set<string>()
+  for (const program of programs)
+    for (const path of program ? [program, real(program)] : []) {
+      const parts = relative(home, path).split(sep)
+      if (!inside(home, path) || parts.length < 2) continue
+      const folder = dirname(path)
+      const shared = ['.local', '.config', '.cache', '.claude', '.codex'].includes(parts[0])
+      const above = dirname(folder)
+      if (parts[0].startsWith('.') && !shared) found.add(join(home, parts[0]))
+      else found.add(/[\\/](bin|shims)$/.test(folder) && ![home, join(home, '.local')].includes(above) ? above : folder)
+    }
+  return [...found]
+}
+
+/**
+ * How long Claude thinks before it acts. At its own setting it planned a whole film for 142 of the 210 s before the first Scene (#118). In the
+ * environment, as an older version passes over a name it does not know there and stops at a flag. The study keeps Claude's own.
+ */
+export const effortEnv = (job: 'film' | 'look' | 'ask' | 'study') => (job === 'study' ? {} : { CLAUDE_CODE_EFFORT_LEVEL: job === 'ask' ? 'low' : 'medium' })
+
+type Env = Record<string, string | undefined>
+// All an Agent gets of the user's environment (ADR 0024): what programs need to start, find their files and reach the internet. A key or token
+// for something else stays here. Windows writes names in any case.
+const ITS = new RegExp(
+  `^(${[
+    'PATH|HOME|USER|LOGNAME|SHELL|TERM|COLORTERM|LANG|LANGUAGE|LC_\\w+|TZ|TMPDIR|TMP|TEMP|PWD|__CF_USER_TEXT_ENCODING|XDG_\\w+',
+    'PATHEXT|USERPROFILE|USERNAME|USERDOMAIN|HOMEDRIVE|HOMEPATH|APPDATA|LOCALAPPDATA|PROGRAMDATA|ALLUSERSPROFILE|PUBLIC|PROGRAMFILES(\\(X86\\))?|PROGRAMW6432|COMMONPROGRAMFILES(\\(X86\\))?|COMMONPROGRAMW6432',
+    'SYSTEMROOT|SYSTEMDRIVE|WINDIR|COMSPEC|OS|COMPUTERNAME|NUMBER_OF_PROCESSORS|PROCESSOR_\\w+|PSMODULEPATH',
+    'DISPLAY|WAYLAND_DISPLAY|DBUS_SESSION_BUS_ADDRESS|BROWSER', // Linux: the sign-in page and where a sign-in is kept
+    '(HTTPS?|ALL|NO|FTP)_PROXY|SSL_CERT_(FILE|DIR)|CURL_CA_BUNDLE|REQUESTS_CA_BUNDLE|GIT_SSL_CAINFO|NODE_EXTRA_CA_CERTS|NODE_USE_SYSTEM_CA|NODE_OPTIONS',
+    '(NVM|FNM|VOLTA|ASDF|MISE|NODENV|BUN|PNPM|HOMEBREW)_(DIR|BIN|HOME|DATA_DIR|ROOT|INSTALL|PREFIX|MULTISHELL_PATH)', // where a version manager has the programs
+    'STAND_IN(_DIR|_STREAMS|_HOME)?', // our tests' own Agent
+  ].join('|')})$`,
+  'i',
+)
+// Each Agent's own: a sign-in by key, a company's address, where it keeps its files. A cloud account goes along only when Claude is told to use it.
+const OWN: Record<AgentName, RegExp> = { claude: /^(ANTHROPIC|CLAUDE)_/i, codex: /^(OPENAI|CODEX)_/i }
+const CLOUD: [flag: string, names: RegExp][] = [
+  ['CLAUDE_CODE_USE_BEDROCK', /^AWS_/i],
+  ['CLAUDE_CODE_USE_MANTLE', /^AWS_/i],
+  ['CLAUDE_CODE_USE_VERTEX', /^(GOOGLE_|GCLOUD_|CLOUDSDK_|CLOUD_ML_|VERTEX_)/i],
+  ['CLAUDE_CODE_USE_FOUNDRY', /^AZURE_/i],
+]
+// Those of a Claude session KapeCut itself was started from.
+const NOT_ITS = /^(CLAUDE_PID|CLAUDE_CODE_(ENTRYPOINT|EXECPATH|SESSION\w*|CHILD\w*|MESSAGING\w*|STARTER\w*))$/
+
+const clouds = (agent: AgentName, env: Env) => (agent === 'claude' ? CLOUD.filter(([flag]) => env[flag] && !/^(0|false)$/i.test(env[flag])).map(([, names]) => names) : [])
+
+export function itsEnv(agent: AgentName, env: Env): Env {
+  const names = [ITS, OWN[agent], ...clouds(agent, env)]
+  return {
+    ...Object.fromEntries(Object.entries(env).filter(([name]) => !NOT_ITS.test(name) && names.some((n) => n.test(name)))),
+    NoDefaultCurrentDirectoryInExePath: '1', // Windows: a plain name is looked for on PATH only, never in the folder it works in, which is the Project
+  }
+}
+
+/** The names an Agent signs in with, which its commands have no use for. */
+export const signInNames = (agent: AgentName, env: Env) =>
+  Object.keys(itsEnv(agent, env)).filter((name) => (OWN[agent].test(name) && /KEY|TOKEN|SECRET|PASSWORD|HEADERS|CREDENTIAL/i.test(name)) || clouds(agent, env).some((n) => n.test(name)))
+
+/** tmp: a folder of this run alone, so what it needs beside the Project is not the whole temp folder. first: folders to
+ *  look for programs in before the user's own, off Windows: a version manager's folder on PATH may be a link its commands cannot follow. */
+export const agentEnv = (agent: AgentName, env: Env, tmp: string, first: string[] = []): Env => ({
+  ...itsEnv(agent, env),
+  ...(first.length && { PATH: [...first, env.PATH].join(':') }),
+  TMPDIR: tmp,
+  TMP: tmp,
+  TEMP: tmp,
+  CLAUDE_CODE_TMPDIR: tmp,
+  CLAUDE_CODE_DISABLE_BACKGROUND_TASKS: '1', // done is done
+  CLAUDE_CODE_DISABLE_AUTO_MEMORY: '1', // it is kept outside the Project
+})
+
+/**
+ * What starts the program at path. An npm install on Windows is a .cmd, which only cmd.exe runs, and cmd reads the line by its
+ * own rules: so each argument is quoted, and every special character, the quotes too, has a caret. That leaves no way in for
+ * an & or a %NAME% of a folder's name. A quote or a line break cannot be made safe, and none of ours has one.
+ */
+export function launchLine(path: string, args: string[], os: Os, env: Env): { file: string; args: string[]; options: SpawnOptions } {
+  if (os !== 'win' || !/\.(cmd|bat)$/i.test(path)) return { file: path, args, options: { windowsHide: true, detached: os !== 'win' } } // detached: a process group of its own, to end as one
+  if ([path, ...args].some((a) => /["\r\n]/.test(a))) throw new Error('A quote or line break cannot go to a .cmd')
+  const quoted = (a: string) => `"${a.replace(/\\+$/, '$&$&')}"`.replace(/[()[\]%!^"`<>&|;, *?]/g, '^$&')
+  const line = [path, ...args].map(quoted).join(' ')
+  const cmd = win32.join(env.SystemRoot ?? 'C:\\Windows', 'System32', 'cmd.exe')
+  return { file: cmd, args: ['/d', '/v:off', '/s', '/c', `"${line}"`], options: { windowsHide: true, detached: false, windowsVerbatimArguments: true } }
+}

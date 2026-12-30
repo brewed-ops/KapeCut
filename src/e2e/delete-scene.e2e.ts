@@ -3,6 +3,7 @@ import { launch } from './launch'
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import type { Saved } from '../main/saved-news'
 
 const sceneHtml = (color: string) => `<canvas id="c" width="200" height="200"></canvas><script>
   const g = document.getElementById('c').getContext('2d')
@@ -46,7 +47,8 @@ async function recordForwarded(app: ElectronApplication) {
     g.forwarded = []
     const wc = BrowserWindow.getAllWindows()[0].webContents
     const send = wc.send.bind(wc)
-    wc.send = (channel: string, ...args: unknown[]) => (channel === 'file-saved' && g.forwarded.push(String(args[0]) + (args[1] ? ' (own)' : '')), send(channel, ...args))
+    const said = ({ file, by }: Saved) => file + (by === 'kapecut' ? ' (own)' : '')
+    wc.send = (channel: string, ...args: unknown[]) => (channel === 'fileSaved' && g.forwarded.push(said(args[0] as Saved)), send(channel, ...args))
   })
   return () => app.evaluate(() => (globalThis as unknown as { forwarded: string[] }).forwarded)
 }
@@ -181,6 +183,30 @@ test('the last Scene cannot be deleted: its button is off with a tooltip, and ma
     expect(readJson(dir, 'project.json').scenes).toEqual(['a.html'])
     expect(await trashed(app)).toEqual([])
     expect(existsSync(join(dir, 'a.html'))).toBe(true)
+  } finally {
+    await app.close()
+  }
+})
+
+test('the last Scene that is on cannot be deleted, by its trash, key or menu, and it says why; another one on frees it', async () => {
+  const dir = project(['a.html', 'b.html'])
+  writeFileSync(join(dir, 'project.json'), JSON.stringify({ size: { w: 200, h: 200 }, fps: 30, scenes: ['a.html', { file: 'b.html', off: true }] }))
+  const { app, page } = await launch({ project: dir })
+  try {
+    const why = 'A film needs at least one Scene that is on. Turn another one on first'
+    const del = rows(page).nth(0).locator('.del')
+    await rows(page).nth(0).hover()
+    await expect(del).toBeDisabled()
+    await expect(del).toHaveAttribute('title', why)
+    await seekButton(page, 0).click()
+    await page.keyboard.press('Delete')
+    await expect(page.getByRole('dialog', { name: 'Delete Scene' })).toBeHidden()
+    await expect(page.locator('#scenes-status')).toHaveText(why)
+    // The one that is off may go, and once it is on so may this one.
+    await expect(rows(page).nth(1).locator('.del')).toBeEnabled()
+    await rows(page).nth(1).getByRole('button', { name: 'Turn on b.html' }).click()
+    await expect(del).toBeEnabled()
+    await expect(page.locator('#scenes-status')).toHaveText('')
   } finally {
     await app.close()
   }

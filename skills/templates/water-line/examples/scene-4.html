@@ -1,0 +1,75 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="UTF-8" />
+    <title>The floor lets go</title>
+    <style>html, body { margin: 0; } canvas { display: block; }</style>
+  </head>
+  <body>
+    <canvas id="c" width="1080" height="1920"></canvas>
+    <script src="../kc-parts.js"></script>
+    <script src="../wispy.js"></script>
+    <script src="../motion.js?v=1"></script>
+    <script>
+      const { W, H, S } = motion.page()
+      const { mix, smooth, clamp, out, into, ring, spring, keys, C, SHELF, DEEP } = motion
+
+      window.TOTAL = 4.3
+      window.EVENTS = [{ name: 'one drop', t: 1.7 }, { name: 'it floats', t: 1.8 }]
+      window.renderAt = kcParts(
+        [
+          { id: 'words', lane: 'type', text: 'Then one night', from: 0.1, to: 1.5, x: W / 2 - S * 0.44, y: H / 2 - S * 0.56, w: S * 0.88, h: S * 0.13, size: S * 0.104, color: C.white, ease: 'pop' },
+          { id: 'words-2', lane: 'type', text: 'the floor let go.', from: 1.96, x: W / 2 - S * 0.44, y: H / 2 - S * 0.56, w: S * 0.88, h: S * 0.13, size: S * 0.104, color: C.white, ease: 'pop' },
+          { id: 'ghost', lane: 'layout', label: 'the ghost', from: 0, x: W / 2 - S * 0.09, y: H / 2, w: S * 0.166, h: S * 0.214, homeX: W / 2 - S * 0.09, homeY: H / 2, color: C.lamp, turn: 0 },
+        ],
+        motion.film((g, u, { words, 'words-2': more, ghost }) => {
+          const half = 0.17
+          const DROP = 1.7
+          const level = SHELF - 0.052 - 0.006 * out((u - 0.2) / 1.6) - 0.03 * smooth((u - DROP) / 1.4) - 0.05 * into((u - 3.1) / 1.2, 2)
+          const how = { swell: mix(0.0012, 0.006, smooth((u - DROP) / 1)), rings: [[DROP, -0.12, 0.034], [DROP + 0.35, 0.1, 0.02]] }
+          // a creak first; then it comes loose, all of it at once
+          const at = (v) => {
+            const k = smooth((v - DROP - 0.08) / 0.5)
+            const lv = SHELF - 0.052 - 0.006 * out((v - 0.2) / 1.6) - 0.03 * smooth((v - DROP) / 1.4) - 0.05 * into((v - 3.1) / 1.2, 2)
+            const x = 0.13 - 0.11 * smooth((v - DROP - 0.1) / 1.5)
+            const y = Math.min(SHELF, mix(SHELF, lv + 0.055 + motion.wave(x, v, how) * 1.2 - 0.016 * ring(v - DROP - 0.1, 7, 2), k))
+            return { x, y, r: 2.2 * ring(v - 1.05, 20, 7) + k * (6.5 * ring(v - DROP - 0.05, 5.2, 0.9) + 1.6 * Math.sin(v * 2.1)) }
+          }
+          const b = at(u)
+          const cam = { x: keys([[0, 0.04], [DROP, 0.03], [3.2, 0]], u), y: keys([[0, SHELF - 0.13], [DROP, SHELF - 0.14], [4.3, 1.715]], u), zoom: keys([[0, 1.42], [DROP, 1.52], [DROP + 0.4, 1.48], [3.6, 1.32]], u) }
+          const wake = DROP + 0.32
+          motion.view(g, cam, () => {
+            motion.back(g, { lamp: { x: b.x + 0.17, y: b.y - 0.24, k: 1 + 0.05 * Math.sin(u * 7) }, marks: [[1.72, '100'], [1.1, '200']] })
+            motion.waterBack(g, u, level, how)
+            motion.boat(g, b, half, (g) =>
+              motion.aboard(g, u, ghost, at, half, {
+                pose: [[-9, 'sleep'], [wake, 'fright'], [wake + 1.05, 'cheer']],
+                look: [[-9, 0, 0.3], [wake + 0.06, -0.9, 0.8], [wake + 0.45, 0.9, 0.8], [wake + 0.85, 0, 0.9], [wake + 1.1, 0, -0.2]],
+                move: (v) => {
+                  const joy = Math.max(0, Math.sin(clamp((v - wake - 1.05) / 0.3) * Math.PI)) + 0.6 * Math.max(0, Math.sin(clamp((v - wake - 1.42) / 0.26) * Math.PI))
+                  return { y: -joy * S * 0.06 - S * 0.012 * ring(v - wake, 16, 6), sy: 1 + 0.16 * ring(v - wake, 18, 6), sx: 1 - 0.1 * ring(v - wake, 18, 6) }
+                },
+                light: { color: C.lamp, x: 1, y: -0.2, k: 0.6 },
+                shade: 0.55,
+                seed: 3,
+              }), { swing: -b.r * 1.5 + 4 * Math.sin(u * 1.7) })
+            motion.water(g, u, level, how, { life: 0.25, lamp: { x: b.x + 0.17, k: 1 } })
+            motion.soil(g, u)
+            // the drop that was missing
+            const p = (u - DROP + 0.42) / 0.42
+            if (p > 0 && p < 1) motion.drop(g, -0.12, mix(SHELF - 0.95, level, p * p), 0.013, Math.PI / 2, 1.6 + p)
+            motion.splash(g, u, DROP, -0.12, level, 0.45, 8)
+          })
+          motion.caption(g, u, words, [0, 0.34, 0.62])
+          // the words lie on the same water now
+          motion.caption(g, u, more, [0, 0.26, 0.56, 0.82], () => {
+            const k = smooth((u - DROP) / 0.5)
+            return { y: S * 0.016 * Math.sin(u * 3.1) * k, r: 2.6 * Math.sin(u * 2.3 + 0.8) * k }
+          })
+        }),
+      )
+      window.ready = motion.ready
+      motion.still()
+    </script>
+  </body>
+</html>

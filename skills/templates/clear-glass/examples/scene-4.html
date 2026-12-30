@@ -1,0 +1,58 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="UTF-8" />
+    <title>There you are</title>
+    <style>html, body { margin: 0; } canvas { display: block; }</style>
+  </head>
+  <body>
+    <canvas id="c" width="1920" height="1080"></canvas>
+    <script src="../kc-parts.js"></script>
+    <script src="../motion.js?v=1"></script>
+    <script>
+      const { W, H, S } = motion.page()
+      const { mix, smooth, out, into, both, clamp, along, spring, ringing, hash, blend, C } = motion
+
+      const LIGHT = 1.15 // it comes on, from the hem up
+      const SEES = 2.75
+      window.TOTAL = 5.2
+      window.EVENTS = [{ name: 'lock', t: 0.35 }, { name: 'light', t: LIGHT }, { name: 'eyes', t: SEES }, { name: 'word', t: 3.35 }]
+      window.renderAt = kcParts(
+        [
+          { id: 'light', lane: 'light', label: 'the light', from: 0, color: C.amber },
+          { id: 'glow', lane: 'light', label: 'the light in it', from: LIGHT, color: '#f07be8' },
+          { id: 'line', lane: 'type', text: 'There you are.', from: 3.3, x: W / 2 - S * 0.5, y: H / 2 + S * 0.315, w: S, h: S * 0.13, size: S * 0.098, color: C.white },
+          { id: 'ghost', lane: 'layout', label: 'the ghost', from: 0, x: W / 2 - S * 0.22, y: H / 2 - S * 0.22, w: S * 0.44, h: S * 0.44, color: C.red },
+        ],
+        motion.film((u, { light, glow, line, ghost }) => {
+          const fill = both((u - LIGHT) / 1.25, 1.8)
+          const lit = smooth(fill)
+          const move = both((u - 3.05) / 0.7, 3)
+          const breath = Math.sin(u * 2.1)
+          const pulse = Math.exp(-Math.max(0, u - LIGHT - 1.2) * 3) * (u > LIGHT + 1.2 ? 1 : 0)
+          return {
+            sky: { a: blend(C.navy, '#1d1a45', lit), b: blend(light.color, C.violet, lit), c: blend(C.steel, '#c9bcff', lit), base: along([[0, 0.36], [LIGHT, 0.5], [2.4, 0.2], [5.2, 0.24]], u), tall: 0.6, wave: mix(0.2, 0.1, lit), at: 16.3 },
+            // the sheets, one in the other; each gives a little when the light goes through
+            panes: Array.from({ length: 6 }, (_, n) => 5 - n).map((i) => {
+              const ring = spring(u - LIGHT - 0.9 - i * 0.07, 12, 5)
+              const more = 1 + (u > LIGHT + 0.9 + i * 0.07 ? 0.05 * (1 - ring) * -1 + 0.05 : 0) + 0.004 * Math.sin(u * 2.1 - i * 0.5)
+              const [w, h] = [S * (0.62 + i * 0.17) * more, S * (0.5 + i * 0.09) * more]
+              return { x: W / 2 - w / 2, y: (ghost.y + ghost.h / 2) - h / 2 - move * S * 0.07, w, h, r: S * 0.2, frost: 0.04, tint: mix(0.3, 0.16, lit), lit: 0.25 * lit * Math.exp(-i * 0.35) + 0.4 * pulse, shadow: 0.7, k: Math.max(0.24, 1 - i * 0.17) * mix(1, 0.75, move) }
+            }),
+            cam: { zoom: along([[0, 1], [LIGHT, 1.06], [2.6, 1.12], [5.2, 1.0, (k) => both(k, 2)]], u) },
+            glass: {
+              x: (ghost.x + ghost.w / 2), y: (ghost.y + ghost.h / 2) - move * S * 0.07 + breath * S * 0.006, h: ghost.h * along([[0, 1], [LIGHT, 1.04], [2.6, 1.14], [5.2, 1.12]], u) , squash: 1 + 0.05 * ringing(u - LIGHT - 1.2, 14, 4) + 0.008 * breath,
+              fill, seen: smooth((u - LIGHT - 0.55) / 0.7), core: glow.color, band: ghost.color,
+              open: u < SEES ? 0 : Math.abs(u - 4.25) < 0.06 ? 0 : clamp(spring(u - SEES, 20, 8), 0, 1.12),
+              look: along([[SEES, [0, 0]], [SEES + 0.25, [-0.05, 0]], [SEES + 0.45, [0.05, 0]], [SEES + 0.7, [0, 0]]], u), smile: smooth((u - SEES - 0.3) / 0.3), turn: 0.05 * ringing(u - SEES, 8, 2.4),
+            },
+            over: (g) => motion.say(g, u, line, { each: 0.13, gone: smooth((u - 4.92) / 0.26) }),
+            far: mix(0.35, 0.45, lit),
+          }
+        }),
+      )
+      window.ready = motion.ready
+      motion.still()
+    </script>
+  </body>
+</html>

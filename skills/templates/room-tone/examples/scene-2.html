@@ -1,0 +1,82 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="UTF-8" />
+    <title>The hum</title>
+    <style>html, body { margin: 0; } canvas { display: block; }</style>
+  </head>
+  <body>
+    <canvas id="c" width="1080" height="1920"></canvas>
+    <script src="../kc-parts.js"></script>
+    <script src="../kape.js"></script>
+    <script src="../motion.js?v=1"></script>
+    <script>
+      const { W, H, S } = motion.page()
+      const { mix, spring, ring, smooth, out, into, clamp, hash, C, RAD } = motion
+      motion.speaker(null) // your own video instead of KAPE: motion.speaker(kcVideo('../speaker.mp4')), see style.md
+      const left = W / 2 - S * 0.4335
+      const high = H / 2 - S * 0.768
+      const TALL = S * 0.96
+      const SAY = [[0.12, 0.46, 'One.', 1], [0.6, 0.72, 'The'], [0.74, 1.12, 'hum.', 1], [2.06, 2.34, 'Switch', 1], [2.36, 2.46, 'it'], [2.48, 2.8, 'off.', 1], [3.24, 3.5, 'Keys', 1], [3.52, 3.9, 'inside,'], [3.96, 4.08, 'so', 0, 1], [4.1, 4.2, 'you'], [4.22, 4.46, 'switch'], [4.48, 4.56, 'it', 0, 1], [4.58, 4.76, 'back'], [4.78, 5.1, 'on.', 1]]
+
+      window.TOTAL = 5.2
+      window.EVENTS = [{ name: 'hum up', t: 0.3 }, { name: 'power off', t: 2.5 }, { name: 'door opens', t: 3.2 }, { name: 'door shuts', t: 4.74 }]
+      window.renderAt = kcParts(
+        [
+          { id: 'page', lane: 'light', label: 'the page', from: 0, color: C.page },
+          { id: 'stack', lane: 'layout', label: 'the three bands', from: 0, x: left, y: high, w: S * 0.867, h: TALL, color: C.hum },
+          { id: 'hum', lane: 'type', text: 'Hum', from: 0, top: high + S * 0, x: left + S * 0.03, y: high + S * 0.07, w: S * 0.72, h: S * 0.347, size: S * 0.33, color: C.ink, fill: '#fbc414', handle: true, },
+          { id: 'echo', lane: 'type', text: 'Echo', from: 0, top: high + S * 0.1405, x: left + S * 0.03, y: high + S * 0.2105, w: S * 0.72, h: S * 0.315, size: S * 0.3, color: C.ink, fill: '#9cf2b8', },
+          { id: 'drip', lane: 'type', text: 'Drip', from: 0, top: high + S * 0.281, x: left + S * 0.03, y: high + S * 0.681, w: S * 0.72, h: S * 0.242, size: S * 0.23, color: C.ink, fill: '#ff6b4a', },
+          { id: 'fix', lane: 'type', text: 'Switch it off', from: 2.5, x: left + S * 0.03, y: high + S * 0.5665, base: high + S * 0.6785, w: S * 0.6, h: S * 0.082, size: S * 0.046, color: C.white, fill: C.ink },
+          { id: 'caption', lane: 'type', text: 'One. The hum. Switch it off. Keys inside, so you switch it back on.', from: 0, x: W / 2 - S * 0.4, y: high + S * 0.975, w: S * 0.8, h: S * 0.056, size: S * 0.04, color: C.white },
+          { id: 'speaker', lane: 'layout', label: 'the speaker', from: 0, x: left, y: high + S * 1.047, w: S * 0.867, h: H - high - S * 1.047, color: C.calm, startAt: 4.4 },
+        ],
+        motion.film((g, u, p) => {
+          const { page, stack, caption, speaker } = p
+          motion.ground(g, page)
+          const hums = (v) => (q) => 0.62 + 0.3 * Math.sin(q * 60 + v * 30)
+          const echoes = (v) => (q) => [0, 1, 2, 3, 4].reduce((a, i) => Math.max(a, q > i * 0.2 ? 0.9 * 0.68 ** i * Math.exp(-(q - i * 0.2) * 16) : 0), 0.04) * (0.8 + 0.2 * Math.sin(v * 9))
+          const drips = () => (q) => [0.12, 0.45, 0.78].reduce((a, i) => Math.max(a, Math.exp(-Math.abs(q - i) * (q < i ? 180 : 42))), 0.03)
+          const flat = () => 0
+          // the bands that wait or are done: a strip with its name and its sound
+          const strip = (part, box, no, loud, o = {}) => {
+            motion.inside(g, box, () => {
+              if (o.paint) o.paint()
+              else if (!motion.dry) (g.fillStyle = part.fill), g.fillRect(box.x, box.y, box.w, box.h)
+              motion.wave(g, motion.track(box), loud, o.color ?? C.ink, { seed: Math.floor(u * 24) * 3.3 })
+              motion.name(g, u, part, box, no, { shakes: o.shakes ?? 0, still: o.still, color: o.color ?? C.ink })
+            })
+          }
+          const OFF = 2.5
+          const grow = spring(u, 150, 19)
+          const boxes = motion.stack(stack, [1, 1 - grow, 1 - grow].map((k) => Math.max(0, k)))
+          // it swells until it is switched off, then it runs down like a motor
+          const hum = u < OFF ? mix(0.9, 1, smooth((u - 0.2) / 1.6)) : (1 - smooth((u - OFF) / 0.42)) ** 1.5
+          const others = 0.5
+          const cam = motion.shake(u, [[OFF, 0.009], [4.74, 0.012, 0]])
+          motion.camera(g, cam, () => {
+            strip(p.echo, boxes[1], '02', echoes(u))
+            strip(p.drip, boxes[2], '03', drips(u), { paint: () => motion.tap(g, u, boxes[2], {}) })
+            const ajar = u < 3.2 ? 0 : u < 4.4 ? 74 * spring(u - 3.2, 60, 11) : Math.max(0, 74 * (1 - into((u - 4.4) / 0.34, 2.2)))
+            motion.fridge(g, u, boxes[0], { open: ajar, hang: 9 * Math.exp(-Math.max(0, u - 3.2) * 1.1) * Math.sin((u - 3.2) * 9), buzzing: hum }, (to) => {
+              const b = boxes[0]
+              const turn = u < OFF ? u * 30 : OFF * 30 + 12 * out((u - OFF) / 0.42, 2)
+              motion.wave(to, { x: b.x + S * 0.03, y: b.y + mix(b.h - S * 0.14, S * 0.375, grow), w: b.w - S * 0.17, h: mix(S * 0.13, S * 0.2, grow) }, (q) => (0.62 + 0.3 * Math.sin(q * 60 + turn)) * hum * smooth(q * 14) * smooth((1 - q) * 14), C.ink, { seed: Math.floor(u * 24) * 3.3 * (hum > 0.01 ? 1 : 0) })
+              motion.name(to, u, p.hum, b, '01', { shakes: hum, still: u > OFF + 0.42 })
+              motion.fix(to, u, p.fix, b)
+            })
+            motion.caption(g, u, caption, SAY)
+            motion.studio(g, u, speaker, {
+              eyes: [W / 2, speaker.y + S * 0.35], part: speaker, noise: hum * 0.9, calm: u >= OFF ? 1 : 0,
+              act: { pix: 2, say: SAY, pose: [[-9, 'finger-wag'], [0.12, 'point-up'], [0.6, 'listen'], [1.96, 'plug'], [2.94, 'thumbs-up'], [3.24, 'key'], [3.96, 'open-hands'], [4.74, 'salute']], blink: [1.9, 2.96, 4.5] },
+            })
+            motion.outline(g, speaker, u, 0.333 * smooth((u - OFF - 0.1) / 0.8), mix(others, 1, hum))
+          })
+        }),
+      )
+      window.ready = motion.ready
+      motion.still()
+    </script>
+  </body>
+</html>

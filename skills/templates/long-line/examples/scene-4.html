@@ -1,0 +1,114 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="UTF-8" />
+    <title>Pull</title>
+    <style>html, body { margin: 0; } canvas { display: block; }</style>
+  </head>
+  <body>
+    <canvas id="c" width="1080" height="1920"></canvas>
+    <script src="../kc-parts.js"></script>
+    <script src="../kape.js"></script>
+    <script src="../motion.js"></script>
+    <script>
+      const { W, H, S } = motion.page()
+      const { mix, spring, ring, smooth, out, into, clamp, C } = motion
+      motion.speaker(null) // your own video instead of KAPE: motion.speaker(kcVideo('../speaker.mp4')), see style.md
+      const LOW = S * 0.97 // the board ends here, the street begins
+      const VIEW = { x: S * 0.13, y: S * 0.85, w: S * 0.77, h: S * 0.39 }
+      const EYE = [W * 0.45, S * 1.33]
+      // how far away one looks at the line: 0 a month, 1 a year, 2 ten years
+      const far = (k) => ({ ...VIEW, days: 30 * (365 / 30) ** Math.min(k, 1) * 10 ** Math.max(0, k - 1), most: 48 * (150 / 48) ** Math.min(k, 1) * (1000 / 150) ** Math.max(0, k - 1) })
+      const SAY = [[0.15, 0.5, 'So I pulled.', 1], [2.05, 2.4, 'A year.', 1], [3.0, 3.35, 'And pulled.', 1], [5.0, 5.4, 'Ten years.', 1], [6.1, 6.3, 'See'], [6.32, 6.6, 'that day?', 1]]
+      const [TRY, ONE, TWO] = [0.55, 1.5, 3.6] // three pulls: the first one only makes it shake
+
+      window.TOTAL = 8.2
+      window.EVENTS = [{ name: 'the first pull', t: TRY }, { name: 'a year', t: ONE }, { name: 'ten years', t: TWO }, { name: 'into the dent', t: 7.3 }]
+      window.renderAt = kcParts(
+        [
+          { id: 'title', lane: 'type', text: 'My First', from: -1, x: S * 0.115, y: S * 0.085, w: S * 0.6, h: S * 0.12, size: S * 0.108, color: C.ink },
+          { id: 'title-1', lane: 'type', text: '*Month*', from: -1, x: S * 0.105, y: S * 0.225, w: S * 0.82, h: S * 0.21, size: S * 0.215, color: C.ink },
+          { id: 'title-2', lane: 'type', text: '*Year*', from: ONE + 0.12, x: S * 0.105, y: S * 0.225, w: S * 0.82, h: S * 0.21, size: S * 0.215, color: C.ink },
+          { id: 'title-3', lane: 'type', text: '*Decade*', from: TWO + 0.25, x: S * 0.105, y: S * 0.225, w: S * 0.82, h: S * 0.21, size: S * 0.215, color: C.ink },
+          { id: 'line', lane: 'light', label: 'the line', from: 0, x: S * 0.13, y: S * 0.4, w: S * 0.77, h: S * 0.45, color: C.line },
+          { id: 'count', lane: 'light', label: 'the time gone by', from: 0, x: S * 0.13, y: S * 0.876, w: S * 0.77, h: S * 0.013, color: C.count },
+          { id: 'zero', lane: 'type', text: 'Day 23', from: -1, x: S * 0.3, y: S * 0.75, w: S * 0.3, h: S * 0.08, size: S * 0.05, color: C.dark },
+          { id: 'year', lane: 'type', text: '131 cups', from: ONE + 0.1, to: TWO + 0.02, x: S * 0.5, y: S * 0.4, w: S * 0.3, h: S * 0.08, size: S * 0.05, color: C.dark },
+          { id: 'decade', lane: 'type', text: '912 cups', from: TWO + 0.02, x: S * 0.5, y: S * 0.4, w: S * 0.3, h: S * 0.08, size: S * 0.05, color: C.dark },
+          { id: 'caption', lane: 'type', text: 'the word that is said', from: 0, x: W / 2 - S * 0.42, y: S * 1.535, w: S * 0.84, h: S * 0.08, size: S * 0.062, color: C.ink },
+          { id: 'speaker', lane: 'layout', label: 'the speaker', from: 0, x: 0, y: S * 0.97, w: W, h: S * 0.8078, color: C.paper, startAt: 12.3 },
+        ],
+        motion.film((g, u, p) => {
+          const pix = 4 * (S / 1080)
+          // each pull is a pull of the arm, and the line gives with a little too much at the end
+          const pull = (at, long) => spring((u - at) / long, 46, 9.4)
+          const k = pull(ONE, 1.0) + pull(TWO, 1.5)
+          const view = far(k)
+          const first = 23 + 4 * (spring(u - TRY, 260, 12) * (1 - smooth((u - TRY - 0.45) / 0.3)))
+          const day = u < ONE ? first : mix(first, 365, 0) * (365 / 23) ** Math.min(pull(ONE, 1.0), 1) * 10 ** Math.min(1, pull(TWO, 1.5))
+          const last = Math.min(3650, day)
+          const tip = motion.spot(view, last)
+          const jerk = (at, hard) => S * hard * (smooth((u - at) / 0.09) - smooth((u - at - 0.35) / 0.5))
+          const down = jerk(TRY, 0.05) + jerk(ONE, 0.09) + jerk(TWO, 0.12) - S * 0.02 * smooth((u - TWO + 0.5) / 0.4) * (1 - smooth((u - TWO) / 0.1))
+          const eye = [EYE[0], EYE[1] + down]
+          const FELL = TWO + 0.62
+          const holds = u < FELL
+          const hand = [eye[0] + (motion.HAND[0] - 94) * pix, eye[1] + (motion.HAND[1] - 132) * pix]
+          const cam = motion.shake(u, [[TRY, 0.005], [ONE, 0.01], [TWO, 0.018], [FELL + 0.1, 0.014]])
+          const sun = 0.45 * pull(ONE, 1.0) + 0.55 * smooth((u - TWO) / 1.2)
+          // at the end into the small dent
+          const dive = smooth((u - 7.15) / 1.3) * 1.0
+          const dent = motion.spot(view, 23, 0)
+          cam.zoom *= 1.03 * 26 ** dive // even to the eye: it grows by the same share each moment
+          const thin = 26 ** (-0.86 * dive) // the line, the axes and the dots stay fine on the way in
+          cam.x += (W / 2 - dent[0]) * dive
+          cam.y += (H * 0.5 - dent[1]) * dive
+          const c = smooth((u - 6.9) / 0.6)
+          motion.camera(g, cam, () => {
+            motion.scene(g, u, p.speaker, {
+              high: LOW - S * 0.03, eye: holds ? eye : [EYE[0] - S * 0.04, EYE[1] + S * 0.08 * out((u - FELL) / 0.16, 2) + S * 0.02 * ring(u - FELL - 0.12, 26, 9) - (u > 5.9 ? S * 0.08 : 0)], z: 1.22, spot: [0.46, 0.43], sun: clamp(sun), wet: 0.65 * (1 - smooth((u - ONE) / 1.0)), glow: holds ? [hand[0], hand[1], 0.8] : null,
+              act: { pix: 4, say: SAY, blink: [1.2, 3.2, 5.7], pose: [[-9, 'pull'], [FELL, 'knocked-back'], [5.0, 'jump'], [5.42, 'knocked-back'], [5.9, 'look-far'], [6.75, 'point-up']].filter(([, n]) => n !== 'jump') },
+              between: (g) => {
+                motion.board(g, LOW)
+                motion.axes(g, view, 1, thin)
+                motion.count(g, { ...p.count, h: p.count.h * thin }, view, last, k < 0.35 ? 7 : k < 1.25 ? 365 / 12 : 365)
+                motion.title(g, u, p.title)
+                motion.drum(g, u, [p['title-1'], p['title-2'], p['title-3']])
+                const hum = [TRY, ONE, TWO].reduce((n, at) => n + ring(u - at, 60, 4.5), 0)
+                const wave = (q) => S * 0.011 * hum * Math.sin(q * 22)
+                const way = motion.trace(view, 0, last, wave)
+                motion.under(g, way, view, out((u - TWO - 0.75) / 1.0, 3), smooth((u - TWO - 0.7) / 0.25) * (1 - 0.25 * smooth((u - 5.6) / 0.6)), p.line.color)
+                motion.cord(g, way, { thick: thin * (1 + 0.6 * dive), k: 0.6 + 0.4 * smooth((u - TRY) / 0.2), color: p.line.color })
+                for (const d of [0, 7.2, 13.5]) if (k < 0.7) motion.dot(g, motion.spot(view, d), S * 0.0085, 1 - k / 0.7)
+                if (k > 0.5) for (const d of [70, 140, 190, 240, 300]) motion.dot(g, motion.spot(view, d), S * 0.0085, (last > d ? 1 : 0) * smooth((k - 0.5) / 0.4) * (1 - smooth((k - 1.05) / 0.4)))
+                if (k > 1.3) for (const d of [500, 980, 1650, 2350, 3200]) motion.dot(g, motion.spot(view, d), S * 0.0085, (last > d ? 1 : 0) * smooth((k - 1.3) / 0.4))
+                motion.dot(g, dent, S * 0.0085 * thin * (1 + 0.6 * dive))
+                motion.dot(g, motion.spot(view, last), S * 0.012)
+                const blink = u > 6.3 && u < 7.2 ? 1 + 0.22 * Math.max(0, ring(u - 6.32, 16, 3)) : 1
+                motion.tag(g, u, { ...p.zero, size: p.zero.size * blink }, dent, [mix(-0.09, 0.09, smooth(k * 1.5)), mix(-0.1, -0.13, smooth(k))], { gone: 7.3 })
+                motion.tag(g, u, p.year, tip, [-0.08, -0.045], { live: (t) => mix(9, 131, out((t - ONE) / 0.8, 3)) })
+                motion.tag(g, u, p.decade, tip, [-0.08, -0.045], { live: (t) => mix(131, 912, out((t - TWO) / 1.0, 3)) })
+              },
+              front: (g) => {
+                if (!holds) {
+                  // let go, the cord flies back up to the board
+                  const s = u - FELL
+                  if (s < 0.5) motion.cord(g, motion.hang(tip, [mix(hand[0], tip[0], out(s / 0.3, 2)), mix(hand[1], tip[1], out(s / 0.3, 2))], S * 0.1 * Math.sin(s * 20) * (1 - s * 2)), { color: p.line.color })
+                  return
+                }
+                const tight = Math.max(smooth((u - TRY) / 0.07) - smooth((u - TRY - 0.5) / 0.4), smooth((u - ONE) / 0.07) - smooth((u - ONE - 1.0) / 0.5), smooth((u - TWO) / 0.07))
+                const loose = u < 0.3 ? 1 - u : 1
+                motion.cord(g, motion.hang(tip, hand, S * 0.13 * (1 - tight) * loose, S * 0.02 * hum2(u)), { color: p.line.color })
+                motion.dot(g, hand, S * 0.017)
+              },
+            })
+            if (u < 7.4) motion.caption(g, u, p.caption, SAY)
+          }, [mix(W / 2, dent[0], c), mix(H / 2, dent[1], c)])
+          function hum2(v) { return [TRY, ONE, TWO].reduce((n, at) => n + ring(v - at, 70, 6), 0) }
+        }),
+      )
+      window.ready = motion.ready
+      motion.still()
+    </script>
+  </body>
+</html>

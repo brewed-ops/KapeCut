@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test'
 import { boxOf } from './box'
 import { launch } from './launch'
+import { pick } from './menu'
 import { wav } from './wav'
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -136,6 +137,7 @@ test('an Audio lane dragged past the start rubber-bands with no transition, then
     await page.mouse.up()
     await expect(page.locator('#lanes .lane')).not.toHaveAttribute('aria-valuenow', '0') // laid out anew at its new start
     await expect.poll(async () => await laneX(page)).toBeGreaterThan(row.x + 20)
+    await expect.poll(() => page.locator('#lanes .lane').evaluate((el) => el.getAnimations().length)).toBe(0) // at rest: a press aimed at a block still springing misses it
     await setToken(page, '--dur-m', '3s')
     const from = await box(page, '#lanes .lane')
     await page.mouse.move(from.x + 60, from.y + from.height / 2)
@@ -150,6 +152,7 @@ test('an Audio lane dragged past the start rubber-bands with no transition, then
     // Settled, a later edit (Claude moves it to 1 s) lands in one step: no spring left over from the drag.
     await expect.poll(() => page.locator('#lanes .lane').evaluate((el) => el.getAnimations().length), { timeout: 10_000 }).toBe(0) // the 3 s spring ran out
     await setToken(page, '--dur-m', '3s')
+    await pick(page, 'Crew', 'Live cursors') // off: with them on, the Crew carries a save of the Agent there (#118)
     const file = join(dir, 'project.json')
     writeFileSync(file, JSON.stringify({ ...JSON.parse(readFileSync(file, 'utf8')), audio: [{ file: 'tone.wav', start: 1, volume: 1 }] }))
     await expect(page.locator('#lanes .lane')).toHaveAttribute('aria-valuenow', '1')
@@ -270,6 +273,7 @@ test('rubber-banded and let go with no save, its spring done: a later edit moves
     await page.mouse.up()
     await expect.poll(() => page.locator('#lanes .lane').evaluate((el) => el.getAnimations().length)).toBe(0) // sprung back
     await setToken(page, '--dur-m', '3s')
+    await pick(page, 'Crew', 'Live cursors') // off: with them on, the Crew carries a save of the Agent there (#118)
     const file = join(dir, 'project.json')
     writeFileSync(file, JSON.stringify({ ...JSON.parse(readFileSync(file, 'utf8')), audio: [{ file: 'tone.wav', start: 1, volume: 1 }] }))
     await expect(page.locator('#lanes .lane')).toHaveAttribute('aria-valuenow', '1')
@@ -347,4 +351,20 @@ test('play / pause and mute swap their icon at a glance, a cross-fade on the mot
     await setToken(page, '--dur-fast', '3s')
     expect(await duration(page, '#mute .on')).toMatch(/^3s/)
   }, 5) // 15 s: playback never reaches the end and pauses itself mid-test
+})
+
+test('a second finger on the Timeline while the playhead is dragged is no end to it', async () => {
+  await withApp(async (page) => {
+    const [track, strips] = [await box(page, '#tl-track'), await box(page, '#strips')]
+    const [x, y] = [(part: number) => track.x + track.width * part, strips.y + 20]
+    await page.mouse.move(x(0.2), y)
+    await page.mouse.down()
+    await page.mouse.move(x(0.3), y, { steps: 2 })
+    const touch = await page.context().newCDPSession(page)
+    await touch.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: x(0.9), y }] })
+    await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
+    await page.mouse.move(x(27.5 / 45), y, { steps: 3 })
+    await expect(page.locator('#frame-no')).toHaveText('F 27')
+    await page.mouse.up()
+  })
 })

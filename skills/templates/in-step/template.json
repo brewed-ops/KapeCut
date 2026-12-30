@@ -1,0 +1,10 @@
+{
+  "version": 1,
+  "name": "In step",
+  "line": "A tangle of beads swings from one line, each to its own beat. A small actor moves the line, and the tangle hangs still as a name.",
+  "kinds": ["launch", "app", "story", "explainer"],
+  "goodFor": "A product that brings many loose things together, or one lesson told in half a minute",
+  "bring": "What has to come together, in a few words, and a name of 3 to 7 letters",
+  "colors": ["#19351d", "#0c1a0e", "#97f9a2", "#7b9484", "#fafcfa"],
+  "formats": ["9:16"]
+}

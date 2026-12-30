@@ -1,34 +1,46 @@
 # KapeCut
 
-**A motion design and video editor made for Claude Code.** You describe the video; Claude Code writes every Scene as
-code; you review it, point at what to change, and export an MP4. No AI image or video model, no keyframes to drag.
+**A video editor where your own AI makes the film.** You say what your video is about, or drop in a video you like.
+Your AI (ChatGPT or Claude, with your own account) builds it part by part while you watch. You ask for changes in plain
+words, move things by hand, and export an MP4. No AI image or video model: every picture is drawn by code.
 
-![KapeCut with a three-Scene promo open: the Scene list, the viewer on the product shot, the Timeline with a sound effect lane, and the Notes Claude is working through](docs/images/kapecut.png)
+[![Moving preview: in the KapeCut window, dozens of small named arrows carry clips onto the Timeline and pictures into the viewer, until the finished film bursts out over the whole window](docs/media/kapecut-replay.webp)](docs/media/kapecut-replay.mp4)
 
-[![Demo film: KapeCut floats in a dark studio while Claude Code writes the Scenes of a UGC ad and a 3D lamp ad, then exports the MP4](docs/media/kapecut-demo-poster.jpg)](docs/media/kapecut-demo.mp4)
+**This is the Replay build.** When your film is done, KapeCut can show you how it came together: small arrows with names carry the
+clips, words and lights to their places in about ten seconds, and then your film plays over the whole window. Press **Replay build**
+above the Timeline, or the **R** key. Click the moving picture for the [whole film with sound](docs/media/kapecut-replay.mp4).
 
-Watch the [demo film](docs/media/kapecut-demo.mp4) (77 s, with sound).
+![The KapeCut window in the middle of a Replay build: the Library on the left, the film in the middle, its code on the right, and the Timeline below filling up with coloured clips](docs/images/kapecut.png)
 
-## How it helps
+> This page describes the newest code. The version you can download below may be older. In that one you connect an AI
+> program yourself, as in [Use your own AI program](#use-your-own-ai-program).
 
-Claude Code can already write animation as code. Without KapeCut, though, you can't see a frame of it, point at a
-spot to fix, or get an MP4 out. KapeCut supplies those parts:
+New here? Watch the [step by step tutorial](https://www.youtube.com/watch?v=CmYvDHsDICc) (in Taglish, 15 minutes): from the install to your first film. A few buttons have changed since it was filmed.
 
-- **Brief in, video out.** Drop a brief, a logo, fonts and a voiceover into a folder and ask Claude Code for "a KapeCut
-  video from this brief". The bundled skill plans the shots and writes one HTML canvas page per Scene for 9:16, 16:9
-  or 1:1.
-- **See every Frame.** KapeCut plays the real Scene pages with your audio, frame-accurately. It reloads a Scene the
-  moment Claude saves it, so you watch the fix land.
-- **Point instead of describe.** Pause, press **N** and click the spot, draw a path with **P**, or mark a span on the
-  Timeline. Then **Copy Prompt** and paste it into Claude Code. Claude reads each Note's Frame and position, fixes the
-  Scene, checks it with a still and ticks the Note off while you watch.
-- **Export without a render farm.** MP4 (H.264) at 720p, 1080p, 1440p or 4K. The same code that draws the preview
-  draws the export, so what you approved is what you get.
-- **Yours to edit.** A Project is a plain folder: `project.json`, the Scene pages, your files and `notes.json`. Open it
-  in any editor, put it in git, hand it to someone else.
+## How it works
+
+1. **File > New project.** Say where you will post it. KapeCut sets the size, and **Safe zone** beside the picture shows what that app leaves free.
+2. **Pick how to begin.**
+   - **Follow a video**: drop in a video you like, and your own files. KapeCut measures its cuts, moves and colours, your
+     AI describes what happens, and your film takes its pace and look. Nothing of that video goes into yours.
+   - **From scratch**: say in your own words what it is about. Pick a look, or let your AI pick.
+   - **Your files**, for both: photos, a logo, music, clips, fonts. Drop them in, a whole folder too, or add them later in the
+     Library. Your AI uses them as they are.
+3. **Captions**, if you talk in your clips or in a voice recording. KapeCut asks once.
+4. **Start.** The AI that will do the work is named beside it, and **Change** takes the other one. The first time you sign in on its maker's page. KapeCut never sees your password.
+5. **Watch it being built.** Each part shows up as soon as it is done. KapeCut then checks the film and has your AI put
+   right what is wrong.
+6. **Ask for a change** in the box under the picture, or press **N**, click the spot and write a Note there.
+7. **Move things by hand.** On the Timeline, trim, split, roll, slip and slide Scenes, change their speed, hold a Frame,
+   join two with a fade; cut, fade and mix the sound. Move, trim and size the Parts inside a Scene, change their words and
+   colours. Undo takes any of it back, and your AI keeps what you set. Every key is in **Crew > Keys**.
+8. **Export** an MP4 (H.264) at 720p, 1080p, 1440p or 4K. The same code that draws the preview draws the export.
+
+**Crew > Guide** says the same inside KapeCut. A Project is a plain folder: open it in any editor, put it in git, hand it
+to someone else.
 
 Good for short-form ads, explainers, kinetic type, product promos and social cut-downs: anything where you'd rather
-direct than keyframe.
+direct than draw every move yourself.
 
 ## Install
 
@@ -50,7 +62,8 @@ macOS; the Terminal line skips that block ([see what it runs](scripts/install-ma
    itself. You can close Terminal.
 4. Next time, open KapeCut from **Applications** or Launchpad like any app.
 
-To update, run the same line again. It closes KapeCut, replaces it with the newest version and opens it.
+To update, run the same line again: **Settings > Updates** in KapeCut copies it and opens Terminal for you. It closes KapeCut,
+replaces it with the newest version and opens it.
 
 ### Windows
 
@@ -62,38 +75,54 @@ To update, run the same line again. It closes KapeCut, replaces it with the newe
 4. Follow the installer (you can keep the suggested folder) and click **Finish**. KapeCut opens.
 5. Next time, open KapeCut from the Start menu.
 
-To update, open **Settings > Updates** in KapeCut and click **Check for updates**, then **Update**, then **Restart**.
+To update, open **Settings > Updates** in KapeCut and click **Check for updates**, then **Update to v...**, then **Restart to update**.
 
 ### First launch (both)
 
-The **Setup** window checks for the tools KapeCut works with: ffmpeg, an Agent (Claude Code, Codex, OpenCode, Gemini
-CLI, Grok CLI or Cursor Agent) and Chrome or Edge. For anything missing it shows the install command with **Copy**
-and **Run** (opens a terminal running it, for you to watch and answer). Once it is installed, click **Re-check**. A Mac
-without Homebrew gets a **Homebrew** row first. The optional KapeCut skill for Claude Code installs with the **Install
-skill** button. With an Agent already installed, **Copy Prompt** copies one prompt that has it install the rest for you.
+Clips and Export need the video tools (FFmpeg). If your computer has none, KapeCut gets them by
+itself when you open a Project, 33 to 69 MB, and shows a line under the header until they are there. You can go on
+meanwhile. Without internet it says so: click **Try again** when you are back online.
+
+Captions from what you say in your clips and voice recordings need one more download, almost 600 MB. KapeCut asks you
+first, and gets nothing when you say no. It listens on your computer, so the sound stays there. Your AI gets
+the words as text, still pictures from your clips, and your photos and logo.
+
+Your film is made by your own AI: ChatGPT or Claude. KapeCut gets what it needs from its maker when you first press **Start**,
+and opens the sign-in page. Claude needs a paid plan; with ChatGPT a free account may be enough. What your AI does counts
+towards your plan. The name beside **Start** and **Ask** says which one is in use, as **Settings > General** does, **Settings > Setup** lists everything KapeCut looks for.
+
+When KapeCut starts your AI, Claude, and ChatGPT on a Mac, can read the Project and what they need to work, but not the rest of your home
+folder. ChatGPT on Windows, or through a Codex older than 0.138, can read every file you can, so open only Projects from people you trust
+([the details](docs/adr/0024-what-a-project-and-the-ai-may-reach.md#what-the-ai-may-read)).
 
 ## Run from source
 
 Needs:
 
 - Node 24, or 26 and newer (`npm ci` stops on any other: vitest skips Node 25)
-- ffmpeg 4.4 or newer on your PATH, with ffprobe (Export encodes with them)
-- an Agent on your PATH that writes the Scenes: [Claude Code](https://claude.com/claude-code) (suggested), Codex,
-  OpenCode, Gemini CLI, Grok CLI or Cursor Agent
+- ffmpeg 4.4 or newer on your PATH, with ffprobe, for the tests. The app itself fetches them when they are missing (not on Linux)
+- an AI: KapeCut starts [Claude Code](https://claude.com/claude-code) or Codex itself, and installs it on the first Start. Others
+  (OpenCode, Gemini CLI, Grok CLI, Cursor Agent) work as [your own AI program](#use-your-own-ai-program)
 - optional, for Claude Code: the KapeCut skill in `~/.claude/skills/kapecut` (KapeCut installs it for you, see below)
-- Chrome or Edge (the Agent checks each Scene with a still from it; Windows ships with Edge)
+- optional: Chrome or Edge (an AI program you start yourself checks each Scene with a still from it; Windows ships with Edge)
 
 ```sh
 npm ci
 npm run dev
 ```
 
-KapeCut checks all of these on every launch. While one is missing, the Setup window stands in for the editor and
+KapeCut checks all of these on every launch. On Linux, while ffmpeg is missing, the Setup window stands in for the editor and
 nothing opens. It shows the install command for your OS with Copy and Run buttons (Run opens a visible terminal
 running that row's fixed command, never anything typed in the page) and an **Install skill** button. With an Agent
 found, **Copy Prompt** copies one prompt that has it run the other install commands. Install what is missing, then press **Re-check**. Settings lists the same checks.
 
-Open a Project folder with the "Open folder" button, or drop the folder on the window. `examples/` holds two. Drop any other file on the window to copy it into the open Project: it shows in the Files panel, and audio files drag from there onto the Timeline.
+File > New project makes a folder in `KapeCut` in your videos folder and asks where you will post the video, its size and how you want to start. Open a Project folder with File > Open folder, or drop the folder on the window. `examples/` holds two. Drop your files on the window, or press + in the Library, to add them to the open Project: photos, a logo, music, clips and fonts. They show in the Library, and sounds drag from there onto the Timeline. SVG drawings become PNGs, and a GIF shows its first picture.
+
+## Use your own AI program
+
+For who already works with Claude Code, Codex, OpenCode, Gemini CLI, Grok CLI or Cursor Agent and wants to stay in it: on the
+first screen of a new Project choose **Use my own AI program**. KapeCut then gives you texts to copy instead of running an AI
+itself: **Connect my AI program** under the Stage and in the Crew menu, **Copy Prompt** under Notes, and more in the Scene menu.
 
 ## The KapeCut skill
 
@@ -101,8 +130,11 @@ Open a Project folder with the "Open folder" button, or drop the folder on the w
 references into a Project: it asks the format (9:16, 16:9 or 1:1), writes `project.json` and one page per Scene
 from the 2D canvas starter (`skills/kapecut/starter-2d.html`), and checks every Scene with a still before handing over.
 
-Any Agent that reads and writes files can follow them: KapeCut ships the folder, and **Connect your agent** and
+Any Agent that reads and writes files can follow them: KapeCut ships the folder, and **Connect my AI program** and
 **Copy Prompt** copy prompts that open with its path ([ADR 0008](docs/adr/0008-any-agent-via-prompt-pointer.md)).
+
+`skills/templates/` holds the Templates of the style screen, one folder each: a guide, example Scenes and a clip. Adding a
+folder adds a Template ([ADR 0011](docs/adr/0011-templates-and-style.md)).
 
 For Claude Code, the Setup window also installs it into `~/.claude/skills/kapecut` (**Install skill**), and offers **Update skill** whenever
 your copy differs from this checkout's, by a hash of every file. Update asks first, since it replaces the whole folder.
@@ -127,6 +159,8 @@ npm run dist   # this OS's installer into release/
 
 e2e and shots keep the KapeCut window see-through, click-through and unfocused; `KAPECUT_HIDDEN=0 npm run e2e` shows it for debugging.
 
+Want to help? [CONTRIBUTING.md](CONTRIBUTING.md) says how. A security hole goes [here](SECURITY.md), in private.
+
 ## License
 
 KapeCut is free, and its code is open for anyone to read and change. **You may not sell it.**
@@ -137,6 +171,7 @@ KapeCut is free, and its code is open for anyone to read and change. **You may n
 | Sell the videos you make with it | Sell your changed version of it |
 | Change it, and share your version for free | Sell a service that is mostly KapeCut |
 
-These are the MIT License with the [Commons Clause](https://commonsclause.com/), so it is "source available" and not "open source"
-in the strict sense. Versions 0.0.5 and older stay under the MIT License alone. The icons in `src/renderer/icons.ts` (Jiggicons) are
-licensed for KapeCut only. The terms that count are in [LICENSE](LICENSE).
+These are the MIT License with the [Commons Clause](https://commonsclause.com/), so KapeCut is "source available".
+Versions 0.0.5 and older stay under the MIT License alone. The icons in `src/renderer/icons.ts` (Jiggicons) are
+licensed for KapeCut only, and the characters Wispy and KAPE belong to BrewedOps. FFmpeg, which KapeCut fetches and runs as a
+separate program, is under the GNU GPL ([ADR 0020](docs/adr/0020-the-video-tools.md)). The terms that count are in [LICENSE](LICENSE).

@@ -82,9 +82,9 @@ test('Files sits above the Scenes with the Project folder path; Note and Pencil 
       await expect(page.locator(`#${id}`)).toHaveAttribute('aria-keyshortcuts', key) // the key is in the tooltip, not on the button
     }
     await fits()
-    // A small app window: the labels give way (still in the titles), nothing is clipped.
+    // The smallest app window: the Stage still has room for the labels (#68), nothing is clipped.
     await page.setViewportSize({ width: 1000, height: 600 })
-    await expect(page.locator('#note .label')).toBeHidden()
+    await expect(page.locator('#note .label')).toBeVisible()
     await fits()
 
     // N and P still pick them.
@@ -111,13 +111,17 @@ test('Files lists the Project with kinds and follows the folder; a file dropped 
     writeFileSync(join(src, 'Geist.woff2'), 'font')
     writeFileSync(join(src, 'data.json'), '{}')
 
-    // On the Scenes panel, then the viewer: copied, a clash gets a suffix, never a "not a folder" refusal.
+    // On the Scenes panel, then the viewer: copied, the same one again is said to be there, another of that name gets a suffix, never a "not a folder" refusal.
     await dropFiles(page, '#scene-list', [join(src, 'beep.wav')])
-    await expect(names(page)).toHaveText(['beep.wav', 'img/logo.png', 'sub/old.wav', 'tone.wav'])
-    expect(readFileSync(join(dir, 'beep.wav'))).toEqual(wav(1))
+    await expect(names(page)).toHaveText(['footage/beep.wav', 'img/logo.png', 'sub/old.wav', 'tone.wav'], { timeout: 15_000 })
+    expect(readFileSync(join(dir, 'footage/beep.wav'))).toEqual(wav(1))
     await dropFiles(page, '#stage', [join(src, 'beep.wav')])
-    await expect(names(page)).toHaveText(['beep-2.wav', 'beep.wav', 'img/logo.png', 'sub/old.wav', 'tone.wav'])
-    await expect(page.locator('#files-status')).toHaveText('Added beep-2.wav')
+    await expect(page.locator('#files-status')).toHaveText('beep.wav is in the Project already')
+    mkdirSync(join(src, 'other'))
+    writeFileSync(join(src, 'other', 'beep.wav'), wav(2))
+    await dropFiles(page, '#stage', [join(src, 'other', 'beep.wav')])
+    await expect(names(page)).toHaveText(['footage/beep-2.wav', 'footage/beep.wav', 'img/logo.png', 'sub/old.wav', 'tone.wav'])
+    await expect(page.locator('#files-status')).toHaveText('Added beep.wav')
     await expect(page.locator('#export-status')).toBeEmpty()
     expect(await sceneKept(page)).toBe(true) // a sound file is not used by any Scene, so it reloads none
 
@@ -200,15 +204,18 @@ test('audio dragged from Files onto the Timeline lands at the drop Frame and pla
     expect(offset).toBeLessThan(0.25)
     await page.keyboard.press('Space')
 
-    // Drag the lane right by 0.2 s: its start moves to a Frame there. Far left clamps at 0.
+    // Drag the lane right by 0.2 s: its start moves to a Frame there. Far left clamps at 0. Alt: what lies between two
+    // Frames near it does not catch it (snapping.e2e.ts).
     // A short window (the macOS CI screen) scrolls the lanes, and this one may sit under the Timeline's fold (#52).
     await lane(page, 1).scrollIntoViewIfNeeded()
     const box = await boxOf(lane(page, 1))
     const pps = (await page.locator('#tl-track').boundingBox())!.width / 1.5
     await page.mouse.move(box.x + 40, box.y + box.height / 2)
     await page.mouse.down()
+    await page.keyboard.down('Alt')
     await page.mouse.move(box.x + 40 + 0.2 * pps, box.y + box.height / 2, { steps: 4 })
     await page.mouse.up()
+    await page.keyboard.up('Alt')
     await expect.poll(() => audioOf(dir)[1].start).toBeCloseTo(1.2, 1)
     expect(Math.abs(audioOf(dir)[1].start * 30 - Math.round(audioOf(dir)[1].start * 30))).toBeLessThan(1e-6)
     const moved = await boxOf(lane(page, 1))

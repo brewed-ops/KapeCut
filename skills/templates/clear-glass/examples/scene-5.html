@@ -1,0 +1,53 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="UTF-8" />
+    <title>Quiet</title>
+    <style>html, body { margin: 0; } canvas { display: block; }</style>
+  </head>
+  <body>
+    <canvas id="c" width="1920" height="1080"></canvas>
+    <script src="../kc-parts.js"></script>
+    <script src="../motion.js?v=1"></script>
+    <script>
+      const { W, H, S } = motion.page()
+      const { mix, smooth, out, into, both, clamp, along, spring, ringing, hash, blend, C } = motion
+
+      const REST = 2.55 // it is in its corner, and its light goes out
+      window.TOTAL = 4.6
+      window.EVENTS = [{ name: 'glide', t: 0.1 }, { name: 'word', t: 0.5 }, { name: 'out', t: REST + 0.4 }]
+      window.renderAt = kcParts(
+        [
+          { id: 'light', lane: 'light', label: 'the light', from: 0, color: C.violet },
+          { id: 'name', lane: 'type', text: 'Wispy', from: 0.12, x: W / 2 - S * 0.76, y: H / 2 - S * 0.36, w: S * 1.52, h: S * 0.56, size: S * 0.5, color: C.white },
+          { id: 'line', lane: 'type', text: 'The quiet one, in the corner.', from: 1.7, x: W / 2 - S * 0.6, y: H / 2 + S * 0.235, w: S * 1.2, h: S * 0.09, size: S * 0.064, color: '#c9cde0' },
+          { id: 'ghost', lane: 'layout', label: 'the ghost', from: 0, x: W - S * 0.32, y: H - S * 0.29, w: S * 0.24, h: S * 0.24, color: C.red },
+        ],
+        motion.film((u, { light, name, line, ghost }) => {
+          const go = both((u - 0.25) / (REST - 0.45), 2)
+          // across its own name, letter by letter, then down into the corner
+          const x = along([[0.0, W / 2], [0.45, W * 0.16, (k) => both(k, 3)], [1.75, W * 0.80, (k) => both(k, 1.8)], [REST, (ghost.x + ghost.w / 2), (k) => out(k, 2.4)]], u)
+          const y = along([[0.0, H / 2 - S * 0.07], [0.45, H / 2 - S * 0.06], [1.6, H / 2 - S * 0.06], [REST, (ghost.y + ghost.h / 2), (k) => both(k, 2)]], u) + S * 0.006 * Math.sin(u * 2.4)
+          const dim = smooth((u - REST - 0.35) / 0.7)
+          const clear = smooth((u - 0.02) / 0.4) * (1 - smooth((u - 1.75) / 0.5))
+          return {
+            sky: { a: '#1d1a45', b: light.color, c: '#c9bcff', base: along([[0, 0.24], [1.2, 0.34], [REST, 0.36], [4.6, 0.62]], u), tall: 0.62, wave: 0.14, at: 21.5 },
+            back: (g) => {
+              motion.say(g, u, name, { weight: 700, each: 0, long: 0.6, sharp: (at) => smooth((x + S * 0.16 - at) / (S * 0.24)), shift: 0.05 })
+              motion.say(g, u, line, { weight: 500, each: 0.09 })
+            },
+            panes: Array.from({ length: 6 }, (_, n) => 5 - n).map((i) => {
+              const k = out(u / 0.5, 3)
+              const [w, h] = [S * (0.62 + i * 0.17) * 1.05 * (1 + k * 1.6), S * (0.5 + i * 0.09) * 1.05 * (1 + k * 1.6)]
+              return { x: W / 2 - w / 2, y: H / 2 - S * 0.07 - h / 2, w, h, r: S * 0.2 * (1 + k), frost: 0.04, tint: 0.16, lit: 0.1, k: Math.max(0.24, 1 - i * 0.17) * 0.75 * (1 - smooth(u / 0.42)), shadow: 0.7 }
+            }),
+            glass: { x, y, h: along([[0, S * 0.493], [0.5, S * 0.6], [1.6, S * 0.6], [REST, ghost.h]], u), lean: along([[0, 0], [0.3, -0.2], [0.5, 0], [1.1, 0.2], [1.75, 0], [REST, 0]], u) + 0.06 * ringing(u - REST, 10, 4), fill: (1 - clear) * (1 - dim) , seen: 1 - clear, squash: 1 + 0.06 * ringing(u - REST, 15, 6), look: along([[0, [0, 0]], [0.3, [-0.05, 0]], [0.6, [0.05, 0]], [REST, [0.03, 0]], [REST + 0.3, [-0.06, -0.02]], [4.6, [-0.06, -0.02]]], u), open: Math.abs(u - REST - 0.35) < 0.06 || u > 4.3 ? 0 : 1, core: '#f07be8', band: ghost.color },
+            far: 0.4,
+          }
+        }),
+      )
+      window.ready = motion.ready
+      motion.still()
+    </script>
+  </body>
+</html>

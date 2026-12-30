@@ -1,0 +1,39 @@
+What hears speech in KapeCut
+
+For captions KapeCut fetches these once into its own folder, when they are first wanted. They run on this computer only: no sound
+leaves it. The words are kept in the Project, and the user's AI gets them as text when it makes the film. None of them is part of KapeCut, and KapeCut changes nothing in them. All are under the MIT licence, below, but for
+Microsoft's.
+
+On a Mac:
+whisper.node 1.2.0-rc.3   https://github.com/mybigday/whisper.node
+                          Copyright (c) 2025 Jhen-Jie Hong, Hans Chen and the ggml/whisper.cpp contributors
+whisper.cpp, in it        https://github.com/ggml-org/whisper.cpp
+                          Copyright (c) 2023-2026 The ggml authors
+vad.cpp, in it            Copyright (c) 2026 Hans Chen
+
+On Windows:
+whisper.cpp b5907         https://github.com/ggml-org/whisper.cpp, its own programs, as kept by https://www.npmjs.com/package/@seankit/whisper-win32-x64
+                          Copyright (c) 2023-2026 The ggml authors
+Visual C++ Runtime        msvcp140.dll, vcomp140.dll, vcruntime140.dll and vcruntime140_1.dll. Copyright (c) Microsoft Corporation. Unchanged, under
+                          the Microsoft Software License Terms for Visual Studio, whose list of files that a program may bring along has them:
+                          https://learn.microsoft.com/visualstudio/releases/2022/redistribution
+
+On both:
+Whisper large-v3-turbo    https://github.com/openai/whisper, as converted by https://huggingface.co/ggerganov/whisper.cpp
+                          Copyright (c) 2022 OpenAI
+Silero VAD 6.2.0          https://github.com/snakers4/silero-vad, as converted by https://huggingface.co/ggml-org/whisper-vad
+                          Copyright (c) 2020-present Silero Team
+
+MIT License
+
+Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the
+"Software"), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish,
+distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to
+the following conditions:
+
+The above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF
+MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY
+CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE
+SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.

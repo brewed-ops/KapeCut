@@ -1,0 +1,99 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="UTF-8" />
+    <title>Seen everywhere</title>
+    <style>html, body { margin: 0; } canvas { display: block; }</style>
+  </head>
+  <body>
+    <canvas id="c" width="1080" height="1920"></canvas>
+    <script src="../kc-parts.js"></script>
+    <script src="../map.js"></script>
+    <script src="../motion.js?v=1"></script>
+    <script>
+      const { W, H, S } = motion.page()
+      const { mix, smooth, out, into, both, clamp, along, spring, ringing, C } = motion
+      // round the land along its coast: the trail starts at the red country and goes with the clock
+      const ROUND = (() => {
+        const t = window.MAP.trail, p = []
+        for (let i = 0; i < t.length; i += 2) p.push([t[i] / 1e4, t[i + 1] / 1e4])
+        const right = p.reduce((b, q, i) => (Math.hypot(q[0] - 0.735, q[1] - 0.66) < Math.hypot(p[b][0] - 0.735, p[b][1] - 0.66) ? i : b), 0)
+        const down = p[(right + 1) % p.length][1] > p[right][1]
+        const all = [...p.slice(right), ...p.slice(0, right)]
+        return motion.way(down ? all : [all[0], ...all.slice(1).reverse()], true)
+      })()
+      // where it was seen, in parts of the way round: closer and closer in time
+      const STOPS = [[0.0, 0.10], [0.95, 0.27], [1.75, 0.44], [2.4, 0.60], [2.9, 0.72], [3.28, 0.82], [3.58, 0.90], [3.84, 0.965]]
+      const gone = (u) => along([[0.15, 0.0], [0.55, STOPS[0][1]], ...STOPS.slice(1).flatMap(([t, k], i) => [[t - 0.0, STOPS[i][1] + 0.012], [t + Math.min(0.34, 0.45 * ((STOPS[i + 2]?.[0] ?? 4.7) - t)), k, (q) => both(q, 2.6)]])], u)
+      const LIT = [['p3', C.yellow], ['p6', C.blue], ['p5', C.red], ['p4', C.blue], ['p1', C.yellow], ['c1', C.red], ['c2', C.blue], ['p2', C.yellow]]
+
+      window.TOTAL = 4.7
+      window.EVENTS = STOPS.map(([t]) => ({ name: 'pin', t: t + 0.3 }))
+      const say = (n, text, dx = 0.08, dy = -0.09) => ({ id: `seen-${n + 1}`, lane: 'type', text, from: STOPS[n][0] + (n ? 0.24 : 0.5), x: W / 2 + S * dx, y: H * 0.45 + S * dy, w: S * Math.min(0.5, 0.5 - dx), h: S * 0.09, size: S * 0.062, color: C.yellow })
+      window.renderAt = kcParts(
+        [
+          { id: 'trail', lane: 'layout', label: 'the red trail', from: 0, color: C.red },
+          say(0, '21:04  eating', -0.4, -0.1),
+          say(1, '22:40  eating', -0.42, -0.12),
+          say(2, '00:15  still eating', -0.3, 0.13),
+          say(3, '02:30  napping', 0.02, 0.1),
+          say(4, '04:12  here', 0.05),
+          say(5, '04:13  and here', 0.05),
+          say(6, '04:14  and here', -0.3, 0.12),
+          say(7, 'WAIT.', -0.36, 0.13),
+        ],
+        motion.film(
+          (g, u, { trail, ...seen }) => {
+            const k = gone(u)
+            const ahead = motion.on(ROUND, k + 0.012)
+            const back = motion.on(ROUND, Math.max(0, k - 0.012))
+            const start = into(1 - clamp(u / 0.5), 3)
+            const fast = Math.min(1, Math.abs(gone(u + 0.03) - gone(u - 0.03)) * 9)
+            const zoom = mix(3.7, 3.0, fast) + 26 * start
+            const v = { x: mix((ahead[0] + back[0]) / 2, 0.66, start), y: mix((ahead[1] + back[1]) / 2 , 0.83, start), zoom, turn: 0.05 * Math.sin(u * 1.4) + 0.03 * ringing((u * 2.1) % 1, 20, 7), cy: H * 0.45 }
+            const lit = LIT.map(([id, color], i) => {
+              const s = i === 0 ? 1 : u - STOPS[i][0] - 0.22
+              const off = i < 7 ? smooth((u - (STOPS[i + 2]?.[0] ?? 9)) / 0.3) : 0
+              return { id, color, k: (s < 0 ? 0 : s < 0.034 ? 0.4 : s < 0.067 ? 0.1 : 1) * (1 - off), edge: clamp(s / 0.4) }
+            }).filter((l) => l.k > 0)
+            motion.chart(g, u, v, { lit: [{ id: 'band', color: C.red }, ...lit] })
+            motion.trail(g, v, ROUND, 0, k, { color: trail.color, ahead: Math.min(1, k + 0.14), dots: 0.8 })
+            STOPS.forEach(([t, at], i) => {
+              const s = u - t - (i ? 0.22 : 0.45)
+              if (s < 0) return
+              const [x, y] = motion.spot(v, motion.on(ROUND, at))
+              const slip = seen[`seen-${i + 1}`]
+              if (!motion.dry) {
+                // a pin, and the ring of the knock
+                const r = S * 0.013 * spring(s, 24, 8)
+                g.strokeStyle = C.white
+                g.lineWidth = S * 0.003
+                g.globalAlpha = 1 - clamp(s / 0.45)
+                g.beginPath()
+                g.arc(x, y, S * 0.1 * out(s / 0.45, 3), 0, 7)
+                g.stroke()
+                g.globalAlpha = 1
+                g.fillStyle = C.white
+                g.beginPath()
+                g.arc(x, y, r * 1.5, 0, 7)
+                g.fill()
+                g.fillStyle = trail.color
+                g.beginPath()
+                g.arc(x, y, r, 0, 7)
+                g.fill()
+              }
+              if (slip) motion.slip(g, u, slip, x + slip.x - W / 2, y + slip.y - H * 0.45 + slip.h / 2, { color: slip.color, turn: i % 2 ? 0.025 : -0.03 })
+            })
+            motion.shade(g, 0.42 * (1 - smooth(u / 0.5))) // the yellow comes out of the shadow
+          },
+          (u) => {
+            const fast = Math.min(1, Math.abs(gone(u + 0.03) - gone(u - 0.03)) * 9)
+            return { soft: 5 + 12 * fast, bend: 0.03 + 0.12 * fast, shift: 2 + 3 * fast, focus: [0.5, 0.45], fade: 1 - clamp(u / 0.1), ink: '#a88d18' }
+          },
+        ),
+      )
+      window.ready = motion.ready
+      motion.still()
+    </script>
+  </body>
+</html>

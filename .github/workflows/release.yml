@@ -3,6 +3,7 @@ name: Release
 # A v* tag builds the two installers (Windows, Mac; no Linux build) into a draft Release; publishing it is a manual
 # step. Each comes with its update feed (latest.yml, latest-mac.yml), which the app's updater reads only from a
 # published Release of a public repo (ADR 0006).
+# Actions are pinned to a commit: a tag can be moved, and what runs here ships to every user. Dependabot raises them.
 # Run by hand (Actions > Release > Run workflow), or a PR that touches packaging, builds them as workflow artifacts only.
 on:
   push:
@@ -17,10 +18,10 @@ jobs:
       matrix:
         os: [windows-latest, macos-latest]
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 10 # each takes about 2 to 3 (the universal Mac build packs both arches)
+    timeout-minutes: 20 # about 3 to build (the universal Mac build packs both arches) and 3 for the unit tests
     steps:
-      - uses: actions/checkout@v5
-      - uses: actions/setup-node@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
         with:
           node-version: 24
           cache: npm
@@ -29,6 +30,13 @@ jobs:
         if: startsWith(github.ref, 'refs/tags/v')
         shell: bash
         run: test "v$(node -p "require('./package.json').version")" = "$GITHUB_REF_NAME"
+      - run: npm run typecheck
+      # For the unit tests, and so that the packaged app does not fetch its own (ADR 0020): neither runner image has it.
+      - if: runner.os == 'Windows'
+        run: choco install ffmpeg -y --no-progress
+      - if: runner.os == 'macOS'
+        run: brew install ffmpeg
+      - run: npm test
       - run: npm run dist
       - name: The update feed is there
         shell: bash
@@ -36,21 +44,16 @@ jobs:
       - name: The Mac update feed names the universal dmg
         if: runner.os == 'macOS'
         run: grep -q -- '-universal\.dmg' release/latest-mac.yml
-      # The packaged app opens and gets to the editor. Export waits on ffmpeg, a Setup requirement neither runner image
-      # has.
-      - if: runner.os == 'Windows'
-        run: choco install ffmpeg -y --no-progress
-      - if: runner.os == 'macOS'
-        run: brew install ffmpeg
+      # The packaged app opens and gets to the editor.
       - run: npm run smoke:packaged
       - if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: shots-${{ matrix.os }}
           path: .scratch/packaged-*.png
           include-hidden-files: true # .scratch is a dot folder, which the upload skips by default
           if-no-files-found: ignore
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: kapecut-${{ matrix.os }}
           path: |
@@ -68,7 +71,7 @@ jobs:
     permissions:
       contents: write
     steps:
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
           path: dist
           pattern: kapecut-* # the installers only: the smoke shots (shots-*) landed on the v0.0.3 Release as assets

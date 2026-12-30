@@ -1,0 +1,111 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="UTF-8" />
+    <title>The drip</title>
+    <style>html, body { margin: 0; } canvas { display: block; }</style>
+  </head>
+  <body>
+    <canvas id="c" width="1080" height="1920"></canvas>
+    <script src="../kc-parts.js"></script>
+    <script src="../kape.js"></script>
+    <script src="../motion.js?v=1"></script>
+    <script>
+      const { W, H, S } = motion.page()
+      const { mix, spring, ring, smooth, out, into, clamp, hash, C, RAD } = motion
+      motion.speaker(null) // your own video instead of KAPE: motion.speaker(kcVideo('../speaker.mp4')), see style.md
+      const left = W / 2 - S * 0.4335
+      const high = H / 2 - S * 0.768
+      const TALL = S * 0.96
+      const SAY = [[0.12, 0.5, 'Three.', 1], [0.66, 0.78, 'The'], [0.8, 1.14, 'drip.', 1], [2.24, 2.5, 'Tie', 1], [2.52, 2.6, 'a'], [2.62, 3.04, 'string.', 1]]
+
+      window.TOTAL = 4.7
+      window.EVENTS = [{ name: 'drip', t: 0.8 }, { name: 'drip', t: 1.42 }, { name: 'drip', t: 2.04 }, { name: 'string', t: 2.62 }, { name: 'quiet drop', t: 3.2 }]
+      window.renderAt = kcParts(
+        [
+          { id: 'page', lane: 'light', label: 'the page', from: 0, color: C.page },
+          { id: 'stack', lane: 'layout', label: 'the three bands', from: 0, x: left, y: high, w: S * 0.867, h: TALL, color: C.hum },
+          { id: 'hum', lane: 'type', text: 'Hum', from: 0, top: high + S * 0, x: left + S * 0.03, y: high + S * 0.07, w: S * 0.72, h: S * 0.315, size: S * 0.3, color: C.ink, fill: '#fbc414', handle: true, },
+          { id: 'echo', lane: 'type', text: 'Echo', from: 0, top: high + S * 0.1405, x: left + S * 0.03, y: high + S * 0.2105, w: S * 0.72, h: S * 0.315, size: S * 0.3, color: C.ink, fill: '#9cf2b8', },
+          { id: 'drip', lane: 'type', text: 'Drip', from: 0, top: high + S * 0.281, x: left + S * 0.03, y: high + S * 0.336, w: S * 0.72, h: S * 0.284, size: S * 0.27, color: C.ink, fill: '#ff6b4a', },
+          { id: 'fix-2', lane: 'type', text: 'Hang a blanket', from: -1, x: left + S * 0.03, y: high + S * 0.7065, base: high + S * 0.8185, w: S * 0.6, h: S * 0.082, size: S * 0.046, color: C.white, fill: C.ink },
+          { id: 'fix', lane: 'type', text: 'Tie a string', from: 2.8, x: left + S * 0.03, y: high + S * 0.848, base: high + S * 0.96, w: S * 0.6, h: S * 0.082, size: S * 0.046, color: C.white, fill: C.ink },
+          { id: 'caption', lane: 'type', text: 'Three. The drip. Tie a string.', from: 0, x: W / 2 - S * 0.4, y: high + S * 0.975, w: S * 0.8, h: S * 0.056, size: S * 0.04, color: C.white },
+          { id: 'speaker', lane: 'layout', label: 'the speaker', from: 0, x: left, y: high + S * 1.047, w: S * 0.867, h: H - high - S * 1.047, color: C.calm, startAt: 14.4 },
+        ],
+        motion.film((g, u, p) => {
+          const { page, stack, caption, speaker } = p
+          motion.ground(g, page)
+          const hums = (v) => (q) => 0.62 + 0.3 * Math.sin(q * 60 + v * 30)
+          const echoes = (v) => (q) => [0, 1, 2, 3, 4].reduce((a, i) => Math.max(a, q > i * 0.2 ? 0.9 * 0.68 ** i * Math.exp(-(q - i * 0.2) * 16) : 0), 0.04) * (0.8 + 0.2 * Math.sin(v * 9))
+          const drips = () => (q) => [0.12, 0.45, 0.78].reduce((a, i) => Math.max(a, Math.exp(-Math.abs(q - i) * (q < i ? 180 : 42))), 0.03)
+          const flat = () => 0
+          // the bands that wait or are done: a strip with its name and its sound
+          const strip = (part, box, no, loud, o = {}) => {
+            motion.inside(g, box, () => {
+              if (o.paint) o.paint()
+              else if (!motion.dry) (g.fillStyle = part.fill), g.fillRect(box.x, box.y, box.w, box.h)
+              motion.wave(g, motion.track(box), loud, o.color ?? C.ink, { seed: Math.floor(u * 24) * 3.3 })
+              motion.name(g, u, part, box, no, { shakes: o.shakes ?? 0, still: o.still, color: o.color ?? C.ink })
+            })
+          }
+          const HITS = [0.8, 1.42, 2.04]
+          const go = spring(u, 150, 19)
+          const boxes = motion.stack(stack, [0, Math.max(0, 1 - go), Math.max(0, go)])
+          const box = boxes[2]
+          const string = out((u - 2.62) / 0.34, 3)
+          // a drop swells at the tap, lets go and falls; on the string it only slides
+          const next = HITS.find((h) => u < h)
+          let drop = null
+          if (next) drop = { k: clamp((next - u > 0.2 ? 0.52 - (next - u - 0.2) : 0.52) / 0.42), y: into((0.2 - (next - u)) / 0.2, 2) }
+          else if (u > 2.75) drop = { k: smooth((u - 2.75) / 0.4) * 0.8, y: smooth((u - 3.2) / 1.1) }
+          if (drop && u < 0.25) drop.k *= smooth(u / 0.25)
+          const hit = HITS.reduce((a, h) => a + (u > h ? Math.exp(-(u - h) * 7) : 0), 0)
+          const cam = motion.shake(u, HITS.map((h) => [h, 0.013]))
+          motion.camera(g, cam, () => {
+            // each drop kicks the bands above it up
+            const kick = (i) => HITS.reduce((a, h) => a - Math.max(0, ring(u - h - i * 0.03, 22, 9)) * S * 0.03, 0)
+            motion.put(g, 0, kick(1), 0, 1, 1, () => motion.fridge(g, u, boxes[0], { open: 0 }, (to) => {
+              motion.wave(to, motion.track(boxes[0], 0.19), flat, C.ink)
+              motion.name(to, u, p.hum, boxes[0], '01', { still: true })
+            }))
+            motion.put(g, 0, kick(0), 0, 1, 1, () => motion.inside(g, boxes[1], () => {
+              if (!motion.dry) (g.fillStyle = p.echo.fill), g.fillRect(boxes[1].x, boxes[1].y, boxes[1].w, boxes[1].h)
+              motion.quilt(g, boxes[1], 1, 0)
+              const thin = smooth((go - 0.6) / 0.35)
+              if (!motion.dry) (g.fillStyle = `rgba(10,34,24,${0.55 * thin})`), g.fillRect(boxes[1].x, boxes[1].y, boxes[1].w, boxes[1].h)
+              motion.fix(g, u, p['fix-2'], boxes[1])
+              g.globalAlpha = thin
+              if (thin > 0) {
+                motion.wave(g, motion.track(boxes[1]), flat, C.white)
+                motion.name(g, u, p.echo, boxes[1], '02', { color: C.white })
+              }
+              g.globalAlpha = 1
+              if (!motion.dry) motion.tick(g, boxes[1].x + boxes[1].w - S * 0.062, mix(boxes[1].y + S * 0.05, boxes[1].y + boxes[1].h / 2, clamp(go)), S * 0.021, C.white)
+            }))
+            motion.tap(g, u, box, { string, drop, ring: HITS.map((h) => u - h) })
+            // the sound of each drop runs along the band's edge
+            motion.inside(g, box, () => {
+              HITS.forEach((h) => {
+                const s = u - h
+                if (s <= 0 || s > 0.62) return
+                motion.wave(g, { x: box.x, y: box.y + box.h - S * 0.29, w: box.w, h: S * 0.5 }, (q) => Math.exp(-Math.abs(q - 0.724) * 26 / (1 + s * 14)) * (1 - s / 0.62) ** 1.4, C.ink, { seed: h * 40 })
+              })
+              if (box.share < 0.6 && u < 0.5) motion.wave(g, motion.track(box), (q) => drips()(q) * (1 - box.share * 1.6), C.ink)
+              motion.name(g, u, p.drip, box, '03', { still: u > 3.2, jolt: (l) => HITS.reduce((a, h) => a + 0.42 * ring(u - h - Math.abs(l - 1.5) * 0.02, 24, 8), 0) })
+              motion.fix(g, u, p.fix, box)
+            })
+            motion.caption(g, u, caption, SAY)
+            motion.studio(g, u, speaker, {
+              eyes: [W / 2, speaker.y + S * 0.35], part: speaker, noise: hit * 0.8, calm: 1, hung: 1,
+              act: { pix: 2, say: SAY, pose: [[-9, 'thumbs-up'], [0.12, 'point-up'], [0.66, 'open-hands'], [1.42, 'look-up'], [2.04, 'whoa'], [2.24, 'finger-wag'], [3.2, 'listen'], [4.36, 'idle']], blink: [0.5, 2.36, 4.5] },
+            })
+            motion.outline(g, speaker, u, mix(0.667, 1, smooth((u - 3.0) / 1.3)), u < 2.66 ? clamp(0.12 + hit) : 0.12 * clamp((3 - u) / 0.3))
+          })
+        }),
+      )
+      window.ready = motion.ready
+      motion.still()
+    </script>
+  </body>
+</html>

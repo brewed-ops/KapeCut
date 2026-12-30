@@ -1,4 +1,4 @@
-import { ALL_FORMATS, BlobSource, Input, VideoSampleSink, type VideoSample } from 'mediabunny'
+import { ALL_FORMATS, Input, UrlSource, VideoSampleSink, type VideoSample } from 'mediabunny'
 
 /** What kcVideo(src) gives a Scene (ADR 0007). */
 export type Video = {
@@ -14,14 +14,19 @@ export type Video = {
 const NUDGE = 1e-4 // t = f / fps can land a hair before the picture stamped at that time
 const JUMP = 3 // seconds: further ahead than this, start again from a keyframe rather than decode every picture between
 
-/** Opens a Project's Video file by URL; pictures come out exactly at any t, in any order, one decode pass per forward run. */
-export function openVideo(url: string): Video {
+/** How far ahead of a Frame a picture may start and still be the nearest to it: half a Frame. A little less, as some files keep
+ * whole milliseconds and one that is just as far from both keeps the earlier. */
+export const nearest = (fps: number) => 0.46 / fps
+
+/** Opens a Project's Video file by URL; pictures come out exactly at any t, in any order, one decode pass per forward run.
+ * ahead: seconds before its own time that a picture is shown (ADR 0017). */
+export function openVideo(url: string, ahead = 0): Video {
   let input: Input | undefined
   let sink: VideoSampleSink
   const pic = document.createElement('canvas') // the one picture this Video file hands out, so no frame is left to close
   let run: AsyncGenerator<VideoSample, void> | undefined
   let from = 0 // the run's first picture, then cur's time once it walked: any t from here on is reached by walking forward
-  let cur: VideoSample | undefined // the last picture starting at or before the last t
+  let cur: VideoSample | undefined // the last picture starting at or before the last t and ahead
   let next: VideoSample | undefined // the picture after it, already decoded
   let queue: Promise<unknown> = Promise.resolve()
   type Job = { t: number; frame?: Promise<HTMLCanvasElement> }
@@ -39,7 +44,7 @@ export function openVideo(url: string): Video {
   async function draw(t: number) {
     await video.ready
     if (closed) throw new Error('kcVideo: the video was closed')
-    const at = Math.max(0, t) + NUDGE
+    const at = Math.max(0, t) + ahead + NUDGE
     try {
       if (!cur || at < from || (next && at > next.timestamp + JUMP)) {
         stop()
@@ -88,18 +93,18 @@ export function openVideo(url: string): Video {
   }
   return video
 
-  // shortcut: reads the whole file into memory; fine for files of tens of MB, stream by range for long Video files.
   async function load() {
     const { protocol, host, pathname } = new URL(url)
-    // The fetch goes through serve(), whose fileUnder keeps it in the Project folder; this keeps it a Project file.
-    if (protocol !== 'kapecut:' || host !== 'app' || !pathname.startsWith('/project/'))
+    // The fetch goes through serve(), whose fileUnder keeps it in the Project folder; this keeps it a Project file, or one of the Template being saved (#85).
+    if (protocol !== 'kapecut:' || host !== 'app' || !/^(\/page-\d+)?\/(project|saving)\//.test(pathname)) // page-<n>: of a page that draws ahead (src/main/ahead-seen.ts)
       throw new Error(`kcVideo: ${url} is not a file in the Project folder`)
-    const res = await fetch(url, { cache: 'no-store' })
+    const res = await fetch(url, { cache: 'no-store', headers: { range: 'bytes=0-0' } })
     if (!res.ok) throw new Error(`kcVideo: ${pathname} answered ${res.status}`)
-    input = new Input({ source: new BlobSource(await res.blob()), formats: ALL_FORMATS })
+    // Read piece by piece (serve() answers ranges): a phone's clip can be gigabytes, and each Scene opens its own.
+    input = new Input({ source: new UrlSource(url, { requestInit: { cache: 'no-store' }, getRetryDelay: () => null }), formats: ALL_FORMATS })
     const track = await input.getPrimaryVideoTrack()
     if (!track) throw new Error(`kcVideo: ${pathname} has no video track`)
-    if (!(await track.canDecode())) throw new Error(`kcVideo: cannot decode ${pathname} (${track.codec})`)
+    if (!(await track.canDecode())) throw new Error(`This computer cannot play ${decodeURIComponent(pathname.split('/').pop()!)}. Add the clip again and KapeCut makes one that plays here`)
     sink = new VideoSampleSink(track)
     const [width, height] = [await track.getDisplayWidth(), await track.getDisplayHeight()]
     Object.assign(pic, { width, height })

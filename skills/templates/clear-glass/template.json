@@ -1,0 +1,24 @@
+{
+  "version": 1,
+  "name": "Clear glass",
+  "line": "Someone made of clear glass slips through a loud screen and bends it into order, until light fills it and you see who it was.",
+  "kinds": [
+    "launch",
+    "app",
+    "product",
+    "ai"
+  ],
+  "goodFor": "Showing a product that works unseen",
+  "bring": "What you make and what is loud around it, in a few words",
+  "colors": [
+    "#020308",
+    "#16264c",
+    "#e08a06",
+    "#8fc0d6",
+    "#5fe6e6",
+    "#8a78e6"
+  ],
+  "formats": [
+    "16:9"
+  ]
+}

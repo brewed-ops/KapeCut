@@ -1,0 +1,292 @@
+import { appendFileSync, mkdtempSync, realpathSync, rmSync, statSync, writeFileSync } from 'node:fs'
+import { homedir, tmpdir } from 'node:os'
+import { join, relative } from 'node:path'
+import { runAgent, type Run } from './agent-run'
+import { agentArgs, agentEnv, CALLED, claudeSettings, effortEnv, failed, logLine, readsLimited, realFolders, RUNNABLE, scrub, sharedTools, signInNames, toolFolders, type AgentAside, type AgentEvent, type AgentName, type End, type Reach } from './agents'
+import { handle } from './app-sender'
+import { versionOf } from './connect'
+import { openAsks, putState, readState, scenesNow, type Asks } from './film/files'
+import { inside } from './file-under'
+import { inner, work, type Job, type Work } from './film/run'
+import { MAX_ASK, type Ask, type Doing, type Fault, type Left } from '../renderer/agent/film'
+import { findOnPath, findProgram } from './setup-checks'
+import { HOST } from './terminal'
+
+/**
+ * An event as the page hears it. run: which one since KapeCut opened. n: its place in the run, from 0. at: ms, as Date.now().
+ * One run is all that a press of a button led to, though the AI's program may be started several times for it (film/run.ts): it has one `started`
+ * and one end. `step`: what is done from here on; scene: the one a change is asked about. On the end: about: a film or only a change of
+ * one; said: the AI's last words for the user; alive: something came from its program that says nothing else, at most once a second; faults: what KapeCut still finds wrong in the film; unchecked: it could not look.
+ */
+export type AgentNews = (AgentEvent | AgentAside | { kind: 'alive' } | { kind: 'step'; doing: Doing; ask?: number; scene?: string }) & { run: number; n: number; at: number; agent: AgentName; about?: 'film' | 'ask'; said?: string; faults?: Fault[]; unchecked?: true }
+
+const MAX_TEXT = 256 * 1024
+const MAX_LOG = 256 * 1024
+const KEPT = 2000 // events a page loaded again hears
+const TOGETHER = 80 // ms of a page's text that go to the window as one
+const ALIVE = 1000 // ms without other news after which a sign of life is told
+
+const real = (path: string) => {
+  try {
+    return realpathSync.native(path)
+  } catch {
+    return path
+  }
+}
+
+type Unnumbered<T> = T extends unknown ? Omit<T, 'run' | 'n' | 'at' | 'agent'> : never
+const STOPPED = (agent: AgentName) => failed(agent, 'stopped')
+
+/**
+ * The page's side of the runner (ADR 0016): one run at a time, on the open Project. The page names an Agent and gives a text,
+ * never a path, a flag or a program. data: KapeCut's app data. reads: what the Agent may read outside the Project. ask: may
+ * the run of the Agent the user knows by that name be ended? studying: the video to follow is being studied, which runs it too.
+ * skill: the folder of the instructions. page: draws and lists the film. heard: waits a while for what is said in the clips and sound files. refused: the user's No took the captions out. told: what was asked for changed. edited: KapeCut changed edits.json.
+ */
+export function handleAgent(o: { project: () => string | null; data: string; reads: string[]; tell: (news: AgentNews) => void; ask: (name: string) => Promise<boolean>; studying?: () => boolean; skill?: string; page?: Pick<Work, 'look' | 'list'>; heard?: Work['heard']; refused?: () => void; told?: (asks: Ask[]) => void; edited?: () => void }) {
+  /** later: who does what was asked while a run is at work, by the number of the ask: the AI the user had picked by then. */
+  let now: { agent: AgentName; stop: () => Promise<unknown>; signal?: AbortSignal; later?: Map<number, AgentName> } | undefined
+  let count = 0
+  let past: { project: string; news: AgentNews[] } | undefined
+  let asked: { project: string; asks: Promise<Asks> } | undefined
+  const asksOf = (project: string) => {
+    if (asked?.project !== project) {
+      const mine = (asked = { project, asks: openAsks(project, (all) => o.project() === project && o.told?.(all)) })
+      mine.asks.catch(() => asked === mine && (asked = undefined)) // read again the next time
+    }
+    return asked.asks
+  }
+  const log = (agent: AgentName, e: AgentEvent) => {
+    const file = join(o.data, 'agent-log.jsonl')
+    try {
+      const full = (statSync(file, { throwIfNoEntry: false })?.size ?? 0) > MAX_LOG
+      ;(full ? writeFileSync : appendFileSync)(file, logLine(agent, e))
+    } catch (err) {
+      console.error('[kapecut] could not write the Agent log:', err)
+    }
+  }
+
+  handle('agent:found', () => RUNNABLE.filter((a) => findProgram(a)))
+  handle('agent:news', () => (past && past.project === o.project() ? past.news : []))
+  handle('agent:stop', () => now?.stop())
+  handle('agent:asks', async () => {
+    const project = o.project()
+    return project ? asksOf(project).then((asks) => asks.all(), () => []) : [] // what cannot be read is said once something is asked
+  })
+  handle('agent:left', async (): Promise<Left> => {
+    const project = o.project()
+    if (!project || now) return null
+    const [state, asks] = await Promise.all([readState(project).catch(() => null), asksOf(project).catch(() => null)])
+    const film = !!state && (await scenesNow(project)).length > 0
+    if (film && (state.step === 'film' || state.step === 'look')) return state.step
+    return asks?.next() ? 'asks' : film && state.changed ? 'look' : null
+  })
+  /** The user closed the line about what is left: the film is as they want it. No file of it changes, and nothing is made by itself. */
+  handle('agent:leave', async () => {
+    const project = o.project()
+    if (!project || now) return
+    const [state, asks] = [await readState(project), await asksOf(project)]
+    if (now) return
+    if (asks.next()) await asks.leave()
+    if (state) await putState(project, { ...state, step: state.step === 'film' ? 'left' : state.step === 'look' ? 'done' : state.step, changed: undefined })
+  })
+  handle('agent:dropAsk', async (_e, id: unknown) => {
+    const project = o.project()
+    if (project) await (await asksOf(project)).drop(Number(id))
+  })
+  /** What can go wrong before anything starts, in a sentence for the user. */
+  const ready = (name: unknown) => {
+    const agent = RUNNABLE.find((a) => a === name)
+    if (!agent) throw new Error('KapeCut cannot start that AI')
+    if (now) throw new Error(`${CALLED[now.agent]} is still working`)
+    return found(agent)
+  }
+  const found = (agent: AgentName) => {
+    const program = findProgram(agent)
+    if (!program) throw new Error(`${CALLED[agent]} is not installed on this computer`)
+    return { agent, program }
+  }
+  const settings = join(o.data, 'claude-settings.json') // there while Claude runs: it names the Project
+  /** Starts the program once. folder: a path without symbolic links, the only place the program may write to. What it may read: ADR 0024. */
+  const begin = async ({ agent, program: named }: ReturnType<typeof ready>, folder: string, tmp: string, text: string, job: Job | 'study', on: (e: AgentEvent) => void, aside?: (a: AgentAside) => void, alive?: () => void): Promise<Run> => {
+    const windows = HOST === 'win'
+    const program = windows ? named : real(named) // Codex starts itself again inside its sandbox, where the links to it may not be there
+    const programs = [program, ...['node', 'ffmpeg', 'ffprobe'].map((name) => findOnPath(name))]
+    const can: Reach = { project: folder, tmp, reads: (job === 'study' ? [] : o.reads).map(real), tools: windows ? [] : [...toolFolders(programs, homedir(), real), ...(agent === 'codex' ? sharedTools() : [])] }
+    const limited = agent === 'codex' && readsLimited(HOST, await versionOf(agent, program), can)
+    if (agent === 'claude') writeFileSync(settings, JSON.stringify(claudeSettings(HOST, can, signInNames(agent, process.env)), null, 2))
+    const env = { ...agentEnv(agent, process.env, tmp, windows ? [] : realFolders(programs, homedir(), real)), ...effortEnv(job) } as NodeJS.ProcessEnv
+    return runAgent({ agent, program, args: agentArgs(agent, HOST, settings, job, limited ? can : undefined), env, project: folder, text, on: (e) => (log(agent, e), on(e)), aside, alive })
+  }
+  const temp = () => real(mkdtempSync(join(tmpdir(), 'kapecut-run-')))
+  const untemp = (tmp: string) => {
+    try {
+      rmSync(settings, { force: true })
+      rmSync(tmp, { recursive: true, force: true, maxRetries: 5 })
+    } catch (e) {
+      console.error('[kapecut] an Agent’s temp folder stays:', e)
+    }
+  }
+  /** What must hold of the open Project before a film run. By its real path, as the sandbox and the Agent name files. */
+  const place = () => {
+    const open = o.project()
+    if (!open) throw new Error('No Project open')
+    if (o.studying?.()) throw new Error('KapeCut is still studying your video')
+    // The Agent may write anywhere in the Project folder, so that folder must not contain the home folder or the app's data.
+    const project = real(open)
+    if ([homedir(), o.data].some((dir) => !relative(project, real(dir)) || inside(project, real(dir)))) throw new Error('This film lies loose among your other files, where your AI must not work. Make a new one with File > New project')
+    return { open, project }
+  }
+  /** One run, as the page knows it. first: the AI it begins with. prompt: for the film; null: only what was asked for. */
+  const go = (first: AgentName, { open, project }: ReturnType<typeof place>, prompt: string | null, later = new Map<number, AgentName>()) => {
+    let agent = first // at work now
+    const tmp = temp()
+    const id = ++count
+    const news: AgentNews[] = []
+    past = { project: open, news }
+    let n = 0
+    let toldAt = 0
+    const numbered = (e: Unnumbered<AgentNews>) => ({ run: id, n: n++, at: (toldAt = Date.now()), agent, ...e }) as AgentNews
+    // The text of the page that is being written goes in batches. A page that loads meanwhile gets all of it so far, as the last thing it hears.
+    type Types = Extract<AgentAside, { kind: 'types' }>
+    const keep = (told: AgentNews) => {
+      if (news.at(-1)?.kind === 'types') news.pop() // it is all there: the file says it from now on
+      news.push(told)
+      if (news.length > KEPT) news.shift()
+    }
+    let batch: Types | undefined
+    let soon: NodeJS.Timeout | undefined
+    const flush = () => {
+      clearTimeout(soon)
+      soon = undefined
+      if (!batch) return
+      const told = numbered(batch)
+      const last = news.at(-1)
+      if (last?.kind === 'types') news[news.length - 1] = { ...told, ...batch, text: last.text + batch.text, ...(last.over !== undefined && { over: last.over }) }
+      else news.push(told)
+      batch = undefined
+      o.tell(told)
+    }
+    const aside = (a: AgentAside) => {
+      if (stop.signal.aborted) return
+      if (a.kind !== 'types') {
+        flush()
+        const told = numbered(a)
+        // A page that loads later hears when a thought began and what is said of the one at hand
+        if (a.kind === 'thought' && news.at(-1)?.kind === 'thought') news[news.length - 1] = told
+        else if (a.kind === 'thought' || (a.kind === 'thinks' && news.at(-1)?.kind !== 'thinks')) keep(told)
+        return o.tell(told)
+      }
+      batch = batch ? { ...batch, text: batch.text + a.text } : a
+      soon ??= setTimeout(flush, TOGETHER)
+    }
+    const tell = (e: Unnumbered<AgentNews>) => {
+      flush()
+      const told = numbered(e)
+      keep(told)
+      o.tell(told)
+    }
+    const alive = () => {
+      if (Date.now() - toldAt >= ALIVE && !stop.signal.aborted) o.tell(numbered({ kind: 'alive' }))
+    }
+    const stop = new AbortController()
+    let at: Run | undefined
+    const round: Work['round'] = async (job, text) => {
+      stop.signal.throwIfAborted()
+      let said = ''
+      at = await begin(found(agent), project, tmp, text, job, (e) => {
+        if (e.kind === 'says') said = e.text
+        if (inner(e)) tell(e)
+      }, aside, alive)
+      if (stop.signal.aborted) await at.stop() // stopped while it was being started
+      return { end: await at.ended, said }
+    }
+    const all = (async () => {
+      let last: Unnumbered<AgentNews> | undefined
+      const about = { about: prompt === null ? ('ask' as const) : ('film' as const) }
+      try {
+        const asks = await asksOf(open)
+        const over = await work(
+          { project: open, skill: o.skill, round, asks, stop: stop.signal, heard: o.heard, refused: o.refused, look: async (look) => (await o.page?.look(look)) ?? null, list: async () => (await o.page?.list()) ?? null, edited: () => o.edited?.(), doing: (doing, ask) => {
+            if (ask) agent = later.get(ask.id) ?? first
+            if (now) now.agent = agent
+            tell({ kind: 'step', doing, ...(ask && { ask: ask.id, ...(ask.scene && { scene: ask.scene }) }) })
+          } },
+          prompt,
+        )
+        last = { ...over.end, ...(o.skill && { ...about, ...(over.said && { said: over.said }), ...(over.faults.length && { faults: over.faults }), ...(over.unchecked && { unchecked: true as const }) }) }
+      } catch (e) {
+        if (!stop.signal.aborted) {
+          console.error('[kapecut] The run ended:', e)
+          last = failed(agent, 'crashed', scrub(e instanceof Error ? e.message : String(e)).slice(0, 300))
+        }
+      }
+      untemp(tmp)
+      now = undefined
+      last ??= STOPPED(agent)
+      news.splice(0, news.length, ...news.filter((e) => e.kind !== 'thought')) // what it thought is not kept
+      tell(last)
+      // One that was asked for in the very moment the run ended would wait for nothing.
+      const next = last.kind === 'done' && (await asksOf(open)).next()
+      if (next && !now && o.project() === open) go(later.get(next.id) ?? agent, { open, project }, null, later)
+    })()
+    now = { agent, later, signal: stop.signal, stop: async () => (stop.abort(), await at?.stop(), await all) }
+    tell({ kind: 'started' })
+  }
+  handle('agent:start', (_e, name: unknown, text: unknown) => {
+    if (!RUNNABLE.some((a) => a === name)) throw new Error('KapeCut cannot start that AI')
+    if (typeof text !== 'string' || !text.trim() || text.length > MAX_TEXT) throw new Error('Nothing to do, or too much text')
+    const where = place()
+    go(ready(name).agent, where, text)
+  })
+  /** Keeps what the user asks for, then has the AI do it: now, or once it is done with what it is at. */
+  handle('agent:ask', async (_e, name: unknown, text: unknown, scene: unknown, sceneTime: unknown): Promise<'now' | 'waits'> => {
+    if (typeof text !== 'string' || !text.trim()) throw new Error('Write what you want changed first')
+    if (text.length > MAX_ASK) throw new Error('That is too long. Ask for one thing at a time')
+    const where = place()
+    const who = now ? null : ready(name)
+    const asks = await asksOf(where.open)
+    const kept = asks.add({ text: text.trim(), ...(typeof scene === 'string' && scene && { scene: scene.slice(0, 300), ...(Number.isFinite(sceneTime) && { sceneTime: Math.round(Number(sceneTime) * 100) / 100 }) }) })
+    const picked = RUNNABLE.find((a) => a === name)
+    if (picked) now?.later?.set(asks.all().at(-1)!.id, picked)
+    await kept
+    if (now || !who) {
+      if (!now && who === null) go(ready(name).agent, where, null) // the one it waited for ended meanwhile
+      return 'waits'
+    }
+    go(who.agent, where, null)
+    return 'now'
+  })
+
+  const stop = async () => {
+    await now?.stop()
+  }
+  return {
+    busy: () => !!now,
+    /** The name of the Agent at work, as the user knows it. */
+    working: () => now && CALLED[now.agent],
+    /** Aborted once the user stops the run at work. */
+    stopping: () => now?.signal,
+    ready,
+    /** A run for the study of a video (#117), in a folder made for it, outside the Project. The page hears nothing of it as a run: no film comes of it. */
+    study: (agent: AgentName, folder: string, text: string, on: (e: AgentEvent) => void): { ended: Promise<End> } => {
+      const tmp = temp()
+      const stop = new AbortController()
+      const run = begin(ready(agent), real(folder), tmp, text, 'study', on)
+      const ended = run
+        .then(async (r) => (stop.signal.aborted && (await r.stop()), r.ended))
+        .catch((e) => (console.error('[kapecut] The study could not start:', e), failed(agent, 'crashed')))
+        .then((end) => (untemp(tmp), (now = undefined), end))
+      now = { agent, stop: async () => (stop.abort(), await (await run.catch(() => null))?.stop(), await ended) }
+      return { ended }
+    },
+    /** Ends the run, for good, and all it started. */
+    stop,
+    /** Before the Project closes: true when nothing is at work, or the user said it may end and it did. */
+    leave: async () => {
+      if (now && !(await o.ask(CALLED[now.agent]))) return false
+      await stop()
+      return true
+    },
+  }
+}

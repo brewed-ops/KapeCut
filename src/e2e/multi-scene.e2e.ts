@@ -181,12 +181,12 @@ test('the Scene list shows every Scene, seeks on click, follows playback and ref
 
 test('a long Scene list scrolls inside its window; the viewer and transport stay on screen', async () => {
   const dir = threeScenes()
-  writeProject(dir, Array.from({ length: 12 }, (_, i) => 'abc'[i % 3] + '.html'))
+  writeProject(dir, Array.from({ length: 120 }, (_, i) => 'abc'[i % 3] + '.html'))
   const { app, page } = await launch({ project: dir })
-  await expect(page.locator('#scene-list li > button:first-child')).toHaveCount(12)
+  await expect(page.locator('#scene-list li > button:first-child')).toHaveCount(120)
   const list = await page.locator('#scene-list').evaluate((el) => ({ scroll: el.scrollHeight, client: el.clientHeight }))
   expect(list.scroll).toBeGreaterThan(list.client)
-  for (const el of ['#transport', '.scenes', '#settings']) {
+  for (const el of ['#transport', '.scenes']) {
     const bottom = await page.locator(el).evaluate((e) => e.getBoundingClientRect().bottom)
     expect(bottom, el).toBeLessThanOrEqual(await page.evaluate(() => innerHeight))
   }

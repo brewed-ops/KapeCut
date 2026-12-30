@@ -1,0 +1,209 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="UTF-8" />
+    <title>Do the next one</title>
+    <style>html, body { margin: 0; } canvas { display: block; }</style>
+  </head>
+  <body>
+    <canvas id="c" width="1080" height="1920"></canvas>
+    <script src="../kc-parts.js"></script>
+    <script src="../kape.js"></script>
+    <script src="../motion.js?v=1"></script>
+    <script>
+      const { W, H, S } = motion.page()
+      const { mix, spring, ring, smooth, out, into, clamp, hash, C } = motion
+      motion.speaker(null) // your own video instead of KAPE: motion.speaker(kcVideo('../speaker.mp4')), see style.md
+      const high = H / 2 - S * 0.555
+      const left = W / 2 - S * 0.4625
+      const FROM = 0
+      // the good list, the lowest job first, as the pieces stand on each other
+      const job = (i, text, time) => ({ id: `job-${i}`, lane: 'type', text, time, from: FROM, x: left + S * 0.036, y: high + S * (0.43 - 0.084 * (i - 1)), w: S * 0.21, h: S * 0.05, size: S * 0.043, color: C.ink })
+      const PIECES = [['base', 'front'], ['room'], ['awning'], ['roof'], ['cup']]
+      const LIFT = [0, -56, -108, -168, -226] // how far apart they hang, in stage pixels
+      const ORDER = ['base', 'room', 'awning', 'front', 'roof', 'cup']
+      const nth = (name) => PIECES.findIndex((p) => p.includes(name))
+      const SAY = [[0.12, 0.34, 'Rule'], [0.36, 0.7, 'three.', 1], [0.88, 1.02, 'Do'], [1.04, 1.12, 'the'], [1.16, 1.4, 'next', 1], [1.42, 1.72, 'one.'], [2.2, 2.44, 'Only', 1], [2.46, 2.66, 'that'], [2.68, 2.94, 'one.'], [3.42, 3.6, 'Then'], [3.62, 3.72, 'the'], [3.76, 4.06, 'next.', 1], [7.05, 7.5, 'Open.', 1]]
+
+      window.TOTAL = 8
+      window.EVENTS = [{ name: 'number', t: 0.04 }, { name: 'the others go', t: 1.18 }, { name: 'lands', t: 3 }, { name: 'lands', t: 3.76 }, { name: 'lands', t: 4.35 }, { name: 'lands', t: 4.74 }, { name: 'the cup lands', t: 5.08 }, { name: 'lights', t: 6.1 }, { name: 'lights', t: 6.26 }, { name: 'lights', t: 6.42 }]
+      window.renderAt = kcParts(
+        [
+          { id: 'wall', lane: 'light', label: 'the wall', from: 0, color: C.warm },
+          { id: 'number', lane: 'type', text: '3', from: 0.04, x: left, y: high - S * 0.1, w: S * 0.066, h: S * 0.066, size: S * 0.042, color: C.white },
+          { id: 'title', lane: 'type', text: 'Do the next one', from: 0.82, x: left + S * 0.09, y: high - S * 0.107, w: S * 0.56, h: S * 0.08, size: S * 0.068, color: C.white },
+          { id: 'card', lane: 'layout', label: 'the card', from: 0, x: left, y: high, w: S * 0.925, h: S * 0.516, color: C.paper },
+          job(1, 'Floor', '20 min'),
+          job(2, 'Room', '25 min'),
+          job(3, 'Awning', '10 min'),
+          job(4, 'Roof', '25 min'),
+          job(5, 'Cup', '5 min'),
+          { id: 'shop', lane: 'layout', label: 'the shop', from: 0, x: W / 2 + S * 0.095, y: high + S * 0.492, w: S * 0.1, h: S * 0.1, color: C.paper },
+          { id: 'voice', lane: 'type', text: 'Rule three. Do the next one. Only that one. Then the next. Open.', from: 0.04, x: W / 2 - S * 0.4, y: high + S * 0.5385, w: S * 0.8, h: S * 0.074, size: S * 0.041, color: C.ink },
+          { id: 'speaker', lane: 'layout', label: 'the speaker', from: 0, x: W / 2 - S * 0.313, y: high + S * 0.6, w: S * 0.626, h: S * 0.804, color: C.accent, startAt: 15.1 },
+        ],
+        motion.film((g, u, p) => {
+          const { wall, number, title, card, voice, speaker, shop } = p
+          const jobs = [1, 2, 3, 4, 5].map((i) => p[`job-${i}`])
+          const LANDS = [3, 3.76, 4.35, 4.74, 5.08]
+          const LIGHTS = [6.1, 6.26, 6.42]
+          const [GO, DUSK] = [1.18, 5.3]
+          // one line of the good list: a ring that gets its tick, the job, how long it takes
+          const line = (g, part, k, done = 0, grey = 0) => {
+            if (k <= 0.01) return
+            const r = S * 0.0165
+            motion.put(g, part.x + r, part.y + part.h / 2, 0, k, k, () => {
+              if (motion.dry) return
+              g.globalAlpha *= 1 - 0.72 * grey
+              g.lineWidth = S * 0.0042
+              g.strokeStyle = done > 0 ? C.accent : part.color
+              g.fillStyle = C.accent
+              g.beginPath()
+              g.arc(0, 0, r, 0, 7)
+              done > 0 ? g.fill() : g.stroke()
+              if (done > 0) {
+                g.strokeStyle = '#ffffff'
+                g.lineCap = g.lineJoin = 'round'
+                g.lineWidth = S * 0.005
+                g.setLineDash([S * 0.034 * clamp(done), S])
+                g.beginPath()
+                g.moveTo(-r * 0.45, r * 0.02)
+                g.lineTo(-r * 0.1, r * 0.4)
+                g.lineTo(r * 0.5, -r * 0.38)
+                g.stroke()
+                g.setLineDash([])
+              }
+              motion.text(g, part.text, r + S * 0.018, part.size * 0.18, part.size, part.color, 650)
+              motion.text(g, part.time, r + S * 0.019, part.size * 0.18 + S * 0.029, S * 0.028, C.grey, 550)
+            })
+          }
+          // what hangs in the air throws its shadow on what is under it
+          const under = (g, to, i, up) => motion.shadow(g, to.x - 10 * to.z, to.y + (LIFT[i] * up - [0, 40, 190, 230, 330][i]) * to.z, [0, 470, 400, 520, 190][i] * to.z, [0, 120, 90, 110, 70][i] * to.z, 0.4 * Math.min(1, up))
+          const unit = S / 1080
+          const close = spring(u - 2.02, 90, 17)
+          const to = { x: mix(W / 2 + S * 0.15, shop.x, close), y: mix(high + S * 0.497, shop.y, close), z: unit * mix(0.79, 1.06, close) }
+          const FALL = 0.24
+          // piece i: hangs in its place, goes up and out, and falls when it is its turn
+          const at = (i) => {
+            const land = LANDS[i]
+            if (i === 0) {
+              const lift = -26 * smooth((u - land + 0.34) / 0.2) * (1 - into((u - land + 0.08) / 0.08, 2))
+              return { y: lift + 5 * Math.max(0, ring(u - land, 34, 9)), grey: 0 }
+            }
+            if (u >= land) return { y: 9 * Math.max(-0.5, ring(u - land, 36, 9)) * -1, r: (i % 2 ? 1 : -1) * 1.1 * ring(u - land, 30, 8), grey: 0 }
+            const go = into((u - GO - (4 - i) * 0.07) / 0.5, 2.6)
+            if (u > land - FALL) return { y: -900 * (1 - into((u - land + FALL) / FALL, 1.7)), r: (i % 2 ? 6 : -6) * (1 - (u - land + FALL) / FALL), grey: 0 }
+            return { y: LIFT[i] + 2.2 * Math.sin((u + 4.7) * 2 + i * 1.3) * (1 - go) - 1000 * go, r: (i % 2 ? 9 : -9) * go, grey: smooth((u - 0.95) / 0.2), o: go >= 1 ? 0 : 1 }
+          }
+          const hits = LANDS.map((t, i) => [t, [0.012, 0.016, 0.013, 0.02, 0.026][i]])
+          const cam = motion.shake(u, [[number.from + 0.05, 0.004], ...hits, [LIGHTS[0], 0.004]])
+          cam.x += S * 0.0022 * Math.sin(u * 1.7 + 1)
+          cam.y += S * 0.0026 * Math.sin(u * 2.3 + 2)
+          // the evening comes, then it is quiet, then the lights go on, one after the other
+          const night = smooth((u - DUSK) / 0.6)
+          const glow = LIGHTS.map((t, i) => (u < t ? 0 : clamp((u - t) / 0.04) * (1 + 0.5 * Math.exp(-(u - t) * 9))) * [0.42, 0.33, 0.25][i])
+          const warm = glow[0] + glow[1] + glow[2]
+          const push = 0.05 * smooth((u - LIGHTS[0]) / 1.6) + 0.02 * smooth((u - DUSK) / 0.8)
+          const turn = 4 * Math.sin((u + 4.7) * 1.3 + 9.32) * (1 - smooth((u - 7.2) / 0.7)) + LANDS.reduce((sum, t, i) => sum + (i % 2 ? -6 : 6) * ring(u - t, 13, 6), 0)
+          motion.wall(g, u, wall, 0)
+          // its windows light the room as well
+          if (warm > 0) motion.shadow(g, W / 2, card.y + card.h * 0.7, S * 2, S * 2.2, 0.36 * warm, '255,122,44')
+          motion.camera(g, cam, () => {
+            motion.cord(g, W / 2 + S * 0.2945 + S * 0.004 * Math.sin(u * 2.1), high + S * 0.751, 0, 0)
+            const thump = LANDS.reduce((sum, t) => sum + ring(u - t, 26, 8), 0)
+            motion.board(g, { ...card, color: motion.blend(card.color, '#4a2a52', night) }, { turn, y: S * 0.012 * thump, z: 1 + push * 0.6 }, (g) => {
+              if (night > 0 && !motion.dry) {
+                g.save()
+                g.globalAlpha = night
+                motion.dusk(g, u, { low: card.y + card.h * 0.845, lit: warm, pool: [to.x, 0.8] })
+                g.restore()
+              }
+              // the lines of the Scene before go back into their jobs
+              const tie = 1 - smooth(u / 0.3)
+              if (tie > 0 && !motion.dry) jobs.forEach((j, i) => {
+                const [px, py] = [to.x + ([110, 175, 235, 150, 390][i] - 380) * to.z, to.y + ([600, 500, 415, 330, 200][i] - 640 + LIFT[i]) * to.z]
+                const [x0, y0] = [j.x + S * 0.052 + motion.wide(j.text, j.size, 650) + S * 0.014, j.y + j.h / 2 - S * 0.004]
+                g.strokeStyle = 'rgba(18,19,22,.34)'
+                g.lineWidth = S * 0.0024
+                g.beginPath()
+                g.moveTo(x0, y0)
+                g.lineTo(mix(x0, px, tie), mix(y0, py, tie))
+                g.stroke()
+                g.fillStyle = C.ink
+                g.beginPath()
+                g.arc(mix(x0, px, tie), mix(y0, py, tie), S * 0.0045 * Math.min(1, tie * 4), 0, 7)
+                g.fill()
+              })
+              jobs.forEach((j, i) => {
+                const gone = i ? smooth((u - GO) / 0.3) * (1 - spring(u - LANDS[i - 1] - 0.1, 200, 20)) : 0
+                const o = 1 - smooth((u - DUSK) / 0.35)
+                if (o <= 0) return
+                g.save()
+                g.globalAlpha = o
+                const hop = 1 + 0.16 * ring(u - LANDS[i], 22, 8)
+                line(g, j, hop, (u - LANDS[i]) / 0.14, clamp(gone))
+                g.restore()
+              })
+            })
+            motion.head(g, u, number, title, [3, 3, card.x + card.w, number.y + number.h * 0.52], [...LANDS.map((t, i) => [t, [0.8, 0.9, 0.9, 1.1, 1.5][i]])])
+            g.save()
+            if (!motion.dry) {
+              g.beginPath()
+              g.rect(-W, -H, W * 3, card.y + card.h * (1 + push * 0.3) + H)
+              g.clip()
+            }
+            motion.camera(g, { y: S * 0.012 * thump, zoom: 1 + push }, () => {
+              motion.shadow(g, to.x, to.y - 8 * to.z, 720 * to.z, 130 * to.z, 0.36)
+              const near = (i) => motion.lean(turn, [0.02, 0.05, 0.08, 0.11, 0.14][i] * S) / to.z
+              const built = smooth((u - LANDS[4]) / 0.14)
+              if (built < 1)
+                for (const name of ORDER) {
+                  const i = nth(name)
+                  if (i && name !== 'front' && u > LANDS[i] - FALL && u < LANDS[i]) under(g, to, i, 0.8)
+                  motion.shop(g, to, [name], () => ({ x: near(i) * (u < LANDS[i] ? 1 : 0.3), ...at(i) }))
+                }
+              const all = { x: near(2) * 0.3, y: 9 * Math.max(-0.5, ring(u - LANDS[4], 36, 9)) * -0.5 }
+              if (built > 0) motion.shop(g, to, ['day'], () => ({ ...all, o: built * (1 - smooth((night - 0.75) / 0.25)) }))
+              if (night > 0) motion.shop(g, to, ['off'], () => ({ ...all, o: smooth(night / 0.75) }))
+              // the counter, the lamps, all of it
+              ;[[225, 395, 300, 145], [60, 300, 660, 420], [0, 0, 750, 750]].forEach(([x, y, w, h], i) => {
+                if (glow[i] <= 0) return
+                g.save()
+                g.beginPath()
+                g.rect(to.x + (x - 380 + all.x) * to.z, to.y + (y - 640) * to.z, w * to.z, h * to.z)
+                g.clip()
+                motion.shop(g, to, ['night'], () => ({ ...all, o: clamp((u - LIGHTS[i]) / 0.04) }))
+                g.restore()
+              })
+              if (warm > 0) motion.shadow(g, to.x - 60 * to.z, to.y - 180 * to.z, 560 * to.z, 420 * to.z, 0.2 * warm, '255,160,80')
+              motion.steam(g, to.x + 62 * to.z, to.y - 508 * to.z, 88 * to.z, u, smooth((u - LIGHTS[2]) / 0.6))
+              // dust where a piece comes down
+              LANDS.forEach((t, i) => {
+                const s = u - t
+                if (s <= 0 || s > 0.6 || motion.dry) return
+                const y = to.y + ([640, 560, 430, 385, 232][i] - 640) * to.z
+                for (let n = 0; n < 10; n++) {
+                  const way = n % 2 ? 1 : -1
+                  const far = [330, 250, 250, 265, 75][i] * (1 + (0.16 + 0.34 * hash(n * 3 + i)) * out(s / 0.45, 3))
+                  motion.shadow(g, to.x + (i === 4 ? 75 * to.z : 0) + way * far * to.z, y - 34 * hash(n + i * 7) * out(s / 0.5, 2) * to.z, 62 * to.z * (0.5 + s * 1.6), 50 * to.z * (0.5 + s * 1.6), 0.42 * (1 - s / 0.6), '176,160,146')
+                }
+              })
+            }, [to.x, to.y])
+            g.restore()
+            motion.speaks(g, u, speaker, {
+              say: SAY,
+              pose: [[-9, 'idle'], [0.05, 'point-up'], [0.8, 'idle'], [GO, 'point-up'], [1.9, 'idle'], ...[3, 3.76, 4.35].flatMap((t, i) => [[t - (i ? 0.2 : 0.3), 'point-up'], [t, 'press'], [t + 0.3, i < 2 ? 'idle' : 'look-up']]), [LANDS[4], 'whoa'], [5.42, 'look-up'], [LIGHTS[0], 'whoa'], [7, 'jump'], [7.56, 'idle'], [7.7, 'jump']],
+              blink: [0.72, 1.98, 3.3],
+              close: u >= 5.42 && u < 7,
+              move: (v) => ({ x: -S * 1.15 * into((v - 7.7) / 0.28, 1.3) * (v > 7.7 ? 1 : 0), y: S * 0.018 * LANDS.reduce((y, t) => y + Math.max(0, ring(v - t, 24, 8)), 0) - (v > 7 && v < 7.56 ? S * 0.12 * Math.sin(clamp((v - 7) / 0.56) * Math.PI) : 0) + (v > 7.56 && v < 7.7 ? S * 0.03 * smooth((v - 7.56) / 0.1) : 0) - (v > 7.7 ? S * 0.2 * Math.sin(clamp((v - 7.7) / 0.28) * 2.2) : 0) }),
+            }, { card: mix(1, 0.12, night), warm })
+            motion.voice(g, u, voice, SAY, u < 7.02 ? 4.3 : 7.62)
+            motion.mic(g, W * 0.165, H - S * 0.27 + S * 0.008 * thump)
+          })
+        }),
+      )
+      window.ready = motion.ready
+      motion.still()
+    </script>
+  </body>
+</html>

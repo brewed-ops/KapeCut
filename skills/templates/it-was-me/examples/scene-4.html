@@ -1,0 +1,28 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="UTF-8" />
+    <title>The truth</title>
+    <style>html, body { margin: 0; } canvas { display: block; }</style>
+  </head>
+  <body>
+    <canvas id="c" width="1080" height="1920"></canvas>
+    <script src="../kc-parts.js"></script>
+    <script src="../wispy.js"></script>
+    <script src="../motion.js?v=1"></script>
+    <script>
+      const { W, H, S } = motion.page()
+      window.TOTAL = 6.4
+      window.EVENTS = [{ name: 'peek', t: 1.45 }, { name: 'up', t: 2.4 }, { name: 'shut', t: 4.52 }, { name: 'bite', t: 5.62 }]
+      window.renderAt = kcParts(
+        [
+          { id: 'truth', lane: 'type', text: 'It was me.', from: 2.45, to: 20, x: W / 2 - S * 0.47, y: H * 0.115, w: S * 0.94, h: S * 0.14, size: S * 0.1, color: '#fff6e8' },
+          { id: 'floor', lane: 'layout', label: 'the words on the floor', from: 0, text: 'WHO ATE IT?' },
+        ],
+        motion.show(19.1),
+      )
+      window.ready = motion.ready
+      motion.still()
+    </script>
+  </body>
+</html>

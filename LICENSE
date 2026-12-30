@@ -67,6 +67,30 @@ The icons in src/renderer/icons.ts are Jiggicons, licensed to BrewedOps for use 
 KapeCut. They are not covered by the terms above and may not be reused
 outside KapeCut.
 
+Wispy, the ghost character, and KAPE, the pixel character, belong to BrewedOps: their look,
+and the art in resources/wispy/wispy.js, in every copy of that file
+(skills/templates/*/wispy.js), in skills/templates/*/kape/ and in
+skills/templates/rule-by-rule/shop/, in skills/templates/red-thread/plates/ and
+skills/templates/lost-on-the-map/pictures/, their shapes where code draws them (motion.js of
+clear-glass, it-was-me, leap-year and talks-back, map.js of lost-on-the-map), and the clips and
+stills of the Templates that show them. The same goes for KAPE and the cat in
+skills/templates/built-in-the-dark/figures/, for the wall, the hands and the cat in its room/,
+for KapeCut's mark (the shape "mark" in shapes.js and worlds.js, and the logo in
+examples/film.js, all of that Template), and for the picture of KapeCut's editor in its
+room/editor.webp, which also shows Jiggicons. They are not covered by the terms above
+and may not be reused outside KapeCut.
+
 The fonts in src/renderer/styles/fonts (Archivo Black, Geist, Geist Mono) are under
 the SIL Open Font License 1.1, not the terms above; their licence texts are the
 OFL-*.txt files beside them.
+
+FFmpeg (the programs ffmpeg and ffprobe) is not part of KapeCut and not under the terms
+above. KapeCut fetches a build of it when a computer has none that will do, and runs
+it as a separate program. That build is under the GNU General Public License, version 3
+or later: resources/licences/FFMPEG.txt says which build, where it comes from and where
+its source code is, and GPL-3.0.txt beside it is the licence.
+
+What hears speech for captions (whisper.cpp, OpenAI's Whisper model and the Silero voice
+detector) is not part of KapeCut either. KapeCut fetches it when captions are first wanted.
+All of it is under the MIT License of its own makers, but for four runtime files of
+Microsoft's on Windows: resources/licences/speech/SPEECH.txt names them.

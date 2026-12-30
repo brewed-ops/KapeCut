@@ -1,0 +1,167 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="UTF-8" />
+    <title>One more thing</title>
+    <style>html, body { margin: 0; } canvas { display: block; }</style>
+  </head>
+  <body>
+    <canvas id="c" width="1080" height="1920"></canvas>
+    <script src="../kc-parts.js"></script>
+    <script src="../three.js"></script>
+    <script src="../motion.js?v=1"></script>
+    <script>
+      const { W, H, S } = motion.page()
+      const { mix, smooth, out, into, clamp, spring, ring, along, way, C } = motion
+      const said = (id, text, from, to, size = 0.105) => ({ id, lane: 'type', text, from, to, x: W / 2 - S * 0.45, y: H / 2 + S * 0.31, w: S * 0.9, h: S * 0.15, size: S * size, color: '#ffffff', ease: 'pop' })
+      const box = { x: W / 2 - S * 0.28, y: H / 2 - S * 0.43, w: S * 0.56, h: S * 0.66 }
+
+      const note = (id, text, from, to, color) => ({ id, lane: 'type', text, from, to, x: W / 2 - S * 0.46, y: H / 2 - S * 0.78, w: S * 0.92, h: S * 0.33, size: S * 0.3, color })
+      const job = (id, text, from, to) => ({ id, lane: 'type', text, from, to, x: W / 2 - S * 0.4, y: H / 2 + S * 0.485, w: S * 0.8, h: S * 0.075, size: S * 0.04, color: C.ink })
+      window.TOTAL = 7.3
+      window.EVENTS = [{ name: 'click', t: 0.3 }, { name: 'all of it', t: 2.55 }, { name: 'typing', t: 3.7 }, { name: 'bite', t: 4.86 }, { name: 'gulp', t: 5.9 }]
+      const BITE = 4.86
+      const QUICK = ['rounder', 'flatter', 'squarer', 'smaller', 'bigger', 'shinier']
+      window.renderAt = kcParts(
+        [
+          { id: 'ground', lane: 'light', label: 'ground', from: 0, color: C.blue },
+          { id: 'violet', lane: 'light', label: 'more notes', from: 0.3, color: C.violet },
+          { id: 'mint', lane: 'light', label: 'its own colour', from: BITE + 0.03, color: C.mint },
+          note('serious', 'Serious', 0, 0.8, '#234c9f'),
+          note('rounder', 'Rounder', 0.3, 0.78, '#7a62bd'),
+          note('flatter', 'Flatter', 0.74, 1.18, '#7a62bd'),
+          note('squarer', 'Squarer', 1.14, 1.56, '#7a62bd'),
+          note('smaller', 'Smaller', 1.52, 1.94, '#7a62bd'),
+          note('bigger', 'Bigger', 1.9, 2.3, '#7a62bd'),
+          note('shinier', 'Shinier', 2.26, 2.68, '#7a62bd'),
+          note('all', 'All of it', 2.64, 3.62, '#7a62bd'),
+          { ...note('more', 'One more thi', 3.72, 7.3, '#ffffff'), y: H / 2 - S * 0.79, h: S * 0.21, size: S * 0.17 },
+          job('job1', 'Trying everything', 0.45, 3.5),
+          job('job2', 'One tiny change', 3.75, BITE),
+          said('done', 'Are we done?', 2.95, 3.75),
+          said('better', 'Much better.', 6.3, 7.2),
+          { id: 'ghost', lane: 'layout', label: 'the ghost', from: 0, ...box, homeX: box.x, homeY: box.y, homeW: box.w, homeH: box.h, color: C.white },
+        ],
+        motion.film({
+          back: (g, u, p) => {
+            const floods = [[p.violet.from, ...motion.spot(0.8, 0.9), p.violet.color], [p.mint.from, ...motion.spot(0, 0.75), p.mint.color]]
+            const swap = (part, i, n, bend) => {
+              // the next one shoves the last one out at the top
+              const k = spring(u - part.from - i * 0.012, 520, 24)
+              const go = motion.into((u - part.to + 0.09) / 0.09, 2)
+              const b = bend(i, n, clamp(k, 0, 1.2))
+              return { sx: 1, sy: 1, ...b, y: (b.y ?? 0) + 0.75 * (1 - k) - 0.8 * go, o: clamp(k * 1.6) * (1 - go) }
+            }
+            const how = {
+              rounder: (i, n) => ({ y: 0.12 * (((i - (n - 1) / 2) / 3) ** 2), r: (i - (n - 1) / 2) * 0.09, sx: 0.93, sy: 1.05 }),
+              flatter: (i, n, k) => ({ sy: mix(1, 0.36, k), sx: mix(1, 1.05, k) }),
+              squarer: (i, n) => ({ sx: 0.98, sy: 0.92, r: 0 }),
+              smaller: (i, n, k) => ({ sx: mix(1, 0.4, k), sy: mix(1, 0.4, k), x: -(i - (n - 1) / 2) * 0.3 * k }),
+              bigger: (i, n, k) => ({ sx: mix(0.7, 1.06, k), sy: mix(0.6, 1.2, k) }),
+              shinier: (i, n) => ({ sy: 1 + 0.12 * Math.max(0, Math.sin(u * 16 - i * 0.9)), sx: 1 }),
+            }
+            motion.ground(g, u, p.ground, floods, (layer) => {
+              if (layer === 0) motion.note(g, u, p.serious)
+              if (layer === 1) {
+                for (const id of QUICK) motion.note(g, u, p[id], (i, n) => swap(p[id], i, n, how[id]))
+                motion.note(g, u, p.all, (i, n) => swap(p.all, i, n, () => ({ r: 0.05 * Math.sin(u * 5 + i * 1.7), y: 0.03 * Math.sin(u * 6 + i) })))
+              }
+              // typed letter by letter, until nobody is there to type; then the letters lose their hold
+              if (layer > 0) motion.note(g, u, p.more, (i, n) => {
+                const at = p.more.from + 0.06 + i * ((BITE - 0.08 - p.more.from) / n)
+                if (u < at) return { o: 0 }
+                const s = u - BITE - 0.12 - ((i * 5) % n) * 0.028
+                const k = spring(u - at, 700, 30)
+                const jolt = ring(u - BITE, 40, 8) * 0.06
+                if (s <= 0) return { sx: k, sy: k, y: jolt * (i % 2 ? 1 : -1) }
+                return { y: 14 * s * s - 0.9 * s, x: (motion.hash(i * 3) - 0.5) * 2.2 * s, r: (motion.hash(i) - 0.5) * 9 * s }
+              })
+              if (layer === 1 && u >= p.more.from && u < BITE) {
+                // the caret
+                const n = p.more.text.length
+                const i = clamp(Math.floor((u - p.more.from - 0.06) / ((BITE - 0.08 - p.more.from) / n)) + 1, 0, n)
+                motion.caret(g, p.more, i)
+              }
+            })
+          },
+          actors: (u, p) => {
+            const q = (id) => p[id].from
+            const [ALL, G] = [p.all.from, 5.9]
+            const on = (a, b, k = 300, d = 15) => along(u, [[0, 0], [a, 1, k, d], [b, 0, k, d + 4]])
+            const round = clamp(on(q('rounder') + 0.03, q('flatter')), -0.1, 1.2)
+            const square = clamp(on(q('squarer') + 0.03, q('smaller')), 0, 1.1)
+            const shine = clamp(on(q('shinier') + 0.02, ALL + 0.06, 400, 34), 0, 1)
+            const size = along(u, [[0, 1], [q('smaller') + 0.03, 0.42, 380, 17], [q('bigger') + 0.03, 1.2, 330, 14], [q('shinier'), 1, 300, 20]])
+            const hold = smooth((u - 3.55) / 0.3)
+            // back for a run, then all of it at once
+            const back = smooth((u - BITE + 0.32) / 0.2) * (1 - smooth((u - BITE + 0.09) / 0.07))
+            const lunge = clamp(spring(u - BITE + 0.1, 900, 34)) * (1 - clamp(spring(u - BITE - 0.14, 130, 17)))
+            const chew = smooth((u - BITE - 0.25) / 0.15) * (1 - smooth((u - G + 0.12) / 0.1))
+            const jaw = Math.sin((u - BITE) * 17) * chew
+            const gulp = clamp((u - G) / 0.42)
+            const down = gulp > 0 && gulp < 1 ? Math.sin(Math.PI * gulp) : 0
+            const flat = along(u, [[0, 1], [q('flatter') + 0.03, 0.4, 420, 17], [q('squarer'), 1, 300, 17]])
+            const sway = smooth((u - ALL - 0.2) / 0.3) * (1 - hold)
+            const sy = flat * (1 + 0.012 * Math.sin((u + 12.8) * 2.6) + 0.05 * back - 0.07 * lunge - 0.05 * jaw + 0.1 * down) - 0.16 * ring(u - ALL - 0.06, 20, 6) - 0.13 * ring(u - G - 0.4, 18, 6)
+            const sx = 1 / Math.sqrt(Math.max(0.3, sy)) * (1 + 0.03 * jaw)
+            const c = way(u, [[0, 0, 0.92, 1.0, 0.85], [0.06, 0.3, 0.8, 0.9, 0.85], [0.36, 0.74, 0.95, 1.5, 0.6], [0.8, 1.14, 0.8, 1.2, 0.7], [1.2, 1.52, 0.7, 1.3, 0.7], [1.55, 1.9, 0.85, 1.0, 0.7], [1.95, 2.26, 0.95, 1.5, 0.6], [2.3, 2.64, 0.7, 1.55, 0.6], [2.8, 3.3, 0.98, 1.25, 0.8], [3.75, BITE - 0.1, 0.2, 0.86, 1.02], [BITE - 0.1, BITE + 0.02, 0.06, 0.8, 0.86]])
+            const press = [0.3, 0.74, 1.14, 1.52, 1.9, 2.26, 2.64].reduce((s, at) => s + Math.exp(-(((u - at) / 0.05) ** 2)), 0)
+            const eaten = u > BITE + 0.02
+            const off = u - BITE - 0.02
+            const fly = (vx, vy, vz, spin) => (off > 0 ? { k: off < 1.3 ? 1 : 0, fly: [vx * off, vy * off - 5.5 * off * off, vz * off], turn: spin * off } : null)
+            const all = spring(u - ALL - 0.03, 380, 14)
+            const before = u < q('rounder') + 0.1 ? 1 : 0
+            const calm = clamp(spring(u - ALL, 200, 14), 0, 1.3) * (1 - smooth(off / 0.12))
+            const actor = {
+              z: 0.55 * lunge - 0.2 * back, y: 0,
+              yaw: along(u, [[0, 0.22], [0.3, 0, 90, 14], [3.0, 0.12, 60, 12], [3.8, 0.24, 30, 10], [BITE - 0.05, 0.08, 300, 26], [BITE + 0.3, -0.1, 60, 12], [G + 0.4, 0, 60, 12]]) + 0.05 * jaw,
+              roll: 0.05 * sway * Math.sin(u * 5) + 0.03 * jaw,
+              size,
+              body: {
+                box: 0.86 * square, ball: 0.8 * round, sx, sz: sx, sy, hem: 1 - 0.5 * lunge,
+                bend: 0.05 * sway * Math.sin(u * 5 + 0.7) + 0.02 * jaw, lean: 0.2 * lunge - 0.16 * back - 0.03 * ring(u - G - 0.4, 14, 5), belly: 0.16 * down + 0.1 * smooth((u - G - 0.3) / 0.2),
+                // it goes down, and you can see where it is
+                dents: down > 0 ? [{ x: 0.02, y: mix(0.72, 0.2, gulp), z: 0.56, r: 0.2, px: 0, py: 0, pz: 0.17 * down }] : [],
+              },
+              seed: 26.88, color: p.ghost.color, chrome: shine, blush: 1 + 0.7 * calm,
+              look: [along(u, [[0, 0.9], [0.3, 0, 200, 20], [2.9, 0.5, 120, 18], [3.3, 0, 120, 18], [3.85, 0.95, 120, 18], [4.4, 0.5, 20, 9], [BITE + 0.4, -0.6, 160, 18], [G, 0, 160, 18]]), along(u, [[0, 0], [2.9, 0.4, 120, 18], [3.3, 0, 120, 18], [3.85, 0.1, 120, 18], [4.4, -0.7, 20, 9], [BITE + 0.4, 0.5, 160, 18], [G, 0, 160, 18]])],
+              eyes: {
+                y: mix(1.06, 0.78, clamp(square)), size: 1 + 0.5 * calm, happy: off > 0 && off < 0.24 ? 1 : u > G + 0.42 ? spring(u - G - 0.42, 300, 16) : 0,
+                open: motion.blink(u, [0.74, 1.14, 1.9, 2.66, 3.4, 5.3, G + 0.02]),
+                lid: along(u, [[0, 0.46], [0.3, 0, 200, 22], [ALL + 0.4, 0.12, 200, 22], [3.9, 0.5, 14, 8], [BITE - 0.1, 0, 400, 34], [BITE + 0.3, 0.3, 160, 20]]),
+                stern: along(u, [[0, 0.25], [0.3, 0, 200, 22], [3.9, 0.6, 14, 8], [BITE + 0.3, 0, 160, 20]]),
+              },
+              mouth: {
+                y: mix(0.74, 0.48, clamp(square)) - 0.05 * lunge * (u < BITE ? 1 : 0),
+                w: along(u, [[0, 0.07], [0.4, 0.06, 200, 20], [ALL, 0.07, 200, 20], [BITE - 0.17, 0.3, 700, 34], [BITE, 0.15, 1400, 60], [BITE + 0.3, 0.09, 200, 20], [G + 0.42, 0.13, 260, 16]]) + 0.02 * jaw,
+                o: along(u, [[0, 0.015], [0.4, 0.06, 200, 20], [ALL + 0.4, 0.013, 200, 20], [BITE - 0.17, 0.33, 700, 34], [BITE, 0.012, 1600, 70], [G + 0.42, 0.012, 200, 20]]) + 0.02 * Math.max(0, jaw),
+                smile: along(u, [[0, 0], [3.0, -0.025, 100, 16], [BITE - 0.17, 0, 300, 30], [BITE + 0.02, 0.01, 200, 20], [G + 0.42, 0.055, 260, 16]]),
+              },
+              paws: [0, 1].map((i) => ({ y: 0.3 * back + 0.34 * lunge + 0.12 * all * (off > 0 ? 0 : 0) + (u > G + 0.35 ? -0.02 : 0), z: 0.2 * lunge, x: (i ? 1 : -1) * (0.08 * lunge) })),
+              wear: {
+                hat: fly(1.6, 6.4, 0.5, 5) ?? (before ? 1 : all), beard: fly(-4.6, 3.4, 1.2, 9) ?? (before ? 1 : all), tie: fly(4.4, 1.4, 1.4, 8) ?? (before ? 1 : all),
+                horn: fly(1.4, 3.9, 0.3, 8) ?? all, fang: fly(3.4, -1.5, 2, 9) ?? all, bow: fly(3.2, 4, 0.8, 7) ?? all,
+              },
+            }
+            const floods = [[p.violet.from, 0, 0, p.violet.color], [p.mint.from, 0, 0, p.mint.color]]
+            const inch = u > 3.75 && u < BITE ? 0.012 * Math.sin(u * 21) * smooth((u - 4.2) / 0.4) : 0
+            return {
+              ground: motion.floodColor(u, p.ground.color, floods),
+              camera: { far: along(u, [[0, 7.7], [0.4, 7.2, 60, 14], [2.5, 7.8, 60, 14], [3.7, 7.1, 6, 5], [BITE - 0.1, 6.0, 400, 34], [BITE + 0.2, 7.2, 40, 13]]), y: along(u, [[0, 0.6], [0.4, 0.5, 60, 14], [2.5, 0.63, 60, 14], [BITE + 0.1, 0.5, 40, 12]]) - 0.05 * ring(off, 34, 9), x: 0.03 * ring(off, 27, 8), roll: 0.02 * ring(off, 23, 8) },
+              actors: [motion.follow(p.ghost, actor)],
+              hand: eaten ? null : { x: c[0] + inch, y: c[1], z: c[2], size: (1 - 0.1 * press) * (1 - 0.45 * smooth((u - BITE + 0.03) / 0.05)), roll: 0.12 + 0.1 * press + 0.1 * hold, yaw: -0.35 - 0.25 * hold, pitch: 0.3 + 0.2 * press },
+            }
+          },
+          front: (g, u, p) => {
+            motion.pill(g, u, p.job1)
+            motion.pill(g, u, p.job2)
+            motion.says(g, u, p.done)
+            motion.says(g, u, p.better)
+          },
+        }),
+      )
+      window.ready = motion.ready
+      motion.still()
+    </script>
+  </body>
+</html>

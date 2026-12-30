@@ -1,0 +1,55 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="UTF-8" />
+    <title>The fear</title>
+    <style>html, body { margin: 0; } canvas { display: block; }</style>
+  </head>
+  <body>
+    <canvas id="c" width="1920" height="1080"></canvas>
+    <script src="../kc-parts.js"></script>
+    <script src="../motion.js?v=1"></script>
+    <script>
+      const { W, H, S } = motion.page()
+      const { mix, smooth, out, into, clamp, along, arrive, hash, C } = motion
+      const profile = motion.plate('profile', ['rim', 'dep'])
+      const look = (u) => ({ zoom: mix(0.98, 1.1, arrive(u, 0.8)) + 0.05 * smooth((u - 1.4) / 1.8), x: 0.0, y: 0, shift: 0 })
+      const rest = look(3)
+      const small = (id, text, from, x) => ({ id, lane: 'type', text, from, x: W / 2 + S * x, y: H / 2 - S * 0.42, w: S * 0.4, h: S * 0.09, size: S * 0.1, color: '#ffe9c4' })
+
+      window.TOTAL = 3.6
+      window.EVENTS = [{ name: 'word', t: 0.05 }, { name: 'word', t: 0.3 }, { name: 'word', t: 0.55 }, { name: 'dread', t: 1.2 }, { name: 'silence', t: 3.1 }]
+      window.renderAt = kcParts(
+        [
+          { id: 'heat', lane: 'light', label: 'the heat', from: 0, color: '#ff5a1e' },
+          { id: 'wrong', lane: 'type', text: 'WRONG', from: 0.7, x: W / 2 - S * 0.655, y: H / 2 - S * 0.25, w: S * 1.4, h: S * 0.74, size: S * 0.86, color: '#5a5560' },
+          small('what', 'WHAT', 0.05, -0.62),
+          small('if', 'IF', 0.3, -0.33),
+          small('its', "IT'S", 0.55, 0.24),
+          { id: 'thread', lane: 'layout', label: 'the knot in its head', from: 0.35, color: C.red },
+        ],
+        motion.film((g, u, { heat, wrong, what, if: iff, its, thread }) => {
+          const now = look(u)
+          const head0 = motion.place(profile, rest, [0.475, 0.52])
+          // one line, over and over the same place: the knot
+          const knot = motion.knot(head0[0], head0[1], S * 0.115, 70)
+          const grow = along([[0.35, 0.02], [0.9, 0.16], [1.6, 0.45], [2.5, 0.92], [3.1, 1], [9, 1]], u)
+          const beat = Math.max(0, Math.sin(u * 7.4)) ** 6 * smooth((u - 1.0) / 1) * (1 - smooth((u - 3.05) / 0.2))
+          const wall = motion.wall(u, wrong, { zoom: now.zoom / rest.zoom, each: 0.05, blur: 0.022, gap: 0.02, hole: S * 0.62 })
+          const shut = smooth((u - 3.12) / 0.4) // it holds its breath, and all but the knot goes out
+          motion.lit(g, u, profile, {
+            ...now, mode: 'heat', lamp: [0.5, 0.66, 0], key: 0.8 * smooth(u / 0.5) * (1 - 0.75 * shut), gain: (mix(0.12, 0.98, out(u / 1.3, 3)) + 0.05 * beat) * (1 - shut), words: wall, wallOn: 1 - shut,
+            lights: [0, 1, 2].map((i) => { const [x, y] = motion.unplace(profile, { zoom: 1 }, [head0[0] + S * 0.05 * (i - 1), head0[1]]); return { x, y, k: (0.3 + 0.55 * grow + 0.35 * beat) * 0.55, color: thread.color } }),
+          })
+          motion.camera(g, now, rest, () => {
+            const dim = 1 - shut
+            for (const p of [what, iff, its]) if (dim > 0.02) motion.word(g, u, p, dim)
+            motion.thread(g, u, thread, knot, Math.max(0, grow - 0.14 - grow * 0.86), grow, { width: 0.95, shake: 1 + 1.5 * grow })
+          })
+        }),
+      )
+      window.ready = motion.ready
+      motion.still()
+    </script>
+  </body>
+</html>

@@ -1,0 +1,46 @@
+/* The Templates tab (#83): the style screen's wall (style-screen.css) in the Library's column, over the Scenes. */
+main > .side { display: grid; grid-template-columns: minmax(0, 1fr); } /* .window's flex would stack the two tabs, and leave the Library no 45% to stop at */
+.side > [data-place='library'] { grid-area: 1 / 1; min-height: 0; display: flex; flex-direction: column; }
+.side > .scenes { grid-row: 2; }
+/* In front it takes the room the Library leaves to the Scenes; in a short window all of it. */
+.side:has(> #templates:not(.behind, [hidden])) { grid-template-rows: minmax(0, 1fr) fit-content(30%); }
+@media (max-height: 760px) {
+  .side:has(> #templates:not(.behind, [hidden])) { grid-template-rows: minmax(0, 1fr) 0; }
+  .side:has(> #templates:not(.behind, [hidden])) > .scenes { visibility: hidden; }
+}
+/* Two names and Add in 154 px. */
+.side .titlebar { padding: 0 6px 0 9px; gap: 4px; }
+.side .tabs { gap: 0; margin-left: -5px; }
+.side .tabs button { padding: 0 4px; letter-spacing: var(--track-mono); }
+#templates p { margin: 0; color: var(--muted); font-size: 11px; line-height: var(--lead-dense); overflow-wrap: anywhere; }
+#templates #templates-now { flex: none; padding: 0 9px 4px; color: var(--dim); }
+.tpl-scroll { flex: 1; min-height: 0; padding: 2px 9px 9px; overflow: hidden auto; scrollbar-width: thin; scrollbar-color: var(--frame) transparent; }
+#templates .tpl-finder { flex-wrap: wrap; gap: 4px; margin: 0; }
+#templates .tpl-finder input { order: -1; width: 100%; height: var(--control-h-small); font-size: 11px; line-height: var(--lead-label); }
+#templates .kinds { flex: none; width: 100%; gap: 0; margin: 0; }
+#templates .kinds button { height: var(--control-h-small); padding: 0 6px; font-size: 11px; line-height: var(--lead-label); }
+#templates .count { font-size: 10px; line-height: var(--lead-label); }
+#templates .tpl-wall { flex: none; margin: 8px 0 0; padding: 4px 0; gap: 10px 8px; overflow: visible; --tile-h: calc((100cqw - 8px) / 2 * 16 / 9); --rest: 1; }
+#templates .tpl-wall .tile { gap: 5px; }
+#templates .tpl-wall .tile[aria-selected='true'] .pic { outline-width: 1.5px; outline-offset: 1.5px; }
+#templates .tpl-wall .name { font-size: 11px; line-height: var(--lead-label); }
+#templates .tpl-wall .tag { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+/* The Project's Style: a check on its picture, read out as words. */
+.tpl-wall .now { z-index: 1; /* over the clip, which comes later */ position: absolute; top: 5px; right: 5px; display: grid; place-items: center; width: 18px; height: 18px; border-radius: 50%; background: var(--accent); color: var(--bg); }
+.tpl-wall .now svg { width: var(--control-icon-small); height: var(--control-icon-small); }
+.tpl-wall .now span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.tpl-foot { flex: none; display: grid; grid-template-columns: minmax(0, 1fr); /* a long name is cut, not the button */ gap: 6px; padding: 7px 9px 9px; border-top: 1px solid var(--frame); }
+.tpl-foot b { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 600 12px/var(--lead-dense) var(--sans); }
+#templates .tpl-foot .about { margin-top: 4px; color: var(--dim); }
+#templates #templates-status { color: var(--accent); }
+#templates-status:empty { display: none; }
+#templates:has(#templates-status:not(:empty)) .about { display: none; }
+.tpl-foot .primary { display: flex; align-items: center; justify-content: center; gap: var(--control-gap); width: 100%; padding: 0 6px; }
+/* A short window keeps its height for the tiles: the kinds in one row that scrolls, the line cut to two. */
+@media (max-height: 760px) {
+  #templates .kinds { flex-wrap: nowrap; overflow: auto hidden; scrollbar-width: none; }
+  #templates .kinds button { flex: none; }
+  #templates .count { display: none; }
+  #templates-line { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+}
+@media (max-height: 760px) { .tpl-foot .about, #templates:has(#templates-status:not(:empty)) #templates-line { display: none; } }

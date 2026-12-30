@@ -33,23 +33,25 @@ const win = (app: ElectronApplication) =>
       maximized: w.isMaximized(),
       minimized: w.isMinimized(),
       roles,
+      undo: Menu.getApplicationMenu()?.items.find((i) => i.label === 'Edit')?.submenu?.items[0].accelerator,
     }
   })
 
 test('frameless window: the header drags, its own buttons (not on macOS) minimise, maximise and close, the menu keeps its shortcuts', async () => {
   const dir = oneScene()
-  const { app, page } = await launch({ project: dir })
+  const { app, page } = await launch({ realSize: true, project: dir })
   try {
     // No native title bar or menu bar, but the menu is still set, so its accelerators work.
     const start = await win(app)
     expect(start.chrome).toBe(0)
-    expect(start.roles).toEqual(expect.arrayContaining(['undo', 'copy', 'paste', 'reload', 'toggledevtools']))
+    expect(start.roles).toEqual(expect.arrayContaining(['reload', 'toggledevtools']))
+    expect(start.undo).toBe('CmdOrCtrl+Z') // the film's, as Copy and Paste are: the OS's own roles only while text is typed (undo.e2e.ts)
 
     // The header drags the window; its controls still click.
     const region = (sel: string) => page.locator(sel).evaluate((el) => getComputedStyle(el).getPropertyValue('-webkit-app-region'))
     expect(await region('header')).toBe('drag')
     const captions = process.platform === 'darwin' ? [] : ['#win-min', '#win-max', '#win-close'] // hidden on macOS
-    for (const sel of ['#projects', '#projects .menu', '#export-status', '#resolution', '#export', ...captions])
+    for (const sel of ['#menus', '#export-status', '#resolution', '#export', ...captions])
       expect(await region(sel), sel).toBe('no-drag')
     // An Export error in the header can be selected and copied.
     expect(await page.locator('#export-status').evaluate((el) => getComputedStyle(el).userSelect)).toBe('text')
@@ -136,7 +138,7 @@ test('frameless window: the header drags, its own buttons (not on macOS) minimis
 test('macOS: the native window buttons sit on the header line, clear of the logo, and the app hides its own', async () => {
   test.skip(process.platform !== 'darwin', 'the traffic lights are macOS only')
   const dir = oneScene()
-  const { app, page } = await launch({ project: dir })
+  const { app, page } = await launch({ realSize: true, project: dir })
   try {
     await expect(page.locator('.win-buttons')).toBeHidden()
     // The header lines up on its text baseline: measure once the bundled fonts have loaded.
@@ -156,13 +158,13 @@ test('macOS: the native window buttons sit on the header line, clear of the logo
       app.evaluate(({ BrowserWindow }, on) => BrowserWindow.getAllWindows()[0].emit(on ? 'enter-full-screen' : 'leave-full-screen'), on)
     const logoX = () => page.locator('header h1').boundingBox().then((b) => b?.x).catch(() => null) // reload-safe
     await fullScreen(true)
-    await expect.poll(logoX).toBe(24) // --gutter
+    await expect.poll(logoX).toBe(14) // --header-pad
     await fullScreen(false)
     await expect.poll(logoX).toBe(logo.x)
     // A Project switch reloads the page, in full screen too: the page asks main at first paint.
     await app.evaluate(({ BrowserWindow }) => (BrowserWindow.getAllWindows()[0].isFullScreen = () => true))
     await page.reload()
-    await expect.poll(logoX).toBe(24)
+    await expect.poll(logoX).toBe(14)
   } finally {
     await app.close()
     cleanUp(dir)
@@ -172,7 +174,7 @@ test('macOS: the native window buttons sit on the header line, clear of the logo
 test('caption buttons: hover lifts them onto the panel step, a press darkens them, neither moves them', async () => {
   test.skip(process.platform === 'darwin', 'macOS shows its own traffic lights instead')
   const dir = oneScene()
-  const { app, page } = await launch({ project: dir })
+  const { app, page } = await launch({ realSize: true, project: dir })
   try {
     // Values no rule hard-codes, so a button that ignores the tokens shows (#71's lesson). The blocker keeps the
     // presses from acting (Close would close the window).
@@ -212,13 +214,13 @@ test('page zoom stays 1: a zoom kept in the profile is reset, Ctrl+plus / minus 
   const dir = oneScene()
   const userData = mkdtempSync(join(tmpdir(), 'kapecut-zoom-'))
   const zoom = (app: ElectronApplication) => app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].webContents.getZoomFactor())
-  let { app, page } = await launch({ project: dir, userData })
+  let { app, page } = await launch({ realSize: true, project: dir, userData })
   try {
     // A zoom from an older KapeCut, saved in the profile on close.
     await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].webContents.setZoomFactor(1.5))
     await app.close()
     expect(readFileSync(join(userData, 'Preferences'), 'utf8')).toMatch(/per_host_zoom_levels.*:2\.22/) // level 2.22 = 1.5x, kept for the relaunch
-    ;({ app, page } = await launch({ project: dir, userData }))
+    ;({ app, page } = await launch({ realSize: true, project: dir, userData }))
     await expect.poll(() => zoom(app)).toBe(1)
 
     // No menu item zooms the page: macOS key equivalents go through the native menu, which sendInputEvent never reaches.

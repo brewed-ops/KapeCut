@@ -1,0 +1,32 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="UTF-8" />
+    <title>Closing block</title>
+    <style>html, body { margin: 0; } canvas { display: block; }</style>
+  </head>
+  <body>
+    <canvas id="c" width="1080" height="1920"></canvas>
+    <script src="../kc-parts.js"></script>
+    <script src="../motion.js?v=2"></script>
+    <script>
+      const { g, W, H, S } = motion.page()
+
+      window.TOTAL = 2
+      window.renderAt = kcParts(
+        [
+          { id: 'paper', lane: 'light', label: 'paper', from: 0, color: '#e9e6df' },
+          { id: 'block', lane: 'layout', label: 'block', from: 0.05, x: W / 2 - S * 0.4, y: H / 2 - S * 0.2, w: S * 0.8, h: S * 0.4, color: '#3f6f8f', ease: 'settle' },
+          { id: 'closing', lane: 'type', text: 'Yours goes here', from: 0.45, x: W / 2 - S * 0.34, y: H / 2 - S * 0.06, w: S * 0.7, h: S * 0.12, size: S * 0.09, color: '#e9e6df', ease: 'settle' },
+        ],
+        (t, { paper, block, closing }) => {
+          motion.ground(g, t, paper)
+          motion.block(g, t, block)
+          motion.words(g, t, closing)
+        },
+      )
+      window.ready = motion.ready
+      motion.still()
+    </script>
+  </body>
+</html>

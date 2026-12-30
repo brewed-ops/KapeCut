@@ -2,7 +2,7 @@ import type { Checks } from '../../main/setup-checks'
 import { kapecut } from '../bridge'
 import { $, errorText, HOLD, toast } from '../dom'
 import { icon } from '../icons'
-import { osOf, passes, setupPrompt, setupRows, type Row } from './setup'
+import { AGENT_NAMES, osOf, passes, setupPrompt, setupRows, type Row } from './setup'
 
 // A row's icon and label by its class: passing, failing but optional (never blocks), or failing.
 const STATES = { ok: ['checkmark-circle', 'OK'], opt: ['add', 'Optional'], no: ['dismiss-circle', 'Missing'] } as const
@@ -19,6 +19,10 @@ export function wireSetup(): Promise<void> {
   const status = $('setup-status')
   const recheck = $('setup-recheck') as HTMLButtonElement
   const copyPrompt = $('setup-prompt') as HTMLButtonElement
+  const words = [$('setup-title'), $('setup-about'), recheck.querySelector('span')!]
+  const missing = words.map((w) => w.innerHTML)
+  // Nothing is missing, only the skill is not this KapeCut's: then the window is not about tools.
+  const STALE = ['An update for <b>your AI.</b>', 'Nothing is missing. The KapeCut skill your AI loads is not the one of this KapeCut. Update it, or go on as it is.', 'Go on']
   let prompt: string | null = null
   // This window's first page has checked: a reload (Project switch) never checks again. Survives reloads, not restarts.
   const seen = !!sessionStorage.getItem('kapecut-setup-seen')
@@ -52,9 +56,11 @@ export function wireSetup(): Promise<void> {
       list.replaceChildren(...rows.map((r) => row(r, brewFirst && !!r.command?.startsWith('brew '))))
       prompt = setupPrompt(rows, os)
       copyPrompt.hidden = !prompt
+      const only = rows.every((r) => r.ok || r.skill === 'outdated')
+      if (!only || stale) words.forEach((w, i) => (w.innerHTML = (only ? STALE : missing)[i]))
       open()
       if (!pass) return say('')
-      if (stale) return (toldStale = true), done(), say('Your KapeCut skill differs from this KapeCut. Update it, or Re-check to go on')
+      if (stale) return (toldStale = true), done(), say(only ? '' : 'Your KapeCut skill differs from this KapeCut. Update it, or Re-check to go on')
       say('All set')
       recheck.hidden = true
       done() // in at once (a drop now opens); the window stays a moment to show it
@@ -67,12 +73,13 @@ export function wireSetup(): Promise<void> {
       li.dataset.check = r.id
       li.append(el('span', { className: 'eyebrow state', innerHTML: icon(mark) + label }), el('b', { textContent: r.name }), el('p', { textContent: r.detail }))
       if (r.command) {
+        const called = r.id === 'agent' ? AGENT_NAMES.claude : r.name // the one this command gets
         const copy = el('button', { innerHTML: icon('copy') + 'Copy', title: 'Copy the command, then run it in a terminal' })
-        copy.setAttribute('aria-label', `Copy the ${r.name} command`)
+        copy.setAttribute('aria-label', `Copy the ${called} command`)
         copy.addEventListener('click', () => kapecut.clipboard.write(r.command!).then(() => toast('Command copied'), (e) => say(errorText(e))))
         // The terminal shows the command running, for the user to answer a password or licence prompt.
         const run = el('button', { className: 'run', innerHTML: icon('play') + 'Run', title: 'Open a terminal running this command' })
-        run.setAttribute('aria-label', `Run the ${r.name} command`)
+        run.setAttribute('aria-label', `Run the ${called} command`)
         // One terminal per click: Run stays off once it opened one, until Re-check draws the rows again.
         const off = (on: boolean) => ((run.disabled = on), on ? (run.dataset.off = '') : delete run.dataset.off)
         if (waitsOnBrew) off(true), (run.title = 'Install Homebrew first, then Re-check')

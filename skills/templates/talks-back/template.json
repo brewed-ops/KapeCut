@@ -1,0 +1,10 @@
+{
+  "version": 1,
+  "name": "Talks back",
+  "line": "A lump of clay is poked into shape, note after note, until it eats the cursor and takes its turn.",
+  "kinds": ["story", "launch", "teaser", "app"],
+  "goodFor": "A launch, a making-of or a story about feedback, told by a character",
+  "bring": "4 or 5 short notes your product had to live through, what it says back, and its name",
+  "colors": ["#9ad2c5", "#f3bd35", "#dc4a34", "#f3a6b9", "#3a68c9", "#a48fdc"],
+  "formats": ["9:16"]
+}

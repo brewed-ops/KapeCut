@@ -1,0 +1,10 @@
+{
+  "version": 1,
+  "name": "Leap year",
+  "line": "A counter jams half way to the next year, so a small ghost runs the year itself, picture by picture.",
+  "kinds": ["story", "teaser", "event", "app"],
+  "goodFor": "A year in review, a birthday, a new version: anything that turns from one number to the next",
+  "bring": "What ends and what begins, in a few words. Better with a day, a time or a year",
+  "colors": ["#2f5d50", "#e2562a", "#ffb25a", "#1fb58a", "#f3a3b8", "#2a1712"],
+  "formats": ["16:9"]
+}

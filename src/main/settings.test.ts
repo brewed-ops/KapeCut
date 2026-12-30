@@ -2,7 +2,8 @@ import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'n
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, expect, it } from 'vitest'
-import { BACKGROUND, blurs, CLEAR, ground, readSettings, withIdleMinutes, withTheme, writeSettings, type Settings } from './settings'
+import { canHold, hold } from '../e2e/hold-file'
+import { BACKGROUND, blurs, CLEAR, ground, readSettings, SWITCHES, withIdleMinutes, withSwitch, withTheme, writeSettings, type Settings } from './settings'
 
 it("the window's ground is --bg of each palette in tokens.css", () => {
   const tokens = readFileSync(new URL('../renderer/styles/tokens.css', import.meta.url), 'utf8')
@@ -84,6 +85,22 @@ it('keeps the Guide seen only as true; anything else is not seen yet', () => {
   }
 })
 
+it.each(SWITCHES)('keeps %s once it is set, says nothing of it otherwise, and leaves the others', (name) => {
+  const file = join(folder(), 'settings.json')
+  const read = (saved: object) => (writeFileSync(file, JSON.stringify({ version: 2, ...saved })), readSettings(file))
+  const set = withSwitch(DEFAULTS, name, true)
+  expect(read(set)).toEqual({ ...DEFAULTS, [name]: true })
+  expect(withSwitch(set, name, false)).toStrictEqual(DEFAULTS)
+  for (const bad of ['yes', 1, false]) expect(read({ ...DEFAULTS, [name]: bad })).toStrictEqual(DEFAULTS)
+  for (const bad of [undefined, 1, 'false']) expect(() => withSwitch(DEFAULTS, name, bad)).toThrow('on or off')
+  const all = SWITCHES.reduce((s, other) => withSwitch(s, other, true), DEFAULTS)
+  expect(Object.keys(withSwitch(read(all), name, false)).sort()).toEqual(Object.keys(all).filter((k) => k !== name).sort())
+})
+
+it('takes no other name for a switch', () => {
+  for (const bad of ['guideSeen', 'theme', '__proto__', '', undefined, ['safeZone']]) expect(() => withSwitch(DEFAULTS, bad, true)).toThrow('no such switch')
+})
+
 it('writes the Settings whole, with no temp file left', async () => {
   const dir = folder()
   const file = join(dir, 'settings.json')
@@ -98,4 +115,24 @@ it('the last change wins when writes overlap', async () => {
   const file = join(folder(), 'settings.json')
   await Promise.all([3, 4, 5].map((n) => writeSettings(file, withIdleMinutes(DEFAULTS, n))))
   expect(readSettings(file)).toEqual({ ...DEFAULTS, idleMinutes: 5 })
+})
+
+it('reads which AI the user picked, and no other name', () => {
+  const file = join(folder(), 'settings.json')
+  for (const [agent, read] of [['claude', { agent: 'claude' }], ['codex', { agent: 'codex' }], ['opencode', {}], [1, {}], [null, {}]] as const) {
+    writeFileSync(file, JSON.stringify({ version: 2, agent }))
+    expect(readSettings(file)).toEqual({ ...DEFAULTS, ...read })
+  }
+})
+
+it.skipIf(!canHold)('settings that another program held at the start are not written over with the defaults', async () => {
+  const file = join(folder(), 'settings.json')
+  await writeSettings(file, { ...DEFAULTS, theme: 'coffee', idleMinutes: 30 })
+  const letGo = hold(file)
+  expect(readSettings(file)).toEqual(DEFAULTS)
+  letGo()
+  await expect(writeSettings(file, { ...DEFAULTS, idleMinutes: 5 })).rejects.toThrow('settings.json could not be read when KapeCut started')
+  expect(readSettings(file)).toMatchObject({ theme: 'coffee', idleMinutes: 30 })
+  await writeSettings(file, { ...DEFAULTS, idleMinutes: 5 }) // it was read now
+  expect(readSettings(file).idleMinutes).toBe(5)
 })

@@ -1,0 +1,35 @@
+name: Something is wrong
+description: KapeCut did something it should not, or did not do what it should.
+labels: [bug, needs-triage]
+body:
+  - type: markdown
+    attributes:
+      value: A security hole? Please [report it in private](https://github.com/brewed-ops/KapeCut/security/advisories/new) instead.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened, and what did you expect?
+      description: The steps, and the whole sentence of any error. Leave private things out of pictures.
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: KapeCut version
+      description: In Settings > Updates.
+    validations:
+      required: true
+  - type: input
+    id: system
+    attributes:
+      label: Your system
+      placeholder: Windows 11, or macOS 15 on Apple silicon
+    validations:
+      required: true
+  - type: dropdown
+    id: ai
+    attributes:
+      label: Which AI was in use?
+      options: [ChatGPT, Claude, My own AI program, None]
+    validations:
+      required: true

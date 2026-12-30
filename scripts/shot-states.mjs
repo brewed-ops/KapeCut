@@ -2,7 +2,7 @@
 // Usage: npm run shot:states -- [outDir]   (default: test-results/states). Works on a copy of examples/three-scenes.
 // Writes: default.png (with the click.wav Audio lane, its name above the waveform; the narrow viewer's Scene name),
 // small-window.png (the minimum window: the Timeline shrinks and scrolls, the picture keeps its room),
-// files.png (the Files panel, one file of each kind), files-copied.png (a row's path copied: its check), drop-overlay.png (files from disk over the window), export-progress.png
+// files.png (the Library, one file of each kind), files-copied.png (a tile's path copied: its check), drop-overlay.png (files from disk over the window), export-progress.png
 // (the stage paused: "Exporting", play and step off)
 // and exported.png (Export filling its button, then done: the amber status), timeline-drop.png (an audio file dragged over the Timeline), notes-done.png (a done Note: check, dimmed; Copy Prompt amber, 2 open),
 // notes-done-{light,coffee,glass}.png (the same in Light, Coffee and Glass: its marks on that theme's accent, #125),
@@ -12,10 +12,11 @@
 // with SCENE ERROR and its Copy fix prompt on the stage), scene-error-copied.png (Copy fix prompt clicked: the toast),
 // audio-broken.png (a missing Audio file errors on its own lane), many-lanes.png and many-lanes-scrolled.png (12 Audio
 // lanes at 1920x1080: the Timeline stops at its cap, then its lanes scrolled to the last),
-// narrow.png (15 Scenes: narrow strips, a Scene list that scrolls), notes-long.png (15 Notes: the list scrolls, Copy
+// narrow.png (15 Scenes: narrow strips, a full Scenes grid), notes-long.png (15 Notes: the list scrolls, Copy
 // Prompt stays at the foot), note-pop.png (a point Note's popover open at its Mark), stroke-draft.png (a pencil stroke
 // waiting for its text), notes.png (a done point Note, a span across a cut, a stroke: Frame marks and Timeline markers),
 // span-flagged.png (Scenes re-ordered to b, c, a: the span moved with a.html and is flagged, its cut is gone),
+// hand-lost.png (a save from outside took hand edits: which, Keep it, Put mine back),
 // setup.png and setup-files.png (Set-up state: an empty folder, then four files copied in), prompt-copied.png (Connect
 // your agent clicked: the "Prompt copied" toast), agent-active.png and agent-active-narrow.png (the Agent's handshake lands:
 // the pill turns active, Connect reads "copy again"; again at 1024 px wide), settings-narrow.png (Settings open at 1024 px,
@@ -23,21 +24,23 @@
 // settings-update-{off,idle,checking,latest,available,downloading,ready,out,error}.png (each Update status, as main sends it;
 // out is the Mac's),
 // default-{light,coffee,glass}.png (the editor in Light, Coffee and Glass; Glass shot hidden shows no desktop behind it). default.png opens with a handshake: idle pill.
-// scene-delete-hover.png (a Scene row's trash on hover) and scene-delete-confirm.png (its confirm, then cancelled).
+// scene-delete-hover.png (a Scene tile's trash on hover) and scene-delete-confirm.png (its confirm, then cancelled).
 // setup-window.png and setup-window-pass.png (the Setup window: ffmpeg, an Agent and the skill missing, then all set),
 // setup-window-prompt.png and setup-window-prompt-copied.png (an Agent found, ffmpeg missing: Copy Prompt beside
 // Re-check, then clicked: its toast), setup-window-stale.png (all pass, the skill copy edited: the notice),
 // setup-window-mac.png (a Mac with nothing installed: Homebrew first, Run on each row).
-// guide.png and guide-min.png (a first launch: the Guide opens by itself; again at the minimum window), empty-editor.png
-// (the Guide closed: the empty editor's model warning line), guide-{light,coffee,glass}.png (the Guide from its header button).
-import { _electron as electron } from '@playwright/test'
+// menu-{file,edit,scene,sound,crew}.png, menu-file-{light,coffee,glass}.png, menu-small.png (the minimum window) and
+// menu-empty.png (no Project: greyed): the window menus (#67), File and Sound with a list open.
+// guide.png, guide-min.png and guide-keys.png (a first launch: the Guide opens by itself; at the minimum window; its keys), empty-editor.png
+// (the Guide closed: the empty editor's model warning line), guide-{light,coffee,glass}.png (the Guide from the Crew menu).
+// markers.png, volume.png (a sound picked: its volume line and points), joins.png (a dip picked, its window), stage-edit.png (a Part
+// picked, its times changed by hand) and range.png (In and Out set, Loop on): editing on the Timeline and the Stage (#109).
 import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
-import readyEnv from './ready-env.mjs'
+import { wav } from '../src/e2e/wav.ts'
+import { launch } from './launch.mjs'
 
-delete process.env.ELECTRON_RUN_AS_NODE // VS Code's terminal sets it to 1, and Electron then starts as plain Node
-const dropEnv = readyEnv() // past the Setup window, the real home untouched
 
 const out = resolve(process.argv[2] ?? 'test-results/states')
 mkdirSync(out, { recursive: true })
@@ -60,19 +63,28 @@ const keepClipboard = async (app, copy) => {
     await app.evaluate(({ clipboard }, text) => clipboard.writeText(text), had)
   }
 }
+// Opens a window menu, and the list of one of its items.
+const openMenu = async (page, menu, list) => {
+  await page.locator('#menus').getByRole('menuitem', { name: menu, exact: true }).click()
+  if (list) await page.locator('#menus').getByRole('menuitem', { name: list, exact: true }).hover()
+  await page.waitForTimeout(100)
+}
+const pick = async (page, menu, name) => {
+  await openMenu(page, menu)
+  await page.locator('#menus').getByRole('menuitem', { name, exact: true }).click()
+}
+const closeMenu = (page) => page.locator('#menus').getByRole('menuitem', { name: 'File', exact: true }).press('Escape')
 const shoot = async (page, name) => (await page.screenshot({ path: join(out, `${name}.png`) }), console.log(join(out, `${name}.png`)))
 // Mid-animation is not a state: wait until the element's transitions (and its children's) have run out.
 const settled = (page, selector) => page.locator(selector).evaluate((el) => Promise.all(el.getAnimations({ subtree: true }).map((a) => a.finished.catch(() => {})))) // a cancelled one rejects
 
-// The Setup window: an empty PATH and a home without the skill (setup-window.png: commands to copy, no Agent, the optional
-// skill),
-// then PATH back and Install skill pressed (setup-window-pass.png).
+// The Setup window: an empty PATH and a home whose skill is another one (setup-window.png), as a missing tool no longer opens it (#113, #121),
+// then PATH back, Update skill pressed and its question answered (setup-window-pass.png).
 const bare = mkdtempSync(join(tmpdir(), 'kapecut-home-bare-'))
+mkdirSync(join(bare, '.claude', 'skills', 'kapecut'), { recursive: true })
+writeFileSync(join(bare, '.claude', 'skills', 'kapecut', 'SKILL.md'), 'an older one')
 const pathKey = Object.keys(process.env).find((k) => k.toUpperCase() === 'PATH') ?? 'PATH' // Windows spells it Path
-const gate = await electron.launch({
-  args: ['.', `--user-data-dir=${mkdtempSync(join(tmpdir(), 'kapecut-shot-'))}`],
-  env: { ...process.env, KAPECUT_PROJECT: '', USERPROFILE: bare, HOME: bare, [pathKey]: '' },
-})
+const gate = await launch('', { env: { USERPROFILE: bare, HOME: bare, [pathKey]: '' } })
 try {
   const page = await gate.firstWindow()
   await page.setViewportSize({ width: 1440, height: 900 })
@@ -80,64 +92,55 @@ try {
   await page.waitForTimeout(1000) // fonts settle
   await shoot(page, 'setup-window')
   await gate.evaluate((_e, path) => void (process.env.PATH = path), process.env.PATH)
-  await page.getByRole('button', { name: 'Install skill' }).click()
+  await gate.evaluate(({ dialog }) => void (dialog.showMessageBox = async () => ({ response: 0, checkboxChecked: false })))
+  await page.getByRole('button', { name: 'Update skill' }).click()
   await page.locator('#setup-status', { hasText: 'All set' }).waitFor({ timeout: 15_000 })
   await shoot(page, 'setup-window-pass')
 } finally {
   await gate.close()
-  rmSync(bare, { recursive: true, force: true })
 }
 // Only ready-env's dummy Agent on PATH: ffmpeg missing, so Copy Prompt shows (setup-window-prompt.png), then its click
 // (setup-window-prompt-copied.png).
 // shortcut: off Windows main appends Homebrew's dirs to PATH, so a brew ffmpeg hides this state (and setup-window.png's
-// ffmpeg row); shoot it on Windows, or point those dirs elsewhere when a Mac shoots it.
-const agentOnlyData = mkdtempSync(join(tmpdir(), 'kapecut-shot-'))
-const agentOnly = await electron.launch({
-  args: ['.', `--user-data-dir=${agentOnlyData}`],
-  env: { ...process.env, KAPECUT_PROJECT: '', [pathKey]: process.env.KAPECUT_DUMMY_BIN },
-})
-try {
-  const page = await agentOnly.firstWindow()
-  await page.setViewportSize({ width: 1440, height: 900 })
-  await page.locator('#setup-prompt:not([hidden])').waitFor({ timeout: 30_000 })
-  await page.waitForTimeout(1000) // fonts settle
-  await shoot(page, 'setup-window-prompt') // also warms capture: a window's first shot took 3 s, past the toast's HOLD
-  await keepClipboard(agentOnly, async () => {
-    await page.locator('#setup-prompt').click()
-    await page.locator('#toast', { hasText: 'Prompt copied' }).waitFor()
-    await shoot(page, 'setup-window-prompt-copied')
-  })
-} finally {
-  await agentOnly.close()
-  rmSync(agentOnlyData, { recursive: true, force: true, maxRetries: 10 })
-}
+// ffmpeg row): only Windows shoots it and the next one.
+if (process.platform === 'win32') {
+  const agentOnly = await launch('', { env: { KAPECUT_TOOLS_SOURCE: '{"none":true}', [pathKey]: process.env.KAPECUT_DUMMY_BIN } })
+  try {
+    const page = await agentOnly.firstWindow()
+    await page.setViewportSize({ width: 1440, height: 900 })
+    await page.locator('#setup-prompt:not([hidden])').waitFor({ timeout: 30_000 })
+    await page.waitForTimeout(1000) // fonts settle
+    await shoot(page, 'setup-window-prompt') // also warms capture: a window's first shot took 3 s, past the toast's HOLD
+    await keepClipboard(agentOnly, async () => {
+      await page.locator('#setup-prompt').click()
+      await page.locator('#toast', { hasText: 'Prompt copied' }).waitFor()
+      await shoot(page, 'setup-window-prompt-copied')
+    })
+  } finally {
+    await agentOnly.close()
+  }
 
-// The same empty PATH as a Mac sees it (navigator.platform faked, main finds no brew on Windows): Homebrew first, then
-// the brew rows, each with Run (setup-window-mac.png).
-const macData = mkdtempSync(join(tmpdir(), 'kapecut-shot-'))
-const mac = await electron.launch({ args: ['.', `--user-data-dir=${macData}`], env: { ...process.env, KAPECUT_PROJECT: '', [pathKey]: '' } })
-try {
-  const page = await mac.firstWindow()
-  await page.setViewportSize({ width: 1440, height: 900 })
-  await page.addInitScript(() => Object.defineProperty(navigator, 'platform', { get: () => 'MacIntel' }))
-  await page.reload()
-  await page.locator('#setup li[data-check="brew"]').waitFor({ timeout: 30_000 })
-  await page.waitForTimeout(1000) // fonts settle
-  await shoot(page, 'setup-window-mac')
-} finally {
-  await mac.close()
-  rmSync(macData, { recursive: true, force: true, maxRetries: 10 })
+  // The same empty PATH as a Mac sees it (navigator.platform faked, main finds no brew on Windows): Homebrew first, then
+  // the brew rows, each with Run (setup-window-mac.png).
+  const mac = await launch('', { env: { KAPECUT_TOOLS_SOURCE: '{"none":true}', [pathKey]: '' } })
+  try {
+    const page = await mac.firstWindow()
+    await page.setViewportSize({ width: 1440, height: 900 })
+    await page.addInitScript(() => Object.defineProperty(navigator, 'platform', { get: () => 'MacIntel' }))
+    await page.reload()
+    await page.locator('#setup li[data-check="brew"]').waitFor({ timeout: 30_000 })
+    await page.waitForTimeout(1000) // fonts settle
+    await shoot(page, 'setup-window-mac')
+  } finally {
+    await mac.close()
+  }
 }
 
 // Every check passing but the skill copy edited: the once-a-launch notice over the editor (setup-window-stale.png).
 const staleHome = mkdtempSync(join(tmpdir(), 'kapecut-home-stale-'))
 cpSync(resolve('skills/kapecut'), join(staleHome, '.claude', 'skills', 'kapecut'), { recursive: true })
 writeFileSync(join(staleHome, '.claude', 'skills', 'kapecut', 'SKILL.md'), 'my own edit')
-const staleData = mkdtempSync(join(tmpdir(), 'kapecut-shot-'))
-const stale = await electron.launch({
-  args: ['.', `--user-data-dir=${staleData}`],
-  env: { ...process.env, KAPECUT_PROJECT: '', USERPROFILE: staleHome, HOME: staleHome },
-})
+const stale = await launch('', { env: { USERPROFILE: staleHome, HOME: staleHome } })
 try {
   const page = await stale.firstWindow()
   await page.setViewportSize({ width: 1440, height: 900 })
@@ -146,16 +149,15 @@ try {
   await shoot(page, 'setup-window-stale')
 } finally {
   await stale.close()
-  rmSync(staleData, { recursive: true, force: true, maxRetries: 10 })
-  rmSync(staleHome, { recursive: true, force: true })
 }
 
 // Set-up state: an empty folder (setup.png), then files copied in from outside (setup-files.png).
 const empty = mkdtempSync(join(tmpdir(), 'kapecut-setup-'))
-const setUp = await electron.launch({ args: ['.', `--user-data-dir=${userData}`], env: { ...process.env, KAPECUT_PROJECT: empty } })
+const setUp = await launch(empty, { userData })
 try {
   const page = await setUp.firstWindow()
   await page.setViewportSize({ width: 1440, height: 900 })
+  await page.locator("#new [data-way='agent']").click({ timeout: 30_000 }) // past the screens of a new Project
   await page.locator('.set-up').waitFor({ timeout: 30_000 })
   await page.waitForTimeout(1000) // fonts settle
   await shoot(page, 'setup')
@@ -164,7 +166,7 @@ try {
   await page.waitForTimeout(300)
   await shoot(page, 'setup-files')
   await keepClipboard(setUp, async () => {
-    await page.getByRole('button', { name: 'Connect your agent' }).click()
+    await page.getByRole('button', { name: 'Connect my AI program' }).click()
     await page.locator('#toast').waitFor()
   })
   await shoot(page, 'prompt-copied')
@@ -176,19 +178,17 @@ try {
   await page.setViewportSize({ width: 1024, height: 768 })
   await page.waitForTimeout(300)
   await shoot(page, 'agent-active-narrow')
-  await page.getByRole('button', { name: 'Settings' }).click()
+  await pick(page, 'File', 'Settings...')
   await page.locator('#encoder b').first().waitFor({ state: 'attached' })
   await settled(page, '#settings-panel')
   await shoot(page, 'settings-narrow')
 } finally {
   await setUp.close()
-  rmSync(empty, { recursive: true, force: true })
 }
 
 // A first launch (#27): the Guide opens by itself over the empty editor (guide.png, guide-min.png at the minimum
 // window), then the empty editor with its model warning line (empty-editor.png).
-const firstData = mkdtempSync(join(tmpdir(), 'kapecut-shot-first-'))
-const first = await electron.launch({ args: ['.', `--user-data-dir=${firstData}`], env: { ...process.env, KAPECUT_PROJECT: '', KAPECUT_GUIDE_SEEN: '' } })
+const first = await launch('', { env: { KAPECUT_GUIDE_SEEN: '' } })
 try {
   const page = await first.firstWindow()
   await page.setViewportSize({ width: 1440, height: 900 })
@@ -201,20 +201,70 @@ try {
   await page.waitForTimeout(300)
   await shoot(page, 'guide-min')
   await page.setViewportSize({ width: 1440, height: 900 })
+  await page.getByRole('tab', { name: 'Keys' }).click()
+  await shoot(page, 'guide-keys')
   await page.locator('#guide-close').click()
   await page.locator('#guide-panel').waitFor({ state: 'hidden' })
-  await page.locator('#guide').blur()
   await shoot(page, 'empty-editor')
+  await openMenu(page, 'File')
+  await shoot(page, 'menu-empty')
 } finally {
   await first.close()
-  rmSync(firstData, { recursive: true, force: true, maxRetries: 10 })
+}
+
+// Editing on the Timeline and the Stage (#109), on a film with a sound, markers, joins and Parts, one changed by hand.
+const editDir = mkdtempSync(join(tmpdir(), 'kapecut-shot-film-'))
+const editScene = (bg) => `<!doctype html><canvas id="c" width="1920" height="1080"></canvas><script src="kc-parts.js"></script><script>
+const g = document.getElementById('c').getContext('2d')
+window.TOTAL = 4
+window.renderAt = kcParts([
+  { id: 'card', lane: 'layout', label: 'card', from: 0, x: 240, y: 270, w: 1440, h: 540, color: '#f4ecd8', ease: 'settle' },
+  { id: 'title', lane: 'type', text: 'Fresh bread', from: 0.5, to: 3, x: 620, y: 410, w: 680, h: 130, size: 110, color: '#201c18', ease: 'pop' },
+], (t, { card, title }) => {
+  g.fillStyle = '${bg}'; g.fillRect(0, 0, 1920, 1080)
+  g.fillStyle = card.color; g.fillRect(card.x, card.y, card.w, card.h)
+  if (title.on) { g.fillStyle = title.color; g.font = 'bold ' + title.size + 'px sans-serif'; g.textBaseline = 'middle'; g.fillText(title.text, title.x, title.y + title.h / 2) }
+})</script>`
+for (const [file, bg] of [['bread.html', '#b5541c'], ['cup.html', '#7fa08c'], ['end.html', '#201c18']]) writeFileSync(join(editDir, file), editScene(bg))
+cpSync(resolve('skills/kapecut/kc-parts.js'), join(editDir, 'kc-parts.js'))
+// A tone that swells, long enough to hold points.
+writeFileSync(join(editDir, 'music.wav'), wav(8, (i) => Math.sin(i / 4) * 24000 * Math.sin(i / 3000) ** 2))
+writeFileSync(join(editDir, 'edits.json'), JSON.stringify({ version: 1, scenes: { 'bread.html': { title: { from: 1 } } } }))
+writeFileSync(join(editDir, 'project.json'), JSON.stringify({
+  name: 'bakery', size: { w: 1920, h: 1080 }, fps: 30,
+  scenes: ['bread.html', { file: 'cup.html', join: { kind: 'push', length: 1 } }, { file: 'end.html', join: { kind: 'dip', length: 0.6, color: '#c8502a' } }],
+  markers: [{ time: 2, name: 'Drop' }, { time: 6 }, { time: 9.5, name: 'Logo' }],
+  audio: [{ file: 'music.wav', start: 1, fadeIn: 1, points: [{ time: 2.5, volume: 0.9 }, { time: 4, volume: 0.3 }] }],
+}))
+const edit = await launch(editDir)
+try {
+  const page = await edit.firstWindow()
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await page.locator('#export:enabled').waitFor({ timeout: 30_000 })
+  await page.locator('#lanes .lane > svg').waitFor()
+  const seek = (t) => page.locator('#scrub').evaluate((el, t) => (Object.assign(el, { step: 'any', value: String(t) }), el.dispatchEvent(new Event('input'))), t)
+  const state = async (name) => (await page.waitForTimeout(400), await shoot(page, name)) // the panels have been drawn anew
+  await seek(2)
+  await state('markers')
+  await page.locator('#lanes .lane').click({ position: { x: 60, y: 7 } })
+  await state('volume')
+  await page.keyboard.press('Escape')
+  await page.locator('#joins > [data-at="2"] > .bar').click()
+  await page.locator('#join-pop').waitFor()
+  await state('joins')
+  await page.keyboard.press('Escape')
+  await page.locator('#part-lanes button', { hasText: 'Fresh bread' }).first().click()
+  await state('stage-edit')
+  await page.keyboard.press('Escape')
+  for (const [t, key] of [[3, 'i'], [7, 'o']]) (await seek(t), await page.keyboard.press(key))
+  await page.keyboard.press('Shift+L')
+  await state('range')
+} finally {
+  await edit.close()
 }
 
 writeFileSync(join(userData, 'recent-projects.json'), JSON.stringify([dir])) // Settings lists a recent Project
-const app = await electron.launch({
-  args: ['.', `--user-data-dir=${userData}`], // never touches the real recent-Projects list
-  env: { ...process.env, KAPECUT_PROJECT: dir },
-})
+const app = await launch(dir, { userData })
 try {
   const page = await app.firstWindow()
   await page.setViewportSize({ width: 1440, height: 900 })
@@ -222,7 +272,7 @@ try {
   await page.waitForTimeout(500) // fonts and the ResizeObserver fit settle
   const shot = (name) => shoot(page, name)
   await shot('default')
-  // Kenneth's sketch proportions (docs/design/sketch-2026-11-23.png, #66): compare the grid side by side.
+  // A big window.
   await page.setViewportSize({ width: 1903, height: 1015 })
   await page.waitForTimeout(300)
   await shot('sketch-1903')
@@ -230,6 +280,9 @@ try {
   await page.setViewportSize({ width: 1000, height: 600 })
   await page.waitForTimeout(300)
   await shot('small-window')
+  await openMenu(page, 'File', 'Export size')
+  await shot('menu-small')
+  await closeMenu(page)
   await page.setViewportSize({ width: 1440, height: 900 })
   await page.waitForTimeout(300)
   // Settings (#114): each section, in Dark, Light, Coffee and Glass, and the editor in each but Dark.
@@ -239,7 +292,7 @@ try {
       await shot(`settings-${section.toLowerCase()}-${theme}`)
     }
   }
-  await page.getByRole('button', { name: 'Settings' }).click()
+  await pick(page, 'File', 'Settings...')
   await page.locator('#encoder b').first().waitFor({ state: 'attached' })
   await settled(page, '#settings-panel')
   await settingsShots('dark')
@@ -271,20 +324,32 @@ try {
     await settled(page, '#settings-panel')
     await page.locator('#settings-panel').waitFor({ state: 'hidden' })
     await shot(`default-${name}`)
-    await page.getByRole('button', { name: 'Guide' }).click() // guide-{light,coffee,glass}.png (#27)
+    await openMenu(page, 'File', 'Export size')
+    await shot(`menu-file-${name}`)
+    await closeMenu(page)
+    await pick(page, 'Crew', 'Guide') // guide-{light,coffee,glass}.png (#27)
     await settled(page, '#guide-panel')
     await shot(`guide-${name}`)
     await page.keyboard.press('Escape')
     await page.locator('#guide-panel').waitFor({ state: 'hidden' })
-    await page.getByRole('button', { name: 'Settings' }).click()
+    await pick(page, 'File', 'Settings...')
   }
   await page.getByRole('radio', { name: 'Dark' }).check() // the later shots as before, Settings on General
   await page.getByRole('dialog', { name: 'Settings' }).getByRole('navigation').getByRole('button', { name: 'General' }).click()
   await page.keyboard.press('Escape')
   await page.locator('#settings-panel').waitFor({ state: 'hidden' })
 
-  // Deleting a Scene (#17): a row's trash on hover, then the confirm naming it; cancelled, so the later shots keep b.html.
+  // The window menus (#67).
+  for (const [menu, list] of [['File', 'Recent Projects'], ['Edit'], ['Scene'], ['Sound', 'Add audio at the playhead'], ['Crew']]) {
+    await openMenu(page, menu, list)
+    await shot(`menu-${menu.toLowerCase()}`)
+    await closeMenu(page)
+  }
+  await page.mouse.move(0, 0)
+
+  // Deleting a Scene (#17): a tile's trash on hover, then the confirm naming it; cancelled, so the later shots keep b.html.
   await page.locator('#scene-list > li').nth(1).hover()
+  await page.locator('#scene-list > li').nth(1).locator('button').first().focus() // shows the trash too: on a Mac the hover alone did not land here
   await page.waitForTimeout(200)
   await shot('scene-delete-hover')
   await page.getByRole('button', { name: 'Delete Scene b.html' }).click()
@@ -293,19 +358,15 @@ try {
   await page.getByRole('button', { name: 'Cancel' }).click()
   await page.mouse.move(0, 0)
 
-  // Removing a recent Project (#18): the row's X on hover, then the warning; cancelled, so the list stays.
-  await page.locator('#projects summary').click()
-  await page.locator('#recent > div').first().hover()
-  await page.waitForTimeout(200)
-  await shot('recent-remove-hover')
-  await page.locator('#recent .del').first().click()
+  // Removing a recent Project (#18): File > Remove from Recent Projects, then the warning; cancelled, so the list stays.
+  await openMenu(page, 'File', 'Remove from Recent Projects')
+  await page.getByRole('menu', { name: 'Remove from Recent Projects', exact: true }).getByRole('menuitem').first().click()
   await settled(page, '#remove-recent')
   await shot('recent-remove-warn')
   await page.locator('#remove-recent-cancel').click()
-  await page.locator('#projects summary').click()
   await page.mouse.move(0, 0)
 
-  // Files: one of each kind beside click.wav, then an audio file dragged over the Timeline (the drop line at 3 s).
+  // The Library: one of each kind beside click.wav, then an audio file dragged over the Timeline (the drop line at 3 s).
   mkdirSync(join(dir, 'img'))
   for (const [f, body] of [['img/logo.png', 'png'], ['Geist-Black.woff2', 'font'], ['intro.mp4', 'mp4'], ['lines.json', '{}']]) writeFileSync(join(dir, f), body)
   await page.locator('#file-list li[data-file="lines.json"]').waitFor({ timeout: 15_000 })
@@ -334,7 +395,7 @@ try {
   await shot('export-progress')
   await page.locator('#export-status.done').waitFor({ timeout: 60_000 })
   await shot('exported')
-  await page.locator('#export-status').evaluate((el) => (el.textContent = '')) // later shots keep the header as before
+  await page.locator('#export-status').evaluate((el) => (Object.assign(el, { textContent: '', className: 'eyebrow' }), (document.getElementById('export-show').hidden = true))) // later shots keep the header as before
   await page.evaluate(() => {
     const [item, trackEl, over] = ['#file-list li[data-file="click.wav"]', '#tl-track', '#tl-scroll'].map((s) => {
       const el = document.querySelector(s)
@@ -358,6 +419,7 @@ try {
     noteJson(2, 'Warmer background, less blue in the shadows', 'a.html', 0.5, 0.5, false, { x: 300, y: 1400 }),
     noteJson(3, 'Hold the last line longer', 'c.html', 1.5, 5.5, false, { x: 540, y: 1200 }),
   ] }))
+  await page.getByRole('tab', { name: 'Notes', exact: true }).click() // beside the Crew log, which shows first
   await page.locator('#note-list .pin.done').waitFor({ timeout: 15_000 })
   await page.locator('#note-list .jump').first().click()
   await page.waitForTimeout(300)
@@ -365,7 +427,7 @@ try {
   // The same Notes in Light, Coffee and Glass, then back to Dark with Settings on General, so the later shots stay as they were.
   const nav = (section) => page.getByRole('dialog', { name: 'Settings' }).getByRole('navigation').getByRole('button', { name: section }).click()
   const pickTheme = async (name) => {
-    await page.getByRole('button', { name: 'Settings' }).click()
+    await pick(page, 'File', 'Settings...')
     await nav('Appearance')
     await page.getByRole('radio', { name }).check()
     await page.locator(`html[data-theme="${name.toLowerCase()}"]`).waitFor({ state: 'attached' })
@@ -483,6 +545,27 @@ try {
   writeFileSync(projectFile, original)
   await page.locator('#note-list li.flagged').waitFor({ state: 'detached', timeout: 15_000 })
 
+  // Strips (ADR 0013): trimmed, sped up, held, off, and one its Scene got too short for.
+  const b = { file: 'b.html' }
+  writeFileSync(projectFile, JSON.stringify({ ...JSON.parse(original), scenes: [{ file: 'a.html', to: 1.2 }, { ...b, speed: 1.5 }, { file: 'c.html', off: true }, { ...b, hold: 1, length: 0.8 }, { ...b, from: 1, to: 9 }] }))
+  await page.locator('#strips .badge').waitFor({ timeout: 15_000 })
+  await page.waitForTimeout(500)
+  await shot('strips')
+  writeFileSync(projectFile, original)
+  await page.locator('#strips .badge').waitFor({ state: 'detached', timeout: 15_000 })
+  // A split by hand that the next save drops (#105): the line that says so, over the Lanes.
+  const playhead = (to) => page.locator('#scrub').evaluate((el, to) => { const was = el.value; el.value = to; el.dispatchEvent(new Event('input')); return was }, to)
+  const before = await playhead('1')
+  await page.keyboard.press('ControlOrMeta+b')
+  for (let i = 0; i < 50 && JSON.parse(readFileSync(projectFile, 'utf8')).scenes.length === 3; i++) await page.waitForTimeout(100)
+  writeFileSync(projectFile, original)
+  await page.locator('#hand-lost').waitFor({ timeout: 15_000 })
+  await page.waitForTimeout(300)
+  await shot('hand-lost')
+  await page.getByRole('button', { name: 'Keep it' }).click()
+  await page.locator('#hand-lost').waitFor({ state: 'hidden' })
+  await playhead(before) // the later shots as before
+
   // 12 Audio files, one lane each, at 1080p (#56): the Timeline stops at its cap and scrolls, the viewer keeps the rest.
   const sfx = Array.from({ length: 12 }, (_, i) => `sfx-${i}.wav`)
   for (const f of sfx) cpSync(join(dir, 'click.wav'), join(dir, f))
@@ -497,7 +580,7 @@ try {
   await page.setViewportSize({ width: 1440, height: 900 })
   writeFileSync(projectFile, original)
   await page.locator('#lanes > div').nth(1).waitFor({ state: 'detached', timeout: 15_000 })
-  for (const f of sfx) rmSync(join(dir, f), { recursive: true, force: true, maxRetries: 10 }) // the later shots' Files panel as before; retries need recursive
+  for (const f of sfx) rmSync(join(dir, f), { recursive: true, force: true, maxRetries: 10 }) // the later shots' Library as before; retries need recursive
 
   writeFileSync(join(dir, 'b.html'), '<canvas id="c" width="300" height="300"></canvas><script>window.TOTAL=2;window.renderAt=()=>{}</script>')
   await page.locator('#strips .badge').waitFor({ timeout: 15_000 })
@@ -535,6 +618,4 @@ try {
   await shot('notes-long')
 } finally {
   await app.close()
-  for (const d of [dir, userData, exportDir]) rmSync(d, { recursive: true, force: true })
-  dropEnv()
 }

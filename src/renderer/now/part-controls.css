@@ -1,0 +1,64 @@
+/* The controls of the picked Part in the Motion panel (#103): part-controls.ts. They take the room of the big curve; the four small
+   ones stand for it. What does not fit scrolls. */
+#motion.picked > :is(#motion-curve, #motion-none) { display: none; }
+#motion.picked > #motion-about { min-height: 24px; } /* so all rows of words show at 1440 x 900 */
+#part-controls:empty { display: none; }
+#part-controls { flex: 1 1 0; min-height: 0; overflow: auto; container-type: inline-size; display: flex; flex-direction: column; gap: 3px; padding: 1px 9px 2px; scrollbar-width: thin; scrollbar-color: var(--frame) transparent; }
+#motion-pick { flex: none; margin: 0 9px 8px; color: var(--dim); font-size: 12px; line-height: var(--lead-dense); }
+#part-controls p { margin: 0; color: var(--muted); font-size: 12px; line-height: var(--lead-dense); }
+#part-controls .past { margin-top: 4px; color: var(--accent); }
+#part-controls .row { flex: none; display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px 8px; }
+#part-controls .head { display: flex; align-items: center; gap: 4px; min-height: var(--control-h-back); color: var(--muted); font: 500 11px/var(--lead-label) var(--sans); }
+#part-controls .back { display: grid; place-items: center; width: var(--control-h-back); height: var(--control-h-back); padding: 0; border: 0; border-radius: 4px; background: none; color: var(--accent); cursor: pointer; }
+#part-controls .back:hover { background: var(--panel-2); }
+#part-controls .back .ico { width: var(--control-icon-small); height: var(--control-icon-small); }
+@container (width >= 250px) {
+  #part-controls .row { grid-template-columns: 60px minmax(0, 1fr); }
+}
+
+#part-controls :is(textarea, input:not([type='color'])) { width: 100%; min-width: 0; border: 1px solid var(--frame); border-radius: 4px; background: var(--panel-2); color: var(--text); }
+#part-controls textarea { display: block; height: 36px; padding: 2px 7px; font: 12px/var(--lead-dense) var(--sans); resize: none; scrollbar-width: thin; scrollbar-color: var(--frame) transparent; }
+#part-controls input:not([type='color']) { height: var(--control-h-small); padding: 0 5px; font: 500 11px/var(--lead-label) var(--mono); font-variant-numeric: tabular-nums; }
+#part-controls input[type='number'] { appearance: textfield; }
+#part-controls input::-webkit-inner-spin-button { display: none; }
+#part-controls :is(textarea, input, button):focus-visible { outline: 1.5px solid var(--accent); outline-offset: -1px; }
+
+#part-controls .numbers { display: grid; grid-template-columns: repeat(auto-fill, minmax(88px, 1fr)); gap: 2px 8px; }
+#part-controls label { display: grid; grid-template-columns: 38px minmax(0, 1fr); align-items: center; gap: 4px; color: var(--dim); font: 500 11px/var(--lead-label) var(--sans); white-space: nowrap; }
+
+#part-controls :is(.colours, .film, .any) { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; }
+#part-controls .film button, #part-controls [type='color'] { flex: none; width: var(--control-h-swatch); height: var(--control-h-swatch); padding: 0; border: 0; border-radius: 4px; box-shadow: inset 0 0 0 1px var(--frame); cursor: pointer; }
+#part-controls .film [aria-pressed='true'] { outline: 2px solid var(--text); outline-offset: 1px; }
+#part-controls .film button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+#part-controls [type='color'] { width: 34px; background: none; }
+#part-controls ::-webkit-color-swatch-wrapper { padding: 0; }
+#part-controls ::-webkit-color-swatch { border: 1px solid var(--frame); border-radius: 4px; }
+#part-controls .any > [type='text'] { flex: 0 0 66px; width: 66px; }
+
+#part-controls .eases { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; }
+#part-controls .eases button { display: grid; gap: 2px; padding: 2px 2px 3px; border: 1px solid var(--frame); border-radius: 4px; background: none; color: var(--muted); font: 500 11px/var(--lead-label) var(--sans); text-align: center; cursor: pointer; }
+#part-controls .eases button:hover { background: var(--panel-2); color: var(--text); }
+#part-controls .eases [aria-pressed='true'] { border-color: var(--accent); color: var(--text); }
+#part-controls .curve { position: relative; height: 19px; border-radius: 2px; background: var(--bg); overflow: hidden; }
+#part-controls .curve svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+#part-controls .curve path { fill: none; stroke: var(--dim); stroke-width: 1.5; vector-effect: non-scaling-stroke; }
+#part-controls .curve .rest { stroke: var(--frame); stroke-width: 1; stroke-dasharray: 2 3; }
+#part-controls [aria-pressed='true'] path:not(.rest) { stroke: var(--accent); }
+#part-controls .curve i { position: absolute; inset: 0; }
+#part-controls .curve i::before { content: ''; position: absolute; left: -3px; top: -3px; width: 6px; height: 6px; border-radius: 50%; background: var(--text); }
+#part-controls .away { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 8px; color: var(--muted); font-size: 12px; line-height: var(--lead-dense); }
+#part-controls .away button { height: var(--control-h-small); padding: 0 var(--control-pad-x-small); border: 1px solid var(--frame); border-radius: 4px; background: none; color: var(--text); font: 500 var(--control-font)/var(--lead-label) var(--sans); cursor: pointer; }
+/* The points of a moving Part (#106): a switch per kind of value, on where there is a point at the playhead. */
+#part-controls .points > :last-child { display: grid; gap: 4px; }
+#part-controls .kinds { display: flex; flex-wrap: wrap; gap: 4px; }
+#part-controls .kinds button { display: flex; align-items: center; gap: 5px; height: var(--control-h-small); padding: 0 7px; border: 1px solid var(--frame); border-radius: 4px; background: none; color: var(--muted); font: 500 11px/var(--lead-label) var(--sans); cursor: pointer; }
+#part-controls .kinds button:hover:not(:disabled) { background: var(--panel-2); color: var(--text); }
+#part-controls .kinds button:disabled { opacity: 0.45; cursor: default; }
+#part-controls .kinds [data-kind]::before { content: ''; width: 6px; height: 6px; border: 1px solid currentColor; rotate: 45deg; }
+#part-controls .kinds .some { color: var(--text); }
+#part-controls .kinds [aria-pressed='true'] { border-color: var(--accent); color: var(--text); }
+#part-controls .kinds [aria-pressed='true']::before { border-color: var(--accent); background: var(--accent); }
+#part-controls .way { grid-template-columns: auto minmax(0, 1fr); }
+#part-controls select { min-width: 0; height: var(--control-h-small); padding: 0 4px; border: 1px solid var(--frame); border-radius: 4px; background: var(--panel-2); color: var(--text); font: 500 11px/var(--lead-label) var(--sans); }
+#part-controls select:focus-visible { outline: 1.5px solid var(--accent); outline-offset: -1px; }
+#part-controls .looks label { grid-template-columns: 44px minmax(0, 1fr); }

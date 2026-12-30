@@ -1,0 +1,107 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="UTF-8" />
+    <title>One cup</title>
+    <style>html, body { margin: 0; } canvas { display: block; }</style>
+  </head>
+  <body>
+    <canvas id="c" width="1080" height="1920"></canvas>
+    <script src="../kc-parts.js"></script>
+    <script src="../wispy.js"></script>
+    <script src="../motion.js?v=1"></script>
+    <script>
+      const { W, H, S } = motion.page()
+      const { mix, smooth, clamp, out, into, ring, keys, C, SHELF, DEEP } = motion
+
+      window.TOTAL = 5.2
+      window.EVENTS = [{ name: 'pours', t: 1.75 }, { name: 'plop', t: 2.62 }, { name: 'back in the boat', t: 3.8 }]
+      window.renderAt = kcParts(
+        [
+          { id: 'words', lane: 'type', text: 'So every night it brought one', from: 0.1, to: 1.98, x: W / 2 - S * 0.44, y: H / 2 - S * 0.46, w: S * 0.88, h: S * 0.13, size: S * 0.104, color: C.white, ease: 'pop' },
+          { id: 'words-2', lane: 'type', text: 'cup.', from: 2.72, to: 3.9, x: W / 2 - S * 0.44, y: H / 2 - S * 0.46, w: S * 0.88, h: S * 0.13, size: S * 0.104, color: C.white, ease: 'pop' },
+          { id: 'ghost', lane: 'layout', label: 'the ghost', from: 0, x: W / 2 - S * 0.12, y: H / 2, w: S * 0.24, h: S * 0.309, homeX: W / 2 - S * 0.12, homeY: H / 2, color: C.lamp, turn: 0 },
+        ],
+        motion.film((g, u, { words, 'words-2': more, ghost }) => {
+          const POUR = 1.75
+          const PLOP = 2.62
+          const HOME = 3.8
+          const half = 0.17
+          const X = 0.13
+          const fall = clamp((u - POUR) / (PLOP - POUR))
+          const lead = [mix(-0.35, -0.2, out(fall, 2)), mix(-0.12, DEEP - 0.02, fall ** 1.85)]
+          // down from the moon, along with the water, over to the boat
+          const cam = {
+            x: keys([[0, 0.1], [1.0, -0.33], [POUR, -0.33], [PLOP, -0.14], [PLOP + 0.5, -0.12], [HOME, 0.02]], u),
+            y: u < POUR ? mix(-1.0, -0.2, 1 - (1 - clamp(u / 1.05)) ** 2.4) : u < PLOP ? mix(-0.2, lead[1] - 0.22, smooth(fall * 1.6)) : mix(DEEP - 0.24, SHELF - 0.07, smooth((u - PLOP - 0.35) / 0.8)),
+            zoom: keys([[0, 1.05], [1, 1.25], [POUR, 1.32], [PLOP - 0.1, 1.55], [PLOP + 0.4, 1.6], [HOME, 1.32], [5.5, 1.38]], u),
+            ky: motion.knocks(u, [[PLOP, 0.004], [HOME, 0.012]]),
+          }
+          const at = (v) => {
+            const r = 4 * ring(v - HOME, 15, 5)
+            return { x: X, y: SHELF - Math.abs(r) * 0.0011, r }
+          }
+          const b = at(u)
+          const level = DEEP - 0.016 * out((u - PLOP) / 0.5)
+          const how = { swell: 0.0006, rings: [[PLOP, -0.2, 0.02]] }
+          // on the rim: it tips the cup, slowly, with both eyes on it
+          const tip = keys([[1.02, 0], [POUR - 0.12, -58], [POUR + 0.12, -112], [2.4, -112]], u)
+          const land = clamp((u - HOME + 0.42) / 0.42)
+          motion.sky(g, u, { moon: [0.44, 0.5 + (cam.y + 1) * -0.62, 0.13] })
+          motion.behind(g, u, cam)
+          motion.view(g, cam, () => {
+            motion.back(g, { lamp: { x: X + 0.17, y: SHELF - 0.24, k: 1 + 0.05 * Math.sin(u * 7) }, marks: [[2.36, '1']] })
+            motion.waterBack(g, u, level, how)
+            motion.boat(g, b, half, (g) => {
+              if (u < HOME - 0.42) return
+              const sit = { ...ghost, w: S * 0.166, h: S * 0.214, homeX: undefined, homeY: undefined }
+              motion.aboard(g, u, sit, at, half, {
+                pose: [[-9, 'ready'], [HOME, 'squeeze'], [HOME + 0.22, 'idle'], [HOME + 1.15, 'droopy']],
+                look: [[-9, 0, 1], [HOME + 0.24, -0.9, 0.9], [HOME + 0.9, 0.3, 1], [HOME + 1.2, -0.7, 0.8]],
+                move: (v) => {
+                  const p = clamp((v - HOME + 0.42) / 0.42)
+                  const k = ring(v - HOME, 22, 7)
+                  return { x: -(1 - p) * S * 0.18, y: -(1 - p * p) * S * 1.25, r: -8 * (1 - p) - 12 * smooth((v - HOME - 0.2) / 0.3), sx: 1 + k * 0.3 - (p < 1 ? 0.08 : 0), sy: 1 - k * 0.42 + (p < 1 ? 0.14 : 0) }
+                },
+                light: { color: C.lamp, x: 1, y: -0.2, k: 0.6 * land },
+                shade: 0.55,
+                seed: 3,
+              })
+            }, { swing: 5 * Math.sin(u * 1.7) + 16 * ring(u - HOME, 7, 1.6) })
+            motion.water(g, u, level, how)
+            motion.soil(g, u)
+            if (u < HOME - 0.6) {
+              const feet = motion.dragged({ ...ghost }, (v) => {
+                const lean = keys([[0.9, 0], [POUR - 0.1, 13], [POUR + 0.3, 17], [2.5, 6]], v)
+                return { x: -0.605 * S, y: -0.02 * S, r: lean, sx: 1, sy: 1 + 0.02 * Math.sin(v * 3) }
+              })
+              motion.ghost(g, u, { ...ghost, x: -0.605 * S - ghost.w / 2, y: -0.02 * S - ghost.h }, () => ({ ...feet(u) }), {
+                pose: [[-9, 'talk'], [1, 'ready'], [POUR + 0.1, 'fright']],
+                look: [[-9, 0.8, -0.8], [0.75, 0.6, 0.4], [POUR, 0.9, 0.9]],
+                reach: { R: [[-9, 160, 118], [0.95, 178, 104], [POUR, 188, 92]] },
+                hold: { R: motion.cup(-tip, 1 - smooth((u - POUR) / 0.35), 0.95) },
+                light: { color: '#cfe0ee', x: 0.7, y: -0.9, k: 0.25 },
+                shade: 0.45,
+                seed: 3,
+              })
+            }
+            // the one cup of water: a rope of it, that comes apart on its long way down
+            if (u > POUR - 0.02 && u < PLOP) {
+              for (let i = 0; i < 9; i++) {
+                const p = clamp((u - POUR - i * 0.024) / (PLOP - POUR))
+                if (p <= 0) continue
+                const [x, y] = [mix(-0.35, -0.2, out(p, 2)) + Math.sin(i * 2.2) * 0.006 * p, mix(-0.12, DEEP - 0.02, p ** 1.85)]
+                motion.drop(g, x, y, (i ? 0.011 : 0.017) * (1 - i * 0.05), 1.45, 1.6 + 2 * p)
+              }
+            }
+            motion.splash(g, u, PLOP, -0.2, DEEP - 0.015, 0.62, 11)
+          })
+          motion.caption(g, u, words, [0, 0.24, 0.52, 0.86, 1.06, 1.36])
+          motion.caption(g, u, more, [0])
+        }),
+      )
+      window.ready = motion.ready
+      motion.still()
+    </script>
+  </body>
+</html>

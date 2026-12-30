@@ -1,0 +1,88 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="UTF-8" />
+    <title>It leaves</title>
+    <style>html, body { margin: 0; } canvas { display: block; }</style>
+  </head>
+  <body>
+    <canvas id="c" width="1080" height="1920"></canvas>
+    <script src="../kc-parts.js"></script>
+    <script src="../map.js"></script>
+    <script src="../motion.js?v=1"></script>
+    <script>
+      const { W, H, S } = motion.page()
+      const { mix, smooth, out, into, both, clamp, along, spring, C } = motion
+      const fly = motion.run('pictures/fly.webp', { count: 30, cols: 6, w: 320, h: 320 })
+      // the way it wants to go, in parts of the map's width: from the red country to KITCHENIA
+      const WAY = motion.way([[0.752, 0.585], [0.80, 0.545], [0.86, 0.46], [0.905, 0.36], [0.945, 0.26], [1.0, 0.16]])
+      const GONE = 2.75 // here it is lost
+      const view = (u) => {
+        const [x, y, zoom, turn] = along([[0, [0.945, 0.44, 1.62, 0.03]], [0.35, [0.945, 0.445, 1.66, 0.03]], [1.25, [0.835, 0.515, 3.7, -0.02], (k) => both(k, 3)], [GONE, [0.862, 0.392, 3.95, 0]], [4.0, [0.874, 0.386, 4.15, 0.01]], [4.4, [0.90, 0.76, 4.4, 0.02], (k) => into(k, 3)]], u)
+        return { x, y, zoom, turn }
+      }
+      const flown = (u) => 0.04 + 0.5 * along([[0.3, 0], [1.2, 0.34], [GONE, 1]], u)
+
+      window.TOTAL = 4.4
+      window.EVENTS = [{ name: 'whoosh', t: 0.6 }, { name: 'word', t: 0.75 }, { name: 'gone', t: GONE }, { name: 'whip', t: 4.15 }]
+      window.renderAt = kcParts(
+        [
+          { id: 'map', lane: 'layout', label: 'the map', from: 0, color: C.red },
+          { id: 'trail', lane: 'layout', label: 'the red trail', from: 0, color: C.red },
+          { id: 'line-1', lane: 'type', text: 'A GHOST WENT OUT', from: 0.7, x: W / 2 - S * 0.42, y: S * 0.3, w: S * 0.84, h: S * 0.13, size: S * 0.165, color: C.white },
+          { id: 'line-2', lane: 'type', text: 'FOR ONE SNACK', from: 1.0, x: W / 2 - S * 0.42, y: S * 0.425, w: S * 0.84, h: S * 0.09, size: S * 0.108, color: '#ff2a22' },
+          { id: 'ghost', lane: 'layout', label: 'the ghost', from: 0, to: GONE },
+        ],
+        motion.film(
+          (g, u, { map, trail, 'line-1': one, 'line-2': two }) => {
+            const v = view(u)
+            const lit = u < 0.36 ? [0, 1, 0.25, 1][Math.floor(u * 15) % 4] : 1 // the lamp over it needs a moment
+            motion.chart(g, u, v, { lit: [{ id: 'band', color: map.color, k: lit, edge: clamp((u - 0.3) / 0.8) }] })
+            const k = flown(Math.min(u, GONE))
+            const lost = clamp((u - GONE - 0.35) / 0.5)
+            motion.trail(g, v, WAY, 0.0, k, { color: trail.color, ahead: mix(1, k, into(lost, 2)) })
+            const [mx, my, a] = motion.on(WAY, k)
+            const [x, y] = motion.spot(v, [mx, my])
+            const [hx, hy] = motion.spot(v, WAY.all[0])
+            if (!motion.dry) {
+              g.fillStyle = C.white
+              g.beginPath()
+              g.arc(hx, hy, S * 0.008 * spring(u - 0.45, 18, 7), 0, 7)
+              g.fill()
+            }
+            const size = S * 0.29 * mix(0.5, 1, smooth((u - 0.35) / 0.9)) * (1 + 0.03 * Math.sin(u * 5))
+            if (u < GONE) motion.flyer(g, fly, u * 30, x, y - S * 0.012, size, a, 0.7 + 0.2 * Math.sin(u * 5))
+            motion.poof(g, u - GONE, x, y, S * 0.17, { color: '#eceae4', n: 34 })
+            motion.circle(g, x, y, S * 0.13, S * 0.125, out((u - GONE - 0.3) / 0.4, 3), { color: trail.color, wide: S * 0.0075 })
+            motion.title(g, u, one, { spread: 0.55 })
+            motion.title(g, u, two, { spread: 0.5 })
+            // the paper comes up out of the dark, the way the map goes, in its own shadow
+            const top = H * along([[4.16, 1.08], [4.4, -0.1]], u)
+            motion.mark(g, W / 2, top)
+            if (!motion.dry && u > 4.16) {
+              g.save()
+              g.beginPath()
+              g.moveTo(-W * 0.1, H * 1.2)
+              for (let i = 0; i <= 60; i++) g.lineTo(W * (-0.1 + i * 0.02), top + S * (0.05 - i * 0.0012 + 0.004 * Math.sin(i * 2.3) + 0.003 * Math.sin(i * 5.1)))
+              g.lineTo(W * 1.1, H * 1.2)
+              g.shadowColor = 'rgba(0,0,0,.8)'
+              g.shadowBlur = S * 0.07 * motion.scale
+              g.fillStyle = '#5b5850'
+              g.fill()
+              g.clip()
+              g.shadowColor = 'transparent'
+              g.translate(0, top)
+              motion.paper(g)
+              g.translate(0, -top)
+              motion.shade(g, along([[4.16, 0.62], [4.4, 0.47]], u))
+              g.restore()
+            }
+          },
+          (u) => ({ soft: along([[0, 5], [0.7, 14], [1.3, 7], [4.1, 7], [4.4, 16]], u), dots: along([[4.2, 1], [4.38, 0.35]], u), flash: (u >= 0.4 && u < 0.4666) || (u >= GONE && u < GONE + 0.034) ? 0.8 : 0, bend: along([[0.4, 0.05], [0.8, 0.22], [1.3, 0.04]], u), focus: [0.5, 0.42] }),
+        ),
+      )
+      window.ready = motion.ready
+      motion.still()
+    </script>
+  </body>
+</html>

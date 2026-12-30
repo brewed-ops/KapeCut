@@ -1,5 +1,5 @@
-// The demo Project behind the README screenshot: a 3-Scene three.js product ad for the Lumen desk lamp, a sound effect,
-// 3 Notes (one done) and the Agent handshake. scripts/readme-shot.mjs and scripts/demo-footage.mjs run it.
+// The demo Project behind the first demo film: a 3-Scene three.js product ad for the Lumen desk lamp, a sound effect,
+// 3 Notes (one done) and the Agent handshake. scripts/demo-footage.mjs runs it.
 // Usage: node scripts/readme-demo.mjs <outDir>
 import { copyFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'

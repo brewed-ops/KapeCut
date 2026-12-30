@@ -13,10 +13,10 @@ const ffmpeg = (args: string[]) => execFileSync('ffmpeg', ['-v', 'error', ...arg
 const PICTURES = 150 // 5 s at 30 fps, a keyframe every 30, so a jump restarts mid-file
 
 // A Project in a temp folder whose one Scene of `total` seconds draws video.mp4 full canvas.
-function videoProject(total: number) {
+function videoProject(total: number, rate = 30) {
   const dir = mkdtempSync(join(tmpdir(), 'kapecut-e2e-'))
   const colour = (c: number) => `if(eq(mod(N\\,3)\\,${c})\\,255\\,0)`
-  ffmpeg(['-f', 'lavfi', '-i', `color=c=black:s=64x64:r=30:d=${PICTURES / 30}`, '-vf', `format=rgb24,geq=r='${colour(0)}':g='${colour(1)}':b='${colour(2)}'`,
+  ffmpeg(['-f', 'lavfi', '-i', `color=c=black:s=64x64:r=${rate}:d=${PICTURES / rate}`, '-vf', `format=rgb24,geq=r='${colour(0)}':g='${colour(1)}':b='${colour(2)}'`,
     '-c:v', 'libx264', '-g', '30', '-pix_fmt', 'yuv420p', join(dir, 'video.mp4')])
   writeFileSync(join(dir, 'project.json'), JSON.stringify({ size: { w: 320, h: 240 }, fps: 30, scenes: ['one.html'] }))
   writeFileSync(
@@ -52,6 +52,51 @@ test('a Scene drawing a Video file through kc-video.js exports its picture at ev
     const frames = Array.from({ length: raw.length / 12 }, (_, n) => [...raw.subarray(n * 12, n * 12 + 3)])
     expect(frames).toHaveLength(165)
     frames.forEach((px, n) => expect(channel(px), `Frame ${n}: ${px}`).toBe(Math.min(n, PICTURES - 1) % 3))
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+    rmSync(join(out, '..'), { recursive: true, force: true })
+  }
+})
+
+test('a clip at another rate than the film shows the picture nearest to each Frame, on the Stage and in the Export', async () => {
+  const dir = videoProject(0.5, 25)
+  // Picture n starts at 40 n ms, Frame f at 33.3 f ms. Frame 3, at 100 ms, is as far from 80 as from 120: the earlier one.
+  const pictures = [0, 1, 2, 2, 3, 4, 5, 6, 7, 7, 8, 9, 10, 11, 12]
+  const out = join(mkdtempSync(join(tmpdir(), 'kapecut-e2e-out-')), 'out.mp4')
+  try {
+    const { app, page } = await launch({ project: dir, onLaunch: answerSave(out) })
+    for (const [f, n] of pictures.entries()) {
+      await seek(page, f)
+      await expect.poll(async () => channel((await scenePixel(page)) ?? []), `F ${f}`).toBe(n % 3)
+    }
+    await page.locator('#export').click()
+    await expect(page.locator('#export-status')).toHaveText(/^Exported /, { timeout: 60_000 })
+    await app.close()
+    const raw = ffmpeg(['-i', out, '-vf', 'crop=2:2:0:0', '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-'])
+    expect(Array.from({ length: raw.length / 12 }, (_, f) => channel([...raw.subarray(f * 12, f * 12 + 3)]))).toEqual(pictures.map((n) => n % 3))
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+    rmSync(join(out, '..'), { recursive: true, force: true })
+  }
+})
+
+test('a Video file keeps to Scene time in a sped up, a slowed and a held Strip, on the Stage and in the Export (ADR 0013)', async () => {
+  const dir = videoProject(5.5)
+  const file = 'one.html'
+  writeFileSync(join(dir, 'project.json'), JSON.stringify({ size: { w: 320, h: 240 }, fps: 30, scenes: [{ file, from: 4, to: 4.4, speed: 2 }, { file, hold: 1 / 30, length: 0.1 }, { file, from: 1, to: 1.1, speed: 0.5 }] }))
+  const pictures = [120, 122, 124, 126, 128, 130, 1, 1, 1, 30, 30, 31, 31, 32, 32]
+  const out = join(mkdtempSync(join(tmpdir(), 'kapecut-e2e-out-')), 'out.mp4')
+  try {
+    const { app, page } = await launch({ project: dir, onLaunch: answerSave(out) })
+    for (const [f, n] of pictures.entries()) {
+      await seek(page, f)
+      await expect.poll(async () => channel((await scenePixel(page)) ?? []), `F ${f}`).toBe(n % 3)
+    }
+    await page.locator('#export').click()
+    await expect(page.locator('#export-status')).toHaveText(/^Exported /, { timeout: 60_000 })
+    await app.close()
+    const raw = ffmpeg(['-i', out, '-vf', 'crop=2:2:0:0', '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-'])
+    expect(Array.from({ length: raw.length / 12 }, (_, n) => channel([...raw.subarray(n * 12, n * 12 + 3)]))).toEqual(pictures.map((n) => n % 3))
   } finally {
     rmSync(dir, { recursive: true, force: true })
     rmSync(join(out, '..'), { recursive: true, force: true })

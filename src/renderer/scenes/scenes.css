@@ -1,0 +1,89 @@
+/* The Scenes grid (#69, docs/design/editor-layout.md): a tile per Scene in the film's own shape, as many across as that
+   shape leaves room for: 3 at 16:9, 4 at 1:1, 5 at 9:16 in the 154 px column. */
+.scenes > #scenes-status { margin: 0; padding: 0 9px 4px; color: var(--accent); font-size: 11px; line-height: var(--lead-dense); overflow-wrap: anywhere; }
+#scenes-status:empty { display: none; }
+#scene-list {
+  --tile-radius: 4px; /* shared by the tiles and the current one's outline */
+  position: relative;
+  list-style: none;
+  margin: 0;
+  padding: 3px 8px 8px;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(calc(14px + 14px * var(--film)), 1fr));
+  gap: 4px;
+  align-content: start;
+  overflow: auto;
+}
+#scene-list > li { position: relative; }
+#scene-list > li[draggable='true'] { cursor: grab; }
+#scene-list > li.dragging { opacity: 0.4; }
+#scene-list button { display: block; width: 100%; padding: 0; border: 0; border-radius: var(--tile-radius); background: none; color: var(--dim); font: 500 10px/var(--lead-label) var(--mono); cursor: inherit; }
+#scene-list img { display: block; width: 100%; aspect-ratio: var(--film); border-radius: var(--tile-radius); background: var(--panel-2); outline: 1px solid var(--frame); outline-offset: -1px; }
+#scene-list li:hover img { outline-color: var(--muted); }
+/* Its number while it has no picture. */
+#scene-list img:not([src]) + .text::before { content: attr(data-n); position: absolute; inset: 0; display: grid; place-items: center; }
+/* Read out, not drawn: a tile has no room for them. Its tooltip has them. */
+#scene-list :is(.name, .eyebrow, .badge span) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+/* A Scene that failed to open: an amber frame and mark where its picture was. */
+#scene-list .badge { position: absolute; inset: 0; display: grid; place-items: center; border: 1.5px dashed var(--accent); border-radius: var(--tile-radius); background: var(--panel); color: var(--accent); }
+#scene-list button:focus-visible { outline: 1.5px solid var(--accent); outline-offset: 1.5px; }
+/* The current Scene's outline is one for the whole grid and slides to its tile (#81): scenes-ui.ts sets where after each
+   rebuild. It appears in place with the first current tile and only moves after that. */
+#scene-list:has([aria-current])::before {
+  content: '';
+  position: absolute;
+  z-index: 1;
+  top: 0;
+  left: 0;
+  width: var(--current-w);
+  height: var(--current-h);
+  translate: var(--current-x) var(--current-y);
+  border-radius: var(--tile-radius);
+  outline: 2px solid var(--text);
+  pointer-events: none;
+}
+#scene-list::before { transition: translate var(--dur-l) var(--ease-spring); }
+/* Where a dragged Scene would land: a bar in the gap. */
+#scene-list > :is(.drop-before, .drop-after)::after { content: ''; position: absolute; z-index: 2; inset-block: 0; width: 2px; border-radius: 1px; background: var(--accent); }
+#scene-list > .drop-before::after { left: -3px; }
+#scene-list > .drop-after::after { right: -3px; }
+/* A tile's trash (#17), in its corner on hover or keyboard focus, not on the focus a click leaves: it would cover the
+   current picture. visibility, so it never takes a Tab or a click while hidden; a disabled one (the last Scene) still
+   shows its tooltip. */
+#scene-list .del {
+  position: absolute;
+  z-index: 2;
+  top: 0;
+  right: 0;
+  width: var(--control-h-tile);
+  height: var(--control-h-tile);
+  display: grid;
+  place-items: center;
+  background: var(--panel);
+  color: var(--muted);
+  cursor: pointer;
+  visibility: hidden;
+}
+#scene-list .del .ico { width: calc(var(--control-h-tile) - 4px); height: calc(var(--control-h-tile) - 4px); }
+#scene-list li:not(.dragging):is(:hover, :has(:focus-visible)) .del { visibility: visible; }
+#scene-list .del:hover:not(:disabled) { background: var(--panel-2); color: var(--text); }
+#scene-list .del:disabled { color: var(--dim); cursor: default; }
+/* A Strip whose Scene got too short still has its picture: only the mark, in the corner the trash leaves free. */
+#scene-list > .short .badge { inset: auto auto 0 0; border-style: solid; }
+/* Turned off: not in the film. */
+#scene-list > .off img { opacity: 0.35; }
+#scene-list .on { position: absolute; z-index: 1; inset: 0; margin: auto; width: var(--control-h-swatch); height: var(--control-h-swatch); display: grid; place-items: center; background: var(--panel); color: var(--muted); cursor: pointer; }
+#scene-list .on .ico { width: var(--control-icon); height: var(--control-icon); }
+#scene-list .on:hover:not(:disabled) { background: var(--panel-2); color: var(--text); }
+/* The pages that are not in the film (#94): a row each under the grid, which keeps the most of the room. */
+#spare-scenes { flex: none; max-height: 40%; display: flex; flex-direction: column; margin-top: auto; padding: 5px 0 6px; border-top: 1px solid var(--frame); }
+#spare-scenes h3 { margin: 0 9px 3px; color: var(--dim); }
+#spare-list { min-height: 0; margin: 0; padding: 0 6px 0 9px; list-style: none; overflow: auto; }
+#spare-list li { display: flex; align-items: center; gap: 4px; height: calc(var(--control-h-small) + 4px); }
+#spare-list img { flex: none; height: 18px; max-width: 30px; aspect-ratio: var(--film); border-radius: 2px; background: var(--panel-2); outline: 1px solid var(--frame); outline-offset: -1px; opacity: 0.6; }
+#spare-list .name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); font: 500 11px/var(--lead-label) var(--sans); }
+#spare-list button { flex: none; width: var(--control-h-small); height: var(--control-h-small); display: grid; place-items: center; padding: 0; border: 0; border-radius: 4px; background: none; color: var(--muted); cursor: pointer; }
+#spare-list button .ico { width: var(--control-icon-small); height: var(--control-icon-small); }
+#spare-list button:hover:not(:disabled) { background: var(--panel-2); color: var(--text); }
+#spare-list button:disabled { color: var(--dim); cursor: default; }
+#spare-list button:focus-visible { outline: 1.5px solid var(--accent); outline-offset: -1px; }

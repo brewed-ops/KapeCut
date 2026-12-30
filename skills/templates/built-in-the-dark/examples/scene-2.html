@@ -1,0 +1,27 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="UTF-8" />
+    <title>Out of the screen</title>
+    <style>html, body { margin: 0; } canvas { display: block; }</style>
+  </head>
+  <body>
+    <canvas id="c" width="1080" height="1920"></canvas>
+    <script src="../kc-parts.js"></script>
+    <script src="../three.js"></script>
+    <script src="../shapes.js"></script>
+    <script src="../moves.js"></script>
+    <script src="../worlds.js"></script>
+    <script src="../editor.js"></script>
+    <script src="../room.js"></script>
+    <script src="film.js"></script>
+    <script src="../motion.js"></script>
+    <script>
+      motion.page()
+      window.TOTAL = motion.seconds('open')
+      window.EVENTS = motion.events('open')
+      window.ready = motion.ready('open')
+      window.renderAt = kcParts(motion.parts('open'), motion.film('open'))
+    </script>
+  </body>
+</html>

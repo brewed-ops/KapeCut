@@ -1,0 +1,94 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="UTF-8" />
+    <title>One thing at a time</title>
+    <style>html, body { margin: 0; } canvas { display: block; }</style>
+  </head>
+  <body>
+    <canvas id="c" width="1080" height="1920"></canvas>
+    <script src="../kc-parts.js"></script>
+    <script src="../wispy.js"></script>
+    <script src="../motion.js?v=1"></script>
+    <script>
+      const { W, H, S } = motion.page()
+      const { mix, spring, ring, smooth, into, clamp, C } = motion
+      const left = W / 2 - S * 0.425
+      const head = H / 2 - S * 0.643
+      const line = (id, text, from, y, size, x = left) => ({ id, lane: 'type', text, from, x, y: head + S * y, w: S * 0.85, h: size * S * 0.9, size: S * size, color: C.ink, ease: 'pop' })
+
+      window.TOTAL = 3.94
+      window.EVENTS = [{ name: 'stamp', t: 0.4 }, { name: 'stamp', t: 1 }, { name: 'stamp', t: 1.45 }, { name: 'big stamp', t: 1.95 }, { name: 'knock', t: 3.3 }]
+      window.renderAt = kcParts(
+        [
+          { id: 'paper', lane: 'light', label: 'paper', from: 0, color: C.paper },
+          line('one', 'One', 0.4, 0, 0.38),
+          line('thing', 'thing', 1, 0.308, 0.27),
+          line('at-a', 'at a', 1.45, 0.532, 0.13),
+          line('time', 'time.', 1.95, 0.656, 0.4),
+          { id: 'note', lane: 'layout', label: 'the first note', from: 3.02, texts: ['Quick question|do you have a minute?'] },
+          { id: 'ghost', lane: 'layout', label: 'the ghost', from: 0, x: W / 2 - S * 0.135, y: H / 2, w: S * 0.27, h: S * 0.347, homeX: W / 2 - S * 0.135, homeY: H / 2, color: C.blue, turn: 0 },
+        ],
+        motion.film((g, u, { paper, one, thing, 'at-a': atA, time, note, ghost }) => {
+          const words = [one, thing, atA, time]
+          const mid = (p, k) => p.x + motion.lay(p).wide * k
+          const hit = [mid(one, 0.62), mid(thing, 0.3), mid(atA, 0.62), mid(time, 0.8)]
+          // the pile stands low at first; every stamp presses the next word out below and shoves the rest up
+          const low = [thing, atA, time].map((p, i) => [p.from, words[i + 1].y + words[i + 1].h * 0.8 - (words[i].y + words[i].h * 0.8)])
+          const down = low.reduce((sum, [at, far]) => sum + far * (1 - spring(u - at + 0.05, 420, 26)), 0)
+          const how = words.map((p, i) => motion.stamped(p, u, hit[i], [[time.from, hit[3], i === 3 ? 0 : 0.5]]))
+          const at = (i, v) => motion.topOf(words[i], v, hit[i], motion.stamped(words[i], v, hit[i])) + low.reduce((sum, [when, far]) => sum + far * (1 - spring(v - when + 0.05, 420, 26)), 0)
+          const stops = [
+            { at: one.from, x: hit[0], y: (v) => at(0, v), hard: 0.75 },
+            { at: thing.from, x: hit[1], y: (v) => at(1, v), up: S * 0.2, air: 0.3, hard: 0.55 },
+            { at: atA.from, x: hit[2], y: (v) => at(2, v), up: S * 0.12, air: 0.22, hard: 0.45 },
+            { at: time.from, x: hit[3], y: (v) => at(3, v), up: S * 0.34, air: 0.36, spin: 1, hard: 0.7 },
+          ]
+          const KNOCK = note.from + 0.28
+          const GONE = KNOCK + 0.2 // the ground goes away under all of it
+          const sink = (v) => into((v - GONE) / 0.24, 2.4) * H * 1.15
+          const feet = (v) => {
+            if (v >= one.from) {
+              const f = motion.hops(stops, v)
+              // the note on its head; then nothing is under it any more, and it takes a moment to see that
+              const k = ring(v - KNOCK, 24, 9)
+              return v < KNOCK ? f : { ...f, y: at(3, KNOCK) + S * 0.012 * smooth((v - GONE) / 0.3), sx: 1 + k * 0.42, sy: 1 - k * 0.6 + 0.07 * smooth((v - GONE - 0.1) / 0.12), r: 5 * k }
+            }
+            // it starts at the lens and drops away from us
+            const p = clamp(v / one.from)
+            const z = 1 / mix(0.2, 1, p ** 1.5)
+            return { x: mix(W / 2 - S * 0.13, hit[0], p), y: mix(H / 2 + S * 1.08, at(0, one.from), p ** 1.7), z, r: mix(-7, 5, p), sx: 1 - 0.1 * p, sy: 1 + 0.16 * p }
+          }
+          const cam = motion.shake(u, [[one.from, 0.012], [thing.from, 0.009], [atA.from, 0.006], [time.from, 0.02], [KNOCK, 0.01]])
+          motion.paper(g, u, paper)
+          motion.camera(g, cam, () => {
+            g.translate(0, down + sink(u))
+            words.forEach((p, i) => {
+              const next = words[i + 1]
+              const gone = next ? smooth((u - next.from + 0.08) / 0.2) - 1 * smooth((u - time.from - 0.1 - (2 - i) * 0.07) / 0.18) : 0
+              motion.word(g, u, p, how[i], motion.blend(p.color, C.faded, gone))
+            })
+            g.translate(0, -down - sink(u))
+            const f = feet(u)
+            const z = f.z ?? 1
+            motion.shadow(g, f.x + S * 0.05, f.y + S * (0.02 + 0.16 * (f.air ?? 0)) * z, ghost.w * 1.5 * z, S * 0.12 * z, 0.32 * (1 - smooth((u - GONE) / 0.12)))
+            motion.ghost(g, u, ghost, feet, {
+              pose: [[-9, 'fright'], [one.from + 0.2, 'ready'], [time.from + 0.35, 'proud'], [KNOCK, 'squeeze'], [KNOCK + 0.16, 'idle'], [GONE + 0.22, 'fright']],
+              look: [[-9, 0, 0.1], [0.55, -0.5, 0.7], [1.1, 0.4, 0.6], [1.5, 0.5, 0.5], [time.from + 0.3, 0, 0], [KNOCK + 0.1, 0.2, -0.9], [GONE + 0.14, 0, 1]],
+              seed: 3,
+            })
+            // the first of many
+            if (u >= note.from) {
+              const p = clamp((u - note.from) / (KNOCK - note.from))
+              const s = Math.max(0, u - KNOCK)
+              const top = at(3, KNOCK) - ghost.h * 0.94 - S * 0.06
+              motion.put(g, hit[3] - S * 0.03 + s * S * 0.55, mix(-S * 0.3, top, p * p) - s * S * 1.15 + s * s * S * 6.4, -9 + p * 6 + s * 190, 1, 1, () => motion.note(note.texts[0], 0)(g))
+            }
+          })
+        }),
+      )
+      window.ready = motion.ready
+      motion.still()
+    </script>
+  </body>
+</html>

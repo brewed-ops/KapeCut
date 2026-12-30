@@ -1,8 +1,12 @@
 import type { Settings, Theme } from '../../main/settings'
 import { kapecut } from '../bridge'
 import { setIdleMinutes } from '../agent/status-ui'
+import { ais, lookAis, onAis } from '../connect/ais'
+import { opensAis } from '../connect/pick-ui'
+import { pickSays } from '../connect/words'
 import { $, errorText } from '../dom'
 import { icon } from '../icons'
+import { provide } from '../menus/commands'
 import { probeH264 } from '../viewer/probe'
 import { osOf, setupRows } from '../setup/setup'
 import { updateView, type Run } from './updates'
@@ -12,28 +16,36 @@ export const showSettingsRecent = (recent: HTMLElement[]) =>
   $('settings-recent').replaceChildren(...(recent.length ? recent : [Object.assign(document.createElement('span'), { textContent: 'None yet' })]))
 
 /**
- * The Settings row at the foot of the left column and its modal panel (#114): General (idle minutes, recent Projects,
+ * Settings, File > Settings, a modal panel (#114): General (the AI, idle minutes, whether the film is built live, recent Projects,
  * buttons the caller built), Appearance (the theme), Setup (the encoder and tool checks) and Updates (the version, the
  * launch check's result and its one button). Values are saved in settings.json by main, which checks them.
  */
 export function wireSettings(recent: HTMLElement[], settings: Settings) {
   let { idleMinutes, theme } = settings
-  const button = $('settings') as HTMLButtonElement
   const panel = $('settings-panel') as HTMLDialogElement
   const input = $('idle-minutes') as HTMLInputElement
   const say = (text: string) => ($('settings-status').textContent = text)
-  button.addEventListener('click', () => {
+  const open = () => {
     say('') // an old refusal is not news
     panel.showModal()
-    button.setAttribute('aria-expanded', 'true')
-  })
-  button.disabled = false // disabled in index.html: a click before this listener was lost (#150)
-  // However it closes (Escape, a click outside, Close, a recent Project), focus goes back to the row. A click outside
-  // (closedby="any") blurs the idle minutes, which saves what was typed, like any field.
-  panel.addEventListener('close', () => {
-    button.setAttribute('aria-expanded', 'false')
-    button.focus()
-  })
+    void showAi()
+  }
+  // Which AI KapeCut starts (#112): what was known last, asked again on each opening, as the user may have signed out elsewhere.
+  const change = $('change-ai') as HTMLButtonElement
+  const drawAi = () => {
+    const now = ais()
+    if (!now) return
+    const { name, not, act } = pickSays(now)
+    $('your-ai').textContent = now.used ? `${name}, signed in` : not ? `${name}, ${not}` : name
+    change.textContent = act
+  }
+  const showAi = () => lookAis().catch((e) => ($('your-ai').textContent = `KapeCut could not look: ${errorText(e)}`))
+  opensAis(change, { says: say })
+  onAis(drawAi)
+  drawAi()
+  provide({ settings: { run: open } })
+  // However it closes (Escape, a click outside, Close, a recent Project), focus goes back to what had it. A click
+  // outside (closedby="any") blurs the idle minutes, which saves what was typed, like any field.
   $('settings-close').addEventListener('click', () => panel.close())
   // Escape wherever focus is; capture, so it runs first and is the only thing Escape does (a Note being added stays).
   // It drops what was typed, so the blur saves nothing.
@@ -49,7 +61,7 @@ export function wireSettings(recent: HTMLElement[], settings: Settings) {
     true,
   )
   // Typing in the panel is not the transport's or the Notes' keys (the panel takes focus from a click on its text).
-  panel.addEventListener('keydown', (e) => e.stopPropagation())
+  panel.addEventListener('keydown', (e) => panel.open && e.stopPropagation()) // not while it fades out, still holding the focus
 
   const nav = [...panel.querySelectorAll<HTMLButtonElement>('nav button')]
   for (const b of nav)
@@ -74,6 +86,22 @@ export function wireSettings(recent: HTMLElement[], settings: Settings) {
       say('')
     } catch (e) {
       input.value = String(idleMinutes)
+      say(errorText(e))
+    }
+  })
+
+  // Whether the AI is asked for steps (ADR 0022): each prompt reads it when it is made, so a Run that goes on is not changed.
+  const live = $('live-build')
+  const showLive = (on: boolean) => live.setAttribute('aria-checked', String(on))
+  showLive(!settings.liveBuildOff)
+  live.addEventListener('click', async () => {
+    const was = live.getAttribute('aria-checked') === 'true'
+    showLive(!was)
+    try {
+      await kapecut.settings.setSwitch('liveBuildOff', was)
+      say(document.body.hasAttribute('data-running') ? 'Your AI is at work. This counts the next time you start it.' : '')
+    } catch (e) {
+      showLive(was)
       say(errorText(e))
     }
   })
@@ -106,16 +134,17 @@ export function wireSettings(recent: HTMLElement[], settings: Settings) {
   })
   void kapecut.updates.version().then((v) => ($('app-version').textContent = `v${v}`))
 
+  for (const b of $('ffmpeg-about').querySelectorAll('button')) b.addEventListener('click', () => void kapecut.videoTools.about(b.dataset.about as 'licence' | 'source'))
+
   const encoder = $('encoder')
   Promise.all([probeH264(), kapecut.tools()]).then(
     ([h264, tools]) => {
-      // An optional row (the skill) that fails is a plain no, never the accent of a missing requirement.
-      const item = (label: string, ok: boolean, optional = false) =>
-        `<span>${label} <b class="${ok || optional ? '' : 'no'}">${icon(ok ? 'checkmark-circle' : 'dismiss-circle')}${ok ? 'yes' : 'no'}</b></span>`
+      // "no" is for what stops work. What is optional says why it is not there; one way to H.264 is enough.
+      const item = (label: string, ok: boolean, optional?: string | false) =>
+        `<span>${label} <b class="${ok || optional ? '' : 'no'}">${ok ? `${icon('checkmark-circle')}yes` : optional || `${icon('dismiss-circle')}no`}</b></span>`
       encoder.innerHTML =
-        item('H.264 hardware', h264.hardware) + item('H.264 software', h264.software) + item('ffmpeg 4.4+', tools.ffmpeg) + item('ffprobe', tools.ffprobe) +
-        // the rest of the Setup window's rows (its ffmpeg row is the two above)
-        setupRows(tools, osOf(navigator.platform)).filter((r) => r.id !== 'ffmpeg').map((r) => item(r.name, r.ok, r.optional)).join('')
+        item('H.264 hardware', h264.hardware, h264.software && 'Not needed') + item('H.264 software', h264.software, h264.hardware && 'Not needed') +
+        setupRows(tools, osOf(navigator.platform)).map((r) => item(r.id === 'ffmpeg' ? 'Video tools' : r.name, r.ok, r.optional)).join('')
       console.log('[kapecut] probe', JSON.stringify({ h264, tools }))
     },
     (e) => (encoder.textContent = `Startup check failed: ${e}`),

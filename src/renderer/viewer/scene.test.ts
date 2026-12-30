@@ -1,8 +1,9 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { openScene, type SceneWindow } from './scene'
+import { canvasIn, openScene, sceneBeats, sceneParts, type SceneWindow } from './scene'
 
 // A Scene window as ADR 0001 defines it: canvas#c, renderAt, ready, TOTAL.
-function fakeScene(canvas: { width: number; height: number } | null) {
+function fakeScene(size: { width: number; height: number } | null, localName = 'canvas') {
+  const canvas = size && ({ ...size, localName } as HTMLCanvasElement)
   const drawn: number[] = []
   let resolveReady!: () => void
   const win = {
@@ -66,6 +67,10 @@ describe('openScene', () => {
     const s = fakeScene(null)
     s.resolveReady()
     await expect(openScene(s.win, size)).rejects.toThrow(/canvas id="c"/)
+    const other = fakeScene({ width: 1080, height: 1920 }, 'div') // something else has the name
+    other.resolveReady()
+    await expect(openScene(other.win, size)).rejects.toThrow(/canvas id="c"/)
+    expect([canvasIn(s.win.document), canvasIn(other.win.document)]).toEqual([null, null])
     const noRender = fakeScene({ width: 1080, height: 1920 })
     noRender.resolveReady()
     await expect(openScene({ ...noRender.win, renderAt: undefined }, size)).rejects.toThrow(/renderAt/)
@@ -119,5 +124,44 @@ describe('openScene', () => {
     fontsLoaded()
     await opened
     expect(s.drawn).toEqual([0])
+  })
+})
+
+describe('sceneParts', () => {
+  const win = (scene: Partial<SceneWindow>) => ({ ...fakeScene(null).win, ...scene }) as SceneWindow
+
+  it('gives the Parts the Scene lists, held inside its length', () => {
+    expect(sceneParts(win({ PARTS: [{ lane: 'type', label: 'hi', from: 0, to: 9 }, 'bad'] }), 3, size)).toEqual([{ lane: 'type', label: 'hi', from: 0, to: 3 }])
+    expect(sceneParts(win({}), 3, size)).toEqual([])
+  })
+
+  it('a window.PARTS that throws when read gives none', () => {
+    const throws = Object.defineProperty(win({}), 'PARTS', { get: () => { throw new Error('boom') } }) // prettier-ignore
+    expect(sceneParts(throws, 3, size)).toEqual([])
+  })
+  it('its window.EVENTS on the same terms', () => {
+    expect(sceneBeats(win({ EVENTS: [{ name: 'hit', t: 1 }, 'bad', { name: 'gone', t: 9 }] }), 3)).toEqual([{ name: 'hit', t: 1 }])
+    const throws = Object.defineProperty(win({}), 'EVENTS', { get: () => { throw new Error('boom') } }) // prettier-ignore
+    expect(sceneBeats(throws, 3)).toEqual([])
+  })
+})
+
+describe('a Scene that asks for something on the internet', () => {
+  const refusing = (...urls: string[]) =>
+    class {
+      observe() {}
+      disconnect() {}
+      takeRecords = () => urls.map((blockedURL) => ({ body: { blockedURL } }))
+    } as unknown as typeof ReportingObserver
+  const scene = (o: Partial<SceneWindow>) => ({ ...fakeScene({ width: 1080, height: 1920 }).win, ready: Promise.resolve(), ...o }) as SceneWindow
+  it('is an error that says where and what to do, though it could draw', async () => {
+    const open = openScene(scene({ ReportingObserver: refusing('https://fonts.example/css', 'https://fonts.example/a.woff2', 'wss://b.example/x') }), size)
+    await expect(open).rejects.toThrow('This Scene needs something from the internet (fonts.example, b.example). KapeCut opens only files that are in the Project.')
+  })
+  it('says so in place of what broke because of it', async () => {
+    await expect(openScene(scene({ ReportingObserver: refusing('https://cdn.example/three.js'), renderAt: undefined }), size)).rejects.toThrow('cdn.example')
+  })
+  it('opens when nothing outside was asked for', async () => {
+    await expect(openScene(scene({ ReportingObserver: refusing('inline', '') }), size)).resolves.toEqual({ total: 3 })
   })
 })

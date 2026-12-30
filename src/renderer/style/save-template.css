@@ -1,0 +1,43 @@
+/* Save as Template (#85): one of the app's confirms (app.css), wider, with a form that scrolls. */
+:is(#save-template, #rename-template, #delete-template, #rename-project) { background: linear-gradient(var(--panel) 0 0), var(--bg); } /* the panel's own tone, but solid: Light's and Glass's lets the editor through */
+#save-template { width: min(560px, calc(100vw - 96px)); max-height: calc(100dvh - 64px); }
+#save-template[open] { display: flex; flex-direction: column; }
+#save-template > * { flex: none; }
+#save-template > form { flex: 0 1 auto; min-height: 0; overflow: hidden auto; margin: 0 -20px; padding: 0 20px; scrollbar-width: thin; scrollbar-color: var(--frame) transparent; }
+#save-template fieldset { display: grid; gap: 6px; min-width: 0; margin: 0; padding: 0 0 2px; border: 0; }
+#save-template :is(fieldset > label, .head) { margin-top: 8px; color: var(--muted); font: 500 12px/var(--lead-label) var(--sans); }
+#save-template fieldset > label:first-child { margin-top: 0; }
+:is(#save-template, #rename-template, #rename-project) input:not([type='checkbox']) { width: 100%; height: var(--control-h); padding: 0 var(--control-pad-x-small); border: 1px solid var(--frame); border-radius: var(--radius); background: var(--bg); color: var(--text); font: 500 13px/var(--lead-label) var(--sans); }
+:is(#save-template, #rename-template, #rename-project) input:focus-visible { outline: 1.5px solid var(--accent); outline-offset: 1px; }
+#save-template input[type='checkbox'] { appearance: none; flex: none; display: grid; place-items: center; width: 16px; height: 16px; margin: 0; border: 1px solid var(--dim); border-radius: 4px; background: var(--bg); }
+#save-template input:checked { border-color: var(--accent); background: var(--accent); }
+#save-template input:checked::before { content: ''; width: 5px; height: 9px; margin-top: -2px; border: solid var(--bg); border-width: 0 2px 2px 0; transform: rotate(45deg); }
+#save-template ul { list-style: none; display: grid; margin: 0; padding: 0; }
+#save-template li label { display: flex; align-items: center; gap: 8px; min-width: 0; padding: 4px 0; font: 500 12px/var(--lead-dense) var(--sans); }
+#save-template .name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#save-template .why { min-width: 0; color: var(--dim); font-weight: 400; }
+/* The Scenes as their pictures, so the user picks by eye. */
+#save-template-scenes { grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 8px; }
+#save-template-scenes li label { position: relative; display: grid; gap: 4px; padding: 6px; border: 1px solid var(--frame); border-radius: var(--radius); }
+#save-template-scenes label:has(:checked) { border-color: var(--accent); }
+#save-template-scenes input { position: absolute; top: 10px; left: 10px; }
+#save-template-scenes :is(img, .pic) { width: 100%; height: 84px; object-fit: contain; border-radius: 4px; background: var(--stage); }
+#save-template-scenes .name { color: var(--muted); }
+#save-template-media ul { margin-top: 2px; }
+#save-template-media .name { flex: 0 1 auto; max-width: 45%; }
+#save-template-bar { height: 3px; margin-top: 10px; border-radius: 2px; background: var(--panel-2); overflow: hidden; }
+#save-template-bar i { display: block; height: 100%; background: var(--accent); transform: scaleX(0); transform-origin: 0 50%; }
+#save-template :is(input, fieldset):disabled { opacity: 0.6; }
+:is(#rename-template, #delete-template, #rename-project) form { margin: 0; }
+:is(#rename-template, #rename-project) .detail { margin-top: 10px; }
+
+/* One the user saved, on the wall: a word beside its name, and two quiet actions under its text. */
+.tpl-own { display: flex; gap: 14px; margin-top: 12px; }
+.tpl-own button { padding: 2px 0; border: 0; background: none; color: var(--muted); font: 500 12px/var(--lead-label) var(--sans); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.tpl-own button:hover { color: var(--text); }
+.tpl-own button:focus-visible { outline: 1.5px solid var(--accent); outline-offset: 2px; }
+#templates .tpl-own { margin-top: 4px; }
+#templates .tpl-own button { font-size: 11px; line-height: var(--lead-label); }
+#templates .tpl-wall .label { flex-wrap: wrap; gap: 1px 6px; }
+#templates .tpl-wall .label:has(.own) .name { flex: 1 0 100%; }
+#templates .tpl-wall .tag.own { position: static; width: auto; height: auto; clip-path: none; font-size: 10px; line-height: var(--lead-label); }

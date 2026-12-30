@@ -1,104 +1,120 @@
 import { contextBridge, ipcRenderer, webUtils } from 'electron'
-import type { Settings, Theme } from '../main/settings'
-import type { Checks, Media } from '../main/setup-checks'
-import type { UpdateStatus } from '../main/update-status'
+import type { AskedInStep, Bridge, Calls, Followed, News, PlainCalls } from '../renderer/bridge'
+
+const askInStep = <C extends keyof AskedInStep>(channel: C): AskedInStep[C] | null => ipcRenderer.sendSync(channel)
+const call = <C extends keyof Calls>(channel: C, ...args: Parameters<Calls[C]>) => ipcRenderer.invoke(channel, ...args) as ReturnType<Calls[C]>
+const hear = <C extends keyof News>(channel: C, cb: (...news: News[C]) => void) => void ipcRenderer.on(channel, (_e, ...news) => cb(...(news as News[C])))
 
 // The theme (#114) is on <html> before the page's first paint (read in step from main), and System follows the OS live.
 // So is the platform: on a Mac the header gives way to the OS's own window buttons from the first frame.
-let theme = ipcRenderer.sendSync('settings:theme-now') as Theme
+let theme = askInStep('settings:theme-now')!
 const osLight = matchMedia('(prefers-color-scheme: light)')
 const paint = () => (document.documentElement.dataset.theme = theme === 'system' ? (osLight.matches ? 'light' : 'dark') : theme)
 // Full screen too (macOS hides the traffic lights there): asked in step for a reloaded page, then followed live.
 const fullScreen = (on: boolean) => document.documentElement.toggleAttribute('data-full-screen', on)
 const firstPaint = () => {
   document.documentElement.dataset.platform = process.platform
-  fullScreen(ipcRenderer.sendSync('window:full-screen-now') === true)
+  fullScreen(askInStep('window:full-screen-now') === true)
   paint()
 }
-ipcRenderer.on('window:full-screen', (_e, on: boolean) => document.documentElement && fullScreen(on))
+hear('window:full-screen', (on) => document.documentElement && fullScreen(on))
 osLight.addEventListener('change', paint)
 // The preload runs before <html> exists: paint once the parser adds it, a microtask, so still before the first frame.
 if (document.documentElement) firstPaint()
 else new MutationObserver((_, seen) => document.documentElement && (seen.disconnect(), firstPaint())).observe(document, { childList: true })
 
-const bridge = {
+/** What stands now, then every change of it. Main may send a change before its answer to the first ask arrives: that answer is older, and is dropped. */
+function follow<C extends Followed>(channel: C, cb: (...news: News[C]) => void) {
+  let heard = false
+  hear(channel, (...news) => ((heard = true), cb(...news)))
+  void ipcRenderer.invoke(channel).then((first) => heard || cb(...([first] as News[C])))
+}
+
+/** The functions of one part of the Bridge that only pass their arguments on to main, by name. */
+type Plain<G extends keyof Bridge> = { [F in keyof Bridge[G] & string]: `${G}:${F}` extends keyof PlainCalls ? F : never }[keyof Bridge[G] & string]
+const calls = <G extends keyof Bridge, F extends Plain<G>>(part: G, ...names: F[]) =>
+  Object.fromEntries(names.map((name) => [name, (...args: unknown[]) => ipcRenderer.invoke(`${part}:${name}`, ...args)])) as Pick<Bridge[G], F>
+
+// What each call does, and what it may be given, is said once: at Bridge in src/renderer/bridge.ts. Main checks what it is given.
+// No call takes a path of the page's choosing: Scenes share this page's origin and must not point KapeCut at a file or folder. Only a real drop from
+// the OS gives a File a path on the disk, so a Scene cannot forge one, and what the open dialog picked stays in main (ADR 0004, 0016).
+const pathOf = (file: File) => webUtils.getPathForFile(file)
+const bridge: Bridge = {
   project: {
-    state: (): Promise<{ current: string | null; recent: string[]; session: string; skill: string; opened: number }> => ipcRenderer.invoke('project:state'),
-    // Both resolve to an error message, or undefined once the window is reloading into the new Project.
-    choose: (): Promise<string | undefined> => ipcRenderer.invoke('project:choose'),
-    // No call takes a free path: Scenes share this page's origin and must not point the file server at any folder.
-    // Only a real OS drop gives a File a disk path, so a Scene cannot forge one.
-    // One folder opens as a Project (mayOpen: no Export runs); files are copied into the open one. Resolves to a message.
-    drop: (files: File[], mayOpen: boolean): Promise<string | undefined> =>
-      ipcRenderer.invoke('project:drop', files.map((f) => webUtils.getPathForFile(f)), mayOpen),
-    openRecent: (dir: string): Promise<string | undefined> => ipcRenderer.invoke('project:open-recent', dir),
-    // Main takes dir off the list only if it is on it; the folder stays on disk. Resolves to the new list.
-    removeRecent: (dir: string): Promise<string[]> => ipcRenderer.invoke('project:remove-recent', dir),
-    // Resolves true when project.json had changed on disk since the app last wrote it: read it again.
-    setAudio: (list: unknown): Promise<boolean> => ipcRenderer.invoke('project:audio', list),
-    // Main checks the Scene is still `file` at `index` in project.json, and refuses the last one. Resolves to the list it
-    // took the Scene from.
-    deleteScene: (index: number, file: string): Promise<string[]> => ipcRenderer.invoke('project:delete-scene', index, file),
+    ...calls('project', 'state', 'choose', 'create', 'start', 'openRecent', 'removeRecent', 'edit', 'editParts', 'takeStep', 'putBack', 'history', 'keepHistory', 'keepOutside', 'deleteScene', 'trashPage', 'moveScene'),
+    drop: (files, mayOpen) => call('project:drop', files.map(pathOf), mayOpen),
+    onUndoNames: (cb) => follow('project:undoNames', cb),
+    onLostEdits: (cb) => follow('project:lostEdits', cb),
   },
-  files: {
-    list: (): Promise<string[]> => ipcRenderer.invoke('files:list'),
-    choose: (): Promise<string> => ipcRenderer.invoke('files:choose'),
+  templates: calls('templates', 'list', 'use', 'none', 'style', 'rename', 'delete'),
+  saveTemplate: calls('saveTemplate', 'look', 'begin', 'write', 'finish', 'abort'),
+  reference: {
+    ...calls('reference', 'get', 'choose', 'cancel', 'use', 'remove'),
+    take: (file) => call('reference:take', pathOf(file)),
+    onProgress: (cb) => hear('reference:progress', cb),
   },
-  clipboard: { write: (text: string): Promise<void> => ipcRenderer.invoke('clipboard:write', text) },
-  window: {
-    minimize: (): Promise<void> => ipcRenderer.invoke('window:minimize'),
-    toggleMaximize: (): Promise<void> => ipcRenderer.invoke('window:toggle-maximize'),
-    close: (): Promise<void> => ipcRenderer.invoke('window:close'),
-    // Called with the current state, then on every change.
-    onMaximized: (cb: (maximized: boolean) => void) => {
-      ipcRenderer.on('window:maximized', (_e, maximized: boolean) => cb(maximized))
-      void ipcRenderer.invoke('window:is-maximized').then(cb)
-    },
+  brief: calls('brief', 'get', 'set'),
+  study: { ...calls('study', 'get', 'start', 'stop', 'copy'), onNews: (cb) => hear('study:news', cb) },
+  footage: {
+    ...calls('footage', 'list', 'files', 'pick', 'move', 'stop', 'remove', 'voice', 'wave'),
+    take: (what, into) => call('footage:take', Array.isArray(what) ? what.map(pathOf) : what.id, into),
+    onProgress: (cb) => hear('footage:progress', cb),
+    onCheck: (look) =>
+      hear('footage:check', (id, file, kind) =>
+        void look(file, kind).then((seen) => call('footage:checked', id, seen), (e) => call('footage:checked', id, null, e instanceof Error ? e.message : String(e))),
+      ),
   },
-  tools: (): Promise<Checks> => ipcRenderer.invoke('tools'),
-  // True once every check has passed in this run: a page reload (a Project switch) skips the Setup window.
-  setupPassed: (): Promise<boolean> => ipcRenderer.invoke('tools:passed'),
-  media: (): Promise<Media> => ipcRenderer.invoke('tools:media'),
-  // Re-reads PATH from the registry first (Windows), so a tool installed since launch is found.
-  recheckTools: (): Promise<Checks> => ipcRenderer.invoke('tools:recheck'),
-  // Copies the repo's skills/kapecut over ~/.claude/skills/kapecut. Main fixes both paths.
-  installSkill: (): Promise<Checks> => ipcRenderer.invoke('tools:install-skill'),
-  // Only the row id: main picks the command from its fixed table.
-  runInstall: (id: string): Promise<void> => ipcRenderer.invoke('tools:run', id),
+  files: calls('files', 'list', 'choose'),
+  clipboard: calls('clipboard', 'write'),
+  window: { ...calls('window', 'minimize', 'toggleMaximize', 'close'), onMaximized: (cb) => follow('window:maximized', cb) },
+  menu: { ...calls('menu', 'set', 'edit'), onRun: (cb) => hear('menu:run', cb) },
+  tools: () => call('tools'),
+  setupPassed: () => call('setupPassed'),
+  media: () => call('media'),
+  recheckTools: () => call('recheckTools'),
+  installSkill: () => call('installSkill'),
+  runInstall: (id) => call('runInstall', id),
+  videoTools: { ...calls('videoTools', 'state', 'begin', 'stop', 'about'), onNews: (cb) => hear('videoTools:news', cb) },
+  captions: { ...calls('captions', 'state', 'begin', 'stop', 'seen'), onNews: (cb) => hear('captions:news', cb), onHeard: (cb) => hear('captions:heard', cb) },
   settings: {
-    get: (): Promise<Settings> => ipcRenderer.invoke('settings:get'),
-    setIdleMinutes: (n: number): Promise<number> => ipcRenderer.invoke('settings:idle-minutes', n),
-    setTheme: async (t: Theme): Promise<Theme> => ((theme = await ipcRenderer.invoke('settings:theme', t)), paint(), theme),
-    markGuideSeen: (): Promise<boolean> => ipcRenderer.invoke('settings:guide-seen'),
+    ...calls('settings', 'get', 'setIdleMinutes', 'setSwitch', 'markGuideSeen'),
+    setTheme: async (t) => ((theme = await call('settings:setTheme', t)), paint(), theme),
   },
-  // Nothing takes a URL or a version: main acts on the status it holds (src/main/updates.ts).
-  updates: {
-    version: (): Promise<string> => ipcRenderer.invoke('updates:version'),
-    check: (): Promise<void> => ipcRenderer.invoke('updates:check'),
-    download: (): Promise<void> => ipcRenderer.invoke('updates:download'),
-    install: (): Promise<void> => ipcRenderer.invoke('updates:install'),
-    open: (): Promise<void> => ipcRenderer.invoke('updates:open'),
-    // Called with the current status, then on every change.
-    onStatus: (cb: (s: UpdateStatus) => void) => {
-      ipcRenderer.on('updates:status', (_e, s: UpdateStatus) => cb(s))
-      void ipcRenderer.invoke('updates:status').then(cb)
+  updates: { ...calls('updates', 'version', 'check', 'download', 'install', 'byLine'), onStatus: (cb) => follow('updates:status', cb) },
+  agent: {
+    ...calls('agent', 'found', 'start', 'stop', 'ask', 'dropAsk', 'left', 'leave'),
+    onAsks: (cb) => follow('agent:asks', cb),
+    // Main has the page say what is in the film, or have it checked: look hands the job to a hidden window and gives what was seen there. A page that loads meanwhile gets what still waits.
+    onFilm: (answer) => { // a signal does not come through the bridge
+      const at = new Map<number, { stopped: boolean }>()
+      const take = (...[id, ask]: News['film:ask']) => {
+        if (at.has(id)) return
+        const stop = { stopped: false }
+        at.set(id, stop)
+        answer(ask, () => stop.stopped, (job) => call('film:look', id, job)).catch((e) => (stop.stopped || console.error('[kapecut] The film could not be looked at:', e), null)).then((all) => call('film:answer', id, all))
+      }
+      hear('film:ask', take)
+      hear('film:drop', (id) => { if (at.has(id)) at.get(id)!.stopped = true })
+      void call('film:waiting').then((all) => all.forEach(({ id, ask }) => take(id, ask)))
+    },
+    onLook: (cb) => hear('agent:look', cb),
+    onNews: (cb) => {
+      let early: News['agent:news'][0][] | null = [] // a log, so not follow(): what came before the first answer is told after it, and what is in both once
+      hear('agent:news', (news) => (early ? void early.push(news) : cb(news)))
+      return call('agent:news').then((past) => {
+        const last = past.at(-1)
+        const newer = early!.filter((e) => !last || e.run > last.run || (e.run === last.run && e.n > last.n))
+        early = null
+        for (const news of [...past, ...newer]) cb(news)
+      })
     },
   },
-  onFileSaved: (cb: (file: string, own: boolean) => void) => void ipcRenderer.on('file-saved', (_e, file: string, own: boolean) => cb(file, own)),
-  notes: {
-    write: (json: string): Promise<void> => ipcRenderer.invoke('notes:write', json),
-    // null deletes the picture.
-    image: (n: number, png: Uint8Array | null): Promise<void> => ipcRenderer.invoke('notes:image', n, png),
-  },
-  export: {
-    // audio: project.json's list as the page parsed it; main checks every file is inside the open Project.
-    check: (audio: unknown): Promise<void> => ipcRenderer.invoke('export:check', audio),
-    begin: (defaultName: string, audio: unknown): Promise<string | null> => ipcRenderer.invoke('export:begin', defaultName, audio),
-    write: (data: Uint8Array, position: number): Promise<void> => ipcRenderer.invoke('export:write', data, position),
-    finish: (): Promise<void> => ipcRenderer.invoke('export:finish'),
-    abort: (): Promise<void> => ipcRenderer.invoke('export:abort'),
-    setRunning: (on: boolean): Promise<void> => ipcRenderer.invoke('export:running', on),
-  },
+  connect: { ...calls('connect', 'look', 'begin', 'use', 'stop'), onProgress: (cb) => hear('connect:progress', cb) },
+  ahead: calls('ahead', 'draw', 'kept', 'close'),
+  activity: { ...calls('activity', 'read'), onAdded: (cb) => hear('activity:added', cb) },
+  onFileSaved: (cb) => hear('fileSaved', cb),
+  notes: calls('notes', 'write', 'image'),
+  export: calls('export', 'check', 'begin', 'write', 'finish', 'abort', 'show', 'setRunning'),
 }
 
 // Scenes are same-origin frames of the app page and can read parent.kapecut. The app's first module takes the bridge

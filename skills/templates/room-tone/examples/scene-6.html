@@ -1,0 +1,67 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="UTF-8" />
+    <title>Where are my keys?</title>
+    <style>html, body { margin: 0; } canvas { display: block; }</style>
+  </head>
+  <body>
+    <canvas id="c" width="1080" height="1920"></canvas>
+    <script src="../kc-parts.js"></script>
+    <script src="../kape.js"></script>
+    <script src="../motion.js?v=1"></script>
+    <script>
+      const { W, H, S } = motion.page()
+      const { mix, spring, ring, smooth, out, into, clamp, hash, C, RAD } = motion
+      motion.speaker(null) // your own video instead of KAPE: motion.speaker(kcVideo('../speaker.mp4')), see style.md
+      const left = W / 2 - S * 0.4335
+      const high = H / 2 - S * 0.768
+      const TALL = S * 0.96
+      const SAY = [[0.16, 0.42, 'Where', 1], [0.44, 0.54, 'are'], [0.56, 0.68, 'my'], [0.7, 1.1, 'keys?', 1], [2.62, 2.96, 'Right.', 1]]
+
+      window.TOTAL = 3.8
+      window.EVENTS = [{ name: 'the fridge lands', t: 1.72 }, { name: 'door opens', t: 2.0 }, { name: 'keys', t: 2.98 }, { name: 'caught', t: 3.32 }]
+      window.renderAt = kcParts(
+        [
+          { id: 'page', lane: 'light', label: 'the page', from: 0, color: C.page },
+          { id: 'stack', lane: 'layout', label: 'the three bands', from: 0, x: left, y: high, w: S * 0.867, h: TALL, color: C.hum },
+          { id: 'caption', lane: 'type', text: 'Where are my keys? Right.', from: 0, x: W / 2 - S * 0.4, y: high + S * 0.975, w: S * 0.8, h: S * 0.056, size: S * 0.04, color: C.white },
+          { id: 'speaker', lane: 'layout', label: 'the speaker', from: 0, x: left, y: high + S * 1.047, w: S * 0.867, h: H - high - S * 1.047, color: C.calm, startAt: 24.5 },
+        ],
+        motion.film((g, u, p) => {
+          const { page, stack, caption, speaker } = p
+          motion.ground(g, page)
+          const [DROP, OPEN, JUMP, CATCH] = [1.72, 2.0, 2.98, 3.32]
+          const back = smooth((u - 1.24) / 0.46)
+          const k = back
+          const box = { x: mix(0, speaker.x, k), y: mix(0, speaker.y, k), w: mix(W, speaker.w, k), h: H - mix(0, speaker.y, k) }
+          const pix = back < 0.001 ? 3 : back > 0.999 ? 2 : mix(3, 2, back)
+          const up = smooth((u - 0.02) / 0.16) * (1 - back) // it stands up to look
+          const eyes = [W / 2, mix(H * 0.565, speaker.y + S * 0.35, back) - S * 0.2 * up]
+          const on = u >= OPEN + 0.1
+          const hum = on ? 0.35 * smooth((u - OPEN - 0.1) / 0.4) : 0
+          const [fridgeBox] = motion.stack(stack, [1])
+          const cam = motion.shake(u, [[DROP, 0.02], [CATCH, 0.004]])
+          cam.zoom *= 1 + 0.03 * (1 - back)
+          motion.camera(g, cam, () => {
+            motion.studio(g, u, box, {
+              eyes, foot: S * 0.2 * up, part: speaker, calm: on ? 0 : 1, hung: 1 - into((u - 1.24) / 0.4, 2), zoom: mix(1.5, 1, back), table: 1 - back, dim: 0.3 * (1 - back), noise: hum * 0.6,
+              act: { pix, say: SAY, pose: [[-9, 'look-up'], [0.1, 'pockets-out'], [1.2, 'hand-on-head'], [DROP, 'whoa'], [2.5, 'idle'], [JUMP, 'point-up'], [CATCH, 'key']], blink: [1.0, 2.7] },
+            })
+            if (k > 0.01) motion.outline(g, box, u, on ? 1 - smooth((u - OPEN - 0.1) / 0.5) : 1, hum)
+            if (back === 0 || back === 1) motion.caption(g, u, { ...caption, y: mix(H - S * 0.27, caption.y, back) }, SAY)
+            const fall = u < DROP ? -(H * 0.75) * (1 - into((u - DROP + 0.34) / 0.34, 2)) : -Math.abs(ring(u - DROP, 13, 9)) * S * 0.06
+            if (u > DROP - 0.36) motion.put(g, 0, fall, 0, 1, 1, () => motion.fridge(g, u, fridgeBox, { open: 104 * spring(u - OPEN, 74, 12.5) + 1.2 * Math.sin((u - 3.8) * 2.3) * clamp((u - 3) / 0.5), hang: u < JUMP ? 20 * Math.exp(-Math.max(0, u - OPEN) * 1.2) * Math.sin((u - OPEN) * 10) : null, buzzing: hum }))
+            if (u >= JUMP && u < CATCH) {
+              const q = (u - JUMP) / (CATCH - JUMP)
+              const [hx, hy] = motion.hook(fridgeBox)
+              motion.keys(g, mix(hx, eyes[0] + S * 0.2, q), mix(hy, eyes[1], q) - S * 0.12 * 4 * q * (1 - q), 280 * q, mix(1, 0.5, q))
+            }
+          })
+        }),
+      )
+      window.ready = motion.ready
+      motion.still()
+    </script>
+  </body>
+</html>

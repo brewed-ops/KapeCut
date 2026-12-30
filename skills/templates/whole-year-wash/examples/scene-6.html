@@ -1,0 +1,43 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="UTF-8" />
+    <title>Once more</title>
+    <style>html, body { margin: 0; } canvas { display: block; }</style>
+  </head>
+  <body>
+    <canvas id="c" width="1080" height="1920"></canvas>
+    <script src="../kc-parts.js"></script>
+    <script src="../kape.js"></script>
+    <script src="../motion.js?v=1"></script>
+    <script>
+      const { W, H, S } = motion.page()
+      const { mix, spring, ring, smooth, out, into, clamp, hash, C } = motion
+      motion.speaker(null) // your own video instead of KAPE: motion.speaker(kcVideo('../speaker.mp4')), see style.md
+      const mid = H / 2
+      const k1 = S / 1080
+
+      window.TOTAL = 3.6
+      window.EVENTS = [{ name: 'silence', t: 0.0 }, { name: 'once more', t: 1.4 }, { name: 'it turns again', t: 2.1 }]
+      window.renderAt = kcParts(
+        [
+          { id: 'speaker', lane: 'layout', label: 'the speaker', from: 0, x: 0, y: 0, w: W, h: H, color: C.yellow, startAt: 23.8 },
+          { id: 'once', lane: 'type', text: 'Once more.', from: 1.4, x: 60 * k1, y: mid + -770 * k1, w: 960 * k1, h: 230 * k1, size: 230 * k1, color: C.cream },
+        ],
+        motion.film((g, u, p) => {
+          const { speaker, once } = p
+          const turn = Math.max(0, u - 2.0)
+          const cam = motion.shake(u, [[once.from + 0.13, 0.012]])
+          motion.room(g, u, speaker, {
+            cam: { ...cam, zoom: cam.zoom * mix(1.42, 1.5, smooth(u / 3.4)) }, night: 0.08 + 0.17 * smooth(turn / 1.2), spin: -(120 * turn * turn), lamp: 0.2 + 0.35 * smooth(turn / 1.0), act: { blink: [0.55, 0.8, 2.4] },
+            back: (g) => (motion.storm(g, motion.END + 0.05, { behind: true, fall: 9, white: 1 }), motion.snow(g, 9, false)),
+            front: (g) => (motion.storm(g, motion.END + 0.05, { behind: false, fall: 9, white: 1 }), motion.snow(g, 9, true)),
+          })
+          motion.word(g, u, once)
+        }),
+      )
+      window.ready = motion.ready
+      motion.still()
+    </script>
+  </body>
+</html>

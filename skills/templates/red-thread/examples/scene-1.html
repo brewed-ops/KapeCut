@@ -1,0 +1,95 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="UTF-8" />
+    <title>The desk</title>
+    <style>html, body { margin: 0; } canvas { display: block; }</style>
+  </head>
+  <body>
+    <canvas id="c" width="1920" height="1080"></canvas>
+    <script src="../kc-parts.js"></script>
+    <script src="../motion.js?v=1"></script>
+    <script>
+      const { W, H, S } = motion.page()
+      const { mix, smooth, out, clamp, along, arrive, ring, C } = motion
+      const desk = motion.plate('desk', ['key', 'rim', 'alb', 'nrm', 'dep'])
+      const asleep = motion.plate('asleep', ['dep'])
+      const CUT = 2.77 // the desk goes, the same desk as heat comes
+      const look = (u) => ({ zoom: mix(1.02, 1.2, arrive(u)), x: mix(-0.02, 0.012, arrive(u)), y: mix(-0.02, 0.03, arrive(u)), shift: mix(-0.008, 0.012, arrive(u)), focus: 0.6 })
+      const rest = look(2.4)
+      const at = (x, y, z = 0.6) => motion.place(desk, rest, [x, y, z])
+      const small = (id, text, from, x, y) => ({ id, lane: 'type', text, from, to: CUT, x: W / 2 + S * x, y: H / 2 + S * y, w: S * 0.3, h: S * 0.09, size: S * 0.092, color: C.green })
+      // the glass of the laptop in the plate: its corners, clockwise from the top left
+      const glass = [[0.4262, 0.304], [0.7222, 0.302], [0.7285, 0.608], [0.4298, 0.6155]].map(([x, y]) => at(x, y, 0.62))
+      const [gw, gh] = [Math.hypot(glass[1][0] - glass[0][0], glass[1][1] - glass[0][1]), Math.hypot(glass[3][0] - glass[0][0], glass[3][1] - glass[0][1])]
+
+      window.TOTAL = 3.5
+      window.EVENTS = [{ name: 'lamp', t: 0.03 }, { name: 'word', t: 0.23 }, { name: 'word', t: 0.43 }, { name: 'word', t: 0.7 }, { name: 'screen', t: 0.87 }, { name: 'heat', t: CUT }]
+      window.renderAt = kcParts(
+        [
+          { id: 'lamp', lane: 'light', label: 'the lamp', from: 0, to: CUT, color: '#ff9a48' },
+          { id: 'thread', lane: 'layout', label: 'the thread', from: 0, to: CUT, color: C.red },
+          small('you', 'YOU', 0.23, -0.8, -0.355),
+          small('said', 'SAID', 0.43, -0.615, -0.355),
+          small('youd', "YOU'D", 0.7, -0.41, -0.355),
+          { id: 'start', lane: 'type', text: 'START', from: 0.87, to: CUT, x: (glass[0][0] + glass[3][0]) / 2 + gw * 0.09, y: (glass[0][1] + glass[1][1]) / 2 + gh * 0.08, w: gw * 0.84, h: gh * 0.84, size: gh * 1.12, color: '#f2f4ff' },
+          { id: 'heat', lane: 'light', label: 'asleep, seen as heat', from: CUT, color: '#f65432' },
+          { id: 'dream', lane: 'layout', label: 'the thread in its dream', from: CUT, color: '#39ff6a' },
+        ],
+        motion.film((g, u, { lamp, thread, you, said, youd, start, heat, dream }) => {
+          if (u < CUT) {
+            const now = look(u)
+            const spool = at(0.299, 0.605, 0.72)
+            const [a, b, c] = [you, said, youd].map((p) => [p.x, p.y, motion.lay(p).wide, p.h])
+            // out of the spool, a loop at every word, into the screen
+            const way = [
+              spool, [spool[0] - S * 0.03, spool[1] - S * 0.09], [a[0] + a[2] * 1.2, a[1] + a[3] * 1.75], [a[0] + a[2] * 0.2, a[1] + a[3] * 1.2], [a[0] - S * 0.03, a[1] + a[3] * 0.3], [a[0] + a[2] * 0.5, a[1] - S * 0.02],
+              [a[0] + a[2] * 1.12, a[1] + a[3] * 0.55], [b[0] + b[2] * 0.3, b[1] + b[3] * 1.12], [b[0] + b[2] * 0.95, b[1] + b[3] * 0.95], [b[0] + b[2] * 0.6, b[1] - S * 0.02], [b[0] + b[2] * 0.5, b[1] + b[3] * 1.05],
+              [c[0] + c[2] * 0.2, c[1] + c[3] * 1.05], [c[0] + c[2] * 1.1, c[1] + c[3] * 0.7], [c[0] + c[2] * 0.7, c[1] - S * 0.03], [c[0] - S * 0.02, c[1] + c[3] * 0.4], [c[0] + c[2] * 0.6, c[1] + c[3] * 1.15],
+              [start.x + S * 0.02, start.y + start.h * 1.04], [start.x + start.w * 0.55, start.y + start.h * 1.12], [start.x + start.w * 1.02, start.y + start.h * 0.96], [start.x + start.w * 1.2, start.y - S * 0.12], [W * 1.06, start.y - S * 0.3],
+            ]
+            const head = along([[-0.12, 0], [you.from, 0.2], [said.from, 0.4], [youd.from, 0.6], [start.from + 0.1, 0.78], [start.from + 0.55, 0.905], [2.35, 0.93], [CUT, 1]], u)
+            const tail = along([[-0.12, 0], [0.12, 0], [you.from + 0.06, 0.07], [said.from, 0.25], [youd.from, 0.44], [start.from + 0.1, 0.62], [start.from + 0.55, 0.81], [2.3, 0.895], [CUT, 0.93]], u)
+            const flick = u < 0.2 ? 0.35 + 0.65 * smooth((u - 0.07) / 0.05) - 0.4 * smooth((u - 0.13) / 0.02) + 0.4 * smooth((u - 0.16) / 0.03) : 1
+            const glow = clamp((u - start.from) / 0.4)
+            motion.lit(g, u, desk, {
+              ...now, key: 0.92 * flick * (1 + 0.01 * Math.sin(u * 31)), lamp: [0.13, 0.42, mix(0.34, 2.6, out(u / 0.85, 3))], rim: 0.5 + 0.4 * out(u / 0.6), rimColor: '#ff8f78',
+              lights: [...motion.lights(desk, rest, thread, way, tail, head, { k: 0.05, z: 0.74 }), { x: 0.575, y: 0.5, z: 0.8, k: 0.055 * glow * (0.94 + 0.06 * Math.sin(u * 60)), color: '#cfd8ff' }],
+            })
+            motion.camera(g, now, rest, () => {
+              for (const p of [you, said, youd]) motion.word(g, u, p)
+              // the word is on the glass, so it leans as the glass does
+              g.save()
+              const lean = Math.atan2(glass[1][1] - glass[0][1], glass[1][0] - glass[0][0])
+              g.transform(1, Math.tan(lean), (glass[3][0] - glass[0][0]) / gh, 1, -((glass[3][0] - glass[0][0]) / gh) * (start.y + start.h / 2), -Math.tan(lean) * (start.x + start.w / 2))
+              motion.screen(g, u, { ...start, stretch: 1.04 })
+              if (!motion.dry && u > start.from) {
+                // the tape under it: lines, and one that rolls down
+                g.globalAlpha = 0.16 * glow
+                g.fillStyle = '#000'
+                for (let y = start.y - gh * 0.07; y < start.y + gh * 0.91; y += S * 0.0058) g.fillRect(start.x - gw * 0.085, y, gw * 0.99, S * 0.0024)
+                g.globalAlpha = 0.07 * glow
+                g.fillStyle = '#dfe6ff'
+                g.fillRect(start.x - gw * 0.08, start.y - gh * 0.08 + gh * ((u * 0.55) % 0.95), gw * 0.985, gh * 0.05)
+              }
+              g.restore()
+              motion.thread(g, u, thread, way, tail, head)
+            })
+            return
+          }
+          // the same night, as heat: who should have started is asleep over it
+          const s = u - CUT
+          const now = { zoom: mix(1.16, 1.03, out(s / 0.8, 4)), x: 0, y: 0.01, shift: mix(0.03, -0.004, out(s / 0.7, 4)), focus: 0.5 }
+          const [cx, cy] = motion.place(asleep, now, [0.5, 0.2])
+          const r = S * 0.075
+          const loop = Array.from({ length: 15 }, (_, i) => [cx + Math.cos(i * 1.55) * r * (0.55 + 0.45 * motion.hash(i)) * 1.5, cy - S * 0.03 + Math.sin(i * 1.55 + 0.4) * r * (0.5 + 0.5 * motion.hash(i + 9))])
+          const [tail, head] = [clamp(s * 0.85 - 0.02), clamp(0.3 + s * 0.95)]
+          motion.lit(g, u, asleep, { ...now, mode: 'depth', gain: mix(0.35, 1.18, out(s / 0.55, 4)), lights: motion.lights(asleep, now, dream, loop, tail, head, { k: 0.9 }) })
+          motion.thread(g, u, dream, loop, tail, head)
+        }),
+      )
+      window.ready = motion.ready
+      motion.still()
+    </script>
+  </body>
+</html>

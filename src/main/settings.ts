@@ -1,11 +1,16 @@
-import { readFileSync } from 'node:fs'
 import { release } from 'node:os'
+import { RUNNABLE, type AgentName } from './agents'
 import { IDLE_MS } from '../renderer/agent/status'
-import { writeAtomic } from './owned-writes'
+import { readNow, writeAtomic } from './owned-writes'
 
 export type Theme = 'dark' | 'light' | 'coffee' | 'glass' | 'system'
-/** The app-wide Settings, from settings.json in app data: `{ version: 2, idleMinutes, theme, guideSeen }`. */
-export type Settings = { idleMinutes: number; theme: Theme; guideSeen: boolean }
+/** The on/off settings, by their names in settings.json. A name is in the file only once the user changed that setting from how it is at first:
+ *  the Crew's cursors (#76), the film built live (ADR 0022), the Crew's sounds (ADR 0026) and snapping (#95) are on at first, the safe zone (#88) is off. */
+export const SWITCHES = ['cursorsOff', 'liveBuildOff', 'crewSoundsOff', 'snappingOff', 'safeZone'] as const
+export type Switch = (typeof SWITCHES)[number]
+/** The app-wide Settings, from settings.json in app data, which also has `version: 2`. agent: the AI the user picked (#112). renewed: the AI programs
+ *  KapeCut installed the newest version of, so that copy is started and not an older one on PATH. */
+export type Settings = { idleMinutes: number; theme: Theme; guideSeen: boolean; agent?: AgentName; renewed?: AgentName[] } & { [S in Switch]?: true }
 
 /** --bg of each palette in tokens.css (settings.test.ts holds them equal): the window paints it before CSS loads. */
 export const BACKGROUND = { dark: '#12100e', light: '#eef1f6', coffee: '#f4efe6', glass: '#0d0b0a' }
@@ -25,16 +30,32 @@ const RENAMED = new Map<unknown, Theme>([['light', 'coffee'], ['glass', 'light']
 const validIdle = (n: unknown): n is number => Number.isInteger(n) && (n as number) >= 1 && (n as number) <= 120
 const validTheme = (t: unknown): t is Theme => THEMES.includes(t)
 
+const unread = new Set<string>() // held by another program when they were read: what follows is made from the defaults
 /** The Settings in file; a missing or bad file gives the defaults, a bad value its own default. */
 export function readSettings(file: string): Settings {
   const defaults: Settings = { idleMinutes: IDLE_MS / 60_000, theme: 'dark', guideSeen: false }
+  let text: string | null
   try {
-    const s = JSON.parse(readFileSync(file, 'utf8'))
+    text = readNow(file)
+    unread.delete(file)
+  } catch {
+    unread.add(file)
+    return defaults
+  }
+  try {
+    const s = JSON.parse(text ?? 'null')
     if (s?.version !== 1 && s?.version !== 2) return defaults
     const theme = s.version === 1 ? RENAMED.get(s.theme) : s.theme
-    return { idleMinutes: validIdle(s.idleMinutes) ? s.idleMinutes : defaults.idleMinutes, theme: validTheme(theme) ? theme : defaults.theme, guideSeen: s.guideSeen === true }
+    return {
+      idleMinutes: validIdle(s.idleMinutes) ? s.idleMinutes : defaults.idleMinutes,
+      theme: validTheme(theme) ? theme : defaults.theme,
+      guideSeen: s.guideSeen === true,
+      ...Object.fromEntries(SWITCHES.filter((name) => s[name] === true).map((name) => [name, true])),
+      ...(RUNNABLE.includes(s.agent) && { agent: s.agent }),
+      ...(Array.isArray(s.renewed) && { renewed: RUNNABLE.filter((a) => s.renewed.includes(a)) }),
+    }
   } catch {
-    return defaults // first launch, or an unreadable file
+    return defaults // broken
   }
 }
 
@@ -49,10 +70,19 @@ export function withTheme(settings: Settings, t: unknown): Settings {
   return { ...settings, theme: t }
 }
 
+export function withSwitch(settings: Settings, name: unknown, set: unknown): Settings {
+  const known = SWITCHES.find((s) => s === name)
+  if (!known) throw new Error('There is no such switch')
+  if (typeof set !== 'boolean') throw new Error('A switch is on or off')
+  const { [known]: _was, ...rest } = settings
+  return set ? { ...rest, [known]: true } : rest
+}
+
 let last: Promise<unknown> = Promise.resolve()
 
 /** Writes go in turn, so the last change is the one on disk. Resolves to the Settings written. */
-export function writeSettings(file: string, settings: Settings): Promise<Settings> {
+export async function writeSettings(file: string, settings: Settings): Promise<Settings> {
+  if (unread.has(file)) throw new Error('settings.json could not be read when KapeCut started, so your change was not saved. Restart KapeCut, then try again')
   const write = last.then(() => writeAtomic(file, JSON.stringify({ version: 2, ...settings })))
   last = write.catch(() => {}) // a failed write never blocks the next
   return write.then(() => settings)

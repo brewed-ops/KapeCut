@@ -1,0 +1,59 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="UTF-8" />
+    <title>coffee</title>
+    <style>html, body { margin: 0; } canvas { display: block; }</style>
+  </head>
+  <body>
+    <canvas id="c" width="1080" height="1920"></canvas>
+    <script src="../kc-parts.js"></script>
+    <script src="../kape.js"></script>
+    <script src="../motion.js?v=1"></script>
+    <script>
+      const { W, H, S } = motion.page()
+      const { mix, spring, ring, smooth, out, into, clamp, hash, C } = motion
+      const k1 = S / 1080
+      motion.speaker(null) // your own video instead of KAPE: motion.speaker(kcVideo('../speaker.mp4')), see style.md
+      const mid = H / 2
+
+      window.TOTAL = 6.0
+      window.EVENTS = [{ name: 'the words are blown away', t: 0.15 }, { name: 'the whole town wakes', t: 1.2 }, { name: 'coffee', t: 2.75 }, { name: 'the law was gone', t: 3.9 }]
+      window.renderAt = kcParts(
+        [
+          { id: 'ground', lane: 'light', label: 'the wall', from: 0, color: C.night },
+          { id: 'how', lane: 'type', text: 'How do you arrest', from: -1, x: 80 * k1, y: 150 * k1, w: 920 * k1, h: 150 * k1, size: 140 * k1, color: C.cream, to: 0.6 },
+          { id: 'smell', lane: 'type', text: 'a smell?', from: -1, x: 80 * k1, y: 300 * k1, w: 920 * k1, h: 300 * k1, size: 270 * k1, color: C.cream, to: 0.6 },
+          { id: 'year', lane: 'type', text: '1787. The law was gone.', from: 3.9, x: 90 * k1, y: 130 * k1, w: 900 * k1, h: 110 * k1, size: 104 * k1, color: C.cream },
+        ],
+        motion.film((g, u, p) => {
+          // the same place in both Scenes: over the first chimney
+          const [cx, cy] = motion.top(motion.TOWN[motion.HOME])
+          const { how, smell, year } = p
+          const FAR = motion.FAR
+          const go = smooth((u - 0.25) / 2.3) ** 1.25
+          const zoom = Math.exp(mix(Math.log(1.75 + 0.05 * 3.8), Math.log(FAR.zoom * 1.05), go)) * (1 - 0.0476 * smooth((u - 2.4) / 3.4))
+          const at = [mix(cx - 20, FAR.at[0], go), mix(cy - 110, FAR.at[1], go)]
+          const cam = motion.shake(u, [[2.75, 0.008]])
+          motion.camera(g, cam, () => {
+            motion.wall(g, u + 3.8, { at, zoom, awake: u < 0.3 ? 0 : (u - 0.3) * 0.62, word: mix(0.063, 1, smooth((u - 0.1) / 2.75)) })
+            const off = into((u - 0.05) / 0.5, 2)
+            // the two of them are left behind
+            if (off < 1) {
+              motion.soldier(g, 'magnify', mix(W * 0.2, -W * 0.4, off), H * 0.7 + H * 0.5 * off, 2.6 * k1, { r: -30 * off })
+              motion.soldier(g, 'shrug', mix(W * 0.82, W * 1.5, off), H * 0.72 + H * 0.5 * off, 2.6 * k1, { flip: -1, r: 30 * off })
+            }
+          })
+          const gone = into((u - 0.08) / 0.4, 2)
+          if (gone < 1) motion.put(g, 0, -H * 0.4 * gone, -9 * gone, 1, 1, () => {
+            motion.write(g, u, how, { turn: -2 })
+            motion.press(g, u, smell, { turn: -2 })
+          })
+          motion.write(g, u, year, { takes: 1.0 })
+        }),
+      )
+      window.ready = motion.ready
+      motion.still()
+    </script>
+  </body>
+</html>

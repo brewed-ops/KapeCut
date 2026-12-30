@@ -1,0 +1,207 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="UTF-8" />
+    <title>No.</title>
+    <style>html, body { margin: 0; } canvas { display: block; }</style>
+  </head>
+  <body>
+    <canvas id="c" width="1080" height="1920"></canvas>
+    <script src="../kc-parts.js"></script>
+    <script src="../wispy.js"></script>
+    <script src="../motion.js?v=1"></script>
+    <script>
+      const { g: main, W, H, S } = motion.page()
+      const { mix, spring, ring, smooth, out, into, clamp, hash, C } = motion
+      const floor = H / 2 + S * 0.28
+      const FALL = 0.2
+      const END = H / 2 + S * 0.25 // where the next Scene takes over
+
+      // the heap: where each note comes to rest [x, how high, turn], from the outside in and from the floor up
+      const REST = []
+      const ROWS = [[-0.42, -0.14, 0.16, 0.44], [-0.33, 0.33, -0.02], [-0.38, 0.4, 0.1, -0.16], [-0.24, 0.27, 0.02], [-0.28, 0.3, -0.06, 0.12], [-0.17, 0.19, 0], [-0.12, 0.13], [0.02]]
+      ROWS.forEach((row, j) => row.forEach((x, i) => REST.push([x + (hash(j * 5 + i) - 0.5) * 0.05, 0.05 + j * 0.066 + hash(j + i * 7) * 0.02, (hash(j * 3 + i * 11) - 0.5) * 34 + x * -26])))
+
+      window.TOTAL = 6.2
+      window.EVENTS = [{ name: 'avalanche', t: 0.1 }, { name: 'last note', t: 1.85 }, { name: 'burst', t: 3 }, { name: 'break', t: 4.1 }]
+      window.renderAt = kcParts(
+        [
+          { id: 'paper', lane: 'light', label: 'paper', from: 0, color: C.paper },
+          { id: 'deep', lane: 'light', label: 'the deep', from: 4.1, color: C.blue },
+          {
+            id: 'notes', lane: 'layout', label: 'the notes', from: 0.02, to: 4.5,
+            texts: ['Quick question|do you have a minute?', '14 new messages|and one more', 'Reminder|you forgot something', 'Meeting in 5|it could be a note', 'Any news?|just checking in', 'Sale ends today|again', 'Update ready|restart now', 'New reply|to your reply', 'Weekly report|nobody read it', 'Are you there?|hello?'],
+          },
+          { id: 'no', lane: 'type', text: 'No.', from: 3.02, to: 4.1, x: W / 2 - S * 0.425, y: floor - S * 0.448, w: S * 0.85, h: S * 0.56, size: S * 0.6, color: C.ink, ease: 'pop' },
+          { id: 'ghost', lane: 'layout', label: 'the ghost', from: 0, x: W / 2 - S * 0.14, y: floor - S * 0.36, w: S * 0.28, h: S * 0.36, homeX: W / 2 - S * 0.14, homeY: floor - S * 0.36, color: C.blue, turn: 0 },
+        ],
+        motion.film((g, u, { paper, deep, notes, no, ghost }) => {
+          const burst = no.from
+          const slam = deep.from
+          const mid = W / 2 + S * 0.02
+          const n = REST.length
+          // notes come faster and faster; the last one takes its time
+          const lands = (i) => (i === n - 1 ? 1.85 : notes.from + 0.1 + 1.12 * (i / (n - 2)) ** 0.72)
+          const load = (v) => REST.reduce((sum, _, i) => sum + smooth((v - lands(i)) / 0.12), 0) / n
+          // the time of the burst: a blow, then it hangs in the air, then it goes on
+          const slow = (s) => 0.2 * out(s / 0.2, 2.4) + Math.max(0, s - 0.1) * 0.11 + into((s - 0.86) / 0.3, 2) * 0.5
+          const wordTop = no.y + no.h * 0.8 - motion.lay(no).letters[1].top * 1.02
+          const peak = wordTop - S * 0.2
+          const feet = (v) => {
+            if (v < burst) {
+              const k = load(v)
+              const last = REST.reduce((sum, r, i) => (Math.abs(r[0]) < 0.2 ? sum + ring(v - lands(i), 26, 12) : sum), 0)
+              const gather = smooth((v - burst + 0.26) / 0.2)
+              return { x: mid, y: floor, sx: 1 + 0.16 * k + 0.06 * last + 0.1 * gather, sy: 1 - 0.3 * k - 0.1 * last - 0.16 * gather, r: 5 * Math.sin(k * 9) }
+            }
+            if (v < slam) {
+              const s = v - burst
+              const up = out(s / 0.4, 3.2)
+              const hang = -S * 0.035 * Math.sin(clamp((s - 0.3) / 0.62) * Math.PI)
+              const wind = smooth((v - slam + 0.27) / 0.15)
+              const down = into((v - slam + 0.11) / 0.11, 2)
+              const k = Math.exp(-s * 13)
+              return { x: mix(mid, W / 2, up), y: mix(mix(floor, peak, up) + hang - wind * S * 0.09, wordTop + S * 0.03, down), r: 6 * Math.sin(s * 3.2) * (1 - wind) - 9 * k, sx: 1 - 0.26 * k + 0.12 * wind * (1 - down) - 0.2 * down, sy: 1 + 0.4 * k - 0.15 * wind * (1 - down) + 0.36 * down }
+            }
+            // through the ground: it dives, slows as in water, and rises to where it will wait
+            const s = v - slam
+            const dive = out(s / 0.9, 3)
+            const jolt = ring(s, 25, 8)
+            const y = wordTop + S * 0.03 + (END + S * 0.13 - wordTop - S * 0.03) * dive - S * 0.13 * smooth((s - 0.65) / 1.3)
+            return { x: W / 2, y, r: 9 * Math.sin(s * 1.9) * Math.exp(-s * 0.8), sx: 1 + 0.6 * jolt, sy: 1 - 0.75 * jolt }
+          }
+          const act = {
+            pose: [[-9, 'fright'], [0.4, 'strain'], [burst - 0.05, 'cheer'], [slam - 0.3, 'stern'], [slam + 0.28, 'fright'], [slam + 0.95, 'idle'], [slam + 1.6, 'proud']],
+            look: [[-9, 0.1, -1], [0.45, 0, 0.2], [burst, 0, 0], [slam - 0.3, 0, 0.9], [slam + 0.3, -0.5, -0.8], [slam + 0.75, 0.6, -0.7], [slam + 1.25, 0, 0]],
+            wear: u >= burst - 0.1 ? ['band'] : [],
+            light: u >= slam ? { color: '#5f6cff', x: 0, y: 1, k: 0.5 } : undefined,
+            shade: u >= slam ? 0.25 : 0,
+            seed: 7,
+          }
+          const pile = (which) => {
+            if (u < notes.from || u >= slam) return
+            const dx = notes.x ?? 0
+            REST.forEach(([x, up, turn], i) => {
+              const card = motion.note(notes.texts[i % notes.texts.length], i)
+              const at = lands(i)
+              const s = u - burst
+              let [X, Y, r, sx, sy, z] = [mid + x * S + dx, floor - up * S, turn, 1, 1, 1]
+              if (s <= 0) {
+                if (which !== 'mid') return
+                if (i === n - 1) {
+                  // a leaf: it swings down and lies on top of all of it
+                  const p = clamp((u - at + 0.75) / 0.75)
+                  if (p <= 0) return
+                  Y -= (1 - p) * H * 0.62
+                  X += Math.sin(p * 9.4) * S * 0.16 * (1 - p)
+                  r += Math.cos(p * 9.4) * 26 * (1 - p)
+                  sy = 1 - 0.35 * Math.abs(Math.sin(p * 9.4)) * (1 - p)
+                } else {
+                  const p = clamp((u - at + FALL) / FALL)
+                  if (p <= 0) return
+                  Y -= (1 - p * p) * H * 0.95
+                  X += (1 - p) * S * (hash(i * 3) - 0.5) * 0.5
+                  r += (1 - p) * 70 * (hash(i * 5) - 0.5) + ring(u - at, 24, 10) * 6 * (i % 2 ? 1 : -1)
+                }
+                // what lies below gives way with each one that lands on it
+                REST.forEach((_, j) => j > i && (Y += ring(u - lands(j), 24, 11) * S * 0.006))
+                const shiver = smooth((u - burst + 0.34) / 0.3)
+                X += shiver * S * 0.004 * Math.sin(u * 88 + i * 2)
+                Y += shiver * S * (0.004 * Math.sin(u * 97 + i * 3) + 0.016 * up)
+              } else {
+                if (which === 'mid') return
+                const q = slow(s)
+                const near = hash(i * 2.7 + 3) ** 1.6
+                if ((near > 0.42) !== (which === 'front')) return
+                const side = x + (hash(i) - 0.5) * 0.2
+                const a = Math.atan2(-(up + 0.1) * (which === 'front' ? 0.7 : 1.5), which === 'front' ? Math.sign(side) * Math.max(0.8, Math.abs(side)) : side)
+                const speed = S * (3.1 + hash(i * 9) * 2.6)
+                X += Math.cos(a) * speed * q
+                Y += Math.sin(a) * speed * q * 1.15 + q * q * S * 2.4
+                z = 1 / Math.max(0.2, 1 - near * q * 2.6)
+                X = W / 2 + (X - W / 2) * mix(1, z, 0.5)
+                if (which === 'front') X = W / 2 + Math.sign(X - W / 2) * Math.max(Math.abs(X - W / 2), S * 0.46 * Math.min(1, q * 6)) // none hides the ghost
+                r += (hash(i * 4) - 0.5) * 620 * q
+                sx = Math.cos((hash(i * 6) - 0.5) * 9 * q)
+                sy = Math.cos((hash(i * 8) - 0.5) * 11 * q)
+                if (z > 1.9 && !motion.dry) return motion.put(g, X, Y, r, sx * z, sy * z, () => motion.note(notes.texts[i % notes.texts.length], i, clamp((z - 1.7) * 0.005, 0.002, 0.009).toFixed(3) * 1)(g))
+              }
+              motion.put(g, X, Y, r, sx * z, sy * z, () => card(g))
+            })
+          }
+          const how = (v) => (l, i, at) => {
+            const s = v - no.from - 0.03 - Math.abs(i - 1) * 0.025
+            const hit = clamp((v - slam) / 0.001) * 0.2
+            return { sy: Math.max(0.02, spring(s, 300, 15)) - hit, sx: 1 + ring(s, 20, 8) * 0.06, r: ring(s, 15, 5) * (i - 1) * 7 }
+          }
+          const cam = motion.shake(u, [...REST.slice(0, -1).map((_, i) => [lands(i), 0.0035, 80]), [burst, 0.024, 80], [slam, 0.034, 88]])
+          const push = u < burst ? 1 + 0.07 * smooth((u - 1.3) / 1.6) : u < slam ? mix(1.07, 1, out((u - burst) / 0.12)) + 0.05 * clamp((u - burst - 0.12) / 0.9) : mix(1.05, 1, out((u - slam) / 0.6))
+          cam.zoom *= push
+
+          if (u < slam) {
+            motion.paper(g, u, paper)
+            motion.camera(g, cam, () => {
+              const f = feet(u)
+              const lift = clamp((floor - f.y) / (S * 0.6))
+              motion.shadow(g, mid, floor + S * 0.012, S * mix(0.4, 1.5, load(u) * (u < burst ? 1 : clamp(1 - (u - burst) * 5))), S * 0.09, 0.34 * (1 - lift * 0.8))
+              motion.shadow(g, W / 2, floor, S * 2.2, S * 0.8, 0.42 * (1 - smooth(u / 0.3)))
+              pile('back')
+              motion.word(g, u, no, how(u))
+              if (u >= burst) motion.shadow(g, W / 2, floor + S * 0.02, S * 0.9, S * 0.06, 0.3 * clamp((u - burst) * 8))
+              motion.ghost(g, u, ghost, feet, act)
+              pile('mid')
+              // one paw comes out at the top and feels for the way
+              const out0 = 2.12
+              if (u > out0 - 0.02 && u < burst && !motion.dry) {
+                const k = spring(u - out0, 260, 15) * (1 - smooth((u - burst + 0.32) / 0.12))
+                const [x0, y0] = [mid + S * 0.05, floor - S * 0.5]
+                const wave = Math.sin((u - out0) * 13) * clamp((u - out0 - 0.18) * 6) * S * 0.022
+                const [x1, y1] = [x0 + S * 0.015 + wave, y0 - S * 0.215 * k + Math.abs(wave) * 0.3]
+                if (k > 0.02) {
+                  g.save()
+                  g.beginPath()
+                  g.rect(x0 - S * 0.2, y0 - S * 0.4, S * 0.4, S * 0.4)
+                  g.clip()
+                  g.lineCap = 'round'
+                  for (const [w, color] of [[0.092, motion.arm[0]], [0.067, motion.arm[1]]]) {
+                    g.beginPath()
+                    g.moveTo(x0, y0 + S * 0.05)
+                    g.quadraticCurveTo(x0 - wave * 0.6, (y0 + y1) / 2, x1, y1)
+                    g.lineWidth = S * w
+                    g.strokeStyle = color
+                    g.stroke()
+                  }
+                  g.restore()
+                  // the top note lies over where it comes out
+                  const top = REST[n - 1]
+                  motion.put(g, mid + top[0] * S + (notes.x ?? 0), floor - top[1] * S + S * 0.014, top[2] - 7 * k, 1, 1, () => motion.note(notes.texts[(n - 1) % notes.texts.length], n - 1)(g))
+                }
+              }
+              pile('front')
+            })
+            return
+          }
+          // the break: a blow, then it hangs, then it all falls away
+          const s = u - slam
+          const q = 0.1 * out(s / 0.16, 2) + Math.max(0, s - 0.08) * 0.17 + into((s - 0.6) / 1.4, 2) * 1.3
+          const crack = [W / 2, wordTop + S * 0.05]
+          const picture = motion.shot('pale', JSON.stringify([paper, no, motion.C]), (p) => {
+            motion.paper(p, slam, paper)
+            motion.word(p, slam - 0.001, no, how(slam))
+          })
+          const f = feet(u)
+          motion.camera(g, cam, () => {
+            motion.deep(g, u, deep, f.x, f.y - S * 0.1, Math.exp(-s * 1.6))
+            motion.drift(g, s, clamp(s - 0.4))
+            motion.shatter(g, q, picture, ...crack, { front: s < 0.012 ? null : false })
+            motion.ghost(g, u, ghost, feet, act)
+            if (s >= 0.012) motion.shatter(g, q, picture, ...crack, { front: true })
+            motion.drift(g, s, clamp(s - 0.4), true)
+          })
+        }),
+      )
+      window.ready = motion.ready
+      motion.still()
+    </script>
+  </body>
+</html>

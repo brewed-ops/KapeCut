@@ -1,0 +1,132 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="UTF-8" />
+    <title>One tiny idea</title>
+    <style>html, body { margin: 0; } canvas { display: block; }</style>
+  </head>
+  <body>
+    <canvas id="c" width="1080" height="1920"></canvas>
+    <script src="../kc-parts.js"></script>
+    <script src="../wispy.js"></script>
+    <script src="../motion.js?v=1"></script>
+    <script>
+      const { W, H, S } = motion.page()
+      const { mix, smooth, clamp, out, ring, keys, C } = motion
+      const FLOOR = H / 2 + S * 0.9
+      const BEAT = 0.23 // from word to word
+
+      window.TOTAL = 4.5
+      window.EVENTS = [{ name: 'tick', t: 0.12 }, { name: 'hop', t: 0.62 }, { name: 'on its head', t: 2.12 }, { name: 'clap', t: 3.6 }]
+      window.renderAt = kcParts(
+        [
+          { id: 'paper', lane: 'light', label: 'paper', from: 0, color: C.paper },
+          { id: 'line', lane: 'type', text: 'You had one tiny idea', from: 0.62, x: W / 2 - S * 0.44, y: H / 2 - S * 0.17, w: S * 0.88, h: S * 0.11, size: S * 0.094, color: C.ink, ease: 'calm' },
+          { id: 'dot', lane: 'layout', label: 'the dot', from: 0.08, color: C.dot, size: S * 0.021 },
+          { id: 'ghost', lane: 'layout', label: 'the ghost', from: 0, x: W / 2 - S * 0.12, y: FLOOR - S * 0.31, w: S * 0.24, h: S * 0.31, homeX: W / 2 - S * 0.12, homeY: FLOOR - S * 0.31, color: C.dot, turn: 0 },
+        ],
+        motion.film((g, u, { paper, line, dot, ghost }) => {
+          const L = motion.lay(line, 'middle')
+          const hit = L.words.map((w, i) => line.from + i * BEAT)
+          const last = hit.at(-1)
+          const HEAD = last + 0.58 // the dot lands on somebody
+          const CLAP = HEAD + 1.5
+          const [cx, cy] = [W / 2, H / 2]
+
+          // the ghost dreams, gets an idea on the head, looks for it, wants it, claps on nothing, goes after it
+          const LEAP = CLAP + 0.62
+          const feet = motion.dragged(ghost, (v) => {
+            const x = W / 2
+            const k = ring(v - HEAD, 23, 8)
+            const tip = keys([[HEAD + 0.3, 0], [HEAD + 0.55, -9], [HEAD + 0.75, -8], [HEAD + 1, 9], [HEAD + 1.15, 8], [HEAD + 1.3, 0]], v)
+            const down = smooth((v - CLAP + 0.2) / 0.14) * (1 - smooth((v - CLAP + 0.03) / 0.08)) * 0.16
+            const c = ring(v - CLAP, 26, 9)
+            const s = v - LEAP
+            const low = smooth((s + 0.2) / 0.16) * 0.3 * (s > 0 ? Math.max(0, 1 - s / 0.05) : 1)
+            const fly = s > 0 ? s / 0.36 : 0
+            return { x: x + fly * S * 0.3, y: FLOOR - fly * S * 2.1 + fly * fly * S * 0.25, r: tip + fly * 14, sx: 1 + k * 0.34 + down * 0.6 + c * 0.1 + low * 0.6 - Math.min(0.14, fly), sy: 1 - k * 0.5 - down - c * 0.16 - low + Math.min(0.26, fly) }
+          })
+          const act = {
+            pose: [[-9, 'sleep'], [HEAD, 'fright'], [HEAD + 0.55, 'ready'], [HEAD + 1.02, 'cheer'], [CLAP - 0.12, 'ready'], [CLAP + 0.24, 'idle'], [CLAP + 0.5, 'stern']],
+            look: [[-9, 0, 0.3], [HEAD + 0.12, 0, -1], [HEAD + 0.32, -0.9, -0.9], [HEAD + 0.78, 0.9, -0.9], [HEAD + 1.1, 0, -1], [CLAP - 0.28, 0, 0.5], [CLAP + 0.12, 0, 0.6], [CLAP + 0.3, 0.9, -0.2], [CLAP + 0.42, 0.7, -0.8]],
+            reach: {
+              L: [[-9, null], [HEAD + 1.06, 30, 92], [CLAP - 0.14, 26, 118], [CLAP - 0.05, 92, 122], [CLAP + 0.4, null]],
+              R: [[-9, null], [HEAD + 1.1, 170, 92], [CLAP - 0.14, 174, 118], [CLAP - 0.05, 108, 122], [CLAP + 0.4, null]],
+            },
+            seed: 4,
+          }
+          const top = (v) => {
+            const f = feet(v)
+            const h = ghost.h * 0.985 * f.sy
+            return [f.x + Math.sin((f.r * Math.PI) / 180) * h, f.y - Math.cos((f.r * Math.PI) / 180) * h]
+          }
+
+          // the dot: it says "here", then calls the words up one by one
+          const stand = (w) => (v) => w.top - S * 0.012 + ring(v - hit[w.i], 24, 9) * S * 0.014
+          const stops = [
+            { at: 0, x: cx, y: cy, hard: 0 },
+            { at: hit[0], from: hit[0] - 0.24, x: L.words[0].mid, y: stand(L.words[0]), up: S * 0.09 },
+            ...L.words.slice(1).map((w, i) => ({ at: hit[i + 1], x: w.mid, y: stand(w), up: S * (0.075 + 0.02 * ((i + 1) % 2)) })),
+            { at: HEAD, x: top(HEAD)[0], y: (v) => top(v)[1], up: S * 0.14, hard: 0.5 },
+          ]
+          const at = (v) => {
+            if (v < HEAD + 0.12) return motion.throws(stops, v)
+            const OFF = CLAP - 0.34 // it rolls off the front, past the eyes
+            const rolled = (w) => {
+              // it rolls on the head, always to the side the ghost does not look
+              const [x, y] = top(w)
+              const roll = keys([[HEAD + 0.3, 0], [HEAD + 0.6, 1], [HEAD + 0.78, 1], [HEAD + 1.02, -1], [HEAD + 1.12, -1], [OFF, 0]], w)
+              return { x: x + roll * ghost.w * 0.2, y: y + roll * roll * ghost.h * 0.035 + S * 0.003, sx: 1, sy: 1, r: 0 }
+            }
+            if (v < OFF) return rolled(v)
+            const from = rolled(OFF)
+            const chest = FLOOR - ghost.h * 0.4
+            return motion.throws(
+              [
+                { at: OFF, x: from.x, y: from.y, hard: 0 },
+                { at: CLAP, x: from.x, y: chest, up: S * 0.075, hard: 0 },
+                { at: CLAP + 0.36, x: from.x + S * 0.27, y: FLOOR, up: S * 0.24 },
+                { at: CLAP + 0.54, x: from.x + S * 0.32, y: FLOOR, up: S * 0.08 },
+                { at: CLAP + 0.86, from: CLAP + 0.6, x: W / 2 + S * 0.24, y: H / 2 - S * 1.35, up: 0 },
+              ],
+              v,
+            )
+          }
+          const d = at(u)
+
+          // close on the first words, back when the line stands, down with the dot, and up after both
+          const cam = {
+            x: keys([[0.2, cx], [hit[0], L.words[0].mid + S * 0.16], [last, L.words.at(-1).mid - S * 0.12], [last + 0.42, cx]], u),
+            y: keys([[0.2, cy], [hit[0], line.y + line.h * 0.4], [last + 0.12, line.y + line.h * 0.4], [HEAD - 0.02, H / 2 + S * 0.47]], u),
+            zoom: keys([[0, 1.66], [0.3, 1.8], [hit[0], 1.72], [last + 0.1, 1.58], [last + 0.5, 1.08], [HEAD + 0.5, 1.06], [CLAP, 1.1], [CLAP + 0.4, 1.02]], u),
+            hits: [[HEAD, 0.006]],
+          }
+          motion.paper(g, paper)
+          motion.camera(g, u, cam, () => {
+            motion.tick(g, cx, cy - dot.size, dot.size, u - dot.from - 0.04, dot.color)
+            for (const w of L.words) {
+              const s = u - hit[w.i]
+              const press = ring(s, 24, 9)
+              motion.word(g, L, w.letters, line.color, (l) => {
+                const c = motion.called(line, L, s + 0.1, dot.color)
+                // the letters under the dot take the knock, the others a little later
+                const far = Math.abs(l.mid - w.mid) / S
+                const k = ring(s - far * 0.3, 24, 9) * Math.exp(-((far / 0.09) ** 2))
+                return { ...c, y: c.y + press * S * 0.004 + k * S * 0.012, sy: 1 - k * 0.12, r: Math.sign(l.mid - w.mid) * k * 5 }
+              })
+            }
+            const f = feet(u)
+            const high = clamp((FLOOR - f.y) / (S * 0.5))
+            motion.shadow(g, f.x + S * 0.01, FLOOR + S * 0.006, ghost.w * (1.35 - high * 0.5), S * 0.075, 0.34 * (1 - high))
+            if (u > CLAP) motion.shadow(g, d.x, FLOOR + S * 0.003, S * 0.07, S * 0.02, 0.3 * (1 - clamp((FLOOR - d.y) / (S * 0.2))))
+            if (u > last) motion.ghost(g, u, ghost, feet, act) // nobody knows of it before
+            const pop = motion.spring(u - dot.from, 520, 20)
+            motion.dot(g, d, dot.size, dot.color, pop)
+          })
+        }),
+      )
+      window.ready = motion.ready
+      motion.still()
+    </script>
+  </body>
+</html>

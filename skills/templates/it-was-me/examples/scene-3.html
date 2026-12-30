@@ -1,0 +1,27 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="UTF-8" />
+    <title>The trail</title>
+    <style>html, body { margin: 0; } canvas { display: block; }</style>
+  </head>
+  <body>
+    <canvas id="c" width="1080" height="1920"></canvas>
+    <script src="../kc-parts.js"></script>
+    <script src="../wispy.js"></script>
+    <script src="../motion.js?v=1"></script>
+    <script>
+      const { W, H, S } = motion.page()
+      window.TOTAL = 6.0
+      window.EVENTS = [{ name: 'who', t: 0.6 }, { name: 'found', t: 4.1 }]
+      window.renderAt = kcParts(
+        [
+          { id: 'floor', lane: 'layout', label: 'the words on the floor', from: 0, text: 'WHO ATE IT?' },
+        ],
+        motion.show(13.1),
+      )
+      window.ready = motion.ready
+      motion.still()
+    </script>
+  </body>
+</html>

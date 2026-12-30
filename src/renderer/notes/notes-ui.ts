@@ -1,10 +1,13 @@
 import { kapecut } from '../bridge'
 import { $, errorText, HOLD } from '../dom'
+import { ASK_LABELS } from '../agent/asks'
+import { isOurs, onOurs } from '../agent/ours'
 import { icon } from '../icons'
-import type { Size } from '../viewer/project'
+import { menusChanged, provide } from '../menus/commands'
+import type { SceneEntry, Size } from '../viewer/project'
 import { frameAt } from '../viewer/project-time'
 import type { SceneLayout } from '../viewer/scene-layout'
-import { addNote, deleteNote, editNote, mergeNotes, notesOnScene, parseNotes, readNotes, spanAt, spanOf, type Box, type Note, type NotesFile, type Point, type Range } from './notes'
+import { addNote, deleteNote, editNote, linesOf, mergeNotes, notesOnScene, parseNotes, readNotes, spanAt, spanOf, withLine, type Box, type Note, type NotesFile, type Point, type Range, type Stroke } from './notes'
 
 type Here = Pick<Note, 'scene' | 'sceneTime' | 'time' | 'frame'>
 type Marks = Required<Pick<Note, 'point' | 'box' | 'stroke' | 'range'>>
@@ -15,15 +18,22 @@ type Mark = Only<'point'> | Only<'box'> | Only<'stroke'> | Only<'range'>
  * whose row (added) or check (done) grows in once the save lands. */
 type Write = { next: NotesFile; image?: [number, Uint8Array | null]; enters?: { n: number; was: 'added' | 'done' } }
 /** A Note on the Timeline: a marker at `start`, or a bar to `end` for a span. In Project time. */
-export type TimelineMarker = { n: number; done: boolean; start: number; end?: number; draft?: boolean }
+type TimelineMarker = { n: number; done: boolean; start: number; end?: number; draft?: boolean }
+
+/** A Note half typed as its page went, kept with the window for the next page of the same Project. frame: its picture, a data URL. */
+type Kept = { text: string; editing?: number; here: Here & Pick<Note, 'scenes'>; mark: Mark; size: Size; frame?: string }
 
 type Options = {
+  /** The Project folder: a Note half typed is this one's alone. */
+  dir: string
   size: Size
   fps: number
   /** The Frame at Project time t, by default the one on screen. */
   here(t?: number): Here
   /** Its Scene canvas, or null when that Scene is broken. */
   canvas(): HTMLCanvasElement | null
+  /** While Scenes load: until they are drawn again. Before that the canvas is empty, or not there. */
+  loading(): Promise<void> | undefined
   /** Where the Scenes sit in Project time now: a Note's time, its flag, the Scenes a span covers. */
   layout(): SceneLayout
   frame(): number
@@ -33,8 +43,14 @@ type Options = {
   seek(t: number): void
   /** The Notes or the span being drawn changed: the Timeline redraws its marks. */
   changed(): void
-  /** Copies the fix prompt for these open Notes, by number. True once it is on the clipboard. */
-  copyPrompt(open: number[]): Promise<boolean>
+  /** busy() may have changed: a Note begins to be put in or typed, or is done. */
+  turned(): void
+  /** Brings the Notes to the front of the panels they share a place with. */
+  show(): void
+  /** The Project opened with Notes in it: they come before the Crew log. */
+  prefer(): void
+  /** Has these open Notes fixed, by number: asks the user's AI, or copies the prompt for it. True once that is done. */
+  fix(open: number[]): Promise<boolean>
 }
 
 const PAUSED = 'Notes wait for the Export'
@@ -64,11 +80,12 @@ export function wireNotes(o: Options) {
   let readable = false // notes.json unread or unreadable: never write over it
   let adding: false | 'note' | 'pen' = false // note: click, drag a box or a span on the Timeline; pen: draw a stroke
   let drag: { at: Point; x: number; y: number; far?: boolean } | undefined // far: it has moved NEAR px at some point
-  let stroke: Point[] | undefined // the pencil stroke being drawn
+  let stroke: Stroke | undefined // the pencil line being drawn
   let span: Range | undefined // the span being picked, or waiting for its text
   let keyFrom: number | undefined // the Frame [ marked as a span's first, while ] is awaited
-  let draft: { here: Here & Pick<Note, 'scenes'>; mark: Mark; frame: HTMLCanvasElement | null } | undefined
+  let draft: { here: Here & Pick<Note, 'scenes'>; mark: Mark; frame: HTMLCanvasElement | null; late?: Promise<void> } | undefined
   let editing: number | undefined
+  let typed = '' // for a drawing whose only line was undone: the next one gets these words
   let preview: HTMLElement | undefined
   let hideDone = false
   let fresh: Write['enters'] // read by the save's own render only
@@ -118,9 +135,11 @@ export function wireNotes(o: Options) {
       const svg = document.createElementNS(SVG, 'svg')
       svg.setAttribute('viewBox', `0 0 ${w} ${h}`)
       svg.setAttribute('preserveAspectRatio', 'none') // the marks layer has the Frame's aspect ratio already
-      const line = document.createElementNS(SVG, 'polyline')
-      line.setAttribute('points', m.stroke.map((p) => `${p.x},${p.y}`).join(' '))
-      svg.append(line)
+      for (const points of linesOf(m.stroke)) {
+        const line = document.createElementNS(SVG, 'polyline')
+        line.setAttribute('points', points.map((p) => `${p.x},${p.y}`).join(' '))
+        svg.append(line)
+      }
       el.append(svg, pinAt(n, m.stroke[0]))
       return el
     }
@@ -137,7 +156,7 @@ export function wireNotes(o: Options) {
   }
   // Where a Note's number and popover sit on the Frame. A span has no spot on the Frame: the middle.
   const anchor = (m: Mark) => m.point ?? m.box ?? m.stroke?.[0] ?? { x: w / 2, y: h / 2 }
-  const onFrame = (n: Note) => !n.range && frameAt(timeOf(n), o.fps) === o.frame()
+  const onFrame = (n: Note) => !n.range && o.layout().noteOn(n, o.frame())
   const inSpan = ({ start, end }: Range) => frameAt(start, o.fps) <= o.frame() && o.frame() < frameAt(end, o.fps)
   /** The Notes the list, the Frame and the Timeline show: all, or the open ones with Hide done on. */
   const shown = () => file.notes.filter((n) => !(hideDone && n.done))
@@ -171,8 +190,10 @@ export function wireNotes(o: Options) {
     marks.classList.toggle('adding', !!on)
     noteBtn.setAttribute('aria-pressed', String(on === 'note'))
     penBtn.setAttribute('aria-pressed', String(on === 'pen'))
+    o.turned()
   }
   const closePop = () => {
+    typed = ''
     // A hidden textarea keeps focus and would swallow the next N; hand focus back to the Note button.
     if (pop.contains(document.activeElement)) noteBtn.focus()
     // It shrinks back into its Mark (app.css) and is hidden once the shrink ends; at once when nothing shows yet.
@@ -181,18 +202,73 @@ export function wireNotes(o: Options) {
     if (getComputedStyle(pop).opacity === '0') pop.hidden = true
     draft = editing = undefined
     setAdding(false) // also takes the draft span off the Timeline
+    menusChanged()
   }
   const toggle = (mode: 'note' | 'pen') => {
+    o.show() // the Note lands there, and so does why it cannot
+    if (popOpen()) return // the pencil stays on for more lines of the same Note
     if (adding === mode) return setAdding(false)
     if (o.paused()) return tell(PAUSED)
     if (!readable) return say('Notes are off until notes.json can be read')
-    if (popOpen()) return
     o.pause()
     setAdding(mode)
   }
 
+  /** The popover holds text no save has: only its own Cancel or Escape throws that away. */
+  const unsaved = () => {
+    const said = text.value.trim()
+    return popOpen() && !!said && said !== file.notes.find((n) => n.n === editing)?.text
+  }
+  // The page also goes by itself: a new size or fps, another Project, a reload.
+  const KEPT = `note-draft ${o.dir}`
+  window.addEventListener('pagehide', () => {
+    const note = file.notes.find((n) => n.n === editing)
+    if (!unsaved() || !(draft || note)) return
+    const { scene, sceneTime, time, frame, scenes } = draft?.here ?? note!
+    const { point, box, stroke, range } = draft?.mark ?? note!
+    const kept: Kept = { text: text.value, editing, here: { scene, sceneTime, time, frame, scenes }, mark: { point, box, stroke, range } as Mark, size: o.size }
+    try {
+      sessionStorage.setItem(KEPT, JSON.stringify({ ...kept, frame: draft?.frame?.toDataURL('image/jpeg', 0.92) }))
+    } catch {
+      sessionStorage.setItem(KEPT, JSON.stringify(kept)) // a picture too big to keep, or one the page may not read: the text matters more
+    }
+  })
+  /** Puts such a Note back as it was being typed, on its own Frame. For once the Scenes and the Notes are there. */
+  const resume = async () => {
+    await writing
+    const json = sessionStorage.getItem(KEPT)
+    if (!json || popOpen()) return
+    const { text: said, here: was, size, frame, ...kept } = JSON.parse(json) as Kept
+    const [x, y] = [w / size.w, h / size.h]
+    const to = (p: Point): Point => ({ x: Math.round(p.x * x), y: Math.round(p.y * y) })
+    const { point, box, stroke, range } = kept.mark
+    const mark = (point ? { point: to(point) } : box ? { box: { ...to(box), w: Math.round(box.w * x), h: Math.round(box.h * y) } } : stroke ? { stroke: stroke.map((p) => ({ ...p, ...to(p) })) } : { range }) as Mark
+    const here = { ...was, frame: frameAt(was.time, o.fps) }
+    const picture = frame ? await pictureOf(frame).catch(() => null) : null
+    sessionStorage.removeItem(KEPT)
+    const at = o.layout().noteTime({ ...here, ...mark })
+    if (Number.isFinite(at)) o.seek(at)
+    const note = file.notes.find((n) => n.n === kept.editing)
+    if (note) editing = note.n
+    else {
+      draft = { here, mark, frame: picture }
+      span = mark.range
+      o.changed()
+      showDraft(mark)
+    }
+    openPop(label(note?.n ?? file.next, here, mark), said, mark)
+  }
+  const pictureOf = async (url: string) => {
+    const img = Object.assign(new Image(), { src: url })
+    await img.decode()
+    const out = Object.assign(document.createElement('canvas'), { width: w, height: h })
+    out.getContext('2d')!.drawImage(img, 0, 0, w, h)
+    return out
+  }
+
   // The popover sits beside the Mark, kept inside the viewer, and grows out of the Mark.
-  const openPop = (title: string, value: string, at: Point) => {
+  const openPop = (title: string, value: string, mark: Mark) => {
+    const at = anchor(mark)
     const view = pop.parentElement!.getBoundingClientRect()
     const frame = marks.getBoundingClientRect()
     const x = frame.left - view.left + (at.x / w) * frame.width
@@ -200,17 +276,31 @@ export function wireNotes(o: Options) {
     const was = popAt
     popAt = `${x},${y}`
     pop.hidden = false
+    $('note-pop-title').textContent = title // before it is measured: a long one takes two lines
     const left = Math.max(0, Math.min(x + 20, view.width - pop.offsetWidth))
-    const top = Math.max(0, Math.min(y + 14, view.height - pop.offsetHeight))
+    const [low, above] = [view.height - pop.offsetHeight, y - 14 - pop.offsetHeight]
+    // No room under a Mark it cannot stand beside: over it, so the Mark still shows.
+    const top = y + 14 > low && left < x + 20 && above >= 0 ? above : Math.max(0, Math.min(y + 14, low))
+    const [atX, atY] = mark.stroke ? awayFrom(mark.stroke, frame, view) : [left, top]
     // Mid-shrink at the same Mark it reverses from the live scale; at another Mark it is hidden first (the read
     // applies it), so it grows from there instead of jumping across.
     if (pop.classList.contains('closing') && was !== popAt) (pop.hidden = true), pop.offsetWidth, (pop.hidden = false)
     pop.classList.remove('closing')
     pop.inert = false
-    Object.assign(pop.style, { left: `${left}px`, top: `${top}px`, transformOrigin: `${x - left}px ${y - top}px` })
-    $('note-pop-title').textContent = title
+    Object.assign(pop.style, { left: `${atX}px`, top: `${atY}px`, transformOrigin: `${x - atX}px ${y - atY}px` })
+    $('note-undo').hidden = !draft?.mark.stroke
     text.value = value
     text.focus()
+    o.turned()
+    menusChanged()
+  }
+  /** In the corner furthest from a drawing, so another line can go beside the first. */
+  const awayFrom = (stroke: Stroke, frame: DOMRect, view: DOMRect) => {
+    const middle = (all: number[], from: number, scale: number) => from + ((Math.min(...all) + Math.max(...all)) / 2) * scale
+    const x = middle(stroke.map((p) => p.x), frame.left - view.left, frame.width / w)
+    const y = middle(stroke.map((p) => p.y), frame.top - view.top, frame.height / h)
+    const [right, top, low] = [view.width - pop.offsetWidth, frame.top - view.top, Math.max(0, frame.bottom - view.top - pop.offsetHeight)]
+    return [x > view.width / 2 ? 0 : right, y > top + frame.height / 2 ? top : low]
   }
   const label = (n: number, at: Pick<Here, 'scene' | 'sceneTime'>, m: Mark) =>
     `Note ${n} · ${at.scene} · ${at.sceneTime.toFixed(2)}s · ${kindOf(m)}` +
@@ -239,9 +329,11 @@ export function wireNotes(o: Options) {
     if (mark.box) g.strokeRect(mark.box.x, mark.box.y, mark.box.w, mark.box.h)
     if (mark.stroke) {
       g.lineCap = g.lineJoin = 'round'
-      g.beginPath()
-      for (const p of mark.stroke) g.lineTo(p.x, p.y)
-      g.stroke()
+      for (const line of linesOf(mark.stroke)) {
+        g.beginPath()
+        for (const p of line) g.lineTo(p.x, p.y)
+        g.stroke()
+      }
     }
     const at = anchor(mark)
     g.beginPath()
@@ -266,13 +358,29 @@ export function wireNotes(o: Options) {
     if (o.paused()) return (setAdding(false), tell(PAUSED)) // a mode left on from before the Export
     const crossed = mark.range && o.layout().scenesIn(mark.range)
     const here = { ...o.here(mark.range?.start), ...(crossed && crossed.length > 1 && { scenes: crossed }) }
-    draft = { here, mark, frame: mark.range ? null : copyFrame() }
-    setAdding(false)
+    const loading = mark.range ? undefined : o.loading()
+    const placed: NonNullable<typeof draft> = (draft = { here, mark, frame: mark.range || loading ? null : copyFrame() })
+    placed.late = loading?.then(() => void (placed.frame = copyFrame()))
+    setAdding(mark.stroke ? 'pen' : false) // a drawing may have more lines
     span = mark.range // shows on the Timeline while its text is typed
     o.changed()
     showDraft(mark)
-    openPop(label(file.next, here, mark), '', anchor(mark))
+    openPop(label(file.next, here, mark), typed, mark)
+    typed = ''
   }
+  /** The drawing being typed about, with other lines: none left, and the pencil waits for a new first one. */
+  const redraw = (stroke: Stroke) => {
+    if (!stroke.length) {
+      const words = text.value
+      closePop()
+      typed = words
+      return setAdding('pen')
+    }
+    draft!.mark = { stroke }
+    showDraft(draft!.mark)
+    openPop(label(file.next, draft!.here, draft!.mark), text.value, draft!.mark)
+  }
+  const undoLine = () => redraw(linesOf(draft!.mark.stroke!).slice(0, -1).flat())
 
   // One write or reload at a time. Each write is merged with notes.json as it is on disk right then (mergeNotes), so
   // neither a quick second edit nor Claude's last write is undone. Resolves true once on disk.
@@ -291,8 +399,9 @@ export function wireNotes(o: Options) {
         // mid-write, so that window is likeliest right then.
         const merged = mergeNotes(file, mine.next, await readNotes())
         await kapecut.notes.write(JSON.stringify(merged, null, 2) + '\n')
-        if (n && png === null) await kapecut.notes.image(n, null)
-        file = merged
+        file = merged // on disk from here on, whatever becomes of the picture
+        // A picture that stays is of no Note: its number is never given again.
+        if (n && png === null) await kapecut.notes.image(n, null).catch((e) => console.warn(`[kapecut] Could not delete notes/note-${n}.png:`, e))
         ok = true
         fresh = mine.enters
         say('')
@@ -318,8 +427,11 @@ export function wireNotes(o: Options) {
         const n = editing
         saved = await save((f) => ({ next: editNote(f, n, { text: said }, now) }))
       } else if (draft) {
-        const { here, mark, frame } = draft
+        const placed = draft
+        const { here, mark } = placed
         saved = await save(async (f) => {
+          await placed.late?.catch(() => {})
+          const { frame } = placed
           const n = (added = f.next)
           // A failed capture (broken Scene, tainted canvas) costs only the picture: the Note is saved without `image`.
           const png = frame && (await picture(frame, mark, n).catch(() => null))
@@ -334,8 +446,16 @@ export function wireNotes(o: Options) {
     if (saved) closePop() // a failed write keeps the popover and the typed text, so Save can be tried again
   })
   $('note-cancel').addEventListener('click', closePop)
+  $('note-undo').addEventListener('click', undoLine)
   noteBtn.addEventListener('click', () => toggle('note'))
   penBtn.addEventListener('click', () => toggle('pen'))
+  const canAdd = () => !o.paused() && readable && !popOpen()
+  provide({
+    note: { run: () => toggle('note'), enabled: canAdd, refused: () => toggle('note') }, // toggle says why not
+    pen: { run: () => toggle('pen'), enabled: canAdd, refused: () => toggle('pen') },
+    'hide-done': { run: () => hideBtn.click(), checked: () => hideDone },
+    'fix-prompt': { run: () => copyBtn.click(), enabled: () => !copyBtn.disabled, label: () => (isOurs() ? ASK_LABELS.notes : 'Copy Fix prompt') },
+  })
 
   const toDesign = (e: PointerEvent): Point => {
     const r = marks.getBoundingClientRect()
@@ -352,6 +472,8 @@ export function wireNotes(o: Options) {
   marks.addEventListener('pointerdown', (e) => {
     if (!adding || e.button !== 0) return
     marks.setPointerCapture(e.pointerId)
+    if (draft && o.frame() !== draft.here.frame) o.seek(draft.here.time) // one Note is about one Frame
+    pop.classList.toggle('away', !!draft)
     drag = { at: toDesign(e), x: e.clientX, y: e.clientY }
     if (adding === 'pen') stroke = [drag.at]
   })
@@ -362,7 +484,7 @@ export function wireNotes(o: Options) {
     const last = stroke.at(-1)!
     if (Math.hypot(p.x - last.x, p.y - last.y) < STEP * Math.max(w, h)) return // keeps notes.json small on a long stroke
     stroke.push(p)
-    showDraft({ stroke })
+    showDraft({ stroke: withLine(draft?.mark.stroke ?? [], stroke) })
   })
   marks.addEventListener('pointerup', (e) => {
     if (!drag) return
@@ -371,7 +493,9 @@ export function wireNotes(o: Options) {
     if (s && far && (end.x !== s.at(-1)!.x || end.y !== s.at(-1)!.y)) s.push(end) // where the pen lifted, even if close
     const at = drag.at
     drag = stroke = undefined
+    pop.classList.remove('away')
     if (!s) return place(far ? { box: boxOf(at, end) } : { point: at })
+    if (draft) return redraw(far ? withLine(draft.mark.stroke!, s) : draft.mark.stroke!)
     if (far) return place({ stroke: s })
     preview = undefined // a tap draws no line; the pencil stays on for another try
     draw()
@@ -379,19 +503,20 @@ export function wireNotes(o: Options) {
   // A pen or touch gesture the OS takes back drops the drag; adding mode stays on for another try.
   marks.addEventListener('pointercancel', () => {
     drag = stroke = preview = undefined
-    draw()
+    pop.classList.remove('away')
+    draft ? showDraft(draft.mark) : draw()
   })
 
-  // The transport's own keys (space, arrows) live in main.ts and skip a focused textarea, so typing a Note never plays.
+  // N, P and the transport's keys are commands (menus/commands.ts), which skip a focused textarea, so typing a Note never plays.
   window.addEventListener('keydown', (e) => {
     if (e.target === text) {
       if (e.key === 'Enter' && !e.shiftKey) (e.preventDefault(), pop.requestSubmit())
       else if (e.key === 'Escape') closePop()
+      // Nothing typed to take back: the last line then
+      else if (e.key.toLowerCase() === 'z' && (e.ctrlKey || e.metaKey) && !e.shiftKey && !text.value && draft?.mark.stroke) (e.preventDefault(), undoLine())
       return
     }
     if (e.key === 'Escape' && (adding || popOpen())) return closePop()
-    const mode = ({ n: 'note', p: 'pen' } as const)[e.key.toLowerCase() as 'n' | 'p']
-    if (mode && !e.ctrlKey && !e.metaKey && !e.altKey && !popOpen()) return (e.preventDefault(), toggle(mode))
     // Keyboard spans: [ on the first Frame, the arrows to the last, ] there.
     if (e.key === '[' && adding === 'note') return (keyFrom = o.frame()), draw()
     if (e.key === ']' && keyFrom !== undefined) return place({ range: spanOf(keyFrom, o.frame(), o.fps) })
@@ -409,6 +534,7 @@ export function wireNotes(o: Options) {
     list.replaceChildren(
       ...shown().map((note) => {
         const li = document.createElement('li')
+        li.dataset.n = String(note.n)
         li.innerHTML =
           '<button class="jump"><span class="pin"></span><span class="text"><span class="said"></span><span class="eyebrow"></span></span></button>' +
           `<div class="acts"><button class="done"></button><button class="edit">${icon('edit')}Edit</button><button class="del">${icon('delete')}Delete</button></div>`
@@ -442,11 +568,12 @@ export function wireNotes(o: Options) {
         }
         jump.addEventListener('click', jumpTo)
         edit.addEventListener('click', () => {
+          if (unsaved()) return (text.focus(), tell('Save it first'))
           closePop()
           jumpTo()
           editing = note.n
           const m = markOf(note)
-          openPop(label(note.n, note, m), note.text, anchor(m))
+          openPop(label(note.n, note, m), note.text, m)
         })
         del.addEventListener('click', () => {
           if (editing === note.n) closePop()
@@ -457,22 +584,24 @@ export function wireNotes(o: Options) {
     )
     draw()
     o.changed()
+    menusChanged()
   }
   const copyLabel = () => {
     const open = readable ? openNotes().length : 0 // an unreadable notes.json has no count to trust
     copyBtn.disabled = !readable || !open
     const shows = copied?.of === openNotes().join() && !copyBtn.disabled // the open Notes changed or none are left: the count wins
     copyBtn.classList.toggle('copied', shows)
-    copyBtn.querySelector('span')!.textContent = shows ? 'Copied' : `Copy Prompt${open ? ` · ${open} open` : ''}`
+    copyBtn.querySelector('span')!.textContent = shows ? (isOurs() ? 'Asked' : 'Copied') : `${isOurs() ? 'Ask your AI' : 'Copy Prompt'}${open ? ` · ${open} open` : ''}`
   }
 
+  onOurs(copyLabel)
   hideBtn.addEventListener('click', () => ((hideDone = !hideDone), renderList()))
   $('notes-foot').hidden = false
   // Queued behind any save, so a Done or Delete clicked just before is in the list it copies.
   copyBtn.addEventListener('click', () =>
     void writing.then(async () => {
       const open = openNotes()
-      if (!(await o.copyPrompt(open))) return
+      if (!(await o.fix(open))) return
       clearTimeout(copied?.until)
       copied = { until: setTimeout(() => ((copied = undefined), copyLabel()), HOLD), of: open.join() }
       copyBtn.classList.remove('copied'), copyBtn.offsetWidth // a second copy pops its check in again
@@ -480,26 +609,33 @@ export function wireNotes(o: Options) {
     }),
   )
 
-  /** notes.json from disk: at open, and each time someone else (Claude) writes it. Queued behind any write. */
-  const reload = () =>
-    (writing = writing.then(async () => {
+  /** notes.json from disk: at open, and each time someone else (Claude) writes it. Queued behind any write. Resolves to
+   * the Notes, by number, it newly marks done. */
+  const reload = () => {
+    const read = writing.then(async () => {
+      const open = readable ? openNotes() : []
       try {
         const disk = await readNotes()
         // Merged like a write (the user owns the list and text, Claude the done it changed), so an open edit keeps its
         // Note. At open, or after an unreadable file, there is nothing of the user's to keep: the file is taken as is.
         file = readable ? mergeNotes(file, file, disk) : parseNotes(disk)
-        if (!readable) say('') // clears only the read error, never a save error still true
+        if (!readable) (say(''), file.notes.length && o.prefer()) // clears only the read error, never a save error still true
         readable = true
       } catch (e) {
         readable = false
         say(`notes.json could not be read (${errorText(e)}). Fix or move it; Notes stay off until then`)
       }
       renderList()
-    }))
-  reload()
+      return open.filter((n) => file.notes.some((x) => x.n === n && x.done))
+    })
+    writing = read
+    return read
+  }
+  void reload()
 
   return {
     draw,
+    resume,
     reload,
     renderList,
     /** False while notes.json is unread or unreadable: every save would be refused. */
@@ -511,10 +647,10 @@ export function wireNotes(o: Options) {
         .filter((m) => Number.isFinite(m.start)),
       ...(span ? [{ n: file.next, done: false, ...span, draft: true }] : []),
     ],
-    /** The Notes that go when Scene `index` of `order` is deleted. */
-    onScene: (index: number, order: string[]) => notesOnScene(file.notes, index, order),
-    /** Scene `index` of `order` was deleted: its Notes go too, then their pictures. */
-    dropScene(index: number, order: string[]) {
+    /** The Notes that go when entry `index` of project.json's `order` is deleted. */
+    onScene: (index: number, order: SceneEntry[]) => notesOnScene(file.notes, index, order),
+    /** Entry `index` of `order` was deleted: its Notes go too, then their pictures. */
+    dropScene(index: number, order: SceneEntry[]) {
       let gone: Note[] = []
       return save((f) => {
         gone = notesOnScene(f.notes, index, order)
@@ -524,6 +660,8 @@ export function wireNotes(o: Options) {
         for (const n of ok ? gone.filter((n) => n.image) : []) await kapecut.notes.image(n.n, null).catch((e) => say(`Could not delete notes/note-${n.n}.png: ${errorText(e)}`))
       })
     },
+    /** A Note is being put in or typed. */
+    busy: () => !!adding || popOpen(),
     /** A drag on the Timeline picks a span instead of only seeking. */
     picksSpan: () => adding === 'note' && !popOpen(),
     /** A Timeline drag is over Frames a to b. Ignored once Note mode is left (Escape, N) mid-drag. */

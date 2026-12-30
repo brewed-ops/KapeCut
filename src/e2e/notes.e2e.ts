@@ -1,8 +1,9 @@
 import { expect, test, type Page } from '@playwright/test'
 import { boxesOf } from './box'
 import { launch } from './launch'
+import { pick } from './menu'
 import { pngPixel } from './scene-pixel'
-import { existsSync, mkdtempSync, readdirSync, readFileSync, realpathSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, writeFileSync } from 'node:fs'
 import { rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -28,6 +29,7 @@ test.afterEach(() => Promise.all(profiles.splice(0).map((d) => rm(d, { recursive
 
 async function open(dir: string, userData: string) {
   const { app, page } = await launch({ project: dir, userData })
+  await page.setViewportSize({ width: 1280, height: 800 }) // a small screen (macOS CI) opens a window under 1200 px, where Notes is a tab
   // On CI's small screen the OS shrinks the window after it opens: wait for the Frame to stop moving, or a stroke drawn
   // mid-resize lands off its target (#68: "37 vs 40").
   const box = () => page.locator('#marks').boundingBox().then((b) => JSON.stringify(b))
@@ -97,7 +99,8 @@ test('done Notes: Claude marks one live, the user marks and undoes, a filter hid
   await expect(items.nth(0).locator('.pin.done svg')).toBeVisible({ timeout: 1000 })
   await expect(items.nth(0)).toHaveClass(/done/)
   await expect(items).toHaveCount(2)
-  expect(await fetched()).toEqual(['GET /project/notes.json']) // the Notes reloaded, no Scene did
+  // The Notes reloaded, no Scene did. b.html is the Code panel's one read: Edit went to the Note's Frame.
+  expect(await fetched()).toEqual(['GET /project/b.html', 'GET /project/notes.json'])
   await expect(page.locator('#note-pop textarea')).toHaveValue('Warmer, more orange')
   await page.keyboard.press('Enter')
   await expect.poll(() => readNotes(dir)?.notes.map((n: { done: boolean; text: string }) => [n.text, n.done])).toEqual([
@@ -134,6 +137,7 @@ test('done Notes: Claude marks one live, the user marks and undoes, a filter hid
   await expect(page.locator('#note-lane .marker')).toHaveText(['1']) // the Timeline hides it too
   await page.getByRole('button', { name: 'Set Note 1 done' }).click() // now every Note is done and hidden
   await expect(items).toHaveCount(0)
+  await page.getByRole('tab', { name: 'Notes', exact: true }).click() // beside the Crew log, which shows first without Notes
   await expect(page.locator('#notes-empty')).toBeVisible()
   await expect(page.locator('#notes-empty')).toContainText('Every Note is done')
   await page.locator('#hide-done').click()
@@ -184,6 +188,7 @@ test('point and box Notes: notes.json, PNGs, pins on their Frame, list jump, edi
   const dir = twoScenes()
   const userData = profile()
   let { app, page } = await open(dir, userData)
+  await page.getByRole('tab', { name: 'Notes', exact: true }).click() // beside the Crew log, which shows first without Notes
   await expect(page.locator('#notes-empty')).toBeVisible()
   await page.evaluate(() => {
     ;(window as any).loads = 0
@@ -313,6 +318,133 @@ test('point and box Notes: notes.json, PNGs, pins on their Frame, list jump, edi
   await app.close()
 })
 
+test('a Note placed while its Scene opens again has the picture of what was saved', async () => {
+  const dir = twoScenes()
+  const { app, page } = await open(dir, profile())
+  try {
+    await seekFrame(page, 5)
+    // Saved by an AI, and slow to open: for 1.5 s its canvas is there and empty.
+    writeFileSync(join(dir, 'a.html'), sceneHtml('#0000ff').replace('window.TOTAL', 'window.ready = new Promise((r) => setTimeout(r, 1500))\n  window.TOTAL'))
+    await expect.poll(() => page.locator('iframe[data-scene="a.html"]').evaluate((f: HTMLIFrameElement) => !!(f.contentWindow as unknown as { ready?: unknown }).ready)).toBe(true)
+    await page.keyboard.press('n')
+    await page.locator('#marks').click()
+    await page.locator('#note-pop textarea').fill('Here')
+    await page.keyboard.press('Enter')
+    await expect.poll(() => readNotes(dir)?.notes?.[0]).toMatchObject({ scene: 'a.html', frame: 5, image: 'notes/note-1.png' })
+    expect(await pngPixel(page, 'notes/note-1.png', 180, 180)).toEqual([200, 200, 0, 0, 255])
+  } finally {
+    await app.close()
+    await rm(dir, { recursive: true, force: true, maxRetries: 10 })
+  }
+})
+
+test('a deleted Note stays deleted when its picture cannot be', async () => {
+  const dir = twoScenes()
+  const { app, page } = await open(dir, profile())
+  try {
+    const add = async (text: string) => {
+      await page.keyboard.press('n')
+      await page.mouse.click(...(await onFrame(page, 50, 60)))
+      await page.locator('#note-pop textarea').fill(text)
+      await page.keyboard.press('Enter')
+      await expect(page.locator('#note-pop')).toBeHidden()
+    }
+    await add('one')
+    // A folder in the picture's place refuses the delete on every OS, as a picture held open does on Windows (notes-files.test.ts).
+    const picture = join(dir, 'notes/note-1.png')
+    await rm(picture)
+    mkdirSync(join(picture, 'held'), { recursive: true })
+    await page.getByRole('button', { name: 'Delete Note 1' }).click()
+    await expect.poll(() => readNotes(dir).notes).toEqual([])
+    await expect(page.locator('#note-list li')).toHaveCount(0)
+    await expect(page.locator('#notes-status')).toHaveText('')
+    await add('two')
+    expect(readNotes(dir).notes.map((n: { n: number; text: string }) => [n.n, n.text])).toEqual([[2, 'two']])
+  } finally {
+    await app.close()
+  }
+})
+
+test('a half-typed Note outlives Edit on another, a new size and another Project, and shows up in no other film', async () => {
+  const [dir, other] = [twoScenes(), twoScenes()]
+  const { app, page } = await open(dir, profile())
+  const box = page.locator('#note-pop textarea')
+  const at = (f: number) => expect(page.locator('#frame-no')).toHaveText(`F ${f}`)
+  const go = async (to: string) => {
+    await app.evaluate(({ dialog }, to) => {
+      dialog.showOpenDialog = (async () => ({ canceled: false, filePaths: [to] })) as typeof dialog.showOpenDialog
+    }, to)
+    await page.evaluate(() => ((window as any).before = true))
+    await pick(page, 'File', 'Open folder...')
+    await fresh()
+  }
+  const fresh = async () => {
+    await expect.poll(() => page.evaluate(() => (window as any).before ?? 'new').catch(() => null)).toBe('new')
+    await expect(page.locator('#export')).toBeEnabled({ timeout: 15_000 })
+  }
+  const save = (more: object) => writeFileSync(join(dir, 'project.json'), JSON.stringify({ size: { w: 200, h: 200 }, fps: 30, scenes: ['a.html', 'b.html'], ...more }))
+  try {
+    await seekFrame(page, 5)
+    await page.keyboard.press('n')
+    await page.mouse.click(...(await onFrame(page, 50, 60)))
+    await box.fill('First')
+    await page.keyboard.press('Enter')
+    await expect(page.locator('#note-pop')).toBeHidden()
+
+    // Edit on another Note: the text stays, with the focus and a word on why.
+    await seekFrame(page, 20)
+    await page.keyboard.press('n')
+    await page.mouse.click(...(await onFrame(page, 100, 100)))
+    await box.fill('Half a thou')
+    await page.getByRole('button', { name: 'Edit Note 1' }).click()
+    await expect(box).toHaveValue('Half a thou')
+    await expect(box).toBeFocused()
+    await expect(page.locator('#notes-told')).toHaveText('Save it first')
+    expect(await page.locator('#notes-told').evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0) // all of it shows
+    if (process.env.KAPECUT_WALK) await page.screenshot({ path: join(process.env.KAPECUT_WALK, 'note-kept.png') })
+    await at(20)
+
+    // The Agent changes the size and the fps: the page opens anew, the Note is still being typed.
+    await page.evaluate(() => ((window as any).before = true))
+    save({ size: { w: 400, h: 400 }, fps: 60 })
+    await fresh()
+    await expect(box).toBeVisible()
+    await expect(box).toHaveValue('Half a thou')
+    await expect(box).toBeFocused()
+    if (process.env.KAPECUT_WALK) await page.screenshot({ path: join(process.env.KAPECUT_WALK, 'note-back.png') })
+
+    // Another Project has none of it; back in this one it is there again.
+    await go(other)
+    await expect(page.locator('#note-pop')).toBeHidden()
+    await go(dir)
+    await expect(box).toHaveValue('Half a thou')
+    await box.fill('Half a thought')
+    await page.keyboard.press('Enter')
+    await expect(page.locator('#note-pop')).toBeHidden()
+    // On the same spot and moment of the new film, with the picture the user marked.
+    expect(readNotes(dir).notes[1]).toMatchObject({ n: 2, text: 'Half a thought', scene: 'b.html', point: { x: 200, y: 200 }, frame: 40, image: 'notes/note-2.png' })
+    expect(readNotes(dir).notes[1].sceneTime).toBeCloseTo(5 / 30, 5)
+    expect(existsSync(join(dir, 'notes/note-2.png'))).toBe(true)
+    expect(readNotes(other)).toBeNull()
+
+    // An edit half made is one too, and once saved nothing comes back.
+    await page.getByRole('button', { name: 'Edit Note 1' }).click()
+    await box.fill('First, but bigger')
+    await page.evaluate(() => ((window as any).before = true))
+    save({})
+    await fresh()
+    await expect(box).toHaveValue('First, but bigger')
+    await page.keyboard.press('Enter')
+    await expect.poll(() => readNotes(dir).notes.map((n: { n: number; text: string }) => [n.n, n.text])).toEqual([[1, 'First, but bigger'], [2, 'Half a thought']])
+    await page.evaluate(() => ((window as any).before = true))
+    save({ fps: 60 })
+    await fresh()
+    await expect(page.locator('#note-pop')).toBeHidden()
+  } finally {
+    await app.close()
+  }
+})
+
 // Screen x of Project time t on the Timeline, and a y on its Scene strips.
 async function onTimeline(page: Page, t: number) {
   const r = (await page.locator('#tl-track').boundingBox())!
@@ -320,10 +452,62 @@ async function onTimeline(page: Page, t: number) {
   return [r.x + t * r.width, s.y + s.height / 2] as const // the video is 1 s long
 }
 
+test('one drawing holds several lines, and the last one can be undone while it is drawn', async () => {
+  const dir = twoScenes()
+  const { app, page } = await open(dir, profile())
+  const line = async (...at: [number, number][]) => {
+    await page.mouse.move(...(await onFrame(page, ...at[0])))
+    await page.mouse.down()
+    for (const [x, y] of at.slice(1)) await page.mouse.move(...(await onFrame(page, x, y)))
+    await page.mouse.up()
+  }
+  const [lines, words, undo] = [page.locator('#marks .stroke polyline'), page.locator('#note-pop textarea'), page.getByRole('button', { name: 'Undo line' })]
+  await seekFrame(page, 5)
+  await page.keyboard.press('p')
+  await line([20, 20], [60, 40])
+  await expect(words).toBeFocused() // to type at once, as with one line
+  await expect(page.locator('#pen')).toHaveAttribute('aria-pressed', 'true')
+  await words.fill('These two')
+  await line([100, 60], [140, 60])
+  await line([20, 90], [60, 90])
+  await expect(lines).toHaveCount(3)
+  await expect(words).toHaveValue('These two')
+  await undo.click()
+  await expect(lines).toHaveCount(2)
+  // With nothing typed the keys of Undo do it too; the only line undone leaves the pencil on
+  await words.fill('')
+  await page.keyboard.press('ControlOrMeta+z')
+  await expect(lines).toHaveCount(1)
+  await words.fill('These two')
+  await undo.click()
+  await expect(page.locator('#note-pop')).toBeHidden()
+  await expect(page.locator('#marks > *')).toHaveCount(0)
+  await expect(page.locator('#pen')).toHaveAttribute('aria-pressed', 'true')
+  // From another Frame a second line goes back to that of the first
+  await line([20, 20], [60, 20])
+  await expect(words).toHaveValue('These two')
+  await seekFrame(page, 9)
+  await line([100, 60], [140, 60])
+  await expect(page.locator('#frame-no')).toHaveText('F 5')
+  await words.press('Enter')
+  await expect(page.locator('#note-pop')).toBeHidden()
+  await expect(page.locator('#pen')).toHaveAttribute('aria-pressed', 'false')
+  await expect.poll(() => readNotes(dir)?.notes?.length).toBe(1)
+  const [note] = readNotes(dir).notes
+  expect(note.stroke.map((p: { lift?: true }) => !!p.lift)).toEqual([false, false, true, false])
+  // In the picture too: each line, and nothing between them
+  const ACCENT = [240, 167, 38]
+  expect(await pngPixel(page, 'notes/note-1.png', 45, 20)).toEqual([200, 200, ...ACCENT])
+  expect(await pngPixel(page, 'notes/note-1.png', 120, 60)).toEqual([200, 200, ...ACCENT])
+  expect(await pngPixel(page, 'notes/note-1.png', 80, 40)).toEqual([200, 200, 255, 0, 0])
+  await app.close()
+})
+
 test('pencil stroke and span Notes: notes.json shapes, stroke on Frame and PNG, Timeline marker and bar, jumps, done dimmed', async () => {
   const dir = twoScenes()
   const userData = profile()
   let { app, page } = await open(dir, userData)
+  await page.getByRole('tab', { name: 'Notes', exact: true }).click() // beside the Crew log, which shows first without Notes
   await expect(page.locator('#notes-empty')).toBeVisible()
 
   // Pencil stroke on Frame 5 (a.html), started with P.
@@ -481,6 +665,7 @@ test('a span follows its start Scene on re-order, flagged once the Scenes it cro
   const item = page.locator('#note-list li')
   const bar = page.locator('#note-lane .span')
   await expect(bar).toHaveText(['1'])
+  await pick(page, 'Crew', 'Live cursors') // off: with them on, the Crew carries a save of the Agent there (#118)
 
   // c, a, b: a.html starts at Frame 15, so the bar is Frames 25 to 34, still on the a to b cut at Frame 30.
   order('c.html', 'a.html', 'b.html')

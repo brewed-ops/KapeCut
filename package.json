@@ -1,6 +1,6 @@
 {
   "name": "kapecut",
-  "version": "0.0.5",
+  "version": "0.1.0",
   "private": true,
   "description": "Desktop video editor where your AI Agent writes every scene as code",
   "license": "SEE LICENSE IN LICENSE",
@@ -12,14 +12,24 @@
     "dev": "electron-vite dev",
     "build": "electron-vite build",
     "start": "electron-vite preview",
+    "hooks": "git config core.hooksPath scripts/hooks",
     "typecheck": "tsc --noEmit",
     "test": "vitest run --dir src",
     "e2e": "electron-vite build && playwright test",
     "shot": "electron-vite build && node scripts/shot.mjs",
     "shot:states": "electron-vite build && node scripts/shot-states.mjs",
+    "shot:wide": "node scripts/shot-wide.mjs",
+    "shot:sizes": "node scripts/shot-sizes.mjs",
     "dist": "electron-vite build && electron-builder --publish never",
     "shot:readme": "electron-vite build && node scripts/readme-shot.mjs",
+    "film:readme": "electron-vite build && node scripts/readme-shot.mjs film",
     "footage:demo": "electron-vite build && node scripts/demo-footage.mjs",
+    "shot:style": "electron-vite build && node scripts/shot-style.mjs",
+    "template:check": "electron-vite build && node scripts/check-template.mjs",
+    "template:video": "node scripts/template-video.mjs",
+    "wispy:copy": "node scripts/copy-wispy.mjs",
+    "template:clip": "electron-vite build && node scripts/template-clip.mjs",
+    "measure:play": "electron-vite build && node scripts/measure-play.mjs",
     "smoke:packaged": "node scripts/smoke-packaged.mjs"
   },
   "dependencies": {
@@ -28,7 +38,7 @@
   "devDependencies": {
     "@playwright/test": "^1.65.1",
     "@types/node": "^26.6.6",
-    "electron": "^45.4.1",
+    "electron": "^45.8.3",
     "electron-builder": "^26.18.0",
     "electron-vite": "^6.0.0",
     "mediabunny": "^1.66.2",
@@ -45,10 +55,18 @@
       "output": "release"
     },
     "asar": false,
+    "electronFuses": {
+      "runAsNode": false,
+      "enableNodeOptionsEnvironmentVariable": false
+    },
     "files": [
       "out/**",
       "skills/kapecut/**",
-      "resources/logo/**"
+      "skills/templates/**",
+      "resources/logo/**",
+      "resources/licences/**",
+      "LICENSE",
+      "!**/node_modules/js-yaml/dist/**"
     ],
     "win": {
       "target": "nsis",
@@ -66,6 +84,9 @@
       "extendInfo": {
         "NSAppleEventsUsageDescription": "KapeCut opens Terminal to run a Setup install command you chose."
       }
+    },
+    "dmg": {
+      "format": "UDBZ"
     },
     "publish": {
       "provider": "github",

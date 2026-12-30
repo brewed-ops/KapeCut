@@ -1,4 +1,6 @@
 import { expect, it } from 'vitest'
+import type { Mix } from '../viewer/joins'
+import { sceneLayout, type SceneState } from '../viewer/scene-layout'
 import { drawEachFrame } from './draw-each-frame'
 
 // Scenes that log each draw as "<name> draw <Scene time>"; add logs "add <name> <video time> <duration>".
@@ -8,7 +10,10 @@ function recorder(lengths: Record<string, number>) {
   return { log, scenes, add: async (s: { name: string }, t: number, d: number) => void log.push(`add ${s.name} ${t} ${d}`) }
 }
 const run = (r: ReturnType<typeof recorder>, onProgress: (p: number) => void = () => {}, signal = new AbortController().signal) =>
-  drawEachFrame({ scenes: r.scenes, fps: 30, add: r.add, signal, onProgress })
+  film(r, r.scenes.map(({ name: file, total }) => ({ file, total })), onProgress, signal)
+// Strips of the recorder's Scenes, each drawn on the one page it has.
+const film = (r: ReturnType<typeof recorder>, strips: SceneState[], onProgress: (p: number) => void = () => {}, signal = new AbortController().signal) =>
+  drawEachFrame<(typeof r.scenes)[number]>({ layout: sceneLayout(strips, 30), page: (file) => r.scenes.find((s) => s.name === file)!, fps: 30, add: r.add, signal, onProgress })
 
 it('draws then encodes every Frame at its exact Scene time, TOTAL x fps of them', async () => {
   const r = recorder({ a: 0.1 })
@@ -44,11 +49,46 @@ it('skips a Scene of length 0, as the viewer does', async () => {
   expect(r.log.filter((l) => l.startsWith('add'))).toEqual(['add b 0 0.03333333333333333', 'add b 0.03333333333333333 0.03333333333333333'])
 })
 
+it('draws the moments each Strip shows: trimmed, sped up, held, off, on the one page its Scene has', async () => {
+  const r = recorder({ a: 1, b: 1 })
+  const [a, b] = [{ file: 'a', total: 1 }, { file: 'b', total: 1 }]
+  await film(r, [{ ...a, from: 0.5, to: 0.6 }, { ...b, off: true }, { ...b, to: 0.2, speed: 2 }, { ...a, hold: 0.3, length: 0.05 }])
+  const drawn = r.log.filter((l) => l.includes('draw')).map((l) => l.split(' draw '))
+  expect(drawn.map(([name]) => name).join('')).toBe('aaabbbaa')
+  ;[0.5, 0.5333, 0.5667, 0, 0.0667, 0.1333, 0.3, 0.3].forEach((t, i) => expect(+drawn[i][1]).toBeCloseTo(t, 3))
+})
+
+it('at a join asks for both moments at once, as the layout has them, also when a range begins in it', async () => {
+  const r = recorder({ a: 1, b: 1 })
+  const layout = sceneLayout([{ file: 'a', total: 1, to: 0.2 }, { file: 'b', total: 1, join: { kind: 'fade', length: 0.1 } }], 30)
+  const mix = async (m: Mix, page: (file: string) => (typeof r.scenes)[number]) => (r.log.push(`mix ${m.out.file} ${m.out.sceneTime.toFixed(3)} ${m.in.file} ${m.in.sceneTime.toFixed(3)} ${m.p}`), page(m.in.file))
+  const go = (range?: { from: number; to: number }) => drawEachFrame<(typeof r.scenes)[number]>({ layout, page: (file) => r.scenes.find((s) => s.name === file)!, mix, fps: 30, range, add: r.add, signal: new AbortController().signal, onProgress: () => {} })
+  await go()
+  const mixed = r.log.filter((l) => l.startsWith('mix'))
+  expect(mixed).toEqual(['mix a 0.167 b 0.000 0.25', 'mix a 0.200 b 0.000 0.5', 'mix a 0.233 b 0.033 0.75'])
+  expect(r.log.filter((l) => l.startsWith('add'))).toHaveLength(36)
+  expect(r.log.filter((l) => l.includes('draw'))).toHaveLength(33) // a mix draws for itself
+  r.log.length = 0
+  await go({ from: 6, to: 9 })
+  expect(r.log.filter((l) => !l.startsWith('add'))).toEqual([...mixed.slice(1), 'b draw 0.06666666666666667'])
+})
+
 it('stops before the next Frame once cancelled, in any Scene', async () => {
   const r = recorder({ a: 0.1, b: 1 })
   const ctl = new AbortController()
   await expect(run(r, () => r.log.filter((l) => l.startsWith('add b')).length === 2 && ctl.abort(), ctl.signal)).rejects.toThrow()
   expect(r.log.filter((l) => l.startsWith('add'))).toHaveLength(5)
+})
+
+it('draws only the Frames of a range, as the film has them, and the video starts at 0', async () => {
+  const r = recorder({ a: 0.1, b: 0.1 }) // 3 Frames each
+  const progress: number[] = []
+  const layout = sceneLayout([{ file: 'a', total: 0.1 }, { file: 'b', total: 0.1 }], 30)
+  const range = (from: number, to: number) => drawEachFrame<(typeof r.scenes)[number]>({ layout, page: (file) => r.scenes.find((s) => s.name === file)!, fps: 30, add: r.add, signal: new AbortController().signal, onProgress: (p) => progress.push(p), range: { from, to } })
+  await range(2, 4)
+  expect(r.log).toEqual(['a draw 0.06666666666666667', 'add a 0 0.03333333333333333', 'b draw 0', 'add b 0.03333333333333333 0.03333333333333333'])
+  expect(progress).toEqual([0.5, 1])
+  await expect(range(6, 9)).rejects.toThrow('The range is past the end of the film')
 })
 
 it('refuses a video with no length', async () => {

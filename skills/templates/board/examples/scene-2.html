@@ -1,0 +1,48 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="UTF-8" />
+    <title>Only ten</title>
+    <style>html, body { margin: 0; } canvas { display: block; }</style>
+  </head>
+  <body>
+    <canvas id="c" width="1080" height="1920"></canvas>
+    <script src="../kc-parts.js"></script>
+    <script src="../kape.js"></script>
+    <script src="../motion.js"></script>
+    <script>
+      const { W, H, S } = motion.page()
+      const { smooth, out, C } = motion
+      motion.speaker(null) // your own video instead of KAPE: motion.speaker(kcVideo('../speaker.mp4')), see style.md
+      const SAY = [[0.08, 0.36, "It's only", 0], [0.4, 0.68, 'ten', 1], [0.7, 1.1, 'rules.', 0]]
+
+      window.TOTAL = 1.6
+      window.EVENTS = [{ name: 'cut to the speaker', t: 0 }]
+      window.renderAt = kcParts(
+        [
+          { id: 'caption', lane: 'type', text: 'the word that is said', from: 0, x: W / 2 - S * 0.4, y: S * 1.2, w: S * 0.8, h: S * 0.06, size: S * 0.058, color: C.ink },
+          { id: 'speaker', lane: 'layout', label: 'the speaker', from: 0, x: S * 0.0625, y: S * 0, w: S * 0.875, h: S * 1.7778, color: C.lamp, startAt: 4.8 },
+        ],
+        motion.film((g, u, p) => {
+          const push = out(u / 1.6, 2)
+          motion.scene(g, u, p.speaker, {
+            box: { x: 0, y: 0, w: W, h: H, round: 0 },
+            eye: [W * 0.5, H * 0.43],
+            room: { z: 2.0 + 0.1 * push, x: 0.52 - 0.01 * push, y: 0.42 },
+            act: { pix: 6, say: SAY, blink: [1.2], pose: [[-9, 'finger-wag'], [0.4, 'shrug'], [1.12, 'look-up']] },
+            light: { board: 0.5, dark: 0.75 * smooth((u - 1.0) / 0.5) },
+            table: H - S * 0.12,
+            front: (g) => {
+              // the board comes down at the top: only its shadow and its edge are seen
+              const low = S * 0.3 * smooth((u - 0.98) / 0.6) ** 2
+              if (low > 1) motion.board(g, low)
+            },
+          })
+          motion.caption(g, u, p.caption, SAY)
+        }),
+      )
+      window.ready = motion.ready
+      motion.still()
+    </script>
+  </body>
+</html>
