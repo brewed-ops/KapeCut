@@ -24,7 +24,8 @@ export async function putFile(path: string, data: string | Uint8Array) {
   await writeAtomic(path, data).finally(() => forgetCopied(path))
 }
 export const putJson = (project: string, file: string, data: object) => putFile(filmPath(project, file), `${JSON.stringify(data, null, 1)}\n`)
-export async function readJson(path: string): Promise<any> {
+/** What a file says, null when there is none or it cannot be read. Anyone can write there: each reader checks what it uses. */
+export async function readJson(path: string): Promise<unknown> {
   try {
     const text = await retried(() => readFile(path, 'utf8'))
     return text.length < 2 ** 22 ? JSON.parse(text) : null
@@ -33,15 +34,20 @@ export async function readJson(path: string): Promise<any> {
   }
 }
 
+/** The fields of what readJson gave: none when it is no object. */
+export const fieldsOf = (json: unknown) => (typeof json === 'object' && json !== null ? json : {}) as Record<string, unknown>
+
 /** Whether the film surely has no Scenes yet: a project.json that cannot be read may have some. */
 export async function noScenes(project: string) {
   const file = join(project, 'project.json')
   const json = await readJson(file)
-  return json ? !json.scenes?.length : !existsSync(file)
+  if (json === null) return !existsSync(file)
+  const { scenes } = fieldsOf(json)
+  return !scenes || (Array.isArray(scenes) && !scenes.length)
 }
 /** The files of the Scenes in the film now, none while project.json cannot be read. */
 export async function scenesNow(project: string): Promise<string[]> {
-  const list = (await readJson(join(project, 'project.json')))?.scenes
+  const list = fieldsOf(await readJson(join(project, 'project.json'))).scenes
   return Array.isArray(list) ? list.map((s) => (typeof s === 'string' ? s : s?.file)).filter((f): f is string => typeof f === 'string') : []
 }
 
@@ -54,7 +60,7 @@ export type State = { step: 'film' | 'look' | 'done' | 'left'; faults: Fault[]; 
 export async function readState(project: string): Promise<State | null> {
   const json = await readToChange(filmPath(project, 'run.json'), 2 ** 22)
   const step = (['film', 'look', 'done', 'left'] as const).find((s) => s === json?.step)
-  if (!step) return null
+  if (!json || !step) return null
   const faults = (Array.isArray(json.faults) ? json.faults : []).filter((f: Fault) => FAULTS.includes(f?.kind) && typeof f.scene === 'string' && typeof f.why === 'string')
   return { step, faults, ...(json.changed === true && { changed: true }) }
 }
@@ -63,7 +69,7 @@ export const putState = (project: string, state: State) => putJson(project, 'run
 /** What waits for the AI in a folder that is not open yet, the first of it. */
 export async function waitingAsk(project: string): Promise<string | undefined> {
   try {
-    const asks = (await readJson(filmPath(project, 'asks.json')))?.asks
+    const { asks } = fieldsOf(await readJson(filmPath(project, 'asks.json')))
     return Array.isArray(asks) ? asks.find((a) => typeof a?.text === 'string' && a.text && a.state !== 'done')?.text : undefined
   } catch {} // it leads out of the folder: opening it says so
 }

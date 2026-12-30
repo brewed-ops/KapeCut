@@ -11,7 +11,7 @@ const planned = vi.hoisted(() => ({ now: null as null | object }))
 vi.mock('./prepare', async (own) => ({ ...(await own<object>()), planFor: async () => planned.now }))
 import { lookOutside, lostEdits, openUndoList, saveEdit, saveHandEdit, scenesByAi } from '../project-files'
 import { canHold, hold } from '../hold-file'
-import { openAsks, readState } from './files'
+import { noScenes, openAsks, readState, scenesNow } from './files'
 import { work, type Job, type Work } from './run'
 
 let project: string, rounds: Job[], edited: number
@@ -188,4 +188,11 @@ test.skipIf(!canHold)('what the AI wrote stays known as its own when that note i
   spawn('/bin/sh', ['-c', 'sleep 0.2; chmod 644 "$0"', note]) // it is read at once, so no timer of this process runs meanwhile
   openUndoList(project)
   expect(await scenesByAi(project)).toEqual(scenes)
+})
+test('a project.json with anything in it: only a film that surely has no Scenes counts as one', async () => {
+  const says: [unknown, boolean, string[]][] = [
+    [{ scenes: [] }, true, []], [{}, true, []], [[], true, []], [{ scenes: ['a.html', { file: 'b.html' }, { file: 3 }, null, 4] }, false, ['a.html', 'b.html']],
+    [{ scenes: 'a.html' }, false, []], [{ scenes: { 0: 'a.html' } }, false, []], ['{ "scenes": [', false, []],
+  ]
+  for (const [json, none, files] of says) (put('project.json', json), expect([await noScenes(project), await scenesNow(project)], JSON.stringify(json)).toEqual([none, files]))
 })

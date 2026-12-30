@@ -7,7 +7,7 @@ import type { AgentEvent, End } from '../agents'
 import { changeBrief, readBrief } from '../brief'
 import { roundBegins, roundEnds, saveCaptions, saveHandEdit, scenesByAi } from '../project-files'
 import { readHandEdits } from '../hand-edits'
-import { FILM, filmPath, noScenes, putFile, putJson, putState, readJson, readState, scenesNow, type Asks, type State } from './files'
+import { fieldsOf, FILM, filmPath, noScenes, putFile, putJson, putState, readJson, readState, scenesNow, type Asks, type State } from './files'
 import { cutsOff, type Planned } from './plan'
 import { dropOldPlan, planFor, prepareClips, takeHelper } from './prepare'
 
@@ -156,7 +156,7 @@ const noteByAi = async (project: string) => {
 /** null: project.json cannot be read now. */
 const captionsNow = async (project: string): Promise<string | null> => {
   const json = await readJson(join(project, 'project.json'))
-  return json && (JSON.stringify(json.captions) ?? '')
+  return json === null ? null : (JSON.stringify(fieldsOf(json).captions) ?? '')
 }
 /** A change that turned the captions on or off is the user's newer word on them. was: captionsNow before it. */
 async function tellCaptions(project: string, was: string | null) {
@@ -194,10 +194,12 @@ async function layOut(project: string, seen: Seen[], faults: Fault[], only: Set<
 }
 /** The film's size and the area its Platforms leave free. */
 async function freeOf(project: string) {
-  const json = await readJson(join(project, 'project.json'))
+  const { platforms, size } = fieldsOf(await readJson(join(project, 'project.json')))
+  const { w, h } = fieldsOf(size)
+  if (typeof w !== 'number' || typeof h !== 'number') return {}
   try {
-    const free = freeArea(readPlatforms(json?.platforms ?? []) as PlatformId[], json.size)
-    return { size: json.size, ...(free.length && { free }) }
+    const free = freeArea(readPlatforms(platforms ?? []) as PlatformId[], { w, h })
+    return { size: { w, h }, ...(free.length && { free }) }
   } catch {
     return {}
   }

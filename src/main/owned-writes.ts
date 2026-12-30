@@ -94,7 +94,7 @@ export const readText = (file: string) => retried(() => textNow(file)).catch(ope
  * A JSON file of KapeCut's own in the Project's hidden folder, read to be changed and written back; null when there is none. Throws, in words for the
  * user, while another program holds it and when KapeCut cannot use it: a write made from nothing would lose what is in it. most: bytes.
  */
-export async function readToChange(file: string, most: number): Promise<any> {
+export async function readToChange(file: string, most: number): Promise<Record<string, unknown> | null> {
   const text = await retried(async () => ((await stat(file)).size > most ? '' : readFile(file, 'utf8'))).catch((e: NodeJS.ErrnoException) => {
     if (e.code === 'ENOENT') return null
     return isOpen(e) ? openElsewhere(file)(e) : ''
