@@ -307,7 +307,7 @@ export function createShow(at: Places) {
     d.goal = { ...d.goal, way: 'hand', by: id, grip: { x: wide(had) / 2, y: (had.b - had.t) / 2 }, calm: false, mass: 1.1 }
     yield* rest(0.1, () => on(name, (b) => (b.l + b.r) / 2, had))
     letLoose()
-    for (const [other, p] of drawn) if (p.as === 'card' && p.goal.along === name) p.goal = { ...p.goal, way: 'rest', open: 0 }
+    for (const p of drawn.values()) if (p.as === 'card' && p.goal.along === name) p.goal = { ...p.goal, way: 'rest', open: 0 }
     const [x, y] = [d.goal.origin.x + (had.l + had.r) / 2 + 46, d.goal.origin.y + had.t - 58]
     yield* reach(id, () => ({ x, y, above: true }), 0.7, 26, 400)
     d.goal = { ...d.goal, open: 0 }

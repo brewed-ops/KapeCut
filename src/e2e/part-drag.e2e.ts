@@ -11,7 +11,6 @@ import { wav } from './wav'
 // Parts moved and trimmed on the Timeline (#102, ADR 0015). 30 fps, 192 x 108. In a Scene made with kcParts the card is red
 // from 1 to 2 s, at the left; the bar is blue from 0.5 to 1.5 s, at the right. window.same: it is still the page it was.
 const RED = [255, 0, 0]
-const BLUE = [0, 0, 255]
 const INK = [0, 0, 0]
 const scene = (more = '') => `<canvas id="c" width="192" height="108"></canvas><script src="kc-parts.js"></script><script>
   const c = document.getElementById('c')

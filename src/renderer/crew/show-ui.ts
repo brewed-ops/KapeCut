@@ -52,7 +52,7 @@ const LINGER = 1.1 // s a cursor stays where it let go, before it is called else
 const SLOW = 11 // ms a Scene may take to draw with the show; one that needs more shows its own picture
 const COVERED = 600 // ms the old picture may stay once the new film is there
 const HEAVY = 34 // ms, script and graphics card: a Scene that takes longer to draw stops the cursors that long, so it is shown at fewer moments on the way through it
-const { abs, max, min } = Math
+const { max, min } = Math
 const said = (text: string) => text.replace(/\s+/g, ' ').trim()
 
 /**

@@ -3,7 +3,7 @@ import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterAll, expect, test } from 'vitest'
-import { anyEdit, box, film, FPS, mix, person, photo, plain, shoot, W, type At } from './made-films'
+import { anyEdit, box, film, FPS, mix, person, photo, plain, shoot, type At } from './made-films'
 import { measure } from './measure'
 
 // Every number checked here is known, as the films are painted from numbers. Written as H.264 with grain, as real ones are.

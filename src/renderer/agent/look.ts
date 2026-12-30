@@ -6,7 +6,7 @@ import { readParts } from '../viewer/parts'
 import { canvasIn, openScene, type SceneWindow } from '../viewer/scene'
 import { isVoiceOf, outOfStep } from '../viewer/sounds'
 import { momentAt, playStrip, stripOf } from '../viewer/strips'
-import type { Fault, Seen } from './film'
+import type { Seen } from './film'
 import type { LookAt, LookJob } from './look-job'
 import { heavy, jumpIn, linesOf, wordFaults, type Slow, type Word } from './look-rules'
 
