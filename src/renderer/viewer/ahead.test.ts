@@ -291,6 +291,24 @@ describe('while it plays', () => {
     expect(f.ahead.draws('a.html')).toBe(false)
   })
 
+  it('takes a heavy Scene that was saved for heavy still, and asks once the film stands still', async () => {
+    const light: string[] = []
+    const f = film(['a.html'], { light })
+    await f.done()
+    f.states.set('a.html', { v: 2, given: 'own' })
+    light.push('a.html')
+    f.at.speed = 1
+    f.ahead.look()
+    expect(f.ahead.comes(3)).toBe(true)
+    await f.ahead.idle()
+    expect(f.near(3)).toBe('a.html 2 own 0.3 small')
+    expect(f.asked.filter((a) => a.judge)).toHaveLength(1)
+    f.at.speed = 0
+    await f.done()
+    expect(f.near(3)).toBeUndefined()
+    expect(f.ahead.draws('a.html')).toBe(false)
+  })
+
   it('takes a Scene nobody knows for heavy once it was late, not before', () => {
     const f = film(['a.html'])
     expect([f.ahead.comes(3), f.ahead.comes(3, true)]).toEqual([false, true])

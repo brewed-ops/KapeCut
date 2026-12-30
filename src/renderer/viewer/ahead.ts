@@ -113,7 +113,7 @@ export function createAhead<Picture>(o: Options<Picture>) {
       const late = setTimeout(() => looking.delete(page), DISK)
       const take = (was: AheadKept | null) => {
         if (!was || o.state(m.file)?.v !== s.v) return // saved since
-        if (!verdicts.has(page)) verdicts.set(page, was.light ? 'light' : 'heavy')
+        if (!verdicts.has(page) || rough.delete(page)) verdicts.set(page, was.light ? 'light' : 'heavy')
         for (const { at, bytes: data } of was.pictures) {
           const key = keyAt(m.file, at, s)
           if (kept.has(key)) drop(key)
@@ -186,7 +186,13 @@ export function createAhead<Picture>(o: Options<Picture>) {
     const files = new Set([...pages].map((page) => page.split('\n')[0]))
     const gone = (page: string) => files.has(page.split('\n')[0]) && !pages.has(page)
     for (const [key, { page }] of kept) if (gone(page)) drop(key)
-    for (const page of verdicts.keys()) if (gone(page)) verdicts.delete(page), rough.delete(page)
+    for (const [page, verdict] of [...verdicts].filter(([page]) => gone(page))) {
+      verdicts.delete(page)
+      rough.delete(page)
+      if (verdict !== 'heavy') continue
+      // One that was heavy and was saved is so still, most likely: its pictures come at once, and it is asked about once the film stands still.
+      for (const now of pages) if (now.split('\n')[0] === page.split('\n')[0] && !verdicts.has(now)) (verdicts.set(now, 'heavy'), rough.add(now))
+    }
     for (const key of looked) if (gone(key.split('\n', 2).join('\n'))) looked.delete(key)
     for (const key of failed) if (gone(key.split('\n', 2).join('\n'))) failed.delete(key)
   }

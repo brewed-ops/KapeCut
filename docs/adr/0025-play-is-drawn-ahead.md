@@ -12,6 +12,7 @@ at full quality, in the task that stops. `renderer/viewer/ahead.ts` decides what
 - **While it plays, what is still missing is drawn small**, about 288 x 512 px, in two thirds of the time, and drawn again as it should be once the film stands still. A film nobody drew before is so nearly in time.
 - **A Scene nobody knows yet plays by itself, one Frame after the other**, until the window says what it is. If one takes the graphics card more than 60 ms it waits for its pictures. Before, Play pressed at the moment a film
   opened could send the card a few heavy Frames at once; the window never got its turn, and the whole film played at 4 pictures a second.
+  A heavy Scene that is saved is taken for heavy still, so its pictures come at once; it is asked about again once the film stands still.
 - **At rest there is nothing**: no window, no timer. The pictures take 200 MB at most, some 3 minutes of film; past that those farthest from the playhead go.
 
 **No picture is old, by how it is found.** A picture is kept under all it was drawn from: the file, a number that is another one each time its page loads, the Scene time, and in one text the hand edits
