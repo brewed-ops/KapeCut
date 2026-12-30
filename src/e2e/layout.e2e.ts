@@ -196,17 +196,17 @@ test('smallest window, a tall Timeline: the window fits a 1080p laptop at 150%, 
     // The last lane the Timeline has no room for scrolls into view.
     const [scroll, last] = [await box(page, '#tl-scroll'), page.locator('#lanes > div').last()]
     const bottom = async () => {
-      const b = (await last.boundingBox())!
-      return b.y + b.height
+      const b = await last.boundingBox()
+      return b ? b.y + b.height : NaN // no box while the lane is redrawn: ask again
     }
-    expect(await bottom()).toBeGreaterThan(scroll.y + scroll.height)
+    await expect.poll(bottom).toBeGreaterThan(scroll.y + scroll.height)
     await page.mouse.move(scroll.x + scroll.width / 2, scroll.y + scroll.height / 2)
     await page.mouse.wheel(0, 400)
     await expect.poll(bottom).toBeLessThanOrEqual(scroll.y + scroll.height)
     // The playhead runs the track's height, so it stays in view over the scrolled lanes (the whole track seeks).
     const playhead = await box(page, '#playhead')
     expect(playhead.y).toBeLessThan(scroll.y)
-    expect(playhead.y + playhead.height).toBeGreaterThanOrEqual(await bottom())
+    await expect.poll(bottom).toBeLessThanOrEqual(playhead.y + playhead.height)
   } finally {
     await app.close()
     rmSync(dir, { recursive: true, force: true, maxRetries: 10 })
@@ -225,8 +225,8 @@ test('1080p, 12 Audio lanes: the Timeline stops at its cap and scrolls its lanes
     await expect(page.locator('#lanes > div')).toHaveCount(files.length)
     const lanes = page.locator('#lanes > div')
     const bottomOf = async (i: number) => {
-      const b = (await lanes.nth(i).boundingBox())!
-      return b.y + b.height
+      const b = await lanes.nth(i).boundingBox()
+      return b ? b.y + b.height : NaN // a lane being redrawn has no box: no comparison holds, so the check asks again
     }
     await expect(async () => {
       const [main, view, stage, transport, scroll] = await Promise.all(['main', '#view', '#stage', '#transport', '#tl-scroll'].map((s) => box(page, s)))
@@ -239,14 +239,14 @@ test('1080p, 12 Audio lanes: the Timeline stops at its cap and scrolls its lanes
     // The lanes past the cap scroll into view.
     const scroll = await box(page, '#tl-scroll')
     const last = () => bottomOf(files.length - 1)
-    expect(await last()).toBeGreaterThan(scroll.y + scroll.height)
+    await expect.poll(last).toBeGreaterThan(scroll.y + scroll.height)
     await page.mouse.move(scroll.x + scroll.width / 2, scroll.y + scroll.height / 2)
     await page.mouse.wheel(0, 1000)
     await expect.poll(last).toBeLessThanOrEqual(scroll.y + scroll.height)
     // The playhead runs the track's height, so it stays in view over the scrolled lanes.
     const playhead = await box(page, '#playhead')
     expect(playhead.y).toBeLessThan(scroll.y)
-    expect(playhead.y + playhead.height).toBeGreaterThanOrEqual(await last())
+    await expect.poll(last).toBeLessThanOrEqual(playhead.y + playhead.height)
 
     // An Audio file dropped on the Timeline scrolls its new lane into view, even from the top of the lanes.
     await page.mouse.wheel(0, -1000)
