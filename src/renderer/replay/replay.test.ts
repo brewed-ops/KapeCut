@@ -105,24 +105,27 @@ each('%s: each picture is of a moment of its own, of what it is there for, and t
 each('%s: at each Frame there is more of the film than before, and at the end all of it', (_, f) => {
   const [plan, at] = [planReplay(f), room(f)]
   let was = { log: 0, scenes: 0, files: 0, heard: 0 }
+  const less: string[] = [] // one expect at the end: an expect for each value of each Frame takes most of the time
   const clips = plan.clips.map(() => ({ there: false, left: 1, part: 0, label: '' }))
   const some = plan.clips.flatMap((c, i) => (c.flies || i % 97 === 0 ? [i] : []))
   for (const n of frames(0, LAST + 8)) {
     const show = replayAt(plan, n)
     const now = { log: show.log, scenes: show.scenesIn, files: show.filesIn, heard: show.heard }
-    for (const k of Object.keys(now) as (keyof typeof now)[]) expect(now[k]).toBeGreaterThanOrEqual(was[k])
+    for (const k of Object.keys(now) as (keyof typeof now)[]) if (!(now[k] >= was[k])) less.push(`${k} at ${n}: ${was[k]} to ${now[k]}`)
     was = now
     for (const i of some) {
       const c = clipAt(plan, at, i, n)
-      if (!c) expect(clips[i].there).toBe(false)
-      else {
-        expect(c.left).toBeLessThanOrEqual(clips[i].left + 1e-9)
-        expect(c.part).toBeGreaterThanOrEqual(clips[i].part - 1e-9)
-        if (c.label !== undefined) expect(c.label.startsWith(clips[i].label)).toBe(true)
-        clips[i] = { there: true, left: c.left, part: c.part, label: c.label ?? clips[i].label }
+      const had = clips[i]
+      if (!c) {
+        if (had.there) less.push(`clip ${i} gone at ${n}`)
+        continue
       }
+      if (!(c.left <= had.left + 1e-9 && c.part >= had.part - 1e-9)) less.push(`clip ${i} at ${n}: ${had.left}-${had.part} to ${c.left}-${c.part}`)
+      if (c.label !== undefined && !c.label.startsWith(had.label)) less.push(`clip ${i} at ${n}: ${had.label} to ${c.label}`)
+      clips[i] = { there: true, left: c.left, part: c.part, label: c.label ?? had.label }
     }
   }
+  expect(less).toEqual([])
   for (const i of plan.clips.keys()) {
     expect(clipAt(plan, at, i, END)).toMatchObject({ dx: 0, dy: 0, turn: 0, size: 1, left: 0, part: 1, shown: 1, moves: false })
     expect(clipAt(plan, at, i, END)!.label).toBeUndefined()
@@ -197,14 +200,14 @@ test('a colour is given on its own swatch, and a Scene is put on its own tile', 
 })
 
 test('a small film is as busy with its own things as a large one, and never with the same twice', () => {
-  const out = (f: Film, at: number) => handsThere(planReplay(f), at).length
+  const plans = Object.fromEntries(Object.entries(FILMS).map(([name, f]) => [name, planReplay(f)]))
   for (const name of ['1 Scene, 19 Parts', '5 Scenes, 30 Parts', 'thousands of Parts']) {
-    expect(out(FILMS[name], 480), name).toBeGreaterThan(44)
-    expect(planReplay(FILMS[name]).steps.length, name).toBeGreaterThan(330)
+    expect(handsThere(plans[name], 480).length, name).toBeGreaterThan(44)
+    expect(plans[name].steps.length, name).toBeGreaterThan(330)
   }
-  expect(planReplay(FILMS['1 Scene, 3 Parts']).steps.length).toBeGreaterThan(130)
-  expect(planReplay(FILMS['1 Scene, 3 Parts']).views.length).toBeGreaterThan(20)
-  for (const plan of Object.values(FILMS).map((f) => planReplay(f))) for (const n of frames(0, END)) expect(handsThere(plan, n).length).toBeLessThanOrEqual(72)
+  expect(plans['1 Scene, 3 Parts'].steps.length).toBeGreaterThan(130)
+  expect(plans['1 Scene, 3 Parts'].views.length).toBeGreaterThan(20)
+  for (const [name, plan] of Object.entries(plans)) expect(Math.max(...frames(0, END).map((n) => handsThere(plan, n).length)), name).toBeLessThanOrEqual(72)
 })
 
 each('%s: no arrow stands about: it works, waits a moment for its next work, or goes home', (_, f) => {
@@ -322,6 +325,7 @@ each('%s: no leg of an arrow\'s way is without a length, and none begins before 
 })
 
 test('an arrow never jumps: over a whole replay each goes its way in steps', () => {
+  const jumps: string[] = []
   for (const f of [film(), FILMS['1 Scene, 19 Parts'], FILMS['5 Scenes, 30 Parts'], FILMS['1 Scene, 3 Parts'], told()]) {
     const [plan, at] = [planReplay(f), room(f)]
     for (const h of plan.hands) {
@@ -329,11 +333,13 @@ test('an arrow never jumps: over a whole replay each goes its way in steps', () 
       let was = handAt(plan, at, h, from)
       for (const n of frames(Math.ceil(from * 4) + 1, h.until * 4).map((n) => n / 4)) {
         const now = handAt(plan, at, h, n)
-        expect(Math.hypot(now.x - was.x, now.y - was.y), `arrow ${h.k} at ${n}`).toBeLessThan(200) // in a quarter of a Frame: across the whole window in eight
+        const far = Math.hypot(now.x - was.x, now.y - was.y)
+        if (!(far < 200)) jumps.push(`arrow ${h.k} at ${n}: ${far}`) // in a quarter of a Frame: across the whole window in eight
         was = now
       }
     }
   }
+  expect(jumps).toEqual([])
 })
 
 test('whatever flies is in the hand of an arrow', () => {
