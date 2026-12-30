@@ -7,7 +7,7 @@ import type { LookAt, LookJob } from '../renderer/agent/look-job'
 import type { Problem, Progress } from '../main/connect'
 import type { Connected } from '../main/connect-bridge'
 import type { EditRole, MenuModel } from '../main/menu'
-import type { Settings, Theme } from '../main/settings'
+import type { Settings, Switch, Theme } from '../main/settings'
 import type { Lost } from '../main/hand-wins'
 import type { Taken } from '../main/project-files'
 import type { Saved } from '../main/saved-news'
@@ -197,11 +197,7 @@ const bridge = {
     get: (): Promise<Settings & { hushed?: true }> => ipcRenderer.invoke('settings:get'),
     setIdleMinutes: (n: number): Promise<number> => ipcRenderer.invoke('settings:idle-minutes', n),
     setTheme: async (t: Theme): Promise<Theme> => ((theme = await ipcRenderer.invoke('settings:theme', t)), paint(), theme),
-    setLiveCursors: (on: boolean): Promise<boolean> => ipcRenderer.invoke('settings:live-cursors', on),
-    setLiveBuild: (on: boolean): Promise<boolean> => ipcRenderer.invoke('settings:live-build', on),
-    setCrewSounds: (on: boolean): Promise<boolean> => ipcRenderer.invoke('settings:crew-sounds', on),
-    setSnapping: (on: boolean): Promise<boolean> => ipcRenderer.invoke('settings:snapping', on),
-    setSafeZone: (on: boolean): Promise<boolean> => ipcRenderer.invoke('settings:safe-zone', on),
+    setSwitch: (name: Switch, set: boolean): Promise<void> => ipcRenderer.invoke('settings:setSwitch', name, set),
     markGuideSeen: (): Promise<boolean> => ipcRenderer.invoke('settings:guide-seen'),
   },
   // Nothing takes a URL or a version: main acts on the status it holds (src/main/updates.ts).

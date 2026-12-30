@@ -73,7 +73,7 @@ function createSounds() {
             const was = on
             turn(!was)
             try {
-              turn(await kapecut.settings.setCrewSounds(!was))
+              await kapecut.settings.setSwitch('crewSoundsOff', was)
             } catch (e) {
               turn(was)
               $('export-status').textContent = `Could not save Crew sounds: ${errorText(e)}`

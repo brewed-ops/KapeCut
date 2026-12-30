@@ -7,7 +7,7 @@ import type { Problem, Progress } from '../main/connect'
 import type { Connected } from '../main/connect-bridge'
 import type { EditRole, MenuModel, RunFromMenu } from '../main/menu'
 import type { FilmLook, Loaded, Pick } from '../main/save-template'
-import type { Settings, Theme } from '../main/settings'
+import type { Settings, Switch, Theme } from '../main/settings'
 import type { Lost } from '../main/hand-wins'
 import type { Taken } from '../main/project-files'
 import type { Saved } from '../main/saved-news'
@@ -233,16 +233,8 @@ export type Bridge = {
     get(): Promise<Settings & { hushed?: true }>
     setIdleMinutes(n: number): Promise<number>
     setTheme(t: Theme): Promise<Theme>
-    /** Whether the Crew's cursors fly for what the Agent saves (#76). */
-    setLiveCursors(on: boolean): Promise<boolean>
-    /** Whether the AI is asked to save the film in steps, so it is seen being built (ADR 0022). */
-    setLiveBuild(on: boolean): Promise<boolean>
-    /** Whether the Crew is heard (ADR 0026). */
-    setCrewSounds(on: boolean): Promise<boolean>
-    /** Whether a drag on the Timeline catches on what is near (#95). */
-    setSnapping(on: boolean): Promise<boolean>
-    /** Whether the safe zone shows over the picture (#88). */
-    setSafeZone(on: boolean): Promise<boolean>
+    /** Turns an on/off setting, by its name in Settings: true for `snappingOff` turns snapping off. */
+    setSwitch(name: Switch, set: boolean): Promise<void>
     /** Keeps the Guide seen, so it never opens by itself again (#27). */
     markGuideSeen(): Promise<boolean>
   }

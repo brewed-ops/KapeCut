@@ -98,7 +98,7 @@ export function wireSettings(recent: HTMLElement[], settings: Settings) {
     const was = live.getAttribute('aria-checked') === 'true'
     showLive(!was)
     try {
-      showLive(await kapecut.settings.setLiveBuild(!was))
+      await kapecut.settings.setSwitch('liveBuildOff', was)
       say(document.body.hasAttribute('data-running') ? 'Your AI is at work. This counts the next time you start it.' : '')
     } catch (e) {
       showLive(was)
