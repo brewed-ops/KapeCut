@@ -4,7 +4,7 @@ import { homedir } from 'node:os'
 import { join, resolve, sep } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { handleAgent } from './agent-bridge'
-import { FILM, waitingAsk } from './film/files'
+import { waitingAsk } from './film/files'
 import { askPage } from './film/page'
 import { handleConnect } from './connect-bridge'
 import { APP_URL, handle, isAppPage, on } from './app-sender'
@@ -13,6 +13,7 @@ import { fileUnder } from './file-under'
 import { holdsFilm, knownProjects, trustQuestion } from './trust'
 import { ownSession, refusePermissions, shutIn, withPolicy } from './outside'
 import { watchProject } from './watch-project'
+import { savedNews } from './saved-news'
 import { askClose, closeQuestion } from './ask-close'
 import { endExport, exporting, handleExport } from './export'
 import { EDIT_ROLES, menuTemplate, type EditRole, type MenuModel } from './menu'
@@ -20,15 +21,14 @@ import { addRecent, removeRecent } from './recent-projects'
 import { readActivity } from './activity-file'
 import { ACTIVITY } from '../renderer/crew/activity'
 import { ownNotesWrite, writeNoteImage, writeNotes } from './notes-files'
-import { ownCopy, ownLanded, ownTemp, ownWrite } from './owned-writes'
+import { ownCopy, ownLanded, ownWrite } from './owned-writes'
 import { copyIn, deleteScene, keepOutside, listFiles, lookOutside, lostEdits, moveScene, openUndoList, putBack, readDrop, saveEdit, saveHandEdit, takeStep, trashPage, undoNames } from './project-files'
 import { newFolder, startProject } from './new-project'
 import { changeBrief, readBrief, saved } from './brief'
-import { isOwn, SMALL } from './footage'
+import { isOwn } from './footage'
 import { handleFootage } from './footage-ipc'
 import { flacPart } from './flac-part'
 import { ranged } from './ranged'
-import { WAVES } from './voice-wave'
 import { readHistory, writeHistory } from './build-history'
 import { captionWords } from './captions'
 import { earsProcess } from './ears-process'
@@ -120,11 +120,9 @@ function useProject(win: BrowserWindow, dir: string) {
     }
     // The activity log (ADR 0010) is no file of the film: only the Crew hears of it, and reads what was added.
     if (file === ACTIVITY) return void (win.isDestroyed() || win.webContents.send('activity-added'))
-    if (file.startsWith(`${FILM}/`) || file.startsWith(`${WAVES}/`) || file.startsWith(`${SMALL}/`)) return // what KapeCut keeps of a film in the making (#118), of voices and of pictures
-    // The rest of the app's own writes: temp files, Note pictures, an Export's or a Style copy's scratch. Not Claude activity (ADR 0005).
-    if (ownTemp(file) || /^notes\/note-\d+\.png$/.test(file) || /(^|\/)\.kapecut-(export|style)-/.test(file)) return
-    // An Export's MP4 saved in the Project: Files lists it, but it is the app's own (own = true, not Claude activity).
-    if (!win.isDestroyed()) win.webContents.send('file-saved', file, ownLanded(join(watched, file)), ownCopy(join(watched, file)), asked.has(sameName(file)))
+    const path = join(watched, file)
+    const news = savedNews(file, ownLanded(path) ? 'kapecut' : ownCopy(path) ? 'user' : 'ai', asked.has(sameName(file)))
+    if (news) tell('file-saved')(news)
   })
 }
 
@@ -204,7 +202,7 @@ const words = captionWords({
   ...ears,
   tell: (news) => toPage('captions:news', news),
   heard: () => toPage('captions:heard'),
-  turned: () => toPage('file-saved', 'project.json', false, false),
+  turned: () => toPage('file-saved', savedNews('project.json', 'kapecut')),
 })
 function handleCaptions() {
   handle('captions:state', () => words.state())
@@ -553,7 +551,7 @@ app.whenReady().then(async () => {
     heard: async (stop) => (await words.want(), words.soon(60_000, stop)),
     refused: () => words.refuse(),
     told: (asks) => win.isDestroyed() || win.webContents.send('agent:asks', asks),
-    edited: () => win.isDestroyed() || win.webContents.send('file-saved', 'edits.json', false, false),
+    edited: () => win.isDestroyed() || win.webContents.send('file-saved', savedNews('edits.json', 'ai')),
   })
   studying = handleStudy({ project: () => projectDir, agents: agent, tell: (study) => win.isDestroyed() || win.webContents.send('study:news', study), tools: (signal) => (void words.want(), tools.ready(signal)) })
   connecting = handleConnect({

@@ -1,5 +1,5 @@
-import { kapecut } from '../bridge'
 import { $, HOLD } from '../dom'
+import { onSaved } from '../files/saves'
 import { changedLines } from './changed-lines'
 import { colour, type Kind, type Piece } from './colour'
 import { createLiveCode } from './live-code'
@@ -203,7 +203,7 @@ export function wireCode(urlOf: (file: string) => string) {
     void put(writing, within)
   }
   // On its own, not in the viewer's reload queue: a slow Scene or an Export does not hold the code back.
-  kapecut.onFileSaved((file) => file === wanted && void load(file))
+  onSaved('code', ({ file }) => file === wanted && void load(file))
 
   const inView = (i: number) => i * LINE >= view.scrollTop && (i + 1) * LINE <= view.scrollTop + view.clientHeight
   /** Scrolls line n (from 1) to the middle of the panel. */

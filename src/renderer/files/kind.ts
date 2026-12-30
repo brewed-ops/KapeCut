@@ -12,3 +12,8 @@ const KINDS: [Kind, RegExp][] = [
 
 /** What a file in the Project is, by its extension: the label the Library shows. Only audio goes on the Timeline. */
 export const fileKind = (file: string): Kind => KINDS.find(([, ext]) => ext.test(file))?.[0] ?? 'other'
+
+/** A dotfile or a package, by its path or its name alone: never listed, and no work on the film. */
+export const isHidden = (file: string) => /(^|\/)(\.|node_modules(\/|$))/.test(file)
+/** A write of one of these before its rename, the AI's too: what it is renamed to is what counts. */
+export const isHalf = (file: string) => /^(project|notes|edits)\.json\..*\.tmp$/.test(file)

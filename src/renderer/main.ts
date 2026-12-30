@@ -21,6 +21,7 @@ import { DEFAULT_RESOLUTION, exportResolutions, type ExportResolution } from './
 import { wireNotes } from './notes/notes-ui'
 import { wireFiles } from './files/files-ui'
 import { fileKind } from './files/kind'
+import { onSaved } from './files/saves'
 import { kapecut, type Editable, type ExportSound } from './bridge'
 import { $, errorText, lockConfirm, toast } from './dom'
 import { ASK_LABELS, ASKS, brokenAsk } from './agent/asks'
@@ -142,7 +143,6 @@ const SET_UP = 'set-up'
 const round2 = (n: number) => Math.round(n * 100) / 100
 // What the Connect prompt asks the Agent to do; follows project.json breaking and being fixed under an open Project.
 let projectState: Parameters<typeof connectPrompt>[0]['state'] = 'error'
-const PROJECT_TMP = /^(project|edits)\.json\..*\.tmp$/ // temp files of a write of either, before its rename
 // Writing or fixing project.json opens the Project. shortcut: a fresh page, as no Scene is open yet to keep.
 const FIRST_CLIPS = 'first-clips' // where the clips of its Parts were on the Timeline, before the page was saved
 /** Those, once: anyone may have written there. */
@@ -162,7 +162,7 @@ const FIRST_SCENE = 'first-scene' // the Project whose first project.json someon
 for (const e of ['pageswap', 'pagereveal'] as const) addEventListener(e, ({ viewTransition }) => void viewTransition?.ready.catch(() => {}))
 void document.activeViewTransition?.ready.catch(() => {}) // this page was there before this line
 let reopens = false // one save can be told more than once, and a second call would drop the picture
-const reopenOn = (file: string) => file === 'project.json' && (reopens || ((reopens = true), location.replace(location.href)), true)
+const reopen = () => reopens || ((reopens = true), location.replace(location.href))
 
 /**
  * The open Project, null when none is open, SET_UP when its folder has no project.json yet, or `begun` when that has no
@@ -980,7 +980,6 @@ async function openProject(dir: string, opened: Project & { name: string }, path
     fix: (open) => (isOurs() ? run.ask(ASKS.notes) : copyPrompt(fixPrompt({ project: dir, ...paths, open }))),
   })
   tl.showNotes(notes)
-  // Before this page's own listeners for saves, so a save ends a replay first.
   const oneSize = new Set<string>()
   // How the film is made, a save at a time, for its Replay build (ADR 0026)
   const pageText = (file: string) => fetch(projectUrl(file), { cache: 'no-store' }).then((r) => (r.ok ? r.text() : Promise.reject(new Error(String(r.status)))))
@@ -1356,7 +1355,7 @@ async function openProject(dir: string, opened: Project & { name: string }, path
   void filmThere.then(() => (document.documentElement.dataset.there = ''))
   // One reload at a time; saves landing meanwhile collapse into one pass over every file saved.
   const saved = new Set<string>()
-  let byOthers = false // some of them were not KapeCut's own
+  let byOthers = false // some of them are the AI's
   let showing = 0 // when the finished film began to play by itself
   const applySaves = async () => {
     const changed = [...saved]
@@ -1401,9 +1400,8 @@ async function openProject(dir: string, opened: Project & { name: string }, path
       }
     }
     if (changed.includes('project.json') || others.some(isAudio)) void loadAudio(!others.some(isAudio))
-    // A saved file no Scene is named after (a script, an image) may be used by any Scene. Dotfiles and .git
-    // (editor swap files, git) are not, nor is one no page ever asked for (below). Folders never arrive: watchProject drops them.
-    const shared = others.some((f) => !slots.has(f) && !isAudio(f) && !/(^|\/)\./.test(f))
+    // A saved file no Scene is named after (a script, an image) may be used by any Scene.
+    const shared = others.some((f) => !slots.has(f) && !isAudio(f))
     // Nothing new to open: a film that plays goes on (a marker put in while it plays has project.json read again).
     const { speed } = tr
     const first = tr.playing && showing > touched // the film's first showing: what the AI saved last ends it for nobody but a user at work
@@ -1418,20 +1416,14 @@ async function openProject(dir: string, opened: Project & { name: string }, path
     saved.add(file)
     return queue
   }
-  kapecut.onFileSaved((file, own, _copied, asked) => {
+  onSaved('film', ({ file, what, by, drawn }) => {
     // Notes never change a Scene. Main sends notes.json only when someone else (Claude) wrote it.
-    if (file === 'notes.json') return void notes.reload().then((done) => live.saved(file, done))
-    if (/^notes(\.json\.|\/note-\d+\.png)/.test(file)) return // the Notes' pictures, and temp files of a notes.json write
-    if (PROJECT_TMP.test(file)) return // the Agent's too: what it renames them to is what counts
+    if (what === 'notes') return void notes.reload().then((done) => live.saved(file, done))
     isScene.delete(file) // here, as a newer save may overtake this refresh before it looks for Scenes
     void files.refresh(file) // a file added, changed or deleted
-    // A deleted Scene's page leaving: its own project.json reload drops it, so reloading it now would flash its error.
-    // An Export's MP4 (own too) still reloads, as a Scene may draw it.
-    if (own && fileKind(file) !== 'video') return
-    if (fileKind(file) === 'audio' && !isAudio(file)) return // a sound file off the Timeline: only the Library shows it
-    if (file === PLAN) return void showPlan()
-    if (!asked && !slots.has(file) && !isAudio(file) && file !== 'project.json' && file !== 'edits.json') return // what the AI keeps for itself: no Scene is any different
-    byOthers ||= !own
+    if (what === 'plan') return void showPlan()
+    if (!drawn && !isAudio(file)) return
+    byOthers ||= by === 'ai'
     queueSave(file).then(() => showPlan())
   })
   // The check draws in a window of its own and says as a Scene's turn comes.
@@ -1973,9 +1965,6 @@ function showSetUp(dir: string, run: RunOf, live: ReturnType<typeof wireLive>, b
   for (const id of ['note', 'pen']) ($(id) as HTMLButtonElement).disabled = true
   $('files-empty').textContent = 'Nothing here yet. Add your files: photos, logo, music, clips. Press + or drop them on the window.'
   const files = wireFiles({ dir, scenes: () => [], audio: () => [], place: () => files.say($('tl-waiting').textContent ?? '') })
-  kapecut.onFileSaved((file, own) => {
-    if (file === 'project.json' && !own) sessionStorage.setItem(FIRST_SCENE, dir)
-  })
   const showPlan = wirePlan(run, () => [], (plan) => {
     const list = toCome(plan, [], 0)
     const there = first.toCome(list)
@@ -1983,7 +1972,14 @@ function showSetUp(dir: string, run: RunOf, live: ReturnType<typeof wireLive>, b
     $('tl-waiting').hidden = there || !!list.length
     return list
   })
-  kapecut.onFileSaved((file) => (file === PLAN && void showPlan()) || reopenOn(file) || PROJECT_TMP.test(file) || void files.refresh(file))
+  onSaved('film', ({ file, what, by }) => {
+    if (what === 'project') {
+      if (by === 'ai') sessionStorage.setItem(FIRST_SCENE, dir)
+      return reopen()
+    }
+    if (what === 'plan') void showPlan()
+    void files.refresh(file)
+  })
   const chosen = stage.querySelector('.set-up')!.appendChild(Object.assign(document.createElement('p'), { className: 'chosen', hidden: true }))
   // The style screen comes next, unless the Project has its Style; what it picks shows under the Stage's text.
   const styleLine = stage.querySelector('.set-up')!.appendChild(Object.assign(document.createElement('p'), { className: 'eyebrow', hidden: true }))
@@ -2143,7 +2139,7 @@ state
     menusChanged()
     const project = await readProject(current).catch((e) => {
       showError(errorText(e), 'Project error')
-      kapecut.onFileSaved(reopenOn)
+      onSaved('film', ({ what }) => what === 'project' && reopen())
       // A fix saved while the page read it sent its event before anyone listened: read once more, reopen if it changed.
       void readProject(current).then(() => location.reload(), () => {})
     })

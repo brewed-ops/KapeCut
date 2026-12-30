@@ -1,5 +1,6 @@
 import { kapecut } from '../bridge'
 import { $, errorText, toast } from '../dom'
+import { onSaved } from '../files/saves'
 import { isOurs, onOurs } from '../agent/ours'
 import { icon } from '../icons'
 import { onTools, toolsWait } from '../video-tools/video-tools-ui'
@@ -225,8 +226,8 @@ export function wireReference(copy: typeof copyPrompt) {
   let resized: ReturnType<typeof setTimeout> | undefined
   window.addEventListener('resize', () => (clearTimeout(resized), (resized = setTimeout(() => void drawSample(true), 200)))) // it is drawn to fit the window
   let soon: ReturnType<typeof setTimeout> | undefined
-  kapecut.onFileSaved((file) => {
-    if (!file.startsWith(`${REFERENCE}/`) || view === 'working') return
+  onSaved('style', ({ file, what }) => {
+    if (what !== 'reference' || view === 'working') return
     clearTimeout(soon) // an Agent saves several files at once
     soon = setTimeout(() => void refresh().then(() => file.startsWith(`${REFERENCE}/style/`) && drawSample(true)), 300)
   })
