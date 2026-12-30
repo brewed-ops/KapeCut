@@ -1,4 +1,4 @@
-import { app, BrowserWindow, clipboard, dialog, Menu, nativeTheme, net, powerMonitor, protocol, shell, type WebContents } from 'electron'
+import { app, BrowserWindow, clipboard, dialog, Menu, nativeImage, nativeTheme, net, powerMonitor, protocol, safeStorage, shell, type WebContents } from 'electron'
 import { existsSync, realpathSync, rmSync, statSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { join, resolve, sep } from 'node:path'
@@ -7,6 +7,9 @@ import { handleAgent } from './agent-bridge'
 import { waitingAsk } from './film/files'
 import { askPage } from './film/page'
 import { handleConnect } from './connect-bridge'
+import { tryKey, type Fetch } from './key/chat'
+import { toolsFor } from './key/files'
+import { keyStore } from './key/store'
 import { answerInStep, APP_URL, handle, isAppPage, tell } from './app-sender'
 import { handleAhead } from './ahead-window'
 import { fileUnder } from './file-under'
@@ -218,6 +221,16 @@ function handleVideoTools() {
     await tools.begin() // the page hears of it and waits
     return mediaChecks()
   })
+}
+
+/** A picture as an AI by API key gets it: no larger than it can make use of, as each is paid for by its size. */
+function shrink(data: Buffer, type: string) {
+  const image = nativeImage.createFromBuffer(data) // PNG and JPEG only
+  const { width, height } = image.getSize()
+  const by = 1568 / Math.max(width, height)
+  if (image.isEmpty() || (by >= 1 && data.length < 2 ** 20)) return null
+  const small = by < 1 ? image.resize({ width: Math.round(width * by), height: Math.round(height * by) }) : image
+  return type === 'image/png' ? small.toPNG() : small.toJPEG(85)
 }
 
 const decoded = (path: string) => {
@@ -523,7 +536,15 @@ app.whenReady().then(async () => {
     fileOf: (file) => projectFile(`/${file.split('/').map(encodeURIComponent).join('/')}`),
   })
   const page = askPage(win.webContents, () => agent?.stopping(), exporting)
+  const keys = keyStore(join(app.getPath('userData'), 'api-key.json'), {
+    // Linux without a key store has only a fixed password, which is as good as plain text.
+    ready: async () => (await safeStorage.isAsyncEncryptionAvailable()) && (process.platform !== 'linux' || safeStorage.getSelectedStorageBackend() !== 'basic_text'),
+    seal: (text) => safeStorage.encryptStringAsync(text),
+    open: async (sealed) => (await safeStorage.decryptStringAsync(sealed)).result,
+  })
+  const reach: Fetch = (url, init) => ownSession().fetch(url, init)
   agent = handleAgent({
+    key: { has: () => !!keys.info(), get: keys.get, fetch: reach, shrink },
     project: () => projectDir,
     data: app.getPath('userData'),
     reads: [SKILL_FROM],
@@ -547,6 +568,14 @@ app.whenReady().then(async () => {
     pick: (agent) => save({ ...settings, agent }).catch((e) => console.error('[kapecut] could not save which AI is used:', e)),
     renewed: (renewed) => save({ ...settings, renewed }).catch((e) => console.error('[kapecut] could not save which AI was renewed:', e)),
     online: () => net.isOnline(),
+    key: {
+      store: keys,
+      try: (service) => tryKey(service, toolsFor(false), reach, AbortSignal.timeout(3 * 60_000)),
+      elsewhere: async (host) => {
+        const ask: Electron.MessageBoxOptions = { type: 'question', buttons: ['Use it', 'Cancel'], defaultId: 1, cancelId: 1, message: `Use the AI at ${host}?`, detail: 'Your key, what you write and the pictures and texts of your films go there.' }
+        return (await dialog.showMessageBox(win, ask)).response === 0
+      },
+    },
     tell: (p) => tell(contents, 'connect:progress', p),
     done: () => hidden || win.isDestroyed() || (win.show(), app.focus({ steal: true })),
   })

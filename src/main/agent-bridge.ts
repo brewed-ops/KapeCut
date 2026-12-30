@@ -2,11 +2,14 @@ import { appendFileSync, mkdtempSync, realpathSync, rmSync, statSync, writeFileS
 import { homedir, tmpdir } from 'node:os'
 import { join, relative } from 'node:path'
 import { runAgent, type Run } from './agent-run'
-import { agentArgs, agentEnv, CALLED, claudeSettings, effortEnv, failed, logLine, readsLimited, realFolders, RUNNABLE, scrub, sharedTools, signInNames, toolFolders, type AgentAside, type AgentEvent, type AgentName, type End, type Reach } from './agents'
+import { agentArgs, agentEnv, CALLED, claudeSettings, effortEnv, failed, logLine, readsLimited, PROGRAMS, realFolders, RUNNABLE, scrub, sharedTools, signInNames, toolFolders, type AgentAside, type AgentEvent, type AgentName, type End, type Reach } from './agents'
 import { handle } from './app-sender'
 import { versionOf } from './connect'
 import { openAsks, putState, readState, scenesNow, type Asks } from './film/files'
 import { inside } from './file-under'
+import type { Fetch } from './key/chat'
+import { runKey } from './key/run'
+import type { Service } from './key/store'
 import { inner, work, type Job, type Work } from './film/run'
 import { MAX_ASK, type Ask, type Doing, type Fault, type Left } from '../renderer/agent/film'
 import { findOnPath, findProgram } from './setup-checks'
@@ -42,8 +45,9 @@ const STOPPED = (agent: AgentName) => failed(agent, 'stopped')
  * never a path, a flag or a program. data: KapeCut's app data. reads: what the Agent may read outside the Project. ask: may
  * the run of the Agent the user knows by that name be ended? studying: the video to follow is being studied, which runs it too.
  * skill: the folder of the instructions. page: draws and lists the film. heard: waits a while for what is said in the clips and sound files. refused: the user's No took the captions out. told: what was asked for changed. edited: KapeCut changed edits.json.
+ * key: the service the user has an API key of, for the AI that has no program (ADR 0028), and how it is reached.
  */
-export function handleAgent(o: { project: () => string | null; data: string; reads: string[]; tell: (news: AgentNews) => void; ask: (name: string) => Promise<boolean>; studying?: () => boolean; skill?: string; page?: Pick<Work, 'look' | 'list'>; heard?: Work['heard']; refused?: () => void; told?: (asks: Ask[]) => void; edited?: () => void }) {
+export function handleAgent(o: { project: () => string | null; data: string; reads: string[]; tell: (news: AgentNews) => void; ask: (name: string) => Promise<boolean>; studying?: () => boolean; skill?: string; page?: Pick<Work, 'look' | 'list'>; heard?: Work['heard']; refused?: () => void; told?: (asks: Ask[]) => void; edited?: () => void; key?: { has: () => boolean; get: () => Promise<Service | null>; fetch: Fetch; shrink?: (data: Buffer, type: string) => Buffer | null } }) {
   /** later: who does what was asked while a run is at work, by the number of the ask: the AI the user had picked by then. */
   let now: { agent: AgentName; stop: () => Promise<unknown>; signal?: AbortSignal; later?: Map<number, AgentName> } | undefined
   let count = 0
@@ -66,7 +70,7 @@ export function handleAgent(o: { project: () => string | null; data: string; rea
     }
   }
 
-  handle('agent:found', () => RUNNABLE.filter((a) => findProgram(a)))
+  handle('agent:found', () => PROGRAMS.filter((a) => findProgram(a)))
   handle('agent:news', () => (past && past.project === o.project() ? past.news : []))
   handle('agent:stop', () => now?.stop())
   handle('agent:asks', async () => {
@@ -102,6 +106,10 @@ export function handleAgent(o: { project: () => string | null; data: string; rea
     return found(agent)
   }
   const found = (agent: AgentName) => {
+    if (agent === 'key') {
+      if (!o.key?.has()) throw new Error('KapeCut has no API key for that AI. Put it in once more')
+      return { agent, program: '' }
+    }
     const program = findProgram(agent)
     if (!program) throw new Error(`${CALLED[agent]} is not installed on this computer`)
     return { agent, program }
@@ -109,10 +117,19 @@ export function handleAgent(o: { project: () => string | null; data: string; rea
   const settings = join(o.data, 'claude-settings.json') // there while Claude runs: it names the Project
   /** Starts the program once. folder: a path without symbolic links, the only place the program may write to. What it may read: ADR 0024. */
   const begin = async ({ agent, program: named }: ReturnType<typeof ready>, folder: string, tmp: string, text: string, job: Job | 'study', on: (e: AgentEvent) => void, aside?: (a: AgentAside) => void, alive?: () => void): Promise<Run> => {
+    const reads = (job === 'study' ? [] : o.reads).map(real)
+    if (agent === 'key') {
+      const hears = (e: AgentEvent) => (log(agent, e), on(e))
+      const service = await o.key!.get()
+      if (service) return runKey({ service, project: folder, reads, text, job, on: hears, aside, alive, fetch: o.key!.fetch, shrink: o.key!.shrink })
+      const end: End = { kind: 'needs-sign-in', message: 'This computer did not give KapeCut your API key. Put it in once more to go on.' }
+      hears(end)
+      return { ended: Promise.resolve(end), stop: async () => {} }
+    }
     const windows = HOST === 'win'
     const program = windows ? named : real(named) // Codex starts itself again inside its sandbox, where the links to it may not be there
     const programs = [program, ...['node', 'ffmpeg', 'ffprobe'].map((name) => findOnPath(name))]
-    const can: Reach = { project: folder, tmp, reads: (job === 'study' ? [] : o.reads).map(real), tools: windows ? [] : [...toolFolders(programs, homedir(), real), ...(agent === 'codex' ? sharedTools() : [])] }
+    const can: Reach = { project: folder, tmp, reads, tools: windows ? [] : [...toolFolders(programs, homedir(), real), ...(agent === 'codex' ? sharedTools() : [])] }
     const limited = agent === 'codex' && readsLimited(HOST, await versionOf(agent, program), can)
     if (agent === 'claude') writeFileSync(settings, JSON.stringify(claudeSettings(HOST, can, signInNames(agent, process.env)), null, 2))
     const env = { ...agentEnv(agent, process.env, tmp, windows ? [] : realFolders(programs, homedir(), real)), ...effortEnv(job) } as NodeJS.ProcessEnv

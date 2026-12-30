@@ -4,7 +4,7 @@ import { homedir, tmpdir } from 'node:os'
 import { join, win32 } from 'node:path'
 import type { Os } from '../renderer/setup/setup'
 import { endAll, endSignIn } from './agent-run'
-import { itsEnv, launchLine, OFFLINE, readsLimited, RUNNABLE, type AgentName } from './agents'
+import { itsEnv, launchLine, OFFLINE, readsLimited, RUNNABLE, type AgentName, type ProgramName } from './agents'
 import { findProgram, makersFirst } from './setup-checks'
 import { HOST } from './terminal'
 
@@ -15,12 +15,12 @@ import { HOST } from './terminal'
  * The makers' one-line installers, unchanged. Both put the program in the user's own folders and ask for no administrator.
  * Read on 2026-12-29: https://code.claude.com/docs/en/setup and https://learn.chatgpt.com/docs/codex/cli
  */
-export const INSTALLERS: Record<AgentName, { sh: string; ps1: string }> = {
+export const INSTALLERS: Record<ProgramName, { sh: string; ps1: string }> = {
   claude: { sh: 'curl -fsSL https://claude.ai/install.sh | bash', ps1: 'irm https://claude.ai/install.ps1 | iex' },
   codex: { sh: 'curl -fsSL https://chatgpt.com/codex/install.sh | sh', ps1: 'irm https://chatgpt.com/codex/install.ps1 | iex' },
 }
-const LOGIN: Record<AgentName, string[]> = { claude: ['auth', 'login'], codex: ['login'] }
-const STATUS: Record<AgentName, string[]> = { claude: ['auth', 'status'], codex: ['login', 'status'] }
+const LOGIN: Record<ProgramName, string[]> = { claude: ['auth', 'login'], codex: ['login'] }
+const STATUS: Record<ProgramName, string[]> = { claude: ['auth', 'status'], codex: ['login', 'status'] }
 
 export type State = 'missing' | 'signed-out' | 'wrong-plan' | 'ready'
 /** Why it is not connected. blocked: this computer or network does not allow the install. full: no room on the disk. */
@@ -35,7 +35,7 @@ const LOOK = 1000 // ms between looks at the download and the connection
 type Env = Record<string, string | undefined>
 type Line = { file: string; args: string[]; options: SpawnOptions }
 
-export function installLine(agent: AgentName, os: Os, env: Env): Line {
+export function installLine(agent: ProgramName, os: Os, env: Env): Line {
   if (os === 'win') {
     const powershell = win32.join(env.SystemRoot ?? 'C:\\Windows', 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe') // by path: PATH may be what is broken
     return { file: powershell, args: ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-Command', INSTALLERS[agent].ps1], options: { windowsHide: true, detached: false } }
@@ -55,7 +55,7 @@ export function whyNot(step: 'install' | 'sign-in', words: string): Problem {
 }
 
 /** From the status command. Of Claude's answer only the plan is looked at: it has the account's address too. */
-export function readStatus(agent: AgentName, { code, out }: { code: number | null; out: string }): State {
+export function readStatus(agent: ProgramName, { code, out }: { code: number | null; out: string }): State {
   if (code !== 0) return 'signed-out'
   if (agent === 'codex') return 'ready' // it does not say the plan: a run does (agents.ts)
   try {
@@ -93,7 +93,7 @@ function run(line: Line, env: Env, stdin: 'ignore' | 'pipe', on?: (text: string)
 }
 
 /** What an Agent on this computer is ready for. Only its status command runs, and that changes nothing. */
-export async function stateOf(agent: AgentName, env: Env = process.env): Promise<State> {
+export async function stateOf(agent: ProgramName, env: Env = process.env): Promise<State> {
   const program = findProgram(agent, env)
   if (!program) return 'missing'
   const asked = run(launchLine(program, STATUS[agent], HOST, env), itsEnv(agent, env), 'ignore')
@@ -105,7 +105,7 @@ export async function stateOf(agent: AgentName, env: Env = process.env): Promise
 
 const versions = new Map<string, Promise<string>>()
 /** What `--version` says, '' when it says nothing. Asked once for each program: a new version has a path or a time of its own. */
-export function versionOf(agent: AgentName, program: string, env: Env = process.env) {
+export function versionOf(agent: ProgramName, program: string, env: Env = process.env) {
   const key = `${program} ${statSync(program, { throwIfNoEntry: false })?.mtimeMs}`
   if (!versions.has(key)) {
     const { file, args, options } = launchLine(program, ['--version'], HOST, env)
@@ -151,7 +151,7 @@ export type Connecting = {
  * browser and hears from that page itself. again: sign in anew though it says it is signed in. renew: get the newest though it is there. refresh: PATH after an install.
  * after: wait for this first (an earlier one that is ending).
  */
-export function connectAgent(o: { agent: AgentName; again: boolean; renew?: boolean; online: () => boolean; refresh: () => Promise<void>; on: (p: Progress) => void; env?: Env; after?: Promise<void>; quiet?: number; patience?: number }): Connecting {
+export function connectAgent(o: { agent: ProgramName; again: boolean; renew?: boolean; online: () => boolean; refresh: () => Promise<void>; on: (p: Progress) => void; env?: Env; after?: Promise<void>; quiet?: number; patience?: number }): Connecting {
   const env = o.env ?? process.env
   let stopped = false
   let end: (() => Promise<void>) | undefined // ends the program at work

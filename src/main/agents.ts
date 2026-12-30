@@ -8,7 +8,11 @@ import { jsonStrings } from './json-strings'
 // The Agents KapeCut can start itself (ADR 0016): how each is started, and what its stream of JSON lines says as the few
 // events of our own. Nothing here runs anything; agent-run.ts does.
 
-export const RUNNABLE = ['claude', 'codex'] as const
+/** Those with a program of their maker. */
+export const PROGRAMS = ['claude', 'codex'] as const
+export type ProgramName = (typeof PROGRAMS)[number]
+/** key: KapeCut's own small agent, for a service the user has an API key of (ADR 0028). */
+export const RUNNABLE = [...PROGRAMS, 'key'] as const
 export type AgentName = (typeof RUNNABLE)[number]
 
 /**
@@ -40,7 +44,7 @@ export type Heard = AgentEvent
 export type End = Extract<AgentEvent, { kind: 'needs-sign-in' | 'plan-used-up' | 'done' | 'failed' }>
 
 /** The names the user knows them by. */
-export const CALLED: Record<AgentName, string> = { claude: 'Claude', codex: 'ChatGPT' }
+export const CALLED: Record<AgentName, string> = { claude: 'Claude', codex: 'ChatGPT', key: 'Your AI' }
 
 export const failed = (agent: AgentName, reason: Failure, detail?: string): End => {
   const name = CALLED[agent]
@@ -212,7 +216,7 @@ export function reader(agent: AgentName, project: string, aside: (a: AgentAside)
     if (item.type === 'file_change') return list(item.changes).map((c) => ({ kind: 'does', what: 'writes', file: inProject(obj(c).path) }))
     return []
   }
-  const read = { claude, codex }[agent]
+  const read = { claude, codex, key: claude }[agent] // ours speaks as Claude does
   return (line) => read(obj(line))
 }
 
@@ -222,7 +226,7 @@ export function reader(agent: AgentName, project: string, aside: (a: AgentAside)
  * elsewhere. Their sign-in stays. job 'study' (#117): it looks at pictures of somebody else's video and writes what it sees, so it gets
  * what that takes and no more. limits: what Codex may reach, for a version that can be told (readsLimited).
  */
-export function agentArgs(agent: AgentName, os: Os, settings: string, job: 'film' | 'look' | 'ask' | 'study' = 'film', limits?: Reach): string[] {
+export function agentArgs(agent: ProgramName, os: Os, settings: string, job: 'film' | 'look' | 'ask' | 'study' = 'film', limits?: Reach): string[] {
   if (agent === 'claude') {
     // Claude has no sandbox on Windows, so no command there could be kept in the Project: file tools only.
     const tools = job === 'study' ? 'Read,Write' : `Read,Edit,Write,Glob,Grep${os === 'win' ? '' : ',Bash'}`
@@ -345,7 +349,7 @@ const ITS = new RegExp(
   'i',
 )
 // Each Agent's own: a sign-in by key, a company's address, where it keeps its files. A cloud account goes along only when Claude is told to use it.
-const OWN: Record<AgentName, RegExp> = { claude: /^(ANTHROPIC|CLAUDE)_/i, codex: /^(OPENAI|CODEX)_/i }
+const OWN: Record<ProgramName, RegExp> = { claude: /^(ANTHROPIC|CLAUDE)_/i, codex: /^(OPENAI|CODEX)_/i }
 const CLOUD: [flag: string, names: RegExp][] = [
   ['CLAUDE_CODE_USE_BEDROCK', /^AWS_/i],
   ['CLAUDE_CODE_USE_MANTLE', /^AWS_/i],
@@ -355,9 +359,9 @@ const CLOUD: [flag: string, names: RegExp][] = [
 // Those of a Claude session KapeCut itself was started from.
 const NOT_ITS = /^(CLAUDE_PID|CLAUDE_CODE_(ENTRYPOINT|EXECPATH|SESSION\w*|CHILD\w*|MESSAGING\w*|STARTER\w*))$/
 
-const clouds = (agent: AgentName, env: Env) => (agent === 'claude' ? CLOUD.filter(([flag]) => env[flag] && !/^(0|false)$/i.test(env[flag])).map(([, names]) => names) : [])
+const clouds = (agent: ProgramName, env: Env) => (agent === 'claude' ? CLOUD.filter(([flag]) => env[flag] && !/^(0|false)$/i.test(env[flag])).map(([, names]) => names) : [])
 
-export function itsEnv(agent: AgentName, env: Env): Env {
+export function itsEnv(agent: ProgramName, env: Env): Env {
   const names = [ITS, OWN[agent], ...clouds(agent, env)]
   return {
     ...Object.fromEntries(Object.entries(env).filter(([name]) => !NOT_ITS.test(name) && names.some((n) => n.test(name)))),
@@ -366,12 +370,12 @@ export function itsEnv(agent: AgentName, env: Env): Env {
 }
 
 /** The names an Agent signs in with, which its commands have no use for. */
-export const signInNames = (agent: AgentName, env: Env) =>
+export const signInNames = (agent: ProgramName, env: Env) =>
   Object.keys(itsEnv(agent, env)).filter((name) => (OWN[agent].test(name) && /KEY|TOKEN|SECRET|PASSWORD|HEADERS|CREDENTIAL/i.test(name)) || clouds(agent, env).some((n) => n.test(name)))
 
 /** tmp: a folder of this run alone, so what it needs beside the Project is not the whole temp folder. first: folders to
  *  look for programs in before the user's own, off Windows: a version manager's folder on PATH may be a link its commands cannot follow. */
-export const agentEnv = (agent: AgentName, env: Env, tmp: string, first: string[] = []): Env => ({
+export const agentEnv = (agent: ProgramName, env: Env, tmp: string, first: string[] = []): Env => ({
   ...itsEnv(agent, env),
   ...(first.length && { PATH: [...first, env.PATH].join(':') }),
   TMPDIR: tmp,

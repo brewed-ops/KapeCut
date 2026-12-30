@@ -2,7 +2,7 @@ import { existsSync, mkdtempSync, readFileSync, realpathSync, rmSync, utimesSync
 import { tmpdir } from 'node:os'
 import { delimiter, join } from 'node:path'
 import { afterEach, beforeEach, expect, onTestFinished, test, vi } from 'vitest'
-import type { AgentName } from './agents'
+import type { ProgramName } from './agents'
 import { codexReadsAll, connectAgent, INSTALLERS, installLine, readStatus, stateOf, whyNot, type Connecting, type Progress } from './connect'
 import { findOnPath, findProgram, makersFirst } from './setup-checks'
 import { standInComputer } from './stand-in-connect'
@@ -27,14 +27,14 @@ afterEach(async () => {
   await Promise.all(jobs.map((j) => j.stop()))
   rmSync(root, { recursive: true, force: true, maxRetries: 10 })
 })
-function begin(agent: AgentName, o: { again?: boolean; renew?: boolean; online?: () => boolean; quiet?: number; patience?: number } = {}) {
+function begin(agent: ProgramName, o: { again?: boolean; renew?: boolean; online?: () => boolean; quiet?: number; patience?: number } = {}) {
   const heard: Progress[] = []
   const job = connectAgent({ agent, again: false, online: () => true, refresh: async () => {}, on: (p) => heard.push(p), env, ...o })
   jobs.push(job)
   return { job, heard, until: (kind: Progress['kind']) => vi.waitFor(() => expect(heard.map((h) => h.kind)).toContain(kind), 40_000) }
 }
 /** The maker's installer is a stand-in from now on. Gives what the maker's line fetches it with. */
-function standInInstaller(agent: AgentName) {
+function standInInstaller(agent: ProgramName) {
   const real = INSTALLERS[agent]
   if (MAC) return `curl ${real.sh.split(' ')[2]}`
   INSTALLERS[agent] = { ...real, ps1: pc.web + real.ps1 }

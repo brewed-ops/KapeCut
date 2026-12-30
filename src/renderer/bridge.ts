@@ -1,10 +1,11 @@
 import type { AgentNews } from '../main/agent-bridge'
-import type { AgentName } from '../main/agents'
+import type { AgentName, ProgramName } from '../main/agents'
 import type { Ask, Left, PageAsk } from './agent/film'
 import type { LookAt, LookJob } from './agent/look-job'
 import type { AheadAnswer, AheadAsk, AheadKept } from './viewer/ahead-job'
 import type { Problem, Progress } from '../main/connect'
 import type { Connected } from '../main/connect-bridge'
+import type { KeyProblem, ServiceId } from './connect/services'
 import type { EditRole, MenuModel, RunFromMenu } from '../main/menu'
 import type { FilmLook, Loaded, Pick } from '../main/save-template'
 import type { Settings, Switch, Theme } from '../main/settings'
@@ -282,7 +283,13 @@ export type Bridge = {
     /** Asks each program whether it is signed in, so it takes a moment. */
     look(): Promise<Connected>
     /** Installs it when needed (renew: also when it is there, for the newest) and signs in. An earlier one still at work ends first, as 'stopped'. */
-    begin(agent: AgentName, again: boolean, renew: boolean): Promise<'ready' | Problem | 'stopped'>
+    begin(agent: ProgramName, again: boolean, renew: boolean): Promise<'ready' | Problem | 'stopped'>
+    /** Tries an API key with one tiny question and keeps it (ADR 0028). address and model: for a service of the user's own. */
+    key(service: ServiceId, key: string, address: string, model: string): Promise<'ready' | KeyProblem>
+    /** Takes the API key out of KapeCut. */
+    forget(): Promise<void>
+    /** Opens the page of the service where a key is made. */
+    keyPage(service: ServiceId): Promise<void>
     /** Keeps the user's pick of one that is signed in. */
     use(agent: AgentName): Promise<void>
     stop(): Promise<void>

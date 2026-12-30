@@ -1,6 +1,6 @@
 import { chmodSync, mkdirSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
-import type { AgentName } from './agents'
+import type { ProgramName } from './agents'
 
 /**
  * A computer for the tests of Connect your AI (#112), all under root: a home, a bin for PATH and a stand-in of the maker's
@@ -77,8 +77,8 @@ Copy-Item '${made}/made/*' "$env:USERPROFILE/.local/bin" -Include "$agent*"
     /** Windows: goes before the maker's line. */
     web: `function Invoke-RestMethod { & '${made}/fetched.ps1' $args[0] }; `,
     /** The program, there before KapeCut looks. opencode: an Agent it does not start itself, for the Setup window. */
-    has: (agent: AgentName | 'opencode') => put(bin, agent),
-    signedIn: (agent: AgentName, plan = 'plus') => writeFileSync(join(home, `${agent}-signed-in.txt`), plan),
+    has: (agent: ProgramName | 'opencode') => put(bin, agent),
+    signedIn: (agent: ProgramName, plan = 'plus') => writeFileSync(join(home, `${agent}-signed-in.txt`), plan),
     /** how-install: offline, blocked, broken, slow. how-login: offline, refused, browser. go-on, page-done: lets a waiting one go on. codex-version: what it says it is. */
     set: (name: 'how-install' | 'how-login' | 'go-on' | 'page-done' | 'codex-version', to: string) => writeFileSync(join(home, `${name}.txt`), to),
   }

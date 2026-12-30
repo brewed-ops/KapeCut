@@ -1,6 +1,7 @@
 import type { AgentName } from '../../main/agents'
 import type { Connected } from '../../main/connect-bridge'
 import { kapecut } from '../bridge'
+import { CHOICES, nameKey } from './words'
 
 // Which AIs are signed in and which one is used, for all that shows it. Asking takes a moment, as each program is started for it, so
 // what was known last is there at once, also after KapeCut was closed, and is put right when the answer comes. Main asks again before anything starts.
@@ -11,18 +12,20 @@ const FRESH = 30_000 // ms
 
 const read = (): Connected | null => {
   try {
-    const { used, picked, states, readsAll } = JSON.parse(localStorage.getItem(LAST) ?? 'null')
-    const known = (a: unknown) => a === null || a === 'claude' || a === 'codex'
-    return known(used) && known(picked) && states.claude && states.codex ? { used, picked, states, readsAll: readsAll === 'windows' || readsAll === 'old' ? readsAll : null } : null
+    const { used, picked, states, readsAll, key } = JSON.parse(localStorage.getItem(LAST) ?? 'null')
+    const known = (a: unknown) => a === null || CHOICES.some((c) => c.agent === a)
+    return known(used) && known(picked) && CHOICES.every((c) => states[c.agent]) ? { used, picked, states, readsAll: readsAll === 'windows' || readsAll === 'old' ? readsAll : null, key: key?.name ? key : null } : null
   } catch {
     return null // nothing yet
   }
 }
 let now = read()
+nameKey(now?.key ?? null)
 let turn = 0
 const heard = new Set<() => void>()
 const tell = (next: Connected) => {
   now = next
+  nameKey(next.key)
   localStorage.setItem(LAST, JSON.stringify(next))
   heard.forEach((cb) => cb())
 }

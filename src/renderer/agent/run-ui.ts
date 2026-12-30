@@ -16,7 +16,7 @@ const LABEL: Record<Next, string> = { 'go-on': 'Go on', 'sign-in': 'Sign in', up
 /** The other AI by its name, when it is signed in. */
 export const labelOf = (next: Next, agent: RunView['agent']) => {
   const other = next === 'another' && otherReady(ais(), agent)
-  return other ? `Use ${nameOf(other)}` : LABEL[next]
+  return other ? `Use ${nameOf(other)}` : next === 'sign-in' && agent === 'key' ? 'Put in a key' : LABEL[next]
 }
 /** What connect() has to ask before the user goes on after a Run that ended so. */
 export const asked = (next: Next, agent: RunView['agent'], end: End): Ask | undefined => {

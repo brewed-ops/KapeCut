@@ -1,7 +1,7 @@
 import { execFile, spawn, type ChildProcess } from 'node:child_process'
 import { win32 } from 'node:path'
 import { StringDecoder } from 'node:string_decoder'
-import { failed, launchLine, meaning, reader, type AgentAside, type AgentEvent, type AgentName, type End } from './agents'
+import { failed, launchLine, meaning, reader, type AgentAside, type AgentEvent, type AgentName, type End, type ProgramName } from './agents'
 import { HOST } from './terminal'
 
 const SILENCE = 15 * 60_000 // ms: writing one long Scene, or a command it waits for, can take minutes without a word
@@ -99,7 +99,7 @@ const windowsProcesses = () =>
  * Ends a sign-in on Windows: the program, and what an npm install puts between it and us (cmd, then node), which taskkill alone
  * would do too, but with it the user's browser, when the sign-in opened that. So only programs of these names.
  */
-export async function endSignIn(p: ChildProcess, agent: AgentName) {
+export async function endSignIn(p: ChildProcess, agent: ProgramName) {
   const all = await windowsProcesses()
   const own = [p.pid!]
   for (const pid of own) {

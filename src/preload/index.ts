@@ -109,7 +109,7 @@ const bridge: Bridge = {
       })
     },
   },
-  connect: { ...calls('connect', 'look', 'begin', 'use', 'stop'), onProgress: (cb) => hear('connect:progress', cb) },
+  connect: { ...calls('connect', 'look', 'begin', 'use', 'stop', 'key', 'forget', 'keyPage'), onProgress: (cb) => hear('connect:progress', cb) },
   ahead: calls('ahead', 'draw', 'kept', 'close'),
   activity: { ...calls('activity', 'read'), onAdded: (cb) => hear('activity:added', cb) },
   onFileSaved: (cb) => hear('fileSaved', cb),

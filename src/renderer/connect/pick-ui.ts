@@ -3,7 +3,7 @@ import { errorText } from '../dom'
 import { icon } from '../icons'
 import { ais, atWork, freshAis, lookAis, onAis, useAi } from './ais'
 import { connect } from './connect-ui'
-import { listSays, nameOf, pickSays, readsSays, switchedSays } from './words'
+import { blindSays, listSays, nameOf, pickSays, readsSays, switchedSays } from './words'
 
 // Which AI works, seen and changed where it is started: the control beside Start, Study and Ask, and the list it opens, which Settings has too.
 
@@ -11,7 +11,7 @@ let count = 0
 /** says: what the user is to know after a pick: from when it counts, or why it was not kept. '' for nothing. */
 type On = { says?: (text: string) => void }
 
-/** Makes a button open the list of the two, over or under it. A pick there is the one of Settings. */
+/** Makes a button open the list of them, over or under it. A pick there is the one of Settings. */
 export function opensAis(button: HTMLElement, { says }: On = {}) {
   const pop = Object.assign(document.createElement('div'), { className: 'pop ai-list', popover: 'manual', id: `ai-list-${++count}` })
   const list = document.createElement('div')
@@ -42,7 +42,7 @@ export function opensAis(button: HTMLElement, { says }: On = {}) {
       rows[i].setAttribute('aria-checked', String(on))
     })
     const at = atWork()
-    note.textContent = [at && `${nameOf(at)} is at work. Another pick counts from the next thing you ask for.`, readsSays(ais())].filter(Boolean).join(' ')
+    note.textContent = [at && `${nameOf(at)} is at work. Another pick counts from the next thing you ask for.`, readsSays(ais()), ais()?.used === 'key' && blindSays(ais()?.key)].filter(Boolean).join(' ')
     if (pop.matches(':popover-open')) place()
   }
   onAis(draw)
@@ -125,7 +125,7 @@ export function aiControl(on: On = {}) {
     name.textContent = !ais() ? 'Checking' : says.not ? `${says.name}, ${says.not}` : says.name
     act.textContent = says.act
     button.setAttribute('aria-label', `Your AI: ${name.textContent}. ${says.act}`)
-    button.title = 'The AI that works on your film, with your own account'
+    button.title = `The AI that works on your film, with your own ${ais()?.used === 'key' ? 'key' : 'account'}`
   }
   opensAis(button, on)
   onAis(draw)
@@ -134,7 +134,7 @@ export function aiControl(on: On = {}) {
   return el
 }
 
-/** For beside Start: what the AI that will work, or is at work, can read beyond the film, and the way to a newer one that cannot. Empty when there is nothing to say. */
+/** For beside Start: what the AI that will work, or is at work, can read beyond the film, or that it sees no pictures, and the way to a newer one that cannot. Empty when there is nothing to say. */
 export function readsLine() {
   const el = Object.assign(document.createElement('span'), { className: 'reads' })
   const says = document.createElement('span')
@@ -142,9 +142,11 @@ export function readsLine() {
   renew.addEventListener('click', () => void connect({ after: { agent: 'codex', why: 'old' } }))
   const draw = () => {
     const now = ais()
-    const its = (atWork() ?? now?.used ?? now?.picked) === 'codex' && now?.readsAll
-    says.textContent = readsSays(now)
-    el.replaceChildren(...(its ? [says, ...(its === 'old' && !atWork() ? [' ', renew] : [])] : []))
+    const who = atWork() ?? now?.used ?? now?.picked
+    const its = who === 'codex' && now?.readsAll
+    const blind = who === 'key' ? blindSays(now?.key) : ''
+    says.textContent = blind || readsSays(now)
+    el.replaceChildren(...(blind ? [says] : its ? [says, ...(its === 'old' && !atWork() ? [' ', renew] : [])] : []))
   }
   onAis(draw)
   draw()

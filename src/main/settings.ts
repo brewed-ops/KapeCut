@@ -1,5 +1,5 @@
 import { release } from 'node:os'
-import { RUNNABLE, type AgentName } from './agents'
+import { PROGRAMS, RUNNABLE, type AgentName, type ProgramName } from './agents'
 import { IDLE_MS } from '../renderer/agent/status'
 import { readNow, writeAtomic } from './owned-writes'
 
@@ -10,7 +10,7 @@ export const SWITCHES = ['cursorsOff', 'liveBuildOff', 'crewSoundsOff', 'snappin
 export type Switch = (typeof SWITCHES)[number]
 /** The app-wide Settings, from settings.json in app data, which also has `version: 2`. agent: the AI the user picked (#112). renewed: the AI programs
  *  KapeCut installed the newest version of, so that copy is started and not an older one on PATH. */
-export type Settings = { idleMinutes: number; theme: Theme; guideSeen: boolean; agent?: AgentName; renewed?: AgentName[] } & { [S in Switch]?: true }
+export type Settings = { idleMinutes: number; theme: Theme; guideSeen: boolean; agent?: AgentName; renewed?: ProgramName[] } & { [S in Switch]?: true }
 
 /** --bg of each palette in tokens.css (settings.test.ts holds them equal): the window paints it before CSS loads. */
 export const BACKGROUND = { dark: '#12100e', light: '#eef1f6', coffee: '#f4efe6', glass: '#0d0b0a' }
@@ -52,7 +52,7 @@ export function readSettings(file: string): Settings {
       guideSeen: s.guideSeen === true,
       ...Object.fromEntries(SWITCHES.filter((name) => s[name] === true).map((name) => [name, true])),
       ...(RUNNABLE.includes(s.agent) && { agent: s.agent }),
-      ...(Array.isArray(s.renewed) && { renewed: RUNNABLE.filter((a) => s.renewed.includes(a)) }),
+      ...(Array.isArray(s.renewed) && { renewed: PROGRAMS.filter((a) => s.renewed.includes(a)) }),
     }
   } catch {
     return defaults // broken
