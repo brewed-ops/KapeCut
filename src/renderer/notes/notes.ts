@@ -5,6 +5,16 @@ import { stripOf, type SceneEntry } from '../viewer/strips'
  * `next` is the number the next Note gets, kept in the file so a deleted Note's number is never handed out again.
  */
 export type Point = { x: number; y: number }
+/** A pencil drawing, line after line. lift: the pencil was taken up before this point, so a new line starts at it (a KapeCut from before that draws them joined). */
+export type Stroke = (Point & { lift?: true })[]
+export const linesOf = (stroke: Stroke) =>
+  stroke.reduce<Stroke[]>((lines, p, i) => {
+    if (!i || p.lift) lines.push([])
+    lines.at(-1)!.push(p)
+    return lines
+  }, [])
+/** The drawing with one more line. */
+export const withLine = (stroke: Stroke, [first, ...rest]: Stroke): Stroke => (stroke.length ? [...stroke, { ...first, lift: true }, ...rest] : [first, ...rest])
 export type Box = Point & { w: number; h: number }
 /** Project time, may cross a cut. `end` is where the span's last Frame ends. */
 export type Range = { start: number; end: number }
@@ -14,7 +24,7 @@ export const spanOf = (a: number, b: number, fps: number): Range => ({ start: Ma
 export const spanAt = (range: Range, start: number): Range => ({ start, end: start + range.end - range.start })
 type OnScene = Pick<Note, 'scene' | 'scenes'>
 /** The files of the Strips in play order, null for one that is off: it is nobody's neighbour. */
-export type Order = readonly (string | null)[]
+type Order = readonly (string | null)[]
 // The Strips the crossed Scenes of a span over a cut start on, best first: where they still follow each other, one Strip
 // each; then where they do with the Strips of a split Scene taken as one, the Strip nearest the cut first.
 function runs(scenes: string[], order: Order) {
@@ -75,7 +85,7 @@ export type Note = {
   frame: number
   point?: Point
   box?: Box
-  stroke?: Point[]
+  stroke?: Stroke
   range?: Range
   /** A span over a cut: the Scenes it covered when drawn, in order, from `scene`. Missing when it is inside one Scene. */
   scenes?: string[]
@@ -84,7 +94,7 @@ export type Note = {
   updated: string
 }
 export type NotesFile = { version: 1; next: number; notes: Note[] }
-export type NewNote = Omit<Note, 'n' | 'done' | 'created' | 'updated'>
+type NewNote = Omit<Note, 'n' | 'done' | 'created' | 'updated'>
 
 const isNoteNumber = (n: unknown) => Number.isSafeInteger(n) && (n as number) > 0
 const num = (v: unknown) => typeof v === 'number' && Number.isFinite(v)

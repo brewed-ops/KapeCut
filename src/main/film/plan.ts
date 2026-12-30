@@ -78,7 +78,7 @@ export function digestOf(t: Teardown, plan: Planned[]) {
 }
 
 /** Every cut of the plan, in Frames of the film. */
-export const cutsOf = (plan: Planned[], fps: number) => plan.flatMap((s, i) => [...(i ? [frameNear(s.from, fps)] : []), ...s.cuts.map((c) => frameNear(s.from + c, fps))])
+const cutsOf = (plan: Planned[], fps: number) => plan.flatMap((s, i) => [...(i ? [frameNear(s.from, fps)] : []), ...s.cuts.map((c) => frameNear(s.from + c, fps))])
 
 /** The cuts a film does not have where the video has them. at: seconds. off: Frames, null when none is anywhere near. */
 export function cutsOff(plan: Planned[], film: number[], fps: number): { at: number; off: number | null }[] {

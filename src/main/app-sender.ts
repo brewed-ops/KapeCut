@@ -1,4 +1,5 @@
-import { ipcMain, type IpcMainEvent, type IpcMainInvokeEvent } from 'electron'
+import { ipcMain, type IpcMainEvent, type IpcMainInvokeEvent, type WebContents } from 'electron'
+import type { AskedInStep, Calls, News } from '../renderer/bridge'
 
 /** The app page, as main loads it. */
 export const APP_URL = 'kapecut://app/index.html'
@@ -10,15 +11,23 @@ export const isAppPage = (url: string) => url.split(/[?#]/)[0] === APP_URL
 // runs in it with a bridge nobody has taken: main answers only the window's top frame on the app page itself (#126).
 const fromApp = ({ senderFrame: f }: IpcMainEvent | IpcMainInvokeEvent) => !!f && !f.parent && isAppPage(f.url)
 
-/** ipcMain.handle, for the app page only: any other sender is refused. Every invoke channel goes through it. */
-export function handle<A extends unknown[]>(channel: string, fn: (e: IpcMainInvokeEvent, ...args: A) => unknown) {
+type Answer<R> = [R] extends [void] ? unknown : R | Promise<R>
+
+/** ipcMain.handle, for the app page only: any other sender is refused. Every invoke channel goes through it.
+ *  The types are what an honest page sends: a handler that acts on an argument takes it as unknown and checks it. */
+export function handle<C extends keyof Calls>(channel: C, fn: (e: IpcMainInvokeEvent, ...args: Parameters<Calls[C]>) => Answer<Awaited<ReturnType<Calls[C]>>>) {
   ipcMain.handle(channel, (e, ...args) => {
     if (!fromApp(e)) throw new Error(`Refused ${channel}: not the app page`)
-    return fn(e, ...(args as A))
+    return fn(e, ...(args as Parameters<Calls[C]>))
   })
 }
 
-/** ipcMain.on for a sync message, for the app page only: any other sender gets null. */
-export function on(channel: string, fn: (e: IpcMainEvent) => void) {
-  ipcMain.on(channel, (e) => (fromApp(e) ? fn(e) : (e.returnValue = null)))
+/** Answers a sync message, for the app page only: any other sender gets null. */
+export function answerInStep<C extends keyof AskedInStep>(channel: C, now: () => AskedInStep[C]) {
+  ipcMain.on(channel, (e) => (e.returnValue = fromApp(e) ? now() : null))
+}
+
+/** Tells a page something, unless it is gone. */
+export function tell<C extends keyof News>(page: WebContents, channel: C, ...news: News[C]) {
+  if (!page.isDestroyed()) page.send(channel, ...news)
 }

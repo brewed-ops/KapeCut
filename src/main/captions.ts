@@ -4,9 +4,10 @@ import { MB, type CaptionsNews } from '../renderer/captions/says'
 import { readWords, WORDS, type Heard, type Words } from '../renderer/captions/captions'
 import { changeBrief, hiddenHome, readBrief } from './brief'
 import { hashOf, type Fetched } from './fetched'
-import { putFile, readJson } from './film/files'
+import { fieldsOf, putFile, readJson } from './film/files'
 import { readAssets, readVoices } from './footage'
 import { kindOf } from './footage-kinds'
+import { readToChange } from './owned-writes'
 import { saveCaptions } from './project-files'
 import { run } from './study/ffmpeg'
 
@@ -15,13 +16,15 @@ import { run } from './study/ffmpeg'
 
 const RATE = 16_000
 
+/** The words as they are kept, to be changed. Throws when they cannot be read. */
+const keptWords = async (project: string) => fieldsOf((await readToChange(join(hiddenHome(project), WORDS.replace(/.*\//, '')), 2 ** 24))?.clips) as Record<string, Kept | undefined>
 /** What was heard in the Project so far, by sound file. Anyone can write that file: checked. */
 export const wordsIn = async (project: string): Promise<Words> => readWords(JSON.stringify(await readJson(join(project, WORDS))))
 
 const isLook = (captions: unknown): captions is object => typeof captions === 'object' && captions !== null
 /** Whether this Project has captions: its film says so, or the user did and no film says otherwise. told: what the user answered, absent before they were asked. */
 export async function wantsCaptions(project: string) {
-  const has = (await readJson(join(project, 'project.json')))?.captions
+  const has = fieldsOf(await readJson(join(project, 'project.json'))).captions
   const told = (await readBrief(project))?.captions
   return { film: isLook(has), told, wanted: isLook(has) || (has === undefined && told === true) }
 }
@@ -80,7 +83,7 @@ export function captionWords(o: { project: () => string | null; tools: Fetched; 
 
   /** The voices nobody listened to yet. What was heard in a file that is another one now, or is music after all, goes. */
   async function left(project: string) {
-    const has: Record<string, Kept | undefined> = (await readJson(join(project, WORDS)))?.clips ?? {}
+    const has = await keptWords(project).catch((): Record<string, Kept | undefined> => ({}))
     const files: string[] = []
     const old = (await readAssets(project)).filter((f) => f.kind === 'sound' && !f.voice && has[f.file]).map((f) => f.file)
     for (const { file } of await readVoices(project)) {
@@ -98,10 +101,9 @@ export function captionWords(o: { project: () => string | null; tools: Fetched; 
   /** One after the other: each reads what is there, changes it and writes it back. */
   const change = (project: string, how: (clips: Record<string, Kept | undefined>) => void) => {
     const mine = writing.then(async () => {
-      const path = join(hiddenHome(project), WORDS.replace(/.*\//, ''))
-      const clips = (await readJson(path))?.clips ?? {}
+      const clips = await keptWords(project)
       how(clips)
-      await putFile(path, `${JSON.stringify({ version: 1, clips })}\n`)
+      await putFile(join(project, WORDS), `${JSON.stringify({ version: 1, clips })}\n`)
     })
     writing = mine.catch(() => {})
     return mine
@@ -183,10 +185,10 @@ export function captionWords(o: { project: () => string | null; tools: Fetched; 
 
   /** The film itself, once there is one. Captions that are on screen already stay. */
   async function turn(project: string, on: boolean) {
-    const json = await readJson(join(project, 'project.json'))
-    if (!Array.isArray(json?.scenes) || !json.scenes.length || isLook(json.captions) === on) return
+    const { scenes, captions } = fieldsOf(await readJson(join(project, 'project.json')))
+    if (!Array.isArray(scenes) || !scenes.length || isLook(captions) === on) return
     if (!on && Object.keys(await wordsIn(project)).length) return
-    if (!on) was = { project, look: json.captions }
+    if (isLook(captions)) was = { project, look: captions }
     await saveCaptions(project, on, was?.project === project ? was.look : {})
     o.turned()
   }
@@ -234,4 +236,3 @@ export function captionWords(o: { project: () => string | null; tools: Fetched; 
     },
   }
 }
-export type CaptionWords = ReturnType<typeof captionWords>

@@ -1,8 +1,9 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { openScene, sceneBeats, sceneParts, type SceneWindow } from './scene'
+import { canvasIn, openScene, sceneBeats, sceneParts, type SceneWindow } from './scene'
 
 // A Scene window as ADR 0001 defines it: canvas#c, renderAt, ready, TOTAL.
-function fakeScene(canvas: { width: number; height: number } | null) {
+function fakeScene(size: { width: number; height: number } | null, localName = 'canvas') {
+  const canvas = size && ({ ...size, localName } as HTMLCanvasElement)
   const drawn: number[] = []
   let resolveReady!: () => void
   const win = {
@@ -66,6 +67,10 @@ describe('openScene', () => {
     const s = fakeScene(null)
     s.resolveReady()
     await expect(openScene(s.win, size)).rejects.toThrow(/canvas id="c"/)
+    const other = fakeScene({ width: 1080, height: 1920 }, 'div') // something else has the name
+    other.resolveReady()
+    await expect(openScene(other.win, size)).rejects.toThrow(/canvas id="c"/)
+    expect([canvasIn(s.win.document), canvasIn(other.win.document)]).toEqual([null, null])
     const noRender = fakeScene({ width: 1080, height: 1920 })
     noRender.resolveReady()
     await expect(openScene({ ...noRender.win, renderAt: undefined }, size)).rejects.toThrow(/renderAt/)

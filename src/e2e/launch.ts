@@ -4,7 +4,7 @@ import { rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
-export interface LaunchOptions {
+interface LaunchOptions {
   /** KAPECUT_PROJECT: the folder the app opens. '' (the default) opens none, so the last Project never reopens. */
   project?: string
   /** --user-data-dir. Left out: a temp one, removed when the app closes. Pass one to keep it across launches. */

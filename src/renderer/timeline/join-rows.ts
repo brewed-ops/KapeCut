@@ -1,7 +1,7 @@
 import type { Join, Side } from '../viewer/strips'
 
 // The joins a user can pick (#107), as the rows of Scene > Join at the cut and of the small window over a join.
-export type JoinRow = { id: string; label: string; like: Omit<Join, 'length'> }
+type JoinRow = { id: string; label: string; like: Omit<Join, 'length'> }
 const FROM: readonly [Side, string][] = [['right', 'the right'], ['left', 'the left'], ['top', 'the top'], ['bottom', 'the bottom']]
 const sided = (kind: 'push' | 'wipe', word: string): JoinRow[] =>
   FROM.map(([side, from]) => ({ id: `${kind}-${side}`, label: `${word} from ${from}`, like: { kind, ...(side !== 'right' && { side }) } }))

@@ -11,9 +11,9 @@ const FRESH = 30_000 // ms
 
 const read = (): Connected | null => {
   try {
-    const { used, picked, states } = JSON.parse(localStorage.getItem(LAST) ?? 'null')
+    const { used, picked, states, readsAll } = JSON.parse(localStorage.getItem(LAST) ?? 'null')
     const known = (a: unknown) => a === null || a === 'claude' || a === 'codex'
-    return known(used) && known(picked) && states.claude && states.codex ? { used, picked, states } : null
+    return known(used) && known(picked) && states.claude && states.codex ? { used, picked, states, readsAll: readsAll === 'windows' || readsAll === 'old' ? readsAll : null } : null
   } catch {
     return null // nothing yet
   }

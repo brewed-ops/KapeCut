@@ -18,7 +18,7 @@ type Keys = { shiftKey: boolean; ctrlKey: boolean; metaKey: boolean }
 /** What Split and the trims to the playhead do to what is picked of one kind: the lists it changes, the places picked then and how many things it cut, or why not. */
 type Cut = { change: Partial<Film>; places: readonly number[]; n: number; seek?: number; solo?: number[] } | string
 /** A thing that is picked by itself, never with others: a join (join-ui.ts). The keys for what is picked are its own then. says: undefined while it is not. */
-export type Alone = { says(): string | undefined; letGo(): void; remove(): void; nudge(frames: number, hold: string): void }
+type Alone = { says(): string | undefined; letGo(): void; remove(): void; nudge(frames: number, hold: string): void }
 const some = (n: number, one: string) => (n === 1 ? one : `${n} ${one}s`)
 /** What an edit of these is called, for Undo: "Remove Scene", "Move 2 sounds". */
 const named = (verb: string, strips: number, sounds: number, parts = 0) => {

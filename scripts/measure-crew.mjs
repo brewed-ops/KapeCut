@@ -2,15 +2,12 @@
 // Usage: node scripts/measure-crew.mjs   Build first.
 // Prints for each: Frames a second, the time between two Frames (middle, 95th of 100, longest), the Crew's own script time, the longest
 // task, and how many Frames the Crew drew: none while nobody works and the window is not in front.
-import { _electron as electron } from '@playwright/test'
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdtempSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import readyEnv from './ready-env.mjs'
+import { launch } from './launch.mjs'
 
-delete process.env.ELECTRON_RUN_AS_NODE // VS Code's terminal sets it to 1, and Electron then starts as plain Node
-const dropEnv = readyEnv()
-const [dir, userData] = ['film', 'user'].map((n) => mkdtempSync(join(tmpdir(), `kapecut-crew-${n}-`)))
+const dir = mkdtempSync(join(tmpdir(), 'kapecut-crew-film-'))
 const LANES = ['layout', 'type', 'camera', 'light', 'layout']
 const scene = (n, by = 0) => `<!doctype html><canvas id="c" width="1920" height="1080"></canvas><script>
 const g = document.getElementById('c').getContext('2d')
@@ -22,7 +19,7 @@ const files = Array.from({ length: 12 }, (_, i) => `scene-${i + 1}.html`)
 const film = (scenes) => writeFileSync(join(dir, 'project.json'), JSON.stringify({ name: 'Crew', size: { w: 1920, h: 1080 }, fps: 30, scenes }))
 files.forEach((f, i) => writeFileSync(join(dir, f), scene(i + 1)))
 film(files)
-const app = await electron.launch({ args: ['.', `--user-data-dir=${userData}`], env: { ...process.env, KAPECUT_PROJECT: dir, KAPECUT_HIDDEN: '1' } })
+const app = await launch(dir, { env: { KAPECUT_HIDDEN: '1' } })
 const wait = (ms) => new Promise((r) => setTimeout(r, ms))
 try {
   const page = await app.firstWindow()
@@ -76,6 +73,4 @@ try {
   await measure('nobody works again', () => wait(12_000), () => wait(3000))
 } finally {
   await app.close()
-  dropEnv?.()
-  for (const d of [dir, userData]) rmSync(d, { recursive: true, force: true, maxRetries: 10 })
 }

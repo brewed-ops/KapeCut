@@ -65,7 +65,7 @@ Every cut is a way through the edge: out at the top and up into the next Scene f
 
 ## The actor
 
-`wispy.js` draws Wispy, a small ghost, from its Part: place, size and turn. Its poses, paws, look and mouth are listed at the top of the file. Wispy belongs to BrewedOps and is not under the MIT License of the rest: keep it for films about Wispy. For another film use the user's own product: anything with a top the dot can sit on and an inside that can light up, a cup, a lamp, a phone, a house. `motion.hops` gives its feet (`x`, `y`, `r`, `sx`, `sy`), `motion.lit` its light.
+`wispy.js` draws Wispy, a small ghost, from its Part: place, size and turn. Its poses, paws, look and mouth are listed at the top of the file. Wispy belongs to BrewedOps and is not under the terms of the rest: keep it for films about Wispy. For another film use the user's own product: anything with a top the dot can sit on and an inside that can light up, a cup, a lamp, a phone, a house. `motion.hops` gives its feet (`x`, `y`, `r`, `sx`, `sy`), `motion.lit` its light.
 
 ## The examples
 

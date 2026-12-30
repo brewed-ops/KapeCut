@@ -66,7 +66,7 @@ Every cut goes through the glass: it comes at the lens and the next Scene is wha
 
 ## The actor
 
-The shape is Wispy, a small ghost of BrewedOps, drawn by the light itself. It is not under the MIT License of the rest: keep it for films about Wispy. Every other film puts its own thing in. Write one script, `mine.js` beside the Scenes, that every Scene loads after `style/motion.js`, and call it right after `motion.page()`:
+The shape is Wispy, a small ghost of BrewedOps, drawn by the light itself. It is not under the terms of the rest: keep it for films about Wispy. Every other film puts its own thing in. Write one script, `mine.js` beside the Scenes, that every Scene loads after `style/motion.js`, and call it right after `motion.page()`:
 
 ```js
 motion.yours({ shape: 'M0 -500 C ... Z', look })

@@ -307,3 +307,14 @@ test('a clip too small for a point beside its ends is still taken by its middle'
     expect(square(dir).to - square(dir).from).toBeCloseTo(0.1, 3)
     expect(square(dir).x.points).toEqual([[0.05, 300, 'smooth']])
   }, { edits: { from: 1, to: 1.1, x: { points: [[0.05, 300, 'smooth']] }, y: { points: [[0.05, 100, 'smooth']] } } }))
+
+test('a point dragged while the Agent takes its Part out is not saved, and that is said', () =>
+  withFilm(async (page, dir) => {
+    await page.locator('#snap').click()
+    await dragDot(page, 1, -1)
+    writeFileSync(join(dir, 'a.html'), PAGE.replace("id: 'square'", "id: 'other'").replace('{ square: s,', '{ other: s,'))
+    await expect.poll(() => page.evaluate(() => (document.querySelector<HTMLIFrameElement>('iframe.current')?.contentWindow as any)?.PARTS?.[0]?.id).catch(() => null)).toBe('other')
+    await page.mouse.up()
+    await expect(page.locator('#files-status')).toContainText('Your AI took this Part out meanwhile, so its point was not moved')
+    expect(square(dir)).toEqual(MOVING)
+  }, { edits: MOVING }))

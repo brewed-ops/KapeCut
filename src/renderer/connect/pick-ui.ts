@@ -3,7 +3,7 @@ import { errorText } from '../dom'
 import { icon } from '../icons'
 import { ais, atWork, freshAis, lookAis, onAis, useAi } from './ais'
 import { connect } from './connect-ui'
-import { listSays, nameOf, pickSays, switchedSays } from './words'
+import { listSays, nameOf, pickSays, readsSays, switchedSays } from './words'
 
 // Which AI works, seen and changed where it is started: the control beside Start, Study and Ask, and the list it opens, which Settings has too.
 
@@ -42,7 +42,7 @@ export function opensAis(button: HTMLElement, { says }: On = {}) {
       rows[i].setAttribute('aria-checked', String(on))
     })
     const at = atWork()
-    note.textContent = at ? `${nameOf(at)} is at work. Another pick counts from the next thing you ask for.` : ''
+    note.textContent = [at && `${nameOf(at)} is at work. Another pick counts from the next thing you ask for.`, readsSays(ais())].filter(Boolean).join(' ')
     if (pop.matches(':popover-open')) place()
   }
   onAis(draw)
@@ -131,5 +131,22 @@ export function aiControl(on: On = {}) {
   onAis(draw)
   draw()
   new IntersectionObserver((seen) => seen.some((s) => s.isIntersecting) && freshAis()).observe(el) // only where it is seen
+  return el
+}
+
+/** For beside Start: what the AI that will work, or is at work, can read beyond the film, and the way to a newer one that cannot. Empty when there is nothing to say. */
+export function readsLine() {
+  const el = Object.assign(document.createElement('span'), { className: 'reads' })
+  const says = document.createElement('span')
+  const renew = Object.assign(document.createElement('button'), { type: 'button', textContent: 'Get the new one' })
+  renew.addEventListener('click', () => void connect({ after: { agent: 'codex', why: 'old' } }))
+  const draw = () => {
+    const now = ais()
+    const its = (atWork() ?? now?.used ?? now?.picked) === 'codex' && now?.readsAll
+    says.textContent = readsSays(now)
+    el.replaceChildren(...(its ? [says, ...(its === 'old' && !atWork() ? [' ', renew] : [])] : []))
+  }
+  onAis(draw)
+  draw()
   return el
 }

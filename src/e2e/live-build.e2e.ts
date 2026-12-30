@@ -1,7 +1,8 @@
 import { expect, test, type ElectronApplication, type Page } from '@playwright/test'
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { delimiter, join, resolve } from 'node:path'
+import { fakeAgent } from './fake-agent'
 import { launch } from './launch'
 
 // The film grows, is checked, and changes in plain words (#118). The AI is the stand-in; what KapeCut draws and finds is real.
@@ -12,8 +13,7 @@ async function withFilm(...runs: ((on: On) => Promise<unknown>)[]) {
   const root = mkdtempSync(join(tmpdir(), 'kapecut-live-e2e-'))
   const [dir, bin, userData] = ['Film', 'bin', 'user'].map((name) => join(root, name))
   for (const d of [dir, bin]) mkdirSync(d)
-  if (process.platform === 'win32') writeFileSync(join(bin, 'claude.cmd'), `@ECHO off\r\n"${process.execPath}" "${STAND_IN}" %*\r\n`)
-  else (writeFileSync(join(bin, 'claude'), `#!/bin/sh\nexec "${process.execPath}" "${STAND_IN}" "$@"\n`), chmodSync(join(bin, 'claude'), 0o755))
+  fakeAgent(bin, STAND_IN)
   try {
     for (const [i, run] of runs.entries()) {
       const { app, page } = await launch({ project: dir, userData, waitForExport: false, env: { PATH: bin + delimiter + process.env.PATH, STAND_IN: 'film' } })
@@ -94,6 +94,24 @@ test('at the end it plays from the start, once, and not for a user who is at wor
     await expect(says(page)).toHaveText('Done: put it at the edge', { timeout: 30_000 })
     await expect(page.locator('#run-faults')).toBeEmpty()
     expect(await playing(page)).toBe(false)
+  })
+})
+
+test('a film that is done does not play over a Replay build', async () => {
+  await withFilm(async ({ page, put }) => {
+    put('go-on.txt')
+    await expect(page.locator('#scene-list > li')).toHaveCount(1, { timeout: 15_000 })
+    // Pressed while KapeCut checks the film. The film is read again as a check begins, which ends a Replay build, so it is pressed until one stays.
+    await page.evaluate(() => {
+      const [main, says, button] = ['main', 'run-text', 'replay'].map((id) => document.getElementById(id)!)
+      setInterval(() => !main.dataset.replay && says.textContent === 'KapeCut is checking your film.' && button.click(), 20)
+    })
+    put('end.txt')
+    await expect(says(page)).toHaveText(/^Your film is ready/, { timeout: 30_000 })
+    await expect.poll(() => page.evaluate(() => sessionStorage.getItem('film-played'))).not.toBeNull()
+    await page.waitForTimeout(1500) // it would have begun
+    expect(await playing(page)).toBe(false)
+    await expect(page.locator('#main')).toHaveAttribute('data-replay', 'empty')
   })
 })
 
@@ -193,7 +211,8 @@ test('a fault that stays is told; the box and Go on are there after KapeCut was 
       put('end.txt')
       await page.locator('#run-next').getByRole('button', { name: 'Go on' }).click()
       await expect(says(page)).toHaveText(/^Your film is ready/, { timeout: 40_000 })
-      await expect(page.locator('#run-faults')).toHaveText('Some words in “first pour” go out of the picture. Ask for it below, or change it by hand.')
+      await expect(page.locator('#run-faults')).toHaveText('Some words in “first pour” go out of the picture. Press Put it right, or change it by hand.')
+      await expect(page.locator('#run-next').getByRole('button', { name: 'Put it right' })).toBeVisible()
     },
     async ({ page }) => {
       await expect(box(page)).toBeVisible({ timeout: 15_000 })

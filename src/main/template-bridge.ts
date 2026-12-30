@@ -7,6 +7,7 @@ import { handle } from './app-sender'
 import { exporting } from './export'
 import { ranged } from './ranged'
 import { fileUnder } from './file-under'
+import { writeWhole } from './owned-writes'
 import { addFixed } from './project-files'
 import { dropOldStages, dropStage, encodedIn, finishTemplate, lookAtFilm, renameTemplate, stageTemplate, type Loaded, type Pick, type Stage } from './save-template'
 import { changeStyle, dropStyle, listAllTemplates, readStyle, templateAt, type Roots } from './templates'
@@ -23,7 +24,7 @@ const send = (file: string) => net.fetch(pathToFileURL(file).href)
 
 /** Answers /templates/<id>/ and /saving/, null for any other path. */
 export function serveTemplates(roots: Roots, pathname: string, range: string | null = null): Response | Promise<Response> | null {
-  // Of a Template the page reads only what a tile shows; the rest reaches a Project by the copy.
+  // The page may read only a Template's preview clip and still image. Its other files are served only once they are copied into a Project.
   const tile = /^\/templates\/([^/]+)\/(clip\.mp4|still\.jpg)$/.exec(pathname)
   if (tile) {
     const at = templateAt(roots, decode(tile[1]))
@@ -31,7 +32,7 @@ export function serveTemplates(roots: Roots, pathname: string, range: string | n
     return media ? send(media).catch(missing) : missing()
   }
   if (!pathname.startsWith('/saving/')) return null
-  // The examples of the Template being saved, drawn from its own folder: what they lack here they would lack anywhere.
+  // The Scenes of a Template being saved are served from its own folder, not the Project's: a file that was not copied in is missing here too, and is listed.
   const stage = job?.stage
   const file = stage && fileUnder(stage.dir, pathname.slice('/saving'.length))
   if (!file) return missing()
@@ -97,7 +98,7 @@ export function handleTemplates(roots: Roots, projectDir: () => string | null, r
     const dir = join(own, mine(id))
     if ((await stat(dir).catch(() => null))?.isDirectory()) await shell.trashItem(dir) // gone already: the list says so next
   })
-  handle('project:style', () => projectDir() && readStyle(project()))
+  handle('templates:style', () => (projectDir() ? readStyle(project()) : null))
 
   const stop = async () => {
     const was = job
@@ -119,31 +120,32 @@ export function handleTemplates(roots: Roots, projectDir: () => string | null, r
     if (!job?.stage || !job.file) throw new Error('No Template is being saved')
     return { ...job, stage: job.stage, file: job.file }
   }
-  handle('template:look', (_e, loaded: Loaded) => lookAtFilm(project(), loaded))
-  handle('template:begin', async (e, pick: Pick, loaded: Loaded) => {
+  handle('saveTemplate:look', (_e, loaded: Loaded) => lookAtFilm(project(), loaded))
+  handle('saveTemplate:begin', async (e, pick: Pick, loaded: Loaded) => {
     const dir = project()
     if (exporting()) throw new Error('Save the Template once the Export is done')
     await stop()
     const me: Job = (job = { stop: new AbortController() })
     watch(e.sender)
-    const check = async () => {
-      if (job !== me) throw new Error('Stopped')
+    const stopped = (): never => {
+      throw new Error('Stopped')
     }
+    const check = async () => void (job !== me && stopped())
     try {
       await free(pick?.name)
       const stage = await stageTemplate(own, dir, pick, loaded, check)
-      if (job !== me) return await dropStage(stage.dir).then(check)
+      if (job !== me) return await dropStage(stage.dir).then(stopped)
       me.stage = stage
       me.file = await open(encodedIn(stage), 'w')
-      if (job !== me) return await me.file.close().then(() => dropStage(stage.dir)).then(check)
+      if (job !== me) return await me.file.close().then(() => dropStage(stage.dir)).then(stopped)
       return { scenes: stage.scenes, left: stage.left }
     } catch (err) {
       if (job === me) await stop()
       throw err
     }
   })
-  handle('template:write', async (_e, data: Uint8Array, position: number) => void (await running().file.write(data, 0, data.byteLength, position)))
-  handle('template:finish', async (_e, stillAt: unknown) => {
+  handle('saveTemplate:write', async (_e, data: Uint8Array, position: number) => writeWhole(running().file, data, position))
+  handle('saveTemplate:finish', async (_e, stillAt: unknown) => {
     const { file, stage, stop: ctl } = running()
     const me = job
     try {
@@ -155,5 +157,5 @@ export function handleTemplates(roots: Roots, projectDir: () => string | null, r
     }
   })
   // Resolves to the Project files its Scenes asked for and did not get, so the page can say what broke one.
-  handle('template:abort', stop)
+  handle('saveTemplate:abort', stop)
 }

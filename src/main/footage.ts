@@ -1,11 +1,11 @@
 import { createReadStream, createWriteStream } from 'node:fs'
-import { lstat, mkdir, readdir, readFile, rename, rm, rmdir, stat, statfs, writeFile } from 'node:fs/promises'
+import { lstat, mkdir, readdir, rm, rmdir, stat, statfs, writeFile } from 'node:fs/promises'
 import { basename, extname, join, resolve } from 'node:path'
 import { pipeline } from 'node:stream/promises'
 import type { Asset, Clip, FootageProgress, Into, Look, Opens, Own, Taken } from '../renderer/footage/footage'
-import { FOLLOW, hiddenHome, inLine, putBrief, readBrief } from './brief'
+import { briefToChange, FOLLOW, hiddenHome, inLine, putBrief } from './brief'
 import { staysUnder } from './file-under'
-import { forgetCopied, markCopied, move, writeAtomic } from './owned-writes'
+import { forgetCopied, markCopied, move, readToChange, writeAtomic } from './owned-writes'
 import { makeReady, roomFor, type Picture } from './convert'
 import { putFile } from './film/files'
 import { fontName, kindOf, looksOwn, PLAYS, SOUND_EXT, svgWhole, whyNot, type Kind } from './footage-kinds'
@@ -84,55 +84,46 @@ const home = (project: string) => {
 /** An Asset and the file it was made from. music: it was looked at, and is no voice. */
 type KeptAsset = Asset & { size?: number; when?: number; music?: true }
 type List = { clips: Kept[]; files: KeptAsset[] }
-/** What is on the list and still on the disk. */
+/** What is on the list and still on the disk. Throws when that cannot be read: every change of the list starts from here. */
 async function readList(project: string): Promise<List> {
-  try {
-    const file = join(home(project), LIST)
-    if ((await lstat(file)).size > 2 ** 20) return { clips: [], files: [] }
-    const { version, clips, files = [] } = JSON.parse(await readFile(file, 'utf8'))
-    if (version !== 1 || !Array.isArray(clips)) return { clips: [], files: [] }
-    // Anyone can write there: only plain names in footage/ count.
-    const own = (path: unknown) => typeof path === 'string' && /^footage\/[^/\\]+$/.test(path) && !/^footage\/\.+$/.test(path)
-    const good = (c: Kept | null) => !!c && own(c.file) && (c.voice === null || own(c.voice)) && typeof c.name === 'string' && [c.seconds, c.width, c.height].every(Number.isFinite)
-    const is = async (path: string) => staysUnder(project, join(project, path)) && (await there(join(project, path)))
-    const list: List = { clips: [], files: [] }
-    for (const c of clips) if (good(c) && (await is(c.file)) && (!c.voice || (await is(c.voice)))) list.clips.push(c)
-    for (const f of Array.isArray(files) ? files : []) {
-      if (!f || !own(f.file) || typeof f.name !== 'string' || !(await is(f.file))) continue
-      const base = { file: f.file, name: f.name, ...(Number.isFinite(f.size) && { size: f.size }), ...(Number.isFinite(f.when) && { when: f.when }) }
-      const small = (await is(smallOf(f.file))) && { small: smallOf(f.file) }
-      if (f.kind === 'image' && [f.width, f.height].every(Number.isFinite)) list.files.push({ kind: 'image', ...base, width: f.width, height: f.height, clear: f.clear === true, ...(f.logo === true && { logo: true }), ...small })
-      if (f.kind === 'sound' && Number.isFinite(f.seconds)) list.files.push({ kind: 'sound', ...base, seconds: f.seconds, ...(f.voice === true && { voice: true }), ...(f.voice === false && { music: true }) })
-      if (f.kind === 'font' && typeof f.family === 'string') list.files.push({ kind: 'font', ...base, family: f.family, ...small })
-    }
-    return list
-  } catch {
-    return { clips: [], files: [] } // none yet, or not readable
+  const { clips, files } = (await readToChange(join(home(project), LIST), 2 ** 20)) ?? {}
+  // Anyone can write there: only plain names in footage/ count.
+  const own = (path: unknown) => typeof path === 'string' && /^footage\/[^/\\]+$/.test(path) && !/^footage\/\.+$/.test(path)
+  const good = (c: Kept | null) => !!c && own(c.file) && (c.voice === null || own(c.voice)) && typeof c.name === 'string' && [c.seconds, c.width, c.height].every(Number.isFinite)
+  const is = async (path: string) => staysUnder(project, join(project, path)) && (await there(join(project, path)))
+  const list: List = { clips: [], files: [] }
+  for (const c of Array.isArray(clips) ? clips : []) if (good(c) && (await is(c.file)) && (!c.voice || (await is(c.voice)))) list.clips.push(c)
+  for (const f of Array.isArray(files) ? files : []) {
+    if (!f || !own(f.file) || typeof f.name !== 'string' || !(await is(f.file))) continue
+    const base = { file: f.file, name: f.name, ...(Number.isFinite(f.size) && { size: f.size }), ...(Number.isFinite(f.when) && { when: f.when }) }
+    const small = (await is(smallOf(f.file))) && { small: smallOf(f.file) }
+    if (f.kind === 'image' && [f.width, f.height].every(Number.isFinite)) list.files.push({ kind: 'image', ...base, width: f.width, height: f.height, clear: f.clear === true, ...(f.logo === true && { logo: true }), ...small })
+    if (f.kind === 'sound' && Number.isFinite(f.seconds)) list.files.push({ kind: 'sound', ...base, seconds: f.seconds, ...(f.voice === true && { voice: true }), ...(f.voice === false && { music: true }) })
+    if (f.kind === 'font' && typeof f.family === 'string') list.files.push({ kind: 'font', ...base, family: f.family, ...small })
   }
+  return list
 }
-const readKept = async (project: string) => (await readList(project)).clips
+/** The same to be shown: empty when it cannot be read. */
+const shown = (project: string) => readList(project).catch((): List => ({ clips: [], files: [] }))
 const smallOf = (file: string) => `${SMALL}/${basename(file)}.jpg`
 const asClip = ({ file, voice, name, seconds, width, height }: Kept): Clip => ({ file, voice, name, seconds, width, height })
 const asAsset = ({ size, when, music, ...asset }: KeptAsset): Asset => asset
 /** As it is on the disk, where the AI reads it: a sound that was looked at says `voice` either way. */
 const written = ({ music, ...file }: KeptAsset) => (music ? { ...file, voice: false } : file)
-/** Writes the part of the list that changed; the other stays as it is. */
-const writeKept = async (project: string, clips?: Kept[], files?: KeptAsset[]) => {
-  const now = await readList(project)
-  const [c, f] = [clips ?? now.clips, files ?? now.files]
+const writeList = async (project: string, { clips, files }: List) => {
   const file = join(home(project), LIST)
   markCopied(file)
-  return writeAtomic(file, JSON.stringify({ version: 1, clips: c, ...(f.length && { files: f.map(written) }) }, null, 2) + '\n').finally(() => forgetCopied(file))
+  return writeAtomic(file, JSON.stringify({ version: 1, clips, ...(files.length && { files: files.map(written) }) }, null, 2) + '\n').finally(() => forgetCopied(file))
 }
 
 /** The clips of the Project that are still on the disk, in the order they came. */
-export const readFootage = async (project: string): Promise<Clip[]> => (await readKept(project)).map(asClip)
+export const readFootage = async (project: string): Promise<Clip[]> => (await shown(project)).clips.map(asClip)
 /** The pictures, sounds and fonts of the user's that are, in the order they came. */
-export const readAssets = async (project: string): Promise<Asset[]> => (await readList(project)).files.map(asAsset)
+export const readAssets = async (project: string): Promise<Asset[]> => (await shown(project)).files.map(asAsset)
 
 /** Every voice of the user's own in the Project: that of each clip, and each sound file somebody speaks in. What is heard for captions. */
 export async function readVoices(project: string): Promise<{ file: string; name: string; seconds: number; clip: boolean }[]> {
-  const { clips, files } = await readList(project)
+  const { clips, files } = await shown(project)
   return [
     ...clips.flatMap(({ voice, name, seconds }) => (voice ? [{ file: voice, name, seconds, clip: true }] : [])),
     ...files.flatMap((f) => (f.kind === 'sound' && f.voice ? [{ file: f.file, name: f.name, seconds: f.seconds, clip: false }] : [])),
@@ -142,10 +133,10 @@ export async function readVoices(project: string): Promise<{ file: string; name:
 /** The user says whether a sound is their voice or music. That stands, whatever KapeCut would guess. */
 export const setVoice = (project: string, file: unknown, voice: unknown) =>
   inLine(async () => {
-    const { files } = await readList(project)
+    const { clips, files } = await readList(project)
     const sound = files.find((f) => f.file === file)
     if (sound?.kind !== 'sound' || typeof voice !== 'boolean') throw new Error('This sound is not there any more')
-    await writeKept(project, undefined, files.map((f) => (f === sound ? asSpoken(sound, voice) : f)))
+    await writeList(project, { clips, files: files.map((f) => (f === sound ? asSpoken(sound, voice) : f)) })
   })
 const asSpoken = ({ voice: _, music: __, ...sound }: KeptAsset & { kind: 'sound' }, voice: boolean): KeptAsset => ({ ...sound, ...(voice ? { voice: true } : { music: true }) })
 
@@ -165,15 +156,15 @@ async function guessed(path: string, reader: string, name: string, stop: AbortSi
 /** The same for the sounds an older KapeCut took in. True: something is new. The caller runs one at a time. */
 export async function guessOlder(project: string, stop: AbortSignal): Promise<boolean> {
   let news = false
-  for (const f of (await readList(project)).files) {
+  for (const f of (await shown(project)).files) {
     if (f.kind !== 'sound' || f.voice || f.music) continue
     const kind = await kindOf(join(project, f.file))
     const voice = !!kind && 'reader' in kind && (await guessed(join(project, f.file), kind.reader, f.name, stop))
     await inLine(async () => {
-      const { files } = await readList(project)
+      const { clips, files } = await readList(project)
       const now = files.find((o) => o.file === f.file)
       if (now?.kind !== 'sound' || now.voice || now.music) return // the user was quicker
-      await writeKept(project, undefined, files.map((o) => (o === now ? asSpoken(now, voice) : o)))
+      await writeList(project, { clips, files: files.map((o) => (o === now ? asSpoken(now, voice) : o)) })
       news = true
     })
   }
@@ -183,19 +174,19 @@ export async function guessOlder(project: string, stop: AbortSignal): Promise<bo
 /** Takes a clip and its voice, or another file of the user's, out of the Project, to the OS trash. The user's own file is somewhere else and stays. */
 export const removeFootage = (project: string, file: unknown, trash: Trash) =>
   inLine(async () => {
-    const { clips: kept, files } = await readList(project)
+    const { clips, files } = await readList(project)
     const asset = files.find((f) => f.file === file)
     if (asset) {
       await trash(join(project, asset.file))
       await rm(join(project, smallOf(asset.file)), { force: true, maxRetries: 5 }).catch(() => {})
-      return await writeKept(project, undefined, files.filter((f) => f !== asset))
+      return await writeList(project, { clips, files: files.filter((f) => f !== asset) })
     }
-    const clip = kept.find((c) => c.file === file)
+    const clip = clips.find((c) => c.file === file)
     if (!clip) throw new Error(`${file} is not one of your clips`)
     await trash(join(project, clip.file))
     if (clip.voice) await trash(join(project, clip.voice))
     if (clip.voice) await dropWave(project, clip.voice).catch(() => {})
-    await writeKept(project, kept.filter((c) => c !== clip))
+    await writeList(project, { clips: clips.filter((c) => c !== clip), files })
   })
 
 // What the user's own file of a video to follow is called, by where its copy is: for when it turns out to be a clip. Only until
@@ -232,8 +223,7 @@ const moved = (project: string, folder: string, base: string, { file, voice }: P
  */
 export const moveClip = (project: string, file: unknown) =>
   inLine(async () => {
-    home(project)
-    const [kept, brief] = [await readKept(project), await readBrief(project)]
+    const [{ clips: kept, files }, brief] = [await readList(project), await briefToChange(project)]
     const old = brief?.follow
     const clip = kept.find((c) => c.file === file)
     if (!clip && old?.file !== file) throw new Error('This clip is not there any more')
@@ -242,7 +232,7 @@ export const moveClip = (project: string, file: unknown) =>
     if (old) {
       const as = called.get(resolve(project, old.file)) ?? { name: basename(old.file) }
       kept.push({ ...old, ...(await moved(project, FOLDER, plainName(as.name, 'mov').base, old)), ...as })
-      await writeKept(project, kept)
+      await writeList(project, { clips: kept, files })
     }
     let follow = null
     if (clip) {
@@ -251,7 +241,7 @@ export const moveClip = (project: string, file: unknown) =>
       called.set(resolve(project, follow.file), { name, size, when })
     }
     await putBrief(project, { follow, studied: undefined })
-    if (clip) await writeKept(project, kept.filter((c) => c !== clip))
+    if (clip) await writeList(project, { clips: kept.filter((c) => c !== clip), files })
   })
 
 /** The picture of a clip (null: none), its length in seconds (0: not known), and which sound to take. */
@@ -302,6 +292,7 @@ export async function takeFootage(project: string, paths: string[], o: Options):
   const dir = home(project)
   const follow = o.into === 'follow'
   if (follow && paths.length !== 1) throw new Error('Pick one video to follow. Everything else goes in Your files')
+  await (follow ? briefToChange(project) : readList(project)) // nothing is copied that could not be kept
 
   const todo: Found[] = []
   for (const path of paths) {
@@ -332,7 +323,7 @@ export async function takeFootage(project: string, paths: string[], o: Options):
       try {
         // One that came with the Project from a computer that plays more kinds is taken again, and made ready here.
         let same: Kept | undefined
-        for (const c of follow ? [] : await readKept(project)) if (!same && c.name === f.name && c.size === f.size && c.when === f.when && (await o.check(c.file, o.signal, 'video').then(() => true, () => false))) same = c
+        for (const c of follow ? [] : (await readList(project)).clips) if (!same && c.name === f.name && c.size === f.size && c.when === f.when && (await o.check(c.file, o.signal, 'video').then(() => true, () => false))) same = c
         if (o.signal.aborted) break
         const has = follow ? undefined : (await readList(project)).files.find((c) => c.name === f.name && c.size === f.size && c.when === f.when)
         if (same) done.already.push(asClip(same))
@@ -451,10 +442,11 @@ async function takeAsset(project: string, f: Found, kind: Exclude<Kind, { what: 
     o.progress(0.95)
     if (o.signal.aborted) throw new Error('stopped')
     return await inLine(async () => {
+      const { clips, files } = await readList(project) // first: a file that cannot be put on the list does not land
       const { file } = await land(project, FOLDER, base, join(tmp, name), null)
       asset.file = file
       if (small && asset.kind !== 'sound') await putFile(join(home(project), 'small', basename(smallOf(file))), small).then(() => Object.assign(asset, { small: smallOf(file) }), (e) => console.error('[kapecut] A small picture could not be kept:', e))
-      await writeKept(project, undefined, [...(await readList(project)).files, { ...asset, size: f.size, when: f.when }])
+      await writeList(project, { clips, files: [...files, { ...asset, size: f.size, when: f.when }] })
       return asAsset(asset)
     })
   } finally {
@@ -535,7 +527,6 @@ async function takeOne(project: string, f: Found, tmp: string, o: Omit<Options, 
       seen = await look(name)
     }
     const video = join(tmp, name)
-    const ext = extname(name)
     const sound = info.sound ? join(tmp, 'voice.flac') : null
     if (sound) {
       // Sound may start late or have holes, which aresample fills with silence. Its own limit for a hole is 0.1 s, which would
@@ -559,15 +550,16 @@ async function takeOne(project: string, f: Found, tmp: string, o: Omit<Options, 
     const from = { size: f.size, when: f.when, name: f.name }
     if (!follow)
       return await inLine(async () => {
+        const { clips, files } = await readList(project)
         const clip: Clip = { ...(await land(project, FOLDER, base, video, sound)), name: f.name, ...looks }
-        await writeKept(project, [...(await readKept(project)), { ...clip, ...from }])
+        await writeList(project, { clips: [...clips, { ...clip, ...from }], files })
         return clip
       }).then(async (clip) => {
         if (clip.voice) await voiceWave(project, clip.voice, true) // so the film opens at once with it. Without one it is worked out then
         return clip
       })
     return await inLine(async () => {
-      const old = (await readBrief(project))?.follow
+      const old = (await briefToChange(project))?.follow
       const made = { ...(await land(project, FOLLOW, 'video', video, sound)), ...looks }
       called.set(resolve(project, made.file), from)
       await putBrief(project, { follow: made, studied: undefined })

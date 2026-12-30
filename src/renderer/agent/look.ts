@@ -3,10 +3,10 @@ import { frameNear } from '../viewer/project-time'
 import { editKey } from '../viewer/edits'
 import type { Size } from '../viewer/project'
 import { readParts } from '../viewer/parts'
-import { openScene, type SceneWindow } from '../viewer/scene'
+import { canvasIn, openScene, type SceneWindow } from '../viewer/scene'
 import { isVoiceOf, outOfStep } from '../viewer/sounds'
 import { momentAt, playStrip, stripOf } from '../viewer/strips'
-import type { Fault, Seen } from './film'
+import type { Seen } from './film'
 import type { LookAt, LookJob } from './look-job'
 import { heavy, jumpIn, linesOf, wordFaults, type Slow, type Word } from './look-rules'
 
@@ -161,7 +161,7 @@ async function lookAtOne(film: LookJob, url: string, strip: ReturnType<typeof st
     frame.src = `${url}?look=${Date.now()}`
     await within(loaded, 'Loading the page')
     const win = frame.contentWindow as Window & typeof globalThis & SceneWindow
-    const canvas = win.document.getElementById('c') as HTMLCanvasElement | null
+    const canvas = canvasIn(win.document)
     const words = canvas && readWords(win, canvas)
     const slow = readSlow(win)
     const { total } = await openScene(win, size)

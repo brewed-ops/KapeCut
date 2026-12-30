@@ -6,7 +6,8 @@ import { frameAt, frameCount } from '../viewer/project-time'
 import type { createTransport } from '../viewer/transport'
 import type { SnapPoint } from './snap'
 import type { EdgeDrag } from './edge-drag'
-import { NEAR, onEscape } from './press'
+import type { StartDrag } from './drag'
+import { placeIn } from './selection'
 import type { Snapping } from './snapping'
 import { readoutOf } from './trim'
 
@@ -16,7 +17,7 @@ const FLAG = 12 // px: a marker with no room for its name still shows this much
  * The markers (#95): named moments in Project time, in project.json's `markers`, on a row of their own that is there while
  * there is one. A click jumps to it, a double click or F2 names it, a drag or the arrow keys move it, Delete removes it.
  * timeline-ui.ts drives it. list, edit: project.json's list as the page has it, and the way to change it (see wireTimeline's `audio`).
- * scale: px a second takes. end: Project time the Timeline is drawn to. held: a drag began or ended, so a layout waits for it.
+ * scale: px a second takes. end: Project time the Timeline is drawn to.
  */
 export function wireMarkers(o: {
   fps: number
@@ -27,7 +28,9 @@ export function wireMarkers(o: {
   end(): number
   snapping: Snapping
   edges: EdgeDrag
-  held(on: boolean): void
+  drag: StartDrag
+  /** Says why something did not happen, until the next message. */
+  say(text: string): void
 }) {
   const { fps, tr } = o
   const row = $('marker-lane')
@@ -103,50 +106,40 @@ export function wireMarkers(o: {
   const goTo = (m: Marker) => (tr.pause(), tr.seek(m.time))
 
   let holding = '' // the arrow key press going on: its writes are one step
-  const button = (m: Marker, i: number) => {
+  const button = (m: Marker, i: number, laid: Marker[]) => {
     const el = Object.assign(document.createElement('button'), { title: `${text(m)}\nClick to go to it, double click to name it, drag to move it` })
     el.append(Object.assign(document.createElement('span'), { textContent: m.name ?? '' }))
     el.setAttribute('aria-label', m.name ? `Marker ${text(m)}` : text(m))
     el.setAttribute('aria-keyshortcuts', 'Enter F2 ArrowLeft ArrowRight Delete')
-    let drag: { id: number; x: number; to: number; far: boolean; free(): void } | undefined
-    const over = () => {
-      drag?.free()
-      drag = undefined
-      o.snapping.end()
-      o.edges.hide()
-      el.style.translate = ''
-      o.held(false)
-    }
-    let dragged = false // the click that ends a drag is not one
     el.addEventListener('pointerdown', (e) => {
       if (e.button !== 0) return
       e.stopPropagation() // the track would seek
-      if (drag) return
-      el.setPointerCapture(e.pointerId)
-      dragged = false
-      drag = { id: e.pointerId, x: e.clientX, to: m.time, far: false, free: onEscape(() => ((dragged = true), over())) } // the click that comes of it goes nowhere
-      o.held(true)
+      const x = e.clientX
+      let to = m.time
+      o.drag(el, e, {
+        move(e) {
+          if (!o.scale()) return
+          const last = (frameCount(o.end(), fps) - 1) / fps
+          const from = Math.min(m.time, o.end())
+          const time = from + (e.clientX - x) / o.scale()
+          const caught = o.snapping.catchAt([time], e, { not: (p) => p.of === `marker ${i}`, fits: (by) => time + by <= last })
+          to = Math.min(Math.max(0, frameAt(caught?.point.time ?? time, fps) / fps), last)
+          el.style.translate = `${(to - from) * o.scale()}px`
+          o.edges.show(to * o.scale(), readoutOf(to, m.time))
+        },
+        drop(who) {
+          const now = o.list()
+          const at = placeIn(laid, now, i)
+          if (at === undefined) return o.say(`${who} changed this marker while you dragged, so it was not moved. Look at it, then try again`), false
+          if (now[at].time === to) return false
+          o.edit('Move marker', now.map((x, j) => (j === at ? { ...x, time: to } : x)))
+          return true
+        },
+        click: () => goTo(m),
+        end: () => void (el.style.translate = ''),
+      })
     })
-    el.addEventListener('pointermove', (e) => {
-      if (e.pointerId !== drag?.id || !o.scale()) return
-      const dx = e.clientX - drag.x
-      drag.far ||= Math.abs(dx) >= NEAR
-      if (!drag.far) return
-      const last = (frameCount(o.end(), fps) - 1) / fps
-      const time = Math.min(m.time, o.end()) + dx / o.scale()
-      const caught = o.snapping.catchAt([time], e, { not: (p) => p.of === `marker ${i}`, fits: (by) => time + by <= last })
-      drag.to = Math.min(Math.max(0, frameAt(caught?.point.time ?? time, fps) / fps), last)
-      el.style.translate = `${(drag.to - Math.min(m.time, o.end())) * o.scale()}px`
-      o.edges.show(drag.to * o.scale(), readoutOf(drag.to, m.time))
-    })
-    el.addEventListener('pointerup', (e) => {
-      if (e.pointerId !== drag?.id || !drag.far) return
-      dragged = true
-      const { to } = drag
-      move(i, m, () => to)
-    })
-    el.addEventListener('lostpointercapture', (e) => e.pointerId === drag?.id && over())
-    el.addEventListener('click', () => dragged || goTo(m))
+    el.addEventListener('click', (e) => e.detail || goTo(m)) // by key; by mouse it is the drag's
     el.addEventListener('dblclick', () => askName(i))
     el.addEventListener('keydown', (e) => {
       if (!e.repeat) holding = crypto.randomUUID()

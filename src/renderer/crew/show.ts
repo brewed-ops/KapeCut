@@ -135,7 +135,7 @@ export function typing(was: string, now: string): string[] {
   return out
 }
 /** Where the end of a text is in its box, 0 to 1 each way, as if each letter were as wide. */
-export function caretIn(text: string, full: string): Point {
+function caretIn(text: string, full: string): Point {
   const lines = full.split('\n')
   const own = text.split('\n')
   const most = max(1, ...lines.map((l) => l.length))
@@ -307,7 +307,7 @@ export function createShow(at: Places) {
     d.goal = { ...d.goal, way: 'hand', by: id, grip: { x: wide(had) / 2, y: (had.b - had.t) / 2 }, calm: false, mass: 1.1 }
     yield* rest(0.1, () => on(name, (b) => (b.l + b.r) / 2, had))
     letLoose()
-    for (const [other, p] of drawn) if (p.as === 'card' && p.goal.along === name) p.goal = { ...p.goal, way: 'rest', open: 0 }
+    for (const p of drawn.values()) if (p.as === 'card' && p.goal.along === name) p.goal = { ...p.goal, way: 'rest', open: 0 }
     const [x, y] = [d.goal.origin.x + (had.l + had.r) / 2 + 46, d.goal.origin.y + had.t - 58]
     yield* reach(id, () => ({ x, y, above: true }), 0.7, 26, 400)
     d.goal = { ...d.goal, open: 0 }
@@ -770,7 +770,7 @@ export function createShow(at: Places) {
 export type Show = ReturnType<typeof createShow>
 
 /** A Part's box in the picture, in window px from the Stage's corner. */
-export function pieceBox(p: PartNow, k: number): Box | undefined {
+function pieceBox(p: PartNow, k: number): Box | undefined {
   const { x, y, w, h } = p.values ?? {}
   if (plain(x) && plain(y) && plain(w) && plain(h)) return { l: x * k, t: y * k, r: (x + w) * k, b: (y + h) * k }
   return p.box && { l: p.box.x * k, t: p.box.y * k, r: (p.box.x + p.box.w) * k, b: (p.box.y + p.box.h) * k }

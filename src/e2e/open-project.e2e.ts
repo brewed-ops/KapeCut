@@ -52,6 +52,31 @@ const pixel = (page: Page) =>
     return c ? Array.from(c.getContext('2d')!.getImageData(0, 0, 1, 1).data.slice(0, 3)) : null
   }).catch(() => null) // the page reloaded mid-read; the poll tries again
 
+test('a Project gets another name from the File menu: the folder keeps its own, Undo has it, and Save says it is not needed', async () => {
+  const root = mkdtempSync(join(tmpdir(), 'kapecut-e2e-'))
+  const dir = project(root, 'new-film-2', 'a.html', '#ff0000') // no name in project.json: the folder's shows
+  const { app, page } = await launch({ project: dir, userData: join(root, 'user') })
+  const named = () => JSON.parse(readFileSync(join(dir, 'project.json'), 'utf8')).name
+  await pick(page, 'File', 'Rename Project...')
+  const name = page.getByRole('dialog', { name: 'Rename the Project' }).getByLabel('Name')
+  await expect(name).toHaveValue('new-film-2')
+  await name.fill('Kape Tuesday')
+  await page.keyboard.press('Enter')
+  await expect(page.locator('#project')).toHaveText('Kape Tuesday · 30 fps')
+  await expect(page).toHaveTitle('Kape Tuesday - KapeCut')
+  await expect.poll(named).toBe('Kape Tuesday')
+  expect(existsSync(dir)).toBe(true)
+  await page.keyboard.press('ControlOrMeta+z')
+  await expect(page.locator('#project')).toHaveText('new-film-2 · 30 fps')
+  await expect.poll(named).toBe(undefined)
+
+  await page.keyboard.press('ControlOrMeta+s')
+  await expect(page.locator('#toast')).toContainText('KapeCut saves every change by itself')
+  // No box marks a word it does not know: Taglish is most of what is typed here
+  expect(await page.evaluate(() => [...document.querySelectorAll<HTMLElement>('input, textarea')].filter((el) => el.spellcheck).map((el) => el.id || el.ariaLabel))).toEqual([])
+  await app.close()
+})
+
 test('opening Project B closes A: B is drawn, A is no longer watched or served', async () => {
   const root = mkdtempSync(join(tmpdir(), 'kapecut-e2e-'))
   const a = project(root, 'Alpha', 'a.html', '#ff0000', 'Alpha reel')

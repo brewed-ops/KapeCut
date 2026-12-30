@@ -5,6 +5,10 @@ on:
     branches: [main]
   pull_request:
 
+concurrency: # a new push to a pull request stops the run of the push before; a run on main is alone in its group
+  group: ci-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
+
 jobs:
   types: # once, before ten computers start on code that cannot build
     runs-on: ubuntu-latest
@@ -15,6 +19,12 @@ jobs:
         with:
           node-version: 24
           cache: npm
+      - name: No long dashes
+        run: |
+          if git grep -nIF -e "$(printf '\342\200\224')"; then
+            echo "::error::The lines above hold a long dash. KapeCut writes a plain hyphen (-) instead: replace it and push again."
+            exit 1
+          fi
       - run: npm ci --ignore-scripts
       - run: npm run typecheck
   check:

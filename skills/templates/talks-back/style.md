@@ -66,7 +66,7 @@ A Scene ends on a tap or a full stop and the next one begins with the same pose,
 
 ## The actor
 
-`motion.js` holds the body, face, paws and what it wears, as plain numbers of the moment: `body` (box, ball, dents, stretch, lean), `eyes`, `look`, `mouth`, `paws`, `wear`, `paint`, `chrome`. The example shows Wispy, the small ghost of BrewedOps, whose art is not under the MIT License of the rest: keep it for films about Wispy. For another film change `skin` in `motion.js` to your own product's outline (a cup, a bottle, a phone case) and keep the rest: anything with two eyes and a mouth can answer back.
+`motion.js` holds the body, face, paws and what it wears, as plain numbers of the moment: `body` (box, ball, dents, stretch, lean), `eyes`, `look`, `mouth`, `paws`, `wear`, `paint`, `chrome`. The example shows Wispy, the small ghost of BrewedOps, whose art is not under the terms of the rest: keep it for films about Wispy. For another film change `skin` in `motion.js` to your own product's outline (a cup, a bottle, a phone case) and keep the rest: anything with two eyes and a mouth can answer back.
 
 `three.js` is a small cut of three.js 0.185 (MIT, its licence is in the file).
 

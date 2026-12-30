@@ -5,7 +5,7 @@ import { frameCount } from '../viewer/project-time'
 // the Part's own start, as edits.json has them.
 
 /** What a point can be for, and the values it then holds. Those that a Part has of one kind get their points together. */
-export const POINT_KINDS = { place: ['x', 'y'], size: ['w', 'h', 'size'], turn: ['turn'], opacity: ['opacity'] } as const satisfies Record<string, readonly MovingName[]>
+const POINT_KINDS = { place: ['x', 'y'], size: ['w', 'h', 'size'], turn: ['turn'], opacity: ['opacity'] } as const satisfies Record<string, readonly MovingName[]>
 export type PointKind = keyof typeof POINT_KINDS
 type Changed = Partial<Record<MovingName, number | Points>>
 

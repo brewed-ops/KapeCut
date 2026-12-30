@@ -11,7 +11,7 @@ import { readTeardown } from '../teardown'
 import { MOST_SEEN } from '../../renderer/footage/footage'
 import { linesOfWords, type Words } from '../../renderer/captions/captions'
 import { nobodySpeaks, wantsCaptions, wordsIn } from '../captions'
-import { FILM, filmPath, noScenes, putFile, putJson, readJson } from './files'
+import { fieldsOf, FILM, filmPath, noScenes, putFile, putJson, readJson } from './files'
 import { digestOf, planOf, type Planned } from './plan'
 import { wholeIn } from './whole'
 
@@ -112,7 +112,7 @@ export async function planFor(project: string): Promise<{ plan: Planned[]; fps: 
   if (brief?.way !== 'follow' || !brief.studied || !brief.follow) return null
   const teardown = await readTeardown(project, join(project, brief.follow.file))
   if (!teardown?.done) return null
-  const fps = (await readJson(join(project, 'project.json')))?.fps === 60 ? 60 : 30
+  const fps = fieldsOf(await readJson(join(project, 'project.json'))).fps === 60 ? 60 : 30
   const plan = planOf(teardown, fps)
   const { film, scenes } = digestOf(teardown, plan)
   return {

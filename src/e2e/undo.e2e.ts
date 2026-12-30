@@ -372,6 +372,28 @@ test('a drag let go while an undo is still on its way waits for it, then lands: 
     await undoAndDrag(grip.x + grip.width / 2, grip.y + grip.height / 2, -0.4 * px)
     await expect.poll(() => read(dir).audio).toEqual([{ ...START.audio[0], to: expect.closeTo(0.6, 1) }, START.audio[1]])
     await back()
+
+    // Two at once: another sound is trimmed, or the same one moved again, while the first drag still waits
+    const wide = (await lane(page).boundingBox())!
+    const pull = async (x: number, y: number, by: number) => {
+      await page.mouse.move(x, y)
+      await page.mouse.down()
+      await page.mouse.move(x + by, y, { steps: 3 })
+      await page.mouse.up()
+    }
+    await step()
+    const under = (await lane(page, 1).boundingBox())!
+    await undoAndDrag(wide.x + wide.width / 2 + 10, wide.y + wide.height - 6, px)
+    await pull(under.x + under.width - 3, under.y + under.height / 2, -0.4 * px)
+    await expect.poll(() => read(dir).audio).toEqual([{ ...START.audio[0], start: expect.closeTo(1.5, 1) }, { ...START.audio[1], to: expect.closeTo(0.6, 1) }])
+    await undo(page)
+    await expect.poll(() => read(dir).audio[1]).toEqual(START.audio[1])
+    await page.waitForTimeout(700)
+    await back()
+    await step()
+    await undoAndDrag(wide.x + wide.width / 2 + 10, wide.y + wide.height - 6, px)
+    await pull(wide.x + wide.width / 2 + 10 + px, wide.y + wide.height - 6, 0.5 * px)
+    await expect.poll(() => read(dir).audio.map((s: { start: number }) => s.start)).toEqual([expect.closeTo(2, 1), 0.5])
   } finally {
     await app.close()
   }

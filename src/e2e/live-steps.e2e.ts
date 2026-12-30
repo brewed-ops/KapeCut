@@ -1,9 +1,10 @@
 import { expect, test, type Page } from '@playwright/test'
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { delimiter, join, resolve } from 'node:path'
 import type { crew } from '../renderer/crew/crew-ui'
 import { CURSORS, type CursorId } from '../renderer/crew/motion'
+import { fakeAgent } from './fake-agent'
 import { launch } from './launch'
 
 // One long Scene, saved in steps as the instructions ask (skills/kapecut/SKILL.md): it is seen being built from the first minute on, by many hands (ADR 0022).
@@ -75,8 +76,7 @@ test('a long Scene saved in steps: its Parts are on the Timeline while it is wri
   const [dir, bin, streams] = ['Film', 'bin', 'streams'].map((name) => join(root, name))
   for (const d of [dir, bin, streams]) mkdirSync(d)
   const stand = resolve('src/main/stand-in-agent.mjs')
-  if (process.platform === 'win32') writeFileSync(join(bin, 'claude.cmd'), `@ECHO off\r\n"${process.execPath}" "${stand}" %*\r\n`)
-  else (writeFileSync(join(bin, 'claude'), `#!/bin/sh\nexec "${process.execPath}" "${stand}" "$@"\n`), chmodSync(join(bin, 'claude'), 0o755))
+  fakeAgent(bin, stand)
   writeFileSync(join(streams, 'live.json'), JSON.stringify(STEPS))
   const { app, page } = await launch({ project: dir, waitForExport: false, realSize: true, env: { PATH: bin + delimiter + process.env.PATH, STAND_IN: 'live', STAND_IN_STREAMS: streams } })
   // realSize: after a size forced on the page, Chromium drops the picture that stays while the first Scene comes in

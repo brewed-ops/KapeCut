@@ -1,7 +1,7 @@
 import { expect, test } from 'vitest'
 import { appCss, css } from './all-css'
 
-// Typography (#82, apple-design section 15): tracking and leading come from one token per role in tokens.css.
+// Typography (#82): tracking and leading come from one token per role in tokens.css.
 const tokens = css('tokens.css')
 const token = (name: string) => parseFloat(tokens.match(new RegExp(`${name}\\s*:\\s*([^;]+);`))?.[1] ?? 'NaN')
 

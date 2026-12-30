@@ -1,17 +1,18 @@
 import { app, clipboard, shell, type WebContents } from 'electron'
 import { autoUpdater } from 'electron-updater'
-import { handle } from './app-sender'
+import { handle, tell } from './app-sender'
 import { exporting } from './export'
+import { switches } from './switches'
 import { MAC_LINE, type UpdateStatus } from './update-status'
 
 /**
- * Updates from GitHub Releases (#138, ADR 0006). Nothing downloads without a click. Windows and Linux download, then
- * install on Restart; the Mac, ad-hoc signed, says a version is out and helps with the line that installs it.
+ * Updates from GitHub Releases (#138, ADR 0006). Nothing downloads without a click. Windows downloads, then
+ * installs on Restart; the Mac, ad-hoc signed, says a version is out and helps with the line that installs it.
  */
 export function handleUpdates(page: WebContents) {
   // e2e points an unpackaged app at a local feed (a dev-app-update.yml); a packaged app always reads its own config.
-  const feed = process.env.KAPECUT_UPDATE_CONFIG
-  if (!app.isPackaged && feed) {
+  const feed = switches.KAPECUT_UPDATE_CONFIG
+  if (feed) {
     autoUpdater.forceDevUpdateConfig = true
     autoUpdater.updateConfigPath = feed
   }
@@ -23,7 +24,7 @@ export function handleUpdates(page: WebContents) {
   let status: UpdateStatus = { state: 'idle' }
   const set = (next: UpdateStatus) => {
     status = next
-    if (!page.isDestroyed()) page.send('updates:status', status)
+    tell(page, 'updates:status', status)
   }
   autoUpdater.on('checking-for-update', () => set({ state: 'checking' }))
   autoUpdater.on('update-not-available', () => set({ state: 'latest' }))
@@ -49,8 +50,8 @@ export function handleUpdates(page: WebContents) {
     if (exporting()) throw new Error('Cancel the Export before restarting to update') // quitting would throw it away
     if (status.state === 'ready') autoUpdater.quitAndInstall(true, true)
   })
-  // The user pastes and runs it: nothing runs by itself, and the line is ours, never the page's or the feed's.
-  handle('updates:by-line', async () => {
+  // KapeCut only copies the command and opens Terminal; the user runs it. Its text is a constant of the app, never from the page or the update server.
+  handle('updates:byLine', async () => {
     if (status.state !== 'out') return
     clipboard.writeText(MAC_LINE)
     const problem = await shell.openPath('/System/Applications/Utilities/Terminal.app')

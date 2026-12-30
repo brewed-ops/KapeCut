@@ -11,7 +11,7 @@ what Return and Escape do, and nothing happens to the folder. A request for the 
 otherwise count as the user's own.
 
 - **Known** is a folder KapeCut made, one the user said yes to, one that had no film in it when it was opened, and one that KapeCut is started with
-  (`KAPECUT_PROJECT`). When a KapeCut that asks starts for the first time, all on the list of recent Projects are known: the user worked in them.
+  (`KAPECUT_PROJECT`, which a packaged app ignores). When a KapeCut that asks starts for the first time, all on the list of recent Projects are known: the user worked in them.
   An older one that is not on that list any more is asked about once.
 - **The list is in app data**, `known-projects.json`, never in the folder, where whoever made it could write it.
 - **A folder is known by the number the disk gives it and when it was made.** Renamed, or moved on the same disk, it stays known. Copied, or on another disk or

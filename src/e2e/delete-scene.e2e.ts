@@ -3,6 +3,7 @@ import { launch } from './launch'
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import type { Saved } from '../main/saved-news'
 
 const sceneHtml = (color: string) => `<canvas id="c" width="200" height="200"></canvas><script>
   const g = document.getElementById('c').getContext('2d')
@@ -46,7 +47,8 @@ async function recordForwarded(app: ElectronApplication) {
     g.forwarded = []
     const wc = BrowserWindow.getAllWindows()[0].webContents
     const send = wc.send.bind(wc)
-    wc.send = (channel: string, ...args: unknown[]) => (channel === 'file-saved' && g.forwarded.push(String(args[0]) + (args[1] ? ' (own)' : '')), send(channel, ...args))
+    const said = ({ file, by }: Saved) => file + (by === 'kapecut' ? ' (own)' : '')
+    wc.send = (channel: string, ...args: unknown[]) => (channel === 'fileSaved' && g.forwarded.push(said(args[0] as Saved)), send(channel, ...args))
   })
   return () => app.evaluate(() => (globalThis as unknown as { forwarded: string[] }).forwarded)
 }

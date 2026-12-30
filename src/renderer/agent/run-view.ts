@@ -7,8 +7,8 @@ import type { Doing, Fault, Left } from './film'
 
 /** from: ms, when it began. doing: left out while it makes the film. What it does step by step: telling.ts. */
 export type RunView = { run: number; agent: AgentName; from: number; end: (End & Pick<AgentNews, 'about' | 'said' | 'faults' | 'at' | 'unchecked'>) | null; doing?: Exclude<Doing, 'film'> }
-/** What the user may do after a Run: the same again, sign in, get the newest one, or with another AI. */
-export type Next = 'go-on' | 'sign-in' | 'update' | 'another'
+/** What the user may do after a Run: the same again, sign in, get the newest one, with another AI, or have it mend what the check found. */
+export type Next = 'go-on' | 'sign-in' | 'update' | 'another' | 'mend'
 
 const titleOf = (page: string) => page.replace(/^.*\//, '').replace(/\.html$/, '').replace(/[-_]+/g, ' ').trim()
 
@@ -25,8 +25,9 @@ export function runSays({ agent, end, doing }: RunView, film: boolean, answer = 
   if (!end && doing) return { text: AT_WORK[doing](name), next: [] }
   if (!end) return { text: `${name} is making your film.`, next: [] }
   if (end.kind === 'done' && end.unchecked && film) return { text: `${end.about === 'ask' ? `${answer || 'Done.'} ` : ''}${leftSays('look')} Press Go on to check it.`, next: ['go-on'] }
-  if (end.kind === 'done' && end.about === 'ask') return { text: answer || 'Done.', next: [] }
-  if (end.kind === 'done') return film ? { text: 'Your film is ready. Watch it once before you post it.', next: [] } : { text: `${name} ended without a film. Press Go on to try once more.`, next: ['go-on'] }
+  const mend: Next[] = end.kind === 'done' && film && end.faults?.length ? ['mend'] : []
+  if (end.kind === 'done' && end.about === 'ask') return { text: answer || 'Done.', next: mend }
+  if (end.kind === 'done') return film ? { text: 'Your film is ready. Watch it once before you post it.', next: mend } : { text: `${name} ended without a film. Press Go on to try once more.`, next: ['go-on'] }
   return { text: end.message, next: nextAfter(end, other) }
 }
 /** The way on after a Run that did not get done. other: the other AI is signed in, so it can go on at once where this one cannot. */
@@ -38,17 +39,20 @@ const FAULT: Record<Fault['kind'], (scene: string) => string> = {
   broken: (s) => `${s} does not play.`,
   blank: (s) => `${s} shows nothing.`,
   past: (s) => `Some words in ${s} go out of the picture.`,
-  zone: (s) => `Some words in ${s} may lie under an app’s buttons.`,
+  zone: (s) => `Some words in ${s} may be under an app’s own buttons once you post it.`,
   over: (s) => `Some words in ${s} lie over each other.`,
   voice: (s) => `In ${s} the voice and the picture are apart.`,
   cut: (s) => `A cut in ${s} is not where your video has it.`,
 }
-/** What is still wrong once the AI is done, '' for nothing. */
+const told = (faults: Fault[]) => [...new Set(faults.map((f) => FAULT[f.kind](`“${titleOf(f.scene)}”`)))]
+/** What is still wrong once the AI is done, '' for nothing. The button it names is Next's 'mend'. */
 export function faultsSay(faults: Fault[] = []) {
-  const all = [...new Set(faults.map((f) => FAULT[f.kind](`“${titleOf(f.scene)}”`)))]
+  const all = told(faults)
   if (!all.length) return ''
-  return `${all.slice(0, 2).join(' ')}${all.length > 2 ? ` And ${all.length - 2} more like that.` : ''} Ask for it below, or change it by hand.`
+  return `${all.slice(0, 2).join(' ')}${all.length > 2 ? ` And ${all.length - 2} more like that.` : ''} Press Put it right, or change it by hand.`
 }
+/** What that button asks for. A dozen: an ask has its limit (MAX_ASK). */
+export const mendAsk = (faults: Fault[]) => `${told(faults).slice(0, 12).join(' ')} Put that right.`
 /** Whether something is left undone after a Run: closing the line about it then means the film stays as it is. */
 export const undone = (end: RunView['end']) => !!end && (end.kind !== 'done' || !!end.unchecked)
 /** What KapeCut finds undone as it opens. */

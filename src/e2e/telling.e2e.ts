@@ -1,8 +1,9 @@
 import { expect, test, type Page } from '@playwright/test'
-import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { delimiter, join, resolve } from 'node:path'
 import type { crew } from '../renderer/crew/crew-ui'
+import { fakeAgent } from './fake-agent'
 import { launch } from './launch'
 
 // What the user's AI does is said the whole time, the same in the Crew log, under the Stage and at the cursor (ADR 0027). The AI is the stand-in.
@@ -27,8 +28,7 @@ test('a long thought, with words and without, a page as it is written, a picture
   const [dir, bin, streams, userData] = ['Film', 'bin', 'streams', 'user'].map((name) => join(root, name))
   for (const d of [dir, bin, streams, join(dir, 'footage')]) mkdirSync(d)
   const stand = resolve('src/main/stand-in-agent.mjs')
-  if (process.platform === 'win32') writeFileSync(join(bin, 'claude.cmd'), `@ECHO off\r\n"${process.execPath}" "${stand}" %*\r\n`)
-  else (writeFileSync(join(bin, 'claude'), `#!/bin/sh\nexec "${process.execPath}" "${stand}" "$@"\n`), chmodSync(join(bin, 'claude'), 0o755))
+  fakeAgent(bin, stand)
   writeFileSync(join(dir, 'footage', 'shop.png'), DOT)
   writeFileSync(
     join(streams, 'live.json'),
@@ -149,6 +149,37 @@ test('the cursor says the same words, and a silence is told as one', async () =>
     await expect.poll(tag).toBe('waiting for the internet')
     await news({ kind: 'done' })
     await expect(page.locator('#tells')).toBeHidden()
+  } finally {
+    await app.close()
+    rmSync(dir, { recursive: true, force: true, maxRetries: 10 })
+  }
+})
+
+test('Notes in front stay there when the AI starts, and the Crew log beside them shows that something happens; else the log comes', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'kapecut-telling-e2e-'))
+  writeFileSync(join(dir, 'one.html'), PAGE)
+  writeFileSync(join(dir, 'project.json'), FILM)
+  const { app, page } = await launch({ project: dir })
+  const news = (e: object) => app.evaluate(({ BrowserWindow }, e) => BrowserWindow.getAllWindows()[0].webContents.send('agent:news', e), { at: Date.now(), agent: 'claude', ...e })
+  const tab = (name: string) => page.getByRole('tab', { name, exact: true })
+  const dot = () => page.locator('#notes [aria-controls="crew-log"]').evaluate((el) => getComputedStyle(el, '::after').content)
+  try {
+    await tab('Notes').click()
+    expect(await dot()).toBe('none')
+    await news({ run: 1, n: 0, kind: 'started' })
+    await expect(page.locator('#run-text')).toHaveText('Claude is making your film.')
+    await expect(page.locator('#notes')).toBeVisible()
+    await expect(page.locator('#crew-log')).toBeHidden()
+    expect(await dot()).toBe('""')
+    await tab('Crew log').click()
+    await expect(now(page)).toBeVisible()
+    await news({ run: 1, n: 1, kind: 'done' })
+    await page.reload()
+    // In a small window all of them are tabs: from any other than Notes the log still comes
+    await page.setViewportSize({ width: 1000, height: 640 })
+    await tab('Code').click()
+    await news({ run: 2, n: 0, kind: 'started' })
+    await expect(page.locator('#crew-log')).toBeVisible()
   } finally {
     await app.close()
     rmSync(dir, { recursive: true, force: true, maxRetries: 10 })

@@ -1,7 +1,7 @@
 import { app, BrowserWindow, dialog, type WebContents } from 'electron'
 import { basename } from 'node:path'
 import type { Into, Look, Opens, Picked, Taken } from '../renderer/footage/footage'
-import { handle } from './app-sender'
+import { handle, tell } from './app-sender'
 import { guessOlder, moveClip, needTools, readAssets, readFootage, removeFootage, setVoice, takeFootage } from './footage'
 import type { Trash } from './templates'
 import type { VideoTools } from './video-tools'
@@ -41,7 +41,7 @@ export function handleFootage(o: { project: () => string | null; trash: Trash; b
       return await new Promise<Look>((done, fail) => {
         waiting.set(id, { kind, done, fail })
         time.addEventListener('abort', () => fail(new Error('KapeCut could not open it in time')), { once: true })
-        page.send('footage:check', id, file, kind)
+        tell(page, 'footage:check', id, file, kind)
       })
     } finally {
       waiting.delete(id)
@@ -55,20 +55,19 @@ export function handleFootage(o: { project: () => string | null; trash: Trash; b
     page.once('did-navigate', stop)
     page.once('destroyed', stop)
     app.once('before-quit', stop)
-    const tell = (channel: string, ...news: unknown[]) => page.isDestroyed() || page.send(channel, ...news)
     try {
       // Waits for the video tools as long as it takes. After a stop takeFootage says so itself.
       const wants = await needTools(paths) // a picture or a font comes in without them
-      if (wants && o.tools.state().kind !== 'ready') tell('footage:progress', { name: basename(paths[0]), at: 1, of: paths.length, done: 0, waiting: true, ...(into === 'follow' && { follow: true }) })
+      if (wants && o.tools.state().kind !== 'ready') tell(page, 'footage:progress', { name: basename(paths[0]), at: 1, of: paths.length, done: 0, waiting: true, ...(into === 'follow' && { follow: true }) })
       if (wants) await o.tools.ready(mine.signal).catch(() => {})
-      const work = takeFootage(dir, paths, { signal: mine.signal, check: check(page), progress: (p) => tell('footage:progress', p), into, trash: o.trash })
+      const work = takeFootage(dir, paths, { signal: mine.signal, check: check(page), progress: (p) => tell(page, 'footage:progress', p), into, trash: o.trash })
       ended = work.catch(() => {})
       return await work
     } finally {
       job = undefined
       app.off('before-quit', stop)
       if (!page.isDestroyed()) (page.off('did-navigate', stop), page.off('destroyed', stop))
-      tell('footage:progress', null)
+      tell(page, 'footage:progress', null)
     }
   }
 

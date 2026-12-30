@@ -2,8 +2,8 @@ import { $ } from '../dom'
 import { menusChanged, provide } from '../menus/commands'
 import { frameAt, frameCount } from '../viewer/project-time'
 import type { createTransport } from '../viewer/transport'
+import type { StartDrag } from './drag'
 import type { EdgeDrag } from './edge-drag'
-import { NEAR, onEscape } from './press'
 import { movedTo, rangeIn, rescaled, withEnd, withStart, type Frames, type Marks } from './range'
 import type { Snapping } from './snapping'
 import { readoutOf } from './trim'
@@ -19,7 +19,7 @@ import { readoutOf } from './trim'
  * key: the Project's folder. frames: how long the film is. scale: px a second takes. adding: a Note's span is being
  * dragged, so a press on the bar is that drag's. Styles: range.css.
  */
-export function wireRange(o: { fps: number; tr: ReturnType<typeof createTransport>; key: string; frames(): number; scale(): number; snapping: Snapping; edges: EdgeDrag; adding(): boolean }) {
+export function wireRange(o: { fps: number; tr: ReturnType<typeof createTransport>; key: string; frames(): number; scale(): number; snapping: Snapping; edges: EdgeDrag; drag: StartDrag; adding(): boolean }) {
   const { fps, tr, snapping } = o
   const [bar, start, end, grab, button] = ['range', 'range-start', 'range-end', 'range-grab', 'loop'].map($)
   const KEY = `range ${o.key}`
@@ -65,44 +65,34 @@ export function wireRange(o: { fps: number; tr: ReturnType<typeof createTranspor
   const xIn = (e: PointerEvent) => e.clientX - bar.parentElement!.getBoundingClientRect().left // in the track, so a scroll meanwhile counts
   /** ends: the edges that move with this element, by which they catch. to: puts them where the drag has them, from the range it began with. */
   const drags = (el: HTMLElement, ends: (keyof Frames)[], to: (range: Frames, edge: keyof Frames, frame: number) => void, click?: (e: PointerEvent) => void) => {
-    let held: { id: number; x: number; range: Frames; far: boolean; free(): void } | undefined
     el.addEventListener('pointerdown', (e) => {
       const range = now()
-      if (e.button !== 0 || held || !range || o.adding()) return
+      if (e.button !== 0 || !range || o.adding()) return
       e.stopPropagation() // the track would seek
-      el.setPointerCapture(e.pointerId)
-      const was = marks
-      held = { id: e.pointerId, x: xIn(e), range, far: false, free: onEscape(() => (set(was), over())) }
+      const [x, was] = [xIn(e), marks]
+      o.drag(el, e, {
+        move(e) {
+          if (!o.scale()) return
+          const times = ends.map((edge) => range[edge] / fps + (xIn(e) - x) / o.scale())
+          const fits = (by: number) =>
+            ends.every((edge, i) => {
+              const time = times[i] + by
+              const [least, most] = ends.length > 1 ? [0, o.frames()] : edge === 'from' ? [0, range.to - 1] : [range.from + 1, o.frames()]
+              return time > least / fps - 1e-6 && time < most / fps + 1e-6
+            })
+          const caught = snapping.catchAt(times, e, { fits })
+          const edge = ends[caught?.edge ?? 0]
+          // What it caught on may lie between two Frames: the range has the Frame it is in. Else the nearest Frame.
+          const frame = caught ? (edge === 'from' ? frameAt : frameCount)(caught.point.time, fps) : frameAt(Math.max(0, times[0] + 0.5 / fps), fps)
+          to(range, edge, frame)
+          const [at, one] = [now()!, ends.length === 1]
+          const long = ({ from, to }: Frames) => (to - from) / fps
+          o.edges.show((at[ends[0]] / fps) * o.scale(), one ? readoutOf(long(at), long(range)) : readoutOf(at.from / fps, range.from / fps))
+        },
+        click,
+        end: (dropped) => void (dropped || set(was)),
+      })
     })
-    el.addEventListener('pointermove', (e) => {
-      if (e.pointerId !== held?.id || !o.scale()) return
-      const { range } = held
-      held.far ||= Math.abs(xIn(e) - held.x) >= NEAR
-      if (!held.far) return
-      const times = ends.map((edge) => range[edge] / fps + (xIn(e) - held!.x) / o.scale())
-      const fits = (by: number) =>
-        ends.every((edge, i) => {
-          const time = times[i] + by
-          const [least, most] = ends.length > 1 ? [0, o.frames()] : edge === 'from' ? [0, range.to - 1] : [range.from + 1, o.frames()]
-          return time > least / fps - 1e-6 && time < most / fps + 1e-6
-        })
-      const caught = snapping.catchAt(times, e, { fits })
-      const edge = ends[caught?.edge ?? 0]
-      // What it caught on may lie between two Frames: the range has the Frame it is in. Else the nearest Frame.
-      const frame = caught ? (edge === 'from' ? frameAt : frameCount)(caught.point.time, fps) : frameAt(Math.max(0, times[0] + 0.5 / fps), fps)
-      to(range, edge, frame)
-      const [at, one] = [now()!, ends.length === 1]
-      const long = ({ from, to }: Frames) => (to - from) / fps
-      o.edges.show((at[ends[0]] / fps) * o.scale(), one ? readoutOf(long(at), long(range)) : readoutOf(at.from / fps, range.from / fps))
-    })
-    el.addEventListener('pointerup', (e) => void (e.pointerId === held?.id && !held.far && click?.(e)))
-    const over = () => {
-      held?.free()
-      held = undefined
-      snapping.end()
-      o.edges.hide()
-    }
-    el.addEventListener('lostpointercapture', (e) => e.pointerId === held?.id && over())
   }
   drags(start, ['from'], (range, _, frame) => setStart(range, frame))
   drags(end, ['to'], (range, _, frame) => setEnd(range, frame))

@@ -4,7 +4,7 @@ import { setRunning } from '../agent/status-ui'
 import { kapecut } from '../bridge'
 import { ais, onAis, setAtWork } from '../connect/ais'
 import { connect, type Ask } from '../connect/connect-ui'
-import { aiControl } from '../connect/pick-ui'
+import { aiControl, readsLine } from '../connect/pick-ui'
 import { nameOf, otherReady, seesSays } from '../connect/words'
 import { captionsQuestion } from '../captions/ask-ui'
 import { $, errorText, HOLD } from '../dom'
@@ -23,7 +23,7 @@ const PAGE = `
   <div class="study-lanes" aria-hidden="true">${LANES.map((l) => `<span>${l.name}</span><div class="study-lane" style="--lane: var(--crew-${l.token})"></div>`).join('')}</div>
   <div class="study-tabs"><div role="group" aria-label="Show it as"><button data-view="words" aria-pressed="true">What happens</button><button data-view="json" aria-pressed="false">JSON</button></div><button class="copy">Copy JSON</button></div>
   <div class="study-found" tabindex="0" role="group" aria-label="What was found"><ol></ol><pre hidden></pre></div>
-  <div class="study-foot"><button class="back">Back</button><p></p></div>`
+  <div class="study-foot"><button class="back">Back</button><p><span></span> </p></div>`
 
 const GAP = 3 // px between two stills
 
@@ -37,7 +37,7 @@ export function wireStudy(o: { back: () => unknown; start: () => Promise<boolean
   screen.innerHTML = PAGE
   const part = <T extends HTMLElement>(name: string) => screen.querySelector<T>(name)!
   const [title, acts, bar, dot, says, share, why, film] = [$('study-title'), part('.study-acts'), part<HTMLProgressElement & HTMLElement>('progress'), part('.study-bar i'), $('study-says'), part('.part'), $('study-why'), part('.study-film')]
-  const [found, list, json, copy, back, note] = [part('.study-found'), part('ol'), part('pre'), part<HTMLButtonElement>('.copy'), part('.back'), part('.study-foot p')]
+  const [found, list, json, copy, back, note] = [part('.study-found'), part('ol'), part('pre'), part<HTMLButtonElement>('.copy'), part('.back'), part('.study-foot p > span')]
   const lanes = [...screen.querySelectorAll<HTMLElement>('.study-lane')]
   let study: Study = NO_STUDY
   let most = 0 // the bar never goes back
@@ -212,6 +212,7 @@ export function wireStudy(o: { back: () => unknown; start: () => Promise<boolean
     return true
   }
 
+  note.parentElement!.append(readsLine())
   acts.before(aiControl({ says: (text) => ((wrong = text), draw()) }))
   onAis(() => !screen.hidden && draw())
   kapecut.study.onNews(hear)

@@ -7,7 +7,7 @@ import { createCrew, CURSORS, MEMBERS, settled, step, tap, type CursorId, type G
 type Place = Goal | (() => Goal | null)
 
 /** Whoever takes the cursors over for a while (a Replay build, #78). What is sent meanwhile waits until it lets them go. */
-export type Cast = {
+type Cast = {
   /** Every Frame, before the Crew moves: the seconds since the last one, and back where each cursor goes. */
   step(seconds: number): World['goals']
   /** After it moved, under the cursors, on the canvas over the window. */

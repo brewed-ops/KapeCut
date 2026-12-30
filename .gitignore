@@ -3,9 +3,10 @@ dist/
 out/
 .env
 .env.*
-# Matt Pocock's in-progress and misc skills, local copies only
+# Skills of your own, local copies only
 .claude/skills/
 .claude/worktrees/
+CLAUDE.local.md
 test-results/
 playwright-report/
 .scratch/

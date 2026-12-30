@@ -1,9 +1,9 @@
 import { existsSync } from 'node:fs'
-import { lstat, mkdir, readFile } from 'node:fs/promises'
+import { mkdir } from 'node:fs/promises'
 import { join } from 'node:path'
 import { MAX_NOTES, WAYS, type Brief, type Followed } from '../renderer/new-project/brief'
 import { staysUnder } from './file-under'
-import { forgetCopied, markCopied, writeAtomic } from './owned-writes'
+import { forgetCopied, markCopied, readToChange, writeAtomic } from './owned-writes'
 
 // What the user told a new Project (#115, ADR 0018), in one file the app writes and an Agent reads.
 const HOME = '.kapecut'
@@ -47,25 +47,21 @@ const clean = (project: string, b: Partial<Brief>): Brief => {
   }
 }
 
-/** The brief as it is on the disk, null without one. Anyone can write there: checked. */
-export async function readBrief(project: string): Promise<Brief | null> {
-  try {
-    const file = join(hiddenHome(project), FILE)
-    if ((await lstat(file)).size > 64 * 1024) return null
-    const json = JSON.parse(await readFile(file, 'utf8'))
-    return json?.version === 1 ? clean(project, json) : null
-  } catch {
-    return null // none yet, or not readable
-  }
+/** The brief, to be changed; null without one. Throws when it cannot be read. Anyone can write there: checked. */
+export async function briefToChange(project: string): Promise<Brief | null> {
+  const json = await readToChange(join(hiddenHome(project), FILE), 64 * 1024)
+  return json && clean(project, json)
 }
+/** The brief to be shown or followed, null also when it cannot be read. */
+export const readBrief = (project: string): Promise<Brief | null> => briefToChange(project).catch(() => null)
 
 /** changeBrief for a job that is in line already. */
 export async function putBrief(project: string, change: Partial<Brief>) {
   const dir = hiddenHome(project)
   await mkdir(dir, { recursive: true })
   const file = join(dir, FILE)
+  const next = clean(project, { ...(await briefToChange(project)), ...change })
   markCopied(file) // the app's work, not the Agent's
-  const next = clean(project, { ...(await readBrief(project)), ...change })
   await writeAtomic(file, JSON.stringify({ version: 1, ...next }, null, 2) + '\n').finally(() => forgetCopied(file))
 }
 /** Keeps what the user told, and the rest of the brief as it is. */

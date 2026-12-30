@@ -85,7 +85,7 @@ motion.speaker(null) // KAPE
 
 The video brings its own room: the laundrette, the bench and the lamp are not drawn, the room only gets darker in the storm. Without a cut-out the photos behind the head would lie on it, so they must keep clear: raise the 30 in `flight` to 260, then they come from around the head. With a cut-out of the speaker as a second video with nothing behind it, draw it between `back` and `front` and leave the 30. A round thing behind you (a window, a lamp, a real machine) at the place of the drum is worth the search.
 
-**KAPE.** `kape.js` draws it from the pictures in `kape/`. It is pixel art: 2 screen pixels to one of the art, 3 when the camera is at 1.5, never turned. The tubes light its hair, the drum its edges. KAPE and its art belong to BrewedOps and are not under the MIT License of the rest: keep it for films about KapeCut, and put the user's own video in for all others.
+**KAPE.** `kape.js` draws it from the pictures in `kape/`. It is pixel art: 2 screen pixels to one of the art, 3 when the camera is at 1.5, never turned. The tubes light its hair, the drum its edges. KAPE and its art belong to BrewedOps and are not under the terms of the rest: keep it for films about KapeCut, and put the user's own video in for all others.
 
 **No video, and not a film about KapeCut.** This is the usual case. Nobody talks to the camera, and KAPE stays out. Write one script, `mine.js` beside the Scenes, that every Scene loads after `style/motion.js`, and call it right after `motion.speaker(null)`:
 

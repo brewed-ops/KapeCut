@@ -26,6 +26,7 @@ const install = (dmg: string, apps: string, env: NodeJS.ProcessEnv = {}) =>
   execFileSync('bash', [SCRIPT], {
     env: { ...process.env, KAPECUT_DMG_URL: `file://${dmg}`, KAPECUT_APPS: apps, KAPECUT_TEST: '1', ...env },
     encoding: 'utf8',
+    stdio: 'pipe', // its progress bar and messages show only in the error of an install that fails
     timeout: 120_000,
   })
 

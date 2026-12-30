@@ -1,7 +1,7 @@
 import type { FilmPart, PartLane } from '../viewer/parts'
 
 /** Where a Part sits in its Lane: its row, from 0 at the top, of the Lane's `rows`. */
-export type PartRow = { row: number; rows: number }
+type PartRow = { row: number; rows: number }
 const HAIR = 1e-6 // s: two times this close are one, whatever their last digits say
 
 /**

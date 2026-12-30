@@ -1,5 +1,6 @@
 import { kapecut } from '../bridge'
 import { $, errorText } from '../dom'
+import { sayInHeader } from '../export/header-line'
 import { menusChanged, provide } from '../menus/commands'
 import { inTurn } from '../menus/turn'
 import type { FilmPart } from '../viewer/parts'
@@ -27,11 +28,11 @@ export function wireZone(o: { size: Size; platforms(): readonly PlatformId[]; pi
     on = to
     draw()
     try {
-      await kapecut.settings.setSafeZone(to)
+      await kapecut.settings.setSwitch('safeZone', to)
     } catch (e) {
       on = !to
       draw()
-      $('export-status').textContent = `Could not save Safe zone: ${errorText(e)}`
+      sayInHeader(`Could not save Safe zone: ${errorText(e)}`)
     }
   }
 

@@ -3,28 +3,24 @@
 // -> the Connect prompt points at the packaged SKILL.md -> shot in each theme. Usage: npm run smoke:packaged
 // Another build, as one for this Mac's processor alone: node scripts/smoke-packaged.mjs <path to the .app or .exe>
 // shortcut: Windows and macOS only; Linux CI would need a virtual display.
-import { _electron as electron } from '@playwright/test'
 import { execFileSync } from 'node:child_process'
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
-import readyEnv from './ready-env.mjs'
+import { launch } from './launch.mjs'
 
-delete process.env.ELECTRON_RUN_AS_NODE
 // electron-builder unpacks to win-unpacked, or mac-universal holding the .app
 const given = process.argv[2]
 const exe = resolve(given ? (given.endsWith('.app') ? join(given, 'Contents/MacOS/KapeCut') : given) : process.platform === 'darwin' ? 'release/mac-universal/KapeCut.app/Contents/MacOS/KapeCut' : 'release/win-unpacked/KapeCut.exe')
-const done = readyEnv() // dummy Agent on PATH, temp home with the skill
 const home = process.env.HOME // ready-env points HOME and USERPROFILE at the same temp home
 writeFileSync(join(home, '.claude', 'skills', 'kapecut', 'SKILL.md'), 'an older one') // what still opens the Setup window: a missing Agent or tool does not (#113, #121)
 const userData = mkdtempSync(join(tmpdir(), 'kapecut-pkg-'))
+// A packaged app takes no Project and no "the Guide was seen" from the environment (src/main/switches.ts): they are where a user's own would be.
+writeFileSync(join(userData, 'recent-projects.json'), JSON.stringify([resolve('examples/hello')]))
+writeFileSync(join(userData, 'settings.json'), JSON.stringify({ version: 2, guideSeen: true }))
 const ok = (cond, what) => console.log(cond ? 'PASS' : 'FAIL', what) || cond || (process.exitCode = 1)
 
-const app = await electron.launch({
-  executablePath: exe,
-  args: [`--user-data-dir=${userData}`],
-  env: { ...process.env, KAPECUT_PROJECT: resolve('examples/hello') },
-})
+const app = await launch('', { userData, exe })
 const had = await app.evaluate(({ clipboard }) => clipboard.readText()) // given back at the end
 try {
   // The runner is Apple silicon, so only the binary itself shows the Intel half is there (#16)
@@ -62,6 +58,4 @@ try {
 } finally {
   await app.evaluate(({ clipboard }, text) => clipboard.writeText(text), had).catch(() => {})
   await app.close()
-  rmSync(userData, { recursive: true, force: true })
-  done()
 }

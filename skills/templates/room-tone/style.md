@@ -106,7 +106,7 @@ motion.speaker(null) // KAPE
 
 The video brings its own room, so the kitchen, table and microphone are not drawn. Words and the big wave then lie **in front of** the video: keep them above the hair and beside the head, or give `behind` a cut-out of the speaker as a second video with nothing behind it and draw it last. Film in a warm, dim room with one lamp in the picture.
 
-**KAPE.** `kape.js` draws it from the pictures in `kape/`. It is pixel art: at rest a whole number of screen pixels to one of the art (2 in the card, 3 in the hero Scene), never turned. The lamp lights its hair and the window its right side; both are set in `motion.studio`. `pose` is `[[from, name], ...]`, one pose to each thing it says; the names are at the top of the file. KAPE and its art belong to BrewedOps and are not under the MIT License of the rest: keep it for films about KapeCut, and put the user's own video in for all others.
+**KAPE.** `kape.js` draws it from the pictures in `kape/`. It is pixel art: at rest a whole number of screen pixels to one of the art (2 in the card, 3 in the hero Scene), never turned. The lamp lights its hair and the window its right side; both are set in `motion.studio`. `pose` is `[[from, name], ...]`, one pose to each thing it says; the names are at the top of the file. KAPE and its art belong to BrewedOps and are not under the terms of the rest: keep it for films about KapeCut, and put the user's own video in for all others.
 
 **No video, and not a film about KapeCut.** This is the usual case. Nobody talks to the camera, and KAPE stays out. Write one script, `mine.js` beside the Scenes, that every Scene loads after `style/motion.js`, and call it right after `motion.speaker(null)`:
 

@@ -66,7 +66,7 @@ Year Sans (Schibsted Grotesk), 800 on the drums, 850 behind the mountains, 650 f
 
 `motion.js` holds the film. The words, the two numbers and the drum's colour are Parts in the examples. The numbers may be anything of four signs that differ in one or more of them: years, versions, a count. The twelve places are lists of numbers in `LANDS` and `YEAR` (sky, sun, mountains, trees, water, town, what falls); when they change, no picture file is needed. The moments of the film are in `AT` and `LAP`. It paints with WebGL 2.
 
-The small ghost is Wispy of BrewedOps, drawn by `wispy.js`. Its art is not under the MIT License of the rest: keep it for films about Wispy. Every other film puts its own actor in. Write one script, `mine.js` beside the Scenes, that every Scene loads after `style/motion.js`, and call it right after `motion.page()`:
+The small ghost is Wispy of BrewedOps, drawn by `wispy.js`. Its art is not under the terms of the rest: keep it for films about Wispy. Every other film puts its own actor in. Write one script, `mine.js` beside the Scenes, that every Scene loads after `style/motion.js`, and call it right after `motion.page()`:
 
 ```js
 motion.yours({ actor })

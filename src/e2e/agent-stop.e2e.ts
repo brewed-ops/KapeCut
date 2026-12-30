@@ -26,7 +26,7 @@ async function withRun(run: (o: { app: ElectronApplication; page: Awaited<Return
     await app.evaluate(({ BrowserWindow }) => {
       const { webContents } = BrowserWindow.getAllWindows()[0]
       const [send, seen] = [webContents.send.bind(webContents), ((globalThis as any).heard = [] as string[])]
-      webContents.send = (channel: string, ...args: unknown[]) => (send(channel, ...args), void (channel === 'file-saved' && seen.push(String(args[0]))))
+      webContents.send = (channel: string, ...args: unknown[]) => (send(channel, ...args), void (channel === 'fileSaved' && seen.push((args[0] as { file: string }).file)))
     })
     await run({
       app, page, dir,

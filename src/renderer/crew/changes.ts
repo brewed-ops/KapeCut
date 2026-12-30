@@ -8,7 +8,7 @@ import type { PartLane } from '../viewer/parts'
 export type StripNow = { key: string; file: string; start: number; end: number; from?: number; speed?: number; hold?: number; off?: boolean }
 /** from, to: Scene time. values: what its Scene gives it with the hand edits over that, when it can be edited (ADR 0015). */
 export type PartNow = { key: string; strip: string; file: string; id?: string; lane: PartLane; label: string; from: number; to: number; color?: string; box?: { x: number; y: number; w: number; h: number }; values?: PartEdit }
-export type SoundNow = { key: string; file: string; start: number; from?: number; to?: number; volume: number; muted?: boolean }
+type SoundNow = { key: string; file: string; start: number; from?: number; to?: number; volume: number; muted?: boolean }
 export type FilmNow = { strips: StripNow[]; parts: PartNow[]; sounds: SoundNow[] }
 
 type On = 'strip' | 'part' | 'sound'

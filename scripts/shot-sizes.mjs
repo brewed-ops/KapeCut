@@ -2,14 +2,12 @@
 // film with Parts, a sound and two Notes. Usage: npm run shot:sizes -- [outDir]   (default: test-results/sizes). Build first.
 // Writes: {tall,wide}-{1440,1280,1000}.png, -1000-motion.png and -1000-notes.png (those tabs), -1000-note.png (a Note being typed),
 // -1000-not-connected.png, and tall-1440-{light,coffee,glass}.png.
-import { _electron as electron } from '@playwright/test'
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
-import readyEnv from './ready-env.mjs'
+import { launch } from './launch.mjs'
+import { wav } from '../src/e2e/wav.ts'
 
-delete process.env.ELECTRON_RUN_AS_NODE // VS Code's terminal sets it to 1, and Electron then starts as plain Node
-const dropEnv = readyEnv()
 const out = resolve(process.argv[2] ?? 'test-results/sizes')
 mkdirSync(out, { recursive: true })
 
@@ -33,25 +31,16 @@ window.renderAt = (t) => {
 </script>
 `
 // A click on every half second, as a 16-bit mono WAV.
-const wav = (seconds) => {
-  const n = seconds * 8000
-  const b = Buffer.alloc(44 + n * 2)
-  b.write('RIFF', 0); b.writeUInt32LE(36 + n * 2, 4); b.write('WAVEfmt ', 8); b.writeUInt32LE(16, 16)
-  b.writeUInt16LE(1, 20); b.writeUInt16LE(1, 22); b.writeUInt32LE(8000, 24); b.writeUInt32LE(16000, 28); b.writeUInt16LE(2, 32); b.writeUInt16LE(16, 34)
-  b.write('data', 36); b.writeUInt32LE(n * 2, 40)
-  for (let i = 0; i < n; i++) b.writeInt16LE(Math.round(26000 * Math.exp(-(i % 4000) / 500) * Math.sin(i / 3)), 44 + i * 2)
-  return b
-}
+const sound = (i) => 26000 * Math.exp(-(i % 4000) / 500) * Math.sin(i / 3)
 const note = (n, text, more) => ({ n, text, done: false, scene: 'return.html', sceneTime: 0.7, time: 2, frame: 120, created: '2026-01-01T00:00:00.000Z', updated: '2026-01-01T00:00:00.000Z', ...more })
 
 async function shootFilm(shape, w, h) {
   const dir = mkdtempSync(join(tmpdir(), 'kapecut-sizes-'))
-  const userData = mkdtempSync(join(tmpdir(), 'kapecut-sizes-user-'))
   for (const s of FILM) writeFileSync(join(dir, `${s[0]}.html`), scene(s, w, h))
-  writeFileSync(join(dir, 'beat.wav'), wav(9))
+  writeFileSync(join(dir, 'beat.wav'), wav(9, sound))
   writeFileSync(join(dir, 'project.json'), JSON.stringify({ name: 'one_key', size: { w, h }, fps: 60, scenes: FILM.map(([word]) => `${word}.html`), audio: [{ file: 'beat.wav', start: 0 }] }))
   writeFileSync(join(dir, 'notes.json'), JSON.stringify({ version: 1, next: 3, notes: [note(1, 'Bigger, and hold it longer', { point: { x: w * 0.4, y: h * 0.3 } }), note(2, 'Slower here', { range: { start: 2, end: 3.5 } })] }))
-  const app = await electron.launch({ args: ['.', `--user-data-dir=${userData}`], env: { ...process.env, KAPECUT_PROJECT: dir } })
+  const app = await launch(dir)
   try {
     const page = await app.firstWindow()
     const shoot = async (name) => (await page.waitForTimeout(400), await page.screenshot({ path: join(out, `${shape}-${name}.png`) }), console.log(join(out, `${shape}-${name}.png`)))
@@ -86,12 +75,7 @@ async function shootFilm(shape, w, h) {
     }
   } finally {
     await app.close()
-    for (const d of [dir, userData]) rmSync(d, { recursive: true, force: true, maxRetries: 10 })
   }
 }
-try {
-  await shootFilm('tall', 1080, 1920)
-  await shootFilm('wide', 1920, 1080)
-} finally {
-  dropEnv()
-}
+await shootFilm('tall', 1080, 1920)
+await shootFilm('wide', 1920, 1080)

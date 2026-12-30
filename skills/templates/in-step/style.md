@@ -86,7 +86,7 @@ The strings swing on through every cut: a Scene adds its `START` to its own time
 
 ## The actor
 
-`wispy.js` draws Wispy, a small ghost of BrewedOps. Its art is not under the MIT License of the rest: keep it for films about Wispy. Every other film puts its own actor in. Write one script, `mine.js` beside the Scenes, that every Scene loads after `style/motion.js`, and call it right after `motion.page()`:
+`wispy.js` draws Wispy, a small ghost of BrewedOps. Its art is not under the terms of the rest: keep it for films about Wispy. Every other film puts its own actor in. Write one script, `mine.js` beside the Scenes, that every Scene loads after `style/motion.js`, and call it right after `motion.page()`:
 
 ```js
 motion.yours({ actor })

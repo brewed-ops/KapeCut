@@ -2,6 +2,7 @@ import type { SpawnOptions } from 'node:child_process'
 import { existsSync, readdirSync, realpathSync } from 'node:fs'
 import { dirname, join, posix, relative, sep, win32 } from 'node:path'
 import type { Os } from '../renderer/setup/setup'
+import { inside } from './file-under'
 import { jsonStrings } from './json-strings'
 
 // The Agents KapeCut can start itself (ADR 0016): how each is started, and what its stream of JSON lines says as the few
@@ -34,7 +35,7 @@ export type AgentAside = { kind: 'types'; file: string; text: string; over?: str
 /** stopped: by the user, a closed Project or quitting. settings: the user's or their company's own hooks or settings. old:
  *  the program does not know what KapeCut asks of it. silent: nothing came for too long. wrong-plan: the account's plan does
  *  not have this program. */
-export type Failure = 'wrong-plan' | 'stopped' | 'not-installed' | 'settings' | 'old' | 'offline' | 'silent' | 'crashed'
+type Failure = 'wrong-plan' | 'stopped' | 'not-installed' | 'settings' | 'old' | 'offline' | 'silent' | 'crashed'
 export type Heard = AgentEvent
 export type End = Extract<AgentEvent, { kind: 'needs-sign-in' | 'plan-used-up' | 'done' | 'failed' }>
 
@@ -114,8 +115,8 @@ export function reader(agent: AgentName, project: string, aside: (a: AgentAside)
   const path = /^[a-z]:\\/i.test(project) ? win32 : posix
   const inProject = (file: unknown) => {
     if (!str(file)) return null
-    const rel = path.relative(project, path.resolve(project, str(file)))
-    return !rel || rel.split(path.sep)[0] === '..' || path.isAbsolute(rel) ? null : rel.replaceAll('\\', '/')
+    const at = path.resolve(project, str(file))
+    return inside(project, at, path) ? path.relative(project, at).replaceAll('\\', '/') : null
   }
   const says = (text: unknown): Heard[] => (str(text).trim() ? [{ kind: 'says', text: scrub(str(text).trim()) }] : [])
 
@@ -254,12 +255,12 @@ const codexReach = ({ tmp, reads, tools }: Reach) =>
 
 /** Where these programs really are, when that is in the home folder. */
 export const realFolders = (programs: (string | null)[], home: string, real: (path: string) => string = realpathSync) =>
-  [...new Set(programs.flatMap((p) => (p ? [dirname(real(p))] : [])))].filter((dir) => dir.startsWith(home + sep))
+  [...new Set(programs.flatMap((p) => (p ? [dirname(real(p))] : [])))].filter((dir) => inside(home, dir))
 
 /** Homebrew's and MacPorts' programs, which are not of the system. Not all they keep: their `var` has databases, their `etc` settings. */
 export function sharedTools(tops = ['/opt/homebrew', '/usr/local', '/home/linuxbrew/.linuxbrew', '/opt/local']): string[] {
   const own = /^(bin|sbin|opt|Cellar|Caskroom|Frameworks|lib|libexec|share)$/
-  const inside = (dir: string, name: RegExp) => {
+  const within = (dir: string, name: RegExp) => {
     try {
       return readdirSync(dir).filter((d) => name.test(d)).map((d) => join(dir, d))
     } catch {
@@ -267,7 +268,7 @@ export function sharedTools(tops = ['/opt/homebrew', '/usr/local', '/home/linuxb
     }
   }
   const system = ['/System/Library/OpenSSL', '/etc/ssl'].filter((d) => existsSync(d)) // without its settings Node does not start
-  return [...system, ...tops.flatMap((top) => [...inside(top, own), ...inside(join(top, 'etc'), /^(openssl|ca-certificates|fonts$)/)])]
+  return [...system, ...tops.flatMap((top) => [...within(top, own), ...within(join(top, 'etc'), /^(openssl|ca-certificates|fonts$)/)])]
 }
 
 /** Codex knows permission profiles from 0.138 on. On Windows they are not tried yet, so there it runs as before (ADR 0024). version: what `codex --version` says. */
@@ -312,7 +313,7 @@ export function toolFolders(programs: (string | null)[], home: string, real: (pa
   for (const program of programs)
     for (const path of program ? [program, real(program)] : []) {
       const parts = relative(home, path).split(sep)
-      if (parts[0] === '..' || parts.length < 2 || relative(home, path) === path) continue
+      if (!inside(home, path) || parts.length < 2) continue
       const folder = dirname(path)
       const shared = ['.local', '.config', '.cache', '.claude', '.codex'].includes(parts[0])
       const above = dirname(folder)

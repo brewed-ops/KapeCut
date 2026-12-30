@@ -12,7 +12,7 @@ import { createShow, short, type Thing } from './show'
 import { unsavedKey, unsavedParts, type Spot } from './unsaved'
 
 /** The page that is being written, all of its text so far; for an Edit, over has the words it takes the place of. */
-export type Typed = { file: string; text: string; over?: string }
+type Typed = { file: string; text: string; over?: string }
 /** The Timeline as this needs it: the editor's, or the one of a film that has no Scene yet (timeline/first-ui.ts). */
 export type Board = {
   /** Where the Scene of this page is or will be. seconds: how long the page says it is. */

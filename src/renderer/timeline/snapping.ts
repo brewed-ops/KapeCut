@@ -1,5 +1,6 @@
 import { kapecut } from '../bridge'
 import { $, errorText } from '../dom'
+import { sayInHeader } from '../export/header-line'
 import { menusChanged, provide } from '../menus/commands'
 import { snap, type Catch, type SnapPoint } from './snap'
 
@@ -28,11 +29,11 @@ export function wireSnapping(o: { points(): SnapPoint[]; scale(): number }) {
     on = !was
     show()
     try {
-      await kapecut.settings.setSnapping(on)
+      await kapecut.settings.setSwitch('snappingOff', !on)
     } catch (e) {
       on = was
       show()
-      $('export-status').textContent = `Could not save Snapping: ${errorText(e)}`
+      sayInHeader(`Could not save Snapping: ${errorText(e)}`)
     }
   }
   button.addEventListener('click', toggle)

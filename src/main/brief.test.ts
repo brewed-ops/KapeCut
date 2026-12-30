@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect, test } from 'vitest'
 import { changeBrief, readBrief, saved } from './brief'
+import { canHold, hold } from '../e2e/hold-file'
 
 const temp = () => mkdtempSync(join(tmpdir(), 'kapecut-brief-'))
 const file = (project: string) => join(project, '.kapecut', 'brief.json')
@@ -65,4 +66,28 @@ test.skipIf(process.platform === 'win32')('a hidden folder that links outside th
   symlinkSync(other, join(project, '.kapecut'))
   await expect(changeBrief(project, { notes: 'a' })).rejects.toThrow('links outside the Project')
   expect(existsSync(join(other, 'brief.json'))).toBe(false)
+})
+
+test('a brief KapeCut cannot use is never written over: it says so, and the file stays as it was', async () => {
+  const project = temp()
+  await changeBrief(project, { notes: 'My shop' })
+  for (const text of ['{ "version": 1, "notes": "My sh', '', '{"version":2,"notes":"from a newer KapeCut"}', JSON.stringify({ version: 1, notes: 'x'.repeat(70_000) })]) {
+    writeFileSync(file(project), text)
+    await expect(changeBrief(project, { captions: true }), text.slice(0, 40)).rejects.toThrow('brief.json cannot be used as it is')
+    expect(readFileSync(file(project), 'utf8')).toBe(text)
+  }
+})
+
+test.skipIf(!canHold)('a brief another program holds: a moment is waited for, longer is said, and nothing in it is lost', async () => {
+  const project = temp()
+  await changeBrief(project, { notes: 'My shop', way: 'scratch' })
+  const was = readFileSync(file(project), 'utf8')
+  let letGo = hold(file(project))
+  await expect(changeBrief(project, { captions: true })).rejects.toThrow('brief.json is open in another app or locked, so your change was not saved')
+  letGo()
+  expect(readFileSync(file(project), 'utf8')).toBe(was)
+  letGo = hold(file(project))
+  setTimeout(letGo, 100)
+  await changeBrief(project, { captions: true })
+  expect(await readBrief(project)).toEqual({ way: 'scratch', notes: 'My shop', captions: true, follow: null })
 })

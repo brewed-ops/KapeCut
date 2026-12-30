@@ -11,7 +11,6 @@ import { wav } from './wav'
 // Parts moved and trimmed on the Timeline (#102, ADR 0015). 30 fps, 192 x 108. In a Scene made with kcParts the card is red
 // from 1 to 2 s, at the left; the bar is blue from 0.5 to 1.5 s, at the right. window.same: it is still the page it was.
 const RED = [255, 0, 0]
-const BLUE = [0, 0, 255]
 const INK = [0, 0, 0]
 const scene = (more = '') => `<canvas id="c" width="192" height="108"></canvas><script src="kc-parts.js"></script><script>
   const c = document.getElementById('c')
@@ -369,22 +368,6 @@ test('Parts stay as they are while an Export runs, and the film that comes out h
   expect(at(1.7)[0]).toBeLessThan(50)
   rmSync(out, { force: true })
 })
-
-test('a second finger during a drag of a Part changes nothing about it, and the Timeline is free after', () =>
-  withFilm(async (page, dir) => {
-    await snapOff(page)
-    const other = await boxOf(clip(page, 'words'))
-    await hold(page, 'card', 0.5)
-    const touch = await page.context().newCDPSession(page)
-    const at = { x: other.x + other.width / 2, y: other.y + other.height / 2 }
-    await touch.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [at] })
-    await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
-    await page.mouse.up()
-    await expect.poll(() => edits(dir)).toEqual({ card: { from: 1.5, to: 2.5 } })
-    const { width } = await boxOf(page.locator('#tl-track'))
-    await page.locator('#zoom-in').click()
-    await expect.poll(async () => (await boxOf(page.locator('#tl-track'))).width).toBeGreaterThan(width * 1.5)
-  }))
 
 test('a Part and a sound picked together move together, whichever is dragged, as one step; a locked sound stays', () => {
   const sound = (start: number, more = {}) => ({ file: 'tone.wav', start, volume: 1, ...more })

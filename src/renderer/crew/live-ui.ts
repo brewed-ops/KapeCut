@@ -3,7 +3,9 @@ import { showWorking } from '../agent/status-ui'
 import { tellings } from '../agent/telling-ui'
 import { kapecut } from '../bridge'
 import { $, errorText } from '../dom'
+import { sayInHeader } from '../export/header-line'
 import { MAX_LISTED } from '../files/kind'
+import { onSaved } from '../files/saves'
 import { menusChanged, provide } from '../menus/commands'
 import type { FilmPart } from '../viewer/parts'
 import type { Size } from '../viewer/project'
@@ -328,10 +330,10 @@ export function wireLive(opened: number, cursors: boolean) {
         arrange()
         menusChanged()
         try {
-          cursors = await kapecut.settings.setLiveCursors(!was)
+          await kapecut.settings.setSwitch('cursorsOff', was)
         } catch (e) {
           cursors = was
-          $('export-status').textContent = `Could not save Live cursors: ${errorText(e)}`
+          sayInHeader(`Could not save Live cursors: ${errorText(e)}`)
         }
         menusChanged()
       },
@@ -387,11 +389,10 @@ export function wireLive(opened: number, cursors: boolean) {
   }
   const saved = (file: string, marked: number[] = []) => {
     done.push(...marked)
-    const step = savedStep(file, follow.film(), done)
-    if (step) take(step)
+    take(savedStep(file, follow.film(), done))
   }
   // notes.json comes from main.ts, once it is read: which Notes it marks done says where review goes.
-  kapecut.onFileSaved((file, own, copied) => void (own || copied || file === 'notes.json' || saved(file)))
+  onSaved('crew', ({ file, by, what, hidden }) => by === 'ai' && what !== 'notes' && !hidden && saved(file))
 
   // The page reloads by itself (Set-up state turning into the editor, a new film size): the log comes back, nothing flies.
   // So does the place in the activity log it was read to, so no line comes twice.

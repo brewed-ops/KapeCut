@@ -7,7 +7,7 @@ import { back, cardAt, clamp, clipAt, END, farOf, hash, handAt, handsThere, jerk
  * replay.ts. What is the same each Frame (an arrow, a clip) is a small picture made once; only what is fast is drawn more than once.
  */
 export type Pic = ImageBitmap | HTMLCanvasElement | HTMLImageElement
-export type Faces = {
+type Faces = {
   /** The picture view v shows; null for none yet. */
   view(v: number): Pic | null
   /** The Frame that fills the window at the burst. */

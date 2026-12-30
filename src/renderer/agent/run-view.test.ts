@@ -1,7 +1,8 @@
 import { expect, it, test } from 'vitest'
 import type { AgentNews } from '../../main/agent-bridge'
 import type { AgentEvent } from '../../main/agents'
-import { faultsSay, heard, lastedSays, runSays, undone, type RunView } from './run-view'
+import type { Fault } from './film'
+import { faultsSay, heard, lastedSays, mendAsk, runSays, undone, type RunView } from './run-view'
 
 const news = (...events: AgentEvent[]) => events.reduce<RunView | null>((v, e, n) => heard(v, { run: 1, n, at: 1000 * n, agent: 'claude', ...e } as AgentNews), null)!
 const writes = (file: string | null): AgentEvent => ({ kind: 'does', what: 'writes', file })
@@ -57,5 +58,16 @@ test('the steps after a film, and what is told at the end of each', () => {
   expect([step('looks'), step('fixes'), step('ask')]).toEqual(['KapeCut is checking your film.', 'Claude is looking over your film.', 'Claude is changing your film.'])
   expect(runSays(heard(view, { ...at, n: 3, kind: 'done', about: 'ask' }), true, 'The headline is bigger.')).toEqual({ text: 'The headline is bigger.', next: [] })
   expect(faultsSay([])).toBe('')
-  expect(faultsSay([{ kind: 'past', scene: 'end-card.html', why: 'x' }, { kind: 'past', scene: 'end-card.html', why: 'y' }])).toBe('Some words in “end card” go out of the picture. Ask for it below, or change it by hand.')
+  const past = { kind: 'past', scene: 'end-card.html', why: 'x' } as const
+  expect(faultsSay([past, { ...past, why: 'y' }])).toBe('Some words in “end card” go out of the picture. Press Put it right, or change it by hand.')
+})
+
+test('what the check still finds has a button that asks for all of it', () => {
+  const past = { kind: 'past', scene: 'end-card.html', why: 'x' } as const
+  const faults: Fault[] = [past, { ...past, kind: 'zone' }, { ...past, kind: 'over' }]
+  const end = (about: 'film' | 'ask', faults?: Fault[]) => heard(null, { run: 1, at: 0, agent: 'claude', n: 0, kind: 'done', about, faults })
+  expect([runSays(end('film', faults), true).next, runSays(end('ask', faults), true).next]).toEqual([['mend'], ['mend']])
+  expect([runSays(end('film', []), true).next, runSays(end('film', faults), false).next]).toEqual([[], ['go-on']])
+  expect(faultsSay(faults)).toContain('And 1 more like that.')
+  expect(mendAsk(faults)).toBe('Some words in “end card” go out of the picture. Some words in “end card” may be under an app’s own buttons once you post it. Some words in “end card” lie over each other. Put that right.')
 })

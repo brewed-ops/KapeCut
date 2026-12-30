@@ -1,5 +1,6 @@
 import { kapecut } from '../bridge'
 import { $, errorText, toast } from '../dom'
+import { onSaved } from '../files/saves'
 import { icon } from '../icons'
 import { ASK_LABELS } from '../agent/asks'
 import { isOurs, onOurs } from '../agent/ours'
@@ -103,7 +104,7 @@ export function wireTemplatesTab(o: Options) {
   panel.addEventListener('keydown', (e) => void wall.key(e)) // handled here, so the arrows and Space do not reach the transport
   provide({ 'restyle-prompt': { run: copy, enabled: () => !!style && o.scenes().length > 0, label: () => (isOurs() ? ASK_LABELS.redraw : 'Copy Restyle prompt') } })
   onOurs(() => (prompt.innerHTML = isOurs() ? 'Ask your AI to redraw' : `${icon('copy')}Restyle prompt`))
-  kapecut.onFileSaved((file) => /^style(\/|$)/.test(file) && void refresh())
+  onSaved('style', ({ what }) => what === 'style' && void refresh())
 
   /** The Templates on disk are others now (#85). The picked one stays picked. */
   const reread = async () => {

@@ -1,4 +1,4 @@
-import { aiControl } from '../connect/pick-ui'
+import { aiControl, readsLine } from '../connect/pick-ui'
 import { seesSays } from '../connect/words'
 import { kapecut } from '../bridge'
 import { $, errorText } from '../dom'
@@ -55,7 +55,7 @@ const PAGE = `
     <p class="under">Somebody else’s video? Using it is up to you.</p>
     <p class="under" id="no-footage">No files? Then your AI draws everything.</p>
   </div>
-  <div class="foot"><button class="back">Back</button><p class="sees">${seesSays()}</p><p id="follow-why" role="status"></p><button class="primary" id="follow-study">Study the video</button><button class="primary" id="scratch-start">Start</button></div>`
+  <div class="foot"><button class="back">Back</button><p class="sees"><span>${seesSays()}</span> </p><p id="follow-why" role="status"></p><button class="primary" id="follow-study">Study the video</button><button class="primary" id="scratch-start">Start</button></div>`
 
 /** One lot of files on its way in. into: where main puts it; box: where it shows and ends up, which the user may change meanwhile. */
 type Job = { into: Into; box: Into; name: string; what: Parameters<typeof kapecut.footage.take>[0]; off?: boolean }
@@ -76,6 +76,7 @@ export function wireFollow(o: { back: () => unknown; study: () => Promise<boolea
   screen.querySelector('.tell')!.append(captions.el)
   const [pickLook, noLook] = [$('look-pick'), $('look-none')]
   const foot = screen.querySelector<HTMLElement>('.foot')!
+  foot.querySelector('.sees')!.append(readsLine())
   go.before(aiControl({ says: (text) => ((wrong = text), draw()) }))
   let way: 'follow' | 'scratch' = 'follow'
   let going = false // Study was pressed: the user's AI is made ready

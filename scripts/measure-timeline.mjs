@@ -2,18 +2,15 @@
 // Usage: node scripts/measure-timeline.mjs [only]   Build first. only: a word of the name of the things to measure.
 // The window is on screen, as a hidden one draws at its own pace, but takes neither focus nor the mouse. Under a minute.
 // Prints for each: the time between two drawn pictures (middle, 95th of 100, longest), the share of them over 25 ms, and the longest task.
-import { _electron as electron } from '@playwright/test'
-import { mkdtempSync, rmSync } from 'node:fs'
+import { mkdtempSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { busyFilm } from './busy-film.mjs'
-import readyEnv from './ready-env.mjs'
+import { launch } from './launch.mjs'
 
-delete process.env.ELECTRON_RUN_AS_NODE // VS Code's terminal sets it to 1, and Electron then starts as plain Node
-const dropEnv = readyEnv()
-const [dir, userData] = ['film', 'user'].map((n) => mkdtempSync(join(tmpdir(), `kapecut-measure-${n}-`)))
+const dir = mkdtempSync(join(tmpdir(), 'kapecut-measure-film-'))
 console.log(busyFilm(dir))
-const app = await electron.launch({ args: ['.', `--user-data-dir=${userData}`], env: { ...process.env, KAPECUT_PROJECT: dir } })
+const app = await launch(dir)
 const wait = (ms) => new Promise((r) => setTimeout(r, ms))
 try {
   const page = await app.firstWindow()
@@ -145,6 +142,4 @@ try {
   })
 } finally {
   await app.close()
-  for (const d of [dir, userData]) rmSync(d, { recursive: true, force: true, maxRetries: 10 })
-  dropEnv()
 }

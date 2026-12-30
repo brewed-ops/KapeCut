@@ -1,13 +1,16 @@
-import { readFileSync } from 'node:fs'
 import { release } from 'node:os'
 import { RUNNABLE, type AgentName } from './agents'
 import { IDLE_MS } from '../renderer/agent/status'
-import { writeAtomic } from './owned-writes'
+import { readNow, writeAtomic } from './owned-writes'
 
 export type Theme = 'dark' | 'light' | 'coffee' | 'glass' | 'system'
-/** The app-wide Settings, from settings.json in app data: `{ version: 2, idleMinutes, theme, guideSeen }`,
- *  cursorsOff once live cursors are turned off (#76), liveBuildOff once the film is not built live (ADR 0022), crewSoundsOff once its sounds are (ADR 0026), snappingOff once snapping is (#95), safeZone once the safe zone is turned on (#88), agent once the user picked one (#112), and renewed: those KapeCut got the newest of, so the maker's own copy is used. */
-export type Settings = { idleMinutes: number; theme: Theme; guideSeen: boolean; cursorsOff?: true; liveBuildOff?: true; crewSoundsOff?: true; snappingOff?: true; safeZone?: true; agent?: AgentName; renewed?: AgentName[] }
+/** The on/off settings, by their names in settings.json. A name is in the file only once the user changed that setting from how it is at first:
+ *  the Crew's cursors (#76), the film built live (ADR 0022), the Crew's sounds (ADR 0026) and snapping (#95) are on at first, the safe zone (#88) is off. */
+export const SWITCHES = ['cursorsOff', 'liveBuildOff', 'crewSoundsOff', 'snappingOff', 'safeZone'] as const
+export type Switch = (typeof SWITCHES)[number]
+/** The app-wide Settings, from settings.json in app data, which also has `version: 2`. agent: the AI the user picked (#112). renewed: the AI programs
+ *  KapeCut installed the newest version of, so that copy is started and not an older one on PATH. */
+export type Settings = { idleMinutes: number; theme: Theme; guideSeen: boolean; agent?: AgentName; renewed?: AgentName[] } & { [S in Switch]?: true }
 
 /** --bg of each palette in tokens.css (settings.test.ts holds them equal): the window paints it before CSS loads. */
 export const BACKGROUND = { dark: '#12100e', light: '#eef1f6', coffee: '#f4efe6', glass: '#0d0b0a' }
@@ -27,16 +30,32 @@ const RENAMED = new Map<unknown, Theme>([['light', 'coffee'], ['glass', 'light']
 const validIdle = (n: unknown): n is number => Number.isInteger(n) && (n as number) >= 1 && (n as number) <= 120
 const validTheme = (t: unknown): t is Theme => THEMES.includes(t)
 
+const unread = new Set<string>() // held by another program when they were read: what follows is made from the defaults
 /** The Settings in file; a missing or bad file gives the defaults, a bad value its own default. */
 export function readSettings(file: string): Settings {
   const defaults: Settings = { idleMinutes: IDLE_MS / 60_000, theme: 'dark', guideSeen: false }
+  let text: string | null
   try {
-    const s = JSON.parse(readFileSync(file, 'utf8'))
+    text = readNow(file)
+    unread.delete(file)
+  } catch {
+    unread.add(file)
+    return defaults
+  }
+  try {
+    const s = JSON.parse(text ?? 'null')
     if (s?.version !== 1 && s?.version !== 2) return defaults
     const theme = s.version === 1 ? RENAMED.get(s.theme) : s.theme
-    return { idleMinutes: validIdle(s.idleMinutes) ? s.idleMinutes : defaults.idleMinutes, theme: validTheme(theme) ? theme : defaults.theme, guideSeen: s.guideSeen === true, ...(s.cursorsOff === true && { cursorsOff: true }), ...(s.liveBuildOff === true && { liveBuildOff: true }), ...(s.crewSoundsOff === true && { crewSoundsOff: true }), ...(s.snappingOff === true && { snappingOff: true }), ...(s.safeZone === true && { safeZone: true }), ...(RUNNABLE.includes(s.agent) && { agent: s.agent }), ...(Array.isArray(s.renewed) && { renewed: RUNNABLE.filter((a) => s.renewed.includes(a)) }) }
+    return {
+      idleMinutes: validIdle(s.idleMinutes) ? s.idleMinutes : defaults.idleMinutes,
+      theme: validTheme(theme) ? theme : defaults.theme,
+      guideSeen: s.guideSeen === true,
+      ...Object.fromEntries(SWITCHES.filter((name) => s[name] === true).map((name) => [name, true])),
+      ...(RUNNABLE.includes(s.agent) && { agent: s.agent }),
+      ...(Array.isArray(s.renewed) && { renewed: RUNNABLE.filter((a) => s.renewed.includes(a)) }),
+    }
   } catch {
-    return defaults // first launch, or an unreadable file
+    return defaults // broken
   }
 }
 
@@ -51,35 +70,19 @@ export function withTheme(settings: Settings, t: unknown): Settings {
   return { ...settings, theme: t }
 }
 
-export function withLiveCursors({ cursorsOff: _was, ...settings }: Settings, on: unknown): Settings {
-  if (typeof on !== 'boolean') throw new Error('Live cursors are on or off')
-  return on ? settings : { ...settings, cursorsOff: true }
-}
-
-export function withLiveBuild({ liveBuildOff: _was, ...settings }: Settings, on: unknown): Settings {
-  if (typeof on !== 'boolean') throw new Error('Build the film live is on or off')
-  return on ? settings : { ...settings, liveBuildOff: true }
-}
-
-export function withCrewSounds({ crewSoundsOff: _was, ...settings }: Settings, on: unknown): Settings {
-  if (typeof on !== 'boolean') throw new Error('Crew sounds are on or off')
-  return on ? settings : { ...settings, crewSoundsOff: true }
-}
-
-export function withSnapping({ snappingOff: _was, ...settings }: Settings, on: unknown): Settings {
-  if (typeof on !== 'boolean') throw new Error('Snapping is on or off')
-  return on ? settings : { ...settings, snappingOff: true }
-}
-
-export function withSafeZone({ safeZone: _was, ...settings }: Settings, on: unknown): Settings {
-  if (typeof on !== 'boolean') throw new Error('The safe zone is on or off')
-  return on ? { ...settings, safeZone: true } : settings
+export function withSwitch(settings: Settings, name: unknown, set: unknown): Settings {
+  const known = SWITCHES.find((s) => s === name)
+  if (!known) throw new Error('There is no such switch')
+  if (typeof set !== 'boolean') throw new Error('A switch is on or off')
+  const { [known]: _was, ...rest } = settings
+  return set ? { ...rest, [known]: true } : rest
 }
 
 let last: Promise<unknown> = Promise.resolve()
 
 /** Writes go in turn, so the last change is the one on disk. Resolves to the Settings written. */
-export function writeSettings(file: string, settings: Settings): Promise<Settings> {
+export async function writeSettings(file: string, settings: Settings): Promise<Settings> {
+  if (unread.has(file)) throw new Error('settings.json could not be read when KapeCut started, so your change was not saved. Restart KapeCut, then try again')
   const write = last.then(() => writeAtomic(file, JSON.stringify({ version: 2, ...settings })))
   last = write.catch(() => {}) // a failed write never blocks the next
   return write.then(() => settings)

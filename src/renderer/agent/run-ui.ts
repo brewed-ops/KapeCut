@@ -8,11 +8,11 @@ import { waitTools } from '../video-tools/video-tools-ui'
 import { wireAsk } from './ask-ui'
 import type { Left } from './film'
 import { isOurs, onOurs } from './ours'
-import { faultsSay, heard, lastedSays, leftSays, runSays, undone, type Next, type RunView } from './run-view'
+import { faultsSay, heard, lastedSays, leftSays, mendAsk, runSays, undone, type Next, type RunView } from './run-view'
 import { setRunning } from './status-ui'
 import { tellings } from './telling-ui'
 
-const LABEL: Record<Next, string> = { 'go-on': 'Go on', 'sign-in': 'Sign in', update: 'Get the new one', another: 'Use another AI' }
+const LABEL: Record<Next, string> = { 'go-on': 'Go on', 'sign-in': 'Sign in', update: 'Get the new one', another: 'Use another AI', mend: 'Put it right' }
 /** The other AI by its name, when it is signed in. */
 export const labelOf = (next: Next, agent: RunView['agent']) => {
   const other = next === 'another' && otherReady(ais(), agent)
@@ -69,7 +69,7 @@ export function wireRun(o: { prompt: () => Promise<string>; film: () => boolean;
     const line = wrong || says.text
     if (text.textContent !== line) text.textContent = line // read out once per change
     drawDid()
-    faults.textContent = view.end?.kind === 'done' ? faultsSay(view.end.faults) : ''
+    faults.textContent = view.end?.kind === 'done' && o.film() ? faultsSay(view.end.faults) : ''
     shut.hidden = !view.end || !o.film()
     nameShut(undone(view.end))
     settle()
@@ -80,7 +80,7 @@ export function wireRun(o: { prompt: () => Promise<string>; film: () => boolean;
       ...says.next.map((next, i) => {
         const button = Object.assign(document.createElement('button'), { textContent: labelOf(next, view!.agent), className: i ? 'quiet' : 'primary' })
         const { agent, end } = view!
-        button.addEventListener('click', () => void again(button, asked(next, agent, end!)))
+        button.addEventListener('click', () => void (next === 'mend' ? askFor(mendAsk(end!.faults!)) : again(button, asked(next, agent, end!))))
         return button
       }),
     )
@@ -121,6 +121,12 @@ export function wireRun(o: { prompt: () => Promise<string>; film: () => boolean;
     fit()
   }
   let changed = () => {}
+  const askFor = async (request: string) => {
+    const kept = await asking.ask(request)
+    const why = $('ask-says')
+    if (!kept && why.textContent && !why.checkVisibility()) (wrong = why.textContent), draw() // no film to see, so no box either
+    return kept
+  }
   const again = async (button: HTMLButtonElement, ask?: Ask) => {
     button.disabled = true
     if ((await kapecut.footage.list().catch(() => [])).length) await waitTools((text) => ((wrong = text), draw())) // the AI looks into the clips with them
@@ -173,12 +179,7 @@ export function wireRun(o: { prompt: () => Promise<string>; film: () => boolean;
   })
   return {
     /** Asks for a change in the words of a button. False: not now, or the line says why not. */
-    ask: async (request: string) => {
-      const kept = await asking.ask(request)
-      const why = $('ask-says')
-      if (!kept && why.textContent && !why.checkVisibility()) (wrong = why.textContent), draw() // no film to see, so no box either
-      return kept
-    },
+    ask: askFor,
     start, working, ready, view: () => view,
     /** The film is not all there yet: it is being made, or that was cut short. */
     making: () => (view ? (view.end ? view.end.kind !== 'done' && view.end.about !== 'ask' && !closed() : !view.doing) : left === 'film'),

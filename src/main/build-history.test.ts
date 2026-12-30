@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, expect, test } from 'vitest'
 import { readHistory, writeHistory } from './build-history'
+import { canHold, hold } from '../e2e/hold-file'
 
 let dir: string
 beforeEach(() => void (dir = mkdtempSync(join(tmpdir(), 'kapecut-history-'))))
@@ -37,4 +38,15 @@ test('a file that is broken is as good as none', async () => {
   mkdirSync(join(dir, '.kapecut', 'film'), { recursive: true })
   writeFileSync(file(), '{ "version": 1, ')
   expect(await readHistory(dir)).toBeNull()
+})
+
+test.skipIf(!canHold)('one that another program held when the film was opened is not written over by a new one', async () => {
+  await writeHistory(dir, history(7))
+  const letGo = hold(file())
+  await expect(readHistory(dir)).rejects.toThrow('history.json is open in another app')
+  letGo()
+  await expect(writeHistory(dir, history(1))).rejects.toThrow('could not be read')
+  expect((await readHistory(dir))!.saves[0].at).toBe(7)
+  await writeHistory(dir, history(8)) // it was read now
+  expect((await readHistory(dir))!.saves[0].at).toBe(8)
 })

@@ -1,4 +1,4 @@
-import { constants, existsSync, readFileSync, lstatSync, statSync } from 'node:fs'
+import { constants, existsSync, lstatSync, statSync } from 'node:fs'
 import { copyFile, lstat, readdir, realpath, stat } from 'node:fs/promises'
 import { basename, extname, join, relative, resolve, sep } from 'node:path'
 import { isDeepStrictEqual as same } from 'node:util'
@@ -9,10 +9,10 @@ import { followed, withJoins, type TimeShift } from '../renderer/timeline/strip-
 import { applyChanges, changesBetween } from './changes'
 import { EDITS, readHandEdits, readHandChange, writeHandEdits, type HandEdits } from './hand-edits'
 import { createHandWins, type HandWins, type Lost } from './hand-wins'
-import { staysUnder } from './file-under'
-import { forgetCopied, lastOwnWrite, markCopied, markLanded, overSaves, ownLanded, readText, unlessHalf, writeOwned } from './owned-writes'
+import { inside, staysUnder } from './file-under'
+import { forgetCopied, lastOwnWrite, markCopied, markLanded, overSaves, ownLanded, readNow, readText, unlessHalf, writeOwned } from './owned-writes'
 import { createUndoList, type UndoList, type UndoNames } from './undo-list'
-import { MAX_LISTED } from '../renderer/files/kind'
+import { isHalf, isHidden, MAX_LISTED } from '../renderer/files/kind'
 
 const MAX_FILE = 2 ** 30 // a whole audio file is decoded in memory; an hour of 48 kHz stereo WAV is ~700 MB
 const MAX_PROJECT_JSON = 2 ** 20
@@ -29,7 +29,7 @@ export async function copyIn(dir: string, src: string): Promise<{ name: string; 
   if (!found?.isFile()) throw new Error(`${name} is not a file`)
   if (found.size > MAX_FILE) throw new Error(`${name} is over 1 GB`)
   const [real, root] = [await realpath(src), await realpath(dir)]
-  if (real.startsWith(root + sep)) return { name: relative(root, real).split(sep).join('/'), copied: false }
+  if (inside(root, real)) return { name: relative(root, real).split(sep).join('/'), copied: false }
   const ext = extname(name)
   for (let i = 1; i < 1000; i++) {
     const to = i === 1 ? name : `${name.slice(0, name.length - ext.length)}-${i}${ext}`
@@ -70,8 +70,8 @@ export async function listFiles(dir: string) {
     })
     for (const d of entries) {
       const path = at ? `${at}/${d.name}` : d.name
-      if (found.length > MAX_LISTED || d.name.startsWith('.') || d.name === 'node_modules') continue
-      if (/^(project\.json|notes\.json|edits\.json|notes)$|^(project|notes|edits)\.json\..*\.tmp$/.test(path)) continue
+      if (found.length > MAX_LISTED || isHidden(d.name)) continue
+      if (/^(project\.json|notes\.json|edits\.json|notes)$/.test(path) || isHalf(path)) continue
       if (d.isDirectory()) await walk(path)
       else if (d.isFile()) found.push(path)
     }
@@ -92,7 +92,7 @@ export function openUndoList(dir: string, changed: (names: UndoNames) => void = 
   const hand: HandWins = createHandWins({
     ai() {
       try {
-        const { scenes } = JSON.parse(readFileSync(join(dir, BY_AI), 'utf8'))
+        const { scenes } = JSON.parse(readNow(join(dir, BY_AI)) ?? '{}')
         return Array.isArray(scenes) ? scenes.filter((s) => typeof s?.file === 'string') : []
       } catch {
         return [] // no Run noted any: all of it counts as the user's
@@ -145,7 +145,7 @@ export function lookOutside(dir: string): Promise<void> {
 }
 
 /** Where a Run notes which settings of the Scenes the AI wrote: on disk they look like the user's own. */
-export const BY_AI = '.kapecut/film/by-ai.json'
+const BY_AI = '.kapecut/film/by-ai.json'
 export async function scenesByAi(dir: string) {
   await lookOutside(dir)
   return handOf(dir)?.ai()
@@ -197,7 +197,7 @@ export function putBack(dir: string, taken = false): Promise<void> {
 export const keepOutside = (dir: string): Promise<void> => queued(async () => handOf(dir)?.keep())
 
 /** What the page may change in project.json through saveEdit. A new kind of edit adds its key here. */
-const EDITABLE = ['audio', 'platforms', 'markers', 'scenes', 'soundFollows'] as const
+const EDITABLE = ['name', 'audio', 'platforms', 'markers', 'scenes', 'soundFollows'] as const
 type Editable = (typeof EDITABLE)[number]
 
 /**

@@ -1,25 +1,22 @@
 // Screenshots of From scratch (#119). Usage: npm run build && node scripts/shot-scratch.mjs [outDir]   (default: test-results/scratch)
 // Writes, each in dark and light, at 1280 x 900 and at 1000 x 600 (-min): empty, tap (by keyboard), filled, look (a Template picked), clips (one of each kind of file, and one on its way in), refused (a file it cannot take);
 // then making and film (after Start: before the first Scene and with it), stopped, and ready. The Agent is the stand-in; no account is used.
-import { _electron as electron } from '@playwright/test'
 import { execFileSync } from 'node:child_process'
-import { chmodSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { delimiter, join, resolve } from 'node:path'
+import { fakeAgent } from '../src/e2e/fake-agent.ts'
+import { launch } from './launch.mjs'
 import { ownFiles } from './own-files.mjs'
-import readyEnv from './ready-env.mjs'
 
-delete process.env.ELECTRON_RUN_AS_NODE // VS Code's terminal sets it to 1, and Electron then starts as plain Node
 const out = resolve(process.argv[2] ?? 'test-results/scratch')
 mkdirSync(out, { recursive: true })
-const dropEnv = readyEnv()
 const [dir, src, userData, bin] = ['film', 'src', 'user', 'bin'].map((n) => mkdtempSync(join(tmpdir(), `kapecut-scratch-${n}-`)))
 const standIn = resolve('src/main/stand-in-agent.mjs')
-if (process.platform === 'win32') writeFileSync(join(bin, 'claude.cmd'), `@ECHO off\r\n"${process.execPath}" "${standIn}" %*\r\n`)
-else (writeFileSync(join(bin, 'claude'), `#!/bin/sh\nexec "${process.execPath}" "${standIn}" "$@"\n`), chmodSync(join(bin, 'claude'), 0o755))
+fakeAgent(bin, standIn)
 const clip = join(src, 'morning-coffee.mp4')
 execFileSync('ffmpeg', ['-v', 'error', '-y', '-f', 'lavfi', '-i', 'gradients=s=540x960:r=30:d=8:c0=0x27443c:c1=0xd98c4a:speed=0.015', '-c:v', 'libx264', '-preset', 'veryfast', '-pix_fmt', 'yuv420p', clip], { timeout: 60_000 })
-const app = await electron.launch({ args: ['.', `--user-data-dir=${userData}`], env: { ...process.env, KAPECUT_PROJECT: dir, PATH: bin + delimiter + process.env.PATH, STAND_IN: 'film' } })
+const app = await launch(dir, { userData, env: { PATH: bin + delimiter + process.env.PATH, STAND_IN: 'film' } })
 try {
   const page = await app.firstWindow()
   await page.setViewportSize({ width: 1280, height: 900 })
@@ -76,6 +73,4 @@ try {
   await all('ready')
 } finally {
   await app.close()
-  dropEnv()
-  for (const d of [dir, src, userData, bin]) rmSync(d, { recursive: true, force: true, maxRetries: 10 })
 }

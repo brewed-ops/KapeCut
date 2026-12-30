@@ -79,7 +79,7 @@ With only photos: give each one as `key`, dark and with one lamp in it. Then the
 
 ## The actor
 
-The ghost in the plates is Wispy. It belongs to BrewedOps and is not under the MIT License of the rest: keep these plates for films about Wispy. For another film, make plates of the user's own things, and let the user's product be what pulls the thread out: a hand, a phone, a tool. It needs two things: something to hold the thread with, and a moment of effort before it gives.
+The ghost in the plates is Wispy. It belongs to BrewedOps and is not under the terms of the rest: keep these plates for films about Wispy. For another film, make plates of the user's own things, and let the user's product be what pulls the thread out: a hand, a phone, a tool. It needs two things: something to hold the thread with, and a moment of effort before it gives.
 
 ## The examples
 

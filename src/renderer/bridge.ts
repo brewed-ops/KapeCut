@@ -7,9 +7,11 @@ import type { Problem, Progress } from '../main/connect'
 import type { Connected } from '../main/connect-bridge'
 import type { EditRole, MenuModel, RunFromMenu } from '../main/menu'
 import type { FilmLook, Loaded, Pick } from '../main/save-template'
-import type { Settings, Theme } from '../main/settings'
+import type { Settings, Switch, Theme } from '../main/settings'
 import type { Lost } from '../main/hand-wins'
 import type { Taken } from '../main/project-files'
+import type { Saved } from '../main/saved-news'
+export type { Saved }
 import type { Checks, Media } from '../main/setup-checks'
 import type { ToolsState } from '../main/video-tools'
 import type { UndoNames } from '../main/undo-list'
@@ -29,12 +31,12 @@ import type { Audio, Project, SceneEntry } from './viewer/project'
 import type { VoiceWave } from './viewer/voices'
 
 /** The keys of project.json the page may change by itself (EDITABLE in src/main/project-files.ts). */
-export type Editable = { audio?: Project['audio']; platforms?: Project['platforms']; markers?: Project['markers']; scenes?: Project['scenes']; soundFollows?: boolean }
+export type Editable = { name?: string; audio?: Project['audio']; platforms?: Project['platforms']; markers?: Project['markers']; scenes?: Project['scenes']; soundFollows?: boolean }
 
 /** An Audio file for the Export. length: seconds it is long, as the page decoded it. */
 export type ExportSound = Audio & { length?: number }
 
-/** What main offers the app page (src/preload/index.ts). */
+/** What main offers the app page. The preload and main are typed from this: a change here fails the typecheck until both follow (see Calls below). */
 export type Bridge = {
   project: {
     /** session: the Session file's absolute path (ADR 0005). skill: the shipped SKILL.md's (ADR 0008). opened: which open
@@ -231,16 +233,8 @@ export type Bridge = {
     get(): Promise<Settings & { hushed?: true }>
     setIdleMinutes(n: number): Promise<number>
     setTheme(t: Theme): Promise<Theme>
-    /** Whether the Crew's cursors fly for what the Agent saves (#76). */
-    setLiveCursors(on: boolean): Promise<boolean>
-    /** Whether the AI is asked to save the film in steps, so it is seen being built (ADR 0022). */
-    setLiveBuild(on: boolean): Promise<boolean>
-    /** Whether the Crew is heard (ADR 0026). */
-    setCrewSounds(on: boolean): Promise<boolean>
-    /** Whether a drag on the Timeline catches on what is near (#95). */
-    setSnapping(on: boolean): Promise<boolean>
-    /** Whether the safe zone shows over the picture (#88). */
-    setSafeZone(on: boolean): Promise<boolean>
+    /** Turns an on/off setting, by its name in Settings: true for `snappingOff` turns snapping off. */
+    setSwitch(name: Switch, set: boolean): Promise<void>
     /** Keeps the Guide seen, so it never opens by itself again (#27). */
     markGuideSeen(): Promise<boolean>
   }
@@ -310,9 +304,8 @@ export type Bridge = {
     /** Called when the file changed: added to, shortened or deleted. */
     onAdded(cb: () => void): void
   }
-  /** own: the app wrote it itself (an Export's MP4), so it is not Claude activity. copied: the user added it through the
-   *  app (a drop, Add files): activity, but not the Agent's work. */
-  onFileSaved(cb: (file: string, own: boolean, copied: boolean, asked: boolean) => void): void
+  /** For files/saves.ts alone, which has the order everyone hears it in. */
+  onFileSaved(cb: (saved: Saved) => void): void
   notes: {
     write(json: string): Promise<void>
     image(n: number, png: Uint8Array | null): Promise<void>
@@ -332,6 +325,46 @@ export type Bridge = {
     setRunning(on: boolean): Promise<void>
   }
 }
+
+// Bridge is the one description of what the page and main say to each other. The preload and main are checked against it: `handle` and `tell`
+// (src/main/app-sender.ts) and src/preload/index.ts take their channels and types from here.
+// A channel is named after its place in Bridge: project.openRecent is 'project:openRecent', and news drops its "on": agent.onAsks is 'agent:asks'.
+
+type Fn = (...args: never[]) => unknown
+type Place = { [G in keyof Bridge]: Bridge[G] extends Fn ? G : `${G}:${keyof Bridge[G] & string}` }[keyof Bridge]
+type At<P> = P extends keyof Bridge ? Bridge[P] : P extends `${infer G extends keyof Bridge}:${infer F}` ? Bridge[G][F & keyof Bridge[G]] : never
+type NewsPlace = Extract<Place, `on${string}` | `${string}:on${string}`>
+type NewsChannel<P> = P extends `${infer G}:on${infer N}` ? `${G}:${Uncapitalize<N>}` : P extends `on${infer N}` ? Uncapitalize<N> : never
+
+/** Where the preload does more than pass a call on: a File becomes its path on the disk, and main's questions to the page get an answer. */
+type OwnCalls = {
+  'project:drop': (paths: string[], mayOpen: boolean) => ReturnType<Bridge['project']['drop']>
+  'reference:take': (path: string) => Promise<void>
+  /** A number: what the open dialog picked, by its id. */
+  'footage:take': (what: string[] | number, into: Into) => Promise<TakenClips>
+  'footage:checked': (id: number, seen: Look | null, why?: string) => Promise<void>
+  'agent:news': () => Promise<AgentNews[]>
+  'film:waiting': () => Promise<{ id: number; ask: PageAsk }[]>
+  'film:look': (id: number, job: Omit<LookJob, 'look'>) => Promise<unknown>
+  'film:answer': (id: number, answer: unknown) => Promise<void>
+}
+type OwnNews = {
+  'footage:check': [id: number, file: string, kind: Opens]
+  'film:ask': [id: number, ask: PageAsk]
+  'film:drop': [id: number]
+  'window:full-screen': [on: boolean]
+}
+/** News that main also answers when asked, with what stands now. */
+export type Followed = 'project:undoNames' | 'project:lostEdits' | 'agent:asks' | 'window:maximized' | 'updates:status'
+
+/** What main tells the page, by channel. */
+export type News = { [P in Exclude<NewsPlace, 'footage:onCheck' | 'agent:onFilm'> as NewsChannel<P>]: Parameters<Extract<Parameters<At<P>>[0], Fn>> } & OwnNews
+/** What the page asks main, by channel, passed on as it is. */
+export type PlainCalls = { [P in Exclude<Place, NewsPlace | keyof OwnCalls>]: Extract<At<P>, Fn> }
+/** Every channel main answers. */
+export type Calls = PlainCalls & OwnCalls & { [C in Followed]: () => Promise<News[C][0]> }
+/** What the preload asks for before the page's first paint, so in step. */
+export type AskedInStep = { 'settings:theme-now': Theme; 'window:full-screen-now': boolean }
 
 declare global {
   interface Window {

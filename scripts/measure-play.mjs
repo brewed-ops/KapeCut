@@ -2,25 +2,29 @@
 // A line per Scene: new pictures a second on the Stage, and the longest time without one. It waits until the film is drawn ahead (ADR 0025); `now` presses
 // Play a second after opening. Works on a copy. Exits 1 when a Scene is under ENOUGH, 2 when it could not measure. KAPECUT_EXE measures a packaged app.
 // Nothing else heavy should run beside it.
-import { _electron as electron } from '@playwright/test'
-import { cpSync, mkdtempSync, rmSync } from 'node:fs'
+import { cpSync, mkdirSync, mkdtempSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import readyEnv from './ready-env.mjs'
+import { launch } from './launch.mjs'
 
-delete process.env.ELECTRON_RUN_AS_NODE
 const ENOUGH = 0.93 // of the film's fps: 28 of 30
 const [from, when] = process.argv.slice(2)
 if (!from) {
   console.error('Usage: npm run measure:play -- <project folder> [now]')
   process.exit(2)
 }
-const drop = readyEnv()
 const work = mkdtempSync(join(tmpdir(), 'kapecut-play-'))
 const dir = join(work, 'project')
 cpSync(from, dir, { recursive: true })
 const exe = process.env.KAPECUT_EXE
-const app = await electron.launch({ ...(exe && { executablePath: exe }), args: [...(exe ? [] : ['.']), `--user-data-dir=${join(work, 'user')}`], env: { ...process.env, KAPECUT_PROJECT: dir } })
+const user = join(work, 'user')
+if (exe) {
+  // It takes neither from the environment (src/main/switches.ts)
+  mkdirSync(user)
+  writeFileSync(join(user, 'recent-projects.json'), JSON.stringify([dir]))
+  writeFileSync(join(user, 'settings.json'), JSON.stringify({ version: 2, guideSeen: true }))
+}
+const app = await launch(dir, { userData: user, exe })
 try {
   const page = await app.firstWindow()
   await page.locator('#export:enabled').waitFor({ timeout: 40_000 })
@@ -79,6 +83,4 @@ try {
   process.exitCode = 2
 } finally {
   await app.close()
-  rmSync(work, { recursive: true, force: true, maxRetries: 10 })
-  drop()
 }

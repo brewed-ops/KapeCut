@@ -1,6 +1,6 @@
 import { $ } from '../dom'
 import { provide } from '../menus/commands'
-import { inTurn, whoSince } from '../menus/turn'
+import { inTurn } from '../menus/turn'
 import type { SceneEntry } from '../viewer/project'
 import { frameAt, frameCount, tidyFine } from '../viewer/project-time'
 import type { SceneCut } from '../viewer/scene-layout'
@@ -178,7 +178,6 @@ export function wireJoins(o: { fps: number; strips: HTMLElement; track: HTMLElem
     const least = edge ? 1 : 0
     const sideOf = (t: number) => Math.min(frameAt(Math.abs(t - c.cut) + 0.5 / fps, fps), half)
     let moved = false
-    const who = whoSince()
     drag.start(e, {
       time,
       least: edge === 'end' ? c.cut + least / fps : c.cut - half / fps,
@@ -191,11 +190,11 @@ export function wireJoins(o: { fps: number; strips: HTMLElement; track: HTMLElem
         place(el, c.cut - side, c.cut + side)
         return readoutOf(2 * side, c.end - c.start)
       },
-      drop(t) {
+      drop(t, who) {
         const now = film.scenes()
         const at = now === before ? c.scene : placeIn(before, now, c.scene)
         const side = sideOf(t)
-        if (at === undefined) return select.say(`${who()} changed ${file} while you dragged, so its join stayed as it was. Look at it, then try again`), false
+        if (at === undefined) return select.say(`${who} changed ${file} while you dragged, so its join stayed as it was. Look at it, then try again`), false
         return side > 0 && set(at, { ...(stripOf(now[at]).join ?? { kind: 'fade' }), length: tidyFine((2 * side) / fps) })
       },
       click: () => inTurn(() => c.join ? choose(c.scene) : c.most ? set(c.scene, { kind: 'fade', length: newLength(c) }) : noRoom()),

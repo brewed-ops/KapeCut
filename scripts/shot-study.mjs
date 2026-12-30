@@ -1,22 +1,19 @@
 // Screenshots of the study of a video to follow (#117), with the stand-in Agent: no account is used. Usage: npm run build && node scripts/shot-study.mjs [outDir] [film]   (default: test-results/study, every film)
 // Writes, each in dark and light, at 1280 x 900 and at 1000 x 600 (-min): measuring, first (the AI is about to look), half, stopped, used-up, unsure (a moment nobody is sure of), done, json; and cuts (60 of them), long (what the
 // Follow screen says of a long video). The videos are drawn here.
-import { _electron as electron } from '@playwright/test'
 import { execFileSync } from 'node:child_process'
-import { chmodSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { delimiter, join, resolve } from 'node:path'
-import readyEnv from './ready-env.mjs'
+import { fakeAgent } from '../src/e2e/fake-agent.ts'
+import { launch } from './launch.mjs'
 
-delete process.env.ELECTRON_RUN_AS_NODE // VS Code's terminal sets it to 1, and Electron then starts as plain Node
 const out = resolve(process.argv[2] ?? 'test-results/study')
 mkdirSync(out, { recursive: true })
-const dropEnv = readyEnv()
 const root = mkdtempSync(join(tmpdir(), 'kapecut-study-shots-'))
 const [bin, says, src] = ['bin', 'says', 'src'].map((n) => (mkdirSync(join(root, n)), join(root, n)))
 const standIn = resolve('src/main/stand-in-agent.mjs')
-if (process.platform === 'win32') writeFileSync(join(bin, 'claude.cmd'), `@ECHO off\r\n"${process.execPath}" "${standIn}" %*\r\n`)
-else (writeFileSync(join(bin, 'claude'), `#!/bin/sh\nexec "${process.execPath}" "${standIn}" "$@"\n`), chmodSync(join(bin, 'claude'), 0o755))
+fakeAgent(bin, standIn)
 
 const ff = (...args) => execFileSync('ffmpeg', ['-v', 'error', '-y', ...args], { timeout: 60_000 })
 const block = (c, x, y, w, h) => `drawbox=x=${x}:y=${y}:w=${w}:h=${h}:c=${c}:t=fill`
@@ -45,7 +42,7 @@ const only = process.argv[3] // nice, unsure, cuts or long
 async function film(name, run, as = name.replace('.mp4', '')) {
   if (only && only !== as) return
   const [dir, userData] = ['film', 'user'].map((n) => mkdtempSync(join(root, `${n}-`)))
-  const app = await electron.launch({ args: ['.', `--user-data-dir=${userData}`], env: { ...process.env, PATH: bin + delimiter + process.env.PATH, STAND_IN: 'study', STAND_IN_DIR: says, KAPECUT_PROJECT: dir } })
+  const app = await launch(dir, { userData, env: { PATH: bin + delimiter + process.env.PATH, STAND_IN: 'study', STAND_IN_DIR: says } })
   try {
     const page = await app.firstWindow()
     await page.setViewportSize({ width: 1280, height: 900 })
@@ -69,53 +66,48 @@ async function film(name, run, as = name.replace('.mp4', '')) {
     await app.close()
   }
 }
-try {
-  await film('nice.mp4', async ({ page, app, all, study, rows, button }) => {
-    writeFileSync(join(says, 'words.json'), JSON.stringify(words))
-    writeFileSync(join(says, 'wait.txt'), '')
-    await study()
-    await page.waitForFunction(() => document.querySelector('#study-says')?.textContent.startsWith('Describing'), null, { timeout: 60_000 })
-    // As main tells it: the real one is over too soon for a picture.
-    const news = (more) => app.evaluate(({ BrowserWindow }, more) => BrowserWindow.getAllWindows()[0].webContents.send('study:news', { at: 'measuring', working: true, agent: 'claude', since: Date.now(), frames: null, seconds: 8, of: 0, looking: null, teardown: null, end: null, wrong: '', ...more }), more)
-    await news({})
-    await news({ frames: { done: 141, of: 240 } })
-    await all('measuring')
-    await news({ at: 'describing', of: 4, frames: { done: 240, of: 240 } })
-    await all('first')
-    for (const n of [1, 2]) go(n)
-    await rows(2)
-    await all('half')
-    await button('Stop')
-    await page.locator('#study .study-acts').getByRole('button', { name: 'Go on' }).waitFor()
-    await all('stopped')
-    how('used-up')
-    for (const n of [3, 4]) go(n)
-    await button('Go on')
-    await page.locator('#study .study-acts').getByRole('button', { name: 'Use another AI' }).waitFor({ timeout: 20_000 })
-    await all('used-up')
-    how('ok')
-    await button('Go on')
-    await page.locator('#study .study-acts').getByRole('button', { name: 'Start' }).waitFor({ timeout: 60_000 })
-    await all('done')
-    await page.getByRole('button', { name: 'JSON', exact: true }).click()
-    await all('json')
-  })
-  rmSync(join(says, 'wait.txt'), { force: true })
-  rmSync(join(says, 'words.json'), { force: true })
-  how('wrong')
-  await film('nice.mp4', async ({ page, all, study }) => {
-    await study()
-    await page.locator('#study .study-acts').getByRole('button', { name: 'Start' }).waitFor({ timeout: 60_000 })
-    await all('unsure')
-  }, 'unsure')
+await film('nice.mp4', async ({ page, app, all, study, rows, button }) => {
+  writeFileSync(join(says, 'words.json'), JSON.stringify(words))
+  writeFileSync(join(says, 'wait.txt'), '')
+  await study()
+  await page.waitForFunction(() => document.querySelector('#study-says')?.textContent.startsWith('Describing'), null, { timeout: 60_000 })
+  // As main tells it: the real one is over too soon for a picture.
+  const news = (more) => app.evaluate(({ BrowserWindow }, more) => BrowserWindow.getAllWindows()[0].webContents.send('study:news', { at: 'measuring', working: true, agent: 'claude', since: Date.now(), frames: null, seconds: 8, of: 0, looking: null, teardown: null, end: null, wrong: '', ...more }), more)
+  await news({})
+  await news({ frames: { done: 141, of: 240 } })
+  await all('measuring')
+  await news({ at: 'describing', of: 4, frames: { done: 240, of: 240 } })
+  await all('first')
+  for (const n of [1, 2]) go(n)
+  await rows(2)
+  await all('half')
+  await button('Stop')
+  await page.locator('#study .study-acts').getByRole('button', { name: 'Go on' }).waitFor()
+  await all('stopped')
+  how('used-up')
+  for (const n of [3, 4]) go(n)
+  await button('Go on')
+  await page.locator('#study .study-acts').getByRole('button', { name: 'Use another AI' }).waitFor({ timeout: 20_000 })
+  await all('used-up')
   how('ok')
-  await film('cuts.mp4', async ({ page, all, study }) => {
-    await study()
-    await page.locator('#study .study-acts').getByRole('button', { name: 'Start' }).waitFor({ timeout: 90_000 })
-    await all('cuts')
-  })
-  await film('long.mp4', ({ all }) => all('long'))
-} finally {
-  dropEnv()
-  rmSync(root, { recursive: true, force: true, maxRetries: 10 })
-}
+  await button('Go on')
+  await page.locator('#study .study-acts').getByRole('button', { name: 'Start' }).waitFor({ timeout: 60_000 })
+  await all('done')
+  await page.getByRole('button', { name: 'JSON', exact: true }).click()
+  await all('json')
+})
+rmSync(join(says, 'wait.txt'), { force: true })
+rmSync(join(says, 'words.json'), { force: true })
+how('wrong')
+await film('nice.mp4', async ({ page, all, study }) => {
+  await study()
+  await page.locator('#study .study-acts').getByRole('button', { name: 'Start' }).waitFor({ timeout: 60_000 })
+  await all('unsure')
+}, 'unsure')
+how('ok')
+await film('cuts.mp4', async ({ page, all, study }) => {
+  await study()
+  await page.locator('#study .study-acts').getByRole('button', { name: 'Start' }).waitFor({ timeout: 90_000 })
+  await all('cuts')
+})
+await film('long.mp4', ({ all }) => all('long'))

@@ -5,18 +5,14 @@
 // (a Note marked done), burst.png (14 saves at once), lines-{0.4,1.0,3.0}.png (the Agent's own lines, #77: two Parts that are
 // there, and one still to come, which its cursor waits for), home-*.png (after the quiet spell), log-{light,coffee,glass}.png and
 // small.png (1000 x 600).
-import { _electron as electron } from '@playwright/test'
-import { appendFileSync, copyFileSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { appendFileSync, copyFileSync, mkdirSync, mkdtempSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
-import readyEnv from './ready-env.mjs'
+import { launch } from './launch.mjs'
 
-delete process.env.ELECTRON_RUN_AS_NODE // VS Code's terminal sets it to 1, and Electron then starts as plain Node
-const dropEnv = readyEnv()
 const out = resolve(process.argv[2] ?? 'test-results/live')
 mkdirSync(out, { recursive: true })
 const dir = mkdtempSync(join(tmpdir(), 'kapecut-live-'))
-const userData = mkdtempSync(join(tmpdir(), 'kapecut-live-user-'))
 
 const scene = (word, bg, ink, total) => `<!doctype html>
 <canvas id="c" width="1920" height="1080"></canvas>
@@ -50,7 +46,7 @@ save('notes.json', notes(false))
 mkdirSync(join(dir, '.kapecut'))
 save('.kapecut/agent.json', JSON.stringify({ version: 1, connected: T }))
 
-const app = await electron.launch({ args: ['.', `--user-data-dir=${userData}`], env: { ...process.env, KAPECUT_PROJECT: dir } })
+const app = await launch(dir)
 try {
   const page = await app.firstWindow()
   await page.setViewportSize({ width: 1440, height: 900 })
@@ -122,6 +118,4 @@ try {
   }
 } finally {
   await app.close()
-  for (const d of [dir, userData]) rmSync(d, { recursive: true, force: true })
-  dropEnv()
 }

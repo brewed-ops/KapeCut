@@ -1,9 +1,10 @@
 import { expect, test, type Page } from '@playwright/test'
 import { execFileSync } from 'node:child_process'
-import { chmodSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { basename, delimiter, join, resolve } from 'node:path'
 import { standInSpeech } from '../main/stand-in-speech'
+import { fakeAgent } from './fake-agent'
 import { answerSave, launch } from './launch'
 
 // Captions from what is said in the user's clips (#120, ADR 0023). What hears is a stand-in, fetched from a server here: "Good morning. This is Lumon, a
@@ -89,6 +90,33 @@ test('a film with captions says the size first; got, they stand in the film as P
   }
 })
 
+test('captions the user turns off and on are not work of their AI: no line in the Crew log, and the history has them as made by hand', async () => {
+  const dir = film()
+  const { app, page } = await launch({ project: dir, env: server.env })
+  const inFilm = () => JSON.parse(readFileSync(join(dir, 'project.json'), 'utf8')).captions
+  try {
+    server.set('slow')
+    await get(page, 'Get it').click()
+    await get(page, 'Stop').click()
+    await expect(get(page, 'Get it')).toBeVisible()
+    await expect.poll(inFilm).toBeUndefined()
+    // Words of a clip that is another one by now: they show at once, and it still is to be heard.
+    writeFileSync(join(dir, '.kapecut/words.json'), JSON.stringify({ version: 1, clips: { [VOICE]: { words: [['Hello.', 0.2, 0.6]] } } }))
+    await page.reload()
+    await expect(page.locator('#export')).toBeEnabled({ timeout: 15_000 })
+    expect(await labels(page)).toEqual([])
+    await get(page, 'Get it').click()
+    await expect.poll(() => labels(page)).toEqual(['Hello.']) // the page takes in what captions change
+    const history = join(dir, '.kapecut/film/history.json')
+    await expect.poll(() => existsSync(history) && JSON.parse(readFileSync(history, 'utf8')).saves.map((s: { by: string }) => s.by)).toEqual(['hand'])
+    writeFileSync(join(dir, 'later.txt'), 'x') // told after all of that: the only line
+    await expect.poll(() => page.locator('#crew-log li span').allTextContents()).toContain('saved later.txt')
+    expect(await page.locator('#crew-log li span').allTextContents()).toEqual(['saved later.txt'])
+  } finally {
+    await app.close()
+  }
+})
+
 test('a corrected word stays: through a cut of the voice, captions off and on again, Undo, and the next launch', async () => {
   const dir = film()
   const userData = join(dir, '..', 'user')
@@ -162,8 +190,7 @@ async function withNew(way: RegExp, standIn: string, run: (on: { page: Page; dir
   const [dir, bin, userData] = ['Film', 'bin', 'user'].map((n) => join(root, n))
   for (const d of [dir, bin]) mkdirSync(d)
   const agent = resolve('src/main/stand-in-agent.mjs')
-  if (process.platform === 'win32') writeFileSync(join(bin, 'claude.cmd'), `@ECHO off\r\n"${process.execPath}" "${agent}" %*\r\n`)
-  else (writeFileSync(join(bin, 'claude'), `#!/bin/sh\nexec "${process.execPath}" "${agent}" "$@"\n`), chmodSync(join(bin, 'claude'), 0o755))
+  fakeAgent(bin, agent)
   const clip = join(root, 'talk.mp4')
   ffmpeg('-f', 'lavfi', '-i', 'testsrc=s=90x160:r=30:d=5', '-f', 'lavfi', '-i', 'sine=d=5:f=300', '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-c:a', 'aac', clip)
   const env = { ...server.env, PATH: bin + delimiter + process.env.PATH, STAND_IN: standIn, ...(standIn === 'study' && { STAND_IN_DIR: bin }) }

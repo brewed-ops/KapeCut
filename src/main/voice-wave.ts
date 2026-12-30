@@ -3,7 +3,7 @@ import { basename, join } from 'node:path'
 import { WAVE_PER_SECOND, type VoiceWave } from '../renderer/viewer/voices'
 import { hiddenHome } from './brief'
 import { staysUnder } from './file-under'
-import { putFile, readJson } from './film/files'
+import { fieldsOf, putFile, readJson } from './film/files'
 import { readFlac } from './flac-part'
 import { run } from './study/ffmpeg'
 
@@ -62,9 +62,9 @@ export function voiceWave(project: string, file: unknown, tools: boolean): Promi
     if (!found.isFile() || !flac) return null
     const { samples, rate } = flac
     const of = { version: 1, bytes: found.size, when: found.mtimeMs, samples, rate }
-    const kept = await readJson(keptIn(project, file))
+    const kept = fieldsOf(await readJson(keptIn(project, file)))
     const fits = (p: unknown) => Array.isArray(p) && p.length === Math.min(samples, Math.ceil((samples / rate) * WAVE_PER_SECOND)) && p.every((v) => Number.isInteger(v) && v >= 0 && v <= 32768)
-    if (kept && Object.entries(of).every(([k, v]) => kept[k] === v) && fits(kept.peaks)) return { samples, rate, peaks: kept.peaks as number[] }
+    if (Object.entries(of).every(([k, v]) => kept[k] === v) && fits(kept.peaks)) return { samples, rate, peaks: kept.peaks as number[] }
     if (!tools) return null
     const mine = line.then(() => measure(path, samples, rate))
     line = mine.catch(() => {})

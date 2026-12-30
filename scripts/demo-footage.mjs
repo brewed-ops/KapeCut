@@ -6,21 +6,17 @@
 // Writes to <out>: footage.mp4 (H.264, a keyframe every 12 frames for seeking), marks.json (each step's time in seconds
 // of footage.mp4 and the boxes of what it touches, in page px), ugc.mp4 and lumen.mp4 (the two Exports).
 // Usage: npm run footage:demo -- <out> <clip.mp4>   (the clip: a 9:16 talking-head video, at least 15.2 s long)
-import { _electron as electron } from '@playwright/test'
 import { execFileSync } from 'node:child_process'
-import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
+import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
-import readyEnv from './ready-env.mjs'
+import { launch } from './launch.mjs'
 
-delete process.env.ELECTRON_RUN_AS_NODE // VS Code's terminal sets it to 1, and Electron then starts as plain Node
 const out = resolve(process.argv[2] ?? '.scratch/demo-footage')
 const clip = process.argv[3] && resolve(process.argv[3])
 if (!clip) throw new Error('Usage: npm run footage:demo -- <out> <clip.mp4>')
 mkdirSync(out, { recursive: true })
-const dropEnv = readyEnv()
 const root = mkdtempSync(join(tmpdir(), 'kapecut-demo-'))
-process.on('exit', () => rmSync(root, { recursive: true, force: true })) // a failed run too
 const stagedUgc = join(root, 'staged-ugc')
 const stagedLumen = join(root, 'staged-lumen')
 execFileSync(process.execPath, ['scripts/ugc-demo.mjs', stagedUgc, clip], { stdio: ['ignore', 'ignore', 'inherit'] })
@@ -33,11 +29,7 @@ for (const [dir, staged, files] of [[ugc, stagedUgc, ['brief.md', 'speaker.mp4']
 }
 const W = 1440, H = 900, SCALE = 2 // recorded at 2x so the film can push in without blur
 const video = join(root, 'video')
-const app = await electron.launch({
-  args: ['.', `--user-data-dir=${join(root, 'user')}`, `--force-device-scale-factor=${SCALE}`],
-  env: { ...process.env, KAPECUT_PROJECT: ugc },
-  recordVideo: { dir: video, size: { width: W * SCALE, height: H * SCALE } },
-})
+const app = await launch(ugc, { userData: join(root, 'user'), args: [`--force-device-scale-factor=${SCALE}`], recordVideo: { dir: video, size: { width: W * SCALE, height: H * SCALE } } })
 // A hung run (an Export that never ends) closes the app and exits instead of holding the machine.
 setTimeout(() => (console.error('demo-footage: 15 min deadline'), app.close().finally(() => process.exit(1))), 15 * 60_000).unref()
 // The save dialog answers with the next Export's path.
@@ -208,7 +200,6 @@ try {
   throw e
 } finally {
   await app.close()
-  dropEnv()
 }
 const [webm] = readdirSync(video)
 const raw = join(video, webm)

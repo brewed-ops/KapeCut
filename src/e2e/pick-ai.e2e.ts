@@ -1,7 +1,8 @@
 import { expect, test, type ElectronApplication, type Page } from '@playwright/test'
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { delimiter, join, resolve } from 'node:path'
+import { fakeAgent } from './fake-agent'
 import { launch } from './launch'
 
 // Which AI works is seen and changed where it is started. Both are the stand-in here, both signed in: no account, nothing real.
@@ -13,8 +14,7 @@ async function withBoth(play: string, run: (on: On) => Promise<unknown>) {
   for (const d of [dir, bin]) mkdirSync(d)
   writeFileSync(join(dir, 'stand-in.txt'), play)
   for (const name of ['claude', 'codex'])
-    if (process.platform === 'win32') writeFileSync(join(bin, `${name}.cmd`), `@ECHO off\r\n"${process.execPath}" "${STAND_IN}" %*\r\n`)
-    else (writeFileSync(join(bin, name), `#!/bin/sh\nexec "${process.execPath}" "${STAND_IN}" "$@"\n`), chmodSync(join(bin, name), 0o755))
+    fakeAgent(bin, STAND_IN, name)
   const { app, page } = await launch({ project: dir, userData, waitForExport: false, env: { PATH: bin + delimiter + process.env.PATH } })
   const settings = join(userData, 'settings.json')
   try {
@@ -48,7 +48,7 @@ test('never in silence: Start asks which; in the editor another one is picked wh
     await expect(page.locator('#scene-list > li')).toHaveCount(1, { timeout: 15_000 })
     await expect(control(page)).toHaveAccessibleName('Your AI: Claude. Change')
     await control(page).click()
-    await expect(list(page)).toHaveAccessibleDescription('Claude is at work. Another pick counts from the next thing you ask for.')
+    await expect(list(page)).toHaveAccessibleDescription(/^Claude is at work\. Another pick counts from the next thing you ask for\./)
     await row(page, 'ChatGPT').click()
     await expect(control(page)).toHaveAccessibleName('Your AI: ChatGPT. Change')
     await expect(page.locator('#ask-says')).toHaveText('ChatGPT works from the next thing you ask for.')

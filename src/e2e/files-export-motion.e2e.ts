@@ -4,7 +4,7 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
-// Apple design pass on Files, the Scene list, the drop overlay and Export (#81). Every check sets the motion token to a
+// Motion of Files, the Scene list, the drop overlay and Export (#81). Every check sets the motion token to a
 // value no rule hard-codes (7 s) first, so a rule that ignores the token fails (#71's lesson), and the long run keeps
 // the transition in flight while it is read.
 

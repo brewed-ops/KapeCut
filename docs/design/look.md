@@ -1,8 +1,5 @@
 # Look: ink + amber + grain
 
-Kenneth, 2026-11-22: "The design should be like this." Reference: `docs/design/reference-look.png` (the Vibe Ops
-course hero). On his say this overrides the white + blue KAPE rule for this app.
-
 Every value lives in `src/renderer/styles/tokens.css`; the names below are its variables. A new colour or size goes
 there as a variable before any UI uses it.
 
@@ -18,9 +15,6 @@ there as a variable before any UI uses it.
 - Main button: solid amber, dark text, 6 px corners.
 - Pixel KAPE stands beside the windows, not inside a card.
 - Colour stays flat: no glow, no gradient on text, no second accent colour. One exception to "no glow": [the Crew's light](#the-crew-at-work). The Lane and Crew colours are not accents.
-
-A working page in this exact look, with the tokens and the grain tile embedded:
-`C:\Users\kvill\Downloads\matt-pocock-skills-map.html` (Kenneth's machine).
 
 ## Lane and Crew colours
 
@@ -171,8 +165,8 @@ On a Mac the panels do not frost: any CSS `backdrop-filter` there paints the who
 Where the OS cannot blur (Linux, Windows before 11 22H2: `blurs` in `src/main/settings.ts`) or the user asked for
 reduced transparency, the window paints `--bg` under the same tint: solid ink, panels slightly see-through on it.
 
-Settings itself: `docs/design/settings-reference.png` is the structure it follows (left nav, `Settings / <section>`
-header with Close, cards of rows: label and one line left, control right), drawn in these tokens. An option that is on or off
+Settings itself: left nav, `Settings / <section>` header with Close, cards of rows (label and one line left, control
+right), drawn in these tokens. An option that is on or off
 (Build the film live) has the small pill switch of the Safe zone: `--accent` on, `--muted` off.
 
 ### Captions in the film (#120)

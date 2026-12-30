@@ -1,7 +1,9 @@
 import type { FilmLook, Media } from '../../main/save-template'
 import { kapecut } from '../bridge'
 import { $, errorText, toast } from '../dom'
+import { onSaved } from '../files/saves'
 import { exportVideo } from '../export/export-video'
+import { openScenes } from '../export/open-scenes'
 import { isOurs, onOurs } from '../agent/ours'
 import { menusChanged, provide } from '../menus/commands'
 import { scaleSize, type Size } from '../viewer/project'
@@ -22,7 +24,7 @@ const PAGE = `<dialog class="confirm" id="save-template" aria-labelledby="save-t
   </div>
   <form id="save-template-form" hidden>
     <fieldset>
-      <label for="save-template-name">Name</label><input id="save-template-name" required maxlength="${MAX_NAME}" spellcheck="false" autocomplete="off" />
+      <label for="save-template-name">Name</label><input id="save-template-name" required maxlength="${MAX_NAME}" autocomplete="off" />
       <label for="save-template-line">In one line</label><input id="save-template-line" maxlength="${MAX_LINE}" autocomplete="off" />
       <div class="head" id="save-template-pick">Scenes that show the look</div>
       <ul id="save-template-scenes" aria-labelledby="save-template-pick"></ul>
@@ -38,15 +40,12 @@ const PAGE = `<dialog class="confirm" id="save-template" aria-labelledby="save-t
 
 /** A Scene of the open film. error: it did not open. loaded: the Project files its page has loaded. colors: of its light Parts. */
 export type FilmScene = { file: string; thumb?: string; error?: string; loaded: string[]; colors: string[] }
-type Drawn = { canvas: HTMLCanvasElement; renderAt: (t: number) => unknown; total: number }
 type Options = {
   size: Size
   fps: number
   scenes(): FilmScene[]
   /** Not while an Export runs or waits. */
   free(): boolean
-  /** Opens pages out of sight at the Design size, as an Export does, by page. A failure starts with the page's name and a colon. */
-  open(pages: string[], url: (page: string) => string, signal: AbortSignal): Promise<{ scenes: Map<string, Drawn>; close(): void }>
   /** A save runs: nothing else may Export or change the Project. */
   busy(on: boolean): void
   /** Has the user's AI write what is missing: asks it, or copies the prompt for it. */
@@ -160,7 +159,7 @@ export function wireSaveTemplate(o: Options) {
   /** Draws the staged Scenes, from the Template's own folder, into the clip; the length in seconds to take the still at. */
   const makeClip = async (scenes: { file: string; page: string }[], signal: AbortSignal) => {
     progress('Opening the Scenes from the Template')
-    const pages = await o.open(scenes.map((s) => s.page), (page) => `/saving/${page.split('/').map(encodeURIComponent).join('/')}`, signal)
+    const pages = await openScenes(o.size, scenes.map((s) => s.page), { ...o.size, scale: 1 }, signal, (page) => `/saving/${page.split('/').map(encodeURIComponent).join('/')}`)
     try {
       const k = Math.min(1, SHORT_SIDE / Math.min(o.size.w, o.size.h))
       const { w, h } = scaleSize(o.size, k)
@@ -261,8 +260,8 @@ export function wireSaveTemplate(o: Options) {
     at('prompt').textContent = isOurs() ? 'Ask your AI' : 'Copy prompt'
   })
   // The Agent writes what was missing while the window waits.
-  kapecut.onFileSaved((file) => {
-    if (dialog.open && !saving && !at('lack').hidden && /^style\//.test(file)) void fill(true).catch((e) => (status.textContent = errorText(e)))
+  onSaved('style', ({ what }) => {
+    if (dialog.open && !saving && !at('lack').hidden && what === 'style') void fill(true).catch((e) => (status.textContent = errorText(e)))
   })
   provide({ 'save-template': { run: show, enabled: () => o.free() && !saving && o.scenes().length > 0 } })
   menusChanged()

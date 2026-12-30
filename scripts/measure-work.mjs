@@ -6,20 +6,18 @@
 // --saves: instead of all this, that many saves in a row, a Scene each, and the memory after every quarter of them.
 // Prints for each phase: Frames a second, the time between two Frames (middle, 95th of 100, longest), tasks over 50 ms on the editor's thread, and CPU
 // (100% is one core) and memory of all of KapeCut's processes, with the largest of them.
-import { _electron as electron } from '@playwright/test'
-import { chmodSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
 import { loadavg, tmpdir } from 'node:os'
 import { delimiter, join, resolve } from 'node:path'
-import readyEnv from './ready-env.mjs'
+import { fakeAgent } from '../src/e2e/fake-agent.ts'
+import { launch } from './launch.mjs'
 
-delete process.env.ELECTRON_RUN_AS_NODE // VS Code's terminal sets it to 1, and Electron then starts as plain Node
 const args = process.argv.slice(2)
 const option = (name) => args.find((a) => a.startsWith(`--${name}=`))?.split('=')[1]
 const given = args.find((a) => !a.startsWith('--'))
 const slow = Number(option('slow') ?? 1)
 const profile = option('profile')
 
-const dropEnv = readyEnv()
 const root = mkdtempSync(join(tmpdir(), 'kapecut-work-'))
 const [dir, bin, userData] = ['film', 'bin', 'user'].map((n) => join(root, n))
 for (const d of [dir, bin]) mkdirSync(d)
@@ -94,14 +92,13 @@ say({ type: 'assistant', message: { content: [{ type: 'text', text: 'Saved six S
 say({ type: 'result', subtype: 'success', is_error: false })
 writeFileSync(${JSON.stringify(join(root, 'ended'))}, '')
 `)
-if (process.platform === 'win32') writeFileSync(join(bin, 'claude.cmd'), `@ECHO off\r\n"${process.execPath}" "${join(bin, 'ai.mjs')}" %*\r\n`)
-else (writeFileSync(join(bin, 'claude'), `#!/bin/sh\nexec "${process.execPath}" "${join(bin, 'ai.mjs')}" "$@"\n`), chmodSync(join(bin, 'claude'), 0o755))
+fakeAgent(bin, join(bin, 'ai.mjs'))
 
 const wait = (ms) => new Promise((r) => setTimeout(r, ms))
 const until = async (yes, what, most = 40_000) => {
   for (const end = Date.now() + most; !(await yes()); await wait(20)) if (Date.now() > end) throw new Error(`Waited too long for ${what}`)
 }
-const app = await electron.launch({ args: ['.', `--user-data-dir=${userData}`], env: { ...process.env, KAPECUT_PROJECT: dir, KAPECUT_HIDDEN: '1', PATH: bin + delimiter + process.env.PATH } })
+const app = await launch(dir, { userData, env: { KAPECUT_HIDDEN: '1', PATH: bin + delimiter + process.env.PATH } })
 const rows = []
 try {
   const page = await app.firstWindow()
@@ -192,6 +189,4 @@ try {
   }
 } finally {
   await app.close()
-  dropEnv()
-  rmSync(root, { recursive: true, force: true, maxRetries: 10 })
 }

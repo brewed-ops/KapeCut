@@ -2,19 +2,12 @@
 // of edit: cut, split, faster, slower, held, off, joins, fades, volume points, markers and Parts with points.
 import { cpSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
+import { wav } from '../src/e2e/wav.ts'
 
 const LANES = ['layout', 'type', 'type', 'camera', 'light', 'layout', 'type', 'light', 'camera']
 const COLOURS = ['#d98e2b', '#7ccf9b', '#8fb8de', '#d9a5b3', '#c9b458', '#9aa7d8']
 
 // A mono 16-bit WAV at 8 kHz: `s` seconds of a tone that swells.
-function wav(s, pitch) {
-  const n = Math.round(8000 * s)
-  const b = Buffer.alloc(44 + n * 2)
-  b.write('RIFF', 0), b.writeUInt32LE(36 + n * 2, 4), b.write('WAVEfmt ', 8), b.writeUInt32LE(16, 16), b.writeUInt16LE(1, 20), b.writeUInt16LE(1, 22)
-  b.writeUInt32LE(8000, 24), b.writeUInt32LE(16000, 28), b.writeUInt16LE(2, 32), b.writeUInt16LE(16, 34), b.write('data', 36), b.writeUInt32LE(n * 2, 40)
-  for (let i = 0; i < n; i++) b.writeInt16LE(Math.round(Math.sin(i / pitch) * 9000 * Math.abs(Math.sin(i / 3000))), 44 + i * 2)
-  return b
-}
 
 /** Scene page n, 3 s long, w x h, with `count` Parts that can be edited. */
 const scene = (n, w, h, count) => {
@@ -70,7 +63,7 @@ export function busyFilm(dir, { w = 1920, h = 1080, skill = 'skills/kapecut' } =
   const audio = Array.from({ length: 12 }, (_, i) => {
     const name = `sound-${String(i + 1).padStart(2, '0')}.wav`
     const length = i ? 6 + i : 110
-    writeFileSync(join(dir, name), wav(length, 3 + i))
+    writeFileSync(join(dir, name), wav(length, (k) => Math.sin(k / (3 + i)) * 9000 * Math.abs(Math.sin(k / 3000))))
     if (!i) return { file: name, start: 0, volume: 0.6, fadeIn: 1, fadeOut: 2, points: Array.from({ length: 24 }, (_, p) => ({ time: 2 + p * 4.5, volume: p % 2 ? 0.2 : 0.7 })) }
     return { file: name, start: i * 8.5, volume: 0.5, ...(i % 3 === 0 && { from: 1, fadeIn: 0.5 }), ...(i % 4 === 0 && { fadeOut: 1 }), ...(i === 5 && { muted: true }), ...(i === 7 && { locked: true }) }
   })

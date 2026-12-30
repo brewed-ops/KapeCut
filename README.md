@@ -4,14 +4,18 @@
 Your AI (ChatGPT or Claude, with your own account) builds it part by part while you watch. You ask for changes in plain
 words, move things by hand, and export an MP4. No AI image or video model: every picture is drawn by code.
 
+[![Moving preview: in the KapeCut window, dozens of small named arrows carry clips onto the Timeline and pictures into the viewer, until the finished film bursts out over the whole window](docs/media/kapecut-replay.webp)](docs/media/kapecut-replay.mp4)
+
+<!-- replay film: the user-attachments link goes here -->
+
+**This is the Replay build.** When your film is done, KapeCut can show you how it came together: small arrows with names carry the
+clips, words and lights to their places in about ten seconds, and then your film plays over the whole window. Press **Replay build**
+above the Timeline, or the **R** key. Click the moving picture for the [whole film with sound](docs/media/kapecut-replay.mp4).
+
+![The KapeCut window in the middle of a Replay build: the Library on the left, the film in the middle, its code on the right, and the Timeline below filling up with coloured clips](docs/images/kapecut.png)
+
 > This page describes the newest code. The version you can download below may be older. In that one you connect an AI
 > program yourself, as in [Use your own AI program](#use-your-own-ai-program).
-
-![KapeCut with a three-Scene promo open: the Scenes grid, the viewer on the product shot, the Timeline with a sound effect lane, and the Notes Claude is working through](docs/images/kapecut.png)
-
-[![Demo film: KapeCut floats in a dark studio while Claude Code writes the Scenes of a UGC ad and a 3D lamp ad, then exports the MP4](docs/media/kapecut-demo-poster.jpg)](docs/media/kapecut-demo.mp4)
-
-Watch the [demo film](docs/media/kapecut-demo.mp4) (77 s, with sound).
 
 ## How it works
 
@@ -87,6 +91,10 @@ Your film is made by your own AI: ChatGPT or Claude. KapeCut gets what it needs 
 and opens the sign-in page. Claude needs a paid plan; with ChatGPT a free account may be enough. What your AI does counts
 towards your plan. The name beside **Start** and **Ask** says which one is in use, as **Settings > General** does, **Settings > Setup** lists everything KapeCut looks for.
 
+When KapeCut starts your AI, Claude, and ChatGPT on a Mac, can read the Project and what they need to work, but not the rest of your home
+folder. ChatGPT on Windows, or through a Codex older than 0.138, can read every file you can, so open only Projects from people you trust
+([the details](docs/adr/0024-what-a-project-and-the-ai-may-reach.md#what-the-ai-may-read)).
+
 ## Run from source
 
 Needs:
@@ -151,7 +159,19 @@ npm run dist   # this OS's installer into release/
 
 e2e and shots keep the KapeCut window see-through, click-through and unfocused; `KAPECUT_HIDDEN=0 npm run e2e` shows it for debugging.
 
+Want to help? [CONTRIBUTING.md](CONTRIBUTING.md) says how. A security hole goes [here](SECURITY.md), in private.
+
 ## License
 
-MIT, except the icons in `src/renderer/icons.ts` (Jiggicons, licensed for KapeCut only). FFmpeg, which KapeCut fetches and runs as a
-separate program, is under the GNU GPL ([ADR 0020](docs/adr/0020-the-video-tools.md)). See [LICENSE](LICENSE).
+KapeCut is free, and its code is open for anyone to read and change. **You may not sell it.**
+
+| You may | You may not |
+|---|---|
+| Use it for anything, paid client work included | Sell KapeCut |
+| Sell the videos you make with it | Sell your changed version of it |
+| Change it, and share your version for free | Sell a service that is mostly KapeCut |
+
+These are the MIT License with the [Commons Clause](https://commonsclause.com/), so KapeCut is "source available".
+Versions 0.0.5 and older stay under the MIT License alone. The icons in `src/renderer/icons.ts` (Jiggicons) are
+licensed for KapeCut only, and the characters Wispy and KAPE belong to BrewedOps. FFmpeg, which KapeCut fetches and runs as a
+separate program, is under the GNU GPL ([ADR 0020](docs/adr/0020-the-video-tools.md)). The terms that count are in [LICENSE](LICENSE).

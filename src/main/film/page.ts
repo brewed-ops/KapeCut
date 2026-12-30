@@ -1,7 +1,7 @@
 import type { WebContents } from 'electron'
 import { FAULTS, type Fault, type FilmList, type Look, type PageAsk, type Seen } from '../../renderer/agent/film'
-import type { LookAt, LookJob } from '../../renderer/agent/look-job'
-import { handle } from '../app-sender'
+import type { LookAt } from '../../renderer/agent/look-job'
+import { handle, tell } from '../app-sender'
 import { lookIn, type SceneError } from './look-window'
 
 const LONGEST = { look: 8 * 60_000, list: 20_000 } // ms, without those an Export takes: the page waits for it
@@ -18,13 +18,13 @@ export function askPage(page: WebContents, stop: () => AbortSignal | undefined, 
   handle('film:waiting', () => [...waiting].map(([id, { ask }]) => ({ id, ask })))
   page.on('destroyed', () => waiting.forEach((w) => w.again?.abort())) // else KapeCut stays open for a window nobody sees
   handle('film:answer', (_e, id: unknown, answer: unknown) => waiting.get(Number(id))?.done(answer))
-  handle('film:look', (_e, id: unknown, job: LookJob) => {
+  handle('film:look', (_e, id: unknown, job) => {
     const asked = waiting.get(Number(id))
     if (asked?.ask.kind !== 'look') return null
     asked.again?.abort() // the page loaded again and asks anew: one check at a time
     asked.again = new AbortController()
     errors = []
-    const at = (where: LookAt) => page.isDestroyed() || page.send('film:at', where)
+    const at = (where: LookAt) => tell(page, 'agent:look', where)
     return lookIn({ ...job, look: asked.ask.look }, AbortSignal.any([asked.stop, asked.again.signal]), at, (e) => errors.length < 50 && errors.push(e))
   })
   const ask = async (what: PageAsk): Promise<unknown> => {
@@ -39,12 +39,12 @@ export function askPage(page: WebContents, stop: () => AbortSignal | undefined, 
     const answer = await new Promise<unknown>((done) => {
       waiting.set(id, { ask: what, done, stop: AbortSignal.any([late, over.signal]) })
       late.addEventListener('abort', () => done(null), { once: true })
-      page.send('film:ask', id, what)
+      tell(page, 'film:ask', id, what)
     })
     clearInterval(clock)
     over.abort()
     waiting.delete(id)
-    if (late.aborted && !page.isDestroyed()) page.send('film:drop', id)
+    if (late.aborted) tell(page, 'film:drop', id)
     return answer
   }
   return {

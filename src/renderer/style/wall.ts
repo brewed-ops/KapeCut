@@ -12,7 +12,7 @@ export const wallHtml = (id: string) => `
     <div class="tpl-finder" id="${id}-finder">
       <div class="kinds" id="${id}-kinds" role="group" aria-label="Kinds"></div>
       <span class="count" id="${id}-count" role="status"></span>
-      <input id="${id}-search" type="search" aria-label="Search Templates" placeholder="Search" spellcheck="false" />
+      <input id="${id}-search" type="search" aria-label="Search Templates" placeholder="Search" />
     </div>
     <div class="tpl-wall" id="${id}-wall" role="listbox" aria-label="Templates"></div>
     <p class="tpl-none" id="${id}-none" hidden></p>`

@@ -10,7 +10,7 @@ import * as rules from '../../../skills/kapecut/captions.mjs'
 export type Heard = [text: string, from: number, to: number][]
 /** By sound file. An empty list: nobody speaks in it. */
 export type Words = Record<string, Heard>
-export type CaptionStyle = { color: string; ground: string; accent: string; font: string; at?: 'low' | 'middle' | 'high'; scenes: Record<string, unknown> }
+type CaptionStyle = { color: string; ground: string; accent: string; font: string; at?: 'low' | 'middle' | 'high'; scenes: Record<string, unknown> }
 /** One line as kcParts takes it, Scene time. words: from when to when each is said. rows: where y may be, the best first. */
 export type CaptionPart = { id: string; lane: 'type'; text: string; from: number; to: number; x: number; y: number; w: number; h: number; size: number; turn: number; opacity: number; color: string; ground: string; accent: string; font: string; rows: number[]; words: [number, number][] }
 
