@@ -452,6 +452,57 @@ async function onTimeline(page: Page, t: number) {
   return [r.x + t * r.width, s.y + s.height / 2] as const // the video is 1 s long
 }
 
+test('one drawing holds several lines, and the last one can be undone while it is drawn', async () => {
+  const dir = twoScenes()
+  const { app, page } = await open(dir, profile())
+  const line = async (...at: [number, number][]) => {
+    await page.mouse.move(...(await onFrame(page, ...at[0])))
+    await page.mouse.down()
+    for (const [x, y] of at.slice(1)) await page.mouse.move(...(await onFrame(page, x, y)))
+    await page.mouse.up()
+  }
+  const [lines, words, undo] = [page.locator('#marks .stroke polyline'), page.locator('#note-pop textarea'), page.getByRole('button', { name: 'Undo line' })]
+  await seekFrame(page, 5)
+  await page.keyboard.press('p')
+  await line([20, 20], [60, 40])
+  await expect(words).toBeFocused() // to type at once, as with one line
+  await expect(page.locator('#pen')).toHaveAttribute('aria-pressed', 'true')
+  await words.fill('These two')
+  await line([100, 60], [140, 60])
+  await line([20, 90], [60, 90])
+  await expect(lines).toHaveCount(3)
+  await expect(words).toHaveValue('These two')
+  await undo.click()
+  await expect(lines).toHaveCount(2)
+  // With nothing typed the keys of Undo do it too; the only line undone leaves the pencil on
+  await words.fill('')
+  await page.keyboard.press('ControlOrMeta+z')
+  await expect(lines).toHaveCount(1)
+  await words.fill('These two')
+  await undo.click()
+  await expect(page.locator('#note-pop')).toBeHidden()
+  await expect(page.locator('#marks > *')).toHaveCount(0)
+  await expect(page.locator('#pen')).toHaveAttribute('aria-pressed', 'true')
+  // From another Frame a second line goes back to that of the first
+  await line([20, 20], [60, 20])
+  await expect(words).toHaveValue('These two')
+  await seekFrame(page, 9)
+  await line([100, 60], [140, 60])
+  await expect(page.locator('#frame-no')).toHaveText('F 5')
+  await words.press('Enter')
+  await expect(page.locator('#note-pop')).toBeHidden()
+  await expect(page.locator('#pen')).toHaveAttribute('aria-pressed', 'false')
+  await expect.poll(() => readNotes(dir)?.notes?.length).toBe(1)
+  const [note] = readNotes(dir).notes
+  expect(note.stroke.map((p: { lift?: true }) => !!p.lift)).toEqual([false, false, true, false])
+  // In the picture too: each line, and nothing between them
+  const ACCENT = [240, 167, 38]
+  expect(await pngPixel(page, 'notes/note-1.png', 45, 20)).toEqual([200, 200, ...ACCENT])
+  expect(await pngPixel(page, 'notes/note-1.png', 120, 60)).toEqual([200, 200, ...ACCENT])
+  expect(await pngPixel(page, 'notes/note-1.png', 80, 40)).toEqual([200, 200, 255, 0, 0])
+  await app.close()
+})
+
 test('pencil stroke and span Notes: notes.json shapes, stroke on Frame and PNG, Timeline marker and bar, jumps, done dimmed', async () => {
   const dir = twoScenes()
   const userData = profile()

@@ -5,6 +5,10 @@
 **`image` may be missing.** A Note's picture is drawn from the Scene's canvas. When that fails (the Scene is broken, or it drew a cross-origin image and the canvas is tainted), the Note is saved without `image` rather than lost. Claude reads `image` only when it is there. A span Note (`range`) never has one: it marks a stretch of
 Project time, not a Frame. Its `scene`, `sceneTime`, `time` and `frame` are those of `range.start`.
 
+**A drawing of several lines is still one `stroke`.** It stays one flat list of points; the first point of each later line carries
+`lift: true`. A KapeCut from before that reads the file as it is, keeps `lift` when it writes, and draws the lines joined.
+Considered: a list of lists (an older KapeCut refuses the whole `notes.json`), and a new Mark beside `stroke` (it refuses a Note without a Mark it knows).
+
 **A span follows its start Scene** (#48, Kenneth's option C; it replaces "a span stays in Project time"). Like every
 other Note it is about content, so when Scenes are re-ordered, or a Scene before it changes length, it moves with
 `scene` + `sceneTime` and keeps its length, `range.end - range.start`. Where it is today is **computed on read**, never

@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { sceneLayout } from '../viewer/scene-layout'
-import { addNote, crossedApart, sceneIndex, notesOnScene, deleteNote, editNote, mergeNotes, parseNotes, readNotes, spanAt, spanOf, type NotesFile } from './notes'
+import { addNote, crossedApart, sceneIndex, notesOnScene, deleteNote, editNote, linesOf, mergeNotes, parseNotes, readNotes, spanAt, spanOf, withLine, type NotesFile } from './notes'
 
 const at = { scene: 'a.html', sceneTime: 0.2, time: 0.2, frame: 6 }
 const T1 = '2026-11-22T10:00:00.000Z'
@@ -23,6 +23,17 @@ describe('notes.json', () => {
         { n: 2, text: 'Warmer', done: false, ...at, box: { x: 1, y: 2, w: 3, h: 4 }, created: T1, updated: T1 },
       ],
     })
+  })
+
+  it('a drawing of several lines is one stroke: the points in order, each new line marked at its first point', () => {
+    const [a, b, c] = [[1, 2], [5, 6], [8, 9]].map(([x, y]) => [{ x, y }, { x: x + 1, y }])
+    const stroke = withLine(withLine(withLine([], a), b), c)
+    expect(stroke).toEqual([...a, { ...b[0], lift: true }, b[1], { ...c[0], lift: true }, c[1]])
+    expect(linesOf(stroke).map((l) => l.length)).toEqual([2, 2, 2])
+    expect(linesOf(stroke).slice(0, -1).flat()).toEqual(withLine(a, b)) // the last line undone
+    expect(linesOf(a)).toEqual([a]) // a Note from before: one line
+    const { file } = addNote(parseNotes(null), { text: 'Here', ...at, stroke }, T1)
+    expect(parseNotes(JSON.parse(JSON.stringify(file))).notes[0].stroke).toEqual(stroke)
   })
 
   it('adds pencil stroke and span Notes, with one Mark each', () => {

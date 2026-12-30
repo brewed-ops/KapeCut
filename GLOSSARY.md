@@ -87,7 +87,7 @@ A user's remark pinned by one **Mark**, numbered, and marked done once the Scene
 _Avoid_: comment, feedback
 
 **Mark**:
-What a Note is pinned to: a point, a box or a pencil stroke on one Frame, or a span of Project time (which may cross Scenes, and moves with the Scene it starts in).
+What a Note is pinned to: a point, a box or a pencil drawing (a stroke, of one or more lines) on one Frame, or a span of Project time (which may cross Scenes, and moves with the Scene it starts in).
 _Avoid_: annotation, selection
 
 **Project time**:

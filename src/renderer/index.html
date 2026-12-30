@@ -202,7 +202,7 @@
             <button id="note" aria-label="Note" aria-pressed="false" aria-keyshortcuts="N" title="Note (N): click or drag on the Frame, drag on the Timeline for a span ([ and ] by keyboard), Enter marks the middle">
               <svg data-icon="location"></svg><span class="label">Note</span>
             </button>
-            <button id="pen" aria-label="Pencil Note" aria-pressed="false" aria-keyshortcuts="P" title="Pencil Note (P): draw on the Frame">
+            <button id="pen" aria-label="Pencil Note" aria-pressed="false" aria-keyshortcuts="P" title="Pencil Note (P): draw on the Frame, as many lines as you need">
               <svg data-icon="pen"></svg><span class="label">Pencil</span>
             </button>
             <button id="post-to" aria-haspopup="dialog" aria-expanded="false" aria-label="Where it will be posted" title="Where it will be posted" disabled><span id="post-to-now">Post to</span><span class="short">Post to</span></button>
@@ -248,7 +248,7 @@
       <form class="pop" id="note-pop" hidden>
         <span class="eyebrow" id="note-pop-title"></span>
         <textarea aria-label="Note text" required></textarea>
-        <div class="row"><button type="button" id="note-cancel">Cancel</button><button class="primary">Save</button></div>
+        <div class="row"><button type="button" id="note-cancel">Cancel</button><button type="button" id="note-undo" title="Takes the last line you drew away" hidden>Undo line</button><button class="primary">Save</button></div>
       </form>
       </div>
       <!-- The side panels: panels/panels.css places them, panels/tabs.ts makes tabs of those in one place. Tabs keep this order.
