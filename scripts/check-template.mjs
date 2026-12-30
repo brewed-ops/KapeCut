@@ -196,7 +196,7 @@ async function lookCloser(browser, copy, scene, { w, h }) {
   })
   await page.addInitScript(watchWords)
   try {
-    await page.goto(pathToFileURL(join(copy, scene)).href)
+    await page.goto(pathToFileURL(join(copy, scene)).href, { timeout: 90_000 }) // the browser's first page took a slow Windows more than 30 s
     const seen = await page.evaluate(async () => {
       await (window.ready ?? document.fonts.ready)
       const parts = [...(window.PARTS ?? [])].map(({ lane, label, from, to, box }) => ({ lane, label, from, to, box: box && { x: box.x, y: box.y, w: box.w, h: box.h } }))
