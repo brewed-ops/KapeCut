@@ -173,7 +173,10 @@ export function wireLive(opened: number, cursors: boolean) {
       const [left, right] = [Math.max(r.left, within.left) + 10, Math.min(r.right, within.right) - 12]
       return { x: clamp(left + Math.min((right - left) * 0.5, 90), within.left + 6, within.right - 12), y: r.top + r.height * 0.55, above: true, edge }
     }
-    if (strip) return on(strip.getBoundingClientRect(), box)
+    if (strip) {
+      const goal = on(strip.getBoundingClientRect(), box)
+      return goal.y > box.top && goal.y < box.bottom ? goal : (inList('scene-list', strip.dataset.file!) ?? null) // scrolled away: at its tile
+    }
     const comes = [...document.querySelectorAll<HTMLElement>('#to-come:not([hidden]) > li, #to-come-first:not([hidden]) > li')]
     const next = comes.find((el) => el.dataset.file === w.last) ?? comes[0]
     const panel = $('timeline').getBoundingClientRect()

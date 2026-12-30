@@ -40,6 +40,7 @@ export function wireFirst(fps: number, pen: Board['pen']) {
     laid()
   }
   new ResizeObserver(layout).observe(scroll)
+  scroll.addEventListener('scroll', () => (labels.style.translate = `0 ${-scroll.scrollTop}px`), { passive: true }) // each name stays beside its row
   const board: Board = {
     spot(file, seconds) {
       const i = coming.findIndex((c) => c.file === file)

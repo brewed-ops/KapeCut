@@ -3,6 +3,7 @@ import type { PartLane } from '../viewer/parts'
 import type { Change, FilmNow, PartNow } from './changes'
 import { boxOf, lies, type Box, type Load, type LoadGoal } from './load'
 import type { Cursor, CursorId, Goal, Point } from './motion'
+import { inView, type Span } from './reveal'
 
 /**
  * A save, carried out by the Crew (#118). The film is changed already when this starts: the disk and the page have the new one,
@@ -33,6 +34,8 @@ export type Places = {
   load(name: string): Load | undefined
   tap(id: CursorId, power: number, mark?: boolean): void
   still(): boolean
+  /** What shows of the Timeline's rows, in px of the track, and how to bring others into view. Left out: all of them show. */
+  rows?: { view(): Span; /** It may be scrolled now. */ may(): boolean; /** Scrolls to these, the first of them for certain. */ show(rows: readonly Span[]): void }
 }
 /** What a load is drawn as. thing: a block of the Timeline. card: that block in the air, or one that is gone. piece: a box in the picture. drop: a colour. */
 export type Drawn = { as: 'thing' | 'card' | 'piece' | 'drop'; goal: LoadGoal; thing?: Thing; key: string; colour?: string; member?: CursorId }
@@ -51,6 +54,7 @@ const HANDS: Record<PartLane, readonly CursorId[]> = { layout: ['timeline-layout
 const CARD = 150 // px a new Scene is wide at most while it is carried
 const LONG = 9 // s, then it is over whatever is still on its way
 const LAG = 1 // s a show may fall behind on a computer that is too slow for it, before what is true takes its place
+const GROUP = 2.5 // s the Timeline stays with one group of rows at least, before it scrolls to those that wait
 const TRIAL = 0.25 // the same for the show after one that did, until one gets to its end
 const { min, max, hypot, abs } = Math
 const clamp = (x: number, a = 0, b = 1) => min(b, max(a, x))
@@ -157,7 +161,9 @@ const plain = (v: unknown): v is number => typeof v === 'number'
 
 export function createShow(at: Places) {
   let time = 0
-  let acts: { act: Act; run?: Run; done: boolean; since: number; goal: Goal | null }[] = []
+  type Doing = { act: Act; run?: Run; done: boolean; since: number; goal: Goal | null; /** When it began to wait for its row, and how often that was scrolled to. */ asked: number; tries: number }
+  let acts: Doing[] = []
+  let [clock, stays] = [0, 0] // s, over all shows: now, and until when the Timeline is not scrolled again
   const drawn = new Map<string, Drawn>()
   let loose = false // the clips that only make room are on their way
   let [lag, longest] = [0, 0] // s this show is behind the wall clock, and the most a single Frame added to that
@@ -318,7 +324,7 @@ export function createShow(at: Places) {
   }
   const block = (key: string): Goal | null => {
     const thing = at.thing(key)
-    if (!thing) return null
+    if (!thing || (at.rows && !inView(thing.box, at.rows.view()))) return null
     const [o, b] = [at.track(), shownAs(key) ?? thing.box]
     return { x: o.x + b.l + min(wide(b) * 0.6, 120), y: o.y + (b.t + b.b) / 2, above: thing.lane === 'strip' }
   }
@@ -336,7 +342,11 @@ export function createShow(at: Places) {
     const name = `piece ${key}`
     const d = drawn.get(name)
     if (!d) return yield* touch(id, key)
-    const corner = (b: Box) => ({ x: d.goal.origin.x + b.r - 4, y: d.goal.origin.y + b.b - 4, onStage: true })
+    // Its corner, or where it leaves the picture: the hand stays in that
+    const [end, stage] = [d.goal.rest, at.stage()]
+    const share = (a: number, b: number, most = Infinity) => clamp((min(b, most) - 4 - a) / (b - a || 1), 0.1)
+    const [fx, fy] = [share(end.l, end.r, stage?.w), share(end.t, end.b, stage?.h)]
+    const corner = (b: Box) => ({ x: d.goal.origin.x + b.l + wide(b) * fx, y: d.goal.origin.y + b.t + (b.b - b.t) * fy, onStage: true })
     yield* reach(id, () => corner(shownAs(name)!), 1.3, 16, 240)
     const from = shownAs(name)!
     at.tap(id, 0.7)
@@ -349,7 +359,7 @@ export function createShow(at: Places) {
       const all = dx * dx + dy * dy
       const k = all < 1 ? 1 : clamp(((c.x - start.x) * dx + (c.y - start.y) * dy) / all)
       const size = { w: wide(from) + (wide(to) - wide(from)) * k, h: from.b - from.t + (to.b - to.t - from.b + from.t) * k }
-      d.goal = { ...d.goal, way: 'hand', by: id, size, grip: { x: size.w - 4, y: size.h - 4 } }
+      d.goal = { ...d.goal, way: 'hand', by: id, size, grip: { x: size.w * fx, y: size.h * fy } }
     }
     yield* rest(0.14, () => (hold(), start))
     letLoose()
@@ -439,6 +449,22 @@ export function createShow(at: Places) {
     return touch(id, key)
   }
 
+  /** The row it is done in; undefined for work in the picture. */
+  const rowOf = ({ act: { id, change }, goal }: Doing): Box | undefined => {
+    if (!at.rows || id.startsWith('stage-') || goal?.onStage || drawn.has(`piece ${change.key}`)) return
+    return change.kind === 'removed' ? drawn.get(`gone ${change.key}`)?.goal.rest : at.thing(change.key)?.box
+  }
+  /** Nobody can see its row: it is done, without a hand. */
+  const unseen = (a: Doing) => {
+    const { key } = a.act.change
+    a.done = true
+    for (const [name, d] of drawn) if (name === key || name === `gone ${key}` || (name.startsWith('gone ') && d.goal.along === `gone ${key}`)) drawn.delete(name), free.delete(name)
+    for (const p of sets.get(key) ?? []) free.set(p.key, time)
+    sets.delete(key)
+    labels.delete(key)
+    letLoose()
+  }
+
   const clear = () => {
     acts = []
     drawn.clear()
@@ -477,9 +503,10 @@ export function createShow(at: Places) {
       const named = next.filter((a) => a.inside === undefined).map((a) => a.told)
       const [told, more] = [named.slice(0, TOLD), max(0, named.length - TOLD) + (inside.length ? 0 : left)]
       if (!acts.some((a) => !a.done)) [time, lag, longest, loose, late, ends] = [0, 0, 0, false, false, LONG]
+      else ends = max(ends, time + LONG)
       // Work on something that is changed again is taken up anew, by the cursor that has it now
       acts = acts.filter((a) => !a.done && !next.some((n) => n.change.key === a.act.change.key && n.change.kind === a.act.change.kind))
-      acts.push(...next.map((act) => ({ act, done: false, since: 0, goal: null })))
+      acts.push(...next.map((act) => ({ act, done: false, since: 0, goal: null, asked: clock, tries: 0 })))
       if (still) return { told, more }
 
       const origin = at.track()
@@ -599,6 +626,7 @@ export function createShow(at: Places) {
         return {}
       }
       time += seconds
+      clock += seconds
       const origin = at.track()
       const stage = at.stage()
       for (const [name, d] of drawn) {
@@ -629,9 +657,23 @@ export function createShow(at: Places) {
       const goals: Partial<Record<CursorId, Goal | null>> = {}
       let before = -Infinity
       const busy = new Set<CursorId>()
+      // Only where one can see it. What is out of view waits until the hands are done in the rows that show; with no scrolling, it is just there
+      const view = at.rows?.view()
+      const away = (a: Doing) => {
+        const row = rowOf(a)
+        return row && !inView(row, view!) ? row : undefined
+      }
+      const next: Doing[] = []
+      for (const a of view ? acts : []) {
+        if (a.done || (!a.run && waits(a.act)) || !away(a)) continue
+        // A new Scene is gone through at its own pace, and a drawing is seen in the picture: no scrolling for those
+        if (a.run || a.tries > 1 || a.act.inside !== undefined || a.act.change.kind === 'drawn' || !at.rows!.may()) unseen(a)
+        else next.push(a)
+      }
+      const enough = next.some((a) => clock - a.asked > GROUP) // no more is begun here
       for (const a of acts) {
         if (a.done) continue
-        if (!a.run && waits(a.act)) continue
+        if (!a.run && (waits(a.act) || next.includes(a) || (enough && rowOf(a)))) continue
         const { id } = a.act
         brisk = 1 + min(1.1, 0.28 * (acts.reduce((n, b) => n + Number(!b.done && b.act.id === id), 0) - 1))
         if (!a.run) {
@@ -649,6 +691,17 @@ export function createShow(at: Places) {
         before = a.since
         busy.add(a.act.id)
         if (a.goal) goals[a.act.id] ??= a.goal
+      }
+      if (next.length && clock >= stays && !acts.some((a) => a.run && !a.done && rowOf(a))) {
+        at.rows!.show(next.map((a) => away(a)!))
+        stays = clock + GROUP
+        next[0].tries++
+        for (const a of acts) a.asked = clock
+      }
+      // A clip that waits is taken from where the page is written by then
+      for (const a of next) {
+        const [d, from] = [drawn.get(a.act.change.key), at.from?.()]
+        if (d?.as === 'card' && from) d.goal = { ...d.goal, from }
       }
       if (acts.every((a) => a.done)) {
         letLoose()

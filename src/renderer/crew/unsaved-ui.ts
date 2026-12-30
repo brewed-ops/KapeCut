@@ -6,6 +6,8 @@ import { crew, type Turn } from './crew-ui'
 import type { Box } from './load'
 import type { CursorId, Goal } from './motion'
 import { drawnNow, partsWritten, type Written } from './page-parts'
+import { inView } from './reveal'
+import { wireReveal } from './reveal-ui'
 import { createShow, short, type Thing } from './show'
 import { unsavedKey, unsavedParts, type Spot } from './unsaved'
 
@@ -50,6 +52,8 @@ export function wireUnsaved(board: Board) {
   let hands = false // the user's, on the Timeline: from then on it stays where they have it, until the Run ends
   for (const e of ['pointerdown', 'wheel']) $('tl-scroll').addEventListener(e, () => (hands = true), { passive: true })
 
+  const reveal = wireReveal(() => !hands, crew.still)
+
   const partOf = (p: FilmPart): PartNow => ({ key: unsavedKey(p.file, p), strip: p.file, file: p.file, id: p.id, lane: p.lane, label: p.label, from: p.from, to: p.to })
   const look = () => {
     const on = $('tl-track')
@@ -78,6 +82,7 @@ export function wireUnsaved(board: Board) {
     load: (name) => crew.load(OWN + name),
     tap: crew.tap,
     still: crew.still,
+    rows: { view: () => reveal.view(track.y), may: reveal.may, show: (rows) => reveal.show(rows, reveal.view(track.y)) },
   })
   const paint = () => {
     for (const [key, el] of els) {
@@ -124,13 +129,18 @@ export function wireUnsaved(board: Board) {
     const id = typed && drawnNow(typed.text)
     const part = id ? [...board.film(), ...list].find((p) => p.file === typed!.file && p.id === id) : undefined
     if (!part || board.busy()) return void (hand && (crew.say(hand.id, null), crew.home(hand.id), (hand = undefined)))
-    if (hand?.part.id !== part.id || hand?.part.file !== part.file) board.look(part)
+    if (hand?.part.id !== part.id || hand?.part.file !== part.file) {
+      board.look(part)
+      const b = !board.picture(part) && reveal.may() ? board.clip(part) : undefined
+      if (b) reveal.show([b], reveal.view(0))
+    }
     const at = (): Goal | null => {
       const p = board.picture(part)
       if (p) return p
       const b = board.clip(part)
       const view = $('tl-scroll').getBoundingClientRect()
-      return b ? { x: Math.min(b.r - 6, view.right - 74, Math.max(b.l + 8, b.l + (b.r - b.l) * 0.6)), y: Math.min(view.bottom - 8, (b.t + b.b) / 2), edge: view.right } : null
+      if (!b || !inView(b, reveal.view(0))) return null // scrolled away: nobody would see it there
+      return { x: Math.min(b.r - 6, view.right - 74, Math.max(b.l + 8, b.l + (b.r - b.l) * 0.6)), y: (b.t + b.b) / 2, edge: view.right }
     }
     const to: CursorId = `${board.picture(part) ? 'stage' : 'timeline'}-${part.lane}`
     if (hand && hand.id !== to) (crew.say(hand.id, null), crew.home(hand.id))
@@ -158,8 +168,6 @@ export function wireUnsaved(board: Board) {
       source = board.pen()
       show.save(before, had, fresh.map((p) => ({ on: 'part', key: p.key, kind: 'added' })), was, [...things.values()])
       if (!running && !show.over) (running = true), crew.turn(turn)
-      const last = fresh.at(-1) && els.get(fresh.at(-1)!.key)
-      if (!hands) last?.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: crew.still() ? 'auto' : 'smooth' })
       paint()
     },
     /** The film has other Parts now: those it has are its own. To be called before the Timeline is laid out with them. */
