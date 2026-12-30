@@ -194,10 +194,11 @@ const bridge = {
   // Only the row id: main picks the command from its fixed table.
   runInstall: (id: string): Promise<void> => ipcRenderer.invoke('tools:run', id),
   settings: {
-    get: (): Promise<Settings> => ipcRenderer.invoke('settings:get'),
+    get: (): Promise<Settings & { hushed?: true }> => ipcRenderer.invoke('settings:get'),
     setIdleMinutes: (n: number): Promise<number> => ipcRenderer.invoke('settings:idle-minutes', n),
     setTheme: async (t: Theme): Promise<Theme> => ((theme = await ipcRenderer.invoke('settings:theme', t)), paint(), theme),
     setLiveCursors: (on: boolean): Promise<boolean> => ipcRenderer.invoke('settings:live-cursors', on),
+    setCrewSounds: (on: boolean): Promise<boolean> => ipcRenderer.invoke('settings:crew-sounds', on),
     setSnapping: (on: boolean): Promise<boolean> => ipcRenderer.invoke('settings:snapping', on),
     setSafeZone: (on: boolean): Promise<boolean> => ipcRenderer.invoke('settings:safe-zone', on),
     markGuideSeen: (): Promise<boolean> => ipcRenderer.invoke('settings:guide-seen'),

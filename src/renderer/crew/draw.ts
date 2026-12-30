@@ -1,7 +1,7 @@
 import { clamp, MARK, MEMBERS, smooth, TAG_H, tagBox, type Crew, type Cursor, type CursorId, type World } from './motion'
 
 /** The colours and font the Crew is drawn in, as the theme has them now (tokens.css). */
-export type Look = { colours: readonly string[]; ink: string; font: string }
+export type Look = { colours: readonly string[]; ink: string; font: string; accent: string; bright: string; dark: boolean }
 /** What some cursors say they do, beside their name (#118). */
 export type Words = Partial<Record<CursorId, string>>
 
@@ -71,36 +71,59 @@ export function drawCursors(g: CanvasRenderingContext2D, crew: Crew, view: World
     g.stroke()
   }
   const out = crew.cursors.filter((c) => !c.docked)
-  for (const c of out) drawTrail(g, c, crew.rest, look.colours[c.member])
+  for (const c of out) drawTrail(g, c, crew.rest, look.colours[c.member], look.dark)
   g.font = look.font
   g.textBaseline = 'middle'
   for (const c of out) drawCursor(g, c, crew.rest, view, tags[c.member], look, words[c.id])
   g.globalAlpha = 1
 }
 
-/** One thin ribbon behind a fast cursor, from full width to a point. */
-function drawTrail(g: CanvasRenderingContext2D, c: Cursor, rest: number, colour: string) {
+/** What a fast cursor leaves behind: a ribbon of light, from full width to a point. */
+function drawTrail(g: CanvasRenderingContext2D, c: Cursor, rest: number, colour: string, dark: boolean) {
   const strength = smooth(300, 1500, Math.hypot(c.vx, c.vy))
-  const line = [[c.x + c.vx * rest, c.y + c.vy * rest] as const, ...c.trail]
+  ribbon(g, [[c.x + c.vx * rest, c.y + c.vy * rest], ...c.trail], 3.4 + 1.4 * c.dot, colour, strength * c.shown, dark)
+}
+
+/** One ribbon of light along a line, its head first. Light adds up on a dark window; on a light one that is white on white, so there it is deep colour round a pale core. */
+export function ribbon(g: CanvasRenderingContext2D, line: readonly (readonly [number, number])[], wide: number, colour: string, strength: number, dark: boolean) {
   const [[x, y], [endX, endY]] = [line[0], line[line.length - 1]]
   if (line.length < 6 || strength < 0.02 || Math.hypot(endX - x, endY - y) < 6) return
-  const wide = 3.4 + 1.4 * c.dot
-  const edge = (side: number) =>
-    line.map(([px, py], i) => {
+  const path = (wide: number) => {
+    const [left, right]: [number, number][][] = [[], []]
+    for (const [i, [px, py]] of line.entries()) {
       const [a, b] = [line[Math.max(0, i - 1)], line[Math.min(line.length - 1, i + 1)]]
       const [dx, dy] = [b[0] - a[0], b[1] - a[1]]
-      const r = (side * wide * (1 - i / (line.length - 1)) ** 1.35) / (Math.hypot(dx, dy) || 1)
-      return [px - dy * r, py + dx * r]
-    })
-  const fill = g.createLinearGradient(x, y, endX, endY)
-  fill.addColorStop(0, colour)
-  fill.addColorStop(1, `${colour}00`) // the tokens are six-digit hex
-  g.globalAlpha = 0.72 * strength * c.shown
-  g.fillStyle = fill
-  g.beginPath()
-  for (const [px, py] of [...edge(1), ...edge(-1).reverse()]) g.lineTo(px, py)
-  g.closePath()
-  g.fill()
+      const r = (wide * (1 - i / (line.length - 1)) ** 1.2) / (Math.hypot(dx, dy) || 1)
+      left.push([px - dy * r, py + dx * r])
+      right.push([px + dy * r, py - dx * r])
+    }
+    g.beginPath()
+    for (const [px, py] of [...left, ...right.reverse()]) g.lineTo(px, py)
+    g.closePath()
+  }
+  const fill = (colour: string, alpha: number) => {
+    const to = g.createLinearGradient(x, y, endX, endY)
+    to.addColorStop(0, colour)
+    to.addColorStop(1, `${colour}00`) // the tokens are six-digit hex
+    g.globalAlpha = Math.min(1, alpha * strength)
+    g.fillStyle = to
+    g.fill()
+  }
+  path(dark ? wide : wide * 1.35)
+  fill(colour, dark ? 0.85 : 1)
+  if (dark) {
+    g.globalCompositeOperation = 'lighter'
+    path(wide * 2.6)
+    fill(colour, 0.16)
+    path(wide * 0.6)
+    fill(colour, 0.7)
+    g.globalCompositeOperation = 'source-over'
+  } else {
+    path(wide * 3)
+    fill(colour, 0.16)
+    path(wide * 0.34)
+    fill('#ffffff', 0.6)
+  }
 }
 
 function drawCursor(g: CanvasRenderingContext2D, c: Cursor, rest: number, view: World['view'], width: number, look: Look, words?: string) {

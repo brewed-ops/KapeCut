@@ -56,14 +56,14 @@ const step = (page: Page) => page.locator('#main').getAttribute('data-replay')
 const button = (page: Page) => page.getByRole('button', { name: 'Replay build' })
 const key = (page: Page) => page.locator('#replay-stage .key')
 const out = (page: Page) => page.evaluate((ids) => ids.filter((id) => (window as unknown as Hooked).kapecutCrew.at(id)), CURSORS.map((c) => c.id))
-/** The clips that show, with how far: strips, then Parts. */
+/** The clips that lie in their place: strips, then Parts. */
 const clips = (page: Page) =>
-  page.locator('#strips > div, #part-lanes button').evaluateAll((all) => all.filter((el) => getComputedStyle(el).visibility !== 'hidden').map((el) => `${(el.querySelector('span') ?? el).textContent}${(el as HTMLElement).style.clipPath ? ' growing' : ''}`))
-/** How tall the playhead's line is drawn, of its whole height. */
-const line = (page: Page) =>
-  page.locator('#playhead').evaluate((el) => {
-    const cut = /calc\(([\d.e-]+)% /.exec(getComputedStyle(el).clipPath) // what the foot of it loses
-    return cut ? 1 - Number(cut[1]) / 100 : 1
+  page.locator('#strips > div, #part-lanes button').evaluateAll((all) => all.filter((el) => getComputedStyle(el).visibility !== 'hidden').map((el) => (el.querySelector('span') ?? el).textContent))
+/** The film has the whole window. */
+const full = (page: Page) =>
+  page.locator('#stage').evaluate((el) => {
+    const r = el.getBoundingClientRect()
+    return el.matches(':popover-open') && (r.width > innerWidth - 2 || r.height > innerHeight - 2)
   })
 
 /** All a user would find changed. */
@@ -83,7 +83,8 @@ const view = (page: Page) =>
       selected: selection.toString() || '',
       scene: el('#strips [aria-current]')?.textContent,
       inert: document.querySelectorAll('[inert]').length,
-      left: document.querySelectorAll('[data-replay], .replay-waits, #strips [style*="visibility"], #part-lanes [style*="clip-path"], #part-lanes [style*="--lit"], #lanes [style*="clip-path"], #playhead[style*="clip-path"]').length,
+      left: document.querySelectorAll('[data-replay], .replay-waits, #strips [style*="visibility"], #part-lanes [style*="clip-path"], #part-lanes [style*="--lit"], #lanes [style*="clip-path"], :popover-open, #stage[style*="transform"], #stage[popover]').length,
+      film: (({ x, y, width, height }) => [x, y, width, height].map(Math.round))(el('#stage').getBoundingClientRect()),
       stage: getComputedStyle(el('#replay-stage')).display,
     }
   })
@@ -107,12 +108,11 @@ async function arrange(page: Page) {
   return before
 }
 /** Into each step, from a stopped window. */
-const STEPS = [['empty', 0], ['press', 0.3], ['build', 3], ['back', 7.2], ['play', 7.8]] as const
+const STEPS = [['empty', 0], ['press', 0.05], ['build', 3], ['back', 8.8], ['burst', 9.3], ['play', 9.7]] as const
 async function reach(page: Page, name: string, seconds: number) {
   await page.keyboard.press('r')
   await pass(page, 0.1)
   if (name !== 'empty') {
-    await expect(key(page)).toBeVisible() // the pictures are made first (#79)
     await page.keyboard.press('Enter')
     await pass(page, seconds)
   }
@@ -141,76 +141,91 @@ test('starts only from its button, the Crew menu or R; empties the window and wa
   })
 })
 
-test('the steps: the Crew at the key, clips that grow behind the marker with no long line, the line drops, the film plays', async () => {
+test('the steps: the key is there at once, clips are carried in, all lie in their places, the film bursts out, plays and goes back', async () => {
   await withFilm(async ({ page }) => {
     await page.keyboard.press('r')
-    await key(page).click()
-    await pass(page, 0.4)
-    expect(await step(page)).toBe('press')
-    expect((await out(page)).length).toBeGreaterThan(8)
-    await expect(page.locator('#replay-now .badge')).toBeVisible()
-    await expect(page.locator('#replay-now .badge')).toHaveText('Replay, crew building')
-
-    await pass(page, 1.6) // 2 s: 1.45 of 6.2 s, so 0.67 s into the film of 4
+    await expect(key(page)).toBeFocused({ timeout: 400 }) // it waits for nothing
+    await page.keyboard.press('Enter')
+    await pass(page, 0.3)
     expect(await step(page)).toBe('build')
-    expect(await clips(page)).toEqual(['one.html growing', 'headline growing', 'push in growing', 'amber growing'])
-    expect(await line(page)).toBe(0)
+    await expect(page.locator('#crew-layer')).toBeVisible()
+    await expect(page.locator('#replay-now .badge')).toHaveText('Replay, crew building')
+    await pass(page, 0.4) // the first Scene lies there, the second comes later
+    expect(await clips(page)).toContain('one.html')
+    expect(await clips(page)).not.toContain('two.html')
     await expect(page.locator('#agent-status [data-face="working"]')).toHaveCSS('opacity', '1')
     await typed(page)
     await expect(page.locator('.replay-code .ln:visible').first()).toContainText('PARTS')
     await expect(page.locator('.replay-log li').first()).toContainText('cut one.html at 0.00s')
-    // Its cursor holds the end of the clip
-    const [hand, end] = await page.evaluate(() => {
-      const el = document.querySelector<HTMLElement>('#strips > div')!.getBoundingClientRect()
-      const cut = parseFloat(/inset\(\S+ ([\d.]+)px/.exec(document.querySelector<HTMLElement>('#strips > div')!.style.clipPath)![1])
-      return [(window as unknown as Hooked).kapecutCrew.at('timeline-scenes')!.x, el.right - cut]
-    })
-    expect(hand - end).toBeGreaterThan(-12)
-    expect(hand - end).toBeLessThan(40)
 
-    await pass(page, 4.9) // 6.9 s: all there, at rest
-    expect(await step(page)).toBe('build')
-    expect(await clips(page)).toEqual(['one.html', 'two.html', 'headline', 'headline', 'push in', 'push in', 'amber', 'amber'])
-    expect(await line(page)).toBe(0)
-    await expect(page.locator('#play-state')).toHaveText('Paused') // and no sound of the film
-
-    await pass(page, 0.55) // 7.45 s, on the way back
+    await pass(page, 8.2) // 8.9 s: the Crew comes together
     expect(await step(page)).toBe('back')
-    const dropping = await line(page)
-    expect(dropping).toBeGreaterThan(0.3)
-    expect(dropping).toBeLessThan(1)
+    expect(await clips(page)).toEqual(['one.html', 'two.html', 'headline', 'headline', 'push in', 'push in', 'amber', 'amber'])
+    await expect(page.locator('#play-state')).toHaveText('Paused') // and no sound of the film
+    expect(await full(page)).toBe(false)
 
-    await pass(page, 0.2)
+    await pass(page, 0.45)
+    expect(await step(page)).toBe('burst')
+    expect(await full(page)).toBe(true)
+    await expect(page.locator('#replay-stage .film')).toBeVisible()
+
+    await pass(page, 0.4)
     expect(await step(page)).toBe('play')
-    expect(await line(page)).toBe(1)
     await expect(page.locator('#replay-state')).toHaveText('Replay, playing')
     await expect(page.locator('#play')).toHaveAttribute('aria-label', 'Pause')
+    await expect(page.locator('#replay-stage .film')).toBeHidden() // the film itself, still over the whole window
+    expect(await full(page)).toBe(true)
     // The film's own clock now. At its end the window is the editor again, the Crew home
     await expect(page.locator('#play')).toHaveAttribute('aria-label', 'Play', { timeout: 10_000 })
     await pass(page, 5)
     expect(await step(page)).toBeNull()
     expect(await out(page)).toEqual([])
-    expect(await view(page)).toMatchObject({ left: 0, inert: 0, stage: 'none', time: '3.97s' })
+    await expect.poll(() => view(page)).toMatchObject({ left: 0, inert: 0, stage: 'none', time: '3.97s' }) // the film is back in its panel after its short way
   })
 })
 
-test('two clips that start together open in a row each, and the cursor holds each in its own', async () => {
-  const parts = `[{ lane: 'type', label: 'headline', from: 0.2, to: 1.2 }, { lane: 'type', label: 'caption', from: 0.2, to: 1.9 }]`
-  await withFilm(
-    async ({ page }) => {
-      await reach(page, 'build', 1)
-      const rows = () => page.locator('#part-lanes button').evaluateAll((all) => all.slice(0, 2).map((el) => el.getBoundingClientRect()).map((r) => r.top + r.height / 2))
-      const held = new Set<number>()
-      for (let i = 0; i < 24; i++) {
-        await pass(page, 0.1)
-        const [hand, ys] = [await page.evaluate(() => (window as unknown as Hooked).kapecutCrew.at('timeline-type')?.y), await rows()]
-        expect(ys[1] - ys[0]).toBeGreaterThan(12)
-        for (const [n, y] of ys.entries()) if (hand !== undefined && Math.abs(hand - y) < 5) held.add(n)
+test('no Scene is opened again for the burst', async () => {
+  await withFilm(async ({ page }) => {
+    await page.evaluate(() => { for (const f of document.querySelectorAll<HTMLIFrameElement>('#stage iframe')) (f.contentWindow as unknown as { mine: boolean }).mine = true })
+    await reach(page, 'burst', 9.3)
+    await page.keyboard.press('Escape')
+    expect(await page.evaluate(() => [...document.querySelectorAll<HTMLIFrameElement>('#stage iframe')].map((f) => (f.contentWindow as unknown as { mine: boolean }).mine))).toEqual([true, true])
+  })
+})
+
+test('a click anywhere ends it, with the window as it was', async () => {
+  await withFilm(async ({ page }) => {
+    const before = await arrange(page)
+    for (const [name, seconds] of [['build', 3], ['burst', 9.3]] as const) {
+      await reach(page, name, seconds)
+      await page.mouse.click(720, 300)
+      expect(await step(page), name).toBeNull()
+      expect({ ...(await view(page)), focus: '', selected: '' }, name).toEqual({ ...before, focus: '', selected: '' }) // the click has the focus
+    }
+  })
+})
+
+test('a hidden run is never heard, and the switch in the Crew menu is kept', async () => {
+  await withFilm(async ({ page }) => {
+    await page.evaluate(() => {
+      const start = AudioBufferSourceNode.prototype.start
+      ;(window as unknown as { heard: number }).heard = 0
+      AudioBufferSourceNode.prototype.start = function (...at: number[]) {
+        ;(window as unknown as { heard: number }).heard++
+        return start.apply(this, at as [number])
       }
-      expect([...held].sort()).toEqual([0, 1])
-    },
-    { parts },
-  )
+    })
+    await reach(page, 'build', 6)
+    expect(await page.evaluate(() => (window as unknown as { heard: number }).heard)).toBe(0)
+    await page.keyboard.press('Escape')
+    await open(page, 'Crew')
+    await expect(item(page, 'Crew sounds')).toHaveAttribute('aria-checked', 'true')
+    await item(page, 'Crew sounds').click()
+    await page.reload()
+    await expect(button(page)).toBeEnabled()
+    await open(page, 'Crew')
+    await expect(item(page, 'Crew sounds')).toHaveAttribute('aria-checked', 'false')
+  })
 })
 
 test('a clip\'s voice in pieces: none stands on the empty Timeline, each is drawn out from its own start, and all are back after', async () => {
@@ -223,11 +238,10 @@ test('a clip\'s voice in pieces: none stands on the empty Timeline, each is draw
     const shown = () => pieces.evaluateAll((all) => all.map((el) => (getComputedStyle(el).visibility === 'hidden' ? 'hidden' : (el as HTMLElement).style.clipPath ? 'growing' : 'whole')))
     await reach(page, 'empty', 0)
     expect(await shown()).toEqual(['hidden', 'hidden'])
-    await expect(key(page)).toBeVisible()
     await page.keyboard.press('Enter')
     const seen = new Set<string>()
-    for (let i = 0; i < 80; i++) {
-      await pass(page, 0.1)
+    for (let i = 0; i < 180; i++) {
+      await pass(page, 0.05)
       seen.add((await shown()).join())
     }
     expect([...seen]).toEqual(expect.arrayContaining(['hidden,hidden', 'growing,hidden', 'whole,hidden', 'whole,growing', 'whole,whole']))
@@ -336,7 +350,7 @@ test('going to open another Project ends it, with the window as it was; the next
 test('while the film plays the user can take it: Space stops it there, with the zoom and tabs as they were', async () => {
   await withFilm(async ({ page }) => {
     const before = await arrange(page)
-    await reach(page, 'play', 7.8)
+    await reach(page, 'play', 9.7)
     await expect.poll(async () => parseFloat((await view(page)).time!)).toBeGreaterThan(0.4)
     await page.keyboard.press('Space')
     await pass(page, 0.1)
@@ -352,10 +366,8 @@ test('a film without Parts: scenes, code and sound build it', async () => {
   await withFilm(
     async ({ page }) => {
       await reach(page, 'build', 3)
-      expect(await out(page)).toEqual(['timeline-scenes', 'timeline-sound', 'code'])
-      expect(await clips(page)).toEqual(['one.html growing'])
       await typed(page)
-      await pass(page, 3.9)
+      await pass(page, 5.9)
       expect(await clips(page)).toEqual(['one.html', 'two.html'])
     },
     { parts: '' },
@@ -365,14 +377,18 @@ test('a film without Parts: scenes, code and sound build it', async () => {
 test('with reduced motion nothing flies: clips fade in whole, and the Stage opens (#79)', async () => {
   await withFilm(async ({ page }) => {
     await page.emulateMedia({ reducedMotion: 'reduce' })
-    await reach(page, 'build', 3)
-    expect(await out(page)).toEqual([])
-    expect((await clips(page)).filter((c) => c.includes('growing'))).toEqual([])
+    await reach(page, 'build', 0.35)
+    const shown = () => page.locator('#strips > div').first().evaluate((el) => Number(getComputedStyle(el).opacity))
+    expect(await shown()).toBeLessThan(1)
+    await pass(page, 2.65)
+    expect(await shown()).toBe(1)
+    await expect(page.locator('#crew-layer')).toBeHidden()
     await expect(page.locator('#replay-stage .cover')).toBeHidden()
     await expect(page.locator('#replay-stage .film')).toBeVisible()
     await expect(page.locator('#replay-now .badge')).toHaveText('Replay, crew building')
-    await pass(page, 5)
+    await pass(page, 6.7)
     expect(await step(page)).toBe('play')
+    expect(await full(page)).toBe(false) // it plays in its panel
     await expect(page.locator('#replay-stage .cover')).toBeHidden()
   })
 })
