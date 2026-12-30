@@ -70,7 +70,7 @@ Cuts hide in one thing that fills the picture: the camera falls off the map and 
 
 ## The actor
 
-The ghost is Wispy. Its pictures in `pictures/` and its shape in `map.js` belong to BrewedOps and are not under the MIT License of the rest: keep them for films about Wispy. For another film make a run of cut-out pictures of the user's own thing (30 pictures, 6 in a row, 320 px each) and give the land that thing's outline. `motion.sleeper` draws the face; leave it out for a thing without one and let the light come on in it instead.
+The ghost is Wispy. Its pictures in `pictures/` and its shape in `map.js` belong to BrewedOps and are not under the terms of the rest: keep them for films about Wispy. For another film make a run of cut-out pictures of the user's own thing (30 pictures, 6 in a row, 320 px each) and give the land that thing's outline. `motion.sleeper` draws the face; leave it out for a thing without one and let the light come on in it instead.
 
 ## The examples
 

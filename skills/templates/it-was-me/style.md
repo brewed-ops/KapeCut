@@ -66,7 +66,7 @@ Night Serif (Young Serif), one weight.
 
 `motion.js` holds it all: `FILM` is the shader that paints the film (`cookie`, `crumbs`, `ghost`, `thief`), `film(f)` says where its lens is at second `f`, `room` builds the laptop, `watcher` the first shot. The two lines and the words on the floor are Parts in the examples. For your own film, change `film` and the shapes, or draw a video of yours on the screen instead: `develop` only has to leave a texture. It paints with WebGL 2.
 
-The one who watches is Wispy of BrewedOps, drawn by `wispy.js`; its art is not under the MIT License of the rest, and the shape `ghost` in the film is Wispy too. Keep both for films about Wispy. Every other film brings its own: write one script, `mine.js` beside the Scenes, that every Scene loads after `style/motion.js`, and call it right after `motion.page()`:
+The one who watches is Wispy of BrewedOps, drawn by `wispy.js`; its art is not under the terms of the rest, and the shape `ghost` in the film is Wispy too. Keep both for films about Wispy. Every other film brings its own: write one script, `mine.js` beside the Scenes, that every Scene loads after `style/motion.js`, and call it right after `motion.page()`:
 
 ```js
 motion.yours({ actor, paw: '#f0bf98', reel, treat, crumbs: ['#5a3a1a', '#e0b070'], sticker })

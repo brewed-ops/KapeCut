@@ -83,7 +83,7 @@ A place may come twice with other colours and things. Any of them takes its own 
 - **Drawn**: draw one yourself, in code, to a canvas, and save it as PNG. The whole body, thick outline, light from the left.
 - **Nobody**: `figure: null, friend: null`. Then the product is the star: it sits on the hill, stands in all four worlds, and the first things of the shelf come past the camera in the opening. This is the best choice when there is no good picture. A weak drawing is worse than none.
 
-KAPE and the cat in `figures/` and the cat, hands and wall in `room/` belong to BrewedOps and are not under KapeCut's own terms like the rest: keep KAPE and the cat of `figures/` for films about KapeCut. The room is part of every film made with this Template and stays. The same goes for the door and the thing called `mark` and for KapeCut's mark as a logo. The cat behind the laptop (`cat`) is only a shadow and may stay.
+KAPE and the cat in `figures/` and the cat, hands and wall in `room/` belong to BrewedOps and are not under the terms of the rest: keep KAPE and the cat of `figures/` for films about KapeCut. The room is part of every film made with this Template and stays. The same goes for the door and the thing called `mark` and for KapeCut's mark as a logo. The cat behind the laptop (`cat`) is only a shadow and may stay.
 
 ### Logo
 

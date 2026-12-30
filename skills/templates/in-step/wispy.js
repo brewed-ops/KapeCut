@@ -1,4 +1,4 @@
-// Wispy, the small ghost of BrewedOps, drawn on a plain 2D canvas. The art is not under KapeCut's MIT License: see LICENSE.
+// Wispy, the small ghost of BrewedOps, drawn on a plain 2D canvas. The art is not under KapeCut's own terms: see LICENSE.
 // This is the one source. Every Template that uses Wispy ships a copy of it as wispy.js, and a unit test keeps the copies
 // equal (src/main/package-files.test.ts), so change it here and copy it again: npm run wispy:copy
 //
