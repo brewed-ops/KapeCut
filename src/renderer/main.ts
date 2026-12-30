@@ -7,6 +7,7 @@ import { createTransport, MAX_SPEED } from './viewer/transport'
 import { frameAt } from './viewer/project-time'
 import { createSmooth } from './viewer/smooth'
 import { createAhead } from './viewer/ahead'
+import type { AheadAsk } from './viewer/ahead-job'
 import { smallCopy } from './viewer/small'
 import type { Frames } from './timeline/range'
 import { createMixer, joinSteps, type Mix } from './viewer/joins'
@@ -575,10 +576,12 @@ async function openProject(dir: string, opened: Project & { name: string }, path
   // The film drawn ahead, for the Scenes this computer cannot draw in time while it plays (ADR 0025).
   const KEPT = 200 * 2 ** 20 // bytes of pictures: some 3 minutes of film
   const SMALL_ONE = 432 * 768 // px of one: sharp enough for what moves, and there in time
+  const QUICK_ONE = 288 * 512 // of one that is still to be drawn as the film plays: two thirds of the time
   const [WHOLE, WITH_PLAY, AT_WORK] = [0, 24, 8] // ms of the graphics card at once (ahead-job.ts)
   const RESERVE = 1 // s of film: with less, being in time comes before not being in the way
   let looking = false // the AI's film is being checked, on the same graphics card
   let [touched, moved] = [0, 0] // when the user last pressed something, and when the mouse last moved too
+  const asPicture = (given: string, px = SMALL_ONE): Pick<AheadAsk, 'given' | 'size' | 'fps' | 'scale'> => ({ given: JSON.parse(given), size: project.size, fps: project.fps, scale: Math.min(1, Math.sqrt(px / (project.size.w * project.size.h))) })
   const ahead: ReturnType<typeof createAhead<Blob>> = createAhead<Blob>({
     fps: project.fps,
     most: KEPT,
@@ -604,11 +607,13 @@ async function openProject(dir: string, opened: Project & { name: string }, path
     piece: (): number | null => {
       if (exporting || exportQueued || viewerPaused || looking || tr.reloading) return null
       if (replay.running() && !tr.playing) return AT_WORK // the film plays right after
-      if (tr.playing) return ahead.reserve(tr.frame, tr.speed < 0 ? -1 : 1, RESERVE) < RESERVE ? WHOLE : WITH_PLAY
+      // Pictures play whatever the card does, so the more there are before a heavier Scene the better. A light Scene draws itself meanwhile.
+      if (tr.playing) return ahead.draws(layout.locate(tr.time).file ?? '') || ahead.reserve(tr.frame, tr.speed < 0 ? -1 : 1, RESERVE) < RESERVE ? WHOLE : WITH_PLAY
       if (run.working() || carried.carrying() || Date.now() - touched < 1000) return AT_WORK
       return Date.now() - moved < 1000 ? WITH_PLAY : WHOLE
     },
-    ask: ({ given, ...what }) => kapecut.ahead.draw({ ...what, given: JSON.parse(given), size: project.size, fps: project.fps, scale: Math.min(1, Math.sqrt(SMALL_ONE / (project.size.w * project.size.h))) }),
+    ask: ({ given, ...what }) => kapecut.ahead.draw({ ...what, ...asPicture(given, what.quick ? QUICK_ONE : SMALL_ONE) }),
+    kept: ({ file, given }) => kapecut.ahead.kept({ file, ...asPicture(given) }),
     keep: (bytes) => new Blob([bytes], { type: 'image/jpeg' }),
     close: () => void kapecut.ahead.close(),
   })
@@ -618,6 +623,17 @@ async function openProject(dir: string, opened: Project & { name: string }, path
   const WAITS = 1000 // ms
   let pictured = 0 // how often the Stage had another picture of the film
   let lastNew = 0 // when the Stage last had another picture, or began to play
+  const SLOW = 60 // ms the graphics card takes for a Frame of a heavy Scene, at least
+  const timed = new Map<number, 'now' | 'slow'>() // by the page (Slot.v): one is being drawn, or took that long
+  /** One that nobody knows yet, as the film was just opened or saved, plays by itself, one Frame after the other: a few of a heavy one at once would keep the card for seconds from the window that is to draw it. */
+  const timeIt = async (slot: Slot) => {
+    const { v } = slot
+    const from = performance.now()
+    timed.set(v, 'now')
+    await there(slot).catch(() => {})
+    if (performance.now() - from > SLOW) timed.set(v, 'slow')
+    else timed.delete(v)
+  }
   type Read = { from: Blob[]; pictures?: ImageBitmap[]; there: Promise<unknown> }
   const reads = new Map<number, Read>() // by Frame: the one that is due and the two after it, as reading one takes a slow computer longer than a Frame lasts
   const read = (frame: number, from: Blob[]): Read => {
@@ -636,7 +652,7 @@ async function openProject(dir: string, opened: Project & { name: string }, path
     const way = tr.speed < 0 ? -1 : 1
     const [found, ...after] = ahead.near(f, way, 2)
     // Drawing itself, a heavy Scene would only keep back the pictures that are on their way.
-    if (!found) return ahead.comes(f) && performance.now() - lastNew < WAITS
+    if (!found) return (timed.get(slot.v) === 'now' || ahead.comes(f, timed.get(slot.v) === 'slow')) && performance.now() - lastNew < WAITS
     const { frame } = found
     const one = read(frame, found.pictures)
     for (const { frame, pictures } of after) read(frame, pictures)
@@ -733,6 +749,7 @@ async function openProject(dir: string, opened: Project & { name: string }, path
     }
     const done = Promise.resolve(drawn).then(passed, failed)
     drawing = alone = done.catch(() => {})
+    if (tr.playing && !timed.has(slot.v) && !ahead.knows(slot.file)) void timeIt(slot)
     if (slot === shown) return done
     return done.then(() => me === draws && slot.frame.isConnected && show(slot))
   }
@@ -954,7 +971,7 @@ async function openProject(dir: string, opened: Project & { name: string }, path
     keepTabs: panels.keep,
     front: panels.show,
     urlOf: projectUrl,
-    // By the window that draws ahead (ADR 0025), so a heavy Scene never holds up the Crew. sharp: as large as the window; its page is another one, as a page has one size.
+    // By the window that draws ahead (ADR 0025), so a heavy Scene never holds up the Crew. sharp: as large as the window. None of them is kept (quick).
     picture: async (t, sharp) => {
       const { file, sceneTime } = layout.locate(t)
       const slot = file === undefined ? undefined : slots.get(file)
@@ -962,14 +979,14 @@ async function openProject(dir: string, opened: Project & { name: string }, path
       const { w, h } = project.size
       const wide = Math.min(innerWidth, (innerHeight * w) / h) * Math.min(2, devicePixelRatio || 1)
       const small = Math.min(1, sharp ? wide / w : Math.sqrt(SMALL_ONE / (w * h)))
-      const ask = (scale: number, v: number) => kapecut.ahead.draw({
-        file, v, at: sceneTime, piece: AT_WORK, size: project.size, fps: project.fps, scale,
+      const ask = (scale: number) => kapecut.ahead.draw({
+        file, v: slot.v, at: sceneTime, piece: AT_WORK, quick: true, size: project.size, fps: project.fps, scale,
         given: { edits: handEdits.of(file), captions: captionsOf(file), ground: getComputedStyle(stage).backgroundColor },
       })
       const page = slot.v + (sharp ? 0.5 : 0)
-      let answer = oneSize.has(page + file) ? null : await ask(small, page)
+      let answer = oneSize.has(page + file) ? null : await ask(small)
       if (answer && 'no' in answer && small < 1) oneSize.add(page + file) // a page that draws at its own size only
-      if (oneSize.has(page + file)) answer = await ask(1, page + 0.25)
+      if (oneSize.has(page + file)) answer = await ask(1)
       if (!answer || !('picture' in answer)) return null
       return createImageBitmap(new Blob([answer.picture], { type: 'image/jpeg' }), { resizeWidth: Math.round(w * small), resizeQuality: 'medium' })
     },

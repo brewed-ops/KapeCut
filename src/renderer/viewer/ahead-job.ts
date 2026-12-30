@@ -14,6 +14,8 @@ export type AheadAsk = {
   fps: number
   /** ms of the graphics card it takes at once before the editor gets its turn; 0: a whole picture. */
   piece: number
+  /** A small one for now, which another takes the place of: not kept on disk. */
+  quick: boolean
 } & ({ at: number } | { judge: number[] })
 
 /**
@@ -22,5 +24,14 @@ export type AheadAsk = {
  */
 export type AheadAnswer = { picture: Uint8Array<ArrayBuffer> } | { light: boolean } | { no: string }
 
+/** What is kept on disk of a Scene as it is now: its pictures by Scene time (`atKey`). light: it needs none. */
+export type AheadKept = { light: boolean; pictures: { at: string; bytes: Uint8Array<ArrayBuffer> }[] }
+/** A Scene time as pictures are kept under it. */
+export const atKey = (at: number) => at.toFixed(5)
+
 /** What the preload gives the page of that window (src/preload/look.ts). */
-export type AheadBridge = { onAsk(cb: (id: number, ask: AheadAsk) => void): void; answer(id: number, answer: AheadAnswer): void }
+export type AheadBridge = {
+  onAsk(cb: (id: number, ask: AheadAsk) => void): void
+  /** page: the Scene's page that drew it, by the number in its address (src/main/ahead-seen.ts). undefined: none opened. */
+  answer(id: number, answer: AheadAnswer, page?: number): void
+}

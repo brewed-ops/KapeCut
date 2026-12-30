@@ -11,8 +11,9 @@ const PAGES = 2 // open at once, for a join: a Scene may hold a WebGL context, o
 const LIGHT = 0.5 // of a Frame's time at most, drawn at full size, for a Scene that needs no pictures: a join draws two
 const QUALITY = 0.85
 
-type Page = { file: string; v: number; frame: HTMLIFrameElement; win: SceneWindow; canvas: HTMLCanvasElement; total: number; given: Given; said: string }
+type Page = { n: number; file: string; v: number; scale: number; frame: HTMLIFrameElement; win: SceneWindow; canvas: HTMLCanvasElement; total: number; given: Given; said: string }
 let pages: Page[] = [] // the one used last at the end
+let opened = 0 // each page has a number in its address, so that main knows which file is for which (src/main/ahead-seen.ts)
 let opening: { file: string; given: Given } | undefined
 let fps = 30
 
@@ -20,8 +21,8 @@ let fps = 30
 Object.assign(window, {
   kapecutVideo: (url: string) => openVideo(url, nearest(fps)),
   kapecutEdits: (href: string) => {
-    const file = decodeURIComponent(new URL(href).pathname.replace(/^\/project\//, ''))
-    const given = opening?.file === file ? opening.given : pages.find((p) => p.file === file)?.given
+    const file = decodeURIComponent(new URL(href).pathname.replace(/^\/page-\d+\/project\//, ''))
+    const given = opening?.file === file ? opening.given : pages.filter((p) => p.file === file).at(-1)?.given
     return given && { size, edits: given.edits, captions: given.captions }
   },
 })
@@ -38,8 +39,9 @@ const shut = (page: Page) => {
 
 async function pageOf(ask: AheadAsk): Promise<Page> {
   const said = JSON.stringify([ask.given.edits, ask.given.captions])
-  const there = pages.find((p) => p.file === ask.file)
-  if (there?.v === ask.v) {
+  for (const old of pages.filter((p) => p.file === ask.file && p.v !== ask.v)) shut(old)
+  const there = pages.find((p) => p.file === ask.file && p.scale === ask.scale)
+  if (there) {
     pages = [...pages.filter((p) => p !== there), there]
     if (there.said !== said) {
       Object.assign(there, { given: ask.given, said })
@@ -47,19 +49,19 @@ async function pageOf(ask: AheadAsk): Promise<Page> {
     }
     return there
   }
-  if (there) shut(there)
   while (pages.length >= PAGES) shut(pages[0])
   const { w, h } = scaleSize(ask.size, ask.scale)
   const frame = Object.assign(document.createElement('iframe'), { width: String(w), height: String(h) })
+  const n = ++opened
   try {
     opening = { file: ask.file, given: ask.given }
     document.body.append(frame)
     const loaded = new Promise((r) => frame.addEventListener('load', r, { once: true }))
-    frame.src = `${projectUrl(ask.file)}?scale=${ask.scale}&v=${Date.now()}`
+    frame.src = `/page-${n}${projectUrl(ask.file)}?scale=${ask.scale}&v=${Date.now()}`
     await within(loaded)
     const win = frame.contentWindow as unknown as SceneWindow
     const { total } = await openScene(win, ask.size, 0, ask.scale)
-    const page = { file: ask.file, v: ask.v, frame, win, canvas: win.document.getElementById('c') as unknown as HTMLCanvasElement, total, given: ask.given, said }
+    const page = { n, file: ask.file, v: ask.v, scale: ask.scale, frame, win, canvas: win.document.getElementById('c') as unknown as HTMLCanvasElement, total, given: ask.given, said }
     pages.push(page)
     return page
   } catch (e) {
@@ -112,17 +114,17 @@ async function picture(page: Page, at: number) {
   return new Uint8Array(await (await copy.convertToBlob({ type: 'image/jpeg', quality: QUALITY })).arrayBuffer())
 }
 
-async function answer(ask: AheadAsk): Promise<AheadAnswer> {
+async function answer(ask: AheadAsk): Promise<[AheadAnswer, number?]> {
   ;({ fps, size } = ask)
   Object.assign(window, { kapecutPiece: ask.piece }) // src/preload/look.ts reads it at each stroke
   let page: Page | undefined
   try {
     page = await pageOf(ask)
-    return 'judge' in ask ? { light: await isLight(page, ask, ask.judge) } : { picture: await picture(page, ask.at) }
+    return ['judge' in ask ? { light: await isLight(page, ask, ask.judge) } : { picture: await picture(page, ask.at) }, page.n]
   } catch (e) {
-    return { no: String(e) }
+    return [{ no: String(e) }]
   }
 }
 
 let queue: Promise<unknown> = Promise.resolve() // one at a time
-bridge.onAsk((id, ask) => (queue = queue.then(async () => bridge.answer(id, await answer(ask)))))
+bridge.onAsk((id, ask) => (queue = queue.then(async () => bridge.answer(id, ...(await answer(ask))))))

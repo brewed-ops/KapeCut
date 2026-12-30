@@ -20,11 +20,14 @@ export const isConnected = () => connected
 let redraw = () => {} // the status's own redraw, once it is wired
 let active = () => {} // and what counts as activity
 let rest = () => {} // and its end
+const LATE = 2000 // ms: the folder's watch tells of a file a moment after it was saved
+let over = -Infinity // when the last Run ended: what is heard right after it was still the Run's
+const late = () => Date.now() < over + LATE
 
 /** "AI working" in place of the status, while the Crew shows what the Agent saves (#76). The live text keeps the status: the
  * Crew log reads out the work. */
 export const showWorking = (on: boolean) => {
-  if (on) active() // a line in the activity log is no saved file, but it is work
+  if (on && !late()) active() // a line in the activity log is no saved file, but it is work
   $('agent-status').toggleAttribute('data-working', on)
 }
 
@@ -32,6 +35,7 @@ export const showWorking = (on: boolean) => {
 export function setRunning(on: boolean) {
   if (running === on) return
   running = on
+  over = on ? -Infinity : Date.now()
   if (!on) rest(), $('agent-status').removeAttribute('data-working')
   redraw()
 }
@@ -90,8 +94,9 @@ export async function wireAgentStatus(opened: number) {
   // Listening before the first check, so a handshake written meanwhile is not missed. Deleting it (or its folder)
   // disconnects; the skill leaves one handshake, deleting an old claude.json once it writes agent.json.
   kapecut.onFileSaved(async (file, own) => {
+    const ofRun = late()
     if (HANDSHAKES.some((h) => file === h || h.startsWith(file + '/'))) await check()
-    if (own) show()
+    if (own || ofRun) show()
     else activity()
   })
   for (const type of ['pointerdown', 'keydown', 'wheel']) window.addEventListener(type, activity, { capture: true, passive: true })
@@ -100,5 +105,6 @@ export async function wireAgentStatus(opened: number) {
   redraw = show
   active = activity
   rest = () => (sessionStorage.removeItem(key), (last = -Infinity))
+  if (late()) rest(), show() // a Run that ended while the page loaded
   onOurs(show) // only now: never a flash of the wrong state before the check
 }
