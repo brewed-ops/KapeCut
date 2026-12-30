@@ -1,5 +1,6 @@
 import type { AgentNews } from '../../main/agent-bridge'
 import { showWorking } from '../agent/status-ui'
+import { tellings } from '../agent/telling-ui'
 import { kapecut } from '../bridge'
 import { $, errorText } from '../dom'
 import { MAX_LISTED } from '../files/kind'
@@ -8,9 +9,12 @@ import type { FilmPart } from '../viewer/parts'
 import type { Size } from '../viewer/project'
 import { lineStep } from './activity'
 import { crew } from './crew-ui'
-import { clamp, MEMBERS, type CursorId, type Goal, type Point } from './motion'
+import { crewLog } from './log-ui'
+import { clamp, type CursorId, type Goal, type Point } from './motion'
+import { asLine, type Line } from './rows'
 import { pageName, short } from './show'
-import { atCheck, checkSays, heardWork, saysNow, sceneOf, type Check, type Work } from './work'
+import type { Unsaved } from './unsaved-ui'
+import { atCheck, heardWork, sceneOf, type Check, type Work } from './work'
 import { gather, meet, nextBeat, partOf, quiet, savedStep, type Film, type Past, type Step, type Target } from './steps'
 
 const SOON = 120 // ms a save waits for the ones that come with it
@@ -25,8 +29,6 @@ const FOLLOWS = 180 // ms in which a hand gets most of the way to the letter tha
 const CALM = 700 // ms the Stage stays on a Scene while KapeCut checks them
 const HOLD = 1600 // ms a cursor works the end of a clip it has come to, then it rests there
 
-/** A Step in the log. time: '' for one from before the Project opened, which nobody saw happen. */
-type Line = Past & { time: string }
 type Rect = Pick<DOMRect, 'left' | 'top' | 'right' | 'bottom'>
 type Follow = {
   /** The files the film names now. */
@@ -89,6 +91,8 @@ const tile = (file: string) => {
 export function wireLive(opened: number, cursors: boolean) {
   let follow: Follow = { film: () => ({ scenes: [], audio: [] }), code: () => undefined, rows: () => [], timeOf: () => NaN, parts: () => [], clip: () => undefined, stage: () => ({ size: { w: 1, h: 1 } }), playing: () => false, go: () => {}, touring: () => false, carrying: () => false, stay: () => {} }
   let pen: Pen = { write: () => {}, written: () => {}, bring: () => {}, drop: () => {}, caret: () => undefined, writing: () => undefined }
+
+  let unsaved: Pick<Unsaved, 'hear'> = { hear: () => {} }
 
   /** The end of a Part's clip, in its own row. Before the Scene has the Part, and with the Lanes hidden: its moment there. */
   const clipEnd = (t: Extract<Target, { on: 'part' }>): Goal | undefined => {
@@ -169,7 +173,10 @@ export function wireLive(opened: number, cursors: boolean) {
       const [left, right] = [Math.max(r.left, within.left) + 10, Math.min(r.right, within.right) - 12]
       return { x: clamp(left + Math.min((right - left) * 0.5, 90), within.left + 6, within.right - 12), y: r.top + r.height * 0.55, above: true, edge }
     }
-    if (strip) return on(strip.getBoundingClientRect(), box)
+    if (strip) {
+      const goal = on(strip.getBoundingClientRect(), box)
+      return goal.y > box.top && goal.y < box.bottom ? goal : (inList('scene-list', strip.dataset.file!) ?? null) // scrolled away: at its tile
+    }
     const comes = [...document.querySelectorAll<HTMLElement>('#to-come:not([hidden]) > li, #to-come-first:not([hidden]) > li')]
     const next = comes.find((el) => el.dataset.file === w.last) ?? comes[0]
     const panel = $('timeline').getBoundingClientRect()
@@ -206,7 +213,7 @@ export function wireLive(opened: number, cursors: boolean) {
     for (const id of now) {
       if (id === 'code' && homing.has(id)) (clearTimeout(homing.get(id)), homing.delete(id)) // what is being written comes before a look back
       if (!atWork.has(id) && !homing.has(id)) toWork(id)
-      if (atWork.has(id)) crew.say(id, id === 'code' ? `writing “${short(pageName(pen.writing() ?? ''))}”` : saysNow(work!, Date.now()))
+      if (atWork.has(id)) crew.say(id, tellings.tag())
     }
     mark()
     if (goes) steer()
@@ -280,6 +287,7 @@ export function wireLive(opened: number, cursors: boolean) {
     if (news.kind === 'types') typed = { file: news.file, over: news.over ?? typed?.over, text: (typed?.file === news.file ? typed.text : '') + news.text }
     if (news.kind === 'types') show()
     if (news.kind === 'does' && news.what === 'writes' && typed && news.file === typed.file) (pen.written(typed.file), (typed = undefined))
+    unsaved.hear(work && cursors ? typed : undefined, !work) // the Parts of a page as they are written
     if (!work) return void (clearInterval(looking), (typed = undefined), pen.writing() && !follow.touring() && pen.drop(), arrange())
     if (!was) looking = setInterval(() => arrange(), 300)
     // A page that is saved now is about to be drawn anew: the Stage goes there a moment later, not to the old picture first
@@ -331,38 +339,6 @@ export function wireLive(opened: number, cursors: boolean) {
     },
   })
 
-  const list = $('crew-list')
-  const scroll = $('crew-lines')
-  let lines: Line[] = []
-  let atEnd = true // scrolled up to read: it stays there
-  const toEnd = () => void (atEnd && (scroll.scrollTop = scroll.scrollHeight))
-  scroll.addEventListener('scroll', () => {
-    if (scroll.clientHeight) atEnd = scroll.scrollTop + scroll.clientHeight >= scroll.scrollHeight - 4
-  })
-  new ResizeObserver(toEnd).observe(scroll) // also when its tab comes to the front
-  const log = (more: Line[]) => {
-    lines = [...lines, ...more].slice(-MAX_LINES)
-    list.append(
-      ...more.slice(-MAX_LINES).map(({ member, did, time }) => {
-        const row = document.createElement('li')
-        row.innerHTML = '<i></i><b></b><span></span><time></time>'
-        row.querySelector('i')!.style.background = `var(--crew-${member})`
-        for (const [tag, text] of [['b', member], ['span', did], ['time', time]]) row.querySelector(tag)!.textContent = text // a file's name is anyone's: text, never markup
-        row.title = did
-        return row
-      }),
-    )
-    while (list.children.length > MAX_LINES) list.firstElementChild!.remove()
-    $('crew-empty').hidden = lines.length > 0
-    toEnd()
-  }
-  /** Takes a line out of the log again: a save the Agent's own line tells now. */
-  const forget = (step: Past) => {
-    const i = lines.indexOf(step as Line)
-    if (i < 0) return
-    lines.splice(i, 1)
-    list.children[i].remove()
-  }
   const lineOf = (step: Past): Line => ({ ...step, time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }) })
 
   let read: Promise<unknown> = Promise.resolve() // one read of the activity log at a time
@@ -387,7 +363,7 @@ export function wireLive(opened: number, cursors: boolean) {
     if (some) moved = performance.now()
     if (pending.length) schedule()
     if (!some) return
-    log(now.lines.map(lineOf))
+    crewLog.add(now.lines.map(lineOf))
     showWorking(true)
     clearTimeout(working)
     working = setTimeout(() => showWorking(false), QUIET)
@@ -403,9 +379,9 @@ export function wireLive(opened: number, cursors: boolean) {
   const schedule = () => (timer ??= setTimeout(() => void act(), Math.max(SOON, moved + BEAT - performance.now())))
   /** One thing the Agent did, from any source. */
   const take = (step: Step) => {
-    const { step: now, told } = meet({ ...step, at: Date.now() }, [...lines, ...pending])
+    const { step: now, told } = meet({ ...step, at: Date.now() }, [...crewLog.lines(), ...pending])
     pending = pending.map((s) => (told.includes(s) ? quiet(s, [now]) : s))
-    told.forEach(forget)
+    told.forEach(crewLog.forget)
     pending.push(now)
     schedule()
   }
@@ -422,12 +398,12 @@ export function wireLive(opened: number, cursors: boolean) {
   const key = `crew-log:${opened}`
   let next: number | null = null
   addEventListener('pagehide', () => {
-    const kept = [...lines, ...gather(pending).lines.map(lineOf)].map(({ moves: _, ...line }) => line)
+    const kept = [...crewLog.lines(), ...gather(pending).lines.map(lineOf)].map(({ moves: _, ...line }) => line)
     sessionStorage.setItem(key, JSON.stringify({ lines: kept, next }))
   })
   try {
     const old = JSON.parse(sessionStorage.getItem(key) ?? '{}')
-    if (Array.isArray(old.lines)) log(old.lines.filter((l: Line) => MEMBERS.includes(l?.member) && [l.did, l.time, l.file].every((s) => typeof s === 'string') && typeof l.at === 'number').map((l: Line) => ({ ...l, moves: {} })))
+    if (Array.isArray(old.lines)) crewLog.add(old.lines.flatMap((l: unknown) => asLine(l) ?? []))
     if (Number.isSafeInteger(old.next) && old.next >= 0) next = old.next
   } catch {
     // a Scene shares this storage and may have written anything there
@@ -439,7 +415,7 @@ export function wireLive(opened: number, cursors: boolean) {
     const got = await kapecut.activity.read(next)
     next = got.next
     const steps = got.lines.slice(-MAX_LINES).flatMap((l) => lineStep(l) ?? [])
-    if (first) log(steps.map((s) => ({ ...s, at: 0, time: '' })))
+    if (first) crewLog.add(steps.map((s) => ({ ...s, at: 0, time: '' })))
     else steps.forEach(take)
   }
   const readMore = () => (read = read.then(readOn).catch((e) => console.warn('[kapecut] The activity log could not be read:', e)))
@@ -455,6 +431,8 @@ export function wireLive(opened: number, cursors: boolean) {
       pen = p
       show()
     },
+    /** What shows the Parts of a page that is being written. */
+    unsaved: (u: typeof unsaved) => void (unsaved = u),
     follows,
     hand,
     /** The playhead goes through a new Scene now: its code is seen too, quickly when nobody saw it being written. */
@@ -466,9 +444,8 @@ export function wireLive(opened: number, cursors: boolean) {
     /** KapeCut checks the film for the AI and is at this Scene. */
     checks(check: Check) {
       if (!work) return
-      work = atCheck(work, check, Date.now())
+      work = atCheck(work, check)
       arrange()
-      return checkSays(check)
     },
     /** The Agent saved a file. done: the Notes it marked done, when it is notes.json. */
     saved,

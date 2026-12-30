@@ -29,6 +29,22 @@ async function stream(name, input, ms = 200) {
   for (let i = 0; i < json.length; i += size) (event({ type: 'content_block_delta', index: block, delta: { type: 'input_json_delta', partial_json: json.slice(i, i + size) } }), await wait(50))
   event({ type: 'content_block_stop', index: block })
 }
+/** A thought of so many ms, with a sign of life twice a second: its words in one piece at the end, as the newest models give them, or as they come. */
+async function think(ms, words = '', live = false) {
+  const event = (event) => say({ type: 'stream_event', event })
+  const delta = (thinking) => event({ type: 'content_block_delta', index: block, delta: { type: 'thinking_delta', thinking } })
+  event({ type: 'message_start', message: {} })
+  event({ type: 'content_block_start', index: ++block, content_block: { type: 'thinking', thinking: '' } })
+  const all = words.split(/(?<=\s)/)
+  const beats = Math.max(1, Math.round(ms / 500))
+  for (let i = 0; i < beats; i++) {
+    await wait(ms / beats)
+    say({ type: 'system', subtype: 'thinking_tokens', estimated_tokens: 50 * (i + 1) })
+    if (live) delta(all.slice(Math.round((i * all.length) / beats), Math.round(((i + 1) * all.length) / beats)).join(''))
+  }
+  if (!live && words) delta(words)
+  event({ type: 'content_block_stop', index: block })
+}
 const forever = () => setInterval(() => {}, 1000)
 /** A program that runs on until it is ended. own: in a group of its own, as Agents start their commands. deaf: it ignores a polite end. */
 const child = ({ own = false, deaf = false, stdio = 'ignore' } = {}) =>
@@ -178,8 +194,15 @@ const plays = {
     say({ type: 'assistant', message: { content: [{ type: 'tool_use', name: 'Write', input: { file_path: join(process.cwd(), 'pour.html') } }] } })
     say({ type: 'result', subtype: 'success', is_error: false })
   },
+  // Thinks for over two seconds and tells it in words, then goes on once go-on.txt is there.
+  async thinks() {
+    say(started)
+    await think(2400, 'I look at the timing. Each word gets its time.')
+    while (!existsSync('go-on.txt')) await wait(30)
+    say({ type: 'result', subtype: 'success', is_error: false })
+  },
   // A film as live.json in STAND_IN_STREAMS has it: a list of steps. write and edit are streamed (ms: how long it takes) and then saved; save comes all at
-  // once, as ChatGPT's does; says, runs and wait (ms) are what they say; until: goes on once that file is in the Project.
+  // once, as ChatGPT's does; says, runs (why: what for) and wait (ms) are what they say; thinks (ms) with its words, live: as they come, not at the end; until: goes on once that file is in the Project.
   async live() {
     const own = (file) => join(process.cwd(), file)
     const uses = (name, input) => say({ type: 'assistant', message: { content: [{ type: 'tool_use', name, input }] } })
@@ -198,13 +221,14 @@ const plays = {
         writeFileSync(step.edit, readFileSync(step.edit, 'utf8').replace(step.from, () => step.to))
       }
       if (step.reads) uses('Read', { file_path: own(step.reads) })
-      if (step.runs) uses('Bash', { command: step.runs })
+      if (step.runs) uses('Bash', { command: step.runs, description: step.why })
+      if (step.thinks) await think(step.thinks, step.words, step.live)
       if (step.says) say({ type: 'assistant', message: { content: [{ type: 'text', text: step.says }] } })
       const thinks = () => say({ type: 'stream_event', event: { type: 'message_start', message: {} } }) // after what a tool said
       if (step.write || step.edit) thinks()
       if (step.wait) await wait(step.wait)
-      if (step.reads || step.runs) thinks()
       while (step.until && !existsSync(step.until)) await wait(30)
+      if (step.reads || step.runs) thinks()
     }
     say({ type: 'result', subtype: 'success', is_error: false })
   },

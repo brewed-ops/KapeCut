@@ -10,7 +10,8 @@ export type Stop = { keys: string[]; lane: PartLane; label: string; time: number
 export type Tour = { from: number; stops: Stop[]; rest: number; lasts: number }
 
 const TURN = 0.62 // s for one stop
-const MOST = 7 // stops: with more Parts, those that come close together share one
+const MOST = 12 // stops: with more Parts, those that come close together share one
+const WAY = 6.6 // s for all of them at most: many go by a little quicker
 const INTO = 0.5 // s after a Part comes in: most have come to their place by then
 const LAST = 0.8 // s at the end, for the whole picture
 const { min, max } = Math
@@ -33,7 +34,7 @@ export function planTour(scene: { start: number; end: number }, parts: readonly 
     }
     if (groups.length <= MOST) break
   }
-  const turn = TURN / hurry
+  const turn = Math.min(TURN, WAY / groups.length) / hurry
   const stops = groups.map((group, i): Stop => {
     const { lane, label, end } = group[0]
     const start = group.at(-1)!.start

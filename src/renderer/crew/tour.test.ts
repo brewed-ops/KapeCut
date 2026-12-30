@@ -30,8 +30,8 @@ test('a new Scene is gone through from its start: each Part has its turn while i
 
 test('it is short however much there is: Parts that come close together have one turn', () => {
   const many = planTour({ start: 0, end: 10 }, Array.from({ length: 40 }, (_, i) => part(`p${i}`, i * 0.2, 10)), FPS)
-  expect(many.lasts).toBeLessThan(6)
-  expect(many.stops.length).toBeLessThanOrEqual(7)
+  expect(many.lasts).toBeLessThan(8)
+  expect(many.stops.length).toBeLessThanOrEqual(12)
   expect(many.stops.flatMap((s) => s.keys)).toHaveLength(40)
   const same = planTour({ start: 0, end: 3 }, [part('a', 0.5, 2), part('b', 0.5, 2)], FPS)
   expect(same.stops).toHaveLength(1)

@@ -61,6 +61,7 @@ What a cursor does (#118) is in its tag, beside its name, in the same type: at m
 - The tag stays clear of the clip in hand and inside the Timeline, and turns to the left where it would run out of it.
 - A colour that changes soaks in without a swing, as one that shot past would flash.
 - Reduce motion: nothing travels. The change is there, and the cursor stands beside it with its words.
+- A clip of a page that is not saved yet has a dashed line in its Lane's colour and only a faint fill. Saved, it is an ordinary clip in the same place.
 - Between two things heard a cursor rests where the last work was. It never wanders to look busy.
 - The Scene being written or checked has its Strip lit (`data-now`), also among the Scenes still to come.
 - "Follow your AI" stands in the bar under the picture, only once the user has taken over. The picture keeps its size.
@@ -106,8 +107,11 @@ measured. What was found stands on four Lanes in the colours of scenes, camera, 
 
 ## A Run
 
-While KapeCut runs the user's AI (#119) a line stands under the Stage: a small `--accent` dot that fades in and out (still with Reduce motion), what is going on in `--text`,
-what was done last in `--muted`. Stop takes Export's place in the header, quiet: `--panel-2` with a `--frame` line. The one button after a Run is the main amber one.
+While KapeCut runs the user's AI (#119) a line stands under the Stage: a small `--accent` dot that changes when something is heard from the AI and at no other time (ADR 0027), what is going on in `--text`,
+the step at hand and its time in `--muted`. Stop takes Export's place in the header, quiet: `--panel-2` with a `--frame` line. The one button after a Run is the main amber one.
+
+The same step stands at the foot of the Crew log, under a `--frame` line: the dot, the step in weight 600, its time in mono at the right, then the AI's name as a label over its own words in `--muted`. Steps that
+are over are lines above it with a hollow `--dim` dot. In a panel of 420 px or more the step is 18 px, else 14.
 
 The picture keeps its size while the AI works, answers and works again: the line has room for two lines of words, always. An answer is in normal weight, and what does not fit opens with **Read all**, which
 makes room by itself; a fault comes before what the AI said. "Noted" stands in the room under the box. Only what the user does (a long request, Read all, closing the line) moves the picture.
@@ -166,7 +170,8 @@ Where the OS cannot blur (Linux, Windows before 11 22H2: `blurs` in `src/main/se
 reduced transparency, the window paints `--bg` under the same tint: solid ink, panels slightly see-through on it.
 
 Settings itself: `docs/design/settings-reference.png` is the structure it follows (left nav, `Settings / <section>`
-header with Close, cards of rows: label and one line left, control right), drawn in these tokens.
+header with Close, cards of rows: label and one line left, control right), drawn in these tokens. An option that is on or off
+(Build the film live) has the small pill switch of the Safe zone: `--accent` on, `--muted` off.
 
 ### Captions in the film (#120)
 

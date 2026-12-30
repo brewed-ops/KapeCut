@@ -11,13 +11,13 @@ export const RUNNABLE = ['claude', 'codex'] as const
 export type AgentName = (typeof RUNNABLE)[number]
 
 /**
- * What a run says. file: '/'-separated in the Project, null when it is no file of it. resets: an ISO time. message: a plain
+ * What a run says. why: what a command is for, in the Agent's own words, when it gave any that are plain. file: '/'-separated in the Project, null when it is no file of it. resets: an ISO time. message: a plain
  * sentence for the user. detail: the program's own words, without anything that looks like a credential.
  */
 export type AgentEvent =
   | { kind: 'started' }
   | { kind: 'says'; text: string }
-  | { kind: 'does'; what: 'reads' | 'writes' | 'runs'; file: string | null }
+  | { kind: 'does'; what: 'reads' | 'writes' | 'runs'; file: string | null; why?: string }
   /** It has begun to write this file; `does` follows once all of it is there. Only Claude tells. */
   | { kind: 'begins'; what: 'writes'; file: string }
   | { kind: 'needs-sign-in'; message: string }
@@ -27,8 +27,10 @@ export type AgentEvent =
 /**
  * What is heard beside the events, for the page alone: it is in no log. types: more of the text of a Scene page while the Agent writes it, only Claude
  * tells. over: on the first piece of an Edit, the words of the file it takes the place of. thinks: what it had in hand is done, and it thinks on.
+ * thought: its own summary of the thought at hand, all of it so far, only its last MOST_THOUGHT characters. Some models give it in one piece at the end. readies: it writes a command.
+ * waits: its maker's service does not answer, and it tries again by itself.
  */
-export type AgentAside = { kind: 'types'; file: string; text: string; over?: string } | { kind: 'thinks' }
+export type AgentAside = { kind: 'types'; file: string; text: string; over?: string } | { kind: 'thinks' } | { kind: 'thought'; text: string } | { kind: 'readies' } | { kind: 'waits'; why: 'offline' | 'busy' }
 /** stopped: by the user, a closed Project or quitting. settings: the user's or their company's own hooks or settings. old:
  *  the program does not know what KapeCut asks of it. silent: nothing came for too long. wrong-plan: the account's plan does
  *  not have this program. */
@@ -97,6 +99,13 @@ const str = (v: unknown) => (typeof v === 'string' ? v : '')
 
 const TOOLS: Record<string, 'reads' | 'writes' | 'runs'> = { Read: 'reads', Glob: 'reads', Grep: 'reads', Write: 'writes', Edit: 'writes', NotebookEdit: 'writes', Bash: 'runs', PowerShell: 'runs' }
 
+const MOST_THOUGHT = 2000
+/** What a command is for, when the Agent said so in plain words: nothing with a path, a flag or a piece of code in it. */
+const purpose = (words: unknown) => {
+  const line = scrub(str(words).replace(/\s+/g, ' ').trim())
+  return line && line.length <= 120 && !/[/\\`$|<>{}=]|--|\.\w/.test(line) ? { why: line } : {}
+}
+
 const MOST_TYPED = 400_000 // characters of one page that are told while it is written; the saved file has the rest
 const isPage = (file: string) => /^[^.].*\.html?$/i.test(file) && !file.startsWith('style/')
 
@@ -137,10 +146,22 @@ export function reader(agent: AgentName, project: string, aside: (a: AgentAside)
       else type(piece)
     })
   }
+  let thought = ''
+  /** Only up to its last whole word, so that what looks like a credential is seen whole before it is told. */
+  const thinks = (more: string, whole = false) => {
+    thought = (thought + more).slice(-10 * MOST_THOUGHT)
+    const text = scrub(whole ? thought : thought.slice(0, thought.search(/\s\S*$/) + 1)).trim().slice(-MOST_THOUGHT)
+    if (text && (whole || /\s/.test(more))) aside({ kind: 'thought', text })
+  }
   const begins = (event: Any): Heard[] => {
     if (event.type === 'message_start') aside({ kind: 'thinks' })
+    if (event.type === 'content_block_stop' && thought) (thinks('', true), (thought = ''))
+    if (event.type === 'content_block_delta' && obj(event.delta).type === 'thinking_delta') thinks(str(event.delta.thinking))
     if (event.type === 'content_block_start') {
       const { type, name } = obj(event.content_block)
+      thought = ''
+      if (type === 'thinking') aside({ kind: 'thinks' })
+      if (type === 'tool_use' && Object.hasOwn(TOOLS, str(name)) && TOOLS[name] === 'runs') aside({ kind: 'readies' })
       writing = type === 'tool_use' && Object.hasOwn(TOOLS, str(name)) && TOOLS[name] === 'writes' ? { index: event.index, feed: input() } : undefined
     }
     out = []
@@ -150,6 +171,11 @@ export function reader(agent: AgentName, project: string, aside: (a: AgentAside)
   const claude = (line: Any): Heard[] => {
     if (line.type === 'system' && line.subtype === 'init') return [{ kind: 'started' }]
     if (line.type === 'stream_event') return begins(obj(line.event))
+    if (line.type === 'system' && line.subtype === 'api_retry') {
+      const status = line.error_status
+      if (status === null) aside({ kind: 'waits', why: 'offline' })
+      else if (status === 429 || status >= 500) aside({ kind: 'waits', why: 'busy' })
+    }
     if (line.type === 'rate_limit_event') {
       const { status, resetsAt } = obj(line.rate_limit_info)
       const at = status === 'rejected' && Number.isFinite(resetsAt) ? new Date(resetsAt * 1000) : null
@@ -161,7 +187,7 @@ export function reader(agent: AgentName, project: string, aside: (a: AgentAside)
         const { type, text, name, input } = obj(c)
         if (type === 'text') return says(text)
         const what = type === 'tool_use' && Object.hasOwn(TOOLS, str(name)) && TOOLS[name]
-        return what ? [{ kind: 'does', what, file: inProject(obj(input).file_path ?? obj(input).notebook_path) }] : []
+        return what ? [{ kind: 'does', what, file: inProject(obj(input).file_path ?? obj(input).notebook_path), ...(what === 'runs' && purpose(obj(input).description)) }] : []
       })
     if (line.type === 'result') {
       if (line.subtype === 'success' && !line.is_error) return [{ kind: 'done' }]
@@ -174,11 +200,14 @@ export function reader(agent: AgentName, project: string, aside: (a: AgentAside)
     if (line.type === 'thread.started') return [{ kind: 'started' }]
     if (line.type === 'turn.completed') return [{ kind: 'done' }]
     if (line.type === 'turn.failed') return [meaning('codex', str(obj(line.error).message))]
+    if (line.type === 'turn.started') aside({ kind: 'thinks' })
+    if (line.type === 'error' && (OFFLINE.test(str(line.message)) || /reconnect/i.test(str(line.message)))) aside({ kind: 'waits', why: 'offline' })
     const item = obj(line.item)
     if (line.type === 'item.started' && item.type === 'command_execution') return [{ kind: 'does', what: 'runs', file: null }]
     if (line.type === 'item.completed' && (item.type === 'command_execution' || item.type === 'file_change')) aside({ kind: 'thinks' })
     if (line.type !== 'item.completed') return [] // an 'error' line too: Codex tries again by itself, and says turn.failed when it gives up
     if (item.type === 'agent_message') return says(item.text)
+    if (item.type === 'reasoning') thinks(str(item.text), true), (thought = '')
     if (item.type === 'file_change') return list(item.changes).map((c) => ({ kind: 'does', what: 'writes', file: inProject(obj(c).path) }))
     return []
   }
@@ -260,6 +289,7 @@ export function claudeSettings(os: Os, can: Reach, own: string[] = []) {
   return {
     permissions: { allow: can.reads.map(rule), blockWritesOutsideWorkingDirectories: true, disableBypassPermissionsMode: 'disable' },
     disableAllHooks: true,
+    showThinkingSummaries: true, // its thoughts come in plain words, at no cost (ADR 0027)
     ...(os !== 'win' && {
       sandbox: {
         enabled: true,

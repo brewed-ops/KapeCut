@@ -37,6 +37,11 @@
 @import '../captions/ask.css';
 @import '../new-project/study.css';
 
+/* A film's first Scene opens the window anew (main.ts, reopenOn): the picture of before stays until the film is there, 3 s at most. A reload has none of this. */
+@view-transition { navigation: auto; }
+::view-transition-group(root), ::view-transition-old(root), ::view-transition-new(root) { animation-duration: var(--dur-stay); animation-timing-function: var(--ease-stay); }
+html[data-there]::view-transition-group(root), html[data-there]::view-transition-old(root), html[data-there]::view-transition-new(root) { animation-duration: var(--dur-press); }
+
 /* [hidden] wins over every display rule, ID rules too (#95). Layered !important beats unlayered !important, and a
    transition still runs over it, so a fade-out with display allow-discrete keeps fading. */
 @layer base { [hidden] { display: none !important; } }
@@ -305,6 +310,11 @@ header #export-status.done { flex-shrink: 1; overflow: hidden; text-overflow: el
 #change-ai { flex-shrink: 0; height: var(--control-h); padding: 0 var(--control-pad-x); border: 1.5px solid var(--frame); border-radius: 999px; background: none; color: var(--text); font: 600 var(--control-font)/var(--lead-label) var(--sans); cursor: pointer; }
 #change-ai:hover { background: var(--panel-2); }
 #change-ai:focus-visible { outline: 1.5px solid var(--accent); outline-offset: 2px; }
+/* A switch, the one beside the Stage (zone/zone.css) with room to press it */
+#live-build { flex-shrink: 0; display: grid; place-items: center; width: var(--control-h-icon); height: var(--control-h-icon); padding: 0; border: 0; border-radius: 8px; background: none; color: var(--muted); cursor: pointer; }
+#live-build:hover { background: var(--panel-2); }
+#live-build[aria-checked='true'] { color: var(--accent); }
+#live-build:focus-visible { outline: 1.5px solid var(--accent); outline-offset: -1.5px; }
 #update-action { flex-shrink: 0; white-space: nowrap; } /* a long Update failed line wraps, the button does not */
 #settings-status { margin: 0; padding: 10px 28px; border-top: 1.5px solid var(--frame); color: var(--accent); font-size: 12px; line-height: var(--lead-dense); }
 #settings-status:empty { display: none; }

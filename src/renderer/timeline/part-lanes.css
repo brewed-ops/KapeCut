@@ -38,3 +38,5 @@
 #part-lanes button > .point::before { content: ''; position: absolute; inset: 3px; border-radius: 1px; background: var(--on-crew); rotate: 45deg; }
 #part-lanes button > .point:is(:hover, .here)::before { background: var(--accent); box-shadow: 0 0 0 1px var(--on-crew); }
 #part-lanes button > .point:focus::before { background: var(--accent); box-shadow: 0 0 0 1.5px var(--on-crew), 0 0 0 2.5px var(--text); }
+/* A Part whose page is still being written (ADR 0022): dashed, as what is to come is, in its Lane's colour. Nothing can be done with it yet. */
+#part-lanes .unsaved { border: 1.5px dashed var(--lane); box-shadow: none; background: color-mix(in srgb, var(--lane) 20%, var(--panel-2)); color: var(--text); pointer-events: none; }

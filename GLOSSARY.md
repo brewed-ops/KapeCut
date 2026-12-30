@@ -211,7 +211,7 @@ The AI coding tool the user builds and fixes Scenes with: Claude Code, Codex, Op
 _Avoid_: Claude (except for what only Claude Code has), AI, bot, model
 
 **Crew**:
-The eight named cursors that show the Agent's work by job: scenes, layout, type, camera, light, sound, code and review. A job, not a count of AIs: one Agent may do all eight, and one member may show two cursors.
+The eight named cursors that show the Agent's work by job: scenes, layout, type, camera, light, sound, code and review. A job, not a count of AIs: one Agent may do all eight, and one member may show several cursors at once.
 _Avoid_: agents, bots, swarm
 
 **Connect your AI**:
@@ -226,6 +226,14 @@ _Avoid_: session, task, process
 A save of the Agent carried out by the Crew: each thing that changed is seen where it was and is taken to where it is now (ADR 0022). Only what really changed, after it changed: the film never waits for it.
 _Avoid_: animation, transition, Replay build (that one is staged)
 
+**Unsaved clip**:
+A Part of a page the Agent is still writing, on the Timeline as soon as its entry is whole in the text: dashed, and no part of the film (ADR 0022). The saved page takes its place.
+_Avoid_: ghost, preview, draft
+
+**Live build**:
+The Agent saves a long Scene in steps, its Parts first and then their drawing, so the user sees it being built (ADR 0022). On at first; "Build the film live" in Settings > General turns it off, and then no prompt asks for steps and each Scene is saved once. Live cursors, in the Crew menu, is another switch: whether the arrows show what is saved.
+_Avoid_: live mode, streaming, Replay build (that one is staged)
+
 **At work**:
 What one cursor is while a **Run** goes on: out of the dock, at the Scene or the page the Agent has in hand, with a few words of what was heard from it. Between two things heard it rests there.
 _Avoid_: busy, idle
@@ -235,7 +243,7 @@ The Stage, the Code panel and the playhead going along with a **Run**: to the Sc
 _Avoid_: auto-play, live mode; Follow (a way to begin a film, from a Reference video)
 
 **Crew log**:
-The list of what the Crew did, a line per file the Agent saved or per line of its **Activity log**, beside Notes as a tab of the same panel. KapeCut's own saves get no line.
+The list of what the Agent did in a **Run** and what the Crew did, step by step, with the step at hand at its foot (ADR 0027). Lines of the **Activity log** that came at once are one row. Beside Notes as a tab of the same panel. KapeCut's own saves get no line.
 _Avoid_: history, activity feed
 
 **Activity log**:
@@ -365,7 +373,7 @@ _Avoid_: Claude status, presence, online
 How long without activity before the Agent status turns idle: 15 minutes by default, set in Settings as idle minutes (1 to 120).
 
 **Settings**:
-The app-wide options, in a panel File > Settings opens: General (idle minutes, recent Projects), Appearance (the Theme), Setup (the encoder and tool checks) and Updates. Kept in `settings.json` in KapeCut's app data folder, beside the recent Projects list.
+The app-wide options, in a panel File > Settings opens: General (the AI, idle minutes, the Live build, recent Projects), Appearance (the Theme), Setup (the encoder and tool checks) and Updates. Kept in `settings.json` in KapeCut's app data folder, beside the recent Projects list.
 
 **Theme**:
 The app's palette: Dark (the default), Light (cool grey-white), Coffee (cream and amber), Glass (dark, see-through to the desktop), or System (Dark or Light, whichever the OS uses, followed live). Set in Settings > Appearance. Scenes are not themed.

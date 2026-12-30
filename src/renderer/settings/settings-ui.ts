@@ -16,7 +16,7 @@ export const showSettingsRecent = (recent: HTMLElement[]) =>
   $('settings-recent').replaceChildren(...(recent.length ? recent : [Object.assign(document.createElement('span'), { textContent: 'None yet' })]))
 
 /**
- * Settings, File > Settings, a modal panel (#114): General (the AI, idle minutes, recent Projects,
+ * Settings, File > Settings, a modal panel (#114): General (the AI, idle minutes, whether the film is built live, recent Projects,
  * buttons the caller built), Appearance (the theme), Setup (the encoder and tool checks) and Updates (the version, the
  * launch check's result and its one button). Values are saved in settings.json by main, which checks them.
  */
@@ -86,6 +86,22 @@ export function wireSettings(recent: HTMLElement[], settings: Settings) {
       say('')
     } catch (e) {
       input.value = String(idleMinutes)
+      say(errorText(e))
+    }
+  })
+
+  // Whether the AI is asked for steps (ADR 0022): each prompt reads it when it is made, so a Run that goes on is not changed.
+  const live = $('live-build')
+  const showLive = (on: boolean) => live.setAttribute('aria-checked', String(on))
+  showLive(!settings.liveBuildOff)
+  live.addEventListener('click', async () => {
+    const was = live.getAttribute('aria-checked') === 'true'
+    showLive(!was)
+    try {
+      showLive(await kapecut.settings.setLiveBuild(!was))
+      say(document.body.hasAttribute('data-running') ? 'Your AI is at work. This counts the next time you start it.' : '')
+    } catch (e) {
+      showLive(was)
       say(errorText(e))
     }
   })

@@ -2,7 +2,7 @@ import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'n
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, expect, it } from 'vitest'
-import { BACKGROUND, blurs, CLEAR, ground, readSettings, withIdleMinutes, withCrewSounds, withLiveCursors, withSafeZone, withSnapping, withTheme, writeSettings, type Settings } from './settings'
+import { BACKGROUND, blurs, CLEAR, ground, readSettings, withIdleMinutes, withCrewSounds, withLiveBuild, withLiveCursors, withSafeZone, withSnapping, withTheme, writeSettings, type Settings } from './settings'
 
 it("the window's ground is --bg of each palette in tokens.css", () => {
   const tokens = readFileSync(new URL('../renderer/styles/tokens.css', import.meta.url), 'utf8')
@@ -93,6 +93,20 @@ it('keeps live cursors turned off, and says nothing while they are on', () => {
   }
   expect(withLiveCursors(off, true)).toEqual(DEFAULTS)
   for (const bad of [undefined, 1, 'false']) expect(() => withLiveCursors(DEFAULTS, bad)).toThrow()
+})
+
+it('keeps building the film live turned off, and says nothing while it is on', () => {
+  const file = join(folder(), 'settings.json')
+  const off = withLiveBuild(DEFAULTS, false)
+  for (const [saved, liveBuildOff] of [[off, true], [withLiveBuild(off, true), undefined], [{ ...DEFAULTS, liveBuildOff: 'yes' }, undefined]] as const) {
+    writeFileSync(file, JSON.stringify({ version: 2, ...saved }))
+    expect(readSettings(file)).toEqual({ ...DEFAULTS, liveBuildOff })
+  }
+  expect(withLiveBuild(off, true)).toEqual(DEFAULTS)
+  // Two switches, each on its own
+  expect(withLiveCursors(off, false)).toEqual({ ...DEFAULTS, liveBuildOff: true, cursorsOff: true })
+  expect(withLiveBuild(withLiveCursors(off, false), true)).toEqual({ ...DEFAULTS, cursorsOff: true })
+  for (const bad of [undefined, 1, 'false']) expect(() => withLiveBuild(DEFAULTS, bad)).toThrow()
 })
 
 it('keeps Crew sounds turned off, and says nothing while they are on', () => {

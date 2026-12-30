@@ -3,6 +3,7 @@ import type { PartLane } from '../viewer/parts'
 import type { Change, FilmNow, PartNow } from './changes'
 import { boxOf, lies, type Box, type Load, type LoadGoal } from './load'
 import type { Cursor, CursorId, Goal, Point } from './motion'
+import { inView, type Span } from './reveal'
 
 /**
  * A save, carried out by the Crew (#118). The film is changed already when this starts: the disk and the page have the new one,
@@ -25,26 +26,35 @@ export type Places = {
   /** A Scene's tile and a colour of the film, where they show. */
   tile(file: string): Box | undefined
   swatch(colour: string): Point | undefined
+  /** Where a new Part is taken from, in px of the track; left out: it is drawn out where it lies. */
+  from?(): Box | undefined
   /** Where a member lives. */
   seat(id: CursorId): Point
   cursor(id: CursorId): Cursor | null
   load(name: string): Load | undefined
   tap(id: CursorId, power: number, mark?: boolean): void
   still(): boolean
+  /** What shows of the Timeline's rows, in px of the track, and how to bring others into view. Left out: all of them show. */
+  rows?: { view(): Span; /** It may be scrolled now. */ may(): boolean; /** Scrolls to these, the first of them for certain. */ show(rows: readonly Span[]): void }
 }
 /** What a load is drawn as. thing: a block of the Timeline. card: that block in the air, or one that is gone. piece: a box in the picture. drop: a colour. */
 export type Drawn = { as: 'thing' | 'card' | 'piece' | 'drop'; goal: LoadGoal; thing?: Thing; key: string; colour?: string; member?: CursorId }
 
-type Act = { id: CursorId; change: Change; says: string; told: string }
+/** inside: the new Scene it is in, which is set down first. */
+type Act = { id: CursorId; change: Change; says: string; told: string; inside?: string }
 type Run = Generator<Goal | null, void, number>
 type Kept = Partial<Record<keyof PartEdit, unknown>>
 
-const MOST = 6 // things carried by hand in one show; the rest go to their places by themselves, together
-const EACH = 3 // of them by one cursor
-const NEXT = 0.3 // s between two cursors that set off
+const MOST = 48 // things carried by hand in one show; the rest go to their places by themselves, together
+const TOLD = 6 // of them are read out by name
+const CALM = 3 // by one cursor with reduced motion, where each stands beside what it did
+const NEXT = 0.13 // s between two cursors that set off
+/** Who works on a Lane: as many hands as it takes, up to all of these. */
+const HANDS: Record<PartLane, readonly CursorId[]> = { layout: ['timeline-layout', 'second-layout', 'third-layout'], type: ['timeline-type', 'second-type', 'third-type'], camera: ['timeline-camera', 'second-camera'], light: ['timeline-light', 'second-light'] }
 const CARD = 150 // px a new Scene is wide at most while it is carried
 const LONG = 9 // s, then it is over whatever is still on its way
 const LAG = 1 // s a show may fall behind on a computer that is too slow for it, before what is true takes its place
+const GROUP = 2.5 // s the Timeline stays with one group of rows at least, before it scrolls to those that wait
 const TRIAL = 0.25 // the same for the show after one that did, until one gets to its end
 const { min, max, hypot, abs } = Math
 const clamp = (x: number, a = 0, b = 1) => min(b, max(a, x))
@@ -57,12 +67,15 @@ export const short = (words: string, most = 18) => {
 /** A Scene page as people say it. */
 export const pageName = (file: string) => file.replace(/^.*\//, '').replace(/\.html?$/i, '').replace(/[-_]+/g, ' ').trim()
 
-const ORDER = ['strip removed', 'strip moved', 'strip cut', 'strip added', 'part removed', 'part moved', 'part cut', 'part added', 'part place', 'part words', 'part colour', 'sound removed', 'sound moved', 'sound cut', 'sound added', 'strip other', 'part other', 'sound other']
+const ORDER = ['strip removed', 'strip moved', 'strip cut', 'strip added', 'part removed', 'part moved', 'part cut', 'part added', 'part place', 'part words', 'part colour', 'part drawn', 'sound removed', 'sound moved', 'sound cut', 'sound added', 'strip other', 'part other', 'sound other']
 
-/** Who carries what, in the order it is seen. seen: whether a Part is in the picture now, as then its place, words and colour are changed there. */
-export function plan(changes: readonly Change[], before: FilmNow, after: FilmNow, seen: (key: string) => boolean): { acts: Act[]; more: number } {
+/**
+ * Who carries what, in the order it is seen. seen: whether a Part is in the picture now, as then its place, words and colour are changed there.
+ * has: how much each hand has to do already. still: one hand of a kind, and few things.
+ */
+export function plan(changes: readonly Change[], before: FilmNow, after: FilmNow, seen: (key: string) => boolean, { has = new Map<CursorId, number>(), still = false } = {}): { acts: Act[]; more: number } {
   const all = [...changes].sort((a, b) => ORDER.indexOf(`${a.on} ${a.kind}`) - ORDER.indexOf(`${b.on} ${b.kind}`))
-  const count = new Map<CursorId, number>()
+  const count = new Map(has)
   const acts: Act[] = []
   let more = 0
   for (const change of all) {
@@ -74,14 +87,18 @@ export function plan(changes: readonly Change[], before: FilmNow, after: FilmNow
     const full = part ? part.label : on === 'strip' ? pageName(it.file) : it.file.replace(/^.*\//, '')
     const name = short(full)
     const inPicture = !!part && seen(key)
-    const id: CursorId =
+    const first: CursorId =
       on === 'strip' ? 'timeline-scenes'
       : on === 'sound' ? 'timeline-sound'
       : kind === 'colour' ? (inPicture || part!.lane !== 'light' ? 'stage-light' : 'timeline-light')
-      : (kind === 'words' || kind === 'place') && inPicture ? `stage-${part!.lane}`
+      : (kind === 'words' || kind === 'place' || kind === 'drawn') && inPicture ? `stage-${part!.lane}`
       : `timeline-${part!.lane}`
-    const n = count.get(id) ?? 0
-    if (acts.length >= MOST || n >= EACH) {
+    const busy = (id: CursorId) => count.get(id) ?? 0
+    // Drawings are placed in the picture by as many hands as clips are on the Timeline
+    const hands = !part || still ? [first] : first.startsWith('timeline-') ? HANDS[part.lane] : kind === 'drawn' ? [first, ...HANDS[part.lane].slice(1)] : [first]
+    const id = hands.reduce((a, b) => (busy(b) < busy(a) ? b : a))
+    const n = busy(id)
+    if (acts.length >= (still ? TOLD : MOST) || (still && n >= CALM)) {
       more++
       continue
     }
@@ -96,6 +113,7 @@ export function plan(changes: readonly Change[], before: FilmNow, after: FilmNow
       : kind === 'words' ? ['changing the words', `Changed the words to “${full}”`]
       : kind === 'colour' ? ['changing the colour', `Changed the colour of “${full}”`]
       : kind === 'place' ? [`placing “${name}”`, `Placed “${full}” anew`]
+      : kind === 'drawn' ? [`drawing “${name}”`, `Drew “${full}”`]
       : [`changing “${name}”`, `Changed “${full}”`]
     acts.push({ id, change, says, told: told.replace(/\s+/g, ' ') })
   }
@@ -143,7 +161,9 @@ const plain = (v: unknown): v is number => typeof v === 'number'
 
 export function createShow(at: Places) {
   let time = 0
-  let acts: { act: Act; run?: Run; done: boolean; since: number; goal: Goal | null }[] = []
+  type Doing = { act: Act; run?: Run; done: boolean; since: number; goal: Goal | null; /** When it began to wait for its row, and how often that was scrolled to. */ asked: number; tries: number }
+  let acts: Doing[] = []
+  let [clock, stays] = [0, 0] // s, over all shows: now, and until when the Timeline is not scrolled again
   const drawn = new Map<string, Drawn>()
   let loose = false // the clips that only make room are on their way
   let [lag, longest] = [0, 0] // s this show is behind the wall clock, and the most a single Frame added to that
@@ -151,6 +171,8 @@ export function createShow(at: Places) {
   let most = LAG
   const sets = new Map<string, { key: string; at: number }[]>() // the Parts that open once their Scene lies there
   const free = new Map<string, number>() // when one that waits goes by itself
+  let brisk = 1 // how much quicker a hand is that has more to do after this
+  let ends = LONG
   const held = new Set<string>() // Parts that wait for open(): their Scene is gone through first (tour.ts)
   /** The values the picture has of a Part instead of its own, and the words on its clip. */
   const values = new Map<string, { file: string; id: string; now: Kept }>()
@@ -170,11 +192,11 @@ export function createShow(at: Places) {
       if (!goal) return
       t += yield goal
       const c = hand(id)
-      if (c && !c.homing && hypot(c.x - goal.x, c.y - goal.y) < near && hypot(c.vx, c.vy) < slow) return
+      if (c && !c.homing && hypot(c.x - goal.x, c.y - goal.y) < near * brisk && hypot(c.vx, c.vy) < slow * brisk * brisk) return
     }
   }
   function* rest(seconds: number, place: () => Goal | null): Run {
-    for (let t = 0; t < seconds; ) t += yield place()
+    for (let t = 0; t < seconds / brisk; ) t += yield place()
   }
   const release = (name: string) => {
     const d = drawn.get(name)
@@ -302,7 +324,7 @@ export function createShow(at: Places) {
   }
   const block = (key: string): Goal | null => {
     const thing = at.thing(key)
-    if (!thing) return null
+    if (!thing || (at.rows && !inView(thing.box, at.rows.view()))) return null
     const [o, b] = [at.track(), shownAs(key) ?? thing.box]
     return { x: o.x + b.l + min(wide(b) * 0.6, 120), y: o.y + (b.t + b.b) / 2, above: thing.lane === 'strip' }
   }
@@ -320,7 +342,11 @@ export function createShow(at: Places) {
     const name = `piece ${key}`
     const d = drawn.get(name)
     if (!d) return yield* touch(id, key)
-    const corner = (b: Box) => ({ x: d.goal.origin.x + b.r - 4, y: d.goal.origin.y + b.b - 4 })
+    // Its corner, or where it leaves the picture: the hand stays in that
+    const [end, stage] = [d.goal.rest, at.stage()]
+    const share = (a: number, b: number, most = Infinity) => clamp((min(b, most) - 4 - a) / (b - a || 1), 0.1)
+    const [fx, fy] = [share(end.l, end.r, stage?.w), share(end.t, end.b, stage?.h)]
+    const corner = (b: Box) => ({ x: d.goal.origin.x + b.l + wide(b) * fx, y: d.goal.origin.y + b.t + (b.b - b.t) * fy, onStage: true })
     yield* reach(id, () => corner(shownAs(name)!), 1.3, 16, 240)
     const from = shownAs(name)!
     at.tap(id, 0.7)
@@ -333,7 +359,7 @@ export function createShow(at: Places) {
       const all = dx * dx + dy * dy
       const k = all < 1 ? 1 : clamp(((c.x - start.x) * dx + (c.y - start.y) * dy) / all)
       const size = { w: wide(from) + (wide(to) - wide(from)) * k, h: from.b - from.t + (to.b - to.t - from.b + from.t) * k }
-      d.goal = { ...d.goal, way: 'hand', by: id, size, grip: { x: size.w - 4, y: size.h - 4 } }
+      d.goal = { ...d.goal, way: 'hand', by: id, size, grip: { x: size.w * fx, y: size.h * fy } }
     }
     yield* rest(0.14, () => (hold(), start))
     letLoose()
@@ -416,11 +442,27 @@ export function createShow(at: Places) {
     if (kind === 'removed') return takeAway(id, key)
     if (kind === 'moved') return carry(id, key)
     if (kind === 'cut') return stretch(id, key)
-    if (kind === 'added') return change.on === 'strip' ? setDown(id, key) : drawOut(id, key)
+    if (kind === 'added') return change.on === 'strip' || drawn.get(key)?.as === 'card' ? setDown(id, key) : drawOut(id, key)
     if (kind === 'words') return type(id, key, change.was, change.now)
     if (kind === 'colour') return colour(id, key, change.was, change.now)
-    if (kind === 'place') return place(id, key)
+    if (kind === 'place' || kind === 'drawn') return place(id, key)
     return touch(id, key)
+  }
+
+  /** The row it is done in; undefined for work in the picture. */
+  const rowOf = ({ act: { id, change }, goal }: Doing): Box | undefined => {
+    if (!at.rows || id.startsWith('stage-') || goal?.onStage || drawn.has(`piece ${change.key}`)) return
+    return change.kind === 'removed' ? drawn.get(`gone ${change.key}`)?.goal.rest : at.thing(change.key)?.box
+  }
+  /** Nobody can see its row: it is done, without a hand. */
+  const unseen = (a: Doing) => {
+    const { key } = a.act.change
+    a.done = true
+    for (const [name, d] of drawn) if (name === key || name === `gone ${key}` || (name.startsWith('gone ') && d.goal.along === `gone ${key}`)) drawn.delete(name), free.delete(name)
+    for (const p of sets.get(key) ?? []) free.set(p.key, time)
+    sets.delete(key)
+    labels.delete(key)
+    letLoose()
   }
 
   const clear = () => {
@@ -432,8 +474,13 @@ export function createShow(at: Places) {
     values.clear()
     labels.clear()
     time = lag = longest = 0
+    ends = LONG
     loose = late = false
   }
+
+  /** This Scene lies in its place on the Timeline. */
+  const landed = (key: string) => !['wait', 'hand'].includes(drawn.get(key)?.goal.way ?? '')
+  const waits = ({ change, inside }: Act) => held.has(change.key) || (inside !== undefined && !landed(inside))
 
   return {
     /**
@@ -441,14 +488,26 @@ export function createShow(at: Places) {
      * painted. One in the middle of a show joins it: what is in the air goes on from there. toured: new Scenes whose Parts wait for open().
      */
     save(before: FilmNow, after: FilmNow, changes: readonly Change[], was: ReadonlyMap<string, Thing>, now: readonly Thing[], toured: ReadonlySet<string> = new Set()): { told: string[]; more: number } {
-      const { acts: next, more } = plan(changes, before, after, (key) => !!at.shown(key))
-      if (!next.length) return { told: [], more }
-      if (!acts.some((a) => !a.done)) [time, lag, longest, loose, late] = [0, 0, 0, false, false]
+      const still = at.still()
+      // The Parts that came with a new Scene are drawn out by hand too, once it lies there. One that was seen before (unsaved-ui.ts) is in its place
+      const fresh = new Set(changes.filter((c) => c.on === 'strip' && c.kind === 'added').map((c) => c.key))
+      const laid = new Set(now.map((t) => t.key))
+      const inside = still ? [] : after.parts.filter((p) => fresh.has(p.strip) && laid.has(p.key) && !was.has(p.key))
+      const all = [...changes, ...inside.map((p): Change => ({ on: 'part', key: p.key, kind: 'added' }))]
+      const has = new Map<CursorId, number>()
+      for (const a of acts) if (!a.done) has.set(a.act.id, (has.get(a.act.id) ?? 0) + 1)
+      const { acts: next, more: left } = plan(all, before, after, (key) => !!at.shown(key), { has, still })
+      if (!next.length) return { told: [], more: left }
+      const within = new Map(inside.map((p) => [p.key, p.strip]))
+      for (const a of next) if (within.has(a.change.key)) a.inside = within.get(a.change.key)
+      const named = next.filter((a) => a.inside === undefined).map((a) => a.told)
+      const [told, more] = [named.slice(0, TOLD), max(0, named.length - TOLD) + (inside.length ? 0 : left)]
+      if (!acts.some((a) => !a.done)) [time, lag, longest, loose, late, ends] = [0, 0, 0, false, false, LONG]
+      else ends = max(ends, time + LONG)
       // Work on something that is changed again is taken up anew, by the cursor that has it now
       acts = acts.filter((a) => !a.done && !next.some((n) => n.change.key === a.act.change.key && n.change.kind === a.act.change.kind))
-      acts.push(...next.map((act) => ({ act, done: false, since: 0, goal: null })))
-      const told = next.map((a) => a.told)
-      if (at.still()) return { told, more }
+      acts.push(...next.map((act) => ({ act, done: false, since: 0, goal: null, asked: clock, tries: 0 })))
+      if (still) return { told, more }
 
       const origin = at.track()
       const kindOf = new Map(next.map((a) => [`${a.change.on} ${a.change.key} ${a.change.kind}`, a]))
@@ -473,7 +532,12 @@ export function createShow(at: Places) {
         }
         const from = thing.lane === 'strip' ? thing.key : strip
         const own = [...kindOf.values()].some((a) => a.change.key === key && a.change.kind === 'added')
-        if (thing.lane === 'strip' && own) {
+        const start = own ? at.from?.() : undefined
+        if (start && thing.lane !== 'strip') drawn.set(key, { as: 'card', key, thing, goal: { from: start, rest: box, origin, way: 'wait', open: 0 } })
+        else if (thing.lane !== 'strip' && own) {
+          drawn.set(key, { as: 'thing', key, thing, goal: { from: { ...box, r: box.l + min(8, wide(box)) }, rest: box, origin, way: 'wait', open: 0 } })
+          if (from !== undefined && toured.has(from)) held.add(key)
+        } else if (thing.lane === 'strip' && own) {
           const file = after.strips.find((s) => s.key === key)?.file ?? ''
           const tile = at.tile(file)
           const start = tile ? moved(tile, -origin.x, -origin.y) : moved({ ...box, r: box.l + min(60, wide(box)) }, 0, -64)
@@ -486,8 +550,7 @@ export function createShow(at: Places) {
           drawn.set(key, { as: 'thing', key, thing, goal: { from: box, rest: box, origin, way: 'wait', open: 0 } })
           const list = sets.get(from) ?? sets.set(from, []).get(from)!
           list.push({ key, at: min(0.4, list.length * 0.035) })
-        } else if (own) drawn.set(key, { as: 'thing', key, thing, goal: { from: { ...box, r: box.l + min(8, wide(box)) }, rest: box, origin, way: 'wait', open: 0 } })
-        else if (isNew.has(key) || (from !== undefined && newStrips.has(from))) {
+        } else if (isNew.has(key) || (from !== undefined && newStrips.has(from))) {
           // One of many: it opens by itself
           drawn.set(key, { as: 'thing', key, thing, goal: { from: box, rest: box, origin, way: 'wait', open: 0 } })
           free.set(key, time + 0.5 + 0.6 * uneven(box.l + box.t))
@@ -517,6 +580,12 @@ export function createShow(at: Places) {
         if (change.kind === 'words') kept().text = labels.get(key) ?? change.was
         if (change.kind === 'words') labels.set(key, change.was)
         if (change.kind === 'colour') kept().color = change.was
+        if (change.kind === 'drawn') {
+          // Its frame is pulled open over it, from its corner
+          const b = pieceBox(part, stage.k)
+          if (b) drawn.set(`piece ${key}`, { as: 'piece', key, member: `timeline-${part.lane}`, goal: { from: { ...b, r: b.l + min(18, wide(b)), b: b.t + min(18, b.b - b.t) }, rest: b, origin: { x: stage.x, y: stage.y }, way: 'wait' } })
+          continue
+        }
         if (change.kind !== 'place') continue
         const [a, b] = [pieceBox(had, stage.k), pieceBox(part, stage.k)]
         if (!a || !b) continue
@@ -557,6 +626,7 @@ export function createShow(at: Places) {
         return {}
       }
       time += seconds
+      clock += seconds
       const origin = at.track()
       const stage = at.stage()
       for (const [name, d] of drawn) {
@@ -587,8 +657,25 @@ export function createShow(at: Places) {
       const goals: Partial<Record<CursorId, Goal | null>> = {}
       let before = -Infinity
       const busy = new Set<CursorId>()
+      // Only where one can see it. What is out of view waits until the hands are done in the rows that show; with no scrolling, it is just there
+      const view = at.rows?.view()
+      const away = (a: Doing) => {
+        const row = rowOf(a)
+        return row && !inView(row, view!) ? row : undefined
+      }
+      const next: Doing[] = []
+      for (const a of view ? acts : []) {
+        if (a.done || (!a.run && waits(a.act)) || !away(a)) continue
+        // A new Scene is gone through at its own pace, and a drawing is seen in the picture: no scrolling for those
+        if (a.run || a.tries > 1 || a.act.inside !== undefined || a.act.change.kind === 'drawn' || !at.rows!.may()) unseen(a)
+        else next.push(a)
+      }
+      const enough = next.some((a) => clock - a.asked > GROUP) // no more is begun here
       for (const a of acts) {
         if (a.done) continue
+        if (!a.run && (waits(a.act) || next.includes(a) || (enough && rowOf(a)))) continue
+        const { id } = a.act
+        brisk = 1 + min(1.1, 0.28 * (acts.reduce((n, b) => n + Number(!b.done && b.act.id === id), 0) - 1))
         if (!a.run) {
           if (busy.has(a.act.id) || time < before + NEXT) {
             busy.add(a.act.id)
@@ -605,12 +692,23 @@ export function createShow(at: Places) {
         busy.add(a.act.id)
         if (a.goal) goals[a.act.id] ??= a.goal
       }
+      if (next.length && clock >= stays && !acts.some((a) => a.run && !a.done && rowOf(a))) {
+        at.rows!.show(next.map((a) => away(a)!))
+        stays = clock + GROUP
+        next[0].tries++
+        for (const a of acts) a.asked = clock
+      }
+      // A clip that waits is taken from where the page is written by then
+      for (const a of next) {
+        const [d, from] = [drawn.get(a.act.change.key), at.from?.()]
+        if (d?.as === 'card' && from) d.goal = { ...d.goal, from }
+      }
       if (acts.every((a) => a.done)) {
         letLoose()
         most = LAG // it kept up
       }
       for (const [key, { now }] of values) if (!Object.keys(now).length) values.delete(key) // the film's own again
-      if (!held.size && time > LONG + 1.2 * acts.length) clear()
+      if (!held.size && time > ends + 1.2 * acts.length) clear()
       return goals
     },
     loads: (): Record<string, LoadGoal> => Object.fromEntries([...drawn].map(([name, d]) => [name, d.goal])),
@@ -622,30 +720,38 @@ export function createShow(at: Places) {
     },
     /** Parts of a Scene that is gone through come in now; without keys, all that still wait. */
     open(keys: Iterable<string> = [...held]) {
-      for (const key of keys) if (held.delete(key)) free.set(key, time)
-      if (!held.size) time = min(time, LONG) // what a long way through took is no reason to cut the last ones short
+      for (const key of keys) if (held.delete(key) && !acts.some((a) => !a.done && a.act.change.key === key)) free.set(key, time) // else its hand comes for it
+      if (!held.size) ends = max(ends, time) // what a long way through took is no reason to cut the last ones short
     },
-    /** This Scene lies in its place on the Timeline. */
-    landed: (key: string) => !['wait', 'hand'].includes(drawn.get(key)?.goal.way ?? ''),
+    landed,
+    /** The user's hand is on this one: it is in its place, now, and nobody carries it. */
+    drop(key: string) {
+      for (const a of acts) if (a.act.change.key === key) a.done = true
+      for (const name of [key, `piece ${key}`, `drop ${key}`]) drawn.delete(name), free.delete(name)
+      for (const p of sets.get(key) ?? []) free.set(p.key, time)
+      for (const of of [held, sets, values, labels]) of.delete(key)
+      if (acts.every((a) => a.done)) letLoose()
+    },
     drawn: drawn as ReadonlyMap<string, Drawn>,
     values: values as ReadonlyMap<string, { file: string; id: string; now: Kept }>,
     labels: labels as ReadonlyMap<string, string>,
-    /** The things of the Timeline were laid out anew by something else: what is in the air goes to where they are now. */
-    laid(now: readonly Thing[]) {
+    /** The things of the Timeline were laid out anew by something else: what is in the air goes to where they are now. zoom: how much wider a second is. */
+    laid(now: readonly Thing[], zoom = 1) {
       const origin = at.track()
       const there = new Map(now.map((t) => [t.key, t]))
       for (const [name, d] of drawn) {
         if (d.as === 'piece' || d.as === 'drop' || name.startsWith('gone ')) continue
         const thing = there.get(name)
         if (!thing) drawn.delete(name)
-        else [d.thing, d.goal] = [thing, { ...d.goal, rest: thing.box, origin }]
+        else [d.thing, d.goal] = [thing, { ...d.goal, rest: thing.box, origin, ...(zoom !== 1 && d.as === 'thing' && { from: { ...d.goal.from, l: d.goal.from.l * zoom, r: d.goal.from.r * zoom } }) }]
       }
     },
     /** The picture is the film's own again, now: it plays, or another moment is on screen. */
     leavePicture() {
-      for (const [name, d] of drawn) if (d.as === 'piece') drawn.delete(name)
+      const gone = new Set<string>()
+      for (const [name, d] of drawn) if (d.as === 'piece') (gone.add(d.key), drawn.delete(name))
       values.clear()
-      for (const a of acts) if (a.act.id.startsWith('stage-') && a.act.change.on === 'part') a.done = true
+      for (const a of acts) if (a.act.change.on === 'part' && (a.act.id.startsWith('stage-') || gone.has(a.act.change.key))) a.done = true
       for (const key of [...labels.keys()]) if (acts.every((a) => a.done || a.act.change.key !== key)) labels.delete(key)
       for (const [name, d] of drawn) if (d.as === 'drop') drawn.delete(name)
     },

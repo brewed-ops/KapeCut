@@ -26,7 +26,7 @@ the Agent is connected, then in the Crew menu.
 | How Claude checks it has the open Project | **Session file** in KapeCut's app data, naming the open Project. The prompts name it; Claude reads it before every job and asks the user when it names another folder |
 | What turns "Connected" on | **Handshake**: Claude writes `.kapecut/claude.json` in the Project right after the check |
 | An empty folder | **Opens as a Project in set-up state**: Files live, Scenes and Timeline wait for Claude, Export disabled. project.json comes from Claude |
-| Settings | **Built now**, bottom left: a modal panel (#114) with General (idle minutes, recent Projects), Appearance (theme) and Setup (encoder, ffmpeg and tool checks, moved out of the footer) |
+| Settings | **Built now**, bottom left: a modal panel (#114) with General (your AI, idle minutes, Build the film live, recent Projects), Appearance (theme) and Setup (encoder, ffmpeg and tool checks, moved out of the footer) |
 | Notes and Pencil | **Labelled buttons** with their key, in the viewer title bar beside Connect Claude |
 | Copy Prompt covers | **Open Notes only**; disabled when none are open |
 | Window frame | **Frameless**: KapeCut's header is the title bar (drag area), with its own minimise / maximise / close; the File/Edit menu bar is hidden, its shortcuts still work |

@@ -118,10 +118,10 @@ export type Run = {
 }
 
 /**
- * Runs an Agent on one job in the Project folder (ADR 0016). on hears each event, exactly one End last; aside what is no event. text is the user's
+ * Runs an Agent on one job in the Project folder (ADR 0016). on hears each event, exactly one End last; aside what is no event; alive that anything at all came from it. text is the user's
  * and goes in on standard input: no command line has it.
  */
-export function runAgent(o: { agent: AgentName; program: string; args: string[]; env: NodeJS.ProcessEnv; project: string; text: string; on: (e: AgentEvent) => void; aside?: (a: AgentAside) => void; silence?: number; settle?: number }): Run {
+export function runAgent(o: { agent: AgentName; program: string; args: string[]; env: NodeJS.ProcessEnv; project: string; text: string; on: (e: AgentEvent) => void; aside?: (a: AgentAside) => void; alive?: () => void; silence?: number; settle?: number }): Run {
   let finish!: (end: End) => void
   const ended = new Promise<End>((done) => (finish = done))
   let over = false
@@ -207,6 +207,7 @@ export function runAgent(o: { agent: AgentName; program: string; args: string[];
       if (!skipping && rest.trim()) line(rest)
       ;(rest = ''), (skipping = false)
     }
+    if (!ending && !over) o.alive?.()
   })
   let errors = ''
   p.stderr!.on('data', (data: Buffer) => (heard(), (errors = (errors + data).slice(-4000))))

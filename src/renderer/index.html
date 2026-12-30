@@ -72,6 +72,7 @@
         <ul class="tips">
           <li><b>Templates</b> are ready-made looks. Pick one before you start, or give your film another one later in <span class="button-name">Templates</span>, beside Library.</li>
           <li><span class="button-name">Replay build</span> shows the Crew putting your finished film together again, then plays it large. Nice to record. <span class="button-name">Crew sounds</span> in the Crew menu turns its sounds off.</li>
+          <li><b>In a hurry?</b> Turn off <span class="button-name">Build the film live</span> under Settings in the File menu. Your AI then saves each Scene once. It usually finishes sooner, but the first picture comes later.</li>
           <li>You use another AI program beside KapeCut? <span class="button-name">Connect my AI program</span> in the Crew menu.</li>
         </ul>
         </section>
@@ -103,6 +104,10 @@
               <div class="row">
                 <div><label for="idle-minutes">Idle minutes</label><p id="idle-hint">The header says that your AI is idle after this long with no activity.</p></div>
                 <input id="idle-minutes" type="number" min="1" max="120" step="1" required aria-describedby="idle-hint" />
+              </div>
+              <div class="row">
+                <div><span id="live-build-label">Build the film live</span><p id="live-build-hint">On, your AI saves the film in steps and you watch it grow. Off, it saves each Scene once: it usually finishes sooner and uses less of your AI plan, but the first picture comes later. The arrows have a switch of their own: Live cursors, in the Crew menu.</p></div>
+                <button id="live-build" role="switch" aria-checked="true" aria-labelledby="live-build-label" aria-describedby="live-build-hint"><i aria-hidden="true"></i></button>
               </div>
             </div>
             <h2>Projects</h2>
@@ -271,8 +276,17 @@
       <!-- The Crew log (#76): crew/live-ui.ts -->
       <section class="window" id="crew-log" aria-label="Crew log" data-tab="Crew log" data-place="log">
         <div class="titlebar"><span class="title">Crew log</span></div>
-        <p id="crew-empty">Each file your AI saves gets a line here.</p>
+        <p id="crew-empty">What your AI does shows here, step by step.</p>
         <div id="crew-lines" role="log" aria-label="Crew log" tabindex="0"><ol id="crew-list"></ol></div>
+        <!-- What it does now (ADR 0027): agent/telling-ui.ts. Not read out by itself: a step is, once it is over -->
+        <div id="tells" role="group" aria-label="What your AI does now" hidden>
+          <i aria-hidden="true"></i>
+          <p id="tells-now"></p>
+          <span id="tells-since"></span>
+          <p id="tells-note" hidden></p>
+          <img id="tells-picture" alt="The picture it looks at" decoding="async" hidden />
+          <div id="tells-own"><span id="tells-who" hidden></span><p id="tells-words" hidden></p></div>
+        </div>
       </section>
       <aside class="window notes" id="notes" aria-label="Notes" data-tab="Notes" data-place="log">
         <div class="titlebar"><span class="title">Notes</span><span class="eyebrow" id="notes-told" role="status"></span><span class="eyebrow file">notes.json</span><button id="hide-done" class="filter" aria-pressed="false" aria-label="Hide done Notes" title="Hide done Notes"><svg data-icon="eye-off"></svg></button></div>
