@@ -1,9 +1,10 @@
 import { expect, test, type Page } from '@playwright/test'
 import { execFileSync } from 'node:child_process'
-import { chmodSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { basename, delimiter, join, resolve } from 'node:path'
 import { standInSpeech } from '../main/stand-in-speech'
+import { fakeAgent } from './fake-agent'
 import { answerSave, launch } from './launch'
 
 // Captions from what is said in the user's clips (#120, ADR 0023). What hears is a stand-in, fetched from a server here: "Good morning. This is Lumon, a
@@ -189,8 +190,7 @@ async function withNew(way: RegExp, standIn: string, run: (on: { page: Page; dir
   const [dir, bin, userData] = ['Film', 'bin', 'user'].map((n) => join(root, n))
   for (const d of [dir, bin]) mkdirSync(d)
   const agent = resolve('src/main/stand-in-agent.mjs')
-  if (process.platform === 'win32') writeFileSync(join(bin, 'claude.cmd'), `@ECHO off\r\n"${process.execPath}" "${agent}" %*\r\n`)
-  else (writeFileSync(join(bin, 'claude'), `#!/bin/sh\nexec "${process.execPath}" "${agent}" "$@"\n`), chmodSync(join(bin, 'claude'), 0o755))
+  fakeAgent(bin, agent)
   const clip = join(root, 'talk.mp4')
   ffmpeg('-f', 'lavfi', '-i', 'testsrc=s=90x160:r=30:d=5', '-f', 'lavfi', '-i', 'sine=d=5:f=300', '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-c:a', 'aac', clip)
   const env = { ...server.env, PATH: bin + delimiter + process.env.PATH, STAND_IN: standIn, ...(standIn === 'study' && { STAND_IN_DIR: bin }) }

@@ -2,14 +2,14 @@
 // Writes, each in dark and light, at 1280 x 900 and at 1000 x 600 (min): first (what is to come), grows, asked (what waits), ready (with a fault), answers,
 // changing, answered (a long answer) and read-all.
 // The Agent is the stand-in; no account is used.
-import { chmodSync, mkdirSync, mkdtempSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { delimiter, join, resolve } from 'node:path'
+import { fakeAgent } from '../src/e2e/fake-agent.ts'
 import { launch } from './launch.mjs'
 const out = resolve(process.argv[2] ?? 'test-results/build'); mkdirSync(out, { recursive: true })
 const root = mkdtempSync(join(tmpdir(), 'kc-ui-')), [dir, bin, user] = ['Slow Coffee', 'bin', 'user'].map((n) => (mkdirSync(join(root, n)), join(root, n)))
-if (process.platform === 'win32') writeFileSync(join(bin, 'claude.cmd'), `@ECHO off\r\n"${process.execPath}" "${resolve('src/main/stand-in-agent.mjs')}" %*\r\n`)
-else (writeFileSync(join(bin, 'claude'), `#!/bin/sh\nexec "${process.execPath}" "${resolve('src/main/stand-in-agent.mjs')}" "$@"\n`), chmodSync(join(bin, 'claude'), 0o755))
+fakeAgent(bin, resolve('src/main/stand-in-agent.mjs'))
 const app = await launch(dir, { userData: user, env: { PATH: bin + delimiter + process.env.PATH, STAND_IN: 'film' } })
 const page = await app.firstWindow()
 const shoot = async (name) => { for (const [s, w, h] of [['big', 1280, 900], ['min', 1000, 600]]) for (const theme of ['dark', 'light']) { await page.setViewportSize({ width: w, height: h }); await page.evaluate((t) => (document.documentElement.dataset.theme = t), theme); await page.waitForTimeout(250); await page.screenshot({ path: join(out, `${name}-${s}-${theme}.png`) }) } }

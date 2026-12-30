@@ -2,9 +2,10 @@
 // second saved whole as ChatGPT does, then an Edit, a command and KapeCut's check. A clip of the window, and pictures of it. About a minute.
 // Usage: node scripts/shot-live-follow.mjs [outDir]   (default: test-results/live-follow). Build first. Writes: live.mp4, sheet-*.jpg (a picture a second), check.jpg (its end)
 import { execFileSync } from 'node:child_process'
-import { chmodSync, mkdirSync, mkdtempSync, readdirSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readdirSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { delimiter, join, resolve } from 'node:path'
+import { fakeAgent } from '../src/e2e/fake-agent.ts'
 import { launch } from './launch.mjs'
 
 const out = resolve(process.argv[2] ?? 'test-results/live-follow')
@@ -71,8 +72,7 @@ writeFileSync(join(streams, 'live.json'), JSON.stringify([
   { runs: 'ls', wait: 1500 },
 ]))
 const stand = resolve('src/main/stand-in-agent.mjs')
-writeFileSync(join(bin, 'claude'), `#!/bin/sh\nexec "${process.execPath}" "${stand}" "$@"\n`)
-chmodSync(join(bin, 'claude'), 0o755)
+fakeAgent(bin, stand)
 
 const [W, H] = (process.env.SIZE ?? '1440x900').split('x').map(Number)
 const app = await launch(dir, { userData: user, env: { PATH: bin + delimiter + process.env.PATH, STAND_IN: 'live', STAND_IN_STREAMS: streams } })

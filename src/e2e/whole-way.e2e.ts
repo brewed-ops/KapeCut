@@ -1,9 +1,10 @@
 import { expect, test, type ElectronApplication, type Page } from '@playwright/test'
 import { execFileSync } from 'node:child_process'
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { basename, delimiter, join, resolve } from 'node:path'
 import { standInSpeech } from '../main/stand-in-speech'
+import { fakeAgent } from './fake-agent'
 import { answerSave, launch } from './launch'
 import { native, pick } from './menu'
 
@@ -39,8 +40,7 @@ async function walk(way: string, standIn: string, run: (on: On) => Promise<unkno
   const root = mkdtempSync(join(tmpdir(), 'kapecut-walk-'))
   const [videos, bin, userData, says] = ['videos', 'bin', 'user', 'says'].map((name) => join(root, name))
   for (const d of [videos, bin, says]) mkdirSync(d)
-  if (process.platform === 'win32') writeFileSync(join(bin, 'claude.cmd'), `@ECHO off\r\n"${process.execPath}" "${STAND_IN}" %*\r\n`)
-  else (writeFileSync(join(bin, 'claude'), `#!/bin/sh\nexec "${process.execPath}" "${STAND_IN}" "$@"\n`), chmodSync(join(bin, 'claude'), 0o755))
+  fakeAgent(bin, STAND_IN)
   const ff = (...args: string[]) => execFileSync('ffmpeg', ['-v', 'error', '-y', ...args], { timeout: 60_000 })
   const shot = (colour: string, x: number) => ['-f', 'lavfi', '-i', `color=${colour}:s=270x480:r=30:d=0.8,drawbox=x=${x}:y=90:w=110:h=190:c=0xf3e3c8:t=fill`]
   ff(...shot('0x6b2f1f', 20), ...shot('0x27443c', 90), ...shot('0xe0b04a', 140), '-filter_complex', 'concat=n=3', '-pix_fmt', 'yuv420p', join(root, 'nice.mp4'))

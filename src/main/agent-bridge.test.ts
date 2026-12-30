@@ -1,4 +1,4 @@
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -6,6 +6,7 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 
 const { handlers } = vi.hoisted(() => ({ handlers: new Map<string, (...a: unknown[]) => unknown>() }))
 vi.mock('./app-sender', () => ({ handle: (name: string, fn: (...a: unknown[]) => unknown) => handlers.set(name, fn) }))
+import { fakeAgent } from '../e2e/fake-agent'
 import { handleAgent, type AgentNews } from './agent-bridge'
 
 vi.setConfig({ testTimeout: 30_000, hookTimeout: 30_000 }) // each run starts Node, slow on a busy machine
@@ -23,11 +24,7 @@ beforeEach(() => {
   project = join(root, 'film')
   const bin = join(root, 'bin')
   for (const dir of [project, bin, join(root, 'data')]) mkdirSync(dir)
-  if (process.platform === 'win32') writeFileSync(join(bin, 'claude.cmd'), `@ECHO off\r\n"${process.execPath}" "${at('stand-in-agent.mjs')}" %*\r\n`)
-  else {
-    writeFileSync(join(bin, 'claude'), `#!/bin/sh\nexec "${process.execPath}" "${at('stand-in-agent.mjs')}" "$@"\n`)
-    chmodSync(join(bin, 'claude'), 0o755)
-  }
+  fakeAgent(bin, at('stand-in-agent.mjs'))
   vi.stubEnv('PATH', bin)
   vi.stubEnv('MY_TOKEN', 'sk-secret-123456')
   ;(answer = true), (asked = []), (news = [])

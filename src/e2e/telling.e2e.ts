@@ -1,8 +1,9 @@
 import { expect, test, type Page } from '@playwright/test'
-import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { delimiter, join, resolve } from 'node:path'
 import type { crew } from '../renderer/crew/crew-ui'
+import { fakeAgent } from './fake-agent'
 import { launch } from './launch'
 
 // What the user's AI does is said the whole time, the same in the Crew log, under the Stage and at the cursor (ADR 0027). The AI is the stand-in.
@@ -27,8 +28,7 @@ test('a long thought, with words and without, a page as it is written, a picture
   const [dir, bin, streams, userData] = ['Film', 'bin', 'streams', 'user'].map((name) => join(root, name))
   for (const d of [dir, bin, streams, join(dir, 'footage')]) mkdirSync(d)
   const stand = resolve('src/main/stand-in-agent.mjs')
-  if (process.platform === 'win32') writeFileSync(join(bin, 'claude.cmd'), `@ECHO off\r\n"${process.execPath}" "${stand}" %*\r\n`)
-  else (writeFileSync(join(bin, 'claude'), `#!/bin/sh\nexec "${process.execPath}" "${stand}" "$@"\n`), chmodSync(join(bin, 'claude'), 0o755))
+  fakeAgent(bin, stand)
   writeFileSync(join(dir, 'footage', 'shop.png'), DOT)
   writeFileSync(
     join(streams, 'live.json'),

@@ -1,7 +1,8 @@
 import { expect, test } from '@playwright/test'
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { delimiter, join, resolve } from 'node:path'
+import { fakeAgent } from './fake-agent'
 import { launch } from './launch'
 
 // KapeCut checks the film the AI changed in a hidden window of its own (ADR 0021), so nothing of it is felt in the editor.
@@ -18,8 +19,7 @@ test('the check says which Scene it is at and finds what is wrong, while the edi
   const root = mkdtempSync(join(tmpdir(), 'kapecut-look-e2e-'))
   const [dir, bin] = ['Film', 'bin'].map((n) => join(root, n))
   for (const d of [join(dir, '.kapecut'), bin]) mkdirSync(d, { recursive: true })
-  if (process.platform === 'win32') writeFileSync(join(bin, 'claude.cmd'), `@ECHO off\r\n"${process.execPath}" "${STAND_IN}" %*\r\n`)
-  else (writeFileSync(join(bin, 'claude'), `#!/bin/sh\nexec "${process.execPath}" "${STAND_IN}" "$@"\n`), chmodSync(join(bin, 'claude'), 0o755))
+  fakeAgent(bin, STAND_IN)
   writeFileSync(join(dir, '.kapecut', 'brief.json'), JSON.stringify({ version: 1, way: 'scratch', notes: 'coffee' }))
   writeFileSync(join(dir, 'first-pour.html'), page(`${SLOW} g.fillText('Half of this is out', 200, 600)`))
   writeFileSync(join(dir, 'spills.html'), page(`if (!t && location.search.includes('look=')) console.error('the cup is gone'); g.fillText('Fine', 200, 600)`))
@@ -69,8 +69,7 @@ test('a Scene that makes each letter soft for every picture is told to the AI as
   const root = mkdtempSync(join(tmpdir(), 'kapecut-heavy-e2e-'))
   const [dir, bin] = ['Film', 'bin'].map((n) => join(root, n))
   for (const d of [join(dir, '.kapecut'), bin]) mkdirSync(d, { recursive: true })
-  if (process.platform === 'win32') writeFileSync(join(bin, 'claude.cmd'), `@ECHO off\r\n"${process.execPath}" "${STAND_IN}" %*\r\n`)
-  else (writeFileSync(join(bin, 'claude'), `#!/bin/sh\nexec "${process.execPath}" "${STAND_IN}" "$@"\n`), chmodSync(join(bin, 'claude'), 0o755))
+  fakeAgent(bin, STAND_IN)
   writeFileSync(join(dir, '.kapecut', 'brief.json'), JSON.stringify({ version: 1, way: 'scratch', notes: 'coffee' }))
   writeFileSync(join(dir, 'first-pour.html'), page(`g.fillText('Half of this is out', 200, 600); g.filter = 'blur(4px)'; for (let i = 0; i < 40; i++) g.fillText('o', 100 + (i % 10) * 60, 900 + 90 * Math.floor(i / 10)); g.filter = 'none'`))
   writeFileSync(join(dir, 'project.json'), JSON.stringify({ name: 'Pour', size: { w: 1080, h: 1920 }, fps: 30, scenes: ['first-pour.html'] }))

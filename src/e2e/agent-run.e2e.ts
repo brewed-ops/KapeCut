@@ -1,7 +1,8 @@
 import { expect, test, type ElectronApplication } from '@playwright/test'
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { delimiter, join, resolve } from 'node:path'
+import { fakeAgent } from './fake-agent'
 import { launch } from './launch'
 
 // What needs the real app: the question before another Project opens, the page's reload and quitting. No screen has the runner
@@ -32,11 +33,7 @@ test('an Agent KapeCut started: another Project asks first, a reload keeps it, q
     return dir
   })
   mkdirSync(bin)
-  if (process.platform === 'win32') writeFileSync(join(bin, 'claude.cmd'), `@ECHO off\r\n"${process.execPath}" "${STAND_IN}" %*\r\n`)
-  else {
-    writeFileSync(join(bin, 'claude'), `#!/bin/sh\nexec "${process.execPath}" "${STAND_IN}" "$@"\n`)
-    chmodSync(join(bin, 'claude'), 0o755)
-  }
+  fakeAgent(bin, STAND_IN)
   const { app, page } = await launch({ project: film, waitForExport: false, env: { PATH: bin + delimiter + process.env.PATH } })
   let pids: number[] = []
   try {

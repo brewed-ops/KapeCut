@@ -3,9 +3,10 @@
 // Usage: [SIZE=1440x900] node scripts/shot-telling.mjs [wide|tall] [dark|light|coffee|glass] [outDir] [--clip]   (default: tall dark test-results/telling). Build first.
 // Writes <shape>-<theme>-{thinking,writing,looking,command,checking,done}.png, and telling.mp4 with --clip.
 import { execFileSync } from 'node:child_process'
-import { chmodSync, mkdirSync, mkdtempSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { delimiter, join, resolve } from 'node:path'
+import { fakeAgent } from '../src/e2e/fake-agent.ts'
 import { launch } from './launch.mjs'
 
 const [shape = 'tall', theme = 'dark', to = 'test-results/telling'] = process.argv.slice(2).filter((a) => !a.startsWith('--'))
@@ -61,8 +62,7 @@ writeFileSync(join(streams, 'live.json'), JSON.stringify([
   { write: 'project.json', text: film('first-pour.html', 'open-early.html') },
   { write: '.kapecut/activity.jsonl', text: lines('first-pour.html', WORDS[0]) + lines('open-early.html', WORDS[1]), wait: 2500 },
 ]))
-writeFileSync(join(bin, 'claude'), `#!/bin/sh\nexec "${process.execPath}" "${resolve('src/main/stand-in-agent.mjs')}" "$@"\n`)
-chmodSync(join(bin, 'claude'), 0o755)
+fakeAgent(bin, resolve('src/main/stand-in-agent.mjs'))
 const ff = (...args) => execFileSync('ffmpeg', ['-v', 'error', '-y', ...args], { timeout: 60_000 })
 mkdirSync(join(dir, 'footage'))
 ff('-f', 'lavfi', '-i', 'testsrc2=size=640x400', '-frames:v', '1', join(dir, 'footage', 'shop.png'))

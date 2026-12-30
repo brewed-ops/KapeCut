@@ -2,9 +2,10 @@
 // Writes, each in dark and light, at 1280 x 900 and at 1000 x 600 (-min): measuring, first (the AI is about to look), half, stopped, used-up, unsure (a moment nobody is sure of), done, json; and cuts (60 of them), long (what the
 // Follow screen says of a long video). The videos are drawn here.
 import { execFileSync } from 'node:child_process'
-import { chmodSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { delimiter, join, resolve } from 'node:path'
+import { fakeAgent } from '../src/e2e/fake-agent.ts'
 import { launch } from './launch.mjs'
 
 const out = resolve(process.argv[2] ?? 'test-results/study')
@@ -12,8 +13,7 @@ mkdirSync(out, { recursive: true })
 const root = mkdtempSync(join(tmpdir(), 'kapecut-study-shots-'))
 const [bin, says, src] = ['bin', 'says', 'src'].map((n) => (mkdirSync(join(root, n)), join(root, n)))
 const standIn = resolve('src/main/stand-in-agent.mjs')
-if (process.platform === 'win32') writeFileSync(join(bin, 'claude.cmd'), `@ECHO off\r\n"${process.execPath}" "${standIn}" %*\r\n`)
-else (writeFileSync(join(bin, 'claude'), `#!/bin/sh\nexec "${process.execPath}" "${standIn}" "$@"\n`), chmodSync(join(bin, 'claude'), 0o755))
+fakeAgent(bin, standIn)
 
 const ff = (...args) => execFileSync('ffmpeg', ['-v', 'error', '-y', ...args], { timeout: 60_000 })
 const block = (c, x, y, w, h) => `drawbox=x=${x}:y=${y}:w=${w}:h=${h}:c=${c}:t=fill`

@@ -1,8 +1,9 @@
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
+import { fakeAgent } from '../../e2e/fake-agent'
 import type { Ask, Fault, Seen } from '../../renderer/agent/film'
 
 const { handlers } = vi.hoisted(() => ({ handlers: new Map<string, (...a: unknown[]) => unknown>() }))
@@ -52,11 +53,7 @@ beforeEach(() => {
   writeFileSync(join(project, 'stand-in.txt'), 'film')
   const stand = at('../stand-in-agent.mjs')
   for (const name of ['claude', 'codex'])
-    if (process.platform === 'win32') writeFileSync(join(bin, `${name}.cmd`), `@ECHO off\r\n"${process.execPath}" "${stand}" %*\r\n`)
-    else {
-      writeFileSync(join(bin, name), `#!/bin/sh\nexec "${process.execPath}" "${stand}" "$@"\n`)
-      chmodSync(join(bin, name), 0o755)
-    }
+    fakeAgent(bin, stand, name)
   vi.stubEnv('PATH', bin)
   ;(asks = []), (edited = 0), (waited = 0), (refused = 0)
   open()
