@@ -15,10 +15,10 @@ end, and for nothing else. A small film has as many steps as a large one shows, 
 
 - **From empty to finished, in the order of the film.** A Part comes to the Timeline and in a picture of its own to the Stage at the same time. No picture is shown twice, and the Stage only goes forward.
 - **In the order it was made, where that is known.** `replay/history.ts` puts down what each save changed: what came and went, which times, words, colours, sizes, places and easings were given another value, which Parts got their drawing or another one
-  (a long Scene is saved in steps, ADR 0022), when, and whether the AI, KapeCut's check or the user did it. A replay then shows each correction once, from the value there was to the one there is. One that was taken back is not shown, and where the last known
+  (a long Scene is saved in steps, ADR 0022; one that was saved whole comes with all that is in it), when, and whether the AI, KapeCut's check or the user did it. A replay then shows each correction once, from the value there was to the one there is. One that was taken back is not shown, and where the last known
   value is not the film's own nothing is said. Without a history the film is told from what it is, and no correction is spoken of.
 - **No arrow goes where nothing is seen.** The code, the list of Parts and the easing are those of one Scene or Part at a time, so an arrow works there only while they are its own. A row of the Timeline that is out of view gets
-  none: they would hang at its edge.
+  none, by the live Crew's own rule (`crew/reveal.ts`, ADR 0022): its clip is just in its place, and its Part is worked on in the picture. A Replay never scrolls the Timeline.
 - **The history is small and stays here**: `.kapecut/film/history.json` in the Project, at most 150 saves, 600 values and 1 MB, written whole and one after the other. It is read as anybody's file: checked, and
   as good as none when it is wrong. No Export and no Template has a file of that folder. A film that is only opened gets none, and one of more than 1500 things has none. A change made while KapeCut was closed is put down without the replay saying who made it.
 

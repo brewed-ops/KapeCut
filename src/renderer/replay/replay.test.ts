@@ -491,6 +491,26 @@ test('a film saved in steps is built in those steps: all its Parts first, then e
   expect(own).toEqual(['TITLE', 'END', 'WELL', 'BARN', 'TREE'])
 })
 
+test('a film saved a whole Scene at a time is told as that: a Scene with all that is in it, then the next, and nothing drawn later or put right', () => {
+  const files = ['one.html', 'two.html', 'three.html']
+  const scenes = files.map((file, i) => ({ file, start: i * 4, end: i * 4 + 4 }))
+  const parts = files.flatMap((file, scene) => Array.from({ length: 7 }, (_, i) => word(`${file[0]}${i}`, scene * 4 + i * 0.4, { file, scene, end: scene * 4 + 3.9, to: scene * 4 + 3.9 })))
+  const now = (n: number) => filmNow(scenes.slice(0, n) as unknown as typeof rows, parts.filter((p) => p.scene < n), (p) => ({ ...p.box, text: p.label, size: 90 }), [])
+  const text = (file: string) => parts.filter((p) => p.file === file).map((p) => `draw.${p.id} = () => 1`).join('\n')
+  let h: History | null = null
+  for (const n of [1, 2, 3]) h = withFilm(h, now(n), 'ai', n, true, drawsOf(new Map(files.slice(0, n).map((f) => [f, text(f)]))))
+  expect(h!.saves.map((s) => [s.came.length, s.drew.length, s.redrew.length, s.fixed.length])).toEqual([[8, 0, 0, 0], [8, 0, 0, 0], [8, 0, 0, 0]])
+  const film: Film = { ...told(), duration: 12, scenes, parts, story: null }
+  const [plan, plain] = [planReplay({ ...film, story: storyOf(h, now(3)) }), planReplay(film)]
+  expect(plan.steps.filter((s) => / fix | drawn/.test(s.what))).toEqual([])
+  const lands = scenes.map((_, i) => plan.clips.flatMap((c, n) => (n === i || parts[n - 3]?.scene === i ? [c.land] : [])))
+  expect(Math.max(...lands[0])).toBeLessThanOrEqual(Math.min(...lands[1]))
+  expect(Math.max(...lands[1])).toBeLessThanOrEqual(Math.min(...lands[2]))
+  // As rich as without a history: it is the same order
+  expect(plan.steps.length).toBeGreaterThan(300)
+  expect(Math.abs(plan.steps.length - plain.steps.length)).toBeLessThan(20)
+})
+
 test('of many Parts none is drawn before one of an earlier save, and nothing is done to one on the Stage before it is drawn', () => {
   // Long ones that are in each other's pictures, saved in another order than that of the film
   const parts = Array.from({ length: 24 }, (_, i) => ({ ...word(`P${i}`, 0.3 * i), end: 0.3 * i + 5, to: 0.3 * i + 5, lane: 'layout' as const }))

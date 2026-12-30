@@ -3,6 +3,8 @@ import { colour, type Kind } from '../code/colour'
 import type { PartEdit } from '../viewer/edits'
 import { crew } from '../crew/crew-ui'
 import type { Look } from '../crew/draw'
+import { inView } from '../crew/reveal'
+import { wireReveal } from '../crew/reveal-ui'
 import type { Sounds } from '../crew/sound-ui'
 import { $ } from '../dom'
 import { askFirst, menusChanged, provide } from '../menus/commands'
@@ -77,6 +79,7 @@ export function wireReplay(o: Wiring) {
   const layer = Object.assign(document.createElement('div'), { id: 'replay-stage', hidden: true })
   layer.innerHTML = `<canvas class="film" aria-hidden="true" hidden></canvas><div class="cover"><span class="eyebrow">Empty Stage</span><button class="key" aria-label="Return: replay the build">return \u21b5</button><p class="offer">to replay the build</p></div>`
   stage.append(layer)
+  const rows = wireReveal(() => false, crew.still) // only which are in view: a replay never scrolls
   // That this is a replay: in the Stage's title row, never over the picture
   const now = Object.assign(document.createElement('div'), { id: 'replay-now' })
   now.innerHTML = '<span class="badge">Replay<span>, crew building</span></span>'
@@ -130,9 +133,9 @@ export function wireReplay(o: Wiring) {
     const before = { time: tr.time, focus: document.activeElement as HTMLElement | null, file: $('code-file').textContent }
     const tabsBack = o.keepTabs()
     const viewBack = o.showAll()
-    // A row that lies under the fold gets no arrow
-    const fold = rectOf(scroll)
-    const under = (r: Rect | null | undefined) => !!r && !!fold && (r.y + r.h / 2 > fold.y + fold.h || r.y + r.h / 2 < fold.y)
+    // A row that is out of view gets no arrow, by the rule of the live Crew: on the way through a build its clip is just in its place (ADR 0022)
+    const view = rows.view(0)
+    const under = (r: Rect | null | undefined) => !!r && !inView({ t: r.y, b: r.y + r.h }, view)
     const clipRow = (p: FilmPart): Rect | null => {
       const own = o.clip(p)
       return own ? { x: 0, y: own.top, w: 0, h: own.bottom - own.top } : rectOf(track.querySelector(`[data-lane="${p.lane}"]`))
