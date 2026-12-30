@@ -29,7 +29,7 @@ older than the film. Dates cannot rule that out, so none is looked at: a record 
 
 | In the key | How it is known |
 |---|---|
-| each file the Scene got: itself, scripts, modules, pictures, clips, fonts, the Style, one that was not there | the window has a session of its own, so all that is asked for in it is for a picture (`src/main/ahead-seen.ts`). It is what the page says it loaded, and all that was asked for while it drew, as a worker says nothing. The sum is of the very bytes it was given; of a clip, which is read in parts, of the file, if that did not change meanwhile |
+| each file the Scene got: itself, scripts, modules, pictures, clips, fonts, the Style, one that was not there | each page in that window opens under an address of its own, `/page-<n>/project/...`, and all it loads by a relative one has that too: modules, what a stylesheet names, a worker, a clip. So each request says whose it is; one by an address from the root counts for every page that is open (`src/main/ahead-seen.ts`). The browser itself tells nothing of files with KapeCut's kind of address. The sum is of the very bytes the page was given; of a clip, which is read in parts, of the file, if that did not change meanwhile |
 | hand edits, captions, the ground | in one text, as above |
 | KapeCut | the sum of all its pages and `kc-parts.js`, the version of Electron, the processor, light or dark, the size of the Design and of the picture, fps |
 
@@ -51,6 +51,6 @@ what the card gives (22 to 25 pictures a second in the heaviest Scene of the fil
 without a file is in no key: installed or removed while KapeCut is closed, Play shows the one before until something else changes. A Project folder that was moved or renamed is drawn anew.
 
 Considered: a second, small page of the Scene in the editor (it blocks the editor while it draws, and a heavy Scene is not in time at a small size either); a video file made of the film (its colours shift, and one change makes
-all of it anew); two windows at once (one card does the work of both: 42 instead of 47 ms a picture on average); pictures kept by the dates
+all of it anew); two windows at once (one card does the work of both: 34 instead of 39 ms a picture on average, and twice the memory); pictures kept by the dates
 of the files (a copy, an unpacked folder or a clock put back has any date); the whole Project folder in one key (one saved Scene would cost all of them); larger pictures (half the
 size of the film took 36 s instead of 22 for the same film, and in motion looks the same).

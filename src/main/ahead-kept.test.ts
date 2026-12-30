@@ -32,16 +32,16 @@ function film(more: { most?: number; free?: number } = {}) {
       return new Response('', { status: 404 })
     }
   }
-  /** Draws a.html: its page asks for `files`, `quietly` for those it does not say, and gives a picture for each of `ats`. */
-  const draw = async ({ files = ['shared.js'], quietly = [] as string[], ats = ['0.00000'], given = 'own', set = 'one', file = 'a.html', during = () => {} } = {}) => {
+  /** Draws a.html: its page asks for `files`, `rooted` for those by an address from the root, and gives a picture for each of `ats`. */
+  const draw = async ({ files = ['shared.js'], rooted = [] as string[], ats = ['0.00000'], given = 'own', set = 'one', file = 'a.html', during = () => {} } = {}) => {
     const kept = open()
     await kept.find(dir, file, set, given, fileOf) // as the editor does before it has anything drawn
     const seen = aheadSeen(serve, fileOf)
-    const from = seen.mark()
-    for (const f of [file, ...files, ...quietly]) await seen.serve(new Request(`kapecut://app/project/${f}?v=1`, f.endsWith('.mp4') ? { headers: { range: 'bytes=0-1' } } : {}))
+    for (const f of [file, ...files, ...rooted.map((f) => `/${f}`)])
+      await seen.serve(new Request(`kapecut://app${f[0] === '/' ? '' : '/page-1'}/project/${f.replace(/^\//, '')}?v=1`, f.endsWith('.mp4') ? { headers: { range: 'bytes=0-1' } } : {}))
     during()
     const record = kept.record(dir, file, set, given)
-    const needs = seen.needs(file, files, from, from)()
+    const needs = seen.needs(1)
     needs.catch(() => {})
     for (const at of ats) record.add(needs, { at, bytes: new TextEncoder().encode(`picture ${at}`) as Uint8Array<ArrayBuffer> })
     await record.done()
@@ -67,7 +67,7 @@ describe('pictures from before', () => {
     ['a picture in a folder', 'pictures/cup.png', { files: ['pictures/cup.png'] }],
     ['a font', 'style/face.woff2', { files: ['style/face.woff2'] }],
     ['a clip it reads a part of', 'clip.mp4', { files: ['clip.mp4'] }],
-    ['a file its page does not say it loads', 'worker.js', { quietly: ['worker.js'] }],
+    ['a file by an address from the root', 'top.js', { rooted: ['top.js'] }],
   ])('are not used once %s holds something else, whatever its date and size say', async (_what, file, drawn) => {
     const f = film()
     if (!['a.html', 'shared.js', 'clip.mp4'].includes(file)) f.put(file, 'before')
@@ -135,21 +135,36 @@ describe('pictures from before', () => {
   })
 })
 
-describe('what another window was given', () => {
-  it('a file that held two things while a Scene was drawn: nobody can tell which it got', async () => {
+describe('what a page of the window was given', () => {
+  it('is what that page asked for, also while another one drew, and what nobody can tell whose it is', async () => {
+    const f = film()
+    f.put('b.html', 'scene b')
+    const seen = aheadSeen(f.serve, f.fileOf)
+    const get = (url: string) => seen.serve(new Request(`kapecut://app/${url}`)).then((r) => r.text())
+    const files = async (page: number) => [...(await seen.needs(page)).keys()].sort()
+    expect(await get('page-1/project/a.html?v=1')).toBe('scene a')
+    await get('page-2/project/b.html')
+    await get('page-1/project/shared.js') // late
+    await get('page-2/kc-video.js')
+    expect([await files(1), await files(2)]).toEqual([['a.html', 'shared.js'], ['b.html']])
+    await get('project/clip.mp4')
+    await get('page-3/project/a.html')
+    expect([await files(1), await files(2), await files(3)]).toEqual([['a.html', 'clip.mp4', 'shared.js'], ['b.html', 'clip.mp4'], ['a.html']])
+    await expect(seen.needs(4)).rejects.toThrow()
+  })
+
+  it('cannot be told when a file held two things for it; a page that opens later is told what it got', async () => {
     const f = film()
     const seen = aheadSeen(f.serve, f.fileOf)
-    const get = (file: string) => seen.serve(new Request(`kapecut://app/project/${file}`))
-    await get('a.html')
-    await get('shared.js')
+    const get = (url: string) => seen.serve(new Request(`kapecut://app/${url}`))
+    await get('page-1/project/a.html')
+    await get('page-1/project/shared.js')
     f.put('shared.js', 'newer')
-    await get('shared.js')
-    await expect(seen.needs('a.html', ['shared.js'], 0, 0)()).rejects.toThrow('shared.js')
-    const from = seen.mark()
-    await get('a.html')
-    await get('shared.js')
-    expect((await seen.needs('a.html', ['shared.js'], from, from)()).size).toBe(2) // a page that opened since
-    await expect(seen.needs('a.html', ['never-asked.js'], from, from)()).rejects.toThrow('never-asked.js')
+    await get('page-1/project/shared.js')
+    await expect(seen.needs(1)).rejects.toThrow('shared.js')
+    await get('page-2/project/a.html')
+    await get('page-2/project/shared.js')
+    expect((await seen.needs(2)).size).toBe(2)
   })
 })
 

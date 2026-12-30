@@ -35,6 +35,7 @@ const KINDS: Record<string, Kind> = {
   clip: { file: 'clip.mp4', page: (red) => scene(red, `<script src="/kc-video.js"></script><script>const video = kcVideo('clip.mp4'); window.ready = video.ready</script>`, `async (t) => ((${read})(await video.frameAt(t)) > 130 ? 200 : 60)`), put: clip },
   font: { file: 'face.woff2', page: (red) => scene(red, `<style>@font-face { font-family: face; src: url(face.woff2) }</style><script>window.ready = document.fonts.load('20px face')</script>`, `() => (g.font = '100px face', g.measureText('iiii').width > 200 ? 60 : 200)`), put: (path, blue) => copyFileSync(FONTS[blue === 60 ? 0 : 1], path) },
   Style: { file: 'style/look.css', page: (red) => scene(red, '<link rel="stylesheet" href="style/look.css">', `() => getComputedStyle(document.documentElement).getPropertyValue('--blue').trim()`), put: text((b) => `:root { --blue: ${b} }`) },
+  root: { file: 'top.js', page: (red) => scene(red, '<script src="/project/top.js"></script>', '() => top_'), put: text((b) => `const top_ = ${b}`) },
   worker: { file: 'paint.js', page: (red) => scene(red, `<script>let own; const w = new Worker('paint.js'); window.ready = new Promise((r) => (w.onmessage = (e) => ((own = e.data), r())))</script>`, '() => own'), put: text((b) => `postMessage(${b})`) },
 }
 const kinds = Object.values(KINDS)

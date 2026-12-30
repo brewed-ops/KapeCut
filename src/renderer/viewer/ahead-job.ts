@@ -32,8 +32,6 @@ export const atKey = (at: number) => at.toFixed(5)
 /** What the preload gives the page of that window (src/preload/look.ts). */
 export type AheadBridge = {
   onAsk(cb: (id: number, ask: AheadAsk) => void): void
-  /** Before it begins with one: what is asked for from here on is for that. */
-  turn(id: number): Promise<void>
-  /** loaded: the addresses of all the Scene's page loaded so far. */
-  answer(id: number, answer: AheadAnswer, loaded: string[]): void
+  /** page: the Scene's page that drew it, by the number in its address (src/main/ahead-seen.ts). undefined: none opened. */
+  answer(id: number, answer: AheadAnswer, page?: number): void
 }

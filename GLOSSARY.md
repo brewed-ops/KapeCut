@@ -152,7 +152,7 @@ The panel in the middle that shows the picture at the Project time on screen, fi
 _Avoid_: viewer, preview, canvas
 
 **Drawn ahead**:
-Of a Scene too heavy to draw in time: small pictures of its Frames, made in a hidden window and kept in memory, which Play shows in its place. Paused, the Stage shows the Scene itself (ADR 0025). Never in an Export.
+Of a Scene too heavy to draw in time: small pictures of its Frames, made in a hidden window and kept for the next time the film is opened, as long as nothing they show has changed. Play shows them in its place. Paused, the Stage shows the Scene itself (ADR 0025). Never in an Export.
 _Avoid_: cache, proxy, preview, pre-render
 
 **Scenes grid**:
