@@ -1,4 +1,4 @@
-import { readFile, rename, rm, stat, writeFile } from 'node:fs/promises'
+import { readFile, rename, rm, stat, writeFile, type FileHandle } from 'node:fs/promises'
 import { closeSync, fstatSync, openSync, readFileSync, renameSync, statSync } from 'node:fs'
 import { basename, dirname, resolve } from 'node:path'
 import { setTimeout as sleep } from 'node:timers/promises'
@@ -48,6 +48,19 @@ const orGone = (tmp: string, moving: Promise<void>) =>
     await rm(tmp, { recursive: true, force: true })
     throw e
   })
+
+/** Writes a piece of a video at its place, all of it: a disk that is nearly full may take only a part and say no word. Throws in words for the user. */
+export async function writeWhole(file: FileHandle, data: Uint8Array, position: number) {
+  const full = () => new Error('the disk is full. Make some room, then try again')
+  for (let at = 0; at < data.byteLength; ) {
+    const { bytesWritten } = await file.write(data, at, data.byteLength - at, position + at).catch((e) => {
+      console.error('[kapecut] A piece of a video could not be written:', e)
+      throw e.code === 'ENOSPC' ? full() : new Error('the video could not be written to the disk. Try again')
+    })
+    if (!bytesWritten) throw full()
+    at += bytesWritten
+  }
+}
 
 /** Someone else saved the file this names since it was read: what was made from it would take their save away. */
 export class SavedMeanwhile extends Error {}

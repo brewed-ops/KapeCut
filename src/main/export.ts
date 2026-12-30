@@ -4,6 +4,7 @@ import { access, mkdtemp, open, rm, writeFile, type FileHandle } from 'node:fs/p
 import { basename, dirname, join } from 'node:path'
 import { handle } from './app-sender'
 import { audioInputs, filterFromFile, readRange, remuxArgs, type AudioInput, type Range } from './mix'
+import { writeWhole } from './owned-writes'
 import { placeExport } from './place-export'
 import { ffmpegVersion } from './setup-checks'
 
@@ -128,7 +129,7 @@ export function handleExport(projectDir: () => string | null, changed = () => {}
   })
   handle('export:write', async (_e, data: Uint8Array, position: number) => {
     if (!job) throw new Error('No Export in progress')
-    await job.file.write(data, 0, data.byteLength, position)
+    await writeWhole(job.file, data, position)
   })
   handle('export:finish', async () => {
     if (!job) throw new Error('No Export in progress')
