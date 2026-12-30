@@ -15,6 +15,7 @@ let steps: StepRow[] = []
 let shown: string[] = []
 let atEnd = true // scrolled up to read: it stays there
 let set = -1 // where it was put: the event of that comes late, when more may be there already
+let hand = false // the user has it: the browser scrolls it too, when a new window size leaves less to scroll
 const toEnd = () => {
   const scroll = $('crew-lines')
   if (atEnd) (scroll.scrollTop = scroll.scrollHeight), (set = scroll.scrollTop)
@@ -68,9 +69,13 @@ function draw() {
 export const crewLog = {
   wire() {
     const scroll = $('crew-lines')
+    for (const type of ['wheel', 'pointerdown', 'keydown']) scroll.addEventListener(type, () => (hand = true), { passive: true })
     scroll.addEventListener('scroll', () => {
-      if (scroll.clientHeight && scroll.scrollTop !== set) atEnd = scroll.scrollTop + scroll.clientHeight >= scroll.scrollHeight - 4
+      if (!scroll.clientHeight || scroll.scrollTop === set) return
+      if (hand) atEnd = scroll.scrollTop + scroll.clientHeight >= scroll.scrollHeight - 4
+      else toEnd()
     })
+    scroll.addEventListener('scrollend', () => atEnd && (hand = false))
     new ResizeObserver(toEnd).observe(scroll) // also when its tab comes to the front
   },
   lines: () => lines,

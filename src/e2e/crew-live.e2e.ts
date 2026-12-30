@@ -222,12 +222,28 @@ test('the log stays on its newest line behind Notes and in a new window size; sc
     await page.setViewportSize({ width: 1440, height: 900 })
     await expect.poll(over).toBeGreaterThan(40)
     await expect.poll(gap).toBeLessThanOrEqual(1)
+    // The same between two Frames, as on a slow computer: the browser itself moved it, and tells that late
+    await lines.evaluate((el) => {
+      el.style.cssText = 'position: absolute; height: 5000px'
+      if (el.scrollTop) throw new Error('all of it fits')
+      el.style.cssText = ''
+    })
+    await expect.poll(gap).toBeLessThanOrEqual(1)
 
-    await lines.evaluate((el) => (el.scrollTop = 40))
-    await page.waitForTimeout(100) // its scroll event comes with the next Frame
+    await lines.hover()
+    await page.mouse.wheel(0, -60)
+    await expect.poll(gap).toBeGreaterThan(40)
+    const top = () => lines.evaluate((el) => el.scrollTop)
+    let read = -1
+    await expect.poll(async () => read === (read = await top())).toBe(true) // the wheel's way is over
     save('more.txt', 'x')
     await rows(21)
-    expect(await lines.evaluate((el) => el.scrollTop)).toBe(40)
+    expect(await top()).toBe(read)
+    await page.mouse.wheel(0, 5000) // back at the end it goes along again
+    await expect.poll(gap).toBeLessThanOrEqual(1)
+    save('last.txt', 'x')
+    await rows(22)
+    await expect.poll(gap).toBeLessThanOrEqual(1)
   })
 })
 

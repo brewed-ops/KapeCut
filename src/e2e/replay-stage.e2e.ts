@@ -160,9 +160,22 @@ test('a save makes new pictures', async () => {
     writeFileSync(join(dir, 'one.html'), scene({ block: '#8000ff' }))
     await expect(page.locator('#main')).not.toHaveAttribute('data-replay')
     await expect(page.locator('#code .ln', { hasText: '#8000ff' })).toBeAttached()
+    // It opens again, which ends a Replay: from the new page on the Stage on, R counts
+    await expect.poll(() => page.evaluate(() => [...document.querySelectorAll<HTMLIFrameElement>('#stage iframe')].some((f) => f.contentDocument?.documentElement.innerHTML.includes('#8000ff')))).toBe(true)
     await start(page)
     await pass(page, 5.6)
     expect(near((await colours(page, BLOCK))[0], [128, 0, 255], 24)).toBe(true)
+  })
+})
+
+test('R while a saved Scene still opens is not lost: the Replay starts once it is there', async () => {
+  await withFilm({ 'one.html': scene() }, async (page, dir) => {
+    // The new page presses it itself, so it always comes in the middle of the load
+    const press = "if (parent !== window && !parent.pressed) { parent.pressed = true; parent.document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'r', code: 'KeyR', bubbles: true, cancelable: true })) }"
+    writeFileSync(join(dir, 'one.html'), scene({ block: '#8000ff' }).replace('window.TOTAL = 2', `window.TOTAL = 2\n${press}`))
+    await expect.poll(() => page.evaluate(() => 'pressed' in window)).toBe(true)
+    await expect(key(page)).toBeFocused()
+    await expect(page.locator('#main')).toHaveAttribute('data-replay', 'empty')
   })
 })
 

@@ -1,6 +1,6 @@
 import { $ } from '../dom'
 import { icon } from '../icons'
-import { isTyping } from '../menus/commands'
+import { focusFirst, isTyping } from '../menus/commands'
 import { find, kindsOf } from './find'
 import type { ListedTemplate } from './template'
 
@@ -64,7 +64,7 @@ export function createWall(id: string, o: { scroller: HTMLElement; showing(): bo
     picked = t
     if (t) mark(t, true)
     o.chose(t)
-    if (t && focus) tiles.get(t.id)!.focus() // which brings it into view
+    if (t && focus) focusFirst(tiles.get(t.id)!) // which brings it into view
     direct()
   }
   const mark = (t: ListedTemplate, on: boolean) => {
