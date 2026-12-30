@@ -27,6 +27,7 @@ import { ASK_LABELS, ASKS, brokenAsk } from './agent/asks'
 import { brokenSays, isOurs, onOurs, setOurs } from './agent/ours'
 import { connectPrompt, editablePrompt, filmPrompt, fixPrompt, partsPrompt, referencePrompt, restylePrompt, sceneFixPrompt, stylePrompt } from './agent/connect-prompt'
 import { wireRun, type RunOf } from './agent/run-ui'
+import { tellings } from './agent/telling-ui'
 import { PLAN, readPlan, toCome, type FilmList, type Plan } from './agent/film'
 import { showFirst } from './timeline/to-come'
 import { wireFirst } from './timeline/first-ui'
@@ -1418,7 +1419,7 @@ async function openProject(dir: string, opened: Project & { name: string }, path
     queueSave(file).then(() => showPlan())
   })
   // The check draws in a window of its own and says as a Scene's turn comes.
-  kapecut.agent.onLook((at) => run.checks(live.checks(at) ?? ''))
+  kapecut.agent.onLook((at) => (tellings.check(at), live.checks(at)))
   // Main asks for the AI, which cannot see its own film (#118): what is saved by then, and never in the middle of an Export.
   kapecut.agent.onFilm(async (ask, stopped, look) => {
     byOthers = true // what is new by then is the AI's: the Crew goes on with what it carries
@@ -1918,7 +1919,8 @@ function wirePlan(run: RunOf, there: () => unknown[], show: (plan: Plan) => { n:
     if (now === shown) return
     shown = now
     const comes = show(plan)
-    run.progress(() => (comes.length ? `Scene ${comes[0].n} of ${plan.length}` : ''))
+    tellings.scenes(plan.length ? plan.map((s) => s.file ?? '') : there().filter((s) => typeof s === 'string'))
+    run.progress(() => (comes.length ? `Scene ${comes[0].n} of ${plan.length} comes next` : ''))
   }
   void again()
   return again
@@ -2130,6 +2132,7 @@ state
     const told = () => kapecut.brief.get().then((b) => !!b && (b.way === 'follow' || !!b.notes.trim()), () => false)
     const kept = await settingsNow.catch(() => null)
     sounds.wire(kept)
+    tellings.wire(() => panels.show('crew-log')) // before the Crew, whose cursor says the same
     const live = wireLive(opened, !kept?.cursorsOff)
     if (current) {
       void wireAgentStatus(opened) // shows Connect once it knows which face it has

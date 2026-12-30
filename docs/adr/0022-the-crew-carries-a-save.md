@@ -50,7 +50,7 @@ Timeline's clips stay their own elements with a transform. With nobody at work a
 
 **At work between saves.** An AI may write for minutes before a save. Until then one cursor is where the Run's events (ADR 0016) say the work
 is: `scenes` at the Scene in hand, or the one a change was asked about, `code` at the last letter of the page being written, `review` at the Scene KapeCut
-checks. Between two events it rests where the last real work was and says what is true: "thinking", "running a command". It used to look along
+checks. Between two events it rests where the last real work was and says what is true, in the words of the Crew log: "thinking, 40 s", "running a command" (ADR 0027). It used to look along
 the film, go along the lines of code and take turns with a second cursor while nothing was heard. That was movement without news, and people read it as
 work on things nobody touched, so it is gone. Any other cursor goes home two seconds after it has come to its place: nobody stands
 about on the film.

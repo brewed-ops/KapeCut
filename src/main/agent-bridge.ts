@@ -15,14 +15,15 @@ import { HOST } from './terminal'
  * An event as the page hears it. run: which one since KapeCut opened. n: its place in the run, from 0. at: ms, as Date.now().
  * One run is all that a press of a button led to, though the AI's program may be started several times for it (film/run.ts): it has one `started`
  * and one end. `step`: what is done from here on; scene: the one a change is asked about. On the end: about: a film or only a change of
- * one; said: the AI's last words for the user; faults: what KapeCut still finds wrong in the film; unchecked: it could not look.
+ * one; said: the AI's last words for the user; alive: something came from its program that says nothing else, at most once a second; faults: what KapeCut still finds wrong in the film; unchecked: it could not look.
  */
-export type AgentNews = (AgentEvent | AgentAside | { kind: 'step'; doing: Doing; ask?: number; scene?: string }) & { run: number; n: number; at: number; agent: AgentName; about?: 'film' | 'ask'; said?: string; faults?: Fault[]; unchecked?: true }
+export type AgentNews = (AgentEvent | AgentAside | { kind: 'alive' } | { kind: 'step'; doing: Doing; ask?: number; scene?: string }) & { run: number; n: number; at: number; agent: AgentName; about?: 'film' | 'ask'; said?: string; faults?: Fault[]; unchecked?: true }
 
 const MAX_TEXT = 256 * 1024
 const MAX_LOG = 256 * 1024
 const KEPT = 2000 // events a page loaded again hears
 const TOGETHER = 80 // ms of a page's text that go to the window as one
+const ALIVE = 1000 // ms without other news after which a sign of life is told
 
 const holds = (dir: string, path: string) => {
   const rel = relative(dir, path)
@@ -117,7 +118,7 @@ export function handleAgent(o: { project: () => string | null; data: string; rea
     return versions.get(key)!
   }
   /** Starts the program once in folder, a real path: all in it may be written, and nothing else. What it may read: ADR 0024. */
-  const begin = async ({ agent, program: named }: ReturnType<typeof ready>, folder: string, tmp: string, text: string, job: Job | 'study', on: (e: AgentEvent) => void, aside?: (a: AgentAside) => void): Promise<Run> => {
+  const begin = async ({ agent, program: named }: ReturnType<typeof ready>, folder: string, tmp: string, text: string, job: Job | 'study', on: (e: AgentEvent) => void, aside?: (a: AgentAside) => void, alive?: () => void): Promise<Run> => {
     const windows = HOST === 'win'
     const program = windows ? named : real(named) // Codex starts itself again inside its sandbox, where the links to it may not be there
     const programs = [program, ...['node', 'ffmpeg', 'ffprobe'].map((name) => findOnPath(name))]
@@ -125,7 +126,7 @@ export function handleAgent(o: { project: () => string | null; data: string; rea
     const limited = agent === 'codex' && readsLimited(HOST, await versionOf(agent, program), can)
     if (agent === 'claude') writeFileSync(settings, JSON.stringify(claudeSettings(HOST, can, signInNames(agent, process.env)), null, 2))
     const env = { ...agentEnv(agent, process.env, tmp, windows ? [] : realFolders(programs, homedir(), real)), ...effortEnv(job) } as NodeJS.ProcessEnv
-    return runAgent({ agent, program, args: agentArgs(agent, HOST, settings, job, limited ? can : undefined), env, project: folder, text, on: (e) => (log(agent, e), on(e)), aside })
+    return runAgent({ agent, program, args: agentArgs(agent, HOST, settings, job, limited ? can : undefined), env, project: folder, text, on: (e) => (log(agent, e), on(e)), aside, alive })
   }
   const temp = () => real(mkdtempSync(join(tmpdir(), 'kapecut-run-')))
   const untemp = (tmp: string) => {
@@ -154,9 +155,15 @@ export function handleAgent(o: { project: () => string | null; data: string; rea
     const news: AgentNews[] = []
     past = { project: open, news }
     let n = 0
-    const numbered = (e: Unnumbered<AgentNews>) => ({ run: id, n: n++, at: Date.now(), agent, ...e }) as AgentNews
+    let toldAt = 0
+    const numbered = (e: Unnumbered<AgentNews>) => ({ run: id, n: n++, at: (toldAt = Date.now()), agent, ...e }) as AgentNews
     // The text of the page that is being written goes in batches. A page that loads meanwhile gets all of it so far, as the last thing it hears.
     type Types = Extract<AgentAside, { kind: 'types' }>
+    const keep = (told: AgentNews) => {
+      if (news.at(-1)?.kind === 'types') news.pop() // it is all there: the file says it from now on
+      news.push(told)
+      if (news.length > KEPT) news.shift()
+    }
     let batch: Types | undefined
     let soon: NodeJS.Timeout | undefined
     const flush = () => {
@@ -172,17 +179,25 @@ export function handleAgent(o: { project: () => string | null; data: string; rea
     }
     const aside = (a: AgentAside) => {
       if (stop.signal.aborted) return
-      if (a.kind !== 'types') return flush(), o.tell(numbered(a))
+      if (a.kind !== 'types') {
+        flush()
+        const told = numbered(a)
+        // A page that loads later hears when a thought began and what is said of the one at hand
+        if (a.kind === 'thought' && news.at(-1)?.kind === 'thought') news[news.length - 1] = told
+        else if (a.kind === 'thought' || (a.kind === 'thinks' && news.at(-1)?.kind !== 'thinks')) keep(told)
+        return o.tell(told)
+      }
       batch = batch ? { ...batch, text: batch.text + a.text } : a
       soon ??= setTimeout(flush, TOGETHER)
     }
     const tell = (e: Unnumbered<AgentNews>) => {
       flush()
-      if (news.at(-1)?.kind === 'types') news.pop() // it is all there: the file says it from now on
       const told = numbered(e)
-      news.push(told)
-      if (news.length > KEPT) news.shift()
+      keep(told)
       o.tell(told)
+    }
+    const alive = () => {
+      if (Date.now() - toldAt >= ALIVE && !stop.signal.aborted) o.tell(numbered({ kind: 'alive' }))
     }
     const stop = new AbortController()
     let at: Run | undefined
@@ -192,7 +207,7 @@ export function handleAgent(o: { project: () => string | null; data: string; rea
       at = await begin(found(agent), project, tmp, text, job, (e) => {
         if (e.kind === 'says') said = e.text
         if (inner(e)) tell(e)
-      }, aside)
+      }, aside, alive)
       if (stop.signal.aborted) await at.stop() // stopped while it was being started
       return { end: await at.ended, said }
     }
@@ -219,6 +234,7 @@ export function handleAgent(o: { project: () => string | null; data: string; rea
       untemp(tmp)
       now = undefined
       last ??= STOPPED(agent)
+      news.splice(0, news.length, ...news.filter((e) => e.kind !== 'thought')) // what it thought is not kept
       tell(last)
       // One that was asked for in the very moment the run ended would wait for nothing.
       const next = last.kind === 'done' && (await asksOf(open)).next()

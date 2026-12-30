@@ -5,34 +5,17 @@ import type { Doing, Fault, Left } from './film'
 
 // What the user is told of a Run (ADR 0016), from its news. Pure; run-ui.ts shows it.
 
-/** did: the last thing the AI did that says something to the user, '' before the first. from: ms, when it began. doing: left out while it makes the film. */
-export type RunView = { run: number; agent: AgentName; from: number; did: string; end: (End & Pick<AgentNews, 'about' | 'said' | 'faults' | 'at' | 'unchecked'>) | null; doing?: Exclude<Doing, 'film'> }
+/** from: ms, when it began. doing: left out while it makes the film. What it does step by step: telling.ts. */
+export type RunView = { run: number; agent: AgentName; from: number; end: (End & Pick<AgentNews, 'about' | 'said' | 'faults' | 'at' | 'unchecked'>) | null; doing?: Exclude<Doing, 'film'> }
 /** What the user may do after a Run: the same again, sign in, get the newest one, or with another AI. */
 export type Next = 'go-on' | 'sign-in' | 'update' | 'another'
 
 const titleOf = (page: string) => page.replace(/^.*\//, '').replace(/\.html$/, '').replace(/[-_]+/g, ' ').trim()
 
-/** Only what it really did, once it did it: an Agent says so after the work, never before. */
-function didSays({ what, file }: Extract<AgentNews, { kind: 'does' }>, doing?: Doing) {
-  if (!file) return ''
-  if (what === 'reads') {
-    if (file === '.kapecut/brief.json') return 'Read what you wrote'
-    if (file.startsWith('.kapecut/film/follow')) return 'Went through the video you follow'
-    if (file === '.kapecut/footage.json' || file.startsWith('footage/') || file.startsWith('.kapecut/small/')) return 'Looked at your files'
-    if (file.startsWith('.kapecut/film/clip')) return 'Looked at your clips'
-    if (file.startsWith('style/')) return 'Learned the look you picked'
-  }
-  if (what === 'writes' && /^[^.].*\.html$/.test(file)) return `${doing ? 'Changed' : 'Drew'} “${titleOf(file)}”`
-  if (what === 'writes' && file === '.kapecut/plan.json') return 'Planned your film'
-  return ''
-}
-
 export function heard(view: RunView | null, news: AgentNews): RunView {
-  const now = view?.run === news.run ? { ...view, agent: news.agent } : { run: news.run, agent: news.agent, from: news.at, did: '', end: null }
-  if (news.kind === 'started' || news.kind === 'says' || news.kind === 'begins' || news.kind === 'types' || news.kind === 'thinks') return now // begun is not done
-  if (news.kind === 'step') return { ...now, did: '', doing: news.doing === 'film' ? undefined : news.doing }
-  if (news.kind === 'does') return { ...now, did: didSays(news, now.doing) || now.did }
-  return { ...now, end: news }
+  const now = view?.run === news.run ? { ...view, agent: news.agent } : { run: news.run, agent: news.agent, from: news.at, end: null }
+  if (news.kind === 'step') return { ...now, doing: news.doing === 'film' ? undefined : news.doing }
+  return news.kind === 'done' || news.kind === 'failed' || news.kind === 'needs-sign-in' || news.kind === 'plan-used-up' ? { ...now, end: news } : now
 }
 
 const AT_WORK = { looks: () => 'KapeCut is checking your film.', fixes: (name: string) => `${name} is looking over your film.`, ask: (name: string) => `${name} is changing your film.` }

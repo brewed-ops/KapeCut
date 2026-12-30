@@ -125,6 +125,22 @@ test('the text of a page goes to the window in batches while it is written, a pa
   await agent.stop()
   expect(readFileSync(join(root, 'data', 'agent-log.jsonl'), 'utf8')).not.toMatch(/types|two|pour/)
 })
+test('the thoughts of the AI go to the window with a sign of life, a page loaded meanwhile gets them, and nothing keeps them after the run', async () => {
+  play('thinks')
+  await call('agent:start', 'claude', 'x')
+  const words = () => news.flatMap((n) => (n.kind === 'thought' ? [n.text] : []))
+  await vi.waitFor(() => expect(words().at(-1)).toBe('I look at the timing. Each word gets its time.'), 10_000)
+  expect(news.some((n) => n.kind === 'alive')).toBe(true)
+  const kept = (await call('agent:news')) as AgentNews[]
+  expect(kept.map((n) => n.kind)).toEqual(['started', 'thinks', 'thought'])
+  expect(kept.at(-1)).toMatchObject({ text: words().at(-1) })
+  writeFileSync(join(project!, 'go-on.txt'), '')
+  await heard('done')
+  await agent.stop()
+  expect(((await call('agent:news')) as AgentNews[]).map((n) => n.kind)).toEqual(['started', 'thinks', 'done'])
+  expect(news.map((n) => n.n)).toEqual(news.map((_, i) => i))
+  expect(readFileSync(join(root, 'data', 'agent-log.jsonl'), 'utf8')).not.toMatch(/thought|timing/)
+})
 test('its temp folder goes with the run', async () => {
   vi.stubEnv('TMPDIR', join(root, 'data'))
   vi.stubEnv('TEMP', join(root, 'data'))

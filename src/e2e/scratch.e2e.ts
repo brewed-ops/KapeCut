@@ -137,7 +137,7 @@ test('Start: the AI gets files and no word of the user, is seen at work, stopped
     await start(page).click()
     await expect(page.getByRole('heading', { name: 'Making your film.' })).toBeFocused({ timeout: 15_000 })
     await expect(status(page)).toHaveText('Claude is making your film.')
-    await expect(page.locator('#run-did')).toHaveText('Read what you wrote')
+    await expect(page.locator('#run-did')).toHaveText(/^Reading what you wrote/)
     await expect(page.locator('#connect-bar')).toBeHidden()
     await expect(page.locator('#export')).toBeHidden()
     await expect(page.locator('#agent-status-text')).toHaveText('AI active')
@@ -166,7 +166,7 @@ test('Start: the AI gets files and no word of the user, is seen at work, stopped
 
     writeFileSync(join(dir, 'go-on.txt'), '')
     await expect(page.locator('#scene-list > li')).toHaveCount(1, { timeout: 15_000 })
-    await expect(page.locator('#run-did')).toHaveText('Drew “first pour”')
+    await expect(page.locator('#crew-list').getByText('Wrote Scene 1')).toBeVisible()
     await expect(page.getByRole('button', { name: 'Stop' })).toBeVisible()
     writeFileSync(join(dir, 'end.txt'), '')
     await expect(status(page)).toHaveText('Your film is ready. Watch it once before you post it.', { timeout: 30_000 }) // two checks of the film before it

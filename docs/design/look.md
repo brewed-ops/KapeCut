@@ -107,8 +107,11 @@ measured. What was found stands on four Lanes in the colours of scenes, camera, 
 
 ## A Run
 
-While KapeCut runs the user's AI (#119) a line stands under the Stage: a small `--accent` dot that fades in and out (still with Reduce motion), what is going on in `--text`,
-what was done last in `--muted`. Stop takes Export's place in the header, quiet: `--panel-2` with a `--frame` line. The one button after a Run is the main amber one.
+While KapeCut runs the user's AI (#119) a line stands under the Stage: a small `--accent` dot that changes when something is heard from the AI and at no other time (ADR 0027), what is going on in `--text`,
+the step at hand and its time in `--muted`. Stop takes Export's place in the header, quiet: `--panel-2` with a `--frame` line. The one button after a Run is the main amber one.
+
+The same step stands at the foot of the Crew log, under a `--frame` line: the dot, the step in weight 600, its time in mono at the right, then the AI's name as a label over its own words in `--muted`. Steps that
+are over are lines above it with a hollow `--dim` dot. In a panel of 420 px or more the step is 18 px, else 14.
 
 The picture keeps its size while the AI works, answers and works again: the line has room for two lines of words, always. An answer is in normal weight, and what does not fit opens with **Read all**, which
 makes room by itself; a fault comes before what the AI said. "Noted" stands in the room under the box. Only what the user does (a long request, Read all, closing the line) moves the picture.

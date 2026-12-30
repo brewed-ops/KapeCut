@@ -6,27 +6,11 @@ import { faultsSay, heard, lastedSays, runSays, undone, type RunView } from './r
 const news = (...events: AgentEvent[]) => events.reduce<RunView | null>((v, e, n) => heard(v, { run: 1, n, at: 1000 * n, agent: 'claude', ...e } as AgentNews), null)!
 const writes = (file: string | null): AgentEvent => ({ kind: 'does', what: 'writes', file })
 
-it('says in plain words the last thing the AI really did', () => {
-  const did = (...events: AgentEvent[]) => news({ kind: 'started' }, ...events).did
-  expect(did()).toBe('')
-  expect(did({ kind: 'does', what: 'reads', file: '.kapecut/brief.json' })).toBe('Read what you wrote')
-  expect(did({ kind: 'does', what: 'reads', file: 'style/style.md' })).toBe('Learned the look you picked')
-  expect(did({ kind: 'does', what: 'reads', file: '.kapecut/footage.json' })).toBe('Looked at your files')
-  expect(did({ kind: 'does', what: 'reads', file: '.kapecut/small/logo.png.jpg' })).toBe('Looked at your files')
-  expect(did({ kind: 'does', what: 'reads', file: '.kapecut/film/clip-1.jpg' })).toBe('Looked at your clips')
-  expect(did(writes('the-first-cup.html'))).toBe('Drew “the first cup”')
-})
-
-it('keeps the last thing while the AI does what says nothing to the user', () => {
-  const quiet: AgentEvent[] = [writes('.kapecut/agent.json'), writes('project.json'), writes(null), { kind: 'does', what: 'runs', file: null }, { kind: 'does', what: 'reads', file: null }, { kind: 'says', text: 'ok' }]
-  expect(news({ kind: 'started' }, writes('open.html'), ...quiet).did).toBe('Drew “open”')
-})
-
 it('a run is at work until its one end, and a new one starts clean', () => {
   const first = news({ kind: 'started' }, writes('a.html'), { kind: 'done' })
   expect([first.end?.kind, first.from]).toEqual(['done', 0])
   const next = heard(first, { run: 2, n: 0, at: 9000, agent: 'codex', kind: 'started' })
-  expect(next).toEqual({ run: 2, agent: 'codex', from: 9000, did: '', end: null })
+  expect(next).toEqual({ run: 2, agent: 'codex', from: 9000, end: null })
 })
 
 it('ends in one plain sentence and what to do next', () => {
@@ -71,7 +55,6 @@ test('the steps after a film, and what is told at the end of each', () => {
   let view = heard(null, { ...at, n: 0, kind: 'started' })
   const step = (doing: 'looks' | 'fixes' | 'ask') => runSays((view = heard(view, { ...at, n: 1, kind: 'step', doing })), true).text
   expect([step('looks'), step('fixes'), step('ask')]).toEqual(['KapeCut is checking your film.', 'Claude is looking over your film.', 'Claude is changing your film.'])
-  expect(heard(view, { ...at, n: 2, kind: 'does', what: 'writes', file: 'end-card.html' }).did).toBe('Changed “end card”')
   expect(runSays(heard(view, { ...at, n: 3, kind: 'done', about: 'ask' }), true, 'The headline is bigger.')).toEqual({ text: 'The headline is bigger.', next: [] })
   expect(faultsSay([])).toBe('')
   expect(faultsSay([{ kind: 'past', scene: 'end-card.html', why: 'x' }, { kind: 'past', scene: 'end-card.html', why: 'y' }])).toBe('Some words in “end card” go out of the picture. Ask for it below, or change it by hand.')
