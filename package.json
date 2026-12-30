@@ -12,7 +12,7 @@
     "dev": "electron-vite dev",
     "build": "electron-vite build",
     "start": "electron-vite preview",
-    "prepare": "git config core.hooksPath scripts/hooks || exit 0",
+    "hooks": "git config core.hooksPath scripts/hooks",
     "typecheck": "tsc --noEmit",
     "test": "vitest run --dir src",
     "e2e": "electron-vite build && playwright test",
