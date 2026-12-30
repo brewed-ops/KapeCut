@@ -53,7 +53,10 @@ export function handleAgent(o: { project: () => string | null; data: string; rea
   let past: { project: string; news: AgentNews[] } | undefined
   let asked: { project: string; asks: Promise<Asks> } | undefined
   const asksOf = (project: string) => {
-    if (asked?.project !== project) asked = { project, asks: openAsks(project, (all) => o.project() === project && o.told?.(all)) }
+    if (asked?.project !== project) {
+      const mine = (asked = { project, asks: openAsks(project, (all) => o.project() === project && o.told?.(all)) })
+      mine.asks.catch(() => asked === mine && (asked = undefined)) // read again the next time
+    }
     return asked.asks
   }
   const log = (agent: AgentName, e: AgentEvent) => {
@@ -71,15 +74,15 @@ export function handleAgent(o: { project: () => string | null; data: string; rea
   handle('agent:stop', () => now?.stop())
   handle('agent:asks', async () => {
     const project = o.project()
-    return project ? (await asksOf(project)).all() : []
+    return project ? asksOf(project).then((asks) => asks.all(), () => []) : [] // what cannot be read is said once something is asked
   })
   handle('agent:left', async (): Promise<Left> => {
     const project = o.project()
     if (!project || now) return null
-    const [state, asks] = [await readState(project), await asksOf(project)]
+    const [state, asks] = await Promise.all([readState(project).catch(() => null), asksOf(project).catch(() => null)])
     const film = !!state && (await scenesNow(project)).length > 0
     if (film && (state.step === 'film' || state.step === 'look')) return state.step
-    return asks.next() ? 'asks' : film && state.changed ? 'look' : null
+    return asks?.next() ? 'asks' : film && state.changed ? 'look' : null
   })
   /** The user closed the line about what is left: the film is as they want it. No file of it changes, and nothing is made by itself. */
   handle('agent:leave', async () => {

@@ -7,6 +7,7 @@ import { hashOf, type Fetched } from './fetched'
 import { putFile, readJson } from './film/files'
 import { readAssets, readVoices } from './footage'
 import { kindOf } from './footage-kinds'
+import { readToChange } from './owned-writes'
 import { saveCaptions } from './project-files'
 import { run } from './study/ffmpeg'
 
@@ -15,6 +16,7 @@ import { run } from './study/ffmpeg'
 
 const RATE = 16_000
 
+const wordsFile = (project: string) => readToChange(join(hiddenHome(project), WORDS.replace(/.*\//, '')), 2 ** 24)
 /** What was heard in the Project so far, by sound file. Anyone can write that file: checked. */
 export const wordsIn = async (project: string): Promise<Words> => readWords(JSON.stringify(await readJson(join(project, WORDS))))
 
@@ -80,7 +82,7 @@ export function captionWords(o: { project: () => string | null; tools: Fetched; 
 
   /** The voices nobody listened to yet. What was heard in a file that is another one now, or is music after all, goes. */
   async function left(project: string) {
-    const has: Record<string, Kept | undefined> = (await readJson(join(project, WORDS)))?.clips ?? {}
+    const has: Record<string, Kept | undefined> = (await wordsFile(project).catch(() => null))?.clips ?? {}
     const files: string[] = []
     const old = (await readAssets(project)).filter((f) => f.kind === 'sound' && !f.voice && has[f.file]).map((f) => f.file)
     for (const { file } of await readVoices(project)) {
@@ -98,10 +100,9 @@ export function captionWords(o: { project: () => string | null; tools: Fetched; 
   /** One after the other: each reads what is there, changes it and writes it back. */
   const change = (project: string, how: (clips: Record<string, Kept | undefined>) => void) => {
     const mine = writing.then(async () => {
-      const path = join(hiddenHome(project), WORDS.replace(/.*\//, ''))
-      const clips = (await readJson(path))?.clips ?? {}
+      const clips = (await wordsFile(project))?.clips ?? {}
       how(clips)
-      await putFile(path, `${JSON.stringify({ version: 1, clips })}\n`)
+      await putFile(join(project, WORDS), `${JSON.stringify({ version: 1, clips })}\n`)
     })
     writing = mine.catch(() => {})
     return mine

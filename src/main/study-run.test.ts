@@ -11,6 +11,7 @@ import { shareOf, type Study } from '../renderer/new-project/teardown'
 import type { Teardown } from './study/shape'
 import { handleAgent, type AgentNews } from './agent-bridge'
 import { changeBrief, putBrief, readBrief } from './brief'
+import { canHold, hold } from './hold-file'
 import { handleStudy } from './study-ipc'
 import { film, photo, shoot } from './study/made-films'
 
@@ -206,4 +207,17 @@ test('an Agent that writes nothing is not asked for ever; numbers changed by han
   expect(onDisk().moments.map((m) => m.to)).toEqual([0.8, 1.6, 2.4, 3.2])
   await changeBrief(project, { follow: null })
   expect(await go()).toMatchObject({ working: false, wrong: 'The video to follow is not there any more. Press Back and add it again.' })
+})
+
+test.skipIf(!canHold)('what was found is not thrown away while another program holds a file of it: a moment is waited for, longer is said', async () => {
+  await go()
+  const [found, before] = [onDisk(), runs().length]
+  for (const file of ['measured.json', 'teardown.json'].map((f) => join(project, '.kapecut/follow', f))) {
+    setTimeout(hold(file), 100)
+    expect((await go()).at).toBe('done')
+    const letGo = hold(file)
+    expect((await go()).wrong).toContain('is open in another app')
+    letGo()
+    expect([onDisk(), runs().length]).toEqual([found, before])
+  }
 })

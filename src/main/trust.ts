@@ -1,5 +1,6 @@
-import { mkdirSync, readdirSync, readFileSync, renameSync, statSync, writeFileSync } from 'node:fs'
+import { mkdirSync, readdirSync, renameSync, statSync, writeFileSync } from 'node:fs'
 import { basename, dirname } from 'node:path'
+import { readNow } from './owned-writes'
 
 // Which folders this user works in (ADR 0024). The pages of a film are programs, and what waits in it goes to the user's AI, so a Project KapeCut does not know is
 // asked about once, before anything of it runs. The list is in app data: in the folder itself whoever made it could write that it is fine.
@@ -25,11 +26,18 @@ const same = (a: Known, b: Known) => a.born === b.born && (a.id === b.id || a.pa
  * not plugged in is known by its path until it is seen.
  */
 export function knownProjects(file: string, before: () => string[]) {
-  const read = (): Known[] => {
+  /** null: another program holds it. Nothing is written then, as the folders on it would be lost. */
+  const read = (): Known[] | null => {
+    let text: string | null
     try {
-      const { version, folders } = JSON.parse(readFileSync(file, 'utf8'))
+      text = readNow(file)
+    } catch {
+      return null
+    }
+    try {
+      const { version, folders } = JSON.parse(text ?? 'null')
       if (version === 1 && Array.isArray(folders)) return folders.filter((f) => typeof f?.path === 'string')
-    } catch {} // the first launch of a KapeCut that asks, or not readable
+    } catch {} // the first launch of a KapeCut that asks, or broken
     const all = before().map((path) => idOf(path) ?? { path })
     write(all)
     return all
@@ -43,11 +51,16 @@ export function knownProjects(file: string, before: () => string[]) {
       console.error('[kapecut] could not keep which Projects are known:', e) // asked again next time
     }
   }
-  let all: Known[] | undefined
-  const list = () => (all ??= read())
+  let all: Known[] | null = null
+  let added: Known[] = [] // while the list was held
+  const list = () => [...added, ...((all ??= read()) ?? [])]
   const add = (dir: string) => {
     const now = idOf(dir)
-    if (now) write((all = [now, ...list().filter((k) => !same(k, now) && !(k.id === undefined && k.path === dir))]))
+    if (!now) return
+    const next = [now, ...list().filter((k) => !same(k, now) && !(k.id === undefined && k.path === dir))]
+    if (!all) return void (added = next)
+    added = []
+    write((all = next))
   }
   return {
     has(dir: string) {

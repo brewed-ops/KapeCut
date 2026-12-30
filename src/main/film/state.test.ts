@@ -1,3 +1,4 @@
+import { spawn } from 'node:child_process'
 import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -8,7 +9,8 @@ import type { End } from '../agents'
 // How far a film is, through what stops a Run and what the user does meanwhile. The AI and the page are functions here: what they do is said by each test.
 const planned = vi.hoisted(() => ({ now: null as null | object }))
 vi.mock('./prepare', async (own) => ({ ...(await own<object>()), planFor: async () => planned.now }))
-import { lookOutside, lostEdits, openUndoList, saveEdit, saveHandEdit } from '../project-files'
+import { lookOutside, lostEdits, openUndoList, saveEdit, saveHandEdit, scenesByAi } from '../project-files'
+import { canHold, hold } from '../hold-file'
 import { openAsks, readState } from './files'
 import { work, type Job, type Work } from './run'
 
@@ -160,4 +162,30 @@ test('a film the page could not look at is not called checked, and Go on looks a
   faults = () => []
   expect(await start()).not.toHaveProperty('unchecked')
   expect(rounds).toEqual(['look'])
+})
+test('what was asked and how far the film is are never read as nothing: a broken file is said, and stays as it was', async () => {
+  put('.kapecut/film/asks.json', '{ "version": 1, "asks": [{ "text": "make it')
+  await expect(openAsks(project, () => {})).rejects.toThrow('asks.json cannot be used as it is')
+  put('.kapecut/film/asks.json', { version: 1, asks: [] })
+  put('.kapecut/film/run.json', '{ "version": 1, "step": "do')
+  await expect(start()).rejects.toThrow('run.json cannot be used as it is')
+  expect(rounds).toEqual([]) // a film that is there is not made anew
+  expect(readFileSync(join(project, '.kapecut/film/run.json'), 'utf8')).toBe('{ "version": 1, "step": "do')
+})
+test.skipIf(!canHold)('held for a moment, they are waited for: what waits still waits, and a film that is made is not made again', async () => {
+  put('.kapecut/film/asks.json', { version: 1, asks: [{ text: 'make it red', state: 'waiting', at: 1 }] })
+  put('.kapecut/film/run.json', { version: 1, step: 'done', faults: [] })
+  for (const f of ['asks.json', 'run.json']) setTimeout(hold(join(project, '.kapecut/film', f)), 100)
+  await start()
+  expect(rounds).toEqual(['ask'])
+})
+test.skipIf(!canHold)('what the AI wrote stays known as its own when that note is held for a moment as the film opens', async () => {
+  const scenes = [{ file: 'a.html', off: true }]
+  film({ scenes: [...scenes, 'b.html'] })
+  put('.kapecut/film/by-ai.json', { version: 1, scenes })
+  const note = join(project, '.kapecut/film/by-ai.json')
+  hold(note)
+  spawn('/bin/sh', ['-c', 'sleep 0.2; chmod 644 "$0"', note]) // it is read at once, so no timer of this process runs meanwhile
+  openUndoList(project)
+  expect(await scenesByAi(project)).toEqual(scenes)
 })

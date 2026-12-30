@@ -4,7 +4,7 @@ import { join } from 'node:path'
 import { FAULTS, MAX_ASK, type Ask, type Fault } from '../../renderer/agent/film'
 import { hiddenHome } from '../brief'
 import { staysUnder } from '../file-under'
-import { forgetCopied, markCopied, writeAtomic } from '../owned-writes'
+import { forgetCopied, markCopied, readToChange, retried, writeAtomic } from '../owned-writes'
 
 // What KapeCut keeps of a film in the making (#118), all in one hidden folder: how far it is (run.json) and what was asked (asks.json), and
 // what it hands the AI (prepare.ts, run.ts). The app writes it, but for hand.json.
@@ -26,7 +26,7 @@ export async function putFile(path: string, data: string | Uint8Array) {
 export const putJson = (project: string, file: string, data: object) => putFile(filmPath(project, file), `${JSON.stringify(data, null, 1)}\n`)
 export async function readJson(path: string): Promise<any> {
   try {
-    const text = await readFile(path, 'utf8')
+    const text = await retried(() => readFile(path, 'utf8'))
     return text.length < 2 ** 22 ? JSON.parse(text) : null
   } catch {
     return null // none yet, or not readable
@@ -50,8 +50,9 @@ export async function scenesNow(project: string): Promise<string[]> {
  * not looked at yet. faults: what was wrong when it was last looked at to the end, so what a change broke is known from what was there before.
  */
 export type State = { step: 'film' | 'look' | 'done' | 'left'; faults: Fault[]; changed?: boolean }
+/** null: no film was begun. Throws when that cannot be read, as a film that is there would be made anew. */
 export async function readState(project: string): Promise<State | null> {
-  const json = await readJson(join(project, FILM, 'run.json'))
+  const json = await readToChange(filmPath(project, 'run.json'), 2 ** 22)
   const step = (['film', 'look', 'done', 'left'] as const).find((s) => s === json?.step)
   if (!step) return null
   const faults = (Array.isArray(json.faults) ? json.faults : []).filter((f: Fault) => FAULTS.includes(f?.kind) && typeof f.scene === 'string' && typeof f.why === 'string')
@@ -68,9 +69,9 @@ export async function waitingAsk(project: string): Promise<string | undefined> {
 }
 
 const KEPT = 100
-/** What was asked for on one Project, oldest first. A change that was at work when KapeCut closed waits again. */
+/** What was asked for on one Project, oldest first. Throws when that cannot be read, as the next save would lose it. A change that was at work when KapeCut closed waits again. */
 export async function openAsks(project: string, changed: (all: Ask[]) => void) {
-  const json = existsSync(join(project, FILM)) ? await readJson(filmPath(project, 'asks.json')) : null
+  const json = existsSync(join(project, FILM)) ? await readToChange(filmPath(project, 'asks.json'), 2 ** 22) : null
   let all: Ask[] = (Array.isArray(json?.asks) ? (json.asks as Ask[]) : []).flatMap((a, i) => {
     if (typeof a?.text !== 'string' || !a.text) return []
     return [{ id: i + 1, text: a.text.slice(0, MAX_ASK), at: Number(a.at) || 0, state: a.state === 'done' ? ('done' as const) : ('waiting' as const), ...(typeof a.answer === 'string' && { answer: a.answer }), ...(typeof a.scene === 'string' && { scene: a.scene }), ...(Number.isFinite(a.sceneTime) && { sceneTime: a.sceneTime }) }]

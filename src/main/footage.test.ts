@@ -6,7 +6,8 @@ import { join } from 'node:path'
 import { beforeAll, describe, expect, test } from 'vitest'
 import { readBrief } from './brief'
 import type { Taken } from '../renderer/footage/footage'
-import { moveClip, readFootage, removeFootage, takeFootage, type Clip, type FootageProgress } from './footage'
+import { moveClip, readAssets, readFootage, removeFootage, setVoice, takeFootage, type Clip, type FootageProgress } from './footage'
+import { canHold, hold } from './hold-file'
 import { ownCopy } from './owned-writes'
 import { listFiles } from './project-files'
 
@@ -408,5 +409,56 @@ describe.skipIf(skip)('taking the clips of the user', { timeout: 60_000 }, () =>
     rmSync(join(project, 'footage/talk.voice.flac'))
     symlinkSync(join(other, 'private.mp4'), join(project, 'footage/talk.voice.flac'))
     expect(await readFootage(project)).toEqual([])
+  })
+})
+
+// One read that fails must not empty the list: the next write would keep only what it adds.
+describe('a list of files that cannot be read now', () => {
+  /** A Project with one clip and one sound on its list. */
+  function listed() {
+    const project = temp('listed')
+    for (const dir of ['.kapecut', 'footage']) mkdirSync(join(project, dir))
+    for (const f of ['talk.mp4', 'song.mp3']) writeFileSync(join(project, 'footage', f), 'x')
+    writeFileSync(join(project, 'new.png'), Buffer.from('89504e470d0a1a0a', 'hex'))
+    const list = join(project, '.kapecut/footage.json')
+    writeFileSync(list, JSON.stringify({ version: 1, clips: [{ file: 'footage/talk.mp4', voice: null, name: 'talk.mp4', seconds: 3, width: 64, height: 48 }], files: [{ kind: 'sound', file: 'footage/song.mp3', name: 'song.mp3', seconds: 9 }] }))
+    return { project, list, was: readFileSync(list, 'utf8') }
+  }
+  /** Every way to change the list. Each must say why it did not, and do nothing. */
+  async function refuses(project: string, says: string) {
+    const gone: string[] = []
+    const trash = async (path: string) => void gone.push(path)
+    const take = (into: 'footage' | 'follow') => takeFootage(project, [join(project, 'new.png')], { signal: new AbortController().signal, progress: () => {}, check: async () => ({ width: 1, height: 1, seconds: 0 }), into })
+    await expect(take('footage')).rejects.toThrow(says)
+    await expect(setVoice(project, 'footage/song.mp3', true)).rejects.toThrow(says)
+    await expect(removeFootage(project, 'footage/talk.mp4', trash)).rejects.toThrow(says)
+    await expect(moveClip(project, 'footage/talk.mp4')).rejects.toThrow(says)
+    expect([gone, readdirSync(join(project, 'footage')).sort()]).toEqual([[], ['song.mp3', 'talk.mp4']])
+  }
+
+  test('broken, empty or from a newer KapeCut: nothing is written, moved or put in the trash', async () => {
+    const { project, list, was } = listed()
+    for (const text of [was.slice(0, 60), '', was.replace('"version":1', '"version":2')]) {
+      writeFileSync(list, text)
+      await refuses(project, 'footage.json cannot be used as it is')
+      expect(readFileSync(list, 'utf8')).toBe(text)
+    }
+  })
+  test('the brief is broken: a video to follow is not taken in, and a clip does not become one', async () => {
+    const { project, list, was } = listed()
+    writeFileSync(join(project, '.kapecut/brief.json'), 'broken')
+    await expect(takeFootage(project, [join(project, 'new.png')], { signal: new AbortController().signal, progress: () => {}, check: async () => ({ width: 1, height: 1, seconds: 0 }), into: 'follow' })).rejects.toThrow('brief.json cannot be used')
+    await expect(moveClip(project, 'footage/talk.mp4')).rejects.toThrow('brief.json cannot be used')
+    expect([readFileSync(list, 'utf8'), existsSync(join(project, 'footage/talk.mp4'))]).toEqual([was, true])
+  })
+  test.skipIf(!canHold)('held by another program: a moment is waited for, longer is said', { timeout: 20_000 }, async () => {
+    const { project, list, was } = listed()
+    const letGo = hold(list)
+    await refuses(project, 'footage.json is open in another app or locked')
+    letGo()
+    expect(readFileSync(list, 'utf8')).toBe(was)
+    setTimeout(hold(list), 100)
+    await setVoice(project, 'footage/song.mp3', true)
+    expect([(await readFootage(project)).length, await readAssets(project)]).toMatchObject([1, [{ file: 'footage/song.mp3', voice: true }]])
   })
 })

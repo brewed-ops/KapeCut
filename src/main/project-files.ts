@@ -1,4 +1,4 @@
-import { constants, existsSync, readFileSync, lstatSync, statSync } from 'node:fs'
+import { constants, existsSync, lstatSync, statSync } from 'node:fs'
 import { copyFile, lstat, readdir, realpath, stat } from 'node:fs/promises'
 import { basename, extname, join, relative, resolve, sep } from 'node:path'
 import { isDeepStrictEqual as same } from 'node:util'
@@ -10,7 +10,7 @@ import { applyChanges, changesBetween } from './changes'
 import { EDITS, readHandEdits, readHandChange, writeHandEdits, type HandEdits } from './hand-edits'
 import { createHandWins, type HandWins, type Lost } from './hand-wins'
 import { staysUnder } from './file-under'
-import { forgetCopied, lastOwnWrite, markCopied, markLanded, overSaves, ownLanded, readText, unlessHalf, writeOwned } from './owned-writes'
+import { forgetCopied, lastOwnWrite, markCopied, markLanded, overSaves, ownLanded, readNow, readText, unlessHalf, writeOwned } from './owned-writes'
 import { createUndoList, type UndoList, type UndoNames } from './undo-list'
 import { MAX_LISTED } from '../renderer/files/kind'
 
@@ -92,7 +92,7 @@ export function openUndoList(dir: string, changed: (names: UndoNames) => void = 
   const hand: HandWins = createHandWins({
     ai() {
       try {
-        const { scenes } = JSON.parse(readFileSync(join(dir, BY_AI), 'utf8'))
+        const { scenes } = JSON.parse(readNow(join(dir, BY_AI)) ?? '{}')
         return Array.isArray(scenes) ? scenes.filter((s) => typeof s?.file === 'string') : []
       } catch {
         return [] // no Run noted any: all of it counts as the user's

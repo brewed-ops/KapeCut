@@ -2,6 +2,7 @@ import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'n
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, expect, it } from 'vitest'
+import { canHold, hold } from './hold-file'
 import { BACKGROUND, blurs, CLEAR, ground, readSettings, withIdleMinutes, withCrewSounds, withLiveBuild, withLiveCursors, withSafeZone, withSnapping, withTheme, writeSettings, type Settings } from './settings'
 
 it("the window's ground is --bg of each palette in tokens.css", () => {
@@ -163,4 +164,16 @@ it('reads which AI the user picked, and no other name', () => {
     writeFileSync(file, JSON.stringify({ version: 2, agent }))
     expect(readSettings(file)).toEqual({ ...DEFAULTS, ...read })
   }
+})
+
+it.skipIf(!canHold)('settings that another program held at the start are not written over with the defaults', async () => {
+  const file = join(folder(), 'settings.json')
+  await writeSettings(file, { ...DEFAULTS, theme: 'coffee', idleMinutes: 30 })
+  const letGo = hold(file)
+  expect(readSettings(file)).toEqual(DEFAULTS)
+  letGo()
+  await expect(writeSettings(file, { ...DEFAULTS, idleMinutes: 5 })).rejects.toThrow('settings.json could not be read when KapeCut started')
+  expect(readSettings(file)).toMatchObject({ theme: 'coffee', idleMinutes: 30 })
+  await writeSettings(file, { ...DEFAULTS, idleMinutes: 5 }) // it was read now
+  expect(readSettings(file).idleMinutes).toBe(5)
 })
