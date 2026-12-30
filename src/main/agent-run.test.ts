@@ -63,6 +63,16 @@ test.each(['claude', 'codex'] as const)('%s: a run says what it does, then done,
   expect(heard.at(-1)).toEqual({ kind: 'done' })
 })
 
+test('the text of a page comes after the event that says which page it is, also when both are in one line', async () => {
+  writeFileSync(join(root, 'live.json'), JSON.stringify([{ write: 'pour.html', text: '<p>one</p>', ms: 50 }]))
+  const heard: object[] = []
+  const env = { ...process.env, STAND_IN: 'live', STAND_IN_STREAMS: root }
+  const run = runAgent({ agent: 'claude', program, args: [], env, project, text: 'x', on: (e) => heard.push(e), aside: (a) => heard.push(a) })
+  runs.push(run)
+  await run.ended
+  expect(heard.slice(1, 3)).toEqual([{ kind: 'begins', what: 'writes', file: 'pour.html' }, { kind: 'types', file: 'pour.html', text: '<p>one</p>' }])
+})
+
 test('the user’s words come through as they are, on standard input, and are in no argument', async () => {
   const text = 'Say "it\'s 50% off" & $(touch owned) `touch owned`\r\n%PATH% ^ | > owned ; !x! \\\n/logout ☕'
   await start('done', { text }).run.ended
