@@ -295,3 +295,57 @@ test('a clip that came in after Study: asked at the Start of the study, which go
     expect(brief(dir)).toBe(false)
   })
 })
+
+test('Play of a Scene too heavy to draw in time shows the captions as they are now: their look, a corrected word, off (ADR 0025)', async () => {
+  test.setTimeout(90_000)
+  const dir = film()
+  writeFileSync(join(dir, 'talk.html'), PAGE.replace('g.fillStyle = ground.color', 'for (const till = performance.now() + 60; performance.now() < till; ); g.fillStyle = ground.color').replace('TOTAL = 6', 'TOTAL = 3'))
+  const { app, page } = await launch({ project: dir, env: server.env })
+  try {
+    await get(page, 'Get it').click()
+    await expect.poll(() => labels(page), { timeout: 20_000 }).toContain('Good morning.')
+    const { id, box } = (await captions(page))[0]
+    /** Plays the first caption: the darkest its plate was in the pictures the Stage got, and how much of it is its words. */
+    const played = async () => {
+      await page.locator('#scrub').evaluate((el: HTMLInputElement) => ((el.step = 'any'), (el.value = '1.3'), el.dispatchEvent(new Event('input'))))
+      return page.evaluate(async ([box, SIZE]) => {
+        const canvas = document.getElementById('stage-join') as HTMLCanvasElement
+        const g = canvas.getContext('2d')!
+        const own = CanvasRenderingContext2D.prototype.drawImage as (...a: unknown[]) => void
+        const small = new OffscreenCanvas(box.w, box.h).getContext('2d', { willReadFrequently: true })!
+        let last: number[] = []
+        g.drawImage = (...a: unknown[]) => {
+          own.apply(g, a)
+          const k = canvas.width / SIZE.w
+          small.drawImage(canvas, box.x * k, box.y * k, box.w * k, box.h * k, 0, 0, box.w, box.h)
+          const d = small.getImageData(0, 0, box.w, box.h).data
+          const sum = [0, 1, 2].map((c) => d.reduce((s, v, i) => (i % 4 === c ? s + v : s), 0) / (d.length / 4))
+          last = sum.map(Math.round)
+        }
+        document.getElementById('play')!.click()
+        await new Promise((r) => setTimeout(r, 350))
+        document.getElementById('play')!.click()
+        delete (g as any).drawImage
+        return last
+      }, [box, SIZE] as const)
+    }
+    const far = (a: number[], b: number[]) => Math.max(...a.map((v, i) => Math.abs(v - b[i])))
+    let was: number[] = []
+    // Once the pictures are there, and right after each change, when only those from before it are.
+    await expect.poll(async () => (was = await played()).length, { timeout: 20_000 }).toBe(3)
+    expect(was[0]).toBeLessThan(200) // dark over the red
+    const changes: [() => unknown, (now: number[]) => boolean][] = [
+      [() => change(dir, { captions: { color: '#ffffff', ground: '#0000aa' } }), (now) => now[2] > was[2] + 40],
+      [() => writeFileSync(join(dir, 'edits.json'), JSON.stringify({ version: 1, scenes: { 'talk.html': { [id]: { text: 'Good' } } } })), (now) => far(now, was) > 6],
+      [() => change(dir, { captions: false }), (now) => now[0] > 240 && now[1] < 12 && now[2] < 12],
+    ]
+    for (const [make, right] of changes) {
+      await make()
+      await expect.poll(async () => { const now = await played(); return now.length === 3 && right(now) }, { timeout: 20_000 }).toBe(true)
+      was = await played()
+      expect(was).toHaveLength(3)
+    }
+  } finally {
+    await app.close()
+  }
+})

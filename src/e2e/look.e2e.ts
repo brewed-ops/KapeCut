@@ -51,3 +51,27 @@ test('the check says which Scene it is at and finds what is wrong, while the edi
     rmSync(root, { recursive: true, force: true, maxRetries: 10 })
   }
 })
+
+test('a Scene that makes each letter soft for every picture is told to the AI as heavy to play', async () => {
+  const root = mkdtempSync(join(tmpdir(), 'kapecut-heavy-e2e-'))
+  const [dir, bin] = ['Film', 'bin'].map((n) => join(root, n))
+  for (const d of [join(dir, '.kapecut'), bin]) mkdirSync(d, { recursive: true })
+  if (process.platform === 'win32') writeFileSync(join(bin, 'claude.cmd'), `@ECHO off\r\n"${process.execPath}" "${STAND_IN}" %*\r\n`)
+  else (writeFileSync(join(bin, 'claude'), `#!/bin/sh\nexec "${process.execPath}" "${STAND_IN}" "$@"\n`), chmodSync(join(bin, 'claude'), 0o755))
+  writeFileSync(join(dir, '.kapecut', 'brief.json'), JSON.stringify({ version: 1, way: 'scratch', notes: 'coffee' }))
+  writeFileSync(join(dir, 'first-pour.html'), page(`g.fillText('Half of this is out', 200, 600); g.filter = 'blur(4px)'; for (let i = 0; i < 40; i++) g.fillText('o', 100 + (i % 10) * 60, 900 + 90 * Math.floor(i / 10)); g.filter = 'none'`))
+  writeFileSync(join(dir, 'project.json'), JSON.stringify({ name: 'Pour', size: { w: 1080, h: 1920 }, fps: 30, scenes: ['first-pour.html'] }))
+  const { app, page: editor } = await launch({ project: dir, env: { PATH: bin + delimiter + process.env.PATH } })
+  try {
+    const box = editor.getByRole('textbox', { name: 'Ask for a change' })
+    await box.fill('put it at the edge')
+    await box.press('Enter')
+    const file = join(dir, 'looks.jsonl')
+    await expect.poll(() => existsSync(file), { timeout: 30_000 }).toBe(true)
+    const { scenes } = JSON.parse(readFileSync(file, 'utf8').split('\n')[0]).look
+    expect(scenes[0].notes).toContainEqual(expect.stringMatching(/^Heavy to play: it draws 40 things with `filter`/))
+  } finally {
+    await app.close()
+    rmSync(root, { recursive: true, force: true, maxRetries: 10 })
+  }
+})

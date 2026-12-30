@@ -1,6 +1,6 @@
 import { expect, test, type ElectronApplication, type Page } from '@playwright/test'
 import { execFileSync } from 'node:child_process'
-import { cpSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { cpSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { launch } from './launch'
@@ -181,6 +181,22 @@ test('no picture is old: after a save of the Scene, of a file it shares, a hand 
     expect(Math.min(...reds)).toBeGreaterThanOrEqual(20)
     expect(new Set(reds).size).toBeGreaterThan(8) // both at once, further each Frame
   })
+})
+
+test('another Style in the place of the one before it: no picture has the look of the old one', async () => {
+  const styled = scene().replace('shared.js', 'style/look.js')
+  await withFilm({ 'a.html': styled }, async ({ page, dir, write, drawn }) => {
+    await drawn()
+    right(await play(page, 0, 700), (f) => [40, green(f / 30), 60])
+    rmSync(join(dir, 'style'), { recursive: true })
+    mkdirSync(join(dir, 'style'))
+    write('style/look.js', shared(200))
+    await expect.poll(() => stands(page).then((s) => s.rgb[2], () => 0)).toBeGreaterThan(195)
+    const soon = await play(page, 0, 700)
+    expect(soon.filter(({ rgb }) => !is(rgb, [40, null, 200]))).toEqual([])
+    await drawn()
+    right(await play(page, 0, 700), (f) => [40, green(f / 30), 200])
+  }, undefined, (dir) => (mkdirSync(join(dir, 'style')), writeFileSync(join(dir, 'style/look.js'), shared(60))))
 })
 
 test('it plays backward, faster and round a loop from the same pictures, and goes on from where it is put', async () => {

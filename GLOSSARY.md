@@ -151,6 +151,10 @@ _Avoid_: magnet, sticky
 The panel in the middle that shows the picture at the Project time on screen, fitted and centred. Its title row names the Scene and holds Note and Pencil. A click on it picks a Part, the same as on the Timeline; what is drawn over the picture is never in a still or an Export.
 _Avoid_: viewer, preview, canvas
 
+**Drawn ahead**:
+Of a Scene too heavy to draw in time: small pictures of its Frames, made in a hidden window and kept in memory, which Play shows in its place. Paused, the Stage shows the Scene itself (ADR 0025). Never in an Export.
+_Avoid_: cache, proxy, preview, pre-render
+
 **Scenes grid**:
 The thumbnails under the Library, one per Strip in order, the current one outlined. A Scene moves to another place in the order by drag or by keyboard, and its Notes go with it.
 _Avoid_: Scene list, playlist, shot list

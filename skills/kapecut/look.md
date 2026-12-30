@@ -10,6 +10,7 @@ KapeCut drew the film you, or a run before you, just made, and checked it. Now l
    - *voice*: the picture and the voice of a clip are not at the same second. The page draws second `from + t - start`.
    - *cut*: a cut is not where the video to follow has it. Set `window.TOTAL`, or the time inside the Scene, to what it says.
 3. **Then look as the viewer does**, and fix what you would be ashamed of: words too small to read on a phone, a picture that is half empty by accident, a drawing nobody would recognise, a thing cut off, colours that hide the words, two Scenes that look the same, a first Scene that does not make anyone stop. At most the three worst. A film that is good already needs nothing.
+   A note that a Scene is *heavy to play*: change how it draws its soft things as SKILL.md says, never what is seen.
 4. **Change little.** Edit the pages, never make one anew that works. Keep each Part's `id`, the lengths, the cuts, the times of the voices and what `edits.json` holds, which is the user's. Do not add a Scene.
 5. **End** with two short sentences for the user, no file names: what the film shows, and anything you decided for them that they may want to change. In the language of the film.
 
