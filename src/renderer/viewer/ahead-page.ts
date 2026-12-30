@@ -1,7 +1,7 @@
 import { nearest, openVideo } from '../video/kc-video'
 import type { AheadAnswer, AheadAsk, AheadBridge, Given } from './ahead-job'
 import { projectUrl, scaleSize } from './project'
-import { openScene, setEdits, type SceneWindow } from './scene'
+import { canvasIn, NO_CANVAS, openScene, setEdits, type SceneWindow } from './scene'
 
 // The page of the hidden window that draws the film ahead of Play (ADR 0025, src/main/ahead-window.ts). It takes the bridge before any Scene loads.
 const bridge = (window as unknown as { kapecutLook: { take(): { ahead: AheadBridge } } }).kapecutLook.take().ahead
@@ -61,7 +61,9 @@ async function pageOf(ask: AheadAsk): Promise<Page> {
     await within(loaded)
     const win = frame.contentWindow as unknown as SceneWindow
     const { total } = await openScene(win, ask.size, 0, ask.scale)
-    const page = { n, file: ask.file, v: ask.v, scale: ask.scale, frame, win, canvas: win.document.getElementById('c') as unknown as HTMLCanvasElement, total, given: ask.given, said }
+    const canvas = canvasIn(win.document)
+    if (!canvas) throw new Error(NO_CANVAS) // its first draw took it out
+    const page = { n, file: ask.file, v: ask.v, scale: ask.scale, frame, win, canvas, total, given: ask.given, said }
     pages.push(page)
     return page
   } catch (e) {
