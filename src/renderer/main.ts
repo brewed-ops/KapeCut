@@ -2153,7 +2153,8 @@ state
     const told = () => kapecut.brief.get().then((b) => !!b && (b.way === 'follow' || !!b.notes.trim()), () => false)
     const kept = await settingsNow.catch(() => null)
     sounds.wire(kept)
-    tellings.wire(() => panels.show('crew-log')) // before the Crew, whose cursor says the same
+    // Notes in front stay: the user reads or writes there, and the log's tab shows that something happens (panels.css)
+    tellings.wire(() => $('notes').matches('.tabbed:not(.behind)') || panels.show('crew-log')) // before the Crew, whose cursor says the same
     const live = wireLive(opened, !kept?.cursorsOff)
     if (current) {
       void wireAgentStatus(opened) // shows Connect once it knows which face it has
