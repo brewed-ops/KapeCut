@@ -15,7 +15,7 @@ export type Connected = { used: AgentName | null; picked: AgentName | null; stat
  * The page's side of Connect your AI (#112): it names an Agent, never a program, a command or a link. pick keeps the user's
  * choice in Settings, renewed which ones KapeCut got the newest of. key: the API key, and what tries one; elsewhere: may it go to this address, which is not one of ours? done: the sign-in is over, so KapeCut comes back in front of the browser.
  */
-export function handleConnect(o: { picked: () => AgentName | undefined; pick: (agent?: AgentName) => Promise<unknown>; renewed: (agents: ProgramName[]) => Promise<unknown>; online: () => boolean; key: { store: KeyStore; try: (service: Service) => Promise<{ sees: boolean }>; elsewhere: (host: string) => Promise<boolean> }; tell: (p: Progress) => void; done: () => void }) {
+export function handleConnect(o: { picked: () => AgentName | undefined; pick: (agent?: AgentName) => Promise<unknown>; renewed: (agents: ProgramName[]) => Promise<unknown>; online: () => boolean; key: { store: KeyStore; try: (service: Service, sees: boolean | null) => Promise<{ sees: boolean }>; elsewhere: (host: string) => Promise<boolean> }; tell: (p: Progress) => void; done: () => void }) {
   let now: Connecting | undefined
   const stop = async () => {
     await now?.stop()
@@ -73,14 +73,15 @@ export function handleConnect(o: { picked: () => AgentName | undefined; pick: (a
     const address = addressOf(other ? at : service.address)
     if (!address) return 'address'
     const key = word(given, 1000)
-    const model = other ? word(named, 200) : (service.models.find((m) => m.id === named) ?? service.models[0]).id
+    const known = service.models.find((m) => m.id === named) ?? service.models[0]
+    const model = other ? word(named, 200) : known.id
     if (!model) return 'model'
     if ((!key && !isHere(address)) || /[^\x21-\x7e]/.test(key)) return 'key'
     // A Scene can press what the user can (ADR 0024), so a place of its own choosing is asked about in a window of the system.
     if (other && !isHere(address) && !(await o.key.elsewhere(new URL(address).host))) return 'address'
     const kept = { service: service.id, address, model, key }
     try {
-      const { sees } = await o.key.try({ ...kept, sees: true })
+      const { sees } = await o.key.try({ ...kept, sees: true }, other ? null : !known.blind)
       await o.key.store.put({ ...kept, sees })
     } catch (e) {
       if (!(e instanceof Refused)) throw new Error('Your key could not be saved. Check that your disk has room')

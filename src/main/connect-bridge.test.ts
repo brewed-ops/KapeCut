@@ -25,7 +25,7 @@ beforeEach(() => {
   store = keyStore(join(dir, 'api-key.json'), { ready: async () => true, seal: async (t) => Buffer.from(t), open: async (b) => String(b) })
   handleConnect({
     picked: () => picked, pick: async (agent) => (picked = agent), renewed: async () => {}, online: () => true, tell: () => {}, done: () => {},
-    key: { store, elsewhere: async (host) => (asked.push(host), yes), try: async (s) => (tried.push(s), no ? Promise.reject(no) : { sees: false }) },
+    key: { store, elsewhere: async (host) => (asked.push(host), yes), try: async (s, sees) => (tried.push(s), no ? Promise.reject(no) : { sees: sees ?? false }) },
   })
 })
 afterEach(() => rmSync(dir, { recursive: true, force: true }))
@@ -33,10 +33,14 @@ afterEach(() => rmSync(dir, { recursive: true, force: true }))
 test('a key that is taken is kept for the service’s own address, and used; taken out, the pick goes too', async () => {
   expect(await call('connect:key', 'deepseek', ' my-key ', 'https://example.com', 'something-else')).toBe('ready')
   expect(tried).toEqual([{ service: 'deepseek', address: 'https://api.deepseek.com', model: 'deepseek-flash', key: 'my-key', sees: true }])
-  expect(await store.get()).toMatchObject({ key: 'my-key', sees: false })
+  expect(await store.get()).toMatchObject({ key: 'my-key', sees: true })
   expect([picked, asked]).toEqual(['key', []])
   await call('connect:forget')
   expect([picked, store.info()]).toEqual([undefined, null])
+})
+test('that a model cannot see comes from its maker’s own page', async () => {
+  await call('connect:key', 'deepseek', 'k', '', 'deepseek-v4-pro')
+  expect(store.info()).toMatchObject({ model: 'deepseek-v4-pro', sees: false })
 })
 test('one that is not taken is not kept, and the one before stays', async () => {
   await call('connect:key', 'deepseek', 'first', '', '')

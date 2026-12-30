@@ -193,19 +193,16 @@ export async function ask(o: { service: Service; body: Any; fetch: Fetch; signal
 // 64 x 64, all red
 const RED = 'iVBORw0KGgoAAAANSUhEUgAAAEAAAABACAIAAAAlC+aJAAAAS0lEQVR42u3PQQkAAAgAsetfWiP4FgYrsKZeS0BAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEDgsqnc8OJg6Ln3AAAAAElFTkSuQmCC'
 
-/** Tries a key with one tiny question: whether the service takes it, knows the model and lets it use tools, and whether the model sees. Throws Refused. */
-export async function tryKey(service: Service, tools: unknown[], fetch: Fetch, signal: AbortSignal): Promise<{ sees: boolean }> {
-  const question = (picture: boolean) => ({
-    tools,
-    messages: [{ role: 'user', content: picture ? [{ type: 'text', text: 'Which colour is this picture? Answer with one word and use no tool.' }, { type: 'image_url', image_url: { url: `data:image/png;base64,${RED}` } }] : 'Answer with the word yes and use no tool.' }],
-  })
+/** Tries a key with a tiny question: whether the service takes it, knows the model and lets it use tools. sees: whether that model does, null when nobody knows, then a second one finds out. Throws Refused. */
+export async function tryKey(service: Service, tools: unknown[], sees: boolean | null, fetch: Fetch, signal: AbortSignal): Promise<{ sees: boolean }> {
   const o = { service, fetch, signal, tries: 1, silence: 90_000 }
-  try {
-    const { message } = await ask({ ...o, body: question(true) })
-    return { sees: /\bred\b/i.test(message.content ?? '') }
-  } catch (e) {
-    if (!(e instanceof Refused) || (e.why !== 'pictures' && e.why !== 'unknown')) throw e
-    await ask({ ...o, body: question(false) }) // it is the picture that was not taken
-    return { sees: false }
-  }
+  await ask({ ...o, body: { tools, messages: [{ role: 'user', content: 'Answer with the word yes and use no tool.' }] } })
+  if (sees !== null) return { sees }
+  // Without tools: with them one that sees was found to answer something else now and then
+  const content = [{ type: 'text', text: 'Which colour is this picture? Answer with one word.' }, { type: 'image_url', image_url: { url: `data:image/png;base64,${RED}` } }]
+  const answer = await ask({ ...o, body: { messages: [{ role: 'user', content }] } }).catch((e) => {
+    if (e instanceof Refused && ['pictures', 'unknown', 'model', 'long'].includes(e.why)) return null
+    throw e
+  })
+  return { sees: /\bred\b/i.test(answer?.message.content ?? '') }
 }

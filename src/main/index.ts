@@ -570,7 +570,7 @@ app.whenReady().then(async () => {
     online: () => net.isOnline(),
     key: {
       store: keys,
-      try: (service) => tryKey(service, toolsFor(false), reach, AbortSignal.timeout(3 * 60_000)),
+      try: (service, sees) => tryKey(service, toolsFor(false), sees, reach, AbortSignal.timeout(3 * 60_000)),
       elsewhere: async (host) => {
         const ask: Electron.MessageBoxOptions = { type: 'question', buttons: ['Use it', 'Cancel'], defaultId: 1, cancelId: 1, message: `Use the AI at ${host}?`, detail: 'Your key, what you write and the pictures and texts of your films go there.' }
         return (await dialog.showMessageBox(win, ask)).response === 0
