@@ -170,7 +170,8 @@ Where the OS cannot blur (Linux, Windows before 11 22H2: `blurs` in `src/main/se
 reduced transparency, the window paints `--bg` under the same tint: solid ink, panels slightly see-through on it.
 
 Settings itself: `docs/design/settings-reference.png` is the structure it follows (left nav, `Settings / <section>`
-header with Close, cards of rows: label and one line left, control right), drawn in these tokens.
+header with Close, cards of rows: label and one line left, control right), drawn in these tokens. An option that is on or off
+(Build the film live) has the small pill switch of the Safe zone: `--accent` on, `--muted` off.
 
 ### Captions in the film (#120)
 

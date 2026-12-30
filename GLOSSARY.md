@@ -230,6 +230,10 @@ _Avoid_: animation, transition, Replay build (that one is staged)
 A Part of a page the Agent is still writing, on the Timeline as soon as its entry is whole in the text: dashed, and no part of the film (ADR 0022). The saved page takes its place.
 _Avoid_: ghost, preview, draft
 
+**Live build**:
+The Agent saves a long Scene in steps, its Parts first and then their drawing, so the user sees it being built (ADR 0022). On at first; "Build the film live" in Settings > General turns it off, and then no prompt asks for steps and each Scene is saved once. Live cursors, in the Crew menu, is another switch: whether the arrows show what is saved.
+_Avoid_: live mode, streaming, Replay build (that one is staged)
+
 **At work**:
 What one cursor is while a **Run** goes on: out of the dock, at the Scene or the page the Agent has in hand, with a few words of what was heard from it. Between two things heard it rests there.
 _Avoid_: busy, idle
@@ -369,7 +373,7 @@ _Avoid_: Claude status, presence, online
 How long without activity before the Agent status turns idle: 15 minutes by default, set in Settings as idle minutes (1 to 120).
 
 **Settings**:
-The app-wide options, in a panel File > Settings opens: General (idle minutes, recent Projects), Appearance (the Theme), Setup (the encoder and tool checks) and Updates. Kept in `settings.json` in KapeCut's app data folder, beside the recent Projects list.
+The app-wide options, in a panel File > Settings opens: General (the AI, idle minutes, the Live build, recent Projects), Appearance (the Theme), Setup (the encoder and tool checks) and Updates. Kept in `settings.json` in KapeCut's app data folder, beside the recent Projects list.
 
 **Theme**:
 The app's palette: Dark (the default), Light (cool grey-white), Coffee (cream and amber), Glass (dark, see-through to the desktop), or System (Dark or Light, whichever the OS uses, followed live). Set in Settings > Appearance. Scenes are not themed.

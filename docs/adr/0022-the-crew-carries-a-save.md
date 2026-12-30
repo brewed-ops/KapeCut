@@ -27,6 +27,11 @@ says which Parts were drawn, and a frame is pulled open over each.
 Now the hands do the rows in view first, then the Timeline scrolls once to those that wait (`reveal.ts`), and stays there for 2.5 seconds at least. On the way through a new Scene
 it does not scroll: a clip out of view is just in its place, and its Part is worked on in the picture. Where the user has scrolled the Timeline, it stays.
 
+**It can be turned off.** Steps cost some of the user's time and AI plan, so "Build the film live" in Settings > General says whether they are asked for. Off, no prompt
+names them: the film prompt and the ones the user copies ask for each Scene whole and saved once, and SKILL.md has steps only for a prompt that asks. So nothing is spent on
+them, rather than only hidden. What is true still shows: the words on what the AI does stay, and an arrow still shows a save when it lands. That is Live cursors, a switch of its
+own. A Scene that was cut short is finished either way. A prompt reads the switch when it is made, so a Run that goes on is not changed.
+
 **The Stage goes along with the work, until the user takes over.** This was the other way round: a change was shown in the picture only when
 that moment was on screen, as going there would take the playhead out of the user's hand. In use that hid the work. The AI wrote the fourth
 Scene while the Stage stood on the first, and the user saw cursors moving but not what was made. So while a Run goes on, the Stage, the Code

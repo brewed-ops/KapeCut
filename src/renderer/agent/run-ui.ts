@@ -33,7 +33,7 @@ export type RunOf = ReturnType<typeof wireRun>
  * a line under the Stage says what it does (telling-ui.ts) and how a Run ended. A page that reloads hears the Run again, so all of it
  * comes back. prompt: read at each start. film: whether there is a Scene to see. In a film begun here (ours.ts) a change can be asked for at any time.
  */
-export function wireRun(o: { prompt: () => string; film: () => boolean; broken: () => boolean }) {
+export function wireRun(o: { prompt: () => Promise<string>; film: () => boolean; broken: () => boolean }) {
   const [bar, text, did, faults, buttons, stop, shut] = ['run-bar', 'run-text', 'run-did', 'run-faults', 'run-next', 'run-stop', 'run-shut'].map($)
   let view: RunView | null = null
   let wrong = '' // why it could not start
@@ -132,7 +132,7 @@ export function wireRun(o: { prompt: () => string; film: () => boolean; broken: 
     wrong = ''
     const agent = await connect(ask)
     if (!agent) return false
-    await kapecut.agent.start(agent, o.prompt())
+    await kapecut.agent.start(agent, await o.prompt())
     return true
   }
 
