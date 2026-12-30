@@ -213,3 +213,32 @@ test('the menu removes the marker at the playhead, and is greyed where there is 
     await expect.poll(() => read(dir).markers).toEqual(list)
   }, { markers: list })
 })
+
+test("a marker dragged while the Agent's save puts another before it is the one that moves; one it took out is said", async () => {
+  const [one, two] = [{ id: 'm1', time: 2, name: 'one' }, { id: 'm2', time: 6, name: 'two' }]
+  await withFilm(async (page, dir) => {
+    const other = { id: 'm3', time: 0.5, name: 'new' }
+    const hold = async (n: number, from: number, to: number) => {
+      const box = await boxOf(markers(page).nth(n))
+      await page.mouse.move((await xOf(page, from)) + 3, box.y + 8)
+      await page.mouse.down()
+      await page.mouse.move((await xOf(page, to)) + 3, box.y + 8, { steps: 5 })
+    }
+    // The page has read the save once the title says so; the markers wait for the drag.
+    const saved = async (name: string, list: object[]) => {
+      save(dir, { ...START, name, markers: list })
+      await expect(page.locator('#project')).toContainText(name)
+    }
+    await hold(1, 6, 8)
+    await saved('Second', [other, one, two])
+    await page.mouse.up()
+    await expect.poll(() => read(dir).markers).toEqual([other, one, { ...two, time: expect.closeTo(8, 1) }])
+    await expect(markers(page)).toHaveText(['new', 'one', 'two'])
+
+    await hold(1, 2, 3)
+    await saved('Third', [other])
+    await page.mouse.up()
+    await expect(page.locator('#files-status')).toContainText('Your AI changed this marker while you dragged')
+    expect(read(dir).markers).toEqual([other])
+  }, { markers: [one, two] })
+})
