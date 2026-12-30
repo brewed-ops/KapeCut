@@ -152,7 +152,7 @@ export function wireTimeline(fps: number, tr: ReturnType<typeof createTransport>
   })
   const edgeOf = (el: Element): Edge => (el.classList.contains('start') ? 'start' : 'end')
   const joins = wireJoins({ fps, strips, track, drag: edges, select, film: { scenes: trims.scenes, cuts: trims.cuts, time: () => tr.time }, scale: k, layout: () => (layoutPending = true), adding: () => !!notes?.picksSpan() })
-  const soundDrags = wireSoundDrags({ fps, edges, scale: k, end: () => drawnLength, snapping, select, hold: holdLayout, free: () => !lanesHeld, saved: () => (layoutPending = false) })
+  const soundDrags = wireSoundDrags({ fps, edges, scale: k, end: () => drawnLength, snapping, select, drag, saved: () => (layoutPending = false) })
   const markers = wireMarkers({
     fps,
     tr,
