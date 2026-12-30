@@ -1,7 +1,8 @@
 import { $ } from '../dom'
 import { inTurn } from '../menus/turn'
 import type { PartEdits } from '../timeline/part-edits'
-import { NEAR, NO_KEYS, onEscape } from '../timeline/press'
+import { startDrag } from '../timeline/drag'
+import { NEAR, NO_KEYS } from '../timeline/press'
 import type { Select } from '../timeline/select-ui'
 import { pathOf, setAt } from '../timeline/point-edits'
 import { editKey, valuesAt, type EditChanges, type MovingName, type PartEdit, type PartValues } from '../viewer/edits'
@@ -18,6 +19,8 @@ const GAP = 11 // px between a box and its name
 const ADD = { shiftKey: false, ctrlKey: true, metaKey: true }
 
 type Held = { part: FilmPart; at: number; box: Rect; size?: number }
+/** A press on the Stage and what it does so far. x, y: where it began, in the window. held: what a drag has, none when nothing there can be changed. */
+type Moving = { x: number; y: number; far: boolean; corner?: Corner; adds: boolean; point?: number; held?: Held[]; was?: PartEdit; changes?: EditChanges; says?: string; guides: Guide[] }
 
 /**
  * The Parts on the Stage (#103): a click picks one, the same as on the Timeline; a drag moves what is picked, a corner sizes
@@ -79,7 +82,7 @@ export function wireStageEdit(o: {
   const dots = el('dots')
   layer.append(hover, frames, path, lines.x, lines.y, ...handles, dots, tag)
 
-  let drag: { id: number; x: number; y: number; far: boolean; corner?: Corner; adds: boolean; point?: number; held?: Held[]; was?: PartEdit; changes?: EditChanges; says?: string; guides: Guide[]; free(): void } | undefined
+  let drag: Moving | undefined // the one that began last
   let pointer: { x: number; y: number } | undefined // over the Stage, in the window
   let under: { x: number; y: number; name: string } | undefined // where the last click was, and what it picked
   let clicked = -TWICE // when that was
@@ -239,110 +242,111 @@ export function wireStageEdit(o: {
     return changes
   }
   const movedTo = (dx: number, dy: number) => (p: Held) => ({ x: p.box.x + dx, y: p.box.y + dy })
-  const follow = (e: PointerEvent) => {
-    const { held, corner } = drag!
+  const follow = (me: Moving, e: PointerEvent) => {
+    const { held, corner } = me
     if (!held) return
-    const [dx, dy] = [(e.clientX - drag!.x) / k(), (e.clientY - drag!.y) / k()]
+    const [dx, dy] = [(e.clientX - me.x) / k(), (e.clientY - me.y) / k()]
     const room = { size, k: k(), snap: o.snaps(e), free: o.free() }
-    if (drag!.point !== undefined) {
-      const { x, y, w, h } = valuesAt(drag!.was!, drag!.point)
+    if (me.point !== undefined) {
+      const { x, y, w, h } = valuesAt(me.was!, me.point)
       const box = { x: x!, y: y!, w: w!, h: h! }
       const by = moved([box], dx, dy, room)
       const to: Partial<Record<MovingName, number>> = { x: neat(box.x + by.dx), y: neat(box.y + by.dy) }
       const same = to.x === neat(box.x) && to.y === neat(box.y)
-      Object.assign(drag!, { guides: by.guides, says: `${Math.round(to.x!)}, ${Math.round(to.y!)}`, changes: same ? {} : hand.change(held[0].part, setAt(drag!.was!, to, drag!.point, 0)) })
+      Object.assign(me, { guides: by.guides, says: `${Math.round(to.x!)}, ${Math.round(to.y!)}`, changes: same ? {} : hand.change(held[0].part, setAt(me.was!, to, me.point, 0)) })
     } else if (corner) {
       const [one] = held
       // Words grow with their box, anything else is pulled freely; Shift does it the other way.
       const words = one.size !== undefined
       const { box, by, guides } = sized(one.box, corner, dx, dy, words !== e.shiftKey, room)
       const letters = words && !e.shiftKey ? { size: Math.min(20000, Math.max(1, Math.round(one.size! * by))) } : {}
-      Object.assign(drag!, { guides, says: `${Math.round(box.w)} x ${Math.round(box.h)}`, changes: changesOf(held, () => ({ ...box, ...letters })) })
+      Object.assign(me, { guides, says: `${Math.round(box.w)} x ${Math.round(box.h)}`, changes: changesOf(held, () => ({ ...box, ...letters })) })
     } else {
       const by = moved(held.map((p) => p.box), dx, dy, room)
       const at = around(held.map((p) => p.box))
-      Object.assign(drag!, { guides: by.guides, says: `${Math.round(at.x + by.dx)}, ${Math.round(at.y + by.dy)}`, changes: changesOf(held, movedTo(by.dx, by.dy)) })
+      Object.assign(me, { guides: by.guides, says: `${Math.round(at.x + by.dx)}, ${Math.round(at.y + by.dy)}`, changes: changesOf(held, movedTo(by.dx, by.dy)) })
     }
-    hand.show(drag!.changes!) // draws this layer too
+    hand.show(me.changes!) // draws this layer too
   }
-  const finish = () => {
-    const was = drag
-    was?.free()
-    drag = undefined
-    delete layer.dataset.drag
-    return was
-  }
-  const cancel = () => {
-    if (finish()?.held) (hand.show(null), hand.hush())
-    draw()
-  }
-
   layer.addEventListener('pointerdown', (e) => {
-    if (e.button !== 0 || drag || o.busy() || (e.target as Element).closest('.next')) return
+    const on = e.target as HTMLElement
+    if (e.button !== 0 || o.busy() || on.closest('.next')) return
     e.preventDefault() // no text is marked; the focus goes by hand
     hand.hush()
     layer.focus({ preventScroll: true }) // a field of the panel keeps what was typed in it
-    layer.setPointerCapture(e.pointerId)
-    drag = { id: e.pointerId, x: e.clientX, y: e.clientY, far: false, corner: (e.target as HTMLElement).dataset.corner as Corner | undefined, point: (e.target as HTMLElement).matches('.dot') ? Number((e.target as HTMLElement).dataset.t) : undefined, adds: select.adds(e), guides: [], free: onEscape(cancel) }
-  })
-  layer.addEventListener('pointermove', (e) => {
-    pointer = { x: e.clientX, y: e.clientY }
-    if (!drag) return draw()
-    if (e.pointerId !== drag.id) return
-    if (!drag.far) {
-      if (Math.hypot(e.clientX - drag.x, e.clientY - drag.y) < NEAR) return
-      drag.far = true
-      if (!drag.corner && drag.point === undefined) {
-        const target = targetOf(drag)
+    const me: Moving = { x: e.clientX, y: e.clientY, far: false, corner: on.dataset.corner as Corner | undefined, point: on.matches('.dot') ? Number(on.dataset.t) : undefined, adds: select.adds(e), guides: [] }
+    drag = me
+    /** It is a drag: takes what is picked. */
+    const grab = () => {
+      me.far = true
+      if (!me.corner && me.point === undefined) {
+        const target = targetOf(me)
         if (!target) return
         if (target.at < 0) return hand.locked(target.part)
         if (!hand.mayEdit()) return
-        if (!select.has('part', target.at)) pick(target.at, drag.adds ? ADD : NO_KEYS, false)
+        if (!select.has('part', target.at)) pick(target.at, me.adds ? ADD : NO_KEYS, false)
       } else if (!hand.mayEdit()) return
       o.pause()
-      drag.held = picked()
-      if (!drag.held.length) return void (drag.held = undefined)
-      drag.was = hand.values(drag.held[0].part)
-      layer.dataset.drag = drag.corner ?? 'whole'
+      const held = picked()
+      if (!held.length) return
+      me.held = held
+      me.was = hand.values(held[0].part)
+      layer.dataset.drag = me.corner ?? 'whole'
     }
-    follow(e)
+    startDrag(layer, e, {
+      far: (dx, dy) => Math.hypot(dx, dy) >= NEAR,
+      move(e) {
+        if (!me.far) grab()
+        follow(me, e)
+      },
+      drop(who) {
+        const { held, changes } = me
+        if (!held) return false
+        if (held.some((p) => hand.at(p.part) < 0)) return hand.say(`${who} took this Part out meanwhile, so it was not changed`), false
+        if (!changes || !Object.keys(changes).length) return false
+        hand.save(me.point !== undefined ? 'Move point' : me.corner ? 'Size Part' : held.length > 1 ? `Move ${held.length} Parts` : 'Move Part', changes)
+        return true
+      },
+      end(dropped) {
+        if (drag === me) {
+          drag = undefined
+          delete layer.dataset.drag
+        }
+        if (me.held && !dropped) (hand.show(null), hand.hush())
+        draw()
+      },
+      click(e) {
+        if (me.corner) return
+        if (me.point !== undefined) {
+          const [one] = picked()
+          if (one) (o.pause(), hand.goToPoint(one.part, me.point))
+          return draw()
+        }
+        o.pause()
+        const at = { x: e.clientX, y: e.clientY }
+        const [target] = allAt(at)
+        if (!target) return void ((under = undefined), me.adds || select.clear(), draw())
+        if (target.at < 0) return void (me.adds || select.clear(), hand.locked(target.part), draw())
+        if (me.adds) return pick(target.at, ADD, false)
+        const again = goesUnder(at)
+        const twice = again && e.timeStamp - clicked < TWICE
+        clicked = twice ? -TWICE : e.timeStamp
+        const words = twice ? allAt(at).find((p) => p.at >= 0 && o.values(p.part)?.text !== undefined) : undefined
+        if (words) {
+          under = { ...at, name: nameOf(words.part) }
+          pick(words.at, NO_KEYS, false)
+          return type()
+        }
+        if (again) return goUnder()
+        under = { ...at, name: nameOf(target.part) }
+        pick(target.at, NO_KEYS, false)
+      },
+    })
   })
-  layer.addEventListener('pointerup', (e) => {
-    if (e.pointerId !== drag?.id) return
-    const was = finish()!
-    if (was.held) {
-      if (was.held.some((p) => hand.at(p.part) < 0)) (hand.show(null), hand.say('Your AI took this Part out meanwhile, so it was not changed'))
-      else if (!was.changes || !Object.keys(was.changes).length) (hand.show(null), hand.hush())
-      else hand.save(was.point !== undefined ? 'Move point' : was.corner ? 'Size Part' : was.held.length > 1 ? `Move ${was.held.length} Parts` : 'Move Part', was.changes)
-      return draw()
-    }
-    if (was.point !== undefined && !was.far) {
-      const [one] = picked()
-      if (one) (o.pause(), hand.goToPoint(one.part, was.point))
-      return draw()
-    }
-    if (was.far || was.corner) return draw()
-    // A click
-    o.pause()
-    const at = { x: e.clientX, y: e.clientY }
-    const [target] = allAt(at)
-    if (!target) return void ((under = undefined), was.adds || select.clear(), draw())
-    if (target.at < 0) return void (was.adds || select.clear(), hand.locked(target.part), draw())
-    if (was.adds) return pick(target.at, ADD, false)
-    const again = goesUnder(at)
-    const twice = again && e.timeStamp - clicked < TWICE
-    clicked = twice ? -TWICE : e.timeStamp
-    const words = twice ? allAt(at).find((p) => p.at >= 0 && o.values(p.part)?.text !== undefined) : undefined
-    if (words) {
-      under = { ...at, name: nameOf(words.part) }
-      pick(words.at, NO_KEYS, false)
-      return type()
-    }
-    if (again) return goUnder()
-    under = { ...at, name: nameOf(target.part) }
-    pick(target.at, NO_KEYS, false)
+  layer.addEventListener('pointermove', (e) => {
+    pointer = { x: e.clientX, y: e.clientY }
+    if (!drag) draw()
   })
-  layer.addEventListener('lostpointercapture', () => drag && cancel()) // after a pointerup there is none left
   layer.addEventListener('pointerleave', () => ((pointer = undefined), draw()))
   next.addEventListener('click', (e) => (goUnder(), e.detail && layer.focus({ preventScroll: true }))) // by a mouse: the arrows are the Stage's
 

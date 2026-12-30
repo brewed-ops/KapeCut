@@ -539,3 +539,15 @@ test('Edit the Part, in the Edit menu, opens the Motion panel at the first field
     await pickItem(page, 'Edit', 'Edit the Part')
     await expect(control(page, 'Words')).toBeFocused()
   }))
+
+test('a second finger on the Stage during a drag is no end to it', () =>
+  withFilm(async (page, dir) => {
+    await drag(page, [900, 150], [1000, 250])
+    const touch = await page.context().newCDPSession(page)
+    const [x, y] = await at(page, 300, 600)
+    await touch.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] })
+    await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
+    await page.mouse.move(...(await at(page, 1100, 350)), { steps: 3 })
+    await page.mouse.up()
+    await expect.poll(() => edits(dir)).toEqual({ dot: { x: expect.closeTo(1050, -1), y: expect.closeTo(300, -1) } })
+  }))
