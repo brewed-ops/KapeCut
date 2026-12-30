@@ -16,8 +16,8 @@ Windows (NSIS) and Linux (AppImage), Update to vX.Y.Z downloads, and Restart to 
 Quitting does not install a download on its own.
 
 **The Mac is told, not updated.** The app is ad-hoc signed, and Squirrel.Mac only swaps in an app signed with an Apple
-Developer ID. Settings says vX.Y.Z is out and opens its Release page. Main builds that URL from the repo name and the
-feed's version, refused unless the version is plain semver; the page never passes a URL.
+Developer ID. Settings says vX.Y.Z is out, copies the line that installs it and opens Terminal, where the user pastes it. It
+opened the Release page before, whose download macOS stops. The line is fixed in main; nothing of it comes from the page or the feed.
 
 **e2e uses a local feed.** An unpackaged app with `KAPECUT_UPDATE_CONFIG` set reads that file as its
 `dev-app-update.yml` (a generic provider on a local server). A packaged app ignores it.

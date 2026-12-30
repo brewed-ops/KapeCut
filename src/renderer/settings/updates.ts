@@ -1,6 +1,6 @@
 import type { UpdateStatus } from '../../main/update-status'
 
-export type Run = 'check' | 'download' | 'install' | 'open'
+export type Run = 'check' | 'download' | 'install' | 'byLine'
 
 /** A status as Settings > Updates shows it: one line, and one button (null: none; run null: shown, disabled). */
 export function updateView(s: UpdateStatus): { text: string; button: string | null; run: Run | null } {
@@ -13,7 +13,7 @@ export function updateView(s: UpdateStatus): { text: string; button: string | nu
     case 'available': return { text: `v${s.version} is out.`, button: `Update to v${s.version}`, run: 'download' }
     case 'downloading': return { text: `Downloading v${s.version}: ${s.percent}%`, button: `Update to v${s.version}`, run: null }
     case 'ready': return { text: `v${s.version} is downloaded.`, button: 'Restart to update', run: 'install' }
-    case 'out': return { text: `v${s.version} is out. Download it from its Release page.`, button: 'Open Release page', run: 'open' }
+    case 'out': return { text: `v${s.version} is out. Press the button, then in Terminal press Command + V and Return. KapeCut closes and opens again as the new one.`, button: 'Copy the line and open Terminal', run: 'byLine' }
     case 'error': return check(`Update failed: ${s.message}`)
   }
 }

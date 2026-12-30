@@ -244,8 +244,8 @@ export type Bridge = {
     check(): Promise<void>
     download(): Promise<void>
     install(): Promise<void>
-    /** The Mac's step: opens the found version's Release page. */
-    open(): Promise<void>
+    /** The Mac's step: copies the line that installs the newest version and opens Terminal to paste it in. */
+    byLine(): Promise<void>
     /** Called with the current status, then on every change. */
     onStatus(cb: (s: UpdateStatus) => void): void
   }

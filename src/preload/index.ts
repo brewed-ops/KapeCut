@@ -209,7 +209,7 @@ const bridge = {
     check: (): Promise<void> => ipcRenderer.invoke('updates:check'),
     download: (): Promise<void> => ipcRenderer.invoke('updates:download'),
     install: (): Promise<void> => ipcRenderer.invoke('updates:install'),
-    open: (): Promise<void> => ipcRenderer.invoke('updates:open'),
+    byLine: (): Promise<void> => ipcRenderer.invoke('updates:by-line'),
     // Called with the current status, then on every change.
     onStatus: (cb: (s: UpdateStatus) => void) => {
       ipcRenderer.on('updates:status', (_e, s: UpdateStatus) => cb(s))
