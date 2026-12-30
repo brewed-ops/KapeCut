@@ -48,7 +48,7 @@ async function recordForwarded(app: ElectronApplication) {
     const wc = BrowserWindow.getAllWindows()[0].webContents
     const send = wc.send.bind(wc)
     const said = ({ file, by }: Saved) => file + (by === 'kapecut' ? ' (own)' : '')
-    wc.send = (channel: string, ...args: unknown[]) => (channel === 'file-saved' && g.forwarded.push(said(args[0] as Saved)), send(channel, ...args))
+    wc.send = (channel: string, ...args: unknown[]) => (channel === 'fileSaved' && g.forwarded.push(said(args[0] as Saved)), send(channel, ...args))
   })
   return () => app.evaluate(() => (globalThis as unknown as { forwarded: string[] }).forwarded)
 }

@@ -90,7 +90,7 @@ export function handleAgent(o: { project: () => string | null; data: string; rea
     if (asks.next()) await asks.leave()
     if (state) await putState(project, { ...state, step: state.step === 'film' ? 'left' : state.step === 'look' ? 'done' : state.step, changed: undefined })
   })
-  handle('agent:drop-ask', async (_e, id: unknown) => {
+  handle('agent:dropAsk', async (_e, id: unknown) => {
     const project = o.project()
     if (project) await (await asksOf(project)).drop(Number(id))
   })

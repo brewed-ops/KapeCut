@@ -29,7 +29,7 @@ test('the check says which Scene it is at and finds what is wrong, while the edi
     await app.evaluate(({ BrowserWindow }) => {
       const contents = BrowserWindow.getAllWindows()[0].webContents
       const [send, at] = [contents.send.bind(contents), ((globalThis as any).at = [] as unknown[])]
-      contents.send = (channel, ...news) => (channel === 'film:at' && at.push(news[0]), send(channel, ...news))
+      contents.send = (channel, ...news) => (channel === 'agent:look' && at.push(news[0]), send(channel, ...news))
     })
     await editor.evaluate(() => {
       // How long the editor stood still, each time. Not from 'longtask': a hidden window on a Mac may report none.

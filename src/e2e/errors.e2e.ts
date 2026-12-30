@@ -176,12 +176,12 @@ test('the sign-in, the video tools and the captions: every trouble has its sente
       await expect.poll(() => page.title()).toBe('answered') // its answer comes a moment after it closes
     }
     for (const why of ['offline', 'full', 'blocked', 'failed']) {
-      await send(app, 'video-tools:news', { kind: 'problem', why })
+      await send(app, 'videoTools:news', { kind: 'problem', why })
       await met(`video tools ${why}`, page.locator('#video-tools-text'), /\.$/, { in: page.locator('#video-tools'), named: ['Try again'] }, false)
     }
-    await send(app, 'video-tools:news', { kind: 'stopped' })
+    await send(app, 'videoTools:news', { kind: 'stopped' })
     await met('video tools stopped', page.locator('#video-tools-text'), /\.$/, { in: page.locator('#video-tools'), named: ['Get them'] }, false)
-    await send(app, 'video-tools:news', { kind: 'ready' })
+    await send(app, 'videoTools:news', { kind: 'ready' })
     const captions = { size: 584, wanted: true, film: true, told: true, waits: true, hearing: null, failed: false, silent: false }
     for (const why of ['offline', 'full', 'blocked', 'failed']) {
       await send(app, 'captions:news', { ...captions, tools: { kind: 'problem', why } })

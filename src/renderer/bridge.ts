@@ -36,7 +36,7 @@ export type Editable = { audio?: Project['audio']; platforms?: Project['platform
 /** An Audio file for the Export. length: seconds it is long, as the page decoded it. */
 export type ExportSound = Audio & { length?: number }
 
-/** What main offers the app page (src/preload/index.ts). */
+/** What main offers the app page. The preload and main are typed from this: a change here fails the typecheck until both follow (see Calls below). */
 export type Bridge = {
   project: {
     /** session: the Session file's absolute path (ADR 0005). skill: the shipped SKILL.md's (ADR 0008). opened: which open
@@ -325,6 +325,46 @@ export type Bridge = {
     setRunning(on: boolean): Promise<void>
   }
 }
+
+// Bridge is the one description of what the page and main say to each other. The preload and main are checked against it: `handle` and `tell`
+// (src/main/app-sender.ts) and src/preload/index.ts take their channels and types from here.
+// A channel is named after its place in Bridge: project.openRecent is 'project:openRecent', and news drops its "on": agent.onAsks is 'agent:asks'.
+
+type Fn = (...args: never[]) => unknown
+type Place = { [G in keyof Bridge]: Bridge[G] extends Fn ? G : `${G}:${keyof Bridge[G] & string}` }[keyof Bridge]
+type At<P> = P extends keyof Bridge ? Bridge[P] : P extends `${infer G extends keyof Bridge}:${infer F}` ? Bridge[G][F & keyof Bridge[G]] : never
+type NewsPlace = Extract<Place, `on${string}` | `${string}:on${string}`>
+type NewsChannel<P> = P extends `${infer G}:on${infer N}` ? `${G}:${Uncapitalize<N>}` : P extends `on${infer N}` ? Uncapitalize<N> : never
+
+/** Where the preload does more than pass a call on: a File becomes its path on the disk, and main's questions to the page get an answer. */
+type OwnCalls = {
+  'project:drop': (paths: string[], mayOpen: boolean) => ReturnType<Bridge['project']['drop']>
+  'reference:take': (path: string) => Promise<void>
+  /** A number: what the open dialog picked, by its id. */
+  'footage:take': (what: string[] | number, into: Into) => Promise<TakenClips>
+  'footage:checked': (id: number, seen: Look | null, why?: string) => Promise<void>
+  'agent:news': () => Promise<AgentNews[]>
+  'film:waiting': () => Promise<{ id: number; ask: PageAsk }[]>
+  'film:look': (id: number, job: Omit<LookJob, 'look'>) => Promise<unknown>
+  'film:answer': (id: number, answer: unknown) => Promise<void>
+}
+type OwnNews = {
+  'footage:check': [id: number, file: string, kind: Opens]
+  'film:ask': [id: number, ask: PageAsk]
+  'film:drop': [id: number]
+  'window:full-screen': [on: boolean]
+}
+/** News that main also answers when asked, with what stands now. */
+export type Followed = 'project:undoNames' | 'project:lostEdits' | 'agent:asks' | 'window:maximized' | 'updates:status'
+
+/** What main tells the page, by channel. */
+export type News = { [P in Exclude<NewsPlace, 'footage:onCheck' | 'agent:onFilm'> as NewsChannel<P>]: Parameters<Extract<Parameters<At<P>>[0], Fn>> } & OwnNews
+/** What the page asks main, by channel, passed on as it is. */
+export type PlainCalls = { [P in Exclude<Place, NewsPlace | keyof OwnCalls>]: Extract<At<P>, Fn> }
+/** Every channel main answers. */
+export type Calls = PlainCalls & OwnCalls & { [C in Followed]: () => Promise<News[C][0]> }
+/** What the preload asks for before the page's first paint, so in step. */
+export type AskedInStep = { 'settings:theme-now': Theme; 'window:full-screen-now': boolean }
 
 declare global {
   interface Window {

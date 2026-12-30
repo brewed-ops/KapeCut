@@ -1,5 +1,5 @@
 import { app, BrowserWindow, dialog, type IpcMainInvokeEvent } from 'electron'
-import { handle } from './app-sender'
+import { handle, tell } from './app-sender'
 import { readReference, removeReference, takeReference, useReference } from './reference'
 import { styleChanged } from './template-bridge'
 import type { Trash } from './templates'
@@ -28,7 +28,7 @@ export function handleReference(o: { project: () => string | null; known: string
     app.once('before-quit', stop)
     try {
       await o.tools.ready(mine.signal).catch(() => Promise.reject(new Error('Cancelled')))
-      await takeReference(dir, file, { signal: mine.signal, trash: o.trash, progress: (done) => !e.sender.isDestroyed() && e.sender.send('reference:progress', done) })
+      await takeReference(dir, file, { signal: mine.signal, trash: o.trash, progress: (done) => tell(e.sender, 'reference:progress', done) })
     } finally {
       job = undefined
       app.off('before-quit', stop)
@@ -37,7 +37,7 @@ export function handleReference(o: { project: () => string | null; known: string
   }
   handle('reference:get', () => {
     const dir = o.project()
-    return dir && readReference(dir)
+    return dir ? readReference(dir) : null
   })
   handle('reference:take', take)
   handle('reference:choose', async (e) => {

@@ -55,7 +55,7 @@ async function withApp(project, run) {
       console.log(name)
     }
     const says = (more, tools) => {
-      states = [['captions:news', { tools: { kind: 'missing' }, size: 584, wanted: true, film: true, waits: true, hearing: null, failed: false, silent: false, ...more }], ...(tools ? [['video-tools:news', tools]] : [])]
+      states = [['captions:news', { tools: { kind: 'missing' }, size: 584, wanted: true, film: true, waits: true, hearing: null, failed: false, silent: false, ...more }], ...(tools ? [['videoTools:news', tools]] : [])]
       return send()
     }
     await run({ app, page, all, says })
