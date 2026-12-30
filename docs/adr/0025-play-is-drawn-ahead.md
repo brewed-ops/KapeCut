@@ -48,7 +48,7 @@ by itself with a second in reserve, whole when nothing else goes on or the Stage
 counts them and writes a note for the AI ("Heavy to play"). It counts and does not measure: a time would be another on every computer, and in a window that draws in pieces.
 
 **Known limits.** The very first Play of a film, or of a Scene that was just saved, is as smooth as the graphics card makes it: where a small picture takes longer than a Frame lasts, and there was no time to get ahead, it plays at
-what the card gives (22 to 25 pictures a second in the heaviest Scene of the film this was measured on). In Play a heavy Scene is a little softer than at rest, and the first time a little more. A font of the computer that a Scene names
+what the card gives (15 to 25 pictures a second in the heaviest Scene of the film this was measured on). In Play a heavy Scene is a little softer than at rest, and the first time a little more. A font of the computer that a Scene names
 without a file is in no key: installed or removed while KapeCut is closed, Play shows the one before until something else changes. A Project folder that was moved or renamed is drawn anew.
 
 Considered: a second, small page of the Scene in the editor (it blocks the editor while it draws, and a heavy Scene is not in time at a small size either); a video file made of the film (its colours shift, and one change makes
