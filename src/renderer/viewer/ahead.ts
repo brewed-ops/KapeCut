@@ -225,19 +225,22 @@ export function createAhead<Picture>(o: Options<Picture>) {
   return {
     /** Something may be different: it sees what there is to draw. */
     look,
-    /** The pictures of Frame f, or of the last one before it that has them, when that is a moment ago in the same Strip. way: 1 as the film plays, -1 backward. */
-    near(f: number, way: 1 | -1): { frame: number; pictures: Picture[] } | undefined {
+    /**
+     * The pictures of Frame f, or of the last one before it that has them, when that is a moment ago in the same Strip; then those of the next Frames, `more`
+     * at most. way: 1 as the film plays, -1 backward. Empty: there is none for now.
+     */
+    near(f: number, way: 1 | -1, more = 0): { frame: number; pictures: Picture[] }[] {
       const [frames, state] = [all(), reader()]
-      const scene = frames[f]?.[0]?.scene
-      for (let i = 0; i <= LATE * o.fps; i++) {
-        const ms = frames[f - way * i]
-        if (!ms?.length || ms[0].scene !== scene) return
-        const have = ms.map((m) => {
-          const s = state(m.file)
-          return s && kept.get(keyOf(m, s))
-        })
-        if (have.every((h) => !!h)) return { frame: f - way * i, pictures: have.map((h) => h!.picture) }
+      const of = (frame: number) => {
+        const have = (frames[frame] ?? []).map((m) => { const s = state(m.file); return s && kept.get(keyOf(m, s)) })
+        return have.length && have.every((h) => !!h) ? [{ frame, pictures: have.map((h) => h!.picture) }] : []
       }
+      const scene = frames[f]?.[0]?.scene
+      for (let i = 0; i <= LATE * o.fps && frames[f - way * i]?.[0]?.scene === scene; i++) {
+        const now = of(f - way * i)
+        if (now.length) return now.concat(...Array.from({ length: more }, (_, n) => of(f + way * (n + 1))))
+      }
+      return []
     },
     /** Seconds the film goes on from Frame f with a picture for each Frame that needs one, as far as `most`. */
     reserve(f: number, way: 1 | -1, most: number) {

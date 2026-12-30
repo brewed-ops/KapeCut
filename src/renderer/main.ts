@@ -611,36 +611,49 @@ async function openProject(dir: string, opened: Project & { name: string }, path
     close: () => void kapecut.ahead.close(),
   })
   const softMixer = createMixer()
-  let soft: { frame: number } | undefined // the Stage shows one of those pictures: of this Frame
-  let painting = 0 // bumped with each picture asked for, one a Scene draws itself too
+  let soft: { one: Read } | undefined // the Stage shows one of those pictures
+  let own = 0 // bumped each time a Scene draws itself: a picture on its way is not wanted any more
   const WAITS = 1000 // ms
   let lastNew = 0 // when the Stage last had another picture, or began to play
-  let onIts: number | undefined // the Frame whose picture is being read
+  type Read = { from: Blob[]; pictures?: ImageBitmap[]; there: Promise<unknown> }
+  const reads = new Map<number, Read>() // by Frame: the one that is due and the two after it, as reading one takes a slow computer longer than a Frame lasts
+  const read = (frame: number, from: Blob[]): Read => {
+    const has = reads.get(frame)
+    if (has && has.from.every((b, i) => b === from[i])) return has // else it was drawn again since
+    const one: Read = { from, there: Promise.all(from.map((b) => createImageBitmap(b))).then((all) => (one.pictures = all), () => {}) }
+    reads.set(frame, one)
+    return one
+  }
+  const letGo = (keep: (frame: number) => boolean) => {
+    for (const [frame, { there }] of reads)
+      if (!keep(frame)) (reads.delete(frame), void there.then((all) => (all as ImageBitmap[] | undefined)?.forEach((p) => p.close())))
+  }
   /** Frame f from the pictures drawn ahead, or the last one before it. False: there is none, so the Scenes draw. */
   const showKept = (f: number, slot: Slot): boolean => {
-    const found = ahead.near(f, tr.speed < 0 ? -1 : 1)
+    const way = tr.speed < 0 ? -1 : 1
+    const [found, ...after] = ahead.near(f, way, 2)
     // Drawing itself, a heavy Scene would only keep back the pictures that are on their way.
     if (!found) return ahead.comes(f) && performance.now() - lastNew < WAITS
-    const { frame, pictures } = found
-    if (soft?.frame === frame && shown === slot) return true
-    if (onIts === frame) return true
-    onIts = frame
-    const me = ++painting
-    const mix = layout.mixAt(frame / project.fps)
-    void Promise.all(pictures.map((p) => createImageBitmap(p))).then(async (read) => {
+    const { frame } = found
+    const one = read(frame, found.pictures)
+    for (const { frame, pictures } of after) read(frame, pictures)
+    letGo((n) => n === frame || after.some((a) => a.frame === n))
+    if (soft?.one === one && shown === slot) return true
+    const was = own
+    const put = async () => {
+      const mix = layout.mixAt(frame / project.fps)
       let n = 0 // the mixer asks for them in the order of joinSteps, as they were kept
-      const one = { renderAt: () => void (one.canvas = read[n++]), canvas: read[0] }
-      const picture = mix ? await softMixer(mix, () => one) : read[0]
-      // Not over a newer one, nor once the film stands still: then the Scene itself is there.
-      if (me === painting && tr.playing && slot.frame.isConnected) {
-        joined.getContext('2d')!.drawImage(picture, 0, 0, joined.width, joined.height)
-        if (shown !== slot) show(slot)
-        joined.hidden = false
-        soft = { frame }
-        lastNew = performance.now()
-      }
-      for (const p of read) p.close()
-    }).catch(() => {}).finally(() => onIts === frame && (onIts = undefined)) // the next Frame has another
+      const side = { renderAt: () => void (side.canvas = one.pictures![n++]), canvas: one.pictures![0] }
+      const picture = mix ? await softMixer(mix, () => side) : one.pictures![0]
+      // Not once the film stands still or a Scene drew itself: that is what counts then.
+      if (was !== own || !tr.playing || !slot.frame.isConnected || soft?.one === one) return
+      joined.getContext('2d')!.drawImage(picture, 0, 0, joined.width, joined.height)
+      if (shown !== slot) show(slot)
+      joined.hidden = false
+      soft = { one }
+      lastNew = performance.now()
+    }
+    void (one.pictures ? put() : one.there.then(() => (one.pictures && reads.get(frame) === one ? put() : undefined))).catch(() => {}) // the next Frame has another
     return true
   }
   /** What stood on the Stage while it played is what it stops at, drawn by the Scene itself. */
@@ -676,7 +689,8 @@ async function openProject(dir: string, opened: Project & { name: string }, path
     if (exporting) return // an Export may be drawing the viewer's own pages, so only the labels move
     ahead.look()
     if (tr.playing && !held && !problem && showKept(frameAt(t, project.fps), slot)) return smooth.left()
-    painting++
+    own++
+    letGo(() => false)
     lastNew = performance.now()
     if (mixing && performance.now() - mixing.since < MIX_LIMIT) return void (next = t)
     if (mixing) dropMix()
