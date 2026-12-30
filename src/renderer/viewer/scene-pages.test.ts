@@ -63,7 +63,7 @@ function film(scenes: SceneEntry[] = ['a.html', 'b.html']) {
       did.push(`take ${files.join(' ')}`)
       if (holds) loads.push(gate())
       const added = pages.lay(strips)
-      await pages.load([...new Set([...added, ...files.flatMap((f) => pages.slots.get(f) ?? [])])])
+      await pages.load([...new Set([...added, ...files.flatMap((f) => pages.slots.get(f) ?? [])])], () => {})
     },
   })
   return {

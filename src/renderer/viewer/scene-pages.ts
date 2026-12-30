@@ -291,7 +291,7 @@ export function createScenePages<P extends ScenePage, Picture>({ tr, fps, scenes
      * Within a turn: loads the pages of these Scenes, then draws the Frame at the playhead, which stays. then: with all of them there, before that Frame;
      * a throw of it is the load's.
      */
-    load(list: Scene<P>[], then: (t: number) => unknown = () => {}): Promise<void> {
+    load(list: Scene<P>[], then: (t: number) => unknown): Promise<void> {
       const mine = tr().reload(async (t) => {
         dropMix()
         const { slot, sceneTime } = at(t)

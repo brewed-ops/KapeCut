@@ -565,18 +565,8 @@ async function openProject(dir: string, opened: Project & { name: string }, path
     itself = setTimeout(() => tr.playing || tr.seek(tr.time)) // whoever stopped it did not ask for a picture
     return frameAt(t, project.fps) / project.fps
   }
-  pages.onShow(({ t, slot, scene, sceneTime }) => {
+  pages.onShow(({ slot }) => {
     clearTimeout(itself)
-    tl.at(t, scene)
-    scenes.mark(scene)
-    $('scene-name').textContent = slot.file
-    $('scene-count').textContent = `${scene + 1} of ${pages.laid.length}`
-    if (!replay.running()) code.at(slot.file, sceneTime) // a replay shows the code it types over the panel
-    around.at(t, scene, sceneTime)
-    stageEdit.draw()
-    if (!tr.playing) lookPast()
-    notes.draw()
-    zone.at(frameAt(t, project.fps))
     if (!slot.error && !exporting) ahead.look()
   })
 
@@ -585,8 +575,13 @@ async function openProject(dir: string, opened: Project & { name: string }, path
   for (const id of ['clock', 'transport']) $(id).hidden = false
   $('tl-title').hidden = true // the time takes its place
   setShape(project.size)
+  pages.onShow(({ slot, scene }) => {
+    $('scene-name').textContent = slot.file
+    $('scene-count').textContent = `${scene + 1} of ${pages.laid.length}`
+  })
   $('spec').textContent = `${project.size.w} x ${project.size.h}, ${project.fps} fps`
   const code = wireCode(projectUrl)
+  pages.onShow(({ slot, sceneTime }) => replay.running() || code.at(slot.file, sceneTime)) // a replay shows the code it types over the panel
   live.pen(code)
   live.follow({
     film: () => ({ scenes: pages.files(), audio: project.audio.map((a) => a.file) }),
@@ -677,6 +672,7 @@ async function openProject(dir: string, opened: Project & { name: string }, path
     },
     pause: () => tr.pause(),
   }, hand, dir)
+  pages.onShow(({ t, scene }) => tl.at(t, scene))
   // The picked Part (#103): its controls in the Motion panel, and its frame on the Stage. Both change it through `hand`.
   const ownOf = (part: FilmPart) => (part.id && slots.has(part.file) ? ownValues(slots.get(part.file)!.page.win)[part.id] : undefined)
   const allOf = (part: FilmPart) => (part.id ? givenOf(slots.get(part.file), part.id, handEdits.of(part.file)) : undefined)
@@ -694,6 +690,7 @@ async function openProject(dir: string, opened: Project & { name: string }, path
     colours: () => [...new Set(film.flatMap((p) => (p.color ? [fullColour(p.color)] : [])))],
     goTo: (part) => (tr.pause(), tr.seek(Math.floor((part.firstFrame + part.endFrame) / 2) / project.fps)),
   })
+  pages.onShow(({ t, scene, sceneTime }) => around.at(t, scene, sceneTime))
   const stageEdit = wireStageEdit({
     size: project.size,
     hand,
@@ -713,6 +710,7 @@ async function openProject(dir: string, opened: Project & { name: string }, path
     busy: () => notes.busy(),
     chose: () => panels.show('motion'),
   })
+  pages.onShow(stageEdit.draw)
   provide({
     'part-edit': {
       run: () => (panels.show('motion'), around.edit()),
@@ -753,6 +751,7 @@ async function openProject(dir: string, opened: Project & { name: string }, path
       if (now && JSON.stringify([now.file, now.id, allOf(now)]) === key) tell(past)
     }, 120))
   }
+  pages.onShow(() => tr.playing || lookPast())
   select.watch(() => (around.again(), lookPast()))
   // A Note finds its Frame by Scene + Scene time, so it stays put when Claude re-orders the Scenes; a span by its start.
   const notes = wireNotes({
@@ -781,6 +780,7 @@ async function openProject(dir: string, opened: Project & { name: string }, path
     fix: (open) => (isOurs() ? run.ask(ASKS.notes) : copyPrompt(fixPrompt({ project: dir, ...paths, open }))),
   })
   tl.showNotes(notes)
+  pages.onShow(notes.draw)
   const oneSize = new Set<string>()
   // How the film is made, a save at a time, for its Replay build (ADR 0026)
   const pageText = (file: string) => fetch(projectUrl(file), { cache: 'no-store' }).then((r) => (r.ok ? r.text() : Promise.reject(new Error(String(r.status)))))
@@ -925,6 +925,7 @@ async function openProject(dir: string, opened: Project & { name: string }, path
       return { ...p, box: right > left && bottom > top ? { x: left, y: top, w: right - left, h: bottom - top } : undefined }
     }),
   })
+  pages.onShow(({ t }) => zone.at(frameAt(t, project.fps)))
   const mute = $('mute')
   mute.addEventListener('click', () => {
     const on = mute.getAttribute('aria-pressed') !== 'true'
@@ -1119,6 +1120,8 @@ async function openProject(dir: string, opened: Project & { name: string }, path
     turnOn: (i, file) => tl.turnOn(i, file),
     trashed: () => void files.refresh(),
   })
+
+  pages.onShow(({ scene }) => scenes.mark(scene))
 
   const reread = () => (void queueSave('edits.json'), queueSave('project.json'))
   wireUndo({ paused: () => viewerPaused, inTurn: scenes.inTurn, changed: () => (live.hand(), reread()), say: files.say })
@@ -1407,7 +1410,7 @@ let exportQueued = false
 // The picker is locked while an Export runs: the resolution was read when it started.
 function setExporting<C extends AbortController | null>(ctl: C) {
   picker.disabled = !!ctl
-  $('export-paused').hidden = !ctl // render() draws nothing from here (#123), so the stage says why
+  $('export-paused').hidden = !ctl // the pages draw nothing on it from here (#123), so the stage says why
   exporting = ctl
   menusChanged()
   return ctl
