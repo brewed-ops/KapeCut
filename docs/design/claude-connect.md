@@ -1,14 +1,14 @@
 # Claude connect + layout (approved 2026-11-23)
 
-Picked by Kenneth on the plan canvas [PLAN-claude-connect.html](PLAN-claude-connect.html) (open it in a browser and
-click through the seven steps). Built from his sketch of 2026-11-23 ([sketch-2026-11-23.png](sketch-2026-11-23.png)).
+Picked by the owner on the plan canvas [PLAN-claude-connect.html](PLAN-claude-connect.html) (open it in a browser and
+click through the seven steps). Built from a sketch of 2026-11-23 ([sketch-2026-11-23.png](sketch-2026-11-23.png)).
 The flow and the picks stand, but not where things sit: the layout, the header and the left column are now in
 [editor-layout.md](editor-layout.md) (#68). Open folder and Settings are in the File menu; Connect is under the Stage until
 the Agent is connected, then in the Crew menu.
 
 ## The flow
 
-1. Open KapeCut, Projects, Open folder: an empty folder he just made.
+1. Open KapeCut, Projects, Open folder: a new, empty folder.
 2. Copy pictures, PDFs, audio into it in Explorer. They show in Files on their own.
 3. Connect Claude via Prompt: copies a prompt, toast "Prompt copied" with a check.
 4. Paste it in Claude Code. Claude checks the folder is the one KapeCut has open, connects, asks format, safe zone,

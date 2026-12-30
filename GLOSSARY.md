@@ -79,9 +79,6 @@ _Avoid_: channel, destination, network
 The part of a 9:16 Frame that all the Project's Platforms leave free of their own buttons and captions. YouTube, and any other shape, has none: no numbers are published. The Stage shades the rest while the user has **Safe zone** turned on, which is off at first and kept on this computer; never the Export. A guide: the Platforms publish the numbers for ads only (ADR 0012).
 _Avoid_: safe area, margins, title safe
 
-**Narration**:
-An optional narration track made with the user's own ElevenLabs account. A Project works without one.
-
 **Note**:
 A user's remark pinned by one **Mark**, numbered, and marked done once the Scene is fixed. Notes are how the user asks the Agent for changes.
 _Avoid_: comment, feedback
@@ -379,7 +376,7 @@ The app-wide options, in a panel File > Settings opens: General (the AI, idle mi
 The app's palette: Dark (the default), Light (cool grey-white), Coffee (cream and amber), Glass (dark, see-through to the desktop), or System (Dark or Light, whichever the OS uses, followed live). Set in Settings > Appearance. Scenes are not themed.
 
 **Update**:
-A newer published GitHub Release of KapeCut, found by the check at launch or Check for updates in Settings > Updates. Windows and Linux download and install it there in two clicks; the Mac opens its Release page (ADR 0006).
+A newer published GitHub Release of KapeCut, found by the check at launch or Check for updates in Settings > Updates. Windows downloads and installs it there in two clicks; on the Mac KapeCut copies the line that installs it and opens Terminal (ADR 0006).
 
 **Guide**:
 The wide panel Crew > Guide opens, with two tabs. Steps: the whole way from New project to Export, for both ways in, each step naming its real button. Keys: the list of every key, which Crew > Keys opens. Opens by itself on the first launch only.
@@ -397,7 +394,7 @@ _Avoid_: safe, verified, trusted source
 The Projects File > Recent Projects lists. File > Remove from Recent Projects takes one off the list only; the folder is never touched.
 
 **Mascot kit**:
-The set of Pixel KAPE pictures (poses, mouth shapes, blinks) that Scenes can place and lip-sync.
+The set of Pixel KAPE pictures (poses, mouth shapes, blinks) that Templates with a speaker draw, the mouth moving with the words.
 
 ## Relationships
 
@@ -407,7 +404,6 @@ The set of Pixel KAPE pictures (poses, mouth shapes, blinks) that Scenes can pla
 - A **Project** has at most one **Style**, usually copied from a **Template**; changing it never changes a **Scene**
 - A **Scene** is drawn as **Frames**, each picked by **Scene time**
 - An **Export** produces one MP4 at one **Export resolution**
-- A **Project** has at most one **Narration**
 - A **Clip** has at most one **Voice**
 - A **Scene** in which a **Voice** or **Voice recording** is heard has zero or more **Captions**, made anew from the words and never stored
 - A **Project** is posted on zero or more **Platforms**; together they leave one **Safe zone**
