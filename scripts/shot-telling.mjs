@@ -2,17 +2,14 @@
 // checks the film. Stills of each, and a clip of the window. Under a minute.
 // Usage: [SIZE=1440x900] node scripts/shot-telling.mjs [wide|tall] [dark|light|coffee|glass] [outDir] [--clip]   (default: tall dark test-results/telling). Build first.
 // Writes <shape>-<theme>-{thinking,writing,looking,command,checking,done}.png, and telling.mp4 with --clip.
-import { _electron as electron } from '@playwright/test'
 import { execFileSync } from 'node:child_process'
-import { chmodSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { chmodSync, mkdirSync, mkdtempSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { delimiter, join, resolve } from 'node:path'
-import readyEnv from './ready-env.mjs'
+import { launch } from './launch.mjs'
 
-delete process.env.ELECTRON_RUN_AS_NODE // VS Code's terminal sets it to 1, and Electron then starts as plain Node
 const [shape = 'tall', theme = 'dark', to = 'test-results/telling'] = process.argv.slice(2).filter((a) => !a.startsWith('--'))
 const clip = process.argv.includes('--clip')
-const dropEnv = readyEnv()
 const out = resolve(to)
 const root = mkdtempSync(join(tmpdir(), 'kapecut-telling-'))
 const [dir, bin, streams, user, video] = ['Coffee film', 'bin', 'streams', 'user', 'video'].map((n) => join(root, n))
@@ -71,12 +68,9 @@ mkdirSync(join(dir, 'footage'))
 ff('-f', 'lavfi', '-i', 'testsrc2=size=640x400', '-frames:v', '1', join(dir, 'footage', 'shop.png'))
 
 const [W, H] = (process.env.SIZE ?? '1440x900').split('x').map(Number)
-const app = await electron.launch({
-  args: ['.', `--user-data-dir=${user}`],
-  env: { ...process.env, KAPECUT_PROJECT: dir, PATH: bin + delimiter + process.env.PATH, STAND_IN: 'live', STAND_IN_STREAMS: streams },
-})
+const app = await launch(dir, { userData: user, env: { PATH: bin + delimiter + process.env.PATH, STAND_IN: 'live', STAND_IN_STREAMS: streams } })
 // A hung run gives the queue back instead of holding every other e2e and shot.
-setTimeout(() => (console.error('shot-telling: deadline'), app.process().kill('SIGKILL'), dropEnv?.(), process.exit(1)), 100_000).unref()
+setTimeout(() => (console.error('shot-telling: deadline'), app.process().kill('SIGKILL'), process.exit(1)), 100_000).unref()
 const shots = []
 try {
   const page = await app.firstWindow()
@@ -118,10 +112,8 @@ try {
   throw e
 } finally {
   await app.close()
-  dropEnv?.()
 }
 if (clip) {
   writeFileSync(join(video, 'list.txt'), shots.map(({ file, at }, i) => `file '${file}'\nduration ${Math.max(0.001, (shots[i + 1]?.at ?? at + 0.5) - at).toFixed(4)}`).join('\n'))
   ff('-f', 'concat', '-safe', '0', '-i', join(video, 'list.txt'), '-vf', `fps=30,scale=${W}:${H}`, '-c:v', 'libx264', '-crf', '20', '-pix_fmt', 'yuv420p', join(out, 'telling.mp4'))
 }
-rmSync(root, { recursive: true, force: true, maxRetries: 10 })

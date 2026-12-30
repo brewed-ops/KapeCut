@@ -6,6 +6,7 @@ import { cpSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { makeSound } from '../src/renderer/crew/sounds.ts'
+import { wav } from '../src/e2e/wav.ts'
 
 const FPS = 60
 /** The worlds' own Frames in each Scene, and its Parts: [id, lane, words or label, from, to, more], in those Frames. */
@@ -186,11 +187,7 @@ function sound() {
   for (const [f, notes] of CHORDS) for (const [i, n] of notes.entries()) put('keys', when(f) + i * 0.012, -23, 2 ** (n / 12))
   const fade = rate * 0.5
   const loud = 0.8 / all.reduce((m, v) => Math.max(m, Math.abs(v)), 0)
-  const pcm = Buffer.alloc(44 + all.length * 2)
-  pcm.write('RIFF', 0); pcm.writeUInt32LE(36 + all.length * 2, 4); pcm.write('WAVEfmt ', 8); pcm.writeUInt32LE(16, 16); pcm.writeUInt16LE(1, 20); pcm.writeUInt16LE(1, 22)
-  pcm.writeUInt32LE(rate, 24); pcm.writeUInt32LE(rate * 2, 28); pcm.writeUInt16LE(2, 32); pcm.writeUInt16LE(16, 34); pcm.write('data', 36); pcm.writeUInt32LE(all.length * 2, 40)
-  all.forEach((v, i) => pcm.writeInt16LE(Math.round(v * loud * 32767 * Math.min(1, (all.length - i) / fade)), 44 + i * 2))
-  return pcm
+  return wav(all.length / rate, (i) => all[i] * loud * 32767 * Math.min(1, (all.length - i) / fade), rate)
 }
 
 /** Makes the Project in a folder. */

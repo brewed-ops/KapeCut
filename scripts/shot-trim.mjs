@@ -3,26 +3,17 @@
 // end), split.png (split, the second half selected), picked.png (an end picked by key), snap.png (caught on a sound),
 // {light,coffee,glass}.png (an end in hand), tall.png, small-{wide,tall}.png (1000 x 600), replay-{wide,tall,small-wide,small-tall}.png
 // (the title row while a Replay build runs), menu.png. Fails when words of the title row run into the transport.
-import { _electron as electron } from '@playwright/test'
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
-import readyEnv from './ready-env.mjs'
+import { launch } from './launch.mjs'
+import { wav } from '../src/e2e/wav.ts'
 
-delete process.env.ELECTRON_RUN_AS_NODE // VS Code's terminal sets it to 1, and Electron then starts as plain Node
-const dropEnv = readyEnv()
 const out = resolve(process.argv[2] ?? 'test-results/trim')
 mkdirSync(out, { recursive: true })
 
 // A mono 16-bit WAV: `s` seconds of a tone that swells, at 8 kHz.
-function wav(s) {
-  const n = 8000 * s
-  const b = Buffer.alloc(44 + n * 2)
-  b.write('RIFF', 0), b.writeUInt32LE(36 + n * 2, 4), b.write('WAVEfmt ', 8), b.writeUInt32LE(16, 16), b.writeUInt16LE(1, 20), b.writeUInt16LE(1, 22)
-  b.writeUInt32LE(8000, 24), b.writeUInt32LE(16000, 28), b.writeUInt16LE(2, 32), b.writeUInt16LE(16, 34), b.write('data', 36), b.writeUInt32LE(n * 2, 40)
-  for (let i = 0; i < n; i++) b.writeInt16LE(Math.round(Math.sin(i / 4) * 20000 * Math.abs(Math.sin(i / 3000))), 44 + i * 2)
-  return b
-}
+const sound = (i) => Math.sin(i / 4) * 20000 * Math.abs(Math.sin(i / 3000))
 const scene = (w, h, bg) => `<!doctype html><canvas id="c" width="${w}" height="${h}"></canvas><script>
 const g = document.getElementById('c').getContext('2d')
 window.TOTAL = 6
@@ -36,11 +27,11 @@ window.renderAt = () => { g.fillStyle = '${bg}'; g.fillRect(0, 0, ${w}, ${h}); g
 const MARKERS = [{ id: 'm1', time: 1.5, name: 'first beat' }, { id: 'm3', time: 7, name: 'the drop' }]
 
 async function film(w, h, run) {
-  const [dir, userData] = ['film', 'user'].map((n) => mkdtempSync(join(tmpdir(), `kapecut-trim-${n}-`)))
+  const dir = mkdtempSync(join(tmpdir(), 'kapecut-trim-film-'))
   for (const [file, bg] of [['return.html', '#f0a726'], ['cup.html', '#f4ecd8']]) writeFileSync(join(dir, file), scene(w, h, bg))
-  writeFileSync(join(dir, 'music.wav'), wav(3))
+  writeFileSync(join(dir, 'music.wav'), wav(3, sound))
   writeFileSync(join(dir, 'project.json'), JSON.stringify({ name: 'one_key', size: { w, h }, fps: 30, scenes: ['return.html', { file: 'cup.html', from: 1, to: 5 }], audio: [{ file: 'music.wav', start: 7.5 }], markers: MARKERS, soundFollows: true }))
-  const app = await electron.launch({ args: ['.', `--user-data-dir=${userData}`], env: { ...process.env, KAPECUT_PROJECT: dir } })
+  const app = await launch(dir)
   try {
     const page = await app.firstWindow()
     await page.setViewportSize({ width: 1440, height: 900 })
@@ -71,7 +62,6 @@ async function film(w, h, run) {
     await run(page, shoot, hold, back)
   } finally {
     await app.close()
-    for (const d of [dir, userData]) rmSync(d, { recursive: true, force: true, maxRetries: 10 })
   }
 }
 const sizes = async (page, shoot, name) => {
@@ -87,38 +77,34 @@ const sizes = async (page, shoot, name) => {
   await shoot(`replay-${name}`)
   await page.keyboard.press('Escape')
 }
-try {
-  await film(1920, 1080, async (page, shoot, hold, back) => {
-    await sizes(page, shoot, 'wide')
-    await hold(1, 'end', -90)
-    await shoot('end')
-    for (const theme of ['light', 'coffee', 'glass', 'dark']) {
-      await page.locator(`input[name="theme"][value="${theme}"]`).evaluate((el) => el.click())
-      if (theme !== 'dark') await shoot(theme)
-    }
-    await back()
-    await hold(1, 'start', 80)
-    await shoot('start')
-    await back()
-    await hold(1, 'end', 300)
-    await shoot('stop')
-    await back()
-    await hold(1, 'end', -250)
-    await shoot('snap')
-    if (await page.locator('#snap-at').isHidden()) throw new Error('snap.png: no snap line')
-    await back()
-    const b = await page.locator('#strips > div').nth(0).boundingBox()
-    await page.mouse.click(b.x + b.width / 3, b.y + 10)
-    await page.keyboard.press('ControlOrMeta+b')
-    await page.locator('#strips > div').nth(2).waitFor()
-    await shoot('split')
-    await page.keyboard.press('Shift+BracketRight')
-    await page.keyboard.press('Shift+Comma')
-    await shoot('picked')
-    await page.locator('#menus').getByRole('menuitem', { name: 'Edit', exact: true }).click()
-    await shoot('menu')
-  })
-  await film(1080, 1920, (page, shoot) => sizes(page, shoot, 'tall'))
-} finally {
-  dropEnv()
-}
+await film(1920, 1080, async (page, shoot, hold, back) => {
+  await sizes(page, shoot, 'wide')
+  await hold(1, 'end', -90)
+  await shoot('end')
+  for (const theme of ['light', 'coffee', 'glass', 'dark']) {
+    await page.locator(`input[name="theme"][value="${theme}"]`).evaluate((el) => el.click())
+    if (theme !== 'dark') await shoot(theme)
+  }
+  await back()
+  await hold(1, 'start', 80)
+  await shoot('start')
+  await back()
+  await hold(1, 'end', 300)
+  await shoot('stop')
+  await back()
+  await hold(1, 'end', -250)
+  await shoot('snap')
+  if (await page.locator('#snap-at').isHidden()) throw new Error('snap.png: no snap line')
+  await back()
+  const b = await page.locator('#strips > div').nth(0).boundingBox()
+  await page.mouse.click(b.x + b.width / 3, b.y + 10)
+  await page.keyboard.press('ControlOrMeta+b')
+  await page.locator('#strips > div').nth(2).waitFor()
+  await shoot('split')
+  await page.keyboard.press('Shift+BracketRight')
+  await page.keyboard.press('Shift+Comma')
+  await shoot('picked')
+  await page.locator('#menus').getByRole('menuitem', { name: 'Edit', exact: true }).click()
+  await shoot('menu')
+})
+await film(1080, 1920, (page, shoot) => sizes(page, shoot, 'tall'))

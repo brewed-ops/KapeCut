@@ -35,14 +35,12 @@
 // (the Guide closed: the empty editor's model warning line), guide-{light,coffee,glass}.png (the Guide from the Crew menu).
 // markers.png, volume.png (a sound picked: its volume line and points), joins.png (a dip picked, its window), stage-edit.png (a Part
 // picked, its times changed by hand) and range.png (In and Out set, Loop on): editing on the Timeline and the Stage (#109).
-import { _electron as electron } from '@playwright/test'
 import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
-import readyEnv from './ready-env.mjs'
+import { wav } from '../src/e2e/wav.ts'
+import { launch } from './launch.mjs'
 
-delete process.env.ELECTRON_RUN_AS_NODE // VS Code's terminal sets it to 1, and Electron then starts as plain Node
-const dropEnv = readyEnv() // past the Setup window, the real home untouched
 
 const out = resolve(process.argv[2] ?? 'test-results/states')
 mkdirSync(out, { recursive: true })
@@ -86,10 +84,7 @@ const bare = mkdtempSync(join(tmpdir(), 'kapecut-home-bare-'))
 mkdirSync(join(bare, '.claude', 'skills', 'kapecut'), { recursive: true })
 writeFileSync(join(bare, '.claude', 'skills', 'kapecut', 'SKILL.md'), 'an older one')
 const pathKey = Object.keys(process.env).find((k) => k.toUpperCase() === 'PATH') ?? 'PATH' // Windows spells it Path
-const gate = await electron.launch({
-  args: ['.', `--user-data-dir=${mkdtempSync(join(tmpdir(), 'kapecut-shot-'))}`],
-  env: { ...process.env, KAPECUT_PROJECT: '', USERPROFILE: bare, HOME: bare, [pathKey]: '' },
-})
+const gate = await launch('', { env: { USERPROFILE: bare, HOME: bare, [pathKey]: '' } })
 try {
   const page = await gate.firstWindow()
   await page.setViewportSize({ width: 1440, height: 900 })
@@ -103,18 +98,13 @@ try {
   await shoot(page, 'setup-window-pass')
 } finally {
   await gate.close()
-  rmSync(bare, { recursive: true, force: true })
 }
 // Only ready-env's dummy Agent on PATH: ffmpeg missing, so Copy Prompt shows (setup-window-prompt.png), then its click
 // (setup-window-prompt-copied.png).
 // shortcut: off Windows main appends Homebrew's dirs to PATH, so a brew ffmpeg hides this state (and setup-window.png's
 // ffmpeg row): only Windows shoots it and the next one.
 if (process.platform === 'win32') {
-  const agentOnlyData = mkdtempSync(join(tmpdir(), 'kapecut-shot-'))
-  const agentOnly = await electron.launch({
-    args: ['.', `--user-data-dir=${agentOnlyData}`],
-    env: { ...process.env, KAPECUT_PROJECT: '', KAPECUT_TOOLS_SOURCE: '{"none":true}', [pathKey]: process.env.KAPECUT_DUMMY_BIN },
-  })
+  const agentOnly = await launch('', { env: { KAPECUT_TOOLS_SOURCE: '{"none":true}', [pathKey]: process.env.KAPECUT_DUMMY_BIN } })
   try {
     const page = await agentOnly.firstWindow()
     await page.setViewportSize({ width: 1440, height: 900 })
@@ -128,13 +118,11 @@ if (process.platform === 'win32') {
     })
   } finally {
     await agentOnly.close()
-    rmSync(agentOnlyData, { recursive: true, force: true, maxRetries: 10 })
   }
 
   // The same empty PATH as a Mac sees it (navigator.platform faked, main finds no brew on Windows): Homebrew first, then
   // the brew rows, each with Run (setup-window-mac.png).
-  const macData = mkdtempSync(join(tmpdir(), 'kapecut-shot-'))
-  const mac = await electron.launch({ args: ['.', `--user-data-dir=${macData}`], env: { ...process.env, KAPECUT_PROJECT: '', KAPECUT_TOOLS_SOURCE: '{"none":true}', [pathKey]: '' } })
+  const mac = await launch('', { env: { KAPECUT_TOOLS_SOURCE: '{"none":true}', [pathKey]: '' } })
   try {
     const page = await mac.firstWindow()
     await page.setViewportSize({ width: 1440, height: 900 })
@@ -145,7 +133,6 @@ if (process.platform === 'win32') {
     await shoot(page, 'setup-window-mac')
   } finally {
     await mac.close()
-    rmSync(macData, { recursive: true, force: true, maxRetries: 10 })
   }
 }
 
@@ -153,11 +140,7 @@ if (process.platform === 'win32') {
 const staleHome = mkdtempSync(join(tmpdir(), 'kapecut-home-stale-'))
 cpSync(resolve('skills/kapecut'), join(staleHome, '.claude', 'skills', 'kapecut'), { recursive: true })
 writeFileSync(join(staleHome, '.claude', 'skills', 'kapecut', 'SKILL.md'), 'my own edit')
-const staleData = mkdtempSync(join(tmpdir(), 'kapecut-shot-'))
-const stale = await electron.launch({
-  args: ['.', `--user-data-dir=${staleData}`],
-  env: { ...process.env, KAPECUT_PROJECT: '', USERPROFILE: staleHome, HOME: staleHome },
-})
+const stale = await launch('', { env: { USERPROFILE: staleHome, HOME: staleHome } })
 try {
   const page = await stale.firstWindow()
   await page.setViewportSize({ width: 1440, height: 900 })
@@ -166,13 +149,11 @@ try {
   await shoot(page, 'setup-window-stale')
 } finally {
   await stale.close()
-  rmSync(staleData, { recursive: true, force: true, maxRetries: 10 })
-  rmSync(staleHome, { recursive: true, force: true })
 }
 
 // Set-up state: an empty folder (setup.png), then files copied in from outside (setup-files.png).
 const empty = mkdtempSync(join(tmpdir(), 'kapecut-setup-'))
-const setUp = await electron.launch({ args: ['.', `--user-data-dir=${userData}`], env: { ...process.env, KAPECUT_PROJECT: empty } })
+const setUp = await launch(empty, { userData })
 try {
   const page = await setUp.firstWindow()
   await page.setViewportSize({ width: 1440, height: 900 })
@@ -203,13 +184,11 @@ try {
   await shoot(page, 'settings-narrow')
 } finally {
   await setUp.close()
-  rmSync(empty, { recursive: true, force: true })
 }
 
 // A first launch (#27): the Guide opens by itself over the empty editor (guide.png, guide-min.png at the minimum
 // window), then the empty editor with its model warning line (empty-editor.png).
-const firstData = mkdtempSync(join(tmpdir(), 'kapecut-shot-first-'))
-const first = await electron.launch({ args: ['.', `--user-data-dir=${firstData}`], env: { ...process.env, KAPECUT_PROJECT: '', KAPECUT_GUIDE_SEEN: '' } })
+const first = await launch('', { env: { KAPECUT_GUIDE_SEEN: '' } })
 try {
   const page = await first.firstWindow()
   await page.setViewportSize({ width: 1440, height: 900 })
@@ -231,11 +210,10 @@ try {
   await shoot(page, 'menu-empty')
 } finally {
   await first.close()
-  rmSync(firstData, { recursive: true, force: true, maxRetries: 10 })
 }
 
 // Editing on the Timeline and the Stage (#109), on a film with a sound, markers, joins and Parts, one changed by hand.
-const [editDir, editData] = ['film', 'user'].map((n) => mkdtempSync(join(tmpdir(), `kapecut-shot-${n}-`)))
+const editDir = mkdtempSync(join(tmpdir(), 'kapecut-shot-film-'))
 const editScene = (bg) => `<!doctype html><canvas id="c" width="1920" height="1080"></canvas><script src="kc-parts.js"></script><script>
 const g = document.getElementById('c').getContext('2d')
 window.TOTAL = 4
@@ -249,12 +227,8 @@ window.renderAt = kcParts([
 })</script>`
 for (const [file, bg] of [['bread.html', '#b5541c'], ['cup.html', '#7fa08c'], ['end.html', '#201c18']]) writeFileSync(join(editDir, file), editScene(bg))
 cpSync(resolve('skills/kapecut/kc-parts.js'), join(editDir, 'kc-parts.js'))
-// 8 s of a tone that swells, mono 16-bit at 8 kHz: long enough to hold points.
-const tone = Buffer.alloc(44 + 8 * 16000)
-tone.write('RIFF', 0), tone.writeUInt32LE(tone.length - 8, 4), tone.write('WAVEfmt ', 8), tone.writeUInt32LE(16, 16), tone.writeUInt16LE(1, 20), tone.writeUInt16LE(1, 22)
-tone.writeUInt32LE(8000, 24), tone.writeUInt32LE(16000, 28), tone.writeUInt16LE(2, 32), tone.writeUInt16LE(16, 34), tone.write('data', 36), tone.writeUInt32LE(tone.length - 44, 40)
-for (let i = 0; i < 64000; i++) tone.writeInt16LE(Math.round(Math.sin(i / 4) * 24000 * Math.sin(i / 3000) ** 2), 44 + i * 2)
-writeFileSync(join(editDir, 'music.wav'), tone)
+// A tone that swells, long enough to hold points.
+writeFileSync(join(editDir, 'music.wav'), wav(8, (i) => Math.sin(i / 4) * 24000 * Math.sin(i / 3000) ** 2))
 writeFileSync(join(editDir, 'edits.json'), JSON.stringify({ version: 1, scenes: { 'bread.html': { title: { from: 1 } } } }))
 writeFileSync(join(editDir, 'project.json'), JSON.stringify({
   name: 'bakery', size: { w: 1920, h: 1080 }, fps: 30,
@@ -262,7 +236,7 @@ writeFileSync(join(editDir, 'project.json'), JSON.stringify({
   markers: [{ time: 2, name: 'Drop' }, { time: 6 }, { time: 9.5, name: 'Logo' }],
   audio: [{ file: 'music.wav', start: 1, fadeIn: 1, points: [{ time: 2.5, volume: 0.9 }, { time: 4, volume: 0.3 }] }],
 }))
-const edit = await electron.launch({ args: ['.', `--user-data-dir=${editData}`], env: { ...process.env, KAPECUT_PROJECT: editDir } })
+const edit = await launch(editDir)
 try {
   const page = await edit.firstWindow()
   await page.setViewportSize({ width: 1440, height: 900 })
@@ -287,14 +261,10 @@ try {
   await state('range')
 } finally {
   await edit.close()
-  for (const d of [editDir, editData]) rmSync(d, { recursive: true, force: true, maxRetries: 10 })
 }
 
 writeFileSync(join(userData, 'recent-projects.json'), JSON.stringify([dir])) // Settings lists a recent Project
-const app = await electron.launch({
-  args: ['.', `--user-data-dir=${userData}`], // never touches the real recent-Projects list
-  env: { ...process.env, KAPECUT_PROJECT: dir },
-})
+const app = await launch(dir, { userData })
 try {
   const page = await app.firstWindow()
   await page.setViewportSize({ width: 1440, height: 900 })
@@ -648,6 +618,4 @@ try {
   await shot('notes-long')
 } finally {
   await app.close()
-  for (const d of [dir, userData, exportDir]) rmSync(d, { recursive: true, force: true })
-  dropEnv()
 }

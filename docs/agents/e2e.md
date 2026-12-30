@@ -13,16 +13,16 @@ Every spec launches through `launch(opts)` in `src/e2e/launch.ts`, which returns
 `{ ...process.env, KAPECUT_PROJECT: project, ...env }`, and waits 15 s for Export to enable. Pass
 `waitForExport: false` for a launch with no Scenes to open. The page is 1280 x 900 on every machine, as a CI screen
 is smaller than yours; a test of another size sets it with `page.setViewportSize`, one of the real window passes `realSize: true`. `onLaunch(app)` runs before the window: stubs such as
-`answerSave(out)` for the save dialog, and stderr listeners. `src/e2e/launch-env.test.ts` (Vitest) fails on any
-`electron.launch` outside the helper and the shot scripts, and on any launch whose env does not start with
-`...process.env`.
+`answerSave(out)` for the save dialog, and stderr listeners. A script launches through `launch(project, opts)` in
+`scripts/launch.mjs`, which also takes the lock and readies the computer when it is loaded, and gives all of it back when the script ends.
+`src/e2e/launch-env.test.ts` (Vitest) fails on any other file that starts Electron.
 
 - The fresh `--user-data-dir`: the app reopens the last Project from `<userData>/recent-projects.json`, and a temp
   folder keeps the real list untouched. `KAPECUT_PROJECT` wins over that list; `''` with a fresh folder opens none.
 - `scripts/ready-env.mjs` gets every launch past the Setup window: a temp `USERPROFILE` / `HOME` holding
   `skills/kapecut`, a dummy `codex` and `claude` on `PATH` (any Agent passes, ADR 0008; the real ones are never asked), `KAPECUT_GUIDE_SEEN=1` (the Guide's
   first-launch open would cover every fresh profile; `guide.e2e.ts` passes `''` to test it) and `KAPECUT_HIDDEN=1`
-  unless set. Playwright runs it as globalSetup; the shot scripts call it. ffmpeg 4.4+ and Chrome or Edge come from
+  unless set. Playwright runs it as globalSetup; `scripts/launch.mjs` calls it. ffmpeg 4.4+ and Chrome or Edge come from
   the machine. It also sets `KAPECUT_TOOLS_SOURCE` to a dead address, so no test or shot fetches the real video tools
   (ADR 0020). `standInTools` (`src/main/stand-in-tools.ts`) serves this machine's own; add `ignoreOwn: true` to act as a
   computer without them, or pass `{"none":true}` to get the Setup window.
@@ -34,9 +34,8 @@ is smaller than yours; a test of another size sets it with `page.setViewportSize
   `skill-final-check.e2e.ts`, which runs the skill's checker (`skills/kapecut/check-scenes.mjs`) as the Final check names it.
 - Temp files: every run, Vitest's too, points `tmpdir()` at one folder of its own, `kapecut-tests-??????`, and removes it at the end
   (`scripts/temp-root.mjs`). A test need not remove what it made there. The next run sweeps what a killed one left, after a day.
-- A new launcher (script or config) spreads `process.env` (or calls `readyEnv()`) and deletes
-  `ELECTRON_RUN_AS_NODE` at its top, as `scripts/shot.mjs` does. With it set, every test fails in 0.3 s with
-  "Process failed to launch!".
+- A new config that starts Electron deletes `ELECTRON_RUN_AS_NODE` at its top, as `playwright.config.ts` does. With it set, every test
+  fails in 0.3 s with "Process failed to launch!".
 - A launch runs the Setup checks before the editor, which is why the helper waits 15 s. Give any other first UI wait
   15 s too, and the wait for an Export's first Frames: it starts with the same ffmpeg checks, and away from the
   Design size it opens each Scene again. Under parallel load, rerun a launch timeout alone before blaming the change.

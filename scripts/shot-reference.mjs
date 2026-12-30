@@ -2,14 +2,12 @@
 // its dialog. Build first. Usage: node scripts/shot-reference.mjs [outDir]   (default: test-results/reference)
 // Writes: entry, empty, wrong, working, stills, picture, sample, unfinished, used, tab, tab-ready, and stills and sample in
 // the smallest window (-min) and in {light,coffee,glass}.
-import { _electron as electron } from '@playwright/test'
 import { execFileSync } from 'node:child_process'
-import { cpSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
-import readyEnv from './ready-env.mjs'
+import { launch } from './launch.mjs'
 
-delete process.env.ELECTRON_RUN_AS_NODE // VS Code's terminal sets it to 1, and Electron then starts as plain Node
 const out = resolve(process.argv[2] ?? 'test-results/reference')
 mkdirSync(out, { recursive: true })
 const work = mkdtempSync(join(tmpdir(), 'kapecut-shot-'))
@@ -20,7 +18,6 @@ ff('-f', 'lavfi', '-i', 'testsrc2=s=1920x1080:r=60:d=2', '-c:v', 'libx264', '-pr
 ff('-stream_loop', '200', '-i', join(work, 'part.mp4'), '-c', 'copy', long)
 cpSync('src/e2e/fixtures/templates/stand-in/still.jpg', photo)
 writeFileSync(wrong, 'text')
-const dropEnv = readyEnv()
 
 const session = async (name, film, body) => {
   const project = join(work, name)
@@ -30,7 +27,7 @@ const session = async (name, film, body) => {
     writeFileSync(join(project, 'scene-1.html'), readFileSync('src/e2e/fixtures/templates/stand-in/examples/scene-1.html', 'utf8').replace('../motion.js', 'style/motion.js'))
     writeFileSync(join(project, 'project.json'), JSON.stringify({ name, size: { w: 1080, h: 1920 }, fps: 30, scenes: ['scene-1.html'] }))
   }
-  const app = await electron.launch({ args: ['.', `--user-data-dir=${join(work, 'user')}`], env: { ...process.env, KAPECUT_PROJECT: project } })
+  const app = await launch(project, { userData: join(work, 'user') })
   try {
     // Nothing goes to the machine's own trash.
     await app.evaluate(({ shell }, bin) => void (shell.trashItem = async (path) => process.getBuiltinModule('node:fs').renameSync(path, `${bin}-${Date.now()}`)), join(work, 'bin'))
@@ -53,65 +50,60 @@ const session = async (name, film, body) => {
   }
 }
 const draft = (project) => cpSync('src/e2e/fixtures/templates/stand-in', join(project, '.kapecut/reference/style'), { recursive: true })
-try {
-  await session('own', false, async ({ page, project, shoot, all, answer, state }) => {
-    await page.locator("#new [data-way='scratch']").click({ timeout: 30_000 }) // past the first screen of a new Project
-    await page.locator('#look-pick').click()
-    await page.locator('#pick video.on').first().waitFor({ timeout: 30_000 })
-    await shoot('entry')
-    await page.setViewportSize({ width: 1000, height: 600 })
-    await shoot('entry-min')
-    await page.setViewportSize({ width: 1440, height: 900 })
-    await page.locator('#pick .own-entry').click()
-    await shoot('empty')
-    await answer(wrong)
-    await page.locator('#own-main').click()
-    await page.locator('#own-status:not(:empty)').waitFor()
-    await shoot('wrong')
-    await answer(long)
-    await page.locator('#own-main').click()
-    await shoot('working')
-    await page.locator('#own-close').click()
-    await state('Use a look')
-    await answer(photo)
-    await page.locator('#own-main').click()
-    await state('The picture is ready')
-    await shoot('picture')
-    await answer(video)
-    await page.locator('#own-other').click()
-    await state('stills, ready')
-    await all('stills')
-    draft(project)
-    await page.locator('#own-sample iframe').waitFor()
-    await page.waitForTimeout(1500)
-    await all('sample')
-    const guide = join(project, '.kapecut/reference/style/style.md')
-    renameSync(guide, `${guide}.x`)
-    await page.locator('#own-status', { hasText: 'Not whole' }).waitFor()
-    await shoot('unfinished')
-    renameSync(`${guide}.x`, guide)
-    await page.locator('#own-main:enabled').waitFor()
-    await page.locator('#own-main').click()
-    await state('This is the look now')
-    await shoot('used')
-  })
-  await session('film', true, async ({ page, shoot, project, answer, state }) => {
-    await page.locator('#export:enabled').waitFor({ timeout: 30_000 })
-    await page.getByRole('tab', { name: 'Templates' }).click()
-    await shoot('tab')
-    await page.setViewportSize({ width: 1000, height: 600 })
-    await shoot('tab-min')
-    await page.setViewportSize({ width: 1440, height: 900 })
-    await page.locator('#templates .own-entry').click()
-    await answer(photo)
-    await page.locator('#own-main').click()
-    await state('The picture is ready')
-    await page.locator('#own-close').click()
-    draft(project)
-    await page.locator('#templates .own-entry.ready').waitFor()
-    await shoot('tab-ready')
-  })
-} finally {
-  rmSync(work, { recursive: true, force: true, maxRetries: 10 })
-  dropEnv()
-}
+await session('own', false, async ({ page, project, shoot, all, answer, state }) => {
+  await page.locator("#new [data-way='scratch']").click({ timeout: 30_000 }) // past the first screen of a new Project
+  await page.locator('#look-pick').click()
+  await page.locator('#pick video.on').first().waitFor({ timeout: 30_000 })
+  await shoot('entry')
+  await page.setViewportSize({ width: 1000, height: 600 })
+  await shoot('entry-min')
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await page.locator('#pick .own-entry').click()
+  await shoot('empty')
+  await answer(wrong)
+  await page.locator('#own-main').click()
+  await page.locator('#own-status:not(:empty)').waitFor()
+  await shoot('wrong')
+  await answer(long)
+  await page.locator('#own-main').click()
+  await shoot('working')
+  await page.locator('#own-close').click()
+  await state('Use a look')
+  await answer(photo)
+  await page.locator('#own-main').click()
+  await state('The picture is ready')
+  await shoot('picture')
+  await answer(video)
+  await page.locator('#own-other').click()
+  await state('stills, ready')
+  await all('stills')
+  draft(project)
+  await page.locator('#own-sample iframe').waitFor()
+  await page.waitForTimeout(1500)
+  await all('sample')
+  const guide = join(project, '.kapecut/reference/style/style.md')
+  renameSync(guide, `${guide}.x`)
+  await page.locator('#own-status', { hasText: 'Not whole' }).waitFor()
+  await shoot('unfinished')
+  renameSync(`${guide}.x`, guide)
+  await page.locator('#own-main:enabled').waitFor()
+  await page.locator('#own-main').click()
+  await state('This is the look now')
+  await shoot('used')
+})
+await session('film', true, async ({ page, shoot, project, answer, state }) => {
+  await page.locator('#export:enabled').waitFor({ timeout: 30_000 })
+  await page.getByRole('tab', { name: 'Templates' }).click()
+  await shoot('tab')
+  await page.setViewportSize({ width: 1000, height: 600 })
+  await shoot('tab-min')
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await page.locator('#templates .own-entry').click()
+  await answer(photo)
+  await page.locator('#own-main').click()
+  await state('The picture is ready')
+  await page.locator('#own-close').click()
+  draft(project)
+  await page.locator('#templates .own-entry.ready').waitFor()
+  await shoot('tab-ready')
+})

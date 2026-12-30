@@ -1,15 +1,12 @@
 // The editor follows the user's AI (ADR 0022): the stand-in AI makes a film of three Scenes, the first and the last written letter by letter as Claude does, the
 // second saved whole as ChatGPT does, then an Edit, a command and KapeCut's check. A clip of the window, and pictures of it. About a minute.
 // Usage: node scripts/shot-live-follow.mjs [outDir]   (default: test-results/live-follow). Build first. Writes: live.mp4, sheet-*.jpg (a picture a second), check.jpg (its end)
-import { _electron as electron } from '@playwright/test'
 import { execFileSync } from 'node:child_process'
-import { chmodSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
+import { chmodSync, mkdirSync, mkdtempSync, readdirSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { delimiter, join, resolve } from 'node:path'
-import readyEnv from './ready-env.mjs'
+import { launch } from './launch.mjs'
 
-delete process.env.ELECTRON_RUN_AS_NODE // VS Code's terminal sets it to 1, and Electron then starts as plain Node
-const dropEnv = readyEnv()
 const out = resolve(process.argv[2] ?? 'test-results/live-follow')
 mkdirSync(out, { recursive: true })
 const root = mkdtempSync(join(tmpdir(), 'kapecut-live-follow-'))
@@ -78,12 +75,9 @@ writeFileSync(join(bin, 'claude'), `#!/bin/sh\nexec "${process.execPath}" "${sta
 chmodSync(join(bin, 'claude'), 0o755)
 
 const [W, H] = (process.env.SIZE ?? '1440x900').split('x').map(Number)
-const app = await electron.launch({
-  args: ['.', `--user-data-dir=${user}`],
-  env: { ...process.env, KAPECUT_PROJECT: dir, PATH: bin + delimiter + process.env.PATH, STAND_IN: 'live', STAND_IN_STREAMS: streams },
-})
+const app = await launch(dir, { userData: user, env: { PATH: bin + delimiter + process.env.PATH, STAND_IN: 'live', STAND_IN_STREAMS: streams } })
 // A hung run gives the queue back instead of holding every other e2e and shot.
-setTimeout(() => (console.error('shot-live-follow: 2 min deadline'), app.process().kill('SIGKILL'), dropEnv?.(), process.exit(1)), 120_000).unref()
+setTimeout(() => (console.error('shot-live-follow: 2 min deadline'), app.process().kill('SIGKILL'), process.exit(1)), 120_000).unref()
 const shots = [] // each picture and when it was painted, s. Not Playwright's recordVideo: with it the page never answers
 try {
   const page = await app.firstWindow()
@@ -109,12 +103,10 @@ try {
   throw e
 } finally {
   await app.close()
-  dropEnv?.()
 }
 const ff = (...args) => execFileSync('ffmpeg', ['-v', 'error', '-y', ...args], { timeout: 60_000 })
 writeFileSync(join(video, 'list.txt'), shots.map(({ file, at }, i) => `file '${file}'\nduration ${Math.max(0.001, (shots[i + 1]?.at ?? at + 0.5) - at).toFixed(4)}`).join('\n'))
 ff('-f', 'concat', '-safe', '0', '-i', join(video, 'list.txt'), '-vf', `fps=30,scale=${W}:${H}`, '-c:v', 'libx264', '-crf', '20', '-pix_fmt', 'yuv420p', join(out, 'live.mp4'))
 ff('-i', join(out, 'live.mp4'), '-vf', 'fps=1,scale=960:-1,tile=2x3', join(out, 'sheet-%02d.jpg'))
 ff('-sseof', '-4', '-i', join(out, 'live.mp4'), '-vf', 'fps=8,scale=640:-1,tile=4x8', '-frames:v', '1', join(out, 'check.jpg')) // the check, closely
-rmSync(root, { recursive: true, force: true, maxRetries: 10 })
 console.log(`${shots.length} pictures,`, readdirSync(out).join(' '))

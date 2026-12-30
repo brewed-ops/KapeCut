@@ -2,14 +2,11 @@
 // Build first. Writes: rest.png (one Part changed by hand, two picked), drag.png (dragged over another, caught on the
 // playhead, a Scene that is in the film twice), locked.png (one that cannot be edited), {light,coffee,glass}.png (locked and
 // picked), small.png (1000 x 600), tall.png.
-import { _electron as electron } from '@playwright/test'
-import { cpSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { cpSync, mkdirSync, mkdtempSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
-import readyEnv from './ready-env.mjs'
+import { launch } from './launch.mjs'
 
-delete process.env.ELECTRON_RUN_AS_NODE // VS Code's terminal sets it to 1, and Electron then starts as plain Node
-const dropEnv = readyEnv()
 const out = resolve(process.argv[2] ?? 'test-results/parts')
 mkdirSync(out, { recursive: true })
 
@@ -30,13 +27,13 @@ window.renderAt = kcParts([
 const old = (w, h) => `<!doctype html><canvas id="c" width="${w}" height="${h}"></canvas><script>window.TOTAL = 3; window.renderAt = () => {}; window.PARTS = [{ lane: 'type', label: 'old words', from: 0.5, to: 2.5 }]</script>`
 
 async function film(w, h, run) {
-  const [dir, userData] = ['film', 'user'].map((n) => mkdtempSync(join(tmpdir(), `kapecut-parts-${n}-`)))
+  const dir = mkdtempSync(join(tmpdir(), 'kapecut-parts-film-'))
   writeFileSync(join(dir, 'bread.html'), scene(w, h))
   writeFileSync(join(dir, 'old.html'), old(w, h))
   cpSync('skills/kapecut/kc-parts.js', join(dir, 'kc-parts.js'))
   writeFileSync(join(dir, 'edits.json'), JSON.stringify({ version: 1, scenes: { 'bread.html': { price: { from: 1.8 } } } }))
   writeFileSync(join(dir, 'project.json'), JSON.stringify({ name: 'bakery', size: { w, h }, fps: 30, scenes: ['bread.html', { file: 'bread.html', from: 1, speed: 1.5 }, 'old.html'] }))
-  const app = await electron.launch({ args: ['.', `--user-data-dir=${userData}`], env: { ...process.env, KAPECUT_PROJECT: dir } })
+  const app = await launch(dir)
   try {
     const page = await app.firstWindow()
     await page.setViewportSize({ width: 1440, height: 900 })
@@ -44,7 +41,6 @@ async function film(w, h, run) {
     await run(page, async (name) => (await page.waitForTimeout(400), await page.screenshot({ path: join(out, `${name}.png`) }), console.log(join(out, `${name}.png`))))
   } finally {
     await app.close()
-    for (const d of [dir, userData]) rmSync(d, { recursive: true, force: true, maxRetries: 10 })
   }
 }
 const clip = (page, label) => page.locator('#part-lanes button', { hasText: label }).first()
@@ -61,34 +57,30 @@ const pickTwo = async (page) => {
   await clip(page, 'Fresh bread').click()
   await clip(page, 'glow').click({ modifiers: ['Shift'] })
 }
-try {
-  await film(1920, 1080, async (page, shoot) => {
-    await pickTwo(page)
-    await shoot('rest')
-    await page.keyboard.press('Escape')
-    await seek(page, 3)
-    const [t, b] = [await page.locator('#playhead').boundingBox(), await clip(page, 'Fresh bread').boundingBox()]
-    await hold(page, 'Fresh bread', t.x - b.x - b.width + 5)
-    await shoot('drag')
-    await page.keyboard.press('Escape')
-    await page.mouse.up()
-    await pickTwo(page)
-    await hold(page, 'old words', 40)
-    await page.mouse.up()
-    await shoot('locked')
-    for (const theme of ['light', 'coffee', 'glass', 'dark']) {
-      await page.locator(`input[name="theme"][value="${theme}"]`).evaluate((el) => el.click())
-      if (theme !== 'dark') await shoot(theme)
-    }
-    await page.setViewportSize({ width: 1000, height: 600 })
-    await shoot('small')
-  })
-  await film(1080, 1920, async (page, shoot) => {
-    await seek(page, 3)
-    await hold(page, 'Fresh bread', 60)
-    await shoot('tall')
-    await page.mouse.up()
-  })
-} finally {
-  dropEnv()
-}
+await film(1920, 1080, async (page, shoot) => {
+  await pickTwo(page)
+  await shoot('rest')
+  await page.keyboard.press('Escape')
+  await seek(page, 3)
+  const [t, b] = [await page.locator('#playhead').boundingBox(), await clip(page, 'Fresh bread').boundingBox()]
+  await hold(page, 'Fresh bread', t.x - b.x - b.width + 5)
+  await shoot('drag')
+  await page.keyboard.press('Escape')
+  await page.mouse.up()
+  await pickTwo(page)
+  await hold(page, 'old words', 40)
+  await page.mouse.up()
+  await shoot('locked')
+  for (const theme of ['light', 'coffee', 'glass', 'dark']) {
+    await page.locator(`input[name="theme"][value="${theme}"]`).evaluate((el) => el.click())
+    if (theme !== 'dark') await shoot(theme)
+  }
+  await page.setViewportSize({ width: 1000, height: 600 })
+  await shoot('small')
+})
+await film(1080, 1920, async (page, shoot) => {
+  await seek(page, 3)
+  await hold(page, 'Fresh bread', 60)
+  await shoot('tall')
+  await page.mouse.up()
+})

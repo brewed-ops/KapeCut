@@ -2,21 +2,17 @@
 // Usage: node scripts/shot-crew.mjs [outDir]   (default: test-results/crew). Build first. Copies examples/three-scenes.
 // Writes: home.png, leave-*.png, fly-*.png, work-*.png (a tap, a clip's end pulled), return-*.png, landed.png,
 // crew-{light,coffee,glass}.png, edge.png (tags at the window's edges) and small.png (1000 x 600). Prints the script time.
-import { _electron as electron } from '@playwright/test'
-import { cpSync, mkdirSync, mkdtempSync, rmSync } from 'node:fs'
+import { cpSync, mkdirSync, mkdtempSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
-import readyEnv from './ready-env.mjs'
+import { launch } from './launch.mjs'
 
-delete process.env.ELECTRON_RUN_AS_NODE // VS Code's terminal sets it to 1, and Electron then starts as plain Node
-const dropEnv = readyEnv()
 const out = resolve(process.argv[2] ?? 'test-results/crew')
 mkdirSync(out, { recursive: true })
 const dir = mkdtempSync(join(tmpdir(), 'kapecut-crew-'))
-const userData = mkdtempSync(join(tmpdir(), 'kapecut-crew-user-'))
 cpSync(resolve('examples/three-scenes'), dir, { recursive: true })
 
-const app = await electron.launch({ args: ['.', `--user-data-dir=${userData}`], env: { ...process.env, KAPECUT_PROJECT: dir } })
+const app = await launch(dir)
 try {
   const page = await app.firstWindow()
   await page.setViewportSize({ width: 1440, height: 900 })
@@ -81,6 +77,4 @@ try {
   await shoot('small')
 } finally {
   await app.close()
-  for (const d of [dir, userData]) rmSync(d, { recursive: true, force: true })
-  dropEnv()
 }
