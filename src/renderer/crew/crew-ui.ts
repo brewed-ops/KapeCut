@@ -39,7 +39,7 @@ let held = false
 let frames = 0
 let scriptMs = 0
 let cast: Cast | null = null
-let turn: Turn | null = null
+let turns: Turn[] = [] // the one that came first has the cursors it names
 const places = new Map<CursorId, Place>()
 const words: Words = {}
 const drawnWords: Words = {} // those of a moment ago stay while the tag closes over them
@@ -70,9 +70,10 @@ export const crew = {
     cast = c
     wake()
   },
-  /** Has the Crew carry a save out; null: that is over. */
-  turn(t: Turn | null) {
-    turn = t
+  /** Has the Crew carry something out, beside what it has in hand; null: that one is over. */
+  turn(t: Turn | null, over?: Turn) {
+    turns = turns.filter((o) => o !== over)
+    if (t && !turns.includes(t)) turns = [...turns, t]
     wake()
   },
   /** What a cursor does, in a few words beside its name; null for none. */
@@ -140,7 +141,7 @@ function loop(now: number) {
 
 const calm = matchMedia('(prefers-reduced-motion: reduce)')
 /** With everyone home only the dock's breathing would be left: at rest KapeCut draws no Frame at all. */
-const needed = () => !!cast || !!turn || places.size > 0 || !settled(state)
+const needed = () => !!cast || turns.length > 0 || places.size > 0 || !settled(state)
 
 /** Sizes a canvas to its box at the screen's sharpness, and clears it. */
 function fresh(canvas: HTMLCanvasElement, w: number, h: number) {
@@ -173,26 +174,28 @@ function frame(seconds: number, real = seconds) {
   const view = { w: innerWidth, h: innerHeight }
   const style = look()
   const goals: World['goals'] = cast ? cast.step(seconds) : {}
-  const taken = cast ? {} : (turn?.step(seconds, real) ?? {})
+  const now = cast ? [] : turns
+  const taken: World['goals'] = {}
+  for (const t of now) for (const [id, goal] of Object.entries(t.step(seconds, real)) as [CursorId, Goal | null][]) taken[id] ??= goal
   if (!cast) for (const [id, place] of places) if (!taken[id]) goals[id] = typeof place === 'function' ? place() : place
   Object.assign(goals, taken)
-  const says: Words = cast ? {} : { ...words, ...turn?.says() }
+  const says: Words = cast ? {} : Object.assign({}, words, ...now.map((t) => t.says()).reverse())
   const dots = fresh($('crew-dots') as HTMLCanvasElement, dock.width, dock.height)
   const tags = tagWidths(dots, style)
-  state = step(state, { goals, seats: seats.map((s) => ({ x: s.x + dock.x, y: s.y + dock.y })), pointer, view, pace, still: calm.matches, tags, wide: wordWidths(dots, says, tags, memberOf, style), loads: cast ? undefined : turn?.loads() }, seconds)
+  state = step(state, { goals, seats: seats.map((s) => ({ x: s.x + dock.x, y: s.y + dock.y })), pointer, view, pace, still: calm.matches, tags, wide: wordWidths(dots, says, tags, memberOf, style), loads: now.length ? Object.assign({}, ...now.map((t) => t.loads())) : undefined }, seconds)
   if (!cast) flight()
   Object.assign(drawnWords, says)
   drawDock(dots, state, seats, style)
   const layer = $('crew-layer') as HTMLCanvasElement
-  layer.hidden = (!cast || !!cast.bare?.()) && !turn && !state.rings.length && !state.sparks.length && state.cursors.every((c) => c.docked)
+  layer.hidden = (!cast || !!cast.bare?.()) && !now.length && !state.rings.length && !state.sparks.length && state.cursors.every((c) => c.docked)
   if (!layer.hidden) {
     const g = fresh(layer, view.w, view.h)
     cast?.paint(g, style)
-    if (!cast) turn?.paint(g, style)
+    for (const t of now) t.paint(g, style)
     drawCursors(g, state, view, tags, style, cast ? {} : drawnWords)
   }
   cast?.draw()
-  if (!cast) turn?.draw()
+  for (const t of now) t.draw()
   frames++
   scriptMs = performance.now() - started
 }

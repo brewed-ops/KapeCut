@@ -27,8 +27,10 @@ import { ASK_LABELS, ASKS, brokenAsk } from './agent/asks'
 import { brokenSays, isOurs, onOurs, setOurs } from './agent/ours'
 import { connectPrompt, editablePrompt, filmPrompt, fixPrompt, partsPrompt, referencePrompt, restylePrompt, sceneFixPrompt, stylePrompt } from './agent/connect-prompt'
 import { wireRun, type RunOf } from './agent/run-ui'
+import { tellings } from './agent/telling-ui'
 import { PLAN, readPlan, toCome, type FilmList, type Plan } from './agent/film'
 import { showFirst } from './timeline/to-come'
+import { wireFirst } from './timeline/first-ui'
 import { isConnected, wireAgentStatus } from './agent/status-ui'
 import { showSettingsRecent, wireSettings } from './settings/settings-ui'
 import { wireGuide } from './guide/guide-ui'
@@ -68,6 +70,8 @@ import { wireNow } from './now/now-ui'
 import { goesPast } from './stage/spill'
 import { wireStageEdit } from './stage/stage-edit'
 import { wireShow, type Before } from './crew/show-ui'
+import { wireUnsaved } from './crew/unsaved-ui'
+import type { Thing } from './crew/show'
 import { momentFor } from './crew/tour'
 import { wireHistory } from './replay/history'
 import { wireReplay } from './replay/replay-ui'
@@ -140,8 +144,25 @@ const round2 = (n: number) => Math.round(n * 100) / 100
 let projectState: Parameters<typeof connectPrompt>[0]['state'] = 'error'
 const PROJECT_TMP = /^(project|edits)\.json\..*\.tmp$/ // temp files of a write of either, before its rename
 // Writing or fixing project.json opens the Project. shortcut: a fresh page, as no Scene is open yet to keep.
+const FIRST_CLIPS = 'first-clips' // where the clips of its Parts were on the Timeline, before the page was saved
+/** Those, once: anyone may have written there. */
+function firstThings(): Map<string, Thing> {
+  const kept = sessionStorage.getItem(FIRST_CLIPS)
+  sessionStorage.removeItem(FIRST_CLIPS)
+  try {
+    const list = JSON.parse(kept ?? '[]') as Thing[]
+    return new Map(list.filter((t) => typeof t?.key === 'string' && ['l', 'r', 't', 'b'].every((e) => Number.isFinite(t.box?.[e as 'l']))).map((t) => [t.key, t]))
+  } catch {
+    return new Map()
+  }
+}
 const FIRST_SCENE = 'first-scene' // the Project whose first project.json someone else just wrote
-const reopenOn = (file: string) => file === 'project.json' && (location.reload(), true)
+// Not a reload: what stood there stays in sight until the film does (styles/app.css, @view-transition), so the first Scene comes in without a blink.
+// One the window could not hold is no error: the film then just comes in.
+for (const e of ['pageswap', 'pagereveal'] as const) addEventListener(e, ({ viewTransition }) => void viewTransition?.ready.catch(() => {}))
+void document.activeViewTransition?.ready.catch(() => {}) // this page was there before this line
+let reopens = false // one save can be told more than once, and a second call would drop the picture
+const reopenOn = (file: string) => file === 'project.json' && (reopens || ((reopens = true), location.replace(location.href)), true)
 
 /**
  * The open Project, null when none is open, SET_UP when its folder has no project.json yet, or `begun` when that has no
@@ -246,7 +267,7 @@ async function openProject(dir: string, opened: Project & { name: string }, path
   const givenNow = (slot: Slot) => JSON.stringify([handEdits.of(slot.file), captionsOf(slot.file)])
   /** Shows the hand edits as they are now everywhere, on the Frame on screen: the Stage, the clips and what follows the Parts. */
   const showEdits = () => {
-    carried.end() // the user's own hands
+    carried.redrawn() // with the user's own values
     for (const slot of slots.values()) applyEdits(slot)
     if (tr.reloading) return // it ends with all of this
     setFilm()
@@ -1035,6 +1056,8 @@ async function openProject(dir: string, opened: Project & { name: string }, path
     time: () => tr.time,
     go: (t) => (tr.playing || exporting || replay.running() || tr.seek(t), drawing.then(() => shown && there(shown))),
     enters: live.enters,
+    page: (file) => fetch(projectUrl(file), { cache: 'no-store' }).then((r) => (r.ok ? r.text() : Promise.reject(new Error(String(r.status))))),
+    unsaved: () => unsaved.things(),
     cover: () => {
       const { slot, sceneTime } = slotAt(tr.time)
       const canvas = slot === shown && (soft ? joined : canvasOf(slot))
@@ -1050,8 +1073,37 @@ async function openProject(dir: string, opened: Project & { name: string }, path
       }
     },
   })
-  tl.onLaid(carried.laid)
-  for (const id of ['timeline', 'stage']) $(id).addEventListener('pointerdown', carried.end, { capture: true })
+  // The Parts of a page are on the Timeline as they are written, before it is saved (ADR 0022).
+  const unsaved = wireUnsaved({
+    spot(file, seconds) {
+      const i = laid.findIndex((s) => fileOf(s) === file && !stripOf(s).off)
+      const row = layout.rows()[i]
+      if (row) return { scene: i, from: row.start, to: row.end }
+      const list = toCome(planned, pages(), layout.duration)
+      const next = list.find((c) => c.file === file)
+      const from = next?.from ?? layout.duration
+      return { scene: laid.length + (next ? list.indexOf(next) : 0), from, to: next?.to ?? from + (seconds ?? 5) }
+    },
+    film: () => film,
+    set: (list) => tl.unsaved(list, !tr.reloading),
+    clips: tl.unsavedClips,
+    clip: tl.partBox,
+    picture(part) {
+      const [{ slot, sceneTime }, r] = [slotAt(tr.time), $('stage').getBoundingClientRect()]
+      if (!part.box || slot?.file !== part.file || sceneTime < part.from || sceneTime >= part.to || !r.width) return
+      const k = r.width / project.size.w
+      return { x: Math.min(r.right - 12, r.left + (part.box.x + part.box.w * 0.9) * k), y: Math.min(r.bottom - 16, r.top + (part.box.y + part.box.h * 0.8) * k) }
+    },
+    look(part) {
+      if (!live.follows() || tr.playing || exporting || viewerPaused || replay.running() || !Number.isFinite(part.firstFrame)) return
+      tr.seek(momentFor([{ key: '', lane: part.lane, label: part.label, start: part.start, end: part.end }], tr.time, project.fps))
+    },
+    busy: () => carried.carrying() || tr.playing || replay.running(),
+    pen: code.caret,
+  })
+  live.unsaved(unsaved)
+  tl.onLaid(() => (unsaved.laid(), carried.laid()))
+  for (const id of ['timeline', 'stage']) $(id).addEventListener('pointerdown', carried.touched, { capture: true })
   const zone = wireZone({
     size: project.size,
     platforms: () => project.platforms ?? [],
@@ -1248,6 +1300,7 @@ async function openProject(dir: string, opened: Project & { name: string }, path
         menusChanged()
         notes.renderList() // new Scene lengths and order: flags and labels
         if (planned.length) tl.toCome(toCome(planned, pages(), layout.duration)) // a Scene that came in takes its place, so the Timeline keeps its scale
+        unsaved.saved()
         tl.scenes(
           layout.rows().map((r, i) => ({ ...r, thumb: thumbOf(i), error: !!r.error })),
           layout.duration,
@@ -1293,9 +1346,11 @@ async function openProject(dir: string, opened: Project & { name: string }, path
   // The page is new, so what had the focus is gone: on the film, from where Tab goes on (#122).
   if (sessionStorage.getItem(FIRST_SCENE) === dir && document.activeElement === document.body) $('stage-well').focus()
   sessionStorage.removeItem(FIRST_SCENE)
-  let queue = Promise.all([readEditsFile(), readWordsFile()]).then(() => reload(sync(), first ? carried.nothing() : undefined))
+  let queue = Promise.all([readEditsFile(), readWordsFile()]).then(() => reload(sync(), first ? carried.nothing(firstThings()) : undefined))
+  void queue.then(() => carried.read(pages()), () => {}) // what each page draws now, to tell what a save changes
   void queue.then(notes.resume, () => {}) // a queue that failed says so itself
   void queue.then(isThere, isThere)
+  void filmThere.then(() => (document.documentElement.dataset.there = ''))
   // One reload at a time; saves landing meanwhile collapse into one pass over every file saved.
   const saved = new Set<string>()
   let byOthers = false // some of them were not KapeCut's own
@@ -1350,6 +1405,7 @@ async function openProject(dir: string, opened: Project & { name: string }, path
     const { speed } = tr
     const first = tr.playing && showing > touched // the film's first showing: what the AI saved last ends it for nobody but a user at work
     const goesOn = tr.playing && !shared && !fresh.length && !others.some((f) => slots.has(f)) && JSON.stringify(project.scenes) === order
+    if (before) await carried.read(others.filter((f) => slots.has(f)))
     await reload(shared ? [...slots.values()] : [...new Set([...fresh, ...others.filter((f) => slots.has(f)).map((f) => slots.get(f)!)])], before)
     if ((goesOn || (first && showing > touched && !exporting)) && !viewerPaused) tr.play(speed)
   }
@@ -1376,7 +1432,7 @@ async function openProject(dir: string, opened: Project & { name: string }, path
     queueSave(file).then(() => showPlan())
   })
   // The check draws in a window of its own and says as a Scene's turn comes.
-  kapecut.agent.onLook((at) => run.checks(live.checks(at) ?? ''))
+  kapecut.agent.onLook((at) => (tellings.check(at), live.checks(at)))
   // Main asks for the AI, which cannot see its own film (#118): what is saved by then, and never in the middle of an Export.
   kapecut.agent.onFilm(async (ask, stopped, look) => {
     byOthers = true // what is new by then is the AI's: the Crew goes on with what it carries
@@ -1876,13 +1932,23 @@ function wirePlan(run: RunOf, there: () => unknown[], show: (plan: Plan) => { n:
     if (now === shown) return
     shown = now
     const comes = show(plan)
-    run.progress(() => (comes.length ? `Scene ${comes[0].n} of ${plan.length}` : ''))
+    tellings.scenes(plan.length ? plan.map((s) => s.file ?? '') : there().filter((s) => typeof s === 'string'))
+    run.progress(() => (comes.length ? `Scene ${comes[0].n} of ${plan.length} comes next` : ''))
   }
   void again()
   return again
 }
 
-function showSetUp(dir: string, run: RunOf, begun?: Start, brief?: Brief | null) {
+function showSetUp(dir: string, run: RunOf, live: ReturnType<typeof wireLive>, begun?: Start, brief?: Brief | null) {
+  const code = wireCode(projectUrl)
+  live.pen(code) // the first Scene is seen being written too, and its Parts
+  const first = wireFirst(30, code.caret)
+  const unsaved = wireUnsaved(first.board)
+  live.unsaved(unsaved)
+  first.onLaid(unsaved.laid)
+  sounds.use(new AudioContext()) // what is set down there is heard as in the editor
+  void sounds.ready()
+  addEventListener('pagehide', () => sessionStorage.setItem(FIRST_CLIPS, JSON.stringify([...unsaved.things().values()])))
   showName(begun?.name ?? folderName(dir), ' · set up')
   stage.insertAdjacentHTML(
     'beforeend',
@@ -1906,8 +1972,9 @@ function showSetUp(dir: string, run: RunOf, begun?: Start, brief?: Brief | null)
   })
   const showPlan = wirePlan(run, () => [], (plan) => {
     const list = toCome(plan, [], 0)
-    showFirst($('to-come-first'), list)
-    $('tl-waiting').hidden = !!list.length
+    const there = first.toCome(list)
+    showFirst($('to-come-first'), there ? [] : list)
+    $('tl-waiting').hidden = there || !!list.length
     return list
   })
   kapecut.onFileSaved((file) => (file === PLAN && void showPlan()) || reopenOn(file) || PROJECT_TMP.test(file) || void files.refresh(file))
@@ -2078,6 +2145,7 @@ state
     const told = () => kapecut.brief.get().then((b) => !!b && (b.way === 'follow' || !!b.notes.trim()), () => false)
     const kept = await settingsNow.catch(() => null)
     sounds.wire(kept)
+    tellings.wire(() => panels.show('crew-log')) // before the Crew, whose cursor says the same
     const live = wireLive(opened, !kept?.cursorsOff)
     if (current) {
       void wireAgentStatus(opened) // shows Connect once it knows which face it has
@@ -2104,9 +2172,8 @@ state
         return ask.kind === 'list' ? [] : [{ file: 'project.json', total: null, frames: 0, faults: [{ kind: 'broken', scene: 'project.json', why }], notes: [], jumps: [], picture: null }]
       })
     if (project === undefined) void readProject(current).catch((e) => showError(errorText(e), 'Project error', projectFix(errorText(e)))) // now that it is known who mends it
-    if (project === SET_UP || (project && 'begun' in project)) live.pen(wireCode(projectUrl)) // the first Scene is seen being written too
-    if (project === SET_UP) return showSetUp(current!, run)
-    if (project && 'begun' in project) return showSetUp(current!, run, project.begun, await kapecut.brief.get().catch(() => null))
+    if (project === SET_UP) return showSetUp(current!, run, live)
+    if (project && 'begun' in project) return showSetUp(current!, run, live, project.begun, await kapecut.brief.get().catch(() => null))
     if (project) return openProject(current!, project, { session, skill }, live, run).catch((e) => showError(errorText(e), 'Project error'))
     if (project === null) {
       showError('Start a new video. Open a Project folder, or drop one on the window, to go on with one you have.', 'No Project')

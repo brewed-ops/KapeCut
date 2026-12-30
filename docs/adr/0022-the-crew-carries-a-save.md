@@ -5,13 +5,23 @@ the file had one content and now has another. So what the Crew shows is always a
 
 **The film first, the show after.** The new film counts at once: the page, the Timeline, playing, Export and the user's hands have it
 as if there was no show. Each thing that changed is then drawn from where it was last seen, and a cursor takes it to where it already
-is. A show that is cut short is just over, and what is left is the truth. So a press on the Timeline or the Stage, an edit, Undo,
-an Export or another Project ends it, and another save joins it from where things are in the air.
+is. A show that is cut short is just over, and what is left is the truth. So an edit that is saved, Undo, an Export or another Project ends it,
+and another save joins it from where things are in the air. **A press on the Timeline or the Stage does not end it**: it used to, and one look at a clip
+stopped the whole building. Now it stops the playhead being led, and drops only what is carried where that hand is. The other cursors work on.
 
 **Only what differs.** `changes.ts` compares the film before and after. There is no other source, so no cursor can show a change that
-was not made. At most six changes go by hand and three by one cursor; the rest move together, and the line for screen readers
-says how many. Only the Timeline, the Stage and the Scene's own `setEdits` values are used: a Part without values, along
+was not made. Only the Timeline, the Stage and the Scene's own `setEdits` values are used: a Part without values, along
 points, or in a Scene too slow to draw at each Frame is shown by its outline or on its clip.
+
+**Many hands.** Every kind of thing that changed has its own cursor out, at once: on the Timeline up to three of the layout and type members, two of the
+camera and light ones, and one of each on the Stage. Their moves overlap. At most 48 changes go by hand; the line for screen readers names six and says
+how many more there were. It was six changes and three to a cursor, so a Scene of 19 Parts came in as one block beside one arrow, and a rich film looked like
+less work than a poor one. More to carry takes a little longer, each hand going faster, and the next save is never kept waiting: it joins.
+
+**A long Scene is saved in steps.** One page of 19 Parts took the AI three minutes to write, and until it was saved nothing was there to show. No show can make up for
+that, so the work itself is in steps (`skills/kapecut/SKILL.md`): the first save has every Part with its time and place, over a simple ground and with its
+words, and each next one brings the drawing of a few. Every save plays. `page-parts.ts` compares the drawings by the Part they belong to, so a save that changes no value still
+says which Parts were drawn, and a frame is pulled open over each.
 
 **The Stage goes along with the work, until the user takes over.** This was the other way round: a change was shown in the picture only when
 that moment was on screen, as going there would take the playhead out of the user's hand. In use that hid the work. The AI wrote the fourth
@@ -40,7 +50,7 @@ Timeline's clips stay their own elements with a transform. With nobody at work a
 
 **At work between saves.** An AI may write for minutes before a save. Until then one cursor is where the Run's events (ADR 0016) say the work
 is: `scenes` at the Scene in hand, or the one a change was asked about, `code` at the last letter of the page being written, `review` at the Scene KapeCut
-checks. Between two events it rests where the last real work was and says what is true: "thinking", "running a command". It used to look along
+checks. Between two events it rests where the last real work was and says what is true, in the words of the Crew log: "thinking, 40 s", "running a command" (ADR 0027). It used to look along
 the film, go along the lines of code and take turns with a second cursor while nothing was heard. That was movement without news, and people read it as
 work on things nobody touched, so it is gone. Any other cursor goes home two seconds after it has come to its place: nobody stands
 about on the film.
@@ -48,7 +58,14 @@ about on the film.
 **Claude tells what it writes while it writes it** (`--include-partial-messages`). First comes the file's name (`begins`), then the text, letter by letter.
 KapeCut shows that text in the Code panel. It costs no work of the AI, only small lines to read. The text is an aside of the Run (`types`), not one of its
 events: it goes to the page in batches, at most 400,000 letters a page, only for a Scene's page, is shown as plain text and never run, and is
-never in the log. When the file is saved, the file is what counts. ChatGPT says nothing before the file is there. Its page is written out in under two
+never in the log. When the file is saved, the file is what counts.
+
+**Its Parts are on the Timeline while it is typed.** As soon as an entry of the Parts list is whole in that text, the cursor of its kind takes its clip from the last letter
+to its place. `page-parts.ts` reads the list as data, plain numbers and words only, and leaves out what it cannot read; it never runs the page. Such a clip is dashed: it is not
+saved, no part of the film, and cannot be played, picked or edited. The save takes its place, where it stands, and a Run that ends without one takes it away. While the drawing
+of a Part is typed, its cursor is at that Part. The first save of a film opens the window anew; the picture of before stays until the film is there, so nothing blinks.
+
+ChatGPT says nothing before the file is there. Its page is written out in under two
 seconds once it is saved, which is a way of showing it, not the time it took. The study of a video goes without both.
 
 **The check is seen.** While KapeCut looks the film over, the Strip of the Scene it is at is lit, and the bar says "Checking Scene 3 of 6". The check runs

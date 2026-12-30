@@ -958,6 +958,13 @@ export function wireTimeline(fps: number, tr: ReturnType<typeof createTransport>
         if (el && !el.classList.contains('off')) el.style.backgroundImage = thumb ? `url("${thumb}")` : ''
       })
     },
+    /** Parts that are being written (crew/unsaved-ui.ts). now: laid out at once, else with what comes next. */
+    unsaved(next: FilmPart[], now = true) {
+      parts.unsaved(next)
+      if (now) layout()
+    },
+    unsavedClips: parts.ghosts,
+    partBox: parts.ghostBox,
     /** Scenes that are still to come after the film. */
     toCome(next: Coming[]) {
       tail = next.length ? next.at(-1)!.to - next[0].from : 0

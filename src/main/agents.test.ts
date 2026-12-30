@@ -3,7 +3,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, expect, test } from 'vitest'
-import { agentArgs, agentEnv, claudeSettings, itsEnv, launchLine, logLine, meaning, reader, readsLimited, realFolders, scrub, signInNames, toolFolders, type AgentName, type Heard, type Reach } from './agents'
+import { agentArgs, agentEnv, claudeSettings, itsEnv, launchLine, logLine, meaning, reader, readsLimited, realFolders, scrub, signInNames, toolFolders, type AgentAside, type AgentName, type Heard, type Reach } from './agents'
 
 const PROJECT = '/films/Coffee & "Tea"'
 /** What a recorded stream comes to. The recordings are real runs with every name, id and path taken out. */
@@ -166,6 +166,48 @@ describe('how it is started', () => {
     expect(told).toEqual([{ kind: 'thinks' }])
     read({ type: 'item.completed', item: { type: 'command_execution' } })
     expect(told).toHaveLength(2)
+  })
+  /** What is heard beside the events. */
+  const beside = (agent: AgentName, ...lines: object[]) => {
+    const told: AgentAside[] = []
+    const read = reader(agent, PROJECT, (a) => told.push(a))
+    const heard = lines.flatMap((l) => read(l))
+    return { told, heard }
+  }
+  const event = (event: object) => ({ type: 'stream_event', event })
+  const thinking = (...pieces: string[]) => [event({ type: 'content_block_start', index: 0, content_block: { type: 'thinking' } }), ...pieces.map((thinking) => event({ type: 'content_block_delta', index: 0, delta: { type: 'thinking_delta', thinking } })), event({ type: 'content_block_stop', index: 0 })]
+  test('what Claude tells of its thoughts comes in whole words, all of it so far, without a credential, and no longer than fits', () => {
+    const { told, heard } = beside('claude', ...thinking('', 'I check ', 'the ti', 'ming, sk-ant-', 'oat01-AbCdEf123456', ' stays'))
+    expect(heard).toEqual([])
+    expect(told[0]).toEqual({ kind: 'thinks' })
+    const texts = told.flatMap((t) => (t.kind === 'thought' ? [t.text] : []))
+    expect(texts[0]).toBe('I check')
+    expect(texts.at(-1)).toBe('I check the timing, [hidden] stays')
+    expect(texts.join()).not.toMatch(/sk-ant|AbCd/)
+    const long = beside('claude', ...thinking('word '.repeat(9000))).told.at(-1)
+    expect(long?.kind === 'thought' && long.text.length).toBeLessThanOrEqual(2000)
+    expect(beside('claude', ...thinking('', '')).told).toEqual([{ kind: 'thinks' }]) // no words: none are told
+  })
+  test('a command: that it is being prepared, then what it is for in plain words, or nothing', () => {
+    const bash = (description?: string) => ({ type: 'assistant', message: { content: [{ type: 'tool_use', name: 'Bash', input: { command: 'cat x', description } }] } })
+    expect(beside('claude', event({ type: 'content_block_start', index: 1, content_block: { type: 'tool_use', name: 'Bash', input: {} } })).told).toEqual([{ kind: 'readies' }])
+    expect(beside('claude', bash('Check the timing')).heard).toEqual([{ kind: 'does', what: 'runs', file: null, why: 'Check the timing' }])
+    for (const not of [undefined, '', 'Run /Users/me/x.py', 'cat a.json | jq', 'node check --at=3']) expect(beside('claude', bash(not)).heard, not).toEqual([{ kind: 'does', what: 'runs', file: null }])
+    expect(logLine('claude', { kind: 'does', what: 'runs', file: null, why: 'secret' }, 0)).not.toContain('secret')
+  })
+  test('no internet and a busy service are told while the program tries again by itself', () => {
+    const retry = (error_status: number | null, error: string) => beside('claude', { type: 'system', subtype: 'api_retry', attempt: 1, error_status, error }).told
+    expect(retry(null, 'unknown')).toEqual([{ kind: 'waits', why: 'offline' }])
+    expect(retry(529, 'overloaded')).toEqual([{ kind: 'waits', why: 'busy' }])
+    expect(retry(401, 'authentication_failed')).toEqual([])
+    expect(beside('codex', { type: 'error', message: 'Reconnecting... 2/5' }).told).toEqual([{ kind: 'waits', why: 'offline' }])
+  })
+  test('ChatGPT thinks from the start of its turn, and what it tells of that is its own words', () => {
+    expect(beside('codex', { type: 'turn.started' }, { type: 'item.completed', item: { type: 'reasoning', text: 'I plan. someone@example.com' } }).told).toEqual([{ kind: 'thinks' }, { kind: 'thought', text: 'I plan. [hidden]' }])
+  })
+  test('Claude is asked for the summary of its thoughts', () => {
+    expect(claudeSettings('mac', can)).toMatchObject({ showThinkingSummaries: true })
+    expect(claudeSettings('win', can)).toMatchObject({ showThinkingSummaries: true })
   })
   test('Claude: edits in its folder only, nobody’s settings, servers or commands, and only the tools it needs', () => {
     const args = agentArgs('claude', 'mac', '/data/s.json')

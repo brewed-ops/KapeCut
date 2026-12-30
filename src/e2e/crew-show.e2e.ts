@@ -72,13 +72,15 @@ test('a Scene that changed places is seen going there, and ends where the film h
   })
 })
 
-test('the user takes over: a press on the Timeline ends it with the film as it is', async () => {
+test('a press on the Timeline leaves the Crew at work, and it ends with the film as it is', async () => {
   await withApp(async ({ page, save }) => {
     save('one.html', scene(1.2, 'one word'))
     await expect(showing(page)).toHaveCount(1)
     const ruler = (await page.locator('#ruler').boundingBox())!
     await page.mouse.click(ruler.x + ruler.width / 2, ruler.y + 4)
-    await expect(showing(page)).toHaveCount(0)
+    await page.waitForTimeout(100)
+    await expect(showing(page)).toHaveCount(1)
+    await expect(showing(page)).toHaveCount(0, { timeout: 9000 })
     expect(await left(page)).toBe(0)
     // Another save in the middle of a show, then nothing: the last one is what is there
     save('one.html', scene(0.4, 'one word'))

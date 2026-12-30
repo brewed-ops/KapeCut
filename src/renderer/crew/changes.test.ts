@@ -60,3 +60,9 @@ test('a sound moved, cut or louder', () => {
 test('entries that are alike get names of their own', () => {
   expect(keyed(['a', 'b', 'a'], (x) => x)).toEqual(['a', 'b', 'a ~1'])
 })
+
+test('a Part drawn in another way counts, unless more of it changed', () => {
+  const [was, now] = [parts(part('t'), part('u')), parts(part('t'), part('u', { x: 5 }))]
+  expect(changesOf(was, now, () => true)).toEqual([{ on: 'part', key: 'a #t', kind: 'drawn' }, { on: 'part', key: 'a #u', kind: 'place', sized: false }])
+  expect(changesOf(was, now, (p) => p.id === 'none')).toHaveLength(1)
+})

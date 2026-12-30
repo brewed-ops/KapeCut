@@ -79,7 +79,7 @@ test('they leave one by one, and the dock kicks back', () => {
     c.cursors.forEach((k) => !k.docked && !left.has(k.id) && left.set(k.id, t))
     kick = Math.min(kick, ...c.dock.map((d) => d.y))
   })
-  expect(left.size).toBe(12)
+  expect(left.size).toBe(ids.length)
   expect(new Set(left.values()).size).toBeGreaterThan(6)
   expect(kick).toBeLessThan(-2)
 })

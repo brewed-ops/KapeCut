@@ -39,8 +39,11 @@ export function splitLines(bytes: Uint8Array): { lines: string[]; used: number }
   return { lines: [...lines, ...(whole ? [rest] : [])].filter((l) => l.trim()), used: whole ? bytes.length : end }
 }
 
+/** What a line says was done, piece by piece, for the Crew log (rows.ts). at: Scene time. added: it is about the Scene itself. */
+export type Told = { action: string; label?: string; scene?: string; at?: number; added?: true }
+
 /** The Step a line of the file is, undefined for a broken one or an unknown member. Its names are only looked up, never opened. */
-export function lineStep(text: string): Step | undefined {
+export function lineStep(text: string): (Step & { told: Told }) | undefined {
   const given = text.length > MAX_LINE ? undefined : parse(text)
   const member = MEMBERS.find((m) => m === given?.agent)
   const action: string = plainLine(given?.action)
@@ -49,7 +52,9 @@ export function lineStep(text: string): Step | undefined {
   if (scene !== undefined && (typeof scene !== 'string' || !scene || outside(scene))) return
   const label: string | undefined = plainLine(given.label) || undefined
   const did = [action, label && `"${label}"`, scene && `${member === 'scenes' ? '' : 'in '}${plainLine(scene)}`].filter(Boolean).join(' ')
-  const step = (file: string, moves: Moves): Step => ({ line: true, file, member, did, moves })
+  const at = typeof given.at === 'number' && Number.isFinite(given.at) && given.at >= 0 ? given.at : undefined
+  const told: Told = { action, ...(label && { label }), ...(scene && { scene }), ...(at !== undefined && { at }), ...(member === 'scenes' && { added: true as const }) }
+  const step = (file: string, moves: Moves) => ({ line: true as const, file, member, did, moves, told })
   if (member === 'sound') {
     const file = label && !outside(label) && fileKind(label) === 'audio' ? label : undefined
     return step(file ?? scene ?? '', file ? { 'timeline-sound': { on: 'sound', file } } : {})
@@ -58,7 +63,6 @@ export function lineStep(text: string): Step | undefined {
   if (member === 'scenes') return step(scene ?? 'project.json', scene ? { 'timeline-scenes': { on: 'strip', scene } } : {})
   if (!scene) return step('', {})
   if (member === 'code') return step(scene, { code: { on: 'code', scene } })
-  const at = typeof given.at === 'number' && Number.isFinite(given.at) && given.at >= 0 ? given.at : undefined
   const part = { scene, lane: PART_LANES.includes(given.lane as PartLane) ? (given.lane as PartLane) : member, label, at }
   return step(scene, { [`timeline-${member}`]: { on: 'part', ...part }, [`stage-${member}`]: { on: 'box', ...part } })
 }
