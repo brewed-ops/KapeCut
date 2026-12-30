@@ -28,7 +28,7 @@ export const follow = (x: number, left: number, width: number) => (x < left || x
 /** The scroll that keeps the time under the pointer at view x (px from the view's left, scrolled `left`) at x when px per second goes from `from` to `to`. */
 export const zoomAt = (x: number, left: number, from: number, to: number, pad: number) => ((left + x - pad) / from) * to + pad - x
 
-/** How far something dragged `over` px past a bound shows past it: less the further it goes, never `limit` (apple-design 9). */
+/** How far something dragged `over` px past a bound shows past it: less the further it goes, never `limit`. */
 export const rubberband = (over: number, limit: number) => (over * limit * 0.55) / (limit + 0.55 * Math.abs(over))
 
 /** The drag past the bound that shows `shown` px past it (rubberband's inverse), so a press can catch a block mid-spring. */

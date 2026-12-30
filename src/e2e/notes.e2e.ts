@@ -575,7 +575,7 @@ test('Copy Prompt copies the fix prompt for the open Notes only, counts them liv
   await app.close()
 })
 
-// Apple design pass (#79). The transitions running on an element (not its children): what, from, to, how long.
+// Motion (#79). The transitions running on an element (not its children): what, from, to, how long.
 const motion = (page: Page, selector: string) =>
   page.locator(selector).first().evaluate((el) =>
     el

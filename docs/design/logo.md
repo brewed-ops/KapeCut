@@ -2,7 +2,7 @@
 
 **Style line:** a flat geometric mark in the app's ink + amber + cream tokens (`#12100E`, `#F0A726`, `#F6F2EA`), solid
 shapes, readable as a silhouette at 16 px, paired with the Archivo Black "Kape**Cut**" wordmark. **Forbidden:**
-gradients, glow, 3D, emoji, clip-art, film strip / clapperboard / scissors, anything like CapCut's logo.
+gradients, glow, 3D, emoji, clip-art, film strip / clapperboard / scissors, another editor's logo.
 
 ## Files
 
@@ -43,5 +43,5 @@ code), with a gap between them, read together as K for KapeCut. Why it wins:
 
 - The only family whose 16 px silhouette is a letter, not a UI glyph (play, pause, power, search, link, maximise).
 - Two colours split the same way the wordmark does: cream "Kape", amber "Cut".
-- Nothing like CapCut's ribbon-C mark, and no film or scissors.
+- No film and no scissors, the marks other editors use.
 - The gap was widened from 3 to 6 units of 64 so it still shows as a cut at 16 px (about 1.5 px).
