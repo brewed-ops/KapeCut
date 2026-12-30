@@ -72,6 +72,7 @@ import { wireStudy } from './new-project/study-ui'
 import { wireNow } from './now/now-ui'
 import { goesPast } from './stage/spill'
 import { wireStageEdit } from './stage/stage-edit'
+import { stageUse, type OnStage } from './stage/stage-use'
 import { wireShow, type Before } from './crew/show-ui'
 import { wireUnsaved } from './crew/unsaved-ui'
 import type { Thing } from './crew/show'
@@ -213,6 +214,7 @@ function takeTime(dir: string): number {
 /** paths: the Session file's and the shipped SKILL.md's, which the fix prompt names. */
 async function openProject(dir: string, opened: Project & { name: string }, paths: { session: string; skill: string }, live: ReturnType<typeof wireLive>, run: RunOf) {
   let project = opened
+  onStage = { replay: { running: () => replay.running(), covers: () => replay.covers() }, playing: () => tr.playing, peeking: () => !!pages.peeking, loading: () => pages.loading, checking: () => looking }
   let projectError: string | undefined // project.json broke after opening; the last good Scene order keeps playing
   let film: FilmPart[] = [] // every Part in Project time, new after each reload
   let begun = false // the film opened: from here somebody is at work, and a picture may not hold up the cursors
@@ -258,7 +260,7 @@ async function openProject(dir: string, opened: Project & { name: string }, path
       if (picture) joined.getContext('2d')!.drawImage(picture, 0, 0, joined.width, joined.height)
       joined.hidden = !picture
     },
-    taken: () => replay.covers() || !!exporting, // an Export may be drawing the viewer's own pages
+    taken: () => !may.draw(),
     ahead: (on, put) => showAhead(on, put),
     take: (files) => applySaves(files).catch((e) => showError(errorText(e), 'Project error')),
   })
@@ -286,7 +288,7 @@ async function openProject(dir: string, opened: Project & { name: string }, path
   }
   /** Shows values that are not saved yet, over the saved ones, on the Frame on screen; null takes them off. False during an Export, which has what is saved. */
   const preview = (next: Edits | null) => {
-    if (next && (exporting || exportQueued)) return false
+    if (next && !may.work()) return false
     handEdits.preview(next)
     showEdits()
     if (!next) retake() // a picture was taken mid-drag
@@ -430,7 +432,7 @@ async function openProject(dir: string, opened: Project & { name: string }, path
       // In turn with the reloads and an Export, as it draws in the Scene's own page.
       void pages.turn(async () => {
         await pages.there()
-        if (wanted() && !slot.error && !exporting && !replay.covers()) await here(tr.time)
+        if (wanted() && !slot.error && may.draw()) await here(tr.time)
       })
     })
   }
@@ -481,7 +483,7 @@ async function openProject(dir: string, opened: Project & { name: string }, path
       return { frame: replay.covers() ? 0 : tr.frame, speed: tr.speed, loop: loop && { from: frameAt(loop.start, project.fps), to: frameAt(loop.end, project.fps) } }
     },
     piece: (): number | null => {
-      if (exporting || exportQueued || viewerPaused || looking || pages.loading) return null
+      if (!may.drawAhead()) return null
       if (replay.running() && !tr.playing) return AT_WORK // the film plays right after
       // Pictures play whatever the card does, so the more there are before a heavier Scene the better. A light Scene draws itself meanwhile.
       if (tr.playing) return ahead.draws(pages.layout.locate(tr.time).file ?? '') || ahead.reserve(tr.frame, tr.speed < 0 ? -1 : 1, RESERVE) < RESERVE ? WHOLE : WITH_PLAY
@@ -566,7 +568,7 @@ async function openProject(dir: string, opened: Project & { name: string }, path
   }
   pages.onShow(({ slot }) => {
     clearTimeout(itself)
-    if (!slot.error && !exporting) ahead.look()
+    if (!slot.error) ahead.look()
   })
 
   const showProject = () => showName(project.name, ` · ${project.fps} fps`)
@@ -595,7 +597,7 @@ async function openProject(dir: string, opened: Project & { name: string }, path
     go: (scene) => {
       const i = pages.laid.findIndex((s) => fileOf(s) === scene && !stripOf(s).off)
       const row = pages.layout.rows()[i]
-      if (!row || exporting || viewerPaused || replay.running() || pages.layout.locate(tr.time).file === scene) return
+      if (!row || !may.lead() || pages.layout.locate(tr.time).file === scene) return
       tr.seek(momentFor(film.filter((p) => p.scene === i).map((p, n) => ({ ...p, key: String(n) })), row.start + (row.end - row.start) * 0.5, project.fps))
     },
     touring: () => carried.touring(),
@@ -625,7 +627,7 @@ async function openProject(dir: string, opened: Project & { name: string }, path
     saved: handEdits.saved,
     show: preview,
     save: (name, changes, hold) => void saveHandEdit(name, changes, hold),
-    paused: () => viewerPaused,
+    paused: () => !may.work(),
     say: sayHand,
   })
   const select = wireSelect({
@@ -641,7 +643,7 @@ async function openProject(dir: string, opened: Project & { name: string }, path
     duration: (file) => lengthOfSound(file),
     placed: (sound) => placedSounds([sound], pages.layout.strips(), lengthOfSound),
     edit: (name, change, hold, seek) => void saveEdit(name, change, hold, seek),
-    paused: () => viewerPaused,
+    paused: () => !may.work(),
     busy: () => notes.busy(),
     say: (text) => files.say(text),
     reveal: (i) => tl.reveal(i),
@@ -666,7 +668,7 @@ async function openProject(dir: string, opened: Project & { name: string }, path
       pages.peek(at)
       await pages.there() // a join copies the page as it is drawn (#107)
       const slot = slots.get(at.file)
-      const taken = slot && !slot.error && !exporting && !replay.covers() ? await smallAt(slot, times) : []
+      const taken = slot && !slot.error && may.draw() ? await smallAt(slot, times) : []
       await pages.again() // what `pages.peeking` says by now: the drag may be over
       return Promise.all(taken)
     },
@@ -734,7 +736,7 @@ async function openProject(dir: string, opened: Project & { name: string }, path
       if (key === looked || mine !== lookSoon) return
       const slot = slots.get(part.file)
       const canvas = slot && slot.page.canvas()
-      if (!slot || !canvas || slot.error || slot.drawError || pages.peeking || tr.playing || viewerPaused || exporting || replay.running()) return
+      if (!slot || !canvas || slot.error || slot.drawError || !may.lend()) return
       // Only a Scene that waits while it draws is seen at it: the picture that was there covers it meanwhile.
       const cover = () => {
         if (slot !== pages.on) return () => {}
@@ -771,7 +773,7 @@ async function openProject(dir: string, opened: Project & { name: string }, path
     layout: () => pages.layout,
     frame: () => tr.frame,
     pause: () => (tr.pause(), pages.over === 'ahead' && tr.seek(tr.time)), // it takes the picture at once
-    paused: () => viewerPaused,
+    paused: () => !may.work(),
     seek: (t) => (tr.pause(), tr.seek(t)),
     show: () => panels.show('notes'),
     prefer: () => panels.prefer('notes'),
@@ -800,7 +802,7 @@ async function openProject(dir: string, opened: Project & { name: string }, path
     story: making.story,
     lanes: () => placedLanes(),
     clip: tl.clipBox,
-    ready: () => !projectError && !viewerPaused,
+    ready: () => !projectError && may.work(),
     loaded: pages.there,
     showAll: tl.showAll,
     keepTabs: panels.keep,
@@ -837,7 +839,7 @@ async function openProject(dir: string, opened: Project & { name: string }, path
     values: (part) => (part.moves ? undefined : allOf(part)),
     laid: tl.laid,
     standing: () => {
-      if (tr.playing || pages.peeking || exporting || exportQueued || projectError || replay.running() || !pages.layout.frames || pages.layout.mixAt(tr.time)) return null
+      if (!may.lend() || projectError || !pages.layout.frames || pages.layout.mixAt(tr.time)) return null
       const { scene, slot } = pages.at(tr.time)
       return slot && !slot.error && !slot.drawError && slot.total !== undefined ? { scene, time: tr.time } : null
     },
@@ -858,7 +860,7 @@ async function openProject(dir: string, opened: Project & { name: string }, path
     follows: live.follows,
     time: () => tr.time,
     go: async (t) => {
-      if (!tr.playing && !exporting && !replay.running()) tr.seek(t)
+      if (may.lead()) tr.seek(t)
       if (pages.loading) return // that ends with it
       await pages.there()
       await pages.on?.page.painted()
@@ -904,7 +906,7 @@ async function openProject(dir: string, opened: Project & { name: string }, path
       return { x: Math.min(r.right - 12, r.left + (part.box.x + part.box.w * 0.9) * k), y: Math.min(r.bottom - 16, r.top + (part.box.y + part.box.h * 0.8) * k) }
     },
     look(part) {
-      if (!live.follows() || tr.playing || exporting || viewerPaused || replay.running() || !Number.isFinite(part.firstFrame)) return
+      if (!live.follows() || !may.lead() || !Number.isFinite(part.firstFrame)) return
       tr.seek(momentFor([{ key: '', lane: part.lane, label: part.label, start: part.start, end: part.end }], tr.time, project.fps))
     },
     busy: () => carried.carrying() || tr.playing || replay.running(),
@@ -1118,7 +1120,7 @@ async function openProject(dir: string, opened: Project & { name: string }, path
     current: () => pages.layout.locate(tr.time).scene,
     time: () => tr.time,
     seek: (t) => (tr.pause(), tr.seek(t)),
-    paused: () => viewerPaused,
+    paused: () => !may.work(),
     broken: () => !!projectError,
     notes,
     changed: () => queueSave('project.json'),
@@ -1130,7 +1132,7 @@ async function openProject(dir: string, opened: Project & { name: string }, path
   pages.onShow(({ scene }) => scenes.mark(scene))
 
   const reread = () => (void queueSave('edits.json'), queueSave('project.json'))
-  wireUndo({ paused: () => viewerPaused, inTurn: scenes.inTurn, changed: () => (live.hand(), reread()), say: files.say })
+  wireUndo({ paused: () => !may.work(), inTurn: scenes.inTurn, changed: () => (live.hand(), reread()), say: files.say })
   wireHandLost({ inTurn: scenes.inTurn, changed: reread, say: files.say })
 
   // The first Scene of a film the user's AI made: the Crew sets it down (#118). The page reloaded for it.
@@ -1185,7 +1187,7 @@ async function openProject(dir: string, opened: Project & { name: string }, path
     const goesOn = tr.playing && !shared && !fresh.length && !others.some((f) => slots.has(f)) && JSON.stringify(project.scenes) === order
     if (before) await carried.read(others.filter((f) => slots.has(f)))
     await reload(shared ? [...slots.values()] : [...new Set([...fresh, ...others.filter((f) => slots.has(f)).map((f) => slots.get(f)!)])], before)
-    if ((goesOn || (first && showing > touched && !exporting)) && !viewerPaused) tr.play(speed)
+    if ((goesOn || (first && showing > touched)) && may.work()) tr.play(speed)
   }
   const queueSave = (file: string) => {
     if (encoding && !encoding.savesWaiting) showProgress(Object.assign(encoding, { savesWaiting: true }))
@@ -1207,7 +1209,7 @@ async function openProject(dir: string, opened: Project & { name: string }, path
   kapecut.agent.onFilm(async (ask, stopped, look) => {
     byOthers = true // what is new by then is the AI's: the Crew goes on with what it carries
     await queueSave('project.json')
-    while ((exporting || exportQueued) && !stopped()) await new Promise((r) => setTimeout(r, 500))
+    while (!may.work() && !stopped()) await new Promise((r) => setTimeout(r, 500))
     if (projectError) return [{ file: 'project.json', total: null, frames: 0, faults: [{ kind: 'broken', scene: 'project.json', why: projectError }], notes: [], jumps: [], picture: null }]
     if (ask.kind === 'look') {
       const given = Object.fromEntries([...new Set(project.scenes.map(fileOf))].map((file) => [editKey(file), { edits: handEdits.saved(file), captions: captionsOf(file) }]))
@@ -1244,7 +1246,7 @@ async function openProject(dir: string, opened: Project & { name: string }, path
     sessionStorage.setItem('film-played', String(end.at))
     if (document.hidden) await new Promise((r) => document.addEventListener('visibilitychange', r, { once: true }))
     await pages.settled() // a save that came meanwhile too
-    const busy = () => Date.now() - touched < WORKS || run.writing() || tr.playing || exporting || exportQueued || viewerPaused || projectError || [...document.querySelectorAll('dialog[open], .pop')].some((el) => el.checkVisibility())
+    const busy = () => Date.now() - touched < WORKS || run.writing() || !may.lead() || projectError || [...document.querySelectorAll('dialog[open], .pop')].some((el) => el.checkVisibility())
     if (busy() || run.view() !== view) return
     await Promise.race([ahead.ready(), new Promise((r) => setTimeout(r, READY))]) // so that it is smooth
     if (busy() || run.view() !== view) return
@@ -1266,9 +1268,9 @@ async function openProject(dir: string, opened: Project & { name: string }, path
       const { page: { frame }, parts } = slots.get(file)!
       return { file, error, thumb: thumbOf(i), loaded: loadedBy(frame), colors: (parts ?? []).flatMap((p) => (p.lane === 'light' && p.color ? [p.color] : [])) }
     }),
-    free: () => !exporting && !exportButton.disabled,
+    free: () => may.work() && !exportButton.disabled,
     open: (files, url, signal) => openForExport(project.size, files, { ...project.size, scale: 1 }, signal, url),
-    busy: (on) => ((exportQueued = exportButton.disabled = on), tr.pause(), pauseViewer(on)),
+    busy: (on) => ((exportButton.disabled = on), tr.pause(), pauseViewer(on)),
     write: (missing) => (isOurs() ? run.ask(ASKS.look) : copyPrompt(stylePrompt({ project: dir, ...paths, scenes: pages.files(), missing }))),
     saved: () => templates.reread(),
   })
@@ -1294,7 +1296,6 @@ async function openProject(dir: string, opened: Project & { name: string }, path
     preview(null) // and a drag going on is not in the film
     carried.end()
     exportOff(true)
-    exportQueued = true
     tr.pause()
     pauseViewer(true)
     scenes.lock()
@@ -1303,7 +1304,6 @@ async function openProject(dir: string, opened: Project & { name: string }, path
       try {
         await Promise.race([pages.there(), new Promise((r) => setTimeout(r, 3000))]) // a join may still draw, or a Scene that never ends
         const audio = await exportSounds()
-        exportQueued = false // exportProject sets exporting from here, or refuses
         if (projectError) return refuse(brokenSays('export')) // its Scene list is not the one on screen
         const resolution = resolutions.find((r) => r.label === picker.value)
         if (!resolution) return refuse('Pick an Export resolution')
@@ -1411,8 +1411,6 @@ const copyPrompt = (text: string) =>
     (e) => ((exportStatus.textContent = COPY_FAILED + errorText(e)), false),
   )
 let exporting: AbortController | null = null
-// Export clicked but still waiting for its turn (a Scene reload ahead of it): a Project switch is refused already.
-let exportQueued = false
 // The picker is locked while an Export runs: the resolution was read when it started.
 function setExporting<C extends AbortController | null>(ctl: C) {
   picker.disabled = !!ctl
@@ -1424,6 +1422,8 @@ function setExporting<C extends AbortController | null>(ctl: C) {
 // From the Export click until it ends or is refused (#123): play, step, their keys and new Notes are off. Seeks still
 // move the playhead and labels. The click's seek redraws the playhead's Frame after.
 let viewerPaused = false
+let onStage: OnStage // set as a Project opens
+const may = stageUse(() => (exporting ? 'draws' : viewerPaused ? 'waits' : undefined), () => onStage)
 function pauseViewer(on: boolean) {
   viewerPaused = on
   // Full speed even when hidden or minimised, from the click: the queued Scene reloads and the reopen run in it too (#51).
@@ -1671,7 +1671,7 @@ function wireTransport(fps: number, render: (t: number) => unknown, audio: Retur
   $('back').addEventListener('click', () => tr.step(-1))
   $('fwd').addEventListener('click', () => tr.step(1))
   scrub.addEventListener('input', () => (tr.pause(), tr.seek(Number(scrub.value))))
-  const enabled = () => !viewerPaused // an Export runs
+  const enabled = may.work
   const shuttle = (way: 1 | -1) => (tr.shuttle(way), tr.seek(tr.time))
   /** What the next press does. speed: that way. */
   const faster = (way: string, speed: number) => (speed <= 0 ? way : speed < MAX_SPEED ? `${way} at ${2 * speed}x` : `${way}, ${MAX_SPEED}x is the fastest`)
@@ -1826,7 +1826,7 @@ const WALL = 'wall-asked'
 const wallAsked = !!sessionStorage.getItem(WALL)
 sessionStorage.removeItem(WALL)
 async function switchProject(open: () => Promise<string | undefined>, wall = false) {
-  if (exporting || exportQueued) return void (exportStatus.textContent = 'Cancel the Export before opening another Project')
+  if (!may.work()) return void (exportStatus.textContent = 'Cancel the Export before opening another Project')
   sessionStorage[wall ? 'setItem' : 'removeItem'](WALL, '1')
   const problem = await open().catch(errorText)
   if (problem) exportStatus.textContent = problem
@@ -1843,7 +1843,7 @@ window.addEventListener('drop', async (e) => {
   const files = [...(e.dataTransfer?.files ?? [])]
   if (!files.length) return
   if (!checked) return void ($('setup-status').textContent = 'Install what is missing first, then drop it again')
-  const message = await kapecut.project.drop(files, !exporting && !exportQueued).catch(errorText)
+  const message = await kapecut.project.drop(files, may.work()).catch(errorText)
   if (message) ($('files').hidden || !$('pick').hidden ? exportStatus : $('files-status')).textContent = message
 })
 
@@ -1890,7 +1890,7 @@ wireVideoTools()
 wireCaptions()
 const ready = wireSetup().then(() => {
   checked = true
-  const enabled = () => !exporting && !exportQueued
+  const enabled = may.work
   const items = () => (recentNow ?? []).map((dir) => ({ arg: dir, label: folderName(dir) }))
   provide({
     'new-project': { run: newProject, enabled, refused: newProject },

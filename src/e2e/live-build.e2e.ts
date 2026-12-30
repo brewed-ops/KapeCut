@@ -97,6 +97,24 @@ test('at the end it plays from the start, once, and not for a user who is at wor
   })
 })
 
+test('a film that is done does not play over a Replay build', async () => {
+  await withFilm(async ({ page, put }) => {
+    put('go-on.txt')
+    await expect(page.locator('#scene-list > li')).toHaveCount(1, { timeout: 15_000 })
+    // Pressed while KapeCut checks the film. The film is read again as a check begins, which ends a Replay build, so it is pressed until one stays.
+    await page.evaluate(() => {
+      const [main, says, button] = ['main', 'run-text', 'replay'].map((id) => document.getElementById(id)!)
+      setInterval(() => !main.dataset.replay && says.textContent === 'KapeCut is checking your film.' && button.click(), 20)
+    })
+    put('end.txt')
+    await expect(says(page)).toHaveText(/^Your film is ready/, { timeout: 30_000 })
+    await expect.poll(() => page.evaluate(() => sessionStorage.getItem('film-played'))).not.toBeNull()
+    await page.waitForTimeout(1500) // it would have begun
+    expect(await playing(page)).toBe(false)
+    await expect(page.locator('#main')).toHaveAttribute('data-replay', 'empty')
+  })
+})
+
 /** Saves of the AI that land while the finished film plays: what a Scene loads, and the Scene itself, longer. Resolves once its page was opened again. */
 async function lateSave(page: Page, put: On['put'], read: On['read']) {
   await page.evaluate(() => ((document.querySelector<HTMLIFrameElement>('iframe.current')!.contentWindow as any).old = true))
