@@ -511,6 +511,17 @@ test('a film saved a whole Scene at a time is told as that: a Scene with all tha
   expect(Math.abs(plan.steps.length - plain.steps.length)).toBeLessThan(20)
 })
 
+test('no arrow goes to a Part of the list, or a Scene of the Library, that is scrolled out of view', () => {
+  const f = FILMS['1 Scene, 19 Parts']
+  const spots = (rows: number, tiles: boolean[]) =>
+    planReplay({ ...f, unseen: { clips: [], moves: false, sounds: [], rows, tiles } }).hands.flatMap((h) => h.way.flatMap((l) => (l.to.on === 'panel' ? [l.to] : [])))
+  expect(spots(Infinity, []).some((s) => s.panel === 'parts' && s.k >= 6)).toBe(true)
+  expect(spots(Infinity, []).some((s) => s.panel === 'scenes')).toBe(true)
+  const few = spots(6, [true])
+  expect(few.some((s) => s.panel === 'parts')).toBe(true)
+  expect(few.filter((s) => s.panel === 'scenes' || (s.panel === 'parts' && s.k >= 6))).toEqual([])
+})
+
 test('towards the end there are most arrows, with work that was kept for it', () => {
   const plan = planReplay(FILMS['1 Scene, 19 Parts'])
   const busy = (f: number) => handsThere(plan, f).length
@@ -539,7 +550,7 @@ test('of many Parts none is drawn before one of an earlier save, and nothing is 
 test('no arrow goes to a row of the Timeline that is out of view, and nothing is heard there', () => {
   const f = FILMS['1 Scene, 19 Parts']
   const under = f.parts.map((p) => p.lane === 'light')
-  const plan = planReplay({ ...f, unseen: { clips: [false, ...under], moves: true, sounds: [true] } })
+  const plan = planReplay({ ...f, unseen: { clips: [false, ...under], moves: true, sounds: [true], rows: 19, tiles: [] } })
   const spots = plan.hands.flatMap((h) => h.way.flatMap((l) => [l.from, l.to]))
   expect(spots.filter((s) => s.on === 'lane' || (s.on === 'clip' && under[s.i - 1]))).toEqual([])
   expect(plan.cues.filter((c) => c.x?.on === 'clip' && under[c.x.i - 1])).toEqual([])

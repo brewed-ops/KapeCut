@@ -85,8 +85,9 @@ export function stepsOf({ film, clips, views, moments, here, fixes, drew, last }
   const { scenes, parts, sounds, size } = film
   const steps: Step[] = []
   const under = film.unseen
-  // What is out of view is there in the end, but no arrow goes to it: it would hang at the edge of the Timeline
+  // What is out of view is there in the end, but no arrow goes to it: it would hang at the edge of the panel
   const add = (s: Step) => {
+    if (under && s.on.on === 'panel' && (s.on.panel === 'scenes' ? under.tiles[s.on.k] : s.on.panel === 'parts' && s.on.k >= under.rows)) return
     if (under && (s.on.on === 'clip' ? under.clips[s.on.i] : s.on.on === 'lane' && (s.on.lane === 'moves' ? under.moves : under.sounds[s.on.row]))) return
     steps.push(s)
   }
@@ -132,9 +133,9 @@ export function stepsOf({ film, clips, views, moments, here, fixes, drew, last }
     }
   }
   const inList = new Map<number, number>()
-  const listAt = (i: number): number | undefined => {
+  const listAt = (i: number, row: number): number | undefined => {
     const run = shows[parts[i].scene]
-    if (!run) return
+    if (!run || (under && row >= under.rows)) return
     const mine = inList.get(parts[i].scene) ?? 0
     const at = max(clips[partClip(i)].land + 8, run.from + 14 + mine * 4)
     if (at + 12 > run.to) return // it is just there
@@ -274,7 +275,7 @@ export function stepsOf({ film, clips, views, moments, here, fixes, drew, last }
     for (const [k, point] of (p.points ?? []).slice(0, 24).entries()) own({ name: `point ${k}`, says: `${p.label} point at ${seconds(point.time)}`, who: lane, on: { on: 'clip', i: n, at: point.time }, len: 7, rank: 2 + k * 0.1, needs: [`${name} end`], tap: true })
     if (p.begins) own({ name: 'moment', says: `${p.label} begins at ${seconds(p.start)}`, who: lane, on: { on: 'lane', lane: 'moves', row: 0, from: p.start, to: p.start }, len: 12, rank: 1.8, tap: true })
     const listed = parts.flatMap((q, k) => (q.scene === p.scene ? [k] : [])).indexOf(i)
-    const at = listAt(i)
+    const at = listAt(i, listed)
     if (at !== undefined) own({ name: 'listed', says: `${p.label} in the list of Parts`, who: lane, on: { on: 'panel', panel: 'parts', k: listed }, len: 12, rank: 2.2, at, tap: true })
     add({ what: `${name} checked`, says: `${p.label} in its place`, who: 'review', on: { on: 'clip', i: n, at: 'along' }, len: 26, clip: n, rank: 6, needs: [...needs], tap: true })
     for (const end of p.begins ? (['start', 'end'] as const) : (['end'] as const)) add({ what: `${name} ${end} checked`, says: `${p.label} ${end === 'start' ? 'begins' : 'ends'} where it should`, who: 'review', on: { on: 'clip', i: n, at: end }, len: 14, clip: n, rank: 6.5, needs: [...needs], tap: true, quiet: true })

@@ -28,8 +28,8 @@ export type Film = {
   /** The page of each Scene, as text; undefined for one not read. */
   code?: readonly (string | undefined)[]
   story?: Story | null
-  /** What of the Timeline is out of view: by clip, the dots, and by sound. */
-  unseen?: { clips: readonly boolean[]; moves: boolean; sounds: readonly boolean[] }
+  /** What is out of view: of the Timeline by clip, the dots, and by sound; and of the Library by Scene. rows: how many of the list of Parts are in view. */
+  unseen?: { clips: readonly boolean[]; moves: boolean; sounds: readonly boolean[]; rows: number; tiles: readonly boolean[] }
 }
 export type Lane = 'scenes' | PartLane
 export type Point = { x: number; y: number }

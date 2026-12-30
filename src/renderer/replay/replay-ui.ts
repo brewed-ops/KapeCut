@@ -140,7 +140,18 @@ export function wireReplay(o: Wiring) {
       const own = o.clip(p)
       return own ? { x: 0, y: own.top, w: 0, h: own.bottom - own.top } : rectOf(track.querySelector(`[data-lane="${p.lane}"]`))
     }
-    const unseen = { clips: [...film.scenes.map(() => false), ...film.parts.map((p) => under(clipRow(p)))], moves: under(rectOf($('moves'))), sounds: heard.map(({ row }) => under(rectOf($('lanes').children[row]))) }
+    const [list, library] = [$('part-list'), $('scene-list')]
+    const [listRow, tileView] = [rectOf(list.firstElementChild), rectOf(library)]
+    const unseen = {
+      clips: [...film.scenes.map(() => false), ...film.parts.map((p) => under(clipRow(p)))],
+      moves: under(rectOf($('moves'))),
+      sounds: heard.map(({ row }) => under(rectOf($('lanes').children[row]))),
+      rows: listRow ? Math.floor((list.clientHeight + 2) / listRow.h) : Infinity,
+      tiles: [...library.children].map((el) => {
+        const r = rectOf(el)
+        return !!r && !!tileView && (r.x < tileView.x - 2 || r.x + r.w > tileView.x + tileView.w + 2 || r.y < tileView.y - 2 || r.y + r.h > tileView.y + tileView.h + 2)
+      }),
+    }
     const plan: Plan = planReplay({ ...film, unseen, size: o.size, sounds: heard.map((h) => h.sound), values: film.parts.map((p) => o.values(p)), code: film.scenes.map((s) => pages.get(s.file)), story: o.story() }, calm)
     planned = plan
     const aside = [...main.querySelectorAll<HTMLElement>(ASIDE)].filter((el) => !el.inert)
