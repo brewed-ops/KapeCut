@@ -3,6 +3,7 @@ import { filmBeats, type Beat } from './viewer/events'
 import { filmParts, fullColour, partsOn, type FilmPart, type Part } from './viewer/parts'
 import { createEdits, editKey, merge, valuesAt, type EditChanges, type Edits, type SceneEdits } from './viewer/edits'
 import { askedOutside, openScene, ownValues, partTimes, sceneBeats, sceneParts, setEdits, type SceneWindow } from './viewer/scene'
+import { createOwnFile } from './viewer/own-file'
 import { createScenePages } from './viewer/scene-pages'
 import { createTransport, MAX_SPEED } from './viewer/transport'
 import { frameAt } from './viewer/project-time'
@@ -303,7 +304,7 @@ async function openProject(dir: string, opened: Project & { name: string }, path
   Object.assign(window, { kapecutEdits: Object.assign(giveEdits, { preview }) })
   // The way in for every edit of a Part (#102): shown at once, then written into edits.json by main, which gives it to Undo by
   // its name. The file is read again after the last write, as main may have refused one. hold: as in saveEdit.
-  let [handWrites, handMade] = [0, 0]
+  const editsFile = createOwnFile(() => void queueSave('edits.json'))
   let handSaid = '' // why one was not made; the next that is made clears it
   const sayHand = (text: string) => files.say((handSaid = text))
   const saveHandEdit = async (name: string, given: EditChanges, hold?: string) => {
@@ -317,15 +318,11 @@ async function openProject(dir: string, opened: Project & { name: string }, path
     })) as EditChanges
     handEdits.change(changes)
     showEdits()
-    handMade++
-    handWrites++
     try {
-      await kapecut.project.editParts({ name, changes, hold })
+      await editsFile.write(() => kapecut.project.editParts({ name, changes, hold }).then(() => true))
       if (handSaid && $('files-status').textContent === handSaid) sayHand('')
     } catch (e) {
       sayHand(errorText(e))
-    } finally {
-      if (!--handWrites) void queueSave('edits.json')
     }
   }
   /** The captions may be others now: the words, the voices, where the film is posted or how they look changed. */
@@ -340,11 +337,12 @@ async function openProject(dir: string, opened: Project & { name: string }, path
   kapecut.captions.onHeard(() => void readWordsFile().then(showCaptions))
   let editsBroken: string[] = []
   const readEditsFile = async () => {
-    const made = handMade
-    const res = await fetch('/project/edits.json', { cache: 'no-store' })
-    const text = res.ok ? await res.text() : ''
-    if (handWrites || made !== handMade) return // older than what the page has, asked after the last wait; it is read again after the last write
-    editsBroken = res.ok || res.status === 404 ? handEdits.read(text) : ['edits.json could not be read. Save it again'] // the last good ones stay
+    const { got, old } = await editsFile.read(async () => {
+      const res = await fetch('/project/edits.json', { cache: 'no-store' })
+      return res.ok ? res.text() : res.status === 404 ? '' : null
+    })
+    if (old) return
+    editsBroken = got !== null ? handEdits.read(got) : ['edits.json could not be read. Save it again'] // the last good ones stay
   }
   // Said in the Library's line, and only when it is news: every reload comes by here.
   let editsSaid = ''
@@ -1247,11 +1245,8 @@ async function openProject(dir: string, opened: Project & { name: string }, path
   showFollows()
   // The way in for every edit the app makes to project.json (#91): shown at once, then written by main, which puts only
   // what changed into the file on disk and gives it to Undo by its name. hold: the same for each write of one held key.
-  // A re-read keeps the page's own values when an edit was being written or was made while it read: the disk it read may
-  // hold an older edit. It then reads once more after the last write (behind), for what else had changed.
-  let writes = 0
-  let edits = 0
-  let behind = false
+  // A re-read that an edit overtook keeps the page's own values; it is read once more for what else had changed.
+  const projectFile = createOwnFile(() => void queueSave('project.json'))
   const saveEdit = async (name: string, change: Editable, hold?: string, seek?: number) => {
     if (projectError) return files.say(brokenSays('try again')) // main would refuse it too
     live.hand()
@@ -1268,17 +1263,8 @@ async function openProject(dir: string, opened: Project & { name: string }, path
         if (seek !== undefined) tr.seek(seek)
         await files.refresh()
       }).catch((e) => showError(errorText(e), 'Project error'))
-    edits++
-    writes++
-    try {
-      if (await kapecut.project.edit({ name, from, to: change, hold })) queueSave('project.json') // changed on disk meanwhile: take it whole
-    } catch (e) {
-      files.say(errorText(e))
-      queueSave('project.json') // the list on disk comes back
-    } finally {
-      writes--
-      if (!writes && behind) ((behind = false), queueSave('project.json'))
-    }
+    // True: changed on disk meanwhile, so it is taken whole. After one that failed the list on disk comes back.
+    await projectFile.write(() => kapecut.project.edit({ name, from, to: change, hold })).catch((e) => files.say(errorText(e)))
   }
 
   let planned: Plan = [] // how the film will go, while it is made
@@ -1366,17 +1352,14 @@ async function openProject(dir: string, opened: Project & { name: string }, path
     const order = JSON.stringify(project.scenes)
     if (changed.includes('project.json')) {
       try {
-        const [writing, made] = [writes, edits]
-        const next = (await readProject(dir))!
+        const { got, old } = await projectFile.read(() => readProject(dir))
+        const next = got!
         if (next === SET_UP) throw new Error(`No project.json in ${folderName(dir)}`) // deleted: the last good Project keeps playing
         if ('begun' in next) throw new Error(NO_SCENES)
         // shortcut: a new Design size or fps reopens the page; rebuild in place if that turns out common.
         if (next.size.w !== project.size.w || next.size.h !== project.size.h || next.fps !== project.fps) return keepTime(dir, tr.time), location.reload()
-        const busy = writing || writes || made !== edits
-        project = busy ? { ...next, audio: project.audio, platforms: project.platforms, markers: project.markers, scenes: project.scenes, soundFollows: project.soundFollows } : next
+        project = old ? { ...next, audio: project.audio, platforms: project.platforms, markers: project.markers, scenes: project.scenes, soundFollows: project.soundFollows } : next
         showFollows()
-        if (busy && writes) behind = true
-        else if (busy) queueSave('project.json')
         projectError = undefined
         projectState = 'ready'
       } catch (e) {
