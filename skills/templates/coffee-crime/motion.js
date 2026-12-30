@@ -348,7 +348,7 @@ const motion = (() => {
     camera(g, { x: (cam.x ?? 0) + hand.x, y: (cam.y ?? 0) + hand.y, r: (cam.r ?? 0) + hand.r, zoom: (cam.zoom ?? 1) * 1.02 }, () => {
       const [ex, ey] = eyes
       if (dry) return mark(g, ex, ey), mark(g, ex + S * 0.4, ey + S * 0.4), behind?.(g), front?.(g)
-      g.imageSmoothingQuality = 'high'
+      g.imageSmoothingQuality = 'medium'
       if (live) {
         const f = live.frame
         const [w, h] = [f.videoWidth || f.width, f.videoHeight || f.height]

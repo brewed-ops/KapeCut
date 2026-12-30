@@ -27,7 +27,7 @@ Then, with no `project.json` in the folder, or one whose `scenes` is empty (the 
 
 For a prompt that says so: the user pressed Start in KapeCut, which runs you and shows your work. Most of them have never made a film, and nobody can answer you. **Where another part of these instructions says to ask, wait or get a yes, decide yourself and go on.** Skip the Session file: you are in the right folder. A question at the end instead of a film is a failure.
 
-1. **Read, all in one go** (every file read of this step in one message): `.kapecut/brief.json`, `project.json`, `.kapecut/footage.json` when it is there with every `small` picture it names (the first 30 when there are more), `.kapecut/film/clips.json` when it is there with every picture it names, `.kapecut/film/follow.json` and `.kapecut/film/follow-1.json` when they are there, `style/style.md` and its examples as code when there are any, and of this file [Parts](#parts), [The Scene contract](#the-scene-contract), [Safe zone](#safe-zone) and, with `files` in `footage.json`, [The user's pictures, logo, music and fonts](#the-users-pictures-logo-music-and-fonts). KapeCut laid these ready for you: the sums with times are done, so do not do them again. Leave the rest of this file until you need it.
+1. **Read, all in one go** (every file read of this step in one message): `.kapecut/brief.json`, `project.json`, `.kapecut/footage.json` when it is there with every `small` picture it names (the first 30 when there are more), `.kapecut/film/clips.json` when it is there with every picture it names, `.kapecut/film/follow.json` and `.kapecut/film/follow-1.json` when they are there, `style/style.md` and its examples as code when there are any, and of this file [Parts](#parts), [The Scene contract](#the-scene-contract), [A Scene that plays](#a-scene-that-plays), [Safe zone](#safe-zone) and, with `files` in `footage.json`, [The user's pictures, logo, music and fonts](#the-users-pictures-logo-music-and-fonts). KapeCut laid these ready for you: the sums with times are done, so do not do them again. Leave the rest of this file until you need it.
 
 2. **Decide what is open.** With `way` `scratch`, `notes` is all there is: what the film is about, often three words. What it says wins. For the rest:
    - *Length*: 12 to 20 seconds, 4 to 6 Scenes. `fps`: 30.
@@ -292,6 +292,28 @@ Every Scene page follows it (ADR 0001 in the KapeCut repo). The starter already 
 - `window.EVENTS` (optional): `[{ name, t }]`, the beats where a sound effect belongs, `t` in Scene time. KapeCut's Timeline shows a dot at each one, for the person adding sound.
 - `window.PARTS` (optional for KapeCut, have it in every Scene): what is in the Scene and when, made by `kcParts`. See [Parts](#parts).
 - `?t=<seconds>`: the page draws that one Frame by itself. `?scale=<n>` draws it `n` times the Design size. The still check uses both; an Export at a resolution other than the Design size passes `?scale=` too, so draw in Design size coordinates after `ctx.scale(scale, scale)` as the starter does.
+
+## A Scene that plays
+
+A picture has 33 ms at 30 fps, and every Export, small picture and check draws it too. Nearly all slow Scenes are slow for one of these, and the same look costs a tenth:
+
+- **`ctx.filter` for each letter, stroke or thing.** Every call with a `filter` costs a whole layer, about 1 ms. For something soft in one colour use a shadow alone, drawn from outside the picture:
+
+```js
+const soft = (g, px, color, draw) => { // px: how soft, in pixels of the canvas, as in blur(px)
+  const away = 4 * g.canvas.width
+  g.save()
+  g.setTransform(new DOMMatrix([1, 0, 0, 1, -away, 0]).multiply(g.getTransform()))
+  Object.assign(g, { shadowColor: color, shadowBlur: 2 * px, shadowOffsetX: away, shadowOffsetY: 0, fillStyle: '#000', strokeStyle: '#000' })
+  draw() // fillText, fill, stroke
+  g.restore()
+}
+```
+
+  Something of many colours: draw it sharp on a canvas of its own, then that canvas once with the `filter`. If it does not change, keep that canvas.
+- **`imageSmoothingQuality = 'high'`** on a picture that is made larger: 8 ms each, `'medium'` under 1 and it looks the same.
+- **The whole picture drawn many times for one Frame**, to blur a fast move: 4 to 8 times is enough, only while something is fast, and everything above counts each time.
+- Wide glows, grain and grounds that stay the same: made once on a canvas, then drawn.
 
 ## Parts
 

@@ -420,7 +420,7 @@ const motion = (() => {
       const q = Math.max(box.w / w, box.h / h) * (part.zoom ?? 1)
       g.drawImage(f, box.x + box.w / 2 - (w * q) / 2 + (part.shiftX ?? 0), box.y + box.h / 2 - (h * q) / 2 + (part.shiftY ?? 0), w * q, h * q)
     } else {
-      g.imageSmoothingQuality = 'high'
+      g.imageSmoothingQuality = 'medium'
       g.drawImage(pics.back, ex - bw * room.x, ey - bh * room.y, bw, bh)
       const d = light.dark ?? 0
       if (d > 0) (g.fillStyle = `rgba(4,5,8,${0.58 * d})`), g.fillRect(box.x, box.y, box.w, box.h)

@@ -74,6 +74,18 @@ export function wordFaults(scene: string, samples: { t: number; lines: Word[] }[
   return { faults: [...faults.values()].slice(0, 12), notes: [...notes].slice(0, 6) }
 }
 
+/** What makes one picture of a Scene slow to draw: soft, the things drawn with `filter`; large, the pictures made much larger with 'high' smoothing. */
+export type Slow = { soft: number; large: number }
+/** Whether a Scene is too heavy to play as it draws: counted, not timed, so the same on every computer. pictures: one for each moment looked at. */
+export function heavy(pictures: Slow[]): string | undefined {
+  // About 1 ms for each soft thing and 8 for each large picture. What a Scene makes once and keeps is in one moment only, so it does not count.
+  const cost = ({ soft, large }: Slow) => soft + 8 * large
+  const busy = [...pictures].sort((a, b) => cost(b) - cost(a))[Math.floor(pictures.length / 4)]
+  if (!busy || cost(busy) < 24) return
+  const why = [busy.soft && `${busy.soft} things with \`filter\``, busy.large && `${busy.large} pictures made larger with imageSmoothingQuality 'high'`].filter(Boolean).join(' and ')
+  return `Heavy to play: it draws ${why} for one picture. "A Scene that plays" in SKILL.md says how the same look costs a tenth`
+}
+
 /** Where the picture really jumps near a time: diffs[i] is how much Frame i differs from the one before it, 0 to 255. undefined: it goes on there. */
 export function jumpIn(diffs: number[]): number | undefined {
   const most = Math.max(...diffs)

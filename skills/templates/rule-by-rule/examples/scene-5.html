@@ -100,7 +100,7 @@
               g.clip()
             }
             g.globalAlpha = smooth(dive / 0.4)
-            g.imageSmoothingQuality = 'high'
+            g.imageSmoothingQuality = 'medium'
             g.drawImage(first, 0, 0, 1080, 6, eye[0] - gw, y0, gw * 2, eye[1] - h / 2 - y0 + 0.2)
             for (const [col, x] of [[0, eye[0] - gw], [1076, eye[0]]]) {
               g.drawImage(first, col, 0, 4, 1540, x, eye[1] - h / 2, gw, h * 0.803)

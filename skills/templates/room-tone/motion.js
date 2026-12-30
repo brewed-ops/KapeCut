@@ -316,7 +316,7 @@ const motion = (() => {
     const pic = art[name]
     const z = Math.max(box.w / pic.width, box.h / pic.height) * zoom
     const [w, h] = [box.w / z, box.h / z]
-    g.imageSmoothingQuality = 'high'
+    g.imageSmoothingQuality = 'medium'
     g.drawImage(pic, (pic.width - w) * ax, (pic.height - h) * ay, w, h, box.x, box.y, box.w, box.h)
   }
   /** The name of a band. In a strip it is small, open it has the size of its Part. */
@@ -675,7 +675,7 @@ const motion = (() => {
         behind?.(g)
         return
       }
-      g.imageSmoothingQuality = 'high'
+      g.imageSmoothingQuality = 'medium'
       if (live) {
         const f = live.frame
         const [w, h] = [f.videoWidth || f.width, f.videoHeight || f.height]

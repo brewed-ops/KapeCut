@@ -14,7 +14,7 @@ small, it works the same for Claude and Codex, and nothing is lost with a sessio
 3. What the user asked for meanwhile, a round each.
 4. KapeCut draws every Scene in a hidden window of its own (`src/main/film/look-window.ts`, `renderer/agent/look.ts`), and checks it: it opens and draws, it is not
    empty, words at rest stay in the picture, out of the apps' buttons and off each other, a clip and its voice are at the same second, the
-   cuts are where the video has them. Then a look round: the AI gets six Frames of each Scene in one picture, and the faults. **At most two such rounds** after a film, the
+   cuts are where the video has them. A Scene that draws in a slow way gets a note (ADR 0025). Then a look round: the AI gets six Frames of each Scene in one picture, and the faults. **At most two such rounds** after a film, the
    second only when a fault is left. After a change KapeCut checks by itself, and starts one more round only when the change broke something.
 5. What is still wrong then is told to the user in plain words.
 
@@ -22,7 +22,7 @@ small, it works the same for Claude and Codex, and nothing is lost with a sessio
 heavy Scene, and that wait was the editor's: 1 to 13 Frames a second for as long as the check took. Now the editor only hands over what it alone knows
 (`look-job.ts`: what is saved, the hand edits, the captions, the lengths of the sounds) and gets the faults and pictures back. The window is made for one check and
 destroyed at its end, with all its memory; Stop destroys it too, so a Scene that never ends hangs nothing else. The windows still share one graphics card, which does one
-thing after the other. So each Scene there draws in pieces of some 8 ms and waits for the card after each (`src/preload/look.ts`): the same calls, so the same picture, and
+thing after the other. So each Scene there draws in pieces of some 8 ms and waits for the card after each (`src/preload/look.ts`, which the window that draws ahead of Play has too, ADR 0025): the same calls, so the same picture, and
 the editor's Frames come in between. That costs the check about an eighth more time. Which Scene it is at goes to the editor as
 `film:at` (its file, its number, how many).
 

@@ -1,14 +1,23 @@
 import { contextBridge, ipcRenderer } from 'electron'
 import type { LookAt, LookBridge } from '../renderer/agent/look-job'
 import type { Seen } from '../renderer/agent/film'
+import type { AheadAnswer, AheadAsk, AheadBridge } from '../renderer/viewer/ahead-job'
 
-// For the window that checks the film (src/main/film/look-window.ts). It runs in that page and in each Scene it opens, before any script of theirs.
+// For the two hidden windows: the one that checks the film (src/main/film/look-window.ts) and the one that draws it ahead of Play (src/main/ahead-window.ts).
+// It runs in their page and in each Scene that opens, before any script of theirs.
 if (process.isMainFrame) {
-  // All that page can say to main. Taken once, before any Scene loads, as in index.ts.
-  const bridge: LookBridge = {
+  // All such a page can say to main. Taken once, before any Scene loads, as in index.ts.
+  const bridge: LookBridge & { ahead: AheadBridge } = {
     job: () => ipcRenderer.invoke('look:job'),
     at: (at: LookAt) => ipcRenderer.send('look:at', at),
     done: (seen: Seen[]) => ipcRenderer.send('look:done', seen),
+    ahead: {
+      onAsk: (cb) => {
+        ipcRenderer.on('ahead:ask', (_e, id: number, ask: AheadAsk) => cb(id, ask))
+        ipcRenderer.send('ahead:there')
+      },
+      answer: (id: number, answer: AheadAnswer) => ipcRenderer.send('ahead:answer', id, answer),
+    },
   }
   let taken = false
   contextBridge.exposeInMainWorld('kapecutLook', {
@@ -26,7 +35,7 @@ if (process.isMainFrame) {
  * drawn is the same, call for call. It runs in the Scene's page, so it names nothing from out here.
  */
 function inPieces() {
-  const PIECE = 8 // ms of the card, half a Frame of the editor
+  const PIECE = 8 // ms of the card, half a Frame of the editor, unless the page around it says (0: all at once)
   const BLURRED = 40 // strokes that cost as much as one with a filter
   const glass = new OffscreenCanvas(1, 1).getContext('webgl')
   const pixel = new Uint8Array(4)
@@ -54,10 +63,12 @@ function inPieces() {
         own.apply(this, args)
         sent += this.filter === 'none' && !this.shadowBlur ? 1 : BLURRED
         if (sent < piece) return
+        const most = (window.top as { kapecutPiece?: number } | null)?.kapecutPiece ?? PIECE
+        if (!most) return void (sent = 0)
         const from = performance.now()
         done(this.canvas)
         const took = performance.now() - from
-        piece = Math.max(10, Math.min(600, piece * Math.max(0.4, Math.min(1.5, PIECE / took))))
+        piece = Math.max(10, Math.min(600, piece * Math.max(0.4, Math.min(1.5, most / took))))
         sent = 0
       }
     }

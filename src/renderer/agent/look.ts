@@ -8,7 +8,7 @@ import { isVoiceOf, outOfStep } from '../viewer/sounds'
 import { momentAt, playStrip, stripOf } from '../viewer/strips'
 import type { Fault, Seen } from './film'
 import type { LookAt, LookJob } from './look-job'
-import { jumpIn, linesOf, wordFaults, type Word } from './look-rules'
+import { heavy, jumpIn, linesOf, wordFaults, type Slow, type Word } from './look-rules'
 
 // KapeCut draws the film for the AI that made it, which can start no browser (#118, ADR 0021). This runs in a hidden window (look-page.ts), so the editor
 // goes on meanwhile; each Scene opens once more in a page of its own there. Pure rules: look-rules.ts.
@@ -99,6 +99,28 @@ function readWords(win: Window & typeof globalThis, canvas: HTMLCanvasElement) {
   return { fresh: () => ((words = []), (masked = [false])), lines: () => linesOf(words) }
 }
 
+/** Counts what a page draws the slow way, on any canvas of its own. */
+function readSlow(win: Window & typeof globalThis) {
+  let slow: Slow = { soft: 0, large: 0 }
+  const wide = (g: CanvasRenderingContext2D, [image, ...n]: any[]) => {
+    if (g.imageSmoothingQuality !== 'high' || !g.imageSmoothingEnabled) return false
+    const m = g.getTransform()
+    const [from, to] = n.length === 8 ? [n[2] * n[3], n[6] * n[7]] : [image.width * image.height, (n[2] ?? image.width) * (n[3] ?? image.height)]
+    const area = Math.abs(to * (m.a * m.d - m.b * m.c))
+    return area > Math.abs(from) * 1.1 && area > (g.canvas.width * g.canvas.height) / 4
+  }
+  for (const proto of [win.CanvasRenderingContext2D.prototype, win.OffscreenCanvasRenderingContext2D.prototype] as CanvasRenderingContext2D[])
+    for (const name of ['fillText', 'strokeText', 'fill', 'stroke', 'fillRect', 'strokeRect', 'drawImage'] as const) {
+      const own = proto[name] as (...args: unknown[]) => void
+      ;(proto as unknown as Record<string, unknown>)[name] = function (this: CanvasRenderingContext2D, ...args: unknown[]) {
+        if (this.filter !== 'none') slow.soft++
+        else if (name === 'drawImage' && wide(this, args)) slow.large++
+        return own.apply(this, args)
+      }
+    }
+  return () => [slow, (slow = { soft: 0, large: 0 })][0]
+}
+
 function small(canvas: HTMLCanvasElement, w: number, h: number) {
   const g = Object.assign(new OffscreenCanvas(w, h)).getContext('2d', { willReadFrequently: true })!
   g.drawImage(canvas, 0, 0, w, h)
@@ -141,6 +163,7 @@ async function lookAtOne(film: LookJob, url: string, strip: ReturnType<typeof st
     const win = frame.contentWindow as Window & typeof globalThis & SceneWindow
     const canvas = win.document.getElementById('c') as HTMLCanvasElement | null
     const words = canvas && readWords(win, canvas)
+    const slow = readSlow(win)
     const { total } = await openScene(win, size)
     out.total = total
     const play = playStrip(strip, total, fps)
@@ -175,10 +198,13 @@ async function lookAtOne(film: LookJob, url: string, strip: ReturnType<typeof st
 
     const step = Math.max(0.2, total / 40)
     const samples: { t: number; lines: Word[] }[] = []
+    const pictures: Slow[] = []
     let [empty, opensEmpty] = [0, false]
+    slow()
     for (let i = 0; i * step < Math.max(total, 0.01); i++) {
       await draw(i * step)
       samples.push({ t: i * step, lines: words.lines() })
+      pictures.push(slow())
       if (!flat(small(canvas, w, h))) continue
       empty++
       if (!i) opensEmpty = true
@@ -189,6 +215,8 @@ async function lookAtOne(film: LookJob, url: string, strip: ReturnType<typeof st
     const said = wordFaults(file, samples, { size, platforms: film.platforms, mine: parts.flatMap((p) => (p.id && p.box && Object.hasOwn(edits, p.id) ? [p.box] : [])) })
     out.faults.push(...said.faults)
     out.notes.push(...said.notes)
+    const much = heavy(pictures)
+    if (much) out.notes.push(much)
 
     for (const voice of film.audio.filter((a) => isVoiceOf(a, file))) {
       const length = film.lengths[voice.file]

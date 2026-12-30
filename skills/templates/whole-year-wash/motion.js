@@ -426,7 +426,7 @@ const motion = (() => {
       g.scale(k, k)
       if (H !== 1920 * k) g.translate(0, (H / k - 1920) / 2)
       if (dry) return mark(g, 400, 700), mark(g, 760, 1250), back?.(g), front?.(g)
-      g.imageSmoothingQuality = 'high'
+      g.imageSmoothingQuality = 'medium'
       // drop: 1 before the speaker lands on the bench, 0 when seated
       const full = (pic, near) => g.drawImage(pic, -135 + (hand.x / k) * near, -40 + (hand.y / k) * near, 1350, (1350 * pic.height) / pic.width)
       if (live) {
@@ -582,7 +582,7 @@ const motion = (() => {
       g.scale(k, k)
       if (H !== 1920 * k) g.translate(0, (H / k - 1920) / 2)
       if (dry) return mark(g, 300, 700), mark(g, 780, 1200), inside?.(g), front?.(g)
-      g.imageSmoothingQuality = 'high'
+      g.imageSmoothingQuality = 'medium'
       const full = (pic) => g.drawImage(pic, -135, -40, 1350, 2000)
       full(art.front)
       g.save()

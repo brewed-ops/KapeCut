@@ -2,6 +2,7 @@ import type { AgentNews } from '../main/agent-bridge'
 import type { AgentName } from '../main/agents'
 import type { Ask, Left, PageAsk } from './agent/film'
 import type { LookAt, LookJob } from './agent/look-job'
+import type { AheadAnswer, AheadAsk } from './viewer/ahead-job'
 import type { Problem, Progress } from '../main/connect'
 import type { Connected } from '../main/connect-bridge'
 import type { EditRole, MenuModel, RunFromMenu } from '../main/menu'
@@ -283,6 +284,13 @@ export type Bridge = {
     use(agent: AgentName): Promise<void>
     stop(): Promise<void>
     onProgress(cb: (p: Progress) => void): void
+  }
+  /** The hidden window that draws the film ahead of Play (ADR 0025). For viewer/ahead.ts alone. */
+  ahead: {
+    /** One at a time, in the order asked. null: it did not answer, or the window was closed. */
+    draw(ask: AheadAsk): Promise<AheadAnswer | null>
+    /** Closes it, with all its memory. The next draw opens another. */
+    close(): Promise<void>
   }
   /** The activity log (ADR 0010). */
   activity: {

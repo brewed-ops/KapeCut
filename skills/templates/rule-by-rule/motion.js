@@ -558,7 +558,7 @@ const motion = (() => {
       put(g, to.x + (px + w / 2 - GROUND[0] + x) * to.z, to.y + (py + h / 2 - GROUND[1] + y) * to.z, r, to.z, to.z, () => {
         if (dry) return mark(g, -w / 2, -h / 2), mark(g, w / 2, h / 2)
         g.globalAlpha *= clamp(o)
-        g.imageSmoothingQuality = 'high'
+        g.imageSmoothingQuality = 'medium'
         g.drawImage(art[name], -w / 2, -h / 2, w, h)
         if (grey > 0) {
           if (!greys[name]) {

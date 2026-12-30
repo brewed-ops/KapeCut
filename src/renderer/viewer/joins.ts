@@ -13,7 +13,7 @@ export type JoinStep = { side: 'out' | 'in'; x?: number; y?: number; clip?: { x:
 export const joinSteps: (join: Join, p: number) => JoinStep[] = rules.joinSteps
 const paintStep: (g: CanvasRenderingContext2D, w: number, h: number, picture: CanvasImageSource, step: JoinStep) => void = rules.paintStep
 
-type Drawable = { canvas: HTMLCanvasElement; renderAt: (t: number) => unknown }
+type Drawable = { canvas: HTMLCanvasElement | ImageBitmap; renderAt: (t: number) => unknown }
 
 /**
  * Draws joins on a canvas of its own, which the next one draws over. page: the one page of a Scene. Both moments may be of one

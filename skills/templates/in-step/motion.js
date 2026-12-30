@@ -167,7 +167,7 @@ const motion = (() => {
     s.fillRect(-9 * S, y, 18 * S, 9 * S)
     g.save()
     g.setTransform(1, 0, 0, 1, 0, 0)
-    g.imageSmoothingQuality = 'high'
+    g.imageSmoothingQuality = 'medium'
     g.drawImage(c, 0, 0, main.canvas.width, main.canvas.height)
     g.restore()
   }

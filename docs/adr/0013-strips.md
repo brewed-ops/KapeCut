@@ -35,7 +35,8 @@ one Strip are in `skills/kapecut/strips.mjs`, plain JS without imports, because 
 - Frame `f` of a Strip shows `from + f / fps * speed`. That is always before `to`, and never `TOTAL` itself. A `hold` at or
   past the end holds the Scene's last Frame.
 - The value depends on the Frame's number inside its Strip only, not on where the Strip starts, so Stage and Export ask a
-  Scene for the very same number. While playing, a time between two Frames is asked for as it is, but never past the end.
+  Scene for the very same number. While playing, a time between two Frames is asked for as it is, but never past the end; a Scene that is
+  drawn ahead (ADR 0025) shows whole Frames.
 - The Export lays the film out again from the lengths its own pages report.
 
 **Joins (#107).** A join lies around its cut, `length` rounded up to Frames, half on each side and the odd one after the cut, so
@@ -51,7 +52,7 @@ the first or last Frame holds. There is none at the start of the film, or beside
   is copied onto the join's own canvas in the task that drew it, as a WebGL canvas is empty later (ADR 0001). A dip draws one Scene
   only. On the Stage that canvas lies over the pages. One join is drawn at a time: a time asked for meanwhile comes next, the newest only.
 - **Too much for the computer.** The Stage counts the Frames of a join it showed while playing. Under 70% it says so, once for the
-  two Scenes. The Export waits for every draw, so it is right however long that takes.
+  two Scenes, unless pictures drawn ahead are still coming (ADR 0025). The Export waits for every draw, so it is right however long that takes.
 - **An edit in the app keeps a join while it is still between the same two Scenes.** Taking either of them out, or putting another
   between them, takes the join along; half of a split Scene is still that Scene. Moving a Scene keeps its whole entry, join and all.
 
