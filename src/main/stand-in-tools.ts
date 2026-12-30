@@ -46,7 +46,8 @@ export async function standInTools(root: string, programs?: { ffmpeg: string; ff
     source,
     asked,
     set: (to: typeof how) => void (how = to),
-    goOn: () => (held.forEach((res) => res.end(archive.subarray(archive.length / 2))), (held = [])),
+    /** Those that ask from now on wait no more either: on a slow computer the first may come after this. */
+    goOn: () => ((how = 'fine'), held.forEach((res) => res.end(archive.subarray(archive.length / 2))), (held = [])),
     close: () => (server.closeAllConnections(), new Promise((done) => server.close(done))),
   }
 }

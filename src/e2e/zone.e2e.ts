@@ -3,7 +3,7 @@ import { execFileSync } from 'node:child_process'
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { answerSave, launch } from './launch'
+import { answerSave, launch, settingsIn } from './launch'
 import { item, open, pick } from './menu'
 import { pngPixel } from './scene-pixel'
 
@@ -112,7 +112,7 @@ test('pick where it will be posted beside the Stage or in the Scene menu: the St
 test('the safe zone is off at first, a moved Part does not bring it, and what the user chose is there in the next launch', async () => {
   const root = mkdtempSync(join(tmpdir(), 'kapecut-zone-user-'))
   const userData = join(root, 'user')
-  const settings = () => JSON.parse(readFileSync(join(userData, 'settings.json'), 'utf8'))
+  const settings = () => settingsIn(userData)
   try {
     await withFilm(1080, 1920, { platforms: ['tiktok'] }, async (page) => {
       await expect(button(page)).toHaveAccessibleName('Where it will be posted: TikTok')

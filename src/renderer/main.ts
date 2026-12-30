@@ -775,7 +775,7 @@ async function openProject(dir: string, opened: Project & { name: string }, path
       const i = laid.findIndex((s) => fileOf(s) === scene && !stripOf(s).off)
       const row = layout.rows()[i]
       if (!row || exporting || viewerPaused || replay.running() || layout.locate(tr.time).file === scene) return
-      tr.goTo(momentFor(film.filter((p) => p.scene === i).map((p, n) => ({ ...p, key: String(n) })), row.start + (row.end - row.start) * 0.5, project.fps))
+      tr.seek(momentFor(film.filter((p) => p.scene === i).map((p, n) => ({ ...p, key: String(n) })), row.start + (row.end - row.start) * 0.5, project.fps))
     },
     touring: () => carried.touring(),
     carrying: () => carried.carrying(),
@@ -1022,7 +1022,7 @@ async function openProject(dir: string, opened: Project & { name: string }, path
     },
     follows: live.follows,
     time: () => tr.time,
-    go: (t) => (tr.playing || exporting || replay.running() || tr.goTo(t), drawing.then(() => shown && there(shown))),
+    go: (t) => (tr.playing || exporting || replay.running() || tr.seek(t), drawing.then(() => shown && there(shown))),
     enters: live.enters,
     cover: () => {
       const { slot, sceneTime } = slotAt(tr.time)

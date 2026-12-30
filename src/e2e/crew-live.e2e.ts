@@ -2,7 +2,7 @@ import { expect, test, type Page } from '@playwright/test'
 import type { crew } from '../renderer/crew/crew-ui'
 import { CURSORS, type CursorId } from '../renderer/crew/motion'
 import { boxOf } from './box'
-import { launch } from './launch'
+import { launch, settingsIn } from './launch'
 import { fromScratch, item, open, pick, toEditor } from './menu'
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -262,7 +262,7 @@ test('live cursors turn off in the Crew menu, the log goes on, and the next laun
       save('b.txt', 'x')
       await expect.poll(() => log(page)).toEqual(['layout saved a.txt', 'layout saved b.txt'])
       expect(await sent()).toEqual([])
-      await expect.poll(() => JSON.parse(readFileSync(join(userData, 'settings.json'), 'utf8')).cursorsOff).toBe(true)
+      await expect.poll(() => settingsIn(userData).cursorsOff).toBe(true)
     }, undefined, userData)
     await withApp(async ({ page, save }) => {
       await open(page, 'Crew')

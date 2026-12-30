@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { launch } from './launch'
+import { launch, settingsIn } from './launch'
 import { openSettings } from './menu'
 import { pngPixel } from './scene-pixel'
 import { execFileSync } from 'node:child_process'
@@ -206,7 +206,7 @@ test('the theme repaints the app at once, survives a restart, and System follows
     const userData = join(root, 'user')
     let { app, page } = await launch({ project: dir, userData })
     const look = () => page.evaluate(() => ({ theme: document.documentElement.dataset.theme, bg: getComputedStyle(document.body).backgroundColor }))
-    const saved = () => JSON.parse(readFileSync(join(userData, 'settings.json'), 'utf8')).theme
+    const saved = () => settingsIn(userData).theme
     const ground = () => app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].getBackgroundColor().toLowerCase())
     const dark = await look()
     expect(dark.theme).toBe('dark')

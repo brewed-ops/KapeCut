@@ -1,5 +1,5 @@
 import { _electron as electron, expect, test, type ElectronApplication } from '@playwright/test'
-import { mkdtempSync } from 'node:fs'
+import { existsSync, mkdtempSync, readFileSync } from 'node:fs'
 import { rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -21,6 +21,12 @@ export interface LaunchOptions {
 
 /** The page of every test that sets no other size: the content of the app's first window. */
 const SIZE = { width: 1280, height: 900 }
+
+/** What settings.json holds, nothing before its first save: expect.poll ends at once on a file that is not there yet. */
+export const settingsIn = (userData: string) => {
+  const file = join(userData, 'settings.json')
+  return existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')) : {}
+}
 
 /** An onLaunch that answers the native save dialog, which cannot be clicked, with filePath. */
 export const answerSave = (filePath: string) => (app: ElectronApplication) =>

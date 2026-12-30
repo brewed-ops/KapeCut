@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { findOnPath, withInstallDirs } from '../main/setup-checks'
 import { standInComputer } from '../main/stand-in-connect'
-import { launch } from './launch'
+import { launch, settingsIn } from './launch'
 import { openSettings } from './menu'
 
 // Connect your AI (#112) on a computer of stand-ins: a temp home, stand-in programs and, off Windows, a curl that hands over a
@@ -100,7 +100,7 @@ test('two choices; the sign-in page closed, opened again and done; no internet; 
       await settings.getByRole('button', { name: 'Change' }).click()
       await list.getByRole('menuitemradio', { name: /^Claude/ }).click()
       await expect(settings.locator('#your-ai')).toHaveText('Claude, signed in', { timeout: 15_000 })
-      await expect.poll(() => JSON.parse(readFileSync(join(root, 'user', 'settings.json'), 'utf8')).agent).toBe('claude')
+      await expect.poll(() => settingsIn(join(root, 'user')).agent).toBe('claude')
     } finally {
       await app.close()
     }

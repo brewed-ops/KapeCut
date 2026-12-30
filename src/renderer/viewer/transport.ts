@@ -51,7 +51,7 @@ export function createTransport({ fps, total, start: time = 0, draw, loop = () =
     get sounds() {
       return speed === 1
     },
-    /** Scenes are loading, so a seek or a play would do nothing. */
+    /** Scenes are loading, so a play or a step would do nothing. */
     get reloading() {
       return reloading
     },
@@ -64,17 +64,14 @@ export function createTransport({ fps, total, start: time = 0, draw, loop = () =
     get end() {
       return end()
     },
+    /** While Scenes load it is where the film stands once they are there. */
     seek(t: number) {
-      if (reloading) return
+      if (reloading) return void (time = Math.max(0, t))
       time = Math.min(Math.max(t, 0), end())
       draw(time)
     },
-    /** As seek; while Scenes load it is where the film stands once they are there. */
-    goTo(t: number) {
-      if (reloading) time = Math.max(0, t)
-      else tr.seek(t)
-    },
     step(dir: 1 | -1) {
+      if (reloading) return
       tr.pause()
       tr.seek(Math.min(Math.max(tr.frame + dir, 0), lastFrame()) / fps)
     },

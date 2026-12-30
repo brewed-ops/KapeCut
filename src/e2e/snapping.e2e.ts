@@ -3,7 +3,7 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { boxOf, restingBoxOf } from './box'
-import { launch } from './launch'
+import { launch, settingsIn } from './launch'
 import { native, pick } from './menu'
 import { wav } from './wav'
 
@@ -135,13 +135,13 @@ test('Alt held skips it for one drag; the button and Shift+N turn it off and on,
       await pick(page, 'Edit', 'Snapping')
       await expect(button(page)).toHaveAttribute('aria-pressed', 'false')
       await expect.poll(async () => (await native(app, 'Edit')).find((i) => i.label === 'Snapping')?.checked).toBe(false)
-      await expect.poll(() => JSON.parse(readFileSync(join(userData, 'settings.json'), 'utf8')).snappingOff).toBe(true)
+      await expect.poll(() => settingsIn(userData).snappingOff).toBe(true)
     }, userData)
     await withFilm(async (page) => {
       await expect(button(page)).toHaveAttribute('aria-pressed', 'false')
       await page.keyboard.press('Shift+N')
       await expect(button(page)).toHaveAttribute('aria-pressed', 'true')
-      await expect.poll(() => JSON.parse(readFileSync(join(userData, 'settings.json'), 'utf8'))).not.toHaveProperty('snappingOff')
+      await expect.poll(() => settingsIn(userData)).not.toHaveProperty('snappingOff')
     }, userData)
   } finally {
     rmSync(userData, { recursive: true, force: true, maxRetries: 10 })

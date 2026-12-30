@@ -36,14 +36,13 @@ describe('transport', () => {
     const { tr, drawn } = setup(3)
     let loaded = (_: { total: number }) => {}
     const loading = tr.reload(() => new Promise((done) => (loaded = done)))
-    tr.seek(1)
-    expect(tr.time).toBe(0)
-    tr.goTo(4)
+    tr.seek(4)
+    expect(drawn).toEqual([]) // into a half-loaded page nothing is drawn
     loaded({ total: 6 })
     await loading
     expect(tr.time).toBe(4)
     expect(drawn.at(-1)).toBe(4)
-    tr.goTo(9)
+    tr.seek(9)
     expect(tr.frame).toBe(179) // the last one there is
   })
 
@@ -130,12 +129,11 @@ describe('transport', () => {
     expect(tr.time).toBe(1.5)
   })
 
-  it('ignores play, scrub and step while a reload is in flight', async () => {
+  it('ignores play and step while a reload is in flight', async () => {
     const { tr, drawn, clock } = setup()
     tr.seek(1)
     let finish!: () => void
     const reloading = tr.reload(() => new Promise((r) => (finish = () => r({ total: 3 }))))
-    tr.seek(2)
     tr.step(1)
     tr.toggle()
     clock.tick(100)
