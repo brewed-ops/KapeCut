@@ -1,6 +1,6 @@
 {
   "name": "kapecut",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "private": true,
   "description": "Desktop video editor where your AI Agent writes every scene as code",
   "license": "SEE LICENSE IN LICENSE",
@@ -78,7 +78,14 @@
       "allowToChangeInstallationDirectory": true
     },
     "mac": {
-      "target": [{ "target": "dmg", "arch": ["universal"] }],
+      "target": [
+        {
+          "target": "dmg",
+          "arch": [
+            "universal"
+          ]
+        }
+      ],
       "icon": "resources/logo/kapecut-512.png",
       "identity": "-",
       "extendInfo": {
