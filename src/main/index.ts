@@ -1,5 +1,5 @@
 import { app, BrowserWindow, clipboard, dialog, Menu, nativeTheme, net, powerMonitor, protocol, shell, type WebContents } from 'electron'
-import { existsSync, readFileSync, realpathSync, rmSync, statSync, writeFileSync } from 'node:fs'
+import { existsSync, readFileSync, realpathSync, rmSync, statSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { join, resolve, sep } from 'node:path'
 import { pathToFileURL } from 'node:url'
@@ -7,7 +7,7 @@ import { handleAgent } from './agent-bridge'
 import { waitingAsk } from './film/files'
 import { askPage } from './film/page'
 import { handleConnect } from './connect-bridge'
-import { APP_URL, handle, isAppPage, on } from './app-sender'
+import { answerInStep, APP_URL, handle, isAppPage, tell } from './app-sender'
 import { handleAhead } from './ahead-window'
 import { fileUnder } from './file-under'
 import { holdsFilm, knownProjects, trustQuestion } from './trust'
@@ -17,7 +17,7 @@ import { savedNews } from './saved-news'
 import { askClose, closeQuestion } from './ask-close'
 import { endExport, exporting, handleExport } from './export'
 import { EDIT_ROLES, menuTemplate, type EditRole, type MenuModel } from './menu'
-import { addRecent, removeRecent } from './recent-projects'
+import { addRecent, recentProjects, removeRecent } from './recent-projects'
 import { readActivity } from './activity-file'
 import { ACTIVITY } from '../renderer/crew/activity'
 import { ownNotesWrite, writeNoteImage, writeNotes } from './notes-files'
@@ -37,17 +37,19 @@ import type { Fixed } from './fetched'
 import { handleReference } from './reference-ipc'
 import { handleStudy } from './study-ipc'
 import { takenSays } from '../renderer/footage/footage'
+import type { News } from '../renderer/bridge'
 import type { Brief } from '../renderer/new-project/brief'
 import { writeSession } from './session-file'
 import { handleTemplates, serveTemplates } from './template-bridge'
 import { handleUpdates } from './updates'
-import { blurs, ground, readSettings, withIdleMinutes, withCrewSounds, withLiveBuild, withLiveCursors, withSafeZone, withSnapping, withTheme, writeSettings, type Settings } from './settings'
+import { blurs, ground, readSettings, withIdleMinutes, withSwitch, withTheme, writeSettings, type Settings } from './settings'
+import { switches } from './switches'
 import { runInstall } from './terminal'
 import { ABOUT, sourceFor, videoTools, type Source } from './video-tools'
 import { allPass, installSkill, makersFirst, mediaChecks, refreshPath, runChecks, skillState, withInstallDirs, withWindowsInstallDirs, type Checks } from './setup-checks'
 
 process.env.PATH = process.platform === 'win32' ? withWindowsInstallDirs(process.env.PATH ?? '', process.env) : withInstallDirs(process.env.PATH ?? '', homedir())
-// Windows: ffmpeg and the rest are looked for on PATH only, never first in the folder they are to work in.
+// Windows looks for a program in the working folder before PATH. Off, so that a Project holding its own ffmpeg.exe never gets it run.
 process.env.NoDefaultCurrentDirectoryInExePath = '1'
 
 // One KapeCut for each user data folder: two on one Project would start two AIs in it. A second start brings the first window forward. A dev build shares
@@ -58,7 +60,7 @@ app.on('second-instance', () => {
   const win = editor
   if (!win || win.isDestroyed()) return app.relaunch() // it is closing: a new one opens once it is gone
   if (win.isMinimized()) win.restore()
-  if (process.env.KAPECUT_HIDDEN !== '1') win.show(), win.focus()
+  if (switches.KAPECUT_HIDDEN !== '1') win.show(), win.focus()
 })
 
 // The app page and the Project's Scenes share one origin so the viewer can call renderAt() inside the Scene frame.
@@ -74,7 +76,6 @@ const sameName = (file: string) => file.normalize().toLowerCase() // as a Mac an
 let opens = 0 // which open of a Project this is: the page's own reloads keep it, opening a Project again does not
 let stopWatch = () => {}
 const rendererDir = join(__dirname, '../renderer')
-const recentFile = () => join(app.getPath('userData'), 'recent-projects.json')
 const sessionFile = () => join(app.getPath('userData'), 'session.json')
 const settingsFile = () => join(app.getPath('userData'), 'settings.json')
 const MAX_CLIPBOARD = 64 * 1024 // a prompt, never a file's worth
@@ -86,16 +87,8 @@ const isFolder = (dir: unknown) => {
   }
 }
 
-// The list as saved, folders that are gone included: a drive plugged back in brings them back.
-function savedRecent(): string[] {
-  try {
-    const list: unknown = JSON.parse(readFileSync(recentFile(), 'utf8'))
-    return Array.isArray(list) ? list.filter((d) => typeof d === 'string') : []
-  } catch {
-    return [] // first launch, or an unreadable list: start without recents
-  }
-}
-const readRecent = () => savedRecent().filter(isFolder)
+const recent = recentProjects(join(app.getPath('userData'), 'recent-projects.json'))
+const readRecent = () => recent.saved().filter(isFolder)
 
 // File-based hand-off: an agent saves a Scene, the viewer reloads it. The old Project's watch stops first.
 function useProject(win: BrowserWindow, dir: string) {
@@ -104,8 +97,8 @@ function useProject(win: BrowserWindow, dir: string) {
   projectDir = watched
   opens++
   void tools.begin() // fetched while the user answers the first questions, so nobody has to wait
-  const tell = (channel: string) => (news: unknown) => win.isDestroyed() || win.webContents.send(channel, news)
-  openUndoList(watched, tell('project:undo-names'), tell('project:lost-edits'))
+  const page = win.webContents // main may have news once the window is gone, and with it win.webContents
+  openUndoList(watched, (names) => tell(page, 'project:undoNames', names), (lost) => tell(page, 'project:lostEdits', lost))
   void lookOutside(watched)
   void words.look()
   // Claude checks this file names the folder it works in before any job (ADR 0005). The Project still opens without it.
@@ -119,10 +112,10 @@ function useProject(win: BrowserWindow, dir: string) {
       void lookOutside(watched)
     }
     // The activity log (ADR 0010) is no file of the film: only the Crew hears of it, and reads what was added.
-    if (file === ACTIVITY) return void (win.isDestroyed() || win.webContents.send('activity-added'))
+    if (file === ACTIVITY) return tell(page, 'activity:added')
     const path = join(watched, file)
     const news = savedNews(file, ownLanded(path) ? 'kapecut' : ownCopy(path) ? 'user' : 'ai', asked.has(sameName(file)))
-    if (news) tell('file-saved')(news)
+    if (news) tell(page, 'fileSaved', news)
   })
 }
 
@@ -133,9 +126,9 @@ let studying: ReturnType<typeof handleStudy> | undefined
 // Connect your AI (#112), while it installs or signs in.
 let connecting: ReturnType<typeof handleConnect> | undefined
 
-// KAPECUT_TRUST=1 (the e2e tests and shots, never the installed app): no folder is asked about.
-const known = knownProjects(join(app.getPath('userData'), 'known-projects.json'), savedRecent)
-const asksNobody = !app.isPackaged && process.env.KAPECUT_TRUST === '1'
+// KAPECUT_TRUST=1 (the e2e tests and shots): no folder is asked about.
+const known = knownProjects(join(app.getPath('userData'), 'known-projects.json'), recent.saved)
+const asksNobody = switches.KAPECUT_TRUST === '1'
 /** Whether this folder may be opened (ADR 0024). A film KapeCut does not know is asked about first, once: until then nothing of it is read by the page or the AI. */
 async function mayOpen(win: BrowserWindow, dir: string) {
   if (known.has(dir)) return true
@@ -151,12 +144,8 @@ async function openProject(win: BrowserWindow, dir: string) {
   if (!(await mayOpen(win, dir))) return
   if (agent && !(await agent.leave())) return 'Your AI is still working on this film'
   await studying?.stop()
+  await recent.change((list) => addRecent(list, resolve(dir))).catch((e) => console.error('[kapecut] could not save recent Projects:', e)) // the Project still opens
   useProject(win, dir)
-  try {
-    writeFileSync(recentFile(), JSON.stringify(addRecent(savedRecent(), projectDir!)))
-  } catch (e) {
-    console.error('[kapecut] could not save recent Projects:', e) // the Project still opens
-  }
   win.webContents.reload()
 }
 
@@ -164,13 +153,18 @@ async function openProject(win: BrowserWindow, dir: string) {
 // KAPECUT_TEMPLATES (set by the e2e tests and shots) names another folder of them.
 // The user's own (#85) are in app data: outside every Project, and no update touches them.
 const templates = {
-  shipped: resolve(process.env.KAPECUT_TEMPLATES || join(__dirname, '../../skills/templates')),
+  shipped: resolve(switches.KAPECUT_TEMPLATES || join(__dirname, '../../skills/templates')),
   own: join(app.getPath('userData'), 'templates'),
 }
 
-// ffmpeg and ffprobe (#121). KAPECUT_TOOLS_SOURCE (the tests and shots, never the installed app): where to fetch them instead, so no test
+/** For news that may come before there is a window. */
+const toPage = <C extends keyof News>(channel: C, ...news: News[C]) => {
+  if (editor && !editor.isDestroyed()) tell(editor.webContents, channel, ...news)
+}
+
+// ffmpeg and ffprobe (#121). KAPECUT_TOOLS_SOURCE (the tests and shots): where to fetch them instead, so no test
 // loads the real ones; none: as if there were none for this computer; ignoreOwn: as if the user had none.
-const test = !app.isPackaged && process.env.KAPECUT_TOOLS_SOURCE ? (JSON.parse(process.env.KAPECUT_TOOLS_SOURCE) as Source & { none?: boolean; ignoreOwn?: boolean }) : undefined
+const test = switches.KAPECUT_TOOLS_SOURCE ? (JSON.parse(switches.KAPECUT_TOOLS_SOURCE) as Source & { none?: boolean; ignoreOwn?: boolean }) : undefined
 const toolsSource = test ? (test.none ? undefined : test) : sourceFor()
 const tools = videoTools({
   dir: join(app.getPath('userData'), 'video-tools'),
@@ -178,12 +172,11 @@ const tools = videoTools({
   licences: join(__dirname, '../../resources/licences'),
   fetch: (url, init) => ownSession().fetch(String(url), init),
   online: () => net.isOnline(),
-  tell: (state) => BrowserWindow.getAllWindows().forEach((w) => w.isDestroyed() || w.webContents.send('video-tools:news', state)),
+  tell: (state) => toPage('videoTools:news', state),
   ignoreOwn: test?.ignoreOwn,
 })
-// What hears speech, for captions (#120). KAPECUT_SPEECH_SOURCE (the tests and shots, never the installed app): the files to fetch instead.
-const toPage = (channel: string, ...news: unknown[]) => BrowserWindow.getAllWindows().forEach((w) => w.isDestroyed() || w.webContents.send(channel, ...news))
-const speechFiles = !app.isPackaged && process.env.KAPECUT_SPEECH_SOURCE ? (JSON.parse(process.env.KAPECUT_SPEECH_SOURCE) as Fixed[]) : speechFor()
+// What hears speech, for captions (#120). KAPECUT_SPEECH_SOURCE (the tests and shots): the files to fetch instead.
+const speechFiles = switches.KAPECUT_SPEECH_SOURCE ? (JSON.parse(switches.KAPECUT_SPEECH_SOURCE) as Fixed[]) : speechFor()
 const speechDir = join(app.getPath('userData'), 'speech')
 const speech = speechTools({
   dir: speechDir,
@@ -202,7 +195,7 @@ const words = captionWords({
   ...ears,
   tell: (news) => toPage('captions:news', news),
   heard: () => toPage('captions:heard'),
-  turned: () => toPage('file-saved', savedNews('project.json', 'kapecut')),
+  turned: () => toPage('fileSaved', savedNews('project.json', 'kapecut')!),
 })
 function handleCaptions() {
   handle('captions:state', () => words.state())
@@ -212,13 +205,13 @@ function handleCaptions() {
 }
 
 function handleVideoTools() {
-  handle('video-tools:state', () => tools.state())
-  handle('video-tools:begin', () => tools.begin())
-  handle('video-tools:stop', () => tools.stop())
-  handle('video-tools:about', (_e, what: unknown) => {
+  handle('videoTools:state', () => tools.state())
+  handle('videoTools:begin', () => tools.begin())
+  handle('videoTools:stop', () => tools.stop())
+  handle('videoTools:about', (_e, what: unknown) => {
     if (what === 'licence' || what === 'source') void shell.openExternal(ABOUT[what])
   })
-  handle('tools:media', async () => {
+  handle('media', async () => {
     const found = await mediaChecks()
     if (found.ffmpeg && found.ffprobe) return found
     await tools.look() // taken off the computer since KapeCut opened
@@ -240,7 +233,7 @@ async function serve(req: Request) {
   const { pathname, search, searchParams } = new URL(req.url)
   const template = serveTemplates(templates, pathname, req.headers.get('range'))
   if (template) return template
-  const devUrl = process.env.ELECTRON_RENDERER_URL
+  const devUrl = switches.ELECTRON_RENDERER_URL
   const inProject = pathname.startsWith('/project/')
   if (inProject) asked.add(sameName(decoded(pathname.slice('/project/'.length))))
   // Vite answers a stylesheet with CSS only when Accept says text/css, else with a JS module. Forwarding every header breaks the page load.
@@ -295,14 +288,14 @@ function handleProjectFiles() {
   handle('notes:image', async (_e, n: unknown, png: unknown) => writeNoteImage(await dir(), n, png))
   handle('files:list', async () => listFiles(await dir()))
   handle('activity:read', (_e, from: unknown) => (projectDir ? readActivity(projectDir, from) : { lines: [], next: 0 }))
-  // How the film was made (ADR 0026). dir: the Project the page has open, so that none is written into the next one.
-  handle('history:read', () => (projectDir ? readHistory(projectDir) : null))
-  handle('history:write', async (_e, of: unknown, json: unknown) => {
+  // How the film was made (ADR 0026). of: the Project the page had open when it sent this. Another one may be open by now, and must not get this history.
+  handle('project:history', () => (projectDir ? readHistory(projectDir) : null))
+  handle('project:keepHistory', async (_e, of: unknown, json: unknown) => {
     if (of === (await dir())) await writeHistory(await dir(), json)
   })
   handle('project:start', async (_e, choice: unknown) => startProject(await dir(), choice))
   handle('brief:get', () => (projectDir ? readBrief(projectDir) : null))
-  // Only what the user tells: which video is followed and whether it was studied is main's to say.
+  // Only these three fields are taken from the page. Main sets the others itself: which video is followed, and whether it was studied.
   handle('brief:set', async (_e, told: unknown) => {
     const { way, notes, captions } = (told ?? {}) as Partial<Brief>
     await changeBrief(await dir(), { ...(way !== undefined && { way }), ...(notes !== undefined && { notes }) })
@@ -312,32 +305,32 @@ function handleProjectFiles() {
     if (exporting() && (edit as { to?: { scenes?: unknown } } | null)?.to?.scenes) throw new Error('Change the Scenes once the Export is done')
     return saveEdit(await dir(), edit)
   })
-  handle('project:edit-parts', async (_e, edit: unknown) => {
+  handle('project:editParts', async (_e, edit: unknown) => {
     if (exporting()) throw new Error('Change the Parts once the Export is done')
     return saveHandEdit(await dir(), edit)
   })
-  handle('project:lost-edits', () => (projectDir ? lostEdits(projectDir) : []))
-  handle('project:keep-outside', async () => keepOutside(await dir()))
-  handle('project:put-back', async () => {
+  handle('project:lostEdits', () => (projectDir ? lostEdits(projectDir) : []))
+  handle('project:keepOutside', async () => keepOutside(await dir()))
+  handle('project:putBack', async () => {
     if (exporting()) throw new Error('Put it back once the Export is done')
     return putBack(await dir())
   })
-  handle('project:undo-names', () => (projectDir ? undoNames(projectDir) : {}))
-  handle('project:take-step', async (_e, way: unknown) => {
+  handle('project:undoNames', () => (projectDir ? undoNames(projectDir) : {}))
+  handle('project:takeStep', async (_e, way: unknown) => {
     if (way !== 'undo' && way !== 'redo') throw new Error('Only undo or redo')
     if (exporting()) throw new Error(`${way === 'undo' ? 'Undo' : 'Redo'} once the Export is done`)
     return takeStep(await dir(), way)
   })
   // Not while an Export writes its file. The page turns the trash off for the whole Export, from the click on.
-  handle('project:delete-scene', async (_e, index: unknown, file: unknown, cut: unknown) => {
+  handle('project:deleteScene', async (_e, index: unknown, file: unknown, cut: unknown) => {
     if (exporting()) throw new Error('Delete Scenes once the Export is done')
     return deleteScene(await dir(), index, file, (p) => shell.trashItem(p), cut)
   })
-  handle('project:trash-page', async (_e, file: unknown) => {
+  handle('project:trashPage', async (_e, file: unknown) => {
     if (exporting()) throw new Error('Delete Scenes once the Export is done')
     return trashPage(await dir(), file, (p) => shell.trashItem(p))
   })
-  handle('project:move-scene', async (_e, from: unknown, to: unknown) => {
+  handle('project:moveScene', async (_e, from: unknown, to: unknown) => {
     if (exporting()) throw new Error('Move Scenes once the Export is done')
     return moveScene(await dir(), from, to)
   })
@@ -368,7 +361,7 @@ async function copyAll(all: string[], page: WebContents) {
 
 refusePermissions()
 app.whenReady().then(async () => {
-  protocol.handle('kapecut', async (req) => withPolicy(await serve(req), process.env.ELECTRON_RENDERER_URL))
+  protocol.handle('kapecut', async (req) => withPolicy(await serve(req), switches.ELECTRON_RENDERER_URL))
   handleProjectFiles()
   handleVideoTools()
   void speech.look().then(words.look)
@@ -388,15 +381,15 @@ app.whenReady().then(async () => {
     early = null
     return found
   })
-  handle('tools:passed', () => passed)
-  handle('tools:recheck', async () => (await refreshPath(), checks()))
-  handle('tools:run', (_e, id: unknown) => runInstall(id))
+  handle('setupPassed', () => passed)
+  handle('recheckTools', async () => (await refreshPath(), checks()))
+  handle('runInstall', (_e, id: unknown) => runInstall(id))
   handleExport(() => projectDir, () => setMenu(shown)) // Reload is off while one runs
   let settings = readSettings(settingsFile())
   makersFirst(settings.renewed)
   // e2e and shots set KAPECUT_GUIDE_SEEN=1 (scripts/ready-env.mjs): every launch has a fresh profile, so the Guide
   // would open over the editor in each; guide.e2e.ts clears it to test the first launch.
-  handle('settings:get', () => ({ ...settings, guideSeen: settings.guideSeen || process.env.KAPECUT_GUIDE_SEEN === '1', ...(process.env.KAPECUT_HIDDEN === '1' && process.env.KAPECUT_CREW_SOUNDS !== '1' && { hushed: true as const }) })) // hushed: a hidden run is never heard
+  handle('settings:get', () => ({ ...settings, guideSeen: settings.guideSeen || switches.KAPECUT_GUIDE_SEEN === '1', ...(switches.KAPECUT_HIDDEN === '1' && switches.KAPECUT_CREW_SOUNDS !== '1' && { hushed: true as const }) })) // hushed: a hidden run is never heard
   // The window's ground before CSS paints: kept on the theme's --bg, also when System follows an OS change. Glass (#20)
   // blurs the desktop behind a clear ground, switched live: Windows acrylic, Mac vibrancy, none on Linux.
   // Off where the OS cannot blur or the user asked for less transparency: there Glass is solid ink. Set on a change only.
@@ -422,25 +415,21 @@ app.whenReady().then(async () => {
       throw e
     })
   }
-  handle('settings:idle-minutes', async (_e, n: unknown) => (await save(withIdleMinutes(settings, n))).idleMinutes) // refuses all but 1 to 120
-  handle('settings:theme', async (_e, t: unknown) => {
+  handle('settings:setIdleMinutes', async (_e, n: unknown) => (await save(withIdleMinutes(settings, n))).idleMinutes) // refuses all but 1 to 120
+  handle('settings:setTheme', async (_e, t: unknown) => {
     const { theme } = await save(withTheme(settings, t)) // refuses a theme not in Theme
     paintGround()
     return theme
   })
-  handle('settings:live-cursors', async (_e, on: unknown) => !(await save(withLiveCursors(settings, on))).cursorsOff) // the Crew menu (#76)
-  handle('settings:live-build', async (_e, on: unknown) => !(await save(withLiveBuild(settings, on))).liveBuildOff) // Settings > General (ADR 0022)
-  handle('settings:crew-sounds', async (_e, on: unknown) => !(await save(withCrewSounds(settings, on))).crewSoundsOff) // the Crew menu (ADR 0026)
-  handle('settings:snapping', async (_e, on: unknown) => !(await save(withSnapping(settings, on))).snappingOff) // the Timeline's Snap button (#95)
-  handle('settings:safe-zone', async (_e, on: unknown) => (await save(withSafeZone(settings, on))).safeZone === true) // the toggle by the Stage (#88)
+  handle('settings:setSwitch', async (_e, name: unknown, set: unknown) => void (await save(withSwitch(settings, name, set))))
   // The Guide opened by itself once (#27): never again.
-  handle('settings:guide-seen', async () => (await save({ ...settings, guideSeen: true })).guideSeen)
+  handle('settings:markGuideSeen', async () => (await save({ ...settings, guideSeen: true })).guideSeen)
   // Read in step by the preload, so the page has its theme before it first paints (#114).
-  on('settings:theme-now', (e) => (e.returnValue = settings.theme))
+  answerInStep('settings:theme-now', () => settings.theme)
 
   // e2e and shots set KAPECUT_HIDDEN=1: see-through, click-through, shown without focus, so a run never covers or steals
   // from the user's work. Shown, as one left hidden stalls screenshots; on screen, as off it a resize gets a wrong inset.
-  const hidden = process.env.KAPECUT_HIDDEN === '1'
+  const hidden = switches.KAPECUT_HIDDEN === '1'
   // The Mac Dock ignores the window icon and shows the running bundle's: Electron.app in dev and e2e.
   if (process.platform === 'darwin') app.dock?.setIcon(join(__dirname, '../../resources/logo/kapecut-512.png'))
   const win = new BrowserWindow({
@@ -466,6 +455,7 @@ app.whenReady().then(async () => {
     webPreferences: { preload: join(__dirname, '../preload/index.js') },
   })
   editor = win
+  const contents = win.webContents // for news that may come once the window is gone, and with it win.webContents
   paintGround() // Glass blurs from the first frame
   // The page's menus as the native menu (#67), again on every change; until the page is up, only what main has itself.
   let shown: MenuModel = []
@@ -474,7 +464,7 @@ app.whenReady().then(async () => {
     shown = model
     Menu.setApplicationMenu(
       Menu.buildFromTemplate(
-        menuTemplate(model, process.platform === 'darwin', (id, arg, byKey) => !win.isDestroyed() && win.webContents.send('menu:run', id, arg, byKey), sheet, exporting()),
+        menuTemplate(model, process.platform === 'darwin', (id, arg, byKey) => tell(contents, 'menu:run', id, arg, byKey), sheet, exporting()),
       ),
     )
   }
@@ -509,7 +499,7 @@ app.whenReady().then(async () => {
     win.showInactive()
   }
   handle('window:minimize', () => win.minimize())
-  handle('window:toggle-maximize', () => (win.isMaximized() ? win.unmaximize() : win.maximize()))
+  handle('window:toggleMaximize', () => (win.isMaximized() ? win.unmaximize() : win.maximize()))
   handle('window:close', () => win.close())
   // An Export would be lost: one question for the window and for the whole app, whichever way it goes.
   const gate = askClose({ exporting, ask: async () => (await dialog.showMessageBox(win, closeQuestion(agent?.working()))).response === 0 })
@@ -517,21 +507,19 @@ app.whenReady().then(async () => {
   app.on('before-quit', (e) => gate.leaving(e, () => app.quit()))
   powerMonitor.on('shutdown', gate.shutdown) // a Mac and Linux, before they ask the app to quit
   win.on('session-end', gate.shutdown) // Windows
-  handle('window:is-maximized', () => win.isMaximized())
+  handle('window:maximized', () => win.isMaximized())
   // Also on a double-click of the header or a drag to the screen edge, so the button's icon always matches.
-  const sendMaximized = (maximized: boolean) => !win.isDestroyed() && win.webContents.send('window:maximized', maximized)
-  win.on('maximize', () => sendMaximized(true))
-  win.on('unmaximize', () => sendMaximized(false))
+  win.on('maximize', () => tell(contents, 'window:maximized', true))
+  win.on('unmaximize', () => tell(contents, 'window:maximized', false))
   // macOS full screen hides the traffic lights, so the header drops the room it keeps for them (app.css). Read in step
   // at first paint too, as a Project switch reloads the page.
-  const sendFullScreen = (on: boolean) => !win.isDestroyed() && win.webContents.send('window:full-screen', on)
-  win.on('enter-full-screen', () => sendFullScreen(true))
-  win.on('leave-full-screen', () => sendFullScreen(false))
-  on('window:full-screen-now', (e) => (e.returnValue = win.isFullScreen()))
+  win.on('enter-full-screen', () => tell(contents, 'window:full-screen', true))
+  win.on('leave-full-screen', () => tell(contents, 'window:full-screen', false))
+  answerInStep('window:full-screen-now', () => win.isFullScreen())
   handleUpdates(win.webContents)
   handleAhead(win.webContents, {
     project: () => projectDir,
-    serve: async (req) => withPolicy(await serve(req), process.env.ELECTRON_RENDERER_URL),
+    serve: async (req) => withPolicy(await serve(req), switches.ELECTRON_RENDERER_URL),
     fileOf: (file) => projectFile(`/${file.split('/').map(encodeURIComponent).join('/')}`),
   })
   const page = askPage(win.webContents, () => agent?.stopping(), exporting)
@@ -539,7 +527,7 @@ app.whenReady().then(async () => {
     project: () => projectDir,
     data: app.getPath('userData'),
     reads: [SKILL_FROM],
-    tell: (news) => win.isDestroyed() || win.webContents.send('agent:news', news),
+    tell: (news) => tell(contents, 'agent:news', news),
     ask: async (name) => {
       const ask: Electron.MessageBoxOptions = { type: 'question', buttons: ['Stop and close', 'Keep working'], defaultId: 1, cancelId: 1, message: `${name} is still working on this film. Stop it and close the film?`, detail: 'What it finished is kept.' }
       return (await dialog.showMessageBox(win, ask)).response === 0
@@ -550,26 +538,26 @@ app.whenReady().then(async () => {
     // The words of the clips are the AI's to read: they get a minute, and come by themselves when they need longer.
     heard: async (stop) => (await words.want(), words.soon(60_000, stop)),
     refused: () => words.refuse(),
-    told: (asks) => win.isDestroyed() || win.webContents.send('agent:asks', asks),
-    edited: () => win.isDestroyed() || win.webContents.send('file-saved', savedNews('edits.json', 'ai')),
+    told: (asks) => tell(contents, 'agent:asks', asks),
+    edited: () => tell(contents, 'fileSaved', savedNews('edits.json', 'ai')!),
   })
-  studying = handleStudy({ project: () => projectDir, agents: agent, tell: (study) => win.isDestroyed() || win.webContents.send('study:news', study), tools: (signal) => (void words.want(), tools.ready(signal)) })
+  studying = handleStudy({ project: () => projectDir, agents: agent, tell: (study) => tell(contents, 'study:news', study), tools: (signal) => (void words.want(), tools.ready(signal)) })
   connecting = handleConnect({
     picked: () => settings.agent,
     pick: (agent) => save({ ...settings, agent }).catch((e) => console.error('[kapecut] could not save which AI is used:', e)),
     renewed: (renewed) => save({ ...settings, renewed }).catch((e) => console.error('[kapecut] could not save which AI was renewed:', e)),
     online: () => net.isOnline(),
-    tell: (p) => win.isDestroyed() || win.webContents.send('connect:progress', p),
+    tell: (p) => tell(contents, 'connect:progress', p),
     done: () => hidden || win.isDestroyed() || (win.show(), app.focus({ steal: true })),
   })
   win.webContents.on('did-navigate', () => void connecting?.stop()) // its dialog went with the page
   // KAPECUT_PROJECT (set by the e2e tests) wins over the last opened Project.
-  const start = [process.env.KAPECUT_PROJECT, readRecent()[0]].find(isFolder)
-  if (start && start === process.env.KAPECUT_PROJECT) known.add(start) // whoever starts KapeCut with it said so
-  // One that is not known any more (another folder has its name now) waits for the answer, with no Project open.
+  const start = [switches.KAPECUT_PROJECT, readRecent()[0]].find(isFolder)
+  if (start && start === switches.KAPECUT_PROJECT) known.add(start) // trusted without the question: only a test or a developer can set the variable (switches.ts)
+  // Another folder may have taken the path of the last Project since. It is not trusted, so the user is asked first, with no Project open.
   if (start) onPass = () => (known.has(start) ? useProject(win, start) : void openProject(win, start))
   // Update replaces the folder whole and the user may have edited their copy, so main asks, whatever the page did.
-  handle('tools:install-skill', async () => {
+  handle('installSkill', async () => {
     const ask: Electron.MessageBoxOptions = { type: 'question', buttons: ['Update', 'Cancel'], defaultId: 1, cancelId: 1, message: "Replace your ~/.claude/skills/kapecut with this KapeCut's copy?", detail: 'Your changes to it are lost.' }
     const state = skillState(SKILL_FROM, skillTo())
     if (state === 'missing' || (state === 'outdated' && (await dialog.showMessageBox(win, ask)).response === 0)) installSkill(SKILL_FROM, skillTo())
@@ -589,21 +577,17 @@ app.whenReady().then(async () => {
     if ('copy' in drop) return copyAll(drop.copy, win.webContents)
     return mayOpen === true ? openProject(win, drop.open) : 'Cancel the Export before opening another Project'
   })
-  handle('project:open-recent', (_e, dir: string) =>
+  handle('project:openRecent', (_e, dir: string) =>
     readRecent().includes(dir) ? openProject(win, dir) : `${dir} is not a recent Project`,
   )
   // Off the list only: the folder is never touched, and an open Project stays open (#18). Resolves to the new list.
-  handle('project:remove-recent', (_e, dir: unknown) => {
-    const recent = removeRecent(savedRecent(), dir) // the saved list, so no other entry goes with it
-    writeFileSync(recentFile(), JSON.stringify(recent))
-    return recent.filter(isFolder)
-  })
+  handle('project:removeRecent', async (_e, dir: unknown) => (await recent.change((list) => removeRecent(list, dir))).filter(isFolder))
   handle('project:choose', async () => {
     const pick = await dialog.showOpenDialog(win, { title: 'Open a Project folder', properties: ['openDirectory'] })
     if (!pick.canceled && pick.filePaths[0]) return openProject(win, pick.filePaths[0])
   })
   // A new Project needs no folder of the user's choosing: one in Videos (Movies on a Mac). Its page then asks the rest (#113).
-  handle('project:new', () => openProject(win, newFolder(join(app.getPath('videos'), 'KapeCut'))))
+  handle('project:create', () => openProject(win, newFolder(join(app.getPath('videos'), 'KapeCut'))))
   // The keyboard's way to add Files: the same copy as a drop.
   handle('files:choose', async () => {
     const pick = await dialog.showOpenDialog(win, { title: 'Add files to the Project', properties: ['openFile', 'multiSelections', ...(process.platform === 'darwin' ? (['openDirectory'] as const) : [])] })
@@ -622,7 +606,7 @@ app.on('will-quit', (e) => {
     e.preventDefault()
     return void Promise.all([studying?.stop(), agent?.stop(), connecting?.stop(), tools.stop(), words.stop()]).finally(() => setTimeout(() => app.quit())) // not at once, as below
   }
-  // The last words of the notes, a clip on its way and an Export: stopped, and what they left half gone.
+  // Waits up to 3 seconds: for the brief to be saved, and for an unfinished copy or Export to stop and delete its partial files.
   if (!kept) {
     e.preventDefault()
     return void Promise.race([Promise.all([saved(), clips?.ended(), endExport()]), new Promise((r) => setTimeout(r, 3000))]).finally(() => ((kept = true), setTimeout(() => app.quit()))) // not at once: Electron passes over a quit asked for inside this one

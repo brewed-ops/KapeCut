@@ -27,7 +27,7 @@ export function wireZone(o: { size: Size; platforms(): readonly PlatformId[]; pi
     on = to
     draw()
     try {
-      await kapecut.settings.setSafeZone(to)
+      await kapecut.settings.setSwitch('safeZone', to)
     } catch (e) {
       on = !to
       draw()

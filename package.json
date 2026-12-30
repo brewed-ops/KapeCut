@@ -55,6 +55,10 @@
       "output": "release"
     },
     "asar": false,
+    "electronFuses": {
+      "runAsNode": false,
+      "enableNodeOptionsEnvironmentVariable": false
+    },
     "files": [
       "out/**",
       "skills/kapecut/**",

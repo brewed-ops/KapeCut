@@ -163,7 +163,7 @@ export function handleExport(projectDir: () => string | null, changed = () => {}
   handle('export:abort', discard)
   // A hidden, minimised or covered window throttles timers and stops frames, so the Scenes stall mid-Export (#51).
   // Only while one runs: otherwise a Scene's own animation loop would keep burning power behind other windows.
-  handle('export:running', (e, on: unknown) => {
+  handle('export:setRunning', (e, on: unknown) => {
     e.sender.setBackgroundThrottling(on !== true)
     if (on !== true && fullSpeed !== e.sender) return // not the running page: its Export carries on
     fullSpeed = on === true ? e.sender : null

@@ -134,7 +134,7 @@ test('asked for while the film is made: it waits, can be taken back, and is done
   expect(await call('agent:ask', 'claude', 'bigger')).toBe('waits')
   expect(await call('agent:ask', 'claude', 'something else')).toBe('waits')
   expect(asks.map((a) => a.state)).toEqual(['waiting', 'waiting'])
-  await call('agent:drop-ask', 2)
+  await call('agent:dropAsk', 2)
   put('end.txt')
   await ended()
   expect(asks).toMatchObject([{ text: 'bigger', state: 'done' }])

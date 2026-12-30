@@ -25,16 +25,16 @@ async function withApp(project, run) {
         await page.setViewportSize({ width, height })
         for (const theme of ['light', 'dark']) {
           await page.evaluate((t) => (document.documentElement.dataset.theme = t), theme)
-          await send('video-tools:news', state) // main says "ready" now and then: this computer has them
+          await send('videoTools:news', state) // main says "ready" now and then: this computer has them
           await page.waitForTimeout(400)
-          await send('video-tools:news', state)
+          await send('videoTools:news', state)
           await page.waitForTimeout(100)
           await page.screenshot({ path: join(out, `${name}-${theme}${size}.png`) })
         }
       }
       console.log(name)
     }
-    await run({ page, send, all, tools: (next) => send('video-tools:news', (state = next)) })
+    await run({ page, send, all, tools: (next) => send('videoTools:news', (state = next)) })
   } finally {
     await app.close()
     rmSync(userData, { recursive: true, force: true, maxRetries: 10 })

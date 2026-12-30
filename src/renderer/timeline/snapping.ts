@@ -28,7 +28,7 @@ export function wireSnapping(o: { points(): SnapPoint[]; scale(): number }) {
     on = !was
     show()
     try {
-      await kapecut.settings.setSnapping(on)
+      await kapecut.settings.setSwitch('snappingOff', !on)
     } catch (e) {
       on = was
       show()

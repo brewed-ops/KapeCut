@@ -2,7 +2,7 @@ import type { WebContents } from 'electron'
 import { afterEach, expect, test, vi } from 'vitest'
 
 const { handlers } = vi.hoisted(() => ({ handlers: new Map<string, (...a: unknown[]) => unknown>() }))
-vi.mock('../app-sender', () => ({ handle: (name: string, fn: (...a: unknown[]) => unknown) => handlers.set(name, fn) }))
+vi.mock('../app-sender', () => ({ handle: (name: string, fn: (...a: unknown[]) => unknown) => handlers.set(name, fn), tell: (page: WebContents, channel: string, ...news: unknown[]) => page.send(channel, ...news) }))
 // The window that draws (e2e/look.e2e.ts has the real one): it works until it is stopped.
 const { windows } = vi.hoisted(() => ({ windows: [] as { job: { look: unknown }; stop: AbortSignal; at: (at: object) => void; wrong: (e: object) => void }[] }))
 vi.mock('./look-window', () => ({ lookIn: (job: { look: unknown }, stop: AbortSignal, at: () => void, wrong: () => void) => (windows.push({ job, stop, at, wrong }), new Promise((done) => stop.addEventListener('abort', () => done(null)))) }))
@@ -66,7 +66,7 @@ test('a window checks the film only for what main asked, one at a time, and none
   look(1)
   expect(windows[0].job).toEqual({ fps: 30, look: LOOK }) // what to look for is main's to say
   windows[0].at({ file: 'a.html', n: 1, of: 2 })
-  expect(sent.at(-1)).toEqual(['film:at', { file: 'a.html', n: 1, of: 2 }])
+  expect(sent.at(-1)).toEqual(['agent:look', { file: 'a.html', n: 1, of: 2 }])
   look(1) // the page loaded again and asks anew
   expect(windows.map((w) => w.stop.aborted)).toEqual([true, false])
   windows[1].wrong({ file: 'a.html', text: 'no cup' })

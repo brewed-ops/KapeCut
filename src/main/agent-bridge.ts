@@ -90,7 +90,7 @@ export function handleAgent(o: { project: () => string | null; data: string; rea
     if (asks.next()) await asks.leave()
     if (state) await putState(project, { ...state, step: state.step === 'film' ? 'left' : state.step === 'look' ? 'done' : state.step, changed: undefined })
   })
-  handle('agent:drop-ask', async (_e, id: unknown) => {
+  handle('agent:dropAsk', async (_e, id: unknown) => {
     const project = o.project()
     if (project) await (await asksOf(project)).drop(Number(id))
   })
@@ -107,7 +107,7 @@ export function handleAgent(o: { project: () => string | null; data: string; rea
     return { agent, program }
   }
   const settings = join(o.data, 'claude-settings.json') // there while Claude runs: it names the Project
-  /** Starts the program once in folder, a real path: all in it may be written, and nothing else. What it may read: ADR 0024. */
+  /** Starts the program once. folder: a path without symbolic links, the only place the program may write to. What it may read: ADR 0024. */
   const begin = async ({ agent, program: named }: ReturnType<typeof ready>, folder: string, tmp: string, text: string, job: Job | 'study', on: (e: AgentEvent) => void, aside?: (a: AgentAside) => void, alive?: () => void): Promise<Run> => {
     const windows = HOST === 'win'
     const program = windows ? named : real(named) // Codex starts itself again inside its sandbox, where the links to it may not be there
@@ -132,7 +132,7 @@ export function handleAgent(o: { project: () => string | null; data: string; rea
     const open = o.project()
     if (!open) throw new Error('No Project open')
     if (o.studying?.()) throw new Error('KapeCut is still studying your video')
-    // All in it may be written: so no home folder and no whole disk.
+    // The Agent may write anywhere in the Project folder, so that folder must not contain the home folder or the app's data.
     const project = real(open)
     if ([homedir(), o.data].some((dir) => !relative(project, real(dir)) || inside(project, real(dir)))) throw new Error('This film lies loose among your other files, where your AI must not work. Make a new one with File > New project')
     return { open, project }

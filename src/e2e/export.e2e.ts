@@ -714,8 +714,8 @@ test('an Export the window cannot run at full speed stops saying so, before any 
   const { app, page } = await launch({ project: scenes([1]), onLaunch: answerSave(join(outDir, 'out.mp4')) })
   try {
     await app.evaluate(({ ipcMain }) => {
-      ipcMain.removeHandler('export:running')
-      ipcMain.handle('export:running', () => Promise.reject(new Error('refused')))
+      ipcMain.removeHandler('export:setRunning')
+      ipcMain.handle('export:setRunning', () => Promise.reject(new Error('refused')))
     })
     await clickExport(page)
     await expect(page.locator('#export-status')).toHaveText(/^Export failed: .*could not keep running at full speed$/, { timeout: 15_000 })

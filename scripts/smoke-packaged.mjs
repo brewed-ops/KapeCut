@@ -18,12 +18,15 @@ const done = readyEnv() // dummy Agent on PATH, temp home with the skill
 const home = process.env.HOME // ready-env points HOME and USERPROFILE at the same temp home
 writeFileSync(join(home, '.claude', 'skills', 'kapecut', 'SKILL.md'), 'an older one') // what still opens the Setup window: a missing Agent or tool does not (#113, #121)
 const userData = mkdtempSync(join(tmpdir(), 'kapecut-pkg-'))
+// A packaged app takes no Project and no "the Guide was seen" from the environment (src/main/switches.ts): they are where a user's own would be.
+writeFileSync(join(userData, 'recent-projects.json'), JSON.stringify([resolve('examples/hello')]))
+writeFileSync(join(userData, 'settings.json'), JSON.stringify({ version: 2, guideSeen: true }))
 const ok = (cond, what) => console.log(cond ? 'PASS' : 'FAIL', what) || cond || (process.exitCode = 1)
 
 const app = await electron.launch({
   executablePath: exe,
   args: [`--user-data-dir=${userData}`],
-  env: { ...process.env, KAPECUT_PROJECT: resolve('examples/hello') },
+  env: { ...process.env },
 })
 const had = await app.evaluate(({ clipboard }) => clipboard.readText()) // given back at the end
 try {

@@ -1,6 +1,7 @@
 import { readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import type { WebContents } from 'electron'
 import { beforeEach, expect, it, vi } from 'vitest'
 
 const handlers = new Map<string, (e: unknown, ...args: unknown[]) => unknown>()
@@ -10,7 +11,7 @@ vi.mock('electron', () => ({
     on: (c: string, fn: (e: unknown, ...args: unknown[]) => unknown) => handlers.set(c, fn),
   },
 }))
-const { handle, on } = await import('./app-sender')
+const { answerInStep, handle, tell } = await import('./app-sender')
 
 const top = { url: 'kapecut://app/index.html', parent: null }
 const event = (senderFrame: unknown) => ({ senderFrame }) as { senderFrame: unknown; returnValue?: unknown }
@@ -29,9 +30,9 @@ beforeEach(() => handlers.clear())
 
 it('runs a handler for the app page and refuses every other sender', async () => {
   const fn = vi.fn((_e: unknown, n: number) => n + 1)
-  handle('x', fn)
-  expect(await handlers.get('x')!(event(top), 1)).toBe(2)
-  for (const f of strangers) expect(() => handlers.get('x')!(event(f), 1)).toThrow('Refused')
+  handle('settings:setIdleMinutes', fn)
+  expect(await handlers.get('settings:setIdleMinutes')!(event(top), 1)).toBe(2)
+  for (const f of strangers) expect(() => handlers.get('settings:setIdleMinutes')!(event(f), 1)).toThrow('Refused')
   expect(fn).toHaveBeenCalledTimes(1)
 })
 
@@ -44,13 +45,22 @@ it('every main and preload file reaches ipcMain only through this guard', () => 
 })
 
 it('answers a sync message from the app page only; any other sender gets null', () => {
-  on('y', (e) => (e.returnValue = 'dark'))
+  answerInStep('settings:theme-now', () => 'dark')
+  const ask = handlers.get('settings:theme-now')!
   const ok = event(top)
-  handlers.get('y')!(ok)
+  ask(ok)
   expect(ok.returnValue).toBe('dark')
   for (const f of strangers) {
     const e = event(f)
-    handlers.get('y')!(e)
+    ask(e)
     expect(e.returnValue).toBeNull()
   }
+})
+
+it('tells a page its news, and one that is gone nothing', () => {
+  const send = vi.fn()
+  const page = (gone: boolean) => ({ isDestroyed: () => gone, send }) as unknown as WebContents
+  tell(page(false), 'connect:progress', { kind: 'signing-in' })
+  tell(page(true), 'connect:progress', { kind: 'signing-in' })
+  expect(send.mock.calls).toEqual([['connect:progress', { kind: 'signing-in' }]])
 })

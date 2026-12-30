@@ -25,7 +25,7 @@ is smaller than yours; a test of another size sets it with `page.setViewportSize
   unless set. Playwright runs it as globalSetup; the shot scripts call it. ffmpeg 4.4+ and Chrome or Edge come from
   the machine. It also sets `KAPECUT_TOOLS_SOURCE` to a dead address, so no test or shot fetches the real video tools
   (ADR 0020). `standInTools` (`src/main/stand-in-tools.ts`) serves this machine's own; add `ignoreOwn: true` to act as a
-  computer without them, or pass `{"none":true}` to get the Setup window. The installed app never reads this variable.
+  computer without them, or pass `{"none":true}` to get the Setup window.
   `KAPECUT_TRUST=1` opens every folder without the question of ADR 0024; `trust.e2e.ts` passes `''` to test it.
   `KAPECUT_SPEECH_SOURCE` is the same for what hears speech (ADR 0023): `standInSpeech` (`src/main/stand-in-speech.ts`) says fixed words for any sound that is not silent.
 - `readyEnv()` also holds `kapecut-e2e.lock` in the git dir every worktree shares, so runs from parallel agents
@@ -91,7 +91,7 @@ without focus. Why it stays shown and on screen: the comment above it in `src/ma
   demo Project from `scripts/replay-demo.mjs`, a film about KapeCut in 16:9). The raw footage for the demo film is
   `npm run footage:demo -- <out> <clip.mp4>` (`scripts/demo-footage.mjs`: a UGC edit of a talking-head clip from
   `scripts/ugc-demo.mjs`, then the Lumen ad, recorded at 2x with each step's time and boxes). Never commit the clip.
-  The packaged app: `npm run dist`, then `npm run smoke:packaged` (Windows).
+  The packaged app: `npm run dist`, then `npm run smoke:packaged`. It ignores every `KAPECUT_` variable but `KAPECUT_HIDDEN` (`src/main/switches.ts`).
 
 ## Assertions that hold
 

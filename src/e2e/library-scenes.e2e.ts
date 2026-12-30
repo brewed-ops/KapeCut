@@ -206,7 +206,7 @@ test("a move that cannot be written says why: a project.json with an error, an A
     await app.evaluate(({ BrowserWindow }) => {
       const wc = BrowserWindow.getAllWindows()[0].webContents
       const send = wc.send.bind(wc)
-      wc.send = (channel: string, ...args: unknown[]) => void (channel === 'file-saved' || send(channel, ...args))
+      wc.send = (channel: string, ...args: unknown[]) => void (channel === 'fileSaved' || send(channel, ...args))
     })
     writeFileSync(join(dir, 'project.json'), JSON.stringify({ ...readJson(dir), scenes: ['e.html', 'a.html', 'b.html'] }))
     await drag(page, scene(page, 0), scene(page, 1), 0.9)

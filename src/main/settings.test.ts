@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, expect, it } from 'vitest'
 import { canHold, hold } from './hold-file'
-import { BACKGROUND, blurs, CLEAR, ground, readSettings, withIdleMinutes, withCrewSounds, withLiveBuild, withLiveCursors, withSafeZone, withSnapping, withTheme, writeSettings, type Settings } from './settings'
+import { BACKGROUND, blurs, CLEAR, ground, readSettings, SWITCHES, withIdleMinutes, withSwitch, withTheme, writeSettings, type Settings } from './settings'
 
 it("the window's ground is --bg of each palette in tokens.css", () => {
   const tokens = readFileSync(new URL('../renderer/styles/tokens.css', import.meta.url), 'utf8')
@@ -85,61 +85,20 @@ it('keeps the Guide seen only as true; anything else is not seen yet', () => {
   }
 })
 
-it('keeps live cursors turned off, and says nothing while they are on', () => {
+it.each(SWITCHES)('keeps %s once it is set, says nothing of it otherwise, and leaves the others', (name) => {
   const file = join(folder(), 'settings.json')
-  const off = withLiveCursors(DEFAULTS, false)
-  for (const [saved, cursorsOff] of [[off, true], [withLiveCursors(off, true), undefined], [{ ...DEFAULTS, cursorsOff: 'yes' }, undefined]] as const) {
-    writeFileSync(file, JSON.stringify({ version: 2, ...saved }))
-    expect(readSettings(file)).toEqual({ ...DEFAULTS, cursorsOff })
-  }
-  expect(withLiveCursors(off, true)).toEqual(DEFAULTS)
-  for (const bad of [undefined, 1, 'false']) expect(() => withLiveCursors(DEFAULTS, bad)).toThrow()
+  const read = (saved: object) => (writeFileSync(file, JSON.stringify({ version: 2, ...saved })), readSettings(file))
+  const set = withSwitch(DEFAULTS, name, true)
+  expect(read(set)).toEqual({ ...DEFAULTS, [name]: true })
+  expect(withSwitch(set, name, false)).toStrictEqual(DEFAULTS)
+  for (const bad of ['yes', 1, false]) expect(read({ ...DEFAULTS, [name]: bad })).toStrictEqual(DEFAULTS)
+  for (const bad of [undefined, 1, 'false']) expect(() => withSwitch(DEFAULTS, name, bad)).toThrow('on or off')
+  const all = SWITCHES.reduce((s, other) => withSwitch(s, other, true), DEFAULTS)
+  expect(Object.keys(withSwitch(read(all), name, false)).sort()).toEqual(Object.keys(all).filter((k) => k !== name).sort())
 })
 
-it('keeps building the film live turned off, and says nothing while it is on', () => {
-  const file = join(folder(), 'settings.json')
-  const off = withLiveBuild(DEFAULTS, false)
-  for (const [saved, liveBuildOff] of [[off, true], [withLiveBuild(off, true), undefined], [{ ...DEFAULTS, liveBuildOff: 'yes' }, undefined]] as const) {
-    writeFileSync(file, JSON.stringify({ version: 2, ...saved }))
-    expect(readSettings(file)).toEqual({ ...DEFAULTS, liveBuildOff })
-  }
-  expect(withLiveBuild(off, true)).toEqual(DEFAULTS)
-  // Two switches, each on its own
-  expect(withLiveCursors(off, false)).toEqual({ ...DEFAULTS, liveBuildOff: true, cursorsOff: true })
-  expect(withLiveBuild(withLiveCursors(off, false), true)).toEqual({ ...DEFAULTS, cursorsOff: true })
-  for (const bad of [undefined, 1, 'false']) expect(() => withLiveBuild(DEFAULTS, bad)).toThrow()
-})
-
-it('keeps Crew sounds turned off, and says nothing while they are on', () => {
-  const file = join(folder(), 'settings.json')
-  const off = withCrewSounds(DEFAULTS, false)
-  for (const [saved, crewSoundsOff] of [[off, true], [withCrewSounds(off, true), undefined], [{ ...DEFAULTS, crewSoundsOff: 1 }, undefined]] as const) {
-    writeFileSync(file, JSON.stringify({ version: 2, ...saved }))
-    expect(readSettings(file)).toEqual({ ...DEFAULTS, crewSoundsOff })
-  }
-  for (const bad of [undefined, 0, 'true']) expect(() => withCrewSounds(DEFAULTS, bad)).toThrow()
-})
-
-it('keeps the safe zone turned on, and says nothing while it is off, as it is at first', () => {
-  const file = join(mkdtempSync(join(tmpdir(), 'kapecut-settings-')), 'settings.json')
-  const on = withSafeZone(DEFAULTS, true)
-  for (const [saved, safeZone] of [[on, true], [withSafeZone(on, false), undefined], [{ ...DEFAULTS, safeZone: 'yes' }, undefined]] as const) {
-    writeFileSync(file, JSON.stringify({ version: 2, ...saved }))
-    expect(readSettings(file)).toEqual({ ...DEFAULTS, safeZone })
-  }
-  expect(withSafeZone(on, false)).toEqual(DEFAULTS)
-  for (const bad of [undefined, 1, 'true']) expect(() => withSafeZone(DEFAULTS, bad)).toThrow()
-})
-
-it('keeps snapping turned off, and says nothing while it is on', () => {
-  const file = join(folder(), 'settings.json')
-  const off = withSnapping(DEFAULTS, false)
-  for (const [saved, snappingOff] of [[off, true], [withSnapping(off, true), undefined], [{ ...DEFAULTS, snappingOff: 'yes' }, undefined]] as const) {
-    writeFileSync(file, JSON.stringify({ version: 2, ...saved }))
-    expect(readSettings(file)).toEqual({ ...DEFAULTS, snappingOff })
-  }
-  expect(withSnapping(off, true)).toEqual(DEFAULTS)
-  for (const bad of [undefined, 1, 'false']) expect(() => withSnapping(DEFAULTS, bad)).toThrow()
+it('takes no other name for a switch', () => {
+  for (const bad of ['guideSeen', 'theme', '__proto__', '', undefined, ['safeZone']]) expect(() => withSwitch(DEFAULTS, bad, true)).toThrow('no such switch')
 })
 
 it('writes the Settings whole, with no temp file left', async () => {

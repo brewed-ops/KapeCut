@@ -329,7 +329,7 @@ export function wireLive(opened: number, cursors: boolean) {
         arrange()
         menusChanged()
         try {
-          cursors = await kapecut.settings.setLiveCursors(!was)
+          await kapecut.settings.setSwitch('cursorsOff', was)
         } catch (e) {
           cursors = was
           $('export-status').textContent = `Could not save Live cursors: ${errorText(e)}`

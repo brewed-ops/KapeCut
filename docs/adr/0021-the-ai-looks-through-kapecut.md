@@ -24,7 +24,7 @@ heavy Scene, and that wait was the editor's: 1 to 13 Frames a second for as long
 destroyed at its end, with all its memory; Stop destroys it too, so a Scene that never ends hangs nothing else. The windows still share one graphics card, which does one
 thing after the other. So each Scene there draws in pieces of some 8 ms and waits for the card after each (`src/preload/look.ts`, which the window that draws ahead of Play has too, ADR 0025): the same calls, so the same picture, and
 the editor's Frames come in between. That costs the check about an eighth more time. Which Scene it is at goes to the editor as
-`film:at` (its file, its number, how many).
+`agent:look` (its file, its number, how many).
 
 **On disk**, in `.kapecut/film/`: `run.json` (what is next, and the faults), `asks.json` (every request and its answer), and what is laid ready.
 So Go on works after a crash or a dead battery: it begins at the step that was not done. `step` is how far the whole film is: `film`, `look`, `done`, or `left`
