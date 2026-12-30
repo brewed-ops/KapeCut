@@ -101,7 +101,7 @@ export function problemView(agent: ProgramName, why: Problem): { title: string; 
     'sign-in': { title: 'Not signed in yet', text: `The sign-in to ${name} was not finished.`, button: 'Open the page again', does: 'again' },
     'wrong-plan': {
       title: 'This plan does not work here',
-      text: agent === 'claude' ? 'Claude needs a paid plan, and this account does not show one.' : 'This ChatGPT account’s plan does not work here.',
+      text: agent === 'claude' ? 'Claude needs a paid plan, and this account does not show one.' : `This ${name} account’s plan does not work here.`,
       button: 'Pick another',
       does: 'pick',
     },

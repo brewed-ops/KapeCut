@@ -52,13 +52,13 @@ test('there and signed in: it goes on and the dialog is never seen', () =>
     }
   }))
 
-test('two choices; the sign-in page closed, opened again and done; no internet; wrong plan; then Settings names it and changes it', () =>
+test('the choices; the sign-in page closed, opened again and done; no internet; wrong plan; then Settings names it and changes it', () =>
   inRoot(async (root) => {
     const { app, page, dialog, pc } = await start(root, (pc) => (pc.has('codex'), pc.has('claude')))
     try {
       await ready(page)
       await ask(page)
-      await expect(dialog.locator('#connect-ai-choices button b')).toHaveText(['ChatGPT', 'Claude'])
+      await expect(dialog.locator('#connect-ai-choices button b')).toHaveText(['ChatGPT', 'Claude', ...(process.platform === 'darwin' ? ['Google'] : []), 'Use an API key'])
       await expect(dialog).toContainText('A free account may be enough')
       await expect(dialog).toContainText('Needs a paid plan, not the free one')
       await expect(dialog).toContainText('29 December 2026')

@@ -41,6 +41,8 @@ main answers only that window's top page, and a dialog, a new window or a page o
 | Claude Code | file tools: the Project and the instructions. Commands: nothing in the home folder but those, the run's temp folder and the programs they start | file tools as on a Mac, no commands |
 | Codex 0.138 or newer | a permission profile: the Project, the instructions, the temp folder, the system and the programs | **all the user can read** |
 | Codex, older | **all the user can read** | the same |
+| Google's Antigravity CLI (ADR 0028) | the Project and the instructions, no commands | not offered |
+| A model by API key (ADR 0028) | the Project and the instructions, no commands | the same |
 
 - **Not solved: Codex on Windows, and an older one.** It writes in the Project only, as before, but can read other files. Its makers say profiles work on Windows; that
   was not tried, and a run that does not start there is worse to find out from users. No other version is refused.
@@ -56,7 +58,7 @@ breaks for whoever steers their AI by a variable of another name: a line in `ITS
 
 **On Windows** a plain program name is looked for on PATH only, never first in the folder it works in, which is the Project.
 
-**Try it again with each new version** of the two programs: `node scripts/check-ai-reads.mjs`. It starts the installed ones with KapeCut's own flags against a
+**Try it again with each new version** of the programs: `node scripts/check-ai-reads.mjs`, and `node scripts/check-ai-reads.mjs agy` for Google's. It starts the installed ones with KapeCut's own flags against a
 server of its own, so no model and no account is used, and says what was reached. Tried on 2026-12-30 with Claude Code 2.1.358 and Codex 0.178.0, 0.138.0 (all as in the table) and 0.137.0 (runs, and reads all).
 
 Considered: Scenes on an origin of their own. The app draws, checks and exports them by calling into the page (ADR 0001, 0002), at every Frame: all of that would become messages.

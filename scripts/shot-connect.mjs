@@ -1,11 +1,12 @@
 // Screenshots of Connect your AI (#112), with stand-in programs and a stand-in installer in a temp home (Mac and Linux).
 // Usage: npm run build, then node scripts/shot-connect.mjs [outDir]   (default: test-results/connect)
-// choose, download, setup, sign-in, the problems (offline, blocked, full, install, sign-in-not, plan-claude, plan-chatgpt), settings and
-// change, each in dark and light; choose and sign-in also at 1000 x 600 (-min) and in coffee and glass.
+// choose, key (the form; -other: an address of one's own, -wrong: a key that is not taken), key-blind, download, setup, sign-in, the problems (offline, blocked, full, install, sign-in-not, plan-claude, plan-chatgpt), settings and
+// change, each in dark and light; choose, key and sign-in also at 1000 x 600 (-min) and in coffee and glass.
 import { mkdirSync, mkdtempSync, realpathSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { launch } from './launch.mjs'
+import { says, standInChat } from '../src/main/stand-in-chat.ts'
 import { standInComputer } from '../src/main/stand-in-connect.ts'
 
 const out = resolve(process.argv[2] ?? 'test-results/connect')
@@ -14,7 +15,9 @@ const root = realpathSync(mkdtempSync(join(tmpdir(), 'kapecut-shot-')))
 const pc = standInComputer(root)
 pc.has('codex')
 pc.signedIn('codex')
-const app = await launch('', { userData: join(root, 'user'), env: { PATH: `${pc.bin}:/usr/bin:/bin`, HOME: pc.home, STAND_IN_HOME: pc.home } })
+let takes = false
+const chat = await standInChat((body) => (!takes ? { status: 401, body: { error: { message: 'no such key' } } } : JSON.stringify(body.messages).includes('Which colour') ? { status: 400, body: { error: { message: 'image input is not supported' } } } : says('yes')))
+const app = await launch('', { userData: join(root, 'user'), args: ['--use-mock-keychain'], env: { PATH: `${pc.bin}:/usr/bin:/bin`, HOME: pc.home, STAND_IN_HOME: pc.home } })
 try {
   const page = await app.firstWindow()
   await page.setViewportSize({ width: 1280, height: 900 })
@@ -42,6 +45,24 @@ try {
   await ask({ change: true })
   await title('Pick your AI')
   await shoot('choose', true)
+  await button(/^Use an API key/)
+  await shoot('key', true)
+  await dialog.getByLabel('Service').selectOption('Another one')
+  await dialog.getByLabel('Address').fill(chat.address)
+  await dialog.getByRole('textbox', { name: 'Model' }).fill('small-model')
+  await dialog.getByLabel('Key', { exact: true }).fill('stand-in-key')
+  await shoot('key-other', true)
+  await button('Check and use it')
+  await dialog.locator('#connect-ai-status', { hasText: 'did not take' }).waitFor({ timeout: 15_000 })
+  await shoot('key-wrong')
+  takes = true
+  await button('Check and use it')
+  await title('small-model is ready')
+  await shoot('key-blind')
+  await button('Go on')
+  await dialog.waitFor({ state: 'hidden' })
+  await ask({ change: true })
+  await title('Pick your AI')
   pc.set('how-install', 'slow')
   await button(/^Claude/)
   await dialog.locator('#connect-ai-status', { hasText: 'MB so far' }).waitFor({ timeout: 15_000 })
@@ -74,7 +95,7 @@ try {
   await dialog.waitFor({ state: 'hidden' })
   await page.locator('#menus').getByRole('menuitem', { name: 'File', exact: true }).click()
   await page.locator('#menus').getByRole('menuitem', { name: 'Settings...' }).click()
-  await page.locator('#your-ai', { hasText: 'ChatGPT, signed in' }).waitFor({ timeout: 15_000 })
+  await page.locator('#your-ai', { hasText: 'small-model, with your key' }).waitFor({ timeout: 15_000 })
   await page.waitForTimeout(700)
   await shoot('settings')
   await page.locator('#change-ai').click()
@@ -82,4 +103,5 @@ try {
   await shoot('change')
 } finally {
   await app.close()
+  await chat.close()
 }

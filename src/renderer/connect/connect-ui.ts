@@ -80,7 +80,7 @@ function show(look: Connected, after: Ask['after'], to?: AgentName) {
     const { not } = pickSays(look)
     const ready = CHOICES.filter((c) => look.states[c.agent] === 'ready')
     if (look.picked && not && ready.length) say({ title: `${nameOf(look.picked)} ${not === 'not signed in' ? 'is not signed in' : not}`, text: `${nameOf(ready[0].agent)} is ready, so you can go on with it. Or ${look.picked === 'key' ? 'put in your key' : `sign in to ${nameOf(look.picked)}`} again.` })
-    else if (ready.length) say({ title: 'Pick your AI', text: ready.length > 1 ? `${ready.length > 2 ? 'All of these' : 'Two of these'} are ready. KapeCut keeps your pick, and you can change it at any time.` : 'You can change it at any time.' })
+    else if (ready.length) say({ title: 'Pick your AI', text: ready.length > 1 ? `${['Two', 'Three', 'All'][ready.length - 2]} of these are ready. KapeCut keeps your pick, and you can change it at any time.` : 'You can change it at any time.' })
     else say({ title: 'Connect your AI', text: 'KapeCut gets it from its maker, then a sign-in page opens. You use your own account.' })
     choices.hidden = read.hidden = false
     if (ready.length > 1 && !look.picked) title.focus() // an Enter still held down picks nothing
@@ -90,7 +90,7 @@ function show(look: Connected, after: Ask['after'], to?: AgentName) {
   const askKey = (wrong = '') => {
     turn++
     const { key } = look
-    say({ title: 'Use an API key', text: 'A key lets KapeCut work with an AI service in your name. It is kept on this computer, locked by the system.', status: wrong, button: 'Check and use it' })
+    say({ title: 'Use an API key', text: 'A key lets KapeCut work with an AI service in your name. It stays on this computer and goes to that service only.', status: wrong, button: 'Check and use it' })
     form.el.hidden = false
     form.begin(key)
     press = () => void tryKey()
