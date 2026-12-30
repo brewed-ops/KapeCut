@@ -129,4 +129,14 @@ e2e and shots keep the KapeCut window see-through, click-through and unfocused; 
 
 ## License
 
-MIT, except the icons in `src/renderer/icons.ts` (Jiggicons, licensed for KapeCut only). See [LICENSE](LICENSE).
+KapeCut is free, and its code is open for anyone to read and change. **You may not sell it.**
+
+| You may | You may not |
+|---|---|
+| Use it for anything, paid client work included | Sell KapeCut |
+| Sell the videos you make with it | Sell your changed version of it |
+| Change it, and share your version for free | Sell a service that is mostly KapeCut |
+
+These are the MIT License with the [Commons Clause](https://commonsclause.com/), so it is "source available" and not "open source"
+in the strict sense. Versions 0.0.5 and older stay under the MIT License alone. The icons in `src/renderer/icons.ts` (Jiggicons) are
+licensed for KapeCut only. The terms that count are in [LICENSE](LICENSE).

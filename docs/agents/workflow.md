@@ -1,10 +1,8 @@
 # Workflow: from /implement to merge
 
-Map of the whole loop: `C:\Users\kvill\Downloads\matt-pocock-skills-map.html` (Kenneth's machine).
-
 1. `/implement` one ticket per fresh session, test first.
 2. Review twice:
-   - `/mattpocock-skills:code-review` checks standards and spec.
+   - One pass checks the change against `CODING_STANDARDS.md` and its issue.
    - The built-in `/code-review` hunts bugs: it caught float and async-race bugs the first pass missed.
    - Built-in `/code-review` reviews the main checkout. From a worktree, commit first, then pass the branch:
      `code-review feat/<n>-<slug>`.
