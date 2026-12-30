@@ -484,6 +484,20 @@ const motion = (() => {
     for (const [k, color] of day ? rims : [[1.2, C.navy], [1.1, '#4f9fb8'], [1.035, '#c9f1f5'], [1, sky]]) (g.fillStyle = color), g.fill(shape(k), 'evenodd')
     g.restore()
   }
+  /** What draw(g) draws, px soft: drawn sharp on a sheet of its own first, so that it is made soft once and not at every letter. */
+  const blurred = (g, px, draw) => {
+    if (px <= 0) return draw(g)
+    const c = sheet('soft').getContext('2d')
+    c.setTransform(1, 0, 0, 1, 0, 0)
+    c.clearRect(0, 0, c.canvas.width, c.canvas.height)
+    c.setTransform(g.getTransform())
+    draw(c)
+    g.save()
+    g.setTransform(1, 0, 0, 1, 0, 0)
+    g.filter = `blur(${px * scale}px)`
+    g.drawImage(c.canvas, 0, 0)
+    g.restore()
+  }
   const line = (g, text, x, y, size, color, { weight = 500, alpha = 1, align = 'left' } = {}) => {
     g.save()
     font(g, size, weight)
@@ -500,5 +514,5 @@ const motion = (() => {
     const t = new URLSearchParams(location.search).get('t')
     if (t !== null) window.ready.then(() => window.renderAt(Number(t)), (e) => (document.body.textContent = `window.ready failed: ${e}`))
   }
-  return { get ready() { return ready() }, page, film, yours, still, C, clamp, mix, smooth, out, into, both, hash, spring, ringing, along, blend, rgb, spot, font, lay, say, dawn, line, get scale() { return scale } }
+  return { get ready() { return ready() }, page, film, yours, still, C, clamp, mix, smooth, out, into, both, hash, spring, ringing, along, blend, rgb, spot, font, lay, say, dawn, line, blurred, get scale() { return scale } }
 })()

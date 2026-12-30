@@ -59,24 +59,27 @@
                 g.translate(p.x + p.w / 2, p.y + p.h / 2)
                 g.rotate(p.turn)
                 const blur = Math.abs(z - 1) * S * 0.006 + (p.zoom > 1.4 ? S * 0.004 : 0)
-                if (blur > S * 0.0012) g.filter = `blur(${blur * motion.scale}px)`
-                g.globalAlpha = p.k * mix(1, 0.6, p.passed)
-                const left = -p.w / 2 + p.h * 0.24
-                const m = p.h * 0.52
-                g.fillStyle = NOTES[p.i][2]
-                g.beginPath()
-                g.roundRect(left, -m / 2, m, m, m * 0.3)
-                g.fill()
-                motion.line(g, who?.[0] ?? '', left + m / 2, m * 0.2, m * 0.56, '#0b0c10', { weight: 700, align: 'center' })
-                motion.line(g, who ?? '', left + m + p.h * 0.2, -p.h * 0.055, notes.size * z * 0.86, notes.color, { weight: 600 })
-                motion.line(g, what ?? '', left + m + p.h * 0.2, p.h * 0.235, notes.size * z * 0.86, notes.color, { weight: 450, alpha: 0.72 })
-                // the number that goes up
-                if (p.passed < 0.5 && p.s > 0.5) {
-                  g.fillStyle = C.red
+                motion.blurred(g, blur > S * 0.0012 ? blur : 0, (g) => {
+                  g.save()
+                  g.globalAlpha = p.k * mix(1, 0.6, p.passed)
+                  const left = -p.w / 2 + p.h * 0.24
+                  const m = p.h * 0.52
+                  g.fillStyle = NOTES[p.i][2]
                   g.beginPath()
-                  g.arc(p.w / 2 - p.h * 0.08, -p.h / 2 + p.h * 0.06, p.h * 0.17 * spring(p.s - 0.5, 18, 8), 0, 7)
+                  g.roundRect(left, -m / 2, m, m, m * 0.3)
                   g.fill()
-                }
+                  motion.line(g, who?.[0] ?? '', left + m / 2, m * 0.2, m * 0.56, '#0b0c10', { weight: 700, align: 'center' })
+                  motion.line(g, who ?? '', left + m + p.h * 0.2, -p.h * 0.055, notes.size * z * 0.86, notes.color, { weight: 600 })
+                  motion.line(g, what ?? '', left + m + p.h * 0.2, p.h * 0.235, notes.size * z * 0.86, notes.color, { weight: 450, alpha: 0.72 })
+                  // the number that goes up
+                  if (p.passed < 0.5 && p.s > 0.5) {
+                    g.fillStyle = C.red
+                    g.beginPath()
+                    g.arc(p.w / 2 - p.h * 0.08, -p.h / 2 + p.h * 0.06, p.h * 0.17 * spring(p.s - 0.5, 18, 8), 0, 7)
+                    g.fill()
+                  }
+                  g.restore()
+                })
                 g.restore()
               }
             },

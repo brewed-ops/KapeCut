@@ -194,6 +194,22 @@ const motion = (() => {
     }
     return g.canvas
   }
+  /**
+   * Draws something soft in one colour, px (of the canvas) soft. As the shadow of a thing that stands outside the picture: it looks as with
+   * `filter`, which costs a layer as large as the picture for each letter and stroke, and is a tenth of the work.
+   */
+  const soft = (g, px, color, draw) => {
+    const away = 4 * g.canvas.width
+    g.save()
+    g.setTransform(new DOMMatrix([1, 0, 0, 1, -away, 0]).multiply(g.getTransform()))
+    g.shadowColor = color
+    g.shadowBlur = 2 * px
+    g.shadowOffsetX = away
+    g.shadowOffsetY = 0
+    g.fillStyle = g.strokeStyle = '#000'
+    draw()
+    g.restore()
+  }
   /** Draws with the map's own measures (its width is 1) under a camera: view = { x, y (the point in the middle), zoom (map width by picture width), turn, cx, cy }. */
   const under = (g, view, draw) => {
     const { x, y, zoom, turn = 0, cx = W / 2, cy = H / 2 } = view
@@ -270,10 +286,8 @@ const motion = (() => {
         g.clip(path)
         g.globalCompositeOperation = 'screen'
         g.globalAlpha = k * 0.5
-        g.filter = `blur(${0.008 * view.zoom * S * scale}px)`
-        g.strokeStyle = blend(color, '#ffffff', 0.25)
         g.lineWidth = 0.014
-        g.stroke(path)
+        soft(g, 0.008 * view.zoom * S * scale, blend(color, '#ffffff', 0.25), () => g.stroke(path))
         g.restore()
         const long = M.provinces[id][0].length * 0.0045
         g.save()
@@ -579,13 +593,22 @@ const motion = (() => {
       g.scale(big, big)
       g.globalAlpha = clamp(k * 1.5)
       const blur = (1 - k) * l.size * 0.16
-      if (blur > 0.4) g.filter = `blur(${blur * scale}px)`
       font(g, l.size, face)
-      g.shadowColor = 'rgba(0,0,0,.55)'
-      g.shadowBlur = l.size * 0.16 * scale
-      g.shadowOffsetY = l.size * 0.05 * scale
-      g.fillStyle = part.color
-      g.fillText(char, -w / 2, l.cap / 2)
+      const put = () => g.fillText(char, -w / 2, l.cap / 2)
+      if (blur > 0.4) {
+        // not sharp yet: its shadow first, then itself, both soft
+        g.save()
+        g.setTransform(new DOMMatrix([1, 0, 0, 1, 0, l.size * 0.05 * scale]).multiply(g.getTransform()))
+        soft(g, Math.hypot(l.size * 0.08, blur) * scale, 'rgba(0,0,0,.55)', put)
+        g.restore()
+        soft(g, blur * scale, part.color, put)
+      } else {
+        g.shadowColor = 'rgba(0,0,0,.55)'
+        g.shadowBlur = l.size * 0.16 * scale
+        g.shadowOffsetY = l.size * 0.05 * scale
+        g.fillStyle = part.color
+        put()
+      }
       g.restore()
     })
   }
