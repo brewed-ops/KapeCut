@@ -40,7 +40,7 @@ import type { Brief } from '../renderer/new-project/brief'
 import { writeSession } from './session-file'
 import { handleTemplates, serveTemplates } from './template-bridge'
 import { handleUpdates } from './updates'
-import { blurs, ground, readSettings, withIdleMinutes, withLiveCursors, withSafeZone, withSnapping, withTheme, writeSettings, type Settings } from './settings'
+import { blurs, ground, readSettings, withIdleMinutes, withCrewSounds, withLiveCursors, withSafeZone, withSnapping, withTheme, writeSettings, type Settings } from './settings'
 import { runInstall } from './terminal'
 import { ABOUT, sourceFor, videoTools, type Source } from './video-tools'
 import { allPass, installSkill, makersFirst, mediaChecks, refreshPath, runChecks, skillState, withInstallDirs, withWindowsInstallDirs, type Checks } from './setup-checks'
@@ -393,7 +393,7 @@ app.whenReady().then(async () => {
   makersFirst(settings.renewed)
   // e2e and shots set KAPECUT_GUIDE_SEEN=1 (scripts/ready-env.mjs): every launch has a fresh profile, so the Guide
   // would open over the editor in each; guide.e2e.ts clears it to test the first launch.
-  handle('settings:get', () => ({ ...settings, guideSeen: settings.guideSeen || process.env.KAPECUT_GUIDE_SEEN === '1' }))
+  handle('settings:get', () => ({ ...settings, guideSeen: settings.guideSeen || process.env.KAPECUT_GUIDE_SEEN === '1', ...(process.env.KAPECUT_HIDDEN === '1' && process.env.KAPECUT_CREW_SOUNDS !== '1' && { hushed: true as const }) })) // hushed: a hidden run is never heard
   // The window's ground before CSS paints: kept on the theme's --bg, also when System follows an OS change. Glass (#20)
   // blurs the desktop behind a clear ground, switched live: Windows acrylic, Mac vibrancy, none on Linux.
   // Off where the OS cannot blur or the user asked for less transparency: there Glass is solid ink. Set on a change only.
@@ -426,6 +426,7 @@ app.whenReady().then(async () => {
     return theme
   })
   handle('settings:live-cursors', async (_e, on: unknown) => !(await save(withLiveCursors(settings, on))).cursorsOff) // the Crew menu (#76)
+  handle('settings:crew-sounds', async (_e, on: unknown) => !(await save(withCrewSounds(settings, on))).crewSoundsOff) // the Crew menu (ADR 0026)
   handle('settings:snapping', async (_e, on: unknown) => !(await save(withSnapping(settings, on))).snappingOff) // the Timeline's Snap button (#95)
   handle('settings:safe-zone', async (_e, on: unknown) => (await save(withSafeZone(settings, on))).safeZone === true) // the toggle by the Stage (#88)
   // The Guide opened by itself once (#27): never again.

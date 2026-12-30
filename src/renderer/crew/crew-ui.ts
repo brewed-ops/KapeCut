@@ -1,5 +1,6 @@
 import { $ } from '../dom'
 import { drawCursors, drawDock, tagWidths, wordWidths, type Look, type Words } from './draw'
+import { sounds } from './sound-ui'
 import { createCrew, CURSORS, MEMBERS, settled, step, tap, type CursorId, type Goal, type Pace, type Point, type World } from './motion'
 
 /** A place in window px, or a function asked for it on every Frame, for one that moves. null from it sends the cursor home. */
@@ -10,7 +11,9 @@ export type Cast = {
   /** Every Frame, before the Crew moves: the seconds since the last one, and back where each cursor goes. */
   step(seconds: number): World['goals']
   /** After it moved, under the cursors, on the canvas over the window. */
-  paint(g: CanvasRenderingContext2D): void
+  paint(g: CanvasRenderingContext2D, look: Look): void
+  /** Nothing is over the window now. */
+  bare?(): boolean
   /** Last: what it changes in the page. Changed any earlier, the canvases' text would wait for its new styles. */
   draw(): void
 }
@@ -57,6 +60,7 @@ export const crew = {
   /** A press where the cursor is. power 1 throws sparks, less only a ring; mark false only dips the arrow. */
   tap(id: CursorId, power?: number, mark?: boolean) {
     state = tap(state, id, power, mark)
+    heard(id, power ?? 1, mark ?? true)
   },
   setPace(p: Pace) {
     pace = p
@@ -103,6 +107,22 @@ export const crew = {
   stats: () => ({ frames, scriptMs, running: running !== 0 }),
 }
 
+/** What a press of live work sounds like: a letter, something taken hold of, or something set down. */
+function heard(id: CursorId, power: number, mark: boolean) {
+  const { x, member } = state.cursors[CURSORS.findIndex((k) => k.id === id)]
+  const down = mark && power >= 0.65
+  sounds.live(!mark ? 'click' : !down ? 'tick' : member === 0 ? 'jug' : 'bubble', { gain: !mark ? 0.3 : down ? 0.5 : 0.25, rate: 0.94 + 0.03 * member, pan: panAt(x) })
+}
+const panAt = (x: number) => Math.max(-0.8, Math.min(0.8, (x / innerWidth - 0.5) * 1.5))
+const FAST = 1100 // px a second: from here on one hears a cursor fly
+let flying = 0
+/** The first one to set off fast is heard, and not again while any is. */
+function flight() {
+  const all = state.cursors.filter((c) => !c.docked && Math.hypot(c.vx, c.vy) > FAST)
+  if (all.length && !flying) sounds.live('flit', { gain: 0.3, pan: panAt(all[0].x) })
+  flying = all.length
+}
+
 /** Starts the clock, unless it runs or someone else holds it. */
 function wake() {
   if (running || held) return
@@ -139,7 +159,7 @@ function look(): Look {
   if (styled) return styled
   const css = getComputedStyle(document.documentElement)
   const token = (name: string) => css.getPropertyValue(name).trim()
-  return (styled = { colours: MEMBERS.map((m) => token(`--crew-${m}`)), ink: token('--on-crew'), font: `600 11px ${token('--sans')}` })
+  return (styled = { colours: MEMBERS.map((m) => token(`--crew-${m}`)), ink: token('--on-crew'), font: `600 11px ${token('--sans')}`, accent: token('--accent'), bright: token('--replay-text'), dark: parseInt(token('--bg').slice(1, 3), 16) < 128 })
 }
 
 const memberOf = (id: CursorId) => CURSORS.find((c) => c.id === id)!.member
@@ -160,13 +180,14 @@ function frame(seconds: number, real = seconds) {
   const dots = fresh($('crew-dots') as HTMLCanvasElement, dock.width, dock.height)
   const tags = tagWidths(dots, style)
   state = step(state, { goals, seats: seats.map((s) => ({ x: s.x + dock.x, y: s.y + dock.y })), pointer, view, pace, still: calm.matches, tags, wide: wordWidths(dots, says, tags, memberOf, style), loads: cast ? undefined : turn?.loads() }, seconds)
+  if (!cast) flight()
   Object.assign(drawnWords, says)
   drawDock(dots, state, seats, style)
   const layer = $('crew-layer') as HTMLCanvasElement
-  layer.hidden = !cast && !turn && !state.rings.length && !state.sparks.length && state.cursors.every((c) => c.docked)
+  layer.hidden = (!cast || !!cast.bare?.()) && !turn && !state.rings.length && !state.sparks.length && state.cursors.every((c) => c.docked)
   if (!layer.hidden) {
     const g = fresh(layer, view.w, view.h)
-    cast?.paint(g)
+    cast?.paint(g, style)
     if (!cast) turn?.paint(g, style)
     drawCursors(g, state, view, tags, style, cast ? {} : drawnWords)
   }

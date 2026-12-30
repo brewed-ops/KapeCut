@@ -17,7 +17,7 @@ there as a variable before any UI uses it.
   What floats over them (Settings, Guide, a confirm) has rounder corners, `--radius-float`, and a shadow.
 - Main button: solid amber, dark text, 6 px corners.
 - Pixel KAPE stands beside the windows, not inside a card.
-- Colour stays flat: no glow, no gradient on text, no second accent colour. The Lane and Crew colours are not accents.
+- Colour stays flat: no glow, no gradient on text, no second accent colour. One exception to "no glow": [the Crew's light](#the-crew-at-work). The Lane and Crew colours are not accents.
 
 A working page in this exact look, with the tokens and the grain tile embedded:
 `C:\Users\kvill\Downloads\matt-pocock-skills-map.html` (Kenneth's machine).
@@ -64,8 +64,12 @@ What a cursor does (#118) is in its tag, beside its name, in the same type: at m
 - Between two things heard a cursor rests where the last work was. It never wanders to look busy.
 - The Scene being written or checked has its Strip lit (`data-now`), also among the Scenes still to come.
 - "Follow your AI" stands in the bar under the picture, only once the user has taken over. The picture keeps its size.
-- A Replay build names what is being placed, and that it is a replay, in the Stage's title row: nothing is written over the
-  picture, whose first line is often a big title.
+- **Light** (ADR 0026): a fast cursor leaves a ribbon of light in its member's colour. A Replay build has more of it: rings where a Scene lands, shapes that sweep the
+  window in the film's own light colours, rays at the burst. Always a line with a pale core, gone within a second, never a glow behind a panel or text. It adds up on
+  Dark and Glass; on Light and Coffee it is the deep colour round a pale core.
+- What is fast in a Replay build is smeared along its way. What is slow is sharp.
+- That it is a replay is said in the Stage's title row, never over the picture, whose first line is often a big title.
+- The Crew's sounds are short, round and small: pops, clicks, ticks, air. No boom, no sub bass, no long whoosh. Each is on its picture and on its side.
 
 ## Selection
 

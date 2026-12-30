@@ -1,17 +1,18 @@
 import { kapecut } from '../bridge'
 import { colour, type Kind } from '../code/colour'
 import { crew } from '../crew/crew-ui'
-import { clamp, type CursorId, type Goal, type World } from '../crew/motion'
+import type { Look } from '../crew/draw'
+import type { Sounds } from '../crew/sound-ui'
 import { $ } from '../dom'
 import { askFirst, menusChanged, provide } from '../menus/commands'
-import { partOf, peaks, secondsOf, type PlacedLane } from '../viewer/audio'
+import { partOf, secondsOf, type PlacedLane } from '../viewer/audio'
 import { playSound } from '../viewer/sounds'
 import { fullColour, PART_LANES, type FilmPart } from '../viewer/parts'
 import type { Size } from '../viewer/project'
 import type { createTransport } from '../viewer/transport'
-import { makePictures, type Pictures } from './pictures'
-import { planReplay, PLAY_AT, replayAt, tapsIn, type ClipShow, type Film, type Plan, type Show, type Spot } from './replay'
-import { wireStage } from './stage'
+import { createLight, type Pic } from './light'
+import { gather, type Ask } from './pictures'
+import { clamp, clipAt, cuesIn, out3, panOf, PLAY_AT, planReplay, replayAt, type Film, type Plan, type Rect, type Room, type Show } from './replay'
 
 type Wiring = {
   tr: ReturnType<typeof createTransport>
@@ -29,12 +30,11 @@ type Wiring = {
   /** Brings a panel to the front, by its id. */
   front(id: string): void
   urlOf(file: string): string
-  /** The Scene time on the Stage at a Project time. */
-  moment(time: number): number
-  /** Draws a Scene's own page at a Scene time and gives its canvas. Throws when it cannot. */
-  frame(file: string, t: number): Promise<HTMLCanvasElement>
-  /** When the page the viewer draws has drawn its last. */
-  drawn(): Promise<unknown>
+  /** One moment of the film, drawn where it is in nobody's way. */
+  picture: Ask
+  /** Another number each time the Stage has a new picture of the film itself. */
+  drawn(): number
+  sounds: Sounds
 }
 
 const LANES = ['scenes', ...PART_LANES] as const
@@ -44,15 +44,16 @@ const LOG_ROWS = 14
 const AHEAD = 4 // Scenes whose code is made ready before they come
 const FIRST = 40 // and before the key: with more, each is there too short to notice
 const CUT = 200 // characters of a line: more never fits the panel
-const DEEP = 300_000 // characters: colouring reads a file from its start, so code further in stays plain
-const PEAKS_PER_SECOND = 20
+const DEEP = 40_000 // characters: colouring reads a file from its start, so code further in stays plain
+const EARLY = 6 // Frames a sound is given to the sound card before it is due
+const FADE = 0.14 // s in which the sounds go before the film's own comes in
+const HOME = 360 // ms, --dur-s and a Frame: the film is back in its panel
 /** Commands that change nothing of what a replay shows. */
-const CALM = ['mute', 'loop', 'live-cursors', 'connect', 'guide', 'settings', 'fix-prompt', 'parts-prompt', 'editable-prompt', 'restyle-prompt', 'copy', 'select-all', 'replay-build']
+const CALM = ['mute', 'loop', 'live-cursors', 'crew-sounds', 'connect', 'guide', 'settings', 'fix-prompt', 'parts-prompt', 'editable-prompt', 'restyle-prompt', 'copy', 'select-all', 'replay-build']
 /** What takes no click or key until the film plays. */
 const ASIDE = '.side, #note-tools, #connect-bar, #transport, #zoom, #tl-body, #code, #motion, #parts, #crew-log, #notes'
-const WORDS = { empty: 'Replay', press: 'Replay, crew building', build: 'Replay, crew building', back: 'Replay, back to the start', play: 'Replay, playing' }
+const WORDS = { empty: 'Replay', press: 'Replay, crew building', build: 'Replay, crew building', back: 'Replay, back to the start', burst: 'Replay, playing', play: 'Replay, playing' }
 
-type Rect = { x: number; y: number; w: number; h: number }
 const rectOf = (el: Element | null | undefined): Rect | null => {
   const r = el?.checkVisibility({ visibilityProperty: false }) ? el.getBoundingClientRect() : null
   return r && r.width && r.height ? { x: r.x, y: r.y, w: r.width, h: r.height } : null
@@ -69,15 +70,20 @@ type Typed = { rows: HTMLElement[]; chars: number[]; total: number; at: number }
  */
 export function wireReplay(o: Wiring) {
   const { tr } = o
-  const [main, stage, button, state, track, scroll, playhead] = ['main', 'stage', 'replay', 'replay-state', 'tl-track', 'tl-scroll', 'playhead'].map($)
+  const [main, stage, button, state, track, scroll] = ['main', 'stage', 'replay', 'replay-state', 'tl-track', 'tl-scroll'].map($)
   const layer = Object.assign(document.createElement('div'), { id: 'replay-stage', hidden: true })
-  layer.innerHTML = `<canvas class="film" aria-hidden="true" hidden></canvas><div class="cover"><span class="eyebrow">Empty Stage</span><p class="wait" role="status"></p><p class="done" aria-hidden="true"></p><button class="key" aria-label="Return: replay the build">return \u21b5</button><p class="offer">to replay the build</p></div>`
+  layer.innerHTML = `<canvas class="film" aria-hidden="true" hidden></canvas><div class="cover"><span class="eyebrow">Empty Stage</span><button class="key" aria-label="Return: replay the build">return \u21b5</button><p class="offer">to replay the build</p></div>`
   stage.append(layer)
-  // Which piece is being placed, and that this is a replay: in the Stage's title row, never over the picture
+  // That this is a replay: in the Stage's title row, never over the picture
   const now = Object.assign(document.createElement('div'), { id: 'replay-now' })
-  now.innerHTML = '<div class="chips" aria-hidden="true"></div><span class="badge">Replay<span>, crew building</span></span>'
+  now.innerHTML = '<span class="badge">Replay<span>, crew building</span></span>'
   $('note-tools').parentElement!.append(now)
-  const [cover, key, wait, done, offer] = ['.cover', '.key', '.wait', '.done', '.offer'].map((s) => layer.querySelector<HTMLElement>(s)!)
+  // Round the film once it fills the window: its own colours, far out of focus
+  const ground = Object.assign(document.createElement('canvas'), { id: 'replay-ground', width: 32, height: 18, ariaHidden: 'true', popover: 'manual' })
+  document.body.append(ground)
+  const [cover, key] = ['.cover', '.key'].map((s) => layer.querySelector<HTMLElement>(s)!)
+  const screen = layer.querySelector<HTMLCanvasElement>('.film')!
+  const over = $('crew-layer')
   const codeBox = Object.assign(document.createElement('div'), { className: 'replay-code', ariaHidden: 'true', hidden: true })
   const logBox = Object.assign(document.createElement('ol'), { className: 'replay-log', ariaHidden: 'true', hidden: true })
   $('code').append(codeBox)
@@ -85,7 +91,7 @@ export function wireReplay(o: Wiring) {
 
   let run: ReturnType<typeof begin> | null = null
   let running = false // from before begin() draws its first moment
-  let making: Promise<unknown> = Promise.resolve() // a Scene's page may still be drawing a picture after its replay ended
+  let lands: (() => void) | null = null // while the film is on its way back to its panel: puts it there at once
 
   /** Everything of one replay, from the empty window to the end. */
   function begin() {
@@ -100,11 +106,8 @@ export function wireReplay(o: Wiring) {
       const { from, len } = playSound(lane, secondsOf(lane) ?? 0)
       const part = partOf(lane, { from, len })
       if (!part || !len || start >= film.duration) return []
-      const { buffer } = part
-      const at = (t: number) => Math.round((t - part.at) * buffer.sampleRate)
-      const channels = Array.from({ length: buffer.numberOfChannels }, (_, c) => buffer.getChannelData(c).subarray(at(from), at(from + len)))
       const pieces = all.filter((l) => l.entry === row).map((l) => ({ start: l.start, end: l.start + playSound(l, secondsOf(l) ?? 0).len }))
-      return [{ row, pieces, sound: { name: file, start, end: start + len, peaks: peaks(channels, Math.ceil(len * PEAKS_PER_SECOND)) } }]
+      return [{ row, pieces, sound: { name: file, start, end: start + len } }]
     })
     const plan: Plan = planReplay({ ...film, size: o.size, sounds: heard.map((h) => h.sound) }, calm)
 
@@ -114,16 +117,23 @@ export function wireReplay(o: Wiring) {
     const viewBack = o.showAll()
     const aside = [...main.querySelectorAll<HTMLElement>(ASIDE)].filter((el) => !el.inert)
 
-    let s: number | null = null // seconds since the key, null before it
+    let f: number | null = null // Frames since the key, null before it
+    let waited = 0 // Frames since the window was emptied
     type Step = Show['step'] | 'empty'
     let step: Step = 'empty'
     let show = replayAt(plan, 0)
-    let pictures: Pictures | null = null // null until they are made: no key before that
-    const scenery = wireStage(layer, now.querySelector<HTMLElement>('.chips')!, plan, o.size)
+    const light = createLight(plan)
+    // A Scene's small picture on its strip stands in until a better one is there
+    const small = film.scenes.map((_, i) => {
+      const url = /url\("?(.*?)"?\)/.exec(($('strips').children[i] as HTMLElement | undefined)?.style.backgroundImage ?? '')?.[1]
+      return url ? Object.assign(new Image(), { src: url }) : null
+    })
+    const thumb = (i: number): Pic | null => (small[i]?.complete && small[i].naturalWidth ? small[i] : null)
+    const pictures = gather(plan, o.picture, thumb)
 
     /* The Timeline: its own clips, shown as far as they are built */
     let clips: HTMLElement[] = []
-    let painted: (ClipShow | null | undefined)[] = []
+    let painted: (string | undefined)[] = []
     let dots: { el: HTMLElement; time: number; on?: boolean }[] = []
     let sounds: HTMLElement[] = []
     let blocks: { el: HTMLElement; start: number; end: number }[] = [] // of those rows: a clip's voice has one for each of its pieces
@@ -142,6 +152,7 @@ export function wireReplay(o: Wiring) {
       blocks = heard.flatMap(({ pieces }, i) => [...(sounds[i]?.querySelectorAll<HTMLElement>('.lane') ?? [])].flatMap((el, n) => (pieces[n] ? [{ el, ...pieces[n] }] : [])))
       soundTo = -1
       geo = null
+      light.fresh()
     }
 
     /* Where everything is, read once per layout: no Frame of a replay asks the page to lay out */
@@ -149,66 +160,54 @@ export function wireReplay(o: Wiring) {
     let geo: Geometry | null = null
     function measure() {
       const t = track.getBoundingClientRect()
-      const picture = rectOf(stage)
       const probe = codeBox.querySelector('.probe') ?? codeBox.appendChild(Object.assign(document.createElement('span'), { className: 'probe', textContent: '0'.repeat(100) }))
-      const code = rectOf($('code').classList.contains('behind') ? null : codeBox)
-      const lane = (el: Element | null) => (el ? rectOf(el) : null)
-      return {
-        track: { x: t.x, y: t.y, w: t.width, h: t.height } as Rect,
-        px: t.width / (film.duration || 1),
-        view: rectOf(scroll),
-        lanes: Object.fromEntries(LANES.map((name) => [name, lane(track.querySelector(`[data-lane="${name}"]`))])),
-        rows: film.parts.map(o.clip), // of each Part, as a Lane may have several
-        sounds: sounds.map(lane),
-        picture,
-        k: picture ? picture.w / o.size.w : 1,
-        key: rectOf(key),
-        code,
-        ch: probe.getBoundingClientRect().width / 100,
-        log: rectOf($('crew-log').classList.contains('behind') ? null : logBox),
-        tiles: [...$('scene-list').children].map((el) => rectOf(el)),
-        tileBox: rectOf($('scene-list')),
-        swatches: new Map(([...$('swatches').children] as HTMLElement[]).map((el) => [el.title.split(', ').at(-1)!, rectOf(el)])),
-      }
+      const view = { w: innerWidth, h: innerHeight }
+      const timeline = rectOf(scroll) ?? { x: 0, y: view.h * 0.7, w: view.w, h: view.h * 0.3 }
+      const picture = rectOf(stage) ?? { x: view.w * 0.3, y: view.h * 0.1, w: view.w * 0.4, h: view.h * 0.4 }
+      const px = t.width / (film.duration || 1)
+      const lanes = Object.fromEntries(LANES.map((name) => [name, rectOf(track.querySelector(`[data-lane="${name}"]`))]))
+      const boxes = plan.clips.map(({ lane, start, end }, i): Rect | null => {
+        const own = i < film.scenes.length ? undefined : o.clip(film.parts[i - film.scenes.length])
+        const row = own ? { y: own.top, h: own.bottom - own.top } : lanes[lane]
+        // A Lane of many rows goes on under the fold: what lands there is not seen
+        if (!row || row.y + row.h / 2 > timeline.y + timeline.h || row.y + row.h / 2 < timeline.y) return null
+        const inset = lane === 'scenes' ? 2 : 0
+        return { x: t.x + start * px + inset, y: row.y, w: Math.max(3, (end - start) * px - 2 - inset), h: row.h }
+      })
+      // What is left and right of the Stage; where there is no room beside it, the Stage's own sides
+      const side = (x: number, w: number): Rect => (w > 90 ? { x, y: picture.y, w, h: picture.h } : { x: x < picture.x ? picture.x : picture.x + picture.w * 0.7, y: picture.y, w: picture.w * 0.3, h: picture.h })
+      const [left, right] = [side(8, picture.x - 16), side(picture.x + picture.w + 8, view.w - picture.x - picture.w - 16)]
+      const dock = rectOf($('crew-dock')) ?? { x: view.w / 2, y: 0, w: 0, h: 40 }
+      const tiles = rectOf($('scene-list'))
+      const room: Room = { view, stage: picture, timeline, left, right, from: [middle(tiles && tiles.h > 30 ? tiles : left), middle(timeline), middle(right)], dock: middle(dock), clip: (i) => boxes[i] }
+      return { room, px, key: rectOf(key), code: rectOf($('code').classList.contains('behind') ? null : codeBox), ch: probe.getBoundingClientRect().width / 100 }
     }
     const where = () => (geo ??= measure())
-    /** The row clip i of the plan is in: the Scenes', or its Part's own. */
-    const rowOf = (i: number) => {
-      const g = where()
-      const own = g.rows[i - film.scenes.length]
-      return own ? { y: own.top, h: own.bottom - own.top } : g.lanes[plan.clips[i].lane]
-    }
 
+    /** A clip in the air is drawn over the window, and its own element waits: it is there as soon as it lies still. */
     const paintClips = () => {
-      const { px } = where()
-      for (const [i, c] of show.clips.entries()) {
+      const { room } = where()
+      for (const i of plan.clips.keys()) {
         const el = clips[i]
-        if (!el || c === painted[i]) continue
-        painted[i] = c
-        const { start, end, lane } = plan.clips[i]
-        if (!c) el.style.visibility = 'hidden'
-        else if (c === plan.atRest[i]) for (const p of ['visibility', 'clip-path', 'transform', 'opacity', '--lit']) el.style.removeProperty(p)
-        else {
-          const hidden = lane === 'scenes' ? 4 : 2
-          el.style.visibility = 'visible'
-          el.style.clipPath = c.to < end ? `inset(0 ${Math.max(0, (end - Math.max(c.to, start)) * px - hidden)}px 0 0 round 4px)` : ''
-          el.style.transform = c.open === 1 ? '' : `scaleY(${c.open.toFixed(4)})`
-          el.style.setProperty('--lit', c.lit.toFixed(3))
-          el.style.opacity = c.shown === 1 ? '' : String(c.shown)
-        }
+        const c = f === null ? null : clipAt(plan, room, i, f)
+        const now = !c || c.moves ? 'hidden' : c.shown < 1 ? c.shown.toFixed(2) : ''
+        if (!el || now === painted[i]) continue
+        painted[i] = now
+        el.style.visibility = now === 'hidden' ? now : ''
+        el.style.opacity = now === 'hidden' ? '' : now
       }
-      const to = step === 'empty' || step === 'press' ? 0 : step === 'build' ? show.time : film.duration
+      const to = f === null ? 0 : show.heard * film.duration
       if (to === soundTo) return
       soundTo = to
       for (const d of dots) {
-        const on = step !== 'empty' && step !== 'press' && d.time <= to + 1e-6
+        const on = to > 0 && d.time <= to + 1e-6
         if (d.on !== on) d.el.style.visibility = (d.on = on) ? '' : 'hidden'
       }
       for (const { el, start, end } of blocks) {
         el.style.visibility = to > start ? '' : 'hidden'
-        // Fades in whole with reduced motion; else its wave is drawn out as the playhead goes
-        if (calm) el.style.opacity = to >= film.duration ? '' : String(clamp((to - start) / (0.04 * film.duration)))
-        else el.style.clipPath = to >= Math.min(end, film.duration) ? '' : `inset(0 ${(end - to) * px}px 0 0)`
+        // Fades in whole with reduced motion; else its wave is drawn out
+        if (calm) el.style.opacity = to >= film.duration ? '' : String(clamp((to - start) / (0.2 * film.duration)))
+        else el.style.clipPath = to >= Math.min(end, film.duration) ? '' : `inset(0 ${(end - to) * where().px}px 0 0)`
       }
     }
 
@@ -221,7 +220,7 @@ export function wireReplay(o: Wiring) {
     const paintTiles = () => {
       const empty = step === 'empty' || step === 'press'
       const files = empty ? 0 : Math.ceil(show.filesIn * $('file-list').children.length)
-      const lights = empty ? 0 : new Set(colours.filter((c) => step !== 'build' || c.start <= show.time).map((c) => c.color)).size
+      const lights = empty ? 0 : new Set(colours.filter((c) => step !== 'build' || c.start <= show.heard * film.duration).map((c) => c.color)).size
       const now = [show.scenesIn, files, lights].join()
       if (now === tiles) return
       tiles = now
@@ -250,13 +249,13 @@ export function wireReplay(o: Wiring) {
 
     const typed = new Map<number, Typed | null>() // null while its file is read
     const ranges: [Highlight, StaticRange][] = []
-    let over = false
+    let ended = false
     const prepare = async (scene: number) => {
       if (typed.has(scene) || !film.scenes[scene]) return
       typed.set(scene, null)
       const { file } = film.scenes[scene]
       const text = await fetch(o.urlOf(file), { cache: 'no-store' }).then((r) => (r.ok ? r.text() : ''), () => '')
-      if (over) return
+      if (ended) return
       const found = text.search(/\bPARTS\s*=/)
       const from = text.lastIndexOf('\n', Math.max(0, found >= 0 ? found : text.search(/\brenderAt\s*=/))) + 1
       const first = text.slice(0, from).split('\n').length
@@ -292,10 +291,9 @@ export function wireReplay(o: Wiring) {
       }
     }
     let coded = -1 // the Scene whose code shows
-    let caret = { x: CODE_LEFT, y: LINE / 2 } // from the panel's corner
     const paintCode = () => {
       if (step === 'empty' || step === 'press') return
-      const scene = show.scene
+      const scene = show.code?.scene ?? Math.max(0, film.scenes.length - 1)
       for (let i = scene; i <= scene + AHEAD; i++) void prepare(i)
       const now = typed.get(scene)
       if (!now) return
@@ -311,125 +309,87 @@ export function wireReplay(o: Wiring) {
         const n = Math.min(left, now.chars[i])
         row.style.visibility = left > 0 ? '' : 'hidden'
         row.style.clipPath = n > 0 && n < now.chars[i] ? `inset(0 calc(100% - ${CODE_LEFT}px - ${n}ch) 0 0)` : ''
-        if (n > 0) caret = { x: CODE_LEFT + n * where().ch, y: (i + 0.6) * LINE }
         left -= n
       }
     }
 
-    /* From what a cursor works on to window px */
-    const placeOf = (spot: Spot): Goal | null => {
-      const g = where()
-      const tile = () => {
-        const [t, box] = [g.tiles[show.scene], g.tileBox]
-        if (!t || !box) return g.picture && middle(g.picture, 0.9, 0.9)
-        const at = middle(t, 0.6, 0.6)
-        return { x: at.x, y: clamp(at.y, box.y + 6, box.y + box.h - 6) }
-      }
-      if (spot.on === 'key') return g.key && { x: g.key.x + g.key.w / 2 + 230 * Math.cos(spot.turn), y: g.key.y + g.key.h / 2 + 135 * Math.sin(spot.turn) }
-      if (spot.on === 'lane') {
-        const row = spot.clip === null ? g.lanes[spot.lane] : rowOf(Number(spot.clip))
-        const y = row && row.y + row.h / 2
-        return y === null ? null : { x: g.track.x + spot.time * g.px, y: g.view ? clamp(y, g.view.y + 8, g.view.y + g.view.h - 8) : y, clip: spot.clip } // a Lane of many rows goes on under the fold
-      }
-      if (spot.on === 'sound') {
-        const row = g.sounds[spot.sound]
-        if (!row) return null
-        const view = g.view!
-        const at = { x: g.track.x + spot.time * g.px + 6, y: row.y + row.h / 2 + 5 - Math.min(24, row.h * 0.5) * Math.min(1, spot.height * 1.15) }
-        return { ...at, y: Math.min(at.y, view.y + view.h - 8) } // many Audio files: the row may be under the fold
-      }
-      if (spot.on === 'stage') return g.picture && { x: clamp(g.picture.x + spot.x * g.k, g.picture.x + 8, g.picture.x + g.picture.w - 4), y: clamp(g.picture.y + spot.y * g.k, g.picture.y + 8, g.picture.y + g.picture.h - 14) }
-      if (spot.on === 'swatch') {
-        const swatch = g.swatches.get(spot.color)
-        return swatch ? middle(swatch, 0.6, 0.6) : tile()
-      }
-      if (spot.on === 'code') return g.code ? { x: Math.min(g.code.x + caret.x, g.code.x + g.code.w - 24), y: clamp(g.code.y + caret.y, g.code.y + 8, g.code.y + g.code.h - 12) } : tile()
-      return g.log ? middle(g.log, spot.x, spot.y) : tile()
-    }
-    const goalsOf = () => Object.fromEntries(Object.entries(show.goals).map(([id, spot]) => [id, placeOf(spot)])) as World['goals']
-
-    /* Over the window: the key's rings, the light on a finished clip, a clip's end drawn out to its cursor */
+    /* The Stage: one picture of the film under the cards, another when they have come together */
     const css = getComputedStyle(document.documentElement)
-    const [accent, ...lanes] = ['--accent', ...LANES.map((lane) => `--crew-${lane}`)].map((name) => css.getPropertyValue(name).trim())
-    const colourOf = Object.fromEntries(LANES.map((lane, i) => [lane, lanes[i]]))
-    const ring = css.getPropertyValue('--zone-ring').trim()
-    const paint = (g: CanvasRenderingContext2D) => {
-      if (s === null || calm || step === 'play') return
-      const at = where()
-      if (at.picture && pictures?.scenes[show.scene]) scenery.outline(g, show, at.picture, at.k, colourOf, ring)
-      if (at.key && s < 0.8) {
-        g.strokeStyle = accent
-        g.lineWidth = 1.5
-        for (let i = 0; i < 5; i++) {
-          const q = (s - 0.035 * i) / 0.5
-          if (q <= 0 || q >= 1) continue
-          const d = (1 - (1 - q) ** 4) * (24 + 24 * i)
-          g.globalAlpha = 0.8 * (1 - q)
-          g.beginPath()
-          g.roundRect(at.key.x - d, at.key.y - d, at.key.w + 2 * d, at.key.h + 2 * d, 8 + d * 0.6)
-          g.stroke()
-        }
-      }
-      if (!at.view) return
-      g.save()
-      g.beginPath()
-      g.rect(at.view.x, at.view.y, at.view.w, at.view.h)
-      g.clip()
-      const box = (i: number) => {
-        const { lane, start } = plan.clips[i]
-        const row = rowOf(i)
-        const inset = lane === 'scenes' ? 2 : 0
-        const x = at.track.x + start * at.px + inset
-        return row && { x, y: row.y, w: Math.max(3, (show.clips[i]!.to - start) * at.px - 2 - inset), h: row.h }
-      }
-      for (const [i, c] of show.clips.entries()) {
-        const b = c && c.glint !== null && box(i)
-        if (!b) continue
-        const q = b.x + b.w + 20 - (b.w + 60) * (1 - (1 - c.glint!) ** 4)
-        const light = g.createLinearGradient(q - 22, 0, q + 22, 0)
-        light.addColorStop(0, 'rgb(255 255 255 / 0)')
-        light.addColorStop(0.5, `rgb(255 255 255 / ${0.6 * (1 - c.glint!)})`)
-        light.addColorStop(1, 'rgb(255 255 255 / 0)')
-        g.save()
-        g.globalAlpha = 1
-        g.beginPath()
-        g.roundRect(b.x, b.y + 1, b.w, b.h - 2, 4)
-        g.clip()
-        g.fillStyle = light
-        g.fillRect(b.x, b.y, b.w, b.h)
-        g.restore()
-      }
-      for (const [id, spot] of Object.entries(show.goals)) {
-        if (spot.on !== 'lane' || spot.clip === null) continue
-        const i = Number(spot.clip)
-        const [c, hand] = [show.clips[i], crew.at(id as CursorId)]
-        const b = c && hand && c.to < plan.clips[i].end && box(i)
-        if (!b) continue
-        const end = b.x + b.w
-        const pull = clamp(hand!.x - end + 1, 0, Math.min(30, b.w * 1.5)) // one just grabbed has little to give
-        if (pull < 1.5) continue
-        const m = clamp(hand!.y, b.y + 4, b.y + b.h - 4)
-        const half = (b.h / 2 - 3) * Math.min(1, c.open)
-        const mid = b.y + b.h / 2
-        g.globalAlpha = 1
-        g.beginPath()
-        g.moveTo(end - 3, mid - half)
-        g.quadraticCurveTo(end + pull * 0.35, m - 3, end + pull, m)
-        g.quadraticCurveTo(end + pull * 0.35, m + 3, end - 3, mid + half)
-        g.fillStyle = colourOf[spot.lane]
-        g.fill()
-        g.globalAlpha = c.lit
-        g.fillStyle = 'white'
-        g.fill()
-      }
-      g.restore()
+    const colourOf = Object.fromEntries(LANES.map((lane) => [lane, css.getPropertyValue(`--crew-${lane}`).trim()]))
+    const faces = { view: pictures.view, first: pictures.first, any: pictures.any, thumb, colour: (i: number) => colourOf[plan.clips[i].lane] }
+    let laid: unknown[] = []
+    const paintStage = () => {
+      if (step === 'empty' || step === 'press' || step === 'play') return void (step !== 'play' && (screen.hidden = true))
+      const building = step === 'build'
+      const below = step === 'burst' ? pictures.first() : building ? pictures.view(show.view - (show.apart || show.over ? 1 : 0)) : show.picture === null ? null : pictures.picture(show.picture)
+      const above = !show.over ? null : building ? pictures.view(show.view) : pictures.picture(show.over.picture)
+      const { stage: at } = where().room
+      const sharp = Math.min(2, devicePixelRatio || 1)
+      const wide = step === 'burst' && below ? Math.max(at.w * sharp, 'naturalWidth' in below ? below.naturalWidth : below.width) : at.w * sharp
+      const size = [Math.round(wide), Math.round((wide * at.h) / at.w)]
+      const next = [below, above, above ? show.over!.k : 0, ...size]
+      if (next.every((x, i) => x === laid[i])) return
+      laid = next
+      screen.hidden = !below && !above
+      if (screen.width !== size[0] || screen.height !== size[1]) Object.assign(screen, { width: size[0], height: size[1] })
+      const g = screen.getContext('2d')
+      if (!g) return
+      g.imageSmoothingQuality = 'high'
       g.globalAlpha = 1
+      if (below) g.drawImage(below, 0, 0, size[0], size[1])
+      else g.clearRect(0, 0, size[0], size[1])
+      g.globalAlpha = above ? show.over!.k : 0
+      if (above) g.drawImage(above, 0, 0, size[0], size[1])
+    }
+
+    /* The film leaves its panel and has the whole window. Nothing is taken out of its place in the page for it, so no Scene opens again. */
+    let burst = false
+    const leave = () => {
+      if (burst || calm) return
+      burst = true
+      lands?.()
+      const first = pictures.first()
+      const g = ground.getContext('2d')
+      if (first && g) {
+        g.filter = 'blur(2px) brightness(0.62)'
+        g.drawImage(first, -3, -2, ground.width + 6, ground.height + 4)
+      }
+      stage.popover = 'manual'
+      over.popover = 'manual'
+      ground.showPopover()
+      stage.showPopover()
+      over.showPopover()
+    }
+    const fill = () => {
+      if (!burst) return
+      const { stage: at, view } = where().room
+      const k = Math.min(view.w / at.w, view.h / at.h)
+      stage.style.transform = `translate(-50%, -50%) scale(${(k * (1.07 - 0.07 * out3(show.burst))).toFixed(5)})`
+    }
+    /** Back in its panel: at once, or in one short move. */
+    const comeHome = (soft: boolean) => {
+      lands?.()
+      if (!burst) return
+      burst = false
+      const drop = () => {
+        lands = null
+        for (const el of [over, stage, ground]) (el.hidePopover(), el.classList.remove('homing'), el !== ground && el.removeAttribute('popover'))
+        stage.style.removeProperty('transform') // its size is the fit's own (main.ts)
+      }
+      if (!soft) return drop()
+      const { stage: at, view } = where().room
+      for (const el of [stage, ground]) el.classList.add('homing') // replay.css has the way
+      stage.style.transform = `translate(calc(-50% + ${at.x + at.w / 2 - view.w / 2}px), calc(-50% + ${at.y + at.h / 2 - view.h / 2}px))`
+      lands = drop
+      setTimeout(() => lands === drop && drop(), HOME)
+    }
+
+    const paint = (g: CanvasRenderingContext2D, look: Look) => {
+      if (!calm) light.paint(g, where().room, f ?? -1, waited, show, faces, look, where().key)
     }
 
     const setStep = (next: Step) => {
       step = next
-      if (next === 'press' || next === 'build') crew.setPace(next)
-      if (next === 'play') crew.setPace('live')
     }
     // What a new step changes in the page: only from draw(), or the Crew's own text waits for the new styles
     let posed: Step | null = null
@@ -439,49 +399,59 @@ export function wireReplay(o: Wiring) {
       state.replaceChildren(Object.assign(document.createElement('span'), { textContent: WORDS[next] }))
       key.classList.toggle('down', next !== 'empty')
       for (const el of aside) el.inert = next !== 'play'
+      if (next === 'burst') leave()
       if (next !== 'play') return
       tr.seek(0)
-      void o.drawn().then(() => over || step !== 'play' || scenery.clear()) // the first Frame's picture stays until the film has drawn it
+      const was = o.drawn()
+      const since = performance.now()
+      // The first Frame's picture stays until the film has drawn it
+      const wait = () => {
+        if (ended || step !== 'play') return
+        if (o.drawn() !== was || performance.now() - since > 1500) screen.hidden = true
+        else requestAnimationFrame(wait)
+      }
+      requestAnimationFrame(wait)
       tr.play()
     }
     const draw = () => {
       if (posed !== step) pose()
       // The film's own clock draws it once it plays
-      if (step !== 'play' && Math.abs(tr.time - show.stage) > 1e-9 && !(show.stage >= tr.end && tr.time === tr.end)) tr.seek(show.stage)
+      if (step !== 'play' && Math.abs(tr.time - show.time) > 1e-9) tr.seek(show.time)
       cover.style.opacity = String(show.cover)
       cover.style.visibility = show.cover ? '' : 'hidden'
-      if (step === 'back') playhead.style.left = `${show.time * where().px}px` // the Stage has let go of it
-      playhead.style.clipPath = show.line === 1 ? '' : `inset(0 -6px calc((100% - 10px) * ${1 - show.line}) -6px)`
-      const { picture } = where()
-      const sharp = Math.min(2, devicePixelRatio || 1)
-      if (picture && step !== 'play') scenery.paint(show, pictures, Math.round(picture.w * sharp), Math.round(picture.h * sharp))
+      paintStage()
+      if (step === 'burst') fill()
       paintClips()
       paintTiles()
       paintLog()
       paintCode()
     }
 
+    let cued = 0 // up to which Frame the sounds are on their way
     const cast = {
-      step(seconds: number): World['goals'] {
-        if (step === 'empty') return {}
-        const last = s!
-        if (step !== 'play') s = last + seconds
-        const next = replayAt(plan, step === 'play' ? PLAY_AT + tr.time : s!)
-        if (step !== 'play' && next.step === 'play') {
-          show = replayAt(plan, PLAY_AT)
-          setStep('play')
-          return goalsOf()
-        }
-        if (step === 'play' && !tr.playing) {
-          finish(false) // it is over, or the user took the film: it stays where it is now
+      step(seconds: number) {
+        waited += seconds * 60
+        if (f === null) return {}
+        if (step === 'play') {
+          if (!tr.playing) finish(false) // it is over, or the user took the film: it stays where it is now
           return {}
         }
-        show = next
+        f += seconds * 60
+        show = replayAt(plan, f)
+        const to = Math.min(f + EARLY, (PLAY_AT - FADE) * 60)
+        if (to > cued) {
+          for (const c of cuesIn(plan, cued, to)) o.sounds.replay(c.sfx, { gain: c.gain, rate: c.rate, pan: panOf(plan, where().room, c), late: (c.at - f) / 60 })
+          cued = to
+        }
+        if (f >= (PLAY_AT - FADE) * 60 && cued < Infinity) {
+          cued = Infinity
+          o.sounds.stop(FADE)
+        }
         if (step !== show.step) setStep(show.step)
-        for (const t of tapsIn(plan, last, s!)) crew.tap(t.id, t.power, t.mark)
-        return goalsOf()
+        return {}
       },
       paint,
+      bare: () => step === 'play' || calm,
       draw,
     }
 
@@ -489,54 +459,41 @@ export function wireReplay(o: Wiring) {
     const relaid = () => (collect(), draw())
     const seen = new MutationObserver(relaid)
     seen.observe($('strips'), { childList: true })
-    const resized = () => (geo = null)
+    const resized = () => (light.fresh(), burst ? finish(false) : (geo = null))
+    const moves = () => (geo = null)
     addEventListener('resize', resized)
-    const moved = new ResizeObserver(resized)
-    for (const el of [stage, codeBox, logBox, $('scene-list'), $('swatches')]) moved.observe(el)
+    const moved = new ResizeObserver(moves)
+    for (const el of [stage, codeBox, $('scene-list')]) moved.observe(el)
 
     const restart = () => {
       if (tr.playing) tr.pause()
-      s = null
+      f = null
+      ;[waited, cued] = [0, 0]
+      o.sounds.stop()
+      comeHome(false)
       show = replayAt(plan, 0)
+      pictures.again()
       for (const t of typed.values()) if (t) t.at = -1
       setStep('empty')
       crew.home() // the live ones: they wait
       collect()
       draw()
-      if (pictures) key.focus({ preventScroll: true })
-    }
-    // The pictures, then the key. One replay's at a time: a Scene has one canvas
-    const getReady = async () => {
-      if (over) return
-      const wide = (where().picture?.w ?? o.size.w) * Math.min(2, devicePixelRatio || 1)
-      await o.drawn()
-      const made = await makePictures(film, o.size, o.fps, wide, o.moment, o.frame, (n, total) => {
-        if (!over) done.textContent = `${n} of ${total} Scenes`
-        return !over
-      })
-      for (let i = 0; i < Math.min(FIRST, film.scenes.length) && !over; i++) await prepare(i)
-      if (over) return made?.free()
-      pictures = made
-      offerKey(true)
-      geo = null // the key has a place now
       if (!document.activeElement?.closest('[role="menu"], [role="menubar"], dialog')) key.focus({ preventScroll: true })
     }
-    const offerKey = (on: boolean) => {
-      key.hidden = offer.hidden = !on
-      wait.hidden = done.hidden = on
-      wait.textContent = on ? '' : 'Getting your film ready. Press Escape to leave.'
-      done.textContent = ''
+    // The code while nobody waits for it: a file at a time
+    const getReady = async () => {
+      await o.sounds.ready()
+      for (let i = 0; i < Math.min(FIRST, film.scenes.length) && !ended; i++) {
+        await prepare(i)
+        await new Promise((r) => setTimeout(r, 30))
+      }
     }
     for (const el of [layer, codeBox, logBox]) el.hidden = false
     $('agent-status').toggleAttribute('data-replay', true)
     o.front('crew-log')
     if (matchMedia('(width < 1200px)').matches) o.front('code') // one column there: the code moves the most
-    offerKey(false)
     restart()
-    making = making.then(getReady).catch((e) => {
-      console.error('[kapecut] The pictures of a replay could not be made:', e)
-      if (!over) finish(true)
-    })
+    void getReady()
     crew.cast(cast)
 
     return {
@@ -545,20 +502,23 @@ export function wireReplay(o: Wiring) {
         return step
       },
       press() {
-        if (step !== 'empty' || !pictures) return
-        s = 0
+        if (step !== 'empty') return
+        f = 0
         setStep('press')
       },
-      /** Whether the Stage hides the film, so it need not draw. */
-      covers: () => step === 'empty' || scenery.covers(show, pictures),
-      ready: () => !!pictures,
+      /** The Stage shows pictures over the film, so that need not draw. */
+      covers: () => step !== 'play',
+      full: () => burst,
       /** Takes everything of it off the window again. */
-      clear() {
-        over = true
-        scenery.clear()
-        pictures?.free()
+      clear(soft: boolean) {
+        ended = true
+        o.sounds.stop()
+        comeHome(soft)
+        screen.hidden = true
+        screen.width = screen.height = 0
+        pictures.free()
+        light.fresh()
         crew.cast(null)
-        crew.setPace('live')
         seen.disconnect()
         moved.disconnect()
         removeEventListener('resize', resized)
@@ -569,7 +529,6 @@ export function wireReplay(o: Wiring) {
         for (const el of aside) el.inert = false
         for (const el of main.querySelectorAll('.replay-waits')) el.classList.remove('replay-waits')
         for (const el of [...clips, ...dots.map((d) => d.el), ...blocks.map((b) => b.el)]) for (const p of ['visibility', 'clip-path', 'transform', 'opacity', '--lit']) el?.style.removeProperty(p)
-        playhead.style.clipPath = ''
         $('agent-status').removeAttribute('data-replay')
         $('code-file').textContent = before.file
         state.textContent = ''
@@ -586,10 +545,9 @@ export function wireReplay(o: Wiring) {
     if (!run) return
     const { clear, before, tabsBack, viewBack } = run
     const time = whole ? before.time : tr.time
-    // A picture still on its way is drawn over the Frame below: once it is done, that Frame again
-    if (!run.ready()) void making.then(() => run || tr.seek(tr.time))
+    const soft = !whole && run.full() && tr.time >= tr.end - 1e-6 // it came to its end by itself
     tr.pause()
-    clear()
+    clear(soft)
     run = null
     running = false // before the seek, which draws the Code panel again
     tabsBack()
@@ -607,7 +565,7 @@ export function wireReplay(o: Wiring) {
   const can = () => o.ready() && !tr.reloading && o.film().duration > 0
   const refresh = () => ((button as HTMLButtonElement).disabled = !run && !can())
   const start = () => {
-    if (run) return run.ready() ? run.restart() : undefined
+    if (run) return run.restart()
     if (!can()) return
     if (!$('note-pop').hidden) return $('note-pop').querySelector('textarea')!.focus() // a Note half typed is not thrown away
     if ($('marks').classList.contains('adding')) for (const id of ['note', 'pen']) if ($(id).getAttribute('aria-pressed') === 'true') $(id).click()
@@ -632,7 +590,13 @@ export function wireReplay(o: Wiring) {
     if (e.key === 'Escape') (e.preventDefault(), stop())
     else if (e.key === 'Enter' && run.step === 'empty' && e.target === document.body) (e.preventDefault(), run.press())
   })
-  // Before the click reaches the Export button's own handler
+  // A press anywhere ends it, before it does what else it does. While it waits for the key only Export does.
+  addEventListener('pointerdown', (e) => {
+    const at = e.target as Element
+    if (!run || run.step === 'empty' || at.closest?.('#replay, .key')) return
+    if (run.step !== 'play') stop()
+    else if (run.full()) finish(false)
+  }, true)
   addEventListener('click', (e) => (e.target as Element).closest?.('#export') && stop(), true)
   // The Agent, or the user in another app, saved something: the real Crew has the window again. A dotfile is not a save.
   kapecut.onFileSaved((file, own) => void (own || /(^|\/)(\.|node_modules\/)/.test(file) || stop()))
@@ -645,8 +609,6 @@ export function wireReplay(o: Wiring) {
     running: () => running,
     /** The Stage shows pictures over the film: its pages need not draw. */
     covers: () => running && (run?.covers() ?? true),
-    /** When no Scene's page draws for a replay any more. */
-    settled: () => making,
     /** Ends it at once, with the film as it was. */
     stop,
   }
