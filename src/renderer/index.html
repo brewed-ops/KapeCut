@@ -271,8 +271,17 @@
       <!-- The Crew log (#76): crew/live-ui.ts -->
       <section class="window" id="crew-log" aria-label="Crew log" data-tab="Crew log" data-place="log">
         <div class="titlebar"><span class="title">Crew log</span></div>
-        <p id="crew-empty">Each file your AI saves gets a line here.</p>
+        <p id="crew-empty">What your AI does shows here, step by step.</p>
         <div id="crew-lines" role="log" aria-label="Crew log" tabindex="0"><ol id="crew-list"></ol></div>
+        <!-- What it does now (ADR 0027): agent/telling-ui.ts. Not read out by itself: a step is, once it is over -->
+        <div id="tells" role="group" aria-label="What your AI does now" hidden>
+          <i aria-hidden="true"></i>
+          <p id="tells-now"></p>
+          <span id="tells-since"></span>
+          <p id="tells-note" hidden></p>
+          <img id="tells-picture" alt="The picture it looks at" decoding="async" hidden />
+          <div id="tells-own"><span id="tells-who" hidden></span><p id="tells-words" hidden></p></div>
+        </div>
       </section>
       <aside class="window notes" id="notes" aria-label="Notes" data-tab="Notes" data-place="log">
         <div class="titlebar"><span class="title">Notes</span><span class="eyebrow" id="notes-told" role="status"></span><span class="eyebrow file">notes.json</span><button id="hide-done" class="filter" aria-pressed="false" aria-label="Hide done Notes" title="Hide done Notes"><svg data-icon="eye-off"></svg></button></div>

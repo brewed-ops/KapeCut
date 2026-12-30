@@ -92,7 +92,7 @@ test('a line sends the member to the Part: its clip, and its place on the Stage 
     say(line('type', 'ending', { scene: 'two.html' })) // not on the Stage
     await rests(page, 'timeline-type', end(page, 'ending'))
     await expect.poll(() => out(page)).toEqual(['timeline-type', 'timeline-camera'])
-    expect(await log(page)).toEqual(['type placed "caption" in one.html', 'camera placed "push in" in one.html', 'type placed "ending" in two.html'])
+    expect(await log(page)).toEqual(['type Placed caption, 0.6 s', 'camera Placed push in', 'type Placed ending'])
   })
 })
 
@@ -106,7 +106,8 @@ test('several lines at once: each has its log line, and one member goes to its P
     await went(end(page, 'headline'))
     await rests(page, 'timeline-type', end(page, 'caption'))
     await rests(page, 'timeline-camera', end(page, 'push in'))
-    expect(await log(page)).toEqual(['type placed "headline" in one.html', 'camera placed "push in" in one.html', 'type placed "caption" in one.html'])
+    expect(await log(page)).toEqual(['crew Placed 3 pieces'])
+    await expect(page.locator('#crew-log small')).toHaveText('headline, push in, caption')
   })
 })
 
@@ -114,7 +115,7 @@ test('a line and its save are one step in either order; a Part still to come is 
   await withApp(async ({ page, save, say }) => {
     // The line first
     say(line('light', 'amber', { at: 1 }))
-    await expect.poll(() => log(page)).toEqual(['light placed "amber" in one.html'])
+    await expect.poll(() => log(page)).toEqual(['light Placed amber, 1.0 s'])
     await expect(async () => {
       const [p, lane, strip] = [await at(page, 'timeline-light'), await boxOf(page.locator('#part-lanes [data-lane="light"]')), await boxOf(page.locator('#strips > div:nth-child(1)'))]
       expect(p).not.toBeNull()
@@ -126,37 +127,38 @@ test('a line and its save are one step in either order; a Part still to come is 
     save('one.html', scene([...PARTS, { lane: 'light', label: 'amber', from: 1, to: 2 }]))
     await rests(page, 'timeline-light', end(page, 'amber'))
     await rests(page, 'code', async () => boxOf(page.locator('#code .ln[data-n="7"]')).then(async (b) => ({ x: (await at(page, 'code'))!.x, y: b.y + b.height / 2 })))
-    expect(await log(page)).toEqual(['light placed "amber" in one.html'])
+    expect(await log(page)).toEqual(['light Placed amber, 1.0 s'])
     expect(await out(page)).toEqual(['timeline-light', 'code'])
 
     // The save first
     save('two.html', scene([{ lane: 'type', label: 'the end', from: 0, to: 1 }]))
-    await expect.poll(() => log(page)).toEqual(['light placed "amber" in one.html', 'scenes saved two.html'])
+    await expect.poll(() => log(page)).toEqual(['light Placed amber, 1.0 s', 'scenes saved two.html'])
     await page.waitForTimeout(1500)
     say(line('type', 'the end', { scene: 'two.html' }))
-    await expect.poll(() => log(page)).toEqual(['light placed "amber" in one.html', 'type placed "the end" in two.html'])
+    await expect.poll(() => log(page)).toEqual(['light Placed amber, 1.0 s', 'type Placed the end'])
     await rests(page, 'timeline-type', end(page, 'the end'))
   })
 })
 
 test('lines from before the Project opened fill the log and move nothing; the page reloading itself reads none twice', async () => {
   await withApp(async ({ page, save, say }) => {
-    await expect.poll(() => log(page)).toEqual(['type placed "headline" in one.html', 'camera placed "push in" in one.html'])
+    await expect.poll(() => log(page)).toEqual(['crew Placed 2 pieces'])
     await expect(page.locator('#crew-log time').first()).toHaveText('') // nobody saw when
     expect(await out(page)).toEqual([])
     await expect(working(page)).toHaveCSS('opacity', '0')
 
     say(line('type', 'caption'))
-    await expect.poll(async () => (await log(page)).length).toBe(3)
+    await expect.poll(async () => (await log(page)).length).toBe(2)
     save('project.json', JSON.stringify({ name: 'Lines', size: { w: 192, h: 108 }, fps: 60, scenes: ['one.html', 'two.html'] }))
     await expect(page.locator('#project')).toContainText('60 fps', { timeout: 15_000 })
     await expect(page.locator('#export')).toBeEnabled({ timeout: 15_000 })
-    const before = ['type placed "headline" in one.html', 'camera placed "push in" in one.html', 'type placed "caption" in one.html', 'scenes changed the film']
+    const before = ['crew Placed 2 pieces', 'type Placed caption', 'scenes changed the film']
     expect(await log(page)).toEqual(before)
     expect(await out(page)).toEqual([])
+    await page.waitForTimeout(1100) // another moment than the caption's
     say(line('camera', 'push in'))
     await rests(page, 'timeline-camera', end(page, 'push in'))
-    expect(await log(page)).toEqual([...before, 'camera placed "push in" in one.html'])
+    expect(await log(page)).toEqual([...before, 'camera Placed push in'])
   }, line('type', 'headline') + 'not a line\n' + line('camera', 'push in'))
 })
 
@@ -172,11 +174,11 @@ test('broken lines, unknown members and markup do nothing but be skipped or show
     await expect(working(page)).toHaveCSS('opacity', '0')
     const strip = await page.locator('#strips > div').first().elementHandle() // only now: the new window size has laid it out
     say(line('review', '<img src=x onerror="document.title=1">', { scene: undefined }).trim().slice(30) + '\n')
-    await expect.poll(() => log(page)).toEqual(['review placed "<img src=x onerror="document.title=1">"'])
-    await expect(page.locator('#crew-log img')).toHaveCount(0)
+    await expect.poll(() => log(page)).toEqual(['review Placed <img src=x onerror="document.title=1">'])
+    await expect(page.locator('#crew-list img')).toHaveCount(0)
 
     writeFileSync(join(dir, '.kapecut', 'activity.jsonl'), line('camera', 'push in'))
-    await expect.poll(() => log(page)).toEqual(['review placed "<img src=x onerror="document.title=1">"', 'camera placed "push in" in one.html'])
+    await expect.poll(() => log(page)).toEqual(['review Placed <img src=x onerror="document.title=1">', 'camera Placed push in'])
     // No Scene opened again, the Timeline was not laid out anew, and the Library lists nothing new
     expect(await opens()).toEqual(opened)
     expect(await strip!.evaluate((el) => el.isConnected)).toBe(true)

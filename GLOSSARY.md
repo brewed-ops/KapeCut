@@ -235,7 +235,7 @@ The Stage, the Code panel and the playhead going along with a **Run**: to the Sc
 _Avoid_: auto-play, live mode; Follow (a way to begin a film, from a Reference video)
 
 **Crew log**:
-The list of what the Crew did, a line per file the Agent saved or per line of its **Activity log**, beside Notes as a tab of the same panel. KapeCut's own saves get no line.
+The list of what the Agent did in a **Run** and what the Crew did, step by step, with the step at hand at its foot (ADR 0027). Lines of the **Activity log** that came at once are one row. Beside Notes as a tab of the same panel. KapeCut's own saves get no line.
 _Avoid_: history, activity feed
 
 **Activity log**:

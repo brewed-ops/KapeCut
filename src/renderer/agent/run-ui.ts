@@ -10,6 +10,7 @@ import type { Left } from './film'
 import { isOurs, onOurs } from './ours'
 import { faultsSay, heard, lastedSays, leftSays, runSays, undone, type Next, type RunView } from './run-view'
 import { setRunning } from './status-ui'
+import { tellings } from './telling-ui'
 
 const LABEL: Record<Next, string> = { 'go-on': 'Go on', 'sign-in': 'Sign in', update: 'Get the new one', another: 'Use another AI' }
 /** The other AI by its name, when it is signed in. */
@@ -29,7 +30,7 @@ export type RunOf = ReturnType<typeof wireRun>
 /**
  * The one Start (#119), for a film from scratch and one that follows a video: the user's AI is made ready when it is not (connect),
  * then main runs it on the open Project with the film prompt (ADR 0016). While it works the header has Stop in Export's place, and
- * a line under the Stage says what it did last and how a Run ended. A page that reloads hears the Run again, so all of it
+ * a line under the Stage says what it does (telling-ui.ts) and how a Run ended. A page that reloads hears the Run again, so all of it
  * comes back. prompt: read at each start. film: whether there is a Scene to see. In a film begun here (ours.ts) a change can be asked for at any time.
  */
 export function wireRun(o: { prompt: () => string; film: () => boolean; broken: () => boolean }) {
@@ -41,13 +42,18 @@ export function wireRun(o: { prompt: () => string; film: () => boolean; broken: 
   const working = () => !!view && !view.end
   let left: Left = null // what was not done when KapeCut closed
   let progress: () => string = () => ''
-  let checks = '' // which Scene KapeCut is checking
   const asking = wireAsk({ working, changed: () => draw() })
 
   /** leaves: closing it also says that the film stays as it is. */
   const nameShut = (leaves: boolean) => {
     shut.title = leaves ? 'Close, and leave the film as it is' : 'Close'
     shut.setAttribute('aria-label', leaves ? shut.title : 'Close this message')
+  }
+  const drawDid = () => {
+    if (!view) return
+    const [line, all] = [tellings.line(), lastedSays(Date.now() - view.from)]
+    const says = view.end ? (view.end.about === 'film' && view.end.said) || '' : [line, view.doing === 'ask' ? asking.now() : view.doing || /Scene \d/.test(line) ? '' : progress(), all && `${all} in all`].filter(Boolean).join(' · ')
+    if (did.textContent !== says) did.textContent = says
   }
   const draw = () => {
     asking.show(working() || (o.film() && (isOurs() || !!view)))
@@ -62,7 +68,7 @@ export function wireRun(o: { prompt: () => string; film: () => boolean; broken: 
     const says = runSays(view, o.film(), asking.answer(), other)
     const line = wrong || says.text
     if (text.textContent !== line) text.textContent = line // read out once per change
-    did.textContent = view.end ? (view.end.about === 'film' && view.end.said) || '' : [view.did || (view.doing === 'ask' && asking.now()) || '', view.doing === 'looks' ? checks : view.doing ? '' : progress(), lastedSays(Date.now() - view.from)].filter(Boolean).join(' · ')
+    drawDid()
     faults.textContent = view.end?.kind === 'done' ? faultsSay(view.end.faults) : ''
     shut.hidden = !view.end || !o.film()
     nameShut(undone(view.end))
@@ -149,14 +155,15 @@ export function wireRun(o: { prompt: () => string; film: () => boolean; broken: 
     draw()
     changed() // nothing is still to come
   })
-  setInterval(() => working() && draw(), 10_000) // the minutes
-  const calm = matchMedia('(prefers-reduced-motion: reduce)')
-  setInterval(() => bar.toggleAttribute('data-beat', working() && !calm.matches && !bar.hasAttribute('data-beat')), 900) // alive, also through a long wait
+  tellings.onChange((beat) => {
+    if (!working()) return
+    drawDid()
+    if (beat) bar.toggleAttribute('data-beat') // only when something was heard
+  })
   /** Resolves once a Run from before this page was heard. */
   const ready = kapecut.agent.onNews((news) => {
     if (view?.run !== news.run) wrong = ''
-    if (news.kind === 'types' || news.kind === 'thinks') return // for the Crew (crew/live-ui.ts)
-    checks = ''
+    if (['types', 'thinks', 'thought', 'readies', 'waits', 'alive'].includes(news.kind)) return // for telling-ui.ts and the Crew
     view = heard(view, news)
     draw()
     changed()
@@ -177,7 +184,6 @@ export function wireRun(o: { prompt: () => string; film: () => boolean; broken: 
     making: () => (view ? (view.end ? view.end.kind !== 'done' && view.end.about !== 'ask' && !closed() : !view.doing) : left === 'film'),
     /** How far the film is, beside what was done last. */
     progress: (says: typeof progress) => ((progress = says), draw()),
-    checks: (says: string) => ((checks = says), draw()),
     writing: asking.writing, where: asking.where, /** Called on all news, one listener. */ onChange: (cb: () => void) => void (changed = cb),
   }
 }

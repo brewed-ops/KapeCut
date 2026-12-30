@@ -7,6 +7,7 @@ const line = (over: object = {}) => JSON.stringify({ agent: 'type', action: 'pla
 test("a line sends the member to its Part's clip and to its place on the Stage", () => {
   const part = { scene: 'scene-3.html', lane: 'type', label: 'friends', at: 1.2 }
   expect(lineStep(line())).toEqual({
+    told: { action: 'placed', label: 'friends', scene: 'scene-3.html', at: 1.2 },
     line: true,
     file: 'scene-3.html',
     member: 'type',
@@ -20,7 +21,7 @@ test('only agent and action are needed; a member of a Lane works on its own Lane
     did: 'moved in one.html',
     moves: { 'timeline-camera': { on: 'part', scene: 'one.html', lane: 'camera' } },
   })
-  expect(lineStep('{"agent":"light","action":"dimmed it"}')).toEqual({ line: true, file: '', member: 'light', did: 'dimmed it', moves: {} })
+  expect(lineStep('{"agent":"light","action":"dimmed it"}')).toEqual({ told: { action: 'dimmed it' }, line: true, file: '', member: 'light', did: 'dimmed it', moves: {} })
   expect(lineStep(line({ lane: 'sideways', at: 'soon' }))!.moves['timeline-type']).toEqual({ on: 'part', scene: 'scene-3.html', lane: 'type', label: 'friends', at: undefined })
 })
 
