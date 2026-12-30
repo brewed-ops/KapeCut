@@ -318,6 +318,26 @@ test('point and box Notes: notes.json, PNGs, pins on their Frame, list jump, edi
   await app.close()
 })
 
+test('a Note placed while its Scene opens again has the picture of what was saved', async () => {
+  const dir = twoScenes()
+  const { app, page } = await open(dir, profile())
+  try {
+    await seekFrame(page, 5)
+    // Saved by an AI, and slow to open: for 1.5 s its canvas is there and empty.
+    writeFileSync(join(dir, 'a.html'), sceneHtml('#0000ff').replace('window.TOTAL', 'window.ready = new Promise((r) => setTimeout(r, 1500))\n  window.TOTAL'))
+    await expect.poll(() => page.locator('iframe[data-scene="a.html"]').evaluate((f: HTMLIFrameElement) => !!(f.contentWindow as unknown as { ready?: unknown }).ready)).toBe(true)
+    await page.keyboard.press('n')
+    await page.locator('#marks').click()
+    await page.locator('#note-pop textarea').fill('Here')
+    await page.keyboard.press('Enter')
+    await expect.poll(() => readNotes(dir)?.notes?.[0]).toMatchObject({ scene: 'a.html', frame: 5, image: 'notes/note-1.png' })
+    expect(await pngPixel(page, 'notes/note-1.png', 180, 180)).toEqual([200, 200, 0, 0, 255])
+  } finally {
+    await app.close()
+    await rm(dir, { recursive: true, force: true, maxRetries: 10 })
+  }
+})
+
 test('a deleted Note stays deleted when its picture cannot be', async () => {
   const dir = twoScenes()
   const { app, page } = await open(dir, profile())
