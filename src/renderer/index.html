@@ -6,7 +6,7 @@
     <!-- Fonts ship inside the app (styles/fonts.css): no web font request. -->
     <link rel="stylesheet" href="./styles/app.css" />
   </head>
-  <body data-ours>
+  <body data-ours spellcheck="false">
     <header>
       <h1><svg viewBox="10 12 43 40" aria-hidden="true"><path class="bar" d="M10 12h9v40h-9z" /><path d="M42 12h11L35 32l18 20H42L25 32z" /></svg>Kape<b>Cut</b></h1>
       <!-- File, Edit, Scene, Sound, Crew (#67): menus/menus-ui.ts -->
@@ -370,7 +370,7 @@
     <!-- A marker's name (#95), over the marker: timeline/markers.ts -->
     <form class="pop" id="marker-pop" popover aria-labelledby="marker-pop-title">
       <span class="eyebrow" id="marker-pop-title"></span>
-      <input type="text" aria-label="Marker name" placeholder="Name" maxlength="60" autocomplete="off" spellcheck="false" />
+      <input type="text" aria-label="Marker name" placeholder="Name" maxlength="60" autocomplete="off" />
       <div class="row"><button type="button" id="marker-remove">Remove</button><button class="primary">Save</button></div>
     </form>
     <!-- What a join is (#107), over it: timeline/join-ui.ts -->
