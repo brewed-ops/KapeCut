@@ -32,6 +32,8 @@ type Options = {
   here(t?: number): Here
   /** Its Scene canvas, or null when that Scene is broken. */
   canvas(): HTMLCanvasElement | null
+  /** While Scenes load: until they are drawn again. Before that the canvas is empty, or not there. */
+  loading(): Promise<void> | undefined
   /** Where the Scenes sit in Project time now: a Note's time, its flag, the Scenes a span covers. */
   layout(): SceneLayout
   frame(): number
@@ -81,7 +83,7 @@ export function wireNotes(o: Options) {
   let stroke: Point[] | undefined // the pencil stroke being drawn
   let span: Range | undefined // the span being picked, or waiting for its text
   let keyFrom: number | undefined // the Frame [ marked as a span's first, while ] is awaited
-  let draft: { here: Here & Pick<Note, 'scenes'>; mark: Mark; frame: HTMLCanvasElement | null } | undefined
+  let draft: { here: Here & Pick<Note, 'scenes'>; mark: Mark; frame: HTMLCanvasElement | null; late?: Promise<void> } | undefined
   let editing: number | undefined
   let preview: HTMLElement | undefined
   let hideDone = false
@@ -339,7 +341,9 @@ export function wireNotes(o: Options) {
     if (o.paused()) return (setAdding(false), tell(PAUSED)) // a mode left on from before the Export
     const crossed = mark.range && o.layout().scenesIn(mark.range)
     const here = { ...o.here(mark.range?.start), ...(crossed && crossed.length > 1 && { scenes: crossed }) }
-    draft = { here, mark, frame: mark.range ? null : copyFrame() }
+    const loading = mark.range ? undefined : o.loading()
+    const placed: NonNullable<typeof draft> = (draft = { here, mark, frame: mark.range || loading ? null : copyFrame() })
+    placed.late = loading?.then(() => void (placed.frame = copyFrame()))
     setAdding(false)
     span = mark.range // shows on the Timeline while its text is typed
     o.changed()
@@ -392,8 +396,11 @@ export function wireNotes(o: Options) {
         const n = editing
         saved = await save((f) => ({ next: editNote(f, n, { text: said }, now) }))
       } else if (draft) {
-        const { here, mark, frame } = draft
+        const placed = draft
+        const { here, mark } = placed
         saved = await save(async (f) => {
+          await placed.late?.catch(() => {})
+          const { frame } = placed
           const n = (added = f.next)
           // A failed capture (broken Scene, tainted canvas) costs only the picture: the Note is saved without `image`.
           const png = frame && (await picture(frame, mark, n).catch(() => null))

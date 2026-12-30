@@ -818,6 +818,7 @@ async function openProject(dir: string, opened: Project & { name: string }, path
       if (!joined.hidden) return joined // what the user marks is the two at once
       return slot.error ? null : canvasOf(slot)
     },
+    loading: () => (tr.reloading ? untilDrawn() : undefined),
     layout: () => layout,
     frame: () => tr.frame,
     pause: () => tr.pause(),
@@ -1070,11 +1071,12 @@ async function openProject(dir: string, opened: Project & { name: string }, path
   }
 
   let planned: Plan = [] // how the film will go, while it is made
+  let reloaded: Promise<unknown> = Promise.resolve() // the newest reload, and the Frame it ends with
   // Reloads the given Scene pages and keeps the Project time; the Scene on screen reopens at its own Scene time.
   const reload = (list: Slot[], before?: Before) => {
     replay.stop()
     if (!before) carried.end()
-    return tr.reload(async (t) => {
+    const loaded = tr.reload(async (t) => {
       dropMix()
       try {
         const { slot, sceneTime } = slotAt(t)
@@ -1108,6 +1110,12 @@ async function openProject(dir: string, opened: Project & { name: string }, path
       }
       return { total: layout.duration }
     })
+    reloaded = loaded.catch(() => {}).then(() => drawing)
+    return loaded
+  }
+  const untilDrawn = async () => {
+    do await reloaded
+    while (tr.reloading) // another save came right after
   }
 
   const scenes = wireScenes({
