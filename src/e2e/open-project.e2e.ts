@@ -147,9 +147,10 @@ test('empty state, clear project.json errors, recent Projects, last Project reop
   expect(page.url()).toBe('kapecut://app/index.html')
   await expect.poll(() => app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().length), { timeout: 30_000 }).toBe(1)
   // A top URL changed in place (no navigation to refuse) sends the window back to the app page, which works again.
+  // In a moment of its own: the window may go back before this has answered
   await page.evaluate(() => {
     ;(window as { old?: boolean }).old = true
-    document.querySelector('iframe')!.contentWindow!.top!.history.replaceState(null, '', '/project/e.html')
+    setTimeout(() => document.querySelector('iframe')!.contentWindow!.top!.history.replaceState(null, '', '/project/e.html'))
   })
   await expect.poll(() => page.evaluate(() => !(window as { old?: boolean }).old && location.href).catch(() => null)).toBe('kapecut://app/index.html')
   await expect.poll(() => pixel(page)).toEqual([0, 0, 255])

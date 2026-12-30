@@ -103,7 +103,8 @@ async function play(page: Page): Promise<Shown[]> {
     el.dispatchEvent(new Event('input'))
   })
   await page.keyboard.press('Space')
-  await expect.poll(() => page.evaluate(() => (window as any).shown.length as number), { timeout: 15_000 }).toBeGreaterThan(0)
+  // That it plays, not that it does so from pictures: on a slow computer none may be there yet, and the Scenes draw
+  await expect.poll(() => page.evaluate(() => Number(document.getElementById('frame-no')!.textContent!.slice(2))), { timeout: 15_000 }).toBeGreaterThan(0)
   await expect(page.locator('#play')).not.toHaveClass(/playing/, { timeout: 20_000 })
   return page.evaluate(() => [...(window as any).shown] as Shown[])
 }
