@@ -4,14 +4,18 @@
 Your AI (ChatGPT or Claude, with your own account) builds it part by part while you watch. You ask for changes in plain
 words, move things by hand, and export an MP4. No AI image or video model: every picture is drawn by code.
 
+[![Moving preview: in the KapeCut window, dozens of small named arrows carry clips onto the Timeline and pictures into the viewer, until the finished film bursts out over the whole window](docs/media/kapecut-replay.webp)](docs/media/kapecut-replay.mp4)
+
+<!-- replay film: the user-attachments link goes here -->
+
+**This is the Replay build.** When your film is done, KapeCut can show you how it came together: small arrows with names carry the
+clips, words and lights to their places in about ten seconds, and then your film plays over the whole window. Press **Replay build**
+above the Timeline, or the **R** key. Click the moving picture for the [whole film with sound](docs/media/kapecut-replay.mp4).
+
+![The KapeCut window in the middle of a Replay build: the Library on the left, the film in the middle, its code on the right, and the Timeline below filling up with coloured clips](docs/images/kapecut.png)
+
 > This page describes the newest code. The version you can download below may be older. In that one you connect an AI
 > program yourself, as in [Use your own AI program](#use-your-own-ai-program).
-
-![KapeCut with a three-Scene promo open: the Scenes grid, the viewer on the product shot, the Timeline with a sound effect lane, and the Notes Claude is working through](docs/images/kapecut.png)
-
-[![Demo film: KapeCut floats in a dark studio while Claude Code writes the Scenes of a UGC ad and a 3D lamp ad, then exports the MP4](docs/media/kapecut-demo-poster.jpg)](docs/media/kapecut-demo.mp4)
-
-Watch the [demo film](docs/media/kapecut-demo.mp4) (77 s, with sound).
 
 ## How it works
 
