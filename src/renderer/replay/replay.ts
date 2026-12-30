@@ -1,21 +1,35 @@
-import type { Member } from '../crew/motion'
+import { MEMBERS, type Member } from '../crew/motion'
 import type { Sfx } from '../crew/sounds'
-import { fullColour, PART_LANES, type FilmPart, type PartLane } from '../viewer/parts'
+import { EASES, type PartEdit } from '../viewer/edits'
+import { fullColour, PART_EASES, PART_LANES, type FilmPart, type PartLane } from '../viewer/parts'
 import type { Size } from '../viewer/project'
+import { stepsOf, type ClipWork, type Mark, type Spot, type Step } from './steps'
+import { namesOf, type Fix, type Story } from './story'
 
 /**
- * Replay build (#78, ADR 0026): the finished film put together again in 9.2 s, as a pure function of the film and the Frames, 60 a
+ * Replay build (#78, ADR 0026): the finished film put together again in 9.6 s, as a pure function of the film and the Frames, 60 a
  * second, since the key. Nothing here knows a window or a clock: replay-ui.ts says where things are (Room) and light.ts draws it. The
- * beats, curves and numbers are those of the promo's build (skills/templates/built-in-the-dark/editor.js), counted from its key.
+ * curves and numbers are those of the promo's build (skills/templates/built-in-the-dark/editor.js), counted from its key; what is done
+ * is only what the film has (steps.ts), in the order of the film, or of its making where that is known (story.ts).
  */
 export type Film = {
   size: Size
   duration: number
-  scenes: readonly { file: string; start: number; end: number }[]
+  scenes: readonly { file: string; start: number; end: number; speed?: number }[]
   /** In film order, as filmParts gives them. */
   parts: readonly FilmPart[]
   /** Sound in Project time. */
-  sounds: readonly { start: number; end: number; name?: string }[]
+  sounds: readonly { start: number; end: number; name?: string; volume?: number }[]
+  /** What each Part's Scene gives it, with the hand edits over that; in the order of parts. */
+  values?: readonly (PartEdit | undefined)[]
+  /** The joins, by the Scene they lead into. */
+  joins?: readonly { scene: number; kind: string }[]
+  beats?: readonly { name: string; time: number }[]
+  /** The page of each Scene, as text; undefined for one not read. */
+  code?: readonly (string | undefined)[]
+  story?: Story | null
+  /** What is out of view: of the Timeline by clip, the dots, and by sound; and of the Library by Scene. rows: how many of the list of Parts are in view. */
+  unseen?: { clips: readonly boolean[]; moves: boolean; sounds: readonly boolean[]; rows: number; tiles: readonly boolean[] }
 }
 export type Lane = 'scenes' | PartLane
 export type Point = { x: number; y: number }
@@ -32,6 +46,16 @@ export type Room = {
   dock: Point
   /** The true place of clip i; null while it has none on screen. */
   clip(i: number): Rect | null
+  /** Where the panels are; null for one that is not on screen. */
+  code: Rect | null
+  motion: Rect | null
+  /** The swatch of the film's light colour k, and the tile of Scene i. */
+  swatch(k: number): Rect | null
+  tile(i: number): Rect | null
+  /** The list of Parts, and how high a row of it is. */
+  parts: (Rect & { row: number }) | null
+  /** The Lane of the dots, and the row of a sound; null while it is out of sight. */
+  lane(lane: 'moves' | 'sound', row: number): Rect | null
 }
 
 const { sin, cos, exp, abs, min, max, round, floor, hypot, PI } = Math
@@ -53,7 +77,7 @@ const keys = (x: number, all: readonly (readonly [number, number])[]) => {
 
 /** The key is let go and the first cards fly. */
 const OPEN = 5
-/** The last Frame of work: then all arrows meet, and the film spools back. */
+/** The last Frame of work: then the arrows meet, and the film spools back. */
 export const LAST = 518
 /** The film bursts out of the editor. */
 export const END = 551
@@ -64,9 +88,8 @@ const FLY = 17 // Frames a clip is in the air
 const CARD = 15 // and a card
 const CARDS_LIE = 25 // Frames until a view's cards are one picture
 
-const BEATS = [12, 18, 24, 36, 46, 64, 76, 98, 106, 118, 132, 148, 168, 180, 196, 218, 242, 262, 278, 302, 314, 324, 334, 350, 368, 384, 402, 418, 436, 450, 470, 484, 506]
-// From which Frame on, how far into the film, in how many pieces, and from where
-const VIEWS = [[10, 0.025, 3, 0], [42, 0.12, 2, 1], [60, 0.18, 3, 0], [77, 0.29, 2, 2], [98, 0.36, 3, 1], [118, 0.47, 4, 0], [132, 0.555, 3, 2], [152, 0.63, 4, 0], [169, 0.95, 4, 1], [182, 0.365, 2, 0], [197, 0.56, 3, 2], [217, 0.12, 2, 0], [240, 0.75, 3, 1], [262, 0.025, 3, 1], [277, 0.06, 4, 0], [302, 0.37, 2, 2], [313, 0.055, 3, 0], [325, 0.63, 2, 0], [349, 0.62, 4, 1], [366, 0.47, 3, 0], [385, 0.2, 3, 1], [401, 0.88, 2, 2], [427, 0.5, 4, 0], [449, 0.68, 2, 1], [469, 0.74, 3, 2], [484, 0.77, 2, 0], [505, 0.78, 4, 1]] as const
+// From which Frame on a picture comes, in how many pieces, and from where
+const VIEWS = [[10, 3, 0], [42, 2, 1], [60, 3, 0], [77, 2, 2], [98, 3, 1], [118, 4, 0], [132, 3, 2], [152, 4, 0], [169, 4, 1], [182, 2, 0], [197, 3, 2], [217, 2, 0], [240, 3, 1], [262, 3, 1], [277, 4, 0], [302, 2, 2], [313, 3, 0], [325, 2, 0], [349, 4, 1], [366, 3, 0], [385, 3, 1], [401, 2, 2], [427, 4, 0], [449, 2, 1], [469, 3, 2], [484, 2, 0], [505, 4, 1]] as const
 type Share = readonly [number, number, number, number]
 const PIECES: Record<2 | 3 | 4, readonly Share[]> = {
   2: [[0, 0, 0.5, 1], [0.5, 0, 0.5, 1]],
@@ -76,172 +99,365 @@ const PIECES: Record<2 | 3 | 4, readonly Share[]> = {
 /** A tall film in three: strips of a third of it would be slivers. */
 const BANDS: readonly Share[] = [[0, 0, 1, 0.36], [0, 0.36, 1, 0.36], [0, 0.72, 1, 0.28]]
 
-type Work = { a: number; b: number; how: 'slide' | 'trim' | 'lift'; v: number }
-/** flies: carried in by an arrow; the others of a very long film are just there. land: the Frame it lies in its place. */
-export type Clip = { lane: Lane; start: number; end: number; label: string; land: number; flies: boolean; work: Work[] }
-/** One picture coming in as cards. picture: its place in plan.pictures. */
-export type View = { a: number; picture: number; cards: readonly Share[]; from: 0 | 1 | 2 }
+type Work = { a: number; b: number } & ClipWork
+/** key: its name in the history. flies: carried in by an arrow; the others of a very long film are just there. land: the Frame it lies in its place. */
+export type Clip = { key: string; lane: Lane; start: number; end: number; label: string; land: number; flies: boolean; work: Work[] }
+/** One moment of the film coming in as cards. picture: its place in plan.pictures. part, scene: what it is there for. own: it is that Part's coming. fix: what is put right in it. of: the Part each card is of, null for its Scene. */
+export type View = { a: number; picture: number; cards: readonly Share[]; from: 0 | 1 | 2; scene: number; part: number | null; own: boolean; fix?: Fix; of: (number | null)[] }
 export type Shape = 'drop' | 'frame' | 'mark' | 'ring'
-type Light = { shape: Shape; a: number; b: number; from: number; to: number; wide: number; on: 'view' | 'stage'; color: string | null }
-type Spot = ({ on: 'zone'; zone: 'timeline' | 'stage' | 'right' | 'left'; x: number; y: number } | { on: 'clip'; i: number; end: boolean } | { on: 'card'; v: number; i: number } | { on: 'meet'; x: number; y: number } | { on: 'dock' }) & { t?: number }
-type Leg = { a: number; b: number; from: Spot; to: Spot; bow: number; tap?: number }
-/** from: the Frame it comes out. big: one of the first eight. */
-export type Hand = { who: number; k: number; from: number; big: boolean; way: Leg[] }
+type Light = { why: string; shape: Shape; a: number; b: number; from: number; to: number; wide: number; on: 'view' | 'stage'; color: string | null }
+/** why: the step it is of, or 'waits', 'home', 'together'. */
+type Leg = { a: number; b: number; from: Spot; to: Spot; bow: number; why: string; tap?: number }
+/** from: the Frame it comes out. until: it is home. big: one of the first eight. */
+export type Hand = { who: number; k: number; from: number; until: number; big: boolean; way: Leg[] }
 /** x: what it is heard at, for left and right; null: the middle. gain: 1 is the loudest any of them is. */
 export type Cue = { at: number; sfx: Sfx; gain: number; rate: number; x: Spot | null }
+export type Done = Step & { a: number; b: number }
 export type Plan = {
   film: Film
   still: boolean
+  /** All that is done, in the order it begins. */
+  steps: Done[]
   /** The Scene strips, then the Parts. */
   clips: Clip[]
   lines: { at: number; member: Member; did: string }[]
-  /** The moments of the film that are shown, in Project time, the one needed first at the front. */
+  /** The moments of the film that are shown, in Project time, in the order they are needed. */
   pictures: number[]
   views: View[]
+  marks: (Done & { mark: Mark })[]
+  /** The lines of code that are written, by Scene. */
+  code: Map<number, (Done & { code: { scene: number; line: number; text: string } })[]>
+  /** When each dot of the moves Lane is there: the Parts that begin, then the beats. */
+  dots: number[]
+  /** When the film's light colours are there, in its order. */
+  colours: number[]
   hands: Hand[]
   lights: Light[]
   cues: Cue[]
 }
 
-const MANY = 64 // clips that arrows carry
-const MOST = 18 // pictures
+const MANY = 80 // clips that arrows carry
+const MOST = VIEWS.length // pictures
+const GAP = 0.2 // s between two moments: any nearer they look alike
+const OWN = 22 // of the pictures, by which the last Part has come: what is left is for its details and for the film to go on
+const COME = 24 // and by which it has when others lie between: the film is full to the end
+const HAIR = 1e-6
 
-/** The moments the cards show: each Scene that plays has one, where most of it is in place, then more of the long ones. */
-function momentsOf({ duration: T, scenes, parts }: Film) {
-  const on = scenes.map((s, i) => ({ ...s, i })).filter((s) => s.end > s.start)
-  const some = on.length > MOST ? Array.from({ length: MOST }, (_, n) => on[floor((n * on.length) / MOST)]) : on
-  const each = clamp(floor(MOST / (some.length || 1)), 1, 4)
-  return some
-    .flatMap(({ i, start, end }) => {
-      const own = parts.filter((p) => p.scene === i)
-      const count = (t: number) => own.filter((p) => p.start <= t && t < p.end).length
-      const best = [0.5, 0.65, 0.8].reduce((a, b) => (count(mix(start, end, b)) >= count(mix(start, end, a)) ? b : a))
-      return [best, 0.3, 0.92, 0.12].slice(0, each).map((k) => mix(start, end, k))
-    })
-    .concat(some.length ? [] : [T / 2])
-    .sort((a, b) => a - b)
+type Moment = { t: number; scene: number; part: number | null; own: boolean; save: number; fix?: Fix }
+/** How far a Part has to be on to be seen in its place. */
+const settled = (p: { start: number; end: number }) => p.start + min(0.6, (p.end - p.start) * 0.45)
+
+/** The moments of the film that are shown, each once: one at which each Part has just come, one of each Scene, and more in the longest gaps. */
+function momentsOf(film: Film, clips: readonly Clip[], came: (i: number) => number): Moment[] {
+  const { duration: T, scenes, parts, story } = film
+  const all: Moment[] = []
+  const gap = min(GAP, T / 4)
+  const free = (t: number) => all.every((m) => abs(m.t - t) >= gap - HAIR)
+  const sceneAt = (t: number) => max(0, scenes.findIndex((s) => t >= s.start && t < s.end))
+  const thin = <X,>(list: X[], most: number) => (list.length > most ? Array.from({ length: most }, (_, n) => list[floor((n * list.length) / most)]) : list)
+  const fixes = (story?.fixes ?? []).filter((f) => f.what === 'size' || f.what === 'place').slice(-5)
+  const most = OWN - fixes.length
+  // Between its settling and its end, at the first moment that nothing else has
+  const into = (from: number, to: number) => {
+    for (let t = from; t < to - HAIR; t += gap / 2) if (free(t)) return t
+  }
+  const n = scenes.length
+  const playing = scenes.flatMap((s, i) => (s.end > s.start ? [i] : []))
+  const news = parts.flatMap((p, i) => (clips[n + i].flies ? [{ p, i }] : [])).sort((a, b) => a.p.start - b.p.start)
+  const bare = thin(playing.filter((i) => !news.some(({ p }) => p.scene === i)), most)
+  for (const { p, i } of thin(news, max(most - bare.length, 8))) {
+    const t = into(settled(p), min(p.end, T))
+    if (t !== undefined) all.push({ t, scene: p.scene, part: i, own: true, save: came(n + i) })
+  }
+  for (const i of thin(playing.filter((i) => !all.some((m) => m.scene === i)), max(0, most - all.length))) {
+    const t = into(mix(scenes[i].start, scenes[i].end, 0.5), scenes[i].end)
+    if (t !== undefined) all.push({ t, scene: i, part: null, own: true, save: came(i) })
+  }
+  // What was put right on the Stage has a picture of its own
+  for (const fix of fixes) {
+    const i = clips.findIndex((c) => c.key === fix.key) - n
+    const t = i < 0 || !clips[n + i].flies || !parts[i].box ? undefined : into(mix(parts[i].start, parts[i].end, 0.55), min(parts[i].end, T))
+    if (t !== undefined) all.push({ t, scene: parts[i].scene, part: i, own: false, save: fix.save + 0.5, fix })
+  }
+  // The newest Part that shows, else its Scene
+  const more = (t: number) => {
+    const on = parts.flatMap((p, i) => (p.start <= t && t < p.end && clips[n + i].flies ? [i] : []))
+    const part = on.filter((i) => parts[i].box).at(-1) ?? on.at(-1) ?? null
+    const scene = part === null ? sceneAt(t) : parts[part].scene
+    all.push({ t, scene, part, own: false, save: part === null ? came(scene) : came(n + part) })
+  }
+  const last = max(0, ...all.map((m) => m.t))
+  // After the last Part has come: the film goes on to its end
+  const rest = clamp(floor((T - last) / gap + HAIR) - 1, 0, MOST - max(COME, all.length))
+  for (let k = 1; k <= rest; k++) more(mix(last, T, k / (rest + 1)))
+  while (all.length < COME + rest) {
+    const at = [0, ...all.map((m) => m.t).sort((a, b) => a - b).filter((t) => t <= last + HAIR), ...(all.length ? [] : [T])]
+    const [wide, a] = at.slice(1).reduce(([w, a], t, i) => (t - at[i] > w ? [t - at[i], at[i]] : [w, a]), [0, 0])
+    if (wide < 2 * gap) break
+    more(a + wide / 2)
+  }
+  if (!all.length) more(T / 2)
+  return all.sort((a, b) => a.save - b.save || a.t - b.t)
+}
+
+/** The pieces a picture comes in: the one with the Part in it whole, and what is round that. */
+function piecesOf(size: Size, box: Rect | undefined, n: 2 | 3 | 4, other: boolean): readonly Share[] {
+  const tall = size.h > size.w
+  if (!box) return tall && n === 3 && other ? BANDS : PIECES[n]
+  const across = tall || box.w > size.w * 0.62 // bands from top to bottom, else columns
+  let [a, b] = across ? [box.y / size.h, (box.y + box.h) / size.h] : [box.x / size.w, (box.x + box.w) / size.w]
+  const mid = clamp((a + b) / 2)
+  ;[a, b] = [clamp(min(a, mid - 0.09)), clamp(max(b, mid + 0.09))]
+  if (a < 0.14) a = 0
+  if (b > 0.86) b = 1
+  const band = (from: number, to: number): Share[] => {
+    if (to - from < 0.01) return []
+    const whole: Share = across ? [0, from, 1, to - from] : [from, 0, to - from, 1]
+    const [x, y, w, h] = whole
+    return to - from < 0.45 ? [whole] : across ? [[x, y, 0.5, h], [0.5, y, 0.5, h]] : [[x, y, w, 0.5], [x, 0.5, w, 0.5]]
+  }
+  if (b - a > 0.8) return PIECES[n] // it is nearly all of the picture
+  return [across ? ([0, a, 1, b - a] as const) : ([a, 0, b - a, 1] as const), ...(b - a > 0.55 ? [...band(0, a), ...band(b, 1)].slice(0, 3) : [...band(0, a), ...band(b, 1)])]
 }
 
 /** Everything about a replay that does not change while it runs. still: reduced motion. */
 export function planReplay(film: Film, still = false): Plan {
-  const { duration: T, scenes, parts, sounds } = film
-  const lanes = ['scenes', ...PART_LANES] as const
+  const { scenes, parts, sounds, story } = film
   const step = max(1, (scenes.length + parts.length) / MANY)
   const flies = (i: number) => floor(i / step) !== floor((i - 1) / step)
+  const names = namesOf(scenes, parts)
+  const came = (i: number) => story?.came.get(names[i]) ?? 0
+  const drawn = new Map(story?.drew.flatMap((d) => (d.again ? [] : [[d.key, d.save]])))
+  const seenFrom = (i: number) => drawn.get(names[i]) ?? came(i) // with which save it is to be seen on the Stage
   const clips: Clip[] = [
-    ...scenes.map((s, i) => ({ lane: 'scenes' as Lane, start: s.start, end: s.end, label: s.file, land: round(17 + (i / scenes.length) * 170) })),
-    ...parts.map((p, i) => ({ lane: p.lane as Lane, start: p.start, end: p.end, label: p.label, land: round(34 + (p.start / T) * 170 + (lanes.indexOf(p.lane) - 1) * 31 + hash((i + 10) * 3.7) * 34) })),
-  ].map((c, i) => ({ ...c, flies: !still && flies(i), work: [] }))
-  // Once it lies there a clip is worked on again and again, and each time it comes back to its place. Few clips: each more often.
-  const carried = clips.map((c, i) => ({ c, i })).filter(({ c }) => c.flies)
-  const pace = clamp(carried.length / 28, 0.45, 1.6)
-  for (const { c, i } of carried) {
-    let t = c.land + 22 + hash(i) * 30 * pace
-    while (t < LAST - 11) {
-      const beat = BEATS.reduce((a, b) => (abs(b - t) < abs(a - t) ? b : a))
-      const s = beat + round((hash(i * 5 + t) - 0.5) * 8)
-      const d = 14 + round(hash(i + t) * 12)
-      if (s > (c.work.at(-1)?.b ?? c.land + 8) + 3 && s + d < LAST + 3) {
-        c.work.push({ a: s, b: s + d, how: (['slide', 'trim', 'lift'] as const)[floor(hash(i * 7 + s) * 3)], v: (hash(i * 11 + s) - 0.5) * 2 })
-        t = s + d + pace * (c.lane === 'scenes' ? 40 : 26) * (0.6 + hash(i + s)) * (s < 220 ? 2.2 : s < 350 ? 1.4 : 0.8)
-      } else t += 9
-    }
-  }
+    ...scenes.map((s) => ({ lane: 'scenes' as Lane, start: s.start, end: s.end, label: s.file })),
+    ...parts.map((p) => ({ lane: p.lane as Lane, start: p.start, end: p.end, label: p.label })),
+  ].map((c, i) => ({ ...c, key: names[i], land: 0, flies: flies(i), work: [] }))
 
-  // Which picture each view has: the nearest to its place in the film that was not just there. They are drawn in the order they are needed.
-  const moments = momentsOf(film)
-  const chosen: number[] = []
-  for (const [n, [, at]] of VIEWS.entries()) {
-    const free = moments.map((_, i) => i).filter((i) => !chosen.slice(-min(3, moments.length - 1)).includes(i) || moments.length === 1)
-    const uses = (i: number) => chosen.filter((c) => c === i).length
-    chosen.push(n ? free.reduce((a, b) => (abs(moments[b] / T - at) + 0.09 * uses(b) < abs(moments[a] / T - at) + 0.09 * uses(a) ? b : a)) : 0)
-  }
-  const order = [...new Set(chosen)]
-  const tall = film.size.h > film.size.w
-  const views = VIEWS.map(([a, , n, from], i): View => ({ a, picture: order.indexOf(chosen[i]), cards: tall && n === 3 && i % 2 ? BANDS : PIECES[n], from })).filter((_, i) => !still || i % 3 === 0)
-
-  const lines: Plan['lines'] = clips.map((c) => ({ at: c.land + 3, member: c.lane, did: c.lane === 'scenes' ? `cut ${c.label} at ${c.start.toFixed(2)}s` : `${c.label} placed` }))
-  scenes.forEach((s, i) => lines.push({ at: clips[i].land + 30, member: 'code', did: `${s.file} written` }, ...(parts.length ? [{ at: clips[i].land + 55, member: 'review' as const, did: `${s.file} in place` }] : [])))
-  for (const s of sounds) lines.push({ at: 24 + (s.start / T) * 150, member: 'sound', did: `${s.name ?? 'sound'} placed` })
-  lines.sort((a, b) => a.at - b.at)
-
-  // The colours of the light are the film's own
-  const colours = [...new Set(parts.flatMap((p) => (p.lane === 'light' && p.color ? [fullColour(p.color)] : [])))].filter((c) => !/^#(?:[0-3].){3}$/.test(c))
-  const light = (i: number, shape: Shape, a: number, b: number, from: number, to: number, wide: number, on: Light['on'] = 'view'): Light => ({ shape, a, b, from, to, wide, on, color: colours.length && i % 2 === 0 ? colours[(i / 2) % colours.length] : null })
-  const lights = still ? [] : [
-    light(0, 'drop', 182, 226, 0.06, 0.62, 14), light(1, 'ring', 236, 270, 0.06, 0.5, 13), light(2, 'mark', 366, 398, 0.06, 0.52, 9), light(3, 'drop', 396, 426, 0.05, 0.42, 11, 'stage'),
-    light(4, 'mark', 428, 452, 0.04, 0.36, 9, 'stage'), light(5, 'frame', 482, 514, 0.1, 0.62, 12), light(7, 'ring', LAST - 9, LAST + 19, 0.1, 0.58, 13),
-  ]
+  const moments = momentsOf(film, clips, seenFrom)
+  const comes = moments.reduce((last, m, i) => (m.own ? i : last), 0) // the last thing that is new
+  const after = moments.length - comes - 1
+  const room = MOST - (moments.at(-1)!.fix ? 1 : 0) // the last picture comes too late to put something right in it
+  const until = max(comes + 1, min(COME, room - after))
+  const slots = moments.map((_, i) => VIEWS[i <= comes ? floor((i * until) / (comes + 1)) : until + floor(((i - comes - 0.5) * (room - until)) / after)])
+  const views = moments.map((m, i): View => {
+    const [a, n, from] = slots[i]
+    const cards = piecesOf(film.size, m.part === null ? undefined : parts[m.part].box, n, i % 2 === 1)
+    // Each card is of the Part that lies in it: the one the picture is for, else one that shows then and has its middle there
+    const taken = new Set<number>()
+    const of = cards.map(([x, y, w, h], k) => {
+      const inIt = (p: number) => {
+        const box = parts[p].box
+        if (!box) return false
+        const [mx, my] = [(box.x + box.w / 2) / film.size.w, (box.y + box.h / 2) / film.size.h]
+        return mx >= x && mx < x + w && my >= y && my < y + h
+      }
+      const shows = (p: number) => parts[p].start <= m.t && m.t < parts[p].end && clips[scenes.length + p].flies
+      const p = k === 0 && m.part !== null && (parts[m.part].box ? cards.length < 4 || inIt(m.part) : true) ? m.part : (m.part !== null && !taken.has(m.part) && inIt(m.part) ? m.part : parts.findIndex((_, p) => !taken.has(p) && p !== m.part && shows(p) && inIt(p)))
+      if (p < 0) return null
+      taken.add(p)
+      return p
+    })
+    return { a, picture: i, cards, from, scene: m.scene, part: m.part, own: m.own, ...(m.fix && { fix: m.fix }), of }
+  })
+  landAll(film, clips, views, came, (i) => seenFrom(i) > came(i))
 
   const here: Member[] = ['scenes', ...PART_LANES.filter((l) => parts.some((p) => p.lane === l)), ...(sounds.length ? ['sound' as const] : []), 'code', ...(parts.length ? ['review' as const] : [])]
-  const hands = still ? [] : handsOf(clips, views, here)
-  return { film, still, clips, lines, pictures: order.map((i) => moments[i]), views, hands, lights, cues: cuesOf(clips, views, lights, hands, still) }
+  const steps = timed(film, clips, stepsOf({ film, clips, views, moments: moments.map((m) => m.t), here, fixes: story?.fixes ?? [], drew: story?.drew ?? [], last: LAST }), came)
+  if (!still) for (const s of steps) if (s.work) clips[s.clip].work.push({ a: s.a, b: s.b, ...s.work })
+  const shown = still ? views.filter((_, i) => i % 3 === 0) : views
+  const marks = still ? [] : steps.flatMap((s) => (s.mark ? [{ ...s, mark: s.mark }] : []))
+  const code: Plan['code'] = new Map()
+  for (const s of steps) if (s.code) code.set(s.code.scene, [...(code.get(s.code.scene) ?? []), { ...s, code: s.code }])
+  for (const all of code.values()) all.forEach((s, row) => (s.on = steps.find((d) => d.what === s.what)!.on = { on: 'code', scene: s.code.scene, row })) // in the order they are written
+
+  const lines: Plan['lines'] = steps.flatMap((s) => (s.quiet ? [] : [{ at: s.what.endsWith(' comes') ? s.b : s.a + 4, member: s.who, did: s.says }]))
+  clips.forEach((c, i) => (!c.flies || film.unseen?.clips[i]) && lines.push({ at: c.land + 3, member: c.lane, did: `${c.label} placed` }))
+  for (const g of story?.gone ?? []) {
+    const after = clips.reduce((at, c, i) => (came(i) <= g.save && c.land > at ? c.land : at), 0)
+    lines.push({ at: min(after + 24, LAST - 4), member: 'scenes', did: `${g.name} taken out again` })
+  }
+  lines.sort((a, b) => a.at - b.at)
+
+  const landing = (i: number) => clips[scenes.length + i].land
+  const when = (what: string) => steps.find((s) => s.what === what)?.a
+  const dots = [...parts.flatMap((p, i) => (p.begins ? [when(`part ${i} moment`) ?? landing(i)] : [])), ...(film.beats ?? []).map((b, i) => when(`beat ${i}`) ?? clips[max(0, scenes.findIndex((s) => b.time >= s.start && b.time < s.end))].land)]
+  const seen = new Set<string>()
+  const colours = parts.flatMap((p, i) => {
+    if (p.lane !== 'light' || !p.color || seen.has(fullColour(p.color))) return []
+    seen.add(fullColour(p.color))
+    return [when(`part ${i} light`) ?? landing(i)]
+  })
+  const lights = still ? [] : lightsOf(film, clips, steps)
+  const hands = still ? [] : handsOf(steps)
+  return { film, still, steps, clips, lines, pictures: moments.map((m) => m.t), views: shown, marks, code, dots, colours, hands, lights, cues: cuesOf(clips, film.unseen?.clips ?? [], shown, lights, hands, marks, still) }
 }
 
-const MEMBERS: readonly Member[] = ['scenes', 'layout', 'type', 'camera', 'light', 'sound', 'code', 'review']
-const HOW_MANY = [[8, 9], [29, 11], [70, 17], [119, 25], [191, 35], [317, 40], [371, 52], [460, 66], [518, 72]] as const
-const ALL = 72
-export const FIRST = 9 // out before the key
-
-/** Who goes where when: work first, and between two pieces of it from one tap to the next, on the beat. */
-function handsOf(clips: Clip[], views: View[], here: Member[]): Hand[] {
-  type Job = { a: number; b: number; who: number; spot: Spot }
-  const who = (m: Member) => MEMBERS.indexOf(here.includes(m) ? m : 'scenes')
-  const jobs: Job[] = []
-  clips.forEach((c, i) => {
-    if (!c.flies) return
-    jobs.push({ a: c.land - FLY, b: c.land + 3, who: who(c.lane), spot: { on: 'clip', i, end: false } })
-    for (const w of c.work) jobs.push({ a: w.a, b: w.b, who: who(c.lane), spot: { on: 'clip', i, end: w.how === 'trim' } })
-  })
-  views.forEach((v, n) => v.cards.forEach((_, i) => jobs.push({ a: v.a - 4 + i * 3, b: v.a + 12 + i * 3, who: who((['scenes', 'camera', 'layout', 'review'] as const)[i]), spot: { on: 'card', v: n, i } })))
-  jobs.sort((a, b) => a.a - b.a)
-
-  const all = Array.from({ length: ALL }, (_, k) => {
-    let from = 0
-    while (k >= FIRST && keys(from, HOW_MANY) <= k + 0.5 && from < LAST) from++
-    return { k, who: MEMBERS.indexOf(here[k % here.length]), from: k < FIRST ? -Infinity : from, big: k < 8, end: k < FIRST ? 2 + k * 1.3 : from, jobs: [] as Job[] }
-  })
-  // To a free one of that name, then to any free one
-  for (const j of jobs) {
-    const free = (h: (typeof all)[number]) => h.end + 9 <= j.a && h.from <= j.a - 7
-    const h = all.find((h) => free(h) && h.who === j.who) ?? all.find(free)
-    if (h) (h.jobs.push(j), (h.end = j.b))
+/** When each clip lies there: with its own picture, else between those beside it. A Part never before its Scene, nothing before what it was made after. */
+function landAll({ scenes, parts }: Film, clips: Clip[], views: readonly View[], came: (i: number) => number, later: (i: number) => boolean) {
+  const n = scenes.length
+  const order = [...clips.keys()].sort((a, b) => came(a) - came(b) || clips[a].start - clips[b].start || a - b)
+  const at = new Map<number, number>()
+  for (const v of views) {
+    if (!v.own) continue
+    if (v.part !== null && later(n + v.part)) continue // it lies there before it is drawn
+    if (v.part !== null) at.set(n + v.part, v.a + 9)
+    else at.set(v.scene, v.a + 7)
   }
-  return all.map(({ k, who, from, big, jobs }) => {
-    const way: Leg[] = []
-    let t = k < FIRST ? 2 + k * 1.3 : from
-    let p: Spot = k < FIRST ? homeOf(k) : { on: 'dock' }
-    let n = 0
-    const roam = (until: number) => {
-      while (until - t > 25) {
-        const s = k * 17.3 + n++ * 5.1
-        const where = hash(s)
-        const zone = where < 0.6 ? 'timeline' : where < 0.78 ? 'stage' : where < 0.91 ? 'right' : 'left'
-        const beat = BEATS.find((b) => b > t + 9) ?? t + 14
-        const there = min(hash(s + 3) < 0.62 ? beat + (hash(s + 4) - 0.5) * 5 : t + 11 + hash(s + 4) * 9, until - 12)
-        const go = max(t, there - (8 + hash(s + 5) * 7))
-        if (there - go < 8) return
-        const to: Spot = { on: 'zone', zone, x: hash(s + 1), y: hash(s + 2) }
-        way.push({ a: t, b: go, from: p, to: p, bow: 0 }, { a: go, b: there, from: p, to, bow: (hash(s + 6) - 0.5) * 0.5 })
-        p = to
-        t = there + 3 + hash(s + 7) * 6
-        way.push({ a: there, b: t, from: p, to: p, bow: 0, tap: there })
+  // The first Scene is there before all that is in it
+  const first = order.find((i) => i < n)
+  if (first !== undefined) at.set(first, 17)
+  const known = order.filter((i) => at.has(i))
+  let [before, next] = [17, 0]
+  let gap: number[] = []
+  const fill = (to: number) => {
+    gap.forEach((i, k) => at.set(i, round(mix(before, to, (k + 1) / (gap.length + 1)))))
+    gap = []
+  }
+  for (const i of order) {
+    if (i !== known[next]) {
+      gap.push(i)
+      continue
+    }
+    next++
+    fill(max(before, at.get(i)!))
+    before = max(before, at.get(i)!)
+  }
+  fill(max(before + 4, min(LAST - 90, before + gap.length * 4)))
+  for (const v of views) if (v.own && v.part !== null && later(n + v.part)) at.set(n + v.part, min(at.get(n + v.part)!, v.a + 4))
+  for (const i of clips.keys()) clips[i].land = at.get(i)!
+  // Scenes first: some Frames before the first thing in them
+  for (const i of scenes.keys()) clips[i].land = max(17, min(clips[i].land, ...parts.flatMap((p, k) => (p.scene === i ? [clips[n + k].land - 9] : []))))
+  parts.forEach((p, k) => (clips[n + k].land = max(clips[n + k].land, clips[p.scene].land + 5)))
+}
+
+const HOW_MANY = [[8, 9], [29, 11], [70, 17], [119, 25], [191, 35], [317, 40], [371, 52], [460, 66], [518, 72]] as const // arrows out: more and more
+const ALL = 72
+const STEPS = 560 // more than so many cannot be seen
+export const FIRST = 9 // out before the key, at most
+const TRAVEL = 11 // Frames an arrow flies to its next work
+
+/** Gives each step its time: what belongs to a picture or a clip that comes has it already, the rest is done as soon as it can be, more and more at once. */
+function timed({ duration, sounds }: Film, clips: readonly Clip[], all: Step[], came: (i: number) => number): Done[] {
+  const steps = [...all].sort((a, b) => a.rank - b.rank).slice(0, STEPS)
+  const done = new Map<string, number>()
+  const out: Done[] = []
+  const put = (s: Step, a: number, b = a + s.len) => (done.set(s.what, b), out.push({ ...s, a, b }))
+  const sweep = (t: number) => mix(HEARD[0], HEARD[1], clamp(t / duration))
+  const waits: Step[] = []
+  for (const s of steps) {
+    if (s.what.endsWith(' comes')) put(s, clips[s.clip].land - FLY, clips[s.clip].land + 3)
+    else if (s.at !== undefined) put(s, s.at, min(s.at + s.len, LAST))
+    else if (s.on.on === 'lane' && s.len === 0) put(s, sweep(sounds[s.on.row].start), sweep(s.on.to))
+    else waits.push(s)
+  }
+  const score = (s: Step) => (s.clip < 0 ? 0 : clips[s.clip].land) + s.rank * 15
+  waits.sort((a, b) => score(a) - score(b))
+  const has = new Set([...waits.map((s) => s.what), ...done.keys()]) // what was left out holds nobody up
+  const landed = (save: number) => max(0, ...clips.map((c, i) => (came(i) <= save ? c.land : 0)))
+  const from = new Map(waits.map((s) => [s, max(s.clip < 0 ? 20 : clips[s.clip].land + 7, s.save === undefined ? 0 : landed(s.save) + 6)]))
+  const stop = LAST - 12
+  const weight = (f: number) => max(3, keys(f, HOW_MANY) - 14) * (f > 420 ? 2.6 : 1) // some are at the pictures all the time
+  let rest = 0
+  for (let f = 20; f <= stop; f++) rest += weight(f)
+  const writing = (f: number) => out.filter((s) => s.code && s.a <= f && f < s.b + 6).length
+  // The code is that of the Scene that came last: from its landing until the next one
+  const pages = [...new Set(waits.flatMap((s) => (s.code ? [s.code.scene] : [])))].map((scene) => ({ scene, from: clips[scene].land })).sort((a, b) => a.from - b.from || a.scene - b.scene)
+  const open = (s: Step, f: number) => {
+    const i = pages.findIndex((p) => p.scene === s.code!.scene)
+    return f >= pages[i].from && (!pages[i + 1] || f + s.len < pages[i + 1].from)
+  }
+  // Code has its own share of the time: all in its one panel it would be a heap, and leave the rest of the window empty
+  const lots = [waits.filter((s) => !s.code), waits.filter((s) => s.code)].map((list) => ({ list, share: 0 }))
+  for (let f = 20; f <= stop; f++) {
+    for (const lot of lots) {
+      if (lot === lots[1]) {
+        // As much of a page as there is time for, until the next one comes
+        const i = pages.filter((p) => p.from + 7 <= f).length - 1
+        if (i < 0) continue
+        const mine = lot.list.filter((s) => s.code!.scene === pages[i].scene).length
+        lot.share = min(4, (f === pages[i].from + 7 ? 1 : lot.share) + mine / max(1, (pages[i + 1]?.from ?? stop) - 30 - f))
+      } else lot.share = min(6, lot.share + (lot.list.length * weight(f)) / rest)
+      while (lot.share >= 1) {
+        if (lot === lots[1] && writing(f) >= 3 + f / 90) break
+        const i = lot.list.findIndex((s) => from.get(s)! <= f && (!s.code || open(s, f)) && (s.needs ?? []).every((n) => !has.has(n) || (done.get(n) ?? Infinity) <= f))
+        if (i < 0) break
+        const [s] = lot.list.splice(i, 1)
+        put(s, f, min(f + s.len, LAST))
+        lot.share--
       }
     }
+    rest -= weight(f)
+  }
+  // What makes a clip whole is never left out
+  for (const s of lots[0].list) if (s.work) put(s, max(LAST - 16, ...(s.needs ?? []).map((n) => done.get(n) ?? 0)), LAST)
+  return out.sort((a, b) => a.a - b.a)
+}
+
+/** Light, each on something that is done just then: a Scene that lands, a colour, a camera move; and once all is there. */
+function lightsOf({ parts, scenes }: Film, clips: readonly Clip[], steps: readonly Done[]): Light[] {
+  // The colour of the light that is on at that moment of the film; too dark a one is not seen
+  const lit = (t: number) => {
+    const on = parts.filter((p) => p.lane === 'light' && p.color && p.start <= t && t < p.end).at(-1)
+    const color = on && fullColour(on.color!)
+    return color && !/^#(?:[0-3].){3}$/.test(color) ? color : null
+  }
+  const could: (Light & { first: number })[] = steps.flatMap((s): (Light & { first: number })[] => {
+    const p = s.clip >= scenes.length ? parts[s.clip - scenes.length] : null
+    if (s.what.endsWith(' light')) return [{ first: 0, why: s.what, shape: 'drop', a: s.a, b: s.a + 40, from: 0.06, to: 0.6, wide: 13, on: 'view', color: fullColour(p!.color!) }]
+    if (s.what.endsWith(' move')) return [{ first: 1, why: s.what, shape: 'frame', a: s.a, b: s.a + 30, from: 0.1, to: 0.6, wide: 11, on: 'stage', color: lit(p!.start) }]
+    if (s.what.startsWith('scene') && s.what.endsWith(' comes') && s.clip) return [{ first: 2, why: s.what, shape: 'ring', a: s.b, b: s.b + 34, from: 0.06, to: 0.5, wide: 13, on: 'view', color: lit(clips[s.clip].start) }]
+    if (/^part \d+ (size|place) fix/.test(s.what)) return [{ first: 0.5, why: s.what, shape: 'ring', a: s.b, b: s.b + 28, from: 0.05, to: 0.42, wide: 11, on: 'stage', color: lit(p!.start) }]
+    if (/^part \d+ comes$/.test(s.what) && p!.lane === 'type') return [{ first: 3, why: s.what, shape: 'ring', a: s.b, b: s.b + 30, from: 0.05, to: 0.42, wide: 10, on: 'stage', color: lit(p!.start) }]
+    return []
+  })
+  const lights: Light[] = []
+  for (const { first: _, ...l } of could.filter((l) => l.b < LAST - 12).sort((a, b) => a.first - b.first || a.a - b.a)) if (lights.length < 7 && lights.every((o) => abs(o.a - l.a) > 44)) lights.push(l)
+  lights.sort((a, b) => a.a - b.a)
+  return [...lights, { why: 'together', shape: 'ring', a: LAST - 9, b: LAST + 19, from: 0.1, to: 0.58, wide: 13, on: 'view', color: lit(0) }]
+}
+
+/** From when until when the sound is drawn out, along the whole film. */
+const HEARD = [30, 400] as const
+const HOME = 19 // and it takes to be gone
+const IDLE = 30 // Frames an arrow may wait for its next work; with less than that to come it goes home
+/** Who does what: each step has an arrow of its own member, one that is there and free, else a new one. One with nothing left goes home. */
+function handsOf(steps: readonly Done[]): Hand[] {
+  type Line = { who: number; jobs: Done[]; end: number }
+  const all: Line[] = []
+  const stays = (end: number) => end >= LAST - 44 // too late to go home: it is there when they come together
+  for (const s of steps) {
+    const who = MEMBERS.indexOf(s.who)
+    // While there is room for more arrows another one comes for it, and that one goes home. With nearly all of them out, one that has just finished hurries to it
+    const out = all.filter((h) => stays(h.end) || h.end + HOME > s.a - TRAVEL).length
+    const free = out < keys(s.a, HOW_MANY) - 4 ? [] : all.filter((h) => h.who === who && h.end + (out < ALL - 8 ? TRAVEL - 2 : 3) <= s.a && (stays(h.end) || s.a - h.end <= IDLE + TRAVEL))
+    const h = free.reduce<Line | undefined>((best, h) => (!best || h.end > best.end ? h : best), undefined)
+    if (h) (h.jobs.push(s), (h.end = max(h.end, s.b)))
+    else all.push({ who, jobs: [s], end: s.b })
+  }
+  return all.map(({ who, jobs, end }, k) => {
+    const waits = k < FIRST && jobs[0].a < 100 // round the Stage, before the key
+    const way: Leg[] = []
+    let p: Spot = waits ? homeOf(k) : { on: 'dock' }
+    let t = waits ? 2 + k * 1.3 : max(0, jobs[0].a - TRAVEL - 2)
+    const from = waits ? -Infinity : t
     for (const j of jobs) {
-      if (j.a > LAST + 3) break
-      roam(j.a - 9)
-      const go = max(t, j.a - 11)
-      way.push({ a: t, b: go, from: p, to: p, bow: 0 }, { a: go, b: j.a, from: p, to: { ...j.spot, t: j.a }, bow: (hash(k + j.a) - 0.5) * 0.4 }, { a: j.a, b: j.b, from: j.spot, to: j.spot, bow: 0 })
-      t = j.b
-      p = { ...j.spot, t: j.b }
+      const go = max(t, j.a - TRAVEL)
+      if (go > t) way.push({ a: t, b: go, from: p, to: p, bow: 0, why: 'waits' })
+      const there = max(j.a, min(go + 8, j.b - 1), go + 1) // the first ones have just heard the key
+      way.push({ a: go, b: there, from: p, to: j.on, bow: (hash(k + j.a) - 0.5) * 0.4, why: j.what })
+      way.push({ a: there, b: max(there, j.b), from: j.on, to: j.on, bow: 0, why: j.what, ...(j.tap && { tap: there }) })
+      ;[t, p] = [max(there, j.b), j.on]
     }
-    roam(LAST + 7)
-    // All of them come together, and are gone in the light
+    if (!stays(end)) {
+      way.push({ a: t, b: t + 5, from: p, to: p, bow: 0, why: 'waits' }, { a: t + 5, b: t + HOME, from: p, to: { on: 'dock' }, bow: (hash(k + 5) - 0.5) * 0.4, why: 'home' })
+      return { k, who, from, until: t + HOME, big: k < 8, way }
+    }
+    // The film is there: those still out come together, and are gone in the light
     const meet: Spot = { on: 'meet', x: hash(k + 0.3) - 0.5, y: hash(k + 0.6) - 0.5 }
     const a = max(t, LAST + 1 + hash(k) * 10)
-    way.push({ a: t, b: a, from: p, to: p, bow: 0 }, { a, b: a + 13, from: p, to: meet, bow: (hash(k + 2) - 0.5) * 0.9 }, { a: a + 13, b: END - 9 + hash(k + 1) * 3, from: meet, to: meet, bow: 0 }, { a: END - 9 + hash(k + 1) * 3, b: END, from: meet, to: { on: 'meet', x: 0, y: 0 }, bow: 0 })
-    return { k, who, from, big, way }
+    way.push({ a: t, b: a, from: p, to: p, bow: 0, why: 'waits' }, { a, b: a + 13, from: p, to: meet, bow: (hash(k + 2) - 0.5) * 0.9, why: 'together' }, { a: a + 13, b: END - 9 + hash(k + 1) * 3, from: meet, to: meet, bow: 0, why: 'together' }, { a: END - 9 + hash(k + 1) * 3, b: END, from: meet, to: { on: 'meet', x: 0, y: 0 }, bow: 0, why: 'together' })
+    return { k, who, from, until: END, big: k < 8, way }
   })
 }
 /** Where the first ones wait for the key, all round the Stage. */
@@ -257,14 +473,15 @@ const ARP = [0, 2, 4, 3, 1, 4, 2, 3]
 const tone = (n: number) => 2 ** ((n - 60) / 12)
 
 /** Every sound, each on its picture: what lands, snaps, is grabbed or flies, and the soft bed that rises to the burst. */
-function cuesOf(clips: Clip[], views: View[], lights: Light[], hands: Hand[], still: boolean): Cue[] {
+function cuesOf(clips: Clip[], unseen: readonly boolean[], views: View[], lights: Light[], hands: Hand[], marks: Plan['marks'], still: boolean): Cue[] {
   const cues: Cue[] = []
   const cue = (at: number, sfx: Sfx, level: number, x: Spot | null = null, rate = 1) => cues.push({ at, sfx, gain: db(level), rate, x })
   cue(0, 'key', -3)
   cue(1, 'pop', -13)
   clips.forEach((c, i) => {
+    if (unseen[i]) return
     if (still ? c.lane !== 'scenes' || i % max(1, round(clips.length / 24)) : !c.flies) return
-    const x: Spot = { on: 'clip', i, end: false }
+    const x: Spot = { on: 'clip', i, at: 'body' }
     cue(c.land, c.lane === 'scenes' ? 'jug' : 'bubble', (c.lane === 'scenes' ? -9 : -13) - (still ? 6 : 0), x, 2 ** (SCALE[i % 8] / 24))
     if (still) return
     if (c.lane === 'scenes') cue(c.land - 9, 'flit', -15, x)
@@ -273,8 +490,9 @@ function cuesOf(clips: Clip[], views: View[], lights: Light[], hands: Hand[], st
   views.forEach((v, n) => {
     if (still) return cue(v.a, 'click', -20)
     cue(v.a - 5, 'air', -13, { on: 'card', v: n, i: 0 }, 0.92 + 0.04 * (n % 4))
-    v.cards.forEach((_, i) => cue(v.a + 10 + i * 3, 'click', -14, { on: 'card', v: n, i, t: v.a + 12 + i * 3 }, 0.9 + 0.06 * i))
+    v.cards.forEach((_, i) => cue(v.a + 10 + i * 3, 'click', -14, { on: 'card', v: n, i }, 0.9 + 0.06 * i))
   })
+  for (const m of marks) (cue(m.a + 2, 'click', -23, m.on, 1.1), cue(m.b, 'tick', -19, m.on, 1 + 0.05 * MEMBERS.indexOf(m.who)))
   let last = -9
   const taps = hands.flatMap((h) => h.way.flatMap((l) => (l.tap === undefined ? [] : [{ at: l.tap, h, x: l.to }]))).sort((a, b) => a.at - b.at)
   for (const { at, h, x } of taps) {
@@ -313,20 +531,27 @@ export function cuesIn(plan: Plan, from: number, to: number) {
 
 /** How large what flies is in this window: 1 in one of 1920 px. */
 export const unit = (room: Room) => clamp(room.view.w / 1920, 0.62, 1.1)
-/** dx, dy: from its place. part: the share of its length that shows. up: 0 it lies, 1 it is held up. white: 0 to 1, as it lands. */
-export type ClipShow = { dx: number; dy: number; turn: number; size: number; part: number; up: number; white: number; moves: boolean; shown: number }
-const REST: ClipShow = { dx: 0, dy: 0, turn: 0, size: 1, part: 1, up: 0, white: 0, moves: false, shown: 1 }
+/** dx, dy: from its place. left, part: from which share of its length to which it shows. label: what is typed on it by now, undefined for all. up: 0 it lies, 1 it is held up. white: 0 to 1, as it lands. moves: it is drawn over the window, its own element waits. */
+export type ClipShow = { dx: number; dy: number; turn: number; size: number; left: number; part: number; label?: string; up: number; white: number; moves: boolean; shown: number }
+const REST: ClipShow = { dx: 0, dy: 0, turn: 0, size: 1, left: 0, part: 1, up: 0, white: 0, moves: false, shown: 1 }
 
+/** One text becoming another, a letter at a time: what differs goes, and the new comes. */
+export function typing(was: string, now: string, k: number) {
+  let same = 0
+  while (same < was.length && same < now.length && was[same] === now[same]) same++
+  const n = round(clamp(k) * (was.length - same + now.length - same))
+  return n <= was.length - same ? was.slice(0, was.length - n) : now.slice(0, same + n - (was.length - same))
+}
 /** Clip i at Frame f; null: not there yet. At rest it is the same object every time. */
 export function clipAt(plan: Plan, room: Room, i: number, f: number): ClipShow | null {
   const c = plan.clips[i]
-  if (!c.flies) return f < c.land ? null : f < c.land + 10 ? { ...REST, shown: (f - c.land) / 10 } : REST
+  if (plan.still || !c.flies) return f < c.land ? null : f < c.land + 10 ? { ...REST, shown: (f - c.land) / 10 } : REST
   const from = c.land - FLY
   if (f < from) return null
-  const work = f < c.land + 9 ? undefined : c.work.filter((w) => f >= w.a && f <= w.b + 16).at(-1)
-  if (f > c.land + 30 && !work) return REST
+  const ends = c.work.reduce((last, w) => max(last, w.b), c.land)
+  if (f > ends + 30) return REST
   const u = unit(room)
-  const o = { ...REST, white: f >= c.land - 1 ? exp(-max(0, f - c.land) / 6) : 0 }
+  const o: ClipShow = { ...REST, white: f >= c.land - 1 ? exp(-max(0, f - c.land) / 6) : 0, moves: f < ends + 6 }
   if (f < c.land + 9) {
     const at = room.clip(i)
     if (!at) return null
@@ -341,18 +566,39 @@ export function clipAt(plan: Plan, room: Room, i: number, f: number): ClipShow |
     o.up = clamp(1 - e)
     o.moves = true
   }
-  if (work) {
-    const { a, b, how, v } = work
-    const k = (f - a) / (b - a)
-    const w = jerk(k * 2.6) * (1 - back(jerk((k - 0.55) / 0.45)))
-    if (how === 'slide') ((o.dx = v * 74 * w * u), (o.dy = -9 * w * u), (o.turn = v * 0.03 * w))
-    if (how === 'trim') o.part = 1 - (0.25 + 0.4 * abs(v)) * w
-    if (how === 'lift') ((o.dy = -(22 + 34 * abs(v)) * w * u), (o.dx = v * 24 * w * u), (o.turn = v * 0.16 * w), (o.size = 1 + 0.12 * w))
-    o.up = max(0, w)
-    o.white = f > b ? 0.55 * exp(-(f - b) / 5) : 0
-    o.moves = f < b + 6
+  // Each of its values is what it was given last, or on its way there
+  const now = (how: Work['how']) => c.work.filter((w) => w.how === how && w.a <= f).at(-1) ?? c.work.find((w) => w.how === how)
+  for (const how of ['start', 'end'] as const) {
+    const w = now(how)
+    if (w && w.how === how) o[how === 'start' ? 'left' : 'part'] = mix(w.from, w.to, jerk((f - w.a) / (w.b - w.a)))
   }
+  const w = now('words')
+  if (w?.how === 'words') o.label = typing(w.was, w.now, (f - w.a) / (w.b - w.a))
+  for (const w of c.work) if (f >= w.b) o.white = max(o.white, 0.55 * exp(-(f - w.b) / 5))
   return o
+}
+
+/** What is drawn round a Part on the Stage at Frame f, in window px from its middle; null: nothing. */
+export function markAt(room: Room, size: Size, m: Plan['marks'][number], f: number) {
+  if (f < m.a || f > m.b + 14) return null
+  const k = jerk((f - m.a) / (m.b - m.a))
+  const { box, grow, by, turn } = m.mark
+  const { stage } = room
+  const s = stage.w / size.w
+  const [w, h] = [box.w * s * mix(grow[0], 1, k), box.h * s * mix(grow[1], 1, k)]
+  // Its top left stays, so that the corner in the arrow's hand is what moves; one that keeps its middle is a camera's
+  const [x, y] = m.who === 'camera' ? [box.x * s + (box.w * s - w) / 2, box.y * s + (box.h * s - h) / 2] : [box.x * s, box.y * s]
+  return { x: stage.x + x + by[0] * s * (1 - k) + w / 2, y: stage.y + y + by[1] * s * (1 - k) + h / 2, w, h, turn: (turn * PI * k) / 180, k, a: clamp((f - m.a) / 4) * (1 - clamp((f - m.b - 2) / 12)) }
+}
+
+/** A line of the Code panel, px. */
+export const LINE = 17
+/** How far the code has gone up by Frame f, in lines: the one that is written last is always in view. */
+export function codeUp(plan: Plan, scene: number, f: number, high: number) {
+  const fits = max(1, floor(high / LINE) - 1)
+  let up = 0
+  for (const s of (plan.code.get(scene) ?? []).slice(fits)) up += jerk((f - s.a + 2) / 8)
+  return up
 }
 
 /** Card i of view v at Frame f: its middle, turn and size; w, h: how large in its place. of: the piece of the picture it is. k: 1 as it snaps in. */
@@ -373,27 +619,60 @@ export function cardAt(plan: Plan, room: Room, v: number, i: number, f: number) 
   }
 }
 
-function place(plan: Plan, room: Room, spot: Spot, f: number): Point {
-  const t = spot.t ?? f
+/** Where a spot is at Frame f. k: how far the work there is, 0 to 1. */
+function place(plan: Plan, room: Room, spot: Spot, f: number, k: number): Point {
   const u = unit(room)
-  if (spot.on === 'dock') return room.dock
-  if (spot.on === 'meet') return { x: room.stage.x + room.stage.w / 2 + spot.x * 240 * u, y: room.stage.y + room.stage.h * 0.6 + spot.y * 330 * u }
-  if (spot.on === 'zone') {
-    const r = room[spot.zone]
-    return { x: r.x + r.w * (0.04 + 0.9 * spot.x), y: r.y + r.h * (0.05 + 0.85 * spot.y) }
+  const { film } = plan
+  const into = (r: Rect, x: number, y: number) => ({ x: r.x + r.w * clamp(x), y: r.y + r.h * clamp(y) })
+  switch (spot.on) {
+    case 'dock':
+      return room.dock
+    case 'meet':
+      return { x: room.stage.x + room.stage.w / 2 + spot.x * 240 * u, y: room.stage.y + room.stage.h * 0.6 + spot.y * 330 * u }
+    case 'zone':
+      return into(room[spot.zone], 0.04 + 0.9 * spot.x, 0.05 + 0.85 * spot.y)
+    case 'card': {
+      const c = cardAt(plan, room, spot.v, spot.i, max(f, plan.views[spot.v].a - 4.9 + spot.i * 3))!
+      return { x: c.x + c.w * 0.22 * c.size, y: c.y + c.h * 0.3 * c.size }
+    }
+    case 'mark': {
+      const m = plan.marks.find((m) => m.what === spot.what)!
+      const at = markAt(room, film.size, m, clamp(f, m.a, m.b))!
+      const [x, y] = { corner: [at.w / 2, at.h / 2], right: [at.w / 2, at.h * 0.1], foot: [at.w * 0.12, at.h / 2], top: [-at.w / 2, -at.h / 2], along: [(k - 0.5) * at.w * 0.9, at.h * 0.25] }[spot.at]
+      return { x: at.x + x * cos(at.turn) - y * sin(at.turn), y: at.y + x * sin(at.turn) + y * cos(at.turn) }
+    }
+    case 'code': {
+      const r = room.code
+      if (!r) return into(room.left, 0.6, 0.3 + 0.4 * hash(spot.row))
+      const text = plan.code.get(spot.scene)?.[spot.row]?.code.text ?? ''
+      const [indent, n] = [text.length - text.trimStart().length, text.length]
+      return { x: min(r.x + r.w - 8, r.x + 46 + mix(indent, n, k) * 6.6), y: clamp(r.y + (spot.row - codeUp(plan, spot.scene, f, r.h) + 0.6) * LINE, r.y + 4, r.y + r.h - 4) }
+    }
+    case 'panel': {
+      const r = { motion: room.motion, light: room.swatch(spot.k), scenes: room.tile(spot.k), parts: room.parts }[spot.panel]
+      if (!r) return into(room.right, 0.5, 0.3 + 0.3 * hash(spot.k))
+      if (spot.panel === 'motion') return into(r, 0.06 + 0.86 * k, 0.94 - 0.8 * EASES[PART_EASES[spot.k]](k))
+      if (spot.panel === 'parts') return { x: r.x + r.w * mix(0.12, 0.7, k), y: min(r.y + (spot.k + 0.6) * (r as Rect & { row: number }).row, r.y + r.h - 4) }
+      return into(r, 0.5, 0.6)
+    }
+    case 'lane': {
+      const r = room.lane(spot.lane, spot.row)
+      const t = clamp(((f - HEARD[0]) / (HEARD[1] - HEARD[0])) * film.duration, spot.from, spot.to)
+      if (!r) return into(room.timeline, 0.06 + 0.9 * (t / film.duration), 0.96)
+      return into(r, t / film.duration, spot.lane === 'moves' && spot.row ? 0.85 : 0.5)
+    }
   }
-  if (spot.on === 'card') {
-    const c = cardAt(plan, room, spot.v, spot.i, max(t, plan.views[spot.v].a - 4.9 + spot.i * 3))!
-    return { x: c.x + c.w * 0.22 * c.size, y: c.y + c.h * 0.3 * c.size }
-  }
-  const [at, c] = [room.clip(spot.i), clipAt(plan, room, spot.i, max(t, plan.clips[spot.i].land - FLY + 0.1)) ?? REST]
-  if (!at) return { x: room.timeline.x + room.timeline.w / 2, y: room.timeline.y + room.timeline.h * 0.8 }
-  return { x: at.x + c.dx + (spot.end ? at.w * c.part : min(at.w * 0.6, 90 * u)), y: at.y + c.dy + at.h * 0.6 }
+  const at = room.clip(spot.i)
+  if (!at) return { x: room.timeline.x + room.timeline.w * clamp(0.06 + (0.9 * plan.clips[spot.i].start) / film.duration), y: room.timeline.y + room.timeline.h * 0.97 }
+  const c = clipAt(plan, room, spot.i, max(f, plan.clips[spot.i].land - FLY + 0.1)) ?? REST
+  const wide = at.w * (c.part - c.left)
+  const x = spot.at === 'start' ? at.w * c.left : spot.at === 'end' ? at.w * c.part : spot.at === 'body' ? at.w * c.left + min(wide * 0.6, 90 * u) : spot.at === 'along' ? at.w * mix(0.04, 0.94, k) : spot.at === 'words' ? at.w * c.left + min(wide, 6 + (c.label?.length ?? 0) * 6.2) : clamp((spot.at - plan.clips[spot.i].start) / max(1e-6, plan.clips[spot.i].end - plan.clips[spot.i].start)) * at.w
+  return { x: at.x + c.dx + x, y: at.y + c.dy + at.h * 0.6 }
 }
 /** For left and right: -1 to 1. */
-export const panOf = (plan: Plan, room: Room, cue: Cue) => (cue.x ? clamp((place(plan, room, cue.x, cue.at).x / room.view.w - 0.5) * 1.5, -0.8, 0.8) : 0)
+export const panOf = (plan: Plan, room: Room, cue: Cue) => (cue.x ? clamp((place(plan, room, cue.x, cue.at, 1).x / room.view.w - 0.5) * 1.5, -0.8, 0.8) : 0)
 
-export const handsThere = (plan: Plan, f: number) => plan.hands.filter((h) => f >= h.from && f < END)
+export const handsThere = (plan: Plan, f: number) => plan.hands.filter((h) => f >= h.from && f < h.until)
 const legAt = (h: Hand, f: number) => {
   let [a, b] = [0, h.way.length - 1]
   while (a < b) (h.way[(a + b + 1) >> 1].a <= f ? (a = (a + b + 1) >> 1) : (b = (a + b - 1) >> 1))
@@ -404,13 +683,14 @@ export function handAt(plan: Plan, room: Room, h: Hand, f: number): Point {
   const leg = legAt(h, f)
   const u = unit(room)
   if (leg.from === leg.to) {
-    const p = place(plan, room, leg.from, clamp(f, leg.a, leg.b))
-    const sway = leg.from.t === undefined && (leg.from.on === 'clip' || leg.from.on === 'card') ? 0 : 3.5 * u
+    const work = leg.why !== 'waits' && leg.why !== 'together'
+    const p = place(plan, room, leg.from, clamp(f, leg.a, leg.b), work ? jerk((f - leg.a) / (leg.b - leg.a)) : 1)
+    const sway = work ? 0 : 3.5 * u * clamp((f - leg.a) / 6)
     return { x: p.x + sway * sin(f * 0.09 + h.k), y: p.y + sway * cos(f * 0.08 + h.k * 2) }
   }
   const k = clamp((f - leg.a) / (leg.b - leg.a))
   const e = mix(jerk(k), back(jerk(k)), 0.7)
-  const [p, q] = [place(plan, room, leg.from, leg.a), place(plan, room, leg.to, leg.b)]
+  const [p, q] = [place(plan, room, leg.from, leg.a, 1), place(plan, room, leg.to, leg.b, 0)]
   const [dx, dy, bow] = [q.x - p.x, q.y - p.y, sin(k * PI) * leg.bow]
   return { x: p.x + dx * e - dy * bow, y: p.y + dy * e + dx * bow }
 }
@@ -442,7 +722,8 @@ export type Show = {
   scenesIn: number
   filesIn: number
   log: number
-  code: { scene: number; typed: number } | null
+  /** The Scene whose code is written. */
+  code: number | null
   /** How far the sound is drawn out, 0 to 1. */
   heard: number
   /** 0 in its panel, 1 over the whole window. */
@@ -469,7 +750,9 @@ export function replayAt(plan: Plan, f: number): Show {
   let over: Show['over'] = null
   if (still && now && f < now.a + lie) (picture = before?.picture ?? null), (over = { picture: now.picture, k: (f - now.a) / lie })
   const of = now ? plan.pictures[now.picture] : 0
-  let time = now ? min(film.duration, of + (f - now.a) * 0.4 / 60) : 0
+  let time = now ? min(film.duration, of + (max(0, f - now.a) * 0.4) / 60) : 0
+  const next = views[v + 1] && plan.pictures[views[v + 1].picture]
+  if (next !== undefined && next > of) time = min(time, next)
   if (step === 'back' && !still) {
     const all = [now!.picture, ...spool(plan)]
     const x = clamp((f - LAST) / (END - LAST - 6)) * (all.length - 1)
@@ -478,16 +761,15 @@ export function replayAt(plan: Plan, f: number): Show {
     time = plan.pictures[now!.picture] * (1 - jerk((f - LAST) / (END - LAST)))
   }
   if (step === 'burst' || step === 'play') time = 0
-  const written = clamp(f / (LAST * 0.92)) * film.scenes.length
-  const scene = min(film.scenes.length - 1, floor(written))
+  const code = plan.steps.filter((s) => s.code && s.a <= f).at(-1)?.code
   return {
     step, f, time, view: v, apart, picture, over,
     cover: 1 - clamp((f - OPEN) / 10),
     scenesIn: clips.filter((c) => c.lane === 'scenes' && c.land <= f).length,
     filesIn: clamp((f - 12) / 160),
     log: lines.filter((l) => l.at <= f).length,
-    code: step === 'build' && scene >= 0 ? { scene, typed: clamp((written - scene) * 1.1) } : null,
-    heard: clamp((f - 24) / 160),
+    code: f < OPEN ? null : (code?.scene ?? null),
+    heard: clamp((f - HEARD[0]) / (HEARD[1] - HEARD[0])),
     burst: still ? 0 : step === 'burst' ? clamp((f - END) / BURST) : step === 'play' ? 1 : 0,
   }
 }

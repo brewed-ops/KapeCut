@@ -46,6 +46,7 @@ main:not(:is([data-replay='press'], [data-replay='build'], [data-replay='back'])
 :is(#scene-list, #file-list) > .replay-waits > *, #scene-list:has(> :first-child.replay-waits)::before { opacity: 0; }
 #scene-list > .replay-waits { border-radius: var(--tile-radius); outline: 1px solid var(--frame); outline-offset: -1px; }
 #swatches > .replay-waits { opacity: 0.25; }
+#part-list > .replay-waits { visibility: hidden; }
 
 /* What the code and review members write, over the panels' own text, which stays as it was. */
 [data-replay] :is(#code, #crew-log) { position: relative; }

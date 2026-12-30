@@ -73,7 +73,9 @@ import { wireShow, type Before } from './crew/show-ui'
 import { wireUnsaved } from './crew/unsaved-ui'
 import type { Thing } from './crew/show'
 import { momentFor } from './crew/tour'
+import { wireHistory } from './replay/history'
 import { wireReplay } from './replay/replay-ui'
+import { filmNow } from './replay/story'
 import type { Style } from './style/template'
 import { wireZone } from './zone/zone-ui'
 
@@ -980,11 +982,22 @@ async function openProject(dir: string, opened: Project & { name: string }, path
   tl.showNotes(notes)
   // Before this page's own listeners for saves, so a save ends a replay first.
   const oneSize = new Set<string>()
+  // How the film is made, a save at a time, for its Replay build (ADR 0026)
+  const pageText = (file: string) => fetch(projectUrl(file), { cache: 'no-store' }).then((r) => (r.ok ? r.text() : Promise.reject(new Error(String(r.status)))))
+  const making = wireHistory({
+    begun: sessionStorage.getItem(FIRST_SCENE) === dir,
+    film: () => ([...slots.values()].some((s) => s.error || s.total === undefined) ? null : filmNow(layout.rows(), film, (p) => (p.id ? givenOf(slots.get(p.file), p.id, handEdits.saved(p.file)) : undefined), project.audio)),
+    page: pageText,
+    read: kapecut.project.history,
+    write: (history) => kapecut.project.keepHistory(dir, history),
+  })
   const replay = wireReplay({
     tr,
     size: project.size,
     fps: project.fps,
-    film: () => ({ duration: layout.duration, scenes: layout.rows(), parts: film }),
+    film: () => ({ duration: layout.duration, scenes: layout.rows(), parts: film, joins: layout.cuts().flatMap(({ scene, join }) => (join ? [{ scene, kind: join.kind }] : [])), beats: filmBeats(layout, (file) => slots.get(file)!.beats ?? []) }),
+    values: allOf,
+    story: making.story,
     lanes: () => placedLanes(),
     clip: tl.clipBox,
     ready: () => !projectError && !viewerPaused,
@@ -1046,7 +1059,7 @@ async function openProject(dir: string, opened: Project & { name: string }, path
     time: () => tr.time,
     go: (t) => (tr.playing || exporting || replay.running() || tr.seek(t), drawing.then(() => shown && there(shown))),
     enters: live.enters,
-    page: (file) => fetch(projectUrl(file), { cache: 'no-store' }).then((r) => (r.ok ? r.text() : Promise.reject(new Error(String(r.status))))),
+    page: pageText,
     unsaved: () => unsaved.things(),
     cover: () => {
       const { slot, sceneTime } = slotAt(tr.time)
@@ -1298,6 +1311,7 @@ async function openProject(dir: string, opened: Project & { name: string }, path
           filmBeats(layout, (file) => slots.get(file)!.beats ?? []),
         )
         if (before) carried.after(before)
+        making.saw()
         same = true
       }
       return { total: layout.duration }
@@ -1347,6 +1361,7 @@ async function openProject(dir: string, opened: Project & { name: string }, path
   const applySaves = async () => {
     const changed = [...saved]
     const before = byOthers && live.cursors() ? carried.before() : undefined
+    if (byOthers) making.is(['looks', 'fixes'].includes(run.view()?.doing ?? '') ? 'check' : 'ai')
     byOthers = false
     const order = JSON.stringify(project.scenes)
     saved.clear()

@@ -78,6 +78,9 @@ const bridge = {
       void ipcRenderer.invoke('project:lost-edits').then((lost) => heard || cb(lost))
     },
     putBack: (): Promise<void> => ipcRenderer.invoke('project:put-back'),
+    // How the film was made (ADR 0026). dir only says which Project it is of: main writes into the open one or not at all.
+    history: (): Promise<unknown> => ipcRenderer.invoke('history:read'),
+    keepHistory: (dir: string, history: object): Promise<void> => ipcRenderer.invoke('history:write', dir, history),
     keepOutside: (): Promise<void> => ipcRenderer.invoke('project:keep-outside'),
     // Main checks the Scene is still `file` at `index` in project.json, and refuses the last one. Resolves to the list it
     // took the Scene from.
