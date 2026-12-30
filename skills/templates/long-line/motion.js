@@ -601,7 +601,7 @@ const motion = (() => {
       g.drawImage(f, W / 2 - (w * q) / 2 + (part.shiftX ?? 0), high + (H - high) / 2 - (h * q) / 2 + (part.shiftY ?? 0), w * q, h * q)
     } else {
       const k = (z * S) / 864
-      g.imageSmoothingQuality = 'high'
+      g.imageSmoothingQuality = 'medium'
       const at = [eye[0] - 864 * k * sx, eye[1] - 1536 * k * sy, 864 * k, 1536 * k]
       if (sun < 1) g.drawImage(pics.rain, ...at)
       if (sun > 0) (g.globalAlpha = sun), g.drawImage(pics.sun, ...at), (g.globalAlpha = 1)

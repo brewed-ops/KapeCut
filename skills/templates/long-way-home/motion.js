@@ -338,7 +338,7 @@ const motion = (() => {
     camera(g, { x: (cam.x ?? 0) + hand.x, y: (cam.y ?? 0) + hand.y, r: (cam.r ?? 0) + hand.r, zoom: (cam.zoom ?? 1) * 1.02 }, () => {
       const [ex, ey] = eyes
       if (dry) return mark(g, ex, ey), mark(g, ex + S * 0.4, ey + S * 0.4), behind?.(g)
-      g.imageSmoothingQuality = 'high'
+      g.imageSmoothingQuality = 'medium'
       if (live) {
         const f = live.frame
         const [w, h] = [f.videoWidth || f.width, f.videoHeight || f.height]
@@ -404,7 +404,7 @@ const motion = (() => {
     g.fillStyle = '#fbf8f0'
     g.fillRect(-w / 2, -w / 2, w, w)
     g.restore()
-    g.imageSmoothingQuality = 'high'
+    g.imageSmoothingQuality = 'medium'
     g.drawImage(art[name], -w / 2 + e, -w / 2 + e, w - 2 * e, w - 2 * e)
     if (dim > 0) (g.fillStyle = `rgba(20,12,4,${dim})`), g.fillRect(-w / 2, -w / 2, w, w)
   }
@@ -514,7 +514,7 @@ const motion = (() => {
     else {
       g.fillStyle = '#3a2a16'
       g.fillRect(-3000, -3000, 7000, 8000)
-      g.imageSmoothingQuality = 'high'
+      g.imageSmoothingQuality = 'medium'
       g.drawImage(art.map, -80, -100, 1240, 2120)
       // past its edge lies the next sheet
       for (const [sx, sy, x, y] of [[1, -1, -80, 100], [1, -1, -80, -4140], [-1, 1, 80, -100], [-1, 1, -2400, -100]]) {

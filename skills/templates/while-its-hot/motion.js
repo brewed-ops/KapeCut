@@ -514,7 +514,7 @@ const motion = (() => {
       }
       return at
     }
-    g.imageSmoothingQuality = 'high'
+    g.imageSmoothingQuality = 'medium'
     const film = () => {
       const f = live.frame
       const [w, h] = [f.videoWidth || f.width, f.videoHeight || f.height]

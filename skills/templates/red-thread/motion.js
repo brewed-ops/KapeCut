@@ -287,6 +287,22 @@ const motion = (() => {
     draw()
     g.restore()
   }
+  /**
+   * Draws something soft in one colour, px (of the canvas) soft. As the shadow of a thing that stands outside the picture: it looks as with
+   * `filter`, which costs a layer as large as the picture for each letter and stroke, and is a tenth of the work.
+   */
+  const soft = (g, px, color, draw) => {
+    const away = 4 * g.canvas.width
+    g.save()
+    g.setTransform(new DOMMatrix([1, 0, 0, 1, -away, 0]).multiply(g.getTransform()))
+    g.shadowColor = color
+    g.shadowBlur = 2 * px
+    g.shadowOffsetX = away
+    g.shadowOffsetY = 0
+    g.fillStyle = g.strokeStyle = '#000'
+    draw()
+    g.restore()
+  }
   // ---- words ----
   const laid = new Map()
   /** A line in one of the two faces: its size (made smaller when it does not fit), width, and each letter's place. */
@@ -329,9 +345,7 @@ const motion = (() => {
     const put = (dx, color, blur, alpha) => {
       g.save()
       g.globalAlpha *= alpha
-      g.fillStyle = color
-      if (blur) g.filter = `blur(${blur * scale}px)`
-      for (const l of letters) g.fillText(l.char, part.x + l.x + dx, base)
+      soft(g, blur * scale, color, () => letters.forEach((l) => g.fillText(l.char, part.x + l.x + dx, base)))
       g.restore()
     }
     const ghost = `rgb(${Math.round(r * 0.46)},${Math.round(v * 0.72)},${Math.round(b * 0.28)})`
@@ -387,9 +401,7 @@ const motion = (() => {
     g.scale(zoom, zoom)
     g.translate(-cx, -cy)
     pieces(g, u, part, look, (char, i, s, size) => {
-      g.filter = `blur(${size * blur * 0.5}px)`
-      g.fillStyle = '#fff'
-      g.fillText(char, 0, 0)
+      soft(g, size * blur * 0.5, '#fff', () => g.fillText(char, 0, 0))
     })
     return c
   }
@@ -401,12 +413,9 @@ const motion = (() => {
     g.globalCompositeOperation = 'screen'
     pieces(g, u, part, look, (char, i, s, size) => {
       const off = size * (0.016 + 0.05 * Math.exp(-s * 14) + 0.003 * Math.sin(u * 47 + i))
-      g.filter = `blur(${size * 0.007 * scale}px)`
-      for (const [dx, color] of [[-off, `rgb(${r},0,0)`], [0, `rgb(0,${v},0)`], [off, `rgb(0,0,${b})`]]) (g.fillStyle = color), g.fillText(char, dx, 0)
-      g.filter = `blur(${size * 0.05 * scale}px)`
+      for (const [dx, color] of [[-off, `rgb(${r},0,0)`], [0, `rgb(0,${v},0)`], [off, `rgb(0,0,${b})`]]) soft(g, size * 0.007 * scale, color, () => g.fillText(char, dx, 0))
       g.globalAlpha *= 0.3
-      g.fillStyle = part.color
-      g.fillText(char, 0, 0)
+      soft(g, size * 0.05 * scale, part.color, () => g.fillText(char, 0, 0))
     })
     g.restore()
   }
@@ -510,12 +519,8 @@ const motion = (() => {
     g.globalCompositeOperation = 'lighter'
     g.lineJoin = 'round'
     for (const [wide, blur, k] of [[0.02, 0.03, 0.5], [0.009, 0.008, 0.75]]) {
-      g.save()
-      g.filter = `blur(${S * blur * scale}px)`
-      g.strokeStyle = `rgba(${r},${Math.round(v * 0.5)},${Math.round(bl * 0.4)},${k})`
       g.lineWidth = S * wide * width
-      g.stroke(line)
-      g.restore()
+      soft(g, S * blur * scale, `rgba(${r},${Math.round(v * 0.5)},${Math.round(bl * 0.4)},${k})`, () => g.stroke(line))
     }
     g.globalCompositeOperation = 'source-over'
     strokes(S * 0.0056, `rgb(${r},${v},${bl})`)

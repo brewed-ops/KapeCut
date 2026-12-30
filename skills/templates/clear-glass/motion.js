@@ -394,6 +394,22 @@ const motion = (() => {
     laid.set(key, l)
     return l
   }
+  /**
+   * Draws something soft in one colour, px (of the canvas) soft. As the shadow of a thing that stands outside the picture: it looks as with
+   * `filter`, which costs a layer as large as the picture for each letter and stroke, and is a tenth of the work.
+   */
+  const soft = (g, px, color, draw) => {
+    const away = 4 * g.canvas.width
+    g.save()
+    g.setTransform(new DOMMatrix([1, 0, 0, 1, -away, 0]).multiply(g.getTransform()))
+    g.shadowColor = color
+    g.shadowBlur = 2 * px
+    g.shadowOffsetX = away
+    g.shadowOffsetY = 0
+    g.fillStyle = g.strokeStyle = '#000'
+    draw()
+    g.restore()
+  }
   /** Words come one after the other: each stands up out of the dark with a push to the right, soft then sharp. sharp(x): 0 to 1, how sharp the letter there is. */
   const say = (g, u, part, { weight = 600, each = 0.11, long = 0.42, gone = 0, sharp, shift = 0.35 } = {}) => {
     const l = lay(part, { weight })
@@ -406,9 +422,10 @@ const motion = (() => {
       g.save()
       g.globalAlpha = clamp(k) * mix(0.55, 1, s)
       const blur = ((1 - k) * 0.12 + (1 - s) * 0.09) * l.size
-      if (blur > 0.5) g.filter = `blur(${blur * scale}px)`
       g.fillStyle = part.color
-      g.fillText(char, x - (1 - k) * l.size * shift, l.base)
+      const put = () => g.fillText(char, x - (1 - k) * l.size * shift, l.base)
+      if (blur > 0.5) soft(g, blur * scale, part.color, put)
+      else put()
       g.restore()
     }
     return l
