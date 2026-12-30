@@ -11,7 +11,7 @@ import { shareOf, type Study } from '../renderer/new-project/teardown'
 import type { Teardown } from './study/shape'
 import { handleAgent, type AgentNews } from './agent-bridge'
 import { changeBrief, putBrief, readBrief } from './brief'
-import { canHold, hold } from './hold-file'
+import { canHold, hold } from '../e2e/hold-file'
 import { handleStudy } from './study-ipc'
 import { film, photo, shoot } from './study/made-films'
 

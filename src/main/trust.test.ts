@@ -2,7 +2,7 @@ import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync,
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
-import { canHold, hold } from './hold-file'
+import { canHold, hold } from '../e2e/hold-file'
 import { holdsFilm, knownProjects, trustQuestion } from './trust'
 
 let root: string
