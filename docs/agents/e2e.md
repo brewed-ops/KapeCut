@@ -32,6 +32,8 @@ is smaller than yours; a test of another size sets it with `page.setViewportSize
   queue ("Waiting for another KapeCut e2e or shot run") instead of starving each other into timeouts. A crashed run's
   lock is taken over once its pid is gone. Run the specs your change touches; CI runs the full suite. An edit to `skills/kapecut/SKILL.md` touches
   `skill-final-check.e2e.ts`, which runs the skill's checker (`skills/kapecut/check-scenes.mjs`) as the Final check names it.
+- Temp files: every run, Vitest's too, points `tmpdir()` at one folder of its own, `kapecut-tests-??????`, and removes it at the end
+  (`scripts/temp-root.mjs`). A test need not remove what it made there. The next run sweeps what a killed one left, after a day.
 - A new launcher (script or config) spreads `process.env` (or calls `readyEnv()`) and deletes
   `ELECTRON_RUN_AS_NODE` at its top, as `scripts/shot.mjs` does. With it set, every test fails in 0.3 s with
   "Process failed to launch!".

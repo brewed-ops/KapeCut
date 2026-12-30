@@ -10,6 +10,7 @@ import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFi
 import { tmpdir } from 'node:os'
 import { delimiter, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import tempRoot from './temp-root.mjs'
 
 const alive = (pid) => {
   try {
@@ -52,6 +53,7 @@ export default function readyEnv() {
   const gitDir = execFileSync('git', ['rev-parse', '--git-common-dir'], { cwd: root, encoding: 'utf8' }).trim()
   const release = holdLock(resolve(root, gitDir, 'kapecut-e2e.lock'))
   process.env.KAPECUT_E2E_LOCK ??= String(process.pid) // for the scripts this run starts
+  const dropTemp = tempRoot()
   const home = mkdtempSync(join(tmpdir(), 'kapecut-home-'))
   cpSync(fileURLToPath(new URL('../skills/kapecut', import.meta.url)), join(home, '.claude', 'skills', 'kapecut'), { recursive: true })
   const bin = join(home, 'bin')
@@ -71,10 +73,7 @@ export default function readyEnv() {
   process.env.KAPECUT_SPEECH_SOURCE ??= JSON.stringify([{ name: 'engine.cjs', addresses: ['http://127.0.0.1:9/none'], bytes: 584_000_000, sha256: '' }])
   process.env.KAPECUT_HIDDEN ||= '1' // no window on screen, no focus steal (#91); KAPECUT_HIDDEN=0 shows them for debugging
   return () => {
-    try {
-      rmSync(home, { recursive: true, force: true })
-    } finally {
-      release()
-    }
+    dropTemp()
+    release()
   }
 }
