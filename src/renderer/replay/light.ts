@@ -314,8 +314,8 @@ export function createLight(plan: Plan) {
     g.globalCompositeOperation = 'lighter'
     for (let i = 0; i < 110; i++) {
       const turn = (i / 110) * 2 * PI + (hash(i) - 0.5) * 0.16
-      const go = out3(clamp(k * (0.75 + 0.8 * hash(i + 9))))
-      const [a, b] = [far * (0.03 + 1.2 * go * (0.35 + 0.65 * go)), far * (0.1 + 0.2 * hash(i + 60) + 1.5 * go)]
+      const go = out3(clamp(k * (0.6 + 0.8 * hash(i + 9))))
+      const [a, b] = [far * (0.03 + 1.1 * go ** 3), far * (0.1 + 0.2 * hash(i + 60) + 1.5 * go)]
       const [c, s] = [Math.cos(turn), sin(turn)]
       const wide = (i % 5 ? 1 : 2.6) * (0.5 + hash(i + 4)) * unit(room)
       for (const [w, alpha, ink] of [[7, 0.14, inks[i % inks.length]], [2.6, 0.75, inks[i % inks.length]], [0.9, 0.75, '#ffffff']] as const) {
@@ -329,6 +329,20 @@ export function createLight(plan: Plan) {
       }
     }
     g.globalCompositeOperation = 'source-over'
+    // Bits of the Crew's light, slower than the rays
+    for (let i = 0; i < 70; i++) {
+      const turn = hash(i + 200) * 2 * PI
+      const go = far * (0.12 + (0.3 + 0.8 * hash(i + 300)) * out3(clamp(k * 1.1)))
+      const [tilt, long] = [turn + (hash(i + 400) - 0.5) * 2 * (0.3 + k), (6 + 12 * hash(i + 500)) * unit(room)]
+      const [px, py, c, s] = [x + Math.cos(turn) * go, y + sin(turn) * go, Math.cos(tilt) * long, sin(tilt) * long]
+      g.globalAlpha = min(1, (1 - k) * 2.2)
+      g.strokeStyle = inks[i % inks.length]
+      g.lineWidth = (2 + 3 * hash(i + 600)) * unit(room)
+      g.beginPath()
+      g.moveTo(px - c, py - s)
+      g.lineTo(px + c, py + s)
+      g.stroke()
+    }
     for (let i = 0; i < 14; i++) {
       const pic = faces.any(i)
       const q = clamp(k * 1.25 - hash(i + 30) * 0.15)

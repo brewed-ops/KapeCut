@@ -24,7 +24,7 @@ function createSounds() {
     if (out) return out
     const limit = new DynamicsCompressorNode(context, { threshold: -11, knee: 4, ratio: 20, attack: 0.001, release: 0.12 })
     const end = new GainNode(context, { gain: 0.84 }) // that node makes up what it takes away
-    const soft = new BiquadFilterNode(context, { type: 'lowpass', frequency: 7000, Q: 0.6 }) // nothing sharp
+    const soft = new BiquadFilterNode(context, { type: 'lowpass', frequency: 5200, Q: 0.6 }) // nothing sharp
     soft.connect(limit)
     limit.connect(end).connect(context.destination)
     const gain = (gain: number) => {

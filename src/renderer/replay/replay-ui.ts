@@ -351,7 +351,7 @@ export function wireReplay(o: Wiring) {
       const first = pictures.first()
       const g = ground.getContext('2d')
       if (first && g) {
-        g.filter = 'blur(2px) brightness(0.45)'
+        g.filter = 'blur(2px) brightness(0.62)'
         g.drawImage(first, -3, -2, ground.width + 6, ground.height + 4)
       }
       stage.popover = 'manual'
