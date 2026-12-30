@@ -85,6 +85,8 @@ export async function launch({ project = '', userData, env = {}, waitForExport =
       BrowserWindow.getAllWindows = () => all().sort((a, b) => a.id - b.id)
     })
     if (!realSize) await page.setViewportSize(SIZE)
+    // KAPECUT_SLOW=4: a computer four times slower, as CI's can be.
+    if (process.env.KAPECUT_SLOW) await (await app.context().newCDPSession(page)).send('Emulation.setCPUThrottlingRate', { rate: Number(process.env.KAPECUT_SLOW) })
     if (waitForExport) await expect(page.locator('#export')).toBeEnabled({ timeout: 15_000 })
     return { app, page }
   } catch (e) {

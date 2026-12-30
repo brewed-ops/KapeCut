@@ -96,7 +96,7 @@ test('trim by either end: it catches, the wave stands still, and each drag is on
     await page.keyboard.press('Escape')
     await expect.poll(async () => (await boxOf(lane(page))).width).toBeCloseTo(4 * px, 0)
     await page.mouse.up()
-    expect(sounds(dir)).toEqual([PLAIN])
+    expect(sounds(dir)).toEqual([PLAIN]) // unchanged
   }))
 
 test('by key: split and trims at the playhead, slips by the Frame, each one step; what cannot be done is said', () =>

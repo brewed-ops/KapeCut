@@ -91,7 +91,7 @@ test('the Stage and the clip follow a drag on the Frame shown, letting go saves 
     expect(await stage(page)).toEqual([INK, INK])
     expect(await span(page, 'card')).toEqual([1, 2])
     await page.mouse.up()
-    expect(edits(dir)).toBeUndefined()
+    expect(edits(dir)).toBeUndefined() // unchanged
 
     await hold(page, 'card', 1)
     await page.mouse.up()

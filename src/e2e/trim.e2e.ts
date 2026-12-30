@@ -115,7 +115,7 @@ test('Escape puts all back; a press that does not move is a click; an end catche
     expect(await boxOf(strip(page, 1))).toEqual(was)
     await page.mouse.move(was.x + 20, was.y + 5)
     await page.mouse.up()
-    expect(read(dir)).toEqual(START)
+    expect(read(dir)).toEqual(START) // unchanged
     await expect(page.locator('#frame-no')).toHaveText('F 90')
 
     await page.mouse.click(was.x + was.width - 2, was.y + 8)
