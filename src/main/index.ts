@@ -8,6 +8,7 @@ import { FILM, waitingAsk } from './film/files'
 import { askPage } from './film/page'
 import { handleConnect } from './connect-bridge'
 import { APP_URL, handle, isAppPage, on } from './app-sender'
+import { handleAhead } from './ahead-window'
 import { fileUnder } from './file-under'
 import { holdsFilm, knownProjects, trustQuestion } from './trust'
 import { ownSession, refusePermissions, shutIn, withPolicy } from './outside'
@@ -523,6 +524,7 @@ app.whenReady().then(async () => {
   win.on('leave-full-screen', () => sendFullScreen(false))
   on('window:full-screen-now', (e) => (e.returnValue = win.isFullScreen()))
   handleUpdates(win.webContents)
+  handleAhead(win.webContents)
   const page = askPage(win.webContents, () => agent?.stopping(), exporting)
   agent = handleAgent({
     project: () => projectDir,

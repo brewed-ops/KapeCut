@@ -1,0 +1,276 @@
+import type { AheadAnswer } from './ahead-job'
+
+// The film drawn ahead for Play (ADR 0025): a small picture of each Frame of a Scene this computer cannot draw in time. This decides what is drawn next and
+// what is kept; a hidden window draws (ahead-page.ts) and main.ts shows. A picture is kept under all it was drawn from, so one that is old is not found.
+
+/** One moment a Frame shows; a join shows two. scene: the Strip's place. at: Scene time. */
+export type Moment = { scene: number; file: string; at: number }
+/** What a Scene is drawn from now. v: its page, another number each time that is opened again. given: all the page around it gives it. */
+type State = { v: number; given: string }
+
+type Options<Picture> = {
+  fps: number
+  /** Bytes to keep at most. */
+  most: number
+  /** ms a film has to stay as it is before it is drawn: a drag changes it all the time. */
+  settle: number
+  /** Another object each time the Strips lie differently. */
+  film: () => object
+  frames: () => number
+  moments: (f: number) => Moment[]
+  /** undefined: the Scene is not open. */
+  state: (file: string) => State | undefined
+  now: () => { frame: number; speed: number; loop?: { from: number; to: number } }
+  /** For the window that draws (AheadAsk); null: not now. */
+  piece: () => number | null
+  /** null: it did not answer. */
+  ask: (what: { file: string; v: number; given: string; piece: number } & ({ at: number } | { judge: number[] })) => Promise<AheadAnswer | null>
+  keep: (bytes: Uint8Array<ArrayBuffer>) => Picture
+  /** Nothing is left to draw. */
+  close: () => void
+}
+
+const AT_ONCE = 2 // one is drawn while the next waits there already
+const LATE = 1 / 3 // s: how old the picture on the Stage may be while the newest is on its way
+const HELD = 250 // ms until it asks again whether it may
+const SOON = 2 // s of film
+const SAMPLES = 0.25 // s between the moments a Scene is judged by
+const MOST_SAMPLES = 24
+const AHEAD = 0.8 // of the film's length: what is left to draw is done before it is played
+
+export function createAhead<Picture>(o: Options<Picture>) {
+  const kept = new Map<string, { picture: Picture; bytes: number; page: string }>()
+  const failed = new Set<string>() // moments that cannot be drawn
+  const verdicts = new Map<string, 'light' | 'heavy' | 'no'>() // by page
+  const under = new Set<string>() // on their way
+  let bytes = 0
+  let each = 0 // ms a picture takes, about
+  let working: Promise<void> | undefined
+  let waiting: (() => void)[] = []
+
+  const numbers = new Map<string, number>() // for what is given, which may be long
+  const numberOf = (given: string) => numbers.get(given) ?? (numbers.set(given, numbers.size), numbers.size - 1)
+  const pageOf = (file: string, s: State) => `${file}\n${s.v}`
+  const keyOf = (m: Moment, s: State) => `${pageOf(m.file, s)}\n${m.at.toFixed(5)}\n${numberOf(s.given)}`
+
+  let laid: { film: object; all: Moment[][] } | undefined
+  /** The moments of every Frame, worked out once for each way the Strips lie. */
+  const all = () => {
+    const film = o.film()
+    if (laid?.film !== film) laid = { film, all: Array.from({ length: o.frames() }, (_, f) => o.moments(f)) }
+    return laid.all
+  }
+  /** Asks for the state of each Scene once in a pass. */
+  const reader = () => {
+    const seen = new Map<string, State | undefined>()
+    return (file: string) => (seen.has(file) ? seen.get(file) : (seen.set(file, o.state(file)), seen.get(file)))
+  }
+
+  /** Every Frame, the one that is needed first at the front. */
+  const order = function* () {
+    const n = all().length
+    const { frame, speed, loop } = o.now()
+    const way = speed < 0 ? -1 : 1
+    // What plays now is there or too late: it begins with what can still be in time.
+    const from = frame + (speed ? way * (1 + Math.floor((each * AT_ONCE * o.fps) / 1000)) : 0)
+    const round = (at: number, low: number, count: number) => low + ((((at - low) % count) + count) % count)
+    if (loop && loop.to > loop.from) for (let i = 0; i < loop.to - loop.from; i++) yield round(from + way * i, loop.from, loop.to - loop.from)
+    for (let i = 0; i < n; i++) yield round(from + way * i, 0, n)
+  }
+  type Want = { m: Moment; s: State; key: string; page: string }
+  let keyed: { film: object; is: string; all: Want[][] } | undefined
+  /** The same with what each is kept under, worked out once for each state the film is in. */
+  const wants = () => {
+    const state = reader()
+    const files = new Set(all().flat().map((m) => m.file))
+    const is = JSON.stringify([...files].map((file) => state(file) ?? null))
+    if (keyed?.film !== laid!.film || keyed.is !== is) {
+      const of = (m: Moment) => { const s = state(m.file); return s ? [{ m, s, key: keyOf(m, s), page: pageOf(m.file, s) }] : [] }
+      keyed = { film: laid!.film, is, all: all().map((ms) => ms.flatMap(of)) }
+      clean()
+      since = performance.now()
+    }
+    return keyed.all
+  }
+  let since = 0 // when the film last changed
+  /** What is to be drawn, in order; nothing of a Scene that is light. */
+  const wanted = function* (frames: Want[][]) {
+    for (const f of order())
+      for (const w of frames[f] ?? []) {
+        const verdict = verdicts.get(w.page)
+        if (verdict === undefined || verdict === 'heavy') yield { ...w, judged: !!verdict }
+      }
+  }
+  /** A Scene that plays soon and is not known yet comes first: its page is open by the time its pictures are due. */
+  const unknown = (frames: Want[][]) => {
+    let n = 0
+    for (const f of order()) {
+      for (const w of frames[f] ?? []) if (!verdicts.has(w.page) && !under.has(w.page)) return { ...w, judged: false }
+      if (++n >= SOON * o.fps) return
+    }
+  }
+  const next = (frames: Want[][]) => {
+    const first = unknown(frames)
+    if (first) return first
+    let before = 0 // of what is kept and comes sooner
+    const passed = new Set<string>()
+    for (const w of wanted(frames)) {
+      const have = kept.get(w.key)
+      if (have) {
+        if (!passed.has(w.key)) (passed.add(w.key), (before += have.bytes))
+        if (before >= o.most) return
+        continue
+      }
+      if (failed.has(w.key) || under.has(w.key)) continue
+      if (!w.judged) {
+        if (under.has(w.page)) return // drawn as soon as that is known
+        return w
+      }
+      const usual = kept.size ? bytes / kept.size : 0
+      return before + usual > o.most ? undefined : w
+    }
+  }
+  const drop = (key: string) => ((bytes -= kept.get(key)!.bytes), kept.delete(key))
+  /** Down to what may be kept: first what the film does not show now, then what plays last. */
+  const trim = () => {
+    if (bytes <= o.most) return
+    const soon = [...new Set([...wanted(wants())].map((w) => w.key))].filter((key) => kept.has(key))
+    const now = new Set(soon)
+    for (const key of [...kept.keys()].filter((k) => !now.has(k)).concat(soon.reverse())) {
+      if (bytes <= o.most) return
+      drop(key)
+    }
+  }
+  /** Pictures of a page that was opened again are of no use any more. One that left the film may come back with an undo. */
+  const clean = () => {
+    const pages = new Set(keyed!.all.flat().map((w) => w.page))
+    const files = new Set([...pages].map((page) => page.split('\n')[0]))
+    const gone = (page: string) => files.has(page.split('\n')[0]) && !pages.has(page)
+    for (const [key, { page }] of kept) if (gone(page)) drop(key)
+    for (const page of verdicts.keys()) if (gone(page)) verdicts.delete(page)
+    for (const key of failed) if (gone(key.split('\n', 2).join('\n'))) failed.delete(key)
+  }
+
+  let lastEnd = 0
+  const one = async ({ m, s, key, page, judged }: NonNullable<ReturnType<typeof next>>) => {
+    const mark = judged ? key : page
+    under.add(mark)
+    try {
+      const from = performance.now()
+      const answer = await o.ask({ file: m.file, ...s, piece: o.piece() ?? 0, ...(judged ? { at: m.at } : { judge: samples(m.file) }) })
+      if (!judged) return void verdicts.set(page, !answer || 'no' in answer ? 'no' : 'light' in answer && answer.light ? 'light' : 'heavy')
+      if (!answer) return void verdicts.set(page, 'no') // it hangs: never asked again
+      if (!('picture' in answer)) return void failed.add(key)
+      const end = performance.now()
+      const took = end - Math.max(from, lastEnd) // it waited for the one before
+      lastEnd = end
+      each = each ? each * 0.9 + took * 0.1 : took
+      kept.set(key, { picture: o.keep(answer.picture), bytes: answer.picture.length, page })
+      bytes += answer.picture.length
+      trim()
+    } catch {
+      judged ? failed.add(key) : verdicts.set(page, 'no')
+    } finally {
+      under.delete(mark)
+    }
+  }
+  const samples = (file: string) => {
+    const ats = [...new Set(all().flat().filter((m) => m.file === file).map((m) => m.at))].sort((a, b) => a - b)
+    const step = Math.max(1, Math.round(SAMPLES * o.fps), Math.ceil(ats.length / MOST_SAMPLES))
+    return ats.filter((_, i) => i % step === 0)
+  }
+
+  const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms))
+  const work = async () => {
+    const flights = new Set<Promise<void>>()
+    for (;;) {
+      const frames = wants()
+      const left = since + o.settle - performance.now()
+      const may = o.piece() !== null
+      while (may && left <= 0 && flights.size < AT_ONCE) {
+        const w = next(frames)
+        if (!w) break
+        const flight: Promise<void> = one(w).finally(() => flights.delete(flight))
+        flights.add(flight)
+      }
+      if (waiting.length && soon(frames)) tell()
+      if (flights.size) await Promise.race(flights)
+      else if (left > 0) await sleep(left)
+      else if (!may && next(frames)) await sleep(HELD)
+      else return
+    }
+  }
+  const look = () => {
+    working ??= work().finally(() => {
+      working = undefined
+      o.close()
+      tell()
+    })
+  }
+  /** What is left is drawn sooner than it plays. */
+  const soon = (frames: Want[][]) => {
+    const left = new Set<string>()
+    for (const w of wanted(frames)) {
+      if (!w.judged) return false
+      if (!kept.has(w.key) && !failed.has(w.key)) left.add(w.key)
+    }
+    return !left.size || (each > 0 && left.size * each <= AHEAD * 1000 * (all().length / o.fps))
+  }
+  const tell = () => {
+    const all = waiting
+    waiting = []
+    for (const done of all) done()
+  }
+
+  return {
+    /** Something may be different: it sees what there is to draw. */
+    look,
+    /** The pictures of Frame f, or of the last one before it that has them, when that is a moment ago in the same Strip. way: 1 as the film plays, -1 backward. */
+    near(f: number, way: 1 | -1): { frame: number; pictures: Picture[] } | undefined {
+      const [frames, state] = [all(), reader()]
+      const scene = frames[f]?.[0]?.scene
+      for (let i = 0; i <= LATE * o.fps; i++) {
+        const ms = frames[f - way * i]
+        if (!ms?.length || ms[0].scene !== scene) return
+        const have = ms.map((m) => {
+          const s = state(m.file)
+          return s && kept.get(keyOf(m, s))
+        })
+        if (have.every((h) => !!h)) return { frame: f - way * i, pictures: have.map((h) => h!.picture) }
+      }
+    },
+    /** Seconds the film goes on from Frame f with a picture for each Frame that needs one, as far as `most`. */
+    reserve(f: number, way: 1 | -1, most: number) {
+      const [frames, state] = [all(), reader()]
+      let n = 0
+      for (; n < most * o.fps; n++) {
+        const ms = frames[f + way * (n + 1)]
+        if (!ms) return most // the film ends before
+        if (!ms.every((m) => { const s = state(m.file); return s && (kept.has(keyOf(m, s)) || verdicts.get(pageOf(m.file, s)) === 'light') })) break
+      }
+      return n / o.fps
+    },
+    /** The picture of Frame f is not there, but it is being drawn or will be. */
+    comes(f: number) {
+      const state = reader()
+      if (o.piece() === null) return false
+      return !!all()[f]?.length && all()[f].every((m) => {
+        const s = state(m.file)
+        return !!s && verdicts.get(pageOf(m.file, s)) === 'heavy' && !failed.has(keyOf(m, s))
+      })
+    },
+    /** Its pictures are there or on their way, as far as is known. */
+    draws(file: string) {
+      const s = o.state(file)
+      const verdict = s && verdicts.get(pageOf(file, s))
+      return verdict === undefined || verdict === 'heavy'
+    },
+    bytes: () => bytes,
+    /** Nothing is left to draw. */
+    idle: async () => {
+      while (working) await working
+    },
+    /** The film would play in time from here on, or never will. */
+    ready: () => (look(), new Promise<void>((done) => waiting.push(done))),
+  }
+}

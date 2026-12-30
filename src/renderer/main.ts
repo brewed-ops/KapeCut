@@ -6,9 +6,10 @@ import { askedOutside, openScene, ownValues, partTimes, sceneBeats, sceneParts, 
 import { createTransport, MAX_SPEED } from './viewer/transport'
 import { frameAt } from './viewer/project-time'
 import { createSmooth } from './viewer/smooth'
+import { createAhead } from './viewer/ahead'
 import { smallCopy } from './viewer/small'
 import type { Frames } from './timeline/range'
-import { createMixer, type Mix } from './viewer/joins'
+import { createMixer, joinSteps, type Mix } from './viewer/joins'
 import { sceneLayout, type SceneState } from './viewer/scene-layout'
 import { fileOf, stripOf } from './viewer/strips'
 import { createAudio, loadLanes, secondsOf, type Lane, type PlacedLane } from './viewer/audio'
@@ -174,8 +175,8 @@ function showName(name: string, detail = '') {
 // A Scene's page, one however many Strips it has. total: unknown until it first opens. drawError: its renderAt threw, kept
 // until a draw passes (error: it failed to open). thumbs: its pictures by Scene time, '' for one that could not be taken. last: one of them, shown until
 // a new one is there. given: the hand edits they
-// were taken with. drawn: the Scene time its canvas shows, and the edits it is drawn with; undefined when that is not known. asked: which draw was the last.
-type Slot = { file: string; frame: HTMLIFrameElement; total?: number; error?: string; drawError?: string; thumbs?: Map<number, string>; last?: string; given?: string; drawn?: { at: number; given: string }; asked?: object; parts?: Part[]; beats?: Beat[]; skipped?: string[] }
+// were taken with. drawn: the Scene time its canvas shows, and the edits it is drawn with; undefined when that is not known. asked: which draw was the last. v: another number each time its page is opened.
+type Slot = { file: string; frame: HTMLIFrameElement; total?: number; error?: string; drawError?: string; thumbs?: Map<number, string>; last?: string; given?: string; drawn?: { at: number; given: string }; asked?: object; v: number; parts?: Part[]; beats?: Beat[]; skipped?: string[] }
 
 // The Project time over the page's own reload for a new Design size or fps; taken once, so any other open starts at 0.
 const KEPT_TIME = 'kept-time'
@@ -203,6 +204,7 @@ async function openProject(dir: string, opened: Project & { name: string }, path
   let drawing: Promise<unknown> = Promise.resolve() // the last draw, done or not
   let alone: Promise<unknown> = Promise.resolve() // the last one of a single Scene
   let draws = 0 // bumped per draw, so a slow async draw never shows its page over a later one
+  let opens = 0
   const win = (slot: Slot) => slot.frame.contentWindow as unknown as SceneWindow
   // The values the user changed by hand (ADR 0015). A Scene asks for its own as it opens; its page here or in an Export.
   const handEdits = createEdits()
@@ -357,6 +359,7 @@ async function openProject(dir: string, opened: Project & { name: string }, path
   const smooth = createSmooth(project.fps, (a, b) => files.say(`${a === b ? `${a} drawn twice` : `${a} and ${b} drawn`} at once is more than this computer can do in time, so their join is not smooth here. The Export has every Frame of it`))
   const show = (slot: Slot) => {
     joined.hidden = true
+    soft = undefined
     shown?.frame.classList.remove('current')
     slot.frame.classList.add('current')
     shown = slot
@@ -380,7 +383,7 @@ async function openProject(dir: string, opened: Project & { name: string }, path
         frame.dataset.scene = file
         stage.prepend(frame) // under the error overlay
         fit(project.size, frame)
-        const slot: Slot = { file, frame }
+        const slot: Slot = { file, frame, v: ++opens }
         slots.set(file, slot)
         return slot
       })
@@ -396,6 +399,7 @@ async function openProject(dir: string, opened: Project & { name: string }, path
       if (!head.ok) throw new Error(`Scene file ${slot.file} ${head.status === 404 ? 'not found in the Project' : 'could not be read'}`)
       const loaded = new Promise((r) => slot.frame.addEventListener('load', r, { once: true }))
       slot.drawn = slot.asked = undefined
+      slot.v = ++opens // what was drawn of it before is old from here
       const given = givenNow(slot) // it asks for them as it opens
       slot.frame.src = `${src}?v=${Date.now()}`
       await loaded
@@ -543,13 +547,14 @@ async function openProject(dir: string, opened: Project & { name: string }, path
       // One that is late still shows while the next is on its way, or a slow Scene would show nothing of its join.
       if ((me === draws || next !== undefined) && scene.frame.isConnected && !exporting) {
         joined.getContext('2d')!.drawImage(picture, 0, 0)
+        soft = undefined
         if (scene.drawError ?? slots.get(mix.out.file)?.drawError ?? slots.get(mix.in.file)?.drawError) {
           for (const { file } of [mix.out, mix.in]) if (slots.has(file)) slots.get(file)!.drawError = undefined
           if (!projectError) stage.querySelector('.error')?.remove()
         }
         if (shown !== scene) show(scene)
         joined.hidden = false
-        if (tr.sounds) smooth.drew(frameAt(t, project.fps), mix)
+        if (tr.sounds && !ahead.draws(mix.out.file) && !ahead.draws(mix.in.file)) smooth.drew(frameAt(t, project.fps), mix)
         else smooth.left()
       }
     } catch (e) {
@@ -565,6 +570,85 @@ async function openProject(dir: string, opened: Project & { name: string }, path
     const later = next
     next = undefined
     if (later !== undefined) return render(later)
+  }
+  // The film drawn ahead, for the Scenes this computer cannot draw in time while it plays (ADR 0025).
+  const KEPT = 200 * 2 ** 20 // bytes of pictures: some 3 minutes of film
+  const SMALL_ONE = 432 * 768 // px of one: sharp enough for what moves, and there in time
+  const [WHOLE, WITH_PLAY, AT_WORK] = [0, 24, 8] // ms of the graphics card at once (ahead-job.ts)
+  const RESERVE = 1 // s of film: with less, being in time comes before not being in the way
+  let looking = false // the AI's film is being checked, on the same graphics card
+  let [touched, moved] = [0, 0] // when the user last pressed something, and when the mouse last moved too
+  const ahead: ReturnType<typeof createAhead<Blob>> = createAhead<Blob>({
+    fps: project.fps,
+    most: KEPT,
+    settle: 300,
+    film: () => layout,
+    frames: () => layout.frames,
+    moments: (f) => {
+      const t = f / project.fps
+      const mix = layout.mixAt(t)
+      if (mix) return joinSteps(mix.join, mix.p).map(({ side }) => ({ scene: layout.locate(t).scene, file: mix[side].file, at: mix[side].sceneTime }))
+      const { scene, file, sceneTime } = layout.locate(t)
+      return file === undefined ? [] : [{ scene, file, at: sceneTime }]
+    },
+    state: (file) => {
+      const slot = slots.get(file)
+      if (!slot || slot.error || slot.total === undefined) return
+      return { v: slot.v, given: JSON.stringify({ edits: handEdits.of(file), captions: captionsOf(file), ground: getComputedStyle(stage).backgroundColor }) }
+    },
+    now: () => {
+      const loop = tl.range.loop()
+      return { frame: tr.frame, speed: tr.speed, loop: loop && { from: frameAt(loop.start, project.fps), to: frameAt(loop.end, project.fps) } }
+    },
+    piece: (): number | null => {
+      if (exporting || exportQueued || viewerPaused || looking || tr.reloading || replay.running()) return null
+      if (tr.playing) return ahead.reserve(tr.frame, tr.speed < 0 ? -1 : 1, RESERVE) < RESERVE ? WHOLE : WITH_PLAY
+      if (run.working() || carried.carrying() || Date.now() - touched < 1000) return AT_WORK
+      return Date.now() - moved < 1000 ? WITH_PLAY : WHOLE
+    },
+    ask: ({ given, ...what }) => kapecut.ahead.draw({ ...what, given: JSON.parse(given), size: project.size, fps: project.fps, scale: Math.min(1, Math.sqrt(SMALL_ONE / (project.size.w * project.size.h))) }),
+    keep: (bytes) => new Blob([bytes], { type: 'image/jpeg' }),
+    close: () => void kapecut.ahead.close(),
+  })
+  const softMixer = createMixer()
+  let soft: { frame: number } | undefined // the Stage shows one of those pictures: of this Frame
+  let painting = 0 // bumped with each picture asked for, one a Scene draws itself too
+  const WAITS = 1000 // ms
+  let lastNew = 0 // when the Stage last had another picture, or began to play
+  let onIts: number | undefined // the Frame whose picture is being read
+  /** Frame f from the pictures drawn ahead, or the last one before it. False: there is none, so the Scenes draw. */
+  const showKept = (f: number, slot: Slot): boolean => {
+    const found = ahead.near(f, tr.speed < 0 ? -1 : 1)
+    // Drawing itself, a heavy Scene would only keep back the pictures that are on their way.
+    if (!found) return ahead.comes(f) && performance.now() - lastNew < WAITS
+    const { frame, pictures } = found
+    if (soft?.frame === frame && shown === slot) return true
+    if (onIts === frame) return true
+    onIts = frame
+    const me = ++painting
+    const mix = layout.mixAt(frame / project.fps)
+    void Promise.all(pictures.map((p) => createImageBitmap(p))).then(async (read) => {
+      let n = 0 // the mixer asks for them in the order of joinSteps, as they were kept
+      const one = { renderAt: () => void (one.canvas = read[n++]), canvas: read[0] }
+      const picture = mix ? await softMixer(mix, () => one) : read[0]
+      // Not over a newer one, nor once the film stands still: then the Scene itself is there.
+      if (me === painting && tr.playing && slot.frame.isConnected) {
+        joined.getContext('2d')!.drawImage(picture, 0, 0, joined.width, joined.height)
+        if (shown !== slot) show(slot)
+        joined.hidden = false
+        soft = { frame }
+        lastNew = performance.now()
+      }
+      for (const p of read) p.close()
+    }).catch(() => {}).finally(() => onIts === frame && (onIts = undefined)) // the next Frame has another
+    return true
+  }
+  /** What stood on the Stage while it played is what it stops at, drawn by the Scene itself. */
+  const still = (t: number) => {
+    if (!soft) return t
+    const was = draws
+    setTimeout(() => soft && !tr.playing && !tr.reloading && was === draws && tr.seek(tr.time)) // whoever stopped it did not ask for a picture
+    return frameAt(t, project.fps) / project.fps
   }
   // Draws Project time t. At a cut the next Scene page shows only once it has drawn, so no blank Frame shows.
   const render = (t: number): unknown => {
@@ -590,6 +674,10 @@ async function openProject(dir: string, opened: Project & { name: string }, path
     if (slot.error) return show(slot)
     if (replay.covers()) return // pictures of the film hide it (#79)
     if (exporting) return // an Export may be drawing the viewer's own pages, so only the labels move
+    ahead.look()
+    if (tr.playing && !held && !problem && showKept(frameAt(t, project.fps), slot)) return smooth.left()
+    painting++
+    lastNew = performance.now()
     if (mixing && performance.now() - mixing.since < MIX_LIMIT) return void (next = t)
     if (mixing) dropMix()
     const mix = held ? undefined : layout.mixAt(t)
@@ -612,6 +700,7 @@ async function openProject(dir: string, opened: Project & { name: string }, path
     const passed = () => {
       if (me !== draws) return
       joined.hidden = true
+      soft = undefined
       if (!slot.drawError) return
       slot.drawError = undefined
       if (!projectError) stage.querySelector('.error')?.remove()
@@ -660,7 +749,7 @@ async function openProject(dir: string, opened: Project & { name: string }, path
   $('timeline').hidden = false
   new ResizeObserver(() => (slots.forEach((s) => fit(project.size, s.frame)), fit(project.size, joined))).observe(well)
   const audio = createAudio(new AudioContext()) // one per page: switching Projects reloads the page
-  const tr = wireTransport(project.fps, render, audio, takeTime(dir), () => (replay.running() ? undefined : tl.range.loop()), () => (carried.end(), live.giveWay())) // a replay plays the whole film. The Crew gives way to any (ADR 0022)
+  const tr = wireTransport(project.fps, render, audio, takeTime(dir), () => (replay.running() ? undefined : tl.range.loop()), () => (carried.end(), live.giveWay()), still) // a replay plays the whole film. The Crew gives way to any (ADR 0022)
   const hand = wirePartEdits({
     fps: project.fps,
     film: () => film,
@@ -815,12 +904,12 @@ async function openProject(dir: string, opened: Project & { name: string }, path
     },
     canvas: () => {
       const { slot } = slotAt(tr.time)
-      if (!joined.hidden) return joined // what the user marks is the two at once
+      if (!joined.hidden && !soft) return joined // what the user marks is the two at once
       return slot.error ? null : canvasOf(slot)
     },
     layout: () => layout,
     frame: () => tr.frame,
-    pause: () => tr.pause(),
+    pause: () => (tr.pause(), soft && tr.seek(tr.time)), // it takes the picture at once
     paused: () => viewerPaused,
     seek: (t) => (tr.pause(), tr.seek(t)),
     show: () => panels.show('notes'),
@@ -887,10 +976,10 @@ async function openProject(dir: string, opened: Project & { name: string }, path
     enters: live.enters,
     cover: () => {
       const { slot, sceneTime } = slotAt(tr.time)
-      const canvas = slot === shown && canvasOf(slot)
+      const canvas = slot === shown && (soft ? joined : canvasOf(slot))
       if (!canvas) return () => {}
       try {
-        if (!keepsPicture(canvas) && draw(slot, sceneTime)) return () => {} // a WebGL picture is there only right after it was drawn
+        if (!soft && !keepsPicture(canvas) && draw(slot, sceneTime)) return () => {} // a WebGL picture is there only right after it was drawn
         const copy = Object.assign(document.createElement('canvas'), { className: 'stage-copy', width: canvas.width, height: canvas.height })
         copy.getContext('2d')!.drawImage(canvas, 0, 0)
         slot.frame.after(copy)
@@ -1141,7 +1230,7 @@ async function openProject(dir: string, opened: Project & { name: string }, path
   // One reload at a time; saves landing meanwhile collapse into one pass over every file saved.
   const saved = new Set<string>()
   let byOthers = false // some of them were not KapeCut's own
-  let [touched, showing] = [0, 0] // when the user last pressed something, and when the finished film began to play by itself
+  let showing = 0 // when the finished film began to play by itself
   const applySaves = async () => {
     const changed = [...saved]
     const before = byOthers && live.cursors() ? carried.before() : undefined
@@ -1227,7 +1316,8 @@ async function openProject(dir: string, opened: Project & { name: string }, path
     if (ask.kind === 'look') {
       const given = Object.fromEntries([...new Set(project.scenes.map(fileOf))].map((file) => [editKey(file), { edits: handEdits.saved(file), captions: captionsOf(file) }]))
       const lengths = Object.fromEntries(project.audio.map(({ file }) => [file, lengthOfSound(file)]).filter(([, s]) => s !== undefined)) as Record<string, number>
-      return look({ size: project.size, fps: project.fps, platforms: project.platforms ?? [], scenes: project.scenes, audio: project.audio, given, lengths })
+      looking = true
+      return look({ size: project.size, fps: project.fps, platforms: project.platforms ?? [], scenes: project.scenes, audio: project.audio, given, lengths }).finally(() => (looking = false))
     }
     return layout.rows().map(({ file, start }): FilmList[number] => {
       const edits = handEdits.saved(file)
@@ -1249,15 +1339,19 @@ async function openProject(dir: string, opened: Project & { name: string }, path
   })
   // The film is done: it plays from its start, once, unless the user is at work in it.
   const WORKS = 15_000 // ms after the last press of a key or the mouse
-  for (const type of ['pointerdown', 'keydown', 'wheel']) window.addEventListener(type, () => (touched = Date.now()), { capture: true, passive: true })
+  const READY = 45_000 // ms it waits at most for the pictures that Play needs
+  for (const type of ['pointerdown', 'keydown', 'wheel']) window.addEventListener(type, () => (touched = moved = Date.now()), { capture: true, passive: true })
+  window.addEventListener('pointermove', () => (moved = Date.now()), { capture: true, passive: true })
   const playOnce = async () => {
     const [view, end] = [run.view(), run.view()?.end]
     if (end?.kind !== 'done' || end.about !== 'film' || sessionStorage.getItem('film-played') === String(end.at)) return
     sessionStorage.setItem('film-played', String(end.at))
     if (document.hidden) await new Promise((r) => document.addEventListener('visibilitychange', r, { once: true }))
     for (let was; was !== queue; ) await (was = queue).catch(() => {}) // a save that came meanwhile too
-    const busy = Date.now() - touched < WORKS || run.writing() || tr.playing || exporting || exportQueued || viewerPaused || projectError || [...document.querySelectorAll('dialog[open], .pop')].some((el) => el.checkVisibility())
-    if (busy || run.view() !== view) return
+    const busy = () => Date.now() - touched < WORKS || run.writing() || tr.playing || exporting || exportQueued || viewerPaused || projectError || [...document.querySelectorAll('dialog[open], .pop')].some((el) => el.checkVisibility())
+    if (busy() || run.view() !== view) return
+    await Promise.race([ahead.ready(), new Promise((r) => setTimeout(r, READY))]) // so that it is smooth
+    if (busy() || run.view() !== view) return
     tr.seek(0)
     tr.play()
     showing = Date.now()
@@ -1631,7 +1725,7 @@ function keepsPicture(canvas: HTMLCanvasElement) {
 /** A Scene's renderAt threw: render has shown its Scene error already. */
 class SceneThrew extends Error {}
 
-function wireTransport(fps: number, render: (t: number) => unknown, audio: ReturnType<typeof createAudio>, start: number, loop: () => { start: number; end: number } | undefined, onStart: () => void) {
+function wireTransport(fps: number, render: (t: number) => unknown, audio: ReturnType<typeof createAudio>, start: number, loop: () => { start: number; end: number } | undefined, onStart: () => void, onStill: (t: number) => number) {
   const scrub = $('scrub') as HTMLInputElement
   const play = $('play')
   const [time, total, frameNo, state] = ['time', 'total', 'frame-no', 'play-state'].map($)
@@ -1655,6 +1749,7 @@ function wireTransport(fps: number, render: (t: number) => unknown, audio: Retur
     start,
     loop,
     onStart,
+    onStill,
     // A suspended context's clock stands still, so scheduling now would start the sound late: wait, then join in.
     onPlay: (t) => (audio.context.state === 'suspended' ? void audio.context.resume().then(() => tr.sounds && audio.play(tr.time)) : audio.play(t)),
     onStop: () => audio.stop(),
