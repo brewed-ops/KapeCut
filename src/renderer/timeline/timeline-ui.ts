@@ -163,7 +163,8 @@ export function wireTimeline(fps: number, tr: ReturnType<typeof createTransport>
     end: () => drawnLength,
     snapping,
     edges,
-    held: holdLayout,
+    drag,
+    say: select.say,
   })
 
   const comes = wireToCome($('to-come'), strips)
