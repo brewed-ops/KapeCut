@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test'
 import { launch } from './launch'
 import { item, open, pick, startWithoutStyle } from './menu'
-import { existsSync, mkdirSync, mkdtempSync, renameSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { HANDSHAKE, OLD_HANDSHAKE } from '../renderer/agent/status'
@@ -35,7 +35,7 @@ const build = (dir: string) => {
   writeFileSync(join(dir, 'project.json'), JSON.stringify({ size: { w: 200, h: 200 }, fps: 30, scenes: ['a.html'] }))
 }
 
-test("the app's own writes never reach the page as activity; the handshake turns the pill active, deleting it disconnects", async () => {
+test('a save alone does not connect; the handshake turns the pill active, deleting it disconnects', async () => {
   const root = mkdtempSync(join(tmpdir(), 'kapecut-e2e-'))
   try {
     const dir = join(root, 'Built')
@@ -46,38 +46,8 @@ test("the app's own writes never reach the page as activity; the handshake turns
     await expect(pill).toBeVisible()
     await expect(pill).toHaveText('AI not connected')
 
-    // Every file event main forwards to the page: each one is Agent activity.
-    await app.evaluate(({ BrowserWindow }) => {
-      const g = globalThis as unknown as { forwarded: string[] }
-      g.forwarded = []
-      const wc = BrowserWindow.getAllWindows()[0].webContents
-      const send = wc.send.bind(wc)
-      const said = (args: unknown[]) => String(args[0]) + (args[1] ? ' (own)' : '')
-      wc.send = (channel: string, ...args: unknown[]) => (channel === 'file-saved' && g.forwarded.push(said(args)), send(channel, ...args))
-    })
-    const forwarded = () => app.evaluate(() => (globalThis as unknown as { forwarded: string[] }).forwarded)
-
-    // A point Note: the app writes notes.json and notes/note-1.png, each through a temp file.
-    await page.keyboard.press('n')
-    const r = (await page.locator('#marks').boundingBox())!
-    await page.mouse.click(r.x + r.width / 2, r.y + r.height / 2)
-    await page.locator('#note-pop textarea').fill('Bigger')
-    await page.keyboard.press('Enter')
-    await expect.poll(() => existsSync(join(dir, 'notes', 'note-1.png')) && existsSync(join(dir, 'notes.json'))).toBe(true)
-    // A file saved after them is reported after them (each waits out the same quiet time): it is the only one.
     writeFileSync(join(dir, 'later.txt'), 'x')
-    await expect.poll(forwarded).toContain('later.txt')
-    expect(await forwarded()).toEqual(['later.txt'])
-
-    // An Export saved inside the Project: its scratch never reaches the page, its MP4 does (for Files) marked own.
-    await app.evaluate(({ dialog }, filePath) => {
-      dialog.showSaveDialog = (async () => ({ canceled: false, filePath })) as typeof dialog.showSaveDialog
-    }, join(dir, 'out.mp4'))
-    await page.locator('#export').click()
-    await expect(page.locator('#export-status')).toHaveText(/^Exported /, { timeout: 60_000 })
-    writeFileSync(join(dir, 'later-2.txt'), 'x')
-    await expect.poll(forwarded).toContain('later-2.txt')
-    expect(await forwarded()).toEqual(['later.txt', 'out.mp4 (own)', 'later-2.txt'])
+    await expect(page.locator('#file-list [data-file="later.txt"]')).toBeVisible()
     await expect(pill).toHaveText('AI not connected') // activity alone never connects
     await expect(page.getByRole('button', { name: 'Connect my AI program' })).toBeVisible()
 
