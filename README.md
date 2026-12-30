@@ -12,9 +12,6 @@ above the Timeline, or the **R** key. Click the moving picture for the [whole fi
 
 ![The KapeCut window in the middle of a Replay build: the Library on the left, the film in the middle, its code on the right, and the Timeline below filling up with coloured clips](docs/images/kapecut.png)
 
-> This page describes the newest code. The version you can download below may be older. In that one you connect an AI
-> program yourself, as in [Use your own AI program](#use-your-own-ai-program).
-
 New here? Watch the [step by step tutorial](https://www.youtube.com/watch?v=CmYvDHsDICc) (in Taglish, 15 minutes): from the install to your first film. A few buttons have changed since it was filmed.
 
 ## How it works
@@ -58,7 +55,7 @@ macOS; the Terminal line skips that block ([see what it runs](scripts/install-ma
    curl -fsSL https://kapecut.brewedops.cloud/install.sh | bash
    ```
 
-3. Wait while it downloads (about 220 MB). When Terminal says **KapeCut is in /Applications.**, KapeCut opens by
+3. Wait while it downloads (about 250 MB). When Terminal says **KapeCut is in /Applications.**, KapeCut opens by
    itself. You can close Terminal.
 4. Next time, open KapeCut from **Applications** or Launchpad like any app.
 
