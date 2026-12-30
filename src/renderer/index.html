@@ -214,7 +214,7 @@
         <!-- Until the Agent is connected (agent/status-ui.ts); from then on the Crew menu copies the prompt again. -->
         <div id="run-bar" role="group" aria-label="Your AI" hidden>
           <i aria-hidden="true"></i>
-          <div id="run-says"><button id="run-all" aria-expanded="false" aria-controls="run-says" hidden>Read all</button><p id="run-text" role="status"></p><p id="run-faults"></p><p id="run-did"></p></div>
+          <div id="run-words"><div id="run-says"><button id="run-all" aria-expanded="false" aria-controls="run-says" hidden>Read all</button><p id="run-text" role="status"></p><p id="run-did"></p></div><p id="run-faults"></p></div>
           <div id="follow-ai" hidden><span id="follow-ai-why">You took over.</span><button id="follow-ai-again" aria-describedby="follow-ai-why" title="Show what your AI is doing now">Follow your AI</button></div>
           <div id="run-next"></div>
           <button id="run-shut" aria-label="Close this message" title="Close"><svg data-icon="dismiss"></svg></button>
@@ -241,8 +241,8 @@
       <!-- The words of a Part, typed beside it on the Stage (#103): stage/stage-edit.ts, stage/stage-edit.css -->
       <form class="pop" id="words-pop" aria-labelledby="words-title" hidden>
         <span class="eyebrow" id="words-title">Words</span>
-        <textarea aria-label="Words" spellcheck="false"></textarea>
-        <p id="words-past" role="status" hidden>They go past their box.</p>
+        <textarea aria-label="Words"></textarea>
+        <p id="words-past" role="status" hidden>They do not fit their box. Write less, or make Text smaller or Width larger in Motion.</p>
         <div class="row"><button type="button" id="words-cancel">Cancel</button><button class="primary">Done</button></div>
       </form>
       <form class="pop" id="note-pop" hidden>

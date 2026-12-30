@@ -10,20 +10,25 @@ body[data-running]:not([data-exporting]) :is(#export, #resolution) { display: no
 #run-bar > i { flex: none; align-self: flex-start; width: 8px; height: 8px; margin-top: 6px; border-radius: 50%; background: var(--accent); opacity: 1; transition: opacity var(--dur-l) var(--ease-out); }
 #run-bar[data-beat] > i { opacity: 0.25; }
 body:not([data-running]) #run-bar > i { display: none; }
-#run-says { min-width: 0; max-width: 62ch; }
+#run-words { min-width: 0; max-width: 62ch; }
 #run-bar.answer #run-text { font-weight: 400; }
 /* Room for two lines, whether the AI works or has answered: the picture over it keeps its size (#118). The button floats to the end of the second. */
 #view:not(:has(.set-up)) .steady #run-says:not(.open) { --line: calc(14px * var(--lead-dense)); height: calc(2 * var(--line)); overflow: hidden; align-content: safe center; }
 #view:not(:has(.set-up)) .steady #run-says:not(.open) p { margin: 0; text-wrap: wrap; }
 #view:not(:has(.set-up)) .steady #run-says:not(.open)::before { content: ''; float: right; height: var(--line); }
 #view:not(:has(.set-up)) .steady #run-says:not(.open) #run-did { display: block; }
-#view:not(:has(.set-up)) .steady #run-says :is(#run-did, #run-faults) { font-size: 14px; line-height: var(--lead-dense); } /* lines of one height */
+#view:not(:has(.set-up)) .steady #run-says #run-did { font-size: 14px; line-height: var(--lead-dense); } /* lines of one height */
 body[data-running] #view:not(:has(.set-up)) .steady #run-says p { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 #run-says.open { max-height: 30dvh; overflow-y: auto; }
 #run-says.open #run-did { display: block; }
 #run-all { float: right; clear: both; margin-left: 10px; padding: 0; border: 0; background: none; color: var(--muted); font: 400 13px/var(--lead-dense) var(--sans); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
 #run-bar #run-did { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow-wrap: anywhere; }
-#run-bar #run-faults { margin-top: 4px; color: var(--text); font-weight: 400; font-size: 13px; line-height: var(--lead-dense); }
+#run-bar #run-faults { margin-top: 4px; color: var(--text); font-weight: 400; font-size: 13px; line-height: var(--lead-dense); text-wrap: wrap; }
+/* A low window: what is wrong is whole, so the words over it have one line and the picture keeps its room. */
+@media (height < 700px) {
+  #view:not(:has(.set-up)) .steady:has(#run-faults:not(:empty)) #run-says:not(.open) { height: var(--line); }
+  #view:not(:has(.set-up)) .steady:has(#run-faults:not(:empty)) #run-says:not(.open)::before { display: none; }
+}
 #run-next { flex: none; display: flex; flex-direction: column; align-items: center; gap: 4px; }
 /* The user looks at something else while the AI works (ADR 0022): two short lines, as high as the words beside them, so the picture keeps its size. */
 #follow-ai { flex: none; display: grid; justify-items: center; color: var(--muted); font: 400 13px/var(--lead-dense) var(--sans); }
