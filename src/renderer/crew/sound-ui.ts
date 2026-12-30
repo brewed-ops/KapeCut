@@ -1,5 +1,5 @@
 import { kapecut } from '../bridge'
-import { $, errorText } from '../dom'
+import { errorText } from '../dom'
 import { sayInHeader } from '../export/header-line'
 import { menusChanged, provide } from '../menus/commands'
 import { makeSound, SFX, type Sfx } from './sounds'

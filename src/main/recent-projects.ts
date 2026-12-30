@@ -1,15 +1,23 @@
-import { readFileSync } from 'node:fs'
-import { writeAtomic } from './owned-writes'
+import { readNow, writeAtomic } from './owned-writes'
 
 /** The recent Projects in `file`, a JSON list of folders, newest first. */
 export function recentProjects(file: string) {
+  /** Throws when another program holds the file: a change made from an empty list would lose all that is in it. */
+  const read = (): string[] => {
+    const text = readNow(file)
+    try {
+      const list: unknown = JSON.parse(text ?? '[]')
+      return Array.isArray(list) ? list.filter((d) => typeof d === 'string') : []
+    } catch {
+      return [] // not JSON: nothing in it can be used
+    }
+  }
   /** As saved, folders that are gone included: a drive plugged back in brings them back. */
   const saved = (): string[] => {
     try {
-      const list: unknown = JSON.parse(readFileSync(file, 'utf8'))
-      return Array.isArray(list) ? list.filter((d) => typeof d === 'string') : []
+      return read()
     } catch {
-      return [] // first launch, or an unreadable list: start without recents
+      return [] // start without recents
     }
   }
   let last: Promise<unknown> = Promise.resolve()
@@ -18,7 +26,7 @@ export function recentProjects(file: string) {
     /** Changes go in turn, each made from the list the one before wrote. Resolves to the new list. */
     change(to: (list: string[]) => string[]): Promise<string[]> {
       const write = last.then(async () => {
-        const list = to(saved())
+        const list = to(read())
         await writeAtomic(file, JSON.stringify(list))
         return list
       })
