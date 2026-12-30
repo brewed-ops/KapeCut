@@ -2,6 +2,7 @@ import { constants } from 'node:fs'
 import { copyFile, lstat, mkdir, readdir, readFile, rm, stat } from 'node:fs/promises'
 import { basename, dirname, join, relative, sep } from 'node:path'
 import { cardName, readTemplate, type ListedTemplate, type Style, type Template } from '../renderer/style/template'
+import { dropOldStyles } from './left-over'
 import { forgetCopied, markCopied, move, moveInto } from './owned-writes'
 
 /** Where a Project keeps its Style (ADR 0011). */
@@ -92,6 +93,7 @@ async function stage(root: string, id: unknown, project: string) {
 
 /** Copies these files of a folder into a new hidden folder of the Project, and returns its path. */
 export async function stageFrom(from: string, files: string[], project: string) {
+  await dropOldStyles(project)
   const tmp = join(project, `.kapecut-style-${process.pid}-${Date.now()}`) // main's watcher knows the name (index.ts)
   await mkdir(tmp)
   try {
