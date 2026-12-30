@@ -90,7 +90,7 @@ function show(look: Connected, after: Ask['after'], to?: AgentName) {
   const askKey = (wrong = '') => {
     turn++
     const { key } = look
-    say({ title: 'Use an API key', text: 'A key lets KapeCut work with an AI service in your name. It stays on this computer and goes to that service only.', status: wrong, button: 'Check and use it' })
+    say({ title: 'Use an API key', text: 'KapeCut works with an AI service in your name. The key goes to that service and nowhere else.', status: wrong, button: 'Check and use it' })
     form.el.hidden = false
     form.begin(key)
     press = () => void tryKey()

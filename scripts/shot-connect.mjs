@@ -40,7 +40,10 @@ try {
   const dialog = page.locator('#connect-ai')
   const title = (text) => dialog.locator('h2', { hasText: text }).waitFor({ timeout: 15_000 })
   const button = (name) => dialog.getByRole('button', { name }).click()
-  const ask = (o) => page.evaluate((o) => void window.kapecutConnect(o), o)
+  const ask = async (o) => {
+    await page.waitForTimeout(300) // that the last one closed is heard a moment later
+    await page.evaluate((o) => void window.kapecutConnect(o), o)
+  }
 
   await ask({ change: true })
   await title('Pick your AI')

@@ -40,7 +40,7 @@ export function wireSettings(recent: HTMLElement[], settings: Settings) {
     const { name, not, act } = pickSays(now)
     $('your-ai').textContent = now.used ? `${name}, ${now.used === 'key' ? 'with your key' : 'signed in'}` : not ? `${name}, ${not}` : name
     change.textContent = act
-    $('your-key').textContent = now.key ? `${now.key.name}, model ${now.key.model}` : 'None. For an AI service that you pay per use.'
+    $('your-key').textContent = now.key ? now.key.name === now.key.model ? now.key.model : `${now.key.name}, model ${now.key.model}` : 'None. For an AI service that you pay per use.'
     key.textContent = now.key ? 'Change' : 'Add'
   }
   const showAi = () => lookAis().catch((e) => ($('your-ai').textContent = `KapeCut could not look: ${errorText(e)}`))

@@ -80,6 +80,7 @@ test('a key goes by the name of its service, and may be picked, used and lost li
 test('before anything starts it is said that a model does not see, and that a key is not kept', () => {
   expect([blindSays(null), blindSays(KEY), takenSays(KEY)]).toEqual(['', '', ''])
   expect(blindSays({ ...KEY, sees: false })).toMatch(/^DeepSeek cannot see pictures .* still makes your film/)
+  expect(blindSays({ ...KEY, service: 'other', name: 'small', model: 'small', sees: false })).toMatch(/^small cannot see pictures\. It still/)
   expect(takenSays({ ...KEY, kept: false })).toContain('forgets it when you close it')
 })
 test('each service has its address and key page over https, at most two models, and says that it is paid per use; each problem is said in plain words', () => {

@@ -53,7 +53,7 @@ export const readsSays = (now: Connected | null) =>
 
 /** That the model of the user's key has no eyes, '' when it has. */
 export const blindSays = (key: KeyInfo | null | undefined) =>
-  !key || key.sees ? '' : `${key.name} cannot see pictures with this model. It still makes your film, but it does not know what your photos show or how its film looks.`
+  !key || key.sees ? '' : `${key.name} cannot see pictures${key.name === key.model ? '' : ' with this model'}. It still makes your film, but it does not know what your photos show or how its film looks.`
 /** What the user is to know of a key that was just taken, '' for nothing. */
 export const takenSays = (key: KeyInfo | null) => [blindSays(key), key && !key.kept ? 'This computer has no safe place for a key, so KapeCut forgets it when you close it.' : ''].filter(Boolean).join(' ')
 
