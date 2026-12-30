@@ -93,7 +93,7 @@ test('a drawing is the same one while only what stands after it changes', () => 
 })
 
 test('the page the instructions begin a long Scene with is read as it says', () => {
-  const [, long] = readFileSync('skills/kapecut/SKILL.md', 'utf8').split('### A long Scene, in steps')
+  const [, long] = readFileSync('skills/kapecut/SKILL.md', 'utf8').replaceAll('\r\n', '\n').split('### A long Scene, in steps')
   const text = long.match(/```html\n([^]*?)```/)![1]
   const { parts, whole, total } = partsWritten(text)
   expect({ total, whole, ids: parts.map((p) => p.id) }).toEqual({ total: 14.2, whole: true, ids: ['night', 'push', 'barn', 'headline'] })

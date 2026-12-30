@@ -1001,6 +1001,7 @@ async function openProject(dir: string, opened: Project & { name: string }, path
     lanes: () => placedLanes(),
     clip: tl.clipBox,
     ready: () => !projectError && !viewerPaused,
+    loaded: () => untilDrawn(),
     showAll: tl.showAll,
     keepTabs: panels.keep,
     front: panels.show,
@@ -1928,8 +1929,11 @@ function wireTransport(fps: number, render: (t: number) => unknown, audio: Retur
  */
 function wirePlan(run: RunOf, there: () => unknown[], show: (plan: Plan) => { n: number }[]) {
   let shown = ''
+  let asked = 0
   const again = async () => {
+    const turn = ++asked
     const plan = run.making() ? readPlan(await fetch(projectUrl(PLAN), { cache: 'no-store' }).then((r) => (r.ok ? r.json() : null)).catch(() => null)) : []
+    if (turn !== asked) return // a newer one tells it: the user may have closed the film while this one read
     const now = JSON.stringify([plan, there(), run.making()])
     if (now === shown) return
     shown = now

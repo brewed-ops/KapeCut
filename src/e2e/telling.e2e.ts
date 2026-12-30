@@ -35,7 +35,7 @@ test('a long thought, with words and without, a page as it is written, a picture
     JSON.stringify([
       { reads: '.kapecut/brief.json', until: 'go-1.txt' },
       { thinks: 4000 }, // the newest models say nothing until a thought is over, others never
-      { thinks: 3000, words: 'First I look.\n\nThe cup comes in <b>first</b>. Then come the words, sk-ant-oat01-AbCdEf123456.' },
+      { thinks: 3000, words: 'First I look.\n\nThe cup comes in <b>first</b>. Then come the words, sk-ant-oat01-AbCdEf123456.', until: 'go-5.txt' }, // seen before the picture takes their room
       { reads: 'footage/shop.png', until: 'go-2.txt' },
       { runs: 'node x', why: 'Check the timing', until: 'go-3.txt' },
       { write: 'one.html', text: PAGE, ms: 4000 },
@@ -73,6 +73,7 @@ test('a long thought, with words and without, a page as it is written, a picture
     await expect(under(page)).toHaveText(/^Thinking about your film, \d s/)
     await expect(page.locator('#tells-words')).toHaveText('The cup comes in <b>first</b>. Then come the words, [hidden].', { timeout: 10_000 })
     await expect(page.locator('#tells-words b')).toHaveCount(0)
+    go(5)
 
     await expect(now(page)).toHaveText('Looking at your files')
     await expect(page.locator('#tells-picture')).toBeVisible()

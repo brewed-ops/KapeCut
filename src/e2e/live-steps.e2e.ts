@@ -101,8 +101,11 @@ test('a long Scene saved in steps: its Parts are on the Timeline while it is wri
     await expect(clips(page)).toHaveCount(PARTS.length, { timeout: 15_000 })
     await expect(waiting(page)).toHaveCount(0)
     await count(page)
-    const is = new Map(await clips(page).evaluateAll((all) => all.map((el) => [el.textContent, Math.round(parseFloat((el as HTMLElement).style.left))] as const)))
-    for (const [label, left] of was) expect(Math.abs(is.get(label as string)! - (left as number)), String(label)).toBeLessThanOrEqual(8)
+    const moved = async () => {
+      const is = new Map(await clips(page).evaluateAll((all) => all.map((el) => [el.textContent, Math.round(parseFloat((el as HTMLElement).style.left))] as const)))
+      return was.filter(([label, left]) => !(Math.abs(is.get(label as string)! - (left as number)) <= 8)).map(([label, left]) => `${label}: ${left} to ${is.get(label as string)}`)
+    }
+    await expect.poll(moved).toEqual([]) // once they are laid out
 
     // Its Parts are placed by many hands; a press on the Timeline is the user's, and the others work on
     await expect.poll(async () => (await most(page)).length, { timeout: 15_000 }).toBeGreaterThanOrEqual(5)

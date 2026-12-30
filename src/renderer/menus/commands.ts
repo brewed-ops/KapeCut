@@ -311,6 +311,11 @@ let changed = () => {}
 /** What the menus show may have changed. Cheap to call often: watchers hear once per batch, and only of a real change. */
 export const menusChanged = () => changed()
 
+let behind = (_el: HTMLElement) => false
+/** Focuses what a screen starts with. Under an open menu it waits: the menu stays, and the focus goes there after it. */
+export const focusFirst = (el: HTMLElement) => void (behind(el) || el.focus())
+export const watchFirst = (f: typeof behind) => void (behind = f)
+
 /** Calls seen with the menus now (soon), then on every change. */
 export function watchMenus(mac: boolean, seen: (model: MenuModel) => void, typing = () => false) {
   let last = ''

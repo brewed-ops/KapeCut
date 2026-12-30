@@ -1,5 +1,6 @@
 import { kapecut } from '../bridge'
 import { $, errorText } from '../dom'
+import { focusFirst } from '../menus/commands'
 import { PLATFORMS, WIDE_PLATFORMS, type PlatformId } from '../zone/zone'
 import type { Way } from './brief'
 import { FIRST, SHAPES, withPlatform, zoneSays, type Choice, type Shape } from './choice'
@@ -83,7 +84,7 @@ export function wireNewProject(started: (choice: Choice, way: Way) => unknown) {
     open(from: Choice = FIRST) {
       set(from)
       show(true)
-      $('new-title').focus() // the question is read out; Tab goes on to the first answer
+      focusFirst($('new-title')) // the question is read out; Tab goes on to the first answer
     },
     showing: () => !screen.hidden,
     start,
