@@ -44,6 +44,13 @@ osLight.addEventListener('change', paint)
 if (document.documentElement) firstPaint()
 else new MutationObserver((_, seen) => document.documentElement && (seen.disconnect(), firstPaint())).observe(document, { childList: true })
 
+/** What stands now, then every change of it. Main may send a change before its answer to the first ask arrives: that answer is older, and is dropped. */
+function follow<T>(channel: string, cb: (news: T) => void) {
+  let heard = false
+  ipcRenderer.on(channel, (_e, news: T) => ((heard = true), cb(news)))
+  void ipcRenderer.invoke(channel).then((first: T) => heard || cb(first))
+}
+
 const bridge = {
   project: {
     state: (): Promise<{ current: string | null; recent: string[]; session: string; skill: string; opened: number }> => ipcRenderer.invoke('project:state'),
@@ -67,17 +74,9 @@ const bridge = {
     editParts: (edit: { name: string; changes: object; hold?: string }): Promise<void> => ipcRenderer.invoke('project:edit-parts', edit),
     takeStep: (way: 'undo' | 'redo'): Promise<Taken | null> => ipcRenderer.invoke('project:take-step', way),
     // Called with what Undo and Redo would take now, then on every change.
-    onUndoNames: (cb: (names: UndoNames) => void) => {
-      let heard = false // a change is newer than the answer to the first ask
-      ipcRenderer.on('project:undo-names', (_e, names: UndoNames) => ((heard = true), cb(names)))
-      void ipcRenderer.invoke('project:undo-names').then((names) => heard || cb(names))
-    },
+    onUndoNames: (cb: (names: UndoNames) => void) => follow('project:undo-names', cb),
     // Called with the hand edits a save from outside took, then on every change.
-    onLostEdits: (cb: (lost: Lost[]) => void) => {
-      let heard = false
-      ipcRenderer.on('project:lost-edits', (_e, lost: Lost[]) => ((heard = true), cb(lost)))
-      void ipcRenderer.invoke('project:lost-edits').then((lost) => heard || cb(lost))
-    },
+    onLostEdits: (cb: (lost: Lost[]) => void) => follow('project:lost-edits', cb),
     putBack: (): Promise<void> => ipcRenderer.invoke('project:put-back'),
     // How the film was made (ADR 0026). dir only says which Project it is of: main writes into the open one or not at all.
     history: (): Promise<unknown> => ipcRenderer.invoke('history:read'),
@@ -159,10 +158,7 @@ const bridge = {
     toggleMaximize: (): Promise<void> => ipcRenderer.invoke('window:toggle-maximize'),
     close: (): Promise<void> => ipcRenderer.invoke('window:close'),
     // Called with the current state, then on every change.
-    onMaximized: (cb: (maximized: boolean) => void) => {
-      ipcRenderer.on('window:maximized', (_e, maximized: boolean) => cb(maximized))
-      void ipcRenderer.invoke('window:is-maximized').then(cb)
-    },
+    onMaximized: (cb: (maximized: boolean) => void) => follow('window:maximized', cb),
   },
   menu: {
     set: (model: MenuModel): Promise<void> => ipcRenderer.invoke('menu:set', model),
@@ -216,10 +212,7 @@ const bridge = {
     install: (): Promise<void> => ipcRenderer.invoke('updates:install'),
     byLine: (): Promise<void> => ipcRenderer.invoke('updates:by-line'),
     // Called with the current status, then on every change.
-    onStatus: (cb: (s: UpdateStatus) => void) => {
-      ipcRenderer.on('updates:status', (_e, s: UpdateStatus) => cb(s))
-      void ipcRenderer.invoke('updates:status').then(cb)
-    },
+    onStatus: (cb: (s: UpdateStatus) => void) => follow('updates:status', cb),
   },
   // Only an Agent's name and a text: main picks the program, its flags and the folder (ADR 0016).
   agent: {
@@ -231,11 +224,7 @@ const bridge = {
     dropAsk: (id: number): Promise<void> => ipcRenderer.invoke('agent:drop-ask', id),
     left: (): Promise<Left> => ipcRenderer.invoke('agent:left'),
     leave: (): Promise<void> => ipcRenderer.invoke('agent:leave'),
-    onAsks: (cb: (all: Ask[]) => void) => {
-      let heard = false // a change is newer than the answer to the first ask
-      ipcRenderer.on('agent:asks', (_e, all: Ask[]) => ((heard = true), cb(all)))
-      void ipcRenderer.invoke('agent:asks').then((all) => heard || cb(all))
-    },
+    onAsks: (cb: (all: Ask[]) => void) => follow('agent:asks', cb),
     // Main has the page say what is in the film, or have it checked: look hands the job to a hidden window and gives what was seen there. A page that loads meanwhile gets what still waits.
     onFilm: (answer: (ask: PageAsk, stopped: () => boolean, look: (job: Omit<LookJob, 'look'>) => Promise<unknown>) => Promise<unknown>) => { // a signal does not come through the bridge
       const at = new Map<number, { stopped: boolean }>()
@@ -252,7 +241,7 @@ const bridge = {
     // Which Scene the check is at, as it comes to each.
     onLook: (cb: (at: LookAt) => void) => void ipcRenderer.on('film:at', (_e, at: LookAt) => cb(at)),
     onNews: (cb: (news: AgentNews) => void): Promise<void> => {
-      let early: AgentNews[] | null = [] // came before the answer to the first ask, which may have them too
+      let early: AgentNews[] | null = [] // a log, so not follow(): what came before the first answer is told after it, and what is in both once
       ipcRenderer.on('agent:news', (_e, news: AgentNews) => (early ? void early.push(news) : cb(news)))
       return ipcRenderer.invoke('agent:news').then((past: AgentNews[]) => {
         const last = past.at(-1)

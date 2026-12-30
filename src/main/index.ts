@@ -517,7 +517,7 @@ app.whenReady().then(async () => {
   app.on('before-quit', (e) => gate.leaving(e, () => app.quit()))
   powerMonitor.on('shutdown', gate.shutdown) // a Mac and Linux, before they ask the app to quit
   win.on('session-end', gate.shutdown) // Windows
-  handle('window:is-maximized', () => win.isMaximized())
+  handle('window:maximized', () => win.isMaximized())
   // Also on a double-click of the header or a drag to the screen edge, so the button's icon always matches.
   const sendMaximized = (maximized: boolean) => !win.isDestroyed() && win.webContents.send('window:maximized', maximized)
   win.on('maximize', () => sendMaximized(true))
