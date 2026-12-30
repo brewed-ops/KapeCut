@@ -101,8 +101,8 @@ export function partControls(o: {
   }
 
   const words = () => {
-    const field = Object.assign(make('textarea'), { rows: 2, ariaLabel: 'Words', spellcheck: false, title: 'Enter keeps them, Shift+Enter is a new line, Escape puts back what was there' })
-    const past = Object.assign(make('p', 'past', 'These words go past their box. Use fewer, smaller letters or a wider box.'), { hidden: true, role: 'status' })
+    const field = Object.assign(make('textarea'), { rows: 2, ariaLabel: 'Words', title: 'Enter keeps them, Shift+Enter is a new line, Escape puts back what was there' })
+    const past = Object.assign(make('p', 'past', 'These words do not fit their box. Write less, or make Text smaller or Width larger.'), { hidden: true, role: 'status' })
     const typed = wireWords(field, { show: (text) => show({ text }), keep: (text) => keep('Change words', { text }), drop, done: () => field.blur() })
     update.push(() => typed.set(o.values(part!)!.text!), () => (past.hidden = tooLong !== name(part)))
     const both = make('div')
@@ -157,7 +157,7 @@ export function partControls(o: {
   const colour = () => {
     const line = make('div', 'colours')
     const picker = Object.assign(make('input'), { type: 'color', ariaLabel: 'Any other colour', title: 'Any other colour' })
-    const code = Object.assign(make('input'), { type: 'text', ariaLabel: 'Colour as a hex code', maxLength: 7, spellcheck: false, autocomplete: 'off' })
+    const code = Object.assign(make('input'), { type: 'text', ariaLabel: 'Colour as a hex code', maxLength: 7, autocomplete: 'off' })
     const now = () => fullColour(o.values(part!)!.color!.toLowerCase())
     const read = () => {
       const typed = code.value.trim().replace(/^#?/, '#').toLowerCase()

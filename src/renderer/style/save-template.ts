@@ -23,7 +23,7 @@ const PAGE = `<dialog class="confirm" id="save-template" aria-labelledby="save-t
   </div>
   <form id="save-template-form" hidden>
     <fieldset>
-      <label for="save-template-name">Name</label><input id="save-template-name" required maxlength="${MAX_NAME}" spellcheck="false" autocomplete="off" />
+      <label for="save-template-name">Name</label><input id="save-template-name" required maxlength="${MAX_NAME}" autocomplete="off" />
       <label for="save-template-line">In one line</label><input id="save-template-line" maxlength="${MAX_LINE}" autocomplete="off" />
       <div class="head" id="save-template-pick">Scenes that show the look</div>
       <ul id="save-template-scenes" aria-labelledby="save-template-pick"></ul>

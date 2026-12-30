@@ -37,6 +37,8 @@ const LIST = [
       { id: 'remove-recent', label: 'Remove from Recent Projects' },
       '-',
       { id: 'add-files', label: 'Add files...' },
+      { id: 'rename-project', label: 'Rename Project...', edits: true },
+      { id: 'save', label: 'Save (KapeCut does it by itself)', keys: ['Mod+S'] },
       '-',
       { id: 'export', label: 'Export...', keys: ['Mod+E'] },
       { id: 'cancel-export', label: 'Cancel Export' },

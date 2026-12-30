@@ -139,13 +139,12 @@ export function wireSettings(recent: HTMLElement[], settings: Settings) {
   const encoder = $('encoder')
   Promise.all([probeH264(), kapecut.tools()]).then(
     ([h264, tools]) => {
-      // An optional row (the skill) that fails is a plain no, never the accent of a missing requirement.
-      const item = (label: string, ok: boolean, optional = false) =>
-        `<span>${label} <b class="${ok || optional ? '' : 'no'}">${icon(ok ? 'checkmark-circle' : 'dismiss-circle')}${ok ? 'yes' : 'no'}</b></span>`
+      // "no" is for what stops work. What is optional says why it is not there; one way to H.264 is enough.
+      const item = (label: string, ok: boolean, optional?: string | false) =>
+        `<span>${label} <b class="${ok || optional ? '' : 'no'}">${ok ? `${icon('checkmark-circle')}yes` : optional || `${icon('dismiss-circle')}no`}</b></span>`
       encoder.innerHTML =
-        item('H.264 hardware', h264.hardware) + item('H.264 software', h264.software) + item('Video tools', tools.ffmpeg && tools.ffprobe) +
-        // the rest of the Setup window's rows (its ffmpeg row is the one above)
-        setupRows(tools, osOf(navigator.platform)).filter((r) => r.id !== 'ffmpeg').map((r) => item(r.name, r.ok, r.optional)).join('')
+        item('H.264 hardware', h264.hardware, h264.software && 'Not needed') + item('H.264 software', h264.software, h264.hardware && 'Not needed') +
+        setupRows(tools, osOf(navigator.platform)).map((r) => item(r.id === 'ffmpeg' ? 'Video tools' : r.name, r.ok, r.optional)).join('')
       console.log('[kapecut] probe', JSON.stringify({ h264, tools }))
     },
     (e) => (encoder.textContent = `Startup check failed: ${e}`),

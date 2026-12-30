@@ -59,7 +59,7 @@ test('Settings opens as a modal panel: a section nav, a header naming the sectio
     // Setup: the tool checks.
     await section(page, 'Setup').click()
     for (const label of ['H.264 hardware', 'H.264 software', 'Video tools', 'Your AI', 'KapeCut skill', 'Chrome or Edge'])
-      await expect(panel(page).locator('#encoder > span', { hasText: label })).toHaveText(new RegExp(`^${label.replace(/[.+]/g, '\\$&')} (yes|no)$`))
+      await expect(panel(page).locator('#encoder > span', { hasText: label })).toHaveText(new RegExp(`^${label.replace(/[.+]/g, '\\$&')} (yes|no|not needed|fetched when you need it)$`, 'i'))
     // The Setup window let the editor open, so its checks all passed (scripts/ready-env.mjs).
     for (const label of ['Your AI', 'KapeCut skill', 'Chrome or Edge'])
       await expect(panel(page).locator('#encoder > span', { hasText: label })).toHaveText(`${label} yes`)
@@ -71,7 +71,7 @@ test('Settings opens as a modal panel: a section nav, a header naming the sectio
         return false
       }
     })()
-    await expect(panel(page).locator('#encoder > span', { hasText: /^Video tools/ })).toHaveText(`Video tools ${ffmpeg ? 'yes' : 'no'}`)
+    await expect(panel(page).locator('#encoder > span', { hasText: /^Video tools/ })).toHaveText(`Video tools ${ffmpeg ? 'yes' : 'Fetched when you need it'}`)
 
     // Every way out returns focus to what had it.
     await page.keyboard.press('Escape')

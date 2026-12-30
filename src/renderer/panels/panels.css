@@ -63,5 +63,8 @@ main.tall > .timeline { grid-column-end: -2; }
   #view .title, .tools .ico, .tabbed > .titlebar .note { display: none; }
 }
 .tabs button { height: var(--control-h-small); padding: 0 6px; border: 0; border-radius: 4px; background: none; color: var(--dim); font: 500 10px/var(--lead-label) var(--mono); letter-spacing: var(--track-caps); text-transform: uppercase; white-space: nowrap; cursor: pointer; }
+/* The AI works while another panel is in front: its log's tab has the dot of the line under the Stage, which dims with each thing heard. */
+body[data-running] .tabs [aria-controls='crew-log'][aria-selected='false']::after { content: ''; display: inline-block; width: 6px; height: 6px; margin-left: 5px; border-radius: 50%; background: var(--accent); vertical-align: 1px; transition: opacity var(--dur-l) var(--ease-out); }
+body:has(#run-bar[data-beat]) .tabs [aria-controls='crew-log'][aria-selected='false']::after { opacity: 0.25; }
 .tabs button:hover, .tabs [aria-selected='true'] { color: var(--text); }
 .tabs button:focus-visible { outline: 1.5px solid var(--accent); outline-offset: -1.5px; }

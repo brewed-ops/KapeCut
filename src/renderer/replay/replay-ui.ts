@@ -57,6 +57,8 @@ const FADE = 0.14 // s in which the sounds go before the film's own comes in
 const HOME = 360 // ms, --dur-s and a Frame: the film is back in its panel
 /** Commands that change nothing of what a replay shows. */
 const CALM = ['mute', 'loop', 'live-cursors', 'crew-sounds', 'connect', 'guide', 'settings', 'fix-prompt', 'parts-prompt', 'editable-prompt', 'restyle-prompt', 'copy', 'select-all', 'replay-build']
+/** As it is written on the keyboard. */
+const KEY = document.documentElement.dataset.platform === 'darwin' ? 'return' : 'Enter'
 /** What takes no click or key until the film plays. */
 const ASIDE = '.side, #note-tools, #connect-bar, #transport, #zoom, #tl-body, #code, #motion, #parts, #crew-log, #notes'
 const WORDS = { empty: 'Replay', press: 'Replay, crew building', build: 'Replay, crew building', back: 'Replay, back to the start', burst: 'Replay, playing', play: 'Replay, playing' }
@@ -79,7 +81,7 @@ export function wireReplay(o: Wiring) {
   const { tr } = o
   const [main, stage, button, state, track, scroll] = ['main', 'stage', 'replay', 'replay-state', 'tl-track', 'tl-scroll'].map($)
   const layer = Object.assign(document.createElement('div'), { id: 'replay-stage', hidden: true })
-  layer.innerHTML = `<canvas class="film" aria-hidden="true" hidden></canvas><div class="cover"><span class="eyebrow">Empty Stage</span><button class="key" aria-label="Return: replay the build">return \u21b5</button><p class="offer">to replay the build</p></div>`
+  layer.innerHTML = `<canvas class="film" aria-hidden="true" hidden></canvas><div class="cover"><span class="eyebrow">Empty Stage</span><button class="key" aria-label="${KEY}: replay the build">${KEY} \u21b5</button><p class="offer">to replay the build</p></div>`
   stage.append(layer)
   const rows = wireReveal(() => false, crew.still) // only which are in view: a replay never scrolls
   // That this is a replay: in the Stage's title row, never over the picture
@@ -100,6 +102,7 @@ export function wireReplay(o: Wiring) {
   let run: ReturnType<typeof begin> | null = null
   let planned: Plan | null = null
   let running = false // from before begin() draws its first moment
+  let opening = false // the film itself draws its first Frame, under the cover
   let lands: (() => void) | null = null // while the film is on its way back to its panel: puts it there at once
 
   // The pages of the film as text, read again each time it is laid out anew: a replay has them at its start
@@ -520,6 +523,10 @@ export function wireReplay(o: Wiring) {
 
     const restart = () => {
       if (tr.playing) tr.pause()
+      // The first Frame is what the Stage shows until the first piece is there
+      opening = true
+      tr.seek(0)
+      opening = false
       f = null
       ;[waited, cued] = [0, 0]
       o.sounds.stop()
@@ -623,10 +630,9 @@ export function wireReplay(o: Wiring) {
     if (run) return run.restart()
     if (!can()) return
     if (tr.reloading) {
-      if (!waits) void o.loaded().then(() => waits && start())
+      if (!waits) void o.loaded().then(() => waits && ((waits = false), start()))
       return void (waits = true)
     }
-    waits = false
     if (!$('note-pop').hidden) return $('note-pop').querySelector('textarea')!.focus() // a Note half typed is not thrown away
     if ($('marks').classList.contains('adding')) for (const id of ['note', 'pen']) if ($(id).getAttribute('aria-pressed') === 'true') $(id).click()
     tr.pause()
@@ -672,7 +678,7 @@ export function wireReplay(o: Wiring) {
   return {
     running: () => running,
     /** The Stage shows pictures over the film: its pages need not draw. */
-    covers: () => running && (run?.covers() ?? true),
+    covers: () => running && !opening && (run?.covers() ?? true),
     /** Ends it at once, with the film as it was. */
     stop,
   }

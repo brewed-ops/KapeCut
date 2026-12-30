@@ -511,6 +511,7 @@ body:has(> #setup:not([hidden])) > :is(main, section) { visibility: hidden; } /*
    transition, so a close mid-open reverses from the live scale; .closing keeps it shown until the shrink ends. */
 #note-pop { transition: scale var(--dur-m) var(--ease-spring), opacity var(--dur-m) var(--ease-spring); }
 #note-pop.closing { scale: var(--pop-from); opacity: 0; pointer-events: none; }
+#note-pop.away { opacity: 0; pointer-events: none; } /* another line of the same drawing is on its way */
 @starting-style { #note-pop { scale: var(--pop-from); opacity: 0; } }
 .pop textarea { height: 64px; padding: 8px 10px; background: var(--panel-2); color: var(--text); border: 1.5px solid var(--accent); border-radius: 10px; font: 13px/var(--lead-dense) var(--sans); resize: none; }
 .pop textarea:focus-visible { outline: none; }

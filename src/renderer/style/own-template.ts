@@ -4,7 +4,7 @@ import { MAX_NAME, type ListedTemplate } from './template'
 
 const PAGE = `<dialog class="confirm" id="rename-template" aria-labelledby="rename-template-title" closedby="any">
   <form><h2 class="eyebrow" id="rename-template-title">Rename the Template</h2>
-  <input id="rename-template-name" aria-label="Name" required maxlength="${MAX_NAME}" spellcheck="false" autocomplete="off" />
+  <input id="rename-template-name" aria-label="Name" required maxlength="${MAX_NAME}" autocomplete="off" />
   <p class="detail">Films made with it keep their look.</p>
   <p id="rename-template-status" role="status"></p>
   <div class="row"><button type="button" id="rename-template-cancel">Cancel</button><button class="primary" id="rename-template-ok">Rename</button></div></form>

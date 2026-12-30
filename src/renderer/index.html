@@ -6,7 +6,7 @@
     <!-- Fonts ship inside the app (styles/fonts.css): no web font request. -->
     <link rel="stylesheet" href="./styles/app.css" />
   </head>
-  <body data-ours>
+  <body data-ours spellcheck="false">
     <header>
       <h1><svg viewBox="10 12 43 40" aria-hidden="true"><path class="bar" d="M10 12h9v40h-9z" /><path d="M42 12h11L35 32l18 20H42L25 32z" /></svg>Kape<b>Cut</b></h1>
       <!-- File, Edit, Scene, Sound, Crew (#67): menus/menus-ui.ts -->
@@ -64,7 +64,7 @@
           <li><span class="eyebrow">04</span><p><b>Let it look at the video you follow.</b> KapeCut finds its cuts, moves and colours, and shows you what it found. Nothing of that video goes into yours.</p></li>
           <li><span class="eyebrow">05</span><p><b>Press</b> <span class="button-name">Start</span> and watch. The AI that will do the work is named beside it, and you can change it there. The first time you sign in, in your browser. Then the Crew builds your film: each Scene shows up as soon as it is done.</p></li>
           <li><span class="eyebrow">06</span><p><b>Ask for a change:</b> write it in the box under the picture, for example "make the title bigger". Or pause, press <span class="button-name"><svg data-icon="location"></svg>Note</span> and click the spot, then <span class="button-name">Ask your AI</span> under Notes.</p></li>
-          <li><span class="eyebrow">07</span><p><b>Move things by hand:</b> on the Timeline, drag Scenes, sounds and Parts by their middle or their ends. <span class="button-name">Undo</span> in the Edit menu takes any of it back.</p></li>
+          <li><span class="eyebrow">07</span><p><b>Move things by hand:</b> on the Timeline, drag sounds and Parts by their middle, and make them longer or shorter by their ends. A Scene gets shorter by its ends too. To put Scenes in another order, drag their pictures under Scenes at the left. <span class="button-name">Undo</span> in the Edit menu takes any of it back.</p></li>
           <li><span class="eyebrow">08</span><p><b>Check where you post it:</b> <span class="button-name">Post to</span> above the picture says which app. Turn on <span class="button-name">Safe zone</span> beside it to see what that app's own buttons cover, and keep words out of there. It is never in your video.</p></li>
           <li><span class="eyebrow">09</span><p><b>Export</b> the finished video with <span class="button-name">Export<svg data-icon="export"></svg></span> at the top right. The button beside its name then shows you the file.</p></li>
         </ol>
@@ -106,7 +106,7 @@
                 <input id="idle-minutes" type="number" min="1" max="120" step="1" required aria-describedby="idle-hint" />
               </div>
               <div class="row">
-                <div><span id="live-build-label">Build the film live</span><p id="live-build-hint">On, your AI saves the film in steps and you watch it grow. Off, it saves each Scene once: it usually finishes sooner and uses less of your AI plan, but the first picture comes later. The arrows have a switch of their own: Live cursors, in the Crew menu.</p></div>
+                <div><span id="live-build-label">Build the film live</span><p id="live-build-hint">On, your AI saves the film in steps and you watch it grow. Off, it saves each Scene once: it usually finishes sooner and uses less of your AI plan, but the first picture comes later. It counts from the next time your AI starts. The named arrows that move over the film are not part of it: Live cursors in the Crew menu shows or hides them at once.</p></div>
                 <button id="live-build" role="switch" aria-checked="true" aria-labelledby="live-build-label" aria-describedby="live-build-hint"><i aria-hidden="true"></i></button>
               </div>
             </div>
@@ -202,7 +202,7 @@
             <button id="note" aria-label="Note" aria-pressed="false" aria-keyshortcuts="N" title="Note (N): click or drag on the Frame, drag on the Timeline for a span ([ and ] by keyboard), Enter marks the middle">
               <svg data-icon="location"></svg><span class="label">Note</span>
             </button>
-            <button id="pen" aria-label="Pencil Note" aria-pressed="false" aria-keyshortcuts="P" title="Pencil Note (P): draw on the Frame">
+            <button id="pen" aria-label="Pencil Note" aria-pressed="false" aria-keyshortcuts="P" title="Pencil Note (P): draw on the Frame, as many lines as you need">
               <svg data-icon="pen"></svg><span class="label">Pencil</span>
             </button>
             <button id="post-to" aria-haspopup="dialog" aria-expanded="false" aria-label="Where it will be posted" title="Where it will be posted" disabled><span id="post-to-now">Post to</span><span class="short">Post to</span></button>
@@ -214,7 +214,7 @@
         <!-- Until the Agent is connected (agent/status-ui.ts); from then on the Crew menu copies the prompt again. -->
         <div id="run-bar" role="group" aria-label="Your AI" hidden>
           <i aria-hidden="true"></i>
-          <div id="run-says"><button id="run-all" aria-expanded="false" aria-controls="run-says" hidden>Read all</button><p id="run-text" role="status"></p><p id="run-faults"></p><p id="run-did"></p></div>
+          <div id="run-words"><div id="run-says"><button id="run-all" aria-expanded="false" aria-controls="run-says" hidden>Read all</button><p id="run-text" role="status"></p><p id="run-did"></p></div><p id="run-faults"></p></div>
           <div id="follow-ai" hidden><span id="follow-ai-why">You took over.</span><button id="follow-ai-again" aria-describedby="follow-ai-why" title="Show what your AI is doing now">Follow your AI</button></div>
           <div id="run-next"></div>
           <button id="run-shut" aria-label="Close this message" title="Close"><svg data-icon="dismiss"></svg></button>
@@ -241,14 +241,14 @@
       <!-- The words of a Part, typed beside it on the Stage (#103): stage/stage-edit.ts, stage/stage-edit.css -->
       <form class="pop" id="words-pop" aria-labelledby="words-title" hidden>
         <span class="eyebrow" id="words-title">Words</span>
-        <textarea aria-label="Words" spellcheck="false"></textarea>
-        <p id="words-past" role="status" hidden>They go past their box.</p>
+        <textarea aria-label="Words"></textarea>
+        <p id="words-past" role="status" hidden>They do not fit their box. Write less, or make Text smaller or Width larger in Motion.</p>
         <div class="row"><button type="button" id="words-cancel">Cancel</button><button class="primary">Done</button></div>
       </form>
       <form class="pop" id="note-pop" hidden>
         <span class="eyebrow" id="note-pop-title"></span>
         <textarea aria-label="Note text" required></textarea>
-        <div class="row"><button type="button" id="note-cancel">Cancel</button><button class="primary">Save</button></div>
+        <div class="row"><button type="button" id="note-cancel">Cancel</button><button type="button" id="note-undo" title="Takes the last line you drew away" hidden>Undo line</button><button class="primary">Save</button></div>
       </form>
       </div>
       <!-- The side panels: panels/panels.css places them, panels/tabs.ts makes tabs of those in one place. Tabs keep this order.
@@ -370,7 +370,7 @@
     <!-- A marker's name (#95), over the marker: timeline/markers.ts -->
     <form class="pop" id="marker-pop" popover aria-labelledby="marker-pop-title">
       <span class="eyebrow" id="marker-pop-title"></span>
-      <input type="text" aria-label="Marker name" placeholder="Name" maxlength="60" autocomplete="off" spellcheck="false" />
+      <input type="text" aria-label="Marker name" placeholder="Name" maxlength="60" autocomplete="off" />
       <div class="row"><button type="button" id="marker-remove">Remove</button><button class="primary">Save</button></div>
     </form>
     <!-- What a join is (#107), over it: timeline/join-ui.ts -->

@@ -31,7 +31,7 @@ import type { Audio, Project, SceneEntry } from './viewer/project'
 import type { VoiceWave } from './viewer/voices'
 
 /** The keys of project.json the page may change by itself (EDITABLE in src/main/project-files.ts). */
-export type Editable = { audio?: Project['audio']; platforms?: Project['platforms']; markers?: Project['markers']; scenes?: Project['scenes']; soundFollows?: boolean }
+export type Editable = { name?: string; audio?: Project['audio']; platforms?: Project['platforms']; markers?: Project['markers']; scenes?: Project['scenes']; soundFollows?: boolean }
 
 /** An Audio file for the Export. length: seconds it is long, as the page decoded it. */
 export type ExportSound = Audio & { length?: number }

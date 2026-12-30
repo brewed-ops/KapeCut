@@ -37,7 +37,8 @@ the wide one. A new size in project.json reloads the page into the other window 
   again in 7.6 s whatever its length (press 0.55 s, build 6.2 s, a rest of 0.25 s, back 0.6 s), then it plays. The long playhead line is
   gone while they work and drops down when they are done. Escape, a save, an Export or another command puts the window back as it was.
   `replay/replay.ts` says what is on screen when; `replay/replay-ui.ts` draws it.
-- **Crew log** and **Notes** are two tabs of one panel (#76). It opens on Notes when the Project has some; N and P open Notes.
+- **Crew log** and **Notes** are two tabs of one panel (#76). It opens on Notes when the Project has some; N and P open Notes. When the AI starts the Crew log comes forward,
+  unless Notes are in front: they stay, and a dot on the log's tab says that the AI works.
 - **Code** is read only. **Motion** shows the easing of the current Part, the last one that came in, as a curve; the dot goes
   along it from the Part's start to its end, as a Part does not say how long its easing takes. With none given it says so.
   With one Part picked (#103) the panel is about that one and scrolls through its controls: words, place, colour, easing. There is
