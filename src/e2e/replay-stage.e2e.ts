@@ -38,6 +38,7 @@ async function withFilm(files: Record<string, string>, run: (page: Page, dir: st
   writeFileSync(join(dir, 'project.json'), JSON.stringify({ name: 'Replay', size, fps: 30, scenes: Object.keys(files), audio: [] }))
   const { app, page } = await launch({ project: dir })
   try {
+    await app.evaluate(({ dialog }) => void (dialog.showSaveDialog = (async () => ({ canceled: true, filePath: '' })) as typeof dialog.showSaveDialog))
     await page.setViewportSize({ width: 1440, height: 900 })
     await page.evaluate(() => (window as unknown as Hooked).kapecutCrew.hold(true))
     await run(page, dir)
@@ -152,6 +153,30 @@ test('in the smallest window the Timeline says it is a replay, clear of the play
   }, { w: 108, h: 192 })
 })
 
+test('started in the middle of the film, or over again as it plays, the first Frame is behind the pieces, not the one that was there', async () => {
+  await withFilm({ 'one.html': scene() }, async (page) => {
+    // The red line of the page itself, which shows until the first piece is there: 48 px long at 1 s, none at the start
+    const line = () => page.evaluate(() => {
+      const c = document.querySelector<HTMLIFrameElement>('#stage iframe.current')!.contentDocument!.querySelector('canvas')!
+      return [...c.getContext('2d')!.getImageData(Math.round(c.width / 8), c.height - 2, 1, 1).data.slice(0, 3)]
+    })
+    for (let i = 0; i < 30; i++) await page.keyboard.press('ArrowRight')
+    await expect(page.locator('#frame-no')).toHaveText('F 30')
+    expect(await line()).toEqual([255, 0, 0])
+    await start(page)
+    expect(await line()).toEqual([16, 32, 64])
+    await page.keyboard.press('Escape')
+    await expect(page.locator('#frame-no')).toHaveText('F 30') // back where it was
+    await expect.poll(line).toEqual([255, 0, 0])
+    await start(page)
+    await pass(page, 9.7)
+    await expect(page.locator('#main')).toHaveAttribute('data-replay', 'play')
+    await expect.poll(line).toEqual([255, 0, 0]) // the film plays
+    await page.keyboard.press('r')
+    await expect.poll(line).toEqual([16, 32, 64])
+  })
+})
+
 test('a save makes new pictures', async () => {
   await withFilm({ 'one.html': scene() }, async (page, dir) => {
     await start(page)
@@ -176,6 +201,38 @@ test('R while a saved Scene still opens is not lost: the Replay starts once it i
     await expect.poll(() => page.evaluate(() => 'pressed' in window)).toBe(true)
     await expect(key(page)).toBeFocused()
     await expect(page.locator('#main')).toHaveAttribute('data-replay', 'empty')
+  })
+})
+
+test('an R whose load ends in an Export takes no later one with it', async () => {
+  await withFilm({ 'one.html': scene() }, async (page, dir) => {
+    // Each new page presses it itself, so it always comes in the middle of its load
+    const film = (n: number, more = '') => scene({ block: `#8000f${n}` }).replace('window.TOTAL = 2', `window.TOTAL = 2
+if (parent !== window && !(parent.pressed >= ${n})) { parent.pressed = ${n}; parent.document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'r', code: 'KeyR', bubbles: true, cancelable: true })); ${more} }`)
+    const pressed = (n: number) => expect.poll(() => page.evaluate(() => (window as unknown as { pressed?: number }).pressed)).toBe(n)
+    writeFileSync(join(dir, 'one.html'), film(1, "parent.document.getElementById('export').click()"))
+    await pressed(1)
+    await expect(page.locator('#export')).toBeEnabled() // the save dialog was cancelled
+    await expect(page.locator('#main')).not.toHaveAttribute('data-replay')
+    writeFileSync(join(dir, 'one.html'), film(2))
+    await pressed(2)
+    await expect(key(page)).toBeFocused()
+  })
+})
+
+test('the key is named as this computer has it: return on a Mac, Enter elsewhere', async () => {
+  await withFilm({ 'one.html': scene() }, async (page) => {
+    for (const [platform, name] of [['win32', 'Enter'], ['darwin', 'return']]) {
+      await page.addInitScript((p) => {
+        new MutationObserver((_, seen) => document.documentElement && (seen.disconnect(), (document.documentElement.dataset.platform = p))).observe(document, { childList: true })
+        addEventListener('readystatechange', () => (document.documentElement.dataset.platform = p), { capture: true })
+      }, platform)
+      await page.reload()
+      await expect(page.locator('#replay')).toBeEnabled()
+      await page.keyboard.press('r')
+      await expect(key(page)).toHaveText(`${name} \u21b5`)
+      await expect(key(page)).toHaveAccessibleName(new RegExp(`^${name}: replay the build$`, 'i'))
+    }
   })
 })
 
