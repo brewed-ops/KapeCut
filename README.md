@@ -6,8 +6,6 @@ words, move things by hand, and export an MP4. No AI image or video model: every
 
 [![Moving preview: in the KapeCut window, dozens of small named arrows carry clips onto the Timeline and pictures into the viewer, until the finished film bursts out over the whole window](docs/media/kapecut-replay.webp)](docs/media/kapecut-replay.mp4)
 
-<!-- replay film: the user-attachments link goes here -->
-
 **This is the Replay build.** When your film is done, KapeCut can show you how it came together: small arrows with names carry the
 clips, words and lights to their places in about ten seconds, and then your film plays over the whole window. Press **Replay build**
 above the Timeline, or the **R** key. Click the moving picture for the [whole film with sound](docs/media/kapecut-replay.mp4).
@@ -16,6 +14,8 @@ above the Timeline, or the **R** key. Click the moving picture for the [whole fi
 
 > This page describes the newest code. The version you can download below may be older. In that one you connect an AI
 > program yourself, as in [Use your own AI program](#use-your-own-ai-program).
+
+New here? Watch the [step by step tutorial](https://www.youtube.com/watch?v=CmYvDHsDICc) (in Taglish, 15 minutes): from the install to your first film. A few buttons have changed since it was filmed.
 
 ## How it works
 
