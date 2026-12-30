@@ -770,6 +770,7 @@ export function wireTimeline(fps: number, tr: ReturnType<typeof createTransport>
     scroll,
     box: $('tl-around'),
     select,
+    drag,
     things: () => [
       ...[...strips.children].map((el, at) => ({ kind: 'strip' as const, at, el, file: list[at]?.file })),
       ...[...lanes.children].flatMap((row, at) => [...row.querySelectorAll('.lane')].map((el) => ({ kind: 'sound' as const, at, el, file: waves[at]?.lane.file }))),
