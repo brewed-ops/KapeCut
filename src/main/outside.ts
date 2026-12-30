@@ -41,5 +41,16 @@ export async function shutIn(page: WebContents) {
   await page.session.setProxy({ mode: 'fixed_servers', proxyRules: 'http://127.0.0.1:9' })
 }
 
+/**
+ * A session beside the pages' own. It has a folder of its own: one in memory only writes its settings over the app's (`Preferences`), and the last to
+ * save wins (Electron 45). empty: nothing of the last time is in it any more.
+ */
+export function sessionBeside(name: string) {
+  const beside = session.fromPartition(`persist:${name}`, { cache: false })
+  const empty = beside.clearStorageData().catch((e) => console.error(`[kapecut] ${name} could not be emptied:`, e))
+  return { beside, empty }
+}
+
+let downloads: Electron.Session | undefined
 /** Where KapeCut's own downloads go through: Chromium's network, which knows the computer's proxy. No page is ever in it. */
-export const ownSession = () => session.fromPartition('kapecut-downloads')
+export const ownSession = () => (downloads ??= sessionBeside('kapecut-downloads').beside)

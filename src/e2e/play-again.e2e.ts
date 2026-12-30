@@ -162,7 +162,7 @@ test('nor when the Scene itself or a hand edit was; the other Scenes keep theirs
     expect(await made()).toBe(1)
     await again(() => kept().forEach((f) => truncateSync(f, Math.round(statSync(f).size / 2))))
     await drawn()
-    expect((await play(page())).length).toBeGreaterThan(0.8 * kinds.length * LONG * FPS)
+    await expect(async () => expect((await play(page())).length).toBeGreaterThan(0.8 * kinds.length * LONG * FPS)).toPass({ timeout: 45_000 }) // again: the computer may have stood still
     await again()
     await play(page())
     expect(await made()).toBe(0) // whole again

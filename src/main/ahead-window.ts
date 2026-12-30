@@ -1,11 +1,11 @@
-import { app, BrowserWindow, nativeTheme, session, type IpcMainEvent, type WebContents } from 'electron'
+import { app, BrowserWindow, nativeTheme, type IpcMainEvent, type WebContents } from 'electron'
 import { cpus } from 'node:os'
 import { join } from 'node:path'
 import { atKey, type AheadAnswer, type AheadAsk, type AheadKept } from '../renderer/viewer/ahead-job'
 import { aheadKept, madeBy, sumOf } from './ahead-kept'
 import { aheadSeen } from './ahead-seen'
 import { handle } from './app-sender'
-import { shutIn } from './outside'
+import { sessionBeside, shutIn } from './outside'
 
 const AHEAD_URL = 'kapecut://app/ahead.html'
 const LIMIT = 30_000 // ms for one answer, longer than the page itself waits for a Scene: then the Scene never lets go of it
@@ -40,7 +40,7 @@ export function handleAhead(editor: WebContents, { project, serve, fileOf }: Ser
   setTimeout(() => void kept.clean(), CLEAN).unref()
 
   let seen = aheadSeen(serve, fileOf)
-  const own = session.fromPartition('kapecut-ahead') // in memory only
+  const { beside: own, empty } = sessionBeside('kapecut-ahead')
   own.protocol.handle('kapecut', (req) => seen.serve(req))
   let records = new Map<string, ReturnType<typeof kept.record>>() // by the page that draws it, and what it is given
   /** Keeps what a page of the window drew, once it is known what it was drawn from. */
@@ -85,6 +85,7 @@ export function handleAhead(editor: WebContents, { project, serve, fileOf }: Ser
     })
     const there = new Promise<void>((done, no) => (page.ipc.once('ahead:there', () => done()), made.on('closed', () => no(new Error('closed')))))
     there.catch(() => {}) // whoever asked hears of it below
+    await empty // a Scene finds nothing it kept the last time
     await shutIn(page)
     await made.loadURL(AHEAD_URL)
     await there

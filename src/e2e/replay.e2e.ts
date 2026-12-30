@@ -39,6 +39,7 @@ async function withFilm(run: (at: At) => Promise<void>, { parts = PARTS, onLaunc
   try {
     await page.setViewportSize({ width: 1440, height: 900 })
     await expect(page.locator('#lanes .lane > svg')).toHaveCount(1)
+    await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))) // the page has heard of its new size: that ends a burst
     await page.evaluate(() => (window as unknown as Hooked).kapecutCrew.hold(true))
     await run({ page, dir, app })
   } finally {

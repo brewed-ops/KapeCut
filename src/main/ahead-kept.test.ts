@@ -33,13 +33,13 @@ function film(more: { most?: number; free?: number } = {}) {
     }
   }
   /** Draws a.html: its page asks for `files`, `rooted` for those by an address from the root, and gives a picture for each of `ats`. */
-  const draw = async ({ files = ['shared.js'], rooted = [] as string[], ats = ['0.00000'], given = 'own', set = 'one', file = 'a.html', during = () => {} } = {}) => {
+  const draw = async ({ files = ['shared.js'], rooted = [] as string[], ats = ['0.00000'], given = 'own', set = 'one', file = 'a.html', during = (): unknown => undefined } = {}) => {
     const kept = open()
     await kept.find(dir, file, set, given, fileOf) // as the editor does before it has anything drawn
     const seen = aheadSeen(serve, fileOf)
     for (const f of [file, ...files, ...rooted.map((f) => `/${f}`)])
       await seen.serve(new Request(`kapecut://app${f[0] === '/' ? '' : '/page-1'}/project/${f.replace(/^\//, '')}?v=1`, f.endsWith('.mp4') ? { headers: { range: 'bytes=0-1' } } : {}))
-    during()
+    await during()
     const record = kept.record(dir, file, set, given)
     const needs = seen.needs(1)
     needs.catch(() => {})
@@ -126,7 +126,8 @@ describe('pictures from before', () => {
 
   it('are not kept when a file was saved while the Scene was drawn', async () => {
     const f = film()
-    await f.draw({ files: ['clip.mp4'], during: () => f.put('clip.mp4', '9876543210') })
+    // As late as nobody saves a file twice: Windows' clock goes in steps of some 16 ms, and both have one size
+    await f.draw({ files: ['clip.mp4'], during: async () => (await new Promise((r) => setTimeout(r, 50)), f.put('clip.mp4', '9876543210')) })
     expect(f.records()).toEqual([])
     await f.draw({ during: () => f.put('shared.js', 'newer') }) // it was given the older one, which is what they are kept under
     expect(await f.find()).toBeUndefined()
