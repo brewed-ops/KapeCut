@@ -6,7 +6,7 @@ import { stillOf } from '../files/files-ui'
 import { isSpoken, progressSays, unseenSays, type Asset, type Clip, type FootageProgress, type Into, type Own, type Taken } from '../footage/footage'
 import { captionsQuestion } from '../captions/ask-ui'
 import { icon, type IconName } from '../icons'
-import { provide } from '../menus/commands'
+import { focusFirst, provide } from '../menus/commands'
 import { waitTools } from '../video-tools/video-tools-ui'
 import { projectUrl } from '../viewer/project'
 import { MAX_NOTES, type Brief, type Followed, type Way } from './brief'
@@ -475,7 +475,7 @@ export function wireFollow(o: { back: () => unknown; study: () => Promise<boolea
       begin.hidden = way !== 'scratch'
       go.hidden = way !== 'follow'
       show(true)
-      ;(way === 'follow' ? $('follow-title') : looked ? pickLook : notes).focus()
+      focusFirst(way === 'follow' ? $('follow-title') : looked ? pickLook : notes)
       if (way === 'scratch') void drawLook()
       notes.readOnly = true // what was written comes first: a letter before it would be all there is
       await told

@@ -209,6 +209,34 @@ test('menus open by click or key, move with the arrows, follow the mouse once op
   }
 })
 
+test('a menu opened before the first screen is there stays open; the screen has the focus after it', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'kapecut-menus-'))
+  const { app, page } = await launch({ project: dir, waitForExport: false })
+  try {
+    await expect(page.locator('#new')).toBeVisible({ timeout: 15_000 })
+    // A slow computer: which Project is open is told late.
+    await app.evaluate(({ ipcMain }) => {
+      const all = (ipcMain as unknown as { _invokeHandlers: Map<string, (...a: unknown[]) => unknown> })._invokeHandlers
+      const state = all.get('project:state')!
+      all.set('project:state', (...a) => new Promise((go) => Object.assign(globalThis, { tell: () => go(state(...a)) })))
+    })
+    await page.reload()
+    await expect.poll(() => app.evaluate(() => 'tell' in globalThis)).toBe(true)
+    await open(page, 'File')
+    await app.evaluate(() => (globalThis as unknown as { tell: () => void }).tell())
+    await expect(page.locator('#new')).toBeVisible()
+    await expect(top(page, 'File')).toBeFocused()
+    await expect(item(page, 'Settings...')).toHaveAttribute('aria-disabled', 'false')
+    await item(page, 'Settings...').click()
+    await expect(page.getByRole('dialog', { name: 'Settings' })).toBeVisible()
+    await page.keyboard.press('Escape')
+    await expect(page.locator('#new-title')).toBeFocused()
+  } finally {
+    await app.close()
+    cleanUp(dir)
+  }
+})
+
 test('an action that cannot run now is greyed, in the window and in the native menu bar', async () => {
   const greyed = async (page: Page, menu: string, name: string, on = true) => {
     await open(page, menu)

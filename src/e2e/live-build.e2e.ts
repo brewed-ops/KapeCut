@@ -214,12 +214,28 @@ test('"not finished yet" can be closed: the film stays as it is, nothing is stil
       await page.getByRole('button', { name: 'Stop', exact: true }).click()
       await expect(says(page)).toContainText('stopped', { timeout: 15_000 })
     },
-    async ({ page, read }) => {
+    async ({ page, put, read }) => {
       await expect(says(page)).toHaveText('Your film is not finished yet.', { timeout: 15_000 })
       await expect(page.locator('#to-come > li')).toHaveCount(1)
+      // A slow computer: the plan is still being read when the user closes it.
+      await page.evaluate(() => {
+        const [get, held] = [window.fetch, [] as (() => void)[]]
+        Object.assign(window, { held })
+        window.fetch = async (...a) => {
+          const got = await get(...a)
+          if (!String(a[0]).includes('plan.json')) return got
+          const plan = await got.json()
+          await new Promise<void>((go) => held.push(go))
+          return { ok: true, json: async () => plan } as Response
+        }
+      })
+      put('.kapecut/plan.json', PLAN)
+      await expect.poll(() => page.evaluate(() => (window as any).held.length)).toBeGreaterThan(0)
       was = film.map(read)
       await page.getByRole('button', { name: 'Close, and leave the film as it is' }).click()
       await expect(page.locator('#run-bar')).toBeHidden()
+      await expect(page.locator('#to-come > li')).toHaveCount(0)
+      await page.evaluate(() => ((window as any).held.forEach((go: () => void) => go()), new Promise((r) => setTimeout(r)))) // that read ends now
       await expect(page.locator('#to-come > li')).toHaveCount(0)
     },
     async ({ page, read, dir }) => {

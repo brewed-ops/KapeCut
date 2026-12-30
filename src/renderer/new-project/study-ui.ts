@@ -8,6 +8,7 @@ import { aiControl } from '../connect/pick-ui'
 import { nameOf, otherReady, seesSays } from '../connect/words'
 import { captionsQuestion } from '../captions/ask-ui'
 import { $, errorText, HOLD } from '../dom'
+import { focusFirst } from '../menus/commands'
 import { openVideo } from '../video/kc-video'
 import { onTools, toolsWait } from '../video-tools/video-tools-ui'
 import { projectUrl } from '../viewer/project'
@@ -248,7 +249,7 @@ export function wireStudy(o: { back: () => unknown; start: () => Promise<boolean
       if (!study.working) hear(now)
       if (study.at === 'none') return false
       show(true)
-      title.focus()
+      focusFirst(title)
       return true
     },
   }

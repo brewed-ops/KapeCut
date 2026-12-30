@@ -25,6 +25,8 @@ type Wiring = {
   clip(part: FilmPart): Pick<DOMRect, 'top' | 'bottom'> | undefined
   /** False while an Export runs or project.json is broken. */
   ready(): boolean
+  /** Resolves once the Scenes that load are there, and drawn. */
+  loaded(): Promise<unknown>
   showAll(): (seek: () => void, whole: boolean) => void
   keepTabs(): () => void
   /** Brings a panel to the front, by its id. */
@@ -562,11 +564,17 @@ export function wireReplay(o: Wiring) {
   }
   const stop = () => finish(true)
 
-  const can = () => o.ready() && !tr.reloading && o.film().duration > 0
+  const can = () => o.ready() && o.film().duration > 0
+  let waits = false // pressed while Scenes load
   const refresh = () => ((button as HTMLButtonElement).disabled = !run && !can())
   const start = () => {
     if (run) return run.restart()
     if (!can()) return
+    if (tr.reloading) {
+      if (!waits) void o.loaded().then(() => waits && start())
+      return void (waits = true)
+    }
+    waits = false
     if (!$('note-pop').hidden) return $('note-pop').querySelector('textarea')!.focus() // a Note half typed is not thrown away
     if ($('marks').classList.contains('adding')) for (const id of ['note', 'pen']) if ($(id).getAttribute('aria-pressed') === 'true') $(id).click()
     tr.pause()

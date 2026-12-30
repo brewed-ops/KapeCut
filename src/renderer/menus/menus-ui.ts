@@ -2,7 +2,7 @@ import type { MenuEntry, MenuModel, MenuRow } from '../../main/menu'
 import { kapecut } from '../bridge'
 import { $ } from '../dom'
 import { icon } from '../icons'
-import { commandFor, isTyping, menuModel, MENUS, menusChanged, roleOf, runCommand, runKey, takesKey, watchMenus, type CommandId } from './commands'
+import { commandFor, isTyping, menuModel, MENUS, menusChanged, roleOf, runCommand, runKey, takesKey, watchFirst, watchMenus, type CommandId } from './commands'
 
 const MAC = document.documentElement.dataset.platform === 'darwin'
 type Item = Exclude<MenuEntry, { type: 'separator' }>
@@ -122,6 +122,12 @@ export function wireMenus() {
     else if (to && to !== document.body && to.isConnected) to.focus()
     else (document.activeElement as HTMLElement | null)?.blur()
   }
+  watchFirst((el) => {
+    if (shown < 0) return false
+    before = el
+    menusChanged() // Undo is the text's in a field
+    return true
+  })
   // Focus first, then the command: Undo needs its text field, and a panel gives focus back to what had it.
   const activate = (el: HTMLElement) => {
     if (greyed(el)) return
