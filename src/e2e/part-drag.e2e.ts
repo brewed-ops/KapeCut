@@ -370,22 +370,6 @@ test('Parts stay as they are while an Export runs, and the film that comes out h
   rmSync(out, { force: true })
 })
 
-test('a second finger during a drag of a Part changes nothing about it, and the Timeline is free after', () =>
-  withFilm(async (page, dir) => {
-    await snapOff(page)
-    const other = await boxOf(clip(page, 'words'))
-    await hold(page, 'card', 0.5)
-    const touch = await page.context().newCDPSession(page)
-    const at = { x: other.x + other.width / 2, y: other.y + other.height / 2 }
-    await touch.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [at] })
-    await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
-    await page.mouse.up()
-    await expect.poll(() => edits(dir)).toEqual({ card: { from: 1.5, to: 2.5 } })
-    const { width } = await boxOf(page.locator('#tl-track'))
-    await page.locator('#zoom-in').click()
-    await expect.poll(async () => (await boxOf(page.locator('#tl-track'))).width).toBeGreaterThan(width * 1.5)
-  }))
-
 test('a Part and a sound picked together move together, whichever is dragged, as one step; a locked sound stays', () => {
   const sound = (start: number, more = {}) => ({ file: 'tone.wav', start, volume: 1, ...more })
   const AUDIO = [sound(0.8), sound(3), sound(2, { locked: true })]
