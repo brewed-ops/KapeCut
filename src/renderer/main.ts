@@ -267,6 +267,7 @@ async function openProject(dir: string, opened: Project & { name: string }, path
   const { slots } = pages
   /** Shows the hand edits as they are now everywhere, on the Frame on screen: the Stage, the clips and what follows the Parts. */
   const showEdits = () => {
+    if (!may.give()) return void queueSave('edits.json') // an Export draws these very pages: they get them once it is done
     carried.redrawn() // with the user's own values
     for (const slot of slots.values()) pages.give(slot)
     if (pages.loading) return // it ends with all of this
