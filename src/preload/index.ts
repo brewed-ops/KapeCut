@@ -1,5 +1,5 @@
 import { contextBridge, ipcRenderer, webUtils } from 'electron'
-import type { AheadAnswer, AheadAsk } from '../renderer/viewer/ahead-job'
+import type { AheadAnswer, AheadAsk, AheadKept } from '../renderer/viewer/ahead-job'
 import type { AgentNews } from '../main/agent-bridge'
 import type { AgentName } from '../main/agents'
 import type { Ask, Left, PageAsk } from '../renderer/agent/film'
@@ -267,6 +267,7 @@ const bridge = {
   // The hidden window that draws the film ahead of Play (ADR 0025).
   ahead: {
     draw: (ask: AheadAsk): Promise<AheadAnswer | null> => ipcRenderer.invoke('ahead:draw', ask),
+    kept: (scene: Omit<AheadAsk, 'v' | 'piece' | 'quick' | 'at'>): Promise<AheadKept | null> => ipcRenderer.invoke('ahead:kept', scene),
     close: (): Promise<void> => ipcRenderer.invoke('ahead:close'),
   },
   activity: {

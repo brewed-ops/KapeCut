@@ -16,7 +16,8 @@ if (process.isMainFrame) {
         ipcRenderer.on('ahead:ask', (_e, id: number, ask: AheadAsk) => cb(id, ask))
         ipcRenderer.send('ahead:there')
       },
-      answer: (id: number, answer: AheadAnswer) => ipcRenderer.send('ahead:answer', id, answer),
+      turn: (id: number) => ipcRenderer.invoke('ahead:turn', id),
+      answer: (id: number, answer: AheadAnswer, loaded: string[]) => ipcRenderer.send('ahead:answer', id, answer, loaded),
     },
   }
   let taken = false

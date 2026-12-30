@@ -2,7 +2,7 @@ import type { AgentNews } from '../main/agent-bridge'
 import type { AgentName } from '../main/agents'
 import type { Ask, Left, PageAsk } from './agent/film'
 import type { LookAt, LookJob } from './agent/look-job'
-import type { AheadAnswer, AheadAsk } from './viewer/ahead-job'
+import type { AheadAnswer, AheadAsk, AheadKept } from './viewer/ahead-job'
 import type { Problem, Progress } from '../main/connect'
 import type { Connected } from '../main/connect-bridge'
 import type { EditRole, MenuModel, RunFromMenu } from '../main/menu'
@@ -289,6 +289,8 @@ export type Bridge = {
   ahead: {
     /** One at a time, in the order asked. null: it did not answer, or the window was closed. */
     draw(ask: AheadAsk): Promise<AheadAnswer | null>
+    /** What is on disk of a Scene as it is now, from when it was drawn before. null: nothing. */
+    kept(scene: Omit<AheadAsk, 'v' | 'piece' | 'quick' | 'at'>): Promise<AheadKept | null>
     /** Closes it, with all its memory. The next draw opens another. */
     close(): Promise<void>
   }

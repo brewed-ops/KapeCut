@@ -11,7 +11,7 @@ const PAGES = 2 // open at once, for a join: a Scene may hold a WebGL context, o
 const LIGHT = 0.5 // of a Frame's time at most, drawn at full size, for a Scene that needs no pictures: a join draws two
 const QUALITY = 0.85
 
-type Page = { file: string; v: number; frame: HTMLIFrameElement; win: SceneWindow; canvas: HTMLCanvasElement; total: number; given: Given; said: string }
+type Page = { file: string; v: number; scale: number; frame: HTMLIFrameElement; win: SceneWindow; canvas: HTMLCanvasElement; total: number; given: Given; said: string }
 let pages: Page[] = [] // the one used last at the end
 let opening: { file: string; given: Given } | undefined
 let fps = 30
@@ -21,7 +21,7 @@ Object.assign(window, {
   kapecutVideo: (url: string) => openVideo(url, nearest(fps)),
   kapecutEdits: (href: string) => {
     const file = decodeURIComponent(new URL(href).pathname.replace(/^\/project\//, ''))
-    const given = opening?.file === file ? opening.given : pages.find((p) => p.file === file)?.given
+    const given = opening?.file === file ? opening.given : pages.filter((p) => p.file === file).at(-1)?.given
     return given && { size, edits: given.edits, captions: given.captions }
   },
 })
@@ -38,8 +38,9 @@ const shut = (page: Page) => {
 
 async function pageOf(ask: AheadAsk): Promise<Page> {
   const said = JSON.stringify([ask.given.edits, ask.given.captions])
-  const there = pages.find((p) => p.file === ask.file)
-  if (there?.v === ask.v) {
+  for (const old of pages.filter((p) => p.file === ask.file && p.v !== ask.v)) shut(old)
+  const there = pages.find((p) => p.file === ask.file && p.scale === ask.scale)
+  if (there) {
     pages = [...pages.filter((p) => p !== there), there]
     if (there.said !== said) {
       Object.assign(there, { given: ask.given, said })
@@ -47,7 +48,6 @@ async function pageOf(ask: AheadAsk): Promise<Page> {
     }
     return there
   }
-  if (there) shut(there)
   while (pages.length >= PAGES) shut(pages[0])
   const { w, h } = scaleSize(ask.size, ask.scale)
   const frame = Object.assign(document.createElement('iframe'), { width: String(w), height: String(h) })
@@ -57,9 +57,10 @@ async function pageOf(ask: AheadAsk): Promise<Page> {
     const loaded = new Promise((r) => frame.addEventListener('load', r, { once: true }))
     frame.src = `${projectUrl(ask.file)}?scale=${ask.scale}&v=${Date.now()}`
     await within(loaded)
+    frame.contentWindow!.performance.setResourceTimingBufferSize(5000)
     const win = frame.contentWindow as unknown as SceneWindow
     const { total } = await openScene(win, ask.size, 0, ask.scale)
-    const page = { file: ask.file, v: ask.v, frame, win, canvas: win.document.getElementById('c') as unknown as HTMLCanvasElement, total, given: ask.given, said }
+    const page = { file: ask.file, v: ask.v, scale: ask.scale, frame, win, canvas: win.document.getElementById('c') as unknown as HTMLCanvasElement, total, given: ask.given, said }
     pages.push(page)
     return page
   } catch (e) {
@@ -124,5 +125,13 @@ async function answer(ask: AheadAsk): Promise<AheadAnswer> {
   }
 }
 
+/** What the Scene's page says it loaded, for what its pictures are kept under (src/main/ahead-seen.ts). */
+const loaded = (file: string) => {
+  try {
+    return pages.filter((p) => p.file === file).at(-1)!.frame.contentWindow!.performance.getEntriesByType('resource').map((e) => e.name)
+  } catch {
+    return []
+  }
+}
 let queue: Promise<unknown> = Promise.resolve() // one at a time
-bridge.onAsk((id, ask) => (queue = queue.then(async () => bridge.answer(id, await answer(ask)))))
+bridge.onAsk((id, ask) => (queue = queue.then(async () => (await bridge.turn(id), bridge.answer(id, await answer(ask), loaded(ask.file))))))

@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest'
 import { createAhead, type Moment } from './ahead'
-import type { AheadAnswer } from './ahead-job'
+import type { AheadAnswer, AheadKept } from './ahead-job'
 
-type Asked = { file: string; v: number; given: string; at?: number; judge?: number[] }
+type Asked = { file: string; v: number; given: string; quick: boolean; at?: number; judge?: number[] }
 
 /** A film of Scenes a.html, b.html..., 10 Frames each at 10 fps. Each picture says what it was drawn from. */
-function film(files = ['a.html', 'b.html'], more: Partial<{ light: string[]; most: number; no: (file: string, at: number) => boolean }> = {}) {
+function film(files = ['a.html', 'b.html'], more: Partial<{ light: string[]; most: number; no: (file: string, at: number) => boolean; kept: (what: { file: string; given: string }) => Promise<AheadKept | null> }> = {}) {
   const order = [...files]
   const states = new Map(files.map((f) => [f, { v: 1, given: 'own' }]))
   const asked: Asked[] = []
@@ -29,8 +29,9 @@ function film(files = ['a.html', 'b.html'], more: Partial<{ light: string[]; mos
       await gate
       if ('judge' in what) return { light: !!more.light?.includes(what.file) }
       if (more.no?.(what.file, what.at)) return { no: 'threw' }
-      return { picture: new TextEncoder().encode(`${what.file} ${v} ${given} ${what.at}`) as Uint8Array<ArrayBuffer> } satisfies AheadAnswer
+      return { picture: new TextEncoder().encode(`${what.file} ${v} ${given} ${what.at}${what.quick ? ' small' : ''}`) as Uint8Array<ArrayBuffer> } satisfies AheadAnswer
     },
+    kept: more.kept,
     keep: (bytes) => new TextDecoder().decode(bytes),
     close: () => void closed++,
   })
@@ -213,5 +214,86 @@ describe('what it takes', () => {
     f.hold(false)
     await f.ahead.idle()
     expect(f.drawn()).toHaveLength(20)
+  })
+})
+
+describe('what is on disk from before', () => {
+  const picture = (text: string) => new TextEncoder().encode(text) as Uint8Array<ArrayBuffer>
+  const all = (says: string) => ({ light: false, pictures: Array.from({ length: 10 }, (_, i) => ({ at: (i / 10).toFixed(5), bytes: picture(`${says} ${i}`) })) })
+
+  it('is used, and nothing is drawn or judged for it', async () => {
+    const f = film(['a.html', 'b.html'], { kept: async ({ file }) => (file === 'a.html' ? all('kept') : { light: true, pictures: [] }) })
+    await f.done()
+    expect(f.near(3)).toBe('kept 3')
+    expect(f.near(13)).toBeUndefined()
+    expect(f.asked).toEqual([])
+  })
+
+  it('is drawn on from when only some is there, and asked for once for each state a Scene is in', async () => {
+    const asked: string[] = []
+    const f = film(['a.html'], { kept: async ({ given }) => (asked.push(given), given === 'own' ? { light: false, pictures: all('kept').pictures.slice(0, 4) } : null) })
+    await f.done()
+    expect([f.near(3), f.near(4)]).toEqual(['kept 3', 'a.html 1 own 0.4'])
+    expect(f.drawn()).toHaveLength(6)
+    f.states.set('a.html', { v: 1, given: 'moved' })
+    await f.done()
+    expect(f.near(3)).toBe('a.html 1 moved 0.3')
+    f.states.set('a.html', { v: 1, given: 'own' })
+    await f.done()
+    expect(asked).toEqual(['own', 'moved'])
+  })
+
+  it('is not used when the Scene was saved while it was read', async () => {
+    let give = (_: ReturnType<typeof all> | null) => {}
+    let n = 0
+    const f = film(['a.html'], { kept: () => (n++ ? Promise.resolve(null) : new Promise((r) => (give = r))) })
+    f.ahead.look()
+    await new Promise((r) => setTimeout(r, 5))
+    f.states.set('a.html', { v: 2, given: 'own' })
+    give(all('older'))
+    await f.done()
+    expect(f.near(3)).toBe('a.html 2 own 0.3')
+  })
+
+  it('that fails, or takes long, keeps nobody waiting', async () => {
+    const f = film(['a.html', 'b.html'], { kept: async ({ file }) => (file === 'a.html' ? Promise.reject(new Error('disk')) : new Promise(() => {})) })
+    f.ahead.look()
+    await expect.poll(() => f.drawn().length, { timeout: 4000 }).toBe(20)
+  })
+})
+
+describe('while it plays', () => {
+  it('draws what is missing small, and again as it should be once the film stands still', async () => {
+    const f = film(['a.html'])
+    f.at.speed = 1
+    await f.done()
+    expect(f.asked.filter((a) => a.at !== undefined).every((a) => a.quick)).toBe(true)
+    expect(f.near(3)).toBe('a.html 1 own 0.3 small')
+    f.at.speed = 0
+    await f.done()
+    expect([0, 3, 9].map(f.near)).toEqual(['a.html 1 own 0', 'a.html 1 own 0.3', 'a.html 1 own 0.9'])
+    expect(f.drawn()).toHaveLength(20)
+    await f.done()
+    expect(f.drawn()).toHaveLength(20)
+  })
+
+  it('asks once more whether a Scene is heavy when only a small picture said so', async () => {
+    const light: string[] = []
+    const f = film(['a.html'], { light })
+    f.at.speed = 1
+    await f.done()
+    expect(f.near(3)).toBeDefined()
+    light.push('a.html')
+    f.at.speed = 0
+    await f.done()
+    expect(f.near(3)).toBeUndefined()
+    expect(f.ahead.bytes()).toBe(0)
+    expect(f.ahead.draws('a.html')).toBe(false)
+  })
+
+  it('takes a Scene nobody knows for heavy once it was late, not before', () => {
+    const f = film(['a.html'])
+    expect([f.ahead.comes(3), f.ahead.comes(3, true)]).toEqual([false, true])
+    expect(f.ahead.knows('a.html')).toBe(false)
   })
 })

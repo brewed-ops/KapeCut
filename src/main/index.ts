@@ -235,6 +235,8 @@ const decoded = (path: string) => {
     return path
   }
 }
+/** Where a file of the open Project is served from, by its path in a URL. A Scene's own kc-parts.js is there for when it is opened alone; here it always gets this KapeCut's (ADR 0015). */
+const projectFile = (path: string) => (path.endsWith('/kc-parts.js') ? join(SKILL_FROM, 'kc-parts.js') : projectDir && fileUnder(projectDir, path))
 async function serve(req: Request) {
   const { pathname, search, searchParams } = new URL(req.url)
   const template = serveTemplates(templates, pathname, req.headers.get('range'))
@@ -245,10 +247,7 @@ async function serve(req: Request) {
   // Vite answers a stylesheet with CSS only when Accept says text/css, else with a JS module. Forwarding every header breaks the page load.
   if (!inProject && devUrl)
     return net.fetch(devUrl + pathname + search, { headers: { accept: req.headers.get('accept') ?? '*/*' } })
-  // A Scene's copy is there for when it is opened alone; here it always gets this KapeCut's (ADR 0015).
-  const helper = inProject && pathname.endsWith('/kc-parts.js') && join(SKILL_FROM, 'kc-parts.js')
-  const inFolder = () => (inProject ? projectDir && fileUnder(projectDir, pathname.slice('/project'.length)) : fileUnder(rendererDir, pathname))
-  const file = helper || inFolder()
+  const file = inProject ? projectFile(pathname.slice('/project'.length)) : fileUnder(rendererDir, pathname)
   const notFound = () => new Response('Not found', { status: 404 })
   // net.fetch rejects on a missing file; turn that into a 404 the page can read. One that is there but cannot be read (a
   // folder, locked mid-write) is a 500, so a Project with a project.json never looks like Set-up state.
@@ -524,7 +523,11 @@ app.whenReady().then(async () => {
   win.on('leave-full-screen', () => sendFullScreen(false))
   on('window:full-screen-now', (e) => (e.returnValue = win.isFullScreen()))
   handleUpdates(win.webContents)
-  handleAhead(win.webContents)
+  handleAhead(win.webContents, {
+    project: () => projectDir,
+    serve: async (req) => withPolicy(await serve(req), process.env.ELECTRON_RENDERER_URL),
+    fileOf: (file) => projectFile(`/${file.split('/').map(encodeURIComponent).join('/')}`),
+  })
   const page = askPage(win.webContents, () => agent?.stopping(), exporting)
   agent = handleAgent({
     project: () => projectDir,
