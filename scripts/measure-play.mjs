@@ -3,7 +3,7 @@
 // Play a second after opening. Works on a copy. Exits 1 when a Scene is under ENOUGH, 2 when it could not measure. KAPECUT_EXE measures a packaged app.
 // Nothing else heavy should run beside it.
 import { _electron as electron } from '@playwright/test'
-import { cpSync, mkdtempSync, rmSync } from 'node:fs'
+import { cpSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import readyEnv from './ready-env.mjs'
@@ -20,7 +20,14 @@ const work = mkdtempSync(join(tmpdir(), 'kapecut-play-'))
 const dir = join(work, 'project')
 cpSync(from, dir, { recursive: true })
 const exe = process.env.KAPECUT_EXE
-const app = await electron.launch({ ...(exe && { executablePath: exe }), args: [...(exe ? [] : ['.']), `--user-data-dir=${join(work, 'user')}`], env: { ...process.env, KAPECUT_PROJECT: dir } })
+const user = join(work, 'user')
+if (exe) {
+  // It takes neither from the environment (src/main/switches.ts)
+  mkdirSync(user)
+  writeFileSync(join(user, 'recent-projects.json'), JSON.stringify([dir]))
+  writeFileSync(join(user, 'settings.json'), JSON.stringify({ version: 2, guideSeen: true }))
+}
+const app = await electron.launch({ ...(exe && { executablePath: exe }), args: [...(exe ? [] : ['.']), `--user-data-dir=${user}`], env: { ...process.env, KAPECUT_PROJECT: dir } })
 try {
   const page = await app.firstWindow()
   await page.locator('#export:enabled').waitFor({ timeout: 40_000 })

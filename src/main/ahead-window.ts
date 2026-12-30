@@ -5,6 +5,7 @@ import { atKey, type AheadAnswer, type AheadAsk, type AheadKept } from '../rende
 import { aheadKept, madeBy, sumOf } from './ahead-kept'
 import { aheadSeen } from './ahead-seen'
 import { handle } from './app-sender'
+import { switches } from './switches'
 import { sessionBeside, shutIn } from './outside'
 
 const AHEAD_URL = 'kapecut://app/ahead.html'
@@ -32,7 +33,7 @@ export function handleAhead(editor: WebContents, { project, serve, fileOf }: Ser
   const waiting = new Map<number, (answer: AheadAnswer | null, page?: number) => void>()
 
   const kept = aheadKept({ root: join(app.getPath('userData'), 'drawn-ahead') })
-  const ours = process.env.ELECTRON_RENDERER_URL ? undefined : madeBy([join(__dirname, '../renderer'), join(__dirname, '../preload')], process.versions.electron, cpus()[0]?.model) // Vite's pages change while KapeCut runs: nothing is kept then
+  const ours = switches.ELECTRON_RENDERER_URL ? undefined : madeBy([join(__dirname, '../renderer'), join(__dirname, '../preload')], process.versions.electron, cpus()[0]?.model) // Vite's pages change while KapeCut runs: nothing is kept then
   ours?.catch((e) => console.error('[kapecut] Pictures drawn ahead are not kept:', e))
   /** What a picture depends on beside the Scene's own files and what the page around it gives it. */
   const setOf = async ({ size, scale, fps }: Pick<AheadAsk, 'size' | 'scale' | 'fps'>) => JSON.stringify([await ours, size.w, size.h, scale, fps, nativeTheme.shouldUseDarkColors])

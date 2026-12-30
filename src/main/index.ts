@@ -43,6 +43,7 @@ import { writeSession } from './session-file'
 import { handleTemplates, serveTemplates } from './template-bridge'
 import { handleUpdates } from './updates'
 import { blurs, ground, readSettings, withIdleMinutes, withSwitch, withTheme, writeSettings, type Settings } from './settings'
+import { switches } from './switches'
 import { runInstall } from './terminal'
 import { ABOUT, sourceFor, videoTools, type Source } from './video-tools'
 import { allPass, installSkill, makersFirst, mediaChecks, refreshPath, runChecks, skillState, withInstallDirs, withWindowsInstallDirs, type Checks } from './setup-checks'
@@ -59,7 +60,7 @@ app.on('second-instance', () => {
   const win = editor
   if (!win || win.isDestroyed()) return app.relaunch() // it is closing: a new one opens once it is gone
   if (win.isMinimized()) win.restore()
-  if (process.env.KAPECUT_HIDDEN !== '1') win.show(), win.focus()
+  if (switches.KAPECUT_HIDDEN !== '1') win.show(), win.focus()
 })
 
 // The app page and the Project's Scenes share one origin so the viewer can call renderAt() inside the Scene frame.
@@ -125,9 +126,9 @@ let studying: ReturnType<typeof handleStudy> | undefined
 // Connect your AI (#112), while it installs or signs in.
 let connecting: ReturnType<typeof handleConnect> | undefined
 
-// KAPECUT_TRUST=1 (the e2e tests and shots, never the installed app): no folder is asked about.
+// KAPECUT_TRUST=1 (the e2e tests and shots): no folder is asked about.
 const known = knownProjects(join(app.getPath('userData'), 'known-projects.json'), recent.saved)
-const asksNobody = !app.isPackaged && process.env.KAPECUT_TRUST === '1'
+const asksNobody = switches.KAPECUT_TRUST === '1'
 /** Whether this folder may be opened (ADR 0024). A film KapeCut does not know is asked about first, once: until then nothing of it is read by the page or the AI. */
 async function mayOpen(win: BrowserWindow, dir: string) {
   if (known.has(dir)) return true
@@ -152,7 +153,7 @@ async function openProject(win: BrowserWindow, dir: string) {
 // KAPECUT_TEMPLATES (set by the e2e tests and shots) names another folder of them.
 // The user's own (#85) are in app data: outside every Project, and no update touches them.
 const templates = {
-  shipped: resolve(process.env.KAPECUT_TEMPLATES || join(__dirname, '../../skills/templates')),
+  shipped: resolve(switches.KAPECUT_TEMPLATES || join(__dirname, '../../skills/templates')),
   own: join(app.getPath('userData'), 'templates'),
 }
 
@@ -161,9 +162,9 @@ const toPage = <C extends keyof News>(channel: C, ...news: News[C]) => {
   if (editor && !editor.isDestroyed()) tell(editor.webContents, channel, ...news)
 }
 
-// ffmpeg and ffprobe (#121). KAPECUT_TOOLS_SOURCE (the tests and shots, never the installed app): where to fetch them instead, so no test
+// ffmpeg and ffprobe (#121). KAPECUT_TOOLS_SOURCE (the tests and shots): where to fetch them instead, so no test
 // loads the real ones; none: as if there were none for this computer; ignoreOwn: as if the user had none.
-const test = !app.isPackaged && process.env.KAPECUT_TOOLS_SOURCE ? (JSON.parse(process.env.KAPECUT_TOOLS_SOURCE) as Source & { none?: boolean; ignoreOwn?: boolean }) : undefined
+const test = switches.KAPECUT_TOOLS_SOURCE ? (JSON.parse(switches.KAPECUT_TOOLS_SOURCE) as Source & { none?: boolean; ignoreOwn?: boolean }) : undefined
 const toolsSource = test ? (test.none ? undefined : test) : sourceFor()
 const tools = videoTools({
   dir: join(app.getPath('userData'), 'video-tools'),
@@ -174,8 +175,8 @@ const tools = videoTools({
   tell: (state) => toPage('videoTools:news', state),
   ignoreOwn: test?.ignoreOwn,
 })
-// What hears speech, for captions (#120). KAPECUT_SPEECH_SOURCE (the tests and shots, never the installed app): the files to fetch instead.
-const speechFiles = !app.isPackaged && process.env.KAPECUT_SPEECH_SOURCE ? (JSON.parse(process.env.KAPECUT_SPEECH_SOURCE) as Fixed[]) : speechFor()
+// What hears speech, for captions (#120). KAPECUT_SPEECH_SOURCE (the tests and shots): the files to fetch instead.
+const speechFiles = switches.KAPECUT_SPEECH_SOURCE ? (JSON.parse(switches.KAPECUT_SPEECH_SOURCE) as Fixed[]) : speechFor()
 const speechDir = join(app.getPath('userData'), 'speech')
 const speech = speechTools({
   dir: speechDir,
@@ -232,7 +233,7 @@ async function serve(req: Request) {
   const { pathname, search, searchParams } = new URL(req.url)
   const template = serveTemplates(templates, pathname, req.headers.get('range'))
   if (template) return template
-  const devUrl = process.env.ELECTRON_RENDERER_URL
+  const devUrl = switches.ELECTRON_RENDERER_URL
   const inProject = pathname.startsWith('/project/')
   if (inProject) asked.add(sameName(decoded(pathname.slice('/project/'.length))))
   // Vite answers a stylesheet with CSS only when Accept says text/css, else with a JS module. Forwarding every header breaks the page load.
@@ -360,7 +361,7 @@ async function copyAll(all: string[], page: WebContents) {
 
 refusePermissions()
 app.whenReady().then(async () => {
-  protocol.handle('kapecut', async (req) => withPolicy(await serve(req), process.env.ELECTRON_RENDERER_URL))
+  protocol.handle('kapecut', async (req) => withPolicy(await serve(req), switches.ELECTRON_RENDERER_URL))
   handleProjectFiles()
   handleVideoTools()
   void speech.look().then(words.look)
@@ -388,7 +389,7 @@ app.whenReady().then(async () => {
   makersFirst(settings.renewed)
   // e2e and shots set KAPECUT_GUIDE_SEEN=1 (scripts/ready-env.mjs): every launch has a fresh profile, so the Guide
   // would open over the editor in each; guide.e2e.ts clears it to test the first launch.
-  handle('settings:get', () => ({ ...settings, guideSeen: settings.guideSeen || process.env.KAPECUT_GUIDE_SEEN === '1', ...(process.env.KAPECUT_HIDDEN === '1' && process.env.KAPECUT_CREW_SOUNDS !== '1' && { hushed: true as const }) })) // hushed: a hidden run is never heard
+  handle('settings:get', () => ({ ...settings, guideSeen: settings.guideSeen || switches.KAPECUT_GUIDE_SEEN === '1', ...(switches.KAPECUT_HIDDEN === '1' && switches.KAPECUT_CREW_SOUNDS !== '1' && { hushed: true as const }) })) // hushed: a hidden run is never heard
   // The window's ground before CSS paints: kept on the theme's --bg, also when System follows an OS change. Glass (#20)
   // blurs the desktop behind a clear ground, switched live: Windows acrylic, Mac vibrancy, none on Linux.
   // Off where the OS cannot blur or the user asked for less transparency: there Glass is solid ink. Set on a change only.
@@ -428,7 +429,7 @@ app.whenReady().then(async () => {
 
   // e2e and shots set KAPECUT_HIDDEN=1: see-through, click-through, shown without focus, so a run never covers or steals
   // from the user's work. Shown, as one left hidden stalls screenshots; on screen, as off it a resize gets a wrong inset.
-  const hidden = process.env.KAPECUT_HIDDEN === '1'
+  const hidden = switches.KAPECUT_HIDDEN === '1'
   // The Mac Dock ignores the window icon and shows the running bundle's: Electron.app in dev and e2e.
   if (process.platform === 'darwin') app.dock?.setIcon(join(__dirname, '../../resources/logo/kapecut-512.png'))
   const win = new BrowserWindow({
@@ -518,7 +519,7 @@ app.whenReady().then(async () => {
   handleUpdates(win.webContents)
   handleAhead(win.webContents, {
     project: () => projectDir,
-    serve: async (req) => withPolicy(await serve(req), process.env.ELECTRON_RENDERER_URL),
+    serve: async (req) => withPolicy(await serve(req), switches.ELECTRON_RENDERER_URL),
     fileOf: (file) => projectFile(`/${file.split('/').map(encodeURIComponent).join('/')}`),
   })
   const page = askPage(win.webContents, () => agent?.stopping(), exporting)
@@ -551,8 +552,8 @@ app.whenReady().then(async () => {
   })
   win.webContents.on('did-navigate', () => void connecting?.stop()) // its dialog went with the page
   // KAPECUT_PROJECT (set by the e2e tests) wins over the last opened Project.
-  const start = [process.env.KAPECUT_PROJECT, readRecent()[0]].find(isFolder)
-  if (start && start === process.env.KAPECUT_PROJECT) known.add(start) // whoever starts KapeCut with it said so
+  const start = [switches.KAPECUT_PROJECT, readRecent()[0]].find(isFolder)
+  if (start && start === switches.KAPECUT_PROJECT) known.add(start) // trusted without the question: only a test or a developer can set the variable (switches.ts)
   // One that is not known any more (another folder has its name now) waits for the answer, with no Project open.
   if (start) onPass = () => (known.has(start) ? useProject(win, start) : void openProject(win, start))
   // Update replaces the folder whole and the user may have edited their copy, so main asks, whatever the page did.

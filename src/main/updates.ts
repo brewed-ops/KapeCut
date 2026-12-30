@@ -2,6 +2,7 @@ import { app, clipboard, shell, type WebContents } from 'electron'
 import { autoUpdater } from 'electron-updater'
 import { handle, tell } from './app-sender'
 import { exporting } from './export'
+import { switches } from './switches'
 import { MAC_LINE, type UpdateStatus } from './update-status'
 
 /**
@@ -10,8 +11,8 @@ import { MAC_LINE, type UpdateStatus } from './update-status'
  */
 export function handleUpdates(page: WebContents) {
   // e2e points an unpackaged app at a local feed (a dev-app-update.yml); a packaged app always reads its own config.
-  const feed = process.env.KAPECUT_UPDATE_CONFIG
-  if (!app.isPackaged && feed) {
+  const feed = switches.KAPECUT_UPDATE_CONFIG
+  if (feed) {
     autoUpdater.forceDevUpdateConfig = true
     autoUpdater.updateConfigPath = feed
   }
