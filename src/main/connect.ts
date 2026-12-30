@@ -13,16 +13,20 @@ import { HOST } from './terminal'
 
 /**
  * The makers' one-line installers, unchanged. Both put the program in the user's own folders and ask for no administrator.
- * Read on 2026-12-29: https://code.claude.com/docs/en/setup and https://learn.chatgpt.com/docs/codex/cli
+ * Read on 2026-12-29: https://code.claude.com/docs/en/setup and https://learn.chatgpt.com/docs/codex/cli; on 2026-12-31: https://antigravity.google/docs/install
  */
 export const INSTALLERS: Record<ProgramName, { sh: string; ps1: string }> = {
   claude: { sh: 'curl -fsSL https://claude.ai/install.sh | bash', ps1: 'irm https://claude.ai/install.ps1 | iex' },
   codex: { sh: 'curl -fsSL https://chatgpt.com/codex/install.sh | sh', ps1: 'irm https://chatgpt.com/codex/install.ps1 | iex' },
+  agy: { sh: 'curl -fsSL https://antigravity.google/cli/install.sh | bash', ps1: 'irm https://antigravity.google/cli/install.ps1 | iex' },
 }
-const LOGIN: Record<ProgramName, string[]> = { claude: ['auth', 'login'], codex: ['login'] }
-const STATUS: Record<ProgramName, string[]> = { claude: ['auth', 'status'], codex: ['login', 'status'] }
+const LOGIN: Record<ProgramName, string[]> = { claude: ['auth', 'login'], codex: ['login'], agy: ['login'] }
+const STATUS: Record<ProgramName, string[]> = { claude: ['auth', 'status'], codex: ['login', 'status'], agy: ['login', '--status'] }
 
-export type State = 'missing' | 'signed-out' | 'wrong-plan' | 'ready'
+/** not-here: KapeCut does not start it on this system. */
+export type State = 'missing' | 'signed-out' | 'wrong-plan' | 'ready' | 'not-here'
+/** Google's program was tried on a Mac alone, and there KapeCut puts a wall of the system round it (ADR 0028). */
+export const offered = (agent: ProgramName, os: Os = HOST) => agent !== 'agy' || os === 'mac'
 /** Why it is not connected. blocked: this computer or network does not allow the install. full: no room on the disk. */
 export type Problem = 'offline' | 'blocked' | 'full' | 'install' | 'sign-in' | 'wrong-plan'
 /** mb: what the installer has loaded so far, counted from its files. */
@@ -57,7 +61,7 @@ export function whyNot(step: 'install' | 'sign-in', words: string): Problem {
 /** From the status command. Of Claude's answer only the plan is looked at: it has the account's address too. */
 export function readStatus(agent: ProgramName, { code, out }: { code: number | null; out: string }): State {
   if (code !== 0) return 'signed-out'
-  if (agent === 'codex') return 'ready' // it does not say the plan: a run does (agents.ts)
+  if (agent !== 'claude') return 'ready' // they do not say the plan: a run does (agents.ts)
   try {
     const { loggedIn, authMethod, subscriptionType, planTier } = JSON.parse(out)
     if (loggedIn !== true) return 'signed-out'
@@ -94,6 +98,7 @@ function run(line: Line, env: Env, stdin: 'ignore' | 'pipe', on?: (text: string)
 
 /** What an Agent on this computer is ready for. Only its status command runs, and that changes nothing. */
 export async function stateOf(agent: ProgramName, env: Env = process.env): Promise<State> {
+  if (!offered(agent)) return 'not-here'
   const program = findProgram(agent, env)
   if (!program) return 'missing'
   const asked = run(launchLine(program, STATUS[agent], HOST, env), itsEnv(agent, env), 'ignore')
@@ -161,8 +166,9 @@ export function connectAgent(o: { agent: ProgramName; again: boolean; renew?: bo
     if (!o.online()) return 'offline'
     const tmp = mkdtempSync(join(tmpdir(), 'kapecut-connect-'))
     try {
-      // Where each installer loads to: Codex's in the temp folder it is given, Claude's in the home folder.
-      const places = [tmp, join(env.USERPROFILE && HOST === 'win' ? env.USERPROFILE : (env.HOME ?? homedir()), '.claude', 'downloads')]
+      // Where each installer loads to: Codex's in the temp folder it is given, the others' in the home folder.
+      const home = env.USERPROFILE && HOST === 'win' ? env.USERPROFILE : (env.HOME ?? homedir())
+      const places = [tmp, join(home, '.claude', 'downloads'), join(home, '.cache', 'antigravity', 'staging')]
       const before = bytesIn(places)
       let most = 0
       let setting = false
@@ -171,7 +177,7 @@ export function connectAgent(o: { agent: ProgramName; again: boolean; renew?: bo
       on({ kind: 'downloading', mb: 0 })
       const work = run(installLine(o.agent, HOST, env), { ...itsEnv(o.agent, env), TMPDIR: tmp, TMP: tmp, TEMP: tmp, CODEX_NON_INTERACTIVE: '1' }, 'ignore', (text) => {
         last = Date.now()
-        if (!setting && /Setting up Claude|==> Installing standalone/.test(text)) (setting = true), on({ kind: 'setting-up' })
+        if (!setting && /Setting up Claude|==> Installing standalone|Download complete and checksum/.test(text)) (setting = true), on({ kind: 'setting-up' })
       })
       end = () => endAll(work.child())
       const looking = setInterval(() => {
@@ -230,6 +236,7 @@ export function connectAgent(o: { agent: ProgramName; again: boolean; renew?: bo
   const work = async (): Promise<'ready' | Problem | 'stopped'> => {
     await o.after
     let state = await stateOf(o.agent, env)
+    if (state === 'not-here') return 'blocked'
     if ((state === 'missing' || o.renew) && !stopped) {
       const why = await install()
       if (why) return why
@@ -241,7 +248,7 @@ export function connectAgent(o: { agent: ProgramName; again: boolean; renew?: bo
     state = stopped ? state : await stateOf(o.agent, env)
     // Signed in some other way meanwhile counts too, unless the sign-in it says it has is the one that did not work.
     if (why && (o.again || state !== 'ready')) return why
-    return state === 'signed-out' || state === 'missing' ? 'sign-in' : state
+    return state === 'ready' || state === 'wrong-plan' ? state : 'sign-in'
   }
   const ended = work().then(
     (how) => (stopped ? 'stopped' : how),

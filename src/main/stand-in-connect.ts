@@ -19,6 +19,7 @@ export function standInComputer(root: string) {
   }
   put(join(root, 'made'), 'claude')
   put(join(root, 'made'), 'codex')
+  put(join(root, 'made'), 'agy')
   const curl = `#!/bin/sh
 for last; do :; done
 echo "curl $last" >> "$STAND_IN_HOME/calls.txt"
@@ -28,15 +29,16 @@ case "$how" in
   blocked) echo "echo 'mkdir: Permission denied' >&2; exit 1"; exit 0 ;;
   broken) echo "echo hello; exit 0"; exit 0 ;;
 esac
-case "$last" in *claude*) agent=claude ;; *) agent=codex ;; esac
+case "$last" in *claude*) agent=claude ;; *antigravity*) agent=agy ;; *) agent=codex ;; esac
 cat <<SCRIPT
 echo "==> Downloading Codex CLI"
 mkdir -p "\\$HOME/.local/bin" "\\$HOME/.claude/downloads"
-if [ $agent = claude ]; then at="\\$HOME/.claude/downloads/x"; else at="\\$TMPDIR/x"; fi
+mkdir -p "\\$HOME/.cache/antigravity/staging"
+if [ $agent = agy ]; then at="\\$HOME/.cache/antigravity/staging/x"; elif [ $agent = claude ]; then at="\\$HOME/.claude/downloads/x"; else at="\\$TMPDIR/x"; fi
 head -c 3000000 /dev/zero > "\\$at"
 while [ "$how" = slow ] && [ ! -f "$STAND_IN_HOME/go-on.txt" ]; do sleep 0.1; done
 sleep 0.4
-if [ $agent = claude ]; then echo "Setting up Claude Code..."; else echo "==> Installing standalone package to x"; fi
+if [ $agent = agy ]; then echo "✓ Download complete and checksum verified."; elif [ $agent = claude ]; then echo "Setting up Claude Code..."; else echo "==> Installing standalone package to x"; fi
 echo "\\$CODEX_NON_INTERACTIVE" > "$STAND_IN_HOME/quiet.txt"
 rm "\\$at"
 cp "${join(root, 'made')}/$agent" "\\$HOME/.local/bin/$agent"

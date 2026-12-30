@@ -10,11 +10,13 @@ import type { KeyInfo, KeyProblem } from './services'
  * - ChatGPT: help.openai.com/en/articles/11369540 has Codex, its command line too, in every plan with Free; the price list
  *   (learn.chatgpt.com/docs/pricing) names only the desktop app for Free. So a free account may work, and no more is said.
  * - Claude: code.claude.com/docs/en/setup: "The free claude.ai plan does not include Claude Code access."
+ * - Google: antigravity.google/docs has the program for a personal account, and its terms allow another program to run it as it is.
  */
 export const READ = '2026-12-29'
 export const CHOICES: { agent: AgentName; name: string; needs: string }[] = [
   { agent: 'codex', name: 'ChatGPT', needs: 'A free account may be enough.' },
   { agent: 'claude', name: 'Claude', needs: 'Needs a paid plan, not the free one.' },
+  { agent: 'agy', name: 'Google', needs: 'Gemini, with your own Google account and its plan. Google decides what is allowed with it.' },
   { agent: 'key', name: 'Use an API key', needs: 'DeepSeek, Gemini, OpenRouter, Grok or another. Paid per use.' },
 ]
 let keyed = 'Your AI'
@@ -23,7 +25,7 @@ export const nameKey = (key: KeyInfo | null) => void (keyed = key?.name ?? 'Your
 export const nameOf = (agent: AgentName) => (agent === 'key' ? keyed : CHOICES.find((c) => c.agent === agent)!.name)
 export const readOn = new Date(`${READ}T00:00:00Z`).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' })
 
-const NOT: Record<Exclude<State, 'ready'>, string> = { missing: 'not signed in', 'signed-out': 'not signed in', 'wrong-plan': 'needs another plan' }
+const NOT: Record<Exclude<State, 'ready'>, string> = { 'not-here': 'not on this computer', missing: 'not signed in', 'signed-out': 'not signed in', 'wrong-plan': 'needs another plan' }
 /** The control that names the AI that will work. now: null while nobody knows yet. not: why that one cannot start. */
 export function pickSays(now: Connected | null): { name: string; not?: string; act: 'Change' | 'Pick' | 'Connect' } {
   if (!now) return { name: 'Your AI', act: 'Pick' }
@@ -32,9 +34,11 @@ export function pickSays(now: Connected | null): { name: string; not?: string; a
   if (now.picked) return { name: nameOf(now.picked), not: NOT[now.states[now.picked] as keyof typeof NOT] ?? NOT.missing, act: 'Change' }
   return CHOICES.some((c) => now.states[c.agent] === 'ready') ? { name: 'Not picked yet', act: 'Pick' } : { name: 'None connected yet', act: 'Connect' }
 }
+/** The choices this computer has. */
+export const choices = (now: Connected | null) => CHOICES.filter((c) => now?.states[c.agent] !== 'not-here')
 /** The rows of its list. on: the one in use. */
 export const listSays = (now: Connected | null) =>
-  CHOICES.map(({ agent, name }) => ({ agent, name: agent === 'key' && now?.key ? now.key.name : name, state: !now ? 'Checking' : now.states[agent] !== 'ready' ? 'Connect' : agent === 'key' ? 'With your key' : 'Signed in', on: !!now && (now.picked ?? now.used) === agent }))
+  choices(now).map(({ agent, name }) => ({ agent, name: agent === 'key' && now?.key ? now.key.name : name, state: !now ? 'Checking' : now.states[agent] !== 'ready' ? 'Connect' : agent === 'key' ? 'With your key' : 'Signed in', on: !!now && (now.picked ?? now.used) === agent }))
 /** Another one, when it can start at once. */
 export const otherReady = (now: Connected | null, agent: AgentName) => CHOICES.find((c) => c.agent !== agent && now?.states[c.agent] === 'ready')?.agent ?? null
 /** After a pick while one works. '' when nothing changes for what is being made. */

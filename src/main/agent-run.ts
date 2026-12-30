@@ -8,6 +8,7 @@ const SILENCE = 15 * 60_000 // ms: writing one long Scene, or a command it waits
 const SETTLE = 5000 // ms a program that said how it ended gets to go by itself
 const GRACE = 1500 // ms between asking it to end and ending it: Claude ends its own commands meanwhile
 const LOOK = 2000 // ms between looks at what it started
+const MOST_TOLD = 20 // times it is told to go on
 const MAX_LINE = 32 * 2 ** 20 // characters: a picture it read is in its line
 
 type Row = { pid: number; parent: number; group: number }
@@ -119,9 +120,9 @@ export type Run = {
 
 /**
  * Runs an Agent on one job in the Project folder (ADR 0016). on hears each event, exactly one End last; aside what is no event; alive that anything at all came from it. text is the user's
- * and goes in on standard input: no command line has it.
+ * and goes in on standard input: no command line has it. cwd: where it is started when that is not the Project. more: what it is told after a line of its own that would end it, a few times at most.
  */
-export function runAgent(o: { agent: AgentName; program: string; args: string[]; env: NodeJS.ProcessEnv; project: string; text: string; on: (e: AgentEvent) => void; aside?: (a: AgentAside) => void; alive?: () => void; silence?: number; settle?: number }): Run {
+export function runAgent(o: { agent: AgentName; program: string; args: string[]; env: NodeJS.ProcessEnv; project: string; text: string; cwd?: string; more?: (line: unknown) => string | null; on: (e: AgentEvent) => void; aside?: (a: AgentAside) => void; alive?: () => void; silence?: number; settle?: number }): Run {
   let finish!: (end: End) => void
   const ended = new Promise<End>((done) => (finish = done))
   let over = false
@@ -134,7 +135,7 @@ export function runAgent(o: { agent: AgentName; program: string; args: string[];
   let p: ChildProcess
   try {
     const { file, args, options } = launchLine(o.program, o.args, HOST, process.env)
-    p = spawn(file, args, { ...options, cwd: o.project, env: o.env, stdio: ['pipe', 'pipe', 'pipe'] })
+    p = spawn(file, args, { ...options, cwd: o.cwd ?? o.project, env: o.env, stdio: ['pipe', 'pipe', 'pipe'] })
   } catch (e) {
     last(meaning(o.agent, String(e)))
     return { stop: async () => {}, ended }
@@ -180,6 +181,7 @@ export function runAgent(o: { agent: AgentName; program: string; args: string[];
 
   const typed: AgentAside[] = [] // of one line: it may hold the name of a page and the first of its text, and the name goes first
   const read = reader(o.agent, o.project, (a) => void (ending || over || (a.kind === 'types' ? typed.push(a) : o.aside?.(a))))
+  let told = 0
   const line = (text: string) => {
     let json: unknown
     try {
@@ -187,10 +189,13 @@ export function runAgent(o: { agent: AgentName; program: string; args: string[];
     } catch {
       return // not one of its events
     }
+    const more = !ending && told < MOST_TOLD && o.more?.(json)
+    if (more) return void (told++, p.stdin!.write(more))
     for (const e of read(json)) {
       if (ending || over) return // after Stop it has nothing more to say
       if (e.kind === 'done' || e.kind === 'failed' || e.kind === 'needs-sign-in' || e.kind === 'plan-used-up') {
         end = e // the last one counts
+        p.stdin!.end()
         setTimeout(() => void (over || stopAs()), o.settle ?? SETTLE).unref()
       } else o.on(e)
     }
@@ -214,7 +219,8 @@ export function runAgent(o: { agent: AgentName; program: string; args: string[];
   let errors = ''
   p.stderr!.on('data', (data: Buffer) => (heard(), (errors = (errors + data).slice(-4000))))
   p.stdin!.on('error', () => {}) // it ended before it read all
-  p.stdin!.end(o.text)
+  p.stdin!.write(o.text)
+  if (!o.more) p.stdin!.end()
 
   void (async () => {
     const [code, by] = await new Promise<[number | null, string | null]>((done) => p.once('exit', (...how) => done(how)))

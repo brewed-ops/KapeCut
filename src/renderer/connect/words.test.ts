@@ -4,15 +4,15 @@ import type { Connected } from '../../main/connect-bridge'
 import { SERVICES } from './services'
 import { blindSays, CHOICES, keyProblemSays, listSays, nameKey, nameOf, takenSays, otherReady, pickSays, problemView, progressView, READ, readOn, readsSays, switchedSays } from './words'
 
-test('ChatGPT first, then Claude, then a key, each with what account it needs and the day that was read', () => {
-  expect(CHOICES.map((c) => c.name)).toEqual(['ChatGPT', 'Claude', 'Use an API key'])
+test('ChatGPT first, then Claude, Google and a key, each with what account it needs and the day that was read', () => {
+  expect(CHOICES.map((c) => c.name)).toEqual(['ChatGPT', 'Claude', 'Google', 'Use an API key'])
   expect(CHOICES[0].needs).toMatch(/free account may be enough/)
   expect(CHOICES[1].needs).toMatch(/paid/)
   expect([READ, readOn]).toEqual(['2026-12-29', '29 December 2026'])
 })
 
 test('every problem is one sentence and one button, in plain words', () => {
-  for (const agent of ['claude', 'codex'] as const)
+  for (const agent of ['claude', 'codex', 'agy'] as const)
     for (const why of ['offline', 'blocked', 'full', 'install', 'sign-in', 'wrong-plan'] satisfies Problem[]) {
       const v = problemView(agent, why)
       expect(v.text, why).toMatch(/^[^.]+\.$/)
@@ -29,15 +29,15 @@ test('the download says what really came, and nothing before the first of it', (
 })
 
 test('the user’s pick is used, or the only one that is ready; of two nobody picked from, none', () => {
-  expect(usedOf(null, { claude: 'ready', codex: 'ready', key: 'missing' })).toBeNull()
-  expect(usedOf(null, { claude: 'ready', codex: 'signed-out', key: 'missing' })).toBe('claude')
-  expect(usedOf('claude', { claude: 'ready', codex: 'ready', key: 'missing' })).toBe('claude')
-  expect(usedOf('claude', { claude: 'signed-out', codex: 'ready', key: 'missing' })).toBeNull() // never another account than the one picked
-  expect(usedOf(null, { claude: 'missing', codex: 'wrong-plan', key: 'missing' })).toBeNull()
+  expect(usedOf(null, { claude: 'ready', codex: 'ready', agy: 'missing', key: 'missing' })).toBeNull()
+  expect(usedOf(null, { claude: 'ready', codex: 'signed-out', agy: 'missing', key: 'missing' })).toBe('claude')
+  expect(usedOf('claude', { claude: 'ready', codex: 'ready', agy: 'missing', key: 'missing' })).toBe('claude')
+  expect(usedOf('claude', { claude: 'signed-out', codex: 'ready', agy: 'missing', key: 'missing' })).toBeNull() // never another account than the one picked
+  expect(usedOf(null, { claude: 'missing', codex: 'wrong-plan', agy: 'missing', key: 'missing' })).toBeNull()
 })
 
-const now = (picked: Connected['picked'], claude: Connected['states']['claude'], codex: Connected['states']['codex'], key: Connected['key'] = null): Connected => {
-  const states = { claude, codex, key: key ? ('ready' as const) : ('missing' as const) }
+const now = (picked: Connected['picked'], claude: Connected['states']['claude'], codex: Connected['states']['codex'], key: Connected['key'] = null, agy: Connected['states']['agy'] = 'not-here'): Connected => {
+  const states = { claude, codex, agy, key: key ? ('ready' as const) : ('missing' as const) }
   return { picked, readsAll: null, states, used: usedOf(picked, states), key }
 }
 const KEY = { service: 'deepseek', name: 'DeepSeek', model: 'deepseek-flash', sees: true, kept: true } as const
@@ -53,7 +53,7 @@ test('the list: each with where it stands, the one in use marked', () => {
   expect(listSays(now('claude', 'ready', 'signed-out'))).toEqual([{ agent: 'codex', name: 'ChatGPT', state: 'Connect', on: false }, { agent: 'claude', name: 'Claude', state: 'Signed in', on: true }, { agent: 'key', name: 'Use an API key', state: 'Connect', on: false }])
   expect(listSays(now(null, 'ready', 'ready')).map((r) => r.on)).toEqual([false, false, false])
   expect(listSays(now('claude', 'signed-out', 'ready')).map((r) => [r.state, r.on])).toEqual([['Signed in', false], ['Connect', true], ['Connect', false]])
-  expect(listSays(null).map((r) => r.state)).toEqual(['Checking', 'Checking', 'Checking'])
+  expect(listSays(null).map((r) => r.state)).toEqual(['Checking', 'Checking', 'Checking', 'Checking'])
 })
 test('the other one is offered only when it is signed in, and a pick while one works says from when it counts', () => {
   expect(otherReady(now('claude', 'ready', 'ready'), 'claude')).toBe('codex')
@@ -90,4 +90,9 @@ test('each service has its address and key page over https, at most two models, 
   }
   for (const why of ['key', 'credit', 'limit', 'model', 'tools', 'busy', 'offline', 'address', 'unknown'] as const) expect(keyProblemSays(why, 'Grok')).not.toMatch(/\d{3}|endpoint|token|error|undefined/i)
   expect(keyProblemSays('offline', 'That service', true)).toContain('Is the program open')
+})
+test('Google is offered only where KapeCut starts it, and says whose account it is and who decides', () => {
+  expect(listSays(now(null, 'missing', 'missing')).map((r) => r.agent)).toEqual(['codex', 'claude', 'key'])
+  expect(listSays(now('agy', 'missing', 'missing', null, 'ready'))[2]).toEqual({ agent: 'agy', name: 'Google', state: 'Signed in', on: true })
+  expect(CHOICES[2].needs).toMatch(/your own Google account and its plan\. Google decides/)
 })

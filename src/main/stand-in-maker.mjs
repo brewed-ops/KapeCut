@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// A stand-in for the sign-in side of Claude Code and Codex in the tests (#112): no account, no network, no browser. The folder
+// A stand-in for the sign-in side of Claude Code, Codex and Google's program in the tests (#112): no account, no network, no browser. The folder
 // STAND_IN_HOME holds its state: signed-in.txt (the plan) once signed in, and how-login.txt says how its sign-in goes.
 import { spawn } from 'node:child_process'
 import { appendFileSync, existsSync, readFileSync, writeFileSync } from 'node:fs'
@@ -15,7 +15,7 @@ if (args.at(-1) === '--version') {
 }
 appendFileSync(join(home, 'calls.txt'), `${[basename(agent), ...args].join(' ')}\n`)
 
-if (args.at(-1) === 'status') {
+if (/^(--)?status$/.test(args.at(-1))) {
   const plan = read(signed)
   if (agent === 'claude') console.log(JSON.stringify(plan ? { loggedIn: true, authMethod: 'claude.ai', email: 'someone@example.com', subscriptionType: plan === 'none' ? null : plan } : { loggedIn: false, authMethod: 'none' }))
   else console.error(plan ? 'Logged in using ChatGPT' : 'Not logged in')

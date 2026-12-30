@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os'
 import { delimiter, join } from 'node:path'
 import { afterEach, beforeEach, expect, onTestFinished, test, vi } from 'vitest'
 import type { ProgramName } from './agents'
-import { codexReadsAll, connectAgent, INSTALLERS, installLine, readStatus, stateOf, whyNot, type Connecting, type Progress } from './connect'
+import { codexReadsAll, connectAgent, INSTALLERS, installLine, offered, readStatus, stateOf, whyNot, type Connecting, type Progress } from './connect'
 import { findOnPath, findProgram, makersFirst } from './setup-checks'
 import { standInComputer } from './stand-in-connect'
 
@@ -47,8 +47,9 @@ test('the makers’ own one-line installers, as their pages give them, with no a
   expect(INSTALLERS).toEqual({
     claude: { sh: 'curl -fsSL https://claude.ai/install.sh | bash', ps1: 'irm https://claude.ai/install.ps1 | iex' },
     codex: { sh: 'curl -fsSL https://chatgpt.com/codex/install.sh | sh', ps1: 'irm https://chatgpt.com/codex/install.ps1 | iex' },
+    agy: { sh: 'curl -fsSL https://antigravity.google/cli/install.sh | bash', ps1: 'irm https://antigravity.google/cli/install.ps1 | iex' },
   })
-  for (const agent of ['claude', 'codex'] as const) {
+  for (const agent of ['claude', 'codex', 'agy'] as const) {
     const mac = installLine(agent, 'mac', {})
     expect([mac.file, mac.args]).toEqual(['/bin/bash', ['-c', `set -o pipefail; ${INSTALLERS[agent].sh}`]])
     const win = installLine(agent, 'win', { SystemRoot: 'D:\\Win' })
@@ -82,6 +83,23 @@ test('why an install or a sign-in failed, from the program’s own words', () =>
   expect(whyNot('install', 'There is not enough space on the disk.')).toBe('full')
   expect(whyNot('install', 'Checksum verification failed')).toBe('install')
   expect(whyNot('sign-in', '')).toBe('sign-in')
+})
+
+test.skipIf(process.platform !== 'darwin')('Google’s: installed, signed in on the page without a terminal, and known by its own status', async () => {
+  const fetched = standInInstaller('agy')
+  pc.set('how-install', 'slow')
+  const { job, heard, until } = begin('agy')
+  await vi.waitFor(() => expect(heard).toContainEqual({ kind: 'downloading', mb: 3 }), 30_000)
+  pc.set('go-on', '')
+  await until('signing-in')
+  expect(await stateOf('agy', env)).toBe('signed-out')
+  pc.set('page-done', 'yes')
+  expect(await job.ended).toBe('ready')
+  expect(calls().filter((c) => !c.endsWith('--status'))).toEqual([fetched, 'agy login'])
+})
+test('it is offered on a Mac only', () => {
+  expect((['mac', 'win', 'linux'] as const).map((os) => offered('agy', os))).toEqual([true, false, false])
+  expect(offered('codex', 'win')).toBe(true)
 })
 
 test('there and signed in: ready at once, and nothing is installed or opened', async () => {

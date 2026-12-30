@@ -2,12 +2,13 @@ import { appendFileSync, mkdtempSync, realpathSync, rmSync, statSync, writeFileS
 import { homedir, tmpdir } from 'node:os'
 import { join, relative } from 'node:path'
 import { runAgent, type Run } from './agent-run'
-import { agentArgs, agentEnv, CALLED, claudeSettings, effortEnv, failed, logLine, readsLimited, PROGRAMS, realFolders, RUNNABLE, scrub, sharedTools, signInNames, toolFolders, type AgentAside, type AgentEvent, type AgentName, type End, type Reach } from './agents'
+import { agentArgs, agentEnv, agyGoesOn, agySays, agyWall, CALLED, claudeSettings, effortEnv, failed, logLine, readsLimited, PROGRAMS, realFolders, RUNNABLE, scrub, sharedTools, signInNames, toolFolders, type AgentAside, type AgentEvent, type AgentName, type End, type Reach } from './agents'
 import { handle } from './app-sender'
 import { versionOf } from './connect'
 import { openAsks, putState, readState, scenesNow, type Asks } from './film/files'
 import { inside } from './file-under'
 import type { Fetch } from './key/chat'
+import { fileTools } from './key/files'
 import { runKey } from './key/run'
 import type { Service } from './key/store'
 import { inner, work, type Job, type Work } from './film/run'
@@ -35,6 +36,15 @@ const real = (path: string) => {
   } catch {
     return path
   }
+}
+
+/** What Google's AI is told first: it is not started in the Project, takes full paths only and has nothing to list a folder with. */
+async function agyBegins(project: string, reads: string[]) {
+  const use = fileTools({ project, reads, sees: () => false })
+  const [mine, ours] = await Promise.all([use('Glob', { pattern: '**' }), ...reads.map((path) => use('Glob', { pattern: '*', path }))])
+  return `You work on the files of one folder: ${project}
+A path below without a beginning slash is in that folder, and your tools need it in full. You have tools for files and nothing else: a command, a website and any file elsewhere are refused. Where the instructions name a command, do the same with files, or leave it out when they say so. Nobody can answer a question, so decide by yourself. In the folder now:
+${mine.text}${ours ? `\nTo read, not to change:\n${ours.text}` : ''}`
 }
 
 type Unnumbered<T> = T extends unknown ? Omit<T, 'run' | 'n' | 'at' | 'agent'> : never
@@ -131,6 +141,10 @@ export function handleAgent(o: { project: () => string | null; data: string; rea
     const programs = [program, ...['node', 'ffmpeg', 'ffprobe'].map((name) => findOnPath(name))]
     const can: Reach = { project: folder, tmp, reads, tools: windows ? [] : [...toolFolders(programs, homedir(), real), ...(agent === 'codex' ? sharedTools() : [])] }
     const limited = agent === 'codex' && readsLimited(HOST, await versionOf(agent, program), can)
+    if (agent === 'agy') {
+      const args = ['-p', agyWall(named, program), program, ...agentArgs(agent, HOST, settings, job, can)]
+      return runAgent({ agent, program: '/usr/bin/sandbox-exec', args, env: agentEnv(agent, process.env, tmp) as NodeJS.ProcessEnv, project: folder, cwd: tmp, text: agySays(`${await agyBegins(folder, reads)}\n\n${text}`), more: (line) => agyGoesOn(line, folder), on: (e) => (log(agent, e), on(e)), aside, alive })
+    }
     if (agent === 'claude') writeFileSync(settings, JSON.stringify(claudeSettings(HOST, can, signInNames(agent, process.env)), null, 2))
     const env = { ...agentEnv(agent, process.env, tmp, windows ? [] : realFolders(programs, homedir(), real)), ...effortEnv(job) } as NodeJS.ProcessEnv
     return runAgent({ agent, program, args: agentArgs(agent, HOST, settings, job, limited ? can : undefined), env, project: folder, text, on: (e) => (log(agent, e), on(e)), aside, alive })

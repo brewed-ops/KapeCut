@@ -25,8 +25,9 @@ export function opensAis(button: HTMLElement, { says }: On = {}) {
   button.setAttribute('aria-expanded', 'false')
   button.setAttribute('aria-controls', pop.id)
 
-  const rows = listSays(null).map(({ agent }) => {
+  const all = listSays(null).map(({ agent }) => {
     const row = document.createElement('button')
+    row.dataset.ai = agent
     row.type = 'button'
     row.tabIndex = -1
     row.setAttribute('role', 'menuitemradio')
@@ -34,9 +35,12 @@ export function opensAis(button: HTMLElement, { says }: On = {}) {
     row.addEventListener('click', () => void pick(agent))
     return row
   })
-  list.append(...rows)
+  let rows = all
   const draw = () => {
-    listSays(ais()).forEach(({ name, state, on }, i) => {
+    const says = listSays(ais())
+    rows = all.filter((row) => says.some((s) => s.agent === row.dataset.ai))
+    if (list.childElementCount !== rows.length) list.replaceChildren(...rows)
+    says.forEach(({ name, state, on }, i) => {
       rows[i].querySelector('b')!.textContent = name
       rows[i].querySelector('em')!.textContent = state
       rows[i].setAttribute('aria-checked', String(on))

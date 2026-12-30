@@ -23,6 +23,8 @@ export type Checks = {
 /** The Agent commands Setup looks for (ADR 0008), the suggested one first. */
 export const AGENTS = ['claude', 'codex', 'opencode', 'gemini', 'grok', 'cursor-agent'] as const
 export type Agent = (typeof AGENTS)[number]
+/** agy: Google's, which KapeCut starts itself and Setup does not look for. */
+type Program = Agent | 'agy'
 
 type Env = Record<string, string | undefined>
 
@@ -58,11 +60,11 @@ export function findOnPath(name: string, env: Env = process.env) {
 }
 
 // Agents KapeCut got the newest of (Connect your AI). An older copy from npm or Homebrew may stand before it on PATH and would be found again and again.
-let fresh: readonly Agent[] = []
+let fresh: readonly Program[] = []
 /** Which those are; given, from now on. Settings keep them. */
 export const makersFirst = (agents = fresh) => (fresh = agents)
 /** An Agent's program: the maker's own copy when KapeCut renewed it, else the first on PATH. */
-export function findProgram(name: Agent, env: Env = process.env) {
+export function findProgram(name: Program, env: Env = process.env) {
   if (!fresh.includes(name)) return findOnPath(name, env)
   const dir = process.platform !== 'win32' ? join(env.HOME ?? homedir(), '.local/bin') : name === 'codex' ? join(env.LOCALAPPDATA ?? '', 'Programs\\OpenAI\\Codex\\bin') : join(env.USERPROFILE ?? homedir(), '.local\\bin')
   return findOnPath(name, { PATH: dir, PATHEXT: env.PATHEXT }) ?? findOnPath(name, env)

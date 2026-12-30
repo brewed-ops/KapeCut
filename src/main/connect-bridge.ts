@@ -22,10 +22,10 @@ export function handleConnect(o: { picked: () => AgentName | undefined; pick: (a
   }
   handle('connect:look', async (): Promise<Connected> => {
     await refreshPath() // installed by hand since KapeCut opened, on Windows
-    const [claude, codex, readsAll] = await Promise.all([stateOf('claude'), stateOf('codex'), codexReadsAll()])
+    const [claude, codex, agy, readsAll] = await Promise.all([stateOf('claude'), stateOf('codex'), stateOf('agy'), codexReadsAll()])
     const picked = o.picked() ?? null
     const key = o.key.store.info()
-    const states = { claude, codex, key: key ? ('ready' as const) : ('missing' as const) }
+    const states = { claude, codex, agy, key: key ? ('ready' as const) : ('missing' as const) }
     return { used: usedOf(picked, states), picked, states, readsAll, key }
   })
   handle('connect:begin', async (_e, name: unknown, again: unknown, renew: unknown): Promise<'ready' | Problem | 'stopped'> => {

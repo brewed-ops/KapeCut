@@ -5,7 +5,7 @@ import { kapecut } from '../bridge'
 import { $, errorText } from '../dom'
 import { ais, lookAis, useAi } from './ais'
 import { wireKeyForm } from './key-form'
-import { CHOICES, nameOf, otherReady, pickSays, problemView, progressView, readOn, readsSays, takenSays } from './words'
+import { CHOICES, choices as offered, nameOf, otherReady, pickSays, problemView, progressView, readOn, readsSays, takenSays } from './words'
 
 // Connect your AI (#112), the one way in: connect(). What each step says is in words.ts, the work is main's.
 
@@ -147,7 +147,7 @@ function show(look: Connected, after: Ask['after'], to?: AgentName) {
   }
 
   choices.replaceChildren(
-    ...CHOICES.map(({ agent, name, needs }) => {
+    ...offered(look).map(({ agent, name, needs }) => {
       const choice = document.createElement('button')
       const mine = agent === 'key' && look.key
       const line = (tag: string, text: string) => Object.assign(document.createElement(tag), { textContent: text })
