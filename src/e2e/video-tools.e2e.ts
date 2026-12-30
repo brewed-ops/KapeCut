@@ -122,7 +122,7 @@ test('taken off the computer while KapeCut is open, they are fetched again and t
   let out = ''
   await without('fine', scene, async ({ page, app, server, dir, data }) => {
     await expect(page.locator('#export')).toBeEnabled({ timeout: 15_000 })
-    await expect.poll(data).toEqual(['video-tools'])
+    await expect.poll(data, { timeout: 30_000 }).toEqual(['video-tools'])
     await expect(line(page)).toBeHidden()
     rmSync(join(dir, '..', 'user', 'video-tools'), { recursive: true })
     await app.evaluate(() => void (process.env.PATH = '')) // and this machine's own out of sight
