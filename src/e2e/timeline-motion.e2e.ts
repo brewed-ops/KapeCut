@@ -352,3 +352,19 @@ test('play / pause and mute swap their icon at a glance, a cross-fade on the mot
     expect(await duration(page, '#mute .on')).toMatch(/^3s/)
   }, 5) // 15 s: playback never reaches the end and pauses itself mid-test
 })
+
+test('a second finger on the Timeline while the playhead is dragged is no end to it', async () => {
+  await withApp(async (page) => {
+    const [track, strips] = [await box(page, '#tl-track'), await box(page, '#strips')]
+    const [x, y] = [(part: number) => track.x + track.width * part, strips.y + 20]
+    await page.mouse.move(x(0.2), y)
+    await page.mouse.down()
+    await page.mouse.move(x(0.3), y, { steps: 2 })
+    const touch = await page.context().newCDPSession(page)
+    await touch.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: x(0.9), y }] })
+    await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
+    await page.mouse.move(x(0.6), y, { steps: 3 })
+    await expect(page.locator('#frame-no')).toHaveText('F 27') // of 45
+    await page.mouse.up()
+  })
+})

@@ -730,6 +730,8 @@ export function wireTimeline(fps: number, tr: ReturnType<typeof createTransport>
     if (pps !== null && pps <= fit()) pps = null // the view outgrew this zoom: fit, so the track still fills it
     layout()
   }
+  // The drag of the playhead, or of a Note's span. Not one of drag.ts: the press seeks already, there is nothing to put back, and Escape is for the Note.
+  let scrubs: number | null = null // the pointer that has it: another finger does nothing
   let dragX: number | null = null // cursor x while dragging on the Timeline, else null
   let clipX: number | null = null // cursor x of a press on a Part's clip, until it has moved NEAR px (then it is a drag)
   let locked: FilmPart | null = null // the Part under that press, until it is dragged and says that it cannot be
@@ -783,7 +785,7 @@ export function wireTimeline(fps: number, tr: ReturnType<typeof createTransport>
   }
 
   track.addEventListener('pointerdown', (e) => {
-    if (e.button !== 0) return
+    if (e.button !== 0 || (scrubs !== null && scrubs !== e.pointerId)) return
     hand.hush()
     track.setPointerCapture(e.pointerId)
     const on = e.target as Element
@@ -808,25 +810,27 @@ export function wireTimeline(fps: number, tr: ReturnType<typeof createTransport>
     track.classList.add('held') // held (app.css): the playhead is at the pointer at once, mid-settle too
     // A press on a Part nobody can edit goes to its start and lets go of what was picked, so the Motion panel is about this one; a drag from there scrubs; while adding a Note it picks the time under the pointer, as anywhere else.
     if (part) (goTo(part), select.clear(), (clipX = e.clientX), (locked = part))
-    dragX = e.clientX
+    ;[scrubs, dragX] = [e.pointerId, e.clientX]
     if (!part) seekAt(e.clientX)
     if (notes?.picksSpan() && k()) span = { from: Math.max(0, timeAt(e.clientX)), x: e.clientX, caught: snapping.find([timeAt(e.clientX)], e, inSpan), far: false, frames: [tr.frame, tr.frame] }
   })
-  track.addEventListener('pointerup', () => {
+  track.addEventListener('pointerup', (e) => {
+    if (e.pointerId !== scrubs) return
     if (span?.far) notes?.spanDone(...span.frames)
     else if (span) notes?.spanCancel() // a click only seeks
     if (pressed && select.is('strip', pressed.i, pressed.file)) select.click('strip', pressed.i, NO_KEYS)
     span = pressed = null
   })
-  track.addEventListener('lostpointercapture', () => {
+  track.addEventListener('lostpointercapture', (e) => {
+    if (e.pointerId !== scrubs) return
     if (span) notes?.spanCancel() // taken back by the OS before pointerup
-    dragX = clipX = span = pressed = locked = null
+    scrubs = dragX = clipX = span = pressed = locked = null
     snapping.end()
     track.classList.remove('held')
     playhead.style.translate = '' // springs back to the end it was pulled past
   })
   track.addEventListener('pointermove', (e) => {
-    if (dragX === null || (clipX !== null && Math.abs(e.clientX - clipX) < NEAR)) return
+    if (dragX === null || e.pointerId !== scrubs || (clipX !== null && Math.abs(e.clientX - clipX) < NEAR)) return
     clipX = null
     if (locked) (hand.locked(locked), (locked = null))
     if (pressed && Math.abs(e.clientX - pressed.x) >= NEAR) pressed = null
