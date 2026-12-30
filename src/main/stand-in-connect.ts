@@ -3,8 +3,9 @@ import { join, resolve } from 'node:path'
 import type { AgentName } from './agents'
 
 /**
- * A computer for the tests of Connect your AI (#112), all under root: a home, a bin for PATH and, off Windows, a curl that
- * hands over a stand-in of the maker's installer instead of the real one. No test runs a real installer or sign-in.
+ * A computer for the tests of Connect your AI (#112), all under root: a home, a bin for PATH and a stand-in of the maker's
+ * installer, handed over by a curl of its own or, on Windows, by what `web` puts before the maker's line. No test runs a real
+ * installer or sign-in.
  */
 export function standInComputer(root: string) {
   const [home, bin] = [join(root, 'home & co'), join(root, 'bin')]
@@ -41,10 +42,40 @@ rm "\\$at"
 cp "${join(root, 'made')}/$agent" "\\$HOME/.local/bin/$agent"
 SCRIPT
 `
+  // PowerShell takes a function before a program of its own by that name, so the maker's `irm ... | iex` runs as it is and only
+  // what it fetches is ours. Slashes, which Windows takes too.
+  const made = root.replaceAll('\\', '/')
+  const fetched = `param($url)
+$home_ = $env:STAND_IN_HOME
+[IO.File]::AppendAllText("$home_/calls.txt", "irm $url\`n")
+$how = if (Test-Path -LiteralPath "$home_/how-install.txt") { [IO.File]::ReadAllText("$home_/how-install.txt") }
+if ($how -eq 'offline') { throw "The remote name could not be resolved: 'example.com'" }
+if ($how -eq 'blocked') { return "throw 'This program is blocked by group policy.'" }
+if ($how -eq 'broken') { return "'hello'" }
+$env:STAND_IN_AGENT = if ($url -like '*claude*') { 'claude' } else { 'codex' }
+[IO.File]::ReadAllText('${made}/install.ps1')
+`
+  const install = `$agent = $env:STAND_IN_AGENT
+$home_ = $env:STAND_IN_HOME
+'==> Downloading Codex CLI'
+$null = New-Item -ItemType Directory -Force "$env:USERPROFILE/.local/bin", "$env:USERPROFILE/.claude/downloads"
+$at = if ($agent -eq 'claude') { "$env:USERPROFILE/.claude/downloads/x" } else { "$env:TEMP/x" }
+[IO.File]::WriteAllBytes($at, (New-Object byte[] 3000000))
+while ((Test-Path -LiteralPath "$home_/how-install.txt") -and -not (Test-Path -LiteralPath "$home_/go-on.txt")) { Start-Sleep -Milliseconds 100 }
+Start-Sleep -Milliseconds 400
+if ($agent -eq 'claude') { 'Setting up Claude Code...' } else { '==> Installing standalone package to x' }
+[IO.File]::WriteAllText("$home_/quiet.txt", $env:CODEX_NON_INTERACTIVE)
+Remove-Item -LiteralPath $at
+Copy-Item '${made}/made/*' "$env:USERPROFILE/.local/bin" -Include "$agent*"
+`
+  writeFileSync(join(root, 'fetched.ps1'), fetched)
+  writeFileSync(join(root, 'install.ps1'), install)
   if (process.platform !== 'win32') (writeFileSync(join(bin, 'curl'), curl), chmodSync(join(bin, 'curl'), 0o755))
   return {
     home,
     bin,
+    /** Windows: goes before the maker's line. */
+    web: `function Invoke-RestMethod { & '${made}/fetched.ps1' $args[0] }; `,
     /** The program, there before KapeCut looks. opencode: an Agent it does not start itself, for the Setup window. */
     has: (agent: AgentName | 'opencode') => put(bin, agent),
     signedIn: (agent: AgentName, plan = 'plus') => writeFileSync(join(home, `${agent}-signed-in.txt`), plan),
