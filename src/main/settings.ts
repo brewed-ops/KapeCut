@@ -6,8 +6,8 @@ import { writeAtomic } from './owned-writes'
 
 export type Theme = 'dark' | 'light' | 'coffee' | 'glass' | 'system'
 /** The app-wide Settings, from settings.json in app data: `{ version: 2, idleMinutes, theme, guideSeen }`,
- *  cursorsOff once live cursors are turned off (#76), crewSoundsOff once its sounds are (ADR 0026), snappingOff once snapping is (#95), safeZone once the safe zone is turned on (#88), agent once the user picked one (#112), and renewed: those KapeCut got the newest of, so the maker's own copy is used. */
-export type Settings = { idleMinutes: number; theme: Theme; guideSeen: boolean; cursorsOff?: true; crewSoundsOff?: true; snappingOff?: true; safeZone?: true; agent?: AgentName; renewed?: AgentName[] }
+ *  cursorsOff once live cursors are turned off (#76), liveBuildOff once the film is not built live (ADR 0022), crewSoundsOff once its sounds are (ADR 0026), snappingOff once snapping is (#95), safeZone once the safe zone is turned on (#88), agent once the user picked one (#112), and renewed: those KapeCut got the newest of, so the maker's own copy is used. */
+export type Settings = { idleMinutes: number; theme: Theme; guideSeen: boolean; cursorsOff?: true; liveBuildOff?: true; crewSoundsOff?: true; snappingOff?: true; safeZone?: true; agent?: AgentName; renewed?: AgentName[] }
 
 /** --bg of each palette in tokens.css (settings.test.ts holds them equal): the window paints it before CSS loads. */
 export const BACKGROUND = { dark: '#12100e', light: '#eef1f6', coffee: '#f4efe6', glass: '#0d0b0a' }
@@ -34,7 +34,7 @@ export function readSettings(file: string): Settings {
     const s = JSON.parse(readFileSync(file, 'utf8'))
     if (s?.version !== 1 && s?.version !== 2) return defaults
     const theme = s.version === 1 ? RENAMED.get(s.theme) : s.theme
-    return { idleMinutes: validIdle(s.idleMinutes) ? s.idleMinutes : defaults.idleMinutes, theme: validTheme(theme) ? theme : defaults.theme, guideSeen: s.guideSeen === true, ...(s.cursorsOff === true && { cursorsOff: true }), ...(s.crewSoundsOff === true && { crewSoundsOff: true }), ...(s.snappingOff === true && { snappingOff: true }), ...(s.safeZone === true && { safeZone: true }), ...(RUNNABLE.includes(s.agent) && { agent: s.agent }), ...(Array.isArray(s.renewed) && { renewed: RUNNABLE.filter((a) => s.renewed.includes(a)) }) }
+    return { idleMinutes: validIdle(s.idleMinutes) ? s.idleMinutes : defaults.idleMinutes, theme: validTheme(theme) ? theme : defaults.theme, guideSeen: s.guideSeen === true, ...(s.cursorsOff === true && { cursorsOff: true }), ...(s.liveBuildOff === true && { liveBuildOff: true }), ...(s.crewSoundsOff === true && { crewSoundsOff: true }), ...(s.snappingOff === true && { snappingOff: true }), ...(s.safeZone === true && { safeZone: true }), ...(RUNNABLE.includes(s.agent) && { agent: s.agent }), ...(Array.isArray(s.renewed) && { renewed: RUNNABLE.filter((a) => s.renewed.includes(a)) }) }
   } catch {
     return defaults // first launch, or an unreadable file
   }
@@ -54,6 +54,11 @@ export function withTheme(settings: Settings, t: unknown): Settings {
 export function withLiveCursors({ cursorsOff: _was, ...settings }: Settings, on: unknown): Settings {
   if (typeof on !== 'boolean') throw new Error('Live cursors are on or off')
   return on ? settings : { ...settings, cursorsOff: true }
+}
+
+export function withLiveBuild({ liveBuildOff: _was, ...settings }: Settings, on: unknown): Settings {
+  if (typeof on !== 'boolean') throw new Error('Build the film live is on or off')
+  return on ? settings : { ...settings, liveBuildOff: true }
 }
 
 export function withCrewSounds({ crewSoundsOff: _was, ...settings }: Settings, on: unknown): Settings {

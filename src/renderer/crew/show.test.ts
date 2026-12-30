@@ -2,6 +2,7 @@ import { expect, test } from 'vitest'
 import { changesOf, type FilmNow, type PartNow, type StripNow } from './changes'
 import { boxOf } from './load'
 import { createCrew, CURSORS, MEMBERS, step, tap, type CursorId } from './motion'
+import { scrollFor, type Span } from './reveal'
 import { blend, createShow, plan, typing, type Places, type Shown, type Thing } from './show'
 
 // A save carried out by the Crew (#118), without a window: a Timeline of 100 px a second at 0, 600, and a Stage of 960 x 540 at 200, 40.
@@ -18,7 +19,8 @@ const things = (f: FilmNow): Thing[] => [
   }),
 ]
 
-function theatre({ still = false, shown = false } = {}) {
+function theatre({ still = false, shown = false, high = 0, may = true } = {}) {
+  let [top, scrolls] = [0, 0]
   let crew = createCrew()
   let now: Thing[] = []
   let parts: PartNow[] = []
@@ -39,11 +41,14 @@ function theatre({ still = false, shown = false } = {}) {
     load: (name) => crew.loads[name],
     tap: (id, power, mark) => void (crew = tap(crew, id, power, mark)),
     still: () => still,
+    // A Timeline that shows only `high` px of its rows
+    ...(high && { rows: { view: () => ({ t: top, b: top + high }), may: () => may, show: (rows: readonly Span[]) => void ((top += scrollFor(rows, { t: top, b: top + high })), scrolls++) } }),
   }
   const show = createShow(at)
   return {
     show,
     cursor,
+    scrolled: () => ({ top, scrolls }),
     load: (name: string) => crew.loads[name],
     save(before: FilmNow, after: FilmNow, toured?: ReadonlySet<string>, drew?: () => boolean) {
       const was = new Map(things(before).map((t) => [t.key, t]))
@@ -391,5 +396,70 @@ test('the Parts of a Scene that is gone through wait for their turn, however lon
   expect(s.show.drawn.has('one')).toBe(false) // it lies there
   s.show.open()
   expect(s.run(4)).toBeLessThan(3)
+  expect(s.show.over).toBe(true)
+})
+
+// Of a Timeline that is too low for its rows only some show: nobody works where that cannot be seen
+const many = film([strip('a', 0, 9)], (['layout', 'light', 'layout', 'light', 'type', 'light'] as const).map((lane, i) => part(`p${i}`, i, i + 1, { lane })))
+const none = film([strip('a', 0, 9)])
+const working = (s: ReturnType<typeof theatre>, high: number, seen = new Set<CursorId>()) => () => {
+  const { top } = s.scrolled()
+  for (const [id, goal] of Object.entries(s.show.step(0)) as [CursorId, { y: number } | null][]) {
+    if (!goal) continue
+    seen.add(id)
+    expect(goal.y - 600, id).toBeGreaterThanOrEqual(top)
+    expect(goal.y - 600, id).toBeLessThanOrEqual(top + high)
+  }
+}
+test('hands work in the rows that show, then the Timeline scrolls once to those that wait', () => {
+  const s = theatre({ high: 105 })
+  const seen = new Set<CursorId>()
+  s.save(none, many)
+  s.run(20, working(s, 105, seen))
+  expect(seen).toContain('timeline-layout')
+  expect(seen).toContain('timeline-light')
+  expect(s.scrolled().scrolls).toBe(1)
+  expect(s.show.over).toBe(true)
+})
+
+test('where the user has scrolled it stays: what is out of view is in its place without a hand', () => {
+  const s = theatre({ high: 105, may: false })
+  const seen = new Set<CursorId>()
+  s.save(none, many)
+  s.run(20, working(s, 105, seen))
+  expect([...seen].some((id) => id.endsWith('light'))).toBe(false)
+  expect(seen).toContain('timeline-layout')
+  expect(s.scrolled()).toEqual({ top: 0, scrolls: 0 })
+  expect(s.show.over).toBe(true)
+})
+
+test('Parts that keep coming in one row do not keep the others waiting, and the Timeline does not jump back and forth', () => {
+  const s = theatre({ high: 105 })
+  const lanes = ['layout', 'light'] as const
+  const all = Array.from({ length: 24 }, (_, i) => part(`p${i}`, i / 3, i / 3 + 1, { lane: lanes[i % 2] }))
+  const lights = new Set<string>()
+  let was = none
+  for (let n = 1; n <= all.length; n++) {
+    const now = film([strip('a', 0, 9)], all.slice(0, n))
+    s.save(was, now)
+    was = now
+    s.run(0.6, () => { for (const [id, words] of Object.entries(s.show.says())) if (id.endsWith('light')) lights.add(words!) })
+  }
+  const seconds = 24 * 0.6 + s.run(20)
+  expect(lights.size).toBeGreaterThan(2)
+  expect(s.scrolled().scrolls).toBeGreaterThan(1)
+  expect(s.scrolled().scrolls).toBeLessThanOrEqual(Math.ceil(seconds / 2.5))
+  expect(s.show.over).toBe(true)
+})
+
+test('a Part that reaches out of the picture is drawn by a hand that stays in it', () => {
+  const s = theatre({ shown: true })
+  const big = film([strip('a', 0, 3)], [part('p', 0, 3, { lane: 'layout', values: { x: 1500, y: 800, w: 900, h: 700 } })]) // of a Stage of 1920 x 1080
+  s.save(big, big, undefined, () => true)
+  let seen = 0
+  s.run(12, () => {
+    for (const goal of Object.values(s.show.step(0))) if (goal) (seen++, expect(goal.x).toBeLessThanOrEqual(200 + 960), expect(goal.y).toBeLessThanOrEqual(40 + 540))
+  })
+  expect(seen).toBeGreaterThan(20)
   expect(s.show.over).toBe(true)
 })

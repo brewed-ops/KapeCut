@@ -201,6 +201,7 @@ const bridge = {
     setIdleMinutes: (n: number): Promise<number> => ipcRenderer.invoke('settings:idle-minutes', n),
     setTheme: async (t: Theme): Promise<Theme> => ((theme = await ipcRenderer.invoke('settings:theme', t)), paint(), theme),
     setLiveCursors: (on: boolean): Promise<boolean> => ipcRenderer.invoke('settings:live-cursors', on),
+    setLiveBuild: (on: boolean): Promise<boolean> => ipcRenderer.invoke('settings:live-build', on),
     setCrewSounds: (on: boolean): Promise<boolean> => ipcRenderer.invoke('settings:crew-sounds', on),
     setSnapping: (on: boolean): Promise<boolean> => ipcRenderer.invoke('settings:snapping', on),
     setSafeZone: (on: boolean): Promise<boolean> => ipcRenderer.invoke('settings:safe-zone', on),

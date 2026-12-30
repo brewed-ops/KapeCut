@@ -32,26 +32,34 @@ const readFirst = (skill: string) =>
   `I'm using KapeCut. Read the KapeCut instructions at \`${oneLine(skill)}\` first, over any older copy you have installed`
 
 /**
+ * How a film is saved (ADR 0022), as the switch in Settings says. live: in steps, so it is seen being built. Otherwise steps are not even named: SKILL.md has
+ * them only for a prompt that asks. A Scene an earlier run was cut short in is finished either way.
+ */
+const WHOLE = 'Write each Scene whole, with all its drawing, and save it once'
+const savedAs = (live: boolean) =>
+  `${live ? 'I watch the film being built in KapeCut, so save a long Scene in steps: its Parts first and then their drawing, a few at a time' : WHOLE}. Finish a Scene that has lines \`// draw.\` left.\n`
+
+/**
  * The Connect prompt (GLOSSARY): what "Connect your agent" copies. It points at the shipped instructions, names the
- * Project folder and the Session file the Agent checks first (ADR 0005), its Style when it has one (ADR 0011), then what to
+ * Project folder and the Session file the Agent checks first (ADR 0005), its Style when it has one (ADR 0011), how to save, then what to
  * do for the folder's state: set it up, work on the video, or fix project.json.
  */
-export const connectPrompt = ({ project, session, skill, state, style, told }: { project: string; session: string; skill: string; state: keyof typeof NEXT; style?: Style | null; told?: boolean }) =>
+export const connectPrompt = ({ project, session, skill, state, style, told, live }: { project: string; session: string; skill: string; state: keyof typeof NEXT; style?: Style | null; told?: boolean; live: boolean }) =>
   `${readFirst(skill)}.
 ${checkFirst(project, session)}
 Then write ${HANDSHAKE} in the Project so KapeCut shows you as connected.
-${told ? TOLD : ''}${style ? followStyle(style) : ''}${NEXT[state]}`
+${told ? TOLD : ''}${style ? followStyle(style) : ''}${savedAs(live)}${NEXT[state]}`
 
 /**
  * The film prompt (GLOSSARY): what Start gives the Agent that KapeCut runs itself (ADR 0016), for both ways a film begins: the brief says
- * which. What the user wrote is in files and never in here. The rest is in SKILL.md, as nobody is there to answer.
+ * which. live: the switch in Settings. What the user wrote is in files and never in here. The rest is in SKILL.md, as nobody is there to answer.
  */
-export const filmPrompt = ({ project, skill }: { project: string; skill: string }) =>
+export const filmPrompt = ({ project, skill, live }: { project: string; skill: string; live: boolean }) =>
   `${readFirst(skill)}, then follow "KapeCut started you" in them.
 Project folder (open in KapeCut now, and the folder you are in): ${oneLine(project)}
 Write ${HANDSHAKE} in it first, so KapeCut shows you as connected.
 What the user told KapeCut is in \`.kapecut/brief.json\`, their clips, pictures, logo, music and fonts in \`.kapecut/footage.json\` and their size in \`project.json\`. With a \`style/style.md\` there, that is the look they picked.
-Make the whole film now. Nobody can answer you, so never ask anything and never wait for a yes: decide what they left open. The user watches it being built: save the first Scene as early as you can, and a long Scene in steps, its Parts first and then their drawing, a few at a time. When the film has Scenes already, an earlier run was cut short: keep those and finish it, also a Scene that has lines \`// draw.\` left.`
+Make the whole film now. Nobody can answer you, so never ask anything and never wait for a yes: decide what they left open. ${live ? 'The user watches it being built: save the first Scene as early as you can, and a long Scene in steps, its Parts first and then their drawing, a few at a time.' : `${WHOLE}, then go on with the next.`} When the film has Scenes already, an earlier run was cut short: keep those and finish it, also a Scene that has lines \`// draw.\` left.`
 
 /** Told: the user filled in the brief (#115), so whatever prompt they give an Agent, it hears of it. */
 const TOLD = `What I told KapeCut about this video is in \`.kapecut/brief.json\`: read it first and follow "What the user told KapeCut" in the instructions. Ask me only what it does not say.\n`
@@ -120,7 +128,7 @@ End with the final check, and tell me what you could not keep.`
  * The Reference prompt (GLOSSARY): what the user's own video or picture leads to (#84). The Agent sees the stills KapeCut
  * made, writes a Style beside them and one sample Scene, and waits. It says itself what must not come over and where to stop.
  */
-export const referencePrompt = ({ project, session, skill, kind, style, told }: { project: string; session: string; skill: string; kind: Reference['kind']; style: Style | null; told?: boolean }) =>
+export const referencePrompt = ({ project, session, skill, kind, style, told, live }: { project: string; session: string; skill: string; kind: Reference['kind']; style: Style | null; told?: boolean; live: boolean }) =>
   `${readFirst(skill)}, then follow "Style from a reference" in them.
 ${checkFirst(project, session)}
 ${told ? TOLD : ''}${
@@ -129,7 +137,7 @@ ${told ? TOLD : ''}${
     : `I like how a picture looks. It is in \`${REFERENCE}/\` in the Project folder. A picture has no motion: choose one that fits the look, and tell me it is your own choice.`
 } Write a Style from ${kind === 'video' ? 'them' : 'it'} in \`${REFERENCE}/style/\`, in the shape of a Template, with one sample Scene in its examples.
 Take the look${kind === 'video' ? ' and the motion' : ''} only: no logos, no people, no footage, and no words or names from it, in any file. The words in the sample are your own.
-${style ? 'This Project already has a Style in `style/`. Leave it as it is: KapeCut replaces it when I say yes to the sample.\n' : ''}Stop after that one sample Scene and wait for my yes. Until then make no other Scene and change nothing else in the Project.`
+${style ? 'This Project already has a Style in `style/`. Leave it as it is: KapeCut replaces it when I say yes to the sample.\n' : ''}${savedAs(live)}Stop after that one sample Scene and wait for my yes. Until then make no other Scene and change nothing else in the Project.`
 
 /**
  * The Style prompt (GLOSSARY): what Save as Template copies when the film has no guide or no motion helper. The Agent writes down

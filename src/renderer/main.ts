@@ -2144,6 +2144,8 @@ state
       void readProject(current).then(() => location.reload(), () => {})
     })
     // Something an Agent has to know of: more than which way in it was.
+    // Read for each prompt: the switch in Settings counts from the next one
+    const buildsLive = () => kapecut.settings.get().then((s) => !s.liveBuildOff, () => true)
     const told = () => kapecut.brief.get().then((b) => !!b && (b.way === 'follow' || !!b.notes.trim()), () => false)
     const kept = await settingsNow.catch(() => null)
     sounds.wire(kept)
@@ -2153,7 +2155,7 @@ state
       void wireAgentStatus(opened) // shows Connect once it knows which face it has
       projectState = project === SET_UP ? 'set-up' : !project ? 'error' : 'begun' in project ? 'started' : 'ready'
       // The Style is read at the click: the user or the Agent may have changed its folder. Unreadable, the rest still copies.
-      const connect = async () => copyPrompt(connectPrompt({ project: current, session, skill, state: projectState, style: await kapecut.templates.style().catch(() => null), told: await told() }))
+      const connect = async () => copyPrompt(connectPrompt({ project: current, session, skill, state: projectState, style: await kapecut.templates.style().catch(() => null), told: await told(), live: await buildsLive() }))
       $('connect').addEventListener('click', connect)
       provide({ connect: { run: connect, label: () => (isConnected() ? 'AI program connected, copy again' : 'Connect my AI program') } })
     }
@@ -2162,10 +2164,10 @@ state
     const way = current ? await kapecut.brief.get().then((b) => b?.way, () => undefined) : undefined
     // A folder without Scenes is asked how to begin, unless it has a Style: that one was begun with an Agent in an older KapeCut.
     setOurs(!current || (way ? way !== 'agent' : project === SET_UP ? !(await kapecut.templates.style().catch(() => null)) : !!project && 'begun' in project))
-    const run = wireRun({ prompt: () => filmPrompt({ project: current!, skill }), film: () => projectState === 'ready' || (!!current && projectState === 'error'), broken: () => projectState === 'error' }) // a broken one is there too
+    const run = wireRun({ prompt: async () => filmPrompt({ project: current!, skill, live: await buildsLive() }), film: () => projectState === 'ready' || (!!current && projectState === 'error'), broken: () => projectState === 'error' }) // a broken one is there too
     askAi = run.ask
     if (current) await run.ready.catch((e) => console.error('[kapecut] What your AI did could not be read:', e))
-    if (current && project) wireReference(async ({ kind }) => copyPrompt(referencePrompt({ project: current, session, skill, kind, style: await kapecut.templates.style().catch(() => null), told: await told() })))
+    if (current && project) wireReference(async ({ kind }) => copyPrompt(referencePrompt({ project: current, session, skill, kind, style: await kapecut.templates.style().catch(() => null), told: await told(), live: await buildsLive() })))
     // The editor, which answers main for the AI, is not there for a broken film: say so at once, or the AI is kept waiting for minutes. Once it can be read the page reloads, and that one answers.
     if (project === undefined)
       kapecut.agent.onFilm(async (ask) => {

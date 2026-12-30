@@ -10,6 +10,8 @@ import { boxOf, type Box } from './load'
 import { boxIn, clipAtRest, drawCard, drawClip } from './carried'
 import { MEMBERS, type CursorId, type Goal, type Member } from './motion'
 import { drawings } from './page-parts'
+import { inView } from './reveal'
+import { wireReveal } from './reveal-ui'
 import { createShow, pageName, short, type Drawn, type Lane, type Shown, type Thing } from './show'
 import { momentFor, planTour, tourAt, type Placed, type Tour } from './tour'
 
@@ -76,6 +78,7 @@ export function wireShow(o: Film) {
   // New Scenes that are gone through, one after the other (tour.ts), while the editor follows the AI
   let tours: { key: string; file: string; tour?: Tour; t: number; opened: number; boxes?: { parts: PartNow[]; since: number } }[] = []
   let [went, drawing, restUntil] = [NaN, false, 0]
+  let restedAt = 0 // how far the Timeline was scrolled then
   const linger = new Map<CursorId, { goal: Goal; left: number }>()
   const pictures = new Map<string, HTMLImageElement>()
 
@@ -130,6 +133,7 @@ export function wireShow(o: Film) {
     const track = $('tl-track').getBoundingClientRect()
     trackNow = { x: track.left, y: track.top }
     scrollNow = scroll.getBoundingClientRect()
+    viewNow = reveal.view(trackNow.y)
     stageNow = stageBox()
   }
   const onStage = () => {
@@ -191,7 +195,10 @@ export function wireShow(o: Film) {
         const [thing, box] = [things.get(key), stage && part.box]
         const goes = (id: CursorId, goal: Goal) => ((goals[id] ??= goal), (words[id] = `placing “${short(part.label)}”`), taps.push(id))
         if (box) goes(`stage-${part.lane}`, { x: min(stage!.x + stage!.w - 10, stage!.x + (box.x + box.w * 0.94) * stage!.k), y: min(stage!.y + stage!.h - 16, stage!.y + (box.y + box.h * 0.85) * stage!.k), edge: scrollNow.right }), framed.push(part)
-        if (thing && !show.drawn.has(key) && !goals[`timeline-${part.lane}`]) goes(`timeline-${part.lane}`, { x: trackNow.x + min(thing.box.r - 6, thing.box.l + 120), y: trackNow.y + (thing.box.t + thing.box.b) / 2 })
+        const rowSeen = thing && inView(thing.box, viewNow)
+        // It is all of the picture, and its row is out of view: that hand is in the picture too
+        if (!box && stage && !rowSeen) goes(`stage-${part.lane}`, { x: stage.x + stage.w * 0.5, y: stage.y + stage.h * (part.lane === 'camera' ? 0.3 : 0.62), edge: scrollNow.right })
+        if (rowSeen && !show.drawn.has(key) && !goals[`timeline-${part.lane}`]) goes(`timeline-${part.lane}`, { x: trackNow.x + min(thing.box.r - 6, thing.box.l + 120), y: trackNow.y + (thing.box.t + thing.box.b) / 2 })
       }
       if (opens) {
         for (; now.opened <= at.stop; now.opened++) show.open(stops[now.opened].keys)
@@ -206,6 +213,8 @@ export function wireShow(o: Film) {
     if (tours[0]) o.enters(tours[0].file)
   }
 
+  const reveal = wireReveal(o.follows, crew.still)
+  let viewNow = { t: 0, b: 0 }
   const show = createShow({
     track: () => trackNow,
     thing: (key) => things.get(key),
@@ -233,6 +242,7 @@ export function wireShow(o: Film) {
     load: crew.load,
     tap: crew.tap,
     still: crew.still,
+    rows: { view: () => viewNow, may: reveal.may, show: (rows) => reveal.show(rows, viewNow) },
   })
 
   /** A block of the Timeline as its load has it: moved from where it is laid out, never laid out elsewhere. */
@@ -371,6 +381,9 @@ export function wireShow(o: Film) {
         inPicture = onStage()
         show.leavePicture()
       }
+      // Rows that are scrolled have left the arrows that rested on them
+      if (viewNow.t !== restedAt) for (const [id, { goal }] of linger) if (!id.startsWith('stage-') && !goal.onStage) linger.delete(id)
+      restedAt = viewNow.t
       const goals = show.step(seconds, real)
       goThrough(seconds, goals)
       for (const [id, goal] of Object.entries(goals) as [CursorId, Goal | null][]) {

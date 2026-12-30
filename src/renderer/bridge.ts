@@ -233,6 +233,8 @@ export type Bridge = {
     setTheme(t: Theme): Promise<Theme>
     /** Whether the Crew's cursors fly for what the Agent saves (#76). */
     setLiveCursors(on: boolean): Promise<boolean>
+    /** Whether the AI is asked to save the film in steps, so it is seen being built (ADR 0022). */
+    setLiveBuild(on: boolean): Promise<boolean>
     /** Whether the Crew is heard (ADR 0026). */
     setCrewSounds(on: boolean): Promise<boolean>
     /** Whether a drag on the Timeline catches on what is near (#95). */
