@@ -31,7 +31,7 @@ test('any listed Agent passes and is named; with none, KapeCut gets one later', 
     detail: 'KapeCut gets it when you press Start',
   })
   for (const agent of [...AGENTS, null]) expect(allPass({ ...ALL, agent }), String(agent)).toBe(true) // none never blocks: KapeCut connects one later (#113)
-  expect(row({ agent: null }, 'agent').optional).toBe(true)
+  expect(row({ agent: null }, 'agent').optional).toBe('Fetched when you need it')
 })
 
 test('the ffmpeg row says which: missing, too old (naming its version) or nameless', () => {
@@ -42,9 +42,16 @@ test('the ffmpeg row says which: missing, too old (naming its version) or namele
 })
 
 test('the skill row is optional: Install when missing, Update when the copy differs, and it never blocks', () => {
-  expect(row({ skill: 'missing' }, 'skill')).toMatchObject({ ok: false, optional: true, skill: 'missing' })
-  expect(row({ skill: 'outdated' }, 'skill')).toMatchObject({ ok: false, optional: true, skill: 'outdated' })
+  expect(row({ skill: 'missing' }, 'skill')).toMatchObject({ ok: false, optional: 'Not needed yet', skill: 'missing' })
+  expect(row({ skill: 'outdated' }, 'skill')).toMatchObject({ ok: false, optional: 'Another version', skill: 'outdated' })
   for (const skill of ['missing', 'outdated'] as const) expect(allPass({ ...ALL, skill }), skill).toBe(true)
+})
+
+test('only what stops work is left without a word for it: no video tools where KapeCut cannot fetch them', () => {
+  const none = { ffmpeg: false, ffmpegVersion: null, ffprobe: false, agent: null, skill: 'missing', browser: false } as const
+  const wordless = (gets: boolean) => setupRows({ ...ALL, ...none, gets }, 'win').filter((r) => !r.ok && !r.optional).map((r) => r.id)
+  expect([wordless(true), wordless(false)]).toEqual([[], ['ffmpeg']])
+  expect(row({ browser: false }, 'browser').optional).toBe('Not needed yet')
 })
 
 test("main's gate and the rows agree on every single failure", () => {
@@ -59,7 +66,7 @@ test("main's gate and the rows agree on every single failure", () => {
 })
 
 test('where KapeCut fetches the video tools itself, their row holds nothing back and offers no command', () => {
-  expect(row({ gets: true, ffmpeg: false, ffmpegVersion: null, ffprobe: false }, 'ffmpeg')).toEqual({ id: 'ffmpeg', name: 'Video tools', ok: false, optional: true, detail: 'KapeCut gets them by itself when a Project opens' })
+  expect(row({ gets: true, ffmpeg: false, ffmpegVersion: null, ffprobe: false }, 'ffmpeg')).toEqual({ id: 'ffmpeg', name: 'Video tools', ok: false, optional: 'Fetched when you need it', detail: 'KapeCut gets them by itself when a Project opens' })
   expect(row({ gets: true }, 'ffmpeg')).toMatchObject({ ok: true, name: 'ffmpeg 4.4+' })
 })
 
