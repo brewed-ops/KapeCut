@@ -39,6 +39,13 @@ is smaller than yours; a test of another size sets it with `page.setViewportSize
   15 s too, and the wait for an Export's first Frames: it starts with the same ffmpeg checks, and away from the
   Design size it opens each Scene again. Under parallel load, rerun a launch timeout alone before blaming the change.
 
+## A slower computer
+
+CI's Macs are several times slower than yours, and some bugs show only there. After a change to how Scenes load, reload or play, run the specs it touches
+once more with `KAPECUT_SLOW=4` before the first push. `src/e2e/waits.test.ts` (Vitest) flags a file read right after an action.
+
+A test that fails twice on CI is run on the old code and the new, in turns on one runner, before anyone calls it the runner's fault.
+
 ## When a test fails
 
 Each launch traces itself (`use.trace` never sees an Electron context). A failed or timed-out test leaves

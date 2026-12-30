@@ -115,7 +115,7 @@ test('a drag moves it with the picture, on the Frame shown; Escape leaves it; le
     await page.keyboard.press('Escape')
     expect(await pixel(page, 900, 150)).toEqual(GREEN)
     await page.mouse.up()
-    expect(edits(dir)).toBeUndefined()
+    expect(edits(dir)).toBeUndefined() // unchanged
 
     await drag(page, [900, 150], [1200, 550])
     await page.mouse.up()

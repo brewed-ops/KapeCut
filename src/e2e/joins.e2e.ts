@@ -240,10 +240,13 @@ test('trimming, splitting and removing beside a join leave one that makes sense,
 test('a Scene that throws in a join says so, and is well again once it is fixed; a slow pair says so, and nothing more', async () => {
   const slow = (draw: string) => page_(draw.replace('=> {', '=> { const till = performance.now() + (window.slow ?? 0); while (performance.now() < till);'))
   const dir = project([{ file: 'a.html', to: 1 }, { file: 'b.html', from: 1, join: { kind: 'fade', length: 0.8 } }], { a: page_(flat('a').replace('=> {', "=> { if (t > 1.1) throw new Error('boom');")), b: slow(flat('b')) })
-  await withFilm(dir, async (page) => {
+  await withFilm(dir, async (page, app) => {
+    // On a slow computer these Scenes would be drawn ahead (ADR 0025) and play in time. Here they draw themselves, whatever computer it is.
+    await app.evaluate(({ ipcMain }) => (ipcMain.removeHandler('ahead:draw'), ipcMain.handle('ahead:draw', () => ({ light: true }))))
     await seek(page, 1.2)
     await expect(page.locator('.error')).toContainText('a.html: renderAt(1.20) failed: Error: boom')
     writeFileSync(join_(dir, 'a.html'), slow(flat('a')))
+    writeFileSync(join_(dir, 'b.html'), slow(flat('b')) + '<!-- saved -->')
     await expect(page.locator('.error')).toHaveCount(0)
     await expect(page.locator('#stage-join')).toBeVisible()
     await seek(page, 0.5)

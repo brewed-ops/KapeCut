@@ -134,7 +134,7 @@ test('on the Timeline a dot moves in time with a readout, by keys too, and is ta
     await expect(page.locator('#edge-at')).toHaveText('1.00s  -1.00s')
     await page.keyboard.press('Escape')
     await page.mouse.up()
-    expect(square(dir)).toEqual(MOVING)
+    expect(square(dir)).toEqual(MOVING) // unchanged
     await dragDot(page, 1, -1)
     await page.mouse.up()
     await expect.poll(() => square(dir).x.points[1]).toEqual([1, 900, 'even'])

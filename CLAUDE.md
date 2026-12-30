@@ -12,7 +12,7 @@ the scenes, you mark notes on frames, it fixes them, you export MP4. No AI image
 | Look | Ink + amber + grain, not the white + blue KAPE palette |
 | Built in | Pixel KAPE mascot (poses, lip sync) + Kenneth's ElevenLabs voice |
 | Presets | Short-form: 9:16 safe zone guide, FB / Reels / YouTube export presets, captions from the voice track |
-| Audience | Open source under brewed-ops, like KAPEVault. Repo stays private until it is ready |
+| Audience | Open source under brewed-ops, like KAPEVault. The repo is public |
 | Name | KapeCut |
 
 First grilling answers: `docs/first-grilling.md`, `GLOSSARY.md`, `docs/adr/`.
@@ -35,7 +35,8 @@ Matt Pocock's loop (plugin `mattpocock-skills`, user-wide):
 - `D:\ClaudeCode\CLAUDE.md` (Influence Flow) loads as an ancestor but does not govern KapeCut: `skills/`, `scripts/`
   and `examples/` are deliberate top-level folders, outside `src/`. Reviews keep flagging them.
 - The 12 skills Matt keeps outside his plugin (in-progress and misc) are in `.claude/skills/`, gitignored.
-- Secrets (ElevenLabs key) never enter the repo. This repo will go public.
+- Secrets (ElevenLabs key) never enter the repo: it is public. `scripts/hooks/pre-push` refuses broken types, long dashes and the names in
+  `.git/private-names.txt`.
 - Icons are Jiggicons (paid, licensed for KapeCut), all in `src/renderer/icons.ts`: copy in only the icons the app
   uses, never the whole set. LICENSE excludes them from MIT.
 - Code ponytail-style (`ponytail:ponytail`, full): smallest change that fully solves the ticket, no abstractions or
@@ -44,8 +45,7 @@ Matt Pocock's loop (plugin `mattpocock-skills`, user-wide):
   feels bloated.
 - e2e: before writing or debugging an e2e test, a shot or any app launcher, read `docs/agents/e2e.md`.
 - Throwaway scripts, logs and shots go in the worktree's own `.scratch/` (gitignored).
-- Agent worktree isolation refused: start the session from `D:\ClaudeCode\Builds\KapeCut` (capital D), or
-  `git worktree add` by hand.
+- Agent worktree isolation refused: `git worktree add` by hand (on Windows, start the session from `D:\ClaudeCode\Builds\KapeCut`, capital D).
 
 ## Agent skills
 

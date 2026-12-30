@@ -149,7 +149,7 @@ test('in the Templates tab of a film with a Style: a wrong file says so, the old
     const ask = page.locator('#replace-style')
     await expect(ask).toContainText("Replace the look of your film with Mine?")
     await ask.getByRole('button', { name: 'Cancel' }).click()
-    expect(readFileSync(join(dir, 'style', 'style.md'), 'utf8')).toBe('My own rules')
+    expect(readFileSync(join(dir, 'style', 'style.md'), 'utf8')).toBe('My own rules') // unchanged
     await own(page).getByRole('button', { name: 'Use this look' }).click()
     await ask.getByRole('button', { name: 'Replace' }).click()
     await expect(own(page).locator('#own-title')).toHaveText('This is the look now.')
