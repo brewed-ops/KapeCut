@@ -6,7 +6,19 @@ on:
   pull_request:
 
 jobs:
+  types: # once, before ten computers start on code that cannot build
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - run: npm run typecheck
   check:
+    needs: types
     # Windows, the platform KapeCut ships on, and macOS, which gets the .dmg. Electron e2e runs headed on both without a
     # display server.
     strategy:
@@ -23,7 +35,6 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci
-      - run: npm run typecheck
       # The audio mix tests and the export e2e need ffmpeg + ffprobe on PATH.
       - if: runner.os == 'Windows'
         run: choco install ffmpeg -y --no-progress

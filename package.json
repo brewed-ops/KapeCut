@@ -12,6 +12,7 @@
     "dev": "electron-vite dev",
     "build": "electron-vite build",
     "start": "electron-vite preview",
+    "prepare": "git config core.hooksPath scripts/hooks || exit 0",
     "typecheck": "tsc --noEmit",
     "test": "vitest run --dir src",
     "e2e": "electron-vite build && playwright test",
@@ -27,6 +28,7 @@
     "template:video": "node scripts/template-video.mjs",
     "wispy:copy": "node scripts/copy-wispy.mjs",
     "template:clip": "electron-vite build && node scripts/template-clip.mjs",
+    "measure:play": "electron-vite build && node scripts/measure-play.mjs",
     "smoke:packaged": "node scripts/smoke-packaged.mjs"
   },
   "dependencies": {
