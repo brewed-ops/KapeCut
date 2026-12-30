@@ -236,4 +236,3 @@ export function captionWords(o: { project: () => string | null; tools: Fetched; 
     },
   }
 }
-export type CaptionWords = ReturnType<typeof captionWords>

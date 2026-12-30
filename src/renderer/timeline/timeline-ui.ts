@@ -40,7 +40,7 @@ import { wireToCome, type Coming } from './to-come'
 import { readoutOf, wireTrim, type TrimFilm } from './trim'
 
 /** A Strip as the Timeline draws it: start, end in Project time, both its place when it is off. len: seconds it plays. problem: its Scene got shorter than it. */
-export type StripView = { file: string; start: number; end: number; len: number; off?: boolean; speed?: number; hold?: number; problem?: string; thumb?: string; error: boolean }
+type StripView = { file: string; start: number; end: number; len: number; off?: boolean; speed?: number; hold?: number; problem?: string; thumb?: string; error: boolean }
 const PLAYHEAD_HALF = 7 // px: half the playhead's widest part, its 12 px head, plus a pixel
 const SAYS = 224 // px: room for what a soloed Lane says of the Export
 

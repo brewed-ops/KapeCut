@@ -8,7 +8,7 @@ const MAX_LINES = 200
 const SAME = 10_000 // ms between a step that wrote a file and the save of it
 
 /** A step of the Run. words: the AI's own. wrote: the file that came of it. */
-export type StepRow = { text: string; words: string; time: string; at: number; wrote?: string }
+type StepRow = { text: string; words: string; time: string; at: number; wrote?: string }
 
 let lines: Line[] = []
 let steps: StepRow[] = []

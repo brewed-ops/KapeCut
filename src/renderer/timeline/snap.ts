@@ -4,7 +4,7 @@ export type SnapPoint = { time: number; label: string; kind: 'playhead' | 'cut' 
 export type Catch<P = SnapPoint> = { point: P; edge: number; by: number }
 
 /** How near, in screen px, an edge has to be. In px and not seconds, so it feels the same at any zoom. */
-export const PULL = 8
+const PULL = 8
 const SAME = 1e-3 // px: nearer than this to each other, two points are one place, and the first in the list names it
 
 /**

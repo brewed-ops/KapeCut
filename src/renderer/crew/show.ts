@@ -135,7 +135,7 @@ export function typing(was: string, now: string): string[] {
   return out
 }
 /** Where the end of a text is in its box, 0 to 1 each way, as if each letter were as wide. */
-export function caretIn(text: string, full: string): Point {
+function caretIn(text: string, full: string): Point {
   const lines = full.split('\n')
   const own = text.split('\n')
   const most = max(1, ...lines.map((l) => l.length))
@@ -770,7 +770,7 @@ export function createShow(at: Places) {
 export type Show = ReturnType<typeof createShow>
 
 /** A Part's box in the picture, in window px from the Stage's corner. */
-export function pieceBox(p: PartNow, k: number): Box | undefined {
+function pieceBox(p: PartNow, k: number): Box | undefined {
   const { x, y, w, h } = p.values ?? {}
   if (plain(x) && plain(y) && plain(w) && plain(h)) return { l: x * k, t: y * k, r: (x + w) * k, b: (y + h) * k }
   return p.box && { l: p.box.x * k, t: p.box.y * k, r: (p.box.x + p.box.w) * k, b: (p.box.y + p.box.h) * k }

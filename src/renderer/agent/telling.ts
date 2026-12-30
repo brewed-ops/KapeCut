@@ -12,7 +12,7 @@ import { PLAN, type Doing } from './film'
  * One step. files: what it reads or writes, null for one outside the Project. lines: of the page, so far. edits: a page that was there. words: the AI's own for
  * it. n, of: the Scene KapeCut checks. cut: it was not done when it ended. doing: what the Run was at.
  */
-export type Act = { does: 'starts' | 'reads' | 'thinks' | 'readies' | 'runs' | 'writes' | 'checks'; files: (string | null)[]; from: number; to?: number; lines?: number; edits?: true; words?: string; n?: number; of?: number; cut?: true; doing?: Doing }
+type Act = { does: 'starts' | 'reads' | 'thinks' | 'readies' | 'runs' | 'writes' | 'checks'; files: (string | null)[]; from: number; to?: number; lines?: number; edits?: true; words?: string; n?: number; of?: number; cut?: true; doing?: Doing }
 /** heard: ms, when anything last came. now: null once the Run is over. words: the last ones of the AI's own. past: oldest first. */
 export type Telling = { run: number; agent: AgentName; doing: Doing; now: Act | null; past: Act[]; heard: number; words?: { text: string; at: number }; waits?: 'offline' | 'busy' }
 

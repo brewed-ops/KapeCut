@@ -15,7 +15,7 @@ export type CameraMove = { way: CameraWord; from: number; to: number; size: stri
 export type Hit = { at: number; db: number }
 /** box: x, y, w, h as parts of the picture, 0 to 1. by: how far it goes or grows, as parts of the picture. at once: seconds is 0. */
 export type Thing = { id: number; way: 'in' | 'out' | 'moves' | 'changes'; how: string; from: number; seconds: number; curve: string | null; box: number[]; by: { x?: number; y?: number; w?: number; h?: number } }
-export const BEGINS = ['start', 'fade in', 'cut', 'jump cut', 'dissolve', 'fade', 'flash', 'goes on'] as const
+const BEGINS = ['start', 'fade in', 'cut', 'jump cut', 'dissolve', 'fade', 'flash', 'goes on'] as const
 
 /** What KapeCut measured of one moment. No AI had a hand in it. */
 export type Facts = {

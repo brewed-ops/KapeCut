@@ -63,7 +63,7 @@ export async function writeWhole(file: FileHandle, data: Uint8Array, position: n
 }
 
 /** Someone else saved the file this names since it was read: what was made from it would take their save away. */
-export class SavedMeanwhile extends Error {}
+class SavedMeanwhile extends Error {}
 /** Whether another app has the file open, as Windows says it. */
 const isOpen = (e: unknown) => ['EPERM', 'EBUSY', 'EACCES'].includes((e as NodeJS.ErrnoException).code ?? '')
 /** Does it again for about a second while another app has the file open. */

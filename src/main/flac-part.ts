@@ -7,7 +7,7 @@ const HEAD = 42 // bytes: "fLaC" and what the file is
 const LOOK = 2 ** 16 // bytes read at a time to find a block: more than the largest one KapeCut's voices have
 
 /** rate: samples a second. samples: how many it says it has. block: samples in each block but the last. first: the byte the blocks begin at. */
-export type Flac = { rate: number; samples: number; block: number; first: number; size: number; head: Buffer }
+type Flac = { rate: number; samples: number; block: number; first: number; size: number; head: Buffer }
 
 async function read(file: FileHandle, at: number, length: number) {
   const data = Buffer.alloc(length)

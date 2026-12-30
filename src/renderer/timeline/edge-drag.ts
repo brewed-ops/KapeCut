@@ -8,7 +8,7 @@ import type { Snapping } from './snapping'
 const SOFT = 24 // px: past where it can go, the edge gives at most this much
 
 /** What a drag does to the edge it holds. Times are Project time. */
-export type Edged = {
+type Edged = {
   /** Where the edge is as the drag begins, on a Frame. */
   time: number
   /** As far as it goes. */

@@ -133,7 +133,7 @@ const BROWSERS_MAC = ['Google Chrome', 'Microsoft Edge', 'Chromium']
 const BROWSERS_LINUX = ['google-chrome', 'google-chrome-stable', 'chromium', 'chromium-browser', 'microsoft-edge', 'com.google.Chrome', 'org.chromium.Chromium', 'com.microsoft.Edge']
 
 /** Chrome or Edge at their install paths (on Windows they are not on PATH), for the skill's stills. Any Chromium works. */
-export function findBrowser(env: Env = process.env) {
+function findBrowser(env: Env = process.env) {
   if (process.platform === 'win32')
     return [env['ProgramFiles(x86)'], env.ProgramFiles, env.LOCALAPPDATA].some((root) => root && BROWSERS_WIN.some((b) => isFile(join(root, b))))
   // ~/Applications: a Mac install without admin rights

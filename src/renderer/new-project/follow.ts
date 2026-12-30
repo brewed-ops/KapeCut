@@ -51,7 +51,7 @@ export const TAPS = [
   { name: '15 seconds long', text: 'Make it 15 seconds long.', begins: false },
   { name: 'Funny', text: 'Make it funny.', begins: false },
 ] as const
-export type Tap = (typeof TAPS)[number]
+type Tap = (typeof TAPS)[number]
 
 /** Where a tap puts its words and where the user writes on. It only ever adds: a line of its own, nothing that is there already. */
 export function withTap(text: string, tap: Tap): { at: number; put: string; caret: number } {

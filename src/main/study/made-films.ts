@@ -7,7 +7,7 @@ export const [W, H, FPS] = [270, 480, 30]
 export type Picture = { w: number; h: number; px: Float32Array }
 
 /** The same numbers each time for one seed. */
-export function randomly(seed: number) {
+function randomly(seed: number) {
   let s = (seed * 7919 + 1) % 2147483647
   return () => (s = (s * 48271) % 2147483647) / 2147483647
 }

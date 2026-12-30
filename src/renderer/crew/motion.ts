@@ -94,9 +94,9 @@ export type Cursor = Body & {
   trail: readonly (readonly [number, number])[]
 }
 /** x and y are how far the dot is from its seat. size: 0 an empty seat, 1 home. warm: 1 at work. */
-export type Dot = Body & { size: number; sizing: number; warm: number }
-export type Ring = Point & { member: number; t: number; r: number }
-export type Spark = Body & { member: number; t: number }
+type Dot = Body & { size: number; sizing: number; warm: number }
+type Ring = Point & { member: number; t: number; r: number }
+type Spark = Body & { member: number; t: number }
 export type Crew = {
   time: number
   /** Time not yet stepped. Draw a body at x + vx * rest, so any refresh rate is even. */
