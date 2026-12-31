@@ -66,9 +66,10 @@ body[data-running] .set-up .chosen button { display: none; } /* its answers are 
 #ask-row .ai-pick { min-width: 0; }
 #ask-row .ai-pick > button { gap: 6px; max-width: 100%; height: var(--control-h); padding: 0 var(--control-pad-x-small); border: 1px solid var(--frame); font-size: var(--control-font); line-height: var(--lead-label); }
 #ask-row .ai-pick > button:hover { border-color: var(--accent); }
-#ask-row .ai-pick span { min-width: 0; }
-#ask-row .ai-pick :is(small, u) { display: none; }
-#ask-row .ai-pick svg { display: block; }
+#ask-row .ai-pick > button b { max-width: 210px; }
+#ask-row .ai-pick > button span { min-width: 0; }
+#ask-row .ai-pick > button :is(small, u) { display: none; }
+#ask-row .ai-pick > button svg { flex: none; display: block; }
 /* The ideas that fit, on one line: the rest wraps out of sight. */
 #ask-ideas { flex: 1 1 0; min-width: 0; height: var(--control-h); display: flex; flex-wrap: wrap; gap: 0 4px; overflow: hidden; }
 #ask-ideas button { flex: none; height: var(--control-h); padding: 0 var(--control-pad-x-small); border: 1px solid var(--frame); border-radius: var(--radius); background: none; color: var(--muted); font: 400 var(--control-font)/var(--lead-label) var(--sans); white-space: nowrap; cursor: pointer; }

@@ -5,7 +5,7 @@ import { homedir } from 'node:os'
 import { join, resolve, sep } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { handleAgent } from './agent-bridge'
-import { agyLives } from './agents'
+import { accountsNow, agyLives } from './agents'
 import { waitingAsk } from './film/files'
 import { askPage } from './film/page'
 import { accounts } from './accounts'
@@ -26,6 +26,7 @@ import { watchProject } from './watch-project'
 import { savedNews } from './saved-news'
 import { askClose, closeQuestion } from './ask-close'
 import { endExport, exporting, handleExport } from './export'
+import { modelChoices } from './models'
 import { EDIT_ROLES, menuTemplate, type EditRole, type MenuModel } from './menu'
 import { addRecent, RECENT, recentProjects, removeRecent } from './recent-projects'
 import { handleHome } from './home/home-ipc'
@@ -626,6 +627,7 @@ app.whenReady().then(async () => {
   const voiceKey: VoiceKey = { has: () => !!(spoken.key || voiceKeys.info()), get: async () => spoken.key ?? (await voiceKeys.get())?.key ?? null, ask: () => voiceWindow.ask(false) }
   const labs = elevenLabs({ key: voiceKey.get, fetch: reach, address: spoken.address })
   handleVoice({ project: () => projectDir, labs, key: voiceKey, last: lastVoice, keep: (voice) => save({ ...settings, voice }) })
+  const choices = modelChoices({ saved: () => settings.models ?? {}, save: (models) => save({ ...settings, models }), folder: (a) => (a === 'agy' ? null : (accountsNow()[a] ?? null)) })
   agent = handleAgent({
     voice: filmVoice({
       labs,
@@ -638,6 +640,7 @@ app.whenReady().then(async () => {
     project: () => projectDir,
     data: app.getPath('userData'),
     reads: [SKILL_FROM],
+    chosen: choices.chosen,
     tell: (news) => tell(contents, 'agent:news', news),
     ask: async (name) => {
       const ask: Electron.MessageBoxOptions = { type: 'question', buttons: ['Stop and close', 'Keep working'], defaultId: 1, cancelId: 1, message: `${name} is still working on this film. Stop it and close the film?`, detail: 'What it finished is kept.' }
@@ -667,6 +670,7 @@ app.whenReady().then(async () => {
     online: () => net.isOnline(),
     key: { info: keys.info, window: keyIn },
     accounts: theirs,
+    models: choices,
     ask: async (box) => (await dialog.showMessageBox(win, box)).response,
     working: () => !!(agent?.busy() || studying?.busy()),
     tell: (p) => tell(contents, 'connect:progress', p),

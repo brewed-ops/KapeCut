@@ -38,9 +38,11 @@ export type AgentEvent =
 export type AgentAside = { kind: 'types'; file: string; text: string; over?: string } | { kind: 'thinks' } | { kind: 'thought'; text: string } | { kind: 'readies' } | { kind: 'waits'; why: 'offline' | 'busy' }
 /** stopped: by the user, a closed Project or quitting. settings: the user's or their company's own hooks or settings. old:
  *  the program does not know what KapeCut asks of it. silent: nothing came for too long. wrong-plan: the account's plan does
- *  not have this program. voice: the film's voice could not be made (ADR 0030). */
-type Failure = 'voice' | 'wrong-plan' | 'stopped' | 'not-installed' | 'settings' | 'old' | 'offline' | 'silent' | 'crashed'
+ *  not have this program. model: the account does not have the one that was picked. voice: the film's voice could not be made (ADR 0030). */
+type Failure = 'voice' | 'model' | 'wrong-plan' | 'stopped' | 'not-installed' | 'settings' | 'old' | 'offline' | 'silent' | 'crashed'
 export type Heard = AgentEvent
+/** What the user picked for one account (ADR 0036): a model, by its maker's own name for it, and how hard it thinks. */
+export type Choice = { model?: string; effort?: string }
 export type End = Extract<AgentEvent, { kind: 'needs-sign-in' | 'plan-used-up' | 'done' | 'failed' }>
 
 /** The names the user knows them by. */
@@ -56,6 +58,7 @@ export const failed = (agent: AgentName, reason: Exclude<Failure, 'voice'>, deta
     offline: `${name} could not reach the internet. Check your connection, then press Go on.`,
     silent: `${name} said nothing for a long time, so KapeCut stopped it. Press Go on to go on where it was.`,
     crashed: `${name} stopped before it was done. Press Go on to go on where it was.`,
+    model: `Your ${name} account cannot use the model that was picked. Pick another one under Your AI, then press Go on.`,
     'wrong-plan': `Your ${name} account’s plan does not work here. Use another account or another AI.`,
   }[reason]
   return { kind: 'failed', reason, message, detail }
@@ -64,6 +67,7 @@ export const failed = (agent: AgentName, reason: Exclude<Failure, 'voice'>, deta
 const SIGN_IN = /not logged in|\/login\b|(log|sign) ?in again|login (has )?expired|failed to authenticate|authentication_failed|authentication (required|failed)|invalid (api key|authentication)|\b401\b|oauth (token|session)/i
 const PLAN = /hit your .*(limit|cap|budget)|(?<!not your )usage limit|out of credits|credit balance|quota (limit )?(exceeded|reached|exhausted)|out of quota|RESOURCE_EXHAUSTED|spend (limit|cap)|exceeds your group.s budget/i
 const WRONG_PLAN = /to use codex with your chatgpt plan|upgrade to (plus|pro)\b|not have access to claude|claude code access has not been granted/i
+const MODEL = /issue with the selected model|\b(unknown|invalid|unsupported) model\b|\bmodel\b.{0,80}\b(is not supported|not supported when|does not exist|not (be )?found|not available|no access|not have access)/i
 const OLD = /unknown option|unknown agent|flags? provided but not defined|unexpected argument|unrecognized (option|subcommand)|invalid value .* for '--/i
 const SETTINGS = /\bhooks?\b|\b(error|invalid|failed|cannot|can.t|could not|required|denied|blocked|refused)\b.*\b(settings|config(uration)?|managed|policy|requirements|sandbox)\b/i
 export const OFFLINE = /unable to connect|ENOTFOUND|ECONNREFUSED|ETIMEDOUT|EAI_AGAIN|error sending request|stream disconnected|waiting for network|network is unreachable/i
@@ -76,6 +80,7 @@ export function meaning(agent: AgentName, words: string): End {
   if (PLAN.test(text)) return { kind: 'plan-used-up', message: `Your ${CALLED[agent]} plan is used up for now. Go on when it is back, or use another AI.` }
   if (WRONG_PLAN.test(text)) return failed(agent, 'wrong-plan') // before sign-in: Claude's words for it name /login too
   if (SIGN_IN.test(text)) return { kind: 'needs-sign-in', message: `Sign in to ${CALLED[agent]} to go on.` }
+  if (MODEL.test(text)) return failed(agent, 'model')
   const why = OLD.test(text) ? 'old' : SETTINGS.test(text) ? 'settings' : OFFLINE.test(text) ? 'offline' : 'crashed'
   const test = { old: OLD, settings: SETTINGS, offline: OFFLINE, crashed: /(?:)/ }[why]
   const line = lines.filter((l) => test.test(l)).pop()
@@ -249,14 +254,15 @@ export function reader(agent: AgentName, project: string, aside: (a: AgentAside)
  * settings is loaded: their lists of extra folders, allowed commands and servers would add to ours and let a run write
  * elsewhere. Their sign-in stays. job 'study' (#117): it looks at pictures of somebody else's video and writes what it sees, so it gets
  * what that takes and no more. limits: what Codex may reach, for a version that can be told (readsLimited).
+ * The last: the model the user picked, and for Codex and Google how hard it thinks; Claude hears that by effortEnv.
  */
-export function agentArgs(agent: ProgramName, os: Os, settings: string, job: 'film' | 'look' | 'ask' | 'study' = 'film', limits?: Reach): string[] {
+export function agentArgs(agent: ProgramName, os: Os, settings: string, job: 'film' | 'look' | 'ask' | 'study' = 'film', limits?: Reach, { model, effort }: Choice = {}): string[] {
   if (agent === 'claude') {
     // Claude has no sandbox on Windows, so no command there could be kept in the Project: file tools only.
     const tools = job === 'study' ? 'Read,Write' : `Read,Edit,Write,Glob,Grep${os === 'win' ? '' : ',Bash'}`
-    return ['-p', '--output-format', 'stream-json', '--verbose', ...(job === 'study' ? [] : ['--include-partial-messages']), '--permission-mode', 'acceptEdits', '--tools', tools, '--setting-sources', '', '--settings', settings, '--strict-mcp-config', '--disable-slash-commands', '--no-chrome']
+    return ['-p', '--output-format', 'stream-json', '--verbose', ...(job === 'study' ? [] : ['--include-partial-messages']), '--permission-mode', 'acceptEdits', '--tools', tools, '--setting-sources', '', '--settings', settings, '--strict-mcp-config', '--disable-slash-commands', '--no-chrome', ...(model ? ['--model', model] : [])]
   }
-  if (agent === 'agy') return agyArgs(limits!, os)
+  if (agent === 'agy') return [...agyArgs(limits!, os), ...(model ? [`--model=${effort ? `${model}-${effort}` : model}`] : [])] // its models have it in their name
   const config = [
     'approval_policy=never', // what the sandbox refuses stays refused: nobody is there to say yes
     // It has a temp folder of its own (agentEnv). A profile and --sandbox do not go together: with both, the profile is passed over.
@@ -267,9 +273,9 @@ export function agentArgs(agent: ProgramName, os: Os, settings: string, job: 'fi
     ...['hooks', 'apps', 'plugins', 'browser_use', 'computer_use'].map((f) => `features.${f}=false`),
     // The sandbox that asks for no administrator: the newest where Windows has it.
     ...(os === 'win' ? ['features.prefer_mxc=true', 'windows.sandbox=unelevated'] : []),
-    ...(job === 'ask' ? ['model_reasoning_effort=low'] : []), // a small change needs no long thought
+    ...(effort ? [`model_reasoning_effort=${effort}`] : job === 'ask' ? ['model_reasoning_effort=low'] : []), // a small change needs no long thought
   ]
-  return ['exec', '--json', ...(limits ? [] : ['--sandbox', 'workspace-write']), '--skip-git-repo-check', '--ignore-user-config', '--ignore-rules', '--color', 'never', ...config.flatMap((c) => ['-c', c]), '-']
+  return ['exec', '--json', ...(limits ? [] : ['--sandbox', 'workspace-write']), '--skip-git-repo-check', '--ignore-user-config', '--ignore-rules', '--color', 'never', ...(model ? ['--model', model] : []), ...config.flatMap((c) => ['-c', c]), '-']
 }
 
 /**
@@ -400,9 +406,9 @@ export function toolFolders(programs: (string | null)[], home: string, real: (pa
 
 /**
  * How long Claude thinks before it acts. At its own setting it planned a whole film for 142 of the 210 s before the first Scene (#118). In the
- * environment, as an older version passes over a name it does not know there and stops at a flag. The study keeps Claude's own.
+ * environment, as an older version passes over a name it does not know there and stops at a flag. The study keeps Claude's own. effort: the one the user picked, for all of them.
  */
-export const effortEnv = (job: 'film' | 'look' | 'ask' | 'study') => (job === 'study' ? {} : { CLAUDE_CODE_EFFORT_LEVEL: job === 'ask' ? 'low' : 'medium' })
+export const effortEnv = (job: 'film' | 'look' | 'ask' | 'study', effort?: string) => (effort ? { CLAUDE_CODE_EFFORT_LEVEL: effort } : job === 'study' ? {} : { CLAUDE_CODE_EFFORT_LEVEL: job === 'ask' ? 'low' : 'medium' })
 
 type Env = Record<string, string | undefined>
 // All an Agent gets of the user's environment (ADR 0024): what programs need to start, find their files and reach the internet. A key or token
@@ -415,7 +421,7 @@ const ITS = new RegExp(
     'DISPLAY|WAYLAND_DISPLAY|DBUS_SESSION_BUS_ADDRESS|BROWSER', // Linux: the sign-in page and where a sign-in is kept
     '(HTTPS?|ALL|NO|FTP)_PROXY|SSL_CERT_(FILE|DIR)|CURL_CA_BUNDLE|REQUESTS_CA_BUNDLE|GIT_SSL_CAINFO|NODE_EXTRA_CA_CERTS|NODE_USE_SYSTEM_CA|NODE_OPTIONS',
     '(NVM|FNM|VOLTA|ASDF|MISE|NODENV|BUN|PNPM|HOMEBREW)_(DIR|BIN|HOME|DATA_DIR|ROOT|INSTALL|PREFIX|MULTISHELL_PATH)', // where a version manager has the programs
-    'STAND_IN(_DIR|_STREAMS|_HOME)?', // our tests' own Agent
+    'STAND_IN(_DIR|_STREAMS|_HOME|_MODELS)?', // our tests' own Agent
   ].join('|')})$`,
   'i',
 )

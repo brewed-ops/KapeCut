@@ -72,6 +72,21 @@ if (process.argv.at(-1) === '--version') {
   process.exit(0)
 }
 
+// The models, when KapeCut asks (ADR 0036): what STAND_IN_MODELS has for it, or none. Claude's answers and Codex's come by the line.
+if (process.argv[2] === 'app-server' || process.argv.includes('--input-format')) {
+  const all = JSON.parse(process.env.STAND_IN_MODELS ?? '{}')
+  if (process.argv[2] === 'app-server' ? !all.codex : !all.claude) process.exit(1)
+  process.stdin.setEncoding('utf8').on('data', (lines) => {
+    for (const line of lines.trim().split('\n')) {
+      const { id, method, type } = JSON.parse(line)
+      if (type === 'control_request') say({ type: 'control_response', response: { subtype: 'success', response: { models: all.claude } } })
+      if (method === 'initialize') process.stdout.write(`${JSON.stringify({ id, result: {} })}\n`)
+      if (method === 'model/list') process.stdout.write(`${JSON.stringify({ id, result: { data: all.codex } })}\n`)
+    }
+  })
+  await new Promise(() => {})
+}
+
 let text = ''
 for await (const chunk of process.stdin.setEncoding('utf8')) text += chunk
 // What a run is for (#118): its instructions are the first line of the text. Both are noted beside got.json, one line for each.

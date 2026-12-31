@@ -1,6 +1,7 @@
 import type { AgentName, ProgramName } from '../../main/agents'
 import type { Problem, Progress, State } from '../../main/connect'
 import type { Connected } from '../../main/connect-bridge'
+import type { Model, Models } from '../../main/models'
 import type { KeyInfo, KeyProblem } from './services'
 
 // What Connect your AI says (#112), in plain words: no program, terminal or command is named.
@@ -29,6 +30,19 @@ export const readOn = new Date(`${READ}T00:00:00Z`).toLocaleDateString('en-GB', 
 export const accountSays = (now: Connected | null, agent: AgentName | null | undefined) => {
   const its = now?.accounts.filter((a) => a.agent === agent) ?? []
   return its.length > 1 ? its.find((a) => a.used)!.name : ''
+}
+
+const EFFORTS: Record<string, string> = { none: 'None', low: 'Low', medium: 'Medium', high: 'High', xhigh: 'Extra high', max: 'Max', ultra: 'Ultra' }
+/** How hard it thinks, in words. One that is not known here is shown as its maker calls it. */
+export const effortSays = (effort: string) => EFFORTS[effort] ?? `${effort[0].toUpperCase()}${effort.slice(1)}`
+/** The model that works: the picked one, else the one its maker takes by itself, when it says which. */
+export const modelNow = (all: Models | null): Model | undefined => all?.models.find((m) => (all.chosen.model ? m.id === all.chosen.model : m.auto))
+/** The model and how hard it thinks, for beside the name of the AI. '' while that is not known. */
+export function modelSays(now: Connected | null, all: Models | null): string {
+  if (now?.used === 'key') return now.key && now.key.name !== now.key.model ? now.key.model : ''
+  const model = modelNow(all)
+  const effort = all?.chosen.effort ?? model?.effort
+  return [model?.name ?? all?.chosen.model, model?.efforts.length && effort && effortSays(effort)].filter(Boolean).join(', ')
 }
 
 const NOT: Record<Exclude<State, 'ready'>, string> = { 'not-here': 'not on this computer', missing: 'not signed in', 'signed-out': 'not signed in', 'wrong-plan': 'needs another plan', unknown: 'could not be checked' }

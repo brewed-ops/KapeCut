@@ -37,6 +37,7 @@ KapeCut shows this list under **What's new**, in this order. How to write it: [d
 ### More AIs to choose from
 
 - **Google, with your own Google account.** Pick it next to ChatGPT and Claude.
+- **Pick the model and how hard it thinks.** Press your AI's name and choose from the models your account has. The one at work is always in sight.
 - **Or an API key.** DeepSeek, Gemini, OpenRouter, Grok or another service. Most are paid per use. Gemini has some free use.
 - **Two plans of the same AI.** Add both ChatGPT or both Claude accounts in Settings and pick which one KapeCut uses. When one runs out, it offers the other.
 - **Your key stays yours.** You type it in a window of its own, your computer keeps it, and it goes to that service only.

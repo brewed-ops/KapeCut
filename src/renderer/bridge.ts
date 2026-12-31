@@ -5,6 +5,7 @@ import type { LookAt, LookJob } from './agent/look-job'
 import type { AheadAnswer, AheadAsk, AheadKept } from './viewer/ahead-job'
 import type { Problem, Progress } from '../main/connect'
 import type { Connected } from '../main/connect-bridge'
+import type { Models } from '../main/models'
 import type { EditRole, MenuModel, RunFromMenu } from '../main/menu'
 import type { Packing } from '../main/pack'
 import type { FoundPack, InstallAs } from '../main/pack-bridge'
@@ -360,6 +361,10 @@ export type Bridge = {
     nameAccount(agent: AgentName, id: string | null, name: string): Promise<void>
     /** Asks first. False: it stays. */
     removeAccount(agent: AgentName, id: string): Promise<boolean>
+    /** The models the account in use of that AI has (ADR 0036). Its program is asked, so it takes a moment. */
+    models(agent: AgentName): Promise<Models>
+    /** Keeps the user's pick for that account. null: KapeCut and the program decide. */
+    model(agent: AgentName, model: string | null, effort: string | null): Promise<Models>
     stop(): Promise<void>
     onProgress(cb: (p: Progress) => void): void
   }
