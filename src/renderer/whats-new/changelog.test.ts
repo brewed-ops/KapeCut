@@ -31,8 +31,7 @@ test('every version of CHANGELOG.md has a date and lines, newest first, down to 
 
 test('what waits for the next version is shown to nobody', () => {
   const waiting = versionsOf(`## Unreleased\n\n- **A.** a\n\n${text}`)
-  expect(waiting[0].version).toBe('Unreleased')
-  for (const since of [null, '0.1.0']) expect(versionsSince(waiting, since, version)).toEqual(versionsSince(all, since, version))
+  expect(waiting).toEqual(all)
 })
 
 test('0.10.0 is newer than 0.9.9', () => {
