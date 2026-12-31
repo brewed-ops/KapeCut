@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest'
-import { plainEntry, type SceneEntry } from '../viewer/strips'
+import { plainEntry, readStrip, type SceneEntry, type Strip } from '../viewer/strips'
 import { sceneLayout } from '../viewer/scene-layout'
 import { stripOf } from '../viewer/strips'
 import { atSpeed, followed, heldAt, lasting, reach, speedReach, split, trimmed, withEdge } from './strip-edits'
@@ -133,4 +133,24 @@ test('a hold goes in at a Frame: the film shows that Frame longer, and is otherw
   const join = { kind: 'fade' as const, length: 0.2 }
   expect(heldAt({ file: 'a.html', speed: 2, join }, TOTAL, FPS, 0, 1)!.strips).toEqual([{ file: 'a.html', hold: 0, length: 1, join }, { file: 'a.html', speed: 2 }]) // it comes in as the Scene did
   expect(heldAt({ file: 'a.html', hold: 1, length: 1 }, TOTAL, FPS, 5, 1)).toBeUndefined()
+})
+
+describe('a Strip with an effect that was trimmed past it stays one KapeCut can read', () => {
+  const good = (list: Strip[]) => list.forEach((s, i) => expect(() => readStrip(s, i), JSON.stringify(s)).not.toThrow())
+  const [early, late]: Strip[] = [
+    trimmed({ file: 'a.html', effects: [{ kind: 'shake', to: 1 }, { kind: 'zoom-in', to: 1 }] }, 10, FPS, 'start', 60), // over before what plays
+    trimmed({ file: 'a.html', effects: [{ kind: 'zoom-in', from: 6 }, { kind: 'blur', from: 6 }] }, 10, FPS, 'end', -180), // it would come after it
+  ]
+  test('after Split', () => [early, late].forEach((s) => good(split(s, 10, FPS, 60)!)))
+  test('after Hold picture', () => [early, late].forEach((s) => good(heldAt(s, 10, FPS, 60, 1)!.strips)))
+  test('and what is trimmed off comes back with its effect', () => {
+    const [one] = split(early, 10, FPS, 60)!
+    expect(plainEntry(trimmed(one, 10, FPS, 'start', -60))).toMatchObject({ effects: [{ kind: 'shake', to: 1 }, { kind: 'zoom-in', to: 1 }] })
+  })
+})
+
+test('a held picture has the colour and the effects of the clip around it', () => {
+  const { strips, hold } = heldAt({ file: 'a.html', color: { look: 'warm-day' }, effects: [{ kind: 'vignette' }] }, 10, FPS, 60, 1)!
+  expect(strips.map((s) => s.color)).toEqual(Array(3).fill({ look: 'warm-day' }))
+  expect(strips[hold].effects).toMatchObject([{ kind: 'vignette' }])
 })

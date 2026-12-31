@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest'
-import { split } from '../timeline/strip-edits'
+import { heldAt, split } from '../timeline/strip-edits'
 import { EFFECTS, MOST_FLASHES, type Effect, type EffectKind } from './effects'
 import { parseProject } from './project'
 import { sceneLayout, type SceneState } from './scene-layout'
-import { plainEntry, type Strip } from './strips'
+import { plainEntry, readStrip, type Strip } from './strips'
 
 const a = { file: 'a.html', total: 3 }
 const near = (n: number) => expect.closeTo(n, 9)
@@ -117,4 +117,39 @@ it('flashes: one effect stays under the limit, two together or a flash join besi
   // Four flash joins on cuts a quarter of a second apart.
   const short = { file: 'a.html', total: 0.25, join: { kind: 'flash', length: 0.2 } } as const
   expect(film([short, short, short, short, short])).toBeCloseTo(8 / 30, 5)
+})
+
+describe('Hold picture', () => {
+  type Seen = { kind: string; amount: number; at: number; pr: number; on: number }
+  const seen = (layout: ReturnType<typeof film>, f: number) => (layout.drawnAt(f / 30)?.pictures.in.effects ?? []) as Seen[]
+  /** What of each makes the picture: how much there is of one that comes or goes softly is in its amount on the hold. */
+  const looks = (list: Seen[]) => list.filter((e) => e.amount * e.on > 0).map(({ kind, amount, at, pr, on }) => [kind, ...(EFFECTS[kind as EffectKind].grows ? [amount, pr] : [amount * on, at])].map((v) => (typeof v === 'number' ? Math.round(v * 1e4) + 0 : v)))
+  const strips: Strip[] = [{ file: 'a.html' }, { file: 'a.html', from: 0.5, to: 2.5, speed: 2 }, { file: 'a.html', from: 1, speed: 0.5 }]
+  const whens = [{}, { from: 1.2 }, { to: 1.7 }, { from: 1.2, to: 1.7 }, { to: 0.2 }]
+  it('begins as the film is at that moment, with every effect, and the film goes on from there', () => {
+    for (const kind of Object.keys(EFFECTS) as EffectKind[]) for (const strip of strips) for (const when of whens) for (const at of [0, 9, 13, 20]) {
+      if (['hide', 'spotlight', 'mirror'].includes(kind)) continue // their slider is a size or a place, no strength
+      const whole: Strip = { ...strip, effects: [{ kind, ...when }] }
+      const was = film([{ ...whole, total: 3 }])
+      const { strips: next, hold } = heldAt(whole, 3, 30, at, 1)!
+      const now = film(next.map((s) => ({ ...s, total: 3 })))
+      const first = Math.round(now.sceneStart(hold) * 30)
+      const text = `${kind} ${JSON.stringify([strip, when])} at ${at}`
+      expect(looks(seen(now, first)), text).toEqual(looks(seen(was, at)))
+      if (!at || seen(was, at).some((e) => e.on < 1)) continue // one cut as it comes or goes loses that softness after the cut (splitEffects)
+      for (const f of [at + 1, was.frames - 1]) if (f < was.frames) expect(looks(seen(now, f + 30)), `${text}, then ${f}`).toEqual(looks(seen(was, f)))
+    }
+  })
+  it('a slow zoom waits while the picture is held', () => {
+    const { strips: next, hold } = heldAt({ file: 'a.html', effects: [{ kind: 'zoom-out', amount: 1 }] }, 3, 30, 45, 2)!
+    const now = film(next.map((s) => ({ ...s, total: 3 })))
+    expect(seen(now, 45)[0].pr).toBeCloseTo(0.5, 5)
+    expect(seen(now, 104)[0].pr).toBeCloseTo(0.5, 5)
+    expect(readStrip(next[hold], 0)).toBe(next[hold])
+  })
+})
+
+it('a slow zoom that was over before the Strip was trimmed to begin is all there from its first Frame', () => {
+  const layout = film([{ ...a, from: 2, effects: [{ kind: 'zoom-in', to: 1 }] }])
+  expect([0, 1, 20].map((f) => layout.drawnAt(f / 30)!.pictures.in.effects[0].pr)).toEqual([1, 1, 1])
 })
