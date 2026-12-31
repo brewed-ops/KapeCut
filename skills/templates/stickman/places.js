@@ -497,7 +497,7 @@
           SET.plant(g, 1.75, 0, 0.75, t)
           SET.rug(g, 0, SUN)
         })
-        cam.layer(g, 0.86, () => crowd(g, t, { y: 0.01, n: o.crowd ?? 1, size: 0.72, seed: 5, speed: 0.13 }))
+        cam.layer(g, 0.86, () => crowd(g, t, { y: 0.01, n: o.crowd ?? 0, size: 0.72, seed: 5, speed: 0.13 }))
       },
       front(g, t, cam) { cam.layer(g, 1.4, () => { SET.plant(g, -1.0, -1.8, 1.1, t); SET.plant(g, 1.05, -1.95, 1.0, t + 2) }) },
     },

@@ -58,7 +58,7 @@ Each person has its own outline (hat or hair) AND its own colour, so it is known
 
 `[name, from, to, { more }]`, in seconds from the Part's own `from`. Start an act before 0 when it is already going on as the shot begins. Acts of the legs follow each other and may not overlap. Everything else lies over them, and may overlap.
 
-**Legs**
+**Legs**. Who comes in from outside has `start` in the first of them: `['walk', 0, 1.6, { start: -1.75, to: 0.2 }]`. The box of a Part always lies in the picture, in every format: put it where the person ends up. 2.2 is outside in all of them.
 
 | Act | Time | More |
 |---|---|---|
@@ -110,14 +110,14 @@ Each person has its own outline (hat or hair) AND its own colour, so it is known
 | `park` | `treeAt`, `benchAt`, `bench: false`, `crowd`, `sky` |
 | `hill` | `sky`, `stars`, `glow` |
 | `bedroom` | `wall`, `floor`, `windowAt`, `bedAt`, `sky`, `stars` |
-| `office` | `wall`, `floor`, `crowd`. Put desks in yourself |
+| `office` | `wall`, `floor`, `crowd` (0; 1 or 2 for a wide shot). Put desks in yourself |
 | `shop` | `wall`, `floor`. Put the counter in yourself |
 
 `sky` is a function that draws the sun or the moon: `() => SET.sun(g, x, y, 0.2, t)`, `SET.moon(g, x, y, 0.24, 1)`; y about `motion.top() - 0.44`.
 
 What stands about is in `motion.SET`, first `g`, then x, then y where it can hang or stand anywhere: `desk(g, x)`, `laptop(g, x, 0.425)`, `chair(g, x)`, `bed(g, x)`, `counter(g, x)`, `bench(g, x, 0, w)`, `ladder(g, x, 0, top)`, `shelf(g, x, y)`, `picture(g, x, y)`, `lamp(g, x, y)`, `plant(g, x, 0, h, t)`, `rug(g, x)`, `tree(g, x, 0, h, t)`, `bush(g, x)`, `fence(g, x0, x1)`, `lamppost(g, x)`. Behind the people: draw it before `motion.people`. In front of their legs, like a desk or a counter: after.
 
-A person on a chair: the chair 0.19 behind its x. The desk's middle 0.49 before it, `type` at `[x + 0.39, 0.45]`.
+A person on a chair: the chair 0.19 behind its x. The desk's middle 0.49 before it, `type` at `[x + 0.39, 0.45]`. The laptop shines on whoever is before it: `laptop(g, x, 0.425, 1, 0)` turns it off when they get up. Nobody walks through furniture: who gets up from a desk leaves to the other side, or the next shot begins somewhere else.
 
 **Any other place** is built from five depths, each with one job. Leave none out:
 
@@ -130,7 +130,7 @@ cam.layer(g, 1, () => { SET.ground(g); /* 2 or 3 large things that say where we 
 cam.layer(g, 1.45, () => SET.leaves(g, t))                             // before the lens: dark, at the lower edge
 ```
 
-Indoors `SET.wall(g, wall, floor)` takes the place of the first four, with one `SET.window(g, x, y, w, h, () => ...)` to the outside. The place is known by one large thing that is found nowhere else (a boat's mast, an oven, a blackboard), at least 0.8 high, drawn by you. Something in it always moves a little. Leave 1 U free where they act.
+Indoors `SET.wall(g, wall, floor)` takes the place of the first four, with one `SET.window(g, x, y, w, h, () => ...)` to the outside. The place is known by one large thing that is found nowhere else (a boat's mast, an oven, a blackboard), at least 0.8 high, drawn by you. Draw everything on the ground down to y -2.6, or 9:16 shows its lower edge. The sun or the moon is not on the side where a close-up has its head. Something in it always moves a little. Leave 1 U free where they act.
 
 **Any other thing**, small or large: `motion.shape(g, points, { fill, w })`, `motion.box(g, x, y, w, h, { fill })`, `motion.oval(g, x, y, rx, ry, { fill })`, `motion.stroke(g, points, { w })`. One outline of 0.026, one flat colour out of the table, two or three lines inside at 0.013 to 0.018, no more. Shade only by `motion.dots`. It is known by its outline alone: look at it once in black. As a thing for the hands it is a function in the Part: `thing: (g, w, h, color, t) => ...`, drawn round 0, 0 in a box w by h. A thing that matters is drawn larger than it is, 0.2 or more. When points move, give `seed: 7`, any number of its own, or the line flickers.
 

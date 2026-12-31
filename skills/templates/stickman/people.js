@@ -375,12 +375,13 @@
     return part === 'feet' ? [b.x, b.y] : b.head
   }
 
-  /** How p stands before its first act. */
+  /** How p stands before its first act: where its Part is, or where its first act of the legs comes in from (`start`, off the picture). */
   const start = (p) => {
     const m = p.m
     const dir = p.part.facing === 'left' ? -1 : 1
     p.turns = [[-99, dir]]
-    const S = { x: p.start.x, y: p.start.y, dir, seed: p.seed, at: -9, how: 'stand', kick: 0, feet: [flat(p.start.x + STEP * m * dir, p.start.y), flat(p.start.x - STEP * m * dir, p.start.y)] }
+    const x = p.acts.find((a) => LEGS[a.name])?.start ?? p.start.x
+    const S = { x, y: p.start.y, dir, seed: p.seed, at: -9, how: 'stand', kick: 0, feet: [flat(x + STEP * m * dir, p.start.y), flat(x - STEP * m * dir, p.start.y)] }
     p.segs = [{ from: -1e9, to: 1e9, pose: standing(S, m) }]
     return S
   }
@@ -435,7 +436,7 @@
   const target = (world, p, S, a, next) => {
     const ref = a.go
     if (typeof ref === 'number') return ref
-    if (ref === undefined) return S.x
+    if (ref === undefined) return a.start === undefined ? S.x : p.start.x
     const goal = Array.isArray(ref) ? ref : place(world, ref, a.to)
     const thing = world.things.get(ref)
     const wide = thing ? thing.w / 2 : 0
@@ -502,7 +503,7 @@
     const d = p.turns.findLast(([at]) => at <= a.when)[1]
     const m = p.m
     let best = [9, 0]
-    for (let c = 0; c <= 1; c += 0.04) {
+    for (let c = 0; c <= (a.name === 'take' ? 0.2 : 1); c += 0.04) { // for a thing out of a hand nobody goes down
       const lean = 1.0 * c
       const [sx, sy] = [l.x + d * sin(lean * 1.15) * SPINE * m, l.y + (l.hip - 0.17 * c + cos(lean * 1.15) * SPINE) * m]
       const low = goal[1] - thing.h * (thing.w < SMALL ? 0 : 0.36)
@@ -908,7 +909,7 @@
       const a = PI * (-0.12 + (1.24 * i) / 15)
       const r = HEAD + (i % 2 ? 0.055 : 0.01)
       return [cos(a) * r - d * 0.012, sin(a) * r]
-    }).concat([[-d * 0.09, 0.05], [0, 0.088], [d * 0.09, 0.07]]), { fill: c, w, curved: true, seed: 23 }),
+    }).concat([[-d * 0.105, 0.03], [-d * 0.075, 0.1], [d * 0.01, 0.112], [d * 0.09, 0.09]]), { fill: c, w, curved: true, seed: 23 }),
     short: (g, d, c, w) => shape(g, [...Array.from({ length: 9 }, (_, i) => [cos(PI * (i / 8)) * (HEAD + 0.008), sin(PI * (i / 8)) * (HEAD + 0.012) + 0.002]), [-0.125, -0.012 * d], [-0.07, 0.078], [d * 0.04, 0.09], [0.125, 0.03 + 0.01 * d]], { fill: c, w, curved: true, seed: 24 }),
   }
   const HAT = {

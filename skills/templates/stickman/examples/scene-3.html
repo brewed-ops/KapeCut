@@ -21,11 +21,11 @@
         [
           { id: 'park', lane: 'camera', label: 'the park', from: 0, to: 3, see: [-0.2, 0.8], zoom: 1, narrow: { see: [-0.12, 0.8], zoom: 0.8 }, push: 0.05, hits: [[1.62, 0.02]] },
           { id: 'near', lane: 'camera', label: 'close on the courier', from: 3, who: 'courier', see: [0.2, -0.14], zoom: 2.05, narrow: { see: [-0.04, -0.06], zoom: 1.75 }, push: 0.06 },
-          { id: 'kid', lane: 'layout', label: 'the kid', color: '#ff5436', wear: { top: 'scarf', hair: 'tuft' }, from: 0, ...at(-2.3), acts: [['carry', 0, 0, { thing: 'bulb' }], ['happy', -1, 0.9], ['sad', 1.9, 6], ['run', -0.5, 1.1, { to: -1.1 }], ['trip', 1.1, 6, { stay: true }], ['lose', 1.2, 1.5, { thing: 'bulb', to: 'courier', high: 0.75 }]] },
+          { id: 'kid', lane: 'layout', label: 'the kid', color: '#ff5436', wear: { top: 'scarf', hair: 'tuft' }, from: 0, ...at(-0.6), acts: [['carry', 0, 0, { thing: 'bulb' }], ['happy', -1, 0.9], ['sad', 1.9, 6], ['run', -0.5, 1.1, { start: -2.3, to: -1.1 }], ['trip', 1.1, 6, { stay: true }], ['lose', 1.2, 1.5, { thing: 'bulb', to: 'courier', high: 0.75 }]] },
           { id: 'courier', lane: 'layout', label: 'the courier', color: '#1fa594', wear: { top: 'shirt', hat: 'cap', bag: '#8e5bd0' }, from: 0, ...at(0.72, 0, 0.46, 1.06), facing: 'left', acts: [
             ['look', 0.1, 1.2, { at: 'kid' }], ['surprised', 1.25, 2.4], ['look', 1.25, 2.5, { at: 'bulb' }], ['jump', 1.55, 2.95, { up: 0, high: 0.24 }], ['catch', 1.65, 2.9, { thing: 'bulb' }], ['scared', 2.7, 3.9], ['look', 3.1, 6, { at: 'us' }], ['happy', 3.9, 6],
           ] },
-          { id: 'bulb', lane: 'layout', label: 'the bulb', from: 0, ...at(-2, 0.3, 0.2, 0.31), thing: 'bulb', color: '#ffc531' },
+          { id: 'bulb', lane: 'layout', label: 'the bulb', from: 0, ...at(0.45, 0.4, 0.2, 0.31), thing: 'bulb', color: '#ffc531' },
           { id: 'day', lane: 'type', text: 'DAY\n6', was: 'DAY\n5', from: 0, to: 3, ...day(), color: '#ff5436' },
           { id: 'line-1', lane: 'type', text: 'It goes *very well*.', from: 0.4, to: 3, ...line(), color: '#fff3d6', ease: 'pop' },
           { id: 'line-2', lane: 'type', text: 'It goes *all right*.', from: 3.2, to: 20, ...line(), color: '#fff3d6', ease: 'pop' },
