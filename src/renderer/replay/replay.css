@@ -7,14 +7,15 @@
 #replay:disabled svg { opacity: 0.4; }
 #replay:focus-visible { outline: 1.5px solid var(--accent); outline-offset: 1px; }
 [data-replay] #replay { border-color: var(--accent); color: var(--accent); }
-@container timeline (width < 800px) {
+/* That it is a replay is said beside the clock, never over the picture: in one word where that row is short. */
+@container (width < 760px) {
   #replay-state span { display: none; }
   #replay-state::after { content: 'Replay'; }
 }
 #replay-state { color: var(--text); text-transform: uppercase; letter-spacing: var(--track-caps); font-size: 10px; line-height: var(--lead-label); }
 [data-replay] #replay-state::before { content: ''; display: inline-block; width: 7px; height: 7px; margin-right: 6px; border-radius: 50%; background: var(--accent); }
 main:not([data-replay]) #replay-state, [data-replay] :is(#play-state, #frame-no) { display: none; } /* the Frame makes room for the longer words */
-[data-replay] #clock { overflow: hidden; } /* never over the transport */
+[data-replay] #clock { min-width: max-content; } /* never over the transport */
 
 /* The Stage: empty but for the key, then the pieces as they come in. */
 #replay-stage { position: absolute; inset: 0; z-index: 1; pointer-events: none; } /* over the Note marks, under the cursors */
@@ -25,13 +26,6 @@ main:not([data-replay]) #replay-state, [data-replay] :is(#play-state, #frame-no)
 #replay-stage .key { padding: 12px 20px 13px; border: 0; border-radius: 8px; background: var(--keycap); box-shadow: 0 5px 0 var(--keycap-edge); color: var(--on-crew); font: 600 15px/var(--lead-label) var(--mono); cursor: pointer; }
 #replay-stage .key:focus-visible { outline: 2px solid var(--accent); outline-offset: 7px; }
 #replay-stage .key.down { translate: 0 4px; background: var(--accent); color: var(--bg); box-shadow: 0 1px 0 var(--keycap-edge); }
-
-/* The Stage's title row while the Crew builds says that it is a replay. The row's own words and tools, which take no click before the film plays, make room for it. */
-#replay-now { flex: 1 1 0; min-width: 0; display: flex; justify-content: flex-end; }
-main:not(:is([data-replay='press'], [data-replay='build'], [data-replay='back'])) #replay-now, :is([data-replay='press'], [data-replay='build'], [data-replay='back']) #view .titlebar > :not(.title, #replay-now) { display: none; }
-#replay-now .badge { flex: none; display: flex; align-items: center; color: var(--text); font: 600 11px/var(--lead-label) var(--mono); white-space: nowrap; }
-#replay-now .badge::before { content: ''; width: 6px; height: 6px; margin-right: 6px; border-radius: 50%; background: var(--accent); }
-@container (width < 400px) { #replay-now .badge span { display: none; } }
 
 /* The burst (ADR 0026): the film leaves its panel for the whole window, in the top layer, where it stays while it plays. */
 #stage:popover-open { position: fixed; inset: 50% auto auto 50%; margin: 0; padding: 0; border: 0; max-width: none; max-height: none; overflow: hidden; transform-origin: 50% 50%; }

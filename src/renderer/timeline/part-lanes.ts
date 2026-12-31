@@ -10,6 +10,9 @@ import { partRows } from './part-rows'
 const CLEAR = 13 // px from an end of a clip to the middle of a point: a trim handle and half a point
 const TINY = 2 * CLEAR + 12 // px: a clip narrower than this has no room for a press beside its points, so it gets theirs
 
+/** What a row of the Timeline is called beside it. */
+export const rowName = (lane: string) => ({ over: 'on top', scenes: 'clips' })[lane] ?? lane
+
 /**
  * The Part Lanes (#72, ADR 0009): a row per kind of Part in #part-lanes, between the Scene strips and the Audio lanes,
  * with a clip per Part; Parts of a Lane that are on together get a row of it each (part-rows.ts). Shown once a Scene has

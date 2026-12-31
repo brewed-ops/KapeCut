@@ -2,7 +2,7 @@ import type { Board } from '../crew/unsaved-ui'
 import { $ } from '../dom'
 import type { FilmPart } from '../viewer/parts'
 import { rulerTicks } from '../viewer/timeline'
-import { wirePartLanes } from './part-lanes'
+import { rowName, wirePartLanes } from './part-lanes'
 import { wireToCome, type Coming } from './to-come'
 
 /**
@@ -31,7 +31,7 @@ export function wireFirst(fps: number, pen: Board['pen']) {
     comes.place(px)
     const top = track.getBoundingClientRect().top
     labels.replaceChildren(...[...track.querySelectorAll<HTMLElement>('[data-lane]:not([hidden])')].map((row) => {
-      const [el, r] = [Object.assign(document.createElement('span'), { textContent: row.dataset.lane }), row.getBoundingClientRect()]
+      const [el, r] = [Object.assign(document.createElement('span'), { textContent: rowName(row.dataset.lane!) }), row.getBoundingClientRect()]
       el.style.top = `${r.top - top}px`
       el.style.height = `${r.height / (Number(row.style.getPropertyValue('--rows')) || 1)}px`
       el.style.setProperty('--lane', `var(--crew-${row.dataset.lane}, var(--accent))`)

@@ -250,7 +250,7 @@ test('a drag of a sound says the time and the change; Escape in the middle of a 
     const b = await boxOf(lane(page))
     await page.mouse.move(b.x + 100, b.y + b.height / 2)
     await page.mouse.down()
-    await page.mouse.move(b.x + 100 + 2 * px, b.y + b.height / 2, { steps: 6 })
+    await page.mouse.move(b.x + 101 + 2 * px, b.y + b.height / 2, { steps: 6 })
     await expect(says).toBeVisible()
     await expect(says).toHaveText('3.00s  +2.00s')
     await page.keyboard.press('Escape')

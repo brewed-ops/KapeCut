@@ -84,10 +84,6 @@ export function wireReplay(o: Wiring) {
   layer.innerHTML = `<canvas class="film" aria-hidden="true" hidden></canvas><div class="cover"><span class="eyebrow">Empty Stage</span><button class="key" aria-label="${KEY}: replay the build">${KEY} \u21b5</button><p class="offer">to replay the build</p></div>`
   stage.append(layer)
   const rows = wireReveal(() => false, crew.still) // only which are in view: a replay never scrolls
-  // That this is a replay: in the row under the picture, never over the picture
-  const now = Object.assign(document.createElement('div'), { id: 'replay-now' })
-  now.innerHTML = '<span class="badge">Replay<span>, crew building</span></span>'
-  $('note-tools').parentElement!.append(now)
   // Round the film once it fills the window: its own colours, far out of focus
   const ground = Object.assign(document.createElement('canvas'), { id: 'replay-ground', width: 32, height: 18, ariaHidden: 'true', popover: 'manual' })
   document.body.append(ground)

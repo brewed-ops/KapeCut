@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test'
 import { launch } from './launch'
+import { crewTab } from './menu'
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -22,13 +23,14 @@ async function open(files: Record<string, string>, run: (page: Page, dir: string
   const { app, page } = await launch({ project: dir })
   try {
     await page.setViewportSize({ width: 1440, height: 900 })
+    await crewTab(page, 'Code')
     await run(page, dir)
   } finally {
     await app.close()
     rmSync(dir, { recursive: true, force: true, maxRetries: 10 })
   }
 }
-const code = (page: Page) => page.getByRole('region', { name: 'Code' })
+const code = (page: Page) => page.locator('#code')
 const lines = (page: Page) => code(page).locator('.ln')
 const shown = async (page: Page) => (await lines(page).allTextContents()).join('\n')
 /** What Copy puts on the clipboard, without touching the user's own. */

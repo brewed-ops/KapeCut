@@ -150,7 +150,8 @@ test('the steps: the key is there at once, clips are carried in, all lie in thei
     await pass(page, 0.3)
     expect(await step(page)).toBe('build')
     await expect(page.locator('#crew-layer')).toBeVisible()
-    await expect(page.locator('#replay-now .badge')).toHaveText('Replay, crew building')
+    await expect(page.locator('#replay-state')).toHaveText('Replay, crew building')
+    await expect(page.locator('#replay-state')).toBeVisible()
     await pass(page, 0.8) // the first Scene lies there, as long as it is; the second comes later
     expect(await clips(page)).toContain('one')
     expect(await clips(page)).not.toContain('two')
@@ -435,7 +436,8 @@ test('with reduced motion nothing flies: clips fade in whole, and the Stage open
     await expect(page.locator('#crew-layer')).toBeHidden()
     await expect(page.locator('#replay-stage .cover')).toBeHidden()
     await expect(page.locator('#replay-stage .film')).toBeVisible()
-    await expect(page.locator('#replay-now .badge')).toHaveText('Replay, crew building')
+    await expect(page.locator('#replay-state')).toHaveText('Replay, crew building')
+    await expect(page.locator('#replay-state')).toBeVisible()
     await pass(page, 6.7)
     expect(await step(page)).toBe('play')
     expect(await full(page)).toBe(false) // it plays in its panel

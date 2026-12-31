@@ -27,7 +27,7 @@ import { wireActs } from './acts'
 import { wireStretches } from './stretch-lane'
 import { wirePartDrag, type SoundsAlong } from './part-drag'
 import { partName, type PartEdits } from './part-edits'
-import { wirePartLanes } from './part-lanes'
+import { rowName, wirePartLanes } from './part-lanes'
 import { wirePartPoints } from './part-points'
 import type { PartMove } from './part-times'
 import { NEAR, NO_KEYS } from './press'
@@ -204,7 +204,7 @@ export function wireTimeline(fps: number, tr: ReturnType<typeof createTransport>
     const sounds = [...lanes.children]
     labels.replaceChildren(
       ...[...track.querySelectorAll<HTMLElement>('[data-lane]:not([hidden])')].flatMap((row) => {
-        const el = Object.assign(document.createElement('span'), { textContent: { over: 'on top', scenes: 'clips' }[row.dataset.lane!] ?? row.dataset.lane })
+        const el = Object.assign(document.createElement('span'), { textContent: rowName(row.dataset.lane!) })
         const r = row.getBoundingClientRect()
         el.style.top = `${r.top - top}px`
         const high = r.height / (Number(row.style.getPropertyValue('--rows')) || 1)

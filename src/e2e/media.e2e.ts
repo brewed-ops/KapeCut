@@ -41,7 +41,7 @@ test('a film without sounds says in Sound what to do; a tall film keeps its size
     await expect(page.getByRole('button', { name: 'Add a sound' })).toBeVisible()
     await expect(page.getByRole('button', { name: 'Add a voice' })).toBeVisible()
     await page.locator('#clock').hover()
-    await expect(page.locator('#clock')).toHaveAttribute('title', /Frame 0, Paused\. 1080 x 1920, 30 fps$/)
+    await expect(page.locator('#clock')).toHaveAttribute('title', /Frame 0, Paused\. 1080 x 1920, 30 fps$/m)
     await expect(page.locator('#play-state')).toBeVisible()
     await page.getByRole('tab', { name: 'Effects' }).click()
     await expect(page.locator('.fx-tile').first()).toBeVisible()

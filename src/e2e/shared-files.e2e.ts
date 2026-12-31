@@ -53,6 +53,7 @@ test('what the AI keeps for itself opens no Scene again; a file a Scene has aske
   const old = () => page.evaluate(() => !!(document.querySelector<HTMLIFrameElement>('iframe[data-scene]')!.contentWindow as Marked).old)
   try {
     await page.evaluate(() => void ((document.querySelector<HTMLIFrameElement>('iframe[data-scene]')!.contentWindow as Marked).old = true))
+    await page.locator('#files-all').click()
     put('plan.md', 'Nothing a Scene shows')
     await expect(page.locator('#file-list li[data-file="plan.md"]')).toBeVisible() // it was heard of
     await page.waitForTimeout(500)
