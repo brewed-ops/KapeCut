@@ -46,12 +46,13 @@ missing model each end the Run in words of their own. A long talk loses its olde
 **The user's own Google account, in Google's own program.** Its terms let another program start it as it is, and forbid using its sign-in elsewhere. So KapeCut runs the maker's
 installer, then `agy login`, and never opens what that program keeps. The choice says that Google decides what is allowed with it.
 
-**It lives in a home folder of KapeCut's own** (`agyLives`), in app data. The program finds its settings, hooks, servers, rules and sign-in by the home folder, so there it finds none of the user's, on any
+**It lives in a home folder of KapeCut's own** (`agyLives`), in app data. The program finds its settings, hooks, servers and rules by the home folder, so there it finds none of the user's, on any
 system, and what the user has set up for it stays as it is.
 
-- The user signs in once for KapeCut, also when they use the program themselves. That sign-in and their own do not touch each other.
-- The program keeps this sign-in in a file in that home, in a folder only the user can open, and not in the system's key store, which knows one sign-in for all homes. KapeCut never opens, copies or sends the file, and the AI cannot read it.
-- `agy login` opens the browser and hears from the page itself, so there is no terminal and no code to copy.
+- `agy login` opens the browser and hears from the page itself, so there is no terminal and no code to copy. KapeCut never opens, copies or sends what it keeps of the sign-in, and the AI cannot read it.
+- **On a Mac** the sign-in is in a file in that home, in a folder only the user can open: the system's keychain is found by the home folder, so not from there. It is KapeCut's alone, also when the user has the program.
+- **On Windows** it is in the Credential Manager, which knows one for the whole user: who is signed in to the program already is so in KapeCut, and another account there is another one here. Tried with a made-up one.
+  `agy login` itself gets the user's own home there, as the browser it opens takes the home of whoever opens it and would know none of the user's accounts.
 
 **Kept to the Project.** `--settings` gives this Run its rules: write in the Project, read the instructions, and nothing else. No mode that skips the questions is used.
 
