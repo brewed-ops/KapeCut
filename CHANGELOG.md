@@ -4,12 +4,25 @@ KapeCut shows this list under **What's new**, in this order. How to write it: [d
 
 ## 0.2.0 - 2026-12-31
 
-- **More AIs to choose from.** Next to ChatGPT and Claude you can pick Google, with your own Google account, or use an API key: DeepSeek, Gemini, OpenRouter, Grok or another service.
-- **Share your look as a pack.** Save a film's look as a Template, press Share and send the file. Others drop it on their KapeCut. A pack holds code and directions for your AI, so install packs only from people you trust.
-- **A new Template: Stickman.** Stick figures that walk, trip, climb, throw and catch, for stories without a face on camera. For wide, tall and square videos.
-- **KapeCut tells you when a new version is out.** You update from the message itself, and your film is still there when KapeCut opens again.
+### More AIs to choose from
+
+- **Google, with your own Google account.** Pick it next to ChatGPT and Claude.
+- **Or an API key.** DeepSeek, Gemini, OpenRouter, Grok or another service. Most are paid per use. Gemini has some free use.
+- **Your key stays yours.** You type it in a window of its own, your computer keeps it, and it goes to that service only.
+
+### Share your look as a pack
+
+- **Send yours.** Save a film's look as a Template, press Share and send the file.
+- **Use one from others.** Drop the file on KapeCut. A pack holds code and directions for your AI, so install packs only from people you trust.
+
+### Stickman, a new Template
+
+- **Stories without a face on camera.** Stick figures walk, trip, climb, throw and catch, in wide, tall and square videos.
+
+### Updates inside KapeCut
+
+- **A message when a new version is out.** You update from the message itself, and your film is still there when KapeCut opens again.
 - **What's new, at the top of the window.** Every version of KapeCut and what it brought, also without internet.
-- **Your API key stays yours.** You type it in a window of its own, your computer keeps it, and it goes to that service only. Most services are paid per use. Gemini has some free use.
 
 ## 0.1.1 - 2026-12-30
 

@@ -1,6 +1,8 @@
 /** A line of what is new. lead: what it is in a few words, the bold start of the line. */
 export type Line = { lead: string; more: string }
-export type Version = { version: string; date: string; lines: Line[] }
+/** Lines that belong together. name: '' without a heading. */
+export type Section = { name: string; lines: Line[] }
+export type Version = { version: string; date: string; sections: Section[] }
 
 const parts = (v: string) => v.split('.').map(Number)
 /** Whether version a is newer than b. Both are three numbers. */
@@ -10,7 +12,7 @@ export function newer(a: string, b: string) {
   return at >= 0 && x[at] > y[at]
 }
 
-const MAX_LINES = 20
+const MAX_LINES = 60
 const MAX_LETTERS = 400
 /** Markdown to the letters a reader sees: a link keeps its words and loses its address. What is left is only ever shown as text. */
 const plain = (text: string) =>
@@ -22,21 +24,31 @@ const plain = (text: string) =>
     .trim()
     .slice(0, MAX_LETTERS)
 
-/** The "- " lines of a piece of Markdown, each with its bold start apart. Takes any text: a release's notes come from outside. */
-export function linesOf(markdown: string): Line[] {
-  const lines = markdown.slice(0, 20_000).split(/\r?\n/).filter((l) => /^[-*] \S/.test(l)).slice(0, MAX_LINES)
-  return lines.map((l) => {
-    const [, lead, more] = /^\*\*(.+?)\*\*(.*)$/.exec(l.slice(2).trim()) ?? [null, '', l.slice(2)]
-    return { lead: plain(lead), more: plain(more) }
-  }).filter((l) => l.lead || l.more)
+/** What is new, from a piece of Markdown: its "- " lines, each with its bold start apart, under the "### " heading they stand below. Takes any text: a release's notes come from outside. */
+export function sectionsOf(markdown: string): Section[] {
+  const sections: Section[] = [{ name: '', lines: [] }]
+  let left = MAX_LINES
+  for (const l of markdown.slice(0, 20_000).split(/\r?\n/)) {
+    if (/^### \S/.test(l)) sections.push({ name: plain(l.slice(4)), lines: [] })
+    else if (/^[-*] \S/.test(l) && left-- > 0) {
+      const [, lead, more] = /^\*\*(.+?)\*\*(.*)$/.exec(l.slice(2).trim()) ?? [null, '', l.slice(2)]
+      const line = { lead: plain(lead), more: plain(more) }
+      if (line.lead || line.more) sections.at(-1)!.lines.push(line)
+    }
+  }
+  return sections.filter((s) => s.lines.length)
 }
 
-/** CHANGELOG.md, newest first: "## 0.2.0 - 2026-12-31", then a line for each thing that is new. */
+/** The first things that are new, a few words each: the headings, or without them the bold starts of the lines. */
+export const firstOf = (sections: Section[], count: number) =>
+  sections.flatMap((s) => (s.name ? [s.name] : s.lines.map((l) => l.lead || l.more))).slice(0, count)
+
+/** CHANGELOG.md, newest first: "## 0.2.0 - 2026-12-31", then a line for each thing that is new, under "### " headings when there are many. */
 export function versionsOf(changelog: string): Version[] {
   return changelog.split(/^## /m).slice(1).map((part) => {
     const [head, ...rest] = part.split('\n')
     const [version, date = ''] = head.trim().split(' - ')
-    return { version, date, lines: linesOf(rest.join('\n')) }
+    return { version, date, sections: sectionsOf(rest.join('\n')) }
   })
 }
 

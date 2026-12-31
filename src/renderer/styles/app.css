@@ -7,6 +7,7 @@
 @import '../timeline/timeline.css';
 @import '../timeline/part-lanes.css';
 @import '../guide/guide.css';
+@import '../whats-new/whats-new.css';
 @import '../timeline/moves-lane.css';
 @import '../timeline/markers.css';
 @import '../timeline/snapping.css';
@@ -80,7 +81,7 @@ body {
 :root[data-theme='glass'] .segmented { background: var(--tint); } /* a see-through well, not a solid hole in the card */
 :root:is([data-theme='light'], [data-theme='glass']) :is(.window, .pop, .toast) { backdrop-filter: var(--frost); box-shadow: inset 0 1px 0 var(--edge); }
 :root:is([data-theme='light'], [data-theme='glass']) :is(.pop, .toast) { box-shadow: inset 0 1px 0 var(--edge), var(--shadow); } /* these float; panels lie side by side */
-:root:is([data-theme='light'], [data-theme='glass']) :is(#settings-panel, #guide-panel) { background: var(--panel-2); backdrop-filter: var(--frost); }
+:root:is([data-theme='light'], [data-theme='glass']) :is(#settings-panel, #guide-panel, #news-panel) { background: var(--panel-2); backdrop-filter: var(--frost); }
 
 .eyebrow {
   font: 500 11px/var(--lead-label) var(--mono);
@@ -245,11 +246,11 @@ header #export-status.done { flex-shrink: 1; overflow: hidden; text-overflow: el
 #settings-panel::backdrop { background: var(--scrim); }
 /* It grows in from a little smaller and fades out (#80). A plain transition, so closing mid-way turns it around from
    where it is; display and the top layer go only at the end of the exit, and a leaving panel takes no clicks. */
-:is(#settings-panel, #guide-panel), :is(#settings-panel, #guide-panel)::backdrop { transition-property: opacity, scale, display, overlay; transition-duration: var(--dur-m); transition-timing-function: var(--ease-spring); transition-behavior: allow-discrete; }
-:is(#settings-panel, #guide-panel):not([open]) { opacity: 0; scale: var(--pop-scale); pointer-events: none; }
-:is(#settings-panel, #guide-panel):not([open])::backdrop { opacity: 0; }
-@starting-style { :is(#settings-panel, #guide-panel)[open] { opacity: 0; scale: var(--pop-scale); } }
-@starting-style { :is(#settings-panel, #guide-panel)[open]::backdrop { opacity: 0; } }
+:is(#settings-panel, #guide-panel, #news-panel), :is(#settings-panel, #guide-panel, #news-panel)::backdrop { transition-property: opacity, scale, display, overlay; transition-duration: var(--dur-m); transition-timing-function: var(--ease-spring); transition-behavior: allow-discrete; }
+:is(#settings-panel, #guide-panel, #news-panel):not([open]) { opacity: 0; scale: var(--pop-scale); pointer-events: none; }
+:is(#settings-panel, #guide-panel, #news-panel):not([open])::backdrop { opacity: 0; }
+@starting-style { :is(#settings-panel, #guide-panel, #news-panel)[open] { opacity: 0; scale: var(--pop-scale); } }
+@starting-style { :is(#settings-panel, #guide-panel, #news-panel)[open]::backdrop { opacity: 0; } }
 /* Guide (#27): a window over the editor, in the Settings panel's motion; the steps are numbered rows, each naming its
    button as a chip drawn like the control. */
 #guide-panel { border-radius: var(--radius-float); width: min(1040px, calc(100vw - 48px)); height: min(850px, calc(100dvh - 48px)); max-height: none; max-width: none; margin: auto; padding: 0; color: var(--text); box-shadow: var(--shadow); }
@@ -636,7 +637,7 @@ body:has(.files.dropping) #drop-overlay { display: grid; opacity: 1; scale: 1; p
 @media (prefers-reduced-motion: reduce) {
   :root { --press-scale: 1; --pop-scale: 1; --pop-from: 1; }
   *, ::before, ::after { transition-property: opacity !important; }
-  :is(#settings-panel, #guide-panel), :is(#settings-panel, #guide-panel)::backdrop { transition-property: opacity, display, overlay !important; } /* its fade out still ends in display: none */
+  :is(#settings-panel, #guide-panel, #news-panel), :is(#settings-panel, #guide-panel, #news-panel)::backdrop { transition-property: opacity, display, overlay !important; } /* its fade out still ends in display: none */
   :is(button, summary), :is(button, summary):active:not(:disabled) { transition: none; } /* the press spring would otherwise carry a disabled button's opacity change */
   :is(button, summary):active:not(:disabled) { filter: brightness(var(--press-tone)); }
   .lanes > div > .remove { transition: none; } /* its lane row's spring rule outranks the button rule above */

@@ -6,6 +6,8 @@ What is new is written once, in `CHANGELOG.md`. The app, the update feed and the
 2. Write its part at the top of `CHANGELOG.md`: `## <version> - <date as 2026-12-31>`, then a line for each thing that is new. A unit test fails while it is missing.
    - A line starts with what it is in a few **bold** words, then says more: `- **Share your look as a pack.** Save a film's look as a Template...`
    - The most important line comes first. The notice "KapeCut 0.3.0 is out" shows the bold words of the first three.
+   - A version that brings much has a `### ` heading for each thing, a few words, and one to four lines under it. The notice then shows the first three headings.
+     A branch that joins such a version adds its own heading with its lines, in the place its weight gives it, and changes no other.
    - Say what people can do now, for who is not technical. No install text, no numbers of issues, no names of people. A link loses its address in the app, so write none.
 3. `npm run dist` packs `CHANGELOG.md` into the app (What's new, also without internet) and puts the lines of this version in `latest.yml` and `latest-mac.yml` as
    `releaseNotes`. The copies of KapeCut that are out there read them from there.

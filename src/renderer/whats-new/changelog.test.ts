@@ -1,10 +1,11 @@
 import { execFileSync } from 'node:child_process'
 import { readFileSync } from 'node:fs'
 import { expect, test } from 'vitest'
-import { dayOf, linesOf, newer, versionsOf, versionsSince } from './changelog'
+import { dayOf, firstOf, sectionsOf, newer, versionsOf, versionsSince } from './changelog'
 
 const text = readFileSync('CHANGELOG.md', 'utf8').replaceAll('\r\n', '\n')
 const all = versionsOf(text)
+const linesOf = (markdown: string) => sectionsOf(markdown).flatMap((s) => s.lines)
 const { version } = JSON.parse(readFileSync('package.json', 'utf8'))
 
 test('CHANGELOG.md says what is new in the version of package.json, as the newest', () => {
@@ -15,13 +16,16 @@ test('every version of CHANGELOG.md has a date and lines, newest first, down to 
   for (const [i, v] of all.entries()) {
     expect(v.version).toMatch(/^\d+\.\d+\.\d+$/)
     expect(dayOf(v.date), v.version).not.toBe('')
-    expect(v.lines.length, v.version).toBeGreaterThan(0)
-    for (const l of v.lines) expect(l.lead, `${v.version}: a line starts with what it is, in bold`).not.toBe('')
+    expect(v.sections.length, v.version).toBeGreaterThan(0)
+    for (const l of v.sections.flatMap((s) => s.lines)) expect(l.lead, `${v.version}: a line starts with what it is, in bold`).not.toBe('')
     if (i) expect(newer(all[i - 1].version, v.version)).toBe(true)
   }
   expect(all.at(-1)!.version).toBe('0.0.1')
   // Nothing written is lost on the way to the window
-  expect(all.flatMap((v) => v.lines)).toHaveLength(text.split('\n').filter((l) => l.startsWith('- ')).length)
+  const starts = (mark: string) => text.split('\n').filter((l) => l.startsWith(mark))
+  const sections = all.flatMap((v) => v.sections)
+  expect(sections.flatMap((s) => s.lines)).toHaveLength(starts('- ').length)
+  expect(sections.flatMap((s) => s.name || [])).toEqual(starts('### ').map((l) => l.slice(4)))
 })
 
 test('0.10.0 is newer than 0.9.9', () => {
@@ -42,13 +46,20 @@ test('notes from outside come out as plain text: no address, no marks, no letter
   ])
   expect(linesOf('- <img src=x onerror=alert(1)>')).toEqual([{ lead: '', more: '<img src=x onerror=alert(1)>' }]) // text, and shown as text
   expect(linesOf('- a\u202eb\u200bc\u0007d')).toEqual([{ lead: '', more: 'abcd' }])
-  expect(linesOf('- x\n'.repeat(500))).toHaveLength(20)
+  expect(linesOf('- x\n'.repeat(500))).toHaveLength(60)
   expect(linesOf(`- ${'x'.repeat(5000)}`)[0].more).toHaveLength(400)
   expect(linesOf('- ** **')).toEqual([])
 })
 
+test('lines stand under their heading; the first things are the headings, or the lines where there is none', () => {
+  const long = sectionsOf('- **Before.**\n### One [x](https://bad.example/)\n- **A.** a\n- b\n### Empty\n### Two\n- **C.**')
+  expect(long.map((s) => [s.name, s.lines.length])).toEqual([['', 1], ['One x', 2], ['Two', 1]])
+  expect(firstOf(long, 3)).toEqual(['Before.', 'One x', 'Two'])
+  expect(firstOf(sectionsOf('- **A.** a\n- b\n- c\n- d'), 3)).toEqual(['A.', 'b', 'c'])
+})
+
 test('the feed and the Release page get their words from CHANGELOG.md', () => {
   const page = execFileSync(process.execPath, ['scripts/release-notes.mjs', '--page'], { encoding: 'utf8' })
-  expect(linesOf(page)).toEqual(all[0].lines)
+  expect(sectionsOf(page)).toEqual(all[0].sections)
   expect(page).toContain(`KapeCut-Setup-${version}.exe`)
 })

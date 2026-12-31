@@ -11,6 +11,8 @@
       <h1><svg viewBox="10 12 43 40" aria-hidden="true"><path class="bar" d="M10 12h9v40h-9z" /><path d="M42 12h11L35 32l18 20H42L25 32z" /></svg>Kape<b>Cut</b></h1>
       <!-- File, Edit, Scene, Sound, Crew (#67): menus/menus-ui.ts -->
       <nav id="menus" role="menubar" aria-label="Menus"></nav>
+      <!-- All versions and what each brought; its dot says that a newer one is out: whats-new/whats-new-ui.ts, whats-new/whats-new.css -->
+      <button id="whats-new" aria-haspopup="dialog">What's new<i aria-hidden="true"></i></button>
       <span id="project">No Project open</span>
       <span class="eyebrow" id="export-status" role="status"></span>
       <!-- After an Export: the folder with the file in it. export/export-ui.ts names it as this OS does -->
@@ -444,6 +446,17 @@
       <p id="connect-ai-status" role="status"></p>
       <div class="row"><button class="primary" id="connect-ai-action"></button><button id="connect-ai-later">Not now</button></div>
     </dialog>
+    <!-- What's new (ADR 0006): every version, and on top the newer one when there is one -->
+    <dialog id="news-panel" class="window" aria-labelledby="news-title" closedby="any" tabindex="-1">
+      <div class="titlebar"><span class="title">What's new</span><button id="news-close" aria-label="Close What's new"><svg data-icon="dismiss"></svg></button></div>
+      <div id="news-body" tabindex="0" role="group" aria-labelledby="news-title">
+        <h2 id="news-title">What is new in <b>KapeCut.</b></h2>
+        <div id="news-update" hidden></div>
+        <ol id="news-list" aria-label="Versions"></ol>
+        <button id="news-all" hidden>See all versions</button>
+      </div>
+    </dialog>
+    <div role="status"><div id="update-notice" hidden></div></div>
     <!-- One toast for the app ("Prompt copied"); toast() in dom.ts shows it. -->
     <!-- The live region stays in the page; the pill inside it appears, so screen readers announce it. -->
     <div role="status"><div class="toast" id="toast" hidden><svg data-icon="checkmark-circle"></svg><span id="toast-text"></span></div></div>
