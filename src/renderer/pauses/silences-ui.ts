@@ -13,7 +13,7 @@ import type { LeftOut } from '../viewer/left-out'
 import { isSoftSound, isVoiceOf, playSound } from '../viewer/sounds'
 import { fileOf, plainEntry, stripOf, type SceneEntry } from '../viewer/strips'
 import { WHY, type NoPauses, type Speech, type Step, type Stretch } from './pauses'
-import { endsCut, gapsAt, putBack, silencesOf, withEnds, withoutSilences } from './silences'
+import { endsCut, gapsAt, piecesOf, putBack, quietIn, silencesOf, withEnds, withoutSilences } from './silences'
 
 const STEPS: Record<Step, [name: string, title: string]> = {
   relaxed: ['Relaxed', 'Only long pauses go, and a good breath stays'],
@@ -304,6 +304,12 @@ export function wireSilences(o: {
   return {
     /** The film was laid out anew. */
     draw: () => draw(),
+    /** The Strips that are one clip with the one at `at` since its silences were cut (piecesOf). What was heard is kept with the film, so it is known after a restart too. */
+    async pieces(at: number): Promise<number[]> {
+      if (piecesOf(scenes(), at, o.total, fps, () => true).length < 2) return [at]
+      const heard = await listenTo([...new Set(voicesOf(scenes()[at]).map((v) => v.file))], false).catch(() => null)
+      return heard instanceof Map ? piecesOf(scenes(), at, o.total, fps, quietIn(voicesOf(scenes()[at]), heard)) : [at]
+    },
     /** The same for the AI (ADR 0040): in every place that shows this Scene, as one step. What came of it, for the AI to read. */
     async inWords(file: string, tight: Step): Promise<string> {
       const at = () => scenes().flatMap((s, i) => (fileOf(s) === file && speaks(s) ? [i] : []))

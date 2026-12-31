@@ -78,9 +78,9 @@ export type Bridge = {
     putIn(what: { mine: { file: string; width: number; height: number; seconds: number }[]; sounds?: string[]; index: number; at: number }): Promise<{ first: number; count: number }>
     /** Puts another clip or photo in the place of the one Strip `index` shows (ADR 0031), in one step: place, length, speed, join, loudness and hand edits
      *  stay. page: that Strip's file. was: the size and length of the one before. at: Project time the Strip ends at. shorter: the new one is, so the film is
-     *  too. Read project.json and edits.json again after. Throws during an Export. cut: the speaker of that clip alone, for those seconds (ADR 0033).
+     *  too. Read project.json and edits.json again after. Throws during an Export. cut: the speaker of that clip alone, for those seconds (ADR 0033). also: the other Strips of it that change with it.
      *  same: it is the same clip as before, so its sound stays as it is too; this names the step for Undo. */
-    swap(what: { mine: { file: string; width: number; height: number; seconds: number; cut?: Omit<CutOut, 'of'> }; same?: string; index: number; page: string; was: { w: number; h: number; seconds: number; photo: boolean }; at: number }): Promise<{ shorter: boolean }>
+    swap(what: { mine: { file: string; width: number; height: number; seconds: number; cut?: Omit<CutOut, 'of'> }; same?: string; index: number; also?: number[]; page: string; was: { w: number; h: number; seconds: number; photo: boolean }; at: number }): Promise<{ shorter: boolean }>
     /** Writes one edit of the Parts' values into edits.json (ADR 0015); null puts a value back. Undo has it by `name`, hold as in
      *  edit. Throws when that file cannot be read, or during an Export. */
     editParts(edit: { name: string; changes: EditChanges; hold?: string }): Promise<void>

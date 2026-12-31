@@ -24,6 +24,7 @@ test('a clip whose speaker is cut out has that file and its seconds; one that ma
   const clip = { id: 'clip-1', kind: 'clip', file: 'footage/a.mp4', from: 0, to: 4, x: 0, y: 0, w: 100, h: 100 }
   const cut = { file: 'footage/a.cut-out.webm', from: 1, to: 5 }
   expect(readOver([{ ...clip, cut }])).toMatchObject({ items: [{ file: clip.file, cut }], problems: [] })
+  expect(readOver([{ ...clip, cut: { ...cut, fps: 15 } }]).items[0].cut).toEqual({ ...cut, fps: 15 })
   for (const wrong of ['a.webm', { ...cut, file: '../a.webm' }, { ...cut, from: 'x' }, { ...cut, to: 1 }]) {
     const { items: [item], problems } = readOver([{ ...clip, cut: wrong }])
     expect([item.file, 'cut' in item, problems.length]).toEqual([clip.file, false, 1])

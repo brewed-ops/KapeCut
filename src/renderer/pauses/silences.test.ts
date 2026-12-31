@@ -4,7 +4,7 @@ import type { Audio } from '../viewer/project'
 import { outOfStep, placedSounds } from '../viewer/sounds'
 import { stripOf, type SceneEntry } from '../viewer/strips'
 import type { Speech } from './pauses'
-import { endsCut, gapsAt, putBack, silencesOf, withEnds, withoutSilences } from './silences'
+import { endsCut, gapsAt, piecesOf, putBack, quietIn, silencesOf, withEnds, withoutSilences } from './silences'
 
 const VOICE = 'footage/me.voice.flac'
 const voice = (more: Partial<Audio> = {}): Audio => ({ file: VOICE, scene: 'me.html', part: 'clip', start: 0, volume: 1, soft: true, ...more })
@@ -171,4 +171,21 @@ test('Put back brings no speech twice, and loses nothing: silences were cut a se
   const scenes = [...first.pieces.slice(0, 2), ...again.pieces]
   expect(scenes.length).toBeGreaterThan(3)
   expect(allBack(scenes, again.ends)).toEqual([[0, 12]])
+})
+
+test('the pieces of a clip whose silences were cut belong together; what was split by hand does not', () => {
+  const quiet = quietIn([voice()], TALK)
+  const of = (scenes: SceneEntry[], i: number) => piecesOf(scenes, i, () => TOTAL, FPS, quiet)
+  const { pieces } = cutUp('me.html')
+  const film = ['intro.html', ...pieces, 'me.html']
+  for (const i of [1, 2, 3]) expect(of(film, i)).toEqual([1, 2, 3])
+  expect([of(film, 0), of(film, 4)]).toEqual([[0], [4]]) // another clip, and this one once more
+  // Split by hand, and with something said taken out by hand
+  expect(of([{ file: 'me.html', to: 6 }, { file: 'me.html', from: 6 }], 0)).toEqual([0])
+  expect(of([{ file: 'me.html', to: 4 }, { file: 'me.html', from: 7.5 }], 1)).toEqual([1])
+  const [a, b, c] = pieces.map(stripOf)
+  expect(of([a, { ...b, to: 6 }, { ...b, from: 6 }, c], 0)).toEqual([0, 1])
+  // One of them has its speaker cut out already: the others still belong together
+  expect(of([a, { ...b, file: 'me.cut-out.html' }, c], 0)).toEqual([0, 2])
+  expect(quietIn([], TALK)({ from: 3.3, to: 4.7 })).toBe(false) // without a voice nobody knows
 })

@@ -26,7 +26,7 @@ beforeEach(() => {
 })
 
 /** A page that does it all: 13 s from second 2 are three pieces. breaks: after how many pieces it is gone, the first time. */
-const page = (o: { breaks?: number; seen?: PieceSeen; nobody?: boolean } = {}): CutPage => async (job, hear, go, stop) => {
+const page = (o: { fps?: number; breaks?: number; seen?: PieceSeen; nobody?: boolean } = {}): CutPage => async (job, hear, go, stop) => {
   jobs.push(job)
   if (o.nobody) return hear({ kind: 'nobody' })
   if (job.look) await hear({ kind: 'looked', look })
@@ -36,7 +36,7 @@ const page = (o: { breaks?: number; seen?: PieceSeen; nobody?: boolean } = {}): 
     await hear({ kind: 'piece', n, data: new Uint8Array([n]), seen: o.seen ?? good })
   }
   await hear({ kind: 'write', data: new Uint8Array([7, 8]), position: 0 })
-  await hear({ kind: 'done', from: 2, to: 15 })
+  await hear({ kind: 'done', from: 2, to: 15, ...(o.fps && { fps: o.fps }) })
 }
 const open = (page: CutPage, more: Partial<Parameters<typeof cutOuts>[0]> = {}) =>
   cutOuts({ project: () => dir, busy: () => false, tools: ready, size: 65, page, list: readCutOuts, keep: keepCutOut, tell: (s) => void told.push(s), room: async () => 1e12, ...more })
@@ -60,6 +60,27 @@ test('a still comes first; after Go on the cut-out is beside the clip and on the
   await it.start({ ...ask, from: 4 })
   expect(told.at(-1)).toMatchObject({ kind: 'done', cut })
   expect(jobs).toHaveLength(1)
+})
+
+test('one made for a clip at twice the speed is made again for the clip at its own, and that one is used from then on', async () => {
+  const make = async (fps: number, has?: number) => {
+    const it = open(page({ fps: has }))
+    await it.start({ ...ask, fps })
+    if (told.at(-1)!.kind === 'done') return
+    await until('asks')
+    it.go()
+    await until('done')
+  }
+  await make(15, 15)
+  expect(await readCutOuts(dir)).toMatchObject([{ fps: 15 }])
+  await make(15, 15)
+  expect(jobs).toHaveLength(1)
+  await make(30)
+  expect(jobs).toHaveLength(2)
+  expect(told.at(-1)).toMatchObject({ cut: { file: 'footage/talk.cut-out-2.webm' } })
+  await make(30)
+  await make(60) // it has every picture there is
+  expect(jobs).toHaveLength(2)
 })
 
 test('one that breaks down goes on where it was, by itself', async () => {

@@ -196,11 +196,11 @@ async function work() {
     await bridge.tell({ kind: 'piece', n, data: new Uint8Array(out.target.buffer!), seen })
   }
   await session.release()
-  await join(count)
+  await join(count, every > 1 ? Math.max(job.fps, rate / every) : undefined)
 }
 
 /** All pieces as one file: their pictures as they are, nothing is worked out again. */
-async function join(count: number) {
+async function join(count: number, fps?: number) {
   const out = new Output({ format: new WebMOutputFormat(), target: new StreamTarget(new WritableStream({ write: ({ data, position }) => bridge.tell({ kind: 'write', data, position }) }), { chunked: true }) })
   const source = new EncodedVideoPacketSource('vp9')
   out.addVideoTrack(source, { canBeTransparent: true })
@@ -219,7 +219,7 @@ async function join(count: number) {
     input.dispose()
   }
   await out.finalize()
-  await bridge.tell({ kind: 'done', from, to })
+  await bridge.tell({ kind: 'done', from, to, ...(fps && { fps }) })
 }
 
 work().catch((e) => bridge.tell({ kind: 'wrong', why: e instanceof Error ? e.message : String(e) }))

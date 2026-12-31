@@ -69,22 +69,28 @@ export function withEnds(kept: readonly Stretch[], more: readonly Stretch[]): St
 export type Gap = { after: number; edge?: Edge; at: number; seconds: number; frames: number }
 /** With its speaker cut out it is the same clip still (ADR 0033). */
 const alike = (a: Strip, b: Strip) => firstPage(a.file) === firstPage(b.file) && !a.off && !b.off && a.hold === undefined && b.hold === undefined && (a.speed ?? 1) === (b.speed ?? 1)
-
-/**
- * What is missing in the clip that Strip `i` is a piece of, in order. total: of a Scene, undefined while it is not known. ends: what was cut off the ends
- * of this clip (endsCut); without it only what lies between two pieces is known.
- */
-export function gapsAt(scenes: readonly SceneEntry[], i: number, total: (file: string) => number | undefined, fps: number, ends: readonly Stretch[] = []): Gap[] {
+/** The Strips around Strip `i` that show the same clip in its order, and how they play. */
+function runOf(scenes: readonly SceneEntry[], i: number, total: (file: string) => number | undefined, fps: number) {
   const strips = scenes.map(stripOf)
   const long = strips[i] && total(strips[i].file)
-  if (!long) return []
+  if (!long) return
   const play = (n: number) => playStrip(strips[n], long, fps)
   // One that begins before the other ends is the clip once more, no later piece of it.
   const goesOn = (n: number) => alike(strips[n], strips[n + 1]) && play(n + 1).from > play(n).end - 1 / fps
   let [first, last] = [i, i]
   while (first > 0 && goesOn(first - 1)) first--
   while (last + 1 < strips.length && goesOn(last)) last++
-  const plays = strips.slice(first, last + 1).map((_, n) => play(first + n))
+  return { first, last, plays: strips.slice(first, last + 1).map((_, n) => play(first + n)) }
+}
+
+/**
+ * What is missing in the clip that Strip `i` is a piece of, in order. total: of a Scene, undefined while it is not known. ends: what was cut off the ends
+ * of this clip (endsCut); without it only what lies between two pieces is known.
+ */
+export function gapsAt(scenes: readonly SceneEntry[], i: number, total: (file: string) => number | undefined, fps: number, ends: readonly Stretch[] = []): Gap[] {
+  const run = runOf(scenes, i, total, fps)
+  if (!run) return []
+  const { first, last, plays } = run
   const gap = (n: number, from: number, to: number, edge?: Edge): Gap[] => {
     const seconds = (to - from) / (plays[0].speed || 1)
     const frames = frameNear(seconds, fps)
@@ -112,4 +118,26 @@ export function putBack(scenes: readonly SceneEntry[], { after, edge, frames }: 
   const joined = effects.map(({ to, ...e }, n) => ({ ...e, ...(b.effects![n].to !== undefined && { to: b.effects![n].to }) }))
   const one: Strip = { ...first, ...(b.to !== undefined && { to: b.to }), ...(effects.length && { effects: joined }) }
   return [...scenes.slice(0, after), one, ...scenes.slice(after + 2)]
+}
+
+/** Whether nobody speaks between two moments of a Scene with these voices. Not known without what was heard in each. */
+export const quietIn = (voices: readonly Audio[], heard: ReadonlyMap<string, Speech>) => ({ from, to }: Stretch) =>
+  voices.length > 0 && voices.every((v) => heard.get(v.file)?.speech.every((s) => Math.min(s.to + v.start - (v.from ?? 0), to) - Math.max(s.from + v.start - (v.from ?? 0), from) < 0.05))
+
+/**
+ * The Strips that are one clip to the user, Strip `i` among them: its pieces since its silences were cut, with nobody speaking between them. What touches or lost something said was
+ * split by hand, and each is its own. Only those that show the same page.
+ */
+export function piecesOf(scenes: readonly SceneEntry[], i: number, total: (file: string) => number | undefined, fps: number, quiet: (between: Stretch) => boolean | undefined): number[] {
+  const run = runOf(scenes, i, total, fps)
+  if (!run) return [i]
+  const { first, last, plays } = run
+  const cutAfter = (n: number) => {
+    const between = { from: plays[n - first].end, to: plays[n - first + 1].from }
+    return frameNear((between.to - between.from) / (plays[0].speed || 1), fps) > 0 && !!quiet(between)
+  }
+  let [a, b] = [i, i]
+  while (a > first && cutAfter(a - 1)) a--
+  while (b < last && cutAfter(b)) b++
+  return Array.from({ length: b - a + 1 }, (_, n) => a + n).filter((n) => stripOf(scenes[n]).file === stripOf(scenes[i]).file)
 }

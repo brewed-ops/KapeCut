@@ -32,5 +32,10 @@ test('no words name a program', () => {
 })
 
 test('a cut-out has what the film uses when it goes from the first to the last second of it', () => {
-  expect([covers(cut, 2, 12), covers(cut, 0.5, 12), covers(cut, 2, 13.5)]).toEqual([true, false, false])
+  expect([[2, 12], [0.5, 12], [2, 13.5]].map(([from, to]) => covers(cut, { from, to, fps: 30 }))).toEqual([true, false, false])
+})
+test('one made for a clip at twice the speed has too few pictures for the clip at its own; one with every picture of the clip, or of before that was kept, is enough', () => {
+  const at = (fps: number) => ({ from: 2, to: 12, fps })
+  expect([15, 14.99, 30].map((fps) => covers({ ...cut, fps: 15 }, at(fps)))).toEqual([true, true, false])
+  expect([15, 30, 60].map((fps) => covers(cut, at(fps)))).toEqual([true, true, true])
 })

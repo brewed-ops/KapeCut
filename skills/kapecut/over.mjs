@@ -45,7 +45,7 @@ export function readOver(list) {
     if (file !== undefined && kind !== 'words' && kind !== 'shape') item.file = file
     if (kind === 'clip') Object.assign(item, { start: isNumber(start) && start >= 0 ? start : 0, speed: isNumber(speed) && speed > 0 ? speed : 1 })
     if (kind === 'clip' && cut !== undefined) {
-      if (isObject(cut) && typeof cut.file === 'string' && cut.file && !outside(cut.file) && isNumber(cut.from) && isNumber(cut.to) && cut.to > cut.from) item.cut = { file: cut.file, from: cut.from, to: cut.to }
+      if (isObject(cut) && typeof cut.file === 'string' && cut.file && !outside(cut.file) && isNumber(cut.from) && isNumber(cut.to) && cut.to > cut.from) item.cut = { file: cut.file, from: cut.from, to: cut.to, ...(isNumber(cut.fps) && { fps: cut.fps }) }
       else bad('cut must have a file inside the Project folder, and from and to in seconds of the clip')
     }
     for (const name of [...Object.keys(DEFAULTS[kind]), 'from', 'to', 'x', 'y', 'w', 'h', ...(kind === 'words' ? ['text'] : [])]) {

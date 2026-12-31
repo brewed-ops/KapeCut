@@ -90,6 +90,67 @@ test('a still first, then the picked clip loses its background in step with its 
   }
 })
 
+/** The clip in the two pieces that are left once its silence is cut, from 3 to 5 s. Where somebody speaks is known, as after the cut. */
+const PIECES = [{ file: 'talk.html', to: 3 }, { file: 'talk.html', from: 5 }]
+function spoken(scenes: object[]) {
+  const dir = film()
+  const VOICE = 'footage/talk.voice.flac'
+  mkdirSync(join(dir, '.kapecut/film'))
+  writeFileSync(join(dir, '.kapecut/film/speech.json'), JSON.stringify({ version: 1, voices: { [VOICE]: { bytes: statSync(join(dir, VOICE)).size, length: 8, speech: [[0, 2.7], [5.3, 8]] } } }))
+  writeFileSync(join(dir, 'project.json'), JSON.stringify({ ...read(dir), scenes }))
+  return dir
+}
+
+test('the pieces of a clip whose silences are cut lose their background together, in one step; back from twice the speed it can be made again', async () => {
+  const [dir, server] = [spoken(PIECES.map((p) => ({ ...p, speed: 2 }))), await standInCutOut()]
+  const { app, page } = await launch({ project: dir, env: server.env })
+  try {
+    await pick(page, 1)
+    await page.getByRole('button', { name: 'Cut out the speaker' }).click()
+    await page.locator('#cut-out').getByRole('button', { name: 'Go on' }).click({ timeout: 60_000 })
+    await expect.poll(() => names(dir), { timeout: 60_000 }).toEqual(['talk.cut-out.html', 'talk.cut-out.html'])
+    expect(read(dir, '.kapecut/footage.json').cutOuts).toMatchObject([{ fps: 15 }])
+    await page.locator('#stage-well').focus()
+    await page.keyboard.press('ControlOrMeta+z')
+    await expect.poll(() => names(dir)).toEqual(['talk.html', 'talk.html'])
+    await page.keyboard.press('ControlOrMeta+Shift+z')
+    await expect.poll(() => names(dir)).toEqual(['talk.cut-out.html', 'talk.cut-out.html'])
+
+    await pick(page, 0)
+    const again = page.getByRole('button', { name: 'Cut out the speaker' })
+    await expect(page.getByRole('button', { name: 'Put the background back' })).toBeVisible()
+    await expect(again).toBeHidden()
+    await page.locator('#strips > *').nth(0).click()
+    await page.keyboard.press('Shift+F')
+    await page.locator('#speed-pop input').fill('1')
+    await page.keyboard.press('Enter')
+    await expect.poll(() => read(dir).scenes[0].speed ?? 1).toBe(1)
+    await pick(page, 0)
+    await expect(again).toBeVisible()
+  } finally {
+    await app.close()
+    await server.close()
+  }
+})
+
+test('silences that are cut while the speaker is cut out: each piece loses its background', async () => {
+  const [dir, server] = [spoken(['talk.html']), await standInCutOut()]
+  const { app, page } = await launch({ project: dir, env: server.env })
+  try {
+    await pick(page, 0)
+    await page.getByRole('button', { name: 'Cut out the speaker' }).click()
+    const go = page.locator('#cut-out').getByRole('button', { name: 'Go on' })
+    await expect(go).toBeVisible({ timeout: 60_000 })
+    writeFileSync(join(dir, 'project.json'), JSON.stringify({ ...read(dir), scenes: PIECES }))
+    await expect(page.locator('#strips > *')).toHaveCount(2)
+    await go.click()
+    await expect.poll(() => names(dir), { timeout: 60_000 }).toEqual(['talk.cut-out.html', 'talk.cut-out.html'])
+  } finally {
+    await app.close()
+    await server.close()
+  }
+})
+
 test('a clip without a person: it says so, and nothing is made', async () => {
   const [dir, server] = [film('color=lime:s=360x640:r=30:d=8'), await standInCutOut()]
   const { app, page } = await launch({ project: dir, env: server.env })

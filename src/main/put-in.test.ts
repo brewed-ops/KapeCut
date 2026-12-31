@@ -136,14 +136,37 @@ it('shows a clip without what is behind its speaker, and with it again: its voic
 
   // Cut out once more, for more of its seconds: what an AI put behind the speaker stays.
   writeFileSync(join(dir, page), readFileSync(join(dir, page), 'utf8').replace('const parts = [', "const parts = [{ id: 'words', text: 'NEW MENU' },"))
-  await swap(page, { ...beach, cut: { ...cut, from: 0, to: 6 } }, 'Cut out the speaker')
+  await swap(page, { ...beach, cut: { ...cut, from: 0, to: 6, fps: 14.985 } }, 'Cut out the speaker')
   const again = readFileSync(join(dir, 'beach.cut-out-2.html'), 'utf8')
-  expect(again).toBe(readFileSync(join(dir, page), 'utf8').replace('from: 0.5, to: 4.5', 'from: 0, to: 6'))
+  expect(again).toBe(readFileSync(join(dir, page), 'utf8').replace('from: 0.5, to: 4.5', 'from: 0, to: 6, fps: 14.985'))
   expect(again).toContain('NEW MENU')
 
-  await swap('beach.cut-out-2.html', beach, 'Put the background back')
+  await swap('beach.cut-out-2.html', { ...beach, cut }, 'Cut out the speaker')
+  expect(readFileSync(join(dir, 'beach.cut-out-3.html'), 'utf8')).toContain('from: 0.5, to: 4.5 }')
+  await swap('beach.cut-out-3.html', beach, 'Put the background back')
   const back = read(dir)
   expect(back.scenes).toEqual([{ ...film.scenes[0], file: 'beach.with-background.html' }])
   expect(readFileSync(join(dir, back.scenes[0].file), 'utf8')).not.toContain('CLIP.cut')
   expect(back.audio).toEqual([{ ...film.audio[0], scene: back.scenes[0].file }])
+})
+
+it('several Strips of one clip lose their background in one step: they share one new page, the others keep theirs', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'kapecut-pieces-'))
+  mkdirSync(join(dir, 'footage'), { recursive: true })
+  for (const f of ['talk.mp4', 'talk.cut-out.webm']) writeFileSync(join(dir, 'footage', f), 'x')
+  const talk = { file: 'footage/talk.mp4', width: 1920, height: 1080, seconds: 12 }
+  const at = (from: number, to: number) => ({ file: 'talk.html', from, to })
+  const film = { size: { w: 1080, h: 1920 }, fps: 30, scenes: [at(0.7, 3.3), at(4.7, 7.3), at(8.2, 11.3), at(11.3, 12)], audio: [{ file: 'footage/talk.voice.flac', scene: 'talk.html', part: 'clip', start: 0, volume: 1 }] }
+  writeFileSync(join(dir, 'talk.html'), '<!doctype html>')
+  writeFileSync(join(dir, 'project.json'), JSON.stringify(film))
+  openUndoList(dir)
+  const cut = { file: 'footage/talk.cut-out.webm', from: 0, to: 12 }
+  const swap = (also: unknown) => swapClip(dir, { mine: { ...talk, cut }, index: 1, also, page: 'talk.html', was: { w: 1920, h: 1080, seconds: 12, photo: false }, at: 5, same: 'Cut out the speaker' }, NONE)
+  for (const wrong of [[9], ['0'], 'x']) await expect(swap(wrong), String(wrong)).rejects.toThrow()
+  await swap([0, 2])
+  expect(read(dir).scenes.map((s: { file: string }) => s.file)).toEqual(['talk.cut-out.html', 'talk.cut-out.html', 'talk.cut-out.html', 'talk.html'])
+  expect(read(dir).scenes.map(({ from, to }: { from: number; to: number }) => [from, to])).toEqual(film.scenes.map(({ from, to }) => [from, to]))
+  expect(read(dir).audio.map((a: { scene: string }) => a.scene)).toEqual(['talk.html', 'talk.cut-out.html'])
+  await takeStep(dir, 'undo')
+  expect(read(dir)).toEqual(film)
 })

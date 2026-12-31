@@ -25,7 +25,8 @@ export type CutNews =
   | { kind: 'piece'; n: number; data: Uint8Array; seen: PieceSeen }
   /** Of the whole file, once all pieces are there. */
   | { kind: 'write'; data: Uint8Array; position: number }
-  | { kind: 'done'; from: number; to: number }
+  /** fps: as in CutOut. */
+  | { kind: 'done'; from: number; to: number; fps?: number }
   | { kind: 'wrong'; why: string }
 
 export type CutBridge = {
