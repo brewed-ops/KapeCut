@@ -250,7 +250,7 @@ export const moveClip = (project: string, file: unknown) =>
 
 const LATE = 0.1 // seconds: a file that starts later than this was cut out of a longer one
 /** The picture of a clip (null: none), its length in seconds (0: not known), which sound to take, and the second it starts at when that is not 0. timed: its times are kept, so that second counts. */
-async function probe(file: string, input: string[], stop: AbortSignal, timed = false) {
+export async function probe(file: string, input: string[], stop: AbortSignal, timed = false) {
   let out = ''
   await run('ffprobe', ['-v', 'error', '-show_entries', 'stream=codec_type,codec_name,width,height,avg_frame_rate,color_space,color_transfer,field_order,start_time:stream_disposition=attached_pic:format=duration,start_time', '-of', 'json', ...input, file], { stop, each: (d) => (out += d) })
   type Stream = { codec_type?: string; codec_name?: string; width?: number; height?: number; avg_frame_rate?: string; color_space?: string; color_transfer?: string; field_order?: string; start_time?: string; disposition?: { attached_pic?: number } }
@@ -262,7 +262,7 @@ async function probe(file: string, input: string[], stop: AbortSignal, timed = f
   const end = Number(format?.duration) || 0
   const seconds = end > start ? end - start : end // some files give their end for their length
   const [n, d] = (video?.avg_frame_rate ?? '').split('/').map(Number)
-  const picture: Picture | null = video ? { width: video.width ?? 0, height: video.height ?? 0, rate: n > 0 && d > 0 ? Math.min(240, n / d) : 30, seconds, matrix: video.color_space, transfer: video.color_transfer, interlaced: /^(tt|bb|tb|bt)$/.test(video.field_order ?? '') } : null
+  const picture: (Picture & { codec?: string }) | null = video ? { codec: video.codec_name, width: video.width ?? 0, height: video.height ?? 0, rate: n > 0 && d > 0 ? Math.min(240, n / d) : 30, seconds, matrix: video.color_space, transfer: video.color_transfer, interlaced: /^(tt|bb|tb|bt)$/.test(video.field_order ?? '') } : null
   const sounds = streams.filter((s) => s.codec_type === 'audio')
   // Newer phones write a second sound that ffmpeg has no name for, beside the plain one.
   const take = Math.max(0, sounds.findIndex((s) => s.codec_name && s.codec_name !== 'unknown'))

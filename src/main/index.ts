@@ -6,7 +6,7 @@ import { join, resolve, sep } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { handleAgent } from './agent-bridge'
 import { accountsNow, agyLives } from './agents'
-import { waitingAsk } from './film/files'
+import { sizeOf, waitingAsk } from './film/files'
 import { askPage } from './film/page'
 import { accounts } from './accounts'
 import { handleConnect } from './connect-bridge'
@@ -654,6 +654,7 @@ app.whenReady().then(async () => {
     studying: () => !!studying?.busy(),
     skill: SKILL_FROM,
     page,
+    see: (project) => (file, times, stop) => (project === projectDir ? page.see(file, times, () => sizeOf(project), stop) : Promise.resolve(null)),
     // The words of the clips are the AI's to read: they get a minute, and come by themselves when they need longer.
     heard: async (stop) => (await words.want(), words.soon(60_000, stop)),
     refused: () => words.refuse(),

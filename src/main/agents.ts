@@ -283,8 +283,8 @@ export function agentArgs(agent: ProgramName, os: Os, settings: string, job: 'fi
 export type Web = { address: string; file: string }
 /** The name in its environment that has the token: on no command line and in no file. Its commands do not get it. */
 export const WEB_TOKEN = 'KAPECUT_WEB_TOKEN'
-/** What Claude reads of our server. alwaysLoad: it need not look for the tools first. */
-export const claudeWeb = (address: string) => ({ mcpServers: { kapecut: { type: 'http', url: address, headers: { Authorization: `Bearer \${${WEB_TOKEN}}` }, alwaysLoad: true } } })
+/** What Claude reads of our server. alwaysLoad: it need not look for the tools first. timeout: ms, as a few files may wait for each other. */
+export const claudeWeb = (address: string) => ({ mcpServers: { kapecut: { type: 'http', url: address, headers: { Authorization: `Bearer \${${WEB_TOKEN}}` }, alwaysLoad: true, timeout: 180_000 } } })
 
 /**
  * Google's program, tried with 1.6.6 (scripts/check-ai-reads.mjs). These settings are for the session: they take the place of the owner's rules, and

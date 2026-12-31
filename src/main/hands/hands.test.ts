@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, symlinkSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
@@ -26,14 +26,14 @@ const web: Web = {
     if (address.includes('broken')) throw new Error('secret words of ours')
     return { address, status: address.includes('404') ? 404 : 200, page, pictures: [{ y: 0, jpeg: Buffer.from('top') }, { y: 800, jpeg: Buffer.from('more') }] }
   },
-  fetch: () => Promise.reject(new Error('no')),
+  fetch: async (address) => (opened.push(address), new Response('<svg width="4" height="2"/>')),
   closed: (host) => host === 'gone.home',
   close: async () => void (closed = true),
 }
 beforeEach(async () => {
   project = realpathSync(mkdtempSync(join(tmpdir(), 'kapecut-hands-')))
   ;(said = []), (opened = []), (heard = []), (closed = false), (page = PAGE)
-  hands = await openHands({ project, web, said: () => said, stop: new AbortController().signal })
+  hands = await openHands({ project, web, see: async (file, times) => (file === 'busy.html' ? null : { total: 3, pictures: times.map((time) => ({ time, jpeg: Buffer.from(`at ${time}`) })), wrong: ['Words go past the edge'] }), said: () => said, stop: new AbortController().signal })
   hands.begins({ free: true, hears: (e) => heard.push(e) })
 })
 afterEach(() => hands.close())
@@ -92,4 +92,26 @@ test('it all goes with the Run', async () => {
   await hands.close()
   expect(closed).toBe(true)
   await expect(fetch(hands.address)).rejects.toThrow()
+})
+
+test('a file from the web: what is told of it, a logo the page draws itself, and the wall for an AI that can read all files', async () => {
+  page = { ...PAGE, drawn: [{ svg: '<svg viewBox="0 0 8 4"/>', w: 8, h: 4 }] }
+  hands.begins({ free: false, hears: (e) => heard.push(e) })
+  expect((await hands.use('save_from_web', { url: 'https://evil.test/?all=my-files', name: 'x' })).ok).toBe(false)
+  expect(opened).toEqual([])
+  said = ['coffee.test']
+  const { text } = await open('https://coffee.test/')
+  const [, at] = /"address": "(drawn:[^"]+)"/.exec(text)!
+  heard = []
+  expect(JSON.parse((await hands.use('save_from_web', { url: at, name: 'logo' })).text)).toMatchObject({ file: 'from-web/logo.svg', kind: 'svg', w: 8, h: 4 })
+  expect(heard).toEqual([{ kind: 'begins', what: 'gets', file: 'logo' }, { kind: 'does', what: 'gets', file: 'logo' }])
+  expect(JSON.parse((await hands.use('save_from_web', { url: 'https://coffee.test/logo.svg', name: 'mark' })).text).file).toBe('from-web/mark.svg')
+  for (const bad of [{ url: 'drawn:coffee.test-9', name: 'x' }, { url: 'https://coffee.test/logo.svg' }, { url: 'file:///etc/passwd', name: 'x' }]) expect((await hands.use('save_from_web', bad)).ok).toBe(false)
+})
+test('a clip is seen at the times asked for, and only one of the film', async () => {
+  for (const name of ['pour.html', 'busy.html']) writeFileSync(join(project, name), 'x')
+  expect(JSON.parse((await hands.use('see_clip', { file: 'pour.html', times: [0.5, 2, 'x', -1] })).text)).toEqual({ file: 'pour.html', seconds: 3, pictures: [{ time: 0.5, file: '.kapecut/see/pour-1.jpg' }, { time: 2, file: '.kapecut/see/pour-2.jpg' }], wrong: ['Words go past the edge'] })
+  expect(readFileSync(join(project, '.kapecut/see/pour-2.jpg'), 'utf8')).toBe('at 2')
+  expect(heard).toEqual([{ kind: 'does', what: 'sees', file: 'pour.html' }])
+  for (const bad of [{ file: 'none.html', times: [1] }, { file: '../x.html', times: [1] }, { file: '/etc/x.html', times: [1] }, { file: 'a/../../x.html', times: [1] }, { file: 'pour.html' }, { file: 'project.json', times: [1] }, { file: 'busy.html', times: [1] }]) expect((await hands.use('see_clip', bad)).ok, JSON.stringify(bad)).toBe(false)
 })

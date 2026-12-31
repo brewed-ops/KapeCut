@@ -9,6 +9,7 @@ import { launch } from './launch'
 
 // What the AI can do beside its files (ADR 0037), with the stand-in for the AI and a server of the test's own for the web.
 const LOGO = '<svg class="logo" viewBox="0 0 40 20" width="80" height="40"><use href="#mark"/></svg><svg style="display:none"><symbol id="mark"><rect class="in" width="40" height="20"/></symbol></svg>'
+const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64')
 const HOME = `<!doctype html><title>Coffee</title><meta name="description" content="We roast"><meta property="og:image" content="/share.png"><link rel="icon" href="/icon.png">
 <style>body { margin: 0; background: #6b2f1a; color: #ffeedd; font-family: Georgia } .in { fill: #00ff00 }</style>
 <header><a href="/">${LOGO}</a></header><h1>Fresh beans</h1><a href="/about">About us</a>
@@ -31,6 +32,7 @@ async function withRun(steps: object[], run: (o: { project: string; reached: str
     if (q.url === '/to-private') return void r.writeHead(302, { location: `http://127.0.0.1:${port}/secret` }).end()
     if (q.url === '/slow') return void r.writeHead(200, { 'content-type': 'text/html' }).write('<title>Slow</title><p>There is something')
     if (q.url === '/file.zip') return void r.writeHead(200, { 'content-type': 'application/zip', 'content-disposition': 'attachment' }).end('PK')
+    if (q.url === '/logo.png') return void r.writeHead(200, { 'content-type': 'text/plain' }).end(PNG)
     if (q.url !== '/') return void r.writeHead(404).end()
     r.writeHead(200, { 'content-type': 'text/html' }).end(HOME.replace('PRIVATE', JSON.stringify([`http://127.0.0.1:${port}`, `http://localhost:${port}`, `http://[::ffff:127.0.0.1]:${port}`])))
   }
@@ -108,5 +110,39 @@ test('a page that sends on to this computer, one of this computer, a file and on
     expect(said[1].text).toContain('not on the public internet')
     expect(said[2].text).toContain('That is a file')
     expect(said[4].text).toContain('There is something')
+  })
+})
+
+test('files from the web land in from-web, and the AI sees a Scene while the film is half made', async () => {
+  test.setTimeout(60_000)
+  const scene = (draws: string) => `<!doctype html><canvas id="c" width="200" height="200"></canvas><script>window.TOTAL = 2; window.renderAt = (t) => { const g = document.getElementById('c').getContext('2d'); g.fillStyle = t < 1 ? '#ff0000' : '#0000ff'; g.fillRect(0, 0, 200, 200); g.fillStyle = '#ffffff'; g.fillRect(20 + t * 40, 10, 40, 40); ${draws} }</script>`
+  const film = (scenes: string[]) => ({ write: 'project.json', text: JSON.stringify({ size: { w: 200, h: 200 }, fps: 30, scenes }) })
+  const steps = [
+    { hand: 'open_page', input: { url: 'http://coffee.test/' } },
+    { hand: 'save_from_web', input: { url: 'drawn:coffee.test-1', name: 'logo' } },
+    { hand: 'save_from_web', input: { url: 'http://coffee.test/logo.png', name: 'photo' } },
+    { hand: 'save_from_web', input: { url: 'http://coffee.test/to-private', name: 'secret' } },
+    { hand: 'save_from_web', input: { url: 'http://coffee.test/', name: 'page' } },
+    { write: 'one.html', text: scene('') },
+    { hand: 'see_clip', input: { file: 'one.html', times: [0.5, 1.5] } }, // no Scene is in the film yet
+    film(['one.html']),
+    { write: 'two.html', text: scene('nowhere.at()') },
+    { hand: 'see_clip', input: { file: 'two.html', times: [1] } },
+    { hand: 'see_clip', input: { file: 'one.html', times: [1.5] } },
+  ]
+  await withRun(steps, async ({ answers, news, colour, windows }) => {
+    const [, logo, photo, secret, page, first, broken, again] = answers().map((a) => ({ ok: !a.isError, text: a.content[0].text }))
+    expect(JSON.parse(logo.text)).toMatchObject({ file: 'from-web/logo.svg', kind: 'svg', w: 80, h: 40 })
+    expect(JSON.parse(photo.text)).toMatchObject({ file: 'from-web/photo.png', kind: 'picture', w: 1, h: 1 })
+    expect([secret.ok, page.ok]).toEqual([false, false])
+    expect(JSON.parse(first.text)).toMatchObject({ seconds: 2, pictures: [{ time: 0.5, file: '.kapecut/see/one-1.jpg' }, { time: 1.5, file: '.kapecut/see/one-2.jpg' }], wrong: [] })
+    const [[red], [, , blue]] = [await colour('.kapecut/see/one-1.jpg'), await colour('.kapecut/see/one-2.jpg')]
+    expect(Math.min(red, blue)).toBeGreaterThan(200)
+    expect(JSON.parse(broken.text)).toMatchObject({ pictures: [], wrong: [expect.stringContaining('nowhere')] })
+    expect(JSON.parse(again.text)).toMatchObject({ pictures: [{ file: '.kapecut/see/one-3.jpg' }], wrong: [] })
+    const did = (await news()).filter((e) => ['gets', 'sees'].includes(e.what ?? '')).map((e) => `${e.kind} ${e.what} ${e.file}`)
+    expect(did.slice(0, 2)).toEqual(['begins gets logo', 'does gets logo'])
+    expect(did.filter((d) => d.startsWith('does sees'))).toEqual(['does sees one.html', 'does sees two.html', 'does sees one.html'])
+    expect(await windows()).not.toContain('KapeCut checks the film')
   })
 })

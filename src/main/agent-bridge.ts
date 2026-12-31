@@ -8,7 +8,7 @@ import { readBrief } from './brief'
 import { versionOf } from './connect'
 import { openAsks, putState, readState, scenesNow, type Asks } from './film/files'
 import { inside } from './file-under'
-import { openHands, type Hands } from './hands/hands'
+import { openHands, type Hands, type See } from './hands/hands'
 import type { Web } from './hands/web'
 import type { Fetch } from './key/chat'
 import { fileTools } from './key/files'
@@ -60,9 +60,9 @@ const STOPPED = (agent: AgentName) => failed(agent, 'stopped')
  * the run of the Agent the user knows by that name be ended? studying: the video to follow is being studied, which runs it too.
  * skill: the folder of the instructions. page: draws and lists the film. heard: waits a while for what is said in the clips and sound files. voice: speaks the film (ADR 0030). refused: the user's No took the captions out. told: what was asked for changed. edited: KapeCut changed edits.json.
  * chosen: the model the user picked for an account (ADR 0036). key: the service the user has an API key of, for the AI that has no program (ADR 0028), and how it is reached.
- * web: opens the web for one Run (ADR 0037); without it the AI has its files only.
+ * web: opens the web for one Run (ADR 0037); without it the AI has its files only. see: draws a Scene of a Project for it.
  */
-export function handleAgent(o: { web?: () => Promise<Web>; chosen?: (agent: AgentName, folder: string | null) => Choice; project: () => string | null; data: string; reads: string[]; tell: (news: AgentNews) => void; ask: (name: string) => Promise<boolean>; studying?: () => boolean; skill?: string; page?: Pick<Work, 'look' | 'list'>; heard?: Work['heard']; voice?: FilmVoice; refused?: () => void; told?: (asks: Ask[]) => void; edited?: () => void; key?: { has: () => boolean; get: () => Promise<Service | null>; fetch: Fetch; shrink?: (data: Buffer, type: string) => Buffer | null } }) {
+export function handleAgent(o: { web?: () => Promise<Web>; chosen?: (agent: AgentName, folder: string | null) => Choice; project: () => string | null; data: string; reads: string[]; tell: (news: AgentNews) => void; ask: (name: string) => Promise<boolean>; studying?: () => boolean; skill?: string; page?: Pick<Work, 'look' | 'list'>; see?: (project: string) => See; heard?: Work['heard']; voice?: FilmVoice; refused?: () => void; told?: (asks: Ask[]) => void; edited?: () => void; key?: { has: () => boolean; get: () => Promise<Service | null>; fetch: Fetch; shrink?: (data: Buffer, type: string) => Buffer | null } }) {
   /** later: who does what was asked while a run is at work, by the number of the ask: the AI the user had picked by then. */
   let now: { agent: AgentName; stop: () => Promise<unknown>; signal?: AbortSignal; later?: Map<number, AgentName> } | undefined
   let count = 0
@@ -262,7 +262,7 @@ export function handleAgent(o: { web?: () => Promise<Web>; chosen?: (agent: Agen
         const asks = await asksOf(open)
         const notes = (await readBrief(project))?.notes ?? '' // now, as the AI can write there later
         const web = await o.web?.().catch((e) => void console.error('[kapecut] The AI goes without the web:', e))
-        if (web) hands = await openHands({ project, web, stop: stop.signal, said: () => [prompt ?? '', notes, ...asks.all().map((a) => a.text)] }).catch((e) => void console.error('[kapecut] The AI goes without KapeCut’s tools:', e))
+        if (web) hands = await openHands({ project, web, see: o.see?.(open), stop: stop.signal, said: () => [prompt ?? '', notes, ...asks.all().map((a) => a.text)] }).catch((e) => void console.error('[kapecut] The AI goes without KapeCut’s tools:', e))
         const over = await work(
           { project: open, skill: o.skill, round, asks, stop: stop.signal, heard: o.heard, voice: o.voice, refused: o.refused, look: async (look) => (await o.page?.look(look)) ?? null, list: async () => (await o.page?.list()) ?? null, edited: () => o.edited?.(), doing: (doing, ask, says) => {
             if (ask) (agent = later.get(ask.id) ?? first), (chosen = choice(agent, accounts)) // what was picked since counts from here
