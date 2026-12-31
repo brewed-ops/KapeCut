@@ -5,6 +5,7 @@ import { freeArea, readPlatforms, type PlatformId } from '../../renderer/zone/zo
 import { brokenAsk } from '../../renderer/agent/asks'
 import { frameNear } from '../../renderer/viewer/project-time'
 import type { AgentEvent, End } from '../agents'
+import { brandSay, captionLook } from '../brand/files'
 import { changeBrief, readBrief } from '../brief'
 import { roundBegins, roundEnds, saveCaptions, saveHandEdit, scenesByAi } from '../project-files'
 import { readHandEdits } from '../hand-edits'
@@ -59,8 +60,9 @@ const DONE: End = { kind: 'done' }
 /** prompt: makes the film, or goes on with it; null: only what was asked for. */
 export async function work(given: Work, prompt: string | null): Promise<Over> {
   const { project, asks, skill } = given
-  // Every start of the AI for this film hears of its skills as they are then, so one that was added meanwhile too (ADR 0038)
-  const o: Work = { ...given, round: async (job, text) => given.round(job, text + (await skillsSay(project, async () => (skill ? readFile(join(skill, 'skills.md'), 'utf8') : '')))) }
+  // Every start of the AI for this film hears of its Brand (ADR 0041) and skills (ADR 0038) as they are then, so one that was added meanwhile too
+  const rules = (file: string) => async () => (skill ? readFile(join(skill, file), 'utf8') : '')
+  const o: Work = { ...given, round: async (job, text) => given.round(job, text + (await brandSay(project, rules('brand.md'))) + (await skillsSay(project, rules('skills.md')))) }
   const kept = await readState(project)
   let state: State = kept ?? { step: 'done', faults: [] }
   const put = (to: Partial<State>) => putState(project, (state = { ...state, ...to }))
@@ -231,7 +233,7 @@ async function ready(o: Work, follow: Awaited<ReturnType<typeof planFor>>) {
 async function captionsAsTold(project: string) {
   const told = (await readBrief(project))?.captions
   const had = (await captionsNow(project))?.startsWith('{') ?? false
-  if (told !== undefined) await saveCaptions(project, told).catch((e) => console.error('[kapecut] The captions could not be turned on or off:', e))
+  if (told !== undefined) await saveCaptions(project, told, await captionLook(project)).catch((e) => console.error('[kapecut] The captions could not be turned on or off:', e))
   return had && told === false
 }
 

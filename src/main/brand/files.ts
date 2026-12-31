@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto'
 import { copyFile, lstat, mkdir, readdir, readFile, rm, stat, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
-import { LIMITS, MOST_COLOURS, USES, type Brand, type BrandFont, type Logo } from '../../renderer/brand/brand'
+import { captionsOf, LIMITS, MOST_COLOURS, USES, type Brand, type BrandFont, type Logo } from '../../renderer/brand/brand'
 import { hex, LOOKS } from '../../renderer/captions/captions'
 import { plainLine } from '../../renderer/style/template'
 import { hiddenHome } from '../brief'
@@ -129,6 +129,20 @@ export async function brandOf(project: string): Promise<Brand | null> {
   const found = await lstat(dir).catch(() => null)
   if (!found?.isDirectory() || !(await stat(join(dir, CARD)).catch(() => null))) return null
   return readBrand(dir)
+}
+
+/** The look for captions that KapeCut turns on in this film: the Brand's, KapeCut's own without one. */
+export const captionLook = async (project: string): Promise<object> => {
+  const brand = await brandOf(project).catch(() => null)
+  return brand ? captionsOf(brand) : {}
+}
+
+/** What each start of the AI is told of the film's Brand, with how to use it: '' without one. rules: the text of brand.md. */
+export async function brandSay(project: string, rules: () => Promise<string>): Promise<string> {
+  const brand = await brandOf(project).catch((e) => (console.error('[kapecut] The Brand of the film could not be read:', e), null))
+  if (!brand) return ''
+  const { name, logos, colours, fonts } = brand
+  return `\n\n${await rules()}\nThe Brand: ${JSON.stringify({ name, logos, colours, fonts: { headline: fonts.headline.family, text: fonts.text.family }, captions: captionsOf(brand) })}`
 }
 
 /** Gives the film a copy of the Brand in the folder from, in place of the one it has, with the files of its fonts; null takes that one out. A folder of that name with anything of the user's in it stays, and it throws. */

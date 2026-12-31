@@ -11,6 +11,7 @@ vi.mock('../app-sender', () => ({ handle: (name: string, fn: (...a: unknown[]) =
 import { handleAgent, type AgentNews } from '../agent-bridge'
 import { accountIn } from '../agents'
 import { lookOutside, openUndoList } from '../project-files'
+import { brandStore } from '../brand/store'
 import { addSkill } from '../skills'
 
 // A press of Start, Go on or Ask as the page sees it, with a stand-in for the AI and one for the page that draws the film.
@@ -99,6 +100,21 @@ test('a skill of the film: every start of the AI hears of it and how to use it, 
   const { text } = lines('changes.jsonl').at(-1)
   expect(text).toContain('The request: "make the title bigger"\n\n# Skills the user added')
   expect(text).toMatch(/The skills of this film: \[\{"name":"paper-moves","read":"\.kapecut\/skills\/paper-moves\/SKILL\.md"\}\]$/)
+})
+
+test('a Brand of the film: every start of the AI hears of it and how to use it; without one nothing is said', async () => {
+  await film()
+  const none = lines('looks.jsonl')[0].text
+  expect(none).not.toMatch(/Brand/)
+  const brands = brandStore(join(root, 'brands'), async () => {})
+  const id = await brands.make()
+  await brands.change(id, { name: 'Lola', colours: [{ hex: '#ff5722', use: 'accent' }], headline: 'League Gothic', captions: 'tile' })
+  await brands.giveTo(project, id)
+  await call('agent:ask', 'claude', 'make the title bigger')
+  await ended()
+  const { text } = lines('changes.jsonl').at(-1)
+  expect(text).toContain('The request: "make the title bigger"\n\n# The Brand of this film')
+  expect(JSON.parse(/The Brand: (.+)$/.exec(text)![1])).toEqual({ name: 'Lola', logos: {}, colours: [{ hex: '#ff5722', use: 'accent' }], fonts: { headline: 'League Gothic', text: 'Geist' }, captions: { look: 'tile', font: 'Geist', accent: '#ff5722' } })
 })
 
 test('a fault is fixed before the film counts as done, and the AI gets no third look', async () => {
@@ -293,6 +309,10 @@ test('captions are on or off in the film as the user told it, and the words get 
   put('project.json', JSON.stringify({ ...JSON.parse(read('project.json')), captions: { color: '#fff' } }))
   expect([await again(), refused]).toEqual([undefined, 1]) // they asked for them in words, and are told
   expect([await again(), refused]).toEqual([undefined, 1])
+  brief(true)
+  const brands = brandStore(join(root, 'brands'), async () => {})
+  await brands.giveTo(project, await brands.make())
+  expect(await again()).toEqual({ look: 'lit', font: 'Geist' }) // as the Brand has them
 })
 test('what the AI takes of the user’s own edits while it makes a film comes back', async () => {
   put('edits.json', JSON.stringify({ version: 1, scenes: { 'first-pour.html': { title: { size: 80 } } } }))
