@@ -140,7 +140,7 @@ body:has(.files.dropping) header { -webkit-app-region: no-drag; }
   #menus > .menu > button { padding-inline: var(--control-gap); }
 }
 /* Narrower than the window goes by itself: these give way, so the header is never wider than the window. */
-@media (width < 980px) { :is(#your-crew, #whats-new) { display: none !important; } }
+@media (width < 980px) { header > :is(#your-crew, #whats-new) { display: none; } }
 .win-buttons { align-self: center; display: flex; gap: 2px; } /* caption buttons sit nearly touching, like the OS's own */
 .win-buttons button { width: calc(var(--control-h-icon) + 8px); /* caption buttons run wider than tall */ height: var(--control-h-icon); display: grid; place-items: center; padding: 0; border: 0; border-radius: 8px; background: none; color: var(--muted); cursor: pointer; }
 .win-buttons button:hover { background: var(--panel-2); color: var(--text); }
