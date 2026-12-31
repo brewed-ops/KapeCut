@@ -117,3 +117,20 @@ it('keeps the newest steps only', () => {
   expect(f.now()).toEqual({ n: 5 })
   expect(f.go('undo')).toBeUndefined()
 })
+
+it('what KapeCut did because of an edit goes back with it, and never ends Redo', () => {
+  const f = film({ clip: 0, points: 0 })
+  const joins = (next: unknown) => (f.list.join(f.now(), next), f.outside(next))
+  joins({ clip: 0, points: 1 }) // nothing was edited yet, so there is no step
+  expect(f.list.names()).toEqual({})
+  f.edit('Trim clip', { clip: 1, points: 1 })
+  joins({ clip: 1, points: 2 })
+  f.edit('Trim clip', { clip: 2, points: 2 })
+  joins({ clip: 2, points: 3 })
+  expect(f.go('undo')).toEqual({ name: 'Trim clip', left: 0 })
+  expect(f.now()).toEqual({ clip: 1, points: 2 })
+  joins({ clip: 1, points: 9 })
+  expect(f.list.names().redo).toEqual({ name: 'Trim clip' })
+  expect(f.go('undo')).toEqual({ name: 'Trim clip', left: 0 })
+  expect(f.now()).toEqual({ clip: 0, points: 1 })
+})

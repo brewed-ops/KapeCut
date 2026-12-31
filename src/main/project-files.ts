@@ -423,8 +423,8 @@ export const saveCaptions = (dir: string, on: boolean, look: object = {}): Promi
     })
   })
 
-/** Changes the film's sounds as KapeCut's own work (ADR 0030): no step of Undo, and the user's own from then on, so no round of the AI's takes one out. name: it is a step of Undo after all, by this name. Resolves to whether anything changed. */
-export const saveSounds = (dir: string, change: (audio: Audio[]) => Audio[], name?: string): Promise<boolean> => {
+/** Changes the film's sounds as KapeCut's own work (ADR 0030): no step of Undo, and the user's own from then on, so no round of the AI's takes one out. name: it is a step of Undo after all, by this name; `joins`: it goes back with the newest edit, which it follows from. Resolves to whether anything changed. */
+export const saveSounds = (dir: string, change: (audio: Audio[]) => Audio[], name?: string, joins = false): Promise<boolean> => {
   const list = listOf(dir)
   return edited(async () => {
     let changed = false
@@ -433,7 +433,7 @@ export const saveSounds = (dir: string, change: (audio: Audio[]) => Audio[], nam
       const next = change(audio)
       changed = !same(next, audio)
       return changed ? { ...json, audio: next } : null
-    }, list && name ? { list, name } : undefined)
+    }, list && (name || joins) ? { list, name: name ?? '', joins } : undefined)
     return changed
   })
 }
@@ -686,8 +686,8 @@ const edited = <T>(edit: () => Promise<T>) => queued(() => overSaves(edit))
 
 const PROJECT = 'project.json'
 /** What Undo gets a write as. before: the file before it, when that is not just what was on disk. skip: it turned
- *  out to be no step. */
-type Step = { list: UndoList; name: string; hold?: string; before?: Record<string, unknown>; skip?: boolean }
+ *  out to be no step. joins: it is part of the newest one. */
+type Step = { list: UndoList; name: string; hold?: string; joins?: boolean; before?: Record<string, unknown>; skip?: boolean }
 
 /**
  * project.json as it is on disk now, changed by `change` (null: leave it), written whole once parseProject takes the
@@ -729,6 +729,7 @@ async function editProject(dir: string, change: (json: Record<string, unknown>) 
   handOf(dir)?.wrote('project', JSON.parse(text))
   await noteByHand(dir)
   const parts = also?.parts?.()
-  if (step && !step.skip) step.list.add(step.name, { [PROJECT]: step.before ?? json, ...(parts && { [EDITS]: parts[0] }) }, { [PROJECT]: JSON.parse(text), ...(parts && { [EDITS]: parts[1] }) }, step.hold)
+  if (step?.joins) step.list.join({ [PROJECT]: json }, { [PROJECT]: JSON.parse(text) })
+  else if (step && !step.skip) step.list.add(step.name, { [PROJECT]: step.before ?? json, ...(parts && { [EDITS]: parts[0] }) }, { [PROJECT]: JSON.parse(text), ...(parts && { [EDITS]: parts[1] }) }, step.hold)
   return stale
 }
