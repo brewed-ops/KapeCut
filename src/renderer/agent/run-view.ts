@@ -7,8 +7,8 @@ import type { Doing, Fault, Left } from './film'
 
 /** from: ms, when it began. doing: left out while it makes the film. What it does step by step: telling.ts. */
 export type RunView = { run: number; agent: AgentName; from: number; end: (End & Pick<AgentNews, 'about' | 'said' | 'faults' | 'at' | 'unchecked'>) | null; doing?: Exclude<Doing, 'film'> }
-/** What the user may do after a Run: the same again, sign in, get the newest one, with another AI, or have it mend what the check found. */
-export type Next = 'go-on' | 'sign-in' | 'update' | 'another' | 'mend'
+/** What the user may do after a Run: the same again, sign in, get the newest one, with another AI, have it mend what the check found, or go on without any (ADR 0031). */
+export type Next = 'by-hand' | 'go-on' | 'sign-in' | 'update' | 'another' | 'mend'
 
 const titleOf = (page: string) => page.replace(/^.*\//, '').replace(/\.html$/, '').replace(/[-_]+/g, ' ').trim()
 
@@ -28,8 +28,11 @@ export function runSays({ agent, end, doing }: RunView, film: boolean, answer = 
   const mend: Next[] = end.kind === 'done' && film && end.faults?.length ? ['mend'] : []
   if (end.kind === 'done' && end.about === 'ask') return { text: answer || 'Done.', next: mend }
   if (end.kind === 'done') return film ? { text: 'Your film is ready. Watch it once before you post it.', next: mend } : { text: `${name} ended without a film. Press Go on to try once more.`, next: ['go-on'] }
+  if (end.kind === 'plan-used-up') return { text: `${end.message} ${byHandSays(film)}`, next: [...nextAfter(end, other), 'by-hand'] }
   return { text: end.message, next: nextAfter(end, other) }
 }
+/** That the film does not wait for an AI. */
+const byHandSays = (film: boolean) => (film ? 'What is there is yours: you can change and export it by hand.' : 'You can also make the film yourself.')
 /** The way on after a Run that did not get done. other: the other AI is signed in, so it can go on at once where this one cannot. */
 export const nextAfter = (end: End, other = false): Next[] => (end.kind === 'needs-sign-in' ? (other ? ['another', 'sign-in'] : ['sign-in']) : end.kind === 'plan-used-up' ? (other ? ['another', 'go-on'] : ['go-on', 'another']) : end.kind === 'failed' && end.reason === 'wrong-plan' ? ['another'] : end.kind === 'failed' && end.reason === 'old' ? ['update', 'another'] : end.kind === 'failed' && end.reason === 'settings' ? ['another', 'go-on'] : ['go-on'])
 

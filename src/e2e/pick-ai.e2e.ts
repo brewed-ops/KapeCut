@@ -91,11 +91,25 @@ test('picked by keyboard before Start; its plan used up, one press goes on with 
     await start(page).click()
     await expect(status(page)).toHaveText(/^Your Claude plan is used up for now/, { timeout: 15_000 })
     const ways = page.locator('#run-next').getByRole('button')
-    await expect(ways).toHaveText(['Use ChatGPT', 'Go on'])
+    await expect(ways).toHaveText(['Use ChatGPT', 'Go on', 'Go on by hand'])
     writeFileSync(join(dir, 'stand-in.txt'), 'film')
     await ways.first().click()
     await expect(status(page)).toHaveText('ChatGPT is making your film.', { timeout: 15_000 })
     expect(picked()).toBe('codex')
+  })
+})
+
+test('its plan used up, the film is made by hand after one press', async () => {
+  await withBoth('used-up', async ({ page }) => {
+    await words(page).fill('coffee shop opening')
+    await control(page).click()
+    await row(page, 'Claude').click()
+    await start(page).click()
+    await expect(status(page)).toHaveText('Your Claude plan is used up for now. Go on when it is back, or use another AI. You can also make the film yourself.', { timeout: 15_000 })
+    await page.locator('#run-next').getByRole('button', { name: 'Go on by hand' }).press('Enter')
+    await expect(page.locator('.set-up h2')).toHaveText('Put your clips and photos in.')
+    await expect(status(page)).toBeHidden()
+    await expect(page.locator('.set-up button', { hasText: 'Add files' })).toBeFocused()
   })
 })
 

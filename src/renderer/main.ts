@@ -1741,6 +1741,13 @@ function showSetUp(dir: string, run: RunOf, live: ReturnType<typeof wireLive>, b
     await wall.open()
   }
   run.onChange(() => (showRun(), showWay(), void showPlan()))
+  run.onByHand(async () => {
+    way = 'hand'
+    await kapecut.brief.set({ way }).catch((e) => console.error('[kapecut] How the Project goes on could not be saved:', e))
+    await toEditor()
+    showWay()
+    addFiles.focus()
+  })
   showRun()
   showWay()
   if (begun) {
