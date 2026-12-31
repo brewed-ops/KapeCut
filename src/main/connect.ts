@@ -161,6 +161,7 @@ export function connectAgent(o: { agent: ProgramName; again: boolean; renew?: bo
   let stopped = false
   let end: (() => Promise<void>) | undefined // ends the program at work
   const on = (p: Progress) => stopped || o.on(p)
+  const usersHome = { HOME: env.HOME, USERPROFILE: env.USERPROFILE } // Google's program has another one when it works (agyLives)
 
   const install = async (): Promise<Problem | null> => {
     if (!o.online()) return 'offline'
@@ -175,7 +176,7 @@ export function connectAgent(o: { agent: ProgramName; again: boolean; renew?: bo
       let last = Date.now()
       let gaveUp = false
       on({ kind: 'downloading', mb: 0 })
-      const work = run(installLine(o.agent, HOST, env), { ...itsEnv(o.agent, env), HOME: env.HOME, USERPROFILE: env.USERPROFILE, TMPDIR: tmp, TMP: tmp, TEMP: tmp, CODEX_NON_INTERACTIVE: '1' }, 'ignore', (text) => {
+      const work = run(installLine(o.agent, HOST, env), { ...itsEnv(o.agent, env), ...usersHome, TMPDIR: tmp, TMP: tmp, TEMP: tmp, CODEX_NON_INTERACTIVE: '1' }, 'ignore', (text) => {
         last = Date.now()
         if (!setting && /Setting up Claude|==> Installing standalone|Download complete and checksum|binary placed successfully/.test(text)) (setting = true), on({ kind: 'setting-up' })
       })
@@ -208,7 +209,8 @@ export function connectAgent(o: { agent: ProgramName; again: boolean; renew?: bo
     if (!program) return 'install'
     on({ kind: 'signing-in' })
     // Its input stays open and empty: it may wait there for a code, which KapeCut never asks for or passes on.
-    const work = run(launchLine(program, LOGIN[o.agent], HOST, env), itsEnv(o.agent, env), 'pipe')
+    // On Windows the browser it opens would take the other home for its own, and be one that knows nobody.
+    const work = run(launchLine(program, LOGIN[o.agent], HOST, env), { ...itsEnv(o.agent, env), ...(HOST === 'win' && usersHome) }, 'pipe')
     // The program alone, never all it started: that may be the user's browser.
     end = async () => {
       const p = work.child()

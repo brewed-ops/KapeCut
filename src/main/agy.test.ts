@@ -54,7 +54,7 @@ test('it lives in a home of KapeCut’s own, with nothing of the owner’s, and 
   const name = args[args.indexOf('--agent') + 1]
   expect(readFileSync(join(home, '.gemini/config/agents', `${name}.md`), 'utf8')).toContain(`---\nname: ${name}\ndescription: Works on the files of one folder.\ntools:\n  - read_file\n  - write_file\n  - edit_file\n---\n`)
   const env = { Path: '/bin', HOME: '/h', UserProfile: '/h', XDG_CONFIG_HOME: '/h/c', ANTIGRAVITY_X: 'x', GEMINI_API_KEY: 'x', GOOGLE_APPLICATION_CREDENTIALS: 'x' }
-  expect(itsEnv('agy', env)).toEqual({ Path: '/bin', HOME: home, USERPROFILE: home, AGY_CLI_FORCE_FILE_TOKEN_STORAGE: '1', AGY_CLI_DISABLE_AUTO_UPDATE: 'true', NoDefaultCurrentDirectoryInExePath: '1' })
+  expect(itsEnv('agy', env)).toEqual({ Path: '/bin', HOME: home, USERPROFILE: home, AGY_CLI_DISABLE_AUTO_UPDATE: 'true', ...(process.platform !== 'win32' && { AGY_CLI_FORCE_FILE_TOKEN_STORAGE: '1' }), NoDefaultCurrentDirectoryInExePath: '1' })
   if (process.platform !== 'win32') expect(statSync(home).mode & 0o777).toBe(0o700)
 })
 test('one older than the one that was tried is not started', () => {

@@ -289,8 +289,8 @@ function agyArgs({ project, reads, tmp }: Reach, os: Os): string[] {
 const AGENT = 'kapecut-files'
 let lives = ''
 /**
- * The home folder Google's program gets, set once: a folder of KapeCut's own, so nothing of the owner's is in it: no hooks, servers, rules or settings. It keeps the
- * sign-in there too, in a file nobody else opens. In it is the agent it works as, with these three tools: no rule takes its web search or its helpers away.
+ * The home folder Google's program gets, set once: a folder of KapeCut's own, so nothing of the owner's is in it: no hooks, servers, rules or settings. Off Windows it keeps
+ * the sign-in there too, in a file nobody else opens. In it is the agent it works as, with these three tools: no rule takes its web search or its helpers away.
  */
 export function agyLives(home: string) {
   const dir = join(home, '.gemini', 'config', 'agents')
@@ -441,7 +441,7 @@ export function itsEnv(agent: ProgramName, env: Env): Env {
   }
   return {
     ...Object.fromEntries(Object.entries(env).filter(([name]) => !NOT_ITS.test(name) && names.some((n) => n.test(name)))),
-    ...(agent === 'agy' && { AGY_CLI_FORCE_FILE_TOKEN_STORAGE: '1', AGY_CLI_DISABLE_AUTO_UPDATE: 'true' }), // the sign-in in that home, not in the system's one place for all
+    ...(agent === 'agy' && { AGY_CLI_DISABLE_AUTO_UPDATE: 'true', ...(process.platform !== 'win32' && { AGY_CLI_FORCE_FILE_TOKEN_STORAGE: '1' }) }), // a Mac's keychain is found by the home, Windows' own store is not
     NoDefaultCurrentDirectoryInExePath: '1', // Windows: a plain name is looked for on PATH only, never in the folder it works in, which is the Project
   }
 }
