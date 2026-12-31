@@ -1,7 +1,7 @@
 import { execFileSync } from 'node:child_process'
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { delimiter, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { fakeAgent } from '../../e2e/fake-agent'
@@ -43,7 +43,7 @@ beforeEach(() => {
   put('project.json', JSON.stringify({ size: { w: 1080, h: 1920 }, scenes: [] }))
   put('stand-in.txt', 'film')
   fakeAgent(bin, at('../stand-in-agent.mjs'), 'claude')
-  vi.stubEnv('PATH', `${bin}:${process.env.PATH}`)
+  vi.stubEnv('PATH', `${bin}${delimiter}${process.env.PATH}`)
   ;(news = []), (said = []), (left = 5000), (trouble = null), (asked = []), (may = true)
   const words: Record<string, unknown> = {}
   const voice = filmVoice({

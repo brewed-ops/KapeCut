@@ -64,7 +64,8 @@ describe('putIn', () => {
     expect(readdirSync(dir).sort()).toEqual(had)
   })
 
-  it('a name with markup in it cannot leave its place in the page', async () => {
+  // Windows takes no such name.
+  it.skipIf(process.platform === 'win32')('a name with markup in it cannot leave its place in the page', async () => {
     const dir = project(START)
     const file = 'a</script><b>.jpg'.replace('/', '')
     writeFileSync(join(dir, file), 'x')

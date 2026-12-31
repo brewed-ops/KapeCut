@@ -132,7 +132,7 @@ test('Later: quiet, until the user wants it', async () => {
   expect(now().quiet).toBeUndefined()
 })
 
-test('a Mac gets it by itself, and leaves the swap to the script as it closes', async () => {
+test.skipIf(process.platform === 'win32')('a Mac gets it by itself, and leaves the swap to the script as it closes', async () => {
   const m = memory()
   await begin('darwin', { memory: m })
   expect(now().state).toBe('available')
