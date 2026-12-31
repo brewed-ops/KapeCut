@@ -264,6 +264,11 @@ export type Bridge = {
     install(): Promise<void>
     /** The Mac's step: copies the line that installs the newest version and opens Terminal to paste it in. */
     byLine(): Promise<void>
+    /** Not now: quiet about that version until the next launch after a day. */
+    later(): Promise<void>
+    /** After an update: the version used before (null: not known, from before KapeCut kept it), whose followers are shown once. null: nothing to show. */
+    news(): Promise<{ since: string | null } | null>
+    seen(): Promise<void>
     /** Called with the current status, then on every change. */
     onStatus(cb: (s: UpdateStatus) => void): void
   }

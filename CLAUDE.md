@@ -29,5 +29,5 @@ The words are in `GLOSSARY.md`, the decisions in `docs/adr/`. How a change goes 
 
 ## More for agents
 
-In `docs/agents/`: `issue-tracker.md` (GitHub Issues via `gh`), `triage-labels.md` (the five labels).
+In `docs/agents/`: `release.md` (a new version: what is new is written once, in `CHANGELOG.md`), `issue-tracker.md` (GitHub Issues via `gh`), `triage-labels.md` (the five labels).
 Making a Template from a video (`npm run template:video`, `npm run template:check`): follow `template-from-video.md` there.

@@ -83,6 +83,7 @@ import { wireReplay } from './replay/replay-ui'
 import { filmNow } from './replay/story'
 import type { Style } from './style/template'
 import { wireZone } from './zone/zone-ui'
+import { wireWhatsNew } from './whats-new/whats-new-ui'
 
 fillIcons()
 wirePacks(() => checked) // before all that hear a drop
@@ -1609,6 +1610,7 @@ okRemove.addEventListener('click', async () => {
 let checked = false
 wireVideoTools()
 wireCaptions()
+wireWhatsNew(() => checked)
 const ready = wireSetup().then(() => {
   checked = true
   const enabled = may.work

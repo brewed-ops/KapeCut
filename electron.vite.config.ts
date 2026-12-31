@@ -9,5 +9,5 @@ export default defineConfig({
   // The hidden windows that check the film (src/main/film/look-window.ts) and draw it ahead (src/main/ahead-window.ts) have pages of their own and one bridge.
   preload: { build: { rollupOptions: { input: { index: 'src/preload/index.ts', look: 'src/preload/look.ts', key: 'src/preload/key.ts' } } } },
   // The page runs at kapecut://app, so point the HMR socket at the dev server itself.
-  renderer: { build: { rollupOptions: { input: { index: 'src/renderer/index.html', look: 'src/renderer/look.html', ahead: 'src/renderer/ahead.html', key: 'src/renderer/key.html' } } }, server: { port: 5173, strictPort: true, hmr: { host: 'localhost', clientPort: 5173 } } },
+  renderer: { build: { rollupOptions: { input: { index: 'src/renderer/index.html', look: 'src/renderer/look.html', ahead: 'src/renderer/ahead.html', key: 'src/renderer/key.html' } } }, server: { port: 5173, strictPort: true, fs: { allow: [process.cwd()] }, /* CHANGELOG.md is outside src/renderer */ hmr: { host: 'localhost', clientPort: 5173 } } },
 })

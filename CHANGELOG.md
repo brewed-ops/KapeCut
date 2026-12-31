@@ -1,0 +1,69 @@
+# What's new in KapeCut
+
+KapeCut shows this list under **What's new**, in this order. How to write it: [docs/agents/release.md](docs/agents/release.md).
+
+## 0.2.0 - 2026-12-31
+
+### More AIs to choose from
+
+- **Google, with your own Google account.** Pick it next to ChatGPT and Claude.
+- **Or an API key.** DeepSeek, Gemini, OpenRouter, Grok or another service. Most are paid per use. Gemini has some free use.
+- **Your key stays yours.** You type it in a window of its own, your computer keeps it, and it goes to that service only.
+
+### Share your look as a pack
+
+- **Send yours.** Save a film's look as a Template, press Share and send the file.
+- **Use one from others.** Drop the file on KapeCut. A pack holds code and directions for your AI, so install packs only from people you trust.
+
+### Stickman, a new Template
+
+- **Stories without a face on camera.** Stick figures walk, trip, climb, throw and catch, in wide, tall and square videos.
+
+### Updates inside KapeCut
+
+- **A message when a new version is out.** You update from the message itself, and your film is still there when KapeCut opens again.
+- **What's new, at the top of the window.** Every version of KapeCut and what it brought, also without internet.
+
+## 0.1.1 - 2026-12-30
+
+- **Films no longer get stuck on "Something in your film is broken".** When your AI writes something KapeCut cannot read, KapeCut puts it right or has your AI mend it. Does a film show this now? Open it and press Go on, or Ask your AI to fix it.
+- **One request, one change.** The same request pressed twice is made once.
+
+## 0.1.0 - 2026-12-30
+
+- **Make a film with ChatGPT or Claude, with your own account.** You connect it inside KapeCut. Claude needs a paid plan.
+- **Start from a video you like.** Drop it in and your film takes its pace and look, or begin from scratch. New project asks where you will post it and sets the size.
+- **Watch it being built.** Each part comes on the Timeline as your AI makes it. Replay build shows it again in about ten seconds.
+- **19 Templates.** Pick a look, or let your AI pick.
+- **Edit by hand.** Trim, split, move, change speed, join, and mix the sound. Undo takes any of it back.
+- **Captions** from what you say in your clips.
+- **Safe zones** for TikTok, Instagram, Facebook and YouTube show what each app covers.
+
+## 0.0.5 - 2026-12-02
+
+- **Many sounds, and still a big picture.** With a lot of sounds the Timeline scrolls, and the picture keeps its room.
+
+## 0.0.4 - 2026-12-02
+
+- **Export at full speed.** An Export no longer slows down when you hide the window or work in another one.
+- **The picture keeps its room in a small window.** It could shrink to nothing before, and zooming the page can no longer push it away.
+
+## 0.0.3 - 2026-11-28
+
+- **KapeCut runs on Intel Macs too.** One download for every Mac.
+- **Work with the AI program you have.** Claude Code, Codex, OpenCode, Gemini, Grok or Cursor.
+- **Five themes.** Dark, Light, Coffee, Glass and System.
+- **A Guide** shows the way from opening a folder to Export.
+- **Tidy up.** Delete a Scene from the Scene list, and take a Project off the Projects list. Its folder stays on your disk.
+- **Fewer broken Scenes.** Your AI checks each Scene before it hands it over. If one still fails, a button copies what your AI needs to fix it.
+
+## 0.0.2 - 2026-11-25
+
+- **Your own video clips in a Scene.** They play exactly in time with everything else.
+- **Installing on a Mac takes one line.** macOS no longer stops it.
+- **The Mac window buttons are in their usual place,** also in full screen.
+- **No internet needed for the letters.** KapeCut brings its own fonts.
+
+## 0.0.1 - 2026-11-24
+
+- **The first KapeCut.** Your AI writes each Scene as code, you watch it, pin Notes where something should change, and export an MP4.

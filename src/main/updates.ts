@@ -1,15 +1,23 @@
 import { app, clipboard, shell, type WebContents } from 'electron'
-import { autoUpdater } from 'electron-updater'
+import { autoUpdater, type UpdateInfo } from 'electron-updater'
+import { access, mkdir, rm } from 'node:fs/promises'
+import { join } from 'node:path'
 import { handle, tell } from './app-sender'
-import { exporting } from './export'
+import { bundleOf, cannotSwap, layBeside, leftBeside, openElsewhere, swapOnceClosed } from './mac-update'
+import { ownSession } from './outside'
 import { switches } from './switches'
+import type { UpdateMemory } from './update-memory'
 import { MAC_LINE, type UpdateStatus } from './update-status'
 
+const AGAIN = 4 * 60 * 60_000 // ms between two quiet checks while KapeCut stays open
+const MAX_NOTES = 20_000
+
 /**
- * Updates from GitHub Releases (#138, ADR 0006). Nothing downloads without a click. Windows downloads, then
- * installs on Restart; the Mac, ad-hoc signed, says a version is out and helps with the line that installs it.
+ * Updates from GitHub Releases (#138, ADR 0006). Nothing downloads without a click, and nothing is installed while something is at work. Windows downloads, then
+ * installs on Restart to update; so does a Mac, by itself (mac-update.ts), or where it cannot, KapeCut helps with the line that installs it.
+ * busy: a sentence saying what would be cut off, if anything. settled: what the user did last is on the disk.
  */
-export function handleUpdates(page: WebContents) {
+export function handleUpdates(page: WebContents, o: { memory: UpdateMemory; busy(): string | undefined; settled(): Promise<unknown> }) {
   // e2e points an unpackaged app at a local feed (a dev-app-update.yml); a packaged app always reads its own config.
   const feed = switches.KAPECUT_UPDATE_CONFIG
   if (feed) {
@@ -20,42 +28,131 @@ export function handleUpdates(page: WebContents) {
   autoUpdater.autoInstallOnAppQuit = false // only Restart to update installs
   autoUpdater.logger = null // its info lines would fill the console on every launch
   const mac = process.platform === 'darwin'
+  const bundle = bundleOf(app.getPath('exe'))
+  const dir = join(app.getPath('userData'), 'update') // the Mac's download
 
   let status: UpdateStatus = { state: 'idle' }
+  let keep = false // a quiet check runs with an update already found: only a newer answer takes its place
+  let beside: string | undefined // the Mac's new version, laid beside this one
+  let job: { stop: AbortController; ended: Promise<void> } | undefined
   const set = (next: UpdateStatus) => {
     status = next
     tell(page, 'updates:status', status)
   }
-  autoUpdater.on('checking-for-update', () => set({ state: 'checking' }))
-  autoUpdater.on('update-not-available', () => set({ state: 'latest' }))
-  autoUpdater.on('update-available', ({ version }) => set({ state: mac ? 'out' : 'available', version }))
-  autoUpdater.on('download-progress', (p) => 'version' in status && set({ state: 'downloading', version: status.version, percent: Math.floor(p.percent) }))
-  autoUpdater.on('update-downloaded', ({ version }) => set({ state: 'ready', version }))
+  const about = () => ('version' in status && status.version ? { version: status.version, ...(status.notes && { notes: status.notes }) } : undefined)
   // Its messages carry a stack and the server's whole reply: the first line is the news.
-  autoUpdater.on('error', (e: Error) => set({ state: 'error', message: String(e?.message ?? e).split('\n')[0].slice(0, 200) }))
-
-  const check = async () => {
-    if (status.state === 'checking' || status.state === 'downloading' || status.state === 'ready') return
-    // null: an unpackaged app with no feed. A failure (undefined here) is already the 'error' status.
-    if ((await autoUpdater.checkForUpdates().catch(() => undefined)) === null) set({ state: 'off' })
+  const failed = (e: unknown) => {
+    const message = String((e as Error)?.message ?? e).split('\n')[0].slice(0, 200)
+    const at = about()
+    set({ state: 'error', message, ...at, ...(at && mac && { byLine: true as const }) })
   }
+  const found = async ({ version, releaseNotes }: UpdateInfo) => {
+    // The feed's own notes are Markdown. Without them the updater takes the Release page's HTML, which nothing here shows.
+    const notes = typeof releaseNotes === 'string' && !releaseNotes.trimStart().startsWith('<') ? releaseNotes.slice(0, MAX_NOTES) : undefined
+    const newer = { version, ...(notes && { notes }), ...(o.memory.isQuiet(version) && { quiet: true as const }) }
+    if (!mac) return set({ state: 'available', ...newer })
+    const why = !app.isPackaged ? '' : o.memory.failed === version ? 'KapeCut could not put the new version in its place. This one still works as before.' : await cannotSwap(bundle)
+    set(why === undefined ? { state: 'available', ...newer } : { state: 'out', ...newer, ...(why && { why }) })
+  }
+  let looked: Promise<void> = Promise.resolve()
+  autoUpdater.on('checking-for-update', () => void (keep || set({ state: 'checking' })))
+  autoUpdater.on('update-not-available', () => set({ state: 'latest' }))
+  autoUpdater.on('update-available', (info) => (looked = found(info)))
+  autoUpdater.on('download-progress', (p) => {
+    const at = about()
+    if (at) set({ state: 'downloading', ...at, percent: Math.floor(p.percent) })
+  })
+  autoUpdater.on('update-downloaded', ({ version }) => set({ state: 'ready', ...about(), version }))
+  autoUpdater.on('error', (e: Error) => void (keep || failed(e)))
+
+  const check = async (quiet = false) => {
+    if (status.state === 'checking' || status.state === 'downloading' || status.state === 'ready') return
+    keep = quiet && !!about()
+    if (!keep) status = { state: 'checking' } // a check that fails is not a failed update
+    // null: an unpackaged app with no feed. A failure (undefined here) is already the 'error' status.
+    const answer = await autoUpdater.checkForUpdates().catch(() => undefined)
+    await looked
+    keep = false
+    if (answer === null) set({ state: 'off' })
+  }
+
+  // The dmg as the feed names it. The updater itself installs only a zip on a Mac.
+  function dmgOf(version: string) {
+    const { info, provider } = (autoUpdater as unknown as { updateInfoAndProvider: { info: UpdateInfo; provider: { resolveFiles(i: UpdateInfo): { url: URL; info: { sha512: string; size?: number } }[] } } }).updateInfoAndProvider
+    const file = provider.resolveFiles(info).find(({ url }) => url.pathname.endsWith('-universal.dmg')) // Intel and Apple silicon
+    if (info.version !== version || !file?.info.sha512 || !file.info.size) throw new Error('The new version could not be found. Try again later.')
+    return { url: file.url, size: file.info.size, sha512: file.info.sha512, version }
+  }
+  async function getMac(at: NonNullable<ReturnType<typeof about>>, stop: AbortSignal) {
+    let last = -1
+    try {
+      await mkdir(dir, { recursive: true })
+      beside = await layBeside(dmgOf(at.version), {
+        bundle, dir, stop,
+        system: process.getSystemVersion(),
+        fetch: (url, init) => ownSession().fetch(String(url), init),
+        on: (percent) => percent !== last && set({ state: 'downloading', ...at, percent: (last = percent) }),
+      })
+      set({ state: 'ready', ...at })
+    } catch (e) {
+      if (!stop.aborted) failed(e)
+    }
+  }
+
   handle('updates:version', () => app.getVersion())
   handle('updates:status', () => status)
-  handle('updates:check', check)
-  handle('updates:download', () => {
-    if (status.state === 'available') void autoUpdater.downloadUpdate().catch(() => {}) // a failure is the 'error' status
+  handle('updates:check', () => check())
+  handle('updates:later', async () => {
+    const at = about()
+    if (!at) return
+    await o.memory.later(at.version)
+    if (status.state === 'available' || status.state === 'out' || status.state === 'ready' || status.state === 'error') set({ ...status, quiet: true } as UpdateStatus)
   })
-  // Silent: the installer reuses the folder it was installed to; then KapeCut opens again.
-  handle('updates:install', () => {
-    if (exporting()) throw new Error('Cancel the Export before restarting to update') // quitting would throw it away
-    if (status.state === 'ready') autoUpdater.quitAndInstall(true, true)
+  handle('updates:download', () => {
+    const at = about()
+    if (!at || job || (status.state !== 'available' && status.state !== 'error')) return
+    o.memory.wanted()
+    set({ state: 'downloading', ...at, percent: 0 })
+    if (!mac) return void autoUpdater.downloadUpdate().catch(() => {}) // a failure is the 'error' status
+    const stop = new AbortController()
+    job = { stop, ended: getMac(at, stop.signal).finally(() => (job = undefined)) }
+  })
+  // Silent on Windows: the installer reuses the folder it was installed to; then KapeCut opens again.
+  handle('updates:install', async () => {
+    if (status.state !== 'ready') return
+    const { version } = status
+    const no = async () => o.busy() ?? (mac && (await openElsewhere(bundle)) ? 'Another user of this Mac has KapeCut open. Close it there first' : undefined)
+    const why = await no()
+    if (why) throw new Error(why)
+    await o.settled() // the Windows installer gives KapeCut a second to close
+    if (!mac) return autoUpdater.quitAndInstall(true, true)
+    if (!beside || !(await access(beside).then(() => true, () => false))) return failed(new Error('The new version is not there any more. Try again.'))
+    const again = o.busy() // begun meanwhile
+    if (again) throw new Error(again)
+    await o.memory.trying(version)
+    const swap = swapOnceClosed({ bundle, beside, log: join(dir, 'last.log'), args: process.argv.slice(1) })
+    swap.once('error', failed)
+    swap.once('spawn', () => (swap.unref(), app.quit()))
   })
   // KapeCut only copies the command and opens Terminal; the user runs it. Its text is a constant of the app, never from the page or the update server.
   handle('updates:byLine', async () => {
-    if (status.state !== 'out') return
+    if (status.state !== 'out' && !(status.state === 'error' && status.byLine)) return
     clipboard.writeText(MAC_LINE)
     const problem = await shell.openPath('/System/Applications/Utilities/Terminal.app')
     if (problem) throw new Error(`The line is copied, but Terminal did not open: ${problem}`)
   })
-  void check() // the quiet check at launch: its result waits in Settings
+  handle('updates:news', () => o.memory.news())
+  handle('updates:seen', () => o.memory.seen())
+
+  void check(true).then(() => (mac && status.state === 'latest' ? rm(dir, { recursive: true, force: true }) : undefined)) // the quiet check at launch; what was downloaded is in use now
+  setInterval(() => void check(true), AGAIN).unref()
+  // What an update that was cut off left there. Later, as the swap that opened this KapeCut may still be ending.
+  if (mac && app.isPackaged) void leftBeside(bundle).then((left) => setTimeout(() => left.forEach((path) => void rm(path, { recursive: true, force: true }).catch(() => {})), 60_000).unref())
+
+  return {
+    /** The Mac's download goes on. */
+    busy: () => !!job,
+    /** Ends it, with nothing left mounted. */
+    stop: async () => (job?.stop.abort(), await job?.ended),
+  }
 }

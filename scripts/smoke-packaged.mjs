@@ -18,6 +18,7 @@ const userData = mkdtempSync(join(tmpdir(), 'kapecut-pkg-'))
 // A packaged app takes no Project and no "the Guide was seen" from the environment (src/main/switches.ts): they are where a user's own would be.
 writeFileSync(join(userData, 'recent-projects.json'), JSON.stringify([resolve('examples/hello')]))
 writeFileSync(join(userData, 'settings.json'), JSON.stringify({ version: 2, guideSeen: true }))
+writeFileSync(join(userData, 'updates.json'), JSON.stringify({ used: JSON.parse(readFileSync('package.json', 'utf8')).version })) // no What's new over the editor
 const ok = (cond, what) => console.log(cond ? 'PASS' : 'FAIL', what) || cond || (process.exitCode = 1)
 
 const app = await launch('', { userData, exe })
