@@ -10,7 +10,7 @@ is morphed. A new pose or a new feeling is another picture, put in while the hea
 ## Pictures
 
 - The pictures in art/ are the king, his hands, his table and seven places. Use them for this tale and for others he can carry: greed, luck, a rule, a wish.
-- A tale with other people needs new pictures in the same hand: brown-black outline 4 to 6 px, flat colour in two or three steps with a hard shadow edge, warm light from the left, a head about a third of the height, limbs as one thin dark line, round pale hands. The user can bring them or have an image tool make them, each on a clear background. Save them as .webp, add their size to SIZE in motion.js.
+- A tale with other people needs new pictures in the same hand: brown-black outline 4 to 6 px, flat colour in two or three steps with a hard shadow edge, warm light from the left, a head about a third of the height, limbs as one thin dark line, round pale hands. Only the user can bring them, each on a clear background: ask for them, and never put a picture you made into the film. Save them as .webp, add their size to SIZE in motion.js.
 - Without new pictures, tell the tale with the places, the hands and the things, and leave the people out. Never draw a person in code beside these: it shows.
 - For each person three pictures are enough: standing whole, from the chest up at rest, from the chest up as it feels at the turn.
 

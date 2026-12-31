@@ -19,12 +19,13 @@
       // The wood of the painted table, without the plate and the grapes that stand on it.
       const WOOD = new Path2D('M0 307L1070 299L1279 392L1279 719L0 719ZM0 305L0 410L76 426L171 435L253 432L350 421L403 403L438 380L440 355L416 337L370 321L335 313L323 291L291 265L251 241L198 230L150 227L103 233L66 246L43 260L25 276L12 290ZM0 389L0 568L70 586L145 589L214 574L260 550L283 520L279 491L257 476L226 465L199 445L168 434L155 414L121 401L92 410L56 406L50 378L40 386L21 371Z')
       // The close table is one painting with a cup on it. Upright, the same painting is nearer and further to the right.
-      const [Z, X, Y] = tall ? [1.78, -1262, 0] : [1, 0, 0]
+      const [Z, X, Y] = tall ? [1.78, -1112, 0] : [1, 0, 0]
+      const LEFT = tall ? 128 : 0 // how much further left the hand rests, upright
       const near = (name, anchor, at, scale) => cel(name, anchor, [at[0] * Z + X, at[1] * Z + Y], scale * Z)
       window.renderAt = kcParts(
         [
-          { id: 'king', lane: 'layout', label: 'the king drinks', from: 0, to: 2, ...cel('sip-bust', [0, 0], [620, 8], 1.55, [[0, 0], [100, 442], 1.82]) },
-          { id: 'cup', lane: 'layout', label: 'the cup in his hand', from: 0, to: 2, ...cel('wine', [316, 34], [821, 423], 1.18, [[316, 34], [336, 929], 1.386]) },
+          { id: 'king', lane: 'layout', label: 'the king drinks', from: 0, to: 2, ...cel('sip-bust', [0, 0], [620, 8], 1.55, [[0, 0], [96, 470], 1.7]) },
+          { id: 'cup', lane: 'layout', label: 'the cup in his hand', from: 0, to: 2, ...cel('wine', [316, 34], [821, 423], 1.18, [[316, 34], [316, 925], 1.294]) },
           { id: 'gold', lane: 'light', label: 'the wine turns', from: 0.83, to: 1.07 },
           { id: 'goblet', lane: 'layout', label: 'the golden cup', from: 2, to: 3.05, ...near('cup-gold', [114, 333], [760, 505], 1.07) },
           { id: 'wood', lane: 'light', label: 'the table turns', from: 2.52, to: 3.05 },
@@ -55,10 +56,10 @@
             if (t < 2.24) stamp(near('grip', [57, 615], [760, 400], 1.15), 'grip', { dy: -23 * Z * (1 - land) }) // it holds on a moment after the cup stands
             else if (t < 2.43) {
               const q = ease(t, 2.24, 2.43)
-              stamp(near('hover', [90, 617], [795, 398], 0.94), 'hover', { dx: 203 * Z * q, dy: 24 * Z * q })
+              stamp(near('hover', [90, 617], [795, 398], 0.94), 'hover', { dx: (203 - LEFT) * Z * q, dy: 24 * Z * q })
             } else {
               const q = ease(t, 2.43, 2.52)
-              stamp(near('palm', [82, 659], [1035, 444], 0.92), 'palm', { dx: 5 * Z * q, dy: 61 * Z * q })
+              stamp(near('palm', [82, 659], [1035 - LEFT, 444], 0.92), 'palm', { dx: 5 * Z * q, dy: 61 * Z * q })
             }
           } else {
             place('hall', { look: tall ? 0.36 : 0.5 })
@@ -76,11 +77,12 @@
       )
       /** The golden painting, from the palm outwards. */
       function spread(k) {
+        const x = 1040 - LEFT
         const c = (spread.c ??= Object.assign(document.createElement('canvas'), { width: 1280, height: 720 }))
         const m = c.getContext('2d')
         m.globalCompositeOperation = 'copy'
         const r = 1130 * k + 9
-        const d = m.createRadialGradient(1040, 505, Math.max(0, r - 18), 1040, 505, r)
+        const d = m.createRadialGradient(x, 505, Math.max(0, r - 18), x, 505, r)
         d.addColorStop(0, '#000')
         d.addColorStop(1, 'rgba(0,0,0,0)')
         m.fillStyle = d
