@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { faded, lineMoved, louder, pointAdded, pointAt, pointMoved, pointRange, pointRemoved, slipped, slipRange, split, trimmed, trimRange, voiceLike } from './sound-edits'
+import { cutWithClips, faded, lineMoved, louder, pointAdded, pointAt, pointMoved, pointRange, pointRemoved, slipped, slipRange, split, trimmed, trimRange, voiceLike } from './sound-edits'
 
 const F = 1 / 30
 const plain = { file: 'a.wav', start: 2, volume: 0.5 } // of a file 10 s long: on from 2 to 12
@@ -97,4 +97,23 @@ test("of a clip's voice only how loud it is can change: the entry keeps its Scen
   expect(voiceLike(voice, piece, { ...piece, points })).toEqual({ ...voice, points })
   expect(voiceLike({ ...voice, points }, { ...piece, points }, piece)).toEqual(voice)
   for (const next of [{ ...piece, start: 7.1 }, { ...piece, from: 12.5 }, { ...piece, fadeIn: 0.2 }]) expect(voiceLike(voice, piece, next)).toBeUndefined()
+})
+
+test('the sound of a clip over the film is cut as the clip is, and comes back with it', () => {
+  const clip = { id: 'clip-1', file: 'footage/a.mp4', from: 2, to: 8, start: 0, speed: 1 }
+  const [other, sound] = [{ file: 'song.wav', start: 0, volume: 1 }, { file: 'footage/a.voice.flac', start: 2, volume: 2, soft: true, to: 6 }]
+  const cut = (audio: object[], was: object, now: object, long = 10) => cutWithClips(audio as never, [was as never], [now as never], () => long, F)
+  const later = { ...clip, from: 3.5, start: 1.5 }
+  expect(cut([other, sound], clip, later)).toEqual([other, { ...sound, start: 3.5, from: 1.5 }])
+  expect(cut(cut([sound], clip, later)!, later, clip)).toEqual([sound])
+  expect(cut([sound], clip, { ...clip, to: 5 })).toEqual([{ ...sound, to: 3 }])
+  // The file is shorter than the clip stands: its sound ends with the file, and is cut once the clip ends before that.
+  const { to: _, ...whole } = sound
+  expect(cut([whole], clip, { ...clip, to: 5 }, 4)).toEqual([{ ...whole, to: 3 }])
+  expect(cut([{ ...whole, to: 3 }], { ...clip, to: 5 }, clip, 4)).toEqual([whole])
+  // Moved alone, taken apart by hand, locked, or the voice of a Scene: it stays.
+  expect(cut([sound], clip, { ...clip, from: 3, to: 9 })).toBeUndefined()
+  for (const more of [{ start: 2.5 }, { from: 1 }, { locked: true }, { scene: 'a.html' }]) expect(cut([{ ...sound, ...more }], clip, later)).toBeUndefined()
+  // A copy of the clip beside it does not cut it a second time.
+  expect(cutWithClips([sound], [clip, { ...clip, id: 'clip-2' }], [clip, { ...later, id: 'clip-2' }], () => 10, F)).toBeUndefined()
 })

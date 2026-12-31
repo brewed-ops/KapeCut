@@ -24,6 +24,8 @@ export function wirePartEdits(o: {
   /** A Part's times as its Scene has them, not cut to the Scene. */
   times(part: FilmPart): { from: number; to: number } | undefined
   clock: SceneLayout['clock']
+  /** How fast a clip over the film plays; undefined for any other Part. */
+  speed(part: FilmPart): number | undefined
   /** How many Strips in the film show this Scene. */
   strips(file: string): number
   /** A Part's saved values, points and all, by Scene file and id. */
@@ -84,7 +86,7 @@ export function wirePartEdits(o: {
     const all = clips(at)
     const part = all.find((p) => p.scene === scene) ?? all.find((p) => o.clock(p.scene)) ?? all[0]
     const [times, clock] = [part && o.times(part), part && o.clock(part.scene)]
-    return times && clock && { file: editKey(part.file), id: part.id!, ...times, moving: o.values(editKey(part.file), part.id!), clock }
+    return times && clock && { file: editKey(part.file), id: part.id!, ...times, moving: o.values(editKey(part.file), part.id!), speed: o.speed(part), clock }
   }
   const mayEdit = () => !o.paused() || (o.say('Change the Parts once the Export is done'), false)
   /** Its times are its voice's too, which only goes with the Scene: says so. */

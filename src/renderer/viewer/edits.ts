@@ -8,7 +8,9 @@ import '../../../skills/kapecut/kc-parts.js'
 
 /** One Part's values as they are at one moment, by the names a Scene gives kcParts. */
 export type PartValues = { from?: number; to?: number; x?: number; y?: number; w?: number; h?: number; size?: number; turn?: number; opacity?: number; text?: string; color?: string; ease?: PartEase; zoom?: number; panx?: number; pany?: number; flip?: '' | 'x' | 'y' | 'xy'
-  font?: string; weight?: number; caps?: boolean; align?: 'left' | 'center' | 'right'; form?: string; shape?: string; ground?: string; accent?: string; edge?: string; edgew?: number; shadow?: number; round?: number; in?: Way; out?: Way; inlen?: number; outlen?: number }
+  font?: string; weight?: number; caps?: boolean; align?: 'left' | 'center' | 'right'; form?: string; shape?: string; ground?: string; accent?: string; edge?: string; edgew?: number; shadow?: number; round?: number; in?: Way; out?: Way; inlen?: number; outlen?: number
+  /** Of a clip over the film: seconds into its file at `from`. */
+  start?: number }
 /** How a thing over the film comes and goes (ADR 0031). */
 export type Way = 'none' | 'fade' | 'pop' | 'up' | 'side' | 'typed' | 'words' | 'blur'
 export type PointEase = 'even' | 'smooth' | PartEase

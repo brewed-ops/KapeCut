@@ -1,7 +1,7 @@
 import { NO_SCENES, parseProject, parseStart, projectUrl, type Project, type Size, type Start } from './viewer/project'
 import { filmBeats } from './viewer/events'
 import { filmParts, fullColour, partsOn, type FilmPart, type Part } from './viewer/parts'
-import { createEdits, editKey, merge, valuesAt, type EditChanges, type Edits, type SceneEdits } from './viewer/edits'
+import { createEdits, editKey, merge, valuesAt, withChanges, type EditChanges, type Edits, type SceneEdits } from './viewer/edits'
 import { ownValues, partTimes, setEdits } from './viewer/scene'
 import { createOwnFile } from './viewer/own-file'
 import { sceneFrame, smallApart, type SceneFrame } from './viewer/scene-frame'
@@ -25,7 +25,7 @@ import { wireNotes } from './notes/notes-ui'
 import { OWN_FILES_TYPE, wirePutIn } from './by-hand/put-in'
 import { wireFiles } from './files/files-ui'
 import { FONTS } from './over/fonts'
-import { isOver, OVER, OVER_PAGE, OVER_STRIP, overClock, overParts } from './over/over'
+import { isOver, OVER, OVER_PAGE, OVER_STRIP, overClock, overParts, withHand } from './over/over'
 import { wireOverEdits } from './over/over-edits'
 import { wireWordsTab } from './over/words-ui'
 import { wireOverStage } from './over/over-stage'
@@ -64,6 +64,7 @@ import { wireUndo } from './menus/undo-ui'
 import { wireScenes } from './scenes/scenes-ui'
 import { wireHandLost } from './timeline/hand-lost-ui'
 import { wirePartEdits } from './timeline/part-edits'
+import { cutWithClips } from './timeline/sound-edits'
 import { wireSelect } from './timeline/select-ui'
 import { wireTimeline } from './timeline/timeline-ui'
 import { wireCode } from './code/code-ui'
@@ -686,7 +687,15 @@ async function openProject(dir: string, opened: Project & { name: string }, path
     seek: (t) => (tr.pause(), tr.seek(t)),
     saved: handEdits.saved,
     show: preview,
-    save: (name, changes, hold) => void saveHandEdit(name, changes, hold),
+    speed: (part) => (isOver(part) ? over.items().find((i) => i.id === part.id)?.speed : undefined),
+    save(name, changes, hold) {
+      const clips = (edits: SceneEdits) => withHand(over.items(), edits, project.size) as { id: string; from: number; to: number }[]
+      const saved = handEdits.saved(OVER)
+      const audio = changes[OVER] && cutWithClips(project.audio, clips(saved), clips(withChanges({ [OVER]: saved }, { [OVER]: changes[OVER] })[OVER] ?? {}), lengthOfSound, 1 / project.fps)
+      const press = hold ?? (audio && crypto.randomUUID()) // both files in one step
+      void saveHandEdit(name, changes, press)
+      if (audio) void saveEdit(name, { audio }, press)
+    },
     paused: () => !may.work(),
     say: sayHand,
   })
