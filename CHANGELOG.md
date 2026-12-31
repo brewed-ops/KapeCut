@@ -12,6 +12,16 @@ KapeCut shows this list under **What's new**, in this order. How to write it: [d
 - **More for your clips.** Crop, turn, mirror, change the speed of a clip with a voice, make it louder, or take its sound off.
 - **Undo and Redo on the Timeline.** Two buttons, always in sight.
 
+### Transitions, effects and colour
+
+- **21 transitions and 22 effects.** Press one and see it move on your own film, then set how strong and how long.
+- **Colour in one press.** 14 looks and 8 sliders, made to keep skin natural.
+
+### All your films on one page
+
+- **KapeCut opens on Home.** Every film with its picture, name and length. Rename, find or delete it from there.
+- **Delete asks first.** The film goes to your Trash, so you can put it back.
+
 ### A voice for your film
 
 - **Every line spoken for you.** In English, Tagalog and more, also in a copy of your own voice, with your own ElevenLabs account. Or add your own recording.

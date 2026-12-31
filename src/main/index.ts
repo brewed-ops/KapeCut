@@ -25,12 +25,13 @@ import { savedNews } from './saved-news'
 import { askClose, closeQuestion } from './ask-close'
 import { endExport, exporting, handleExport } from './export'
 import { EDIT_ROLES, menuTemplate, type EditRole, type MenuModel } from './menu'
-import { addRecent, recentProjects, removeRecent } from './recent-projects'
+import { addRecent, RECENT, recentProjects, removeRecent } from './recent-projects'
+import { handleHome } from './home/home-ipc'
 import { readActivity } from './activity-file'
 import { ACTIVITY } from '../renderer/crew/activity'
 import { ownNotesWrite, writeNoteImage, writeNotes } from './notes-files'
 import { ownCopy, ownLanded, ownWrite } from './owned-writes'
-import { copyIn, deleteScene, keepOutside, listFiles, lookOutside, lostEdits, moveScene, openUndoList, putBack, putIn, swapClip, readDrop, saveEdit, saveHandEdit, takeStep, trashPage, undoNames } from './project-files'
+import { closeUndoList, copyIn, deleteScene, keepOutside, listFiles, lookOutside, lostEdits, moveScene, openUndoList, putBack, putIn, swapClip, readDrop, saveEdit, saveHandEdit, takeStep, trashPage, undoNames } from './project-files'
 import { newFolder, startProject } from './new-project'
 import { changeBrief, readBrief, saved } from './brief'
 import { isOwn, readFootage } from './footage'
@@ -48,7 +49,7 @@ import { takenSays } from '../renderer/footage/footage'
 import type { News } from '../renderer/bridge'
 import type { Brief } from '../renderer/new-project/brief'
 import type { Voice } from '../renderer/voice/voice'
-import { writeSession } from './session-file'
+import { clearSession, writeSession } from './session-file'
 import { servePack } from './pack-bridge'
 import { handleTemplates, serveTemplates } from './template-bridge'
 import { updateMemory } from './update-memory'
@@ -100,10 +101,12 @@ const isFolder = (dir: unknown) => {
 
 const recent = recentProjects(join(app.getPath('userData'), 'recent-projects.json'))
 const readRecent = () => recent.saved().filter(isFolder)
+const recentNow = () => readRecent().slice(0, RECENT)
 
 // File-based hand-off: an agent saves a Scene, the viewer reloads it. The old Project's watch stops first.
 function useProject(win: BrowserWindow, dir: string) {
   stopWatch()
+  void home?.rest() // no still of another film is made meanwhile
   const watched = resolve(dir)
   projectDir = watched
   opens++
@@ -130,6 +133,8 @@ function useProject(win: BrowserWindow, dir: string) {
   })
 }
 
+// Home (ADR 0034): the films, while none is open.
+let home: ReturnType<typeof handleHome> | undefined
 // The Agent KapeCut started, if any (ADR 0016). It works on the open Project only.
 let agent: ReturnType<typeof handleAgent> | undefined
 // The study of the video to follow (#117), which measures it and has the Agent describe it.
@@ -158,7 +163,22 @@ async function openProject(win: BrowserWindow, dir: string) {
   if (agent && !(await agent.leave())) return 'Your AI is still working on this film'
   await studying?.stop()
   await recent.change((list) => addRecent(list, resolve(dir))).catch((e) => console.error('[kapecut] could not save recent Projects:', e)) // the Project still opens
+  void home?.opened(resolve(dir))
   useProject(win, dir)
+  win.webContents.reload()
+}
+
+let left: Promise<unknown> = Promise.resolve() // settles once nothing more is written into the film that was open
+/** Closes the open Project and shows Home. Resolves to why not. */
+async function closeProject(win: BrowserWindow) {
+  if (exporting()) return 'Cancel the Export before you leave the film'
+  if (agent && !(await agent.leave())) return 'Your AI is still working on this film'
+  await studying?.stop()
+  stopWatch()
+  stopWatch = () => {}
+  projectDir = null
+  opens++
+  left = Promise.allSettled([left, closeUndoList(), saved(), clips.ended(), words.look(), clearSession(sessionFile())])
   win.webContents.reload()
 }
 
@@ -251,18 +271,21 @@ const decoded = (path: string) => {
   }
 }
 /** Where a file of the open Project is served from, by its path in a URL. A Scene's own kc-parts.js is there for when it is opened alone; here it always gets this KapeCut's (ADR 0015). */
-const projectFile = (path: string) => (path.endsWith('/kc-parts.js') ? join(SKILL_FROM, 'kc-parts.js') : projectDir && fileUnder(projectDir, path))
-async function serve(req: Request) {
+const projectFile = (path: string, dir = projectDir) => (path.endsWith('/kc-parts.js') ? join(SKILL_FROM, 'kc-parts.js') : dir && fileUnder(dir, path))
+/** dir: the film /project/ is, for the window that makes the stills of Home; else the open one. */
+async function serve(req: Request, dir = projectDir) {
   const { pathname, search, searchParams } = new URL(req.url)
   const template = serveTemplates(templates, pathname, req.headers.get('range')) ?? servePack(pathname)
   if (template) return template
+  const still = home?.stillFile(pathname)
+  if (still) return net.fetch(pathToFileURL(still).href).catch(() => new Response('Not found', { status: 404 }))
   const devUrl = switches.ELECTRON_RENDERER_URL
   const inProject = pathname.startsWith('/project/')
-  if (inProject) asked.add(sameName(decoded(pathname.slice('/project/'.length))))
+  if (inProject && dir === projectDir) asked.add(sameName(decoded(pathname.slice('/project/'.length))))
   // Vite answers a stylesheet with CSS only when Accept says text/css, else with a JS module. Forwarding every header breaks the page load.
   if (!inProject && devUrl)
     return net.fetch(devUrl + pathname + search, { headers: { accept: req.headers.get('accept') ?? '*/*' } })
-  const file = inProject ? projectFile(pathname.slice('/project'.length)) : fileUnder(rendererDir, pathname)
+  const file = inProject ? projectFile(pathname.slice('/project'.length), dir) : fileUnder(rendererDir, pathname)
   const notFound = () => new Response('Not found', { status: 404 })
   // net.fetch rejects on a missing file; turn that into a 404 the page can read. One that is there but cannot be read (a
   // folder, locked mid-write) is a 500, so a Project with a project.json never looks like Set-up state.
@@ -639,11 +662,17 @@ app.whenReady().then(async () => {
     done: () => hidden || win.isDestroyed() || (win.show(), app.focus({ steal: true })),
   })
   win.webContents.on('did-navigate', () => (voiceWindow.close(), void connecting?.stop())) // its dialog went with the page
-  // KAPECUT_PROJECT (set by the e2e tests) wins over the last opened Project.
-  const start = [switches.KAPECUT_PROJECT, readRecent()[0]].find(isFolder)
-  if (start && start === switches.KAPECUT_PROJECT) known.add(start) // trusted without the question: only a test or a developer can set the variable (switches.ts)
-  // Another folder may have taken the path of the last Project since. It is not trusted, so the user is asked first, with no Project open.
-  if (start) onPass = () => (known.has(start) ? useProject(win, start) : void openProject(win, start))
+  home = handleHome({
+    win,
+    recent,
+    known,
+    serve: async (req, dir) => withPolicy(await serve(req, dir), switches.ELECTRON_RENDERER_URL),
+    open: () => projectDir,
+    left: () => left,
+  })
+  // A film given at the start (KAPECUT_PROJECT, by a test or a developer: switches.ts) opens at once, without the question. Without one KapeCut opens on Home.
+  const start = [switches.KAPECUT_PROJECT].find(isFolder)
+  if (start) known.add(start), (onPass = () => useProject(win, start))
   // Update replaces the folder whole and the user may have edited their copy, so main asks, whatever the page did.
   handle('installSkill', async () => {
     const ask: Electron.MessageBoxOptions = { type: 'question', buttons: ['Update', 'Cancel'], defaultId: 1, cancelId: 1, message: "Replace your ~/.claude/skills/kapecut with this KapeCut's copy?", detail: 'Your changes to it are lost.' }
@@ -652,7 +681,7 @@ app.whenReady().then(async () => {
     return checks()
   })
   win.on('closed', () => (stopWatch(), nativeTheme.off('updated', paintGround)))
-  handle('project:state', () => ({ current: projectDir, recent: readRecent(), session: sessionFile(), skill: join(SKILL_FROM, 'SKILL.md'), opened: opens }))
+  handle('project:state', () => ({ current: projectDir, opens: !!start && !passed, recent: recentNow(), session: sessionFile(), skill: join(SKILL_FROM, 'SKILL.md'), opened: opens }))
   // A drop on the window: one folder opens as a Project (unless an Export runs), files are copied into the open one. The
   // paths come from the preload, which takes them from a real OS drop only (ADR 0004).
   handle('project:drop', (_e, paths: unknown, mayOpen: unknown) => {
@@ -669,7 +698,8 @@ app.whenReady().then(async () => {
     readRecent().includes(dir) ? openProject(win, dir) : `${dir} is not a recent Project`,
   )
   // Off the list only: the folder is never touched, and an open Project stays open (#18). Resolves to the new list.
-  handle('project:removeRecent', async (_e, dir: unknown) => (await recent.change((list) => removeRecent(list, dir))).filter(isFolder))
+  handle('project:removeRecent', async (_e, dir: unknown) => (await recent.change((list) => removeRecent(list, dir)), void home?.forget(dir as string), recentNow()))
+  handle('project:close', () => closeProject(win))
   handle('project:choose', async () => {
     const pick = await dialog.showOpenDialog(win, { title: 'Open a Project folder', properties: ['openDirectory'] })
     if (!pick.canceled && pick.filePaths[0]) return openProject(win, pick.filePaths[0])

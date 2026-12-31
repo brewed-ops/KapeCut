@@ -28,6 +28,7 @@ if (exe) {
 const app = await launch(dir, { userData: user, exe })
 try {
   const page = await app.firstWindow()
+  if (exe) await page.locator('#home-films .film .open').first().click() // KapeCut opens on Home
   await page.locator('#export:enabled').waitFor({ timeout: 40_000 })
   const opened = Date.now()
   const windows = () => app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().length)

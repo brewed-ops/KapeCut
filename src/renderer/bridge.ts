@@ -19,6 +19,7 @@ import type { ToolsState } from '../main/video-tools'
 import type { UndoNames } from '../main/undo-list'
 import type { UpdateStatus } from '../main/update-status'
 import type { Activity } from './crew/activity'
+import type { FilmFolder, HomeFilm } from './home/film'
 import type { Range } from './notes/notes'
 import type { Choice } from './new-project/choice'
 import type { Asset, Clip, FootageProgress, Into, Look, Opens, Picked, Taken as TakenClips } from './footage/footage'
@@ -43,8 +44,8 @@ export type ExportSound = Audio & { length?: number }
 export type Bridge = {
   project: {
     /** session: the Session file's absolute path (ADR 0005). skill: the shipped SKILL.md's (ADR 0008). opened: which open
-     *  of a Project this is (a reload keeps it). */
-    state(): Promise<{ current: string | null; recent: string[]; session: string; skill: string; opened: number }>
+     *  of a Project this is (a reload keeps it). opens: one opens by itself once the checks have passed. */
+    state(): Promise<{ current: string | null; opens: boolean; recent: string[]; session: string; skill: string; opened: number }>
     choose(): Promise<string | undefined>
     /** Makes an empty folder for a new video and opens it (#113). Resolves as choose does; throws when it cannot be made. */
     create(): Promise<string | undefined>
@@ -53,6 +54,8 @@ export type Bridge = {
     /** A drop on the window: one folder opens as a Project, files are copied into the open one. Resolves to a message. */
     drop(files: File[], mayOpen: boolean): Promise<string | undefined>
     openRecent(dir: string): Promise<string | undefined>
+    /** Closes the open one and goes Home. Resolves to why not; the page then loads again. */
+    close(): Promise<string | undefined>
     /** Takes `dir` off Recent Projects, never touching the folder. Throws when it is not on the list. Resolves to the list. */
     removeRecent(dir: string): Promise<string[]>
     /** Writes one edit into project.json, which Undo then has by `name`: what differs between `from`, the keys as the page
@@ -94,6 +97,20 @@ export type Bridge = {
     trashPage(file: string): Promise<void>
     /** Moves Scene `from` to the place of Scene `to` in project.json. Throws when either is no longer there, or during an Export. */
     moveScene(from: { index: number; file: string }, to: { index: number; file: string }): Promise<void>
+  }
+  /** Home (ADR 0034). Each takes a film of the list only, and throws in words for the user. To open one: project.openRecent; off the list: project.removeRecent. */
+  home: {
+    /** All of them, newest first. Main then makes the stills that are missing or old, and tells of each. */
+    films(): Promise<HomeFilm[]>
+    /** Another name in its project.json; the folder keeps its own. */
+    rename(dir: string, name: string): Promise<void>
+    /** Opens the folder it is in, with it picked. */
+    show(dir: string): Promise<void>
+    /** What goes to the trash with it. Throws when it may not go. */
+    look(dir: string): Promise<FilmFolder>
+    /** Looks at it once more, then moves its folder to the OS trash and takes it off the list. */
+    delete(dir: string): Promise<void>
+    onFilm(cb: (film: HomeFilm) => void): void
   }
   /** The style screen (ADR 0011). Main logs each Template it skips. */
   templates: {

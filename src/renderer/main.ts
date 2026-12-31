@@ -53,6 +53,7 @@ import { wireCaptionsTab, type Line } from './captions/captions-tab'
 import { wireCaptions } from './captions/captions-ui'
 import { wireVideoTools } from './video-tools/video-tools-ui'
 import type { Picked } from './footage/footage'
+import { wireHome } from './home/home-ui'
 import { wireFootage } from './footage/footage-ui'
 import { nearest, openVideo } from './video/kc-video'
 import { menusChanged, provide } from './menus/commands'
@@ -1815,8 +1816,8 @@ function showSetUp(dir: string, run: RunOf, live: ReturnType<typeof wireLive>, b
 const WALL = 'wall-asked'
 const wallAsked = !!sessionStorage.getItem(WALL)
 sessionStorage.removeItem(WALL)
-async function switchProject(open: () => Promise<string | undefined>, wall = false) {
-  if (!may.work()) return void sayInHeader('Cancel the Export before opening another Project')
+async function switchProject(open: () => Promise<string | undefined>, wall = false, busy = 'Cancel the Export before opening another Project') {
+  if (!may.work()) return void sayInHeader(busy)
   sessionStorage[wall ? 'setItem' : 'removeItem'](WALL, '1')
   const problem = await open().catch(errorText)
   if (problem) sayInHeader(problem)
@@ -1855,10 +1856,10 @@ const showRecentLists = (recent: string[]) => {
 const confirmRemove = $('remove-recent') as HTMLDialogElement
 const [okRemove, cancelRemove] = ['remove-recent-ok', 'remove-recent-cancel'].map($) as HTMLButtonElement[]
 let removing = ''
-function askRemove(dir: string) {
+function askRemove(dir: string, name = folderName(dir)) {
   if (document.querySelector('dialog[open]')) return
   removing = dir
-  $('remove-recent-text').textContent = `Remove ${folderName(dir)} from the list?`
+  $('remove-recent-text').textContent = `Remove ${name} from the list?`
   $('remove-recent-status').textContent = ''
   confirmRemove.showModal()
 }
@@ -1868,6 +1869,7 @@ okRemove.addEventListener('click', async () => {
   try {
     showRecentLists(await kapecut.project.removeRecent(removing))
     confirmRemove.close()
+    await home.refresh()
   } catch (e) {
     $('remove-recent-status').textContent = errorText(e) // still open: Remove can be tried again
   } finally {
@@ -1891,6 +1893,9 @@ const ready = wireSetup().then(() => {
     'remove-recent': { run: (dir) => askRemove(dir!), items },
   })
 })
+const home = wireHome({ ready, create: newProject, choose: chooseProject, open: (dir) => switchProject(() => kapecut.project.openRecent(dir)), close: () => switchProject(kapecut.project.close, false, 'Cancel the Export before you leave the film'), remove: askRemove })
+// Before the checks are done, so nobody looks at an empty editor first.
+void kapecut.project.state().then(async ({ current, opens }) => void (current || opens || (await home.show()))).catch((e) => console.error('[kapecut] Home could not be shown:', e))
 const state = ready.then(() => kapecut.project.state())
 // Settings works even when the Project state cannot be read: the encoder status matters most then.
 const settingsNow = ready.then(() => kapecut.settings.get())
@@ -1919,6 +1924,7 @@ state
     tellings.wire(() => $('notes').matches('.tabbed:not(.behind)') || panels.show('crew-log')) // before the Crew, whose cursor says the same
     const live = wireLive(opened, !kept?.cursorsOff)
     if (current) {
+      home.offer()
       void wireAgentStatus(opened) // shows Connect once it knows which face it has
       projectState = project === SET_UP ? 'set-up' : !project ? 'error' : 'begun' in project ? 'started' : 'ready'
       // The Style is read at the click: the user or the Agent may have changed its folder. Unreadable, the rest still copies.
@@ -1949,6 +1955,7 @@ state
     if (project && 'begun' in project) return showSetUp(current!, run, live, project.begun, await kapecut.brief.get().catch(() => null))
     if (project) return openProject(current!, project, { session, skill }, live, run).catch((e) => showError(errorText(e), 'Project error'))
     if (project === null) {
+      if (await home.show().catch(() => false)) return
       showError('Start a new video. Open a Project folder, or drop one on the window, to go on with one you have.', 'No Project')
       const fresh = Object.assign(document.createElement('button'), { className: 'primary', innerHTML: icon('add') + 'New project' })
       fresh.addEventListener('click', newProject)

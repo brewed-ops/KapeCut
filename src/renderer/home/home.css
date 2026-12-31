@@ -1,0 +1,59 @@
+/* Home (ADR 0034): a new film first, then all the others, in the editor's place while none is open, as the style screen is. */
+body > #home { grid-area: 2 / 1; }
+body:has(> #home.open) > main { visibility: hidden; }
+body:has(> #home.open) > header :is(#project, #export, #crew-dock, #agent-status) { display: none; } /* they are of a film */
+#home { min-height: 0; display: flex; flex-direction: column; padding: 22px 0 0; }
+.home-head { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 0 44px; }
+.home-head h2 { margin: 0; font: 38px/var(--lead-display) var(--display); letter-spacing: var(--track-display); }
+#home-search { margin-left: auto; width: 200px; min-width: 0; height: var(--control-h); padding: 0 var(--control-pad-x-small); border: 1px solid var(--frame); border-radius: var(--radius); background: var(--panel); color: var(--text); font: 500 var(--control-font)/var(--lead-label) var(--sans); }
+#home-folder { display: flex; align-items: center; gap: var(--control-gap); height: var(--control-h); padding: 0 var(--control-pad-x); border: 1px solid var(--frame); border-radius: var(--radius); background: none; color: var(--muted); font: 600 var(--control-font)/var(--lead-label) var(--sans); cursor: pointer; }
+#home-folder:hover { background: var(--panel-2); color: var(--text); }
+#home-status { flex: none; margin: 10px 44px 0; color: var(--accent); font-size: 13px; line-height: var(--lead-dense); }
+#home-none { flex: none; margin: 10px 44px 0; color: var(--muted); font-size: 13px; line-height: var(--lead-dense); }
+:is(#home-status, #home-none):empty { display: none; }
+
+#home-films { flex: 1; min-height: 0; margin: 12px 0 0; padding: 8px 44px 36px; list-style: none; display: grid; grid-template-columns: repeat(auto-fill, minmax(188px, 1fr)); align-content: start; gap: 26px 20px; overflow: hidden auto; scrollbar-width: thin; scrollbar-color: var(--frame) transparent; }
+#home-films > li { container-type: inline-size; position: relative; min-width: 0; }
+#home-films .open { --press-scale: 0.98; width: 100%; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 3px 10px; padding: 0; border: 0; border-radius: var(--radius); background: none; color: var(--text); text-align: left; cursor: pointer; }
+/* A film of any shape stands whole on the Stage's own ground. */
+#home-films .still { grid-column: 1 / -1; aspect-ratio: 1; margin-bottom: 7px; display: grid; place-items: center; border-radius: var(--radius); background: var(--stage); overflow: hidden; }
+#home-films .still img { width: 100%; height: 100%; min-height: 0; object-fit: contain; transition: opacity var(--dur-fast) var(--ease-out); }
+@starting-style { #home-films .still img { opacity: 0; } }
+#home-films .none { color: var(--dim); }
+#home-films .still .ico { width: 28px; height: 28px; stroke-width: 1.5; }
+#home-films .name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding-right: 26px; font: 600 14px/var(--lead-label) var(--sans); grid-column: 1 / -1; }
+#home-films .about { grid-area: 3 / 1; color: var(--muted); font: 400 12px/var(--lead-dense) var(--sans); }
+#home-films .length { grid-area: 3 / 2; color: var(--muted); font: 500 11px/var(--lead-label) var(--mono); letter-spacing: var(--track-mono); }
+#home-films :is(.about, .length) { align-self: first baseline; }
+#home-films .open:hover .still { outline: 1px solid var(--dim); outline-offset: 2px; }
+#home-films .fresh .still { border: 1px dashed var(--dim); background: var(--panel); color: var(--accent); }
+#home-films .fresh .open:hover .still { border-color: var(--accent); outline: none; }
+#home-films .open:focus-visible { outline: none; }
+#home-films .open:focus-visible .still { outline: 2px solid var(--accent); outline-offset: 2px; }
+#home-films .gone .open { cursor: default; scale: none; }
+#home-films .gone :is(.still, .name, .length) { opacity: 0.45; }
+
+/* The three dots stand beside the name, not over a picture of any colour. */
+#home-films .more { position: absolute; top: calc(100cqw + 6px); right: -4px; display: grid; place-items: center; width: var(--control-h-small); height: var(--control-h-small); padding: 0; border: 0; border-radius: var(--radius); background: none; color: var(--muted); cursor: pointer; }
+#home-films .more:is(:hover, :focus-visible), #home-films .asked .more { background: var(--panel-2); color: var(--text); }
+:is(#home-films .more, #home-search, #home-folder, #go-home):focus-visible { outline: 1.5px solid var(--accent); outline-offset: 1px; }
+
+/* A question over Home lies on pictures and names, so it is not see-through in Light and Glass, as .confirm.pack is not. */
+body:has(> #home.open) > .confirm { background: linear-gradient(var(--panel) 0 0), var(--bg); }
+
+#film-menu { position: fixed; inset: auto; min-width: 196px; margin: 0; padding: 6px; border: 1.5px solid var(--frame); border-radius: 12px; background: linear-gradient(var(--panel-2) 0 0), var(--bg); box-shadow: var(--shadow); }
+#film-menu button { display: block; width: 100%; height: var(--control-h); padding: 0 var(--control-pad-x-small); border: 0; border-radius: 8px; background: none; color: var(--text); font: 500 13px/var(--lead-label) var(--sans); text-align: left; white-space: nowrap; cursor: pointer; }
+#film-menu button:focus { background: var(--panel); outline: none; }
+#film-menu button:focus-visible { outline: 1.5px solid var(--accent); outline-offset: -1.5px; }
+#film-menu button[aria-disabled='true'] { color: var(--dim); opacity: 0.6; cursor: default; scale: none; }
+
+/* The way back, beside the logo. A small window has room for the house alone. */
+#go-home { align-self: center; -webkit-app-region: no-drag; display: flex; align-items: center; gap: var(--control-gap); height: var(--control-h); padding: 0 var(--control-pad-x-small); border: 0; border-radius: 8px; background: none; color: var(--muted); font: 500 13px/var(--lead-label) var(--sans); cursor: pointer; }
+#go-home:hover { background: var(--panel-2); color: var(--text); }
+@media (max-width: 1180px) { #go-home span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  header:has(> #export-status:not(:empty, .done)) > #go-home { display: none; } /* the film's name needs the room; File > Home is there */
+}
+@media (max-height: 760px) {
+  #home { padding-top: 12px; }
+  .home-head h2 { font-size: 28px; line-height: var(--lead-display); }
+}

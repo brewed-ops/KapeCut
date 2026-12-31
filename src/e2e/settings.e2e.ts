@@ -125,7 +125,7 @@ test('clicking a recent Project in Settings opens it', async () => {
     const userData = join(root, 'user')
     mkdirSync(userData)
     writeFileSync(join(userData, 'recent-projects.json'), JSON.stringify([alpha, beta]))
-    const { app, page } = await launch({ userData })
+    const { app, page } = await launch({ userData, project: alpha })
     await expect(page).toHaveTitle('Alpha - KapeCut')
     await openSettings(page)
     const recent = panel(page).getByRole('group', { name: 'Recent Projects' }).getByRole('button')

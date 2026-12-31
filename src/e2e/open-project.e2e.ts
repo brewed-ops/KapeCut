@@ -104,7 +104,7 @@ test('opening Project B closes A: B is drawn, A is no longer watched or served',
   await app.close()
 })
 
-test('empty state, clear project.json errors, recent Projects, last Project reopens on launch', async () => {
+test('empty state, clear project.json errors, recent Projects, a film opens from Home on the next launch', async () => {
   const root = mkdtempSync(join(tmpdir(), 'kapecut-e2e-'))
   const userData = join(root, 'user')
   const a = project(root, 'Alpha', 'a.html', '#ff0000')
@@ -128,7 +128,8 @@ test('empty state, clear project.json errors, recent Projects, last Project reop
   await expect.poll(() => pixel(page)).toEqual([255, 0, 0])
   await app.close()
 
-  ;({ app, page } = await launch({ userData })) // reopens Alpha
+  ;({ app, page } = await launch({ userData, waitForExport: false }))
+  await page.locator('#home').getByRole('button', { name: /^Alpha/ }).click()
   await expect.poll(() => pixel(page)).toEqual([255, 0, 0])
   expect(await recents(page)).toEqual(['Alpha', 'Broken', 'Empty'])
   await pick(page, 'File', 'Recent Projects', 'Empty')
@@ -241,7 +242,8 @@ test('removing a recent Project takes it off the list for good, leaves its folde
   mkdirSync(userData)
   const gone = join(root, 'Unplugged') // on the list, its folder not on disk: not shown, never dropped by a remove
   writeFileSync(join(userData, 'recent-projects.json'), JSON.stringify([a, b, gone]))
-  let { page, app } = await launch({ userData }) // reopens Alpha, the first on the list
+  let { page, app } = await launch({ userData, waitForExport: false })
+  await page.locator('#home').getByRole('button', { name: /^Alpha/ }).click()
   await expect.poll(() => pixel(page)).toEqual([255, 0, 0])
   expect(await recents(page)).toEqual(['Alpha', 'Beta'])
   const remove = (name: string) => pick(page, 'File', 'Remove from Recent Projects', name)
@@ -276,9 +278,9 @@ test('removing a recent Project takes it off the list for good, leaves its folde
   expect(JSON.parse(readFileSync(join(userData, 'recent-projects.json'), 'utf8'))).toEqual([gone])
   await app.close()
 
-  // Still gone after a relaunch, so nothing reopens.
+  // Still gone after a relaunch: Home has only the one whose folder is not there.
   ;({ page, app } = await launch({ project: '', userData, waitForExport: false }))
-  await expect(page.locator('.error')).toContainText('Open a Project folder')
+  await expect(page.locator('#home .film .name')).toHaveText(['Unplugged'])
   await noRecents(page)
   // Opening a Project keeps the gone folder's entry too.
   await openViaDialog(app, page, b)
