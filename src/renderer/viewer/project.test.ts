@@ -17,6 +17,15 @@ describe('parseProject', () => {
     expect(parseProject({ size: { w: 1080, h: 1920 }, scenes: ['a.html'] }).fps).toBe(30)
   })
 
+  it('refuses a film of a newer KapeCut in words, and takes every other', () => {
+    const film = { size: { w: 1080, h: 1920 }, scenes: ['a.html'] }
+    const says = 'This film was made with a newer KapeCut. Update KapeCut, then open it again. Nothing in the film was changed'
+    expect(() => parseProject({ ...film, format: 2 })).toThrow(says)
+    expect(() => parseProject({ format: 2, scenes: 'told in another way' })).toThrow(says)
+    expect(() => parseStart({ ...film, format: 2, scenes: [] })).toThrow(says)
+    for (const format of [undefined, 1, '9:16']) expect(parseProject({ ...film, format }).scenes).toEqual(['a.html'])
+  })
+
   it('rejects an odd Design size', () => {
     expect(() => parseProject({ size: { w: 1081, h: 1920 }, scenes: ['a.html'] })).toThrow(/even/)
   })

@@ -71,6 +71,8 @@ export default function readyEnv() {
   process.env.KAPECUT_TOOLS_SOURCE ??= JSON.stringify({ version: 'none', addresses: ['http://127.0.0.1:9/none'], bytes: 1, unpacked: 1, sha256: '', files: { ffmpeg: '', ffprobe: '' } })
   // Nor what hears speech (#120): some 580 MB.
   process.env.KAPECUT_SPEECH_SOURCE ??= JSON.stringify([{ name: 'engine.cjs', addresses: ['http://127.0.0.1:9/none'], bytes: 584_000_000, sha256: '' }])
+  // Nor what cuts out the speaker (ADR 0033): 65 MB.
+  process.env.KAPECUT_CUT_OUT_SOURCE ??= JSON.stringify([{ name: 'none', addresses: ['http://127.0.0.1:9/none'], bytes: 65_000_000, sha256: '' }])
   process.env.KAPECUT_HIDDEN ||= '1' // no window on screen, no focus steal (#91); KAPECUT_HIDDEN=0 shows them for debugging
   return () => {
     dropTemp()

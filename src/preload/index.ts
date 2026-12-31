@@ -68,6 +68,7 @@ const bridge: Bridge = {
         void look(file, kind).then((seen) => call('footage:checked', id, seen), (e) => call('footage:checked', id, null, e instanceof Error ? e.message : String(e))),
       ),
   },
+  cutOut: { ...calls('cutOut', 'state', 'start', 'go', 'stop', 'placed'), onNews: (cb) => hear('cutOut:news', cb) },
   files: calls('files', 'list', 'choose'),
   clipboard: calls('clipboard', 'write'),
   window: { ...calls('window', 'minimize', 'toggleMaximize', 'close'), onMaximized: (cb) => follow('window:maximized', cb) },

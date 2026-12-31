@@ -2,6 +2,10 @@
 
 KapeCut shows this list under **What's new**, in this order. How to write it: [docs/agents/release.md](docs/agents/release.md).
 
+## Unreleased
+
+- **Cut out the speaker.** Click a clip of a person and press Cut out the speaker: what is behind them goes, on your own computer. Pick a colour for behind them, or ask your AI to put words or a picture there. It works for real people, best before a calm background.
+
 ## 0.2.2 - 2027-01-01
 
 - **Google Antigravity goes by its own name.** It was in the list of AIs as Google, so many did not find it. Press your AI's name to pick it.
