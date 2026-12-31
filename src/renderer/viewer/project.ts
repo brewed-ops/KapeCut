@@ -43,22 +43,54 @@ export function parseStart(json: any): Start | null {
   return { ...(name && { name }), size, ...(platforms && { platforms }) }
 }
 
+const refuse = (why: string): never => { throw new Error(`project.json: ${why}`) }
+
+/**
+ * Every key of project.json, in one place. read: the value as the app takes it, undefined when it is left out; throws with a message fit to show the user.
+ * hand: how an edit by hand is kept when someone else saves the file (ADR 0015): a list entry by entry, a value as one, an object by what is in it.
+ * null: the page cannot change it (it opens again when that changes), so there is no hand edit to lose.
+ * What may be edited (saveEdit), what is kept (hand-wins.ts) and what the open film holds on to (keepHand) all go by this.
+ */
+export const KEYS = {
+  name: { hand: 'value', read: (v) => (v !== undefined && (typeof v !== 'string' || !v.trim()) ? refuse('"name" must be non-empty text') : v) },
+  size: { hand: null, read: (v) => (!even(v?.w) || !even(v?.h) ? refuse('size {w, h} must be positive even numbers') : { w: v.w, h: v.h }) },
+  fps: { hand: null, read: (v = 30) => (v !== 30 && v !== 60 ? refuse(`fps must be 30 or 60, got ${v}`) : v) },
+  scenes: {
+    hand: 'list',
+    read: (v) => {
+      if (!Array.isArray(v) || !v.length) throw new Error(NO_SCENES)
+      v.forEach(readStrip)
+      const bad = v.map(fileOf).find(outside)
+      return bad ? refuse(`Scene "${bad}" must be a file inside the Project folder`) : v
+    },
+  },
+  audio: { hand: 'list', read: (v = []) => (Array.isArray(v) ? v.map(parseAudio) : refuse('"audio" must be a list of {file, start, volume}')) },
+  platforms: { hand: 'value', read: (v) => (v === undefined ? v : readPlatforms(v)) },
+  markers: { hand: 'list', read: (v) => (v === undefined ? v : Array.isArray(v) ? v.map(parseMarker) : refuse('"markers" must be a list of {time, name}')) },
+  soundFollows: { hand: 'value', read: (v) => (v !== undefined && typeof v !== 'boolean' ? refuse('"soundFollows" must be true or false') : v) },
+  captions: { hand: 'value', read: (v) => v },
+  over: { hand: 'list', read: (v) => (v !== undefined && (!Array.isArray(v) || !v.every((o) => typeof o === 'object' && o)) ? refuse('"over" must be a list of things over the film') : v) },
+  effects: { hand: 'list', read: (v) => (v !== undefined && checkEffects(v, refuse, ['start', 'end'], true), v) },
+} satisfies { [K in keyof Required<Project>]: { hand: 'list' | 'value' | null; read(v: any): Project[K] } }
+
+type Keys = typeof KEYS
+type By<H> = { [K in keyof Keys]: Keys[K]['hand'] extends H ? K : never }[keyof Keys]
+export type ListKey = By<'list'>
+export type ValueKey = By<'value'>
+export type HandKey = ListKey | ValueKey
+const by = (...hand: unknown[]) => (Object.keys(KEYS) as (keyof Keys)[]).filter((k) => hand.includes(KEYS[k].hand))
+export const LIST_KEYS = by('list') as ListKey[]
+export const VALUE_KEYS = by('value') as ValueKey[]
+/** What a hand may change in project.json. */
+export const HAND_KEYS = by('list', 'value') as HandKey[]
+
+/** The film as the file has it now, with all a hand may change as it is in `open`: an edit the file does not have yet is on its way. */
+export const keepHand = <P extends Project>(next: Project, open: P) => ({ ...next, ...Object.fromEntries(HAND_KEYS.map((k) => [k, open[k]])) }) as P
+
 /** Validates a parsed project.json. Throws with a message fit to show the user. */
 export function parseProject(json: any): Project {
-  const { name, size, fps = 30, scenes, audio = [], platforms, markers, soundFollows, captions, over, effects } = json ?? {}
-  if (name !== undefined && (typeof name !== 'string' || !name.trim())) throw new Error('project.json: "name" must be non-empty text')
-  if (!even(size?.w) || !even(size?.h)) throw new Error('project.json: size {w, h} must be positive even numbers')
-  if (fps !== 30 && fps !== 60) throw new Error(`project.json: fps must be 30 or 60, got ${fps}`)
-  if (!Array.isArray(scenes) || !scenes.length) throw new Error(NO_SCENES)
-  scenes.forEach(readStrip)
-  const bad = scenes.map(fileOf).find(outside)
-  if (bad) throw new Error(`project.json: Scene "${bad}" must be a file inside the Project folder`)
-  if (!Array.isArray(audio)) throw new Error('project.json: "audio" must be a list of {file, start, volume}')
-  if (markers !== undefined && !Array.isArray(markers)) throw new Error('project.json: "markers" must be a list of {time, name}')
-  if (soundFollows !== undefined && typeof soundFollows !== 'boolean') throw new Error('project.json: "soundFollows" must be true or false')
-  if (over !== undefined && (!Array.isArray(over) || !over.every((o) => typeof o === 'object' && o))) throw new Error('project.json: "over" must be a list of things over the film')
-  if (effects !== undefined) checkEffects(effects, (why) => { throw new Error(`project.json: ${why}`) }, ['start', 'end'], true)
-  return { name, size: { w: size.w, h: size.h }, fps, scenes, audio: audio.map(parseAudio), platforms: platforms === undefined ? undefined : readPlatforms(platforms), markers: markers?.map(parseMarker), ...(soundFollows !== undefined && { soundFollows }), ...(captions !== undefined && { captions }), ...(over !== undefined && { over }), ...(effects !== undefined && { effects }) }
+  const all = Object.entries(KEYS).map(([k, { read }]) => [k, (read as (v: unknown) => unknown)(json?.[k])])
+  return Object.fromEntries(all.filter(([, v]) => v !== undefined)) as Project
 }
 
 function parseMarker(m: any, i: number): Marker {

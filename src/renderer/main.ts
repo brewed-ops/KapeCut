@@ -1,4 +1,4 @@
-import { NO_SCENES, parseProject, parseStart, projectUrl, type Project, type Size, type Start } from './viewer/project'
+import { keepHand, NO_SCENES, parseProject, parseStart, projectUrl, type Project, type Size, type Start } from './viewer/project'
 import { filmBeats } from './viewer/events'
 import { filmParts, fullColour, partsOn, type FilmPart, type Part } from './viewer/parts'
 import { createEdits, editKey, merge, valuesAt, type EditChanges, type Edits, type SceneEdits } from './viewer/edits'
@@ -1398,7 +1398,7 @@ async function openProject(dir: string, opened: Project & { name: string }, path
         if ('begun' in next) throw new Error(NO_SCENES)
         // shortcut: a new Design size or fps reopens the page; rebuild in place if that turns out common.
         if (next.size.w !== project.size.w || next.size.h !== project.size.h || next.fps !== project.fps) return keepTime(dir, tr.time), location.reload()
-        project = old ? { ...next, name: project.name, audio: project.audio, platforms: project.platforms, markers: project.markers, scenes: project.scenes, soundFollows: project.soundFollows, over: project.over, captions: project.captions, effects: project.effects } : next
+        project = old ? keepHand(next, project) : next
         showFollows()
         projectError = undefined
         projectState = 'ready'

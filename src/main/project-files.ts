@@ -2,7 +2,7 @@ import { constants, existsSync, lstatSync, statSync } from 'node:fs'
 import { copyFile, lstat, readdir, realpath, rm, stat, writeFile } from 'node:fs/promises'
 import { basename, extname, join, relative, resolve, sep } from 'node:path'
 import { isDeepStrictEqual as same } from 'node:util'
-import { parseProject, parseStart, whyKept, type Audio, type SceneEntry } from '../renderer/viewer/project'
+import { HAND_KEYS, parseProject, parseStart, whyKept, type Audio, type HandKey, type SceneEntry } from '../renderer/viewer/project'
 import { editKey, withChanges } from '../renderer/viewer/edits'
 import { fileOf, plainEntry, stripOf } from '../renderer/viewer/strips'
 import { OVER } from '../renderer/over/over'
@@ -177,7 +177,8 @@ function readByHand(dir: string): ByHand {
 /** Notes it after a write of the app. The edit is made by then, so a note that fails only says so in the log. */
 async function noteByHand(dir: string) {
   const own = handOf(dir)?.byHand()
-  if (!own || same(own, { scenes: [], audio: [], over: [], values: [], ...readByHand(dir) })) return
+  const said = (o: ByHand) => Object.fromEntries(Object.entries(o).filter(([, keys]) => keys.length))
+  if (!own || same(said(own), said(readByHand(dir)))) return
   await putJson(dir, BY_HAND, { version: 1, ...own }).catch((e) => console.error('[kapecut] What was put in by hand could not be noted:', e))
 }
 /** A round in which nobody asked for a change of the user's own begins (film/run.ts). empty: the film has no Scenes yet. */
@@ -226,13 +227,9 @@ export function putBack(dir: string, taken = false): Promise<void> {
 /** The user is fine with what the saves from outside changed. */
 export const keepOutside = (dir: string): Promise<void> => queued(async () => (handOf(dir)?.keep(), noteByHand(dir)))
 
-/** What the page may change in project.json through saveEdit. A new kind of edit adds its key here. */
-const EDITABLE = ['name', 'audio', 'platforms', 'markers', 'scenes', 'soundFollows', 'over', 'captions', 'effects'] as const
-type Editable = (typeof EDITABLE)[number]
-
 /**
  * One edit of project.json, the way in for all of them: Undo has it, by `name` ("Move sound"), without more to do.
- * `from` and `to` hold the keys it changes (EDITABLE), as the page had them and as it wants them. Only what differs
+ * `from` and `to` hold the keys it changes (HAND_KEYS), as the page had them and as it wants them. Only what differs
  * between the two is written into the file as it is on disk, so a save the page has not seen yet is kept; it is refused
  * when that save changed the very same value. Without `from` the whole keys are set. `hold`: any text the writes of one
  * held key share, which makes them one step.
@@ -242,10 +239,10 @@ type Editable = (typeof EDITABLE)[number]
 export function saveEdit(dir: string, edit: unknown): Promise<boolean> {
   const list = listOf(dir)
   return edited(async () => {
-    const { name, from, to, hold } = (edit ?? {}) as { name?: unknown; from?: Partial<Record<Editable, unknown>>; to?: Partial<Record<Editable, unknown>>; hold?: unknown }
+    const { name, from, to, hold } = (edit ?? {}) as { name?: unknown; from?: Partial<Record<HandKey, unknown>>; to?: Partial<Record<HandKey, unknown>>; hold?: unknown }
     const { shifts, ...values } = (to ?? {}) as { shifts?: unknown }
-    const keys = Object.keys(values) as Editable[]
-    if (typeof name !== 'string' || !name || name.length > 60 || !keys.length || !keys.every((k) => EDITABLE.includes(k)) || !areShifts(shifts ?? [])) throw new Error('That is not an edit KapeCut can make')
+    const keys = Object.keys(values) as HandKey[]
+    if (typeof name !== 'string' || !name || name.length > 60 || !keys.length || !keys.every((k) => HAND_KEYS.includes(k)) || !areShifts(shifts ?? [])) throw new Error('That is not an edit KapeCut can make')
     let wanted = true // the file then says what the page shows
     const step: Step | undefined = list && { list, name, hold: typeof hold === 'string' ? hold : undefined }
     const along = await goingAlong(dir, (shifts ?? []) as TimeShift[])

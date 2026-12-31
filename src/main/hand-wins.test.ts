@@ -2,6 +2,7 @@ import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
+import { HAND_KEYS, keepHand, KEYS, parseProject, type Project } from '../renderer/viewer/project'
 import type { Lost } from './hand-wins'
 import { closeUndoList, keepOutside, lookOutside, lostEdits, openUndoList, putBack, putIn, roundBegins, roundEnds, saveEdit, saveHandEdit, takeStep, undoNames } from './project-files'
 
@@ -241,6 +242,53 @@ describe('what the user said of the whole film', () => {
     writeFileSync(join(p.dir, 'project.json'), JSON.stringify(START))
     expect(await roundEnds(p.dir)).toBe(true)
     expect(p.read()).toMatchObject({ ...SET, over: [title] })
+  })
+})
+
+// Every key of project.json, by hand: a film before, and what the user made of it. A new key has to be added here, or say why no hand edit of it can be lost.
+const BY_HAND: { [K in keyof Required<Project>]: [unknown, unknown] | 'the page cannot change it' } = {
+  name: ['Film', 'My film'],
+  size: 'the page cannot change it',
+  fps: 'the page cannot change it',
+  scenes: [START.scenes, [A, 'b.html', 'c.html']],
+  audio: [[MUSIC], [{ ...MUSIC, start: 2 }]],
+  platforms: [['tiktok'], ['youtube-shorts']],
+  markers: [[{ id: 'm1', time: 1 }], [{ id: 'm1', time: 1 }, { id: 'm2', time: 3, name: 'Drop' }]],
+  soundFollows: [false, true],
+  captions: [{ on: true, look: 'plain' }, { on: true, look: 'bold' }],
+  over: [[{ id: 'o1', kind: 'text', text: 'Hi', start: 0, end: 2 }], [{ id: 'o1', kind: 'text', text: 'Hi', start: 1, end: 3 }]],
+  effects: [[], [{ kind: 'blur', start: 0, end: 1 }]],
+}
+
+describe.each(Object.keys(KEYS) as (keyof Project)[])('"%s" of project.json', (key) => {
+  const [was, set] = Array.isArray(BY_HAND[key]) ? BY_HAND[key] : []
+  const film = { ...START, ...(was !== undefined && { [key]: was }) }
+
+  it.runIf(set === undefined)('cannot be changed by hand, so there is nothing to lose', async () => {
+    expect(BY_HAND[key]).toBe('the page cannot change it')
+    expect(HAND_KEYS).not.toContain(key)
+    await expect(saveEdit((await project()).dir, { name: 'By hand', to: { [key]: 1 } })).rejects.toThrow('not an edit')
+  })
+
+  it.runIf(set !== undefined)('set by hand is named when an older film is saved over it, comes back, and does so by itself after a round of the AI\'s', async () => {
+    const p = await project(film)
+    await p.hand({ [key]: set })
+    const mine = p.read()
+    expect(mine[key]).not.toEqual(was)
+    await p.agent({ [key]: was })
+    expect(p.lost()).toHaveLength(1)
+    await putBack(p.dir)
+    expect(p.read()).toEqual(mine)
+    await roundBegins(p.dir, false)
+    await p.agent({ [key]: was })
+    expect(await roundEnds(p.dir)).toBe(true)
+    expect(p.read()).toEqual(mine)
+  })
+
+  it.runIf(set !== undefined)('stays as it is in the open film while its save is on the way', () => {
+    const [next, open] = [film, { ...film, [key]: set }].map(parseProject)
+    expect(keepHand(next, open)).toEqual(open)
+    expect(keepHand(open, next)).toEqual(next)
   })
 })
 
