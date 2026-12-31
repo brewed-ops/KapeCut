@@ -91,7 +91,7 @@ import { wireStageEdit } from './stage/stage-edit'
 import { stageUse, type OnStage } from './stage/stage-use'
 import { wireShow, type Before } from './crew/show-ui'
 import { wireUnsaved } from './crew/unsaved-ui'
-import type { Thing } from './crew/show'
+import { atPart, type Thing } from './crew/show'
 import { momentFor } from './crew/tour'
 import { wireHistory } from './replay/history'
 import { wireReplay } from './replay/replay-ui'
@@ -1114,8 +1114,8 @@ async function openProject(dir: string, opened: Project & { name: string }, path
     picture(part) {
       const [{ slot, sceneTime }, r] = [pages.at(tr.time), $('stage').getBoundingClientRect()]
       if (!part.box || slot?.file !== part.file || sceneTime < part.from || sceneTime >= part.to || !r.width) return
-      const k = r.width / project.size.w
-      return { x: Math.min(r.right - 12, r.left + (part.box.x + part.box.w * 0.9) * k), y: Math.min(r.bottom - 16, r.top + (part.box.y + part.box.h * 0.8) * k) }
+      const [k, { x, y, w, h }] = [r.width / project.size.w, part.box]
+      return atPart({ x: r.left, y: r.top, w: r.width, h: r.height }, { key: part.id ?? part.label, lane: part.lane, box: { l: x * k, r: (x + w) * k, t: y * k, b: (y + h) * k } })
     },
     look(part) {
       if (!live.follows() || !may.lead() || !Number.isFinite(part.firstFrame)) return

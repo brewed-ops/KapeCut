@@ -28,6 +28,8 @@ export type Places = {
   swatch(colour: string): Point | undefined
   /** Where a new Part is taken from, in px of the track; left out: it is drawn out where it lies. */
   from?(): Box | undefined
+  /** A block, a card, or an outlined piece of the picture (`piece `) as it is drawn now, in window px; null while one cannot see it. */
+  seen?(name: string): Box | null
   /** Where a member lives. */
   seat(id: CursorId): Point
   cursor(id: CursorId): Cursor | null
@@ -152,6 +154,17 @@ export const blend = (a: string, b: string, k: number) => `#${rgb(a).map((x, i) 
 const wide = (b: Box) => b.r - b.l
 const moved = (b: Box, x: number, y: number): Box => ({ l: b.l + x, r: b.r + x, t: b.t + y, b: b.b + y })
 const off = (a: Box, b: Box) => max(abs(a.l - b.l), abs(a.r - b.r), abs(a.t - b.t), abs(a.b - b.b))
+const CORNERS = { layout: [0, 1], type: [1, 1], camera: [1, 0], light: [0, 0] } as const
+/** The place at a Part in the picture: that share of its box, as far as the picture goes. One with no box is all of the picture: at a corner of that. box: px from the Stage's corner. */
+export function atPart(stage: Point & { w: number; h: number }, { key, lane, box }: { key: string; lane: PartLane; box?: Box }, x = 0.94, y = 0.85): Goal {
+  const on = { l: stage.x, r: stage.x + stage.w, t: stage.y, b: stage.y + stage.h }
+  if (!box) {
+    const [all, [right, low]] = [{ l: on.l + 3, r: on.r - 3, t: on.t + 3, b: on.b - 3 }, CORNERS[lane as keyof typeof CORNERS] ?? [1, 1]]
+    return { x: right ? all.r : all.l, y: low ? all.b : all.t, frame: { key, box: all, on } }
+  }
+  const b = moved(box, stage.x, stage.y)
+  return { x: clamp(b.l + wide(b) * x, on.l + 8, on.r - 10), y: clamp(b.t + (b.b - b.t) * y, on.t + 8, on.b - 16), frame: { key, box: b, on } }
+}
 /** An uneven number, 0 to 1, that is the same for the same n. */
 const uneven = (n: number) => {
   const x = Math.sin(n * 127.1 + 11.7) * 43758.5453
@@ -179,6 +192,7 @@ export function createShow(at: Places) {
   const labels = new Map<string, string>()
 
   const hand = (id: CursorId) => at.cursor(id)
+  const holds = (name: string) => ({ held: () => at.seen?.(name) ?? null })
   const inWindow = (d: Drawn, b: Box): Box => moved(b, d.goal.origin.x, d.goal.origin.y)
   const shownAs = (name: string) => {
     const load = at.load(name)
@@ -212,7 +226,7 @@ export function createShow(at: Places) {
     const d = drawn.get(name)
     const b = box ?? shownAs(name)
     if (!d || !b) return null
-    return { x: d.goal.origin.x + x(b), y: d.goal.origin.y + (b.t + b.b) / 2, above: d.thing?.lane === 'strip' }
+    return { x: d.goal.origin.x + x(b), y: d.goal.origin.y + (b.t + b.b) / 2, above: d.thing?.lane === 'strip', ...holds(name) }
   }
 
   /** A clip taken from its old place to its new one. */
@@ -273,7 +287,7 @@ export function createShow(at: Places) {
     const mid = (b: Box) => b.l + min(wide(b) / 2, 60)
     const pick = () => {
       const b = shownAs(key)
-      return b ? { x: d.goal.origin.x + (b.l + b.r) / 2, y: d.goal.origin.y + b.t + (b.b - b.t) * 0.6 } : null
+      return b ? { x: d.goal.origin.x + (b.l + b.r) / 2, y: d.goal.origin.y + b.t + (b.b - b.t) * 0.6, ...holds(key) } : null
     }
     yield* reach(id, pick, 1.4, 10, 170)
     at.tap(id, 0.6)
@@ -309,9 +323,9 @@ export function createShow(at: Places) {
     letLoose()
     for (const p of drawn.values()) if (p.as === 'card' && p.goal.along === name) p.goal = { ...p.goal, way: 'rest', open: 0 }
     const [x, y] = [d.goal.origin.x + (had.l + had.r) / 2 + 46, d.goal.origin.y + had.t - 58]
-    yield* reach(id, () => ({ x, y, above: true }), 0.7, 26, 400)
+    yield* reach(id, () => ({ x, y, above: true, ...holds(name) }), 0.7, 26, 400)
     d.goal = { ...d.goal, open: 0 }
-    yield* rest(0.3, () => ({ x: x + 14, y: y - 16, above: true }))
+    yield* rest(0.3, () => ({ x: x + 14, y: y - 16, above: true, ...holds(name) }))
     drawn.delete(name)
   }
   /** Something else of it: the cursor goes there and presses it once. */
@@ -326,15 +340,13 @@ export function createShow(at: Places) {
     const thing = at.thing(key)
     if (!thing || (at.rows && !inView(thing.box, at.rows.view()))) return null
     const [o, b] = [at.track(), shownAs(key) ?? thing.box]
-    return { x: o.x + b.l + min(wide(b) * 0.6, 120), y: o.y + (b.t + b.b) / 2, above: thing.lane === 'strip' }
+    return { x: o.x + b.l + min(wide(b) * 0.6, 120), y: o.y + (b.t + b.b) / 2, above: thing.lane === 'strip', ...holds(key) }
   }
   /** A point of a Part's box in the picture, as it is drawn now. */
   const inPicture = (key: string, x: number, y: number): Goal | null => {
     const [stage, shown] = [at.stage(), at.shown(key)]
     if (!stage || !shown) return null
-    const b = shownAs(`piece ${key}`) ?? pieceBox(shown.part, stage.k)
-    if (!b) return { x: stage.x + stage.w * 0.5, y: stage.y + stage.h * 0.62 } // a ground, a light: it is everywhere
-    return { x: clamp(stage.x + b.l + wide(b) * x, stage.x + 8, stage.x + stage.w - 10), y: clamp(stage.y + b.t + (b.b - b.t) * y, stage.y + 8, stage.y + stage.h - 16) }
+    return atPart(stage, { key, lane: shown.part.lane, box: shownAs(`piece ${key}`) ?? pieceBox(shown.part, stage.k) }, x, y)
   }
 
   /** A piece of the picture, taken to another place in it. */
@@ -346,7 +358,7 @@ export function createShow(at: Places) {
     const [end, stage] = [d.goal.rest, at.stage()]
     const share = (a: number, b: number, most = Infinity) => clamp((min(b, most) - 4 - a) / (b - a || 1), 0.1)
     const [fx, fy] = [share(end.l, end.r, stage?.w), share(end.t, end.b, stage?.h)]
-    const corner = (b: Box) => ({ x: d.goal.origin.x + b.l + wide(b) * fx, y: d.goal.origin.y + b.t + (b.b - b.t) * fy, onStage: true })
+    const corner = (b: Box) => ({ x: d.goal.origin.x + b.l + wide(b) * fx, y: d.goal.origin.y + b.t + (b.b - b.t) * fy, onStage: true, ...holds(name) })
     yield* reach(id, () => corner(shownAs(name)!), 1.3, 16, 240)
     const from = shownAs(name)!
     at.tap(id, 0.7)
@@ -399,7 +411,8 @@ export function createShow(at: Places) {
     letLoose()
     const kept = values.get(key)
     const name = `drop ${key}`
-    const from = at.swatch(now)
+    const spotted = at.swatch(now)
+    const from = spotted && { ...spotted, held: () => ({ l: spotted.x - 8, r: spotted.x + 8, t: spotted.y - 8, b: spotted.y + 8 }) }
     if (from) {
       yield* reach(id, () => from, 1.3, 16, 300)
       at.tap(id, 0.4)
@@ -770,7 +783,7 @@ export function createShow(at: Places) {
 export type Show = ReturnType<typeof createShow>
 
 /** A Part's box in the picture, in window px from the Stage's corner. */
-function pieceBox(p: PartNow, k: number): Box | undefined {
+export function pieceBox(p: PartNow, k: number): Box | undefined {
   const { x, y, w, h } = p.values ?? {}
   if (plain(x) && plain(y) && plain(w) && plain(h)) return { l: x * k, t: y * k, r: (x + w) * k, b: (y + h) * k }
   return p.box && { l: p.box.x * k, t: p.box.y * k, r: (p.box.x + p.box.w) * k, b: (p.box.y + p.box.h) * k }

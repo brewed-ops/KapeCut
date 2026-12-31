@@ -1,7 +1,7 @@
 import { $ } from '../dom'
-import { drawCursors, drawDock, tagWidths, wordWidths, type Look, type Words } from './draw'
+import { drawCursors, drawDock, drawFrame, tagWidths, wordWidths, type Look, type Words } from './draw'
 import { sounds } from './sound-ui'
-import { createCrew, CURSORS, MEMBERS, settled, step, tap, type CursorId, type Goal, type Pace, type Point, type World } from './motion'
+import { clamp, createCrew, CURSORS, MEMBERS, settled, step, tap, type CursorId, type Goal, type Pace, type Point, type World } from './motion'
 
 /** A place in window px, or a function asked for it on every Frame, for one that moves. null from it sends the cursor home. */
 type Place = Goal | (() => Goal | null)
@@ -41,7 +41,9 @@ let scriptMs = 0
 let cast: Cast | null = null
 let turns: Turn[] = [] // the one that came first has the cursors it names
 const places = new Map<CursorId, Place>()
+let sent: World['goals'] = {} // in the last Frame
 const words: Words = {}
+const outlines = new Map<CursorId, { frame: NonNullable<Goal['frame']>; lift: number }>() // the outlines of the Parts they are at
 const drawnWords: Words = {} // those of a moment ago stay while the tag closes over them
 
 /** The Crew's cursors: say where each should be, and how they get there is motion.ts. */
@@ -104,6 +106,11 @@ export const crew = {
   },
   /** Moves the Crew on by some seconds and draws it. */
   frame,
+  /** What a test measures: the cursors that are out, where each is sent, and what it holds there as one sees it. */
+  held: () => CURSORS.flatMap(({ id }) => {
+    const [c, goal, line] = [crew.body(id), sent[id], outlines.get(id)]
+    return c ? [{ id, x: c.x, y: c.y, speed: Math.hypot(c.vx, c.vy), says: drawnWords[id] ?? '', goal: goal && !c.homing ? { x: goal.x, y: goal.y, clip: goal.clip } : null, frame: !!goal?.frame, on: goal?.frame?.on ?? null, thing: goal?.frame ? (line && line.lift >= 0.25 ? line.frame.box : null) : (goal?.held?.() ?? null) }] : []
+  }),
   /** What a test reads: Frames drawn so far, the last one's script time, and whether the clock runs. */
   stats: () => ({ frames, scriptMs, running: running !== 0 }),
 }
@@ -141,7 +148,7 @@ function loop(now: number) {
 
 const calm = matchMedia('(prefers-reduced-motion: reduce)')
 /** With everyone home only the dock's breathing would be left: at rest KapeCut draws no Frame at all. */
-const needed = () => !!cast || turns.length > 0 || places.size > 0 || !settled(state)
+const needed = () => !!cast || turns.length > 0 || places.size > 0 || outlines.size > 0 || !settled(state)
 
 /** Sizes a canvas to its box at the screen's sharpness, and clears it. */
 function fresh(canvas: HTMLCanvasElement, w: number, h: number) {
@@ -160,12 +167,26 @@ function look(): Look {
   if (styled) return styled
   const css = getComputedStyle(document.documentElement)
   const token = (name: string) => css.getPropertyValue(name).trim()
-  return (styled = { colours: MEMBERS.map((m) => token(`--crew-${m}`)), ink: token('--on-crew'), font: `600 11px ${token('--sans')}`, accent: token('--accent'), bright: token('--replay-text'), dark: parseInt(token('--bg').slice(1, 3), 16) < 128 })
+  return (styled = { colours: MEMBERS.map((m) => token(`--crew-${m}`)), ink: token('--on-crew'), font: `600 11px ${token('--sans')}`, accent: token('--accent'), bright: token('--replay-text'), ring: token('--zone-ring'), dark: parseInt(token('--bg').slice(1, 3), 16) < 128 })
 }
 
 const memberOf = (id: CursorId) => CURSORS.find((c) => c.id === id)!.member
+const NEAR = 60 // px from its place in the picture: the outline comes
 const FIRST = 18 // the first seat's centre in the dock, then one every 16 px (crew.css has the width)
 const GAP = 16
+
+/** The outline of a Part comes as its cursor gets there, stays while it is there, and goes with it. */
+function outline(goals: World['goals'], seconds: number) {
+  for (const { id } of CURSORS) {
+    const [c, goal, had] = [crew.body(id), goals[id], outlines.get(id)]
+    const there = goal?.frame && c && !c.homing && Math.hypot(c.x - goal.x, c.y - goal.y) < NEAR
+    const lift = clamp((had?.lift ?? 0) + seconds * (there ? 8 : -5))
+    if (there) outlines.set(id, { frame: goal.frame!, lift })
+    else if (had && lift) had.lift = lift
+    else outlines.delete(id)
+  }
+  sent = goals
+}
 
 function frame(seconds: number, real = seconds) {
   const started = performance.now()
@@ -184,14 +205,16 @@ function frame(seconds: number, real = seconds) {
   const tags = tagWidths(dots, style)
   state = step(state, { goals, seats: seats.map((s) => ({ x: s.x + dock.x, y: s.y + dock.y })), pointer, view, pace, still: calm.matches, tags, wide: wordWidths(dots, says, tags, memberOf, style), loads: now.length ? Object.assign({}, ...now.map((t) => t.loads())) : undefined }, seconds)
   if (!cast) flight()
+  outline(goals, seconds)
   Object.assign(drawnWords, says)
   drawDock(dots, state, seats, style)
   const layer = $('crew-layer') as HTMLCanvasElement
-  layer.hidden = (!cast || !!cast.bare?.()) && !now.length && !state.rings.length && !state.sparks.length && state.cursors.every((c) => c.docked)
+  layer.hidden = (!cast || !!cast.bare?.()) && !now.length && !outlines.size && !state.rings.length && !state.sparks.length && state.cursors.every((c) => c.docked)
   if (!layer.hidden) {
     const g = fresh(layer, view.w, view.h)
     cast?.paint(g, style)
     for (const t of now) t.paint(g, style)
+    for (const [id, { frame, lift }] of outlines) drawFrame(g, frame.box, frame.on, lift, 0, memberOf(id), style)
     drawCursors(g, state, view, tags, style, cast ? {} : drawnWords)
   }
   cast?.draw()

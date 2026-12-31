@@ -3,7 +3,7 @@
  * state out, the clock from outside; nothing here knows a window. crew-ui.ts feeds it and draw.ts draws it.
  * The numbers are the approved feel of the prototype: change one only beside a frame by frame look at the old motion.
  */
-import { copyLoad, createLoad, moveLoad, type Load, type LoadGoal } from './load'
+import { copyLoad, createLoad, moveLoad, type Box, type Load, type LoadGoal } from './load'
 
 export const MEMBERS = ['scenes', 'layout', 'type', 'camera', 'light', 'sound', 'code', 'review'] as const
 export type Member = (typeof MEMBERS)[number]
@@ -30,6 +30,10 @@ export type Goal = Point & {
   above?: boolean
   /** Its name tag stays left of this, in window px: what is beyond is read by the user. Left out: the window's own edge. */
   edge?: number
+  /** The thing it is at, as that is seen in the window now; null while it is not in sight. What a test measures its tip from. */
+  held?: () => Box | null
+  /** It is at a Part in the picture, whose outline is drawn for as long as it is there. on: the Stage. */
+  frame?: { key: string; box: Box; on: Box }
 }
 /** live: calm, as the Agent works. press and build: the two fast steps of a Replay build. */
 export type Pace = 'live' | 'press' | 'build'
