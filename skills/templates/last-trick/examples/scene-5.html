@@ -1,0 +1,52 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="UTF-8" />
+    <title>A standing ovation</title>
+    <style>html, body { margin: 0; } canvas { display: block; }</style>
+  </head>
+  <body>
+    <canvas id="c" width="1920" height="1080"></canvas>
+    <script src="../kc-parts.js"></script>
+    <script src="../actors.js"></script>
+    <script src="../motion.js"></script>
+    <script src="../stage.js"></script>
+    <script>
+      const { tall, film } = motion.page()
+      const { e, held, person, blink } = cast
+      const { stand, who, told } = motion
+      const set = stage()
+      window.TOTAL = 4.1
+      window.EVENTS = [{ name: 'the hat lands', t: 0.3 }, { name: 'the house stands up', t: 1.7 }]
+      const HAT = 0.95
+      window.renderAt = kcParts(
+        [
+          { id: 'hat', lane: 'camera', label: 'what is left of him', from: 0, to: HAT, see: [540, 566], zoom: 2.7, go: { see: [530, 560], zoom: 2.4 }, narrow: { see: [500, 560], zoom: 1.8, go: { zoom: 1.65 } } },
+          { id: 'wide', lane: 'camera', label: 'the house', from: HAT, see: [700, 440], zoom: 1.5, go: { see: [640, 420], zoom: 0.84, to: 2.5 }, narrow: { see: [680, 420], zoom: 1.2, go: { see: [640, 380], zoom: 0.96, to: 2.5 } } },
+          { id: 'left', lane: 'layout', label: 'his hat', from: 0, ...motion.box(tall ? 478 : 485, 560, 214, 130) },
+          { id: 'helper', lane: 'layout', label: 'his assistant', from: 0, ...stand(874, 605, 0.59, [806, 605, 0.59]) },
+          { id: 'told', lane: 'type', text: tall ? 'and got a\nstanding ovation.' : 'and got a standing ovation.', from: 0.55, to: 2.9, ...told(), color: '#fffdf9' },
+        ],
+        film((t, p) => {
+          set.hall()
+          const h = who(p.helper)
+          const x = tall ? 478 : 485
+          const drop = t < 0.3 ? 1 - (t / 0.3) ** 2 : 0
+          const hop = t > 0.3 && t < 0.52 ? Math.sin(((t - 0.3) / 0.22) * Math.PI) : 0
+          set.confetti(x, 345, t + 0.6, 610)
+          set.hat(x, 604 - 230 * drop - 16 * hop, 0.6, 0.05 * hop - 0.1 * drop)
+          const bow = e(t, 2.75, 3.05) - e(t, 3.3, 3.6)
+          const up = Math.sin(t * 6)
+          person('helper', ...h, {
+            left: [-150 - 20 * bow, -40 + 8 * up + 120 * bow], wand: { hand: 'left', r: -0.32 + 0.08 * up - 0.5 * bow, glow: 1 + 0.3 * up },
+            right: [172, -10 - 8 * up + 90 * bow], lean: 0.3 * bow, tilt: 0.05 * up * (1 - bow) + 0.1 * bow, pop: 1 + 0.012 * up,
+            m: { eyes: held(t, [0, 'lid'], [2.7, 'laugh'], [3.65, 'lid']), mouth: 'grin', look: [0.2, 0], blink: blink(t, 3) },
+          })
+          set.front()
+          set.house(t, e(t, 1.5, 2.3))
+        }),
+      )
+      window.ready = motion.ready
+    </script>
+  </body>
+</html>
