@@ -1,0 +1,11 @@
+{
+  "version": 1,
+  "name": "Side Note",
+  "line": "A thin stick figure acts out each sentence on the left. On the right somebody explains, and the words light up as they are said.",
+  "kinds": ["stickman", "explainer", "talking", "social"],
+  "goodFor": "A thought in one breath: habits, feelings, one hard sentence and why it is so",
+  "bring": "Six to ten short sentences, the one word in each that hurts, and one last word",
+  "colors": ["#ebe7e1", "#1e1c1a", "#d7372c", "#dccbc1", "#878178", "#fdfbfa"],
+  "formats": ["16:9", "9:16"],
+  "credit": "Stickman Video Director contributors, MIT"
+}
