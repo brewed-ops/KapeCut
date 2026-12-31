@@ -109,3 +109,22 @@ test('what was taken out before the first word and after the last comes back too
   expect(stripOf(end[2]).to).toBeUndefined()
   expect(gaps(end).map((g) => g.edge)).toEqual([undefined, undefined])
 })
+
+test('at another speed what comes back is as long as the film has it', () => {
+  const scenes = withoutSilences({ file: 'me.html', speed: 2 }, TOTAL, FPS, cuts({ file: 'me.html', speed: 2 }).silences)
+  const [gap] = gapsAt(scenes, 0, () => TOTAL, FPS)
+  const next = putBack(scenes, gap, () => TOTAL, FPS)
+  expect(rowsOf(next).frames).toBe(rowsOf(scenes).frames + gap.frames)
+  expect(gap.frames).toBe(20)
+})
+
+test('the same clip that is off is no piece of it', () => {
+  const [a, b, c] = withoutSilences('me.html', TOTAL, FPS, cuts('me.html').silences)
+  expect(gapsAt([a, { ...b, off: true }, c], 0, () => TOTAL, FPS)).toEqual([])
+})
+
+test('a silence at the end goes to the last Frame, also where the clip ends inside one', () => {
+  const total = 12.02
+  const { silences } = silencesOf({ entry: 'me.html', total, fps: FPS, voices: [voice()], heard: new Map([[VOICE, { ...TALK.get(VOICE)!, length: total }]]), step: 'normal' })
+  expect(silences.at(-1)!.to).toBe(sceneLayout([{ file: 'me.html', total }], FPS).frames)
+})
