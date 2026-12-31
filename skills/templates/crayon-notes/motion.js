@@ -59,7 +59,7 @@ const motion = (() => {
     /** A way between two boxes that at() gave, from s0 to s1 seconds after the Part's own from. */
     const move = (a, b, s0, s1) => Object.fromEntries(['x', 'y', 'w', 'h'].map((v) => [v, { points: [[s0, a[v]], [s1, b[v], 'smooth']] }]))
     /** Where the told words stand: one line at the foot, in 9:16 under the title, clear of what an app lays over the picture. */
-    const told = () => at([110, 620, 1060, 66, 34], [142, 565, 996, 150, 58], [110, 1165, 1060, 70, 42])
+    const told = () => ({ ...at([110, 620, 1060, 66, 34], [142, 565, 996, 150, 58], [110, 1165, 1060, 70, 42]), left: shape === 'tall' })
     return { at, move, told, shape, wide: shape === 'wide', tall: shape === 'tall' }
   }
 
