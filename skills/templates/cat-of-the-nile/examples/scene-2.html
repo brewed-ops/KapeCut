@@ -1,0 +1,63 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="UTF-8" />
+    <title>A last place</title>
+    <style>html, body { margin: 0; } canvas { display: block; }</style>
+  </head>
+  <body>
+    <canvas id="c" width="1920" height="1080"></canvas>
+    <script src="../kc-parts.js"></script>
+    <script src="../motion.js"></script>
+    <script src="../people.js"></script>
+    <script>
+      const { film } = motion.page()
+      const { mix, e, held, box, at, picture } = motion
+      const { she, he, cat, wrapped, palm, fist } = people
+      window.TOTAL = 6.95
+      window.EVENTS = [{ name: 'it is laid down', t: 2.7 }, { name: 'his hand', t: 4.1 }]
+      window.renderAt = kcParts(
+        [
+          { id: 'she', lane: 'layout', label: 'the woman', from: 0, ...box(480, 600, 330, 940) },
+          { id: 'he', lane: 'layout', label: 'the man', from: 0, ...box(1440, 620, 330, 1000) },
+          { id: 'cat', lane: 'layout', label: 'what is left of the cat', from: 0, ...box(925, 735, 400, 130) },
+        ],
+        film((t, p) => {
+          picture('temple')
+          const [x, y, k] = at(p.she, 330)
+          const [hx, hy, hk] = at(p.he, 330)
+          const [cx, cy, ck] = at(p.cat, 400)
+          const neck = [x, y - 165 * k]
+          // it goes from her arms to the stone
+          const down = e(t, 2.2, 2.8)
+          const place = [cx, cy + 66 * ck]
+          const mine = [neck[0] + 246 * k + 8 * down, neck[1] + 268 * k + 5 * Math.sin(t * 1.6)]
+          const now = mix(mine, place, down)
+          const r = -0.42 * (1 - down)
+          const back = e(t, 4.0, 4.6)
+          const lean = 0.2 * down * (1 - back)
+          const grip = [(now[0] - 170 * ck - neck[0]) / k, (now[1] - 14 * ck - neck[1]) / k]
+          const low = [grip[0] + 20 * (1 - down), grip[1] + 34 * (1 - down)]
+          const far = [grip[0] + 180 + 40 * (1 - down), grip[1] - 30 - 60 * (1 - down)]
+          const talks = held(t, [0, 'oh'], [0.6, 'open'], [1.1, 'teeth'], [1.7, 'open'], [2.3, 'lips'], [3.4, 'oh'], [3.9, 'lips'])
+          const hers = { mouth: talks, blink: (t > 0.3 && t < 0.42) || (t > 4.1 && t < 4.4) || (t > 6 && t < 6.13) }
+          const reach = e(t, 3.8, 4.15) * (1 - e(t, 5.6, 6))
+          const his = [mix(-142, (now[0] + 118 * ck - hx + 46) / hk, reach), mix(452, (now[1] - 78 * ck - (hy - 240 * hk)) / hk, reach)]
+          he(hx - 46 * reach, hy - 240 * hk, hk, { left: his, kind: reach > 0.3 ? 'fist' : 'rest', tilt: -0.05 * reach, elbow: 1, m: { blink: (t > 0.85 && t < 1) || (t > 2.8 && t < 2.94) || (t > 4.6 && t < 4.9) } })
+          const arms = back < 0.5
+          if (arms) {
+            // one arm behind it, one before it
+            she(...neck, k, { left: low, right: far, lean, tilt: 0.05 + 0.1 * down, hands: ['open', 'flat'], turn: [0.25 - 0.1 * down, 0.2], elbows: [1, 1], m: hers })
+            wrapped(...now, ck, r)
+            palm([neck[0] + low[0] * k, neck[1] + low[1] * k], 0.25 - 0.1 * down, k)
+          } else {
+            wrapped(...now, ck, r)
+            she(...neck, k, { left: mix(low, [-128, 392], e(t, 4.3, 4.7)), right: mix(far, [122, 380], e(t, 4.3, 4.7)), lean, tilt: 0.04, hands: ['rest', 'rest'], elbows: [1, -1], m: hers })
+          }
+          if (reach > 0.3) fist([hx - 46 * reach + his[0] * hk, hy - 240 * hk + his[1] * hk], hk)
+        }),
+      )
+      window.ready = motion.ready(motion.load('room', 'temple'))
+    </script>
+  </body>
+</html>

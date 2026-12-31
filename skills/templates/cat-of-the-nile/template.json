@@ -1,0 +1,25 @@
+{
+  "version": 1,
+  "name": "Cat of the Nile",
+  "line": "White heads and thin black arms in a sunlit painted past. Sample made with a video AI; films here are drawn by code and look simpler.",
+  "kinds": [
+    "stickman",
+    "history",
+    "story",
+    "explainer"
+  ],
+  "goodFor": "How people lived long ago: one custom, one object, one small moment",
+  "bring": "A time and place, what people did there, and one thing in it that surprises",
+  "colors": [
+    "#c98e5e",
+    "#e9c89c",
+    "#4fa9b2",
+    "#8f5226",
+    "#d6a43c",
+    "#0b0b0c"
+  ],
+  "formats": [
+    "16:9"
+  ],
+  "credit": "Stickman Video Director contributors, MIT"
+}
