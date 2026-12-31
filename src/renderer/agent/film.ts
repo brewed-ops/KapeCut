@@ -1,3 +1,4 @@
+import type { Step } from '../pauses/pauses'
 import type { Beat } from '../viewer/events'
 
 // What main and the page tell each other while the user's AI makes or changes a film (#118).
@@ -18,7 +19,7 @@ export type Seen = { file: string; total: number | null; frames: number; faults:
 export type Look = { jumps: number[][]; pictures: boolean }
 
 /** What main asks the page about the film (film/page.ts). */
-export type PageAsk = { kind: 'look'; look: Look } | { kind: 'list' }
+export type PageAsk = { kind: 'look'; look: Look } | { kind: 'list' } | { kind: 'silences'; file: string; step: Step }
 
 /** The film as the AI hears of it for one change. */
 export type FilmList = { scene: string; from: number; seconds: number; parts: { id?: string; lane: string; name: string; from: number; to: number; 'by hand'?: string[] }[] }[]

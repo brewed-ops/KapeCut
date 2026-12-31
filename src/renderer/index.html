@@ -335,6 +335,8 @@
         <div class="titlebar"><span class="title" id="controls-title">Film</span><button type="button" class="more" id="controls-more" aria-haspopup="menu" aria-label="What can be done with it" title="More" hidden><svg data-icon="more"></svg></button></div>
         <p id="controls-about"><b id="controls-name"></b><span id="controls-meta"></span></p>
         <div id="controls-pages" role="tablist" aria-label="Controls of the clip" hidden></div>
+        <!-- Cut the silences (#135): pauses/silences-ui.ts, pauses/silences.css -->
+        <div id="silences" role="group" aria-label="Cut the silences" hidden></div>
         <div id="controls-body" hidden></div>
         <div id="controls-film">
           <div class="film-row"><span class="eyebrow">Captions</span><span id="film-captions-now"></span><button type="button" class="fx-button" id="film-captions">Change</button></div>
@@ -444,6 +446,8 @@
               <ol id="to-come" aria-label="Clips to come" hidden></ol>
               <!-- The joins between Scenes (#107): timeline/join-ui.ts, timeline/join.css -->
               <div class="joins" id="joins"></div>
+              <!-- The pauses of the picked clip, before they are cut (#135): pauses/silences-ui.ts, pauses/silences.css -->
+              <div class="silence-marks" id="silence-marks" role="group" aria-label="Pauses in this clip" hidden></div>
               <!-- The Part Lanes (#72): timeline/part-lanes.ts, timeline/part-lanes.css -->
               <div id="part-lanes"></div>
               <!-- The moves Lane (#73): timeline/moves-lane.ts, timeline/moves-lane.css -->

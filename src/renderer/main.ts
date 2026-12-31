@@ -74,6 +74,8 @@ import { wirePartEdits } from './timeline/part-edits'
 import { wireMusicDown } from './timeline/music-down'
 import { cutWithClips } from './timeline/sound-edits'
 import { wireSelect } from './timeline/select-ui'
+import { wireSilences } from './pauses/silences-ui'
+import { pastThem, type LeftOut } from './viewer/left-out'
 import { wireTools } from './timeline/tools-ui'
 import { wireTimeline } from './timeline/timeline-ui'
 import { wireCode } from './code/code-ui'
@@ -702,7 +704,16 @@ async function openProject(dir: string, opened: Project & { name: string }, path
   new ResizeObserver(() => (slots.forEach((s) => fit(project.size, s.page.frame)), fit(project.size, joined), over.slot && fit(project.size, over.slot.page.frame))).observe(well)
   const audio = createAudio(new AudioContext()) // one per page: switching Projects reloads the page
   sounds.use(audio.context)
-  const tr = wireTransport(project.fps, pages.show, audio, takeTime(dir), () => (replay.running() ? undefined : tl.range.loop()), () => (carried.end(), live.giveWay()), still) // a replay plays the whole film. The Crew gives way to any (ADR 0022)
+  const tr = wireTransport(project.fps, pages.show, audio, takeTime(dir), () => (replay.running() || trial ? undefined : tl.range.loop()), () => (carried.end(), live.giveWay()), still, { past: (t) => (trial ? pastThem(trial.out, t) : t), stopped: () => trial && endTrial() }) // a replay plays the whole film. The Crew gives way to any (ADR 0022)
+  // The film as it would be without some stretches of it (#135): the pictures are those of the film as it is, the sounds those of the shorter one.
+  let trial: { out: LeftOut; lanes: () => PlacedLane[]; ended: () => void } | undefined
+  const endTrial = () => {
+    const { ended } = trial!
+    trial = undefined
+    audio.leaveOut([])
+    audio.setLanes(lanesNow(), select.solo())
+    ended()
+  }
   const clockOf = (i: number) => (i === OVER_STRIP ? overClock(pages.layout.duration, project.fps) : pages.layout.clock(i))
   const hand = wirePartEdits({
     fps: project.fps,
@@ -983,6 +994,26 @@ async function openProject(dir: string, opened: Project & { name: string }, path
     captions: () => (project.captions ? 'On' : 'Off'),
     toCaptions: () => panels.show('captions'),
   })
+  const silences = wireSilences({
+    fps: project.fps,
+    key: dir,
+    select,
+    total: (file) => slots.get(file)?.total,
+    lengthOf: (file) => lengthOfSound(file),
+    scale: tl.scale,
+    hear(change, out, from, ended) {
+      tr.pause()
+      const strips = sceneLayout(pages.states(change.scenes!), project.fps).strips()
+      const sounds = (change.audio ?? project.audio).map((a) => ({ ...decoded.find((l) => l.file === a.file)!, ...a }))
+      trial = { out, lanes: () => placedLanes(sounds, strips), ended }
+      audio.leaveOut(out)
+      audio.setLanes(trial.lanes(), select.solo())
+      tr.seek(from)
+      tr.play()
+    },
+    hush: () => tr.pause(),
+    say: teller(),
+  })
   $('words').hidden = false
   const captionsTab = wireCaptionsTab({
     captions: () => project.captions,
@@ -1241,7 +1272,7 @@ async function openProject(dir: string, opened: Project & { name: string }, path
     pen: code.caret,
   })
   live.unsaved(unsaved)
-  tl.onLaid(() => (unsaved.laid(), carried.laid()))
+  tl.onLaid(() => (unsaved.laid(), carried.laid(), silences.draw()))
   for (const id of ['timeline', 'stage']) $(id).addEventListener('pointerdown', carried.touched, { capture: true })
   const zone = wireZone({
     size: project.size,
@@ -1285,7 +1316,8 @@ async function openProject(dir: string, opened: Project & { name: string }, path
   run.onChange(() => run.working() || void music.place())
   const lengthOfSound = (file: string) => secondsOf(decoded.find((l) => l.file === file))
   /** The sounds as they are heard now: a clip's voice wherever the Strips show it (ADR 0017). */
-  const placedLanes = () => (placedSounds(decoded, pages.layout.strips(), lengthOfSound) as (PlacedLane & { pace?: number })[]).map((l) => (l.pace ? { ...l, buffer: undefined, voice: undefined, ...paced.get(l.file) } : l))
+  const placedLanes = (sounds: readonly Lane[] = decoded, strips = pages.layout.strips()) => (placedSounds(sounds, strips, lengthOfSound) as (PlacedLane & { pace?: number })[]).map((l) => (l.pace ? { ...l, buffer: undefined, voice: undefined, ...paced.get(l.file) } : l))
+  const lanesNow = () => trial?.lanes() ?? placedLanes()
   const paced = new Map<string, Pick<Lane, 'buffer' | 'voice'>>() // voices at another speed (ADR 0031), by file: a copy each, made by main
   const pacedUses = () => new Map((placedSounds(decoded, pages.layout.strips(), lengthOfSound) as (PlacedLane & Placed)[]).flatMap((l) => (l.pace ? [[l.file, { of: l.of!, speed: l.pace }] as const] : [])))
   /** Has main make one, unless it is there. */
@@ -1329,9 +1361,9 @@ async function openProject(dir: string, opened: Project & { name: string }, path
   }
   /** Puts the sounds where they are now. A voice that is heard at other seconds joins in once those are decoded. */
   const placeSounds = async () => {
-    audio.setLanes(placedLanes(), select.solo())
+    audio.setLanes(lanesNow(), select.solo())
     if (!(await fill())) return
-    audio.setLanes(placedLanes(), select.solo())
+    audio.setLanes(lanesNow(), select.solo())
     if (tr.sounds) audio.play(tr.time)
   }
   // Of a voice that is heard for longer only the minutes around the playhead are decoded: as that moves on, the next ones join.
@@ -1362,7 +1394,7 @@ async function openProject(dir: string, opened: Project & { name: string }, path
     tl.lanes(lanes)
     await fill()
     if (me !== audioLoads) return
-    audio.setLanes(placedLanes(), select.solo())
+    audio.setLanes(lanesNow(), select.solo())
     if (tr.sounds) audio.play(tr.time) // decoded while playing: join in at the Frame on screen
     void music.place()
     mute.hidden = !lanes.length
@@ -1601,6 +1633,7 @@ async function openProject(dir: string, opened: Project & { name: string }, path
     await queueSave('project.json')
     while (!may.work() && !stopped()) await new Promise((r) => setTimeout(r, 500))
     if (projectError) return [{ file: 'project.json', total: null, frames: 0, faults: [{ kind: 'broken', scene: 'project.json', why: projectError }], notes: [], jumps: [], picture: null }]
+    if (ask.kind === 'silences') return silences.inWords(ask.file, ask.step)
     if (ask.kind === 'look') {
       const given = Object.fromEntries([...new Set(project.scenes.map(fileOf))].map((file) => [editKey(file), { edits: handEdits.saved(file), captions: captionsOf(file) }]))
       const lengths = Object.fromEntries(project.audio.map(({ file }) => [file, lengthOfSound(file)]).filter(([, s]) => s !== undefined)) as Record<string, number>
@@ -1737,7 +1770,7 @@ function keepsPicture(canvas: HTMLCanvasElement) {
   }
 }
 
-function wireTransport(fps: number, render: (t: number) => unknown, audio: ReturnType<typeof createAudio>, start: number, loop: () => { start: number; end: number } | undefined, onStart: () => void, onStill: (t: number) => number) {
+function wireTransport(fps: number, render: (t: number) => unknown, audio: ReturnType<typeof createAudio>, start: number, loop: () => { start: number; end: number } | undefined, onStart: () => void, onStill: (t: number) => number, { past, stopped }: { past: (t: number) => number; stopped: () => void }) {
   const scrub = $('scrub') as HTMLInputElement
   const play = $('play')
   const [time, total, frameNo, state] = ['time', 'total', 'frame-no', 'play-state'].map($)
@@ -1766,7 +1799,8 @@ function wireTransport(fps: number, render: (t: number) => unknown, audio: Retur
     onStill,
     // A suspended context's clock stands still, so scheduling now would start the sound late: wait, then join in.
     onPlay: (t) => (audio.context.state === 'suspended' ? void audio.context.resume().then(() => tr.sounds && audio.play(tr.time)) : audio.play(t)),
-    onStop: () => audio.stop(),
+    onStop: () => (audio.stop(), stopped()),
+    past,
     heard: audio.heard,
     draw(t) {
       // A Scene that throws stops playback instead of leaving it stuck on Pause.

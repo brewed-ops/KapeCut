@@ -108,6 +108,20 @@ test('a file from the web: what is told of it, a logo the page draws itself, and
   expect(JSON.parse((await hands.use('save_from_web', { url: 'https://coffee.test/logo.svg', name: 'mark' })).text).file).toBe('from-web/mark.svg')
   for (const bad of [{ url: 'drawn:coffee.test-9', name: 'x' }, { url: 'https://coffee.test/logo.svg' }, { url: 'file:///etc/passwd', name: 'x' }]) expect((await hands.use('save_from_web', bad)).ok).toBe(false)
 })
+test('the pauses of a clip are cut by KapeCut, only in one of the film and in three steps', async () => {
+  const asked: string[][] = []
+  await hands.close()
+  hands = await openHands({ project, web, silences: async (file, step) => (asked.push([file, step]), file === 'busy.html' ? null : '3 pauses cut'), said: () => [], stop: AbortSignal.timeout(9000) })
+  hands.begins({ free: true, hears: (e) => heard.push(e) })
+  for (const name of ['talk.html', 'busy.html']) writeFileSync(join(project, name), 'x')
+  expect(await hands.use('cut_silences', { file: 'talk.html' })).toEqual({ text: '3 pauses cut', ok: true })
+  expect(await hands.use('cut_silences', { file: 'talk.html', tightness: 'tight' })).toEqual({ text: '3 pauses cut', ok: true })
+  expect(asked).toEqual([['talk.html', 'normal'], ['talk.html', 'tight']])
+  expect(heard).toEqual([{ kind: 'does', what: 'cuts', file: 'talk.html' }, { kind: 'does', what: 'cuts', file: 'talk.html' }])
+  expect(await hands.use('cut_silences', { file: 'busy.html' })).toMatchObject({ ok: false, text: expect.stringContaining('press Cut the silences') })
+  for (const bad of [{ file: 'none.html' }, { file: '../x.html' }, { file: 'project.json' }, { file: 'talk.html', tightness: 'most' }]) expect((await hands.use('cut_silences', bad)).ok).toBe(false)
+  expect(asked.length).toBe(3)
+})
 test('a clip is seen at the times asked for, and only one of the film', async () => {
   for (const name of ['pour.html', 'busy.html']) writeFileSync(join(project, name), 'x')
   expect(JSON.parse((await hands.use('see_clip', { file: 'pour.html', times: [0.5, 2, 'x', -1] })).text)).toEqual({ file: 'pour.html', seconds: 3, pictures: [{ time: 0.5, file: '.kapecut/see/pour-1.jpg' }, { time: 2, file: '.kapecut/see/pour-2.jpg' }], wrong: ['Words go past the edge'] })

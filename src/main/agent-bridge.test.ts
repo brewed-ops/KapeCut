@@ -85,7 +85,7 @@ test('KapeCut’s own tools are there for a Run and gone with it; without the we
   await call('agent:start', 'key', 'x')
   await heard('done')
   await chat.close()
-  expect(chat.asked[0].body.tools.map((t: { function: { name: string } }) => t.function.name)).toEqual(expect.arrayContaining(['Read', 'open_page', 'save_from_web', 'see_clip']))
+  expect(chat.asked[0].body.tools.map((t: { function: { name: string } }) => t.function.name)).toEqual(expect.arrayContaining(['Read', 'open_page', 'save_from_web', 'see_clip', 'cut_silences']))
   expect(chat.asked[0].body.messages[0].content).not.toContain('no internet')
   expect(chat.asked[1].body.messages.at(-1).content).toContain('Beans')
   expect(news.filter((n) => n.kind === 'does')).toMatchObject([{ what: 'opens', file: 'coffee.test' }])

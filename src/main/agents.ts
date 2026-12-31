@@ -25,7 +25,7 @@ export type AgentEvent =
   | { kind: 'does'; what: 'reads' | 'writes' | 'runs'; file: string | null; why?: string }
   /** It has begun to write this file; `does` follows once all of it is there. Only Claude tells. */
   | { kind: 'begins'; what: 'writes'; file: string }
-  | { kind: 'does' | 'begins'; what: 'opens' | 'searches' | 'gets' | 'sees'; file: string | null } // on the web: a page's host, nothing (never for what), a file's name; a Scene it looks at (ADR 0037)
+  | { kind: 'does' | 'begins'; what: 'opens' | 'searches' | 'gets' | 'sees' | 'cuts'; file: string | null } // on the web: a page's host, nothing (never for what), a file's name; a Scene it looks at (ADR 0037) or cuts the pauses of (ADR 0040)
   | { kind: 'needs-sign-in'; message: string }
   /** sure: its maker's own words for it, so the next AI may go on (ADR 0042). */
   | { kind: 'plan-used-up'; message: string; resets?: string; sure?: true }
@@ -342,7 +342,7 @@ export function agyLives(home: string) {
   agyWeb(null) // of a KapeCut that did not end by itself
 }
 /** eager: it is told of these at once. Otherwise it is to read what they take in a file, which is closed to it. */
-const HAND_NAMES = ['open_page', 'save_from_web', 'see_clip']
+const HAND_NAMES = ['open_page', 'save_from_web', 'see_clip', 'cut_silences']
 /** Tells Google's program of KapeCut's own tools, for one Run. It takes the token from a file only: in its own home, which its tools do not open. null: there are none. */
 export function agyWeb(web: { address: string; token: string } | null) {
   if (!lives) return

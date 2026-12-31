@@ -52,6 +52,17 @@ test('an error a Scene logged makes it broken, told once and with its own words'
   const [both] = withErrors([{ ...seen, faults: [{ kind: 'broken', scene: 'a.html', why: 'Scene has no window.renderAt(t)' }] }], [{ file: 'a.html', text: 'Uncaught SyntaxError' }])
   expect(both.faults).toEqual([{ kind: 'broken', scene: 'a.html', why: 'Scene has no window.renderAt(t). Uncaught SyntaxError' }])
 })
+test('the page is asked to cut the pauses of a clip, and only words come back', async () => {
+  const { page, sent } = quiet()
+  const film = askPage(page, () => undefined, () => false)
+  for (const [answer, is] of [['2 pauses cut', '2 pauses cut'], [[seen], null]] as const) {
+    const said = film.silences('talk.html', 'tight')
+    const [, id, ask] = sent.at(-1)!
+    expect(ask).toEqual({ kind: 'silences', file: 'talk.html', step: 'tight' })
+    handlers.get('film:answer')!({}, id, answer)
+    expect(await said).toBe(is)
+  }
+})
 test('takes only what fits of an answer', () => {
   expect(readSeen(null)).toBe(null)
   expect(readSeen([{ file: 'a.html', total: 2, frames: 60, faults: [{ kind: 'made up' }, { kind: 'past', scene: 'a.html', why: 'x'.repeat(900) }], picture: 'no' }])).toEqual([{ ...seen, faults: [{ kind: 'past', scene: 'a.html', why: 'x'.repeat(500) }] }])

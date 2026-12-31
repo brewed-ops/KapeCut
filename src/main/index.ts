@@ -734,6 +734,7 @@ app.whenReady().then(async () => {
     skill: SKILL_FROM,
     page,
     see: (project) => (file, times, stop) => (project === projectDir ? page.see(file, times, () => sizeOf(project), stop) : Promise.resolve(null)),
+    silences: (project) => (file, step) => (project === projectDir ? page.silences(file, step) : Promise.resolve(null)),
     // The words of the clips are the AI's to read: they get a minute, and come by themselves when they need longer.
     heard: async (stop) => (await words.want(), words.soon(60_000, stop)),
     refused: () => words.refuse(),

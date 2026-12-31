@@ -1,0 +1,23 @@
+/* Cut the silences (#135): the box in the panel of a picked clip, and the marks over its pauses on the Timeline. */
+#silences { flex: none; display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; margin: 0 10px 10px; }
+#silences[hidden], .silence-marks[hidden] { display: none; }
+/* Colour and Effects have their own to say. Once it is open it stays. */
+#controls-pages:has(:is([data-page='colour'], [data-page='effects'])[aria-selected='true']) ~ #silences:not(.open) { display: none; }
+#silences.open { padding: 10px; border: 1px solid var(--frame); border-radius: var(--radius); background: var(--panel-2); }
+#silences.open .fx-button:hover:not(:disabled) { border-color: var(--muted); }
+#silences .silences-count { color: var(--text); font-weight: 600; font-variant-numeric: tabular-nums; }
+.silences-list { list-style: none; margin: 0; padding: 0; max-height: 132px; overflow: hidden auto; scrollbar-width: thin; scrollbar-color: var(--frame) transparent; color: var(--text); font: 500 12px/var(--lead-label) var(--sans); font-variant-numeric: tabular-nums; }
+.silences-list :is(label, li:not(:has(label))) { display: flex; align-items: center; gap: 6px; min-height: var(--control-h-small); padding: 1px 2px; }
+.silences-list label { cursor: pointer; }
+.silences-list input { margin: 0; accent-color: var(--accent); }
+.silences-list small { margin-left: auto; color: var(--muted); font: 500 11px/var(--lead-label) var(--mono); }
+.silences-list label:has(:not(:checked)) span { color: var(--muted); }
+#silences .silences-go, #silences.open .silences-go:hover:not(:disabled) { border-color: var(--accent); background: var(--accent); color: var(--bg); font-weight: 600; }
+
+/* A pause that goes is struck out in the colour of the ground; one that stays keeps the clip's own and only a line around it. */
+.silence-marks { position: absolute; left: 0; right: 0; z-index: 1; pointer-events: none; }
+.silence-marks button { position: absolute; top: 0; bottom: 0; min-width: 3px; padding: 0; border: 1px dashed var(--on-crew); border-radius: 2px; background: none; cursor: pointer; pointer-events: auto; }
+.silence-marks [aria-pressed='true'] { border: 1px solid var(--accent); background: repeating-linear-gradient(135deg, transparent 0 4px, color-mix(in srgb, var(--accent) 60%, transparent) 4px 6px), color-mix(in srgb, var(--on-crew) 78%, transparent); }
+.silence-marks button:active:not(:disabled) { scale: none; }
+.silence-marks button:focus-visible { outline: 2px solid var(--text); outline-offset: 1px; }
+main[data-replay] .silence-marks { display: none; }
