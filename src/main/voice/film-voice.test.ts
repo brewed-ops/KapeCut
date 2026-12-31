@@ -79,7 +79,7 @@ test('the lines are written and said first, then the film is made to their lengt
   await make()
   expect(news.at(-1)).toMatchObject({ kind: 'done' })
   expect(said).toEqual([{ id: 'v1', text: 'Slow coffee' }])
-  expect(news.filter((n) => n.kind === 'step' && n.doing === 'voice')).toMatchObject([{ says: 'It uses 11 characters of your ElevenLabs account, which has 5,000 left.' }])
+  expect(news.filter((n) => n.kind === 'step' && n.doing === 'voice')).toMatchObject([{ says: 'It takes 11 of your 5,000 characters.' }])
   // 0.3 s, 1.1 s of voice, and 1.2 s that the last Scene holds; the plan said 9 s
   expect(kept()).toMatchObject({ line: 'Slow coffee', words: [['Slow', 0.3, 0.6], ['coffee', 0.7, 1]] })
   expect(total()).toBeGreaterThan(2.55)

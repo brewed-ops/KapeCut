@@ -574,7 +574,7 @@ app.whenReady().then(async () => {
   agent = handleAgent({
     voice: filmVoice({
       labs,
-      many: async (says) => (await dialog.showMessageBox(win, { type: 'question', buttons: ['Make the voice', 'Cancel'], defaultId: 0, cancelId: 1, message: 'This film has a lot to say.', detail: says })).response === 0,
+      many: async (says) => (await dialog.showMessageBox(win, { type: 'question', buttons: ['Make the voice', 'Cancel'], defaultId: 0, cancelId: 1, message: 'This film takes a lot of your ElevenLabs account.', detail: says })).response === 0,
       video: (stop) => tools.ready(stop),
       heard: words.know,
       turned: () => tell(contents, 'fileSaved', savedNews('project.json', 'kapecut')!),

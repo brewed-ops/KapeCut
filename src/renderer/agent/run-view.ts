@@ -18,7 +18,7 @@ export function heard(view: RunView | null, news: AgentNews): RunView {
   return news.kind === 'done' || news.kind === 'failed' || news.kind === 'needs-sign-in' || news.kind === 'plan-used-up' ? { ...now, end: news } : now
 }
 
-const AT_WORK = { looks: () => 'KapeCut is checking your film.', fixes: (name: string) => `${name} is looking over your film.`, ask: (name: string) => `${name} is changing your film.`, voice: () => 'KapeCut is making the voice.' }
+const AT_WORK = { looks: () => 'KapeCut is checking your film.', fixes: (name: string) => `${name} is looking over your film.`, ask: (name: string) => `${name} is changing your film.`, voice: () => 'Making the voice.' }
 /** film: whether there is a Scene to see. answer: what the AI said to the last thing that was asked for. other: the other AI is signed in. */
 export function runSays({ agent, end, doing, says }: RunView, film: boolean, answer = '', other = false): { text: string; next: Next[] } {
   const name = nameOf(agent)
