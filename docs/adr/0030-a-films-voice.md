@@ -23,6 +23,9 @@ the next one, until the user has all of it spoken again: otherwise one new line 
 
 **Captions need no Whisper.** The service gives the time of each letter. KapeCut puts the words in `.kapecut/words.json`, where the words it hears itself go. They are on unless the user said no.
 
+**Tried with two real films** of 23 and 29 seconds, in English and Taglish: Whisper heard each word in the exported film 0.03 to 0.06 s from where KapeCut has it (the middle one; nine of ten
+within 0.21 s). A line of 40 letters that was changed took 40 characters.
+
 **All lines are equally loud**, -16 LUFS with peaks under -1.5 dB, by one gain for the whole line.
 
 **The account and its characters.**
@@ -44,7 +47,8 @@ back what they said; for real recordings of Filipinos it gets 12.2% of the Tagal
 
 Out: Piper's Filipino voice (its data may not be used commercially), OmniVoice (no clear licence), Kokoro, Qwen3-TTS, Chatterbox and Supertonic (no Tagalog). ZONOS3-Mini can also speak after a
 recording of six seconds. It is not in KapeCut because it is 2 GB to download and another 600 MB for the times of the words, takes 2.5 to 3.4 GB of memory, has not been tried on Windows, has no
-program for an Intel Mac, and no Filipino has listened to it and said that it is good. The numbers say the words are right, not that it sounds like a person.
+program for an Intel Mac, and no Filipino has listened to it and said that it is good. The numbers say the words are right, not that it sounds like a person. With the eleven lines of two real films it said a sentence
+of nonsense after one short Taglish line, and 23.1% of the Taglish words were wrong.
 
 Considered: the AI makes the sound itself (it would need the key and a shell); one sound for the whole film (a changed line would cost all of it, and cutting a Scene would cut the voice);
 voicing after the pictures (above); a form for the key in the film's page (a Scene could read it).
