@@ -73,8 +73,9 @@ export async function openWeb(names?: Record<string, string>): Promise<Web> {
         await run(scrollThrough)
         const read = await run(readPage)
         const pictures: Opened['pictures'] = []
+        const tall = await run(() => innerHeight) // less than asked for where the screen is small: Windows makes no window larger than it
         for (let n = 0; n < SHOTS; n++) {
-          const y = Math.min(n * SIZE.height, Math.max(0, read.height - SIZE.height))
+          const y = Math.min(n * tall, Math.max(0, read.height - tall))
           if (n && y <= pictures[n - 1].y) break
           await page.executeJavaScriptInIsolatedWorld(OURS, [{ code: `scrollTo({ top: ${y}, behavior: 'instant' }); new Promise((r) => setTimeout(r, 350))` }])
           const picture = await page.capturePage()

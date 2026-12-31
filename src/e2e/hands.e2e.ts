@@ -91,7 +91,8 @@ test('the AI opens a page: it gets what is there and a picture of it, and the pa
     expect(read.pictures).toEqual(expect.arrayContaining([expect.objectContaining({ address: 'http://coffee.test/share.png', kind: 'shared' }), expect.objectContaining({ address: 'http://coffee.test/icon.png', kind: 'icon' })]))
     const [r, , b] = await colour('.kapecut/web/coffee.test-1.jpg') // brown at the top, blue further down
     expect(r).toBeGreaterThan(b + 40)
-    expect(await size('.kapecut/web/coffee.test-1.jpg')).toEqual({ width: 2560, height: 1600 })
+    const drawn = (await size('.kapecut/web/coffee.test-1.jpg')) as { width: number }
+    expect(drawn.width).toBeGreaterThanOrEqual(2048) // sharp; 2560 where the screen has room for it
     const [red, , blue] = await colour('.kapecut/web/coffee.test-3.jpg')
     expect(blue).toBeGreaterThan(red + 150)
     expect((await news()).filter((e) => e.kind === 'does')).toMatchObject([{ what: 'opens', file: 'coffee.test' }])

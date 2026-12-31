@@ -52,7 +52,9 @@ test('a film from scratch gets soft sounds on its beats: moved by hand and undon
     await expect(page.locator('#export')).toBeEnabled({ timeout: 15_000 })
     // A drag moves it, over the cut it goes with the other clip, and Undo brings it back.
     const drag = async (seconds: number) => {
-      const [box, strips] = [(await tap.boundingBox())!, (await page.locator('#strips').boundingBox())!]
+      let found: Awaited<ReturnType<typeof tap.boundingBox>> = null
+      await expect.poll(async () => (found = await tap.boundingBox())).not.toBeNull() // drawn again after an Undo
+      const [box, strips] = [found!, (await page.locator('#strips').boundingBox())!]
       const [x, y, second] = [box.x + box.width / 2, box.y + box.height / 2, strips.width / 6]
       await page.mouse.move(x, y)
       await page.mouse.down()
