@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto'
 import { copyFile, lstat, mkdir, readdir, readFile, rm, rmdir, stat, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
-import { LIMITS, MOST_COLOURS, USES, type Brand, type BrandFont, type Logo } from '../../renderer/brand/brand'
+import { FILM_BRAND, LIMITS, MOST_COLOURS, USES, type Brand, type BrandFont, type Logo } from '../../renderer/brand/brand'
 import { hex, LOOKS } from '../../renderer/captions/captions'
 import { plainLine } from '../../renderer/style/template'
 import { hiddenHome } from '../brief'
@@ -12,8 +12,6 @@ import { forgetCopied, markCopied, move, moveInto } from '../owned-writes'
 // The folder of one Brand (ADR 0041): brand.json and the files it names. The same in app data and in a film, and read by the same rules, as both can be changed by anyone.
 
 const CARD = 'brand.json'
-/** Where a film keeps its own copy. */
-export const FILM_BRAND = 'brand'
 const MAX_CARD = 64 * 1024
 /** The names KapeCut gives. The user's own name for a file is never part of a path. */
 export const FILE = /^(logo-[0-9a-f]{12}\.(png|jpg|webp|svg)|font-[0-9a-f]{12}\.(ttf|otf|woff2?))$/

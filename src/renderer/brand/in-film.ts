@@ -4,7 +4,7 @@ import { DEFAULTS, type OverEntry, type OverItem, type OverKind } from '../over/
 import type { PartEdit, SceneEdits } from '../viewer/edits'
 import type { Size } from '../viewer/project'
 import { freeArea, isNineSixteen, PLATFORMS, type PlatformId } from '../zone/zone'
-import { captionsOf, mainColours, type Brand, type Ground } from './brand'
+import { captionsOf, FILM_BRAND, mainColours, type Brand, type Ground } from './brand'
 
 // What a film's Brand (ADR 0041) gives the film that is edited by hand. Without one all of it is as KapeCut has it.
 
@@ -34,7 +34,7 @@ function dressed(kind: OverKind, v: PartEdit, brand: Brand, size: number): PartE
 
 /** The ready words and shapes, with the Brand's font and colours. */
 export const looksIn = (brand: Brand | null): Look[] =>
-  brand ? LOOKS.map((l) => ({ ...l, values: dressed(l.kind, { ...(l.kind === 'words' && { accent: DEFAULTS.words.accent }), ...l.values }, brand, l.values.size ?? 0) })) : LOOKS
+  brand ? LOOKS.map((l) => ({ ...l, values: dressed(l.kind, { ...(l.kind === 'words' && { accent: DEFAULTS.words.accent }), ...l.values }, brand, typeof l.values.size === 'number' ? l.values.size : 0) })) : LOOKS
 
 /** What has to change for the words and shapes that are over the film to have them too, by id: hand edits. */
 export function toBrand(items: readonly OverItem[], brand: Brand, film: Size): SceneEdits {
@@ -54,7 +54,7 @@ export const captionsBegin = (brand: Brand | null, last: object): object => (!br
 export type FilmLogo = { file: string; says: string; on: Ground }
 /** The logos in the film's folder. */
 export function logosOf(brand: Brand | null): FilmLogo[] {
-  const all = (['dark', 'light'] as const).flatMap((on) => ((logo) => (logo ? [{ file: `brand/${logo.file}`, on }] : []))(brand?.logos[on]))
+  const all = (['dark', 'light'] as const).flatMap((on) => ((logo) => (logo ? [{ file: `${FILM_BRAND}/${logo.file}`, on }] : []))(brand?.logos[on]))
   const once = all.filter((l, i) => all.findIndex((o) => o.file === l.file) === i)
   return once.map((l) => ({ ...l, says: once.length > 1 ? `Logo for ${l.on} grounds` : 'Logo' }))
 }

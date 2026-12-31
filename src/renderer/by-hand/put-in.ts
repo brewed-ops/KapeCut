@@ -38,7 +38,7 @@ const SAID = 'kapecut-put-in-said'
  * Puts the user's own clips, photos and sounds into the film (ADR 0031): from the Library by their paths, or right from the disk, which copies them in
  * first. cut: where they go when it is not said. now: the playhead. done: main has written them; count is how many Strips came in from place `first` on.
  */
-export function wirePutIn(o: { cut(): Cut; say(text: string): void; done(first: number, count: number): unknown; sounds?(files: string[], time: number): void; now?(): number; over?(seen: { file: string; width: number; height: number; seconds: number }[], at?: { x: number; y: number }): Promise<string> }) {
+export function wirePutIn(o: { cut(): Cut; say(text: string): void; done(first: number, count: number): unknown; sounds?(files: string[], time: number): void; now?(): number; over?(seen: { file: string; width: number; height: number; seconds: number }[], at?: { x: number; y: number }): Promise<string>; logo?(seen: { file: string; width: number; height: number }): string }) {
   // A film that has nothing yet has no place for sounds either. Its page opens anew once the first clip is in, so what is to be said then waits for that page.
   const empty = !o.sounds
   const waits = empty ? null : sessionStorage.getItem(SAID)
@@ -111,6 +111,8 @@ export function wirePutIn(o: { cut(): Cut; say(text: string): void; done(first: 
       once(() => taken(what, (files) => put(files, cut))),
     /** The same over the film (ADR 0031), from the playhead on. at: where on the Stage, in pixels of the film. */
     ownOver: (files: readonly string[], at?: { x: number; y: number }) => once(() => over(files, at)),
+    /** The Brand's logo, to its place over the film. */
+    logo: (file: string) => once(async () => o.logo?.(await look(file)) ?? 'Put a clip or a photo in first. Then the logo goes over it'),
     diskOver: (what: File[] | Picked, at?: { x: number; y: number }) => once(() => taken(what, (files) => over(files, at))),
   }
 }

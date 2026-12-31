@@ -56,7 +56,11 @@ export function wireOverStage(o: { stage: HTMLElement; size: Size; fps: number; 
     },
     /** A file one of them shows was saved: the page reads it again. */
     saved(files: readonly string[]) {
-      if (!slot || !items.some((i) => i.file && files.includes(i.file))) return
+      if (items.some((i) => i.file && files.includes(i.file))) over.again()
+    },
+    /** Its page opens anew, with the fonts there are now. */
+    again() {
+      if (!slot) return
       slot.page.close()
       slot = undefined
       over.give()

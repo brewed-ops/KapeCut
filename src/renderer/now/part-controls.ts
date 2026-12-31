@@ -1,4 +1,5 @@
 import { clipControls, type Speaker } from '../by-hand/clip-controls'
+import { brandColours } from '../brand/film-brand'
 import { icon } from '../icons'
 import { overControls, type OverActions } from '../over/over-controls'
 import type { OverItem } from '../over/over'
@@ -225,7 +226,9 @@ export function partControls(o: {
     })
     const any = make('div', 'any') // stay together where the row wraps
     any.append(picker, code)
-    line.append(swatches, any)
+    const own = brandColours(() => fullColour(o.values(part!)!.color!.toLowerCase()), pick)
+    update.push(own.update)
+    line.append(own.el, swatches, any)
     row('Colour', ['color'], line)
   }
 

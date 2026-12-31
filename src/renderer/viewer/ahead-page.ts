@@ -1,4 +1,4 @@
-import { FONTS } from '../over/fonts'
+import { fontsWith } from '../over/fonts'
 import { nearest, openVideo } from '../video/kc-video'
 import type { AheadAnswer, AheadAsk, AheadBridge, Given } from './ahead-job'
 import { projectUrl, scaleSize } from './project'
@@ -24,7 +24,7 @@ Object.assign(window, {
   kapecutEdits: (href: string) => {
     const file = decodeURIComponent(new URL(href).pathname.replace(/^\/page-\d+\/project\//, ''))
     const given = opening?.file === file ? opening.given : pages.filter((p) => p.file === file).at(-1)?.given
-    return given && { size, edits: given.edits, captions: given.captions, fonts: FONTS } // only captions with a look take them
+    return given && { size, edits: given.edits, captions: given.captions, fonts: fontsWith(given.fonts) } // only captions with a look take them
   },
 })
 let size: AheadAsk['size']

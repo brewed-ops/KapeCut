@@ -2,8 +2,9 @@ import type { PartEdits } from '../timeline/part-edits'
 import type { PartEdit, Way } from '../viewer/edits'
 import type { FilmPart } from '../viewer/parts'
 import type { Size } from '../viewer/project'
-import { FAMILIES } from './fonts'
-import { canBeBold, LOOKS, lookOf, restyled, weightOf } from './looks'
+import { brandColours, fillFonts, filmBrand } from '../brand/film-brand'
+import { looksIn } from '../brand/in-film'
+import { canBeBold, lookOf, restyled, weightOf } from './looks'
 import type { OverItem, OverKind } from './over'
 
 const WAYS: [Way, string, OverKind[]?][] = [
@@ -67,13 +68,17 @@ export function overControls(o: { size: Size; hand: PartEdits; part(): FilmPart;
     el.addEventListener('change', () => save('Change colour', { ...more(), [key]: el.value }))
     updates.push(() => (el.value = String(o.values()[key] || '#141210')))
     if (none) label.append(button('None', `No ${name.toLowerCase()}`, () => save('Change colour', { [key]: '' }), () => !o.values()[key]))
-    return label
+    const own = brandColours(() => String(o.values()[key] ?? ''), (hex) => save('Change colour', { ...more(), [key]: hex }))
+    updates.push(own.update)
+    const both = make('div', { className: 'brand-pick' })
+    both.append(own.el, label)
+    return both
   }
 
   const words = item.kind === 'words'
   if (item.kind !== 'picture' && item.kind !== 'clip') {
-    const own = LOOKS.filter((l) => l.kind === item.kind)
-    row('Look', 'fields', select('Look', [['', 'Your own'], ...own.map((l) => [l.id, l.name] as [string, string])], () => lookOf(item.kind, o.values())?.id ?? '', (id) => {
+    const own = looksIn(filmBrand()).filter((l) => l.kind === item.kind)
+    row('Look', 'fields', select('Look', [['', 'Your own'], ...own.map((l) => [l.id, l.name] as [string, string])], () => (lookOf(item.kind, o.values(), own) ?? lookOf(item.kind, o.values()))?.id ?? '', (id) => {
       const look = own.find((l) => l.id === id)
       if (look) save('Change look', { ...restyled(look, o.size), ...(item.kind === 'shape' && { shape: look.values.shape }) })
       else updates.forEach((f) => f())
@@ -81,9 +86,14 @@ export function overControls(o: { size: Size; hand: PartEdits; part(): FilmPart;
   }
   if (words) {
     const heavy = () => (o.values().weight ?? 400) >= 700
-    row('Font', 'fields', select('Font', FAMILIES.map((f) => [f, f]), () => String(o.values().font), (font) => save('Change font', { font, weight: weightOf(font) })))
+    const ownFile = (font: string) => Object.values(filmBrand()?.fonts ?? {}).some((f) => f.file && f.family === font)
+    const fonts = select('Font', [], () => String(o.values().font), (font) => save('Change font', { font, weight: ownFile(font) ? 400 : weightOf(font) }))
+    const fill = fillFonts(fonts)
+    fill()
+    updates.unshift(fill)
+    row('Font', 'fields', fonts)
     const bold = button('Bold', 'Heavier letters', () => save('Bold', { weight: heavy() ? 500 : 800 }), heavy)
-    updates.push(() => (bold.disabled = !canBeBold(String(o.values().font))))
+    updates.push(() => (bold.disabled = !canBeBold(String(o.values().font)) || ownFile(String(o.values().font))))
     row('Letters', 'kinds', bold, button('CAPITALS', 'All in capitals', () => save('Capitals', { caps: !o.values().caps }), () => !!o.values().caps))
     row('Side', 'kinds', ...(['left', 'center', 'right'] as const).map((align) => button({ left: 'Left', center: 'Middle', right: 'Right' }[align], 'Where the words stand in their box', () => save('Change side', { align }), () => o.values().align === align)))
     row('Box', 'fields', colour('Box', 'ground', true, () => (['box', 'rows', 'tag', 'bubble', 'card', 'step'].includes(String(o.values().form)) ? {} : { form: 'box' })), slider('Corners', 'round', 1, 'Round corners'))

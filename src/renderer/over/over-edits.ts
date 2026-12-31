@@ -1,3 +1,5 @@
+import { logoEntry } from '../brand/in-film'
+import type { PlatformId } from '../zone/zone'
 import type { FilmPart } from '../viewer/parts'
 import type { SceneEdits } from '../viewer/edits'
 import type { Audio, Size } from '../viewer/project'
@@ -8,6 +10,7 @@ import type { OverActions } from './over-controls'
 /** Puts things over the film and takes them out (ADR 0031): each is one edit of project.json's `over`, so one step for Undo. What is changed of one after is a hand edit like that of any Part. */
 export function wireOverEdits(o: {
   size: Size
+  platforms(): readonly PlatformId[]
   entries(): readonly OverEntry[]
   items(): OverItem[]
   /** The hand edits of all there ever were: a name is not used twice, or a new one would get the changes of one that went. */
@@ -64,6 +67,12 @@ export function wireOverEdits(o: {
     look(look: Look) {
       const id = fresh(look.kind)
       put(`Add ${look.kind === 'words' ? 'words' : 'shape'}`, [...o.entries(), entryOf(look, o.size, o.time(), o.duration(), id)], [id])
+    },
+    /** The Brand's logo over the whole film, inside the Safe zone (ADR 0041). */
+    logo(file: { file: string; width: number; height: number }) {
+      const id = fresh('picture')
+      put('Add logo', [...o.entries(), logoEntry(file, o.size, o.platforms(), o.duration(), id)], [id])
+      return ''
     },
     /** Photos, logos and clips, each on its own; a clip's voice comes along as a sound of its own, under the film where the clip is. `at`: where on the Stage the first one's middle is to be. */
     pictures(files: { file: string; width: number; height: number; seconds: number; voice?: string | null }[], at?: { x: number; y: number }) {

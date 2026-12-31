@@ -1,3 +1,4 @@
+import { brandColours } from '../brand/film-brand'
 import { icon, type IconName } from '../icons'
 import { inTurn } from '../menus/turn'
 
@@ -75,7 +76,11 @@ export function fields() {
       const field = make('input', { type: 'color' })
       field.addEventListener('change', () => inTurn(() => to(field.value)))
       update.push(() => void (field.value = get()))
-      return row('Colour', field)
+      const own = brandColours(get, (hex) => inTurn(() => to(hex)))
+      update.push(own.update)
+      const both = make('div', { className: 'fx-brand' })
+      both.append(own.el, row('Colour', field))
+      return both
     },
     says(get: () => string) {
       const p = make('p')
