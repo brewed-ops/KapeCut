@@ -37,7 +37,7 @@
 }
 @container (width < 400px) { /* the switch's first word goes too, its name stays whole for a screen reader */
   #view .tools button { padding-inline: 5px; }
-  #pen .label { position: absolute; opacity: 0; } /* its title says it: the Scene keeps its name */
+  #scene-name { display: none; } /* Note and Pencil keep their words; the Timeline has the Scene's name */
   #view #pen .ico { display: block; }
   #safe-zone .safe { position: absolute; opacity: 0; }
   #safe-zone > span::first-letter { text-transform: uppercase; }

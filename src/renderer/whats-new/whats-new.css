@@ -9,7 +9,7 @@
   header:has(#export-status:not(:empty)) #whats-new { display: none; } /* what an Export says, and the way to its film, have this room as long as they stand */
 }
 
-@media (max-width: 1410px) { .done ~ #crew-dock { width: 0; margin-left: -10px; } } /* the way to the finished film has the dock's room, as in a small window (app.css): this button took what was left */
+@media (max-width: 1410px) { .done ~ #your-crew { display: none; } } /* the way to the finished film has the dock's room, as in a small window (app.css): this button took what was left */
 
 /* Under the top bar, over the panels and the Crew, under the menus. */
 #update-notice { position: fixed; z-index: 1; top: calc(var(--header-h) + 6px); left: var(--at, 14px); width: 330px; padding: 14px 16px; border: 1.5px solid var(--frame); border-radius: var(--radius-float); background: linear-gradient(var(--panel-2) 0 0), var(--bg); /* solid where a theme's panels are not */ box-shadow: var(--shadow); transition: opacity var(--dur-fast) var(--ease-out), display var(--dur-fast) allow-discrete; }

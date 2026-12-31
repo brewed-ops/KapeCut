@@ -19,8 +19,8 @@
       <span class="eyebrow" id="export-status" role="status"></span>
       <!-- After an Export: the folder with the file in it. export/export-ui.ts names it as this OS does -->
       <button id="export-show" hidden></button>
-      <!-- The Crew's dock (#75): crew/crew-ui.ts, crew/crew.css -->
-      <div id="crew-dock" aria-hidden="true"><canvas id="crew-dots"></canvas></div>
+      <!-- What the Crew does, Code, Motion and Notes, in the right panel's place: panels/tabs.ts. In it the Crew's dock (#75): crew/crew-ui.ts, crew/crew.css -->
+      <button id="your-crew" aria-label="Your Crew" aria-pressed="false" title="Your Crew: what it does, the code, the motion and your Notes"><span>Your Crew</span><span id="crew-dock" aria-hidden="true"><canvas id="crew-dots"></canvas></span></button>
       <span id="agent-status" role="status" hidden><i></i><span class="name" data-label="AI" aria-hidden="true"></span><span class="faces" id="agent-status-faces" aria-hidden="true"></span><span id="agent-status-text"></span></span>
       <select id="resolution" aria-label="Export resolution" disabled></select>
       <!-- In Export's place while KapeCut runs the user's AI (#119): agent/run-ui.ts, agent/run.css -->
@@ -165,12 +165,24 @@
       </div>
     </dialog>
     <main id="main">
-      <!-- Library (files/files-ui.ts, library/library.css) over the Scenes (scenes/scenes-ui.ts, scenes/scenes.css). -->
+      <!-- What can be added: named tabs, and beside them what the one in front has (panels/rail.ts, panels/panels.css). -->
       <div class="side window">
+        <div id="rail" role="tablist" aria-label="Add to your film" aria-orientation="vertical">
+          <button role="tab" data-tab="media" aria-controls="files"><svg data-icon="media"></svg>Media</button>
+          <button role="tab" data-tab="sound" aria-controls="files"><svg data-icon="music-note-2"></svg>Sound</button>
+          <button role="tab" data-tab="words" aria-controls="words"><svg data-icon="words"></svg>Words</button>
+          <button role="tab" data-tab="effect" aria-controls="effects"><svg data-icon="effects"></svg>Effects</button>
+          <button role="tab" data-tab="join" aria-controls="effects"><svg data-icon="joins"></svg>Transitions</button>
+          <button role="tab" data-tab="captions" aria-controls="captions"><svg data-icon="captions"></svg>Captions</button>
+          <button role="tab" data-tab="look" aria-controls="effects"><svg data-icon="colour"></svg>Colour</button>
+          <button role="tab" data-tab="templates" aria-controls="templates"><svg data-icon="templates"></svg>Templates</button>
+        </div>
+        <div class="shelf" id="shelf">
+        <!-- Library (files/files-ui.ts, library/library.css) over the Scenes (scenes/scenes-ui.ts, scenes/scenes.css). -->
         <!-- Files dropped anywhere on the window are copied into the Project and listed here; audio drags onto the Timeline. -->
-        <section class="files" id="files" data-tab="Library" data-place="library" hidden>
+        <section class="files" id="files" aria-label="Library" hidden>
           <div class="titlebar">
-            <span class="title">Library</span>
+            <span class="title" id="files-title">Media</span>
             <button id="files-add" class="filter" aria-label="Add your files" title="Add your files: photos, logo, music, clips, fonts (or drop them on the window)"><svg data-icon="add"></svg></button>
           </div>
           <p id="files-path"></p>
@@ -183,9 +195,9 @@
           <ul id="file-list" aria-label="Library"></ul>
         </section>
         <!-- The Templates tab (#83): style/templates-tab.ts fills it, style/templates-tab.css -->
-        <section id="templates" aria-label="Templates" data-tab="Templates" data-place="library" hidden><div class="titlebar"><span class="title">Templates</span></div></section>
+        <section id="templates" aria-label="Templates" hidden><div class="titlebar"><span class="title">Templates</span></div></section>
         <!-- The Effects tab (ADR 0032): effects/effects-ui.ts fills it, effects/effects.css -->
-        <section id="effects" aria-label="Effects" data-tab="Effects" data-place="library" hidden><div class="titlebar"><span class="title">Effects</span></div></section>
+        <section id="effects" aria-label="Effects" hidden><div class="titlebar"><span class="title" id="effects-title">Effects</span></div></section>
         <section class="scenes">
           <div class="titlebar"><span class="title">Scenes</span></div>
           <p class="waiting" id="scenes-waiting" hidden>Your AI puts the Scenes here once you connect it.</p>
@@ -196,11 +208,24 @@
             <ul id="spare-list" aria-labelledby="spare-title"></ul>
           </div>
         </section>
-        <!-- The film's colours (#73): now/now-ui.ts, which puts them under Motion in the tall window. -->
+          <!-- Ready words and shapes to lay over the film (ADR 0031): over/words-ui.ts, over/over.css -->
+          <section id="words" aria-label="Words" hidden>
+            <div class="titlebar"><span class="title">Words</span></div>
+            <p id="words-says">Click one to put it over your film where the playhead is. Then change it in Motion.</p>
+            <div id="words-looks"></div>
+            <button id="words-picture" type="button" title="You can also drop one on the film">Add a picture, logo or clip on top</button>
+          </section>
+          <!-- Captions switched on, styled and put right by hand (ADR 0031): captions/captions-tab.ts -->
+          <section id="captions" aria-label="Captions" hidden>
+            <div class="titlebar"><span class="title">Captions</span></div>
+            <div id="captions-body"></div>
+          </section>
+        <!-- The film's colours (#73): now/now-ui.ts. Under Colour, and in sight while the Crew builds a film. -->
         <section id="light" hidden>
           <div class="titlebar"><span class="title">Light</span></div>
           <ul id="swatches" aria-label="Light"></ul>
         </section>
+        </div>
       </div>
       <div id="view">
       <section class="window">
@@ -267,24 +292,12 @@
         <p id="parts-none" hidden>This Scene lists no Parts.</p>
         <ol id="part-list" aria-label="Parts of this Scene"></ol>
       </section>
-      <!-- The Code panel (#71): code/code-ui.ts, code/code.css. While it is hidden, Notes takes its room. -->
+      <!-- The Code panel (#71): code/code-ui.ts, code/code.css. -->
       <section class="window" id="code" aria-label="Code" data-tab="Code" hidden>
         <div class="titlebar"><span class="title">Code</span><span class="eyebrow" id="code-file"></span><span class="eyebrow note">read only</span></div>
         <p id="code-problem" role="status" hidden></p>
         <div id="code-text" tabindex="0" role="group" aria-label="The Scene's code, read only"><div id="code-lines"></div></div>
         <div id="code-live" aria-hidden="true" hidden></div>
-      </section>
-      <!-- Ready words and shapes to lay over the film (ADR 0031): over/words-ui.ts, over/over.css -->
-      <section class="window" id="words" aria-label="Words" data-tab="Words" data-place="code" hidden>
-        <div class="titlebar"><span class="title">Words</span></div>
-        <p id="words-says">Click one to put it over your film where the playhead is. Then change it in Motion.</p>
-        <div id="words-looks"></div>
-        <button id="words-picture" type="button" title="You can also drop one on the film">Add a picture, logo or clip on top</button>
-      </section>
-      <!-- Captions switched on, styled and put right by hand (ADR 0031): captions/captions-tab.ts -->
-      <section class="window" id="captions" aria-label="Captions" data-tab="Captions" data-place="code" hidden>
-        <div class="titlebar"><span class="title">Captions</span></div>
-        <div id="captions-body"></div>
       </section>
       <section class="window" id="motion" aria-label="Motion" data-tab="Motion" hidden><div class="titlebar"><span class="title">Motion</span><span class="eyebrow" id="motion-ease"></span></div>
         <div id="motion-curve" hidden><svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"></svg><i id="motion-dot"></i></div>
@@ -335,7 +348,7 @@
             <input id="scrub" type="range" min="0" value="0" aria-label="Project time" />
           </div>
           <!-- Replay build (#78): replay/replay-ui.ts, replay/replay.css -->
-          <button id="replay" title="Replay build (R): watch the Crew build this film" aria-keyshortcuts="R" disabled><svg data-icon="history"></svg><span class="label">Replay build</span></button>
+          <button id="replay" title="Replay build (R): watch the Crew build this film" aria-keyshortcuts="R" disabled><svg data-icon="crew-arrows"></svg><span class="label">Replay build</span></button>
           <span class="zoom" id="zoom">
             <!-- shown when a Scene has Parts -->
             <button id="part-lanes-toggle" aria-pressed="true" title="Show or hide the Part Lanes" hidden>Parts</button>

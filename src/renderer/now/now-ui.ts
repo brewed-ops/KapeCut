@@ -22,7 +22,7 @@ const mark = (el: Element, on: boolean) => (on ? el.setAttribute('aria-current',
  */
 export function wireNow(fps: number, tall: boolean, picked: (part: FilmPart) => boolean, controls: Parameters<typeof partControls>[0]) {
   const change = partControls(controls)
-  const panels = [onScreen(), motion(picked, change), light(tall), ...(tall ? [partsList()] : [])]
+  const panels = [onScreen(), motion(picked, change), light(), ...(tall ? [partsList()] : [])]
   let film: readonly FilmPart[] = []
   let last: [number, number, number] | undefined
   return {
@@ -77,7 +77,7 @@ function motion(isPicked: (part: FilmPart) => boolean, change: ReturnType<typeof
   return {
     set(next) {
       film = next
-      panel.hidden = !film.length
+      panel.hidden = false
     },
     at(on, sceneTime, scene) {
       // One Part may show in several Strips: the one in the Frame, else in the Strip on screen, else the first.
@@ -110,9 +110,8 @@ function motion(isPicked: (part: FilmPart) => boolean, change: ReturnType<typeof
   }
 }
 
-function light(tall: boolean): Panel {
+function light(): Panel {
   const [box, list] = [$('light'), $('swatches')]
-  if (tall) $('motion').append(box)
   let colours: string[] = []
   return {
     set(film) {

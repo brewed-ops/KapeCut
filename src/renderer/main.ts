@@ -106,6 +106,18 @@ wireMenus()
 wireCrew()
 const panels = wireTabs()
 const say = teller()
+/** While the user's AI makes a whole film all that the Crew works at is in sight, until the user picks something. */
+let filmPanels: { back(): void } | undefined
+let forceLanes = (_on: boolean) => {}
+const givePanels = () => (filmPanels?.back(), filmPanels && (filmPanels.back = () => {}))
+function filmBuild(run: RunOf) {
+  const makes = run.working() && run.making()
+  if (makes && !filmPanels) {
+    const back = panels.crew()
+    forceLanes(true)
+    filmPanels = { back: () => (back(), forceLanes(false)) }
+  } else if (!makes && filmPanels) (filmPanels.back(), (filmPanels = undefined))
+}
 wireFootage()
 const stage = $('stage')
 const well = $('stage-well')
@@ -698,7 +710,7 @@ async function openProject(dir: string, opened: Project & { name: string }, path
     edit: (name, over, sounds) => void saveEdit(name, { over, ...(sounds?.length && { audio: [...project.audio, ...sounds] }) }),
     pick: (ids) => {
       const places = () => ids.map((id) => hand.list().indexOf(`${OVER} ${id}`)).filter((at) => at >= 0)
-      const show = () => (select.set({ ...NONE, part: places() }), ids.length && panels.show('motion'))
+      const show = () => (select.set({ ...NONE, part: places() }), ids.length && panels.controls())
       if (places().length === ids.length) return void show()
       void over.there().then(() => (showEdits(), show())) // the first one has its page opened for it
     },
@@ -823,7 +835,7 @@ async function openProject(dir: string, opened: Project & { name: string }, path
     flashesFrom: () => pages.layout.flashesFrom(),
     free: () => may.work(),
     missing: noCard,
-    show: () => panels.show('effects'),
+    show: (page) => panels.show(page),
   })
   provide({ effects: { run: effects.focus } })
   let drawnIn = -1 // the Scene the Effects tab was drawn for
@@ -908,12 +920,12 @@ async function openProject(dir: string, opened: Project & { name: string }, path
     playing: () => tr.playing || !!pages.peeking,
     pause: () => tr.pause(),
     busy: () => notes.busy(),
-    chose: () => panels.show('motion'),
+    chose: () => panels.controls(),
   })
   pages.onShow(stageEdit.draw)
   provide({
     'part-edit': {
-      run: () => (panels.show('motion'), around.edit()),
+      run: () => (panels.controls(), around.edit()),
       enabled: () => select.now().part.length === 1,
       refused: () => say('Click one Part on the Timeline or the Stage first, then try again'),
     },
@@ -952,7 +964,11 @@ async function openProject(dir: string, opened: Project & { name: string }, path
     }, 120))
   }
   pages.onShow(() => tr.playing || lookPast())
-  select.watch(() => (around.again(), lookPast()))
+  select.watch(() => {
+    around.again()
+    lookPast()
+    if (select.now().part.length && !replay.running()) (givePanels(), panels.controls())
+  })
   // A Note finds its Frame by Scene + Scene time, so it stays put when Claude re-orders the Scenes; a span by its start.
   const notes = wireNotes({
     dir,
@@ -974,7 +990,6 @@ async function openProject(dir: string, opened: Project & { name: string }, path
     paused: () => !may.work(),
     seek: (t) => (tr.pause(), tr.seek(t)),
     show: () => panels.show('notes'),
-    prefer: () => panels.prefer('notes'),
     changed: tl.layoutNotes,
     turned: () => stageEdit.draw(),
     fix: (open) => (isOurs() ? run.ask(ASKS.notes) : copyPrompt(fixPrompt({ project: dir, ...paths, open }))),
@@ -1003,8 +1018,7 @@ async function openProject(dir: string, opened: Project & { name: string }, path
     ready: () => !projectError && may.work(),
     loaded: pages.there,
     showAll: tl.showAll,
-    keepTabs: panels.keep,
-    front: panels.show,
+    allOut: panels.crew,
     urlOf: projectUrl,
     // By the window that draws ahead (ADR 0025), so a heavy Scene never holds up the Crew. sharp: as large as the window. None of them is kept (quick).
     picture: async (t, sharp) => {
@@ -1488,7 +1502,9 @@ async function openProject(dir: string, opened: Project & { name: string }, path
     tr.play()
     showing = Date.now()
   }
-  run.onChange(() => (void showPlan(), void playOnce()))
+  forceLanes = tl.forceParts
+  run.onChange(() => (void showPlan(), void playOnce(), filmBuild(run)))
+  filmBuild(run)
   void filmOpen.catch(() => {}).then(() => (void showPlan(), playOnce()))
   const templates = wireTemplatesTab({
     scenes: pages.files,
@@ -1785,7 +1801,8 @@ function showSetUp(dir: string, run: RunOf, live: ReturnType<typeof wireLive>, b
     if (follows.showing() || studies.showing()) way = 'scratch', follows.hide(), studies.hide()
     await wall.open()
   }
-  run.onChange(() => (showRun(), showWay(), void showPlan()))
+  run.onChange(() => (showRun(), showWay(), void showPlan(), filmBuild(run)))
+  filmBuild(run)
   run.onByHand(async () => {
     way = 'hand'
     await kapecut.brief.set({ way }).catch((e) => console.error('[kapecut] How the Project goes on could not be saved:', e))
@@ -1919,7 +1936,7 @@ state
     const kept = await settingsNow.catch(() => null)
     sounds.wire(kept)
     // Notes in front stay: the user reads or writes there, and the log's tab shows that something happens (panels.css)
-    tellings.wire(() => $('notes').matches('.tabbed:not(.behind)') || panels.show('crew-log')) // before the Crew, whose cursor says the same
+    tellings.wire(() => {}) // before the Crew, whose cursor says the same
     const live = wireLive(opened, !kept?.cursorsOff)
     if (current) {
       home.offer()
@@ -1933,7 +1950,6 @@ state
     if (project) $('main').classList.add('open') // the panels around the Stage
     // Begun on KapeCut's own screens; one the user makes with an Agent of their own keeps the prompts to copy.
     const way = current ? await kapecut.brief.get().then((b) => b?.way, () => undefined) : undefined
-    if (way === 'hand') panels.prefer('words') // ready words to click, and no code to read
     // A folder without Scenes is asked how to begin, unless it has a Style: that one was begun with an Agent in an older KapeCut.
     setOurs(!current || (way ? way !== 'agent' : project === SET_UP ? !(await kapecut.templates.style().catch(() => null)) : !!project && 'begun' in project))
     const run = wireRun({ prompt: async () => filmPrompt({ project: current!, skill, live: await buildsLive() }), film: () => projectState === 'ready' || (!!current && projectState === 'error'), broken: () => projectState === 'error' }) // a broken one is there too

@@ -108,7 +108,7 @@ header #export-status:not(:empty) { flex-shrink: 20; min-width: 120px; overflow-
 header > :not(#export-status, #project) { flex-shrink: 0; white-space: nowrap; } /* a long status wraps, the controls never do */
 /* The header is the window's title bar (frameless window): it drags the window, its controls do not. */
 header { -webkit-app-region: drag; user-select: none; }
-header :is(button, select, #export-status, #agent-status, #crew-dock) { -webkit-app-region: no-drag; }
+header :is(button, select, #export-status, #agent-status) { -webkit-app-region: no-drag; }
 header #export-status { user-select: text; } /* an Export error can be copied into an issue */
 /* A drag region is OS caption area, so while files are dragged over the window the header takes drops instead. */
 body:has(.files.dropping) header { -webkit-app-region: no-drag; }
@@ -226,17 +226,12 @@ header #export-status.done { color: var(--accent); } /* Export done: the one amb
 header #export-status.failed { text-transform: none; letter-spacing: var(--track-mono); } /* a sentence, to be read */
 header #export-status.done { flex-shrink: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 500 12px/var(--lead-label) var(--sans); } /* a long name is cut, the button after it never is */
 #project:has(+ .done) { min-width: 48px; flex-shrink: 20; } /* the file is mostly named after it */
-@media (max-width: 1180px) { .done ~ #crew-dock { width: 0; margin-left: -8px; } } /* a small window: the way to the finished film has the dock's room */
+@media (max-width: 1180px) { .done ~ #your-crew { display: none; } } /* a small window: the way to the finished film has the dock's room */
 #export-show { align-self: center; height: var(--control-h); padding: 0 12px; border: 0; border-radius: var(--radius); background: var(--panel-2); box-shadow: inset 0 0 0 1px var(--frame); color: var(--text); font: 600 12px/var(--lead-label) var(--sans); cursor: pointer; }
 #export-show:hover { box-shadow: inset 0 0 0 1px var(--accent); }
 #export-show:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .primary:disabled, .transport button:disabled { opacity: 0.4; cursor: default; } /* transport: an Export runs (#123) */
 .primary:focus-visible { outline: 2px solid var(--text); outline-offset: 3px; }
-
-/* Library over Scenes: a long Library stops at under half, then scrolls. */
-.side { display: grid; grid-template-rows: fit-content(45%) minmax(0, 1fr); }
-.side:has(> .files[hidden]) { grid-template-rows: minmax(0, 1fr); }
-.side > section { min-height: 0; display: flex; flex-direction: column; }
 
 /* The Stage: fit() in main.ts sizes the picture to the well, centred. */
 #view { min-height: 0; display: grid; position: relative; }

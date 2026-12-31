@@ -37,7 +37,6 @@ const STRETCH = 3 // s: a new effect over the film, without a range
 
 const PANEL = `
   <div class="fx-finder">
-    <div class="kinds" id="fx-pages" role="group" aria-label="What to put on"></div>
     <input id="fx-search" type="search" />
   </div>
   <div class="fx-scroll" id="fx-scroll"><div id="fx-wall"></div><p id="fx-none" hidden>Nothing has that name. Try another word.</p></div>
@@ -74,12 +73,13 @@ export function wireEffects(o: {
   /** False: an Export or a Replay build has the window. */
   free(): boolean
   missing(): void
-  show(): void
+  /** Brings one of its tabs forward. */
+  show(page: Page): void
 }) {
   const { select, joins, fps } = o
   const panel = $('effects')
   panel.insertAdjacentHTML('beforeend', PANEL)
-  const [pagesBox, search, wall, foot, flash] = [$('fx-pages'), $('fx-search') as HTMLInputElement, $('fx-wall'), $('fx-foot'), $('fx-flash')]
+  const [search, wall, foot, flash] = [$('fx-search') as HTMLInputElement, $('fx-wall'), $('fx-foot'), $('fx-flash')]
   const front = () => !panel.hidden && !panel.classList.contains('behind')
   let page: Page = 'join'
   let overFilm = false // effects go over the film, not on a Scene
@@ -217,17 +217,13 @@ export function wireEffects(o: {
     search.value = ''
     search.placeholder = 'Search'
     search.setAttribute('aria-label', `Search ${PAGES[page].title}`)
-    for (const b of pagesBox.children) b.setAttribute('aria-pressed', String((b as HTMLElement).dataset.page === page))
     $('fx-scroll').scrollTop = 0
     fillWall()
     draw()
   }
-  pagesBox.append(...(Object.keys(PAGES) as Page[]).map((p) => {
-    const b = make('button', { type: 'button', textContent: PAGES[p].title })
-    b.dataset.page = p
-    b.addEventListener('click', () => turnTo(p))
-    return b
-  }))
+  // Its pages are left tabs of their own (panels/rail.ts), which say on #shelf which one is in front
+  const shelf = $('shelf')
+  new MutationObserver(() => ((to) => to in PAGES && to !== page && turnTo(to as Page))(shelf.dataset.on!)).observe(shelf, { attributeFilter: ['data-on'] })
   search.addEventListener('input', fillWall)
 
   // The foot: what is on it, with its sliders. Built anew only when it is about something else, so a slider keeps the focus and its drag.
@@ -542,11 +538,11 @@ export function wireEffects(o: {
     draw,
     /** Brings the tab forward with the effects over the film, the picked one open. */
     open() {
-      o.show()
       if (page !== 'effect') turnTo('effect')
+      o.show('effect')
       overFilm = true
       draw()
     },
-    focus: () => (o.show(), search.focus()),
+    focus: () => (o.show(page), search.focus()),
   }
 }

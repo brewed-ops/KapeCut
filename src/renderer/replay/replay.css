@@ -1,14 +1,15 @@
 /* Replay build (#78): replay-ui.ts sets data-replay on #main to its step: empty, press, build, back, play. */
-#replay { flex: none; display: flex; align-items: center; gap: var(--control-gap); height: var(--control-h-small); padding: 0 var(--control-pad-x-small); border: 1.5px solid var(--frame); border-radius: 5px; background: none; color: var(--muted); font: 500 var(--control-font)/var(--lead-label) var(--sans); white-space: nowrap; cursor: pointer; }
-#replay svg { width: var(--control-icon-small); height: var(--control-icon-small); }
+#replay { flex: none; display: flex; align-items: center; gap: var(--control-gap); height: var(--control-h-small); padding: 0 var(--control-pad-x-small); margin-inline: auto; border: 1.5px solid var(--accent); border-radius: 5px; background: none; color: var(--text); font: 500 var(--control-font)/var(--lead-label) var(--sans); white-space: nowrap; cursor: pointer; }
+#replay svg { width: 22px; height: 22px; }
+#replay path { fill: var(--lane); stroke: var(--panel); stroke-width: 1.6; stroke-linejoin: round; paint-order: stroke; }
 #replay:hover:not(:disabled) { background: var(--panel-2); color: var(--text); }
-#replay:disabled { color: var(--dim); cursor: default; }
+#replay:disabled { border-color: var(--frame); color: var(--dim); cursor: default; }
+#replay:disabled svg { opacity: 0.4; }
 #replay:focus-visible { outline: 1.5px solid var(--accent); outline-offset: 1px; }
 [data-replay] #replay { border-color: var(--accent); color: var(--accent); }
 @container timeline (width < 800px) {
   #replay-state span { display: none; }
   #replay-state::after { content: 'Replay'; }
-  #replay .label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 }
 #replay-state { color: var(--text); text-transform: uppercase; letter-spacing: var(--track-caps); font-size: 10px; line-height: var(--lead-label); }
 [data-replay] #replay-state::before { content: ''; display: inline-block; width: 7px; height: 7px; margin-right: 6px; border-radius: 50%; background: var(--accent); }

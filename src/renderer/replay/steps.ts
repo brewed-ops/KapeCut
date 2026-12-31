@@ -8,7 +8,8 @@ import { BY, type Drew, type Fix } from './story'
  * without times but for those of the Stage: replay.ts says when each is done and by which arrow. An arrow has no other work than these.
  */
 export type Spot =
-  | { on: 'zone'; zone: 'timeline' | 'stage' | 'right' | 'left'; x: number; y: number }
+  /** A thing of the window the first ones wait at before the key: a tab, a button, a corner of the Stage. */
+  | { on: 'home'; k: number }
   /** A clip: where it is carried, one of its ends, the letter that is typed, all along it, or a moment of the film on it. */
   | { on: 'clip'; i: number; at: 'body' | 'start' | 'end' | 'words' | 'along' | number }
   | { on: 'card'; v: number; i: number }
@@ -85,9 +86,10 @@ export function stepsOf({ film, clips, views, moments, here, fixes, drew, last }
   const { scenes, parts, sounds, size } = film
   const steps: Step[] = []
   const under = film.unseen
-  // What is out of view is there in the end, but no arrow goes to it: it would hang at the edge of the panel
+  // What is out of view is there in the end, but no arrow goes to it: it would hang at the edge of the panel, or over nothing
   const add = (s: Step) => {
-    if (under && s.on.on === 'panel' && (s.on.panel === 'scenes' ? under.tiles[s.on.k] : s.on.panel === 'parts' && s.on.k >= under.rows)) return
+    if (under && s.on.on === 'panel' && (s.on.panel === 'scenes' ? under.tiles[s.on.k] : s.on.panel === 'parts' ? s.on.k >= under.rows : under.panels.includes(s.on.panel))) return
+    if (under && s.on.on === 'code' && under.panels.includes('code')) return
     if (under && (s.on.on === 'clip' ? under.clips[s.on.i] : s.on.on === 'lane' && (s.on.lane === 'moves' ? under.moves : under.sounds[s.on.row]))) return
     steps.push(s)
   }

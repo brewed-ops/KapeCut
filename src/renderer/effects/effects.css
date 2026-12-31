@@ -1,15 +1,6 @@
 /* The Effects tab (ADR 0032) in the Library's column: tiles above, what is on the picked thing below. It takes the room as the Templates do. */
-.side:has(> #effects:not(.behind, [hidden])) { grid-template-rows: minmax(0, 1fr) 0; }
-.side:has(> #effects:not(.behind, [hidden])) > :is(.scenes, #light) { visibility: hidden; }
-/* Three names in 154 px: the third goes on a second row. */
-.side .tabbed > .titlebar { height: auto; min-height: var(--title-h); padding-block: 2px; }
-.side .tabs button { height: var(--control-h-back); }
-.side .tabs { flex: 0 1 auto; flex-wrap: wrap; }
-
 #effects p { margin: 0; color: var(--muted); font-size: 11px; line-height: var(--lead-dense); overflow-wrap: anywhere; }
 .fx-finder { flex: none; display: grid; gap: 4px; padding: 2px 9px 6px; }
-#fx-pages { display: flex; justify-content: space-between; margin: 0 -4px; }
-#effects #fx-pages button { padding: 0 4px; font-size: 10px; line-height: var(--lead-label); }
 #effects .kinds button { height: var(--control-h-small); padding: 0 6px; border: 0; border-radius: var(--radius); background: none; color: var(--muted); font: 500 11px/var(--lead-label) var(--sans); cursor: pointer; }
 #effects .kinds button:hover { color: var(--text); }
 #effects .kinds button[aria-pressed='true'] { background: var(--panel-2); color: var(--accent); }

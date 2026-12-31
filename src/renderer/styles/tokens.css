@@ -39,6 +39,9 @@
   --header-h: 40px;
   --header-pad: 14px; /* the header's own inset: the logo, the Mac's window buttons */
   --title-h: 26px; /* a panel's title row */
+  --rail-w: 72px; /* the left tabs */
+  --shelf-w: clamp(252px, 23.6vw, 400px); /* those and what the one in front has */
+  --panel-w: clamp(240px, 20.6vw, 312px); /* what is picked */
   --timeline-h: 252px; /* every Lane shows; more Audio files scroll */
   --gutter: 8px; /* the window's outer margin around the panels */
   --stage: #050403; /* around the picture on the Stage */

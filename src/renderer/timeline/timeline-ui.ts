@@ -1078,6 +1078,8 @@ export function wireTimeline(fps: number, tr: ReturnType<typeof createTransport>
         if (whole) [scroll.scrollLeft, scroll.scrollTop] = [left, top]
       }
     },
+    /** Shows the Part Lanes whatever the user's choice, while the Crew builds. */
+    forceParts: parts.force,
     /** Project time t is on screen, in Scene `scene`. */
     at(t: number, scene: number) {
       const moved = t !== now // a redraw at the same time (after a save or an Export) leaves the user's scroll alone

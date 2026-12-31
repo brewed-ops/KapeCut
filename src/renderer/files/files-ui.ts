@@ -209,6 +209,7 @@ export function wireFiles(opts: { dir: string; scenes: () => string[]; audio: ()
     const kind = fileKind(file)
     const item = document.createElement('li')
     item.dataset.file = file
+    item.dataset.kind = kind // the Sound tab has only those (panels.css)
     item.title = file
     // A picture's tile is a square with no room for a name, from the start, so it does not change size as it loads.
     item.classList.toggle('picture', kind === 'image' || kind === 'video')

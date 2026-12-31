@@ -15,7 +15,7 @@ import type { Size } from '../viewer/project'
 import type { createTransport } from '../viewer/transport'
 import { createLight, type Pic } from './light'
 import { gather, type Ask } from './pictures'
-import { clamp, clipAt, codeUp, cuesIn, LINE, out3, panOf, PLAY_AT, planReplay, replayAt, type Film, type Plan, type Rect, type Room, type Show } from './replay'
+import { clamp, clipAt, CODE_LEFT, codeUp, cardAt, cuesIn, doesAt, handAt, handsThere, LINE, markAt, out3, panOf, PLAY_AT, planReplay, replayAt, writtenAt, type Film, type Plan, type Rect, type Room, type Show } from './replay'
 import type { Story } from './story'
 
 type Wiring = {
@@ -36,9 +36,8 @@ type Wiring = {
   /** Resolves once the Scenes that load are there, and drawn. */
   loaded(): Promise<unknown>
   showAll(): (seek: () => void, whole: boolean) => void
-  keepTabs(): () => void
-  /** Brings a panel to the front, by its id. */
-  front(id: string): void
+  /** Brings every panel the arrows work at in sight; what it returns puts back what was there. */
+  allOut(): () => void
   urlOf(file: string): string
   /** One moment of the film, drawn where it is in nobody's way. */
   picture: Ask
@@ -48,8 +47,9 @@ type Wiring = {
 }
 
 const LANES = ['scenes', ...PART_LANES] as const
-const CODE_LEFT = 44 // px, where its text starts
 const LOG_ROWS = 14
+/** What the first arrows wait at, beside the Stage's corners. */
+const HOMES = ['#rail [data-tab="media"]', '#rail [data-tab="words"]', '#zoom-fit', '#rail [data-tab="effect"]', '#code .title', '#snap', '#motion .title']
 const READ = 40 // Scenes whose code is written: with more, each is there too short to notice
 const DEEP = 120_000 // characters: colouring reads a file from its start, so code further in stays plain
 const EARLY = 6 // Frames a sound is given to the sound card before it is due
@@ -136,7 +136,7 @@ export function wireReplay(o: Wiring) {
     })
     // What it all goes back to
     const before = { time: tr.time, focus: document.activeElement as HTMLElement | null, file: $('code-file').textContent }
-    const tabsBack = o.keepTabs()
+    const tabsBack = o.allOut()
     const viewBack = o.showAll()
     // A row that is out of view gets no arrow, by the rule of the live Crew: on the way through a build its clip is just in its place (ADR 0022)
     const view = rows.view(0)
@@ -151,7 +151,8 @@ export function wireReplay(o: Wiring) {
       clips: [...film.scenes.map(() => false), ...film.parts.map((p) => under(clipRow(p)))],
       moves: under(rectOf($('moves'))),
       sounds: heard.map(({ row }) => under(rectOf($('lanes').children[row]))),
-      rows: listRow ? Math.floor((list.clientHeight + 2) / listRow.h) : Infinity,
+      rows: listRow ? Math.floor((list.clientHeight + 2) / listRow.h) : 0,
+      panels: (['code', 'motion', 'light'] as const).filter((id) => !rectOf($(id)) || $(id).classList.contains('behind')),
       tiles: [...library.children].map((el) => {
         const r = rectOf(el)
         return !!r && !!tileView && (r.x < tileView.x - 2 || r.x + r.w > tileView.x + tileView.w + 2 || r.y < tileView.y - 2 || r.y + r.h > tileView.y + tileView.h + 2)
@@ -199,6 +200,20 @@ export function wireReplay(o: Wiring) {
       light.fresh()
     }
 
+    // How wide letters are: the code's, and those on a clip as light.ts draws them
+    const pen = document.createElement('canvas').getContext('2d')!
+    pen.font = getComputedStyle(codeBox).font
+    const letter = pen.measureText('0').width
+    pen.font = `600 11px ${getComputedStyle(document.documentElement).getPropertyValue('--sans').trim()}`
+    const widths = new Map<string, number>()
+    const wide = (text: string) => widths.get(text) ?? (widths.set(text, pen.measureText(text).width), widths.get(text)!)
+    /** Where the first arrows wait for the key: at tabs and buttons, and at two corners of the Stage. */
+    const homes = (picture: Rect) => [
+      { x: picture.x + 1, y: picture.y + picture.h - 1 },
+      { x: picture.x + picture.w - 1, y: picture.y + 1 },
+      ...HOMES.flatMap((s) => rectOf(main.querySelector(s)) ?? []).map((r) => middle(r, 0.6, 0.6)),
+    ]
+
     /* Where everything is, read once per layout: no Frame of a replay asks the page to lay out */
     type Geometry = ReturnType<typeof measure>
     let geo: Geometry | null = null
@@ -217,9 +232,6 @@ export function wireReplay(o: Wiring) {
         const inset = lane === 'scenes' ? 2 : 0
         return { x: t.x + start * px + inset, y: row.y, w: Math.max(3, (end - start) * px - 2 - inset), h: row.h }
       })
-      // What is left and right of the Stage; where there is no room beside it, the Stage's own sides
-      const side = (x: number, w: number): Rect => (w > 90 ? { x, y: picture.y, w, h: picture.h } : { x: x < picture.x ? picture.x : picture.x + picture.w * 0.7, y: picture.y, w: picture.w * 0.3, h: picture.h })
-      const [left, right] = [side(8, picture.x - 16), side(picture.x + picture.w + 8, view.w - picture.x - picture.w - 16)]
       const dock = rectOf($('crew-dock')) ?? { x: view.w / 2, y: 0, w: 0, h: 40 }
       const tiles = rectOf($('scene-list'))
       const inFront = (panel: string, el: Element) => rectOf($(panel).classList.contains('behind') ? null : el)
@@ -227,7 +239,8 @@ export function wireReplay(o: Wiring) {
       const [swatches, tileBoxes] = ['swatches', 'scene-list'].map((id) => [...$(id).children].map((el) => rectOf(el)))
       const motion = inFront('motion', $('motion'))
       const [dotRow, soundRows] = [rectOf($('moves')), sounds.map((el) => rectOf(el))]
-      const room: Room = { view, stage: picture, timeline, left, right, from: [middle(tiles && tiles.h > 30 ? tiles : left), middle(timeline), middle(right)], dock: middle(dock), clip: (i) => boxes[i],
+      const right = rectOf($('code')) ?? motion ?? picture
+      const room: Room = { view, stage: picture, timeline, homes: homes(picture), letter, wide, from: [middle(tiles && tiles.h > 30 ? tiles : picture), middle(timeline), middle(right)], dock: middle(dock), clip: (i) => boxes[i],
         code: inFront('code', codeBox), motion: inFront('motion', motion && !$('motion-curve').hidden ? $('motion-curve') : $('motion')), swatch: (k) => swatches[k] ?? null, tile: (i) => tileBoxes[i] ?? null,
         parts: list && { ...list, row: rectOf($('part-list').firstElementChild)?.h ?? 20 },
         lane: (lane, row) => {
@@ -357,8 +370,9 @@ export function wireReplay(o: Wiring) {
         coded = show.code
         $('code-file').textContent = film.scenes[coded].file
       }
-      plan.code.get(coded)?.forEach(({ a, b, code: { text } }, i) => {
-        const n = Math.ceil(clamp((show.f - a) / (b - a)) * text.length)
+      plan.code.get(coded)?.forEach((line, i) => {
+        const { a, code: { text } } = line
+        const n = Math.round(writtenAt(line, show.f))
         const style = show.f < a ? 'none' : n < text.length ? `inset(0 calc(100% - ${CODE_LEFT}px - ${n}ch) 0 0)` : ''
         if (now.shown[i] === style) return
         now.shown[i] = style
@@ -551,14 +565,25 @@ export function wireReplay(o: Wiring) {
     }
     for (const el of [layer, codeBox, logBox]) el.hidden = false
     $('agent-status').toggleAttribute('data-replay', true)
-    o.front('crew-log')
-    if (matchMedia('(width < 1200px)').matches) o.front('code') // one column there: the code moves the most
     restart()
     void getReady()
     crew.cast(cast)
 
+    /** For the tests: each arrow, what it is at, and what of that is drawn over the window, by the layout as it is now. */
+    const arrows = () => {
+      const [at, { room }] = [f ?? -1, measure()]
+      return handsThere(plan, at).map((h) => {
+        const does = doesAt(h, at)
+        const { on } = does
+        const drawn = on.on === 'clip' ? clipAt(plan, room, on.i, at) : on.on === 'card' ? cardAt(plan, room, on.v, on.i, at) : on.on === 'mark' ? markAt(room, o.size, plan.marks.find((m) => m.what === on.what)!, at) : null
+        return { who: h.who, k: h.k, ...does, tip: handAt(plan, where().room, h, at), drawn }
+      })
+    }
+
     return {
       restart,
+      arrows,
+      moment: () => ({ f, waited, time: show.time }),
       get step() {
         return step
       },
@@ -672,8 +697,8 @@ export function wireReplay(o: Wiring) {
   watch.observe($('strips'), { childList: true })
   watch.observe($('play'), { attributeFilter: ['disabled'] })
 
-  // What the tests and shots read: what each arrow does, and why
-  Object.assign(window, { kapecutReplay: () => planned })
+  // What the tests and shots read: what each arrow does, and why, and what it is at now
+  Object.assign(window, { kapecutReplay: () => planned, kapecutArrows: () => run && { ...run.moment(), arrows: run.arrows() } })
 
   return {
     running: () => running,

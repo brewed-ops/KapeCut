@@ -4,52 +4,77 @@
 main { min-height: 0; display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr); gap: 5px; padding: 0 var(--gutter) var(--gutter); }
 main:not(.open) > :is(.side, [data-tab], .timeline) { display: none; }
 
-/* Wide, 16:9 and 1:1: the Stage in the middle, the Timeline under it and the Library, the side panels on the right. */
-main.open { grid-template: minmax(0, 1.18fr) minmax(0, 0.92fr) var(--timeline-h) / 154px minmax(0, 1fr) clamp(280px, 21.7vw, 312px); }
-main.open > .side { grid-area: 1 / 1 / span 2; }
-main.open > #view { grid-area: 1 / 2 / span 2; }
-main.open > .timeline { grid-area: 3 / 1 / auto / span 2; }
-/* Set-up state: no Frame to put a Note on yet, so no Notes. */
-main.open:has(.set-up) { grid-template-columns: 154px minmax(0, 1fr); }
-main.open:has(.set-up) > .notes { display: none; }
-/* What the AI does has its place from the first moment (ADR 0027) */
-main.open:not(.tall):has(.set-up):has(#tells-now:not(:empty), #crew-list > li) { grid-template-columns: 154px minmax(0, 1fr) clamp(280px, 21.7vw, 312px); }
-main.tall.open:has(.set-up):has(> #motion) { grid-template-columns: 154px minmax(0, 1fr) var(--stage-w); } /* no Code or Motion yet */
+/* What can be added at the left, the picture in the middle, what is picked at the right, the Timeline along the foot. */
+main.open { grid-template: minmax(0, 1fr) var(--timeline-h) / var(--shelf-w) minmax(0, 1fr) var(--panel-w); }
+main.open > .side { grid-area: 1 / 1; }
+main.open > #view { grid-area: 1 / 2; }
+main.open > [data-tab] { grid-area: 1 / 3; }
+main.open > .timeline { grid-area: 2 / 1 / auto / -1; }
+/* Set-up state: nothing to pick yet, so the Stage has that room. */
+main.open:has(.set-up):not([data-crew]) { grid-template-columns: var(--shelf-w) minmax(0, 1fr); }
+main.open:has(.set-up):not([data-crew]) > [data-tab] { display: none; }
 
-/* Tall, 9:16: the Stage on the right at full height, as wide as its picture needs, the side panels between it and the Library. */
+/* Tall, 9:16: the Stage on the right at full height, as wide as its picture needs. */
 main.tall {
   --stage-h: calc(100dvh - var(--header-h) - var(--gutter) - var(--title-h) - 7px); /* less its title row, border and the 5 px under the picture */
   --stage-w: min(36vw, calc(var(--stage-h) * var(--film) + 12px));
-  grid-template: minmax(0, 1fr) minmax(0, 1.2fr) var(--timeline-h) / 154px minmax(0, 0.9fr) minmax(0, 1.25fr) 224px var(--stage-w);
+  grid-template-columns: minmax(0, 1fr) var(--panel-w) var(--stage-w);
 }
-main.tall > #view { grid-area: 1 / -2 / -1 / -1; }
-main.tall > .timeline { grid-column-end: -2; }
+main.tall > #view { grid-area: 1 / 3 / -1; }
+main.tall > [data-tab] { grid-area: 1 / 2; }
+main.tall > .timeline { grid-area: 2 / 1 / auto / span 2; }
+main.tall.open:has(.set-up):not([data-crew]) { grid-template-columns: var(--shelf-w) minmax(0, 1fr); }
+main.tall.open:has(.set-up):not([data-crew]) > #view { grid-area: 1 / 2 / -1; }
 
+/* The Crew builds a whole film: Code over Motion, and the Crew log beside the Timeline. */
+main.open[data-crew='all'] { grid-template-rows: minmax(0, 1.18fr) minmax(0, 0.92fr) var(--timeline-h); }
+main[data-crew='all'] { --panel-w: clamp(264px, 21.7vw, 312px); }
+main.open[data-crew='all'] > :is(.side, #view) { grid-row: 1 / span 2; }
+main.open[data-crew='all'] > .timeline { grid-area: 3 / 1 / auto / span 2; }
+main.open[data-crew='all'] > #motion { grid-row: 2; }
+main.open[data-crew='all'] > [data-place='log'] { grid-row: 3; }
+main.open[data-crew='all']:has(> #motion[hidden]) > #code { grid-row: 1 / span 2; }
+main.open[data-crew='all']:has(> #code[hidden]):has(> #motion[hidden]) > [data-place='log'] { grid-row: 1 / -1; }
+main.tall.open[data-crew='all'] > #view { grid-row: 1 / -1; }
+main.tall.open[data-crew='all'] > .timeline { grid-column: 1; }
 @media (width >= 1200px) {
-  /* Code over Motion over Notes */
-  main.open > :is(#code, #words, #captions) { grid-area: 1 / 3; }
-  main.open > #motion { grid-area: 2 / 3; }
-  main.open > [data-place='log'] { grid-area: 3 / 3; }
-  main.open:has(> #motion[hidden]) > :is(#code, #words, #captions) { grid-row: 1 / span 2; }
-  /* The controls of a picked Part (#103) take what they need of the Code's room */
-  main.open:not(.tall):has(> #motion.picked) { grid-template-rows: minmax(0, 0.62fr) minmax(0, 1.48fr) var(--timeline-h); }
-  main.open:has(> #code[hidden]):has(> #words[hidden]) > [data-place='log'] { grid-row: 1 / -1; }
-  /* Parts over Notes, then Code, then Motion */
-  main.tall:has(> #motion[hidden]) { grid-template-columns: 154px minmax(0, 0.9fr) minmax(0, 1.25fr) var(--stage-w); }
-  main.tall > #parts { grid-area: 1 / 2; }
-  main.tall > :is(#code, #words, #captions) { grid-area: 1 / 3 / span 2; }
-  main.tall > #motion { grid-area: 1 / 4 / span 2; }
-  main.tall > [data-place='log'], main.tall:has(> #code[hidden]):has(> #words[hidden]) > [data-place='log'] { grid-area: 2 / 2; }
-  main.tall:has(> #parts[hidden]) > [data-place='log'] { grid-row: 1 / span 2; }
-  /* Set-up state: the first Scene's code, while the AI writes it (ADR 0022) */
-  main.open:has(.set-up):has(> #code[data-writing]) { grid-template-columns: 154px minmax(0, 1fr) clamp(280px, 21.7vw, 312px); }
-  main.tall.open:has(.set-up):has(> #code[data-writing]) { grid-template-columns: 154px minmax(0, 0.9fr) minmax(0, 1.25fr) var(--stage-w); }
+  /* The Parts of the Scene in sight, between what can be added and the Code */
+  main.tall[data-crew='all'] { grid-template-columns: minmax(0, 1fr) 170px var(--panel-w) var(--stage-w); }
+  main.tall.open[data-crew='all'] > #parts { grid-area: 1 / 2 / span 2; }
+  main.tall.open[data-crew='all'] > :is(#code, #motion, [data-place='log']) { grid-column: 3; }
+  main.tall.open[data-crew='all'] > #view { grid-column: 4; }
+  main.tall.open[data-crew='all'] > .timeline { grid-column: 1 / span 2; }
+  main.tall[data-crew='all']:has(> #parts[hidden]) { grid-template-columns: minmax(0, 1fr) 0 var(--panel-w) var(--stage-w); }
 }
-/* A small window: the side panels are tabs of one column (tabs.ts has the same width). */
 @media (width < 1200px) {
-  main.open > [data-tab] { grid-area: 1 / 3 / -1; }
-  main.tall { grid-template-columns: 154px minmax(0, 1fr) var(--stage-w); }
-  main.tall > [data-tab] { grid-area: 1 / 2 / span 2; }
+  main[data-crew='all'] > #parts { display: none; } /* no room for them beside the Code */
+}
+
+/* The left tabs, and beside them what the one in front has. */
+main > .side { min-height: 0; display: grid; grid-template: minmax(0, 1fr) / var(--rail-w) minmax(0, 1fr); }
+#rail { display: flex; flex-direction: column; gap: 2px; min-height: 0; padding: 4px; border-right: 1px solid var(--frame); overflow: hidden auto; scrollbar-width: none; }
+#rail button { flex: 0 1 48px; min-height: 34px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; padding: 0; border: 0; border-radius: 5px; background: none; color: var(--muted); font: 500 11px/var(--lead-label) var(--sans); cursor: pointer; }
+#rail svg { width: 18px; height: 18px; }
+#rail button:hover { background: var(--panel-2); color: var(--text); }
+#rail [aria-selected='true'] { background: var(--panel-2); color: var(--accent); }
+#rail button:focus-visible { outline: 1.5px solid var(--accent); outline-offset: -1.5px; }
+#rail [data-tab='templates'] { margin-top: auto; }
+.shelf { min-width: 0; min-height: 0; display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr); }
+.shelf > section { grid-area: 1 / 1; min-height: 0; display: flex; flex-direction: column; }
+.shelf > .scenes { grid-row: 2; }
+.shelf > #light { grid-row: 3; }
+.shelf[data-on='media'] { grid-template-rows: fit-content(45%) minmax(0, 1fr) auto; }
+.shelf[data-on='media']:has(> .files[hidden]) { grid-template-rows: 0 minmax(0, 1fr) auto; }
+.shelf[data-on='look'] { grid-template-rows: minmax(0, 1fr) 0 auto; }
+.shelf:not([data-on='media']) > .scenes, .shelf:not([data-on='look']) > #light { display: none; }
+main[data-crew='all'] .shelf > #light { display: flex; }
+main[data-crew='all'] .shelf { grid-template-rows: fit-content(45%) minmax(0, 1fr) auto; }
+main[data-crew='all'] .shelf:not([data-on='media']) { grid-template-rows: minmax(0, 1fr) 0 auto; }
+.shelf[data-on='sound'] #file-list > li:not([data-kind='audio']) { display: none; }
+.shelf > section > .titlebar > .title { font: 600 13px/var(--lead-label) var(--sans); letter-spacing: var(--track-display); text-transform: none; color: var(--text); }
+@media (max-height: 700px) {
+  #rail button { flex-basis: 38px; min-height: 30px; gap: 2px; font-size: 10px; line-height: var(--lead-label); }
+  #rail svg { width: 16px; height: 16px; }
 }
 
 /* Tabs in a panel's title row, in the place of its title. A panel behind keeps its size and its scroll, unseen. */
@@ -66,11 +91,5 @@ main.tall > .timeline { grid-column-end: -2; }
 /* The AI works while another panel is in front: its log's tab has the dot of the line under the Stage, which dims with each thing heard. */
 body[data-running] .tabs [aria-controls='crew-log'][aria-selected='false']::after { content: ''; display: inline-block; width: 6px; height: 6px; margin-left: 5px; border-radius: 50%; background: var(--accent); vertical-align: 1px; transition: opacity var(--dur-l) var(--ease-out); }
 body:has(#run-bar[data-beat]) .tabs [aria-controls='crew-log'][aria-selected='false']::after { opacity: 0.25; }
-/* Up to six tabs in the one column of a small window: closer together, and in two rows when that is not enough. */
-@media (width < 1200px) {
-  main > .tabbed > .titlebar { height: auto; min-height: var(--title-h); }
-  main > .tabbed > .titlebar .tabs { flex: 0 1 auto; flex-wrap: wrap; gap: 0; margin-left: -5px; }
-  main > .tabbed > .titlebar .tabs button { padding: 0 4px; letter-spacing: var(--track-mono); }
-}
 .tabs button:hover, .tabs [aria-selected='true'] { color: var(--text); }
 .tabs button:focus-visible { outline: 1.5px solid var(--accent); outline-offset: -1.5px; }

@@ -30,9 +30,8 @@
 #motion-editable { flex: none; height: var(--control-h-small); }
 .tall :is(#motion-curve, #motion-none) { flex: 0 0 104px; }
 
-/* Light: the film's own colours, at the foot of the Library column or under Motion. */
+/* Light: the film's own colours, under Colour. */
 #light { flex: none; }
-.side > #light { margin-top: auto; }
 #swatches { list-style: none; margin: 0; padding: 2px 9px 9px; max-height: 82px; overflow: auto; display: grid; grid-template-columns: repeat(5, 1fr); gap: 5px; }
 #swatches > li { height: 20px; border-radius: 4px; box-shadow: inset 0 0 0 1px var(--frame); }
 #swatches > [aria-current] { outline: 2px solid var(--text); outline-offset: 1px; }

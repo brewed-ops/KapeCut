@@ -1,5 +1,6 @@
 /* Timeline (docs/design/editor-layout.md): the time and the transport, then the ruler and the Lanes */
 .timeline > .titlebar { height: 32px; }
+.timeline .transport { margin-left: 0; }
 .timeline.dropping { border-color: var(--accent); }
 /* The time, the length, the Frame and whether it plays (it says so in words, so the dot is not alone). */
 #clock { display: flex; align-items: baseline; gap: 7px; min-width: 0; font: 500 11px/var(--lead-label) var(--mono); letter-spacing: var(--track-mono); color: var(--dim); white-space: nowrap; }
@@ -15,8 +16,12 @@
 #tl-steps { flex: none; }
 #tl-steps button:disabled { opacity: 0.4; cursor: default; }
 #redo svg { transform: scaleX(-1); }
-@container timeline (width < 930px) {
-  #spec { display: none; }
+@container timeline (width < 1000px) {
+  #spec, #play-state { display: none; }
+}
+@container timeline (width < 800px) {
+  .timeline > .titlebar { gap: 6px; }
+  #frame-no, #total, .zoom :is(#zoom-out, #zoom-in) { display: none; } /* + and - are keys, and the wheel zooms */
 }
 .zoom { display: flex; gap: var(--control-gap); }
 .zoom #zoom-fit { width: auto; padding: 0 var(--control-pad-x-small); font: 500 var(--control-font)/var(--lead-label) var(--sans); }
