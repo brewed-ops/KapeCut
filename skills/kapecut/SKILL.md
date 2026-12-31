@@ -296,6 +296,7 @@ With **Cut out the speaker** KapeCut makes a second video of a clip, a `.webm` w
   const speaker = kcVideo('footage/talk.cut-out.webm') // in renderAt: ctx.drawImage(await speaker.frameAt(12 + t - 0.4), x, y, w, h)
   ```
 
+- **Words behind a person must still be read**: their head covers the middle. Put them above the head, or make them so wide that whole letters show on both sides, and look at one Frame.
 - **Its seconds are those of the clip**: second 13 of the cut-out is second 13 of `of`. It has pictures only `from` to `to`; outside them draw the clip. It has no sound: `audio` keeps the voice of the clip, with the same numbers as before.
 - A Template whose `style.md` speaks of a cut-out of the speaker means this file.
 - Same shape as the clip, often smaller: draw it into the same box, never by its own width.

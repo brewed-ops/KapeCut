@@ -15,7 +15,7 @@ import { createHandWins, type ByHand, type HandWins, type Lost } from './hand-wi
 import { fieldsOf, putJson } from './film/files'
 import { inside, staysUnder } from './file-under'
 import { forgetCopied, lastOwnWrite, markCopied, markLanded, orGone, overSaves, ownLanded, readNow, readText, unlessHalf, writeOwned } from './owned-writes'
-import { ownPage, type Mine } from './own-page'
+import { ownPage, withCut, type Mine } from './own-page'
 import { sameVoice, swapEdits, swapEntry, swapVoice, type Was } from './swap'
 import { createUndoList, type UndoList, type UndoNames } from './undo-list'
 import { isHalf, isHidden, MAX_LISTED } from '../renderer/files/kind'
@@ -287,13 +287,14 @@ const isMine = (dir: string, m: unknown): m is Mine => {
 /** A page of its own for this clip or photo, under the first name like it that is free. twinOf: the page that showed the very same clip, whose name on screen it keeps. */
 async function writePage(dir: string, mine: Mine, size: { w: number; h: number }, twinOf?: string): Promise<string> {
   const base = twinOf ? twinName(twinOf, !!mine.cut) : basename(mine.file, extname(mine.file)) || 'clip'
+  const again = twinOf && mine.cut && withCut(await readText(join(dir, twinOf)), mine.cut)
   for (let n = 1; n < 1000; n++) {
     const name = n === 1 ? base : `${base}-${n}`
     const path = join(dir, `${name}.html`)
     if (await lstat(path).catch(() => null)) continue
     markCopied(path) // the app's work, not the Agent's
     try {
-      await writeFile(path, ownPage(mine, twinOf ? firstPage(name + '.html').slice(0, -5) : name, size), { flag: 'wx' }).catch((e) => (e.code === 'EEXIST' ? Promise.reject(e) : orGone(path, Promise.reject(e))))
+      await writeFile(path, again || ownPage(mine, twinOf ? firstPage(name + '.html').slice(0, -5) : name, size), { flag: 'wx' }).catch((e) => (e.code === 'EEXIST' ? Promise.reject(e) : orGone(path, Promise.reject(e))))
       return `${name}.html`
     } catch (e) {
       if ((e as NodeJS.ErrnoException).code !== 'EEXIST') throw e

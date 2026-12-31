@@ -134,7 +134,14 @@ it('shows a clip without what is behind its speaker, and with it again: its voic
   expect(readFileSync(join(dir, page), 'utf8')).toContain(`window.CLIP.cut = { file: "${cut.file}", from: 0.5, to: 4.5 }`)
   expect(readFileSync(join(dir, 'beach.html'), 'utf8')).not.toContain('CLIP.cut')
 
-  await swap(page, beach, 'Put the background back')
+  // Cut out once more, for more of its seconds: what an AI put behind the speaker stays.
+  writeFileSync(join(dir, page), readFileSync(join(dir, page), 'utf8').replace('const parts = [', "const parts = [{ id: 'words', text: 'NEW MENU' },"))
+  await swap(page, { ...beach, cut: { ...cut, from: 0, to: 6 } }, 'Cut out the speaker')
+  const again = readFileSync(join(dir, 'beach.cut-out-2.html'), 'utf8')
+  expect(again).toBe(readFileSync(join(dir, page), 'utf8').replace('from: 0.5, to: 4.5', 'from: 0, to: 6'))
+  expect(again).toContain('NEW MENU')
+
+  await swap('beach.cut-out-2.html', beach, 'Put the background back')
   const back = read(dir)
   expect(back.scenes).toEqual([{ ...film.scenes[0], file: 'beach.with-background.html' }])
   expect(readFileSync(join(dir, back.scenes[0].file), 'utf8')).not.toContain('CLIP.cut')

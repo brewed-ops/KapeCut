@@ -3,7 +3,8 @@ import { readFileSync } from 'node:fs'
 import { expect, test } from 'vitest'
 import { dayOf, firstOf, sectionsOf, newer, versionsOf, versionsSince } from './changelog'
 
-const text = readFileSync('CHANGELOG.md', 'utf8').replaceAll('\r\n', '\n')
+const written = readFileSync('CHANGELOG.md', 'utf8').replaceAll('\r\n', '\n')
+const text = written.replace(/^## Unreleased\n[^]*?(?=^## )/m, '') // what waits for the next version, which names it
 const all = versionsOf(text)
 const linesOf = (markdown: string) => sectionsOf(markdown).flatMap((s) => s.lines)
 const { version } = JSON.parse(readFileSync('package.json', 'utf8'))
@@ -26,6 +27,12 @@ test('every version of CHANGELOG.md has a date and lines, newest first, down to 
   const sections = all.flatMap((v) => v.sections)
   expect(sections.flatMap((s) => s.lines)).toHaveLength(starts('- ').length)
   expect(sections.flatMap((s) => s.name || [])).toEqual(starts('### ').map((l) => l.slice(4)))
+})
+
+test('what waits for the next version is shown to nobody', () => {
+  const waiting = versionsOf(`## Unreleased\n\n- **A.** a\n\n${text}`)
+  expect(waiting[0].version).toBe('Unreleased')
+  for (const since of [null, '0.1.0']) expect(versionsSince(waiting, since, version)).toEqual(versionsSince(all, since, version))
 })
 
 test('0.10.0 is newer than 0.9.9', () => {

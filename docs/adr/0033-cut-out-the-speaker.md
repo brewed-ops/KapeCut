@@ -117,3 +117,16 @@ the dark room and at least 34% for the other two. With 2 Frames a place it warne
 **Time**, on the same Mac: 58 seconds for 9 seconds of 1080 x 1920 at 30 a second, so about 6 and a half minutes for a minute; 99 seconds while other work kept the Mac busy (it had said "about a minute"). 3 seconds of 720p at 24 took 10 to 28. The still comes after 11 to 13 seconds on the busy Mac. The file has 66 MB a minute at 1080p.
 
 **Not built:** the button for a clip that lies on top of the film, and Careful. **Not measured:** Windows, weak computers, clips over 9 seconds, several people.
+
+## Joined and proven (#136, 2027-01-01)
+
+- **The clip keeps its name.** The page for a cut-out is `<page>.cut-out.html`, the one with the background put back `<page>.with-background.html`. On screen both go by the name of the first page, and while one of them is in the film the others are not under "Not in the film" (`viewer/clip-name.ts`).
+  A user who takes the clip with its background out, with the cut-out still in the film, does not see that page there either: Undo, Put the background back or Media brings it back.
+- **Cut out once more**, for a clip that was made longer: the page is taken as it is with the new file in it, so what an AI put behind the speaker stays. Put the background back gives the plain clip; Undo brings the rest back.
+- **The Export is the Stage.** With a picture and words behind the person, the edges of the person are on the same pixel in both, on every Frame looked at. A film without a cut-out has the same page, byte for byte, and four Frames of one were the same in 0.2.1 and here.
+- **An older KapeCut.** 0.2.1 opens such a film and says nothing: `kcVideo` there does not clear its canvas, so each picture of the speaker stays under the next. Released versions cannot be changed, but the page runs in them. So it asks for `kcVideo.seeThrough`, and without it draws
+  "The speaker of this clip is cut out. This KapeCut is too old to show that. Update KapeCut, then open the film again." The Export stops with the same words. Tried in 0.2.1. A page an AI wrote by itself around the see-through file has no such words. When 0.2.1 writes `footage.json`, it drops the list of cut-outs; their files stay.
+- **From here on** `format` in project.json is a number: over 1, KapeCut refuses the film and says that a newer one made it. Nothing writes it yet. The first change this version would show wrongly writes 2.
+- **An AI was asked for real**, once: DeepSeek (deepseek-flash), "Put the words NEW MENU very big behind the person, and make what is behind them a warm orange", on a drawn person. It changed the page as the skill says, in under a minute, and right after the balance of the account had not moved by a cent, with the words as a Part between the ground and the person. The head covered the middle of both words, so the skill
+  now says where such words can still be read. That line was not tried.
+- **Notes** pinned on a clip stay with the page they were pinned on, as when a clip is swapped.
