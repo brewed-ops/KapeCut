@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process'
-import { mkdirSync, mkdtempSync, readFileSync, statSync, utimesSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, utimesSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { runInNewContext } from 'node:vm'
@@ -36,6 +36,10 @@ test('a voice at another speed is that much shorter, as high as before, made onc
   utimesSync(voice, new Date(), new Date(Date.now() + 60_000))
   await pacedVoice(dir, 'footage/a.voice.flac', 2)
   expect(statSync(made).ino).not.toBe(ino)
+  rmSync(made)
+  await pacedVoice(dir, 'footage/a.voice.flac', 2)
+  expect(statSync(made).size).toBeGreaterThan(0) // gone from the disk, it is made again
+  await expect(pacedVoice(dir, 'footage/gone.voice.flac', 2)).rejects.toThrow('its file footage/gone.voice.flac is not in the Project folder any more')
   await expect(pacedVoice(dir, '../a.flac', 2)).rejects.toThrow()
   await expect(pacedVoice(dir, 'footage/a.voice.flac', NaN)).rejects.toThrow()
 })

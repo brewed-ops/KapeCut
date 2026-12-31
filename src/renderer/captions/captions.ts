@@ -27,5 +27,7 @@ export const linesOfWords: (words: Heard, size: Size, fix?: LineFix) => Heard[] 
 export const captionParts: (of: { file: string; audio: object[]; words: Words; size: Size; platforms: PlatformId[]; captions: unknown; strips?: { file: string; start: number; play?: Play }[] }) => CaptionPart[] = rules.captionParts
 /** The same, with where each is said: the sound file, and its first and all of its words by when they begin there, in thousandths of a second. */
 export const captionLines: (of: Parameters<typeof captionParts>[0]) => (CaptionPart & { of: { voice: string; first: number; starts: number[] } })[] = rules.captionLines
+/** What the second half of a line is called once it is split at its word that begins at `cut`, in thousandths of a second. The line may be one of several of that name (captions.mjs). */
+export const halfId = ({ id, of }: { id: string; of: { voice: string; first: number } }, cut: number): string => rules.idOf(of.voice, cut / 1000) + id.slice(rules.idOf(of.voice, of.first / 1000).length)
 /** .kapecut/words.json as text to the words in it, whatever it holds. */
 export const readWords: (text: string) => Words = rules.readWords

@@ -66,6 +66,8 @@ import { allPass, installSkill, makersFirst, mediaChecks, refreshPath, runChecks
 process.env.PATH = process.platform === 'win32' ? withWindowsInstallDirs(process.env.PATH ?? '', process.env) : withInstallDirs(process.env.PATH ?? '', homedir())
 // Windows looks for a program in the working folder before PATH. Off, so that a Project holding its own ffmpeg.exe never gets it run.
 process.env.NoDefaultCurrentDirectoryInExePath = '1'
+// Chromium lets one window hold 16 drawings on the graphics card and quietly takes the oldest away. An Export opens every Scene a second time, so a film of 12 such Scenes lost its Stage.
+app.commandLine.appendSwitch('max-active-webgl-contexts', '64')
 
 // One KapeCut for each user data folder: two on one Project would start two AIs in it. A second start brings the first window forward. A dev build shares
 // that folder with an installed KapeCut and is there to run beside it, so it takes no part, unless it was given a folder of its own (the tests, the shots).

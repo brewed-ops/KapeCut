@@ -19,8 +19,10 @@ export type GainPoint = { time: number; gain: number }
 
 /** These of an untrusted entry. Throws a message for the user that begins with `key`. */
 export const readCut: (entry: Record<string, unknown>, key: string) => Cut = rules.readCut
-/** A sound as it is heard: `start` in Project time. entry: its place in project.json's `audio`. */
-export type Placed = Audio & { entry: number; pace?: number }
+/** A sound as it is heard: `start` in Project time. entry: its place in project.json's `audio`. pace, of: it is a copy at that speed, of that file. */
+export type Placed = Audio & { entry: number; pace?: number; of?: string }
+/** A sound file as the user knows it: a clip's voice by the name of the clip. */
+export const plainSound = (file: string) => file.split('/').pop()!.replace(/\.voice\.\w+$/, '')
 export const MAX_VOLUME: number = rules.MAX_VOLUME
 /** Whether something is louder than it was recorded, so the film goes through the limiter. */
 export const isLoud = (sounds: readonly { volume: number; points?: VolumePoint[] }[]) => sounds.some((s) => (s.points?.length ? s.points.some((p) => p.volume > 1) : s.volume > 1))

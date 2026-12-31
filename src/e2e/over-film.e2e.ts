@@ -193,3 +193,28 @@ test('a logo keeps its colour over Scenes in black and white, across their join,
     await app.close()
   }
 })
+
+test('an Export asked for right after the first thing goes over the film has it, also when its page did not open the first time', async () => {
+  const out = join(dir, 'out.mp4')
+  const { app, page } = await launch({ project: dir, onLaunch: answerSave(out) })
+  try {
+    await page.getByRole('tab', { name: 'Words' }).first().click()
+    // Its page fails once.
+    await page.evaluate(() => {
+      const real = window.fetch
+      window.fetch = async (...args) => (String(args[0]).includes('kc-over') ? ((window.fetch = real), Promise.reject(new Error('not now'))) : real(...args))
+    })
+    await look(page, 'rect').click()
+    await expect.poll(() => read().over?.length).toBe(1)
+    await page.waitForTimeout(300)
+    await look(page, 'rect').click()
+    await expect.poll(() => read().over?.length).toBe(2)
+    await page.locator('#export').click()
+    await expect(page.locator('#export-status')).toHaveText(/^Exported /, { timeout: 60_000 })
+    const raw = ffmpeg('-ss', '0.8', '-i', out, '-frames:v', '1', '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-s', '360x640', '-')
+    const at = (320 * 360 + 180) * 3
+    expect([...raw.subarray(at, at + 3)].some((v, i) => Math.abs(v - [0x20, 0x30, 0x40][i]) > 30), 'the box is in the file').toBe(true)
+  } finally {
+    await app.close()
+  }
+})

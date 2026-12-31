@@ -36,6 +36,11 @@ the effects and looks keep up but for the old film (27), and 13 of the 21 joins 
 before it asks where to save, as a film other than the one asked for is worse than none. Films without any of this are as before.
 
 **The card goes away** (sleep, a driver that restarts). The painter throws `CardGone`, a new one is made and the same Frame is drawn again, up to five times with a longer wait each time. Without that an Export would hold a black Frame.
+No card at all on such a try is one failed try too.
+
+**The card is full.** WebGL draws nothing then and throws nothing. The painter asks for an error once per picture (0.1 to 0.9 ms, no difference in the time of a whole Frame at 1080p or 4K), and the Export stops and says to pick a smaller size.
+
+**Many Scenes that use the card themselves.** Chromium keeps 16 of them per window and takes the oldest away without a word. An Export opens each Scene a second time, so KapeCut raises that to 64.
 
 **Skin.** Looks and saturation find the colours skin has, dark and light, by hue from red to yellow and not by brightness, and change them less. Checked on portraits of people with dark and light skin.
 

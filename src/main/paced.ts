@@ -29,10 +29,11 @@ export function pacedVoice(project: string, file: unknown, speed: unknown): Prom
   if (known) return known
   const make = async () => {
     if (!staysUnder(project, to)) throw new Error('.kapecut/paced links outside the Project')
-    const [source, had] = [await stat(from), await stat(to).catch(() => null)]
+    const [source, had] = [await stat(from).catch(() => null), await stat(to).catch(() => null)]
+    if (!source) throw new Error(`its file ${file} is not in the Project folder any more. Put it back, then try again`)
     if (had?.size && Math.abs(had.mtimeMs - source.mtimeMs) < 2) return name
     const kind = await kindOf(from)
-    if (!kind || !('reader' in kind)) throw new Error(`${basename(file)} is no sound KapeCut can play`)
+    if (!kind || !('reader' in kind)) throw new Error(`its file ${file} is no sound KapeCut can play`)
     await mkdir(join(hiddenHome(project), 'paced'), { recursive: true })
     const half = `${to}.${randomUUID()}.tmp`
     try {

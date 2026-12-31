@@ -87,6 +87,7 @@ globalThis.kcParts ??= (() => {
     ['out', oneOf(WAYS)],
     ['inlen', number(0, 10)],
     ['outlen', number(0, 10)],
+    ['start', number(0, 36000)], // seconds into a clip at its from: a trim of its start moves both
   ])
   for (const [name, rule] of STYLE) VALUES.set(name, rule)
 
