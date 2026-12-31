@@ -184,6 +184,10 @@ _Avoid_: assets, media, uploads
 The sound of a **Clip** as an **Audio file** that names its Scene. It has its start in Scene time and is heard wherever a **Strip** shows that Scene, so it is always with its picture: it moves, is cut and goes away with the Scene, and is silent on a **Hold**. A **Voice recording** is one too.
 _Avoid_: linked audio, original sound
 
+**Pause**:
+A stretch of a **Clip** in which nobody speaks, long enough to cut, also before the first word and after the last. Which stretches are one is said in `skills/kapecut/pauses.mjs` (ADR 0040).
+_Avoid_: silence, gap, dead air
+
 **Soft sound**:
 A small, quiet sound KapeCut makes itself and puts on a beat of the film, by the `kind` of the beat in `window.EVENTS` (ADR 0039). An **Audio file** in `soft-sounds/` that names its Scene, so it goes with its clip, rings out over a cut and can be moved, muted, made quieter or taken out by hand. On for a new film unless the user picks "No sound", which the **Brief** keeps.
 _Avoid_: sfx, whoosh, hit; **Crew sounds** (those are of the app, never of the film)

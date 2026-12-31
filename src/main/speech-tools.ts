@@ -4,7 +4,7 @@ import { fetched, hashOf, type Fixed, type Net } from './fetched'
 import { move } from './owned-writes'
 
 // What hears speech (#120, ADR 0023): Whisper's program, its model and what finds where somebody speaks. Fetched once, when captions are first
-// wanted, into KapeCut's own folder. From then on nothing of it needs the internet, and no sound ever leaves this computer.
+// wanted, into KapeCut's own folder; the part that finds speech also alone, for the pauses (#134, ADR 0040). From then on nothing of it needs the internet, and no sound ever leaves this computer.
 
 /** The names the files are kept by. Tests give a script in place of the engine. */
 export const ENGINE = ['engine.node', 'engine.cjs']
@@ -49,6 +49,9 @@ export const SPEECH: Record<'darwin-arm64' | 'darwin-x64' | 'win32-x64', Fixed[]
   'win32-x64': [...PROGRAMS.map((f) => from('@seankit/whisper-win32-x64@1.9.6/bin', f)), ...RUNTIME.map((f) => from('@whisper-cpp-node/win32-x64@0.2.11', f)), ...OF_ALL],
 }
 export const speechFor = (platform: string = process.platform, arch: string = process.arch): Fixed[] | undefined => (SPEECH as Record<string, Fixed[]>)[`${platform}-${arch}`]
+
+/** Those that find where somebody speaks, without what tells the words: all that the pauses need (#134, ADR 0040). */
+export const detectorOf = (files: Fixed[]) => files.filter((f) => f.name !== MODEL && f.name !== PROGRAMS[0][0])
 
 /** dir: where they are kept. files: undefined where there are none for this computer. licences: the folder whose files go beside them. */
 export function speechTools(o: Net & { dir: string; files: Fixed[] | undefined; licences: string; tell: () => void }) {
