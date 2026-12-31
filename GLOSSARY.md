@@ -208,6 +208,10 @@ _Avoid_: slide (that moves a thing between its neighbours), offset
 How loud an Audio file is at one moment of it; between two the volume goes in a straight line. It stays with that moment of the sound when the sound is moved, trimmed, slipped or split. While a sound has any, they are its volume.
 _Avoid_: keyframe, automation, envelope
 
+**Down under a voice**:
+The switch of a piece of music, `down` in its entry of `audio`, by which it goes down where somebody speaks and comes back after (ADR 0043). KapeCut writes that as **Volume points** and places them again after each edit. Points the user or the AI set are left alone. On for the music of a new film.
+_Avoid_: ducking, sidechain, auto-mix
+
 **Mute, Solo, Lock**:
 The three switches of an Audio file's Lane. Mute: not heard, in the Export neither. Lock: no edit changes, moves or removes it, though it can be muted and copied. Both are kept in the Project and can be undone. Solo: only the soloed ones are heard here, for listening; it is not saved and the Export stays the same. In a Lane that several **Voices** share they are for all of them, and show half when only some are; one alone is picked and switched from the Sound menu.
 

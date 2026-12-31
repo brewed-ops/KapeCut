@@ -2,6 +2,10 @@
 
 KapeCut shows this list under **What's new**, in this order. How to write it: [docs/agents/release.md](docs/agents/release.md).
 
+## Unreleased
+
+- **Music goes down when somebody speaks.** KapeCut turns it down just before the first word and brings it back after the last. One slider sets how far. New films have it on; in your other films, pick the music and press **Down under a voice**. Move a volume point yourself and KapeCut leaves that music alone.
+
 ## 0.2.2 - 2027-01-01
 
 - **Google Antigravity goes by its own name.** It was in the list of AIs as Google, so many did not find it. Press your AI's name to pick it.
