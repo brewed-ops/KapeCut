@@ -4,6 +4,7 @@ import { inTurn } from '../menus/turn'
 import type { wireJoins } from '../timeline/join-ui'
 import { JOIN_KINDS, JOIN_NAMES, SIDE_NAMES, colourOf, takes, withColour as joinColour, withSide } from '../timeline/join-rows'
 import type { Select } from '../timeline/select-ui'
+import { only } from '../timeline/selection'
 import { COLOURS, EFFECTS, LOOKS, LOOK_STRENGTH, MOST_EFFECTS, type ColourKey, type Effect, type EffectKind, type OverFilm } from '../viewer/effects'
 import type { SceneEntry } from '../viewer/project'
 import { frameAt, frameNear, tidyFine } from '../viewer/project-time'
@@ -82,7 +83,14 @@ export function wireEffects(o: {
   const front = () => !panel.hidden && !panel.classList.contains('behind')
   let page: Page = 'join'
   let overFilm = false // effects go over the film, not on a Scene
-  let open: number | undefined // the effect in the list whose sliders show
+  let open: number | undefined // the effect of the Scene whose sliders show
+  /** The effect in the list whose sliders show: over the film it is the one picked. */
+  const opened = () => (overFilm ? select.now().effect[0] : open)
+  const openAt = (i: number | undefined) => {
+    if (!overFilm) open = i
+    else if (i === undefined) select.now().effect.length && select.clear()
+    else select.set(only('effect', i))
+  }
   let byHand = false // the colour sliders show
 
   const make = <K extends keyof HTMLElementTagNameMap>(tag: K, more: object = {}) => Object.assign(document.createElement(tag), more)
@@ -130,11 +138,11 @@ export function wireEffects(o: {
       if (joins.put(cut, id as JoinKind | undefined) && id && cut) (use(id), o.goTo(cut.cut))
     } else if (page === 'effect' && overFilm) {
       const list = o.over()
-      if (!id) return list.length ? void ((open = undefined), keep('Remove effects over the film', { effects: [] })) : undefined
+      if (!id) return list.length ? void keep('Remove effects over the film', { effects: [] }) : undefined
       const range = to.time === undefined ? o.range() : undefined
       const start = range?.start ?? Math.min(frameAt(to.time ?? select.time(), fps) / fps, Math.max(0, o.duration() - 1 / fps))
-      open = list.length
       keep(`Add ${EFFECTS[id as EffectKind].name.toLowerCase()}`, { effects: [...list, newStretch(list, id as EffectKind, start, range?.end ?? Math.min(start + STRETCH, o.duration()))] })
+      if (o.over().length > list.length) openAt(list.length)
       use(id)
       o.goTo(frameAt(start + 0.3, fps) / fps)
     } else {
@@ -346,11 +354,11 @@ export function wireEffects(o: {
       const set = (next: E) => change(list().map((x, n) => (n === i ? next : x)))
       const row = make('div', { className: 'fx-one' })
       const title = make('button', { type: 'button', className: 'fx-name', textContent: name })
-      title.setAttribute('aria-expanded', String(open === i))
-      title.addEventListener('click', () => ((open = open === i ? undefined : i), draw()))
+      title.setAttribute('aria-expanded', String(opened() === i))
+      title.addEventListener('click', () => (openAt(opened() === i ? undefined : i), draw()))
       const move = (by: number) => () => {
         if (!keep('Change order of effects', change(shifted(list(), i, by)))) return
-        if (open !== undefined) open = open === i ? i + by : open === i + by ? i : open
+        if (!overFilm && open !== undefined) open = open === i ? i + by : open === i + by ? i : open
         draw()
       }
       row.append(title, ...(list().length > 1 ? [small('chevron-down', `${name} earlier`, move(-1), () => i === 0), small('chevron-down', `${name} later`, move(1), () => i === list().length - 1)] : []),
@@ -359,7 +367,7 @@ export function wireEffects(o: {
         }))
       if (list().length > 1) row.children[1].classList.add('up')
       li.append(row)
-      if (open !== i) return li
+      if (opened() !== i) return li
       const box = make('div', { className: 'fx-sliders' })
       box.append(
         ...slidersOf(e.kind).map(([key, { name, of, least, most, step }]) =>
@@ -381,7 +389,7 @@ export function wireEffects(o: {
     for (const [over, text, title] of [[false, 'On Scene', 'Effects go on the picked Scene, or the one at the playhead'], [true, 'Over film', 'Effects go over a stretch of the film, whatever Scenes are there: the marked range, or some seconds from the playhead on']] as const) {
       const b = make('button', { type: 'button', textContent: text, title })
       b.setAttribute('aria-pressed', String(overFilm === over))
-      b.addEventListener('click', () => ((overFilm = over), (open = undefined), draw()))
+      b.addEventListener('click', () => (openAt(undefined), (overFilm = over), draw()))
       box.append(b)
     }
     return box
@@ -453,11 +461,12 @@ export function wireEffects(o: {
     if (flash.textContent !== text) flash.textContent = text
     if (from !== undefined && told === undefined && !front()) select.say(text)
     told = from
+    if (select.now().effect.length) overFilm = true // the foot is about what is picked
     if (!front()) return
     const [at, cut] = [places(), joins.target()]
     const list = page === 'effect' ? (overFilm ? o.over() : at.length === 1 ? effectsOf(at[0]) : []) : []
     if (open !== undefined && !list[open]) open = undefined
-    const key = JSON.stringify(page === 'join' ? [page, cut?.scene, cut?.join?.kind] : page === 'look' ? [page, at, !!(at.length && colorOf(at[0])?.look)] : [page, overFilm, overFilm ? 0 : at, open, list.map((e) => e.kind)])
+    const key = JSON.stringify(page === 'join' ? [page, cut?.scene, cut?.join?.kind] : page === 'look' ? [page, at, !!(at.length && colorOf(at[0])?.look)] : [page, overFilm, overFilm ? 0 : at, opened(), list.map((e) => e.kind)])
     if (key !== built) {
       const had = foot.contains(document.activeElement) ? [...foot.querySelectorAll('button, input, select')].indexOf(document.activeElement!) : -1
       built = key
@@ -531,12 +540,11 @@ export function wireEffects(o: {
   return {
     /** The film was laid out anew, or the playhead went on to another Scene. */
     draw,
-    /** Brings the tab forward with this effect over the film open. */
-    open(i: number) {
+    /** Brings the tab forward with the effects over the film, the picked one open. */
+    open() {
       o.show()
       if (page !== 'effect') turnTo('effect')
       overFilm = true
-      open = i
       draw()
     },
     focus: () => (o.show(), search.focus()),

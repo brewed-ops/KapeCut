@@ -8,7 +8,7 @@ import { fileOf, plainEntry, stripOf, type Join, type JoinKind, type Side } from
 import type { EdgeDrag } from './edge-drag'
 import { colourOf, JOIN_NAMES, JOIN_ROWS, joinLike, nameOf, rowOf, SIDE_NAMES, takes, withColour, withSide } from './join-rows'
 import type { Select } from './select-ui'
-import { NONE, placeIn } from './selection'
+import { NONE, only, placeIn } from './selection'
 import { readoutOf } from './trim'
 
 const LENGTH = 0.5 // s: a new join, where there is room
@@ -21,7 +21,7 @@ export type JoinFilm = { scenes(): SceneEntry[]; cuts(): SceneCut[]; time(): num
  * The joins on the Timeline (#107), over the Strips: a band across each cut that has one, with a bar at its foot. A click on the
  * bar picks the join and opens its settings; its ends drag, both sides alike, as a join lies around its cut. A cut without one has
  * a small handle there: a click gives it a cross fade, a drag sets how long. Picked, comma and full stop change the length by a
- * Frame and Delete removes it (select-ui.ts, Alone). Styles: join.css.
+ * Frame and Delete removes it (select-ui.ts, Hands). Styles: join.css.
  */
 export function wireJoins(o: { fps: number; strips: HTMLElement; track: HTMLElement; drag: EdgeDrag; select: Select; film: JoinFilm; scale(): number; layout(): void; adding(): boolean }) {
   const { fps, drag, select, film } = o
@@ -33,35 +33,24 @@ export function wireJoins(o: { fps: number; strips: HTMLElement; track: HTMLElem
   side.replaceChildren(...options(SIDE_NAMES))
 
   let cuts: SceneCut[] = [] // as drawn
-  let held: { at: number; scenes: SceneEntry[] } | undefined // the join picked, by its Strip's place in that list
-  /** The one picked, wherever its Strip is now; undefined once it is gone. */
+  /** The one picked, by the place of its Strip. */
   const picked = () => {
-    const scenes = film.scenes()
-    if (held && held.scenes !== scenes) {
-      const at = placeIn(held.scenes, scenes, held.at)
-      held = at === undefined ? undefined : { at, scenes }
-    }
-    const join = held && stripOf(scenes[held.at]).join
-    return join ? { at: held!.at, join } : (held = undefined)
+    const [at] = select.now().join
+    const join = at === undefined ? undefined : stripOf(film.scenes()[at]).join
+    return join && { at, join }
   }
   const cutAt = (at: number) => film.cuts().find((c) => c.scene === at)
   const framesOf = (c: SceneCut) => frameCount(c.end - c.start, fps)
   const says = (c: SceneCut, join: Join) => `${nameOf(join)} into ${fileOf(film.scenes()[c.scene])}, ${framesOf(c) ? `${(c.end - c.start).toFixed(2)}s` : 'no room for it'}`
 
-  let told: string | undefined // of the one picked, as the line under the Timeline has it
-  const about = () => {
-    const on = picked()
-    const cut = on && cutAt(on.at)
-    return on && (cut ? `${says(cut, on.join)}. Comma and full stop change its length, Delete removes it` : `${nameOf(on.join)}, not shown here`)
-  }
-  const changed = select.also({
-    says: () => (told = about()),
-    letGo: () => void ((held = undefined), close()),
-    remove() {
-      const on = picked()
-      if (on && select.joinTo(on.at, undefined, 'Remove join')) ((held = undefined), close(), changed())
+  const remove = (at: number) => select.joinTo(at, undefined, 'Remove join')
+  select.also('join', {
+    says(at) {
+      const [join, cut] = [stripOf(film.scenes()[at]).join!, cutAt(at)]
+      return cut ? `${says(cut, join)}. Comma and full stop change its length, Delete removes it` : `${nameOf(join)}, not shown here`
     },
-    nudge: (by, hold) => nudge(by, hold),
+    remove,
+    nudge: (_at, by, hold) => nudge(by, hold),
   })
   /** The join picked, `by` Frames longer. Counted from its entry: a held key presses again before the film is laid out anew. */
   const nudge = (by: number, hold: string) => {
@@ -77,11 +66,10 @@ export function wireJoins(o: { fps: number; strips: HTMLElement; track: HTMLElem
     const at = picked()?.at
     for (const el of layer.children) el.classList.toggle('picked', Number((el as HTMLElement).dataset.at) === at)
   }
-  select.watch(mark)
+  select.watch(() => (mark(), picked() || close()))
   const pick = (at: number) => {
-    select.set(NONE)
-    held = { at, scenes: film.scenes() }
-    changed()
+    close()
+    select.set(only('join', at))
   }
   /** Gives the cut into Strip `at` this join, and picks it. */
   const set = (at: number, join: Join, hold?: string) => {
@@ -90,7 +78,6 @@ export function wireJoins(o: { fps: number; strips: HTMLElement; track: HTMLElem
     if (JSON.stringify(was) === JSON.stringify(join)) return true
     if (!select.joinTo(at, join, was ? 'Change join' : 'Add join', hold)) return false
     if (picked()?.at !== at) pick(at)
-    else changed()
     if (open) fill()
     return true
   }
@@ -134,7 +121,7 @@ export function wireJoins(o: { fps: number; strips: HTMLElement; track: HTMLElem
   colour.addEventListener('change', () => change((join) => (takes(join.kind, 'color') ? withColour(join, colour.value) : join)))
   $('join-remove').addEventListener('click', () => inTurn(() => {
     const on = picked()
-    if (on && select.joinTo(on.at, undefined, 'Remove join')) ((held = undefined), changed())
+    if (on) remove(on.at)
     close()
   }))
 
@@ -153,7 +140,7 @@ export function wireJoins(o: { fps: number; strips: HTMLElement; track: HTMLElem
       run(id) {
         const cut = target()
         if (!cut) return none()
-        if (id === 'none') return cut.join && select.joinTo(cut.scene, undefined, 'Remove join') && ((held = undefined), changed())
+        if (id === 'none') return cut.join && remove(cut.scene)
         if (id === 'longer' || id === 'shorter') return pick(cut.scene), nudge(id === 'longer' ? 1 : -1, crypto.randomUUID())
         if (!cut.most && !cut.join) return noRoom()
         const { like } = JOIN_ROWS.find((r) => r.id === id)!
@@ -264,7 +251,7 @@ export function wireJoins(o: { fps: number; strips: HTMLElement; track: HTMLElem
     /** Gives that cut a join of this kind, or takes the one there out; and picks it. */
     put(cut: SceneCut | undefined, kind: JoinKind | undefined) {
       if (!cut) return none(), false
-      if (!kind) return !!cut.join && select.joinTo(cut.scene, undefined, 'Remove join') && ((held = undefined), changed(), true)
+      if (!kind) return !!cut.join && remove(cut.scene)
       if (!cut.most && !cut.join) return noRoom(), false
       return set(cut.scene, joinLike(kind, cut.join ?? { length: newLength(cut) }))
     },
@@ -285,8 +272,8 @@ export function wireJoins(o: { fps: number; strips: HTMLElement; track: HTMLElem
       for (const c of cuts) if (c.end > c.start) (o.strips.children[c.before] as HTMLElement | undefined)?.style.setProperty('--join', `${(c.cut - c.start) * o.scale()}px`) // the length written there stays clear of the band
       Object.assign(layer.style, { top: `${o.strips.offsetTop}px`, height: `${o.strips.offsetHeight}px` })
       if (focused !== undefined) layer.querySelector<HTMLElement>(`[data-at="${focused}"] > .bar`)?.focus({ preventScroll: true })
-      if (told === about()) mark()
-      else changed() // an edit is told of before the film is laid out with it, so its length was the old one
+      mark()
+      select.laidOut() // an edit is told of before the film is laid out with it, so its length was the old one
       if (pop.matches(':popover-open')) fill()
     },
   }

@@ -3,36 +3,47 @@ import { inTurn } from '../menus/turn'
 import { EFFECTS, type OverFilm } from '../viewer/effects'
 import { frameAt, tidyFine } from '../viewer/project-time'
 import type { EdgeDrag } from './edge-drag'
-import { placeIn } from './selection'
+import type { Select } from './select-ui'
+import { only, placeIn } from './selection'
 import { soundRows } from './sound-rows'
 import { readoutOf } from './trim'
 
 /**
- * The effects over the film (ADR 0032), project.json's `effects`: a row of their own that is there while there is one. A click opens its sliders
- * in the Effects tab, a drag moves it, its ends drag, the arrow keys move it a Frame and Delete removes it. Two at the same time lie under each other.
- * list, edit: as for the markers. open: shows the sliders of this one. end: Project time the Timeline is drawn to. Styles: effects.css.
+ * The effects over the film (ADR 0032), project.json's `effects`: a row of their own that is there while there is one. A click picks one and opens its
+ * sliders in the Effects tab, a drag moves it, its ends drag, the arrow keys, comma and full stop move it and Delete removes it (select-ui.ts, Hands). Two at
+ * the same time lie under each other. list, edit: as for the markers. open: shows the sliders of the one picked. end: Project time the Timeline is drawn to. Styles: effects.css.
  */
 export function wireStretches(o: {
   fps: number
   track: HTMLElement
   list(): OverFilm[]
   edit(name: string, list: OverFilm[], hold?: string): void
-  open(i: number): void
+  open(): void
   scale(): number
   end(): number
   edges: EdgeDrag
-  say(text: string): void
+  select: Select
 }) {
-  const { fps } = o
+  const { fps, select } = o
   const row = $('stretch-lane')
   const nameOf = (e: OverFilm) => EFFECTS[e.kind].name
-  const same = (a: OverFilm | undefined, b: OverFilm) => JSON.stringify(a) === JSON.stringify(b)
-  const change = (what: string, i: number, was: OverFilm, to: Partial<OverFilm> | null, hold?: string) =>
-    inTurn(() => {
-      const now = o.list()
-      if (now[i]?.kind !== was.kind || (!hold && !same(now[i], was))) return // a save has changed the list since
-      o.edit(what, to ? now.map((e, n) => (n === i ? { ...e, ...to } : e)) : now.filter((_, n) => n !== i), hold)
-    })
+  const says = (e: OverFilm) => `${nameOf(e)} over the film, ${e.start.toFixed(2)}s to ${e.end.toFixed(2)}s`
+  const mark = () => [...row.children].forEach((el, i) => el.classList.toggle('picked', select.has('effect', i)))
+  const pick = (i: number) => select.has('effect', i) || select.set(only('effect', i))
+  /** Moves one by whole Frames, as far as the film goes. */
+  const nudge = (at: number, by: number, hold: string) => {
+    const e = o.list()[at]
+    const long = e.end - e.start
+    const last = frameAt(Math.max(0, o.end() - long) + 1e-6, fps)
+    const start = tidyFine(Math.min(Math.max(0, frameAt(e.start, fps) + by), last) / fps)
+    if (start !== e.start) o.edit('Move effect', o.list().map((x, n) => (n === at ? { ...x, start, end: tidyFine(start + long) } : x)), hold)
+  }
+  select.also('effect', {
+    says: (at) => `${says(o.list()[at])}. Comma and full stop move it, Delete removes it`,
+    remove: (at) => o.edit(`Remove ${nameOf(o.list()[at]).toLowerCase()}`, o.list().filter((_, n) => n !== at)),
+    nudge,
+  })
+  select.watch(mark)
 
   let holding = '' // the arrow key press going on: its writes are one step
   const block = (e: OverFilm, i: number) => {
@@ -41,8 +52,8 @@ export function wireStretches(o: {
     const [start, end] = [Math.min(e.start, o.end()), Math.min(e.end, o.end())]
     place(start, end)
     el.append(Object.assign(document.createElement('span'), { textContent: nameOf(e) }), ...(['start', 'end'] as const).map((className) => Object.assign(document.createElement('i'), { className })))
-    el.title = `${nameOf(e)} over the film, ${e.start.toFixed(2)}s to ${e.end.toFixed(2)}s\nClick to change it, drag to move it, drag an end to make it longer or shorter`
-    el.setAttribute('aria-label', `${nameOf(e)} over the film, ${e.start.toFixed(2)}s to ${e.end.toFixed(2)}s`)
+    el.title = `${says(e)}\nClick to change it, drag to move it, drag an end to make it longer or shorter`
+    el.setAttribute('aria-label', says(e))
     el.setAttribute('aria-keyshortcuts', 'Enter ArrowLeft ArrowRight Delete')
     el.addEventListener('pointerdown', (press) => {
       if (press.button !== 0) return
@@ -64,28 +75,36 @@ export function wireStretches(o: {
         drop(t, who) {
           const now = o.list()
           const at = placeIn(laid, now, i)
-          if (at === undefined) return o.say(`${who} changed this effect while you dragged, so it stayed as it was. Look at it, then try again`), false
+          if (at === undefined) return select.say(`${who} changed this effect while you dragged, so it stayed as it was. Look at it, then try again`), false
           const { start, end } = to(t)
           o.edit(edge ? 'Change length of effect' : 'Move effect', now.map((x, n) => (n === at ? { ...x, start: tidyFine(start), end: tidyFine(end) } : x)))
+          pick(at)
           return true
         },
-        click: () => o.open(i),
+        click() {
+          const at = placeIn(laid, o.list(), i)
+          if (at !== undefined) (pick(at), o.open())
+        },
         end: (dropped) => void (dropped || place(start, end)),
       })
     })
-    el.addEventListener('click', (c) => c.detail || o.open(i)) // by key; by mouse it is the drag's
+    el.addEventListener('click', (c) => c.detail || (pick(i), o.open())) // by key; by mouse it is the drag's
     el.addEventListener('keydown', (key) => {
       if (key.altKey || key.metaKey || key.ctrlKey) return
       const by = { ArrowLeft: -1, ArrowRight: 1 }[key.key]
       if (!key.repeat) holding = crypto.randomUUID()
-      if (key.key === 'Delete' || key.key === 'Backspace') key.repeat || change(`Remove ${nameOf(e).toLowerCase()}`, i, e, null)
-      else if (by) {
-        const now = o.list()[i]
-        const start = Math.max(0, frameAt(now.start, fps) + by) / fps
-        if (start + (now.end - now.start) <= o.end() + 1e-6) change('Move effect', i, now, { start: tidyFine(start), end: tidyFine(start + now.end - now.start) }, holding)
-      } else return
+      const gone = key.key === 'Delete' || key.key === 'Backspace'
+      if (gone && !key.repeat) return void pick(i) // the Remove command's
+      if (!gone && !by) return
       key.preventDefault()
-      key.stopPropagation() // not the transport's Frame step, nor Delete Scene
+      key.stopPropagation() // not the transport's Frame step, nor a held Delete for the one that has the focus next
+      if (!by) return
+      pick(i)
+      const hold = holding
+      inTurn(() => {
+        const [at] = select.now().effect // an undo on its way may have moved or taken it
+        if (at !== undefined) nudge(at, by, hold)
+      })
     })
     return el
   }
@@ -103,6 +122,8 @@ export function wireStretches(o: {
       row.replaceChildren(...list.map(block))
       rows.forEach((r, i) => (row.children[i] as HTMLElement).style.setProperty('--row', String(r)))
       ;(row.children[focused] as HTMLElement | undefined)?.focus({ preventScroll: true })
+      mark()
+      select.laidOut()
     },
   }
 }

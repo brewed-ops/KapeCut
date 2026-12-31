@@ -776,7 +776,7 @@ async function openProject(dir: string, opened: Project & { name: string }, path
   }, {
     list: () => project.effects ?? [],
     edit: (name, effects, hold) => void saveEdit(name, { effects }, hold),
-    open: (i) => effects.open(i),
+    open: () => effects.open(),
   }, select, {
     scenes: () => project.scenes,
     total: (file) => slots.get(file)?.total,

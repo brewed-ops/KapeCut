@@ -129,7 +129,7 @@ The line on the Timeline at the Project time on screen. Dragging it seeks. It is
 _Avoid_: cursor, scrubber
 
 **Selection**:
-What is picked on the Timeline, one or many: Strips, sounds and Parts that can be edited, together. Cut, Copy, Paste, Duplicate and Remove work on the Strips and sounds in it, Nudge on the sounds and Parts. When another list of Scenes or sounds is saved it stays on the same things; one that is gone, or cannot be told from its twin, is let go.
+What is picked: Strips, sounds and Parts that can be edited, one or many together, or else one **Join** or one effect over the film by itself. It is one answer for the keys, the menus and the panels, so what shows as picked is what a key works on. Cut, Copy, Paste and Duplicate work on the Strips and sounds in it, Remove also on a Join and on what lies over the film, Nudge on the sounds and Parts, an effect, and the length of a Join. When another list is saved it stays on the same things; one that is gone, or cannot be told from its twin, is let go.
 _Avoid_: highlight, focus (that is where the keyboard is)
 
 **Not in the film**:

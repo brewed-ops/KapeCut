@@ -31,7 +31,7 @@ import type { PartMove } from './part-times'
 import { NEAR, NO_KEYS } from './press'
 import { wireRange } from './range-ui'
 import type { Select } from './select-ui'
-import { placeIn, type Kind } from './selection'
+import { placeIn, type Together } from './selection'
 import type { Catch, SnapPoint } from './snap'
 import { wireSnapping } from './snapping'
 import { wireSoundDrags } from './sound-drags'
@@ -60,7 +60,7 @@ const SAYS = 224 // px: room for what a soloed Lane says of the Export
 // The handles on a sound's block, which trim, fade and slip it, are sound-drags.ts.
 type Edits<T> = { list(): T[]; edit(name: string, list: T[], hold?: string): void }
 // placed: where a sound is heard, in Project time (sounds.ts).
-export function wireTimeline(fps: number, tr: ReturnType<typeof createTransport>, audio: Edits<Audio> & { placed(sound: Audio): Placed[] }, marks: Edits<Marker>, overFilm: Edits<OverFilm> & { open(i: number): void }, select: Select, trims: TrimFilm & Pick<JoinFilm, 'cuts'>, hand: PartEdits, dir: string, put: PutIn, swap: (index: number, what: File[] | string) => unknown) {
+export function wireTimeline(fps: number, tr: ReturnType<typeof createTransport>, audio: Edits<Audio> & { placed(sound: Audio): Placed[] }, marks: Edits<Marker>, overFilm: Edits<OverFilm> & { open(): void }, select: Select, trims: TrimFilm & Pick<JoinFilm, 'cuts'>, hand: PartEdits, dir: string, put: PutIn, swap: (index: number, what: File[] | string) => unknown) {
   const [timeline, labels, scroll, track, ruler, noteLane, strips, lanes, playhead, dropAt] = ['timeline', 'tl-labels', 'tl-scroll', 'tl-track', 'ruler', 'note-lane', 'strips', 'lanes', 'playhead', 'drop-at'].map($)
   const pad = () => parseFloat(getComputedStyle(scroll).paddingLeft) // .tl-scroll pads both sides alike
   const MAX_PPS = 40 * frameCount(1, fps) // zoomed all the way in, a Frame is 40 px wide
@@ -177,7 +177,7 @@ export function wireTimeline(fps: number, tr: ReturnType<typeof createTransport>
     scale: k,
     end: () => drawnLength,
     edges,
-    say: select.say,
+    select,
   })
 
   const comes = wireToCome($('to-come'), strips)
@@ -230,7 +230,7 @@ export function wireTimeline(fps: number, tr: ReturnType<typeof createTransport>
     return (now: Element[]) => files(now).flatMap((f, i) => (f === was[at] ? [i] : []))[nth] ?? Math.min(at, now.length - 1)
   }
   // What is picked, as it shows and as it is read out. What is drawn may be behind the lists: only what is still there counts.
-  const picked = (kind: Kind, i: number, file: string | undefined) => select.is(kind, i, file) && select.has(kind, i)
+  const picked = (kind: Together, i: number, file: string | undefined) => select.is(kind, i, file) && select.has(kind, i)
   const mark = () => {
     ;[...strips.children].forEach((el, i) => el.setAttribute('aria-selected', String(picked('strip', i, list[i]?.file))))
     ;[...lanes.children].forEach((row, i) => {

@@ -72,6 +72,7 @@
 .tl-track:has(> .stretch-lane[data-lane]) { gap: 2px; }
 .stretch-lane button { position: absolute; top: calc(var(--row, 0) * 15px); height: 13px; padding: 0 8px; border: 1px solid var(--dim); border-radius: 3px; background: var(--panel-2); color: var(--text); font: 600 9px/var(--lead-label) var(--sans); text-align: left; overflow: hidden; cursor: grab; touch-action: none; }
 .stretch-lane button:active:not(:disabled) { scale: none; }
+.stretch-lane .picked::after { content: ''; position: absolute; inset: -1px; border: 2px solid var(--accent); border-radius: inherit; pointer-events: none; }
 .stretch-lane span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .stretch-lane i { position: absolute; top: 0; bottom: 0; width: min(6px, 34%); cursor: ew-resize; }
 .stretch-lane i.start { left: 0; border-left: 2px solid var(--muted); }
