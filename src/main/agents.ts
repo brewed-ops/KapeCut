@@ -1,5 +1,5 @@
 import type { SpawnOptions } from 'node:child_process'
-import { existsSync, mkdirSync, readdirSync, realpathSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readdirSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import { dirname, join, posix, relative, sep, win32 } from 'node:path'
 import type { Os } from '../renderer/setup/setup'
 import { inside } from './file-under'
@@ -110,7 +110,7 @@ const str = (v: unknown) => (typeof v === 'string' ? v : '')
 
 const TOOLS: Record<string, 'reads' | 'writes' | 'runs' | 'searches'> = { Read: 'reads', Glob: 'reads', Grep: 'reads', Write: 'writes', Edit: 'writes', NotebookEdit: 'writes', Bash: 'runs', PowerShell: 'runs', WebSearch: 'searches' }
 
-const AGY_TOOLS: typeof TOOLS = { read_file: 'reads', write_file: 'writes', edit_file: 'writes' }
+const AGY_TOOLS: typeof TOOLS = { read_file: 'reads', write_file: 'writes', edit_file: 'writes', search_web: 'searches' }
 
 const MOST_THOUGHT = 2000
 /** What a command is for, when the Agent said so in plain words: nothing with a path, a flag or a piece of code in it. */
@@ -217,10 +217,15 @@ export function reader(agent: AgentName, project: string, aside: (a: AgentAside)
     if (line.type === 'error' && (OFFLINE.test(str(line.message)) || /reconnect/i.test(str(line.message)))) aside({ kind: 'waits', why: 'offline' })
     const item = obj(line.item)
     if (line.type === 'item.started' && item.type === 'command_execution') return [{ kind: 'does', what: 'runs', file: null }]
-    if (line.type === 'item.completed' && (item.type === 'command_execution' || item.type === 'file_change')) aside({ kind: 'thinks' })
+    if (line.type === 'item.started' && item.type === 'web_search' && !/open|find/.test(str(obj(item.action).type))) return [{ kind: 'begins', what: 'searches', file: null }]
+    if (line.type === 'item.completed' && ['command_execution', 'file_change', 'web_search', 'mcp_tool_call'].includes(item.type)) aside({ kind: 'thinks' })
     if (line.type !== 'item.completed') return [] // an 'error' line too: Codex tries again by itself, and says turn.failed when it gives up
     if (item.type === 'agent_message') return says(item.text)
     if (item.type === 'reasoning') thinks(str(item.text), true), (thought = '')
+    if (item.type === 'web_search') {
+      const { type, url } = obj(item.action) // its search opens pages too, at its maker's
+      return [type === 'open_page' || type === 'find_in_page' ? { kind: 'does', what: 'opens', file: URL.parse(str(url))?.hostname || null } : { kind: 'does', what: 'searches', file: null }]
+    }
     if (item.type === 'file_change') return list(item.changes).map((c) => ({ kind: 'does', what: 'writes', file: inProject(obj(c).path) }))
     return []
   }
@@ -260,10 +265,10 @@ export function reader(agent: AgentName, project: string, aside: (a: AgentAside)
 export function agentArgs(agent: ProgramName, os: Os, settings: string, job: 'film' | 'look' | 'ask' | 'study' = 'film', limits?: Reach, { model, effort }: Choice = {}, web?: Web): string[] {
   if (agent === 'claude') {
     // Claude has no sandbox on Windows, so no command there could be kept in the Project: file tools only.
-    const tools = job === 'study' ? 'Read,Write' : `Read,Edit,Write,Glob,Grep${os === 'win' ? '' : ',Bash'}${web ? ',WebSearch' : ''}`
+    const tools = job === 'study' ? 'Read,Write' : `Read,Edit,Write,Glob,Grep${os === 'win' ? '' : ',Bash'}${web ? ',WebSearch' : ''}${TO_DO}`
     return ['-p', '--output-format', 'stream-json', '--verbose', ...(job === 'study' ? [] : ['--include-partial-messages']), '--permission-mode', 'acceptEdits', '--tools', tools, '--setting-sources', '', '--settings', settings, '--strict-mcp-config', ...(web ? ['--mcp-config', web.file] : []), '--disable-slash-commands', '--no-chrome', ...(model ? ['--model', model] : [])]
   }
-  if (agent === 'agy') return [...agyArgs(limits!, os), ...(model ? [`--model=${effort ? `${model}-${effort}` : model}`] : [])] // its models have it in their name
+  if (agent === 'agy') return [...agyArgs(limits!, os, !!web), ...(model ? [`--model=${effort ? `${model}-${effort}` : model}`] : [])] // its models have it in their name
   const config = [
     'approval_policy=never', // what the sandbox refuses stays refused: nobody is there to say yes
     // It has a temp folder of its own (agentEnv). A profile and --sandbox do not go together: with both, the profile is passed over.
@@ -274,11 +279,16 @@ export function agentArgs(agent: ProgramName, os: Os, settings: string, job: 'fi
     ...['hooks', 'apps', 'plugins', 'browser_use', 'computer_use'].map((f) => `features.${f}=false`),
     // The sandbox that asks for no administrator: the newest where Windows has it.
     ...(os === 'win' ? ['features.prefer_mxc=true', 'windows.sandbox=unelevated'] : []),
+    // An AI that can read all files gets what its maker has kept of the web, not the web: no page of a stranger's then hears an address with a file in it.
+    `web_search=${job === 'study' ? 'disabled' : limits ? 'live' : 'cached'}`,
+    ...(web ? [`url=${web.address}`, `bearer_token_env_var=${WEB_TOKEN}`, 'default_tools_approval_mode=approve', 'tool_timeout_sec=180'].map((c) => `mcp_servers.kapecut.${c}`) : []),
     ...(effort ? [`model_reasoning_effort=${effort}`] : job === 'ask' ? ['model_reasoning_effort=low'] : []), // a small change needs no long thought
   ]
   return ['exec', '--json', ...(limits ? [] : ['--sandbox', 'workspace-write']), '--skip-git-repo-check', '--ignore-user-config', '--ignore-rules', '--color', 'never', ...(model ? ['--model', model] : []), ...config.flatMap((c) => ['-c', c]), '-']
 }
 
+/** Its to-do list, by the names of older and newer versions: it says nothing to the user. Not its helpers: what one writes is not told while it is written, and reads as if Claude had left its own page (ADR 0037). */
+const TO_DO = ',TodoWrite,TaskCreate,TaskUpdate,TaskList'
 /** KapeCut's own tools, as a program finds them (ADR 0037). file: where Claude reads of them. */
 export type Web = { address: string; file: string }
 /** The name in its environment that has the token: on no command line and in no file. Its commands do not get it. */
@@ -293,25 +303,39 @@ export const claudeWeb = (address: string) => ({ mcpServers: { kapecut: { type: 
  * --add-dir has its own hooks and servers run (.agents/hooks.json), without a question. So nothing is written in the temp folder either.
  */
 const GIT = ['.git', '.giT', '.gIt', '.gIT', '.Git', '.GiT', '.GIt', '.GIT'] // its rules mind capitals, the disk does not
-function agyArgs({ project, reads, tmp }: Reach, os: Os): string[] {
+function agyArgs({ project, reads, tmp }: Reach, os: Os, web: boolean): string[] {
   const permissions = {
-    allow: [`write_file(${project})`, ...reads.map((r) => `read_file(${r})`)],
-    deny: ['command(*)', 'unsandboxed(*)', 'mcp(*)', 'execute_url(*)', 'read_url(*)', ...[tmp, ...reads].map((r) => `write_file(${r})`), ...GIT.map((git) => `write_file(${(os === 'win' ? win32 : posix).join(project, git)})`)],
+    allow: [`write_file(${project})`, ...reads.map((r) => `read_file(${r})`), ...(web ? ['mcp(kapecut/*)'] : [])],
+    // A no goes before a yes, so with ours allowed no other server is named here: what is not named is refused
+    deny: ['command(*)', 'unsandboxed(*)', ...(web ? [] : ['mcp(*)']), 'execute_url(*)', 'read_url(*)', ...[tmp, ...reads].map((r) => `write_file(${r})`), ...GIT.map((git) => `write_file(${(os === 'win' ? win32 : posix).join(project, git)})`)],
   }
-  return ['--input-format', 'stream-json', '--output-format', 'stream-json', '--mode=accept-edits', '--settings', JSON.stringify({ permissions }), '--agent', AGENT, '--disable-slash-commands', '--no-server']
+  return ['--input-format', 'stream-json', '--output-format', 'stream-json', '--mode=accept-edits', '--settings', JSON.stringify({ permissions }), '--agent', web ? AGENT_WEB : AGENT, '--disable-slash-commands', '--no-server']
 }
-const AGENT = 'kapecut-files'
+const [AGENT, AGENT_WEB] = ['kapecut-files', 'kapecut-web']
 let lives = ''
 /**
  * The home folder Google's program gets, set once: a folder of KapeCut's own, so nothing of the owner's is in it: no hooks, servers, rules or settings. Off Windows it keeps
- * the sign-in there too, in a file nobody else opens. In it is the agent it works as, with these three tools: no rule takes its web search or its helpers away.
+ * the sign-in there too, in a file nobody else opens. In it are the agents it works as: one with the tools for files alone, and one with its web search beside them (ADR 0037); it gets
+ * those of our server by itself.
+ * No rule takes its web search or its helpers away, so a tool that is not named there is what keeps it from them.
  */
 export function agyLives(home: string) {
   const dir = join(home, '.gemini', 'config', 'agents')
   mkdirSync(home, { recursive: true, mode: 0o700 })
   mkdirSync(dir, { recursive: true })
-  writeFileSync(join(dir, `${AGENT}.md`), `---\nname: ${AGENT}\ndescription: Works on the files of one folder.\ntools:\n${Object.keys(AGY_TOOLS).map((t) => `  - ${t}\n`).join('')}---\nYou work on the files of one folder.\n`)
+  const files = ['read_file', 'write_file', 'edit_file']
+  for (const [name, tools] of [[AGENT, files], [AGENT_WEB, [...files, 'search_web']]] as const) writeFileSync(join(dir, `${name}.md`), `---\nname: ${name}\ndescription: Works on the files of one folder.\ntools:\n${tools.map((t) => `  - ${t}\n`).join('')}---\nYou work on the files of one folder.\n`)
   lives = home
+  agyWeb(null) // of a KapeCut that did not end by itself
+}
+/** eager: it is told of these at once. Otherwise it is to read what they take in a file, which is closed to it. */
+const HAND_NAMES = ['open_page', 'save_from_web', 'see_clip']
+/** Tells Google's program of KapeCut's own tools, for one Run. It takes the token from a file only: in its own home, which its tools do not open. null: there are none. */
+export function agyWeb(web: { address: string; token: string } | null) {
+  if (!lives) return
+  const file = join(lives, '.gemini', 'config', 'mcp_config.json')
+  rmSync(file, { force: true })
+  if (web) writeFileSync(file, JSON.stringify({ mcpServers: { kapecut: { serverUrl: web.address, headers: { Authorization: `Bearer ${web.token}` }, timeoutSeconds: 180, tools: Object.fromEntries(HAND_NAMES.map((name) => [name, { eager: true }])) } } }), { mode: 0o600 })
 }
 /** Older than the one that was tried: what it does with these settings nobody knows. */
 export const agyOld = (version: string) => {

@@ -18,7 +18,7 @@ const post = (body: unknown, headers: Record<string, string> = {}, path = '/mcp'
 const ask = (method: string, params?: object, id: number | undefined = 1) => ({ jsonrpc: '2.0', id, method, params })
 
 test('it says who it is, lists its tools and does what they are asked', async () => {
-  expect((await post(ask('initialize', { protocolVersion: '2025-06-18' }))).json).toEqual({ jsonrpc: '2.0', id: 1, result: { protocolVersion: '2025-06-18', capabilities: { tools: {} }, serverInfo: { name: 'kapecut', version: '1' } } })
+  expect((await post(ask('initialize', { protocolVersion: '2025-06-18' }))).json).toEqual({ jsonrpc: '2.0', id: 1, result: { protocolVersion: '2025-06-18', capabilities: { tools: {} }, serverInfo: { name: 'kapecut', version: '1' }, instructions: expect.any(String) } })
   expect((await post(ask('initialize', { protocolVersion: '2031-01-01' }))).json.result.protocolVersion).toBe('2025-11-25')
   expect(await post({ jsonrpc: '2.0', method: 'notifications/initialized' })).toEqual({ status: 202, json: '' })
   expect((await post(ask('tools/list'))).json.result.tools).toEqual(TOOLS)

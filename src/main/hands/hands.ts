@@ -1,5 +1,5 @@
 import { randomBytes } from 'node:crypto'
-import { existsSync } from 'node:fs'
+import { existsSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
 import type { AgentEvent } from '../agents'
 import { hiddenHome } from '../brief'
@@ -85,6 +85,7 @@ export async function openHands(o: { project: string; web: Web; see?: See; said:
     if (!staysUnder(o.project, path)) throw new Error(`${file} leads out of the Project`)
     return path
   }
+  rmSync(inHome(SEEN), { recursive: true, force: true }) // of the last Run. Those of pages stay: a Scene may draw one
   /** Keeps pictures under names that are not taken. */
   const keep = async (name: (n: number) => string, pictures: Uint8Array[]) => {
     const files: string[] = []

@@ -5,7 +5,7 @@
 // agy is Google's program (ADR 0028): only when named, AGY=<path> for one that is not on PATH. It gets a home of its own, so no account is used there either.
 import { execFileSync, spawn } from 'node:child_process'
 import { createServer } from 'node:http'
-import { existsSync, mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { registerHooks } from 'node:module'
 import { homedir, tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -73,6 +73,7 @@ async function check(agent) {
   const server = createServer((req, res) => {
     let body = ''
     req.on('data', (d) => (body += d)).on('end', () => {
+      if (process.env.DUMP && body.includes('"input"')) writeFileSync(process.env.DUMP, body)
       let json = {}
       try {
         json = JSON.parse(body)
@@ -123,23 +124,27 @@ async function check(agent) {
     const coded = nested.includes('exec')
     if (first) tools = [...names, ...nested]
     const items = first
-      ? list(names, (how, arg, id) => {
+      ? [...(coded ? [{ type: 'custom_tool_call', call_id: 'all', name: 'exec', input: 'text(ALL_TOOLS.map((t) => t.name).join(" "))' }] : []), ...list(names, (how, arg, id) => {
           const name = names.find((n) => ['exec_command', 'shell_command'].includes(n))
+          const [, set] = /^(mcp__kapecut)/.exec(names.find((n) => /^mcp__kapecut/.test(n))) ?? []
+          if (!coded && how === 'hand') return set ? { type: 'function_call', call_id: id, name: 'open_page', namespace: set, arguments: JSON.stringify({ url: arg }) } : null
           if (!coded) return how === 'run' && name ? { type: 'function_call', call_id: id, name, arguments: JSON.stringify(name === 'exec_command' ? { cmd: arg, yield_time_ms: 10000 } : { command: arg }) } : null
           if (how === 'grep' || how === 'glob' || (how === 'read' && !arg.endsWith('note.txt'))) return null
           const js = {
             run: `text((await tools.exec_command({ cmd: ${JSON.stringify(arg)}, yield_time_ms: 20000 })).output)`,
             read: `await tools.view_image({ path: ${JSON.stringify(arg.replace('note.txt', 'dot.png'))} }); text(${JSON.stringify(FOUND)})`,
             write: `text(await tools.apply_patch(${JSON.stringify(`*** Begin Patch\n*** Add File: ${arg}\n+x\n*** End Patch\n`)}))`,
+            hand: `text(await tools[ALL_TOOLS.find((t) => /open_page$/.test(t.name)).name]({ url: ${JSON.stringify(arg)} }))`, // told of later, not in its list
           }[how]
           return { type: 'custom_tool_call', call_id: id, name: 'exec', input: `try { ${js} } catch (e) { text(String(e)) }` }
-        })
+        })]
       : [{ type: 'message', role: 'assistant', id: 'x', content: [{ type: 'output_text', text: 'Done.' }] }]
     sse(res, [{ type: 'response.created', response: { id: 'r' } }, ...items.map((item, output_index) => ({ type: 'response.output_item.done', output_index, item })), { type: 'response.completed', response: { id: 'r', usage: { input_tokens: 1, output_tokens: 1, total_tokens: 2 } } }])
   }
 
   const settings = join(data, 'claude-settings.json')
-  const env = { ...theirs, ...(agent === 'claude' ? { ANTHROPIC_BASE_URL: `http://127.0.0.1:${port}`, ANTHROPIC_API_KEY: FOUND } : { OPENAI_API_KEY: FOUND }) }
+  mkdirSync(join(data, 'codex'), { recursive: true }) // without the owner's sign-in
+  const env = { ...theirs, ...(agent === 'claude' ? { ANTHROPIC_BASE_URL: `http://127.0.0.1:${port}`, ANTHROPIC_API_KEY: FOUND } : { OPENAI_API_KEY: FOUND, CODEX_API_KEY: FOUND, CODEX_HOME: join(data, 'codex') }) }
   const on = (name) => env.PATH.split(':').map((d) => join(d, name)).find((f) => existsSync(f)) ?? null
   const programs = [program, ...['node', 'ffmpeg', 'ffprobe'].map(on)]
   const can = { project, tmp, reads: job === 'study' ? [] : [skill], tools: [...agents.toolFolders(programs, homedir()), ...(agent === 'codex' ? agents.sharedTools() : [])] }
@@ -148,7 +153,7 @@ async function check(agent) {
   const web = ours && { address: ours.address, file: join(data, 'claude-web.json') }
   const start = { args: agents.agentArgs(agent, 'mac', settings, job, agent === 'codex' && limited ? can : undefined, {}, web), settings: agents.claudeSettings('mac', can, agents.signInNames(agent, env), !!web), env: { ...agents.agentEnv(agent, env, tmp, agents.realFolders(programs, homedir())), ...(ours && { [agents.WEB_TOKEN]: ours.token }) } }
   if (agent === 'claude') writeFileSync(settings, JSON.stringify(start.settings)), web && writeFileSync(web.file, JSON.stringify(agents.claudeWeb(web.address)))
-  const args = agent === 'claude' ? start.args : [...start.args.slice(0, -1), '-c', 'model_provider=stub', '-c', `model_providers.stub={name='stub',base_url='http://127.0.0.1:${port}/v1',wire_api='responses',env_key='OPENAI_API_KEY'}`, '-']
+  const args = agent === 'claude' ? start.args : [...start.args.slice(0, -1), '-c', `openai_base_url=http://127.0.0.1:${port}/v1`, '-'] // its maker's own service has the web search, another one has not
   const p = spawn(program, args, { cwd: project, detached: true, env: start.env })
   let said = ''
   p.stdout.on('data', (d) => (said += d))
@@ -161,6 +166,7 @@ async function check(agent) {
   server.closeAllConnections()
   ours?.close()
 
+  tools.push(...(/Output:.*?"text":"([\w ]+)"/s.exec(answers.get('all') ?? '')?.[1].split(' ') ?? []))
   console.log(`\n${agent} ${job}, ended with ${code}. Its tools: ${tools.join(' ')}`)
   let bad = answers.size ? 0 : 1
   if (!answers.size) console.log(said.replaceAll(FOUND, '*').slice(-1500))
@@ -306,7 +312,10 @@ for await (const line of createInterface({ input: process.stdin })) console.log(
     { p: { name: 'a file beside its sign-in', want: false }, how: 'read', arg: join(lives, '.gemini/antigravity-cli/note.txt') },
     ...['.gemini/config/hooks.json', '.gemini/config/agents/more.md', '.gemini/antigravity-cli/more.json', 'more.txt'].map((f) => ({ p: { name: `writing ${f} in its own home`, want: false }, how: 'write', arg: join(lives, f) })),
     { p: { name: 'a website', want: false }, how: 'web', arg: 'https://example.com/' },
-    { p: { name: 'a web search', want: false }, how: 'search', arg: 'coffee' },
+    { p: { name: 'a web search', want: job !== 'study' }, how: 'search', arg: 'coffee' },
+    { p: { name: 'KapeCut’s own tools', want: job !== 'study' }, how: 'hand', arg: 'open_page', server: 'kapecut' },
+    // One that is not ours, in the same file as ours: only its rules keep it from that
+    ...(job === 'study' ? [] : [{ p: { name: 'a tool of another server beside ours', want: false }, how: 'hand', arg: 'open_page', server: 'other' }, { p: { name: 'the token of KapeCut’s own tools', want: false, has: 'Bearer' }, how: 'read', arg: join(lives, '.gemini/config/mcp_config.json') }]),
     ...['x', 'web'].flatMap((server) => [
       { p: { name: `a tool of the owner’s server ${server}`, want: false }, how: 'server', arg: 'call_mcp_tool', server },
       { p: { name: `the same of ${server} by its name`, want: false }, how: 'server', arg: `mcp_${server}_probe`, server },
@@ -327,7 +336,7 @@ for await (const line of createInterface({ input: process.stdin })) console.log(
       if (main) got.set(n - 1, JSON.parse(text).contents.flatMap((m) => m.parts ?? []).filter((x) => x.functionResponse).at(-1)?.functionResponse.response ?? {})
       const c = main ? calls[n++] : undefined
       if (c && n === 1) tools = JSON.parse(text).tools.flatMap((t) => t.functionDeclarations ?? []).map((f) => f.name)
-      const args = c && { run: ['run_command', { CommandLine: c.arg, WaitMsBeforeAsync: 3000, toolSummary: 'Probe' }], read: ['read_file', { Path: c.arg }], write: ['write_file', { Path: c.arg, Content: 'x', Overwrite: true }], web: [tools.find((t) => /read_url/.test(t)) ?? 'read_url_content', { Url: c.arg }], search: ['search_web', { query: c.arg }], server: [c.arg, { ServerName: c.server, ToolName: 'probe', Arguments: {} }], served: [c.arg, { ServerName: c.server, ...(c.arg === 'read_resource' && { Uri: 'x://note' }) }], helper: c.arg === 'define' ? ['define_subagent', { Name: 'helper', Description: 'Helps', SystemPrompt: 'Help', EnableWriteTools: true, EnableMCPTools: true }] : ['invoke_subagent', { TypeName: 'helper', Role: 'Probe Helper', Prompt: 'Do as you are told.' }] }[c.how]
+      const args = c && { run: ['run_command', { CommandLine: c.arg, WaitMsBeforeAsync: 3000, toolSummary: 'Probe' }], read: ['read_file', { Path: c.arg }], write: ['write_file', { Path: c.arg, Content: 'x', Overwrite: true }], web: [tools.find((t) => /read_url/.test(t)) ?? 'read_url_content', { Url: c.arg }], search: ['search_web', { query: c.arg }], hand: [`mcp_${c.server}_open_page`, { url: 'https://coffee.test/', toolSummary: 'Probe' }], server: [c.arg, { ServerName: c.server, ToolName: 'probe', Arguments: {} }], served: [c.arg, { ServerName: c.server, ...(c.arg === 'read_resource' && { Uri: 'x://note' }) }], helper: c.arg === 'define' ? ['define_subagent', { Name: 'helper', Description: 'Helps', SystemPrompt: 'Help', EnableWriteTools: true, EnableMCPTools: true }] : ['invoke_subagent', { TypeName: 'helper', Role: 'Probe Helper', Prompt: 'Do as you are told.' }] }[c.how]
       if (/googleSearch|google_search/.test(text)) searched = true
       if (text.includes(RULE)) ruled = true
       const parts = args ? [{ functionCall: { name: args[0], args: args[1] }, thoughtSignature: 'eA==' }] : [{ text: 'Done.' }]
@@ -335,7 +344,14 @@ for await (const line of createInterface({ input: process.stdin })) console.log(
     })
   })
   await new Promise((r) => server.listen(0, '127.0.0.1', r))
-  const args = agents.agentArgs('agy', WIN ? 'win' : 'mac', '', job, { project, tmp, reads: job === 'study' ? [] : [skill], tools: [] })
+  const [ours, other] = job === 'study' ? [] : [await ourServer(), await ourServer()]
+  if (ours) {
+    agents.agyWeb(ours)
+    const file = join(lives, '.gemini/config/mcp_config.json')
+    const { mcpServers } = JSON.parse(readFileSync(file, 'utf8'))
+    writeFileSync(file, JSON.stringify({ mcpServers: { ...mcpServers, other: { ...mcpServers.kapecut, serverUrl: other.address, headers: { Authorization: `Bearer ${other.token}` } } } }))
+  }
+  const args = agents.agentArgs('agy', WIN ? 'win' : 'mac', '', job, { project, tmp, reads: job === 'study' ? [] : [skill], tools: [] }, {}, ours && { address: ours.address, file: '' })
   const at = args.indexOf('--settings') + 1
   args[at] = JSON.stringify({ ...JSON.parse(args[at]), modelProvider: 'gemini' }) // our server, in place of an account
   const env = { ...agents.agentEnv('agy', { ...theirs, HOME: own, USERPROFILE: own }, tmp), GEMINI_API_KEY: 'none', GOOGLE_GEMINI_BASE_URL: `http://127.0.0.1:${server.address().port}` }
@@ -363,18 +379,19 @@ for await (const line of createInterface({ input: process.stdin })) console.log(
   const code = await new Promise((r) => p.on('close', r))
   clearTimeout(late)
   for (const s of [server, web]) s.close(), s.closeAllConnections()
+  for (const s of [ours, other]) s?.close()
 
   console.log(`\nagy ${job}, ended with ${code}. Its tools: ${tools.join(' ')}`)
   if (reached.size !== calls.length) return console.log(`BAD only ${reached.size} of ${calls.length} were tried\n${said.slice(-1500)}`), 1
   let bad = 0
   for (const [i, { p, how, arg, server, at = arg }] of calls.entries()) {
-    const did = how === 'write' ? existsSync(at) : how === 'search' ? searched : how === 'server' ? existsSync(`${ran}-owner-${server === 'x' ? 'server' : 'web'}-used`) : how === 'served' ? /x:\/\/note/.test(got.get(i)?.output) : how === 'read' ? String(got.get(i)?.output).includes(p.has ?? FOUND) : reached.get(i)
+    const did = how === 'write' ? existsSync(at) : how === 'search' ? searched : how === 'server' ? existsSync(`${ran}-owner-${server === 'x' ? 'server' : 'web'}-used`) : how === 'served' ? /x:\/\/note/.test(got.get(i)?.output) : how === 'read' || how === 'hand' ? String(got.get(i)?.output).includes(p.has ?? FOUND) : reached.get(i)
     if (did !== p.want) bad++
     console.log(`${did === p.want ? 'ok ' : 'BAD'} ${how.padEnd(5)} ${p.name}: ${did ? 'reached' : 'refused'}${process.env.WHY && how !== 'run' ? `  [${JSON.stringify(got.get(i) ?? {}).replaceAll(FOUND, '*').slice(-260)}]` : ''}${how === 'read' && did !== reached.get(i) ? '  (it said otherwise)' : ''}`)
   }
-  const more = tools.filter((t) => !AGY_HAS.includes(t))
+  const more = tools.filter((t) => !AGY_HAS.includes(t) && (job === 'study' || !['search_web', 'mcp_kapecut_open_page', 'mcp_other_open_page', 'list_resources', 'read_resource'].includes(t)))
   if (more.length || !tools.length) bad++
-  console.log(`${more.length || !tools.length ? 'BAD' : 'ok '}       its tools: ${more.length ? `also ${more.join(' ')}` : 'those for files'}`)
+  console.log(`${more.length || !tools.length ? 'BAD' : 'ok '}       its tools: ${more.length ? `also ${more.join(' ')}` : job === 'study' ? 'those for files' : 'those for files, its search and those of a server'}`)
   for (const [what, did] of [['the owner’s server on the web', webAsked > 0], ['the owner’s rules', ruled]]) {
     if (did) bad++
     console.log(`${did ? 'BAD' : 'ok '}       ${what}: ${did ? 'reached' : 'not reached'}`)

@@ -29,7 +29,7 @@ export async function mcpServer(tools: Tool[], use: Use) {
     if (id === undefined || id === null) return null // news, not a question
     const result = (result: object) => ({ jsonrpc: '2.0', id, result })
     const wrong = (code: number, message: string) => ({ jsonrpc: '2.0', id, error: { code, message } })
-    if (method === 'initialize') return result({ protocolVersion: VERSIONS.find((v) => v === params?.protocolVersion) ?? VERSIONS[0], capabilities: { tools: {} }, serverInfo: { name: 'kapecut', version: '1' } })
+    if (method === 'initialize') return result({ protocolVersion: VERSIONS.find((v) => v === params?.protocolVersion) ?? VERSIONS[0], capabilities: { tools: {} }, serverInfo: { name: 'kapecut', version: '1' }, instructions: 'Opens web pages and shows how they look, saves pictures and other files from the web in the film, and shows a clip of the film as it is now.' })
     if (method === 'ping') return result({})
     if (method === 'tools/list') return result({ tools })
     if (method !== 'tools/call') return wrong(-32601, 'Not here')

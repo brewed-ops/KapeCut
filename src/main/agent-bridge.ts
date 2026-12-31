@@ -2,7 +2,7 @@ import { appendFileSync, mkdtempSync, realpathSync, rmSync, statSync, writeFileS
 import { homedir, tmpdir } from 'node:os'
 import { join, relative } from 'node:path'
 import { runAgent, type Run } from './agent-run'
-import { accountsNow, agentArgs, agentEnv, agyGoesOn, agyOld, agySays, agyWall, CALLED, claudeSettings, claudeWeb, effortEnv, failed, type Choice, logLine, readsLimited, PROGRAMS, realFolders, RUNNABLE, scrub, sharedTools, signInNames, toolFolders, WEB_TOKEN, type AgentAside, type AgentEvent, type AgentName, type End, type InUse, type Reach } from './agents'
+import { accountsNow, agentArgs, agentEnv, agyGoesOn, agyOld, agySays, agyWall, agyWeb, CALLED, claudeSettings, claudeWeb, effortEnv, failed, type Choice, logLine, readsLimited, PROGRAMS, realFolders, RUNNABLE, scrub, sharedTools, signInNames, toolFolders, WEB_TOKEN, type AgentAside, type AgentEvent, type AgentName, type End, type InUse, type Reach } from './agents'
 import { handle } from './app-sender'
 import { readBrief } from './brief'
 import { versionOf } from './connect'
@@ -43,11 +43,11 @@ const real = (path: string) => {
 }
 
 /** What Google's AI is told first: it is not started in the Project, takes full paths only and has nothing to list a folder with. */
-async function agyBegins(project: string, reads: string[]) {
+async function agyBegins(project: string, reads: string[], web: boolean) {
   const use = fileTools({ project, reads, sees: () => false })
   const [mine, ours] = await Promise.all([use('Glob', { pattern: '**' }), ...reads.map((path) => use('Glob', { pattern: '*', path }))])
   return `You work on the files of one folder: ${project}
-A path below without a beginning slash is in that folder, and your tools need it in full. You have tools for files and nothing else: a command, a website and any file elsewhere are refused. Where the instructions name a command, do the same with files, or leave it out when they say so. Nobody can answer a question, so decide by yourself. In the folder now:
+A path below without a beginning slash is in that folder, and your tools need it in full. ${web ? 'You have tools for files, a web search, and the tools of the server kapecut (open_page, save_from_web, see_clip). Nothing else: a command and any file elsewhere are refused.' : 'You have tools for files and nothing else: a command, a website and any file elsewhere are refused.'} Where the instructions name a command, do the same with files, or leave it out when they say so. Nobody can answer a question, so decide by yourself. In the folder now:
 ${mine.text}${ours ? `\nTo read, not to change:\n${ours.text}` : ''}`
 }
 
@@ -136,10 +136,11 @@ export function handleAgent(o: { web?: () => Promise<Web>; chosen?: (agent: Agen
   /** Starts the program once. folder: a path without symbolic links, the only place the program may write to. What it may read: ADR 0024. accounts: those of the whole Run (ADR 0035). hands: KapeCut's own tools for it. */
   const begin = async ({ agent, program: named }: ReturnType<typeof ready>, accounts: InUse, folder: string, tmp: string, text: string, job: Job | 'study', chosen: Choice, on: (e: AgentEvent) => void, aside?: (a: AgentAside) => void, alive?: () => void, hands?: Hands): Promise<Run> => {
     const reads = (job === 'study' ? [] : o.reads).map(real)
+    const hears = (e: AgentEvent) => (log(agent, e), on(e))
     if (agent === 'key') {
-      const hears = (e: AgentEvent) => (log(agent, e), on(e))
+      hands?.begins({ free: true, hears })
       const service = await o.key!.get()
-      if (service) return runKey({ service, project: folder, reads, text, job, on: hears, aside, alive, fetch: o.key!.fetch, shrink: o.key!.shrink })
+      if (service) return runKey({ service, project: folder, reads, text, job, hands: hands?.use, on: hears, aside, alive, fetch: o.key!.fetch, shrink: o.key!.shrink })
       const end: End = { kind: 'needs-sign-in', message: 'This computer did not give KapeCut your API key. Put it in once more to go on.' }
       hears(end)
       return { ended: Promise.resolve(end), stop: async () => {} }
@@ -148,31 +149,34 @@ export function handleAgent(o: { web?: () => Promise<Web>; chosen?: (agent: Agen
     const program = windows ? named : real(named) // Codex starts itself again inside its sandbox, where the links to it may not be there
     const programs = [program, ...['node', 'ffmpeg', 'ffprobe'].map((name) => findOnPath(name))]
     const can: Reach = { project: folder, tmp, reads, tools: windows ? [] : [...toolFolders(programs, homedir(), real), ...(agent === 'codex' ? sharedTools() : [])] }
-    const not = (end: End): Run => (log(agent, end), on(end), { ended: Promise.resolve(end), stop: async () => {} })
+    const not = (end: End): Run => (hears(end), { ended: Promise.resolve(end), stop: async () => {} })
     const version = agent === 'claude' ? '' : await versionOf(agent, program)
     // What it can be told is not known then: it is no old one, and ChatGPT would run without its limit (ADR 0024)
     if (agent !== 'claude' && !version) return not(failed(agent, 'silent'))
     const limited = agent === 'codex' && readsLimited(HOST, version, can)
+    // One that can read all the user's files opens no address a page could have made it write (ADR 0037)
+    hands?.begins({ free: agent !== 'codex' || limited, hears })
+    const web = hands && { address: hands.address, file: webFile }
     if (agent === 'agy') {
       if (agyOld(version)) return not(failed(agent, 'old'))
-      const own = agentArgs(agent, HOST, settings, job, can, chosen)
+      const own = agentArgs(agent, HOST, settings, job, can, chosen, web)
+      agyWeb(hands ?? null)
       const [file, args] = windows ? [program, own] : ['/usr/bin/sandbox-exec', ['-p', agyWall(named, program), program, ...own]] // Windows has no such wall
-      return runAgent({ agent, program: file, args, env: agentEnv(agent, process.env, tmp) as NodeJS.ProcessEnv, project: folder, cwd: tmp, text: agySays(`${await agyBegins(folder, reads)}\n\n${text}`), more: (line) => agyGoesOn(line, folder), on: (e) => (log(agent, e), on(e)), aside, alive })
+      return runAgent({ agent, program: file, args, env: agentEnv(agent, process.env, tmp) as NodeJS.ProcessEnv, project: folder, cwd: tmp, text: agySays(`${await agyBegins(folder, reads, !!web)}\n\n${text}`), more: (line) => agyGoesOn(line, folder), on: hears, aside, alive })
     }
     const account = accounts[agent] ?? null
-    const web = agent === 'claude' ? hands : undefined
-    hands?.begins({ free: true, hears: (e) => (log(agent, e), on(e)) })
     if (agent === 'claude') {
       writeFileSync(settings, JSON.stringify(claudeSettings(HOST, can, signInNames(agent, process.env, account), !!web), null, 2))
       if (web) writeFileSync(webFile, JSON.stringify(claudeWeb(web.address)))
     }
-    const env = { ...agentEnv(agent, process.env, tmp, windows ? [] : realFolders(programs, homedir(), real), account), ...effortEnv(job, chosen.effort), ...(web && { [WEB_TOKEN]: web.token }) } as NodeJS.ProcessEnv
-    return runAgent({ agent, program, args: agentArgs(agent, HOST, settings, job, limited ? can : undefined, chosen, web && { address: web.address, file: webFile }), env, project: folder, text, on: (e) => (log(agent, e), on(e)), aside, alive })
+    const env = { ...agentEnv(agent, process.env, tmp, windows ? [] : realFolders(programs, homedir(), real), account), ...effortEnv(job, chosen.effort), ...(hands && { [WEB_TOKEN]: hands.token }) } as NodeJS.ProcessEnv
+    return runAgent({ agent, program, args: agentArgs(agent, HOST, settings, job, limited ? can : undefined, chosen, web), env, project: folder, text, on: hears, aside, alive })
   }
   const temp = () => real(mkdtempSync(join(tmpdir(), 'kapecut-run-')))
   const untemp = (tmp: string) => {
     try {
       for (const file of [settings, webFile]) rmSync(file, { force: true })
+      agyWeb(null)
       rmSync(tmp, { recursive: true, force: true, maxRetries: 5 })
     } catch (e) {
       console.error('[kapecut] an Agent’s temp folder stays:', e)

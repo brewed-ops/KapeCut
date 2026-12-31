@@ -124,7 +124,7 @@ describe('how it is started', () => {
   const web = { address: 'http://127.0.0.1:5/mcp', file: '/data/claude-web.json' }
   test('KapeCut’s own tools and the search go to a film’s Run alone, and the token is on no command line and in no file', () => {
     const args = agentArgs('claude', 'win', '/s.json', 'film', undefined, {}, web)
-    expect(args[args.indexOf('--tools') + 1]).toBe('Read,Edit,Write,Glob,Grep,WebSearch')
+    expect(args[args.indexOf('--tools') + 1]).toBe('Read,Edit,Write,Glob,Grep,WebSearch,TodoWrite,TaskCreate,TaskUpdate,TaskList')
     expect(args[args.indexOf('--mcp-config') + 1]).toBe('/data/claude-web.json')
     expect(args).toContain('--strict-mcp-config')
     expect(agentArgs('claude', 'win', '/s.json', 'study').join()).not.toMatch(/WebSearch|--mcp-config/)
@@ -135,7 +135,26 @@ describe('how it is started', () => {
     expect(settings.sandbox!.credentials.envVars.map((v) => v.name)).toEqual(['KEY', WEB_TOKEN])
     expect(claudeSettings('mac', can).permissions.allow).toEqual([])
   })
-  const all = (['claude', 'codex'] as const).flatMap((a) => (['mac', 'win'] as const).map((os) => [a, os, agentArgs(a, os, '/data/claude-settings.json')] as const))
+  test('ChatGPT gets KapeCut’s own tools with the token in no argument; one that can read all files gets no live web', () => {
+    const web = { address: 'http://127.0.0.1:4321/mcp', file: '' }
+    const can: Reach = { project: '/p', tmp: '/t', reads: [], tools: [] }
+    const args = agentArgs('codex', 'mac', '', 'film', can, {}, web)
+    expect(args).toEqual(expect.arrayContaining(['web_search=live', 'mcp_servers.kapecut.url=http://127.0.0.1:4321/mcp', `mcp_servers.kapecut.bearer_token_env_var=${WEB_TOKEN}`]))
+    expect(agentArgs('codex', 'win', '', 'film', undefined, {}, web)).toContain('web_search=cached')
+    const study = agentArgs('codex', 'mac', '', 'study', can)
+    expect(study).toContain('web_search=disabled')
+    expect(study.join()).not.toContain('mcp_servers')
+  })
+  test('ChatGPT’s own search is told of, without its words', () => {
+    const read = reader('codex', PROJECT)
+    const line = (type: string, action: object) => read({ type, item: { type: 'web_search', query: 'secret words', action } })
+    expect(line('item.started', { type: 'other' })).toEqual([{ kind: 'begins', what: 'searches', file: null }])
+    expect(line('item.completed', { type: 'search', query: 'secret words' })).toEqual([{ kind: 'does', what: 'searches', file: null }])
+    expect(line('item.started', { type: 'open_page', url: 'https://coffee.test/a?b' })).toEqual([])
+    expect(line('item.completed', { type: 'open_page', url: 'https://coffee.test/a?b' })).toEqual([{ kind: 'does', what: 'opens', file: 'coffee.test' }])
+    expect(line('item.completed', { type: 'open_page' })).toEqual([{ kind: 'does', what: 'opens', file: null }])
+  })
+  const all = (['claude', 'codex'] as const).flatMap((a) => (['mac', 'win'] as const).map((os) => [a, os, agentArgs(a, os, '/data/claude-settings.json', 'film', undefined, {}, { address: 'http://127.0.0.1:4321/mcp', file: '/data/web.json' })] as const))
   test.each(all)('%s on %s: no mode that skips the permission checks, and the job comes on standard input', (_a, _os, args) => {
     expect(args.join(' ')).not.toMatch(/dangerously|bypass|danger-full-access|yolo|full-auto/i)
     expect(args.join('')).not.toMatch(/["\r\n]/) // what a .cmd cannot be given safely
@@ -233,12 +252,12 @@ describe('how it is started', () => {
     expect(after('--permission-mode')).toBe('acceptEdits')
     expect(after('--setting-sources')).toBe('')
     expect(after('--settings')).toBe('/data/s.json')
-    expect(after('--tools')).toBe('Read,Edit,Write,Glob,Grep,Bash')
+    expect(after('--tools')).toBe('Read,Edit,Write,Glob,Grep,Bash,TodoWrite,TaskCreate,TaskUpdate,TaskList')
     expect(args).toEqual(expect.arrayContaining(['-p', '--strict-mcp-config', '--disable-slash-commands']))
   })
   test('Claude on Windows gets no shell: nothing there would keep a command in the Project', () => {
     const args = agentArgs('claude', 'win', 'C:\\s.json')
-    expect(args[args.indexOf('--tools') + 1]).toBe('Read,Edit,Write,Glob,Grep')
+    expect(args[args.indexOf('--tools') + 1]).toBe('Read,Edit,Write,Glob,Grep,TodoWrite,TaskCreate,TaskUpdate,TaskList')
   })
   test('Claude that studies somebody else’s video reads and writes files, and can do nothing else', () => {
     for (const os of ['mac', 'win'] as const) {
