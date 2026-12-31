@@ -23,6 +23,7 @@ if (exe) {
   mkdirSync(user)
   writeFileSync(join(user, 'recent-projects.json'), JSON.stringify([dir]))
   writeFileSync(join(user, 'settings.json'), JSON.stringify({ version: 2, guideSeen: true }))
+  writeFileSync(join(user, 'updates.json'), JSON.stringify({ used: '99.0.0' })) // no What's new over the film
 }
 const app = await launch(dir, { userData: user, exe })
 try {
