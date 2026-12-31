@@ -199,13 +199,15 @@ export function partControls(o: {
       code.value = now()
       code.blur()
     })
+    const own = brandColours(now, pick)
+    update.push(own.update)
     let listed = ''
     const swatches = make('div', 'film')
     swatches.role = 'group'
     swatches.ariaLabel = 'Colours of the film'
     update.push(() => {
       // While one is tried out the film has it too: the row stays as it was.
-      const all = trying ? listed.split(',') : o.colours().slice(0, MAX_COLOURS)
+      const all = trying ? listed.split(',') : o.colours().filter((c) => !own.has(c)).slice(0, MAX_COLOURS)
       if (all.join() !== listed) {
         const had = swatches.contains(document.activeElement)
         listed = all.join()
@@ -226,8 +228,6 @@ export function partControls(o: {
     })
     const any = make('div', 'any') // stay together where the row wraps
     any.append(picker, code)
-    const own = brandColours(() => fullColour(o.values(part!)!.color!.toLowerCase()), pick)
-    update.push(own.update)
     line.append(own.el, swatches, any)
     row('Colour', ['color'], line)
   }

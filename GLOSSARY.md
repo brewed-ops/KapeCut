@@ -316,7 +316,7 @@ The copy of a Template, or of the look of a user's own reference, inside one Pro
 _Avoid_: theme, brand kit
 
 **Brand**:
-A name, a logo for dark and for light grounds, up to six colours each with its use (ground, words, accent), a font for headlines and one for text, and a look for captions (ADR 0041). The user keeps several in Settings, one of them for new films; a film has a copy of its own, its `brand` folder. A Style says how a film moves, a Brand with which colours, fonts and logo.
+A name, a logo for dark and for light grounds, up to six colours each with its use (ground, words, accent), a font for headlines and one for text, and a look for captions (ADR 0041). The user keeps several in Settings, one of them for new films; a film has a copy of its own, its `brand` folder. In a film edited by hand it comes first in every list of colours and fonts, its logo first in the Library. A Style says how a film moves, a Brand with which colours, fonts and logo.
 _Avoid_: brand kit, theme, style, identity
 
 **Reference**:

@@ -18,6 +18,21 @@ with anything else in it is the user's: it is never written over.
 
 A font that KapeCut ships goes by its name only and is not copied into the film.
 
+## In a film edited by hand
+
+What the Brand gives by hand is worked out in `src/renderer/brand/in-film.ts`; `film-brand.ts` holds the open film's Brand on the page and puts it first in the lists. The page asks main with `project.brand`, which is `brandOf`.
+
+- **Colours and fonts.** Every list has the Brand's first, the others after them. The ready words and shapes have them too: letters of 80 px or more, in a film whose shorter side is 1080, are a headline, smaller ones text. Words on a box
+  have the first ground and the words that read on it. Words right on the picture have the lightest colour for words, as their shadow is dark. Shapes have the accent. What a Brand does not name stays the look's.
+- **A font file** goes to each page that draws the film: the Stage, the Export, the window that draws ahead and the check. It takes the place of one of KapeCut's of the same name. The window itself never loads one by such a name.
+- **Captions** put on by hand begin as `captionsOf` says. Taken off and put on again they are as they were. Another look keeps the Brand's font and colours.
+- **The logo** stands first in the Library. A press puts it over the whole film, at the top right of what the picked apps leave free, or all of them while none is picked in a tall film. It is never cut or stretched, and moves by hand like any picture.
+- **Giving one to a film without one** is one step of Undo over three files: the `brand` folder, edits.json and project.json (`giveBrand` in `project-files.ts`, then the edits of the same name and `hold`). Undo puts the folder away in `.kapecut/brand-undone`,
+  so Redo has the very same copy, whatever became of the Brand in Settings. A file of the user's in that folder stays. The question comes first; it can also keep what is there and only add the Brand.
+- The AI's Scenes are not changed by it: their pages say their own fonts and colours, and only the AI can redraw them.
+
+Considered: a Brand changed in the film by hand, in place of another. The film would be half one and half the other, as nobody knows which colours the first one gave.
+
 ## Files from the user are not trusted
 
 - They come to main as bytes, never as a path. What they are is told by their first bytes, and KapeCut gives the name: `logo-` or `font-`, a part of their hash, and the ending of what they are. The user's name for a font is only shown.

@@ -31,7 +31,7 @@ export function brandColours(get: () => string | undefined, pick: (hex: string) 
     for (const b of el.children) b.ariaPressed = String((b as HTMLElement).dataset.color === on)
   }
   update()
-  return { el, update }
+  return { el, update, /** Whether it is one of them. */ has: (hex: string) => !!now?.colours.some((c) => c.hex === hex) }
 }
 
 /** Puts the fonts into a list, the Brand's first. lead: what stands over them all. Called again it follows the Brand. */

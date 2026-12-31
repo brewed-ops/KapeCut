@@ -117,9 +117,9 @@ export function wireCaptionsTab(o: {
     const el = make('input', { type: 'color', ariaLabel: `${name}, colour of the captions` })
     el.addEventListener('change', () => change('Colour of the captions', { [key]: el.value }))
     const own = brandColours(() => (raw() ? readStyle(raw())![key] : undefined), (hex) => change('Colour of the captions', { [key]: hex }))
-    const both = make('div', { className: 'brand-pick' })
-    both.append(own.el, field(name, el))
-    return { key, el, own, label: both }
+    const label = field(name, el)
+    el.before(own.el)
+    return { key, el, own, label }
   }
   const colours = [colour('Letters', 'color'), colour('Said now', 'accent'), colour('Box or edge', 'ground')]
   const fields = make('div', { className: 'captions-fields' })

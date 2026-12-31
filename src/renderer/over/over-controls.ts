@@ -63,16 +63,14 @@ export function overControls(o: { size: Size; hand: PartEdits; part(): FilmPart;
   const colour = (name: string, key: 'ground' | 'accent' | 'edge', none: boolean, more: () => PartEdit = () => ({})) => {
     const label = make('label', { textContent: name })
     const el = make('input', { type: 'color', ariaLabel: name })
-    label.append(el)
+    const own = brandColours(() => String(o.values()[key] ?? ''), (hex) => save('Change colour', { ...more(), [key]: hex }))
+    updates.push(own.update)
+    label.append(own.el, el)
     el.addEventListener('input', () => hand.show(change({ ...more(), [key]: el.value })))
     el.addEventListener('change', () => save('Change colour', { ...more(), [key]: el.value }))
     updates.push(() => (el.value = String(o.values()[key] || '#141210')))
     if (none) label.append(button('None', `No ${name.toLowerCase()}`, () => save('Change colour', { [key]: '' }), () => !o.values()[key]))
-    const own = brandColours(() => String(o.values()[key] ?? ''), (hex) => save('Change colour', { ...more(), [key]: hex }))
-    updates.push(own.update)
-    const both = make('div', { className: 'brand-pick' })
-    both.append(own.el, label)
-    return both
+    return label
   }
 
   const words = item.kind === 'words'

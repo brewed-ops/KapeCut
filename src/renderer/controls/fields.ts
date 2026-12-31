@@ -78,9 +78,9 @@ export function fields() {
       update.push(() => void (field.value = get()))
       const own = brandColours(get, (hex) => inTurn(() => to(hex)))
       update.push(own.update)
-      const both = make('div', { className: 'fx-brand' })
-      both.append(own.el, row('Colour', field))
-      return both
+      const label = row('Colour', field)
+      field.before(own.el)
+      return label
     },
     says(get: () => string) {
       const p = make('p')

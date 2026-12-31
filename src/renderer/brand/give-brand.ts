@@ -3,9 +3,9 @@ import { $, errorText, lockConfirm } from '../dom'
 import type { Brands } from './brand'
 import { filmBrand } from './film-brand'
 
-/** What of the film a Brand would change: how many words and shapes, and whether there are captions. */
-type There = { over: number; captions: boolean }
-const things = ({ over, captions }: There) => [over && `${over} ${over > 1 ? 'words and shapes' : 'thing'} on top`, captions && 'the captions'].filter(Boolean).join(' and ')
+/** What of the film a Brand would change. */
+type There = { over: boolean; captions: boolean }
+const things = ({ over, captions }: There) => [over && 'the words and shapes on top', captions && 'the captions'].filter(Boolean).join(' and ')
 
 /**
  * The film's Brand in its own controls (ADR 0041): which one it has, or the user's to give it one. What is in the film already is changed only after a question.
@@ -31,12 +31,10 @@ export function wireGiveBrand(o: { there(): There; give(id: string, change: bool
     if (!brands?.all.length) return
     which.replaceChildren(...brands.all.map((b) => Object.assign(document.createElement('option'), { value: b.id, textContent: b.name })))
     which.value = brands.used ?? brands.all[0].id
-    const there = o.there()
-    const what = things(there)
+    const what = things(o.there())
     text.textContent = what ? `Change ${what} to its fonts and colours too?` : 'Its logo, colours and fonts come first when you add something.'
     detail.textContent = what ? 'Your clips stay as they are. Undo takes all of it back.' : 'The film gets its own copy. It stays the same when you change the brand in Settings.'
     keep.hidden = !what
-    keep.textContent = there.over + Number(there.captions) > 1 ? 'Keep them' : 'Keep it'
     ok.textContent = what ? 'Change' : 'Use it'
     status.textContent = ''
     dialog.showModal()

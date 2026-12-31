@@ -1541,7 +1541,7 @@ async function openProject(dir: string, opened: Project & { name: string }, path
   const showBrand = () => (captionsTab.brand(), wordsTab.brand(), around.again(), giving.draw())
   const GIVE = 'Use a brand' // one step for Undo, of up to three files
   const giving = wireGiveBrand({
-    there: () => ({ over: over.items().filter((i) => i.kind === 'words' || i.kind === 'shape').length, captions: !!project.captions }),
+    there: () => ({ over: over.items().some((i) => i.kind === 'words' || i.kind === 'shape'), captions: !!project.captions }),
     paused: () => !may.work(),
     say: teller(),
     async give(id, change) {
