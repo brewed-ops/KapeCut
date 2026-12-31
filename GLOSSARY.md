@@ -259,6 +259,10 @@ _Avoid_: live build, simulation
 A ready-made look for a whole video that the user picks by watching it play: a written guide, finished example Scenes and what the user has to bring. One folder each (ADR 0011). KapeCut ships some; File > Save as Template keeps a film's look as one of the user's own, in app data, marked "Yours" on the wall.
 _Avoid_: theme (that is KapeCut's own colours), preset, skin
 
+**Pack**:
+One of the user's own Templates as one file, `.kapepack`, to send to somebody (ADR 0029). **Share** under a Template makes it; dropping it on the window or **Install a pack** on the wall shows a card first, then puts it with the user's own. It is a look, never a new feature of KapeCut.
+_Avoid_: plugin, extension, add-on, theme
+
 **Style**:
 The copy of a Template, or of the look of a user's own reference, inside one Project, which the Agent follows for every Scene: its `style` folder. A Project has at most one. On screen it is the "look".
 _Avoid_: theme, brand kit

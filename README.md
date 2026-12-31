@@ -33,6 +33,10 @@ New here? Watch the [step by step tutorial](https://www.youtube.com/watch?v=CmYv
    colours. Undo takes any of it back, and your AI keeps what you set. Every key is in **Crew > Keys**.
 8. **Export** an MP4 (H.264) at 720p, 1080p, 1440p or 4K. The same code that draws the preview draws the export.
 
+**Give a look to somebody:** save your film's look with **File > Save as Template**, pick it under **Templates** and press **Share**. That
+makes one file, a pack. They drop it on their KapeCut, or press **Install a pack** under the Templates. A pack holds code and directions for
+your AI, so install packs only from people you trust.
+
 **Crew > Guide** says the same inside KapeCut. A Project is a plain folder: open it in any editor, put it in git, hand it
 to someone else.
 
