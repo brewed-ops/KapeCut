@@ -186,6 +186,9 @@ _Avoid_: linked audio, original sound
 
 **Pause**:
 A stretch of a **Clip** in which nobody speaks, long enough to cut, also before the first word and after the last. Which stretches are one is said in `skills/kapecut/pauses.mjs` (ADR 0040).
+
+**Cut the silences**:
+The button that takes the **Pauses** out of a picked **Clip**, once they were seen on it and heard without them. The Clip is then several **Strips** in a row, and each Pause can be put back.
 _Avoid_: silence, gap, dead air
 
 **Soft sound**:

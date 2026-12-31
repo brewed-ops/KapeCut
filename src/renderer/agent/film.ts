@@ -1,3 +1,4 @@
+import type { Step } from '../pauses/pauses'
 import type { BrandToKeep } from '../brand/kept'
 import type { Beat } from '../viewer/events'
 
@@ -19,7 +20,7 @@ export type Seen = { file: string; total: number | null; frames: number; faults:
 export type Look = { jumps: number[][]; pictures: boolean; brand?: BrandToKeep }
 
 /** What main asks the page about the film (film/page.ts). */
-export type PageAsk = { kind: 'look'; look: Look } | { kind: 'list' }
+export type PageAsk = { kind: 'look'; look: Look } | { kind: 'list' } | { kind: 'silences'; file: string; step: Step }
 
 /** The film as the AI hears of it for one change. */
 export type FilmList = { scene: string; from: number; seconds: number; parts: { id?: string; lane: string; name: string; from: number; to: number; 'by hand'?: string[] }[] }[]

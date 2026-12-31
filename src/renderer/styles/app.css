@@ -35,6 +35,7 @@
 @import '../cut-out/cut-out.css';
 @import '../panels/panels.css';
 @import '../controls/controls.css';
+@import '../pauses/silences.css';
 @import '../zone/zone.css';
 @import '../replay/replay.css';
 @import '../connect/connect.css';

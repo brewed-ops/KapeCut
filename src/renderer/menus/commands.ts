@@ -112,6 +112,7 @@ const LIST = [
       { id: 'speed', label: 'Speed...', keys: ['Shift+F'], edits: true },
       { id: 'hold', label: 'Hold the picture at the playhead', keys: ['H'], edits: true },
       { id: 'scene-off', label: 'Turn clip off', keys: ['V'], edits: true },
+      { id: 'cut-silences', label: 'Cut the silences...', edits: true },
       { id: 'join', label: 'Join at the cut', edits: true },
       { id: 'join-fade', label: 'Cross fade at the cut', keys: ['Shift+J'], edits: true },
       { id: 'effects', label: 'Transitions, effects and colour', keys: ['E'] },

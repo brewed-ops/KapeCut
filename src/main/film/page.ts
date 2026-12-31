@@ -3,14 +3,14 @@ import { FAULTS, type Fault, type FilmList, type Look, type PageAsk, type Seen }
 import type { LookAt, LookJob } from '../../renderer/agent/look-job'
 import { handle, tell } from '../app-sender'
 import { drawMoments, lookIn, type SceneError } from './look-window'
-import type { See, SeenClip } from '../hands/hands'
+import type { CutSilences, See, SeenClip } from '../hands/hands'
 import { editKey } from '../../renderer/viewer/edits'
 import { readEvents } from '../../renderer/viewer/events'
 import { projectUrl, type Size } from '../../renderer/viewer/project'
 
 const SIDE = 540 // px, the shorter side of a picture of one Scene
 const ANSWERS = 6000 // ms the page gets to hand over what it knows of a Scene: before the first one is in the film there is nobody to ask
-const LONGEST = { look: 8 * 60_000, list: 20_000 } // ms, without those an Export takes: the page waits for it
+const LONGEST = { look: 8 * 60_000, list: 20_000, silences: 170_000 } // ms, without those an Export takes: the page waits for it
 
 /**
  * What main asks the page about the film (#118): to have it checked, or to list what is in it. The page knows what is saved and what the user set by hand,
@@ -92,8 +92,14 @@ export function askPage(page: WebContents, stop: () => AbortSignal | undefined, 
     const drawn = pictures.flatMap((p): SeenClip['pictures'] => (typeof p?.time === 'number' && typeof p.jpeg === 'string' && p.jpeg.length < 2 ** 23 ? [{ time: p.time, jpeg: Buffer.from(p.jpeg, 'base64') }] : []))
     return { total: clip.total, pictures: drawn, wrong: [...clip.faults.map((f) => f.why), ...clip.notes] }
   }
+  /** Has the page cut the pauses of a clip, by the same rule as its button (#135, ADR 0040). */
+  const silences: CutSilences = async (file, step) => {
+    const said = await ask({ kind: 'silences', file, step })
+    return typeof said === 'string' ? said : null
+  }
   return {
     see,
+    silences,
     async look(look: Look): Promise<Seen[] | null> {
       errors = []
       const seen = readSeen(await ask({ kind: 'look', look }))

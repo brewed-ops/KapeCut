@@ -17,7 +17,7 @@ type Hand = (typeof HANDS)[number]
 /** heard: ms, when anything last came. now: null once the Run is over. words: the last ones of the AI's own. past: oldest first. */
 export type Telling = { run: number; agent: AgentName; doing: Doing; now: Act | null; past: Act[]; heard: number; words?: { text: string; at: number }; waits?: 'offline' | 'busy' }
 
-const HANDS = ['opens', 'searches', 'gets', 'sees'] as const
+const HANDS = ['opens', 'searches', 'gets', 'sees', 'cuts'] as const
 const isHand = (what: string): what is Hand => (HANDS as readonly string[]).includes(what)
 const BREATH = 1500 // ms: a thought as short as that is no step
 const LONG = 30_000 // ms after which it is "still"
@@ -147,6 +147,7 @@ function words(a: Act, scenes: readonly string[], doing: Doing = 'film'): [now: 
   if (a.does === 'searches') return ['Searching the web', 'Searched the web']
   if (a.does === 'opens') return goneTo('Looking at', 'Looked at', a.files.map((host) => host?.replace(/^www\./, '') || 'a web page'))
   if (a.does === 'gets') return goneTo('Getting', 'Got', a.files.map(got))
+  if (a.does === 'cuts') return goneTo('Cutting the pauses in', 'Cut the pauses in', a.files.map((f) => (f ? sceneSays(f, scenes) : 'your film')))
   if (a.does === 'sees') return goneTo('Looking at', 'Looked at', a.files.map((f) => (f ? sceneSays(f, scenes) : 'your film')))
   const file = a.files[0] ?? ''
   if (file === PLAN) return both('Planning', 'Planned', 'your film')

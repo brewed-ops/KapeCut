@@ -27,7 +27,7 @@ is smaller than yours; a test of another size sets it with `page.setViewportSize
   (ADR 0020). `standInTools` (`src/main/stand-in-tools.ts`) serves this machine's own; add `ignoreOwn: true` to act as a
   computer without them, or pass `{"none":true}` to get the Setup window.
   `KAPECUT_TRUST=1` opens every folder without the question of ADR 0024; `trust.e2e.ts` passes `''` to test it.
-  `KAPECUT_SPEECH_SOURCE` is the same for what hears speech (ADR 0023): `standInSpeech` (`src/main/stand-in-speech.ts`) says fixed words for any sound that is not silent.
+  `KAPECUT_SPEECH_SOURCE` is the same for what hears speech (ADR 0023): `standInSpeech` (`src/main/stand-in-speech.ts`) says fixed words for any sound that is not silent. `standInSpeech(undefined, true)` hears somebody only where the sound is loud, for a film with real pauses.
   `KAPECUT_CUT_OUT_SOURCE` is the same for what cuts out the speaker (ADR 0033): `standInCutOut` (`src/main/stand-in-cut-out.ts`) takes every red pixel for the person.
   `KAPECUT_VOICE` is the same for what speaks a film (ADR 0030): JSON with `address`, of `standInVoice` (`src/main/stand-in-voice.ts`), and `key`, for a film with a real voice that no window asks about.
   `KAPECUT_WEB` is the web of the user's AI (ADR 0037): JSON with `"coffee.test": "127.0.0.1:<port>"`. With it no other name is found.

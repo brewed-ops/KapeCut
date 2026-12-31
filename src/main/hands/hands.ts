@@ -5,24 +5,27 @@ import type { AgentEvent } from '../agents'
 import { hiddenHome } from '../brief'
 import { inside, staysUnder } from '../file-under'
 import { putFile } from '../film/files'
+import type { Step } from '../../renderer/pauses/pauses'
 import { addressesIn, sameAddress, webAddress } from './address'
 import { FROM_WEB, LIMITS, NotSaved, saveFile } from './save'
 import { mcpServer, type Told, type Tool } from './server'
 import { NotOpened, type Web } from './web'
 
-// What the user's AI can do beside its own tools (ADR 0037): open a page of the web and see it, save a file from there, and see a Scene as KapeCut draws it.
+// What the user's AI can do beside its own tools (ADR 0037): open a page of the web and see it, save a file from there, see a Scene as KapeCut draws it, and have the pauses of a clip cut (ADR 0040).
 
 /** Pictures of the pages it opened. */
 export const WEB = '.kapecut/web'
 /** Pictures of the Scenes it asked to see. */
 export const SEEN = '.kapecut/see'
 
+const STEPS: Step[] = ['relaxed', 'normal', 'tight']
 const text = (description: string) => ({ type: 'string', description })
 const tool = (name: string, description: string, properties: Record<string, object>, required = Object.keys(properties)): Tool => ({ name, description, inputSchema: { type: 'object', properties, required } })
 export const HANDS = [
   tool('open_page', 'Opens a public web page as a person sees it. Gives its title, text, links, the addresses of its pictures and logos, its main colours and fonts, and pictures of the page itself, saved in the film folder for you to look at.', { url: text('The full address, with https://') }),
   tool('save_from_web', `Saves a picture, SVG, video, sound or font from the web in the film folder, as ${FROM_WEB}/<name>. Gives its path, kind and size.`, { url: text('Its full address, as open_page gave it'), name: text('A short name for it, such as logo') }),
   tool('see_clip', 'Draws one clip (Scene) of the film as it is saved now, and lays pictures of it in the film folder for you to look at. Says what is wrong when it does not draw.', { file: text('The page of the clip, such as first-pour.html'), times: { type: 'array', items: { type: 'number' }, maxItems: 6, description: 'The seconds in the clip to see, up to 6' } }),
+  tool('cut_silences', 'Cuts the pauses out of what is said in one clip of the film, as the button Cut the silences does. Changes project.json. Use it only when the user asks for it. Says how much was cut, or why nothing was.', { file: text('The page of the clip, such as talk.html'), tightness: { type: 'string', enum: STEPS, description: 'How much goes. normal unless the user asks for less (relaxed) or for more (tight)' } }, ['file']),
 ]
 
 /** Said to the AI, which can do better. */
@@ -62,9 +65,11 @@ export type Round = { free: boolean; hears: (e: AgentEvent) => void }
 /** A Scene as KapeCut drew it. pictures: JPEGs at those of the times that could be drawn. wrong: what is, in words for the AI. */
 export type SeenClip = { total: number | null; pictures: { time: number; jpeg: Uint8Array }[]; wrong: string[] }
 export type See = (file: string, times: number[], stop: AbortSignal) => Promise<SeenClip | null>
+/** Cuts the pauses of a clip in the open film. What came of it, in words for the AI; null: it could not now. */
+export type CutSilences = (file: string, step: Step) => Promise<string | null>
 
-/** For one Run on one Project. said: all the user wrote so far. see: draws a Scene; null: it could not now. */
-export async function openHands(o: { project: string; web: Web; see?: See; said: () => string[]; stop: AbortSignal }) {
+/** For one Run on one Project. said: all the user wrote so far. see: draws a Scene; null: it could not now. silences: cuts the pauses of a clip. */
+export async function openHands(o: { project: string; web: Web; see?: See; silences?: CutSilences; said: () => string[]; stop: AbortSignal }) {
   let round: Round = { free: false, hears: () => {} }
   const known = new Set<string>()
   const know = (address: string) => {
@@ -84,6 +89,12 @@ export async function openHands(o: { project: string; web: Web; see?: See; said:
     const path = join(o.project, file)
     if (!staysUnder(o.project, path)) throw new Error(`${file} leads out of the Project`)
     return path
+  }
+  /** The page of a clip that is there. */
+  const clipPage = (file: unknown) => {
+    if (typeof file !== 'string' || !/^[^.\\/][^\\]*\.html?$/i.test(file) || !staysUnder(o.project, join(o.project, file)) || !inside(o.project, join(o.project, file))) throw new Wrong('Name the page of one clip in the film folder, such as first-pour.html.')
+    if (!existsSync(join(o.project, file))) throw new Wrong(`There is no ${file}.`)
+    return file
   }
   rmSync(inHome(SEEN), { recursive: true, force: true }) // of the last Run. Those of pages stay: a Scene may draw one
   /** Keeps pictures under names that are not taken. */
@@ -138,9 +149,8 @@ export async function openHands(o: { project: string; web: Web; see?: See; said:
       round.hears({ kind: 'does', what: 'gets', file })
       return JSON.stringify(got)
     },
-    see_clip: async ({ file, times }) => {
-      if (typeof file !== 'string' || !/^[^.\\/][^\\]*\.html?$/i.test(file) || !staysUnder(o.project, join(o.project, file)) || !inside(o.project, join(o.project, file))) throw new Wrong('Name the page of one clip in the film folder, such as first-pour.html.')
-      if (!existsSync(join(o.project, file))) throw new Wrong(`There is no ${file}.`)
+    see_clip: async ({ file: given, times }) => {
+      const file = clipPage(given)
       const at = (Array.isArray(times) ? times : []).map(Number).filter((t) => Number.isFinite(t) && t >= 0).slice(0, MOST_TIMES)
       if (!at.length) throw new Wrong('Give times: up to 6 seconds in the clip.')
       round.hears({ kind: 'does', what: 'sees', file })
@@ -148,6 +158,14 @@ export async function openHands(o: { project: string; web: Web; see?: See; said:
       if (!seen) throw new Wrong('KapeCut could not draw it now. Go on: it checks every clip after you end.')
       const files = await keep((n) => `${SEEN}/${file.replace(/\.html?$/i, '').replace(/[^\p{L}\p{N}-]+/gu, '-')}-${n}.jpg`, seen.pictures.map((p) => p.jpeg))
       return JSON.stringify({ file, seconds: seen.total, pictures: seen.pictures.map((p, i) => ({ time: p.time, file: files[i] })), wrong: seen.wrong })
+    },
+    cut_silences: async ({ file: given, tightness = 'normal' }) => {
+      const [file, step] = [clipPage(given), STEPS.find((s) => s === tightness)]
+      if (!step) throw new Wrong(`tightness is one of ${STEPS.join(', ')}.`)
+      round.hears({ kind: 'does', what: 'cuts', file })
+      const said = await clipsInTurn(async () => o.silences?.(file, step) ?? null)
+      if (!said) throw new Wrong('KapeCut could not cut it now. Tell the user to pick the clip and press Cut the silences.')
+      return said
     },
   }
   /** Never rejects: what went wrong is for the AI to read. */

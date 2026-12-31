@@ -5,7 +5,7 @@ had drawn it. Now it searches the web, opens pages, takes files from there and l
 
 ## Three tools of KapeCut's own
 
-`src/main/hands`: `open_page` (text, links, pictures, colours, fonts, and pictures of the page), `save_from_web` (a file in `from-web/`) and `see_clip` (a Scene as it is saved now).
+`src/main/hands`: `open_page` (text, links, pictures, colours, fonts, and pictures of the page), `save_from_web` (a file in `from-web/`) `see_clip` (a Scene as it is saved now) and `cut_silences` (the pauses of a clip, by the button's own function: ADR 0040).
 Every AI has the same three, whatever its maker gives it. The study of a video (#117) has none of them, and no search.
 
 - **A server of the Model Context Protocol, one for each Run**, on 127.0.0.1 at a port of the moment. It answers only with a token made for that Run, to its own name as Host and

@@ -71,7 +71,7 @@ test('a command says what it is for in the words of the AI, when it gave any', (
   expect(at(hear('claude', start, { kind: 'readies' }), 2).label).toBe('Preparing a command')
 })
 
-type Hand = 'opens' | 'searches' | 'gets' | 'sees'
+type Hand = 'opens' | 'searches' | 'gets' | 'sees' | 'cuts'
 const hand = (what: Hand, file: string | null = null, kind: 'does' | 'begins' = 'does') => ({ kind, what, file }) as Said
 
 test('on the web it says where it is and what it gets, in plain words, and which clip it looks at', () => {
@@ -84,6 +84,7 @@ test('on the web it says where it is and what it gets, in plain words, and which
   expect(now(hand('gets', 'from-web/shop-front.jpg'))).toBe('Getting “shop front”')
   expect(now(hand('gets'))).toBe('Getting a file from the web')
   expect(now(hand('sees', 'b.html'))).toBe('Looking at clip 2')
+  expect(now(hand('cuts', 'b.html'))).toBe('Cutting the pauses in clip 2')
   expect(now(reads('.kapecut/web/brewedops.com-1.jpg'))).toBe('Looking at pages on the web')
   expect(now(begins('.kapecut/found.md'))).toBe('Writing down what it found')
   expect(at(hear('claude', start, hand('sees', 'b.html')), 3, film).tag).toBe('looking at clip 2')
