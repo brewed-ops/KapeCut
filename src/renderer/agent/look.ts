@@ -302,9 +302,9 @@ function openFilm(job: LookJob, urlOf: (file: string) => string) {
         } catch {
           return list
         }
-        // One that hides half of the picture and more is there to hide it. Lines, arrows and ticks are drawn at the words they are about.
+        // One that hides half of the picture and more is there to hide it. Beside a speaker who is cut out the film shows (ADR 0033). Lines, arrows and ticks are drawn at the words they are about.
         const things = on.flatMap(({ o, box }): Word[] =>
-          o.kind === 'words' || (o.kind === 'shape' && !['box', 'circle'].includes(String(o.shape))) || box.w * box.h > (size.w * size.h) / 2 ? [] : [{ text: o.label ?? o.file?.split('/').pop() ?? String(o.shape), box, size: 0, by: 'over', what: o.kind }])
+          o.kind === 'words' || o.cut || (o.kind === 'shape' && !['box', 'circle'].includes(String(o.shape))) || box.w * box.h > (size.w * size.h) / 2 ? [] : [{ text: o.label ?? o.file?.split('/').pop() ?? String(o.shape), box, size: 0, by: 'over', what: o.kind }])
         const now = [...page.words.lines().filter((w) => w.by), ...things]
         if (!layout.mixAt(t)) list.push({ sceneTime: layout.locate(t).sceneTime, words: atRest(now, before) })
         before = now
