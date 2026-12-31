@@ -114,6 +114,6 @@ with the held camera from 40.5 to 39.4%, on the man from 4.70 to 4.62%; the man'
 **A poor cut is said, never hidden.** "Rough" is more than 30% of the still pixels at the edge jumping. In the app the dark room, which looks good, has 21%, the curly hair 38%, the held camera 47%. The first look takes 4 Frames at 5 places: over all the places it could have looked at, that gave 19 to 24% for
 the dark room and at least 34% for the other two. With 2 Frames a place it warned wrongly. No person in most of these places, as with KAPE, and nothing is made.
 
-**Time**, on the same Mac: 58 seconds for 9 seconds of 1080 x 1920 at 30 a second, so about 6 and a half minutes for a minute; 10 seconds for 3 seconds of 720 x 1280 at 24. The file has 66 MB a minute at 1080p.
+**Time**, on the same Mac: 58 seconds for 9 seconds of 1080 x 1920 at 30 a second, so about 6 and a half minutes for a minute; 99 seconds while other work kept the Mac busy (it had said "about a minute"). 3 seconds of 720p at 24 took 10 to 28. The still comes after 11 to 13 seconds on the busy Mac. The file has 66 MB a minute at 1080p.
 
 **Not built:** the button for a clip that lies on top of the film, and Careful. **Not measured:** Windows, weak computers, clips over 9 seconds, several people.
