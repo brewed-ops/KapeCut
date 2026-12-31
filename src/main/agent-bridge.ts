@@ -2,7 +2,7 @@ import { appendFileSync, mkdtempSync, realpathSync, rmSync, statSync, writeFileS
 import { homedir, tmpdir } from 'node:os'
 import { join, relative } from 'node:path'
 import { runAgent, type Run } from './agent-run'
-import { agentArgs, agentEnv, agyAgent, agyGoesOn, agySays, agyWall, CALLED, claudeSettings, effortEnv, failed, logLine, readsLimited, PROGRAMS, realFolders, RUNNABLE, scrub, sharedTools, signInNames, toolFolders, type AgentAside, type AgentEvent, type AgentName, type End, type Reach } from './agents'
+import { AGY_SERVERS, agentArgs, agentEnv, agyAgent, agyGoesOn, agySays, agyWall, CALLED, claudeSettings, effortEnv, failed, logLine, readsLimited, PROGRAMS, realFolders, RUNNABLE, scrub, sharedTools, signInNames, toolFolders, type AgentAside, type AgentEvent, type AgentName, type End, type Reach } from './agents'
 import { handle } from './app-sender'
 import { versionOf } from './connect'
 import { openAsks, putState, readState, scenesNow, type Asks } from './film/files'
@@ -142,8 +142,8 @@ export function handleAgent(o: { project: () => string | null; data: string; rea
     const can: Reach = { project: folder, tmp, reads, tools: windows ? [] : [...toolFolders(programs, homedir(), real), ...(agent === 'codex' ? sharedTools() : [])] }
     const limited = agent === 'codex' && readsLimited(HOST, await versionOf(agent, program), can)
     if (agent === 'agy') {
-      agyAgent(tmp)
-      const args = ['-p', agyWall(named, program), program, ...agentArgs(agent, HOST, settings, job, can)]
+      agyAgent(tmp, HOST)
+      const args = ['-p', agyWall(named, program, real(join(homedir(), AGY_SERVERS))), program, ...agentArgs(agent, HOST, settings, job, can)]
       return runAgent({ agent, program: '/usr/bin/sandbox-exec', args, env: agentEnv(agent, process.env, tmp) as NodeJS.ProcessEnv, project: folder, cwd: tmp, text: agySays(`${await agyBegins(folder, reads)}\n\n${text}`), more: (line) => agyGoesOn(line, folder), on: (e) => (log(agent, e), on(e)), aside, alive })
     }
     if (agent === 'claude') writeFileSync(settings, JSON.stringify(claudeSettings(HOST, can, signInNames(agent, process.env)), null, 2))

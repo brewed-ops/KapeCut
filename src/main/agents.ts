@@ -286,16 +286,21 @@ function agyArgs({ project, reads }: Reach, os: Os): string[] {
   }
   return ['--input-format', 'stream-json', '--output-format', 'stream-json', '--mode=accept-edits', '--settings', JSON.stringify({ permissions }), '--agent', AGENT, '--disable-slash-commands', '--no-server']
 }
-/** Written to the temp folder it works in: with this it has these three tools and no other. No rule takes its web search or its helpers away. */
+/**
+ * Written to the temp folder it works in: with this it has these three tools. No rule takes its web search or its helpers away. What the owner's own servers
+ * have to read is open to it all the same: on a Mac the wall sees to it that there are none, on Windows a hook of ours says no to all that is of a server.
+ */
 const AGENT = 'kapecut-files'
-export function agyAgent(tmp: string) {
+export function agyAgent(tmp: string, os: Os) {
   const dir = join(tmp, '.agents', 'agents')
   mkdirSync(dir, { recursive: true })
   writeFileSync(join(dir, `${AGENT}.md`), `---\nname: ${AGENT}\ndescription: Works on the files of one folder.\ntools:\n${Object.keys(AGY_TOOLS).map((t) => `  - ${t}\n`).join('')}---\nYou work on the files of one folder.\n`)
+  if (os === 'win') writeFileSync(join(tmp, '.agents', 'hooks.json'), JSON.stringify({ kapecut: { PreToolUse: [{ matcher: '.*(mcp|resource).*', hooks: [{ type: 'command', command: 'echo {"decision":"deny","reason":"Closed"}' }] }] } }))
 }
-/** The second wall round it, a Mac's own: it starts no other program, so none of the owner's hooks and servers either. `security` is how it reads its own sign-in. */
-export const agyWall = (program: string, real: string) =>
-  `(version 1)(allow default)(deny process-exec*)(allow process-exec* ${[...new Set([program, real, '/usr/bin/security'])].map((p) => `(literal ${JSON.stringify(p)})`).join(' ')})`
+/** The second wall round it, a Mac's own: it starts no other program, so none of the owner's hooks and servers either, and it cannot open a list of servers, as those on the web need no program. servers: where the owner's own list really is. `security` is how it reads its own sign-in. */
+export const agyWall = (program: string, real: string, servers: string) =>
+  `(version 1)(allow default)(deny process-exec*)(allow process-exec* ${[...new Set([program, real, '/usr/bin/security'])].map((p) => `(literal ${JSON.stringify(p)})`).join(' ')})(deny file-read-data (literal ${JSON.stringify(servers)}) (regex #"/(mcp_config|[.]?mcp)[.]json$"))`
+export const AGY_SERVERS = join('.gemini', 'config', 'mcp_config.json')
 /** One message to it. */
 export const agySays = (content: string) => `${JSON.stringify({ event: 'user', message: { content } })}\n`
 /** What it is told once it wanted a file that is closed to it: that ends its turn without a word, and it would leave the work there. null: it ended by itself. */

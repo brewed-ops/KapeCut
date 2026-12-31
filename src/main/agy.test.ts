@@ -49,19 +49,23 @@ test('it may write in the Project and read the instructions, runs nothing, and i
   expect(itsEnv('agy', { HOME: '/h', GEMINI_API_KEY: 'x', GOOGLE_APPLICATION_CREDENTIALS: 'x' })).toEqual({ HOME: '/h', NoDefaultCurrentDirectoryInExePath: '1' })
 })
 test('it is told to have tools for files and no other', () => {
-  agyAgent(root)
+  agyAgent(root, 'mac')
   const args = agentArgs('agy', 'mac', '', 'film', { project: '/films/one', tmp: root, reads: [], tools: [] })
   const name = args[args.indexOf('--agent') + 1]
   expect(readFileSync(join(root, '.agents/agents', `${name}.md`), 'utf8')).toContain(`---\nname: ${name}\ndescription: Works on the files of one folder.\ntools:\n  - read_file\n  - write_file\n  - edit_file\n---\n`)
 })
 test.runIf(process.platform === 'darwin')('the wall lets it run and nothing it would start', () => {
-  const wall = agyWall('/bin/sh', '/bin/sh')
+  const wall = agyWall('/bin/sh', '/bin/sh', '/none')
   const run = (line: string) => execFileSync('/usr/bin/sandbox-exec', ['-p', wall, '/bin/bash', '-c', line], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] })
   expect(() => run('echo hi')).toThrow() // another program
-  const sh = (line: string) => execFileSync('/usr/bin/sandbox-exec', ['-p', agyWall('/bin/bash', '/bin/bash'), '/bin/bash', '-c', line], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] })
+  const sh = (line: string) => execFileSync('/usr/bin/sandbox-exec', ['-p', agyWall('/bin/bash', '/bin/bash', join(root, 'list')), '/bin/bash', '-c', line], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] })
   expect(sh('echo hi')).toBe('hi\n')
   expect(() => sh(`/usr/bin/touch '${join(root, 'ran')}'`)).toThrow()
   expect(existsSync(join(root, 'ran'))).toBe(false)
+  for (const list of ['list', 'mcp_config.json', '.mcp.json', 'other.json']) writeFileSync(join(root, list), 'x\n')
+  const reads = (list: string) => () => sh(`read -r line < '${join(root, list)}'; echo $line`)
+  for (const list of ['list', 'mcp_config.json', '.mcp.json']) expect(reads(list)().trim(), list).toBe('')
+  expect(reads('other.json')()).toBe('x\n')
 })
 test('a closed file ends its turn without a word: it is told to go on, and what it says last is the end', async () => {
   const project = join(root, 'film')
