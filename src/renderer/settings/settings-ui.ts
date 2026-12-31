@@ -4,7 +4,8 @@ import { setIdleMinutes } from '../agent/status-ui'
 import { ais, lookAis, onAis } from '../connect/ais'
 import { connect } from '../connect/connect-ui'
 import { opensAis } from '../connect/pick-ui'
-import { pickSays } from '../connect/words'
+import { wireAccounts } from '../connect/accounts-ui'
+import { accountSays, pickSays } from '../connect/words'
 import { $, errorText } from '../dom'
 import { icon } from '../icons'
 import { provide } from '../menus/commands'
@@ -38,13 +39,14 @@ export function wireSettings(recent: HTMLElement[], settings: Settings) {
     const now = ais()
     if (!now) return
     const { name, not, act } = pickSays(now)
-    $('your-ai').textContent = now.used ? `${name}, ${now.used === 'key' ? 'with your key' : 'signed in'}` : not ? `${name}, ${not}` : name
+    $('your-ai').textContent = now.used ? `${name}, ${now.used === 'key' ? 'with your key' : accountSays(now, now.used) || 'signed in'}` : not ? `${name}, ${not}` : name
     change.textContent = act
     $('your-key').textContent = now.key ? now.key.name === now.key.model ? now.key.model : `${now.key.name}, model ${now.key.model}` : 'None. For an AI service where you make a key.'
     key.textContent = now.key ? 'Change' : 'Add'
   }
   const showAi = () => lookAis().catch((e) => ($('your-ai').textContent = `KapeCut could not look: ${errorText(e)}`))
   opensAis(change, { says: say })
+  wireAccounts($('accounts'), say)
   onAis(drawAi)
   drawAi()
   provide({ settings: { run: open } })

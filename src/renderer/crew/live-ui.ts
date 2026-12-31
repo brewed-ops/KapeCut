@@ -12,9 +12,10 @@ import type { Size } from '../viewer/project'
 import { lineStep } from './activity'
 import { crew } from './crew-ui'
 import { crewLog } from './log-ui'
-import { clamp, type CursorId, type Goal, type Point } from './motion'
+import { clamp, type CursorId, type Goal } from './motion'
 import { asLine, type Line } from './rows'
-import { pageName, short } from './show'
+import { inSight } from './carried'
+import { atPart, pageName, short } from './show'
 import type { Unsaved } from './unsaved-ui'
 import { atCheck, heardWork, sceneOf, type Check, type Work } from './work'
 import { gather, meet, nextBeat, partOf, quiet, savedStep, type Film, type Past, type Step, type Target } from './steps'
@@ -27,8 +28,10 @@ const LOST = 5000 // ms it may take to get there
 const MAX_LINES = 200
 const NEAR = 14 // px from its place, drift included: it has arrived
 const TAG = 74 // px a name tag takes beside its arrow, so on the last clips it stays off the panel next door
-const FOLLOWS = 180 // ms in which a hand gets most of the way to the letter that is written
+const FOLLOWS = 50 // ms in which a hand gets most of the way along the line to the letter that is written
 const CALM = 700 // ms the Stage stays on a Scene while KapeCut checks them
+const LINE_FROM = 44 // px into the Code panel a line starts
+const PULL = 20 // px it pulls from where it takes hold
 const HOLD = 1600 // ms a cursor works the end of a clip it has come to, then it rests there
 
 type Rect = Pick<DOMRect, 'left' | 'top' | 'right' | 'bottom'>
@@ -59,29 +62,34 @@ type Follow = {
 /** What the Code panel shows of a page that is being written (code/code-ui.ts). It is there before the film is. */
 type Pen = { write(file: string, text: string, over?: string): void; written(file: string): void; bring(file: string): unknown; drop(): void; caret(): DOMRect | undefined; writing(): string | undefined }
 
-/** The middle of what shows of a thing in the box it scrolls in; the box's nearest edge once it is scrolled away. */
-function middle(thing: Rect | undefined, box: Element, across = 0.5): Point | undefined {
+/** What shows of a thing in the box it scrolls in; undefined once it is scrolled away. */
+function inBox(thing: Rect | undefined, box: Element) {
   const b = box.getBoundingClientRect()
   if (!thing || !b.width || !b.height) return // not on screen
-  const [l, r] = [thing.left, thing.right].map((x) => clamp(x, b.left + 4, b.right - 4))
-  const [t, m] = [thing.top, thing.bottom].map((y) => clamp(y, b.top + 4, b.bottom - 4))
-  return { x: l + (r - l) * across, y: (t + m) / 2 }
+  const seen = { l: Math.max(thing.left, b.left), r: Math.min(thing.right, b.right), t: Math.max(thing.top, b.top), b: Math.min(thing.bottom, b.bottom) }
+  return seen.r < seen.l || seen.b < seen.t ? undefined : seen
+}
+/** The middle of that. */
+function middle(thing: Rect | undefined, box: Element, across = 0.5): Goal | undefined {
+  const seen = inBox(thing, box)
+  return seen && { x: seen.l + (seen.r - seen.l) * across, y: (seen.t + seen.b) / 2, held: () => seen }
 }
 
 const inList = (list: string, file: string) => {
   const tile = $(list).querySelector(`:scope > [data-file="${CSS.escape(file)}"]`)
   return tile ? middle(tile.getBoundingClientRect(), $(list)) : undefined
 }
-/** The tab of a panel that sits behind another: what is on it now is not to be seen. */
-const tabOf = (panel: string) => {
-  if (!$(panel).classList.contains('behind')) return
+/** The tab of a panel, where what is on it now is not to be seen; with no tab in sight, the button that opens Your Crew. */
+const tabOf = (panel: string, behind = $(panel).classList.contains('behind')) => {
+  if (!behind) return
   const tab = [...document.querySelectorAll(`[role="tab"][aria-controls="${panel}"]`)].find((t) => t.checkVisibility({ visibilityProperty: true }))
-  return tab && middle(tab.getBoundingClientRect(), tab)
+  const at = tab ?? $('your-crew')
+  return middle(at.getBoundingClientRect(), at)
 }
 /** A file's tile: in the Library, or among the Scenes. */
 const tile = (file: string) => {
   const listed = $('file-list').querySelector(`:scope > [data-file="${CSS.escape(file)}"]`)
-  return (listed && tabOf('files')) ?? inList('file-list', file) ?? inList('scene-list', file)
+  return (listed && tabOf('files')) ?? inList('file-list', file) ?? inList('scene-list', file) ?? (listed ? tabOf('files', true) : undefined)
 }
 
 /**
@@ -99,11 +107,10 @@ export function wireLive(opened: number, cursors: boolean) {
   /** The end of a Part's clip, in its own row. Before the Scene has the Part, and with the Lanes hidden: its moment there. */
   const clipEnd = (t: Extract<Target, { on: 'part' }>): Goal | undefined => {
     const part = partOf(follow.parts(), t)
-    const lane = $('part-lanes').querySelector(`:scope > [data-lane="${t.lane}"]`)
     const clip = part && follow.clip(part)
     if (clip) {
-      const x = Math.max((clip.left + clip.right) / 2, Math.min(clip.right - 6, $('tl-scroll').getBoundingClientRect().right - TAG))
-      return middle({ ...clip, left: x, right: x }, $('tl-scroll'))
+      const seen = inBox(clip, $('tl-scroll'))
+      return seen && { x: Math.max((seen.l + seen.r) / 2, Math.min(clip.right - 6, $('tl-scroll').getBoundingClientRect().right - TAG)), y: (seen.t + seen.b) / 2, held: () => seen }
     }
     const rows = follow.rows()
     const time = part ? part.start : t.at === undefined ? NaN : follow.timeOf(t.scene, t.at)
@@ -112,9 +119,8 @@ export function wireLive(opened: number, cursors: boolean) {
     const strip = $('strips').children[i]?.getBoundingClientRect()
     if (!strip) return tile(t.scene) // not in the film yet
     const x = strip.left + strip.width * (Number.isFinite(time) ? clamp((time - rows[i].start) / (rows[i].end - rows[i].start || 1)) : 0.5)
-    const { top, bottom } = lane?.getBoundingClientRect() ?? strip
-    const place = middle({ left: x, right: x, top, bottom }, $('tl-scroll'))
-    return place && { ...place, clip: part ? undefined : null } // nothing to hold yet: it floats there
+    const seen = inBox(strip, $('tl-scroll'))
+    return seen && x >= seen.l && x <= seen.r ? { x, y: (seen.t + seen.b) / 2, held: () => seen } : tile(t.scene) // on its Scene, at that moment
   }
 
   // Asked on every Frame: the Timeline and the lists are drawn anew while a save loads, and scroll.
@@ -123,12 +129,14 @@ export function wireLive(opened: number, cursors: boolean) {
     if (t.on === 'part') return clipEnd(t)
     if (t.on === 'box') {
       const [{ scene, size }, stage] = [follow.stage(), $('stage').getBoundingClientRect()]
-      const box = scene === t.scene ? partOf(follow.parts(), t)?.box : undefined
-      return box && stage.width ? { x: stage.left + ((box.x + box.w * 0.94) / size.w) * stage.width, y: stage.top + ((box.y + box.h * 0.8) / size.h) * stage.height } : null
+      const part = scene === t.scene ? partOf(follow.parts(), t) : undefined
+      if (!part?.box || !stage.width) return null
+      const [k, { x, y, w, h }] = [stage.width / size.w, part.box]
+      return atPart({ x: stage.left, y: stage.top, w: stage.width, h: stage.height }, { key: part.id ?? part.label, lane: part.lane, box: { l: x * k, r: (x + w) * k, t: y * k, b: (y + h) * k } })
     }
     if (t.on === 'strip') {
-      const strips = [...$('strips').children]
-      const name = (el: Element) => el.firstElementChild?.textContent ?? ''
+      const strips = [...$('strips').children] as HTMLElement[]
+      const name = (el: HTMLElement) => el.dataset.file ?? ''
       const el = 'scene' in t ? strips.find((s) => name(s) === t.scene) : (strips.find((s) => !t.newTo.includes(name(s))) ?? strips.find((s) => s.hasAttribute('aria-current')))
       return middle(el?.getBoundingClientRect(), $('tl-scroll'))
     }
@@ -139,7 +147,7 @@ export function wireLive(opened: number, cursors: boolean) {
     if (t.on === 'sound') return middle($('lanes').querySelector(`[aria-label="${CSS.escape(`${t.file} start`)}"]`)?.getBoundingClientRect(), $('tl-scroll')) ?? tile(t.file)
     if (t.on === 'note') {
       const row = t.n === undefined ? undefined : $('note-list').querySelector(`:scope > [data-n="${t.n}"]`)
-      return tabOf('notes') ?? middle(row?.getBoundingClientRect(), $('note-list')) ?? middle($('notes').getBoundingClientRect(), $('notes'))
+      return tabOf('notes') ?? middle(row?.getBoundingClientRect(), $('note-list')) ?? tabOf('notes', true) ?? null
     }
     return tile(t.file)
   }
@@ -156,7 +164,7 @@ export function wireLive(opened: number, cursors: boolean) {
         if (homing.has(id)) stay(id, STAY)
       }
       // At a clip it takes hold and pulls at its end for a moment, as in a Replay build, then it lets go
-      return last && target.on === 'part' && last.clip === undefined && landed && performance.now() - landed < HOLD ? { ...last, clip: 'end' } : last
+      return last && target.on === 'part' && last.clip === undefined && landed && performance.now() - landed < HOLD ? { ...last, x: Math.max(last.held?.()?.l ?? 0, last.x - PULL), clip: 'end' } : last
     })
   }
 
@@ -171,27 +179,31 @@ export function wireLive(opened: number, cursors: boolean) {
     const file = sceneOf(w, follow.film().scenes)
     const strip = strips.find((el) => el.dataset.file === file && !el.classList.contains('off'))
     const edge = $('timeline').getBoundingClientRect().right
-    const on = (r: DOMRect, within: DOMRect): Goal => {
+    const on = (el: Element, within: DOMRect): Goal => {
+      const r = el.getBoundingClientRect()
       const [left, right] = [Math.max(r.left, within.left) + 10, Math.min(r.right, within.right) - 12]
-      return { x: clamp(left + Math.min((right - left) * 0.5, 90), within.left + 6, within.right - 12), y: r.top + r.height * 0.55, above: true, edge }
+      return { x: clamp(left + Math.min((right - left) * 0.5, 90), within.left + 6, within.right - 12), y: r.top + r.height * 0.55, above: true, edge, held: () => inSight(el, $('timeline')) }
     }
     if (strip) {
-      const goal = on(strip.getBoundingClientRect(), box)
+      const goal = on(strip, box)
       return goal.y > box.top && goal.y < box.bottom ? goal : (inList('scene-list', strip.dataset.file!) ?? null) // scrolled away: at its tile
     }
     const comes = [...document.querySelectorAll<HTMLElement>('#to-come:not([hidden]) > li, #to-come-first:not([hidden]) > li')]
     const next = comes.find((el) => el.dataset.file === w.last) ?? comes[0]
     const panel = $('timeline').getBoundingClientRect()
-    if (next) return on(next.getBoundingClientRect(), box.width ? box : panel)
-    const r = strips.filter((el) => !el.classList.contains('off')).at(-1)?.getBoundingClientRect()
-    if (r && box.width) return { x: Math.min(r.right + 14, box.right - 14), y: r.top + r.height * 0.55, above: true, edge }
-    if (!panel.width) return null
-    const waits = $('tl-waiting').getBoundingClientRect()
-    return { x: panel.left + panel.width * 0.4, y: Math.min(panel.bottom - 30, Math.max(waits.bottom + 24, panel.top + panel.height * 0.6)), edge }
+    if (next) return on(next, box.width ? box : panel)
+    const last = strips.filter((el) => !el.classList.contains('off')).at(-1)
+    const r = last?.getBoundingClientRect()
+    if (last && r && box.width) return r.right > box.left && r.right - 6 < box.right ? { x: r.right - 6, y: r.top + r.height * 0.55, above: true, edge, held: () => inSight(last, $('tl-scroll')) } : null
+    // An empty Timeline: at the words that say what comes there
+    const words = new Range()
+    words.selectNodeContents($('tl-waiting'))
+    const said = inBox(words.getBoundingClientRect(), $('timeline'))
+    return $('tl-waiting').checkVisibility() && said ? { x: said.l + 2, y: said.b - 2, edge, held: () => said } : null
   }
   const toWork = (id: CursorId) => {
     atWork.add(id)
-    let tip: (Point & { at: number }) | undefined // the last letter runs along its line many times a second: the hand is where it has been of late, and on it once it stands
+    let tip: { x: number; at: number } | undefined // the last letter runs along its line many times a second: the hand is on that line, and on the letter once it stands
     crew.send(id, () => {
       if (!work) return null
       if (id !== 'code') return bench(work)
@@ -199,8 +211,8 @@ export function wireLive(opened: number, cursors: boolean) {
       if (!at) return null
       const [x, y] = [clamp(at.x, box.left + 8, box.right - 10), clamp(at.y + 9, box.top + 30, box.bottom - 12)]
       const k = tip ? 1 - Math.exp((tip.at - now) / FOLLOWS) : 1
-      tip = { x: tip ? tip.x + (x - tip.x) * k : x, y: tip ? tip.y + (y - tip.y) * k : y, at: now }
-      return { x: tip.x, y: tip.y, edge: innerWidth }
+      tip = { x: tip ? tip.x + (x - tip.x) * k : x, at: now }
+      return { x: tip.x, y, edge: innerWidth, held: () => ({ l: Math.min(x, box.left + LINE_FROM), r: x, t: y - 9, b: y + 9 }) }
     })
   }
   /** Who the work is with now is out, the others go home. One that is at a save just made comes when it is done there. */
@@ -239,13 +251,15 @@ export function wireLive(opened: number, cursors: boolean) {
     if (!follows() || follow.playing() || follow.carrying() || !work) return
     if (work.id === 'review' && work.home.on === 'scene') return // a look at what one small change did
     const scene = sceneOf(work, follow.film().scenes)
-    if (scene === went) return
+    if (scene === went || (scene && scene === left)) return
+    left = undefined
     // A check may be through a Scene in no time: the picture does not flicker along
     if (work.id === 'review' && performance.now() - wentAt < CALM) return
     if (scene) follow.go(scene)
     ;[went, wentAt] = [scene, performance.now()]
   }
   let went: string | undefined // where it was taken last: within a Scene the playhead stays
+  let left: string | undefined // the Scene that was in hand as a new one came in: the playhead stays at the new one until there is work there again
   let wentAt = -Infinity
   const show = () => {
     if (typed && follows() && !follow.playing()) {
@@ -266,7 +280,7 @@ export function wireLive(opened: number, cursors: boolean) {
     if (!work) return
     following = true
     sessionStorage.removeItem(kept(work.run))
-    went = undefined
+    went = left = undefined
     show()
     arrange()
   })
@@ -285,6 +299,7 @@ export function wireLive(opened: number, cursors: boolean) {
     const was = work
     work = heardWork(was, news, follow.film().scenes)
     if (work && was?.run !== work.run) [following, typed, went] = [!sessionStorage.getItem(kept(work.run)), undefined, undefined], wrote.clear(), sessionStorage.getItem(seen(work.run))?.split('\n').forEach((f) => wrote.add(f))
+    if ('file' in news && news.file === left) left = undefined
     if (news.kind === 'begins') typed = undefined
     if (news.kind === 'types') typed = { file: news.file, over: news.over ?? typed?.over, text: (typed?.file === news.file ? typed.text : '') + news.text }
     if (news.kind === 'types') show()
@@ -439,6 +454,8 @@ export function wireLive(opened: number, cursors: boolean) {
     /** The playhead goes through a new Scene now: its code is seen too, quickly when nobody saw it being written. */
     enters(file: string) {
       went = file
+      left = work ? sceneOf(work, follow.film().scenes) : undefined
+      if (left === file) left = undefined
       if (!wrote.has(file) && !typed) void pen.bring(file)
       wrote.add(file)
     },

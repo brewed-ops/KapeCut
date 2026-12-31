@@ -1,3 +1,4 @@
+import { clipName } from '../viewer/clip-name'
 import { MEMBERS, type Member } from '../crew/motion'
 import type { Sfx } from '../crew/sounds'
 import { EASES, type PartEdit } from '../viewer/edits'
@@ -28,8 +29,8 @@ export type Film = {
   /** The page of each Scene, as text; undefined for one not read. */
   code?: readonly (string | undefined)[]
   story?: Story | null
-  /** What is out of view: of the Timeline by clip, the dots, and by sound; and of the Library by Scene. rows: how many of the list of Parts are in view. */
-  unseen?: { clips: readonly boolean[]; moves: boolean; sounds: readonly boolean[]; rows: number; tiles: readonly boolean[] }
+  /** What is out of view: of the Timeline by clip, the dots, and by sound; and of the Library by Scene. rows: how many of the list of Parts are in view. panels: those that are not in sight at all. */
+  unseen?: { clips: readonly boolean[]; moves: boolean; sounds: readonly boolean[]; rows: number; tiles: readonly boolean[]; panels: readonly ('code' | 'motion' | 'light')[] }
 }
 export type Lane = 'scenes' | PartLane
 export type Point = { x: number; y: number }
@@ -39,8 +40,11 @@ export type Room = {
   view: { w: number; h: number }
   stage: Rect
   timeline: Rect
-  left: Rect
-  right: Rect
+  /** The things the first ones wait at before the key, for those that are in sight (replay-ui.ts names them). */
+  homes: readonly Point[]
+  /** Px a letter of the code is wide, and a text on a clip. */
+  letter: number
+  wide(text: string): number
   /** Where cards come from: the Scenes' tiles, the Timeline, the panels. */
   from: readonly [Point, Point, Point]
   dock: Point
@@ -124,7 +128,8 @@ export type Plan = {
   /** The moments of the film that are shown, in Project time, in the order they are needed. */
   pictures: number[]
   views: View[]
-  marks: (Done & { mark: Mark })[]
+  /** until: the arrow that drew it has left. */
+  marks: (Done & { mark: Mark; until: number })[]
   /** The lines of code that are written, by Scene. */
   code: Map<number, (Done & { code: { scene: number; line: number; text: string } })[]>
   /** When each dot of the moves Lane is there: the Parts that begin, then the beats. */
@@ -230,7 +235,7 @@ export function planReplay(film: Film, still = false): Plan {
   const drawn = new Map(story?.drew.flatMap((d) => (d.again ? [] : [[d.key, d.save]])))
   const seenFrom = (i: number) => drawn.get(names[i]) ?? came(i) // with which save it is to be seen on the Stage
   const clips: Clip[] = [
-    ...scenes.map((s) => ({ lane: 'scenes' as Lane, start: s.start, end: s.end, label: s.file })),
+    ...scenes.map((s) => ({ lane: 'scenes' as Lane, start: s.start, end: s.end, label: clipName(s.file) })),
     ...parts.map((p) => ({ lane: p.lane as Lane, start: p.start, end: p.end, label: p.label })),
   ].map((c, i) => ({ ...c, key: names[i], land: 0, flies: flies(i), work: [] }))
 
@@ -266,7 +271,7 @@ export function planReplay(film: Film, still = false): Plan {
   const steps = timed(film, clips, stepsOf({ film, clips, views, moments: moments.map((m) => m.t), here, fixes: story?.fixes ?? [], drew: story?.drew ?? [], last: LAST }), came)
   if (!still) for (const s of steps) if (s.work) clips[s.clip].work.push({ a: s.a, b: s.b, ...s.work })
   const shown = still ? views.filter((_, i) => i % 3 === 0) : views
-  const marks = still ? [] : steps.flatMap((s) => (s.mark ? [{ ...s, mark: s.mark }] : []))
+  const marks = still ? [] : steps.flatMap((s) => (s.mark ? [{ ...s, mark: s.mark, until: s.b }] : []))
   const code: Plan['code'] = new Map()
   for (const s of steps) if (s.code) code.set(s.code.scene, [...(code.get(s.code.scene) ?? []), { ...s, code: s.code }])
   for (const all of code.values()) all.forEach((s, row) => (s.on = steps.find((d) => d.what === s.what)!.on = { on: 'code', scene: s.code.scene, row })) // in the order they are written
@@ -290,6 +295,8 @@ export function planReplay(film: Film, still = false): Plan {
   })
   const lights = still ? [] : lightsOf(film, clips, steps)
   const hands = still ? [] : handsOf(steps)
+  // What an arrow rests on stays to be seen
+  for (const m of marks) for (const h of hands) for (const l of h.way) if (l.why === 'waits' && l.from.on === 'mark' && l.from.what === m.what) m.until = max(m.until, l.b)
   return { film, still, steps, clips, lines, pictures: moments.map((m) => m.t), views: shown, marks, code, dots, colours, hands, lights, cues: cuesOf(clips, film.unseen?.clips ?? [], shown, lights, hands, marks, still) }
 }
 
@@ -436,9 +443,9 @@ function handsOf(steps: readonly Done[]): Hand[] {
     else all.push({ who, jobs: [s], end: s.b })
   }
   return all.map(({ who, jobs, end }, k) => {
-    const waits = k < FIRST && jobs[0].a < 100 // round the Stage, before the key
+    const waits = k < FIRST && jobs[0].a < 100 // each at a thing of the window, before the key
     const way: Leg[] = []
-    let p: Spot = waits ? homeOf(k) : { on: 'dock' }
+    let p: Spot = waits ? { on: 'home', k } : { on: 'dock' }
     let t = waits ? 2 + k * 1.3 : max(0, jobs[0].a - TRAVEL - 2)
     const from = waits ? -Infinity : t
     for (const j of jobs) {
@@ -460,12 +467,6 @@ function handsOf(steps: readonly Done[]): Hand[] {
     return { k, who, from, until: END, big: k < 8, way }
   })
 }
-/** Where the first ones wait for the key, all round the Stage. */
-const homeOf = (k: number): Spot => {
-  const [zone, x, y] = ([['stage', 0.12, 0.86], ['left', 0.5, 0.3], ['left', 0.62, 0.12], ['stage', 0.9, 0.12], ['left', 0.55, 0.85], ['timeline', 0.86, 0.12], ['right', 0.35, 0.2], ['right', 0.3, 0.8], ['timeline', 0.3, 0.55]] as const)[k]
-  return { on: 'zone', zone, x, y }
-}
-
 const db = (x: number) => 10 ** (x / 20)
 const SCALE = [0, 3, 5, 7, 10, 12, 15, 17] // half tones
 const CHORDS = [[62, 65, 69, 72, 76, 50], [59, 65, 67, 71, 74, 55], [60, 64, 67, 71, 74, 48], [57, 60, 64, 67, 71, 57]] // the last one is its low note
@@ -580,7 +581,7 @@ export function clipAt(plan: Plan, room: Room, i: number, f: number): ClipShow |
 
 /** What is drawn round a Part on the Stage at Frame f, in window px from its middle; null: nothing. */
 export function markAt(room: Room, size: Size, m: Plan['marks'][number], f: number) {
-  if (f < m.a || f > m.b + 14) return null
+  if (f < m.a || f > m.until + 14) return null
   const k = jerk((f - m.a) / (m.b - m.a))
   const { box, grow, by, turn } = m.mark
   const { stage } = room
@@ -588,11 +589,16 @@ export function markAt(room: Room, size: Size, m: Plan['marks'][number], f: numb
   const [w, h] = [box.w * s * mix(grow[0], 1, k), box.h * s * mix(grow[1], 1, k)]
   // Its top left stays, so that the corner in the arrow's hand is what moves; one that keeps its middle is a camera's
   const [x, y] = m.who === 'camera' ? [box.x * s + (box.w * s - w) / 2, box.y * s + (box.h * s - h) / 2] : [box.x * s, box.y * s]
-  return { x: stage.x + x + by[0] * s * (1 - k) + w / 2, y: stage.y + y + by[1] * s * (1 - k) + h / 2, w, h, turn: (turn * PI * k) / 180, k, a: clamp((f - m.a) / 4) * (1 - clamp((f - m.b - 2) / 12)) }
+  return { x: stage.x + x + by[0] * s * (1 - k) + w / 2, y: stage.y + y + by[1] * s * (1 - k) + h / 2, w, h, turn: (turn * PI * k) / 180, k, a: clamp((f - m.a + 1) / 4) * (1 - clamp((f - m.until - 2) / 12)) }
 }
 
-/** A line of the Code panel, px. */
+/** A line of the Code panel, px, and where its text starts. */
 export const LINE = 17
+export const CODE_LEFT = 44
+/** So many letters of a line are written at Frame f: as far as the arrow that writes it has come. */
+export function writtenAt({ a, b, code: { text } }: Done & { code: { text: string } }, f: number) {
+  return mix(text.length - text.trimStart().length, text.length, jerk((f - a) / (b - a)))
+}
 /** How far the code has gone up by Frame f, in lines: the one that is written last is always in view. */
 export function codeUp(plan: Plan, scene: number, f: number, high: number) {
   const fits = max(1, floor(high / LINE) - 1)
@@ -619,6 +625,8 @@ export function cardAt(plan: Plan, room: Room, v: number, i: number, f: number) 
   }
 }
 
+/** A place in something that is drawn turned and larger round its middle, in window px. */
+const onto = (mid: Point, turn: number, size: number, x: number, y: number): Point => ({ x: mid.x + (x * cos(turn) - y * sin(turn)) * size, y: mid.y + (x * sin(turn) + y * cos(turn)) * size })
 /** Where a spot is at Frame f. k: how far the work there is, 0 to 1. */
 function place(plan: Plan, room: Room, spot: Spot, f: number, k: number): Point {
   const u = unit(room)
@@ -629,28 +637,30 @@ function place(plan: Plan, room: Room, spot: Spot, f: number, k: number): Point 
       return room.dock
     case 'meet':
       return { x: room.stage.x + room.stage.w / 2 + spot.x * 240 * u, y: room.stage.y + room.stage.h * 0.6 + spot.y * 330 * u }
-    case 'zone':
-      return into(room[spot.zone], 0.04 + 0.9 * spot.x, 0.05 + 0.85 * spot.y)
+    case 'home':
+      return room.homes[spot.k] ?? room.dock
     case 'card': {
       const c = cardAt(plan, room, spot.v, spot.i, max(f, plan.views[spot.v].a - 4.9 + spot.i * 3))!
-      return { x: c.x + c.w * 0.22 * c.size, y: c.y + c.h * 0.3 * c.size }
+      return onto(c, c.turn, c.size, c.w * 0.22, c.h * 0.3)
     }
     case 'mark': {
       const m = plan.marks.find((m) => m.what === spot.what)!
       const at = markAt(room, film.size, m, clamp(f, m.a, m.b))!
       const [x, y] = { corner: [at.w / 2, at.h / 2], right: [at.w / 2, at.h * 0.1], foot: [at.w * 0.12, at.h / 2], top: [-at.w / 2, -at.h / 2], along: [(k - 0.5) * at.w * 0.9, at.h * 0.25] }[spot.at]
-      return { x: at.x + x * cos(at.turn) - y * sin(at.turn), y: at.y + x * sin(at.turn) + y * cos(at.turn) }
+      return onto(at, at.turn, 1, x, y)
     }
     case 'code': {
       const r = room.code
-      if (!r) return into(room.left, 0.6, 0.3 + 0.4 * hash(spot.row))
-      const text = plan.code.get(spot.scene)?.[spot.row]?.code.text ?? ''
-      const [indent, n] = [text.length - text.trimStart().length, text.length]
-      return { x: min(r.x + r.w - 8, r.x + 46 + mix(indent, n, k) * 6.6), y: clamp(r.y + (spot.row - codeUp(plan, spot.scene, f, r.h) + 0.6) * LINE, r.y + 4, r.y + r.h - 4) }
+      if (!r) return room.dock // the panel went while it played
+      // A line that has gone up out of sight: its arrow is at the first one that is in sight
+      const up = codeUp(plan, spot.scene, f, r.h)
+      const [row, lines] = [max(spot.row, up), plan.code.get(spot.scene) ?? []]
+      const end = (i: number) => (lines[i] ? writtenAt(lines[i], f) * room.letter : 0)
+      return { x: min(r.x + r.w - 8, r.x + CODE_LEFT + mix(end(floor(row)), end(floor(row) + 1), clamp((row % 1) * 5 - 2))), y: min(r.y + (row - up + 0.6) * LINE, r.y + r.h - 4) }
     }
     case 'panel': {
       const r = { motion: room.motion, light: room.swatch(spot.k), scenes: room.tile(spot.k), parts: room.parts }[spot.panel]
-      if (!r) return into(room.right, 0.5, 0.3 + 0.3 * hash(spot.k))
+      if (!r) return room.dock
       if (spot.panel === 'motion') return into(r, 0.06 + 0.86 * k, 0.94 - 0.8 * EASES[PART_EASES[spot.k]](k))
       if (spot.panel === 'parts') return { x: r.x + r.w * mix(0.12, 0.7, k), y: min(r.y + (spot.k + 0.6) * (r as Rect & { row: number }).row, r.y + r.h - 4) }
       return into(r, 0.5, 0.6)
@@ -658,16 +668,16 @@ function place(plan: Plan, room: Room, spot: Spot, f: number, k: number): Point 
     case 'lane': {
       const r = room.lane(spot.lane, spot.row)
       const t = clamp(((f - HEARD[0]) / (HEARD[1] - HEARD[0])) * film.duration, spot.from, spot.to)
-      if (!r) return into(room.timeline, 0.06 + 0.9 * (t / film.duration), 0.96)
+      if (!r) return room.dock
       return into(r, t / film.duration, spot.lane === 'moves' && spot.row ? 0.85 : 0.5)
     }
   }
   const at = room.clip(spot.i)
-  if (!at) return { x: room.timeline.x + room.timeline.w * clamp(0.06 + (0.9 * plan.clips[spot.i].start) / film.duration), y: room.timeline.y + room.timeline.h * 0.97 }
+  if (!at) return room.dock
   const c = clipAt(plan, room, spot.i, max(f, plan.clips[spot.i].land - FLY + 0.1)) ?? REST
   const wide = at.w * (c.part - c.left)
-  const x = spot.at === 'start' ? at.w * c.left : spot.at === 'end' ? at.w * c.part : spot.at === 'body' ? at.w * c.left + min(wide * 0.6, 90 * u) : spot.at === 'along' ? at.w * mix(0.04, 0.94, k) : spot.at === 'words' ? at.w * c.left + min(wide, 6 + (c.label?.length ?? 0) * 6.2) : clamp((spot.at - plan.clips[spot.i].start) / max(1e-6, plan.clips[spot.i].end - plan.clips[spot.i].start)) * at.w
-  return { x: at.x + c.dx + x, y: at.y + c.dy + at.h * 0.6 }
+  const x = spot.at === 'start' ? at.w * c.left : spot.at === 'end' ? at.w * c.part : spot.at === 'body' ? at.w * c.left + min(wide * 0.6, 90 * u) : spot.at === 'along' ? at.w * mix(0.04, 0.94, k) : spot.at === 'words' ? at.w * c.left + min(wide, 6 + room.wide(c.label ?? plan.clips[spot.i].label)) : clamp((spot.at - plan.clips[spot.i].start) / max(1e-6, plan.clips[spot.i].end - plan.clips[spot.i].start)) * at.w
+  return onto({ x: at.x + c.dx + at.w / 2, y: at.y + c.dy + at.h / 2 }, c.turn, c.size, x - at.w / 2, at.h * 0.1)
 }
 /** For left and right: -1 to 1. */
 export const panOf = (plan: Plan, room: Room, cue: Cue) => (cue.x ? clamp((place(plan, room, cue.x, cue.at, 1).x / room.view.w - 0.5) * 1.5, -0.8, 0.8) : 0)
@@ -685,7 +695,7 @@ export function handAt(plan: Plan, room: Room, h: Hand, f: number): Point {
   if (leg.from === leg.to) {
     const work = leg.why !== 'waits' && leg.why !== 'together'
     const p = place(plan, room, leg.from, clamp(f, leg.a, leg.b), work ? jerk((f - leg.a) / (leg.b - leg.a)) : 1)
-    const sway = work ? 0 : 3.5 * u * clamp((f - leg.a) / 6)
+    const sway = work ? 0 : 2.5 * u * clamp((f - leg.a) / 6)
     return { x: p.x + sway * sin(f * 0.09 + h.k), y: p.y + sway * cos(f * 0.08 + h.k * 2) }
   }
   const k = clamp((f - leg.a) / (leg.b - leg.a))
@@ -693,6 +703,11 @@ export function handAt(plan: Plan, room: Room, h: Hand, f: number): Point {
   const [p, q] = [place(plan, room, leg.from, leg.a, 1), place(plan, room, leg.to, leg.b, 0)]
   const [dx, dy, bow] = [q.x - p.x, q.y - p.y, sin(k * PI) * leg.bow]
   return { x: p.x + dx * e - dy * bow, y: p.y + dy * e + dx * bow }
+}
+/** What an arrow is at, by its step, and whether it works on it, rests there, or is on its way to it. */
+export function doesAt(h: Hand, f: number) {
+  const { why, from, to } = legAt(h, f)
+  return { step: why, on: to, how: from !== to ? ('way' as const) : why === 'waits' || why === 'together' ? ('rest' as const) : ('work' as const) }
 }
 /** Its last tap, in Frames ago, while one can see it. */
 export function tapOf(h: Hand, f: number) {

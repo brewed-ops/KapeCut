@@ -1,6 +1,6 @@
 import { $ } from '../dom'
 import type { FilmPart } from '../viewer/parts'
-import { boxIn, clipAtRest, drawCard, drawClip } from './carried'
+import { boxIn, clipAtRest, drawCard, drawClip, seenAs } from './carried'
 import type { FilmNow, PartNow } from './changes'
 import { crew, type Turn } from './crew-ui'
 import type { Box } from './load'
@@ -24,7 +24,7 @@ export type Board = {
   clips(): { part: FilmPart; el: HTMLElement }[]
   /** Where a Part's own clip is in the window, and where it rests in the picture when that shows it now. */
   clip(part: FilmPart): Box | undefined
-  picture(part: FilmPart): { x: number; y: number } | undefined
+  picture(part: FilmPart): Goal | undefined
   /** The Part's drawing is being written: the playhead may go to where it shows. */
   look(part: FilmPart): void
   /** A save is being carried out, or the film plays: nobody else is out. */
@@ -70,6 +70,8 @@ export function wireUnsaved(board: Board) {
     track = { x: r.left, y: r.top }
   }
   const show = createShow({
+    // One that is not in the air yet is still the line of code it comes from
+    seen: (name) => seenAs(show.drawn.get(name), crew.load(OWN + name), els.get(name), $('tl-scroll')) ?? (source && show.drawn.get(name)?.as === 'card' ? { l: source.left - 40, r: source.left + 40, t: source.top - 2, b: source.bottom + 2 } : null),
     track: () => track,
     thing: (key) => things.get(key),
     stage: () => null,
@@ -140,7 +142,7 @@ export function wireUnsaved(board: Board) {
       const b = board.clip(part)
       const view = $('tl-scroll').getBoundingClientRect()
       if (!b || !inView(b, reveal.view(0))) return null // scrolled away: nobody would see it there
-      return { x: Math.min(b.r - 6, view.right - 74, Math.max(b.l + 8, b.l + (b.r - b.l) * 0.6)), y: (b.t + b.b) / 2, edge: view.right }
+      return { x: Math.min(b.r - 6, view.right - 74, Math.max(b.l + 8, b.l + (b.r - b.l) * 0.6)), y: (b.t + b.b) / 2, edge: view.right, held: () => b }
     }
     const to: CursorId = `${board.picture(part) ? 'stage' : 'timeline'}-${part.lane}`
     if (hand && hand.id !== to) (crew.say(hand.id, null), crew.home(hand.id))

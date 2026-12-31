@@ -52,9 +52,9 @@ function film(scenes: SceneEntry[] = ['a.html', 'b.html']) {
     scenes,
     page,
     given: (file) => given[file] ?? '',
-    mix: async (mix, page) => {
-      for (const side of [mix.out, mix.in]) await page(side.file).renderAt(side.sceneTime)
-      return `${mix.out.file}+${mix.in.file}`
+    mix: async ({ pictures }, page) => {
+      for (const side of Object.values(pictures)) await page(side.file).renderAt(side.sceneTime)
+      return Object.values(pictures).map(({ file }) => file).join('+')
     },
     stage: ({ file }, picture) => void did.push(`stage ${picture ?? file}`),
     taken: () => taken,
@@ -289,7 +289,7 @@ describe('what the Stage shows', () => {
     out.open()
     await first
     expect(drawn).toEqual([0.9, 1])
-    expect(pages.over).toBe('join')
+    expect(pages.over).toBe('mixed')
     await pages.show(0.1)
     expect(pages.over).toBe(undefined)
   })

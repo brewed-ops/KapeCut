@@ -4,7 +4,8 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, expect, test } from 'vitest'
 import { runAgent } from './agent-run'
-import { agentArgs, agyGoesOn, agyLives, agyOld, agySays, agyWall, itsEnv, meaning, reader, type AgentAside, type AgentEvent } from './agents'
+import { agentArgs, agyGoesOn, agyLives, agyOld, agySays, agyWall, agyWeb, itsEnv, meaning, reader, type AgentAside, type AgentEvent } from './agents'
+import { HANDS } from './hands/hands'
 
 // Google's program (ADR 0028). Its lines are as version 1.6.6 wrote them; what it may reach is tried with the real one by scripts/check-ai-reads.mjs.
 let root: string
@@ -56,6 +57,25 @@ test('it lives in a home of KapeCut’s own, with nothing of the owner’s, and 
   const env = { Path: '/bin', HOME: '/h', UserProfile: '/h', XDG_CONFIG_HOME: '/h/c', ANTIGRAVITY_X: 'x', GEMINI_API_KEY: 'x', GOOGLE_APPLICATION_CREDENTIALS: 'x' }
   expect(itsEnv('agy', env)).toEqual({ Path: '/bin', HOME: home, USERPROFILE: home, AGY_CLI_DISABLE_AUTO_UPDATE: 'true', ...(process.platform !== 'win32' && { AGY_CLI_FORCE_FILE_TOKEN_STORAGE: '1' }), NoDefaultCurrentDirectoryInExePath: '1' })
   if (process.platform !== 'win32') expect(statSync(home).mode & 0o777).toBe(0o700)
+})
+test('for a Run with the web it gets its search and KapeCut’s own tools: of no other server, and the file with the token goes', () => {
+  const home = join(root, 'google')
+  const file = join(home, '.gemini/config/mcp_config.json')
+  agyLives(home)
+  const args = agentArgs('agy', 'mac', '', 'film', { project: '/films/one', tmp: root, reads: [], tools: [] }, {}, { address: 'http://127.0.0.1:1/mcp', file: '' })
+  expect(readFileSync(join(home, '.gemini/config/agents', `${args[args.indexOf('--agent') + 1]}.md`), 'utf8')).toContain('  - edit_file\n  - search_web\n---')
+  const { permissions } = JSON.parse(args[args.indexOf('--settings') + 1])
+  expect(permissions.allow.filter((rule: string) => rule.startsWith('mcp'))).toEqual(['mcp(kapecut/*)'])
+  expect(permissions.deny).toEqual(expect.arrayContaining(['command(*)', 'read_url(*)', 'execute_url(*)']))
+  agyWeb({ address: 'http://127.0.0.1:1/mcp', token: 'the-token' })
+  const { kapecut } = JSON.parse(readFileSync(file, 'utf8')).mcpServers
+  expect(kapecut).toMatchObject({ serverUrl: 'http://127.0.0.1:1/mcp', headers: { Authorization: 'Bearer the-token' } })
+  expect(Object.keys(kapecut.tools)).toEqual(HANDS.map((h) => h.name))
+  expect(args.join()).not.toContain('the-token')
+  if (process.platform !== 'win32') expect(statSync(file).mode & 0o777).toBe(0o600)
+  agyWeb(null)
+  expect(existsSync(file)).toBe(false)
+  expect(reader('agy', '/films/one')(step(2, 'ACTIVE', 'tool', { tool_name: 'search_web', tool_info: { parameters: { query: 'secret words' } } }))).toEqual([{ kind: 'does', what: 'searches', file: null }])
 })
 test('one older than the one that was tried is not started', () => {
   expect(['1.6.6', '1.6.7', '1.10.0', '2.0.0'].map(agyOld)).toEqual([false, false, false, false])

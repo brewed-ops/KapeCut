@@ -9,6 +9,7 @@ import type { Ask, Fault, Seen } from '../../renderer/agent/film'
 const { handlers } = vi.hoisted(() => ({ handlers: new Map<string, (...a: unknown[]) => unknown>() }))
 vi.mock('../app-sender', () => ({ handle: (name: string, fn: (...a: unknown[]) => unknown) => handlers.set(name, fn) }))
 import { handleAgent, type AgentNews } from '../agent-bridge'
+import { accountIn } from '../agents'
 import { lookOutside, openUndoList } from '../project-files'
 
 // A press of Start, Go on or Ask as the page sees it, with a stand-in for the AI and one for the page that draws the film.
@@ -101,15 +102,15 @@ test('a fault is fixed before the film counts as done, and the AI gets no third 
 test('a change is made with the request as data, on no command line, and answered in the AI’s own words', async () => {
   await film()
   const request = 'make it bigger"; rm -rf / $(x)\nnow'
-  expect(await call('agent:ask', 'claude', request, 'first-pour.html', 1.234)).toBe('now')
+  expect(await call('agent:ask', 'claude', request, 'first-pour.html', 1.234, 'clip 1 of the film (first-pour.html)')).toBe('now')
   await until(() => news.at(-1)!.run === 2)
   await ended()
   expect(read('first-pour.html')).toContain('107px')
   const [{ args, text, effort }] = lines('changes.jsonl')
   expect(JSON.stringify(args)).not.toContain('bigger')
   expect(effort).toBe('low')
-  expect(text).toContain('"on screen":{"scene":"first-pour.html","second":1.23}')
-  expect(asks).toEqual([{ id: 1, text: request, at: expect.any(Number), state: 'done', answer: `Done: ${request}`, scene: 'first-pour.html', sceneTime: 1.23 }])
+  expect(text).toContain('"on screen":{"scene":"first-pour.html","second":1.23},"picked":"clip 1 of the film (first-pour.html)"')
+  expect(asks).toEqual([{ id: 1, text: request, at: expect.any(Number), state: 'done', answer: `Done: ${request}`, scene: 'first-pour.html', sceneTime: 1.23, picked: 'clip 1 of the film (first-pour.html)' }])
   expect(news.at(-1)).toMatchObject({ kind: 'done', about: 'ask' })
   expect(lines('looks.jsonl')).toHaveLength(1) // it broke nothing: only the film's own look
   await reopened()
@@ -149,6 +150,34 @@ test('another AI picked while one works does what is asked from then on, and onl
   expect(by).toEqual(['claude', 'codex'])
   expect(news.filter((n) => n.kind === 'step' && n.doing === 'ask').map((n) => n.agent)).toEqual(['claude', 'codex'])
   expect(new Set(news.map((n) => n.run)).size).toBe(1)
+})
+test.skipIf(process.platform === 'win32')('a Run at work keeps the account it began with, and the next one has the new pick', async () => {
+  const claude = join(root, 'bin', 'claude')
+  writeFileSync(claude, readFileSync(claude, 'utf8').replace('\n', `\n[ "$1" = -p ] && echo "\${CLAUDE_CONFIG_DIR:-first}" >> "${join(root, 'used.txt')}"\n`), { mode: 0o755 })
+  const used = () => readFileSync(join(root, 'used.txt'), 'utf8').trim().split('\n')
+  try {
+    await call('agent:start', 'claude', 'Make the film')
+    await until(() => existsSync(join(root, 'used.txt')))
+    accountIn('claude', join(root, 'second'))
+    put('go-on.txt'), put('end.txt')
+    await ended()
+    expect(used().length).toBeGreaterThan(1)
+    expect([...new Set(used())]).toEqual(['first'])
+    await call('agent:ask', 'claude', 'bigger')
+    await until(() => news.at(-1)!.run === 2)
+    await ended()
+    expect(used().at(-1)).toBe(join(root, 'second'))
+  } finally {
+    accountIn('claude', null)
+  }
+})
+test.skipIf(process.platform === 'win32')('ChatGPT that does not say its version is not started, as what it can be told is not known', async () => {
+  const codex = join(root, 'bin', 'codex')
+  writeFileSync(codex, readFileSync(codex, 'utf8').replace('\n', `\n[ "$1" = --version ] && exit 1\n[ "$1" = exec ] && echo x > "${join(root, 'ran.txt')}"\n`), { mode: 0o755 })
+  await call('agent:start', 'codex', 'Make the film')
+  await ended()
+  expect(news.at(-1)).toMatchObject({ kind: 'failed', reason: 'silent' })
+  expect(existsSync(join(root, 'ran.txt'))).toBe(false)
 })
 test('a plan that is used up: the other AI goes on with what waits', async () => {
   await film()

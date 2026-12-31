@@ -65,7 +65,7 @@ What a cursor does (#118) is in its tag, beside its name, in the same type: at m
 - In a Replay build no arrow flies for show (ADR 0026): each does one thing the film has, in the hand of the member whose work it is, then the next, or it goes home. What it gives a Part on the Stage is drawn as a
   thin line in its member's colour, with the true number beside it. At most a dozen write code at once: more in one panel is a heap.
 - What is fast in a Replay build is smeared along its way. What is slow is sharp.
-- That it is a replay is said in the Stage's title row, never over the picture, whose first line is often a big title.
+- That it is a replay is said beside the clock under the picture, never over the picture, whose first line is often a big title.
 - The Crew's sounds are short, round and small: pops, clicks, ticks, air. No boom, no sub bass, no long whoosh. Each is on its picture and on its side.
 
 ## Selection
@@ -116,10 +116,17 @@ Under that line is the box for a change (#118), one row that grows with the word
 Ask in amber. What was asked and answered opens over it. It is there for a film begun in KapeCut. Scenes still to come are dashed outlines in the Scenes colour,
 with no fill, after the last Scene on the Timeline, or in its place before the first.
 
+## Home
+
+The films stand in a grid (ADR 0034), each still whole on a square of `--stage`, so a tall film and a wide one have the same card. No frame around a card: the still is its edge. Under it the name in `--text`, when it was
+opened and its length in `--muted`. The three dots stand beside the name, not over the still, which may have any colour. The first place is a new film: a dashed box with a plus in `--accent`, the one accent there.
+A film that is not there now is at 45%, with the reason in words.
+
 ## Which AI works
 
 Beside Start, Study and Ask, in one form: "Your AI" small in `--muted` over its name in `--text`, then Change, quiet and underlined. Never amber: the main button beside it
 is. Its list is a small floating panel, solid, over or under the control: a tick in `--accent` on the one in use, and Signed in or Connect at the right in `--muted`.
+Of two accounts of one AI (ADR 0035) the name of the one in use stands there instead. In Settings each has a row: its name, a field that looks like plain text until it is used, then In use in words or Use this one.
 
 ## Code
 

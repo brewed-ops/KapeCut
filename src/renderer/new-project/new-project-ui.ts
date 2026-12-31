@@ -17,6 +17,7 @@ const PAGE = `
     <div class="ways" role="group" aria-labelledby="new-how">
       <button data-way="follow"><b>Follow a video</b><span>Drop in a video you like and your own files. No writing needed.</span></button>
       <button data-way="scratch"><b>From scratch</b><span>Say what you want in your own words. Add photos, a logo or music if you like.</span></button>
+      <button data-way="hand"><b>Edit it myself</b><span>Put your clips, photos and music in and cut them by hand. No AI needed.</span></button>
     </div>
     <button class="own-agent" data-way="agent">Use my own AI program</button>
     <p id="new-status" role="alert"></p>

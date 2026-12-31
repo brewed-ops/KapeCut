@@ -35,10 +35,10 @@ it.skipIf(!canHold)('a list that another program holds is not written over', asy
   expect(await recent.change((l) => addRecent(l, 'c'))).toEqual(['c', 'a', 'b'])
 })
 
-it('puts the opened Project first without duplicates and keeps the last 8', () => {
+it('puts the opened Project first without duplicates and forgets none', () => {
   expect(addRecent(['b', 'a', 'c'], 'a')).toEqual(['a', 'b', 'c'])
   const ten = Array.from({ length: 10 }, (_, i) => String(i))
-  expect(addRecent(ten, 'new')).toEqual(['new', ...ten.slice(0, 7)])
+  expect(addRecent(ten, 'new')).toEqual(['new', ...ten])
 })
 
 it('removes only a Project already on the list', () => {

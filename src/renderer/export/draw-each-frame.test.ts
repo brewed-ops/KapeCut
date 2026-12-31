@@ -1,19 +1,34 @@
-import { expect, it } from 'vitest'
-import type { Mix } from '../viewer/joins'
+import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import { createPicture } from '../viewer/joins'
 import { sceneLayout, type SceneState } from '../viewer/scene-layout'
 import { drawEachFrame } from './draw-each-frame'
 
 // Scenes that log each draw as "<name> draw <Scene time>"; add logs "add <name> <video time> <duration>".
 function recorder(lengths: Record<string, number>) {
   const log: string[] = []
-  const scenes = Object.entries(lengths).map(([name, total]) => ({ name, total, renderAt: async (t: number) => void log.push(`${name} draw ${t}`) }))
-  return { log, scenes, add: async (s: { name: string }, t: number, d: number) => void log.push(`add ${s.name} ${t} ${d}`) }
+  const scenes = Object.entries(lengths).map(([name, total]) => ({ name, total, canvas: { name, width: 10, height: 10 } as unknown as HTMLCanvasElement, renderAt: async (t: number) => void log.push(`${name} draw ${t}`) }))
+  return { log, scenes, add: async (c: HTMLCanvasElement, t: number, d: number) => void log.push(`add ${(c as unknown as { name: string }).name} ${t} ${d}`) }
 }
-const run = (r: ReturnType<typeof recorder>, onProgress: (p: number) => void = () => {}, signal = new AbortController().signal) =>
+type Recorder = ReturnType<typeof recorder>
+/** The film's own pictures (createPicture) of the recorder's Scenes. A canvas made for one is named by what was drawn on it last, one after the other. */
+const picturesOf = (r: Recorder, layout: ReturnType<typeof sceneLayout>, over?: { canvas: HTMLCanvasElement; renderAt(t: number): unknown }) =>
+  createPicture({ film: { w: 10, h: 10 }, layout: () => layout, page: (file) => r.scenes.find((s) => s.name === file)!, over: () => over, missing: () => { throw new Error('no card') } }).at
+beforeEach(() => vi.stubGlobal('document', {
+  createElement: () => {
+    const canvas: Record<string, unknown> = { width: 1, height: 1, name: '' }
+    const drawImage = (c: { name: string }, x: number) => void (canvas.name = canvas.name && x === 0 ? `${canvas.name}+${c.name}` : c.name)
+    const g = new Proxy({ canvas, drawImage, clearRect: () => void (canvas.name = '') } as Record<string, unknown>, { get: (o, k) => (k in o ? o[k as string] : () => {}), set: () => true })
+    return Object.assign(canvas, { getContext: () => g })
+  },
+}))
+afterEach(() => vi.unstubAllGlobals())
+const run = (r: Recorder, onProgress: (p: number) => void = () => {}, signal = new AbortController().signal) =>
   film(r, r.scenes.map(({ name: file, total }) => ({ file, total })), onProgress, signal)
 // Strips of the recorder's Scenes, each drawn on the one page it has.
-const film = (r: ReturnType<typeof recorder>, strips: SceneState[], onProgress: (p: number) => void = () => {}, signal = new AbortController().signal) =>
-  drawEachFrame<(typeof r.scenes)[number]>({ layout: sceneLayout(strips, 30), page: (file) => r.scenes.find((s) => s.name === file)!, fps: 30, add: r.add, signal, onProgress })
+const film = (r: Recorder, strips: SceneState[], onProgress: (p: number) => void = () => {}, signal = new AbortController().signal) => {
+  const layout = sceneLayout(strips, 30)
+  return drawEachFrame({ layout, picture: picturesOf(r, layout), fps: 30, add: r.add, signal, onProgress })
+}
 
 it('draws then encodes every Frame at its exact Scene time, TOTAL x fps of them', async () => {
   const r = recorder({ a: 0.1 })
@@ -61,16 +76,14 @@ it('draws the moments each Strip shows: trimmed, sped up, held, off, on the one 
 it('at a join asks for both moments at once, as the layout has them, also when a range begins in it', async () => {
   const r = recorder({ a: 1, b: 1 })
   const layout = sceneLayout([{ file: 'a', total: 1, to: 0.2 }, { file: 'b', total: 1, join: { kind: 'fade', length: 0.1 } }], 30)
-  const mix = async (m: Mix, page: (file: string) => (typeof r.scenes)[number]) => (r.log.push(`mix ${m.out.file} ${m.out.sceneTime.toFixed(3)} ${m.in.file} ${m.in.sceneTime.toFixed(3)} ${m.p}`), page(m.in.file))
-  const go = (range?: { from: number; to: number }) => drawEachFrame<(typeof r.scenes)[number]>({ layout, page: (file) => r.scenes.find((s) => s.name === file)!, mix, fps: 30, range, add: r.add, signal: new AbortController().signal, onProgress: () => {} })
+  const go = (range?: { from: number; to: number }) => drawEachFrame({ layout, picture: picturesOf(r, layout), fps: 30, range, add: r.add, signal: new AbortController().signal, onProgress: () => {} })
   await go()
-  const mixed = r.log.filter((l) => l.startsWith('mix'))
-  expect(mixed).toEqual(['mix a 0.167 b 0.000 0.25', 'mix a 0.200 b 0.000 0.5', 'mix a 0.233 b 0.033 0.75'])
+  const drawn = () => r.log.filter((l) => l.includes('draw')).map((l) => l.replace(/draw (.*)/, (_, t) => (+t).toFixed(3)))
+  expect(drawn().slice(4, 12)).toEqual(['a 0.133', 'a 0.167', 'b 0.000', 'a 0.200', 'b 0.000', 'a 0.233', 'b 0.033', 'b 0.067'])
   expect(r.log.filter((l) => l.startsWith('add'))).toHaveLength(36)
-  expect(r.log.filter((l) => l.includes('draw'))).toHaveLength(33) // a mix draws for itself
   r.log.length = 0
   await go({ from: 6, to: 9 })
-  expect(r.log.filter((l) => !l.startsWith('add'))).toEqual([...mixed.slice(1), 'b draw 0.06666666666666667'])
+  expect(drawn()).toEqual(['a 0.200', 'b 0.000', 'a 0.233', 'b 0.033', 'b 0.067'])
 })
 
 it('stops before the next Frame once cancelled, in any Scene', async () => {
@@ -84,7 +97,7 @@ it('draws only the Frames of a range, as the film has them, and the video starts
   const r = recorder({ a: 0.1, b: 0.1 }) // 3 Frames each
   const progress: number[] = []
   const layout = sceneLayout([{ file: 'a', total: 0.1 }, { file: 'b', total: 0.1 }], 30)
-  const range = (from: number, to: number) => drawEachFrame<(typeof r.scenes)[number]>({ layout, page: (file) => r.scenes.find((s) => s.name === file)!, fps: 30, add: r.add, signal: new AbortController().signal, onProgress: (p) => progress.push(p), range: { from, to } })
+  const range = (from: number, to: number) => drawEachFrame({ layout, picture: picturesOf(r, layout), fps: 30, add: r.add, signal: new AbortController().signal, onProgress: (p) => progress.push(p), range: { from, to } })
   await range(2, 4)
   expect(r.log).toEqual(['a draw 0.06666666666666667', 'add a 0 0.03333333333333333', 'b draw 0', 'add b 0.03333333333333333 0.03333333333333333'])
   expect(progress).toEqual([0.5, 1])
@@ -93,4 +106,13 @@ it('draws only the Frames of a range, as the film has them, and the video starts
 
 it('refuses a video with no length', async () => {
   await expect(run(recorder({ a: 0, b: 0 }))).rejects.toThrow(/window.TOTAL/)
+})
+
+it('lays what is over the film on each Frame last, drawn at Project time before its Scene, across the cut', async () => {
+  const r = recorder({ a: 0.05, b: 0.05 })
+  const layout = sceneLayout(r.scenes.map(({ name: file, total }) => ({ file, total })), 30)
+  const over = { canvas: { name: 'over', width: 10, height: 10 } as unknown as HTMLCanvasElement, renderAt: async (t: number) => void r.log.push(`over ${t}`) }
+  await drawEachFrame({ layout, picture: picturesOf(r, layout, over), fps: 30, add: r.add, signal: new AbortController().signal, onProgress: () => {} })
+  expect(r.log.filter((l) => !l.startsWith('add'))).toEqual(['over 0', 'a draw 0', 'over 0.03333333333333333', 'a draw 0.03333333333333333', 'over 0.06666666666666667', 'b draw 0', 'over 0.1', 'b draw 0.03333333333333333'])
+  expect(r.log.filter((l) => l.startsWith('add')).map((l) => l.split(' ')[1])).toEqual(['a+over', 'a+over', 'b+over', 'b+over'])
 })

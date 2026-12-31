@@ -47,17 +47,17 @@ test('a long thought says how long, is told apart from one nobody hears of, and 
 
 test('a page being written says which Scene and how many lines, and is written only once it is there', () => {
   const t = hear('claude', start, begins('b.html'), types('b.html', 'one\ntwo\n'), types('b.html', 'three'))
-  expect(at(t, 9, ['a.html', 'b.html'])).toMatchObject({ label: 'Writing Scene 2: 3 lines', tag: 'writing Scene 2' })
+  expect(at(t, 9, ['a.html', 'b.html'])).toMatchObject({ label: 'Writing clip 2: 3 lines', tag: 'writing clip 2' })
   expect(at(t, 9).label).toBe('Writing “b”: 3 lines') // nobody said yet which one it is
-  expect(past(hear('claude', start, begins('b.html'), types('b.html', 'x\n'.repeat(1262)), writes('b.html')), ['b.html'])).toEqual(['Wrote Scene 1: 1,263 lines'])
-  expect(past(hear('claude', start, begins('b.html'), types('b.html', 'x'), { kind: 'failed', reason: 'stopped', message: '' }), ['b.html'])).toEqual(['Began to write Scene 1'])
+  expect(past(hear('claude', start, begins('b.html'), types('b.html', 'x\n'.repeat(1262)), writes('b.html')), ['b.html'])).toEqual(['Wrote clip 1: 1,263 lines'])
+  expect(past(hear('claude', start, begins('b.html'), types('b.html', 'x'), { kind: 'failed', reason: 'stopped', message: '' }), ['b.html'])).toEqual(['Began to write clip 1'])
   const edit = hear('claude', start, begins('b.html'), types('b.html', 'x', 'y'))
-  expect(at(edit, 9, ['b.html']).label).toBe('Changing Scene 1')
+  expect(at(edit, 9, ['b.html']).label).toBe('Changing clip 1')
 })
 
 test('ChatGPT says a page only once it is there, and that it does not tell its thoughts', () => {
   const t = hear('codex', start, thinks, { ...writes('a.html'), s: 60 })
-  expect(past(t, ['a.html'])).toEqual(['Thought about your film', 'Wrote Scene 1'])
+  expect(past(t, ['a.html'])).toEqual(['Thought about your film', 'Wrote clip 1'])
   expect(didSays(t.past[1], []).time).toBe('')
   expect(at(t, 100)).toMatchObject({ label: 'Still thinking about your film', note: 'ChatGPT does not tell what it thinks. Last heard 40 s ago.' })
 })
@@ -70,6 +70,39 @@ test('a command says what it is for in the words of the AI, when it gave any', (
   expect(at(hear('claude', start, { kind: 'readies' }), 2).label).toBe('Preparing a command')
 })
 
+type Hand = 'opens' | 'searches' | 'gets' | 'sees'
+const hand = (what: Hand, file: string | null = null, kind: 'does' | 'begins' = 'does') => ({ kind, what, file }) as Said
+
+test('on the web it says where it is and what it gets, in plain words, and which clip it looks at', () => {
+  const film = ['a.html', 'b.html']
+  const now = (...said: Said[]) => at(hear('claude', start, ...said), 3, film).label
+  expect(now(hand('searches'))).toBe('Searching the web')
+  expect(now(hand('opens', 'www.brewedops.com'))).toBe('Looking at brewedops.com')
+  expect(now(hand('opens'))).toBe('Looking at a web page')
+  expect(now(hand('gets', 'logo.svg'))).toBe('Getting your logo')
+  expect(now(hand('gets', 'from-web/shop-front.jpg'))).toBe('Getting “shop front”')
+  expect(now(hand('gets'))).toBe('Getting a file from the web')
+  expect(now(hand('sees', 'b.html'))).toBe('Looking at clip 2')
+  expect(now(reads('.kapecut/web/brewedops.com-1.jpg'))).toBe('Looking at pages on the web')
+  expect(now(begins('.kapecut/found.md'))).toBe('Writing down what it found')
+  expect(at(hear('claude', start, hand('sees', 'b.html')), 3, film).tag).toBe('looking at clip 2')
+  const t = hear('claude', start, hand('searches'), thinks, { ...hand('opens', 'brewedops.com'), s: 9 }, thinks, { ...hand('gets', 'logo.svg'), s: 20 }, thinks, { ...hand('sees', 'a.html'), s: 40 }, { kind: 'done', s: 44 })
+  expect(past(t, film)).toEqual(['Searched the web', 'Thought about your film', 'Looked at brewedops.com', 'Thought about your film', 'Got your logo', 'Thought about your film', 'Looked at clip 1'])
+})
+
+test('the same on the web again is one step, told at its beginning, at its end or at both', () => {
+  expect(past(hear('claude', start, hand('opens', 'a.com'), hand('opens', 'a.com'), hand('opens', 'b.com'), hand('opens', 'c.com'), { kind: 'done' }))).toEqual(['Looked at a.com, b.com and more'])
+  expect(at(hear('claude', start, hand('opens', 'a.com'), hand('opens', 'b.com')), 3).label).toBe('Looking at b.com')
+  expect(past(hear('claude', start, hand('sees', 'a.html'), { ...thinks, s: 3 }, { ...hand('sees', 'a.html'), s: 4 }, { kind: 'done' }), ['a.html'])).toEqual(['Looked at clip 1'])
+  expect(past(hear('claude', start, hand('gets', 'logo.svg', 'begins'), hand('gets', 'logo.svg'), { kind: 'done' }))).toEqual(['Got your logo'])
+  expect(past(hear('claude', start, hand('searches', null, 'begins'), hand('searches'), { ...thinks, s: 3 }, { ...hand('searches'), s: 3.5 }, { kind: 'done' }))).toEqual(['Searched the web'])
+})
+
+test('a slow page is no silence to doubt', () => {
+  const t = hear('claude', start, hand('opens', 'a.com'))
+  expect([at(t, 30).note, at(t, 80).note]).toEqual(['', 'Nothing heard from Claude for 1 min 19 s.'])
+})
+
 test('no internet and a busy service are said until something else is heard', () => {
   const t = hear('claude', start, thinks, { kind: 'waits', why: 'offline' }, { kind: 'alive' })
   expect(at(t, 5)).toMatchObject({ label: 'Waiting for the internet', note: 'Claude cannot be reached. It tries again by itself.' })
@@ -80,7 +113,7 @@ test('no internet and a busy service are said until something else is heard', ()
 
 test('KapeCut checks the film: which Scene, and one line once it is over', () => {
   const t = checked(hear('claude', start, { kind: 'step', doing: 'looks' }), { n: 2, of: 6 }, 3000)!
-  expect(at(t, 9, [], false)).toMatchObject({ label: 'Checking Scene 2 of 6', note: '' }) // it needs no internet
+  expect(at(t, 9, [], false)).toMatchObject({ label: 'Checking clip 2 of 6', note: '' }) // it needs no internet
   const over = hearTelling(checked(t, { n: 3, of: 6 }, 4000), { run: 1, n: 5, at: 6000, agent: 'claude', kind: 'step', doing: 'ask' })
   expect(past(over)).toEqual(['Checked your film'])
   expect(at(over, 6).label).toBe('Getting to work')

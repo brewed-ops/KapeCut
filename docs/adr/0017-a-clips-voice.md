@@ -34,6 +34,12 @@ waited for the next one: 0 to 33 ms late at 30 fps, half a Frame on average, the
 starting up to 0.46 of a Frame later counts. What is left is the rounding to a Frame, half a Frame at most either way; there is no drift. A clip
 at the film's own rate shows the same pictures as before.
 
+**A picture is enough.** A clip whose sound cannot be read (damaged, or of a kind this ffmpeg has no decoder for) comes in with what can be read of it, or without a voice, and the user
+is told. A sound track that holds nothing gives no voice. Only a stop or a full disk ends it.
+
+**Cut out of a long recording**, a clip's times may begin at any second. One that starts later than 0.1 s is written anew as it comes in, its pictures as they are, so that it starts at 0, and its voice counts from the
+same second. A film made with such a clip before keeps its file and its times.
+
 **One row for voices that do not meet.** Ten clips one after the other are one row of the Timeline, not ten; a voice that is heard over
 another, and any other sound, has its own. Mute, solo and lock of a shared row are for every voice in it and show half when only some
 are; one voice is picked and switched from the Sound menu, and each block shows its own state.
@@ -93,3 +99,5 @@ Considered: the voice in Project time, moved by each edit as Sound follows does.
 Agent, would have to know of it, and one that did not would put a voice out of step without a word.
 Considered: playing the sound of the Video file itself. The film's sounds would then come from two places with two sets of rules, and an
 Agent could not cut, lower or see the voice.
+
+**Since 0031** a voice marked `paced` goes along when its Scene plays at another speed, and can be taken off its clip.

@@ -195,7 +195,7 @@ test('Undo, an Export and another Project each end a show at once, with the film
       await expect(showing(page)).toHaveCount(0, { timeout: 1000 })
       expect(await left(page)).toBe(0)
     }
-    await pick(page, 'Scene', 'Move Scene later') // the user's own edit
+    await pick(page, 'Clip', 'Move clip later') // the user's own edit
     await expect.poll(async () => (await names(page)).map(([file]) => file)).toEqual(['two.html', 'one.html', 'three.html'])
     save('one.html', scene(1.2, 'one word'))
     await expect(showing(page)).toHaveCount(1)

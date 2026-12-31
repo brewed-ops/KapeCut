@@ -100,7 +100,7 @@ describe('parseProject', () => {
       [{ file: 'a.mp3' }, /audio\[0\]\.start/],
       [{ file: 'a.mp3', start: -1 }, /audio\[0\]\.start/],
       [{ file: 'a.mp3', start: '1' }, /audio\[0\]\.start/],
-      [{ file: 'a.mp3', start: 0, volume: 1.5 }, /audio\[0\]\.volume/],
+      [{ file: 'a.mp3', start: 0, volume: 3.5 }, /audio\[0\]\.volume/],
       [{ file: 'a.mp3', start: 0, volume: -0.1 }, /audio\[0\]\.volume/],
       [{ file: 'a.mp3', start: 0, volume: Number.NaN }, /audio\[0\]\.volume/],
       [{ start: 0 }, /audio\[0\]\.file/],

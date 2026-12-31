@@ -1,7 +1,10 @@
 // What main and the page tell each other while the user's AI makes or changes a film (#118).
 
-/** A change the user asked for in plain words. scene: what was on the Stage. answer: the AI's own words once it is done. */
-export type Ask = { id: number; text: string; at: number; state: 'waiting' | 'working' | 'done'; answer?: string; scene?: string; sceneTime?: number }
+/**
+ * A change the user asked for in plain words. scene: what was on the Stage. picked: what the user had picked, for the AI. answer: the AI's own words once it is done. made: the AI made it, with these words, and only its
+ * voice is still to come; fit: the Scenes that have their new voice and not yet its times.
+ */
+export type Ask = { id: number; text: string; at: number; state: 'waiting' | 'working' | 'done'; answer?: string; made?: { said: string; fit: string[] }; scene?: string; sceneTime?: number; picked?: string }
 export const MAX_ASK = 2000
 
 /** What KapeCut found wrong in a Scene by drawing it. why: for the AI. */
@@ -18,8 +21,8 @@ export type PageAsk = { kind: 'look'; look: Look } | { kind: 'list' }
 /** The film as the AI hears of it for one change. */
 export type FilmList = { scene: string; from: number; seconds: number; parts: { id?: string; lane: string; name: string; from: number; to: number; 'by hand'?: string[] }[] }[]
 
-/** What a Run is doing, beside its events: KapeCut draws and checks the film, the AI fixes what was found, or does a change that was asked for. */
-export type Doing = 'film' | 'looks' | 'fixes' | 'ask'
+/** What a Run is doing, beside its events: KapeCut draws and checks the film, the AI fixes what was found, does a change that was asked for, or KapeCut has the voice made. */
+export type Doing = 'film' | 'looks' | 'fixes' | 'ask' | 'voice'
 /** What was left undone: how far the film is, or a change that waits. null too once the user closed the line about it. */
 export type Left = 'film' | 'look' | 'asks' | null
 

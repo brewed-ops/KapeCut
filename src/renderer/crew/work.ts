@@ -48,7 +48,7 @@ export function heardWork(was: Work | null, news: AgentNews, scenes: readonly st
     const file = named(news.text, scenes)
     return file ? { ...goes(scene(file)), last: file } : goes(now.home)
   }
-  if (news.kind === 'begins') {
+  if (news.kind === 'begins' && news.what === 'writes') {
     const { file } = news
     if (isPage(file)) return { ...goes(scene(file)), last: file, page: { file, how: 'writes' } }
     if (file === PLAN) return goes(FILM)
@@ -56,7 +56,8 @@ export function heardWork(was: Work | null, news: AgentNews, scenes: readonly st
   }
   if (news.kind === 'does') {
     const { what, file } = news
-    if (what === 'runs' || !file) return now
+    if (what === 'runs' || what === 'opens' || what === 'searches' || what === 'gets' || !file) return now // on the web it is nowhere in the film
+    if (what === 'sees') return { ...goes(scene(file)), last: file }
     if (what === 'reads') {
       if (file.startsWith('footage/')) return { ...now, look: { id: 'stage-layout', file } }
       if (isPage(file)) return { ...goes(scene(file)), last: file, page: { file, how: 'reads' } }

@@ -11,6 +11,7 @@ import { wav } from './wav'
 // The volume of a sound over time, and mute, solo and lock of its Lane (#100). Two Scenes of 5 s; tone.wav is 6 s long.
 type Sound = { file: string; start: number; volume: number; from?: number; to?: number; fadeIn?: number; points?: { time: number; volume: number }[]; muted?: true; locked?: true }
 const PLAIN: Sound = { file: 'tone.wav', start: 1, volume: 1 }
+const LOUD: Sound = { ...PLAIN, volume: 3 } // as loud as one goes
 const OTHER: Sound = { file: 'other.wav', start: 2, volume: 1 }
 function project(audio: Sound[], total = 5) {
   const dir = mkdtempSync(join(tmpdir(), 'kapecut-volume-'))
@@ -148,7 +149,7 @@ test('the points stay with their moment of the sound: trimmed, slipped and split
   }))
 
 test('by key: louder, quieter, and a point at the playhead that then has them; a held key is one step', () =>
-  withFilm([PLAIN], async (page, dir) => {
+  withFilm([LOUD], async (page, dir) => {
     await lane(page).click({ position: { x: 60, y: 6 } })
     await page.keyboard.press('Alt+ArrowUp')
     await expect(status(page)).toHaveText('This sound is at its loudest')
@@ -156,10 +157,10 @@ test('by key: louder, quieter, and a point at the playhead that then has them; a
     for (let i = 0; i < 3; i++) await page.keyboard.down('ArrowDown')
     await page.keyboard.up('ArrowDown')
     await page.keyboard.up('Alt')
-    await expect.poll(() => sounds(dir)[0].volume).toBe(0.85)
-    await expect(status(page)).toHaveText('Volume 85%')
+    await expect.poll(() => sounds(dir)[0].volume).toBe(2.85)
+    await expect(status(page)).toHaveText('Volume 285%')
     await undo(page)
-    await expect.poll(() => sounds(dir)).toEqual([PLAIN])
+    await expect.poll(() => sounds(dir)).toEqual([LOUD])
     await seek(page, 2)
     await pick(page, 'Sound', 'Remove volume point at the playhead')
     await expect(status(page)).toHaveText('Put the playhead on a volume point of the sound you picked, then try again')
@@ -167,10 +168,10 @@ test('by key: louder, quieter, and a point at the playhead that then has them; a
     await seek(page, 4)
     await pick(page, 'Sound', 'Add volume point at the playhead')
     await page.keyboard.press('Alt+ArrowDown')
-    await expect(status(page)).toHaveText('Volume at this point 95%')
-    await expect.poll(() => sounds(dir)[0].points).toEqual([{ time: 1, volume: 1 }, { time: 3, volume: 0.95 }])
+    await expect(status(page)).toHaveText('Volume at this point 295%')
+    await expect.poll(() => sounds(dir)[0].points).toEqual([{ time: 1, volume: 3 }, { time: 3, volume: 2.95 }])
     await pick(page, 'Sound', 'Remove volume point at the playhead')
-    await expect.poll(() => sounds(dir)[0].points).toEqual([{ time: 1, volume: 1 }])
+    await expect.poll(() => sounds(dir)[0].points).toEqual([{ time: 1, volume: 3 }])
   }))
 
 test('a locked sound stays as it is, whatever is asked of it, and an undo of older edits still works', () =>

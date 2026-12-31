@@ -38,3 +38,13 @@ test('one sheet for each moment, the very Frames, left to right', { timeout: 60_
   near(greys('001.jpg', 3), [0, 10, 29])
   near(greys('002.jpg', 2), [30, 59])
 })
+
+test('a video with many moments: more stills at once than ffmpeg takes in one flat sum', { timeout: 60_000 }, async () => {
+  const film = join(dir, 'long.mp4')
+  execFileSync('ffmpeg', ['-v', 'error', '-f', 'lavfi', '-i', 'testsrc=s=96x64:r=30:d=5', '-pix_fmt', 'yuv420p', '-preset', 'ultrafast', film], { timeout: 30_000 })
+  const out = join(dir, 'many')
+  mkdirSync(out)
+  const moments = Array.from({ length: 24 }, (_, i) => ({ n: i + 1, frames: Array.from({ length: 6 }, (_, k) => 6 * i + k) }))
+  expect(await makeSheets({ file: film }, moments, out, new AbortController().signal)).toHaveLength(24)
+  expect(readdirSync(out)).toHaveLength(24)
+})

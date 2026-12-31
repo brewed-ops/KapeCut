@@ -134,6 +134,30 @@ test('a join has a still of its middle, drawn as KapeCut draws it, and says when
   for (const [is, want] of [[r, 128], [g, 0], [b, 128]]) expect(Math.abs(is - want)).toBeLessThan(4)
 })
 
+test('effects, colour and a newer join have stills too, and too many flashes are said (ADR 0032)', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'kapecut-final-'))
+  for (const [f, colour] of [['a.html', '#f00'], ['b.html', '#00f']])
+    writeFileSync(join(dir, f), `<canvas id="c" width="64" height="64"></canvas><script>const g = c.getContext('2d'); window.TOTAL = 2; window.renderAt = () => { g.fillStyle = '${colour}'; g.fillRect(0, 0, 64, 64) }</script>`)
+  const film = { size: { w: 64, h: 64 }, fps: 30, scenes: [{ file: 'a.html', color: { look: 'mono' }, effects: [{ kind: 'flash', bpm: 170 }] }, { file: 'b.html', join: { kind: 'doors', length: 0.4 } }], effects: [{ kind: 'flash', start: 0.5, end: 1.5 }] }
+  const save = (more = {}) => writeFileSync(join(dir, 'project.json'), JSON.stringify({ ...film, ...more }))
+  save()
+  const stills = mkdtempSync(join(tmpdir(), 'kapecut-stills-'))
+  const { code, out } = run(resolve('skills/kapecut/check-scenes.mjs'), dir, process.cwd(), [stills])
+  expect(out).not.toContain('no still of it')
+  expect(out).toContain('more than three flashes within a second')
+  expect(code).toBe(0)
+  const rgb = (file: string, crop: string) => [...execFileSync('ffmpeg', ['-v', 'error', '-i', join(stills, file), '-vf', `${crop},scale=1:1`, '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-'], { timeout: 30_000 })]
+  const [r, g, b] = rgb('strip-1-effects.png', 'crop=32:32')
+  expect(Math.max(r, g, b) - Math.min(r, g, b)).toBeLessThan(6) // black and white
+  const [middle, edge] = [rgb('join-2-middle.png', 'crop=8:32:28:16'), rgb('join-2-middle.png', 'crop=6:32:0:16')]
+  expect(middle[2]).toBeGreaterThan(200) // the new one, between the doors
+  expect(edge[2]).toBeLessThan(middle[2] / 2) // the old one, on them, in black and white
+  expect(Math.abs(edge[0] - edge[2])).toBeLessThan(6)
+  expect(existsSync(join(stills, 'effect-1-middle.png'))).toBe(true)
+  save({ effects: [{ kind: 'sparkle', start: 0, end: 1 }] })
+  expect(run(resolve('skills/kapecut/check-scenes.mjs'), dir, process.cwd(), [stills])).toMatchObject({ code: 2, out: expect.stringContaining('"effects" must each have a "kind"') })
+})
+
 test('a Scene of several Strips is checked once, with stills of what each shows; one it got too short for is a warning (ADR 0013)', () => {
   test.setTimeout(300_000)
   const dir = project({ 'cut.html': scene('window.TOTAL = 2; window.renderAt = () => {}') })

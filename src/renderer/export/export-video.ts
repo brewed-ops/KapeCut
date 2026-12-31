@@ -1,21 +1,25 @@
 import { canEncodeVideo as canEncode, Mp4OutputFormat, Output, Quality, QUALITY_HIGH, StreamTarget, VideoSample, VideoSampleSource } from 'mediabunny'
 import type { Frames } from '../timeline/range'
-import { createMixer } from '../viewer/joins'
+import { createPicture, NO_CARD, type Page } from '../viewer/joins'
+import type { Size } from '../viewer/project'
 import type { SceneLayout } from '../viewer/scene-layout'
-import { drawEachFrame, type Scene } from './draw-each-frame'
+import { drawEachFrame } from './draw-each-frame'
 
 /** Can this machine encode H.264 at the Project's real size and fps? Checked before the user picks a file. */
 export const canEncodeVideo = (width: number, height: number, fps: number) =>
   canEncode('avc', { width, height, frameRate: fps, quality: QUALITY_HIGH })
 
 type Sink = { write(data: Uint8Array, position: number): Promise<void> }
-type OpenScene = Scene & { canvas: HTMLCanvasElement }
 
 /** Encodes every Frame of the film, drawn on its open Scenes, to one H.264 stream in MP4 (ADR 0002) and streams the bytes to sink. */
 export async function exportVideo(opts: {
   layout: SceneLayout
-  page: (file: string) => OpenScene
+  page: (file: string) => Page
+  /** The page of what lies over the film (ADR 0031), if anything does. */
+  over?: Page
   fps: number
+  /** The Design size. */
+  film: Size
   /** Only these Frames of it. Left out: the whole film. */
   range?: Frames
   sink: Sink
@@ -29,14 +33,15 @@ export async function exportVideo(opts: {
   const video = new VideoSampleSource({ codec: 'avc', quality: opts.bitrate ? new Quality({ bitrate: opts.bitrate }) : QUALITY_HIGH })
   output.addVideoTrack(video, { frameRate: opts.fps })
   await output.start()
-  const mixer = createMixer()
+  const { layout, page, over, film } = opts
+  const picture = createPicture({ film, layout: () => layout, page, over: () => over, missing: () => { throw new Error(NO_CARD) } })
   try {
     await drawEachFrame({
       ...opts,
-      mix: async (mix, page) => ({ canvas: await mixer(mix, page), renderAt: () => {} }),
+      picture: picture.at,
       // The canvas lives in the Scene's iframe; mediabunny's CanvasSource rejects other-realm canvases, VideoFrame does not.
-      add: async (scene, t, d) => {
-        const sample = new VideoSample(new VideoFrame(scene.canvas, { timestamp: 0 }), { timestamp: t, duration: d })
+      add: async (canvas, t, d) => {
+        const sample = new VideoSample(new VideoFrame(canvas, { timestamp: 0 }), { timestamp: t, duration: d })
         try {
           await video.add(sample)
         } finally {
@@ -48,5 +53,7 @@ export async function exportVideo(opts: {
   } catch (err) {
     await output.cancel()
     throw err
+  } finally {
+    picture.close()
   }
 }

@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test'
 import { boxesOf } from './box'
 import { launch } from './launch'
-import { pick } from './menu'
+import { crewTab, pick } from './menu'
 import { pngPixel } from './scene-pixel'
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, writeFileSync } from 'node:fs'
 import { rm } from 'node:fs/promises'
@@ -78,6 +78,7 @@ test('done Notes: Claude marks one live, the user marks and undoes, a filter hid
   const { app, page } = await open(dir, userData)
   const items = page.locator('#note-list li')
   await expect(items).toHaveCount(2)
+  await crewTab(page, 'Notes')
   // Scene page loads, and every fetch: a Scene reload starts with a HEAD of its file, a Notes reload with a GET of notes.json.
   await page.evaluate(() => {
     const w = window as any
@@ -137,7 +138,7 @@ test('done Notes: Claude marks one live, the user marks and undoes, a filter hid
   await expect(page.locator('#note-lane .marker')).toHaveText(['1']) // the Timeline hides it too
   await page.getByRole('button', { name: 'Set Note 1 done' }).click() // now every Note is done and hidden
   await expect(items).toHaveCount(0)
-  await page.getByRole('tab', { name: 'Notes', exact: true }).click() // beside the Crew log, which shows first without Notes
+  await crewTab(page, 'Notes') // beside the Crew log, which shows first without Notes
   await expect(page.locator('#notes-empty')).toBeVisible()
   await expect(page.locator('#notes-empty')).toContainText('Every Note is done')
   await page.locator('#hide-done').click()
@@ -158,7 +159,7 @@ test('done Notes: Claude marks one live, the user marks and undoes, a filter hid
   // follows b.html (now Frames 8 to 17 of 18), so it still fits.
   writeFileSync(join(dir, 'a.html'), sceneHtml('#ff0000').replace('TOTAL = 0.5', 'TOTAL = 0.1'))
   await expect(items.nth(0)).toHaveClass(/flagged/)
-  await expect(items.nth(0).locator('.eyebrow')).toContainText('past its Scene end')
+  await expect(items.nth(0).locator('.eyebrow')).toContainText('past its clip end')
   await expect(items.nth(1)).not.toHaveClass(/flagged/)
   await expect(items.nth(2).locator('.eyebrow')).toContainText('span 0.27-0.60s')
   await expect(items.nth(2)).not.toHaveClass(/flagged/)
@@ -188,7 +189,7 @@ test('point and box Notes: notes.json, PNGs, pins on their Frame, list jump, edi
   const dir = twoScenes()
   const userData = profile()
   let { app, page } = await open(dir, userData)
-  await page.getByRole('tab', { name: 'Notes', exact: true }).click() // beside the Crew log, which shows first without Notes
+  await crewTab(page, 'Notes') // beside the Crew log, which shows first without Notes
   await expect(page.locator('#notes-empty')).toBeVisible()
   await page.evaluate(() => {
     ;(window as any).loads = 0
@@ -254,7 +255,7 @@ test('point and box Notes: notes.json, PNGs, pins on their Frame, list jump, edi
 
   // The list: number, Scene, time, text; a click jumps to the Note's Frame.
   const items = page.locator('#note-list .jump')
-  await expect(items).toHaveText([/1.*Bigger.*a\.html · 0\.17s · point/, /2.*Warmer.*b\.html · 0\.17s · box/])
+  await expect(items).toHaveText([/1.*Bigger.*a · 0\.17s · point/, /2.*Warmer.*b · 0\.17s · box/])
   await items.nth(0).click()
   await expect(page.locator('#frame-no')).toHaveText('F 5')
   await expect(page.locator('#marks > .pin')).toHaveText('1')
@@ -302,6 +303,7 @@ test('point and box Notes: notes.json, PNGs, pins on their Frame, list jump, edi
   // Notes survive closing and reopening the Project.
   ;({ app, page } = await open(dir, userData))
   await expect(page.locator('#note-list .jump')).toHaveText([/^Much bigger/, /3.*Centre, bolder/]) // Note 1 is done: a check
+  await crewTab(page, 'Notes')
   await expect(page.getByRole('img', { name: 'Note 1 done' })).toBeVisible()
   await app.close()
 
@@ -309,9 +311,10 @@ test('point and box Notes: notes.json, PNGs, pins on their Frame, list jump, edi
   // Note 3 (b.html, Scene time 10/30) follows b.html to the front.
   writeFileSync(join(dir, 'project.json'), JSON.stringify({ size: { w: 200, h: 200 }, fps: 30, scenes: ['b.html'] }))
   ;({ app, page } = await open(dir, userData))
-  await expect(page.locator('#note-list .jump')).toHaveText([/1.*Scene not in the Project/, /3.*Centre/])
+  await expect(page.locator('#note-list .jump')).toHaveText([/1.*Clip not in the Project/, /3.*Centre/])
   await seekFrame(page, 5)
   await expect(page.locator('#marks .pin')).toHaveCount(0)
+  await crewTab(page, 'Notes')
   await page.locator('#note-list .jump').nth(1).click()
   await expect(page.locator('#frame-no')).toHaveText('F 10')
   await expect(page.locator('#marks > .pin')).toHaveText('3')
@@ -428,6 +431,7 @@ test('a half-typed Note outlives Edit on another, a new size and another Project
     expect(readNotes(other)).toBeNull()
 
     // An edit half made is one too, and once saved nothing comes back.
+    await crewTab(page, 'Notes')
     await page.getByRole('button', { name: 'Edit Note 1' }).click()
     await box.fill('First, but bigger')
     await page.evaluate(() => ((window as any).before = true))
@@ -507,7 +511,7 @@ test('pencil stroke and span Notes: notes.json shapes, stroke on Frame and PNG, 
   const dir = twoScenes()
   const userData = profile()
   let { app, page } = await open(dir, userData)
-  await page.getByRole('tab', { name: 'Notes', exact: true }).click() // beside the Crew log, which shows first without Notes
+  await crewTab(page, 'Notes') // beside the Crew log, which shows first without Notes
   await expect(page.locator('#notes-empty')).toBeVisible()
 
   // Pencil stroke on Frame 5 (a.html), started with P.
@@ -531,7 +535,7 @@ test('pencil stroke and span Notes: notes.json shapes, stroke on Frame and PNG, 
   await expect(page.locator('#note-lane .span.draft')).toBeVisible() // the span shows while it is dragged
   await page.mouse.move(...(await onTimeline(page, 24.5 / 30)))
   await page.mouse.up()
-  await expect(page.locator('#note-pop-title')).toHaveText('Note 2 · a.html · 0.20s · span 0.20-0.83s')
+  await expect(page.locator('#note-pop-title')).toHaveText('Note 2 · a · 0.20s · span 0.20-0.83s')
   await page.locator('#note-pop textarea').fill('Slower')
   await page.keyboard.press('Enter')
 
@@ -639,7 +643,7 @@ test('pencil stroke and span Notes: notes.json shapes, stroke on Frame and PNG, 
   await page.keyboard.press('ArrowRight')
   await expect(page.locator('#note-lane .span.draft')).toBeVisible()
   await page.keyboard.press(']')
-  await expect(page.locator('#note-pop-title')).toHaveText('Note 3 · a.html · 0.10s · span 0.10-0.20s')
+  await expect(page.locator('#note-pop-title')).toHaveText('Note 3 · a · 0.10s · span 0.10-0.20s')
   await page.locator('#note-pop textarea').fill('Snappier')
   await page.keyboard.press('Enter')
   await expect.poll(() => readNotes(dir)?.notes?.length).toBe(3)
@@ -682,13 +686,13 @@ test('a span follows its start Scene on re-order, flagged once the Scenes it cro
   // b, c, a: a.html is last, b.html no longer follows it.
   order('b.html', 'c.html', 'a.html')
   await expect(item).toHaveClass(/flagged/)
-  await expect(item.locator('.eyebrow')).toContainText('Scenes around this span changed')
+  await expect(item.locator('.eyebrow')).toContainText('Clips around this span changed')
 
   // Back to a, b, c: neighbours again, no flag. Then a.html leaves: like any Note whose Scene is gone, no bar.
   order('a.html', 'b.html', 'c.html')
   await expect(item).not.toHaveClass(/flagged/)
   order('b.html', 'c.html')
-  await expect(item.locator('.eyebrow')).toContainText('Scene not in the Project')
+  await expect(item.locator('.eyebrow')).toContainText('Clip not in the Project')
   await expect(bar).toHaveCount(0)
   await seekFrame(page, 12) // inside the span as drawn: it is nowhere now, so its row is never marked as here
   await expect(item).not.toHaveClass(/here/)
@@ -705,6 +709,7 @@ test('Copy Prompt copies the fix prompt for the open Notes only, counts them liv
   const notes = (...done: boolean[]) => ({ version: 1, next: done.length + 1, notes: done.map((d, i) => note(i + 1, d)) })
   writeFileSync(join(dir, 'notes.json'), JSON.stringify(notes(true, false, false)))
   const { app, page } = await open(dir, userData)
+  await crewTab(page, 'Notes')
   const copy = page.getByRole('button', { name: /^Copy Prompt/ })
   await expect(copy).toHaveText('Copy Prompt · 2 open')
   await expect(copy).toBeEnabled()
@@ -889,9 +894,8 @@ test('adding a Note, setting it done and copying the prompt each say so in text 
   expect(await moving(page, '#note-list li >> nth=1 >> .pin')).toEqual([])
   await page.getByRole('button', { name: 'Undo Note 1 done' }).click()
   await expect(status).toHaveText('Note 1 open again')
-  await expect(page.locator('.notes .titlebar .file')).toBeHidden() // the news stands in for "notes.json"
+  await expect(status).toBeInViewport({ ratio: 1 }) // over the list, which it does not move
   await expect(status).toHaveText('') // for a moment
-  await expect(page.locator('.notes .titlebar .file')).toBeVisible()
 
   await page.evaluate(() => document.documentElement.style.removeProperty('--dur-s'))
   const copy = page.locator('#copy-prompt')

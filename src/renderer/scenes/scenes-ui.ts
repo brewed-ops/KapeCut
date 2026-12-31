@@ -1,3 +1,4 @@
+import { clipName } from '../viewer/clip-name'
 import { brokenSays } from '../agent/ours'
 import { kapecut } from '../bridge'
 import { $, errorText, lockConfirm } from '../dom'
@@ -60,7 +61,7 @@ export function wireScenes(o: Options) {
   const setTrash = (b: HTMLButtonElement, rows: { off?: boolean }[], i: number) => {
     const kept = whyKept(rows, i)
     b.disabled = o.paused() || !!kept
-    b.title = kept ?? (o.paused() ? 'Delete Scenes once the Export is done' : 'Delete Scene (Delete)')
+    b.title = kept ?? (o.paused() ? 'Delete clips once the Export is done' : 'Delete clip (Delete)')
   }
 
   let keptSaid = '' // why the last delete was refused, until the list changes
@@ -85,12 +86,12 @@ export function wireScenes(o: Options) {
         if (thumb) button.querySelector('img')!.src = thumb
         const long = `${len.toFixed(2)}s · ${off ? 'Off' : `${frameCount(end - start, o.fps)} F`}`
         button.querySelector<HTMLElement>('.text')!.dataset.n = String(i + 1)
-        button.querySelector('.name')!.textContent = `${String(i + 1).padStart(2, '0')}  ${file}`
+        button.querySelector('.name')!.textContent = `${String(i + 1).padStart(2, '0')}  ${clipName(file)}`
         button.querySelector('.eyebrow')!.textContent = long
         const badge = button.querySelector<HTMLElement>('.badge')!
         badge.hidden = !error && !problem
         if (!error && problem) badge.lastElementChild!.textContent = 'Too short'
-        button.title = error ? `Scene error: ${error}` : `${i + 1}  ${file}\n${long}${problem ? `\n${problem}` : ''}`
+        button.title = error ? `Scene error: ${error}` : `${i + 1}  ${clipName(file)}\n${file}\n${long}${problem ? `\n${problem}` : ''}`
         button.addEventListener('click', () => o.seek(start))
         if (i === current) button.setAttribute('aria-current', 'true')
         item.draggable = !o.paused()
@@ -102,13 +103,13 @@ export function wireScenes(o: Options) {
         })
         // Shown on the tile's hover or focus (scenes.css). Off for the last Scene and while an Export runs (lock).
         const del = item.appendChild(Object.assign(document.createElement('button'), { className: 'del', innerHTML: icon('delete') }))
-        del.setAttribute('aria-label', `Delete Scene ${file}`)
+        del.setAttribute('aria-label', `Delete clip ${clipName(file)}`)
         del.setAttribute('aria-keyshortcuts', 'Delete Backspace')
         setTrash(del, rows, i)
         del.addEventListener('click', () => askDelete(i, file))
         if (off) {
           const on = item.appendChild(Object.assign(document.createElement('button'), { className: 'on', innerHTML: icon('eye-off'), title: o.paused() ? 'Once the Export is done' : 'Turned off, so it is not in the film. Click to turn it on', disabled: o.paused() }))
-          on.setAttribute('aria-label', `Turn on ${file}`)
+          on.setAttribute('aria-label', `Turn on ${clipName(file)}`)
           on.addEventListener('click', () => o.turnOn(i, file))
         }
         return item
@@ -225,8 +226,8 @@ export function wireScenes(o: Options) {
     const n = shared ? 0 : o.notes.onScene(...within(index, file, o.order())).length
     const row = o.rows()[index]
     deleting = { index, file, cut: row ? { at: row.start, by: row.start - row.end } : { at: 0, by: 0 } }
-    $('delete-scene-text').textContent = shared ? `Take ${file} out of the film here?` : `Delete ${file}${n ? ` and its ${n} Note${n === 1 ? '' : 's'}` : ''}?`
-    detail.textContent = shared ? 'Its page and its Notes stay, as the film shows this Scene in another place too. Undo brings it back.' : 'Its page moves to the trash.'
+    $('delete-scene-text').textContent = shared ? `Take ${clipName(file)} out of the film here?` : `Delete ${clipName(file)}${n ? ` and its ${n} Note${n === 1 ? '' : 's'}` : ''}?`
+    detail.textContent = shared ? 'Its page and its Notes stay, as the film shows this clip in another place too. Undo brings it back.' : 'Its page moves to the trash.'
     // Refused up front when it could not finish: main would refuse a broken project.json, and Notes that cannot be
     // written could not go with their Scene.
     const why = o.broken() ? brokenSays('try again') : o.notes.writable() ? '' : 'notes.json could not be read, so its Notes could not go with it. Fix notes.json first'
@@ -278,7 +279,7 @@ export function wireScenes(o: Options) {
   // The pages that are not in the film. Rows and not tiles: a name says more than a picture that may be missing.
   const [spareBox, spareList] = [$('spare-scenes'), $('spare-list')]
   let spares: { file: string; thumb?: string }[] = []
-  provide({ 'put-back': { run: (file) => file && o.putIn(file), items: () => spares.map(({ file }) => ({ arg: file, label: file, enabled: !o.paused() })) } })
+  provide({ 'put-back': { run: (file) => file && o.putIn(file), items: () => spares.map(({ file }) => ({ arg: file, label: clipName(file), enabled: !o.paused() })) } })
   const drawSpares = () => {
     const focused = [...spareList.querySelectorAll('button')].indexOf(document.activeElement as HTMLButtonElement)
     spareBox.hidden = !spares.length
@@ -297,9 +298,9 @@ export function wireScenes(o: Options) {
         }
         item.append(
           img,
-          Object.assign(document.createElement('span'), { className: 'name', textContent: file }),
-          button('add', `Put ${file} back in the film`, 'Put it back in the film, at the cut nearest to the playhead', () => o.putIn(file)),
-          button('delete', `Delete Scene ${file}`, 'Delete Scene: its page moves to the trash', () => askDelete(-1, file)),
+          Object.assign(document.createElement('span'), { className: 'name', textContent: clipName(file) }),
+          button('add', `Put ${clipName(file)} back in the film`, 'Put it back in the film, at the cut nearest to the playhead', () => o.putIn(file)),
+          button('delete', `Delete clip ${clipName(file)}`, 'Delete clip: its page moves to the trash', () => askDelete(-1, file)),
         )
         return item
       }),

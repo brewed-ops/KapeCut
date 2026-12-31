@@ -209,3 +209,49 @@ test('before Start it says what ChatGPT can read beyond the film, and an old one
       await app.close()
     }
   }))
+
+test('two accounts of one AI: added in Settings, named, used and removed; whose they are is said in a window of the system and nowhere on the page', () =>
+  inRoot(async (root) => {
+    const { app, page, dialog, pc } = await start(root, (pc) => (pc.has('claude'), pc.signedIn('claude', 'pro'), pc.set('claude-email', 'mia@example.com')))
+    const boxes = () => app.evaluate(() => (globalThis as any).boxes as { message: string; detail: string }[])
+    try {
+      await ready(page)
+      await app.evaluate(({ dialog }) => {
+        const g = globalThis as any
+        g.boxes = []
+        dialog.showMessageBox = (async (_win: unknown, box: any) => (g.boxes.push(box), { response: box.buttons.length - 1, checkboxChecked: false })) as any
+      })
+      await page.evaluate(() => {
+        const seen = ((window as any).seen = [] as string[])
+        new MutationObserver(() => seen.push(document.body.innerText)).observe(document.body, { subtree: true, childList: true, characterData: true })
+      })
+      await openSettings(page)
+      const card = page.locator('#accounts')
+      await card.getByRole('button', { name: 'Add another Claude account' }).click({ timeout: 15_000 })
+      await expect(dialog.getByRole('heading')).toHaveText('Sign in to Claude', { timeout: 20_000 })
+      await expect(dialog).toContainText('It may know the account you have here already')
+      pc.set('page-email', 'mia@example.com')
+      pc.set('page-done', 'pro')
+      await expect(dialog.getByRole('heading')).toHaveText('That one is here already', { timeout: 20_000 })
+      pc.set('page-email', 'mia.work@example.com')
+      await dialog.getByRole('button', { name: 'Open the page again' }).click()
+      await expect(dialog).toBeHidden({ timeout: 20_000 })
+
+      const name = card.getByRole('textbox', { name: 'Name of Claude, Account 2' })
+      await name.fill('Work')
+      await page.keyboard.press('Enter')
+      await expect(page.locator('#your-ai')).toHaveText('Claude, Account 1', { timeout: 15_000 })
+      await card.getByRole('button', { name: 'Use Claude, Work' }).click()
+      await expect(page.locator('#your-ai')).toHaveText('Claude, Work', { timeout: 15_000 })
+      await card.getByRole('button', { name: 'Show whose accounts these are' }).click()
+      await expect.poll(async () => (await boxes()).at(-1)?.detail, { timeout: 15_000 }).toBe('Claude, Account 1: mia@example.com, Pro plan\nClaude, Work: mia.work@example.com, Pro plan')
+      expect(await page.evaluate(() => JSON.stringify([(window as any).seen, document.documentElement.outerHTML, { ...localStorage }, { ...sessionStorage }]))).not.toContain('example.com')
+
+      await card.getByRole('button', { name: 'Remove Claude, Work from KapeCut' }).click()
+      await expect(card.getByRole('textbox')).toHaveCount(1, { timeout: 15_000 })
+      expect((await boxes()).at(-1)!.message).toBe('Remove “Work” from KapeCut?')
+      await expect(page.locator('#your-ai')).toHaveText('Claude, signed in')
+    } finally {
+      await app.close()
+    }
+  }))

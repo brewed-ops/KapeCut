@@ -1,7 +1,8 @@
 import { expect, test } from 'vitest'
 import { sceneLayout } from '../viewer/scene-layout'
 import type { Strip } from '../viewer/strips'
-import { captionParts, linesOfWords, readStyle, type Heard } from './captions'
+import { captionLines, captionParts, halfId, linesOfWords, readStyle, type Heard } from './captions'
+import { splitAt } from './line-fix'
 
 const TALL = { w: 1080, h: 1920 }
 /** Words of 0.3 s, one after the other. */
@@ -125,4 +126,15 @@ test('a word right on a cut is in the Scene that starts there, and in no other',
   const texts = (audio: object[], film?: ReturnType<typeof strips>) => ['a.html', 'b.html'].map((file) => make(audio, words, { file, strips: film }).map((p) => p.text).join(' '))
   expect(texts([{ file: REC, start: 0 }], strips(['a.html', 1], ['b.html', 1]))).toEqual(['one', 'two three'])
   expect(texts([{ file: REC, scene: 'a.html', start: 0, from: 0, to: 1 }, { file: REC, scene: 'b.html', start: 0, from: 1, to: 2 }])).toEqual(['one', 'two three'])
+})
+
+test('the second half of a line that is split has the name its corrected words are saved under, whatever its file is called', () => {
+  for (const name of ['talk', 'IMG_1234', '2026-10-31', '7'])
+    for (const times of [1, 2]) {
+      const voice = `footage/${name}.voice.flac`
+      const audio = Array.from({ length: times }, (_, i) => ({ file: voice, scene: 'talk.html', start: i * 5 }))
+      const lines = (fix?: object) => captionLines({ file: 'talk.html', audio, words: { [voice]: said('one two three four') }, size: TALL, platforms: [], captions: { ...(fix && { lines: fix }) } })
+      const line = lines().at(-1)!
+      expect(lines(splitAt({}, line.of, 2)).map((l) => l.id).slice(-2), `${name}, ${times}`).toEqual([line.id, halfId(line, line.of.starts[2])])
+    }
 })

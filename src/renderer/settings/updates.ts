@@ -11,9 +11,9 @@ export function updateView(s: UpdateStatus): { text: string; button: string | nu
     case 'checking': return check('Checking for updates.', null)
     case 'latest': return check('KapeCut is up to date.')
     case 'available': return { text: `v${s.version} is out.`, button: `Update to v${s.version}`, run: 'download' }
-    case 'downloading': return { text: `Downloading v${s.version}: ${s.percent}%`, button: `Update to v${s.version}`, run: null }
+    case 'downloading': return { text: s.percent < 100 ? `Downloading v${s.version}: ${s.percent}%` : `Checking v${s.version}.`, button: `Update to v${s.version}`, run: null }
     case 'ready': return { text: `v${s.version} is downloaded.`, button: 'Restart to update', run: 'install' }
-    case 'out': return { text: `v${s.version} is out. Press the button, then in Terminal press Command + V and Return. KapeCut closes and opens again as the new one.`, button: 'Copy the line and open Terminal', run: 'byLine' }
-    case 'error': return check(`Update failed: ${s.message}`)
+    case 'out': return { text: `v${s.version} is out. ${s.why ? `${s.why} ` : ''}Press the button, then in Terminal press Command + V and Return. KapeCut closes and opens again as the new one.`, button: 'Copy the line and open Terminal', run: 'byLine' }
+    case 'error': return s.version ? { text: `Update failed: ${s.message}`, button: 'Try again', run: 'download' } : check(`Update failed: ${s.message}`)
   }
 }
