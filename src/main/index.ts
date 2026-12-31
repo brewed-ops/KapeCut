@@ -559,7 +559,7 @@ app.whenReady().then(async () => {
   const typing = { over: win, hidden, dev: switches.ELECTRON_RENDERER_URL, theme: () => settings.theme, ground: () => ground(settings.theme, nativeTheme.shouldUseDarkColors), file: serve }
   // Who speaks a film (ADR 0030). KAPECUT_VOICE (the tests and a developer's own films): a service on this computer, and a key that no window asks for. It leaves the environment before anything else is started.
   const spoken = JSON.parse(switches.KAPECUT_VOICE || '{}') as { address?: string; key?: string }
-  delete process.env.KAPECUT_VOICE
+  delete switches.KAPECUT_VOICE // switches is process.env itself in any build that reads it
   const voiceKeys = keyStore(join(app.getPath('userData'), 'voice-key.json'), box)
   const voiceWindow = keyWindow({
     ...typing,
