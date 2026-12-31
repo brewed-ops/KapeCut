@@ -5,6 +5,8 @@ KapeCut shows this list under **What's new**, in this order. How to write it: [d
 ## Unreleased
 
 - **Cut out the speaker.** Click a clip of a person and press Cut out the speaker: what is behind them goes, on your own computer. Pick a colour for behind them, or ask your AI to put words or a picture there. It works for real people, best before a calm background.
+- **The next AI finishes your film.** Turn it on in Settings, under "When your AI is used up", and put your AIs in order. When one is used up, the next one goes on, also while you are away. KapeCut tells you who took over and when.
+- **An account that is used up is not offered again.** When it ran out in the middle of a film, KapeCut now offers only the others.
 
 ## 0.2.2 - 2027-01-01
 

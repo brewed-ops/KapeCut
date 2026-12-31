@@ -235,6 +235,10 @@ _Avoid_: Claude (except for what only Claude Code has), AI, bot, model
 One sign-in of an Agent. The first is the one the user's own program has. More of ChatGPT or Claude can be added in Settings, each in a folder of KapeCut's own, with a name the user gives (ADR 0035). One of each Agent is in use, and only the user changes which.
 _Avoid_: profile, login, user
 
+**Next AI**:
+The Agent that goes on in the same **Run** when the one at work is used up: the first of the user's list that can (ADR 0042). The list takes one of each maker, with the **Account** in use, and is off until turned on. In the interface it is "the next AI".
+_Avoid_: fallback, backup, failover
+
 **Crew**:
 The eight named cursors that show the Agent's work by job: scenes, layout, type, camera, light, sound, code and review. A job, not a count of AIs: one Agent may do all eight, and one member may show several cursors at once.
 _Avoid_: agents, bots, swarm

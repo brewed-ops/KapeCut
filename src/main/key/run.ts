@@ -1,7 +1,7 @@
 import { serviceOf } from '../../renderer/connect/services'
 import { failed, reader, scrub, type AgentAside, type AgentEvent, type End } from '../agents'
 import type { Run } from '../agent-run'
-import { ask, ofTheDay, Refused, type Call, type Fetch, type Message } from './chat'
+import { ask, ofTheDay, Refused, usedUp, type Call, type Fetch, type Message } from './chat'
 import { HANDS } from '../hands/hands'
 import type { Told } from '../hands/server'
 import { fileTools, toolsFor, type Did } from './files'
@@ -32,10 +32,11 @@ export function endOf(service: Service, no: Refused): End {
   const name = nameOf(service)
   const detail = scrub(service.key ? no.words.replaceAll(service.key, '[hidden]') : no.words).slice(0, 300) || undefined
   const fails = (reason: 'settings' | 'offline' | 'crashed', message: string): End => ({ kind: 'failed', reason, message, detail })
+  const sure = usedUp(service.service, no) && { sure: true as const }
   switch (no.why) {
     case 'key': return { kind: 'needs-sign-in', message: `${name} does not take your key. Put in another one to go on.` }
-    case 'credit': return { kind: 'plan-used-up', message: `There is no credit left at ${name}. Add some on its website, then press Go on, or use another AI.` }
-    case 'limit': return { kind: 'plan-used-up', message: ofTheDay(no.words) ? `Your ${/free/i.test(no.words) ? 'free ' : ''}use of ${name} is over for today. Go on tomorrow, or use another AI.` : `${name} takes no more from you for now. Go on later, or use another AI.` }
+    case 'credit': return { kind: 'plan-used-up', message: `There is no credit left at ${name}. Add some on its website, then press Go on, or use another AI.`, ...sure }
+    case 'limit': return { kind: 'plan-used-up', message: ofTheDay(no.words) ? `Your ${/free/i.test(no.words) ? 'free ' : ''}use of ${name} is over for today. Go on tomorrow, or use another AI.` : `${name} takes no more from you for now. Go on later, or use another AI.`, ...sure }
     case 'model': return fails('settings', `${name} does not have the model “${service.model}” for you. Pick another one, or use another AI.`)
     case 'tools': return fails('settings', `The model “${service.model}” cannot work with files, so it cannot make a film. Use another AI.`)
     case 'long': return fails('settings', `This film is too much at once for the model “${service.model}”. Use another AI.`)

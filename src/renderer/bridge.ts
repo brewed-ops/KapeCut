@@ -10,6 +10,7 @@ import type { EditRole, MenuModel, RunFromMenu } from '../main/menu'
 import type { Packing } from '../main/pack'
 import type { FoundPack, InstallAs } from '../main/pack-bridge'
 import type { FilmLook, Loaded, Pick } from '../main/save-template'
+import type { NextAis } from '../main/next-ai'
 import type { Settings, Switch, Theme } from '../main/settings'
 import type { Lost } from '../main/hand-wins'
 import type { Taken } from '../main/project-files'
@@ -326,6 +327,10 @@ export type Bridge = {
     setTheme(t: Theme): Promise<Theme>
     /** Turns an on/off setting, by its name in Settings: true for `snappingOff` turns snapping off. */
     setSwitch(name: Switch, set: boolean): Promise<void>
+    /** The AIs that go on when one is used up, in the user's order (ADR 0042). */
+    next(): Promise<NextAis>
+    /** Refused with two of one maker. */
+    setNext(on: boolean, order: AgentName[]): Promise<NextAis>
     /** Keeps the Guide seen, so it never opens by itself again (#27). */
     markGuideSeen(): Promise<boolean>
   }

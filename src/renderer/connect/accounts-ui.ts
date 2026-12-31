@@ -1,4 +1,4 @@
-import type { AgentName, End } from '../../main/agents'
+import type { Spent } from '../../main/agents'
 import { kapecut } from '../bridge'
 import { errorText } from '../dom'
 import { ais, lookAis, onAis } from './ais'
@@ -18,12 +18,12 @@ const use = async (a: Account) => {
   await lookAis()
 }
 
-/** A button for each other account that can go on, two at most, when this one cannot. press: makes it the one in use; then the Run goes on where it stopped. */
-export function otherAccounts(agent: AgentName, end: End | null | undefined): { label: string; press: () => Promise<Ask> }[] {
-  if (end?.kind !== 'plan-used-up' && !(end?.kind === 'failed' && end.reason === 'wrong-plan')) return []
-  const others = (ais()?.accounts ?? []).filter((a) => a.agent === agent && !a.used && a.state === 'ready')
-  return others.slice(0, 2).map((a) => ({ label: `Use ${nameOf(agent)}, ${a.name}`, press: async () => (await use(a), { to: agent }) }))
-}
+/** A button for each other account that can go on, two at most, where those of `spent` cannot. The one that ran, not the one in use: the user may have picked another meanwhile. press: makes it the one in use; then the Run goes on where it stopped. */
+export const otherAccounts = (spent: Spent[] = []): { label: string; press: () => Promise<Ask> }[] =>
+  (ais()?.accounts ?? [])
+    .filter((a) => a.state === 'ready' && spent.some((s) => s.agent === a.agent) && !spent.some((s) => s.agent === a.agent && s.account === a.id))
+    .slice(0, 2)
+    .map((a) => ({ label: `Use ${nameOf(a.agent)}, ${a.name}`, press: async () => (await use(a), { to: a.agent }) }))
 
 /** Fills the card in Settings. say: a line for the user. */
 export function wireAccounts(section: HTMLElement, say: (text: string) => void) {
