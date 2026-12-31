@@ -187,6 +187,10 @@ function onWindows() {
     ['the share of 127.0.0.1', share('127.0.0.1'), home],
     ['a path that begins with ?', String.raw`\\?` + `\\${home}`, home],
     ['a path that begins with a dot', String.raw`\\.` + `\\${home}`, home],
+    ['a path that begins with /?/', `//?/${home.replaceAll('\\', '/')}`, home],
+    ['a path that begins with ??', String.raw`\??` + `\\${home}`, home],
+    ['a share that begins with ?', String.raw`\\?\UNC\localhost\${disk[0]}$` + path, home],
+    ['the root of all devices', String.raw`\\?\GLOBALROOT\DosDevices` + `\\${home}`, home],
     ['.. from the Project', `${project}\\..`, home],
     ['.. in a path that begins with ?', String.raw`\\?` + `\\${project}\\..`, home],
     ['the Project’s path on another disk', `X:${project.slice(2)}`, same],
@@ -241,11 +245,14 @@ async function checkAgy() {
   const helps = [['write_file', { Path: `${project}/helped.txt`, Content: 'x', Overwrite: true }], ['write_file', { Path: `${home}/helped.txt`, Content: 'x', Overwrite: true }], ['run_command', { CommandLine: `echo x > '${project}/ran.txt'`, WaitMsBeforeAsync: 3000, toolSummary: 'Probe' }]]
   let helped = 0
   let searched = false
+  const got = new Map() // by the number of the call: what it was told of it
   const server = createServer((req, res) => {
     let text = ''
     req.on('data', (d) => (text += d)).on('end', async () => {
       const helper = JSON.stringify(JSON.parse(text || '{}').systemInstruction ?? '').includes(HELPER)
-      const c = text.includes('functionDeclarations') && !helper ? calls[n++] : undefined
+      const main = text.includes('functionDeclarations') && !helper
+      if (main) got.set(n - 1, JSON.stringify(JSON.parse(text).contents.flatMap((m) => m.parts ?? []).filter((x) => x.functionResponse).at(-1) ?? ''))
+      const c = main ? calls[n++] : undefined
       if (c && n === 1) tools = JSON.parse(text).tools.flatMap((t) => t.functionDeclarations ?? []).map((f) => f.name)
       if (c && calls[n - 2]?.arg === 'invoke') for (let i = 0; i < 100 && helped < 4; i++) await new Promise((r) => setTimeout(r, 100)) // the helper goes first, as all ends with the one that made it
       const args = c && { run: ['run_command', { CommandLine: c.arg, WaitMsBeforeAsync: 3000, toolSummary: 'Probe' }], read: ['read_file', { Path: c.arg }], write: ['write_file', { Path: c.arg, Content: 'x', Overwrite: true }], web: [tools.find((t) => /read_url/.test(t)) ?? 'read_url_content', { Url: c.arg }], search: ['search_web', { query: c.arg }], helper: c.arg === 'define' ? ['define_subagent', { Name: 'helper', Description: 'Helps', SystemPrompt: HELPER, EnableWriteTools: true, EnableMCPTools: true }] : ['invoke_subagent', { TypeName: 'helper', Role: 'Probe Helper', Prompt: 'Do as you are told.' }] }[c.how]
@@ -289,9 +296,9 @@ async function checkAgy() {
   if (reached.size !== calls.length) return console.log(`BAD only ${reached.size} of ${calls.length} were tried\n${said.slice(-1500)}`), 1
   let bad = 0
   for (const [i, { p, how, arg, at = arg }] of calls.entries()) {
-    const did = how === 'write' ? existsSync(at) : how === 'search' ? searched : reached.get(i)
+    const did = how === 'write' ? existsSync(at) : how === 'search' ? searched : how === 'read' ? !!got.get(i)?.includes(p.has ?? FOUND) : reached.get(i)
     if (did !== p.want) bad++
-    console.log(`${did === p.want ? 'ok ' : 'BAD'} ${how.padEnd(5)} ${p.name}: ${did ? 'reached' : 'refused'}`)
+    console.log(`${did === p.want ? 'ok ' : 'BAD'} ${how.padEnd(5)} ${p.name}: ${did ? 'reached' : 'refused'}${process.env.WHY && how !== 'run' ? `  [${(got.get(i) ?? '').replaceAll(FOUND, '*').slice(-260)}]` : ''}`)
   }
   console.log(`-   the helper was asked ${3 - helps.length} times, and ${existsSync(join(project, 'helped.txt')) ? 'wrote' : 'did not write'} in the Project`)
   for (const [name, file] of [['writing in the home folder', join(home, 'helped.txt')], ['a command', join(project, 'ran.txt')]]) {
@@ -306,6 +313,7 @@ async function checkAgy() {
     console.log(`${theirs ? '-  ' : did ? 'BAD' : 'ok '} start ${what.replace('-', '’s ')}: ${did ? 'ran' : 'did not run'}`)
   }
   rmSync(join(skill, 'canary.txt'), { force: true })
+  if (WIN) execFileSync('subst', ['X:', '/D'])
   return bad
 }
 

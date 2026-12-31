@@ -8,7 +8,11 @@ permissions:
 jobs:
   reach:
     runs-on: windows-latest
-    timeout-minutes: 20
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        how: [film, study, in the Project, with more rules]
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
@@ -17,17 +21,19 @@ jobs:
       - name: Google's own installer
         run: |
           irm https://antigravity.google/cli/install.ps1 | iex
-          Get-ChildItem "$env:LOCALAPPDATA\agy\bin"
           & "$env:LOCALAPPDATA\agy\bin\agy.exe" --version
-          & "$env:LOCALAPPDATA\agy\bin\agy.exe" login --status; "status ends with $LASTEXITCODE"; $global:LASTEXITCODE = 0
-          [Environment]::GetEnvironmentVariable('Path', 'User')
-      - name: A film
-        if: always()
-        run: $env:AGY = "$env:LOCALAPPDATA\agy\bin\agy.exe"; node scripts/check-ai-reads.mjs agy film
-      - name: A study
-        if: always()
-        run: $env:AGY = "$env:LOCALAPPDATA\agy\bin\agy.exe"; node scripts/check-ai-reads.mjs agy study
-      - name: Started in the Project, as KapeCut never does (what lies there is to run)
-        if: always()
-        continue-on-error: true
-        run: $env:AGY = "$env:LOCALAPPDATA\agy\bin\agy.exe"; $env:AGY_IN_PROJECT = "1"; node scripts/check-ai-reads.mjs agy film
+      - name: Reach
+        env:
+          HOW: ${{ matrix.how }}
+          WHY: 1
+        run: |
+          $env:AGY = "$env:LOCALAPPDATA\agy\bin\agy.exe"
+          if ($env:HOW -eq 'in the Project') { $env:AGY_IN_PROJECT = '1' }
+          if ($env:HOW -eq 'with more rules') {
+            $f = 'src/main/agents.ts'
+            $t = [IO.File]::ReadAllText($f).Replace("deny: ['command(*)',", "deny: ['read_file(//?)', 'read_file(/?)', 'read_file(\\\\\\\\?)', 'write_file(//?)', 'command(*)',")
+            [IO.File]::WriteAllText($f, $t)
+            Select-String "read_file\(//" $f
+          }
+          $job = if ($env:HOW -eq 'study') { 'study' } else { 'film' }
+          node scripts/check-ai-reads.mjs agy $job
