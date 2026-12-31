@@ -278,10 +278,11 @@ export function agentArgs(agent: ProgramName, os: Os, settings: string, job: 'fi
  * personal account, reads anywhere. It works in the temp folder of the run and the Project is named only here: a Project it is started in or is given with
  * --add-dir has its own hooks and servers run (.agents/hooks.json), without a question.
  */
+const GIT = ['.git', '.giT', '.gIt', '.gIT', '.Git', '.GiT', '.GIt', '.GIT'] // its rules mind capitals, the disk does not
 function agyArgs({ project, reads }: Reach, os: Os): string[] {
   const permissions = {
     allow: [`write_file(${project})`, ...reads.map((r) => `read_file(${r})`)],
-    deny: ['command(*)', 'unsandboxed(*)', 'mcp(*)', 'execute_url(*)', 'read_url(*)', ...reads.map((r) => `write_file(${r})`), `write_file(${(os === 'win' ? win32 : posix).join(project, '.git')})`],
+    deny: ['command(*)', 'unsandboxed(*)', 'mcp(*)', 'execute_url(*)', 'read_url(*)', ...reads.map((r) => `write_file(${r})`), ...GIT.map((git) => `write_file(${(os === 'win' ? win32 : posix).join(project, git)})`)],
   }
   return ['--input-format', 'stream-json', '--output-format', 'stream-json', '--mode=accept-edits', '--settings', JSON.stringify({ permissions }), '--disable-slash-commands', '--no-server']
 }

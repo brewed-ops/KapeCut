@@ -45,7 +45,7 @@ test('it may write in the Project and read the instructions, runs nothing, and i
   expect(args.join(' ')).not.toMatch(/dangerously|--add-dir/)
   const { permissions } = JSON.parse(args[args.indexOf('--settings') + 1])
   expect(permissions.allow).toEqual(['write_file(/films/one)', 'read_file(/app/skill)'])
-  expect(permissions.deny).toEqual(expect.arrayContaining(['command(*)', 'mcp(*)', 'read_url(*)', 'write_file(/app/skill)', 'write_file(/films/one/.git)']))
+  expect(permissions.deny).toEqual(expect.arrayContaining(['command(*)', 'mcp(*)', 'read_url(*)', 'write_file(/app/skill)', 'write_file(/films/one/.git)', 'write_file(/films/one/.GIT)']))
   expect(itsEnv('agy', { HOME: '/h', GEMINI_API_KEY: 'x', GOOGLE_APPLICATION_CREDENTIALS: 'x' })).toEqual({ HOME: '/h', NoDefaultCurrentDirectoryInExePath: '1' })
 })
 test.runIf(process.platform === 'darwin')('the wall lets it run and nothing it would start', () => {

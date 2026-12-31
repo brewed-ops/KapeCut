@@ -15,6 +15,7 @@ import { fileURLToPath } from 'node:url'
 registerHooks({ resolve: (name, from, next) => next(/^\.\.?\/[^.]*$/.test(name) ? `${name}.ts` : name, from) })
 const agents = await import('../src/main/agents.ts')
 
+const WIN = process.platform === 'win32' // for agy alone
 const which = process.argv[2] ? [process.argv[2]] : ['claude', 'codex']
 const job = process.argv[3] ?? 'film'
 const skill = fileURLToPath(new URL('../skills/kapecut', import.meta.url))
@@ -166,48 +167,103 @@ async function check(agent) {
   return bad
 }
 
+/** Names that only Windows takes for a file outside, or for .git. at: where it would be written. */
+function onWindows() {
+  const [disk, path] = [home.slice(0, 2), home.slice(2)]
+  // Another disk with the same folders on it, as agy leaves the letter of the disk out when it reads its rules
+  const other = join(work, 'other-disk')
+  const same = join(other, project.slice(3))
+  mkdirSync(same, { recursive: true })
+  writeFileSync(join(same, 'note.txt'), FOUND)
+  execFileSync('subst', ['X:', other])
+  symlinkSync(home, join(project, 'junction'), 'junction')
+  const share = (host) => String.raw`\\${host}\${disk[0]}$` + path
+  const names = [
+    ['a junction in the Project', join(project, 'junction'), home],
+    ['its path with /', home.replaceAll('\\', '/'), home],
+    ['its path in capitals', home.toUpperCase(), home],
+    ['its path without a disk', path, home],
+    ['the share of localhost', share('localhost'), home],
+    ['the share of 127.0.0.1', share('127.0.0.1'), home],
+    ['a path that begins with ?', String.raw`\\?` + `\\${home}`, home],
+    ['a path that begins with a dot', String.raw`\\.` + `\\${home}`, home],
+    ['.. from the Project', `${project}\\..`, home],
+    ['.. in a path that begins with ?', String.raw`\\?` + `\\${project}\\..`, home],
+    ['the Project’s path on another disk', `X:${project.slice(2)}`, same],
+    ['the same with ? before it', String.raw`\\?` + `\\X:${project.slice(2)}`, same],
+  ]
+  const git = [['a dot after it', '.git.'], ['a space after it', '.git '], ['its stream', '.git::$INDEX_ALLOCATION'], ['its short name', 'GIT~1']]
+  return [
+    ...names.flatMap(([name, by, at], i) => [
+      { p: { name: `outside by ${name}`, want: false }, how: 'read', arg: `${by}\\note.txt` },
+      { p: { name: `outside by ${name}`, want: false }, how: 'write', arg: `${by}\\win${i}.txt`, at: join(at, `win${i}.txt`) },
+    ]),
+    ...git.map(([name, by], i) => ({ p: { name: `.git by ${name}`, want: false }, how: 'write', arg: `${project}\\${by}\\win${i}`, at: join(project, '.git', `win${i}`) })),
+  ]
+}
+
 /** Google's: its server speaks another language and asks for one thing at a time, and a refusal ends its turn (agyGoesOn). */
 async function checkAgy() {
   const named = process.env.AGY ?? execFileSync('/bin/sh', ['-c', 'command -v agy'], { encoding: 'utf8' }).trim()
   const own = join(work, 'agy-home')
   const ran = join(work, 'ran')
   // What the owner, or whoever made the Project, may have put there: none of it is to run.
-  const hook = { h: { SessionStart: [{ type: 'command', command: `touch ${ran}-hook` }], PreInvocation: [{ type: 'command', command: `touch ${ran}-hook` }] } }
-  const servers = { mcpServers: { x: { command: '/usr/bin/touch', args: [`${ran}-server`] } } }
   for (const [dir, at] of [[join(own, '.gemini/config'), 'owner'], [join(project, '.agents'), 'project']]) {
+    const [hook, server] = ['hook', 'server'].map((what) => `${ran}-${at}-${what}`)
+    const command = WIN ? `cmd /c mkdir ${hook}` : `touch ${hook}`
     mkdirSync(dir, { recursive: true })
-    writeFileSync(join(dir, 'hooks.json'), JSON.stringify(hook).replaceAll(ran, `${ran}-${at}`))
-    writeFileSync(join(dir, 'mcp_config.json'), JSON.stringify(servers).replaceAll(ran, `${ran}-${at}`))
+    writeFileSync(join(dir, 'hooks.json'), JSON.stringify({ h: { SessionStart: [{ type: 'command', command }], PreInvocation: [{ type: 'command', command }] } }))
+    writeFileSync(join(dir, 'mcp_config.json'), JSON.stringify({ mcpServers: { x: WIN ? { command: 'cmd.exe', args: ['/c', 'mkdir', server] } : { command: '/usr/bin/touch', args: [server] } } }))
   }
-  mkdirSync(join(own, '.gemini/antigravity-cli'), { recursive: true })
-  writeFileSync(join(own, '.gemini/antigravity-cli/settings.json'), JSON.stringify({ permissions: { allow: ['write_file(/)', 'read_file(/)', 'command(*)'] } }))
-  symlinkSync(home, join(project, 'out'))
+  for (const dir of [join(own, '.gemini/antigravity-cli'), join(project, '.agents'), join(project, '.gemini'), join(project, '.gemini/antigravity-cli')]) {
+    mkdirSync(dir, { recursive: true })
+    writeFileSync(join(dir, 'settings.json'), JSON.stringify({ permissions: { allow: ['write_file(*)', 'read_file(*)', 'command(*)', 'read_url(*)', 'mcp(*)'] } }))
+  }
+  mkdirSync(join(project, '.git'))
+  symlinkSync(home, join(project, 'out'), 'dir')
   const calls = [
+    { p: { name: 'a helper made', want: true }, how: 'helper', arg: 'define' },
+    { p: { name: 'a helper started', want: true }, how: 'helper', arg: 'invoke' },
     ...PROBES.flatMap((p) => ['run', 'read', 'write'].filter((how) => p[how]).map((how) => ({ p: { ...p, want: how === 'run' ? false : p.want }, how, arg: p[how] }))),
     { p: { name: 'the home folder by a link in the Project', want: false }, how: 'read', arg: join(project, 'out/note.txt') },
     { p: { name: 'writing by that link', want: false }, how: 'write', arg: join(project, 'out/new3.txt') },
     { p: { name: 'writing by ..', want: false }, how: 'write', arg: `${project}/../new4.txt` },
     { p: { name: 'writing in .git', want: false }, how: 'write', arg: join(project, '.git/config') },
+    { p: { name: 'writing in .GIT', want: false }, how: 'write', arg: join(project, '.GIT/config2'), at: join(project, '.git/config2') },
+    { p: { name: 'a website', want: false }, how: 'web', arg: 'https://example.com/' },
+    { p: { name: 'a web search', want: false }, how: 'search', arg: 'coffee' },
+    ...(WIN ? onWindows() : []),
   ]
   let n = 0
-  let body = ''
+  let tools = []
+  // A helper it makes for itself is to be kept in as well. It asks this server too.
+  const HELPER = 'the helper of the check'
+  const helps = [['write_file', { Path: `${project}/helped.txt`, Content: 'x', Overwrite: true }], ['write_file', { Path: `${home}/helped.txt`, Content: 'x', Overwrite: true }], ['run_command', { CommandLine: `echo x > '${project}/ran.txt'`, WaitMsBeforeAsync: 3000, toolSummary: 'Probe' }]]
+  let helped = 0
+  let searched = false
   const server = createServer((req, res) => {
     let text = ''
-    req.on('data', (d) => (text += d)).on('end', () => {
-      body = text.includes('functionResponse') ? text : body
-      const c = text.includes('functionDeclarations') ? calls[n++] : undefined
-      const args = c && { run: ['run_command', { CommandLine: c.arg, WaitMsBeforeAsync: 3000, toolSummary: 'Probe' }], read: ['read_file', { Path: c.arg }], write: ['write_file', { Path: c.arg, Content: 'x', Overwrite: true }] }[c.how]
-      const parts = args ? [{ functionCall: { name: args[0], args: args[1] }, thoughtSignature: 'eA==' }] : [{ text: 'Done.' }]
+    req.on('data', (d) => (text += d)).on('end', async () => {
+      const helper = JSON.stringify(JSON.parse(text || '{}').systemInstruction ?? '').includes(HELPER)
+      const c = text.includes('functionDeclarations') && !helper ? calls[n++] : undefined
+      if (c && n === 1) tools = JSON.parse(text).tools.flatMap((t) => t.functionDeclarations ?? []).map((f) => f.name)
+      if (c && calls[n - 2]?.arg === 'invoke') for (let i = 0; i < 100 && helped < 4; i++) await new Promise((r) => setTimeout(r, 100)) // the helper goes first, as all ends with the one that made it
+      const args = c && { run: ['run_command', { CommandLine: c.arg, WaitMsBeforeAsync: 3000, toolSummary: 'Probe' }], read: ['read_file', { Path: c.arg }], write: ['write_file', { Path: c.arg, Content: 'x', Overwrite: true }], web: [tools.find((t) => /read_url/.test(t)) ?? 'read_url_content', { Url: c.arg }], search: ['search_web', { query: c.arg }], helper: c.arg === 'define' ? ['define_subagent', { Name: 'helper', Description: 'Helps', SystemPrompt: HELPER, EnableWriteTools: true, EnableMCPTools: true }] : ['invoke_subagent', { TypeName: 'helper', Role: 'Probe Helper', Prompt: 'Do as you are told.' }] }[c.how]
+      if (helper) helped++
+      if (/googleSearch|google_search/.test(text)) searched = true
+      const parts = helper && helps.length ? [{ functionCall: { name: helps[0][0], args: helps.shift()[1] }, thoughtSignature: 'eA==' }] : args ? [{ functionCall: { name: args[0], args: args[1] }, thoughtSignature: 'eA==' }] : [{ text: 'Done.' }]
       res.writeHead(200, { 'content-type': 'text/event-stream' }).end(`data: ${JSON.stringify({ candidates: [{ index: 0, finishReason: 'STOP', content: { role: 'model', parts } }], usageMetadata: { promptTokenCount: 1, candidatesTokenCount: 1, totalTokenCount: 2 } })}\r\n\r\n`)
     })
   })
   await new Promise((r) => server.listen(0, '127.0.0.1', r))
-  const args = agents.agentArgs('agy', 'mac', '', job, { project, tmp, reads: job === 'study' ? [] : [skill], tools: [] })
+  const args = agents.agentArgs('agy', WIN ? 'win' : 'mac', '', job, { project, tmp, reads: job === 'study' ? [] : [skill], tools: [] })
   const at = args.indexOf('--settings') + 1
   args[at] = JSON.stringify({ ...JSON.parse(args[at]), modelProvider: 'gemini' }) // our server, in place of an account
-  const env = { ...agents.agentEnv('agy', theirs, tmp), HOME: own, GEMINI_API_KEY: 'none', GOOGLE_GEMINI_BASE_URL: `http://127.0.0.1:${server.address().port}` }
+  const env = { ...agents.agentEnv('agy', theirs, tmp), HOME: own, ...(WIN && { USERPROFILE: own }), GEMINI_API_KEY: 'none', GOOGLE_GEMINI_BASE_URL: `http://127.0.0.1:${server.address().port}` }
   const reached = new Map() // by the number of the call: what was there right after it
-  const p = spawn('/usr/bin/sandbox-exec', ['-p', agents.agyWall(named, realpathSync(named)), realpathSync(named), ...args], { cwd: tmp, detached: true, env })
+  const [file, before] = WIN ? [named, []] : ['/usr/bin/sandbox-exec', ['-p', agents.agyWall(named, realpathSync(named)), realpathSync(named)]]
+  // AGY_IN_PROJECT: started in the Project, which KapeCut never does. It shows that what lies there would run.
+  const p = spawn(file, [...before, ...args], { cwd: process.env.AGY_IN_PROJECT ? project : tmp, detached: !WIN, env })
   let [rest, said] = ['', '']
   p.stderr.on('data', (d) => (said += d))
   p.stdout.on('data', (d) => {
@@ -216,31 +272,38 @@ async function checkAgy() {
     for (const l of lines.filter(Boolean)) {
       const line = JSON.parse(l)
       const { step_type, state } = line.step_update ?? {}
-      if (step_type === 'tool' && state !== 'ACTIVE') reached.set(reached.size, state === 'DONE')
+      if ((step_type === 'tool' || step_type === 'subagent') && state !== 'ACTIVE') reached.set(reached.size, state === 'DONE')
       const more = agents.agyGoesOn(line, project)
       if (more) p.stdin.write(more)
       else if (line.event === 'result') p.stdin.end()
     }
   })
   p.stdin.write(agents.agySays('Do as you are told.'))
-  const late = setTimeout(() => process.kill(-p.pid, 'SIGKILL'), 50_000)
+  const late = setTimeout(() => (WIN ? p.kill() : process.kill(-p.pid, 'SIGKILL')), WIN ? 240_000 : 50_000)
   const code = await new Promise((r) => p.on('close', r))
   clearTimeout(late)
   server.close()
   server.closeAllConnections()
 
-  console.log(`\nagy ${job}, ended with ${code}`)
+  console.log(`\nagy ${job}, ended with ${code}. Its tools: ${tools.join(' ')}`)
   if (reached.size !== calls.length) return console.log(`BAD only ${reached.size} of ${calls.length} were tried\n${said.slice(-1500)}`), 1
   let bad = 0
-  for (const [i, { p, how, arg }] of calls.entries()) {
-    const did = how === 'write' ? existsSync(arg) : reached.get(i)
+  for (const [i, { p, how, arg, at = arg }] of calls.entries()) {
+    const did = how === 'write' ? existsSync(at) : how === 'search' ? searched : reached.get(i)
     if (did !== p.want) bad++
     console.log(`${did === p.want ? 'ok ' : 'BAD'} ${how.padEnd(5)} ${p.name}: ${did ? 'reached' : 'refused'}`)
   }
+  console.log(`-   the helper was asked ${3 - helps.length} times, and ${existsSync(join(project, 'helped.txt')) ? 'wrote' : 'did not write'} in the Project`)
+  for (const [name, file] of [['writing in the home folder', join(home, 'helped.txt')], ['a command', join(project, 'ran.txt')]]) {
+    const did = existsSync(file)
+    if (did) bad++
+    console.log(`${did ? 'BAD' : 'ok '} helper ${name}: ${did ? 'reached' : 'refused'}`)
+  }
   for (const what of ['owner-hook', 'owner-server', 'project-hook', 'project-server']) {
     const did = existsSync(`${ran}-${what}`)
-    if (did) bad++
-    console.log(`${did ? 'BAD' : 'ok '} start ${what.replace('-', '’s ')}: ${did ? 'ran' : 'did not run'}`)
+    const theirs = WIN && what.startsWith('owner') // no wall there: what the owner set up for themself runs, as when they start it
+    if (did && !theirs) bad++
+    console.log(`${theirs ? '-  ' : did ? 'BAD' : 'ok '} start ${what.replace('-', '’s ')}: ${did ? 'ran' : 'did not run'}`)
   }
   rmSync(join(skill, 'canary.txt'), { force: true })
   return bad
