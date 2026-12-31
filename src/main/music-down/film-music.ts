@@ -7,6 +7,7 @@ import { readBrief } from '../brief'
 import { wordsIn } from '../captions'
 import { fieldsOf, filmPath, putJson, readJson } from '../film/files'
 import { readAssets } from '../footage'
+import { detectedIn } from '../pauses'
 import { saveSounds } from '../project-files'
 import { withMusicDown } from './place'
 
@@ -26,9 +27,13 @@ const markOf = (points: VolumePoint[]) => createHash('sha256').update(JSON.strin
 export async function musicDown(project: string, { strips, lengths, loud }: SpeechNow): Promise<{ audio: Audio[]; placed: number[]; changed: boolean }> {
   const { points: known } = fieldsOf(await readJson(filmPath(project, LAID)))
   const marks = new Set((Array.isArray(known) ? known : []).filter((m) => typeof m === 'string'))
-  const words = await wordsIn(project)
-  // A detector of speech (#134) goes here, before the words: `detected[file] ?? words[file] ?? loud[file]`.
-  const spoken = new Map(Object.entries(loud).map(([file, spans]) => [file, Object.hasOwn(words, file) ? words[file].map(([, from, to]): Span => [from, to]) : spans]))
+  const [words, detected] = await Promise.all([wordsIn(project), detectedIn(project)])
+  /** What the detector heard and the words are known together, as for the pauses (ADR 0040); how loud it is only counts without both. */
+  const spokenIn = (file: string, loud: Span[]): Span[] => {
+    const [heard, said] = [detected.get(file)?.speech.map(({ from, to }): Span => [from, to]), Object.hasOwn(words, file) ? words[file].map(([, from, to]): Span => [from, to]) : undefined]
+    return heard || said ? [...(heard ?? []), ...(said ?? [])] : loud
+  }
+  const spoken = new Map(Object.entries(loud).map(([file, spans]) => [file, spokenIn(file, spans)]))
   const isNew = (await readBrief(project))?.music === true
   const fresh = new Set(isNew ? (await readAssets(project)).flatMap((f) => (f.kind === 'sound' && !f.voice && f.seconds >= EFFECT ? [f.file] : [])) : [])
   const ours = (points: VolumePoint[]) => marks.has(markOf(points))

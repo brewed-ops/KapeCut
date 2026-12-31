@@ -116,3 +116,20 @@ test('only a voice of the open Project is listened to', async () => {
   for (const file of ['../film/footage/talk.voice.flac', 'footage/talk.mp4', 7]) await expect(open().find(file, true)).rejects.toThrow('no voice')
   expect(asked).toEqual([])
 })
+
+test('what was found is kept in the film: asked again, also after a restart, nothing is listened to; another sound under that name is', async () => {
+  const find = vi.fn(speaks)
+  const first = await open(find).find(VOICE_FILE, true)
+  expect(await open(find, { files: detectorOf(all).map((f) => ({ ...f, addresses: ['http://127.0.0.1:1/'] })) }).find(VOICE_FILE)).toEqual(first)
+  expect(find).toHaveBeenCalledTimes(1)
+  execFileSync('ffmpeg', ['-v', 'error', '-y', '-f', 'lavfi', '-i', 'sine=d=2', join(project, VOICE_FILE)])
+  expect(await open(find).find(VOICE_FILE, true)).toMatchObject({ length: expect.closeTo(2, 1) })
+  expect(find).toHaveBeenCalledTimes(2)
+})
+
+test('a file of it that somebody broke is no answer', async () => {
+  const find = vi.fn(speaks)
+  await open(find).find(VOICE_FILE, true)
+  writeFileSync(join(project, '.kapecut/film/speech.json'), JSON.stringify({ version: 1, voices: { [VOICE_FILE]: { bytes: 1, length: 'x', speech: 7 } } }))
+  expect(await open(find).find(VOICE_FILE, true)).toMatchObject({ speech: [{ from: 0.5, to: 2 }] })
+})
