@@ -10,6 +10,7 @@ KapeCut shows this list under **What's new**, in this order. How to write it: [d
 - **An account that is used up is not offered again.** When it ran out in the middle of a film, KapeCut now offers only the others.
 - **Keep your brand in Settings.** Your logo, up to six colours, two fonts and a caption look, with a small sample that shows them together. Make one for each client.
 - **Colours from your logo.** KapeCut offers the colours it finds in your logo, and tells you when words would be hard to read.
+- **Your brand in every new film.** The start screen says which brand is used; pick another there, or none. Your AI makes the film with its colours, fonts and logo, and KapeCut checks that it did.
 
 ## 0.2.2 - 2027-01-01
 

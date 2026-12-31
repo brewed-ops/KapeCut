@@ -13,10 +13,27 @@ with anything else in it is the user's: it is never written over.
 
 **The interface for all that use one:**
 
-- `brands.giveTo(project, id)` (`src/main/brand/store.ts`) copies a Brand into a film, in place of the one there. `brandOf(project)` (`src/main/brand/files.ts`) reads the film's own, null without one.
+- `brands.giveTo(project, id)` (`src/main/brand/store.ts`) copies a Brand into a film, in place of the one there; `null` takes it out. `brandOf(project)` (`src/main/brand/files.ts`) reads the film's own, null without one.
 - `src/renderer/brand/brand.ts` has the choices everyone must make alike: `mainColours`, `logoOn` a colour, `captionsOf` as project.json has them, `hardToRead`.
 
-A font that KapeCut ships goes by its name only and is not copied into the film.
+**The fonts come along.** In a Brand a font that KapeCut ships goes by its name only, in the film's copy too, so every list still knows it as KapeCut's. But the film also gets its files and their
+licence texts, and `brand/fonts.js`, which loads all fonts of the Brand, the user's too, with their weights: a Scene has one line for it and `brandFonts` in `window.ready`. So a Scene draws alike in KapeCut, opened alone
+and on another computer. `src/main/brand/film-fonts.ts` names the files; a test holds it to the list of `src/renderer/over/fonts.ts`.
+
+## In a new film (#140)
+
+- **Which one.** The start screens name the Brand for new films, with the others and None in one list. It is copied when the film begins (Start, Study the video, by hand, or with the user's own AI program), so a change in
+  Settings until then counts. One picked there is copied at once. None is `"brand": false` in the brief. A film that has Scenes is given none by itself. All of it is in `src/main/brand/new-film.ts`.
+- **The AI is told at each start**, as it is of skills (ADR 0038): `brand.md` and the values, after the prompt. Without a Brand the prompt has not a letter more. `SKILL.md` names `brand.md` for an AI that KapeCut does not start.
+- **Who wins:** the user's words about this film, then the Brand, then the Style, which keeps movement, layout, light and pace.
+- **Captions** KapeCut turns on begin with the Brand's look.
+- **The final check** is one rule in `skills/kapecut/brand.mjs`, for KapeCut and for `check-scenes.mjs` (as ADR 0009). It listens to what the page draws: words in a font that is not the Brand's or is not loaded, a logo file that
+  is cut or stretched by more than 3 in 100, a Part called a logo with no file drawn, and a film that shows the logo nowhere. Fonts of captions and those the user set by hand are left alone. Each fault says to leave it when the
+  user asked for that. Colours are not checked: a drawing of a real thing needs its own.
+
+Considered: naming the files of KapeCut's fonts in `brand.json`. Then they would look like the user's own fonts, in every list.
+Considered: having the AI load the files by itself. A font in two files needs its letters named for each, and a wrong weight is not seen until somebody looks.
+Limits: a logo in a Part of another name that the AI drew itself is found only by the file being nowhere. A logo drawn on a canvas of the page's own is looked at there, not where that canvas goes.
 
 ## Files from the user are not trusted
 
