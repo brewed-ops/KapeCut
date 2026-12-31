@@ -34,9 +34,9 @@ async function look(file: string) {
 
 /**
  * Puts the user's own clips, photos and sounds into the film (ADR 0031): from the Library by their paths, or right from the disk, which copies them in
- * first. cut: where they go when it is not said. done: main has written them; count is how many Strips came in from place `first` on.
+ * first. cut: where they go when it is not said. now: the playhead. done: main has written them; count is how many Strips came in from place `first` on.
  */
-export function wirePutIn(o: { cut(): Cut; say(text: string): void; done(first: number, count: number): unknown; sounds?(files: string[], time: number): void; over?(seen: { file: string; width: number; height: number; seconds: number }[], at?: { x: number; y: number }): Promise<string> }) {
+export function wirePutIn(o: { cut(): Cut; say(text: string): void; done(first: number, count: number): unknown; sounds?(files: string[], time: number): void; now?(): number; over?(seen: { file: string; width: number; height: number; seconds: number }[], at?: { x: number; y: number }): Promise<string> }) {
   let busy = false
   const once = async (work: () => Promise<string>) => {
     if (busy) return o.say('KapeCut is still putting files in. Add more when it is done')
@@ -64,8 +64,10 @@ export function wirePutIn(o: { cut(): Cut; say(text: string): void; done(first: 
     return ''
   }
   const over = async (files: readonly string[], at?: { x: number; y: number }) => {
-    const mine = files.filter(isPicture)
-    if (!mine.length || !o.over) return files.length ? 'Only photos, logos and clips go over the film' : ''
+    const [mine, sounds] = [files.filter(isPicture), files.filter(isSound)]
+    // Somebody who drops a song on the picture wants it in the film.
+    if (sounds.length && o.sounds && o.now) o.sounds(sounds, o.now())
+    if (!mine.length || !o.over) return sounds.length || !files.length ? '' : 'It is in the Library. Only photos, logos, clips and sounds go into the film'
     const seen = []
     for (const file of mine) seen.push(await look(file))
     return o.over(seen, at)

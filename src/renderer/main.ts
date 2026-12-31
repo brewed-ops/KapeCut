@@ -735,6 +735,7 @@ async function openProject(dir: string, opened: Project & { name: string }, path
   // Clips and photos put in by hand (ADR 0031): main writes them, and here they are picked and shown.
   const putting = wirePutIn({
     cut: () => nearestCut(select.rows(), tr.time),
+    now: () => tr.time,
     say: teller(),
     done: async (first, count) => {
       live.hand()

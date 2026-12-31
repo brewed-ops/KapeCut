@@ -115,13 +115,14 @@ test('Files lists the Project with kinds and follows the folder; a file dropped 
     await dropFiles(page, '#scene-list', [join(src, 'beep.wav')])
     await expect(names(page)).toHaveText(['footage/beep.wav', 'img/logo.png', 'sub/old.wav', 'tone.wav'], { timeout: 15_000 })
     expect(readFileSync(join(dir, 'footage/beep.wav'))).toEqual(wav(1))
-    await dropFiles(page, '#stage', [join(src, 'beep.wav')])
-    await expect(page.locator('#files-status')).toHaveText('beep.wav is in the Project already')
+    await dropFiles(page, '#stage', [join(src, 'beep.wav')]) // on the picture it goes into the film, at the playhead
+    const sounds = () => (JSON.parse(readFileSync(join(dir, 'project.json'), 'utf8')).audio ?? []).map((a: { file: string }) => a.file)
+    await expect.poll(sounds).toContain('footage/beep.wav')
     mkdirSync(join(src, 'other'))
     writeFileSync(join(src, 'other', 'beep.wav'), wav(2))
     await dropFiles(page, '#stage', [join(src, 'other', 'beep.wav')])
     await expect(names(page)).toHaveText(['footage/beep-2.wav', 'footage/beep.wav', 'img/logo.png', 'sub/old.wav', 'tone.wav'])
-    await expect(page.locator('#files-status')).toHaveText('Added beep.wav')
+    await expect.poll(sounds).toContain('footage/beep-2.wav')
     await expect(page.locator('#export-status')).toBeEmpty()
     expect(await sceneKept(page)).toBe(true) // a sound file is not used by any Scene, so it reloads none
 
