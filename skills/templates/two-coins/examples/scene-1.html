@@ -1,0 +1,48 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="UTF-8" />
+    <title>An empty tip jar</title>
+    <style>html, body { margin: 0; } canvas { display: block; }</style>
+  </head>
+  <body>
+    <canvas id="c" width="1920" height="1080"></canvas>
+    <script src="../kc-parts.js"></script>
+    <script src="../cast.js"></script>
+    <script src="../motion.js"></script>
+    <script>
+      const { at, pick, all, told } = motion.page()
+      const { CREAM } = motion
+
+      /** Someone who goes past outside: from one side of the window to the other, in so many seconds. */
+      const pass = (from, to, over) => {
+        const { w: wide } = at([0, 0, 420, 0], [0, 0, 296, 0], [0, 0, 360, 0])
+        const box = at([0, 210, 74, 74], [0, 330, 84, 84], [0, 300, 84, 84])
+        return { ...box, x: { points: [[0, from * wide - box.w / 2], [over, to * wide - box.w / 2]] } }
+      }
+
+      window.TOTAL = 6.6
+      window.EVENTS = [{ name: 'jar', t: 0.49 }, { name: 'steps', t: 3.6 }]
+      window.renderAt = kcParts(
+        [
+          { id: 'wall', lane: 'layout', draw: 'wall', label: 'the wall', from: 0, ...all() },
+          { id: 'window', lane: 'layout', draw: 'window', label: 'window', from: 0, ...at([-14, -20, 420, 440], [-20, -20, 296, 720], [-16, -20, 360, 600]), day: [[0, 0], [6.6, 0.35]] },
+          { id: 'board', lane: 'layout', draw: 'board', label: 'the board', text: 'CAFE', from: 0, ...at([662, 44, 236, 262], [306, 262, 222, 300], [462, 70, 220, 290]) },
+          { id: 'passer-1', lane: 'layout', draw: 'person', outside: true, walks: true, label: 'someone outside', from: 3.3, to: 6.0, ...pass(-0.05, 1.1, 2.70), color: '#4b5f86', hairstyle: 'curl', hair: '#33262a', turn: 0.6, down: 0, gaze: 0.4 },
+          { id: 'passer-2', lane: 'layout', draw: 'person', outside: true, walks: true, label: 'someone outside', from: 4.1, to: 6.6, ...pass(1.1, 0.05, 2.50), color: '#6d7a4c', hairstyle: 'bun', hair: '#6a4630', turn: -0.6, down: 0, gaze: -0.4 },
+          { id: 'nico', lane: 'layout', draw: 'person', label: 'Nico', from: 0, ...at([325, 111, 150, 150], [60, 290, 208, 208], [195, 184, 192, 192]), hairstyle: 'crop', skin: '#d6a477', hair: '#2a2023', color: '#26595b', outfit: 'apron', grip: pick([575, 312], [336, 536], [505, 440]), reach: [[0, 1], [0.6, 1], [1.1, 0]], brow: [[0, 0.19], [3.4, 0.19], [3.6, -0.7]], mouth: [[0, 'smile'], [3.4, 'hmm']], gaze: [[0, 0.52], [3.9, 0.52], [4.2, -0.5], [5.2, -0.5], [5.5, 0.52]] },
+          { id: 'counter', lane: 'layout', draw: 'counter', label: 'the counter', from: 0, ...at([0, 384, 960, 156], [0, 675, 540, 285], [0, 540, 720, 180]) },
+          { id: 'cup', lane: 'layout', draw: 'cup', label: 'coffee', from: 0, ...at([170, 328, 145, 76], [22, 610, 196, 104], [36, 478, 178, 94]) },
+          { id: 'jar', lane: 'layout', draw: 'jar', label: 'the tip jar', text: 'TIPS', from: 0, ...at([506, 304, 132, 107], [266, 604, 158, 128], [430, 462, 150, 122]), lands: 0.49, coins: [] },
+          { id: 'view', lane: 'camera', draw: 'view', label: 'what one sees', from: 0, ...all(), shots: [[0, 1, 480, 270], [3.4, pick(1.14, 1.06, 1.08), pick(400, 200, 330), pick(280, 500, 400)]] },
+          { id: 'shade', lane: 'light', draw: 'shade', label: 'darker corners', from: 0, ...all() },
+          { id: 'told-1', lane: 'type', draw: 'told', text: 'Nico put out\nan empty tip jar.', from: 0.12, to: 3.3, ...told(), color: CREAM },
+          { id: 'told-2', lane: 'type', draw: 'told', text: 'All morning,\nnobody touched it.', from: 3.45, to: 6.5, ...told(), color: CREAM },
+        ],
+        motion.draw,
+      )
+      window.ready = motion.ready
+      motion.still()
+    </script>
+  </body>
+</html>
