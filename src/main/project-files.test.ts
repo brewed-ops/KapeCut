@@ -2,7 +2,7 @@ import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync,
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { addFixed, copyIn, deleteScene, listFiles, moveScene, openUndoList, readDrop, saveEdit, takeStep, trashPage, undoNames } from './project-files'
+import { addFixed, copyIn, deleteScene, listFiles, lostEdits, moveScene, openUndoList, readDrop, saveEdit, takeStep, trashPage, undoNames } from './project-files'
 import { MAX_LISTED } from '../renderer/files/kind'
 import { ownCopy, ownLanded, ownWrite } from './owned-writes'
 
@@ -665,5 +665,55 @@ describe('takeStep', () => {
     addFixed(dir, 'Change Style', 'why')
     expect(seen).toEqual([{ undo: { name: 'Change Style', cannot: 'why' } }])
     expect(undoNames(temp('other'))).toEqual({})
+  })
+})
+
+describe('what lies over the film, with Sound follows on', () => {
+  const words = (from: number, to: number) => ({ id: 'words-1', kind: 'words', text: 'Hi', from, to, x: 0, y: 0, w: 10, h: 10 })
+  const film = { size: { w: 200, h: 200 }, fps: 30, soundFollows: true, scenes: ['a.html', 'b.html', 'c.html'], audio: [{ file: 'song.mp3', start: 5, volume: 1 }], over: [words(1, 2)] }
+  /** Dragged by hand to 5 s, which is in edits.json. */
+  function made() {
+    const dir = mkdtempSync(join(tmpdir(), 'kapecut-over-'))
+    writeFileSync(join(dir, 'project.json'), JSON.stringify(film))
+    writeFileSync(join(dir, 'edits.json'), JSON.stringify({ version: 1, scenes: { over: { 'words-1': { from: 5, to: 7, color: '#fff' } } } }))
+    const [read, hand] = [() => JSON.parse(readFileSync(join(dir, 'project.json'), 'utf8')), () => JSON.parse(readFileSync(join(dir, 'edits.json'), 'utf8')).scenes.over['words-1']]
+    let told = 0
+    openUndoList(dir, undefined, undefined, () => void told++)
+    return { dir, read, hand, told: () => told }
+  }
+  const HAND = { from: 5, to: 7, color: '#fff' }
+  const MOVED = { from: 3, to: 5, color: '#fff' }
+
+  it('goes along when a Scene is taken out, in one step of Undo with the sound, and the page hears of it', async () => {
+    const { dir, read, hand, told } = made()
+    await deleteScene(dir, 0, 'a.html', async () => {}, { at: 0, by: -2 })
+    expect([read().audio[0].start, read().over[0], hand(), told()]).toEqual([3, words(0, 0 + 1), MOVED, 1])
+    expect(lostEdits(dir)).toEqual([])
+    await takeStep(dir, 'undo')
+    expect([read(), hand()]).toEqual([film, HAND])
+  })
+
+  it('goes along with an edit of the Timeline, by what the page says of it', async () => {
+    const { dir, read, hand } = made()
+    const to = { scenes: ['b.html', 'c.html'], audio: [{ ...film.audio[0], start: 3 }], over: [words(0, 1)], shifts: [{ at: 0, by: -2 }] }
+    expect(await saveEdit(dir, { name: 'Remove', from: { scenes: film.scenes, audio: film.audio, over: film.over, shifts: undefined }, to })).toBe(true)
+    expect([read().over[0], hand(), 'shifts' in read()]).toEqual([words(0, 1), MOVED, false])
+    await takeStep(dir, 'undo')
+    expect([read(), hand()]).toEqual([film, HAND])
+    await expect(saveEdit(dir, { name: 'Remove', to: { ...to, shifts: [{ at: 'x', by: 1 }] } })).rejects.toThrow('not an edit')
+  })
+
+  it('is as it was when the page of a Scene could not go to the trash', async () => {
+    const { dir, read, hand } = made()
+    writeFileSync(join(dir, 'a.html'), 'x')
+    await expect(deleteScene(dir, 0, 'a.html', async () => { throw new Error('no trash') }, { at: 0, by: -2 })).rejects.toThrow('no trash')
+    expect([read(), hand()]).toEqual([film, HAND])
+  })
+
+  it('holds up no edit when edits.json is broken, and leaves that file as it is', async () => {
+    const { dir, read } = made()
+    writeFileSync(join(dir, 'edits.json'), 'broken')
+    await deleteScene(dir, 0, 'a.html', async () => {}, { at: 0, by: -2 })
+    expect([read().over[0], readFileSync(join(dir, 'edits.json'), 'utf8')]).toEqual([words(0, 1), 'broken'])
   })
 })

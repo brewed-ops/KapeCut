@@ -5,8 +5,9 @@ import { isDeepStrictEqual as same } from 'node:util'
 import { parseProject, parseStart, whyKept, type Audio, type SceneEntry } from '../renderer/viewer/project'
 import { editKey, withChanges } from '../renderer/viewer/edits'
 import { fileOf, plainEntry, stripOf } from '../renderer/viewer/strips'
-import { followed, stretchesAfter, withJoins, type TimeShift } from '../renderer/timeline/strip-edits'
-import type { OverFilm } from '../renderer/viewer/effects'
+import { OVER } from '../renderer/over/over'
+import { following, type InTime } from '../renderer/timeline/following'
+import { withJoins, type TimeShift } from '../renderer/timeline/strip-edits'
 import { applyChanges, changesBetween } from './changes'
 import { EDITS, readHandEdits, readHandChange, writeHandEdits, type HandEdits } from './hand-edits'
 import { createHandWins, type ByHand, type HandWins, type Lost } from './hand-wins'
@@ -90,10 +91,11 @@ let writing: Promise<unknown> = Promise.resolve()
 
 // The open Project's edits (#91). Kept here and not in the page, so they outlive its reloads and are taken in step with
 // the writes. A call holds the list it began with: an edit still being written when another Project opens joins no list.
-let edits: { dir: string; list: UndoList; hand: HandWins } | undefined
+let edits: { dir: string; list: UndoList; hand: HandWins; moved: () => void } | undefined
 /** Starts an empty list for a Project just opened. changed: hears what Undo and Redo would take, on each change. lost: hears
- *  which hand edits a save from outside took (hand-wins.ts); it knows them once lookOutside has read the files. */
-export function openUndoList(dir: string, changed: (names: UndoNames) => void = () => {}, lost: (lost: Lost[]) => void = () => {}) {
+ *  which hand edits a save from outside took (hand-wins.ts); it knows them once lookOutside has read the files. moved: hears that
+ *  times in edits.json went along with the film, which the page has not asked for. */
+export function openUndoList(dir: string, changed: (names: UndoNames) => void = () => {}, lost: (lost: Lost[]) => void = () => {}, moved: () => void = () => {}) {
   const list: UndoList = createUndoList((names) => edits?.list === list && changed(names)) // a list that ended is quiet
   const hand: HandWins = createHandWins({
     ai() {
@@ -115,7 +117,7 @@ export function openUndoList(dir: string, changed: (names: UndoNames) => void = 
     },
     changed: (all) => edits?.hand === hand && lost(all),
   })
-  edits = { dir, list, hand }
+  edits = { dir, list, hand, moved }
 }
 /** No Project is open any more: nothing is left to undo, and nothing is watched for. Settles once every write on its way is on the disk. */
 export async function closeUndoList() {
@@ -215,7 +217,7 @@ export function putBack(dir: string, taken = false): Promise<void> {
       before = { [PROJECT]: json, ...(nextParts && { [EDITS]: parts!.edits }) }
       after = { [PROJECT]: next, ...(nextParts && { [EDITS]: nextParts }) }
       return Object.keys(lists).length ? next : null
-    }, undefined, async () => void (nextParts && (await writeParts(dir, nextParts, parts!.text))))
+    }, undefined, { write: async () => void (nextParts && (await writeParts(dir, nextParts, parts!.text))) })
     if (!taken) hand?.keep() // what could not come back was said
     list?.add('Put hand edits back', before, after)
   })
@@ -235,21 +237,24 @@ type Editable = (typeof EDITABLE)[number]
  * when that save changed the very same value. Without `from` the whole keys are set. `hold`: any text the writes of one
  * held key share, which makes them one step.
  * Refuses too what parseProject refuses, a sound outside the Project (by name or by a link) and a project.json that is
- * broken now. Calls run one after another. Returns true when the file has more than the page knows: read it again.
+ * broken now. `to.shifts` says by how much the film got longer or shorter, for the times in edits.json that follow it. Calls run one after another. Returns true when the file has more than the page knows: read it again.
  */
 export function saveEdit(dir: string, edit: unknown): Promise<boolean> {
   const list = listOf(dir)
   return edited(async () => {
     const { name, from, to, hold } = (edit ?? {}) as { name?: unknown; from?: Partial<Record<Editable, unknown>>; to?: Partial<Record<Editable, unknown>>; hold?: unknown }
-    const keys = Object.keys(to ?? {}) as Editable[]
-    if (typeof name !== 'string' || !name || name.length > 60 || !keys.length || !keys.every((k) => EDITABLE.includes(k))) throw new Error('That is not an edit KapeCut can make')
+    const { shifts, ...values } = (to ?? {}) as { shifts?: unknown }
+    const keys = Object.keys(values) as Editable[]
+    if (typeof name !== 'string' || !name || name.length > 60 || !keys.length || !keys.every((k) => EDITABLE.includes(k)) || !areShifts(shifts ?? [])) throw new Error('That is not an edit KapeCut can make')
     let wanted = true // the file then says what the page shows
     const step: Step | undefined = list && { list, name, hold: typeof hold === 'string' ? hold : undefined }
+    const along = await goingAlong(dir, (shifts ?? []) as TimeShift[])
     const stale = await editProject(
       dir,
       (json) => {
         const has = parseProject(json)
         const was = from ? parseProject({ ...json, ...from }) : has
+        along.lists(json) // the page has moved them, but for what is in edits.json
         const want = parseProject({ ...json, ...Object.fromEntries(keys.map((k) => [k, to![k] ?? null])) })
         const next = { ...json }
         for (const k of keys) {
@@ -269,6 +274,7 @@ export function saveEdit(dir: string, edit: unknown): Promise<boolean> {
         return next
       },
       step,
+      along,
     )
     return stale || !wanted
   })
@@ -350,15 +356,16 @@ export function putIn(dir: string, given: unknown, voices: ReadonlyMap<string, s
         return { first: 0, count: entries.length }
       }
       let first = 0
+      const by = all.reduce((sum, m) => sum + (m.seconds || PHOTO_SECONDS), 0)
+      const going = await goingAlong(dir, [{ at: at as number, by }])
       await editProject(dir, (json) => {
         const { scenes } = parseProject(json)
         first = Math.min(Math.max(index as number, 0), scenes.length)
         const put = <T, U>(old: readonly T[], more: readonly U[]) => [...old.slice(0, first), ...more, ...old.slice(first)]
-        const by = all.reduce((sum, m) => sum + (m.seconds || PHOTO_SECONDS), 0)
-        const moved = json.soundFollows ? follow(json, { at: at as number, by }) : {}
-        const audio = (moved as { audio?: unknown[] }).audio ?? (json.audio as unknown[] | undefined) ?? []
+        const moved = going.lists(json)
+        const audio = moved.audio ?? (json.audio as unknown[] | undefined) ?? []
         return { ...json, ...moved, scenes: withJoins(scenes, put(scenes, entries), put([...scenes.keys()], entries.map(() => undefined))), ...(sounds.length && { audio: [...audio, ...sounds] }) }
-      }, list && { list, name: `Add ${all.length > 1 ? `${all.length} ${all.every((m) => m.seconds) ? 'clips' : all.some((m) => m.seconds) ? 'files' : 'photos'}` : all[0].seconds ? 'clip' : 'photo'}` })
+      }, list && { list, name: `Add ${all.length > 1 ? `${all.length} ${all.every((m) => m.seconds) ? 'clips' : all.some((m) => m.seconds) ? 'files' : 'photos'}` : all[0].seconds ? 'clip' : 'photo'}` }, going)
       return { first, count: entries.length }
     } catch (e) {
       for (const page of pages) await rm(join(dir, page), { force: true, maxRetries: 5 }).catch(() => {}) // written a moment ago, and in no film
@@ -384,21 +391,22 @@ export function swapClip(dir: string, given: unknown, voices: ReadonlyMap<string
     try {
       const { size } = parseProject(JSON.parse(await readText(join(dir, PROJECT))))
       page = await writePage(dir, mine, size)
-      const edits = swapEdits(parts.edits.scenes[editKey(old)], { ...was!, photo: was!.photo === true }, mine, size)
-      const nextParts = edits && { ...parts.edits, scenes: { ...parts.edits.scenes, [editKey(page)]: edits } }
+      const kept = swapEdits(parts.edits.scenes[editKey(old)], { ...was!, photo: was!.photo === true }, mine, size)
+      let nextParts: HandEdits | undefined
       await editProject(dir, (json) => {
         const { scenes, audio } = parseProject(json)
         if (!scenes[index!] || fileOf(scenes[index!]) !== old) throw new Error('The film changed meanwhile. Look at it, then try again')
         const swapped = swapEntry(scenes[index!], { ...was!, photo: was!.photo === true }, mine, page)
         by = swapped.by
-        const moved = by && json.soundFollows ? follow(json, { at: at!, by }) : {}
-        const heard = (moved as { audio?: Audio[] }).audio ?? audio
+        const { hand, ...moved } = json.soundFollows ? following(json as InTime, [{ at: at!, by }], parts.edits.scenes[OVER]) : ({} as ReturnType<typeof following>)
+        nextParts = kept || hand ? { ...parts.edits, scenes: { ...parts.edits.scenes, ...(kept && { [editKey(page)]: kept }), ...(hand && { [OVER]: hand }) } } : undefined
+        const heard = moved.audio ?? audio
         const next = { ...json, ...moved, scenes: scenes.map((s, i) => (i === index ? swapped.entry : s)), audio: swapVoice(heard, old, page, mine.seconds ? voices.get(mine.file) : undefined, scenes.some((s, i) => i !== index && fileOf(s) === old)) }
         openable(dir, next)
         before = { [PROJECT]: json, ...(nextParts && { [EDITS]: parts.edits }) }
         after = { [PROJECT]: next, ...(nextParts && { [EDITS]: nextParts }) }
         return next
-      }, undefined, async () => void (nextParts && (await writeParts(dir, nextParts, parts.text))))
+      }, undefined, { write: async () => void (nextParts && (await writeParts(dir, nextParts, parts.text))) })
       list?.add('Swap clip', before, after)
       return { shorter: by < -0.001 }
     } catch (e) {
@@ -494,7 +502,7 @@ export function takeStep(dir: string, way: 'undo' | 'redo'): Promise<Taken | nul
       after = value
       if (hand) handNext = (value as { [EDITS]: HandEdits })[EDITS]
       return same(next, json) ? null : next
-    }, undefined, async () => void (hand && !same(handNext, hand.edits) && (await writeParts(dir, handNext!, hand.text))))
+    }, undefined, { write: async () => void (hand && !same(handNext, hand.edits) && (await writeParts(dir, handNext!, hand.text))) })
     step.done(before, after)
     return inTrash ? { name, cannot: IN_TRASH } : { name, kept, ...(kept !== 'none' && step.under && { under: step.under }) }
   })
@@ -550,7 +558,8 @@ export function deleteScene(dir: string, index: unknown, file: unknown, trash: (
     if (!Number.isFinite(at) || !Number.isFinite(by)) throw new Error('That is not an edit KapeCut can make')
     let along: [unknown, unknown] | undefined // the sounds and markers before and after it
     const step: Step | undefined = list && { list, name: 'Remove Scene' }
-    await overSaves(() => editProject(dir, (json) => {
+    let going: Going | undefined
+    await overSaves(async () => editProject(dir, (json) => {
       page = '' // asked again when someone saved meanwhile
       const { scenes } = parseProject(json)
       if (typeof file !== 'string' || !isAt(scenes, index, file)) throw new Error('The Scene list changed. Close this, then try again')
@@ -565,10 +574,10 @@ export function deleteScene(dir: string, index: unknown, file: unknown, trash: (
       }
       if (step && page) step.skip = true // the trash has no undo
       order = scenes
-      const next = json.soundFollows && by ? follow(json, { at, by }) : {}
+      const next = going!.lists(json)
       along = [Object.fromEntries(Object.keys(next).map((k) => [k, json[k]])), next]
       return { ...json, ...next, scenes: left }
-    }, step))
+    }, step, (going = await goingAlong(dir, [{ at, by }]))))
     // Checked again right before the move: the page may have become a link since.
     if (page && isPage(dir, page)) {
       try {
@@ -586,6 +595,7 @@ export function deleteScene(dir: string, index: unknown, file: unknown, trash: (
           return { ...(undone ? (applyChanges(json, undone).value as typeof json) : json), scenes: whole || [...scenes.slice(0, at), order[index as number], ...scenes.slice(at)] }
         }
         await overSaves(() => editProject(dir, back)).catch((err) => console.error('[kapecut] could not put the Scene back in project.json:', err))
+        await going?.back().catch((err) => console.error('[kapecut] could not put the times in edits.json back:', err))
         throw e
       }
     }
@@ -594,16 +604,37 @@ export function deleteScene(dir: string, index: unknown, file: unknown, trash: (
   })
 }
 
-/** The sounds, the markers and the effects over the film of project.json after the film got longer or shorter before them; a locked sound stays (#100), and a clip's voice, whose start is Scene time. */
-const follow = (json: Record<string, unknown>, cut: TimeShift) => {
-  const moved = (key: 'audio' | 'markers', time: string) => {
-    const list = json[key] as Record<string, unknown>[] | undefined
-    if (!list) return {}
-    const times = followed(list.map((e) => e[time] as number), cut)
-    return { [key]: list.map((e, i) => (e.locked || e.scene !== undefined ? e : { ...e, [time]: times[i] })) }
+const areShifts = (list: unknown): list is TimeShift[] => Array.isArray(list) && list.length <= 1000 && list.every((s) => Number.isFinite(s?.at) && Number.isFinite(s?.by))
+/**
+ * What goes along with a film that gets longer or shorter (following.ts), when the Project says so, for editProject: `lists` gives those of project.json that change,
+ * and what the user set by hand of the things over the film is written with them. edits.json that cannot be read stays as it is, and holds up no edit.
+ */
+async function goingAlong(dir: string, shifts: TimeShift[]) {
+  const was = shifts.some((s) => s.by) ? await readParts(dir).catch(() => undefined) : undefined
+  let next: HandEdits | undefined
+  return {
+    lists(json: Record<string, unknown>): InTime {
+      const { hand, ...lists } = json.soundFollows ? following(json as InTime, shifts, was?.edits.scenes[OVER]) : ({} as ReturnType<typeof following>)
+      next = hand && was && { ...was.edits, scenes: { ...was.edits.scenes, [OVER]: hand } }
+      return lists
+    },
+    async write() {
+      if (!next || !was) return
+      await writeParts(dir, next, was.text)
+      if (edits?.dir === dir) edits.moved()
+    },
+    parts: () => next && was && ([was.edits, next] as [HandEdits, HandEdits]),
+    /** Takes that back: the edit it was for did not come to anything. */
+    async back() {
+      if (!next || !was) return
+      const { edits: now, text } = await readParts(dir)
+      if (!same(now, next)) return
+      await writeParts(dir, was.edits, text)
+      if (edits?.dir === dir) edits.moved()
+    },
   }
-  return { ...moved('audio', 'start'), ...moved('markers', 'time'), ...(json.effects !== undefined && { effects: stretchesAfter(json.effects as OverFilm[], [cut]) }) }
 }
+type Going = Awaited<ReturnType<typeof goingAlong>>
 
 /** Moves the page `file`, which no entry of `scenes` names (one that is off counts), to the OS trash. Queued with saveEdit. */
 export function trashPage(dir: string, file: unknown, trash: (path: string) => Promise<void>): Promise<void> {
@@ -662,11 +693,11 @@ type Step = { list: UndoList; name: string; hold?: string; before?: Record<strin
 /**
  * project.json as it is on disk now, changed by `change` (null: leave it), written whole once parseProject takes the
  * result. An entry of `scenes` that says nothing more than its file is written as a plain name (ADR 0013). step: what Undo
- * gets it as, once written. then: what else belongs to the edit; when it fails project.json goes back to what it was. Returns
+ * gets it as, once written. also: what of edits.json belongs to the edit; when that cannot be written project.json goes back to what it was. Returns
  * whether the file had changed since the app's own last write. Throws SavedMeanwhile, with nothing written, when someone
  * else saved it after this read it: run it in overSaves.
  */
-async function editProject(dir: string, change: (json: Record<string, unknown>) => Record<string, unknown> | null, step?: Step, then?: () => Promise<void>) {
+async function editProject(dir: string, change: (json: Record<string, unknown>) => Record<string, unknown> | null, step?: Step, also?: { write(): Promise<void>; parts?(): [before: HandEdits, after: HandEdits] | undefined }) {
   const file = join(dir, PROJECT)
   if (!staysUnder(dir, file)) throw new Error('project.json links outside the Project')
   if (step) step.before = step.skip = undefined // of a try before this one
@@ -685,19 +716,20 @@ async function editProject(dir: string, change: (json: Record<string, unknown>) 
   const stale = before !== lastOwnWrite(file)
   handOf(dir)?.see('project', json)
   const next = change(json)
-  if (!next) return await then?.(), stale
+  if (!next) return await also?.write(), stale
   const { scenes } = parseProject(next)
   const text = JSON.stringify({ ...next, scenes: scenes.map(plainEntry) }, null, 2) + '\n'
   if (Buffer.byteLength(text) > MAX_PROJECT_JSON) throw new Error('project.json would be too large')
   await writeOwned(file, text, before)
   try {
-    await then?.()
+    await also?.write()
   } catch (e) {
     await writeOwned(file, before, text).catch((err) => console.error('[kapecut] could not put project.json back:', err))
     throw e
   }
   handOf(dir)?.wrote('project', JSON.parse(text))
   await noteByHand(dir)
-  if (step && !step.skip) step.list.add(step.name, { [PROJECT]: step.before ?? json }, { [PROJECT]: JSON.parse(text) }, step.hold)
+  const parts = also?.parts?.()
+  if (step && !step.skip) step.list.add(step.name, { [PROJECT]: step.before ?? json, ...(parts && { [EDITS]: parts[0] }) }, { [PROJECT]: JSON.parse(text), ...(parts && { [EDITS]: parts[1] }) }, step.hold)
   return stale
 }

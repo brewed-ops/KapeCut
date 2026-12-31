@@ -115,7 +115,7 @@ function useProject(win: BrowserWindow, dir: string) {
   opens++
   void tools.begin() // fetched while the user answers the first questions, so nobody has to wait
   const page = win.webContents // main may have news once the window is gone, and with it win.webContents
-  openUndoList(watched, (names) => tell(page, 'project:undoNames', names), (lost) => tell(page, 'project:lostEdits', lost))
+  openUndoList(watched, (names) => tell(page, 'project:undoNames', names), (lost) => tell(page, 'project:lostEdits', lost), () => tell(page, 'fileSaved', savedNews('edits.json', 'user')!))
   void lookOutside(watched)
   void words.look()
   // Claude checks this file names the folder it works in before any job (ADR 0005). The Project still opens without it.

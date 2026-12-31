@@ -11,7 +11,7 @@ export type Size = { w: number; h: number }
 export type Audio = { file: string; start: number; volume: number } & Cut
 /** A moment the user marked: `time` is Project time. id: what an edit finds it by; one the Agent wrote may have none. */
 export type Marker = { id?: string; time: number; name?: string }
-/** scenes: the Strips in play order, as project.json has them (ADR 0013). platforms: where it will be posted; left out until someone picked, in KapeCut or with the Agent. markers: left out until there is one. soundFollows: sounds and markers move with the Scenes before them. captions: as the file has it, read by captions.mjs (#120). over: what lies over the whole film, read by over.mjs (ADR 0031). effects: those over a stretch of the film (ADR 0032), left out until there is one. */
+/** scenes: the Strips in play order, as project.json has them (ADR 0013). platforms: where it will be posted; left out until someone picked, in KapeCut or with the Agent. markers: left out until there is one. soundFollows: all that is in Project time moves with the Scenes before it (timeline/following.ts). captions: as the file has it, read by captions.mjs (#120). over: what lies over the whole film, read by over.mjs (ADR 0031). effects: those over a stretch of the film (ADR 0032), left out until there is one. */
 export type Project = { name?: string; size: Size; fps: 30 | 60; scenes: SceneEntry[]; audio: Audio[]; platforms?: PlatformId[]; markers?: Marker[]; soundFollows?: boolean; captions?: unknown; over?: OverEntry[]; effects?: OverFilm[] }
 
 /** What a Project has before its first Scene: what the first screen of a new one was told (#113). */
