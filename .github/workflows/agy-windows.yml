@@ -1,4 +1,4 @@
-# For a while only: where Google's program looks for its sign-in on Windows (ADR 0028). Nobody signs in: the one it finds is made up.
+# For a while only: Google's program and Connect your AI on Windows (ADR 0028)
 name: agy on Windows
 on:
   push:
@@ -6,51 +6,64 @@ on:
 permissions:
   contents: read
 jobs:
-  sign-in:
+  reach:
     runs-on: windows-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        how: [film, study, control in the Project, control in the home of the owner]
     steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
       - name: Google's own installer
         run: |
           irm https://antigravity.google/cli/install.ps1 | iex
-      - name: Where it looks
+          & "$env:LOCALAPPDATA\agy\bin\agy.exe" --version
+      - name: Reach
+        env:
+          HOW: ${{ matrix.how }}
+          WHY: 1
+        run: |
+          $env:AGY = "$env:LOCALAPPDATA\agy\bin\agy.exe"
+          if ($env:HOW -eq 'control in the Project') { $env:AGY_IN_PROJECT = '1' }
+          if ($env:HOW -eq 'control in the home of the owner') { $env:AGY_OWNERS_HOME = '1' }
+          $job = if ($env:HOW -eq 'study') { 'study' } else { 'film' }
+          node scripts/check-ai-reads.mjs agy $job
+      - name: Which browser its sign-in opens (nobody signs in)
+        if: false
         shell: pwsh
         run: |
-          $agy = "$env:LOCALAPPDATA\agy\bin\agy.exe"
           $own = "$env:RUNNER_TEMP\google"
           New-Item -ItemType Directory $own | Out-Null
+          $agy = "$env:LOCALAPPDATA\agy\bin\agy.exe"
           $real = $env:USERPROFILE
-          function Status($name, $at) {
-            $env:USERPROFILE = $at; $env:HOME = $at
-            "== $name"
-            & $agy login --status 2>&1 | ForEach-Object { "$_".Substring(0, [Math]::Min(200, "$_".Length)) }
-            $env:USERPROFILE = $real; $env:HOME = $real
-          }
-          auditpol /set /subcategory:"User Account Management" /success:enable /failure:enable
-          $from = Get-Date
-          Status 'the private home, nothing there' $own
-          Start-Sleep 3
-          $names = Get-WinEvent -FilterHashtable @{ LogName = 'Security'; Id = 5379; StartTime = $from } -ErrorAction SilentlyContinue | ForEach-Object { ([xml]$_.ToXml()).Event.EventData.Data | Where-Object Name -eq 'TargetName' | ForEach-Object '#text' } | Sort-Object -Unique
-          "asked for: $($names -join ' | ')"
-          Add-Type -TypeDefinition @'
-          using System; using System.Runtime.InteropServices; using System.Text;
-          public static class Cred {
-            [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)] struct C { public int Flags; public int Type; public string TargetName; public string Comment; public long LastWritten; public int BlobSize; public IntPtr Blob; public int Persist; public int AttributeCount; public IntPtr Attributes; public string TargetAlias; public string UserName; }
-            [DllImport("advapi32.dll", CharSet = CharSet.Unicode, SetLastError = true)] static extern bool CredWriteW(ref C c, int flags);
-            public static bool Put(string target, string user, string text) { var b = Encoding.UTF8.GetBytes(text); var p = Marshal.AllocHGlobal(b.Length); Marshal.Copy(b, 0, p, b.Length); var c = new C { Type = 1, TargetName = target, BlobSize = b.Length, Blob = p, Persist = 2, UserName = user }; return CredWriteW(ref c, 0); }
-          }
-          '@
-          $made = '{"token":{"access_token":"x","token_type":"Bearer","refresh_token":"y","expiry":"2099-01-01T00:00:00Z"},"auth_method":"consumer"}'
-          foreach ($t in @($names) + 'gemini:antigravity') { if ($t -match 'gemini|antigravity|agy') { "put $t $([Cred]::Put($t, 'antigravity', $made))" } }
-          Status 'the real home, a made-up one in the Credential Manager' $real
-          Status 'the private home, a made-up one in the Credential Manager' $own
-          $env:AGY_CLI_FORCE_FILE_TOKEN_STORAGE = '1'
-          Status 'the private home, told to keep it in a file' $own
-          Remove-Item Env:AGY_CLI_FORCE_FILE_TOKEN_STORAGE
-          "== its sign-in with the real home"
+          $env:USERPROFILE = $own; $env:HOME = $own; $env:AGY_CLI_FORCE_FILE_TOKEN_STORAGE = '1'
+          powershell -NoProfile -Command "'folders by the system: ' + [Environment]::GetFolderPath('LocalApplicationData')"
           $p = Start-Process $agy login -PassThru -RedirectStandardOutput "$env:RUNNER_TEMP\out.txt" -RedirectStandardError "$env:RUNNER_TEMP\err.txt"
-          Start-Sleep 15
+          Start-Sleep 20
           Get-CimInstance Win32_Process | Where-Object { $_.CommandLine -match 'accounts.google.com' } | ForEach-Object { "opened by: $($_.Name)" }
-          "a browser profile in the private home: $(Test-Path "$own\AppData")"
+          "in the other home:"; Get-ChildItem -Recurse -Force $own | Select-Object -First 20 -ExpandProperty FullName
+          "browser profiles in the real one: " + (Test-Path "$real\AppData\Local\Microsoft\Edge\User Data") + ' ' + (Test-Path "$real\AppData\Local\Google\Chrome\User Data")
+          (Get-Content "$env:RUNNER_TEMP\out.txt", "$env:RUNNER_TEMP\err.txt") -replace 'https://\S+', '<link>'
           Stop-Process $p -ErrorAction SilentlyContinue
           exit 0
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npx vitest run src/main/connect.test.ts src/main/agy.test.ts src/main/agents.test.ts src/main/key src/main/connect-bridge.test.ts
+      - run: choco install ffmpeg -y --no-progress
+        if: always()
+      - run: npx electron-vite build
+        if: always()
+      - run: npx playwright test connect-ai key-ai
+        if: always()
