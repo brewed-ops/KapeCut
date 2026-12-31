@@ -38,8 +38,8 @@ const PAGE_BOXES = `
 const KIND_ICON: Record<'video' | Asset['kind'], IconName> = { video: 'video', image: 'image', sound: 'music-note-2', font: 'document' }
 /** What is not the same for the two ways in. */
 const SAYS = {
-  follow: { title: 'Drop in a video and your files.', footage: BOXES.footage.text, notes: 'Anything it should remember. For example: my shop is called Kape Corner, use brown and cream, end with our phone number.' },
-  scratch: { title: 'What is your video about?', footage: 'Photos, logo, music, clips. Only if you have some.', notes: 'Say it the way you would tell a friend.' },
+  follow: { title: 'Drop in a video and your files.', footage: BOXES.footage.text, notes: 'Anything it should remember. For example: my shop is called Kape Corner, use the logo from our website, end with our phone number.' },
+  scratch: { title: 'What is your video about?', footage: 'Photos, logo, music, clips. Only if you have some.', notes: 'Say it the way you would tell a friend. Your AI can look things up on the web.' },
 }
 const PAGE = `
   <h2 id="follow-title" tabindex="-1"></h2>

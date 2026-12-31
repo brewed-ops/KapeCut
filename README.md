@@ -20,7 +20,8 @@ New here? Watch the [step by step tutorial](https://www.youtube.com/watch?v=CmYv
 2. **Pick how to begin.**
    - **Follow a video**: drop in a video you like, and your own files. KapeCut measures its cuts, moves and colours, your
      AI describes what happens, and your film takes its pace and look. Nothing of that video goes into yours.
-   - **From scratch**: say in your own words what it is about. Pick a look, or let your AI pick.
+   - **From scratch**: say in your own words what it is about. Name your website, and your AI takes your real logo, photos and facts
+     from it. Pick a look, or let your AI pick.
    - **Your files**, for both: photos, a logo, music, clips, fonts. Drop them in, a whole folder too, or add them later in the
      Library. Your AI uses them as they are.
    - **A voice**, for both: none, your own recording, or a voice of your ElevenLabs account, your own copied one too. Your AI writes
@@ -91,7 +92,7 @@ meanwhile. Without internet it says so: click **Try again** when you are back on
 
 Captions from what you say in your clips and voice recordings need one more download, almost 600 MB. KapeCut asks you
 first, and gets nothing when you say no. It listens on your computer, so the sound stays there. Your AI gets
-the words as text, still pictures from your clips, and your photos and logo.
+the words as text, still pictures from your clips, and your photos and logo. It can also look things up on the web.
 
 Your film is made by your own AI. You pick it when you first press **Start**:
 

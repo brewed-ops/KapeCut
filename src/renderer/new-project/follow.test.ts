@@ -68,6 +68,7 @@ const tapped = (text: string, ...names: string[]) => {
 it('a tap adds a beginning to go on from, on a line of its own after other words', () => {
   expect(tapped('', 'Sell something')).toBe('I want to sell |')
   expect(tapped('coffee shop opening', 'Sell something')).toBe('coffee shop opening\nI want to sell |')
+  expect(tapped('coffee shop opening', 'Use my website')).toBe('coffee shop opening\nUse my website: |')
   expect(tapped('coffee shop opening\n', 'Funny')).toBe('coffee shop opening\nMake it funny.|')
 })
 
