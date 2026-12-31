@@ -72,3 +72,17 @@ test('what the check still finds has a button that asks for all of it', () => {
   expect(faultsSay(faults)).toContain('And 1 more like that.')
   expect(mendAsk(faults)).toBe('Some words in “end card” go out of the picture. Some words in “end card” may be under an app’s own buttons once you post it. Some words in “end card” lie over each other. Put that right.')
 })
+
+test('another AI went on (ADR 0042): said while it works and at the end; all used up: each is named, and the film can be finished by hand', () => {
+  const at = new Date(2027, 0, 1, 14, 5).getTime()
+  const claude = { run: 1, agent: 'claude' as const }
+  const codex = { run: 1, agent: 'codex' as const }
+  let view = heard(heard(null, { ...claude, n: 0, at, kind: 'started' }), { ...claude, n: 1, at, kind: 'step', doing: 'fixes' })
+  view = heard(view, { ...codex, n: 2, at, kind: 'takes-over', from: 'claude', passed: [] })
+  expect(runSays(view, true)).toEqual({ text: 'ChatGPT is making your film. Claude is used up, so ChatGPT went on at 14:05.', next: [] })
+  expect(runSays(heard(view, { ...codex, n: 3, at, kind: 'done', about: 'film' }), true).text).toBe('Your film is ready. Watch it once before you post it. Claude is used up, so ChatGPT went on at 14:05.')
+  const spent = [{ agent: 'claude' as const, account: null }, { agent: 'codex' as const, account: null }]
+  const over = heard(view, { ...codex, n: 3, at, kind: 'plan-used-up', message: 'x.', spent, passed: [{ agent: 'agy', why: 'signed-out' }] })
+  expect(runSays(over, true)).toEqual({ text: 'Claude and ChatGPT are used up for now. Google Antigravity was passed over: not signed in. What is there is yours: you can change and export it by hand.', next: ['go-on', 'another', 'by-hand'] })
+  expect(runSays(heard(view, { ...claude, run: 2, n: 0, at, kind: 'started' }), true).text).toBe('Claude is making your film.')
+})

@@ -83,7 +83,7 @@ const bridge: Bridge = {
   captions: { ...calls('captions', 'state', 'begin', 'stop', 'seen'), onNews: (cb) => hear('captions:news', cb), onHeard: (cb) => hear('captions:heard', cb) },
   pauses: { ...calls('pauses', 'state', 'find', 'stop'), onNews: (cb) => hear('pauses:news', cb) },
   settings: {
-    ...calls('settings', 'get', 'setIdleMinutes', 'setSwitch', 'markGuideSeen'),
+    ...calls('settings', 'get', 'setIdleMinutes', 'setSwitch', 'markGuideSeen', 'next', 'setNext'),
     setTheme: async (t) => ((theme = await call('settings:setTheme', t)), paint(), theme),
   },
   updates: { ...calls('updates', 'version', 'check', 'download', 'install', 'byLine', 'later', 'news', 'seen'), onStatus: (cb) => follow('updates:status', cb) },
