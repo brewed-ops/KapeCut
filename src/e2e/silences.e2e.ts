@@ -13,8 +13,9 @@ const [HIGH, LOW] = [3000, 300]
 const [VOICE, REC, SONG] = ['footage/me.voice.flac', 'footage/my-voice.wav', 'footage/song.wav']
 const TALK = [[1, 3], [4, 6], [7.2, 9], [9.5, 11]] as const
 const ffmpeg = (...args: string[]) => execFileSync('ffmpeg', ['-v', 'error', '-y', ...args], { timeout: 60_000 })
-const tone = (file: string, hz: number, seconds: number, on: readonly (readonly [number, number])[]) =>
-  ffmpeg('-f', 'lavfi', '-i', `aevalsrc='0.4*sin(2*PI*${hz}*t)*(${on.map(([a, b]) => `gte(t,${a})*lt(t,${b})`).join('+')})':d=${seconds}:s=48000`, '-sample_fmt', 's16', file)
+/** hum: a room that is heard all the time, too quiet for a word. */
+const tone = (file: string, hz: number, seconds: number, on: readonly (readonly [number, number])[], hum = 0) =>
+  ffmpeg('-f', 'lavfi', '-i', `aevalsrc='0.4*sin(2*PI*${hz}*t)*(${on.map(([a, b]) => `gte(t,${a})*lt(t,${b})`).join('+')})+${hum}*sin(2*PI*110*t)':d=${seconds}:s=48000`, '-sample_fmt', 's16', file)
 const page_ = (total: number, on: readonly (readonly [number, number])[]) => `<canvas id="c"></canvas><script>const k = Number(new URLSearchParams(location.search).get('scale')) || 1
   const c = Object.assign(document.getElementById('c'), { width: 192 * k, height: 108 * k }), x = c.getContext('2d'); window.TOTAL = ${total}
   window.renderAt = (t) => { x.fillStyle = ${JSON.stringify(on)}.some(([a, b]) => t >= a - 1e-6 && t < b - 1e-6) ? '#fff' : '#000'; x.fillRect(0, 0, c.width, c.height) }</script>`
@@ -31,7 +32,7 @@ function film(name: string, more: object = {}) {
   for (const d of ['footage', '.kapecut']) mkdirSync(join(dir, d), { recursive: true })
   writeFileSync(join(dir, 'talk.html'), page_(12, TALK))
   writeFileSync(join(dir, 'end.html'), page_(4, []))
-  tone(join(dir, VOICE), HIGH, 12, TALK)
+  tone(join(dir, VOICE), HIGH, 12, TALK, 0.012)
   tone(join(dir, REC), HIGH, 2, [[0.5, 1.5]])
   tone(join(dir, SONG), LOW, 30, [[0, 30]])
   writeFileSync(join(dir, '.kapecut/footage.json'), JSON.stringify({ version: 1, clips: [{ file: 'footage/me.mp4', voice: VOICE, name: 'me.mp4', seconds: 12, width: 192, height: 108 }], files: [{ file: REC, kind: 'sound', name: 'my-voice.wav', seconds: 2, voice: true }, { file: SONG, kind: 'sound', name: 'song.wav', seconds: 30, voice: false }] }))
@@ -83,6 +84,9 @@ const level = (file: string, from: number, to: number) => {
   const part = samples(file, LOW, 80).subarray(from * 48000, to * 48000)
   return 20 * Math.log10(Math.sqrt(part.reduce((s, v) => s + v * v, 0) / part.length))
 }
+
+/** The loudest of what is over the voice and the music, in dB: a sound cut off in the middle has some of it. */
+const click = (file: string, at: number) => Number(/max_volume: (\S+) dB/.exec(spawnSync('ffmpeg', ['-hide_banner', '-i', file, '-map', '0:a', '-af', `highpass=f=6000,highpass=f=6000,atrim=${at - 0.035}:${at + 0.035},volumedetect`, '-f', 'null', '-'], { encoding: 'utf8' }).stderr)![1])
 
 test('from the button to the exported file', async () => {
   const dir = film('whole')
@@ -189,6 +193,7 @@ test('from the button to the exported file', async () => {
       expect(Math.abs(voice[i][1] - b)).toBeLessThan(0.034)
     })
     expect(Math.abs(voice[4][0] - 11.2)).toBeLessThan(0.034)
+    for (const at of [2.633, 5.267, 9.7]) expect(click(out, at), `at the cut at ${at}s`).toBeLessThan(-60)
     // The music is down under each of them where they are now, and up again in what follows
     const up = level(out, 13.35, 13.65)
     for (const [a, b] of [...spoken, [11.2, 12.2]]) expect(level(out, a + 0.1, b - 0.1)).toBeCloseTo(up - 12, 0)

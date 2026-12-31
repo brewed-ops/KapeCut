@@ -1060,6 +1060,7 @@ async function openProject(dir: string, opened: Project & { name: string }, path
       audio.setLanes(trial.lanes(), select.solo())
       tr.seek(from)
       tr.play()
+      if (!tr.playing) endTrial() // the film is loading
     },
     hush: () => tr.pause(),
     say: teller(),
