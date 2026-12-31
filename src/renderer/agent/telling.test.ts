@@ -24,6 +24,7 @@ test('files read one after the other are one step, named as the user knows them'
   expect(at(hear('claude', start, reads('.kapecut/brief.json')), 2).label).toBe('Reading what you wrote')
   expect(at(hear('claude', start, reads('footage/a.jpg')), 2)).toMatchObject({ label: 'Looking at your files', picture: 'footage/a.jpg' })
   expect(at(hear('claude', start, reads('footage/a.mp4')), 2).picture).toBeUndefined()
+  expect(at(hear('claude', start, reads('.kapecut/skills/paper-moves/SKILL.md')), 2).label).toBe('Reading the skill: paper-moves')
   // It looks at it in the thought that follows, and no longer
   const looks = hear('claude', start, reads('footage/a.jpg'), { ...thinks, s: 4 })
   expect(at(looks, 5)).toMatchObject({ label: 'Thinking about your film', picture: 'footage/a.jpg' })

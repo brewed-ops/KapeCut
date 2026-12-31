@@ -5,8 +5,8 @@ import { menusChanged, provide, type Command } from '../menus/commands'
 import { inTurn } from '../menus/turn'
 import type { EditChanges } from '../viewer/edits'
 import { projectUrl, type Audio, type SceneEntry } from '../viewer/project'
-import { frameAt, frameCount } from '../viewer/project-time'
-import { isVoiceOf, playSound, type Placed } from '../viewer/sounds'
+import { frameAt, frameCount, tidy } from '../viewer/project-time'
+import { isSoftSound, isVoiceOf, playSound, type Placed } from '../viewer/sounds'
 import { fileOf, plainEntry, stripOf, type Join } from '../viewer/strips'
 import { copied, edited, isVoice, keepsLocked, moved, nearestCut, placed, removed, type Clip, type Film, type Row } from './film-edits'
 import type { PartEdits } from './part-edits'
@@ -129,10 +129,13 @@ export function wireSelect(o: {
   const LOCKED = 'This sound is locked. Click L beside its Lane to unlock it, then try again'
   const locked = (i: number) => !!o.film().audio[i]?.locked
   const voice = (i: number) => isVoice(o.film().audio[i])
+  /** A soft sound the film shows: it goes with its clip as a voice does, but the user can move it (ADR 0039). */
+  const soft = (i: number) => isSoftSound(o.film().audio[i]) && o.placed(o.film().audio[i]).length > 0
+  const stays = (i: number) => voice(i) && !soft(i)
   /** Why these sounds stay where they are: they are the voices of clips. */
   const withPicture = (places: readonly number[]) => {
     const { scene } = o.film().audio[places.find(voice)!]
-    return `This voice goes with its picture in ${scene}. Change that clip, and the voice comes along`
+    return places.some(soft) ? `This sound goes with ${scene}. Drag it to move it, or take it off its clip first` : `This voice goes with its picture in ${scene}. Change that clip, and the voice comes along`
   }
   /** What of `s` an edit may change: a locked sound stays as it is, whatever else is picked with it. */
   const unlocked = (s: Selection): Selection => ({ ...s, sound: s.sound.filter((i) => !locked(i)) })
@@ -222,12 +225,22 @@ export function wireSelect(o: {
     add('Duplicate', copied(film, s, rows), last !== undefined ? { index: last + 1, time: rows[last]?.end ?? 0 } : { index: 0, time: frameCount(Math.max(...ends), o.fps) / o.fps })
   }
 
+  /** A soft sound that is to be heard at Project time `time`, as one of the clip that is on then. On a hold no time passes, so there it stands by itself. */
+  const inClip = ({ scene: _, ...a }: Audio): Audio => {
+    const at = Math.min(a.start, (o.rows().at(-1)?.end ?? 0) - 1 / o.fps)
+    const i = o.rows().findIndex((r) => at >= r.start - 1e-6 && at < r.end - 1e-6)
+    const strip = stripOf(o.film().scenes[i] ?? '')
+    if (i < 0 || strip.hold !== undefined) return { ...a, start: tidy(at) }
+    return { ...a, start: tidy((strip.from ?? 0) + (at - o.rows()[i].start) * (strip.speed ?? 1)), scene: strip.file }
+  }
+  /** The sounds of the film with each soft one at its Project time, where the film shows it. n: at which of its places the one at `lead` is meant. */
+  const inTime = (lead = -1, n = 0) => o.film().audio.map((a, i) => (soft(i) ? { ...a, start: o.placed(a)[i === lead ? n : 0]?.start ?? a.start } : a))
   /** Moves the sounds of `s` together, so that the one at `lead` starts at `to`. False when nothing moved. */
-  const moveSounds = (places: readonly number[], lead: number, to: number, hold?: string, name?: string) => {
+  const moveSounds = (places: readonly number[], lead: number, to: number, hold?: string, name?: string, n = 0) => {
     if (locked(lead)) return say(LOCKED), false
-    if (voice(lead)) return say(withPicture([lead])), false
-    const free = places.filter((i) => !locked(i) && !voice(i))
-    const audio = moved(o.film(), free, lead, to)
+    if (stays(lead)) return say(withPicture([lead])), false
+    const free = places.filter((i) => !locked(i) && !stays(i))
+    const audio = moved({ ...o.film(), audio: inTime(lead, n) }, free, lead, to)?.map((a, i) => (!soft(i) ? a : free.includes(i) ? inClip(a) : o.film().audio[i]))
     const done = !!audio && make(name ?? named('Move', 0, free.length), { audio }, now(), { hold })
     if (done) sayStayed(places.filter(locked).length)
     return done
@@ -242,10 +255,10 @@ export function wireSelect(o: {
       if (one) return hands.get(one.kind)!.nudge(one.at, frames, e ? hold : crypto.randomUUID())
       const on = edge()
       if (on) return void trim(on.at, on.edge, frames, { hold: e && hold, keepEnd: true })
-      const { audio } = o.film()
+      const audio = inTime()
       const { sound, part } = now()
-      const free = unlocked(now()).sound.filter((i) => !voice(i))
-      if (!free.length && !part.length) return say(sound.some(voice) ? withPicture(sound) : LOCKED)
+      const free = unlocked(now()).sound.filter((i) => !stays(i))
+      if (!free.length && !part.length) return say(sound.some(stays) ? withPicture(sound) : LOCKED)
       // Both kinds go as one step: the same name and the same press. A menu's pick is a press of its own.
       const [name, press] = [named('Move', 0, free.length, part.length), e ? hold : crypto.randomUUID()]
       if (part.length) o.parts.nudge(part, frames, name, press)
@@ -274,7 +287,7 @@ export function wireSelect(o: {
   /** The sound of a clip as a sound of its own, where it is heard now: it can go anywhere, and stays when the clip is cut or taken out (ADR 0031). */
   const freeSound = () => {
     const [s, film] = [now(), o.film()]
-    const picked = film.audio.flatMap((a, i) => (isVoice(a) && (s.sound.includes(i) || s.strip.some((n) => isVoiceOf(a, fileOf(film.scenes[n])))) ? [i] : []))
+    const picked = film.audio.flatMap((a, i) => (isVoice(a) && (s.sound.includes(i) || (!isSoftSound(a) && s.strip.some((n) => isVoiceOf(a, fileOf(film.scenes[n]))))) ? [i] : []))
     if (!picked.length) return say('Click a clip that has a sound, or its sound, then try again')
     if (picked.some(locked)) return say(LOCKED)
     if (picked.some((i) => o.placed(film.audio[i]).some((p) => p.pace))) return say('This clip plays at another speed. Set it to 1x first, take the sound off, then change the speed again')

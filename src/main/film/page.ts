@@ -5,6 +5,7 @@ import { handle, tell } from '../app-sender'
 import { drawMoments, lookIn, type SceneError } from './look-window'
 import type { See, SeenClip } from '../hands/hands'
 import { editKey } from '../../renderer/viewer/edits'
+import { readEvents } from '../../renderer/viewer/events'
 import { projectUrl, type Size } from '../../renderer/viewer/project'
 
 const SIDE = 540 // px, the shorter side of a picture of one Scene
@@ -118,6 +119,7 @@ export function readSeen(json: unknown): Seen[] | null {
     faults: (Array.isArray(s?.faults) ? s.faults : []).slice(0, 30).filter((f: Fault) => FAULTS.includes(f?.kind)).map((f: Fault) => ({ kind: f.kind, scene: text(f.scene), why: text(f.why) })),
     notes: (Array.isArray(s?.notes) ? s.notes : []).slice(0, 10).map(text),
     jumps: (Array.isArray(s?.jumps) ? s.jumps : []).slice(0, 100).map(number),
+    ...(typeof s?.total === 'number' && Array.isArray(s.beats) && { beats: readEvents(s.beats, s.total) }),
     picture: s?.picture instanceof Uint8Array && s.picture.length < 2 ** 23 ? s.picture : null,
   }))
 }

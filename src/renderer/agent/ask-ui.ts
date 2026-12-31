@@ -4,6 +4,7 @@ import { connect } from '../connect/connect-ui'
 import { aiControl } from '../connect/pick-ui'
 import { $, errorText } from '../dom'
 import { runCommand } from '../menus/commands'
+import { skillsControl } from '../skills/skills-ui'
 import { WHOLE, type About } from './about'
 import type { Ask } from './film'
 
@@ -19,7 +20,7 @@ export function wireAsk(o: { working: () => boolean; changed: () => void }) {
   const text = $('ask-text') as HTMLTextAreaElement
   const send = $('ask-send') as HTMLButtonElement
   const [chip, ideas] = ['ask-about', 'ask-ideas'].map($)
-  ideas.before(aiControl({ says: (text) => ((says.className = text ? 'noted' : ''), (says.textContent = text)), last: { label: 'Connect my AI program', title: $('connect-warning').textContent!, press: () => runCommand('connect') } }))
+  ideas.before(aiControl({ says: (text) => ((says.className = text ? 'noted' : ''), (says.textContent = text)), last: { label: 'Connect my AI program', title: $('connect-warning').textContent!, press: () => runCommand('connect') } }), skillsControl(true))
   let asks: Ask[] = []
   let on: () => { scene: string; sceneTime: number } | undefined = () => undefined
   let about = WHOLE

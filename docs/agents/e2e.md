@@ -32,7 +32,7 @@ is smaller than yours; a test of another size sets it with `page.setViewportSize
   `KAPECUT_WEB` is the web of the user's AI (ADR 0037): JSON with `"coffee.test": "127.0.0.1:<port>"`. With it no other name is found.
 - `readyEnv()` also holds `kapecut-e2e.lock` in the git dir every worktree shares, so runs from parallel agents
   queue ("Waiting for another KapeCut e2e or shot run") instead of starving each other into timeouts. A crashed run's
-  lock is taken over once its pid is gone. Run the specs your change touches; CI runs the full suite. An edit to `skills/kapecut/SKILL.md` touches
+  lock is taken over once its pid is gone. Run the specs your change touches, and name them in the pull request's text, `E2E: pick-model key-ai`: CI runs only those, on Windows and Mac. Without the line it runs all, for a change to the ground they share. An edit to `skills/kapecut/SKILL.md` touches
   `skill-final-check.e2e.ts`, which runs the skill's checker (`skills/kapecut/check-scenes.mjs`) as the Final check names it.
 - Temp files: every run, Vitest's too, points `tmpdir()` at one folder of its own, `kapecut-tests-??????`, and removes it at the end
   (`scripts/temp-root.mjs`). A test need not remove what it made there. The next run sweeps what a killed one left, after a day.

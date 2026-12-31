@@ -37,6 +37,7 @@ KapeCut shows this list under **What's new**, in this order. How to write it: [d
 ### More AIs to choose from
 
 - **Your AI looks things up for you.** Name your website, and your film shows your real logo, photos and facts.
+- **Add a skill.** Give your AI your own directions, from your computer, a file or a drop, and it makes this film their way.
 - **Google, with your own Google account.** Pick it next to ChatGPT and Claude.
 - **Pick the model and how hard it thinks.** Press your AI's name and choose from the models your account has. The one at work is always in sight.
 - **Or an API key.** DeepSeek, Gemini, Qwen, OpenRouter, Grok or another service. Most are paid per use. Gemini has some free use.
@@ -47,6 +48,10 @@ KapeCut shows this list under **What's new**, in this order. How to write it: [d
 
 - **Send yours.** Save a film's look as a Template, press Share and send the file.
 - **Use one from others.** Drop the file on KapeCut. A pack holds code and directions for your AI, so install packs only from people you trust.
+
+### Soft sounds in your film
+
+- **Small, quiet sounds on what happens.** A tap when something lands, a page that slides, a warm note at the end. Move, mute or delete each one, or choose No sound before you start.
 
 ### Stickman, a new Template
 

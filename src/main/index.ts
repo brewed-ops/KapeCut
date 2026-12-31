@@ -16,6 +16,7 @@ import { keyStore, type Box, type Service } from './key/store'
 import { keyModels } from './key/take'
 import { keyWindow } from './key/window'
 import { elevenLabs, NoVoice } from './voice/elevenlabs'
+import { filmSounds } from './soft-sounds/film-sounds'
 import { filmVoice } from './voice/film-voice'
 import { handleVoice, type VoiceKey } from './voice-bridge'
 import { answerInStep, APP_URL, handle, isAppPage, tell } from './app-sender'
@@ -58,6 +59,7 @@ import type { Brief } from '../renderer/new-project/brief'
 import type { Voice } from '../renderer/voice/voice'
 import { clearSession, writeSession } from './session-file'
 import { servePack } from './pack-bridge'
+import { handleSkills } from './skills-bridge'
 import { handleTemplates, serveTemplates } from './template-bridge'
 import { updateMemory } from './update-memory'
 import { handleUpdates } from './updates'
@@ -352,13 +354,13 @@ function handleProjectFiles() {
   })
   handle('project:start', async (_e, choice: unknown) => startProject(await dir(), choice))
   handle('brief:get', () => (projectDir ? readBrief(projectDir) : null))
-  // Only these three fields are taken from the page. Main sets the others itself: which video is followed, and whether it was studied.
+  // Only these four fields are taken from the page. Main sets the others itself: which video is followed, and whether it was studied.
   handle('brief:set', async (_e, told: unknown) => {
-    const { way, notes, captions } = (told ?? {}) as Partial<Brief>
+    const { way, notes, captions, sounds } = (told ?? {}) as Partial<Brief>
     // The voice picked last speaks a new film too (ADR 0030), until the user picks another
     const voice = way === 'follow' || way === 'scratch' ? lastVoice() : undefined
     const speaks = voice && !(await readBrief(await dir()))?.voice
-    await changeBrief(await dir(), { ...(speaks && { voice }), ...(way !== undefined && { way }), ...(notes !== undefined && { notes }) })
+    await changeBrief(await dir(), { ...(speaks && { voice }), ...(way !== undefined && { way }), ...(notes !== undefined && { notes }), ...(sounds !== undefined && { sounds }) })
     if (typeof captions === 'boolean') await words.answer(captions)
   })
   handle('project:edit', async (_e, edit: unknown) => {
@@ -434,6 +436,7 @@ refusePermissions()
 app.whenReady().then(async () => {
   protocol.handle('kapecut', async (req) => withPolicy(await serve(req), switches.ELECTRON_RENDERER_URL))
   handleProjectFiles()
+  handleSkills(() => projectDir)
   handleVideoTools()
   void speech.look().then(words.look)
   handleCaptions()
@@ -641,6 +644,7 @@ app.whenReady().then(async () => {
       heard: words.know,
       turned: () => tell(contents, 'fileSaved', savedNews('project.json', 'kapecut')!),
     }),
+    sounds: filmSounds({ turned: () => tell(contents, 'fileSaved', savedNews('project.json', 'kapecut')!) }),
     key: { has: () => !!keys.info(), get: keys.get, fetch: reach, shrink },
     project: () => projectDir,
     data: app.getPath('userData'),

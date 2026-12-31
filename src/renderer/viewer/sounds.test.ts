@@ -127,6 +127,14 @@ describe('a clip\'s voice goes where its picture is', () => {
     const music = { file: 'music.mp3', start: 0.5, volume: 0.3 }
     expect(placedSounds([music, voice] as never, film('a.html', 'a.html').strips()).map((s) => [s.file, s.start, s.entry])).toEqual([['music.mp3', 0.5, 0], ['me.flac', 1, 1], ['me.flac', 7, 1]])
   })
+  it('a soft sound begins at its beat and rings out: past the cut, and the same at another speed; without its beat it is silent (ADR 0039)', () => {
+    const bell = { file: 'soft-sounds/bell-1.wav', scene: 'a.html', start: 5.8, volume: 1 }
+    const at = (...scenes: SceneEntry[]) => placedSounds([bell] as never, film(...scenes).strips(), () => 1.1).map(({ start, from, to }) => [start, from!, to!].map((n) => +n.toFixed(6)))
+    expect(at('a.html', 'b.html')).toEqual([[5.8, 0, 1.1]])
+    expect(at('b.html', { file: 'a.html', speed: 2 })).toEqual([[4.9, 0, 1.1]])
+    expect(at({ file: 'a.html', to: 5 }, { file: 'a.html', from: 5 })).toEqual([[5.8, 0, 1.1]])
+    expect(at({ file: 'a.html', to: 5 }, { file: 'a.html', hold: 5.8, length: 1 })).toEqual([])
+  })
   it('is read with its Scene and Part, and a Part without a Scene is refused', () => {
     expect(readCut({ scene: 'a.html', part: 'me' }, 'audio[0]')).toEqual({ scene: 'a.html', part: 'me' })
     expect(() => readCut({ part: 'me' }, 'audio[0]')).toThrow('audio[0].part')

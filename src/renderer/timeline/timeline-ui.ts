@@ -11,8 +11,8 @@ import type { OverFilm } from '../viewer/effects'
 import type { FilmBeat } from '../viewer/events'
 import type { FilmPart } from '../viewer/parts'
 import type { Audio, Marker } from '../viewer/project'
-import { frameAt, frameCount } from '../viewer/project-time'
-import { playSound, type Placed } from '../viewer/sounds'
+import { frameAt, frameCount, frameNear } from '../viewer/project-time'
+import { isSoftSound, plainSound, playSound, type Placed } from '../viewer/sounds'
 import { follow, rubberband, rulerTicks, unrubberband, zoomAt, zoomed, zoomFrom, zoomPlace } from '../viewer/timeline'
 import type { createTransport } from '../viewer/transport'
 import { wireAdjust } from './adjust-ui'
@@ -264,7 +264,7 @@ export function wireTimeline(fps: number, tr: ReturnType<typeof createTransport>
   const laneSwitches = (i: number) => {
     const box = Object.assign(document.createElement('div'), { className: 'switches' })
     const own = sharing(i).map((n) => ({ n, file: waves[n].lane.file }))
-    const many = own.length > 1 && `the ${own.length} voices in this row`
+    const many = own.length > 1 && `the ${own.length} ${isSoftSound(waves[i].lane) ? 'sounds' : 'voices'} in this row`
     for (const [key, letter, word, says] of SWITCHES) {
       const b = box.appendChild(Object.assign(document.createElement('button'), { title: `${word}${many ? ` ${many}` : ''}: ${says}${many ? '. For one of them, click it and use the Sound menu' : ''}` }))
       ;[b.dataset.key, b.dataset.letter] = [key, letter]
@@ -383,7 +383,7 @@ export function wireTimeline(fps: number, tr: ReturnType<typeof createTransport>
     layoutNotes()
     const onLane = refocus([...lanes.children])
     const onPoint = soundDrags.pointWithFocus()
-    rows = soundRows(waves.map(({ lane }) => ({ voice: isVoice(lane), pieces: isVoice(lane) ? audio.placed(lane).map((p) => ({ start: p.start, end: p.start + (p.to ?? 0) - (p.from ?? 0) })) : [] })))
+    rows = soundRows(waves.map(({ lane }) => ({ ...(isVoice(lane) && { shares: isSoftSound(lane) ? ('soft' as const) : ('voice' as const) }), pieces: isVoice(lane) ? audio.placed(lane).map((p) => ({ start: p.start, end: p.start + (p.to ?? 0) - (p.from ?? 0) })) : [] })))
     lanes.style.setProperty('--rows', String(Math.max(1, ...rows.map((row) => row + 1))))
     lanes.replaceChildren(
       ...waves.map(({ lane, wave }, i) => {
@@ -478,27 +478,35 @@ export function wireTimeline(fps: number, tr: ReturnType<typeof createTransport>
    */
   const drawVoice = (row: HTMLElement, lane: Lane, wave: Wave | undefined, i: number, px: number) => {
     const pieces = audio.placed(lane)
+    const soft = isSoftSound(lane)
     const seconds = secondsOf(lane)
     row.hidden = !pieces.length
     row.classList.add('voice')
     const says = Object.assign(document.createElement('span'), { className: 'solo-says', textContent: 'Solo: the Export stays the same', hidden: true })
     const blocks = pieces.length ? pieces : [{ ...lane, start: 0, to: 0 }]
     for (const [n, piece] of blocks.entries()) {
-      const el = row.appendChild(Object.assign(document.createElement('div'), { className: 'lane', tabIndex: n ? -1 : 0, title: `The voice of a clip in ${clipName(lane.scene!)}. It goes with its picture: move or trim the clip, and it comes along` }))
+      const el = row.appendChild(Object.assign(document.createElement('div'), { className: 'lane', tabIndex: n ? -1 : 0, title: soft ? `A soft sound in ${clipName(lane.scene!)}. Drag it to move it; it comes along with its clip` : `The voice of a clip in ${clipName(lane.scene!)}. It goes with its picture: move or trim the clip, and it comes along` }))
       el.setAttribute('role', 'button')
-      el.setAttribute('aria-label', `${lane.file}, the voice of a clip in ${clipName(lane.scene!)}`)
+      el.setAttribute('aria-label', `${lane.file}, ${soft ? 'a soft sound' : 'the voice of a clip'} in ${clipName(lane.scene!)}`)
       el.setAttribute('aria-keyshortcuts', 'Enter Delete')
       el.style.left = `${piece.start * px}px`
       el.style.width = `${((piece.to ?? 0) - (piece.from ?? 0)) * px}px`
       if (!n) row.querySelector<HTMLElement>('.remove')!.style.left = el.style.left
       const pace = (piece as { pace?: number }).pace ?? 1 // at another speed its times are those of a copy
       if (seconds !== undefined && wave) el.innerHTML = waveSvg(wave, (seconds / pace) * px)
-      if (!n || lane.error) label(el, lane.error ?? lane.file, !!lane.error)
+      if (!n || lane.error) label(el, lane.error ?? (soft ? plainSound(lane.file).replace(/-\d+\.wav$/, '') : lane.file), !!lane.error)
       el.addEventListener('keydown', (e) => {
         if (!select.is('sound', i, lane.file)) return
         if (e.key === 'Delete' || e.key === 'Backspace') return void (picked('sound', i, lane.file) || select.click('sound', i, NO_KEYS))
         const moves = e.key === 'ArrowLeft' || e.key === 'ArrowRight'
-        if (moves) select.moveSounds([i], i, 0)
+        if (moves && soft) {
+          if (!e.repeat) held = crypto.randomUUID()
+          const hold = held
+          inTurn(() => {
+            const now = audio.placed(audio.list()[i] ?? lane)[n]
+            if (now) select.moveSounds(groupOf(i, lane.file), i, (frameNear(now.start, fps) + (e.key === 'ArrowLeft' ? -1 : 1)) / fps, hold, undefined, n)
+          })
+        } else if (moves) select.moveSounds([i], i, 0)
         else if (e.key === 'Enter') select.click('sound', i, e)
         else return
         e.preventDefault()
@@ -511,6 +519,7 @@ export function wireTimeline(fps: number, tr: ReturnType<typeof createTransport>
         e.stopPropagation() // the track would seek
         if (select.is('sound', i, lane.file)) select.click('sound', i, e)
         el.focus({ preventScroll: true })
+        if (soft && !lane.locked) return dragSoft(el, e, lane, i, n)
         if (!lane.locked) from = e.clientX
         el.setPointerCapture(e.pointerId)
       })
@@ -529,6 +538,30 @@ export function wireTimeline(fps: number, tr: ReturnType<typeof createTransport>
     row.append(says)
     says.style.left = `${Math.max(0, blocks[0].start * px + 4)}px`
     says.style.maxWidth = `${((blocks[0].to ?? 0) - (blocks[0].from ?? 0)) * px - 8}px` // another voice may come right after
+  }
+  /** Moves a soft sound (ADR 0039), which stays with the clip it is let go on. n: which of the places it is heard at. */
+  const dragSoft = (el: HTMLElement, press: PointerEvent, lane: Lane, i: number, n: number) => {
+    const before = audio.list()
+    const start = audio.placed(lane)[n]?.start ?? 0
+    let to = start
+    drag(el, press, {
+      move(e) {
+        if (!k()) return
+        to = Math.min(Math.max(0, frameNear(start + (e.clientX - press.clientX) / k(), fps) / fps), duration - 1 / fps)
+        el.style.translate = `${(to - start) * k()}px`
+        edges.show(to * k(), readoutOf(to, start), el)
+      },
+      drop(who) {
+        const at = placeIn(before, audio.list(), i)
+        if (at === undefined) return select.say(`${who} changed ${lane.file} while you dragged, so it was not moved. Look at it, then try again`), false
+        if (to === start || !select.moveSounds([at], at, to, undefined, undefined, n)) return false
+        layoutPending = false // its own layout is the one that counts
+        return true
+      },
+      end(dropped) {
+        if (!dropped) el.style.translate = ''
+      },
+    })
   }
   /** px into its row a block rests at. Not offsetLeft: that is a whole number, and half a pixel off would look like a drag to spring back from. */
   const restOf = (block: HTMLElement) => parseFloat(block.style.left) || 0
