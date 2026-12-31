@@ -8,7 +8,7 @@ test('ChatGPT first, then Claude, Google and a key, each with what account it ne
   expect(CHOICES.map((c) => c.name)).toEqual(['ChatGPT', 'Claude', 'Google', 'Use an API key'])
   expect(CHOICES[0].needs).toMatch(/free account may be enough/)
   expect(CHOICES[1].needs).toMatch(/paid/)
-  expect([READ, readOn]).toEqual(['2026-12-29', '29 December 2026'])
+  expect([READ, readOn]).toEqual(['2026-12-31', '31 December 2026'])
 })
 
 test('every problem is one sentence and one button, in plain words', () => {
@@ -83,7 +83,7 @@ test('before anything starts it is said that a model does not see, and that a ke
   expect(blindSays({ ...KEY, service: 'other', name: 'small', model: 'small', sees: false })).toMatch(/^small cannot see pictures\. It still/)
   expect(takenSays({ ...KEY, kept: false })).toContain('forgets it when you close it')
 })
-test('each service has its address and key page over https, at most two models, and says that it is paid per use; each problem is said in plain words', () => {
+test('each service has its address and key page over https, at most two models, and says how it is paid; each problem is said in plain words', () => {
   for (const s of SERVICES) {
     expect(s.models.length).toBeLessThanOrEqual(2)
     expect(s.pays).toContain('per use')

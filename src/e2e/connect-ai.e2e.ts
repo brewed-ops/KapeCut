@@ -58,10 +58,10 @@ test('the choices; the sign-in page closed, opened again and done; no internet; 
     try {
       await ready(page)
       await ask(page)
-      await expect(dialog.locator('#connect-ai-choices button b')).toHaveText(['ChatGPT', 'Claude', ...(process.platform === 'darwin' ? ['Google'] : []), 'Use an API key'])
+      await expect(dialog.locator('#connect-ai-choices button b')).toHaveText(['ChatGPT', 'Claude', ...(process.platform === 'linux' ? [] : ['Google']), 'Use an API key'])
       await expect(dialog).toContainText('A free account may be enough')
       await expect(dialog).toContainText('Needs a paid plan, not the free one')
-      await expect(dialog).toContainText('29 December 2026')
+      await expect(dialog).toContainText('31 December 2026')
 
       await online(app, false)
       await dialog.getByRole('button', { name: /^Claude/ }).click()

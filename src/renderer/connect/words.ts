@@ -12,12 +12,12 @@ import type { KeyInfo, KeyProblem } from './services'
  * - Claude: code.claude.com/docs/en/setup: "The free claude.ai plan does not include Claude Code access."
  * - Google: antigravity.google/docs has the program for a personal account, and its terms allow another program to run it as it is.
  */
-export const READ = '2026-12-29'
+export const READ = '2026-12-31'
 export const CHOICES: { agent: AgentName; name: string; needs: string }[] = [
   { agent: 'codex', name: 'ChatGPT', needs: 'A free account may be enough.' },
   { agent: 'claude', name: 'Claude', needs: 'Needs a paid plan, not the free one.' },
   { agent: 'agy', name: 'Google', needs: 'Gemini, with your own Google account and its plan. Google decides what is allowed with it.' },
-  { agent: 'key', name: 'Use an API key', needs: 'DeepSeek, Gemini, OpenRouter, Grok or another. Paid per use.' },
+  { agent: 'key', name: 'Use an API key', needs: 'DeepSeek, Gemini, OpenRouter, Grok or another. Most are paid per use. Gemini has some free use.' },
 ]
 let keyed = 'Your AI'
 /** The service of the user's API key, which is what that AI is called. */
