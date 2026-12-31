@@ -1463,7 +1463,7 @@ async function openProject(dir: string, opened: Project & { name: string }, path
       const given = Object.fromEntries([...new Set(project.scenes.map(fileOf))].map((file) => [editKey(file), { edits: handEdits.saved(file), captions: captionsOf(file) }]))
       const lengths = Object.fromEntries(project.audio.map(({ file }) => [file, lengthOfSound(file)]).filter(([, s]) => s !== undefined)) as Record<string, number>
       looking = true
-      return look({ size: project.size, fps: project.fps, platforms: project.platforms ?? [], scenes: project.scenes, audio: project.audio, given, lengths }).finally(() => (looking = false))
+      return look({ size: project.size, fps: project.fps, platforms: project.platforms ?? [], strips: pages.states(project.scenes), effects: project.effects ?? [], over: { items: over.items(), edits: handEdits.saved(OVER) }, audio: project.audio, given, lengths }).finally(() => (looking = false))
     }
     return pages.layout.rows().map(({ file, start }): FilmList[number] => {
       const edits = handEdits.saved(file)

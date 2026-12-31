@@ -131,11 +131,11 @@ export function layOver(g: CanvasRenderingContext2D, picture: HTMLCanvasElement,
 export type Page = { canvas: HTMLCanvasElement; renderAt: (t: number) => unknown }
 /**
  * The whole picture of the film at a Project time, as it is exported: the Scene that shows, or the join of two, with colour and effects, and what lies
- * over the film last. page: the one page of a Scene. over: the page of what lies over the film, if anything does. The picture is there until the next
+ * over the film last. page: the one page of a Scene. over: the page of what lies over the film, if anything does. size: what the graphics card paints is this large, else as the Scenes are. The picture is there until the next
  * task only, as a WebGL canvas keeps its Frame no longer (ADR 0001). The Stage has the same from the same pieces: drawnAt, a mixer, and that page over it, where a hand can pick things.
  */
-export function createPicture(o: { film: Size; layout(): SceneLayout; page(file: string): Page; over?(): Page | undefined; missing(): void }) {
-  const mixer = createMixer(o.film, o.missing)
+export function createPicture(o: { film: Size; layout(): SceneLayout; page(file: string): Page; over?(): Page | undefined; missing(): void; size?: Size }) {
+  const mixer = createMixer(o.film, o.missing, o.size)
   const both = document.createElement('canvas').getContext('2d', { alpha: false })!
   return {
     async at(t: number): Promise<HTMLCanvasElement> {
