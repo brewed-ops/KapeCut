@@ -24,7 +24,8 @@ and another guess about a file, and not while the AI is at work: then once, when
 points. Points whose mark is not there are somebody else's, and that music is left alone; the controls say so and offer to place them again. It is a list of marks and not only the last, or an Undo would
 bring back points KapeCut no longer knows. The marks are written before the film, so a crash between the two never makes KapeCut's points the user's. Locked music stays as it is.
 
-**Undo.** New points after an edit are no step of their own: they join the step of that edit, so one Undo takes back both. They never end Redo.
+**Undo.** New points after an edit are no step of their own: they join the step of that edit, so one Undo takes back both. They never end Redo. Undo and Redo take the points of music that goes down as one value: when KapeCut learned more of a voice in between, half of the old line and half of the new one
+would be nobody's, and so count as the user's.
 
 **On for new films.** A film without Scenes gets `music: true` in its brief. In such a film the user's own music of 5 s or more has `down` from the start; shorter sounds are effects. A film from before
 has no such key and sounds as it did until the switch is used.

@@ -68,6 +68,9 @@ It runs in a process of its own, below the priority of everything else, and Stop
 
 **Less sure than for captions**: 0.3 instead of 0.5. A word taken for a pause is worse than a pause left in.
 
+**Fetched for real** (2027-01-01, Apple M5, a new user folder): it asked for 10 MB, and 1.8 s after the Yes the pauses of a made voice of 21 s were on the clip, the fetch and the listening together. The folder then had the engine (9.1 MB), the detector (0.9 MB) and
+the licences, and nothing of the caption model. A file with another size or SHA-256 is refused (ADR 0023). On Windows and an Intel Mac: not tried.
+
 ## The trial (2027-01-01, Apple M5)
 
 **Made sounds with known words.** 40 short sentences in each, by voices of the Mac's own synthesizer, English and Tagalog text, with 0.2 to 2.5 s between them. Three sets of voices: the numbers were set on the first two, the third

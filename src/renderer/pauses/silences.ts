@@ -29,8 +29,10 @@ export function silencesOf(o: { entry: SceneEntry; total: number; fps: number; v
   const speech = voices.flatMap((v) => [...v.heard.speech, ...v.heard.words.map(([, from, to]) => ({ from, to }))].flatMap((s) => inside(v, s)))
   const { pauses, why } = findPauses({ speech, words: [], length: b - a, ...TIGHTNESS[o.step] })
   const frame = (t: number) => ((a + t - play.from) / play.speed) * o.fps
-  // Whole Frames inside the pause, but at the end of the clip all of what is left.
-  const silences = pauses.map(({ from, to }) => ({ from: Math.ceil(frame(from) - EPS), to: a + to >= play.end - EPS ? play.frames : Math.floor(frame(to) + EPS) })).filter(({ from, to }) => to > from)
+  // Whole Frames inside the pause, but all of it at the two ends of the clip: a voice is often a few milliseconds shorter than its picture.
+  const first = (t: number) => (frame(t) < 1 - EPS ? 0 : Math.ceil(frame(t) - EPS))
+  const end = (t: number) => (frame(t) > play.frames - 1 - EPS || a + t >= play.end - EPS ? play.frames : Math.floor(frame(t) + EPS))
+  const silences = pauses.map(({ from, to }) => ({ from: first(from), to: end(to) })).filter(({ from, to }) => to > from)
   return { silences, ...(why && { why }) }
 }
 
