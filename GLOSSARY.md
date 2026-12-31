@@ -180,6 +180,10 @@ _Avoid_: assets, media, uploads
 The sound of a **Clip** as an **Audio file** that names its Scene. It has its start in Scene time and is heard wherever a **Strip** shows that Scene, so it is always with its picture: it moves, is cut and goes away with the Scene, and is silent on a **Hold**. A **Voice recording** is one too.
 _Avoid_: linked audio, original sound
 
+**Soft sound**:
+A small, quiet sound KapeCut makes itself and puts on a beat of the film, by the `kind` of the beat in `window.EVENTS` (ADR 0039). An **Audio file** in `soft-sounds/` that names its Scene, so it goes with its clip, rings out over a cut and can be moved, muted, made quieter or taken out by hand. On for a new film unless the user picks "No sound", which the **Brief** keeps.
+_Avoid_: sfx, whoosh, hit; **Crew sounds** (those are of the app, never of the film)
+
 **Voice recording**:
 A sound among **Your files** in which the user talks, `voice` in `.kapecut/footage.json`. KapeCut guesses whether a sound is one or music and the user can say otherwise (ADR 0023). It leads the film, as an **Audio file** over all of it, or in pieces that name their Scene. In the interface it is "My voice".
 _Avoid_: voice-over, narration
@@ -304,7 +308,7 @@ _Avoid_: style picker, theme switcher
 _Avoid_: wizard, onboarding, start screen
 
 **Brief**:
-What the user told a new Project before any Agent came: how they start, notes for your AI (from scratch: what the film is about), captions or not, and the **Video to follow**. Kept in `.kapecut/brief.json`, which KapeCut writes and the Agent reads (ADR 0018).
+What the user told a new Project before any Agent came: how they start, notes for your AI (from scratch: what the film is about), captions or not, **Soft sounds** or not, and the **Video to follow**. Kept in `.kapecut/brief.json`, which KapeCut writes and the Agent reads (ADR 0018).
 _Avoid_: settings, prompt; its notes are not **Notes**, which are pinned on Frames
 
 **Video to follow**:
