@@ -118,7 +118,7 @@ describe('a save by the Agent while the app writes', () => {
     writeFileSync(join(dir, 'b.html'), 'b')
     const trashed: string[] = []
     meanwhile(1, () => agent(dir, (json) => ({ ...json, scenes: ['a.html', 'c.html'] })))
-    await expect(deleteScene(dir, 1, 'b.html', async (p) => void trashed.push(p))).rejects.toThrow('Scene list changed')
+    await expect(deleteScene(dir, 1, 'b.html', async (p) => void trashed.push(p))).rejects.toThrow('clip list changed')
     expect([read(dir).scenes, trashed]).toEqual([['a.html', 'c.html'], []])
   })
 })

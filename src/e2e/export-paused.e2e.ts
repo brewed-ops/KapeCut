@@ -85,7 +85,7 @@ test('what the user changes while an Export draws is saved, and is not in the mi
     await editor.locator('#export').click()
     await expect.poll(() => scene((w) => !!w.held)).toBe(true)
     const before = await scene((w) => w.given())
-    await pick(editor, 'Scene', 'Post to', 'TikTok') // where the captions stand hangs on it
+    await pick(editor, 'Clip', 'Post to', 'TikTok') // where the captions stand hangs on it
     await expect.poll(() => JSON.parse(readFileSync(join(dir, 'project.json'), 'utf8')).platforms).toEqual(['tiktok'])
     await scene((w) => w.openGate())
     await expect(editor.locator('#export-status')).toHaveText(/^Exported /, { timeout: 60_000 })

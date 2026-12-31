@@ -43,8 +43,16 @@ Making one Strip two at the playhead, which together show what it did, Frame for
 _Avoid_: cut, blade, razor
 
 **Join**:
-How a Strip comes in from the one before, when that is not a hard cut: a cross fade, a dip to a colour, a push or a wipe, over a few Frames around the cut (ADR 0013). The film keeps its length: both Scenes play on into what was trimmed off there, or hold their outer Frame. At most half of each Strip. It goes when either of its two Scenes is taken out.
-_Avoid_: transition, effect
+How a Strip comes in from the one before, when that is not a hard cut: a cross fade, a dip to a colour, a push, a whip or another of the 21 kinds, over a few Frames around the cut (ADR 0013, 0032). The film keeps its length: both Scenes play on into what was trimmed off there, or hold their outer Frame. At most half of each Strip. It goes when either of its two Scenes is taken out.
+_Avoid_: effect. The window calls it a transition where a user looks for one (the Effects tab)
+
+**Effect**:
+What KapeCut draws over a finished picture: on one Strip, for all or a part of it, or over a stretch of the film whatever Strips are there (ADR 0032). Several lie over each other in the user's order. It is an entry of project.json, never code in a Scene.
+_Avoid_: filter, plugin
+
+**Look**:
+A ready colour for a Strip with one slider for its strength, beside the eight sliders of its colour by hand (ADR 0032).
+_Avoid_: filter, preset, LUT
 
 **Scene error**:
 Why a Scene cannot draw: it failed to open (no `renderAt`, wrong canvas size) or threw while drawing. The Stage shows either on a SCENE ERROR overlay. One that failed to open is also marked in the Scenes grid and on the Timeline, and Export refuses until it is fixed.
@@ -121,7 +129,7 @@ The line on the Timeline at the Project time on screen. Dragging it seeks. It is
 _Avoid_: cursor, scrubber
 
 **Selection**:
-What is picked on the Timeline, one or many: Strips, sounds and Parts that can be edited, together. Cut, Copy, Paste, Duplicate and Remove work on the Strips and sounds in it, Nudge on the sounds and Parts. When another list of Scenes or sounds is saved it stays on the same things; one that is gone, or cannot be told from its twin, is let go.
+What is picked: Strips, sounds and Parts that can be edited, one or many together, or else one **Join** or one effect over the film by itself. It is one answer for the keys, the menus and the panels, so what shows as picked is what a key works on. Cut, Copy, Paste and Duplicate work on the Strips and sounds in it, Remove also on a Join and on what lies over the film, Nudge on the sounds and Parts, an effect, and the length of a Join. When another list is saved it stays on the same things; one that is gone, or cannot be told from its twin, is let go.
 _Avoid_: highlight, focus (that is where the keyboard is)
 
 **Not in the film**:
@@ -133,7 +141,7 @@ A moment of the film the user marked, with a name or without one, in `markers` i
 _Avoid_: cue, bookmark, flag, pin (that is a Note's number)
 
 **Sound follows**:
-A switch of the Project (`soundFollows` in project.json), off until the user turns it on: when a trim, a speed, a hold, a removal, a Scene put in or one turned off makes the film longer or shorter, the Audio files and Markers that start after that place move with it. Off, they stay at their Project time. Changing the order of the Scenes moves none.
+A switch of the Project (`soundFollows` in project.json), off until the user turns it on: when a trim, a speed, a hold, a removal, a Scene put in or one turned off makes the film longer or shorter, everything in Project time after that place moves with it: Audio files, Markers, effects over the film and what lies on top of it (words, pictures, clips, shapes), also where a hand edit put it. Words, a picture or an effect over that very place get longer or shorter; a clip keeps its length, as its sound does. Nothing the user put on top goes because the Scene under it did. Off, all of it stays at its Project time. Changing the order of the Scenes moves none.
 _Avoid_: ripple, link, lock
 
 **Range**:
@@ -176,8 +184,16 @@ _Avoid_: linked audio, original sound
 A sound among **Your files** in which the user talks, `voice` in `.kapecut/footage.json`. KapeCut guesses whether a sound is one or music and the user can say otherwise (ADR 0023). It leads the film, as an **Audio file** over all of it, or in pieces that name their Scene. In the interface it is "My voice".
 _Avoid_: voice-over, narration
 
+**Speaker**:
+Who speaks a film: nobody, the user in a **Voice recording**, or a voice of their ElevenLabs account, their own copied one too. Picked on a new Project, kept in the **Brief** and remembered for the next (ADR 0030). In the interface it is "voice".
+_Avoid_: narrator, voice-over artist, TTS
+
+**Line**:
+What the **Speaker** says while one Scene is shown, `line` in the **Film plan**. The Agent writes it, KapeCut has it said once and puts it in that Scene as an **Audio file**. The Scene is as long as its Line needs. A changed Line is said again alone.
+_Avoid_: script, narration, voice-over
+
 **Captions**:
-What is said in the user's Clips and **Voice recordings**, as words on screen in time with the voice (ADR 0023). KapeCut hears the words and makes the lines; each line is a Part of the Scene in which it is said, and the user corrects it like any other. The Agent sets only how they look.
+What is said in the user's Clips and **Voice recordings**, or by its **Speaker**, as words on screen in time with the voice (ADR 0023). KapeCut hears the words, or has them from the service that said them, and makes the lines of text; each line is a Part of the Scene in which it is said, and the user corrects it like any other. The Agent sets only how they look.
 _Avoid_: subtitles, transcript
 
 **Slip**:
@@ -207,6 +223,10 @@ _Avoid_: empty project, new project
 The AI coding tool the user builds and fixes Scenes with: Claude Code, Codex, OpenCode or any other that can read and write files. The user presses a button and KapeCut starts Claude Code, Codex or Google's Antigravity CLI itself, or works with a model by the user's **API key** (a **Run**), or runs one beside KapeCut and pastes KapeCut's prompts into it ("Use my own AI program"). On screen it is always "your AI", and never "agent".
 _Avoid_: Claude (except for what only Claude Code has), AI, bot, model
 
+**Account**:
+One sign-in of an Agent. The first is the one the user's own program has. More of ChatGPT or Claude can be added in Settings, each in a folder of KapeCut's own, with a name the user gives (ADR 0035). One of each Agent is in use, and only the user changes which.
+_Avoid_: profile, login, user
+
 **Crew**:
 The eight named cursors that show the Agent's work by job: scenes, layout, type, camera, light, sound, code and review. A job, not a count of AIs: one Agent may do all eight, and one member may show several cursors at once.
 _Avoid_: agents, bots, swarm
@@ -216,7 +236,7 @@ The window that makes an Agent ready for a **Run**: it installs Claude Code, Cod
 _Avoid_: login, authenticate; the Connect prompt is another thing
 
 **API key**:
-What the user makes at a service (DeepSeek, Gemini, OpenRouter, Grok or an address of their own) so that KapeCut can work with one of its models. It is typed in a window of its own. One is kept at a time, encrypted, with the one address it may be sent to (ADR 0028). On screen the Agent then has the service's name.
+What the user makes at a service (DeepSeek, Gemini, Qwen, OpenRouter, Grok or an address of their own) so that KapeCut can work with one of its models. It is typed in a window of its own. One is kept at a time, encrypted, with the one address it may be sent to (ADR 0028). On screen the Agent then has the service's name.
 _Avoid_: token, password, credentials
 
 **Run**:
@@ -384,11 +404,27 @@ The app-wide options, in a panel File > Settings opens: General (the AI, idle mi
 The app's palette: Dark (the default), Light (cool grey-white), Coffee (cream and amber), Glass (dark, see-through to the desktop), or System (Dark or Light, whichever the OS uses, followed live). Set in Settings > Appearance. Scenes are not themed.
 
 **Update**:
-A newer published GitHub Release of KapeCut, found by the check at launch or Check for updates in Settings > Updates. Windows downloads and installs it there in two clicks; on the Mac KapeCut copies the line that installs it and opens Terminal (ADR 0006).
+A newer published GitHub Release of KapeCut, found by the check at launch, every four hours after it, or by Check for updates in Settings > Updates. A small notice says so; Update now gets it and Restart to update puts it in place, on Windows and on the Mac. Where a Mac cannot, KapeCut copies the line that installs it and opens Terminal (ADR 0006).
+
+**What's new**:
+The list of all versions of KapeCut and what each brought, opened from the top bar, from `CHANGELOG.md` in the app. After an Update it opens once by itself with the versions since the last one. A dot on its button says that an Update is there.
+_Avoid_: changelog, release notes (on screen)
+
+**Message**:
+A line over the foot of the window that tells why something did not happen, or what did. It moves the user nowhere. It goes when whoever said it says it is over, when another is said, when it is closed, or with the first press after there was time to read it; one about something that is still so, such as a file that cannot be read, stays.
+_Avoid_: toast (that is a check that goes by itself), notification, alert
 
 **Guide**:
 The wide panel Crew > Guide opens, with two tabs. Steps: the whole way from New project to Export, for both ways in, each step naming its real button. Keys: the list of every key, which Crew > Keys opens. Opens by itself on the first launch only.
 _Avoid_: tutorial, tour, onboarding
+
+**Over the film**:
+Words, a picture, a logo, a clip or a shape that lies over the whole film and goes on across its cuts, in a lane of its own on the Timeline (ADR 0031). It is a Part, but of no Scene.
+_Avoid_: overlay, layer, track
+
+**Ready look**:
+A ready set of values for words, shapes or captions: font, colours, box, edge, and how it comes and goes. Each value can be changed after.
+_Avoid_: preset, template, style (that is the film's)
 
 **Undo**:
 Taking back the newest edit the app made to the Project's film, or a hand edit of a Part the Agent changed: a Part moved, trimmed or put back, a Point of it added, moved or removed, hand edits put back, a sound moved, added, removed, trimmed, split, slipped, faded, muted, locked or its volume changed, a Scene trimmed, split, rolled, slipped, slid, moved, removed, pasted, held, turned off or on or given another speed, a **Join** added, changed or removed, Sound follows turned on or off, the Platforms picked, a Marker added, named, moved or removed. Edit > Undo names it ("Undo Move sound"); Redo makes it again. One drag or one held key is one edit. What the Agent changed since stays as the Agent has it. The list of edits ends when a Project opens. Notes, the Style and a deleted Scene are not undone. While text is typed, Undo is for the typing.
@@ -398,8 +434,16 @@ _Avoid_: history, revert
 A Project folder KapeCut opens without a question: one it made, had open before, or was told is from somebody the user trusts. Any other is asked about once, before anything of it runs (ADR 0024). Kept in app data, never in the folder.
 _Avoid_: safe, verified, trusted source
 
+**Home**:
+Where KapeCut opens when it knows a film: a new one first, then all of them, newest first, each with its **Still**. No Project is open there. The Home button and File > Home close the open one and go back (ADR 0034).
+_Avoid_: dashboard, gallery, start page
+
+**Still**:
+The small picture of a film on Home, from the middle of its first Scene. Made by KapeCut, again after a change.
+_Avoid_: thumbnail, cover, poster
+
 **Recent Projects**:
-The Projects File > Recent Projects lists. File > Remove from Recent Projects takes one off the list only; the folder is never touched.
+The 8 newest films of Home, as File > Recent Projects and Settings list them. File > Remove from Recent Projects takes one off both; the folder is never touched. Only **Delete** on Home moves a film's folder to the trash.
 
 **Mascot kit**:
 The set of Pixel KAPE pictures (poses, mouth shapes, blinks) that Templates with a speaker draw, the mouth moving with the words.

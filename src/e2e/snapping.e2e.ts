@@ -188,7 +188,7 @@ test('a Note drawn over a span catches by both ends, to the Frame', async () => 
     await expect(page.locator('#frame-no')).toHaveText('F 299') // the last Frame it covers, before the cut
     await page.mouse.up()
     await expect(line(page)).toBeHidden()
-    await expect(page.locator('#note-pop-title')).toContainText('a.html · 3.00s · span 3.00-10.00s')
+    await expect(page.locator('#note-pop-title')).toContainText('a · 3.00s · span 3.00-10.00s')
     await page.locator('#note-cancel').click()
     // Leftwards, from the marker to the cut.
     await span(13, 4, 10, -6)

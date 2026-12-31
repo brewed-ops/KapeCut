@@ -1,7 +1,8 @@
+import type { Box } from './load'
 import { clamp, MARK, MEMBERS, smooth, TAG_H, tagBox, type Crew, type Cursor, type CursorId, type World } from './motion'
 
 /** The colours and font the Crew is drawn in, as the theme has them now (tokens.css). */
-export type Look = { colours: readonly string[]; ink: string; font: string; accent: string; bright: string; dark: boolean }
+export type Look = { colours: readonly string[]; ink: string; font: string; accent: string; bright: string; ring: string; dark: boolean }
 /** What some cursors say they do, beside their name (#118). */
 export type Words = Partial<Record<CursorId, string>>
 
@@ -50,6 +51,31 @@ export function drawDock(g: CanvasRenderingContext2D, crew: Crew, seats: World['
 }
 
 /** The cursors out of the dock, with their trails, tags, rings and sparks. */
+/** The outline round a Part in the picture, with its corners, in window px. on: the Stage, which it does not leave. */
+export function drawFrame(g: CanvasRenderingContext2D, b: Box, on: Box, lift: number, turn: number, member: number, look: Look) {
+  if (lift < 0.02) return
+  const [w, h] = [Math.max(2, b.r - b.l), Math.max(2, b.b - b.t)]
+  g.save()
+  g.beginPath()
+  g.rect(on.l, on.t, on.r - on.l, on.b - on.t)
+  g.clip()
+  g.translate((b.l + b.r) / 2, (b.t + b.b) / 2)
+  g.rotate(turn)
+  g.globalAlpha = lift
+  for (const [stroke, wide] of [[look.ring, 3], [look.colours[member], 1.5]] as const) {
+    g.strokeStyle = stroke
+    g.lineWidth = wide
+    g.strokeRect(-w / 2, -h / 2, w, h)
+  }
+  g.fillStyle = 'white'
+  g.lineWidth = 1.3
+  for (const [x, y] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) {
+    g.fillRect((x * w) / 2 - 3, (y * h) / 2 - 3, 6, 6)
+    g.strokeRect((x * w) / 2 - 3, (y * h) / 2 - 3, 6, 6)
+  }
+  g.restore()
+}
+
 export function drawCursors(g: CanvasRenderingContext2D, crew: Crew, view: World['view'], tags: World['tags'], look: Look, words: Words = {}) {
   for (const r of crew.rings) {
     const k = settle(r.t / MARK)

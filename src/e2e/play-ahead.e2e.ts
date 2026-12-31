@@ -131,7 +131,7 @@ test('a film too heavy to draw in time plays nearly every Frame; paused, the Sce
     })
     const still = await stands(page)
     expect(still.itself).toBe(true)
-    expect(still.at * 30).toBeCloseTo(now.frame, 3)
+    expect(still.at * 30).toBeCloseTo(now.frame % 60, 3) // a slow computer is in the second Scene by now
     expect(is(still.rgb, last.rgb, 12), `${still.rgb} after ${last.rgb}`).toBe(true)
   })
 })

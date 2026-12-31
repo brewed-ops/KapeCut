@@ -1,0 +1,107 @@
+# What's new in KapeCut
+
+KapeCut shows this list under **What's new**, in this order. How to write it: [docs/agents/release.md](docs/agents/release.md).
+
+## 0.2.0 - 2026-12-31
+
+### A new window, easier to find your way in
+
+- **Everything has one place.** What you can add at the left, your film in the middle, the controls of what you picked at the right, the Timeline below. Tall films get the full height.
+- **Your AI is right under the picture.** Say what to change, pick the AI and account, and point at it with Note or Pencil.
+- **The arrows work in the same window.** You see each one on the thing it changes, and Replay build is one press away.
+- **A Timeline you can move by hand.** Drag a clip to another place, zoom with a slider, and see your captions in a row of their own. To move the playhead, drag on the ruler.
+
+### Edit without an AI
+
+- **Edit it yourself, from the start.** Drag in clips, photos and music, put words, pictures and logos on top, and export. No account needed.
+- **Go on when your AI's usage runs out.** One button, and you finish the film by hand.
+- **Captions your way.** Six looks, your choice of place, and a list to correct the words.
+- **More for your clips.** Crop, turn, mirror, change the speed of a clip with a voice, make it louder, or take its sound off.
+- **Undo and Redo on the Timeline.** Two buttons, always in sight.
+
+### Transitions, effects and colour
+
+- **21 transitions and 22 effects.** Press one and see it move on your own film, then set how strong and how long.
+- **Colour in one press.** 14 looks and 8 sliders, made to keep skin natural.
+
+### All your films on one page
+
+- **KapeCut opens on Home.** Every film with its picture, name and length. Rename, find or delete it from there.
+- **Delete asks first.** The film goes to your Trash, so you can put it back.
+
+### A voice for your film
+
+- **Every line spoken for you.** In English, Tagalog and more, also in a copy of your own voice, with your own ElevenLabs account. Or add your own recording.
+- **You see what it uses first.** KapeCut says how many characters before it uses them. Change one line and only that line is spoken again.
+
+### More AIs to choose from
+
+- **Your AI looks things up for you.** Name your website, and your film shows your real logo, photos and facts.
+- **Google, with your own Google account.** Pick it next to ChatGPT and Claude.
+- **Pick the model and how hard it thinks.** Press your AI's name and choose from the models your account has. The one at work is always in sight.
+- **Or an API key.** DeepSeek, Gemini, Qwen, OpenRouter, Grok or another service. Most are paid per use. Gemini has some free use.
+- **Two plans of the same AI.** Add both ChatGPT or both Claude accounts in Settings and pick which one KapeCut uses. When one runs out, it offers the other.
+- **Your key stays yours.** You type it in a window of its own, your computer keeps it, and it goes to that service only.
+
+### Share your look as a pack
+
+- **Send yours.** Save a film's look as a Template, press Share and send the file.
+- **Use one from others.** Drop the file on KapeCut. A pack holds code and directions for your AI, so install packs only from people you trust.
+
+### Stickman, a new Template
+
+- **Stories without a face on camera.** Stick figures walk, trip, climb, throw and catch, in wide, tall and square videos.
+
+### Updates inside KapeCut
+
+- **A message when a new version is out.** You update from the message itself, and your film is still there when KapeCut opens again.
+- **A lost connection no longer leaves the check for updates hanging.** It says so after a minute, and you can check again.
+- **What's new, at the top of the window.** Every version of KapeCut and what it brought, also without internet.
+
+## 0.1.2 - 2026-12-31
+
+- **Following a video with many cuts no longer stops at 25%.** It said "Cannot allocate memory", though your computer had enough. Press **Try again** and it goes on.
+
+## 0.1.1 - 2026-12-30
+
+- **Films no longer get stuck on "Something in your film is broken".** When your AI writes something KapeCut cannot read, KapeCut puts it right or has your AI mend it. Does a film show this now? Open it and press Go on, or Ask your AI to fix it.
+- **One request, one change.** The same request pressed twice is made once.
+
+## 0.1.0 - 2026-12-30
+
+- **Make a film with ChatGPT or Claude, with your own account.** You connect it inside KapeCut. Claude needs a paid plan.
+- **Start from a video you like.** Drop it in and your film takes its pace and look, or begin from scratch. New project asks where you will post it and sets the size.
+- **Watch it being built.** Each part comes on the Timeline as your AI makes it. Replay build shows it again in about ten seconds.
+- **19 Templates.** Pick a look, or let your AI pick.
+- **Edit by hand.** Trim, split, move, change speed, join, and mix the sound. Undo takes any of it back.
+- **Captions** from what you say in your clips.
+- **Safe zones** for TikTok, Instagram, Facebook and YouTube show what each app covers.
+
+## 0.0.5 - 2026-12-02
+
+- **Many sounds, and still a big picture.** With a lot of sounds the Timeline scrolls, and the picture keeps its room.
+
+## 0.0.4 - 2026-12-02
+
+- **Export at full speed.** An Export no longer slows down when you hide the window or work in another one.
+- **The picture keeps its room in a small window.** It could shrink to nothing before, and zooming the page can no longer push it away.
+
+## 0.0.3 - 2026-11-28
+
+- **KapeCut runs on Intel Macs too.** One download for every Mac.
+- **Work with the AI program you have.** Claude Code, Codex, OpenCode, Gemini, Grok or Cursor.
+- **Five themes.** Dark, Light, Coffee, Glass and System.
+- **A Guide** shows the way from opening a folder to Export.
+- **Tidy up.** Delete a Scene from the Scene list, and take a Project off the Projects list. Its folder stays on your disk.
+- **Fewer broken Scenes.** Your AI checks each Scene before it hands it over. If one still fails, a button copies what your AI needs to fix it.
+
+## 0.0.2 - 2026-11-25
+
+- **Your own video clips in a Scene.** They play exactly in time with everything else.
+- **Installing on a Mac takes one line.** macOS no longer stops it.
+- **The Mac window buttons are in their usual place,** also in full screen.
+- **No internet needed for the letters.** KapeCut brings its own fonts.
+
+## 0.0.1 - 2026-11-24
+
+- **The first KapeCut.** Your AI writes each Scene as code, you watch it, pin Notes where something should change, and export an MP4.

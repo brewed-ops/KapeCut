@@ -39,7 +39,6 @@ async function film(w, h, run) {
 }
 await film(1080, 1920, async (page, shoot) => {
   await shoot('none')
-  await page.locator('#post-to').click()
   for (const name of ['TikTok', 'YouTube Shorts']) await page.getByRole('checkbox', { name }).check()
   await shoot('off-1440')
   await page.getByRole('checkbox', { name: /Show safe zone/ }).check()
@@ -52,11 +51,10 @@ await film(1080, 1920, async (page, shoot) => {
   await shoot('tall-1440')
   await page.setViewportSize({ width: 1000, height: 600 })
   await shoot('tall-1000')
-  await page.locator('#post-to').click()
   await shoot('pop-1000')
   await page.keyboard.press('Escape')
   await page.locator('#menus').getByRole('menuitem', { name: 'Scene', exact: true }).click()
   await page.locator('#menus').getByRole('menuitem', { name: 'Post to', exact: true }).hover()
   await shoot('menu')
 })
-await film(1920, 1080, async (page, shoot) => (await page.locator('#post-to').click(), await shoot('wide')))
+await film(1920, 1080, async (page, shoot) => await shoot('wide'))

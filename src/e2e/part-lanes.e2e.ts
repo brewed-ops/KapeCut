@@ -53,7 +53,7 @@ test('each Part is a clip on its Lane at its Project time, also after a reorder 
     expect(await lanes(page).evaluateAll((els) => els.map((el) => [(el as HTMLElement).dataset.lane, el.textContent]))).toEqual([
       ['layout', ''], ['type', 'headline'], ['camera', 'push in'], ['light', 'amber'],
     ])
-    await expect(page.locator('#tl-labels span')).toHaveText(['notes', 'scenes', 'layout', 'type', 'camera', 'light', 'moves', 'sound'])
+    await expect(page.locator('#tl-labels span')).toHaveText(['notes', 'clips', 'layout', 'type', 'camera', 'light', 'moves', 'sound'])
     await expect.poll(() => times(page, 'headline', 3)).toEqual([1.5, 2])
     expect(await times(page, 'push in', 3)).toEqual([1, 1.8])
     expect(await times(page, 'amber', 3)).toEqual([1, 3])
@@ -210,14 +210,14 @@ test('one button hides and shows the Part Lanes; they open by themselves once a 
     await toggle(page).click()
     await expect(toggle(page)).toHaveAttribute('aria-pressed', 'false')
     await expect(lanes(page)).toHaveCount(0)
-    await expect(page.locator('#tl-labels span')).toHaveText(['notes', 'scenes', 'sound'])
+    await expect(page.locator('#tl-labels span')).toHaveText(['notes', 'clips', 'sound'])
     writeFileSync(join(dir, 'a.html'), scene(1, PARTS)) // a save does not open what the user closed
     await expect(page.locator('#total')).toHaveText('/ 0.97s') // its last Frame
     await expect(lanes(page)).toHaveCount(0)
 
-    await pick(page, 'Scene', 'Show Part Lanes')
+    await pick(page, 'Clip', 'Show Part Lanes')
     await expect(lanes(page)).toHaveCount(4)
-    await open(page, 'Scene')
+    await open(page, 'Clip')
     await expect(item(page, 'Show Part Lanes')).toHaveAttribute('aria-checked', 'true')
     await page.keyboard.press('Escape')
   })
@@ -261,12 +261,12 @@ test('the Scene menu copies a prompt that adds Parts, only while some Scene has 
     const had = await app.evaluate(({ clipboard }) => clipboard.readText())
     const copied = () => app.evaluate(({ clipboard }) => clipboard.readText())
     const offered = async (yes: boolean) => {
-      await open(page, 'Scene')
+      await open(page, 'Clip')
       await expect(item(page, 'Copy Parts prompt')).toHaveAttribute('aria-disabled', String(!yes))
       await page.keyboard.press('Escape')
     }
     try {
-      await pick(page, 'Scene', 'Copy Parts prompt')
+      await pick(page, 'Clip', 'Copy Parts prompt')
       await expect(page.locator('#toast')).toHaveText('Prompt copied')
       // A Scene that did not open is not named: whether it has Parts is unknown.
       await expect.poll(copied).toContain('These Scenes have no Parts: old.html, older.html. ')
@@ -275,7 +275,7 @@ test('the Scene menu copies a prompt that adds Parts, only while some Scene has 
 
       writeFileSync(join(dir, 'old.html'), scene(1, PARTS))
       await expect(clip(page, 'headline')).toHaveCount(2)
-      await pick(page, 'Scene', 'Copy Parts prompt')
+      await pick(page, 'Clip', 'Copy Parts prompt')
       await expect.poll(copied).toContain('These Scenes have no Parts: older.html. ')
       writeFileSync(join(dir, 'older.html'), scene(1, PARTS))
       await expect(clip(page, 'headline')).toHaveCount(3)

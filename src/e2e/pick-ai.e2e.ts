@@ -65,7 +65,7 @@ test('never in silence: Start asks which; in the editor another one is picked wh
       await page.setViewportSize({ width, height })
       await expect(control(page)).toBeInViewport({ ratio: 1 })
       await expect(page.getByRole('button', { name: 'Ask', exact: true })).toBeInViewport({ ratio: 1 })
-      expect(await page.locator('#ask-text').evaluate((el) => el.clientWidth), `${width}`).toBeGreaterThan(150)
+      expect(await page.locator('#ask-text').evaluate((el) => el.clientWidth), `${width}`).toBeGreaterThanOrEqual(200)
     }
   })
 })
@@ -91,11 +91,25 @@ test('picked by keyboard before Start; its plan used up, one press goes on with 
     await start(page).click()
     await expect(status(page)).toHaveText(/^Your Claude plan is used up for now/, { timeout: 15_000 })
     const ways = page.locator('#run-next').getByRole('button')
-    await expect(ways).toHaveText(['Use ChatGPT', 'Go on'])
+    await expect(ways).toHaveText(['Use ChatGPT', 'Go on', 'Go on by hand'])
     writeFileSync(join(dir, 'stand-in.txt'), 'film')
     await ways.first().click()
     await expect(status(page)).toHaveText('ChatGPT is making your film.', { timeout: 15_000 })
     expect(picked()).toBe('codex')
+  })
+})
+
+test('its plan used up, the film is made by hand after one press', async () => {
+  await withBoth('used-up', async ({ page }) => {
+    await words(page).fill('coffee shop opening')
+    await control(page).click()
+    await row(page, 'Claude').click()
+    await start(page).click()
+    await expect(status(page)).toHaveText('Your Claude plan is used up for now. Go on when it is back, or use another AI. You can also make the film yourself.', { timeout: 15_000 })
+    await page.locator('#run-next').getByRole('button', { name: 'Go on by hand' }).press('Enter')
+    await expect(page.locator('.set-up h2')).toHaveText('What film do you want to make?')
+    await expect(status(page)).toBeHidden()
+    await expect(page.locator('.set-up button', { hasText: 'Add files' })).toBeFocused()
   })
 })
 
@@ -107,7 +121,7 @@ test('what was known last is there at once, then what is true; and it fits', asy
     // The programs are asked, and do not answer until told to.
     await app.evaluate(({ ipcMain }) => {
       ipcMain.removeHandler('connect:look')
-      ipcMain.handle('connect:look', () => new Promise((done) => Object.assign(globalThis, { answer: () => done({ used: null, picked: 'claude', states: { claude: 'signed-out', codex: 'ready' } }) })))
+      ipcMain.handle('connect:look', () => new Promise((done) => Object.assign(globalThis, { answer: () => done({ accounts: [], used: null, picked: 'claude', states: { claude: 'signed-out', codex: 'ready' } }) })))
     })
     await page.evaluate(() => sessionStorage.removeItem('ais-asked')) // as after KapeCut was closed
     await page.reload()
@@ -125,5 +139,27 @@ test('what was known last is there at once, then what is true; and it fits', asy
       }
       await page.setViewportSize({ width: 1280, height: 900 })
     }
+  })
+})
+
+test('the plan of one account is used up: the other one is offered by its name, and only a press goes on with it, where it stopped', async () => {
+  await withBoth('used-up', async ({ page, dir }) => {
+    await words(page).fill('coffee shop opening')
+    await control(page).click()
+    await row(page, 'Claude').click()
+    await expect(control(page)).toHaveAccessibleName('Your AI: Claude. Change')
+    expect(await page.evaluate(() => (window as any).kapecutConnect({ add: 'claude' }))).toBe('claude')
+    await expect(control(page)).toHaveAccessibleName('Your AI: Claude, Account 1. Change', { timeout: 15_000 })
+    await start(page).click()
+    await expect(status(page)).toHaveText(/^Your Claude plan is used up for now/, { timeout: 15_000 })
+    const ways = page.locator('#run-next').getByRole('button')
+    await expect(ways).toHaveText(['Use Claude, Account 2', 'Go on', 'Go on by hand'])
+    const own = () => JSON.parse(readFileSync(join(dir, 'got.json'), 'utf8')).own
+    expect(own()).toBeUndefined()
+    writeFileSync(join(dir, 'stand-in.txt'), 'film')
+    await ways.first().click()
+    await expect(status(page)).toHaveText('Claude is making your film.', { timeout: 15_000 })
+    await expect.poll(own).toMatch(/[\\/]accounts[\\/][0-9a-f-]{36}$/)
+    await expect(control(page)).toHaveAccessibleName('Your AI: Claude, Account 2. Change')
   })
 })

@@ -1,13 +1,14 @@
 import type { Clip } from '../footage/footage'
+import type { Voice } from '../voice/voice'
 
-/** How the user goes on from the first screen: with a video to follow, with their own words, or with an Agent they run themselves. */
-export const WAYS = ['follow', 'scratch', 'agent'] as const
+/** How the user goes on from the first screen: with a video to follow, with their own words, by hand without an AI (ADR 0031), or with an Agent they run themselves. */
+export const WAYS = ['follow', 'scratch', 'hand', 'agent'] as const
 export type Way = (typeof WAYS)[number]
 
 /** The video to follow (#115). It never says what the user's own file is called, as that may name its maker (ADR 0011). */
 export type Followed = Omit<Clip, 'name'>
 
-/** What the user told a new Project (GLOSSARY: Brief). captions: absent until they were asked. studied: the teardown of this very video is whole (ADR 0019). */
-export type Brief = { way: Way | null; notes: string; captions?: boolean; follow: Followed | null; studied?: true }
+/** What the user told a new Project (GLOSSARY: Brief). captions: absent until they were asked. voice: who speaks the film (ADR 0030), absent until it was picked. studied: the teardown of this very video is whole (ADR 0019). */
+export type Brief = { way: Way | null; notes: string; captions?: boolean; voice?: Voice; follow: Followed | null; studied?: true }
 
 export const MAX_NOTES = 5000

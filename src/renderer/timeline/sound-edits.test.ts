@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { faded, lineMoved, louder, pointAdded, pointAt, pointMoved, pointRange, pointRemoved, slipped, slipRange, split, trimmed, trimRange, voiceLike } from './sound-edits'
+import { cutWithClips, faded, freed, lineMoved, louder, pointAdded, pointAt, pointMoved, pointRange, pointRemoved, slipped, slipRange, split, trimmed, trimRange, voiceLike } from './sound-edits'
 
 const F = 1 / 30
 const plain = { file: 'a.wav', start: 2, volume: 0.5 } // of a file 10 s long: on from 2 to 12
@@ -60,7 +60,7 @@ test('a new point is on the line, so nothing sounds different until it is moved'
 test('a point moves between its neighbours, inside the piece, from silent to full', () => {
   expect(pointMoved(drawn, 10, 1, 9, 0.6)).toEqual({ ...plain, points: [points[0], { time: 7, volume: 0.6 }] })
   expect(pointMoved(drawn, 10, 1, 1, -3).points![1]).toEqual({ time: 3.001, volume: 0 })
-  expect(pointMoved(drawn, 10, 0, 1, 7).points![0]).toEqual({ time: 0, volume: 1 })
+  expect(pointMoved(drawn, 10, 0, 1, 7).points![0]).toEqual({ time: 0, volume: 3 }) // three times as loud at most
   expect(pointRange({ ...drawn, from: 1, to: 7 }, 10, 1)).toEqual([4.001, 8])
 })
 
@@ -80,7 +80,8 @@ test('the line moves up or down: the whole of a plain one, the two points around
 test('louder and quieter keep the shape of the line', () => {
   expect(louder(plain, 0.05)).toEqual({ ...plain, volume: 0.55 })
   expect(louder(drawn, -0.5)).toEqual({ ...plain, points: [{ time: 3, volume: 0.5 }, { time: 6, volume: 0.125 }] })
-  expect(louder(drawn, 0.05)).toEqual(drawn)
+  expect(louder(drawn, 0.05).points!.map((p) => p.volume)).toEqual([1.05, 0.2625])
+  expect(louder({ ...plain, volume: 3 }, 0.05)).toEqual({ ...plain, volume: 3 })
   expect(louder({ ...plain, volume: 0, points: [{ time: 1, volume: 0 }] }, 0.05).points).toEqual([{ time: 1, volume: 0.05 }])
 })
 
@@ -96,4 +97,30 @@ test("of a clip's voice only how loud it is can change: the entry keeps its Scen
   expect(voiceLike(voice, piece, { ...piece, points })).toEqual({ ...voice, points })
   expect(voiceLike({ ...voice, points }, { ...piece, points }, piece)).toEqual(voice)
   for (const next of [{ ...piece, start: 7.1 }, { ...piece, from: 12.5 }, { ...piece, fadeIn: 0.2 }]) expect(voiceLike(voice, piece, next)).toBeUndefined()
+})
+
+test('the sound of a clip over the film is cut as the clip is, and comes back with it', () => {
+  const clip = { id: 'clip-1', file: 'footage/a.mp4', from: 2, to: 8, start: 0, speed: 1 }
+  const [other, sound] = [{ file: 'song.wav', start: 0, volume: 1 }, { file: 'footage/a.voice.flac', start: 2, volume: 2, soft: true, to: 6 }]
+  const cut = (audio: object[], was: object, now: object, long = 10) => cutWithClips(audio as never, [was as never], [now as never], () => long, F)
+  const later = { ...clip, from: 3.5, start: 1.5 }
+  expect(cut([other, sound], clip, later)).toEqual([other, { ...sound, start: 3.5, from: 1.5 }])
+  expect(cut(cut([sound], clip, later)!, later, clip)).toEqual([sound])
+  expect(cut([sound], clip, { ...clip, to: 5 })).toEqual([{ ...sound, to: 3 }])
+  // The file is shorter than the clip stands: its sound ends with the file, and is cut once the clip ends before that.
+  const { to: _, ...whole } = sound
+  expect(cut([whole], clip, { ...clip, to: 5 }, 4)).toEqual([{ ...whole, to: 3 }])
+  expect(cut([{ ...whole, to: 3 }], { ...clip, to: 5 }, clip, 4)).toEqual([whole])
+  // Moved alone, taken apart by hand, locked, or the voice of a Scene: it stays.
+  expect(cut([sound], clip, { ...clip, from: 3, to: 9 })).toBeUndefined()
+  for (const more of [{ start: 2.5 }, { from: 1 }, { locked: true }, { scene: 'a.html' }]) expect(cut([{ ...sound, ...more }], clip, later)).toBeUndefined()
+  // A copy of the clip beside it does not cut it a second time.
+  expect(cutWithClips([sound], [clip, { ...clip, id: 'clip-2' }], [clip, { ...later, id: 'clip-2' }], () => 10, F)).toBeUndefined()
+})
+
+test('a voice taken off its clip is where it was heard, and one that is heard nowhere stays', () => {
+  const [on, off, song] = [{ file: 'a.flac', scene: 'a.html', start: 0, volume: 1, soft: true }, { file: 'b.flac', scene: 'b.html', start: 0, volume: 1 }, { file: 'song.wav', start: 0, volume: 1 }]
+  const placed = (a: object) => (a === on ? [{ file: 'a.flac', start: 0, from: 0, to: 1, volume: 1, soft: true, entry: 0 }, { file: 'a.flac', start: 4, from: 1, to: 2, volume: 1, entry: 0 }] : [])
+  expect(freed([off, on, song], [0, 1], placed as never)).toEqual({ audio: [off, { file: 'a.flac', start: 0, from: 0, to: 1, volume: 1 }, { file: 'a.flac', start: 4, from: 1, to: 2, volume: 1 }, song], made: [1, 2] })
+  expect(freed([off], [0], placed as never)).toEqual({ audio: [off], made: [] })
 })

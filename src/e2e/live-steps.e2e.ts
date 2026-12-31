@@ -92,6 +92,7 @@ test('a long Scene saved in steps: its Parts are on the Timeline while it is wri
     await count(page)
     expect(await waiting(page).count()).toBeLessThan(PARTS.length)
     await expect(waiting(page)).toHaveCount(PARTS.length, { timeout: 10_000 })
+    await expect(page.locator('#tl-labels span').filter({ hasText: /^(clips|scenes)$/ })).toHaveText(['clips']) // as in the editor
     expect(existsSync(join(dir, 'long.html'))).toBe(false)
     expect(await page.evaluate(() => (window as unknown as Hooked).ran)).toBeUndefined() // read, never run
     expect((await most(page)).length).toBeGreaterThanOrEqual(4)

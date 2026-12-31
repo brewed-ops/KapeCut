@@ -1,6 +1,6 @@
 import type { Audio } from '../viewer/project'
 import { tidy } from '../viewer/project-time'
-import { gainAt, playSound, volumeLine, type VolumePoint } from '../viewer/sounds'
+import { gainAt, MAX_VOLUME, playSound, volumeLine, type VolumePoint } from '../viewer/sounds'
 
 // What a hand does to one sound (#99, its volume #100), as a new entry of project.json's `audio`. duration: seconds its file is long. Times are
 // Project time. An edit that cannot go as far as asked goes as far as it can.
@@ -31,6 +31,51 @@ export function trimmed(a: Audio, duration: number, end: End, time: number, leas
   const { from } = playSound(a, duration)
   const at = between(time, trimRange(a, duration, end, least))
   return end === 'start' ? changed(a, { start: at, from: from + at - a.start }, duration) : changed(a, { to: from + at - a.start }, duration)
+}
+
+/** A clip over the film as it plays: which piece of its file, and when. */
+type OverClip = { id: string; file?: string; from: number; to: number; start?: number; speed?: number }
+/**
+ * The sounds after an edit made the clips over the film `now` of `was` (ADR 0031): one that begins with its clip is cut as that is, at both ends if it
+ * ended with it too. A clip that only moved leaves its sound, which is picked with it when it is to move along; so does one it was taken apart from by
+ * hand, or that is locked. undefined: none changes. durationOf: seconds a file is long, once that is known.
+ */
+export function cutWithClips(audio: readonly Audio[], was: readonly OverClip[], now: readonly OverClip[], durationOf: (file: string) => number | undefined, least: number): Audio[] | undefined {
+  const near = (a: number, b: number) => Math.abs(a - b) < 2e-3
+  const same = (a: number, b: number) => Math.abs(a - b) < 1e-6
+  let next: Audio[] | undefined
+  const taken = new Set<number>() // of two clips with one sound it is the first one's
+  for (const clip of was) {
+    const { file, from, to, start = 0, speed = 1 } = clip
+    if (!file || speed !== 1) continue
+    const at = audio.findIndex((a) => a.scene === undefined && a.file.replace(/\.voice\.\w+$/, '') === file.replace(/\.\w+$/, '') && near(a.start, from) && near(a.from ?? 0, start))
+    if (at < 0 || taken.has(at)) continue
+    taken.add(at)
+    const [a, is] = [audio[at], now.find((c) => c.id === clip.id)]
+    const duration = durationOf(a.file)
+    if (!is || a.locked || duration === undefined || (same(is.start ?? 0, start) && same(is.to - is.from, to - from))) continue
+    const end = start + playSound(a, duration).len
+    const until = near(end, Math.min(duration, start + to - from)) ? Math.min(duration, (is.start ?? 0) + is.to - is.from) : end
+    const first = Math.max(0, Math.min(is.start ?? 0, until - least))
+    next ??= [...audio]
+    next[at] = changed(a, { start: is.from + first - (is.start ?? 0), from: first, to: until }, duration)
+  }
+  return next
+}
+
+/**
+ * The sounds at `places`, voices of clips, as sounds of their own, where each is heard now: `placed` says where. One that is heard nowhere stays as it
+ * is, or it would be gone. made: where the new ones are.
+ */
+export function freed(audio: readonly Audio[], places: readonly number[], placed: (a: Audio) => (Audio & { entry?: number })[]): { audio: Audio[]; made: number[] } {
+  const next: Audio[] = []
+  const made: number[] = []
+  for (const [i, a] of audio.entries()) {
+    const pieces = places.includes(i) ? placed(a) : []
+    if (!pieces.length) next.push(a)
+    for (const { entry: _, soft: __, ...piece } of pieces) made.push(next.push(piece) - 1)
+  }
+  return { audio: next, made }
 }
 
 /** Another piece of the file, as long, at the same place: what is heard moves `by` seconds later. */
@@ -65,7 +110,7 @@ export function split(a: Audio, duration: number, time: number): [Audio, Audio] 
 
 // Its volume (#100). The points are at moments of the file (sounds.mjs), so none of the edits above touches them: each stays with
 // what was heard when it was set. One outside the piece still says how the line comes in, and shows again when the end is pulled out.
-const level = (v: number) => Math.round(between(v, [0, 1]) * 1e4) / 1e4
+const level = (v: number) => Math.round(between(v, [0, MAX_VOLUME]) * 1e4) / 1e4
 const GAP = 1e-3 // s between two points at least
 const withPoints = ({ points: _, ...rest }: Audio, points: VolumePoint[]): Audio => (points.length ? { ...rest, points } : rest)
 /** The moment of the file heard at `time`; undefined when the sound is not on there. */

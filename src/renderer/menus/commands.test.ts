@@ -13,7 +13,7 @@ const entry = (id: string, mac = false) => c.menuModel(mac).flatMap((m) => m.ite
 
 test('the five menus, every item greyed until its part of the app provides it', () => {
   const model = c.menuModel(false)
-  expect(model.map((m) => m.label)).toEqual(['File', 'Edit', 'Scene', 'Sound', 'Crew'])
+  expect(model.map((m) => m.label)).toEqual(['File', 'Edit', 'Clip', 'Sound', 'Crew'])
   const ids = model.flatMap((m) => m.items).flatMap((i) => ('id' in i ? [i.id] : []))
   expect(new Set(ids).size).toBe(ids.length)
   expect(entry('export')).toMatchObject({ label: 'Export...', enabled: false })
@@ -46,7 +46,8 @@ test('a key press finds its command: letters by key, the rest by place on the ke
   expect(id(press('o', 'KeyO', { metaKey: true }))).toBeUndefined()
   expect(id(press('o', 'KeyO', { metaKey: true }), true)).toBe('open-folder')
   expect(id(press('n', 'KeyN', { ctrlKey: true }))).toBeUndefined()
-  expect(id(press('=', 'Equal', { ctrlKey: true }))).toBeUndefined() // the page never zooms (#52)
+  expect([id(press('=', 'Equal', { ctrlKey: true })), id(press('-', 'Minus', { ctrlKey: true }))]).toEqual(['zoom-in', 'zoom-out']) // the Timeline: the page itself never zooms
+  expect([id(press('q', 'KeyQ')), id(press('w', 'KeyW'))]).toEqual(['trim-start', 'trim-end']) // beside Alt and the brackets
   expect(id(press('z', 'KeyZ', { ctrlKey: true }))).toBeUndefined() // the OS's own, in text fields
 })
 
@@ -57,8 +58,8 @@ test('Alt with an arrow moves a Scene, and the bare arrow still steps a Frame', 
   expect(id(press('ArrowLeft', 'ArrowLeft'))).toBe('previous-frame')
   expect(id(press('n', 'KeyN', { altKey: true }))).toBeUndefined()
   expect(id(press('ArrowLeft', 'ArrowLeft', { altKey: true, ctrlKey: true }))).toBeUndefined()
-  expect(entry('move-earlier')).toMatchObject({ label: 'Move Scene earlier', key: 'Alt+\u2190' })
-  expect(entry('move-later', true)).toMatchObject({ label: 'Move Scene later', key: '\u2325\u2192' })
+  expect(entry('move-earlier')).toMatchObject({ label: 'Move clip earlier', key: 'Alt+\u2190' })
+  expect(entry('move-later', true)).toMatchObject({ label: 'Move clip later', key: '\u2325\u2192' })
   expect(entry('move-later')).not.toHaveProperty('accelerator')
 })
 
@@ -200,11 +201,11 @@ test('behind an undo on its way an edit waits its turn; what only picks, plays o
 
 test('the list of keys has every command that has one, as this OS writes it, those that share a key too', () => {
   const list = c.keyList(false)
-  expect(list.map((g) => g.label)).toEqual(['File', 'Edit', 'Scene', 'Sound', 'Crew'])
+  expect(list.map((g) => g.label)).toEqual(['File', 'Edit', 'Clip', 'Sound', 'Crew'])
   const keys = Object.fromEntries(list.flatMap((g) => g.items.map((i) => [i.label, i.keys])))
   expect(keys['Split at the playhead']).toEqual(['Ctrl+B'])
   expect(keys['Roll the cut a Frame earlier']).toEqual(['Alt+,', 'Shift+Alt+,'])
-  expect(keys['Slip Scene a Frame earlier']).toEqual(['['])
+  expect(keys['Slip clip a Frame earlier']).toEqual(['['])
   expect(keys['Slip sound a Frame later']).toEqual([']'])
   expect(keys['Add or remove a point of the Part here']).toEqual(['Shift+K'])
   expect(keys['Fit the Timeline']).toEqual(['Shift+Z'])

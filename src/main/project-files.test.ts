@@ -2,7 +2,7 @@ import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync,
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { addFixed, copyIn, deleteScene, listFiles, moveScene, openUndoList, readDrop, saveEdit, takeStep, trashPage, undoNames } from './project-files'
+import { addFixed, copyIn, deleteScene, listFiles, lostEdits, moveScene, openUndoList, readDrop, saveEdit, takeStep, trashPage, undoNames } from './project-files'
 import { MAX_LISTED } from '../renderer/files/kind'
 import { ownCopy, ownLanded, ownWrite } from './owned-writes'
 
@@ -225,12 +225,12 @@ describe('deleteScene', () => {
     const dir = project()
     writeFileSync(join(dir, 'a.html'), 'a')
     trashed.length = 0
-    await expect(deleteScene(dir, 0, 'a.html', trash)).rejects.toThrow('The last Scene of a Project cannot be deleted')
+    await expect(deleteScene(dir, 0, 'a.html', trash)).rejects.toThrow('The last clip of a Project cannot be deleted')
     const more = three()
     const before = readFileSync(join(more, 'project.json'), 'utf8')
-    await expect(deleteScene(more, 0, 'b.html', trash)).rejects.toThrow('The Scene list changed')
-    await expect(deleteScene(more, 7, 'b.html', trash)).rejects.toThrow('The Scene list changed')
-    await expect(deleteScene(more, '1', 'b.html', trash)).rejects.toThrow('The Scene list changed')
+    await expect(deleteScene(more, 0, 'b.html', trash)).rejects.toThrow('The clip list changed')
+    await expect(deleteScene(more, 7, 'b.html', trash)).rejects.toThrow('The clip list changed')
+    await expect(deleteScene(more, '1', 'b.html', trash)).rejects.toThrow('The clip list changed')
     expect(readFileSync(join(more, 'project.json'), 'utf8')).toBe(before)
     writeFileSync(join(more, 'project.json'), '{ nope')
     await expect(deleteScene(more, 1, 'b.html', trash)).rejects.toThrow('project.json has an error')
@@ -242,7 +242,7 @@ describe('deleteScene', () => {
     const dir = three()
     writeFileSync(join(dir, 'project.json'), JSON.stringify({ ...PROJECT, scenes: [{ file: 'a.html', off: true }, 'b.html', { file: 'c.html', off: true }] }))
     trashed.length = 0
-    await expect(deleteScene(dir, 1, 'b.html', trash)).rejects.toThrow('A film needs at least one Scene that is on')
+    await expect(deleteScene(dir, 1, 'b.html', trash)).rejects.toThrow('A film needs at least one clip that is on')
     expect(trashed).toEqual([])
     await deleteScene(dir, 0, 'a.html', trash)
     expect(read(dir).scenes).toEqual(['b.html', { file: 'c.html', off: true }])
@@ -324,7 +324,7 @@ describe('trashPage', () => {
     await trashPage(dir, 'spare.html', async (p) => void (trashed.push(p), rmSync(p)))
     expect(trashed).toEqual([join(dir, 'spare.html')])
     expect(ownLanded(join(dir, 'spare.html'))).toBe(true)
-    expect(undoNames(dir).undo).toMatchObject({ name: 'Delete Scene', cannot: expect.stringContaining('trash') })
+    expect(undoNames(dir).undo).toMatchObject({ name: 'Delete clip', cannot: expect.stringContaining('trash') })
     expect(readFileSync(join(dir, 'project.json'), 'utf8')).toBe(before)
   })
 
@@ -364,10 +364,10 @@ describe('moveScene', () => {
     expect(read(dir).scenes).toEqual(['b.html', 'a.html', 'c.html', 'd.html', 'new.html'])
     edit(['new.html', 'a.html', 'b.html', 'c.html'])
     const before = readFileSync(join(dir, 'project.json'), 'utf8')
-    await expect(moveScene(dir, at(0, 'a.html'), at(1, 'b.html'))).rejects.toThrow('The Scene order changed')
-    await expect(moveScene(dir, at(1, 'a.html'), at(3, 'd.html'))).rejects.toThrow('The Scene order changed')
+    await expect(moveScene(dir, at(0, 'a.html'), at(1, 'b.html'))).rejects.toThrow('The clip order changed')
+    await expect(moveScene(dir, at(1, 'a.html'), at(3, 'd.html'))).rejects.toThrow('The clip order changed')
     for (const bad of [at('1', 'a.html'), at(1.5, undefined), at(9, undefined), at('length', 4), null])
-      await expect(moveScene(dir, bad, at(3, 'c.html'))).rejects.toThrow('The Scene order changed')
+      await expect(moveScene(dir, bad, at(3, 'c.html'))).rejects.toThrow('The clip order changed')
     expect(readFileSync(join(dir, 'project.json'), 'utf8')).toBe(before)
   })
 
@@ -398,7 +398,7 @@ describe('a film with Strips (ADR 0013)', () => {
     expect(read(dir).scenes).toEqual(['a.html', cut, held, off])
     await moveScene(dir, at(1, 'b.html'), at(3, 'c.html'))
     expect(read(dir).scenes).toEqual(['a.html', held, off, cut])
-    await expect(moveScene(dir, at(1, 'c.html'), at(3, 'b.html'))).rejects.toThrow('The Scene order changed')
+    await expect(moveScene(dir, at(1, 'c.html'), at(3, 'b.html'))).rejects.toThrow('The clip order changed')
   })
 
   it('an entry that says nothing more than its file is written as a plain name', async () => {
@@ -492,12 +492,12 @@ describe('takeStep', () => {
     'Move sound': (dir) => writeAudio(dir, [sound('a.wav', 2)]),
     'Add sound': (dir) => writeAudio(dir, [sound('a.wav', 0), sound('b.wav', 1)]),
     'Remove sound': (dir) => writeAudio(dir, []),
-    'Move Scene': (dir) => moveScene(dir, at(0, 'a.html'), at(2, 'c.html')),
+    'Move clip': (dir) => moveScene(dir, at(0, 'a.html'), at(2, 'c.html')),
     'Change platforms': (dir) => writePlatforms(dir, ['tiktok']),
     'Remove 2 things': (dir) => saveEdit(dir, { name: 'Remove 2 things', to: { scenes: read(dir).scenes.slice(1), audio: [] } }),
     'Duplicate Scene': (dir) => saveEdit(dir, { name: 'Duplicate Scene', to: { scenes: read(dir).scenes.flatMap((s: unknown) => [s, s]) } }),
     'Split Scene': (dir) => saveEdit(dir, { name: 'Split Scene', to: { scenes: read(dir).scenes.flatMap((s: unknown, i: number) => (i === 1 ? [{ file: s, to: 0.5 }, { file: s, from: 0.5 }] : [s])) } }),
-    'Trim Scene': (dir) => saveEdit(dir, { name: 'Trim Scene', to: { scenes: [...read(dir).scenes.slice(0, -1), { file: read(dir).scenes.at(-1), from: 0.2 }], audio: [sound('a.wav', 3)] } }),
+    'Trim clip': (dir) => saveEdit(dir, { name: 'Trim clip', to: { scenes: [...read(dir).scenes.slice(0, -1), { file: read(dir).scenes.at(-1), from: 0.2 }], audio: [sound('a.wav', 3)] } }),
     'Sound follows': (dir) => saveEdit(dir, { name: 'Sound follows', from: {}, to: { soundFollows: true } }),
     'Add marker': (dir) => saveEdit(dir, { name: 'Add marker', from: {}, to: { markers: [{ id: 'm1', time: 1 }] } }),
   }
@@ -599,8 +599,8 @@ describe('takeStep', () => {
     await deleteScene(dir, 1, 'b.html', () => Promise.reject(new Error('busy'))).catch(() => {})
     expect(undoNames(dir)).toEqual({ undo: { name: 'Move sound' } })
     await deleteScene(dir, 1, 'b.html', async (p) => rmSync(p))
-    expect(undoNames(dir).undo).toMatchObject({ name: 'Delete Scene', cannot: expect.stringContaining('trash') })
-    expect(await takeStep(dir, 'undo')).toMatchObject({ name: 'Delete Scene', cannot: expect.stringContaining('trash') })
+    expect(undoNames(dir).undo).toMatchObject({ name: 'Delete clip', cannot: expect.stringContaining('trash') })
+    expect(await takeStep(dir, 'undo')).toMatchObject({ name: 'Delete clip', cannot: expect.stringContaining('trash') })
     expect(read(dir).scenes).toEqual(['a.html', 'c.html'])
     await takeStep(dir, 'undo')
     expect(read(dir)).toEqual({ ...START, scenes: ['a.html', 'c.html'] })
@@ -610,10 +610,10 @@ describe('takeStep', () => {
     const dir = film()
     writeFileSync(join(dir, 'b.html'), 'b')
     await writePlatforms(dir, ['tiktok'])
-    await saveEdit(dir, { name: 'Trim Scene', to: { scenes: ['a.html', { file: 'b.html', from: 0.2 }, 'c.html'] } })
+    await saveEdit(dir, { name: 'Trim clip', to: { scenes: ['a.html', { file: 'b.html', from: 0.2 }, 'c.html'] } })
     await deleteScene(dir, 1, 'b.html', async (p) => rmSync(p))
     await takeStep(dir, 'undo')
-    expect(await takeStep(dir, 'undo')).toEqual({ name: 'Trim Scene', kept: 'all', under: 'Delete Scene' })
+    expect(await takeStep(dir, 'undo')).toEqual({ name: 'Trim clip', kept: 'all', under: 'Delete clip' })
     expect(await takeStep(dir, 'undo')).toEqual({ name: 'Change platforms', kept: 'none' }) // not touched by it
     expect(read(dir)).toEqual({ ...START, scenes: ['a.html', 'c.html'] })
   })
@@ -622,19 +622,19 @@ describe('takeStep', () => {
     const dir = film()
     writeFileSync(join(dir, 'b.html'), 'b')
     await writePlatforms(dir, ['tiktok'])
-    await saveEdit(dir, { name: 'Remove Scene', to: { scenes: ['a.html', 'c.html'] } })
+    await saveEdit(dir, { name: 'Remove clip', to: { scenes: ['a.html', 'c.html'] } })
     await trashPage(dir, 'b.html', async (p) => rmSync(p))
-    expect(await takeStep(dir, 'undo')).toMatchObject({ name: 'Delete Scene', cannot: expect.stringContaining('trash') })
-    expect(await takeStep(dir, 'undo')).toMatchObject({ name: 'Remove Scene', cannot: expect.stringContaining('trash') })
+    expect(await takeStep(dir, 'undo')).toMatchObject({ name: 'Delete clip', cannot: expect.stringContaining('trash') })
+    expect(await takeStep(dir, 'undo')).toMatchObject({ name: 'Remove clip', cannot: expect.stringContaining('trash') })
     expect(read(dir).scenes).toEqual(['a.html', 'c.html'])
     expect(await takeStep(dir, 'undo')).toEqual({ name: 'Change platforms', kept: 'none' }) // on to the one before
     // Taken out of the trash again by the user, it comes back as ever.
-    await saveEdit(dir, { name: 'Remove Scene', to: { scenes: ['c.html'] } })
+    await saveEdit(dir, { name: 'Remove clip', to: { scenes: ['c.html'] } })
     writeFileSync(join(dir, 'a.html'), 'a')
     await trashPage(dir, 'a.html', async (p) => rmSync(p))
     writeFileSync(join(dir, 'a.html'), 'a')
     await takeStep(dir, 'undo')
-    expect(await takeStep(dir, 'undo')).toEqual({ name: 'Remove Scene', kept: 'none' })
+    expect(await takeStep(dir, 'undo')).toEqual({ name: 'Remove clip', kept: 'none' })
     expect(read(dir).scenes).toEqual(['a.html', 'c.html'])
   })
 
@@ -648,7 +648,7 @@ describe('takeStep', () => {
     await deleteScene(dir, 1, 'b.html', trash)
     await deleteScene(dir, 2, 'gone.html', trash)
     expect([read(dir).scenes, trashed]).toEqual([['a.html', 'b.html'], []])
-    expect(undoNames(dir)).toEqual({ undo: { name: 'Remove Scene' } })
+    expect(undoNames(dir)).toEqual({ undo: { name: 'Remove clip' } })
     await takeStep(dir, 'undo')
     await takeStep(dir, 'undo')
     expect(read(dir)).toEqual(before)
@@ -665,5 +665,55 @@ describe('takeStep', () => {
     addFixed(dir, 'Change Style', 'why')
     expect(seen).toEqual([{ undo: { name: 'Change Style', cannot: 'why' } }])
     expect(undoNames(temp('other'))).toEqual({})
+  })
+})
+
+describe('what lies over the film, with Sound follows on', () => {
+  const words = (from: number, to: number) => ({ id: 'words-1', kind: 'words', text: 'Hi', from, to, x: 0, y: 0, w: 10, h: 10 })
+  const film = { size: { w: 200, h: 200 }, fps: 30, soundFollows: true, scenes: ['a.html', 'b.html', 'c.html'], audio: [{ file: 'song.mp3', start: 5, volume: 1 }], over: [words(1, 2)] }
+  /** Dragged by hand to 5 s, which is in edits.json. */
+  function made() {
+    const dir = mkdtempSync(join(tmpdir(), 'kapecut-over-'))
+    writeFileSync(join(dir, 'project.json'), JSON.stringify(film))
+    writeFileSync(join(dir, 'edits.json'), JSON.stringify({ version: 1, scenes: { over: { 'words-1': { from: 5, to: 7, color: '#fff' } } } }))
+    const [read, hand] = [() => JSON.parse(readFileSync(join(dir, 'project.json'), 'utf8')), () => JSON.parse(readFileSync(join(dir, 'edits.json'), 'utf8')).scenes.over['words-1']]
+    let told = 0
+    openUndoList(dir, undefined, undefined, () => void told++)
+    return { dir, read, hand, told: () => told }
+  }
+  const HAND = { from: 5, to: 7, color: '#fff' }
+  const MOVED = { from: 3, to: 5, color: '#fff' }
+
+  it('goes along when a Scene is taken out, in one step of Undo with the sound, and the page hears of it', async () => {
+    const { dir, read, hand, told } = made()
+    await deleteScene(dir, 0, 'a.html', async () => {}, { at: 0, by: -2 })
+    expect([read().audio[0].start, read().over[0], hand(), told()]).toEqual([3, words(0, 0 + 1), MOVED, 1])
+    expect(lostEdits(dir)).toEqual([])
+    await takeStep(dir, 'undo')
+    expect([read(), hand()]).toEqual([film, HAND])
+  })
+
+  it('goes along with an edit of the Timeline, by what the page says of it', async () => {
+    const { dir, read, hand } = made()
+    const to = { scenes: ['b.html', 'c.html'], audio: [{ ...film.audio[0], start: 3 }], over: [words(0, 1)], shifts: [{ at: 0, by: -2 }] }
+    expect(await saveEdit(dir, { name: 'Remove', from: { scenes: film.scenes, audio: film.audio, over: film.over, shifts: undefined }, to })).toBe(true)
+    expect([read().over[0], hand(), 'shifts' in read()]).toEqual([words(0, 1), MOVED, false])
+    await takeStep(dir, 'undo')
+    expect([read(), hand()]).toEqual([film, HAND])
+    await expect(saveEdit(dir, { name: 'Remove', to: { ...to, shifts: [{ at: 'x', by: 1 }] } })).rejects.toThrow('not an edit')
+  })
+
+  it('is as it was when the page of a Scene could not go to the trash', async () => {
+    const { dir, read, hand } = made()
+    writeFileSync(join(dir, 'a.html'), 'x')
+    await expect(deleteScene(dir, 0, 'a.html', async () => { throw new Error('no trash') }, { at: 0, by: -2 })).rejects.toThrow('no trash')
+    expect([read(), hand()]).toEqual([film, HAND])
+  })
+
+  it('holds up no edit when edits.json is broken, and leaves that file as it is', async () => {
+    const { dir, read } = made()
+    writeFileSync(join(dir, 'edits.json'), 'broken')
+    await deleteScene(dir, 0, 'a.html', async () => {}, { at: 0, by: -2 })
+    expect([read().over[0], readFileSync(join(dir, 'edits.json'), 'utf8')]).toEqual([words(0, 1), 'broken'])
   })
 })

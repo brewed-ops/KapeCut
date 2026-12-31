@@ -17,8 +17,8 @@ export function drawable(frame: HTMLIFrameElement, total: number): OpenScene | n
 /**
  * Opens each Scene again, one after another, in a hidden page of its own at ?scale=, so the Export draws every Frame at
  * the Export resolution rather than upscaling. Each page reads its Scene file as it is now. close() removes them.
- * shortcut: every Scene has two pages while exporting (WebGL Scenes hold two contexts each; Chromium keeps about 16);
- * open one at a time during the encode if long WebGL Projects lose contexts, once saves can be held back for it.
+ * shortcut: every Scene has two pages while exporting (WebGL Scenes hold two contexts each; main/index.ts lets a window keep 64);
+ * open one at a time during the encode if films of 30 such Scenes and more lose theirs, once saves can be held back for it.
  * url: where a page is, when it is not the film's own (a Template being saved, #85).
  */
 export async function openScenes(size: Size, files: string[], resolution: Size & { scale: number }, signal: AbortSignal, url = projectUrl): Promise<OpenScenes> {

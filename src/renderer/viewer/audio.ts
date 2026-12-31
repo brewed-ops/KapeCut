@@ -1,5 +1,5 @@
 import type { Audio } from './project'
-import { gainAt, gainPoints, playSound } from './sounds'
+import { gainAt, gainPoints, isLoud, playSound } from './sounds'
 import { partWith, type Part, type Voice } from './voices'
 
 /** An Audio file of the open Project: decoded whole (buffer), a clip's voice (voice), of which only what is heard is decoded, or failed (error). */
@@ -16,16 +16,55 @@ export const partOf = ({ voice, buffer }: Lane, { from, len }: { from: number; l
 export function createAudio(ctx: AudioContext) {
   const master = ctx.createGain()
   master.connect(ctx.destination)
+  let limiter: Promise<void> | undefined
+  /** With something louder than recorded all goes through a limiter, as in the Export (ADR 0031); no other film does. */
+  const limit = () => {
+    if (limiter || !isLoud(lanes)) return
+    limiter = ctx.audioWorklet.addModule('/kc-limiter.js').then(() => {
+      const node = new AudioWorkletNode(ctx, 'kc-limiter', { numberOfInputs: 1, numberOfOutputs: 1, outputChannelCount: [2] })
+      master.disconnect()
+      master.connect(node).connect(ctx.destination)
+    }).catch((e) => console.warn('[kapecut] Louder sounds play without a limiter here; the Export has one:', e))
+  }
   let lanes: PlacedLane[] = []
   let sources: AudioBufferSourceNode[] = []
+  let ends = new Map<number, number>() // by place in lanes: the second of its piece up to which a voice is on its way to the speaker
   let solo: readonly number[] = [] // places in project.json's `audio`
 
   let begun: { t: number; at: number } | undefined // Project time t was due at the context's time `at`
+  let on: { t: number; at: number; lanes: PlacedLane[] } | undefined // the same for what play() last began, whether any of it is heard yet
 
   const stop = () => {
-    begun = undefined
+    begun = on = undefined
     for (const s of sources) (s.stop(), s.disconnect())
     sources = []
+    ends = new Map()
+  }
+  /** Schedules sound i from second `into` of its piece on, as far as it is decoded, at the context's time `now`. */
+  const begin = (i: number, into: number, now: number) => {
+    const sound = on!.lanes[i]
+    const seconds = secondsOf(sound)
+    if (seconds === undefined || (solo.length && !solo.includes(sound.entry ?? i))) return
+    const play = playSound(sound, seconds)
+    if (into >= play.len) return
+    const first = play.from + Math.max(0, into)
+    const part = partOf(sound, play) ?? sound.voice?.parts.find((p) => p.at <= first + 1e-3 && p.at + p.buffer.duration > first + 1e-3)
+    if (!part) return void (sound.voice && ends.set(i, Math.max(0, into)))
+    const len = Math.min(play.len, part.at + part.buffer.duration - play.from)
+    const src = ctx.createBufferSource()
+    const gain = ctx.createGain()
+    src.buffer = part.buffer
+    const points = gainPoints(sound, play)
+    gain.gain.value = gainAt(points, Math.max(0, into))
+    if (points.length > 1) {
+      gain.gain.setValueAtTime(gain.gain.value, now + Math.max(0, -into))
+      for (const p of points) if (p.time > into && p.time > 0) gain.gain.linearRampToValueAtTime(p.gain, now + p.time - into)
+    }
+    src.connect(gain).connect(master)
+    src.start(now + Math.max(0, -into), first - part.at, len - Math.max(0, into))
+    sources.push(src)
+    if (len < play.len) ends.set(i, len)
+    else ends.delete(i)
   }
   return {
     master,
@@ -33,6 +72,7 @@ export function createAudio(ctx: AudioContext) {
     /** New lanes take effect on the next play(). only: as setSolo. */
     setLanes(next: PlacedLane[], only: readonly number[] = []) {
       ;[lanes, solo] = [next, only]
+      limit()
     },
     /** From the next play() on only these lanes are heard, none: all. For listening: the Export never asks this player. */
     setSolo(only: readonly number[]) {
@@ -42,28 +82,19 @@ export function createAudio(ctx: AudioContext) {
       stop()
       const now = ctx.currentTime
       const lag = ctx.outputLatency || 0 // a sample started now is heard this much later, when the video is further on
-      for (const [i, sound] of lanes.entries()) {
-        const { start } = sound
-        const seconds = secondsOf(sound)
-        if (seconds === undefined || (solo.length && !solo.includes(sound.entry ?? i))) continue
-        const play = playSound(sound, seconds)
-        const into = t + lag - start // seconds into the piece that plays; negative: it starts later
-        const part = partOf(sound, play)
-        if (into >= play.len || !part) continue
-        const src = ctx.createBufferSource()
-        const gain = ctx.createGain()
-        src.buffer = part.buffer
-        const points = gainPoints(sound, play)
-        gain.gain.value = gainAt(points, Math.max(0, into))
-        if (points.length > 1) {
-          gain.gain.setValueAtTime(gain.gain.value, now + Math.max(0, -into))
-          for (const p of points) if (p.time > into && p.time > 0) gain.gain.linearRampToValueAtTime(p.gain, now + p.time - into)
-        }
-        src.connect(gain).connect(master)
-        src.start(now + Math.max(0, -into), play.from - part.at + Math.max(0, into), play.len - Math.max(0, into))
-        sources.push(src)
-      }
+      on = { t: t + lag, at: now, lanes }
+      for (const [i, { start }] of lanes.entries()) begin(i, t + lag - start, now) // under 0: it starts later
       if (sources.length) begun = { t: t + lag, at: now }
+    },
+    /** While it plays: more of a long voice is decoded, and goes on right where what was there ends. One that had nothing yet begins now. */
+    join() {
+      if (!on) return
+      const { t, at, lanes } = on
+      for (const [i, end] of [...ends]) {
+        const now = Math.max(ctx.currentTime, at + lanes[i].start + end - t)
+        begin(i, t + now - at - lanes[i].start, now)
+      }
+      if (sources.length) begun ??= { t, at }
     },
     /** The Project time that leaves the speaker now, which the picture keeps to; undefined while no sound is due. */
     heard(): number | undefined {
@@ -116,6 +147,26 @@ export function strongestHit(p: number[], a: number, b: number) {
     if (i > a && p[i] - p[i - 1] > rise) [best, rise] = [i, p[i] - p[i - 1]]
   }
   return rise > top / 4 ? best : undefined
+}
+
+/** The peaks from bucket a up to b as at most n steps, each the loudest of its buckets: [bucket it begins at, loudest]. Steps begin at the same buckets whatever a is, so a scroll changes none. */
+export function peaksBetween(p: readonly number[], a: number, b: number, n: number): [at: number, top: number][] {
+  const step = Math.max(1, Math.ceil((b - a) / Math.max(1, n)))
+  const steps: [number, number][] = []
+  for (let i = Math.floor(Math.max(0, a) / step) * step; i < Math.min(b, p.length); i += step) {
+    let top = 0
+    for (let j = i; j < i + step && j < p.length; j++) top = Math.max(top, p[j])
+    steps.push([i, top])
+  }
+  return steps
+}
+/** wavePath of such steps, up to bucket `end`, in the units of the whole wave. */
+export function pathBetween(steps: [at: number, top: number][], end: number) {
+  if (!steps.length) return ''
+  const ends = steps.map((_, i) => steps[i + 1]?.[0] ?? end)
+  const top = steps.map(([at, v], i) => `L${at} ${num(-v)}L${ends[i]} ${num(-v)}`).join('')
+  const bottom = steps.map(([at, v], i) => `L${ends[i]} ${num(v)}L${at} ${num(v)}`).reverse().join('')
+  return `M${steps[0][0]} 0${top}${bottom}Z`
 }
 
 const num = (n: number) => +n.toFixed(3)

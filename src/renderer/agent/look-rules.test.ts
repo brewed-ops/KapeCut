@@ -1,10 +1,10 @@
 import { describe, expect, test } from 'vitest'
-import { heavy, jumpIn, linesOf, wordFaults, type Word } from './look-rules'
+import { atRest, heavy, jumpIn, linesOf, whoseWords, wordFaults, type Theirs, type Word } from './look-rules'
 
 const word = (text: string, x: number, y: number, w: number, h = 80, size = 100): Word => ({ text, box: { x, y, w, h }, size })
 const size = { w: 1080, h: 1920 }
 const still = (...lines: Word[]) => [{ t: 1, lines }, { t: 1.2, lines }]
-const kinds = (samples: { t: number; lines: Word[] }[], more = {}) => wordFaults('a.html', samples, { size, platforms: [], mine: [], ...more }).faults.map((f) => f.kind)
+const kinds = (samples: { t: number; lines: Word[] }[], more = {}) => wordFaults('a.html', samples, { size, platforms: [], ...more }).faults.map((f) => f.kind)
 
 describe('lines', () => {
   test('letters and words next to each other are one line; what is drawn twice is one', () => {
@@ -27,7 +27,36 @@ describe('faults', () => {
     expect(kinds(still(word('Slow', 100, 500, 300), word('coffee', 100, 570, 300)))).toEqual([])
   })
   test('what the user set by hand is not told as a fault', () => {
-    expect(kinds(still(word('Slow coffee', 900, 500, 300)), { mine: [{ x: 880, y: 480, w: 400, h: 120 }] })).toEqual([])
+    const theirs: Theirs[] = [{ by: 'hand', box: { x: 880, y: 480, w: 400, h: 120 } }]
+    expect(kinds(still(...whoseWords([word('Slow coffee', 900, 500, 300)], theirs)))).toEqual([])
+  })
+  const said = (samples: { t: number; lines: Word[]; above?: Word[] }[]) => wordFaults('a.html', samples, { size, platforms: [] }).faults.map((f) => f.why)
+  test('words under what the user laid over the film: the AI is told to move its own, and only that', () => {
+    const title: Word = { ...word('Big title', 120, 480, 600, 120), by: 'over' }
+    const logo: Word = { ...word('logo.png', 80, 450, 300, 200, 0), by: 'over', what: 'picture' }
+    const under = (...above: Word[]) => said(still(word('Slow coffee', 100, 500, 500)).map((s) => ({ ...s, above })))
+    expect(under(title)).toEqual([expect.stringMatching(/^“Slow coffee” and the user's own words over the film, “Big title”, lie over each other at 1\.2 s: .*Move “Slow coffee”/)])
+    expect(under(logo)).toEqual([expect.stringMatching(/the user's picture over the film, “logo\.png”, lie over each other.*Move “Slow coffee”/)])
+    expect(under({ ...title, box: { x: 120, y: 900, w: 600, h: 120 } })).toEqual([])
+  })
+  test('two things of the user on each other are theirs, whatever they are', () => {
+    const own = whoseWords([word('My words', 100, 500, 500)], [{ by: 'hand', text: 'My words', box: { x: 90, y: 480, w: 600, h: 120 } }])
+    expect(said(still(...own).map((s) => ({ ...s, above: [{ ...word('Big title', 120, 480, 600, 120), by: 'over' as const }] })))).toEqual([])
+  })
+  test('the AI’s words inside the place of something of the user are still the AI’s', () => {
+    const box = { x: 90, y: 480, w: 700, h: 140 }
+    const [mine, theirs] = whoseWords([word('Slow coffee', 100, 500, 500), word('MY SHOP', 150, 510, 400)], [{ by: 'hand', text: 'My\nshop', box }])
+    expect([mine.by, theirs.by]).toEqual([undefined, 'hand'])
+    expect(said(still(mine, theirs))).toEqual([expect.stringMatching(/“MY SHOP”, which the user set by hand, lie over each other.*Move “Slow coffee”/)])
+    expect(said(still(mine, { ...theirs, by: 'caption' }))).toEqual([expect.stringMatching(/the caption “MY SHOP” lie over each other.*Move “Slow coffee”/)])
+    // One line out of what both wrote would be nobody's.
+    expect(linesOf([{ ...word('Slow', 100, 500, 100), by: 'caption' }, word('coffee', 210, 500, 200)])).toHaveLength(2)
+    expect(linesOf([{ ...word('Slow coffee', 100, 500, 500), by: 'caption' }, word('coffee', 210, 500, 200)])).toHaveLength(2)
+  })
+  test('what stands still is at rest, what is new or moves is not', () => {
+    const [a, b] = [word('Slow', 100, 500, 300), word('coffee', 100, 700, 300)]
+    expect(atRest([a, { ...b, box: { ...b.box, x: 140 } }], [a, b])).toEqual([a])
+    expect(atRest([a], [])).toEqual([])
   })
 })
 test('a Scene that makes many things soft for every picture is heavy; one that does it once, or a few times, is not', () => {

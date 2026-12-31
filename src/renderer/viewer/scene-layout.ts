@@ -1,11 +1,13 @@
 import { crossedApart, noteStrips, onceEach, type Note, type Range } from '../notes/notes'
 import { frameCount, onFrame, projectTime } from './project-time'
+import { colours, flashTimes, placeEffects, tooManyFlashes, type Colour, type OverFilm, type Placed } from './effects'
 import type { Mix } from './joins'
 import { intoStrip, joinFrames, joinProgress, momentAt, momentPast, playStrip, showsMoment, type Play, type Strip } from './strips'
 
 // A broken Scene keeps its last good length, so later Scenes do not move. shortcut: one that never opened holds 1 s so its
 // error shows in place; revisit if the Timeline needs to mark that length as unknown.
 export const BROKEN_LENGTH = 1
+const EPS = 1e-6
 
 /** A Strip as the viewer knows it: its entry, and its Scene's length once that opened (`total`), or why it failed. */
 export type SceneState = Strip & { total?: number; error?: string }
@@ -17,12 +19,17 @@ export function endMoments(strip: Strip, total: number, fps: number) {
   return [play.from, momentAt(play, Math.max(0, play.frames - 1) / fps, fps)] as const
 }
 
+/** One Scene's picture at a moment, and what is done to it. */
+export type Dressed = { scene: number; file: string; sceneTime: number; color?: Colour; effects: Placed[] }
+/** A Frame that is more than one Scene's own picture: one or two of them, the join between those, and the effects over all of it. */
+export type Drawn = { mix?: Mix; pictures: { out?: Dressed; in: Dressed }; over: Placed[] }
+
 /**
  * Where each Strip sits in Project time and which moment of its Scene each Frame shows, given the lengths the Scenes
  * report (project.json order). The one place that knows (ADR 0013): the Stage, the Export, Notes, Parts, beats and
  * thumbnails all ask it. A Strip is named by its place in project.json's `scenes`: `scene` in what locate returns, `i` below.
  */
-export function sceneLayout(reported: SceneState[], fps: number) {
+export function sceneLayout(reported: SceneState[], fps: number, stretches: readonly OverFilm[] = []) {
   const scenes = reported.map((s) => ({ ...s })) // a copy: the layout never changes under its reader
   const plays = scenes.map((s): Play | undefined => {
     if (s.total === undefined && !s.error) return // loading: no Frames yet
@@ -43,6 +50,15 @@ export function sceneLayout(reported: SceneState[], fps: number) {
     return [{ scene: i, before, join, frames: joinFrames(join?.length ?? 0, plays[before]!.frames, plays[i]!.frames, fps), cut: pt.frameAt(pt.sceneStart(i)) }]
   })
 
+  /** What is done to Strip i's picture at Project time t, also past its ends, as a join shows it. */
+  const dress = (i: number, t: number): Pick<Dressed, 'color' | 'effects'> => {
+    const [{ color, effects }, play] = [scenes[i], plays[i]]
+    if (!play || (!effects && !color)) return { effects: [] }
+    const into = onFrame(t - pt.sceneStart(i), fps, 1e-6)
+    const clock = play.speed ? { now: play.from + into * play.speed, start: play.from, end: play.end, speed: play.speed } : { now: into, start: 0, end: play.len, speed: 0 }
+    return { ...(colours(color) && { color }), effects: placeEffects(effects, clock) }
+  }
+
   /** The Strip a Note is on: the first that shows its moment, else the one that comes nearest to it. -1: none has Frames. */
   const stripFor = (note: Moment) => {
     const strips = noteStrips(note, order).filter(inFilm)
@@ -62,7 +78,7 @@ export function sceneLayout(reported: SceneState[], fps: number) {
     return Math.min(start + Math.max(0, intoStrip(plays[i]!, note.sceneTime)), last)
   }
 
-  return {
+  const layout = {
     duration: pt.duration,
     frames: pt.frames,
     frameAt: pt.frameAt,
@@ -87,13 +103,50 @@ export function sceneLayout(reported: SceneState[], fps: number) {
       const [a, b] = [scenes[on.before], scenes[on.scene]]
       if (a.error || b.error || a.total === undefined || b.total === undefined) return
       const side = (i: number) => ({ scene: i, file: scenes[i].file, sceneTime: momentPast(plays[i]!, scenes[i].total!, t - pt.sceneStart(i), fps) })
-      return { join: on.join, p: joinProgress(on.frames, t - pt.timeOf(on.cut), fps), out: side(on.before), in: side(on.scene) }
+      return { join: on.join, p: joinProgress(on.frames, t - pt.timeOf(on.cut), fps), step: 1 / (on.frames.before + on.frames.after + 1), out: side(on.before), in: side(on.scene) }
     },
     /**
-     * The cuts in the film, in Project time: into Strip `scene` from Strip `before`. start, end: of the join there, both the cut
-     * when nothing is drawn. most: the Frames a join could have; one that asks for more is shorter than its entry says.
+     * What the Stage and the Export draw at Project time t with the painter (joins.ts): a join, or a Scene with a colour or effects. undefined: the
+     * Scene's own picture, as it is.
      */
-    cuts: () => cuts.map(({ scene, before, join, frames, cut }) => ({ scene, before, join, cut: pt.timeOf(cut), start: pt.timeOf(cut - frames.before), end: pt.timeOf(cut + frames.after), most: frames.most })),
+    drawnAt(t: number): Drawn | undefined {
+      t = Math.min(Math.max(t, 0), pt.timeOf(pt.lastFrame))
+      const mix = layout.mixAt(t)
+      const over = stretches.filter((e) => e.start <= t + 1e-6 && t < e.end - 1e-6).flatMap((e) => placeEffects([e], { now: t, start: -Infinity, end: Infinity, speed: 1 }, ['start', 'end']))
+      if (mix) return { mix, pictures: { out: { ...mix.out, ...dress(mix.out.scene, t) }, in: { ...mix.in, ...dress(mix.in.scene, t) } }, over }
+      const at = layout.locate(t)
+      if (at.file === undefined || scenes[at.scene].error || scenes[at.scene].total === undefined) return
+      const own = dress(at.scene, t)
+      if (!own.color && !own.effects.length && !over.length) return
+      return { pictures: { in: { ...at, ...own } }, over }
+    },
+    /** From which Project time on the film flashes more often than is safe (effects.mjs), all that flashes taken together. */
+    flashesFrom: () =>
+      tooManyFlashes([
+        ...stretches.flatMap((e) => flashTimes(e, e.start, Math.min(e.end, pt.duration))),
+        ...cuts.filter(({ join, frames }) => join?.kind === 'flash' && frames.before + frames.after).map(({ cut }) => pt.timeOf(cut)),
+        ...scenes.flatMap(({ effects = [] }, i) => {
+          const play = inFilm(i)
+          if (!play) return []
+          const into = (t: number | undefined, or: number) => (t === undefined ? or : play.speed ? intoStrip(play, t) : t)
+          return effects.flatMap((e) => flashTimes(e, into(e.from, 0), Math.min(into(e.to, play.len), play.len))).filter((t) => t >= 0).map((t) => pt.sceneStart(i) + t)
+        }),
+      ]),
+    /**
+     * The cuts in the film, in Project time: into Strip `scene` from Strip `before`. start, end: of the join there, both the cut
+     * when nothing is drawn. most: the Frames a join could have; one that asks for more is shorter than its entry says. still: the
+     * Scenes that have no more picture past the cut, so that they hold still for a part of the join.
+     */
+    cuts: () =>
+      cuts.map(({ scene, before, join, frames, cut }) => {
+        const [out, into] = [plays[before]!, plays[scene]!]
+        const total = scenes[before].total ?? out.end
+        const still = !(frames.before + frames.after) ? [] : [
+          ...(out.speed && out.from + ((out.frames + frames.after - 1) / fps) * out.speed >= total + EPS ? [scenes[before].file] : []),
+          ...(into.speed && into.from - (frames.before / fps) * into.speed < -EPS ? [scenes[scene].file] : []),
+        ]
+        return { scene, before, join, cut: pt.timeOf(cut), start: pt.timeOf(cut - frames.before), end: pt.timeOf(cut + frames.after), most: frames.most, still }
+      }),
     /**
      * One row per Strip, in order: where it sits and the seconds it plays (len; one that is off keeps the len it would
      * have, and sits nowhere). problem: what the user should know when its Scene got shorter than the Strip.
@@ -165,13 +218,13 @@ export function sceneLayout(reported: SceneState[], fps: number) {
      */
     flag(note: Moment, span?: Range) {
       const own = scenes.filter((s) => s.file === note.scene)
-      if (!own.length) return 'Scene not in the Project'
-      if (own.every((s) => s.off)) return 'its Scene is turned off'
-      if (crossedApart(note, order)) return 'Scenes around this span changed'
+      if (!own.length) return 'Clip not in the Project'
+      if (own.every((s) => s.off)) return 'its clip is turned off'
+      if (crossedApart(note, order)) return 'Clips around this span changed'
       // Only a Scene that opened has a length to be past; a broken or still loading one flags nothing.
       const { total, error } = own[0]
       if (!error && total !== undefined) {
-        if (pt.frameAt(note.sceneTime) >= frameCount(total, fps)) return 'past its Scene end'
+        if (pt.frameAt(note.sceneTime) >= frameCount(total, fps)) return 'past its clip end'
         if (!shows(stripFor(note), note.sceneTime)) return 'this moment is cut out'
       }
       if (!span) return ''
@@ -180,6 +233,7 @@ export function sceneLayout(reported: SceneState[], fps: number) {
       return settled && pt.frameAt(span.end) > pt.frames ? 'past the Project end' : ''
     },
   }
+  return layout
 }
 
 export type SceneCut = ReturnType<SceneLayout['cuts']>[number]

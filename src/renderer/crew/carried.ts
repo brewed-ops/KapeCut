@@ -39,6 +39,21 @@ export function clipAtRest(el: HTMLElement, rest: Box | undefined) {
   el.classList.remove('carried')
 }
 
+/** What is seen of an element in the box it scrolls in, in window px; null while nothing is. */
+export function inSight(el: Element | null | undefined, within: Element): Box | null {
+  if (!el?.checkVisibility({ visibilityProperty: true })) return null
+  const [r, w] = [el.getBoundingClientRect(), within.getBoundingClientRect()]
+  const b = { l: max(r.left, w.left), r: min(r.right, w.right), t: max(r.top, w.top), b: min(r.bottom, w.bottom) }
+  return b.r - b.l > 0.5 && b.b - b.t > 0.5 ? b : null
+}
+/** A thing of a show as it is drawn now: its element, or in the air what is painted. */
+export function seenAs(d: Drawn | undefined, load: Load | undefined, el: Element | undefined, within: Element): Box | null {
+  if (d?.as !== 'card' && d?.as !== 'piece') return inSight(el, within)
+  if (!load || (d.as === 'card' ? load.open.x : load.lift.x * 1.4) < 0.25) return null
+  const [{ l, r, t, b }, { x, y }] = [boxOf(load), d.goal.origin]
+  return { l: l + x, r: r + x, t: t + y, b: b + y }
+}
+
 /** A clip in the air over the panels: a new Scene on its way down, one that is taken away, or a Part that is not saved yet (ghost). within: the box it is seen in. */
 export function drawCard(g: CanvasRenderingContext2D, d: Drawn, load: Load | undefined, look: Look, { picture, within, ghost }: { picture?: HTMLImageElement; within?: DOMRect; ghost?: string } = {}) {
   const thing = d.thing

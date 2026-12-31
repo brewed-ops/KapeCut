@@ -166,12 +166,12 @@ describe('sceneLayout with Strips', () => {
       expect(layout.flag(note(1.2))).toBe('this moment is cut out')
       expect(layout.noteTime(note(1.2))).toBeCloseTo(1 + 29 / 30)
       expect(layout.noteTime(note(1.9))).toBeCloseTo(2)
-      expect(layout.flag(note(3.5))).toBe('past its Scene end')
+      expect(layout.flag(note(3.5))).toBe('past its clip end')
     })
 
     it('say so when their Scene is off', () => {
       const layout = sceneLayout([b, { ...a, off: true }], 30)
-      expect(layout.flag(note(0.5))).toBe('its Scene is turned off')
+      expect(layout.flag(note(0.5))).toBe('its clip is turned off')
       expect(layout.noteTime(note(0.5))).toBeNaN()
     })
 
@@ -189,7 +189,7 @@ describe('sceneLayout with Strips', () => {
       const film = (...s: SceneState[]) => sceneLayout(s, 30)
       expect(film({ ...a, to: 1 }, { ...a, from: 1 }, b).flag(span)).toBe('')
       expect(film(a, { file: 'x.html', total: 1, off: true }, b).flag(span)).toBe('')
-      expect(film(a, { file: 'x.html', total: 1 }, b).flag(span)).toBe('Scenes around this span changed')
+      expect(film(a, { file: 'x.html', total: 1 }, b).flag(span)).toBe('Clips around this span changed')
       // It starts in the first half: that is where it stays, though the second half is the one beside b.html.
       expect(film({ ...a, to: 1 }, { ...a, from: 1 }, b).noteTime({ ...span, sceneTime: 0.5 })).toBeCloseTo(0.5)
       expect(film(a, b, { ...a, to: 1 }, { ...a, from: 1 }, b).noteTime(span)).toBeCloseTo(2.9)

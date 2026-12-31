@@ -281,21 +281,21 @@ test('Export does not ask without a range', async () => {
 
 test('all of it is in the Scene menu with its key, and what cannot be done is greyed', async () => {
   await withFilm(async (page, _dir, app) => {
-    const menu = await open(page, 'Scene')
+    const menu = await open(page, 'Clip')
     for (const [name, key] of [['Play backward', 'J'], ['Stop', 'K'], ['Play forward', 'L'], ['Loop', 'Shift+L'], ['Start the range here', 'I'], ['End the range here', 'O'], ['Clear the range', 'Shift+X']])
       await expect(menu.locator('button', { hasText: new RegExp(`^${name}`) }).locator('kbd')).toHaveText(process.platform === 'darwin' ? key.replace('Shift+', '\u21e7') : key)
     await page.keyboard.press('Escape')
-    const can = async (label: string) => (await native(app, 'Scene')).find((i) => i.label === label)?.enabled
+    const can = async (label: string) => (await native(app, 'Clip')).find((i) => i.label === label)?.enabled
     await expect.poll(() => can('Clear the range')).toBe(false)
     await seek(page, 30)
-    await pick(page, 'Scene', 'Start the range here')
+    await pick(page, 'Clip', 'Start the range here')
     await seek(page, 59)
-    await pick(page, 'Scene', 'End the range here')
+    await pick(page, 'Clip', 'End the range here')
     await range(page, 30, 60)
     await expect.poll(() => can('Clear the range')).toBe(true)
-    await pick(page, 'Scene', 'Clear the range')
+    await pick(page, 'Clip', 'Clear the range')
     await expect(edge(page, 'start')).toBeHidden()
-    await pick(page, 'Scene', 'Loop')
+    await pick(page, 'Clip', 'Loop')
     await expect(loop(page)).toHaveAttribute('aria-pressed', 'true')
   })
 })

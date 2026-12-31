@@ -1,10 +1,14 @@
 import { kapecut, type ExportSound } from '../bridge'
 import { $, errorText } from '../dom'
 import { menusChanged, provide } from '../menus/commands'
+import { teller } from '../messages/messages-ui'
 import type { Exporting } from '../stage/stage-use'
 import type { Frames } from '../timeline/range'
 import { toolsWait, waitTools } from '../video-tools/video-tools-ui'
+import type { OverFilm } from '../viewer/effects'
 import type { Size } from '../viewer/project'
+import { OVER, OVER_PAGE } from '../over/over'
+import { projectUrl } from '../viewer/project'
 import type { SceneState } from '../viewer/scene-layout'
 import { runExport, type ExportEnd, type ExportStep } from './export-run'
 import { canEncodeVideo } from './export-video'
@@ -31,7 +35,7 @@ let running: AbortController | undefined // an Export, from its checks on
 let now: ExportStep | ExportEnd = { is: 'unpicked' }
 let savesWait = false // a save landed while Frames encode, and waits for its turn: the line says so, or it looks lost
 let passing = () => {} // takes off what only stood there for its step
-let besideSaid = '' // why the last film is not in the file the user picked, as the Library's line has it
+const sayBeside = teller() // why the last film is not in the file the user picked
 
 export const exporting = (): Exporting => (running ? 'draws' : held ? 'waits' : undefined)
 
@@ -84,8 +88,7 @@ function draw(step: ExportStep | ExportEnd, { w, h }: Partial<Size> = {}) {
   else if (step.is === 'failed') sayInHeader(`Export failed: ${step.why}`, { failed: true })
   else if (step.is === 'done') {
     sayInHeader(`Exported ${nameOf(step.file)}`, { file: step.file })
-    const why = step.file === step.picked ? '' : `${nameOf(step.picked)} is locked or open in another app, so your new film is beside it as ${nameOf(step.file)}`
-    if (why || $('files-status').textContent === besideSaid) $('files-status').textContent = besideSaid = why
+    sayBeside(step.file === step.picked ? '' : `${nameOf(step.picked)} is locked or open in another app, so your new film is beside it as ${nameOf(step.file)}`)
   }
 }
 
@@ -134,7 +137,7 @@ type Film = {
   /** Does the job in its turn, so a save waits for the Export instead of swapping the Scene page under it. */
   turn(job: () => Promise<void>): unknown
   /** The film to export, once it is all there; or why it cannot be. */
-  ready(): Promise<{ name: string; audio: ExportSound[]; strips: SceneState[] } | string>
+  ready(): Promise<{ name: string; audio: ExportSound[]; strips: SceneState[]; design: Size; effects?: OverFilm[]; over?: boolean } | string>
   /** The editor's own page of a Scene, for the Export to draw on. */
   shown(file: string): OpenScene | null
   /** It is over, however it went, and the editor has its pages again. */
@@ -159,7 +162,7 @@ export function wireExport(film: Film) {
           end = await runExport({
             film: { ...ready, fps: film.fps }, range, size, tools, writer: kapecut.export, signal: run.signal,
             shown: film.shown,
-            open: (files, signal) => openScenes(film.size, files, size, signal),
+            open: (files, signal) => openScenes(film.size, files, size, signal, (file) => (file === OVER ? OVER_PAGE : projectUrl(file))),
             step: (now) => ((running = run), draw(now, size)), // from here another Project is refused, the checks and the save dialog included
           })
         }

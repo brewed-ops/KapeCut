@@ -22,6 +22,11 @@ export function zoomed(pps: number | null, k: number, fit: number, max: number) 
   return next <= fit ? null : next
 }
 
+/** Where a zoom stands from the whole film in view, 0, to the closest, 1. Each step along it is as much closer as the last. */
+export const zoomPlace = (pps: number | null, fit: number, max: number) => (pps === null || fit <= 0 || max <= fit ? 0 : Math.min(1, Math.log(pps / fit) / Math.log(max / fit)))
+/** The zoom at such a place. */
+export const zoomFrom = (place: number, fit: number, max: number) => (place <= 0 || fit <= 0 || max <= fit ? null : fit * (max / fit) ** place)
+
 /** The scroll that keeps playhead x in view: unchanged while it is, else paged so x sits EDGE px from the left. */
 export const follow = (x: number, left: number, width: number) => (x < left || x > left + width - EDGE ? Math.max(0, x - EDGE) : left)
 

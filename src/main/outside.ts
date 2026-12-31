@@ -25,10 +25,10 @@ export function withPolicy(r: Response, dev?: string) {
   return new Response(r.body, { status: r.status, statusText: r.statusText, headers })
 }
 
-/** No page gets to ask for a permission, in any session. Before the first window. */
+/** No page gets to ask for a permission, in any session, but the film may have the whole screen when the user presses for it: never a Scene, which is a page in the page. Before the first window. */
 export const refusePermissions = () =>
   app.on('session-created', (s) => {
-    s.setPermissionRequestHandler((_page, _what, answer) => answer(false))
+    s.setPermissionRequestHandler((_page, what, answer, { isMainFrame }) => answer(what === 'fullscreen' && isMainFrame))
     s.setPermissionCheckHandler(() => false)
   })
 

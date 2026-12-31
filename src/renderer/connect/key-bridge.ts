@@ -1,7 +1,7 @@
 import type { KeyInfo, KeyProblem, ServiceId } from './services'
 
-/** kept: what is known of the key there is, never the key. refused: its service does not take it any more. */
-export type KeyBegin = { kept: KeyInfo | null; refused: boolean }
+/** only: the one service it is for, left out: any AI. kept: what is known of the key there is, never the key. refused: its service does not take it any more. */
+export type KeyBegin = { kept: KeyInfo | null; refused: boolean; only?: ServiceId }
 /** All the key's own window can say to main (src/main/key/window.ts). The editor's page has none of it. */
 export interface KeyBridge {
   begin(): Promise<KeyBegin>

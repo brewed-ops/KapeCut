@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { sceneLayout } from './scene-layout'
-import { gainAt, gainPoints, placedSounds, playSound, readCut } from './sounds'
+import { gainAt, gainPoints, pacedFile, placedSounds, playSound, readCut } from './sounds'
 import { stripOf, type SceneEntry } from './strips'
 
 const sound = (more = {}) => ({ file: 'a.wav', volume: 1, ...more })
@@ -74,7 +74,7 @@ describe('readCut', () => {
     expect(readCut({ points: [], muted: false, locked: false }, 'x')).toEqual({})
   })
   it.each([
-    [{ points: 1 }, 'x.points'], [{ points: [{ time: -1, volume: 1 }] }, 'x.points[0].time'], [{ points: [{ time: 1, volume: 2 }] }, 'x.points[0].volume'], [{ points: [null] }, 'x.points[0]'],
+    [{ points: 1 }, 'x.points'], [{ points: [{ time: -1, volume: 1 }] }, 'x.points[0].time'], [{ points: [{ time: 1, volume: 4 }] }, 'x.points[0].volume'], [{ points: [null] }, 'x.points[0]'],
     [{ points: [{ time: 1, volume: 1 }, { time: 1, volume: 0 }] }, 'x.points[1].time'], [{ muted: 'yes' }, 'x.muted'], [{ locked: 1 }, 'x.locked'],
   ])('refuses %j by name', (entry, name) => expect(() => readCut(entry, 'x')).toThrow(name))
   it('gives only what is there', () => expect(readCut({ file: 'a.wav', to: 2, other: 1 }, 'x')).toEqual({ to: 2 }))
@@ -132,4 +132,12 @@ describe('a clip\'s voice goes where its picture is', () => {
     expect(() => readCut({ part: 'me' }, 'audio[0]')).toThrow('audio[0].part')
     expect(() => readCut({ scene: 3 }, 'audio[0]')).toThrow('audio[0].scene')
   })
+})
+
+it('two sounds never share one file at another speed, and its name is no longer than a disk takes', () => {
+  const names = ['footage/ป่า.voice.flac', 'footage/ป้า.voice.flac', 'footage/a b.wav', 'footage/a_b.wav', 'footage/a/b.wav', `${'long '.repeat(40)}1.wav`, `${'long '.repeat(40)}2.wav`, 'ก่'.repeat(80)]
+  const files = names.flatMap((f) => [pacedFile(f, 2), pacedFile(f, 0.5)])
+  expect(new Set(files).size).toBe(files.length)
+  for (const f of files) expect(new TextEncoder().encode(f.split('/').pop()).length).toBeLessThan(210) // and the name of the half-made one is 41 more
+  expect(pacedFile('./footage//a.wav', 2)).toBe(pacedFile('footage/a.wav', 2))
 })

@@ -1,4 +1,4 @@
-import type { Into, Own, Taken } from '../footage/footage'
+import { unheardSays, type Into, type Own, type Taken } from '../footage/footage'
 
 // What the second screen of a new Project says (#115), and where a file goes that was dropped beside the boxes. Pure.
 
@@ -20,7 +20,8 @@ export const isVideo = (name: string) => /\.(mp4|mov|m4v|webm|mkv|avi|wmv|flv|mp
 
 const MOST_NAMED = 3 // refused files: a folder may hold hundreds
 /** What the box says after files came in: only what the user cannot see for themselves. */
-export function refusedSays({ added, already, refused }: Taken) {
+export function refusedSays({ added, already, refused, unheard }: Taken): string {
+  if (unheard) return [refusedSays({ added, already, refused, stopped: false }), ...unheardSays({ unheard }).map((s) => `${s}.`)].filter(Boolean).join(' ')
   if (refused.length === 1) return `${refused[0].name} was not added: ${refused[0].why}.`
   if (refused.length) return `${refused.length} files were not added. ${refused.slice(0, MOST_NAMED).map((r) => `${r.name}: ${r.why}.`).join(' ')}${refused.length > MOST_NAMED ? ` And ${refused.length - MOST_NAMED} more.` : ''}`
   if (added.length || !already.length) return ''
@@ -48,6 +49,7 @@ export const TAPS = [
   { name: 'Teach something', text: 'I want to show people how to ', begins: true },
   { name: 'Tell a story', text: 'This is the story of ', begins: true },
   { name: 'Announce something', text: 'I want to announce ', begins: true },
+  { name: 'Use my website', text: 'Use my website: ', begins: true },
   { name: '15 seconds long', text: 'Make it 15 seconds long.', begins: false },
   { name: 'Funny', text: 'Make it funny.', begins: false },
 ] as const

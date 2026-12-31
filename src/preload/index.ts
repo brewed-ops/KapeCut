@@ -41,11 +41,12 @@ const calls = <G extends keyof Bridge, F extends Plain<G>>(part: G, ...names: F[
 const pathOf = (file: File) => webUtils.getPathForFile(file)
 const bridge: Bridge = {
   project: {
-    ...calls('project', 'state', 'choose', 'create', 'start', 'openRecent', 'removeRecent', 'edit', 'editParts', 'takeStep', 'putBack', 'history', 'keepHistory', 'keepOutside', 'deleteScene', 'trashPage', 'moveScene'),
+    ...calls('project', 'state', 'choose', 'create', 'start', 'openRecent', 'close', 'removeRecent', 'edit', 'putIn', 'swap', 'editParts', 'takeStep', 'putBack', 'history', 'keepHistory', 'keepOutside', 'deleteScene', 'trashPage', 'moveScene'),
     drop: (files, mayOpen) => call('project:drop', files.map(pathOf), mayOpen),
     onUndoNames: (cb) => follow('project:undoNames', cb),
     onLostEdits: (cb) => follow('project:lostEdits', cb),
   },
+  home: { ...calls('home', 'films', 'rename', 'show', 'look', 'delete'), onFilm: (cb) => hear('home:film', cb) },
   templates: calls('templates', 'list', 'use', 'none', 'style', 'rename', 'delete'),
   packs: { ...calls('packs', 'look', 'share', 'choose', 'install', 'drop'), open: (file) => call('packs:open', pathOf(file)) },
   saveTemplate: calls('saveTemplate', 'look', 'begin', 'write', 'finish', 'abort'),
@@ -55,9 +56,10 @@ const bridge: Bridge = {
     onProgress: (cb) => hear('reference:progress', cb),
   },
   brief: calls('brief', 'get', 'set'),
+  voice: calls('voice', 'look', 'pick', 'sample', 'key', 'page'),
   study: { ...calls('study', 'get', 'start', 'stop', 'copy'), onNews: (cb) => hear('study:news', cb) },
   footage: {
-    ...calls('footage', 'list', 'files', 'pick', 'move', 'stop', 'remove', 'voice', 'wave'),
+    ...calls('footage', 'list', 'files', 'pick', 'move', 'stop', 'remove', 'voice', 'wave', 'pace'),
     take: (what, into) => call('footage:take', Array.isArray(what) ? what.map(pathOf) : what.id, into),
     onProgress: (cb) => hear('footage:progress', cb),
     onCheck: (look) =>
@@ -81,7 +83,7 @@ const bridge: Bridge = {
     ...calls('settings', 'get', 'setIdleMinutes', 'setSwitch', 'markGuideSeen'),
     setTheme: async (t) => ((theme = await call('settings:setTheme', t)), paint(), theme),
   },
-  updates: { ...calls('updates', 'version', 'check', 'download', 'install', 'byLine'), onStatus: (cb) => follow('updates:status', cb) },
+  updates: { ...calls('updates', 'version', 'check', 'download', 'install', 'byLine', 'later', 'news', 'seen'), onStatus: (cb) => follow('updates:status', cb) },
   agent: {
     ...calls('agent', 'found', 'start', 'stop', 'ask', 'dropAsk', 'left', 'leave'),
     onAsks: (cb) => follow('agent:asks', cb),
@@ -110,7 +112,7 @@ const bridge: Bridge = {
       })
     },
   },
-  connect: { ...calls('connect', 'look', 'begin', 'use', 'stop', 'key'), onProgress: (cb) => hear('connect:progress', cb) },
+  connect: { ...calls('connect', 'look', 'begin', 'use', 'stop', 'key', 'whose', 'add', 'useAccount', 'nameAccount', 'removeAccount', 'models', 'model'), onProgress: (cb) => hear('connect:progress', cb) },
   ahead: calls('ahead', 'draw', 'kept', 'close'),
   activity: { ...calls('activity', 'read'), onAdded: (cb) => hear('activity:added', cb) },
   onFileSaved: (cb) => hear('fileSaved', cb),

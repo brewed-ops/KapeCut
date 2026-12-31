@@ -1,5 +1,5 @@
 // Smoke test of the packaged app on Windows or macOS (npm run dist first): a home with another skill -> Setup says
-// so -> Update skill copies it out of the package -> the editor opens examples/hello
+// so -> Update skill copies it out of the package -> Home opens examples/hello
 // -> the Connect prompt points at the packaged SKILL.md -> shot in each theme. Usage: npm run smoke:packaged
 // Another build, as one for this Mac's processor alone: node scripts/smoke-packaged.mjs <path to the .app or .exe>
 // shortcut: Windows and macOS only; Linux CI would need a virtual display.
@@ -18,6 +18,7 @@ const userData = mkdtempSync(join(tmpdir(), 'kapecut-pkg-'))
 // A packaged app takes no Project and no "the Guide was seen" from the environment (src/main/switches.ts): they are where a user's own would be.
 writeFileSync(join(userData, 'recent-projects.json'), JSON.stringify([resolve('examples/hello')]))
 writeFileSync(join(userData, 'settings.json'), JSON.stringify({ version: 2, guideSeen: true }))
+writeFileSync(join(userData, 'updates.json'), JSON.stringify({ used: JSON.parse(readFileSync('package.json', 'utf8')).version })) // no What's new over the editor
 const ok = (cond, what) => console.log(cond ? 'PASS' : 'FAIL', what) || cond || (process.exitCode = 1)
 
 const app = await launch('', { userData, exe })
@@ -34,10 +35,12 @@ try {
   await update.click()
   await page.locator('#setup').waitFor({ state: 'hidden', timeout: 15_000 })
   ok(readFileSync(join(home, '.claude', 'skills', 'kapecut', 'SKILL.md'), 'utf8') === readFileSync('skills/kapecut/SKILL.md', 'utf8'), 'Update skill copied SKILL.md from the package')
+  await page.locator('#home-films .film .open').first().click() // KapeCut opens on Home
   await page.locator('#export').waitFor({ state: 'visible', timeout: 15_000 })
   await page.locator('#export:not([disabled])').waitFor({ timeout: 15_000 })
   ok(true, 'editor opened examples/hello, Export enabled')
-  await page.getByRole('button', { name: 'Connect my AI program' }).click()
+  await page.locator('#menus').getByRole('menuitem', { name: 'Crew', exact: true }).click()
+  await page.locator('#menus').getByRole('menuitem', { name: 'Connect my AI program' }).click()
   await page.locator('#toast').waitFor({ timeout: 5_000 })
   const skill = join(await app.evaluate(({ app }) => app.getAppPath()), 'skills', 'kapecut', 'SKILL.md')
   const first = (await app.evaluate(({ clipboard }) => clipboard.readText())).split('\n')[0]

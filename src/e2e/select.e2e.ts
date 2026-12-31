@@ -50,20 +50,20 @@ async function withFilm(run: (page: Page, dir: string, app: ElectronApplication)
 test('click, Shift, Mod, a drag around things, Select all and Escape; it is read out, and the keys do it too', () =>
   withFilm(async (page) => {
     await strip(page, 1).click()
-    await isPicked(page, [1], [], '1 Scene selected')
-    await expect(page.locator('#scene-name')).toHaveText('b.html') // a click still goes there
+    await isPicked(page, [1], [], '1 clip selected')
+    await expect(page.locator('#scene-name')).toHaveText('b') // a click still goes there
     await strip(page, 3).click({ modifiers: ['Shift'] })
-    await isPicked(page, [1, 2, 3], [], '3 Scenes selected')
+    await isPicked(page, [1, 2, 3], [], '3 clips selected')
     await strip(page, 2).click({ modifiers: ['ControlOrMeta'] })
     await lane(page, 1).click({ modifiers: ['ControlOrMeta'] })
-    await isPicked(page, [1, 3], [1], '2 Scenes and 1 sound selected')
-    await expect(page.locator('#scene-name')).toHaveText('b.html') // adding to it moves nothing
+    await isPicked(page, [1, 3], [1], '2 clips and 1 sound selected')
+    await expect(page.locator('#scene-name')).toHaveText('b') // adding to it moves nothing
     await page.keyboard.press('ArrowRight')
     await expect(page.locator('#frame-no')).not.toHaveText('F 45')
     await page.keyboard.press('Escape')
     await isPicked(page, [], [], 'Nothing selected')
     await page.keyboard.press('ControlOrMeta+a')
-    await isPicked(page, [0, 1, 2, 3], [0, 1], '4 Scenes and 2 sounds selected')
+    await isPicked(page, [0, 1, 2, 3], [0, 1], '4 clips and 2 sounds selected')
 
     // From free room in the second sound's Lane up over the first: only what the box touches. The playhead stays.
     const [first, second] = [await boxOf(lane(page, 0)), await boxOf(lane(page, 1))]
@@ -83,7 +83,7 @@ test('click, Shift, Mod, a drag around things, Select all and Escape; it is read
     // Escape in the middle of one gives back what was picked.
     const s = await boxOf(strip(page, 0))
     await drag({ x: s.x + 5, y: s.y + 5 })
-    await isPicked(page, [0], [0], '1 Scene and 1 sound selected')
+    await isPicked(page, [0], [0], '1 clip and 1 sound selected')
     await page.keyboard.press('Escape')
     await isPicked(page, [], [0], '1 sound selected')
     await page.mouse.up()
@@ -99,10 +99,10 @@ test('click, Shift, Mod, a drag around things, Select all and Escape; it is read
     await page.keyboard.press('Enter')
     await page.keyboard.press('ArrowRight')
     await page.keyboard.press('Shift+Enter')
-    await isPicked(page, [1, 2], [], '2 Scenes selected')
+    await isPicked(page, [1, 2], [], '2 clips selected')
     await lane(page, 0).focus()
     await page.keyboard.press('ControlOrMeta+Enter')
-    await isPicked(page, [1, 2], [0], '2 Scenes and 1 sound selected')
+    await isPicked(page, [1, 2], [0], '2 clips and 1 sound selected')
   }))
 
 test('sounds picked together move together, by drag, arrow and nudge, each one step; none goes before the start', () =>
@@ -214,17 +214,17 @@ test('copy, cut, paste, duplicate and remove, by key and by menu, for Strips and
     await expect(page.locator('#toast-text')).toHaveText('Copied')
     await seek(page, 0.2)
     await page.keyboard.press('ControlOrMeta+v')
-    await made('Paste 2 Scenes', { scenes: [CUT, 'c.html', ...scenes], audio })
+    await made('Paste 2 clips', { scenes: [CUT, 'c.html', ...scenes], audio })
     await expect(page.locator('#strips > div')).toHaveCount(6)
-    await isPicked(page, [0, 1], [], '2 Scenes selected')
+    await isPicked(page, [0, 1], [], '2 clips selected')
     await page.keyboard.press('Backspace') // a Mac's delete key
-    await made('Remove 2 Scenes', { scenes, audio })
+    await made('Remove 2 clips', { scenes, audio })
     await isPicked(page, [], [], 'Nothing selected')
     await strip(page, 3).click()
     await pick(page, 'Edit', 'Duplicate')
-    await made('Duplicate Scene', { scenes: [...scenes, 'd.html'], audio })
+    await made('Duplicate clip', { scenes: [...scenes, 'd.html'], audio })
     await pick(page, 'Edit', 'Cut')
-    await made('Cut Scene', { scenes, audio })
+    await made('Cut clip', { scenes, audio })
 
     // Sounds: the first lands at the playhead, the other as far from it as before.
     await lane(page, 0).click()
@@ -257,9 +257,9 @@ test('copy, cut, paste, duplicate and remove, by key and by menu, for Strips and
     await expect(page.locator('#strips > div')).toHaveCount(4)
     await expect(lane(page, 1)).toHaveAttribute('aria-valuenow', String(audio[1].start))
     await page.keyboard.press('ControlOrMeta+a')
-    await isPicked(page, [0, 1, 2, 3], [0, 1], '4 Scenes and 2 sounds selected')
+    await isPicked(page, [0, 1, 2, 3], [0, 1], '4 clips and 2 sounds selected')
     await page.keyboard.press('Delete')
-    await expect(page.locator('#files-status')).toContainText('A film needs at least one Scene')
+    await expect(page.locator('#files-status')).toContainText('A film needs at least one clip')
     expect(read(dir)).toEqual(states[0])
   }))
 
@@ -278,7 +278,8 @@ test('a removed Strip leaves its page: the Scenes grid has it as not in the film
     await strip(page, 1).click()
     await page.keyboard.press('Delete')
     await expect(spares).toHaveCount(1)
-    await expect(spares.first()).toContainText('b.html')
+    await expect(spares.first()).toHaveText('b')
+    await expect(spares.first()).toHaveAttribute('title', /^b\.html/)
     await expect(page.locator('#scene-list > li')).toHaveCount(3)
     await expect(page.locator('#delete-scene')).toBeHidden() // nothing to ask: undo brings it back
     expect(existsSync(join(dir, 'b.html'))).toBe(true)
@@ -288,34 +289,34 @@ test('a removed Strip leaves its page: the Scenes grid has it as not in the film
     await undo(page)
     await expect.poll(() => read(dir)).toEqual(START)
     await expect(page.locator('#spare-scenes')).toBeHidden()
-    await pick(page, 'Edit', 'Redo Remove Scene')
+    await pick(page, 'Edit', 'Redo Remove clip')
     await seek(page, 0)
-    await spares.getByRole('button', { name: 'Put b.html back in the film' }).click()
+    await spares.getByRole('button', { name: 'Put b back in the film' }).click()
     await expect.poll(() => read(dir).scenes).toEqual(['b.html', 'a.html', 'c.html', 'd.html'])
-    await isPicked(page, [0], [], '1 Scene selected')
+    await isPicked(page, [0], [], '1 clip selected')
     await expect(page.locator('#spare-scenes')).toBeHidden()
 
     await page.keyboard.press('Delete')
-    await spares.getByRole('button', { name: 'Delete Scene b.html' }).click()
-    const confirm = page.getByRole('dialog', { name: 'Delete Scene' })
-    await expect(confirm).toContainText('Delete b.html and its 2 Notes?')
+    await spares.getByRole('button', { name: 'Delete clip b' }).click()
+    const confirm = page.getByRole('dialog', { name: 'Delete clip' })
+    await expect(confirm).toContainText('Delete b and its 2 Notes?')
     await confirm.getByRole('button', { name: 'Cancel' }).click()
     expect(existsSync(join(dir, 'b.html'))).toBe(true) // unchanged
-    await spares.getByRole('button', { name: 'Delete Scene b.html' }).click()
+    await spares.getByRole('button', { name: 'Delete clip b' }).click()
     await confirm.getByRole('button', { name: 'Delete', exact: true }).click()
     await expect(confirm).toBeHidden()
     await expect(page.locator('#spare-scenes')).toBeHidden()
     expect(existsSync(join(dir, 'b.html'))).toBe(false)
     await expect.poll(() => JSON.parse(readFileSync(join(dir, 'notes.json'), 'utf8')).notes.map((n: { n: number }) => n.n)).toEqual([1])
     await open(page, 'Edit')
-    await expect(item(page, 'Cannot undo Delete Scene')).toBeVisible()
+    await expect(item(page, 'Cannot undo Delete clip')).toBeVisible()
   }, {}, notes))
 
 test('deleting a Scene the film shows in another place too keeps its page and Notes, says so, and can be undone', () =>
   withFilm(async (page, dir) => {
     await page.locator('#scene-list > li').nth(1).hover()
     await page.locator('#scene-list > li').nth(1).locator('.del').click()
-    await expect(page.locator('#delete-scene')).toContainText('Take b.html out of the film here?')
+    await expect(page.locator('#delete-scene')).toContainText('Take b out of the film here?')
     await expect(page.locator('#delete-scene')).toContainText('Undo brings it back')
     await page.locator('#delete-scene-ok').click()
     await expect.poll(() => read(dir).scenes).toEqual(['a.html', 'b.html'])
@@ -335,6 +336,7 @@ test('copying text stays copying text, in a field and marked in the window, and 
     const count = () => app.evaluate(() => { const { copies, reads } = globalThis as unknown as { copies: number; reads: number }; return [copies, reads] })
     await page.keyboard.press('ControlOrMeta+v') // nothing copied here yet
     await strip(page, 1).click()
+    await page.locator('#files-all').click() // the folder's path stands over every file
     await page.locator('#files-path').evaluate((el) => getSelection()!.selectAllChildren(el))
     await page.keyboard.press('ControlOrMeta+c')
     await expect.poll(count).toEqual([1, 0])
@@ -350,10 +352,10 @@ test('copying text stays copying text, in a field and marked in the window, and 
     await page.keyboard.press('ControlOrMeta+a')
     await page.keyboard.press('Delete')
     await expect(text).toHaveValue('')
-    await isPicked(page, [1], [], '1 Scene selected') // no key of the field reached the film
+    await isPicked(page, [1], [], '1 clip selected') // no key of the field reached the film
     await page.keyboard.press('Escape')
     await expect(page.locator('#note-pop')).toBeHidden()
-    await isPicked(page, [1], [], '1 Scene selected') // Escape was the Note's
+    await isPicked(page, [1], [], '1 clip selected') // Escape was the Note's
     expect(read(dir)).toEqual(START)
     // A click on the Timeline: Copy is for the film again.
     await strip(page, 1).click()
@@ -369,13 +371,13 @@ test("the Agent saves another list: what is picked stays on the same thing, what
     await lane(page, 1).click({ modifiers: ['ControlOrMeta'] })
     await page.keyboard.press('ControlOrMeta+c')
     save(dir, { ...START, scenes: ['d.html', 'c.html', CUT, 'a.html'], audio: [sound('y.wav', 3), sound('x.wav', 0.5)] })
-    await isPicked(page, [2], [0], '1 Scene and 1 sound selected')
+    await isPicked(page, [2], [0], '1 clip and 1 sound selected')
     await page.keyboard.press('Delete')
     await expect.poll(() => read(dir).scenes).toEqual(['d.html', 'c.html', 'a.html'])
     expect(read(dir).audio).toEqual([sound('x.wav', 0.5)])
 
     await strip(page, 0).click()
-    await isPicked(page, [0], [], '1 Scene selected')
+    await isPicked(page, [0], [], '1 clip selected')
     save(dir, { ...START, scenes: ['c.html', 'a.html'], audio: [] })
     await isPicked(page, [], [], 'Nothing selected')
     const { rmSync } = await import('node:fs')
@@ -433,13 +435,13 @@ test('a sound dragged while the Agent saves the list in another order is the one
 
 test('the Scene menu lists the Scenes that are not in the film and puts one back', () =>
   withFilm(async (page, dir) => {
-    await open(page, 'Scene')
-    await expect(item(page, 'Put a removed Scene back')).toHaveAttribute('aria-disabled', 'true')
+    await open(page, 'Clip')
+    await expect(item(page, 'Put a removed clip back')).toHaveAttribute('aria-disabled', 'true')
     await page.keyboard.press('Escape')
     await strip(page, 2).click()
     await page.keyboard.press('Delete')
     await expect(page.locator('#spare-list li')).toHaveCount(1)
     await seek(page, 0)
-    await pick(page, 'Scene', 'Put a removed Scene back', 'c.html')
+    await pick(page, 'Clip', 'Put a removed clip back', 'c')
     await expect.poll(() => read(dir).scenes).toEqual(['c.html', 'a.html', CUT, 'd.html'])
   }))

@@ -1,5 +1,6 @@
 import type { End } from '../../main/agents'
 import { kapecut } from '../bridge'
+import { otherAccounts } from '../connect/accounts-ui'
 import { ais, onAis, setAtWork } from '../connect/ais'
 import { another, connect, type Ask } from '../connect/connect-ui'
 import { nameOf, otherReady } from '../connect/words'
@@ -7,12 +8,12 @@ import { $, errorText } from '../dom'
 import { waitTools } from '../video-tools/video-tools-ui'
 import { wireAsk } from './ask-ui'
 import type { Left } from './film'
-import { isOurs, onOurs } from './ours'
+import { onOurs } from './ours'
 import { faultsSay, heard, lastedSays, leftSays, mendAsk, runSays, undone, type Next, type RunView } from './run-view'
 import { setRunning } from './status-ui'
 import { tellings } from './telling-ui'
 
-const LABEL: Record<Next, string> = { 'go-on': 'Go on', 'sign-in': 'Sign in', update: 'Get the new one', another: 'Use another AI', mend: 'Put it right' }
+const LABEL: Record<Next, string> = { 'by-hand': 'Go on by hand', 'go-on': 'Go on', 'sign-in': 'Sign in', update: 'Get the new one', another: 'Use another AI', mend: 'Put it right' }
 /** The other AI by its name, when it is signed in. */
 export const labelOf = (next: Next, agent: RunView['agent']) => {
   const other = next === 'another' && otherReady(ais(), agent)
@@ -31,7 +32,7 @@ export type RunOf = ReturnType<typeof wireRun>
  * The one Start (#119), for a film from scratch and one that follows a video: the user's AI is made ready when it is not (connect),
  * then main runs it on the open Project with the film prompt (ADR 0016). While it works the header has Stop in Export's place, and
  * a line under the Stage says what it does (telling-ui.ts) and how a Run ended. A page that reloads hears the Run again, so all of it
- * comes back. prompt: read at each start. film: whether there is a Scene to see. In a film begun here (ours.ts) a change can be asked for at any time.
+ * comes back. prompt: read at each start. film: whether there is a Scene to see. Once there is a film, a change can be asked for at any time.
  */
 export function wireRun(o: { prompt: () => Promise<string>; film: () => boolean; broken: () => boolean }) {
   const [bar, text, did, faults, buttons, stop, shut] = ['run-bar', 'run-text', 'run-did', 'run-faults', 'run-next', 'run-stop', 'run-shut'].map($)
@@ -52,11 +53,11 @@ export function wireRun(o: { prompt: () => Promise<string>; film: () => boolean;
   const drawDid = () => {
     if (!view) return
     const [line, all] = [tellings.line(), lastedSays(Date.now() - view.from)]
-    const says = view.end ? (view.end.about === 'film' && view.end.said) || '' : [line, view.doing === 'ask' ? asking.now() : view.doing || /Scene \d/.test(line) ? '' : progress(), all && `${all} in all`].filter(Boolean).join(' · ')
+    const says = view.end ? (view.end.about === 'film' && view.end.said) || '' : [line, view.doing === 'ask' ? asking.now() : view.doing || /clip \d/i.test(line) ? '' : progress(), all && `${all} in all`].filter(Boolean).join(' · ')
     if (did.textContent !== says) did.textContent = says
   }
   const draw = () => {
-    asking.show(working() || (o.film() && (isOurs() || !!view)))
+    asking.show(working() || o.film())
     if (!view) return drawLeft()
     bar.hidden = !!view.end && !wrong && (closed() || (view.end.kind === 'done' && view.end.about !== 'ask' && o.broken())) // no "ready" under a film that does not open
     bar.classList.toggle('on', !bar.hidden)
@@ -73,14 +74,21 @@ export function wireRun(o: { prompt: () => Promise<string>; film: () => boolean;
     shut.hidden = !view.end || !o.film()
     nameShut(undone(view.end))
     settle()
-    const key = `${view.run} ${says.next} ${other}`
+    const accounts = otherAccounts(view.agent, view.end)
+    const next = says.next.filter((n) => n !== 'another' || !accounts.length)
+    const key = `${view.run} ${next} ${other} ${accounts.map((a) => a.label)}`
     if (buttons.dataset.key === key) return
     buttons.dataset.key = key
     buttons.replaceChildren(
-      ...says.next.map((next, i) => {
-        const button = Object.assign(document.createElement('button'), { textContent: labelOf(next, view!.agent), className: i ? 'quiet' : 'primary' })
+      ...accounts.map(({ label, press }, i) => {
+        const button = Object.assign(document.createElement('button'), { textContent: label, className: i ? 'quiet' : 'primary' })
+        button.addEventListener('click', () => void again(button, press))
+        return button
+      }),
+      ...next.map((next, i) => {
+        const button = Object.assign(document.createElement('button'), { textContent: labelOf(next, view!.agent), className: i || accounts.length ? 'quiet' : 'primary' })
         const { agent, end } = view!
-        button.addEventListener('click', () => void (next === 'mend' ? askFor(mendAsk(end!.faults!)) : again(button, asked(next, agent, end!))))
+        button.addEventListener('click', () => void (next === 'by-hand' ? goByHand() : next === 'mend' ? askFor(mendAsk(end!.faults!)) : again(button, asked(next, agent, end!))))
         return button
       }),
     )
@@ -99,7 +107,9 @@ export function wireRun(o: { prompt: () => Promise<string>; film: () => boolean;
     buttons.dataset.key = 'left'
     const button = Object.assign(document.createElement('button'), { textContent: LABEL['go-on'], className: 'primary' })
     button.addEventListener('click', () => void again(button))
-    buttons.replaceChildren(button)
+    const hand = Object.assign(document.createElement('button'), { textContent: LABEL['by-hand'], className: 'quiet' })
+    hand.addEventListener('click', () => void goByHand())
+    buttons.replaceChildren(button, hand)
   }
   // What the AI said has two lines under the picture, so the picture keeps its size (run.css). More of it on a click.
   const [box, all] = [$('run-says'), $('run-all')]
@@ -127,10 +137,10 @@ export function wireRun(o: { prompt: () => Promise<string>; film: () => boolean;
     if (!kept && why.textContent && !why.checkVisibility()) (wrong = why.textContent), draw() // no film to see, so no box either
     return kept
   }
-  const again = async (button: HTMLButtonElement, ask?: Ask) => {
+  const again = async (button: HTMLButtonElement, ask?: Ask | (() => Promise<Ask>)) => {
     button.disabled = true
     if ((await kapecut.footage.list().catch(() => [])).length) await waitTools((text) => ((wrong = text), draw())) // the AI looks into the clips with them
-    await start(ask).catch((e) => ((wrong = `${errorText(e)}.`), draw()))
+    await (async () => start(typeof ask === 'function' ? await ask() : ask))().catch((e) => ((wrong = `${errorText(e)}.`), draw()))
     button.disabled = false
   }
   /** Resolves to true once the AI is at work, to false when the user said not now. Throws a sentence for the user. */
@@ -149,7 +159,8 @@ export function wireRun(o: { prompt: () => Promise<string>; film: () => boolean;
   })
   onOurs(draw)
   onAis(() => view?.end && draw()) // the other one may be signed in by now
-  shut.addEventListener('click', async () => {
+  let handed = () => {}
+  const close = async () => {
     wrong = ''
     try {
       if (view ? undone(view.end) : left) await kapecut.agent.leave()
@@ -160,7 +171,13 @@ export function wireRun(o: { prompt: () => Promise<string>; film: () => boolean;
     }
     draw()
     changed() // nothing is still to come
-  })
+  }
+  shut.addEventListener('click', close)
+  /** Without an AI from here on (ADR 0031): what was not done stays undone, and nothing asks for it. */
+  const goByHand = async () => {
+    await close()
+    if (!wrong) handed()
+  }
   tellings.onChange((beat) => {
     if (!working()) return
     drawDid()
@@ -185,6 +202,8 @@ export function wireRun(o: { prompt: () => Promise<string>; film: () => boolean;
     making: () => (view ? (view.end ? view.end.kind !== 'done' && view.end.about !== 'ask' && !closed() : !view.doing) : left === 'film'),
     /** How far the film is, beside what was done last. */
     progress: (says: typeof progress) => ((progress = says), draw()),
-    writing: asking.writing, where: asking.where, /** Called on all news, one listener. */ onChange: (cb: () => void) => void (changed = cb),
+    writing: asking.writing, where: asking.where, about: asking.about, /** Called on all news, one listener. */ onChange: (cb: () => void) => void (changed = cb),
+    /** The user goes on without an AI. */
+    onByHand: (cb: () => void) => void (handed = cb),
   }
 }

@@ -1,0 +1,9 @@
+/* A clip carried along the Timeline (strip-drag.ts): it lies over the others, which make room for it. */
+.strips > div:not(.off) { cursor: grab; }
+.tl-track:has(> .carrying) { cursor: grabbing; }
+:is(.carrying, .landing) > div { transition: translate var(--dur-fast) var(--ease-out); }
+.carrying > div { cursor: grabbing; }
+.carrying > .carried { z-index: 3; box-shadow: 0 0 0 2px var(--accent), 0 6px 18px color-mix(in srgb, var(--bg) 70%, transparent); transition: none; }
+/* What lies on the cuts, or goes with a clip, is where it was until the clip is let go. */
+.carrying ~ :is(.joins, #to-come, #over-lanes, #part-lanes, #moves) { opacity: 0.35; }
+.strip-gap { position: absolute; border: 2px solid var(--accent); border-radius: 5px; background: color-mix(in srgb, var(--accent) 14%, transparent); pointer-events: none; }

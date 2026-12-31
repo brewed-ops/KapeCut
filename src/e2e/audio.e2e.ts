@@ -64,7 +64,8 @@ test('one lane per Audio file with its waveform at its start; a bad file marks o
     await expect(lane(page, 1).locator('svg')).toHaveCount(1)
     writeFileSync(join(dir, 'project.json'), JSON.stringify({ size: { w: 200, h: 200 }, fps: 30, scenes: ['a.html', 'b.html', 'c.html'], audio: [{ file: 'tone.wav', start: 0 }] }))
     await expect(page.locator('#lanes > div')).toHaveCount(1)
-    await expect.poll(async () => Math.abs((await left(lane(page, 0))) - ((await left(page.locator('#strips > div').first())) - 2))).toBeLessThan(2)
+    // An arrow carries it there, which takes GitHub's Mac longer than 5 s
+    await expect.poll(async () => Math.abs((await left(lane(page, 0))) - ((await left(page.locator('#strips > div').first())) - 2)), { timeout: 20_000 }).toBeLessThan(2)
   } finally {
     await app.close()
   }

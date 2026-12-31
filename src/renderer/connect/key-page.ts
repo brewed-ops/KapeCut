@@ -60,7 +60,6 @@ const take = async () => {
   key.focus()
 }
 
-service.replaceChildren(...SERVICES.map((s) => new Option(s.name, s.id)))
 service.onchange = () => ((key.value = ''), draw()) // a key is for one service
 page.onclick = () => void bridge.page(now().id)
 drop.onclick = async () => {
@@ -78,7 +77,10 @@ addEventListener('keydown', (e) => {
 })
 
 const all = $('connect-ai')
-const { kept: info, refused } = await bridge.begin()
+const { kept: info, refused, only } = await bridge.begin()
+service.replaceChildren(...(only ? [serviceOf(only)!] : SERVICES).map((s) => new Option(s.name, s.id)))
+service.parentElement!.hidden = !!only
+if (only) $('connect-key-title').textContent = `Your key for ${serviceOf(only)!.name}`
 has(info)
 if (refused && info) status.textContent = `${info.name} does not take the key you have. Put in another one.`
 await document.fonts.ready

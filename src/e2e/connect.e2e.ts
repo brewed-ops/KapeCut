@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test'
 import { launch } from './launch'
-import { pick, startWithoutStyle } from './menu'
+import { connectRow, pick, startWithoutStyle } from './menu'
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -62,14 +62,14 @@ test('opening a Project writes the Session file; Connect my AI program copies th
     await pick(page, 'File', 'Open folder...')
     await expect.poll(() => readSession(userData)).toEqual({ version: 1, project: built })
     await expect(page.locator('#export')).toBeEnabled()
-    await page.getByRole('button', { name: 'Connect my AI program' }).click()
+    await (await connectRow(page)).click()
     await expect.poll(clipboard).toContain(`Project folder (open in KapeCut now): ${built}\n`)
     expect(await clipboard()).toContain('project.json is set.')
 
     // A broken project.json: the prompt asks the Agent to fix it first.
     writeFileSync(join(built, 'project.json'), '{ not json')
     await expect(page.locator('.error')).toContainText('project.json is not valid JSON')
-    await page.getByRole('button', { name: 'Connect my AI program' }).click()
+    await (await connectRow(page)).click()
     await expect.poll(clipboard).toContain('project.json has an error')
 
     await app.close()

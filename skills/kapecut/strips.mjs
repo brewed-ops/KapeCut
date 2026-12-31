@@ -1,6 +1,7 @@
 // What an entry of project.json's `scenes` may say, and which moment of its Scene each Frame of it shows (ADR 0013).
-// KapeCut and check-scenes.mjs both run this file, so the final check judges a Strip exactly as KapeCut plays it. No
-// imports here. Its types are in src/renderer/viewer/strips.ts; the app asks scene-layout.ts, which places the Strips.
+// KapeCut and check-scenes.mjs both run this file, so the final check judges a Strip exactly as KapeCut plays it. It imports
+// only effects.mjs beside it. Its types are in src/renderer/viewer/strips.ts; the app asks scene-layout.ts, which places the Strips.
+import { checkColour, checkEffects, colours } from './effects.mjs'
 
 const EPS = 1e-6 // f / fps * fps is not always exactly f in floating point
 
@@ -12,10 +13,14 @@ export const frameAt = (t, fps) => Math.floor(t * fps + EPS)
 export const MIN_SPEED = 0.25
 export const MAX_SPEED = 4
 /** The kinds of join, each with what it takes besides its length. */
-export const JOINS = { fade: [], dip: ['color'], push: ['side'], wipe: ['side'] }
+export const JOINS = {
+  fade: [], dip: ['color'], push: ['side'], wipe: ['side'],
+  // Those with the shaders of mixer.mjs (ADR 0032).
+  slide: ['side'], whip: ['side'], zoom: [], 'zoom-out': [], spin: [], flip: ['side'], blur: [], flash: ['color'], circle: [], doors: [], clock: [], stripes: ['side'], page: ['side'], paper: [], ink: [], burn: [], glitch: [],
+}
 export const SIDES = ['right', 'left', 'top', 'bottom']
 /** All an entry may say. */
-export const FIELDS = ['file', 'from', 'to', 'speed', 'hold', 'length', 'off', 'join']
+export const FIELDS = ['file', 'from', 'to', 'speed', 'hold', 'length', 'off', 'join', 'color', 'effects']
 
 /** Entry `i` of `scenes` as an object. Throws a message for the user that names it. */
 export function readStrip(entry, i) {
@@ -25,7 +30,7 @@ export function readStrip(entry, i) {
     throw new Error(`project.json: Scene ${i + 1} (${strip.file}): ${why}`)
   }
   const seconds = (n) => typeof n === 'number' && Number.isFinite(n) && n >= 0
-  const { from, to, speed, hold, length, off, join } = strip
+  const { from, to, speed, hold, length, off, join, color, effects } = strip
   const odd = Object.keys(strip).find((k) => !FIELDS.includes(k))
   if (odd) refuse(`"${odd}" is not a setting KapeCut knows`)
   if (from !== undefined && !seconds(from)) refuse('"from" must be seconds, 0 or more')
@@ -40,12 +45,14 @@ export function readStrip(entry, i) {
   if (off !== undefined && typeof off !== 'boolean') refuse('"off" must be true or false')
   if (join !== undefined) {
     if (!(join && Object.hasOwn(JOINS, join.kind) && seconds(join.length) && join.length > 0))
-      refuse('"join" must be { "kind": "fade", "length": seconds }, with "fade", "dip", "push" or "wipe" as its kind')
+      refuse('"join" must be { "kind": "fade", "length": seconds }, with one of these as its kind: ' + Object.keys(JOINS).join(', '))
     const more = Object.keys(join).find((k) => k !== 'kind' && k !== 'length' && !JOINS[join.kind].includes(k))
     if (more) refuse(`"join" of the kind "${join.kind}" takes no "${more}"`)
     if (join.color !== undefined && !/^#[0-9a-f]{6}$/i.test(join.color)) refuse('"join" takes a "color" such as "#000000"')
     if (join.side !== undefined && !SIDES.includes(join.side)) refuse('"join" takes a "side" of "right", "left", "top" or "bottom"')
   }
+  if (color !== undefined) checkColour(color, refuse)
+  if (effects !== undefined) checkEffects(effects, refuse)
   return strip
 }
 
@@ -53,7 +60,7 @@ export function readStrip(entry, i) {
 const whole = ({ from = 0, to, speed = 1, hold }) => !from && to === undefined && speed === 1 && hold === undefined
 
 /** The entry as it is written to project.json: a plain name when it says nothing more, else the entry itself. */
-export const plainEntry = (entry) => (typeof entry === 'object' && whole(entry) && !entry.off && !entry.join ? entry.file : entry)
+export const plainEntry = (entry) => (typeof entry === 'object' && whole(entry) && !entry.off && !entry.join && !entry.effects?.length && !colours(entry.color) ? entry.file : entry)
 
 /**
  * How a Strip of a Scene `total` seconds long plays, whether or not it is off. from, end: the Scene time it shows, end not

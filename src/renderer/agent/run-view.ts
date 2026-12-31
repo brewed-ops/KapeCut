@@ -6,30 +6,33 @@ import type { Doing, Fault, Left } from './film'
 // What the user is told of a Run (ADR 0016), from its news. Pure; run-ui.ts shows it.
 
 /** from: ms, when it began. doing: left out while it makes the film. What it does step by step: telling.ts. */
-export type RunView = { run: number; agent: AgentName; from: number; end: (End & Pick<AgentNews, 'about' | 'said' | 'faults' | 'at' | 'unchecked'>) | null; doing?: Exclude<Doing, 'film'> }
-/** What the user may do after a Run: the same again, sign in, get the newest one, with another AI, or have it mend what the check found. */
-export type Next = 'go-on' | 'sign-in' | 'update' | 'another' | 'mend'
+export type RunView = { run: number; agent: AgentName; from: number; end: (End & Pick<AgentNews, 'about' | 'said' | 'faults' | 'at' | 'unchecked'>) | null; doing?: Exclude<Doing, 'film'>; /** What KapeCut says of it. */ says?: string }
+/** What the user may do after a Run: the same again, sign in, get the newest one, with another AI, have it mend what the check found, or go on without any (ADR 0031). */
+export type Next = 'by-hand' | 'go-on' | 'sign-in' | 'update' | 'another' | 'mend'
 
 const titleOf = (page: string) => page.replace(/^.*\//, '').replace(/\.html$/, '').replace(/[-_]+/g, ' ').trim()
 
 export function heard(view: RunView | null, news: AgentNews): RunView {
   const now = view?.run === news.run ? { ...view, agent: news.agent } : { run: news.run, agent: news.agent, from: news.at, end: null }
-  if (news.kind === 'step') return { ...now, doing: news.doing === 'film' ? undefined : news.doing }
+  if (news.kind === 'step') return { ...now, doing: news.doing === 'film' ? undefined : news.doing, says: news.says }
   return news.kind === 'done' || news.kind === 'failed' || news.kind === 'needs-sign-in' || news.kind === 'plan-used-up' ? { ...now, end: news } : now
 }
 
-const AT_WORK = { looks: () => 'KapeCut is checking your film.', fixes: (name: string) => `${name} is looking over your film.`, ask: (name: string) => `${name} is changing your film.` }
+const AT_WORK = { looks: () => 'KapeCut is checking your film.', fixes: (name: string) => `${name} is looking over your film.`, ask: (name: string) => `${name} is changing your film.`, voice: () => 'Making the voice.' }
 /** film: whether there is a Scene to see. answer: what the AI said to the last thing that was asked for. other: the other AI is signed in. */
-export function runSays({ agent, end, doing }: RunView, film: boolean, answer = '', other = false): { text: string; next: Next[] } {
+export function runSays({ agent, end, doing, says }: RunView, film: boolean, answer = '', other = false): { text: string; next: Next[] } {
   const name = nameOf(agent)
-  if (!end && doing) return { text: AT_WORK[doing](name), next: [] }
+  if (!end && doing) return { text: [AT_WORK[doing](name), says].filter(Boolean).join(' '), next: [] }
   if (!end) return { text: `${name} is making your film.`, next: [] }
   if (end.kind === 'done' && end.unchecked && film) return { text: `${end.about === 'ask' ? `${answer || 'Done.'} ` : ''}${leftSays('look')} Press Go on to check it.`, next: ['go-on'] }
   const mend: Next[] = end.kind === 'done' && film && end.faults?.length ? ['mend'] : []
   if (end.kind === 'done' && end.about === 'ask') return { text: answer || 'Done.', next: mend }
   if (end.kind === 'done') return film ? { text: 'Your film is ready. Watch it once before you post it.', next: mend } : { text: `${name} ended without a film. Press Go on to try once more.`, next: ['go-on'] }
+  if (end.kind === 'plan-used-up') return { text: `${end.message} ${byHandSays(film)}`, next: [...nextAfter(end, other), 'by-hand'] }
   return { text: end.message, next: nextAfter(end, other) }
 }
+/** That the film does not wait for an AI. */
+const byHandSays = (film: boolean) => (film ? 'What is there is yours: you can change and export it by hand.' : 'You can also make the film yourself.')
 /** The way on after a Run that did not get done. other: the other AI is signed in, so it can go on at once where this one cannot. */
 export const nextAfter = (end: End, other = false): Next[] => (end.kind === 'needs-sign-in' ? (other ? ['another', 'sign-in'] : ['sign-in']) : end.kind === 'plan-used-up' ? (other ? ['another', 'go-on'] : ['go-on', 'another']) : end.kind === 'failed' && end.reason === 'wrong-plan' ? ['another'] : end.kind === 'failed' && end.reason === 'old' ? ['update', 'another'] : end.kind === 'failed' && end.reason === 'settings' ? ['another', 'go-on'] : ['go-on'])
 

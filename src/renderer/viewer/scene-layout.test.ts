@@ -38,18 +38,18 @@ describe('sceneLayout', () => {
     const opened = (...files: string[]) => files.map((file) => ({ file, total: 1 }))
 
     it('a Note whose Scene is gone', () => {
-      expect(sceneLayout(opened('a.html'), 30).flag({ scene: 'x.html', sceneTime: 0 })).toBe('Scene not in the Project')
+      expect(sceneLayout(opened('a.html'), 30).flag({ scene: 'x.html', sceneTime: 0 })).toBe('Clip not in the Project')
     })
 
     it('a span whose crossed Scenes are no longer neighbours', () => {
       const span = { scene: 'a.html', scenes: ['a.html', 'b.html'], sceneTime: 0.5 }
-      expect(sceneLayout(opened('b.html', 'a.html'), 30).flag(span, { start: 1.5, end: 2 })).toBe('Scenes around this span changed')
+      expect(sceneLayout(opened('b.html', 'a.html'), 30).flag(span, { start: 1.5, end: 2 })).toBe('Clips around this span changed')
       expect(sceneLayout(opened('a.html', 'b.html'), 30).flag(span, { start: 0.5, end: 1.5 })).toBe('')
     })
 
-    it('past its Scene end, only once that Scene opened', () => {
+    it('past its clip end, only once that Scene opened', () => {
       const late = { scene: 'a.html', sceneTime: 1.2 }
-      expect(sceneLayout(opened('a.html', 'b.html'), 30).flag(late)).toBe('past its Scene end')
+      expect(sceneLayout(opened('a.html', 'b.html'), 30).flag(late)).toBe('past its clip end')
       expect(sceneLayout([{ file: 'a.html', total: 1 }], 30).flag({ scene: 'a.html', sceneTime: 29 / 30 })).toBe('')
       expect(sceneLayout([{ file: 'a.html' }, { file: 'b.html', total: 1 }], 30).flag(late)).toBe('') // loading
       expect(sceneLayout([{ file: 'a.html', error: 'boom' }], 30).flag(late)).toBe('') // never opened

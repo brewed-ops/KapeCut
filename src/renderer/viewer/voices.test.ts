@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest'
 import type { PlacedLane } from './audio'
-import { asVoice, decodePart, fillVoices, missingSpans, partWith, type Part, type Voice } from './voices'
+import { asVoice, decodePart, fillVoices, heardAround, missingSpans, partWith, type Part, type Voice } from './voices'
 
 const part = (at: number, seconds: number) => ({ at, buffer: { duration: seconds } as AudioBuffer })
 const voice = (parts: Part[] = [], seconds = 1200): Voice => ({ seconds, rate: 48000, peaks: [], parts })
@@ -34,6 +34,18 @@ describe('fillVoices', () => {
     expect([a, b].map((v) => v.parts.map((p) => p.at))).toEqual([[0, 695], [5]])
     expect(await fillVoices(placed, decode, async () => undefined)).toBe(false)
     expect(asked).toHaveLength(2)
+  })
+  it('of an hour only what lies around the playhead, and nothing new until that has moved on', async () => {
+    const hour = voice([], 3600)
+    const asked: number[][] = []
+    const decode = async (_f: string, _v: Voice, [from, to]: [number, number]) => (asked.push([from, to]), part(from, to - from))
+    const fill = (at: number) => fillVoices([{ ...lane(hour, 0, 3600), start: 10 }], decode, async () => undefined, at)
+    expect(await fill(0)).toBe(true)
+    expect(await fill(100)).toBe(false)
+    expect(await fill(1810)).toBe(true)
+    expect(asked).toEqual([[0, 365], [1675, 2165]])
+    expect(hour.parts.map((p) => p.at)).toEqual([1675])
+    expect(heardAround({ from: 0, len: 599 }, 300)).toEqual([0, 599]) // ten minutes are decoded whole
   })
   it('one that cannot be read in parts is decoded whole; one that cannot be read at all has nothing', async () => {
     const [a, b] = [voice([], 60), voice([], 60)]
