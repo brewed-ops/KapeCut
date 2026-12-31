@@ -1,0 +1,39 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="UTF-8" />
+    <title>One idea, a real video</title>
+    <style>html, body { margin: 0; } canvas { display: block; }</style>
+  </head>
+  <body>
+    <canvas id="c" width="1920" height="1080"></canvas>
+    <script src="../kc-parts.js"></script>
+    <script src="../motion.js"></script>
+    <script>
+      const { at, move, told, tall } = motion.page()
+      const { INK, SOFT, RED } = motion
+      const start = at([158, 300, 142], [170, 790, 300], [130, 420, 230], 'note')
+      const end = at([612, 356, 70], [560, 1330, 130], [560, 640, 100], 'note')
+
+      window.TOTAL = 3.35
+      window.EVENTS = [{ name: 'the screen', t: 0.35 }, { name: 'the idea flies', t: 1 }, { name: 'it plays', t: 1.85 }]
+      window.renderAt = kcParts(
+        [
+          { id: 'title-1', lane: 'type', draw: 'title', text: 'ONE IDEA.', from: 0, ...at([95, 96, 620, 70, 56], [142, 330, 996, 106, 88], [95, 90, 1090, 90, 74]), color: INK },
+          { id: 'title-2', lane: 'type', draw: 'title', text: 'A REAL VIDEO.', from: 0, ...at([95, 166, 620, 70, 56], [142, 432, 996, 106, 88], [95, 176, 1090, 90, 74]), color: RED },
+          { id: 'under', lane: 'layout', draw: 'line', label: 'line under the title', from: 1.75, over: 0.3, ...at([97, 256, 394, 16], [144, 528, 640, 16], [97, 258, 540, 16]), color: RED },
+          { id: 'film', lane: 'layout', draw: 'frame', label: 'the video', from: 0.35, ...at([624, 279, 546, 288], [110, 1230, 1060, 720], [430, 500, 770, 540]), bar: [1.5, 2.95], color: INK, ease: 'calm' },
+          { id: 'desk', lane: 'layout', draw: 'desk', label: 'the figure in it', from: 0.35, ...at([696, 296, 430, 229], [170, 1340, 940, 501], [500, 600, 660, 352]), ease: 'calm' },
+          { id: 'arrow', lane: 'layout', draw: 'arrow', label: 'arrow', from: 0.95, over: 0.5, ...at([371, 390, 207, 40], [560, 860, 260, 330], [250, 760, 150, 40]), down: tall, color: INK },
+          { id: 'idea', lane: 'layout', draw: 'art', art: 'note', label: 'the idea', text: 'What if...?', from: 0, to: 1.85, fades: 0.2, ...move(start, end, 1, 1.65) },
+          { id: 'name', lane: 'type', draw: 'words', text: 'VOICE + CAPTIONS', from: 1.85, ...at([770, 572, 254, 40, 24], [340, 1960, 600, 80, 52], [600, 1050, 440, 60, 36]), color: '#8b8d8a', ease: 'calm' },
+          { id: 'told-1', lane: 'type', draw: 'words', text: "Here's how to turn one idea", from: 0.24, to: 1.89, ...told(), color: SOFT },
+          { id: 'told-2', lane: 'type', draw: 'words', text: 'into a video.', from: 1.89, to: 2.94, ...told(), color: SOFT },
+        ],
+        motion.draw,
+      )
+      window.ready = motion.ready
+      motion.still()
+    </script>
+  </body>
+</html>

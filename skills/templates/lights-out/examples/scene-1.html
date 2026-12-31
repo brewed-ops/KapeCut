@@ -1,0 +1,37 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="UTF-8" />
+    <title>Some nights the lights go out</title>
+    <style>html, body { margin: 0; } canvas { display: block; }</style>
+  </head>
+  <body>
+    <canvas id="c" width="1920" height="1080"></canvas>
+    <script src="../kc-parts.js"></script>
+    <script src="../motion.js"></script>
+    <script>
+      const { at, move, told } = motion.page()
+      const { WHITE, GREY, DIM } = motion
+
+      window.TOTAL = 3.6
+      window.EVENTS = [{ name: 'dark', t: 1.0 }, { name: 'dark', t: 1.45 }, { name: 'dark', t: 2.1 }]
+      window.renderAt = kcParts(
+        [
+          { id: 'series', lane: 'type', draw: 'name', text: 'Night notice / 07', from: 0, left: true, ...at([70, 42, 400, 24, 13], [142, 300, 560, 44, 26], [80, 48, 500, 32, 20]), color: DIM },
+          { id: 'page', lane: 'type', draw: 'name', text: '01 / 06', from: 0, right: true, ...at([1010, 42, 200, 24, 13], [838, 300, 300, 44, 26], [900, 48, 300, 32, 20]), color: DIM },
+          { id: 'time', lane: 'type', draw: 'name', text: '02:00 a.m.', from: 0, ...at([500, 80, 280, 30, 22], [380, 690, 520, 70, 50], [440, 180, 400, 50, 34]), color: GREY },
+          { id: 'stars', lane: 'light', draw: 'stars', label: 'stars', from: 0, ...at([150, 90, 980, 150], [100, 620, 1080, 500], [90, 130, 1100, 260]) },
+          { id: 'moon', lane: 'layout', draw: 'moon', label: 'moon', from: 0, ...at([960, 124, 46, 46], [1010, 650, 78, 78], [1060, 170, 62, 62]) },
+          { id: 'left', lane: 'layout', draw: 'house', label: 'house at the left', far: true, from: 0, ...at([232, 262, 212, 286], [-60, 1270, 480, 646], [40, 545, 330, 444]), lit: [[0, 1], [1, 0]] },
+          { id: 'right', lane: 'layout', draw: 'house', label: 'house at the right', far: true, from: 0, ...at([846, 236, 232, 312], [860, 1230, 510, 686], [900, 505, 360, 484]), lit: [[0, 1], [1.45, 0]] },
+          { id: 'middle', lane: 'layout', draw: 'house', label: 'house in the middle', from: 0, ...at([481, 120, 318, 428], [240, 840, 800, 1077], [385, 302, 510, 687]), lit: [[0, 1], [2.1, 0]] },
+          { id: 'ground', lane: 'layout', draw: 'ground', label: 'street', from: 0, ...at([170, 552, 942, 12], [60, 1922, 1160, 20], [60, 993, 1160, 16]) },
+          { id: 'told', lane: 'type', draw: 'told', text: 'Some nights the lights go out.', from: 0, to: 3.5, ...told(), color: WHITE },
+        ],
+        motion.draw,
+      )
+      window.ready = motion.ready
+      motion.still()
+    </script>
+  </body>
+</html>

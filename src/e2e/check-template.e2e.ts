@@ -172,6 +172,15 @@ test('a stray video, still or file fails, also under another name or in a hidden
   expect(code).toBe(1)
 })
 
+test('a look with a credit needs the licence of who made it, and that file is not a stray one', () => {
+  const t = template()
+  t.json('template.json', { credit: 'Somebody, MIT' })
+  writeFileSync(t.at('style.md'), '# Paper') // it fails for this too, so it makes no clip
+  expect(check(t.dir).out).toMatch(/FAIL LICENSE\.txt: is missing/)
+  writeFileSync(t.at('LICENSE.txt'), 'MIT License')
+  expect(check(t.dir).out).not.toContain('LICENSE.txt')
+})
+
 test('a picture an example loads may stay, and is named for a look', () => {
   test.setTimeout(200_000)
   const t = template()

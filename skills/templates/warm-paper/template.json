@@ -1,0 +1,11 @@
+{
+  "version": 1,
+  "name": "Warm paper",
+  "line": "A round-headed stick figure in a warm, washed room: thin ink, quiet colours, and small everyday things that tell the story.",
+  "kinds": ["stickman", "story", "explainer", "social"],
+  "goodFor": "Habits, everyday life and small tips, told as a little story",
+  "bring": "One everyday moment in a few lines, or your voice telling it",
+  "colors": ["#f4efe4", "#2b2622", "#b86a50", "#586773", "#e0cfb4", "#6b4e34"],
+  "formats": ["16:9", "9:16", "1:1"],
+  "credit": "Stickman Video Director contributors, MIT"
+}

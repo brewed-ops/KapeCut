@@ -1,0 +1,39 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="UTF-8" />
+    <title>See, grab, go</title>
+    <style>html, body { margin: 0; } canvas { display: block; }</style>
+  </head>
+  <body>
+    <canvas id="c" width="1920" height="1080"></canvas>
+    <script src="../kc-parts.js"></script>
+    <script src="../motion.js"></script>
+    <script>
+      const { at, move, told, floor } = motion.page()
+      const { INK, SAGE } = motion
+      const there = at([110, 231, 150, 300], [-140, 1044, 380, 760], [30, 510, 240, 480])
+      const here = at([512, 231, 150, 300], [120, 1044, 380, 760], [345, 510, 240, 480])
+
+      window.TOTAL = 4.6
+      window.EVENTS = [{ name: 'steps', t: 0.2 }, { name: 'the keys', t: 2.1 }, { name: 'tick', t: 2.7 }]
+      window.renderAt = kcParts(
+        [
+          { id: 'room', lane: 'layout', draw: 'room', label: 'the room', floor, from: 0 },
+          { id: 'door', lane: 'layout', draw: 'door', label: 'the door', from: 0, ...at([966, 26, 280, 503], [880, 830, 480, 972], [900, 300, 380, 687]) },
+          { id: 'coat', lane: 'layout', draw: 'coat', label: 'the coat', from: 0, ...at([850, 130, 90, 250], [735, 900, 130, 361], [765, 380, 120, 333]) },
+          { id: 'hook', lane: 'layout', draw: 'hook', label: 'the hook', from: 0, ...at([630, 250, 110, 55], [480, 1130, 230, 115], [560, 575, 170, 85]) },
+          { id: 'keys', lane: 'layout', draw: 'keys', label: 'the keys', from: 0, to: 2.1, ...at([670, 281, 44, 95], [563, 1196, 96, 208], [625, 624, 60, 130]) },
+          { id: 'figure', lane: 'layout', draw: 'figure', label: 'the figure', from: 0, ...move(there, here, 0.15, 1.35), walks: [0.15, 1.35], acts: [['rest', 0], ['keys', 1.5], ['hold', 2.2]], holds: [['keys', 2.1]], gaze: [[1, 0], [0, 2.7]], moods: [['flat', 0], ['happy', 2.3]] },
+          { id: 'title', lane: 'type', draw: 'title', text: 'SEE. GRAB. GO.', from: 0, ...at([130, 96, 560, 66, 60], [142, 330, 996, 116, 108], [90, 96, 1100, 100, 90]), color: INK },
+          { id: 'tick', lane: 'layout', draw: 'tick', label: 'tick', from: 2.7, ...at([700, 100, 62, 56], [560, 720, 160, 146], [590, 230, 100, 92]), color: SAGE },
+          { id: 'told-1', lane: 'type', draw: 'label', text: 'Tomorrow they wait for you.', from: 0.2, to: 2, ...told(), color: '#38382f' },
+          { id: 'told-2', lane: 'type', draw: 'label', text: 'And you leave on time.', from: 2.2, to: 4.6, ...told(), color: '#38382f' },
+        ],
+        motion.draw,
+      )
+      window.ready = motion.ready
+      motion.still()
+    </script>
+  </body>
+</html>

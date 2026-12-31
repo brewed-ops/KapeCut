@@ -1,0 +1,11 @@
+{
+  "version": 1,
+  "name": "Two coins",
+  "line": "Round heads with soft light on their faces: someone tries a small trick, and one look or one coin shows why people do what they do.",
+  "kinds": ["stickman", "story", "explainer", "social"],
+  "goodFor": "One idea about how people decide, shown as a small scene in 30 seconds",
+  "bring": "The idea, who tries what, and what the others then do",
+  "colors": ["#21141c", "#925741", "#eda96b", "#ffde94", "#799fa8", "#273632", "#ffcc61", "#fff3d9"],
+  "formats": ["16:9", "9:16", "1:1"],
+  "credit": "Stickman Video Director contributors, MIT"
+}

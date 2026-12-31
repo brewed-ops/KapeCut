@@ -80,6 +80,11 @@ examples/film.js, all of that Template), and for the picture of KapeCut's editor
 room/editor.webp, which also shows Jiggicons. They are not covered by the terms above
 and may not be reused outside KapeCut.
 
+The Templates in skills/templates that hold a LICENSE.txt are looks made by somebody else. They
+are under the licence in that file, not the terms above, and the credit in their template.json
+says who made them. For Stickman Video Director (MIT License, Copyright (c) 2026 Stickman Video
+Director contributors) the notice is also in resources/licences/templates.
+
 The fonts in src/renderer/styles/fonts (Archivo Black, Geist, Geist Mono) are under
 the SIL Open Font License 1.1, not the terms above; their licence texts are the
 OFL-*.txt files beside them.

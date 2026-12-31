@@ -1,0 +1,73 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="UTF-8" />
+    <title>3:08, the bed</title>
+    <style>html, body { margin: 0; } canvas { display: block; }</style>
+  </head>
+  <body>
+    <canvas id="c" width="1920" height="1080"></canvas>
+    <script src="../kc-parts.js"></script>
+    <script src="../motion.js"></script>
+    <script src="../rig.js"></script>
+    <script src="../people.js"></script>
+    <script src="../places.js"></script>
+    <script>
+      const { at, line, tall, half } = motion.page()
+      const { SET, smooth, spring } = motion
+
+      window.TOTAL = 3.8
+      window.EVENTS = [{ name: 'one eye opens', t: 2.7 }]
+      window.renderAt = kcParts(
+        [
+          { id: 'room', lane: 'camera', label: 'the room again', from: 0, to: 2.1, see: [-0.1, 0.74], zoom: 1.2, narrow: { fit: [-1.02, 0.72] }, push: -0.06 },
+          { id: 'near', lane: 'camera', label: 'the foot of the bed', from: 2.1, see: [0.0, 0.56], zoom: 1.9, narrow: { see: [0.08, 0.66], zoom: 1.6 }, tall: { see: [-0.05, 0.6], zoom: 1.3 }, push: 0.07 },
+          { id: 'kid', lane: 'layout', label: 'the sleeper', color: '#f6f4ee', wear: { top: 'stripes', hat: 'nightcap' }, from: 0, ...at(-0.3), acts: [['lie', -9, 9, { bed: 0.3 }], ['asleep', -9, 9]] },
+          { id: 'idea', lane: 'layout', label: 'the thought', from: 0, ...at(0.3, 0.52, 0.2, 0.2), thing: () => {}, color: '#ffe03d' },
+          { id: 'line-1', lane: 'type', text: 'It is *3:08*.', from: 0.35, to: 2.1, ...line(), color: '#f6f4ee', ease: 'pop' },
+          { id: 'line-2', lane: 'type', text: 'Good *night*.', from: 2.25, to: 20, ...line(), color: '#f6f4ee', ease: 'pop' },
+        ],
+        motion.film((g, t, p, cam) => {
+          const it = motion.spot(p.idea)
+          const drawn = (t + 0.12) / 0.8 // the room draws itself on the line that is left
+          cam.layer(g, 1, () => {
+            motion.sketch(drawn, 90, () => {
+              SET.window(g, 0.5, tall ? 0.78 : 0.86, 0.66, 0.66, () => {
+                cam.layer(g, 0.05, () => SET.stars(g, t, 30))
+                cam.layer(g, 0.12, () => SET.moon(g, 0.36, tall ? 1.15 : 1.4, 0.13))
+                cam.layer(g, 0.35, () => SET.town(g, { seed: 5, low: 0.5, high: 0.95, wide: 0.3 }))
+              })
+              SET.curtain(g, 0.12, tall ? 0.7 : 0.78, 0.2, 0.86, t)
+              SET.curtain(g, 0.88, tall ? 0.7 : 0.78, 0.2, 0.86, t, -1)
+              if (!tall || t < p.near.from) {
+                // in 9:16 the words stand here after the cut
+                SET.shelf(g, -0.46, 1.02, 0.78, 0)
+                SET.clock(g, -0.46, 1.02, '3:08', { w: 0.6, h: 0.32 })
+              }
+              SET.shelf(g, 1.5, 0.95, 0.7, 4)
+              SET.shelf(g, 1.5, 1.32, 0.7, 9)
+              SET.lamp(g, -1.62, 1.35, t)
+              SET.plant(g, 1.62, 0, 0.62, t)
+            })
+            motion.sketch(drawn * 1.6, 40, () => {
+              SET.table(g, -1.14, 0.38, 0.44)
+              SET.plant(g, -1.12, 0.38, 0.42, t)
+              SET.bed(g, -0.78, 1.4, 0.3)
+            })
+            motion.people(g, t, p, ['kid'])
+            motion.sketch(drawn * 1.6, 8, () => SET.blanket(g, -0.36, 0.6, 0.3, t, 0.13))
+            motion.stroke(g, motion.twang(-half - 1.6, half + 1.6, 0.02, t + 1.9, 0.17), { w: 0.03, color: p.idea.color, seed: 8, loose: 0 })
+            motion.mark(g, t, p, 'kid', 'zzz', -3, 9)
+            const breath = 0.05 * Math.sin((t * 2 * Math.PI) / 3.6)
+            const r = it.w / 2
+            motion.thought(g, t, { x: it.x, y: it.y + r * (0.86 + breath), r, turns: 6, sq: -0.12 + breath, look: [0, 0.1], open: smooth((t - 2.7) / 0.1) * (1 - smooth((t - 3.35) / 0.12)), color: p.idea.color, end: [[it.x + r * 1.15, it.y + r * 0.5], [it.x + r * 1.8, it.y + r * 0.2]] })
+          })
+          motion.say(g, t, p['line-1'])
+          motion.say(g, t, p['line-2'])
+        }),
+      )
+      window.ready = motion.ready
+      motion.still()
+    </script>
+  </body>
+</html>

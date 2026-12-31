@@ -1,0 +1,36 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="UTF-8" />
+    <title>If yours do</title>
+    <style>html, body { margin: 0; } canvas { display: block; }</style>
+  </head>
+  <body>
+    <canvas id="c" width="1920" height="1080"></canvas>
+    <script src="../kc-parts.js"></script>
+    <script src="../motion.js"></script>
+    <script>
+      const { at, move, told } = motion.page()
+      const { WHITE, GREY, DIM } = motion
+
+      window.TOTAL = 3.6
+      window.EVENTS = [{ name: 'dark', t: 0.9 }, { name: 'words', t: 1.75 }]
+      window.renderAt = kcParts(
+        [
+          { id: 'series', lane: 'type', draw: 'name', text: 'Night notice / 07', from: 0, left: true, ...at([70, 42, 400, 24, 13], [142, 300, 560, 44, 26], [80, 48, 500, 32, 20]), color: DIM },
+          { id: 'page', lane: 'type', draw: 'name', text: '02 / 06', from: 0, right: true, ...at([1010, 42, 200, 24, 13], [838, 300, 300, 44, 26], [900, 48, 300, 32, 20]), color: DIM },
+          { id: 'window', lane: 'layout', draw: 'window', label: 'window', from: 0, ...at([372, 170, 98, 80], [170, 700, 250, 205], [150, 270, 165, 135]) },
+          { id: 'clock', lane: 'layout', draw: 'clock', label: 'clock', from: 0, ...at([660, 172, 52, 52], [660, 720, 130, 130], [620, 280, 88, 88]) },
+          { id: 'lamp', lane: 'layout', draw: 'lamp', label: 'lamp', from: 0, ...at([740, 246, 156, 260], [790, 1090, 460, 767], [810, 480, 285, 475]), lit: [[0, 1], [0.9, 0]] },
+          { id: 'person', lane: 'layout', draw: 'seated', label: 'you', from: 0, ...at([470, 306, 130, 201], [180, 1270, 380, 589], [260, 595, 235, 364]) },
+          { id: 'ground', lane: 'layout', draw: 'ground', label: 'floor', from: 0, ...at([300, 510, 700, 12], [100, 1862, 1080, 20], [130, 962, 1020, 16]) },
+          { id: 'told-1', lane: 'type', draw: 'told', text: 'If yours do,', from: 0, to: 1.7, ...told(), color: WHITE },
+          { id: 'told-2', lane: 'type', draw: 'told', text: 'stay where you are.', from: 1.75, to: 3.5, ...told(), color: WHITE },
+        ],
+        motion.draw,
+      )
+      window.ready = motion.ready
+      motion.still()
+    </script>
+  </body>
+</html>

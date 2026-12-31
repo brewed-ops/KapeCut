@@ -1,0 +1,44 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="UTF-8" />
+    <title>A simple workflow</title>
+    <style>html, body { margin: 0; } canvas { display: block; }</style>
+  </head>
+  <body>
+    <canvas id="c" width="1920" height="1080"></canvas>
+    <script src="../kc-parts.js"></script>
+    <script src="../motion.js"></script>
+    <script>
+      const { at, move, told } = motion.page()
+      const { INK, SOFT, GREEN } = motion
+      const step = (i, art) => at([522 + i * 206, 330, 150 - (art === 'thinking' ? 38 : 0) - (art === 'script-page' ? 26 : 0)], [170 + i * 330, 1530, 280 - (art === 'thinking' ? 60 : 0) - (art === 'script-page' ? 30 : 0)], [470 + i * 235, 720, 190 - (art === 'thinking' ? 40 : 0) - (art === 'script-page' ? 24 : 0)], art)
+      const name = (i) => at([510 + i * 206, 508, 160, 44, 28], [150 + i * 330, 1890, 320, 80, 54], [450 + i * 235, 970, 220, 60, 38])
+
+      window.TOTAL = 2.25
+      window.EVENTS = [{ name: 'line', t: 0 }, { name: 'click', t: 1.05 }]
+      window.renderAt = kcParts(
+        [
+          { id: 'title', lane: 'type', draw: 'title', text: 'A SIMPLE WORKFLOW.', from: 0, ...at([95, 72, 760, 70, 58], [142, 330, 996, 120, 88], [95, 90, 1090, 90, 74]), color: INK },
+          { id: 'under', lane: 'layout', draw: 'line', label: 'line under the title', from: 0, over: 0.35, ...at([97, 132, 596, 16], [144, 436, 860, 16], [97, 174, 750, 16]), color: GREEN },
+          { id: 'page', lane: 'layout', draw: 'art', art: 'script-page', label: 'the script', from: 0, ...at([130, 268, 122], [170, 790, 260], [130, 330, 210], 'script-page') },
+          { id: 'name', lane: 'type', draw: 'words', text: 'Your words.\nYour pace.', left: true, from: 0, ...at([95, 446, 260, 90, 30], [520, 870, 600, 170, 62], [95, 640, 300, 130, 44]), color: SOFT },
+          { id: 'sheet', lane: 'layout', draw: 'frame', label: 'the page', from: 0, ...at([481, 176, 650, 402], [110, 1230, 1060, 780], [420, 330, 780, 760]), thick: 2.4, color: INK },
+          { id: 'sheet-title', lane: 'type', draw: 'title', middle: true, text: 'One page is enough', from: 0, ...at([500, 212, 612, 60, 44], [150, 1300, 980, 100, 80], [450, 420, 720, 80, 62]), color: INK },
+          { id: 'rule', lane: 'layout', draw: 'line', label: 'line on the page', from: 0, ...at([512, 288, 588, 10], [160, 1440, 960, 10], [460, 560, 700, 10]), thick: 1.2, color: '#b9b7b0' },
+          { id: 'step-1', lane: 'layout', draw: 'art', art: 'script-page', label: 'write', from: 0, ...step(0, 'script-page') },
+          { id: 'step-2', lane: 'layout', draw: 'art', art: 'thinking', label: 'draw', from: 0.3, ...step(1, 'thinking'), ease: 'pop' },
+          { id: 'step-3', lane: 'layout', draw: 'art', art: 'clapper', label: 'play', from: 0.6, ...step(2, 'clapper'), ease: 'pop' },
+          { id: 'name-1', lane: 'type', draw: 'words', text: 'Write', from: 0, ...name(0), color: INK },
+          { id: 'name-2', lane: 'type', draw: 'words', text: 'Draw', from: 0.3, ...name(1), color: INK, ease: 'calm' },
+          { id: 'name-3', lane: 'type', draw: 'words', text: 'Play', from: 0.6, ...name(2), color: INK, ease: 'calm' },
+          { id: 'pointer', lane: 'layout', draw: 'pointer', label: 'the pointer', from: 0, ...move(at([380, 590, 22, 28], [980, 2060, 44, 56], [330, 1000, 32, 40]), at([448, 560, 22, 28], [1010, 1800, 44, 56], [1060, 930, 32, 40]), 0.1, 1) },
+          { id: 'told', lane: 'type', draw: 'words', text: 'and a simple workflow.', from: 0.1, to: 1.77, ...told(), color: SOFT },
+        ],
+        motion.draw,
+      )
+      window.ready = motion.ready
+      motion.still()
+    </script>
+  </body>
+</html>

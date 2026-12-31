@@ -1,0 +1,37 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="UTF-8" />
+    <title>A strong hook, a clear story</title>
+    <style>html, body { margin: 0; } canvas { display: block; }</style>
+  </head>
+  <body>
+    <canvas id="c" width="1920" height="1080"></canvas>
+    <script src="../kc-parts.js"></script>
+    <script src="../motion.js"></script>
+    <script>
+      const { at, move, told, tall } = motion.page()
+      const { INK, SOFT } = motion
+      const small = at([748, 226, 196], [480, 1330, 620], [760, 420, 380], 'note')
+      const large = at([697, 148, 333], [190, 890, 900], [610, 330, 570], 'note')
+
+      window.TOTAL = 2.85
+      window.EVENTS = [{ name: 'arrow', t: 0.1 }, { name: 'the note comes near', t: 1.5 }, { name: 'pencil', t: 1.6 }]
+      window.renderAt = kcParts(
+        [
+          { id: 'title-1', lane: 'type', draw: 'title', text: 'A STRONG HOOK.', from: 0, to: 1.5, ...at([95, 96, 740, 70, 58], [142, 330, 996, 120, 88], [95, 90, 1090, 90, 74]), color: INK },
+          { id: 'bulb', lane: 'layout', draw: 'art', art: 'bulb', label: 'the idea', from: 0, to: 1.5, ...at([137, 277, 157], [170, 790, 420], [130, 470, 320], 'bulb') },
+          { id: 'arrow', lane: 'layout', draw: 'arrow', label: 'arrow', from: 0.1, to: 1.5, over: 0.4, ...at([343, 350, 254, 46], [680, 940, 260, 350], [490, 600, 230, 60]), down: tall, color: INK },
+          { id: 'title-2', lane: 'type', draw: 'title', text: 'A CLEAR\nSTORY.', from: 1.5, ...at([95, 246, 480, 160, 62], [142, 330, 996, 212, 88], [95, 90, 480, 200, 80]), color: INK },
+          { id: 'note', lane: 'layout', draw: 'art', art: 'note', text: 'What if...?', from: 0, ...move(small, large, 1.5, 1.8) },
+          { id: 'pencil', lane: 'layout', draw: 'pencil', label: 'the pencil', from: 1.6, over: 0.8, ...at([735, 352, 250, 92], [300, 1440, 670, 250], [676, 678, 428, 158]) },
+          { id: 'told-1', lane: 'type', draw: 'words', text: 'Just a strong hook,', from: 0.2, to: 1.4, ...told(), color: SOFT },
+          { id: 'told-2', lane: 'type', draw: 'words', text: 'a clear story,', from: 1.6, to: 2.62, ...told(), color: SOFT },
+        ],
+        motion.draw,
+      )
+      window.ready = motion.ready
+      motion.still()
+    </script>
+  </body>
+</html>

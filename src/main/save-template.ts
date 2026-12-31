@@ -216,6 +216,7 @@ export async function stageTemplate(own: string, project: string, given: Pick, l
       kinds: old?.kinds ?? ['yours'],
       goodFor: old?.goodFor ?? 'Videos that should look like this one',
       bring: old?.bring ?? 'Your words',
+      ...(old?.credit && { credit: old.credit }),
       colors: colors.length ? colors : ['#000000'],
       formats: [formatOf(film.size)],
     }

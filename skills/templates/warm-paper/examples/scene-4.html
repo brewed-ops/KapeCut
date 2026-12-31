@@ -1,0 +1,33 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="UTF-8" />
+    <title>Fifteen minutes later</title>
+    <style>html, body { margin: 0; } canvas { display: block; }</style>
+  </head>
+  <body>
+    <canvas id="c" width="1920" height="1080"></canvas>
+    <script src="../kc-parts.js"></script>
+    <script src="../motion.js"></script>
+    <script>
+      const { at, told } = motion.page()
+      const { INK, DUST } = motion
+
+      window.TOTAL = 2.9
+      window.EVENTS = [{ name: 'the hands run', t: 0.2 }]
+      window.renderAt = kcParts(
+        [
+          { id: 'paper', lane: 'layout', draw: 'paper', label: 'the paper', from: 0 },
+          { id: 'clock', lane: 'layout', draw: 'clock', label: 'the clock', from: 0, time: [[8.083, 0.2], [8.333, 1.5]], ...at([156, 208, 330, 289], [190, 830, 900, 788], [330, 330, 620, 543]) },
+          { id: 'title', lane: 'type', draw: 'title', text: '15 MINUTES LATER', from: 0, ...at([520, 172, 500, 76, 68], [142, 330, 996, 116, 108], [90, 96, 1100, 100, 90]), color: INK },
+          { id: 'arrow', lane: 'layout', draw: 'arrow', label: 'time goes by', from: 0.25, over: 1.1, ...at([516, 330, 486, 34], [240, 1720, 800, 60], [300, 940, 680, 40]), ways: [[0, 0.6], [0.5, 0.2], [1, 0.6]], color: '#9c7f6c' },
+          { id: 'small', lane: 'type', draw: 'title', text: 'and still no keys', from: 1.2, ...at([520, 440, 480, 54, 44], [240, 1810, 800, 110, 88], [300, 1010, 680, 80, 64]), color: DUST, ease: 'calm' },
+          { id: 'told', lane: 'type', draw: 'label', text: 'Fifteen minutes later...', from: 0.2, to: 2.7, ...told(), color: '#38382f' },
+        ],
+        motion.draw,
+      )
+      window.ready = motion.ready
+      motion.still()
+    </script>
+  </body>
+</html>
