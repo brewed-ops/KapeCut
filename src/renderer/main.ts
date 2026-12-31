@@ -1,5 +1,5 @@
-import { clipName, nameClips } from './viewer/clip-name'
-import { keepHand, NO_SCENES, parseProject, parseStart, projectUrl, type Project, type Size, type Start } from './viewer/project'
+import { clipName, isTwin, nameClips } from './viewer/clip-name'
+import { keepHand, NEWER, NO_SCENES, parseProject, parseStart, projectUrl, type Project, type Size, type Start } from './viewer/project'
 import { filmBeats } from './viewer/events'
 import { filmParts, fullColour, partsOn, type FilmPart, type Part } from './viewer/parts'
 import { createEdits, editKey, merge, valuesAt, withChanges, type EditChanges, type Edits, type SceneEdits } from './viewer/edits'
@@ -1353,7 +1353,7 @@ async function openProject(dir: string, opened: Project & { name: string }, path
   // The Style's own examples are not the film's. Each page is read once, and again when it was saved.
   const isScene = new Map<string, Promise<boolean>>()
   const findSpare = async (listed: string[]) => {
-    const found = listed.filter((f) => /\.html?$/i.test(f) && !f.startsWith('style/') && !pages.files().includes(f))
+    const found = listed.filter((f) => /\.html?$/i.test(f) && !f.startsWith('style/') && !pages.files().includes(f) && !isTwin(f, pages.files()))
     const read = (f: string) => {
       const is: Promise<boolean> = fetch(projectUrl(f), { cache: 'no-store' }).then((r) => (r.ok ? r.text() : Promise.reject(new Error(r.statusText)))).then((page) => /\brenderAt\b/.test(page))
         .catch(() => (isScene.get(f) === is && isScene.delete(f), false)) // not known: asked again next time
@@ -1685,7 +1685,7 @@ const may = stageUse(exporting, () => onStage)
 let onStage: OnStage // set as a Project opens
 
 const titleOf = (page: string) => page.replace(/^.*\//, '').replace(/\.html$/, '').replace(/[-_]+/g, ' ')
-const projectFix = (error: string): Fix => ({ plain: 'Something in your film is broken, so it cannot be shown as it is now.', ask: brokenAsk('project.json', error) })
+const projectFix = (error: string): Fix | undefined => error === NEWER ? undefined : ({ plain: 'Something in your film is broken, so it cannot be shown as it is now.', ask: brokenAsk('project.json', error) })
 onOurs(menusChanged)
 let copyFailed = () => {} // takes that off the header's line
 // Connect and the fix prompt: a failed copy says why in the header's message line, beside the other "could not"

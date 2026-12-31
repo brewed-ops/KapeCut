@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto'
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
@@ -77,6 +78,11 @@ describe('putIn', () => {
 })
 
 describe('the page of a clip or a photo', () => {
+  it('is, without a cut-out, the very page KapeCut 0.2.2 wrote', () => {
+    const hash = (mine: object) => createHash('sha256').update(ownPage({ ...beach, ...mine }, 'x', START.size)).digest('hex').slice(0, 16)
+    expect([hash({}), hash(cat)]).toEqual(['485d1da3463c1d00', 'f450eb5f8052074a'])
+  })
+
   /** The addresses a page asks for its file at. */
   const asked = (page: string) => {
     const lines = page.match(/^ *const (FILE|AT) = .*$/gm)!.join('\n')
@@ -107,7 +113,7 @@ it('shows a clip without what is behind its speaker, and with it again: its voic
   const dir = project(START)
   await putIn(dir, { mine: [beach], index: 0, at: 0 }, new Map([['beach.mp4', 'beach.voice.flac']]), HELPER)
   const film = read(dir)
-  film.scenes = [{ file: 'beach.html', from: 1, to: 4, speed: 1.5 }]
+  film.scenes = [{ file: 'beach.html', from: 1.1, to: 3.3, speed: 1.5, join: { kind: 'fade', length: 0.4 }, effects: [{ kind: 'tape', from: 1.2, to: 3 }] }]
   film.audio[0] = { ...film.audio[0], volume: 0.4, muted: true, paced: true }
   writeFileSync(join(dir, 'project.json'), JSON.stringify(film))
   const edits = { version: 1, scenes: { 'beach.html': { clip: { zoom: 2, x: 10 }, ground: { opacity: 0 } } } }
@@ -121,7 +127,8 @@ it('shows a clip without what is behind its speaker, and with it again: its voic
   await swap('beach.html', { ...beach, cut }, 'Cut out the speaker')
   const now = read(dir)
   const page = now.scenes[0].file
-  expect(page).not.toBe('beach.html')
+  expect(page).toBe('beach.cut-out.html')
+  expect(readFileSync(join(dir, page), 'utf8')).toContain('"label":"beach"') // its name on the Timeline and in the panel
   expect(now).toEqual({ ...film, scenes: [{ ...film.scenes[0], file: page }], audio: [{ ...film.audio[0], scene: page }] })
   expect(JSON.parse(readFileSync(join(dir, 'edits.json'), 'utf8')).scenes[page]).toEqual(edits.scenes['beach.html'])
   expect(readFileSync(join(dir, page), 'utf8')).toContain(`window.CLIP.cut = { file: "${cut.file}", from: 0.5, to: 4.5 }`)
@@ -129,6 +136,7 @@ it('shows a clip without what is behind its speaker, and with it again: its voic
 
   await swap(page, beach, 'Put the background back')
   const back = read(dir)
+  expect(back.scenes).toEqual([{ ...film.scenes[0], file: 'beach.with-background.html' }])
   expect(readFileSync(join(dir, back.scenes[0].file), 'utf8')).not.toContain('CLIP.cut')
   expect(back.audio).toEqual([{ ...film.audio[0], scene: back.scenes[0].file }])
 })

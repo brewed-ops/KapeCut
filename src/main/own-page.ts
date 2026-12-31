@@ -50,6 +50,9 @@ ${AT}
 ${cut ? `      // The speaker without what is behind them, for these seconds of the clip. Before and after, the clip is shown as it is.
       const CUT = (window.CLIP.cut = { file: ${text(cut.file)}, from: ${cut.from}, to: ${cut.to} })
       const isCut = (t) => t > CUT.from - 0.02 && t < CUT.to
+      // A KapeCut from before cut-outs would leave every picture of the speaker standing under the next. It says so in the picture, and its Export stops.
+      const TOO_OLD = ['The speaker of this clip', 'is cut out. This KapeCut', 'is too old to show that.', 'Update KapeCut, then', 'open the film again.']
+      const tooOld = !kcVideo.seeThrough
 ` : ''}      const query = new URLSearchParams(location.search)
       const scale = Number(query.get('scale')) > 0 ? Number(query.get('scale')) : 1
       c.width = 2 * Math.round((W * scale) / 2)
@@ -64,7 +67,7 @@ ${
 ${
         cut
           ? `      const speaker = kcVideo(CUT.file.split('/').map(encodeURIComponent).join('/'))
-      window.ready = Promise.all([video.ready, speaker.ready]).catch(gone)
+      window.ready = tooOld && window.frameElement?.className === 'export' ? Promise.reject(new Error(TOO_OLD.join(' '))) : Promise.all([video.ready, speaker.ready]).catch(gone)
       const pictureAt = (t) => (isCut(t) ? speaker : video).frameAt(t)`
           : `      window.ready = fetch(AT, { method: 'HEAD' }).then((r) => (r.ok ? video.ready : gone()))
       const pictureAt = (t) => video.frameAt(t)`
@@ -105,7 +108,16 @@ ${parts.map((p) => `        ${text(p)},`).join('\n')}
         g.imageSmoothingQuality = 'medium'
         g.fillStyle = ground.color
         g.fillRect(0, 0, W, H)
-        const all = it.on && it.opacity === 1 && it.turn === 0 && it.x <= 0 && it.y <= 0 && it.x + it.w >= W && it.y + it.h >= H
+${cut ? `        if (tooOld) {
+          const size = Math.min(W, H) / 16
+          g.fillStyle = '#000000'
+          g.fillRect(0, 0, W, H)
+          g.fillStyle = '#ffffff'
+          g.font = \`600 \${size}px sans-serif\`
+          g.textAlign = 'center'
+          return TOO_OLD.forEach((line, i) => g.fillText(line, W / 2, H / 2 + (i - 1.5) * size * 1.4))
+        }
+` : ''}        const all = it.on && it.opacity === 1 && it.turn === 0 && it.x <= 0 && it.y <= 0 && it.x + it.w >= W && it.y + it.h >= H
         if (!all && ground.opacity > 0${cut ? ' && !isCut(t)' : ''}) {
           g.globalAlpha = ground.opacity
           g.drawImage(softly(p), 0, 0, W, H)

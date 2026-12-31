@@ -4,6 +4,7 @@ import { basename, extname, join, relative, resolve, sep } from 'node:path'
 import { isDeepStrictEqual as same } from 'node:util'
 import { HAND_KEYS, parseProject, parseStart, whyKept, type Audio, type HandKey, type SceneEntry } from '../renderer/viewer/project'
 import { editKey, withChanges } from '../renderer/viewer/edits'
+import { firstPage, twinName } from '../renderer/viewer/clip-name'
 import { fileOf, plainEntry, stripOf } from '../renderer/viewer/strips'
 import { OVER } from '../renderer/over/over'
 import { following, type InTime } from '../renderer/timeline/following'
@@ -283,16 +284,16 @@ const isMine = (dir: string, m: unknown): m is Mine => {
   const there = (f: unknown) => typeof f === 'string' && !!f && staysUnder(dir, join(dir, f)) && !!statSync(join(dir, f), { throwIfNoEntry: false })?.isFile()
   return there(file) && (cut === undefined || (there(cut?.file) && [cut.from, cut.to].every(Number.isFinite))) && [width, height].every((n) => Number.isFinite(n) && n! > 0) && Number.isFinite(seconds) && seconds! >= 0
 }
-/** A page of its own for this clip or photo, under the first name like it that is free. */
-async function writePage(dir: string, mine: Mine, size: { w: number; h: number }): Promise<string> {
-  const base = basename(mine.file, extname(mine.file)) || 'clip'
+/** A page of its own for this clip or photo, under the first name like it that is free. twinOf: the page that showed the very same clip, whose name on screen it keeps. */
+async function writePage(dir: string, mine: Mine, size: { w: number; h: number }, twinOf?: string): Promise<string> {
+  const base = twinOf ? twinName(twinOf, !!mine.cut) : basename(mine.file, extname(mine.file)) || 'clip'
   for (let n = 1; n < 1000; n++) {
     const name = n === 1 ? base : `${base}-${n}`
     const path = join(dir, `${name}.html`)
     if (await lstat(path).catch(() => null)) continue
     markCopied(path) // the app's work, not the Agent's
     try {
-      await writeFile(path, ownPage(mine, name, size), { flag: 'wx' }).catch((e) => (e.code === 'EEXIST' ? Promise.reject(e) : orGone(path, Promise.reject(e))))
+      await writeFile(path, ownPage(mine, twinOf ? firstPage(name + '.html').slice(0, -5) : name, size), { flag: 'wx' }).catch((e) => (e.code === 'EEXIST' ? Promise.reject(e) : orGone(path, Promise.reject(e))))
       return `${name}.html`
     } catch (e) {
       if ((e as NodeJS.ErrnoException).code !== 'EEXIST') throw e
@@ -389,14 +390,14 @@ export function swapClip(dir: string, given: unknown, voices: ReadonlyMap<string
     let [by, before, after]: [number, Record<string, unknown>, Record<string, unknown>] = [0, {}, {}]
     try {
       const { size } = parseProject(JSON.parse(await readText(join(dir, PROJECT))))
-      page = await writePage(dir, mine, size)
+      page = await writePage(dir, mine, size, it && old)
       const own = parts.edits.scenes[editKey(old)]
       const kept = it ? own : swapEdits(own, { ...was!, photo: was!.photo === true }, mine, size)
       let nextParts: HandEdits | undefined
       await editProject(dir, (json) => {
         const { scenes, audio } = parseProject(json)
         if (!scenes[index!] || fileOf(scenes[index!]) !== old) throw new Error('The film changed meanwhile. Look at it, then try again')
-        const swapped = swapEntry(scenes[index!], { ...was!, photo: was!.photo === true }, mine, page)
+        const swapped = it ? { entry: { ...stripOf(scenes[index!]), file: page }, by: 0 } : swapEntry(scenes[index!], { ...was!, photo: was!.photo === true }, mine, page)
         by = swapped.by
         const { hand, ...moved } = json.soundFollows ? following(json as InTime, [{ at: at!, by }], parts.edits.scenes[OVER]) : ({} as ReturnType<typeof following>)
         nextParts = kept || hand ? { ...parts.edits, scenes: { ...parts.edits.scenes, ...(kept && { [editKey(page)]: kept }), ...(hand && { [OVER]: hand }) } } : undefined
