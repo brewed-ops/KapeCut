@@ -57,6 +57,12 @@ test('not one that holds another film: on the list, on a disk that is away, or f
   await expect(look(dir)).rejects.toThrow('“Three”')
 })
 
+test('nor when that other film is away and on the list by another name of this folder', async () => {
+  const dir = film('Many')
+  symlinkSync(dir, join(root, 'Way'), 'junction')
+  await expect(look(dir, { films: [join(root, 'Way', 'gone', 'Two')] })).rejects.toThrow('“Two”')
+})
+
 test('not a folder of files without a film, and not one that is gone', async () => {
   const dir = film('Clips')
   rmSync(join(dir, 'project.json'))

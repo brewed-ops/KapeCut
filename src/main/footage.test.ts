@@ -48,7 +48,7 @@ describe.skipIf(skip)('taking the clips of the user', { timeout: 60_000 }, () =>
     ff('-f', 'lavfi', '-i', 'color=red:s=32x32', '-frames:v', '1', at('photo.jpg'))
     ff('-i', at('talk.mp4'), '-c', 'copy', at('stream.ts'))
     // A stream in pieces, as a site sends it: its times are those of the whole stream.
-    ff(...flashes('30', 9), ...h264, '-g', '90', '-c:a', 'aac', '-f', 'hls', '-hls_time', '3', '-hls_segment_type', 'fmp4', '-hls_playlist_type', 'vod', at('all.m3u8'))
+    ff(...flashes('30', 9), ...h264, '-g', '90', '-c:a', 'aac', '-f', 'hls', '-hls_time', '3', '-hls_segment_type', 'fmp4', '-hls_playlist_type', 'vod', at('all.m3u8').replaceAll('\\', '/')) // its pieces go beside it only by a path with these
     writeFileSync(at('text.mp4'), 'only words')
     writeFileSync(at('empty.mov'), '')
     writeFileSync(at('half.mp4'), readFileSync(at('talk.mp4')).subarray(0, 2000))

@@ -6,6 +6,16 @@ import { inside } from '../file-under'
 
 const MOST = 100_000 // files looked at
 
+/** The real name of a path. What of it is not there now, as on a disk that is not plugged in, stays as it is written: Windows has two names for one folder, and a link may lead to it. */
+function realOf(path: string): string {
+  try {
+    return realpathSync.native(path)
+  } catch {
+    const up = dirname(path)
+    return up === path ? path : join(realOf(up), basename(path))
+  }
+}
+
 /**
  * Whether a film's folder may go to the trash (ADR 0034), looked at as it is now: what goes with it, or a throw that says why not. The trash can give it back, but the
  * user may not notice for weeks, so whatever is not surely one film and nothing else stays.
@@ -22,12 +32,8 @@ export async function lookToDelete(dir: string, { knows, keep, films }: { knows:
   if (!film?.isFile()) throw new Error('There is no film in this folder, only files. KapeCut leaves it alone')
   const root = realpathSync.native(dir)
   const holds = (other: string) => {
-    try {
-      const real = realpathSync.native(other)
-      return real === root || inside(root, real)
-    } catch {
-      return inside(root, other) // on a disk that is not plugged in
-    }
+    const real = realOf(other)
+    return real === root || inside(root, real)
   }
   if (dirname(root) === root || lstatSync(dirname(root)).dev !== found.dev || keep.some(holds)) throw new Error('This film lies loose in a folder with your other things, so KapeCut leaves it alone')
   const other = films.find((f) => f !== dir && holds(f))

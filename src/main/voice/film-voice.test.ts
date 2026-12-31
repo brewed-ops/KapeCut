@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process'
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, utimesSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { delimiter, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -207,6 +207,7 @@ test('too few characters: nothing is said, it is told in plain words, and Go on 
 test('a long film is asked about before a character is used', async () => {
   put('line.txt', 'word '.repeat(190))
   brief({ captions: false })
+  utimesSync(join(project, '.kapecut/brief.json'), 1, 1) // the plan is surely the later one: written at the same moment it is an old one
   may = false
   put('.kapecut/plan.json', JSON.stringify({ version: 1, scenes: [1, 2].map((n) => ({ file: `${n}.html`, seconds: 2, line: `${n} ${'word '.repeat(190)}` })) }))
   await make()
