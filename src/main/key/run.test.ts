@@ -220,3 +220,16 @@ test('what a service means by its words', () => {
   expect(why(418, 'odd')).toBe('unknown')
   expect(wordsOf('<html><b>Bad</b> gateway</html>')).toBe('Bad gateway')
 })
+
+test('KapeCut’s own tools: done by it and not told twice, the same page again and again ends the run, and a study has none', async () => {
+  const did: string[] = []
+  const hands = async (name: string) => (did.push(name), { text: `page ${did.length}`, ok: true }) // never the same words, as a page's marks differ
+  await serve((_b, n) => (n < 20 ? uses([['open_page', { url: 'https://coffee.test/' }]]) : says('Done')))
+  expect(await run({ hands }).ended).toMatchObject({ kind: 'failed', reason: 'settings' })
+  expect(did.length).toBeLessThan(9)
+  expect(heard.filter((e) => e.kind === 'does')).toEqual([])
+  await chat.close()
+  await serve([says('Done')])
+  await run({ job: 'study' }).ended
+  expect(JSON.stringify(chat.asked[0].body)).not.toContain('open_page')
+})

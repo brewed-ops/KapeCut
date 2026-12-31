@@ -20,11 +20,14 @@ New here? Watch the [step by step tutorial](https://www.youtube.com/watch?v=CmYv
 2. **Pick how to begin.**
    - **Follow a video**: drop in a video you like, and your own files. KapeCut measures its cuts, moves and colours, your
      AI describes what happens, and your film takes its pace and look. Nothing of that video goes into yours.
-   - **From scratch**: say in your own words what it is about. Pick a look, or let your AI pick.
+   - **From scratch**: say in your own words what it is about. Name your website, and your AI takes your real logo, photos and facts
+     from it. Pick a look, or let your AI pick.
    - **Your files**, for both: photos, a logo, music, clips, fonts. Drop them in, a whole folder too, or add them later in the
      Library. Your AI uses them as they are.
    - **A voice**, for both: none, your own recording, or a voice of your ElevenLabs account, your own copied one too. Your AI writes
      the lines, KapeCut has them spoken and sets each Scene to them, with captions. It is remembered for your next film.
+   - **A skill**, for both, and later in the box under the picture: directions for your AI in a folder with a `SKILL.md`, such as a
+     look or a way to tell a story. **Add a skill** takes one from your computer, a file or a drop. Add only ones from people you trust.
 3. **Captions**, if you talk in your clips or in a voice recording. KapeCut asks once.
 4. **Start.** The AI that will do the work is named beside it, and **Change** takes the other one. The first time you sign in on its maker's page. KapeCut never sees your password.
 5. **Watch it being built.** Each part shows up as soon as it is done. KapeCut then checks the film and has your AI put
@@ -91,14 +94,14 @@ meanwhile. Without internet it says so: click **Try again** when you are back on
 
 Captions from what you say in your clips and voice recordings need one more download, almost 600 MB. KapeCut asks you
 first, and gets nothing when you say no. It listens on your computer, so the sound stays there. Your AI gets
-the words as text, still pictures from your clips, and your photos and logo.
+the words as text, still pictures from your clips, and your photos and logo. It can also look things up on the web.
 
 Your film is made by your own AI. You pick it when you first press **Start**:
 
 - **ChatGPT, Claude** and **Google**: KapeCut gets what it needs from the maker and opens the sign-in page. Claude needs a paid
   plan; with ChatGPT a free account may be enough. What your AI does counts towards your plan. Google decides what is allowed with a Google account,
   and may use what you send to improve its products. What you set up in Google's Antigravity yourself (hooks, servers, rules) stays out of KapeCut.
-- **Use an API key**: DeepSeek, Gemini, OpenRouter, Grok, or any other service that speaks the same language as OpenAI's chat completions, also one on
+- **Use an API key**: DeepSeek, Gemini, Qwen, OpenRouter, Grok, or any other service that speaks the same language as OpenAI's chat completions, also one on
   your own computer, like Ollama or LM Studio. You paste a key that you make on their website, and most are paid per use. Gemini has some free use, in which
   Google may use what you send to improve its products. You type the key in a window of its own, which no film can read. It is kept encrypted by your system and goes to that service only. Where the
   system cannot do that, KapeCut forgets it when you close it. Not every model sees pictures: KapeCut says so before you start.

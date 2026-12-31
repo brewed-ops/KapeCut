@@ -1,0 +1,53 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="UTF-8" />
+    <title>Three times no</title>
+    <style>html, body { margin: 0; } canvas { display: block; }</style>
+  </head>
+  <body>
+    <canvas id="c" width="1920" height="1080"></canvas>
+    <script src="../kc-parts.js"></script>
+    <script src="../motion.js"></script>
+    <script src="../figure.js"></script>
+    <script src="../things.js"></script>
+    <script>
+      const { tall, film } = motion.page()
+      const { mix, line, e, into, keys, a, box, at, poly } = motion
+      const { POSES, person, crowd } = figure
+      const { letter, cross, pages, stamp } = things
+      window.TOTAL = 3.35
+      window.EVENTS = [{ name: 'the letter is crossed out', t: 0.35 }, { name: 'the stamp comes down', t: 0.72 }]
+      window.renderAt = kcParts(
+        [
+          { id: 'crowd', lane: 'layout', label: 'the crowd', from: 0, ...(tall ? box(960, -80, 1080, 640) : box(320, 540, 640, 1080)) },
+          { id: 'letter', lane: 'layout', label: 'the letter', from: 0, ...(tall ? box(960, 500, 1080, 480) : box(960, 540, 640, 1080)) },
+          { id: 'stamp', lane: 'layout', label: 'the stamp', from: 0, ...(tall ? box(960, 1110, 1080, 740) : box(1600, 540, 640, 1080)) },
+        ],
+        film((t, p) => {
+          a.b(-600, -900, 3200, 3000, '#000')
+          // three slanted fields; when it ends they all fall into one point
+          const away = into(t, 2.85, 3.3)
+          a.at(mix(0, 960, away), mix(0, 540, away), 1 - 0.94 * away, 0, () => {
+            const field = (part, mid, k, draw, i) => {
+              const [x, y] = at(part)
+              const s = tall
+                ? poly([[420, y - part.h / 2 + (i ? 20 : -20)], [1500, y - part.h / 2 - 20], [1500, y + part.h / 2 - 20], [420, y + part.h / 2 + 20]])
+                : poly([[x - 320 + (i ? 52 : 0), 0], [x + 320 + (i < 2 ? 52 : 0), 0], [x + 320 - (i < 2 ? 40 : 0), 1080], [x - 320 - (i ? 40 : 0), 1080]])
+              a.clip(s, () => a.at(x, y, k, 0, () => a.at(-mid[0], -mid[1], 1, 0, draw)))
+            }
+            field(p.crowd, tall ? [340, 600] : [320, 540], tall ? 1.05 : 1, () => crowd(t, () => person(340, 716, 0.9, keys(t, [0, POSES.stand], [0.75, POSES.stand], [0.95, POSES.point], [2, POSES.point], [2.3, POSES.stand]), t < 0.7 ? 'calm' : t < 2.1 ? 'angry' : 'lost', { look: 0.3 })), 0)
+            field(p.letter, tall ? [960, 536] : [960, 540], tall ? 1.15 : 1, () => { letter(960, 536); cross(960, 536, line(t, 0.12, 0.6)) }, 1)
+            const hit = keys(t, [0.5, 0], [0.72, 1], [0.95, 1], [1.3, 0])
+            field(p.stamp, tall ? [1610, 540] : [1600, 540], tall ? 1.08 : 1, () => { pages(); cross(1590, 600, t > 0.74 ? 1 : 0, 190, 160); stamp(hit) }, 2)
+            if (tall) { a.l([[420, 260], [1500, 220]], 13, '#6455a8'); a.l([[420, 760], [1500, 720]], 13, '#6455a8') }
+            else for (const x of [640, 1280]) a.l([[x + 52, 0], [x - 40, 1080]], 13, '#6455a8')
+          })
+          const come = e(t, 2.6, 2.85)
+          a.see(come, () => person(960, 990, 1.82, 'despair', 'cry', { thick: 1.3, edge: 4 }))
+        }),
+      )
+      window.ready = motion.ready(motion.letters('What If', 'anton.woff2'))
+    </script>
+  </body>
+</html>

@@ -30,4 +30,5 @@
 #follow .speaks p { margin: 0; overflow-wrap: anywhere; }
 #follow .speaks button { flex: none; padding: 6px 0; border: 0; background: none; color: var(--text); font: 400 14px/var(--lead-label) var(--sans); text-decoration: underline; text-underline-offset: 4px; }
 #follow[data-way='scratch'] .speaks { margin-top: 12px; }
+#follow[data-way='scratch'] .speaks + .speaks { margin-top: 0; }
 #follow[data-way='scratch'] .speaks + .look { margin-top: 0; }

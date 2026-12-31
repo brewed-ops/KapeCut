@@ -1,0 +1,11 @@
+{
+  "version": 1,
+  "name": "Day by Day",
+  "line": "You are the one in the yellow cap. A day counter runs in the corner, something goes wrong, and one small choice decides tomorrow.",
+  "kinds": ["stickman", "story", "teaser", "social"],
+  "goodFor": "Survival stories, what-would-you-do questions, habits and challenges told day by day",
+  "bring": "The place, what goes wrong on day 1, and the choice at the end",
+  "colors": ["#3c7480", "#e9aa39", "#328989", "#c3452a", "#cdb797", "#201712"],
+  "formats": ["16:9", "9:16"],
+  "credit": "Stickman Video Director contributors, MIT"
+}

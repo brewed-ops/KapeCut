@@ -1,0 +1,10 @@
+{
+  "version": 1,
+  "name": "Loose end",
+  "line": "White lines on black: a figure in a nightcap meets a thought that grows each time it is looked at, until somebody pulls its loose end.",
+  "kinds": ["stickman", "story", "explainer", "social"],
+  "goodFor": "What goes on in a head: worry, habits, sleep, money, a decision",
+  "bring": "One feeling or problem in a few lines, or your voice telling it",
+  "colors": ["#0b0b0f", "#f6f4ee", "#ffe03d", "#8d8d99"],
+  "formats": ["16:9", "9:16", "1:1"]
+}

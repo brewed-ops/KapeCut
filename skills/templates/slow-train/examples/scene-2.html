@@ -1,0 +1,38 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="UTF-8" />
+    <title>Close</title>
+    <style>html, body { margin: 0; } canvas { display: block; }</style>
+  </head>
+  <body>
+    <canvas id="c" width="1920" height="1080"></canvas>
+    <script src="../kc-parts.js"></script>
+    <script src="../motion.js"></script>
+    <script src="../figure.js"></script>
+    <script src="../station.js"></script>
+    <script>
+      const { film } = motion.page()
+      const { e, keys, a, box, at } = motion
+      const { near, alerts } = figure
+      window.TOTAL = 1.55
+      window.EVENTS = [{ name: 'red all round it', t: 0.2 }, { name: 'the thumb lifts', t: 1.1 }]
+      window.renderAt = kcParts(
+        [
+          { id: 'camera', lane: 'camera', label: 'the camera', from: 0, see: [960, 540], go: { zoom: 1.03 }, narrow: { see: [1130, 560], zoom: 0.68, go: { zoom: 0.71 } } },
+          { id: 'near', lane: 'layout', label: 'the phone', from: 0, ...box(742, 592, 560, 800) },
+        ],
+        film((t, p) => {
+          a.b(-800, -1200, 3600, 3600, a.grad(0, -400, 0, 1300, '#84a8a3', '#8fb1ab', '#86a9a4'))
+          const [x, y, k] = at(p.near, 560)
+          a.at(x, y, k, 0, () => a.at(-742, -592, 1, 0, () => {
+            const calm = 1 - e(t, 1.05, 1.5)
+            a.see(0.2 + 0.8 * calm, () => alerts(t + 0.3, [[356, 206, 72, 'dot', 0], [298, 408, 23, 'dot', 0.1], [360, 630, 92, 'dot', 0], [440, 900, 84, 'down', 0.15], [968, 170, 84, 'up', 0.1], [1060, 416, 86, 'dot', 0], [1120, 670, 74, 'down', 0.2]], true))
+            near(t, 1, { lid: keys(t, [0.2, 0], [0.45, 1], [0.95, 1], [1.15, 0]), up: e(t, 1.05, 1.3) })
+          }))
+        }),
+      )
+      window.ready = motion.ready()
+    </script>
+  </body>
+</html>

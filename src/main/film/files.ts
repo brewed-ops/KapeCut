@@ -45,6 +45,11 @@ export async function noScenes(project: string) {
   const { scenes } = fieldsOf(json)
   return !scenes || (Array.isArray(scenes) && !scenes.length)
 }
+/** The film's size, null while project.json does not say. */
+export async function sizeOf(project: string): Promise<{ w: number; h: number } | null> {
+  const { w, h } = fieldsOf(fieldsOf(await readJson(join(project, 'project.json'))).size)
+  return typeof w === 'number' && typeof h === 'number' && w > 0 && h > 0 ? { w, h } : null
+}
 /** The files of the Scenes in the film now, none while project.json cannot be read. */
 export async function scenesNow(project: string): Promise<string[]> {
   const list = fieldsOf(await readJson(join(project, 'project.json'))).scenes

@@ -1,0 +1,10 @@
+{
+  "version": 1,
+  "name": "Only this",
+  "line": "A calm talk at a full desk. When the speaker names a thing, the room goes and only that thing stays, alone on pale paper.",
+  "kinds": ["talking", "tips", "story"],
+  "goodFor": "Doing less: three things that matter, said quietly by one person",
+  "bring": "A video of you talking at a desk, and three things you can hold in your hand",
+  "colors": ["#e9e4d8", "#fffdf7", "#26241f", "#6b7358", "#a8703a", "#b5401c"],
+  "formats": ["9:16"]
+}

@@ -75,8 +75,10 @@ export function handleUpdates(page: WebContents, o: { memory: UpdateMemory; busy
     if (status.state === 'checking' || taken()) return
     keep = quiet && !!about()
     if (!keep) status = { state: 'checking' } // a check that fails is not a failed update
+    const silent = setTimeout(() => end(), QUIET) // else it stays at 'checking', and no later check begins
     // null: an unpackaged app with no feed. A failure (undefined here) is already the 'error' status.
     const answer = await autoUpdater.checkForUpdates().catch(() => undefined)
+    clearTimeout(silent)
     await looked
     keep = false
     if (answer === null) set({ state: 'off' })
@@ -90,20 +92,18 @@ export function handleUpdates(page: WebContents, o: { memory: UpdateMemory; busy
     return { url: file.url, size: file.info.size, sha512: file.info.sha512, version }
   }
   let heard = () => {}
-  let end = () => {} // of what the updater is getting now
+  let end = () => {} // of what the updater is asking for or getting now
   // The pieces of a smaller download do not hear of a cancelled token, and the library gives no other way to them.
   const web = (autoUpdater as unknown as { httpExecutor: { createRequest(options: unknown, then: (r: IncomingMessage) => void): ClientRequest } }).httpExecutor
-  if (!mac) {
-    const ask = web.createRequest.bind(web)
-    web.createRequest = (options, then) => {
-      const gone = new Error('The connection was lost')
-      const request = ask(options, (response) => {
-        end = () => response.destroy(gone)
-        then(response)
-      })
-      end = () => (request.abort(), request.emit('error', gone)) // no answer yet
-      return request
-    }
+  const ask = web.createRequest.bind(web)
+  web.createRequest = (options, then) => {
+    const gone = new Error('The connection was lost')
+    const request = ask(options, (response) => {
+      end = () => response.destroy(gone)
+      then(response)
+    })
+    end = () => (request.abort(), request.emit('error', gone)) // no answer yet
+    return request
   }
   /** The updater has no limit of its own: a connection that goes silent would leave it waiting for good. */
   async function getWindows() {

@@ -1,0 +1,57 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="UTF-8" />
+    <title>Light</title>
+    <style>html, body { margin: 0; } canvas { display: block; }</style>
+  </head>
+  <body>
+    <canvas id="c" width="1080" height="1920"></canvas>
+    <script src="../kc-parts.js"></script>
+    <script src="../kape.js"></script>
+    <script src="../motion.js"></script>
+    <script>
+      const { W, H, S } = motion.page()
+      const { mix, during, clamp, spring, C } = motion
+      motion.speaker(null) // your own video instead of KAPE: motion.speaker(kcVideo('../speaker.mp4')), see style.md
+      const SAY = [[0.14, 0.4, 'One.', 1], [0.74, 1.12, 'Light.', 1], [2.52, 2.72, 'Let'], [2.74, 2.88, 'it'], [2.9, 3.3, 'in.', 1]]
+      const PULL = 1.4 // the curtain goes
+      const POSE = [[0, 'finger-wag'], [0.72, 'bust-think'], [PULL - 0.04, 'bust-welcome'], [PULL + 0.42, 'facepalm'], [2.46, 'hips']]
+      const VIEW = [[0, { pix: 5, x: -0.02, y: -0.13 }], [PULL - 0.04, { pix: 4 }], [2.46, { pix: 5, y: -0.13 }]]
+      const open = motion.curtain([[PULL, 1]])
+      const day = (u) => during(u, PULL + 0.1, PULL + 0.42)
+
+      window.TOTAL = 4.2
+      window.EVENTS = [{ name: 'number', t: 0.06 }, { name: 'the word', t: 0.74 }, { name: 'curtain', t: PULL }, { name: 'light', t: PULL + 0.3 }]
+      window.renderAt = kcParts(
+        [
+          { id: 'speaker', lane: 'layout', label: 'the speaker', from: 0, x: W / 2 - S * 0.3, y: S * 0.255, w: S * 0.6, h: S * 0.96, startAt: 3.9 },
+          { id: 'number', lane: 'type', text: '#1', from: 0.06, x: S * 0.112, y: S * 0.908, w: S * 0.3, h: S * 0.252, size: S * 0.292, color: C.cream },
+          { id: 'word', lane: 'type', text: 'LIGHT', from: 0.72, x: S * 0.39, y: S * 1.0, w: S * 0.33, h: S * 0.16, size: S * 0.186, color: C.cream },
+          { id: 'small', lane: 'type', text: 'let it in', from: 2.52, x: S * 0.4, y: S * 0.9, w: S * 0.32, h: S * 0.08, size: S * 0.09, color: C.cream },
+        ],
+        motion.film((g, u, p) => {
+          const lit = PULL + 0.24
+          motion.scene(g, u, p.speaker, {
+            view: VIEW.findLast(([t]) => motion.now >= t)[1],
+            day, open,
+            act: { pose: POSE, say: SAY, blink: [0.5, 2.62, 3.6] },
+            knock: [[PULL + 0.34, 0.004]],
+            warm: during(motion.now, lit, lit + 0.3) * 0.7,
+            // near while it is dark; the light throws the camera back
+            push: 0.05 * during(u, 0.5, PULL) * (u < PULL + 0.12 ? 1 : 1 - spring(u - PULL - 0.12, 90, 13)),
+            cup: { x: 0.82, y: 0.835 },
+            front: (g) => {
+              motion.vessel(g, u, p.number, { kind: 'light', level: during(u, lit, lit + 0.3), hits: [[lit, 0.16]] })
+              motion.big(g, u, p.word, { hits: [[lit + 0.05, 0.2]] })
+              motion.small(g, u, p.small, { times: [2.52, 2.74, 2.9] })
+              motion.burst(g, u, lit - 0.06, -S * 0.1, H * 0.2, 0.8)
+            },
+          })
+        }),
+      )
+      window.ready = motion.ready
+      motion.still()
+    </script>
+  </body>
+</html>

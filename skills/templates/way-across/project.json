@@ -1,0 +1,13 @@
+{
+  "name": "Way Across",
+  "size": {
+    "w": 1920,
+    "h": 1080
+  },
+  "fps": 30,
+  "scenes": [
+    "examples/scene-1.html",
+    "examples/scene-2.html",
+    "examples/scene-3.html"
+  ]
+}

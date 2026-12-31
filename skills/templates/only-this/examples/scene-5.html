@@ -1,0 +1,47 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="UTF-8" />
+    <title>The rest can wait</title>
+    <style>html, body { margin: 0; } canvas { display: block; }</style>
+  </head>
+  <body>
+    <canvas id="c" width="1080" height="1920"></canvas>
+    <script src="../kc-parts.js"></script>
+    <script src="../kape.js"></script>
+    <script src="../motion.js"></script>
+    <script>
+      const { W, H, S } = motion.page()
+      const { during, glide, clamp, C } = motion
+      motion.speaker(null) // your own video instead of KAPE: motion.speaker(kcVideo('../speaker.mp4')), see style.md
+      const SAY = [[0.4, 0.5, 'The'], [0.52, 0.8, 'rest', 1], [0.82, 1, 'can'], [1.02, 1.5, 'wait.', 1]]
+      const LANDS = 2.5 // there comes the next one
+      const GONE = [3.5, 4.4] // and goes
+      const POSE = [[0, 'arms-crossed'], [0.36, 'hips'], [LANDS + 0.1, 'bust-surprised'], [3.1, 'arms-crossed']]
+      window.TOTAL = 5
+      window.EVENTS = [{ name: 'line', t: 0.4 }, { name: 'lands', t: LANDS }, { name: 'goes', t: GONE[0] }]
+      window.renderAt = kcParts(
+        [
+          { id: 'speaker', lane: 'layout', label: 'the speaker', from: 0, x: S * 0.2, y: S * 0.36, w: S * 0.6, h: S * 0.96, startAt: 21.8 },
+          { id: 'rest', lane: 'type', text: 'the rest can wait', from: 0.2, to: 4.7, x: S * 0.08, y: S * 0.17, w: S * 0.66, h: S * 0.14, size: S * 0.07, color: C.ink },
+        ],
+        motion.film((g, u, p) => {
+          motion.scene(g, u, { zoom: 1 + 0.02 * during(u, 0, 5), at: [0.5, 0.4] }, () => {
+            const ball = () => {
+              // a ball of paper: thrown from the right, it jumps twice and rolls out
+              const s = u - LANDS
+              const jump = s < 0 ? -s * 3.1 - s * s * 2 : s < 0.34 ? 0.16 * Math.sin((s / 0.34) * Math.PI) : s < 0.54 ? 0.045 * Math.sin(((s - 0.34) / 0.2) * Math.PI) : 0
+              const x = s < 0 ? -s * 1.5 : -0.09 * motion.out(clamp(s / 0.9), 2)
+              if (s > -0.5) motion.thing(g, u, 'ball', 0, { dx: x, dy: -jump * 0.55, r: s < 0.9 ? x * 1100 : -99, gone: glide(u, ...GONE) })
+            }
+            motion.room(g, p.speaker, { pose: POSE, say: SAY, blink: [1.7, 3.4, 4.5] }, { clear: 1 })
+            ball()
+            motion.pill(g, u, p.rest, [0.4, 0.52, 0.82, 1.02])
+          })
+        }),
+      )
+      window.ready = motion.ready
+      motion.still()
+    </script>
+  </body>
+</html>

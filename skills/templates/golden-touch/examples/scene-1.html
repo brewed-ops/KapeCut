@@ -1,0 +1,58 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="UTF-8" />
+    <title>The garden</title>
+    <style>html, body { margin: 0; } canvas { display: block; }</style>
+  </head>
+  <body>
+    <canvas id="c" width="1920" height="1080"></canvas>
+    <script src="../kc-parts.js"></script>
+    <script src="../motion.js"></script>
+    <script>
+      const { g, tall, film } = motion.page()
+      const { ease, cel, stamp, place, shade, lies, gilded, told } = motion
+      window.ready = motion.load('garden', 'path', 'twig', 'twig-gold', 'standing', 'point-hand', 'surprised-bust', 'pleased-bust')
+      window.TOTAL = 3.6
+      window.EVENTS = [{ name: 'the finger touches the twig', t: 1.05 }, { name: 'he sees it', t: 2.1 }]
+      const BUST = cel('surprised-bust', [275, 680], [850, 735], 1.06, [[275, 680], [392, 1290], 1.52])
+      window.renderAt = kcParts(
+        [
+          { id: 'king', lane: 'layout', label: 'the king in his garden', from: 0, to: 0.7, ...cel('standing', [220, 765], [805, 612], 0.5, [[220, 765], [452, 1032], 0.9]) },
+          { id: 'small', lane: 'layout', label: 'the twig on the ground', from: 0, to: 0.7, ...cel('twig', [0, 0], [493, 574], 166 / 626, [[0, 0], [104, 1010], 0.24]) },
+          { id: 'twig', lane: 'layout', label: 'the twig, close', from: 0.7, to: 2.1, ...cel('twig', [0, 0], [386, 160], 680 / 626, [[0, 0], [84, 610], 0.9]) },
+          { id: 'hand', lane: 'layout', label: 'the hand', from: 0.7, to: 2.1, ...cel('point-hand', [26, 260], [386 + 451 * 1.0863 + 4, 160 + 72 * 1.0863 - 8], 1.12, [[26, 260], [84 + 451 * 0.9 + 3, 610 + 72 * 0.9 - 7], 0.94]) },
+          { id: 'gold', lane: 'light', label: 'the gold spreads', from: 1.05, to: 1.64 },
+          { id: 'face', lane: 'layout', label: 'his face', from: 2.1, ...BUST },
+          ...(tall
+            ? [{ id: 'told', text: 'King Midas', from: 0, to: 0.7 }, { id: 'told-2', text: 'turned everything he touched', from: 0.7, to: 2.1 }, { id: 'told-3', text: 'into gold.', from: 2.1, to: 3.6 }]
+            : [{ id: 'told', text: 'King Midas turned everything he touched into gold.', from: 0, to: 3.6 }]
+          ).map((p) => ({ lane: 'type', ...told(), color: '#f6eddf', ...p })),
+        ],
+        film((t, p) => {
+          if (p.king.on) {
+            const k = ease(t, 0, 0.45)
+            place('garden', { zoom: 1.008, dx: 3 * (1 - k), look: 0.42 })
+            lies(p.small, 'twig', 0.22)
+            stamp(p.small, 'twig')
+            const [x, y] = motion.point(p.king, 'standing', [250, 762])
+            shade(x, y, tall ? 190 : 123, tall ? 12 : 7.5, 0.25)
+            stamp(p.king, 'standing', { anchor: [220, 765], turn: -1.15 * k })
+          } else if (p.twig.on) {
+            place('path', { look: 0.5 })
+            lies(p.twig, 'twig')
+            stamp(p.twig, 'twig', { by: gilded('twig', 'twig-gold', ease(t, p.gold.from, p.gold.to), { far: 618, way: motion.TWIG }) })
+            const [down, up] = [ease(t, 0.72, 1.05), ease(t, 1.7, 2.08)] // it comes, stays while the gold runs, and goes
+            stamp(p.hand, 'point-hand', { dx: 43 * (1 - down) + 52 * up, dy: -86 * (1 - down) - 132 * up })
+          } else {
+            const a = t - 2.1
+            const [k, back, smile] = [ease(a, 0, 0.36), ease(a, 0.36, 0.66), ease(a, 0.64, 1.15)]
+            place('garden', { zoom: 1.035, dx: 4 * (1 - k), dy: -3, look: 0.48 })
+            // the other face is put in while the head still settles, so nobody sees it change
+            stamp(p.face, a < 0.72 ? 'surprised-bust' : 'pleased-bust', { anchor: [275, 680], dx: -9 * k + 6 * back, dy: -11 * k + 9 * back, turn: -1.1 * k + 1.1 * back + smile })
+          }
+        }),
+      )
+    </script>
+  </body>
+</html>

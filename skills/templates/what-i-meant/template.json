@@ -1,0 +1,10 @@
+{
+  "version": 1,
+  "name": "What I meant",
+  "line": "The speaker is on a poster that says something polite. It gets torn off, and the sheet under it says what they meant.",
+  "kinds": ["talking", "story", "social"],
+  "goodFor": "What people say to be polite and what is true, told by one person who did it too",
+  "bring": "A video of you talking, and three polite sentences with what you meant",
+  "colors": ["#eab43e", "#e4573b", "#2f8279", "#efaaa0", "#3a539c", "#f5ecd8", "#1f1a1c"],
+  "formats": ["9:16"]
+}

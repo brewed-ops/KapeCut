@@ -1,0 +1,40 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="UTF-8" />
+    <title>Use a torch</title>
+    <style>html, body { margin: 0; } canvas { display: block; }</style>
+  </head>
+  <body>
+    <canvas id="c" width="1920" height="1080"></canvas>
+    <script src="../kc-parts.js"></script>
+    <script src="../motion.js"></script>
+    <script>
+      const { at, move, told } = motion.page()
+      const { WHITE, PALE, GREY, DIM } = motion
+
+      window.TOTAL = 3.9
+      window.EVENTS = [{ name: 'torch', t: 0.5 }, { name: 'words', t: 2.0 }]
+      window.renderAt = kcParts(
+        [
+          { id: 'series', lane: 'type', draw: 'name', text: 'Night notice / 07', from: 0, left: true, ...at([70, 42, 400, 24, 13], [142, 300, 560, 44, 26], [80, 48, 500, 32, 20]), color: DIM },
+          { id: 'page', lane: 'type', draw: 'name', text: '05 / 06', from: 0, right: true, ...at([1010, 42, 200, 24, 13], [838, 300, 300, 44, 26], [900, 48, 300, 32, 20]), color: DIM },
+          { id: 'person', lane: 'layout', draw: 'standing', label: 'you', from: 0, ...at([150, 276, 76, 197], [150, 640, 190, 493], [90, 470, 130, 337]), arm: [[0.1, 0], [0.45, 1]] },
+          { id: 'you', lane: 'type', draw: 'name', text: 'you', from: 0, ...at([120, 492, 110, 24, 15], [130, 1160, 190, 50, 34], [70, 830, 150, 34, 24]), color: WHITE },
+          { id: 'way', lane: 'layout', draw: 'line', label: 'arrow', arrow: true, from: 0.55, over: 0.25, ...at([262, 345, 44, 16], [450, 880, 180, 16], [240, 630, 50, 16]), color: GREY, thick: 2.2 },
+          { id: 'frame', lane: 'layout', draw: 'frame', label: 'the room from above', from: 0, ...at([336, 150, 720, 356], [100, 1240, 1080, 760], [310, 300, 880, 640]) },
+          { id: 'light', lane: 'layout', draw: 'cone', label: 'the light', from: 0.7, over: 0.45, ...at([390, 206, 612, 258], [170, 1380, 940, 540], [370, 410, 760, 450]), color: WHITE },
+          { id: 'torch', lane: 'layout', draw: 'torch', label: 'torch', turn: -90, from: 0.4, ...at([664, 180, 64, 23], [570, 1310, 140, 50], [690, 350, 110, 39]) },
+          { id: 'door', lane: 'layout', draw: 'door', label: 'door', from: 0, ...at([486, 356, 56, 72], [250, 1680, 120, 154], [430, 670, 100, 129]) },
+          { id: 'sofa', lane: 'layout', draw: 'sofa', label: 'sofa', from: 0, ...at([800, 372, 104, 54], [810, 1720, 200, 104], [860, 700, 170, 88]) },
+          { id: 'name', lane: 'type', draw: 'name', text: 'what you can see', from: 1.2, opens: 0.3, ...at([596, 520, 200, 24, 14], [340, 2020, 600, 60, 34], [540, 960, 420, 36, 22]), color: GREY },
+          { id: 'told-1', lane: 'type', draw: 'told', text: 'Use a torch instead.', from: 0, to: 1.95, ...told(), color: WHITE },
+          { id: 'told-2', lane: 'type', draw: 'told', text: 'Know where the door is.', from: 2, to: 3.8, ...told(), color: WHITE },
+        ],
+        motion.draw,
+      )
+      window.ready = motion.ready
+      motion.still()
+    </script>
+  </body>
+</html>

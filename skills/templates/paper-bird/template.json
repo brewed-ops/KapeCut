@@ -1,0 +1,24 @@
+{
+  "version": 1,
+  "name": "Paper Bird",
+  "line": "Cut paper, moved by hand: a round head and a snowy little town. Sample made with a video AI; films here are drawn by code and look simpler.",
+  "kinds": [
+    "stickman",
+    "story",
+    "explainer"
+  ],
+  "goodFor": "A small task that one thing solves in a way nobody expects",
+  "bring": "What the figure has to do, what is in its way, and the thing that helps",
+  "colors": [
+    "#5b7fa6",
+    "#a58fb0",
+    "#f6f4f2",
+    "#e8664f",
+    "#f3dfb1",
+    "#4b4441"
+  ],
+  "formats": [
+    "16:9"
+  ],
+  "credit": "Stickman Video Director contributors, MIT"
+}

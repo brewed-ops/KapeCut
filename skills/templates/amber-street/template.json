@@ -1,0 +1,25 @@
+{
+  "version": 1,
+  "name": "Amber Street",
+  "line": "A black round head and a red hoodie in a street lit by shops. Sample made with a video AI; films here are drawn by code and look simpler.",
+  "kinds": [
+    "stickman",
+    "story",
+    "social",
+    "comedy"
+  ],
+  "goodFor": "A small story from a city evening: a wish, a phone, a decision",
+  "bring": "What the person wants, what stands in the way, and what they do then",
+  "colors": [
+    "#2b1a2c",
+    "#dd4532",
+    "#fbc98a",
+    "#f2b65c",
+    "#3d5273",
+    "#08070a"
+  ],
+  "formats": [
+    "16:9"
+  ],
+  "credit": "Stickman Video Director contributors, MIT"
+}

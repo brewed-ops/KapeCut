@@ -1,0 +1,75 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="UTF-8" />
+    <title>Nothing he could eat</title>
+    <style>html, body { margin: 0; } canvas { display: block; }</style>
+  </head>
+  <body>
+    <canvas id="c" width="1920" height="1080"></canvas>
+    <script src="../kc-parts.js"></script>
+    <script src="../motion.js"></script>
+    <script>
+      const { g, tall, film } = motion.page()
+      const { ease, cel, stamp, place, shade, told } = motion
+      const him = tall ? 'standing' : 'dejected-bust'
+      window.ready = motion.load('hall', 'court', 'board-gold', 'plate', 'loaf-gold', 'grapes', 'cup-gold', 'door-left', 'dejected-bust', 'standing', 'rear-standing')
+      window.TOTAL = 5.15
+      window.EVENTS = [{ name: 'he is alone', t: 2.25 }]
+      window.renderAt = kcParts(
+        [
+          { id: 'table', lane: 'layout', label: 'the golden table', from: 0, to: 2.25, ...cel('board-gold', [0, 0], [140, 353], 0.95, [[0, 0], [-200, 742], 0.74]) },
+          { id: 'door', lane: 'layout', label: 'the door', from: 0, to: 2.25, ...cel('door-left', [0, 0], [-2, 0], 720 / 461, [[0, 0], [-106, 0], 1280 / 461]) },
+          { id: 'king', lane: 'layout', label: 'the hungry king', from: 0, to: 2.25, ...cel(him, [232, 477], [928, 748], 1.45, [[220, 765], [470, 1036], 0.88]) },
+          { id: 'alone', lane: 'layout', label: 'the king, alone', from: 2.25, ...cel('rear-standing', [117, 476], [808, 615], 0.32, [[117, 476], [420, 1020], 0.5]) },
+          { id: 'told', lane: 'type', text: 'and nothing he could eat.', from: 0.07, to: 2.2, ...told(), color: '#f6eddf' },
+        ],
+        film((t, p) => {
+          if (p.king.on) {
+            const k = ease(t, 0.1, 0.93)
+            place('hall', { look: tall ? 0.36 : 0.5 })
+            table(p.table)
+            stamp(p.door, 'door-left')
+            if (tall) {
+              const [x, y] = motion.point(p.king, him, [250, 762])
+              shade(x, y, 160, 12, 0.28)
+              stamp(p.king, him, { anchor: [220, 765], turn: 1.1 * k })
+            } else stamp(p.king, him, { anchor: [232, 477], dx: 3 * k, dy: 12 * k, turn: 1.15 * k })
+            return
+          }
+          const [k, still] = [ease(t, 2.25, 4.45), ease(t, 2.37, 3.17)]
+          const [vw, vh] = tall ? [720, 1280] : [1280, 720]
+          const zoom = 1.085 - 0.085 * k // the camera goes back from him, place and king as one
+          g.translate(vw / 2, vh / 2)
+          g.scale(zoom, zoom)
+          g.translate(-vw / 2, -vh / 2)
+          place('court', { look: 0.3 })
+          const [x, y] = motion.point(p.alone, 'rear-standing', [117, 474])
+          shade(x, y, tall ? 48 : 27, tall ? 8 : 5, 0.2)
+          stamp(p.alone, 'rear-standing', { anchor: [117, 476], turn: 1.4 * still })
+          g.translate(vw / 2, vh / 2)
+          g.scale(1 / zoom, 1 / zoom)
+          g.translate(-vw / 2, -vh / 2)
+        }),
+      )
+      /** The laid table: what is on it stands where the table stands, in pixels of the table's own picture. */
+      function table(part) {
+        const s = part.w / 794
+        const on = (name, anchor, x, y, k) => stamp({ x: part.x + (x - anchor[0] * k) * s, y: part.y + (y - anchor[1] * k) * s, w: motion.SIZE[name][0] * k * s, h: motion.SIZE[name][1] * k * s }, name)
+        const [x, y] = motion.point(part, 'board', [421, 276])
+        shade(x, y, tall ? 270 : 330, tall ? 20 : 24, 0.25)
+        stamp(part, 'board-gold')
+        g.save() // the plate lies flat, seen from low
+        const [px, py] = motion.point(part, 'board', [319, 55])
+        const q = motion.point(part, 'board', [320, 55])[0] - px
+        g.translate(px, py)
+        g.scale(q, q * (112 / 301))
+        g.drawImage(motion.art.plate, -81.5, -112, 163, 114)
+        g.restore()
+        on('loaf-gold', [197, 300], 319, 41, 0.263)
+        on('grapes', [185, 305], 168, 60, 0.263)
+        on('cup-gold', [114, 333], 611, 43, 0.316)
+      }
+    </script>
+  </body>
+</html>

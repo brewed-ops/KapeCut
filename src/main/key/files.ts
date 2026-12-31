@@ -3,6 +3,7 @@ import { mkdir, readFile } from 'node:fs/promises'
 import path from 'node:path'
 import { inside } from '../file-under'
 import { writeAtomic } from '../owned-writes'
+import { SKILLS } from '../skills'
 
 // What an AI that works by an API key can do on this computer (ADR 0028): look for, read and write files of the Project. No commands.
 
@@ -89,7 +90,8 @@ export function fileTools(o: { project: string; reads: string[]; sees: () => boo
       }
     }
     into(dir)
-    return found.sort()
+    const late = (file: string) => file.startsWith(path.join(o.project, SKILLS)) // there may be hundreds, and a list is cut: what the film is comes first
+    return found.sort((a, b) => Number(late(a)) - Number(late(b)) || (a < b ? -1 : 1))
   }
   const some = (all: string[], none: string) => (all.length > MOST_FOUND ? [...all.slice(0, MOST_FOUND), `And ${all.length - MOST_FOUND} more.`] : all).join('\n') || none
   const words = (v: unknown, name: string) => {

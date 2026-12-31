@@ -5,6 +5,7 @@ import type { LookAt, LookJob } from './agent/look-job'
 import type { AheadAnswer, AheadAsk, AheadKept } from './viewer/ahead-job'
 import type { Problem, Progress } from '../main/connect'
 import type { Connected } from '../main/connect-bridge'
+import type { Models } from '../main/models'
 import type { EditRole, MenuModel, RunFromMenu } from '../main/menu'
 import type { Packing } from '../main/pack'
 import type { FoundPack, InstallAs } from '../main/pack-bridge'
@@ -26,6 +27,7 @@ import type { Asset, Clip, FootageProgress, Into, Look, Opens, Picked, Taken as 
 import type { CaptionsNews } from './captions/says'
 import type { Brief } from './new-project/brief'
 import type { Study } from './new-project/teardown'
+import type { Added, Skill } from './skills/skills'
 import type { Reference } from './style/reference'
 import type { ListedTemplate, Style } from './style/template'
 import type { Voice, VoiceNow } from './voice/voice'
@@ -143,6 +145,21 @@ export type Bridge = {
     /** The user said no: nothing of it stays. */
     drop(): Promise<void>
   }
+  /** Directions for the user's AI, copied into the open Project (ADR 0038). What adds one throws in words for the user, and leaves nothing of it then. */
+  skills: {
+    /** Those with the film. */
+    list(): Promise<Skill[]>
+    /** Those the user's programs keep on this computer. */
+    here(): Promise<Skill[]>
+    /** id: of one on this computer. */
+    add(id: string): Promise<Added>
+    /** From the open dialog. null: the user picked nothing. */
+    choose(what: 'file' | 'folder'): Promise<Added | null>
+    /** Whether what was dropped is a skill, and no file for the film. */
+    is(file: File): Promise<boolean>
+    take(file: File): Promise<Added>
+    remove(id: string): Promise<void>
+  }
   /** Saves the open film's look as a Template of the user's own (#85). The Project is only read. */
   saveTemplate: {
     look(loaded: Loaded): Promise<FilmLook>
@@ -176,7 +193,7 @@ export type Bridge = {
    *  what `follow` and `studied` are. Quitting waits for it. */
   brief: {
     get(): Promise<Brief | null>
-    set(told: { [K in 'way' | 'notes' | 'captions']?: Brief[K] }): Promise<void>
+    set(told: { [K in 'way' | 'notes' | 'captions' | 'sounds']?: Brief[K] }): Promise<void>
   }
   /** Who speaks the film (ADR 0030). The page never sees the key of the user's account, and no call of it uses a character. */
   voice: {
@@ -360,6 +377,10 @@ export type Bridge = {
     nameAccount(agent: AgentName, id: string | null, name: string): Promise<void>
     /** Asks first. False: it stays. */
     removeAccount(agent: AgentName, id: string): Promise<boolean>
+    /** The models the account in use of that AI has (ADR 0036). Its program is asked, so it takes a moment. */
+    models(agent: AgentName): Promise<Models>
+    /** Keeps the user's pick for that account. null: KapeCut and the program decide. */
+    model(agent: AgentName, model: string | null, effort: string | null): Promise<Models>
     stop(): Promise<void>
     onProgress(cb: (p: Progress) => void): void
   }
@@ -416,6 +437,8 @@ type OwnCalls = {
   'project:drop': (paths: string[], mayOpen: boolean) => ReturnType<Bridge['project']['drop']>
   'reference:take': (path: string) => Promise<void>
   'packs:open': (path: string) => Promise<FoundPack>
+  'skills:is': (path: string) => Promise<boolean>
+  'skills:take': (path: string) => Promise<Added>
   /** A number: what the open dialog picked, by its id. */
   'footage:take': (what: string[] | number, into: Into) => Promise<TakenClips>
   'footage:checked': (id: number, seen: Look | null, why?: string) => Promise<void>

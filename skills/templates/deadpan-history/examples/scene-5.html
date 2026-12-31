@@ -1,0 +1,54 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="UTF-8" />
+    <title>The shipyard said nothing</title>
+    <style>html, body { margin: 0; } canvas { display: block; }</style>
+  </head>
+  <body>
+    <canvas id="c" width="1920" height="1080"></canvas>
+    <script src="../kc-parts.js"></script>
+    <script src="../people.js"></script>
+    <script src="../motion.js"></script>
+    <script src="../places.js"></script>
+    <script>
+      const { a, tall, film } = motion.page({ fine: 1.6 })
+      const { keys, ease, mix, told, blink } = motion
+      const set = places(a)
+      window.TOTAL = 4.6
+      window.EVENTS = [{ name: 'the flag goes under', t: 1.5 }, { name: 'the gull lands', t: 2.9 }]
+      const [x, y] = set.BERTH
+      const { rest, out } = set.ARM
+      const LAND = 2.9
+      const FACE = tall ? [560, 500] : [574, 388]
+      window.renderAt = kcParts(
+        [
+          { id: 'all', lane: 'camera', label: 'everybody, then his face', from: 0, see: (t) => keys(t, [[2.94, set.ALL], [3.2, FACE]]), zoom: (t) => keys(t, [[0, 1], [2.94, 1.012], [3.2, tall ? 2.05 : 3.35], [4.6, tall ? 2.1 : 3.44]]) },
+          ...set.crew(),
+          { id: 'told', lane: 'type', text: 'The shipyard said nothing.', from: 0.08, to: 2, ...told(), color: '#fff9ec' },
+        ],
+        film((t, p) => {
+          const hold = ease(t, 0.42, 0.66)
+          const [hand, turn] = [0, 1].map((n) => (n ? mix(rest[1], out[1], hold) : rest[0].map((v, i) => mix(v, out[0][i], hold))))
+          const dip = 3 * Math.exp(-Math.max(0, t - LAND) * 5) * Math.sin(Math.max(0, t - LAND) * 26)
+          set.quay(t, p, {
+            light: true,
+            behind: () => set.remains(t, x - (tall ? 30 : 6), y + (tall ? 30 : -26), 1 - ease(t, 1.25, 1.75), 0.86),
+            poses: {
+              captain: { back: [hand[0], hand[1] + dip], angle: turn + dip * 0.01, hand: [-72, -70], wide: t < 1.5 || (t > 2.98 && t < 3.9), gx: t > 2.9 ? 0.9 : 0.6, gy: t > 2.9 ? 0.12 : 0.6, look: t < 2.6 ? 0.1 : 0, mouth: t < 0.7 && t > 0.3 ? 2 : -1, blink: t > 3.9 ? 1 : t > 1.5 && t < 2.8 ? blink(t, 1) : 0 },
+              sailor: { mouth: -1, hand: [-92, -196], bend: 40, wide: t > 2.3 && t < 2.9, gx: 0.7, gy: -0.4 },
+              carpenter: { wide: t < 1.4, gx: 0.6, gy: 0.5, mouth: t > 1.4 ? -1 : 0, blink: t > 1.6 && t < 2 ? 1 : 0, tilt: 0.05 * ease(t, 1.4, 1.7) },
+              official: { wide: t < 1, gx: 0.6, gy: 0.4, tilt: 0.1 * ease(t, 1, 1.3), mouth: -1 },
+            },
+          })
+          // it comes down from the sky and sits on what he holds out
+          const k = ease(t, 1.95, LAND)
+          const { x: cx, y: cy, s } = motion.spot(p.captain, 330)
+          const [gx, gy] = [cx + (hand[0] + 74) * s, cy + (hand[1] - 21 + dip) * s]
+          if (k > 0) set.gull(t, mix(gx + 300, gx, k), gy - 420 * (1 - k) ** 1.3 - 30 * Math.sin(k * Math.PI), 0.72 * s / 0.87, k < 1 ? { fly: k < 0.94, wings: 0.5 + 0.5 * Math.sin(t * 16) } : { wings: t > 3.75 ? 0.42 * ease(t, 3.75, 3.95) : Math.max(0, 1 - (t - LAND) * 6), look: t < 3.7 ? -0.5 * ease(t, 3.25, 3.4) : 0, shut: t > 3.95 })
+        }, { smear: [[2.98, 3.18]] }),
+      )
+      window.ready = motion.ready
+    </script>
+  </body>
+</html>

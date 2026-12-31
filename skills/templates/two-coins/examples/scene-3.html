@@ -1,0 +1,39 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="UTF-8" />
+    <title>A customer looks</title>
+    <style>html, body { margin: 0; } canvas { display: block; }</style>
+  </head>
+  <body>
+    <canvas id="c" width="1920" height="1080"></canvas>
+    <script src="../kc-parts.js"></script>
+    <script src="../cast.js"></script>
+    <script src="../motion.js"></script>
+    <script>
+      const { at, pick, all, told } = motion.page()
+      const { CREAM } = motion
+
+      window.TOTAL = 5.8
+      window.EVENTS = [{ name: 'steps', t: 0.17 }, { name: 'coin', t: 4.18 }]
+      window.renderAt = kcParts(
+        [
+          { id: 'wall', lane: 'layout', draw: 'wall', label: 'the wall', from: 0, ...all() },
+          { id: 'window', lane: 'layout', draw: 'window', label: 'window', from: 0, ...at([-14, -20, 420, 440], [-20, -20, 296, 720], [-16, -20, 360, 600]), day: 1 },
+          { id: 'board', lane: 'layout', draw: 'board', label: 'the board', text: 'CAFE', from: 0, ...at([662, 44, 236, 262], [306, 262, 222, 300], [462, 70, 220, 290]) },
+          { id: 'ann', lane: 'layout', draw: 'person', label: 'a customer', from: 0, ...at([325, 111, 150, 150], [60, 290, 208, 208], [195, 184, 192, 192]), hairstyle: 'bob', skin: '#ffd7b2', hair: '#8d482b', color: '#7d4851', outfit: 'tee', grip: pick([575, 312], [336, 536], [505, 440]), own: 0.9, drops: [4.18], gaze: [[0, -0.2], [0.9, -0.2], [1.2, 0.7]], down: [[0, 0.1], [0.9, 0.1], [1.2, 0.5]], brow: [[0, 0.1], [1.2, 0.1], [1.5, 0.6]], mouth: [[0, 'smile'], [1.2, 'hmm'], [3, 'smile']] },
+          { id: 'counter', lane: 'layout', draw: 'counter', label: 'the counter', from: 0, ...at([0, 384, 960, 156], [0, 675, 540, 285], [0, 540, 720, 180]) },
+          { id: 'cup', lane: 'layout', draw: 'cup', label: 'coffee', from: 0, ...at([170, 328, 145, 76], [22, 610, 196, 104], [36, 478, 178, 94]) },
+          { id: 'jar', lane: 'layout', draw: 'jar', label: 'the tip jar', text: 'TIPS', from: 0, ...at([506, 304, 132, 107], [266, 604, 158, 128], [430, 462, 150, 122]), coins: [[-2, 'nico'], [-1, 'nico'], [4.18, 'ann']] },
+          { id: 'view', lane: 'camera', draw: 'view', label: 'what one sees', from: 0, ...all(), shots: [[0, 1, 480, 270], [3.06, pick(1.5, 1.16, 1.35), pick(520, 270, 420), pick(300, 490, 430)]] },
+          { id: 'shade', lane: 'light', draw: 'shade', label: 'darker corners', from: 0, ...all() },
+          { id: 'told-1', lane: 'type', draw: 'told', text: 'A customer glanced\nat the jar.', from: 0.05, to: 2.95, ...told(), color: CREAM },
+          { id: 'told-2', lane: 'type', draw: 'told', text: 'She added another coin.', from: 3.15, to: 5.7, ...told(), color: CREAM },
+        ],
+        motion.draw,
+      )
+      window.ready = motion.ready
+      motion.still()
+    </script>
+  </body>
+</html>

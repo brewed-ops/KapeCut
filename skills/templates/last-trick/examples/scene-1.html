@@ -1,0 +1,54 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="UTF-8" />
+    <title>The final trick</title>
+    <style>html, body { margin: 0; } canvas { display: block; }</style>
+  </head>
+  <body>
+    <canvas id="c" width="1920" height="1080"></canvas>
+    <script src="../kc-parts.js"></script>
+    <script src="../actors.js"></script>
+    <script src="../motion.js"></script>
+    <script src="../stage.js"></script>
+    <script>
+      const { tall, film } = motion.page()
+      const { keys, held, person, blink } = cast
+      const { stand, who, told } = motion
+      const set = stage()
+      window.TOTAL = 4.9
+      window.EVENTS = [{ name: 'the wand points at her', t: 2.45 }]
+      const [HIM, BOTH] = [1.35, 2.5]
+      window.renderAt = kcParts(
+        [
+          { id: 'wide', lane: 'camera', label: 'the stage', from: 0, to: HIM, see: [660, 390], zoom: 0.76, roll: 0.03, go: { see: [650, 360], zoom: 1.04, roll: 0, to: 1.2 }, narrow: { see: [640, 420], zoom: 0.84, go: { see: [640, 380], zoom: 1, to: 1.2 } } },
+          { id: 'him', lane: 'camera', label: 'the magician', from: HIM, to: BOTH, see: [510, 276], zoom: 2.1, go: { see: [600, 300], zoom: 1.65, from: 1.8, to: 2.4 }, narrow: { see: [500, 340], zoom: 1.5, go: { see: [600, 350], zoom: 1.15, from: 1.8, to: 2.4 } } },
+          { id: 'both', lane: 'camera', label: 'over to her', from: BOTH, see: [680, 320], zoom: 1.6, go: { see: [868, 312], zoom: 2.15, from: 2.7, to: 3.5 }, narrow: { see: [650, 350], zoom: 1.1, go: { see: [790, 340], zoom: 1.5, from: 2.7, to: 3.5 } } },
+          { id: 'showman', lane: 'layout', label: 'the magician', from: 0, ...stand(485, 605, 0.59, [478, 605, 0.59]) },
+          { id: 'helper', lane: 'layout', label: 'his assistant', from: 0, ...stand(874, 605, 0.59, [806, 605, 0.59]) },
+          { id: 'told', lane: 'type', text: 'For my final trick,', from: 0.05, to: 1.3, ...told(), color: '#fffdf9' },
+          { id: 'told-2', lane: 'type', text: 'I promised', from: 1.4, to: 2.42, ...told(), color: '#fffdf9' },
+          { id: 'told-3', lane: 'type', text: tall ? 'to make my assistant\ndisappear.' : 'to make my assistant disappear.', from: 2.55, to: 4.6, ...told(), color: '#fffdf9' },
+        ],
+        film((t, p) => {
+          set.hall()
+          const [m, h] = [who(p.showman), who(p.helper)]
+          const bob = Math.sin(t * 5)
+          person('showman', ...m, {
+            left: keys(t, [1.2, [-176, -20 + 8 * bob]], [1.6, [-170, 60]], [2.6, [-118, 176]]),
+            right: keys(t, [1.2, [158, -44 + 6 * bob]], [1.7, [150, 40]], [2.1, [150, 40]], [2.45, [205, 84]]),
+            wand: { hand: 'right', r: keys(t, [1.2, 0.06 * bob], [1.7, 0.5], [2.1, 0.42], [2.45, 1.37]) },
+            tilt: keys(t, [1.3, -0.04], [2.5, 0.05]), pop: 1 + 0.012 * bob,
+            m: { eyes: held(t, [0, 'laugh'], [HIM, 'lid']), mouth: 'grin', look: [0.7, 0.1], blink: t > 2.7 && t < 2.83 },
+          })
+          person('helper', ...h, {
+            left: [-104, 168], right: keys(t, [2.6, [112, 172]], [3, [206, 40]], [4, [206, 40 + 8 * bob]]), tilt: keys(t, [2.3, 0], [2.7, -0.05]),
+            m: { eyes: held(t, [0, 'round'], [2.55, 'laugh']), mouth: held(t, [0, 'smirk'], [2.55, 'grin']), look: [held(t, [0, 0.5], [1.4, -0.6]), 0], blink: blink(t, 2) && t < 2.4 },
+          })
+          set.front()
+        }),
+      )
+      window.ready = motion.ready
+    </script>
+  </body>
+</html>

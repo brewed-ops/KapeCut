@@ -1,0 +1,32 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="UTF-8" />
+    <title>Gone</title>
+    <style>html, body { margin: 0; } canvas { display: block; }</style>
+  </head>
+  <body>
+    <canvas id="c" width="1920" height="1080"></canvas>
+    <script src="../kc-parts.js"></script>
+    <script src="../motion.js"></script>
+    <script>
+      const { at, pick, all, told, shape } = motion.page()
+      const { CREAM, TEAL, GOLD, VIOLET } = motion
+
+      window.TOTAL = 1.0
+      window.EVENTS = [{ name: 'quiet', t: 0 }]
+      window.renderAt = kcParts(
+        [
+          { id: 'street', lane: 'layout', draw: 'street', label: 'the street', from: 0, ...all(), ground: pick(32, 60, 44) },
+          { id: 'planks', lane: 'layout', draw: 'ground', label: 'planks', from: 0, ...at([148, 146, 158, 3], [44, 258, 136, 3], [66, 170, 150, 3]), color: '#836b55' },
+          { id: 'stool', lane: 'layout', draw: 'stool', label: 'a stool', from: 0, ...at([165, 134, 17, 14], [66, 246, 17, 14], [90, 158, 17, 14]) },
+          { id: 'you', lane: 'layout', draw: 'figure', label: 'you', from: 0, ...at([115, 105, 24, 44], [18, 217, 24, 44], [32, 129, 24, 44]), act: 'show', holds: 'sticks', mood: 'sad' },
+          { id: 'told', lane: 'type', draw: 'told', text: "Gone.", from: 0, to: 1.0, ...told(), color: CREAM },
+        ],
+        motion.draw,
+      )
+      window.ready = motion.ready
+      motion.still()
+    </script>
+  </body>
+</html>

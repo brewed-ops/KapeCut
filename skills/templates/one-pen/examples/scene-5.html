@@ -1,0 +1,40 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="UTF-8" />
+    <title>Off the wet ground</title>
+    <style>html, body { margin: 0; } canvas { display: block; }</style>
+  </head>
+  <body>
+    <canvas id="c" width="1920" height="1080"></canvas>
+    <script src="../kc-parts.js"></script>
+    <script src="../letters.js"></script>
+    <script src="../motion.js"></script>
+    <script>
+      const { at, go, around, tip } = motion.page()
+      const umbrella = go([[1.55, at([693, 105, 443, 223], [263, 528, 753, 379], [632, 326, 576, 290])], [2.7, at([266, 71, 443, 223], [268, 1318, 753, 379], [77, 282, 576, 290])]])
+      const one = go([[1.55, at([774, 302, 112, 234], [401, 862, 190, 398], [738, 583, 146, 304])], [2.7, at([347, 268, 112, 234], [405, 1652, 190, 398], [182, 538, 146, 304])]])
+      const two = go([[4.1, at([1016, 325, 88, 213], [813, 902, 150, 362], [1052, 612, 114, 277])], [5.25, at([542, 289, 88, 213], [737, 1688, 150, 362], [436, 566, 114, 277])]])
+
+      window.TOTAL = 5.8
+      window.EVENTS = [{ name: 'selected', t: 0.45 }, { name: 'selected', t: 1.05 }, { name: 'drag', t: 1.55 }, { name: 'let go', t: 2.95 }, { name: 'drag', t: 4.1 }, { name: 'let go', t: 5.45 }]
+      window.renderAt = kcParts(
+        [
+          { id: 'rain', lane: 'light', draw: 'rain', label: 'rain', from: 0, since: 10.1, dry: 'umbrella', ...at([690, 180, 450, 240], [258, 655, 765, 408], [628, 424, 585, 312]) },
+          { id: 'puddle', lane: 'layout', draw: 'puddle', label: 'puddle', from: 0, ...at([742, 529, 373, 37], [347, 1248, 634, 63], [696, 878, 485, 48]) },
+          { id: 'plank', lane: 'layout', draw: 'plank', label: 'plank', from: 0, ...at([262, 496, 417, 29], [261, 2040, 709, 49], [72, 835, 542, 38]) },
+          { id: 'umbrella', lane: 'layout', draw: 'umbrella', label: 'umbrella', from: 0, ...umbrella },
+          { id: 'one', lane: 'layout', draw: 'friend', label: 'first friend', from: 0, ...one, mood: 1, holds: 1 },
+          { id: 'two', lane: 'layout', draw: 'friend', label: 'second friend', small: true, from: 0, ...two, mood: [[1.9, 1], [2.3, -1], [4.75, -1], [5.2, 1]] },
+          { id: 'group-1', lane: 'layout', draw: 'select', label: 'the umbrella selected', from: 0.45, to: 2.95, ...around(umbrella, 0.45) },
+          { id: 'group-2', lane: 'layout', draw: 'select', label: 'first friend selected', from: 1.05, to: 2.95, ...around(one, 1.05) },
+          { id: 'group-3', lane: 'layout', draw: 'select', label: 'second friend selected', from: 3.85, to: 5.45, ...around(two, 3.85) },
+          { id: 'pointer', lane: 'layout', draw: 'cursor', label: 'pointer', from: 0.05, ...go([[0, tip([1000, 170], [785, 638], [1031, 411])], [0.4, tip([965, 145], [726, 596], [986, 378])], [0.55, tip([965, 145], [726, 596], [986, 378])], [0.95, tip([822, 398], [483, 1026], [800, 707])], [1.5, tip([822, 398], [483, 1026], [800, 707])], [2.65, tip([395, 364], [487, 1816], [245, 663])], [2.95, tip([395, 364], [487, 1816], [245, 663])], [3.7, tip([1059, 418], [886, 1060], [1108, 733])], [4.05, tip([1059, 418], [886, 1060], [1108, 733])], [5.2, tip([585, 382], [810, 1846], [492, 687])]]) },
+        ],
+        motion.draw,
+      )
+      window.ready = motion.ready
+      motion.still()
+    </script>
+  </body>
+</html>

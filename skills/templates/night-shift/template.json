@@ -1,0 +1,11 @@
+{
+  "version": 1,
+  "name": "Night Shift",
+  "line": "Someone small with one warm lamp works a night when something outside is keeping up. Dark blue, quiet, and never bloody.",
+  "kinds": ["stickman", "story", "teaser"],
+  "goodFor": "Short scary stories, odd night jobs, a true tale with a chill",
+  "bring": "Who is on duty, what they notice first, and the rule they have to follow",
+  "colors": ["#191627", "#23305a", "#5b4450", "#913d36", "#eabc76", "#fdfaf0"],
+  "formats": ["16:9", "9:16"],
+  "credit": "Stickman Video Director contributors, MIT"
+}

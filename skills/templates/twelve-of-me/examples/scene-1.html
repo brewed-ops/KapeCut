@@ -1,0 +1,52 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="UTF-8" />
+    <title>Post it?</title>
+    <style>html, body { margin: 0; } canvas { display: block; }</style>
+  </head>
+  <body>
+    <canvas id="c" width="1080" height="1920"></canvas>
+    <script src="../kc-parts.js"></script>
+    <script src="../kape.js"></script>
+    <script src="../motion.js"></script>
+    <script>
+      const { W, H, S } = motion.page()
+      const { during, C } = motion
+      motion.speaker(null) // your own video instead of KAPE: motion.speaker(kcVideo('../speaker.mp4')), see style.md
+      const SAY = [[0.12, 0.36, 'Post', 1], [0.38, 0.7, 'it?', 1], [2, 2.24, "Let's", 1], [2.26, 2.7, 'vote.', 1]]
+      const OPENS = 1.5 // the picture is a wall of tiles
+      const TURNS = 1.96
+      const POSE = [[0, 'hips'], [0.9, 'bust-think']]
+      // how the twelve sit there, seat 1 to 12
+      const SEATS = [
+        { pose: 'arms-crossed' }, { pose: 'think' }, { pose: 'mug-peek' },
+        { pose: 'bust-think' }, { pose: 'hips' }, { pose: 'whisper', flip: true },
+        { pose: 'look-far' }, { pose: 'finger-wag' }, { pose: 'arms-crossed', flip: true },
+        { pose: 'look-up' }, { pose: 'thumbs-up', flip: true }, { pose: 'bust-think', flip: true },
+      ]
+      window.TOTAL = 4.6
+      window.EVENTS = [{ name: 'opens', t: OPENS }, { name: 'turn', t: TURNS }, { name: 'turn', t: TURNS + 0.3 }]
+      window.renderAt = kcParts(
+        [
+          { id: 'speaker', lane: 'layout', label: 'the speaker', from: 0, x: 0, y: H * 0.2, w: W, h: H * 0.8, startAt: 0 },
+          { id: 'ask', lane: 'type', text: 'post it?', from: 0, to: 3, x: S * 0.09, y: S * 0.045, w: S * 0.63, h: S * 0.28, size: S * 0.3, color: C.cream },
+          { id: 'vote', lane: 'type', text: 'let\'s vote', from: 1.9, x: S * 0.09, y: S * 0.045, w: S * 0.63, h: S * 0.28, size: S * 0.3, color: C.cream },
+        ],
+        motion.film((g, u, p) => {
+          const big = () => motion.whole('ask', p.speaker, { pose: POSE, say: SAY, blink: [1.2] }, p.ask)
+          motion.wall(g, u, {
+            gap: during(u, OPENS, OPENS + 0.16),
+            hits: [[OPENS, 0.006]],
+            zoom: 1 + 0.03 * during(u, 0, OPENS) - 0.03 * during(u, OPENS, OPENS + 0.3),
+            faces: (i) => i < 3
+              ? [[-9, big, 'whole'], [TURNS - 0.04 + i * 0.06, () => motion.line(p.vote), 'whole']]
+              : [[-9, big, 'whole'], [TURNS + 0.14 + 0.62 * motion.hash(i * 5.3), () => motion.seat(i - 3, p.speaker, { ...SEATS[i - 3], pose: [[0, SEATS[i - 3].pose]], blink: [2.9 + 1.3 * motion.hash(i)] })]],
+          })
+        }),
+      )
+      window.ready = motion.ready
+      motion.still()
+    </script>
+  </body>
+</html>

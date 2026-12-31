@@ -7,6 +7,7 @@ const { handlers } = vi.hoisted(() => ({ handlers: new Map<string, (...a: unknow
 vi.mock('./app-sender', () => ({ handle: (name: string, fn: (...a: unknown[]) => unknown) => handlers.set(name, fn) }))
 import { accounts } from './accounts'
 import { accountIn, agentArgs, agentEnv, agyLives, claudeSettings, itsEnv, signInNames } from './agents'
+import { modelChoices } from './models'
 import { handleConnect, type Connected } from './connect-bridge'
 import { standInComputer } from './stand-in-connect'
 
@@ -33,6 +34,7 @@ beforeEach(() => {
   handleConnect({
     picked: () => undefined, pick: async (agent) => picks.push(agent), renewed: async () => {}, online: () => true, tell: () => {}, done: () => {},
     key: { info: () => null, window: { ask: async () => false, close: () => {} } },
+    models: modelChoices({ saved: () => ({}), save: async () => {}, folder: () => null, ask: async () => [] }),
     accounts: accounts(data), ask: async (box) => (boxes.push(box), answer), working: () => working,
   })
 })

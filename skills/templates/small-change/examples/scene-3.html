@@ -1,0 +1,46 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="UTF-8" />
+    <title>Forty cents</title>
+    <style>html, body { margin: 0; } canvas { display: block; }</style>
+  </head>
+  <body>
+    <canvas id="c" width="1920" height="1080"></canvas>
+    <script src="../kc-parts.js"></script>
+    <script src="../people.js"></script>
+    <script src="../motion.js"></script>
+    <script src="../places.js"></script>
+    <script>
+      const { a, tall, film } = motion.page()
+      const { e, keys, pop, blink, person, firm } = book
+      const { sit, who, thing, spot, told } = motion
+      const set = places()
+      window.TOTAL = 4
+      window.EVENTS = [{ name: 'the price', t: 0.3 }, { name: 'he names it', t: 2.35 }]
+      const NEAR = 2
+      window.renderAt = kcParts(
+        [
+          { id: 'all', lane: 'camera', label: 'the factory', from: 0, to: NEAR, see: [480, 270], zoom: 1, go: { zoom: 1.03 }, narrow: { see: [480, 250], zoom: 1 } },
+          { id: 'near', lane: 'camera', label: 'the maker of bottles', from: NEAR, see: [679, 258], zoom: 1.54, go: { zoom: 1.6 }, narrow: { see: [560, 246], zoom: 1.32, go: { zoom: 1.37 } } },
+          { id: 'maker', lane: 'layout', label: 'the maker of bottles', from: 0, ...sit(699, 196, 0.87, [620, 206, 0.92]) },
+          { id: 'price', lane: 'layout', label: 'the price', from: 0.1, ...thing(552, 318, 142, 74, [456, 320, 146, 76]) },
+          { id: 'told', lane: 'type', text: 'An empty bottle factory.', from: 0.2, to: 1.9, ...told(), color: '#fffdf9' },
+          { id: 'told-2', lane: 'type', text: 'Forty cents apiece.', from: 2.15, to: 3.92, ...told(), color: '#fffdf9' },
+        ],
+        film((t, p) => {
+          set.factory(t, { sign: t < NEAR })
+          const n = who(p.maker)
+          const c = spot(p.price)
+          const words = '40\u00a2 each.'
+          const talk = t > 2.3 && t < 2.75 ? 0.5 + 0.5 * Math.sin(t * 30) : 0
+          firm(n.x, n.y + 2 * Math.sin(t * 2.6), n.k, { side: -1, tilt: 3 * Math.sin(t * 2.1), hand: [c.x + c.w * 0.44, c.y - 6], logo: () => set.bottle(0, 32, 64), m: { smile: 0.8, blink: blink(t, 2), talk } })
+          motion.tag(c.x, c.y, '$0.40', (c.w / 152) * pop(t, 0.1, 0.4), -6)
+          set.counter(392)
+          if (t > NEAR) { const [bx, by] = tall ? [404, 40] : [448, 96]; motion.says(words, motion.typed(t, words, 2.3), bx, by, tall ? 180 : 168, tall ? 46 : 44, [n.x - 34, n.y - (tall ? 62 : 58)]) }
+        }),
+      )
+      window.ready = motion.ready
+    </script>
+  </body>
+</html>

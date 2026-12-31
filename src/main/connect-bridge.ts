@@ -5,6 +5,7 @@ import type { Accounts, Listed } from './accounts'
 import { CALLED, HOLDS_ACCOUNT, PROGRAMS, RUNNABLE, type AgentName, type ProgramName } from './agents'
 import { handle } from './app-sender'
 import { codexReadsAll, connectAgent, signOut, stateOf, usedOf, type Connecting, type Problem, type Progress, type State } from './connect'
+import type { ModelChoices, Models } from './models'
 import type { KeyStore } from './key/store'
 import type { KeyWindow } from './key/window'
 import { makersFirst, refreshPath } from './setup-checks'
@@ -16,7 +17,7 @@ export type Connected = { used: AgentName | null; picked: AgentName | null; stat
  * The page's side of Connect your AI (#112): it names an Agent, never a program, a command or a link. pick keeps the user's
  * choice in Settings, renewed which ones KapeCut got the newest of. key: what is known of the API key, and the window where it is typed: this page has no way to the key itself. done: the sign-in is over, so KapeCut comes back in front of the browser.
  */
-export function handleConnect(o: { picked: () => AgentName | undefined; pick: (agent?: AgentName) => Promise<unknown>; renewed: (agents: ProgramName[]) => Promise<unknown>; online: () => boolean; key: { info: KeyStore['info']; window: KeyWindow }; accounts: Accounts; ask: (box: MessageBoxOptions) => Promise<number>; working: () => boolean; tell: (p: Progress) => void; done: () => void }) {
+export function handleConnect(o: { picked: () => AgentName | undefined; pick: (agent?: AgentName) => Promise<unknown>; renewed: (agents: ProgramName[]) => Promise<unknown>; online: () => boolean; key: { info: KeyStore['info']; window: KeyWindow }; accounts: Accounts; models: ModelChoices; ask: (box: MessageBoxOptions) => Promise<number>; working: () => boolean; tell: (p: Progress) => void; done: () => void }) {
   let now: Connecting | undefined
   const stop = async () => {
     o.key.window.close()
@@ -134,6 +135,9 @@ export function handleConnect(o: { picked: () => AgentName | undefined; pick: (a
     await o.accounts.drop(it.id)
     return true
   })
+  /** Those of the AI in use, by the program itself, so it takes a moment. */
+  handle('connect:models', async (_e, name: unknown): Promise<Models> => o.models.all(RUNNABLE.find((a) => a === name) ?? null))
+  handle('connect:model', async (_e, name: unknown, model: unknown, effort: unknown): Promise<Models> => o.models.choose(name, model, effort))
   handle('connect:stop', stop)
   handle('connect:key', async (_e, refused: unknown) => {
     const taken = await o.key.window.ask(refused === true)

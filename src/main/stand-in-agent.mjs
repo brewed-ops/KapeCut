@@ -45,6 +45,13 @@ async function think(ms, words = '', live = false) {
   if (!live && words) delta(words)
   event({ type: 'content_block_stop', index: block })
 }
+/** Has KapeCut's own server do something, as the real program would (ADR 0037). */
+async function hand(name, input) {
+  const args = process.argv.slice(2)
+  const url = CODEX ? args.find((a) => a.startsWith('mcp_servers.kapecut.url='))?.split('=')[1] : JSON.parse(readFileSync(args[args.indexOf('--mcp-config') + 1], 'utf8')).mcpServers.kapecut.url
+  const r = await fetch(url, { method: 'POST', headers: { authorization: `Bearer ${process.env.KAPECUT_WEB_TOKEN}`, 'content-type': 'application/json' }, body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name, arguments: input } }) })
+  return (await r.json()).result
+}
 const forever = () => setInterval(() => {}, 1000)
 /** A program that runs on until it is ended. own: in a group of its own, as Agents start their commands. deaf: it ignores a polite end. */
 const child = ({ own = false, deaf = false, stdio = 'ignore' } = {}) =>
@@ -70,6 +77,24 @@ if (process.argv.at(-1) === 'login') {
 if (process.argv.at(-1) === '--version') {
   say('0.137.0') // one from before it could be told what to read
   process.exit(0)
+}
+
+// The models, when KapeCut asks (ADR 0036): what STAND_IN_MODELS has for it, or none. Claude's answers and Codex's come by the line.
+if (process.argv[2] === 'app-server' || process.argv.includes('--input-format')) {
+  const all = JSON.parse(process.env.STAND_IN_MODELS ?? '{}')
+  if (process.argv[2] === 'app-server' ? !all.codex : !all.claude) process.exit(1)
+  process.stdin.setEncoding('utf8').on('data', (lines) => {
+    for (const line of lines.trim().split('\n')) {
+      const { id, method, type, params } = JSON.parse(line)
+      if (type === 'control_request') say({ type: 'control_response', response: { subtype: 'success', response: { models: all.claude } } })
+      if (method === 'initialize') process.stdout.write(`${JSON.stringify({ id, result: {} })}\n`)
+      if (method === 'model/list') {
+        const at = Number(params?.cursor ?? 0) // one to a page
+        process.stdout.write(`${JSON.stringify({ id, result: { data: all.codex.slice(at, at + 1), nextCursor: at + 1 < all.codex.length ? String(at + 1) : null } })}\n`)
+      }
+    }
+  })
+  await new Promise(() => {})
 }
 
 let text = ''
@@ -237,7 +262,7 @@ const plays = {
     say({ type: 'result', subtype: 'success', is_error: false })
   },
   // A film as live.json in STAND_IN_STREAMS has it: a list of steps. write and edit are streamed (ms: how long it takes) and then saved; save comes all at
-  // once, as ChatGPT's does; says, runs (why: what for) and wait (ms) are what they say; thinks (ms) with its words, live: as they come, not at the end; until: goes on once that file is in the Project.
+  // once, as ChatGPT's does; says, runs (why: what for) and wait (ms) are what they say; thinks (ms) with its words, live: as they come, not at the end; hand and input: asks KapeCut's own server and keeps the answers in hands.jsonl; until: goes on once that file is in the Project.
   async live() {
     const own = (file) => join(process.cwd(), file)
     const uses = (name, input) => say({ type: 'assistant', message: { content: [{ type: 'tool_use', name, input }] } })
@@ -257,6 +282,7 @@ const plays = {
       }
       if (step.reads) uses('Read', { file_path: own(step.reads) })
       if (step.runs) uses('Bash', { command: step.runs, description: step.why })
+      if (step.hand) appendFileSync('hands.jsonl', `${JSON.stringify(await hand(step.hand, step.input))}\n`)
       if (step.thinks) await think(step.thinks, step.words, step.live)
       if (step.says) say({ type: 'assistant', message: { content: [{ type: 'text', text: step.says }] } })
       const thinks = () => say({ type: 'stream_event', event: { type: 'message_start', message: {} } }) // after what a tool said

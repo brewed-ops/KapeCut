@@ -1,0 +1,44 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="UTF-8" />
+    <title>Two pieces become one</title>
+    <style>html, body { margin: 0; } canvas { display: block; }</style>
+  </head>
+  <body>
+    <canvas id="c" width="1920" height="1080"></canvas>
+    <script src="../kc-parts.js"></script>
+    <script src="../letters.js"></script>
+    <script src="../motion.js"></script>
+    <script>
+      const { at, go, around, tip, told } = motion.page()
+      const { TOLD } = motion
+      const umbrella = at([170, 143, 278, 223], [130, 1530, 473, 379], [60, 376, 361, 290])
+      const canopy = at([170, 143, 278, 122], [130, 1530, 473, 207], [60, 376, 361, 159])
+      const handle = at([276, 262, 38, 104], [311, 1732, 64, 177], [198, 531, 49, 135])
+      const first = at([142, 119, 8, 8], [82, 1490, 10, 10], [24, 346, 10, 10])
+      const all = at([142, 119, 330, 270], [82, 1490, 570, 460], [24, 346, 432, 350])
+
+      window.TOTAL = 3.3
+      window.EVENTS = [{ name: 'pull', t: 0.5 }, { name: 'selected', t: 1.15 }, { name: 'grouped', t: 2.4 }]
+      window.renderAt = kcParts(
+        [
+          { id: 'rain', lane: 'light', draw: 'rain', label: 'rain', from: 0, since: 1.3, ...at([690, 180, 450, 240], [258, 655, 765, 408], [628, 424, 585, 312]) },
+          { id: 'umbrella', lane: 'layout', draw: 'umbrella', label: 'umbrella', from: 0, ...umbrella },
+          { id: 'one', lane: 'layout', draw: 'friend', label: 'first friend', from: 0, ...at([774, 302, 112, 234], [401, 862, 190, 398], [738, 583, 146, 304]), mood: -1 },
+          { id: 'two', lane: 'layout', draw: 'friend', label: 'second friend', small: true, from: 0, ...at([1016, 325, 88, 213], [813, 902, 150, 362], [1052, 612, 114, 277]), mood: -1 },
+          { id: 'pull', lane: 'layout', draw: 'marquee', label: 'box of the pointer', from: 0.5, to: 1.15, ...go([[0, first], [0.6, all]]) },
+          { id: 'canopy', lane: 'layout', draw: 'select', label: 'canopy selected', corners: true, from: 1.15, to: 2.4, ...around(canopy) },
+          { id: 'handle', lane: 'layout', draw: 'select', label: 'handle selected', corners: true, from: 1.15, to: 2.4, ...around(handle) },
+          { id: 'group', lane: 'layout', draw: 'select', label: 'both as one', from: 2.4, ...around(umbrella) },
+          { id: 'pointer', lane: 'layout', draw: 'cursor', label: 'pointer', from: 0.2, ...go([[0, tip([120, 96], [60, 1440], [10, 316])], [0.28, tip([142, 119], [82, 1490], [24, 346])], [0.9, tip([472, 389], [652, 1950], [456, 696])], [1.35, tip([472, 389], [652, 1950], [456, 696])], [2, tip([326, 223], [395, 1666], [262, 480])]]) },
+          { id: 'told-1', lane: 'type', draw: 'told', text: 'Select the canopy and the handle together.', from: 0, to: 2.1, ...told(), color: TOLD },
+          { id: 'told-2', lane: 'type', draw: 'told', text: 'Group them.', from: 2.15, to: 3.2, ...told(), color: TOLD },
+        ],
+        motion.draw,
+      )
+      window.ready = motion.ready
+      motion.still()
+    </script>
+  </body>
+</html>

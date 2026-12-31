@@ -1,0 +1,44 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="UTF-8" />
+    <title>The next one can wait</title>
+    <style>html, body { margin: 0; } canvas { display: block; }</style>
+  </head>
+  <body>
+    <canvas id="c" width="1920" height="1080"></canvas>
+    <script src="../kc-parts.js"></script>
+    <script src="../motion.js"></script>
+    <script>
+      const { at, go, near, wide, tall } = motion.page()
+      const { WHITE, GREEN } = motion
+      const all = near(1, 0, 0)
+      const close = near(wide ? 1.1 : tall ? 1.38 : 1.1, ...(wide ? [475, 355] : tall ? [270, 610] : [290, 440]))
+      // each swipe: from, to, how many minutes have gone by then, how many degrees dinner has then. What happened before this Scene is before 0.
+      const swipes = [[-9.3, -8.86, 0, 72], [-5.7, -5.18, 5, 58], [-3.95, -3.37, 20, 38], [-2.2, -1.6, 45, 21]]
+
+      window.TOTAL = 3
+      window.EVENTS = [{ name: 'phone down', t: 0.44 }, { name: 'bowl', t: 1.38 }, { name: 'up', t: 1.58 }]
+      window.renderAt = kcParts(
+        [
+          { id: 'view', lane: 'camera', draw: 'view', label: 'what one sees', from: 0, ...go([[-0.1, close], [0.55, all]]) },
+          { id: 'room', lane: 'layout', draw: 'room', label: 'wall and floor', from: 0, ...at([0, 0, 960, 540], [0, 0, 540, 960], [0, 0, 640, 640]) },
+          { id: 'window', lane: 'layout', draw: 'window', label: 'window', from: 0, ...at([737, 162, 185, 219], [302, 292, 195, 231], [440, 150, 170, 201]) },
+          { id: 'picture', lane: 'layout', draw: 'picture', label: 'picture', from: 0, ...at([81, 199, 92, 78], [54, 315, 97, 82], [36, 180, 88, 74]) },
+          { id: 'clock', lane: 'layout', draw: 'clock', label: 'clock', from: 0, ...at([228, 307, 52, 52], [72, 428, 55, 55], [57, 290, 46, 46]), swipes },
+          { id: 'plant', lane: 'layout', draw: 'plant', label: 'plant', from: 0, ...at([57, 358, 57, 112], [29, 684, 76, 149], [8, 478, 54, 106]) },
+          { id: 'sideboard', lane: 'layout', draw: 'sideboard', label: 'sideboard', from: 0, ...at([780, 330, 145, 158], [400, 568, 196, 213], [500, 420, 150, 163]) },
+          { id: 'lamp', lane: 'layout', draw: 'lamp', label: 'lamp', from: 0, ...at([450, 160, 69, 35], [222, 378, 76, 39], [241, 168, 80, 41]) },
+          { id: 'shade', lane: 'light', draw: 'shade', label: 'dark sides', from: 0, ...at([0, 0, 960, 540], [0, 0, 540, 960], [0, 0, 640, 640]) },
+          { id: 'dinner', lane: 'layout', draw: 'dinner', label: 'figure and dinner', from: 0, ...at([327, 191.5, 394, 350], [140, 530, 375, 333], [75, 255, 450, 400]), swipes, notice: -1.2, down: -0.2 },
+          ...(tall ? [{ id: 'top', lane: 'light', draw: 'top', label: 'dark ceiling', from: 0, ...at([0, 0, 960, 1], [0, 0, 540, 260], [0, 0, 640, 1]) }] : []),
+          { id: 'told', lane: 'type', draw: 'told', text: 'The next one\ncan *wait.*', from: 0, to: 3.0, ...at([200, 22, 560, 75, 30], [60, 122, 420, 98, 42], [70, 18, 500, 90, 36]), color: WHITE, accent: GREEN, beats: [0.44] },
+          { id: 'facts', lane: 'type', draw: 'facts', label: 'time and warmth', from: 0, to: 3.0, ...at([359, 102, 242, 41, 23], [149, 242, 242, 41, 23], [199, 108, 242, 41, 23]), swipes, fades: 0.2 },
+        ],
+        motion.draw,
+      )
+      window.ready = motion.ready
+      motion.still()
+    </script>
+  </body>
+</html>

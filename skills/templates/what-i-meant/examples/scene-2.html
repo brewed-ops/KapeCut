@@ -1,0 +1,50 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="UTF-8" />
+    <title>Five minutes</title>
+    <style>html, body { margin: 0; } canvas { display: block; }</style>
+  </head>
+  <body>
+    <canvas id="c" width="1080" height="1920"></canvas>
+    <script src="../kc-parts.js"></script>
+    <script src="../kape.js"></script>
+    <script src="../motion.js"></script>
+    <script>
+      const { W, H, S } = motion.page()
+      const { during, C, FACES } = motion
+      motion.speaker(null) // your own video instead of KAPE: motion.speaker(kcVideo('../speaker.mp4')), see style.md
+      const SAY = [[0.4, 0.66, 'Five', 1], [0.68, 1.15, 'minutes.', 1], [2.5, 2.7, 'Five', 1], [2.72, 3.3, 'hours.', 1]]
+      const SLAP = 0.24 // a new sheet over the old one
+      const POSE = [[0, 'hips'], [1.3, 'mug-peek'], [2.46, 'bust-surprised'], [3.5, 'whisper']]
+      // what was torn from the sheet before
+      const WAS = [{ shape: motion.blob(0.02, 0.03, 0.05, 0.1, 21), way: 118, from: -9, takes: 0.46, seed: 5 }]
+      const RIPS = [{ shape: motion.torn([[-S * 0.1, S * 0.272], [W * 1.1, S * 0.25], [W * 1.1, S * 0.47], [-S * 0.1, S * 0.462]], 8, 0.02), way: 4, from: 2.05, takes: 0.4, seed: 3 }]
+      window.TOTAL = 4.3
+      window.EVENTS = [{ name: 'slap', t: SLAP }, { name: 'rip', t: 2.05 }, { name: 'meant', t: 2.5 }]
+      window.renderAt = kcParts(
+        [
+          { id: 'speaker', lane: 'layout', label: 'the speaker', from: 0, x: S * 0.14, y: S * 0.63, w: S * 0.7, h: S * 1.14, startAt: 4.8 },
+          { id: 'five', lane: 'type', text: 'five', from: 0, x: S * 0.09, y: S * 0.075, w: S * 0.63, h: S * 0.19, size: S * 0.2, color: C.cream },
+          { id: 'min', lane: 'type', text: 'minutes', from: 0, x: S * 0.09, y: S * 0.265, w: S * 0.63, h: S * 0.22, size: S * 0.24, color: C.cream },
+          { id: 'hours', lane: 'type', text: 'hours', from: 0, x: S * 0.09, y: S * 0.272, w: S * 0.63, h: S * 0.22, size: S * 0.22, color: C.ink },
+          { id: 'notyet', lane: 'type', text: 'not', from: 0, to: 0.3, x: S * 0.09, y: S * 0.075, w: S * 0.63, h: S * 0.19, size: S * 0.23, color: C.ink },
+          { id: 'begun', lane: 'type', text: 'started', from: 0, to: 0.3, x: S * 0.09, y: S * 0.285, w: S * 0.63, h: S * 0.22, size: S * 0.2, color: C.ink },
+        ],
+        motion.film((g, u, p) => {
+          motion.scene(g, u, { zoom: 1 + 0.02 * (motion.now < SLAP ? 1 : during(u, 1.2, 2.1)), hits: [[SLAP, 0.02], [2.07, 0.008, 0]] }, () => {
+            if (u < SLAP) motion.hang(g, motion.print('started', { ground: C.tomato, blunt: true, part: p.speaker, act: { pose: [[0, 'bust-think']] }, words: (g) => { motion.word(g, p.notyet, { face: FACES.blunt }); motion.word(g, p.begun, { face: FACES.blunt }) } }), u)
+            if (u < SLAP) motion.hang(g, motion.print('done', { ground: C.mustard, form: 'rays', ink: '#f3c65f', part: p.speaker, act: { pose: [[0, 'thumbs-up']] },  }), u, WAS)
+            motion.slap(g, u, SLAP, () => {
+              motion.hang(g, motion.print('hours', { ground: C.pink, blunt: true, part: p.speaker, words: (g) => motion.word(g, p.hours, { face: FACES.blunt }) }), u)
+              motion.hang(g, motion.print('five', { ground: C.teal, form: 'stripes', ink: '#3f978c', part: p.speaker, act: { pose: POSE, say: SAY, blink: [0.9, 1.9, 3.9] }, words: (g) => { motion.word(g, p.five, { under: C.ink }); motion.word(g, p.min, { under: C.ink }) } }), u, RIPS)
+            }, -3)
+            RIPS.forEach((rip) => motion.bits(g, u, rip, [C.back, C.teal]))
+          })
+        }),
+      )
+      window.ready = motion.ready
+      motion.still()
+    </script>
+  </body>
+</html>

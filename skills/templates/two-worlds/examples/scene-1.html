@@ -1,0 +1,83 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="UTF-8" />
+    <title>The straight line</title>
+    <style>html, body { margin: 0; } canvas { display: block; }</style>
+  </head>
+  <body>
+    <canvas id="c" width="1920" height="1080"></canvas>
+    <script src="../kc-parts.js"></script>
+    <script src="../motion.js"></script>
+    <script src="../rig.js"></script>
+    <script src="../people.js"></script>
+    <script src="../places.js"></script>
+    <script>
+      const { at, line, narrow } = motion.page()
+      const { SET, spring, smooth, mix } = motion
+
+      window.TOTAL = 5.2
+      window.EVENTS = [{ name: 'the blocks make way', t: 0.6 }, { name: 'the door opens', t: 3.7 }]
+      const DOOR = 2.62
+      // blocks that stand in the way: [x, z]. Each slides off just before the line reaches it
+      const WAY = [[-0.55, 0.7], [0.62, -0.9], [1.5, 1.3]]
+      window.renderAt = kcParts(
+        [
+          { id: 'door', lane: 'light', label: 'the door opens', from: 3.7 },
+          { id: 'wide', lane: 'camera', label: 'the white room', from: 0, to: 3, who: 'kid', stand: 0.78, see: [0.26, 0], zoom: 1.02, narrow: { see: [0.12, 0], zoom: 0.92 }, push: 0.05 },
+          { id: 'near', lane: 'camera', label: 'at the door', from: 3, see: [1.72, 0.8], zoom: 1.42, narrow: { see: [1.76, 0.74], zoom: 0.86 }, push: 0.07 },
+          { id: 'kid', lane: 'layout', label: 'the planner', color: '#ff8a1f', wear: { top: 'tee', hat: 'beanie', hair: 'pony' }, from: 0, ...at(1.4), acts: [
+            ['walk', -0.6, 3.2, { start: -1.9, to: 1.4 }], ['carry', 0, 0, { thing: 'reel' }], ['happy', -1, 3.3],
+            ['look', 3.2, 3.8, { at: 'us' }], ['proud', 3.15, 3.85], ['surprised', 3.95, 9], ['look', 3.85, 9, { at: [3.4, 1] }],
+          ] },
+          { id: 'reel', lane: 'layout', label: 'the reel of light', from: 0, ...at(-1.6, 0.5, 0.2, 0.2), thing: 'reel', turns: (t) => -t * 6, color: '#ff2f62' },
+          { id: 'line-1', lane: 'type', text: 'The plan was\na *straight line*.', from: 0.35, to: 2.95, ...line(), color: '#16181f', ease: 'settle' },
+          { id: 'line-2', lane: 'type', text: 'A *very* straight line.', from: 3.2, to: 20, ...line(), color: '#16181f', ease: 'settle' },
+        ],
+        motion.film((g, t, p, cam) => {
+          const kid = motion.joints(t, p, 'kid')
+          const reel = motion.where(t, p, 'reel').at
+          const blocks = WAY.map(([x, z]) => {
+            const s = (kid.x - x + 1.05) * 0.95 // it sees her coming
+            const k = spring(s, 60, 11)
+            return [x, 0.05 * Math.sin(Math.PI * Math.min(1, Math.max(0, s * 1.6))), z * (0.12 + 1.35 * k) + (z > 0 ? 0.2 : -0.1), 0.42, 0.42 + 0.2 * (x > 0), 0.42]
+          })
+          SET.white(g, t, cam, { blocks })
+          const open = motion.out((t - p.door.from) / 0.5, 3)
+          cam.layer(g, 1, () => {
+            SET.door(g, cam, DOOR, { open, through: (h, hole) => {
+              const [a, b] = [hole[0], hole[2]]
+              const c = h.createLinearGradient(0, b[1], 0, a[1])
+              c.addColorStop(0, '#3f9db5')
+              c.addColorStop(0.7, '#cfeadb')
+              h.fillStyle = c
+              h.fillRect(a[0] - 2, a[1] - 1, 4, 4)
+              motion.put(h, (a[0] + b[0]) / 2, a[1] + 0.34, 0, 0.5, () => { SET.peaks(h, 0.2, 1, motion.AIR.day.peak, motion.AIR.day, 4); SET.hills(h, 0.1, motion.AIR.day.field, motion.AIR.day, 5, 0) })
+            } })
+            // the light of outside comes in over the floor
+            if (open > 0) {
+              g.save()
+              g.globalAlpha = 0.75 * open
+              motion.trace(g, [cam.at(DOOR, 0, -0.5), cam.at(DOOR, 0, 1.5), cam.at(DOOR - 1.9, 0, 1.9), cam.at(DOOR - 1.9, 0, -0.8)], true)
+              const c = g.createLinearGradient(DOOR, 0, DOOR - 1.9, 0)
+              c.addColorStop(0, '#9fdcd8')
+              c.addColorStop(1, 'rgba(255,255,255,0)')
+              g.fillStyle = c
+              g.fill()
+              g.restore()
+            }
+            const foot = [reel[0] - 0.16, 0.012]
+            motion.light(g, [[-6, 0.012], foot, [reel[0] - 0.115, 0.2], [reel[0] - 0.09, reel[1] - 0.03]].slice(0, 2), { w: 0.026 })
+            motion.light(g, motion.curve([foot, [reel[0] - 0.1, 0.06], [reel[0] - 0.085, reel[1] - 0.02]]), { w: 0.02 })
+            motion.people(g, t, p, { wind: open > 0 ? -1.3 * Math.min(1, open) : 0 })
+            for (const v of blocks) if (v[2] <= 0) SET.blockShade(g, cam, v[0], v[1], v[2], v[3]), SET.block(g, cam, ...v)
+          })
+          motion.say(g, t, p['line-1'])
+          motion.say(g, t, p['line-2'])
+        }),
+      )
+      window.ready = motion.ready
+      motion.still()
+    </script>
+  </body>
+</html>

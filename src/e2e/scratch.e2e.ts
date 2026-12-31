@@ -48,6 +48,7 @@ test('taps and typing by keyboard: words are only ever added, one Undo takes a t
     'film',
     async ({ page, dir }) => {
       await expect(words(page)).toBeFocused() // write at once
+      await expect(words(page)).toHaveAttribute('placeholder', /look things up on the web/) // where the user writes
       await expect(start(page)).toBeDisabled()
       await expect(page.locator('#follow-why')).toHaveText('Write a few words first.')
       expect(existsSync(join(dir, '.kapecut'))).toBe(false) // nothing said, nothing kept
@@ -62,13 +63,16 @@ test('taps and typing by keyboard: words are only ever added, one Undo takes a t
       await expect(words(page)).toHaveValue('I want to sell bread\nMake it funny.')
       await page.keyboard.press('ControlOrMeta+z')
       await expect(words(page)).toHaveValue('I want to sell bread')
+      await tap(page, 'Use my website').click()
+      await expect(words(page)).toHaveValue('I want to sell bread\nUse my website: ')
+      await page.keyboard.press('ControlOrMeta+z')
       await tap(page, '15 seconds long').click()
       await expect.poll(() => brief(dir)).toEqual({ version: 1, way: 'scratch', notes: 'I want to sell bread\nMake it 15 seconds long.', follow: null })
 
       // Tab goes as the eye does, to the end and Start.
-      for (let i = 0; i < 6; i++) await page.keyboard.press('Tab')
+      for (let i = 0; i < 7; i++) await page.keyboard.press('Tab')
       await expect(tap(page, 'Funny')).toBeFocused()
-      for (const next of [page.getByRole('button', { name: 'Add a voice' }), look(page).getByRole('button'), footage(page).getByRole('button', { name: 'Add your files' }), page.getByRole('button', { name: 'Back' }), page.getByRole('button', { name: /^Your AI: / }), start(page)]) {
+      for (const next of [page.getByRole('button', { name: 'Add a voice' }), page.getByRole('button', { name: 'No sound' }), page.getByRole('button', { name: 'Add a skill' }).first(), look(page).getByRole('button'), footage(page).getByRole('button', { name: 'Add your files' }), page.getByRole('button', { name: 'Back' }), page.getByRole('button', { name: /^Your AI: / }), start(page)]) {
         await page.keyboard.press('Tab')
         await expect(next).toBeFocused()
       }

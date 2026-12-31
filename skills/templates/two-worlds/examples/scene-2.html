@@ -1,0 +1,81 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="UTF-8" />
+    <title>Outside</title>
+    <style>html, body { margin: 0; } canvas { display: block; }</style>
+  </head>
+  <body>
+    <canvas id="c" width="1920" height="1080"></canvas>
+    <script src="../kc-parts.js"></script>
+    <script src="../motion.js"></script>
+    <script src="../rig.js"></script>
+    <script src="../people.js"></script>
+    <script src="../places.js"></script>
+    <script>
+      const { at, line, narrow, tall } = motion.page()
+      const { SET, spring, smooth, mix } = motion
+
+      window.TOTAL = 5.4
+      window.EVENTS = [{ name: 'the gust', t: 3 }, { name: 'the jump', t: 4.85 }]
+      const [DOOR, EDGE] = [-1.3, 0.86]
+      window.renderAt = kcParts(
+        [
+          { id: 'gust', lane: 'light', label: 'the gust', from: 3 },
+          { id: 'wide', lane: 'camera', label: 'the canyon', from: 0, to: 2.7, see: [0.28, 1.02], zoom: 0.8, narrow: { see: [0.1, 1.1], zoom: 0.62 }, push: 0.1 },
+          { id: 'near', lane: 'camera', label: 'at the edge', from: 2.7, to: 4.35, who: 'kid', see: [-0.1, -0.12], zoom: 1.95, narrow: { see: [0, -0.1], zoom: 1.5 }, push: 0.06 },
+          { id: 'over', lane: 'camera', label: 'over the edge', from: 4.35, see: [1.1, 0.12], zoom: 0.92, narrow: { see: [1.05, 0.48], zoom: 0.8 }, go: { see: [1.45, -1.3], from: 0.62, to: 1.3 } },
+          { id: 'kid', lane: 'layout', label: 'the planner', color: '#ff8a1f', wear: { top: 'tee', hat: 'beanie', hair: 'pony' }, from: 0, ...at(0.62), acts: [
+            ['walk', -0.3, 2.3, { start: DOOR - 0.1, to: 0.62 }], ['happy', -1, 1.9], ['surprised', 2.05, 3.05], ['look', 1.9, 3.3, { at: [1.3, -0.9] }],
+            ['brace', 3, 4], ['look', 3.95, 4.5, { at: 'us' }], ['flat', 3.9, 4.5],
+            ['jump', 4.45, 5.6, { to: 1.95, up: -3.4, high: 0.5 }], ['cross', 4.4, 9],
+          ] },
+          { id: 'line-1', lane: 'type', text: 'Then it went\n*outside*.', from: 0.35, to: 2.65, ...line(), ...(!tall && { x: 730, y: 190 }), color: '#16181f', ease: 'settle' },
+          { id: 'line-2', lane: 'type', text: 'Outside has\n*no floor*.', from: 3.05, to: 20, ...line(), color: '#16181f', ease: 'settle' },
+        ],
+        motion.film((g, t, p, cam) => {
+          const gust = smooth((t - p.gust.from) / 0.2)
+          SET.wild(g, t, cam, { air: 'day', drift: 0.1 })
+          cam.layer(g, 0.55, () => motion.plate(g, 'far-wall', [0.7, -4.6, 6.4, 3.2], (q) => SET.crag(q, [[1, -3], [1.25, -1.2], [1.55, 0.2], [1.75, 1.35], [2.05, 1.9], [2.3, 2.02], [2.9, 1.6], [3.5, 1.75], [6.3, 1.2]], -4.6, { seed: 3, sun: -1, grain: 0.34, grass: 0.5, lit: 1.15 })))
+          cam.layer(g, 0.8, () => motion.plate(g, 'near-wall', [-6, -3, -0.9, 3.4], (q) => SET.crag(q, [[-6, 2.2], [-4.2, 2.5], [-3.3, 2.15], [-2.5, 2.35], [-2, 1.95], [-1.75, 1.1], [-1.5, 0.5], [-1.2, -0.4]], -3, { seed: 7, sun: 1, grain: 0.36, grass: 0.5, lit: 0.9 })))
+          cam.layer(g, 1, () => {
+            SET.door(g, cam, DOOR, { open: 1, through: (h) => { h.fillStyle = '#ffffff'; h.fillRect(-9, -9, 18, 18) } })
+            motion.plate(g, 'ledge', [-5, -5, 1.6, 0.4], (q) => {
+              SET.crag(q, [[-5, 0], [-2.4, 0.004], [0.2, 0], [EDGE, -0.004], [EDGE + 0.12, -0.16], [EDGE + 0.05, -0.8], [EDGE + 0.2, -1.6], [EDGE + 0.12, -5]], -5, { seed: 12, sun: 1, grain: 0.42, grass: 0.4, lit: 0.85 })
+              SET.rock(q, -1.95, -0.03, 0.5, 0.3, { seed: 2 })
+              SET.rock(q, -2.35, -0.04, 0.34, 0.18, { seed: 5 })
+            }, { fine: 1.2 })
+            const kid = motion.joints(t, p, 'kid')
+            const hip = [kid.hipAt[0] + 0.05, kid.hipAt[1] + 0.03]
+            const away = t > 4.45
+            const end = away ? [EDGE + 0.02, 0.012] : [kid.x - 0.02, 0.012]
+            motion.light(g, [[DOOR, 0.012], end], { w: 0.026 })
+            const sag = away ? 0 : 0.14
+            motion.light(g, motion.curve([end, [(end[0] + hip[0]) / 2 - sag * 0.6 - 0.12 * gust * (away ? 0 : 1), (end[1] + hip[1]) / 2 - sag * 0.8], hip]), { w: 0.02 })
+            // small stones go over the edge
+            for (let i = 0; i < 4; i++) {
+              const s = t - 1.95 - i * 0.13
+              if (s > 0) SET.rock(g, EDGE + 0.05 + s * (0.25 + 0.12 * i), -0.02 + 0.3 * s - 2.6 * s * s, 0.07 - 0.01 * i, 0.055, { seed: i, line: 0.008 })
+            }
+            motion.people(g, t, p, { wind: -0.45 - 1.3 * gust })
+            motion.put(g, hip[0], hip[1] - 0.02, 0, 0.8, () => motion.PROPS.reel(g, 0.2, 0.2, undefined, t, { turns: -kid.x * 8 }))
+          })
+          // dust and leaves on the wind
+          cam.layer(g, 1.25, () => {
+            for (let i = 0; i < 16; i++) {
+              const q = (motion.hash(i * 3.7) + t * (0.12 + 0.5 * gust) * (0.7 + motion.hash(i))) % 1
+              const [x, y] = [2.6 - q * 5.2, 0.1 + motion.hash(i * 7.3) * 1.9 + 0.12 * Math.sin(t * 3 + i)]
+              const w = 0.03 + 0.16 * gust
+              motion.stroke(g, [[x, y], [x + w, y + 0.012]], { w: 0.009, color: motion.fade('#ffffff', 0.35 + 0.35 * gust) })
+            }
+          })
+          cam.layer(g, 1.35, () => motion.plate(g, 'front', [-4, -3, 4.4, -0.2], (q) => { SET.rock(q, -1.75, -1.2, 1.5, 0.72, { rock: 'dark', seed: 4 }); SET.rock(q, -2.6, -1.2, 1.2, 0.95, { rock: 'dark', seed: 9 }); SET.tuft(q, -1.1, -0.95, 0.3, motion.ROCK.dark, 5) }, { soft: 0.02 }))
+          motion.say(g, t, p['line-1'])
+          motion.say(g, t, p['line-2'])
+        }, { blur: [[4.8, 5.4]] }),
+      )
+      window.ready = motion.ready
+      motion.still()
+    </script>
+  </body>
+</html>

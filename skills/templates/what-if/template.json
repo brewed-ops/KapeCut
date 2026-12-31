@@ -1,0 +1,26 @@
+{
+  "version": 1,
+  "name": "What If",
+  "line": "White figure, black ground, violet thoughts, red for the fear. Sample made with a video AI; films here are drawn by code and look simpler.",
+  "kinds": [
+    "stickman",
+    "explainer",
+    "talking",
+    "social"
+  ],
+  "goodFor": "Fear, doubt and other things that happen in the head, told in pictures",
+  "bring": "One thought that keeps coming back, three things it says, and how it ends",
+  "colors": [
+    "#000000",
+    "#ffffff",
+    "#8a78d8",
+    "#dc2c2a",
+    "#a9a9a9",
+    "#6d3327"
+  ],
+  "formats": [
+    "16:9",
+    "9:16"
+  ],
+  "credit": "Stickman Video Director contributors, MIT"
+}

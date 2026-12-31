@@ -1,0 +1,10 @@
+{
+  "version": 1,
+  "name": "Stone Age",
+  "line": "Cave people with heavy eyelids take a good idea and give their notes. Scratchy pen on a hide, dry as dust.",
+  "kinds": ["stickman", "story", "comedy", "business"],
+  "goodFor": "Dry stories about work, feedback, inventions and how things came to be",
+  "bring": "One idea, and what everybody had to say about it",
+  "colors": ["#c9873c", "#5e341f", "#efe3c8", "#ff7a1c", "#a7a197", "#1c1411"],
+  "formats": ["16:9", "9:16"]
+}

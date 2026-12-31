@@ -1,0 +1,24 @@
+{
+  "version": 1,
+  "name": "Light Bringer",
+  "line": "A little one built of blocks in a dark wood that shines. Sample made with a video AI; films here are drawn by code and look simpler.",
+  "kinds": [
+    "stickman",
+    "story",
+    "explainer"
+  ],
+  "goodFor": "A small quest: bring one thing to its place and see the world change",
+  "bring": "What is carried, where it belongs, and what happens when it is there",
+  "colors": [
+    "#121a2b",
+    "#8a4fd0",
+    "#f7a548",
+    "#e9e6e6",
+    "#2f8088",
+    "#5a3322"
+  ],
+  "formats": [
+    "16:9"
+  ],
+  "credit": "Stickman Video Director contributors, MIT"
+}

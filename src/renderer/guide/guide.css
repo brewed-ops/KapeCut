@@ -19,7 +19,7 @@
 #guide-keys li > :last-child { flex: none; display: flex; gap: 4px; }
 #guide-keys kbd { padding: 2px 6px; border: 1px solid var(--frame); border-radius: 4px; color: var(--text); font: 500 11px/var(--lead-label) var(--mono); }
 @media (width >= 1000px) and (height >= 860px) { /* room for all nine and larger type */
-  #guide-panel ol li { padding: 18px 0 22px; }
+  #guide-panel ol li { padding: 16px 0 18px; }
   #guide-panel :is(ol p, .tips li) { font-size: 14px; line-height: var(--lead-body); }
 }
 @media (width < 940px) {

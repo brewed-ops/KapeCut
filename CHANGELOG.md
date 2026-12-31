@@ -2,7 +2,7 @@
 
 KapeCut shows this list under **What's new**, in this order. How to write it: [docs/agents/release.md](docs/agents/release.md).
 
-## 0.2.0 - 2026-12-31
+## 0.2.1 - 2026-12-31
 
 ### A new window, easier to find your way in
 
@@ -36,8 +36,11 @@ KapeCut shows this list under **What's new**, in this order. How to write it: [d
 
 ### More AIs to choose from
 
+- **Your AI looks things up for you.** Name your website, and your film shows your real logo, photos and facts.
+- **Add a skill.** Give your AI your own directions, from your computer, a file or a drop, and it makes this film their way.
 - **Google, with your own Google account.** Pick it next to ChatGPT and Claude.
-- **Or an API key.** DeepSeek, Gemini, OpenRouter, Grok or another service. Most are paid per use. Gemini has some free use.
+- **Pick the model and how hard it thinks.** Press your AI's name and choose from the models your account has. The one at work is always in sight.
+- **Or an API key.** DeepSeek, Gemini, Qwen, OpenRouter, Grok or another service. Most are paid per use. Gemini has some free use.
 - **Two plans of the same AI.** Add both ChatGPT or both Claude accounts in Settings and pick which one KapeCut uses. When one runs out, it offers the other.
 - **Your key stays yours.** You type it in a window of its own, your computer keeps it, and it goes to that service only.
 
@@ -46,13 +49,19 @@ KapeCut shows this list under **What's new**, in this order. How to write it: [d
 - **Send yours.** Save a film's look as a Template, press Share and send the file.
 - **Use one from others.** Drop the file on KapeCut. A pack holds code and directions for your AI, so install packs only from people you trust.
 
-### Stickman, a new Template
+### Soft sounds in your film
 
-- **Stories without a face on camera.** Stick figures walk, trip, climb, throw and catch, in wide, tall and square videos.
+- **Small, quiet sounds on what happens.** A tap when something lands, a page that slides, a warm note at the end. Move, mute or delete each one, or choose No sound before you start.
+
+### 37 new Templates
+
+- **Nine for talking to the camera.** Things circle your head, you lean out of a picture frame, twelve of you disagree, or the whole room changes while you talk.
+- **28 with stick figures.** For stories without a face on camera: ink, crayon, pixels, paper, blocks, old cartoons and more. Where the look is somebody else's, it says whose.
 
 ### Updates inside KapeCut
 
 - **A message when a new version is out.** You update from the message itself, and your film is still there when KapeCut opens again.
+- **A lost connection no longer leaves the check for updates hanging.** It says so after a minute, and you can check again.
 - **What's new, at the top of the window.** Every version of KapeCut and what it brought, also without internet.
 
 ## 0.1.2 - 2026-12-31

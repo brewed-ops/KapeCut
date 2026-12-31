@@ -1,5 +1,6 @@
+import { readdirSync, readFileSync } from 'node:fs'
 import { expect, test } from 'vitest'
-import { readTemplate } from './template'
+import { readCardOnly, readTemplate } from './template'
 
 const card = {
   version: 1,
@@ -30,6 +31,13 @@ test('a whole Template reads as a checked copy of its card', () => {
     problems: [],
   })
   expect(read({ standIn: true }).template?.standIn).toBe(true)
+})
+
+test('credit is optional: one plain line, only there when it is given', () => {
+  expect(read().template).not.toHaveProperty('credit')
+  expect(read({ credit: '  Somebody\nelse, MIT ' }).template?.credit).toBe('Somebody else, MIT')
+  expect(read({ credit: 'x'.repeat(200) }).template?.credit).toHaveLength(80)
+  for (const credit of ['', ' ', 5, null]) expect(read({ credit })).toEqual({ template: null, problems: ['credit must be text'] })
 })
 
 test('text is one plain line, cut to its length; kinds are lower case, once each', () => {
@@ -80,4 +88,13 @@ test('anything else in place of a card is a problem, never a throw', () => {
     expect(problems.length).toBeGreaterThan(0)
   }
   expect(readTemplate(card, null as never).template).toBeNull()
+})
+
+test('no words on a shipped card are cut off', () => {
+  const root = new URL('../../../skills/templates/', import.meta.url)
+  for (const id of readdirSync(root).filter((f) => !f.startsWith('.'))) {
+    const card = JSON.parse(readFileSync(new URL(`${id}/template.json`, root), 'utf8'))
+    const { name, line, goodFor, bring, credit } = card
+    expect(readCardOnly(card), id).toMatchObject(JSON.parse(JSON.stringify({ name, line, goodFor, bring, credit })))
+  }
 })

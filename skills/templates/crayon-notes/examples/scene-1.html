@@ -1,0 +1,36 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="UTF-8" />
+    <title>Your channel, not your face</title>
+    <style>html, body { margin: 0; } canvas { display: block; }</style>
+  </head>
+  <body>
+    <canvas id="c" width="1920" height="1080"></canvas>
+    <script src="../kc-parts.js"></script>
+    <script src="../motion.js"></script>
+    <script>
+      const { at, told } = motion.page()
+      const { INK, SOFT, RED, YELLOW } = motion
+
+      window.TOTAL = 2.85
+      window.EVENTS = [{ name: 'camera', t: 0.6 }, { name: 'struck out', t: 1.7 }]
+      window.renderAt = kcParts(
+        [
+          { id: 'title-1', lane: 'type', draw: 'title', text: 'YOUR CHANNEL.', from: 0, ...at([95, 96, 620, 70, 58], [142, 330, 996, 106, 88], [95, 90, 1090, 90, 74]), color: INK },
+          { id: 'title-2', lane: 'type', draw: 'title', text: 'NOT YOUR FACE.', from: 0, ...at([95, 166, 620, 70, 58], [142, 432, 996, 106, 88], [95, 176, 1090, 90, 74]), color: RED },
+          { id: 'under', lane: 'layout', draw: 'line', label: 'line under the title', from: 1.7, over: 0.35, ...at([97, 222, 494, 16], [144, 528, 760, 16], [97, 258, 640, 16]), color: RED },
+          { id: 'screen', lane: 'layout', draw: 'screen', label: 'the channel', from: 0, ...at([128, 286, 232, 160], [150, 790, 440, 303], [120, 370, 330, 228]), color: YELLOW },
+          { id: 'name', lane: 'type', draw: 'words', text: 'your channel', from: 0, ...at([128, 452, 232, 42, 28], [150, 1100, 440, 76, 52], [120, 602, 330, 60, 40]), color: INK },
+          { id: 'camera', lane: 'layout', draw: 'art', art: 'camera', label: 'the camera', from: 0.6, ...at([416, 340, 132], [720, 850, 330], [150, 770, 250], 'camera'), ease: 'pop' },
+          { id: 'strike', lane: 'layout', draw: 'line', label: 'camera struck out', from: 1.7, over: 0.25, ...at([428, 366, 102, 74], [740, 870, 270, 210], [165, 785, 200, 156]), ways: [[0, 1], [1, 0]], color: RED },
+          { id: 'figure', lane: 'layout', draw: 'art', art: 'panic', label: 'the figure', from: 0, ...at([697, 70, 368], [265, 1230, 780], [580, 395, 590], 'panic') },
+          { id: 'told', lane: 'type', draw: 'words', text: 'Want a channel without being on camera?', from: 0.29, to: 2.72, ...told(), color: SOFT },
+        ],
+        motion.draw,
+      )
+      window.ready = motion.ready
+      motion.still()
+    </script>
+  </body>
+</html>

@@ -1,0 +1,42 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="UTF-8" />
+    <title>Everything at once</title>
+    <style>html, body { margin: 0; } canvas { display: block; }</style>
+  </head>
+  <body>
+    <canvas id="c" width="1920" height="1080"></canvas>
+    <script src="../kc-parts.js"></script>
+    <script src="../motion.js"></script>
+    <script src="../figure.js"></script>
+    <script src="../station.js"></script>
+    <script>
+      const { film } = motion.page()
+      const { box, at } = motion
+      const { walker, alerts } = figure
+      window.TOTAL = 2.9
+      window.EVENTS = [{ name: 'the alerts', t: 0.12 }]
+      window.renderAt = kcParts(
+        [
+          { id: 'camera', lane: 'camera', label: 'the camera', from: 0, see: [960, 540], narrow: { see: [980, 440] } },
+          { id: 'walker', lane: 'layout', label: 'the one with the phone', from: 0, ...box(900, 600, 330, 740) },
+        ],
+        film((t, p) => {
+          const scroll = 330 * t
+          station.hall(scroll)
+          station.train(-5150 + 1080 * t, 4, false)
+          station.floor(scroll, 0)
+          station.pillars(scroll + 720, 1500)
+          const [x, y, k] = at(p.walker, 330)
+          walker(x, y + 360 * k, k, t * 1.8 + 0.4, 0, { blink: t > 1.72 && t < 1.86 })
+          const [ax, ay] = [x + 186 * k, y - 152 * k]
+          alerts(t, [[90, -140, 41, 'dot', 0.2], [18, -100, 18, 'dot', 0.32], [149, -73, 33, 'up', 0.4], [134, 16, 31, 'dot', 0.52], [110, 100, 27, 'play', 0.62]].map(([u, v, r, m, s]) => [ax + u, ay + v, r, m, s]))
+          station.close(480 - 1120 * t)
+          station.close(1720 - 1300 * (t - 2.6))
+        }),
+      )
+      window.ready = motion.ready()
+    </script>
+  </body>
+</html>

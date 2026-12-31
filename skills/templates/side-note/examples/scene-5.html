@@ -1,0 +1,43 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="UTF-8" />
+    <title>You</title>
+    <style>html, body { margin: 0; } canvas { display: block; }</style>
+  </head>
+  <body>
+    <canvas id="c" width="1920" height="1080"></canvas>
+    <script src="../kc-parts.js"></script>
+    <script src="../figure.js"></script>
+    <script src="../motion.js"></script>
+    <script>
+      const { film } = motion.page()
+      const { keys, person, things, POSES } = figure
+      const { head, said, stage, talker } = motion
+      window.TOTAL = 4.9
+      window.EVENTS = [{ name: 'the hands meet', t: 1.25 }, { name: 'you', t: 3.6 }]
+      window.renderAt = kcParts(
+        [
+          { id: 'mirror', lane: 'layout', label: 'the mirror', from: 0, to: 4.9, ...stage() },
+          { id: 'head', lane: 'type', text: 'YOU', from: 3.55, to: 4.9, ...head(134, 124), pop: true, color: '#d7372c' },
+          { id: 'said-1', lane: 'type', text: 'So you decided', hit: 'decided', from: 0, to: 0.78, ...said(1), words: [0.02, 0.22, 0.34] },
+          { id: 'said-2', lane: 'type', text: 'the only person', hit: 'only', from: 0.78, to: 1.6, ...said(1), words: [0.8, 1, 1.22] },
+          { id: 'said-3', lane: 'type', text: 'who could never\nlet you down', hit: 'never', from: 1.6, to: 3.2, ...said(2), words: [1.65, 1.85, 2.02, 2.35, 2.5, 2.68] },
+          { id: 'said-4', lane: 'type', text: 'was you', hit: 'you', from: 3.2, to: 4.9, ...said(1), words: [3.22, 3.58] },
+          { id: 'guide', lane: 'layout', label: 'the one who explains', from: 0, ...talker(), hands: [[3.5, 4.3, 'right', 'fist']] },
+        ],
+        film((t, p) => {
+          things.ground()
+          const x = keys(t, [0, 270], [0.4, 354])
+          const touch = { ...POSES.wave, re: [66, -232], rh: [112, -188] }
+          const calm = { ...POSES.sure, lh: [-58, -110], le: [-60, -168] }
+          const pose = keys(t, [0.4, calm], [1.1, calm], [1.28, touch], [1.6, touch], [1.75, { ...calm, head: [14, -266] }], [2.3, { ...calm, head: [14, -266] }], [2.5, touch], [3.3, touch], [3.5, POSES.sure])
+          const m = t > 3.42 ? 'smile' : t > 1.68 && t < 2.4 ? 'oh' : 'sad'
+          things.mirror(454, 656, () => person(936 - x, 646, 0.98, pose, m, { d: -1, ghost: true }))
+          person(x, 656, 1, pose, m)
+        }),
+      )
+      window.ready = motion.ready
+    </script>
+  </body>
+</html>

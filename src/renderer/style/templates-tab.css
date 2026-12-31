@@ -19,6 +19,7 @@
 .tpl-foot { flex: none; display: grid; grid-template-columns: minmax(0, 1fr); /* a long name is cut, not the button */ gap: 6px; padding: 7px 9px 9px; border-top: 1px solid var(--frame); }
 .tpl-foot b { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 600 12px/var(--lead-dense) var(--sans); }
 #templates .tpl-foot .about { margin-top: 4px; color: var(--dim); }
+#templates-credit:empty { display: none; }
 #templates #templates-status { color: var(--accent); }
 #templates-status:empty { display: none; }
 #templates:has(#templates-status:not(:empty)) .about { display: none; }

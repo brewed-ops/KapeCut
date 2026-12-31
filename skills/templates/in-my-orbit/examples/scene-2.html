@@ -1,0 +1,76 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="UTF-8" />
+    <title>All at once</title>
+    <style>html, body { margin: 0; } canvas { display: block; }</style>
+  </head>
+  <body>
+    <canvas id="c" width="1080" height="1920"></canvas>
+    <script src="../kc-parts.js"></script>
+    <script src="../kape.js"></script>
+    <script src="../motion.js"></script>
+    <script>
+      const { W, H, S } = motion.page()
+      const { mix, during, clamp, spring, turned, C } = motion
+      motion.speaker(null) // your own video instead of KAPE: motion.speaker(kcVideo('../speaker.mp4')), see style.md
+      const SAY = [[0.08, 0.24, 'And'], [0.24, 0.36, 'it'], [0.36, 0.68, 'all', 1], [0.7, 1, 'wants'], [1.02, 1.22, 'me'], [1.26, 1.5, 'at'], [1.52, 1.95, 'once.', 1]]
+      const TIMES = { line: [0.08, 0.24, 0.36, 0.7, 1.02, 1.26, 1.52] }
+      const BONK = 2.5 // the books find the head
+      const POSE = [[0, 'arms-crossed'], [0.7, 'whoa'], [BONK, 'bonk'], [3.38, 'facepalm']]
+      // what is on your mind: the degrees are where each thing is when the orbit has not turned; 90 is in front
+      const MIND = [
+        { name: 'clock', at: 336 },
+        { name: 'plant', at: 78 },
+        { name: 'phone', at: 182 },
+        { name: 'mail', at: 285 },
+        { name: 'weight', at: 129 },
+        { name: 'gift', at: 27 },
+      ]
+      window.TOTAL = 3.8
+      window.EVENTS = [{ name: 'word', t: 0.08 }, { name: 'faster', t: 0.7 }, { name: 'bonk', t: BONK }]
+      window.renderAt = kcParts(
+        [
+          { id: 'speaker', lane: 'layout', label: 'the speaker', from: 0, x: W / 2 - S * 0.3, y: S * 0.376, w: S * 0.6, h: S * 0.96, startAt: 4.4 },
+          { id: 'line', lane: 'type', text: 'and it all wants me at once', from: 0.02, to: 2.36, x: S * 0.09, y: S * 1.005, w: S * 0.63, h: S * 0.106, size: S * 0.088, color: C.ink },
+        ],
+        motion.film((g, u, p) => {
+          const turn = turned(u, [[0, 130], [0.6, 330], [1.5, 620], [BONK, 60]], 0, 0.6)
+          const jolt = [[BONK, 1.6]]
+          // the books leave their orbit, go wide round and come down on the head
+          const s = (u - BONK) / 0.62
+          const books = (g, mid) => {
+            const top = [mid.x + S * 0.03, mid.y - S * 0.5]
+            if (s < 0) {
+              const k = clamp(1 + s)
+              const a = (200 + 340 * k) * motion.RAD
+              const far = mix(0.62, 0, k ** 2.6)
+              motion.thing(g, 'books', top[0] + Math.cos(a) * S * far, top[1] - S * 0.12 * Math.sin(k * Math.PI) + Math.sin(a) * S * far * 0.4, S * mix(0.2, 0.32, k), { view: 0.5 + 0.4 * Math.sin(k * 9), r: -500 * (1 - k) })
+            } else {
+              const q = u - BONK
+              const [x, y] = [top[0] + S * 0.95 * q, top[1] - S * 1.5 * q + S * 3.4 * q * q]
+              if (y < H * 1.2) motion.thing(g, 'books', x, y, S * 0.32, { view: 0.6, r: q * 460, sy: 1 - 0.3 * Math.exp(-q * 16) })
+              motion.clang(g, u, BONK, top[0], top[1] + S * 0.08, S * 0.2, 11)
+            }
+          }
+          const ring = (half) => (g, mid) => {
+            if (half === 'back') motion.things(g, u, half, mid, MIND, { turn, jolt })
+            motion.ring(g, u, half, mid, [p.line], { times: TIMES, spin: turn * 0.5, jolt: 16 * motion.knock(u - BONK, 13, 3.2) })
+            if (half === 'front') motion.things(g, u, half, mid, MIND, { turn, jolt }), books(g, mid)
+          }
+          motion.scene(g, u, p.speaker, {
+            act: { pose: POSE, say: SAY },
+            // it is dizzy: the camera leans with the turning, and the blow throws it back
+            push: 0.05 + 0.09 * during(u, 0.6, BONK) * (1 - during(u, BONK, BONK + 0.12)) - 0.05 * during(u, BONK, BONK + 0.12),
+            roll: -5 * during(u, 0.7, BONK - 0.1) * (1 - spring(u - BONK, 190, 9)),
+            hits: [[BONK, 0.026]],
+            behind: ring('back'),
+            front: ring('front'),
+          })
+        }),
+      )
+      window.ready = motion.ready
+      motion.still()
+    </script>
+  </body>
+</html>

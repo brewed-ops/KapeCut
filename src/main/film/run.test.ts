@@ -11,6 +11,7 @@ vi.mock('../app-sender', () => ({ handle: (name: string, fn: (...a: unknown[]) =
 import { handleAgent, type AgentNews } from '../agent-bridge'
 import { accountIn } from '../agents'
 import { lookOutside, openUndoList } from '../project-files'
+import { addSkill } from '../skills'
 
 // A press of Start, Go on or Ask as the page sees it, with a stand-in for the AI and one for the page that draws the film.
 vi.setConfig({ testTimeout: 30_000, hookTimeout: 30_000 }) // each step starts Node, slow on a busy machine
@@ -88,6 +89,18 @@ test('a film is made, then KapeCut shows it to the AI once more, all as one run 
   expect(lines('looks.jsonl')).toMatchObject([{ effort: 'medium', look: { size: { w: 1080, h: 1920 }, scenes: [{ scene: 'first-pour.html', picture: '.kapecut/film/look/1.jpg', faults: [] }] } }])
   expect(existsSync(join(project, 'kc-parts.js'))).toBe(true)
 })
+test('a skill of the film: every start of the AI hears of it and how to use it, also one that was added after the film was made', async () => {
+  put('SKILL-moves.md', '---\nname: paper-moves\ndescription: Paper\n---\nMove slowly.')
+  await film()
+  expect(lines('looks.jsonl')[0].text).not.toContain('The skills of this film')
+  await addSkill(project, join(project, 'SKILL-moves.md'))
+  await call('agent:ask', 'claude', 'make the title bigger')
+  await ended()
+  const { text } = lines('changes.jsonl').at(-1)
+  expect(text).toContain('The request: "make the title bigger"\n\n# Skills the user added')
+  expect(text).toMatch(/The skills of this film: \[\{"name":"paper-moves","read":"\.kapecut\/skills\/paper-moves\/SKILL\.md"\}\]$/)
+})
+
 test('a fault is fixed before the film counts as done, and the AI gets no third look', async () => {
   put('go-on.txt')
   await call('agent:start', 'claude', 'Make the film')

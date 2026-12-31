@@ -1,5 +1,6 @@
 import type { AgentName } from '../../main/agents'
 import type { Connected } from '../../main/connect-bridge'
+import type { Models } from '../../main/models'
 import { kapecut } from '../bridge'
 import { CHOICES, nameKey } from './words'
 
@@ -8,6 +9,7 @@ import { CHOICES, nameKey } from './words'
 
 const LAST = 'ais' // localStorage
 const ASKED = 'ais-asked' // sessionStorage: a page that loads anew for each Scene does not ask each time
+const LAST_MODELS = 'ai-models' // localStorage: those of the AI in use, and what was picked
 const FRESH = 30_000 // ms
 
 const read = (): Connected | null => {
@@ -23,6 +25,35 @@ let now = read()
 nameKey(now?.key ?? null)
 let turn = 0
 const heard = new Set<() => void>()
+const accountOf = (at: Connected | null) => `${at?.used ?? ''} ${at?.accounts.find((a) => a.agent === at.used && a.used)?.id ?? ''}`
+let models = ((): (Models & { of: string }) | null => {
+  try {
+    const last = JSON.parse(localStorage.getItem(LAST_MODELS) ?? 'null')
+    return Array.isArray(last?.models) && last.chosen && last.of === accountOf(now) ? last : null
+  } catch {
+    return null
+  }
+})()
+/** The models of the AI in use, as far as is known. null: not asked yet. */
+export const modelsNow = () => (models?.of === accountOf(now) ? models : null)
+const keepModels = (next: Models, of: string) => {
+  if (of !== accountOf(now)) return // another one is used by now
+  models = { ...next, of }
+  localStorage.setItem(LAST_MODELS, JSON.stringify(models))
+  heard.forEach((cb) => cb())
+}
+/** Asks the program of the AI in use for them. */
+export async function lookModels() {
+  const [agent, of] = [now?.used, accountOf(now)]
+  if (agent) keepModels(await kapecut.connect.models(agent), of)
+}
+const wantModels = () => void lookModels().catch((e) => console.error('[kapecut] The models of the AI could not be asked:', e))
+/** null: KapeCut and the program decide. */
+export async function useModel(model: string | null, effort: string | null) {
+  const [agent, of] = [now?.used, accountOf(now)]
+  if (agent) keepModels(await kapecut.connect.model(agent, model, effort), of)
+  if (agent === 'key') await lookAis() // whether that one sees pictures is said beside it
+}
 const tell = (next: Connected) => {
   now = next
   nameKey(next.key)
@@ -40,7 +71,7 @@ export async function lookAis(): Promise<Connected> {
   const mine = ++turn
   const next = await kapecut.connect.look()
   sessionStorage.setItem(ASKED, String(Date.now()))
-  if (mine === turn) tell(next) // a pick made meanwhile is newer
+  if (mine === turn) tell(next), wantModels() // a pick made meanwhile is newer
   return next
 }
 /** The same, unless that was a moment ago. */
@@ -52,7 +83,7 @@ export const freshAis = () => {
 export async function useAi(agent: AgentName) {
   await kapecut.connect.use(agent)
   turn++
-  if (now) tell({ ...now, picked: agent, used: now.states[agent] === 'ready' ? agent : null })
+  if (now) tell({ ...now, picked: agent, used: now.states[agent] === 'ready' ? agent : null }), wantModels()
 }
 
 const busy = new Map<string, AgentName>()

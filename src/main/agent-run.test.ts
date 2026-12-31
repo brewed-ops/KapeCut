@@ -32,7 +32,7 @@ beforeEach(() => {
 })
 afterEach(async () => {
   await Promise.all(runs.splice(0).map((r) => r.stop()))
-  rmSync(root, { recursive: true, force: true, maxRetries: 5 })
+  rmSync(root, { recursive: true, force: true, maxRetries: 10 })
 })
 
 function start(play: string, o: { agent?: ProgramName; text?: string; silence?: number; settle?: number } = {}) {

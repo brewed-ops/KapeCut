@@ -1,0 +1,59 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="UTF-8" />
+    <title>Hang still</title>
+    <style>html, body { margin: 0; } canvas { display: block; }</style>
+  </head>
+  <body>
+    <canvas id="c" width="1080" height="1920"></canvas>
+    <script src="../kc-parts.js"></script>
+    <script src="../kape.js"></script>
+    <script src="../motion.js"></script>
+    <script>
+      const { W, H, S } = motion.page()
+      const { mix, during, clamp, spring, into, out, C } = motion
+      motion.speaker(null) // your own video instead of KAPE: motion.speaker(kcVideo('../speaker.mp4')), see style.md
+      const PLINTH = [S * 0.84, S * 1.65]
+      const SAY = [[1.62, 1.95, 'Psst.', 1], [2.5, 2.8, 'Three', 1], [2.82, 3.2, 'rules.', 1]]
+      const WAKE = 1.2 // the painting blinks
+      const CUT = 2.36 // to the whole wall
+      const POSE = [[0, 'arms-crossed'], [1.56, 'whisper'], [CUT, 'hips'], [3.5, 'arms-crossed']]
+      window.TOTAL = 4.2
+      window.EVENTS = [{ name: 'blinks', t: WAKE }, { name: 'psst', t: 1.62 }, { name: 'cut', t: CUT }, { name: 'word', t: 2.46 }, { name: 'word', t: 2.76 }]
+      window.renderAt = kcParts(
+        [
+          { id: 'speaker', lane: 'layout', label: 'the speaker', from: 0, x: S * 0.21, y: S * 0.506, w: S * 0.58, h: S * 0.712, startAt: 0 },
+          { id: 'hang', lane: 'type', text: 'hang', from: 0, to: 2.36, x: S * 0.1, y: S * 0.085, w: S * 0.62, h: S * 0.15, size: S * 0.158, color: C.ink },
+          { id: 'still', lane: 'type', text: 'still', from: 0, to: 2.36, x: S * 0.1, y: S * 0.222, w: S * 0.62, h: S * 0.185, size: S * 0.196, color: C.ink },
+          { id: 'three', lane: 'type', text: 'three', from: 2.46, x: S * 0.1, y: S * 0.085, w: S * 0.62, h: S * 0.15, size: S * 0.158, color: C.ink },
+          { id: 'rules', lane: 'type', text: 'rules', from: 2.76, x: S * 0.1, y: S * 0.222, w: S * 0.62, h: S * 0.185, size: S * 0.196, color: C.ink },
+        ],
+        motion.film((g, u, p) => {
+          const near = motion.now < CUT
+          const lines = [[-9, 'Man, waiting', 'oil on wood']]
+          motion.scene(g, u, p.speaker, {
+            varnish: 1 - during(u, WAKE - 0.05, WAKE + 0.35),
+            who: near ? { pix: 3 } : { pix: 3 },
+            act: { pose: POSE, say: SAY, blink: [WAKE, WAKE + 0.2, 3.3], still: motion.now < WAKE },
+            // it creeps in on a painting; then it is a wall with someone on it
+            zoom: near ? 1.1 + 0.05 * during(u, 0, CUT) : 1 + 0.02 * during(u, CUT, 4.2),
+            at: near ? [0.45, 0.02] : [0.5, 0.45],
+            // the frame hangs by one nail
+            frame: { r: near ? 0 : 1.6 * motion.knock(u - CUT, 7, 1.6) },
+            wall: (g) => {
+              // here the letters are there from the first Frame
+              for (const id of ['hang', 'still']) motion.word(g, u + 1, p[id])
+              motion.word(g, u, p.three)
+              motion.word(g, u, p.rules)
+              motion.label(g, u, S * 0.1, S * 1.355, lines)
+            },
+            front: (g) => motion.plinth(g, u, ...PLINTH),
+          })
+        }),
+      )
+      window.ready = motion.ready
+      motion.still()
+    </script>
+  </body>
+</html>

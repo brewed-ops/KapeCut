@@ -1,0 +1,61 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="UTF-8" />
+    <title>The door</title>
+    <style>html, body { margin: 0; } canvas { display: block; }</style>
+  </head>
+  <body>
+    <canvas id="c" width="1920" height="1080"></canvas>
+    <script src="../kc-parts.js"></script>
+    <script src="../figure.js"></script>
+    <script src="../motion.js"></script>
+    <script>
+      const { film } = motion.page()
+      const { a, e, out, mix, person, things, POSES } = figure
+      const { said, stage, talker } = motion
+      window.TOTAL = 3.8
+      window.EVENTS = [{ name: 'the pile wins', t: 1.75 }, { name: 'locked', t: 3.3 }]
+      window.renderAt = kcParts(
+        [
+          { id: 'pile', lane: 'layout', label: 'the pile', from: 0, to: 2.55, ...stage() },
+          { id: 'door', lane: 'layout', label: 'the door', from: 2.55, to: 3.8, ...stage() },
+          { id: 'said-1', lane: 'type', text: 'And if your\nfirst instinct', hit: 'instinct', from: 0, to: 1.35, ...said(2), words: [0.02, 0.22, 0.42, 0.62, 0.85] },
+          { id: 'said-2', lane: 'type', text: "when you're\noverwhelmed", hit: 'overwhelmed', from: 1.35, to: 2.25, ...said(2), words: [1.4, 1.55, 1.72] },
+          { id: 'said-3', lane: 'type', text: 'is to lock\nyour door', hit: 'lock', from: 2.25, to: 3.8, ...said(2), words: [2.28, 2.8, 2.98, 3.25, 3.42] },
+          { id: 'guide', lane: 'layout', label: 'the one who explains', from: 0, ...talker(), hands: [[1.7, 2.6, 'both', 'open']] },
+        ],
+        film((t, p) => {
+          things.ground()
+          if (t < 2.55) {
+            // one strip more every 0.35 s, until there is no room under them
+            const down = e(t, 1.62, 1.72) - e(t, 2.05, 2.15)
+            const throwing = e(t, 2.08, 2.25)
+            const x = 346 + 40 * throwing
+            const squeeze = [1 + 0.5 * down, 1 - 0.8 * down]
+            const top = 656 - 317 * squeeze[1]
+            person(x, 656 - 40 * throwing, 1, mix(POSES.up, { ...POSES.wave, head: [10, -290], neck: [0, -232], hip: [-10, -120], lk: [-20, -60], lf: [-20, 0], rk: [-6, -60], rf: [0, 0] }, throwing), 'oh', { squeeze })
+            for (let i = 0; i < 6; i++) {
+              const land = 0.45 + 0.24 * i
+              const fall = Math.min(1, Math.max(0, (t - land + 0.45) / 0.45)) ** 2
+              if (fall === 0) continue
+              const [sx, sy, r] = [346 + 6 * Math.sin(i * 2.4), mix(-40, top - 14 - 24 * i, fall), 0.42 * (i % 2 ? -1 : 1) * (1 - fall) + 0.02 * Math.sin(i * 3)]
+              const [fx, fy, fr] = [240 - 14 * Math.abs(i - 2.5), 200 + 36 * i, 1.05 - 0.42 * i]
+              things.sheet(mix(sx, fx, throwing), mix(sy, fy, throwing), mix(r, fr, throwing))
+            }
+            things.burst(346, 640, t - 1.7, 7, 1.3)
+            things.speed(200, 600, throwing)
+            return
+          }
+          const open = 1 - e(t, 2.95, 3.25)
+          things.door(366, 656, open, () => {
+            const x = 366 + 74 - 30 * e(t, 2.55, 3.1)
+            if (open > 0.02) person(x, 656, 0.92, mix(POSES.wave, POSES.stand, e(t, 2.6, 3)), 'oh')
+          })
+          if (t > 3.35) a.l([[438, 530], [438 + 38 * out(t, 3.35, 3.5), 530]], 5, '#d7372c')
+        }),
+      )
+      window.ready = motion.ready
+    </script>
+  </body>
+</html>

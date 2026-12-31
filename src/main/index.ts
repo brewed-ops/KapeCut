@@ -5,16 +5,18 @@ import { homedir } from 'node:os'
 import { join, resolve, sep } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { handleAgent } from './agent-bridge'
-import { agyLives } from './agents'
-import { waitingAsk } from './film/files'
+import { accountsNow, agyLives } from './agents'
+import { sizeOf, waitingAsk } from './film/files'
 import { askPage } from './film/page'
 import { accounts } from './accounts'
 import { handleConnect } from './connect-bridge'
 import { Refused, tryKey, type Fetch } from './key/chat'
 import { toolsFor } from './key/files'
-import { keyStore, type Box } from './key/store'
+import { keyStore, type Box, type Service } from './key/store'
+import { keyModels } from './key/take'
 import { keyWindow } from './key/window'
 import { elevenLabs, NoVoice } from './voice/elevenlabs'
+import { filmSounds } from './soft-sounds/film-sounds'
 import { filmVoice } from './voice/film-voice'
 import { handleVoice, type VoiceKey } from './voice-bridge'
 import { answerInStep, APP_URL, handle, isAppPage, tell } from './app-sender'
@@ -22,10 +24,12 @@ import { handleAhead } from './ahead-window'
 import { fileUnder } from './file-under'
 import { holdsFilm, knownProjects, trustQuestion } from './trust'
 import { ownSession, refusePermissions, shutIn, withPolicy } from './outside'
+import { openWeb } from './hands/web-window'
 import { watchProject } from './watch-project'
 import { savedNews } from './saved-news'
 import { askClose, closeQuestion } from './ask-close'
 import { endExport, exporting, handleExport } from './export'
+import { modelChoices } from './models'
 import { EDIT_ROLES, menuTemplate, type EditRole, type MenuModel } from './menu'
 import { addRecent, RECENT, recentProjects, removeRecent } from './recent-projects'
 import { handleHome } from './home/home-ipc'
@@ -55,6 +59,7 @@ import type { Brief } from '../renderer/new-project/brief'
 import type { Voice } from '../renderer/voice/voice'
 import { clearSession, writeSession } from './session-file'
 import { servePack } from './pack-bridge'
+import { handleSkills } from './skills-bridge'
 import { handleTemplates, serveTemplates } from './template-bridge'
 import { updateMemory } from './update-memory'
 import { handleUpdates } from './updates'
@@ -349,13 +354,13 @@ function handleProjectFiles() {
   })
   handle('project:start', async (_e, choice: unknown) => startProject(await dir(), choice))
   handle('brief:get', () => (projectDir ? readBrief(projectDir) : null))
-  // Only these three fields are taken from the page. Main sets the others itself: which video is followed, and whether it was studied.
+  // Only these four fields are taken from the page. Main sets the others itself: which video is followed, and whether it was studied.
   handle('brief:set', async (_e, told: unknown) => {
-    const { way, notes, captions } = (told ?? {}) as Partial<Brief>
+    const { way, notes, captions, sounds } = (told ?? {}) as Partial<Brief>
     // The voice picked last speaks a new film too (ADR 0030), until the user picks another
     const voice = way === 'follow' || way === 'scratch' ? lastVoice() : undefined
     const speaks = voice && !(await readBrief(await dir()))?.voice
-    await changeBrief(await dir(), { ...(speaks && { voice }), ...(way !== undefined && { way }), ...(notes !== undefined && { notes }) })
+    await changeBrief(await dir(), { ...(speaks && { voice }), ...(way !== undefined && { way }), ...(notes !== undefined && { notes }), ...(sounds !== undefined && { sounds }) })
     if (typeof captions === 'boolean') await words.answer(captions)
   })
   handle('project:edit', async (_e, edit: unknown) => {
@@ -431,6 +436,7 @@ refusePermissions()
 app.whenReady().then(async () => {
   protocol.handle('kapecut', async (req) => withPolicy(await serve(req), switches.ELECTRON_RENDERER_URL))
   handleProjectFiles()
+  handleSkills(() => projectDir)
   handleVideoTools()
   void speech.look().then(words.look)
   handleCaptions()
@@ -626,7 +632,11 @@ app.whenReady().then(async () => {
   const voiceKey: VoiceKey = { has: () => !!(spoken.key || voiceKeys.info()), get: async () => spoken.key ?? (await voiceKeys.get())?.key ?? null, ask: () => voiceWindow.ask(false) }
   const labs = elevenLabs({ key: voiceKey.get, fetch: reach, address: spoken.address })
   handleVoice({ project: () => projectDir, labs, key: voiceKey, last: lastVoice, keep: (voice) => save({ ...settings, voice }) })
+  const tries = (service: Service, sees: boolean | null) => tryKey(service, toolsFor(false), sees, reach, AbortSignal.timeout(3 * 60_000))
+  const choices = modelChoices({ saved: () => settings.models ?? {}, save: (models) => save({ ...settings, models }), folder: (a) => (a === 'agy' ? null : (accountsNow()[a] ?? null)), key: keyModels({ store: keys, try: tries }) })
   agent = handleAgent({
+    // KAPECUT_WEB (the tests): the server on this computer that stands for each name, and no other name is found.
+    web: () => openWeb(switches.KAPECUT_WEB ? JSON.parse(switches.KAPECUT_WEB) : undefined),
     voice: filmVoice({
       labs,
       many: async (says) => (await dialog.showMessageBox(win, { type: 'question', buttons: ['Make the voice', 'Cancel'], defaultId: 0, cancelId: 1, message: 'This film takes a lot of your ElevenLabs account.', detail: says })).response === 0,
@@ -634,10 +644,12 @@ app.whenReady().then(async () => {
       heard: words.know,
       turned: () => tell(contents, 'fileSaved', savedNews('project.json', 'kapecut')!),
     }),
+    sounds: filmSounds({ turned: () => tell(contents, 'fileSaved', savedNews('project.json', 'kapecut')!) }),
     key: { has: () => !!keys.info(), get: keys.get, fetch: reach, shrink },
     project: () => projectDir,
     data: app.getPath('userData'),
     reads: [SKILL_FROM],
+    chosen: choices.chosen,
     tell: (news) => tell(contents, 'agent:news', news),
     ask: async (name) => {
       const ask: Electron.MessageBoxOptions = { type: 'question', buttons: ['Stop and close', 'Keep working'], defaultId: 1, cancelId: 1, message: `${name} is still working on this film. Stop it and close the film?`, detail: 'What it finished is kept.' }
@@ -646,6 +658,7 @@ app.whenReady().then(async () => {
     studying: () => !!studying?.busy(),
     skill: SKILL_FROM,
     page,
+    see: (project) => (file, times, stop) => (project === projectDir ? page.see(file, times, () => sizeOf(project), stop) : Promise.resolve(null)),
     // The words of the clips are the AI's to read: they get a minute, and come by themselves when they need longer.
     heard: async (stop) => (await words.want(), words.soon(60_000, stop)),
     refused: () => words.refuse(),
@@ -657,7 +670,7 @@ app.whenReady().then(async () => {
   const keyIn = keyWindow({
     ...typing,
     store: keys,
-    try: (service, sees) => tryKey(service, toolsFor(false), sees, reach, AbortSignal.timeout(3 * 60_000)),
+    try: tries,
     dropped: async () => settings.agent === 'key' && (await pick()),
   })
   connecting = handleConnect({
@@ -667,6 +680,7 @@ app.whenReady().then(async () => {
     online: () => net.isOnline(),
     key: { info: keys.info, window: keyIn },
     accounts: theirs,
+    models: choices,
     ask: async (box) => (await dialog.showMessageBox(win, box)).response,
     working: () => !!(agent?.busy() || studying?.busy()),
     tell: (p) => tell(contents, 'connect:progress', p),

@@ -1,0 +1,57 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="UTF-8" />
+    <title>The wheel</title>
+    <style>html, body { margin: 0; } canvas { display: block; }</style>
+  </head>
+  <body>
+    <canvas id="c" width="1920" height="1080"></canvas>
+    <script src="../kc-parts.js"></script>
+    <script src="../motion.js"></script>
+    <script src="../rig.js"></script>
+    <script src="../people.js"></script>
+    <script src="../places.js"></script>
+    <script>
+      const { at, line, narrow } = motion.page()
+      const { SET, PROPS, ring, smooth, out } = motion
+
+      window.TOTAL = 4.8
+      window.EVENTS = [{ name: 'a blow', t: 0.5 }, { name: 'a blow', t: 1.05 }, { name: 'the last blow', t: 1.6 }, { name: 'it rolls', t: 3.35 }]
+      const X = 0.36
+      const BLOWS = [0.5, 1.05, 1.6]
+      // a finger's push: it rolls a hand's breadth, comes back, stands
+      const roll = (t) => { const s = t - 3.35; return s < 0 ? 0 : 0.2 * Math.sin(Math.min(1, s / 1.5) * Math.PI * 1.5) * Math.exp(-s * 0.9) }
+      window.renderAt = kcParts(
+        [
+          { id: 'near', lane: 'camera', label: 'close on the work', from: 0, to: 1.95, see: [0.02, 0.72], zoom: 1.95, narrow: { see: [-0.02, 0.66], zoom: 1.4 }, push: 0.05, hits: BLOWS.map((b) => [b, 0.006]) },
+          { id: 'wide', lane: 'camera', label: 'the cave', from: 1.95, see: [0.08, 0.86], zoom: 1.12, narrow: { see: [0.1, 0.78], zoom: 1 }, push: 0.06 },
+          { id: 'her', lane: 'layout', label: 'the one with ideas', wear: { pelt: 'spots', hair: 'wild', hairs: '#c4512a', brow: '#7a2f17', lashes: true, twig: true }, color: '#d9963f', from: 0, ...at(-0.32), acts: [
+            ['strike', -0.05, 1.72, { at: [X - 0.36, 0.56], beat: 0.55 }], ['flat', -1, 1.9], ['proud', 2.1, 3.1], ['look', 1.95, 3.1, { at: 'us' }], ['point', 3.05, 3.75, { at: [X - 0.3, 0.55] }], ['look', 3.4, 4.4, { at: [X, 0.4] }], ['happy', 3.7, 9],
+          ] },
+          { id: 'wheel', lane: 'layout', label: 'the wheel', from: 0, ...at(X, 0, 0.84, 0.84), color: '#a7a197', thing: (g, w, h, c, t, part) => motion.put(g, roll(t), 0, -roll(t) / (w / 2), 1, () => PROPS.wheel(g, w, h, c, t, part)) },
+          { id: 'line-1', lane: 'type', text: 'She made *the wheel*.', from: 2.15, to: 20, ...line(), color: '#fbf3df', ease: 'pop' },
+        ],
+        motion.film((g, t, p, cam) => {
+          SET.cave(g, t, cam, {}, () => {
+            const j = motion.joints(t, p, 'her')
+            motion.glow(g, X, -0.02, 0.6, '#2a1408', 0.6, 0.16)
+            motion.people(g, t, p)
+            const [far, near] = j.arms.map((a) => a.hand)
+            if (t < 1.95) {
+              motion.put(g, far[0] + 0.045, far[1] - 0.01, 1.35, 1, () => PROPS.chisel(g, 0.06, 0.2))
+              const lift = Math.atan2(near[1] - far[1], near[0] - far[0])
+              motion.put(g, near[0] + 0.02, near[1] + 0.05, lift - 1.9, 1, () => PROPS.hammer(g, 0.2, 0.3))
+            } else motion.put(g, -0.62, 0.05, 1.5, 1, () => PROPS.hammer(g, 0.2, 0.3))
+            BLOWS.forEach((b, i) => motion.chips(g, X - 0.37, 0.56, t - b, { seed: i, hard: i === 2 ? 1.3 : 1 }))
+            motion.puff(g, X, 0, t - 1.66, 0.8)
+          })
+          motion.hide(g)
+          motion.say(g, t, p['line-1'])
+        }),
+      )
+      window.ready = motion.ready
+      motion.still()
+    </script>
+  </body>
+</html>

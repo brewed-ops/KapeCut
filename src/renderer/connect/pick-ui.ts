@@ -2,11 +2,12 @@ import type { AgentName, ProgramName } from '../../main/agents'
 import { kapecut } from '../bridge'
 import { errorText } from '../dom'
 import { icon, type IconName } from '../icons'
-import { ais, atWork, freshAis, lookAis, onAis, useAi } from './ais'
+import { ais, atWork, freshAis, lookAis, modelsNow, onAis, useAi, useModel } from './ais'
 import { connect } from './connect-ui'
-import { accountSays, blindSays, listSays, nameOf, pickSays, readsSays, switchedSays } from './words'
+import { accountSays, blindSays, effortSays, listSays, planSays, modelNow, modelSays, nameOf, pickSays, readsSays, switchedSays } from './words'
 
-// Which AI works, seen and changed where it is started: the control beside Start, Study and Ask, and the list it opens, which Settings has too.
+// Which AI works, with which model and how hard it thinks, seen and changed where it is started: the control beside Start, Study and Ask, and the
+// list it opens, which Settings has too. The models and the efforts have a list of their own in the same place (ADR 0036).
 
 let count = 0
 /** says: what the user is to know after a pick: from when it counts, or why it was not kept. '' for nothing. */
@@ -36,11 +37,74 @@ export function opensAis(button: HTMLElement, { says, last }: On = {}) {
     return row
   }
   const more = rowOf('menuitem', 'add', () => (shut(true), connect({ add: ais()!.used as ProgramName }))) // one more account of the AI in use
+  // One row each, which opens its list
+  const ways = (['model', 'effort'] as const).map((of) => {
+    const row = rowOf('menuitem', 'chevron-down', () => show(of))
+    row.className = 'way'
+    row.querySelector('b')!.textContent = of === 'model' ? 'Model' : 'Effort'
+    return row
+  })
+  const back = rowOf('menuitem', 'chevron-down', () => show('ais'))
+  back.className = 'up'
+  let view: 'ais' | 'model' | 'effort' = 'ais'
+  const show = (next: typeof view) => {
+    const from = view
+    view = next
+    draw()
+    ;(next === 'ais' ? ways[from === 'effort' && ways[1].isConnected ? 1 : 0] : (rows.find((r) => r.getAttribute('aria-checked') === 'true') ?? rows[0])).focus()
+  }
+  /** One of the list of models or efforts. */
+  const choose = async (model: string | null, effort: string | null) => {
+    says?.('')
+    if (ais()?.used === 'key') note.textContent = 'Trying it with your key.'
+    try {
+      await useModel(model, effort)
+      const at = atWork()
+      if (at) says?.(`That counts from the next thing you ask ${nameOf(at)} for.`)
+    } catch (e) {
+      says?.(`${errorText(e)}.`)
+    }
+    if (pop.matches(':popover-open')) show('ais')
+  }
+  const drawModels = () => {
+    const all = modelsNow()
+    const { model, effort } = all?.chosen ?? {}
+    const now = modelNow(all)
+    back.querySelector('b')!.textContent = view === 'model' ? `${nameOf(ais()!.used!)}’s models` : `${now?.name ?? ''}’s effort`
+    const option = (name: string, more: string, on: boolean, press: () => unknown) => {
+      const row = rowOf('menuitemradio', 'checkmark', press)
+      row.querySelector('b')!.textContent = name
+      row.querySelector('em')!.textContent = more
+      row.setAttribute('aria-checked', String(on))
+      return row
+    }
+    const auto = all?.models.find((m) => m.auto)
+    // An effort the next model does not have goes back to its own
+    const keeps = (m?: { efforts: string[] }) => (effort && m?.efforts.includes(effort) ? effort : null)
+    rows = [
+      back,
+      ...(view === 'model'
+        ? [...(ais()?.used === 'key' ? [] : [option('Automatic', auto?.name ?? '', !model, () => choose(null, keeps(auto)))]), ...(all?.models ?? []).map((m) => option(m.name, m.says ?? '', m.id === model, () => choose(m.id, keeps(m))))]
+        : [...(ais()?.used === 'agy' ? [] : [option('Automatic', 'Fits the job', !effort, () => choose(model ?? null, null))]), ...(now?.efforts ?? []).map((e) => option(effortSays(e), '', e === effort, () => choose(model ?? null, e)))]),
+    ]
+  }
   const foot = last && rowOf('menuitem', 'plug-disconnected', () => (shut(true), last.press()))
   if (foot) (foot.querySelector('b')!.textContent = last.label), (foot.title = last.title)
   const known = new Map<string, HTMLButtonElement>()
   let rows: HTMLButtonElement[] = []
   const draw = () => {
+    if (view !== 'ais' && !modelsNow()) view = 'ais'
+    pop.dataset.view = view
+    const had = view !== 'ais' && pop.contains(document.activeElement) ? rows.indexOf(document.activeElement as HTMLButtonElement) : -1
+    if (view !== 'ais') drawModels()
+    else drawAis()
+    if (rows.length !== list.childElementCount || rows.some((row, i) => row !== list.children[i])) list.replaceChildren(...rows)
+    if (had >= 0) rows[Math.min(had, rows.length - 1)].focus()
+    const at = atWork()
+    note.textContent = view === 'model' ? planSays(modelsNow()) : view === 'effort' ? '' : [at && `${nameOf(at)} is at work. Another pick counts from the next thing you ask for.`, readsSays(ais()), ais()?.used === 'key' && blindSays(ais()?.key)].filter(Boolean).join(' ')
+    if (pop.matches(':popover-open')) place()
+  }
+  const drawAis = () => {
     rows = listSays(ais()).map(({ agent, account, name, state, on }) => {
       const key = `${agent} ${account ?? ''}`
       const row = known.get(key) ?? rowOf('menuitemradio', 'checkmark', () => pick(agent, account))
@@ -54,10 +118,13 @@ export function opensAis(button: HTMLElement, { says, last }: On = {}) {
     const used = ais()?.used
     if (used === 'codex' || used === 'claude') more.querySelector('b')!.textContent = `Add another ${nameOf(used)} account`, rows.push(more)
     if (foot) rows.push(foot)
-    if (rows.length !== list.childElementCount || rows.some((row, i) => row !== list.children[i])) list.replaceChildren(...rows)
-    const at = atWork()
-    note.textContent = [at && `${nameOf(at)} is at work. Another pick counts from the next thing you ask for.`, readsSays(ais()), ais()?.used === 'key' && blindSays(ais()?.key)].filter(Boolean).join(' ')
-    if (pop.matches(':popover-open')) place()
+    const all = modelsNow()
+    const model = modelNow(all)
+    if (!used || !all?.models.length) return
+    const effort = all.chosen.effort ?? model?.effort
+    ways[0].querySelector('em')!.textContent = model?.name ?? 'Automatic'
+    ways[1].querySelector('em')!.textContent = effort ? effortSays(effort) : 'Automatic'
+    rows.unshift(ways[0], ...(model?.efforts.length ? [ways[1]] : []))
   }
   onAis(draw)
   draw()
@@ -80,6 +147,8 @@ export function opensAis(button: HTMLElement, { says, last }: On = {}) {
   const shut = (back = false) => {
     if (!pop.matches(':popover-open')) return
     pop.hidePopover()
+    view = 'ais'
+    draw()
     button.setAttribute('aria-expanded', 'false')
     window.removeEventListener('keydown', escape, true)
     window.removeEventListener('pointerdown', outside, true)
@@ -87,6 +156,7 @@ export function opensAis(button: HTMLElement, { says, last }: On = {}) {
     if (back) button.focus()
   }
   const open = () => {
+    draw()
     pop.showPopover()
     button.setAttribute('aria-expanded', 'true')
     place()
@@ -138,10 +208,11 @@ export function aiControl(on: On = {}) {
   const [name, act] = [button.querySelector('b')!, button.querySelector('u')!]
   const draw = () => {
     const says = pickSays(ais())
-    name.textContent = !ais() ? 'Checking' : [says.name, says.not ?? accountSays(ais(), ais()?.used)].filter(Boolean).join(', ')
+    name.textContent = !ais() ? 'Checking' : [says.name, says.not ?? accountSays(ais(), ais()?.used), !says.not && modelSays(ais(), modelsNow())].filter(Boolean).join(', ')
     act.textContent = says.act
+    el.toggleAttribute('data-model', !!modelSays(ais(), modelsNow()))
     button.setAttribute('aria-label', `Your AI: ${name.textContent}. ${says.act}`)
-    button.title = `The AI that works on your film, with your own ${ais()?.used === 'key' ? 'key' : 'account'}`
+    button.title = `${name.textContent}. The AI that works on your film, with your own ${ais()?.used === 'key' ? 'key' : 'account'}`
   }
   opensAis(button, on)
   onAis(draw)

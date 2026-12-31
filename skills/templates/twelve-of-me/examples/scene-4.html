@@ -1,0 +1,58 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="UTF-8" />
+    <title>One is enough</title>
+    <style>html, body { margin: 0; } canvas { display: block; }</style>
+  </head>
+  <body>
+    <canvas id="c" width="1080" height="1920"></canvas>
+    <script src="../kc-parts.js"></script>
+    <script src="../kape.js"></script>
+    <script src="../motion.js"></script>
+    <script>
+      const { W, H, S } = motion.page()
+      const { during, C } = motion
+      motion.speaker(null) // your own video instead of KAPE: motion.speaker(kcVideo('../speaker.mp4')), see style.md
+      const SAY = [[0.4, 0.66, 'One', 1], [0.68, 0.8, 'is'], [0.82, 1.3, 'enough.', 1], [3.5, 4.1, 'Posted.', 1]]
+      const YES = 4
+      const PUSH = 1.9 // the one leans on the wall, and it gives way
+      const JOIN = 2.5 // and behind the yes there is one picture again
+      const SHUT = 3.3
+      const POSE = [[0, 'finger-wag'], [1.4, 'hips']]
+      const BIG = [[0, 'celebrate']]
+      const LOOKS = [['look-up', true], ['think', false], ['look-up', false], ['whisper', false], null, ['whisper', true], ['bust-think', false], ['bust-surprised', false], ['bust-think', true], ['whoa', false], ['bust-surprised', false], ['bust-think', true]]
+      window.TOTAL = 5.2
+      window.EVENTS = [{ name: 'turn', t: 0.3 }, { name: 'push', t: PUSH }, { name: 'yes', t: PUSH + 0.1 }, { name: 'yes', t: PUSH + 0.25 }, { name: 'join', t: JOIN }, { name: 'shut', t: SHUT }]
+      window.renderAt = kcParts(
+        [
+          { id: 'speaker', lane: 'layout', label: 'the speaker', from: 0, x: 0, y: H * 0.2, w: W, h: H * 0.8, startAt: 14.8 },
+          { id: 'one', lane: 'type', text: '1 yes', from: 0, to: 0.8, x: S * 0.09, y: S * 0.045, w: S * 0.63, h: S * 0.28, size: S * 0.3, color: C.cream },
+          { id: 'enough', lane: 'type', text: '1 is enough', from: 0.28, to: 3, x: S * 0.09, y: S * 0.045, w: S * 0.63, h: S * 0.28, size: S * 0.3, color: C.cream },
+          { id: 'posted', lane: 'type', text: 'posted', from: 2.4, x: S * 0.09, y: S * 0.045, w: S * 0.63, h: S * 0.28, size: S * 0.3, color: C.cream },
+        ],
+        motion.film((g, u, p) => {
+          const big = () => motion.whole('posted', p.speaker, { pose: BIG, near: 4, say: SAY, blink: [4.3] }, p.posted)
+          motion.wall(g, u, {
+            gap: 1 - motion.into((u - SHUT + 0.12) / 0.12, 2),
+            hits: [[PUSH + 0.08, 0.012], [SHUT, 0.02]],
+            zoom: 1 + 0.05 * during(u, 1.3, PUSH) - 0.05 * during(u, PUSH, PUSH + 0.12) + 0.02 * during(u, SHUT, 5.2),
+            pops: (i) => (i - 3 === YES ? 0.5 + 0.45 * during(u, 1.35, PUSH - 0.05) - 0.95 * motion.into((u - PUSH + 0.05) / 0.14, 2) : 0),
+            faces: (i) => {
+              // the wave starts at the one, and each tile knocks over the next
+              const far = motion.away(i, YES + 3)
+              const join = [JOIN + 0.13 * far, big, 'whole']
+              if (i < 3) return [[-9, () => motion.line(p.one, { on: C.yes }), 'whole'], [0.3 + i * 0.05, () => motion.line(p.enough, { on: C.yes }), 'whole'], join]
+              const s = i - 3
+              if (s === YES) return [[-9, () => motion.seat(s, p.speaker, { pose: POSE, say: motion.now < 3 ? SAY : [], blink: [1.6], aside: motion.now < 1.4 ? -0.045 : 0, on: C.yes })], join]
+              const [pose, flip] = LOOKS[s]
+              return [[-9, () => motion.seat(s, p.speaker, { pose: [[0, pose]], flip, blink: [0.4 + 1.2 * motion.hash(s * 3)] })], [PUSH + 0.02 + 0.12 * far, () => motion.vote('yes', C.yes)], join]
+            },
+          })
+        }),
+      )
+      window.ready = motion.ready
+      motion.still()
+    </script>
+  </body>
+</html>

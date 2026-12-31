@@ -1,0 +1,65 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="UTF-8" />
+    <title>Much better</title>
+    <style>html, body { margin: 0; } canvas { display: block; }</style>
+  </head>
+  <body>
+    <canvas id="c" width="1080" height="1920"></canvas>
+    <script src="../kc-parts.js"></script>
+    <script src="../kape.js"></script>
+    <script src="../motion.js"></script>
+    <script>
+      const { W, H, S } = motion.page()
+      const { mix, during, clamp, spring, into, out, C } = motion
+      motion.speaker(null) // your own video instead of KAPE: motion.speaker(kcVideo('../speaker.mp4')), see style.md
+      const PLINTH = [S * 0.84, S * 1.65]
+      const SAY = [[1.62, 1.9, 'Much', 1], [1.94, 2.4, 'better.', 1]]
+      const UP = 0.8 // back, over the sill
+      const STEPS = [3.5, 5.0] // somebody goes by
+      const FREEZE = 3.95
+      const POSE = [[0, 'sit'], [2.6, 'mug-peek'], [3.2, 'sit'], [FREEZE, 'arms-crossed']]
+      // the letters that lie on the floor since the Scenes before
+      const OLD = [{ text: "don't", x: S * 0.1, y: S * 0.085, w: S * 0.62, h: S * 0.15, size: S * 0.158 }].flatMap((it) => [it, it, it])
+      window.TOTAL = 5.2
+      window.EVENTS = [{ name: 'back', t: UP }, { name: 'word', t: 1.56 }, { name: 'word', t: 1.9 }, { name: 'sip', t: 2.6 }, { name: 'steps', t: STEPS[0] }, { name: 'freezes', t: FREEZE }]
+      window.renderAt = kcParts(
+        [
+          { id: 'speaker', lane: 'layout', label: 'the speaker', from: 0, x: S * 0.21, y: S * 0.506, w: S * 0.58, h: S * 0.712, startAt: 19.5 },
+          { id: 'much', lane: 'type', text: 'much', from: 1.56, x: S * 0.1, y: S * 0.085, w: S * 0.62, h: S * 0.15, size: S * 0.158, color: C.ink },
+          { id: 'better', lane: 'type', text: 'better', from: 1.9, x: S * 0.1, y: S * 0.222, w: S * 0.62, h: S * 0.185, size: S * 0.196, color: C.ink },
+        ],
+        motion.film((g, u, p) => {
+          const k = spring(u - UP, 190, 15)
+          const frozen = motion.now >= FREEZE
+          const lines = [[-9, 'Back in five', 'nothing on wood'], [1.2, 'Man with coffee', 'much better'], [FREEZE - 0.1, 'Man, waiting', 'oil on wood']]
+          const sip = motion.now >= 2.6 && motion.now < 3.2
+          motion.scene(g, u, p.speaker, {
+            // on the sill, the legs over it; then a painting again
+            who: frozen ? { pix: 3 } : { pix: 3, out: motion.now >= UP, sill: sip ? 0 : 0.085, y: mix(0.75, sip ? 0.02 : -0.085, k), hide: motion.now < UP },
+            act: { pose: POSE, say: SAY, blink: [1.4, 2.4], still: frozen },
+            frame: { r: 2.6 * motion.knock(u - UP, 8, 1.7) - 1.4 * motion.knock(u - FREEZE, 14, 5) },
+            plain: { x: -1.3 * (1 - during(u, 0.1, 0.72)), y: -0.05 * Math.abs(Math.sin(u * 10.5)) * (1 - during(u, 0.66, 0.74)), r: 6 * Math.sin(u * 10.5) * (1 - during(u, 0.66, 0.76)) + 2.6 * motion.knock(u - 0.76, 8, 1.7) - 1.4 * motion.knock(u - FREEZE, 14, 5) },
+            varnish: during(u, FREEZE, FREEZE + 0.12),
+            zoom: 1 + 0.06 * during(u, 1, 3.4) + 0.04 * during(u, 4.3, 5.2),
+            at: [0.45, 0.02],
+            hits: [[UP + 0.1, 0.005]],
+            wall: (g) => {
+              motion.word(g, u, p.much)
+              motion.word(g, u, p.better)
+              motion.label(g, u, S * 0.1, S * 1.355, lines)
+            },
+            front: (g) => {
+              OLD.forEach((old, i) => motion.lying(g, old, i))
+              motion.plinth(g, u, ...PLINTH, frozen ? {} : null)
+              motion.passer(g, u, ...STEPS)
+            },
+          })
+        }),
+      )
+      window.ready = motion.ready
+      motion.still()
+    </script>
+  </body>
+</html>

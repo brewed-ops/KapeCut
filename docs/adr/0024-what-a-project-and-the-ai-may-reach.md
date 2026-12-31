@@ -44,6 +44,9 @@ main answers only that window's top page, and a dialog, a new window or a page o
 | Google's Antigravity CLI (ADR 0028) | the Project and the instructions, no commands | the same, by its own rules alone |
 | A model by API key (ADR 0028) | the Project and the instructions, no commands | the same |
 
+All but the study of a video also reach the web, by KapeCut's own tools and their makers' search (ADR 0037). For the two rows in bold that is narrower, so that no file of the user's
+goes out in an address. Commands have no network, as before.
+
 - **Not solved: Codex on Windows, and an older one.** It writes in the Project only, as before, but can read other files. Its makers say profiles work on Windows; that
   was not tried, and a run that does not start there is worse to find out from users. No other version is refused.
 - **A version not said** is not an older one: it is asked twice, and a run whose program still does not say it ends there, as its files could not be limited for sure.
@@ -53,6 +56,8 @@ main answers only that window's top page, and a dialog, a new window or a page o
 - `blockReadsOutsideWorkingDirectories` in Claude does the same in one word, but Claude then refuses most commands with `node` or a variable in them.
 - **Codex took an `AGENTS.md` in the Project as its instructions.** Now it does not. Claude never read the Project's `CLAUDE.md` when KapeCut started it.
 
+**Skills** (ADR 0038) are copied into the Project, so this table stays as it is.
+
 **The environment** is a list of names (`itsEnv`), not all but a few: what programs need to start, the language, proxy and certificates, and the AI's own
 sign-in. A cloud account (`AWS_`, `GOOGLE_`, `AZURE_`) goes along only when Claude is set to use it. Commands do not get the sign-in either. It
 breaks for whoever steers their AI by a variable of another name: a line in `ITS` mends that.
@@ -60,7 +65,7 @@ breaks for whoever steers their AI by a variable of another name: a line in `ITS
 **On Windows** a plain program name is looked for on PATH only, never first in the folder it works in, which is the Project.
 
 **Try it again with each new version** of the programs: `node scripts/check-ai-reads.mjs`, and `node scripts/check-ai-reads.mjs agy` for Google's. It starts the installed ones with KapeCut's own flags against a
-server of its own, so no model and no account is used, and says what was reached. Tried on 2026-12-30 with Claude Code 2.1.358 and Codex 0.178.0, 0.138.0 (all as in the table) and 0.137.0 (runs, and reads all).
+server of its own, so no model and no account is used, and says what was reached. Tried on 2026-12-30 with Claude Code 2.1.358 and Codex 0.178.0, 0.138.0 (all as in the table) and 0.137.0 (runs, and reads all). The same three on 2026-12-31 with KapeCut's own tools, and Google's 1.6.7.
 
 Considered: Scenes on an origin of their own. The app draws, checks and exports them by calling into the page (ADR 0001, 0002), at every Frame: all of that would become messages.
 Considered: a mark in each request instead of one question for the folder. A Scene of the same folder could press Ask as well, so the folder is what has to be trusted.

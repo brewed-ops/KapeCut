@@ -89,6 +89,14 @@ test('the stage holds the Style and the picked Scenes, their shared files re-poi
   expect(all(dir).map((f) => readFileSync(join(dir, f), 'utf8'))).toEqual(before)
 })
 
+test('a look made by somebody else keeps its credit and their licence when a film with it is saved as a Template', async () => {
+  const dir = film()
+  write(dir, { 'style/template.json': JSON.stringify({ ...CARD, credit: 'Somebody, MIT' }), 'style/LICENSE.txt': 'MIT License' })
+  const stage = await stageTemplate(temp('own'), dir, pick(), {}, free)
+  expect(JSON.parse(readFileSync(join(stage.dir, 'template.json'), 'utf8'))).toMatchObject({ name: 'My bakery', credit: 'Somebody, MIT' })
+  expect(readFileSync(join(stage.dir, 'LICENSE.txt'), 'utf8')).toBe('MIT License')
+})
+
 test('the hand edits of the picked Scenes go along under their new names (ADR 0015); a Style brings none of its own', async () => {
   const dir = film()
   write(dir, {

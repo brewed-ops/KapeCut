@@ -1,0 +1,80 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="UTF-8" />
+    <title>A place for the light</title>
+    <style>html, body { margin: 0; } canvas { display: block; }</style>
+  </head>
+  <body>
+    <canvas id="c" width="1920" height="1080"></canvas>
+    <script src="../kc-parts.js"></script>
+    <script src="../motion.js"></script>
+    <script src="../blocks.js"></script>
+    <script>
+      const { film } = motion.page()
+      const { mix, e, into, out, keys, held, a, box, at, picture } = motion
+      const { block, lamp, figure, step, beetle, flies, stream } = blocks
+      window.TOTAL = 9.6
+      window.EVENTS = [{ name: 'it is in', t: 5.0 }, { name: 'the lamp', t: 6.75 }, { name: 'the way', t: 7.4 }]
+      window.renderAt = kcParts(
+        [
+          { id: 'camera', lane: 'camera', label: 'the camera', from: 0, see: [960, 540], zoom: 1, go: { see: [1111, 568], zoom: 1.25, from: 2.5, to: 3.6 } },
+          { id: 'one', lane: 'layout', label: 'the one of blocks', from: 0, ...box(730, 610, 320, 700) },
+          { id: 'beetle', lane: 'layout', label: 'the beetle', from: 0, ...box(1560, 840, 240, 130) },
+          { id: 'lights', lane: 'light', label: 'lights in the air', from: 0 },
+        ],
+        film((t, p) => {
+          const lit = e(t, 6.65, 7.0)
+          picture('dark')
+          if (lit > 0) a.see(lit, () => {
+            picture('lit', 343, 136, 1536)
+            // the way of light is not there yet
+            const way = 1 - e(t, 6.95, 7.5)
+            a.see(way, () => a.f([[1320, 640], [1500, 660], [1560, 780], [1880, 850], [1880, 960], [1290, 960], [1290, 830], [1400, 720]], a.ball(1560, 800, 460, '#4a382a', '#4a382af0', '#4a382a00')))
+          })
+          if (p.lights.on && lit < 1) a.see(1 - lit, () => flies(t + 2.6, 9))
+          const [u, v] = at(p.one)
+          const come = 1 - out(t, 0, 0.75)
+          const lean = e(t, 3.9, 4.4) * 0.45 + e(t, 4.55, 5.0) * 0.55 - e(t, 5.25, 5.7)
+          const x = u - 10 - 230 * come + 70 * Math.max(0, lean) + 14 * e(t, 5.3, 5.8) + 150 * into(t, 8.7, 9.6)
+          const k = 1.14
+          const y = v + 270 - 420 * k + 18 * Math.max(0, lean)
+          const off = e(t, 8.7, 9)
+          const f = t * 8
+          const feet = off > 0 ? mix([[-30, 420], [48, 408]], step(f).feet, off) : come > 0.02 ? mix([[-30, 420], [48, 408]], step(f).feet, Math.min(1, come * 3)) : [[-30 - 90 * Math.max(0, lean) - 0, 420 - 18 * Math.max(0, lean)], [48 - 20 * Math.max(0, lean), 408 - 18 * Math.max(0, lean)]]
+          // the block of light: in the hands, then in the pillar, then all of it is light
+          const b = keys(t, [0, [x + 140, y + 108]], [3.9, [x + 140, y + 108]], [4.4, [u + 270, v - 40]], [4.55, [u + 280, v - 34]], [5, [1176, 592]], [9, [1176, 592]])
+          const held1 = t < 5.05
+          const gone = e(t, 6.95, 7.35)
+          const light = () => { if (gone < 1) a.see(1 - gone, () => lamp(b[0], b[1], 1.16, 0.02 * Math.sin(t * 2), { turn: keys(t, [0, 0.55], [4.4, 0.4], [5, 0.22]), glow: 1 })) }
+          if (!held1) light()
+          const sad = held(t, [0, 0], [1.2, 0.18], [1.9, 0], [3.9, 0.2], [4.6, 0.42], [5.3, 0.12], [5.8, 0], [6.9, -0.08], [7.6, 0.06])
+          const r = keys(t, [0, 0], [1.05, 0], [1.3, 0.2], [1.75, 0.2], [2, 0], [3.8, 0], [4.35, 0.22], [4.95, 0.44], [5.25, 0.4], [5.7, 0.1], [6.2, 0], [6.8, 0], [7.2, -0.1], [7.9, 0.06], [9.2, 0.02])
+          const blink = (t > 1.3 && t < 1.6) || (t > 2.9 && t < 3) || (t > 6.72 && t < 6.86) || (t > 8.4 && t < 8.5)
+          const hands = held1
+            ? { near: [b[0] + 4, b[1] + 22], far: [b[0] - 16, b[1] - 4] }
+            : { near: keys(t, [5.05, [1150, 600]], [5.6, [x + 30, y + 120]], [6.9, [x + 34, y + 116]], [7.3, [x - 76, y + 250]], [9, [x - 76, y + 250]]), far: keys(t, [5.05, [1130, 590]], [5.6, [x + 136, y + 96]], [6.9, [x + 142, y + 98]], [7.3, [x + 96, y + 222]], [9, [x + 96, y + 222]]) }
+          figure(x, y, { k, feet, hip: [-22 * Math.max(0, lean), 205], ...hands, sides: [1, t < 7 ? 1 : -1], arm: held1 && lean > 0.6 ? 132 : 104, gloves: t > 5.5, shut: 0, roll: r, h: { turn: keys(t, [0, 0.4], [0.8, 0.62], [4, 0.5], [5, 0.12], [5.7, 0.5], [6.6, 0.62], [9.6, 0.6]), lid: blink ? 1 : 0, warm: Math.max(1 - e(t, 5, 5.6), 0.75 * lit, 0.3) }, over: held1 ? light : null })
+          // it runs down the pillar, then up into the lamp and over the ground
+          stream([[1186, 690], [1190, 740], [1184, 800], [1187, 850]], 26, t, e(t, 6.1, 6.5) * (t < 6.75))
+          if (t > 6.6 && t < 8.1) a.see(1 - e(t, 7.7, 8.1), () => stream([[1190, 846], [1184, 740], [1192, 620], [1182, 520], [1196, 440]], 22, t, e(t, 6.6, 6.85)))
+          const flood = e(t, 6.95, 7.35) * (1 - e(t, 7.75, 8.25))
+          if (flood > 0) a.see(0.9 * flood, () => {
+            const w = (n) => 12 * Math.sin(t * 9 + n)
+            const far = mix(400, 1260, e(t, 6.95, 7.4))
+            const wave = (up, low, tip, c) => a.f([[300, 800 + up + w(0)], [480, 780 + up + w(1), 640, 836 + up + w(2)], [mix(700, 860, 0.5), 880 + up, mix(640, far, 0.6), 872 + up * 0.6 + w(3)], [mix(640, far, 0.85), 866 + up * 0.3, far + tip, 838 + w(4)], [mix(640, far, 0.9), 900, mix(640, far, 0.62), 918 - low * 0.4], [820, 960 - low + w(5), 620, 990 - low], [440, 1030 - low, 300, 1012 - low]], c)
+            wave(-16, -16, 40, '#ff9a3c55')
+            wave(0, 0, 0, a.grad(300, 0, 1300, 0, '#ffe0a0', '#f9b04f', '#ee8a34'))
+            wave(34, 26, -40, '#ffd98fcc')
+            wave(62, 60, -110, '#fff3cfcc')
+            for (const n of [0, 1, 2, 3]) a.l([[300, 836 + n * 44 + w(n)], [500, 812 + n * 44 + w(n + 2), 680, 872 + n * 26 + w(n + 1)], [820, 900 + n * 14, mix(640, far, 0.75), 878 + n * 9]], 5 - n * 0.6, n % 2 ? '#c8641faa' : '#fffbe6cc')
+          })
+          const [bx, by, bk] = at(p.beetle, 240)
+          const run = e(t, 9.0, 9.6)
+          beetle(bx + 130 * run, by - 4 * Math.abs(Math.sin(t * 6)) * (t > 6.9 && t < 8), bk * 1.12, { right: t > 9.0, walk: t > 9 ? t * 16 : 0.4 * Math.sin(t * 1.5), warm: lit > 0.5, up: 6 * e(t, 6.8, 7) })
+        }),
+      )
+      window.ready = motion.ready(motion.load('forest', 'dark', 'lit', 'path'))
+    </script>
+  </body>
+</html>

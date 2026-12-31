@@ -1,0 +1,62 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="UTF-8" />
+    <title>Wait</title>
+    <style>html, body { margin: 0; } canvas { display: block; }</style>
+  </head>
+  <body>
+    <canvas id="c" width="1080" height="1920"></canvas>
+    <script src="../kc-parts.js"></script>
+    <script src="../kape.js"></script>
+    <script src="../motion.js"></script>
+    <script>
+      const { W, H, S } = motion.page()
+      const { mix, during, clamp, spring, C } = motion
+      motion.speaker(null) // your own video instead of KAPE: motion.speaker(kcVideo('../speaker.mp4')), see style.md
+      const SAY = [[0.12, 0.4, 'Three.', 1], [2.5, 2.76, 'still'], [2.78, 3.2, 'hot']]
+      const SLAM = 0.86
+      const DROPS = [1.75, 2.35, 3.05, 4.15] // what has to be waited for; the last one after the long silence
+      const POSE = [[0, 'reach'], [SLAM + 0.02, 'bust-surprised'], [1.5, 'arms-crossed'], [2.46, 'whisper'], [3.42, 'arms-crossed']]
+      const VIEW = [[0, { pix: 4, x: -0.03, y: 0.01 }], [1.5, { pix: 5, y: -0.13 }], [2.46, { pix: 4 }], [3.42, { pix: 5, y: -0.13 }]]
+
+      window.TOTAL = 5
+      window.EVENTS = [{ name: 'number', t: 0.04 }, { name: 'slam', t: SLAM }, { name: 'drop', t: DROPS[0] }, { name: 'drop', t: DROPS[1] }, { name: 'drop', t: DROPS[2] }, { name: 'the last drop', t: DROPS[3] }]
+      window.renderAt = kcParts(
+        [
+          { id: 'speaker', lane: 'layout', label: 'the speaker', from: 0, x: W / 2 - S * 0.3, y: S * 0.255, w: S * 0.6, h: S * 0.96, startAt: 12.9 },
+          { id: 'number', lane: 'type', text: '#3', from: 0.04, x: S * 0.112, y: S * 0.908, w: S * 0.3, h: S * 0.252, size: S * 0.292, color: C.cream },
+          { id: 'word', lane: 'type', text: 'WAIT', from: SLAM - motion.SLAM, x: S * 0.436, y: S * 0.982, w: S * 0.284, h: S * 0.178, size: S * 0.206, color: C.cream },
+          { id: 'small', lane: 'type', text: 'still hot', from: 2.5, x: S * 0.446, y: S * 0.89, w: S * 0.274, h: S * 0.08, size: S * 0.09, color: C.cream },
+        ],
+        motion.film((g, u, p) => {
+          const hit = p.word.from + motion.SLAM
+          const level = [0.16, 0.3, 0.44, 1].reduce((l, to, i) => mix(l, to, i < 3 ? spring(u - DROPS[i], 120, 13) : during(u, DROPS[3], DROPS[3] + 0.42)), 0)
+          const slosh = DROPS.reduce((m, t) => (u > t ? Math.max(m, Math.exp(-(u - t) * 3.4)) : m), 0) * 0.9
+          const creep = motion.now < hit ? during(u, 0.2, hit) * 0.05 : 0
+          const view = VIEW.findLast(([t]) => motion.now >= t)[1]
+          motion.scene(g, u, p.speaker, {
+            view: { ...view, x: (view.x ?? 0) + creep },
+            act: { pose: POSE, say: SAY, blink: [1.95, 3.62, 3.86] },
+            knock: [[hit, 0.013], [hit + 0.1, 0.006]],
+            // it cannot wait either: slowly nearer through the silence, and let go by the last drop
+            push: motion.now < hit ? 0.06 * during(u, 0.1, hit) : u < DROPS[3] ? 0.075 * during(u, 3.42, 5) : 0.075 * during(DROPS[3], 3.42, 5) * (1 - spring(u - DROPS[3], 200, 15)),
+            at: motion.now < hit ? [0.76, 0.72] : [0.3, 0.58],
+            cup: { x: 0.8, y: 0.835 },
+            front: (g) => {
+              const n = p.number
+              const x = n.x + n.w * 0.32
+              DROPS.forEach((t) => motion.drop(g, u, t, x, n.y + n.h * 0.62, S * 0.018))
+              motion.vessel(g, u, n, { kind: 'coffee', level, slosh, hits: [[hit, 0.12], ...DROPS.map((t) => [t, 0.035])] })
+              DROPS.forEach((t, i) => motion.splash(g, u, t, x, n.y + n.h * (1 - level), i < 3 ? 6 : 14, i < 3 ? 0.42 : 0.8, 'coffee'))
+              motion.big(g, u, p.word, { how: 'slam', hits: [[DROPS[3] + 0.34, 0.12]] })
+              motion.small(g, u, p.small, { times: [2.5, 2.78] })
+            },
+          })
+        }),
+      )
+      window.ready = motion.ready
+      motion.still()
+    </script>
+  </body>
+</html>

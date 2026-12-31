@@ -38,6 +38,7 @@ if (args.at(-1) === 'logout') {
   rmSync(signed, { force: true })
   process.exit(0)
 }
+if (args[0] === '-p') process.exit(1) // asked which models it has (ADR 0036): it does not say
 const how = read(join(home, 'how-login.txt')) || 'wait'
 if (how === 'offline') {
   console.error('Error logging in: error sending request for url')

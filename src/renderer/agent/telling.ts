@@ -9,16 +9,20 @@ import { PLAN, type Doing } from './film'
 // Pure; telling-ui.ts shows it, and the line under the Stage and the Crew's cursor say the same.
 
 /**
- * One step. files: what it reads or writes, null for one outside the Project. lines: of the page, so far. edits: a page that was there. words: the AI's own for
+ * One step. files: what it reads, writes, gets or looks at, null for one outside the Project; of a page on the web its host. lines: of the page, so far. edits: a page that was there. words: the AI's own for
  * it. n, of: the Scene KapeCut checks. cut: it was not done when it ended. doing: what the Run was at.
  */
-type Act = { does: 'starts' | 'reads' | 'thinks' | 'readies' | 'runs' | 'writes' | 'checks' | 'voices'; files: (string | null)[]; from: number; to?: number; lines?: number; edits?: true; words?: string; n?: number; of?: number; cut?: true; doing?: Doing }
+type Act = { does: 'starts' | 'reads' | 'thinks' | 'readies' | 'runs' | 'writes' | 'checks' | 'voices' | Hand; files: (string | null)[]; from: number; to?: number; lines?: number; edits?: true; words?: string; n?: number; of?: number; cut?: true; doing?: Doing }
+type Hand = (typeof HANDS)[number]
 /** heard: ms, when anything last came. now: null once the Run is over. words: the last ones of the AI's own. past: oldest first. */
 export type Telling = { run: number; agent: AgentName; doing: Doing; now: Act | null; past: Act[]; heard: number; words?: { text: string; at: number }; waits?: 'offline' | 'busy' }
 
+const HANDS = ['opens', 'searches', 'gets', 'sees'] as const
+const isHand = (what: string): what is Hand => (HANDS as readonly string[]).includes(what)
 const BREATH = 1500 // ms: a thought as short as that is no step
 const LONG = 30_000 // ms after which it is "still"
 const MOST_PAST = 200
+const FOUND = '.kapecut/found.md' // SKILL.md, Find out
 const ENDS = ['needs-sign-in', 'plan-used-up', 'done', 'failed']
 const isPage = (file: string) => /^[^.].*\.html?$/i.test(file) && !file.startsWith('style/')
 
@@ -28,7 +32,7 @@ const firstSentence = (text: string) => /^.+?[.!?](?=\s|$)/.exec(text)?.[0] ?? t
 
 const act = (does: Act['does'], from: number, more: Partial<Act> = {}): Act => ({ does, files: [], from, ...more })
 /** Whether it says something to the user once it is over. */
-const worth = (a: Act) => a.does !== 'starts' && !(a.does === 'writes' && a.files[0] !== PLAN && a.files[0]?.startsWith('.kapecut/')) && a.does !== 'readies' && !(a.does === 'thinks' && !a.words && a.to! - a.from <= BREATH)
+const worth = (a: Act) => a.does !== 'starts' && !(a.does === 'writes' && ![PLAN, FOUND].includes(a.files[0] ?? '') && a.files[0]?.startsWith('.kapecut/')) && a.does !== 'readies' && !(a.does === 'thinks' && !a.words && a.to! - a.from <= BREATH)
 /** Ends the step at hand and goes on with the next one. */
 function next(t: Telling, then: Act | null, at: number): Telling {
   if (!t.now) return { ...t, now: then }
@@ -36,7 +40,7 @@ function next(t: Telling, then: Act | null, at: number): Telling {
   const past = worth(over) ? [...t.past, over].slice(-MOST_PAST) : t.past
   // The same again after no more than a breath is one step
   const last = past.at(-1)
-  if (then && last && last === t.past.at(-1) && (then.does === 'reads' || then.does === 'runs') && last.does === then.does && at - last.to! <= BREATH)
+  if (then && last && last === t.past.at(-1) && (then.does === 'reads' || then.does === 'runs' || isHand(then.does)) && last.does === then.does && at - last.to! <= BREATH)
     return { ...t, past: past.slice(0, -1), now: { ...then, files: [...last.files, ...then.files], from: last.from, words: then.words ?? last.words } }
   return { ...t, past, now: then }
 }
@@ -59,6 +63,11 @@ export function hearTelling(was: Telling | null, news: AgentNews): Telling {
     return { ...t, words: { text, at }, ...(t.now.does === 'thinks' && { now: { ...t.now, words: firstSentence(text) } }) }
   }
   if (news.kind === 'readies') return next(t, act('readies', at), at)
+  if ((news.kind === 'begins' || news.kind === 'does') && isHand(news.what)) {
+    // Told at its beginning, at its end or at both: it goes on until something else is heard
+    if (t.now.does !== news.what) return next(t, act(news.what, at, { files: [news.file] }), at)
+    return t.now.files.includes(news.file) ? t : { ...t, now: { ...t.now, files: [...t.now.files, news.file] } }
+  }
   if (news.kind === 'begins') return next(t, act('writes', at, { files: [news.file] }), at)
   if (news.kind === 'types') {
     if (t.now.does !== 'writes') return t
@@ -93,12 +102,28 @@ function topic(file: string | null, scenes: readonly string[]): string {
   if (file.startsWith('.kapecut/film/look/')) return 'pictures of your film'
   if (file.startsWith('.kapecut/film/clip')) return 'your clips'
   if (file === '.kapecut/footage.json' || file.startsWith('footage/') || file.startsWith('.kapecut/small/')) return 'your files'
+  if (file.startsWith('.kapecut/web/')) return 'pages on the web'
+  if (file.startsWith('from-web/')) return 'what it got from the web'
+  if (file === FOUND) return 'what it found'
+  const skill = /^\.kapecut\/skills\/([^/]+)\//.exec(file)?.[1]
+  if (skill) return `the skill: ${skill}`
   if (file.startsWith('style/')) return 'the look you picked'
   if (file === PLAN) return 'the plan'
   if (file === 'project.json') return 'the film'
   return isPage(file) ? sceneSays(file, scenes) : ''
 }
-const LOOKS = ['pictures of your film', 'your clips', 'your files']
+const LOOKS = ['pictures of your film', 'your clips', 'your files', 'pages on the web', 'what it got from the web']
+/** What it gets, by the name it gives it. */
+const got = (file: string | null) => {
+  const name = pageName(file ?? '').replace(/\.\w+$/, '')
+  return name === 'logo' ? 'your logo' : name ? `“${name}”` : 'a file from the web'
+}
+const listed = (some: string[]) => {
+  const all = [...new Set(some)]
+  return all.length > 2 ? `${all.slice(0, 2).join(', ')} and more` : all.join(' and ')
+}
+/** At hand: the last one it went to. */
+const goneTo = (now: string, did: string, all: string[]): [string, string] => [`${now} ${all.at(-1)}`, `${did} ${listed(all)}`]
 /** The step as it goes on, and as it is done. */
 function words(a: Act, scenes: readonly string[], doing: Doing = 'film'): [now: string, did: string] {
   const both = (now: string, did: string, rest: string): [string, string] => [`${now} ${rest}`, `${did} ${rest}`]
@@ -110,14 +135,19 @@ function words(a: Act, scenes: readonly string[], doing: Doing = 'film'): [now: 
   if (a.does === 'checks') return [a.n ? `Checking clip ${a.n} of ${a.of}` : 'Checking your film', 'Checked your film']
   if (a.does === 'reads') {
     const all = a.files.map((f) => topic(f, scenes))
-    const known = [...new Set(all.filter(Boolean))]
-    const rest = known.length ? (known.length > 2 ? `${known.slice(0, 2).join(', ')} and more` : known.join(' and ')) : 'its instructions and files'
+    const known = all.filter(Boolean)
+    const rest = listed(known) || 'its instructions and files'
     return LOOKS.includes(known[0]) ? both('Looking at', 'Looked at', rest) : both('Reading', 'Read', rest)
   }
+  if (a.does === 'searches') return ['Searching the web', 'Searched the web']
+  if (a.does === 'opens') return goneTo('Looking at', 'Looked at', a.files.map((host) => host?.replace(/^www\./, '') || 'a web page'))
+  if (a.does === 'gets') return goneTo('Getting', 'Got', a.files.map(got))
+  if (a.does === 'sees') return goneTo('Looking at', 'Looked at', a.files.map((f) => (f ? sceneSays(f, scenes) : 'your film')))
   const file = a.files[0] ?? ''
   if (file === PLAN) return both('Planning', 'Planned', 'your film')
   if (file === 'project.json' || file === 'edits.json') return both('Putting', 'Put', 'the film together')
   if (file.startsWith('style/')) return both('Writing down', 'Wrote down', 'the look')
+  if (file === FOUND) return both('Writing down', 'Wrote down', 'what it found')
   if (!isPage(file)) return file.startsWith('.kapecut/') ? both('Keeping', 'Kept', 'notes of its work') : both('Making', 'Made', 'a file for the film')
   const scene = sceneSays(file, scenes)
   const long = !a.edits && a.lines && a.lines > 1 ? `: ${a.lines.toLocaleString('en-US')} lines` : ''
@@ -136,12 +166,12 @@ export function nowSays({ now, past, agent, doing, heard, waits }: Telling, ms: 
   const name = nameOf(agent)
   const [lasts, silent] = [Math.max(0, ms - now.from), Math.max(0, ms - heard)]
   const ours = now.does === 'checks' || now.does === 'voices' // KapeCut does that, not the AI
-  const [thinks, commands] = [now.does === 'thinks', now.does === 'runs']
+  const [thinks, away] = [now.does === 'thinks', now.does === 'runs' || isHand(now.does)] // away: it waits for something else
   const why = ours ? undefined : waits ?? (online ? undefined : 'offline')
   const step = words(now, scenes, doing)[0]
   const label = why === 'offline' ? 'Waiting for the internet' : why === 'busy' ? `Waiting for ${name}` : thinks && lasts >= LONG ? step.replace('Thinking', 'Still thinking') : step
-  // Claude is heard every second or two while it thinks and writes. A command, and all that ChatGPT does, may be silent for long and be well.
-  const quiet = silent >= (agent === 'claude' && !commands ? 15_000 : 60_000)
+  // Claude is heard every second or two while it thinks and writes. A command, a page on the web, and all that ChatGPT does, may be silent for long and be well.
+  const quiet = silent >= (agent === 'claude' && !away ? 15_000 : 60_000)
   const last = howLong(silent)
   const note =
     why === 'offline' ? `${name} cannot be reached. It tries again by itself.`

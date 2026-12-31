@@ -1,0 +1,29 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="UTF-8" />
+    <title>The waves go silent</title>
+    <style>html, body { margin: 0; } canvas { display: block; }</style>
+  </head>
+  <body>
+    <canvas id="c" width="1920" height="1080"></canvas>
+    <script src="../kc-parts.js"></script>
+    <script src="../motion.js"></script>
+    <script>
+      const { at, pick, all, told, shape } = motion.page()
+      const { CREAM, TEAL, GOLD, VIOLET } = motion
+
+      window.TOTAL = 2.17
+      window.EVENTS = [{ name: 'silence', t: 0.9 }]
+      window.renderAt = kcParts(
+        [
+          { id: 'waves', lane: 'layout', draw: 'waves', label: 'the waves', from: 0, ...all(), sea: pick(97, 160, 104), beach: pick(19, 62, 36), shell: pick(96, 60, 66), calm: [0.15, 1.1] },
+          { id: 'told', lane: 'type', draw: 'told', text: "The waves go completely silent.", from: 0.17, to: 2.17, ...told(), color: CREAM },
+        ],
+        motion.draw,
+      )
+      window.ready = motion.ready
+      motion.still()
+    </script>
+  </body>
+</html>

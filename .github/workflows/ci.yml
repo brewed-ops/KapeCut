@@ -13,6 +13,10 @@ jobs:
   types: # once, before ten computers start on code that cannot build
     runs-on: ubuntu-latest
     timeout-minutes: 5
+    outputs:
+      of: ${{ steps.which.outputs.of }}
+      parts: ${{ steps.which.outputs.parts }}
+      files: ${{ steps.which.outputs.files }}
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
@@ -27,6 +31,27 @@ jobs:
           fi
       - run: npm ci --ignore-scripts
       - run: npm run typecheck
+      # A line `E2E: pick-model key-ai` in the pull request's text runs only those files of src/e2e, `E2E: none` none; without the line, all of them.
+      # On main none: a pull request ran them on the same files.
+      - id: which
+        env:
+          BODY: ${{ github.event.pull_request.body }}
+        run: |
+          names="$(printf '%s\n' "$BODY" | tr -d '\r' | sed -n 's/^E2E: *//p' | head -1)"
+          if [ "$GITHUB_EVENT_NAME" = push ]; then names=none; fi
+          files=
+          if [ "$names" != none ]; then
+            for name in $names; do
+              case "$name" in *[!a-z0-9-]*) echo "::error::Not the name of an e2e file"; exit 1;; esac
+              [ -f "src/e2e/$name.e2e.ts" ] || { echo "::error::There is no src/e2e/$name.e2e.ts"; exit 1; }
+              files="$files src/e2e/$name.e2e.ts"
+            done
+          fi
+          if [ "$names" = none ]; then files=none; fi
+          if [ -z "$files" ]; then of=10; elif [ "$(printf '%s\n' $files | wc -l)" -gt 12 ]; then of=2; else of=1; fi
+          echo "files=$files" >> "$GITHUB_OUTPUT"
+          echo "of=$of" >> "$GITHUB_OUTPUT"
+          echo "parts=[$(seq -s, "$of" | sed 's/,$//')]" >> "$GITHUB_OUTPUT"
   check:
     needs: types
     # Windows, the platform KapeCut ships on, and macOS, which gets the .dmg. Electron e2e runs headed on both without a
@@ -35,7 +60,7 @@ jobs:
       fail-fast: false
       matrix:
         os: [windows-latest, macos-latest]
-        part: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10] # of the e2e files: a seventh of them came to 20 minutes on a slow Mac
+        part: ${{ fromJSON(needs.types.outputs.parts) }} # of the e2e files: a seventh of them came to 20 minutes on a slow Mac
     runs-on: ${{ matrix.os }}
     timeout-minutes: 20 # a part takes about 8; the 6 h default let a hung Mac e2e bill ~2 h (#141)
     steps:
@@ -52,7 +77,8 @@ jobs:
         run: brew install ffmpeg
       - if: matrix.part == 1
         run: npm test
-      - run: npm run e2e -- --shard=${{ matrix.part }}/10
+      - if: needs.types.outputs.files != 'none'
+        run: npm run e2e -- --shard=${{ matrix.part }}/${{ needs.types.outputs.of }} ${{ needs.types.outputs.files }}
       - if: failure() || cancelled() # a job past timeout-minutes ends cancelled, not failed
         uses: actions/upload-artifact@v4
         with:

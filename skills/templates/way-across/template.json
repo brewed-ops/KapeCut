@@ -1,0 +1,26 @@
+{
+  "version": 1,
+  "name": "Way Across",
+  "line": "A red hat, a white room, a line of light that becomes a bridge. Sample made with a video AI; films here are drawn by code and look simpler.",
+  "kinds": [
+    "stickman",
+    "explainer",
+    "business",
+    "story"
+  ],
+  "goodFor": "A problem and the idea that carries people over it, for products, plans and advice",
+  "bring": "What the gap is, who falls into it, and what builds the bridge",
+  "colors": [
+    "#f3f5f7",
+    "#d92f2c",
+    "#f6d03c",
+    "#a6dfee",
+    "#45b649",
+    "#b2bac4"
+  ],
+  "formats": [
+    "16:9",
+    "9:16"
+  ],
+  "credit": "Stickman Video Director contributors, MIT"
+}

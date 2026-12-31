@@ -1,0 +1,10 @@
+{
+  "version": 1,
+  "name": "Out of the box",
+  "line": "The speaker is a portrait in a museum with three rules on the wall, and breaks them one by one: leans out, touches, leaves.",
+  "kinds": ["talking", "story", "tips", "social"],
+  "goodFor": "Rules somebody was given and does not keep, told by the one who broke them",
+  "bring": "A video of you talking, and three things you were told not to do",
+  "colors": ["#e8806c", "#221a12", "#b8741e", "#fbf8f0", "#e8541c", "#5a8fa6"],
+  "formats": ["9:16"]
+}

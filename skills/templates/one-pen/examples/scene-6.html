@@ -1,0 +1,40 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="UTF-8" />
+    <title>Room for two</title>
+    <style>html, body { margin: 0; } canvas { display: block; }</style>
+  </head>
+  <body>
+    <canvas id="c" width="1920" height="1080"></canvas>
+    <script src="../kc-parts.js"></script>
+    <script src="../letters.js"></script>
+    <script src="../motion.js"></script>
+    <script>
+      const { at, go, told } = motion.page()
+      const { TOLD, RED, GREY } = motion
+      const board = at([0, 0, 1280, 720], [0, 0, 1280, 2276], [0, 0, 1280, 1280])
+      const nearer = at([-30, 45, 1182, 665], [31, 110, 1218, 2166], [0, 45, 1200, 1200])
+
+      window.TOTAL = 3
+      window.EVENTS = [{ name: 'nearer', t: 0.1 }, { name: 'pen', t: 0.9 }, { name: 'two', t: 1.4 }]
+      window.renderAt = kcParts(
+        [
+          { id: 'view', lane: 'camera', draw: 'view', label: 'what one sees', from: 0, ...go([[0.1, board], [1, nearer]]) },
+          { id: 'rain', lane: 'light', draw: 'rain', label: 'rain', from: 0, since: 15.9, dry: 'umbrella', ...at([690, 180, 450, 240], [258, 655, 765, 408], [628, 424, 585, 312]) },
+          { id: 'puddle', lane: 'layout', draw: 'puddle', label: 'puddle', from: 0, ...at([742, 529, 373, 37], [347, 1248, 634, 63], [696, 878, 485, 48]) },
+          { id: 'plank', lane: 'layout', draw: 'plank', label: 'plank', from: 0, ...at([262, 496, 417, 29], [261, 2040, 709, 49], [72, 835, 542, 38]) },
+          { id: 'umbrella', lane: 'layout', draw: 'umbrella', label: 'umbrella', from: 0, ...at([266, 71, 443, 223], [268, 1318, 753, 379], [77, 282, 576, 290]) },
+          { id: 'one', lane: 'layout', draw: 'friend', label: 'first friend', from: 0, ...at([347, 268, 112, 234], [405, 1652, 190, 398], [182, 538, 146, 304]), mood: 1, holds: 1 },
+          { id: 'two', lane: 'layout', draw: 'friend', label: 'second friend', small: true, from: 0, ...at([542, 289, 88, 213], [737, 1688, 150, 362], [436, 566, 114, 277]), mood: 1 },
+          { id: 'brace', lane: 'layout', draw: 'brace', label: 'brace', from: 0.9, pen: 0.45, ...at([367, 540, 240, 29], [439, 2115, 408, 49], [208, 892, 312, 38]), color: GREY },
+          { id: 'number', lane: 'type', draw: 'label', text: '2', from: 1.4, pen: 0.3, ...at([467, 572, 40, 46, 28], [609, 2169, 68, 78, 48], [338, 934, 52, 60, 36]), thick: 2.9, color: RED },
+          { id: 'told', lane: 'type', draw: 'told', text: "Now there's room for two.", from: 0.1, to: 2.85, ...told(), color: TOLD },
+        ],
+        motion.draw,
+      )
+      window.ready = motion.ready
+      motion.still()
+    </script>
+  </body>
+</html>

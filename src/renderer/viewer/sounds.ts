@@ -30,6 +30,9 @@ export const isLoud = (sounds: readonly { volume: number; points?: VolumePoint[]
 export const placedSounds: (audio: readonly Audio[], strips: { file: string; start: number; play?: Play }[], lengthOf?: (file: string) => number | undefined) => Placed[] = rules.placedSounds
 /** Where KapeCut keeps a voice at another speed (src/main/paced.ts). */
 export const pacedFile: (file: string, speed: number) => string = rules.pacedFile
+/** The folder of KapeCut's own soft sounds (ADR 0039), and whether a sound is one that goes with its Scene. */
+export const SOFT_FOLDER: string = rules.SOFT_FOLDER
+export const isSoftSound: (sound: Audio) => boolean = rules.isSoftSound
 export const isVoiceOf: (sound: Audio, file: string) => boolean = rules.isVoiceOf
 /** What is wrong when a Scene draws a clip at another second than its voice has then. asked: what it drew, as [url, seconds]. */
 export const outOfStep: (voice: Audio, t: number, asked: [string, number][], fps: number, length?: number) => string | undefined = rules.outOfStep

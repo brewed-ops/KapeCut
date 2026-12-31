@@ -23,6 +23,7 @@ const PAGE = `
       <dl>
         <dt>Good for</dt><dd id="pick-good"></dd>
         <dt>You bring</dt><dd id="pick-bring"></dd>
+        <dt id="pick-by">Look by</dt><dd id="pick-credit"></dd>
         <dt>Formats</dt><dd id="pick-formats"></dd>
         <dt>Your AI gets</dt><dd>A written guide, finished example Scenes, fonts and motion code</dd>
       </dl>
@@ -82,8 +83,9 @@ export function wireStyleScreen(closed: (style: Style | null) => void, follow: (
       own(t)
       $('pick-status').textContent = ''
       if (!t) return
-      const said = { name: t.name, line: t.line, good: t.goodFor, bring: t.bring, formats: t.formats.join(', ') }
+      const said = { name: t.name, line: t.line, good: t.goodFor, bring: t.bring, credit: t.credit ?? '', formats: t.formats.join(', ') }
       for (const [id, text] of Object.entries(said)) $(`pick-${id}`).textContent = text
+      $('pick-by').hidden = $('pick-credit').hidden = !t.credit
       $('pick-colors').replaceChildren(...t.colors.map((color) => Object.assign(document.createElement('i'), { style: `background: ${color}` }))) // hex, checked by the reader
     },
     use: useStyle,

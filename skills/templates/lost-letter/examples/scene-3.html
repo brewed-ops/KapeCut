@@ -1,0 +1,43 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="UTF-8" />
+    <title>He has it</title>
+    <style>html, body { margin: 0; } canvas { display: block; }</style>
+  </head>
+  <body>
+    <canvas id="c" width="1920" height="1080"></canvas>
+    <script src="../kc-parts.js"></script>
+    <script src="../motion.js"></script>
+    <script src="../post.js"></script>
+    <script>
+      const { film } = motion.page()
+      const { e, keys, box, at, picture } = motion
+      const { ride, letter, hand } = post
+      window.TOTAL = 2.0
+      window.EVENTS = [{ name: 'it comes back', t: 0.05 }, { name: 'the hand', t: 0.75 }]
+      window.renderAt = kcParts(
+        [
+          { id: 'camera', lane: 'camera', label: 'the camera', from: 0, see: [975, 545], zoom: 1.03, go: { see: [960, 540], zoom: 1.0 } },
+          { id: 'one', lane: 'layout', label: 'the postman', from: 0, ...box(620, 700, 760, 900) },
+          { id: 'letter', lane: 'layout', label: 'the letter', from: 0, ...box(1010, 540, 220, 140) },
+        ],
+        film((t, p) => {
+          picture('town')
+          const [u, v, k] = at(p.one, 760)
+          const [lx, ly, z] = at(p.letter, 220)
+          const [x, y] = [u - 21 * k + 6 * Math.sin(t * 2.4), v + 336 * k + 4 * Math.sin(t * 9)]
+          // the letter falls to the hand, the hand brings it down
+          const l = keys(t, [0, [1900, 300, 0.98, 0.35, 0.8]], [0.2, [1727, 228, 1.08, 0.18, 0.86]], [0.5, [1330, 158, 1.12, -0.3, 0.9]], [0.78, [1075, 250, 1.02, -0.95, 0.95]], [0.95, [1070, 270, 1.02, -0.9, 0.95]], [1.3, [lx - 10, ly - 10, 0.96, -0.3, 1]], [1.6, [lx - 28, ly + 10, 0.94, 0.2, 1]], [2, [lx - 24, ly + 8, 0.94, 0.16, 1]])
+          const hold = [l[0] - 74 * Math.cos(l[3]) * l[2] - 12, l[1] - 74 * Math.sin(l[3]) * l[2] + 22]
+          const far = t < 0.78 ? keys(t, [0.22, [x + 232, y - 330]], [0.5, [x + 390, y - 640]], [0.78, hold]) : hold
+          const up = e(t, 0.18, 0.5) * (1 - e(t, 0.95, 1.4))
+          const paper = () => letter(l[0], l[1], l[2] * z, l[3], l[4])
+          if (t < 0.78) paper()
+          ride(x, y, k, t + 2, { far: t > 0.22 ? far : null, grip: e(t, 0.7, 0.8), over: t >= 0.78 ? paper : null, swing: 0.04 * Math.sin(t * 6), nod: -0.08 * up + 0.05 * e(t, 1.1, 1.5), m: { mouth: 'smile', up: 5 * up, look: 6, blink: t > 1.55 && t < 1.68 } })
+        }),
+      )
+      window.ready = motion.ready(motion.load('street', 'sea', 'town'))
+    </script>
+  </body>
+</html>

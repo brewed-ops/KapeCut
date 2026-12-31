@@ -1,0 +1,10 @@
+{
+  "version": 1,
+  "name": "Go back",
+  "line": "The speaker says look only at me, and nobody sees that all the rest changes. Then the tape runs back and shows it.",
+  "kinds": ["talking", "story", "tips", "social"],
+  "goodFor": "Something people miss although it is in front of them, shown by a test the viewer fails",
+  "bring": "A video of you talking straight at the camera, and what people do not notice",
+  "colors": ["#e08a52", "#a8432c", "#5f97a0", "#fff4dc", "#1b1214", "#fff04a"],
+  "formats": ["9:16"]
+}

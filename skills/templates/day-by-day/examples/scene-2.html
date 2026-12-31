@@ -1,0 +1,54 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="UTF-8" />
+    <title>You lock up</title>
+    <style>html, body { margin: 0; } canvas { display: block; }</style>
+  </head>
+  <body>
+    <canvas id="c" width="1920" height="1080"></canvas>
+    <script src="../kc-parts.js"></script>
+    <script src="../pen.js"></script>
+    <script src="../motion.js"></script>
+    <script src="../places.js"></script>
+    <script>
+      const { tall, film } = motion.page()
+      const { e, keys, person } = pen
+      const { stand, who, day, told } = motion
+      const set = places()
+      window.TOTAL = 3.25
+      window.EVENTS = [{ name: 'the doors meet', t: 1.7 }, { name: 'the lock', t: 2.45 }]
+      const LOCK = 2
+      const LEAVE = [['driver', 116, 164, 0.98, -1], ['red', 178, 178, 1.2, -1], ['green', 246, 164, 0.98, 1], ['plum', 312, 172, 1.12, 1], ['old', 366, 164, 1.02, 1]]
+      window.renderAt = kcParts(
+        [
+          { id: 'doors', lane: 'camera', label: 'the doors', from: 0, to: LOCK, see: [240, 135], zoom: 1, go: { zoom: 1.04 } },
+          { id: 'lock', lane: 'camera', label: 'the lock', from: LOCK, see: [240, 135], zoom: 1, go: { zoom: 1.04 } },
+          { id: 'last', lane: 'layout', label: 'the last visitor', from: 0, to: 1.7, ...stand(246, 164, 0.98) },
+          day(1),
+          { id: 'told', lane: 'type', text: 'The last five visitors leave.', from: 0.1, to: 1.92, ...told(), color: '#22151b' },
+          { id: 'told-2', lane: 'type', text: 'You lock up.', from: 2.15, to: 3.2, ...told(), color: '#22151b' },
+        ],
+        film(1, (t, p) => {
+          if (t < LOCK) {
+            set.tank(t + 4.25)
+            for (const [name, x0, y0, z0, d] of LEAVE) {
+              const last = name === 'green'
+              const [x, y, z] = last ? who(p.last) : [240 + (x0 - 240) * (tall ? 0.72 : 1), y0, z0]
+              if (last) person(name, x, y, z, { d: 1, tilt: 0.07 * Math.sin(t * 5), look: [1.4, 0], mood: 'smile', near: [17, -62 - 34 * e(t, 0.35, 0.65) + 5 * Math.sin(t * 13) * e(t, 0.6, 0.8)] })
+              else person(name, x + d * 46 * t * z, y, z, { d, walk: t * 1.9 + x0, lean: 2, mood: name === 'red' ? 'line' : 'smile', look: [2, 0] })
+            }
+            set.doors(keys(t, [0.25, 1], [1.7, 0]))
+            return
+          }
+          const down = e(t, 2.38, 2.48)
+          set.lock(down)
+          const k = e(t, 2.05, 2.36) - e(t, 2.95, 3.25)
+          const to = [236, 111 + 14 * down]
+          set.arm([(tall ? 60 : -20) + (to[0] - (tall ? 60 : -20)) * k, 170 + (to[1] - 170) * k], [(tall ? 96 : 20) + (tall ? 40 : 62) * k, 190 - 58 * k])
+        }),
+      )
+      window.ready = motion.ready
+    </script>
+  </body>
+</html>

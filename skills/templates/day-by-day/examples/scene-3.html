@@ -1,0 +1,60 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="UTF-8" />
+    <title>Flood lock</title>
+    <style>html, body { margin: 0; } canvas { display: block; }</style>
+  </head>
+  <body>
+    <canvas id="c" width="1920" height="1080"></canvas>
+    <script src="../kc-parts.js"></script>
+    <script src="../pen.js"></script>
+    <script src="../motion.js"></script>
+    <script src="../places.js"></script>
+    <script>
+      const { film } = motion.page()
+      const { e, person } = pen
+      const { stand, who, day, told } = motion
+      const set = places()
+      window.TOTAL = 4.75
+      window.EVENTS = [{ name: 'the screen wakes up', t: 0.32 }, { name: 'the water', t: 1.6 }, { name: 'the causeway is gone', t: 3.7 }]
+      const [EXIT, SEA] = [1.5, 2.75]
+      window.renderAt = kcParts(
+        [
+          { id: 'screen', lane: 'camera', label: 'the screen', from: 0, to: EXIT, see: [240, 135], zoom: 1, go: { zoom: 1.06 } },
+          { id: 'exit', lane: 'camera', label: 'the way out', from: EXIT, to: SEA, see: [240, 135], zoom: 1, go: { zoom: 1.05 } },
+          { id: 'you', lane: 'layout', label: 'the one inside', from: EXIT, to: SEA, ...stand(172, 206, 1.44, [216, 214, 1.5]) },
+          { id: 'sea', lane: 'camera', label: 'the causeway', from: SEA, see: [240, 135], zoom: 1.05, go: { zoom: 1 } },
+          { id: 'rise', lane: 'light', label: 'the water comes up', from: SEA + 0.1, to: SEA + 1.4 },
+          day(1),
+          { id: 'told', lane: 'type', text: 'So does the building.', from: 0.12, to: 1.44, ...told(), color: '#22151b' },
+          { id: 'told-2', lane: 'type', text: 'From the outside.', from: 1.6, to: 2.7, ...told(), color: '#22151b' },
+          { id: 'told-3', lane: 'type', text: 'The causeway disappears.', from: 2.9, to: 4.7, ...told(), color: '#22151b' },
+        ],
+        film(1, (t, p) => {
+          if (t < EXIT) {
+            set.tank(t + 7.5, true)
+            set.alarm(t)
+            set.screen(t, t > 0.32 ? 'FLOOD LOCK' : null)
+            return
+          }
+          if (t < SEA) {
+            set.tank(t + 7.5, true)
+            set.alarm(t)
+            set.exit('EXIT')
+            const [x, y, z] = who(p.you)
+            const up = e(t, 1.62, 1.85)
+            const w = 5 * Math.sin(t * 14) * up
+            const s = e(t, 1.9, 2.5)
+            person('you', x, y, z, { mood: 'oh', look: [1.6, 0.6], tilt: 0.05 * Math.sin(t * 9), near: [16 + 11 * up, -44 - 58 * up + w], far: [-10 - 17 * up, -44 - 60 * up - w], sink: 1.5 * s, shade: false })
+            set.water(246 - 98 * e(t, EXIT, SEA), t)
+            return
+          }
+          const k = p.rise.on || t > p.rise.to ? e(t, p.rise.from, p.rise.to) : 0
+          set.causeway(t, 206 - 65 * k, 1 - e(t, SEA + 0.5, SEA + 1.15))
+        }),
+      )
+      window.ready = motion.ready
+    </script>
+  </body>
+</html>

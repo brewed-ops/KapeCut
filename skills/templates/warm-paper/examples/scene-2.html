@@ -1,0 +1,37 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="UTF-8" />
+    <title>Keys?</title>
+    <style>html, body { margin: 0; } canvas { display: block; }</style>
+  </head>
+  <body>
+    <canvas id="c" width="1920" height="1080"></canvas>
+    <script src="../kc-parts.js"></script>
+    <script src="../motion.js"></script>
+    <script>
+      const { at, told, floor } = motion.page()
+      const { INK, RUST } = motion
+
+      window.TOTAL = 3.7
+      window.EVENTS = [{ name: 'keys?', t: 1.6 }]
+      window.renderAt = kcParts(
+        [
+          { id: 'room', lane: 'layout', draw: 'room', label: 'the room', floor, from: 0 },
+          { id: 'door', lane: 'layout', draw: 'door', label: 'the door', from: 0, ...at([966, 26, 280, 503], [880, 830, 480, 972], [900, 300, 380, 687]) },
+          { id: 'coat', lane: 'layout', draw: 'coat', label: 'the coat', from: 0, ...at([850, 130, 90, 250], [735, 900, 130, 361], [765, 380, 120, 333]) },
+          { id: 'figure', lane: 'layout', draw: 'figure', label: 'the figure', from: 0, ...at([360, 231, 150, 300], [240, 1044, 380, 760], [300, 510, 240, 480]), acts: [['rest', 0], ['think', 0.35], ['shrug', 1.7]], gaze: [[0, 0], [-1, 0.5], [1, 1.1], [0, 1.7]], moods: [['flat', 0], ['worried', 1.65]] },
+          { id: 'title-1', lane: 'type', draw: 'title', text: 'WAIT...', from: 0, to: 1.6, ...at([230, 96, 400, 62, 56], [142, 330, 996, 110, 104], [90, 96, 1100, 100, 90]), color: INK },
+          { id: 'title-2', lane: 'type', draw: 'title', text: 'KEYS?', from: 1.6, ...at([230, 92, 400, 70, 64], [142, 330, 996, 120, 112], [90, 96, 1100, 110, 100]), color: RUST },
+          { id: 'ask-1', lane: 'type', draw: 'title', text: '?', from: 1.75, ...at([296, 214, 50, 80, 72], [120, 960, 110, 170, 150], [200, 470, 80, 120, 110]), color: RUST, ease: 'pop', turn: -12 },
+          { id: 'ask-2', lane: 'type', draw: 'title', text: '?', from: 2.0, ...at([524, 214, 50, 80, 72], [610, 990, 110, 170, 150], [560, 480, 80, 120, 110]), color: RUST, ease: 'pop', turn: 10 },
+          { id: 'told-1', lane: 'type', draw: 'label', text: 'One thing is missing.', from: 0.15, to: 1.5, ...told(), color: '#38382f' },
+          { id: 'told-2', lane: 'type', draw: 'label', text: 'Where are the keys?', from: 1.65, to: 3.55, ...told(), color: '#38382f' },
+        ],
+        motion.draw,
+      )
+      window.ready = motion.ready
+      motion.still()
+    </script>
+  </body>
+</html>
