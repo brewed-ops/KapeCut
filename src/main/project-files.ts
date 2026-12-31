@@ -11,7 +11,7 @@ import { applyChanges, changesBetween } from './changes'
 import { EDITS, readHandEdits, readHandChange, writeHandEdits, type HandEdits } from './hand-edits'
 import { createHandWins, type HandWins, type Lost } from './hand-wins'
 import { inside, staysUnder } from './file-under'
-import { forgetCopied, lastOwnWrite, markCopied, markLanded, overSaves, ownLanded, readNow, readText, unlessHalf, writeOwned } from './owned-writes'
+import { forgetCopied, lastOwnWrite, markCopied, markLanded, orGone, overSaves, ownLanded, readNow, readText, unlessHalf, writeOwned } from './owned-writes'
 import { ownPage, type Mine } from './own-page'
 import { swapEdits, swapEntry, swapVoice, type Was } from './swap'
 import { createUndoList, type UndoList, type UndoNames } from './undo-list'
@@ -46,6 +46,7 @@ export async function copyIn(dir: string, src: string): Promise<{ name: string; 
       return { name: to, copied: true }
     } catch (e) {
       forgetCopied(join(dir, to), true)
+      if ((e as NodeJS.ErrnoException).code === 'ENOSPC') await orGone(join(dir, to), Promise.reject(e)) // half of it is there
       // Taken by a file (EEXIST), a folder or a link (EPERM / EISDIR on Windows): try the next name.
       if (!(await lstat(join(dir, to)).catch(() => null))) throw e
     }
@@ -269,7 +270,7 @@ async function writePage(dir: string, mine: Mine, size: { w: number; h: number }
     if (await lstat(path).catch(() => null)) continue
     markCopied(path) // the app's work, not the Agent's
     try {
-      await writeFile(path, ownPage(mine, name, size), { flag: 'wx' })
+      await writeFile(path, ownPage(mine, name, size), { flag: 'wx' }).catch((e) => (e.code === 'EEXIST' ? Promise.reject(e) : orGone(path, Promise.reject(e))))
       return `${name}.html`
     } catch (e) {
       if ((e as NodeJS.ErrnoException).code !== 'EEXIST') throw e
@@ -311,7 +312,7 @@ export function putIn(dir: string, given: unknown, voices: ReadonlyMap<string, s
       const beside = join(dir, 'kc-parts.js')
       if (!existsSync(beside)) {
         markCopied(beside)
-        await copyFile(helper, beside, constants.COPYFILE_EXCL).finally(() => forgetCopied(beside))
+        await orGone(beside, copyFile(helper, beside, constants.COPYFILE_EXCL)).finally(() => forgetCopied(beside))
       }
       for (const m of all) pages.push(await writePage(dir, m, size))
       const entries: SceneEntry[] = all.map((m, i) => (m.seconds ? pages[i] : { file: pages[i], to: PHOTO_SECONDS }))
