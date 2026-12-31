@@ -1,5 +1,6 @@
 import type { Audio } from './project'
 import { gainAt, gainPoints, isLoud, playSound } from './sounds'
+import { withThem, without, type LeftOut } from './left-out'
 import { partWith, type Part, type Voice } from './voices'
 
 /** An Audio file of the open Project: decoded whole (buffer), a clip's voice (voice), of which only what is heard is decoded, or failed (error). */
@@ -30,6 +31,7 @@ export function createAudio(ctx: AudioContext) {
   let sources: AudioBufferSourceNode[] = []
   let ends = new Map<number, number>() // by place in lanes: the second of its piece up to which a voice is on its way to the speaker
   let solo: readonly number[] = [] // places in project.json's `audio`
+  let out: LeftOut = []
 
   let begun: { t: number; at: number } | undefined // Project time t was due at the context's time `at`
   let on: { t: number; at: number; lanes: PlacedLane[] } | undefined // the same for what play() last began, whether any of it is heard yet
@@ -78,8 +80,13 @@ export function createAudio(ctx: AudioContext) {
     setSolo(only: readonly number[]) {
       solo = only
     },
+    /** From the next play() on the film is heard without these stretches, and the lanes are those of that shorter film. */
+    leaveOut(next: LeftOut) {
+      out = next
+    },
     play(t: number) {
       stop()
+      t = without(out, t)
       const now = ctx.currentTime
       const lag = ctx.outputLatency || 0 // a sample started now is heard this much later, when the video is further on
       on = { t: t + lag, at: now, lanes }
@@ -99,7 +106,7 @@ export function createAudio(ctx: AudioContext) {
     /** The Project time that leaves the speaker now, which the picture keeps to; undefined while no sound is due. */
     heard(): number | undefined {
       const { contextTime = 0, performanceTime = 0 } = begun ? (ctx.getOutputTimestamp?.() ?? {}) : {}
-      return begun && contextTime ? begun.t + contextTime + (performance.now() - performanceTime) / 1000 - begun.at : undefined
+      return begun && contextTime ? withThem(out, begun.t + contextTime + (performance.now() - performanceTime) / 1000 - begun.at) : undefined
     },
     stop,
     /** Silences the editor only: Export mixes project.json's list with ffmpeg, never through this player. */

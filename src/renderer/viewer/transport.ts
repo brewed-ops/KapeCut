@@ -23,6 +23,8 @@ type Options = {
   /** The film time that leaves the speaker now, undefined without a sound. The picture keeps to it: the sound card has a clock of
    *  its own, and what it says of its delay is not exact. */
   heard?: () => number | undefined
+  /** While it plays: the time to go on at in place of t, further on where a stretch of the film is left out. */
+  past?: (t: number) => number
   now?: () => number
   raf?: (cb: () => void) => unknown
 }
@@ -33,7 +35,7 @@ const SETTLE = 0.5 // seconds: slow enough that a jump in what the sound card sa
 const STALL = 0.25 // seconds without a picture: the page stood still, so one reading right after says little
 
 /** Play / pause, scrub and Frame step over `total` seconds (the viewer's whole Project). Frame f is at f / fps. */
-export function createTransport({ fps, total, start: time = 0, draw, loop = () => undefined, onStart, onPlay, onStill = (t) => t, onStop, heard = () => undefined, now = () => performance.now(), raf = requestAnimationFrame }: Options) {
+export function createTransport({ fps, total, start: time = 0, draw, loop = () => undefined, onStart, onPlay, onStill = (t) => t, onStop, heard = () => undefined, past = (t) => t, now = () => performance.now(), raf = requestAnimationFrame }: Options) {
   let run = 0 // bumped on every play / pause so a stale animation frame stops itself
   let speed = 0 // times normal, below 0 backward, 0 paused
   let reloading = false // the Scene page is being replaced; drawing into it now would hit a half-loaded page
@@ -108,6 +110,9 @@ export function createTransport({ fps, total, start: time = 0, draw, loop = () =
           shift += by
           t += by
         }
+        const skipped = past(t) - t
+        shift += skipped
+        t += skipped
         const round = loop()
         if (round && (speed > 0 ? t >= round.end : t < round.start)) {
           const length = round.end - round.start
