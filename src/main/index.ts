@@ -58,6 +58,7 @@ import type { Brief } from '../renderer/new-project/brief'
 import type { Voice } from '../renderer/voice/voice'
 import { clearSession, writeSession } from './session-file'
 import { servePack } from './pack-bridge'
+import { handleSkills } from './skills-bridge'
 import { handleTemplates, serveTemplates } from './template-bridge'
 import { updateMemory } from './update-memory'
 import { handleUpdates } from './updates'
@@ -434,6 +435,7 @@ refusePermissions()
 app.whenReady().then(async () => {
   protocol.handle('kapecut', async (req) => withPolicy(await serve(req), switches.ELECTRON_RENDERER_URL))
   handleProjectFiles()
+  handleSkills(() => projectDir)
   handleVideoTools()
   void speech.look().then(words.look)
   handleCaptions()

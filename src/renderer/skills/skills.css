@@ -1,0 +1,38 @@
+/* Skills for the user's AI (ADR 0038): the line on the new Project's screen, the button in the ask box, and the list both open (skills-ui.ts). */
+#follow .skills-row p { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.skills-row.aim, .skills-pick.aim > button { outline: 1.5px solid var(--accent); outline-offset: 4px; border-radius: var(--radius); }
+
+.skills-pick { flex: 0 1 auto; min-width: var(--control-h); }
+.skills-pick > button { display: flex; align-items: center; gap: 6px; max-width: 100%; height: var(--control-h); padding: 0 var(--control-pad-x-small); border: 1px solid var(--frame); border-radius: var(--radius); background: none; color: var(--muted); font: 400 var(--control-font)/var(--lead-label) var(--sans); white-space: nowrap; cursor: pointer; }
+.skills-pick > button:hover { border-color: var(--accent); color: var(--text); }
+.skills-pick > button[data-has] { color: var(--text); }
+.skills-pick > button:focus-visible { outline: 1.5px solid var(--accent); outline-offset: 1px; }
+.skills-pick > button svg { flex: none; width: 14px; height: 14px; }
+.skills-pick > button span { max-width: 130px; overflow: hidden; text-overflow: ellipsis; }
+@container (width < 620px) { .skills-pick > button:not([data-has]) span { display: none; } }
+@container (width < 420px) { .skills-pick > button span { display: none; } }
+
+.skills-pop { position: fixed; inset: auto; width: 340px; max-height: calc(100vh - 16px); overflow-y: auto; margin: 0; gap: 10px; border-width: 1px; border-radius: var(--radius-float); background: linear-gradient(var(--panel) 0 0), var(--bg); color: var(--text); font: 400 14px/var(--lead-dense) var(--sans); scrollbar-width: thin; scrollbar-color: var(--frame) transparent; } /* solid: words lie under it */
+.skills-pop:not(:popover-open), .skills-pop[data-full] :is(.here, .files) { display: none; }
+.skills-pop p { margin: 0; color: var(--muted); font-size: 13px; line-height: var(--lead-dense); overflow-wrap: anywhere; }
+.skills-pop .says { color: var(--text); }
+.skills-pop .says:empty { position: absolute; }
+.skills-pop ul { display: grid; grid-template-columns: minmax(0, 1fr); margin: 0; padding: 0; list-style: none; }
+.skills-pop .here { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 6px 10px; }
+.skills-pop .here > b { font-weight: 600; font-size: 13px; line-height: var(--lead-label); }
+.skills-pop .here > input { width: 150px; height: var(--control-h); padding: 0 8px; border: 1px solid var(--frame); border-radius: var(--radius); background: var(--panel-2); color: var(--text); font: 400 13px/var(--lead-label) var(--sans); }
+.skills-pop .here > ul { grid-column: 1 / -1; max-height: min(230px, 34vh); margin: 0 -8px; overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--frame) transparent; }
+.skills-pop li { color: var(--muted); font-size: 13px; line-height: var(--lead-dense); }
+.skills-pop .here li:not(:has(button)) { padding: 6px 8px; }
+.skills-pop .here li > button { display: block; width: 100%; padding: 6px 8px; border: 0; border-radius: var(--radius); background: none; color: var(--text); text-align: left; cursor: pointer; }
+.skills-pop .here li > button:is(:hover, :focus-visible) { background: var(--panel-2); }
+.skills-pop li :is(b, span) { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.skills-pop li b { color: var(--text); font: 600 14px/var(--lead-dense) var(--sans); }
+.skills-pop li span { color: var(--muted); font: 400 13px/var(--lead-dense) var(--sans); }
+.skills-pop .with li { display: flex; align-items: center; gap: 10px; padding: 4px 0; }
+.skills-pop .with li > div { flex: 1; min-width: 0; }
+.skills-pop .with li > button { flex: none; display: grid; place-items: center; width: var(--control-h); height: var(--control-h); padding: 0; border: 0; border-radius: var(--radius); background: none; color: var(--muted); cursor: pointer; }
+.skills-pop .with li > button:hover { background: var(--panel-2); color: var(--text); }
+.skills-pop .with svg { width: 14px; height: 14px; }
+.skills-pop .files { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; color: var(--muted); font-size: 13px; line-height: var(--lead-dense); }
+.skills-pop .files button { padding: 4px 0; border: 0; background: none; color: var(--text); font: 400 13px/var(--lead-label) var(--sans); text-decoration: underline; text-underline-offset: 4px; cursor: pointer; }

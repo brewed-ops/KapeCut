@@ -15,6 +15,7 @@ import { SPEAK } from '../../renderer/voice/voice'
 import { NoVoice } from '../voice/elevenlabs'
 import type { FilmVoice } from '../voice/film-voice'
 import { linesOf, type Line } from '../voice/lines'
+import { skillsSay } from '../skills'
 import { dropOldPlan, planFor, prepareClips, takeHelper } from './prepare'
 
 // One press of Start, Go on or Ask, from the first to the last thing the AI does for it (#118, ADR 0020). The AI cannot see what it draws
@@ -53,8 +54,10 @@ type Over = { end: End; said: string; faults: Fault[]; unchecked?: true }
 const DONE: End = { kind: 'done' }
 
 /** prompt: makes the film, or goes on with it; null: only what was asked for. */
-export async function work(o: Work, prompt: string | null): Promise<Over> {
-  const { project, asks } = o
+export async function work(given: Work, prompt: string | null): Promise<Over> {
+  const { project, asks, skill } = given
+  // Every start of the AI for this film hears of its skills as they are then, so one that was added meanwhile too (ADR 0038)
+  const o: Work = { ...given, round: async (job, text) => given.round(job, text + (await skillsSay(project, async () => (skill ? readFile(join(skill, 'skills.md'), 'utf8') : '')))) }
   const kept = await readState(project)
   let state: State = kept ?? { step: 'done', faults: [] }
   const put = (to: Partial<State>) => putState(project, (state = { ...state, ...to }))

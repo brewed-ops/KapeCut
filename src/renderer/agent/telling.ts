@@ -105,6 +105,8 @@ function topic(file: string | null, scenes: readonly string[]): string {
   if (file.startsWith('.kapecut/web/')) return 'pages on the web'
   if (file.startsWith('from-web/')) return 'what it got from the web'
   if (file === FOUND) return 'what it found'
+  const skill = /^\.kapecut\/skills\/([^/]+)\//.exec(file)?.[1]
+  if (skill) return `the skill: ${skill}`
   if (file.startsWith('style/')) return 'the look you picked'
   if (file === PLAN) return 'the plan'
   if (file === 'project.json') return 'the film'
