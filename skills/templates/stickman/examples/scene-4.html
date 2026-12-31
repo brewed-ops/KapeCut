@@ -12,25 +12,25 @@
     <script src="../people.js"></script>
     <script src="../places.js"></script>
     <script>
-      const { at, line } = motion.page()
+      const { at, line, tall, narrow } = motion.page()
       const { smooth, SET } = motion
 
       window.TOTAL = 6
       window.EVENTS = [{ name: 'the crate stands', t: 1.5 }, { name: 'click', t: 3.75 }, { name: 'light', t: 3.9 }]
-      const [X, TOP] = [0.1, 1.7] // the ladder, and how high the feet get
+      const [X, TOP] = [0.1, narrow ? 1.26 : 1.7] // the ladder, and how high the feet get
       const MOON = [X + 0.22, TOP + 1.37, 0.46]
       window.renderAt = kcParts(
         [
           { id: 'light', lane: 'light', label: 'the light comes on', from: 3.9 },
-          { id: 'foot', lane: 'camera', label: 'the foot of the ladder', from: 0, to: 1.6, see: [0, 0.86], zoom: 1.02, narrow: { see: [-0.2, 0.86], zoom: 0.9 }, push: 0.04 },
-          { id: 'up', lane: 'camera', label: 'up with the kid', from: 1.6, to: 4.9, who: 'kid', see: [0.22, 0.12], zoom: 1.3, narrow: { see: [-0.1, 0.16], zoom: 1.12 }, push: 0.04 },
-          { id: 'all', lane: 'camera', label: 'the whole night', from: 4.9, see: [0.1, 1.5], zoom: 0.47, push: 0.05 },
+          { id: 'foot', lane: 'camera', label: 'the foot of the ladder', from: 0, to: 1.6, see: [0, 0.86], zoom: 1.02, narrow: { fit: [-1.7, 0.72] }, tall: { fit: [-1.3, 0.38] }, push: 0.04 },
+          { id: 'up', lane: 'camera', label: 'up with the kid', from: 1.6, to: 4.9, who: 'kid', see: [0.22, 0.12], zoom: 1.3, narrow: { see: [0.04, 0], zoom: 1 }, tall: { see: [-0.1, 0.26], zoom: 1.2 }, push: 0.04 },
+          { id: 'all', lane: 'camera', label: 'the whole night', from: 4.9, see: [0.1, 1.5], zoom: 0.47, narrow: { see: [-0.05, 1.5], zoom: 0.54 }, tall: { see: [-0.22, 1.3], zoom: 0.68 }, push: 0.05 },
           { id: 'kid', lane: 'layout', label: 'the kid', color: '#ff5436', wear: { top: 'scarf', hair: 'tuft' }, from: 0, ...at(X - 0.17), acts: [['carry', 0, 0, { thing: 'bulb' }], ['climb', -0.6, 3.1, { on: X, up: TOP }], ['put', 3.1, 4.05, { thing: 'bulb', to: [MOON[0] - 0.08, MOON[1] - MOON[2] - 0.27], turn: Math.PI }], ['look', 3.1, 6, { at: [MOON[0], MOON[1]] }], ['happy', 3.95, 9], ['wave', 4.4, 7]] },
-          { id: 'courier', lane: 'layout', label: 'the courier', color: '#1fa594', wear: { top: 'shirt', hat: 'cap', bag: '#8e5bd0' }, from: 0, ...at(-0.72, 0, 0.46, 1.06), acts: [['push', -0.4, 1.5, { thing: 'crate', start: -1.5, to: -0.72 }], ['look', 1.6, 9, { at: 'kid' }], ['celebrate', 4.1, 7]] },
-          { id: 'crate', lane: 'layout', label: 'the crate', from: 0, ...at(-0.93, 0, 0.34, 0.32), thing: 'crate', color: '#d98b4a' },
+          { id: 'courier', lane: 'layout', label: 'the courier', color: '#1fa594', wear: { top: 'shirt', hat: 'cap', bag: '#8e5bd0' }, from: 0, ...at(-0.72, 0, 0.46, 1.06), acts: [['push', -0.4, 1.5, { thing: 'crate', start: narrow ? -1.2 : -1.5, to: -0.72 }], ['look', 1.6, 9, { at: 'kid' }], ['celebrate', 4.1, 7]] },
+          { id: 'crate', lane: 'layout', label: 'the crate', from: 0, ...at(narrow ? -0.63 : -0.93, 0, 0.34, 0.32), thing: 'crate', color: '#d98b4a' },
           { id: 'bulb', lane: 'layout', label: 'the bulb', from: 0, ...at(0, 0.3, 0.16, 0.25), thing: 'bulb', color: '#ffc531' },
-          { id: 'line-1', lane: 'type', text: 'It is a *long way* up.', from: 0.4, to: 3.2, ...line(), color: '#fff3d6', ease: 'pop' },
-          { id: 'line-2', lane: 'type', text: 'Somebody *has to*.', from: 5, to: 20, ...line(), color: '#fff3d6', ease: 'pop' },
+          { id: 'line-1', lane: 'type', text: 'It is a *long way* up.', from: 0.4, to: narrow ? 1.6 : 3.2, ...line(), ...(tall && { w: 560 }), color: '#fff3d6', ease: 'pop' },
+          { id: 'line-2', lane: 'type', text: 'Somebody *has to*.', from: 5, to: 20, ...line(), ...(tall && { y: 640, w: 420 }), color: '#fff3d6', ease: 'pop' },
         ],
         motion.film((g, t, p, cam) => {
           const s = t - p.light.from

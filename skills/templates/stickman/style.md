@@ -10,7 +10,7 @@ A Scene loads four scripts, in this order: `kc-parts.js`, `motion.js`, `people.j
 
 ## Units
 
-`const { at, line, day } = motion.page()`. All drawing is in `U`, the height of one grown figure (0.47 of the picture's short side). x is counted from the middle of the stage, y UP from the ground. `at(x, y, w, h)` gives the box of a Part whose foot stands on x, y; without the rest it is a grown figure. At zoom 1 a 16:9 picture shows 1.9 U to each side of the middle, 9:16 and 1:1 show 1.06.
+`const { at, line, day } = motion.page()`. All drawing is in `U`, the height of one grown figure (0.47 of the picture's short side, 0.6 in 9:16). x is counted from the middle of the stage, y UP from the ground. `at(x, y, w, h)` gives the box of a Part whose foot stands on x, y; without the rest it is a grown figure. At zoom 1 a 16:9 picture shows 1.9 U to each side of the middle, 1:1 shows 1.06 and 9:16 shows 0.83. `motion.page()` also gives `tall` (true in 9:16) and `narrow` (true in 9:16 and 1:1), for a value that has to differ: `...at(narrow ? 0.34 : 0.62)`.
 
 ## Colours
 
@@ -33,7 +33,7 @@ They are `motion.C.RED`, `SUN`, `TEAL`, `WOOD`, `PINK`, `SKY`, `INK`, `PAPER`. T
 
 `Stick Hand` (Grandstander ExtraBold, in `fonts/`), loaded by `motion.js`.
 
-- **The told line**: `motion.say(g, t, p['line-1'])` with a Part `{ lane: 'type', text, from, to, ...line(), color: '#fff3d6', ease: 'pop' }`. 2 to 5 words, one line to a shot, never two at once. Words between stars are loud: `'The moon *goes out*.'`, one or two of them. It starts 0.2 to 0.4 after the cut and stands at least 1.2. In the user's language.
+- **The told line**: `motion.say(g, t, p['line-1'])` with a Part `{ lane: 'type', text, from, to, ...line(), color: '#fff3d6', ease: 'pop' }`. 2 to 5 words, one line to a shot, never two at once. Words between stars are loud: `'The moon *goes out*.'`, one or two of them. It starts 0.2 to 0.4 after the cut and stands at least 1.2. In the user's language. `line()` puts it where it covers nobody: low, on the ground, and in 9:16 above the heads, at 0.16 of the height, where no app lays its buttons. In a shot that has the day leaf write `...line({ leaf: true })`: in 9:16 the line then stands beside the leaf. Never lower it in 9:16: below 0.65 of the height the apps cover it, and above that are the people.
 - **The day leaf**: `motion.leaf(g, t, p.day)` with a Part `{ lane: 'type', text: 'DAY\n5', was: 'DAY\n1', from: 0, to, ...day(), color: '#ff5436' }`. `was` is torn off in the first 0.7. It goes with the first shot of its day and leaves at the cut (`to`), or it lies on a head. A story without days has no leaf, or says `WEEK`, `YEAR`, `TRY`.
 - **Words in the place** (a shop sign, a note): `motion.letters(g, 'BREAD', x, y, 0.12)`, one or two words.
 
@@ -97,8 +97,20 @@ Each person has its own outline (hat or hair) AND its own colour, so it is known
 - **The camera** is Parts on the lane `camera`; the last one that is on counts, so a new one is a hard cut. `see: [x, y]` is what lies in the middle, `zoom`, `push` 0.04 to 0.08 (it creeps nearer, always), `hits: [[1.62, 0.02]]` a knock.
 - `who: 'kid'` follows a person's head, and `see` is then counted from it. The figure stands at the right of the middle: `see: [-0.02, -0.06]` to `[-0.2, 0.1]`, so that the told line has the left.
 - Three sizes: wide 0.95 to 1.15 with `see: [x, 0.8]`; two together 1.6 to 1.75 with `see: [the middle between them, 0.66]`; close 2 to 2.4 with `who`, the head is then half as high as the picture.
-- **9:16 and 1:1** get their own shot: `narrow: { see, zoom }`, about 0.85 of the zoom, and x moved so that both people are in. Two people 0.9 U apart need zoom 1.1 or less there. Look at them in each format.
-- No head under the leaf or the told line. In 9:16 the line lies over legs at most.
+- No head under the leaf or the told line, no line over hands or somebody who lies on the ground, no leaf over the sun, the moon or a lamp.
+
+### 9:16 and 1:1
+
+They are laid out for themselves, and most of it happens without you. In 9:16, from the top: the told line and the leaf from 0.16 to 0.26 of the height, then the sky or what is tall, then the people, whose feet stand at 0.72 to 0.75, then a band of ground with a thin edge of grass, which the apps cover.
+
+- A shot with `see` finds the people in it by itself and comes as near as they allow: two of them fill the width. When a thing has to be in it too, say so: `narrow: { fit: [-0.44, 1] }` is the stretch of the stage from left to right, at most 1.7 wide in 9:16.
+- A shot with `who` puts that one near the middle. The same `zoom` as in 16:9, 2 to 2.4, makes a real close-up.
+- **A way longer than 1.7** (a run, a throw) does not fit: follow the thing that matters. `narrow: { who: 'bulb', stand: true, zoom: 1 }`; `stand` keeps the ground in the picture.
+- Two that sit or talk stand 0.55 to 0.75 apart there: `at(narrow ? 0.34 : 0.62)`.
+- **Use the height**: a ladder, a tower, a tall tree, the moon with somebody under it. For the wide shot of it `tall: { see: [x, 1.3], zoom: 0.68 }` shows 3.1 U from the ground up. When its top needs the place of the line, the line stands beside it: `...line(), ...(tall && { y: 640, w: 420 })`.
+- `high` of `motion.page()` is the height for a sun or moon: clear of the line. In 9:16 it stands between the heads, at x near the middle of the shot, 0.16 to 0.2 in size.
+- `narrow: {}` counts for both, `tall: {}` for 9:16 alone and goes over it. A place takes them too: `{ shop: 'BREAD', shopAt: 1, narrow: { shopAt: 0.53 } }`.
+- A sign is whole in the picture, or not in it.
 
 ## Places
 
@@ -106,14 +118,14 @@ Each person has its own outline (hat or hair) AND its own colour, so it is known
 
 | Name | What differs |
 |---|---|
-| `street` | `shop: 'BREAD'` its sign, `shopAt`, `front: { inside }`, `lampAt`, `lamps` 0 to 1, `crowd`, `glow` of the windows, `sky`, `stars` |
-| `park` | `treeAt`, `benchAt`, `bench: false`, `crowd`, `sky` |
+| `street` | `shop: 'BREAD'` its sign, `shopAt`, `front: { inside }`, `lampAt`, `lamps` 0 to 1, `crowd` (how many go by), `crowdAt: [x, x]` where they are, `glow` of the windows, `sky`, `stars` |
+| `park` | `treeAt`, `benchAt`, `bench: false`, `crowd`, `crowdAt`, `sky` |
 | `hill` | `sky`, `stars`, `glow` |
 | `bedroom` | `wall`, `floor`, `windowAt`, `bedAt`, `sky`, `stars` |
 | `office` | `wall`, `floor`, `crowd` (0; 1 or 2 for a wide shot). Put desks in yourself |
 | `shop` | `wall`, `floor`. Put the counter in yourself |
 
-`sky` is a function that draws the sun or the moon: `() => SET.sun(g, x, y, 0.2, t)`, `SET.moon(g, x, y, 0.24, 1)`; y about `motion.top() - 0.44`.
+`sky` is a function that draws the sun or the moon: `() => SET.sun(g, x, y, 0.2, t)`, `SET.moon(g, x, y, 0.24, 1)`; y is `high`, out of `motion.page()`. Nobody who goes by is behind a head: with `crowdAt` they start 0.8 or more beside the act.
 
 What stands about is in `motion.SET`, first `g`, then x, then y where it can hang or stand anywhere: `desk(g, x)`, `laptop(g, x, 0.425)`, `chair(g, x)`, `bed(g, x)`, `counter(g, x)`, `bench(g, x, 0, w)`, `ladder(g, x, 0, top)`, `shelf(g, x, y)`, `picture(g, x, y)`, `lamp(g, x, y)`, `plant(g, x, 0, h, t)`, `rug(g, x)`, `tree(g, x, 0, h, t)`, `bush(g, x)`, `fence(g, x0, x1)`, `lamppost(g, x)`. Behind the people: draw it before `motion.people`. In front of their legs, like a desk or a counter: after.
 
@@ -123,7 +135,7 @@ A person on a chair: the chair 0.19 behind its x. The desk's middle 0.49 before 
 
 ```js
 cam.layer(g, 0.05, () => SET.sky(g))
-cam.layer(g, 0.12, () => SET.sun(g, 0.5, motion.top() - 0.44, 0.2, t))
+cam.layer(g, 0.12, () => SET.sun(g, 0.1, high, 0.18, t))
 cam.layer(g, 0.35, () => SET.hills(g, 0.42, motion.L().far, 3))        // far: one flat shape, light.far
 cam.layer(g, 0.6, () => { /* middle: 3 to 6 simple shapes, light.mid, and motion.crowd(g, t, { n: 2 }) */ })
 cam.layer(g, 1, () => { SET.ground(g); /* 2 or 3 large things that say where we are */ motion.people(g, t, p) })
@@ -170,7 +182,7 @@ Sounds, when they are wanted: `window.EVENTS` has a name and a time for each lan
 - Blood, weapons, somebody hurt for the joke. A fall is funny because they get up, or because the thing is safe.
 - A change of clothes between Scenes.
 - Words that say what we see.
-- A shot in 9:16 that is only the middle of the wide one.
+- A shot in 9:16 that is only the middle of the wide one, or half of whose height is ground.
 
 ## The examples
 

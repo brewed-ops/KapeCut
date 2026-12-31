@@ -351,7 +351,7 @@
         if (!thing) throw new Error(`${p.id}: "${a.name}" names the thing "${a.thing}", and no Part has that id and a \`thing\``)
         if (TAKES[a.name]) thing.events.push({ kind: 'has', at: (a.when = mix(a.from, a.to, TAKES[a.name])), who: p, act: a })
         else if (LETS[a.name] !== undefined) thing.events.push({ kind: a.name === 'put' ? 'rest' : 'fly', at: (a.when = mix(a.from, a.to, LETS[a.name])), who: p, act: a })
-        else if (a.name === 'carry') thing.events.push({ kind: 'has', at: (a.when = a.from - 1e-4), who: p, act: a, start: true })
+        else if (a.name === 'carry') thing.events.push({ kind: 'has', at: (a.when = a.from <= p.part.from ? -1e9 : a.from - 1e-4), who: p, act: a, start: true })
       }
     }
     for (const thing of world.things.values()) thing.events.sort((a, b) => a.at - b.at)
@@ -803,6 +803,15 @@
       const p = world.people.get(id)
       const all = [-0.24, -0.12, 0, 0.12, 0.24].map((d) => (p ? body(world, p, t + d, true).head : locate(world, id, t + d).at))
       return [0, 1].map((n) => all.reduce((v, h) => v + h[n], 0) / 5)
+    },
+    /** From where to where the people of a shot stand, as far as a 16:9 picture shows them: what 9:16 and 1:1 must have in them. */
+    span(shot, parts) {
+      const world = motion.world(parts)
+      const end = min(shot.to ?? 99, shot.from + 4)
+      const side = 1.9 / (shot.zoom ?? 1)
+      const mid = shot.see?.[0] ?? 0
+      const all = [...world.people.values()].flatMap((p) => [0.35, 0.65, 0.95].map((k) => legsAt(p, mix(shot.from, end, k)).x)).filter((x) => abs(x - mid) < side)
+      return all.length ? [min(...all) - 0.36, max(...all) + 0.36] : null
     },
     where: (t, parts, id) => locate(motion.world(parts), id, t),
     solve, body, legsAt,

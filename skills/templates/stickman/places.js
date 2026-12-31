@@ -144,6 +144,7 @@
     },
     /** A row of houses, windows that go on and off. */
     town: (g, t, { color = L().far, seed = 1, high = 0.9, wide = 0.46, line = blend(INK, color, 0.35), glow = 0.5 } = {}) => {
+      if (motion.isTall()) high *= 1.2 // a tall picture has tall houses
       for (let i = -13; i <= 13; i++) {
         const h = high * (0.55 + 0.6 * hash(i * 1.7 + seed))
         const x = i * wide
@@ -256,7 +257,7 @@
       for (let y = y0 + 0.07; y < y1; y += 0.14) stroke(g, [[x - w / 2, y], [x + w / 2, y]], { w: 0.022, color: blend(WOOD, INK, 0.35), seed: 282 })
     },
     /** A shop front, w wide: a sign, a striped awning, a lit window, an open door at its right. */
-    shop: (g, x, t, { text = 'SHOP', color = TEAL, awning = RED, w = 1.7, h = 1.5, on = 1, inside } = {}) => {
+    shop: (g, x, t, { text = 'SHOP', color = TEAL, awning = RED, w = motion.isNarrow() ? 1.3 : 1.7, h = 1.5, on = 1, inside } = {}) => {
       box(g, x, 0, w, h, { fill: color, seed: 290 })
       const glow = blend('#5a5b7a', '#ffe08a', on)
       box(g, x - w * 0.17, 0.3, w * 0.52, 0.56, { fill: glow, own: on, seed: 291, off: 0 })
@@ -276,8 +277,10 @@
         const sway = 0.012 * sin(t * 1.7 + i * 0.7)
         shape(g, [[a, h * 0.74], [b, h * 0.74], [b, h * 0.6 + sway], [(a + b) / 2, h * 0.565 + sway], [a, h * 0.6 + sway]], { fill: i % 2 ? PAPER : awning, seed: 294 + i, w: 0.019, off: 0.5 })
       }
-      box(g, x, h * 0.78, w * 0.74, 0.24, { fill: PAPER, seed: 305 })
-      letters(g, text, x, h * 0.78 + 0.12, 0.17, INK, w * 0.66)
+      // the sign. In 9:16 it is thin and high: under the told line in a wide shot, above it, still whole, when two people fill the picture
+      const [low, tall] = motion.isTall() ? [1.24, 0.19] : [h * 0.78, 0.24]
+      box(g, x, low, w * 0.74, tall, { fill: PAPER, seed: 305 })
+      letters(g, text, x, low + tall / 2, tall * 0.71, INK, w * 0.66)
     },
     // indoors
     wall: (g, color = '#f3a9a0', floorColor = '#a85f49') => {
@@ -291,11 +294,11 @@
       for (let i = 1; i < 6; i++) stroke(g, [[-FAR, -0.1 * i ** 1.45], [FAR, -0.1 * i ** 1.45]], { w: 0.012, color: blend(INK, floorColor, 0.35), seed: 311 + i })
     },
     /** A rug before the cast, on the floor of a room; it fills the lower part of 9:16. */
-    rug: (g, x = 0, color = RED) => {
-      oval(g, x, -0.92, 1.0, 0.36, { fill: color, seed: 530 })
-      oval(g, x, -0.92, 0.84, 0.28, { fill: PAPER, seed: 531, w: 0.018 })
-      oval(g, x, -0.92, 0.72, 0.225, { fill: color, seed: 532, w: 0.018 })
-      dots(g, round(x, -0.92, 0.7, 0.21, 20), { color: PAPER, from: [x - 0.6, -1.1], to: [x + 0.5, -0.75], size: 0.07, most: 0.5, alpha: 0.7, curved: true })
+    rug: (g, x = 0, color = RED, y = motion.isTall() ? -0.7 : -0.92) => {
+      oval(g, x, y, 1.0, 0.36, { fill: color, seed: 530 })
+      oval(g, x, y, 0.84, 0.28, { fill: PAPER, seed: 531, w: 0.018 })
+      oval(g, x, y, 0.72, 0.225, { fill: color, seed: 532, w: 0.018 })
+      dots(g, round(x, y, 0.7, 0.21, 20), { color: PAPER, from: [x - 0.6, y - 0.18], to: [x + 0.5, y + 0.17], size: 0.07, most: 0.5, alpha: 0.7, curved: true })
     },
     /** A window whose view is drawn by `view`, in the picture's own place: give it cam.layer(...). */
     window: (g, x, y, w, h, view) => {
@@ -400,12 +403,13 @@
   }
 
   // ---- people far away: the same rig in one flat colour, no faces, always on their way ----
-  const crowd = (g, t, { y = 0, n = 3, size = 0.62, wide = 2.6, seed = 1, speed = 0.17 } = {}) => {
+  /** at: [x, ...] where each is at t 0, in place of n by chance; under 0 speed they go left. */
+  const crowd = (g, t, { y = 0, at, n = at?.length ?? 3, size = 0.62, wide = 2.6, seed = 1, speed = 0.17 } = {}) => {
     for (let i = 0; i < n; i++) {
       const s = hash(i * 3.7 + seed)
-      const d = hash(i * 9.1 + seed) > 0.45 ? 1 : -1
+      const d = at ? 1 : hash(i * 9.1 + seed) > 0.45 ? 1 : -1
       const long = 40
-      const start = (s - 0.5) * 2 * wide
+      const start = at ? at[i] : (s - 0.5) * 2 * wide
       const h = size * (0.86 + 0.24 * hash(i * 5.3 + seed))
       const part = { id: `far${i}`, lane: 'layout', from: -8, on: true, back: true, shadow: false, facing: d < 0 ? 'left' : 'right', ...motion.at(start - d * speed * 8, y, 0.4, h), color: RED, wear: [{ hat: 'brim', top: 'coat' }, { top: 'dress', hair: 'bun' }, { hat: 'cap', top: 'shirt' }, { top: 'coat' }][(i + seed) % 4], acts: [['walk', 0, long, { to: start - d * speed * 8 + d * speed * long }]] }
       motion.people(g, t, { [part.id]: part })
@@ -421,12 +425,12 @@
         cam.layer(g, 0.35, () => SET.town(g, t, { color: L().far, seed: 2, high: 1.15, glow: o.glow ?? 0.4 }))
         cam.layer(g, 0.6, () => {
           SET.town(g, t, { color: L().mid, seed: 6, high: 0.72, wide: 0.6, glow: o.glow ?? 0.4 })
-          crowd(g, t, { y: 0.02, n: o.crowd ?? 3, size: 0.6 })
+          crowd(g, t, { y: 0.02, at: o.crowdAt, n: o.crowdAt?.length ?? o.crowd ?? 3, size: 0.6 })
         })
         cam.layer(g, 1, () => {
           SET.ground(g, { marks: 'stones' })
           if (o.shop) SET.shop(g, o.shopAt ?? 0.75, t, { text: o.shop, on: o.lamps ?? 1, ...o.front })
-          SET.lamppost(g, o.lampAt ?? -1.02, 0, 1.75, o.lamps ?? 1)
+          SET.lamppost(g, o.lampAt ?? -1.02, 0, motion.isTall() ? 1.2 : 1.75, o.lamps ?? 1) // in 9:16 its lamp is under the day leaf
         })
       },
       front(g, t, cam) { cam.layer(g, 1.45, () => { SET.lamppost(g, 2.5, -0.9, 2.6, 0); SET.leaves(g, t, -1.3) }) },
@@ -434,13 +438,13 @@
     park: {
       back(g, t, cam, o) {
         cam.layer(g, 0.05, () => { SET.sky(g); if (o.stars) SET.stars(g, t, o.stars) })
-        cam.layer(g, 0.12, () => (o.sky ? o.sky() : SET.sun(g, 0.55, motion.top() - 0.42, 0.2, t)))
+        cam.layer(g, 0.12, () => (o.sky ? o.sky() : SET.sun(g, motion.isTall() ? 0.1 : 0.55, motion.isTall() ? 1.04 : motion.top() - 0.42, 0.2, t)))
         cam.layer(g, 0.2, () => { for (const [x, y, k] of [[-1.4, motion.top() - 0.3, 0.9], [0.9, 1.05, 0.6], [2.6, 1.3, 1]]) SET.cloud(g, x + ((t * 0.02 * k) % 4), y, k) })
         cam.layer(g, 0.35, () => { SET.town(g, t, { color: blend(L().far, L().low, 0.35), seed: 4, high: 0.78, wide: 0.3, glow: 0.15 }); SET.hills(g, 0.42, L().far, 3) })
         cam.layer(g, 0.6, () => {
           SET.hills(g, 0.14, L().mid, 8, 0.1)
           for (const [x, h] of [[-2.7, 1.1], [-1.35, 0.95], [-0.45, 0.8], [0.7, 1.05], [1.8, 0.9], [2.9, 1.15]]) SET.tree(g, x, 0.08, h, t, blend(TEAL, L().mid, 0.4))
-          crowd(g, t, { y: 0.03, n: o.crowd ?? 2, size: 0.56, seed: 3 })
+          crowd(g, t, { y: 0.03, at: o.crowdAt, n: o.crowdAt?.length ?? o.crowd ?? 2, size: 0.56, seed: 3 })
         })
         cam.layer(g, 1, () => {
           SET.ground(g)
@@ -464,16 +468,17 @@
       back(g, t, cam, o) {
         cam.layer(g, 1, () => {
           SET.wall(g, o.wall ?? '#e98f8a', o.floor ?? '#9a5548')
-          const [x, y] = [o.windowAt ?? 0.62, 0.72]
-          SET.window(g, x, y, 0.78, 0.78, () => {
+          const low = motion.isTall() ? 0.16 : 0 // all of the window is under the told line
+          const [x, y] = [o.windowAt ?? 0.62, 0.72 - low]
+          SET.window(g, x, y, 0.78, 0.78 - low / 4, () => {
             cam.layer(g, 0.05, () => { SET.sky(g); if (o.stars) SET.stars(g, t, o.stars) })
             cam.layer(g, 0.2, () => o.sky?.())
             cam.layer(g, 0.35, () => { SET.town(g, t, { color: L().far, seed: 4, high: 0.8, wide: 0.3, glow: o.glow ?? 0.3 }) })
           })
           SET.curtain(g, x - 0.47, y - 0.16, 0.2, 1.04, t)
           SET.curtain(g, x + 0.47, y - 0.16, 0.2, 1.04, t)
-          SET.shelf(g, -0.72, 1.22, 0.62, 3)
-          SET.picture(g, -0.2, 1.28, 0.24, 0.2)
+          SET.shelf(g, -0.72, 1.22 - low, 0.62, 3)
+          SET.picture(g, -0.2, 1.28 - low * 1.6, 0.24, 0.2)
           SET.bed(g, o.bedAt ?? -1.5)
           SET.plant(g, 1.62, 0, 0.7, t)
           SET.picture(g, 1.75, 1.1)
@@ -519,7 +524,8 @@
     },
   }
   /** A whole place. o: what differs, see style.md. cast: draws the people and what stands among them, at depth 1. */
-  const place = (g, t, cam, name, o, cast) => {
+  const place = (g, t, cam, name, given, cast) => {
+    const o = { ...given, ...(motion.isNarrow() ? given.narrow : null), ...(motion.isTall() ? given.tall : null) }
     const p = PLACES[name]
     if (!p) throw new Error(`There is no place "${name}". There are: ${Object.keys(PLACES).join(', ')}. Any other: cam.layer, see style.md`)
     p.back(g, t, cam, o)

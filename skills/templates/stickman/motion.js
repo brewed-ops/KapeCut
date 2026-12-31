@@ -59,17 +59,18 @@ const motion = (() => {
   const lit = (color, own = 0) => blend(color, L.over, L.k * (1 - own))
 
   // ---- the page ----
-  let main, W, H, S, U, GROUND, EYE, scale
+  let main, W, H, S, U, GROUND, EYE, scale, tall, narrow
   let now = 0
-  let at
+  let at, day
   const page = () => {
     const c = document.getElementById('c')
     ;[W, H] = [c.width, c.height]
     S = Math.min(W, H)
-    const tall = H > W * 1.2
-    U = S * 0.47
-    GROUND = H * (tall ? 0.53 : 0.74)
-    EYE = H * (tall ? 0.385 : 0.42) // where the camera puts what it looks at
+    tall = H > W * 1.2 // 9:16
+    narrow = W < H * 1.2 // 9:16 and 1:1
+    U = S * (tall ? 0.6 : 0.47)
+    GROUND = H * (tall ? 0.72 : 0.74)
+    EYE = H * (tall ? 0.45 : 0.42) // where the camera puts what it looks at
     const asked = Number(new URLSearchParams(location.search).get('scale'))
     scale = asked > 0 ? asked : 1
     c.width = 2 * Math.round((W * scale) / 2)
@@ -77,11 +78,14 @@ const motion = (() => {
     main = c.getContext('2d')
     /** The box of a Part, in pixels, from the stage: its foot stands on x, y. */
     at = (x, y = 0, w = 0.46, h = 1) => ({ x: W / 2 + (x - w / 2) * U, y: GROUND - (y + h) * U, w: w * U, h: h * U })
-    /** The place of the told line: low in the free area of every app, two rows at most. */
-    const line = () => (tall ? { x: W * 0.112, y: H * 0.545, w: W * 0.608, h: S * 0.186, size: S * 0.07 } : { x: W * (W > H ? 0.06 : 0.07), y: H * 0.835, w: W * (W > H ? 0.62 : 0.86), h: S * 0.15, size: S * 0.064 })
+    /**
+     * The place of the told line, where it never covers the act. 9:16: above the heads, in the free area of every app; leaf: true
+     * when the day leaf is there too, the line then stands beside it. Else: low, on the ground under the feet.
+     */
+    const line = ({ leaf = false } = {}) => (tall ? { x: W * (leaf ? 0.345 : 0.112), y: H * 0.158, w: W * (leaf ? 0.543 : 0.776), h: S * 0.186, size: S * 0.07 } : { x: W * (W > H ? 0.06 : 0.07), y: H * 0.835, w: W * (W > H ? 0.62 : 0.86), h: S * 0.15, size: S * 0.064 })
     /** The place of the day leaf: top left, inside the free area of every app. */
-    const day = () => ({ x: W * (tall ? 0.112 : W > H ? 0.05 : 0.07), y: H * (tall ? 0.158 : 0.075), w: S * 0.21, h: S * 0.17, size: S * 0.1 })
-    return { g: main, W, H, S, U, at, line, day, half: W / 2 / U, up: GROUND / U, tall }
+    day = () => ({ x: W * (tall ? 0.112 : W > H ? 0.05 : 0.07), y: H * (tall ? 0.158 : 0.075), w: S * 0.21, h: S * 0.17, size: S * 0.1 })
+    return { g: main, W, H, S, U, at, line, day, half: W / 2 / U, up: GROUND / U, tall, narrow, high: tall ? 1.04 : GROUND / U - 0.44 }
   }
   /** Where a Part stands on the stage, in U: the middle of its foot, its width and height. */
   const spot = (part) => ({ x: (part.x + part.w / 2 - W / 2) / U, y: (GROUND - part.y - part.h) / U, w: part.w / U, h: part.h / U })
@@ -90,17 +94,31 @@ const motion = (() => {
   /**
    * The shot that plays at t: the last camera Part that is on. see: [x, y] it looks at; who: a person or thing it follows, `see` is then
    * how far beside it. zoom: 1 shows the stage. push: how much nearer it comes over the shot. Without any: the stage as it is.
-   * narrow: { see, zoom }: what is different in 9:16 and 1:1, which show 1.06 U to each side at zoom 1, and 16:9 shows 1.9.
+   *
+   * 9:16 and 1:1 are laid out for themselves. A shot with `see` keeps the ground low (9:16: 0.72 to 0.75 of the height) and comes as
+   * near as the people in it allow; fit: [x0, x1] says which stretch of the stage must be in it instead. A shot with `who` has that
+   * one near the middle; stand: true keeps the ground in it. narrow: {} changes any of it for both, tall: {} for 9:16 alone.
    */
   const shot = (t, shots, parts) => {
     const base = (GROUND - EYE) / U
     const on = shots.filter((p) => p.on).at(-1)
-    const s = on && W < H * 1.2 ? { ...on, ...on.narrow } : on
-    const [px, py] = s?.see ?? (s?.who ? [0, 0] : [0, base])
+    const own = on && narrow ? { ...on.narrow, ...(tall ? on.tall : null) } : {}
+    const s = on ? { ...on, ...own } : on
+    let [px, py] = s?.see ?? (s?.who ? [0, 0] : [0, base])
+    let near = s?.zoom ?? 1
+    const low = narrow && (s?.who ? s.stand : py <= 1)
+    if (narrow && s?.who && !own.see) px *= 0.3
+    if (narrow && s && !s.who && py <= 1 && (s.fit || !own.zoom)) {
+      const [a, b] = s.fit ?? motion.span(s, parts) ?? [px - 0.8, px + 0.8]
+      px = (a + b) / 2
+      near = clamp(W / U / (b - a), 0.8, tall ? 1.42 : Object.values(parts).some((p) => p.lane === 'type' && p.on && p.y === day().y) ? 1 : 1.45) // the heads stay under the line, in 1:1 under the day leaf
+    }
     const [fx, fy] = s?.who ? motion.follow(t, parts, s.who) : [0, 0]
-    const [x, y] = [px + fx, py + fy]
     const age = s ? (t - s.from) / Math.max(0.01, s.to - s.from) : 0
-    const zoom = (s?.zoom ?? 1) * (1 + (s?.push ?? 0) * clamp(age))
+    const zoom = near * (1 + (s?.push ?? 0) * clamp(age))
+    const x = px + fx
+    // the ground: a little lower when it is near, always at one height of the picture
+    const y = low ? (H * mix(GROUND / H, tall ? 0.75 : 0.8, clamp((zoom - 1) / 0.4)) - EYE) / (U * zoom) : py + fy
     const shake = (s?.hits ?? []).reduce((sum, [when, hard]) => sum + ring(t - s.from - when, 44, 9) * hard, 0)
     return {
       x, y, zoom,
@@ -398,7 +416,7 @@ const motion = (() => {
     if (t !== null) window.ready.then(() => window.renderAt(Number(t)))
   }
   return {
-    page, at: (...a) => at(...a), top: () => GROUND / U, spot, film, light, lit, LIGHTS, stroke, shape, oval, box, dots, round, curve, put, letters, say, leaf, still, INK, PAPER, LINE,
+    page, at: (...a) => at(...a), top: () => GROUND / U, isTall: () => tall, isNarrow: () => narrow, spot, film, light, lit, LIGHTS, stroke, shape, oval, box, dots, round, curve, put, letters, say, leaf, still, INK, PAPER, LINE,
     clamp, mix, smooth, out, into, hash, noise, spring, ring, blend, now: () => now, L: () => L, ready: Promise.all([face.load(), document.fonts.ready]),
   }
 })()
