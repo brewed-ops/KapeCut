@@ -1,5 +1,6 @@
 import { editKey } from '../viewer/edits'
 import { projectUrl } from '../viewer/project'
+import { FONTS } from '../over/fonts'
 import { nearest, openVideo } from '../video/kc-video'
 import { LATE, lookAt, watched } from './look'
 import type { LookBridge } from './look-job'
@@ -14,7 +15,7 @@ Object.assign(window, {
   kapecutEdits: (href: string) => {
     const { pathname } = new URL(href)
     if (!pathname.startsWith('/project/')) return
-    return { size: job.size, ...(job.given[editKey(decodeURIComponent(pathname.slice('/project/'.length)))] ?? { edits: {}, captions: [] }) }
+    return { size: job.size, ...(job.given[editKey(decodeURIComponent(pathname.slice('/project/'.length)))] ?? { edits: {}, captions: [] }), fonts: FONTS }
   },
 })
 const seen = await lookAt(job, projectUrl, bridge.at)
