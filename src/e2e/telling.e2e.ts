@@ -156,6 +156,42 @@ test('the cursor says the same words, and a silence is told as one', async () =>
   }
 })
 
+test('on the web and at a clip: the log, the line under the picture and the cursor say it alike, in the smallest window too', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'kapecut-telling-e2e-'))
+  writeFileSync(join(dir, 'one.html'), PAGE)
+  writeFileSync(join(dir, 'project.json'), FILM)
+  const { app, page } = await launch({ project: dir })
+  let n = 0
+  const news = (e: object) => app.evaluate(({ BrowserWindow }, e) => BrowserWindow.getAllWindows()[0].webContents.send('agent:news', e), { run: 1, n: n++, at: Date.now(), agent: 'claude', ...e })
+  try {
+    await page.setViewportSize({ width: 1000, height: 600 })
+    await page.evaluate(() => {
+      const w = window as unknown as Hooked & { tags: string[] }
+      w.tags = []
+      const say = w.kapecutCrew.say
+      w.kapecutCrew.say = (id, text) => (text && w.tags.push(text), say(id, text))
+    })
+    await news({ kind: 'started' })
+    for (const [e, says] of [
+      [{ what: 'searches', file: null }, 'Searching the web'],
+      [{ what: 'opens', file: 'www.brewedops.com' }, 'Looking at brewedops.com'],
+      [{ what: 'gets', file: 'logo.svg' }, 'Getting your logo'],
+      [{ what: 'sees', file: 'one.html' }, 'Looking at clip 1'],
+    ] as const) {
+      await news({ kind: 'does', ...e })
+      await expect(now(page)).toHaveText(says)
+      await expect(now(page)).toBeInViewport({ ratio: 1 })
+      await expect(under(page)).toHaveText(new RegExp(`^${says}`))
+      await expect.poll(() => page.evaluate(() => (window as unknown as { tags: string[] }).tags.at(-1))).toBe(says[0].toLowerCase() + says.slice(1))
+    }
+    await news({ kind: 'done' })
+    await expect.poll(() => steps(page)).toEqual(['Searched the web', 'Looked at brewedops.com', 'Got your logo', 'Looked at clip 1'])
+  } finally {
+    await app.close()
+    rmSync(dir, { recursive: true, force: true, maxRetries: 10 })
+  }
+})
+
 test('Notes in front stay there when the AI starts, and the Crew log beside them shows that something happens; else the log comes', async () => {
   const dir = mkdtempSync(join(tmpdir(), 'kapecut-telling-e2e-'))
   writeFileSync(join(dir, 'one.html'), PAGE)
