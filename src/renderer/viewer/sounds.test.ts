@@ -77,6 +77,11 @@ describe('readCut', () => {
     [{ points: 1 }, 'x.points'], [{ points: [{ time: -1, volume: 1 }] }, 'x.points[0].time'], [{ points: [{ time: 1, volume: 4 }] }, 'x.points[0].volume'], [{ points: [null] }, 'x.points[0]'],
     [{ points: [{ time: 1, volume: 1 }, { time: 1, volume: 0 }] }, 'x.points[1].time'], [{ muted: 'yes' }, 'x.muted'], [{ locked: 1 }, 'x.locked'],
   ])('refuses %j by name', (entry, name) => expect(() => readCut(entry, 'x')).toThrow(name))
+  it('keeps how far music goes down under a voice, also when that is not at all', () => {
+    expect(readCut({ down: 0.75 }, 'x')).toEqual({ down: 0.75 })
+    expect(readCut({ down: 0 }, 'x')).toEqual({ down: 0 })
+    for (const down of [1.1, -0.1, true, null]) expect(() => readCut({ down }, 'x')).toThrow('x.down')
+  })
   it('gives only what is there', () => expect(readCut({ file: 'a.wav', to: 2, other: 1 }, 'x')).toEqual({ to: 2 }))
   it.each([[{ from: -1 }, 'x.from'], [{ from: 2, to: 2 }, 'x.to'], [{ to: '3' }, 'x.to'], [{ fadeIn: null }, 'x.fadeIn'], [{ fadeOut: Infinity }, 'x.fadeOut']])('refuses %j by name', (entry, name) =>
     expect(() => readCut(entry, 'x')).toThrow(name))

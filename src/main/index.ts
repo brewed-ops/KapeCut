@@ -6,7 +6,7 @@ import { join, resolve, sep } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { handleAgent } from './agent-bridge'
 import { accountsNow, agyLives } from './agents'
-import { sizeOf, waitingAsk } from './film/files'
+import { noScenes, sizeOf, waitingAsk } from './film/files'
 import { askPage } from './film/page'
 import { accounts } from './accounts'
 import { handleConnect } from './connect-bridge'
@@ -16,6 +16,7 @@ import { keyStore, type Box, type Service } from './key/store'
 import { keyModels } from './key/take'
 import { keyWindow } from './key/window'
 import { elevenLabs, NoVoice } from './voice/elevenlabs'
+import { musicDown } from './music-down/film-music'
 import { filmSounds } from './soft-sounds/film-sounds'
 import { filmVoice } from './voice/film-voice'
 import { handleVoice, type VoiceKey } from './voice-bridge'
@@ -56,6 +57,7 @@ import { handleStudy } from './study-ipc'
 import { takenSays } from '../renderer/footage/footage'
 import type { News } from '../renderer/bridge'
 import type { Brief } from '../renderer/new-project/brief'
+import type { SpeechNow } from '../renderer/viewer/loud'
 import type { Voice } from '../renderer/voice/voice'
 import { clearSession, writeSession } from './session-file'
 import { servePack } from './pack-bridge'
@@ -354,19 +356,20 @@ function handleProjectFiles() {
   })
   handle('project:start', async (_e, choice: unknown) => startProject(await dir(), choice))
   handle('brief:get', () => (projectDir ? readBrief(projectDir) : null))
-  // Only these four fields are taken from the page. Main sets the others itself: which video is followed, and whether it was studied.
+  // Only these four fields are taken from the page. Main sets the others itself: which video is followed, whether it was studied, and in a film that has nothing yet that music goes down under a voice.
   handle('brief:set', async (_e, told: unknown) => {
     const { way, notes, captions, sounds } = (told ?? {}) as Partial<Brief>
     // The voice picked last speaks a new film too (ADR 0030), until the user picks another
     const voice = way === 'follow' || way === 'scratch' ? lastVoice() : undefined
     const speaks = voice && !(await readBrief(await dir()))?.voice
-    await changeBrief(await dir(), { ...(speaks && { voice }), ...(way !== undefined && { way }), ...(notes !== undefined && { notes }), ...(sounds !== undefined && { sounds }) })
+    await changeBrief(await dir(), { ...(speaks && { voice }), ...(way !== undefined && { way }), ...(notes !== undefined && { notes }), ...(sounds !== undefined && { sounds }), ...((await noScenes(await dir())) && { music: true }) })
     if (typeof captions === 'boolean') await words.answer(captions)
   })
   handle('project:edit', async (_e, edit: unknown) => {
     if (exporting() && (edit as { to?: { scenes?: unknown } } | null)?.to?.scenes) throw new Error('Change the clips once the Export is done')
     return saveEdit(await dir(), edit)
   })
+  handle('project:musicDown', async (_e, now: SpeechNow) => musicDown(await dir(), now))
   handle('project:putIn', async (_e, given: unknown) => {
     if (exporting()) throw new Error('Put it in once the Export is done')
     const project = await dir()
