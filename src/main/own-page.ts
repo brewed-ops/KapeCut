@@ -2,7 +2,9 @@ import { boxFor, fitFor, PHOTO_LENGTH } from '../renderer/by-hand/place'
 import type { Size } from '../renderer/viewer/project'
 
 /** A clip or a photo of the user's own, as the page saw it. seconds: how long the clip is; 0 for a photo. */
-export type Mine = { file: string; width: number; height: number; seconds: number }
+export type Mine = { file: string; width: number; height: number; seconds: number; cut?: Cut }
+/** The speaker of the clip alone (ADR 0033): a see-through Video file that has the clip's pictures of these seconds, each at the same second. */
+export type Cut = { file: string; from: number; to: number }
 
 const text = (value: unknown) => JSON.stringify(value).replace(/</g, '\\u003c') // in a page it can end no script
 
@@ -17,7 +19,7 @@ export const withAddress = (page: Buffer) =>
  * The Scene page KapeCut writes for a clip or a photo that is put into the film by hand (ADR 0031). It is a Scene as any other: it keeps to the contract,
  * its Parts are changed by hand in edits.json, and an AI may change the page. All of its drawing is in it, so a later KapeCut draws an older film just the same.
  */
-export function ownPage({ file, width, height, seconds }: Mine, name: string, film: Size): string {
+export function ownPage({ file, width, height, seconds, cut }: Mine, name: string, film: Size): string {
   const clip = { w: width, h: height }
   const fit = fitFor(clip, film)
   const [id, what] = seconds ? ['clip', 'clip'] : ['photo', 'photo']
@@ -45,7 +47,10 @@ ${AT}
       const c = document.getElementById('c')
       const [W, H] = [c.width, c.height]
       window.CLIP = { file: FILE, w: ${width}, h: ${height} } // KapeCut's own buttons for a clip go by it
-      const query = new URLSearchParams(location.search)
+${cut ? `      // The speaker without what is behind them, for these seconds of the clip. Before and after, the clip is shown as it is.
+      const CUT = (window.CLIP.cut = { file: ${text(cut.file)}, from: ${cut.from}, to: ${cut.to} })
+      const isCut = (t) => t > CUT.from - 0.02 && t < CUT.to
+` : ''}      const query = new URLSearchParams(location.search)
       const scale = Number(query.get('scale')) > 0 ? Number(query.get('scale')) : 1
       c.width = 2 * Math.round((W * scale) / 2)
       c.height = 2 * Math.round((H * scale) / 2)
@@ -56,8 +61,14 @@ ${AT}
 ${
   seconds
     ? `      const video = kcVideo(AT)
-      window.ready = fetch(AT, { method: 'HEAD' }).then((r) => (r.ok ? video.ready : gone()))
+${
+        cut
+          ? `      const speaker = kcVideo(CUT.file.split('/').map(encodeURIComponent).join('/'))
+      window.ready = Promise.all([video.ready, speaker.ready]).catch(gone)
+      const pictureAt = (t) => (isCut(t) ? speaker : video).frameAt(t)`
+          : `      window.ready = fetch(AT, { method: 'HEAD' }).then((r) => (r.ok ? video.ready : gone()))
       const pictureAt = (t) => video.frameAt(t)`
+      }`
     : `      const photo = new Image()
       photo.src = AT
       window.ready = photo.decode().catch(gone)
@@ -95,7 +106,7 @@ ${parts.map((p) => `        ${text(p)},`).join('\n')}
         g.fillStyle = ground.color
         g.fillRect(0, 0, W, H)
         const all = it.on && it.opacity === 1 && it.turn === 0 && it.x <= 0 && it.y <= 0 && it.x + it.w >= W && it.y + it.h >= H
-        if (!all && ground.opacity > 0) {
+        if (!all && ground.opacity > 0${cut ? ' && !isCut(t)' : ''}) {
           g.globalAlpha = ground.opacity
           g.drawImage(softly(p), 0, 0, W, H)
           g.globalAlpha = ground.opacity * 0.3

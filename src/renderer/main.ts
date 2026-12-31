@@ -63,6 +63,9 @@ import { wireMenus } from './menus/menus-ui'
 import { askName } from './menus/rename-project'
 import { inTurn } from './menus/turn'
 import { wireUndo } from './menus/undo-ui'
+import type { Speaker } from './by-hand/clip-controls'
+import { covers, type CutOut } from './cut-out/cut-out'
+import { wireCutOut } from './cut-out/cut-out-ui'
 import { teller, type Say } from './messages/messages-ui'
 import { wireScenes } from './scenes/scenes-ui'
 import { wireHandLost } from './timeline/hand-lost-ui'
@@ -810,6 +813,57 @@ async function openProject(dir: string, opened: Project & { name: string }, path
       void files.refresh()
       return shorter ? 'Swapped. The new clip is shorter, so the film is shorter too' : ''
     })
+  // The speaker without what is behind them (ADR 0033): the same clip on a page of its own, so another Strip of it keeps its background.
+  type OwnClip = { file: string; w: number; h: number; cut?: Omit<CutOut, 'of'> }
+  const ownClip = (page: string) => {
+    const own = (slots.get(page)?.page.win as { CLIP?: OwnClip } | undefined)?.CLIP
+    return own && typeof own.file === 'string' && fileKind(own.file) === 'video' ? own : undefined
+  }
+  /** The seconds of its clip the Strip at `index` shows. */
+  const usedAt = (index: number) => {
+    const play = pages.layout.strips()[index]?.play
+    return play && { from: play.from, to: Math.max(play.end, play.from + 0.1), speed: play.speed || 1 }
+  }
+  const sameClip = async (index: number, cut: Omit<CutOut, 'of'> | undefined, same: string) => {
+    const page = fileOf(project.scenes[index] ?? '')
+    const [own, seconds, row] = [ownClip(page), slots.get(page)?.total, pages.layout.rows()[index]]
+    if (!own || !seconds || !row) throw new Error('This clip is not in the film any more')
+    const { w, h } = own
+    await kapecut.project.swap({ mine: { file: own.file, width: w, height: h, seconds, ...(cut && { cut: { file: cut.file, from: cut.from, to: cut.to } }) }, same, index, page, was: { w, h, seconds, photo: false }, at: row.end })
+    live.hand()
+    void queueSave('edits.json')
+    await queueSave('project.json')
+    select.set({ ...NONE, strip: [index] })
+    void files.refresh()
+  }
+  let cutAt = -1 // the Strip the button was pressed for: another one may show the same page
+  const cutOut = wireCutOut({
+    say: teller(),
+    ground: (page) => String(givenOf(pageOf(page), 'ground', handEdits.of(page))?.color ?? '#000000'),
+    place: async ({ page }, cut) => {
+      const fits = (i: number) => fileOf(project.scenes[i] ?? '') === page && ((used) => !!used && covers(cut, used.from, used.to))(usedAt(i))
+      const index = fits(cutAt) ? cutAt : project.scenes.findIndex((_, i) => fits(i))
+      if (index < 0) throw new Error('The clip was changed or taken out meanwhile')
+      await sameClip(index, cut, 'Cut out the speaker')
+    },
+  })
+  /** The Strip a Part is picked on. */
+  const stripOfPart = (part: FilmPart) => ((here) => (here >= 0 && fileOf(project.scenes[here]) === part.file ? here : project.scenes.findIndex((s) => fileOf(s) === part.file)))(select.under())
+  const speaker = (part: FilmPart): Speaker => ({
+    has: () => !!ownClip(part.file)?.cut,
+    all: () => {
+      const [cut, used] = [ownClip(part.file)?.cut, usedAt(stripOfPart(part))]
+      return !!cut && !!used && covers(cut, used.from, used.to)
+    },
+    cut() {
+      const index = stripOfPart(part)
+      const [own, used] = [ownClip(part.file), usedAt(index)]
+      if (!own || !used) return
+      cutAt = index
+      cutOut.start({ file: own.file, page: part.file, name: own.file.split('/').pop()!, from: used.from, to: used.to, fps: project.fps / used.speed })
+    },
+    back: () => void sameClip(stripOfPart(part), undefined, 'Put the background back').catch((e) => say(errorText(e))),
+  })
   const endCut = () => ({ index: project.scenes.length, time: pages.layout.duration })
   const tl = wireTimeline(project.fps, tr, { list: () => project.audio, edit: (name, audio, hold) => void saveEdit(name, { audio }, hold), placed: (sound) => placedSounds([sound], pages.layout.strips(), lengthOfSound) }, {
     list: () => project.markers ?? [],
@@ -893,9 +947,9 @@ async function openProject(dir: string, opened: Project & { name: string }, path
     given: allOf,
     own: ownOf,
     clip: clipOf,
+    speaker,
     swap: (part) => {
-      const here = select.under()
-      const index = here >= 0 && fileOf(project.scenes[here]) === part.file ? here : project.scenes.findIndex((s) => fileOf(s) === part.file)
+      const index = stripOfPart(part)
       void kapecut.footage.pick('footage').then((picked) => picked && swapClip(index, picked), (e) => say(errorText(e)))
     },
     beside: (part, id) => givenOf(pageOf(part.file), id, handEdits.of(part.file)),
