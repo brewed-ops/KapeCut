@@ -398,8 +398,16 @@ _Avoid_: history, revert
 A Project folder KapeCut opens without a question: one it made, had open before, or was told is from somebody the user trusts. Any other is asked about once, before anything of it runs (ADR 0024). Kept in app data, never in the folder.
 _Avoid_: safe, verified, trusted source
 
+**Home**:
+Where KapeCut opens when it knows a film: a new one first, then all of them, newest first, each with its **Still**. No Project is open there. The Home button and File > Home close the open one and go back (ADR 0034).
+_Avoid_: dashboard, gallery, start page
+
+**Still**:
+The small picture of a film on Home, from the middle of its first Scene. Made by KapeCut, again after a change.
+_Avoid_: thumbnail, cover, poster
+
 **Recent Projects**:
-The Projects File > Recent Projects lists. File > Remove from Recent Projects takes one off the list only; the folder is never touched.
+The 8 newest films of Home, as File > Recent Projects and Settings list them. File > Remove from Recent Projects takes one off both; the folder is never touched. Only **Delete** on Home moves a film's folder to the trash.
 
 **Mascot kit**:
 The set of Pixel KAPE pictures (poses, mouth shapes, blinks) that Templates with a speaker draw, the mouth moving with the words.

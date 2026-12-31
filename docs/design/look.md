@@ -116,6 +116,12 @@ Under that line is the box for a change (#118), one row that grows with the word
 Ask in amber. What was asked and answered opens over it. It is there for a film begun in KapeCut. Scenes still to come are dashed outlines in the Scenes colour,
 with no fill, after the last Scene on the Timeline, or in its place before the first.
 
+## Home
+
+The films stand in a grid (ADR 0034), each still whole on a square of `--stage`, so a tall film and a wide one have the same card. No frame around a card: the still is its edge. Under it the name in `--text`, when it was
+opened and its length in `--muted`. The three dots stand beside the name, not over the still, which may have any colour. The first place is a new film: a dashed box with a plus in `--accent`, the one accent there.
+A film that is not there now is at 45%, with the reason in words.
+
 ## Which AI works
 
 Beside Start, Study and Ask, in one form: "Your AI" small in `--muted` over its name in `--text`, then Change, quiet and underlined. Never amber: the main button beside it

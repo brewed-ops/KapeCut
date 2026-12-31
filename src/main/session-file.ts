@@ -18,3 +18,10 @@ export function writeSession(file: string, project: string) {
   last = write.catch(() => {}) // a failed write never blocks the next
   return write
 }
+
+/** No Project is open any more, though KapeCut is: Claude stops and asks. */
+export function clearSession(file: string) {
+  const gone = last.then(() => rm(file, { force: true }))
+  last = gone.catch(() => {})
+  return gone
+}

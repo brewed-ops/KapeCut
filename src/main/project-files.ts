@@ -110,6 +110,11 @@ export function openUndoList(dir: string, changed: (names: UndoNames) => void = 
   })
   edits = { dir, list, hand }
 }
+/** No Project is open any more: nothing is left to undo, and nothing is watched for. Settles once every write on its way is on the disk. */
+export async function closeUndoList() {
+  edits = undefined
+  await writing.catch(() => {})
+}
 const listOf = (dir: string) => (edits?.dir === dir ? edits.list : undefined)
 export const undoNames = (dir: string): UndoNames => listOf(dir)?.names() ?? {}
 /** Something the list cannot take back was done: Undo says so, and why, before it goes on to the edit under it. */

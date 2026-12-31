@@ -25,6 +25,7 @@
     "film:readme": "electron-vite build && node scripts/readme-shot.mjs film",
     "footage:demo": "electron-vite build && node scripts/demo-footage.mjs",
     "shot:style": "electron-vite build && node scripts/shot-style.mjs",
+    "shot:home": "electron-vite build && node scripts/shot-home.mjs",
     "template:check": "electron-vite build && node scripts/check-template.mjs",
     "template:video": "node scripts/template-video.mjs",
     "wispy:copy": "node scripts/copy-wispy.mjs",

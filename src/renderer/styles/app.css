@@ -33,6 +33,7 @@
 @import '../replay/replay.css';
 @import '../connect/connect.css';
 @import '../agent/run.css';
+@import '../home/home.css';
 @import '../new-project/new-project.css';
 @import '../new-project/follow.css';
 @import '../captions/ask.css';

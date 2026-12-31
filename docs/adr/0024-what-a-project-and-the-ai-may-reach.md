@@ -16,7 +16,7 @@ otherwise count as the user's own.
 - **The list is in app data**, `known-projects.json`, never in the folder, where whoever made it could write it.
 - **A folder is known by the number the disk gives it and when it was made.** Renamed, or moved on the same disk, it stays known. Copied, or on another disk or
   computer, it is asked about once. Another folder in the place of a known one is a new one.
-- Every way in goes through `openProject`: the menu, the recent ones, a drop and a new one. The one that opens by itself at launch is held to the same list.
+- Every way in goes through `openProject`: the menu, the recent ones, a drop, a new one and Home (ADR 0034), which runs no film for its still that is not on this list.
 
 After a yes the Scenes of that folder can do all a Scene can. There is no half trust: a film that may not run cannot be shown.
 

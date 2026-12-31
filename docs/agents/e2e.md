@@ -17,7 +17,7 @@ is smaller than yours; a test of another size sets it with `page.setViewportSize
 `scripts/launch.mjs`, which also takes the lock and readies the computer when it is loaded, and gives all of it back when the script ends.
 `src/e2e/launch-env.test.ts` (Vitest) fails on any other file that starts Electron.
 
-- The fresh `--user-data-dir`: the app reopens the last Project from `<userData>/recent-projects.json`, and a temp
+- The fresh `--user-data-dir`: the app opens on Home with the films of `<userData>/recent-projects.json` (ADR 0034), and a temp
   folder keeps the real list untouched. `KAPECUT_PROJECT` wins over that list; `''` with a fresh folder opens none.
 - `scripts/ready-env.mjs` gets every launch past the Setup window: a temp `USERPROFILE` / `HOME` holding
   `skills/kapecut`, a dummy `codex` and `claude` on `PATH` (any Agent passes, ADR 0008; the real ones are never asked), `KAPECUT_GUIDE_SEEN=1` (the Guide's

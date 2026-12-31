@@ -9,6 +9,8 @@
   <body data-ours spellcheck="false">
     <header>
       <h1><svg viewBox="10 12 43 40" aria-hidden="true"><path class="bar" d="M10 12h9v40h-9z" /><path d="M42 12h11L35 32l18 20H42L25 32z" /></svg>Kape<b>Cut</b></h1>
+      <!-- Back to all films (ADR 0034), while one is open: home/home-ui.ts -->
+      <button id="go-home" title="Home: all your films" hidden><svg data-icon="home"></svg><span>Home</span></button>
       <!-- File, Edit, Scene, Sound, Crew (#67): menus/menus-ui.ts -->
       <nav id="menus" role="menubar" aria-label="Menus"></nav>
       <span id="project">No Project open</span>
@@ -393,6 +395,8 @@
     </form>
     <!-- What a slip shows of its Scene (#97), over it while it is dragged: timeline/adjust-ui.ts, timeline/adjust.css -->
     <div id="slip-ends" popover="manual" aria-hidden="true"><figure><img alt="" hidden /><figcaption></figcaption></figure><figure><img alt="" hidden /><figcaption></figcaption></figure></div>
+    <!-- Home (ADR 0034), in the editor's place while no film is open: home/home-ui.ts fills it, home/home.css -->
+    <section id="home" aria-labelledby="home-title" hidden></section>
     <!-- The first screen of a new Project (#113), in the editor's place: new-project/new-project-ui.ts fills it -->
     <section id="new" aria-labelledby="new-title" hidden></section>
     <!-- The second one, after Follow a video (#115): new-project/follow-ui.ts fills it -->

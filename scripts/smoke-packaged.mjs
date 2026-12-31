@@ -1,5 +1,5 @@
 // Smoke test of the packaged app on Windows or macOS (npm run dist first): a home with another skill -> Setup says
-// so -> Update skill copies it out of the package -> the editor opens examples/hello
+// so -> Update skill copies it out of the package -> Home opens examples/hello
 // -> the Connect prompt points at the packaged SKILL.md -> shot in each theme. Usage: npm run smoke:packaged
 // Another build, as one for this Mac's processor alone: node scripts/smoke-packaged.mjs <path to the .app or .exe>
 // shortcut: Windows and macOS only; Linux CI would need a virtual display.
@@ -34,6 +34,7 @@ try {
   await update.click()
   await page.locator('#setup').waitFor({ state: 'hidden', timeout: 15_000 })
   ok(readFileSync(join(home, '.claude', 'skills', 'kapecut', 'SKILL.md'), 'utf8') === readFileSync('skills/kapecut/SKILL.md', 'utf8'), 'Update skill copied SKILL.md from the package')
+  await page.locator('#home-films .film .open').first().click() // KapeCut opens on Home
   await page.locator('#export').waitFor({ state: 'visible', timeout: 15_000 })
   await page.locator('#export:not([disabled])').waitFor({ timeout: 15_000 })
   ok(true, 'editor opened examples/hello, Export enabled')

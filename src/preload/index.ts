@@ -41,11 +41,12 @@ const calls = <G extends keyof Bridge, F extends Plain<G>>(part: G, ...names: F[
 const pathOf = (file: File) => webUtils.getPathForFile(file)
 const bridge: Bridge = {
   project: {
-    ...calls('project', 'state', 'choose', 'create', 'start', 'openRecent', 'removeRecent', 'edit', 'editParts', 'takeStep', 'putBack', 'history', 'keepHistory', 'keepOutside', 'deleteScene', 'trashPage', 'moveScene'),
+    ...calls('project', 'state', 'choose', 'create', 'start', 'openRecent', 'close', 'removeRecent', 'edit', 'editParts', 'takeStep', 'putBack', 'history', 'keepHistory', 'keepOutside', 'deleteScene', 'trashPage', 'moveScene'),
     drop: (files, mayOpen) => call('project:drop', files.map(pathOf), mayOpen),
     onUndoNames: (cb) => follow('project:undoNames', cb),
     onLostEdits: (cb) => follow('project:lostEdits', cb),
   },
+  home: { ...calls('home', 'films', 'rename', 'show', 'look', 'delete'), onFilm: (cb) => hear('home:film', cb) },
   templates: calls('templates', 'list', 'use', 'none', 'style', 'rename', 'delete'),
   packs: { ...calls('packs', 'look', 'share', 'choose', 'install', 'drop'), open: (file) => call('packs:open', pathOf(file)) },
   saveTemplate: calls('saveTemplate', 'look', 'begin', 'write', 'finish', 'abort'),

@@ -171,7 +171,13 @@ export function captionWords(o: { project: () => string | null; tools: Fetched; 
   /** Something of the Project changed: is there a clip to hear? With all that is needed here it is heard at once. */
   async function look() {
     const project = o.project()
-    if (!project) return
+    if (!project) {
+      // The user went Home: nothing of the film that was open is heard or shown there.
+      wants = NONE
+      waits = sounds = voiceless = false
+      tell()
+      return stopJob()
+    }
     const [now, files, voices, words] = await Promise.all([wantsCaptions(project), left(project), readVoices(project)]).then(async (all) => [...all, await wordsIn(project)] as const).catch(() => [NONE, [], [], {}] as const) // the words once those that are of no use are gone
     if (project !== o.project()) return
     wants = now
