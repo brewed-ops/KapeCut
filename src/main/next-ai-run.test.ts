@@ -8,8 +8,13 @@ import type { Ask, Seen } from '../renderer/agent/film'
 
 const { handlers } = vi.hoisted(() => ({ handlers: new Map<string, (...a: unknown[]) => unknown>() }))
 vi.mock('./app-sender', () => ({ handle: (name: string, fn: (...a: unknown[]) => unknown) => handlers.set(name, fn) }))
-// The wall round Google's program lets it start no other one, and its stand-in is a script that starts Node.
-vi.mock('./agents', async (real) => ({ ...(await real<typeof import('./agents')>()), agyWall: () => '(version 1)(allow default)' }))
+// The wall round Google's program lets it start no other one, and its stand-in is a script that starts Node. On Windows the real one is an .exe and is given JSON, which no .cmd can
+// take (launchLine refuses it, rightly): so there its stand-in is started through Node itself. The other two are started as npm's .cmd files are.
+vi.mock('./agents', async (real) => {
+  const its = await real<typeof import('./agents')>()
+  const launchLine: typeof its.launchLine = (path, args, os, env) => (/[\\/]agy\.cmd$/i.test(path) ? { file: process.execPath, args: [fileURLToPath(new URL('stand-in-agy.mjs', import.meta.url)), ...args], options: { windowsHide: true } } : its.launchLine(path, args, os, env))
+  return { ...its, agyWall: () => '(version 1)(allow default)', launchLine }
+})
 import { handleAgent, type AgentNews } from './agent-bridge'
 import { accountIn, agyLives, type AgentName, type Choice } from './agents'
 import type { Service } from './key/store'
