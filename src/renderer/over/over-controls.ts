@@ -3,14 +3,13 @@ import type { PartEdit, Way } from '../viewer/edits'
 import type { FilmPart } from '../viewer/parts'
 import type { Size } from '../viewer/project'
 import { FAMILIES } from './fonts'
-import { LOOKS, lookOf, restyled } from './looks'
+import { canBeBold, LOOKS, lookOf, restyled, weightOf } from './looks'
 import type { OverItem, OverKind } from './over'
 
 const WAYS: [Way, string, OverKind[]?][] = [
   ['none', 'Nothing'], ['fade', 'Fade'], ['pop', 'Pop'], ['up', 'Slide up'], ['side', 'Slide from the side'], ['blur', 'Out of a blur'],
   ['typed', 'Typed', ['words']], ['typed', 'Drawn', ['picture', 'clip', 'shape']], ['words', 'Word by word', ['words']],
 ]
-const SAMPLE: Record<string, number> = { 'Archivo Black': 400, 'League Gothic': 400, 'Young Serif': 400, Grandstander: 400, 'Geist Mono': 500, 'Libre Caslon': 500 } // the weight each is made in; the others can be heavier
 
 export type OverActions = { duplicate(part: FilmPart): void; remove(part: FilmPart): void; order(part: FilmPart, way: 'front' | 'forward' | 'back'): void; /** Seconds the film is long. */ duration(): number }
 
@@ -82,9 +81,9 @@ export function overControls(o: { size: Size; hand: PartEdits; part(): FilmPart;
   }
   if (words) {
     const heavy = () => (o.values().weight ?? 400) >= 700
-    row('Font', 'fields', select('Font', FAMILIES.map((f) => [f, f]), () => String(o.values().font), (font) => save('Change font', { font, weight: SAMPLE[font] ?? 700 })))
+    row('Font', 'fields', select('Font', FAMILIES.map((f) => [f, f]), () => String(o.values().font), (font) => save('Change font', { font, weight: weightOf(font) })))
     const bold = button('Bold', 'Heavier letters', () => save('Bold', { weight: heavy() ? 500 : 800 }), heavy)
-    updates.push(() => (bold.disabled = String(o.values().font) in SAMPLE))
+    updates.push(() => (bold.disabled = !canBeBold(String(o.values().font))))
     row('Letters', 'kinds', bold, button('CAPITALS', 'All in capitals', () => save('Capitals', { caps: !o.values().caps }), () => !!o.values().caps))
     row('Side', 'kinds', ...(['left', 'center', 'right'] as const).map((align) => button({ left: 'Left', center: 'Middle', right: 'Right' }[align], 'Where the words stand in their box', () => save('Change side', { align }), () => o.values().align === align)))
     row('Box', 'fields', colour('Box', 'ground', true, () => (['box', 'rows', 'tag', 'bubble', 'card', 'step'].includes(String(o.values().form)) ? {} : { form: 'box' })), slider('Corners', 'round', 1, 'Round corners'))
