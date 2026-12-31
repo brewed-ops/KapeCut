@@ -29,7 +29,8 @@ Agent can read it. The style screen lists the folders it finds there: adding a T
 }
 ```
 
-All of it is required but `fonts/`. The first of `formats` (`9:16`, `16:9`, `1:1`) is the clip's. `"standIn": true` marks
+All of it is required but `fonts/`. A look that somebody else made has their name and licence in one more field, `credit` (up to 80 characters), which the
+app shows with the card, and the full text of that licence in `LICENSE.txt`. The first of `formats` (`9:16`, `16:9`, `1:1`) is the clip's. `"standIn": true` marks
 one that only holds a place; none ships (#82), and the tests have theirs in `src/e2e/fixtures/templates/`. The filters on the wall are the `kinds` of the cards; nothing in the app names one.
 
 **The folder is a Project.** Its examples open in KapeCut, pass the final check and export with the tools a film has, so the

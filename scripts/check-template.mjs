@@ -14,6 +14,7 @@ const ROOT = fileURLToPath(new URL('..', import.meta.url))
 /** The Design size of each format, as SKILL.md has them. */
 const SIZES = { '9:16': { w: 1080, h: 1920 }, '16:9': { w: 1920, h: 1080 }, '1:1': { w: 1080, h: 1080 } }
 const MADE = ['clip.mp4', 'still.jpg'] // by this checker
+const LICENCE = 'LICENSE.txt' // of a look somebody else made
 const MAX_FILES = 500 // what the app reads of one Template (src/main/templates.ts)
 const MAX_CARD = 64 * 1024
 const VIDEO = ['.mp4', '.mov', '.m4v', '.webm', '.mkv', '.avi', '.gif', '.mpg', '.mpeg', '.ts', '.wmv', '.flv']
@@ -254,6 +255,7 @@ if (!files.includes('template.json')) fail('template.json', 'is missing')
 const made = Object.fromEntries(MADE.map((f) => [f, 1]))
 if (card !== null) readCard(card, { ...sizes(), ...made })
 else for (const f of FILES) if (!MADE.includes(f) && !files.includes(f)) fail(f, 'is missing')
+if (card?.credit && !files.includes(LICENCE)) fail(LICENCE, 'is missing: the card credits somebody, so the licence they gave goes along')
 checkGuide(files)
 checkFonts(files)
 
@@ -320,7 +322,7 @@ rmSync(work, { recursive: true, force: true, maxRetries: 10 })
 const pictures = []
 for (const f of files) {
   const ext = extname(f).toLowerCase()
-  if (['template.json', ...FILES].includes(f) || examples.includes(f) || /^fonts\/[^/]+\.(txt|md)$/i.test(f)) continue
+  if (['template.json', LICENCE, ...FILES].includes(f) || examples.includes(f) || /^fonts\/[^/]+\.(txt|md)$/i.test(f)) continue
   if (VIDEO.includes(ext) || looksLikeVideo(f)) fail(f, 'is a video: a Template holds none but its own clip.mp4. Keep the source outside the repo')
   else if (SOUND.includes(ext)) fail(f, 'is a sound: a Template holds none')
   else if (FONT.includes(ext) && ext !== '.woff2') continue // named above

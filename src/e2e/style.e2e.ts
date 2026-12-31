@@ -169,7 +169,7 @@ function twoTemplates() {
   const root = temp('two')
   for (const id of ['stand-in', 'neon']) cpSync('src/e2e/fixtures/templates/stand-in', join(root, id), { recursive: true })
   const card = JSON.parse(readFileSync(join(root, 'neon', 'template.json'), 'utf8'))
-  writeFileSync(join(root, 'neon', 'template.json'), JSON.stringify({ ...card, name: 'Neon', standIn: false }))
+  writeFileSync(join(root, 'neon', 'template.json'), JSON.stringify({ ...card, name: 'Neon', standIn: false, credit: 'Somebody, MIT' }))
   writeFileSync(join(root, 'neon', 'motion.js'), 'const neon = {}')
   return root
 }
@@ -194,7 +194,10 @@ test('the Templates tab marks the Style, changes it, leaves the Scenes alone and
     expect(await page.locator('#templates .now').evaluate((el) => Number(getComputedStyle(el).zIndex))).toBeGreaterThan(0)
 
     const before = filesOf(dir)
+    await expect(page.locator('#templates-credit')).toBeHidden() // ours
     await page.locator('#templates').getByRole('option', { name: 'Neon' }).click()
+    await expect(page.locator('#templates-credit')).toHaveText('Look by: Somebody, MIT')
+    await expect(page.locator('#templates-credit')).toBeVisible()
     await page.getByRole('button', { name: 'Change to this look' }).click()
     await expect(inUse(page)).toHaveText('Neon')
     await expect(page.locator('#templates-now')).toHaveText('Look: Neon')
