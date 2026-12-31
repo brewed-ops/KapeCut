@@ -31,6 +31,7 @@ import type { PausesNews, Speech } from './pauses/pauses'
 import type { Brief } from './new-project/brief'
 import type { Study } from './new-project/teardown'
 import type { Added, Skill } from './skills/skills'
+import type { BrandChange, Brands, FontRole, Ground } from './brand/brand'
 import type { Reference } from './style/reference'
 import type { ListedTemplate, Style } from './style/template'
 import type { Voice, VoiceNow } from './voice/voice'
@@ -167,6 +168,24 @@ export type Bridge = {
     is(file: File): Promise<boolean>
     take(file: File): Promise<Added>
     remove(id: string): Promise<void>
+  }
+  /** The user's Brands (ADR 0041). A logo and a font come as their bytes, never as a path. A file of one is at /brands/<id>/<file>. Each throws in words for the user, and leaves the Brand as it was then. */
+  brands: {
+    list(): Promise<Brands>
+    /** Both resolve to the id of the new one. */
+    make(): Promise<string>
+    copy(id: string): Promise<string>
+    change(id: string, to: BrandChange): Promise<void>
+    /** data: null takes it out. clear: it has no ground of its own. */
+    logo(id: string, ground: Ground, data: Uint8Array | null, clear: boolean): Promise<void>
+    /** name: of the file, for one that does not say what it is called. */
+    font(id: string, role: FontRole, data: Uint8Array, name: string): Promise<void>
+    /** The one for new films. null: none. */
+    use(id: string | null): Promise<void>
+    /** Opens the folder it is in, with it picked. */
+    show(id: string): Promise<void>
+    /** Moves its folder to the OS trash. No film changes. */
+    delete(id: string): Promise<void>
   }
   /** Saves the open film's look as a Template of the user's own (#85). The Project is only read. */
   saveTemplate: {

@@ -31,7 +31,10 @@ export const FONTS: ShippedFont[] = [
 ].map((f) => ({ ...f, url: new URL(f.url, location.href).href }))
 export const FAMILIES = [...new Set(FONTS.map((f) => f.family))]
 
+let here = false
 /** Has them in this page too, for the previews. */
 export function loadHere() {
+  if (here) return
+  here = true
   for (const { family, url, ...more } of FONTS) document.fonts.add(new FontFace(family, `url("${url}")`, more))
 }

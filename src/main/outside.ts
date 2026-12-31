@@ -21,7 +21,7 @@ export const policy = (dev?: string) =>
 
 export function withPolicy(r: Response, dev?: string) {
   const headers = new Headers(r.headers)
-  headers.set('content-security-policy', policy(dev))
+  headers.append('content-security-policy', policy(dev)) // beside a stricter one of its own (a Brand's logo): both hold
   return new Response(r.body, { status: r.status, statusText: r.statusText, headers })
 }
 

@@ -50,6 +50,7 @@ const bridge: Bridge = {
   templates: calls('templates', 'list', 'use', 'none', 'style', 'rename', 'delete'),
   packs: { ...calls('packs', 'look', 'share', 'choose', 'install', 'drop'), open: (file) => call('packs:open', pathOf(file)) },
   skills: { ...calls('skills', 'list', 'here', 'add', 'choose', 'remove'), is: (file) => call('skills:is', pathOf(file)), take: (file) => call('skills:take', pathOf(file)) },
+  brands: calls('brands', 'list', 'make', 'copy', 'change', 'logo', 'font', 'use', 'show', 'delete'),
   saveTemplate: calls('saveTemplate', 'look', 'begin', 'write', 'finish', 'abort'),
   reference: {
     ...calls('reference', 'get', 'choose', 'cancel', 'use', 'remove'),
