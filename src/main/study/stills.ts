@@ -34,6 +34,12 @@ export function framesOf({ from, to, begins, things, camera, cuts }: Facts, fps:
   return [...picked].sort((a, b) => a - b)
 }
 
+/** One of these Frames, for ffmpeg's select. Halved again and again: a sum of over 100 in a row nests too deep for it, and it says "Cannot allocate memory". */
+const anyOf = (frames: number[]): string => {
+  const half = frames.length >> 1
+  return half ? `(${anyOf(frames.slice(0, half))}+${anyOf(frames.slice(half))})` : `eq(n,${frames[0]})`
+}
+
 /** Goes once through the video and puts the Frames of each moment in one picture in folder, in rows from left to right. */
 export async function makeSheets(source: Source, moments: { n: number; frames: number[] }[], folder: string, stop: AbortSignal) {
   const info = await probe(source, stop)
@@ -42,7 +48,7 @@ export async function makeSheets(source: Source, moments: { n: number; frames: n
   const [w, h] = [info.width * k, info.height * k].map((v) => 2 * Math.max(1, Math.round(v / 2)))
   const wanted = [...new Set(moments.flatMap((m) => m.frames))].sort((a, b) => a - b)
   // Counted as the measuring counts them (frames.ts): Frame f is at f / fps.
-  const select = wanted.map((f) => `eq(n,${f})`).join('+')
+  const select = anyOf(wanted)
   await run('ffmpeg', ['-v', 'error', '-nostdin', '-max_pixels', '200000000', ...(source.input ?? []), '-i', source.file, '-map', '0:V:0', '-vf', `fps=${info.fpsText}:start_time=0,select='${select}',scale=${w}:${h}:flags=area,format=yuvj420p`, '-fps_mode', 'passthrough', '-frames:v', String(wanted.length), '-q:v', '3', join(folder, 'still-%05d.jpg')], { stop, behind: true })
   const there = (await readdir(folder)).filter((f) => f.startsWith('still-')).length
   const still = (i: number) => join(folder, `still-${String(i + 1).padStart(5, '0')}.jpg`)
