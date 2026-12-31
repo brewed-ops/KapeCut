@@ -43,6 +43,10 @@ export function swapVoice(audio: readonly Audio[], old: string, page: string, vo
   return [...(stays ? audio : audio.filter((a) => a.scene !== old || a.part !== 'clip')), ...next]
 }
 
+/** The sounds of a page for another one that shows the same clip. stays: the one before is still in the film elsewhere. */
+export const sameVoice = (audio: readonly Audio[], old: string, page: string, stays: boolean): Audio[] =>
+  audio.flatMap((a) => (a.scene !== old ? [a] : [...(stays ? [a] : []), { ...a, scene: page }]))
+
 /** What the user changed of the one before, for the new one: it fills the film the same way, at its own shape. undefined: nothing was changed. */
 export function swapEdits(edits: SceneEdits | undefined, was: Was, mine: Mine, film: Size): SceneEdits | undefined {
   if (!edits) return undefined

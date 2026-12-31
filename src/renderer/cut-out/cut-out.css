@@ -1,0 +1,5 @@
+/* A still of the cut-out, large enough to judge the hair by (ADR 0033). */
+#cut-out[open] { width: min(520px, calc(100vw - 96px)); }
+#cut-out-still { display: block; max-width: 100%; max-height: min(56vh, 520px); margin: 0 auto 14px; border-radius: var(--radius); }
+#cut-out-bar { width: 100%; margin-top: 12px; }
+#cut-out [role='status'] { margin-top: 0; color: var(--text); }
