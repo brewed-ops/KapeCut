@@ -48,7 +48,7 @@ export function heardWork(was: Work | null, news: AgentNews, scenes: readonly st
     const file = named(news.text, scenes)
     return file ? { ...goes(scene(file)), last: file } : goes(now.home)
   }
-  if (news.kind === 'begins') {
+  if (news.kind === 'begins' && news.what === 'writes') {
     const { file } = news
     if (isPage(file)) return { ...goes(scene(file)), last: file, page: { file, how: 'writes' } }
     if (file === PLAN) return goes(FILM)
