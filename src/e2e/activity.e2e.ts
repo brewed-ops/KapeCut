@@ -3,6 +3,7 @@ import type { crew } from '../renderer/crew/crew-ui'
 import { CURSORS, type CursorId } from '../renderer/crew/motion'
 import { boxOf } from './box'
 import { launch } from './launch'
+import { crewTab } from './menu'
 import { appendFileSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -111,15 +112,16 @@ test('several lines at once: each has its log line, and one member goes to its P
   })
 })
 
-test('a line and its save are one step in either order; a Part still to come is waited for on its Lane', async () => {
+test('a line and its save are one step in either order; a Part still to come is waited for on its clip, at its moment', async () => {
   await withApp(async ({ page, save, say }) => {
+    await crewTab(page, 'Code')
     // The line first
     say(line('light', 'amber', { at: 1 }))
     await expect.poll(() => log(page)).toEqual(['light Placed amber, 1.0 s'])
     await expect(async () => {
-      const [p, lane, strip] = [await at(page, 'timeline-light'), await boxOf(page.locator('#part-lanes [data-lane="light"]')), await boxOf(page.locator('#strips > div:nth-child(1)'))]
+      const [p, strip] = [await at(page, 'timeline-light'), await boxOf(page.locator('#strips > div:nth-child(1)'))]
       expect(p).not.toBeNull()
-      expect(Math.abs(p!.y - lane.y - lane.height / 2)).toBeLessThan(14)
+      expect(Math.abs(p!.y - strip.y - strip.height / 2)).toBeLessThan(14)
       expect(Math.abs(p!.x - strip.x - strip.width / 2)).toBeLessThan(70) // it floats loose, just ahead of second 1 of 2
     }).toPass({ timeout: 8000, intervals: [100] })
     expect(await out(page)).toEqual(['timeline-light']) // nothing on the Stage to go to yet

@@ -1,5 +1,5 @@
-import { describe, expect, it } from 'vitest'
-import { joinSteps } from './joins'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { createMixer, createPainter, joinSteps, NO_CARD } from './joins'
 import { parseProject } from './project'
 import { sceneLayout, type SceneState } from './scene-layout'
 import type { Join } from './strips'
@@ -24,7 +24,7 @@ describe('where a join is', () => {
     const list = mixes(film)
     expect(list).toHaveLength(30 + 60)
     expect(at(list)).toEqual([27, 28, 29, 30, 31, 32])
-    expect(sceneLayout(film, 30).cuts()).toEqual([{ scene: 1, before: 0, cut: 1, start: near(0.9), end: near(1.1), most: 30, join: fade(0.2) }])
+    expect(sceneLayout(film, 30).cuts()).toEqual([{ scene: 1, before: 0, cut: 1, start: near(0.9), end: near(1.1), most: 30, join: fade(0.2), still: [] }])
   })
 
   it('has one Frame more after the cut than before it when their number is odd', () => {
@@ -116,7 +116,7 @@ describe('a join in project.json', () => {
     expect(film(join)).toEqual({ file: 'b.html', join })
   })
   it.each([
-    [{ kind: 'spin', length: 1 }, 'with "fade", "dip", "push" or "wipe" as its kind'],
+    [{ kind: 'swirl', length: 1 }, 'with one of these as its kind: fade, dip, push, wipe'], [{ kind: 'toString', length: 1 }, 'as its kind'], [{ kind: 'zoom', length: 1, side: 'left' }, '"join" of the kind "zoom" takes no "side"'],
     [{ kind: 'dip', length: 1, color: 'red' }, '"join" takes a "color" such as "#000000"'],
     [{ kind: 'push', length: 1, side: 'up' }, '"join" takes a "side" of "right", "left", "top" or "bottom"'],
     [{ kind: 'fade', length: 1, side: 'left' }, '"join" of the kind "fade" takes no "side"'],
@@ -124,5 +124,60 @@ describe('a join in project.json', () => {
   ])('is refused by name when it is wrong: %o', (join, why) => {
     expect(() => film(join)).toThrow(`project.json: Scene 2 (b.html): `)
     expect(() => film(join)).toThrow(why)
+  })
+})
+
+describe('the graphics card', () => {
+  /** One that does all it is asked, its constants being their own names; `more`: what is different about it. */
+  const card = (more: Record<string, unknown> = {}) =>
+    new Proxy({} as Record<string, unknown>, {
+      get: (_, key) => {
+        const k = String(key)
+        if (k in more) return more[k]
+        if (/^[A-Z0-9_]+$/.test(k)) return k
+        if (k === 'isContextLost') return () => false
+        if (k === 'getError') return () => 'NO_ERROR'
+        if (k === 'getProgramParameter') return (_p: unknown, what: string) => (what === 'ACTIVE_UNIFORMS' ? 0 : true)
+        return () => ({})
+      },
+    })
+  const gone = () => card({ isContextLost: () => true, createShader: () => null, createProgram: () => null, shaderSource: () => { throw new TypeError('not of type WebGLShader') } })
+  const leaves = () => { let made = 0; return card({ isContextLost: () => made > 0, drawArrays: () => void made++ }) } // in the middle of a picture
+  /** The cards this computer has, one after the other; the last one stays. */
+  const cards = (...list: unknown[]) => vi.stubGlobal('document', { createElement: () => ({ getContext: (kind: string) => (kind === '2d' ? null : list.length > 1 ? list.shift() : list[0]) }) })
+  afterEach(() => (vi.unstubAllGlobals(), vi.useRealTimers()))
+  const drawn = { pictures: { in: { scene: 0, file: 'a.html', sceneTime: 0, color: { look: 'warm-day' }, effects: [] } }, over: [] }
+  const scene = () => ({ canvas: { width: 10, height: 10 } as HTMLCanvasElement, renderAt() {} })
+  const exported = async () => {
+    vi.useFakeTimers()
+    const mix = createMixer({ w: 10, h: 10 }, () => { throw new Error(NO_CARD) })
+    const end = mix(drawn, scene).then(() => 'drawn', (e: Error) => e.message)
+    await vi.runAllTimersAsync()
+    return end
+  }
+
+  it('may be away for five tries once it was there, and the same Frame is drawn after', async () => {
+    cards(leaves(), null, null, null, null, card())
+    expect(await exported()).toBe('drawn')
+    cards(leaves(), null, null, null, null, null, card())
+    expect(await exported()).toBe(NO_CARD)
+  })
+  it('that was never there is said at once', async () => {
+    cards(null, card())
+    expect(await exported()).toBe(NO_CARD)
+  })
+  it('that is gone already when it is first asked is one that went away', async () => {
+    cards(gone(), card())
+    expect(await exported()).toBe('drawn')
+    cards(gone(), card())
+    expect(() => createMixer({ w: 10, h: 10 }, () => {}).prepare([{ file: 'a.html', color: { look: 'warm-day' } }])).not.toThrow()
+  })
+  it('that is full gives no black Frame: it says to pick a smaller size', () => {
+    for (const full of [{ getError: () => 'OUT_OF_MEMORY' }, { getError: () => 'INVALID_FRAMEBUFFER_OPERATION' }, { drawingBufferWidth: 2048 }]) {
+      cards(card(full))
+      const painter = createPainter()!
+      painter.take('in', {} as TexImageSource)
+      expect(() => painter.paint(drawn, { w: 3840, h: 2160, film: { w: 3840, h: 2160 } })).toThrow('Pick a smaller size')
+    }
   })
 })

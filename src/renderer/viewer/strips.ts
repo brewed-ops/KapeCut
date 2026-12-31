@@ -1,19 +1,25 @@
 // @ts-expect-error plain JS: it ships in the skill's folder, where the final check runs the same rules
 import * as rules from '../../../skills/kapecut/strips.mjs'
 
+import type { Colour, Effect } from './effects'
+
 // The Strips (ADR 0013): what an entry of project.json's `scenes` may say. Where each one sits in the film, and which
 // moment of its Scene a Frame shows, is sceneLayout's to answer (scene-layout.ts): ask there, never compute it from these.
-/** How a Strip comes in from the one before it, over `length` seconds around their cut. color: of a dip, black left out. side: where a push or a wipe comes from, the right left out. */
-export type Join = { kind: 'fade' | 'dip' | 'push' | 'wipe'; length: number; color?: string; side?: Side }
+export type JoinKind = 'fade' | 'dip' | 'push' | 'wipe' | 'slide' | 'whip' | 'zoom' | 'zoom-out' | 'spin' | 'flip' | 'blur' | 'flash' | 'circle' | 'doors' | 'clock' | 'stripes' | 'page' | 'paper' | 'ink' | 'burn' | 'glitch'
+/** How a Strip comes in from the one before it, over `length` seconds around their cut. color: of a dip, black left out, or of a flash, white left out. side: where the new one comes from, the right left out. */
+export type Join = { kind: JoinKind; length: number; color?: string; side?: Side }
 export type Side = 'right' | 'left' | 'top' | 'bottom'
 /**
  * One place of a Scene on the Timeline. from, to, hold: Scene time. to left out: the Scene's own end. hold: shows that one
  * moment for `length` seconds, instead of from, to and speed. off: takes no time in the film. join: how it comes in.
+ * color, effects: what is done to its picture (effects.ts).
  */
-export type Strip = { file: string; from?: number; to?: number; speed?: number; hold?: number; length?: number; off?: boolean; join?: Join }
+export type Strip = { file: string; from?: number; to?: number; speed?: number; hold?: number; length?: number; off?: boolean; join?: Join; color?: Colour; effects?: Effect[] }
 /** An entry as project.json has it: a plain file name when it says nothing more. */
 export type SceneEntry = string | Strip
 
+/** The kinds of join, each with what it takes besides its length. */
+export const JOINS: Record<JoinKind, readonly ('color' | 'side')[]> = rules.JOINS
 /** All an entry may say. */
 export const FIELDS: readonly string[] = rules.FIELDS
 export const MIN_SPEED: number = rules.MIN_SPEED

@@ -5,6 +5,7 @@ import { delimiter, join, resolve } from 'node:path'
 import type { crew } from '../renderer/crew/crew-ui'
 import { fakeAgent } from './fake-agent'
 import { launch } from './launch'
+import { crewTab } from './menu'
 
 // What the user's AI does is said the whole time, the same in the Crew log, under the Stage and at the cursor (ADR 0027). The AI is the stand-in.
 type Hooked = Window & { kapecutCrew: typeof crew }
@@ -94,7 +95,7 @@ test('a long thought, with words and without, a page as it is written, a picture
     // The page is made anew for the first Scene, and hears the run again
     await expect(page.locator('#scene-list > li')).toHaveCount(1, { timeout: 15_000 })
     await expect(now(page)).toBeVisible()
-    await expect.poll(() => steps(page)).toEqual(['Read what you wrote', 'Thought about your film', 'Looked at your files', 'Ran a command', 'Wrote Scene 1', 'Put the film together'])
+    await expect.poll(() => steps(page)).toEqual(['Read what you wrote', 'Thought about your film', 'Looked at your files', 'Ran a command', 'Wrote clip 1', 'Put the film together'])
     await expect(page.locator('#crew-list').getByText('saved one.html')).toHaveCount(0) // the step says it
     // In a small window too
     await page.setViewportSize({ width: 1000, height: 600 })
@@ -155,29 +156,65 @@ test('the cursor says the same words, and a silence is told as one', async () =>
   }
 })
 
+test('on the web and at a clip: the log, the line under the picture and the cursor say it alike, in the smallest window too', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'kapecut-telling-e2e-'))
+  writeFileSync(join(dir, 'one.html'), PAGE)
+  writeFileSync(join(dir, 'project.json'), FILM)
+  const { app, page } = await launch({ project: dir })
+  let n = 0
+  const news = (e: object) => app.evaluate(({ BrowserWindow }, e) => BrowserWindow.getAllWindows()[0].webContents.send('agent:news', e), { run: 1, n: n++, at: Date.now(), agent: 'claude', ...e })
+  try {
+    await page.setViewportSize({ width: 1000, height: 600 })
+    await page.evaluate(() => {
+      const w = window as unknown as Hooked & { tags: string[] }
+      w.tags = []
+      const say = w.kapecutCrew.say
+      w.kapecutCrew.say = (id, text) => (text && w.tags.push(text), say(id, text))
+    })
+    await news({ kind: 'started' })
+    for (const [e, says] of [
+      [{ what: 'searches', file: null }, 'Searching the web'],
+      [{ what: 'opens', file: 'www.brewedops.com' }, 'Looking at brewedops.com'],
+      [{ what: 'gets', file: 'logo.svg' }, 'Getting your logo'],
+      [{ what: 'sees', file: 'one.html' }, 'Looking at clip 1'],
+    ] as const) {
+      await news({ kind: 'does', ...e })
+      await expect(now(page)).toHaveText(says)
+      await expect(now(page)).toBeInViewport({ ratio: 1 })
+      await expect(under(page)).toHaveText(new RegExp(`^${says}`))
+      await expect.poll(() => page.evaluate(() => (window as unknown as { tags: string[] }).tags.at(-1))).toBe(says[0].toLowerCase() + says.slice(1))
+    }
+    await news({ kind: 'done' })
+    await expect.poll(() => steps(page)).toEqual(['Searched the web', 'Looked at brewedops.com', 'Got your logo', 'Looked at clip 1'])
+  } finally {
+    await app.close()
+    rmSync(dir, { recursive: true, force: true, maxRetries: 10 })
+  }
+})
+
 test('Notes in front stay there when the AI starts, and the Crew log beside them shows that something happens; else the log comes', async () => {
   const dir = mkdtempSync(join(tmpdir(), 'kapecut-telling-e2e-'))
   writeFileSync(join(dir, 'one.html'), PAGE)
   writeFileSync(join(dir, 'project.json'), FILM)
   const { app, page } = await launch({ project: dir })
   const news = (e: object) => app.evaluate(({ BrowserWindow }, e) => BrowserWindow.getAllWindows()[0].webContents.send('agent:news', e), { at: Date.now(), agent: 'claude', ...e })
-  const tab = (name: string) => page.getByRole('tab', { name, exact: true })
+  const tab = (name: string) => crewTab(page, name)
   const dot = () => page.locator('#notes [aria-controls="crew-log"]').evaluate((el) => getComputedStyle(el, '::after').content)
   try {
-    await tab('Notes').click()
+    await tab('Notes')
     expect(await dot()).toBe('none')
     await news({ run: 1, n: 0, kind: 'started' })
     await expect(page.locator('#run-text')).toHaveText('Claude is making your film.')
     await expect(page.locator('#notes')).toBeVisible()
     await expect(page.locator('#crew-log')).toBeHidden()
     expect(await dot()).toBe('""')
-    await tab('Crew log').click()
+    await tab('Log')
     await expect(now(page)).toBeVisible()
     await news({ run: 1, n: 1, kind: 'done' })
     await page.reload()
     // In a small window all of them are tabs: from any other than Notes the log still comes
     await page.setViewportSize({ width: 1000, height: 640 })
-    await tab('Code').click()
+    await tab('Code')
     await news({ run: 2, n: 0, kind: 'started' })
     await expect(page.locator('#crew-log')).toBeVisible()
   } finally {

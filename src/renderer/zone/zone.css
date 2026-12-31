@@ -9,39 +9,30 @@
 .zone .reaches span { position: absolute; bottom: 100%; left: -2px; padding: 2px 5px; background: var(--accent); box-shadow: 0 0 0 1.5px var(--zone-ring); color: var(--bg); font: 600 10px/var(--lead-label) var(--sans); white-space: nowrap; }
 .zone .reaches.end span { left: auto; right: -2px; }
 
-.tools :is(#post-to, #safe-zone) { flex: none; white-space: nowrap; } /* a long Scene name gives way, not this */
+.tools #safe-zone { flex: none; white-space: nowrap; } /* a long Scene name gives way, not this */
 .tools #safe-zone[aria-checked='true'] { color: var(--accent); }
 :is(#safe-zone, #live-build) i { position: relative; width: 20px; height: 12px; border: 1.5px solid currentColor; border-radius: 6px; }
 :is(#safe-zone, #live-build) i::after { content: ''; position: absolute; top: 1.5px; left: 1.5px; width: 6px; height: 6px; border-radius: 3px; background: currentColor; transition: translate var(--dur-fast) var(--ease-out); }
 :is(#safe-zone, #live-build)[aria-checked='true'] i::after { translate: 8px 0; }
-#zone-pop { top: calc(var(--title-h) + 4px); right: 8px; background: linear-gradient(var(--panel-2) 0 0), var(--bg); } /* solid where a theme's panels are not: the film is under it */
 #zone-pop:focus { outline: none; } /* it takes focus only when it holds no box to tick */
-#zone-platforms { display: grid; gap: 2px; }
+#zone-platforms { gap: 2px; }
 #zone-platforms label { display: flex; align-items: center; gap: var(--control-gap); min-height: var(--control-h-small); color: var(--text); font: 500 13px/var(--lead-label) var(--sans); cursor: pointer; }
 #zone-platforms input { margin: 0; accent-color: var(--accent); }
 #zone-platforms input:focus-visible { outline: 1.5px solid var(--accent); outline-offset: 2px; }
-#zone-platforms small { margin-left: auto; color: var(--dim); font-size: 11px; line-height: var(--lead-label); }
+#zone-platforms label { white-space: nowrap; }
+#zone-platforms small { margin-left: auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; color: var(--dim); font-size: 11px; line-height: var(--lead-label); }
 #zone-platforms .show { margin-top: 6px; padding-top: 8px; border-top: 1px solid var(--frame); }
 #zone-platforms:empty { display: none; }
 #zone-pop p { margin: 0; color: var(--muted); font-size: 12px; line-height: var(--lead-dense); }
 
-/* The tall window's title row: no room for an app's name or the count, so the Scene's name and what is on now stay whole. */
-#post-to .short { display: none; }
-@container (width < 640px) { /* the title makes room for the switch */
-  #view .title { display: none; }
-}
+/* The tall window's row under the picture: the switch alone, its words are in its title. */
 @container (width < 520px) {
-  #post-to-now { display: none; }
-  #post-to .short { display: inline; }
-  #scene-count { display: none; } /* the Timeline shows it */
+  #safe-zone span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  #play-end .tools button { padding-inline: 5px; }
 }
-@container (width < 400px) { /* the switch's first word goes too, its name stays whole for a screen reader */
-  #view .tools button { padding-inline: 5px; }
-  #pen .label { position: absolute; opacity: 0; } /* its title says it: the Scene keeps its name */
-  #view #pen .ico { display: block; }
-  #safe-zone .safe { position: absolute; opacity: 0; }
-  #safe-zone > span::first-letter { text-transform: uppercase; }
-}
-@container (width < 340px) { /* the smallest window: the switch without a word too, it has its title */
-  #safe-zone > span { position: absolute; opacity: 0; }
+@container (width < 400px) {
+  #play-row { gap: 2px; }
+  #play-row .transport, #play-end { gap: 2px; }
+  #play-end .tools { gap: 0; }
+  #play-end .tools button { padding-inline: 2px; }
 }

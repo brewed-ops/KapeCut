@@ -1,7 +1,7 @@
 import { BrowserWindow, shell } from 'electron'
 import { join } from 'node:path'
 import type { KeyBegin } from '../../renderer/connect/key-bridge'
-import { serviceOf } from '../../renderer/connect/services'
+import { serviceOf, type ServiceId } from '../../renderer/connect/services'
 import { sessionBeside, shutIn } from '../outside'
 import type { Theme } from '../settings'
 import type { KeyStore, Service } from './store'
@@ -16,14 +16,14 @@ const policy = (dev?: string) => `default-src 'none'; script-src 'self'${dev ? "
 /**
  * Where the user's API key is typed (ADR 0028): a window of its own, as a Scene shares the editor's page and reads all that is typed there. It has a process
  * and a session of its own, and only files of the app load in it, never the Project's. What it says is heard from it alone; the editor's page hears
- * how it ended. One at a time.
+ * how it ended. One at a time. only: it is for the key of this service alone, which has a store of its own.
  */
-export function keyWindow(o: { over: BrowserWindow; hidden: boolean; dev?: string; theme: () => Theme; ground: () => string; file: (req: Request) => Promise<Response>; store: KeyStore; try: (service: Service, sees: boolean | null) => Promise<{ sees: boolean }>; dropped: () => Promise<unknown> }) {
+export function keyWindow(o: { only?: ServiceId; over: BrowserWindow; hidden: boolean; dev?: string; theme: () => Theme; ground: () => string; file: (req: Request) => Promise<Response>; store: KeyStore; try: (service: Service, sees: boolean | null) => Promise<{ sees: boolean }>; dropped: () => Promise<unknown> }) {
   let open: BrowserWindow | undefined
   let own: Electron.Session | undefined
   const sessionOf = () => {
     if (own) return own
-    own = sessionBeside('kapecut-key').beside
+    own = sessionBeside(o.only ? `kapecut-key-${o.only}` : 'kapecut-key').beside
     own.protocol.handle('kapecut', async (req) => {
       const { host, pathname } = new URL(req.url)
       if (host !== 'app' || /^\/(project|templates)\//i.test(pathname)) return new Response('Not found', { status: 404 })
@@ -63,7 +63,7 @@ export function keyWindow(o: { over: BrowserWindow; hidden: boolean; dev?: strin
       })
     page.on('will-navigate', (e) => e.preventDefault())
     page.setWindowOpenHandler(() => ({ action: 'deny' }))
-    hear('key:begin', (): KeyBegin => ({ kept: o.store.info(), refused }))
+    hear('key:begin', (): KeyBegin => ({ kept: o.store.info(), refused, only: o.only }))
     hear('key:take', async (typed) => {
       const how = await takeKey(o, (typed ?? {}) as Typed)
       if (how === 'ready') taken = true

@@ -3,7 +3,7 @@ import { readFile, rm, stat, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { NO_STUDY, type Study } from '../renderer/new-project/teardown'
-import { failed, type AgentEvent, type AgentName, type End } from './agents'
+import { accountsNow, failed, type AgentEvent, type AgentName, type End, type InUse } from './agents'
 import { changeBrief, readBrief } from './brief'
 import { factsOf } from './study/moments'
 import type { Facts } from './study/shape'
@@ -17,7 +17,7 @@ const AT_ONCE = 24 // moments of one run: starting an Agent takes about 5 s and 
 const LOOK = 400 // ms between looks at what it wrote
 const MAX_SAID = 64 * 1024
 
-type Runner = (agent: AgentName, folder: string, text: string, on: (e: AgentEvent) => void) => { ended: Promise<End> }
+type Runner = (agent: AgentName, accounts: InUse, folder: string, text: string, on: (e: AgentEvent) => void) => { ended: Promise<End> }
 /** stop: ends the Agent at work, if any. */
 export type Agents = { study: Runner; stop: () => Promise<void> }
 type Tell = (study: Study) => void
@@ -31,6 +31,7 @@ export async function studyVideo(project: string, agent: AgentName, o: { agents:
   const follow = (await readBrief(project))?.follow
   if (!follow) throw new Error('The video to follow is not there any more. Press Back and add it again')
   const file = join(project, follow.file)
+  const accounts = accountsNow() // for all its runs
   let study: Study = { ...NO_STUDY, at: 'measuring', working: true, agent, since: Date.now(), seconds: follow.seconds }
   const say = (more: Partial<Study>) => o.tell((study = { ...study, ...more }))
   const over = () => o.signal.throwIfAborted()
@@ -103,7 +104,7 @@ export async function studyVideo(project: string, agent: AgentName, o: { agents:
         }
         if (news) await keep()
       }
-      const run = o.agents.study(agent, folder, studyPrompt({ todo: todo.map((f) => f.n), of: all.length, wide: m.width > m.height }), (e) => {
+      const run = o.agents.study(agent, accounts, folder, studyPrompt({ todo: todo.map((f) => f.n), of: all.length, wide: m.width > m.height }), (e) => {
         const n = e.kind === 'does' && e.what === 'reads' ? Number(/^(\d+)\.jpg$/.exec(e.file ?? '')?.[1]) : 0
         if (n && !moments.has(n)) say({ looking: n })
       })

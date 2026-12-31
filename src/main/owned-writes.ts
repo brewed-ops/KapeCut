@@ -37,16 +37,17 @@ export const ownCopy = (file: string): boolean => {
  */
 export async function writeAtomic(file: string, data: string | Uint8Array, was?: string) {
   const tmp = `${file}.${process.pid}-${++seq}.tmp`
-  await writeFile(tmp, data)
+  await orGone(tmp, writeFile(tmp, data))
   await orGone(tmp, was === undefined ? move(tmp, file) : moveOver(tmp, file, String(data), was))
 }
 
 /** Renames tmp to its real name with that retry. Given up, it removes tmp (a file or a folder) and throws. */
 export const moveInto = (tmp: string, to: string) => orGone(tmp, move(tmp, to))
-const orGone = (tmp: string, moving: Promise<void>) =>
-  moving.catch(async (e) => {
-    await rm(tmp, { recursive: true, force: true })
-    throw e
+/** Work that makes `made`, which is gone again when it fails. A full disk is said in words for the user. */
+export const orGone = (made: string, work: Promise<void>) =>
+  work.catch(async (e) => {
+    await rm(made, { recursive: true, force: true, maxRetries: 5 }).catch(() => {})
+    throw e.code === 'ENOSPC' ? Object.assign(new Error('The disk is full, so nothing was saved. Make some room, then try again'), { code: e.code }) : e
   })
 
 /** Writes a piece of a video at its place, all of it: a disk that is nearly full may take only a part and say no word. Throws in words for the user. */

@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest'
 import { currentPart, type FilmPart, type PartLane } from '../viewer/parts'
-import { cardAt, clipAt, cuesIn, END, FIRST, handAt, handsThere, LAST, markAt, panOf, planReplay, PLAY_AT, replayAt, tapOf, typing, type Film, type Plan, type Room } from './replay'
+import { cardAt, clipAt, CODE_LEFT, codeUp, cuesIn, END, FIRST, handAt, handsThere, LAST, LINE, markAt, panOf, planReplay, PLAY_AT, replayAt, tapOf, typing, writtenAt, type Film, type Plan, type Room } from './replay'
 import { linesAbout } from './steps'
 import { drawsOf, filmNow, storyOf, withFilm, type History } from './story'
 
@@ -45,8 +45,9 @@ const room = (f: Film, w = 1728, h = 1000): Room => ({
   view: { w, h },
   stage: { x: 400, y: 60, w: 900, h: 506 },
   timeline: { x: 10, y: 640, w: w - 20, h: 340 },
-  left: { x: 10, y: 60, w: 300, h: 560 },
-  right: { x: 1330, y: 60, w: 380, h: 560 },
+  homes: Array.from({ length: 9 }, (_, i) => ({ x: 30, y: 80 + i * 48 })),
+  letter: 6.6,
+  wide: (text) => text.length * 6.2,
   from: [{ x: 160, y: 300 }, { x: 800, y: 760 }, { x: 1500, y: 300 }],
   dock: { x: 200, y: 20 },
   code: { x: 1330, y: 60, w: 380, h: 260 },
@@ -520,7 +521,7 @@ test('a film saved a whole Scene at a time is told as that: a Scene with all tha
 test('no arrow goes to a Part of the list, or a Scene of the Library, that is scrolled out of view', () => {
   const f = FILMS['1 Scene, 19 Parts']
   const spots = (rows: number, tiles: boolean[]) =>
-    planReplay({ ...f, unseen: { clips: [], moves: false, sounds: [], rows, tiles } }).hands.flatMap((h) => h.way.flatMap((l) => (l.to.on === 'panel' ? [l.to] : [])))
+    planReplay({ ...f, unseen: { clips: [], moves: false, sounds: [], rows, tiles, panels: [] } }).hands.flatMap((h) => h.way.flatMap((l) => (l.to.on === 'panel' ? [l.to] : [])))
   expect(spots(Infinity, []).some((s) => s.panel === 'parts' && s.k >= 6)).toBe(true)
   expect(spots(Infinity, []).some((s) => s.panel === 'scenes')).toBe(true)
   const few = spots(6, [true])
@@ -556,7 +557,7 @@ test('of many Parts none is drawn before one of an earlier save, and nothing is 
 test('no arrow goes to a row of the Timeline that is out of view, and nothing is heard there', () => {
   const f = FILMS['1 Scene, 19 Parts']
   const under = f.parts.map((p) => p.lane === 'light')
-  const plan = planReplay({ ...f, unseen: { clips: [false, ...under], moves: true, sounds: [true], rows: 19, tiles: [] } })
+  const plan = planReplay({ ...f, unseen: { clips: [false, ...under], moves: true, sounds: [true], rows: 19, tiles: [], panels: [] } })
   const spots = plan.hands.flatMap((h) => h.way.flatMap((l) => [l.from, l.to]))
   expect(spots.filter((s) => s.on === 'lane' || (s.on === 'clip' && under[s.i - 1]))).toEqual([])
   expect(plan.cues.filter((c) => c.x?.on === 'clip' && under[c.x.i - 1])).toEqual([])
@@ -564,4 +565,44 @@ test('no arrow goes to a row of the Timeline that is out of view, and nothing is
   expect(plan.clips.every((c) => c.land <= LAST)).toBe(true)
   for (const [i, p] of f.parts.entries()) if (under[i]) expect(plan.lines.some((l) => l.did === `${p.label} placed`)).toBe(true)
   expect(plan.steps.some((s) => s.what.endsWith(' light'))).toBe(true)
+})
+
+test('at rest and at work an arrow is at a thing: none is sent to a panel that is not in sight', () => {
+  const f = FILMS['5 Scenes, 30 Parts']
+  const spots = (panels: ('code' | 'motion' | 'light')[], rows: number) =>
+    planReplay({ ...f, unseen: { clips: [], moves: false, sounds: [], rows, tiles: [], panels } }).hands.flatMap((h) => h.way.flatMap((l) => [l.from, l.to]))
+  expect(spots([], 40).some((s) => s.on === 'code')).toBe(true)
+  expect(spots(['code', 'motion', 'light'], 0).filter((s) => s.on === 'code' || (s.on === 'panel' && s.panel !== 'scenes'))).toEqual([])
+})
+
+test('the frame round a Part stays while an arrow rests at it', () => {
+  const f = FILMS['5 Scenes, 30 Parts']
+  const [plan, where] = [planReplay(f), room(f)]
+  for (const h of plan.hands)
+    for (const l of h.way) {
+      const spot = l.from
+      if (l.why !== 'waits' || spot.on !== 'mark') continue
+      const m = plan.marks.find((m) => m.what === spot.what)!
+      for (const at of frames(Math.ceil(l.a), Math.floor(l.b))) expect(markAt(where, f.size, m, at)!.a).toBeGreaterThan(0.9)
+    }
+})
+
+test('an arrow that writes code is at the end of what is written, and at a line in sight when its own has gone up', () => {
+  const f = FILMS['5 Scenes, 30 Parts']
+  for (const high of [260, 80]) {
+    const [plan, where] = [planReplay(f), { ...room(f), code: { x: 1330, y: 60, w: 380, h: high } }]
+    for (const h of plan.hands)
+      for (const l of h.way) {
+        const spot = l.from
+        if (l.to !== spot || spot.on !== 'code') continue
+        for (const at of frames(Math.ceil(l.a), Math.floor(l.b))) {
+          const [up, tip] = [codeUp(plan, spot.scene, at, high), handAt(plan, where, h, at)]
+          if (up % 1) continue // it goes up just now
+          const row = Math.max(spot.row, up)
+          const end = Math.min(where.code.x + where.code.w - 8, where.code.x + CODE_LEFT + writtenAt(plan.code.get(spot.scene)![row], at) * where.letter)
+          expect(Math.abs(tip.x - end), `${l.why} at ${at}`).toBeLessThan(4)
+          expect(Math.abs(tip.y - (where.code.y + (row - up + 0.5) * LINE)), `${l.why} at ${at}`).toBeLessThan(LINE / 2 + 4)
+        }
+      }
+  }
 })

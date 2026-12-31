@@ -45,31 +45,52 @@
 /* Which AI works, beside Start, Study and Ask, and its list (pick-ui.ts). The list lies in the top layer, so no panel cuts it off. */
 .ai-pick { flex: none; min-width: 0; }
 .ai-pick > button { display: flex; align-items: center; gap: 12px; height: 36px; padding: 0 4px; border: 0; border-radius: var(--radius); background: none; color: var(--text); font: 400 13px/var(--lead-label) var(--sans); text-align: left; white-space: nowrap; cursor: pointer; }
-.ai-pick span { display: grid; gap: 2px; }
+.ai-pick > button span { display: grid; gap: 2px; }
 .ai-pick small { color: var(--muted); font-size: 11px; line-height: var(--lead-label); }
-.ai-pick b { font-weight: 600; }
+.ai-pick > button b { max-width: 280px; overflow: hidden; text-overflow: ellipsis; font-weight: 600; }
 .ai-pick u { color: var(--muted); text-underline-offset: 4px; }
 .ai-pick > button:hover u { color: var(--text); }
 .ai-pick > button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-/* A narrow column: the words that are asked need the room, so the control stands in a low row over them. */
-#ask-bar { container-type: inline-size; }
-@container (width < 420px) {
-  #ask-bar .ai-pick { margin-left: auto; }
-  #ask-bar .ai-pick > button, #ask-bar #ask-past { height: 24px; }
-  #ask-bar .ai-pick span { display: flex; align-items: baseline; gap: 6px; }
-  #ask-bar .ai-pick small { font-size: 13px; line-height: var(--lead-label); }
-  #ask-bar #ask-text { flex-basis: calc(100% - 90px); }
-}
-.ai-list { position: fixed; inset: auto; width: 250px; margin: 0; gap: 0; padding: 6px; border-width: 1px; border-radius: var(--radius-float); background: linear-gradient(var(--panel) 0 0), var(--bg); color: var(--text); } /* solid: words lie under it */
+.ai-pick > button svg { display: none; width: 12px; height: 12px; } /* the ask box has it in place of the word */
+.ai-list { position: fixed; inset: auto; width: 290px; max-height: calc(100vh - 16px); overflow-y: auto; margin: 0; gap: 0; padding: 6px; border-width: 1px; border-radius: var(--radius-float); background: linear-gradient(var(--panel) 0 0), var(--bg); color: var(--text); } /* solid: words lie under it */
 .ai-list:not(:popover-open) { display: none; }
 .ai-list [role='menu'] { display: grid; }
 .ai-list [role='menu'] > button { display: grid; grid-template-columns: 16px 1fr auto; align-items: center; gap: 10px; height: 40px; padding: 0 10px; border: 0; border-radius: var(--radius); background: none; color: var(--text); font: 400 14px/var(--lead-label) var(--sans); text-align: left; cursor: pointer; }
 .ai-list [role='menu'] > button:is(:hover, :focus) { background: var(--panel-2); }
 .ai-list svg { width: 16px; height: 16px; color: var(--accent); }
 .ai-list [aria-checked='false'] svg { visibility: hidden; }
+.ai-list [role='menuitem'] { grid-template-columns: 16px 1fr; }
+.ai-list [role='menuitem'] svg { color: var(--muted); }
+.ai-list [role='menuitem'] b { font-weight: 400; }
+.ai-list [role='menuitem'] em { display: none; }
+.ai-list [role='menuitemradio'] + [role='menuitem'] { margin-top: 6px; }
 .ai-list b { font-weight: 600; }
+.ai-list em { max-width: 110px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ai-list em { color: var(--muted); font-size: 13px; font-style: normal; line-height: var(--lead-label); }
+/* What it works with, above the AIs: each row opens a list in the same place. */
+.ai-list [role='menu'] > .way { grid-template-columns: 1fr auto 12px; margin: 0; }
+.ai-list .way em { display: block; max-width: 170px; color: var(--text); }
+.ai-list .way svg { grid-column: 3; grid-row: 1; width: 12px; height: 12px; rotate: -90deg; }
+.ai-list .way b { grid-column: 1; grid-row: 1; color: var(--muted); }
+.ai-list .way em { grid-column: 2; grid-row: 1; }
+.ai-list .way + [role='menuitemradio'] { margin-top: 13px; }
+.ai-list .way + [role='menuitemradio']::before { content: ''; position: absolute; inset: -7px 4px auto; border-top: 1px solid var(--frame); }
+.ai-list .way + [role='menuitemradio'] { position: relative; }
+.ai-list .up svg { width: 12px; height: 12px; justify-self: center; rotate: 90deg; }
+.ai-list [role='menu'] > .up { margin-bottom: 4px; }
+.ai-list .up b { font-weight: 600; }
+.ai-list:not([data-view='ais']) [role='menu'] > button { height: 34px; }
+.ai-list:not([data-view='ais']) [role='menuitemradio'] b { font-weight: 500; }
+.ai-list:not([data-view='ais']) em { max-width: 150px; }
 .ai-list p { margin: 4px 10px 8px; color: var(--muted); font: 400 12px/var(--lead-dense) var(--sans); }
 .ai-list p:empty { display: none; }
 .reads button { padding: 0; border: 0; background: none; color: var(--text); font: inherit; text-decoration: underline; text-underline-offset: 4px; cursor: pointer; }
 .reads button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+/* The accounts in Settings (accounts-ui.ts): the name is a field that looks like the names beside it until it is used. */
+#accounts .row > div:first-child { min-width: 0; }
+#accounts input { width: 220px; max-width: 100%; height: 24px; margin: -4px 0 -3px -8px; padding: 0 7px; border: 1px solid transparent; border-radius: var(--radius); background: none; color: var(--text); font: 500 14px/var(--lead-label) var(--sans); text-align: left; }
+#accounts input:is(:hover, :focus) { border-color: var(--frame); background: var(--panel-2); }
+#accounts input:focus-visible { outline: 1.5px solid var(--accent); outline-offset: 0; }
+#accounts .acts { flex: none; display: flex; align-items: center; gap: var(--control-gap); }
+#accounts em { color: var(--muted); font: 500 var(--control-font)/var(--lead-label) var(--sans); }

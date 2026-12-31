@@ -3,7 +3,7 @@ import type { LookAt, LookBridge } from '../renderer/agent/look-job'
 import type { Seen } from '../renderer/agent/film'
 import type { AheadAnswer, AheadAsk, AheadBridge } from '../renderer/viewer/ahead-job'
 
-// For the two hidden windows: the one that checks the film (src/main/film/look-window.ts) and the one that draws it ahead of Play (src/main/ahead-window.ts).
+// For the hidden windows: the ones that check the film (src/main/film/look-window.ts), draw it ahead of Play (src/main/ahead-window.ts) and make its still for Home (src/main/home/still-window.ts).
 // It runs in their page and in each Scene that opens, before any script of theirs.
 if (process.isMainFrame) {
   // All such a page can say to main. Taken once, before any Scene loads, as in index.ts.

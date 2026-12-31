@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test'
 import { answerSave, launch } from './launch'
-import { pick } from './menu'
+import { crewTab, pick } from './menu'
 import { execFileSync } from 'node:child_process'
 import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -115,7 +115,7 @@ test('the Timeline and the Scenes grid say what each Strip is, with a picture of
   try {
     const strips = page.locator('#strips > div')
     await expect(strips).toHaveCount(5)
-    expect(await strips.evaluateAll((els) => els.map((el) => (el as HTMLElement).title))).toEqual(['b.html, 1.00s', 'a.html, 0.40s, at 2x speed', 'b.html, 0.20s, holds one moment', 'b.html, 1.00s, turned off', 'b.html, 1.00s'])
+    expect(await strips.evaluateAll((els) => els.map((el) => (el as HTMLElement).title))).toEqual(['b, 1.00s\nb.html', 'a, 0.40s, at 2x speed\na.html', 'b, 0.20s, holds one moment\nb.html', 'b, 1.00s, turned off\nb.html', 'b, 1.00s\nb.html'])
     await expect(page.locator('#strips .mark')).toHaveText(['2x', 'Hold'])
     await expect(strips.nth(3)).toBeVisible()
     await expect(page.locator('#scene-list .eyebrow')).toHaveText(['1.00s · 30 F', '0.40s · 12 F', '0.20s · 6 F', '1.00s · Off', '1.00s · 30 F'])
@@ -136,8 +136,8 @@ test('the Timeline and the Scenes grid say what each Strip is, with a picture of
     expect(await page.locator('#moves i').evaluateAll((els) => els.map((el) => (el as HTMLElement).title))).toEqual(['word, 1.10s', 'hit, 1.25s'])
     // Next Scene goes past the one that is off, and back.
     await page.locator('#scene-list li > button:first-child').nth(2).click()
-    for (const [name, frame] of [['Next Scene', 48], ['Previous Scene', 42]] as const) {
-      await pick(page, 'Scene', name)
+    for (const [name, frame] of [['Next clip', 48], ['Previous clip', 42]] as const) {
+      await pick(page, 'Clip', name)
       await expect(page.locator('#frame-no')).toHaveText(`F ${frame}`)
     }
   } finally {
@@ -153,6 +153,7 @@ test('a Note stays on its moment while the film is cut, and says so once that mo
   try {
     const row = page.locator('#note-list li')
     const jump = async (frame: number) => {
+      await crewTab(page, 'Notes')
       await expect.poll(async () => (await row.locator('.jump').click(), page.locator('#frame-no').textContent())).toBe(`F ${frame}`)
       await expect(page.locator('#marks .pin')).toHaveCount(1)
     }
@@ -164,7 +165,7 @@ test('a Note stays on its moment while the film is cut, and says so once that mo
     cut({ file: 'a.html', to: 0.5 }, 'b.html', { file: 'a.html', from: 1.5 })
     await expect(row).toContainText('this moment is cut out')
     cut({ file: 'a.html', off: true }, 'b.html')
-    await expect(row).toContainText('its Scene is turned off')
+    await expect(row).toContainText('its clip is turned off')
     cut('b.html', 'a.html')
     await expect(row).not.toHaveClass(/flagged/)
     await jump(60)
@@ -198,7 +199,7 @@ test('reordering and deleting keep every entry whole, and a page stays while ano
     await page.locator('#scene-list li > button:first-child').nth(1).focus()
     await page.keyboard.press('Alt+ArrowLeft')
     await expect.poll(() => scenesOf(dir)).toEqual([CUT, 'b.html', HELD, OFF])
-    await expect(page.locator('#strips > div').first()).toHaveAttribute('title', /^a\.html, 0\.60s/)
+    await expect(page.locator('#strips > div').first()).toHaveAttribute('title', /^a, 0\.60s/)
     await page.locator('#scene-list > li').nth(1).hover()
     await page.locator('#scene-list > li').nth(1).locator('.del').click()
     await page.locator('#delete-scene-ok').click()

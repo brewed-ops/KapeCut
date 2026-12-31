@@ -53,6 +53,13 @@ test('a page is in hand from its beginning until it is there; a command and a th
   expect(sceneOf(makes, [...SCENES, 'scenes/new.html'])).toBe('scenes/new.html') // until the film has it
 })
 
+test('it goes to the Scene it looks at, and rests where it was while it is on the web', () => {
+  const drew = [{ kind: 'started' }, does('writes', 'scenes/first-pour.html')] as AgentEvent[]
+  expect(hear(...drew, { kind: 'does', what: 'sees', file: 'scenes/basil.html' })).toMatchObject({ bench: basil, last: 'scenes/basil.html' })
+  for (const web of [{ what: 'opens', file: 'brewedops.com' }, { what: 'searches', file: null }, { what: 'gets', file: 'page.html' }] as const)
+    for (const kind of ['does', 'begins'] as const) expect(hear(...drew, { kind, ...web })?.bench).toEqual({ on: 'scene', file: 'scenes/first-pour.html' })
+})
+
 test('words and signs of life move nothing', () => {
   const work = hear({ kind: 'started' }, does('reads', 'footage/a.jpg'), { kind: 'begins', what: 'writes', file: 'scenes/basil.html' })!
   for (const e of [{ kind: 'alive' }, { kind: 'thought', text: 'First pour is next' }, { kind: 'waits', why: 'busy' }]) expect(heardWork(work, { run: 1, n: 9, at: 9, agent: 'claude', ...e } as AgentNews, SCENES)).toBe(work)

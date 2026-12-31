@@ -1,8 +1,9 @@
 import type { Beat } from './events'
 import type { Mix } from './joins'
+import type { OverFilm } from './effects'
 import type { Part } from './parts'
 import type { SceneEntry } from './project'
-import { sceneLayout, type SceneState } from './scene-layout'
+import { sceneLayout, type Drawn, type SceneState } from './scene-layout'
 import { fileOf, stripOf } from './strips'
 
 /** A Scene's page as it is needed here (scene-frame.ts has the real one). It says itself why something in it failed. */
@@ -25,8 +26,8 @@ export type Scene<P extends ScenePage = ScenePage> = { file: string; page: P; v:
 type Moment = { scene: number; file: string; sceneTime: number }
 /** What the Stage is to show: Project time t, or the moment of `peek`. */
 export type Shown<P extends ScenePage> = { t: number; slot: Scene<P>; scene: number; sceneTime: number }
-/** What lies over the page on the Stage: a join, or a picture that was drawn ahead. */
-type Over = 'join' | 'ahead' | undefined
+/** What lies over the page on the Stage: a picture made of the Scenes' own (a join, effects), or one that was drawn ahead. */
+type Over = 'mixed' | 'ahead' | undefined
 
 /** What the pages need of the transport: it holds the playhead, and stands still while they load. */
 type Playhead = { readonly time: number; readonly reloading: boolean; reload(open: (t: number) => Promise<{ total: number }>): Promise<void> }
@@ -39,8 +40,10 @@ type Options<P extends ScenePage, Picture> = {
   page: (file: string) => P
   /** All a Scene is drawn from besides its file, in one text: hand edits and captions. */
   given: (file: string) => string
-  /** Draws a join from the pages; of its picture's life only the task it resolves in is sure. */
-  mix: (mix: Mix, page: (file: string) => { page: P; renderAt: (t: number) => Promise<void> }) => Promise<Picture>
+  /** The effects over stretches of the film as they are now. */
+  over?: () => readonly OverFilm[]
+  /** Draws a Frame that is more than one Scene's own picture from the pages; of its life only the task it resolves in is sure. */
+  mix: (drawn: Drawn, page: (file: string) => { page: P; renderAt: (t: number) => Promise<void> }) => Promise<Picture>
   /** Puts this page on the Stage, with the picture over it if there is one. */
   stage: (page: P, picture?: Picture) => void
   /** The Stage is not the film's now: nothing is drawn. */
@@ -60,7 +63,7 @@ export class SceneThrew extends Error {}
  * The pages of the film's Scenes: in which order they load and draw, what the Stage shows, and whether the picture is there. One thing at a time holds the
  * pages; what asks for them meanwhile waits for its turn. No DOM in here.
  */
-export function createScenePages<P extends ScenePage, Picture>({ tr, fps, scenes, page, given, mix: drawJoin, stage, taken, ahead, take }: Options<P, Picture>) {
+export function createScenePages<P extends ScenePage, Picture>({ tr, fps, scenes, page, given, over: stretches = () => [], mix: drawMixed, stage, taken, ahead, take }: Options<P, Picture>) {
   // shortcut: every Scene page stays loaded, so the next one is always preloaded; keep only current + next if long Projects use too much memory.
   const slots = new Map<string, Scene<P>>()
   let laid = scenes
@@ -81,6 +84,7 @@ export function createScenePages<P extends ScenePage, Picture>({ tr, fps, scenes
   let drawing: Promise<unknown> = Promise.resolve() // the last picture asked for, there or not
   let alone: Promise<unknown> = Promise.resolve() // the last one of a single Scene
   let mixing: { since: number } | undefined // the join that is being drawn
+  let bare = false // the Stage shows the film without effects and colour
   let next: number | undefined // the time asked for meanwhile, the newest
   // What a page's canvas shows, unless that is not known; and which draw was its last
   const canvases = new WeakMap<Scene<P>, { at?: number; given?: string; asked?: object }>()
@@ -90,7 +94,7 @@ export function createScenePages<P extends ScenePage, Picture>({ tr, fps, scenes
   const tell = <T>(list: ((what: T) => void)[], what: T) => list.forEach((hear) => hear(what))
 
   const states = (scenes: SceneEntry[] = laid): SceneState[] => scenes.map((entry) => ({ ...stripOf(entry), total: slots.get(fileOf(entry))?.total, error: slots.get(fileOf(entry))?.error }))
-  const retime = () => (layout = sceneLayout(states(), fps))
+  const retime = () => (layout = sceneLayout(states(), fps, stretches()))
   const at = (t: number) => {
     const { scene, file, sceneTime } = layout.locate(t)
     return { scene, sceneTime, slot: slots.get(file!)! }
@@ -144,8 +148,8 @@ export function createScenePages<P extends ScenePage, Picture>({ tr, fps, scenes
     mixing = next = undefined
     alone = Promise.resolve()
   }
-  /** Draws the two moments of a join as one picture, one at a time: a time asked for meanwhile is drawn once this one is done. */
-  const drawMix = async (mix: Mix, t: number, me: number, under: Scene<P>): Promise<unknown> => {
+  /** Draws a join, or a Scene with effects, as one picture, one at a time: a time asked for meanwhile is drawn once this one is done. */
+  const drawMix = async (drawn: Drawn, t: number, me: number, under: Scene<P>): Promise<unknown> => {
     let last = { slot: under, at: 0 }
     const mine = (mixing = { since: performance.now() })
     const going = () => {
@@ -153,7 +157,7 @@ export function createScenePages<P extends ScenePage, Picture>({ tr, fps, scenes
     }
     try {
       await alone // an async Scene may still draw what it was asked for before
-      const picture = await drawJoin(mix, (file) => {
+      const picture = await drawMixed(drawn, (file) => {
         going()
         const slot = slots.get(file)!
         last = { slot, at: 0 }
@@ -162,8 +166,8 @@ export function createScenePages<P extends ScenePage, Picture>({ tr, fps, scenes
       mixing = undefined
       // One that is late still shows while the next is on its way, or a slow Scene would show nothing of its join.
       if ((me === draws || next !== undefined) && inFilm(under) && !taken()) {
-        stand(under, picture, 'join')
-        passed(t, [mix.out, mix.in].flatMap(({ file }) => slots.get(file) ?? []), mix)
+        stand(under, picture, 'mixed')
+        passed(t, Object.values(drawn.pictures).flatMap(({ file }) => slots.get(file) ?? []), drawn.mix)
       }
     } catch (e) {
       if (mixing !== mine) return
@@ -197,25 +201,31 @@ export function createScenePages<P extends ScenePage, Picture>({ tr, fps, scenes
     own++
     return drawOwn(now, me, ends)
   }
+  /** The Frame without effects and colour: a join still is one. */
+  const plainly = (t: number): Drawn | undefined => {
+    const drawn = layout.drawnAt(t)
+    const own = ({ scene, file, sceneTime }: Drawn['pictures']['in']) => ({ scene, file, sceneTime, effects: [] })
+    return drawn?.mix && { mix: drawn.mix, pictures: { out: own(drawn.pictures.out!), in: own(drawn.pictures.in) }, over: [] }
+  }
   const drawOwn = ({ t, slot, sceneTime }: Shown<P>, me: number, ends: boolean): unknown => {
     if (mixing && performance.now() - mixing.since < MIX_LIMIT) return void (next = t)
     if (mixing) dropMix()
-    const mix = held && slots.has(held.file) ? undefined : layout.mixAt(t)
-    if (mix) return drawMix(mix, t, me, slot)
+    const drawn = held && slots.has(held.file) ? undefined : bare ? plainly(t) : layout.drawnAt(t)
+    if (drawn) return drawMix(drawn, t, me, slot)
     // Only the newest draw decides whether there is a Scene error: an older one landing late says nothing about the Frame on screen.
     const threw = (e: unknown) => {
       if (me === draws) failed(slot, sceneTime, e)
       throw new SceneThrew()
     }
-    let drawn: unknown
+    let later: unknown
     try {
       // A load ends with a draw of the Frame on screen. A Scene can take the graphics card half a second for it, which stops every window: never for the same picture.
       const has = canvases.get(slot)
-      drawn = ends && slot === on && has?.at === sceneTime && has.given === given(slot.file) ? undefined : draw(slot, sceneTime)
+      later = ends && slot === on && has?.at === sceneTime && has.given === given(slot.file) ? undefined : draw(slot, sceneTime)
     } catch (e) {
       threw(e)
     }
-    const done = Promise.resolve(drawn).then(() => {
+    const done = Promise.resolve(later).then(() => {
       if (me !== draws || !inFilm(slot)) return
       stand(slot)
       passed(t, [slot])
@@ -320,6 +330,17 @@ export function createScenePages<P extends ScenePage, Picture>({ tr, fps, scenes
       try {
         await pages.show(tr().time)
       } catch {}
+    },
+    /** Lays the film out with these entries, which differ in their effects and colours only, for as long as the user tries them: nothing is loaded. */
+    dress(scenes: SceneEntry[]) {
+      laid = scenes
+      retime()
+      return pages.again()
+    },
+    /** The film without effects and colour, for as long as the user holds the button. */
+    bare(on: boolean) {
+      bare = on
+      return pages.again()
     },
     /** What the Stage shows in place of the playhead's Frame, from the next draw on; null: that again. */
     peek: (moment: Moment | null) => void (held = moment),

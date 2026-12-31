@@ -6,8 +6,10 @@ import { stillOf } from '../files/files-ui'
 import { isSpoken, progressSays, unseenSays, type Asset, type Clip, type FootageProgress, type Into, type Own, type Taken } from '../footage/footage'
 import { captionsQuestion } from '../captions/ask-ui'
 import { icon, type IconName } from '../icons'
-import { focusFirst, provide } from '../menus/commands'
+import { focusFirst, menusChanged, provide } from '../menus/commands'
 import { waitTools } from '../video-tools/video-tools-ui'
+import { pickedSays, type Voice } from '../voice/voice'
+import { pickVoice } from '../voice/voice-ui'
 import { projectUrl } from '../viewer/project'
 import { MAX_NOTES, type Brief, type Followed, type Way } from './brief'
 import { boxFor, detailSays, isLink, isVideo, lengthSays, refusedSays, scratchSays, TAPS, whySays, withTap } from './follow'
@@ -36,8 +38,8 @@ const PAGE_BOXES = `
 const KIND_ICON: Record<'video' | Asset['kind'], IconName> = { video: 'video', image: 'image', sound: 'music-note-2', font: 'document' }
 /** What is not the same for the two ways in. */
 const SAYS = {
-  follow: { title: 'Drop in a video and your files.', footage: BOXES.footage.text, notes: 'Anything it should remember. For example: my shop is called Kape Corner, use brown and cream, end with our phone number.' },
-  scratch: { title: 'What is your video about?', footage: 'Photos, logo, music, clips. Only if you have some.', notes: 'Say it the way you would tell a friend.' },
+  follow: { title: 'Drop in a video and your files.', footage: BOXES.footage.text, notes: 'Anything it should remember. For example: my shop is called Kape Corner, use the logo from our website, end with our phone number.' },
+  scratch: { title: 'What is your video about?', footage: 'Photos, logo, music, clips. Only if you have some.', notes: 'Say it the way you would tell a friend. Your AI can look things up on the web.' },
 }
 const PAGE = `
   <h2 id="follow-title" tabindex="-1"></h2>
@@ -50,6 +52,7 @@ const PAGE = `
         <h3 id="taps-title">Not sure what to write? Tap one.</h3>
         <div class="taps" role="group" aria-labelledby="taps-title"></div>
       </div>
+      <div class="speaks" role="group" aria-label="Voice"><p id="voice-now"></p><button id="voice-pick"></button></div>
       <div class="look" role="group" aria-label="Look"><img alt="" hidden /><p id="look-text"></p><button id="look-pick"></button><button id="look-none">Let your AI pick</button></div>
     </div>
     <p class="under">Somebody else’s video? Using it is up to you.</p>
@@ -278,7 +281,7 @@ export function wireFollow(o: { back: () => unknown; study: () => Promise<boolea
   const drop = (into: Into, files: File[]) => files.length && void add({ into, what: files, name: files.length === 1 ? files[0].name : `${files.length} files` })
   const pick = async (into: Into) => {
     const picked = await kapecut.footage.pick(into).catch((e) => void ((said[into] = `${errorText(e)}.`), draw()))
-    if (picked) void add({ into, what: picked, name: picked.name })
+    if (picked) await add({ into, what: picked, name: picked.name })
   }
   /** file: which one of the user's own; none: what is still coming in. */
   const move = async (id: Into, file = id === 'follow' ? follow?.file : undefined) => {
@@ -374,6 +377,7 @@ export function wireFollow(o: { back: () => unknown; study: () => Promise<boolea
     screen.hidden = !on
     screen.classList.toggle('open', on)
     play()
+    menusChanged() // Voice in the Sound menu is of this screen
   }
   screen.querySelector('.back')!.addEventListener('click', () => (leave(), o.back()))
   /** Off to somewhere else: a Start that still waits for the files does not happen. */
@@ -384,6 +388,29 @@ export function wireFollow(o: { back: () => unknown; study: () => Promise<boolea
     captions.leave()
     show(false)
   }
+
+  // ---- who speaks (ADR 0030)
+
+  let voice: Voice | null = null
+  const drawVoice = () => {
+    $('voice-now').textContent = pickedSays(voice)
+    $('voice-pick').textContent = voice && voice.by !== 'none' ? 'Change' : 'Add a voice'
+    $('voice-pick').setAttribute('aria-label', voice && voice.by !== 'none' ? 'Change the voice' : 'Add a voice')
+  }
+  const askVoice = async () => {
+    const picked = await pickVoice(false)
+    if (!picked) return
+    voice = picked
+    drawVoice()
+    await tell({ way })
+    if (picked.by !== 'me' || files.some(isSpoken)) return
+    // Their recording is a file of theirs like any other: all that is new is that it is asked for here, and that it is no music.
+    const had = files.map((f) => f.file)
+    await pick('footage')
+    const mine = files.filter((f) => f.kind === 'sound' && !had.includes(f.file))
+    for (const file of mine) if (!isSpoken(file)) await sayVoice(file, true)
+  }
+  $('voice-pick').addEventListener('click', () => void askVoice())
 
   // ---- from scratch: taps, a look, Start
 
@@ -461,6 +488,7 @@ export function wireFollow(o: { back: () => unknown; study: () => Promise<boolea
 
   return {
     showing: () => !screen.hidden,
+    voice: askVoice,
     hide: leave,
     /** Shows it as it was left. looked: back from the wall. */
     async open(to: Extract<Way, 'follow' | 'scratch'>, looked = false) {
@@ -484,6 +512,8 @@ export function wireFollow(o: { back: () => unknown; study: () => Promise<boolea
       if (!wrong) notes.value = brief?.notes ?? ''
       notes.readOnly = false
       captions.set(brief?.captions)
+      voice = brief?.voice ?? (await kapecut.settings.get().catch(() => null))?.voice ?? null
+      drawVoice()
       draw()
       if (way === 'follow') await tell({ way })
       else if (brief && brief.way !== way) await tell({ way })

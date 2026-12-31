@@ -1,4 +1,5 @@
 import { asked, labelOf } from '../agent/run-ui'
+import { otherAccounts } from '../connect/accounts-ui'
 import { lastedSays, nextAfter } from '../agent/run-view'
 import { setRunning } from '../agent/status-ui'
 import { kapecut } from '../bridge'
@@ -149,7 +150,14 @@ export function wireStudy(o: { back: () => unknown; start: () => Promise<boolean
     light()
     drawFound()
 
-    const ways = end && end.kind !== 'done' ? nextAfter(end, !!study.agent && !!otherReady(ais(), study.agent)).map((n) => ({ n, label: labelOf(n, study.agent!) })) : []
+    const accounts = end && study.agent ? otherAccounts(study.agent, end) : []
+    const ways =
+      end && end.kind !== 'done'
+        ? [
+            ...accounts.map(({ label, press }) => ({ label, go: async () => begin(await press()) })),
+            ...nextAfter(end, !!study.agent && !!otherReady(ais(), study.agent)).filter((n) => n !== 'another' || !accounts.length).map((n) => ({ label: labelOf(n, study.agent!), go: () => begin(asked(n, study.agent!, end)) })),
+          ]
+        : []
     const next = working ? 'stop' : at === 'done' ? 'start' : ways.length ? ways.map((w) => w.label).join(' ') : study.wrong ? 'again' : 'go-on'
     if (acts.dataset.next === next) return
     const focused = acts.contains(document.activeElement)
@@ -171,7 +179,7 @@ export function wireStudy(o: { back: () => unknown; start: () => Promise<boolean
         : at === 'done'
           ? [button('Start', film_)]
           : ways.length
-            ? ways.map(({ n, label }, i) => button(label, () => begin(asked(n, study.agent!, end!)), i > 0))
+            ? ways.map(({ label, go }, i) => button(label, go, i > 0))
             : [button(study.wrong ? 'Try again' : 'Go on', () => begin())]),
     )
     if (focused) acts.querySelector('button')!.focus() // the one that had it is gone

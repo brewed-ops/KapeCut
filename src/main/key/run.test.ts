@@ -80,7 +80,7 @@ test('each no of a service ends the run in words for the user, and never with th
     [400, google, { kind: 'needs-sign-in' }],
     [400, { code: 'invalid-argument', error: 'Incorrect API key provided: ab***' }, { kind: 'needs-sign-in' }],
     [402, { error: { message: 'Insufficient Balance' } }, { kind: 'plan-used-up', message: expect.stringContaining('no credit left at DeepSeek') }],
-    [429, { error: { message: 'Quota exceeded for metric: GenerateRequestsPerDayPerProject' } }, { kind: 'plan-used-up', message: expect.stringContaining('for now') }],
+    [429, { error: { message: 'Quota exceeded for metric: GenerateRequestsPerDayPerProject' } }, { kind: 'plan-used-up', message: expect.stringContaining('over for today') }],
     [404, { error: { message: 'The model `x` does not exist' } }, { kind: 'failed', reason: 'settings' }],
     [400, { error: `Something else ${KEY}` }, { kind: 'failed', reason: 'crashed', detail: 'Something else [hidden]' }],
   ]
@@ -131,9 +131,62 @@ test('Stop ends it at once, in an answer and in a wait, and nothing is heard aft
   expect(heard.at(-1)).toMatchObject({ reason: 'stopped' })
 })
 test('one that never stops working is stopped', async () => {
-  await serve([uses([['Glob', { pattern: '*' }]])])
+  await serve((_b, n) => uses([['Write', { file_path: 'a.html', content: `${n}` }]]))
   expect(await run().ended).toMatchObject({ kind: 'failed', reason: 'crashed' })
   expect(chat.asked.length).toBe(250)
+})
+const cut = (reply: Reply) => [...(reply as object[]).slice(0, -1), { choices: [{ index: 0, delta: {}, finish_reason: 'length' }] }]
+test.each([
+  ['a thought and not a word', () => cut(says('', { reasoning_content: 'hm' }))],
+  ['half a page', () => cut(uses([['Write', '{"file_path":"scene-1.html","content":"<p>one']]))],
+])('a model whose answers are cut off is asked three times, not 250, and the user is told to take another: %s', async (_what, reply) => {
+  await serve(reply)
+  expect(await run().ended).toMatchObject({ kind: 'failed', reason: 'settings', message: expect.stringMatching(/deepseek-flash.* are too short for a film.*Use another AI/) })
+  expect(chat.asked.length).toBe(3)
+})
+test.each([
+  ['the same call that fails', () => uses([['Edit', { file_path: 'a.html', old_string: 'x', new_string: 'y' }]])],
+  ['an edit that never fits, in other words each time', (n: number) => uses([['Edit', { file_path: 'a.html', old_string: `x${n}`, new_string: 'y' }]])],
+  ['the same file', () => uses([['Read', { file_path: 'a.html' }]])],
+  ['two pages written over and over', (n: number) => uses([['Write', { file_path: 'b.html', content: `${n % 2}` }]])],
+])('a model that goes round and gets nothing done is stopped soon: %s', async (_what, reply) => {
+  writeFileSync(join(project, 'a.html'), 'one')
+  await serve((_b, n) => reply(n))
+  expect(await run().ended).toMatchObject({ kind: 'failed', reason: 'settings', message: expect.stringContaining('again and again') })
+  expect(chat.asked.length).toBeLessThan(10)
+})
+test('one that fails now and then, reads again and gets on is left to it', async () => {
+  writeFileSync(join(project, 'a.html'), 'one')
+  const read = uses([['Read', { file_path: 'a.html' }]])
+  const wrong = uses([['Edit', { file_path: 'a.html', old_string: 'two', new_string: 'x' }]])
+  await serve((_b, n) => (n === 24 ? says('Done') : [read, wrong, read, wrong, read, uses([['Write', { file_path: 'b.html', content: `${n}` }]])][n % 6]))
+  expect(await run().ended).toEqual({ kind: 'done' })
+})
+test('what was taken out to make room may be opened again, but not for ever', async () => {
+  for (const f of ['a.txt', 'b.txt']) writeFileSync(join(project, f), f.repeat(200))
+  const full = { choices: [], usage: { prompt_tokens: 200_000, completion_tokens: 1 } }
+  const reads = (n: number) => [...uses([['Read', { file_path: n % 2 ? 'a.txt' : 'b.txt' }]]), full]
+  await serve((_b, n) => reads(n))
+  expect(await run().ended).toMatchObject({ kind: 'failed', reason: 'settings' })
+  expect(chat.asked.length).toBeGreaterThan(8)
+  expect(chat.asked.length).toBeLessThan(20)
+})
+test('two calls with ids of their own under one index are two calls; pieces without a name belong to the one before', async () => {
+  const piece = (id: string, more: object) => ({ choices: [{ index: 0, delta: { tool_calls: [{ index: 0, id, type: 'function', function: more }] }, finish_reason: null }] })
+  const write = (file: string) => JSON.stringify({ file_path: file, content: 'x' })
+  await serve([[piece('a', { name: 'Write', arguments: write('one.html') }), piece('b', { name: 'Write', arguments: write('two.html').slice(0, 9) }), piece('c', { arguments: write('two.html').slice(9) }), { choices: [{ index: 0, delta: {}, finish_reason: 'tool_calls' }] }], says('Done')])
+  await run().ended
+  expect(['one.html', 'two.html'].map((f) => existsSync(join(project, f)))).toEqual([true, true])
+})
+test('Gemini’s free use of the day is over: said at once, with no wait', async () => {
+  // The day is named only in error.details, in the quotaId
+  const body = (quotaId: string) => [{ error: { code: 429, status: 'RESOURCE_EXHAUSTED', message: 'You exceeded your current quota, please check your plan and billing details.', details: [{ '@type': 'type.googleapis.com/google.rpc.Help' }, { '@type': 'type.googleapis.com/google.rpc.QuotaFailure', violations: [{ quotaId, quotaValue: '20' }] }] } }]
+  await serve([{ status: 429, body: body('GenerateRequestsPerDayPerProjectPerModel-FreeTier') }], { service: 'gemini' })
+  expect(await run().ended).toMatchObject({ kind: 'plan-used-up', message: 'Your free use of Gemini is over for today. Go on tomorrow, or use another AI.' })
+  expect([chat.asked.length, pauses]).toEqual([1, []])
+  await chat.close()
+  await serve([{ status: 429, body: body('GenerateRequestsPerMinutePerProjectPerModel-FreeTier') }, says('Done')], { service: 'gemini' })
+  expect(await run().ended).toEqual({ kind: 'done' })
 })
 test('the key is not sent on to another address', async () => {
   const other = await standInChat(() => says('Done'))
@@ -166,4 +219,17 @@ test('what a service means by its words', () => {
   expect(why(400, { message: 'model `x` is invalid' })).toBe('model')
   expect(why(418, 'odd')).toBe('unknown')
   expect(wordsOf('<html><b>Bad</b> gateway</html>')).toBe('Bad gateway')
+})
+
+test('KapeCut’s own tools: done by it and not told twice, the same page again and again ends the run, and a study has none', async () => {
+  const did: string[] = []
+  const hands = async (name: string) => (did.push(name), { text: `page ${did.length}`, ok: true }) // never the same words, as a page's marks differ
+  await serve((_b, n) => (n < 20 ? uses([['open_page', { url: 'https://coffee.test/' }]]) : says('Done')))
+  expect(await run({ hands }).ended).toMatchObject({ kind: 'failed', reason: 'settings' })
+  expect(did.length).toBeLessThan(9)
+  expect(heard.filter((e) => e.kind === 'does')).toEqual([])
+  await chat.close()
+  await serve([says('Done')])
+  await run({ job: 'study' }).ended
+  expect(JSON.stringify(chat.asked[0].body)).not.toContain('open_page')
 })

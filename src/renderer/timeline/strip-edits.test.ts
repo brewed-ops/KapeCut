@@ -1,8 +1,8 @@
 import { describe, expect, test } from 'vitest'
-import { plainEntry, type SceneEntry } from '../viewer/strips'
+import { plainEntry, readStrip, type SceneEntry, type Strip } from '../viewer/strips'
 import { sceneLayout } from '../viewer/scene-layout'
 import { stripOf } from '../viewer/strips'
-import { atSpeed, followed, heldAt, lasting, reach, speedReach, split, trimmed, withEdge } from './strip-edits'
+import { atSpeed, heldAt, lasting, reach, speedReach, split, trimmed, withEdge } from './strip-edits'
 
 const FPS = 30
 const TOTAL = 2
@@ -79,11 +79,6 @@ test('a Strip its Scene got too short for can be pulled back into it, and its wr
   expect(moments(end({ file: 'a.html', from: 1, to: 3 }, -3))).toHaveLength(27)
 })
 
-test('what follows moves with the film: from the edit on, never before it', () => {
-  expect(followed([0, 0.9, 1, 1.4, 3], { at: 1, by: 0.5 })).toEqual([0, 0.9, 1.5, 1.9, 3.5])
-  expect(followed([0, 0.9, 1, 1.2, 1.5, 3], { at: 1, by: -0.5 })).toEqual([0, 0.9, 1, 1, 1, 2.5]) // inside what was taken out: at the cut
-})
-
 test('a drag that began before a save sets its own end only', () => {
   const like = trimmed('a.html', TOTAL, FPS, 'start', 6)
   expect(withEdge({ file: 'a.html', to: 1.5, speed: 2 }, like, 'start')).toEqual({ file: 'a.html', from: 0.2, to: 1.5, speed: 2 })
@@ -133,4 +128,24 @@ test('a hold goes in at a Frame: the film shows that Frame longer, and is otherw
   const join = { kind: 'fade' as const, length: 0.2 }
   expect(heldAt({ file: 'a.html', speed: 2, join }, TOTAL, FPS, 0, 1)!.strips).toEqual([{ file: 'a.html', hold: 0, length: 1, join }, { file: 'a.html', speed: 2 }]) // it comes in as the Scene did
   expect(heldAt({ file: 'a.html', hold: 1, length: 1 }, TOTAL, FPS, 5, 1)).toBeUndefined()
+})
+
+describe('a Strip with an effect that was trimmed past it stays one KapeCut can read', () => {
+  const good = (list: Strip[]) => list.forEach((s, i) => expect(() => readStrip(s, i), JSON.stringify(s)).not.toThrow())
+  const [early, late]: Strip[] = [
+    trimmed({ file: 'a.html', effects: [{ kind: 'shake', to: 1 }, { kind: 'zoom-in', to: 1 }] }, 10, FPS, 'start', 60), // over before what plays
+    trimmed({ file: 'a.html', effects: [{ kind: 'zoom-in', from: 6 }, { kind: 'blur', from: 6 }] }, 10, FPS, 'end', -180), // it would come after it
+  ]
+  test('after Split', () => [early, late].forEach((s) => good(split(s, 10, FPS, 60)!)))
+  test('after Hold picture', () => [early, late].forEach((s) => good(heldAt(s, 10, FPS, 60, 1)!.strips)))
+  test('and what is trimmed off comes back with its effect', () => {
+    const [one] = split(early, 10, FPS, 60)!
+    expect(plainEntry(trimmed(one, 10, FPS, 'start', -60))).toMatchObject({ effects: [{ kind: 'shake', to: 1 }, { kind: 'zoom-in', to: 1 }] })
+  })
+})
+
+test('a held picture has the colour and the effects of the clip around it', () => {
+  const { strips, hold } = heldAt({ file: 'a.html', color: { look: 'warm-day' }, effects: [{ kind: 'vignette' }] }, 10, FPS, 60, 1)!
+  expect(strips.map((s) => s.color)).toEqual(Array(3).fill({ look: 'warm-day' }))
+  expect(strips[hold].effects).toMatchObject([{ kind: 'vignette' }])
 })

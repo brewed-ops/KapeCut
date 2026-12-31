@@ -1,3 +1,4 @@
+import { clipName } from '../viewer/clip-name'
 import { frameAt, frameCount, tidyFine } from '../viewer/project-time'
 import { fileOf, plainEntry, playStrip, stripOf, type SceneEntry, type Strip } from '../viewer/strips'
 import type { Row } from './film-edits'
@@ -20,7 +21,7 @@ export type Adjust = {
 /** Why this Strip cannot be worked on; '' when it can. */
 const wrong = (entry: SceneEntry, total: number | undefined, fps: number) => {
   const strip = stripOf(entry)
-  if (total === undefined) return `${strip.file} has not opened, so it cannot be adjusted yet`
+  if (total === undefined) return `${clipName(strip.file)} has not opened, so it cannot be adjusted yet`
   return strip.hold === undefined && !playStrip(strip, total, fps).speed ? `${strip.file} got shorter than this piece of it. Pull its start back first` : ''
 }
 
@@ -52,7 +53,7 @@ function slip(entry: SceneEntry, total: number, fps: number) {
 export function adjust(how: How, scenes: readonly SceneEntry[], rows: readonly Row[], i: number, fps: number, edge: Edge = 'end'): Adjust | string {
   const inFilm = (j: number) => rows[j].end > rows[j].start
   const file = fileOf(scenes[i])
-  if (!inFilm(i)) return stripOf(scenes[i]).off ? `${file} is turned off. Turn it on first, then try again` : `${file} has no Frames, so there is nothing to adjust`
+  if (!inFilm(i)) return stripOf(scenes[i]).off ? `${clipName(file)} is turned off. Turn it on first, then try again` : `${clipName(file)} has no Frames, so there is nothing to adjust`
   const places = [...scenes.keys()].filter(inFilm)
   const at = places.indexOf(i)
   const own = wrong(scenes[i], rows[i].total, fps)
@@ -79,7 +80,7 @@ export function adjust(how: How, scenes: readonly SceneEntry[], rows: readonly R
   const right = slides || edge === 'end' ? places[at + 1] : i
   if (left === undefined || right === undefined) {
     const which = left === undefined ? 'first' : 'last'
-    return `${file} is the ${which} Scene of the film, so ${slides ? 'it cannot slide between two others' : 'there is no cut to roll here'}`
+    return `${clipName(file)} is the ${which} clip of the film, so ${slides ? 'it cannot slide between two others' : 'there is no cut to roll here'}`
   }
   const why = (slides && rows[i].total === undefined && own) || wrong(scenes[left], rows[left].total, fps) || wrong(scenes[right], rows[right].total, fps)
   if (why) return why

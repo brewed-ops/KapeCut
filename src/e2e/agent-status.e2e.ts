@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test'
 import { launch } from './launch'
-import { item, open, pick, startWithoutStyle } from './menu'
+import { connectRow, item, open, pick, startWithoutStyle } from './menu'
 import { mkdirSync, mkdtempSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
@@ -46,14 +46,15 @@ test('a save alone does not connect; the handshake turns the pill active, deleti
     await expect(pill).toBeVisible()
     await expect(pill).toHaveText('AI not connected')
 
+    await page.locator('#files-all').click() // a text is among all the files
     writeFileSync(join(dir, 'later.txt'), 'x')
     await expect(page.locator('#file-list [data-file="later.txt"]')).toBeVisible()
     await expect(pill).toHaveText('AI not connected') // activity alone never connects
-    await expect(page.getByRole('button', { name: 'Connect my AI program' })).toBeVisible()
+    await connectRow(page)
+    await page.keyboard.press('Escape')
 
     handshake(dir)
     await expect(pill).toHaveText('AI active')
-    await expect(page.locator('#connect')).toBeHidden() // connected: the button gives the Stage back, the Crew menu copies again
     await app.evaluate(({ clipboard }) => clipboard.writeText(''))
     await pick(page, 'Crew', 'AI program connected, copy again') // the same copy as before
     await expect(page.locator('#toast')).toBeVisible()
@@ -61,7 +62,8 @@ test('a save alone does not connect; the handshake turns the pill active, deleti
 
     rmSync(join(dir, HANDSHAKE))
     await expect(pill).toHaveText('AI not connected')
-    await expect(page.getByRole('button', { name: 'Connect my AI program' })).toBeVisible()
+    await connectRow(page)
+    await page.keyboard.press('Escape')
     handshake(dir)
     await expect(pill).toHaveText('AI active')
     renameSync(join(dir, '.kapecut'), join(dir, '.gone')) // the folder goes (Explorer's delete is a move): one event, '.kapecut'

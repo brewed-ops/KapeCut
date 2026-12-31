@@ -1,7 +1,8 @@
+import { clipName } from '../viewer/clip-name'
 import { $ } from '../dom'
 import { provide, type Command } from '../menus/commands'
 import { inTurn } from '../menus/turn'
-import type { SceneEntry } from '../viewer/project'
+import type { Audio, SceneEntry } from '../viewer/project'
 import { frameAt } from '../viewer/project-time'
 import { isVoiceOf } from '../viewer/sounds'
 import { fileOf, MAX_SPEED, MIN_SPEED, plainEntry, playStrip, stripOf } from '../viewer/strips'
@@ -21,43 +22,41 @@ export function wirePace(o: { fps: number; select: Select; strips: HTMLElement; 
   const { fps, select } = o
   const scenes = () => select.film().scenes
   const isOff = (i: number) => !!stripOf(scenes()[i]).off
-  const named = (what: string, places: readonly number[]) => `${what} ${places.length === 1 ? 'Scene' : `${places.length} Scenes`}`
+  const named = (what: string, places: readonly number[]) => `${what} ${places.length === 1 ? 'clip' : `${places.length} clips`}`
 
   /** The Strips a command is for; a text: why there are none. */
   const targets = (): readonly number[] | string => {
     const { strip, sound, part } = select.now()
     if (strip.length) return strip
-    if (sound.length || part.length) return 'This works on Scenes. Click a Scene on the Timeline, or select nothing, then try again'
+    if (sound.length || part.length) return 'This works on clips. Click a clip on the Timeline, or select nothing, then try again'
     const i = select.under()
-    return i < 0 ? 'Click a Scene on the Timeline first, then try again' : [i]
+    return i < 0 ? 'Click a clip on the Timeline first, then try again' : [i]
   }
 
   /**
    * The Strips at `places` become what `to` makes of them: longer, shorter or out of the film. What is on screen stays on
    * screen, where it is still in the film, unless `seek` says which Strip to go to. False: refused, and why is said.
    */
-  const change = (name: string, places: readonly number[], to: (entry: SceneEntry) => SceneEntry, seek?: number, then: Selection = { ...select.now(), strip: places }) => {
+  const change = (name: string, places: readonly number[], to: (entry: SceneEntry) => SceneEntry, seek?: number, then: Selection = { ...select.now(), strip: places }, audio?: Audio[]) => {
     const next = scenes().map((entry, i) => (places.includes(i) ? plainEntry(to(entry)) : entry))
     const [was, is] = [select.rows(), select.rows(next)]
     const lasts = (rows: typeof was, i: number) => rows[i].end - rows[i].start
     const shifts = [...places].reverse().map((i) => ({ at: was[i].start + Math.min(lasts(was, i), lasts(is, i)), by: lasts(is, i) - lasts(was, i) }))
     const on = select.under()
     const time = seek !== undefined ? is[seek].start : on < 0 ? undefined : is[on].start + frameAt(((select.time() - was[on].start) * lasts(is, on)) / lasts(was, on), fps) / fps
-    return select.change(name, { scenes: next }, shifts, then, time)
+    return select.change(name, { scenes: next, ...(audio && { audio }) }, shifts, then, time)
   }
 
-  /** A voice at another speed would not be the one that was filmed, and at its own it would leave its picture: says so. */
-  const refuses = (places: readonly number[]) => {
-    const spoken = places.find((i) => select.film().audio.some((a) => isVoiceOf(a, fileOf(scenes()[i])) && stripOf(scenes()[i]).hold === undefined))
-    if (spoken === undefined) return false
-    select.say(`${fileOf(scenes()[spoken])} has a clip with its voice, and a voice only fits its picture at normal speed. Take the voice off the Timeline first, then try again`)
-    return true
+  /** The voices of these Strips go along with their speed from now on, as high as before (ADR 0031). undefined: they do already, or there are none. */
+  const voicesAlong = (places: readonly number[]) => {
+    const { audio } = select.film()
+    const mine = (a: Audio) => !a.paced && places.some((i) => isVoiceOf(a, fileOf(scenes()[i])))
+    return audio.some(mine) ? audio.map((a) => (mine(a) ? { ...a, paced: true } : a)) : undefined
   }
   /** Strips at `places` play at `speed`; a hold among them stays as it is. */
   const setSpeed = (places: readonly number[], speed: number, then?: Selection) => {
-    if (speed !== 1 && refuses(places)) return false
     const moving = places.filter((i) => atSpeed(scenes()[i], speed))
-    return moving.length > 0 && change(moving.length === 1 ? 'Change speed' : `Change speed of ${moving.length} Scenes`, moving, (entry) => atSpeed(entry, speed)!, undefined, then)
+    return moving.length > 0 && change(moving.length === 1 ? 'Change speed' : `Change speed of ${moving.length} clips`, moving, (entry) => atSpeed(entry, speed)!, undefined, then, speed === 1 ? undefined : voicesAlong(moving))
   }
 
   // The small window. However it closes, a speed that was typed is set, but for Escape.
@@ -100,13 +99,12 @@ export function wirePace(o: { fps: number; select: Select; strips: HTMLElement; 
     const places = targets()
     if (typeof places === 'string') return select.say(places)
     if (places.every((i) => stripOf(scenes()[i]).hold !== undefined)) return select.say('A hold shows one moment, so it has no speed. Drag one of its ends to make it longer or shorter')
-    if (places.every((i) => (stripOf(scenes()[i]).speed ?? 1) === 1) && refuses(places)) return // before a number is typed for nothing
     if (!select.now().strip.length) select.set(only('strip', places[0]))
     const at = o.strips.children[moving()[0]]?.getBoundingClientRect()
     if (!at) return
     o.pause()
     const n = moving().length
-    $('speed-title').textContent = n === 1 ? `Speed of ${fileOf(scenes()[moving()[0]])}` : `Speed of ${n} Scenes`
+    $('speed-title').textContent = n === 1 ? `Speed of ${clipName(scenes()[moving()[0]])}` : `Speed of ${n} clips`
     fill()
     pop.showPopover()
     const view = o.scroll.getBoundingClientRect()
@@ -125,7 +123,7 @@ export function wirePace(o: { fps: number; select: Select; strips: HTMLElement; 
   /** One that is on turns all of them off; when all are off they turn on. */
   const toggleOff = (places: readonly number[]) => {
     const off = !places.every(isOff)
-    if (off && scenes().every((_, i) => isOff(i) || places.includes(i))) return select.say('A film needs at least one Scene that is on. Turn another one on first')
+    if (off && scenes().every((_, i) => isOff(i) || places.includes(i))) return select.say('A film needs at least one clip that is on. Turn another one on first')
     const turn = (entry: SceneEntry): SceneEntry => {
       const { off: _, ...rest } = stripOf(entry)
       return off ? { ...rest, off } : rest
@@ -135,7 +133,7 @@ export function wirePace(o: { fps: number; select: Select; strips: HTMLElement; 
   const offLabel = () => {
     const places = targets()
     const [some, n] = [typeof places === 'string' ? [] : places, typeof places === 'string' ? 1 : places.length]
-    return `Turn ${n === 1 ? 'Scene' : `${n} Scenes`} ${some.length && some.every(isOff) ? 'on' : 'off'}`
+    return `Turn ${n === 1 ? 'clip' : `${n} Scenes`} ${some.length && some.every(isOff) ? 'on' : 'off'}`
   }
 
   const holdHere = () => {
@@ -143,11 +141,11 @@ export function wirePace(o: { fps: number; select: Select; strips: HTMLElement; 
     const row = select.rows()[i]
     if (!row) return
     const [entry, file] = [scenes()[i], fileOf(scenes()[i])]
-    if (row.total === undefined) return select.say(`${file} has not opened, so it cannot be held yet`)
+    if (row.total === undefined) return select.say(`${clipName(file)} has not opened, so it cannot be held yet`)
     if (stripOf(entry).hold !== undefined) return select.say('This is a hold already. Drag one of its ends to make it longer or shorter')
     const time = frameAt(select.time(), fps) / fps
     const held = heldAt(entry, row.total, fps, frameAt(time, fps) - frameAt(row.start, fps), HOLD)
-    if (!held) return select.say(`There is nothing left of ${file} to hold here: it got shorter than this piece of it`)
+    if (!held) return select.say(`There is nothing left of ${clipName(file)} to hold here: it got shorter than this piece of it`)
     const next = scenes().flatMap((s, j) => (j === i ? held.strips.map(plainEntry) : [s]))
     select.change('Hold picture', { scenes: next }, [{ at: time, by: HOLD }], { ...NONE, ...only('strip', i + held.hold) })
   }
@@ -178,7 +176,7 @@ export function wirePace(o: { fps: number; select: Select; strips: HTMLElement; 
       const tab = o.strips.children[places[0]] as HTMLElement | undefined
       button.hidden = !tab?.classList.contains('off') || !places.every(isOff)
       if (button.hidden) return
-      button.textContent = places.length === 1 ? `Turn on ${fileOf(scenes()[places[0]])}` : `Turn ${places.length} Scenes on`
+      button.textContent = places.length === 1 ? `Turn on ${clipName(scenes()[places[0]])}` : `Turn ${places.length} clips on`
       const [left, width] = [o.scroll.scrollLeft, o.scroll.clientWidth]
       button.style.left = `${Math.max(left, Math.min(tab!.offsetLeft + 6 - button.offsetWidth / 2, left + width - button.offsetWidth - 28))}px`
       button.style.top = `${o.strips.offsetTop + o.strips.offsetHeight + 3}px`

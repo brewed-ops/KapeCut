@@ -41,36 +41,38 @@ test('the prompt is offered in the Scene menu and with a Part that cannot be edi
   const copied = () => app.evaluate(({ clipboard }) => clipboard.readText())
   const clear = () => app.evaluate(({ clipboard }) => clipboard.writeText(''))
   const NAME = 'Copy Editable Parts prompt'
-  const offer = page.locator('#motion-locked')
+  const offer = page.locator('#film-editable')
   const clip = (n: number) => page.locator('#part-lanes button').nth(n)
   try {
     await page.setViewportSize({ width: 1440, height: 900 })
     await expect(page.locator('#part-lanes button')).toHaveCount(2, { timeout: 15_000 })
-    await expect(page.locator('#motion-part')).toBeHidden() // 0 s: the card is not there yet
-    await expect(offer).toBeHidden()
+    await expect(offer).toBeVisible() // nothing is picked, and some of the film needs it
     await clip(0).click()
-    await expect(page.locator('#motion-part')).toHaveText('card')
+    await expect(page.locator('#controls-name')).toHaveText('card')
     await expect(offer).toBeHidden() // this one can be edited
     await clip(1).click()
     await expect(offer).toBeVisible()
-    await expect(offer).toContainText('This Part cannot be edited by hand yet')
+    await expect(offer).toContainText('cannot be edited by hand yet')
     await offer.getByRole('button').click()
     // The Scene without Parts is in the same prompt; one that did not open is not named.
     await expect.poll(copied).toContain('by hand: old.html, bare.html. Rewrite')
     expect(await copied()).toContain(`Project folder (open in KapeCut now): ${dir}\n`)
 
     await clear()
-    await pick(page, 'Scene', NAME)
+    await pick(page, 'Clip', NAME)
     await expect.poll(copied).toContain('by hand: old.html, bare.html. Rewrite')
 
     writeFileSync(join(dir, 'old.html'), made())
-    await expect(offer).toBeHidden()
-    await clear()
-    await pick(page, 'Scene', NAME)
-    await expect.poll(copied).toContain('by hand: bare.html. Rewrite')
+    await expect(async () => {
+      await clear()
+      await pick(page, 'Clip', NAME)
+      expect(await copied()).toContain('by hand: bare.html. Rewrite')
+    }).toPass({ timeout: 10_000 }) // the Scene is read again first
+    await expect(offer).toBeVisible() // this one still needs it
     writeFileSync(join(dir, 'bare.html'), made())
     await expect(page.locator('#part-lanes button')).toHaveCount(3)
-    await open(page, 'Scene')
+    await expect(offer).toBeHidden()
+    await open(page, 'Clip')
     await expect(item(page, NAME)).toHaveAttribute('aria-disabled', 'true')
   } finally {
     await app.evaluate(({ clipboard }, text) => clipboard.writeText(text), had)

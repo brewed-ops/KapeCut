@@ -1,4 +1,7 @@
+import { clipControls } from '../by-hand/clip-controls'
 import { icon } from '../icons'
+import { overControls, type OverActions } from '../over/over-controls'
+import type { OverItem } from '../over/over'
 import { inTurn } from '../menus/turn'
 import { wireWords } from '../stage/words'
 import type { PartEdits } from '../timeline/part-edits'
@@ -31,7 +34,7 @@ const svgOf = (tag: string, attributes: Record<string, string>) => {
 }
 
 /**
- * The controls of the picked Part in the Motion panel (#103): its words, place, size, colour and easing. There is one only for a value the
+ * The controls of the picked Part (#103), in the panel at the right: its words, place, size, colour and easing. There is one only for a value the
  * Scene gives this Part, as no other can be changed; whether the drawing reads it KapeCut cannot tell. A value the user
  * changed has a button that puts the Scene's own back. What is typed or picked shows on the Stage at once and is kept, as one
  * step for Undo, when the field is left. Styles: part-controls.css.
@@ -43,6 +46,14 @@ export function partControls(o: {
   values(part: FilmPart): PartValues | undefined
   given(part: FilmPart): PartEdit | undefined
   own(part: FilmPart): PartEdit | undefined
+  /** The size of the clip or photo it shows, when it is one the user put in (ADR 0031), and the values of another Part of its Scene. */
+  clip(part: FilmPart): (Size & { photo: boolean }) | undefined
+  /** Asks for another clip or photo in the place of this one. */
+  swap(part: FilmPart): void
+  beside(part: FilmPart, id: string): PartEdit | undefined
+  /** What lies over the film, when that is what it is (ADR 0031), and what can be done with it. */
+  over(part: FilmPart): OverItem | undefined
+  overActions: OverActions
   /** Every colour the film has, in its order. */
   colours(): string[]
   /** Goes to a time at which the Part is in its place. */
@@ -81,7 +92,7 @@ export function partControls(o: {
       const [now, own] = [o.given(part!)!, o.own(part!)!]
       const edited = names.filter((n) => own[n] !== undefined && now[n] !== own[n])
       back.hidden = !edited.length // and lets the focus go: in a field Undo would be the field's own
-      back.title = `Changed by hand. Put back the Scene's own: ${names.map((n) => own[n]).filter((v) => v !== undefined).join(', ')}`
+      back.title = `Changed by hand. Put back the clip's own: ${names.map((n) => own[n]).filter((v) => v !== undefined).join(', ')}`
     })
     box.append(el)
     return el
@@ -96,7 +107,7 @@ export function partControls(o: {
       const { from, to } = o.given(part!)!
       if (from === o.own(part!)!.from && to === o.own(part!)!.to) return el.remove()
       if (!el.isConnected) box.querySelector('.away')!.after(el)
-      says.textContent = `${from!.toFixed(2)}s to ${to!.toFixed(2)}s of its Scene`
+      says.textContent = `${from!.toFixed(2)}s to ${to!.toFixed(2)}s of its clip`
     })
   }
 
@@ -265,6 +276,7 @@ export function partControls(o: {
 
   return {
     box,
+    part: () => part,
     /** The one Part picked, as it is now, or how many are. on: it is in the Frame on screen. */
     show(next: FilmPart | undefined, count: number, on: boolean) {
       const own = next && o.own(next)
@@ -286,6 +298,18 @@ export function partControls(o: {
           box.append(away)
           times()
           if (own.text !== undefined) words()
+          const clip = own.zoom !== undefined && o.clip(next!)
+          if (clip) {
+            const more = clipControls({ size: o.size, hand, clip, swap: () => o.swap(part!), part: () => part!, given: (id) => (id ? o.beside(part!, id) : o.given(part!)) })
+            box.append(...more.rows)
+            update.push(more.update)
+          }
+          const over = o.over(next!)
+          if (over) {
+            const more = overControls({ size: o.size, hand, part: () => part!, item: over, values: () => o.given(part!)!, actions: o.overActions })
+            box.append(...more.rows)
+            update.push(more.update)
+          }
           numbers(own, BOX, own.x === undefined ? 'Size' : 'Place')
           numbers(own, LOOKS, 'Look')
           if (own.color !== undefined) colour()
@@ -295,7 +319,7 @@ export function partControls(o: {
             box.append(points.el)
             update.push(points.update)
           }
-          if (!box.querySelector('.row:not(.times)')) box.append(make('p', '', 'Its Scene gives this Part no words, place, colour or easing to change. Its times are on the Timeline.'))
+          if (!box.querySelector('.row:not(.times)')) box.append(make('p', '', 'Its clip gives this Part no words, place, colour or easing to change. Its times are on the Timeline.'))
         } else if (count > 1) box.append(make('p', '', `${count} Parts are picked. Drag one of them on the Stage, or use the arrow keys there, to move them together.`))
         refresh()
         play()
@@ -313,7 +337,7 @@ export function partControls(o: {
     /** The words of this Part go past their box; undefined: of none. */
     past(which: FilmPart | undefined) {
       tooLong = name(which)
-      if (part) refresh()
+      if (part && o.own(part)) refresh() // it can be out of the film already, a moment before what is picked says so
     },
   }
 }

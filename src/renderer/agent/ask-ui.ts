@@ -3,6 +3,8 @@ import { kapecut } from '../bridge'
 import { connect } from '../connect/connect-ui'
 import { aiControl } from '../connect/pick-ui'
 import { $, errorText } from '../dom'
+import { runCommand } from '../menus/commands'
+import { WHOLE, type About } from './about'
 import type { Ask } from './film'
 
 // The box under the Stage (#118): the user asks for a change of the film in plain words, while it is made or later. Main keeps what is asked,
@@ -11,14 +13,16 @@ import type { Ask } from './film'
 const DRAFT = 'ask-draft'
 const STATE = { waiting: 'Waits for its turn.', working: 'Being made now.', done: '' }
 
-/** on: what is on the Stage, which "this" means. working: a run is at work. name: of the AI in use, for what it said. */
+/** working: a run is at work. name: of the AI in use, for what it said. */
 export function wireAsk(o: { working: () => boolean; changed: () => void }) {
   const [bar, log, list, past, says] = ['ask-bar', 'ask-log', 'ask-list', 'ask-past', 'ask-says'].map($)
   const text = $('ask-text') as HTMLTextAreaElement
   const send = $('ask-send') as HTMLButtonElement
-  text.before(aiControl({ says: (text) => ((says.className = text ? 'noted' : ''), (says.textContent = text)) }))
+  const [chip, ideas] = ['ask-about', 'ask-ideas'].map($)
+  ideas.before(aiControl({ says: (text) => ((says.className = text ? 'noted' : ''), (says.textContent = text)), last: { label: 'Connect my AI program', title: $('connect-warning').textContent!, press: () => runCommand('connect') } }))
   let asks: Ask[] = []
-  let on: () => { scene?: string; sceneTime?: number } = () => ({})
+  let on: () => { scene: string; sceneTime: number } | undefined = () => undefined
+  let about = WHOLE
   let sending = false
 
   const shut = (back = false) => {
@@ -52,18 +56,35 @@ export function wireAsk(o: { working: () => boolean; changed: () => void }) {
   text.value = sessionStorage.getItem(DRAFT) ?? '' // the page loads anew when the first Scene comes in
   ready()
 
-  /** given: the words of a button (#122); else those in the box. True once it is kept. */
-  const ask = async (given?: string) => {
+  const drawAbout = (next: About) => {
+    about = next
+    chip.querySelector('span')!.textContent = next.label
+    ;(chip as HTMLButtonElement).disabled = !!next.whole
+    chip.setAttribute('aria-label', next.whole ? 'Asks about the whole film' : `Asks about: ${next.label}. Ask about the whole film instead`)
+    ideas.replaceChildren(
+      ...next.ideas.map((idea) => {
+        const button = Object.assign(document.createElement('button'), { type: 'button', textContent: idea })
+        button.addEventListener('click', () => void ask(idea, true))
+        return button
+      }),
+    )
+  }
+
+  chip.addEventListener('click', () => (drawAbout(WHOLE), text.focus()))
+  drawAbout(WHOLE)
+
+  /** given: the words of a button (#122); else those in the box. here: they are about what is picked or on the Stage, as typed ones are. True once it is kept. */
+  const ask = async (given?: string, here = !given) => {
     const words = given ?? text.value.trim()
     if (!words || sending) return false
-    const { scene, sceneTime } = given ? {} : on()
+    const at = here ? on() : undefined
     sending = true
     ready()
     says.textContent = ''
     try {
       const agent: AgentName | null = await connect()
       if (!agent) return false
-      const when = await kapecut.agent.ask(agent, words, scene, sceneTime)
+      const when = await kapecut.agent.ask(agent, words, at?.scene, at?.sceneTime, here ? about.picked : undefined)
       if (!given && text.value.trim() === words) text.value = ''
       draft()
       says.className = when === 'waits' ? 'noted' : ''
@@ -115,6 +136,9 @@ export function wireAsk(o: { working: () => boolean; changed: () => void }) {
     now: () => asks.find((a) => a.state === 'working')?.text,
     /** Words are being written. */
     writing: () => !!text.value.trim(),
+    /** What is on the Stage, which "this" means. */
     where: (at: typeof on) => void (on = at),
+    /** Something else is picked, and the next ask is about it. */
+    about: drawAbout,
   }
 }

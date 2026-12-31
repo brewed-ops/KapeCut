@@ -61,7 +61,7 @@ test('the playhead follows a drag with no transition, rubber-bands past both end
     await setToken(page, '--dur-m', '3s') // a value no rule hard-codes, and long enough to watch the settle
     const track = await box(page, '#tl-track')
     const pad = 14 // .tl-scroll's padding: how far the playhead may stretch
-    const y = (await box(page, '#strips')).y + 20
+    const y = (await box(page, '#ruler')).y + 6
     await page.mouse.move(track.x + track.width / 2, y)
     await page.mouse.down()
     expect(await duration(page, '#playhead')).toBe('0s') // held: 1:1 under the pointer
@@ -285,7 +285,7 @@ test('rubber-banded and let go with no save, its spring done: a later edit moves
 test('on a long Project at fit, the stretched playhead stays inside the padding: the view never scrolls further', async () => {
   await withApp(async (page) => {
     const track = await box(page, '#tl-track')
-    const y = (await box(page, '#strips')).y + 20
+    const y = (await box(page, '#ruler')).y + 6
     const width = () => page.locator('#tl-scroll').evaluate((el) => el.scrollWidth)
     const before = await width()
     await page.mouse.move(track.x + track.width / 2, y)
@@ -302,7 +302,7 @@ test('reduced motion: past the end the playhead still stretches, and on release 
     await page.emulateMedia({ reducedMotion: 'reduce' })
     await setToken(page, '--dur-m', '3s')
     const track = await box(page, '#tl-track')
-    const y = (await box(page, '#strips')).y + 20
+    const y = (await box(page, '#ruler')).y + 6
     await page.mouse.move(track.x + track.width / 2, y)
     await page.mouse.down()
     await page.mouse.move(track.x + track.width + 80, y, { steps: 4 })
@@ -355,13 +355,14 @@ test('play / pause and mute swap their icon at a glance, a cross-fade on the mot
 
 test('a second finger on the Timeline while the playhead is dragged is no end to it', async () => {
   await withApp(async (page) => {
-    const [track, strips] = [await box(page, '#tl-track'), await box(page, '#strips')]
-    const [x, y] = [(part: number) => track.x + track.width * part, strips.y + 20]
+    const [track, ruler] = [await box(page, '#tl-track'), await box(page, '#ruler')]
+    const [x, y] = [(part: number) => track.x + track.width * part, ruler.y + 6]
     await page.mouse.move(x(0.2), y)
     await page.mouse.down()
     await page.mouse.move(x(0.3), y, { steps: 2 })
     const touch = await page.context().newCDPSession(page)
-    await touch.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: x(0.9), y }] })
+    const clips = await box(page, '#strips') // not on the ruler: a finger that near to the zoom buttons is taken for a press on one
+    await touch.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: x(0.9), y: clips.y + 20 }] })
     await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
     await page.mouse.move(x(27.5 / 45), y, { steps: 3 })
     await expect(page.locator('#frame-no')).toHaveText('F 27')

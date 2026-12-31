@@ -15,6 +15,12 @@ export async function pick(page: Page, menu: string, name: string, row?: string)
   if (row) await page.getByRole('menu', { name, exact: true }).getByText(row, { exact: true }).click()
   await expect(page.locator('#menus [role="menu"]')).toHaveCount(0)
 }
+/** Brings a tab of Your Crew (Code, Motion, Log, Notes, Parts) to the front, opening Your Crew if the controls have its place. */
+export async function crewTab(page: Page, name: string) {
+  const crew = page.locator('#your-crew')
+  if ((await crew.getAttribute('aria-pressed')) === 'false') await crew.click()
+  await page.locator('main > [data-tab]').getByRole('tab', { name, exact: true }).click()
+}
 /** Opens Settings, once the launch has it ready. */
 export async function openSettings(page: Page) {
   await open(page, 'File')
@@ -47,3 +53,10 @@ export async function toEditor(page: Page) {
   await expect(page.locator('#new, #follow, #pick').filter({ visible: true })).toHaveCount(0)
 }
 export const startWithoutStyle = toEditor
+/** Opens the list of AIs in the ask box and gives the row that copies the prompt for a program of the user's own. */
+export async function connectRow(page: Page) {
+  await page.getByRole('button', { name: /^Your AI: / }).click()
+  const row = page.getByRole('menuitem', { name: 'Connect my AI program' })
+  await expect(row).toBeVisible()
+  return row
+}

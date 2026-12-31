@@ -3,7 +3,7 @@ import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, 
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { says, standInChat, uses } from '../main/stand-in-chat'
-import { launch } from './launch'
+import { launch, settingsIn } from './launch'
 import { openSettings } from './menu'
 
 // An AI by API key (ADR 0028), with a stand-in service on this computer: no account, no internet, nothing paid.
@@ -94,6 +94,40 @@ test('a key is put in, tried and kept sealed; it makes a film; then it is taken 
     expect(existsSync(join(userData, 'api-key.json'))).toBe(false)
     await app.close()
     expect(filesWithKey(root)).toEqual([]) // now with those that Windows kept locked
+  } finally {
+    await app.close()
+    await chat.close()
+    rmSync(root, { recursive: true, force: true, maxRetries: 10 })
+  }
+})
+
+test('the page reloads while a key is typed, as it does when the film gets another size: the window and what is in it stay, and the key is kept and picked', async () => {
+  test.setTimeout(90_000)
+  const root = mkdtempSync(join(tmpdir(), 'kapecut-key-e2e-'))
+  const [dir, userData] = ['Film', 'user'].map((d) => join(root, d))
+  mkdirSync(dir)
+  const film = (w: number, h: number) => writeFileSync(join(dir, 'project.json'), JSON.stringify({ size: { w, h }, scenes: ['scene-1.html'] }))
+  writeFileSync(join(dir, 'scene-1.html'), SCENE)
+  film(1080, 1920)
+  const chat = await standInChat(() => says('yes'))
+  const { app, page } = await launch({ project: dir, userData })
+  try {
+    await page.evaluate(() => void (window as any).kapecutConnect({ key: true }))
+    const form = await keyWindow(app)
+    await form.page.getByLabel('Service').selectOption('Another one')
+    await form.page.getByLabel('Address').fill(chat.address)
+    await form.page.getByRole('textbox', { name: 'Model' }).fill('small-model')
+    await form.text.pressSequentially(KEY.slice(0, 12))
+    const reloaded = page.waitForEvent('load', { timeout: 15_000 })
+    film(1920, 1080)
+    await reloaded
+    await expect(form.text).toHaveValue(KEY.slice(0, 12))
+    await form.text.pressSequentially(KEY.slice(12))
+    await Promise.all([form.page.waitForEvent('close'), form.use.click().catch(() => {})])
+    await expect.poll(() => settingsIn(userData).agent, { timeout: 15_000 }).toBe('key')
+    expect(existsSync(join(userData, 'api-key.json'))).toBe(true)
+    await openSettings(page)
+    await expect(page.getByRole('dialog', { name: 'Settings' }).locator('#your-ai')).toHaveText('small-model, with your key', { timeout: 15_000 })
   } finally {
     await app.close()
     await chat.close()

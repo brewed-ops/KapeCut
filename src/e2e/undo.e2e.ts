@@ -74,9 +74,9 @@ test('every edit is one step with its name: undo gives the file back, redo makes
     await lane(page).focus()
     await page.keyboard.press('Delete')
     await made('Remove sound')
-    await pick(page, 'Scene', 'Move Scene later')
-    await made('Move Scene')
-    await pick(page, 'Scene', 'Post to', 'TikTok')
+    await pick(page, 'Clip', 'Move clip later')
+    await made('Move clip')
+    await pick(page, 'Clip', 'Post to', 'TikTok')
     await made('Change platforms')
 
     for (const s of states.slice(0, -1).reverse()) {
@@ -108,7 +108,7 @@ test('while text is typed the keys and both menus undo the typing, not the film'
   const dir = project()
   const { app, page } = await launch({ project: dir })
   try {
-    await pick(page, 'Scene', 'Post to', 'TikTok')
+    await pick(page, 'Clip', 'Post to', 'TikTok')
     await says(app, page, 'Undo Change platforms', 'Redo')
     const edited = read(dir)
     await page.keyboard.press('n')
@@ -144,7 +144,7 @@ test("what the Agent changed since is left alone and said; its other changes sta
   const { app, page } = await launch({ project: dir })
   const status = page.locator('#files-status')
   try {
-    await pick(page, 'Scene', 'Post to', 'TikTok')
+    await pick(page, 'Clip', 'Post to', 'TikTok')
     await says(app, page, 'Undo Change platforms', 'Redo')
     await lane(page).focus()
     await page.keyboard.press('ArrowRight')
@@ -195,12 +195,12 @@ test('the list outlives the page reloading itself, says what cannot be undone, a
     await expect(page.locator('#spec')).toContainText('108 x 192')
     await expect(page.locator('#export')).toBeEnabled({ timeout: 15_000 })
 
-    await pick(page, 'Scene', 'Delete Scene...')
+    await pick(page, 'Clip', 'Delete clip...')
     await app.evaluate(({ shell }) => void (shell.trashItem = async () => {})) // the page stays out of the real trash
     await page.locator('#delete-scene-ok').click()
-    await says(app, page, 'Cannot undo Delete Scene', 'Redo')
+    await says(app, page, 'Cannot undo Delete clip', 'Redo')
     await undo(page)
-    await expect(page.locator('#files-status')).toContainText('Delete Scene cannot be undone. Its page is in the trash')
+    await expect(page.locator('#files-status')).toContainText('Delete clip cannot be undone. Its page is in the trash')
     expect(read(dir).scenes).toEqual(['b.html', 'c.html'])
     await says(app, page, 'Undo Move sound', 'Redo')
     await undo(page)
@@ -226,7 +226,7 @@ test('not while an Export runs, and it says why', async () => {
   const out = join(mkdtempSync(join(tmpdir(), 'kapecut-undo-out-')), 'out.mp4')
   const { app, page } = await launch({ project: dir, onLaunch: answerSave(out) })
   try {
-    await pick(page, 'Scene', 'Post to', 'TikTok')
+    await pick(page, 'Clip', 'Post to', 'TikTok')
     await says(app, page, 'Undo Change platforms', 'Redo')
     const edited = read(dir)
     await page.locator('#export').click()
@@ -394,6 +394,30 @@ test('a drag let go while an undo is still on its way waits for it, then lands: 
     await undoAndDrag(wide.x + wide.width / 2 + 10, wide.y + wide.height - 6, px)
     await pull(wide.x + wide.width / 2 + 10 + px, wide.y + wide.height - 6, 0.5 * px)
     await expect.poll(() => read(dir).audio.map((s: { start: number }) => s.start)).toEqual([expect.closeTo(2, 1), 0.5])
+  } finally {
+    await app.close()
+  }
+})
+
+test('the Undo and Redo buttons of the Timeline take the same steps, name them, and are grey with nothing to take', async () => {
+  const dir = project()
+  const { app, page } = await launch({ project: dir })
+  try {
+    const [back, forth] = [page.locator('#undo'), page.locator('#redo')]
+    await expect(back).toBeVisible()
+    await expect(back).toBeDisabled()
+    await expect(forth).toBeDisabled()
+    await drag(page, 40)
+    await page.mouse.up()
+    await expect.poll(() => read(dir).audio[0].start).toBeGreaterThan(0)
+    await expect(back).toBeEnabled()
+    await expect(back).toHaveAttribute('title', /^Undo .+Z\)$/)
+    await back.click()
+    await expect.poll(() => read(dir).audio[0].start).toBe(0)
+    await expect(back).toBeDisabled()
+    await forth.click()
+    await expect.poll(() => read(dir).audio[0].start).toBeGreaterThan(0)
+    await expect(forth).toBeDisabled()
   } finally {
     await app.close()
   }

@@ -1,10 +1,10 @@
 import { stat } from 'node:fs/promises'
 import type { Audio } from '../renderer/viewer/project'
-import { gainPoints, playSound, readCut, type GainPoint } from '../renderer/viewer/sounds'
+import { gainPoints, isLoud, MAX_VOLUME, plainSound, playSound, readCut, type GainPoint } from '../renderer/viewer/sounds'
 import { fileUnder } from './file-under'
 
 /** An Audio file of the Project (file as project.json names it), resolved to its path on disk. */
-export type AudioInput = Audio & { path: string; length?: number }
+export type AudioInput = Audio & { path: string; length?: number; of?: string }
 
 /** The seconds of the film a video shows. */
 export type Range = { start: number; end: number }
@@ -14,15 +14,16 @@ const isNumber = (n: unknown): n is number => typeof n === 'number' && Number.is
 /**
  * The Project's Audio files (project.json's `audio`, as the page sends it) as ffmpeg inputs. Throws naming the first
  * file that is missing. Its numbers go into an ffmpeg filter string, so anything but a plain number is refused. length: seconds the
- * file plays, as the page decoded it, so a piece ends in the Export where it ends in the app; not known, it is left out.
+ * file plays, as the page decoded it, so a piece ends in the Export where it ends in the app; not known, it is left out. of: the user's own
+ * sound that the file is a copy of at another speed: only that one is ever named.
  */
 export async function audioInputs(dir: string, list: unknown): Promise<AudioInput[]> {
   if (!Array.isArray(list)) throw new Error('Audio must be a list')
   const inputs: AudioInput[] = []
   for (const a of list) {
-    const { file, start, volume, length } = a ?? {}
+    const { file, start, volume, length, of } = a ?? {}
     if (typeof file !== 'string') throw new Error('Audio must list {file, start, volume}')
-    if (!isNumber(start) || start < 0 || !isNumber(volume) || volume < 0 || volume > 1) throw new Error(`Audio file ${file} has a bad start or volume`)
+    if (!isNumber(start) || start < 0 || !isNumber(volume) || volume < 0 || volume > MAX_VOLUME) throw new Error(`Audio file ${file} has a bad start or volume`)
     if (length !== undefined && (!isNumber(length) || length < 0)) throw new Error(`Audio file ${file} has a bad length`)
     const cut = readCut(a, `Audio file ${file}: audio`)
     if (cut.scene !== undefined) throw new Error(`Audio file ${file} has no place in the film yet`) // the page puts a clip's voice where its Scene is (ADR 0017)
@@ -30,8 +31,9 @@ export async function audioInputs(dir: string, list: unknown): Promise<AudioInpu
     const path = fileUnder(dir, '/' + file.split('/').map(encodeURIComponent).join('/'))
     if (!path) throw new Error(`Audio file ${file} must be inside the Project folder`)
     const found = await stat(path).catch(() => null)
+    if (!found?.isFile() && typeof of === 'string') throw new Error(`The sound of ${plainSound(of)} at another speed is not there any more. Export again, and KapeCut makes it anew`)
     if (!found?.isFile()) throw new Error(`Audio file ${file} is missing from the Project`)
-    inputs.push({ file, path, start, volume, ...cut, ...(length !== undefined && { length }) })
+    inputs.push({ file, path, start, volume, ...cut, ...(length !== undefined && { length }), ...(typeof of === 'string' && { of }) })
   }
   return inputs
 }
@@ -105,10 +107,14 @@ export function remuxArgs(encoded: string, audio: AudioInput[], out: string, ran
   )
   // By sample: a Frame is a whole number of them at 30 and 60 fps.
   const cut = range ? `,atrim=start_sample=${samples(range.start)}:end_sample=${samples(range.end)},asetpts=N/SR/TB` : ''
-  const mix = `${audio.map((_, i) => `[a${i}]`).join('')}amix=inputs=${audio.length}:normalize=0,asetpts=N/SR/TB,apad${cut}[mix]`
+  const mix = `${audio.map((_, i) => `[a${i}]`).join('')}amix=inputs=${audio.length}:normalize=0,${isLoud(audio) ? LIMIT : ''}asetpts=N/SR/TB,apad${cut}[mix]`
   return [...head, ...audio.flatMap((a) => ['-protocol_whitelist', 'file', '-i', a.path]), '-filter_complex', [...lanes, mix].join(';'),
     '-map', '0:v', '-map', '[mix]', ...video, '-c:a', 'aac', '-b:a', '192k', '-shortest', ...tail]
 }
+
+/** 5 ms of 48,000 a second are 240, of which the first is the sound itself: an older ffmpeg cannot take its look ahead off by itself.
+ * Keeps the peaks of a film with something louder than recorded (ADR 0031): the same in the app, by public/kc-limiter.js. */
+const LIMIT = 'alimiter=limit=0.95:attack=5:release=50:level=0,atrim=start_sample=239,'
 
 const LONG = 8_000 // characters: Windows takes 32,767 on a command line, the paths of the sounds among them
 

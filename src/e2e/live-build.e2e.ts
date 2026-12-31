@@ -51,7 +51,7 @@ test('the film grows with what is still to come beside it; a change asked meanwh
     put('go-on.txt')
     await expect(page.locator('#scene-list > li')).toHaveCount(1, { timeout: 15_000 })
     await expect(page.locator('#to-come > li')).toHaveText([/Opening day/])
-    await expect(page.locator('#run-did')).toHaveText(/^Thinking about your film.* · Scene 2 of 2 comes next$/)
+    await expect(page.locator('#run-did')).toHaveText(/^Thinking about your film.* · Clip 2 of 2 comes next$/)
     const [last, ghost] = [await page.locator('#strips > div').boundingBox(), await page.locator('#to-come > li').boundingBox()]
     expect(ghost!.x).toBeGreaterThanOrEqual(last!.x + last!.width)
     expect(ghost!.width / last!.width).toBeCloseTo(1.5, 1)
@@ -209,7 +209,7 @@ test('a fault that stays is told; the box and Go on are there after KapeCut was 
       await expect(says(page)).toHaveText('Your film is not finished yet.', { timeout: 15_000 })
       await expect(box(page)).toBeVisible()
       put('end.txt')
-      await page.locator('#run-next').getByRole('button', { name: 'Go on' }).click()
+      await page.locator('#run-next').getByRole('button', { name: 'Go on', exact: true }).click()
       await expect(says(page)).toHaveText(/^Your film is ready/, { timeout: 40_000 })
       await expect(page.locator('#run-faults')).toHaveText('Some words in “first pour” go out of the picture. Press Put it right, or change it by hand.')
       await expect(page.locator('#run-next').getByRole('button', { name: 'Put it right' })).toBeVisible()

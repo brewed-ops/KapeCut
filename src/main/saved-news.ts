@@ -3,6 +3,7 @@ import { PLAN } from '../renderer/agent/film'
 import { fileKind, isHalf, isHidden } from '../renderer/files/kind'
 import { REFERENCE } from '../renderer/style/reference'
 import { FILM } from './film/files'
+import { SEEN, WEB } from './hands/hands'
 import { SMALL } from './footage'
 import { ownTemp } from './owned-writes'
 import { WAVES } from './voice-wave'
@@ -20,8 +21,8 @@ export type Saved = {
   hidden: boolean
 }
 
-/** What KapeCut keeps for itself: of a film in the making (#118), of voices and of pictures, the Notes' pictures, an Export's or a Style copy's scratch. */
-const isKept = (file: string) => [FILM, WAVES, SMALL].some((home) => file.startsWith(`${home}/`)) || /^notes\/note-\d+\.png/.test(file) || /(^|\/)\.kapecut-(export|style)-/.test(file)
+/** What KapeCut keeps for itself: of a film in the making (#118), of voices and of pictures, what the AI saw (ADR 0037), the Notes' pictures, an Export's or a Style copy's scratch. */
+const isKept = (file: string) => [FILM, WAVES, SMALL, WEB, SEEN].some((home) => file.startsWith(`${home}/`)) || /^notes\/note-\d+\.png/.test(file) || /(^|\/)\.kapecut-(export|style)-/.test(file)
 
 function whatIs(file: string): Saved['what'] {
   if (file === 'project.json') return 'project'

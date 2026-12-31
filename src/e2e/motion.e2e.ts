@@ -26,6 +26,7 @@ async function withApp(run: (page: Page) => Promise<void>) {
   const dir = project()
   const { app, page } = await launch({ project: dir })
   try {
+    await page.locator('#files-all').click() // text files show with every file
     await expect(page.locator('#file-list button').first()).toBeVisible()
     // A press here is only a probe: no button acts on it (Export would open a save dialog, copy would write the clipboard).
     await page.evaluate(() => document.addEventListener('click', (e) => (e.preventDefault(), e.stopImmediatePropagation()), true))

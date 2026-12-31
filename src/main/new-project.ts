@@ -33,7 +33,7 @@ function started(text: string): Record<string, unknown> {
 }
 
 // What Finder and Explorer leave in a folder they showed.
-const OS_FILES = ['.DS_Store', 'Thumbs.db', 'desktop.ini']
+export const OS_FILES = ['.DS_Store', 'Thumbs.db', 'desktop.ini']
 
 /** An empty folder in `root` for a new video: "New video", "New video 2"... One made before and left empty is used again. */
 export function newFolder(root: string) {

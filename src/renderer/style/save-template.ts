@@ -185,6 +185,7 @@ export function wireSaveTemplate(o: Options) {
           },
         }),
         fps: o.fps,
+        film: o.size,
         sink: kapecut.saveTemplate,
         signal,
         onProgress: (done) => progress(`Making the clip ${Math.floor(done * 100)}%`, done),

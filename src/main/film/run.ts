@@ -1,6 +1,6 @@
 import { readFile, rm } from 'node:fs/promises'
 import { join } from 'node:path'
-import type { Ask, Doing, Fault, FilmList, Look, Seen } from '../../renderer/agent/film'
+import { PLAN, type Ask, type Doing, type Fault, type FilmList, type Look, type Seen } from '../../renderer/agent/film'
 import { freeArea, readPlatforms, type PlatformId } from '../../renderer/zone/zone'
 import { brokenAsk } from '../../renderer/agent/asks'
 import { frameNear } from '../../renderer/viewer/project-time'
@@ -11,6 +11,10 @@ import { readHandEdits } from '../hand-edits'
 import { fieldsOf, FILM, filmPath, noScenes, putFile, putJson, putState, readJson, readState, scenesNow, type Asks, type State } from './files'
 import { cutsOff, type Planned } from './plan'
 import { mend } from './mend'
+import { SPEAK } from '../../renderer/voice/voice'
+import { NoVoice } from '../voice/elevenlabs'
+import type { FilmVoice } from '../voice/film-voice'
+import { linesOf, type Line } from '../voice/lines'
 import { dropOldPlan, planFor, prepareClips, takeHelper } from './prepare'
 
 // One press of Start, Go on or Ask, from the first to the last thing the AI does for it (#118, ADR 0020). The AI cannot see what it draws
@@ -35,7 +39,9 @@ export type Work = {
   heard?: (stop: AbortSignal) => Promise<void>
   /** The AI gave the film captions, and the user's No took them out again: they are told. */
   refused?: () => void
-  doing: (doing: Doing, ask?: Ask) => void
+  /** Speaks the film, when the user picked a voice for it (ADR 0030). */
+  voice?: FilmVoice
+  doing: (doing: Doing, ask?: Ask, says?: string) => void
   /** edits.json was changed for the AI: the page reads it again. */
   edited: () => void
   asks: Asks
@@ -66,7 +72,17 @@ export async function work(o: Work, prompt: string | null): Promise<Over> {
       await put({ step: 'film', faults: [] })
       await ready(o, follow)
       o.stop.throwIfAborted()
-      const { end, said: last } = await round('film', prompt)
+      let text = prompt
+      if (await o.voice?.of(project)) {
+        if (!(await o.voice!.written(project))) {
+          const { end } = await round('film', await linesPrompt(o))
+          if (end.kind !== 'done') return over(end)
+        }
+        const spoken = await speak(!(await scenesNow(project)).length)
+        if ('kind' in spoken) return over(spoken)
+        if (await o.voice!.written(project)) text += '\nThe film has a voice, which is made already: follow "A film with a voice" in the instructions.'
+      }
+      const { end, said: last } = await round('film', text)
       if (end.kind !== 'done') return over(end)
       said = last
       const cut = await readable()
@@ -85,8 +101,27 @@ export async function work(o: Work, prompt: string | null): Promise<Over> {
       // Stopped before it even began, or ended in any other way: it waits again, never lost.
       const back = () => asks.change(ask.id, { state: 'waiting' })
       const captions = await captionsNow(project)
-      const { end, said: last } = await askPrompt(o, ask).then((text) => o.round('ask', text)).catch(async (e) => (await back(), Promise.reject(e)))
-      await mended()
+      const anew = ask.text === SPEAK && !!(await o.voice?.of(project))
+      const done = async (): Promise<{ end: End; said: string }> => {
+        // The words are there already, or the change was made and only its voice was not: nothing to ask the AI first
+        const first = ask.made ? { end: DONE, said: ask.made.said } : anew && (await o.voice!.written(project)) ? { end: DONE, said: '' } : await o.round('ask', await (anew ? linesPrompt(o) : askPrompt(o, ask)))
+        await mended()
+        if (first.end.kind !== 'done' || !o.voice) return first
+        const made = (fit: string[]) => asks.change(ask.id, { made: { said: first.said, fit } })
+        await tellCaptions(project, captions) // now, as they are no news any more once this goes on
+        await made(ask.made?.fit ?? [])
+        const now = await speak(anew)
+        if ('kind' in now) return { end: now, said: '' }
+        const spoken = [...new Set([...(ask.made?.fit ?? []), ...now])]
+        if (!spoken.length) return first
+        await made(spoken)
+        o.doing('ask', ask)
+        const then = await o.round('ask', await o.voice.fit(o.skill, spoken))
+        await mended()
+        await o.voice.place(project)
+        return { end: then.end, said: first.said || then.said }
+      }
+      const { end, said: last } = await done().catch(async (e) => (await back(), Promise.reject(e)))
       if (end.kind !== 'done') {
         await back()
         return over(end)
@@ -95,13 +130,28 @@ export async function work(o: Work, prompt: string | null): Promise<Over> {
       await tellCaptions(project, captions)
       await noteByAi(project)
       const problem = await takeHand(project, o.edited)
-      await asks.change(ask.id, { state: 'done', answer: problem || last || 'Done.' })
+      await asks.change(ask.id, { state: 'done', answer: problem || last || 'Done.', made: undefined })
     }
     const how = state.step === 'look' ? await lookOver(LOOKS.film, true) : state.changed ? await lookOver(LOOKS.ask, false) : 'looked'
     if (typeof how === 'object') return over(how)
     if (!asks.next()) return { ...over(DONE), ...(how === 'not looked' && { unchecked: true }) }
   }
 
+  /** Has the lines of the plan said that are new. Resolves to the Scenes that have another voice now, or to how it ended when it could not be. */
+  async function speak(anew: boolean): Promise<string[] | End> {
+    let told = false
+    try {
+      const changed = await o.voice!.make(project, { cuts: follow?.plan.map((s) => s.seconds), anew, stop: o.stop, says: (text) => ((told = true), o.doing('voice', undefined, text)) })
+      await o.voice!.place(project)
+      return changed
+    } catch (e) {
+      o.stop.throwIfAborted()
+      if (e instanceof NoVoice) return { kind: 'failed', reason: 'voice', message: e.message }
+      throw e
+    } finally {
+      if (told) o.doing('film')
+    }
+  }
   /** A round in which nobody asked for a change of the user's own: what the AI took of it comes back (ADR 0015), however the round ended. */
   async function round(job: Job, text: string) {
     await roundBegins(project, await noScenes(project))
@@ -110,6 +160,7 @@ export async function work(o: Work, prompt: string | null): Promise<Over> {
     } finally {
       await mended()
       if (await roundEnds(project).catch((e) => (console.error('[kapecut] Hand edits could not be put back:', e), false))) o.edited()
+      await o.voice?.place(project).catch((e) => console.error('[kapecut] The voice could not be put in the film:', e))
       await noteByAi(project)
     }
   }
@@ -143,7 +194,7 @@ export async function work(o: Work, prompt: string | null): Promise<Over> {
       const seen = await o.look({ jumps: follow ? follow.plan.map((s) => s.cuts) : [], pictures: true })
       o.stop.throwIfAborted()
       if (!seen) return 'not looked' // the page could not: it is still to be done
-      const faults = [...seen.flatMap((s) => s.faults), ...(follow && whole ? cutFaults(follow, seen) : [])]
+      const faults = [...seen.flatMap((s) => s.faults), ...((await o.voice?.faults(project, seen)) ?? []), ...(follow && whole ? cutFaults((await o.voice?.of(project)) ? { ...follow, plan: longer(follow.plan, linesOf(await readJson(join(project, PLAN)))) } : follow, seen) : [])]
       const news = all ? faults : faults.filter((f) => !known.has(same(f)))
       if (i >= rounds || (!news.length && (!all || i))) return await put({ faults, changed: undefined, ...(all && { step: 'done' }) }), 'looked'
       await layOut(project, seen, faults, all && !i ? null : new Set(news.map((f) => f.scene)))
@@ -192,6 +243,16 @@ async function tellCaptions(project: string, was: string | null) {
   if (now !== null && was !== null && now !== was && (await readBrief(project))) await changeBrief(project, { captions: now.startsWith('{') }).catch((e) => console.error('[kapecut] What was said of the captions could not be kept:', e))
 }
 
+/** The cuts of the video to follow once a line took longer than its Scene: all after it is later by as much. */
+function longer(plan: Planned[], lines: Line[]) {
+  let late = 0
+  return plan.map((s, i) => {
+    const more = Math.max(0, (lines[i]?.seconds ?? 0) - s.seconds)
+    const moved = { ...s, from: s.from + late, seconds: s.seconds + more }
+    late += more
+    return moved
+  })
+}
 function cutFaults({ plan, fps }: { plan: Planned[]; fps: number }, seen: Seen[]): Fault[] {
   if (seen.some((s) => s.total === null)) return [] // its length is not known, and that is a fault already
   let at = 0
@@ -236,12 +297,15 @@ async function freeOf(project: string) {
 const instructions = async (skill: string | undefined, file: string, more: string) => `${skill ? await readFile(join(skill, file), 'utf8') : ''}\n${more}`
 
 /** All of a change on standard input, so the AI can begin with the page itself. What the user wrote is JSON at the end: data, on no command line. */
-async function askPrompt(o: Work, ask: Pick<Ask, 'text' | 'scene' | 'sceneTime'>) {
+async function askPrompt(o: Work, ask: Pick<Ask, 'text' | 'scene' | 'sceneTime' | 'picked'>) {
   await rm(filmPath(o.project, 'hand.json'), { force: true })
   const film = await o.list()
-  const about = { ...(await freeOf(o.project)), ...(film ? { film } : { film: await scenesNow(o.project) }), ...(ask.scene && { 'on screen': { scene: ask.scene, second: ask.sceneTime } }) }
+  const about = { ...(await freeOf(o.project)), ...(film ? { film } : { film: await scenesNow(o.project) }), ...(ask.scene && { 'on screen': { scene: ask.scene, second: ask.sceneTime } }), ...(ask.picked && { picked: ask.picked }) }
   return instructions(o.skill, 'change.md', `${o.skill ? `KapeCut's instructions: ${o.skill.replace(/[\p{Cc}\p{Zl}\p{Zp}]/gu, '?')}\n` : ''}The film now: ${JSON.stringify(about)}\n\nThe request: ${JSON.stringify(ask.text)}`)
 }
+
+/** Has the AI write what the voice says, and nothing else yet: how long it takes to say sets how long each Scene is. */
+const linesPrompt = (o: Work) => instructions(o.skill, 'voice.md', o.skill ? `KapeCut's instructions: ${o.skill.replace(/[\p{Cc}\p{Zl}\p{Zp}]/gu, '?')}` : '')
 
 /** Makes the changes of hand edits the AI wrote down (change.md): only of values the user set or of a caption, which is KapeCut's own Part, and as one step for Undo. Says what went wrong, for the user. */
 async function takeHand(project: string, edited: () => void): Promise<string> {
