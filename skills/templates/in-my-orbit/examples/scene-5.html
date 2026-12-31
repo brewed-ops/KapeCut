@@ -1,0 +1,70 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="UTF-8" />
+    <title>One at a time</title>
+    <style>html, body { margin: 0; } canvas { display: block; }</style>
+  </head>
+  <body>
+    <canvas id="c" width="1080" height="1920"></canvas>
+    <script src="../kc-parts.js"></script>
+    <script src="../kape.js"></script>
+    <script src="../motion.js"></script>
+    <script>
+      const { W, H, S } = motion.page()
+      const { mix, during, clamp, spring, turned, C } = motion
+      motion.speaker(null) // your own video instead of KAPE: motion.speaker(kcVideo('../speaker.mp4')), see style.md
+      const SAY = [[0.72, 1.02, 'One', 1], [1.04, 1.16, 'at'], [1.18, 1.24, 'a'], [1.26, 1.72, 'time.', 1], [3.42, 3.6, 'Go', 1], [3.62, 3.74, 'to'], [3.76, 4.1, 'bed.', 1]]
+      const TIMES = { line: [0.7, 1.04, 1.18, 1.26], bed: [3.24, 3.44, 3.58, 3.84, 4.1] }
+      const LAST = 0.16 // the phone's star
+      const CLOCK = 2.5 // it swings to the front and rings
+      const RINGS = [2.94, 3.3]
+      const POSE = [[0, 'hips'], [0.7, 'finger-wag'], [1.9, 'arms-crossed'], [CLOCK + 0.42, 'whoa'], [3.9, 'facepalm'], [4.72, 'hips']]
+      // what is on your mind: the degrees are where each thing is when the orbit has not turned; 90 is in front
+      const MIND = [
+        { name: 'clock', at: 268, front: [CLOCK, 4.2], big: 0.42 },
+      ]
+      window.TOTAL = 5
+      window.EVENTS = [{ name: 'star', t: LAST }, { name: 'the face', t: 1.1 }, { name: 'rings', t: RINGS[0] }, { name: 'rings', t: RINGS[1] }]
+      window.renderAt = kcParts(
+        [
+          { id: 'speaker', lane: 'layout', label: 'the speaker', from: 0, x: W / 2 - S * 0.3, y: S * 0.376, w: S * 0.6, h: S * 0.96, startAt: 20.3 },
+          { id: 'line', lane: 'type', text: 'one at a time', from: 0.62, to: 2.3, x: S * 0.09, y: S * 1.015, w: S * 0.63, h: S * 0.086, size: S * 0.071, color: C.ink },
+          { id: 'bed', lane: 'type', text: 'go to bed love mum', from: 3.16, to: 4.86, x: S * 0.09, y: S * 1.003, w: S * 0.63, h: S * 0.11, size: S * 0.092, color: C.ink },
+        ],
+        motion.film((g, u, p) => {
+          const turn = turned(u, [[0, 20], [CLOCK - 0.4, 40], [4.2, 52]])
+          const shake = RINGS.reduce((sum, t) => sum + (u > t && u < t + 0.3 ? Math.sin((u - t) * 100) * (1 - (u - t) / 0.34) : 0), 0)
+          const mind = MIND.map((it) => ({ ...it, r: () => shake * 10, dy: () => -Math.abs(shake) * 0.02 }))
+          const ring = (half) => (g, mid) => {
+            // the clock comes out from behind the head: until then nobody has seen it
+            if (half === 'back' && u > 1.9) motion.things(g, u, half, mid, mind, { turn })
+            motion.ring(g, u, half, mid, [p.line, p.bed], { times: TIMES, spin: turn })
+            if (half === 'front') {
+              motion.things(g, u, half, mid, mind, { turn })
+              for (const t of RINGS) motion.clang(g, u, t + 0.03, W / 2, H * 0.7, S * 0.24, 11, '#ffd58a')
+            }
+          }
+          const gone = during(u, 4.3, 4.9)
+          motion.scene(g, u, p.speaker, {
+            act: { pose: POSE, say: SAY, blink: [0.4, 2.2] },
+            // up to the face in the sky, and down again when it rings
+            push: 0.05 * during(u, 0.5, 1.6) * (1 - during(u, CLOCK, CLOCK + 0.4)),
+            at: [0.5, 0.2],
+            hits: RINGS.map((t) => [t, 0.007]),
+            sky: (g) => {
+              g.save()
+              g.globalAlpha *= 1 - gone
+              if (gone < 1) motion.stars(g, u, [[0, -9], [1, -9], [2, -9], [3, -9], [4, -9], [5, LAST]], { join: during(u, 0.6, 1.5), wink: 1.95 })
+              g.restore()
+            },
+            behind: ring('back'),
+            front: ring('front'),
+          })
+        }),
+      )
+      window.ready = motion.ready
+      motion.still()
+    </script>
+  </body>
+</html>

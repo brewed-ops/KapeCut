@@ -1,0 +1,10 @@
+{
+  "version": 1,
+  "name": "Hard word",
+  "line": "One hard word hits the picture and it breaks like glass. The pieces hold what to do next, and gold puts it back together.",
+  "kinds": ["talking", "story", "tips", "social"],
+  "goodFor": "A setback, told by one person, and the three things they did about it",
+  "bring": "A video of you talking, the one word that hit you, and three short things you did next",
+  "colors": ["#1d3768", "#e9e4da", "#0d0e14", "#d9a53a", "#fffaf0", "#5a3a26"],
+  "formats": ["9:16"]
+}

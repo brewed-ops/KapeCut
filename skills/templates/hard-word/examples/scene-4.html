@@ -1,0 +1,64 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="UTF-8" />
+    <title>Gold</title>
+    <style>html, body { margin: 0; } canvas { display: block; }</style>
+  </head>
+  <body>
+    <canvas id="c" width="1080" height="1920"></canvas>
+    <script src="../kc-parts.js"></script>
+    <script src="../kape.js"></script>
+    <script src="../motion.js"></script>
+    <script>
+      const { W, H, S } = motion.page()
+      const { mix, during, clamp, spring, into, out, C } = motion
+      motion.speaker(null) // your own video instead of KAPE: motion.speaker(kcVideo('../speaker.mp4')), see style.md
+      const BLOW = [0.37, 0.6] // where the hard word hits, of W and H: the same in every Scene, so it breaks the same way
+      const SAY = [[3.62, 3.84, 'Now'], [3.86, 3.98, 'it'], [4, 4.5, 'holds.', 1]]
+      const BACK = [0.3, 1.32] // the pieces fly home
+      const POUR = [1.9, 3.3] // and the gold runs in
+      const POSE = [[0, 'arms-crossed'], [3.5, 'hips']]
+      window.TOTAL = 5.4
+      window.EVENTS = [{ name: 'fly home', t: BACK[0] }, { name: 'one piece again', t: BACK[1] }, { name: 'gold', t: POUR[0] }, { name: 'shines', t: POUR[1] }]
+      window.renderAt = kcParts(
+        [
+          { id: 'speaker', lane: 'layout', label: 'the speaker', from: 0, x: S * 0.2, y: S * 0.305, w: S * 0.6, h: S * 0.96, startAt: 14.7 },
+          { id: 'one', lane: 'type', text: 'now it', from: 3.58, x: S * 0.1, y: S * 0.1, w: S * 0.62, h: S * 0.14, size: S * 0.125, color: C.white },
+          { id: 'two', lane: 'type', text: 'holds', from: 3.98, x: S * 0.1, y: S * 0.235, w: S * 0.62, h: S * 0.185, size: S * 0.165, color: C.white },
+        ],
+        motion.film((g, u, p) => {
+          const blow = motion.breakAt(...BLOW)
+          const full = motion.whole(p.speaker, { act: { pose: POSE, say: SAY, blink: [1.6, 3.46, 4.8] } })
+          const cam = motion.shake(u, [[BACK[1], 0.014]])
+          motion.paper(g)
+          motion.camera(g, { ...cam, r: cam.r * 0.4, zoom: cam.zoom * (1 + 0.06 * during(u, POUR[0], POUR[1]) - 0.06 * during(u, POUR[1], POUR[1] + 0.35)) }, () => {
+            if (motion.now < BACK[1])
+              for (const q of [...blow.pieces].sort((a, b) => motion.hash(a.i * 5.7) - motion.hash(b.i * 5.7))) {
+                // the last ones to leave are the first ones home: from the edge to the blow
+                const late = 0.42 * (1 - clamp(q.far / 1.4))
+                const k = into((u - BACK[0] - late) / (BACK[1] - BACK[0] - 0.42), 1.7)
+                const time = (1 - k) * (0.5 + 0.02 * Math.sin(u + q.i))
+                const z = motion.hash(q.i * 5.7)
+                const v = 0.55 + 0.7 * motion.hash(q.i * 3.1) + 0.5 / (0.2 + q.far)
+                motion.piece(g, q, full, q.at[0] + (q.at[0] - blow.at[0]) * v * time * 1.25, q.at[1] + (q.at[1] - blow.at[1]) * v * time * 0.95, { s: 1 - 0.9 * time + 0.62 * z * z * time, r: (motion.hash(q.i * 7.7) - 0.5) * 150 * time, tip: (motion.hash(q.i * 2.9) - 0.5) * 250 * time, axis: motion.hash(q.i) * 180, high: 2.6 * time })
+              }
+            else {
+              if (!motion.dry) g.drawImage(full, 0, 0, W, H)
+              motion.cracks(g, blow, 9)
+              const k = clamp((u - POUR[0]) / (POUR[1] - POUR[0]))
+              motion.seams(g, u, blow, k ** 0.8, clamp((u - POUR[1]) / 0.7) % 1)
+              // where all of it meets, the light stays a moment
+              const s = u - POUR[1]
+              if (s > 0) motion.shadow(g, W * BLOW[0], H * BLOW[1], S * (0.5 + 1.6 * s), S * (0.5 + 1.6 * s), 0.85 * Math.exp(-s * 4.5), '255,216,128')
+              motion.say(g, u, p.one, { times: [3.62, 3.86] })
+              motion.say(g, u, p.two)
+            }
+          }, [W * BLOW[0], H * BLOW[1]])
+        }),
+      )
+      window.ready = motion.ready
+      motion.still()
+    </script>
+  </body>
+</html>

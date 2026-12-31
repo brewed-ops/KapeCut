@@ -1,0 +1,86 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="UTF-8" />
+    <title>Three pieces</title>
+    <style>html, body { margin: 0; } canvas { display: block; }</style>
+  </head>
+  <body>
+    <canvas id="c" width="1080" height="1920"></canvas>
+    <script src="../kc-parts.js"></script>
+    <script src="../kape.js"></script>
+    <script src="../motion.js"></script>
+    <script>
+      const { W, H, S } = motion.page()
+      const { mix, during, clamp, spring, into, out, C } = motion
+      motion.speaker(null) // your own video instead of KAPE: motion.speaker(kcVideo('../speaker.mp4')), see style.md
+      const SAY = [[0.24, 0.48, 'Ask'], [0.5, 0.95, 'again.', 1], [2.4, 2.62, 'Ask'], [2.64, 3.05, 'better.', 1], [4.56, 4.78, 'Ask'], [4.8, 5.3, 'around.', 1]]
+      const TURN = [0, 2.16, 4.32] // each piece comes to the front
+      const POSE = [[0, 'finger-wag'], [TURN[1], 'bust-think'], [2.98, 'arms-crossed'], [TURN[2], 'hips'], [4.86, 'whisper']]
+      const STEPS = [0.62, 0.9, 1.18] // again, and again, and again
+      const FLIP = 2.7
+      const MIRROR = 4.84
+      // the three pieces, by hand: [x, y] of S, round their middle
+      const SHAPES = [
+        [[-0.36, -0.3], [-0.02, -0.44], [0.33, -0.33], [0.38, 0.12], [0.16, 0.42], [-0.22, 0.38], [-0.4, 0.06]],
+        [[-0.3, -0.42], [0.2, -0.4], [0.4, -0.08], [0.3, 0.36], [-0.08, 0.45], [-0.39, 0.2]],
+        [[-0.38, -0.22], [-0.12, -0.43], [0.36, -0.38], [0.36, 0.2], [0.06, 0.44], [-0.34, 0.3]],
+      ].map((shape) => ({ at: [W / 2, S * 0.76], shape: shape.map(([x, y]) => [W / 2 + x * S, S * 0.76 + y * S]) }))
+      const WAIT = [[0.86, 0.72], [0.12, 0.8], [0.88, 0.2]] // where they hang before and after, of W and H
+      window.TOTAL = 6.6
+      window.EVENTS = [...TURN.map((t) => ({ name: 'a piece', t: t + 0.1 })), ...STEPS.map((t) => ({ name: 'again', t })), { name: 'turns', t: FLIP }, { name: 'turns away', t: MIRROR }]
+      window.renderAt = kcParts(
+        [
+          { id: 'speaker', lane: 'layout', label: 'the speaker', from: 0, x: S * 0.2, y: S * 0.305, w: S * 0.6, h: S * 0.96, startAt: 8.1 },
+          { id: 'a1', lane: 'type', text: 'ask', from: 0.2, to: 2.06, x: S * 0.1, y: S * 0.085, w: S * 0.62, h: S * 0.129, size: S * 0.115, color: C.ink },
+          { id: 'a2', lane: 'type', text: 'again', from: 0.46, to: 2.06, x: S * 0.1, y: S * 0.21, w: S * 0.62, h: S * 0.185, size: S * 0.165, color: C.ink },
+          { id: 'b1', lane: 'type', text: 'ask', from: 2.36, to: 4.22, x: S * 0.1, y: S * 0.085, w: S * 0.62, h: S * 0.129, size: S * 0.115, color: C.ink },
+          { id: 'b2', lane: 'type', text: 'better', from: 2.6, to: 4.22, x: S * 0.1, y: S * 0.21, w: S * 0.62, h: S * 0.185, size: S * 0.165, color: C.ink },
+          { id: 'c1', lane: 'type', text: 'ask', from: 4.52, x: S * 0.1, y: S * 0.085, w: S * 0.62, h: S * 0.129, size: S * 0.115, color: C.ink },
+          { id: 'c2', lane: 'type', text: 'around', from: 4.76, x: S * 0.1, y: S * 0.21, w: S * 0.62, h: S * 0.185, size: S * 0.165, color: C.ink },
+        ],
+        motion.film((g, u, p) => {
+          const blow = motion.breakAt(0.37, 0.6)
+          const full = motion.whole(p.speaker, { view: { pix: 3, y: 0.09 }, act: { pose: POSE, say: SAY, blink: [1.7, 3.6, 6] } })
+          const active = TURN.findLastIndex((t) => u >= t)
+          motion.paper(g)
+          motion.camera(g, { x: Math.sin(u * 0.7) * S * 0.006, y: Math.sin(u * 0.9) * S * 0.005, r: 0.8 * Math.sin(u * 0.5), zoom: 1 + 0.03 * Math.sin((u / 6.6) * Math.PI) }, () => {
+            // the small ones hang in the air behind
+            for (const q of blow.pieces) {
+              const z = motion.hash(q.i * 5.7)
+              if (q.i % 2) continue
+              const a = q.i * 2.4 + u * 0.05
+              motion.piece(g, q, full, W * (0.5 + 0.56 * Math.cos(a)), H * (0.5 + 0.46 * Math.sin(a)) - S * 0.02 * u, { s: 0.2 + 0.16 * z, r: q.i * 50 + u * 9 * (z - 0.5), tip: 40 * Math.sin(q.i + u * 0.5), axis: q.i * 30, high: 0.7, dull: 0.25 })
+            }
+            const at = (i) => {
+              const k = clamp(spring(u - TURN[i], 85, 14), 0, 1.05) - (i < 2 ? clamp(spring(u - TURN[i + 1], 85, 15), 0, 1.03) : 0)
+              const [wx, wy] = WAIT[i]
+              return { k, x: mix(wx * W, W * 0.5, k), y: mix(wy * H + Math.sin(u + i) * S * 0.01, H * 0.45, k), s: mix(0.34, 1, k), r: mix(24 - i * 31, [-2, 1.5, -1][i], k) + Math.sin(u * 0.9 + i) * 1.2, tip: mix(38, 0, k) }
+            }
+            for (const i of [0, 1, 2].sort((a, b) => at(a).k - at(b).k)) {
+              const m = at(i)
+              // again: one more of it steps out behind the last; better: it turns, and its other side is clean; around: it looks the other way
+              if (i === 0) for (let n = 3; n > 0; n--) {
+                const e = spring(u - STEPS[n - 1], 320, 19) * clamp(m.k)
+                if (u > STEPS[n - 1]) motion.piece(g, SHAPES[0], full, m.x + S * 0.075 * n * e, m.y - S * 0.045 * n * e, { s: m.s * (1 - 0.05 * n), r: m.r + 3.5 * n * e, tip: m.tip, high: 0.8, dull: 0.12 * n })
+              }
+              const turn = i === 1 ? 360 * motion.smooth((u - FLIP) / 0.5) : 0
+              const away = i === 2 ? 180 * motion.smooth((u - MIRROR) / 0.42) : 0
+              const kick = i === 0 ? STEPS.reduce((sum, t) => sum + 0.03 * motion.knock(u - t, 24, 8), 0) : 0
+              const dull = i === 1 ? 0.72 * (turn < 90 ? 1 : 0) : 0
+              motion.piece(g, SHAPES[i], full, m.x + (i === 2 ? S * 0.05 * motion.smooth((u - MIRROR) / 0.5) : 0), m.y, { s: m.s * (1 + kick), r: m.r, tip: away || turn || m.tip, axis: i === 2 ? 90 : i === 1 ? 0 : 20, high: 0.6 + 0.9 * m.k, dull })
+            }
+            motion.say(g, u, p.a1)
+            motion.say(g, u, p.a2)
+            motion.say(g, u, p.b1)
+            motion.say(g, u, p.b2)
+            motion.say(g, u, p.c1)
+            motion.say(g, u, p.c2)
+          })
+        }),
+      )
+      window.ready = motion.ready
+      motion.still()
+    </script>
+  </body>
+</html>

@@ -1,0 +1,40 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="UTF-8" />
+    <title>And then nothing</title>
+    <style>html, body { margin: 0; } canvas { display: block; }</style>
+  </head>
+  <body>
+    <canvas id="c" width="1080" height="1920"></canvas>
+    <script src="../kc-parts.js"></script>
+    <script src="../kape.js"></script>
+    <script src="../motion.js"></script>
+    <script>
+      const { W, H, S } = motion.page()
+      const { glide, C } = motion
+      motion.speaker(null) // your own video instead of KAPE: motion.speaker(kcVideo('../speaker.mp4')), see style.md
+      const GOES = [0, 1.6] // on, to where there is nothing
+      const BACK = [4.3, 6] // and out of the nothing comes the room, tidy
+      const POSE = [[0, 'arms-crossed']]
+      window.TOTAL = 6.4
+      window.EVENTS = [{ name: 'glide', t: 0 }, { name: 'line', t: 1.7 }, { name: 'quiet', t: 2.6 }, { name: 'room', t: BACK[0] }]
+      window.renderAt = kcParts(
+        [
+          { id: 'speaker', lane: 'layout', label: 'the speaker', from: 0, x: S * 0.2, y: S * 0.36, w: S * 0.6, h: S * 0.96, startAt: 15.4 },
+          { id: 'then', lane: 'type', text: 'then nothing', from: 1.4, to: 3, x: S * 0.08, y: S * 0.17, w: S * 0.66, h: S * 0.14, size: S * 0.085, color: C.ink },
+        ],
+        motion.film((g, u, p) => {
+          const x = 2 + glide(u, ...GOES)
+          motion.scene(g, u, { zoom: 1.055 - 0.055 * glide(u, 3, 6.4), at: [0.5, 0.4] }, () => {
+            motion.spread(g, u, glide(u, ...BACK), [0.5, 0.42], (g) => motion.room(g, p.speaker, { pose: POSE, blink: [4.4, 4.52, 4.64, 4.76, 4.88, 5] }, { clear: 1 }), { back: true, far: x })
+            if (u < GOES[1]) motion.thing(g, u + 5.8, 'hour', 1, { size: 0.38, x: 2 - x })
+            motion.pill(g, u, p.then, [1.7, 1.98])
+          })
+        }),
+      )
+      window.ready = motion.ready
+      motion.still()
+    </script>
+  </body>
+</html>

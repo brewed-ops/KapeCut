@@ -1,0 +1,39 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="UTF-8" />
+    <title>Ten things a day</title>
+    <style>html, body { margin: 0; } canvas { display: block; }</style>
+  </head>
+  <body>
+    <canvas id="c" width="1080" height="1920"></canvas>
+    <script src="../kc-parts.js"></script>
+    <script src="../kape.js"></script>
+    <script src="../motion.js"></script>
+    <script>
+      const { W, H, S } = motion.page()
+      const { during, C } = motion
+      motion.speaker(null) // your own video instead of KAPE: motion.speaker(kcVideo('../speaker.mp4')), see style.md
+      const SAY = [[0.4, 0.5, 'I'], [0.52, 0.72, 'did'], [0.74, 1.05, 'ten', 1], [1.07, 1.4, 'things'], [1.42, 1.5, 'a'], [1.52, 1.85, 'day.', 1], [3, 3.2, 'Now'], [3.22, 3.3, 'I'], [3.32, 3.5, 'do'], [3.54, 4, 'three.', 1]]
+      const POSE = [[0, 'whoa'], [0.3, 'hips'], [2.1, 'bust-think'], [2.9, 'arms-crossed']]
+      window.TOTAL = 5
+      window.EVENTS = [{ name: 'line', t: 0.3 }, { name: 'line', t: 2.9 }]
+      window.renderAt = kcParts(
+        [
+          { id: 'speaker', lane: 'layout', label: 'the speaker', from: 0, x: S * 0.2, y: S * 0.36, w: S * 0.6, h: S * 0.96, startAt: 0 },
+          { id: 'ten', lane: 'type', text: 'I did ten things a day', from: 0.2, to: 2.5, x: S * 0.08, y: S * 0.17, w: S * 0.66, h: S * 0.14, size: S * 0.07, color: C.ink },
+          { id: 'three', lane: 'type', text: 'now I do three', from: 2.75, x: S * 0.08, y: S * 0.17, w: S * 0.66, h: S * 0.14, size: S * 0.07, color: C.ink },
+        ],
+        motion.film((g, u, p) => {
+          motion.scene(g, u, { zoom: 1 + 0.035 * during(u, 0, 5), at: [0.5, 0.4] }, () => {
+            motion.room(g, p.speaker, { pose: POSE, say: SAY, blink: [0.1, 1.95, 2.7, 4.4] })
+            motion.pill(g, u, p.ten, [0.4, 0.52, 0.74, 1.07, 1.42, 1.52])
+            motion.pill(g, u, p.three, [3, 3.22, 3.32, 3.54])
+          })
+        }),
+      )
+      window.ready = motion.ready
+      motion.still()
+    </script>
+  </body>
+</html>

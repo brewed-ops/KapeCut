@@ -1,0 +1,80 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="UTF-8" />
+    <title>Mum</title>
+    <style>html, body { margin: 0; } canvas { display: block; }</style>
+  </head>
+  <body>
+    <canvas id="c" width="1080" height="1920"></canvas>
+    <script src="../kc-parts.js"></script>
+    <script src="../kape.js"></script>
+    <script src="../motion.js"></script>
+    <script>
+      const { W, H, S } = motion.page()
+      const { mix, during, clamp, spring, turned, C } = motion
+      motion.speaker(null) // your own video instead of KAPE: motion.speaker(kcVideo('../speaker.mp4')), see style.md
+      const SAY = [[0.1, 0.34, 'Wrap', 1], [0.36, 0.52, 'it.'], [0.98, 1.24, 'Read', 1], [1.26, 1.44, 'it.'], [3.12, 3.6, 'Mum.', 1], [4.16, 4.4, 'Hi', 1], [4.42, 4.76, 'Mum.']]
+      const TIMES = { four: [0.1, 0.36], five: [0.98, 1.26], mum: [3.1], hi: [4.14, 4.42] }
+      const FRONT = [[-0.35, 0.62], [0.55, 1.5]]
+      const RINGS = [2.05, 2.6] // the phone rings, into the silence
+      const TAKE = 3.02 // and is answered
+      const POSE = [[0, 'hips'], [2.12, 'arms-crossed'], [TAKE, 'listen'], [4.02, 'whisper']]
+      const VIEW = [[0, { pix: 4 }], [2.05, { pix: 5, y: -0.1 }]]
+      // what is on your mind: the degrees are where each thing is when the orbit has not turned; 90 is in front
+      const MIND = [
+        { name: 'gift', at: 70, front: FRONT[0], up: 3, r: (s) => 14 * motion.knock(s - 0.5, 22, 5) },
+        { name: 'books', at: 120, front: FRONT[1], up: 4, r: (s) => -12 * motion.knock(s - 0.45, 22, 5) },
+      ]
+      const DONE = FRONT.map(([, t]) => t + motion.UP)
+      window.TOTAL = 5.3
+      window.EVENTS = [{ name: 'star', t: DONE[0] }, { name: 'star', t: DONE[1] }, { name: 'rings', t: RINGS[0] }, { name: 'rings', t: RINGS[1] }, { name: 'answered', t: TAKE }]
+      window.renderAt = kcParts(
+        [
+          { id: 'speaker', lane: 'layout', label: 'the speaker', from: 0, x: W / 2 - S * 0.3, y: S * 0.376, w: S * 0.6, h: S * 0.96, startAt: 15 },
+          { id: 'four', lane: 'type', text: 'wrap it', from: 0.02, to: 0.86, x: S * 0.09, y: S * 0.991, w: S * 0.63, h: S * 0.134, size: S * 0.112, color: C.ink },
+          { id: 'five', lane: 'type', text: 'read it', from: 0.9, to: 1.8, x: S * 0.09, y: S * 0.991, w: S * 0.63, h: S * 0.134, size: S * 0.112, color: C.ink },
+          { id: 'mum', lane: 'type', text: 'mum', from: 3.04, to: 4.02, x: S * 0.09, y: S * 1.06, w: S * 0.63, h: S * 0.228, size: S * 0.19, color: C.ink },
+          { id: 'hi', lane: 'type', text: 'hi mum', from: 4.08, x: S * 0.09, y: S * 1.09, w: S * 0.63, h: S * 0.156, size: S * 0.13, color: C.ink },
+        ],
+        motion.film((g, u, p) => {
+          const turn = turned(u, [[0, 9]])
+          const shot = VIEW.findLast(([t]) => motion.now >= t)[1]
+          const warm = during(u, TAKE - 0.05, TAKE + 0.5)
+          const near = motion.now >= VIEW[1][0]
+          // all that is left goes round slowly, alone, and comes to the ear
+          const phone = (half) => (g, mid) => {
+            const deg = mix(near ? 128 : 262, 60, near ? during(u, 2.05, 3) : 0) + (near ? 0 : u * 9)
+            const o = motion.spot(mid, deg, 1.04)
+            if ((o.deep < 0) !== (half === 'back') || (half === 'back' && !motion.round())) return
+            const shake = RINGS.reduce((sum, t) => sum + (u > t && u < t + 0.36 ? Math.sin((u - t) * 95) * (1 - (u - t) / 0.4) : 0), 0)
+            const k = spring(u - TAKE + 0.1, 150, 16)
+            const [x, y] = [mix(o.x, mid.x + S * 0.3, k), mix(o.y, mid.y + S * 0.4, k)]
+            const size = S * mix(0.3 * (1 + 0.2 * o.deep), 0.4, k)
+            motion.shadow(g, x, y + size * 0.3, size, size * 0.7, 0.4 * clamp(o.deep), '8,8,16')
+            motion.thing(g, 'phone', x + shake * S * 0.006, y - Math.abs(shake) * S * 0.014, size, { view: 0.5 + 0.3 * Math.sin(u), r: shake * 9, dim: clamp(0.18 - o.deep * 0.42) })
+            for (const t of RINGS) motion.clang(g, u, t + 0.04, x, y, size * 0.55, 9, '#ffd58a'), motion.clang(g, u, t + 0.2, x, y, size * 0.6, 9, '#ffd58a')
+          }
+          const ring = (half) => (g, mid) => {
+            if (half === 'back') motion.things(g, u, half, mid, MIND, { turn }), phone(half)(g, mid)
+            motion.ring(g, u, half, mid, [p.four, p.five, p.mum, p.hi], { times: TIMES, spin: turn })
+            if (half === 'front') phone(half)(g, mid), motion.things(g, u, half, mid, MIND, { turn })
+          }
+          motion.scene(g, u, p.speaker, {
+            view: shot,
+            act: { pose: POSE, say: SAY, blink: [1.7, 2.45] },
+            // the only slow move of the film: towards the one who calls
+            push: near ? 0.11 * during(u, 2.05, 5.3) : 0,
+            at: [0.52, 0.5],
+            warm,
+            sky: (g) => near || motion.stars(g, u, [[0, -9], [1, -9], [2, -9], [3, DONE[0]], [4, DONE[1]]]),
+            behind: ring('back'),
+            front: ring('front'),
+          })
+        }),
+      )
+      window.ready = motion.ready
+      motion.still()
+    </script>
+  </body>
+</html>

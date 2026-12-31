@@ -1,0 +1,76 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="UTF-8" />
+    <title>Coffee</title>
+    <style>html, body { margin: 0; } canvas { display: block; }</style>
+  </head>
+  <body>
+    <canvas id="c" width="1080" height="1920"></canvas>
+    <script src="../kc-parts.js"></script>
+    <script src="../kape.js"></script>
+    <script src="../motion.js"></script>
+    <script>
+      const { W, H, S } = motion.page()
+      const { mix, during, clamp, spring, C } = motion
+      motion.speaker(null) // your own video instead of KAPE: motion.speaker(kcVideo('../speaker.mp4')), see style.md
+      const SAY = [[0.1, 0.36, 'Now.', 1], [2.2, 2.6, 'Coffee.', 1], [3.88, 4.08, 'Same'], [4.1, 4.32, 'again'], [4.36, 4.82, 'tomorrow.', 1]]
+      const SIP = 0.62
+      const FULL = 1.95
+      const THREE = [2.3, 2.52, 2.74] // the numbers land, one after the other
+      const SHUT = 4.95
+      const POSE = [[0, 'bust-present'], [SIP - 0.1, 'mug-peek'], [2.12, 'bust-present'], [SHUT + 0.36, 'reach']]
+      const VIEW = [[0, { pix: 4 }], [SIP - 0.1, { pix: 5, y: -0.13 }], [2.12, { pix: 4 }], [SHUT + 0.36, { pix: 4, x: -0.075 }]]
+      const open = motion.curtain([[SHUT, 0]], 1)
+      const day = (u) => 1 - during(u, SHUT + 0.12, SHUT + 0.36)
+
+      window.TOTAL = 5.8
+      window.EVENTS = [{ name: 'now', t: 0.06 }, { name: 'sip', t: SIP }, { name: 'full', t: FULL }, { name: 'one', t: THREE[0] }, { name: 'two', t: THREE[1] }, { name: 'three', t: THREE[2] }, { name: 'curtain', t: SHUT }]
+      window.renderAt = kcParts(
+        [
+          { id: 'speaker', lane: 'layout', label: 'the speaker', from: 0, x: W / 2 - S * 0.3, y: S * 0.255, w: S * 0.6, h: S * 0.96, startAt: 17.9 },
+          { id: 'now', lane: 'type', text: 'now', from: 0.08, to: SIP - 0.1, x: S * 0.3, y: S * 0.895, w: S * 0.4, h: S * 0.2, size: S * 0.23, color: C.cream },
+          { id: 'word', lane: 'type', text: 'COFFEE', from: SIP, x: S * 0.112, y: S * 0.885, w: S * 0.608, h: S * 0.275, size: S * 0.232, color: C.cream },
+          { id: 'one', lane: 'type', text: '#1', from: THREE[0] - motion.SLAM, x: S * 0.112, y: S * 1.28, w: S * 0.17, h: S * 0.164, size: S * 0.19, color: C.cream },
+          { id: 'two', lane: 'type', text: '#2', from: THREE[1] - motion.SLAM, x: S * 0.3, y: S * 1.31, w: S * 0.2, h: S * 0.164, size: S * 0.19, color: C.cream },
+          { id: 'three', lane: 'type', text: '#3', from: THREE[2] - motion.SLAM, x: S * 0.515, y: S * 1.28, w: S * 0.2, h: S * 0.164, size: S * 0.19, color: C.cream },
+          { id: 'small', lane: 'type', text: 'same again', from: 3.88, to: SHUT + 0.36, x: S * 0.13, y: S * 0.885, w: S * 0.4, h: S * 0.09, size: S * 0.094, color: C.cream },
+          { id: 'tomorrow', lane: 'type', text: 'TOMORROW', from: 4.32, to: SHUT + 0.36, x: S * 0.115, y: S * 1.01, w: S * 0.605, h: S * 0.145, size: S * 0.172, color: C.cream },
+        ],
+        motion.film((g, u, p) => {
+          const level = 0.97 * during(u, SIP + 0.2, FULL) * (1 - during(u, 3.2, 3.62))
+          const slosh = during(u, SIP, SIP + 0.4) * (1 - 0.86 * during(u, FULL, FULL + 0.9))
+          const back = u >= SHUT + 0.36
+          motion.scene(g, u, p.speaker, {
+            view: VIEW.findLast(([t]) => motion.now >= t)[1],
+            day, open,
+            act: { pose: POSE, say: SAY, blink: [2.9, 3.4, 4.4] },
+            knock: [...THREE.map((t) => [t, 0.004]), [SHUT + 0.34, 0.004]],
+            warm: 0.5 * day(motion.now),
+            // with the sip it goes in, to the face; it comes back out for the three numbers
+            push: 0.1 * during(u, SIP, FULL) * (motion.now < 2.12 ? 1 : 0) + (motion.now >= 2.12 ? 0.05 * (1 - during(u, 2.12, 2.9)) : 0),
+            at: [0.6, 0.45],
+            cup: back ? { x: 0.8, y: 0.835 } : null,
+            front: (g, all) => {
+              motion.small(g, u, p.now)
+              if (u < 4) motion.vessel(g, u, p.word, { tall: 1.38, sink: motion.into((u - 3.62) / 0.3, 2), kind: 'coffee', level, slosh, hits: [[FULL, 0.05], ...THREE.map((t) => [t, 0.04])] })
+              ;[['one', 'light'], ['two', 'water'], ['three', 'coffee']].forEach(([id, kind]) => {
+                const part = p[id]
+                const s = u - part.from
+                if (s <= 0 || back) return
+                const fall = clamp(s / motion.SLAM)
+                motion.shadow(g, part.x + part.w * 0.5, part.y + part.h, part.w * 1.25, S * 0.05, 0.7 * fall, '20,8,4')
+                motion.vessel(g, u, { ...part, from: -9, y: part.y - (1 - fall * fall) * H * 0.5 }, { kind, level: 1 - during(u, 4.6, SHUT + 0.25), hits: [[part.from + motion.SLAM, 0.22]] })
+              })
+              motion.small(g, u, p.small, { times: [3.88, 4.1] })
+              motion.big(g, u, p.tomorrow)
+              motion.burst(g, u, SIP + 0.12, all.x, all.y + S * 0.1, 1)
+            },
+          })
+        }),
+      )
+      window.ready = motion.ready
+      motion.still()
+    </script>
+  </body>
+</html>

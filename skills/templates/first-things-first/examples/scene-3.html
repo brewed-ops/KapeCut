@@ -1,0 +1,68 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="UTF-8" />
+    <title>Water</title>
+    <style>html, body { margin: 0; } canvas { display: block; }</style>
+  </head>
+  <body>
+    <canvas id="c" width="1080" height="1920"></canvas>
+    <script src="../kc-parts.js"></script>
+    <script src="../kape.js"></script>
+    <script src="../motion.js"></script>
+    <script>
+      const { W, H, S } = motion.page()
+      const { mix, during, clamp, spring, C } = motion
+      motion.speaker(null) // your own video instead of KAPE: motion.speaker(kcVideo('../speaker.mp4')), see style.md
+      const SAY = [[0.12, 0.38, 'Two.', 1], [0.98, 1.36, 'Water.', 1], [1.66, 1.9, 'All'], [1.92, 2.04, 'of'], [2.06, 2.4, 'it.', 1], [4.14, 4.5, 'Good.', 1]]
+      const [FROM, TO] = [0.5, 1.34] // it is poured
+      const [SIP, DRY] = [2.86, 3.86] // it is drunk
+      const GULPS = [2.8, 3.04, 3.28, 3.52]
+      const LIP = [0.52, 0.42] // where the mouth is in a video of your own, of the picture's width and height; KAPE's is known
+      const POSE = [[0, 'finger-wag'], [0.62, 'bust-surprised'], [1.6, 'bust-welcome'], [2.6, 'hips'], [4.1, 'arms-crossed']]
+      const VIEW = [[0, { pix: 4 }], [2.6, { pix: 5, x: 0.03, y: -0.13 }]]
+
+      window.TOTAL = 4.8
+      window.EVENTS = [{ name: 'number', t: 0.04 }, { name: 'pour', t: 0.62 }, { name: 'the word', t: 0.98 }, { name: 'straw', t: 2.6 }, { name: 'gulp', t: SIP }, { name: 'empty', t: DRY }]
+      window.renderAt = kcParts(
+        [
+          { id: 'speaker', lane: 'layout', label: 'the speaker', from: 0, x: W / 2 - S * 0.3, y: S * 0.255, w: S * 0.6, h: S * 0.96, startAt: 8.1 },
+          { id: 'number', lane: 'type', text: '#2', from: 0.04, x: S * 0.112, y: S * 0.908, w: S * 0.3, h: S * 0.252, size: S * 0.292, color: C.cream },
+          { id: 'word', lane: 'type', text: 'WATER', from: 0.96, x: S * 0.428, y: S * 1.015, w: S * 0.292, h: S * 0.145, size: S * 0.168, color: C.cream },
+          { id: 'small', lane: 'type', text: 'all of it', from: 1.66, x: S * 0.437, y: S * 0.915, w: S * 0.283, h: S * 0.08, size: S * 0.088, color: C.cream },
+        ],
+        motion.film((g, u, p) => {
+          const drunk = GULPS.reduce((sum, t) => sum + during(u, t + 0.08, t + 0.3) / GULPS.length, 0)
+          const level = 0.93 * during(u, FROM + 0.16, TO + 0.1) * (1 - drunk)
+          const slosh = Math.max(during(u, FROM, FROM + 0.2) * (1 - during(u, TO, TO + 1.1)), 0.35 * during(u, SIP - 0.1, SIP) * (1 - during(u, DRY, DRY + 0.4)))
+          const hits = [[FROM + 0.17, 0.09], [TO + 0.02, 0.05], [DRY + 0.02, 0.12]]
+          motion.scene(g, u, p.speaker, {
+            view: VIEW.findLast(([t]) => motion.now >= t)[1],
+            act: { pose: POSE, say: motion.now > 2.6 && motion.now < DRY ? [[2.6, DRY, 'oo']] : SAY, blink: [1.9, 3.3, 4.5] },
+            // a step nearer with each gulp, and back when the glass is empty
+            push: GULPS.reduce((sum, t) => sum + 0.02 * spring(u - t - 0.06, 200, 18), 0) * (1 - during(u, DRY + 0.05, DRY + 0.3)),
+            at: [0.5, 0.52],
+            cup: { x: 0.83, y: 0.835 },
+            front: (g, all) => {
+              const lip = motion.mouth(all, LIP)
+              const n = p.number
+              const x = n.x + n.w * 0.3
+              const end = n.y + n.h * (1 - level) + S * 0.01
+              motion.pour(g, u, FROM, TO, x, end, S * 0.05)
+              const out = clamp(spring(u - 2.56, 260, 22), 0, 1.04) * (1 - during(u, DRY + 0.12, DRY + 0.26))
+              motion.straw(g, u, [n.x + n.w * 0.42, n.y + n.h * 0.9], [n.x + n.w * 0.5, n.y - S * 0.12], [lip[0] - S * 0.004, lip[1] + S * 0.004], out, GULPS)
+              motion.vessel(g, u, n, { kind: 'water', level, slosh, hits })
+              motion.splash(g, u, FROM + 0.19, x, n.y + n.h * 0.4, 16, 0.75)
+              motion.splash(g, u, FROM + 0.5, x, n.y + n.h * 0.3, 12, 0.6)
+              motion.splash(g, u, TO + 0.06, x, n.y + S * 0.01, 14, 0.7)
+              motion.big(g, u, p.word, { hits: [[TO + 0.08, 0.1], [DRY + 0.05, 0.12]] })
+              motion.small(g, u, p.small, { times: [1.66, 1.92, 2.06] })
+            },
+          })
+        }),
+      )
+      window.ready = motion.ready
+      motion.still()
+    </script>
+  </body>
+</html>

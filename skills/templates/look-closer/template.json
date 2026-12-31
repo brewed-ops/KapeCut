@@ -1,0 +1,10 @@
+{
+  "version": 1,
+  "name": "Look closer",
+  "line": "The camera flies into the postcard on the table, into the lighthouse on it, into the glass on its desk, and comes out where it began.",
+  "kinds": ["talking", "story", "tips", "social"],
+  "goodFor": "Something people look for far away, told by one person who had it in front of them all the time",
+  "bring": "A video of you talking, the wrong places people look in, and the right one",
+  "colors": ["#fff1d6", "#5a2413", "#1f5a47", "#78a9b4", "#1c3a66", "#b3272f"],
+  "formats": ["9:16"]
+}

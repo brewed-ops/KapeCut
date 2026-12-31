@@ -1,0 +1,10 @@
+{
+  "version": 1,
+  "name": "Twelve of me",
+  "line": "The picture splits into twelve tiles, and all twelve are the speaker. They vote. Eleven say no, and one is enough.",
+  "kinds": ["talking", "story", "tips", "social"],
+  "goodFor": "A decision somebody keeps putting off, with all the voices in their head that are against it",
+  "bring": "A video of you talking, the question, and three excuses you know well",
+  "colors": ["#b4dcc6", "#173a30", "#14251f", "#fff6e2", "#ee4326", "#19a35b"],
+  "formats": ["9:16"]
+}

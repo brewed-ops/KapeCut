@@ -1,0 +1,64 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="UTF-8" />
+    <title>Eleven say no</title>
+    <style>html, body { margin: 0; } canvas { display: block; }</style>
+  </head>
+  <body>
+    <canvas id="c" width="1080" height="1920"></canvas>
+    <script src="../kc-parts.js"></script>
+    <script src="../kape.js"></script>
+    <script src="../motion.js"></script>
+    <script>
+      const { W, H, S } = motion.page()
+      const { during, C } = motion
+      motion.speaker(null) // your own video instead of KAPE: motion.speaker(kcVideo('../speaker.mp4')), see style.md
+      const SAY = [[0.34, 0.54, 'Not'], [0.56, 0.9, 'yet.', 1], [1.34, 1.54, 'Bad', 1], [1.56, 1.94, 'light.', 1], [2.34, 2.54, 'Who', 1], [2.56, 3, 'cares?', 1]]
+      // who says what: the seat, when, how they do it
+      const TALKS = [[1, 0.24, 'facepalm', 'one'], [10, 1.24, 'look-up', 'two'], [6, 2.24, 'bust-welcome', 'three']]
+      const YES = 4 // the seat that does not vote no
+      // the others, faster and faster
+      const ORDER = [1, 10, 6, 2, 8, 0, 11, 3, 7, 5, 9]
+      const VOTES = ORDER.map((_, n) => 3.3 + 1.25 * (1 - (1 - n / 11) ** 1.9)) // the line counts them
+      // how the twelve sit there, seat 1 to 12
+      const SEATS = [
+        { pose: 'arms-crossed' }, { pose: 'think' }, { pose: 'mug-peek' },
+        { pose: 'bust-think' }, { pose: 'hips' }, { pose: 'whisper', flip: true },
+        { pose: 'look-far' }, { pose: 'finger-wag' }, { pose: 'arms-crossed', flip: true },
+        { pose: 'look-up' }, { pose: 'thumbs-up', flip: true }, { pose: 'bust-think', flip: true },
+      ]
+      window.TOTAL = 5.6
+      window.EVENTS = [...TALKS.map(([, t]) => ({ name: 'turn', t })), ...VOTES.map((t) => ({ name: 'no', t }))]
+      window.renderAt = kcParts(
+        [
+          { id: 'speaker', lane: 'layout', label: 'the speaker', from: 0, x: 0, y: H * 0.2, w: W, h: H * 0.8, startAt: 4.6 },
+          { id: 'vote', lane: 'type', text: 'let\'s vote', from: 0, to: 0.6, x: S * 0.09, y: S * 0.045, w: S * 0.63, h: S * 0.28, size: S * 0.3, color: C.cream },
+          { id: 'one', lane: 'type', text: 'not yet', from: 0.2, to: 1.6, x: S * 0.09, y: S * 0.045, w: S * 0.63, h: S * 0.28, size: S * 0.3, color: C.cream },
+          { id: 'two', lane: 'type', text: 'bad light', from: 1.2, to: 2.6, x: S * 0.09, y: S * 0.045, w: S * 0.63, h: S * 0.28, size: S * 0.3, color: C.cream },
+          { id: 'three', lane: 'type', text: 'who cares?', from: 2.2, to: 4, x: S * 0.09, y: S * 0.045, w: S * 0.63, h: S * 0.28, size: S * 0.3, color: C.cream },
+          { id: 'sum', lane: 'type', text: '11 no', from: 3.1, x: S * 0.09, y: S * 0.045, w: S * 0.63, h: S * 0.28, size: S * 0.3, color: C.cream },
+        ],
+        motion.film((g, u, p) => {
+          const lines = [[-9, () => motion.line(p.vote), 'whole'], ...TALKS.map(([, t, , id], n) => [t, () => motion.line(p[id], { on: n % 2 ? C.board : C.ink }), 'whole']), [VOTES[0], () => motion.line({ ...p.sum, text: p.sum.text.replace(/[0-9]+/, () => VOTES.filter((t) => motion.now >= t).length) }, { on: C.no }), 'whole']]
+          motion.wall(g, u, {
+            hits: VOTES.map((t, n) => [t + 0.1, 0.0025 + 0.0004 * n]),
+            zoom: 1 + 0.02 * during(u, 3.2, 4.6),
+            // who talks comes out of the wall
+            pops: (i) => TALKS.reduce((k, [s, t]) => (s === i - 3 ? k + 0.42 * motion.spring(u - t, 300, 20) * (1 - during(u, t + 0.86, t + 1)) : k), 0),
+            faces: (i) => {
+              if (i < 3) return lines.map(([t, ...rest]) => [t + (t > 0 ? i * 0.05 : 0), ...rest])
+              const s = i - 3
+              const talk = TALKS.find(([k]) => k === s)
+              const me = () => motion.seat(s, p.speaker, { ...SEATS[s], pose: [[0, SEATS[s].pose], ...(talk ? [[talk[1], talk[2]], [talk[1] + 0.95, SEATS[s].pose]] : [])], say: talk && motion.now > talk[1] && motion.now < talk[1] + 0.9 ? SAY : [], blink: [0.4 + 2.6 * motion.hash(s * 2.2)] })
+              const n = ORDER.indexOf(s)
+              return s === YES ? [[-9, me]] : [[-9, me], [VOTES[n], () => motion.vote('no', C.no)]]
+            },
+          })
+        }),
+      )
+      window.ready = motion.ready
+      motion.still()
+    </script>
+  </body>
+</html>
