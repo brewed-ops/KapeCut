@@ -1,0 +1,56 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="UTF-8" />
+    <title>Two knocks</title>
+    <style>html, body { margin: 0; } canvas { display: block; }</style>
+  </head>
+  <body>
+    <canvas id="c" width="1920" height="1080"></canvas>
+    <script src="../kc-parts.js"></script>
+    <script src="../pen.js"></script>
+    <script src="../motion.js"></script>
+    <script src="../places.js"></script>
+    <script>
+      const { tall, film } = motion.page()
+      const { e, pulse, person, blink } = pen
+      const { stand, who, day, told } = motion
+      const set = places()
+      window.TOTAL = 6.25
+      window.EVENTS = [{ name: 'knock', t: 0.35 }, { name: 'knock', t: 0.95 }, { name: 'knock', t: 3.5 }, { name: 'knock', t: 4 }]
+      const [FACE, AGAIN, SMILE] = [1.75, 3.25, 4.75]
+      const KNOCKS = [0.35, 0.95, 3.5, 4]
+      window.renderAt = kcParts(
+        [
+          { id: 'pipe', lane: 'camera', label: 'the pipe', from: 0, to: FACE, see: [240, 135], zoom: 1, go: { zoom: 1.05 } },
+          { id: 'face', lane: 'camera', label: 'who hears it', from: FACE, to: AGAIN, see: [240, 135], zoom: 1, go: { zoom: 1.05 } },
+          { id: 'you', lane: 'layout', label: 'who hears it', from: FACE, to: AGAIN, ...stand(262, 366, 2.92, [240, 372, 2.75]) },
+          { id: 'pipe-2', lane: 'camera', label: 'the pipe again', from: AGAIN, to: SMILE, see: [240, 135], zoom: 1, go: { zoom: 1.05 } },
+          { id: 'smile', lane: 'camera', label: 'a small smile', from: SMILE, see: [240, 135], zoom: 1, go: { zoom: 1.05 } },
+          { id: 'you-2', lane: 'layout', label: 'a small smile', from: SMILE, ...stand(218, 366, 2.92, [234, 372, 2.75]) },
+          day(29),
+          { id: 'told', lane: 'type', text: 'Each night at six,', from: 2, to: 3.2, ...told(), color: '#22151b' },
+          { id: 'told-2', lane: 'type', text: 'two knocks mean', from: 3.5, to: 4.45, ...told(), color: '#22151b' },
+          { id: 'told-3', lane: 'type', text: "she's still there.", from: 4.55, to: 6, ...told(), color: '#22151b' },
+        ],
+        film(29, (t, p) => {
+          if (p.you.on) {
+            set.controls(t, tall ? [186] : [226])
+            const [x, y, z] = who(p.you)
+            const heard = e(t, 2.25, 2.4)
+            person('you', x, y - 3 * pulse(t, 2.25, 2.35, 2.45, 2.7), z, { mood: t < 2.3 ? 'line' : 'oh', look: [2 - 3.6 * heard, 0.6 - heard], tilt: -0.1 * heard, blink: t > 2.05 && t < 2.2, near: [10, -39], far: [-9, -41], shade: false })
+            return
+          }
+          if (p['you-2'].on) {
+            set.controls(t)
+            const [x, y, z] = who(p['you-2'])
+            person('you', x, y, z, { mood: t < 5.35 ? 'line' : 'smile', look: [1.8, -0.4], tilt: 0.05 - 0.13 * e(t, 5.2, 5.5), blink: blink(t, 2), near: [10, -39], far: [-9, -41], shade: false })
+            return
+          }
+          set.pipe(t, KNOCKS)
+        }),
+      )
+      window.ready = motion.ready
+    </script>
+  </body>
+</html>

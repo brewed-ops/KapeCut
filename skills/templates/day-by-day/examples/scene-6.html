@@ -1,0 +1,44 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="UTF-8" />
+    <title>One choice</title>
+    <style>html, body { margin: 0; } canvas { display: block; }</style>
+  </head>
+  <body>
+    <canvas id="c" width="1920" height="1080"></canvas>
+    <script src="../kc-parts.js"></script>
+    <script src="../pen.js"></script>
+    <script src="../motion.js"></script>
+    <script src="../places.js"></script>
+    <script>
+      const { tall, film } = motion.page()
+      const { keys, person } = pen
+      const { stand, who, day, told } = motion
+      const set = places()
+      window.TOTAL = 4.6
+      window.EVENTS = [{ name: 'six percent', t: 1 }, { name: 'key or hammer', t: 1.5 }]
+      const [CHOICE, FACE] = [1.5, 3.25]
+      window.renderAt = kcParts(
+        [
+          { id: 'air', lane: 'camera', label: 'the air', from: 0, to: CHOICE, see: [240, 135], zoom: 1, go: { zoom: 1.05 } },
+          { id: 'choice', lane: 'camera', label: 'two things', from: CHOICE, to: FACE, see: [240, 135], zoom: 1, go: { zoom: 1.05 }, narrow: { see: [240, 135], zoom: 1 } },
+          { id: 'face', lane: 'camera', label: 'the last look', from: FACE, see: [240, 135], zoom: 1, go: { zoom: 1.07 } },
+          { id: 'you', lane: 'layout', label: 'the last look', from: FACE, ...stand(236, 420, 3.55, [234, 400, 3.1]) },
+          day(29),
+          { id: 'told', lane: 'type', text: 'Six percent left.', from: 0.2, to: 1.45, ...told(), color: '#22151b' },
+          { id: 'told-2', lane: 'type', text: 'You get one choice.', from: 1.75, to: 3.15, ...told(), color: '#22151b' },
+          { id: 'told-3', lane: 'type', text: 'Remember the key.', from: 3.35, to: 4.5, ...told(), color: '#22151b' },
+        ],
+        film(29, (t, p) => {
+          if (t < CHOICE) return set.gauge(t, keys(t, [0.1, 12], [1, 6]), 'AIR')
+          if (t < FACE) return set.choice(t, [set.key, set.hammer])
+          set.controls(t, [tall ? 200 : 232])
+          const [x, y, z] = who(p.you)
+          person('you', x, y, z, { mood: 'line', look: [1.8, 0.2], tilt: keys(t, [3.4, 0.03], [3.8, -0.06], [4.3, 0.02]), blink: t > 3.95 && t < 4.07, near: [10, -39], far: [-9, -41], shade: false })
+        }),
+      )
+      window.ready = motion.ready
+    </script>
+  </body>
+</html>

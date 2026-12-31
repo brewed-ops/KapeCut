@@ -1,0 +1,49 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="UTF-8" />
+    <title>Just one</title>
+    <style>html, body { margin: 0; } canvas { display: block; }</style>
+  </head>
+  <body>
+    <canvas id="c" width="1920" height="1080"></canvas>
+    <script src="../kc-parts.js"></script>
+    <script src="../pen.js"></script>
+    <script src="../motion.js"></script>
+    <script src="../places.js"></script>
+    <script>
+      const { a, tall, film } = motion.page()
+      const { e, person } = pen
+      const { stand, who, day, told } = motion
+      const set = places()
+      window.TOTAL = 4
+      window.EVENTS = [{ name: 'one knock', t: 1.3 }, { name: 'the second one does not come', t: 2.2 }]
+      const [PIPE, FACE] = [1, 2.25]
+      window.renderAt = kcParts(
+        [
+          { id: 'clock', lane: 'camera', label: 'the clock', from: 0, to: PIPE, see: [240, 135], zoom: 1, go: { zoom: 1.04 } },
+          { id: 'pipe', lane: 'camera', label: 'the pipe', from: PIPE, to: FACE, see: [240, 135], zoom: 1, go: { zoom: 1.05 } },
+          { id: 'face', lane: 'camera', label: 'who waits', from: FACE, see: [240, 135], zoom: 1, go: { zoom: 1.06 } },
+          { id: 'you', lane: 'layout', label: 'who waits', from: FACE, ...stand(256, 330, 2.58, [240, 356, 2.5]) },
+          day(29),
+          { id: 'told', lane: 'type', text: 'Tonight,', from: 0.15, to: 0.95, ...told(), color: '#22151b' },
+          { id: 'told-2', lane: 'type', text: 'just one.', from: 2.5, to: 3.8, ...told(), color: '#22151b' },
+        ],
+        film(29, (t, p) => {
+          if (t < PIPE) {
+            a.grad('5a686a', '77796c', -60, -130, 600, 280)
+            set.plank(136, true)
+            set.clock(240, 101, 70, 360 + 2 * t, 18 + 3 * t)
+            return
+          }
+          if (t < FACE) return set.pipe(t, [1.3])
+          set.controls(t, tall ? [152, 330] : [62, 328])
+          const [x, y, z] = who(p.you)
+          const k = e(t, 3.05, 3.25)
+          person('you', x, y, z, { d: -1, mood: k > 0.5 ? 'tense' : 'line', look: [1.8 - 0.8 * k, 0.4], tilt: 0.09 * k, blink: t > 2.9 && t < 3.03, near: [10, -39], far: [-9, -41], shade: false })
+        }),
+      )
+      window.ready = motion.ready
+    </script>
+  </body>
+</html>
