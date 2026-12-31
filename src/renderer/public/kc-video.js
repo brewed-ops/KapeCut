@@ -7,3 +7,4 @@ window.kcVideo = (src) => {
   addEventListener('pagehide', () => video.close())
   return video
 }
+window.kcVideo.seeThrough = true // a picture with alpha has nothing of the one before under it (ADR 0033): a page that needs that asks

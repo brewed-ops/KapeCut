@@ -87,8 +87,13 @@ export const HAND_KEYS = by('list', 'value') as HandKey[]
 /** The film as the file has it now, with all a hand may change as it is in `open`: an edit the file does not have yet is on its way. */
 export const keepHand = <P extends Project>(next: Project, open: P) => ({ ...next, ...Object.fromEntries(HAND_KEYS.map((k) => [k, open[k]])) }) as P
 
+/** The newest `format` of project.json this KapeCut can show. A later one that writes what this one would show wrongly writes the next number. */
+const FORMAT = 1
+export const NEWER = 'This film was made with a newer KapeCut. Update KapeCut, then open it again. Nothing in the film was changed'
+
 /** Validates a parsed project.json. Throws with a message fit to show the user. */
 export function parseProject(json: any): Project {
+  if (json?.format > FORMAT) throw new Error(NEWER)
   const all = Object.entries(KEYS).map(([k, { read }]) => [k, (read as (v: unknown) => unknown)(json?.[k])])
   return Object.fromEntries(all.filter(([, v]) => v !== undefined)) as Project
 }

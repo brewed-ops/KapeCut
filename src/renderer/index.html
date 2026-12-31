@@ -37,6 +37,8 @@
       <div id="video-tools" hidden><span id="video-tools-text" role="status"></span><progress id="video-tools-bar" max="1" aria-label="Getting the video tools"></progress><button id="video-tools-do"></button></div>
       <!-- While what captions need is fetched, or the clips are listened to (#120): captions/captions-ui.ts, video-tools.css -->
       <div id="captions-line" hidden><span id="captions-line-text" role="status"></span><progress id="captions-line-bar" max="1" aria-label="Getting captions ready"></progress><button id="captions-line-do"></button></div>
+      <!-- While the speaker of a clip is cut out (ADR 0033), and how it went: cut-out/cut-out-ui.ts, video-tools.css -->
+      <div id="cut-out-line" hidden><span id="cut-out-line-text" role="status"></span><progress id="cut-out-line-bar" max="1" aria-label="Cutting out the speaker"></progress><button id="cut-out-line-do"></button><button id="cut-out-line-other"></button></div>
     </div>
     <!-- Files from disk over the window: says where they go (app.css shows it from .files.dropping). -->
     <div id="drop-overlay" aria-hidden="true"><span class="eyebrow">Drop your files to add them, or a folder to open it</span></div>
@@ -121,6 +123,15 @@
               </div>
             </div>
             <div id="accounts" hidden><h2>Accounts</h2><div class="card"></div></div>
+            <div id="next-ai">
+              <h2>When your AI is used up</h2>
+              <div class="card">
+                <div class="row">
+                  <div><span id="next-ai-label">The next AI goes on</span><p id="next-ai-hint">On, the first AI of your list that is not used up finishes the film, also while you are away. Off, KapeCut stops and asks you.</p></div>
+                  <button id="next-ai-on" role="switch" aria-checked="false" aria-labelledby="next-ai-label" aria-describedby="next-ai-hint"><i aria-hidden="true"></i></button>
+                </div>
+              </div>
+            </div>
             <h2>Projects</h2>
             <div class="card">
               <div class="row">
@@ -153,6 +164,7 @@
               <p id="encoder">Checking encoder</p>
               <div class="row" id="ffmpeg-about"><div><span>FFmpeg</span><p>Reads and writes the videos. A free program by its own makers, under the GNU GPL, version 3 or later.</p></div><div class="two"><button data-about="licence">Licence</button><button data-about="source">Source code</button></div></div>
               <div class="row"><div><span>Captions</span><p>Whisper and Silero hear what you say, on this computer only. Free programs by their own makers, under the MIT licence.</p></div></div>
+              <div class="row"><div><span>Cut out the speaker</span><p>PP-MattingV2 and ONNX Runtime find the person, on this computer only. Free programs by their own makers, under the Apache licence 2.0 and the MIT licence.</p></div></div>
             </div>
           </section>
           <section data-section="updates" hidden>
@@ -488,6 +500,15 @@
       <p class="detail">Its page moves to the trash.</p>
       <p id="delete-scene-status" role="status"></p>
       <div class="row"><button id="delete-scene-cancel">Cancel</button><button class="primary" id="delete-scene-ok"><svg data-icon="delete"></svg>Delete</button></div>
+    </dialog>
+    <!-- A still of the speaker without the background, before all of the clip is worked out (ADR 0033). cut-out/cut-out-ui.ts -->
+    <dialog class="confirm" id="cut-out" aria-labelledby="cut-out-title">
+      <h2 class="eyebrow" id="cut-out-title">Cut out the speaker</h2>
+      <img id="cut-out-still" alt="The speaker without the background, as it will look" hidden />
+      <p id="cut-out-text" role="status"></p>
+      <progress id="cut-out-bar" max="1" aria-label="Download"></progress>
+      <p class="detail" id="cut-out-detail"></p>
+      <div class="row"><button id="cut-out-cancel">Cancel</button><button class="primary" id="cut-out-go"></button></div>
     </dialog>
     <!-- What to export, asked when the film has a range (#93). export/export-ui.ts -->
     <dialog class="confirm" id="export-what" aria-labelledby="export-what-title" closedby="any">

@@ -1,4 +1,4 @@
-import type { AgentName, ProgramName } from '../../main/agents'
+import type { AgentName, ProgramName, Spent } from '../../main/agents'
 import type { Connected } from '../../main/connect-bridge'
 import type { Problem, Progress } from '../../main/connect'
 import { kapecut } from '../bridge'
@@ -35,8 +35,8 @@ async function go({ add, change, key, to, after }: Ask) {
   return show(look, after, key ? 'key' : to)
 }
 /** What "another AI" is after a run of this one: another that is signed in, in one press, else the choices. */
-export const another = (agent: AgentName): Ask => {
-  const to = otherReady(ais(), agent)
+export const another = (agent: AgentName, spent?: Spent[]): Ask => {
+  const to = otherReady(ais(), agent, spent)
   return to ? { to } : { change: true }
 }
 

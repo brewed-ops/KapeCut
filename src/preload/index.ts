@@ -69,6 +69,7 @@ const bridge: Bridge = {
         void look(file, kind).then((seen) => call('footage:checked', id, seen), (e) => call('footage:checked', id, null, e instanceof Error ? e.message : String(e))),
       ),
   },
+  cutOut: { ...calls('cutOut', 'state', 'start', 'go', 'stop', 'placed'), onNews: (cb) => hear('cutOut:news', cb) },
   files: calls('files', 'list', 'choose'),
   clipboard: calls('clipboard', 'write'),
   window: { ...calls('window', 'minimize', 'toggleMaximize', 'close'), onMaximized: (cb) => follow('window:maximized', cb) },
@@ -82,7 +83,7 @@ const bridge: Bridge = {
   videoTools: { ...calls('videoTools', 'state', 'begin', 'stop', 'about'), onNews: (cb) => hear('videoTools:news', cb) },
   captions: { ...calls('captions', 'state', 'begin', 'stop', 'seen'), onNews: (cb) => hear('captions:news', cb), onHeard: (cb) => hear('captions:heard', cb) },
   settings: {
-    ...calls('settings', 'get', 'setIdleMinutes', 'setSwitch', 'markGuideSeen'),
+    ...calls('settings', 'get', 'setIdleMinutes', 'setSwitch', 'markGuideSeen', 'next', 'setNext'),
     setTheme: async (t) => ((theme = await call('settings:setTheme', t)), paint(), theme),
   },
   updates: { ...calls('updates', 'version', 'check', 'download', 'install', 'byLine', 'later', 'news', 'seen'), onStatus: (cb) => follow('updates:status', cb) },

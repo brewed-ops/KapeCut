@@ -43,7 +43,7 @@ import { closeUndoList, copyIn, deleteScene, keepOutside, listFiles, lookOutside
 import { filmsFolder } from './films-folder'
 import { newFolder, startProject } from './new-project'
 import { changeBrief, readBrief, saved } from './brief'
-import { isOwn, readFootage } from './footage'
+import { isOwn, keepCutOut, readCutOuts, readFootage } from './footage'
 import { handleFootage } from './footage-ipc'
 import { flacPart } from './flac-part'
 import { ranged } from './ranged'
@@ -58,12 +58,16 @@ import { takenSays } from '../renderer/footage/footage'
 import type { News } from '../renderer/bridge'
 import type { Brief } from '../renderer/new-project/brief'
 import type { Voice } from '../renderer/voice/voice'
+import { cutOuts } from './cut-out'
+import { CUT_OUT, cutOutTools } from './cut-out-tools'
+import { cutOutWindow } from './cut-out-window'
 import { clearSession, writeSession } from './session-file'
 import { servePack } from './pack-bridge'
 import { handleSkills } from './skills-bridge'
 import { handleTemplates, serveTemplates } from './template-bridge'
 import { updateMemory } from './update-memory'
 import { handleUpdates } from './updates'
+import { orderOf, withNext, type NextAis } from './next-ai'
 import { blurs, ground, readSettings, withIdleMinutes, withSwitch, withTheme, writeSettings, type Settings } from './settings'
 import { switches } from './switches'
 import { runInstall } from './terminal'
@@ -127,6 +131,7 @@ function useProject(win: BrowserWindow, dir: string) {
   openUndoList(watched, (names) => tell(page, 'project:undoNames', names), (lost) => tell(page, 'project:lostEdits', lost), () => tell(page, 'fileSaved', savedNews('edits.json', 'user')!))
   void lookOutside(watched)
   void words.look()
+  void cutting?.opened(watched)
   // Claude checks this file names the folder it works in before any job (ADR 0005). The Project still opens without it.
   writeSession(sessionFile(), watched).catch((e) => console.error('[kapecut] could not write the Session file:', e))
   stopWatch = watchProject(watched, (file) => {
@@ -174,6 +179,7 @@ async function openProject(win: BrowserWindow, dir: string) {
   if (!(await mayOpen(win, dir))) return
   if (agent && !(await agent.leave())) return 'Your AI is still working on this film'
   await studying?.stop()
+  await cutting?.leave()
   await recent.change((list) => addRecent(list, resolve(dir))).catch((e) => console.error('[kapecut] could not save recent Projects:', e)) // the Project still opens
   void home?.opened(resolve(dir))
   useProject(win, dir)
@@ -186,6 +192,7 @@ async function closeProject(win: BrowserWindow) {
   if (exporting()) return 'Cancel the Export before you leave the film'
   if (agent && !(await agent.leave())) return 'Your AI is still working on this film'
   await studying?.stop()
+  await cutting?.leave()
   stopWatch()
   stopWatch = () => {}
   projectDir = null
@@ -235,6 +242,35 @@ const speech = speechTools({
   tell: () => words.tell(),
 })
 const ears = earsProcess(() => ({ engine: join(speechDir, speechFiles?.[0].name ?? ENGINE[0]), model: join(speechDir, MODEL), voice: join(speechDir, VOICE) }))
+// What cuts out the speaker (ADR 0033). KAPECUT_CUT_OUT_SOURCE (the tests and shots): the files to fetch instead.
+const cutOutFiles = switches.KAPECUT_CUT_OUT_SOURCE ? (JSON.parse(switches.KAPECUT_CUT_OUT_SOURCE) as Fixed[]) : CUT_OUT
+const cutOutDir = join(app.getPath('userData'), 'cut-out')
+const cutter = cutOutTools({
+  dir: cutOutDir,
+  files: cutOutFiles,
+  licences: join(__dirname, '../../resources/licences/cut-out'),
+  fetch: (url, init) => ownSession().fetch(String(url), init),
+  online: () => net.isOnline(),
+  tell: () => cutting?.fetching(),
+})
+let cutting: ReturnType<typeof cutOuts> | undefined
+function handleCutOut() {
+  const it = (cutting = cutOuts({
+    project: () => projectDir,
+    busy: exporting,
+    tools: cutter,
+    size: Math.round(cutOutFiles.reduce((sum, f) => sum + f.bytes, 0) / 1e6),
+    page: cutOutWindow({ serve, dev: switches.ELECTRON_RENDERER_URL, project: () => projectDir, engine: cutOutDir, names: cutOutFiles.map((f) => f.name) }),
+    list: readCutOuts,
+    keep: keepCutOut,
+    tell: (state) => toPage('cutOut:news', state),
+  }))
+  handle('cutOut:state', () => it.state())
+  handle('cutOut:start', (_e, ask: unknown) => it.start(ask))
+  handle('cutOut:go', () => it.go())
+  handle('cutOut:stop', () => it.stop())
+  handle('cutOut:placed', () => it.placed())
+}
 const words = captionWords({
   project: () => projectDir,
   tools: speech,
@@ -446,6 +482,7 @@ app.whenReady().then(async () => {
   handleVideoTools()
   void speech.look().then(words.look)
   handleCaptions()
+  handleCutOut()
   handleTemplates(templates, () => projectDir, tools.ready)
   handleReference({ project: () => projectDir, known: [templates.shipped, templates.own], trash: (p) => shell.trashItem(p), busy: exporting, tools })
   clips = handleFootage({ project: () => projectDir, trash: (p) => shell.trashItem(p), busy: exporting, tools })
@@ -604,6 +641,7 @@ app.whenReady().then(async () => {
       exporting() ? 'Your video is being exported. Update once it is done'
       : agent?.busy() || studying?.busy() ? 'Your AI is still at work. Update once it is done'
       : connecting?.busy() ? 'Your AI is being connected. Update once that is done'
+      : cutting?.busy() ? 'A speaker is being cut out. Update once that is done'
       : clips?.busy() ? 'Your files are being copied. Update once that is done'
       : undefined,
     settled: saved,
@@ -638,6 +676,10 @@ app.whenReady().then(async () => {
   const voiceKey: VoiceKey = { has: () => !!(spoken.key || voiceKeys.info()), get: async () => spoken.key ?? (await voiceKeys.get())?.key ?? null, ask: () => voiceWindow.ask(false) }
   const labs = elevenLabs({ key: voiceKey.get, fetch: reach, address: spoken.address })
   handleVoice({ project: () => projectDir, labs, key: voiceKey, last: lastVoice, keep: (voice) => save({ ...settings, voice }) })
+  // Who goes on when an AI is used up (ADR 0042)
+  const nextAis = (): NextAis => ({ on: !!settings.next?.on, order: orderOf(settings.next, keys.info()) })
+  handle('settings:next', nextAis)
+  handle('settings:setNext', async (_e, on: unknown, order: unknown) => (await save(withNext(settings, on, order, keys.info())), nextAis()))
   const tries = (service: Service, sees: boolean | null) => tryKey(service, toolsFor(false), sees, reach, AbortSignal.timeout(3 * 60_000))
   const choices = modelChoices({ saved: () => settings.models ?? {}, save: (models) => save({ ...settings, models }), folder: (a) => (a === 'agy' ? null : (accountsNow()[a] ?? null)), key: keyModels({ store: keys, try: tries }) })
   agent = handleAgent({
@@ -651,7 +693,8 @@ app.whenReady().then(async () => {
       turned: () => tell(contents, 'fileSaved', savedNews('project.json', 'kapecut')!),
     }),
     sounds: filmSounds({ turned: () => tell(contents, 'fileSaved', savedNews('project.json', 'kapecut')!) }),
-    key: { has: () => !!keys.info(), get: keys.get, fetch: reach, shrink },
+    key: { has: () => !!keys.info(), maker: () => keys.info()?.maker, get: keys.get, fetch: reach, shrink },
+    next: () => (nextAis().on ? nextAis().order : []),
     project: () => projectDir,
     data: app.getPath('userData'),
     reads: [SKILL_FROM],
@@ -751,9 +794,9 @@ let kept = false
 // With KapeCut closed no Project is open: Claude finds no Session file and stops, instead of trusting the last one.
 app.on('will-quit', (e) => {
   // The Agent and all it started end first: they would go on writing with nobody watching. Then this runs again.
-  if (agent?.busy() || studying?.busy() || connecting?.busy() || tools.busy() || words.busy() || speech.busy() || updating?.busy()) {
+  if (agent?.busy() || studying?.busy() || connecting?.busy() || tools.busy() || words.busy() || speech.busy() || cutting?.busy() || cutter.busy() || updating?.busy()) {
     e.preventDefault()
-    return void Promise.all([studying?.stop(), agent?.stop(), connecting?.stop(), tools.stop(), words.stop(), updating?.stop()]).finally(() => setTimeout(() => app.quit())) // not at once, as below
+    return void Promise.all([studying?.stop(), agent?.stop(), connecting?.stop(), tools.stop(), words.stop(), cutting?.leave(), cutter.stop(), updating?.stop()]).finally(() => setTimeout(() => app.quit())) // not at once, as below
   }
   // Waits up to 3 seconds: for the brief to be saved, and for an unfinished copy or Export to stop and delete its partial files.
   if (!kept) {

@@ -10,6 +10,7 @@ import type { EditRole, MenuModel, RunFromMenu } from '../main/menu'
 import type { Packing } from '../main/pack'
 import type { FoundPack, InstallAs } from '../main/pack-bridge'
 import type { FilmLook, Loaded, Pick } from '../main/save-template'
+import type { NextAis } from '../main/next-ai'
 import type { Settings, Switch, Theme } from '../main/settings'
 import type { Lost } from '../main/hand-wins'
 import type { Taken } from '../main/project-files'
@@ -23,6 +24,7 @@ import type { Activity } from './crew/activity'
 import type { FilmFolder, HomeFilm } from './home/film'
 import type { Range } from './notes/notes'
 import type { Choice } from './new-project/choice'
+import type { CutAsk, CutOut, CutState } from './cut-out/cut-out'
 import type { Asset, Clip, FootageProgress, Into, Look, Opens, Picked, Taken as TakenClips } from './footage/footage'
 import type { CaptionsNews } from './captions/says'
 import type { Brief } from './new-project/brief'
@@ -71,8 +73,9 @@ export type Bridge = {
     putIn(what: { mine: { file: string; width: number; height: number; seconds: number }[]; sounds?: string[]; index: number; at: number }): Promise<{ first: number; count: number }>
     /** Puts another clip or photo in the place of the one Strip `index` shows (ADR 0031), in one step: place, length, speed, join, loudness and hand edits
      *  stay. page: that Strip's file. was: the size and length of the one before. at: Project time the Strip ends at. shorter: the new one is, so the film is
-     *  too. Read project.json and edits.json again after. Throws during an Export. */
-    swap(what: { mine: { file: string; width: number; height: number; seconds: number }; index: number; page: string; was: { w: number; h: number; seconds: number; photo: boolean }; at: number }): Promise<{ shorter: boolean }>
+     *  too. Read project.json and edits.json again after. Throws during an Export. cut: the speaker of that clip alone, for those seconds (ADR 0033).
+     *  same: it is the same clip as before, so its sound stays as it is too; this names the step for Undo. */
+    swap(what: { mine: { file: string; width: number; height: number; seconds: number; cut?: Omit<CutOut, 'of'> }; same?: string; index: number; page: string; was: { w: number; h: number; seconds: number; photo: boolean }; at: number }): Promise<{ shorter: boolean }>
     /** Writes one edit of the Parts' values into edits.json (ADR 0015); null puts a value back. Undo has it by `name`, hold as in
      *  edit. Throws when that file cannot be read, or during an Export. */
     editParts(edit: { name: string; changes: EditChanges; hold?: string }): Promise<void>
@@ -269,6 +272,19 @@ export type Bridge = {
     /** Main asks whether the app can play or draw a copy: how it looks, or a throw in plain words. */
     onCheck(look: (file: string, kind: Opens) => Promise<Look>): void
   }
+  /** "Cut out the speaker" (ADR 0033): one clip at a time, worked out in a window nobody sees. */
+  cutOut: {
+    state(): Promise<CutState>
+    /** Makes a still first. from, to: the seconds the film uses. Throws a sentence for the user when it cannot begin. */
+    start(ask: CutAsk): Promise<void>
+    /** Go on: after the still, after trouble with the download, or with one that was not finished. */
+    go(): Promise<void>
+    /** Stop, Cancel and OK. */
+    stop(): Promise<void>
+    /** The film has the one that is done. */
+    placed(): Promise<void>
+    onNews(cb: (state: CutState) => void): void
+  }
   /** The open Project's files ('/'-separated). choose copies picked files in and resolves to a message. */
   files: {
     list(): Promise<string[]>
@@ -330,6 +346,10 @@ export type Bridge = {
     setTheme(t: Theme): Promise<Theme>
     /** Turns an on/off setting, by its name in Settings: true for `snappingOff` turns snapping off. */
     setSwitch(name: Switch, set: boolean): Promise<void>
+    /** The AIs that go on when one is used up, in the user's order (ADR 0042). */
+    next(): Promise<NextAis>
+    /** Refused with two of one maker. */
+    setNext(on: boolean, order: AgentName[]): Promise<NextAis>
     /** Keeps the Guide seen, so it never opens by itself again (#27). */
     markGuideSeen(): Promise<boolean>
   }

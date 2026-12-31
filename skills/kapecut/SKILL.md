@@ -282,6 +282,26 @@ const me = kcVideo('footage/talk.mp4') // in renderAt: ctx.drawImage(await me.fr
 - B-roll over a voice is fine: the Scene draws something else for a while and the voice goes on. A clip shown without its voice just has no entry in `audio`.
 - Never change, convert or move the files in `footage/`.
 
+### A cut-out of the speaker
+
+With **Cut out the speaker** KapeCut makes a second video of a clip, a `.webm` with alpha: the person alone, with nothing behind them. It is in `cutOuts` of `.kapecut/footage.json`:
+
+```json
+"cutOuts": [{ "file": "footage/talk.cut-out.webm", "of": "footage/talk.mp4", "from": 12, "to": 15 }]
+```
+
+- **Use it when it is there** and the request is for words or things behind the person, another background, or the person in a drawn room. Draw what is behind, then the person, then what is in front:
+
+  ```js
+  const speaker = kcVideo('footage/talk.cut-out.webm') // in renderAt: ctx.drawImage(await speaker.frameAt(12 + t - 0.4), x, y, w, h)
+  ```
+
+- **Words behind a person must still be read**: their head covers the middle. Put them above the head, or make them so wide that whole letters show on both sides, and look at one Frame.
+- **Its seconds are those of the clip**: second 13 of the cut-out is second 13 of `of`. It has pictures only `from` to `to`; outside them draw the clip. It has no sound: `audio` keeps the voice of the clip, with the same numbers as before.
+- A Template whose `style.md` speaks of a cut-out of the speaker means this file.
+- Same shape as the clip, often smaller: draw it into the same box, never by its own width.
+- Never make one yourself, and never fake one with a mask, a blend mode or a colour key. When a request needs one and there is none for those seconds, change nothing and say: click the clip and press Cut out the speaker, then ask again. It works for real people only, best before a calm background.
+
 ## The user's pictures, logo, music and fonts
 
 What else the user added is in `footage/` too, and in `.kapecut/footage.json` under `files`. They may add more at any time, so read it again before you use one:
@@ -350,7 +370,7 @@ KapeCut listens to the user's clips and voice recordings on their computer and p
 
 ## Scenes made by hand
 
-A page that sets `window.CLIP` was written by KapeCut around one clip or photo the user put in: Parts `ground` and `clip` or `photo`. Its box, crop, turn and moves are hand edits. Leave the page as it is, and cut it with its Strip. In a film of such Scenes the user is the editor: add Scenes only when asked.
+A page that sets `window.CLIP` was written by KapeCut around one clip or photo the user put in: Parts `ground` and `clip` or `photo`. Its box, crop, turn and moves are hand edits. Leave the page as it is, and cut it with its Strip. One change is fine: with `window.CLIP.cut` the page shows [a cut-out of the speaker](#a-cut-out-of-the-speaker), and words or things behind the person are Parts you add to its `parts` and draw after the ground and before the clip. In a film of such Scenes the user is the editor: add Scenes only when asked.
 
 ## Safe zone
 
