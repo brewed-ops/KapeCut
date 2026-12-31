@@ -1,16 +1,12 @@
 /* What follows the current Part (#73, now-ui.ts). A name has its Lane's dot before it; the name itself keeps its text colour. */
 .dotted::before { content: ''; display: inline-block; width: 6px; height: 6px; margin-right: 6px; border-radius: 50%; background: var(--lane); vertical-align: 1px; }
 
-/* The Stage's title row: the Parts after the Scene. It takes what the Scene's name and the tools leave; a name that does not
+/* The row under the picture: the Parts after the Scene. It takes what the Scene's name and the tools leave; a name that does not
    fit there wraps out of sight, whole. */
 #on-screen { flex: 1 1 0; min-width: 0; height: calc(1em * var(--lead-label)); display: flex; flex-wrap: wrap; gap: 0 10px; overflow: hidden; color: var(--muted); font: 500 11px/var(--lead-label) var(--sans); }
 #on-screen > span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-/* The tall window's row, and a small one's: the title and the icons give their room to the Part's name. */
 @container (width < 520px) {
-  #view .titlebar :is(.title, .tools .ico) { display: none; }
-}
-@container (width < 340px) {
-  #on-screen { visibility: hidden; } /* it still pushes the tools right */
+  #on-screen { display: none; } /* the Timeline has it lit */
 }
 
 /* Motion: the curve, then whose it is. */

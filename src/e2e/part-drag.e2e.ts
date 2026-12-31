@@ -257,7 +257,7 @@ test('the trim keys and menu cut the picked Parts at the playhead, as one step; 
     await expect.poll(() => edits(dir) ?? {}).toEqual({})
     await clip(page, 'card').click()
     await seek(page, 1.6)
-    await pick(page, 'Edit', 'Trim end to the playhead')
+    await pick(page, 'Edit', 'Cut after the playhead')
     await expect.poll(() => edits(dir)).toEqual({ card: { to: 1.6 } })
     // Later than it ends: it stays until there. Before it starts: there is nothing to keep.
     await seek(page, 3)

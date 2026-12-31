@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { follow, rubberband, rulerTicks, unrubberband, zoomAt, zoomed } from './timeline'
+import { follow, rubberband, rulerTicks, unrubberband, zoomAt, zoomed, zoomFrom, zoomPlace } from './timeline'
 
 describe('rulerTicks', () => {
   it('labels whole seconds when a second is wide enough', () => {
@@ -61,5 +61,18 @@ describe('rubberband', () => {
   it('unrubberband finds the drag that shows that far', () => {
     expect(unrubberband(rubberband(-20, 14), 14)).toBeCloseTo(-20, 6)
     expect(unrubberband(6.16, 14)).toBeCloseTo(20, 1)
+  })
+})
+
+describe('the zoom slider', () => {
+  it('has the whole film at its start, the closest at its end, and each step as much closer as the last', () => {
+    expect([zoomPlace(null, 10, 1000), zoomPlace(1000, 10, 1000), zoomPlace(100, 10, 1000)]).toEqual([0, 1, 0.5])
+    expect(zoomFrom(0, 10, 1000)).toBeNull()
+    expect(zoomFrom(0.5, 10, 1000)).toBeCloseTo(100)
+    expect(zoomFrom(1, 10, 1000)).toBeCloseTo(1000)
+  })
+  it('stays at its start for a film that cannot come closer, and with nothing laid out', () => {
+    expect([zoomPlace(null, 1200, 1000), zoomPlace(5, 0, 1000)]).toEqual([0, 0])
+    expect([zoomFrom(0.5, 1200, 1000), zoomFrom(0.5, 0, 1000)]).toEqual([null, null])
   })
 })

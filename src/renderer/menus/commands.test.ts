@@ -46,7 +46,8 @@ test('a key press finds its command: letters by key, the rest by place on the ke
   expect(id(press('o', 'KeyO', { metaKey: true }))).toBeUndefined()
   expect(id(press('o', 'KeyO', { metaKey: true }), true)).toBe('open-folder')
   expect(id(press('n', 'KeyN', { ctrlKey: true }))).toBeUndefined()
-  expect(id(press('=', 'Equal', { ctrlKey: true }))).toBeUndefined() // the page never zooms (#52)
+  expect([id(press('=', 'Equal', { ctrlKey: true })), id(press('-', 'Minus', { ctrlKey: true }))]).toEqual(['zoom-in', 'zoom-out']) // the Timeline: the page itself never zooms
+  expect([id(press('q', 'KeyQ')), id(press('w', 'KeyW'))]).toEqual(['trim-start', 'trim-end']) // beside Alt and the brackets
   expect(id(press('z', 'KeyZ', { ctrlKey: true }))).toBeUndefined() // the OS's own, in text fields
 })
 

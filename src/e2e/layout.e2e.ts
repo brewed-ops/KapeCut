@@ -57,7 +57,7 @@ async function expectWideGrid(page: Page, width: number, height: number) {
   near(timeline.x, 8)
   near(timeline.x + timeline.width, width - 8)
   near(timeline.y, view.y + view.height + 5)
-  near(timeline.height, 252)
+  near(timeline.height, height >= 1000 ? 340 : 300) // higher in a higher window: the clips have their pictures
   near(timeline.y + timeline.height, height - 8)
   await expectFit(page, well, stage)
 }
@@ -80,7 +80,7 @@ async function expectTallGrid(page: Page, width: number, height: number) {
   near(timeline.x, 8)
   near(timeline.x + timeline.width, view.x - 5)
   near(timeline.y, side.y + side.height + 5)
-  near(timeline.height, 252)
+  near(timeline.height, height >= 1000 ? 340 : 300) // higher in a higher window: the clips have their pictures
   near(timeline.y + timeline.height, height - 8)
   await expectFit(page, well, stage)
 }
@@ -349,7 +349,7 @@ test('the Timeline names each Lane beside its row, zoomed and scrolled too, and 
     }
     await expect(beside).toPass({ timeout: 5000 })
     const x = (await label(2)).x
-    expect(x + (await label(2)).width).toBeLessThanOrEqual((await box(page, '#strips > div')).x)
+    expect(x + (await label(2)).width).toBeLessThanOrEqual((await box(page, '#strips > div:first-child')).x)
     await page.locator('#zoom-in').click()
     await page.locator('#zoom-in').click()
     const scrolled = await page.locator('#tl-scroll').evaluate((el) => ((el.scrollLeft = 200), (el.scrollTop = 1000), [el.scrollLeft, el.scrollTop]))

@@ -60,7 +60,7 @@ const CALM = ['mute', 'loop', 'live-cursors', 'crew-sounds', 'connect', 'guide',
 /** As it is written on the keyboard. */
 const KEY = document.documentElement.dataset.platform === 'darwin' ? 'return' : 'Enter'
 /** What takes no click or key until the film plays. */
-const ASIDE = '.side, #note-tools, #ask-bar, #connect-bar, #tl-steps, #transport, #zoom, #tl-body, #code, #motion, #parts, #crew-log, #notes'
+const ASIDE = '.side, #note-tools, #ask-bar, #connect-bar, #tl-steps, #tl-tools, #transport, #zoom, #tl-body, #code, #motion, #parts, #crew-log, #notes'
 const WORDS = { empty: 'Replay', press: 'Replay, crew building', build: 'Replay, crew building', back: 'Replay, back to the start', burst: 'Replay, playing', play: 'Replay, playing' }
 
 const rectOf = (el: Element | null | undefined): Rect | null => {
@@ -84,7 +84,7 @@ export function wireReplay(o: Wiring) {
   layer.innerHTML = `<canvas class="film" aria-hidden="true" hidden></canvas><div class="cover"><span class="eyebrow">Empty Stage</span><button class="key" aria-label="${KEY}: replay the build">${KEY} \u21b5</button><p class="offer">to replay the build</p></div>`
   stage.append(layer)
   const rows = wireReveal(() => false, crew.still) // only which are in view: a replay never scrolls
-  // That this is a replay: in the Stage's title row, never over the picture
+  // That this is a replay: in the row under the picture, never over the picture
   const now = Object.assign(document.createElement('div'), { id: 'replay-now' })
   now.innerHTML = '<span class="badge">Replay<span>, crew building</span></span>'
   $('note-tools').parentElement!.append(now)

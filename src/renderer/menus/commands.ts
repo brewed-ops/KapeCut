@@ -71,8 +71,8 @@ const LIST = [
       { id: 'part-back', label: "Put Part back to the Scene's values", edits: true },
       '-',
       { id: 'split', label: 'Split at the playhead', keys: ['Mod+B'], edits: true },
-      { id: 'trim-start', label: 'Trim start to the playhead', keys: ['Alt+BracketLeft'], edits: true },
-      { id: 'trim-end', label: 'Trim end to the playhead', keys: ['Alt+BracketRight'], edits: true },
+      { id: 'trim-start', label: 'Cut before the playhead', keys: ['Alt+BracketLeft', 'Q'], edits: true },
+      { id: 'trim-end', label: 'Cut after the playhead', keys: ['Alt+BracketRight', 'W'], edits: true },
       { id: 'pick-start', label: 'Pick the start of the Scene', keys: ['Shift+BracketLeft'] },
       { id: 'pick-end', label: 'Pick the end of the Scene', keys: ['Shift+BracketRight'] },
       '-',
@@ -131,8 +131,8 @@ const LIST = [
       { id: 'editable-prompt', label: ASK_LABELS.editable },
       { id: 'restyle-prompt', label: ASK_LABELS.redraw },
       { id: 'part-lanes', label: 'Show Part Lanes' },
-      { id: 'zoom-in', label: 'Zoom in on the Timeline', keys: ['+'], repeat: true },
-      { id: 'zoom-out', label: 'Zoom out of the Timeline', keys: ['-'], repeat: true },
+      { id: 'zoom-in', label: 'Zoom in on the Timeline', keys: ['+', 'Mod++'], repeat: true },
+      { id: 'zoom-out', label: 'Zoom out of the Timeline', keys: ['-', 'Mod+-'], repeat: true },
       { id: 'zoom-fit', label: 'Fit the Timeline', keys: ['Shift+Z'] },
     ],
   },
@@ -281,6 +281,12 @@ const ARROWS: Record<string, string> = { ArrowLeft: '\u2190', ArrowRight: '\u219
 const keyText = (key: string, mac: boolean) => {
   const parts = key.split(/\+(?=.)/).map((k) => ARROWS[k] ?? SIGNS[k] ?? (mac ? MAC_KEYS[k] : k === 'Mod' ? 'Ctrl' : undefined) ?? k)
   return parts.join(mac ? '' : '+')
+}
+
+/** The keys of a command as they are written on this keyboard. */
+export const keysOf = (id: CommandId, mac: boolean) => {
+  const row = rows.find((r) => r.id === id)!
+  return (row.keys ?? rows.find((r) => r.id === row.instead)?.keys ?? []).map((k) => keyText(k, mac)).join(' or ')
 }
 
 /** Every command with a key, menu by menu, for the Guide: from the list itself, so it has them all. */

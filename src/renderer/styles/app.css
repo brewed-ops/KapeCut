@@ -228,7 +228,7 @@ header #export-status.done { color: var(--accent); } /* Export done: the one amb
 header #export-status.failed { text-transform: none; letter-spacing: var(--track-mono); } /* a sentence, to be read */
 header #export-status.done { flex-shrink: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 500 12px/var(--lead-label) var(--sans); } /* a long name is cut, the button after it never is */
 #project:has(+ .done) { min-width: 48px; flex-shrink: 20; } /* the file is mostly named after it */
-@media (max-width: 1180px) { header:has(> .done) { gap: 6px; } .done ~ #your-crew { display: none; } } /* a small window: the way to the finished film has the dock's room */
+@media (max-width: 1180px) { header:has(> .done) { gap: 4px; } .done ~ #your-crew { display: none; } } /* a small window: the way to the finished film has the dock's room */
 #export-show { align-self: center; height: var(--control-h); padding: 0 12px; border: 0; border-radius: var(--radius); background: var(--panel-2); box-shadow: inset 0 0 0 1px var(--frame); color: var(--text); font: 600 12px/var(--lead-label) var(--sans); cursor: pointer; }
 #export-show:hover { box-shadow: inset 0 0 0 1px var(--accent); }
 #export-show:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
@@ -238,7 +238,7 @@ header #export-status.done { flex-shrink: 1; overflow: hidden; text-overflow: el
 /* The Stage: fit() in main.ts sizes the picture to the well, centred. */
 #view { min-height: 0; display: grid; position: relative; }
 #view > .window { min-height: 0; }
-#stage-well { flex: 1; min-height: 0; margin: 0 5px 5px; display: grid; place-content: center; border-radius: 3px; background: var(--stage); overflow: hidden; }
+#stage-well { flex: 1; min-height: 0; margin: 5px; display: grid; place-content: center; border-radius: 3px; background: var(--stage); overflow: hidden; }
 #connect-bar { flex: none; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 12px; padding: 4px 9px 9px; }
 
 #view:not(:has(.set-up)) #connect-bar { display: none; } /* the list of AIs in the ask box has it */
@@ -416,6 +416,7 @@ main .stage:not(:has(> iframe)) { width: 100%; height: 100%; aspect-ratio: auto;
 /* The text and Connect under it stand together in the middle of the Stage. */
 #view:has(.set-up) #stage-well { flex: none; grid-template: none; margin-top: auto; }
 #view:has(.set-up):has(#connect-bar[hidden]) #stage-well { margin-bottom: auto; } /* connected: the text alone */
+#view:has(.set-up) #play-row, main:not(.open) #play-row { display: none; } /* nothing to play yet */
 #view:has(.set-up) .stage { height: auto; background: none; }
 #view:has(.set-up) #connect-bar { flex-direction: column; margin-bottom: auto; }
 

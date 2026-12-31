@@ -68,6 +68,7 @@ import { wireHandLost } from './timeline/hand-lost-ui'
 import { wirePartEdits } from './timeline/part-edits'
 import { cutWithClips } from './timeline/sound-edits'
 import { wireSelect } from './timeline/select-ui'
+import { wireTools } from './timeline/tools-ui'
 import { wireTimeline } from './timeline/timeline-ui'
 import { wireCode } from './code/code-ui'
 import { wireCrew } from './crew/crew-ui'
@@ -645,8 +646,8 @@ async function openProject(dir: string, opened: Project & { name: string }, path
 
   const showProject = () => showName(project.name, ` · ${project.fps} fps`)
   showProject()
-  for (const id of ['clock', 'tl-steps', 'transport']) $(id).hidden = false
-  $('tl-title').hidden = true // the time takes its place
+  for (const id of ['clock', 'tl-steps', 'tl-tools', 'transport']) $(id).hidden = false
+  $('tl-title').hidden = true // the tools take its place
   setShape(project.size)
   pages.onShow(({ slot, scene }) => {
     $('scene-name').textContent = slot.file
@@ -1420,6 +1421,7 @@ async function openProject(dir: string, opened: Project & { name: string }, path
 
   const reread = () => (void queueSave('edits.json'), queueSave('project.json'))
   wireUndo({ paused: () => !may.work(), inTurn: scenes.inTurn, changed: () => (live.hand(), reread()), say: teller() })
+  wireTools()
   wireHandLost({ inTurn: scenes.inTurn, changed: reread, say: teller() })
 
   // The first Scene of a film the user's AI made: the Crew sets it down (#118). The page reloaded for it.

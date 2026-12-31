@@ -235,16 +235,27 @@
       </div>
       <div id="view">
       <section class="window">
-        <div class="titlebar">
-          <span class="title">Stage</span>
-          <span class="eyebrow" id="scene-name"></span>
-          <span id="on-screen"></span>
-          <span class="tools" id="note-tools" hidden>
-            <button id="safe-zone" role="switch" aria-checked="false" aria-keyshortcuts="S" title="Safe zone (S): shows what the app you post it on covers. It is never in your video" disabled><i aria-hidden="true"></i><span>Safe zone</span></button>
-          </span>
-          <span class="eyebrow" id="scene-count"></span>
-        </div>
         <div id="stage-well" tabindex="-1" role="group" aria-label="Your film"><div class="stage" id="stage"><!-- Two Scenes at once, at a join (#107): viewer/joins.ts --><canvas id="stage-join" aria-hidden="true" hidden></canvas><div class="zone" id="zone" aria-hidden="true" hidden></div><div class="part-stage" id="part-stage" role="group" aria-label="Parts on the Stage" aria-description="The arrow keys move the picked Part by a pixel, with Shift by ten. Enter types its words" hidden></div><div class="marks" id="marks"></div><div class="paused" id="export-paused" role="status" hidden><span class="eyebrow">Exporting</span><p>Preview is paused until it finishes</p></div></div></div>
+        <!-- Under the picture: the time, play, then the clip in sight and its safe zone (main.ts, now/now-ui.ts, zone/zone-ui.ts) -->
+        <div class="titlebar" id="play-row">
+          <span id="clock" hidden><span id="time">0.00s</span><span id="total"></span><span id="frame-no">F 0</span><span id="play-state">Paused</span><span id="replay-state" role="status"></span></span>
+          <div class="transport" id="transport" hidden>
+            <button id="back" aria-label="Previous Frame"><svg data-icon="previous-frame"></svg></button>
+            <button id="play" aria-label="Play" title="Play or pause (Space). L plays forward and J backward, each press faster: 2x, 4x, up to 8x. K stops"><svg data-icon="play.play pause.pause"></svg></button>
+            <button id="fwd" aria-label="Next Frame"><svg data-icon="next-frame"></svg></button>
+            <!-- one name; aria-pressed says the state (the toggle-button pattern). Shown when the Project has Audio files. -->
+            <button id="mute" aria-label="Mute audio" aria-pressed="false" title="Mute audio (editor only)" hidden><svg data-icon="speaker-0 speaker-1.on speaker-mute.off"></svg></button>
+            <input id="scrub" type="range" min="0" value="0" aria-label="Project time" />
+          </div>
+          <div id="play-end">
+            <span class="eyebrow" id="scene-name"></span>
+            <span id="on-screen"></span>
+            <span class="tools" id="note-tools" hidden>
+              <button id="safe-zone" role="switch" aria-checked="false" aria-keyshortcuts="S" title="Safe zone (S): shows what the app you post it on covers. It is never in your video" disabled><i aria-hidden="true"></i><span>Safe zone</span></button>
+            </span>
+            <span class="eyebrow" id="scene-count"></span>
+          </div>
+        </div>
         <div id="run-bar" role="group" aria-label="Your AI" hidden>
           <i aria-hidden="true"></i>
           <div id="run-words"><div id="run-says"><button id="run-all" aria-expanded="false" aria-controls="run-says" hidden>Read all</button><p id="run-text" role="status"></p><p id="run-did"></p></div><p id="run-faults"></p></div>
@@ -358,20 +369,19 @@
       <section class="window timeline" id="timeline" hidden>
         <div class="titlebar">
           <span class="title" id="tl-title">Timeline</span>
-          <span id="clock" hidden><span id="time">0.00s</span><span id="total"></span><span id="frame-no">F 0</span><span id="play-state">Paused</span><span id="replay-state" role="status"></span></span>
           <!-- Undo and Redo in sight (#91): menus/undo-ui.ts -->
           <span class="tools" id="tl-steps" hidden>
             <button id="undo" aria-label="Undo" disabled><svg data-icon="arrow-undo"></svg></button>
             <button id="redo" aria-label="Redo" disabled><svg data-icon="arrow-undo"></svg></button>
           </span>
-          <div class="transport" id="transport" hidden>
-            <button id="back" aria-label="Previous Frame"><svg data-icon="previous-frame"></svg></button>
-            <button id="play" aria-label="Play" title="Play or pause (Space). L plays forward and J backward, each press faster: 2x, 4x, up to 8x. K stops"><svg data-icon="play.play pause.pause"></svg></button>
-            <button id="fwd" aria-label="Next Frame"><svg data-icon="next-frame"></svg></button>
-            <!-- one name; aria-pressed says the state (the toggle-button pattern). Shown when the Project has Audio files. -->
-            <button id="mute" aria-label="Mute audio" aria-pressed="false" title="Mute audio (editor only)" hidden><svg data-icon="speaker-0 speaker-1.on speaker-mute.off"></svg></button>
-            <input id="scrub" type="range" min="0" value="0" aria-label="Project time" />
-          </div>
+          <!-- What is done most to a clip, at the playhead: timeline/tools-ui.ts -->
+          <span class="tools" id="tl-tools" hidden>
+            <button data-command="split" aria-label="Split"><svg data-icon="split"></svg><span class="label">Split</span></button>
+            <button data-command="trim-start" aria-label="Cut before"><svg data-icon="cut-before"></svg></button>
+            <button data-command="trim-end" aria-label="Cut after"><svg data-icon="cut-after"></svg></button>
+            <button data-command="remove" aria-label="Delete"><svg data-icon="delete"></svg></button>
+            <button data-command="marker" aria-label="Marker"><svg data-icon="marker"></svg></button>
+          </span>
           <!-- Replay build (#78): replay/replay-ui.ts, replay/replay.css -->
           <button id="replay" title="Replay build (R): watch the Crew build this film" aria-keyshortcuts="R" disabled><svg data-icon="crew-arrows"></svg><span class="label">Replay build</span></button>
           <span class="zoom" id="zoom">
@@ -380,6 +390,7 @@
             <button id="snap" aria-pressed="true" aria-keyshortcuts="Shift+N" title="Snapping (Shift+N): what you drag on the Timeline catches on cuts, clips, beats, markers and the playhead, and a Part on the Stage on its middle, its edges and the safe zone. Hold Alt (Option on a Mac) to skip it">Snap</button>
             <button id="sound-follows" aria-label="Sound follows" aria-pressed="false" title="Sound follows: when you trim, add or remove a Scene, the sounds, markers, effects and things on top after it move with it. Off, they stay where they are"><svg data-icon="music-note-2"></svg></button>
             <button id="zoom-out" aria-label="Zoom out (-)"><svg data-icon="zoom-out"></svg></button>
+            <input id="zoom-slider" type="range" min="0" max="1" step="0.01" value="0" aria-label="Zoom" title="How close you see the Timeline. The mouse wheel with Ctrl or Cmd does it too" />
             <button id="zoom-in" aria-label="Zoom in (+)"><svg data-icon="zoom-in"></svg></button>
             <button id="zoom-fit"><svg data-icon="zoom-fit"></svg><span class="label">Fit</span></button>
           </span>

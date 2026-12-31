@@ -25,14 +25,10 @@
 #zone-platforms:empty { display: none; }
 #zone-pop p { margin: 0; color: var(--muted); font-size: 12px; line-height: var(--lead-dense); }
 
-/* The tall window's title row: no room for an app's name or the count, so the Scene's name and what is on now stay whole. */
-@container (width < 640px) { /* the title makes room for the switch */
-  #view .title { display: none; }
-}
+/* The tall window's row under the picture: no room for an app's name or the count, so the Scene's name and what is on now stay whole. */
 @container (width < 520px) {
-  #scene-count { display: none; } /* the Timeline shows it */
+  :is(#scene-count, #scene-name) { display: none; } /* the Timeline shows both */
 }
 @container (width < 400px) {
   #note-tools button { padding-inline: 5px; }
-  #scene-name { display: none; } /* the Timeline has the Scene's name */
 }

@@ -157,7 +157,7 @@ test('split and trim at the playhead, by key and by menu, for what is selected o
     await expect.poll(() => onStage(page)).toEqual(['b.html', 0.5])
     await total(page, 5.5)
     await seek(page, 3)
-    await pick(page, 'Edit', 'Trim end to the playhead')
+    await pick(page, 'Edit', 'Cut after the playhead')
     await expect.poll(() => read(dir).scenes[1]).toEqual({ file: 'b.html', from: 0.5, to: 1.5 })
     await total(page, 5)
     await expect.poll(() => onStage(page)).toEqual(['c.html', 0])

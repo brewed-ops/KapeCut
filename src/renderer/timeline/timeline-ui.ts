@@ -12,7 +12,7 @@ import type { FilmPart } from '../viewer/parts'
 import type { Audio, Marker } from '../viewer/project'
 import { frameAt, frameCount } from '../viewer/project-time'
 import { playSound, type Placed } from '../viewer/sounds'
-import { follow, rubberband, rulerTicks, unrubberband, zoomAt, zoomed } from '../viewer/timeline'
+import { follow, rubberband, rulerTicks, unrubberband, zoomAt, zoomed, zoomFrom, zoomPlace } from '../viewer/timeline'
 import type { createTransport } from '../viewer/transport'
 import { wireAdjust } from './adjust-ui'
 import { startDrag, type StartDrag } from './drag'
@@ -100,6 +100,7 @@ export function wireTimeline(fps: number, tr: ReturnType<typeof createTransport>
   let drawnLength = 0
   let tail = 0 // seconds of Scenes that are still to come (to-come.ts): room after the film, no part of it
   let notes: ReturnType<typeof wireNotes> | undefined
+  const slider = $('zoom-slider') as HTMLInputElement
   const fit = () => (duration ? Math.max(0, scroll.clientWidth - 2 * pad()) / (duration + tail) : 0)
   const k = () => drawn
 
@@ -320,6 +321,8 @@ export function wireTimeline(fps: number, tr: ReturnType<typeof createTransport>
   // Only layout() calls this.
   const drawTimeline = () => {
     const px = (drawn = pps ?? fit())
+    slider.value = String(zoomPlace(pps, fit(), MAX_PPS))
+    slider.style.setProperty('--to', `${slider.valueAsNumber * 100}%`)
     drawnLength = duration
     const whole = duration + tail
     track.style.width = `${whole * px}px`
@@ -763,11 +766,12 @@ export function wireTimeline(fps: number, tr: ReturnType<typeof createTransport>
       }),
     )
   }
-  const zoom = (by: number | null, at?: number) => {
+  const zoom = (by: number | null, at?: number) => zoomTo(by === null ? null : zoomed(pps, by, fit(), MAX_PPS), at)
+  const zoomTo = (next: number | null, at?: number) => {
     // Dropped, like a seek: the pointer belongs to the drag, and the scroll needs a layout that waits for it.
     if (dragging) return
     const [from, left] = [k(), scroll.scrollLeft] // read before the relayout clamps the scroll
-    pps = by === null ? null : zoomed(pps, by, fit(), MAX_PPS)
+    pps = next
     settles = [] // the lanes move to the new zoom in one step
     layout()
     const x = at === undefined ? undefined : at - scroll.getBoundingClientRect().left
@@ -897,6 +901,8 @@ export function wireTimeline(fps: number, tr: ReturnType<typeof createTransport>
     playhead.style.translate = past ? `${rubberband(e.clientX - rest, Math.max(0, room))}px` : ''
     if (span && (span.far ||= Math.abs(e.clientX - span.x) >= NEAR)) spanTo(e.clientX, e)
   })
+  slider.addEventListener('input', () => zoomTo(zoomFrom(slider.valueAsNumber, fit(), MAX_PPS)))
+  slider.addEventListener('keydown', (e) => e.key.startsWith('Arrow') && e.stopPropagation()) // the slider's own, not a Frame on
   $('zoom-in').addEventListener('click', () => zoom(2))
   $('zoom-out').addEventListener('click', () => zoom(0.5))
   $('zoom-fit').addEventListener('click', () => zoom(null))
