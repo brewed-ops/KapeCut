@@ -7,6 +7,7 @@ import { plainLine } from '../../renderer/style/template'
 import { hiddenHome } from '../brief'
 import { fontName, kindOf, svgWhole } from '../footage-kinds'
 import { stillSvg } from '../hands/save'
+import { addFonts, LICENCE, LOADER } from './film-fonts'
 import { forgetCopied, markCopied, move, moveInto } from '../owned-writes'
 
 // The folder of one Brand (ADR 0041): brand.json and the files it names. The same in app data and in a film, and read by the same rules, as both can be changed by anyone.
@@ -130,13 +131,14 @@ export async function brandOf(project: string): Promise<Brand | null> {
   return readBrand(dir)
 }
 
-/** Gives the film a copy of the Brand in the folder from, in place of the one it has. A folder of that name with anything of the user's in it stays, and it throws. */
-export async function copyToFilm(from: string, project: string): Promise<Brand> {
-  const brand = await readBrand(from)
+/** Gives the film a copy of the Brand in the folder from, in place of the one it has, with the files of its fonts; null takes that one out. A folder of that name with anything of the user's in it stays, and it throws. */
+export async function copyToFilm(from: string | null, project: string): Promise<Brand | null> {
+  const brand = from === null ? null : await readBrand(from)
   const to = join(project, FILM_BRAND)
   const has = await lstat(to).catch(() => null)
-  const own = has && (!has.isDirectory() || (await readdir(to)).some((f) => f !== CARD && !FILE.test(f) && !/^(\.DS_Store|Thumbs\.db|desktop\.ini)$/i.test(f)))
-  if (own) throw new Error(`This film has a folder called ${FILM_BRAND} with files of yours in it. Give it another name, then try again`)
+  const known = (f: string) => f === CARD || f === LOADER || FILE.test(f) || LICENCE.test(f) || /^(\.DS_Store|Thumbs\.db|desktop\.ini)$/i.test(f)
+  if (has && (!has.isDirectory() || !(await readdir(to)).every(known))) throw new Error(`This film has a folder called ${FILM_BRAND} with files of yours in it. Give it another name, then try again`)
+  if (!has && !brand) return null
   const home = hiddenHome(project)
   await mkdir(home, { recursive: true })
   const [stage, old] = [join(home, 'brand-new'), join(home, 'brand-old')]
@@ -144,12 +146,13 @@ export async function copyToFilm(from: string, project: string): Promise<Brand> 
   await Promise.all([stage, old].map(drop)) // what a crash left
   markCopied(to) // a change by the user's hand, not the AI's
   try {
-    await writeCopy(from, brand, stage)
+    if (brand) await writeCopy(from!, brand, stage), await addFonts(stage, brand)
     if (has) await move(to, old)
-    await moveInto(stage, to).catch(async (e) => {
-      if (has) await move(old, to)
-      throw e
-    })
+    if (brand)
+      await moveInto(stage, to).catch(async (e) => {
+        if (has) await move(old, to)
+        throw e
+      })
   } finally {
     forgetCopied(to)
     await Promise.all([stage, old].map(drop)).catch(() => {}) // hidden, and dropped next time

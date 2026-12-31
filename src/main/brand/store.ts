@@ -115,7 +115,7 @@ export function brandStore(root: string, trash: (dir: string) => Promise<void>) 
       const [, id, file] = /^\/brands\/([^/]+)\/([^/]+)$/.exec(pathname) ?? []
       return id && ID.test(id) && FILE.test(file) && lstatSync(join(root, id, file), { throwIfNoEntry: false })?.isFile() ? join(root, id, file) : null
     },
-    /** Copies it into the film, in place of the one there. The film's own is read with brandOf (files.ts). */
-    giveTo: (project: string, id: unknown) => inLine(() => copyToFilm(at(id), project)),
+    /** Copies it into the film, in place of the one there. null: the film has none from then on. The film's own is read with brandOf (files.ts). */
+    giveTo: (project: string, id: unknown) => inLine(async () => copyToFilm(id === null ? null : at(id), project)),
   }
 }
