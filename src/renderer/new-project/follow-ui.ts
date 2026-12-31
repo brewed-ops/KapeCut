@@ -7,6 +7,7 @@ import { isSpoken, progressSays, unseenSays, type Asset, type Clip, type Footage
 import { captionsQuestion } from '../captions/ask-ui'
 import { icon, type IconName } from '../icons'
 import { focusFirst, menusChanged, provide } from '../menus/commands'
+import { skillsControl } from '../skills/skills-ui'
 import { waitTools } from '../video-tools/video-tools-ui'
 import { pickedSays, type Voice } from '../voice/voice'
 import { pickVoice } from '../voice/voice-ui'
@@ -77,6 +78,7 @@ export function wireFollow(o: { back: () => unknown; study: () => Promise<boolea
   const begin = $('scratch-start') as HTMLButtonElement
   const captions = captionsQuestion({ wrong: (e) => ((wrong = `Your answer could not be saved: ${errorText(e)}`), draw()) })
   screen.querySelector('.tell')!.append(captions.el)
+  screen.querySelector('.speaks')!.after(skillsControl())
   const [pickLook, noLook] = [$('look-pick'), $('look-none')]
   const foot = screen.querySelector<HTMLElement>('.foot')!
   foot.querySelector('.sees')!.append(readsLine())

@@ -287,6 +287,10 @@ _Avoid_: theme (that is KapeCut's own colours), preset, skin
 One of the user's own Templates as one file, `.kapepack`, to send to somebody (ADR 0029). **Share** under a Template makes it; dropping it on the window or **Install a pack** on the wall shows a card first, then puts it with the user's own. It is a look, never a new feature of KapeCut.
 _Avoid_: plugin, extension, add-on, theme
 
+**Skill**:
+Directions for the user's AI in a folder with a `SKILL.md`: a look, a way to move, to tell a story, to research. **Add a skill** copies one into the Project, from this computer, a file or a drop, and every Run reads it (ADR 0038). A Project has five at most.
+_Avoid_: plugin, extension, prompt pack
+
 **Style**:
 The copy of a Template, or of the look of a user's own reference, inside one Project, which the Agent follows for every Scene: its `style` folder. A Project has at most one. On screen it is the "look".
 _Avoid_: theme, brand kit

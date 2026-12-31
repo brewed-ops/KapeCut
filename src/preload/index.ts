@@ -49,6 +49,7 @@ const bridge: Bridge = {
   home: { ...calls('home', 'films', 'rename', 'show', 'look', 'delete'), onFilm: (cb) => hear('home:film', cb) },
   templates: calls('templates', 'list', 'use', 'none', 'style', 'rename', 'delete'),
   packs: { ...calls('packs', 'look', 'share', 'choose', 'install', 'drop'), open: (file) => call('packs:open', pathOf(file)) },
+  skills: { ...calls('skills', 'list', 'here', 'add', 'choose', 'remove'), is: (file) => call('skills:is', pathOf(file)), take: (file) => call('skills:take', pathOf(file)) },
   saveTemplate: calls('saveTemplate', 'look', 'begin', 'write', 'finish', 'abort'),
   reference: {
     ...calls('reference', 'get', 'choose', 'cancel', 'use', 'remove'),

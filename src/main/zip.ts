@@ -73,24 +73,22 @@ export async function writeZip(files: ReadonlyMap<string, Buffer>): Promise<Buff
   return Buffer.concat([...parts, ...list, end])
 }
 
-const DAMAGED = 'This file is not a KapeCut pack, or it is damaged. Get it again, whole, from who sent it'
-const damaged = (): never => {
-  throw new Error(DAMAGED)
-}
-
 /**
  * Every file in the zip, checked. Throws in words for the user at the first thing that is not right: all names, kinds and sizes are looked at before
- * anything is unpacked, and nothing unpacks to more than it said it would.
+ * anything is unpacked, and nothing unpacks to more than it said it would. out: names to pass over, for a zip somebody else's program made (ADR 0038).
  */
-export async function readZip(zip: Buffer): Promise<Map<string, Buffer>> {
-  if (zip.length > LIMITS.bytes) throw new Error(`This pack is over ${LIMITS.bytes / MB} MB, which is more than KapeCut takes`)
+export async function readZip(zip: Buffer, { called = 'pack', out }: { called?: 'pack' | 'skill'; out?: (path: string) => boolean } = {}): Promise<Map<string, Buffer>> {
+  const damaged = (): never => {
+    throw new Error(`This file is not a ${called === 'pack' ? 'KapeCut pack' : 'zip KapeCut can open'}, or it is damaged. Get it again, whole, from who sent it`)
+  }
+  if (zip.length > LIMITS.bytes) throw new Error(`This ${called} is over ${LIMITS.bytes / MB} MB, which is more than KapeCut takes`)
   const end = zip.length - 22 // no note after it: then the end is where it says, and nowhere else
   if (end < 0 || zip.readUInt32LE(end) !== END || zip.readUInt32LE(0) !== LOCAL) damaged()
   const count = zip.readUInt16LE(end + 10)
   let at = zip.readUInt32LE(end + 16)
   const listed = at
   if (at + zip.readUInt32LE(end + 12) !== end || zip.readUInt32LE(end + 4) !== 0 || zip.readUInt16LE(end + 8) !== count) damaged()
-  if (count > MAX_FILES) throw new Error(`This pack holds over ${MAX_FILES} files, which is more than KapeCut takes`)
+  if (count > MAX_FILES) throw new Error(`This ${called} holds over ${MAX_FILES} files, which is more than KapeCut takes`)
 
   const found: { path: string; method: number; crc: number; from: number; packed: number; size: number }[] = []
   const names = new Map<string, 'file' | 'folder'>() // as a Mac and Windows tell them apart
@@ -110,23 +108,24 @@ export async function readZip(zip: Buffer): Promise<Map<string, Buffer>> {
     }
     const folder = name.endsWith('/')
     const path = folder ? name.slice(0, -1) : name
-    if (!isPlainPath(path)) throw new Error(`This pack holds a file with a name KapeCut does not take: ${shown(name)}`)
-    if (type !== 0 && type !== (folder ? 4 : 8)) throw new Error(`This pack holds a link to another place, which KapeCut does not take: ${shown(name)}`)
-    if (flags & 0x2041) throw new Error('This pack is locked with a password, which KapeCut does not take')
+    if (out?.(name)) continue
+    if (!isPlainPath(path)) throw new Error(`This ${called} holds a file with a name KapeCut does not take: ${shown(name)}`)
+    if (type !== 0 && type !== (folder ? 4 : 8)) throw new Error(`This ${called} holds a link to another place, which KapeCut does not take: ${shown(name)}`)
+    if (flags & 0x2041) throw new Error(`This ${called} is locked with a password, which KapeCut does not take`)
     if (folder) {
       if (size) damaged()
       continue
     }
-    if (!isItsKind(path)) throw new Error(`This pack holds a kind of file that a Template has no use for: ${shown(name)}`)
+    if (!out && !isItsKind(path)) throw new Error(`This ${called} holds a kind of file that a Template has no use for: ${shown(name)}`)
     const same = path.normalize('NFC').toLowerCase()
     const above = same.split('/').slice(0, -1).map((_, n, parts) => parts.slice(0, n + 1).join('/'))
-    if (names.has(same) || above.some((f) => names.get(f) === 'file')) throw new Error(`This pack holds two files of one name: ${shown(name)}`)
+    if (names.has(same) || above.some((f) => names.get(f) === 'file')) throw new Error(`This ${called} holds two files of one name: ${shown(name)}`)
     for (const f of above) names.set(f, 'folder')
     names.set(same, 'file')
     if (method !== 0 && method !== 8) damaged()
     all += size
     allPacked += packed
-    if (size > LIMITS.one || all > LIMITS.all || (size > MB && size > packed * LIMITS.ratio)) throw new Error('This pack unpacks to far more than a Template needs, so KapeCut did not open it')
+    if (size > LIMITS.one || all > LIMITS.all || (size > MB && size > packed * LIMITS.ratio)) throw new Error(`This ${called} unpacks to far more than a ${called === 'pack' ? 'Template' : 'skill'} needs, so KapeCut did not open it`)
 
     // The record right before the file has to name the same one, or two programs would unpack two different things.
     if (local + 30 > listed || zip.readUInt32LE(local) !== LOCAL) damaged()

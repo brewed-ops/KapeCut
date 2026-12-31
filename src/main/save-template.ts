@@ -264,8 +264,8 @@ const ffmpeg = (args: string[], signal: AbortSignal) =>
   )
 
 /** The folder name for a Template's name: plain letters any OS takes. The name itself is on the card. */
-export const slug = (name: string) => {
-  const plain = name.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'template'
+export const slug = (name: string, none = 'template') => {
+  const plain = name.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || none
   return /^(con|prn|aux|nul|com\d|lpt\d)$/.test(plain) ? `${plain}-template` : plain // Windows keeps these names for itself
 }
 

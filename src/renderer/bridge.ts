@@ -27,6 +27,7 @@ import type { Asset, Clip, FootageProgress, Into, Look, Opens, Picked, Taken as 
 import type { CaptionsNews } from './captions/says'
 import type { Brief } from './new-project/brief'
 import type { Study } from './new-project/teardown'
+import type { Added, Skill } from './skills/skills'
 import type { Reference } from './style/reference'
 import type { ListedTemplate, Style } from './style/template'
 import type { Voice, VoiceNow } from './voice/voice'
@@ -143,6 +144,21 @@ export type Bridge = {
     install(how: InstallAs): Promise<string>
     /** The user said no: nothing of it stays. */
     drop(): Promise<void>
+  }
+  /** Directions for the user's AI, copied into the open Project (ADR 0038). What adds one throws in words for the user, and leaves nothing of it then. */
+  skills: {
+    /** Those with the film. */
+    list(): Promise<Skill[]>
+    /** Those the user's programs keep on this computer. */
+    here(): Promise<Skill[]>
+    /** id: of one on this computer. */
+    add(id: string): Promise<Added>
+    /** From the open dialog. null: the user picked nothing. */
+    choose(what: 'file' | 'folder'): Promise<Added | null>
+    /** Whether what was dropped is a skill, and no file for the film. */
+    is(file: File): Promise<boolean>
+    take(file: File): Promise<Added>
+    remove(id: string): Promise<void>
   }
   /** Saves the open film's look as a Template of the user's own (#85). The Project is only read. */
   saveTemplate: {
@@ -421,6 +437,8 @@ type OwnCalls = {
   'project:drop': (paths: string[], mayOpen: boolean) => ReturnType<Bridge['project']['drop']>
   'reference:take': (path: string) => Promise<void>
   'packs:open': (path: string) => Promise<FoundPack>
+  'skills:is': (path: string) => Promise<boolean>
+  'skills:take': (path: string) => Promise<Added>
   /** A number: what the open dialog picked, by its id. */
   'footage:take': (what: string[] | number, into: Into) => Promise<TakenClips>
   'footage:checked': (id: number, seen: Look | null, why?: string) => Promise<void>
