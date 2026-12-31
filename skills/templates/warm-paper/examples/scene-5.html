@@ -10,7 +10,7 @@
     <script src="../kc-parts.js"></script>
     <script src="../motion.js"></script>
     <script>
-      const { at, told } = motion.page()
+      const { at, told, tall } = motion.page()
       const { INK, SLATE, SAGE } = motion
 
       window.TOTAL = 4.5
@@ -25,9 +25,9 @@
           { id: 'hook', lane: 'layout', draw: 'hook', label: 'the hook', from: 1.3, ...at([560, 270, 190, 95], [720, 940, 420, 210], [600, 440, 300, 150]), ease: 'pop' },
           { id: 'keys', lane: 'layout', draw: 'keys', label: 'the keys', from: 2.35, ...at([632, 324, 74, 160], [878, 1060, 160, 347], [713, 526, 112, 243]), swing: 0.05, ease: 'calm' },
           { id: 'name-2', lane: 'type', draw: 'title', text: 'hang them up', from: 2.35, ...at([530, 520, 260, 50, 42], [700, 1520, 460, 100, 84], [570, 850, 360, 70, 60]), color: SLATE, ease: 'calm' },
-          { id: 'arrow-2', lane: 'layout', draw: 'arrow', label: 'to done', from: 3, over: 0.35, ...at([800, 330, 140, 50], [420, 1720, 120, 60], [930, 500, 100, 70]), ways: [[0, 0.8], [0.5, 0], [1, 0.6]], color: '#9c7f6c' },
-          { id: 'tick', lane: 'layout', draw: 'tick', label: 'tick', from: 3.25, ...at([1000, 296, 100, 92], [600, 1690, 170, 156], [1070, 470, 120, 110]), color: SAGE },
-          { id: 'name-3', lane: 'type', draw: 'title', text: 'done.', from: 3.3, ...at([950, 520, 200, 50, 42], [800, 1730, 300, 100, 84], [1010, 850, 240, 70, 60]), color: SAGE, ease: 'calm' },
+          { id: 'arrow-2', lane: 'layout', draw: 'arrow', label: 'to done', from: 3, over: 0.35, ...at([800, 330, 140, 50], [800, 1650, 130, 140], [930, 500, 100, 70]), ways: tall ? [[1, 0], [1, 0.9], [0, 1]] : [[0, 0.8], [0.5, 0], [1, 0.6]], color: '#9c7f6c' },
+          { id: 'tick', lane: 'layout', draw: 'tick', label: 'tick', from: 3.25, ...at([1000, 296, 100, 92], [590, 1700, 170, 156], [1070, 470, 120, 110]), color: SAGE },
+          { id: 'name-3', lane: 'type', draw: 'title', text: 'done.', from: 3.3, ...at([950, 520, 200, 50, 42], [260, 1740, 300, 100, 84], [1010, 850, 240, 70, 60]), color: SAGE, ease: 'calm' },
           { id: 'told-1', lane: 'type', draw: 'label', text: 'So give them one place.', from: 0.2, to: 2.2, ...told(), color: '#38382f' },
           { id: 'told-2', lane: 'type', draw: 'label', text: 'Door, hook, done.', from: 2.35, to: 4.35, ...told(), color: '#38382f' },
         ],

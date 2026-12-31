@@ -146,7 +146,7 @@ const motion = (() => {
     }
     for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
       const [a, b] = [x / n, y / n]
-      const v = at(a, b, 5, 1) * 0.42 + at(a, b, 13, 2) * 0.3 + at(a, b, 40, 3) * 0.14 + hash(x * 3.1 + y * 97.3) * 0.14 - 0.5
+      const v = at(a, b, 5, 1) * 0.2 + at(a, b, 13, 2) * 0.24 + at(a, b, 40, 3) * 0.26 + hash(x * 3.1 + y * 97.3) * 0.3 - 0.5
       const i = (y * n + x) * 4
       data.data.set(v < 0 ? [74, 48, 24, Math.min(255, -v * 235)] : [255, 246, 226, Math.min(255, v * 235)], i)
     }
@@ -341,10 +341,10 @@ const motion = (() => {
       const y = p.floor
       g.fillStyle = '#e0cfb4'
       g.fillRect(0, 0, 1280, y)
-      washOver(0, 0, 1280, y, 0.5, 2)
+      washOver(0, 0, 1280, y, 0.42, 2)
       const strip = shape === 'wide' ? 26 : 38
       thing([[-9, y - strip], [1289, y - strip], [1289, y + 2], [-9, y + 2]], '#e4d5bd', { seed: 8, wash: 0.35 })
-      thing([[-9, y + 1], [1289, y + 1], [1289, high + 9], [-9, high + 9]], '#6b4e34', { seed: 5, wash: 0.55 })
+      thing([[-9, y + 1], [1289, y + 1], [1289, high + 9], [-9, high + 9]], '#6b4e34', { seed: 5, wash: 0.42 })
       const deep = high - y
       for (let i = 0; i < deep / 17; i++) {
         const [a, b, l] = [hash(i + 1) * 1200 - 60, y + 16 + i * 17 + hash(i + 4) * 8, 90 + hash(i + 8) * 330]
@@ -372,7 +372,7 @@ const motion = (() => {
       thing(box(0, 0, w, h), '#e6d8c0', { seed: 7, wash: 0.3 })
       line([[0, 0], [f, f]], { w: 1.6 })
       line([[w, 0], [w - f, f]], { w: 1.6 })
-      thing(box(f, f, w - 2 * f, h - f), '#586773', { seed: 9, wash: 0.55 })
+      thing(box(f, f, w - 2 * f, h - f), '#586773', { seed: 9, wash: 0.4 })
       const inner = w - 2 * f
       for (const [y, k] of [[0.115, 0.39], [0.6, 0.29]]) for (const x of [0.17, 0.585]) thing(box(f + inner * x, h * y, inner * 0.255, h * k), '#536270', { seed: 4 + x * 9, wash: 0.4, w: 1.8 })
       thing(box(f + inner * 0.87, h * 0.515, inner * 0.09, h * 0.135), '#8d6a42', { w: 1.8, seed: 2 })
