@@ -121,6 +121,8 @@ test('all of it by keyboard, each thing with its name, role and state', async ()
     await expect(page.getByRole('button', { name: /^Follow a video/ })).toBeFocused()
     await page.keyboard.press('Tab')
     await expect(page.getByRole('button', { name: /^From scratch/ })).toBeFocused()
+    await page.keyboard.press('Tab')
+    await expect(page.getByRole('button', { name: /^Edit it myself/ })).toBeFocused()
     // The way in for who runs an Agent of their own: past the wall, on to the prompt it is given.
     await page.keyboard.press('Tab')
     await expect(page.getByRole('button', { name: 'Use my own AI program' })).toBeFocused()

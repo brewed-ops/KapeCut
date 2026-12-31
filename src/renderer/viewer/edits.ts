@@ -7,7 +7,7 @@ import '../../../skills/kapecut/kc-parts.js'
 // Nothing in here is checked value by value: kc-parts.js does that inside the Scene, for every reader alike.
 
 /** One Part's values as they are at one moment, by the names a Scene gives kcParts. */
-export type PartValues = { from?: number; to?: number; x?: number; y?: number; w?: number; h?: number; size?: number; turn?: number; opacity?: number; text?: string; color?: string; ease?: PartEase }
+export type PartValues = { from?: number; to?: number; x?: number; y?: number; w?: number; h?: number; size?: number; turn?: number; opacity?: number; text?: string; color?: string; ease?: PartEase; zoom?: number; panx?: number; pany?: number; flip?: '' | 'x' | 'y' | 'xy' }
 export type PointEase = 'even' | 'smooth' | PartEase
 /** Seconds from the Part's own from, the value then, and how it is got to from the point before. */
 export type Point = [t: number, value: number, ease?: PointEase]

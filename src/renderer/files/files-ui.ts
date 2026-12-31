@@ -1,6 +1,7 @@
 import { kapecut } from '../bridge'
 import { $, errorText, HOLD } from '../dom'
 import { icon, type IconName } from '../icons'
+import { isPicture, OWN_FILES_TYPE } from '../by-hand/put-in'
 import { menusChanged, provide } from '../menus/commands'
 import { loadLanes, peaks, wavePath } from '../viewer/audio'
 import { projectUrl } from '../viewer/project'
@@ -52,10 +53,11 @@ export async function stillOf(file: string, side = 96) {
  * Scene or project.json names it by); an audio tile drags onto the Timeline, or its + button (the keyboard's way)
  * places it at the playhead.
  * Files dropped on the window are copied in by main; the watcher's events call refresh.
+ * put: clips and photos go into the film too (ADR 0031). Several are picked by a click with Shift or Mod, and go in together, in the order they were picked.
  * `dir`, the Project folder, shows under the title. spare: which of these files are Scene pages that are not in the film: the
  * Scenes grid lists those too. changed: the file just saved. It hears of every new list.
  */
-export function wireFiles(opts: { dir: string; scenes: () => string[]; audio: () => string[]; place: (file: string) => void; spare?: { find(files: string[]): Promise<string[]>; show(files: string[]): void } }) {
+export function wireFiles(opts: { dir: string; scenes: () => string[]; audio: () => string[]; place: (file: string) => void; put?: (files: string[], end: boolean) => void; spare?: { find(files: string[]): Promise<string[]>; show(files: string[]): void } }) {
   const [panel, list, status, empty, path] = ['files', 'file-list', 'files-status', 'files-empty', 'files-path'].map($)
   panel.hidden = false
   path.textContent = path.title = opts.dir
@@ -156,8 +158,47 @@ export function wireFiles(opts: { dir: string; scenes: () => string[]; audio: ()
       prev = li
     }
     empty.hidden = all.length > 0
+    pick(picked.filter((f) => all.includes(f)))
     void readSounds()
     menusChanged() // Sound lists the audio files
+  }
+  // Those picked to go into the film together, in that order.
+  let picked: string[] = []
+  const goes = (file: string) => isPicture(file) || fileKind(file) === 'audio'
+  const pick = (files: string[]) => {
+    picked = files
+    for (const li of list.querySelectorAll<HTMLElement>(':scope > li')) {
+      const n = picked.indexOf(li.dataset.file!)
+      li.toggleAttribute('data-picked', n >= 0)
+      if (li.tabIndex === 0) li.ariaLabel = `${li.dataset.file}${n < 0 ? '' : picked.length > 1 ? `, picked, ${n + 1} of ${picked.length}` : ', picked'}`
+    }
+  }
+  /** What a press on this one means: all that are picked when it is one of them, else it alone. */
+  const meant = (file: string) => (picked.includes(file) ? picked : [file])
+  const wirePick = (item: HTMLElement, file: string) => {
+    item.tabIndex = 0
+    item.role = 'group'
+    item.ariaLabel = file
+    item.addEventListener('click', (e) => {
+      if ((e.target as Element).closest('button')) return
+      const all = [...list.querySelectorAll<HTMLElement>(':scope > li[tabindex]')].map((li) => li.dataset.file!)
+      const last = all.indexOf(picked.at(-1) ?? '')
+      if (e.shiftKey && last >= 0) {
+        const at = all.indexOf(file)
+        const run = at < last ? all.slice(at, last).reverse() : all.slice(last + 1, at + 1)
+        pick([...picked, ...run.filter((f) => !picked.includes(f))])
+      } else if (e.metaKey || e.ctrlKey) pick(picked.includes(file) ? picked.filter((f) => f !== file) : [...picked, file])
+      else pick([file])
+    })
+    item.addEventListener('keydown', (e) => {
+      if (e.target !== item) return
+      if (e.key === 'Enter') opts.put!(meant(file), e.shiftKey)
+      else if (e.key === ' ') pick(picked.includes(file) ? picked.filter((f) => f !== file) : [...picked, file])
+      else if (e.key === 'Escape' && picked.length) pick([])
+      else return
+      e.preventDefault()
+      e.stopPropagation() // no key here is the Timeline's
+    })
   }
   const row = (file: string) => {
     const kind = fileKind(file)
@@ -184,14 +225,17 @@ export function wireFiles(opts: { dir: string; scenes: () => string[]; audio: ()
       copied = setTimeout(() => (copy.innerHTML = icon('copy')), HOLD)
     }
     copy.addEventListener('click', () => kapecut.clipboard.write(file).then(copiedNow, (e) => say(errorText(e))))
-    if (kind === 'audio') {
-      const place = item.appendChild(Object.assign(document.createElement('button'), { className: 'place', innerHTML: icon('add'), title: 'Add at the playhead' }))
+    if (opts.put && goes(file)) wirePick(item, file)
+    if (kind === 'audio' || (opts.put && goes(file))) {
+      const place = item.appendChild(Object.assign(document.createElement('button'), { className: 'place', innerHTML: icon('add'), title: opts.put ? 'Put into the film at the playhead. With Shift: at the end' : 'Add at the playhead' }))
       place.setAttribute('aria-label', `Add ${file} to the Timeline at the playhead`)
-      place.addEventListener('click', () => opts.place(file))
+      place.addEventListener('click', (e) => (opts.put ? opts.put(meant(file), e.shiftKey) : opts.place(file)))
       item.draggable = true
       item.title = `Drag ${file} onto the Timeline`
       item.addEventListener('dragstart', (e) => {
-        e.dataTransfer?.setData(AUDIO_FILE_TYPE, file)
+        const files = meant(file)
+        if (files.length > 1 || kind !== 'audio') e.dataTransfer?.setData(OWN_FILES_TYPE, JSON.stringify(files))
+        else e.dataTransfer?.setData(AUDIO_FILE_TYPE, file)
         if (e.dataTransfer) e.dataTransfer.effectAllowed = 'copy'
       })
     }
@@ -205,7 +249,7 @@ export function wireFiles(opts: { dir: string; scenes: () => string[]; audio: ()
   const fromDisk = (e: DragEvent) => !!e.dataTransfer?.types.includes('Files')
   window.addEventListener('dragover', (e) => fromDisk(e) && panel.classList.add('dropping'))
   window.addEventListener('dragleave', (e) => !e.relatedTarget && panel.classList.remove('dropping')) // left the window
-  window.addEventListener('drop', () => panel.classList.remove('dropping'))
+  window.addEventListener('drop', () => panel.classList.remove('dropping'), true) // first: the Timeline keeps its own drops to itself
   void refresh()
   /** The files listed now. */
   const files = () => [...(listed ?? [])]

@@ -22,7 +22,10 @@ import { exporting, exportFree, holdForTemplate, saveWaits, wireExport } from '.
 import { exportOff, sayInHeader } from './export/header-line'
 import { drawable } from './export/open-scenes'
 import { wireNotes } from './notes/notes-ui'
+import { OWN_FILES_TYPE, wirePutIn } from './by-hand/put-in'
 import { wireFiles } from './files/files-ui'
+import { nearestCut } from './timeline/film-edits'
+import { NONE } from './timeline/selection'
 import { fileKind } from './files/kind'
 import { onSaved } from './files/saves'
 import { kapecut, type Editable } from './bridge'
@@ -654,6 +657,21 @@ async function openProject(dir: string, opened: Project & { name: string }, path
       if (tr.sounds) audio.play(tr.time)
     },
   })
+  // Clips and photos put in by hand (ADR 0031): main writes them, and here they are picked and shown.
+  const putting = wirePutIn({
+    cut: () => nearestCut(select.rows(), tr.time),
+    say: (text) => files.say(text),
+    done: async (first, count) => {
+      live.hand()
+      await queueSave('project.json')
+      select.set({ ...NONE, strip: Array.from({ length: count }, (_, i) => first + i) })
+      const start = pages.layout.rows()[first]?.start
+      if (start !== undefined) (tr.pause(), tr.seek(start))
+      void files.refresh()
+    },
+    sounds: (list, time) => inTurn(() => list.forEach((file) => select.addSound(file, time))),
+  })
+  const endCut = () => ({ index: project.scenes.length, time: pages.layout.duration })
   const tl = wireTimeline(project.fps, tr, { list: () => project.audio, edit: (name, audio, hold) => void saveEdit(name, { audio }, hold), placed: (sound) => placedSounds([sound], pages.layout.strips(), lengthOfSound) }, {
     list: () => project.markers ?? [],
     edit: (name, markers, hold) => void saveEdit(name, { markers }, hold),
@@ -675,7 +693,7 @@ async function openProject(dir: string, opened: Project & { name: string }, path
       return Promise.all(taken)
     },
     pause: () => tr.pause(),
-  }, hand, dir)
+  }, hand, dir, putting)
   pages.onShow(({ t, scene }) => tl.at(t, scene))
   // The picked Part (#103): its controls in the Motion panel, and its frame on the Stage. Both change it through `hand`.
   const ownOf = (part: FilmPart) => (part.id && slots.has(part.file) ? ownValues(slots.get(part.file)!.page.win)[part.id] : undefined)
@@ -691,6 +709,11 @@ async function openProject(dir: string, opened: Project & { name: string }, path
     values: valuesOf,
     given: allOf,
     own: ownOf,
+    clip: (part) => {
+      const own = (slots.get(part.file)?.page.win as { CLIP?: { w?: unknown; h?: unknown } } | undefined)?.CLIP
+      return own && [own.w, own.h].every((n) => Number.isFinite(n) && Number(n) > 0) ? { w: Number(own.w), h: Number(own.h) } : undefined
+    },
+    beside: (part, id) => givenOf(slots.get(part.file), id, handEdits.of(part.file)),
     colours: () => [...new Set(film.flatMap((p) => (p.color ? [fullColour(p.color)] : [])))],
     goTo: (part) => (tr.pause(), tr.seek(Math.floor((part.firstFrame + part.endFrame) / 2) / project.fps)),
   })
@@ -1015,6 +1038,7 @@ async function openProject(dir: string, opened: Project & { name: string }, path
     scenes: pages.files,
     audio: () => project.audio.map((a) => a.file),
     place: (file) => inTurn(() => place(file)),
+    put: (list, end) => void putting.own(list, end ? endCut() : undefined),
     spare: { find: findSpare, show: (list) => scenes.spare(list.map((file) => ({ file, thumb: [...(small.get(file)?.at.values() ?? [])].find(Boolean) }))) },
   })
   const place = (file: string) => select.addSound(file, frameAt(tr.time, project.fps) / project.fps)
@@ -1460,7 +1484,8 @@ function showSetUp(dir: string, run: RunOf, live: ReturnType<typeof wireLive>, b
   for (const id of ['tl-body', 'zoom']) $(id).hidden = true
   for (const id of ['note', 'pen']) ($(id) as HTMLButtonElement).disabled = true
   $('files-empty').textContent = 'Nothing here yet. Add your files: photos, logo, music, clips. Press + or drop them on the window.'
-  const files = wireFiles({ dir, scenes: () => [], audio: () => [], place: () => files.say($('tl-waiting').textContent ?? '') })
+  const files = wireFiles({ dir, scenes: () => [], audio: () => [], place: () => {}, put: (list) => run.working() ? files.say('Your AI is at work on this film. Press Stop first') : void putting.own(list) })
+  const putting = wirePutIn({ cut: () => ({ index: 0, time: 0 }), say: (text) => files.say(text), done: () => reopen() })
   const showPlan = wirePlan(run, () => [], (plan) => {
     const list = toCome(plan, [], 0)
     const there = first.toCome(list)
@@ -1491,6 +1516,31 @@ function showSetUp(dir: string, run: RunOf, live: ReturnType<typeof wireLive>, b
     void templates.refresh()
     if (way === 'scratch' && !run.view()) void follows.open('scratch', true) // the look is one of the things said there
   }, () => ((way = 'follow'), follows.open('follow')))
+  // By hand (ADR 0031): the same empty editor, which says what to put in it and nothing of an AI.
+  const addFiles = Object.assign(document.createElement('button'), { className: 'primary', innerHTML: icon('add') + 'Add files', hidden: true })
+  addFiles.addEventListener('click', () => void kapecut.footage.pick('footage').then((picked) => picked && putting.disk(picked), (e) => files.say(errorText(e))))
+  for (const place of [stage, $('timeline')]) {
+    const mine = (e: DragEvent) => way === 'hand' && !run.view() && !!e.dataTransfer?.types.some((t) => t === OWN_FILES_TYPE || t === 'Files')
+    place.addEventListener('dragover', (e) => mine(e) && (e.preventDefault(), $('timeline').classList.add('dropping')))
+    place.addEventListener('dragleave', (e) => place.contains(e.relatedTarget as Node | null) || $('timeline').classList.remove('dropping'))
+    place.addEventListener('drop', (e) => {
+      $('timeline').classList.remove('dropping')
+      const [own, dropped] = [e.dataTransfer?.getData(OWN_FILES_TYPE), [...(e.dataTransfer?.files ?? [])]]
+      if (!mine(e) || (!own && !dropped.length)) return
+      e.preventDefault()
+      e.stopPropagation() // the window would only copy them in
+      void (own ? putting.own(JSON.parse(own)) : putting.disk(dropped))
+    })
+  }
+  stage.querySelector('.set-up')!.append(addFiles)
+  const showWay = () => {
+    addFiles.hidden = way !== 'hand' || !!run.view()
+    if (addFiles.hidden) return
+    stage.querySelector('.set-up h2')!.textContent = 'Put your clips and photos in.'
+    stage.querySelector('.set-up p')!.textContent = 'Drop them on this window, or press Add files. Then cut, move and write on them.'
+    $('scenes-waiting').textContent = 'Each clip and photo you put in shows here.'
+    $('tl-waiting').textContent = 'Your film is empty. Drop clips, photos and music here.'
+  }
   let last = FIRST // the answers on the first screen
   const showChosen = (start: Start) => {
     last = asChoice(start)
@@ -1506,12 +1556,13 @@ function showSetUp(dir: string, run: RunOf, live: ReturnType<typeof wireLive>, b
     showChosen({ size: shapeOf(shape).size, platforms: [...platforms] })
     way = picked
     setOurs(picked !== 'agent')
-    if (way !== 'agent') {
+    showWay()
+    if (way === 'follow' || way === 'scratch') {
       await follows.open(way)
       return way === 'scratch' && wallAsked ? newFromTemplate() : undefined
     }
     await kapecut.brief.set({ way }).catch((e) => console.error('[kapecut] How the Project was begun could not be saved:', e))
-    $('connect').focus()
+    ;(way === 'hand' ? addFiles : $('connect')).focus()
   })
   const toEditor = async () => styled(await kapecut.templates.style().catch(() => null))
   const started = () => (stage.querySelector<HTMLElement>('.set-up h2')!.focus(), toEditor())
@@ -1525,11 +1576,12 @@ function showSetUp(dir: string, run: RunOf, live: ReturnType<typeof wireLive>, b
     if (follows.showing() || studies.showing()) way = 'scratch', follows.hide(), studies.hide()
     await wall.open()
   }
-  run.onChange(() => (showRun(), void showPlan()))
+  run.onChange(() => (showRun(), showWay(), void showPlan()))
   showRun()
+  showWay()
   if (begun) {
     showChosen(begun)
-    if (run.view() || way === 'agent') void toEditor() // they are past the questions
+    if (run.view() || way === 'agent' || way === 'hand') void toEditor() // they are past the questions
     else if (way !== 'follow') void follows.open('scratch')
     // A video that was studied, or half: there it goes on.
     else void studies.open().then((there) => void (there || follows.open('follow')))

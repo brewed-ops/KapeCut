@@ -35,7 +35,8 @@ import { wireSnapping } from './snapping'
 import { wireSoundDrags } from './sound-drags'
 import type { Edge } from './strip-edits'
 import { takesWhole, wireStripTool } from './strip-tool'
-import { isVoice } from './film-edits'
+import { OWN_FILES_TYPE, type PutIn } from '../by-hand/put-in'
+import { isVoice, nearestCut } from './film-edits'
 import { wireToCome, type Coming } from './to-come'
 import { readoutOf, wireTrim, type TrimFilm } from './trim'
 
@@ -57,7 +58,7 @@ const SAYS = 224 // px: room for what a soloed Lane says of the Export
 // The handles on a sound's block, which trim, fade and slip it, are sound-drags.ts.
 type Edits<T> = { list(): T[]; edit(name: string, list: T[], hold?: string): void }
 // placed: where a sound is heard, in Project time (sounds.ts).
-export function wireTimeline(fps: number, tr: ReturnType<typeof createTransport>, audio: Edits<Audio> & { placed(sound: Audio): Placed[] }, marks: Edits<Marker>, select: Select, trims: TrimFilm & Pick<JoinFilm, 'cuts'>, hand: PartEdits, dir: string) {
+export function wireTimeline(fps: number, tr: ReturnType<typeof createTransport>, audio: Edits<Audio> & { placed(sound: Audio): Placed[] }, marks: Edits<Marker>, select: Select, trims: TrimFilm & Pick<JoinFilm, 'cuts'>, hand: PartEdits, dir: string, put: PutIn) {
   const [timeline, labels, scroll, track, ruler, noteLane, strips, lanes, playhead, dropAt] = ['timeline', 'tl-labels', 'tl-scroll', 'tl-track', 'ruler', 'note-lane', 'strips', 'lanes', 'playhead', 'drop-at'].map($)
   const pad = () => parseFloat(getComputedStyle(scroll).paddingLeft) // .tl-scroll pads both sides alike
   const MAX_PPS = 40 * frameCount(1, fps) // zoomed all the way in, a Frame is 40 px wide
@@ -863,6 +864,27 @@ export function wireTimeline(fps: number, tr: ReturnType<typeof createTransport>
     return snapping.catchAt([time], e, { fits: (by) => time + by <= tr.end })?.point.time ?? dropTime(e.clientX)
   }
   const endDrop = () => ((dropAt.hidden = true), snapping.end(), timeline.classList.remove('dropping'))
+  // Clips and photos, from the Library or right from a folder, go in between two others: the line stands at the cut they would go in at (ADR 0031).
+  const isOwn = (e: DragEvent) => !!e.dataTransfer?.types.some((t) => t === OWN_FILES_TYPE || t === 'Files')
+  const cutAt = (e: DragEvent) => nearestCut(select.rows(), Math.max(0, (e.clientX - track.getBoundingClientRect().left) / k()))
+  timeline.addEventListener('dragover', (e) => {
+    if (!isOwn(e) || !k()) return
+    e.preventDefault()
+    e.dataTransfer!.dropEffect = 'copy'
+    dropAt.hidden = false
+    dropAt.style.left = `${cutAt(e).time * k()}px`
+    timeline.classList.add('dropping')
+  })
+  timeline.addEventListener('dragleave', (e) => !timeline.contains(e.relatedTarget as Node | null) && endDrop())
+  timeline.addEventListener('drop', (e) => {
+    if (!isOwn(e) || !k()) return
+    const [cut, own, files] = [cutAt(e), e.dataTransfer!.getData(OWN_FILES_TYPE), [...e.dataTransfer!.files]]
+    endDrop()
+    if (!own && !files.length) return
+    e.preventDefault()
+    e.stopPropagation() // the window would only copy them in
+    void (own ? put.own(JSON.parse(own), cut) : put.disk(files, cut))
+  })
   scroll.addEventListener('dragover', (e) => {
     if (!e.dataTransfer?.types.includes(AUDIO_FILE_TYPE) || !k()) return
     e.preventDefault()

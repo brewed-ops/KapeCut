@@ -54,6 +54,11 @@ globalThis.kcParts ??= (() => {
     ['text', [(v) => typeof v === 'string' && v.length <= MAX_TEXT && !/[\u0000-\u0009\u000b-\u001f\u007f-\u009f\u202a-\u202e\u2066-\u2069]/.test(v), `plain text, at most ${MAX_TEXT} characters`]],
     ['color', [(v) => typeof v === 'string' && /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.test(v), 'a hex colour, like #f0a726']],
     ['ease', [(v) => typeof v === 'string' && Object.hasOwn(EASES, v), `one of ${Object.keys(EASES).join(', ')}`]],
+    // Which piece of a clip or photo its box shows (ADR 0031): how far into it, where from its middle to an edge, and mirrored.
+    ['zoom', number(1, 10)],
+    ['panx', number(-1, 1)],
+    ['pany', number(-1, 1)],
+    ['flip', [(v) => ['', 'x', 'y', 'xy'].includes(v), "'', 'x', 'y' or 'xy'"]],
   ])
   /** A name out of the file, fit for one line of a message. */
   const named = (key) => key.slice(0, 60).replace(/[\u0000-\u001f\u007f-\u009f\u202a-\u202e\u2066-\u2069]/g, ' ')
@@ -146,8 +151,9 @@ globalThis.kcParts ??= (() => {
     return { x: left, y: top, w: right + wide - left, h: bottom + high - top }
   }
 
-  /** Whether a Scene gives a Part this value. One that had a turn or an opacity of its own kind before these had a meaning keeps it to itself. */
-  const gives = (own, name) => own[name] !== undefined && (!['turn', 'opacity'].includes(name) || VALUES.get(name)[0](own[name]))
+  /** Whether a Scene gives a Part this value. One that had, say, a turn of its own kind before that had a meaning keeps it to itself. */
+  const LATER = ['turn', 'opacity', 'zoom', 'panx', 'pany', 'flip']
+  const gives = (own, name) => own[name] !== undefined && (!LATER.includes(name) || VALUES.get(name)[0](own[name]))
   /** A Part's values with its edit over them. note: hears what was skipped and why. size: of the film, when it is known. */
   const merge = (own, edit, { total, size }, note = () => {}) => {
     if (!isObject(edit)) return note('must be an object'), own

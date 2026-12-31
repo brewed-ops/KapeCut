@@ -1,3 +1,4 @@
+import { clipControls } from '../by-hand/clip-controls'
 import { icon } from '../icons'
 import { inTurn } from '../menus/turn'
 import { wireWords } from '../stage/words'
@@ -43,6 +44,9 @@ export function partControls(o: {
   values(part: FilmPart): PartValues | undefined
   given(part: FilmPart): PartEdit | undefined
   own(part: FilmPart): PartEdit | undefined
+  /** The size of the clip or photo it shows, when it is one the user put in (ADR 0031), and the values of another Part of its Scene. */
+  clip(part: FilmPart): Size | undefined
+  beside(part: FilmPart, id: string): PartEdit | undefined
   /** Every colour the film has, in its order. */
   colours(): string[]
   /** Goes to a time at which the Part is in its place. */
@@ -286,6 +290,12 @@ export function partControls(o: {
           box.append(away)
           times()
           if (own.text !== undefined) words()
+          const clip = own.zoom !== undefined && o.clip(next!)
+          if (clip) {
+            const more = clipControls({ size: o.size, hand, clip, part: () => part!, given: (id) => (id ? o.beside(part!, id) : o.given(part!)) })
+            box.append(...more.rows)
+            update.push(more.update)
+          }
           numbers(own, BOX, own.x === undefined ? 'Size' : 'Place')
           numbers(own, LOOKS, 'Look')
           if (own.color !== undefined) colour()

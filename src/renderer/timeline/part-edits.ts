@@ -183,6 +183,8 @@ export function wirePartEdits(o: {
       if (changes) inAll(changes)
     },
     save,
+    /** As save, but a number is for the whole Part, also where the value had points: they go. */
+    put: keep,
     change: changeOf,
     clock: o.clock,
     /** A Part's values without a change under way, points and all. */

@@ -58,6 +58,10 @@ export type Bridge = {
      *  had them, and `to`. hold: shared by the writes of one held key, which are one step. True: the file has more than
      *  the page knows, read it again. Throws when someone else changed the same value meanwhile. */
     edit(edit: { name: string; from: Editable; to: Editable; hold?: string }): Promise<boolean>
+    /** Puts clips and photos of the Project into the film without an AI (ADR 0031): a page KapeCut writes for each, a Strip from place `index` on, in this
+     *  order, and the voice of a clip with it. seconds: 0 for a photo. sounds: music put in with them. at: Project time of that cut. The first ones make the film. Read project.json
+     *  again after. Resolves to the places of the new Strips. Throws during an Export. */
+    putIn(what: { mine: { file: string; width: number; height: number; seconds: number }[]; sounds?: string[]; index: number; at: number }): Promise<{ first: number; count: number }>
     /** Writes one edit of the Parts' values into edits.json (ADR 0015); null puts a value back. Undo has it by `name`, hold as in
      *  edit. Throws when that file cannot be read, or during an Export. */
     editParts(edit: { name: string; changes: EditChanges; hold?: string }): Promise<void>
