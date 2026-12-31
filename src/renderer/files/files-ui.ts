@@ -3,6 +3,7 @@ import { $, errorText, HOLD } from '../dom'
 import { icon, type IconName } from '../icons'
 import { isPicture, OWN_FILES_TYPE } from '../by-hand/put-in'
 import { menusChanged, provide } from '../menus/commands'
+import { teller } from '../messages/messages-ui'
 import { loadLanes, peaks, wavePath } from '../viewer/audio'
 import { projectUrl } from '../viewer/project'
 import { openVideo } from '../video/kc-video'
@@ -62,10 +63,10 @@ const whereOf = (e: { shiftKey: boolean; altKey: boolean }): Where => (e.altKey 
  * Scenes grid lists those too. changed: the file just saved. It hears of every new list.
  */
 export function wireFiles(opts: { dir: string; scenes: () => string[]; audio: () => string[]; place: (file: string) => void; put?: (files: string[], where: Where) => void; spare?: { find(files: string[]): Promise<string[]>; show(files: string[]): void } }) {
-  const [panel, list, status, empty, path] = ['files', 'file-list', 'files-status', 'files-empty', 'files-path'].map($)
+  const [panel, list, empty, path] = ['files', 'file-list', 'files-empty', 'files-path'].map($)
   panel.hidden = false
   path.textContent = path.title = opts.dir
-  const say = (text: string) => (status.textContent = text)
+  const say = teller()
   let refreshes = 0 // a later refresh wins, so two quick saves never list out of order
   let listed: Set<string> | undefined // undefined until the first list, which shows at once
   // The user's own sounds: a voice, whose words can be captions, or music. KapeCut guessed, and they can say otherwise.
@@ -257,5 +258,5 @@ export function wireFiles(opts: { dir: string; scenes: () => string[]; audio: ()
   void refresh()
   /** The files listed now. */
   const files = () => [...(listed ?? [])]
-  return { refresh, say, files }
+  return { refresh, files }
 }

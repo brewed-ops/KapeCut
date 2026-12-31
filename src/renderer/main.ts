@@ -61,6 +61,7 @@ import { wireMenus } from './menus/menus-ui'
 import { askName } from './menus/rename-project'
 import { inTurn } from './menus/turn'
 import { wireUndo } from './menus/undo-ui'
+import { teller, type Say } from './messages/messages-ui'
 import { wireScenes } from './scenes/scenes-ui'
 import { wireHandLost } from './timeline/hand-lost-ui'
 import { wirePartEdits } from './timeline/part-edits'
@@ -104,8 +105,7 @@ wirePacks(() => checked) // before all that hear a drop
 wireMenus()
 wireCrew()
 const panels = wireTabs()
-// What a drop or File > Add files says is in the Library, which the Templates tab may be over.
-new MutationObserver(() => $('files-status').textContent && panels.show('files')).observe($('files-status'), { childList: true })
+const say = teller()
 wireFootage()
 const stage = $('stage')
 const well = $('stage-well')
@@ -267,7 +267,7 @@ async function openProject(dir: string, opened: Project & { name: string }, path
   // The picture of a join, or one drawn ahead, over the pages (#107, ADR 0025).
   const joined = $('stage-join') as HTMLCanvasElement
   Object.assign(joined, { width: project.size.w, height: project.size.h })
-  const noCard = () => files.say(`${NO_CARD}. It shows the film without them, and does not export it`)
+  const noCard = () => say(`${NO_CARD}. It shows the film without them, and does not export it`)
   const mixer = createMixer(project.size, noCard)
   let trying: Project['effects'] // the effects over the film while a slider of one moves
   const pages = createScenePages<SceneFrame, CanvasImageSource>({
@@ -352,8 +352,7 @@ async function openProject(dir: string, opened: Project & { name: string }, path
   // The way in for every edit of a Part (#102): shown at once, then written into edits.json by main, which gives it to Undo by
   // its name. The file is read again after the last write, as main may have refused one. hold: as in saveEdit.
   const editsFile = createOwnFile(() => void queueSave('edits.json'))
-  let handSaid = '' // why one was not made; the next that is made clears it
-  const sayHand = (text: string) => files.say((handSaid = text))
+  const sayHand = teller() // why one was not made, until the next that is made
   const saveHandEdit = async (name: string, given: EditChanges, hold?: string) => {
     if (projectError) return preview(null), sayHand(brokenSays('try again'))
     live.hand()
@@ -367,7 +366,7 @@ async function openProject(dir: string, opened: Project & { name: string }, path
     showEdits()
     try {
       await editsFile.write(() => kapecut.project.editParts({ name, changes, hold }).then(() => true))
-      if (handSaid && $('files-status').textContent === handSaid) sayHand('')
+      sayHand('')
     } catch (e) {
       sayHand(errorText(e))
     }
@@ -391,17 +390,15 @@ async function openProject(dir: string, opened: Project & { name: string }, path
     if (old) return
     editsBroken = got !== null ? handEdits.read(got) : ['edits.json could not be read. Save it again'] // the last good ones stay
   }
-  // Said in the Library's line, and only when it is news: every reload comes by here.
-  let editsSaid = ''
+  // Said only when it is news: every reload comes by here.
+  const news = (say: Say, was = '') => (text: string) => text === was || say((was = text))
+  const [sayBroken, sayLost] = [news(teller({ stays: true })), news(teller())]
   const sayEdits = () => {
     // A corrected caption waits without a word while the captions are off, or its words are cut away.
     const lost = handEdits.left([...slots.values()].map((s) => ({ file: s.file, ids: s.error ? undefined : (s.parts ?? []).flatMap((p) => p.id ?? []) }))).filter((l) => !l.startsWith('"says-') && !l.endsWith(` in ${OVER}`))
     const skipped = [...slots.values(), ...(over.slot ? [over.slot] : [])].flatMap((s) => (s.skipped ?? []).map((line) => `${s.file}: ${line}`))
-    const all = [...editsBroken, ...over.problems(), ...(skipped.length ? [`Some of your changes were skipped. ${skipped.join('. ')}`] : []), ...(lost.length ? [`Kept, but their Part is gone: ${lost.join(', ')}`] : [])]
-    const line = all.join('. ').slice(0, 600)
-    if (line === editsSaid) return
-    if (line || $('files-status').textContent === editsSaid) files.say(line)
-    editsSaid = line
+    sayBroken([...editsBroken, ...over.problems()].join('. ').slice(0, 600))
+    sayLost([...(skipped.length ? [`Some of your changes were skipped. ${skipped.join('. ')}`] : []), ...(lost.length ? [`Kept, but their Part is gone: ${lost.join(', ')}`] : [])].join('. ').slice(0, 600))
   }
   // The small pictures of each Scene that was ever in the film, by Scene time, '' for one that could not be taken. v, given: the page and the edits they are
   // of. last: one of them, shown until a new one is there.
@@ -415,7 +412,7 @@ async function openProject(dir: string, opened: Project & { name: string }, path
     const has = small.get(file)
     return slots.get(file)?.error ? undefined : (has?.at.get(pages.layout.middle(i)) ?? has?.last)
   }
-  const smooth = createSmooth(project.fps, (a, b) => files.say(`${a === b ? `${a} drawn twice` : `${a} and ${b} drawn`} at once is more than this computer can do in time, so their join is not smooth here. The Export has every Frame of it`))
+  const smooth = createSmooth(project.fps, (a, b) => say(`${a === b ? `${a} drawn twice` : `${a} and ${b} drawn`} at once is more than this computer can do in time, so their join is not smooth here. The Export has every Frame of it`))
   /** Small pictures of an open Scene at these times, '' for one that could not be taken. The page is left on the last of them: by then all are
    *  taken, and what they resolve to is still being made. */
   const smallAt = async (slot: Slot, times: readonly number[]) => {
@@ -706,7 +703,7 @@ async function openProject(dir: string, opened: Project & { name: string }, path
       void over.there().then(() => (showEdits(), show())) // the first one has its page opened for it
     },
     paused: () => !may.work(),
-    say: (text) => files.say(text),
+    say: teller(),
   })
   const select = wireSelect({
     fps: project.fps,
@@ -728,7 +725,7 @@ async function openProject(dir: string, opened: Project & { name: string }, path
     edit: (name, change, hold, seek) => void saveEdit(name, change, hold, seek),
     paused: () => !may.work(),
     busy: () => notes.busy(),
-    say: (text) => files.say(text),
+    say: teller(),
     reveal: (i) => tl.reveal(i),
     solo: (places) => {
       audio.setSolo(places)
@@ -738,7 +735,7 @@ async function openProject(dir: string, opened: Project & { name: string }, path
   // Clips and photos put in by hand (ADR 0031): main writes them, and here they are picked and shown.
   const putting = wirePutIn({
     cut: () => nearestCut(select.rows(), tr.time),
-    say: (text) => files.say(text),
+    say: teller(),
     done: async (first, count) => {
       live.hand()
       await queueSave('project.json')
@@ -852,7 +849,7 @@ async function openProject(dir: string, opened: Project & { name: string }, path
     swap: (part) => {
       const here = select.under()
       const index = here >= 0 && fileOf(project.scenes[here]) === part.file ? here : project.scenes.findIndex((s) => fileOf(s) === part.file)
-      void kapecut.footage.pick('footage').then((picked) => picked && swapClip(index, picked), (e) => files.say(errorText(e)))
+      void kapecut.footage.pick('footage').then((picked) => picked && swapClip(index, picked), (e) => say(errorText(e)))
     },
     beside: (part, id) => givenOf(pageOf(part.file), id, handEdits.of(part.file)),
     over: (part) => (isOver(part) ? over.items().find((i) => i.id === part.id) : undefined),
@@ -873,12 +870,12 @@ async function openProject(dir: string, opened: Project & { name: string }, path
     },
     seek: (t) => (tr.pause(), tr.seek(t)),
     paused: () => !may.work(),
-    say: (text) => files.say(text),
+    say: teller(),
   })
   $('captions').hidden = false
   wireWordsTab({
     add: (look) => overEdits.look(look),
-    picture: () => void kapecut.footage.pick('footage').then((picked) => picked && putting.diskOver(picked), (e) => files.say(errorText(e))),
+    picture: () => void kapecut.footage.pick('footage').then((picked) => picked && putting.diskOver(picked), (e) => say(errorText(e))),
   })
   // A photo, a logo or a clip dropped on the Stage lies over the film from there on; on the Timeline it goes into it.
   const overStage = (e: DragEvent) => !!e.dataTransfer?.types.some((t) => t === OWN_FILES_TYPE || t === 'Files')
@@ -917,7 +914,7 @@ async function openProject(dir: string, opened: Project & { name: string }, path
     'part-edit': {
       run: () => (panels.show('motion'), around.edit()),
       enabled: () => select.now().part.length === 1,
-      refused: () => files.say('Click one Part on the Timeline or the Stage first, then try again'),
+      refused: () => say('Click one Part on the Timeline or the Stage first, then try again'),
     },
   })
   // Whether the words of the picked Part still fit is looked up on its own page, a moment after they last changed.
@@ -1157,7 +1154,7 @@ async function openProject(dir: string, opened: Project & { name: string }, path
         paced.set(file, wave ? { voice: asVoice(wave, audio.context.sampleRate) } : { buffer: (await loadLanes(audio.context, [{ file, start: 0, volume: 1 }], projectUrl))[0].buffer })
         fresh = true
       } catch (e) {
-        files.say(`${of.split('/').pop()} cannot be heard at this speed: ${errorText(e)}`)
+        say(`${of.split('/').pop()} cannot be heard at this speed: ${errorText(e)}`)
       }
     }
     return fresh
@@ -1290,7 +1287,7 @@ async function openProject(dir: string, opened: Project & { name: string }, path
   // A re-read that an edit overtook keeps the page's own values; it is read once more for what else had changed.
   const projectFile = createOwnFile(() => void queueSave('project.json'))
   const saveEdit = async (name: string, change: Editable, hold?: string, seek?: number) => {
-    if (projectError) return files.say(brokenSays('try again')) // main would refuse it too
+    if (projectError) return say(brokenSays('try again')) // main would refuse it too
     live.hand()
     carried.end()
     const from = Object.fromEntries(Object.keys(change).map((k) => [k, project[k as keyof Editable]])) as Editable
@@ -1310,7 +1307,7 @@ async function openProject(dir: string, opened: Project & { name: string }, path
         await files.refresh()
       }).catch((e) => showError(errorText(e), 'Project error'))
     // True: changed on disk meanwhile, so it is taken whole. After one that failed the list on disk comes back.
-    await projectFile.write(() => kapecut.project.edit({ name, from, to: change, hold })).catch((e) => files.say(errorText(e)))
+    await projectFile.write(() => kapecut.project.edit({ name, from, to: change, hold })).catch((e) => say(errorText(e)))
   }
 
   let planned: Plan = [] // how the film will go, while it is made
@@ -1367,8 +1364,8 @@ async function openProject(dir: string, opened: Project & { name: string }, path
   pages.onShow(({ scene }) => scenes.mark(scene))
 
   const reread = () => (void queueSave('edits.json'), queueSave('project.json'))
-  wireUndo({ paused: () => !may.work(), inTurn: scenes.inTurn, changed: () => (live.hand(), reread()), say: files.say })
-  wireHandLost({ inTurn: scenes.inTurn, changed: reread, say: files.say })
+  wireUndo({ paused: () => !may.work(), inTurn: scenes.inTurn, changed: () => (live.hand(), reread()), say: teller() })
+  wireHandLost({ inTurn: scenes.inTurn, changed: reread, say: teller() })
 
   // The first Scene of a film the user's AI made: the Crew sets it down (#118). The page reloaded for it.
   const first = sessionStorage.getItem(FIRST_SCENE) === dir && live.cursors()
@@ -1694,8 +1691,8 @@ function showSetUp(dir: string, run: RunOf, live: ReturnType<typeof wireLive>, b
   for (const id of ['tl-body', 'zoom']) $(id).hidden = true
   for (const id of ['note', 'pen']) ($(id) as HTMLButtonElement).disabled = true
   $('files-empty').textContent = 'Nothing here yet. Add your files: photos, logo, music, clips. Press + or drop them on the window.'
-  const files = wireFiles({ dir, scenes: () => [], audio: () => [], place: () => {}, put: (list) => run.working() ? files.say('Your AI is at work on this film. Press Stop first') : void putting.own(list) })
-  const putting = wirePutIn({ cut: () => ({ index: 0, time: 0 }), say: (text) => files.say(text), done: () => reopen() })
+  const files = wireFiles({ dir, scenes: () => [], audio: () => [], place: () => {}, put: (list) => run.working() ? say('Your AI is at work on this film. Press Stop first') : void putting.own(list) })
+  const putting = wirePutIn({ cut: () => ({ index: 0, time: 0 }), say: teller(), done: () => reopen() })
   const showPlan = wirePlan(run, () => [], (plan) => {
     const list = toCome(plan, [], 0)
     const there = first.toCome(list)
@@ -1728,7 +1725,7 @@ function showSetUp(dir: string, run: RunOf, live: ReturnType<typeof wireLive>, b
   }, () => ((way = 'follow'), follows.open('follow')))
   // By hand (ADR 0031): the same empty editor, which says what to put in it and nothing of an AI.
   const addFiles = Object.assign(document.createElement('button'), { className: 'primary', innerHTML: icon('add') + 'Add files', hidden: true })
-  addFiles.addEventListener('click', () => void kapecut.footage.pick('footage').then((picked) => picked && putting.disk(picked), (e) => files.say(errorText(e))))
+  addFiles.addEventListener('click', () => void kapecut.footage.pick('footage').then((picked) => picked && putting.disk(picked), (e) => say(errorText(e))))
   for (const place of [stage, $('timeline')]) {
     const mine = (e: DragEvent) => way === 'hand' && !run.working() && !!e.dataTransfer?.types.some((t) => t === OWN_FILES_TYPE || t === 'Files')
     place.addEventListener('dragover', (e) => mine(e) && (e.preventDefault(), $('timeline').classList.add('dropping')))
@@ -1828,14 +1825,14 @@ const newProject = () => switchProject(kapecut.project.create)
 // itself. showSetUp puts the wall here.
 let newFromTemplate: () => unknown = () => switchProject(kapecut.project.choose, true)
 window.addEventListener('dragover', (e) => e.preventDefault()) // without it a drop navigates the window to the file
-// A drop anywhere: one folder opens as a Project, files are copied into the open one, a video with its voice (the Library says what happened).
+// A drop anywhere: one folder opens as a Project, files are copied into the open one, a video with its voice (a message says what happened).
 window.addEventListener('drop', async (e) => {
   e.preventDefault()
   const files = [...(e.dataTransfer?.files ?? [])]
   if (!files.length) return
   if (!checked) return void ($('setup-status').textContent = 'Install what is missing first, then drop it again')
   const message = await kapecut.project.drop(files, may.work()).catch(errorText)
-  if (message) $('files').hidden || !$('pick').hidden ? sayInHeader(message) : ($('files-status').textContent = message)
+  if (message) say(message)
 })
 
 // Settings' list; File > Recent Projects draws its own from recentNow.

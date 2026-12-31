@@ -2,6 +2,7 @@
 @import './tokens.css';
 /* One file per area of the window. Rules here come after them, so an equal selector here wins. */
 @import '../library/library.css';
+@import '../messages/messages.css';
 @import '../scenes/scenes.css';
 @import '../code/code.css';
 @import '../timeline/timeline.css';

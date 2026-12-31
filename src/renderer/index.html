@@ -179,7 +179,6 @@
             <progress id="footage-bar" max="1" aria-label="Copying files"></progress>
             <button id="footage-stop">Stop</button>
           </div>
-          <p id="files-status" role="status"></p>
           <p id="files-empty" hidden>Add your files: photos, logo, music, clips. Press + or drop them on the window. Drag a sound onto the Timeline.</p>
           <ul id="file-list" aria-label="Library"></ul>
         </section>
@@ -397,6 +396,8 @@
         </div>
       </section>
     </main>
+    <!-- What the app has to tell the user: messages/messages-ui.ts, messages/messages.css -->
+    <div class="message"><div role="status"><p id="files-status"></p></div><button id="message-close" aria-label="Close this message" title="Close"><svg data-icon="dismiss"></svg></button></div>
     <!-- A marker's name (#95), over the marker: timeline/markers.ts -->
     <form class="pop" id="marker-pop" popover aria-labelledby="marker-pop-title">
       <span class="eyebrow" id="marker-pop-title"></span>

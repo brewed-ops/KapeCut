@@ -310,11 +310,12 @@ test('sixty Templates in the tab: all reachable in the smallest window, nothing 
     await page.locator('#templates-search').fill('number 09')
     await expect(options).toHaveCount(1)
     await expect(page.locator('#templates-name')).toHaveText('Test 09')
-    // What the Library has to say brings it forward.
+    // What a file that comes in has to say is seen from here: the tab stays.
     await app.evaluate(({ dialog }, file) => void (dialog.showOpenDialog = (async () => ({ canceled: false, filePaths: [file] })) as typeof dialog.showOpenDialog), join(process.cwd(), 'LICENSE'))
     await pick(page, 'File', 'Add files...')
     await expect(page.locator('#files-status')).toBeVisible()
     await expect(page.locator('#files-status')).toContainText('Added LICENSE')
+    await expect(page.locator('#templates')).toBeVisible()
   } finally {
     await app.close()
     cleanUp(root, dir)

@@ -184,18 +184,20 @@ test('Motion, Parts and a second tab beside Notes have their place in both windo
   })
 })
 
-test('a long line in the Library stays in the Library, and can be read to its end', async () => {
+test('a long message stays in the window, and can be read to its end', async () => {
   await withFilm(192, 108, SMALL, async (page) => {
     const line = page.locator('#files-status')
-    await line.evaluate((el) => (el.textContent = 'Could not copy these files into the Project, as each is too large or cannot be read: '.concat('a-long-recording-of-the-kitchen.mov, '.repeat(9))))
+    await line.evaluate((el) => (el.classList.add('long'), el.textContent = 'Could not copy these files into the Project, as each is too large or cannot be read: '.concat('a-long-recording-of-the-kitchen.mov, '.repeat(60))))
     await expect(async () => {
-      const [said, library, scenes] = [await box(page, '#files-status'), await box(page, '#files'), await box(page, '.scenes .title')]
-      expect(said.y + said.height).toBeLessThanOrEqual(library.y + library.height + 1)
-      expect(said.y + said.height).toBeLessThanOrEqual(scenes.y)
-      expect(said.height).toBeGreaterThan(40)
+      const said = await box(page, '.message')
+      expect(said.x).toBeGreaterThanOrEqual(0)
+      expect(said.x + said.width).toBeLessThanOrEqual(SMALL.width)
+      expect(said.y).toBeGreaterThan(SMALL.height / 3)
+      expect(said.y + said.height).toBeLessThanOrEqual(SMALL.height)
     }).toPass({ timeout: 5000 })
-    await line.evaluate((el) => (el.scrollTop = 9999))
-    expect(await line.evaluate((el) => Math.abs(el.scrollTop + el.clientHeight - el.scrollHeight))).toBeLessThanOrEqual(1)
+    await line.hover()
+    await page.mouse.wheel(0, 9999)
+    await expect.poll(() => line.evaluate((el) => Math.abs(el.scrollTop + el.clientHeight - el.scrollHeight))).toBeLessThanOrEqual(1)
   }, (dir) => ['lines.json', 'names.json'].forEach((f) => writeFileSync(join(dir, f), '{}')))
 })
 

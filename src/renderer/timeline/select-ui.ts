@@ -61,7 +61,7 @@ export function wireSelect(o: {
   paused(): boolean
   /** Escape is for something else now: a Note being put in. */
   busy(): boolean
-  /** Says why something did not happen, until the next message. */
+  /** Says why something did not happen; '' when that is over. */
   say(text: string): void
   /** Sound `i` was put in: bring its Lane into view. */
   reveal(i: number): void
@@ -118,8 +118,7 @@ export function wireSelect(o: {
     if (el instanceof HTMLElement && el.closest('#strips, #lanes')) el.blur()
   }
 
-  let said = false // the message showing is one of these: the next edit that goes well clears it
-  const say = (text: string) => ((said = !!text), o.say(text))
+  const { say } = o // the next edit that goes well takes it off
   const LOCKED = 'This sound is locked. Click L beside its Lane to unlock it, then try again'
   const locked = (i: number) => !!o.film().audio[i]?.locked
   const voice = (i: number) => isVoice(o.film().audio[i])
@@ -144,7 +143,7 @@ export function wireSelect(o: {
     seen = lists()
     if (!keepEnd) end = undefined
     picked = then
-    if (said) say('')
+    say('')
     changed()
     return true
   }
@@ -370,7 +369,7 @@ export function wireSelect(o: {
     solo = { ...NONE, sound: on ? [...rest, ...places].sort((a, b) => a - b) : rest }
     o.solo(solo.sound)
     if (on) say('Solo is for listening only. The Export stays the same')
-    else if (said) say('')
+    else say('')
     changed()
   }
   /** A switch over the sounds picked: on when all of them have it. */
@@ -451,7 +450,7 @@ export function wireSelect(o: {
       if (s.part.length && !s.strip.length && !all.sound.length) {
         if (what === 'split') return say('A Part is cut together with its Scene. Select the Scene, or nothing, then try again')
         if (!o.parts.trim(s.part, what, frameTime())) say(`That Part cannot ${what} at the playhead. Move the playhead, then try again`)
-        else if (said) say('')
+        else say('')
         return
       }
       const kinds: (keyof typeof cuts)[] = s.sound.length ? (s.strip.length ? ['sound', 'strip'] : ['sound']) : ['strip']
@@ -487,7 +486,7 @@ export function wireSelect(o: {
       set(only('strip', i))
       end = { edge: which, was: row.end - row.start }
       o.seek(which === 'start' ? row.start : row.end - 1 / o.fps)
-      if (said) say('')
+      say('')
       changed()
     },
   })

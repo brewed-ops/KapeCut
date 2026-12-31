@@ -121,3 +121,32 @@ test('a press, a drag and the sliders put on joins, effects and colour, each one
     await first.app.close()
   }
 })
+
+test('a refusal while the Effects tab is in front is read there: the tab stays, and what went well takes the words off', async () => {
+  const dir = project()
+  const { app, page } = await launch({ project: dir })
+  try {
+    await page.locator('#export:enabled').waitFor()
+    await page.keyboard.press('e')
+    await expect(page.locator('#fx-search')).toBeFocused()
+    await page.locator('#strips > div').first().click({ position: { x: 30, y: 10 } })
+    await page.keyboard.press('.')
+    const said = page.locator('#files-status')
+    await expect(said).toContainText('only sounds are nudged')
+    await expect(said).toBeInViewport({ ratio: 1 })
+    await expect(page.getByRole('status').filter({ hasText: 'only sounds are nudged' })).toHaveCount(1)
+    await expect(page.locator('#effects')).toBeVisible()
+    await page.locator('#message-close').click()
+    await expect(said).toBeEmpty()
+    await expect(page.locator('#message-close')).toBeHidden()
+
+    await page.keyboard.press('.')
+    await expect(said).toContainText('only sounds are nudged')
+    await page.keyboard.press('ControlOrMeta+d')
+    await expect.poll(() => read(dir).scenes.length).toBe(4)
+    await expect(said).toBeEmpty()
+    await expect(page.locator('#effects')).toBeVisible()
+  } finally {
+    await app.close()
+  }
+})

@@ -1,6 +1,7 @@
 import { kapecut, type ExportSound } from '../bridge'
 import { $, errorText } from '../dom'
 import { menusChanged, provide } from '../menus/commands'
+import { teller } from '../messages/messages-ui'
 import type { Exporting } from '../stage/stage-use'
 import type { Frames } from '../timeline/range'
 import { toolsWait, waitTools } from '../video-tools/video-tools-ui'
@@ -34,7 +35,7 @@ let running: AbortController | undefined // an Export, from its checks on
 let now: ExportStep | ExportEnd = { is: 'unpicked' }
 let savesWait = false // a save landed while Frames encode, and waits for its turn: the line says so, or it looks lost
 let passing = () => {} // takes off what only stood there for its step
-let besideSaid = '' // why the last film is not in the file the user picked, as the Library's line has it
+const sayBeside = teller() // why the last film is not in the file the user picked
 
 export const exporting = (): Exporting => (running ? 'draws' : held ? 'waits' : undefined)
 
@@ -87,8 +88,7 @@ function draw(step: ExportStep | ExportEnd, { w, h }: Partial<Size> = {}) {
   else if (step.is === 'failed') sayInHeader(`Export failed: ${step.why}`, { failed: true })
   else if (step.is === 'done') {
     sayInHeader(`Exported ${nameOf(step.file)}`, { file: step.file })
-    const why = step.file === step.picked ? '' : `${nameOf(step.picked)} is locked or open in another app, so your new film is beside it as ${nameOf(step.file)}`
-    if (why || $('files-status').textContent === besideSaid) $('files-status').textContent = besideSaid = why
+    sayBeside(step.file === step.picked ? '' : `${nameOf(step.picked)} is locked or open in another app, so your new film is beside it as ${nameOf(step.file)}`)
   }
 }
 

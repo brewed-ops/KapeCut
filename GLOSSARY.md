@@ -410,6 +410,10 @@ A newer published GitHub Release of KapeCut, found by the check at launch, every
 The list of all versions of KapeCut and what each brought, opened from the top bar, from `CHANGELOG.md` in the app. After an Update it opens once by itself with the versions since the last one. A dot on its button says that an Update is there.
 _Avoid_: changelog, release notes (on screen)
 
+**Message**:
+A line over the foot of the window that tells why something did not happen, or what did. It moves the user nowhere. It goes when whoever said it says it is over, when another is said, when it is closed, or with the first press after there was time to read it; one about something that is still so, such as a file that cannot be read, stays.
+_Avoid_: toast (that is a check that goes by itself), notification, alert
+
 **Guide**:
 The wide panel Crew > Guide opens, with two tabs. Steps: the whole way from New project to Export, for both ways in, each step naming its real button. Keys: the list of every key, which Crew > Keys opens. Opens by itself on the first launch only.
 _Avoid_: tutorial, tour, onboarding
