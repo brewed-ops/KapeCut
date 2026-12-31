@@ -42,8 +42,11 @@
             })
             SET.curtain(g, 0.12, tall ? 0.7 : 0.78, 0.2, 0.86, t)
             SET.curtain(g, 0.88, tall ? 0.7 : 0.78, 0.2, 0.86, t, -1)
-            SET.shelf(g, -0.46, 1.02, 0.78, 0)
-            SET.clock(g, -0.46, 1.02, '3:07', { w: 0.6, h: 0.32, jump: motion.ring(t - 3.72, 40, 7) })
+            if (!tall || t < p.near.from) {
+              // in 9:16 the words stand here after the cut
+              SET.shelf(g, -0.46, 1.02, 0.78, 0)
+              SET.clock(g, -0.46, 1.02, '3:07', { w: 0.6, h: 0.32, jump: motion.ring(t - 3.72, 40, 7) })
+            }
             SET.shelf(g, 1.5, 0.95, 0.7, 4)
             SET.shelf(g, 1.5, 1.32, 0.7, 9)
             SET.lamp(g, -1.62, 1.35, t)
