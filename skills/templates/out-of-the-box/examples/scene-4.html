@@ -1,0 +1,78 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="UTF-8" />
+    <title>Don't leave</title>
+    <style>html, body { margin: 0; } canvas { display: block; }</style>
+  </head>
+  <body>
+    <canvas id="c" width="1080" height="1920"></canvas>
+    <script src="../kc-parts.js"></script>
+    <script src="../kape.js"></script>
+    <script src="../motion.js"></script>
+    <script>
+      const { W, H, S } = motion.page()
+      const { mix, during, clamp, spring, into, out, C } = motion
+      motion.speaker(null) // your own video instead of KAPE: motion.speaker(kcVideo('../speaker.mp4')), see style.md
+      const PLINTH = [S * 0.84, S * 1.65]
+      const SAY = [[0.12, 0.42, "Don't", 1], [0.44, 0.86, 'leave.', 1], [3.5, 3.9, 'Coffee!', 1]]
+      const DUCK = 1.9 // down behind the sill
+      const JUMP = 2.3 // and out
+      const LANDS = 2.72
+      const TAKES = 3.42 // the mug
+      const GOES = 4.7
+      const POSE = [[0, 'hips'], [0.9, 'arms-crossed'], [1.3, 'bust-think'], [DUCK, 'hips'], [JUMP, 'jump'], [LANDS, 'hips'], [TAKES, 'thumbs-up'], [GOES, 'walk'], [GOES + 0.17, 'walk-b'], [GOES + 0.34, 'walk'], [GOES + 0.51, 'walk-b'], [GOES + 0.68, 'walk']]
+      // the letters that lie on the floor since the Scenes before
+      const OLD = [{ text: "don't", x: S * 0.1, y: S * 0.085, w: S * 0.62, h: S * 0.15, size: S * 0.158 }].flatMap((it) => [it, it])
+      window.TOTAL = 5.8
+      window.EVENTS = [{ name: 'word', t: 0.06 }, { name: 'word', t: 0.4 }, { name: 'down', t: DUCK }, { name: 'jumps', t: JUMP }, { name: 'lands', t: LANDS }, { name: 'coffee', t: TAKES }, { name: 'goes', t: GOES }]
+      window.renderAt = kcParts(
+        [
+          { id: 'speaker', lane: 'layout', label: 'the speaker', from: 0, x: S * 0.21, y: S * 0.506, w: S * 0.58, h: S * 0.712, startAt: 13.7 },
+          { id: 'dont', lane: 'type', text: 'don\'t', from: 0.06, x: S * 0.1, y: S * 0.085, w: S * 0.62, h: S * 0.15, size: S * 0.158, color: C.ink },
+          { id: 'verb', lane: 'type', text: 'leave', from: 0.4, x: S * 0.1, y: S * 0.222, w: S * 0.62, h: S * 0.185, size: S * 0.196, color: C.ink },
+        ],
+        motion.film((g, u, p) => {
+          const fall = LANDS + 0.02
+          const floor = motion.lands(p.dont, fall)
+          // out of the frame in an arc, towards the camera
+          const j = clamp((u - JUMP) / (LANDS - JUMP))
+          const went = motion.now >= JUMP
+          const step = Math.max(0, u - GOES)
+          const walk = went && {
+            pix: motion.now < LANDS ? 4 : 5,
+            x: mix(0.5, 0.49, j) + into(step / 1.15, 1.35) * 1.15,
+            y: mix(0.56, 0.5, j) - 0.2 * Math.sin(j * Math.PI) * (j < 1) + 0.022 * Math.exp(-(u - LANDS) * 9) * (u > LANDS) - Math.abs(Math.sin((step / 0.17) * Math.PI)) * 0.007 * (step > 0),
+          }
+          // a frame with a video in it goes itself: off the wall, down before the plinth, and out at the side
+          const hop = step > 0 ? Math.abs(Math.sin((step / 0.3) * Math.PI)) : 0
+          const plain = { x: 0 - 0.12 * j + into(step / 1.1, 1.4) * 1.5, y: 0.05 * during(u, DUCK, JUMP) + mix(0, 0.42, into(j, 2)) - 0.16 * Math.sin(j * Math.PI) - 0.05 * hop, s: 1 + 0.2 * j, r: -7 * during(u, DUCK, JUMP) * (1 - j) + 9 * motion.knock(u - LANDS, 15, 5) + (step > 0 ? 6 * Math.sin((step / 0.3) * Math.PI) : 0) }
+          motion.scene(g, u, p.speaker, {
+            who: { pix: 3, y: 0.62 * during(u, DUCK, DUCK + 0.16) },
+            walk: walk || null,
+            act: { pose: POSE, say: SAY, blink: [0.7, 3.1] },
+            frame: { r: 3 * during(u, DUCK, JUMP) - 7 * motion.knock(u - JUMP, 9, 1.5) },
+            plain,
+            // a long look at the word; then out with them
+            zoom: 1 + 0.07 * during(u, 0.8, DUCK) * (1 - during(u, JUMP, JUMP + 0.2)),
+            at: [0.45, 0.25],
+            hits: [[LANDS, 0.022], [floor, 0.01]],
+            wall: (g) => {
+              motion.word(g, u, p.verb, { hits: [[LANDS, 1.2], [floor, 0.4]] })
+              motion.label(g, u, S * 0.1, S * 1.355, [[-9, 'Man, waiting', 'oil on wood'], [4.9, 'Back in five', 'nothing on wood']])
+            },
+            front: (g) => {
+              OLD.forEach((old, i) => motion.lying(g, old, i))
+              motion.plinth(g, u, ...PLINTH, motion.now < TAKES ? { dy: -0.03 * Math.abs(motion.knock(u - LANDS, 16, 6)) } : null)
+              motion.word(g, u, p.dont, { fall, pile: 2 })
+              motion.dust(g, u, LANDS, W * 0.4, H * 0.96, 1.5)
+              motion.dust(g, u, floor, W * 0.36, H * motion.FLOOR)
+            },
+          })
+        }),
+      )
+      window.ready = motion.ready
+      motion.still()
+    </script>
+  </body>
+</html>
