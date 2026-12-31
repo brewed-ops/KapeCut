@@ -131,3 +131,10 @@ test('what is of no use to the user makes no line, and a Run that is over does n
 test('how long, in words', () => {
   expect([0, 999, 1000, 59_900, 60_000, 72_000, 3_600_000].map(howLong)).toEqual(['', '', '1 s', '59 s', '1 min', '1 min 12 s', '60 min'])
 })
+
+test('another AI that went on has its own line, with the time', () => {
+  const at = new Date(2027, 0, 1, 14, 5).getTime()
+  const t = hearTelling(hear('claude', start, reads('project.json')), { run: 1, n: 9, at, agent: 'codex', kind: 'takes-over', from: 'claude', passed: [] })
+  expect(past(t)).toEqual(['Read the film', 'Claude is used up, so ChatGPT went on at 14:05.'])
+  expect(t).toMatchObject({ agent: 'codex', now: { does: 'starts' } })
+})

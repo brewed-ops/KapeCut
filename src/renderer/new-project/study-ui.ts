@@ -150,7 +150,7 @@ export function wireStudy(o: { back: () => unknown; start: () => Promise<boolean
     light()
     drawFound()
 
-    const accounts = end && study.agent ? otherAccounts(study.agent, end) : []
+    const accounts = end && study.agent ? otherAccounts(study.spent ? [study.spent] : []) : []
     const ways =
       end && end.kind !== 'done'
         ? [

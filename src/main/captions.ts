@@ -30,7 +30,7 @@ export async function wantsCaptions(project: string) {
 }
 
 /** The sound as the ears take it: 16 kHz, one channel, 16 bits. */
-async function soundOf(file: string, stop: AbortSignal) {
+export async function soundOf(file: string, stop: AbortSignal) {
   const got: Buffer[] = []
   const kind = await kindOf(file)
   if (!kind || !('reader' in kind)) throw new Error('This is no sound')

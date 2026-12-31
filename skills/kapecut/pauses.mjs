@@ -1,0 +1,39 @@
+// Which moments of a clip's voice are a pause to cut (#134, ADR 0040). KapeCut and an Agent both run this file. No imports here.
+// Its types are in src/renderer/pauses/pauses.ts.
+
+/** How long a pause must be, and how much of it stays on either side of the speech, in seconds: from the trial in ADR 0040. */
+export const START = { shortest: 0.5, stays: 0.12 }
+
+const LEAST = 0.1 // seconds that stay beside a word, whatever is asked for
+const EDGE = 0.1 // the detector begins a word up to 0.06 s late and ends it as early, a quiet one or one in noise more (ADR 0040)
+const TALKS = { seconds: 1, share: 0.2 } // less speech than this: the clip is not of somebody who talks, and what lies between is no pause
+const SHORT = 0.05 // a cut of about one Frame is a jump for nothing
+
+export const WHY = {
+  nobody: 'Nobody speaks in this clip, so there are no pauses to cut.',
+  little: 'There is too little speech in this clip to tell a pause from the rest.',
+  close: 'There is no pause in this clip that is long enough to cut.',
+}
+
+/**
+ * speech: [{ from, to }] where the detector hears somebody. words: [[text, from, to]] as in .kapecut/words.json, for what it missed. length: of the
+ * clip. All in seconds of the clip. Gives { pauses: [{ from, to }] } to cut out, in order, with `why` (a key of WHY) when there is none.
+ */
+export function findPauses({ speech, words = [], length, shortest = START.shortest, stays = START.stays }) {
+  const said = [...speech, ...words.map(([, from, to]) => ({ from, to }))].sort((a, b) => a.from - b.from)
+  if (!said.length) return { pauses: [], why: 'nobody' }
+  const gaps = []
+  let [end, silent] = [0, 0]
+  for (const { from, to } of [...said, { from: length, to: length }]) {
+    if (from > end) gaps.push({ from: end, to: from }), (silent += from - end)
+    end = Math.max(end, to)
+  }
+  const spoken = length - silent
+  if (spoken < TALKS.seconds || spoken < TALKS.share * length) return { pauses: [], why: 'little' }
+  const beside = Math.max(LEAST, stays) + EDGE
+  const pauses = gaps
+    .filter(({ from, to }) => to - from >= shortest - 1e-6)
+    .map(({ from, to }) => ({ from: from > 0 ? from + beside : 0, to: to < length ? to - beside : length }))
+    .filter(({ from, to }) => to - from >= SHORT)
+  return pauses.length ? { pauses } : { pauses, why: 'close' }
+}

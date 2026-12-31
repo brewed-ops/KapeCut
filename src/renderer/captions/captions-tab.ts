@@ -12,7 +12,7 @@ import { lineSays } from './says'
 export type Line = { file: string; id: string; at: number; text: string; heard: string; of: Of }
 type Raw = Record<string, unknown> & { lines?: Record<string, LineFix> }
 
-const NAMES: [CaptionLook | '', string][] = [['', 'Soft box'], ['box', 'Plain box'], ['outline', 'Outline'], ['word', 'One word'], ['lit', 'Word lights up'], ['tile', 'Word on colour'], ['big', 'Big, middle']]
+export const NAMES: [CaptionLook | '', string][] = [['', 'Soft box'], ['box', 'Plain box'], ['outline', 'Outline'], ['word', 'One word'], ['lit', 'Word lights up'], ['tile', 'Word on colour'], ['big', 'Big, middle']]
 const STILL = matchMedia('(prefers-reduced-motion: reduce)')
 const SAMPLE = ['Say', 'it', 'your', 'way']
 const clock = (t: number) => `${Math.floor(t / 60)}:${(t % 60).toFixed(1).padStart(4, '0')}`

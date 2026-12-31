@@ -1,3 +1,5 @@
+import type { ProgramName } from '../../main/agents'
+
 // The services KapeCut works with by the user's own API key (ADR 0028). Each address, model and page is from the maker's own pages, read on
 // 2026-12-31; look again before a release:
 // - DeepSeek: api-docs.deepseek.com/quick_start/pricing and /guides/vision. Of its models only the first sees pictures.
@@ -22,7 +24,15 @@ const SPEAKS = { id: 'elevenlabs', name: 'ElevenLabs', address: 'https://api.ele
 export type ServiceId = (typeof SERVICES)[number]['id'] | 'elevenlabs'
 export const serviceOf = (id: unknown): (Told & { id: ServiceId }) | undefined => [...SERVICES, SPEAKS].find((s) => s.id === id)
 
-/** What the page may know of the key that is kept: never the key. sees: whether the model can look at pictures. kept: false when it goes with KapeCut's end. */
-export type KeyInfo = { service: ServiceId; name: string; model: string; sees: boolean; kept: boolean }
+/** What the page may know of the key that is kept: never the key. sees: whether the model can look at pictures. kept: false when it goes with KapeCut's end. maker: see makerOf. */
+export type KeyInfo = { service: ServiceId; name: string; model: string; sees: boolean; kept: boolean; maker?: ProgramName }
+/** The program of the same maker as the model a key reaches, when KapeCut starts one of it (ADR 0042). By the address and the name of the model, so rather once too often: gpt-oss alone is a model anybody runs. */
+export function makerOf({ service, address, model }: { service: ServiceId; address: string; model: string }): ProgramName | undefined {
+  if (service === 'gemini') return 'agy'
+  const words = `${URL.parse(address)?.hostname} ${model}`
+  return /anthropic|claude/i.test(words) ? 'claude' : /openai|codex|chatgpt|\bgpt-(?!oss)|\bo[1-9]\b/i.test(words) ? 'codex' : /google|gemini/i.test(words) ? 'agy' : undefined
+}
+/** Those whose maker documents how it says that credit or the use of the day is over (usedUp in main/key/chat.ts). */
+export const SAYS_USED_UP: readonly ServiceId[] = ['deepseek', 'gemini', 'openrouter', 'qwen']
 /** Why a key was not taken. address: not one it may be sent to. may: it is a key, but not for this. unknown: anything else the service said no to. */
 export type KeyProblem = 'may' | 'key' | 'credit' | 'limit' | 'model' | 'tools' | 'busy' | 'offline' | 'address' | 'unknown'

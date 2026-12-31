@@ -33,8 +33,8 @@ type Told = { transcription: { tokens: { text: string; p: number; t_dtw: number 
 export function programs(files: EarsFiles, threads: number): Listener {
   const [model, voice] = [basename(files.model), basename(files.voice)]
   return {
-    async speech(sound) {
-      const told = await run(join(dirname(files.engine), 'whisper-vad-speech-segments.exe'), ['-f', '-', '-vm', voice, '-t', `${threads}`, '-vsd', '100', '-vmsd', '27', '-vp', '30', '-np'], sound)
+    async speech(sound, sure) {
+      const told = await run(join(dirname(files.engine), 'whisper-vad-speech-segments.exe'), ['-f', '-', '-vm', voice, '-t', `${threads}`, '-vsd', '100', '-vmsd', '27', '-vp', '30', ...(sure === undefined ? [] : ['-vt', `${sure}`]), '-np'], sound)
       if (!/Detected \d+ speech segments/.test(told)) throw new Error('What finds speech gave no answer')
       return [...told.matchAll(/start = ([\d.]+), end = ([\d.]+)/g)].map(([, t0, t1]) => ({ t0: Number(t0), t1: Number(t1) }))
     },

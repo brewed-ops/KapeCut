@@ -41,7 +41,7 @@ const calls = <G extends keyof Bridge, F extends Plain<G>>(part: G, ...names: F[
 const pathOf = (file: File) => webUtils.getPathForFile(file)
 const bridge: Bridge = {
   project: {
-    ...calls('project', 'state', 'choose', 'create', 'start', 'openRecent', 'close', 'removeRecent', 'edit', 'putIn', 'swap', 'editParts', 'takeStep', 'putBack', 'history', 'keepHistory', 'keepOutside', 'deleteScene', 'trashPage', 'moveScene'),
+    ...calls('project', 'state', 'choose', 'create', 'start', 'openRecent', 'close', 'removeRecent', 'edit', 'musicDown', 'putIn', 'swap', 'editParts', 'takeStep', 'putBack', 'history', 'keepHistory', 'keepOutside', 'deleteScene', 'trashPage', 'moveScene'),
     drop: (files, mayOpen) => call('project:drop', files.map(pathOf), mayOpen),
     onUndoNames: (cb) => follow('project:undoNames', cb),
     onLostEdits: (cb) => follow('project:lostEdits', cb),
@@ -50,6 +50,7 @@ const bridge: Bridge = {
   templates: calls('templates', 'list', 'use', 'none', 'style', 'rename', 'delete'),
   packs: { ...calls('packs', 'look', 'share', 'choose', 'install', 'drop'), open: (file) => call('packs:open', pathOf(file)) },
   skills: { ...calls('skills', 'list', 'here', 'add', 'choose', 'remove'), is: (file) => call('skills:is', pathOf(file)), take: (file) => call('skills:take', pathOf(file)) },
+  brands: calls('brands', 'list', 'make', 'copy', 'change', 'logo', 'font', 'use', 'show', 'delete'),
   saveTemplate: calls('saveTemplate', 'look', 'begin', 'write', 'finish', 'abort'),
   reference: {
     ...calls('reference', 'get', 'choose', 'cancel', 'use', 'remove'),
@@ -81,8 +82,9 @@ const bridge: Bridge = {
   runInstall: (id) => call('runInstall', id),
   videoTools: { ...calls('videoTools', 'state', 'begin', 'stop', 'about'), onNews: (cb) => hear('videoTools:news', cb) },
   captions: { ...calls('captions', 'state', 'begin', 'stop', 'seen'), onNews: (cb) => hear('captions:news', cb), onHeard: (cb) => hear('captions:heard', cb) },
+  pauses: { ...calls('pauses', 'state', 'find', 'stop'), onNews: (cb) => hear('pauses:news', cb) },
   settings: {
-    ...calls('settings', 'get', 'setIdleMinutes', 'setSwitch', 'markGuideSeen'),
+    ...calls('settings', 'get', 'setIdleMinutes', 'setSwitch', 'markGuideSeen', 'next', 'setNext'),
     setTheme: async (t) => ((theme = await call('settings:setTheme', t)), paint(), theme),
   },
   updates: { ...calls('updates', 'version', 'check', 'download', 'install', 'byLine', 'later', 'news', 'seen'), onStatus: (cb) => follow('updates:status', cb) },

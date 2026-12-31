@@ -1,6 +1,6 @@
 import type { SpawnOptions } from 'node:child_process'
 import { existsSync, mkdirSync, readdirSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
-import { dirname, join, posix, relative, sep, win32 } from 'node:path'
+import { basename, dirname, join, posix, relative, sep, win32 } from 'node:path'
 import type { Os } from '../renderer/setup/setup'
 import { inside } from './file-under'
 import { jsonStrings } from './json-strings'
@@ -27,7 +27,8 @@ export type AgentEvent =
   | { kind: 'begins'; what: 'writes'; file: string }
   | { kind: 'does' | 'begins'; what: 'opens' | 'searches' | 'gets' | 'sees'; file: string | null } // on the web: a page's host, nothing (never for what), a file's name; a Scene it looks at (ADR 0037)
   | { kind: 'needs-sign-in'; message: string }
-  | { kind: 'plan-used-up'; message: string; resets?: string }
+  /** sure: its maker's own words for it, so the next AI may go on (ADR 0042). */
+  | { kind: 'plan-used-up'; message: string; resets?: string; sure?: true }
   | { kind: 'done' }
   | { kind: 'failed'; reason: Failure; message: string; detail?: string }
 /**
@@ -73,6 +74,18 @@ const OLD = /unknown option|unknown agent|flags? provided but not defined|unexpe
 const SETTINGS = /\bhooks?\b|\b(error|invalid|failed|cannot|can.t|could not|required|denied|blocked|refused)\b.*\b(settings|config(uration)?|managed|policy|requirements|sandbox)\b/i
 export const OFFLINE = /unable to connect|ENOTFOUND|ECONNREFUSED|ETIMEDOUT|EAI_AGAIN|error sending request|stream disconnected|waiting for network|network is unreachable/i
 
+// That it is used up and nothing else, at the beginning of a line: Claude's by code.claude.com/docs/en/errors, Codex's by its source (protocol/src/error.rs), read on 2027-01-01.
+// Google's program documents no words for it (ADR 0042).
+const USED_UP: Partial<Record<AgentName, RegExp>> = {
+  claude: /^(API Error: )?(You.ve hit your .{0,40}\b(limit|budget)\b|Credit balance (is )?too low|spend limit reached|This request exceeds your group.s budget)/im,
+  codex: /^(You.ve hit your usage limit|You hit your spend cap|Your workspace is out of credits|Quota exceeded\. Check your plan|Your API (key|project|organization) has reached its spend limit)/im,
+}
+/** How a run ended by the line its program ends it with. */
+const endLine = (agent: AgentName, words: string): End => {
+  const end = meaning(agent, words)
+  return end.kind === 'plan-used-up' && USED_UP[agent]?.test(words) ? { ...end, sure: true } : end
+}
+
 /** Why a run ended without being done, from the program's own error words (never the Agent's answers). */
 export function meaning(agent: AgentName, words: string): End {
   // Claude warns about its sandbox on every run: that explains nothing.
@@ -98,8 +111,8 @@ export const scrub = (words: string) =>
     .replace(/[A-Za-z0-9_+=-]{28,}/g, (s) => (/\d/.test(s) && /[a-z]/i.test(s) ? '[hidden]' : s))
 
 /** One line of the log on disk. Field by field: the Agent's words, files and errors may hold a secret, so none is in it. */
-export function logLine(agent: AgentName, e: AgentEvent, now = Date.now()) {
-  const more = e.kind === 'does' ? { what: e.what } : e.kind === 'failed' ? { reason: e.reason } : {}
+export function logLine(agent: AgentName, e: AgentEvent | { kind: 'takes-over'; from: AgentName }, now = Date.now()) {
+  const more = e.kind === 'does' ? { what: e.what } : e.kind === 'failed' ? { reason: e.reason } : e.kind === 'takes-over' ? { from: e.from } : {}
   return `${JSON.stringify({ at: new Date(now).toISOString(), agent, kind: e.kind, ...more })}\n`
 }
 
@@ -204,7 +217,7 @@ export function reader(agent: AgentName, project: string, aside: (a: AgentAside)
       })
     if (line.type === 'result') {
       if (line.subtype === 'success' && !line.is_error) return [{ kind: 'done' }]
-      const end = meaning('claude', [str(line.result), ...list(line.errors).map(str)].join('\n'))
+      const end = endLine('claude', [str(line.result), ...list(line.errors).map(str)].join('\n'))
       return [end.kind === 'plan-used-up' && resets ? { ...end, resets } : end]
     }
     return []
@@ -212,7 +225,7 @@ export function reader(agent: AgentName, project: string, aside: (a: AgentAside)
   const codex = (line: Any): Heard[] => {
     if (line.type === 'thread.started') return [{ kind: 'started' }]
     if (line.type === 'turn.completed') return [{ kind: 'done' }]
-    if (line.type === 'turn.failed') return [meaning('codex', str(obj(line.error).message))]
+    if (line.type === 'turn.failed') return [endLine('codex', str(obj(line.error).message))]
     if (line.type === 'turn.started') aside({ kind: 'thinks' })
     if (line.type === 'error' && (OFFLINE.test(str(line.message)) || /reconnect/i.test(str(line.message)))) aside({ kind: 'waits', why: 'offline' })
     const item = obj(line.item)
@@ -482,6 +495,9 @@ export const accountIn = (agent: AccountAgent, folder: string | null) => void (i
 /** Those that are used now, for a Run to keep: the user may pick another one while it works. */
 export const accountsNow = () => ({ ...inUse })
 export type InUse = ReturnType<typeof accountsNow>
+/** One that cannot go on, with its account: the id in accounts.json, null for the first one or an AI that has one only. */
+export type Spent = { agent: AgentName; account: string | null }
+export const spentOf = (agent: AgentName, accounts: InUse): Spent => ({ agent, account: agent !== 'agy' && agent !== 'key' && accounts[agent] ? basename(accounts[agent]) : null })
 const used = (agent: ProgramName) => (agent === 'agy' ? null : (inUse[agent] ?? null))
 
 const HOMES = /^(HOME|USERPROFILE|HOMEDRIVE|HOMEPATH|XDG_\w+)$/i

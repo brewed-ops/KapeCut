@@ -1,0 +1,51 @@
+import { createHash } from 'node:crypto'
+import { join } from 'node:path'
+import type { SpeechNow, Span } from '../../renderer/viewer/loud'
+import { parseProject, type Audio } from '../../renderer/viewer/project'
+import type { VolumePoint } from '../../renderer/viewer/sounds'
+import { readBrief } from '../brief'
+import { wordsIn } from '../captions'
+import { fieldsOf, filmPath, putJson, readJson } from '../film/files'
+import { readAssets } from '../footage'
+import { saveSounds } from '../project-files'
+import { withMusicDown } from './place'
+
+// Music goes down under a voice (ADR 0043): its Volume points, written where the film has somebody speak now.
+
+const LAID = 'music-down.json'
+const KEPT = 500 // lists of points it knows as its own: more than Undo can go back to
+const EFFECT = 5 // s: a shorter sound is an effect and no music
+
+/** What KapeCut knows its points by. Not the points: a long talk has thousands. */
+const markOf = (points: VolumePoint[]) => createHash('sha256').update(JSON.stringify(points.map((p) => [p.time, p.volume]))).digest('base64url').slice(0, 22)
+
+/**
+ * Places them again. Resolves to the sounds as the film has them now, whether that changed anything, and the places in it of those whose points are KapeCut's: all other
+ * points are the user's or the AI's, and stay.
+ */
+export async function musicDown(project: string, { strips, lengths, loud }: SpeechNow): Promise<{ audio: Audio[]; placed: number[]; changed: boolean }> {
+  const { points: known } = fieldsOf(await readJson(filmPath(project, LAID)))
+  const marks = new Set((Array.isArray(known) ? known : []).filter((m) => typeof m === 'string'))
+  const words = await wordsIn(project)
+  // A detector of speech (#134) goes here, before the words: `detected[file] ?? words[file] ?? loud[file]`.
+  const spoken = new Map(Object.entries(loud).map(([file, spans]) => [file, Object.hasOwn(words, file) ? words[file].map(([, from, to]): Span => [from, to]) : spans]))
+  const isNew = (await readBrief(project))?.music === true
+  const fresh = new Set(isNew ? (await readAssets(project)).flatMap((f) => (f.kind === 'sound' && !f.voice && f.seconds >= EFFECT ? [f.file] : [])) : [])
+  const ours = (points: VolumePoint[]) => marks.has(markOf(points))
+  let audio: Audio[] = []
+  const place = (now: Audio[]) => {
+    audio = withMusicDown(now, { strips, lengths, spoken, fresh }, ours)
+    audio.forEach((a, i) => a.points && a.points !== now[i].points && marks.add(markOf(a.points)))
+    return audio
+  }
+  // Known before they are in the film: points nobody knows count as the user's for good.
+  const note = async () => {
+    const all = [...marks].slice(-KEPT)
+    if (all.at(-1) !== (known as unknown[] | undefined)?.at(-1)) await putJson(project, LAID, { version: 1, points: all })
+  }
+  place(parseProject(await readJson(join(project, 'project.json'))).audio)
+  await note()
+  const changed = await saveSounds(project, place, undefined, true)
+  if (changed) await note() // the film was another one by then
+  return { audio, placed: audio.flatMap((a, i) => (a.down && a.points && ours(a.points) ? [i] : [])), changed }
+}

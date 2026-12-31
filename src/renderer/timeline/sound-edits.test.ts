@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { cutWithClips, faded, freed, lineMoved, louder, pointAdded, pointAt, pointMoved, pointRange, pointRemoved, slipped, slipRange, split, trimmed, trimRange, voiceLike } from './sound-edits'
+import { cutWithClips, faded, freed, lineMoved, louder, loudest, pointAdded, pointAt, pointMoved, pointRange, pointRemoved, slipped, slipRange, split, trimmed, trimRange, voiceLike } from './sound-edits'
 
 const F = 1 / 30
 const plain = { file: 'a.wav', start: 2, volume: 0.5 } // of a file 10 s long: on from 2 to 12
@@ -75,6 +75,12 @@ test('the line moves up or down: the whole of a plain one, the two points around
   const three = { ...plain, points: [...points, { time: 8, volume: 0.5 }] }
   expect(lineMoved(three, 10, 6, -0.5)).toEqual({ ...plain, points: [{ time: 3, volume: 0.5 }, { time: 6, volume: 0 }, three.points[2]] })
   expect(lineMoved(three, 10, 3, -0.5).points).toEqual([{ time: 3, volume: 0.5 }, ...three.points.slice(1)]) // before the first
+})
+
+test('louder and quieter change what music comes back to when KapeCut placed its points', () => {
+  expect(loudest(drawn)).toBe(1)
+  expect(loudest(drawn, true)).toBe(plain.volume)
+  expect(louder(drawn, 0.05, true)).toEqual({ ...drawn, volume: 0.55 })
 })
 
 test('louder and quieter keep the shape of the line', () => {

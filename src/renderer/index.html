@@ -92,6 +92,7 @@
       <nav aria-label="Settings sections">
         <button data-section="general" aria-current="true">General</button>
         <button data-section="appearance">Appearance</button>
+        <button data-section="brand">Brand</button>
         <button data-section="setup">Setup</button>
         <button data-section="updates">Updates</button>
       </nav>
@@ -122,6 +123,15 @@
               </div>
             </div>
             <div id="accounts" hidden><h2>Accounts</h2><div class="card"></div></div>
+            <div id="next-ai">
+              <h2>When your AI is used up</h2>
+              <div class="card">
+                <div class="row">
+                  <div><span id="next-ai-label">The next AI goes on</span><p id="next-ai-hint">On, the first AI of your list that is not used up finishes the film, also while you are away. Off, KapeCut stops and asks you.</p></div>
+                  <button id="next-ai-on" role="switch" aria-checked="false" aria-labelledby="next-ai-label" aria-describedby="next-ai-hint"><i aria-hidden="true"></i></button>
+                </div>
+              </div>
+            </div>
             <h2>Projects</h2>
             <div class="card">
               <div class="row">
@@ -145,6 +155,8 @@
               </div>
             </div>
           </section>
+          <!-- The user's Brands (ADR 0041): brand/brand-page.ts, brand/brand.css -->
+          <section data-section="brand" id="brand-page" hidden></section>
           <section data-section="setup" hidden>
             <h2>Encoder and tools</h2>
             <div class="card">
@@ -152,6 +164,7 @@
               <p id="encoder">Checking encoder</p>
               <div class="row" id="ffmpeg-about"><div><span>FFmpeg</span><p>Reads and writes the videos. A free program by its own makers, under the GNU GPL, version 3 or later.</p></div><div class="two"><button data-about="licence">Licence</button><button data-about="source">Source code</button></div></div>
               <div class="row"><div><span>Captions</span><p>Whisper and Silero hear what you say, on this computer only. Free programs by their own makers, under the MIT licence.</p></div></div>
+              <div class="row"><div><span>Pauses</span><p>Silero finds where somebody speaks, run by whisper.cpp, on this computer only. Free programs by their own makers, under the MIT licence.</p></div></div>
               <div class="row"><div><span>Cut out the speaker</span><p>PP-MattingV2 and ONNX Runtime find the person, on this computer only. Free programs by their own makers, under the Apache licence 2.0 and the MIT licence.</p></div></div>
             </div>
           </section>

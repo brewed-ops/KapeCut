@@ -163,10 +163,12 @@ export function lineMoved(a: Audio, duration: number, time: number, by: number):
   const taken = next < 0 ? [a.points.length - 1] : [next - 1, next]
   return withPoints(a, a.points.map((p, i) => (taken.includes(i) ? { ...p, volume: level(p.volume + by) } : p)))
 }
-/** All of it louder or quieter: its loudest point by `by`, the others by as large a share, so a dip stays one. */
-export function louder(a: Audio, by: number): Audio {
-  if (!a.points) return { ...a, volume: level(a.volume + by) }
-  const top = Math.max(...a.points.map((p) => p.volume))
+/** How loud it is, as its slider says. placed: KapeCut wrote its points (ADR 0043), so it is what they come back to. */
+export const loudest = (a: Audio, placed = false) => (a.points && !placed ? Math.max(...a.points.map((p) => p.volume)) : a.volume)
+/** All of it louder or quieter: its loudest point by `by`, the others by as large a share, so a dip stays one. Points that are `placed` follow by themselves. */
+export function louder(a: Audio, by: number, placed = false): Audio {
+  if (!a.points || placed) return { ...a, volume: level(a.volume + by) }
+  const top = loudest(a)
   const next = level(top + by)
   return withPoints(a, a.points.map((p) => ({ ...p, volume: top ? level((p.volume * next) / top) : next })))
 }

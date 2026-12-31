@@ -10,6 +10,7 @@ import type { EditRole, MenuModel, RunFromMenu } from '../main/menu'
 import type { Packing } from '../main/pack'
 import type { FoundPack, InstallAs } from '../main/pack-bridge'
 import type { FilmLook, Loaded, Pick } from '../main/save-template'
+import type { NextAis } from '../main/next-ai'
 import type { Settings, Switch, Theme } from '../main/settings'
 import type { Lost } from '../main/hand-wins'
 import type { Taken } from '../main/project-files'
@@ -26,14 +27,17 @@ import type { Choice } from './new-project/choice'
 import type { CutAsk, CutOut, CutState } from './cut-out/cut-out'
 import type { Asset, Clip, FootageProgress, Into, Look, Opens, Picked, Taken as TakenClips } from './footage/footage'
 import type { CaptionsNews } from './captions/says'
+import type { PausesNews, Speech } from './pauses/pauses'
 import type { Brief } from './new-project/brief'
 import type { Study } from './new-project/teardown'
 import type { Added, Skill } from './skills/skills'
+import type { BrandChange, Brands, FontRole, Ground } from './brand/brand'
 import type { Reference } from './style/reference'
 import type { ListedTemplate, Style } from './style/template'
 import type { Voice, VoiceNow } from './voice/voice'
 import type { TimeShift } from './timeline/strip-edits'
 import type { EditChanges } from './viewer/edits'
+import type { SpeechNow } from './viewer/loud'
 import type { Audio, HandKey, Project, SceneEntry } from './viewer/project'
 import type { VoiceWave } from './viewer/voices'
 
@@ -65,6 +69,9 @@ export type Bridge = {
      *  had them, and `to`. hold: shared by the writes of one held key, which are one step. True: the file has more than
      *  the page knows, read it again. Throws when someone else changed the same value meanwhile. */
     edit(edit: { name: string; from: Editable; to: Editable; hold?: string }): Promise<boolean>
+    /** Has the Volume points of the film's music placed where somebody speaks now (ADR 0043), as part of the newest step of Undo. audio: the film's sounds then. placed: which of them have
+     *  points that are KapeCut's own. changed: project.json did. */
+    musicDown(now: SpeechNow): Promise<{ audio: Audio[]; placed: number[]; changed: boolean }>
     /** Puts clips and photos of the Project into the film without an AI (ADR 0031): a page KapeCut writes for each, a Strip from place `index` on, in this
      *  order, and the voice of a clip with it. seconds: 0 for a photo. sounds: music put in with them. at: Project time of that cut. The first ones make the film. Read project.json
      *  again after. Resolves to the places of the new Strips. Throws during an Export. */
@@ -161,6 +168,24 @@ export type Bridge = {
     is(file: File): Promise<boolean>
     take(file: File): Promise<Added>
     remove(id: string): Promise<void>
+  }
+  /** The user's Brands (ADR 0041). A logo and a font come as their bytes, never as a path. A file of one is at /brands/<id>/<file>. Each throws in words for the user, and leaves the Brand as it was then. */
+  brands: {
+    list(): Promise<Brands>
+    /** Both resolve to the id of the new one. */
+    make(): Promise<string>
+    copy(id: string): Promise<string>
+    change(id: string, to: BrandChange): Promise<void>
+    /** data: null takes it out. clear: it has no ground of its own. */
+    logo(id: string, ground: Ground, data: Uint8Array | null, clear: boolean): Promise<void>
+    /** name: of the file, for one that does not say what it is called. */
+    font(id: string, role: FontRole, data: Uint8Array, name: string): Promise<void>
+    /** The one for new films. null: none. */
+    use(id: string | null): Promise<void>
+    /** Opens the folder it is in, with it picked. */
+    show(id: string): Promise<void>
+    /** Moves its folder to the OS trash. No film changes. */
+    delete(id: string): Promise<void>
   }
   /** Saves the open film's look as a Template of the user's own (#85). The Project is only read. */
   saveTemplate: {
@@ -309,6 +334,14 @@ export type Bridge = {
     /** There are new words in .kapecut/words.json. */
     onHeard(cb: () => void): void
   }
+  /** Where somebody speaks in a clip's voice (#134, ADR 0040), for findPauses (pauses/pauses.ts). */
+  pauses: {
+    state(): Promise<PausesNews>
+    /** file: a voice of the Project. agreed: the user read how many MB are fetched, once, and wants them; without it `needs` says how many. null: stopped, or another one was asked for. */
+    find(file: string, agreed?: boolean): Promise<Speech | { needs: number } | null>
+    stop(): Promise<void>
+    onNews(cb: (news: PausesNews) => void): void
+  }
   /** ffmpeg and ffprobe only, for Export. Waits until they are there. */
   media(): Promise<Media>
   /** The checks again, after re-reading PATH from the registry on Windows (an install since launch). */
@@ -326,6 +359,10 @@ export type Bridge = {
     setTheme(t: Theme): Promise<Theme>
     /** Turns an on/off setting, by its name in Settings: true for `snappingOff` turns snapping off. */
     setSwitch(name: Switch, set: boolean): Promise<void>
+    /** The AIs that go on when one is used up, in the user's order (ADR 0042). */
+    next(): Promise<NextAis>
+    /** Refused with two of one maker. */
+    setNext(on: boolean, order: AgentName[]): Promise<NextAis>
     /** Keeps the Guide seen, so it never opens by itself again (#27). */
     markGuideSeen(): Promise<boolean>
   }

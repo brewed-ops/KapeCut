@@ -37,6 +37,14 @@ test('letters typed one right after the other are all there once saved() is done
   expect((await readBrief(project))!.notes).toBe('x'.repeat(30))
 })
 
+test('a new film has its music go down under a voice, and a brief from before says nothing of it', async () => {
+  const project = temp()
+  await changeBrief(project, { notes: 'a' })
+  expect(await readBrief(project)).not.toHaveProperty('music')
+  await changeBrief(project, { music: true })
+  expect(await readBrief(project)).toMatchObject({ notes: 'a', music: true })
+})
+
 test('only what it knows is kept, and very long notes are cut', async () => {
   const project = temp()
   await changeBrief(project, { way: 'sideways', notes: 5, captions: 'yes', more: 1 } as never)

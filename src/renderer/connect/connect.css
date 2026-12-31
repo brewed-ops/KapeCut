@@ -95,3 +95,11 @@
 #accounts input:focus-visible { outline: 1.5px solid var(--accent); outline-offset: 0; }
 #accounts .acts { flex: none; display: flex; align-items: center; gap: var(--control-gap); }
 #accounts em { color: var(--muted); font: 500 var(--control-font)/var(--lead-label) var(--sans); }
+
+/* The next AI goes on (next-ui.ts): the user's list, then what can be added to it. */
+#next-ai ol { margin: 0; padding: 0; list-style: none; }
+#next-ai :is(ol, ol + div):empty { display: none; }
+#next-ai .row + .row { border-top: 1.5px solid var(--frame); }
+#next-ai .acts { flex: none; display: flex; align-items: center; gap: var(--control-gap); }
+#next-ai .acts .icon { display: grid; place-items: center; width: var(--control-h); padding: 0; }
+#next-ai .acts .icon svg { width: var(--control-icon-small); height: var(--control-icon-small); }

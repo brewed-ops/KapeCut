@@ -188,6 +188,30 @@ test('Gemini’s free use of the day is over: said at once, with no wait', async
   await serve([{ status: 429, body: body('GenerateRequestsPerMinutePerProjectPerModel-FreeTier') }, says('Done')], { service: 'gemini' })
   expect(await run().ended).toEqual({ kind: 'done' })
 })
+test.each([
+  ['deepseek', 402, { error: { message: 'Insufficient Balance' } }, true],
+  ['gemini', 402, { error: { code: 402, message: 'Payment required' } }, true],
+  ['gemini', 429, { error: { message: 'Quota exceeded', details: [{ violations: [{ quotaId: 'GenerateRequestsPerDayPerProjectPerModel-FreeTier' }] }] } }, true],
+  ['openrouter', 402, { error: { code: 402, message: 'Insufficient credits' } }, true],
+  ['openrouter', 402, { error: { code: 402, message: 'x', metadata: { limit_source: 'openrouter_key_limit' } } }, true],
+  ['openrouter', 402, { error: { code: 402, message: 'This request would exceed your available credits given your current in-flight requests.', metadata: { reason: 'in_flight_budget_exhausted', limit_source: 'openrouter_in_flight_budget' } } }, false],
+  ['openrouter', 402, { error: { code: 402, message: 'x', metadata: { reason: 'weight_exceeds_budget', limit_source: 'openrouter_credits' } } }, false],
+  ['qwen', 403, { error: { code: 'AllocationQuota.FreeTierOnly', message: 'The free tier of the model has been exhausted.' } }, true],
+  ['qwen', 429, { error: { code: 'insufficient_quota', message: 'You exceeded your current quota, please check your plan and billing details.' } }, false],
+  ['grok', 402, { error: 'No credits' }, false],
+  ['other', 402, { error: { message: 'Insufficient Balance' } }, false],
+] as const)('used up at %s, by a %i: for sure only as its maker documents it (ADR 0042)', async (name, status, body, sure) => {
+  await serve([{ status, body }], { service: name, model: 'm' })
+  const end = await run().ended
+  expect(end).toMatchObject({ kind: 'plan-used-up' })
+  expect('sure' in end).toBe(sure)
+})
+test('a service that asks for a long wait is not used up for sure', async () => {
+  await serve([{ status: 429, body: '{}', headers: { 'retry-after': '4000' } }])
+  const end = await run().ended
+  expect(end).toMatchObject({ kind: 'plan-used-up' })
+  expect(end).not.toHaveProperty('sure')
+})
 test('the key is not sent on to another address', async () => {
   const other = await standInChat(() => says('Done'))
   await serve([{ status: 307, body: '', headers: { location: `${other.address}/chat/completions` } }])
@@ -206,7 +230,7 @@ test('trying a key finds out why it is not taken and, when nobody knows, whether
   expect([await trying(true), chat.asked.length]).toEqual([{ sees: true }, 1])
   await chat.close()
   await serve([{ status: 401, body: {} }])
-  await expect(trying(true)).rejects.toEqual(new Refused('key'))
+  await expect(trying(true)).rejects.toEqual(new Refused('key', '', 401))
 })
 test('what a service means by its words', () => {
   const why = (status: number, error: unknown) => whyRefused(status, wordsOf(JSON.stringify({ error })))

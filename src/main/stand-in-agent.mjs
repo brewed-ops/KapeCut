@@ -316,5 +316,8 @@ const plays = {
     setTimeout(() => (process.stdout.write(line.subarray(at)), say({ type: 'result', subtype: 'success', is_error: false })), 100)
   },
 }
-// By a file too: the e2e test changes it while the app runs.
-plays[round || (existsSync('stand-in.txt') ? readFileSync('stand-in.txt', 'utf8') : (process.env.STAND_IN ?? 'done'))]()
+// By a file too: the e2e test changes it while the app runs. stand-in-claude.txt or stand-in-codex.txt is for that one alone; used-up, offline and the like there are how each of its starts ends.
+const mine = `stand-in-${CODEX ? 'codex' : 'claude'}.txt`
+const own = existsSync(mine) ? readFileSync(mine, 'utf8') : ''
+if (own) appendFileSync('started.txt', `${CODEX ? 'codex' : 'claude'}\n`)
+plays[(own !== 'film' && own) || round || own || (existsSync('stand-in.txt') ? readFileSync('stand-in.txt', 'utf8') : (process.env.STAND_IN ?? 'done'))]()

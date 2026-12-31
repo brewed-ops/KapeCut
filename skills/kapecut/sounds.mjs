@@ -10,7 +10,7 @@ const SOFT = 0.01 // seconds a cut comes in and goes out, so it makes no click
 /** The cut, the fades, the volume points, mute and lock of an entry, only those it has. key: what a message calls the entry. Throws a message for the user. */
 export function readCut(entry, key) {
   const seconds = (n) => typeof n === 'number' && Number.isFinite(n) && n >= 0
-  const { from, to, fadeIn, fadeOut, points, muted, locked, scene, part, paced, soft } = entry
+  const { from, to, fadeIn, fadeOut, points, muted, locked, scene, part, paced, soft, down } = entry
   const name = (s) => typeof s === 'string' && !!s.trim()
   if (scene !== undefined && (!name(scene) || scene.startsWith('/') || scene.split('/').includes('..'))) throw new Error(`${key}.scene must name the Scene whose picture this voice goes with`)
   if (part !== undefined && !(name(part) && scene !== undefined)) throw new Error(`${key}.part must be the id of the Part that shows the clip, beside "scene"`)
@@ -19,9 +19,10 @@ export function readCut(entry, key) {
   if (fadeIn !== undefined && !seconds(fadeIn)) throw new Error(`${key}.fadeIn must be seconds, 0 or more`)
   if (fadeOut !== undefined && !seconds(fadeOut)) throw new Error(`${key}.fadeOut must be seconds, 0 or more`)
   for (const [name, value] of Object.entries({ muted, locked, paced, soft })) if (value !== undefined && typeof value !== 'boolean') throw new Error(`${key}.${name} must be true or false`)
+  if (down !== undefined && !(seconds(down) && down <= 1)) throw new Error(`${key}.down must be 0 to 1: how far it goes down where somebody speaks`)
   return {
     ...(from !== undefined && { from }), ...(to !== undefined && { to }), ...(fadeIn !== undefined && { fadeIn }), ...(fadeOut !== undefined && { fadeOut }),
-    ...(points !== undefined && readPoints(points, `${key}.points`)), ...(muted && { muted }), ...(locked && { locked }), ...(scene !== undefined && { scene }), ...(part !== undefined && { part }), ...(paced && { paced }), ...(soft && { soft }),
+    ...(points !== undefined && readPoints(points, `${key}.points`)), ...(muted && { muted }), ...(locked && { locked }), ...(scene !== undefined && { scene }), ...(part !== undefined && { part }), ...(paced && { paced }), ...(soft && { soft }), ...(down !== undefined && { down }),
   }
 }
 
