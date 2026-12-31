@@ -74,7 +74,7 @@ export const otherReady = (now: Connected | null, agent: AgentName) => CHOICES.f
 export const switchedSays = (to: AgentName, atWork: AgentName | null) => (atWork && atWork !== to ? `${nameOf(to)} works from the next thing you ask for.` : '')
 
 /** What goes to the maker of the user's AI, for beside Start. By what main lays ready (film/prepare.ts) and what the AI can open. */
-export const seesSays = (name = 'Your AI') => `Your videos and sounds stay on this computer. ${name} gets what you write, your photos and logo, still pictures from your videos and, for captions, the words you say in them.`
+export const seesSays = (name = 'Your AI') => `Your videos and sounds stay on this computer. ${name} gets what you write, your photos and logo, still pictures from your videos and, for captions, the words you say in them. It can also look things up on the web.`
 
 /** What ChatGPT can read here beyond the film (ADR 0024), '' when it is kept to that. */
 export const readsSays = (now: Connected | null) =>
