@@ -53,6 +53,7 @@ const PAGE = `
         <div class="taps" role="group" aria-labelledby="taps-title"></div>
       </div>
       <div class="speaks" role="group" aria-label="Voice"><p id="voice-now"></p><button id="voice-pick"></button></div>
+      <div class="speaks" role="group" aria-label="Sound"><p id="sounds-now"></p><button id="sounds-pick"></button></div>
       <div class="look" role="group" aria-label="Look"><img alt="" hidden /><p id="look-text"></p><button id="look-pick"></button><button id="look-none">Let your AI pick</button></div>
     </div>
     <p class="under">Somebody else’s video? Using it is up to you.</p>
@@ -412,6 +413,19 @@ export function wireFollow(o: { back: () => unknown; study: () => Promise<boolea
   }
   $('voice-pick').addEventListener('click', () => void askVoice())
 
+  // ---- soft sounds or none (ADR 0039)
+
+  let sounds = true
+  const drawSounds = () => {
+    $('sounds-now').textContent = sounds ? 'Soft sounds.' : 'No sound.'
+    $('sounds-pick').textContent = sounds ? 'No sound' : 'Add soft sounds'
+  }
+  $('sounds-pick').addEventListener('click', () => {
+    sounds = !sounds
+    drawSounds()
+    void tell({ way, sounds })
+  })
+
   // ---- from scratch: taps, a look, Start
 
   screen.querySelector('.taps')!.append(
@@ -453,7 +467,7 @@ export function wireFollow(o: { back: () => unknown; study: () => Promise<boolea
     const off = () => mine.signal.aborted
     draw()
     try {
-      await kapecut.brief.set({ way: 'scratch', notes: notes.value })
+      await kapecut.brief.set({ way: 'scratch', notes: notes.value, sounds })
       if (busyBox() === 'footage') {
         await new Promise<void>((go) => waits.push(go))
         if (off() || said.footage) return // a file did not come in: the box says why, and the user decides
@@ -476,6 +490,7 @@ export function wireFollow(o: { back: () => unknown; study: () => Promise<boolea
     draw()
     try {
       await told // the notes, before the AI is there
+      await kapecut.brief.set({ sounds })
       if (!(await captions.settled(foot, go))) return
       if (await o.study()) show(false)
     } catch (e) {
@@ -514,6 +529,8 @@ export function wireFollow(o: { back: () => unknown; study: () => Promise<boolea
       captions.set(brief?.captions)
       voice = brief?.voice ?? (await kapecut.settings.get().catch(() => null))?.voice ?? null
       drawVoice()
+      sounds = brief?.sounds ?? true
+      drawSounds()
       draw()
       if (way === 'follow') await tell({ way })
       else if (brief && brief.way !== way) await tell({ way })

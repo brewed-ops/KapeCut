@@ -177,7 +177,7 @@ export type Bridge = {
    *  what `follow` and `studied` are. Quitting waits for it. */
   brief: {
     get(): Promise<Brief | null>
-    set(told: { [K in 'way' | 'notes' | 'captions']?: Brief[K] }): Promise<void>
+    set(told: { [K in 'way' | 'notes' | 'captions' | 'sounds']?: Brief[K] }): Promise<void>
   }
   /** Who speaks the film (ADR 0030). The page never sees the key of the user's account, and no call of it uses a character. */
   voice: {
