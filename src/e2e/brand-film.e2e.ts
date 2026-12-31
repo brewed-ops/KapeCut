@@ -42,6 +42,7 @@ test('the start screen says which Brand is used; the film has its own copy, and 
     const [{ look, text }] = readFileSync(join(dir, 'looks.jsonl'), 'utf8').trim().split('\n').map((l) => JSON.parse(l))
     expect(text).toContain('"name":"Lola Cafe"')
     expect(look.scenes[0].faults).toEqual(expect.arrayContaining([expect.stringMatching(/^brand: “Slow coffee” is in sans-serif, and the Brand's fonts are Young Serif and Geist/), expect.stringMatching(/^brand: The Brand's logo is nowhere in the film/)]))
+    await expect(page.locator('#film-brand-now')).toHaveText('Lola Cafe') // the editor has it too
     writeFileSync(join(userData, 'brands/lola/brand.json'), JSON.stringify(card('Lola Bar', 'Figtree')))
     expect(JSON.parse(readFileSync(join(dir, 'brand/brand.json'), 'utf8'))).toMatchObject({ name: 'Lola Cafe', fonts: { headline: { family: 'Young Serif' } } }) // unchanged
     expect(readFileSync(join(dir, 'brand/fonts.js'), 'utf8')).toContain('"Young Serif","font-') // unchanged

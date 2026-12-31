@@ -41,7 +41,7 @@ const calls = <G extends keyof Bridge, F extends Plain<G>>(part: G, ...names: F[
 const pathOf = (file: File) => webUtils.getPathForFile(file)
 const bridge: Bridge = {
   project: {
-    ...calls('project', 'state', 'choose', 'create', 'start', 'openRecent', 'close', 'removeRecent', 'edit', 'musicDown', 'putIn', 'swap', 'editParts', 'takeStep', 'putBack', 'history', 'keepHistory', 'keepOutside', 'deleteScene', 'trashPage', 'moveScene'),
+    ...calls('project', 'state', 'choose', 'create', 'start', 'openRecent', 'close', 'removeRecent', 'edit', 'musicDown', 'putIn', 'swap', 'editParts', 'brand', 'giveBrand', 'takeStep', 'putBack', 'history', 'keepHistory', 'keepOutside', 'deleteScene', 'trashPage', 'moveScene'),
     drop: (files, mayOpen) => call('project:drop', files.map(pathOf), mayOpen),
     onUndoNames: (cb) => follow('project:undoNames', cb),
     onLostEdits: (cb) => follow('project:lostEdits', cb),

@@ -1,4 +1,5 @@
 import type { SceneEdits } from '../viewer/edits'
+import type { ShippedFont } from '../over/fonts'
 import type { OverItem } from '../over/over'
 import type { OverFilm } from '../viewer/effects'
 import type { Audio, Size } from '../viewer/project'
@@ -21,6 +22,8 @@ export type LookJob = {
   audio: Audio[]
   /** By Scene file (editKey): the user's own values and the captions, which the Scene asks for as it opens. */
   given: Record<string, { edits: SceneEdits; captions: object[] }>
+  /** The files of the film's Brand (ADR 0041). */
+  fonts?: ShippedFont[]
   /** Seconds of each Audio file that could be read. */
   lengths: Record<string, number>
 }

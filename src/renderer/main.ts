@@ -25,7 +25,11 @@ import { drawable } from './export/open-scenes'
 import { wireNotes } from './notes/notes-ui'
 import { look, OWN_FILES_TYPE, wirePutIn } from './by-hand/put-in'
 import { wireFiles } from './files/files-ui'
-import { FONTS } from './over/fonts'
+import { brandFonts, fontsWith } from './over/fonts'
+import { captionsOf as brandCaptions } from './brand/brand'
+import { filmBrand, setFilmBrand } from './brand/film-brand'
+import { wireGiveBrand } from './brand/give-brand'
+import { logosOf, toBrand } from './brand/in-film'
 import { isOver, OVER, OVER_PAGE, OVER_STRIP, overClock, overParts, usedOf, withHand } from './over/over'
 import { wireOverEdits } from './over/over-edits'
 import { wireWordsTab } from './over/words-ui'
@@ -288,14 +292,16 @@ async function openProject(dir: string, opened: Project & { name: string }, path
       })
     }).sort((a, b) => a.at - b.at)
   }
+  /** The files of the film's Brand, for the windows that draw it out of sight. Nothing without any. */
+  const ownFonts = () => ((fonts) => (fonts.length ? { fonts } : {}))(brandFonts(filmBrand()))
   const givenNow = (file: string) => JSON.stringify([handEdits.of(file), captionsOf(file)])
   const giveEdits = (href: string) => {
     const { pathname } = new URL(href)
-    if (pathname === OVER_PAGE) return { size: project.size, edits: handEdits.of(OVER), captions: over.items(), fonts: FONTS }
+    if (pathname === OVER_PAGE) return { size: project.size, edits: handEdits.of(OVER), captions: over.items(), fonts: fontsWith(brandFonts(filmBrand())) }
     if (!pathname.startsWith('/project/')) return
     const file = decodeURIComponent(pathname.slice('/project/'.length))
-    // The fonts only for captions with a look: a Scene of an older film gets nothing new.
-    return { size: project.size, edits: handEdits.of(file), captions: captionsOf(file), ...(readCaptionStyle(project.captions)?.look && { fonts: FONTS }) }
+    // The fonts only for captions with a look or a Brand: a Scene of an older film gets nothing new.
+    return { size: project.size, edits: handEdits.of(file), captions: captionsOf(file), ...((readCaptionStyle(project.captions)?.look || filmBrand()) && { fonts: fontsWith(brandFonts(filmBrand())) }) }
   }
   // The picture of a join, or one drawn ahead, over the pages (#107, ADR 0025).
   const joined = $('stage-join') as HTMLCanvasElement
@@ -562,7 +568,7 @@ async function openProject(dir: string, opened: Project & { name: string }, path
     state: (file) => {
       const slot = slots.get(file)
       if (!slot || slot.error || slot.total === undefined) return
-      return { v: slot.v, given: JSON.stringify({ edits: handEdits.of(file), captions: captionsOf(file), ground: getComputedStyle(stage).backgroundColor }) }
+      return { v: slot.v, given: JSON.stringify({ edits: handEdits.of(file), captions: captionsOf(file), ground: getComputedStyle(stage).backgroundColor, ...ownFonts() }) }
     },
     now: () => {
       const loop = tl.range.loop()
@@ -736,6 +742,7 @@ async function openProject(dir: string, opened: Project & { name: string }, path
   // Things over the film, put in and taken out by hand (ADR 0031).
   const overEdits = wireOverEdits({
     size: project.size,
+    platforms: () => project.platforms ?? [],
     entries: () => project.over ?? [],
     items: over.items,
     saved: () => handEdits.saved(OVER),
@@ -799,6 +806,7 @@ async function openProject(dir: string, opened: Project & { name: string }, path
       void files.refresh()
       return says
     },
+    logo: overEdits.logo,
   })
   /** Another clip or photo in the place of the one Strip `index` shows (ADR 0031). */
   const swapClip = (index: number, what: File[] | Picked | string) =>
@@ -1040,7 +1048,7 @@ async function openProject(dir: string, opened: Project & { name: string }, path
     say: teller(),
   })
   $('captions').hidden = false
-  wireWordsTab({
+  const wordsTab = wireWordsTab({
     add: (look) => overEdits.look(look),
     picture: () => void kapecut.footage.pick('footage').then((picked) => picked && putting.diskOver(picked), (e) => say(errorText(e))),
   })
@@ -1188,7 +1196,7 @@ async function openProject(dir: string, opened: Project & { name: string }, path
       const small = Math.min(1, sharp ? wide / w : Math.sqrt(SMALL_ONE / (w * h)))
       const ask = (scale: number) => kapecut.ahead.draw({
         file, v: slot.v, at: sceneTime, piece: AT_WORK, quick: true, size: project.size, fps: project.fps, scale,
-        given: { edits: handEdits.of(file), captions: captionsOf(file), ground: getComputedStyle(stage).backgroundColor },
+        given: { edits: handEdits.of(file), captions: captionsOf(file), ground: getComputedStyle(stage).backgroundColor, ...ownFonts() },
       })
       const page = slot.v + (sharp ? 0.5 : 0)
       let answer = oneSize.has(page + file) ? null : await ask(small)
@@ -1428,6 +1436,8 @@ async function openProject(dir: string, opened: Project & { name: string }, path
   }
   const files = wireFiles({
     dir,
+    logos: () => logosOf(filmBrand()),
+    putLogo: (file) => void putting.logo(file),
     scenes: pages.files,
     audio: () => project.audio.map((a) => a.file),
     place: (file) => inTurn(() => place(file)),
@@ -1560,7 +1570,35 @@ async function openProject(dir: string, opened: Project & { name: string }, path
 
   pages.onShow(({ scene }) => scenes.mark(scene))
 
-  const reread = () => (void queueSave('edits.json'), queueSave('project.json'))
+  // The film's own Brand (ADR 0041): what the user picks from has it first, and the pages can load its fonts.
+  const readBrand = async () => {
+    const next = await kapecut.project.brand().catch((e) => void say(`The brand of this film cannot be used. ${errorText(e)}`)) ?? null
+    if (JSON.stringify(next) === JSON.stringify(filmBrand())) return
+    setFilmBrand(next)
+    over.again()
+    showBrand()
+    void files.refresh()
+    await queueSave('brand/brand.json') // each page loads its fonts as it opens
+  }
+  const showBrand = () => (captionsTab.brand(), wordsTab.brand(), around.again(), giving.draw())
+  const GIVE = 'Use a brand' // one step for Undo, of up to three files
+  const giving = wireGiveBrand({
+    there: () => ({ over: over.items().some((i) => i.kind === 'words' || i.kind === 'shape'), captions: !!project.captions }),
+    paused: () => !may.work(),
+    say: teller(),
+    async give(id, change) {
+      const hold = crypto.randomUUID()
+      await kapecut.project.giveBrand(id, GIVE, hold)
+      await readBrand()
+      const brand = filmBrand()
+      if (!brand || !change) return
+      await over.there()
+      const edits = toBrand(withHand(over.items(), handEdits.saved(OVER), project.size), brand, project.size)
+      if (Object.keys(edits).length) await saveHandEdit(GIVE, { [OVER]: edits }, hold)
+      if (project.captions) await saveEdit(GIVE, { captions: { ...project.captions, ...brandCaptions(brand) } }, hold)
+    },
+  })
+  const reread = () => (void readBrand(), void queueSave('edits.json'), queueSave('project.json'))
   wireUndo({ paused: () => !may.work(), inTurn: scenes.inTurn, changed: () => (live.hand(), reread()), say: teller() })
   wireTools()
   wireHandLost({ inTurn: scenes.inTurn, changed: reread, say: teller() })
@@ -1575,6 +1613,7 @@ async function openProject(dir: string, opened: Project & { name: string }, path
     await reload(pages.lay(project.scenes), first ? carried.nothing(firstThings()) : undefined)
   })
   void filmOpen.then(() => carried.read(pages.files()), () => {}) // what each page draws now, to tell what a save changes
+  void filmOpen.then(readBrand, () => {}) // says why, when it is damaged
   void filmOpen.then(notes.resume, () => {}) // a queue that failed says so itself
   void filmOpen.then(isThere, isThere)
   void filmThere.then(() => (document.documentElement.dataset.there = ''))
@@ -1627,6 +1666,7 @@ async function openProject(dir: string, opened: Project & { name: string }, path
   onSaved('film', ({ file, what, by, drawn }) => {
     // Notes never change a Scene. Main sends notes.json only when someone else (Claude) wrote it.
     if (what === 'notes') return void notes.reload().then((done) => live.saved(file, done))
+    if (file.startsWith('brand/')) void readBrand()
     isScene.delete(file) // here, as a newer save may overtake this refresh before it looks for Scenes
     void files.refresh(file) // a file added, changed or deleted
     if (file === '.kapecut/footage.json') void music.reread()
@@ -1647,7 +1687,7 @@ async function openProject(dir: string, opened: Project & { name: string }, path
       const given = Object.fromEntries([...new Set(project.scenes.map(fileOf))].map((file) => [editKey(file), { edits: handEdits.saved(file), captions: captionsOf(file) }]))
       const lengths = Object.fromEntries(project.audio.map(({ file }) => [file, lengthOfSound(file)]).filter(([, s]) => s !== undefined)) as Record<string, number>
       looking = true
-      return look({ size: project.size, fps: project.fps, platforms: project.platforms ?? [], strips: pages.states(project.scenes), effects: project.effects ?? [], over: { items: over.items(), edits: handEdits.saved(OVER) }, audio: project.audio, given, lengths }).finally(() => (looking = false))
+      return look({ size: project.size, fps: project.fps, platforms: project.platforms ?? [], strips: pages.states(project.scenes), effects: project.effects ?? [], over: { items: over.items(), edits: handEdits.saved(OVER) }, audio: project.audio, given, lengths, ...ownFonts() }).finally(() => (looking = false))
     }
     return pages.layout.rows().map(({ file, start }): FilmList[number] => {
       const edits = handEdits.saved(file)
@@ -2175,6 +2215,7 @@ state
     if (project === undefined) void readProject(current).catch((e) => showError(errorText(e), 'Project error', projectFix(errorText(e)))) // now that it is known who mends it
     if (project === SET_UP) return showSetUp(current!, run, live)
     if (project && 'begun' in project) return showSetUp(current!, run, live, project.begun, await kapecut.brief.get().catch(() => null))
+    if (project) setFilmBrand(await kapecut.project.brand().catch(() => null)) // before any page asks for its fonts
     if (project) return openProject(current!, project, { session, skill }, live, run).catch((e) => showError(errorText(e), 'Project error'))
     if (project === null) {
       if (await home.show().catch(() => false)) return

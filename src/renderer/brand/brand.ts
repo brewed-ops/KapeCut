@@ -17,6 +17,8 @@ export type Brands = { all: (Brand & { id: string })[]; broken: { id: string; na
 /** What the user may set by hand. headline, text: a font KapeCut has. */
 export type BrandChange = Partial<Pick<Brand, 'name' | 'colours' | 'captions'>> & { [R in FontRole]?: string }
 
+/** Where a film keeps its own copy. */
+export const FILM_BRAND = 'brand'
 export const MOST_COLOURS = 6
 const MB = 2 ** 20
 /** Bytes. */

@@ -1,7 +1,10 @@
 import { kapecut } from '../bridge'
 import { $ } from '../dom'
 import { icon } from '../icons'
-import { FAMILIES, loadHere } from '../over/fonts'
+import { brandColours, fillFonts, filmBrand, inCss } from '../brand/film-brand'
+import { captionsOf } from '../brand/brand'
+import { captionsBegin } from '../brand/in-film'
+import { brandFonts, FAMILIES, loadHere } from '../over/fonts'
 import { drawCaption } from '../viewer/edits'
 import { halfId, LOOKS, readStyle, type CaptionLook, type LineFix } from './captions'
 import { captionsNow, onCaptions } from './captions-ui'
@@ -49,12 +52,15 @@ export function wireCaptionsTab(o: {
     const now = raw()
     if (o.paused()) return o.say('Change the film once the Export is done')
     if (now) return (last = now), void o.set('Captions off', null)
-    void Promise.resolve(o.set('Captions on', { look: 'lit', ...last })).then(async () => {
+    void Promise.resolve(o.set('Captions on', captionsBegin(filmBrand(), last))).then(async () => {
       if (captionsNow()?.waits) await kapecut.captions.begin()
     })
   })
   const says = make('p', { className: 'captions-says' })
   const more = make('div', { className: 'captions-more' })
+
+  /** The Brand's font and colours, which every look has in its film. */
+  const ofBrand = () => ((brand) => (brand ? captionsOf(brand) : {}))(filmBrand())
 
   // The looks, each with a moving preview by the code that draws the film.
   const wall = make('div', { className: 'look-wall', role: 'group', ariaLabel: 'Look of the captions' })
@@ -68,7 +74,7 @@ export function wireCaptionsTab(o: {
     const words = SAMPLE.map((_, i) => [0.1 + i * 0.4, 0.5 + i * 0.4])
     let began = 0
     const draw = (t: number) => {
-      const { color, ground, accent, font, weight } = readStyle({ ...raw(), look: look || undefined, lines: undefined }) ?? readStyle({ look: look || undefined })!
+      const { color, ground, accent, font, weight } = readStyle({ ...(raw() ?? ofBrand()), look: look || undefined, lines: undefined }) ?? readStyle({ look: look || undefined })!
       g.resetTransform()
       g.clearRect(0, 0, 240, 160)
       drawCaption(g, 1, { ...(look && { look, weight }), text: SAMPLE.join(' '), from: 0, to: 2, words, x: 10, y: 20, w: 220, h: 120, size: 36 * Math.min(1.4, look ? LOOKS[look].size : 1), turn: 0, opacity: 1, color, ground, accent, font }, t)
@@ -81,11 +87,12 @@ export function wireCaptionsTab(o: {
     }
     const play = () => void (STILL.matches || began || ((began = performance.now()), requestAnimationFrame(step)))
     for (const type of ['pointerenter', 'focus']) tile.addEventListener(type, play)
-    tile.addEventListener('click', () => change('Look of the captions', { look: look || undefined, color: undefined, ground: undefined, accent: undefined, font: undefined }))
+    tile.addEventListener('click', () => change('Look of the captions', { color: undefined, ground: undefined, accent: undefined, font: undefined, ...ofBrand(), look: look || undefined }))
     wall.append(tile)
     return { look, tile, draw }
   })
-  void Promise.all(FAMILIES.map((f) => document.fonts.load(`700 40px "${f}"`).catch(() => {}))).then(() => tiles.forEach((t) => t.draw(1)))
+  const ready = (families: string[]) => void Promise.all(families.map((f) => document.fonts.load(`700 40px "${f}"`).catch(() => {}))).then(() => tiles.forEach((t) => t.draw(1)))
+  ready(FAMILIES)
 
   const places = make('div', { className: 'kinds', role: 'group', ariaLabel: 'Place of the captions' })
   const placeOf = (['high', 'middle', 'low'] as const).map((at) => {
@@ -103,12 +110,16 @@ export function wireCaptionsTab(o: {
   const size = Object.assign(make('input', { type: 'range', min: '0.6', max: '1.6', step: '0.05' }), { ariaLabel: 'Size of the captions' })
   size.addEventListener('change', () => change('Size of the captions', { size: size.valueAsNumber }))
   const font = make('select', { ariaLabel: 'Font of the captions' })
-  font.append(make('option', { value: '', textContent: 'As the look has it' }), ...FAMILIES.map((f) => make('option', { value: f, textContent: f })))
-  font.addEventListener('change', () => change('Font of the captions', { font: font.value || undefined }))
+  const fill = fillFonts(font, [make('option', { value: '', textContent: 'As the look has it' })])
+  fill()
+  font.addEventListener('change', () => change('Font of the captions', { font: font.value ? inCss(font.value) : undefined }))
   const colour = (name: string, key: 'color' | 'accent' | 'ground') => {
     const el = make('input', { type: 'color', ariaLabel: `${name}, colour of the captions` })
     el.addEventListener('change', () => change('Colour of the captions', { [key]: el.value }))
-    return { key, el, label: field(name, el) }
+    const own = brandColours(() => (raw() ? readStyle(raw())![key] : undefined), (hex) => change('Colour of the captions', { [key]: hex }))
+    const label = field(name, el)
+    el.before(own.el)
+    return { key, el, own, label }
   }
   const colours = [colour('Letters', 'color'), colour('Said now', 'accent'), colour('Box or edge', 'ground')]
   const fields = make('div', { className: 'captions-fields' })
@@ -186,8 +197,9 @@ export function wireCaptionsTab(o: {
     for (const { look, tile, draw } of tiles) (tile.setAttribute('aria-pressed', String((style.look ?? '') === look)), draw(1))
     for (const { at, el } of placeOf) el.setAttribute('aria-pressed', String((style.at ?? 'low') === at))
     if (document.activeElement !== size) size.value = String(style.scale)
-    font.value = FAMILIES.find((f) => f === now.font) ?? ''
-    for (const { key, el } of colours) if (document.activeElement !== el) el.value = style[key]
+    fill()
+    font.value = [...font.options].find((f) => inCss(f.value) === now.font)?.value ?? ''
+    for (const { key, el, own } of colours) (own.update(), document.activeElement === el || (el.value = style[key]))
     title.hidden = !lines.length
     const key = JSON.stringify(lines)
     if (key === shown) return
@@ -197,9 +209,16 @@ export function wireCaptionsTab(o: {
     list.replaceChildren(...lines.map((line, i) => rowOf(line, lines[i + 1])))
     if (at >= 0) list.children[Math.min(at, list.children.length - 1)]?.querySelector<HTMLElement>('input')?.focus({ preventScroll: true })
   }
+  /** The film has another Brand, or none any more. */
+  const brand = () => {
+    const own = brandFonts(filmBrand())
+    loadHere(own)
+    draw()
+    ready(own.map((f) => f.family))
+  }
   onCaptions(draw)
-  draw()
-  return { draw, /** Marks the line that is on screen at Project time t. */ at(t: number) {
+  brand()
+  return { draw, brand, /** Marks the line that is on screen at Project time t. */ at(t: number) {
     const all = [...list.children] as HTMLElement[]
     const on = all.filter((li) => Number(li.dataset.at) <= t + 1e-6).length - 1
     all.forEach((li, i) => li.toggleAttribute('data-now', i === on))

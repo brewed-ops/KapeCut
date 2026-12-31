@@ -35,12 +35,13 @@ import { EDIT_ROLES, menuTemplate, type EditRole, type MenuModel } from './menu'
 import { addRecent, RECENT, recentProjects, removeRecent } from './recent-projects'
 import { handleHome } from './home/home-ipc'
 import { handleBrands } from './brand/brand-ipc'
+import { brandOf } from './brand/files'
 import { readActivity } from './activity-file'
 import { ACTIVITY } from '../renderer/crew/activity'
 import { ownNotesWrite, writeNoteImage, writeNotes } from './notes-files'
 import { ownCopy, ownLanded, ownWrite } from './owned-writes'
 import { withAddress } from './own-page'
-import { closeUndoList, copyIn, deleteScene, keepOutside, listFiles, lookOutside, lostEdits, moveScene, openUndoList, putBack, putIn, swapClip, readDrop, saveEdit, saveHandEdit, takeStep, trashPage, undoNames } from './project-files'
+import { closeUndoList, copyIn, deleteScene, giveBrand, keepOutside, listFiles, lookOutside, lostEdits, moveScene, openUndoList, putBack, putIn, swapClip, readDrop, saveEdit, saveHandEdit, takeStep, trashPage, undoNames } from './project-files'
 import { filmsFolder } from './films-folder'
 import { newFolder, startProject } from './new-project'
 import { changeBrief, readBrief, saved } from './brief'
@@ -447,6 +448,13 @@ function handleProjectFiles() {
   handle('project:editParts', async (_e, edit: unknown) => {
     if (exporting()) throw new Error('Change the Parts once the Export is done')
     return saveHandEdit(await dir(), edit)
+  })
+  handle('project:brand', () => (projectDir ? brandOf(projectDir) : null))
+  handle('project:giveBrand', async (_e, id: unknown, name: unknown, hold: unknown) => {
+    if (exporting()) throw new Error('Change the film once the Export is done')
+    if (typeof name !== 'string' || !name || name.length > 60 || typeof hold !== 'string') throw new Error('That is not an edit KapeCut can make')
+    const project = await dir()
+    return giveBrand(project, name, () => brands.giveTo(project, id), hold)
   })
   handle('project:lostEdits', () => (projectDir ? lostEdits(projectDir) : []))
   handle('project:keepOutside', async () => keepOutside(await dir()))

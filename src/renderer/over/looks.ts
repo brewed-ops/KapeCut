@@ -39,6 +39,11 @@ export const SHAPE_LOOKS: Look[] = [
 
 export const LOOKS = [...WORD_LOOKS, ...SHAPE_LOOKS]
 
+const WEIGHTS: Record<string, number> = { 'Archivo Black': 400, 'League Gothic': 400, 'Young Serif': 400, Grandstander: 400, 'Geist Mono': 500, 'Libre Caslon': 500 } // the weight each is made in; the others can be heavier
+export const canBeBold = (font: string) => !(font in WEIGHTS)
+/** What a font KapeCut has is written in at first. */
+export const weightOf = (font: string) => WEIGHTS[font] ?? 700
+
 /** The values that make a look; its place, its words and its times are the user's. */
 export const LOOK_KEYS = ['font', 'weight', 'caps', 'align', 'form', 'color', 'ground', 'accent', 'edge', 'edgew', 'shadow', 'round', 'in', 'out', 'inlen', 'outlen', 'size'] as const
 
