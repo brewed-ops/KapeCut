@@ -1,0 +1,50 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="UTF-8" />
+    <title>Nearer</title>
+    <style>html, body { margin: 0; } canvas { display: block; }</style>
+  </head>
+  <body>
+    <canvas id="c" width="1920" height="1080"></canvas>
+    <script src="../kc-parts.js"></script>
+    <script src="../figure.js"></script>
+    <script src="../motion.js"></script>
+    <script src="../train.js"></script>
+    <script>
+      const { g, tall } = night.page()
+      const { stand, box, told } = night
+      window.ready = night.load('city', 'tunnel', 'carriage', 'blind', 'visitor', 'eyes', 'seat0', 'lantern', 'switch', 'shadow')
+      window.TOTAL = 3.12
+      window.EVENTS = [{ name: 'a face at the glass', t: 1.2 }]
+      const ACT = {
+        // seconds, sideways, up and down, lean, how deep the knees go
+        move: [[-1.53, 6, 0, 9, 2], [0.15, 8, 0, 11, 3], [1.24, -35, 0, -16, 23], [2.14, -41, 0, -15, 19], [3.24, 12, 0, 17, 0]],
+        // seconds, where the eyes go (-1 to 1), turn of the head
+        eyes: [[-0.26, 0.61, 0, 0], [1.09, 1, -0.71, -0.11], [3.74, 0.82, 0.28, 0.06]],
+        // seconds, the free hand from the feet
+        far: [[-0.96, 80, -261], [1.39, 70, -377], [2.74, 78, -253], [3.83, 193, -395]],
+        mood: [[-1.26, 'focus'], [1.06, 'shock'], [2.97, 'focus'], [5.04, 'worry']],
+        blink: [1.12, 2.92],
+        // seconds, lamp light on the edge, wind
+        air: [[-1.53, 0.87, -0.257], [0.15, 0.7, 0.442], [1.24, 0.08, 0.391], [2.14, 0.13, 0.012], [3.24, 0.71, -0.431]],
+      }
+      // the lamp: seconds, sideways, up and down, turn, light
+      const LAMP = [[-1.53, 7, -35, -0.068, 0.87], [0.15, 29, -2, 0.117, 0.7], [1.24, -19, 20, 0.104, 0.08], [2.14, -61, 2, 0.003, 0.13], [3.24, 17, 5, -0.114, 0.71]]
+      // who runs outside: seconds, sideways, how far down, how much there is of them
+      const OUTSIDE = [[-1.26, 0, 420, 0], [0.74, 0, 433, 0], [1.24, -28, 14, 1], [2.74, 16, 0, 1], [4.74, 0, 10, 1]]
+      window.renderAt = kcParts(
+        [
+          { id: 'shot-1', lane: 'camera', label: 'the whole car', from: 0, to: 1.29, see: [821, 371], zoom: 1.09, go: { see: [840, 355], zoom: 1.286 }, narrow: { see: [880, 330], zoom: 1.02, go: { see: [900, 330], zoom: 1.12 } } },
+          { id: 'shot-2', lane: 'camera', label: 'what is outside', from: 1.29, to: 2.35, see: [1181, 281], zoom: 3.05, go: { see: [1163, 265], zoom: 3.599 }, narrow: { see: [1172, 330], zoom: 2.0, go: { see: [1160, 310], zoom: 2.3 } } },
+          { id: 'shot-3', lane: 'camera', label: 'his face', from: 2.35, see: [590, 346], zoom: 2.96, go: { see: [609, 330], zoom: 3.493 }, narrow: { see: [600, 360], zoom: 2.3, go: { see: [612, 345], zoom: 2.6 } } },
+          { id: 'sol', lane: 'layout', label: 'the conductor', from: 0, ...stand(620) },
+          { id: 'lamp', lane: 'layout', label: 'the lamp', from: 0, ...box(520, 570, 100, 140) },
+          { id: 'told-1', lane: 'type', text: 'They did not get tired.', from: 0.3, to: 1.7, ...told(), color: '#fdfaf0' },
+          { id: 'told-2', lane: 'type', text: 'They got nearer.', from: 1.86, to: 3.06, ...told(), color: '#fdfaf0' },
+        ],
+        (t, p) => train.draw(g, t, p, { ride: 7.26, act: ACT, lamp: LAMP, outside: train.seen(OUTSIDE, t) }),
+      )
+    </script>
+  </body>
+</html>

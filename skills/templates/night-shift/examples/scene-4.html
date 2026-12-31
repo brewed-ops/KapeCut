@@ -1,0 +1,53 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="UTF-8" />
+    <title>The shade</title>
+    <style>html, body { margin: 0; } canvas { display: block; }</style>
+  </head>
+  <body>
+    <canvas id="c" width="1920" height="1080"></canvas>
+    <script src="../kc-parts.js"></script>
+    <script src="../figure.js"></script>
+    <script src="../motion.js"></script>
+    <script src="../train.js"></script>
+    <script>
+      const { g, tall } = night.page()
+      const { stand, box, told } = night
+      window.ready = night.load('city', 'tunnel', 'carriage', 'blind', 'visitor', 'eyes', 'seat0', 'lantern', 'switch', 'shadow')
+      window.TOTAL = 5.3
+      window.EVENTS = [{ name: 'the shade comes down', t: 0.96 }, { name: 'three knocks', t: 5.1 }]
+      const ACT = {
+        // seconds, sideways, up and down, lean, how deep the knees go
+        move: [[-0.98, -41, 0, -15, 19], [0.12, 12, 0, 17, 0], [0.81, 46, 0, 27, 8], [1.26, 44, 0, 29, 17], [2.23, 4, 0, 2, 20], [3.72, -31, 0, -8, 13], [5.62, -28, 0, 0, 7]],
+        // seconds, where the eyes go (-1 to 1), turn of the head
+        eyes: [[-2.03, 1, -0.71, -0.11], [0.62, 0.82, 0.28, 0.06], [2.62, -0.25, 0.2, 0.13], [5.62, -0.32, 0.3, 0.05]],
+        // seconds, the free hand from the feet
+        far: [[-0.38, 78, -253], [0.71, 193, -395], [1.11, 192, -389], [2.1, 32, -373], [4.62, 59, -265], [7.22, 59, -280]],
+        mood: [[-0.15, 'focus'], [1.92, 'worry'], [4.82, 'calm'], [6.81, 'worry']],
+        blink: [1.36, 2.0, 3.82, 4.62, 4.85],
+        // seconds, lamp light on the edge, wind
+        air: [[-0.98, 0.13, 0.012], [0.12, 0.71, -0.431], [0.81, 0.74, -0.481], [1.26, 0.59, -0.392], [2.23, 0.46, 0.021], [3.72, 0.39, 0.49], [5.62, 0.42, -0.141]],
+      }
+      // the lamp: seconds, sideways, up and down, turn, light
+      const LAMP = [[-0.98, -61, 2, 0.003, 0.13], [0.12, 17, 5, -0.114, 0.71], [0.81, 62, 6, -0.128, 0.74], [1.26, 42, 19, -0.104, 0.59], [2.23, 50, -30, 0.006, 0.46], [3.72, 19, -45, 0.13, 0.39], [5.62, 15, -46, -0.037, 0.42]]
+      // who runs outside: seconds, sideways, how far down, how much there is of them
+      const OUTSIDE = [[-0.38, 16, 0, 1], [1.62, 0, 10, 1], [2.62, 0, 100, 0], [9.62, 0, 100, 0]]
+      // the shade: -501 is up, -4 is down
+      const SHADE = [[-10.38, -501], [0.74, -501], [1.17, -4], [1.27, -18], [1.47, -4], [9.62, -4]]
+      const KNOCK = [4.72, 4.92, 5.12]
+      window.renderAt = kcParts(
+        [
+          { id: 'shot-1', lane: 'camera', label: 'he pulls the shade', from: 0, to: 1.0, see: [767, 427], zoom: 2.38, go: { see: [749, 411], zoom: 2.808 }, narrow: { see: [770, 420], zoom: 1.6, go: { see: [760, 410], zoom: 1.8 } } },
+          { id: 'shot-2', lane: 'camera', label: 'the whole car', from: 1.0, to: 2.72, see: [803, 448], zoom: 1.12, go: { see: [822, 432], zoom: 1.322 }, narrow: { see: [800, 330], zoom: 1.02, go: { see: [820, 330], zoom: 1.12 } } },
+          { id: 'shot-3', lane: 'camera', label: 'he breathes out', from: 2.72, see: [580, 415], zoom: 1.95, go: { see: [562, 399], zoom: 2.301 }, narrow: { see: [590, 420], zoom: 1.6, go: { see: [590, 410], zoom: 1.8 } } },
+          { id: 'sol', lane: 'layout', label: 'the conductor', from: 0, ...stand(620) },
+          { id: 'lamp', lane: 'layout', label: 'the lamp', from: 0, ...box(520, 570, 100, 140) },
+          { id: 'told-1', lane: 'type', text: 'So I pulled the shade.', from: 0.25, to: 1.9, ...told(), color: '#fdfaf0' },
+          { id: 'told-2', lane: 'type', text: 'Good.', from: 3.6, to: 4.8, ...told(), color: '#fdfaf0' },
+        ],
+        (t, p) => train.draw(g, t, p, { ride: 10.38, act: ACT, lamp: LAMP, outside: train.seen(OUTSIDE, t), blind: night.read(SHADE, t)[0], knock: KNOCK }),
+      )
+    </script>
+  </body>
+</html>
