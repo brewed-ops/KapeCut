@@ -122,7 +122,7 @@ test('after an Export the header names the file and its button opens the folder 
     const shots = process.env.KAPECUT_WALK
     if (shots) mkdirSync(shots, { recursive: true })
     for (const [platform, label] of [['darwin', 'Show in Finder'], ['win32', 'Show in folder']]) // each has its own window buttons in the header
-      for (const [theme, width, height] of [['dark', 1280, 800], ['light', 1280, 800], ['light', 1000, 600], ['dark', 1000, 600]] as const)
+      for (const [theme, width, height] of [['dark', 1440, 900], ['dark', 1280, 800], ['light', 1280, 800], ['light', 1000, 600], ['dark', 1000, 600]] as const)
         for (const film of ['long', 'New video']) {
           const where = `${film} ${platform} ${theme} ${width}`
           await page.setViewportSize({ width, height })

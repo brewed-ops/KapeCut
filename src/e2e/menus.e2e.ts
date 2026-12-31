@@ -373,6 +373,32 @@ test('the shortcuts run their commands, and none fires while typing', async () =
   }
 })
 
+test('an open menu lies over the panels and their edges: each item takes the press', async () => {
+  const dir = project()
+  writeFileSync(join(dir, 'project.json'), JSON.stringify({ name: 'Menus', size: { w: 192, h: 108 }, fps: 30, scenes: ['a.html'] })) // wide: the edge of the Library is under the menus
+  const { app, page } = await launch({ project: dir })
+  try {
+    for (const [width, height] of [[1000, 600], [1440, 900]]) {
+      await page.setViewportSize({ width, height })
+      for (const menu of ['File', 'Edit', 'Clip', 'Sound', 'Crew']) {
+        const list = await open(page, menu)
+        const under = await list.locator(':scope > button').evaluateAll((all) =>
+          all.flatMap((el) => {
+            const r = el.getBoundingClientRect()
+            const across = Array.from({ length: Math.floor(r.width / 3) }, (_, i) => document.elementFromPoint(r.left + 1 + i * 3, r.top + r.height / 2))
+            return r.bottom < innerHeight && across.some((on) => on && !el.contains(on)) ? [el.textContent] : []
+          }),
+        )
+        expect(under, `${menu} ${width}`).toEqual([])
+        await page.keyboard.press('Escape')
+      }
+    }
+  } finally {
+    await app.close()
+    cleanUp(dir)
+  }
+})
+
 test('a long Export message shares the header with the menus: Export stays in the window, the Project name on screen', async () => {
   const dir = project()
   const { app, page } = await launch({ project: dir })

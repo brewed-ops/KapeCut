@@ -139,7 +139,7 @@ body:has(.files.dropping) header { -webkit-app-region: no-drag; }
   header #export-status:not(:empty) { min-width: 72px; } /* the Crew's dock and Windows' buttons leave the Project's name no room otherwise */
   #menus > .menu > button { padding-inline: var(--control-gap); }
 }
-/* Narrower than the window goes by itself: what the menus have too gives way, so the header is never wider than the window. */
+/* Narrower than the window goes by itself: these give way, so the header is never wider than the window. */
 @media (width < 980px) { :is(#your-crew, #whats-new) { display: none !important; } }
 .win-buttons { align-self: center; display: flex; gap: 2px; } /* caption buttons sit nearly touching, like the OS's own */
 .win-buttons button { width: calc(var(--control-h-icon) + 8px); /* caption buttons run wider than tall */ height: var(--control-h-icon); display: grid; place-items: center; padding: 0; border: 0; border-radius: 8px; background: none; color: var(--muted); cursor: pointer; }
@@ -178,7 +178,7 @@ iframe.export { position: fixed; top: 0; left: 0; border: 0; visibility: hidden;
 #menus > .menu > button { padding: 0 var(--control-pad-x-small); color: var(--muted); }
 #menus > .menu > button:is(:hover, [aria-expanded='true']) { background: var(--panel-2); color: var(--text); }
 #menus button:focus-visible { outline: 1.5px solid var(--accent); outline-offset: -1.5px; }
-#menus :is(.drop, .list) { position: absolute; z-index: 2; min-width: 220px; padding: 6px; background: linear-gradient(var(--panel-2) 0 0), var(--bg); /* solid where a theme's panels are not */ border: 1.5px solid var(--frame); border-radius: 12px; box-shadow: var(--shadow); }
+#menus :is(.drop, .list) { position: absolute; z-index: 4; /* over the panels' edges */ min-width: 220px; padding: 6px; background: linear-gradient(var(--panel-2) 0 0), var(--bg); /* solid where a theme's panels are not */ border: 1.5px solid var(--frame); border-radius: 12px; box-shadow: var(--shadow); }
 #menus .drop { top: calc(100% + 8px); left: 0; max-height: calc(100dvh - 52px); } /* 52px: where it opens, and a gap under it */
 #menus :is(.drop, .list) { overflow: auto; scrollbar-width: thin; scrollbar-color: var(--frame) transparent; }
 #menus .list { position: fixed; max-width: 320px; max-height: 50dvh; } /* fixed, or a menu that scrolls would cut it off; menus-ui.ts puts it beside its item */

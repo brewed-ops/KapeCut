@@ -56,7 +56,7 @@ test('a film with everything on it is exported at 720p as it was seen, goes all 
   const errors: string[] = []
   const speech = await standInSpeech()
   const { app, page } = await launch({ project: dir, env: speech.env, waitForExport: false, onLaunch: answerSave(out) })
-  page.setDefaultTimeout(8_000)
+  page.setDefaultTimeout(30_000) // a computer without a graphics card draws a picture of this film for seconds
   const strip = (i: number) => page.locator('#strips > *').nth(i)
   const sound = (name: string) => read().audio.find((a: { file: string; of?: string }) => (a.of ?? a.file).includes(name))
   try {
