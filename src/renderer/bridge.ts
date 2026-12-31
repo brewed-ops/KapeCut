@@ -27,6 +27,7 @@ import type { Brief } from './new-project/brief'
 import type { Study } from './new-project/teardown'
 import type { Reference } from './style/reference'
 import type { ListedTemplate, Style } from './style/template'
+import type { Voice, VoiceNow } from './voice/voice'
 import type { TimeShift } from './timeline/strip-edits'
 import type { EditChanges } from './viewer/edits'
 import type { Audio, Project, SceneEntry } from './viewer/project'
@@ -151,6 +152,19 @@ export type Bridge = {
   brief: {
     get(): Promise<Brief | null>
     set(told: { [K in 'way' | 'notes' | 'captions']?: Brief[K] }): Promise<void>
+  }
+  /** Who speaks the film (ADR 0030). The page never sees the key of the user's account, and no call of it uses a character. */
+  voice: {
+    /** What is picked, and the voices of the account, which is asked for them. */
+    look(): Promise<VoiceNow>
+    /** Keeps it for this Project and for the next one. */
+    pick(voice: Voice): Promise<void>
+    /** The sample the account has of one of its voices, an MP3. */
+    sample(id: string): Promise<Uint8Array>
+    /** Has the user put in the key of their account, or take it out. Resolves once that is over: whether one was taken. */
+    key(): Promise<boolean>
+    /** Opens the page of the service where a voice is made. */
+    page(): Promise<void>
   }
   /** The study of the video to follow (#117, ADR 0019): measured, then described by the user's Agent. One at a time, only for a button
    *  the user pressed. What is found is kept as it comes, and a start goes on from there. */

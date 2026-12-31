@@ -8,10 +8,13 @@ import { agyLives } from './agents'
 import { waitingAsk } from './film/files'
 import { askPage } from './film/page'
 import { handleConnect } from './connect-bridge'
-import { tryKey, type Fetch } from './key/chat'
+import { Refused, tryKey, type Fetch } from './key/chat'
 import { toolsFor } from './key/files'
-import { keyStore } from './key/store'
+import { keyStore, type Box } from './key/store'
 import { keyWindow } from './key/window'
+import { elevenLabs, NoVoice } from './voice/elevenlabs'
+import { filmVoice } from './voice/film-voice'
+import { handleVoice, type VoiceKey } from './voice-bridge'
 import { answerInStep, APP_URL, handle, isAppPage, tell } from './app-sender'
 import { handleAhead } from './ahead-window'
 import { fileUnder } from './file-under'
@@ -44,6 +47,7 @@ import { handleStudy } from './study-ipc'
 import { takenSays } from '../renderer/footage/footage'
 import type { News } from '../renderer/bridge'
 import type { Brief } from '../renderer/new-project/brief'
+import type { Voice } from '../renderer/voice/voice'
 import { writeSession } from './session-file'
 import { servePack } from './pack-bridge'
 import { handleTemplates, serveTemplates } from './template-bridge'
@@ -300,6 +304,7 @@ async function checks() {
   return found
 }
 
+let lastVoice: () => Voice | undefined = () => undefined // the one picked last, in Settings
 // No path from the page: notes.json, notes/note-<n>.png, project.json's audio, platforms, markers and Scene lists and edits.json (and their undo) in the open Project, and its file list.
 function handleProjectFiles() {
   const dir = () => projectDir ?? Promise.reject(new Error('No Project open'))
@@ -317,7 +322,10 @@ function handleProjectFiles() {
   // Only these three fields are taken from the page. Main sets the others itself: which video is followed, and whether it was studied.
   handle('brief:set', async (_e, told: unknown) => {
     const { way, notes, captions } = (told ?? {}) as Partial<Brief>
-    await changeBrief(await dir(), { ...(way !== undefined && { way }), ...(notes !== undefined && { notes }) })
+    // The voice picked last speaks a new film too (ADR 0030), until the user picks another
+    const voice = way === 'follow' || way === 'scratch' ? lastVoice() : undefined
+    const speaks = voice && !(await readBrief(await dir()))?.voice
+    await changeBrief(await dir(), { ...(speaks && { voice }), ...(way !== undefined && { way }), ...(notes !== undefined && { notes }) })
     if (typeof captions === 'boolean') await words.answer(captions)
   })
   handle('project:edit', async (_e, edit: unknown) => {
@@ -552,14 +560,38 @@ app.whenReady().then(async () => {
     fileOf: (file) => projectFile(`/${file.split('/').map(encodeURIComponent).join('/')}`),
   })
   const page = askPage(win.webContents, () => agent?.stopping(), exporting)
-  const keys = keyStore(join(app.getPath('userData'), 'api-key.json'), {
+  lastVoice = () => settings.voice
+  const box: Box = {
     // Linux without a key store has only a fixed password, which is as good as plain text.
     ready: async () => (await safeStorage.isAsyncEncryptionAvailable()) && (process.platform !== 'linux' || safeStorage.getSelectedStorageBackend() !== 'basic_text'),
     seal: (text) => safeStorage.encryptStringAsync(text),
     open: async (sealed) => (await safeStorage.decryptStringAsync(sealed)).result,
-  })
+  }
+  const keys = keyStore(join(app.getPath('userData'), 'api-key.json'), box)
   const reach: Fetch = (url, init) => ownSession().fetch(url, init)
+  const typing = { over: win, hidden, dev: switches.ELECTRON_RENDERER_URL, theme: () => settings.theme, ground: () => ground(settings.theme, nativeTheme.shouldUseDarkColors), file: serve }
+  // Who speaks a film (ADR 0030). KAPECUT_VOICE (the tests and a developer's own films): a service on this computer, and a key that no window asks for. It leaves the environment before anything else is started.
+  const spoken = JSON.parse(switches.KAPECUT_VOICE || '{}') as { address?: string; key?: string }
+  delete switches.KAPECUT_VOICE // switches is process.env itself in any build that reads it
+  const voiceKeys = keyStore(join(app.getPath('userData'), 'voice-key.json'), box)
+  const voiceWindow = keyWindow({
+    ...typing,
+    only: 'elevenlabs',
+    store: voiceKeys,
+    try: ({ key }) => labs.speakers(key).then(() => ({ sees: false }), (e) => Promise.reject(e instanceof NoVoice ? new Refused(e.why === 'key' || e.why === 'may' || e.why === 'busy' || e.why === 'offline' ? e.why : 'unknown') : e)),
+    dropped: async () => {},
+  })
+  const voiceKey: VoiceKey = { has: () => !!(spoken.key || voiceKeys.info()), get: async () => spoken.key ?? (await voiceKeys.get())?.key ?? null, ask: () => voiceWindow.ask(false) }
+  const labs = elevenLabs({ key: voiceKey.get, fetch: reach, address: spoken.address })
+  handleVoice({ project: () => projectDir, labs, key: voiceKey, last: lastVoice, keep: (voice) => save({ ...settings, voice }) })
   agent = handleAgent({
+    voice: filmVoice({
+      labs,
+      many: async (says) => (await dialog.showMessageBox(win, { type: 'question', buttons: ['Make the voice', 'Cancel'], defaultId: 0, cancelId: 1, message: 'This film takes a lot of your ElevenLabs account.', detail: says })).response === 0,
+      video: (stop) => tools.ready(stop),
+      heard: words.know,
+      turned: () => tell(contents, 'fileSaved', savedNews('project.json', 'kapecut')!),
+    }),
     key: { has: () => !!keys.info(), get: keys.get, fetch: reach, shrink },
     project: () => projectDir,
     data: app.getPath('userData'),
@@ -581,12 +613,7 @@ app.whenReady().then(async () => {
   studying = handleStudy({ project: () => projectDir, agents: agent, tell: (study) => tell(contents, 'study:news', study), tools: (signal) => (void words.want(), tools.ready(signal)) })
   const pick = (agent?: Settings['agent']) => save({ ...settings, agent }).catch((e) => console.error('[kapecut] could not save which AI is used:', e))
   const keyIn = keyWindow({
-    over: win,
-    hidden,
-    dev: switches.ELECTRON_RENDERER_URL,
-    theme: () => settings.theme,
-    ground: () => ground(settings.theme, nativeTheme.shouldUseDarkColors),
-    file: serve,
+    ...typing,
     store: keys,
     try: (service, sees) => tryKey(service, toolsFor(false), sees, reach, AbortSignal.timeout(3 * 60_000)),
     dropped: async () => settings.agent === 'key' && (await pick()),
@@ -600,7 +627,7 @@ app.whenReady().then(async () => {
     tell: (p) => tell(contents, 'connect:progress', p),
     done: () => hidden || win.isDestroyed() || (win.show(), app.focus({ steal: true })),
   })
-  win.webContents.on('did-navigate', () => void connecting?.stop()) // its dialog went with the page
+  win.webContents.on('did-navigate', () => (voiceWindow.close(), void connecting?.stop())) // its dialog went with the page
   // KAPECUT_PROJECT (set by the e2e tests) wins over the last opened Project.
   const start = [switches.KAPECUT_PROJECT, readRecent()[0]].find(isFolder)
   if (start && start === switches.KAPECUT_PROJECT) known.add(start) // trusted without the question: only a test or a developer can set the variable (switches.ts)

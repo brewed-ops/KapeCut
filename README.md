@@ -23,6 +23,8 @@ New here? Watch the [step by step tutorial](https://www.youtube.com/watch?v=CmYv
    - **From scratch**: say in your own words what it is about. Pick a look, or let your AI pick.
    - **Your files**, for both: photos, a logo, music, clips, fonts. Drop them in, a whole folder too, or add them later in the
      Library. Your AI uses them as they are.
+   - **A voice**, for both: none, your own recording, or a voice of your ElevenLabs account, your own copied one too. Your AI writes
+     the lines, KapeCut has them spoken and sets each Scene to them, with captions. It is remembered for your next film.
 3. **Captions**, if you talk in your clips or in a voice recording. KapeCut asks once.
 4. **Start.** The AI that will do the work is named beside it, and **Change** takes the other one. The first time you sign in on its maker's page. KapeCut never sees your password.
 5. **Watch it being built.** Each part shows up as soon as it is done. KapeCut then checks the film and has your AI put
@@ -99,6 +101,10 @@ Your film is made by your own AI. You pick it when you first press **Start**:
   your own computer, like Ollama or LM Studio. You paste a key that you make on their website, and most are paid per use. Gemini has some free use, in which
   Google may use what you send to improve its products. You type the key in a window of its own, which no film can read. It is kept encrypted by your system and goes to that service only. Where the
   system cannot do that, KapeCut forgets it when you close it. Not every model sees pictures: KapeCut says so before you start.
+
+A film with a voice that KapeCut has made for you needs an account at ElevenLabs, whose plan it uses. KapeCut says how many characters a film takes before it
+uses them, and never pays twice for a line that has not changed. To hear your own voice, make a copy of it on their site: only of your own, or with permission.
+Your key is kept as above, and the lines of the film go to ElevenLabs. **Sound > Voice...** has a finished film spoken ([the details](docs/adr/0030-a-films-voice.md)).
 
 The name beside **Start** and **Ask** says which one is in use, as **Settings > General** does, **Settings > Setup** lists everything KapeCut looks for.
 

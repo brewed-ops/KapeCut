@@ -1,5 +1,5 @@
 import { existsSync } from 'node:fs'
-import { readdir, readFile, rm } from 'node:fs/promises'
+import { readdir, readFile, rm, stat } from 'node:fs/promises'
 import { join } from 'node:path'
 import { PLAN } from '../../renderer/agent/film'
 import { readBrief } from '../brief'
@@ -12,6 +12,7 @@ import { MOST_SEEN } from '../../renderer/footage/footage'
 import { linesOfWords, type Words } from '../../renderer/captions/captions'
 import { nobodySpeaks, wantsCaptions, wordsIn } from '../captions'
 import { fieldsOf, FILM, filmPath, noScenes, putFile, putJson, readJson } from './files'
+import { linesOf } from '../voice/lines'
 import { digestOf, planOf, type Planned } from './plan'
 import { wholeIn } from './whole'
 
@@ -98,10 +99,12 @@ function captionsSay(told: boolean | undefined, voices: { file: string }[], word
 }
 
 /** While the film has no Scenes: takes away what was worked out for an earlier video, or an earlier idea, so no AI follows that. film: the overview of the video to follow
- *  now. When it is the same one its plan stays, with the names the AI gave it. */
+ *  now. When it is the same one its plan stays, with the names the AI gave it. So does one with lines for the voice (ADR 0030) that is newer than what the user told: those may be paid for. */
 export async function dropOldPlan(project: string, film?: object) {
   if (!(await noScenes(project))) return
   if (film && JSON.stringify(await readJson(filmPath(project, 'follow.json'))) === JSON.stringify(film)) return
+  const written = async (file: string) => (await stat(join(project, file)).catch(() => null))?.mtimeMs ?? 0
+  if (linesOf(await readJson(join(project, PLAN))).some((l) => l.line) && (await written(PLAN)) > (await written('.kapecut/brief.json'))) return
   await dropFrom(project, /^follow(-\d+)?\.json$/)
   await rm(join(project, PLAN), { force: true, maxRetries: 5 })
 }

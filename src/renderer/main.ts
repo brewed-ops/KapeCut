@@ -67,6 +67,8 @@ import { wireReference } from './style/reference-ui'
 import { wireTabs } from './panels/tabs'
 import { asChoice, FIRST, saysOf, shapeOf } from './new-project/choice'
 import type { Brief } from './new-project/brief'
+import { SPEAK } from './voice/voice'
+import { pickVoice } from './voice/voice-ui'
 import { wireFollow } from './new-project/follow-ui'
 import { wireNewProject } from './new-project/new-project-ui'
 import { wireStudy } from './new-project/study-ui'
@@ -1518,6 +1520,7 @@ function showSetUp(dir: string, run: RunOf, live: ReturnType<typeof wireLive>, b
   const started = () => (stage.querySelector<HTMLElement>('.set-up h2')!.focus(), toEditor())
   const studies = wireStudy({ back: () => follows.open('follow'), start: run.start, started })
   const follows = wireFollow({ back: () => asks.open(last), study: studies.begin, start: run.start, started, look: () => wall.open() })
+  provide({ voice: { run: () => void follows.voice(), enabled: () => follows.showing() } })
   newFromTemplate = async () => {
     if (run.working()) return void sayInHeader('Your AI is at work on this film. Press Stop first')
     if (asks.showing()) await asks.start('scratch')
@@ -1665,6 +1668,7 @@ state
     setOurs(!current || (way ? way !== 'agent' : project === SET_UP ? !(await kapecut.templates.style().catch(() => null)) : !!project && 'begun' in project))
     const run = wireRun({ prompt: async () => filmPrompt({ project: current!, skill, live: await buildsLive() }), film: () => projectState === 'ready' || (!!current && projectState === 'error'), broken: () => projectState === 'error' }) // a broken one is there too
     askAi = run.ask
+    if (projectState === 'ready') provide({ voice: { run: async () => { if (await pickVoice(true)) await run.ask(SPEAK) } } })
     if (current) await run.ready.catch((e) => console.error('[kapecut] What your AI did could not be read:', e))
     if (current && project) wireReference(async ({ kind }) => copyPrompt(referencePrompt({ project: current, session, skill, kind, style: await kapecut.templates.style().catch(() => null), told: await told(), live: await buildsLive() })))
     // The editor, which answers main for the AI, is not there for a broken film: say so at once, or the AI is kept waiting for minutes. Once it can be read the page reloads, and that one answers.

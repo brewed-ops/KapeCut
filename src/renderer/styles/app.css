@@ -37,6 +37,7 @@
 @import '../new-project/new-project.css';
 @import '../new-project/follow.css';
 @import '../captions/ask.css';
+@import '../voice/voice.css';
 @import '../new-project/study.css';
 
 /* A film's first Scene opens the window anew (main.ts, reopenOn): the picture of before stays until the film is there, 3 s at most. A reload has none of this. */

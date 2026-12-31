@@ -457,6 +457,17 @@
       </div>
     </dialog>
     <div role="status"><div id="update-notice" hidden></div></div>
+    <!-- Who speaks the film (ADR 0030). voice/voice-ui.ts -->
+    <dialog id="voice" aria-labelledby="voice-title" closedby="any">
+      <h2 id="voice-title" tabindex="-1"></h2>
+      <ul id="voice-list" role="radiogroup" aria-labelledby="voice-title"></ul>
+      <p id="voice-more">Or have every line spoken for you, in English, Tagalog and many more languages, also in your own voice. That is done by ElevenLabs, with your own account there.</p>
+      <p id="voice-status" role="status"></p>
+      <button type="button" id="voice-key"></button>
+      <p class="own"><button type="button" id="voice-own">Make a copy of your own voice at ElevenLabs</button> <span id="voice-own-says"></span></p>
+      <p id="voice-uses"></p>
+      <div class="row"><button class="primary" id="voice-use"></button><button id="voice-later">Not now</button></div>
+    </dialog>
     <!-- One toast for the app ("Prompt copied"); toast() in dom.ts shows it. -->
     <!-- The live region stays in the page; the pill inside it appears, so screen readers announce it. -->
     <div role="status"><div class="toast" id="toast" hidden><svg data-icon="checkmark-circle"></svg><span id="toast-text"></span></div></div>

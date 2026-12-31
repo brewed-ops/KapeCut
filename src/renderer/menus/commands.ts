@@ -137,6 +137,7 @@ const LIST = [
   {
     label: 'Sound',
     items: [
+      { id: 'voice', label: 'Voice...' },
       { id: 'add-audio', label: 'Add audio at the playhead', edits: true },
       { id: 'mute', label: 'Mute audio', keys: ['M'] },
       { id: 'sound-follows', label: 'Sound follows the Scenes', edits: true },

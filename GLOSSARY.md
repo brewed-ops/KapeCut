@@ -176,8 +176,16 @@ _Avoid_: linked audio, original sound
 A sound among **Your files** in which the user talks, `voice` in `.kapecut/footage.json`. KapeCut guesses whether a sound is one or music and the user can say otherwise (ADR 0023). It leads the film, as an **Audio file** over all of it, or in pieces that name their Scene. In the interface it is "My voice".
 _Avoid_: voice-over, narration
 
+**Speaker**:
+Who speaks a film: nobody, the user in a **Voice recording**, or a voice of their ElevenLabs account, their own copied one too. Picked on a new Project, kept in the **Brief** and remembered for the next (ADR 0030). In the interface it is "voice".
+_Avoid_: narrator, voice-over artist, TTS
+
+**Line**:
+What the **Speaker** says while one Scene is shown, `line` in the **Film plan**. The Agent writes it, KapeCut has it said once and puts it in that Scene as an **Audio file**. The Scene is as long as its Line needs. A changed Line is said again alone.
+_Avoid_: script, narration, voice-over
+
 **Captions**:
-What is said in the user's Clips and **Voice recordings**, as words on screen in time with the voice (ADR 0023). KapeCut hears the words and makes the lines; each line is a Part of the Scene in which it is said, and the user corrects it like any other. The Agent sets only how they look.
+What is said in the user's Clips and **Voice recordings**, or by its **Speaker**, as words on screen in time with the voice (ADR 0023). KapeCut hears the words, or has them from the service that said them, and makes the lines of text; each line is a Part of the Scene in which it is said, and the user corrects it like any other. The Agent sets only how they look.
 _Avoid_: subtitles, transcript
 
 **Slip**:

@@ -16,7 +16,7 @@ beforeEach(() => {
   store = keyStore(join(dir, 'api-key.json'), { ready: async () => true, seal: async (t) => Buffer.from(t), open: async (b) => String(b) })
 })
 afterEach(() => rmSync(dir, { recursive: true, force: true }))
-const take = (service: string, key: unknown, address = '', model = '') => takeKey({ store, try: async (s, sees) => (tried.push(s), no ? Promise.reject(no) : { sees: sees ?? false }) }, { service, key, address, model })
+const take = (service: string, key: unknown, address = '', model = '', only?: 'elevenlabs') => takeKey({ only, store, try: async (s, sees) => (tried.push(s), no ? Promise.reject(no) : { sees: sees ?? false }) }, { service, key, address, model })
 
 test('a key that is taken is kept for the service’s own address, whatever address is named', async () => {
   expect(await take('deepseek', ' my-key ', 'https://example.com', 'something-else')).toBe('ready')
@@ -48,4 +48,10 @@ test('a key that is kept goes to no other address: it is typed again', async () 
   expect(await store.get()).toMatchObject({ key: 'my-key', address: 'https://api.example.com/v1' })
   expect(await take('other', '', 'http://127.0.0.1:9/v1', 'm')).toBe('ready') // one here needs none, and gets none
   expect(tried.map((s) => [s.address, s.key])).toEqual([['https://api.example.com/v1', 'my-key'], ['http://127.0.0.1:9/v1', '']])
+})
+test('the key of the voice and the key of an AI are never taken for one another', async () => {
+  await expect(take('elevenlabs', 'k')).rejects.toThrow()
+  await expect(take('deepseek', 'k', '', '', 'elevenlabs')).rejects.toThrow()
+  expect(await take('elevenlabs', 'k', 'https://example.com', '', 'elevenlabs')).toBe('ready')
+  expect(tried).toMatchObject([{ service: 'elevenlabs', address: 'https://api.elevenlabs.io' }])
 })

@@ -7,7 +7,7 @@ KapeCut drew the film you, or a run before you, just made, and checked it. Now l
    - *broken*: the page throws or does not open. The words of the error are there.
    - *blank*: nothing is seen.
    - *past*: words at rest go out of the picture. *zone*: they lie under the buttons of the app it is posted on; `free` is the area to stay in. *over*: two lines of words lie over each other. Move or shrink them, or wrap the line. Captions of what is said are KapeCut's, on a plate of their own: move the other words, or give `captions` in `project.json` an `at` (`low`, `middle`, `high`), for one Scene under its `scenes`. The same when a caption covers a face.
-   - *voice*: the picture and the voice of a clip are not at the same second. The page draws second `from + t - start`.
+   - *voice*: the picture and the voice of a clip are not at the same second. The page draws second `from + t - start`. Or the film's own voice is longer than its Scene: do what the fault says.
    - *cut*: a cut is not where the video to follow has it. Set `window.TOTAL`, or the time inside the Scene, to what it says.
 3. **Then look as the viewer does**, and fix what you would be ashamed of: words too small to read on a phone, a picture that is half empty by accident, a drawing nobody would recognise, a thing cut off, colours that hide the words, two Scenes that look the same, a first Scene that does not make anyone stop. At most the three worst. A film that is good already needs nothing.
    A note that a Scene is *heavy to play*: change how it draws its soft things as SKILL.md says, never what is seen.

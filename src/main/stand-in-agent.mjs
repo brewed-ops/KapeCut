@@ -64,10 +64,14 @@ if (process.argv.at(-1) === '--version') process.exit(0) // it says nothing, and
 let text = ''
 for await (const chunk of process.stdin.setEncoding('utf8')) text += chunk
 // What a run is for (#118): its instructions are the first line of the text. Both are noted beside got.json, one line for each.
-const round = text.startsWith('# Look at') ? 'look' : text.startsWith('# One change') ? 'change' : ''
+const round = text.startsWith('# Look at') ? 'look' : text.startsWith('# One change') ? 'change' : text.startsWith('# Write what the voice') ? 'line' : text.startsWith('# Fit the pictures') ? 'fit' : ''
 if (round) appendFileSync(`${round}s.jsonl`, `${JSON.stringify({ args: process.argv.slice(2), text, effort: process.env.CLAUDE_CODE_EFFORT_LEVEL, look: round === 'look' ? JSON.parse(readFileSync('.kapecut/film/look/look.json', 'utf8')) : null })}\n`)
 else if (!process.env.STAND_IN_DIR && process.env.STAND_IN !== 'live') writeFileSync('got.json', JSON.stringify({ args: process.argv.slice(2), text }))
 if (!round && process.env.STAND_IN_DIR && !/moment by moment/.test(text)) process.env.STAND_IN = 'film' // Start, after the study
+
+/** Seconds of a Scene whose line was made (ADR 0030). */
+const spoken = (scene) => existsSync('.kapecut/film/voice.json') ? JSON.parse(readFileSync('.kapecut/film/voice.json', 'utf8')).scenes.find((s) => s.scene === scene)?.seconds : undefined
+const plan = (scenes) => writeFileSync('.kapecut/plan.json', JSON.stringify({ version: 1, scenes }))
 
 const plays = {
   done: () => play(process.argv[2] === 'exec' ? 'codex-done' : 'claude-done'),
@@ -112,11 +116,26 @@ const plays = {
     writeFileSync('.kapecut/agent.json', JSON.stringify({ version: 1, connected: new Date().toISOString() }))
     await until('go-on.txt')
     const { size, ...rest } = JSON.parse(readFileSync('project.json', 'utf8'))
-    writeFileSync('first-pour.html', `<canvas id="c" width="${size.w}" height="${size.h}"></canvas><script>window.TOTAL = 2; window.renderAt = () => { const g = document.querySelector('#c').getContext('2d'); g.fillStyle = '#6b2f1f'; g.fillRect(0, 0, ${size.w}, ${size.h}); g.fillStyle = '#f3e3c8'; g.font = '80px sans-serif'; g.fillText(${JSON.stringify(notes.slice(0, 20))}, 200, 600) }</script>`)
+    writeFileSync('first-pour.html', `<canvas id="c" width="${size.w}" height="${size.h}"></canvas><script>window.TOTAL = ${spoken('first-pour.html') ?? 2}; window.renderAt = () => { const g = document.querySelector('#c').getContext('2d'); g.fillStyle = '#6b2f1f'; g.fillRect(0, 0, ${size.w}, ${size.h}); g.fillStyle = '#f3e3c8'; g.font = '80px sans-serif'; g.fillText(${JSON.stringify(notes.slice(0, 20))}, 200, 600) }</script>`)
+    // A spoken film has captions, and only a Scene drawn with kc-parts.js can carry them.
+    if (spoken('first-pour.html')) writeFileSync('first-pour.html', readFileSync('first-pour.html', 'utf8').replace('<script>', '<script src="kc-parts.js"></script><script>').replace('window.renderAt = () => {', "window.renderAt = kcParts([{ id: 'ground', lane: 'light', label: 'ground', from: 0 }], () => {").replace(/ }<\/script>$/, ' })</script>'))
     tool('Write', 'first-pour.html')
     writeFileSync('project.json', JSON.stringify({ ...rest, size, scenes: ['first-pour.html'] }))
     tool('Edit', 'project.json')
     await until('end.txt')
+    say({ type: 'result', subtype: 'success', is_error: false })
+  },
+  // Writes what the voice says: the words of the user, and in line.txt others.
+  line() {
+    say(started)
+    plan([{ file: 'first-pour.html', seconds: 9, says: 'A cup', line: existsSync('line.txt') ? readFileSync('line.txt', 'utf8') : JSON.parse(readFileSync('.kapecut/brief.json', 'utf8')).notes }])
+    say({ type: 'result', subtype: 'success', is_error: false })
+  },
+  // Makes its Scene as long as its line, unless stubborn.txt is there.
+  fit() {
+    say(started)
+    if (!existsSync('stubborn.txt')) writeFileSync('first-pour.html', readFileSync('first-pour.html', 'utf8').replace(/TOTAL = [\d.]+/, `TOTAL = ${spoken('first-pour.html')}`))
+    say({ type: 'assistant', message: { content: [{ type: 'text', text: 'The voice says it anew.' }] } })
     say({ type: 'result', subtype: 'success', is_error: false })
   },
   // Puts right what KapeCut found: words far out of the picture come back in, unless stubborn.txt is there.
@@ -127,7 +146,7 @@ const plays = {
     say({ type: 'assistant', message: { content: [{ type: 'text', text: 'A cup is filled. I made the words large.' }] } })
     say({ type: 'result', subtype: 'success', is_error: false })
   },
-  // One change, by a word of the request: bigger, away or edge (the words leave the picture, or half of them), odd (settings no Scene has), torn (half a project.json), mine (a hand edit), spelled (a caption), add captions, no captions, wait (for go-ask.txt), used-up.
+  // One change, by a word of the request: bigger, away or edge (the words leave the picture, or half of them), odd (settings no Scene has), torn (half a project.json), mine (a hand edit), spelled (a caption), add captions, no captions, wait (for go-ask.txt), say: (what the voice says), used-up.
   async change() {
     const request = JSON.parse(text.slice(text.lastIndexOf('The request: ') + 13))
     say(started)
@@ -138,6 +157,7 @@ const plays = {
     if (/odd/.test(request)) film({ scenes: [{ file: 'first-pour.html', audio: { file: 'rain.wav', volume: 0.5 }, title: 'Pour' }] })
     if (/torn/.test(request)) writeFileSync('project.json', '{ "scenes": [')
     if (/project\.json does not work/.test(request) && !existsSync('stubborn.txt')) writeFileSync('project.json', JSON.stringify({ size: { w: 1080, h: 1920 }, scenes: ['first-pour.html'] }))
+    if (/^say: /.test(request)) plan([{ file: 'first-pour.html', seconds: 9, line: request.slice(5) }])
     if (/bigger/.test(request)) edit('80px', '107px')
     if (/away/.test(request)) edit('200, 600', '9000, 600')
     if (/edge/.test(request)) edit('200, 600', '900, 600')

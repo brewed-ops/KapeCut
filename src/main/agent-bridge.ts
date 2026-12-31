@@ -12,6 +12,7 @@ import { fileTools } from './key/files'
 import { runKey } from './key/run'
 import type { Service } from './key/store'
 import { inner, work, type Job, type Work } from './film/run'
+import type { FilmVoice } from './voice/film-voice'
 import { MAX_ASK, type Ask, type Doing, type Fault, type Left } from '../renderer/agent/film'
 import { findOnPath, findProgram } from './setup-checks'
 import { HOST } from './terminal'
@@ -19,10 +20,10 @@ import { HOST } from './terminal'
 /**
  * An event as the page hears it. run: which one since KapeCut opened. n: its place in the run, from 0. at: ms, as Date.now().
  * One run is all that a press of a button led to, though the AI's program may be started several times for it (film/run.ts): it has one `started`
- * and one end. `step`: what is done from here on; scene: the one a change is asked about. On the end: about: a film or only a change of
+ * and one end. `step`: what is done from here on; scene: the one a change is asked about; says: more of it, for the user. On the end: about: a film or only a change of
  * one; said: the AI's last words for the user; alive: something came from its program that says nothing else, at most once a second; faults: what KapeCut still finds wrong in the film; unchecked: it could not look.
  */
-export type AgentNews = (AgentEvent | AgentAside | { kind: 'alive' } | { kind: 'step'; doing: Doing; ask?: number; scene?: string }) & { run: number; n: number; at: number; agent: AgentName; about?: 'film' | 'ask'; said?: string; faults?: Fault[]; unchecked?: true }
+export type AgentNews = (AgentEvent | AgentAside | { kind: 'alive' } | { kind: 'step'; doing: Doing; ask?: number; scene?: string; says?: string }) & { run: number; n: number; at: number; agent: AgentName; about?: 'film' | 'ask'; said?: string; faults?: Fault[]; unchecked?: true }
 
 const MAX_TEXT = 256 * 1024
 const MAX_LOG = 256 * 1024
@@ -54,10 +55,10 @@ const STOPPED = (agent: AgentName) => failed(agent, 'stopped')
  * The page's side of the runner (ADR 0016): one run at a time, on the open Project. The page names an Agent and gives a text,
  * never a path, a flag or a program. data: KapeCut's app data. reads: what the Agent may read outside the Project. ask: may
  * the run of the Agent the user knows by that name be ended? studying: the video to follow is being studied, which runs it too.
- * skill: the folder of the instructions. page: draws and lists the film. heard: waits a while for what is said in the clips and sound files. refused: the user's No took the captions out. told: what was asked for changed. edited: KapeCut changed edits.json.
+ * skill: the folder of the instructions. page: draws and lists the film. heard: waits a while for what is said in the clips and sound files. voice: speaks the film (ADR 0030). refused: the user's No took the captions out. told: what was asked for changed. edited: KapeCut changed edits.json.
  * key: the service the user has an API key of, for the AI that has no program (ADR 0028), and how it is reached.
  */
-export function handleAgent(o: { project: () => string | null; data: string; reads: string[]; tell: (news: AgentNews) => void; ask: (name: string) => Promise<boolean>; studying?: () => boolean; skill?: string; page?: Pick<Work, 'look' | 'list'>; heard?: Work['heard']; refused?: () => void; told?: (asks: Ask[]) => void; edited?: () => void; key?: { has: () => boolean; get: () => Promise<Service | null>; fetch: Fetch; shrink?: (data: Buffer, type: string) => Buffer | null } }) {
+export function handleAgent(o: { project: () => string | null; data: string; reads: string[]; tell: (news: AgentNews) => void; ask: (name: string) => Promise<boolean>; studying?: () => boolean; skill?: string; page?: Pick<Work, 'look' | 'list'>; heard?: Work['heard']; voice?: FilmVoice; refused?: () => void; told?: (asks: Ask[]) => void; edited?: () => void; key?: { has: () => boolean; get: () => Promise<Service | null>; fetch: Fetch; shrink?: (data: Buffer, type: string) => Buffer | null } }) {
   /** later: who does what was asked while a run is at work, by the number of the ask: the AI the user had picked by then. */
   let now: { agent: AgentName; stop: () => Promise<unknown>; signal?: AbortSignal; later?: Map<number, AgentName> } | undefined
   let count = 0
@@ -244,10 +245,10 @@ export function handleAgent(o: { project: () => string | null; data: string; rea
       try {
         const asks = await asksOf(open)
         const over = await work(
-          { project: open, skill: o.skill, round, asks, stop: stop.signal, heard: o.heard, refused: o.refused, look: async (look) => (await o.page?.look(look)) ?? null, list: async () => (await o.page?.list()) ?? null, edited: () => o.edited?.(), doing: (doing, ask) => {
+          { project: open, skill: o.skill, round, asks, stop: stop.signal, heard: o.heard, voice: o.voice, refused: o.refused, look: async (look) => (await o.page?.look(look)) ?? null, list: async () => (await o.page?.list()) ?? null, edited: () => o.edited?.(), doing: (doing, ask, says) => {
             if (ask) agent = later.get(ask.id) ?? first
             if (now) now.agent = agent
-            tell({ kind: 'step', doing, ...(ask && { ask: ask.id, ...(ask.scene && { scene: ask.scene }) }) })
+            tell({ kind: 'step', doing, ...(ask && { ask: ask.id, ...(ask.scene && { scene: ask.scene }) }), ...(says && { says }) })
           } },
           prompt,
         )
