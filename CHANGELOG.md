@@ -32,14 +32,14 @@ KapeCut shows this list under **What's new**, in this order. How to write it: [d
 
 - **Stories without a face on camera.** Stick figures walk, trip, climb, throw and catch, in wide, tall and square videos.
 
-### Follow longer videos
-
-- **A video with many cuts no longer stops at 25%.** It said "Cannot allocate memory", though your computer had enough.
-
 ### Updates inside KapeCut
 
 - **A message when a new version is out.** You update from the message itself, and your film is still there when KapeCut opens again.
 - **What's new, at the top of the window.** Every version of KapeCut and what it brought, also without internet.
+
+## 0.1.2 - 2026-12-31
+
+- **Following a video with many cuts no longer stops at 25%.** It said "Cannot allocate memory", though your computer had enough. Press **Try again** and it goes on.
 
 ## 0.1.1 - 2026-12-30
 
