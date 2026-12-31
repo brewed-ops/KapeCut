@@ -111,7 +111,8 @@ async function work() {
     const mask = await find(session, x)
     const seen = tidy(mask)
     const small = new ImageData(mw, mh)
-    for (let i = 0; i < mask.a.length; i++) small.data.fill(isPerson(seen) ? mask.a[i] : 0, i * 4, i * 4 + 3), (small.data[i * 4 + 3] = 255)
+    const there = isPerson(seen)
+    for (let i = 0; i < mask.a.length; i++) (small.data[i * 4] = there ? mask.a[i] : 0), (small.data[i * 4 + 3] = 255) // its red alone is read back
     shape.putImageData(small, 0, 0)
     large.drawImage(shape.canvas, 0, 0, w, h)
     const [image, wide] = [picture.getImageData(0, 0, w, h), large.getImageData(0, 0, w, h).data]

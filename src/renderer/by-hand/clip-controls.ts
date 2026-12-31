@@ -70,14 +70,11 @@ export function clipControls(o: { size: Size; hand: PartEdits; part(): FilmPart;
     const cut = button('Cut out the speaker', 'Takes away what is behind the person. You see a still first', o.speaker.cut)
     const back = button('Put the background back', 'The clip as it was', o.speaker.back)
     row('Speaker', cut, back)
-    const label = Object.assign(document.createElement('label'), { textContent: 'Behind them' })
     const colour = Object.assign(document.createElement('input'), { type: 'color', ariaLabel: 'Colour behind the speaker' })
     const change = () => ({ [editKey(o.part().file)]: { ground: { color: colour.value } } })
     colour.addEventListener('input', () => hand.show(change()))
     colour.addEventListener('change', () => hand.put('Change colour', change()))
-    label.append(colour)
-    row('Colour', label)
-    rows.at(-1)!.classList.add('fields')
+    row('Behind', colour)
     const behind = rows.at(-1)!
     updates.push(() => {
       cut.hidden = o.speaker.all()

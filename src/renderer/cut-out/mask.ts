@@ -68,9 +68,12 @@ const AT = 2 // pixels from a soft one: at the edge
 /** From one Frame to the next. light, before: how light each pixel of the picture is, at the size of the mask. */
 export function jumped(last: Mask, before: Uint8Array, { a, w, h }: Mask, light: Uint8Array): Edge {
   // Noise is no change: each is the mean of nine pixels.
-  const change = Float32Array.from(light, (v, i) => v - before[i])
+  const [change, soft] = [new Float32Array(a.length), new Float32Array(a.length)]
+  for (let i = 0; i < a.length; i++) {
+    change[i] = light[i] - before[i]
+    if (a[i] > 13 && a[i] < 242) soft[i] = 1
+  }
   blur(change, w, h, 1)
-  const soft = Float32Array.from(a, (v) => (v > 13 && v < 242 ? 1 : 0))
   blur(soft, w, h, AT)
   let [near, jumps] = [0, 0]
   for (let i = 0; i < a.length; i++) {
@@ -85,19 +88,30 @@ const ROUGH = 0.25
 export const isRough = ({ near, jumps }: Edge) => near > 0 && jumps / near > ROUGH
 
 const CELL = 4 // pixels a side: the colours around a pixel need no more
-/** The mean over a box of 2 * r + 1 cells, in place. */
-function blur(v: Float32Array, w: number, h: number, r: number, line = new Float32Array(Math.max(w, h))) {
-  const run = (from: number, step: number, n: number) => {
+/** The mean over a box of 2 * r + 1 cells, in place; the last cell at a border counts for those outside. Down it goes row by row, as the memory lies. */
+function blur(v: Float32Array, w: number, h: number, r: number) {
+  const n = 2 * r + 1
+  const mid = new Float32Array(v.length)
+  for (let y = 0; y < h; y++) {
+    const from = y * w
     let sum = 0
-    for (let i = -r; i <= r; i++) sum += v[from + step * Math.min(n - 1, Math.max(0, i))]
-    for (let i = 0; i < n; i++) {
-      line[i] = sum
-      sum += v[from + step * Math.min(n - 1, i + r + 1)] - v[from + step * Math.max(0, i - r)]
+    for (let i = -r; i <= r; i++) sum += v[from + Math.min(w - 1, Math.max(0, i))]
+    for (let x = 0; x < w; x++) {
+      mid[from + x] = sum / n
+      sum += v[from + (x + r + 1 < w ? x + r + 1 : w - 1)] - v[from + (x > r ? x - r : 0)]
     }
-    for (let i = 0; i < n; i++) v[from + step * i] = line[i] / (2 * r + 1)
   }
-  for (let y = 0; y < h; y++) run(y * w, 1, w)
-  for (let x = 0; x < w; x++) run(x, w, h)
+  const sums = new Float64Array(w)
+  for (let i = -r; i <= r; i++) for (let x = 0, from = Math.min(h - 1, Math.max(0, i)) * w; x < w; x++) sums[x] += mid[from + x]
+  for (let y = 0; y < h; y++) {
+    const row = y * w
+    const add = (y + r + 1 < h ? y + r + 1 : h - 1) * w
+    const gone = (y > r ? y - r : 0) * w
+    for (let x = 0; x < w; x++) {
+      v[row + x] = sums[x] / n
+      sums[x] += mid[add + x] - mid[gone + x]
+    }
+  }
 }
 
 /**
@@ -110,22 +124,32 @@ export function ownColours(px: Uint8ClampedArray, { a, w, h }: Mask) {
   const field = () => new Float32Array(n)
   const [cover, count] = [field(), field()]
   const [mine, old, all] = [0, 1, 2].map(() => [field(), field(), field()])
-  for (let y = 0, i = 0; y < h; y++)
+  const [[mr, mg, mb], [or, og, ob]] = [mine, old]
+  for (let y = 0, i = 0; y < h; y++) {
+    const down = ((y / CELL) | 0) * cw
     for (let x = 0; x < w; x++, i++) {
-      const c = ((y / CELL) | 0) * cw + ((x / CELL) | 0)
+      const c = down + ((x / CELL) | 0)
       const k = a[i] / 255
+      const r = px[i * 4]
+      const g = px[i * 4 + 1]
+      const b = px[i * 4 + 2]
       count[c]++
-      cover[c] += k
-      for (let j = 0; j < 3; j++) {
-        const v = px[i * 4 + j]
-        all[j][c] += v
-        mine[j][c] += v * k
-        old[j][c] += v * (1 - k)
+      if (k) {
+        cover[c] += k
+        mr[c] += r * k
+        mg[c] += g * k
+        mb[c] += b * k
+      }
+      if (k < 1) {
+        or[c] += r * (1 - k)
+        og[c] += g * (1 - k)
+        ob[c] += b * (1 - k)
       }
     }
+  }
   for (let c = 0; c < n; c++) {
     cover[c] /= count[c]
-    for (let j = 0; j < 3; j++) (all[j][c] /= count[c]), (mine[j][c] /= count[c]), (old[j][c] /= count[c])
+    for (let j = 0; j < 3; j++) (mine[j][c] /= count[c]), (old[j][c] /= count[c]), (all[j][c] = mine[j][c] + old[j][c])
   }
   const least = 1e-3
   /** The colour of each side around a cell, by how much of it is there. */
