@@ -8,7 +8,7 @@ import { wordsOf } from './lines'
 
 const API = 'https://api.elevenlabs.io'
 export const MODEL = 'eleven_v4' // the one that speaks Tagalog as well as English
-export const MOST = 100_000 // characters it takes in one question
+export const MOST = 10_000 // characters it takes in one question
 /** Where the user makes a voice. */
 export const PAGES = { clone: 'https://elevenlabs.io/app/voice-lab' }
 const PAUSES = [2, 5, 10] // s between tries while it is busy
