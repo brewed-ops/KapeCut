@@ -9,7 +9,12 @@ vi.mock('./export-video', () => ({
   canEncodeVideo: async (w: number) => w < 4000,
   exportVideo: async (o: any) => {
     let at = 0
-    await drawEachFrame({ ...o, add: (scene: any) => o.sink.write(Uint8Array.of(scene.canvas), at++) })
+    const picture = async (t: number) => {
+      const { file, sceneTime } = o.layout.locate(t)
+      await o.page(file).renderAt(sceneTime)
+      return o.page(file).canvas
+    }
+    await drawEachFrame({ ...o, picture, add: (canvas: any) => o.sink.write(Uint8Array.of(canvas), at++) })
   },
 }))
 

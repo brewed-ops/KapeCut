@@ -4,11 +4,11 @@ import * as rules from '../../../skills/kapecut/joins.mjs'
 import * as mixer from '../../../skills/kapecut/mixer.mjs'
 import { colours, EFFECTS, type OverFilm } from './effects'
 import type { Size } from './project'
-import type { Dressed, Drawn } from './scene-layout'
+import type { Dressed, Drawn, SceneLayout } from './scene-layout'
 import type { Join, Strip } from './strips'
 
 // The one place where pictures are mixed (#107, ADR 0013 and 0032): the joins between Strips, the effects and the colour. sceneLayout's drawnAt says
-// what a Frame is made of; this draws it, for the Stage, for Play and for the Export alike.
+// what a Frame is made of; this draws it, for the Stage, for Play, for the Export and for the check of the film alike (createPicture).
 
 type Moment = { scene: number; file: string; sceneTime: number }
 /** Two moments at once. p: how far from `out`, the Strip that ends, to `in`, the one that begins: over 0, under 1. step: how far it goes in one Frame. */
@@ -115,4 +115,43 @@ export function createMixer(film: Size, missing: () => void, size?: Size) {
     },
     close: () => (painter?.close(), (painter = undefined)),
   })
+}
+
+/** Lays what is over the film (ADR 0031) on a picture of it, both on g's canvas, which takes the picture's size. */
+export function layOver(g: CanvasRenderingContext2D, picture: HTMLCanvasElement, over: HTMLCanvasElement) {
+  const { width, height } = picture
+  if (g.canvas.width !== width || g.canvas.height !== height) Object.assign(g.canvas, { width, height })
+  else g.clearRect(0, 0, width, height) // a Scene may leave some of its canvas clear
+  g.drawImage(picture, 0, 0)
+  g.drawImage(over, 0, 0, width, height)
+  return g.canvas
+}
+
+/** A Scene's page to draw from. */
+export type Page = { canvas: HTMLCanvasElement; renderAt: (t: number) => unknown }
+/**
+ * The whole picture of the film at a Project time, as it is exported: the Scene that shows, or the join of two, with colour and effects, and what lies
+ * over the film last. page: the one page of a Scene. over: the page of what lies over the film, if anything does. The picture is there until the next
+ * task only, as a WebGL canvas keeps its Frame no longer (ADR 0001). The Stage has the same from the same pieces: drawnAt, a mixer, and that page over it, where a hand can pick things.
+ */
+export function createPicture(o: { film: Size; layout(): SceneLayout; page(file: string): Page; over?(): Page | undefined; missing(): void }) {
+  const mixer = createMixer(o.film, o.missing)
+  const both = document.createElement('canvas').getContext('2d', { alpha: false })!
+  return {
+    async at(t: number): Promise<HTMLCanvasElement> {
+      const over = o.over?.()
+      await over?.renderAt(t) // first, as the picture of a Scene may be gone after a wait
+      const drawn = o.layout().drawnAt(t)
+      let picture: HTMLCanvasElement
+      if (drawn) picture = await mixer(drawn, o.page)
+      else {
+        const { file, sceneTime } = o.layout().locate(t)
+        const scene = o.page(file)
+        await scene.renderAt(sceneTime)
+        picture = scene.canvas
+      }
+      return over ? layOver(both, picture, over.canvas) : picture
+    },
+    close: () => mixer.close(),
+  }
 }

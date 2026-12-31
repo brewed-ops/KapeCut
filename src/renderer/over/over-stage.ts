@@ -1,6 +1,7 @@
 import { errorText } from '../dom'
 import type { SceneEdits } from '../viewer/edits'
 import { frameAt } from '../viewer/project-time'
+import { layOver } from '../viewer/joins'
 import type { Size } from '../viewer/project'
 import { sceneFrame, type SceneFrame } from '../viewer/scene-frame'
 import type { Scene } from '../viewer/scene-pages'
@@ -84,12 +85,7 @@ export function wireOverStage(o: { stage: HTMLElement; size: Size; fps: number; 
     /** This picture of the film with what lies over it now, for a copy of the Stage. */
     onto(picture: HTMLCanvasElement): HTMLCanvasElement {
       const mine = items.length && slot?.total !== undefined && !slot.error ? slot.page.canvas() : null
-      if (!mine) return picture
-      const both = Object.assign(document.createElement('canvas'), { width: picture.width, height: picture.height })
-      const g = both.getContext('2d')!
-      g.drawImage(picture, 0, 0)
-      g.drawImage(mine, 0, 0, both.width, both.height)
-      return both
+      return mine ? layOver(document.createElement('canvas').getContext('2d')!, picture, mine) : picture
     },
   }
   return over
