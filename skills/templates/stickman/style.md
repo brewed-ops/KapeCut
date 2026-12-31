@@ -47,7 +47,7 @@ A person is a Part with `wear` (who it is), `color` and `acts` (what it does and
 ```
 
 - `wear.top`: `scarf`, `shirt`, `coat`, `dress`, `apron`, `vest`, `tie`, or none. `color` is its colour.
-- `wear.hat`: `beanie`, `cap`, `hard`, `brim`, `bow`, in `wear.color` (sun when not given).
+- `wear.hat`: `beanie`, `cap`, `hard`, `brim`, `bow` (not on `curls`), in `wear.color` (sun when not given).
 - `wear.hair`: `tuft`, `bun`, `long`, `curls`, `short`, `plait`, in `wear.hairs` (a colour). `glasses: true`, `beard: true`, `bag: '#8e5bd0'`, `wide: true`, `skin`.
 - Height: the last number of `at`. A child 0.7, an old person 0.88, a tall one 1.06.
 - Hero `{ top: 'scarf', hair: 'tuft' }`, grandmother `{ top: 'apron', hair: 'bun', hairs: '#dfe3f2', glasses: true }`, courier `{ top: 'shirt', hat: 'cap', bag: '#8e5bd0' }`, builder `{ top: 'vest', hat: 'hard' }`.
