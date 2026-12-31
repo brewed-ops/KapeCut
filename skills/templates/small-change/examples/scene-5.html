@@ -1,0 +1,73 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="UTF-8" />
+    <title>A hundred, please</title>
+    <style>html, body { margin: 0; } canvas { display: block; }</style>
+  </head>
+  <body>
+    <canvas id="c" width="1920" height="1080"></canvas>
+    <script src="../kc-parts.js"></script>
+    <script src="../people.js"></script>
+    <script src="../motion.js"></script>
+    <script src="../places.js"></script>
+    <script>
+      const { a, tall, film } = motion.page()
+      const { e, keys, pop, blink, person, firm } = book
+      const { sit, who, thing, spot, told } = motion
+      const set = places()
+      window.TOTAL = 4.6
+      window.EVENTS = [{ name: 'he orders', t: 0.2 }, { name: 'the first crate lands', t: 1.75 }, { name: 'the hundred', t: 3.8 }]
+      const [LOAD, PAID] = [1.4, 3.4]
+      window.renderAt = kcParts(
+        [
+          { id: 'order', lane: 'camera', label: 'he orders', from: 0, to: LOAD, see: [480, 270], zoom: 1, go: { zoom: 1.03 } },
+          { id: 'nico', lane: 'layout', label: 'Nico', from: 0, to: LOAD, ...sit(452, 276, 1.88, [430, 250, 1.7]) },
+          { id: 'load', lane: 'camera', label: 'the truck', from: LOAD, to: PAID, see: [480, 270], zoom: 1, go: { zoom: 1.02 }, narrow: { see: [480, 270], zoom: 1 } },
+          { id: 'truck', lane: 'layout', label: 'the truck', from: LOAD, to: PAID, ...thing(478, 298, 560, 320, [474, 310, 500, 330]) },
+          { id: 'price', lane: 'layout', label: 'the price', from: 2.35, to: PAID, ...thing(720, 114, 180, 92, [620, -30, 200, 102]) },
+          { id: 'paid', lane: 'camera', label: 'the town hall', from: PAID, see: [480, 270], zoom: 1, go: { zoom: 1.03 }, narrow: { see: [480, 270], zoom: 1 } },
+          { id: 'nico-2', lane: 'layout', label: 'Nico', from: PAID, ...sit(287, 142, 1.1, [322, 160, 0.98]) },
+          { id: 'mayor', lane: 'layout', label: 'the mayor', from: PAID, ...sit(696, 154, 1.06, [640, 168, 0.96]) },
+          { id: 'told', lane: 'type', text: "I'll take a hundred.", from: 0.1, to: 1.34, ...told(), color: '#fffdf9' },
+          { id: 'told-2', lane: 'type', text: 'That cost him forty dollars.', from: 1.6, to: 3.32, ...told(), color: '#fffdf9' },
+          { id: 'told-3', lane: 'type', text: 'The mayor paid him a hundred.', from: 3.46, to: 4.6, ...told(), color: '#fffdf9' },
+        ],
+        film((t, p) => {
+          if (t < LOAD) {
+            set.factory(t, { sign: false })
+            const n = who(p.nico)
+            const words = 'A hundred, please.'
+            const up = e(t, 0.05, 0.35)
+            person('nico', n.x, n.y + 2 * Math.sin(t * 3), n.k, {
+              m: { smile: 0.8, talk: t > 0.15 && t < 0.95 ? 0.45 + 0.45 * Math.sin(t * 26) : 0, look: 8, blink: t > 1.02 && t < 1.2 ? 1 : 0, tilt: 2 },
+              hands: { right: [n.x + 250 - 10 * up, 460 - 236 * up], left: [n.x - 160, 640] }, bend: { right: [60, 30] },
+            })
+            set.counter(446)
+            const [bx, by, w] = tall ? [330, -20, 380] : [346, 12, 520]
+            motion.says(words, motion.typed(t, words, 0.12), bx, by, w, tall ? 66 : 80, [n.x + 66, n.y - 100])
+            return
+          }
+          if (t < PAID) {
+            set.beach(t)
+            const c = spot(p.truck)
+            const bump = Math.abs(Math.sin(Math.max(0, t - 1.7) * 9.5)) * (t < 2.9 ? 2 : 0)
+            set.truck(c.x, c.y + c.h / 2 + bump * 0, c.w / 560, 10.2 * Math.min(1, (t - LOAD - 0.05) / 1.45))
+            const q = spot(p.price)
+            if (p.price.on) motion.tag(q.x, q.y, '$40', (q.w / 152) * pop(t, 2.35, 2.65), 4)
+            return
+          }
+          set.hall()
+          const [n, m] = [who(p['nico-2']), who(p.mayor)]
+          const give = e(t, 3.45, 3.8)
+          const c = [m.x - 70 - (m.x - n.x - 236) * give, 282 - 4 * Math.sin(t * 3)]
+          person('mayor', m.x, m.y + 2 * Math.sin(t * 2.4), m.k, { side: -1, m: { smile: 0.2, blink: blink(t, 1), tilt: 2 }, hands: { left: [c[0] + 78, c[1] + 6], right: [m.x + 96, 384] }, bend: { left: [6, 34], right: [44, -14] } })
+          person('nico', n.x, n.y + 2 * Math.sin(t * 5), n.k, { m: { smile: 1, look: 9, blink: blink(t, 3) }, hands: { right: [Math.min(n.x + 160, c[0] - 78 * 0.9), c[1] + 14], left: [n.x - 92, 384] }, bend: { right: [0, 36], left: [-34, -14] } })
+          set.bill(c[0], c[1], tall ? 0.8 : 1, -4, '$100')
+          set.counter(366)
+        }),
+      )
+      window.ready = motion.ready
+    </script>
+  </body>
+</html>

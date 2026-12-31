@@ -1,0 +1,63 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="UTF-8" />
+    <title>Dig or order</title>
+    <style>html, body { margin: 0; } canvas { display: block; }</style>
+  </head>
+  <body>
+    <canvas id="c" width="1920" height="1080"></canvas>
+    <script src="../kc-parts.js"></script>
+    <script src="../people.js"></script>
+    <script src="../motion.js"></script>
+    <script src="../places.js"></script>
+    <script>
+      const { a, tall, film } = motion.page()
+      const { e, keys, pop, blink, person, firm } = book
+      const { sit, who, thing, spot, told } = motion
+      const set = places()
+      window.TOTAL = 4
+      window.EVENTS = [{ name: 'the other way slides in', t: 1.5 }]
+      window.renderAt = kcParts(
+        [
+          { id: 'all', lane: 'camera', label: 'both ways', from: 0, see: [480, 270], zoom: 1 },
+          { id: 'nico', lane: 'layout', label: 'Nico', from: 0, ...sit(400, 202, 0.94, [420, 330, 0.9]) },
+          { id: 'words', lane: 'layout', label: 'ten minutes', from: 0.1, to: 1.6, ...thing(690, 210, 250, 60, [600, 130, 250, 60]) },
+          { id: 'truck', lane: 'layout', label: 'the truck', from: 1.5, ...thing(720, 272, 330, 220, [480, 0, 380, 254]) },
+          { id: 'told', lane: 'type', text: 'Dig through wet sand,', from: 0.1, to: 1.6, ...told(), color: '#fffdf9' },
+          { id: 'told-2', lane: 'type', text: 'or get a truckload delivered?', from: 1.7, to: 3.9, ...told(), color: '#fffdf9' },
+        ],
+        film((t, p) => {
+          const k = e(t, 1.5, 2)
+          const n = who(p.nico)
+          const dig = Math.sin(t * 7)
+          // 16:9: his half moves left; 9:16: he digs below, the truck stands above
+          const [dx, floor] = tall ? [0, 584] : [-96 * k, 456]
+          a.at(tall ? 0 : dx * 0.5, tall ? 128 * 1 : 0, 1, 0, () => set.beach(t))
+          const x = n.x + dx
+          const hand = [x + 64 + 26 * dig, floor - 10 - 26 * Math.max(0, Math.cos(t * 7))]
+          person('nico', x + 3 * dig, n.y + 3 * Math.cos(t * 7), n.k, {
+            lean: 14, ground: floor, feet: [[x - 118, floor], [x - 10, floor]],
+            m: { smile: -0.8, brow: -0.6, look: 9, pitch: 12, tilt: 4 + 1.5 * dig, blink: blink(t, 2) },
+            hands: { right: hand, left: [x - 130, n.y + 136 + 4 * dig] }, bend: { right: [36, -14], left: [4, 26] },
+          })
+          for (let i = 0; i < 5; i++) { const s = (t * 1.1 + i * 0.2) % 0.9; a.o(hand[0] + 16 + 60 * s * (0.5 + 0.2 * i), floor - 4 - 90 * s + 130 * s * s, 4 - i * 0.4, 3, 'b07a48', 0) }
+          const q = spot(p.words)
+          if (p.words.on) motion.word(q.x, q.y, '10 min', q.h, '2a2026', 1, pop(t, 0.1, 0.4))
+          if (k <= 0) return
+          const c = spot(p.truck)
+          const cut = tall ? -210 + 366 * k : 960 - 480 * k
+          const half = tall ? book.poly([200, -220], [760, -220], [760, cut], [200, cut]) : book.poly([cut, -10], [970, -10], [970, 550], [cut, 550])
+          a.clip(half, () => {
+            const roll = 40 * (1 - e(t, 1.6, 2.5))
+            a.at(tall ? 60 : 250, tall ? -216 : 60, 0.76, 0, () => set.beach(t))
+            set.truck(c.x + roll, c.y + c.h / 2, c.w / 560, 10)
+            motion.word(c.x, c.y - c.h / 2 - (tall ? 34 : 46), 'DELIVERY', tall ? 40 : 44, 'fff4dc', 2, pop(t, 2.3, 2.6))
+          })
+          tall ? a.l([[200, cut], [760, cut]], 3.5, '211b20') : a.l([[cut, -10], [cut, 550]], 3.5, '211b20')
+        }),
+      )
+      window.ready = motion.ready
+    </script>
+  </body>
+</html>

@@ -1,0 +1,11 @@
+{
+  "version": 1,
+  "name": "Small Change",
+  "line": "A small deal on a beach at sundown: one price, one clever idea, and everybody's sums on a tag you can read at a glance.",
+  "kinds": ["stickman", "explainer", "business", "story"],
+  "goodFor": "Money, prices, incentives and business ideas as one little story",
+  "bring": "Who pays whom, how much, and what changes their mind",
+  "colors": ["#7f7488", "#dfa170", "#4f7375", "#ebc986", "#a5472f", "#fffdf9"],
+  "formats": ["16:9", "9:16"],
+  "credit": "Stickman Video Director contributors, MIT"
+}

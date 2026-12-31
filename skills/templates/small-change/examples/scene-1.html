@@ -1,0 +1,74 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="UTF-8" />
+    <title>One bottle</title>
+    <style>html, body { margin: 0; } canvas { display: block; }</style>
+  </head>
+  <body>
+    <canvas id="c" width="1920" height="1080"></canvas>
+    <script src="../kc-parts.js"></script>
+    <script src="../people.js"></script>
+    <script src="../motion.js"></script>
+    <script src="../places.js"></script>
+    <script>
+      const { a, tall, film } = motion.page()
+      const { e, keys, pop, blink, person, firm } = book
+      const { sit, who, thing, spot, told } = motion
+      const set = places()
+      window.TOTAL = 3.5
+      window.EVENTS = [{ name: 'the bottle comes out of the sand', t: 1.1 }, { name: 'the dollar', t: 2.55 }]
+      const HALL = 2
+      window.renderAt = kcParts(
+        [
+          { id: 'beach', lane: 'camera', label: 'the beach', from: 0, to: HALL, see: [480, 270], zoom: 1, go: { zoom: 1.03 }, narrow: { see: [480, 300], zoom: 1, go: { zoom: 1.03 } } },
+          { id: 'nico', lane: 'layout', label: 'Nico', from: 0, to: HALL, ...sit(377, 168, 0.94, [386, 168, 0.94]) },
+          { id: 'bottle', lane: 'layout', label: 'the bottle', from: 0, to: HALL, ...thing(563, 404, 44, 104) },
+          { id: 'hall', lane: 'camera', label: 'the town hall', from: HALL, see: [480, 270], zoom: 1, go: { zoom: 1.03 }, narrow: { see: [480, 270], zoom: 1 } },
+          { id: 'nico-2', lane: 'layout', label: 'Nico', from: HALL, ...sit(287, 142, 1.1, [322, 160, 0.98]) },
+          { id: 'mayor', lane: 'layout', label: 'the mayor', from: HALL, ...sit(696, 154, 1.06, [640, 168, 0.96]) },
+          { id: 'told', lane: 'type', text: 'Nico picked one out of the sand.', from: 0.04, to: 1.92, ...told(), color: '#fffdf9' },
+          { id: 'told-2', lane: 'type', text: 'He got a dollar.', from: 2.3, to: 3.44, ...told(), color: '#fffdf9' },
+        ],
+        film((t, p) => {
+          if (t < HALL) {
+            set.beach(t)
+            const n = who(p.nico)
+            const b = spot(p.bottle)
+            // two steps, down to it, up again with it
+            const step = e(t, 0, 0.4)
+            const down = e(t, 0.4, 0.72) - e(t, 1.1, 1.42)
+            const got = t > 0.98
+            const [x, y] = [n.x - 26 * (1 - step) + 92 * down, n.y + 56 * down + 3 * Math.sin(t * 5)]
+            const up = e(t, 1.1, 1.42)
+            const held = [b.x + (n.x + 150 - b.x) * up, b.y - 14 - 128 * up]
+            const hand = got ? held : keys(t, [0, [x + 84, y + 172]], [0.45, [x + 84, y + 172]], [0.85, [b.x - 10, b.y - 14]])
+            const reach = e(t, 0.45, 0.72)
+            a.o(b.x + 4, b.y + 53, 32 * (1 - up), 6 * (1 - up), '20191d49', 0)
+            person('nico', x, y, n.k, {
+              lean: 21 * down, ground: 456, feet: [[n.x - 62 + 14 * step, 456], [n.x + 26 + 24 * step, 456]],
+              m: { smile: keys(t, [1.05, -0.5], [1.4, 0.8]), brow: t < 1.1 ? -0.7 : 0, look: 8, pitch: 7 + 5 * down, tilt: -3 + 6 * reach - 6 * up, blink: blink(t, 2) },
+              hands: { left: [x - 118 + 10 * Math.sin(t * 4), y + 150 + 8 * down], right: got ? [held[0] - 12, held[1]] : hand }, bend: { right: [6, 26], left: [6, 30] },
+            })
+            set.bottle(held[0], held[1] + 66, 104, 3 * up)
+            return
+          }
+          set.hall()
+          const [n, m] = [who(p['nico-2']), who(p.mayor)]
+          const edge = 366
+          const give = e(t, 2.5, 2.85)
+          const take = e(t, 2.95, 3.25)
+          const mid = (n.x + m.x) / 2 + 34
+          const c = [m.x - 104 + (mid - m.x + 104) * give - (mid - n.x - 104) * take, 276 - 6 * Math.sin(t * 3)]
+          const nod = 3 * Math.sin(Math.max(0, t - 2.4) * 5)
+          person('mayor', m.x, m.y + 2 * Math.sin(t * 2.4), m.k, { side: -1, m: { smile: 0.5, talk: 0, blink: blink(t, 1), tilt: 2 }, hands: { left: take < 0.2 ? [c[0] + 26, c[1] + 4] : [m.x - 108, 330], right: [m.x + 96, 384] }, bend: { left: [6, 44], right: [44, -14] } })
+          person('nico', n.x, n.y + nod * 0.6, n.k, { m: { smile: keys(t, [2.6, 0.3], [3, 1]), look: 9, blink: blink(t, 3), tilt: nod * 0.5 }, hands: { right: give > 0.5 ? [c[0] - 30, c[1] + 4] : [n.x + 96, 384], left: [n.x - 92, 384] }, bend: { right: [0, 40], left: [-34, -14] } })
+          set.coin(c[0], c[1], 32)
+          set.counter(edge)
+          set.bottle(m.x + (tall ? 20 : 70), edge + 24, 112)
+        }),
+      )
+      window.ready = motion.ready
+    </script>
+  </body>
+</html>
