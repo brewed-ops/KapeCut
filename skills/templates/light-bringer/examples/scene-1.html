@@ -1,0 +1,46 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="UTF-8" />
+    <title>Through the forest</title>
+    <style>html, body { margin: 0; } canvas { display: block; }</style>
+  </head>
+  <body>
+    <canvas id="c" width="1920" height="1080"></canvas>
+    <script src="../kc-parts.js"></script>
+    <script src="../motion.js"></script>
+    <script src="../blocks.js"></script>
+    <script>
+      const { film } = motion.page()
+      const { mix, line, keys, a, box, at, picture } = motion
+      const { lamp, figure, step, flies } = blocks
+      window.TOTAL = 2.6
+      window.EVENTS = [{ name: 'it jumps', t: 1.45 }, { name: 'it lands', t: 2.35 }]
+      window.renderAt = kcParts(
+        [
+          { id: 'one', lane: 'layout', label: 'the one of blocks', from: 0, ...box(860, 590, 420, 700) },
+          { id: 'lights', lane: 'light', label: 'lights in the air', from: 0 },
+        ],
+        film((t, p) => {
+          // the forest goes by, faster while it jumps
+          const [ox, oy, s] = keys(t, [0, [4, 60, 1]], [2.6, [872, 26, 1]])
+          const x0 = t < 1.4 ? 4 + 300 * t : 424 + 372 * (t - 1.4)
+          picture('forest', -x0, -oy, 2810)
+          if (p.lights.on) flies(t)
+          const [u, v] = at(p.one)
+          const air = line(t, 1.42, 2.4)
+          const high = 4 * air * (1 - air) * 190
+          const f = t * 8.4
+          const go = step(f)
+          const feet = air > 0 && air < 1 ? mix(go.feet, [[-140, 330 - 40 * air], [150, 350]], Math.min(1, 6 * air * (1 - air) * 1.2)) : go.feet
+          const k = 1.14
+          const [x, y] = [u - 32, 916 - 432 * k - high + 9 * Math.abs(Math.sin(f)) * (air === 0 || air === 1)]
+          a.o(x + 10, 912, 130 - high * 0.3, 14, '#05060988')
+          const hold = [x + 160, y + 108 + 5 * Math.sin(f * 2)]
+          figure(x, y, { k, feet, toes: go.toes, near: [hold[0] + 6, hold[1] + 16], far: [hold[0] - 10, hold[1] - 6], roll: 0.03 * Math.sin(f) - 0.1 * (high / 190), h: { turn: 0.16, warm: 0.7, lid: t > 0.8 && t < 0.92 ? 1 : 0 }, over: () => lamp(hold[0], hold[1], 1.08, 0.05 * Math.sin(f + 1) - 0.12 * (high / 190), { turn: 0.15 }) })
+        }),
+      )
+      window.ready = motion.ready(motion.load('forest', 'dark', 'lit', 'path'))
+    </script>
+  </body>
+</html>
