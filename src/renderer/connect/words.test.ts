@@ -2,7 +2,7 @@ import { expect, test } from 'vitest'
 import { usedOf, type Problem } from '../../main/connect'
 import type { Connected } from '../../main/connect-bridge'
 import { SERVICES } from './services'
-import { accountSays, blindSays, CHOICES, keyProblemSays, listSays, nameKey, nameOf, takenSays, otherReady, pickSays, problemView, progressView, READ, readOn, readsSays, switchedSays } from './words'
+import { accountSays, blindSays, CHOICES, keyProblemSays, listSays, nameKey, nameOf, takenSays, otherReady, pickSays, planSays, problemView, progressView, READ, readOn, readsSays, switchedSays } from './words'
 
 test('ChatGPT first, then Claude, Google and a key, each with what account it needs and the day that was read', () => {
   expect(CHOICES.map((c) => c.name)).toEqual(['ChatGPT', 'Claude', 'Google', 'Use an API key'])
@@ -96,9 +96,9 @@ test('before anything starts it is said that a model does not see, and that a ke
   expect(blindSays({ ...KEY, service: 'other', name: 'small', model: 'small', sees: false })).toMatch(/^small cannot see pictures\. It still/)
   expect(takenSays({ ...KEY, kept: false })).toContain('forgets it when you close it')
 })
-test('each service has its address and key page over https, at most two models, and says how it is paid; each problem is said in plain words', () => {
+test('each service has its address and key page over https, at most four models, and says how it is paid; each problem is said in plain words', () => {
   for (const s of SERVICES) {
-    expect(s.models.length).toBeLessThanOrEqual(2)
+    expect(s.models.length).toBeLessThanOrEqual(4)
     expect(s.pays).toContain('per use')
     if (s.id !== 'other') expect([s.address, s.keys].every((a) => a.startsWith('https://')) && s.models.length > 0).toBe(true)
   }
@@ -109,4 +109,10 @@ test('Google is offered only where KapeCut starts it, and says whose account it 
   expect(listSays(now(null, 'missing', 'missing')).map((r) => r.agent)).toEqual(['codex', 'claude', 'key'])
   expect(listSays(now('agy', 'missing', 'missing', null, 'ready'))[2]).toEqual({ agent: 'agy', name: 'Google', state: 'Signed in', on: true })
   expect(CHOICES[2].needs).toMatch(/your own Google account and its plan\. Google decides/)
+})
+
+test('says how to have the stronger models of Google, only where its list has none', () => {
+  const all = (...names: string[]) => ({ agent: 'agy' as const, chosen: {}, models: names.map((name) => ({ id: name, name, efforts: [] })) })
+  expect(planSays(all('Gemini Helium'))).toMatch(/Gemini Neon and Carbon, with a paid plan/)
+  expect([planSays(all('Gemini Helium', 'Gemini Neon')), planSays(all()), planSays(null)]).toEqual(['', '', ''])
 })

@@ -18,7 +18,7 @@ export const CHOICES: { agent: AgentName; name: string; needs: string }[] = [
   { agent: 'codex', name: 'ChatGPT', needs: 'A free account may be enough.' },
   { agent: 'claude', name: 'Claude', needs: 'Needs a paid plan, not the free one.' },
   { agent: 'agy', name: 'Google', needs: 'Gemini, with your own Google account and its plan. Google decides what is allowed with it.' },
-  { agent: 'key', name: 'Use an API key', needs: 'DeepSeek, Gemini, OpenRouter, Grok or another. Most are paid per use. Gemini has some free use.' },
+  { agent: 'key', name: 'Use an API key', needs: 'DeepSeek, Gemini, Qwen, OpenRouter, Grok or another. Most are paid per use. Gemini has some free use.' },
 ]
 let keyed = 'Your AI'
 /** The service of the user's API key, which is what that AI is called. */
@@ -32,6 +32,8 @@ export const accountSays = (now: Connected | null, agent: AgentName | null | und
   return its.length > 1 ? its.find((a) => a.used)!.name : ''
 }
 
+/** What is not in Google's own list and how to have it, '' when it is there. By antigravity.google/docs/models on READ. */
+export const planSays = (all: Models | null) => (all?.agent === 'agy' && all.models.length && !all.models.some((m) => /neon/i.test(m.name)) ? 'Google gives stronger models, Gemini Neon and Carbon, with a paid plan: Google AI Pro or Ultra.' : '')
 const EFFORTS: Record<string, string> = { none: 'None', low: 'Low', medium: 'Medium', high: 'High', xhigh: 'Extra high', max: 'Max', ultra: 'Ultra' }
 /** How hard it thinks, in words. One that is not known here is shown as its maker calls it. */
 export const effortSays = (effort: string) => EFFORTS[effort] ?? `${effort[0].toUpperCase()}${effort.slice(1)}`
