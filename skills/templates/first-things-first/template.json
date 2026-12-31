@@ -1,0 +1,10 @@
+{
+  "version": 1,
+  "name": "First things first",
+  "line": "Big words land on the speaker's chest between them and the thing they want, and each number is an empty glass that fills when the point is done.",
+  "kinds": ["talking", "tips", "how-to", "social"],
+  "goodFor": "Three numbered points from one person, with a treat at the end",
+  "bring": "A video of you talking at a table, three points of one word each, and what you get when they are done",
+  "colors": ["#16324a", "#ffe6c4", "#ffbe2e", "#3aa0dc", "#a4511c", "#e8541c"],
+  "formats": ["9:16"]
+}

@@ -1,0 +1,56 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="UTF-8" />
+    <title>Before your coffee</title>
+    <style>html, body { margin: 0; } canvas { display: block; }</style>
+  </head>
+  <body>
+    <canvas id="c" width="1080" height="1920"></canvas>
+    <script src="../kc-parts.js"></script>
+    <script src="../kape.js"></script>
+    <script src="../motion.js"></script>
+    <script>
+      const { W, H, S } = motion.page()
+      const { mix, during, clamp, spring, C } = motion
+      motion.speaker(null) // your own video instead of KAPE: motion.speaker(kcVideo('../speaker.mp4')), see style.md
+      const SAY = [[0.1, 0.3, 'Before'], [0.32, 0.5, 'your'], [0.56, 1.0, 'coffee', 1], [1.92, 2.2, 'three', 1], [2.22, 2.6, 'things'], [2.86, 3.2, 'first.', 1]]
+      const SLAM = 1.86 // the words hit the table, the hand is gone from the mug
+      const POSE = [[0, 'reach'], [SLAM + 0.02, 'bust-surprised'], [2.84, 'finger-wag']]
+      const VIEW = [[0, { pix: 4, x: -0.075 }], [2.84, { pix: 5, x: -0.02, y: -0.13 }]]
+
+      window.TOTAL = 3.9
+      window.EVENTS = [{ name: 'the word', t: 0.56 }, { name: 'slam', t: SLAM }, { name: 'cut', t: 2.84 }]
+      window.renderAt = kcParts(
+        [
+          { id: 'speaker', lane: 'layout', label: 'the speaker', from: 0, x: W / 2 - S * 0.3, y: S * 0.255, w: S * 0.6, h: S * 0.96, startAt: 0 },
+          { id: 'small', lane: 'type', text: 'before your', from: 0.1, to: SLAM, x: S * 0.13, y: S * 0.865, w: S * 0.4, h: S * 0.08, size: S * 0.084, color: C.cream },
+          { id: 'big', lane: 'type', text: 'COFFEE', from: 0.52, to: SLAM, x: S * 0.12, y: S * 0.95, w: S * 0.62, h: S * 0.185, size: S * 0.215, color: C.cream },
+          { id: 'three', lane: 'type', text: '3 THINGS', from: SLAM - motion.SLAM, x: S * 0.1, y: S * 0.965, w: S * 0.7, h: S * 0.2, size: S * 0.236, color: C.cream },
+          { id: 'first', lane: 'type', text: 'first', from: 2.86, x: S * 0.62, y: S * 0.85, w: S * 0.2, h: S * 0.1, size: S * 0.115, color: C.light },
+        ],
+        motion.film((g, u, p) => {
+          const hit = p.three.from + motion.SLAM
+          const view = VIEW.findLast(([t]) => motion.now >= t)[1]
+          // the hand comes nearer and nearer to the mug
+          const creep = motion.now < hit ? during(u, 0.9, hit) * 0.055 : 0
+          motion.scene(g, u, p.speaker, {
+            view: { ...view, x: view.x + creep, y: (view.y ?? 0) + creep * 0.25 },
+            day: () => 0, open: () => 0,
+            act: { pose: POSE, say: SAY, blink: [0.4, 3.3] },
+            knock: [[hit, 0.013], [hit + 0.1, 0.006]],
+            cup: { x: 0.8, y: 0.835 },
+            front: (g) => {
+              motion.small(g, u, p.small, { times: [0.1, 0.32] })
+              motion.big(g, u, p.big)
+              motion.big(g, u, p.three, { how: 'slam', hits: [[2.88, 0.1]] })
+              motion.small(g, u, p.first)
+            },
+          })
+        }),
+      )
+      window.ready = motion.ready
+      motion.still()
+    </script>
+  </body>
+</html>
