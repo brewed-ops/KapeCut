@@ -35,6 +35,7 @@ import { ownNotesWrite, writeNoteImage, writeNotes } from './notes-files'
 import { ownCopy, ownLanded, ownWrite } from './owned-writes'
 import { withAddress } from './own-page'
 import { closeUndoList, copyIn, deleteScene, keepOutside, listFiles, lookOutside, lostEdits, moveScene, openUndoList, putBack, putIn, swapClip, readDrop, saveEdit, saveHandEdit, takeStep, trashPage, undoNames } from './project-files'
+import { filmsFolder } from './films-folder'
 import { newFolder, startProject } from './new-project'
 import { changeBrief, readBrief, saved } from './brief'
 import { isOwn, readFootage } from './footage'
@@ -715,7 +716,7 @@ app.whenReady().then(async () => {
     if (!pick.canceled && pick.filePaths[0]) return openProject(win, pick.filePaths[0])
   })
   // A new Project needs no folder of the user's choosing: one in Videos (Movies on a Mac). Its page then asks the rest (#113).
-  handle('project:create', () => openProject(win, newFolder(join(app.getPath('videos'), 'KapeCut'))))
+  handle('project:create', () => openProject(win, newFolder(filmsFolder(app))))
   // The keyboard's way to add Files: the same copy as a drop.
   handle('files:choose', async () => {
     const pick = await dialog.showOpenDialog(win, { title: 'Add files to the Project', properties: ['openFile', 'multiSelections', ...(process.platform === 'darwin' ? (['openDirectory'] as const) : [])] })

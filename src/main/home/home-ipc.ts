@@ -1,7 +1,7 @@
 import { app, shell, type BrowserWindow } from 'electron'
 import { homedir } from 'node:os'
-import { join } from 'node:path'
 import { handle, tell } from '../app-sender'
+import { filmsFolder } from '../films-folder'
 import { saveEdit } from '../project-files'
 import { removeRecent, type recentProjects } from '../recent-projects'
 import type { knownProjects } from '../trust'
@@ -14,7 +14,7 @@ const kept = () => [
   homedir(),
   app.getPath('userData'),
   app.getAppPath(),
-  join(app.getPath('videos'), 'KapeCut'), // where new videos are made
+  filmsFolder(app), // where new videos are made
   ...(['home', 'desktop', 'documents', 'downloads', 'music', 'pictures', 'videos'] as const).flatMap((name) => {
     try {
       return [app.getPath(name)]

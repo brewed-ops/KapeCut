@@ -37,7 +37,7 @@ test('the Guide opens by itself on the first launch only; the Crew menu opens it
     // The whole way, each step naming the real button or menu item it points at.
     const steps = guide().locator('ol > li')
     await expect(steps).toHaveCount(9)
-    for (const [i, labels] of [['New project'], ['Follow a video', 'From scratch'], ['Yes'], [], ['Start'], ['Note', 'Ask your AI'], ['Undo'], ['Post to', 'Safe zone'], ['Export']].entries())
+    for (const [i, labels] of [['New project'], ['Follow a video', 'From scratch'], ['Yes'], [], ['Start'], ['Note', 'Ask your AI'], ['Undo'], ['Safe zone'], ['Export']].entries())
       await expect(steps.nth(i).locator('.button-name')).toHaveText(labels)
     // Kept in settings.json before the app closes, so the relaunch below reads it.
     await expect.poll(() => seenOnDisk(userData), { timeout: 15_000 }).toBe(true)

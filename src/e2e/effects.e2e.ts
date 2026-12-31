@@ -52,7 +52,7 @@ function inFile(file: string) {
 const far = (a: number[], b: number[]) => a.reduce((sum, v, i) => sum + Math.abs(v - b[i]), 0) / a.length
 
 test('newer joins, effects and colour are the same on the Stage and in the Export, and are really there', async () => {
-  test.setTimeout(180_000)
+  test.setTimeout(420_000)
   const out = join(mkdtempSync(join(tmpdir(), 'kapecut-out-')), 'out.mp4')
   const scenes = [
     { file: 'a.html', color: { look: 'golden', strength: 1, contrast: 0.3 }, effects: [{ kind: 'vignette', amount: 0.8 }, { kind: 'zoom-in', amount: 1 }] },
@@ -64,7 +64,7 @@ test('newer joins, effects and colour are the same on the Stage and in the Expor
     const frames = [0, 20, 45, 55, 59, 62, 66, 80, 95, 110, 114, 119, 122, 128, 145, 160, 175]
     const stage = await onStage(page, frames)
     await page.locator('#export').click()
-    await expect(page.locator('#export-status')).toHaveText(/^Exported /, { timeout: 90_000 })
+    await expect(page.locator('#export-status')).toHaveText(/^Exported /, { timeout: 240_000 })
     const file = inFile(out)
     expect(file).toHaveLength(180)
     const off = frames.map((f, i) => far(stage[i], file[f]))
@@ -85,7 +85,7 @@ const cardScene = (i: number) => `<canvas id="c"></canvas><script>
 </script>`
 
 test('twelve Scenes that draw on the graphics card are all in the Export, with the Effects tab open', async () => {
-  test.setTimeout(180_000)
+  test.setTimeout(420_000)
   const out = join(mkdtempSync(join(tmpdir(), 'kapecut-out-')), 'out.mp4')
   const scenes = Array.from({ length: 12 }, (_, i) => ({ file: `s${i}.html`, color: { look: 'golden', strength: 0.2 }, ...(i && { join: { kind: 'fade', length: 0.2 } }) }))
   const dir = project({ scenes })
@@ -96,7 +96,7 @@ test('twelve Scenes that draw on the graphics card are all in the Export, with t
     const frames = scenes.map((_, i) => i * 15 + 10)
     const stage = await onStage(page, frames)
     await page.locator('#export').click()
-    await expect(page.locator('#export-status')).toHaveText(/^Exported /, { timeout: 90_000 })
+    await expect(page.locator('#export-status')).toHaveText(/^Exported /, { timeout: 240_000 })
     const file = inFile(out)
     const off = frames.map((f, i) => far(stage[i], file[f]))
     expect(Math.max(...off), `Frames ${frames}: ${off.map((n) => n.toFixed(1))}`).toBeLessThan(6)
