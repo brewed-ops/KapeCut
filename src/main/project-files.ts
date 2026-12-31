@@ -14,6 +14,7 @@ import { EDITS, readHandEdits, readHandChange, writeHandEdits, type HandEdits } 
 import { createHandWins, type ByHand, type HandWins, type Lost } from './hand-wins'
 import { fieldsOf, putJson } from './film/files'
 import { inside, staysUnder } from './file-under'
+import { filmCard, putAway } from './brand/files'
 import { forgetCopied, lastOwnWrite, markCopied, markLanded, orGone, overSaves, ownLanded, readNow, readText, unlessHalf, writeOwned } from './owned-writes'
 import { ownPage, withCut, type Mine } from './own-page'
 import { sameVoice, swapEdits, swapEntry, swapVoice, type Was } from './swap'
@@ -469,6 +470,16 @@ export function saveHandEdit(dir: string, edit: unknown): Promise<void> {
   })
 }
 
+/** Gives a film without a Brand one (ADR 0041) as a step for Undo. copy: puts it into the film. hold: as in saveEdit; one step may span this, project.json and edits.json. */
+export function giveBrand(dir: string, name: string, copy: () => Promise<unknown>, hold?: string): Promise<void> {
+  const list = listOf(dir)
+  return queued(async () => {
+    if ((await filmCard(dir)) !== null) throw new Error('This film has a Brand already')
+    await copy()
+    list?.add(name, { [BRAND]: null }, { [BRAND]: await filmCard(dir) }, hold)
+  })
+}
+
 /** What became of an undo or redo. kept: how much of it had changed since, which stays as it is: by someone else, or by the app's
  *  own `under`, which came after it and cannot be undone. cannot: it cannot be undone, and why. */
 export type Taken = { name: string; kept: 'none' | 'some' | 'all'; under?: string } | { name: string; cannot: string }
@@ -489,8 +500,10 @@ export function takeStep(dir: string, way: 'undo' | 'redo'): Promise<Taken | nul
     let [before, after]: unknown[] = []
     const hand = step.files.includes(EDITS) ? await readParts(dir) : undefined
     let handNext = hand?.edits
+    const card = step.files.includes(BRAND) ? await filmCard(dir) : undefined
+    let cardNext = card
     await editProject(dir, (json) => {
-      before = after = { [PROJECT]: json, ...(hand && { [EDITS]: hand.edits }) }
+      before = after = { [PROJECT]: json, ...(hand && { [EDITS]: hand.edits }), ...(card !== undefined && { [BRAND]: card }) }
       const { value, left } = step.apply(before)
       const next = (value as { [PROJECT]: Record<string, unknown> })[PROJECT]
       try {
@@ -506,8 +519,18 @@ export function takeStep(dir: string, way: 'undo' | 'redo'): Promise<Taken | nul
       if (same(value, before)) return null
       after = value
       if (hand) handNext = (value as { [EDITS]: HandEdits })[EDITS]
+      if (card !== undefined) cardNext = (value as { [BRAND]: string | null })[BRAND]
       return same(next, json) ? null : next
-    }, undefined, { write: async () => void (hand && !same(handNext, hand.edits) && (await writeParts(dir, handNext!, hand.text))) })
+    }, undefined, {
+      async write() {
+        if (cardNext !== card) await putAway(dir, cardNext === null)
+        if (hand && !same(handNext, hand.edits))
+          await writeParts(dir, handNext!, hand.text).catch(async (e) => {
+            if (cardNext !== card) await putAway(dir, cardNext !== null) // all of the step or none
+            throw e
+          })
+      },
+    })
     step.done(before, after)
     return inTrash ? { name, cannot: IN_TRASH } : { name, kept, ...(kept !== 'none' && step.under && { under: step.under }) }
   })
@@ -691,6 +714,7 @@ function queued<T>(job: () => Promise<T>) {
 const edited = <T>(edit: () => Promise<T>) => queued(() => overSaves(edit))
 
 const PROJECT = 'project.json'
+const BRAND = 'brand' // what its card says, null for none
 /** What Undo gets a write as. before: the file before it, when that is not just what was on disk. skip: it turned
  *  out to be no step. joins: it is part of the newest one. */
 type Step = { list: UndoList; name: string; hold?: string; joins?: boolean; before?: Record<string, unknown>; skip?: boolean }
