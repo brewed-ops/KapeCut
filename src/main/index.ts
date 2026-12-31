@@ -49,7 +49,8 @@ import { ranged } from './ranged'
 import { readHistory, writeHistory } from './build-history'
 import { captionWords } from './captions'
 import { earsProcess } from './ears-process'
-import { ENGINE, MODEL, speechFor, speechTools, VOICE } from './speech-tools'
+import { pauseFinder } from './pauses'
+import { detectorOf, ENGINE, MODEL, speechFor, speechTools, VOICE } from './speech-tools'
 import type { Fixed } from './fetched'
 import { handleReference } from './reference-ipc'
 import { handleStudy } from './study-ipc'
@@ -222,25 +223,45 @@ const tools = videoTools({
 // What hears speech, for captions (#120). KAPECUT_SPEECH_SOURCE (the tests and shots): the files to fetch instead.
 const speechFiles = switches.KAPECUT_SPEECH_SOURCE ? (JSON.parse(switches.KAPECUT_SPEECH_SOURCE) as Fixed[]) : speechFor()
 const speechDir = join(app.getPath('userData'), 'speech')
-const speech = speechTools({
-  dir: speechDir,
-  files: speechFiles,
+const speechNet = {
   licences: join(__dirname, '../../resources/licences/speech'),
-  fetch: (url, init) => ownSession().fetch(String(url), init),
+  fetch: ((url, init) => ownSession().fetch(String(url), init)) as typeof fetch,
   online: () => net.isOnline(),
-  tell: () => words.tell(),
-})
-const ears = earsProcess(() => ({ engine: join(speechDir, speechFiles?.[0].name ?? ENGINE[0]), model: join(speechDir, MODEL), voice: join(speechDir, VOICE) }))
+}
+const bytesOf = (files: Fixed[] = []) => files.reduce((sum, f) => sum + f.bytes, 0)
+const earsIn = (dir: string, files?: Fixed[]) => earsProcess(() => ({ engine: join(dir, files?.[0].name ?? ENGINE[0]), model: join(dir, MODEL), voice: join(dir, VOICE) }))
+const speech = speechTools({ ...speechNet, dir: speechDir, files: speechFiles, tell: () => (words.tell(), pauses.tell()) })
+const ears = earsIn(speechDir, speechFiles)
 const words = captionWords({
   project: () => projectDir,
   tools: speech,
-  bytes: (speechFiles ?? []).reduce((sum, f) => sum + f.bytes, 0),
+  bytes: bytesOf(speechFiles),
   video: tools.ready,
   ...ears,
   tell: (news) => toPage('captions:news', news),
   heard: () => toPage('captions:heard'),
   turned: () => toPage('fileSaved', savedNews('project.json', 'kapecut')!),
 })
+// The pauses in a clip's voice (#134, ADR 0040): what finds speech without the rest, in a folder of its own.
+const detectorFiles = speechFiles && detectorOf(speechFiles)
+const detectorDir = join(app.getPath('userData'), 'speech-detector')
+const detector = speechTools({ ...speechNet, dir: detectorDir, files: detectorFiles, tell: () => pauses.tell() })
+const finds = { captions: earsIn(speechDir, speechFiles), detector: earsIn(detectorDir, detectorFiles) }
+const pauses = pauseFinder({
+  project: () => projectDir,
+  captions: speech,
+  tools: detector,
+  bytes: bytesOf(detectorFiles),
+  video: tools.ready,
+  find: (which, sound, stop) => finds[which].find(sound, stop),
+  over: () => (finds.captions.over(), finds.detector.over()),
+  tell: (news) => toPage('pauses:news', news),
+})
+function handlePauses() {
+  handle('pauses:state', () => pauses.state())
+  handle('pauses:find', (_e, file: unknown, agreed: unknown) => pauses.find(file, agreed))
+  handle('pauses:stop', () => pauses.stop())
+}
 function handleCaptions() {
   handle('captions:state', () => words.state())
   handle('captions:begin', () => words.answer(true))
@@ -439,7 +460,9 @@ app.whenReady().then(async () => {
   handleSkills(() => projectDir)
   handleVideoTools()
   void speech.look().then(words.look)
+  void detector.look()
   handleCaptions()
+  handlePauses()
   handleTemplates(templates, () => projectDir, tools.ready)
   handleReference({ project: () => projectDir, known: [templates.shipped, templates.own], trash: (p) => shell.trashItem(p), busy: exporting, tools })
   clips = handleFootage({ project: () => projectDir, trash: (p) => shell.trashItem(p), busy: exporting, tools })
@@ -745,9 +768,9 @@ let kept = false
 // With KapeCut closed no Project is open: Claude finds no Session file and stops, instead of trusting the last one.
 app.on('will-quit', (e) => {
   // The Agent and all it started end first: they would go on writing with nobody watching. Then this runs again.
-  if (agent?.busy() || studying?.busy() || connecting?.busy() || tools.busy() || words.busy() || speech.busy() || updating?.busy()) {
+  if (agent?.busy() || studying?.busy() || connecting?.busy() || tools.busy() || words.busy() || speech.busy() || pauses.busy() || updating?.busy()) {
     e.preventDefault()
-    return void Promise.all([studying?.stop(), agent?.stop(), connecting?.stop(), tools.stop(), words.stop(), updating?.stop()]).finally(() => setTimeout(() => app.quit())) // not at once, as below
+    return void Promise.all([studying?.stop(), agent?.stop(), connecting?.stop(), tools.stop(), words.stop(), pauses.stop(), updating?.stop()]).finally(() => setTimeout(() => app.quit())) // not at once, as below
   }
   // Waits up to 3 seconds: for the brief to be saved, and for an unfinished copy or Export to stop and delete its partial files.
   if (!kept) {

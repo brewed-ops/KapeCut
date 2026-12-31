@@ -25,6 +25,7 @@ import type { Range } from './notes/notes'
 import type { Choice } from './new-project/choice'
 import type { Asset, Clip, FootageProgress, Into, Look, Opens, Picked, Taken as TakenClips } from './footage/footage'
 import type { CaptionsNews } from './captions/says'
+import type { PausesNews, Speech } from './pauses/pauses'
 import type { Brief } from './new-project/brief'
 import type { Study } from './new-project/teardown'
 import type { Added, Skill } from './skills/skills'
@@ -293,6 +294,14 @@ export type Bridge = {
     onNews(cb: (news: CaptionsNews) => void): void
     /** There are new words in .kapecut/words.json. */
     onHeard(cb: () => void): void
+  }
+  /** Where somebody speaks in a clip's voice (#134, ADR 0040), for findPauses (pauses/pauses.ts). */
+  pauses: {
+    state(): Promise<PausesNews>
+    /** file: a voice of the Project. agreed: the user read how many MB are fetched, once, and wants them; without it `needs` says how many. null: stopped, or another one was asked for. */
+    find(file: string, agreed?: boolean): Promise<Speech | { needs: number } | null>
+    stop(): Promise<void>
+    onNews(cb: (news: PausesNews) => void): void
   }
   /** ffmpeg and ffprobe only, for Export. Waits until they are there. */
   media(): Promise<Media>

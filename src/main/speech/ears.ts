@@ -10,8 +10,8 @@ export type EarsFiles = { engine: string; model: string; voice: string }
 
 /** tDtw: ms, where the token ends. */
 type Segment = { noSpeechProb?: number; avgLogprob?: number; tokens?: { text: string; tDtw: number }[] }
-/** speech: where somebody speaks, in hundredths of a second. said: what, in at most half a minute. */
-export type Listener = { speech(sound: Int16Array): Promise<{ t0: number; t1: number }[]>; said(sound: Int16Array): Promise<Segment[]> }
+/** speech: where somebody speaks, in hundredths of a second; sure: how sure it must be, 0 to 1, half when left out. said: what, in at most half a minute. */
+export type Listener = { speech(sound: Int16Array, sure?: number): Promise<{ t0: number; t1: number }[]>; said(sound: Int16Array): Promise<Segment[]> }
 type Engine = {
   WhisperContext: new (o: object) => Promise<{ transcribeData(d: ArrayBuffer, o: object): { promise: Promise<{ segments: Segment[] }> } }>
   WhisperVadContext: new (o: object) => Promise<{ detectSpeechData(d: ArrayBuffer, o: object): Promise<{ t0: number; t1: number }[]> }>
@@ -27,7 +27,7 @@ async function loaded(files: EarsFiles, o: { gpu: boolean; threads: number }): P
   const voice = await new WhisperVadContext({ filePath: files.voice })
   let whisper: Awaited<InstanceType<Engine['WhisperContext']>> | undefined // most of the memory: only once somebody speaks
   return {
-    speech: (sound) => voice.detectSpeechData(bytes(sound), { minSilenceDurationMs: 100, maxSpeechDurationS: 27, speechPadMs: 30 }),
+    speech: (sound, sure) => voice.detectSpeechData(bytes(sound), { minSilenceDurationMs: 100, maxSpeechDurationS: 27, speechPadMs: 30, ...(sure !== undefined && { threshold: sure }) }),
     async said(sound) {
       whisper ??= await new WhisperContext({ filePath: files.model, useGpu: o.gpu, useFlashAttn: false, dtwAheadsPreset: 'large-v3-turbo' })
       return (await whisper.transcribeData(bytes(sound), { language: 'auto', includeTokens: true, suppressNst: true, maxThreads: o.threads }).promise).segments
@@ -35,12 +35,24 @@ async function loaded(files: EarsFiles, o: { gpu: boolean; threads: number }): P
   }
 }
 
-/** gpu: only where it is known to be right (Apple's own chips). */
-export async function openEars(files: EarsFiles, o: { gpu: boolean; threads: number }) {
+async function opened(files: EarsFiles, o: { gpu: boolean; threads: number }) {
   try {
     setPriority(constants.priority.PRIORITY_BELOW_NORMAL) // the rest of the computer goes first
   } catch {}
-  const engine = files.engine.endsWith('.exe') ? programs(files, o.threads) : await loaded(files, o)
+  return files.engine.endsWith('.exe') ? programs(files, o.threads) : loaded(files, o)
+}
+const piecesOf = (found: { t0: number; t1: number }[]): Piece[] => found.map(({ t0, t1 }) => ({ from: t0 / 100, to: t1 / 100 }))
+
+const SURE = 0.3 // less than for captions: a word taken for a pause is worse than a pause left in (ADR 0040)
+/** Where somebody speaks, for the pauses between: needs no model but the detector's own. One engine can be loaded in a process, so not beside openEars. */
+export async function openDetector(files: EarsFiles, o: { gpu: boolean; threads: number }) {
+  const engine = await opened(files, o)
+  return async (recorded: Int16Array) => piecesOf(await engine.speech(louder(recorded), SURE))
+}
+
+/** gpu: only where it is known to be right (Apple's own chips). */
+export async function openEars(files: EarsFiles, o: { gpu: boolean; threads: number }) {
+  const engine = await opened(files, o)
 
   /** What is said in these pieces, at most half a minute together. */
   async function listen(sound: Int16Array, pieces: Piece[]): Promise<Word[]> {
@@ -55,8 +67,7 @@ export async function openEars(files: EarsFiles, o: { gpu: boolean; threads: num
   /** The words in a sound, 16 kHz, one channel. None: nobody speaks. progress: 0 to 1. */
   return async function hear(recorded: Int16Array, progress: (done: number) => void = () => {}): Promise<Word[]> {
     const sound = louder(recorded)
-    const found = await engine.speech(sound)
-    const pieces: Piece[] = found.map(({ t0, t1 }) => ({ from: t0 / 100, to: t1 / 100 }))
+    const pieces = piecesOf(await engine.speech(sound))
     const chunks = chunksOf(pieces)
     const words: Word[] = []
     for (const [i, chunk] of chunks.entries()) {

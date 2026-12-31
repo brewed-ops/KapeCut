@@ -80,6 +80,7 @@ const bridge: Bridge = {
   runInstall: (id) => call('runInstall', id),
   videoTools: { ...calls('videoTools', 'state', 'begin', 'stop', 'about'), onNews: (cb) => hear('videoTools:news', cb) },
   captions: { ...calls('captions', 'state', 'begin', 'stop', 'seen'), onNews: (cb) => hear('captions:news', cb), onHeard: (cb) => hear('captions:heard', cb) },
+  pauses: { ...calls('pauses', 'state', 'find', 'stop'), onNews: (cb) => hear('pauses:news', cb) },
   settings: {
     ...calls('settings', 'get', 'setIdleMinutes', 'setSwitch', 'markGuideSeen'),
     setTheme: async (t) => ((theme = await call('settings:setTheme', t)), paint(), theme),

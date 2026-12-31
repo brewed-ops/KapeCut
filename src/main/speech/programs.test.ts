@@ -22,6 +22,9 @@ const sound = new Int16Array([1, -2, 300])
 it.skipIf(process.platform === 'win32')('says where somebody speaks', async () => {
   program('whisper-vad-speech-segments.exe', '\nDetected 2 speech segments:\nSpeech segment 0: start = 29.00, end = 221.50\nSpeech segment 1: start = 330.00, end = 377.00\n\n')
   expect(await ours().speech(sound)).toEqual([{ t0: 29, t1: 221.5 }, { t0: 330, t1: 377 }])
+  expect(asked().args.join(' ')).not.toContain('-vt')
+  await ours().speech(sound, 0.3)
+  expect(asked().args.join(' ')).toContain('-vt 0.3')
   expect(asked()).toMatchObject({ riff: 'RIFF', rate: 16_000, samples: [1, -2, 300] })
 })
 
