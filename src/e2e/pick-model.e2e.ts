@@ -38,6 +38,9 @@ test('the model and the effort are picked beside Start, are read there, and the 
     await page.keyboard.press('ArrowDown')
     await page.keyboard.press('Enter')
     await expect(list(page).getByRole('menuitemradio')).toHaveText([/^Automatic/, 'Low', 'Medium', 'High', 'Extra high', 'Max'])
+    // Nothing in the list is cut off
+    expect(await list(page).locator('b, em').evaluateAll((all) => all.filter((el) => el.scrollWidth > el.clientWidth && el.clientWidth).map((el) => el.textContent))).toEqual([])
+    if (process.env.SHOTS) await page.screenshot({ path: join(process.env.SHOTS, 'effort.png') })
     await list(page).getByRole('menuitemradio', { name: 'Extra high' }).click()
     await page.keyboard.press('Escape')
     await expect(control(page)).toHaveAccessibleName('Your AI: Claude, Sonnet 5.6, Extra high. Change')
