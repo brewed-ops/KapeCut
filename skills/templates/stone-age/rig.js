@@ -325,7 +325,7 @@
       const q = (s / beat) % 1
       const up = q < 0.72 ? smooth(q / 0.6) : 1 - into((q - 0.72) / 0.28, 2)
       const [x, y] = c.target
-      return { far: { to: [x - c.dir * 0.05, y + 0.02] }, near: { to: [x - c.dir * (0.1 + 0.2 * up), y + 0.07 + 0.3 * up] }, lean: 0.16 - 0.16 * up, bend: 0.12, nod: 0.12 - 0.1 * up, hip: -0.02 * (1 - up), eyes: [0.9, -0.3] }
+      return { far: { to: [x - c.dir * 0.05, y + 0.02] }, near: { to: [x - c.dir * (0.03 + 0.02 * up), y + 0.1 + 0.17 * up] }, lean: 0.16 - 0.16 * up, bend: 0.12, nod: 0.12 - 0.1 * up, hip: -0.02 * (1 - up), eyes: [0.9, -0.3] }
     },
     /** Both hands hold something up before everybody. */
     show: (s) => ({ near: [1.35 + 0.02 * sin(s * 3), 0.35], far: [1.2, 0.5], bend: -0.12, nod: -0.05, lean: -0.05 }),

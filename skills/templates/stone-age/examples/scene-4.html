@@ -59,10 +59,10 @@
       const X = 0.1
       window.renderAt = kcParts(
         [
-          { id: 'push', lane: 'camera', label: 'up the hill', from: 0, to: TOP, see: [-0.42, 0.72], zoom: 1.24, narrow: { see: [-0.32, 0.72], zoom: 0.86 }, push: 0.05 },
+          { id: 'push', lane: 'camera', label: 'up the hill', from: 0, to: TOP, see: [-0.42, 0.72], zoom: 1.24, narrow: { see: [-0.78, 0.66], zoom: 0.8 }, push: 0.05 },
           { id: 'top', lane: 'camera', label: 'on the top', from: TOP, to: FALL, see: [-0.42, 0.66], zoom: 1.42, narrow: { see: [-0.36, 0.7], zoom: 1.05 }, push: 0.06 },
           { id: 'fall', lane: 'camera', label: 'down with it', from: FALL, to: WIDE, see: (t) => { const m = [-0.1, -0.05, 0, 0.05, 0.1].map((d) => stone(t + d).at); return [m.reduce((a, b) => a + b[0], 0) / 5 + 0.25, m.reduce((a, b) => a + b[1], 0) / 5 + 0.18] }, zoom: 1.18, narrow: { zoom: 0.92 }, hits: T.slice(1).map((q, i) => [q - FALL, 0.05 - 0.008 * i]) },
-          { id: 'wide', lane: 'camera', label: 'the valley', from: WIDE, see: [3.1, -1.05], zoom: 0.4, narrow: { see: [2.75, -0.9], zoom: 0.31 }, push: -0.05 },
+          { id: 'wide', lane: 'camera', label: 'the valley', from: WIDE, see: [3.1, -1.05], zoom: 0.4, narrow: { see: [3.3, -1.5], zoom: 0.36 }, push: -0.05 },
           { id: 'her', lane: 'layout', label: 'the one with ideas', wear: { pelt: 'spots', hair: 'wild', hairs: '#c4512a', brow: '#7a2f17', lashes: true, twig: true }, color: '#d9963f', from: 0, to: TOP, ...at(-0.75), acts: [['push', -0.4, 2.6, { thing: 'stone', start: -1.45, to: -0.75 }], ['cross', -1, 9]] },
           { id: 'stone', lane: 'layout', label: 'the square', from: 0, to: TOP, ...at(-0.71, -0.11, 0.84, 0.84), color: '#a7a197', thing: 'wheel', cut: { sides: [1, 1, 1, 1] } },
           { id: 'b1', lane: 'layout', label: 'her back', from: 0, to: TOP, ...at(-1.5, 0, 0.2, 0.8), color: '#ffffff', thing: () => {} },

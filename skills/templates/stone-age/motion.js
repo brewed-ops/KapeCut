@@ -39,7 +39,7 @@ const motion = (() => {
   // ---- the page ----
   let main, W, H, S, U, GROUND, EYE, scale, tall, narrow
   let now = 0
-  let at
+  let at, BOX
   const page = () => {
     const c = document.getElementById('c')
     ;[W, H] = [c.width, c.height]
@@ -55,13 +55,14 @@ const motion = (() => {
     c.height = 2 * Math.round((H * scale) / 2)
     main = c.getContext('2d')
     /** The box of a Part, in pixels, from the stage: its foot stands on x, y. */
-    at = (x, y = 0, w = 0.46, h = 1) => ({ x: W / 2 + (x - w / 2) * U, y: GROUND - (y + h) * U, w: w * U, h: h * U })
+    BOX = U * (tall ? 0.4 : 0.8) // a Part's box is the stage drawn small, so that who stands far out is still in the picture
+    at = (x, y = 0, w = 0.46, h = 1) => ({ x: W / 2 + (x - w / 2) * BOX, y: GROUND - (y + h) * BOX, w: w * BOX, h: h * BOX })
     /** The place of the told line: low in the middle, like the title under a picture. 9:16: above the heads, free of every app's buttons. */
     const line = () => (tall ? { x: W * 0.112, y: H * 0.15, w: W * 0.776, h: S * 0.27, size: S * 0.115 } : { x: W * 0.14, y: H * 0.835, w: W * 0.72, h: S * 0.11, size: S * 0.09 })
     return { g: main, W, H, S, U, at, line, half: W / 2 / U, up: GROUND / U, tall, narrow }
   }
   /** Where a Part stands on the stage, in U: the middle of its foot, its width and height. */
-  const spot = (part) => ({ x: (part.x + part.w / 2 - W / 2) / U, y: (GROUND - part.y - part.h) / U, w: part.w / U, h: part.h / U })
+  const spot = (part) => ({ x: (part.x + part.w / 2 - W / 2) / BOX, y: (GROUND - part.y - part.h) / BOX, w: part.w / BOX, h: part.h / BOX })
 
   // ---- the camera ----
   const FAR = 3.4 // U from the lens to the plane the cast stands on
