@@ -2,6 +2,11 @@
 
 KapeCut shows this list under **What's new**, in this order. How to write it: [docs/agents/release.md](docs/agents/release.md).
 
+## Unreleased
+
+- **Keep your brand in Settings.** Your logo, up to six colours, two fonts and a caption look, with a small sample that shows them together. Make one for each client.
+- **Colours from your logo.** KapeCut offers the colours it finds in your logo, and tells you when words would be hard to read.
+
 ## 0.2.2 - 2027-01-01
 
 - **Google Antigravity goes by its own name.** It was in the list of AIs as Google, so many did not find it. Press your AI's name to pick it.

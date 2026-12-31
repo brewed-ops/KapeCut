@@ -47,6 +47,7 @@ import { showFirst } from './timeline/to-come'
 import { wireFirst } from './timeline/first-ui'
 import { isConnected, wireAgentStatus } from './agent/status-ui'
 import { showSettingsRecent, wireSettings } from './settings/settings-ui'
+import { wireBrandPage } from './brand/brand-page'
 import { wireGuide } from './guide/guide-ui'
 import { fillIcons, icon } from './icons'
 import { wireSetup } from './setup/setup-ui'
@@ -111,6 +112,7 @@ import { wireWhatsNew } from './whats-new/whats-new-ui'
 
 fillIcons()
 wirePacks(() => checked) // before all that hear a drop
+wireBrandPage() // so does this, while it shows
 wireSkills()
 wireMenus()
 wireCrew()

@@ -299,6 +299,10 @@ _Avoid_: plugin, extension, prompt pack
 The copy of a Template, or of the look of a user's own reference, inside one Project, which the Agent follows for every Scene: its `style` folder. A Project has at most one. On screen it is the "look".
 _Avoid_: theme, brand kit
 
+**Brand**:
+A name, a logo for dark and for light grounds, up to six colours each with its use (ground, words, accent), a font for headlines and one for text, and a look for captions (ADR 0041). The user keeps several in Settings, one of them for new films; a film has a copy of its own, its `brand` folder. A Style says how a film moves, a Brand with which colours, fonts and logo.
+_Avoid_: brand kit, theme, style, identity
+
 **Reference**:
 The user's own video or picture whose look they want, in the Project as hidden still pictures only (ADR 0011). The Agent writes a Style from them, with one sample Scene that the user says yes or no to in KapeCut. A Project has at most one.
 _Avoid_: inspiration, source video, moodboard
