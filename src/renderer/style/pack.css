@@ -1,0 +1,19 @@
+/* A pack (ADR 0029): the windows that share a Template as one file and install one, in the look of Save as Template. */
+.confirm.pack { width: min(480px, calc(100vw - 96px)); max-height: calc(100dvh - 48px); overflow: auto; background: linear-gradient(var(--panel) 0 0), var(--bg); }
+.pack form { margin: 0; }
+.pack .detail { margin-top: 8px; }
+.pack label { display: block; margin: 14px 0 6px; color: var(--muted); font: 500 12px/var(--lead-label) var(--sans); }
+.pack input { width: 100%; height: var(--control-h); padding: 0 var(--control-pad-x-small); border: 1px solid var(--frame); border-radius: var(--radius); background: var(--bg); color: var(--text); font: 500 13px/var(--lead-label) var(--sans); }
+.pack input:focus-visible { outline: 1.5px solid var(--accent); outline-offset: 1px; }
+/* The button: under the tiles in the narrow tab, where it takes no room from them. */
+.own-entry + .own-entry { margin-top: 8px; }
+.tpl-scroll .own-entry { margin-top: 12px; padding: 6px 8px; gap: 0 6px; font-size: 11px; line-height: var(--lead-dense); }
+.tpl-scroll .own-entry svg { grid-row: 1; width: var(--control-icon); height: var(--control-icon); }
+.tpl-scroll .own-entry span { display: none; }
+#install-pack-card { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 16px; align-items: start; }
+#install-pack .pic { position: relative; height: min(240px, 34dvh); max-width: 200px; border-radius: 5px; overflow: hidden; }
+#install-pack .pic > * { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+#install-pack video:not(.on) { opacity: 0; }
+#install-pack-name { display: block; font: 22px/var(--lead-display) var(--display); letter-spacing: var(--track-display); overflow-wrap: anywhere; }
+#install-pack-line { font-size: 13px; line-height: var(--lead-body); }
+#install-pack :is(#install-pack-taken, #install-pack-trust) { margin-top: 14px; font-size: 13px; line-height: var(--lead-dense); }

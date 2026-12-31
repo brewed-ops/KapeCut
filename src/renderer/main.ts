@@ -59,6 +59,7 @@ import { wireCode } from './code/code-ui'
 import { wireCrew } from './crew/crew-ui'
 import { sounds } from './crew/sound-ui'
 import { wireLive } from './crew/live-ui'
+import { wirePacks } from './style/pack-ui'
 import { wireStyleScreen } from './style/style-screen'
 import { wireSaveTemplate } from './style/save-template'
 import { wireTemplatesTab } from './style/templates-tab'
@@ -84,6 +85,7 @@ import type { Style } from './style/template'
 import { wireZone } from './zone/zone-ui'
 
 fillIcons()
+wirePacks(() => checked) // before all that hear a drop
 wireMenus()
 wireCrew()
 const panels = wireTabs()

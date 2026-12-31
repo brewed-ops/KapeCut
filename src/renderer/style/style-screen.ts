@@ -3,6 +3,7 @@ import { $, errorText, toast } from '../dom'
 import { isOurs, onOurs } from '../agent/ours'
 import { icon } from '../icons'
 import { ownTemplateActions } from './own-template'
+import { offerPack } from './pack-ui'
 import { offerReference } from './reference-ui'
 import type { Style } from './template'
 import { useTemplate } from './use-template'
@@ -87,11 +88,11 @@ export function wireStyleScreen(closed: (style: Style | null) => void, follow: (
     },
     use: useStyle,
   })
-  const open = async () => {
+  const open = async (first?: string) => {
     show(true)
     const all = await kapecut.templates.list().catch((e) => (console.error('[kapecut] The Templates could not be read:', e), []))
     screen.classList.toggle('few', all.length <= FEW)
-    wall.fill(all)
+    wall.fill(all, all.find((t) => t.id === first))
     wall.focus()
   }
 
@@ -101,6 +102,7 @@ export function wireStyleScreen(closed: (style: Style | null) => void, follow: (
   instead.addEventListener('click', () => (show(false), wall.direct(), follow()))
   onOurs(() => (instead.hidden = !isOurs()))
   $('pick-own').append(instead)
+  offerPack($('pick-own'), (id) => !screen.hidden && open(id))
   $('pick-blank').addEventListener('click', close)
   // On the window, so the keys work before anything on the screen has the focus. The menus and a panel over it keep theirs.
   window.addEventListener('keydown', (e) => {
@@ -109,5 +111,5 @@ export function wireStyleScreen(closed: (style: Style | null) => void, follow: (
     e.preventDefault()
     void close()
   })
-  return { open }
+  return { open: () => open() }
 }

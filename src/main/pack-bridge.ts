@@ -55,8 +55,9 @@ export function handlePacks({ own, list, mine, idOf, watch }: Options) {
   }
   const open = async (e: IpcMainInvokeEvent, path: unknown): Promise<FoundPack> => {
     if (typeof path !== 'string' || !path) throw new Error('Drop a pack from a folder on your computer')
-    await dropPack()
-    const n = opened
+    const dropping = dropPack()
+    const n = opened // before the wait, in which another may come
+    await dropping
     watch(e.sender)
     const pack = await unpack(own, path)
     if (n !== opened) return dropStage(pack.dir).then(() => Promise.reject(new Error('Stopped'))) // another one was opened meanwhile, or the page went

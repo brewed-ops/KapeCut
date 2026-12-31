@@ -1,14 +1,22 @@
 import { execFileSync } from 'node:child_process'
+import { randomBytes } from 'node:crypto'
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, statSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
-import { crc32 } from 'node:zlib'
-import { expect, test } from 'vitest'
+import { crc32, type ZlibOptions } from 'node:zlib'
+import { expect, test, vi } from 'vitest'
 import { holdsLine, install, lookAtPack, makePack, unpack } from './pack'
 import { placeIn, withoutTraces } from './private-parts'
 import { dropOldStages } from './save-template'
 import { changeStyle, listAllTemplates, listTemplates, readStyle } from './templates'
 import { isPlainPath, LIMITS, readZip, writeZip } from './zip'
+
+// The most each unpacking was allowed to give.
+const { caps } = vi.hoisted(() => ({ caps: [] as (number | undefined)[] }))
+vi.mock('node:zlib', async (real) => {
+  const zlib = await real<typeof import('node:zlib')>()
+  return { ...zlib, inflateRaw: (data: Buffer, o: ZlibOptions, done: never) => (caps.push(o.maxOutputLength), zlib.inflateRaw(data, o, done)) }
+})
 
 // Packs (ADR 0029): a Template as one file, and the way back in from somebody nobody knows.
 const STAND_IN = 'src/e2e/fixtures/templates/stand-in'
@@ -166,14 +174,17 @@ test('a zip bomb is refused by what it says, and stopped when it lies', async ()
   // It says the file is small: unpacking ends at what it said.
   const lies = await writeZip(await good({ 'big.txt': Buffer.alloc(8 * 2 ** 20) as never }))
   lies.writeUInt32LE(1000, recordOf(lies, 'big.txt') + 24)
+  caps.length = 0
   expect(await refused(lies)).toContain('damaged')
+  expect(caps.at(-1)).toBe(1000)
   const huge = await writeZip(await good())
   huge.writeUInt32LE(LIMITS.one + 1, recordOf(huge, 'motion.js') + 24)
   expect(await refused(huge)).toContain('far more than a Template needs')
   // Many that are each small enough.
-  const sum = await writeZip(await good({ 'a.txt': 'a', 'b.txt': 'b', 'c.txt': 'c' }))
-  for (const f of ['a.txt', 'b.txt', 'c.txt']) (sum.writeUInt32LE(LIMITS.all / 2 - 1, recordOf(sum, f) + 24), sum.writeUInt32LE(LIMITS.one / 50, recordOf(sum, f) + 20))
-  expect(await refused(sum)).toMatch(/far more than|damaged/)
+  const [a, b, c] = [1, 2, 3].map(() => randomBytes(2 ** 20) as never)
+  const sum = await writeZip(await good({ 'a.txt': a, 'b.txt': b, 'c.txt': c }))
+  for (const f of ['a.txt', 'b.txt', 'c.txt']) sum.writeUInt32LE(90 * 2 ** 20, recordOf(sum, f) + 24)
+  expect(await refused(sum)).toContain('far more than a Template needs')
   expect(await refused(await writeZip(new Map(Array.from({ length: 501 }, (_, i) => [`${i}.txt`, Buffer.from('x')]))))).toContain('over 500 files')
   // The same bytes for many files.
   const over = await writeZip(await good({ 'a.txt': 'aaaa', 'b.txt': 'bbbb' }))
@@ -187,6 +198,14 @@ test('a file that is no pack, is cut short, changed on the way or holds no whole
   const changed = Buffer.from(whole)
   changed[changed.indexOf('motion.js') + 40] ^= 1
   expect(await refused(changed)).toContain('damaged')
+  const noise = randomBytes(1000)
+  const stored = await writeZip(await good({ 'a.txt': noise as never })) // as it is, so only its sum can tell
+  stored[stored.indexOf(noise) + 500] ^= 1
+  expect(await refused(stored)).toContain('damaged')
+  // The record before a file says another name than the list does.
+  const two = Buffer.from(whole)
+  two.write('m0tion.js', two.indexOf('motion.js'))
+  expect(await refused(two)).toContain('damaged')
   const without = await good()
   without.delete('style.md')
   expect(await refused(await writeZip(without))).toBe('This pack holds no whole Template: style.md is missing')

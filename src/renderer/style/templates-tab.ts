@@ -6,6 +6,7 @@ import { ASK_LABELS } from '../agent/asks'
 import { isOurs, onOurs } from '../agent/ours'
 import { menusChanged, provide } from '../menus/commands'
 import { ownTemplateActions } from './own-template'
+import { offerPack } from './pack-ui'
 import { offerReference } from './reference-ui'
 import type { ListedTemplate, Style } from './template'
 import { useTemplate } from './use-template'
@@ -100,16 +101,17 @@ export function wireTemplatesTab(o: Options) {
 
   use.addEventListener('click', change)
   offerReference(panel.querySelector('.tpl-foot')!, panel, async (now) => (await refresh(), o.changed(now)))
+  offerPack($('templates-scroll'), (id) => reread(id))
   prompt.addEventListener('click', copy)
   panel.addEventListener('keydown', (e) => void wall.key(e)) // handled here, so the arrows and Space do not reach the transport
   provide({ 'restyle-prompt': { run: copy, enabled: () => !!style && o.scenes().length > 0, label: () => (isOurs() ? ASK_LABELS.redraw : 'Copy Restyle prompt') } })
   onOurs(() => (prompt.innerHTML = isOurs() ? 'Ask your AI to redraw' : `${icon('copy')}Restyle prompt`))
   onSaved('style', ({ what }) => what === 'style' && void refresh())
 
-  /** The Templates on disk are others now (#85). The picked one stays picked. */
-  const reread = async () => {
+  /** The Templates on disk are others now (#85). The picked one stays picked, unless `to` is. */
+  const reread = async (to?: string) => {
     if (!all) return // never read yet
-    const was = wall.picked()?.id
+    const was = to ?? wall.picked()?.id
     all = await kapecut.templates.list()
     await refresh()
     wall.fill(all, all.find((t) => t.id === was) ?? current())
