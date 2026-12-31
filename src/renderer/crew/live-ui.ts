@@ -251,13 +251,15 @@ export function wireLive(opened: number, cursors: boolean) {
     if (!follows() || follow.playing() || follow.carrying() || !work) return
     if (work.id === 'review' && work.home.on === 'scene') return // a look at what one small change did
     const scene = sceneOf(work, follow.film().scenes)
-    if (scene === went) return
+    if (scene === went || (scene && scene === left)) return
+    left = undefined
     // A check may be through a Scene in no time: the picture does not flicker along
     if (work.id === 'review' && performance.now() - wentAt < CALM) return
     if (scene) follow.go(scene)
     ;[went, wentAt] = [scene, performance.now()]
   }
   let went: string | undefined // where it was taken last: within a Scene the playhead stays
+  let left: string | undefined // the Scene that was in hand as a new one came in: the playhead stays at the new one until there is work there again
   let wentAt = -Infinity
   const show = () => {
     if (typed && follows() && !follow.playing()) {
@@ -278,7 +280,7 @@ export function wireLive(opened: number, cursors: boolean) {
     if (!work) return
     following = true
     sessionStorage.removeItem(kept(work.run))
-    went = undefined
+    went = left = undefined
     show()
     arrange()
   })
@@ -297,6 +299,7 @@ export function wireLive(opened: number, cursors: boolean) {
     const was = work
     work = heardWork(was, news, follow.film().scenes)
     if (work && was?.run !== work.run) [following, typed, went] = [!sessionStorage.getItem(kept(work.run)), undefined, undefined], wrote.clear(), sessionStorage.getItem(seen(work.run))?.split('\n').forEach((f) => wrote.add(f))
+    if ('file' in news && news.file === left) left = undefined
     if (news.kind === 'begins') typed = undefined
     if (news.kind === 'types') typed = { file: news.file, over: news.over ?? typed?.over, text: (typed?.file === news.file ? typed.text : '') + news.text }
     if (news.kind === 'types') show()
@@ -451,6 +454,8 @@ export function wireLive(opened: number, cursors: boolean) {
     /** The playhead goes through a new Scene now: its code is seen too, quickly when nobody saw it being written. */
     enters(file: string) {
       went = file
+      left = work ? sceneOf(work, follow.film().scenes) : undefined
+      if (left === file) left = undefined
       if (!wrote.has(file) && !typed) void pen.bring(file)
       wrote.add(file)
     },

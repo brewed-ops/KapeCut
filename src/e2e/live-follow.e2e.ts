@@ -62,6 +62,11 @@ test('the Stage goes to the Scene in hand and through one that comes in; a press
     const seen = (await page.evaluate(() => (window as unknown as { frames: number[] }).frames)).filter((f) => f >= 180)
     expect(new Set(seen).size).toBeGreaterThan(3) // through it, not to its end in one step; CI's Macs show 6 of its Frames
     expect(seen).toEqual([...seen].sort((a, b) => a - b))
+    // It stays at the new Scene, not back to the one before it, until there is work there again
+    await page.waitForTimeout(2500)
+    expect(await onStage(page)).toBe('four.html')
+    await news({ kind: 'does', what: 'reads', file: 'three.html' })
+    await expect.poll(() => onStage(page)).toBe('three.html')
 
     // The user presses on the ruler: the film is theirs, whatever the AI does
     const [ruler, one] = [(await page.locator('#ruler').boundingBox())!, (await page.locator('#strips > div').first().boundingBox())!]
