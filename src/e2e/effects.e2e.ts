@@ -46,7 +46,7 @@ const onStage = async (page: Page, frames: number[]) =>
   }, [frames, W, H] as const)).map((s) => small(Buffer.from(s, 'latin1')))
 /** The same of the file, which is exported larger than the film's own size. */
 function inFile(file: string) {
-  const raw = execFileSync('ffmpeg', ['-v', 'error', '-i', file, '-vf', `scale=${W}:${H}:flags=area`, '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-'], { timeout: 60_000, maxBuffer: 1 << 30 })
+  const raw = execFileSync('ffmpeg', ['-v', 'error', '-i', file, '-vf', `scale=${W}:${H}:flags=area:in_color_matrix=bt709:in_range=tv`, '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-'], { timeout: 60_000, maxBuffer: 1 << 30 })
   return Array.from({ length: raw.length / (W * H * 3) }, (_, f) => small(raw.subarray(f * W * H * 3, (f + 1) * W * H * 3)))
 }
 const far = (a: number[], b: number[]) => a.reduce((sum, v, i) => sum + Math.abs(v - b[i]), 0) / a.length

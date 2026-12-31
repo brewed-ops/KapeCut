@@ -70,7 +70,7 @@
         </ol>
         <h3>Good to know</h3>
         <ul class="tips">
-          <li><b>Templates</b> are ready-made looks. Pick one before you start, or give your film another one later in <span class="button-name">Templates</span>, beside Library.</li>
+          <li><b>Templates</b> are ready-made looks. Pick one before you start, or give your film another one later in <span class="button-name">Templates</span>, beside Library. <span class="button-name">Effects</span> is there too.</li>
           <li><span class="button-name">Replay build</span> shows the Crew putting your finished film together again, then plays it large. Nice to record. <span class="button-name">Crew sounds</span> in the Crew menu turns its sounds off.</li>
           <li><b>In a hurry?</b> Turn off <span class="button-name">Build the film live</span> under Settings in the File menu. Your AI then saves each Scene once. It usually finishes sooner, but the first picture comes later.</li>
           <li>You use another AI program beside KapeCut? <span class="button-name">Connect my AI program</span> in the Crew menu.</li>
@@ -180,6 +180,8 @@
         </section>
         <!-- The Templates tab (#83): style/templates-tab.ts fills it, style/templates-tab.css -->
         <section id="templates" aria-label="Templates" data-tab="Templates" data-place="library" hidden><div class="titlebar"><span class="title">Templates</span></div></section>
+        <!-- The Effects tab (ADR 0032): effects/effects-ui.ts fills it, effects/effects.css -->
+        <section id="effects" aria-label="Effects" data-tab="Effects" data-place="library" hidden><div class="titlebar"><span class="title">Effects</span></div></section>
         <section class="scenes">
           <div class="titlebar"><span class="title">Scenes</span></div>
           <p class="waiting" id="scenes-waiting" hidden>Your AI puts the Scenes here once you connect it.</p>
@@ -347,6 +349,8 @@
               </div>
               <!-- The markers (#95): timeline/markers.ts, timeline/markers.css -->
               <div class="marker-lane" id="marker-lane" hidden></div>
+              <!-- The effects over the film (ADR 0032): timeline/stretch-lane.ts, effects/effects.css -->
+              <div class="stretch-lane" id="stretch-lane" hidden></div>
               <div class="note-lane" id="note-lane" data-lane="notes"></div>
               <div class="strips" id="strips" data-lane="scenes" role="listbox" aria-label="Scenes on the Timeline" aria-multiselectable="true" aria-orientation="horizontal"></div>
               <ol id="to-come" aria-label="Scenes to come" hidden></ol>

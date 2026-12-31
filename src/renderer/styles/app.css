@@ -27,6 +27,7 @@
 @import '../style/reference.css';
 @import '../style/save-template.css';
 @import '../style/pack.css';
+@import '../effects/effects.css';
 @import '../video-tools/video-tools.css';
 @import '../panels/panels.css';
 @import '../zone/zone.css';

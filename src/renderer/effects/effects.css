@@ -1,0 +1,79 @@
+/* The Effects tab (ADR 0032) in the Library's column: tiles above, what is on the picked thing below. It takes the room as the Templates do. */
+.side:has(> #effects:not(.behind, [hidden])) { grid-template-rows: minmax(0, 1fr) 0; }
+.side:has(> #effects:not(.behind, [hidden])) > :is(.scenes, #light) { visibility: hidden; }
+/* Three names in 154 px: the third goes on a second row. */
+.side .tabbed > .titlebar { height: auto; min-height: var(--title-h); padding-block: 2px; }
+.side .tabs button { height: var(--control-h-back); }
+.side .tabs { flex: 0 1 auto; flex-wrap: wrap; }
+
+#effects p { margin: 0; color: var(--muted); font-size: 11px; line-height: var(--lead-dense); overflow-wrap: anywhere; }
+.fx-finder { flex: none; display: grid; gap: 4px; padding: 2px 9px 6px; }
+#fx-pages { display: flex; justify-content: space-between; margin: 0 -4px; }
+#effects #fx-pages button { padding: 0 4px; font-size: 10px; line-height: var(--lead-label); }
+#effects .kinds button { height: var(--control-h-small); padding: 0 6px; border: 0; border-radius: var(--radius); background: none; color: var(--muted); font: 500 11px/var(--lead-label) var(--sans); cursor: pointer; }
+#effects .kinds button:hover { color: var(--text); }
+#effects .kinds button[aria-pressed='true'] { background: var(--panel-2); color: var(--accent); }
+#fx-search { width: 100%; height: var(--control-h-small); padding: 0 var(--control-pad-x-small); border: 1px solid var(--frame); border-radius: var(--radius); background: var(--panel-2); color: var(--text); font: 500 11px/var(--lead-label) var(--sans); }
+#fx-search::placeholder { color: var(--dim); }
+
+.fx-scroll { flex: 1 1 0; min-height: 96px; padding: 2px 9px 9px; overflow: hidden auto; scrollbar-width: thin; scrollbar-color: var(--frame) transparent; }
+.fx-scroll h3 { margin: 8px 0 5px; color: var(--dim); font: 500 10px/var(--lead-label) var(--mono); letter-spacing: var(--track-mono); }
+.fx-scroll h3:first-child { margin-top: 2px; }
+.fx-group { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 6px; }
+.fx-tile { display: grid; align-content: start; gap: 4px; min-width: 0; padding: 0; border: 0; background: none; color: var(--muted); font: 500 11px/var(--lead-label) var(--sans); text-align: left; cursor: pointer; }
+.fx-tile[draggable='true'] { cursor: grab; }
+.fx-tile canvas { display: block; width: 100%; aspect-ratio: 4 / 3; border-radius: 4px; outline: 1px solid var(--frame); outline-offset: -1px; background: var(--stage); }
+.fx-tile span { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+.fx-tile:hover { color: var(--text); }
+.fx-tile[aria-pressed='true'] { color: var(--accent); }
+.fx-tile[aria-pressed='true'] canvas { outline: 2px solid var(--accent); }
+
+.fx-foot { flex: 0 1 auto; max-height: 56%; display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; gap: 7px; padding: 7px 9px 9px; border-top: 1px solid var(--frame); overflow: hidden auto; scrollbar-width: thin; scrollbar-color: var(--frame) transparent; }
+.fx-foot b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 600 12px/var(--lead-dense) var(--sans); }
+#fx-flash { flex: none; padding: 7px 9px; border-top: 1px solid var(--frame); color: var(--accent); }
+.fx-where { display: flex; gap: 2px; margin-left: -6px; }
+#effects .fx-where button { white-space: nowrap; }
+
+/* A slider: its name and value over the line, which is filled from 0. */
+.fx-slider { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 1px 6px; color: var(--muted); font: 500 11px/var(--lead-label) var(--sans); }
+.fx-slider output { color: var(--text); font: 500 10px/var(--lead-label) var(--mono); }
+.fx-slider input { grid-column: 1 / -1; appearance: none; width: 100%; height: 14px; margin: 0; background: linear-gradient(to right, var(--frame) var(--from), var(--accent) var(--from) var(--to), var(--frame) var(--to)) center / 100% 3px no-repeat; cursor: pointer; }
+.fx-slider input::-webkit-slider-thumb { appearance: none; width: 10px; height: 14px; border: 0; border-radius: 3px; background: var(--text); }
+.fx-row { display: flex; align-items: center; justify-content: space-between; gap: 6px; color: var(--muted); font: 500 11px/var(--lead-label) var(--sans); }
+.fx-row select { min-width: 0; height: var(--control-h-small); padding: 0 4px; border: 1px solid var(--frame); border-radius: var(--radius); background: var(--panel-2); color: var(--text); font: 500 11px/var(--lead-label) var(--sans); }
+.fx-row option { background: var(--panel-2); color: var(--text); }
+.fx-row input { width: 40px; height: var(--control-h-small); padding: 2px; border: 1px solid var(--frame); border-radius: var(--radius); background: var(--panel-2); }
+.fx-buttons { display: flex; flex-wrap: wrap; gap: 4px; }
+.fx-button { height: var(--control-h-small); padding: 0 7px; border: 1px solid var(--frame); border-radius: var(--radius); background: none; color: var(--text); font: 500 11px/var(--lead-label) var(--sans); cursor: pointer; }
+.fx-button:is(:hover, .held):not(:disabled) { background: var(--panel-2); }
+.fx-button.held { border-color: var(--accent); }
+.fx-button:disabled, .fx-small:disabled { opacity: 0.45; cursor: default; }
+
+.fx-list { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 3px; }
+.fx-one { display: flex; align-items: center; }
+.fx-name { flex: 1; min-width: 0; height: var(--control-h-small); padding: 0; border: 0; background: none; color: var(--muted); font: 500 12px/var(--lead-label) var(--sans); text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; cursor: pointer; }
+.fx-name:is(:hover, [aria-expanded='true']) { color: var(--text); }
+.fx-small { flex: none; display: grid; place-items: center; width: 18px; height: var(--control-h-small); padding: 0; border: 0; background: none; color: var(--muted); cursor: pointer; }
+.fx-small:hover:not(:disabled) { color: var(--text); }
+.fx-small svg { width: var(--control-icon-small); height: var(--control-icon-small); }
+.fx-small.up svg { rotate: 180deg; }
+.fx-sliders { display: grid; grid-template-columns: minmax(0, 1fr); gap: 7px; padding: 3px 0 8px; }
+#effects :is(button, input, select):focus-visible { outline: 1.5px solid var(--accent); outline-offset: 1px; }
+.strips > .fx-drop { outline: 2px solid var(--accent); outline-offset: -2px; }
+
+.fx-hand { display: grid; gap: 7px; }
+.fx-hand .fx-slider { margin-top: 7px; }
+.fx-hand summary { color: var(--muted); font: 500 11px/var(--lead-label) var(--sans); cursor: pointer; }
+.fx-hand summary:is(:hover, :focus-visible) { color: var(--text); }
+.fx-hand summary:focus-visible { outline: 1.5px solid var(--accent); outline-offset: 1px; }
+
+/* The effects over the film on the Timeline: a row there while the film has one, as the markers'. */
+.stretch-lane { flex: none; position: relative; height: calc(var(--rows, 1) * 15px - 2px); }
+.tl-track:has(> .stretch-lane[data-lane]) { gap: 2px; }
+.stretch-lane button { position: absolute; top: calc(var(--row, 0) * 15px); height: 13px; padding: 0 8px; border: 1px solid var(--dim); border-radius: 3px; background: var(--panel-2); color: var(--text); font: 600 9px/var(--lead-label) var(--sans); text-align: left; overflow: hidden; cursor: grab; touch-action: none; }
+.stretch-lane button:active:not(:disabled) { scale: none; }
+.stretch-lane span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.stretch-lane i { position: absolute; top: 0; bottom: 0; width: min(6px, 34%); cursor: ew-resize; }
+.stretch-lane i.start { left: 0; border-left: 2px solid var(--muted); }
+.stretch-lane i.end { right: 0; border-right: 2px solid var(--muted); }
+.stretch-lane button:focus-visible { outline: 1.5px solid var(--accent); outline-offset: 1px; z-index: 1; }

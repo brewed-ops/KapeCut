@@ -6,6 +6,7 @@ import { inTurn } from '../menus/turn'
 import type { wireNotes } from '../notes/notes-ui'
 import { peaks, secondsOf, strongestHit, wavePath, type Lane } from '../viewer/audio'
 import { WAVE_PER_SECOND } from '../viewer/voices'
+import type { OverFilm } from '../viewer/effects'
 import type { FilmBeat } from '../viewer/events'
 import type { FilmPart } from '../viewer/parts'
 import type { Audio, Marker } from '../viewer/project'
@@ -21,6 +22,7 @@ import { soundRows } from './sound-rows'
 import { wireMarkers } from './markers'
 import { wireMarquee } from './marquee'
 import { speedText, wirePace } from './pace'
+import { wireStretches } from './stretch-lane'
 import { wirePartDrag, type SoundsAlong } from './part-drag'
 import { partName, type PartEdits } from './part-edits'
 import { wirePartLanes } from './part-lanes'
@@ -57,7 +59,7 @@ const SAYS = 224 // px: room for what a soloed Lane says of the Export
 // The handles on a sound's block, which trim, fade and slip it, are sound-drags.ts.
 type Edits<T> = { list(): T[]; edit(name: string, list: T[], hold?: string): void }
 // placed: where a sound is heard, in Project time (sounds.ts).
-export function wireTimeline(fps: number, tr: ReturnType<typeof createTransport>, audio: Edits<Audio> & { placed(sound: Audio): Placed[] }, marks: Edits<Marker>, select: Select, trims: TrimFilm & Pick<JoinFilm, 'cuts'>, hand: PartEdits, dir: string) {
+export function wireTimeline(fps: number, tr: ReturnType<typeof createTransport>, audio: Edits<Audio> & { placed(sound: Audio): Placed[] }, marks: Edits<Marker>, over: Edits<OverFilm> & { open(i: number): void }, select: Select, trims: TrimFilm & Pick<JoinFilm, 'cuts'>, hand: PartEdits, dir: string) {
   const [timeline, labels, scroll, track, ruler, noteLane, strips, lanes, playhead, dropAt] = ['timeline', 'tl-labels', 'tl-scroll', 'tl-track', 'ruler', 'note-lane', 'strips', 'lanes', 'playhead', 'drop-at'].map($)
   const pad = () => parseFloat(getComputedStyle(scroll).paddingLeft) // .tl-scroll pads both sides alike
   const MAX_PPS = 40 * frameCount(1, fps) // zoomed all the way in, a Frame is 40 px wide
@@ -162,6 +164,18 @@ export function wireTimeline(fps: number, tr: ReturnType<typeof createTransport>
     snapping,
     edges,
     drag,
+    say: select.say,
+  })
+
+  const stretches = wireStretches({
+    fps,
+    track,
+    list: over.list,
+    edit: (name, list, hold) => (over.edit(name, list, hold), layout()),
+    open: over.open,
+    scale: k,
+    end: () => drawnLength,
+    edges,
     say: select.say,
   })
 
@@ -356,6 +370,7 @@ export function wireTimeline(fps: number, tr: ReturnType<typeof createTransport>
     parts.layout(px)
     parts.at(now, duration)
     markers.layout()
+    stretches.layout()
     range.layout()
     layoutNotes()
     const onLane = refocus([...lanes.children])
@@ -792,7 +807,7 @@ export function wireTimeline(fps: number, tr: ReturnType<typeof createTransport>
     const i = [...strips.children].findIndex((el) => el.contains(on))
     const strip = i >= 0 && select.is('strip', i, list[i]?.file) ? { i, file: list[i].file, x: e.clientX } : null
     const part = notes?.picksSpan() ? undefined : parts.partAt(on)
-    if (!notes?.picksSpan() && !on.closest('#ruler, #marker-lane, #note-lane')) {
+    if (!notes?.picksSpan() && !on.closest('#ruler, #marker-lane, #stretch-lane, #note-lane')) {
       const adds = select.adds(e)
       const end = !adds && strip && on.closest('.edge')
       const held = tool.now()
@@ -909,6 +924,9 @@ export function wireTimeline(fps: number, tr: ReturnType<typeof createTransport>
 
   return {
     layoutNotes,
+    /** The joins, for the Effects tab. */
+    joins,
+    scale: k,
     /** What Loop and an Export of the range go by (range-ui.ts). */
     range,
     snapping,

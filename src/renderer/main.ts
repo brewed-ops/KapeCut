@@ -64,6 +64,7 @@ import { wireStyleScreen } from './style/style-screen'
 import { wireSaveTemplate } from './style/save-template'
 import { wireTemplatesTab } from './style/templates-tab'
 import { wireReference } from './style/reference-ui'
+import { wireEffects } from './effects/effects-ui'
 import { wireTabs } from './panels/tabs'
 import { asChoice, FIRST, saysOf, shapeOf } from './new-project/choice'
 import type { Brief } from './new-project/brief'
@@ -238,6 +239,7 @@ async function openProject(dir: string, opened: Project & { name: string }, path
   Object.assign(joined, { width: project.size.w, height: project.size.h })
   const noCard = () => files.say(`${NO_CARD}. It shows the film without them, and does not export it`)
   const mixer = createMixer(project.size, noCard)
+  let trying: Project['effects'] // the effects over the film while a slider of one moves
   const pages = createScenePages<SceneFrame, CanvasImageSource>({
     tr: () => tr,
     fps: project.fps,
@@ -249,7 +251,7 @@ async function openProject(dir: string, opened: Project & { name: string }, path
       return page
     },
     given: givenNow,
-    over: () => project.effects ?? [],
+    over: () => trying ?? project.effects ?? [],
     mix: (drawn, page) => mixer(drawn, (file) => {
       const { page: { canvas }, renderAt } = page(file)
       const c = canvas()
@@ -659,6 +661,10 @@ async function openProject(dir: string, opened: Project & { name: string }, path
   const tl = wireTimeline(project.fps, tr, { list: () => project.audio, edit: (name, audio, hold) => void saveEdit(name, { audio }, hold), placed: (sound) => placedSounds([sound], pages.layout.strips(), lengthOfSound) }, {
     list: () => project.markers ?? [],
     edit: (name, markers, hold) => void saveEdit(name, { markers }, hold),
+  }, {
+    list: () => project.effects ?? [],
+    edit: (name, effects, hold) => void saveEdit(name, { effects }, hold),
+    open: (i) => effects.open(i),
   }, select, {
     scenes: () => project.scenes,
     total: (file) => slots.get(file)?.total,
@@ -679,6 +685,36 @@ async function openProject(dir: string, opened: Project & { name: string }, path
     pause: () => tr.pause(),
   }, hand, dir)
   pages.onShow(({ t, scene }) => tl.at(t, scene))
+  // Transitions, effects and colour by hand (ADR 0032). What a slider tries is laid over the film as it is, and saved when it lets go.
+  const effects = wireEffects({
+    fps: project.fps,
+    select,
+    joins: tl.joins,
+    scenes: () => project.scenes,
+    over: () => project.effects ?? [],
+    total: (file) => slots.get(file)?.total,
+    duration: () => pages.layout.duration,
+    range: () => ((r) => r && { start: r.from / project.fps, end: r.to / project.fps })(tl.range.now()),
+    thumb: (i) => thumbOf(i),
+    scale: tl.scale,
+    edit: (name, effects, hold) => void saveEdit(name, { effects }, hold),
+    try(change) {
+      if (change && (!may.work() || pages.loading)) return
+      if (change) tr.pause()
+      trying = change?.effects
+      void pages.dress(change?.scenes ?? project.scenes)
+    },
+    bare: (on) => void pages.bare(on),
+    goTo: (t) => (tr.pause(), tr.seek(t)),
+    playFrom: (t) => (tr.pause(), tr.seek(t), tr.play()),
+    flashesFrom: () => pages.layout.flashesFrom(),
+    free: () => may.work(),
+    missing: noCard,
+    show: () => panels.show('effects'),
+  })
+  provide({ effects: { run: effects.focus } })
+  let drawnIn = -1 // the Scene the Effects tab was drawn for
+  pages.onShow(({ scene }) => scene === drawnIn || tr.playing || ((drawnIn = scene), effects.draw()))
   // The picked Part (#103): its controls in the Motion panel, and its frame on the Stage. Both change it through `hand`.
   const ownOf = (part: FilmPart) => (part.id && slots.has(part.file) ? ownValues(slots.get(part.file)!.page.win)[part.id] : undefined)
   const allOf = (part: FilmPart) => (part.id ? givenOf(slots.get(part.file), part.id, handEdits.of(part.file)) : undefined)
@@ -1069,6 +1105,7 @@ async function openProject(dir: string, opened: Project & { name: string }, path
     live.hand()
     carried.end()
     const from = Object.fromEntries(Object.keys(change).map((k) => [k, project[k as keyof Editable]])) as Editable
+    trying = undefined
     delete from.name // where the file has none the page shows the folder's
     project = { ...project, ...change }
     if (change.name) showProject()
@@ -1112,6 +1149,8 @@ async function openProject(dir: string, opened: Project & { name: string }, path
           film,
           filmBeats(pages.layout, (file) => slots.get(file)!.beats ?? []),
         )
+        effects.draw()
+        $('effects').hidden = !pages.layout.frames
         if (before) carried.after(before)
         making.saw()
       }
