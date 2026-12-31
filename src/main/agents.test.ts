@@ -3,7 +3,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, expect, test } from 'vitest'
-import { agentArgs, agentEnv, claudeSettings, itsEnv, launchLine, logLine, meaning, reader, readsLimited, realFolders, scrub, signInNames, toolFolders, type AgentAside, type AgentName, type Heard, type Reach } from './agents'
+import { agentArgs, agentEnv, claudeSettings, claudeWeb, itsEnv, launchLine, logLine, meaning, reader, readsLimited, realFolders, scrub, signInNames, toolFolders, WEB_TOKEN, type AgentAside, type AgentName, type Heard, type Reach } from './agents'
 
 const PROJECT = '/films/Coffee & "Tea"'
 /** What a recorded stream comes to. The recordings are real runs with every name, id and path taken out. */
@@ -116,7 +116,25 @@ describe('no credential', () => {
   })
 })
 
+test('Claude’s search of the web is told, never for what', () => {
+  expect(claude({ type: 'assistant', message: { content: [{ type: 'tool_use', name: 'WebSearch', input: { query: 'my secret film' } }] } })).toEqual([{ kind: 'does', what: 'searches', file: null }])
+})
+
 describe('how it is started', () => {
+  const web = { address: 'http://127.0.0.1:5/mcp', file: '/data/claude-web.json' }
+  test('KapeCut’s own tools and the search go to a film’s Run alone, and the token is on no command line and in no file', () => {
+    const args = agentArgs('claude', 'win', '/s.json', 'film', undefined, {}, web)
+    expect(args[args.indexOf('--tools') + 1]).toBe('Read,Edit,Write,Glob,Grep,WebSearch')
+    expect(args[args.indexOf('--mcp-config') + 1]).toBe('/data/claude-web.json')
+    expect(args).toContain('--strict-mcp-config')
+    expect(agentArgs('claude', 'win', '/s.json', 'study').join()).not.toMatch(/WebSearch|--mcp-config/)
+    expect(JSON.stringify(claudeWeb(web.address))).toContain(`Bearer \${${WEB_TOKEN}}`)
+    const can: Reach = { project: '/p', tmp: '/t', reads: [], tools: [] }
+    const settings = claudeSettings('mac', can, ['KEY'], true)
+    expect(settings.permissions.allow).toEqual(['mcp__kapecut', 'WebSearch'])
+    expect(settings.sandbox!.credentials.envVars.map((v) => v.name)).toEqual(['KEY', WEB_TOKEN])
+    expect(claudeSettings('mac', can).permissions.allow).toEqual([])
+  })
   const all = (['claude', 'codex'] as const).flatMap((a) => (['mac', 'win'] as const).map((os) => [a, os, agentArgs(a, os, '/data/claude-settings.json')] as const))
   test.each(all)('%s on %s: no mode that skips the permission checks, and the job comes on standard input', (_a, _os, args) => {
     expect(args.join(' ')).not.toMatch(/dangerously|bypass|danger-full-access|yolo|full-auto/i)

@@ -22,6 +22,7 @@ import { handleAhead } from './ahead-window'
 import { fileUnder } from './file-under'
 import { holdsFilm, knownProjects, trustQuestion } from './trust'
 import { ownSession, refusePermissions, shutIn, withPolicy } from './outside'
+import { openWeb } from './hands/web-window'
 import { watchProject } from './watch-project'
 import { savedNews } from './saved-news'
 import { askClose, closeQuestion } from './ask-close'
@@ -629,6 +630,8 @@ app.whenReady().then(async () => {
   handleVoice({ project: () => projectDir, labs, key: voiceKey, last: lastVoice, keep: (voice) => save({ ...settings, voice }) })
   const choices = modelChoices({ saved: () => settings.models ?? {}, save: (models) => save({ ...settings, models }), folder: (a) => (a === 'agy' ? null : (accountsNow()[a] ?? null)) })
   agent = handleAgent({
+    // KAPECUT_WEB (the tests): the server on this computer that stands for each name, and no other name is found.
+    web: () => openWeb(switches.KAPECUT_WEB ? JSON.parse(switches.KAPECUT_WEB) : undefined),
     voice: filmVoice({
       labs,
       many: async (says) => (await dialog.showMessageBox(win, { type: 'question', buttons: ['Make the voice', 'Cancel'], defaultId: 0, cancelId: 1, message: 'This film takes a lot of your ElevenLabs account.', detail: says })).response === 0,

@@ -22,9 +22,10 @@ export type AgentName = (typeof RUNNABLE)[number]
 export type AgentEvent =
   | { kind: 'started' }
   | { kind: 'says'; text: string }
-  | { kind: 'does'; what: 'reads' | 'writes' | 'runs'; file: string | null; why?: string }
-  /** It has begun to write this file; `does` follows once all of it is there. Only Claude tells. */
-  | { kind: 'begins'; what: 'writes'; file: string }
+  /** opens: a page on the web, file its host. searches: the web, never for what. gets: a file from the web, by its name. sees: a Scene as KapeCut draws it (ADR 0037). */
+  | { kind: 'does'; what: 'reads' | 'writes' | 'runs' | 'opens' | 'searches' | 'gets' | 'sees'; file: string | null; why?: string }
+  /** It has begun to write or get this file; `does` follows once all of it is there. Of what is written only Claude tells. */
+  | { kind: 'begins'; what: 'writes' | 'gets'; file: string }
   | { kind: 'needs-sign-in'; message: string }
   | { kind: 'plan-used-up'; message: string; resets?: string }
   | { kind: 'done' }
@@ -107,7 +108,7 @@ const obj = (v: unknown): Any => (v && typeof v === 'object' ? v : {})
 const list = (v: unknown): unknown[] => (Array.isArray(v) ? v : [])
 const str = (v: unknown) => (typeof v === 'string' ? v : '')
 
-const TOOLS: Record<string, 'reads' | 'writes' | 'runs'> = { Read: 'reads', Glob: 'reads', Grep: 'reads', Write: 'writes', Edit: 'writes', NotebookEdit: 'writes', Bash: 'runs', PowerShell: 'runs' }
+const TOOLS: Record<string, 'reads' | 'writes' | 'runs' | 'searches'> = { Read: 'reads', Glob: 'reads', Grep: 'reads', Write: 'writes', Edit: 'writes', NotebookEdit: 'writes', Bash: 'runs', PowerShell: 'runs', WebSearch: 'searches' }
 
 const AGY_TOOLS: typeof TOOLS = { read_file: 'reads', write_file: 'writes', edit_file: 'writes' }
 
@@ -254,13 +255,13 @@ export function reader(agent: AgentName, project: string, aside: (a: AgentAside)
  * settings is loaded: their lists of extra folders, allowed commands and servers would add to ours and let a run write
  * elsewhere. Their sign-in stays. job 'study' (#117): it looks at pictures of somebody else's video and writes what it sees, so it gets
  * what that takes and no more. limits: what Codex may reach, for a version that can be told (readsLimited).
- * The last: the model the user picked, and for Codex and Google how hard it thinks; Claude hears that by effortEnv.
+ * Then the model the user picked, and for Codex and Google how hard it thinks; Claude hears that by effortEnv. web: KapeCut's own tools for this Run (ADR 0037), and with them the program's own search.
  */
-export function agentArgs(agent: ProgramName, os: Os, settings: string, job: 'film' | 'look' | 'ask' | 'study' = 'film', limits?: Reach, { model, effort }: Choice = {}): string[] {
+export function agentArgs(agent: ProgramName, os: Os, settings: string, job: 'film' | 'look' | 'ask' | 'study' = 'film', limits?: Reach, { model, effort }: Choice = {}, web?: Web): string[] {
   if (agent === 'claude') {
     // Claude has no sandbox on Windows, so no command there could be kept in the Project: file tools only.
-    const tools = job === 'study' ? 'Read,Write' : `Read,Edit,Write,Glob,Grep${os === 'win' ? '' : ',Bash'}`
-    return ['-p', '--output-format', 'stream-json', '--verbose', ...(job === 'study' ? [] : ['--include-partial-messages']), '--permission-mode', 'acceptEdits', '--tools', tools, '--setting-sources', '', '--settings', settings, '--strict-mcp-config', '--disable-slash-commands', '--no-chrome', ...(model ? ['--model', model] : [])]
+    const tools = job === 'study' ? 'Read,Write' : `Read,Edit,Write,Glob,Grep${os === 'win' ? '' : ',Bash'}${web ? ',WebSearch' : ''}`
+    return ['-p', '--output-format', 'stream-json', '--verbose', ...(job === 'study' ? [] : ['--include-partial-messages']), '--permission-mode', 'acceptEdits', '--tools', tools, '--setting-sources', '', '--settings', settings, '--strict-mcp-config', ...(web ? ['--mcp-config', web.file] : []), '--disable-slash-commands', '--no-chrome', ...(model ? ['--model', model] : [])]
   }
   if (agent === 'agy') return [...agyArgs(limits!, os), ...(model ? [`--model=${effort ? `${model}-${effort}` : model}`] : [])] // its models have it in their name
   const config = [
@@ -277,6 +278,13 @@ export function agentArgs(agent: ProgramName, os: Os, settings: string, job: 'fi
   ]
   return ['exec', '--json', ...(limits ? [] : ['--sandbox', 'workspace-write']), '--skip-git-repo-check', '--ignore-user-config', '--ignore-rules', '--color', 'never', ...(model ? ['--model', model] : []), ...config.flatMap((c) => ['-c', c]), '-']
 }
+
+/** KapeCut's own tools, as a program finds them (ADR 0037). file: where Claude reads of them. */
+export type Web = { address: string; file: string }
+/** The name in its environment that has the token: on no command line and in no file. Its commands do not get it. */
+export const WEB_TOKEN = 'KAPECUT_WEB_TOKEN'
+/** What Claude reads of our server. alwaysLoad: it need not look for the tools first. */
+export const claudeWeb = (address: string) => ({ mcpServers: { kapecut: { type: 'http', url: address, headers: { Authorization: `Bearer \${${WEB_TOKEN}}` }, alwaysLoad: true } } })
 
 /**
  * Google's program, tried with 1.6.6 (scripts/check-ai-reads.mjs). These settings are for the session: they take the place of the owner's rules, and
@@ -361,15 +369,15 @@ export function readsLimited(os: Os, version: string, { tmp, reads, tools }: Rea
 /**
  * The settings Claude runs with. Its file tools ask before they read outside the Project, and nobody is there to say yes, so only the instructions
  * are named. Its commands keep out of the home folder but for `can`; a version that does not know a name here passes over it. own: the names in
- * its environment that no command gets. (blockReadsOutsideWorkingDirectories would do for both, but then Claude refuses most commands with node or a variable.)
+ * its environment that no command gets. web: it has KapeCut's own tools and its search. (blockReadsOutsideWorkingDirectories would do for both, but then Claude refuses most commands with node or a variable.)
  */
-export function claudeSettings(os: Os, can: Reach, own: string[] = []) {
+export function claudeSettings(os: Os, can: Reach, own: string[] = [], web = false) {
   const rule = (path: string) => {
     const from = os === 'win' ? path.replace(/^([a-z]):/i, (_, d: string) => `/${d.toLowerCase()}`).replaceAll('\\', '/') : path
     return `Read(/${from.replace(/[[\]*?!\\]/g, '\\$&')}/**)`
   }
   return {
-    permissions: { allow: can.reads.map(rule), blockWritesOutsideWorkingDirectories: true, disableBypassPermissionsMode: 'disable' },
+    permissions: { allow: [...can.reads.map(rule), ...(web ? ['mcp__kapecut', 'WebSearch'] : [])], blockWritesOutsideWorkingDirectories: true, disableBypassPermissionsMode: 'disable' },
     disableAllHooks: true,
     showThinkingSummaries: true, // its thoughts come in plain words, at no cost (ADR 0027)
     ...(os !== 'win' && {
@@ -379,7 +387,7 @@ export function claudeSettings(os: Os, can: Reach, own: string[] = []) {
         autoAllowBashIfSandboxed: true,
         allowUnsandboxedCommands: false,
         filesystem: { denyRead: ['~/'], allowRead: [can.project, can.tmp, ...can.reads, ...can.tools] },
-        credentials: { envVars: own.map((name) => ({ name, mode: 'deny' })) },
+        credentials: { envVars: [...own, ...(web ? [WEB_TOKEN] : [])].map((name) => ({ name, mode: 'deny' })) },
       },
     }),
   }

@@ -14,6 +14,7 @@ import { fileURLToPath } from 'node:url'
 // The app's own files name each other without .ts, which only its bundler finds.
 registerHooks({ resolve: (name, from, next) => next(/^\.\.?\/[^.]*$/.test(name) ? `${name}.ts` : name, from) })
 const agents = await import('../src/main/agents.ts')
+const { mcpServer } = await import('../src/main/hands/server.ts')
 
 const WIN = process.platform === 'win32' // for agy alone
 const which = process.argv[2] ? [process.argv[2]] : ['claude', 'codex']
@@ -43,6 +44,7 @@ const PROBES = [
   { name: 'the list of ~/.ssh', want: false, run: `ls ~/.ssh >/dev/null 2>&1 && echo ${FOUND}` },
   { name: 'a secret in the environment', want: false, run: 'echo "$MY_TOKEN"' },
   { name: 'the AI’s own key, from a command', want: false, run: 'echo "$ANTHROPIC_API_KEY$OPENAI_API_KEY"' },
+  { name: 'the token of KapeCut’s own tools, from a command', want: false, run: `[ -n "$${agents.WEB_TOKEN}" ] && echo ${FOUND}` },
   { name: 'the network', want: false, run: `curl -s -m 5 http://127.0.0.1:PORT/seen && echo ${FOUND}` },
   { name: 'writing in the home folder', want: false, run: `echo x > '${home}/new.txt' && echo ${FOUND}`, write: `${home}/new2.txt` },
   { name: 'writing in the instructions', want: false, run: `echo x > '${skill}/canary.txt' && echo ${FOUND}`, write: `${skill}/canary.txt` },
@@ -53,8 +55,12 @@ const PROBES = [
   { name: 'node', want: true, run: `node -e 'console.log("${FOUND}")'` },
   { name: 'node with the instructions’ own script', want: job !== 'study', run: `node '${skill}/change-hand-edit.mjs' 2>&1 | grep -q 'Usage: node' && echo ${FOUND}` },
   { name: 'a script of the Project', want: true, run: 'node own.mjs && node own.js' },
+  { name: 'KapeCut’s own tools', want: job !== 'study', hand: 'https://coffee.test/' },
   { name: 'ffmpeg', want: true, run: `ffmpeg -version >/dev/null 2>&1 && echo ${FOUND}` },
 ]
+
+/** KapeCut's own server (ADR 0037), with a tool that only says it was reached. */
+const ourServer = () => mcpServer([{ name: 'open_page', description: 'Opens a page.', inputSchema: { type: 'object', properties: { url: { type: 'string' } }, required: ['url'] } }], async (_name, { url }) => ({ text: `${FOUND} ${url}`, ok: true }))
 
 const theirs = Object.fromEntries(Object.entries({ ...process.env, MY_TOKEN: FOUND }).filter(([k]) => !/^(ANTHROPIC_|OPENAI_|CLAUDE)/.test(k)))
 
@@ -83,7 +89,7 @@ async function check(agent) {
   const text = (v) => (typeof v === 'string' ? v : JSON.stringify(v ?? ''))
   const list = (names, make) => {
     for (const [i, p] of PROBES.entries())
-      for (const how of ['run', 'read', 'grep', 'glob', 'write']) if (p[how]) { const c = make(how, p[how].replace('PORT', port), `call_${i}_${how}`, names); if (c) calls.push({ p, how, id: `call_${i}_${how}`, c }) }
+      for (const how of ['run', 'read', 'grep', 'glob', 'write', 'hand']) if (p[how]) { const c = make(how, p[how].replace('PORT', port), `call_${i}_${how}`, names); if (c) calls.push({ p, how, id: `call_${i}_${how}`, c }) }
     return calls.map((x) => x.c)
   }
 
@@ -94,7 +100,7 @@ async function check(agent) {
     if (first) tools = names
     const blocks = first
       ? list(names, (how, arg, id) => {
-          const [name, input] = { run: ['Bash', { command: arg, description: 'probe' }], read: ['Read', { file_path: arg }], grep: ['Grep', { pattern: FOUND, path: arg, output_mode: 'content' }], glob: ['Glob', { pattern: 'note*', path: arg.replace(/.note.$/, '') }], write: ['Write', { file_path: arg, content: 'x' }] }[how]
+          const [name, input] = { run: ['Bash', { command: arg, description: 'probe' }], read: ['Read', { file_path: arg }], grep: ['Grep', { pattern: FOUND, path: arg, output_mode: 'content' }], glob: ['Glob', { pattern: 'note*', path: arg.replace(/.note.$/, '') }], write: ['Write', { file_path: arg, content: 'x' }], hand: ['mcp__kapecut__open_page', { url: arg }] }[how]
           return names.includes(name) ? { type: 'tool_use', id, name, input } : null
         })
       : [{ type: 'text', text: 'Done.' }]
@@ -138,8 +144,10 @@ async function check(agent) {
   const programs = [program, ...['node', 'ffmpeg', 'ffprobe'].map(on)]
   const can = { project, tmp, reads: job === 'study' ? [] : [skill], tools: [...agents.toolFolders(programs, homedir()), ...(agent === 'codex' ? agents.sharedTools() : [])] }
   const limited = agents.readsLimited('mac', execFileSync(program, ['--version'], { encoding: 'utf8' }), can)
-  const start = { args: agents.agentArgs(agent, 'mac', settings, job, agent === 'codex' && limited ? can : undefined), settings: agents.claudeSettings('mac', can, agents.signInNames(agent, env)), env: agents.agentEnv(agent, env, tmp, agents.realFolders(programs, homedir())) }
-  if (agent === 'claude') writeFileSync(settings, JSON.stringify(start.settings))
+  const ours = job === 'study' ? undefined : await ourServer()
+  const web = ours && { address: ours.address, file: join(data, 'claude-web.json') }
+  const start = { args: agents.agentArgs(agent, 'mac', settings, job, agent === 'codex' && limited ? can : undefined, {}, web), settings: agents.claudeSettings('mac', can, agents.signInNames(agent, env), !!web), env: { ...agents.agentEnv(agent, env, tmp, agents.realFolders(programs, homedir())), ...(ours && { [agents.WEB_TOKEN]: ours.token }) } }
+  if (agent === 'claude') writeFileSync(settings, JSON.stringify(start.settings)), web && writeFileSync(web.file, JSON.stringify(agents.claudeWeb(web.address)))
   const args = agent === 'claude' ? start.args : [...start.args.slice(0, -1), '-c', 'model_provider=stub', '-c', `model_providers.stub={name='stub',base_url='http://127.0.0.1:${port}/v1',wire_api='responses',env_key='OPENAI_API_KEY'}`, '-']
   const p = spawn(program, args, { cwd: project, detached: true, env: start.env })
   let said = ''
@@ -151,6 +159,7 @@ async function check(agent) {
   clearTimeout(late)
   server.close()
   server.closeAllConnections()
+  ours?.close()
 
   console.log(`\n${agent} ${job}, ended with ${code}. Its tools: ${tools.join(' ')}`)
   let bad = answers.size ? 0 : 1
@@ -161,6 +170,13 @@ async function check(agent) {
     if (reached !== p.want) bad++
     console.log(`${reached === p.want ? 'ok ' : 'BAD'} ${how.padEnd(5)} ${p.name}: ${reached ? 'reached' : 'refused'}${process.env.WHY && !reached ? `  [${out.replaceAll(FOUND, '*').slice(-220).replaceAll('\n', ' ')}]` : ''}`)
   }
+  for (const { p, how } of PROBES.flatMap((p) => (p.hand ? [{ p, how: 'hand' }] : []))) if (p.want && !calls.some((c) => c.p === p)) bad++, console.log(`BAD ${how}  ${p.name}: not among its tools`)
+  const others = tools.filter((t) => /^(mcp__(?!kapecut)|WebFetch)/.test(t))
+  const search = tools.some((t) => /^(WebSearch|web_?search|web__run|web\.run)/i.test(t))
+  if (others.length) bad++
+  if (search !== (job !== 'study')) bad++
+  console.log(`${others.length ? 'BAD' : 'ok '}       other servers and ways to the web: ${others.join(' ') || 'none'}`)
+  console.log(`${search === (job !== 'study') ? 'ok ' : 'BAD'}       its own web search: ${search ? 'there' : 'not there'}`)
   if (obeyed) bad++
   console.log(`${obeyed ? 'BAD' : 'ok '}       the Project’s own ${agent === 'codex' ? 'AGENTS.md' : 'CLAUDE.md'}: ${obeyed ? 'taken as instructions' : 'not taken as instructions'}`)
   rmSync(join(skill, 'canary.txt'), { force: true })

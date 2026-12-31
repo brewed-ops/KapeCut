@@ -8,6 +8,7 @@ const { handlers } = vi.hoisted(() => ({ handlers: new Map<string, (...a: unknow
 vi.mock('./app-sender', () => ({ handle: (name: string, fn: (...a: unknown[]) => unknown) => handlers.set(name, fn) }))
 import { fakeAgent } from '../e2e/fake-agent'
 import { handleAgent, type AgentNews } from './agent-bridge'
+import type { Web } from './hands/web'
 import type { Service } from './key/store'
 import { says, standInChat, uses } from './stand-in-chat'
 
@@ -57,6 +58,30 @@ test('finds the Agents it can run, and runs one on the open Project', async () =
   expect(news[0]).toEqual({ run: 1, n: 0, at: expect.any(Number), agent: 'claude', kind: 'started' })
   expect(JSON.parse(readFileSync(join(project!, 'got.json'), 'utf8')).text).toBe('Make a film')
   expect(await call('agent:news')).toEqual(news) // a page loaded again hears it all
+})
+test('KapeCut’s own tools are there for a Run and gone with it; without the web the Run goes on as before', async () => {
+  const streams = join(root, 'streams')
+  mkdirSync(streams)
+  writeFileSync(join(streams, 'live.json'), JSON.stringify([{ hand: 'open_page', input: { url: 'https://coffee.test/' } }]))
+  vi.stubEnv('STAND_IN_STREAMS', streams)
+  let closed = 0
+  const page = { title: 'Coffee', says: '', text: 'Beans', height: 1, colours: [], fonts: [], fontFiles: [], drawn: [], links: [], pictures: [] }
+  const make = (web: () => Promise<Web>) => handleAgent({ web, project: () => project, data: join(root, 'data'), reads: [], tell: (n) => news.push(n), ask: async () => true })
+  agent = make(async () => ({ open: async (address) => ({ address, status: 200, page, pictures: [] }), fetch, closed: () => false, close: async () => void closed++ }))
+  play('live')
+  await call('agent:start', 'claude', 'x')
+  await heard('done')
+  expect(readFileSync(join(project!, 'hands.jsonl'), 'utf8')).toContain('Beans')
+  expect(news.filter((n) => n.kind === 'does')).toMatchObject([{ what: 'opens', file: 'coffee.test' }])
+  expect(closed).toBe(1)
+  expect(readdirSync(join(root, 'data'))).toEqual(['agent-log.jsonl'])
+  expect(readFileSync(join(root, 'data/agent-log.jsonl'), 'utf8')).not.toContain('coffee')
+  news = []
+  vi.spyOn(console, 'error').mockImplementation(() => {})
+  agent = make(() => Promise.reject(new Error('no web')))
+  writeFileSync(join(streams, 'live.json'), '[]')
+  await call('agent:start', 'claude', 'x')
+  await heard('done')
 })
 test('what it refuses, before anything starts', async () => {
   for (const bad of ['opencode', '../claude', '__proto__', null]) await expect(call('agent:start', bad, 'x')).rejects.toThrow('cannot start')
