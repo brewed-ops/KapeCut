@@ -139,6 +139,8 @@ body:has(.files.dropping) header { -webkit-app-region: no-drag; }
   header #export-status:not(:empty) { min-width: 72px; } /* the Crew's dock and Windows' buttons leave the Project's name no room otherwise */
   #menus > .menu > button { padding-inline: var(--control-gap); }
 }
+/* Narrower than the window goes by itself: what the menus have too gives way, so the header is never wider than the window. */
+@media (width < 980px) { :is(#your-crew, #whats-new) { display: none !important; } }
 .win-buttons { align-self: center; display: flex; gap: 2px; } /* caption buttons sit nearly touching, like the OS's own */
 .win-buttons button { width: calc(var(--control-h-icon) + 8px); /* caption buttons run wider than tall */ height: var(--control-h-icon); display: grid; place-items: center; padding: 0; border: 0; border-radius: 8px; background: none; color: var(--muted); cursor: pointer; }
 .win-buttons button:hover { background: var(--panel-2); color: var(--text); }
