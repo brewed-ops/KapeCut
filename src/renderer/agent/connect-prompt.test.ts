@@ -218,3 +218,11 @@ it('the instructions leave steps to the prompt', () => {
   for (const l of lines) expect(l).toMatch(/when the prompt asks for steps/i)
   expect(skill.split('### A long Scene, in steps')[1].trimStart()).toMatch(/^\*\*Only when the prompt asks for steps/)
 })
+
+// The user reads the last words of the run that looks at the film, not of the one that made it, so what could not be found is written down for it
+it('what could not be found on the web reaches the run whose words the user reads', () => {
+  const [skill, look, voice] = ['SKILL', 'look', 'voice'].map((name) => readFileSync(`skills/kapecut/${name}.md`, 'utf8'))
+  expect(skill.split('### Find out')[1].split('\n### ')[0]).toMatch(/`\.kapecut\/found\.md`[^]*`Missing:`/)
+  expect(look).toMatch(/`\.kapecut\/found\.md`[^]*`Missing:`/)
+  expect(voice).toContain('`.kapecut/found.md`')
+})
