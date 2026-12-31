@@ -27,7 +27,7 @@ vi.mock('./mac-update', () => ({
   layBeside: () => it.lay(),
   swapOnceClosed: (o: unknown) => (it.swaps.push(o), Object.assign(new EventEmitter(), { unref() {}, once(this: EventEmitter, e: string, f: () => void) { if (e === 'spawn') f(); return this } })),
 }))
-const updater = vi.hoisted(() => ({ on: {} as Record<string, (x?: unknown) => void>, latest: '0.3.0' as string | null, installs: 0, downloads: 0, slow: undefined as Promise<void> | undefined, fail: (_e: Error) => {}, closed: 0 }))
+const updater = vi.hoisted(() => ({ on: {} as Record<string, (x?: unknown) => void>, latest: '0.3.0' as string | null, installs: 0, downloads: 0, slow: undefined as Promise<void> | undefined, fail: (_e: Error) => {}, closed: 0, silent: false }))
 vi.mock('electron-updater', () => ({
   CancellationToken: class {
     cancelled = false
@@ -38,6 +38,10 @@ vi.mock('electron-updater', () => ({
     async checkForUpdates() {
       updater.on['checking-for-update']()
       await updater.slow
+      if (updater.silent) await new Promise((_, no) => {
+        const ask = this.httpExecutor.createRequest({}, () => {})
+        Object.assign(ask, { abort: () => {}, emit: (_: string, e: Error) => (updater.on.error(e), no(e)) })
+      })
       if (!updater.latest) return updater.on.error(new Error('net::ERR_INTERNET_DISCONNECTED\n at stack')), Promise.reject(new Error('x'))
       const info = { version: updater.latest, releaseNotes: '- **New.**' }
       updater.on[updater.latest === '0.2.0' ? 'update-not-available' : 'update-available'](info)
@@ -47,7 +51,7 @@ vi.mock('electron-updater', () => ({
       const info = { version: updater.latest }
       return { info, provider: { resolveFiles: () => [{ url: new URL('https://feed.example/KapeCut-0.3.0-universal.dmg'), info: { sha512: 'x', size: 5 } }] } }
     },
-    httpExecutor: { createRequest: (_: unknown, then: (r: unknown) => void) => (queueMicrotask(() => then({ destroy: () => updater.closed++ })), {}) },
+    httpExecutor: { createRequest: (_: unknown, then: (r: unknown) => void) => (updater.silent || queueMicrotask(() => then({ destroy: () => updater.closed++ })), {}) },
     // As the real one: a failure is an event and then a rejection, a cancelled one only the second
     downloadUpdate(token: { cancelled: boolean }) {
       updater.downloads++
@@ -68,7 +72,7 @@ const as = (platform: string) => Object.defineProperty(process, 'platform', { va
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'setTimeout', 'clearTimeout'] })
   Object.assign(it, { packaged: true, quit: 0, why: undefined, elsewhere: false, lay: async () => '/tmp' })
-  Object.assign(updater, { latest: '0.3.0', installs: 0, downloads: 0, slow: undefined, closed: 0 })
+  Object.assign(updater, { latest: '0.3.0', installs: 0, downloads: 0, slow: undefined, closed: 0, silent: false })
   it.told.length = it.swaps.length = 0
 })
 afterEach(() => (as(real), vi.useRealTimers()))
@@ -171,6 +175,19 @@ test('Windows: a download whose connection goes silent is ended after a minute, 
   await vi.advanceTimersByTimeAsync(2000)
   expect(now()).toMatchObject({ state: 'error', message: expect.stringContaining('connection was lost'), version: '0.3.0' })
   expect(updater.closed).toBe(1)
+})
+
+test.each(['darwin', 'win32'])('%s: a check that gets no answer ends after a minute, and the next one finds the update', async (platform) => {
+  updater.silent = true
+  const begun = begin(platform)
+  await vi.advanceTimersByTimeAsync(59_000)
+  expect(now().state).toMatch(/idle|checking/)
+  await vi.advanceTimersByTimeAsync(1_000)
+  await begun
+  expect(now()).toMatchObject({ state: 'error', message: 'The connection was lost' })
+  updater.silent = false
+  await ask('check')
+  expect(now()).toMatchObject({ version: '0.3.0' })
 })
 
 test('Later: quiet, until the user wants it', async () => {

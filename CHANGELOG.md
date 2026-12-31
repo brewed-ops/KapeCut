@@ -55,6 +55,7 @@ KapeCut shows this list under **What's new**, in this order. How to write it: [d
 ### Updates inside KapeCut
 
 - **A message when a new version is out.** You update from the message itself, and your film is still there when KapeCut opens again.
+- **A lost connection no longer leaves the check for updates hanging.** It says so after a minute, and you can check again.
 - **What's new, at the top of the window.** Every version of KapeCut and what it brought, also without internet.
 
 ## 0.1.2 - 2026-12-31
