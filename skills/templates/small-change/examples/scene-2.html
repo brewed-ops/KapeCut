@@ -1,0 +1,64 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="UTF-8" />
+    <title>Ten minutes</title>
+    <style>html, body { margin: 0; } canvas { display: block; }</style>
+  </head>
+  <body>
+    <canvas id="c" width="1920" height="1080"></canvas>
+    <script src="../kc-parts.js"></script>
+    <script src="../people.js"></script>
+    <script src="../motion.js"></script>
+    <script src="../places.js"></script>
+    <script>
+      const { a, tall, film } = motion.page()
+      const { e, keys, pop, blink, person, firm } = book
+      const { sit, who, thing, spot, told } = motion
+      const set = places()
+      window.TOTAL = 5
+      window.EVENTS = [{ name: 'he sees something', t: 4.05 }]
+      const NEAR = 3
+      window.renderAt = kcParts(
+        [
+          { id: 'beach', lane: 'camera', label: 'the beach', from: 0, to: NEAR, see: [480, 270], zoom: 1, go: { zoom: 1.03 }, narrow: { see: [480, 290], zoom: 1, go: { zoom: 1.03 } } },
+          { id: 'nico', lane: 'layout', label: 'Nico', from: 0, to: NEAR, ...sit(432, 202, 0.94, [420, 214, 0.94]) },
+          { id: 'clock', lane: 'layout', label: 'the clock', from: 0.05, to: NEAR, ...thing(717, 143, 146, 146, [620, 20, 160, 160]) },
+          { id: 'note', lane: 'layout', label: 'ten minutes', from: 0.25, to: NEAR, ...thing(717, 246, 176, 52, [620, 132, 176, 52]) },
+          { id: 'near', lane: 'camera', label: 'his face', from: NEAR, see: [480, 270], zoom: 1, go: { zoom: 1.03 }, narrow: { see: [480, 250], zoom: 0.98 } },
+          { id: 'nico-2', lane: 'layout', label: 'Nico', from: NEAR, ...sit(377, 246, 2.04, [450, 250, 1.9]) },
+          { id: 'told', lane: 'type', text: tall ? 'Then he spent ten minutes\nlooking for another.' : 'Then he spent ten minutes looking for another.', from: 0.12, to: 2.9, ...told(), color: '#fffdf9' },
+          { id: 'told-2', lane: 'type', text: 'Until he looked across the street.', from: 3.2, to: 4.94, ...told(), color: '#fffdf9' },
+        ],
+        film((t, p) => {
+          if (t < NEAR) {
+            set.beach(t)
+            const n = who(p.nico)
+            const dig = Math.sin(t * 7)
+            const c = spot(p.clock)
+            if (p.clock.on) a.at(c.x, c.y, pop(t, 0.05, 0.4), 0, () => motion.clock(0, 0, c.w / 2, 10 * e(t, 0.4, 2.8)))
+            const q = spot(p.note)
+            if (p.note.on) motion.note(q.x, q.y, '10 min', q.w, q.h, pop(t, 0.25, 0.55))
+            const hand = [n.x + 60 + 26 * dig, 446 - 26 * Math.max(0, Math.cos(t * 7))]
+            person('nico', n.x + 3 * dig, n.y + 3 * Math.cos(t * 7), n.k, {
+              lean: 14, ground: 456, feet: [[n.x - 122, 456], [n.x - 12, 456]],
+              m: { smile: -0.8, brow: -0.6, look: 9, pitch: 12, tilt: 4 + 1.5 * dig, blink: blink(t, 2) },
+              hands: { right: hand, left: [n.x - 134, 338 + 4 * dig] }, bend: { right: [36, -14], left: [4, 26] },
+            })
+            for (let i = 0; i < 5; i++) { const s = (t * 1.1 + i * 0.2) % 0.9; a.o(hand[0] + 16 + 60 * s * (0.5 + 0.2 * i), 452 - 90 * s + 130 * s * s, 4 - i * 0.4, 3, 'b07a48', 0) }
+            return
+          }
+          set.beach(t)
+          const n = who(p['nico-2'])
+          const see = e(t, 3.85, 4.05)
+          person('nico', n.x, n.y + 2 * Math.sin(t * 2.2), n.k, {
+            m: { smile: keys(t, [3.7, -0.8], [4.0, -0.1], [4.5, 0.7]), brow: -0.5 * (1 - see), lift: 7 * see, look: keys(t, [3.4, -2], [3.6, 8]), pitch: 5 - 5 * see, tilt: 5 - 12 * see, blink: blink(t, 1) },
+            hands: { left: [n.x - 150, 700], right: [n.x + 150, 700] },
+          })
+          motion.spark(n.x + (tall ? 200 : 236), n.y - 116, pop(t, 4.05, 4.25) * (1 - e(t, 4.7, 4.9)), 34)
+        }),
+      )
+      window.ready = motion.ready
+    </script>
+  </body>
+</html>

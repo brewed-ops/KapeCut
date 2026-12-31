@@ -1,0 +1,64 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="UTF-8" />
+    <title>One of them had to break</title>
+    <style>html, body { margin: 0; } canvas { display: block; }</style>
+  </head>
+  <body>
+    <canvas id="c" width="1920" height="1080"></canvas>
+    <script src="../kc-parts.js"></script>
+    <script src="../people.js"></script>
+    <script src="../motion.js"></script>
+    <script src="../places.js"></script>
+    <script>
+      const { a, tall, film } = motion.page()
+      const { keys, held, ease, told, blink } = motion
+      const set = places(a)
+      window.TOTAL = 3.8
+      window.EVENTS = [{ name: 'a careful tap', t: 1.62 }, { name: 'he looks at us', t: 2.05 }, { name: 'he swings', t: 3.62 }]
+      const [x, y, s] = set.BERTH
+      const { rest, chest, up, hit } = set.ARM
+      // the hand with the bottle, and how the bottle lies
+      const way = [[0.62, rest], [0.86, chest], [1.36, chest], [1.6, hit], [1.68, hit], [1.86, rest], [2.7, rest], [3.02, up], [3.55, up], [3.8, hit]]
+      window.renderAt = kcParts(
+        [
+          { id: 'all', lane: 'camera', label: 'everybody', from: 0, see: set.ALL, zoom: (t) => 1 + 0.008 * t },
+          { id: 'ship', lane: 'layout', label: 'the ship', from: 0, ...motion.box(x, y, 700 * s, 590 * s) },
+          ...set.crew(),
+          { id: 'told', lane: 'type', text: 'One of them had to break.', from: 0.08, to: 1.9, ...told(), color: '#fff9ec' },
+          { id: 'told-2', lane: 'type', text: 'The captain swung harder.', from: 2.08, to: 3.76, ...told(), color: '#fff9ec' },
+        ],
+        film((t, p) => {
+          const cross = ease(t, 2.1, 2.2)
+          const strain = ease(t, 2.75, 3)
+          const swing = ease(t, 3.55, 3.8)
+          set.quay(t, p, {
+            behind: () => {
+              const q = motion.spot(p.ship, 590)
+              set.ship(t, q.x, q.y, q.s)
+              set.gull(t, q.x + 256 * q.s, q.y - 374 * q.s, 1.1 * q.s, { look: -0.1 + 0.2 * ease(t, 1.6, 1.8), wings: strain * 0.62 })
+            },
+            poses: {
+              captain: {
+                back: keys(t, way.map(([k, v]) => [k, v[0]])),
+                angle: keys(t, way.map(([k, v]) => [k, v[1]])),
+                hand: strain > 0 ? keys(t, [[2.7, [-72, -70]], [3.0, [70, -96]], [3.6, [70, -96]], [3.8, [20, -80]]]) : [-72, -70],
+                lean: 12 * ease(t, 1.4, 1.6) * (1 - ease(t, 1.7, 1.9)) - 16 * strain + 44 * swing,
+                tilt: 0.06 * ease(t, 1.4, 1.6) * (1 - ease(t, 1.7, 1.9)) - 0.14 * strain + 0.3 * swing,
+                wide: t > 1.98 && t < 2.14, gx: -0.9, gy: 0,
+                angry: cross ? 1 : 0, look: t > 1.98 && t < 2.6 ? -0.5 : 0.1,
+                mouth: strain > 0.5 && !swing ? 1 : t > 1.98 ? -1 : 0, lipShape: strain > 0.5 ? 3 : 0,
+                blink: t < 2 ? blink(t + 0.4, 1) : 0,
+              },
+              sailor: { mouth: held(t, [[0, 0], [0.75, 2], [1.7, 0], [2, 2], [2.6, -1]]), blink: strain > 0.4 ? 1 : 0, hand: strain > 0.4 ? [-92, -210] : [-60, -72], back: strain > 0.4 ? [92, -210] : [66, -70], arc: strain > 0.4 ? -40 : 24, bend: strain > 0.4 ? 40 : -22 },
+              carpenter: { wide: t > 1.9 && t < 2.6, gx: 0.8, gy: 0 },
+              official: { tilt: 0.04 * Math.sin(t * 2.2), look: t > 2 ? 0.4 : 0 },
+            },
+          })
+        }),
+      )
+      window.ready = motion.ready
+    </script>
+  </body>
+</html>

@@ -1,0 +1,47 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="UTF-8" />
+    <title>Nothing</title>
+    <style>html, body { margin: 0; } canvas { display: block; }</style>
+  </head>
+  <body>
+    <canvas id="c" width="1920" height="1080"></canvas>
+    <script src="../kc-parts.js"></script>
+    <script src="../actors.js"></script>
+    <script src="../motion.js"></script>
+    <script src="../stage.js"></script>
+    <script>
+      const { film } = motion.page()
+      const { keys, held, person } = cast
+      const { stand, who, told } = motion
+      const set = stage()
+      window.TOTAL = 3.3
+      window.EVENTS = [{ name: 'the wave', t: 0.62 }, { name: 'nothing', t: 1.7 }]
+      const [TWO, HER] = [0.6, 1.7]
+      window.renderAt = kcParts(
+        [
+          { id: 'wide', lane: 'camera', label: 'the stage', from: 0, to: TWO, see: [660, 350], zoom: 1.12, roll: 0.02, narrow: { see: [640, 370], zoom: 1.02 } },
+          { id: 'two', lane: 'camera', label: 'the wand and her', from: TWO, to: HER, see: [720, 330], zoom: 2.05, go: { see: [800, 330], zoom: 1.8 }, narrow: { see: [680, 350], zoom: 1.25, go: { see: [700, 350], zoom: 1.2 } } },
+          { id: 'her', lane: 'camera', label: 'her face', from: HER, see: [880, 316], zoom: 2.45, go: { see: [880, 306], zoom: 2.95 }, narrow: { see: [808, 330], zoom: 1.75, go: { zoom: 2 } } },
+          { id: 'showman', lane: 'layout', label: 'the magician', from: 0, ...stand(485, 605, 0.59, [478, 605, 0.59]) },
+          { id: 'helper', lane: 'layout', label: 'his assistant', from: 0, ...stand(874, 605, 0.59, [806, 605, 0.59]) },
+          { id: 'told', lane: 'type', text: 'I waved my wand.', from: 0.05, to: 1.62, ...told(), color: '#fffdf9' },
+          { id: 'told-2', lane: 'type', text: 'Nothing.', from: 1.95, to: 3.2, ...told(), color: '#fffdf9' },
+        ],
+        film((t, p) => {
+          set.hall()
+          const [m, h] = [who(p.showman), who(p.helper)]
+          const wave = keys(t, [0, 0], [0.3, -0.14], [0.6, 1.22], [0.72, 1.12], [1.2, 1.3], [1.7, 1.9])
+          const hand = keys(t, [0.3, [150, -60]], [0.6, [210, 50]], [1.2, [205, 74]], [1.8, [170, 150]])
+          person('showman', ...m, { left: [-150, 60], right: hand, wand: { hand: 'right', r: wave }, lean: keys(t, [0.3, -0.03], [0.6, 0.05], [1.4, 0]), m: { eyes: held(t, [0, 'lid'], [1.5, 'dot']), mouth: held(t, [0, 'grin'], [0.9, 'smirk'], [1.4, 'flat']), look: [0.9, 0] } })
+          const wait = t > 0.75
+          person('helper', ...h, { left: [-92, 178], right: [92, 178], tilt: keys(t, [0.6, 0], [0.8, 0.03]), m: { eyes: wait ? 'lid' : 'laugh', mouth: held(t, [0, 'grin'], [0.75, 'down'], [1.35, 'flat']), look: [held(t, [0, -0.4], [2.45, 0.1]), 0], blink: t > 2.4 && t < 2.55 } })
+          set.stars(m[0] + 290, m[1] - 260, t - 0.6, 0)
+          set.front()
+        }),
+      )
+      window.ready = motion.ready
+    </script>
+  </body>
+</html>

@@ -1,0 +1,11 @@
+{
+  "version": 1,
+  "name": "Deadpan History",
+  "line": "Dignified people in period dress solve a small problem in the grandest way, and nobody says a word about the result.",
+  "kinds": ["stickman", "history", "comedy", "story"],
+  "goodFor": "Dry little stories from history, office life or business, told by a calm voice",
+  "bring": "One decision that made sense to everybody, and what came of it",
+  "colors": ["#26365c", "#a82a2c", "#e0b354", "#5599a8", "#8a4a2b", "#fff5de"],
+  "formats": ["16:9", "9:16"],
+  "credit": "Stickman Video Director contributors, MIT"
+}

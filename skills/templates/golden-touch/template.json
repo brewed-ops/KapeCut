@@ -1,0 +1,11 @@
+{
+  "version": 1,
+  "name": "Golden Touch",
+  "line": "An old tale told in painted cels at sunset: small gestures seen close, a face that changes, and gold that spreads from a fingertip.",
+  "kinds": ["stickman", "story", "history", "explainer"],
+  "goodFor": "Myths, history and fables told by a voice, with a turn at the end",
+  "bring": "A short tale: what was wished for, what was touched, what it cost",
+  "colors": ["#f6eddf", "#e0a72e", "#b5402a", "#7a2433", "#1f4650", "#181a1c"],
+  "formats": ["16:9", "9:16"],
+  "credit": "Stickman Video Director contributors, MIT"
+}

@@ -1,0 +1,11 @@
+{
+  "version": 1,
+  "name": "Rubber Hose",
+  "line": "Old cartoon comedy with white gloves and a sulky little cloud. Sample made with a video AI; films here are drawn by code and look simpler.",
+  "kinds": ["stickman", "story", "comedy", "social"],
+  "goodFor": "Silent gags, bad-luck stories and moods, with or without a voice",
+  "bring": "One small want, and the thing that keeps getting in its way",
+  "colors": ["#ecebe0", "#0d0d0c", "#a5a9ab", "#8fa9b1", "#93a596", "#a9776a"],
+  "formats": ["16:9"],
+  "credit": "Stickman Video Director contributors, MIT"
+}

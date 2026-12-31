@@ -1,0 +1,65 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="UTF-8" />
+    <title>Version nine</title>
+    <style>html, body { margin: 0; } canvas { display: block; }</style>
+  </head>
+  <body>
+    <canvas id="c" width="1920" height="1080"></canvas>
+    <script src="../kc-parts.js"></script>
+    <script src="../motion.js"></script>
+    <script src="../rig.js"></script>
+    <script src="../people.js"></script>
+    <script src="../places.js"></script>
+    <script>
+      const { at, line, narrow } = motion.page()
+      const { SET, PROPS } = motion
+
+      window.TOTAL = 4.9
+      // each cut is another day: the way out is dark or light, the stone has lost another side
+      const DAYS = [0, 0.8, 1.45, 1.95, 2.3]
+      const LAST = 2.65
+      const CUTS = [[0.6, 0, 0, 0], [1, 0.5, 0, 0], [1, 1, 0.5, 0], [1, 1, 1, 0.5], [1, 1, 1, 0.9], [1, 1, 1, 1]]
+      window.EVENTS = [...DAYS.map((d) => ({ name: 'a blow', t: d + 0.12 })), { name: 'they nod', t: 3.2 }]
+      const day = (t) => (t >= LAST ? 5 : DAYS.findLastIndex((d) => d <= t))
+      const X = 0.36
+      window.renderAt = kcParts(
+        [
+          { id: 'work', lane: 'camera', label: 'the work', from: 0, to: LAST, see: [0.06, 0.72], zoom: 1.6, narrow: { see: [0.02, 0.68], zoom: 1.16 }, hits: DAYS.map((d) => [d + 0.12, 0.012]) },
+          { id: 'all', lane: 'camera', label: 'all of them', from: LAST, see: [0.36, 0.84], zoom: 1.22, narrow: { see: [0.56, 0.84], zoom: 0.86 }, push: 0.05 },
+          { id: 'her', lane: 'layout', label: 'the one with ideas', wear: { pelt: 'spots', hair: 'wild', hairs: '#c4512a', brow: '#7a2f17', lashes: true, twig: true }, color: '#d9963f', from: 0, ...at(-0.32), acts: [
+            ...DAYS.map((d, i) => ['strike', d - 0.42 + 1e-3, d + 0.72, { at: [X - 0.33, 0.52], beat: 0.54 }]).filter((a, i) => i === 0), ['strike', 0.35, LAST, { at: [X - 0.33, 0.52], beat: 0.32 }],
+            ['cross', 0.8, 1.9], ['tired', 1.95, 9], ['look', 3.3, 9, { at: 'us' }],
+          ] },
+          { id: 'wheel', lane: 'layout', label: 'the stone', from: 0, ...at(X, -0.105, 0.84, 0.84), color: '#a7a197', thing: 'wheel', cut: (t) => ({ sides: CUTS[day(t)] }) },
+          { id: 'chief', lane: 'layout', label: 'the chief', wear: { pelt: 'stripes', hair: 'knot', beard: true, wide: true, skin: '#e2a878', tusks: true }, color: '#8d8478', from: LAST, facing: 'left', ...at(1.02, 0, 0.6, 1.04), acts: [['fold', -1, 9], ['look', -1, 9, { at: 'wheel' }], ['nod', 0.45, 1.4], ['proud', 0.7, 9]] },
+          { id: 'kid', lane: 'layout', label: 'the small one', wear: { pelt: 'plain', hair: 'mop', hairs: '#3a2518', young: true }, color: '#a9482a', from: LAST, facing: 'left', ...at(1.5, 0, 0.4, 0.66), acts: [['look', -1, 0.6, { at: 'chief' }], ['nod', 0.75, 1.7], ['look', 0.6, 9, { at: 'wheel' }]] },
+          { id: 'line-1', lane: 'type', text: 'Version *two*.', from: 0.02, to: 0.8, ...line(), color: '#fbf3df', ease: 'pop' },
+          { id: 'line-2', lane: 'type', text: 'Version *nine*.', from: 1.45, to: LAST, ...line(), color: '#fbf3df', ease: 'pop' },
+          { id: 'line-3', lane: 'type', text: '*Much* better.', from: 3.1, to: 20, ...line(), color: '#fbf3df', ease: 'pop' },
+        ],
+        motion.film((g, t, p, cam) => {
+          const n = day(t)
+          SET.cave(g, t, cam, { day: n % 2 === 1, mouthAt: 1.95, paintAt: -0.6 }, () => {
+            const j = motion.joints(t, p, 'her')
+            motion.glow(g, X, -0.02, 0.55, '#2a1408', 0.6, 0.16)
+            // what came off lies about, more every day
+            for (let i = 0; i < n * 5; i++) motion.put(g, X + (motion.hash(i * 3.3) - 0.6) * 1.1, 0.02 - 0.16 * motion.hash(i * 7), i, 1, () => motion.shape(g, [[-0.03, -0.02], [0.03, -0.026], [0.024, 0.022], [-0.02, 0.028]], { fill: '#a7a197', w: 0.011, seed: i }))
+            motion.people(g, t, p)
+            const [far, near] = j.arms.map((a) => a.hand)
+            if (t < LAST) {
+              motion.put(g, far[0] + 0.045, far[1] - 0.01, 1.35, 1, () => PROPS.chisel(g, 0.06, 0.2))
+              motion.put(g, near[0] + 0.02, near[1] + 0.05, Math.atan2(near[1] - far[1], near[0] - far[0]) - 1.9, 1, () => PROPS.hammer(g, 0.2, 0.3))
+            } else motion.put(g, -0.66, 0.05, 1.5, 1, () => PROPS.hammer(g, 0.2, 0.3))
+            DAYS.forEach((d, i) => t < (DAYS[i + 1] ?? LAST) && motion.chips(g, X - 0.33, 0.52, t - d - 0.12, { seed: i * 3, hard: 1.35 }))
+          })
+          motion.hide(g)
+          for (const n of [1, 2, 3]) motion.say(g, t, p['line-' + n])
+        }),
+      )
+      window.ready = motion.ready
+      motion.still()
+    </script>
+  </body>
+</html>

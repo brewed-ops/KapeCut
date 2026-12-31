@@ -1,0 +1,38 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="UTF-8" />
+    <title>Run</title>
+    <style>html, body { margin: 0; } canvas { display: block; }</style>
+  </head>
+  <body>
+    <canvas id="c" width="1920" height="1080"></canvas>
+    <script src="../kc-parts.js"></script>
+    <script src="../motion.js"></script>
+    <script src="../hood.js"></script>
+    <script>
+      const { film } = motion.page()
+      const { e, held, box, at, picture } = motion
+      const { run, card } = hood
+      window.TOTAL = 2.65
+      window.EVENTS = [{ name: 'past the shop', t: 0.6 }, { name: 'the open road', t: 1.9 }]
+      window.renderAt = kcParts(
+        [
+          { id: 'one', lane: 'layout', label: 'the one in the hoodie', from: 0, ...box(975, 640, 460, 760) },
+          { id: 'price', lane: 'type', label: 'the price of the car', from: 0, to: 1.6, text: '$9k', size: 40, color: '#4a2a2a', ...box(910, 584, 110, 74) },
+        ],
+        film((t, p) => {
+          // the street goes by: slow, then fast
+          const far = t < 0.7 ? 760 * t * t / 1.4 : 266 + 760 * (t - 0.7)
+          const x = far + 40
+          picture('run', -x, 0, 3792, 1080)
+          card(950 - x, 584, 1, p.price.text)
+          const [u, v, k] = at(p.one, 460)
+          const near = 1.16 - 0.14 * e(t, 0, 0.8)
+          run(u - 70 * (1 - e(t, 0, 0.7)), v + 372 * k, near * k, t + 0.1, { look: [0.95, 0], mouth: held(t, [0, 'flat'], [0.25, 'smile']) })
+        }),
+      )
+      window.ready = motion.ready(motion.load('street', 'run'), motion.letters('Poppins', 'poppins-bold.woff2', '700'))
+    </script>
+  </body>
+</html>

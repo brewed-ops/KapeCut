@@ -1,0 +1,80 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="UTF-8" />
+    <title>Then came dinner</title>
+    <style>html, body { margin: 0; } canvas { display: block; }</style>
+  </head>
+  <body>
+    <canvas id="c" width="1920" height="1080"></canvas>
+    <script src="../kc-parts.js"></script>
+    <script src="../motion.js"></script>
+    <script>
+      const { g, tall, film } = motion.page()
+      const { ease, cel, stamp, place, shade, gilded, told } = motion
+      window.ready = motion.load('hall', 'bread', 'board', 'plate', 'loaf', 'loaf-gold', 'grapes', 'cup', 'dinner-standing', 'door-left', 'door-right', 'bread-hand', 'worried-bust')
+      window.TOTAL = 2.75
+      window.EVENTS = [{ name: 'the finger touches the bread', t: 1.53 }, { name: 'he understands', t: 2.2 }]
+      window.renderAt = kcParts(
+        [
+          { id: 'doors', lane: 'layout', label: 'the doors', from: 0, to: 1.35, ...cel('door-left', [0, 0], [-5, 0], 720 / 461, [[0, 0], [-92, 0], 1280 / 461]) },
+          { id: 'table', lane: 'layout', label: 'the table', from: 0, to: 1.35, ...cel('board', [0, 0], [140, 353], 0.95, [[0, 0], [62, 800], 0.75]) },
+          { id: 'far', lane: 'layout', label: 'the king comes in', from: 0, to: 1.35, ...cel('dinner-standing', [110, 485], [265, 631], 0.86, [[110, 485], [262, 1000], 1.26]) },
+          { id: 'bread', lane: 'layout', label: 'the bread', from: 1.35, to: 2.2, ...cel('loaf', [197, 300], [600, 565], 1.05, [[197, 300], [380, 880], 1.04]) },
+          { id: 'hand', lane: 'layout', label: 'the hand', from: 1.35, to: 2.2, ...cel('bread-hand', [292, 277], [540, 330], 1.25, [[292, 277], [322, 648], 1.2]) },
+          { id: 'gold', lane: 'light', label: 'the gold spreads', from: 1.53, to: 1.99 },
+          { id: 'king', lane: 'layout', label: 'the worried king', from: 2.2, ...cel('worried-bust', [235, 468], [845, 737], 1.46, [[235, 468], [372, 1290], 1.8]) },
+          { id: 'told', lane: 'type', text: 'Then came dinner.', from: 0.1, to: 1.2, ...told(), color: '#f6eddf' },
+          { id: 'told-2', lane: 'type', text: 'The bread hardened.', from: 1.4, to: 2.55, ...told(), color: '#f6eddf' },
+        ],
+        film((t, p) => {
+          if (p.table.on) {
+            place('hall', { look: 0.36 })
+            const king = () => {
+              const k = ease(t, 0, 0.45)
+              const [x, y] = motion.point(p.far, 'dinner-standing', [110, 484])
+              if (!tall) shade(x, y, 59, 8, 0.22)
+              stamp(p.far, 'dinner-standing', { anchor: [110, 485], dx: 3 * k, turn: -0.7 * k })
+            }
+            if (tall) king() // upright he stands behind the table
+            table(p.table)
+            if (!tall) king()
+            const k = ease(t, 0, 0.51) // both doors go out of the picture
+            stamp(p.doors, 'door-left', { dx: -29 * k * (tall ? 1.4 : 1) })
+            stamp(cel('door-right', [80, 0], [tall ? 812 : 1285, 0], (tall ? 1280 : 720) / 461), 'door-right', { dx: 25 * k * (tall ? 1.4 : 1) })
+          } else if (p.bread.on) {
+            place('bread', { look: 0.44 })
+            stamp(cel('plate', [215, 300], [600, 592], 1.25, [[215, 300], [380, 908], 1.24]), 'plate')
+            stamp(p.bread, 'loaf', { by: gilded('loaf', 'loaf-gold', ease(t, p.gold.from, p.gold.to), { from: [140, 75], far: 278 }) })
+            stamp(cel('grapes', [185, 305], [64, 694], 0.88, [[185, 305], [70, 1040], 0.72]), 'grapes')
+            stamp(cel('cup', [165, 490], [1100, 350], 0.56, [[165, 490], [626, 660], 0.5]), 'cup')
+            const [down, up] = [ease(t, 1.35, 1.53), ease(t, 1.94, 2.19)]
+            stamp(p.hand, 'bread-hand', { dx: -10 * (1 - down) - 18 * up, dy: -88 * (1 - down) - 133 * up })
+          } else {
+            const k = ease(t, 2.2, 2.52)
+            place('hall', { look: 0.5 })
+            stamp(p.king, 'worried-bust', { anchor: [235, 468], dx: 5 * k, dy: -8 * k, turn: -0.9 * k })
+          }
+        }),
+      )
+      /** The laid table: what is on it stands where the table stands, in pixels of the table's own picture. */
+      function table(part) {
+        const s = part.w / 794
+        const on = (name, anchor, x, y, k) => stamp({ x: part.x + (x - anchor[0] * k) * s, y: part.y + (y - anchor[1] * k) * s, w: motion.SIZE[name][0] * k * s, h: motion.SIZE[name][1] * k * s }, name)
+        const [x, y] = motion.point(part, 'board', [421, 276])
+        shade(x, y, tall ? 270 : 330, tall ? 20 : 24, 0.25)
+        stamp(part, 'board')
+        g.save() // the plate lies flat, seen from low
+        const [px, py] = motion.point(part, 'board', [319, 55])
+        const q = motion.point(part, 'board', [320, 55])[0] - px
+        g.translate(px, py)
+        g.scale(q, q * (112 / 301))
+        g.drawImage(motion.art.plate, -81.5, -112, 163, 114)
+        g.restore()
+        on('loaf', [197, 300], 319, 41, 0.263)
+        on('grapes', [185, 305], 168, 60, 0.263)
+        on('cup', [165, 490], 611, 43, 0.232)
+      }
+    </script>
+  </body>
+</html>

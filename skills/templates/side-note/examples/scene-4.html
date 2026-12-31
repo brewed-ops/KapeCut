@@ -1,0 +1,44 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="UTF-8" />
+    <title>A hand</title>
+    <style>html, body { margin: 0; } canvas { display: block; }</style>
+  </head>
+  <body>
+    <canvas id="c" width="1920" height="1080"></canvas>
+    <script src="../kc-parts.js"></script>
+    <script src="../figure.js"></script>
+    <script src="../motion.js"></script>
+    <script>
+      const { film } = motion.page()
+      const { a, e, keys, person, things, POSES } = figure
+      const { said, stage, talker } = motion
+      window.TOTAL = 3.7
+      window.EVENTS = [{ name: 'it takes the hand', t: 1.95 }, { name: 'it is gone', t: 2.72 }]
+      window.renderAt = kcParts(
+        [
+          { id: 'child', lane: 'layout', label: 'the hand comes', from: 0, to: 3.7, ...stage() },
+          { id: 'said-1', lane: 'type', text: 'You learned\nat a very\nyoung age', hit: 'young', from: 0, to: 1.3, ...said(3), words: [0, 0.15, 0.35, 0.45, 0.55, 0.78, 1.02] },
+          { id: 'said-2', lane: 'type', text: 'that relying on\npeople', hit: 'relying', from: 1.3, to: 2.48, ...said(2), words: [1.35, 1.56, 1.95, 2.1] },
+          { id: 'said-3', lane: 'type', text: 'is dangerous', hit: 'dangerous', from: 2.48, to: 3.7, ...said(1), words: [2.52, 2.72] },
+          { id: 'guide', lane: 'layout', label: 'the one who explains', from: 0, ...talker(), hands: [[2.7, 3.35, 'right', 'point']] },
+        ],
+        film((t, p) => {
+          things.ground()
+          // once it was easy: a small one, waving
+          const k = 0.76
+          const trust = e(t, 1.85, 2.05)
+          const gone = e(t, 2.62, 2.8)
+          const wave = { ...POSES.wave, rh: [70 + 24 * Math.sin(t * 11), -176] }
+          const x = keys(t, [1.85, 286], [2.05, 350], [2.62, 350], [2.85, 262])
+          const pose = keys(t, [1.85, wave], [2.05, POSES.give], [2.62, POSES.give], [2.82, POSES.flee])
+          things.hand(keys(t, [0, 620], [0.25, 442], [1.85, 442], [2.05, 446], [2.62, 446], [2.8, 566]), 520 - 24 * trust + 24 * gone, -1, 130)
+          person(x, 656, k, pose, gone > 0.4 ? 'sad' : 'smile')
+          things.burst(400, 520, t - 2.68, 6)
+        }),
+      )
+      window.ready = motion.ready
+    </script>
+  </body>
+</html>

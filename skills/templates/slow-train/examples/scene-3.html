@@ -1,0 +1,42 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="UTF-8" />
+    <title>The train goes</title>
+    <style>html, body { margin: 0; } canvas { display: block; }</style>
+  </head>
+  <body>
+    <canvas id="c" width="1920" height="1080"></canvas>
+    <script src="../kc-parts.js"></script>
+    <script src="../motion.js"></script>
+    <script src="../figure.js"></script>
+    <script src="../station.js"></script>
+    <script>
+      const { film } = motion.page()
+      const { e, out, keys, box, at } = motion
+      const { walker } = figure
+      window.TOTAL = 5.55
+      window.EVENTS = [{ name: 'the pillar passes', t: 3.3 }, { name: 'light', t: 3.7 }]
+      window.renderAt = kcParts(
+        [
+          { id: 'camera', lane: 'camera', label: 'the camera', from: 0, see: [960, 540], narrow: { see: [980, 440] } },
+          { id: 'walker', lane: 'layout', label: 'the one with the phone', from: 0, ...box(900, 600, 330, 740) },
+        ],
+        film((t, p) => {
+          const scroll = 330 * t
+          const gone = t > 3.3
+          station.hall(scroll)
+          if (gone) station.beyond(scroll)
+          // the long train first; behind the black pillar its last car, which rolls out slowly
+          gone ? station.train(900 + 300 * out(t, 3.3, 5.6), 2, true) : station.train(-4300 + 1000 * t, 4, false)
+          station.floor(scroll, e(t, 3.3, 4.2))
+          station.pillars(scroll + 840, 1500)
+          const [x, y, k] = at(p.walker, 330)
+          walker(x, y + 360 * k, k, t * 1.8, keys(t, [0, 1], [2.4, 1], [2.8, 0.25], [4.6, 0.2], [5.4, 0.45]), { lift: -10 * e(t, 3.6, 4.2), blink: (t > 1.3 && t < 1.44) || (t > 4 && t < 4.14) })
+          station.close(1500 - 1500 * (t - 2.85))
+        }),
+      )
+      window.ready = motion.ready()
+    </script>
+  </body>
+</html>

@@ -1,0 +1,53 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="UTF-8" />
+    <title>Not independence</title>
+    <style>html, body { margin: 0; } canvas { display: block; }</style>
+  </head>
+  <body>
+    <canvas id="c" width="1920" height="1080"></canvas>
+    <script src="../kc-parts.js"></script>
+    <script src="../figure.js"></script>
+    <script src="../motion.js"></script>
+    <script>
+      const { film } = motion.page()
+      const { keys, person, things, POSES } = figure
+      const { head, line, said, stage, talker } = motion
+      window.TOTAL = 4.7
+      window.EVENTS = [{ name: 'struck out', t: 1.5 }, { name: 'the other word', t: 2.7 }]
+      window.renderAt = kcParts(
+        [
+          { id: 'room', lane: 'layout', label: 'the empty room', from: 0, to: 1.1, ...stage() },
+          { id: 'proud', lane: 'layout', label: 'the word is struck out', from: 1.1, to: 2.7, ...stage() },
+          { id: 'knee', lane: 'layout', label: 'on one knee', from: 2.7, to: 4.7, ...stage() },
+          { id: 'head', lane: 'type', text: 'INDEPENDENCE', from: 1.1, to: 2.7, ...head(134, 77), pop: true, color: '#1e1c1a' },
+          { id: 'through', lane: 'light', label: 'the red stroke', from: 1.42, to: 2.7, ...line(78, 170, 572, 48), bend: 0, takes: 0.25, wide: 9, color: '#d7372c' },
+          { id: 'head-2', lane: 'type', text: 'TRAUMA', from: 2.7, to: 4.7, ...head(94, 98), pop: true, color: '#d7372c' },
+          { id: 'head-3', lane: 'type', text: 'RESPONSE', from: 2.7, to: 4.7, ...head(198, 98), pop: true, color: '#1e1c1a' },
+          { id: 'said-1', lane: 'type', text: 'and isolate', hit: 'isolate', from: 0, to: 1.1, ...said(1), words: [0.02, 0.22] },
+          { id: 'said-2', lane: 'type', text: "That's not\n'independence'", hit: 'not', from: 1.1, to: 2.7, ...said(2), words: [1.15, 1.45, 1.62] },
+          { id: 'said-3', lane: 'type', text: "That's a\ntrauma response", hit: 'trauma', from: 2.7, to: 4.7, ...said(2), words: [2.8, 3.05, 3.16, 3.42] },
+          { id: 'guide', lane: 'layout', label: 'the one who explains', from: 0, ...talker(), hands: [[1.4, 2, 'left', 'open'], [3.05, 4, 'right', 'open']] },
+        ],
+        film((t, p) => {
+          if (t < 1.1) {
+            things.room(182, 656)
+            person(320, 656, 1, 'kneel', 'sad', { squeeze: [1, 1 + 0.008 * Math.sin(t * 5)] })
+            return
+          }
+          things.ground()
+          if (t < 2.7) {
+            // hit by the red stroke: long, then flat
+            const struck = t > 1.5
+            person(keys(t, [1.5, 366], [1.7, 398]), 656, 1, keys(t, [1.1, POSES.stand], [1.25, POSES.up], [1.48, POSES.up], [1.6, POSES.long], [1.74, POSES.long], [1.9, POSES.flat]), struck ? 'line' : 'smile')
+            things.burst(380, 640, t - 1.55, 7, 1.2)
+            return
+          }
+          person(410, 656, 1, keys(t, [2.7, POSES.stand], [2.95, POSES.stand], [3.12, { ...POSES.kneel, re: [66, -152], rh: [40, -96] }]), 'sad', { squeeze: [1, 1 + 0.008 * Math.sin(t * 5)] })
+        }),
+      )
+      window.ready = motion.ready
+    </script>
+  </body>
+</html>

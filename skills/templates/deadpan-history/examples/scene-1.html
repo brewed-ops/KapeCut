@@ -1,0 +1,54 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="UTF-8" />
+    <title>A new ship</title>
+    <style>html, body { margin: 0; } canvas { display: block; }</style>
+  </head>
+  <body>
+    <canvas id="c" width="1920" height="1080"></canvas>
+    <script src="../kc-parts.js"></script>
+    <script src="../people.js"></script>
+    <script src="../motion.js"></script>
+    <script src="../places.js"></script>
+    <script>
+      const { a, tall, film } = motion.page()
+      const { ease, mix, told, box } = motion
+      const set = places(a)
+      window.TOTAL = 2.5
+      window.EVENTS = [{ name: 'it shines', t: 0.42 }, { name: 'cut to the bottle', t: 1.32 }]
+      const CLOSE = 1.32
+      window.renderAt = kcParts(
+        [
+          { id: 'all', lane: 'camera', label: 'the ship', from: 0, to: CLOSE, see: (t) => [mix(640, 470, ease(t, 1.02, 1.4)), 360 + 20 * ease(t, 1.02, 1.4)], zoom: (t) => 1 + 0.012 * t + 1.6 * ease(t, 1.02, 1.4) ** 1.4, narrow: { see: (t) => [mix(640, 500, ease(t, 1.02, 1.4)), 384 + 60 * ease(t, 1.02, 1.4)] } },
+          { id: 'ship', lane: 'layout', label: 'the ship', from: 0, to: CLOSE, ...box(tall ? 640 : 640, 640, 700, 590, [640, 650, 676, 570]) },
+          { id: 'near', lane: 'camera', label: 'the bottle', from: CLOSE, see: [640, 360], zoom: (t) => 1 + 0.02 * (t - CLOSE), narrow: { see: [640, 384] } },
+          { id: 'bottle', lane: 'layout', label: 'the bottle', from: CLOSE, ...box(560, 580, 690, 420, [600, 700, 560, 560]) },
+          { id: 'told', lane: 'type', text: 'A new ship.\nA bottle of champagne.'.replace('\n', tall ? '\n' : ' '), from: 0, to: 2.44, ...told(), color: '#fff9ec' },
+        ],
+        film((t, p) => {
+          set.harbour(t, { sky: tall ? 320 : 0, deep: tall ? 1100 : 720 })
+          if (p.ship.on) {
+            const { x, y, s } = motion.spot(p.ship, 590)
+            set.ship(t, x, y, s)
+            set.gull(t, x + 256 * s, y - 374 * s, 1.1 * s, { look: 0.12 * Math.sin(t * 3) })
+            const k = ease(t, 0.42, 0.56) * (1 - ease(t, 0.6, 0.8))
+            set.puff(x - 246 * s, y - 62 * s, 1.1 * k, 0.5)
+            return
+          }
+          // the bottle in front of the bow
+          a.box(-340, -400, 1960, 1700, a.grad(0, tall ? -260 : 0, 0, tall ? 1000 : 720, '#5f9eac', '#4a90a1', '#3b8097'))
+          for (let i = 0; i < 16; i++) a.box(-200 + ((i * 397 + t * 9) % 1500), -240 + ((i * 211) % 1200), 60 + (i % 4) * 26, 3, i % 3 ? '#8ec4c838' : '#1f5a7440')
+          a.oval(tall ? 900 : 1210, tall ? 960 : 706, 330, 26, '#1f506890')
+          set.ship(t, tall ? 1760 : 1962, tall ? 930 : 690, 3, { crisp: true })
+          const { x, y, s } = motion.spot(p.bottle, tall ? 560 : 420)
+          const turn = (tall ? 0.86 : 0.56) + 0.03 * Math.sin(t * 5)
+          const [hx, hy] = tall ? [x - 190 * s, y - 440 * s] : [x - 330 * s, y - 318 * s]
+          a.path(`M${hx - 420} ${hy - 20}Q${hx - 120} ${hy + 26} ${hx} ${hy}`, null, '#191923', 25)
+          a.at(hx, hy, (tall ? 2.7 : 3.3) * s, turn, () => { set.bottle(); a.path('M2 -15Q12 0 4 15', null, '#191923', 9); a.path('M16 -15Q26 0 18 15', null, '#191923', 7) })
+        }, { smear: [[1.12, CLOSE]] }),
+      )
+      window.ready = motion.ready
+    </script>
+  </body>
+</html>

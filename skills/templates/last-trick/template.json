@@ -1,0 +1,11 @@
+{
+  "version": 1,
+  "name": "Last Trick",
+  "line": "Two round white heads on a small red stage, one promise and one long silence. The face after the joke is the joke.",
+  "kinds": ["stickman", "comedy", "story", "social"],
+  "goodFor": "Short jokes and little scenes for two, with a turn at the end",
+  "bring": "Who promises what, how it fails twice, and who wins",
+  "colors": ["#3f4688", "#8e1626", "#7b4a96", "#e08a33", "#fbf052", "#fffdf9"],
+  "formats": ["16:9", "9:16"],
+  "credit": "Stickman Video Director contributors, MIT"
+}

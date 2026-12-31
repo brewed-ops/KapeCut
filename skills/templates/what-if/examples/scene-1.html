@@ -1,0 +1,48 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="UTF-8" />
+    <title>Lines of thought</title>
+    <style>html, body { margin: 0; } canvas { display: block; }</style>
+  </head>
+  <body>
+    <canvas id="c" width="1920" height="1080"></canvas>
+    <script src="../kc-parts.js"></script>
+    <script src="../motion.js"></script>
+    <script src="../figure.js"></script>
+    <script src="../things.js"></script>
+    <script>
+      const { tall, film } = motion.page()
+      const { mix, e, into, out, keys, a, box, at } = motion
+      const { POSES, person } = figure
+      const { tangle, bubble, cracks, stones } = things
+      window.TOTAL = 3.3
+      window.EVENTS = [{ name: 'the floor breaks', t: 1.5 }, { name: 'the thought shrinks', t: 2.85 }]
+      window.renderAt = kcParts(
+        [
+          { id: 'thought', lane: 'layout', label: 'the thought', from: 0.8, ...box(470, 498, 740, 740, [960, 470, 860, 860]) },
+        ],
+        film((t, p) => {
+          a.b(-600, -900, 3200, 3000, '#000')
+          const go = into(t, 2.6, 3.3)
+          tangle(t, 900 - 900 * out(t, 0.2, 1.7) + 90 * t, 1 + 1.6 * go, keys(t, [0, 1], [0.9, 1], [1.8, 0.75], [2.9, 0.4]))
+          const [x, y] = at(p.thought)
+          const r = (p.thought.w / box(0, 0, 740, 740).w) * 370
+          const near = mix([x, y, r], [tall ? 960 : 450, tall ? 500 : 512, 84], e(t, 2.72, 3.1))
+          near[0] -= (tall ? 1300 : 1000) * (1 - out(t, 0.8, 1.45))
+          bubble(...near, () => {
+            const broke = t - 1.5
+            const ground = 128
+            cracks(-10, ground, e(t, 1.48, 2.1))
+            const step = Math.floor(t * 9) % 2
+            const pose = broke < 0.1 ? (step ? 'run' : 'run2') : keys(t, [1.6, POSES.run], [1.9, POSES.down], [2.25, POSES.down], [2.55, POSES.crawl])
+            const run = Math.min(0, (t - 1.5) * 260)
+            person(run + 20 * e(t, 1.6, 1.9), ground + 14 * e(t, 1.6, 1.9), 0.92, pose, broke < 0.1 ? 'firm' : t > 2.3 ? 'cry' : 'hurt', { edge: 5 })
+            stones(-6, ground, broke)
+          }, 1)
+        }),
+      )
+      window.ready = motion.ready(motion.letters('What If', 'anton.woff2'))
+    </script>
+  </body>
+</html>

@@ -1,0 +1,45 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="UTF-8" />
+    <title>Somebody knocks</title>
+    <style>html, body { margin: 0; } canvas { display: block; }</style>
+  </head>
+  <body>
+    <canvas id="c" width="1920" height="1080"></canvas>
+    <script src="../kc-parts.js"></script>
+    <script src="../motion.js"></script>
+    <script src="../cave.js"></script>
+    <script>
+      const { film } = motion.page()
+      const { into, pop, held, box, at, picture, words } = motion
+      const { lying, visitor, bed, pillow, fire, stone, knock } = cave
+      window.TOTAL = 2.45
+      window.EVENTS = [{ name: 'a knock', t: 0.05 }, { name: 'again', t: 1.0 }, { name: 'the stone moves', t: 1.85 }]
+      window.renderAt = kcParts(
+        [
+          { id: 'one', lane: 'layout', label: 'the man on his bed', from: 0, ...box(537, 644, 250, 250) },
+          { id: 'stone', lane: 'layout', label: 'the stone before the door', from: 0, ...box(1600, 570, 540, 730) },
+          { id: 'say', lane: 'type', label: 'what is told', from: 0, text: 'Then someone offered him food', size: 62, color: '#ffffff', ...box(960, 1002, 1000, 84) },
+        ],
+        film((t, p) => {
+          picture('cave')
+          fire(70, 905, t)
+          const [u, v] = at(p.stone)
+          const roll = into(t, 1.8, 2.45)
+          if (t > 1.9) visitor(1690, 512, { near: [1560, 700], look: -0.7 })
+          const shake = (t < 0.35 || (t > 1 && t < 1.5)) * 4 * Math.sin(t * 60)
+          stone(u - 420 * roll + shake, v, -1.6 * roll)
+          bed(672, 772)
+          pillow(420, 730)
+          const [x, y] = at(p.one)
+          const mood = held(t, [0, 'sleepy'], [0.42, 'tired'])
+          lying(x, y + shake * 0.3, { mood, look: held(t, [0, 0], [0.42, 0.9], [0.9, 0.5], [1.05, 0.95]), blink: t > 1.6 && t < 1.72 }, t)
+          knock(u - 190, v - 30, t < 0.35 ? pop(t, 0, 0.1) : t > 1 && t < 1.5 ? pop(t, 1, 1.12) : 0)
+          for (const q of Object.values(p)) if (q.lane === 'type' && q.on) words(q, '700 $px Grandstander', { edge: '#0d0a08', wide: 17 })
+        }),
+      )
+      window.ready = motion.ready(motion.load('cave', 'outside'), motion.letters('Grandstander', 'grandstander.woff2', '100 900'))
+    </script>
+  </body>
+</html>

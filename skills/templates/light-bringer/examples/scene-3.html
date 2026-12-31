@@ -1,0 +1,44 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="UTF-8" />
+    <title>Along the way of light</title>
+    <style>html, body { margin: 0; } canvas { display: block; }</style>
+  </head>
+  <body>
+    <canvas id="c" width="1920" height="1080"></canvas>
+    <script src="../kc-parts.js"></script>
+    <script src="../motion.js"></script>
+    <script src="../blocks.js"></script>
+    <script>
+      const { film } = motion.page()
+      const { mix, e, a, box, at, picture } = motion
+      const { figure, step, beetle, flies } = blocks
+      window.TOTAL = 2.7
+      window.EVENTS = [{ name: 'the other wood', t: 1.5 }]
+      window.renderAt = kcParts(
+        [
+          { id: 'one', lane: 'layout', label: 'the one of blocks', from: 0, ...box(690, 550, 420, 700) },
+          { id: 'beetle', lane: 'layout', label: 'the beetle', from: 0, ...box(1500, 870, 230, 130) },
+          { id: 'lights', lane: 'light', label: 'lights in the air', from: 0 },
+        ],
+        film((t, p) => {
+          const s = mix(0.9, 1, e(t, 0, 1.6))
+          picture('path', -(10 + 292 * t) / s, -mix(58, 20, e(t, 0, 1.6)) / s, 2717 / s)
+          if (p.lights.on) flies(t + 4, 16)
+          const f = t * 8.6
+          const [u, v] = at(p.one)
+          const [bx, by, bk] = at(p.beetle, 230)
+          const go = step(f)
+          const k = 1.24
+          const [x, y] = [u - 14 - 60 * (1 - e(t, 0, 0.6)), 868 - 420 * k + 10 * Math.abs(Math.sin(f))]
+          a.o(x, 880, 120, 13, '#2a160a66')
+          const c = Math.cos(f)
+          figure(x, y, { k, feet: go.feet, toes: go.toes, hip: [-24, 200], near: [x - 110 + 170 * Math.max(0, -c) - 20 * c, y + 190 - 44 * Math.max(0, -c)], far: [x + 136 + 50 * c, y + 140 - 26 * c], sides: [1, 1], gloves: true, shut: 1, roll: 0.05 + 0.03 * Math.sin(f), h: { turn: 0.2, warm: 0.55, lid: t > 1.7 && t < 1.82 ? 1 : 0 } })
+          beetle(bx - 40 * (1 - e(t, 0, 1)), by - 8 * Math.abs(Math.sin(t * 14)), bk * 1.2, { right: true, walk: t * 17, warm: 1 })
+        }),
+      )
+      window.ready = motion.ready(motion.load('forest', 'dark', 'lit', 'path'))
+    </script>
+  </body>
+</html>

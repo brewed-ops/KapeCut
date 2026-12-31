@@ -1,0 +1,64 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="UTF-8" />
+    <title>All by yourself</title>
+    <style>html, body { margin: 0; } canvas { display: block; }</style>
+  </head>
+  <body>
+    <canvas id="c" width="1920" height="1080"></canvas>
+    <script src="../kc-parts.js"></script>
+    <script src="../figure.js"></script>
+    <script src="../motion.js"></script>
+    <script>
+      const { film } = motion.page()
+      const { e, out, keys, person, things, POSES } = figure
+      const { head, line, said, stage, talker } = motion
+      window.TOTAL = 5.7
+      window.EVENTS = [{ name: 'the box moves', t: 1 }, { name: 'the ribbon', t: 2.95 }, { name: 'dragged off', t: 5.02 }]
+      window.renderAt = kcParts(
+        [
+          { id: 'alone', lane: 'layout', label: 'the box and the hand', from: 0, to: 2.12, ...stage() },
+          { id: 'gift', lane: 'layout', label: 'the gift', from: 2.12, to: 5.7, ...stage() },
+          { id: 'head', lane: 'type', text: 'ALL BY', from: 0, to: 2.12, ...head(60, 72), color: '#1e1c1a' },
+          { id: 'head-2', lane: 'type', text: 'YOURSELF?', from: 0, to: 2.12, ...head(137, 97), color: '#1e1c1a' },
+          { id: 'under', lane: 'light', label: 'the red stroke', from: 0.55, to: 2.12, ...line(78, 236, 456, 6), up: true, bend: 8, takes: 0.7, color: '#d7372c' },
+          { id: 'said-1', lane: 'type', text: 'If you hate\nasking people\nfor help', hit: 'help', from: 0, to: 2.12, ...said(3), words: [0, 0.25, 0.45, 0.75, 1.05, 1.35, 1.55] },
+          { id: 'said-2', lane: 'type', text: 'If you feel\nphysically sick', hit: 'sick', from: 2.12, to: 3.8, ...said(2), words: [2.18, 2.42, 2.62, 2.95, 3.4] },
+          { id: 'said-3', lane: 'type', text: 'when someone\nbuys you\nsomething nice', hit: 'nice', from: 3.8, to: 5.7, ...said(3), words: [3.84, 3.98, 4.32, 4.52, 4.72, 5] },
+          { id: 'guide', lane: 'layout', label: 'the one who explains', from: 0, ...talker(), hands: [[0.35, 1.15, 'left', 'open'], [3.35, 3.95, 'left', 'fist']] },
+        ],
+        film((t, p) => {
+          const go = t < 2.12
+          things.ground()
+          if (go) {
+            // help comes, is not taken, and goes again
+            things.hand(keys(t, [0, 154], [0.55, 148], [1.4, 104]), 512, 1, 200)
+            const shove = keys(t, [0.75, 0], [0.95, 6], [1.15, 0], [1.75, 0], [1.9, 5], [2.1, 0])
+            things.parcel(386 + shove, 656, keys(t, [0.75, 0], [0.9, 0.05], [1.1, 0], [1.75, 0], [1.88, 0.04], [2.05, 0]))
+            const rest = { ...POSES.hello, rh: [46, -106], re: [60, -170] }
+            const nod = { ...POSES.stand, rh: [46, -106], re: [60, -170] }
+            person(340, 656, 0.9, keys(t, [0, rest], [0.35, nod], [0.7, nod], [1.1, POSES.push]), t < 0.72 ? 'smile' : 'strain')
+            things.speed(536, 588, keys(t, [0.8, 0], [0.9, 0.7], [1.05, 0]))
+            return
+          }
+          const off = e(t, 4.95, 5.12)
+          const creep = keys(t, [5.12, 0], [5.6, 24])
+          const slide = 260 * (1 - out(t, 2.12, 2.4))
+          const [gx, gy, turn] = [580 + slide + 152 * off + creep, 652, 0.22 * off]
+          things.gift(gx, gy, turn)
+          const at = [keys(t, [2.12, 303], [3.0, 303], [3.7, 294]) + 180 * off + creep, 656 - 26 * off, 1, keys(t, [2.9, POSES.stand], [3.1, { ...POSES.stand, head: [-10, -262] }], [4.1, POSES.stand], [4.4, POSES.tied])]
+          const to = keys(t, [2.85, 0], [3.1, 0.35], [3.6, 0.46], [3.9, 0.55], [4.5, 1])
+          person(...at, t < 2.85 ? 'smile' : 'strain', { r: 0.32 * off })
+          const bow = [gx + 6 + 250 * Math.sin(turn), gy - 254 * Math.cos(turn)]
+          things.ribbon(bow, at[0] - 4 + 60 * off, at[1] + 12 * off, to)
+          if (t > 2.95 && t < 4) things.drop(at[0] - 58, 392 + 14 * Math.sin(t * 9))
+          things.burst(294, 480, t - 4.42)
+          things.burst(330, 640, t - 5.02, 5)
+          things.speed(232, 618, 1.7 * off)
+        }),
+      )
+      window.ready = motion.ready
+    </script>
+  </body>
+</html>

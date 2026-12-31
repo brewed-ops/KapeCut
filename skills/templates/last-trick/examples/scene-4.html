@@ -1,0 +1,60 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="UTF-8" />
+    <title>She takes the wand</title>
+    <style>html, body { margin: 0; } canvas { display: block; }</style>
+  </head>
+  <body>
+    <canvas id="c" width="1920" height="1080"></canvas>
+    <script src="../kc-parts.js"></script>
+    <script src="../actors.js"></script>
+    <script src="../motion.js"></script>
+    <script src="../stage.js"></script>
+    <script>
+      const { tall, film } = motion.page()
+      const { keys, held, person } = cast
+      const { stand, who, reach, told } = motion
+      const set = stage()
+      window.TOTAL = 3.6
+      window.EVENTS = [{ name: 'the wand changes hands', t: 0.85 }, { name: 'he is gone', t: 3 }]
+      const [WIDE, GONE] = [1.7, 3]
+      window.renderAt = kcParts(
+        [
+          { id: 'hands', lane: 'camera', label: 'the wand between them', from: 0, to: 1.12, see: [690, 330], zoom: 2, go: { see: [682, 340], zoom: 3, to: 0.8 }, narrow: { see: [642, 330], zoom: 1.45, go: { zoom: 2, to: 0.8 } } },
+          { id: 'hers', lane: 'camera', label: 'it is hers', from: 1.12, to: WIDE, see: [760, 312], zoom: 2, go: { see: [770, 312], zoom: 1.8 }, narrow: { see: [720, 340], zoom: 1.35, go: { zoom: 1.25 } } },
+          { id: 'wide', lane: 'camera', label: 'the stage', from: WIDE, see: [670, 350], zoom: 1.3, roll: -0.03, go: { see: [650, 356], zoom: 1.06, roll: 0.02 }, narrow: { see: [640, 370], zoom: 1.08, go: { zoom: 0.98 } } },
+          { id: 'showman', lane: 'layout', label: 'the magician', from: 0, to: 3.06, ...stand(485, 605, 0.59, [478, 605, 0.59]) },
+          { id: 'helper', lane: 'layout', label: 'his assistant', from: 0, ...stand(874, 605, 0.59, [806, 605, 0.59]) },
+          { id: 'told', lane: 'type', text: tall ? 'Then she took\nthe wand,' : 'Then she took the wand,', from: 0.05, to: 1.66, ...told(), color: '#fffdf9' },
+          { id: 'told-2', lane: 'type', text: 'pointed it at me,', from: 1.85, to: 3.4, ...told(), color: '#fffdf9' },
+        ],
+        film((t, p) => {
+          set.hall()
+          const [m, h] = [who(p.showman), who(p.helper)]
+          // one wand, one place in the picture: first his hand, then both, then hers
+          const mid = [(m[0] + h[0]) / 2, 420]
+          const at = keys(t, [0, [m[0] + 118, 430]], [0.7, mid], [1.1, mid], [1.45, [h[0] - 118, 372]], [1.9, [h[0] - 118, 360]], [2.3, [h[0] - 146, 404]])
+          const r = keys(t, [0, 0.7], [0.7, 0], [1.1, 0], [1.5, -0.03], [1.95, -0.2], [2.3, -1.12], [2.9, -1.12], [3, -1.3], [3.1, -1.05])
+          const his = t < 0.85
+          const near = (part, y) => reach(part, [at[0], at[1] + y])
+          const him = () => person('showman', ...m, {
+            left: keys(t, [2.2, [-112, 172]], [2.5, [-170, 40]]), right: his ? near(m, 22) : keys(t, [0.85, near(m, 22)], [1.3, [118, 170]], [2.3, [118, 170]], [2.6, [150, 90]]),
+            wand: his ? { hand: 'right', r } : undefined, lean: keys(t, [2.2, 0], [2.5, -0.06]), tilt: keys(t, [2.2, 0], [2.5, -0.06]),
+            m: { eyes: held(t, [0, 'round'], [1.12, 'lid'], [2.2, 'round']), mouth: held(t, [0, 'down'], [1.7, 'flat'], [2.2, 'oh']), look: [0.8, held(t, [0, 0.3], [2.2, 0])], brow: -0.4 },
+          })
+          if (p.showman.on) him()
+          person('helper', ...h, {
+            left: keys(t, [0.3, [-112, 172]], [0.7, near(h, -14)], [0.8, near(h, -14)]).map((v, i) => (t > 0.8 ? near(h, his ? -14 : 0)[i] : v)), wand: his ? undefined : { hand: 'left', r },
+            right: keys(t, [2, [104, 176]], [2.4, [170, 60]]), lean: keys(t, [2, 0], [2.3, -0.04]),
+            m: { eyes: held(t, [0, 'round'], [1.12, 'lid']), mouth: held(t, [0, 'oh'], [1.12, 'smirk'], [GONE, 'grin']), look: [-0.7, held(t, [0, 0.4], [1.12, 0])], brow: t > 1.12 ? 0.3 : -0.3 },
+          })
+          set.puff(m[0], m[1] - 260, t - GONE)
+          set.confetti(m[0], m[1] - 260, t - GONE, 610)
+          set.front()
+        }),
+      )
+      window.ready = motion.ready
+    </script>
+  </body>
+</html>

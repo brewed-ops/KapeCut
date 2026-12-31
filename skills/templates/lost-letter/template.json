@@ -1,0 +1,24 @@
+{
+  "version": 1,
+  "name": "Lost Letter",
+  "line": "A postman with thin black limbs in a painted town by the sea. Sample made with a video AI; films here are drawn by code and look simpler.",
+  "kinds": [
+    "stickman",
+    "story",
+    "explainer"
+  ],
+  "goodFor": "A small adventure with one thing that gets lost and is found again",
+  "bring": "Who carries what, where it gets lost, and how it comes back",
+  "colors": [
+    "#3b7fd0",
+    "#e9d6a4",
+    "#d97a48",
+    "#34605c",
+    "#e04a30",
+    "#76723c"
+  ],
+  "formats": [
+    "16:9"
+  ],
+  "credit": "Stickman Video Director contributors, MIT"
+}

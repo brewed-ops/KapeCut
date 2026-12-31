@@ -1,0 +1,26 @@
+{
+  "version": 1,
+  "name": "Slow Train",
+  "line": "White heads, quiet green places, red for all that is too much. Sample made with a video AI; films here are drawn by code and look simpler.",
+  "kinds": [
+    "stickman",
+    "story",
+    "talking",
+    "social"
+  ],
+  "goodFor": "Everyday feelings: stress, waiting, a small good moment at the end",
+  "bring": "One situation everybody knows, what makes it loud, and what makes it quiet",
+  "colors": [
+    "#8fb1ab",
+    "#478a8a",
+    "#1f2142",
+    "#fdfefd",
+    "#e24a43",
+    "#e0cf9e"
+  ],
+  "formats": [
+    "16:9",
+    "9:16"
+  ],
+  "credit": "Stickman Video Director contributors, MIT"
+}

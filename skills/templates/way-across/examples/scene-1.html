@@ -1,0 +1,52 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="UTF-8" />
+    <title>The gap</title>
+    <style>html, body { margin: 0; } canvas { display: block; }</style>
+  </head>
+  <body>
+    <canvas id="c" width="1920" height="1080"></canvas>
+    <script src="../kc-parts.js"></script>
+    <script src="../motion.js"></script>
+    <script src="../figure.js"></script>
+    <script src="../place.js"></script>
+    <script>
+      const { film } = motion.page()
+      const { mix, e, box, at } = motion
+      const { boy, stride, runner } = figure
+      window.TOTAL = 3.7
+      window.EVENTS = [{ name: 'the small one runs past', t: 2.4 }, { name: 'and falls', t: 3.2 }]
+      window.renderAt = kcParts(
+        [
+          { id: 'camera', lane: 'camera', label: 'the camera', from: 0, see: [960, 540], narrow: { see: [780, 400], zoom: 1, go: { see: [900, 400], from: 1.7, to: 2.5 } } },
+          { id: 'boy', lane: 'layout', label: 'the one with the hat', from: 0, ...box(630, 540, 260, 600) },
+        ],
+        film((t, p) => {
+          const run = 1 - e(t, 0, 2.5)
+          const far = 376 * (0.35 * run + 0.65 * (1 - Math.min(1, t / 2.35)))
+          place.walls(70 * run)
+          place.floor(far)
+          const [x, y, k] = at(p.boy, 260)
+          const stop = e(t, 2.45, 2.75)
+          const s = stride(t * 3.1, 78, 66)
+          const still = { feet: [[-34, 0, 4], [26, -4, 2]], up: 0, left: [-66, -196], right: [70, -196] }
+          // the small one runs between his feet and over the edge
+          const q = t - 2.35
+          const small = q > 0 && (() => {
+            const sx = 690 + 420 * q * Math.min(1, 0.9 + q * 0.3)
+            const drop = Math.max(0, t - 3.18)
+            const turn = Math.PI * Math.min(1, drop * 5)
+            runner(Math.min(sx, 1010), 660 + 2600 * drop * drop - 170 * Math.sin(turn / 2), 0.95, t * 7, turn)
+          })
+          if (small) small()
+          boy(x + (t < 2.4 ? 10 * Math.sin(t * 9) : 0), y + 280 * k, k, { ...mix(s, still, stop), lean: 0.09 * (1 - stop), kind: t < 2.6 ? 'fist' : 'loose', arms: [1, stop > 0.5 ? -1 : 1], look: 0.65, blink: t > 2.5 && t < 2.68 })
+          place.dust(770, 650, t - 2.62)
+          place.dust(930, 850, t - 3.36, 1.3)
+          place.dust(1080, 850, t - 3.36, 1.3)
+        }),
+      )
+      window.ready = motion.ready()
+    </script>
+  </body>
+</html>

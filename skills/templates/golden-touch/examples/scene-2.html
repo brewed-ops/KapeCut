@@ -1,0 +1,43 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="UTF-8" />
+    <title>A branch, a stone</title>
+    <style>html, body { margin: 0; } canvas { display: block; }</style>
+  </head>
+  <body>
+    <canvas id="c" width="1920" height="1080"></canvas>
+    <script src="../kc-parts.js"></script>
+    <script src="../motion.js"></script>
+    <script>
+      const { tall, film } = motion.page()
+      const { ease, cel, stamp, place, shade, lies, gilded, glint, told } = motion
+      window.ready = motion.load('path', 'twig-gold', 'stone', 'stone-gold', 'stone-hand')
+      window.TOTAL = 2.25
+      window.EVENTS = [{ name: 'the light runs over the gold', t: 0.12 }, { name: 'the finger touches the stone', t: 1.38 }]
+      window.renderAt = kcParts(
+        [
+          { id: 'twig', lane: 'layout', label: 'the golden twig', from: 0, to: 1.05, ...cel('twig-gold', [0, 0], [386, 160], 680 / 626, [[0, 0], [84, 610], 0.9]) },
+          { id: 'stone', lane: 'layout', label: 'the stone', from: 1.05, ...cel('stone', [309, 184], [690, 425], 1.05, [[309, 184], [382, 780], 0.94]) },
+          { id: 'hand', lane: 'layout', label: 'the hand', from: 1.05, ...cel('stone-hand', [430, 490], [485, 321], 0.8, [[430, 490], [196, 688], 0.74]) },
+          { id: 'gold', lane: 'light', label: 'the gold spreads', from: 1.38, to: 1.8 },
+          { id: 'told', lane: 'type', text: 'A branch.', from: 0.34, to: 1.05, ...told(), color: '#f6eddf' },
+          { id: 'told-2', lane: 'type', text: 'A stone.', from: 1.12, to: 2.15, ...told(), color: '#f6eddf' },
+        ],
+        film((t, p) => {
+          place('path', { look: 0.5 })
+          if (p.twig.on) {
+            lies(p.twig, 'twig-gold')
+            stamp(p.twig, 'twig-gold', { by: glint('twig-gold', ease(t, 0.12, 0.65)) })
+            return
+          }
+          const [x, y] = motion.point(p.stone, 'stone', [309, 360])
+          shade(x, y, tall ? 262 : 294, 22, 0.27)
+          stamp(p.stone, 'stone', { by: gilded('stone', 'stone-gold', ease(t, p.gold.from, p.gold.to), { from: [160, 85], far: 463 }) })
+          const [down, up] = [ease(t, 1.05, 1.38), ease(t, 1.72, 2.17)]
+          stamp(p.hand, 'stone-hand', { dx: -12 * (1 - down) - 50 * up, dy: -104 * (1 - down) - 230 * up })
+        }),
+      )
+    </script>
+  </body>
+</html>

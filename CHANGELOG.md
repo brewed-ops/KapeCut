@@ -53,10 +53,10 @@ KapeCut shows this list under **What's new**, in this order. How to write it: [d
 
 - **Small, quiet sounds on what happens.** A tap when something lands, a page that slides, a warm note at the end. Move, mute or delete each one, or choose No sound before you start.
 
-### 18 new Templates
+### 37 new Templates
 
 - **Nine for talking to the camera.** Things circle your head, you lean out of a picture frame, twelve of you disagree, or the whole room changes while you talk.
-- **Nine with stick figures.** For stories without a face on camera: ink, crayon, pixels, warm paper and more. Each says who made the look.
+- **28 with stick figures.** For stories without a face on camera: ink, crayon, pixels, paper, blocks, old cartoons and more. Where the look is somebody else's, it says whose.
 
 ### Updates inside KapeCut
 

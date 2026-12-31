@@ -1,0 +1,53 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="UTF-8" />
+    <title>Again</title>
+    <style>html, body { margin: 0; } canvas { display: block; }</style>
+  </head>
+  <body>
+    <canvas id="c" width="1920" height="1080"></canvas>
+    <script src="../kc-parts.js"></script>
+    <script src="../actors.js"></script>
+    <script src="../motion.js"></script>
+    <script src="../stage.js"></script>
+    <script>
+      const { film } = motion.page()
+      const { e, keys, held, person } = cast
+      const { stand, who, told } = motion
+      const set = stage()
+      window.TOTAL = 4.1
+      window.EVENTS = [{ name: 'he waves it again', t: 1.1 }, { name: 'still nothing', t: 1.8 }]
+      const [WAVE, HIM, BOTH] = [0.55, 1.75, 3.2]
+      window.renderAt = kcParts(
+        [
+          { id: 'look', lane: 'camera', label: 'he thinks', from: 0, to: WAVE, see: [620, 320], zoom: 1.6, narrow: { see: [600, 350], zoom: 1.2 } },
+          { id: 'wide', lane: 'camera', label: 'with all he has', from: WAVE, to: HIM, see: [660, 360], zoom: 1.05, go: { see: [690, 390], zoom: 1.14, roll: 0.1, from: 0.9, to: 1.25 }, narrow: { see: [640, 380], zoom: 1, go: { roll: 0.06, zoom: 1.04, from: 0.9, to: 1.25 } } },
+          { id: 'him', lane: 'camera', label: 'his face', from: HIM, to: BOTH, see: [540, 290], zoom: 1.9, go: { see: [500, 262], zoom: 2.3 }, narrow: { see: [500, 330], zoom: 1.5, go: { see: [484, 320], zoom: 1.75 } } },
+          { id: 'both', lane: 'camera', label: 'she knows', from: BOTH, see: [680, 330], zoom: 1.5, go: { see: [770, 325], zoom: 1.7 }, narrow: { see: [650, 350], zoom: 1.1, go: { see: [680, 345], zoom: 1.2 } } },
+          { id: 'showman', lane: 'layout', label: 'the magician', from: 0, ...stand(485, 605, 0.59, [478, 605, 0.59]) },
+          { id: 'helper', lane: 'layout', label: 'his assistant', from: 0, ...stand(874, 605, 0.59, [806, 605, 0.59]) },
+          { id: 'told', lane: 'type', text: 'I waved it again.', from: 0.6, to: 1.7, ...told(), color: '#fffdf9' },
+          { id: 'told-2', lane: 'type', text: 'Still nothing.', from: 2, to: 3.15, ...told(), color: '#fffdf9' },
+        ],
+        film((t, p) => {
+          set.hall()
+          const [m, h] = [who(p.showman), who(p.helper)]
+          const hit = e(t, 0.98, 1.12)
+          const shake = t > 1.12 && t < 1.7 ? Math.sin(t * 60) : 0
+          person('showman', ...m, {
+            left: keys(t, [0.5, [-160, -30]], [0.7, [-178, -40]], [1.1, [-190, 50]], [1.8, [-112, 172]]),
+            right: keys(t, [0.5, [150, 100]], [0.75, [150, -70]], [0.98, [140, -84]], [1.12, [214, 66]], [1.75, [214, 66]], [2.1, [178, 140]]),
+            wand: { hand: 'right', r: keys(t, [0.5, 2.1], [0.75, -0.12], [0.98, -0.3], [1.12, 1.34], [1.75, 1.3], [2.1, 1.9]) + 0.03 * shake },
+            lean: keys(t, [0.9, -0.05], [1.12, 0.1], [1.75, 0.05], [2, 0]), sink: 58 * hit * (1 - e(t, 1.7, 1.95)), hat: t < 1.7 ? 26 * hit : 0,
+            m: { eyes: held(t, [0, 'lid'], [WAVE, 'squeeze'], [1.6, 'lid'], [HIM, 'round']), mouth: held(t, [0, 'down'], [WAVE, 'teeth'], [HIM, 'oh']), look: held(t, [0, [0.6, 0.2]], [HIM, [0.6, -0.7]], [2.9, [0.9, 0.2]]), brow: t < HIM ? 0.7 : -0.3 },
+          })
+          person('helper', ...h, { left: [-92, 178], right: [92, 178], tilt: keys(t, [1, 0], [1.2, -0.08], [1.7, 0.02]), lean: 0.05 * hit * (1 - e(t, 1.5, 1.8)), m: { eyes: held(t, [0, 'lid'], [0.7, 'round'], [1.6, 'lid']), mouth: held(t, [0, 'flat'], [0.7, 'flat'], [1.9, 'smirk']), look: [-0.5, 0], blink: t > 3.6 && t < 3.72 } })
+          set.stars(m[0] + 290, m[1] - 250, t - 1.12, 0)
+          set.front()
+        }),
+      )
+      window.ready = motion.ready
+    </script>
+  </body>
+</html>
