@@ -10,9 +10,10 @@ export type VolumePoint = { time: number; volume: number }
  * fadeIn, fadeOut: seconds, from where the piece starts and up to where it ends. points: in order; while there are any they
  * are its volume. muted: not heard, in the Export neither. locked: no edit changes it.
  * paced: at another speed of its Scene it is heard at that speed too. soft: its ends make no click.
+ * down: for music, how far it goes down where somebody speaks, 0 (not) to 1 (silent). KapeCut then writes its points (ADR 0043).
  * scene: it is the voice of a clip that Scene shows, and its start is Scene time (ADR 0017). part: the id of the Part that shows the clip.
  */
-export type Cut = { from?: number; to?: number; fadeIn?: number; fadeOut?: number; points?: VolumePoint[]; muted?: boolean; locked?: boolean; scene?: string; part?: string; paced?: boolean; soft?: boolean }
+export type Cut = { from?: number; to?: number; fadeIn?: number; fadeOut?: number; points?: VolumePoint[]; muted?: boolean; locked?: boolean; scene?: string; part?: string; paced?: boolean; soft?: boolean; down?: number }
 /** What plays of it, once the file's length is known (sounds.mjs says what each field is). */
 export type PlayedSound = { from: number; len: number; fadeIn: number; fadeOut: number; problem?: string }
 export type GainPoint = { time: number; gain: number }

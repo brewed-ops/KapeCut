@@ -35,6 +35,7 @@ import type { ListedTemplate, Style } from './style/template'
 import type { Voice, VoiceNow } from './voice/voice'
 import type { TimeShift } from './timeline/strip-edits'
 import type { EditChanges } from './viewer/edits'
+import type { SpeechNow } from './viewer/loud'
 import type { Audio, HandKey, Project, SceneEntry } from './viewer/project'
 import type { VoiceWave } from './viewer/voices'
 
@@ -66,6 +67,9 @@ export type Bridge = {
      *  had them, and `to`. hold: shared by the writes of one held key, which are one step. True: the file has more than
      *  the page knows, read it again. Throws when someone else changed the same value meanwhile. */
     edit(edit: { name: string; from: Editable; to: Editable; hold?: string }): Promise<boolean>
+    /** Has the Volume points of the film's music placed where somebody speaks now (ADR 0043), as part of the newest step of Undo. audio: the film's sounds then. placed: which of them have
+     *  points that are KapeCut's own. changed: project.json did. */
+    musicDown(now: SpeechNow): Promise<{ audio: Audio[]; placed: number[]; changed: boolean }>
     /** Puts clips and photos of the Project into the film without an AI (ADR 0031): a page KapeCut writes for each, a Strip from place `index` on, in this
      *  order, and the voice of a clip with it. seconds: 0 for a photo. sounds: music put in with them. at: Project time of that cut. The first ones make the film. Read project.json
      *  again after. Resolves to the places of the new Strips. Throws during an Export. */

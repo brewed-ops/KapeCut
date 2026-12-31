@@ -27,6 +27,17 @@ export function createUndoList(changed: (names: UndoNames) => void = () => {}) {
     steps.undo.push(step)
     if (steps.undo.length > KEPT_STEPS) steps.undo.shift()
   }
+  /** The newest step made one with what was written after it: from before it to `after`. undefined: that write found something else in its place. What others wrote meanwhile is left out of it, and
+   *  a file this write did not touch stays in the step as it is, as one step may be of two files. */
+  const grown = (last: Edit, before: unknown, after: unknown): { changes?: Changes } | undefined => {
+    const files = Object.entries('keys' in last.changes ? last.changes.keys : {})
+    const isMine = ([file]: [string, unknown]) => Object.hasOwn(before as object, file)
+    const start = applyChanges(before, reversed({ keys: Object.fromEntries(files.filter(isMine)) }))
+    if (start.left) return
+    const now = changesBetween(start.value, after)
+    const keys = { ...Object.fromEntries(files.filter((f) => !isMine(f))), ...(now && 'keys' in now ? now.keys : {}) }
+    return { changes: Object.keys(keys).length ? { keys } : undefined }
+  }
   return {
     names,
     /** An edit was written: the files before and after it. hold: writes of one held key share it, and are one step. */
@@ -36,20 +47,19 @@ export function createUndoList(changed: (names: UndoNames) => void = () => {}) {
       steps.redo = []
       const last = steps.undo.at(-1)
       if (hold && last?.cannot === undefined && last?.hold === hold && last.name === name) {
-        // From where the key press began, with what others wrote meanwhile left out of it. A file this write did not touch
-        // stays in the step as it is: one key may move things of two files.
-        const files = Object.entries('keys' in last.changes ? last.changes.keys : {})
-        const isMine = ([file]: [string, unknown]) => Object.hasOwn(before as object, file)
-        const start = applyChanges(before, reversed({ keys: Object.fromEntries(files.filter(isMine)) }))
-        if (!start.left) {
-          steps.undo.pop()
-          const now = changesBetween(start.value, after)
-          const keys = { ...Object.fromEntries(files.filter((f) => !isMine(f))), ...(now && 'keys' in now ? now.keys : {}) }
-          changes = Object.keys(keys).length ? { keys } : undefined
-        }
+        const all = grown(last, before, after) // from where the key press began
+        if (all) (steps.undo.pop(), (changes = all.changes))
       }
       if (changes) push({ name, changes, hold })
       changed(names())
+    },
+    /** KapeCut wrote this because of the newest edit: it is taken back with that, and Redo stays. */
+    join(before: unknown, after: unknown) {
+      const last = steps.undo.at(-1)
+      if (!last || last.cannot !== undefined) return
+      const all = grown(last, before, after)
+      if (all?.changes) last.changes = all.changes
+      else if (all) (steps.undo.pop(), changed(names()))
     },
     /** Something was done that undo cannot take back. Undo says so once, then goes on to the edit before it. */
     addFixed(name: string, cannot: string, changesFilm = false) {

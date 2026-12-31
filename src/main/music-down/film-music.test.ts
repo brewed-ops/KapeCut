@@ -1,0 +1,72 @@
+import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { beforeEach, expect, test } from 'vitest'
+import type { Audio } from '../../renderer/viewer/project'
+import { sceneLayout } from '../../renderer/viewer/scene-layout'
+import { openUndoList, saveEdit, takeStep, undoNames } from '../project-files'
+import { musicDown } from './film-music'
+
+const [VOICE, SONG] = ['footage/me.voice.flac', 'footage/song.mp3']
+const voice: Audio = { file: VOICE, scene: 'talk.html', start: 0, volume: 1 }
+const song: Audio = { file: SONG, start: 0, volume: 0.8 }
+let dir: string
+const read = (file: string) => JSON.parse(readFileSync(join(dir, file), 'utf8'))
+const write = (file: string, json: object) => writeFileSync(join(dir, file), JSON.stringify(json))
+const sounds = (): Audio[] => read('project.json').audio
+/** The film as the page says it is. at: when somebody speaks in the clip, as loud as that alone says it. */
+const place = (loud: Record<string, [number, number][]> = { [VOICE]: [[3, 5]] }, from = 0) =>
+  musicDown(dir, { strips: sceneLayout([{ file: 'talk.html', total: 20, from }], 30).strips(), lengths: { [VOICE]: 20, [SONG]: 60 }, loud })
+beforeEach(() => {
+  dir = mkdtempSync(join(tmpdir(), 'kapecut-music-'))
+  mkdirSync(join(dir, '.kapecut'))
+  mkdirSync(join(dir, 'footage'))
+  writeFileSync(join(dir, SONG), 'x')
+  write('.kapecut/footage.json', { version: 1, clips: [], files: [{ kind: 'sound', file: SONG, name: 'song.mp3', seconds: 60, voice: false }] })
+  write('project.json', { size: { w: 100, h: 100 }, fps: 30, scenes: ['talk.html'], audio: [voice, song] })
+  openUndoList(dir)
+})
+
+test('an old film keeps its file; the switch and its points are one step of Undo', async () => {
+  const before = readFileSync(join(dir, 'project.json'), 'utf8')
+  expect(await place()).toMatchObject({ changed: false })
+  expect(readFileSync(join(dir, 'project.json'), 'utf8')).toBe(before)
+  await saveEdit(dir, { name: 'Music down', to: { audio: [voice, { ...song, down: 0.5 }] } })
+  const { audio, placed, changed } = await place()
+  expect([changed, placed, audio]).toEqual([true, [1], sounds()])
+  expect(sounds()[1].points!.map((p) => p.volume)).toEqual([0.8, 0.4, 0.4, 0.8])
+  expect(await place()).toMatchObject({ changed: false, placed: [1] })
+  await takeStep(dir, 'undo')
+  expect(sounds()).toEqual([voice, song])
+  expect(undoNames(dir)).toEqual({ redo: { name: 'Music down' } })
+})
+test('a new film has it on, also for music the AI put in', async () => {
+  write('.kapecut/brief.json', { version: 1, way: 'hand', notes: '', music: true })
+  await place()
+  expect(sounds()[1]).toMatchObject({ down: 0.75, points: expect.any(Array) })
+})
+test('a short effect is no music: in a new film it stays as loud as it is', async () => {
+  write('.kapecut/brief.json', { version: 1, way: 'hand', notes: '', music: true })
+  write('.kapecut/footage.json', { version: 1, clips: [], files: [{ kind: 'sound', file: SONG, name: 'ding.wav', seconds: 2, voice: false }] })
+  expect(await place()).toMatchObject({ changed: false })
+})
+test('KapeCut knows its points again after an edit and an undo; one that was moved is the user\'s from then on', async () => {
+  await saveEdit(dir, { name: 'Music down', to: { audio: [voice, { ...song, down: 0.5 }] } })
+  await place()
+  const first = sounds()[1]
+  await place(undefined, 1)
+  expect(sounds()[1].points![0].time).toBeCloseTo(first.points![0].time - 1)
+  const mine = { ...first, points: first.points!.map((p, i) => (i ? p : { ...p, time: 0.5 })) }
+  await saveEdit(dir, { name: 'Move volume point', to: { audio: [voice, mine] } })
+  expect(await place(undefined, 2)).toMatchObject({ changed: false, placed: [] })
+  expect(sounds()[1]).toEqual(mine)
+  await takeStep(dir, 'undo')
+  expect(await place()).toMatchObject({ changed: true, placed: [1] })
+  expect(sounds()[1]).toEqual(first)
+})
+test('words that were heard say when somebody speaks, and what is only loud does not', async () => {
+  write('.kapecut/words.json', { version: 1, clips: { [VOICE]: { words: [['Hello', 10, 10.5], ['there', 10.6, 11]] } } })
+  await saveEdit(dir, { name: 'Music down', to: { audio: [voice, { ...song, down: 0.5 }] } })
+  await place()
+  expect(sounds()[1].points!.map((p) => p.time)).toEqual([9.45, 9.8, 11.3, 12.1])
+})

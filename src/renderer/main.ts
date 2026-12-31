@@ -70,6 +70,7 @@ import { teller, type Say } from './messages/messages-ui'
 import { wireScenes } from './scenes/scenes-ui'
 import { wireHandLost } from './timeline/hand-lost-ui'
 import { wirePartEdits } from './timeline/part-edits'
+import { wireMusicDown } from './timeline/music-down'
 import { cutWithClips } from './timeline/sound-edits'
 import { wireSelect } from './timeline/select-ui'
 import { wireTools } from './timeline/tools-ui'
@@ -410,7 +411,7 @@ async function openProject(dir: string, opened: Project & { name: string }, path
     const res = await fetch(`/project/${WORDS}`, { cache: 'no-store' }).catch(() => null)
     words = res?.ok ? readWords(await res.text()) : {}
   }
-  kapecut.captions.onHeard(() => void readWordsFile().then(showCaptions))
+  kapecut.captions.onHeard(() => void readWordsFile().then(showCaptions).then(() => music.place()))
   let editsBroken: string[] = []
   const readEditsFile = async () => {
     const { got, old } = await editsFile.read(async () => {
@@ -769,6 +770,7 @@ async function openProject(dir: string, opened: Project & { name: string }, path
     paused: () => !may.work(),
     busy: () => notes.busy(),
     say: teller(),
+    placedMusic: (sound) => music.of(sound) === 'placed',
     reveal: (i) => tl.reveal(i),
     solo: (places) => {
       audio.setSolo(places)
@@ -966,6 +968,7 @@ async function openProject(dir: string, opened: Project & { name: string }, path
     film: dress,
     total: (file) => slots.get(file)?.total,
     lengthOf: (file) => lengthOfSound(file),
+    music: { of: (sound) => music.of(sound) },
     duration: () => pages.layout.duration,
     bare: (on) => void pages.bare(on),
     playFrom: (t) => (tr.pause(), tr.seek(t), tr.play()),
@@ -1264,6 +1267,20 @@ async function openProject(dir: string, opened: Project & { name: string }, path
   // so a sound file saved meanwhile is never played from its old buffer. Of a clip's voice only what the film uses is decoded (voices.ts).
   let audioLoads = 0
   let decoded: Lane[] = []
+  // Music goes down where somebody speaks (ADR 0043): placed anew whenever the clips, the sounds or the words are others.
+  const music = wireMusicDown({
+    audio: () => project.audio,
+    lanes: () => decoded,
+    strips: () => (projectError || pages.laid.some((s) => !stripOf(s).off && slots.get(fileOf(s))?.total === undefined) ? undefined : pages.layout.strips()),
+    busy: () => run.working(),
+    took: (audio) => {
+      project = { ...project, audio }
+      void loadAudio(true)
+    },
+    drawn: () => controls.draw(),
+    say: teller(),
+  })
+  run.onChange(() => run.working() || void music.place())
   const lengthOfSound = (file: string) => secondsOf(decoded.find((l) => l.file === file))
   /** The sounds as they are heard now: a clip's voice wherever the Strips show it (ADR 0017). */
   const placedLanes = () => (placedSounds(decoded, pages.layout.strips(), lengthOfSound) as (PlacedLane & { pace?: number })[]).map((l) => (l.pace ? { ...l, buffer: undefined, voice: undefined, ...paced.get(l.file) } : l))
@@ -1295,6 +1312,7 @@ async function openProject(dir: string, opened: Project & { name: string }, path
   /** The Audio files as the Export gets them, each with the length the app plays it at, so a piece and its fades end alike. Throws when one at another speed cannot be made: its file may have gone since the film played it. */
   const exportSounds = async () => {
     await audioReady
+    await music.settled()
     for (const { of, speed } of pacedUses().values()) await pace(of, speed)
     return project.audio.map((a) => ({ ...a, length: lengthOfSound(a.file) }))
   }
@@ -1344,6 +1362,7 @@ async function openProject(dir: string, opened: Project & { name: string }, path
     if (me !== audioLoads) return
     audio.setLanes(placedLanes(), select.solo())
     if (tr.sounds) audio.play(tr.time) // decoded while playing: join in at the Frame on screen
+    void music.place()
     mute.hidden = !lanes.length
     menusChanged()
   }
@@ -1460,6 +1479,7 @@ async function openProject(dir: string, opened: Project & { name: string }, path
         begun = true
       } finally {
         void placeSounds() // the voices of clips go where their pictures are now
+        void music.place()
         over.give()
         setFilm()
         scenes.render() // even after a throw: a stale list would seek by an old Scene index
@@ -1565,6 +1585,7 @@ async function openProject(dir: string, opened: Project & { name: string }, path
     if (what === 'notes') return void notes.reload().then((done) => live.saved(file, done))
     isScene.delete(file) // here, as a newer save may overtake this refresh before it looks for Scenes
     void files.refresh(file) // a file added, changed or deleted
+    if (file === '.kapecut/footage.json') void music.reread()
     if (what === 'plan') return void showPlan()
     if (!drawn && !isAudio(file)) return
     byOthers ||= by === 'ai'
