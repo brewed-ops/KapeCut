@@ -31,7 +31,7 @@ export const accountSays = (now: Connected | null, agent: AgentName | null | und
   return its.length > 1 ? its.find((a) => a.used)!.name : ''
 }
 
-const NOT: Record<Exclude<State, 'ready'>, string> = { 'not-here': 'not on this computer', missing: 'not signed in', 'signed-out': 'not signed in', 'wrong-plan': 'needs another plan' }
+const NOT: Record<Exclude<State, 'ready'>, string> = { 'not-here': 'not on this computer', missing: 'not signed in', 'signed-out': 'not signed in', 'wrong-plan': 'needs another plan', unknown: 'could not be checked' }
 /** The control that names the AI that will work. now: null while nobody knows yet. not: why that one cannot start. */
 export function pickSays(now: Connected | null): { name: string; not?: string; act: 'Change' | 'Pick' | 'Connect' } {
   if (!now) return { name: 'Your AI', act: 'Pick' }
@@ -44,7 +44,7 @@ export function pickSays(now: Connected | null): { name: string; not?: string; a
 export const choices = (now: Connected | null) => CHOICES.filter((c) => now?.states[c.agent] !== 'not-here')
 /** The rows of its list. on: the one in use. */
 export const listSays = (now: Connected | null) =>
-  choices(now).map(({ agent, name }) => ({ agent, name: agent === 'key' && now?.key ? now.key.name : name, state: !now ? 'Checking' : now.states[agent] !== 'ready' ? 'Connect' : agent === 'key' ? 'With your key' : accountSays(now, agent) || 'Signed in', on: !!now && (now.picked ?? now.used) === agent }))
+  choices(now).map(({ agent, name }) => ({ agent, name: agent === 'key' && now?.key ? now.key.name : name, state: !now ? 'Checking' : now.states[agent] === 'unknown' ? 'Could not check' : now.states[agent] !== 'ready' ? 'Connect' : agent === 'key' ? 'With your key' : accountSays(now, agent) || 'Signed in', on: !!now && (now.picked ?? now.used) === agent }))
 /** Another one, when it can start at once. */
 export const otherReady = (now: Connected | null, agent: AgentName) => CHOICES.find((c) => c.agent !== agent && now?.states[c.agent] === 'ready')?.agent ?? null
 /** After a pick while one works. '' when nothing changes for what is being made. */
@@ -108,6 +108,7 @@ export function problemView(agent: ProgramName, why: Problem): { title: string; 
     full: { title: 'No room left', text: `There is not enough free space on this computer for ${name}, so make some room and try again.`, button: 'Try again', does: 'again' },
     install: { title: 'Not finished', text: `${name} could not be made ready on this computer.`, button: 'Try again', does: 'again' },
     'sign-in': { title: 'Not signed in yet', text: `The sign-in to ${name} was not finished.`, button: 'Open the page again', does: 'again' },
+    unknown: { title: `${name} could not be checked`, text: `${name} did not answer in time, so KapeCut does not know whether you are signed in. This computer may be busy.`, button: 'Try again', does: 'again' },
     'same-account': { title: 'That one is here already', text: `The page signed in the ${name} account that KapeCut has, so change to the other one on that page, or sign out there first.`, button: 'Open the page again', does: 'again' },
     'wrong-plan': {
       title: 'This plan does not work here',

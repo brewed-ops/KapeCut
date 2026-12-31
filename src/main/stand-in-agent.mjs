@@ -67,7 +67,10 @@ if (process.argv.at(-1) === 'login') {
   process.exit(0)
 }
 
-if (process.argv.at(-1) === '--version') process.exit(0) // it says nothing, and does not wait for a job
+if (process.argv.at(-1) === '--version') {
+  say('0.137.0') // one from before it could be told what to read
+  process.exit(0)
+}
 
 let text = ''
 for await (const chunk of process.stdin.setEncoding('utf8')) text += chunk

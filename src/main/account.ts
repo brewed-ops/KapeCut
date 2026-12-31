@@ -7,8 +7,8 @@ import { HOST } from './terminal'
 
 // Whose account an AI uses (ADR 0035). What is read here goes into a window of the system and nowhere else: not to the page, which a Scene shares, and not into a log or a file.
 
-/** who: its address. plan: only when it is one of PLANS. key: no account, but a key or a service somebody set up. All empty: the program does not say. */
-export type Account = { who?: string; plan?: string; key?: true }
+/** who: its address. plan: only when it is one of PLANS. key: no account, but a key or a service somebody set up. late: it did not answer in time. All empty: the program does not say. */
+export type Account = { who?: string; plan?: string; key?: true; late?: true }
 
 const PLANS = ['free', 'go', 'plus', 'pro', 'max', 'ultra', 'team', 'business', 'enterprise', 'edu']
 const obj = (o: unknown) => (o && typeof o === 'object' ? (o as Record<string, unknown>) : {})
@@ -64,8 +64,8 @@ export async function accountOf(agent: ProgramName, env: Env = process.env, fold
 
 /** What the window says. */
 export function accountsBox(all: { name: string; account: Account }[]): MessageBoxOptions {
-  const says = ({ name, account: { who, plan, key } }: (typeof all)[number]) =>
-    `${name}: ${key ? 'no account, but a key or a service that was set up on this computer' : [who, plan && `${plan} plan`].filter(Boolean).join(', ') || 'signed in, but its program does not say with which account'}`
+  const says = ({ name, account: { who, plan, key, late } }: (typeof all)[number]) =>
+    `${name}: ${late ? 'could not be checked, as it did not answer in time' : key ? 'no account, but a key or a service that was set up on this computer' : [who, plan && `${plan} plan`].filter(Boolean).join(', ') || 'signed in, but its program does not say with which account'}`
   return {
     type: 'info',
     message: all.length ? 'Whose accounts these are' : 'No AI is signed in',

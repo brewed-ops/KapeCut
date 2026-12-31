@@ -45,6 +45,8 @@ test('beside Start: which AI will work, or that one is still to be picked', () =
   expect(pickSays(null)).toEqual({ name: 'Your AI', act: 'Pick' })
   expect(pickSays(now(null, 'ready', 'missing'))).toEqual({ name: 'Claude', act: 'Change' })
   expect(pickSays(now(null, 'ready', 'ready'))).toEqual({ name: 'Not picked yet', act: 'Pick' })
+  expect(pickSays(now('codex', 'ready', 'unknown'))).toEqual({ name: 'ChatGPT', not: 'could not be checked', act: 'Change' })
+  expect(listSays(now('codex', 'ready', 'unknown'))[0].state).toBe('Could not check')
   expect(pickSays(now('codex', 'ready', 'signed-out'))).toEqual({ name: 'ChatGPT', not: 'not signed in', act: 'Change' })
   expect(pickSays(now('claude', 'wrong-plan', 'missing'))).toEqual({ name: 'Claude', not: 'needs another plan', act: 'Change' })
   expect(pickSays(now(null, 'missing', 'signed-out'))).toEqual({ name: 'None connected yet', act: 'Connect' })

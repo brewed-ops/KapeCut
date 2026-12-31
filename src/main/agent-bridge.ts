@@ -2,7 +2,7 @@ import { appendFileSync, mkdtempSync, realpathSync, rmSync, statSync, writeFileS
 import { homedir, tmpdir } from 'node:os'
 import { join, relative } from 'node:path'
 import { runAgent, type Run } from './agent-run'
-import { agentArgs, agentEnv, agyGoesOn, agyOld, agySays, agyWall, CALLED, claudeSettings, effortEnv, failed, logLine, readsLimited, PROGRAMS, realFolders, RUNNABLE, scrub, sharedTools, signInNames, toolFolders, type AgentAside, type AgentEvent, type AgentName, type End, type Reach } from './agents'
+import { accountsNow, agentArgs, agentEnv, agyGoesOn, agyOld, agySays, agyWall, CALLED, claudeSettings, effortEnv, failed, logLine, readsLimited, PROGRAMS, realFolders, RUNNABLE, scrub, sharedTools, signInNames, toolFolders, type AgentAside, type AgentEvent, type AgentName, type End, type InUse, type Reach } from './agents'
 import { handle } from './app-sender'
 import { versionOf } from './connect'
 import { openAsks, putState, readState, scenesNow, type Asks } from './film/files'
@@ -126,8 +126,8 @@ export function handleAgent(o: { project: () => string | null; data: string; rea
     return { agent, program }
   }
   const settings = join(o.data, 'claude-settings.json') // there while Claude runs: it names the Project
-  /** Starts the program once. folder: a path without symbolic links, the only place the program may write to. What it may read: ADR 0024. */
-  const begin = async ({ agent, program: named }: ReturnType<typeof ready>, folder: string, tmp: string, text: string, job: Job | 'study', on: (e: AgentEvent) => void, aside?: (a: AgentAside) => void, alive?: () => void): Promise<Run> => {
+  /** Starts the program once. folder: a path without symbolic links, the only place the program may write to. What it may read: ADR 0024. accounts: those of the whole Run (ADR 0035). */
+  const begin = async ({ agent, program: named }: ReturnType<typeof ready>, accounts: InUse, folder: string, tmp: string, text: string, job: Job | 'study', on: (e: AgentEvent) => void, aside?: (a: AgentAside) => void, alive?: () => void): Promise<Run> => {
     const reads = (job === 'study' ? [] : o.reads).map(real)
     if (agent === 'key') {
       const hears = (e: AgentEvent) => (log(agent, e), on(e))
@@ -141,19 +141,20 @@ export function handleAgent(o: { project: () => string | null; data: string; rea
     const program = windows ? named : real(named) // Codex starts itself again inside its sandbox, where the links to it may not be there
     const programs = [program, ...['node', 'ffmpeg', 'ffprobe'].map((name) => findOnPath(name))]
     const can: Reach = { project: folder, tmp, reads, tools: windows ? [] : [...toolFolders(programs, homedir(), real), ...(agent === 'codex' ? sharedTools() : [])] }
-    const limited = agent === 'codex' && readsLimited(HOST, await versionOf(agent, program), can)
+    const not = (end: End): Run => (log(agent, end), on(end), { ended: Promise.resolve(end), stop: async () => {} })
+    const version = agent === 'claude' ? '' : await versionOf(agent, program)
+    // What it can be told is not known then: it is no old one, and ChatGPT would run without its limit (ADR 0024)
+    if (agent !== 'claude' && !version) return not(failed(agent, 'silent'))
+    const limited = agent === 'codex' && readsLimited(HOST, version, can)
     if (agent === 'agy') {
-      if (agyOld(await versionOf(agent, program))) {
-        const end = failed(agent, 'old')
-        log(agent, end), on(end)
-        return { ended: Promise.resolve(end), stop: async () => {} }
-      }
+      if (agyOld(version)) return not(failed(agent, 'old'))
       const own = agentArgs(agent, HOST, settings, job, can)
       const [file, args] = windows ? [program, own] : ['/usr/bin/sandbox-exec', ['-p', agyWall(named, program), program, ...own]] // Windows has no such wall
       return runAgent({ agent, program: file, args, env: agentEnv(agent, process.env, tmp) as NodeJS.ProcessEnv, project: folder, cwd: tmp, text: agySays(`${await agyBegins(folder, reads)}\n\n${text}`), more: (line) => agyGoesOn(line, folder), on: (e) => (log(agent, e), on(e)), aside, alive })
     }
-    if (agent === 'claude') writeFileSync(settings, JSON.stringify(claudeSettings(HOST, can, signInNames(agent, process.env)), null, 2))
-    const env = { ...agentEnv(agent, process.env, tmp, windows ? [] : realFolders(programs, homedir(), real)), ...effortEnv(job) } as NodeJS.ProcessEnv
+    const account = accounts[agent] ?? null
+    if (agent === 'claude') writeFileSync(settings, JSON.stringify(claudeSettings(HOST, can, signInNames(agent, process.env, account)), null, 2))
+    const env = { ...agentEnv(agent, process.env, tmp, windows ? [] : realFolders(programs, homedir(), real), account), ...effortEnv(job) } as NodeJS.ProcessEnv
     return runAgent({ agent, program, args: agentArgs(agent, HOST, settings, job, limited ? can : undefined), env, project: folder, text, on: (e) => (log(agent, e), on(e)), aside, alive })
   }
   const temp = () => real(mkdtempSync(join(tmpdir(), 'kapecut-run-')))
@@ -228,11 +229,12 @@ export function handleAgent(o: { project: () => string | null; data: string; rea
       if (Date.now() - toldAt >= ALIVE && !stop.signal.aborted) o.tell(numbered({ kind: 'alive' }))
     }
     const stop = new AbortController()
+    const accounts = accountsNow()
     let at: Run | undefined
     const round: Work['round'] = async (job, text) => {
       stop.signal.throwIfAborted()
       let said = ''
-      at = await begin(found(agent), project, tmp, text, job, (e) => {
+      at = await begin(found(agent), accounts, project, tmp, text, job, (e) => {
         if (e.kind === 'says') said = e.text
         if (inner(e)) tell(e)
       }, aside, alive)
@@ -308,11 +310,11 @@ export function handleAgent(o: { project: () => string | null; data: string; rea
     /** Aborted once the user stops the run at work. */
     stopping: () => now?.signal,
     ready,
-    /** A run for the study of a video (#117), in a folder made for it, outside the Project. The page hears nothing of it as a run: no film comes of it. */
-    study: (agent: AgentName, folder: string, text: string, on: (e: AgentEvent) => void): { ended: Promise<End> } => {
+    /** A run for the study of a video (#117), in a folder made for it, outside the Project. The page hears nothing of it as a run: no film comes of it. accounts: those the study began with. */
+    study: (agent: AgentName, accounts: InUse, folder: string, text: string, on: (e: AgentEvent) => void): { ended: Promise<End> } => {
       const tmp = temp()
       const stop = new AbortController()
-      const run = begin(ready(agent), real(folder), tmp, text, 'study', on)
+      const run = begin(ready(agent), accounts, real(folder), tmp, text, 'study', on)
       const ended = run
         .then(async (r) => (stop.signal.aborted && (await r.stop()), r.ended))
         .catch((e) => (console.error('[kapecut] The study could not start:', e), failed(agent, 'crashed')))

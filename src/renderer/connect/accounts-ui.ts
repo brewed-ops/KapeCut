@@ -10,6 +10,9 @@ import { nameOf } from './words'
 
 type Account = NonNullable<ReturnType<typeof ais>>['accounts'][number]
 
+/** One that is signed in, or may be. */
+const isHere = (a: Account) => !!a.id || ['ready', 'wrong-plan', 'unknown'].includes(a.state)
+
 const use = async (a: Account) => {
   await kapecut.connect.useAccount(a.agent, a.id)
   await lookAis()
@@ -59,16 +62,16 @@ export function wireAccounts(section: HTMLElement, say: (text: string) => void) 
     about.append(name, Object.assign(document.createElement('p'), { textContent: a.id ? `${ai}, added in KapeCut` : `${ai}, the one on this computer` }))
     const acts = Object.assign(document.createElement('div'), { className: 'acts' })
     const called = `${ai}, ${a.name}`
-    if (a.used) acts.append(Object.assign(document.createElement('em'), { textContent: a.state === 'ready' ? 'In use' : 'In use, not signed in' }))
+    if (a.used) acts.append(Object.assign(document.createElement('em'), { textContent: a.state === 'ready' ? 'In use' : a.state === 'unknown' ? 'In use, could not check' : 'In use, not signed in' }))
     else if (a.state === 'ready') acts.append(button('Use this one', () => use(a), `Use ${called}`))
-    else acts.append(Object.assign(document.createElement('em'), { textContent: 'Not signed in' }))
+    else acts.append(Object.assign(document.createElement('em'), { textContent: a.state === 'unknown' ? 'Could not check' : 'Not signed in' }))
     if (a.id) acts.append(button('Remove', async () => (await kapecut.connect.removeAccount(a.agent, a.id!)) && lookAis(), `Remove ${called} from KapeCut`))
     return row(about, acts)
   }
   let shown = ''
   const draw = () => {
     const all = ais()?.accounts ?? []
-    section.hidden = !all.some((a) => a.id || a.state === 'ready' || a.state === 'wrong-plan')
+    section.hidden = !all.some(isHere)
     const says = JSON.stringify(all)
     if (says === shown || (card.contains(document.activeElement) && document.activeElement instanceof HTMLInputElement)) return // never a name that is being typed
     shown = says
@@ -76,7 +79,7 @@ export function wireAccounts(section: HTMLElement, say: (text: string) => void) 
     card.replaceChildren(
       ...agents.flatMap((agent) => {
         const its = all.filter((a) => a.agent === agent)
-        if (!its.some((a) => a.id || a.state === 'ready' || a.state === 'wrong-plan')) return []
+        if (!its.some(isHere)) return []
         const ai = nameOf(agent)
         return [...its.map(rowOf), row(text(`Another ${ai} account`, 'It is added beside the others, and nothing is signed out.'), button('Add', async () => void (await connect({ add: agent })), `Add another ${ai} account`))]
       }),

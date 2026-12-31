@@ -76,8 +76,11 @@ export function handleConnect(o: { picked: () => AgentName | undefined; pick: (a
     asking = true
     try {
       const google = { agent: 'agy' as const, id: null, name: '' }
-      const all = await Promise.all([...list(), google].map(async ({ agent, id, name }) => ({ agent, name, state: await stateOf(agent, process.env, folderOf(id)), account: await accountOf(agent, process.env, folderOf(id)) })))
-      const signedIn = all.filter(({ state }) => state === 'ready' || state === 'wrong-plan')
+      const all = await Promise.all([...list(), google].map(async ({ agent, id, name }) => {
+        const state = await stateOf(agent, process.env, folderOf(id))
+        return { agent, name, state, account: state === 'unknown' ? { late: true as const } : await accountOf(agent, process.env, folderOf(id)) }
+      }))
+      const signedIn = all.filter(({ state }) => state === 'ready' || state === 'wrong-plan' || state === 'unknown')
       await o.ask(accountsBox(signedIn.map(({ agent, name, account }) => ({ name: signedIn.filter((a) => a.agent === agent).length > 1 ? `${CALLED[agent]}, ${name}` : CALLED[agent], account }))))
     } finally {
       asking = false

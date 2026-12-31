@@ -46,6 +46,7 @@ main answers only that window's top page, and a dialog, a new window or a page o
 
 - **Not solved: Codex on Windows, and an older one.** It writes in the Project only, as before, but can read other files. Its makers say profiles work on Windows; that
   was not tried, and a run that does not start there is worse to find out from users. No other version is refused.
+- **A version not said** is not an older one: it is asked twice, and a run whose program still does not say it ends there, as its files could not be limited for sure.
 - **What is not in the home folder** Claude's commands can still read on a Mac: other disks, `/Applications`, Homebrew's folder.
 - **Programs in the home folder** (nvm, fnm, volta, Homebrew there, KapeCut's own ffmpeg) are named one by one, by what is on PATH (`toolFolders`).
 - **What it reads goes to its maker.** That is how it works. The screens say so where the user presses Start and where captions are asked for.
