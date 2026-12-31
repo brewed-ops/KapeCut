@@ -14,6 +14,8 @@ export const MADE: string[] = rules.MADE
 export const readCardOnly = (card: unknown): Template | null => readTemplate(card, Object.fromEntries([...rules.FILES, 'examples/a.html'].map((f: string) => [f, 1]))).template
 /** What a user types for a card: one plain line, cut at the card's own length. */
 export const cardText = (text: unknown, key: 'name' | 'line'): string => rules.line(text, rules.MAX_TEXT[key])
+/** One line of plain text, cut at max characters; '' when it is not text. */
+export const plainLine: (text: unknown, max: number) => string = rules.line
 export const MAX_NAME: number = rules.MAX_TEXT.name
 export const MAX_LINE: number = rules.MAX_TEXT.line
 /** The name on a card, whatever the rest of it holds, or '' without one. */

@@ -6,6 +6,8 @@ import type { AheadAnswer, AheadAsk, AheadKept } from './viewer/ahead-job'
 import type { Problem, Progress } from '../main/connect'
 import type { Connected } from '../main/connect-bridge'
 import type { EditRole, MenuModel, RunFromMenu } from '../main/menu'
+import type { Packing } from '../main/pack'
+import type { FoundPack, InstallAs } from '../main/pack-bridge'
 import type { FilmLook, Loaded, Pick } from '../main/save-template'
 import type { Settings, Switch, Theme } from '../main/settings'
 import type { Lost } from '../main/hand-wins'
@@ -98,6 +100,22 @@ export type Bridge = {
     /** The user's own only (#85). rename throws on a name that is taken; delete moves the folder to the OS trash. */
     rename(id: string, name: string): Promise<void>
     delete(id: string): Promise<void>
+  }
+  /** Packs (ADR 0029): one of the user's own Templates as one file, and the way back in. One is open at a time. Each throws in words for the user. */
+  packs: {
+    /** What sharing this Template would put in the file. Throws when something private in it cannot go. */
+    look(id: string): Promise<Packing>
+    /** Asks where, then writes it. from: who it says it is from, '' for nobody. Resolves to the name of the file, null when the user picked no place. */
+    share(id: string, from: string): Promise<string | null>
+    /** Opens and checks a dropped pack. Nothing of it is a Template yet; its clip and still answer at /packs/<n>/. */
+    open(file: File): Promise<FoundPack>
+    /** The same for one from the open dialog. null: the user picked none. */
+    choose(): Promise<FoundPack | null>
+    /** Puts the open pack on the list: under its own name, under `other`, or in the place of the user's own of that name, which goes to the OS trash.
+     *  Resolves to its id. A failure leaves nothing of it. */
+    install(how: InstallAs): Promise<string>
+    /** The user said no: nothing of it stays. */
+    drop(): Promise<void>
   }
   /** Saves the open film's look as a Template of the user's own (#85). The Project is only read. */
   saveTemplate: {
@@ -342,6 +360,7 @@ type NewsChannel<P> = P extends `${infer G}:on${infer N}` ? `${G}:${Uncapitalize
 type OwnCalls = {
   'project:drop': (paths: string[], mayOpen: boolean) => ReturnType<Bridge['project']['drop']>
   'reference:take': (path: string) => Promise<void>
+  'packs:open': (path: string) => Promise<FoundPack>
   /** A number: what the open dialog picked, by its id. */
   'footage:take': (what: string[] | number, into: Into) => Promise<TakenClips>
   'footage:checked': (id: number, seen: Look | null, why?: string) => Promise<void>

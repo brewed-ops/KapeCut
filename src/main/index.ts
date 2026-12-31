@@ -45,6 +45,7 @@ import { takenSays } from '../renderer/footage/footage'
 import type { News } from '../renderer/bridge'
 import type { Brief } from '../renderer/new-project/brief'
 import { writeSession } from './session-file'
+import { servePack } from './pack-bridge'
 import { handleTemplates, serveTemplates } from './template-bridge'
 import { handleUpdates } from './updates'
 import { blurs, ground, readSettings, withIdleMinutes, withSwitch, withTheme, writeSettings, type Settings } from './settings'
@@ -246,7 +247,7 @@ const decoded = (path: string) => {
 const projectFile = (path: string) => (path.endsWith('/kc-parts.js') ? join(SKILL_FROM, 'kc-parts.js') : projectDir && fileUnder(projectDir, path))
 async function serve(req: Request) {
   const { pathname, search, searchParams } = new URL(req.url)
-  const template = serveTemplates(templates, pathname, req.headers.get('range'))
+  const template = serveTemplates(templates, pathname, req.headers.get('range')) ?? servePack(pathname)
   if (template) return template
   const devUrl = switches.ELECTRON_RENDERER_URL
   const inProject = pathname.startsWith('/project/')

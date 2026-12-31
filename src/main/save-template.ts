@@ -242,10 +242,10 @@ export async function stageTemplate(own: string, project: string, given: Pick, l
 
 export const dropStage = (dir: string) => rm(dir, { recursive: true, force: true, maxRetries: 5 })
 
-/** Removes the stages of a KapeCut that is gone (a crash, a power cut). */
+/** Removes the stages of a KapeCut that is gone (a crash, a power cut), and the packs it had open (pack.ts). */
 export async function dropOldStages(own: string) {
   for (const name of await readdir(own).catch(() => [])) {
-    const pid = Number(/^\.saving-(\d+)-/.exec(name)?.[1])
+    const pid = Number(/^\.(?:saving|installing)-(\d+)-/.exec(name)?.[1])
     if (!pid) continue
     try {
       process.kill(pid, 0) // only asks: that KapeCut still runs
@@ -264,9 +264,17 @@ const ffmpeg = (args: string[], signal: AbortSignal) =>
   )
 
 /** The folder name for a Template's name: plain letters any OS takes. The name itself is on the card. */
-const slug = (name: string) => {
+export const slug = (name: string) => {
   const plain = name.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'template'
   return /^(con|prn|aux|nul|com\d|lpt\d)$/.test(plain) ? `${plain}-template` : plain // Windows keeps these names for itself
+}
+
+/** Gives a whole and checked stage a folder of its own on the list, and returns it. */
+export async function placeTemplate(own: string, name: string, stage: string) {
+  let to = join(own, slug(name))
+  for (let i = 2; await lstat(to).catch(() => null); i++) to = join(own, `${slug(name)}-${i}`)
+  await move(stage, to)
+  return to
 }
 
 /**
@@ -282,10 +290,8 @@ export async function finishTemplate(own: string, stage: Stage, stillAt: number,
     await ffmpeg(['-hide_banner', '-loglevel', 'error', '-y', '-ss', String(Math.max(0, stillAt)), '-i', clip, '-frames:v', '1', '-q:v', '3', join(stage.dir, 'still.jpg')], signal)
     await rm(encodedIn(stage))
     await openTemplate(stage.dir) // the one reader: what it refuses would never show on the wall
-    let to = join(own, slug(stage.name))
-    for (let i = 2; await lstat(to).catch(() => null); i++) to = join(own, `${slug(stage.name)}-${i}`)
     signal.throwIfAborted()
-    await move(stage.dir, to)
+    await placeTemplate(own, stage.name, stage.dir)
   } catch (e) {
     await dropStage(stage.dir)
     throw signal.aborted ? new Error('Stopped') : new Error(errorText(e))
