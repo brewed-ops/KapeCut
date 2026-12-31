@@ -158,6 +158,16 @@ describe('a save from outside', () => {
     await putBack(p.dir)
     expect(p.read().markers).toEqual([{ id: 'm1', time: 1, name: 'drop' }])
   })
+
+  it('effects over the film are too, and those on a Scene', async () => {
+    const p = await project()
+    const grain = { id: 'e1', kind: 'grain', start: 1, end: 2 }
+    await p.hand({ effects: [grain], scenes: [{ file: 'a.html', effects: [{ kind: 'shake' }], color: { look: 'mono' } }, ...p.read().scenes.slice(1)] })
+    await p.agent({ effects: [{ ...grain, amount: 1, end: 3 }] })
+    expect(p.lost()).toEqual([{ kind: 'effect', name: 'Film grain', what: ['end'] }])
+    await putBack(p.dir)
+    expect(p.read().effects).toEqual([{ ...grain, amount: 1 }])
+  })
 })
 
 describe('a save of edits.json from outside', () => {

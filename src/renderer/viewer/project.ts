@@ -1,5 +1,6 @@
 import { readPlatforms, type PlatformId } from '../zone/zone'
 import { readCut, type Cut } from './sounds'
+import { checkEffects, type OverFilm } from './effects'
 import { fileOf, readStrip, type SceneEntry } from './strips'
 
 export type { SceneEntry } from './strips'
@@ -9,8 +10,8 @@ export type Size = { w: number; h: number }
 export type Audio = { file: string; start: number; volume: number } & Cut
 /** A moment the user marked: `time` is Project time. id: what an edit finds it by; one the Agent wrote may have none. */
 export type Marker = { id?: string; time: number; name?: string }
-/** scenes: the Strips in play order, as project.json has them (ADR 0013). platforms: where it will be posted; left out until someone picked, in KapeCut or with the Agent. markers: left out until there is one. soundFollows: sounds and markers move with the Scenes before them. captions: as the file has it, read by captions.mjs (#120). */
-export type Project = { name?: string; size: Size; fps: 30 | 60; scenes: SceneEntry[]; audio: Audio[]; platforms?: PlatformId[]; markers?: Marker[]; soundFollows?: boolean; captions?: unknown }
+/** scenes: the Strips in play order, as project.json has them (ADR 0013). platforms: where it will be posted; left out until someone picked, in KapeCut or with the Agent. markers: left out until there is one. soundFollows: sounds and markers move with the Scenes before them. captions: as the file has it, read by captions.mjs (#120). effects: those over a stretch of the film (ADR 0032), left out until there is one. */
+export type Project = { name?: string; size: Size; fps: 30 | 60; scenes: SceneEntry[]; audio: Audio[]; platforms?: PlatformId[]; markers?: Marker[]; soundFollows?: boolean; captions?: unknown; effects?: OverFilm[] }
 
 /** What a Project has before its first Scene: what the first screen of a new one was told (#113). */
 export type Start = Pick<Project, 'name' | 'size' | 'platforms'>
@@ -43,7 +44,7 @@ export function parseStart(json: any): Start | null {
 
 /** Validates a parsed project.json. Throws with a message fit to show the user. */
 export function parseProject(json: any): Project {
-  const { name, size, fps = 30, scenes, audio = [], platforms, markers, soundFollows, captions } = json ?? {}
+  const { name, size, fps = 30, scenes, audio = [], platforms, markers, soundFollows, captions, effects } = json ?? {}
   if (name !== undefined && (typeof name !== 'string' || !name.trim())) throw new Error('project.json: "name" must be non-empty text')
   if (!even(size?.w) || !even(size?.h)) throw new Error('project.json: size {w, h} must be positive even numbers')
   if (fps !== 30 && fps !== 60) throw new Error(`project.json: fps must be 30 or 60, got ${fps}`)
@@ -54,7 +55,8 @@ export function parseProject(json: any): Project {
   if (!Array.isArray(audio)) throw new Error('project.json: "audio" must be a list of {file, start, volume}')
   if (markers !== undefined && !Array.isArray(markers)) throw new Error('project.json: "markers" must be a list of {time, name}')
   if (soundFollows !== undefined && typeof soundFollows !== 'boolean') throw new Error('project.json: "soundFollows" must be true or false')
-  return { name, size: { w: size.w, h: size.h }, fps, scenes, audio: audio.map(parseAudio), platforms: platforms === undefined ? undefined : readPlatforms(platforms), markers: markers?.map(parseMarker), ...(soundFollows !== undefined && { soundFollows }), ...(captions !== undefined && { captions }) }
+  if (effects !== undefined) checkEffects(effects, (why) => { throw new Error(`project.json: ${why}`) }, ['start', 'end'], true)
+  return { name, size: { w: size.w, h: size.h }, fps, scenes, audio: audio.map(parseAudio), platforms: platforms === undefined ? undefined : readPlatforms(platforms), markers: markers?.map(parseMarker), ...(soundFollows !== undefined && { soundFollows }), ...(captions !== undefined && { captions }), ...(effects !== undefined && { effects }) }
 }
 
 function parseMarker(m: any, i: number): Marker {

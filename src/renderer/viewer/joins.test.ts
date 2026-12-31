@@ -24,7 +24,7 @@ describe('where a join is', () => {
     const list = mixes(film)
     expect(list).toHaveLength(30 + 60)
     expect(at(list)).toEqual([27, 28, 29, 30, 31, 32])
-    expect(sceneLayout(film, 30).cuts()).toEqual([{ scene: 1, before: 0, cut: 1, start: near(0.9), end: near(1.1), most: 30, join: fade(0.2) }])
+    expect(sceneLayout(film, 30).cuts()).toEqual([{ scene: 1, before: 0, cut: 1, start: near(0.9), end: near(1.1), most: 30, join: fade(0.2), still: [] }])
   })
 
   it('has one Frame more after the cut than before it when their number is odd', () => {
@@ -116,7 +116,7 @@ describe('a join in project.json', () => {
     expect(film(join)).toEqual({ file: 'b.html', join })
   })
   it.each([
-    [{ kind: 'spin', length: 1 }, 'with "fade", "dip", "push" or "wipe" as its kind'],
+    [{ kind: 'swirl', length: 1 }, 'with one of these as its kind: fade, dip, push, wipe'], [{ kind: 'toString', length: 1 }, 'as its kind'], [{ kind: 'zoom', length: 1, side: 'left' }, '"join" of the kind "zoom" takes no "side"'],
     [{ kind: 'dip', length: 1, color: 'red' }, '"join" takes a "color" such as "#000000"'],
     [{ kind: 'push', length: 1, side: 'up' }, '"join" takes a "side" of "right", "left", "top" or "bottom"'],
     [{ kind: 'fade', length: 1, side: 'left' }, '"join" of the kind "fade" takes no "side"'],

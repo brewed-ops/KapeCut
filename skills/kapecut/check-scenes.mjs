@@ -4,7 +4,7 @@
 // per Scene with its errors, and a warning per type Part under what a chosen platform covers. Exits 1 when any Scene fails, 2 on a usage error, an unreadable Project or no browser.
 // With Playwright it also writes start, middle and end stills of each Scene to the stills folder (default: a new temp
 // folder), the same of what each Strip shows that plays only a part of its Scene, one of the middle of each join between two
-// Strips, and one at each --at Scene time. Without it, it prints how to install it and runs the still check
+// Strips and of what has effects or a colour, and one at each --at Scene time. Without it, it prints how to install it and runs the still check
 // fallback, which catches less.
 // --same-as: a Scene also fails when any Frame, its length, times or beats are not those of the same Scene in that copy of the
 // Project, and each value of its Parts is tried (same-film.mjs). Needs Playwright.
@@ -18,6 +18,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url'
 import './kc-parts.js' // puts kcParts on globalThis
 import { captionParts, readStyle, readWords, WORDS } from './captions.mjs'
 import { covered, readPlatforms } from './safe-zones.mjs'
+import { checkEffects, colours, flashTimes, placeEffects, tooManyFlashes } from './effects.mjs'
 import { sameFilm, tryParts } from './same-film.mjs'
 import { isVoiceOf, outOfStep, playSound, readCut } from './sounds.mjs'
 import { joinFrames, joinProgress, momentAt, momentPast, plainEntry, playStrip, readStrip } from './strips.mjs'
@@ -28,8 +29,9 @@ const STAND_IN = join(HERE, 'kc-video-stand-in.js')
 const READ_PARTS = readFileSync(join(HERE, 'read-parts.mjs'), 'utf8').replace(/^export /gm, '')
 // What gives a Scene's Parts their values (ADR 0015): this copy runs in the check, as KapeCut runs its own.
 const HELPER = join(HERE, 'kc-parts.js')
-// What draws a join (ADR 0013), run in a page of the check.
-const JOINS = readFileSync(join(HERE, 'joins.mjs'), 'utf8').replace(/^export /gm, '')
+// What draws a join (ADR 0013), effects and colour (ADR 0032), run in a page of the check.
+const [JOINS, MIXER] = ['joins.mjs', 'mixer.mjs'].map((f) => readFileSync(join(HERE, f), 'utf8').replace(/^export /gm, ''))
+const PLAIN = ['fade', 'dip', 'push', 'wipe'] // the joins a plain canvas draws, as in KapeCut (viewer/joins.ts)
 const LIMIT = 15_000 // KapeCut waits this long for window.ready
 // Where KapeCut keeps the ffmpeg and ffprobe it fetched (src/main/video-tools.ts): not on the PATH of an Agent started outside it.
 const DATA = { win32: process.env.APPDATA, darwin: join(homedir(), 'Library', 'Application Support') }[process.platform] ?? process.env.XDG_CONFIG_HOME ?? join(homedir(), '.config')
@@ -69,6 +71,7 @@ let strips = []
 try {
   strips = scenes.map(readStrip)
   if (Array.isArray(project.audio)) project.audio.forEach((a, i) => a && readCut(a, `project.json: audio[${i}]`))
+  if (project.effects !== undefined) checkEffects(project.effects, (why) => { throw new Error(`project.json: ${why}`) }, ['start', 'end'], true)
 } catch (e) {
   quit(e.message)
 }
@@ -177,42 +180,89 @@ async function pictureOf(browser, file, t) {
   await page.close()
   return `data:image/png;base64,${png.toString('base64')}`
 }
-/** A still of the middle of each join, as KapeCut draws it, and what is wrong with a join. Never a failure: the film plays. */
-async function checkJoins(browser, out) {
-  if (strips.some((s) => s.join)) mkdirSync(out, { recursive: true })
+/** Two pictures, or the one, as KapeCut makes them the film's: a PNG. `drawn` as in viewer/scene-layout.ts, less the files; pictures: data URLs. */
+async function mixed(browser, drawn, pictures) {
+  const { mix, over } = drawn
+  const plain = mix && PLAIN.includes(mix.join.kind) && !over.length && !Object.values(drawn.pictures).some((d) => d.color || d.effects.length)
+  const page = await browser.newPage()
+  const url = await page.evaluate(`(async () => {
+    const { drawn, pictures, w, h } = ${JSON.stringify({ drawn, pictures, ...size })}
+    const load = async (src) => { const picture = Object.assign(new Image(), { src }); await picture.decode(); return picture }
+    if (${!!plain}) {
+      ${JOINS}
+      const g = Object.assign(document.createElement('canvas'), { width: w, height: h }).getContext('2d')
+      for (const step of joinSteps(drawn.mix.join, drawn.mix.p)) paintStep(g, w, h, await load(pictures[step.side]), step)
+      return g.canvas.toDataURL()
+    }
+    const painter = (() => { ${MIXER}
+      return createPainter() })()
+    if (!painter) return ''
+    for (const side in pictures) painter.take(side, await load(pictures[side]))
+    painter.paint(drawn, { w, h, film: { w, h } })
+    return painter.canvas.toDataURL()
+  })()`)
+  await page.close()
+  if (!url) throw new Error('this browser has no graphics card for it; KapeCut draws it')
+  return Buffer.from(url.split(',')[1], 'base64')
+}
+/** A still of the middle of each join and of all that has effects or a colour, as KapeCut draws it, and what is wrong there. Never a failure: the film plays. */
+async function checkMixed(browser, out) {
+  const over = project.effects ?? []
+  if (over.length || strips.some((s) => s.join || s.effects?.length || colours(s.color))) mkdirSync(out, { recursive: true })
   const plays = strips.map((s) => (s.off || !totals.has(s.file) ? undefined : playStrip(s, totals.get(s.file), fps)))
-  for (const [i, { file, join: joined, off }] of strips.entries()) {
-    if (!joined || off || !plays[i]?.frames) continue
-    const say = (text) => console.log(`warning: the join into ${file}, number ${i + 1} in the film: ${text}`)
-    const before = strips.slice(0, i).reduce((last, s, j) => (s.off || plays[j]?.frames === 0 ? last : j), -1)
-    if (before < 0) say('no Scene comes before it, so nothing is drawn')
-    if (before < 0 || !plays[before]) continue
-    const frames = joinFrames(joined.length, plays[before].frames, plays[i].frames, fps)
-    const has = frames.before + frames.after
-    if (!has) say('one of the two Scenes has a single Frame there, so nothing is drawn')
-    else if (joined.length > (has + 1) / fps) say(`it is ${(has / fps).toFixed(2)}s long and not ${joined.length.toFixed(2)}s, as it takes at most half of each Scene`)
-    if (!has) continue
-    const at = (n, into) => momentPast(plays[n], totals.get(strips[n].file), into, fps)
+  let frames = 0
+  const starts = plays.map((p) => (frames += p?.frames ?? 0) - (p?.frames ?? 0))
+  /** What Strip i shows `into` Frames after it starts, before it and past its end too, and what is done to it. */
+  const moment = (i, into) => {
+    const [play, strip] = [plays[i], strips[i]]
+    const at = momentPast(play, totals.get(strip.file), into / fps, fps)
+    const clock = play.speed ? { now: play.from + (into / fps) * play.speed, start: play.from, end: play.end, speed: play.speed } : { now: into / fps, start: 0, end: play.len, speed: 0 }
+    return { file: strip.file, at, dressed: { ...(colours(strip.color) && { color: strip.color }), effects: placeEffects(strip.effects, clock) } }
+  }
+  const overAt = (f) => over.filter((e) => e.start <= f / fps + 1e-6 && f / fps < e.end - 1e-6).flatMap((e) => placeEffects([e], { now: f / fps, start: -Infinity, end: Infinity, speed: 1 }, ['start', 'end']))
+  const still = async (name, say, mix, sides, f) => {
     try {
-      const pictures = { out: await pictureOf(browser, strips[before].file, at(before, plays[before].frames / fps)), in: await pictureOf(browser, file, at(i, 0)) }
-      const page = await browser.newPage()
-      const url = await page.evaluate(`(async () => {
-        ${JOINS}
-        const { pictures, joined, p, w, h } = ${JSON.stringify({ pictures, joined, p: joinProgress(frames, 0, fps), ...size })}
-        const g = Object.assign(document.createElement('canvas'), { width: w, height: h }).getContext('2d')
-        for (const step of joinSteps(joined, p)) {
-          const picture = Object.assign(new Image(), { src: pictures[step.side] })
-          await picture.decode()
-          paintStep(g, w, h, picture, step)
-        }
-        return g.canvas.toDataURL()
-      })()`)
-      await page.close()
-      writeFileSync(join(out, `join-${i + 1}-middle.png`), Buffer.from(url.split(',')[1], 'base64'))
+      const pictures = {}
+      for (const side in sides) pictures[side] = await pictureOf(browser, sides[side].file, sides[side].at)
+      writeFileSync(join(out, name), await mixed(browser, { mix, pictures: Object.fromEntries(Object.entries(sides).map(([k, { dressed }]) => [k, dressed])), over: overAt(f) }, pictures))
     } catch (e) {
       say(`no still of it could be made (${String(e.message).split('\n')[0]})`)
     }
   }
+  const flashes = over.flatMap((e) => flashTimes(e, e.start, e.end))
+  for (const [i, { file, join: joined, effects = [], color }] of strips.entries()) {
+    const play = plays[i]
+    if (!play?.frames) continue
+    for (const e of effects) {
+      const [from, to] = play.speed ? [e.from ?? play.from, e.to ?? play.end].map((t) => (t - play.from) / play.speed) : [e.from ?? 0, e.to ?? play.len]
+      flashes.push(...flashTimes(e, from, Math.min(to, play.len)).filter((t) => t >= 0).map((t) => starts[i] / fps + t))
+    }
+    if (effects.length || colours(color)) {
+      const half = Math.floor(play.frames / 2)
+      await still(`strip-${i + 1}-effects.png`, (text) => console.log(`warning: the effects of ${file}, number ${i + 1} in the film: ${text}`), undefined, { in: moment(i, half) }, starts[i] + half)
+    }
+    if (!joined) continue
+    const say = (text) => console.log(`warning: the join into ${file}, number ${i + 1} in the film: ${text}`)
+    const before = strips.slice(0, i).reduce((last, s, j) => (s.off || plays[j]?.frames === 0 ? last : j), -1)
+    if (before < 0) say('no Scene comes before it, so nothing is drawn')
+    if (before < 0 || !plays[before]) continue
+    const at = joinFrames(joined.length, plays[before].frames, play.frames, fps)
+    const has = at.before + at.after
+    if (!has) say('one of the two Scenes has a single Frame there, so nothing is drawn')
+    else if (joined.length > (has + 1) / fps) say(`it is ${(has / fps).toFixed(2)}s long and not ${joined.length.toFixed(2)}s, as it takes at most half of each Scene`)
+    if (!has) continue
+    if (joined.kind === 'flash') flashes.push(starts[i] / fps)
+    await still(`join-${i + 1}-middle.png`, say, { join: joined, p: joinProgress(at, 0, fps), step: 1 / (has + 1) }, { out: moment(before, plays[before].frames), in: moment(i, 0) }, starts[i])
+  }
+  for (const [n, e] of over.entries()) {
+    const f = Math.min(Math.floor(((e.start + e.end) / 2) * fps), frames - 1)
+    const i = plays.findLastIndex((p, j) => p?.frames && starts[j] <= f)
+    const say = (text) => console.log(`warning: the effect ${n + 1} over the film, ${e.kind}: ${text}`)
+    if (e.start * fps >= frames) say('it begins after the film ends, so nothing is drawn')
+    else if (i >= 0) await still(`effect-${n + 1}-middle.png`, say, undefined, { in: moment(i, f - starts[i]) }, f)
+  }
+  const fast = tooManyFlashes(flashes)
+  if (fast !== undefined) console.log(`warning: more than three flashes within a second from ${fast.toFixed(2)}s on: that can set off a seizure in people with photosensitive epilepsy. Take one out`)
 }
 
 /** The voices of clips that this Scene shows (ADR 0017). */
@@ -398,7 +448,7 @@ for (const file of files) {
   for (const line of [...errors, ...lines]) console.log(`  ${line}`)
   for (const w of warnings) console.log(`  warning: ${w}`)
 }
-if (browser && only === undefined) await checkJoins(browser, out)
+if (browser && only === undefined) await checkMixed(browser, out)
 await browser?.close()
 await steady?.close()
 for (const p of editProblems) console.log(`warning: ${p}`)

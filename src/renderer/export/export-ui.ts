@@ -4,6 +4,7 @@ import { menusChanged, provide } from '../menus/commands'
 import type { Exporting } from '../stage/stage-use'
 import type { Frames } from '../timeline/range'
 import { toolsWait, waitTools } from '../video-tools/video-tools-ui'
+import type { OverFilm } from '../viewer/effects'
 import type { Size } from '../viewer/project'
 import type { SceneState } from '../viewer/scene-layout'
 import { runExport, type ExportEnd, type ExportStep } from './export-run'
@@ -134,7 +135,7 @@ type Film = {
   /** Does the job in its turn, so a save waits for the Export instead of swapping the Scene page under it. */
   turn(job: () => Promise<void>): unknown
   /** The film to export, once it is all there; or why it cannot be. */
-  ready(): Promise<{ name: string; audio: ExportSound[]; strips: SceneState[] } | string>
+  ready(): Promise<{ name: string; audio: ExportSound[]; strips: SceneState[]; design: Size; over?: OverFilm[] } | string>
   /** The editor's own page of a Scene, for the Export to draw on. */
   shown(file: string): OpenScene | null
   /** It is over, however it went, and the editor has its pages again. */

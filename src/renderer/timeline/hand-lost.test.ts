@@ -10,6 +10,7 @@ it('says which hand edits are gone, each thing once, in plain words', () => {
     { kind: 'scene', name: 'gone.html', what: 'dropped', gone: true },
     { kind: 'sound', name: 'music.mp3', what: ['start', 'fadeIn', 'fadeOut'] },
     { kind: 'marker', name: '', what: 'dropped' },
+    { kind: 'effect', name: 'Shake', what: ['amount', 'end'] },
     { kind: 'part', name: 'headline', in: 'scene-1.html', what: ['x', 'y', 'color'] },
   ]
   expect(lostLines(lost)).toEqual([
@@ -18,6 +19,7 @@ it('says which hand edits are gone, each thing once, in plain words', () => {
     'gone.html (taken out, its file is gone)',
     'music.mp3 (place, fades)',
     'a marker (taken out)',
+    'Shake (strength, end)',
     'headline in scene-1.html (place, colour)',
   ])
 })

@@ -63,7 +63,7 @@ async function run({ strips = [{ file: 'a.html', total: 0.1 }, { file: 'b.html',
     renderAt: (t: number) => { if (file === 'b.html' && Math.round(t * 30) === throws) throw new Error('b.html broke') },
   })
   const end = await runExport({
-    film: { name: 'My: film', fps: 30, audio: [], strips },
+    film: { name: 'My: film', fps: 30, design: { w: 1080, h: 1920 }, audio: [], strips },
     range, tools, size: { w, h: 100, scale },
     writer: file.writer,
     shown: (file) => (file === shut ? null : page(file)),

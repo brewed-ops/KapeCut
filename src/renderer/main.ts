@@ -12,7 +12,7 @@ import { createSmooth } from './viewer/smooth'
 import { createAhead } from './viewer/ahead'
 import type { AheadAsk } from './viewer/ahead-job'
 import { smallCopy } from './viewer/small'
-import { createMixer, joinSteps } from './viewer/joins'
+import { createMixer, movesPicture, NO_CARD, sidesOf } from './viewer/joins'
 import { sceneLayout } from './viewer/scene-layout'
 import { fileOf, stripOf } from './viewer/strips'
 import { createAudio, loadLanes, secondsOf, type Lane, type PlacedLane } from './viewer/audio'
@@ -236,7 +236,8 @@ async function openProject(dir: string, opened: Project & { name: string }, path
   // The picture of a join, or one drawn ahead, over the pages (#107, ADR 0025).
   const joined = $('stage-join') as HTMLCanvasElement
   Object.assign(joined, { width: project.size.w, height: project.size.h })
-  const mixer = createMixer()
+  const noCard = () => files.say(`${NO_CARD}. It shows the film without them, and does not export it`)
+  const mixer = createMixer(project.size, noCard)
   const pages = createScenePages<SceneFrame, CanvasImageSource>({
     tr: () => tr,
     fps: project.fps,
@@ -248,7 +249,8 @@ async function openProject(dir: string, opened: Project & { name: string }, path
       return page
     },
     given: givenNow,
-    mix: (mix, page) => mixer(mix, (file) => {
+    over: () => project.effects ?? [],
+    mix: (drawn, page) => mixer(drawn, (file) => {
       const { page: { canvas }, renderAt } = page(file)
       const c = canvas()
       if (!c) throw new Error(`${file} has no canvas`)
@@ -471,8 +473,8 @@ async function openProject(dir: string, opened: Project & { name: string }, path
     frames: () => pages.layout.frames,
     moments: (f) => {
       const t = f / project.fps
-      const mix = pages.layout.mixAt(t)
-      if (mix) return joinSteps(mix.join, mix.p).map(({ side }) => ({ scene: pages.layout.locate(t).scene, file: mix[side].file, at: mix[side].sceneTime }))
+      const drawn = pages.layout.drawnAt(t)
+      if (drawn) return sidesOf(drawn).map(({ file, sceneTime }) => ({ scene: pages.layout.locate(t).scene, file, at: sceneTime }))
       const { scene, file, sceneTime } = pages.layout.locate(t)
       return file === undefined ? [] : [{ scene, file, at: sceneTime }]
     },
@@ -498,7 +500,7 @@ async function openProject(dir: string, opened: Project & { name: string }, path
     keep: (bytes) => new Blob([bytes], { type: 'image/jpeg' }),
     close: () => void kapecut.ahead.close(),
   })
-  const softMixer = createMixer()
+  const softMixer = createMixer(project.size, noCard, project.size)
   let soft: Read | undefined // the last of those pictures the Stage got
   const WAITS = 1000 // ms
   let lastNew = 0 // when the Stage last had another picture, or began to play
@@ -540,10 +542,10 @@ async function openProject(dir: string, opened: Project & { name: string }, path
     const isThere = () => pages.over === 'ahead' && soft === one && pages.on === slot
     if (isThere()) return true
     const show = async () => {
-      const mix = pages.layout.mixAt(frame / project.fps)
-      let n = 0 // the mixer asks for them in the order of joinSteps, as they were kept
+      const drawn = pages.layout.drawnAt(frame / project.fps)
+      let n = 0 // the mixer asks for them in the order of sidesOf, as they were kept
       const side = { renderAt: () => void (side.canvas = one.pictures![n++]), canvas: one.pictures![0] }
-      const picture = mix ? await softMixer(mix, () => side) : one.pictures![0]
+      const picture = drawn ? await softMixer(drawn, () => side) : one.pictures![0]
       if (!tr.playing || isThere() || !put(picture)) return // once the film stands still, what the Scene draws counts
       soft = one
       pictured++
@@ -559,7 +561,7 @@ async function openProject(dir: string, opened: Project & { name: string }, path
     }
     letGo(() => false)
     lastNew = performance.now()
-    if (tr.playing && !timed.has(slot.v) && !ahead.knows(slot.file) && !pages.layout.mixAt(t)) void timeIt(slot)
+    if (tr.playing && !timed.has(slot.v) && !ahead.knows(slot.file) && !pages.layout.drawnAt(t)) void timeIt(slot)
     return false
   }
   /** What stood on the Stage while it played is what it stops at, drawn by the Scene itself. */
@@ -701,7 +703,7 @@ async function openProject(dir: string, opened: Project & { name: string }, path
     select,
     parts: () => {
       const { scene } = pages.layout.locate(tr.time)
-      if (pages.layout.mixAt(tr.time)?.join.kind === 'push') return [] // it moves the picture from under them (#107)
+      if (movesPicture(pages.layout.drawnAt(tr.time))) return [] // from under them (#107)
       return partsOn(film, frameAt(tr.time, project.fps)).filter((p) => p.scene === scene)
     },
     values: valuesOf,
@@ -768,7 +770,7 @@ async function openProject(dir: string, opened: Project & { name: string }, path
     },
     canvas: () => {
       const { slot } = pages.at(tr.time)
-      if (pages.over === 'join') return joined // what the user marks is the two at once
+      if (pages.over === 'mixed') return joined // what the user marks is what they see
       return slot.error ? null : slot.page.canvas()
     },
     loading: () => (pages.loading ? pages.there() : undefined),
@@ -841,7 +843,7 @@ async function openProject(dir: string, opened: Project & { name: string }, path
     values: (part) => (part.moves ? undefined : allOf(part)),
     laid: tl.laid,
     standing: () => {
-      if (!may.lend() || projectError || !pages.layout.frames || pages.layout.mixAt(tr.time)) return null
+      if (!may.lend() || projectError || !pages.layout.frames || pages.layout.drawnAt(tr.time)) return null
       const { scene, slot } = pages.at(tr.time)
       return slot && !slot.error && !slot.drawError && slot.total !== undefined ? { scene, time: tr.time } : null
     },
@@ -1074,7 +1076,7 @@ async function openProject(dir: string, opened: Project & { name: string }, path
     if (change.audio) (void loadAudio(true), void files.refresh())
     if (change.audio || change.platforms) showCaptions()
     // In its turn, as an open Scene page must not go while a reload waits for it.
-    if (change.scenes)
+    if (change.scenes || change.effects)
       pages.turn(async () => {
         await reload(pages.lay(project.scenes))
         if (seek !== undefined) tr.seek(seek)
@@ -1091,6 +1093,7 @@ async function openProject(dir: string, opened: Project & { name: string }, path
     if (!before) carried.end()
     return pages.load(list, async (t) => {
       for (const { file, total } of slots.values()) if (total !== undefined) lengths.set(file, total)
+      for (const m of [mixer, softMixer]) m.prepare(project.scenes.map(stripOf), project.effects)
       try {
         await Promise.all([...slots.values()].map((s) => takeThumbs(s, t)))
         begun = true
@@ -1165,7 +1168,7 @@ async function openProject(dir: string, opened: Project & { name: string }, path
         if ('begun' in next) throw new Error(NO_SCENES)
         // shortcut: a new Design size or fps reopens the page; rebuild in place if that turns out common.
         if (next.size.w !== project.size.w || next.size.h !== project.size.h || next.fps !== project.fps) return keepTime(dir, tr.time), location.reload()
-        project = old ? { ...next, name: project.name, audio: project.audio, platforms: project.platforms, markers: project.markers, scenes: project.scenes, soundFollows: project.soundFollows } : next
+        project = old ? { ...next, name: project.name, audio: project.audio, platforms: project.platforms, markers: project.markers, scenes: project.scenes, soundFollows: project.soundFollows, effects: project.effects } : next
         showFollows()
         projectError = undefined
         projectState = 'ready'
@@ -1291,7 +1294,7 @@ async function openProject(dir: string, opened: Project & { name: string }, path
     async ready() {
       await Promise.race([pages.there(), new Promise((r) => setTimeout(r, 3000))]) // a join may still draw, or a Scene that never ends
       const audio = await exportSounds()
-      return projectError ? brokenSays('export') : { name: project.name, audio, strips: pages.states() } // a broken one has a Scene list that is not the one on screen
+      return projectError ? brokenSays('export') : { name: project.name, audio, strips: pages.states(), design: project.size, over: project.effects } // a broken one has a Scene list that is not the one on screen
     },
     shown(file) {
       const slot = slots.get(file)!

@@ -1,11 +1,12 @@
+import type { OverFilm } from '../viewer/effects'
 import type { Audio, Marker, SceneEntry } from '../viewer/project'
 import { tidy } from '../viewer/project-time'
 import { NONE, type Selection } from './selection'
-import { followed, unjoined, withJoins, type TimeShift } from './strip-edits'
+import { followed, stretchesAfter, unjoined, withJoins, type TimeShift } from './strip-edits'
 
 // The commands on what is picked (#94), as changes to project.json's lists. Strips follow each other, so the film closes
 // up by itself; sounds and markers are at their own time and stay there, unless the Project has them follow (edited).
-export type Film = { scenes: SceneEntry[]; audio: Audio[]; markers?: Marker[]; soundFollows?: boolean }
+export type Film = { scenes: SceneEntry[]; audio: Audio[]; markers?: Marker[]; effects?: OverFilm[]; soundFollows?: boolean }
 /** Where a Strip is in the film, in Project time. total: its Scene's length, once that is known. */
 export type Row = { start: number; end: number; total?: number }
 /** What was copied. A sound's start counts from where the first Strip began, or without one from the first sound; it may be under 0. */
@@ -17,7 +18,7 @@ const without = <T>(list: T[], places: readonly number[]) => list.filter((_, i) 
 const lists = (film: Partial<Film>, s: Pick<Selection, 'strip' | 'sound'>): Partial<Film> => ({ ...(s.strip.length && { scenes: film.scenes }), ...(s.sound.length && { audio: film.audio }) })
 
 /**
- * An edit of a film whose sounds and markers first went along with `shifts`, the last in the film first, when they follow
+ * An edit of a film whose sounds, markers and effects over the film first went along with `shifts`, the last in the film first, when they follow
  * the Scenes; a locked sound stays (#100). What the edit itself puts in stays where it puts it.
  */
 export function edited(film: Film, shifts: TimeShift[], edit: (film: Film) => Partial<Film>): Partial<Film> {
@@ -26,6 +27,7 @@ export function edited(film: Film, shifts: TimeShift[], edit: (film: Film) => Pa
   const [starts, times] = [go(film.audio.map((a) => a.start)).map((t, i) => (film.audio[i].locked || isVoice(film.audio[i]) ? film.audio[i].start : t)), go((film.markers ?? []).map((m) => m.time))]
   const along = {
     ...(film.audio.some((a, i) => a.start !== starts[i]) && { audio: film.audio.map((a, i) => ({ ...a, start: starts[i] })) }),
+    ...(film.effects?.length && stretchesAfter(film.effects, shifts) !== film.effects && { effects: stretchesAfter(film.effects, shifts) }),
     ...(film.markers?.some((m, i) => m.time !== times[i]) && { markers: film.markers.map((m, i) => ({ ...m, time: times[i] })) }),
   }
   return { ...along, ...edit({ ...film, ...along }) }

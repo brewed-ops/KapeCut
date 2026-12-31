@@ -1,5 +1,6 @@
 import { isDeepStrictEqual as same } from 'node:util'
 import { withChanges, type Edits } from '../renderer/viewer/edits'
+import { EFFECTS, type EffectKind } from '../renderer/viewer/effects'
 import { fileOf } from '../renderer/viewer/strips'
 import { pairsBetween } from './changes'
 
@@ -9,7 +10,7 @@ import { pairsBetween } from './changes'
 /** One thing a save from outside took from the user. what: the values that are no longer theirs, or that it was dropped, is in
  *  the film again (they had taken it out) or lost its place. in: a Part's Scene. gone: its file is not there, so it cannot
  *  come back. */
-export type Lost = { kind: 'scene' | 'sound' | 'marker' | 'part'; name: string; in?: string; what: string[] | 'dropped' | 'back' | 'moved'; gone?: true }
+export type Lost = { kind: 'scene' | 'sound' | 'marker' | 'effect' | 'part'; name: string; in?: string; what: string[] | 'dropped' | 'back' | 'moved'; gone?: true }
 
 type Obj = Record<string, unknown>
 const isObject = (v: unknown): v is Obj => typeof v === 'object' && v !== null && !Array.isArray(v)
@@ -21,10 +22,11 @@ const LISTS = {
   scenes: { kind: 'scene', read: (e: unknown) => (typeof e === 'string' ? { file: e } : e) as Obj },
   audio: { kind: 'sound', read: (e: unknown) => ({ volume: 1, ...(e as Obj) }) as Obj },
   markers: { kind: 'marker', read: (e: unknown) => e as Obj },
+  effects: { kind: 'effect', read: (e: unknown) => e as Obj },
 } as const
 type List = keyof typeof LISTS
 const nameOf = (e: Obj) => (e.file ?? e.id) as string | undefined
-const shownAs = (e: Obj) => String(e.file ?? e.name ?? '')
+const shownAs = (e: Obj) => String(e.file ?? e.name ?? EFFECTS[e.kind as EffectKind]?.name ?? '')
 
 /**
  * `now` with the user's hand edits, which are all that `mine` has and `base` has not. mine: with every one of them, each value
@@ -145,17 +147,17 @@ type State = { base: Film; mine: Film; known: Film }
 /**
  * The hand edits of the open Project. known: the files as last seen. mine: with every hand edit. base: without them. What the
  * files hold as a Project opens tells hand edits from the Agent's only in part: a Strip's cut, a sound's cut and fades, every
- * marker and all of edits.json are the user's, while a sound's place and volume are only once they are changed here.
+ * marker, every effect over the film and all of edits.json are the user's, while a sound's place and volume are only once they are changed here.
  * ai: the Scene entries as the AI wrote them, when a Run noted that: what still is so is not the user's.
  * fits: whether project.json can have this entry. changed: hears what is lost, on each change.
  */
 export function createHandWins(o: { ai?(): Obj[]; there(file: string): boolean; fits(key: List, entry: Obj): boolean; changed(lost: Lost[]): void }) {
-  const none: Film = { scenes: [], audio: [], markers: [], parts: {} }
+  const none: Film = { scenes: [], audio: [], markers: [], effects: [], parts: {} }
   let state: State = { base: none, mine: none, known: none }
   const met = new Set<string>()
   const merge = (base: Film, mine: Film, now: Film, there: (file: string) => boolean = () => true) => {
     const list = (key: List) => mergeList(key, base[key], mine[key], now[key], there, o.fits)
-    const all = { scenes: list('scenes'), audio: list('audio'), markers: list('markers'), parts: mergeParts(base.parts, mine.parts, now.parts) }
+    const all = { scenes: list('scenes'), audio: list('audio'), markers: list('markers'), effects: list('effects'), parts: mergeParts(base.parts, mine.parts, now.parts) }
     const side = (s: 'base' | 'mine') => Object.fromEntries(Object.entries(all).map(([k, v]) => [k, v[s]])) as unknown as Film
     return { base: side('base'), mine: side('mine'), lost: Object.values(all).flatMap((v) => v.lost) }
   }
@@ -179,10 +181,11 @@ export function createHandWins(o: { ai?(): Obj[]; there(file: string): boolean; 
     ...(film.scenes && { scenes: film.scenes.map(byAi(o.ai?.() ?? [])) }),
     ...(film.audio && { audio: film.audio.map((e) => (({ file, start, volume = 1, scene, part, from, to }) => ({ file, start, volume, ...(scene !== undefined && kept({ scene, part, from, to })) }))(e as Obj)) }),
     ...(film.markers && { markers: [] }),
+    ...(film.effects && { effects: [] }),
     ...(film.parts && { parts: {} }),
   })
   const partOf = (file: 'project' | 'parts', json: Obj): Partial<Film> =>
-    file === 'parts' ? { parts: json as Edits } : { scenes: json.scenes as unknown[], audio: (json.audio ?? []) as unknown[], markers: (json.markers ?? []) as unknown[] }
+    file === 'parts' ? { parts: json as Edits } : { scenes: json.scenes as unknown[], audio: (json.audio ?? []) as unknown[], markers: (json.markers ?? []) as unknown[], effects: (json.effects ?? []) as unknown[] }
   return {
     lost,
     /** A file as it is on disk now, before a write of the app or after one of someone else. Returns whether it lost a hand edit just now. */
