@@ -1,9 +1,9 @@
-import { existsSync, mkdtempSync, readFileSync, realpathSync, rmSync, utimesSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, utimesSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { delimiter, join } from 'node:path'
 import { afterEach, beforeEach, expect, onTestFinished, test, vi } from 'vitest'
-import { agyLives, type ProgramName } from './agents'
-import { codexReadsAll, connectAgent, INSTALLERS, installLine, offered, readStatus, stateOf, whyNot, type Connecting, type Progress } from './connect'
+import { agyLives, readsLimited, type ProgramName } from './agents'
+import { codexReadsAll, connectAgent, INSTALLERS, installLine, offered, readStatus, signOut, stateOf, versionOf, whyNot, type Connecting, type Progress } from './connect'
 import { findOnPath, findProgram, makersFirst } from './setup-checks'
 import { standInComputer } from './stand-in-connect'
 
@@ -73,6 +73,7 @@ test('what each program says about the sign-in', () => {
   expect(readStatus('claude', { code: 1, out: 'unknown command' })).toBe('signed-out')
   expect(readStatus('codex', { code: 0, out: '' })).toBe('ready')
   expect(readStatus('codex', { code: 1, out: '' })).toBe('signed-out')
+  expect(readStatus('codex', { code: null, out: '' })).toBe('unknown') // ended while it was asked
 })
 
 test('why an install or a sign-in failed, from the program’s own words', () => {
@@ -261,4 +262,25 @@ test('it knows where ChatGPT can read all the user can: on Windows, or a version
   const says = async (version: string) => (pc.set('codex-version', version), pc.has('codex'), utimesSync(join(pc.bin, 'codex'), 1, version.length + Number(version.split('.')[1])), codexReadsAll(env))
   expect(await says('0.137.0')).toBe('old')
   expect(await says('0.138.0')).toBeNull()
+})
+/** A program of the user's that does this. */
+const program = (name: string, does: string) => (mkdirSync(pc.bin, { recursive: true }), writeFileSync(join(pc.bin, name), `#!/bin/sh\n${does}\n`, { mode: 0o755 }), join(pc.bin, name))
+test.skipIf(!MAC)('a program that is too slow to say whether it is signed in could not be checked: no sign-in opens for it, and an added account is not taken for signed out', async () => {
+  program('codex', `echo "$@" >> "${pc.home}/calls.txt"; exec sleep 60`)
+  expect(await stateOf('codex', env, undefined, 300)).toBe('unknown')
+  program('codex', `echo "$@" >> "${pc.home}/calls.txt"; kill -9 $$`)
+  const { job, heard } = begin('codex')
+  expect(await job.ended).toBe('unknown')
+  expect(heard).toEqual([])
+  expect(await signOut('codex', join(root, 'added'), env)).toBe(false)
+  expect(calls()).not.toContain('login')
+})
+test.skipIf(!MAC)('a program that did not say its version once, on a busy computer, is asked again before it counts as an old one, and nothing of that is kept', async () => {
+  const codex = program('codex', `echo x >> "${root}/asked"; [ $(wc -l < "${root}/asked") -gt "$(cat "${root}/fails")" ] && echo codex-cli 0.178.0`)
+  const can = { project: '/p', tmp: '/t', reads: [], tools: [] }
+  writeFileSync(join(root, 'fails'), '3')
+  expect(await codexReadsAll(env)).toBeNull() // nobody knows, and it is not started so
+  expect(await versionOf('codex', codex, env)).toContain('0.178.0')
+  expect(readsLimited('mac', await versionOf('codex', codex, env), can)).toBe(true)
+  expect(readFileSync(join(root, 'asked'), 'utf8').trim().split('\n')).toHaveLength(4)
 })

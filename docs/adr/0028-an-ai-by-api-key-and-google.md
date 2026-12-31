@@ -39,7 +39,8 @@ Considered: the form in a frame in the editor's page (a Scene could cover it, ta
 **A model that cannot see** still makes a film. KapeCut knows it from the maker's page, or asks an unknown one for the colour of a small picture. It says so before Start, and tells the model.
 
 **When it goes wrong.** Busy or no internet: it tries again by itself, for about three and a half minutes, or as long as the service asks for up to five. A wrong key, no credit, a used up limit and a
-missing model each end the Run in words of their own. A long talk loses its oldest pictures and files first. After 250 turns it ends.
+missing model each end the Run in words of their own. A long talk loses its oldest pictures and files first. After 250 turns it ends. It ends much sooner when nothing gets done:
+three answers in a row that were cut off, or six that only failed or did again what was done, as each is paid for.
 
 ## Google's program
 

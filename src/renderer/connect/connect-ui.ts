@@ -70,7 +70,8 @@ function show(look: Connected, after: Ask['after'], to?: AgentName, add?: Progra
     turn++
     const { not } = pickSays(look)
     const ready = CHOICES.filter((c) => look.states[c.agent] === 'ready')
-    if (look.picked && not && ready.length) say({ title: `${nameOf(look.picked)} ${not === 'not signed in' ? 'is not signed in' : not}`, text: `${nameOf(ready[0].agent)} is ready, so you can go on with it. Or ${look.picked === 'key' ? 'put in your key' : `sign in to ${nameOf(look.picked)}`} again.` })
+    if (look.picked && look.states[look.picked] === 'unknown') say({ title: `${nameOf(look.picked)} could not be checked`, text: `It did not answer in time. Press it to try once more${ready.length ? `, or go on with ${nameOf(ready[0].agent)}` : ''}.` })
+    else if (look.picked && not && ready.length) say({ title: `${nameOf(look.picked)} ${not === 'not signed in' ? 'is not signed in' : not}`, text: `${nameOf(ready[0].agent)} is ready, so you can go on with it. Or ${look.picked === 'key' ? 'put in your key' : `sign in to ${nameOf(look.picked)}`} again.` })
     else if (ready.length) say({ title: 'Pick your AI', text: ready.length > 1 ? `${['Two', 'Three', 'All'][ready.length - 2]} of these are ready. KapeCut keeps your pick, and you can change it at any time.` : 'You can change it at any time.' })
     else say({ title: 'Connect your AI', text: 'KapeCut gets it from its maker, then a sign-in page opens. You use your own account.' })
     choices.hidden = read.hidden = false

@@ -11,7 +11,6 @@ export const FOLDER = 'voice'
 const LEAD = 0.3 // s of a Scene before its first word
 const TAIL = 0.35 // s after the last one
 const LAST = 1.2 // the same at the end of the film, which is held for a moment
-const MOST = 1000 // characters of one line
 
 /** A Scene of the plan with what is said in it, '' for nothing. */
 export type Line = { scene: string; line: string; seconds: number }
@@ -19,7 +18,7 @@ export type Line = { scene: string; line: string; seconds: number }
 export type Spoken = Line & { sound?: string; start?: number; until?: number; words?: Heard; placed?: string }
 
 /** What can be said of a text: no marks for a performer, which would be read out or shown in the captions. */
-const clean = (text: unknown) => (typeof text === 'string' ? text.replace(/\[[^\]]*\]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, MOST) : '')
+const clean = (text: unknown) => (typeof text === 'string' ? text.replace(/\[[^\]]*\]/g, ' ').replace(/\s+/g, ' ').trim() : '')
 /** The Scenes of .kapecut/plan.json that have a name. */
 export const linesOf = (plan: unknown): Line[] => {
   const { scenes } = fieldsOf(plan)

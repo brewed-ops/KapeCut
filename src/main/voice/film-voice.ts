@@ -13,7 +13,7 @@ import { readFlac } from '../flac-part'
 import { forgetCopied, markCopied, moveInto } from '../owned-writes'
 import { saveCaptions, saveSounds } from '../project-files'
 import { run } from '../study/ffmpeg'
-import { MODEL, NoVoice, type ElevenLabs } from './elevenlabs'
+import { MODEL, MOST, NoVoice, type ElevenLabs } from './elevenlabs'
 import { FOLDER, inScene, linesOf, placed, soundOf, type Line, type Spoken } from './lines'
 
 // The voice of a film (ADR 0030): the AI writes the lines in the plan, KapeCut has them said, each once, and puts them in the film. What it made
@@ -59,6 +59,8 @@ export function filmVoice(o: { labs: Pick<ElevenLabs, 'say' | 'left'>; many: (sa
     const todo = lines.flatMap((l, i) => (l.line && !there(files[i]) && files.indexOf(files[i]) === i ? [i] : []))
     if (todo.length) {
       if (!staysUnder(project, join(project, FOLDER))) throw new NoVoice({ says: 'The folder "voice" of this film leads out of it, so KapeCut puts nothing there.' })
+      const long = todo.find((i) => lines[i].line.length > MOST)
+      if (long !== undefined) throw new NoVoice({ says: `What the voice says in “${lines[long].scene}” is longer than ElevenLabs takes at once, so nothing was said. Ask your AI for a shorter line there.` })
       const chars = todo.reduce((sum, i) => sum + [...lines[i].line].length, 0)
       const left = await o.labs.left()
       stop.throwIfAborted()
@@ -116,20 +118,25 @@ export function filmVoice(o: { labs: Pick<ElevenLabs, 'say' | 'left'>; many: (sa
     written: async (project: string) => (await readLines(project)).some((l) => l.line),
     /**
      * Has what is new in the plan said, and writes down how long each Scene is now. cuts: seconds each Scene of a video to follow has at least. anew: all of it, in
-     * the voice that is picked now; otherwise the film keeps the one it has, or one new line would be somebody else's. says: how many characters it takes, before it takes them.
+     * the voice that is picked now; otherwise the film keeps the one it has, or one new line would be somebody else's. When the account does not have that one any more, all of it is said in the one that is picked. says: how many characters it takes, before it takes them.
      * Resolves to the Scenes whose voice is another one. Throws NoVoice in words for the user.
      */
     async make(project: string, { cuts, anew, stop, says }: { cuts?: number[]; anew: boolean; stop: AbortSignal; says: (text: string) => void }): Promise<string[]> {
       const [picked, { by, lines: kept }, film, plan] = [await of(project), await readKept(project), await scenesNow(project), await readJson(join(project, PLAN))]
       if (!picked) return []
-      const voice = !anew && by?.by === 'elevenlabs' ? by : picked
       const all = linesOf(plan)
+      if (!all.length) return [] // no plan, or a broken one: what was made stays known
+      let voice = !anew && by?.by === 'elevenlabs' ? by : picked
       const lines = kept.length && film.length ? all.filter((l) => film.includes(l.scene) || !kept.some((k) => k.placed && k.scene === l.scene)) : all // a Scene the user deleted is not said again
       const old = new Map(kept.map((k) => [k.scene, k]))
-      const files = lines.map((l) => soundOf(l.scene, l.line, `elevenlabs ${voice.id} ${MODEL}`))
+      const said = () => sounds(project, voice, lines, lines.map((l) => soundOf(l.scene, l.line, `elevenlabs ${voice.id} ${MODEL}`)), stop, says)
       if (!anew && kept.length === lines.length && lines.every((l) => old.get(l.scene)?.line === l.line)) return []
       if (!lines.some((l) => l.line) && !kept.length) return []
-      const made = await sounds(project, voice, lines, files, stop, says)
+      const made = await said().catch((e) => {
+        if (!(e instanceof NoVoice && e.why === 'voice') || voice.id === picked.id) throw e
+        voice = picked
+        return said()
+      })
       const fps = fieldsOf(await readJson(join(project, 'project.json'))).fps === 60 ? 60 : 30
       const last = film.length ? lines.findIndex((l) => l.scene === film.at(-1)) : lines.length - 1
       const next = lines.map((l, i): Spoken => {

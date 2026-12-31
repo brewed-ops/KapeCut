@@ -19,7 +19,8 @@ stays when its words change, but for a cut, which was of the old words. One they
 
 **Nothing is said twice.** The name of the file holds the voice, the model and the words. A line that did not change has its file, so it takes no characters; a changed one is said again alone, with
 the lines around it sent along as context, and only its Scene is fitted to it. A Run that stopped halfway goes on with what was made. A film keeps the voice it was made with when another is picked for
-the next one, until the user has all of it spoken again: otherwise one new line would be somebody else's.
+the next one, until the user has all of it spoken again: otherwise one new line would be somebody else's. Only when the account
+does not have that voice any more is all of it spoken by the one that is picked. When only the voice of a change could not be made, Go on makes the voice: the request in `asks.json` says that the AI did its part.
 
 **Captions need no Whisper.** The service gives the time of each letter. KapeCut puts the words in `.kapecut/words.json`, where the words it hears itself go. They are on unless the user said no.
 
@@ -31,6 +32,7 @@ within 0.21 s). A line of 40 letters that was changed took 40 characters.
 **The account and its characters.**
 
 - The key is typed in the window of ADR 0028 and kept in a file of its own, `voice-key.json`, in the same way. The page, the AI and the Project never get it.
+- A line goes whole, in one question: the model takes 100,000 characters. When no answer comes in time the line may be paid for all the same, so KapeCut says that and does not ask again by itself.
 - The exact number of characters is said before they are used. More than 1,500 for one film is asked in a window of the system, as a Scene can press what the user can (ADR 0024).
 - To hear a voice plays the sample the account has, which takes nothing.
 - KapeCut does not copy voices. That is done on ElevenLabs' own site, and KapeCut says that it must be the user's own voice or one they have permission for.

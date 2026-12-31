@@ -13,7 +13,8 @@ Somebody with two accounts could not tell which one KapeCut used, and had to sig
 - `accounts.json` in app data has the names the user gave and which one is used. No address, plan or token.
 
 **KapeCut never changes the account by itself.** Going from one to the next to get round the limit of a plan may be against the makers' terms. When a plan is used up, the other account
-is a button with its name, and the film goes on where it stopped. The account counts from the next start: a Run at work keeps the one it began with.
+is a button with its name, and the film goes on where it stopped. The account counts from the next start: a Run at work keeps the one it began with,
+though its program is started several times for it, and so does the study of a video.
 
 **Adding** runs the program's own sign-in. The browser may know the first account and sign that in again, so the address and plan of the new one are compared with those that are there.
 The same one is signed out again and not kept. The same address with another plan is another account.

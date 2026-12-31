@@ -441,6 +441,9 @@ const FIRST_ONLY = /^(ANTHROPIC_|OPENAI_|CLAUDE_CODE_USE_|CLAUDE_CONFIG_DIR$|COD
 const inUse: Partial<Record<AccountAgent, string | null>> = {}
 /** The folder of the account that is used from now on. null: the one the user's own program has. */
 export const accountIn = (agent: AccountAgent, folder: string | null) => void (inUse[agent] = folder)
+/** Those that are used now, for a Run to keep: the user may pick another one while it works. */
+export const accountsNow = () => ({ ...inUse })
+export type InUse = ReturnType<typeof accountsNow>
 const used = (agent: ProgramName) => (agent === 'agy' ? null : (inUse[agent] ?? null))
 
 const HOMES = /^(HOME|USERPROFILE|HOMEDRIVE|HOMEPATH|XDG_\w+)$/i
@@ -460,13 +463,13 @@ export function itsEnv(agent: ProgramName, env: Env, folder: string | null = use
 }
 
 /** The names an Agent signs in with, which its commands have no use for. */
-export const signInNames = (agent: ProgramName, env: Env) =>
-  Object.keys(itsEnv(agent, env)).filter((name) => (OWN[agent].test(name) && /KEY|TOKEN|SECRET|PASSWORD|HEADERS|CREDENTIAL/i.test(name)) || clouds(agent, env).some((n) => n.test(name)))
+export const signInNames = (agent: ProgramName, env: Env, folder?: string | null) =>
+  Object.keys(itsEnv(agent, env, folder)).filter((name) => (OWN[agent].test(name) && /KEY|TOKEN|SECRET|PASSWORD|HEADERS|CREDENTIAL/i.test(name)) || clouds(agent, env).some((n) => n.test(name)))
 
 /** tmp: a folder of this run alone, so what it needs beside the Project is not the whole temp folder. first: folders to
- *  look for programs in before the user's own, off Windows: a version manager's folder on PATH may be a link its commands cannot follow. */
-export const agentEnv = (agent: ProgramName, env: Env, tmp: string, first: string[] = []): Env => ({
-  ...itsEnv(agent, env),
+ *  look for programs in before the user's own, off Windows: a version manager's folder on PATH may be a link its commands cannot follow. folder: see itsEnv. */
+export const agentEnv = (agent: ProgramName, env: Env, tmp: string, first: string[] = [], folder?: string | null): Env => ({
+  ...itsEnv(agent, env, folder),
   ...(first.length && { PATH: [...first, env.PATH].join(':') }),
   TMPDIR: tmp,
   TMP: tmp,

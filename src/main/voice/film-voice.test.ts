@@ -18,7 +18,7 @@ import { filmVoice } from './film-voice'
 vi.setConfig({ testTimeout: 40_000, hookTimeout: 30_000 })
 const at = (rel: string) => fileURLToPath(new URL(rel, import.meta.url))
 const call = async (name: string, ...args: unknown[]) => handlers.get(name)!({}, ...args)
-let root: string, project: string, news: AgentNews[], said: { id: string; text: string; before?: string }[], left: number | null, trouble: NoVoice | null, asked: string[], may: boolean
+let root: string, project: string, news: AgentNews[], said: { id: string; text: string; before?: string }[], left: number | null, trouble: NoVoice | null, asked: string[], may: boolean, gone: string
 let agent: ReturnType<typeof handleAgent>
 
 const put = (file: string, text = '') => writeFileSync(join(project, file), text)
@@ -44,13 +44,20 @@ beforeEach(() => {
   put('stand-in.txt', 'film')
   fakeAgent(bin, at('../stand-in-agent.mjs'), 'claude')
   vi.stubEnv('PATH', `${bin}${delimiter}${process.env.PATH}`)
-  ;(news = []), (said = []), (left = 5000), (trouble = null), (asked = []), (may = true)
-  const words: Record<string, unknown> = {}
+  ;(news = []), (said = []), (left = 5000), (trouble = null), (asked = []), (may = true), (gone = '')
+  words = {}
+  open()
+})
+let words: Record<string, unknown>
+/** KapeCut, on that film. */
+const open = () => {
+  news = []
   const voice = filmVoice({
     labs: {
       left: async () => left,
       say: async (id, { text, before }) => {
         if (trouble) throw trouble
+        if (id === gone) throw new NoVoice('voice')
         said.push({ id, text, ...(before && { before }) })
         return { sound: tone(text), words: text.split(' ').map((w, i) => [w, i * 0.4, i * 0.4 + 0.3]) }
       },
@@ -65,7 +72,8 @@ beforeEach(() => {
     project: () => project, data: join(root, 'data'), reads: [], tell: (n) => news.push(n), ask: async () => true, skill: at('../../../skills/kapecut'), voice,
     page: { look: async () => [{ file: 'first-pour.html', total: total(), frames: 60, faults: [], notes: [], jumps: [], picture: null }], list: async () => null },
   })
-})
+}
+const reopened = async () => (await agent.stop(), open())
 afterEach(async () => {
   await agent.stop()
   vi.unstubAllEnvs()
@@ -123,6 +131,66 @@ test('another voice counts for the whole film only when the user asks for that',
   await ask(SPEAK, 4)
   expect(said[2]).toEqual({ id: 'v2', text: 'Fast coffee' })
   expect(film().audio).toHaveLength(1)
+})
+test('the voice of the film is gone from the account: the one the user picks instead speaks all of it', async () => {
+  await make()
+  gone = 'v1' // deleted there, or the key is of another account now
+  await ask('say: Fast coffee')
+  expect(news.at(-1)).toMatchObject({ kind: 'failed', reason: 'voice', message: expect.stringContaining('pick another one') })
+  brief({ voice: { by: 'elevenlabs', id: 'v2', name: 'Ana' } })
+  await ask(SPEAK, 3)
+  expect(news.at(-1)).toMatchObject({ kind: 'done' })
+  expect(said.slice(1)).toEqual([{ id: 'v2', text: 'Fast coffee' }])
+  expect(json('.kapecut/film/voice.json').voice.id).toBe('v2')
+})
+const changes = () => readFileSync(join(project, 'changes.jsonl'), 'utf8').trim().split('\n').map((l) => JSON.parse(JSON.parse(l).text.split('The request: ').at(-1)!))
+test('a change whose voice could not be made: Go on makes the voice, and the AI does not make the change again', async () => {
+  await make()
+  left = 5
+  await ask('say: Fast coffee, all day')
+  expect(news.at(-1)).toMatchObject({ kind: 'failed', reason: 'voice' })
+  await reopened()
+  left = 5000
+  await call('agent:start', 'claude', 'Go on')
+  await ended(1)
+  expect(news.at(-1)).toMatchObject({ kind: 'done' })
+  expect(changes()).toEqual(['say: Fast coffee, all day'])
+  expect(said.at(-1)!.text).toBe('Fast coffee, all day')
+  expect(total()).toBe(kept().seconds) // the pictures were fitted to it
+  expect(json('.kapecut/film/asks.json').asks).toEqual([{ id: 1, text: 'say: Fast coffee, all day', at: expect.any(Number), state: 'done', answer: 'Done: say: Fast coffee, all day' }])
+})
+test('a voice that is there and whose pictures were not fitted yet is fitted on Go on', async () => {
+  await make()
+  put('.kapecut/film/asks.json', JSON.stringify({ version: 1, asks: [{ id: 1, text: 'say: x', at: 1, state: 'working', made: { said: 'New words.', fit: ['first-pour.html'] } }] }))
+  await reopened()
+  await call('agent:start', 'claude', 'Go on')
+  await ended(1)
+  expect(existsSync(join(project, 'changes.jsonl'))).toBe(false)
+  expect(readFileSync(join(project, 'fits.jsonl'), 'utf8').trim().split('\n')).toHaveLength(1)
+  expect(json('.kapecut/film/asks.json').asks[0]).toMatchObject({ state: 'done', answer: 'New words.' })
+})
+test('a request an older KapeCut left waiting is made as ever', async () => {
+  await make()
+  put('.kapecut/film/asks.json', JSON.stringify({ version: 1, asks: [{ id: 1, text: 'say: Fast coffee', at: 1, state: 'waiting' }] }))
+  await reopened()
+  await call('agent:start', 'claude', 'Go on')
+  await ended(1)
+  expect([changes(), said.at(-1)!.text]).toEqual([['say: Fast coffee'], 'Fast coffee'])
+})
+test.each([['broken', '{ "scenes": ['], ['gone', null]])('a plan that is %s wipes nothing of what is known of the voice, and the change is made', async (_how, plan) => {
+  await make()
+  const was = kept()
+  if (plan) put('.kapecut/plan.json', plan)
+  else rmSync(join(project, '.kapecut/plan.json'))
+  await ask('bigger')
+  expect(news.at(-1)).toMatchObject({ kind: 'done' })
+  expect(kept()).toEqual(was)
+})
+test('a line longer than the service takes is told before a character is used', async () => {
+  put('line.txt', 'word '.repeat(21_000))
+  await make()
+  expect(news.at(-1)).toMatchObject({ kind: 'failed', reason: 'voice', message: expect.stringContaining('longer than ElevenLabs takes') })
+  expect([said, asked]).toEqual([[], []])
 })
 test('too few characters: nothing is said, it is told in plain words, and Go on takes it from there', async () => {
   left = 5
