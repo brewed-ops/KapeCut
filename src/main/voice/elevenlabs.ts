@@ -4,14 +4,16 @@ import { fieldsOf } from '../film/files'
 import type { Fetch } from '../key/chat'
 import { wordsOf } from './lines'
 
-// ElevenLabs by the user's own key (ADR 0030). Read on 2026-12-31 at elevenlabs.io/docs: text-to-speech/convert-with-timestamps, voices/search, user/subscription.
+// ElevenLabs by the user's own key (ADR 0030). Read on 2026-12-31 at elevenlabs.io/docs: text-to-speech/convert-with-timestamps, voices/search, user/subscription, overview/models.
 
 const API = 'https://api.elevenlabs.io'
 export const MODEL = 'eleven_v4' // the one that speaks Tagalog as well as English
+export const MOST = 100_000 // characters it takes in one question
 /** Where the user makes a voice. */
 export const PAGES = { clone: 'https://elevenlabs.io/app/voice-lab' }
 const PAUSES = [2, 5, 10] // s between tries while it is busy
 const SILENCE = 90_000 // ms
+const LONGER = 100 // ms more for each character that is said: it answers once all of it is made
 const MOST_PREVIEW = 10 * 2 ** 20
 
 const WHY = {
@@ -21,6 +23,7 @@ const WHY = {
   voice: 'That voice is not in your ElevenLabs account any more. Press Voice in the Sound menu and pick another one.',
   busy: 'ElevenLabs is busy right now. Try again in a few minutes.',
   offline: 'KapeCut could not reach ElevenLabs. Check your connection, then try again.',
+  late: 'ElevenLabs did not answer in time. It may have taken the characters of that line already, and saying it again takes them once more. KapeCut does not do that by itself: go on when you want it said again.',
   unknown: 'ElevenLabs could not make the voice.',
 }
 /** Why there is no voice, in words for the user. */
@@ -37,18 +40,19 @@ export class NoVoice extends Error {
 }
 
 export type Said = { sound: Buffer; words: Heard }
-/** key: asked for each time, so a new one counts at once. address: another place, for the tests. */
-export function elevenLabs(o: { key: () => Promise<string | null>; fetch: Fetch; address?: string; pause?: (ms: number) => Promise<unknown> }) {
+/** key: asked for each time, so a new one counts at once. address: another place, silence: ms, for the tests. */
+export function elevenLabs(o: { key: () => Promise<string | null>; fetch: Fetch; address?: string; silence?: number; pause?: (ms: number) => Promise<unknown> }) {
   const pause = o.pause ?? ((ms) => new Promise((r) => setTimeout(r, ms)))
-  const ask = async (path: string, stop?: AbortSignal, body?: object, key?: string) => {
+  /** body: of a line to be said. It is paid for even when its answer does not come, so it is never asked again without a word. */
+  const ask = async (path: string, stop?: AbortSignal, body?: { text: string; [more: string]: unknown }, key?: string) => {
     key ??= (await o.key()) ?? undefined
     if (!key) throw new NoVoice('key')
     for (let i = 0; ; i++) {
-      const signal = AbortSignal.any([AbortSignal.timeout(SILENCE), ...(stop ? [stop] : [])])
+      const signal = AbortSignal.any([AbortSignal.timeout((o.silence ?? SILENCE) + (body?.text.length ?? 0) * LONGER), ...(stop ? [stop] : [])])
       const res = await o
         .fetch((o.address ?? API) + path, { signal, headers: { 'xi-api-key': key, ...(body && { 'content-type': 'application/json' }) }, ...(body && { method: 'POST', body: JSON.stringify(body) }) })
-        .catch(() => (stop?.throwIfAborted(), Promise.reject(new NoVoice('offline'))))
-      if (res.ok) return fieldsOf(await res.json().catch(() => Promise.reject(new NoVoice('offline'))))
+        .catch(() => (stop?.throwIfAborted(), Promise.reject(new NoVoice(body && signal.aborted ? 'late' : 'offline'))))
+      if (res.ok) return fieldsOf(await res.json().catch(() => (stop?.throwIfAborted(), Promise.reject(new NoVoice(body ? 'late' : 'offline')))))
       const { detail } = fieldsOf(await res.json().catch(() => null))
       const what = `${fieldsOf(detail).status ?? ''} ${fieldsOf(detail).code ?? ''}`
       if ((res.status === 429 || res.status === 503) && i < PAUSES.length) {

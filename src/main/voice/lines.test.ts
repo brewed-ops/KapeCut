@@ -19,6 +19,10 @@ test('only what can be said is taken from a plan anyone can write', () => {
   expect(linesOf({ scenes: [{ file: 'a.html', seconds: 2, line: ' [laughs] Good\n morning ' }, { seconds: 2, line: 'no name' }, null, { file: 'b.html', seconds: 'x', line: 4 }] })).toEqual([{ scene: 'a.html', line: 'Good morning', seconds: 2 }, { scene: 'b.html', line: '', seconds: 0 }])
   expect(linesOf(null)).toEqual([])
 })
+test('a long line stays whole', () => {
+  const line = Array.from({ length: 220 }, (_, i) => `word${i}`).join(' ')
+  expect(linesOf({ scenes: [{ file: 'talk.html', seconds: 90, line }] })[0].line).toBe(line)
+})
 test('a Scene is as long as its line needs, in whole Frames, and the last one holds', () => {
   const line = { scene: 'a.html', line: 'Hi', seconds: 9 }
   const made = { sound: 'voice/a.flac', seconds: 2, words: [['Hi', 0, 0.5]] as [string, number, number][] }

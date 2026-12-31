@@ -43,6 +43,17 @@ test('busy is tried again, no internet and no key are said, and a Stop is no tro
   const over = AbortSignal.abort()
   await expect(at([() => { throw new Error('aborted') }]).it.say('a1', { text: 'Hi' }, over)).rejects.not.toBeInstanceOf(NoVoice)
 })
+test('a line whose answer does not come in time is asked for once, and it is said that it may be paid', async () => {
+  let asked = 0
+  const slow = (answers: boolean) => elevenLabs({ key: async () => 'k', silence: 20, pause: async () => {}, fetch: async (_url, { signal }) => {
+    asked++
+    if (answers) return new Response(new ReadableStream({ start: (c) => signal!.addEventListener('abort', () => c.error(new Error('gone'))) })) // it began and went silent
+    return new Promise((_, no) => signal!.addEventListener('abort', () => no(signal!.reason)))
+  } })
+  for (const answers of [false, true]) await expect(slow(answers).say('a1', { text: 'Hi' }, stop)).rejects.toMatchObject({ why: 'late', message: expect.stringContaining('may have taken the characters') })
+  expect(asked).toBe(2)
+  await expect(slow(false).left()).rejects.toMatchObject({ why: 'offline' }) // that one takes nothing
+})
 test('a sample is fetched without the key, and only of a voice the account has', async () => {
   const { it, asked } = at([() => answer(200, { voices: [{ voice_id: 'a1', name: 'A', preview_url: 'https://x.test/a.mp3' }, { voice_id: 'b1', name: 'B', preview_url: 'http://x.test/b.mp3' }] }), () => new Response('ABC')])
   await it.speakers()
