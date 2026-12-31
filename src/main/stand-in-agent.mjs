@@ -184,7 +184,7 @@ const plays = {
   },
   // One change, by a word of the request: bigger, away or edge (the words leave the picture, or half of them), odd (settings no Scene has), torn (half a project.json), mine (a hand edit), spelled (a caption), add captions, no captions, wait (for go-ask.txt), say: (what the voice says), used-up.
   async change() {
-    const request = JSON.parse(text.slice(text.lastIndexOf('The request: ') + 13))
+    const request = JSON.parse(text.slice(text.lastIndexOf('The request: ') + 13).split('\n')[0]) // skills and a Brand may follow
     say(started)
     while (/wait/.test(request) && !existsSync('go-ask.txt')) await new Promise((r) => setTimeout(r, 50))
     if (/used-up/.test(request) && !existsSync('plan-back.txt')) return plays['used-up']()

@@ -214,7 +214,7 @@ const templates = {
 }
 
 // The user's Brands (ADR 0041), beside them.
-const brands = handleBrands(join(app.getPath('userData'), 'brands'))
+const brands = handleBrands(join(app.getPath('userData'), 'brands'), async () => projectDir ?? Promise.reject(new Error('No Project open')))
 
 /** For news that may come before there is a window. */
 const toPage = <C extends keyof News>(channel: C, ...news: News[C]) => {

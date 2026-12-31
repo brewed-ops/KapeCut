@@ -91,7 +91,7 @@ test('a film by hand is given a Brand in one step of Undo; its colours, fonts, l
     await expect(page.locator('#undo')).toBeDisabled()
     await page.locator('#redo').click()
     await expect(page.locator('#film-brand-now')).toHaveText('Corner Cafe')
-    await expect.poll(() => [read().captions.look, edits()['words-1']?.font, readdirSync(join(dir, 'brand')).sort()]).toEqual(['tile', 'House Sans', ['brand.json', FONT, LOGO]])
+    await expect.poll(() => [read().captions.look, edits()['words-1']?.font, readdirSync(join(dir, 'brand')).sort()]).toEqual(['tile', 'House Sans', expect.arrayContaining(['brand.json', FONT, 'fonts.js', LOGO])])
 
     // Captions put on by hand begin with its look
     await page.getByRole('button', { name: 'Take captions off' }).click()

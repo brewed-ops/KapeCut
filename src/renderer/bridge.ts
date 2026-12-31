@@ -190,6 +190,12 @@ export type Bridge = {
     show(id: string): Promise<void>
     /** Moves its folder to the OS trash. No film changes. */
     delete(id: string): Promise<void>
+    /** What the Brand of the film that is being begun is called: its own, or the one it gets by begin. */
+    ofNew(): Promise<string | null>
+    /** Gives it this one now. null: none, and it stays so. */
+    pick(id: string | null): Promise<void>
+    /** The film is about to be made: it gets the Brand for new films, unless it has one or the user wanted none. */
+    begin(): Promise<void>
   }
   /** Saves the open film's look as a Template of the user's own (#85). The Project is only read. */
   saveTemplate: {

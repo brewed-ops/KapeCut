@@ -1,12 +1,13 @@
 import { createHash } from 'node:crypto'
 import { copyFile, lstat, mkdir, readdir, readFile, rm, rmdir, stat, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
-import { FILM_BRAND, LIMITS, MOST_COLOURS, USES, type Brand, type BrandFont, type Logo } from '../../renderer/brand/brand'
+import { captionsOf, FILM_BRAND, LIMITS, MOST_COLOURS, USES, type Brand, type BrandFont, type Logo } from '../../renderer/brand/brand'
 import { hex, LOOKS } from '../../renderer/captions/captions'
 import { plainLine } from '../../renderer/style/template'
 import { hiddenHome } from '../brief'
 import { fontName, kindOf, svgWhole } from '../footage-kinds'
 import { stillSvg } from '../hands/save'
+import { addFonts, LICENCE, LOADER } from './film-fonts'
 import { forgetCopied, markCopied, move, moveInto } from '../owned-writes'
 
 // The folder of one Brand (ADR 0041): brand.json and the files it names. The same in app data and in a film, and read by the same rules, as both can be changed by anyone.
@@ -128,7 +129,21 @@ export async function brandOf(project: string): Promise<Brand | null> {
   return readBrand(dir)
 }
 
-const isOwn = (f: string) => f === CARD || FILE.test(f)
+/** The look for captions that KapeCut turns on in this film: the Brand's, KapeCut's own without one. */
+export const captionLook = async (project: string): Promise<object> => {
+  const brand = await brandOf(project).catch(() => null)
+  return brand ? captionsOf(brand) : {}
+}
+
+/** What each start of the AI is told of the film's Brand, with how to use it: '' without one. rules: the text of brand.md. */
+export async function brandSay(project: string, rules: () => Promise<string>): Promise<string> {
+  const brand = await brandOf(project).catch((e) => (console.error('[kapecut] The Brand of the film could not be read:', e), null))
+  if (!brand) return ''
+  const { name, logos, colours, fonts } = brand
+  return `\n\n${await rules()}\nThe Brand: ${JSON.stringify({ name, logos, colours, fonts: { headline: fonts.headline.family, text: fonts.text.family }, captions: captionsOf(brand) })}`
+}
+
+const isOwn = (f: string) => f === CARD || f === LOADER || FILE.test(f) || LICENCE.test(f)
 /** What the card of the film's Brand says as it is on disk, damaged or not. null: it has no Brand. */
 export const filmCard = (project: string) => readFile(join(project, FILM_BRAND, CARD), 'utf8').catch((e: NodeJS.ErrnoException) => (['ENOENT', 'ENOTDIR'].includes(e.code ?? '') ? null : Promise.reject(e)))
 
@@ -149,13 +164,14 @@ export async function putAway(project: string, away: boolean) {
   }
 }
 
-/** Gives the film a copy of the Brand in the folder from, in place of the one it has. A folder of that name with anything of the user's in it stays, and it throws. */
-export async function copyToFilm(from: string, project: string): Promise<Brand> {
-  const brand = await readBrand(from)
+/** Gives the film a copy of the Brand in the folder from, in place of the one it has, with the files of its fonts; null takes that one out. A folder of that name with anything of the user's in it stays, and it throws. */
+export async function copyToFilm(from: string | null, project: string): Promise<Brand | null> {
+  const brand = from === null ? null : await readBrand(from)
   const to = join(project, FILM_BRAND)
   const has = await lstat(to).catch(() => null)
-  const own = has && (!has.isDirectory() || (await readdir(to)).some((f) => !isOwn(f) && !/^(\.DS_Store|Thumbs\.db|desktop\.ini)$/i.test(f)))
-  if (own) throw new Error(`This film has a folder called ${FILM_BRAND} with files of yours in it. Give it another name, then try again`)
+  const known = (f: string) => isOwn(f) || /^(\.DS_Store|Thumbs\.db|desktop\.ini)$/i.test(f)
+  if (has && (!has.isDirectory() || !(await readdir(to)).every(known))) throw new Error(`This film has a folder called ${FILM_BRAND} with files of yours in it. Give it another name, then try again`)
+  if (!has && !brand) return null
   const home = hiddenHome(project)
   await mkdir(home, { recursive: true })
   const [stage, old] = [join(home, 'brand-new'), join(home, 'brand-old')]
@@ -163,12 +179,13 @@ export async function copyToFilm(from: string, project: string): Promise<Brand> 
   await Promise.all([stage, old].map(drop)) // what a crash left
   markCopied(to) // a change by the user's hand, not the AI's
   try {
-    await writeCopy(from, brand, stage)
+    if (brand) await writeCopy(from!, brand, stage), await addFonts(stage, brand)
     if (has) await move(to, old)
-    await moveInto(stage, to).catch(async (e) => {
-      if (has) await move(old, to)
-      throw e
-    })
+    if (brand)
+      await moveInto(stage, to).catch(async (e) => {
+        if (has) await move(old, to)
+        throw e
+      })
   } finally {
     forgetCopied(to)
     await Promise.all([stage, old].map(drop)).catch(() => {}) // hidden, and dropped next time

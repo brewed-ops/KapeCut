@@ -11,6 +11,7 @@ import { staysUnder } from '../file-under'
 import { fieldsOf, FILM, filmPath, putFile, putJson, readJson, scenesNow } from '../film/files'
 import { readFlac } from '../flac-part'
 import { forgetCopied, markCopied, moveInto } from '../owned-writes'
+import { captionLook } from '../brand/files'
 import { saveCaptions, saveSounds } from '../project-files'
 import { run } from '../study/ffmpeg'
 import { MODEL, MOST, NoVoice, type ElevenLabs } from './elevenlabs'
@@ -106,7 +107,7 @@ export function filmVoice(o: { labs: Pick<ElevenLabs, 'say' | 'left'>; many: (sa
     })
     const first = !kept.some((l) => l.placed) && after.some((l) => l.placed)
     if (JSON.stringify(after) !== JSON.stringify(kept)) await keep(project, by, after)
-    if (first && (await readBrief(project))?.captions === undefined) await saveCaptions(project, true)
+    if (first && (await readBrief(project))?.captions === undefined) await saveCaptions(project, true, await captionLook(project))
     if (changed || first) o.turned()
   }
   const keep = (project: string, voice: Voice | undefined, scenes: Spoken[]) => putJson(project, KEPT, { version: 1, voice, scenes })
