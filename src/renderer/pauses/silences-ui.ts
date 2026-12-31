@@ -59,12 +59,14 @@ export function wireSilences(o: {
     const { off, hold, file } = stripOf(entry ?? '')
     return off || hold !== undefined ? [] : select.film().audio.filter((a) => isVoiceOf(a, file) && !isSoftSound(a))
   }
+  /** Somebody the user filmed is heard in it. A Line KapeCut made for a drawn Scene has no pause to cut (ADR 0030). */
+  const speaks = (entry: SceneEntry | undefined) => voicesOf(entry).some((a) => !a.file.startsWith('voice/'))
   /** The clip it is about: the one that is picked, else with nothing picked the one under the playhead. */
   const target = () => {
     const { strip } = select.now()
     const what = select.what()
     const at = strip.length === 1 && what?.kind === 'strip' ? strip[0] : what ? -1 : select.under()
-    return voicesOf(scenes()[at]).length ? at : -1
+    return speaks(scenes()[at]) ? at : -1
   }
   const look = (entry: SceneEntry, heard: ReadonlyMap<string, Speech>, step: Step) => silencesOf({ entry, total: o.total(fileOf(entry)) ?? 0, fps, voices: voicesOf(entry), heard, step })
   /** The pauses that go. */
@@ -303,7 +305,7 @@ export function wireSilences(o: {
     draw: () => draw(),
     /** The same for the AI (ADR 0040): in every place that shows this Scene, as one step. What came of it, for the AI to read. */
     async inWords(file: string, tight: Step): Promise<string> {
-      const at = () => scenes().flatMap((s, i) => (fileOf(s) === file && voicesOf(s).length ? [i] : []))
+      const at = () => scenes().flatMap((s, i) => (fileOf(s) === file && speaks(s) ? [i] : []))
       if (!scenes().some((s) => fileOf(s) === file)) return `${file} is not in the film.`
       const [first] = at()
       if (first === undefined || o.total(file) === undefined) return `${file} has no clip with a voice, so there are no pauses to cut.`

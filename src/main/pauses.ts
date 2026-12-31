@@ -38,6 +38,13 @@ async function keep(project: string, file: string, heard: Heard) {
   await putJson(project, FOUND, { version: 1, voices: Object.fromEntries(voices) })
 }
 
+/** One of the user's own, or a sound that goes with a Scene. */
+async function isVoice(project: string, file: string) {
+  if ((await readVoices(project)).some((v) => v.file === file)) return true
+  const { audio } = fieldsOf(await readJson(join(project, 'project.json')))
+  return !outside(file) && Array.isArray(audio) && audio.map(fieldsOf).some((a) => a.file === file && typeof a.scene === 'string')
+}
+
 /** which: whose files are used, those of the captions or the detector's own. */
 export type Find = (which: 'captions' | 'detector', sound: Uint8Array, stop: AbortSignal) => Promise<Stretch[]>
 
@@ -85,7 +92,7 @@ export function pauseFinder(o: { project: () => string | null; captions: Fetched
      */
     async find(file: unknown, agreed: unknown = false): Promise<Speech | { needs: number } | null> {
       const project = o.project()
-      if (!project || typeof file !== 'string' || !(await readVoices(project)).some((v) => v.file === file)) throw new Error('This is no voice in your film')
+      if (!project || typeof file !== 'string' || !(await isVoice(project, file))) throw new Error('This is no voice in your film')
       const known = (await detectedIn(project)).get(file)
       if (known) return job?.stop.abort(), withWords(project, file, known)
       if (state().tools.kind !== 'ready') await o.tools.look()

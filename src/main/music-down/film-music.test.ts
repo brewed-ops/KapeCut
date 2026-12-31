@@ -81,3 +81,18 @@ test('where the detector heard somebody counts before what is only loud, and the
   await place()
   expect(sounds()[1].points!.map((p) => p.time)).toEqual([9.45, 9.8, 12.3, 13.1])
 })
+
+test('Redo after KapeCut learned more of the voice gives no half of two lists, and the points are its own still', async () => {
+  const [before, since]: Record<string, [number, number][]>[] = [{ [VOICE]: [[3, 5], [12, 14]] }, { [VOICE]: [[3, 5], [12, 14.01]] }]
+  await saveEdit(dir, { name: 'Music down', to: { audio: [voice, { ...song, down: 0.5 }] } })
+  await place(before)
+  await saveEdit(dir, { name: 'Cut', to: { scenes: [{ file: 'talk.html', from: 1 }] } })
+  await place(before, 1)
+  await takeStep(dir, 'undo')
+  await place(since)
+  const redone = await takeStep(dir, 'redo')
+  const { placed } = await place(since, 1)
+  expect(placed).toEqual([1])
+  expect(sounds()[1].points!.map((p) => +p.time.toFixed(2))).toEqual([1.45, 1.8, 4.3, 5.1, 10.45, 10.8, 13.31, 14.11])
+  expect(redone).toMatchObject({ kept: 'none' }) // nobody changed a thing by hand
+})

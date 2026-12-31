@@ -8,7 +8,7 @@ import { isDeepStrictEqual as same } from 'node:util'
  * plain name is a file too) or `id`, then its values, then its place.
  */
 export type Changes =
-  | { from?: unknown; to?: unknown } // one value; left out, it is not there
+  | { from?: unknown; to?: unknown; placed?: true } // one value; left out, it is not there. placed: KapeCut puts it right by itself, so one that is another by now is nobody's
   | { keys: Record<string, Changes>; without?: 'from' | 'to' } // without: on that side the object itself was not there
   | { list: Entry[]; without?: 'from' | 'to' }
 /** An entry that changed: no `from`, it was added; no `to`, it was removed. moved: its place in the order changed. */
@@ -54,7 +54,8 @@ function between(from: unknown, to: unknown, inEntry: boolean): Changes | undefi
 function keysBetween(from: Obj, to: Obj, inEntry: boolean) {
   const keys: Record<string, Changes> = {}
   for (const k of new Set([...Object.keys(from), ...Object.keys(to)])) {
-    const c = between(from[k], to[k], inEntry)
+    // The volume points of music that goes down under a voice (ADR 0043) are one line: half of it from another film would count as the user's for good.
+    const c: Changes | undefined = inEntry && k === 'points' && from.down && to.down ? (same(from[k], to[k]) ? undefined : { from: from[k], to: to[k], placed: true }) : between(from[k], to[k], inEntry)
     if (c) keys[k] = c
   }
   return keys
@@ -109,7 +110,7 @@ export function reversed(c: Changes): Changes {
   const without = 'without' in c && c.without ? { without: c.without === 'from' ? ('to' as const) : ('from' as const) } : {}
   if ('keys' in c) return { keys: Object.fromEntries(Object.entries(c.keys).map(([k, v]) => [k, reversed(v)])), ...without }
   if ('list' in c) return { list: c.list.map(({ from, to, moved }) => ({ from: to, to: from, ...(moved && { moved }) })), ...without }
-  return { from: c.to, to: c.from }
+  return { ...c, from: c.to, to: c.from }
 }
 
 /** How the app reads entry i of a list, when that says more than the file does (a volume left out is 1). */
@@ -125,7 +126,7 @@ export function applyChanges(now: unknown, c: Changes, read: Read = (e) => e): A
     return { value: empty && (c.without === 'to' || now === undefined && c.without !== 'from') ? undefined : value, left }
   }
   if (same(now, c.from)) return { value: c.to, left: 0 }
-  return { value: now, left: same(now, c.to) ? 0 : 1 }
+  return { value: now, left: same(now, c.to) || c.placed ? 0 : 1 }
 }
 
 // raw: the object to change. seen: the same as the app reads it.

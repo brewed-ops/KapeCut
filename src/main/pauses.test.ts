@@ -112,6 +112,14 @@ test('Stop ends the listening and answers null; so does another clip that is ask
   expect([await second, finder.state().finding, finder.busy()]).toEqual([null, null, false])
 })
 
+test('a sound that goes with a Scene is one too, also when it is none of the clips’: a Line of the Speaker', async () => {
+  mkdirSync(join(project, 'voice'))
+  execFileSync('ffmpeg', ['-v', 'error', '-y', '-f', 'lavfi', '-i', 'sine=d=2', join(project, 'voice/end-1.flac')])
+  writeFileSync(join(project, 'project.json'), JSON.stringify({ size: { w: 9, h: 16 }, fps: 30, scenes: ['end.html'], audio: [{ file: 'voice/end-1.flac', scene: 'end.html', start: 0, volume: 1 }, { file: '../secret.wav', scene: 'end.html', start: 0, volume: 1 }] }))
+  expect(await open().find('voice/end-1.flac', true)).toMatchObject({ length: 2 })
+  await expect(open().find('../secret.wav', true)).rejects.toThrow('no voice')
+})
+
 test('only a voice of the open Project is listened to', async () => {
   for (const file of ['../film/footage/talk.voice.flac', 'footage/talk.mp4', 7]) await expect(open().find(file, true)).rejects.toThrow('no voice')
   expect(asked).toEqual([])
