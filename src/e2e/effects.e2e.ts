@@ -75,3 +75,35 @@ test('newer joins, effects and colour are the same on the Stage and in the Expor
     await app.close()
   }
 })
+
+/** The same, drawn by the graphics card: a page keeps its own hold on the card. */
+const cardScene = (i: number) => `<canvas id="c"></canvas><script>
+  const k = Number(new URLSearchParams(location.search).get('scale') ?? 1)
+  const c = Object.assign(document.getElementById('c'), { width: 2 * Math.round(${W / 2} * k), height: 2 * Math.round(${H / 2} * k) }), g = c.getContext('webgl2', { preserveDrawingBuffer: true })
+  window.TOTAL = 0.5
+  window.renderAt = () => { g.clearColor(${(0.25 + i * 0.05).toFixed(2)}, 0.5, ${(0.85 - i * 0.05).toFixed(2)}, 1); g.clear(g.COLOR_BUFFER_BIT) }
+</script>`
+
+test('twelve Scenes that draw on the graphics card are all in the Export, with the Effects tab open', async () => {
+  test.setTimeout(180_000)
+  const out = join(mkdtempSync(join(tmpdir(), 'kapecut-out-')), 'out.mp4')
+  const scenes = Array.from({ length: 12 }, (_, i) => ({ file: `s${i}.html`, color: { look: 'golden', strength: 0.2 }, ...(i && { join: { kind: 'fade', length: 0.2 } }) }))
+  const dir = project({ scenes })
+  scenes.forEach((s, i) => writeFileSync(join(dir, s.file), cardScene(i)))
+  const { app, page } = await launch({ project: dir, onLaunch: answerSave(out) })
+  try {
+    await page.getByRole('tab', { name: 'Effects' }).first().click()
+    const frames = scenes.map((_, i) => i * 15 + 10)
+    const stage = await onStage(page, frames)
+    await page.locator('#export').click()
+    await expect(page.locator('#export-status')).toHaveText(/^Exported /, { timeout: 90_000 })
+    const file = inFile(out)
+    const off = frames.map((f, i) => far(stage[i], file[f]))
+    expect(Math.max(...off), `Frames ${frames}: ${off.map((n) => n.toFixed(1))}`).toBeLessThan(6)
+    const after = await onStage(page, frames) // and the Stage still has them
+    expect(Math.max(...after.map((a, i) => far(a, stage[i])))).toBeLessThan(1)
+    expect(new Set(stage.map((s) => s.slice(0, 3).map(Math.round).join())).size).toBe(12)
+  } finally {
+    await app.close()
+  }
+})
