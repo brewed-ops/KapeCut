@@ -15,7 +15,7 @@ import { fieldsOf, putJson } from './film/files'
 import { inside, staysUnder } from './file-under'
 import { forgetCopied, lastOwnWrite, markCopied, markLanded, orGone, overSaves, ownLanded, readNow, readText, unlessHalf, writeOwned } from './owned-writes'
 import { ownPage, type Mine } from './own-page'
-import { swapEdits, swapEntry, swapVoice, type Was } from './swap'
+import { sameVoice, swapEdits, swapEntry, swapVoice, type Was } from './swap'
 import { createUndoList, type UndoList, type UndoNames } from './undo-list'
 import { isHalf, isHidden, MAX_LISTED } from '../renderer/files/kind'
 import { PHOTO_SECONDS } from '../renderer/by-hand/place'
@@ -279,8 +279,9 @@ export function saveEdit(dir: string, edit: unknown): Promise<boolean> {
 
 const MAX_PUT = 200 // clips and photos at once
 const isMine = (dir: string, m: unknown): m is Mine => {
-  const { file, width, height, seconds } = (m ?? {}) as Partial<Mine>
-  return typeof file === 'string' && !!file && staysUnder(dir, join(dir, file)) && !!statSync(join(dir, file), { throwIfNoEntry: false })?.isFile() && [width, height].every((n) => Number.isFinite(n) && n! > 0) && Number.isFinite(seconds) && seconds! >= 0
+  const { file, width, height, seconds, cut } = (m ?? {}) as Partial<Mine>
+  const there = (f: unknown) => typeof f === 'string' && !!f && staysUnder(dir, join(dir, f)) && !!statSync(join(dir, f), { throwIfNoEntry: false })?.isFile()
+  return there(file) && (cut === undefined || (there(cut?.file) && [cut.from, cut.to].every(Number.isFinite))) && [width, height].every((n) => Number.isFinite(n) && n! > 0) && Number.isFinite(seconds) && seconds! >= 0
 }
 /** A page of its own for this clip or photo, under the first name like it that is free. */
 async function writePage(dir: string, mine: Mine, size: { w: number; h: number }): Promise<string> {
@@ -373,22 +374,24 @@ export function putIn(dir: string, given: unknown, voices: ReadonlyMap<string, s
 
 /**
  * Another clip or photo in the place of the one Strip `index` shows (ADR 0031), as one step for Undo: a page of its own, and swap.ts says what goes over
- * to it. page: the Strip's file as the user saw it. was: what its page says of the one before. at: Project time the Strip ends at.
+ * to it. same: it is the very same clip, with or without what is behind the speaker (ADR 0033), so all of its sound and hand edits go over as they are; this is that step's name. page: the Strip's file as the user saw it. was: what its page says of the one before. at: Project time the Strip ends at.
  */
 export function swapClip(dir: string, given: unknown, voices: ReadonlyMap<string, string>): Promise<{ shorter: boolean }> {
   const list = listOf(dir)
   return edited(async () => {
-    const { mine, index, page: old, was, at } = (given ?? {}) as { mine?: unknown; index?: number; page?: unknown; was?: Was; at?: number }
+    const { mine, index, page: old, was, at, same } = (given ?? {}) as { mine?: unknown; index?: number; page?: unknown; was?: Was; at?: number; same?: unknown }
     const sizes = [was?.w, was?.h, was?.seconds]
     if (typeof old !== 'string' || !Number.isInteger(index) || !Number.isFinite(at) || !sizes.every((n) => Number.isFinite(n) && n! > 0)) throw new Error('That is not an edit KapeCut can make')
     if (!isMine(dir, mine)) throw new Error(`${basename(String((mine as Mine | undefined)?.file ?? 'That file'))} is not in the Project folder any more. Add it again`)
+    const it = typeof same === 'string' && same.length < 60 ? same : undefined
     const parts = await readParts(dir)
     let page = ''
     let [by, before, after]: [number, Record<string, unknown>, Record<string, unknown>] = [0, {}, {}]
     try {
       const { size } = parseProject(JSON.parse(await readText(join(dir, PROJECT))))
       page = await writePage(dir, mine, size)
-      const kept = swapEdits(parts.edits.scenes[editKey(old)], { ...was!, photo: was!.photo === true }, mine, size)
+      const own = parts.edits.scenes[editKey(old)]
+      const kept = it ? own : swapEdits(own, { ...was!, photo: was!.photo === true }, mine, size)
       let nextParts: HandEdits | undefined
       await editProject(dir, (json) => {
         const { scenes, audio } = parseProject(json)
@@ -398,13 +401,14 @@ export function swapClip(dir: string, given: unknown, voices: ReadonlyMap<string
         const { hand, ...moved } = json.soundFollows ? following(json as InTime, [{ at: at!, by }], parts.edits.scenes[OVER]) : ({} as ReturnType<typeof following>)
         nextParts = kept || hand ? { ...parts.edits, scenes: { ...parts.edits.scenes, ...(kept && { [editKey(page)]: kept }), ...(hand && { [OVER]: hand }) } } : undefined
         const heard = moved.audio ?? audio
-        const next = { ...json, ...moved, scenes: scenes.map((s, i) => (i === index ? swapped.entry : s)), audio: swapVoice(heard, old, page, mine.seconds ? voices.get(mine.file) : undefined, scenes.some((s, i) => i !== index && fileOf(s) === old)) }
+        const stays = scenes.some((s, i) => i !== index && fileOf(s) === old)
+        const next = { ...json, ...moved, scenes: scenes.map((s, i) => (i === index ? swapped.entry : s)), audio: it ? sameVoice(heard, old, page, stays) : swapVoice(heard, old, page, mine.seconds ? voices.get(mine.file) : undefined, stays) }
         openable(dir, next)
         before = { [PROJECT]: json, ...(nextParts && { [EDITS]: parts.edits }) }
         after = { [PROJECT]: next, ...(nextParts && { [EDITS]: nextParts }) }
         return next
       }, undefined, { write: async () => void (nextParts && (await writeParts(dir, nextParts, parts.text))) })
-      list?.add('Swap clip', before, after)
+      list?.add(it ?? 'Swap clip', before, after)
       return { shorter: by < -0.001 }
     } catch (e) {
       if (page) await rm(join(dir, page), { force: true, maxRetries: 5 }).catch(() => {}) // written a moment ago, and in no film

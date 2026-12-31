@@ -1,0 +1,25 @@
+What cuts out the speaker in KapeCut
+
+For "Cut out the speaker" KapeCut fetches these once into its own folder, when it is first asked for. They run on this computer only: no
+picture leaves it. None of them is part of KapeCut, and KapeCut changes nothing in them.
+
+ONNX Runtime Web 1.31.1   https://github.com/microsoft/onnxruntime, as given out by https://www.npmjs.com/package/onnxruntime-web
+                          Copyright (c) Microsoft Corporation. MIT License, below. What others wrote in it is named in its
+                          ThirdPartyNotices.txt: https://github.com/microsoft/onnxruntime/blob/v1.31.1/ThirdPartyNotices.txt
+PP-MattingV2              https://github.com/PaddlePaddle/PaddleSeg/tree/release/2.9/Matting, the model "ppmattingv2-stdc1-human_512", as
+                          converted to the ONNX format by https://huggingface.co/t04glovern/ppmattingv2-human-onnx
+                          Copyright (c) PaddlePaddle Authors. Apache License, Version 2.0: APACHE-2.0.txt beside this file
+
+MIT License
+
+Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the
+"Software"), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish,
+distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to
+the following conditions:
+
+The above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF
+MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR
+ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE
+SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.

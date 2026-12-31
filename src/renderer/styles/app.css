@@ -32,6 +32,7 @@
 @import '../style/pack.css';
 @import '../effects/effects.css';
 @import '../video-tools/video-tools.css';
+@import '../cut-out/cut-out.css';
 @import '../panels/panels.css';
 @import '../controls/controls.css';
 @import '../zone/zone.css';

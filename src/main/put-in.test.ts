@@ -1,9 +1,9 @@
-import { existsSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { ownPage, withAddress } from './own-page'
-import { openUndoList, putIn, takeStep } from './project-files'
+import { openUndoList, putIn, swapClip, takeStep } from './project-files'
 
 const HELPER = resolve('skills/kapecut/kc-parts.js')
 const NONE = new Map<string, string>()
@@ -101,4 +101,34 @@ describe('the page of a clip or a photo', () => {
     const other = Buffer.from('<script>const FILE = "a"\nkcVideo(FILE)</script>\xff', 'latin1')
     expect(withAddress(other)).toBe(other)
   })
+})
+
+it('shows a clip without what is behind its speaker, and with it again: its voice and every hand edit stay', async () => {
+  const dir = project(START)
+  await putIn(dir, { mine: [beach], index: 0, at: 0 }, new Map([['beach.mp4', 'beach.voice.flac']]), HELPER)
+  const film = read(dir)
+  film.scenes = [{ file: 'beach.html', from: 1, to: 4, speed: 1.5 }]
+  film.audio[0] = { ...film.audio[0], volume: 0.4, muted: true, paced: true }
+  writeFileSync(join(dir, 'project.json'), JSON.stringify(film))
+  const edits = { version: 1, scenes: { 'beach.html': { clip: { zoom: 2, x: 10 }, ground: { opacity: 0 } } } }
+  writeFileSync(join(dir, 'edits.json'), JSON.stringify(edits))
+  openUndoList(dir)
+
+  mkdirSync(join(dir, 'footage'))
+  writeFileSync(join(dir, 'footage/beach.cut-out.webm'), 'x')
+  const cut = { file: 'footage/beach.cut-out.webm', from: 0.5, to: 4.5 }
+  const swap = (page: string, mine: object, same: string) => swapClip(dir, { mine, index: 0, page, was: { w: 1920, h: 1080, seconds: 6, photo: false }, at: 2, same }, NONE)
+  await swap('beach.html', { ...beach, cut }, 'Cut out the speaker')
+  const now = read(dir)
+  const page = now.scenes[0].file
+  expect(page).not.toBe('beach.html')
+  expect(now).toEqual({ ...film, scenes: [{ ...film.scenes[0], file: page }], audio: [{ ...film.audio[0], scene: page }] })
+  expect(JSON.parse(readFileSync(join(dir, 'edits.json'), 'utf8')).scenes[page]).toEqual(edits.scenes['beach.html'])
+  expect(readFileSync(join(dir, page), 'utf8')).toContain(`window.CLIP.cut = { file: "${cut.file}", from: 0.5, to: 4.5 }`)
+  expect(readFileSync(join(dir, 'beach.html'), 'utf8')).not.toContain('CLIP.cut')
+
+  await swap(page, beach, 'Put the background back')
+  const back = read(dir)
+  expect(readFileSync(join(dir, back.scenes[0].file), 'utf8')).not.toContain('CLIP.cut')
+  expect(back.audio).toEqual([{ ...film.audio[0], scene: back.scenes[0].file }])
 })
