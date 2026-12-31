@@ -60,7 +60,7 @@ export default function readyEnv() {
   mkdirSync(bin)
   // First on PATH, so no launch asks the user's real ones about their sign-in (Settings does, #112). Signed out: an empty .cmd
   // would answer every question with yes on Windows, and Start then runs it.
-  for (const agent of ['codex', 'claude'])
+  for (const agent of ['codex', 'claude', 'agy'])
     writeFileSync(join(bin, process.platform === 'win32' ? `${agent}.cmd` : agent), process.platform === 'win32' ? '@exit /b 1\r\n' : '#!/bin/sh\nexit 1\n', { mode: 0o755 })
   process.env.USERPROFILE = process.env.HOME = home
   process.env.PATH = bin + delimiter + (process.env.PATH ?? '')

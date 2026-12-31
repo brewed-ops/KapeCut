@@ -1,12 +1,17 @@
-import { app, BrowserWindow, clipboard, dialog, Menu, nativeTheme, net, powerMonitor, protocol, shell, type WebContents } from 'electron'
+import { app, BrowserWindow, clipboard, dialog, Menu, nativeImage, nativeTheme, net, powerMonitor, protocol, safeStorage, shell, type WebContents } from 'electron'
 import { existsSync, realpathSync, rmSync, statSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { join, resolve, sep } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { handleAgent } from './agent-bridge'
+import { agyLives } from './agents'
 import { waitingAsk } from './film/files'
 import { askPage } from './film/page'
 import { handleConnect } from './connect-bridge'
+import { tryKey, type Fetch } from './key/chat'
+import { toolsFor } from './key/files'
+import { keyStore } from './key/store'
+import { keyWindow } from './key/window'
 import { answerInStep, APP_URL, handle, isAppPage, tell } from './app-sender'
 import { handleAhead } from './ahead-window'
 import { fileUnder } from './file-under'
@@ -220,6 +225,16 @@ function handleVideoTools() {
   })
 }
 
+/** A picture as an AI by API key gets it: no larger than it can make use of, as each is paid for by its size. */
+function shrink(data: Buffer, type: string) {
+  const image = nativeImage.createFromBuffer(data) // PNG and JPEG only
+  const { width, height } = image.getSize()
+  const by = 1568 / Math.max(width, height)
+  if (image.isEmpty() || (by >= 1 && data.length < 2 ** 20)) return null
+  const small = by < 1 ? image.resize({ width: Math.round(width * by), height: Math.round(height * by) }) : image
+  return type === 'image/png' ? small.toPNG() : small.toJPEG(85)
+}
+
 const decoded = (path: string) => {
   try {
     return decodeURIComponent(path)
@@ -387,6 +402,7 @@ app.whenReady().then(async () => {
   handleExport(() => projectDir, () => setMenu(shown)) // Reload is off while one runs
   let settings = readSettings(settingsFile())
   makersFirst(settings.renewed)
+  agyLives(join(app.getPath('userData'), 'google'))
   // e2e and shots set KAPECUT_GUIDE_SEEN=1 (scripts/ready-env.mjs): every launch has a fresh profile, so the Guide
   // would open over the editor in each; guide.e2e.ts clears it to test the first launch.
   handle('settings:get', () => ({ ...settings, guideSeen: settings.guideSeen || switches.KAPECUT_GUIDE_SEEN === '1', ...(switches.KAPECUT_HIDDEN === '1' && switches.KAPECUT_CREW_SOUNDS !== '1' && { hushed: true as const }) })) // hushed: a hidden run is never heard
@@ -523,7 +539,15 @@ app.whenReady().then(async () => {
     fileOf: (file) => projectFile(`/${file.split('/').map(encodeURIComponent).join('/')}`),
   })
   const page = askPage(win.webContents, () => agent?.stopping(), exporting)
+  const keys = keyStore(join(app.getPath('userData'), 'api-key.json'), {
+    // Linux without a key store has only a fixed password, which is as good as plain text.
+    ready: async () => (await safeStorage.isAsyncEncryptionAvailable()) && (process.platform !== 'linux' || safeStorage.getSelectedStorageBackend() !== 'basic_text'),
+    seal: (text) => safeStorage.encryptStringAsync(text),
+    open: async (sealed) => (await safeStorage.decryptStringAsync(sealed)).result,
+  })
+  const reach: Fetch = (url, init) => ownSession().fetch(url, init)
   agent = handleAgent({
+    key: { has: () => !!keys.info(), get: keys.get, fetch: reach, shrink },
     project: () => projectDir,
     data: app.getPath('userData'),
     reads: [SKILL_FROM],
@@ -542,11 +566,24 @@ app.whenReady().then(async () => {
     edited: () => tell(contents, 'fileSaved', savedNews('edits.json', 'ai')!),
   })
   studying = handleStudy({ project: () => projectDir, agents: agent, tell: (study) => tell(contents, 'study:news', study), tools: (signal) => (void words.want(), tools.ready(signal)) })
+  const pick = (agent?: Settings['agent']) => save({ ...settings, agent }).catch((e) => console.error('[kapecut] could not save which AI is used:', e))
+  const keyIn = keyWindow({
+    over: win,
+    hidden,
+    dev: switches.ELECTRON_RENDERER_URL,
+    theme: () => settings.theme,
+    ground: () => ground(settings.theme, nativeTheme.shouldUseDarkColors),
+    file: serve,
+    store: keys,
+    try: (service, sees) => tryKey(service, toolsFor(false), sees, reach, AbortSignal.timeout(3 * 60_000)),
+    dropped: async () => settings.agent === 'key' && (await pick()),
+  })
   connecting = handleConnect({
     picked: () => settings.agent,
-    pick: (agent) => save({ ...settings, agent }).catch((e) => console.error('[kapecut] could not save which AI is used:', e)),
+    pick,
     renewed: (renewed) => save({ ...settings, renewed }).catch((e) => console.error('[kapecut] could not save which AI was renewed:', e)),
     online: () => net.isOnline(),
+    key: { info: keys.info, window: keyIn },
     tell: (p) => tell(contents, 'connect:progress', p),
     done: () => hidden || win.isDestroyed() || (win.show(), app.focus({ steal: true })),
   })

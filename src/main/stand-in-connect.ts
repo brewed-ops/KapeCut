@@ -1,6 +1,6 @@
 import { chmodSync, mkdirSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
-import type { AgentName } from './agents'
+import type { ProgramName } from './agents'
 
 /**
  * A computer for the tests of Connect your AI (#112), all under root: a home, a bin for PATH and a stand-in of the maker's
@@ -19,6 +19,7 @@ export function standInComputer(root: string) {
   }
   put(join(root, 'made'), 'claude')
   put(join(root, 'made'), 'codex')
+  put(join(root, 'made'), 'agy')
   const curl = `#!/bin/sh
 for last; do :; done
 echo "curl $last" >> "$STAND_IN_HOME/calls.txt"
@@ -28,15 +29,16 @@ case "$how" in
   blocked) echo "echo 'mkdir: Permission denied' >&2; exit 1"; exit 0 ;;
   broken) echo "echo hello; exit 0"; exit 0 ;;
 esac
-case "$last" in *claude*) agent=claude ;; *) agent=codex ;; esac
+case "$last" in *claude*) agent=claude ;; *antigravity*) agent=agy ;; *) agent=codex ;; esac
 cat <<SCRIPT
 echo "==> Downloading Codex CLI"
 mkdir -p "\\$HOME/.local/bin" "\\$HOME/.claude/downloads"
-if [ $agent = claude ]; then at="\\$HOME/.claude/downloads/x"; else at="\\$TMPDIR/x"; fi
+mkdir -p "\\$HOME/.cache/antigravity/staging"
+if [ $agent = agy ]; then at="\\$HOME/.cache/antigravity/staging/x"; elif [ $agent = claude ]; then at="\\$HOME/.claude/downloads/x"; else at="\\$TMPDIR/x"; fi
 head -c 3000000 /dev/zero > "\\$at"
 while [ "$how" = slow ] && [ ! -f "$STAND_IN_HOME/go-on.txt" ]; do sleep 0.1; done
 sleep 0.4
-if [ $agent = claude ]; then echo "Setting up Claude Code..."; else echo "==> Installing standalone package to x"; fi
+if [ $agent = agy ]; then echo "✓ Download complete and checksum verified."; elif [ $agent = claude ]; then echo "Setting up Claude Code..."; else echo "==> Installing standalone package to x"; fi
 echo "\\$CODEX_NON_INTERACTIVE" > "$STAND_IN_HOME/quiet.txt"
 rm "\\$at"
 cp "${join(root, 'made')}/$agent" "\\$HOME/.local/bin/$agent"
@@ -52,7 +54,7 @@ $how = if (Test-Path -LiteralPath "$home_/how-install.txt") { [IO.File]::ReadAll
 if ($how -eq 'offline') { throw "The remote name could not be resolved: 'example.com'" }
 if ($how -eq 'blocked') { return "throw 'This program is blocked by group policy.'" }
 if ($how -eq 'broken') { return "'hello'" }
-$env:STAND_IN_AGENT = if ($url -like '*claude*') { 'claude' } else { 'codex' }
+$env:STAND_IN_AGENT = if ($url -like '*claude*') { 'claude' } elseif ($url -like '*antigravity*') { 'agy' } else { 'codex' }
 [IO.File]::ReadAllText('${made}/install.ps1')
 `
   const install = `$agent = $env:STAND_IN_AGENT
@@ -63,7 +65,7 @@ $at = if ($agent -eq 'claude') { "$env:USERPROFILE/.claude/downloads/x" } else {
 [IO.File]::WriteAllBytes($at, (New-Object byte[] 3000000))
 while ((Test-Path -LiteralPath "$home_/how-install.txt") -and -not (Test-Path -LiteralPath "$home_/go-on.txt")) { Start-Sleep -Milliseconds 100 }
 Start-Sleep -Milliseconds 400
-if ($agent -eq 'claude') { 'Setting up Claude Code...' } else { '==> Installing standalone package to x' }
+if ($agent -eq 'claude') { 'Setting up Claude Code...' } elseif ($agent -eq 'agy') { 'Antigravity CLI binary placed successfully' } else { '==> Installing standalone package to x' }
 [IO.File]::WriteAllText("$home_/quiet.txt", $env:CODEX_NON_INTERACTIVE)
 Remove-Item -LiteralPath $at
 Copy-Item '${made}/made/*' "$env:USERPROFILE/.local/bin" -Include "$agent*"
@@ -77,8 +79,8 @@ Copy-Item '${made}/made/*' "$env:USERPROFILE/.local/bin" -Include "$agent*"
     /** Windows: goes before the maker's line. */
     web: `function Invoke-RestMethod { & '${made}/fetched.ps1' $args[0] }; `,
     /** The program, there before KapeCut looks. opencode: an Agent it does not start itself, for the Setup window. */
-    has: (agent: AgentName | 'opencode') => put(bin, agent),
-    signedIn: (agent: AgentName, plan = 'plus') => writeFileSync(join(home, `${agent}-signed-in.txt`), plan),
+    has: (agent: ProgramName | 'opencode') => put(bin, agent),
+    signedIn: (agent: ProgramName, plan = 'plus') => writeFileSync(join(home, `${agent}-signed-in.txt`), plan),
     /** how-install: offline, blocked, broken, slow. how-login: offline, refused, browser. go-on, page-done: lets a waiting one go on. codex-version: what it says it is. */
     set: (name: 'how-install' | 'how-login' | 'go-on' | 'page-done' | 'codex-version', to: string) => writeFileSync(join(home, `${name}.txt`), to),
   }

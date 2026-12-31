@@ -1,7 +1,7 @@
 # KapeCut
 
 **A video editor where your own AI makes the film.** You say what your video is about, or drop in a video you like.
-Your AI (ChatGPT or Claude, with your own account) builds it part by part while you watch. You ask for changes in plain
+Your AI (ChatGPT, Claude or another, with your own account) builds it part by part while you watch. You ask for changes in plain
 words, move things by hand, and export an MP4. No AI image or video model: every picture is drawn by code.
 
 [![Moving preview: in the KapeCut window, dozens of small named arrows carry clips onto the Timeline and pictures into the viewer, until the finished film bursts out over the whole window](docs/media/kapecut-replay.webp)](docs/media/kapecut-replay.mp4)
@@ -84,12 +84,20 @@ Captions from what you say in your clips and voice recordings need one more down
 first, and gets nothing when you say no. It listens on your computer, so the sound stays there. Your AI gets
 the words as text, still pictures from your clips, and your photos and logo.
 
-Your film is made by your own AI: ChatGPT or Claude. KapeCut gets what it needs from its maker when you first press **Start**,
-and opens the sign-in page. Claude needs a paid plan; with ChatGPT a free account may be enough. What your AI does counts
-towards your plan. The name beside **Start** and **Ask** says which one is in use, as **Settings > General** does, **Settings > Setup** lists everything KapeCut looks for.
+Your film is made by your own AI. You pick it when you first press **Start**:
 
-When KapeCut starts your AI, Claude, and ChatGPT on a Mac, can read the Project and what they need to work, but not the rest of your home
-folder. ChatGPT on Windows, or through a Codex older than 0.138, can read every file you can, so open only Projects from people you trust
+- **ChatGPT, Claude** and **Google**: KapeCut gets what it needs from the maker and opens the sign-in page. Claude needs a paid
+  plan; with ChatGPT a free account may be enough. What your AI does counts towards your plan. Google decides what is allowed with a Google account,
+  and may use what you send to improve its products. What you set up in Google's Antigravity yourself (hooks, servers, rules) stays out of KapeCut.
+- **Use an API key**: DeepSeek, Gemini, OpenRouter, Grok, or any other service that speaks the same language as OpenAI's chat completions, also one on
+  your own computer, like Ollama or LM Studio. You paste a key that you make on their website, and most are paid per use. Gemini has some free use, in which
+  Google may use what you send to improve its products. You type the key in a window of its own, which no film can read. It is kept encrypted by your system and goes to that service only. Where the
+  system cannot do that, KapeCut forgets it when you close it. Not every model sees pictures: KapeCut says so before you start.
+
+The name beside **Start** and **Ask** says which one is in use, as **Settings > General** does, **Settings > Setup** lists everything KapeCut looks for.
+
+When KapeCut starts your AI, Claude, Google, and ChatGPT on a Mac, can read the Project and what they need to work, but not the rest of your home
+folder. An AI with your API key gets files of the Project and KapeCut's instructions only, and runs no programs. ChatGPT on Windows, or through a Codex older than 0.138, can read every file you can, so open only Projects from people you trust
 ([the details](docs/adr/0024-what-a-project-and-the-ai-may-reach.md#what-the-ai-may-read)).
 
 ## Run from source
@@ -98,7 +106,8 @@ Needs:
 
 - Node 24, or 26 and newer (`npm ci` stops on any other: vitest skips Node 25)
 - ffmpeg 4.4 or newer on your PATH, with ffprobe, for the tests. The app itself fetches them when they are missing (not on Linux)
-- an AI: KapeCut starts [Claude Code](https://claude.com/claude-code) or Codex itself, and installs it on the first Start. Others
+- an AI: KapeCut starts [Claude Code](https://claude.com/claude-code), Codex or (not on Linux) Google's Antigravity CLI itself, and installs it on the
+  first Start, or works with [your API key](docs/adr/0028-an-ai-by-api-key-and-google.md). Others
   (OpenCode, Gemini CLI, Grok CLI, Cursor Agent) work as [your own AI program](#use-your-own-ai-program)
 - optional, for Claude Code: the KapeCut skill in `~/.claude/skills/kapecut` (KapeCut installs it for you, see below)
 - optional: Chrome or Edge (an AI program you start yourself checks each Scene with a still from it; Windows ships with Edge)

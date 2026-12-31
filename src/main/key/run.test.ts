@@ -1,0 +1,169 @@
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { afterEach, beforeEach, expect, test, vi } from 'vitest'
+import type { AgentAside, AgentEvent } from '../agents'
+import { says, standInChat, uses, type Reply } from '../stand-in-chat'
+import { Refused, tryKey, whyRefused, wordsOf } from './chat'
+import { runKey } from './run'
+import type { Service } from './store'
+
+const KEY = 'my-very-secret-key'
+let project: string
+let service: Service
+let chat: Awaited<ReturnType<typeof standInChat>>
+let heard: AgentEvent[]
+let asides: AgentAside[]
+let pauses: number[]
+beforeEach(() => {
+  project = realpathSync.native(mkdtempSync(join(tmpdir(), 'kapecut-key-run-')))
+  mkdirSync(join(project, 'film'))
+  project = join(project, 'film')
+  ;(heard = []), (asides = []), (pauses = [])
+})
+afterEach(async () => {
+  await chat?.close()
+  rmSync(join(project, '..'), { recursive: true, force: true })
+})
+type Job = Partial<Parameters<typeof runKey>[0]>
+const serve = async (reply: Reply[] | ((body: any, n: number) => Reply), more: Partial<Service> = {}) => {
+  chat = await standInChat(typeof reply === 'function' ? reply : (_b, n) => reply[Math.min(n, reply.length - 1)])
+  service = { service: 'deepseek', address: chat.address, model: 'deepseek-flash', sees: true, key: KEY, ...more }
+}
+const run = (o: Job = {}) => runKey({ service, project, reads: [], text: 'Make a film', job: 'film', on: (e) => heard.push(e), aside: (a) => asides.push(a), fetch, pause: async (ms) => pauses.push(ms), ...o })
+const messages = (n = -1) => chat.asked.at(n)!.body.messages as any[]
+
+test('it writes a page, which is told while it is written, and ends with its words', async () => {
+  const page = `<p>${'one '.repeat(40)}</p>`
+  await serve([uses([['Write', { file_path: 'scene-1.html', content: page }], ['Read', { file_path: '../x' }]]), says('Your film is there.')])
+  expect(await run().ended).toEqual({ kind: 'done' })
+  expect(readFileSync(join(project, 'scene-1.html'), 'utf8')).toBe(page)
+  expect(heard).toEqual([{ kind: 'started' }, { kind: 'begins', what: 'writes', file: 'scene-1.html' }, { kind: 'does', what: 'writes', file: 'scene-1.html' }, { kind: 'does', what: 'reads', file: null }, { kind: 'says', text: 'Your film is there.' }, { kind: 'done' }])
+  expect(asides.flatMap((a) => (a.kind === 'types' ? [a.text] : [])).join('')).toBe(page)
+  expect(chat.asked[0]).toMatchObject({ url: '/v1/chat/completions', headers: { authorization: `Bearer ${KEY}` }, body: { model: 'deepseek-flash', stream: true } })
+  expect(messages().map((m) => m.role)).toEqual(['system', 'user', 'assistant', 'tool', 'tool'])
+  expect(messages()[4].content).toContain('closed to you')
+  expect(JSON.stringify(chat.asked.map((a) => a.body))).not.toContain(KEY)
+})
+test('what a service sends beside its answer goes back as it was: thoughts, and a signature on a call', async () => {
+  const first = uses([['Glob', { pattern: '*' }]], { reasoning_content: 'I look ' })
+  first.splice(1, 0, { choices: [{ delta: { reasoning_content: 'first.', reasoning_details: [{ type: 'a', data: '1' }] } }] }, { choices: [{ delta: { reasoning_details: [{ type: 'a', data: '2' }] } }] })
+  first[3].choices[0].delta.tool_calls[0].extra_content = { google: { thought_signature: 'c2ln' } }
+  await serve([first, says('Done')])
+  await run().ended
+  expect(messages()[2]).toEqual({ role: 'assistant', content: null, reasoning_content: 'I look first.', reasoning_details: [{ type: 'a', data: '1' }, { type: 'a', data: '2' }], tool_calls: [{ id: 'c0', type: 'function', function: { name: 'Glob', arguments: '{"pattern":"*"}' }, extra_content: { google: { thought_signature: 'c2ln' } } }] })
+  expect(asides).toContainEqual({ kind: 'thought', text: 'I look first.' })
+})
+test('pictures go after all the answers of its tools; a model that turns out not to see goes on without', async () => {
+  for (const f of ['a.png', 'b.jpg']) writeFileSync(join(project, f), f)
+  const open: Reply = uses([['Read', { file_path: 'a.png' }], ['Read', { file_path: 'b.jpg' }]])
+  await serve([open, { status: 400, body: { error: { message: 'This model does not support image input' } } }, says('Done')])
+  expect(await run().ended).toEqual({ kind: 'done' })
+  expect(messages(1).map((m) => m.role)).toEqual(['system', 'user', 'assistant', 'tool', 'tool', 'user'])
+  expect(messages(1)[5].content.slice(1).map((c: any) => c.image_url.url)).toEqual([`data:image/png;base64,${btoa('a.png')}`, `data:image/jpeg;base64,${btoa('b.jpg')}`])
+  expect(JSON.stringify(messages(2))).not.toContain('base64')
+  expect(messages(2)[5].content).toContain('cannot look')
+})
+test('busy, dropped and offline: it waits, says so and tries again', async () => {
+  let n = 0
+  await serve(() => ([{ status: 429, body: '{}', headers: { 'retry-after': '7' } }, { status: 503, body: 'x' }, (res) => (res.writeHead(200), res.write('data: {"choices":[{"delta":{"content":"half"}}]}\n\n'), setTimeout(() => res.destroy(), 20)), [{ error: { code: 502, message: 'Provider down' } }], says('Done')] as Reply[])[n++])
+  expect(await run().ended).toEqual({ kind: 'done' })
+  expect(pauses).toEqual([7000, 4000, 8000, 15_000])
+  expect(asides.flatMap((a) => (a.kind === 'waits' ? [a.why] : []))).toEqual(['busy', 'busy', 'offline', 'busy'])
+  await chat.close()
+  expect(await run().ended).toMatchObject({ kind: 'failed', reason: 'offline', message: expect.stringContaining('DeepSeek could not be reached') })
+})
+test('each no of a service ends the run in words for the user, and never with the key in them', async () => {
+  const google = [{ error: { code: 400, message: `Please pass a valid API key ${KEY}`, status: 'INVALID_ARGUMENT' } }]
+  const cases: [number, unknown, object][] = [
+    [401, { error: { message: 'Authentication Fails' } }, { kind: 'needs-sign-in' }],
+    [400, google, { kind: 'needs-sign-in' }],
+    [400, { code: 'invalid-argument', error: 'Incorrect API key provided: ab***' }, { kind: 'needs-sign-in' }],
+    [402, { error: { message: 'Insufficient Balance' } }, { kind: 'plan-used-up', message: expect.stringContaining('no credit left at DeepSeek') }],
+    [429, { error: { message: 'Quota exceeded for metric: GenerateRequestsPerDayPerProject' } }, { kind: 'plan-used-up', message: expect.stringContaining('for now') }],
+    [404, { error: { message: 'The model `x` does not exist' } }, { kind: 'failed', reason: 'settings' }],
+    [400, { error: `Something else ${KEY}` }, { kind: 'failed', reason: 'crashed', detail: 'Something else [hidden]' }],
+  ]
+  for (const [status, body, end] of cases) {
+    await serve([{ status, body }])
+    const got = await run().ended
+    expect(got, String(status)).toMatchObject(end)
+    expect(JSON.stringify([got, heard, asides])).not.toContain(KEY)
+    expect(chat.asked.length).toBe(1) // no second try with a key that is refused
+    await chat.close()
+  }
+})
+test('a call that is no whole JSON is told to the model, which goes on; so is an answer that was cut off', async () => {
+  const cut = uses([['Write', '{"file_path":"a.html","content":"<p>']])
+  cut.at(-1)!.choices[0].finish_reason = 'length'
+  const half = says('I will')
+  half.at(-1)!.choices[0].finish_reason = 'length'
+  await serve([cut, half, says(''), says('Done')])
+  expect(await run().ended).toEqual({ kind: 'done' })
+  expect(existsSync(join(project, 'a.html'))).toBe(false)
+  expect(messages(1)[2].tool_calls[0].function.arguments).toBe('{}')
+  expect(messages(1)[3].content).toContain('cut off')
+  expect(messages(2).at(-1)).toEqual({ role: 'user', content: 'You were cut off. Go on where you were.' })
+  expect(chat.asked.length).toBe(4)
+})
+test('too much for the model: the oldest files go out and it goes on; when that is no help it says so', async () => {
+  writeFileSync(join(project, 'long.txt'), 'word '.repeat(1000))
+  const long: Reply = { status: 400, body: { error: { message: 'This model’s maximum context length is 1000 tokens' } } }
+  await serve([uses([['Read', { file_path: 'long.txt' }]]), long, long, says('Done')])
+  expect(await run().ended).toEqual({ kind: 'done' })
+  expect(messages(2)[3].content).toContain('word word')
+  expect(messages(3)[3].content).toContain('Taken out')
+  await chat.close()
+  await serve([long])
+  expect(await run().ended).toMatchObject({ kind: 'failed', reason: 'settings', message: expect.stringContaining('too much at once') })
+})
+test('Stop ends it at once, in an answer and in a wait, and nothing is heard after', async () => {
+  await serve([(res) => (res.writeHead(200), res.write('data: {"choices":[{"delta":{"content":"x"}}]}\n\n'))])
+  const first = run()
+  await vi.waitFor(() => expect(chat.asked.length).toBe(1))
+  await first.stop()
+  expect(await first.ended).toMatchObject({ kind: 'failed', reason: 'stopped' })
+  await chat.close()
+  await serve([{ status: 503, body: '' }])
+  const second = run({ pause: undefined })
+  await vi.waitFor(() => expect(asides.at(-1)).toEqual({ kind: 'waits', why: 'busy' }))
+  await second.stop()
+  expect(heard.at(-1)).toMatchObject({ reason: 'stopped' })
+})
+test('one that never stops working is stopped', async () => {
+  await serve([uses([['Glob', { pattern: '*' }]])])
+  expect(await run().ended).toMatchObject({ kind: 'failed', reason: 'crashed' })
+  expect(chat.asked.length).toBe(250)
+})
+test('the key is not sent on to another address', async () => {
+  const other = await standInChat(() => says('Done'))
+  await serve([{ status: 307, body: '', headers: { location: `${other.address}/chat/completions` } }])
+  expect(await run().ended).toMatchObject({ reason: 'offline' })
+  expect(other.asked).toEqual([])
+  await other.close()
+})
+test('trying a key finds out why it is not taken and, when nobody knows, whether the model sees', async () => {
+  const trying = (sees: boolean | null) => tryKey(service, ['tools'], sees, fetch, new AbortController().signal)
+  await serve([says('yes'), says('Red.'), says('yes'), says('I cannot tell'), says('yes'), { status: 400, body: { error: { message: 'invalid content type: image_url' } } }], { key: '' })
+  expect([await trying(null), await trying(null), await trying(null)]).toEqual([{ sees: true }, { sees: false }, { sees: false }])
+  expect(chat.asked[0].headers.authorization).toBeUndefined()
+  expect(chat.asked.map((a) => !!a.body.tools)).toEqual([true, false, true, false, true, false])
+  await chat.close()
+  await serve([says('yes')])
+  expect([await trying(true), chat.asked.length]).toEqual([{ sees: true }, 1])
+  await chat.close()
+  await serve([{ status: 401, body: {} }])
+  await expect(trying(true)).rejects.toEqual(new Refused('key'))
+})
+test('what a service means by its words', () => {
+  const why = (status: number, error: unknown) => whyRefused(status, wordsOf(JSON.stringify({ error })))
+  expect(why(404, { message: 'No endpoints found that support tool use' })).toBe('tools')
+  expect(why(400, { message: 'registry.ollama.ai/library/x does not support tools' })).toBe('tools')
+  expect(why(404, { message: 'No endpoints found that support image input' })).toBe('pictures')
+  expect(why(429, { message: 'You exceeded your current quota, please check your plan and billing details' })).toBe('busy')
+  expect(why(429, { message: 'x', code: 'insufficient_quota' })).toBe('credit')
+  expect(why(403, { message: 'Your API key was reported as leaked' })).toBe('key')
+  expect(why(400, { message: 'model `x` is invalid' })).toBe('model')
+  expect(why(418, 'odd')).toBe('unknown')
+  expect(wordsOf('<html><b>Bad</b> gateway</html>')).toBe('Bad gateway')
+})

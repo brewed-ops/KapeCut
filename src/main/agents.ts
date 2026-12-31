@@ -1,5 +1,5 @@
 import type { SpawnOptions } from 'node:child_process'
-import { existsSync, readdirSync, realpathSync } from 'node:fs'
+import { existsSync, mkdirSync, readdirSync, realpathSync, writeFileSync } from 'node:fs'
 import { dirname, join, posix, relative, sep, win32 } from 'node:path'
 import type { Os } from '../renderer/setup/setup'
 import { inside } from './file-under'
@@ -8,7 +8,11 @@ import { jsonStrings } from './json-strings'
 // The Agents KapeCut can start itself (ADR 0016): how each is started, and what its stream of JSON lines says as the few
 // events of our own. Nothing here runs anything; agent-run.ts does.
 
-export const RUNNABLE = ['claude', 'codex'] as const
+/** Those with a program of their maker. agy: Google's Antigravity CLI, not on Linux (ADR 0028). */
+export const PROGRAMS = ['claude', 'codex', 'agy'] as const
+export type ProgramName = (typeof PROGRAMS)[number]
+/** key: KapeCut's own small agent, for a service the user has an API key of (ADR 0028). */
+export const RUNNABLE = [...PROGRAMS, 'key'] as const
 export type AgentName = (typeof RUNNABLE)[number]
 
 /**
@@ -40,7 +44,7 @@ export type Heard = AgentEvent
 export type End = Extract<AgentEvent, { kind: 'needs-sign-in' | 'plan-used-up' | 'done' | 'failed' }>
 
 /** The names the user knows them by. */
-export const CALLED: Record<AgentName, string> = { claude: 'Claude', codex: 'ChatGPT' }
+export const CALLED: Record<AgentName, string> = { claude: 'Claude', codex: 'ChatGPT', agy: 'Google', key: 'Your AI' }
 
 export const failed = (agent: AgentName, reason: Failure, detail?: string): End => {
   const name = CALLED[agent]
@@ -57,10 +61,10 @@ export const failed = (agent: AgentName, reason: Failure, detail?: string): End 
   return { kind: 'failed', reason, message, detail }
 }
 
-const SIGN_IN = /not logged in|\/login\b|(log|sign) ?in again|login (has )?expired|failed to authenticate|authentication_failed|invalid (api key|authentication)|\b401\b|oauth (token|session)/i
-const PLAN = /hit your .*(limit|cap|budget)|(?<!not your )usage limit|out of credits|credit balance|quota exceeded|spend (limit|cap)|exceeds your group.s budget/i
+const SIGN_IN = /not logged in|\/login\b|(log|sign) ?in again|login (has )?expired|failed to authenticate|authentication_failed|authentication (required|failed)|invalid (api key|authentication)|\b401\b|oauth (token|session)/i
+const PLAN = /hit your .*(limit|cap|budget)|(?<!not your )usage limit|out of credits|credit balance|quota (limit )?(exceeded|reached|exhausted)|out of quota|RESOURCE_EXHAUSTED|spend (limit|cap)|exceeds your group.s budget/i
 const WRONG_PLAN = /to use codex with your chatgpt plan|upgrade to (plus|pro)\b|not have access to claude|claude code access has not been granted/i
-const OLD = /unknown option|unexpected argument|unrecognized (option|subcommand)|invalid value .* for '--/i
+const OLD = /unknown option|unknown agent|flags? provided but not defined|unexpected argument|unrecognized (option|subcommand)|invalid value .* for '--/i
 const SETTINGS = /\bhooks?\b|\b(error|invalid|failed|cannot|can.t|could not|required|denied|blocked|refused)\b.*\b(settings|config(uration)?|managed|policy|requirements|sandbox)\b/i
 export const OFFLINE = /unable to connect|ENOTFOUND|ECONNREFUSED|ETIMEDOUT|EAI_AGAIN|error sending request|stream disconnected|waiting for network|network is unreachable/i
 
@@ -99,6 +103,8 @@ const list = (v: unknown): unknown[] => (Array.isArray(v) ? v : [])
 const str = (v: unknown) => (typeof v === 'string' ? v : '')
 
 const TOOLS: Record<string, 'reads' | 'writes' | 'runs'> = { Read: 'reads', Glob: 'reads', Grep: 'reads', Write: 'writes', Edit: 'writes', NotebookEdit: 'writes', Bash: 'runs', PowerShell: 'runs' }
+
+const AGY_TOOLS: typeof TOOLS = { read_file: 'reads', write_file: 'writes', edit_file: 'writes' }
 
 const MOST_THOUGHT = 2000
 /** What a command is for, when the Agent said so in plain words: nothing with a path, a flag or a piece of code in it. */
@@ -212,7 +218,29 @@ export function reader(agent: AgentName, project: string, aside: (a: AgentAside)
     if (item.type === 'file_change') return list(item.changes).map((c) => ({ kind: 'does', what: 'writes', file: inProject(obj(c).path) }))
     return []
   }
-  const read = { claude, codex }[agent]
+  const saying = new Map<unknown, string>() // an answer comes in pieces, by the number of its step
+  const agy = (line: Any): Heard[] => {
+    if (line.event === 'init') return [{ kind: 'started' }]
+    if (line.event === 'result') {
+      const { status, error } = obj(line.result)
+      return [status === 'SUCCESS' ? { kind: 'done' } : meaning('agy', str(error))]
+    }
+    if (line.event !== 'step_update') return []
+    const { step_index, state, step_type, tool_name, tool_info, text_delta } = obj(line.step_update)
+    if (step_type === 'agent_response') {
+      const text = (saying.get(step_index) ?? '') + str(text_delta)
+      if (state !== 'DONE') return void saying.set(step_index, text), []
+      saying.delete(step_index)
+      return says(text)
+    }
+    if (state !== 'ACTIVE') aside({ kind: 'thinks' }) // what it had in hand is done
+    const what = step_type === 'tool' && Object.hasOwn(AGY_TOOLS, str(tool_name)) && AGY_TOOLS[tool_name]
+    if (!what) return []
+    const file = inProject(obj(obj(tool_info).parameters).Path)
+    if (what === 'writes') return state === 'DONE' ? [{ kind: 'does', what, file }] : state === 'ACTIVE' && file ? [{ kind: 'begins', what, file }] : []
+    return state === 'ACTIVE' ? [{ kind: 'does', what, file }] : []
+  }
+  const read = { claude, codex, agy, key: claude }[agent] // ours speaks as Claude does
   return (line) => read(obj(line))
 }
 
@@ -222,12 +250,13 @@ export function reader(agent: AgentName, project: string, aside: (a: AgentAside)
  * elsewhere. Their sign-in stays. job 'study' (#117): it looks at pictures of somebody else's video and writes what it sees, so it gets
  * what that takes and no more. limits: what Codex may reach, for a version that can be told (readsLimited).
  */
-export function agentArgs(agent: AgentName, os: Os, settings: string, job: 'film' | 'look' | 'ask' | 'study' = 'film', limits?: Reach): string[] {
+export function agentArgs(agent: ProgramName, os: Os, settings: string, job: 'film' | 'look' | 'ask' | 'study' = 'film', limits?: Reach): string[] {
   if (agent === 'claude') {
     // Claude has no sandbox on Windows, so no command there could be kept in the Project: file tools only.
     const tools = job === 'study' ? 'Read,Write' : `Read,Edit,Write,Glob,Grep${os === 'win' ? '' : ',Bash'}`
     return ['-p', '--output-format', 'stream-json', '--verbose', ...(job === 'study' ? [] : ['--include-partial-messages']), '--permission-mode', 'acceptEdits', '--tools', tools, '--setting-sources', '', '--settings', settings, '--strict-mcp-config', '--disable-slash-commands', '--no-chrome']
   }
+  if (agent === 'agy') return agyArgs(limits!, os)
   const config = [
     'approval_policy=never', // what the sandbox refuses stays refused: nobody is there to say yes
     // It has a temp folder of its own (agentEnv). A profile and --sandbox do not go together: with both, the profile is passed over.
@@ -241,6 +270,52 @@ export function agentArgs(agent: AgentName, os: Os, settings: string, job: 'film
     ...(job === 'ask' ? ['model_reasoning_effort=low'] : []), // a small change needs no long thought
   ]
   return ['exec', '--json', ...(limits ? [] : ['--sandbox', 'workspace-write']), '--skip-git-repo-check', '--ignore-user-config', '--ignore-rules', '--color', 'never', ...config.flatMap((c) => ['-c', c]), '-']
+}
+
+/**
+ * Google's program, tried with 1.6.6 (scripts/check-ai-reads.mjs). These settings are for the session: they take the place of the owner's rules, and
+ * its file is not touched. What is not named is asked about, and nobody is there to say yes. The mode is named as its own one, on a
+ * personal account, reads anywhere. It works in the temp folder of the run and the Project is named only here: a Project it is started in or is given with
+ * --add-dir has its own hooks and servers run (.agents/hooks.json), without a question. So nothing is written in the temp folder either.
+ */
+const GIT = ['.git', '.giT', '.gIt', '.gIT', '.Git', '.GiT', '.GIt', '.GIT'] // its rules mind capitals, the disk does not
+function agyArgs({ project, reads, tmp }: Reach, os: Os): string[] {
+  const permissions = {
+    allow: [`write_file(${project})`, ...reads.map((r) => `read_file(${r})`)],
+    deny: ['command(*)', 'unsandboxed(*)', 'mcp(*)', 'execute_url(*)', 'read_url(*)', ...[tmp, ...reads].map((r) => `write_file(${r})`), ...GIT.map((git) => `write_file(${(os === 'win' ? win32 : posix).join(project, git)})`)],
+  }
+  return ['--input-format', 'stream-json', '--output-format', 'stream-json', '--mode=accept-edits', '--settings', JSON.stringify({ permissions }), '--agent', AGENT, '--disable-slash-commands', '--no-server']
+}
+const AGENT = 'kapecut-files'
+let lives = ''
+/**
+ * The home folder Google's program gets, set once: a folder of KapeCut's own, so nothing of the owner's is in it: no hooks, servers, rules or settings. Off Windows it keeps
+ * the sign-in there too, in a file nobody else opens. In it is the agent it works as, with these three tools: no rule takes its web search or its helpers away.
+ */
+export function agyLives(home: string) {
+  const dir = join(home, '.gemini', 'config', 'agents')
+  mkdirSync(home, { recursive: true, mode: 0o700 })
+  mkdirSync(dir, { recursive: true })
+  writeFileSync(join(dir, `${AGENT}.md`), `---\nname: ${AGENT}\ndescription: Works on the files of one folder.\ntools:\n${Object.keys(AGY_TOOLS).map((t) => `  - ${t}\n`).join('')}---\nYou work on the files of one folder.\n`)
+  lives = home
+}
+/** Older than the one that was tried: what it does with these settings nobody knows. */
+export const agyOld = (version: string) => {
+  const [, ...is] = (/(\d+)\.(\d+)\.(\d+)/.exec(version) ?? []).map(Number)
+  const tried = [1, 6, 6]
+  const at = tried.findIndex((n, i) => n !== is[i])
+  return at >= 0 && !(is[at] > tried[at])
+}
+/** The second wall round it, a Mac's own: it starts no other program. */
+export const agyWall = (program: string, real: string) =>
+  `(version 1)(allow default)(deny process-exec*)(allow process-exec* ${[...new Set([program, real])].map((p) => `(literal ${JSON.stringify(p)})`).join(' ')})`
+/** One message to it. */
+export const agySays = (content: string) => `${JSON.stringify({ event: 'user', message: { content } })}\n`
+/** What it is told once it wanted a file that is closed to it: that ends its turn without a word, and it would leave the work there. null: it ended by itself. */
+export function agyGoesOn(line: unknown, project: string): string | null {
+  const { event, result } = obj(line)
+  const { status, response, denied_actions } = obj(result)
+  return event === 'result' && status === 'SUCCESS' && !str(response).trim() && list(denied_actions).length ? agySays(`That is closed to you. You can open files in ${project} only, by their full path. Go on with the work without it.`) : null
 }
 
 /**
@@ -345,7 +420,7 @@ const ITS = new RegExp(
   'i',
 )
 // Each Agent's own: a sign-in by key, a company's address, where it keeps its files. A cloud account goes along only when Claude is told to use it.
-const OWN: Record<AgentName, RegExp> = { claude: /^(ANTHROPIC|CLAUDE)_/i, codex: /^(OPENAI|CODEX)_/i }
+const OWN: Record<ProgramName, RegExp> = { claude: /^(ANTHROPIC|CLAUDE)_/i, codex: /^(OPENAI|CODEX)_/i, agy: /(?!)/ }
 const CLOUD: [flag: string, names: RegExp][] = [
   ['CLAUDE_CODE_USE_BEDROCK', /^AWS_/i],
   ['CLAUDE_CODE_USE_MANTLE', /^AWS_/i],
@@ -355,23 +430,29 @@ const CLOUD: [flag: string, names: RegExp][] = [
 // Those of a Claude session KapeCut itself was started from.
 const NOT_ITS = /^(CLAUDE_PID|CLAUDE_CODE_(ENTRYPOINT|EXECPATH|SESSION\w*|CHILD\w*|MESSAGING\w*|STARTER\w*))$/
 
-const clouds = (agent: AgentName, env: Env) => (agent === 'claude' ? CLOUD.filter(([flag]) => env[flag] && !/^(0|false)$/i.test(env[flag])).map(([, names]) => names) : [])
+const clouds = (agent: ProgramName, env: Env) => (agent === 'claude' ? CLOUD.filter(([flag]) => env[flag] && !/^(0|false)$/i.test(env[flag])).map(([, names]) => names) : [])
 
-export function itsEnv(agent: AgentName, env: Env): Env {
+const HOMES = /^(HOME|USERPROFILE|HOMEDRIVE|HOMEPATH|XDG_\w+)$/i
+export function itsEnv(agent: ProgramName, env: Env): Env {
   const names = [ITS, OWN[agent], ...clouds(agent, env)]
+  if (agent === 'agy') {
+    if (!lives) throw new Error('Google’s program has no home yet')
+    env = { ...Object.fromEntries(Object.entries(env).filter(([name]) => !HOMES.test(name))), HOME: lives, USERPROFILE: lives }
+  }
   return {
     ...Object.fromEntries(Object.entries(env).filter(([name]) => !NOT_ITS.test(name) && names.some((n) => n.test(name)))),
+    ...(agent === 'agy' && { AGY_CLI_DISABLE_AUTO_UPDATE: 'true', ...(process.platform !== 'win32' && { AGY_CLI_FORCE_FILE_TOKEN_STORAGE: '1' }) }), // a Mac's keychain is found by the home, Windows' own store is not
     NoDefaultCurrentDirectoryInExePath: '1', // Windows: a plain name is looked for on PATH only, never in the folder it works in, which is the Project
   }
 }
 
 /** The names an Agent signs in with, which its commands have no use for. */
-export const signInNames = (agent: AgentName, env: Env) =>
+export const signInNames = (agent: ProgramName, env: Env) =>
   Object.keys(itsEnv(agent, env)).filter((name) => (OWN[agent].test(name) && /KEY|TOKEN|SECRET|PASSWORD|HEADERS|CREDENTIAL/i.test(name)) || clouds(agent, env).some((n) => n.test(name)))
 
 /** tmp: a folder of this run alone, so what it needs beside the Project is not the whole temp folder. first: folders to
  *  look for programs in before the user's own, off Windows: a version manager's folder on PATH may be a link its commands cannot follow. */
-export const agentEnv = (agent: AgentName, env: Env, tmp: string, first: string[] = []): Env => ({
+export const agentEnv = (agent: ProgramName, env: Env, tmp: string, first: string[] = []): Env => ({
   ...itsEnv(agent, env),
   ...(first.length && { PATH: [...first, env.PATH].join(':') }),
   TMPDIR: tmp,

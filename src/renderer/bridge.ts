@@ -1,5 +1,5 @@
 import type { AgentNews } from '../main/agent-bridge'
-import type { AgentName } from '../main/agents'
+import type { AgentName, ProgramName } from '../main/agents'
 import type { Ask, Left, PageAsk } from './agent/film'
 import type { LookAt, LookJob } from './agent/look-job'
 import type { AheadAnswer, AheadAsk, AheadKept } from './viewer/ahead-job'
@@ -282,7 +282,9 @@ export type Bridge = {
     /** Asks each program whether it is signed in, so it takes a moment. */
     look(): Promise<Connected>
     /** Installs it when needed (renew: also when it is there, for the newest) and signs in. An earlier one still at work ends first, as 'stopped'. */
-    begin(agent: AgentName, again: boolean, renew: boolean): Promise<'ready' | Problem | 'stopped'>
+    begin(agent: ProgramName, again: boolean, renew: boolean): Promise<'ready' | Problem | 'stopped'>
+    /** Opens the API key's own window (ADR 0028) and resolves once it is closed: whether a key was taken. The key is typed there, and no page hears of it. refused: its service does not take the one there is. */
+    key(refused: boolean): Promise<boolean>
     /** Keeps the user's pick of one that is signed in. */
     use(agent: AgentName): Promise<void>
     stop(): Promise<void>

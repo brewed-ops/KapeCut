@@ -204,7 +204,7 @@ A Project folder opened before it has a Scene: no project.json yet, or one with 
 _Avoid_: empty project, new project
 
 **Agent**:
-The AI coding tool the user builds and fixes Scenes with: Claude Code, Codex, OpenCode or any other that can read and write files. The user presses a button and KapeCut starts Claude Code or Codex itself (a **Run**), or runs one beside KapeCut and pastes KapeCut's prompts into it ("Use my own AI program"). On screen it is always "your AI", and never "agent".
+The AI coding tool the user builds and fixes Scenes with: Claude Code, Codex, OpenCode or any other that can read and write files. The user presses a button and KapeCut starts Claude Code, Codex or Google's Antigravity CLI itself, or works with a model by the user's **API key** (a **Run**), or runs one beside KapeCut and pastes KapeCut's prompts into it ("Use my own AI program"). On screen it is always "your AI", and never "agent".
 _Avoid_: Claude (except for what only Claude Code has), AI, bot, model
 
 **Crew**:
@@ -212,11 +212,15 @@ The eight named cursors that show the Agent's work by job: scenes, layout, type,
 _Avoid_: agents, bots, swarm
 
 **Connect your AI**:
-The window that makes Claude Code or Codex ready for a **Run**: it installs it with its maker's own installer and opens its maker's sign-in page. Shown while the AI in use is not ready, or when both are and the user has not picked one yet. Which one is used is seen and changed beside Start, Study and Ask, and in Settings.
+The window that makes an Agent ready for a **Run**: it installs Claude Code, Codex or Google's program with its maker's own installer and opens its maker's sign-in page, or takes an **API key**. Shown while the AI in use is not ready, or when several are and the user has not picked one yet. Which one is used is seen and changed beside Start, Study and Ask, and in Settings.
 _Avoid_: login, authenticate; the Connect prompt is another thing
 
+**API key**:
+What the user makes at a service (DeepSeek, Gemini, OpenRouter, Grok or an address of their own) so that KapeCut can work with one of its models. It is typed in a window of its own. One is kept at a time, encrypted, with the one address it may be sent to (ADR 0028). On screen the Agent then has the service's name.
+_Avoid_: token, password, credentials
+
 **Run**:
-One job the Agent does because the user pressed a button: KapeCut starts the user's own Claude Code or Codex in the Project folder, hears what it does and can stop it (ADR 0016). One at a time. In the interface it is "your AI", "Claude" or "ChatGPT".
+One job the Agent does because the user pressed a button: KapeCut starts the user's own Agent for the Project folder, or asks the model of their API key, hears what it does and can stop it (ADR 0016). One at a time. In the interface it is "your AI" or its name: "Claude", "ChatGPT", "Google", "DeepSeek".
 _Avoid_: session, task, process
 
 **Show**:
