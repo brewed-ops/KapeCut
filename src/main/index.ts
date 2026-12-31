@@ -33,6 +33,7 @@ import { modelChoices } from './models'
 import { EDIT_ROLES, menuTemplate, type EditRole, type MenuModel } from './menu'
 import { addRecent, RECENT, recentProjects, removeRecent } from './recent-projects'
 import { handleHome } from './home/home-ipc'
+import { handleBrands } from './brand/brand-ipc'
 import { readActivity } from './activity-file'
 import { ACTIVITY } from '../renderer/crew/activity'
 import { ownNotesWrite, writeNoteImage, writeNotes } from './notes-files'
@@ -201,6 +202,9 @@ const templates = {
   own: join(app.getPath('userData'), 'templates'),
 }
 
+// The user's Brands (ADR 0041), beside them.
+const brands = handleBrands(join(app.getPath('userData'), 'brands'))
+
 /** For news that may come before there is a window. */
 const toPage = <C extends keyof News>(channel: C, ...news: News[C]) => {
   if (editor && !editor.isDestroyed()) tell(editor.webContents, channel, ...news)
@@ -288,6 +292,8 @@ async function serve(req: Request, dir = projectDir) {
   const { pathname, search, searchParams } = new URL(req.url)
   const template = serveTemplates(templates, pathname, req.headers.get('range')) ?? servePack(pathname)
   if (template) return template
+  const ofBrand = brands.serve(pathname)
+  if (ofBrand) return ofBrand
   const still = home?.stillFile(pathname)
   if (still) return net.fetch(pathToFileURL(still).href).catch(() => new Response('Not found', { status: 404 }))
   const devUrl = switches.ELECTRON_RENDERER_URL

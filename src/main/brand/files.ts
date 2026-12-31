@@ -1,0 +1,158 @@
+import { createHash } from 'node:crypto'
+import { copyFile, lstat, mkdir, readdir, readFile, rm, stat, writeFile } from 'node:fs/promises'
+import { join } from 'node:path'
+import { LIMITS, MOST_COLOURS, USES, type Brand, type BrandFont, type Logo } from '../../renderer/brand/brand'
+import { hex, LOOKS } from '../../renderer/captions/captions'
+import { plainLine } from '../../renderer/style/template'
+import { hiddenHome } from '../brief'
+import { fontName, kindOf, svgWhole } from '../footage-kinds'
+import { stillSvg } from '../hands/save'
+import { forgetCopied, markCopied, move, moveInto } from '../owned-writes'
+
+// The folder of one Brand (ADR 0041): brand.json and the files it names. The same in app data and in a film, and read by the same rules, as both can be changed by anyone.
+
+const CARD = 'brand.json'
+/** Where a film keeps its own copy. */
+export const FILM_BRAND = 'brand'
+const MAX_CARD = 64 * 1024
+/** The names KapeCut gives. The user's own name for a file is never part of a path. */
+export const FILE = /^(logo-[0-9a-f]{12}\.(png|jpg|webp|svg)|font-[0-9a-f]{12}\.(ttf|otf|woff2?))$/
+
+const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v)
+
+/** Checks what brand.json says, or will say. Throws in words for the user. */
+export function asBrand(json: unknown): Brand {
+  if (!isObject(json)) throw new Error('A Brand could not be read')
+  const name = plainLine(json.name, 60)
+  if (!name) throw new Error('A Brand needs a name')
+  const fileOf = (v: unknown, kind: string) => {
+    if (typeof v !== 'string' || !FILE.test(v) || !v.startsWith(kind)) throw new Error(`It names a ${kind} that is not its own`)
+    return v
+  }
+  const logo = (v: unknown): Logo => ({ file: fileOf(isObject(v) && v.file, 'logo'), clear: isObject(v) && v.clear === true })
+  const font = (v: unknown): BrandFont => {
+    if (!isObject(v) || typeof v.family !== 'string' || !/^[\p{L}\p{N} _-]{1,80}$/u.test(v.family)) throw new Error('A font has a name KapeCut cannot use')
+    return { family: v.family, ...(v.file !== undefined && { file: fileOf(v.file, 'font') }) }
+  }
+  const [logos, fonts, colours] = [isObject(json.logos) ? json.logos : {}, isObject(json.fonts) ? json.fonts : {}, json.colours]
+  if (!Array.isArray(colours)) throw new Error('Its colours could not be read')
+  if (colours.length > MOST_COLOURS) throw new Error(`A Brand has ${MOST_COLOURS} colours at most`)
+  const captions = json.captions
+  if (captions !== '' && !(typeof captions === 'string' && Object.hasOwn(LOOKS, captions))) throw new Error('KapeCut has no such look for captions')
+  return {
+    name,
+    logos: { ...(logos.dark !== undefined && { dark: logo(logos.dark) }), ...(logos.light !== undefined && { light: logo(logos.light) }) },
+    colours: colours.map((c) => {
+      const [value, use] = [hex(c?.hex), USES.find((u) => u === c?.use)]
+      if (!value || !use) throw new Error('A colour is # and six numbers or letters from a to f, like #ff5722')
+      return { hex: value, use }
+    }),
+    fonts: { headline: font(fonts.headline), text: font(fonts.text) },
+    captions: captions as Brand['captions'],
+  }
+}
+
+/** The files a Brand names. */
+export const filesOf = ({ logos, fonts }: Brand) => [...new Set([logos.dark?.file, logos.light?.file, fonts.headline.file, fonts.text.file].filter((f) => f !== undefined))]
+export const cardText = (brand: Brand) => JSON.stringify({ version: 1, ...brand }, null, 2) + '\n'
+
+async function readCard(dir: string) {
+  const found = await lstat(join(dir, CARD)).catch(() => null)
+  if (!found?.isFile()) throw new Error(`Its ${CARD} is missing`)
+  if (found.size > MAX_CARD) throw new Error(`Its ${CARD} is too big`)
+  return readFile(join(dir, CARD), 'utf8')
+}
+
+/** The Brand in a folder, whole. Throws what is wrong with it. */
+export async function readBrand(dir: string): Promise<Brand> {
+  const text = await readCard(dir)
+  let json: unknown
+  try {
+    json = JSON.parse(text)
+  } catch {}
+  if (!isObject(json)) throw new Error(`Its ${CARD} is damaged`)
+  if (json.version !== 1) throw new Error('It was made by a newer KapeCut')
+  const brand = asBrand(json)
+  for (const file of filesOf(brand)) if (!(await lstat(join(dir, file)).catch(() => null))?.isFile()) throw new Error(`Its ${file.startsWith('logo') ? 'logo' : 'font'} is missing`)
+  return brand
+}
+
+/** What a Brand that cannot be read is called: as its file still says it, or null. */
+export async function nameIn(dir: string) {
+  const said = /"name"\s*:\s*("(?:[^"\\]|\\.)*")/.exec(await readCard(dir).catch(() => ''))?.[1]
+  try {
+    return plainLine(JSON.parse(said ?? ''), 60) || null
+  } catch {
+    return null
+  }
+}
+
+/** Puts a file of the user's in the Brand's folder by what its bytes are, and gives its name there. given: what the user calls it, for a font's name only. */
+export async function takeFile(dir: string, what: 'logo' | 'font', data: unknown, given = ''): Promise<{ file: string; family: string }> {
+  const no = () => new Error(what === 'logo' ? 'A logo is a PNG, SVG, WebP or JPG' : 'A font is a TTF, OTF, WOFF or WOFF2 file')
+  if (!(data instanceof Uint8Array) || !data.length) throw no()
+  if (data.length > LIMITS[what]) throw new Error(what === 'logo' ? `That logo is over ${LIMITS.logo / 2 ** 20} MB. Save a smaller one` : `That font is over ${LIMITS.font / 2 ** 20} MB. Use a smaller one`)
+  const tmp = join(dir, '.new')
+  try {
+    await writeFile(tmp, data)
+    const kind = await kindOf(tmp)
+    let whole = data
+    if (what === 'logo') {
+      if (kind?.what !== 'image' || !['png', 'jpg', 'webp', 'svg'].includes(kind.ext)) throw no()
+      if (kind.ext === 'svg') {
+        // As the web's (hands/save.ts): what is kept does nothing by itself, whoever puts it in a page later
+        const still = (await svgWhole(tmp)) ? stillSvg(Buffer.from(data).toString('utf8')) : null
+        if (!still) throw new Error('That SVG moves, has a program in it, needs other files or does not say how large it is. Save it as a PNG, then add that')
+        await writeFile(tmp, (whole = Buffer.from(still.text)))
+      }
+    } else if (kind?.what !== 'font') throw no()
+    const file = `${what}-${createHash('sha256').update(whole).digest('hex').slice(0, 12)}.${(kind as { ext: string }).ext}`
+    const family = what === 'font' ? (await fontName(tmp, given)).replace(/[^\p{L}\p{N} _-]+/gu, ' ').replace(/\s+/g, ' ').trim().slice(0, 80).trim() || 'Your font' : ''
+    await move(tmp, join(dir, file))
+    return { file, family }
+  } finally {
+    await rm(tmp, { force: true, maxRetries: 5 })
+  }
+}
+
+/** Writes a Brand and the files it names, out of the folder from, into a new folder. */
+export async function writeCopy(from: string, brand: Brand, to: string) {
+  await mkdir(to)
+  for (const file of filesOf(brand)) await copyFile(join(from, file), join(to, file))
+  await writeFile(join(to, CARD), cardText(brand))
+}
+
+/** The film's own Brand, null without one. Throws when it is damaged. */
+export async function brandOf(project: string): Promise<Brand | null> {
+  const dir = join(project, FILM_BRAND)
+  const found = await lstat(dir).catch(() => null)
+  if (!found?.isDirectory() || !(await stat(join(dir, CARD)).catch(() => null))) return null
+  return readBrand(dir)
+}
+
+/** Gives the film a copy of the Brand in the folder from, in place of the one it has. A folder of that name with anything of the user's in it stays, and it throws. */
+export async function copyToFilm(from: string, project: string): Promise<Brand> {
+  const brand = await readBrand(from)
+  const to = join(project, FILM_BRAND)
+  const has = await lstat(to).catch(() => null)
+  const own = has && (!has.isDirectory() || (await readdir(to)).some((f) => f !== CARD && !FILE.test(f) && !/^(\.DS_Store|Thumbs\.db|desktop\.ini)$/i.test(f)))
+  if (own) throw new Error(`This film has a folder called ${FILM_BRAND} with files of yours in it. Give it another name, then try again`)
+  const home = hiddenHome(project)
+  await mkdir(home, { recursive: true })
+  const [stage, old] = [join(home, 'brand-new'), join(home, 'brand-old')]
+  const drop = (dir: string) => rm(dir, { recursive: true, force: true, maxRetries: 5 })
+  await Promise.all([stage, old].map(drop)) // what a crash left
+  markCopied(to) // a change by the user's hand, not the AI's
+  try {
+    await writeCopy(from, brand, stage)
+    if (has) await move(to, old)
+    await moveInto(stage, to).catch(async (e) => {
+      if (has) await move(old, to)
+      throw e
+    })
+  } finally {
+    forgetCopied(to)
+    await Promise.all([stage, old].map(drop)).catch(() => {}) // hidden, and dropped next time
+  }
+  return brand
+}

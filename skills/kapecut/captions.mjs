@@ -7,17 +7,18 @@ import { isVoiceOf } from './sounds.mjs'
 export const WORDS = '.kapecut/words.json'
 
 const isObject = (v) => typeof v === 'object' && v !== null && !Array.isArray(v)
-const hex = (v) => (typeof v !== 'string' || !/^#([0-9a-f]{3}|[0-9a-f]{6})$/i.test(v) ? undefined : (v.length === 4 ? v.replace(/[0-9a-f]/gi, '$&$&') : v).toLowerCase())
+export const hex = (v) => (typeof v !== 'string' || !/^#([0-9a-f]{3}|[0-9a-f]{6})$/i.test(v) ? undefined : (v.length === 4 ? v.replace(/[0-9a-f]/gi, '$&$&') : v).toLowerCase())
 
 const light = (color) => {
   const [r, g, b] = [1, 3, 5].map((i) => parseInt(color.slice(i, i + 2), 16) / 255).map((c) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4))
   return 0.2126 * r + 0.7152 * g + 0.0722 * b
 }
-const contrast = (a, b) => {
+/** How far two colours are apart in light, 1 to 21 (WCAG). */
+export const contrast = (a, b) => {
   const [low, high] = [light(a), light(b)].sort((x, y) => x - y)
   return (high + 0.05) / (low + 0.05)
 }
-const READS = 4.5 // to one: WCAG AA
+export const READS = 4.5 // to one: WCAG AA
 /** How much of the picture the ground hides: the drawing of kc-parts.js. */
 const HIDES = 0.86
 /** The least contrast there is on that ground, whatever lies under it. */
