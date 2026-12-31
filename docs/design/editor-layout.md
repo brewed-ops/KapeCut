@@ -22,6 +22,9 @@ the wide one. A new size in project.json reloads the page into the other window 
   current Scene has a `--text` outline, a broken one a dashed amber frame.
 - **Templates** (#83) is a tab beside the Library: the Style's name, search and kinds, the wall two tiles across, and the picked one
   with its button at the foot. In front it takes the room the Library leaves to the Scenes; under 760 px high it takes the Scenes' too.
+- **Effects** (ADR 0032) is the third tab there, on a second row of names: Transitions, Effects and Colour, a search, the tiles two across, and what is on the
+  picked cut or Scene with its sliders at the foot. In front it takes the Scenes' room. The tiles are pictures of the user's own film and move while the pointer or
+  the focus is in the tab; with Reduce motion they stand still.
 - **Stage**: the title row names what is on screen now (Scene and last two Parts, the newest first, each with its Lane dot). The picture is
   fitted and centred.
 - **Timeline**, 252 px: a 32 px row with the time, transport and Replay build, then the ruler and the Lanes in this
@@ -30,6 +33,7 @@ the wide one. A new size in project.json reloads the page into the other window 
   instead of 3, so every Lane still fits. The ruler has the range (#93): a tint with an edge outside
   each end, and a bar along its top that moves the whole; under the bar the ruler still seeks. Loop stands at the ruler's left, over the
   Lanes' names, as the title row is full in the tall window.
+  An effect over the film has a block in a row of its own under the markers, there while the film has one, with a line for each that is on at the same time.
   The Part Lanes (layout, type, camera, light) show once a Scene has Parts; the Parts button beside the zoom hides them.
   Parts of one Lane that are on together get a row of it each (`timeline/part-rows.ts`, #92): one row is 18 to 24 px, each more adds 15 to 21.
   The Lane's name is at its first row and stays in view while the Lane scrolls.
@@ -119,6 +123,7 @@ Every area has its own folder in `src/renderer/` for its code and its styles, so
 | #107 Joins (built) | `#joins`, a layer over `#strips`: a band over the cut, its bar at the foot picks it, the bar's ends drag; a cut without one has a small handle there while the pointer is over the Scenes. `#join-pop` says which kind. `#stage-join` is the canvas over the pages | `timeline/join-ui.ts`, `timeline/join-rows.ts`, `timeline/join.css`; drawn by `viewer/joins.ts` with `skills/kapecut/joins.mjs`; shots: `node scripts/shot-joins.mjs` |
 | #99 A sound's cut and fades (built) | the handles on a sound's block in `#lanes`: its ends trim, the dots at the corners fade, the grip at the bottom slips. The fades lie over the wave, which stands still under a trim | `timeline/sound-edits.ts` (pure), `timeline/sound-drags.ts`, `timeline/sound-edits.css`; the keys are in `timeline/select-ui.ts`; what is heard: `skills/kapecut/sounds.mjs`; shots: `node scripts/shot-sound.mjs` |
 | #100 A sound's volume, mute, solo, lock (built) | the line over the wave and its square points, on a sound's block in `#lanes`; M, S and L under the Lane's name in `#tl-labels`. A press on the line is the block's own until it goes up or down | `timeline/sound-edits.ts` (pure), `timeline/sound-drags.ts`, `timeline/sound-edits.css`; the switches in `timeline/timeline-ui.ts`; the commands and the lock's rule in `timeline/select-ui.ts`; shots: `node scripts/shot-volume.mjs` |
+| ADR 0032 Effects tab (built) | `#effects` in `.side`, a tab beside `#templates`; `#stretch-lane` under the markers. A tile carries `application/x-kapecut-tile` while it is dragged over the Timeline | `effects/effects-ui.ts`, `effects/previews.ts` (the moving tiles), `effects/dress.ts` (pure), `effects/effects.css`; `timeline/stretch-lane.ts`; shots: `node scripts/shot-effects.mjs`, a film with all of them: `node scripts/demo-effects.mjs <new folder>` |
 | #88 Where it will be posted, safe zone | `#post-to` in the Stage's title row (just "Post to" when the row is under 520 px), `#zone-pop` under it, `#zone` over the picture and under the Note marks | `zone/zone-ui.ts`, `zone/zone.css`; the numbers: `skills/kapecut/safe-zones.mjs` |
 
 **How a panel joins the tabs.** It is a `.window` directly in `main` with an `id`, a `.titlebar` with a `.title`, and `data-tab="Name"`.

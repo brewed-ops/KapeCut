@@ -113,6 +113,7 @@ What the user wrote in `notes` wins over the video, also over its length and cut
 - `platforms`: where it will be posted, from step 1: any of `tiktok`, `instagram-reels`, `facebook-reels`, `youtube-shorts`, and `youtube` for a wide film; `[]` when the user wants none. The user can change it in KapeCut, so read it again before you edit Scenes. When it is missing from a 9:16 Project, ask.
 - `audio`: optional, a list of Audio files the user supplied, `[{ "file": "music.mp3", "start": 0, "volume": 0.8 }]`. `file` follows the same path rule as `scenes`; `start` is seconds of Project time (0 or more); `volume` is 0 to 1 and defaults to 1. Each gets a lane on KapeCut's Timeline, plays with the Scenes and is mixed into the Export's one AAC track at its start and volume (cut where the video ends). An entry may also play a piece of the file, fade, have volume points, be muted or be locked, see [Sounds](#sounds). A listed file that is missing stops the Export, so list only files that are in the folder.
 - `markers`: optional, moments the user marked on KapeCut's Timeline, `[{ "id": "m1", "time": 4.5, "name": "the drop" }]`. `time` is seconds of Project time (0 or more), counted from the start of the first Scene, so a marker does not move with a Scene by itself; `name` may be missing. They are for you and the user to talk about a moment ("start the headline at the drop"): work out which Scene plays there and the Scene time in it. They are never drawn and never exported. They are the user's: keep the list as it is, `id` included, unless the user asks you to add, name, move or remove one. One you add needs no `id`.
+- `effects`: optional, effects over a stretch of the film, whatever Scenes are there, see [Joins, effects and colour](#joins-effects-and-colour).
 - `soundFollows`: optional, the user's switch "Sound follows" in KapeCut. `true`: when they trim, add or remove a Scene, KapeCut moves the sounds and markers after it along, except locked sounds. It changes nothing by itself, so your own edits move no sound. Keep it as it is.
 
 KapeCut names the key it refuses when the file is invalid, and shows it in place of the video.
@@ -125,7 +126,7 @@ What the user set by hand in KapeCut is theirs, and it wins over yours. Keep it 
 |---|---|---|
 | `scenes` in `project.json` | every object, and the order ([Strips](#strips)) | change that object |
 | `audio` | every field but a `start` or `volume` you wrote yourself ([Sounds](#sounds)) | change that field |
-| `markers`, `platforms`, `soundFollows` | all of it | change that key |
+| `markers`, `platforms`, `soundFollows`, `effects` | all of it | change that key |
 | `edits.json` | all of it ([Hand edits](#hand-edits)) | run `change-hand-edit.mjs`, never write the file |
 
 Read `project.json` again right before each change to it and change that text, never write back a version you read earlier: the user may have edited it since. When a save of yours changes a hand edit, KapeCut tells the user and offers to put it back, so say at hand-over which ones you changed and that it was their request.
@@ -149,7 +150,8 @@ Each entry of `scenes` is a Strip: one place of a Scene in the film. A plain fil
 - `hold`, `length`: shows the one moment `hold` for `length` seconds, in place of `from`, `to` and `speed`.
 - `off`: `true` leaves it out of the film and the Export. Its page stays.
 - Nothing else: KapeCut refuses the film for any other key. A sound of a Scene is an entry of `audio` with `scene` ([Sounds](#sounds)), never a key here.
-- `join`: how it comes in from the one before, in place of a hard cut. `length` is in seconds. `kind`: `fade` (a cross fade), `dip` (down to a colour and up again; `"color": "#ffffff"`, black when left out), `push` (the new one pushes the old one out) or `wipe` (the new one is uncovered); the last two take `"side"`: `right` (when left out), `left`, `top` or `bottom`, where the new one comes from.
+- `effects`, `color`: what KapeCut puts over its picture, see [Joins, effects and colour](#joins-effects-and-colour).
+- `join`: how it comes in from the one before, in place of a hard cut. `length` is in seconds. `kind`: `fade` (a cross fade), `dip` (down to a colour and up again; `"color": "#ffffff"`, black when left out), `push` (the new one pushes the old one out) or `wipe` (the new one is uncovered), or one of [the others](#joins-effects-and-colour).
 
 A join lies around the cut, half on each side, and the film keeps its length. While it lasts both Scenes go on past their cut: the one before shows what comes after its `to`, the new one what comes before its `from`. Where a Scene has nothing there its first or last Frame holds still, so for a join in which both keep moving, trim both sides by half of `length` or more. A join takes at most half of each Scene, and is shorter than it says when that is not enough. Two entries of one Scene may be joined too. **Never draw a join into a Scene's code**, and add one only when the user asks for it.
 
@@ -158,6 +160,24 @@ A join lies around the cut, half on each side, and the film keeps its length. Wh
 **When you change a Scene that has Strips**, keep each thing at the Scene time it had, since the Strips point at those times. Where the times have to move, set `from`, `to` and `hold` to the same moments as before and tell the user. A Scene made shorter than its Strip still plays; KapeCut marks that Strip "Too short", and the final check warns about it: put it right or tell the user.
 
 In the film a Scene lasts what its Strips say, not `TOTAL`: `(to - from) / speed`, rounded up to whole Frames.
+
+
+## Joins, effects and colour
+
+KapeCut puts these over the finished picture, on the Stage and in the Export alike. The user has them in the Effects tab, and you write the same entries. **Use few**: only when the user asks, or picked a Style that needs one. A hard cut is right for most cuts; one kind of join in a film, two at most; one effect on a Scene; one look for the whole film. Never draw any of them into a Scene's code.
+
+```json
+"scenes": [
+  { "file": "scene-1.html", "color": { "look": "warm-day", "strength": 0.6, "contrast": 0.1 } },
+  { "file": "scene-2.html", "join": { "kind": "whip", "length": 0.4, "side": "left" }, "effects": [{ "kind": "zoom-in", "amount": 0.3 }] }
+],
+"effects": [{ "kind": "grain", "amount": 0.3, "start": 0, "end": 6 }]
+```
+
+- `join`, besides `fade`, `dip`, `push` and `wipe`: `slide`, `whip` (a fast pan, blurred), `zoom`, `zoom-out`, `spin`, `flip`, `blur`, `flash`, `circle`, `doors`, `clock`, `stripes`, `page` (a page turns), `paper` (it tears), `ink`, `burn` (light burns through), `glitch`. `"side"`, where the new one comes from, `right` (when left out), `left`, `top` or `bottom`: for `push`, `wipe`, `slide`, `whip`, `flip`, `stripes` and `page`. `"color"`: for `dip` and `flash`. Fast ones (`whip`, `zoom`, `spin`, `glitch`) want 0.3 to 0.5 seconds, `page`, `paper`, `ink` and `burn` 0.7 to 1.
+- `effects` of a Strip: a list, the first one is drawn first. Each has a `kind`, `amount` (0 to 1) and, where it is not on all of the Strip, `from` and `to` in Scene time. Over the film, at the top of `project.json`, it is `start` and `end` in Project time, and both are needed. The kinds, each with what else it takes: `zoom-in` (`x`, `y`), `zoom-out` (`x`, `y`), `shake` (`speed`), `punch` (`bpm`), `blur`, `backdrop` (`blur`, `round`), `frame` (`round`, `color`), `hide` (`x`, `y`), `spotlight` (`x`, `y`), `mirror` (`side`), `vignette` (`size`), `sharpen`, `glow`, `leak` (`speed`, `hue`), `grain` (`size`), `film` (`dirt`, `brown`), `tape` (`lines`), `glitch` (`often`), `split` (`turn`), `pixel`, `posterize`, `flash` (`bpm`). All of these are 0 to 1, `bpm` 30 to 170 beats a minute, `side` as above, `color` such as `"#f4ecd8"`.
+- `color`: `look`, one of `clear`, `warm-day`, `golden`, `tasty`, `cool`, `soft`, `soft-film`, `faded`, `teal`, `night`, `moody`, `punch`, `mono`, `silver`, with its `strength` (0 to 1); and by hand `exposure`, `contrast`, `saturation`, `warmth`, `tint`, `highlights`, `shadows` (-1 to 1) and `fade` (0 to 1). Small values: 0.1 to 0.3 is plenty, or faces go wrong.
+- More than three flashes in one second can harm people with photosensitive epilepsy: keep `flash` effects and `flash` joins apart. The final check warns about it.
 
 ## Sounds
 
@@ -618,7 +638,7 @@ node <this skill folder>/check-scenes.mjs <project folder> [<stills folder>] [--
 ```
 
 - It prints `PASS` or `FAIL` per Scene, with each error under a failing one: a page error, a console error, a `window.ready` that rejects or hangs past 15 s, a broken Scene contract, a bad Part (named, with the reason; with `kcParts` also one without an `id` or with one that is taken), a missing `kc-parts.js`, a `renderAt` that throws or never returns, a Scene or Audio file that is missing or outside the Project folder. It exits 1 when any Scene fails. Done when every Scene passes and it exits 0.
-- It needs Playwright (`npm install playwright` in the Project folder, or `npm install -g playwright`) and drives your Chrome or Edge, so no browser download. It writes a start, middle and end still of each Scene (`scene-1-start.png`, ...), the same of what each [Strip](#strips) object shows (`strip-2-start.png`, numbered as in `scenes`), the middle of each `join` as KapeCut draws it (`join-4-middle.png`, numbered the same way), and one at each `--at=` Scene time (`--at=1.2,2.4` writes `scene-1-t1.2.png`, ...), to the stills folder, a folder outside the Project, or a new temp folder when you leave it out (the checker prints which); look at them as in the still check.
+- It needs Playwright (`npm install playwright` in the Project folder, or `npm install -g playwright`) and drives your Chrome or Edge, so no browser download. It writes a start, middle and end still of each Scene (`scene-1-start.png`, ...), the same of what each [Strip](#strips) object shows (`strip-2-start.png`, numbered as in `scenes`), the middle of each `join` as KapeCut draws it (`join-4-middle.png`, numbered the same way), a Strip with its effects and colour (`strip-2-effects.png`) and the middle of each effect over the film (`effect-1-middle.png`), and one at each `--at=` Scene time (`--at=1.2,2.4` writes `scene-1-t1.2.png`, ...), to the stills folder, a folder outside the Project, or a new temp folder when you leave it out (the checker prints which); look at them as in the still check.
 - With `--same-as=`, a copy of the Project from before your edits, a Scene also fails when any of its Frames is another picture, or its length, beats or Part times changed ([Make an older film editable](#make-an-older-film-editable)). It needs Playwright. `--only=` looks at one Scene of the film.
 - Without Playwright it says how to install it and runs the still check with logging instead: it fails a Scene on an `Uncaught` error at `t=0` or a "window.ready failed", and catches less: a `window.ready` that hangs or a bad Part still passes, and a Scene that draws a video fails until Playwright is installed. Install Playwright and run it again when you can.
 - With Playwright, a Scene that draws a video (`kcVideo`) passes: the checker loads `kc-video-stand-in.js` from this skill's folder in place of KapeCut's helper.

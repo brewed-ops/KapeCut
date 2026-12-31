@@ -29,7 +29,8 @@ New here? Watch the [step by step tutorial](https://www.youtube.com/watch?v=CmYv
    right what is wrong.
 6. **Ask for a change** in the box under the picture, or press **N**, click the spot and write a Note there.
 7. **Move things by hand.** On the Timeline, trim, split, roll, slip and slide Scenes, change their speed, hold a Frame,
-   join two with a fade; cut, fade and mix the sound. Move, trim and size the Parts inside a Scene, change their words and
+   join two with a fade; cut, fade and mix the sound. **Effects**, beside the Library, has 21 transitions, 22 effects and 14
+   colour looks to press or drag onto the film. Move, trim and size the Parts inside a Scene, change their words and
    colours. Undo takes any of it back, and your AI keeps what you set. Every key is in **Crew > Keys**.
 8. **Export** an MP4 (H.264) at 720p, 1080p, 1440p or 4K. The same code that draws the preview draws the export.
 
