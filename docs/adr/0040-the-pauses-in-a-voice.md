@@ -10,7 +10,7 @@ need over 580 MB. The pauses must be found with 10 to 13 MB, and better when the
    - `{ speech, words, length }`: seconds of the clip. `words` are those of `.kapecut/words.json`, empty when nobody listened for captions;
    - `null`: stopped, or another voice was asked for. It throws a sentence for the user when it cannot be done.
 2. `findPauses({ speech, words, length, shortest, stays })` of `src/renderer/pauses/pauses.ts`, which is `skills/kapecut/pauses.mjs`: `{ pauses: [{ from, to }] }`, what to cut
-   out. With none there is `why`, and `WHY[why]` is the sentence to show. Another tightness needs only this call again. `START` has the start values.
+   out. With none there is `why`, and `WHY[why]` is the sentence to show. Another tightness needs only this call again. `TIGHTNESS` has the three steps, and `normal` counts when none is given.
 3. `kapecut.pauses.stop()`, `.state()` and `.onNews(cb)`: `{ tools, size, finding }`, that is how far the download is, its MB, and the voice that is listened to.
 
 The seconds are those of the voice's file, so of the video (ADR 0017), not of the Scene or the film.
@@ -22,9 +22,41 @@ The seconds are those of the voice's file, so of the video (ADR 0017), not of th
 - Speech is what the detector hears and the known words together. A word it missed is so never in a pause.
 - A pause is `shortest` seconds or longer without speech, also before the first word and after the last. `stays` seconds of it are left on either side of the speech, 0.1 at least whatever is
   asked for, and nothing at the two ends of the clip.
-- **0.1 s more is left**, as the detector ends a word too early (below). So at the start values 0.22 s stay on either side, and a pause of 0.5 s gets 0.06 s shorter.
+- **0.1 s more is left**, as the detector ends a word too early (below).
+- **A cut takes out 0.2 s or more** (`GAIN`). Less shortens nothing anybody hears, and still makes a cut in the picture and one more piece on the Timeline.
 - **No pauses, and why**: `nobody` speaks; `little`, under 1 s or under a fifth of the clip is speech, as the detector hears a syllable in some music, and what lies between is then no
   pause; `close`, no pause is long enough.
+
+## Cut the silences (#135)
+
+**Three steps**, in `TIGHTNESS`. What is left between two sentences is `stays` and the 0.1 s, on both sides:
+
+| Step | `shortest` | `stays` | Left between two sentences | For |
+|---|---|---|---|---|
+| Relaxed | 1.2 s | 0.4 s | 1.0 s | only the long ones go: somebody who thinks aloud |
+| Normal | 0.8 s | 0.2 s | 0.6 s | a short breath stays, which sounds like talk |
+| Tight | 0.65 s | 0.12 s | 0.44 s | quick videos. No tighter: this `stays` is what the trial below was made with |
+
+Each `shortest` is the smallest whose cut takes out 0.2 s or a little more, so no step has a pause it then leaves alone. They stand on made sounds: no uncut recording of a person was there (below).
+
+**Whole Frames of the Strip** (`src/renderer/pauses/silences.ts`, pure). A pause is rounded inward to Frames, so a cut never takes more than the rule gives, and picture and voice are cut at the same place: they are one Strip, and the
+voice is placed by it (ADR 0017). The pieces are plain Strips with the same colour, effects, speed and page, so captions and hand edits, which are by page, are the same on each. Only the first keeps the transition in.
+
+**No click**: the voices of the clip get `soft` with the cut, a fade of 0.01 s at each end of a piece. A locked sound is left alone, so one that is locked and not `soft` can click.
+
+**Heard before it is cut.** The film as it is goes on being shown; the playhead goes past the stretches (`transport.ts`, `past`), and the sounds are placed as in the shorter film (`audio.ts`, `leaveOut`). Nothing is written.
+Two things are not as they will be: music is down where it is down in the film as it is, and with Sound follows off words over the film are shown at their present time.
+
+**After the cut** nothing is kept about it: what is missing between two pieces of one clip is read from the Strips (`gapsAt`), so it also comes back after a restart, and after a cut by hand. Two pieces that are still alike become one again; a
+piece that was changed since keeps its change, and the one before it gets longer. What went before the first word and after the last is no gap between two pieces: how far the clip went is kept until the window closes, and
+after that a drag at the end of the clip brings it back.
+
+**Where somebody speaks is kept** in `.kapecut/film/speech.json`, by voice and the size of its file: a voice is listened to once, and music goes by it (ADR 0043).
+
+**Asked for in words**, the AI has the tool `cut_silences` (ADR 0037): the page runs the same function as the button, as one step of Undo, on every Strip of that page. It never agrees to the download; it tells the user to press the button.
+An Agent outside KapeCut has no such tool and says the same.
+
+Considered: a list of what was cut in `project.json`. It would have to follow every later edit of the Strips, and they already say it.
 
 ## The detector alone
 
@@ -39,7 +71,7 @@ It runs in a process of its own, below the priority of everything else, and Stop
 ## The trial (2027-01-01, Apple M5)
 
 **Made sounds with known words.** 40 short sentences in each, by voices of the Mac's own synthesizer, English and Tagalog text, with 0.2 to 2.5 s between them. Three sets of voices: the numbers were set on the first two, the third
-was only checked. Detector alone, start values. How near a cut comes to a word, the worst of 40, for each set:
+was only checked. Detector alone, `shortest` 0.5 s and `stays` 0.12 s, the start values then (Tight has the same `stays` now, and is stricter about what is a pause). How near a cut comes to a word, the worst of 40, for each set:
 
 | Sound | Nearest cut to a word | Words with less than 0.1 s |
 |---|---|---|
@@ -52,7 +84,7 @@ was only checked. Detector alone, start values. How near a cut comes to a word, 
 
 - The detector alone ended a clean word up to 0.06 s early: the 0.12 s first planned would have left 0.06 s. So the 0.1 s more.
 - With `stays` at 0.1 one quieter word in 120 had 0.097 s. In noise more did.
-- **A quiet voice in noise can lose a word** without the words of captions. What will be cut is seen and heard before it is done.
+- **A quiet voice in noise can lose a word** without the words of captions. What will be cut is seen and heard before it is done, and the panel says to listen first.
 - About 23 of 38 s of silence were cut. The rest is what stays, and pauses under 0.5 s.
 - Silence, white, pink and brown noise, chords and a hum: no speech, so no pauses.
 

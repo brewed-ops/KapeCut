@@ -14,8 +14,8 @@ rule of its own. A muted voice turns nothing down.
 The user changes that guess with the switch that is there today (ADR 0023). Soft sounds are neither.
 
 **When somebody speaks** is an input. The words KapeCut heard (`.kapecut/words.json`) come first, as they are the surest; a file with none in that list has nobody speaking. A file it did
-not hear yet goes by how loud it is (`src/renderer/viewer/loud.ts`), against its own quiet: a clap counts as a word there. A detector of speech (#134) plugs in at one line of
-`src/main/music-down/film-music.ts`, marked there: `detected[file] ?? words[file] ?? loud[file]`, with pieces in seconds of the file.
+not hear yet goes by how loud it is (`src/renderer/viewer/loud.ts`), against its own quiet: a clap counts as a word there. Where the pauses of a voice were looked for (#135, ADR 0040) the detector's speech and the
+known words count together: a word that either of them missed is so still spoken. It is read from `.kapecut/film/speech.json` in `src/main/music-down/film-music.ts`. Nothing is fetched or listened to for music alone.
 
 **The page asks, main writes.** The page knows the Strips, the lengths and the loudness; main knows the words and owns project.json. The page asks after each time the film is laid out, new words,
 and another guess about a file, and not while the AI is at work: then once, when it ends. The Export waits for it.

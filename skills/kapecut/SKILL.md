@@ -303,6 +303,10 @@ With **Cut out the speaker** KapeCut makes a second video of a clip, a `.webm` w
 - Same shape as the clip, often smaller: draw it into the same box, never by its own width.
 - Never make one yourself, and never fake one with a mask, a blend mode or a colour key. When a request needs one and there is none for those seconds, change nothing and say: click the clip and press Cut out the speaker, then ask again. It works for real people only, best before a calm background.
 
+### The pauses in a clip
+
+To take the pauses out of what the user says, use the tool `cut_silences` when you have it, and only when they ask. Without it, change nothing and say: click the clip and press Cut the silences. Never cut them by hand from `words.json`: a word it missed would go too. The clip is then several entries in `scenes` in a row, each with its `from` and `to`: leave them as they are.
+
 ## The user's pictures, logo, music and fonts
 
 What else the user added is in `footage/` too, and in `.kapecut/footage.json` under `files`. They may add more at any time, so read it again before you use one:
