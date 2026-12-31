@@ -32,11 +32,18 @@ async function look(file: string) {
   }
 }
 
+const SAID = 'kapecut-put-in-said'
+
 /**
  * Puts the user's own clips, photos and sounds into the film (ADR 0031): from the Library by their paths, or right from the disk, which copies them in
  * first. cut: where they go when it is not said. done: main has written them; count is how many Strips came in from place `first` on.
  */
 export function wirePutIn(o: { cut(): Cut; say(text: string): void; done(first: number, count: number): unknown; sounds?(files: string[], time: number): void; over?(seen: { file: string; width: number; height: number; seconds: number }[], at?: { x: number; y: number }): Promise<string> }) {
+  // A film that has nothing yet has no place for sounds either. Its page opens anew once the first clip is in, so what is to be said then waits for that page.
+  const empty = !o.sounds
+  const waits = empty ? null : sessionStorage.getItem(SAID)
+  if (!empty) sessionStorage.removeItem(SAID)
+  if (waits) setTimeout(() => o.say(waits)) // the Library, which shows it, is wired after this
   let busy = false
   const once = async (work: () => Promise<string>) => {
     if (busy) return o.say('KapeCut is still putting files in. Add more when it is done')
@@ -75,7 +82,15 @@ export function wirePutIn(o: { cut(): Cut; say(text: string): void; done(first: 
     const got = await kapecut.footage.take(what, 'footage')
     const wrong = takenSays({ ...got, added: [], already: [] })
     if (got.stopped) return wrong
-    return [await then([...got.added, ...got.already].map(({ file }) => file)), wrong].filter(Boolean).join('. ')
+    if (empty && wrong) sessionStorage.setItem(SAID, wrong)
+    let why = '' // why nothing went in: then no film came of it, and all is said on this page
+    try {
+      why = await then([...got.added, ...got.already].map(({ file }) => file))
+    } catch (e) {
+      why = errorText(e)
+    }
+    if (why) sessionStorage.removeItem(SAID)
+    return [why, wrong].filter(Boolean).join('. ')
   }
   /** swap: what puts it in the place of another one (main.ts knows which). */
   const swap = async (what: File[] | Picked | string, then: (seen: Awaited<ReturnType<typeof look>>) => Promise<string>) => {

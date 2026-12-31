@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test'
 import { execFileSync } from 'node:child_process'
-import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs'
+import { copyFileSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { launch } from './launch'
@@ -29,6 +29,13 @@ test.beforeAll(() => {
   make('-f', 'lavfi', '-i', 'color=yellow:s=400x300:d=1', '-frames:v', '1', at('yellow.jpg'))
   make('-f', 'lavfi', '-i', 'color=red:s=800x450:d=1,drawbox=x=400:w=400:h=450:c=blue:t=fill', '-frames:v', '1', at('two.png'))
   make('-f', 'lavfi', '-i', 'sine=frequency=220:duration=12', at('song.wav'))
+  // Its sound is in a form nothing here knows, as a phone newer than the video tools may write.
+  const odd = readFileSync(at('red.mp4'))
+  odd[odd.indexOf(0x40, odd.indexOf('esds', odd.indexOf('soun')) + 8)] = 0xfe // 0x40: AAC
+  odd.write('zz4a', odd.indexOf('mp4a', odd.indexOf('soun')))
+  writeFileSync(at('odd-sound.mp4'), odd)
+  // Cut out of an hour of recording: a second of red, one of green, and its times go on from there.
+  make('-f', 'lavfi', '-i', 'sine=frequency=440:duration=2', '-f', 'lavfi', '-i', 'color=red:s=360x640:r=30:d=2,drawbox=c=lime:t=fill:enable=gte(t\\,1)', '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-output_ts_offset', '3600', at('live.mp4'))
 })
 test.afterAll(() => cleanUp(media))
 
@@ -130,6 +137,51 @@ test('clips, photos and music go in from a folder and from the Library, by mouse
     await page.keyboard.press('ControlOrMeta+z')
     await expect.poll(() => strips(dir)).toEqual(['red', 'green', 'blue', 'yellow'])
     expect(existsSync(join(dir, 'red-2.html'))).toBe(true)
+  } finally {
+    await app.close()
+    cleanUp(dir)
+  }
+})
+
+test('the first clip of a film comes in although its sound cannot be read, and it says so once the film is there', async () => {
+  const dir = temp()
+  const { app, page } = await launch({ project: dir, waitForExport: false })
+  try {
+    await page.getByRole('button', { name: /^Edit it myself/ }).click({ timeout: 15_000 })
+    await empty(page)
+    await dropOn(page, '#timeline', ['odd-sound.mp4'])
+    await film(page)
+    await expect(page.locator('#files-status')).toHaveText('odd-sound.mp4 came in without sound, as KapeCut cannot read its sound')
+    expect(strips(dir)).toEqual(['odd-sound'])
+    expect(read(dir).audio ?? []).toEqual([])
+  } finally {
+    await app.close()
+    cleanUp(dir)
+  }
+})
+
+test('a clip cut out of a long recording begins with its own first picture, and one with # and % in its name is shown', async () => {
+  const dir = temp()
+  const odd = 'take #3 50% \u00e9.mp4'
+  copyFileSync(at('green.mp4'), join(dir, odd))
+  const { app, page } = await launch({ project: dir, waitForExport: false })
+  const seek = (t: number) => page.locator('#scrub').evaluate((el: HTMLInputElement, t) => ((el.step = 'any'), (el.value = String(t)), el.dispatchEvent(new Event('input'))), t)
+  try {
+    await page.getByRole('button', { name: /^Edit it myself/ }).click({ timeout: 15_000 })
+    await empty(page)
+    await dropOn(page, '#timeline', ['live.mp4'])
+    await film(page)
+    expect(read(dir, '.kapecut/footage.json').clips[0].seconds).toBeCloseTo(2, 1)
+    await seek(0.5)
+    await expect.poll(() => colour(page)).toBe('F00')
+    await seek(1.5)
+    await expect.poll(() => colour(page)).toBe('0F0')
+
+    await page.locator('#file-list li', { hasText: 'take #3' }).focus()
+    await page.keyboard.press('Shift+Enter')
+    await expect.poll(() => strips(dir)).toHaveLength(2)
+    await seek(3)
+    await expect.poll(() => colour(page)).toBe('0F0')
   } finally {
     await app.close()
     cleanUp(dir)
