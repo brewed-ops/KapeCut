@@ -1,5 +1,5 @@
 import type { SpawnOptions } from 'node:child_process'
-import { existsSync, readdirSync, realpathSync } from 'node:fs'
+import { existsSync, mkdirSync, readdirSync, realpathSync, writeFileSync } from 'node:fs'
 import { dirname, join, posix, relative, sep, win32 } from 'node:path'
 import type { Os } from '../renderer/setup/setup'
 import { inside } from './file-under'
@@ -284,7 +284,14 @@ function agyArgs({ project, reads }: Reach, os: Os): string[] {
     allow: [`write_file(${project})`, ...reads.map((r) => `read_file(${r})`)],
     deny: ['command(*)', 'unsandboxed(*)', 'mcp(*)', 'execute_url(*)', 'read_url(*)', ...reads.map((r) => `write_file(${r})`), ...GIT.map((git) => `write_file(${(os === 'win' ? win32 : posix).join(project, git)})`)],
   }
-  return ['--input-format', 'stream-json', '--output-format', 'stream-json', '--mode=accept-edits', '--settings', JSON.stringify({ permissions }), '--disable-slash-commands', '--no-server']
+  return ['--input-format', 'stream-json', '--output-format', 'stream-json', '--mode=accept-edits', '--settings', JSON.stringify({ permissions }), '--agent', AGENT, '--disable-slash-commands', '--no-server']
+}
+/** Written to the temp folder it works in: with this it has these three tools and no other. No rule takes its web search or its helpers away. */
+const AGENT = 'kapecut-files'
+export function agyAgent(tmp: string) {
+  const dir = join(tmp, '.agents', 'agents')
+  mkdirSync(dir, { recursive: true })
+  writeFileSync(join(dir, `${AGENT}.md`), `---\nname: ${AGENT}\ndescription: Works on the files of one folder.\ntools:\n${Object.keys(AGY_TOOLS).map((t) => `  - ${t}\n`).join('')}---\nYou work on the files of one folder.\n`)
 }
 /** The second wall round it, a Mac's own: it starts no other program, so none of the owner's hooks and servers either. `security` is how it reads its own sign-in. */
 export const agyWall = (program: string, real: string) =>

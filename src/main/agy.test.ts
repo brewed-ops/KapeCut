@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, expect, test } from 'vitest'
 import { runAgent } from './agent-run'
-import { agentArgs, agyGoesOn, agySays, agyWall, itsEnv, meaning, reader, type AgentAside, type AgentEvent } from './agents'
+import { agentArgs, agyAgent, agyGoesOn, agySays, agyWall, itsEnv, meaning, reader, type AgentAside, type AgentEvent } from './agents'
 
 // Google's program (ADR 0028). Its lines are as version 1.6.6 wrote them; what it may reach is tried with the real one by scripts/check-ai-reads.mjs.
 let root: string
@@ -47,6 +47,12 @@ test('it may write in the Project and read the instructions, runs nothing, and i
   expect(permissions.allow).toEqual(['write_file(/films/one)', 'read_file(/app/skill)'])
   expect(permissions.deny).toEqual(expect.arrayContaining(['command(*)', 'mcp(*)', 'read_url(*)', 'write_file(/app/skill)', 'write_file(/films/one/.git)', 'write_file(/films/one/.GIT)']))
   expect(itsEnv('agy', { HOME: '/h', GEMINI_API_KEY: 'x', GOOGLE_APPLICATION_CREDENTIALS: 'x' })).toEqual({ HOME: '/h', NoDefaultCurrentDirectoryInExePath: '1' })
+})
+test('it is told to have tools for files and no other', () => {
+  agyAgent(root)
+  const args = agentArgs('agy', 'mac', '', 'film', { project: '/films/one', tmp: root, reads: [], tools: [] })
+  const name = args[args.indexOf('--agent') + 1]
+  expect(readFileSync(join(root, '.agents/agents', `${name}.md`), 'utf8')).toContain(`---\nname: ${name}\ndescription: Works on the files of one folder.\ntools:\n  - read_file\n  - write_file\n  - edit_file\n---\n`)
 })
 test.runIf(process.platform === 'darwin')('the wall lets it run and nothing it would start', () => {
   const wall = agyWall('/bin/sh', '/bin/sh')
