@@ -209,7 +209,7 @@ test('a fault that stays is told; the box and Go on are there after KapeCut was 
       await expect(says(page)).toHaveText('Your film is not finished yet.', { timeout: 15_000 })
       await expect(box(page)).toBeVisible()
       put('end.txt')
-      await page.locator('#run-next').getByRole('button', { name: 'Go on' }).click()
+      await page.locator('#run-next').getByRole('button', { name: 'Go on', exact: true }).click()
       await expect(says(page)).toHaveText(/^Your film is ready/, { timeout: 40_000 })
       await expect(page.locator('#run-faults')).toHaveText('Some words in “first pour” go out of the picture. Press Put it right, or change it by hand.')
       await expect(page.locator('#run-next').getByRole('button', { name: 'Put it right' })).toBeVisible()

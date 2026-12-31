@@ -119,6 +119,7 @@ test('a logo is laid on the Stage and one behind another, and the Export has eac
     await page.getByRole('tab', { name: 'Words' }).first().click()
     await look(page, 'rect').click()
     await expect.poll(() => read().over?.length).toBe(1)
+    await page.getByRole('tab', { name: 'Media' }).first().click()
     const tile = page.locator('#file-list li[data-file="logo.png"]')
     await tile.focus()
     await page.keyboard.press('Alt+Enter')

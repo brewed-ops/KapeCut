@@ -135,8 +135,8 @@ export function wireLive(opened: number, cursors: boolean) {
       return atPart({ x: stage.left, y: stage.top, w: stage.width, h: stage.height }, { key: part.id ?? part.label, lane: part.lane, box: { l: x * k, r: (x + w) * k, t: y * k, b: (y + h) * k } })
     }
     if (t.on === 'strip') {
-      const strips = [...$('strips').children]
-      const name = (el: Element) => el.firstElementChild?.textContent ?? ''
+      const strips = [...$('strips').children] as HTMLElement[]
+      const name = (el: HTMLElement) => el.dataset.file ?? ''
       const el = 'scene' in t ? strips.find((s) => name(s) === t.scene) : (strips.find((s) => !t.newTo.includes(name(s))) ?? strips.find((s) => s.hasAttribute('aria-current')))
       return middle(el?.getBoundingClientRect(), $('tl-scroll'))
     }

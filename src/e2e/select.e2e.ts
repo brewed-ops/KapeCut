@@ -222,7 +222,7 @@ test('copy, cut, paste, duplicate and remove, by key and by menu, for Strips and
     await isPicked(page, [], [], 'Nothing selected')
     await strip(page, 3).click()
     await pick(page, 'Edit', 'Duplicate')
-    await made('Duplicate Scene', { scenes: [...scenes, 'd.html'], audio })
+    await made('Duplicate clip', { scenes: [...scenes, 'd.html'], audio })
     await pick(page, 'Edit', 'Cut')
     await made('Cut Scene', { scenes, audio })
 
@@ -383,7 +383,7 @@ test("the Agent saves another list: what is picked stays on the same thing, what
     const { rmSync } = await import('node:fs')
     rmSync(join(dir, 'b.html'))
     await page.keyboard.press('ControlOrMeta+v')
-    await expect(page.locator('#files-status')).toContainText('Not pasted: b is no longer in the Project folder')
+    await expect(page.locator('#files-status')).toContainText('Not pasted: b.html is no longer in the Project folder')
     expect(read(dir).scenes).toEqual(['c.html', 'a.html'])
   }))
 
@@ -442,6 +442,6 @@ test('the Scene menu lists the Scenes that are not in the film and puts one back
     await page.keyboard.press('Delete')
     await expect(page.locator('#spare-list li')).toHaveCount(1)
     await seek(page, 0)
-    await pick(page, 'Clip', 'Put a removed clip back', 'c.html')
+    await pick(page, 'Clip', 'Put a removed clip back', 'c')
     await expect.poll(() => read(dir).scenes).toEqual(['c.html', 'a.html', CUT, 'd.html'])
   }))

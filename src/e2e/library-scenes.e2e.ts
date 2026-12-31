@@ -94,6 +94,7 @@ test('the Library shows a picture of images and videos, the wave of audio, an ic
     expect(await end.evaluate((el) => el.scrollWidth <= el.clientWidth && el.getBoundingClientRect().right <= el.closest('li')!.getBoundingClientRect().right)).toBe(true)
     // Saved again, a tile shows the new picture.
     ffmpeg('-i', 'color=c=lime:s=64x64', '-frames:v', '1', join(dir, 'red.png'))
+    await tile(page, 'red.png').scrollIntoViewIfNeeded()
     await expect.poll(() => colour(tile(page, 'red.png'))).toBe('010')
     ffmpeg('-i', 'color=c=blue:s=64x64', '-frames:v', '1', join(dir, 'broken.png'))
     await expect.poll(() => colour(tile(page, 'broken.png'))).toBe('001')

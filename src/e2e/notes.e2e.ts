@@ -303,6 +303,7 @@ test('point and box Notes: notes.json, PNGs, pins on their Frame, list jump, edi
   // Notes survive closing and reopening the Project.
   ;({ app, page } = await open(dir, userData))
   await expect(page.locator('#note-list .jump')).toHaveText([/^Much bigger/, /3.*Centre, bolder/]) // Note 1 is done: a check
+  await crewTab(page, 'Notes')
   await expect(page.getByRole('img', { name: 'Note 1 done' })).toBeVisible()
   await app.close()
 
@@ -313,6 +314,7 @@ test('point and box Notes: notes.json, PNGs, pins on their Frame, list jump, edi
   await expect(page.locator('#note-list .jump')).toHaveText([/1.*Clip not in the Project/, /3.*Centre/])
   await seekFrame(page, 5)
   await expect(page.locator('#marks .pin')).toHaveCount(0)
+  await crewTab(page, 'Notes')
   await page.locator('#note-list .jump').nth(1).click()
   await expect(page.locator('#frame-no')).toHaveText('F 10')
   await expect(page.locator('#marks > .pin')).toHaveText('3')
@@ -429,6 +431,7 @@ test('a half-typed Note outlives Edit on another, a new size and another Project
     expect(readNotes(other)).toBeNull()
 
     // An edit half made is one too, and once saved nothing comes back.
+    await crewTab(page, 'Notes')
     await page.getByRole('button', { name: 'Edit Note 1' }).click()
     await box.fill('First, but bigger')
     await page.evaluate(() => ((window as any).before = true))

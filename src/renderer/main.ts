@@ -1737,18 +1737,21 @@ function wireTransport(fps: number, render: (t: number) => unknown, audio: Retur
 function wirePlan(run: RunOf, there: () => unknown[], show: (plan: Plan) => { n: number }[], renamed = () => {}) {
   let shown = ''
   let asked = 0
-  const again = async () => {
-    const turn = ++asked
-    const read = readPlan(await fetch(projectUrl(PLAN), { cache: 'no-store' }).then((r) => (r.ok ? r.json() : null)).catch(() => null))
-    if (turn !== asked) return // a newer one tells it: the user may have closed the film while this one read
-    if (nameClips(read)) renamed()
-    const plan = run.making() ? read : []
+  const tell = (plan: Plan) => {
     const now = JSON.stringify([plan, there(), run.making()])
     if (now === shown) return
     shown = now
     const comes = show(plan)
     tellings.scenes(plan.length ? plan.map((s) => s.file ?? '') : there().filter((s) => typeof s === 'string'))
     run.progress(() => (comes.length ? `Clip ${comes[0].n} of ${plan.length} comes next` : ''))
+  }
+  const again = async () => {
+    const turn = ++asked
+    if (!run.making()) tell([]) // at once: only the names wait for the file
+    const read = readPlan(await fetch(projectUrl(PLAN), { cache: 'no-store' }).then((r) => (r.ok ? r.json() : null)).catch(() => null))
+    if (turn !== asked) return // a newer one tells it: the user may have closed the film while this one read
+    if (nameClips(read)) renamed()
+    if (run.making()) tell(read)
   }
   void again()
   return again

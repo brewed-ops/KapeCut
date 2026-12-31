@@ -108,3 +108,7 @@ body[data-running] .set-up .chosen button { display: none; } /* its answers are 
 #ask-list p { margin: 2px 0 0; color: var(--muted); font: 400 13px/var(--lead-dense) var(--sans); overflow-wrap: anywhere; }
 #ask-list button { padding: 4px 0; border: 0; background: none; color: var(--muted); font: 400 13px/var(--lead-label) var(--sans); text-decoration: underline; text-underline-offset: 4px; cursor: pointer; }
 #ask-list button:hover { color: var(--text); }
+@container (width < 420px) { /* that line is there already, and "1 asked" stands at its end */
+  #run-bar.on.steady + #ask-bar #ask-box { margin-bottom: 0; }
+  #run-bar.on.steady + #ask-bar:has(#ask-list > li) .noted { right: 76px; }
+}

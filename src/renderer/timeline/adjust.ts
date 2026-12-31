@@ -21,7 +21,7 @@ export type Adjust = {
 /** Why this Strip cannot be worked on; '' when it can. */
 const wrong = (entry: SceneEntry, total: number | undefined, fps: number) => {
   const strip = stripOf(entry)
-  if (total === undefined) return `${strip.file} has not opened, so it cannot be adjusted yet`
+  if (total === undefined) return `${clipName(strip.file)} has not opened, so it cannot be adjusted yet`
   return strip.hold === undefined && !playStrip(strip, total, fps).speed ? `${strip.file} got shorter than this piece of it. Pull its start back first` : ''
 }
 
@@ -80,7 +80,7 @@ export function adjust(how: How, scenes: readonly SceneEntry[], rows: readonly R
   const right = slides || edge === 'end' ? places[at + 1] : i
   if (left === undefined || right === undefined) {
     const which = left === undefined ? 'first' : 'last'
-    return `${file} is the ${which} clip of the film, so ${slides ? 'it cannot slide between two others' : 'there is no cut to roll here'}`
+    return `${clipName(file)} is the ${which} clip of the film, so ${slides ? 'it cannot slide between two others' : 'there is no cut to roll here'}`
   }
   const why = (slides && rows[i].total === undefined && own) || wrong(scenes[left], rows[left].total, fps) || wrong(scenes[right], rows[right].total, fps)
   if (why) return why
