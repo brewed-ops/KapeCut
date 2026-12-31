@@ -14,13 +14,17 @@ small, it works the same for Claude and Codex, and nothing is lost with a sessio
 3. What the user asked for meanwhile, a round each.
 4. KapeCut draws every Scene in a hidden window of its own (`src/main/film/look-window.ts`, `renderer/agent/look.ts`), and checks it: it opens and draws, it is not
    empty, words at rest stay in the picture, out of the apps' buttons and off each other, a clip and its voice are at the same second, the
-   cuts are where the video has them. A Scene that draws in a slow way gets a note (ADR 0025). Then a look round: the AI gets six Frames of each Scene in one picture, and the faults. **At most two such rounds** after a film, the
+   cuts are where the video has them. A Scene that draws in a slow way gets a note (ADR 0025). Then a look round: the AI gets six Frames of the film in each Scene in one picture, and the faults. **At most two such rounds** after a film, the
    second only when a fault is left. After a change KapeCut checks by itself, and starts one more round only when the change broke something.
 5. What is still wrong then is told to the user in plain words.
 
+**It sees the film as it is exported.** The pictures are made by `createPicture` (`viewer/joins.ts`), which the Export uses too: colour, effects, joins, captions and what the user laid over the film (ADR 0031). The words are still read from each Scene as it draws
+alone, as only there is known who wrote what; what lies over it is laid beside them at the moments each Strip shows. What is the user's (a thing over the film, a caption, a value set by hand) is no fault by itself. Where the AI's words lie on it, the fault says whose is
+whose, and that the AI moves its own. A Scene's page is open while its own Strip or a joined one is drawn, once.
+
 **Why a window of its own.** At first the check ran in the editor's page. Reading a drawn picture back waits for the graphics card, some 300 ms for a
 heavy Scene, and that wait was the editor's: 1 to 13 Frames a second for as long as the check took. Now the editor only hands over what it alone knows
-(`look-job.ts`: what is saved, the hand edits, the captions, the lengths of the sounds) and gets the faults and pictures back. The window is made for one check and
+(`look-job.ts`: what is saved, the hand edits, the captions, what lies over the film, the lengths of the Scenes and the sounds) and gets the faults and pictures back. The window is made for one check and
 destroyed at its end, with all its memory; Stop destroys it too, so a Scene that never ends hangs nothing else. The windows still share one graphics card, which does one
 thing after the other. So each Scene there draws in pieces of some 8 ms and waits for the card after each (`src/preload/look.ts`, which the window that draws ahead of Play has too, ADR 0025): the same calls, so the same picture, and
 the editor's Frames come in between. That costs the check about an eighth more time. Which Scene it is at goes to the editor as
@@ -44,7 +48,8 @@ step for Undo.
 one line per Scene and then the first page, and Claude's effort is `medium` for a film and `low` for a change, in the environment
 (`CLAUDE_CODE_EFFORT_LEVEL`), as an older version passes over a name it does not know there but stops at a flag. Codex gets `low` for a change.
 
-**Known limits.** Words drawn on a second canvas, or behind a mask, are not checked. Words over a picture that has see-through parts count as covered by it. The
+**Known limits.** Words drawn on a second canvas, or behind a mask, are not checked. Words over a picture that has see-through parts count as covered by it. Where words lie is read before an effect moves the picture (a zoom, a frame), and not at all during a join: what
+only those put on each other is seen in the pictures. Something of the user over more than half of the picture is there to hide it, and is no fault. The
 two look rounds cost time and tokens on every film, also on one without a fault: a fault no rule knows is only seen by looking.
 
 Considered: having those Scenes draw on the processor (`willReadFrequently`): one with WebGL then took five times as long, and its pictures were not the same.

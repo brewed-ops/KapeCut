@@ -137,7 +137,8 @@ function rowsOf(size, platforms, scale = 1) {
 }
 
 const STAYS = 0.6 // seconds a line stays after its last word, when no other one comes
-const idOf = (file, from) => `says-${file.replace(/.*\//, '').replace(/(\.voice)?\.\w+$/, '').replace(/[^\w-]/g, '-').slice(0, 36)}-${Math.round(from * 1000)}`
+/** What a line is called: by its sound file and when its first word is said there, in seconds. */
+export const idOf = (file, from) => `says-${file.replace(/.*\//, '').replace(/(\.voice)?\.\w+$/, '').replace(/[^\w-]/g, '-').slice(0, 36)}-${Math.round(from * 1000)}`
 
 const EPS = 1e-6
 /** The Scene times two Strips both show, or a hold shows in the middle of the other. */

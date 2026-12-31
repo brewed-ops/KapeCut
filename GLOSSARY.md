@@ -141,7 +141,7 @@ A moment of the film the user marked, with a name or without one, in `markers` i
 _Avoid_: cue, bookmark, flag, pin (that is a Note's number)
 
 **Sound follows**:
-A switch of the Project (`soundFollows` in project.json), off until the user turns it on: when a trim, a speed, a hold, a removal, a Scene put in or one turned off makes the film longer or shorter, the Audio files and Markers that start after that place move with it. Off, they stay at their Project time. Changing the order of the Scenes moves none.
+A switch of the Project (`soundFollows` in project.json), off until the user turns it on: when a trim, a speed, a hold, a removal, a Scene put in or one turned off makes the film longer or shorter, everything in Project time after that place moves with it: Audio files, Markers, effects over the film and what lies on top of it (words, pictures, clips, shapes), also where a hand edit put it. Words, a picture or an effect over that very place get longer or shorter; a clip keeps its length, as its sound does. Nothing the user put on top goes because the Scene under it did. Off, all of it stays at its Project time. Changing the order of the Scenes moves none.
 _Avoid_: ripple, link, lock
 
 **Range**:

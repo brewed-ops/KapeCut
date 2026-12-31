@@ -6,6 +6,13 @@ export type Mine = { file: string; width: number; height: number; seconds: numbe
 
 const text = (value: unknown) => JSON.stringify(value).replace(/</g, '\\u003c') // in a page it can end no script
 
+/** In the page: its file as an address, as a name may have # ? or % in it. */
+const AT = "      const AT = FILE.split('/').map(encodeURIComponent).join('/')"
+const MADE = '<!-- Made by KapeCut for one '
+/** A Scene page as it is given out: one KapeCut made before AT gets it too, or a file with such a name would not be found. Any other is left as it is, byte for byte. */
+export const withAddress = (page: Buffer) =>
+  !page.includes(MADE) || page.includes(AT) ? page : page.toString().replace(/^ *const FILE = .*$/m, (line) => `${line}\n${AT}`).replace('kcVideo(FILE)', 'kcVideo(AT)').replace('fetch(FILE,', 'fetch(AT,').replace('photo.src = FILE\n', 'photo.src = AT\n')
+
 /**
  * The Scene page KapeCut writes for a clip or a photo that is put into the film by hand (ADR 0031). It is a Scene as any other: it keeps to the contract,
  * its Parts are changed by hand in edits.json, and an AI may change the page. All of its drawing is in it, so a later KapeCut draws an older film just the same.
@@ -23,7 +30,7 @@ export function ownPage({ file, width, height, seconds }: Mine, name: string, fi
   <head>
     <meta charset="UTF-8" />
     <title>${name.replace(/[&<>]/g, '')}</title>
-    <!-- Made by KapeCut for one ${what} the user put into the film by hand. Where it lies, its size, turn and background are Parts; what the user changed of them is in edits.json. -->
+    ${MADE}${what} the user put into the film by hand. Where it lies, its size, turn and background are Parts; what the user changed of them is in edits.json. -->
     <style>
       html, body { margin: 0; background: #000; }
       canvas { display: block; }
@@ -34,6 +41,7 @@ export function ownPage({ file, width, height, seconds }: Mine, name: string, fi
 ${seconds ? '    <script src="/kc-video.js"></script>\n' : ''}    <script src="kc-parts.js"></script>
     <script>
       const FILE = ${text(file)}
+${AT}
       const c = document.getElementById('c')
       const [W, H] = [c.width, c.height]
       window.CLIP = { file: FILE, w: ${width}, h: ${height} } // KapeCut's own buttons for a clip go by it
@@ -47,11 +55,11 @@ ${seconds ? '    <script src="/kc-video.js"></script>\n' : ''}    <script src="k
       window.TOTAL = ${seconds || PHOTO_LENGTH}
 ${
   seconds
-    ? `      const video = kcVideo(FILE)
-      window.ready = fetch(FILE, { method: 'HEAD' }).then((r) => (r.ok ? video.ready : gone()))
+    ? `      const video = kcVideo(AT)
+      window.ready = fetch(AT, { method: 'HEAD' }).then((r) => (r.ok ? video.ready : gone()))
       const pictureAt = (t) => video.frameAt(t)`
     : `      const photo = new Image()
-      photo.src = FILE
+      photo.src = AT
       window.ready = photo.decode().catch(gone)
       const pictureAt = async () => photo`
 }

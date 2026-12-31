@@ -31,5 +31,6 @@ export const colours: (color: Colour | undefined) => boolean = rules.colours
 type Clock = { now: number; start: number; end: number; speed: number }
 export const placeEffects: (list: readonly object[] | undefined, clock: Clock, times?: [string, string]) => Placed[] = rules.placeEffects
 export const splitEffects: (list: Effect[] | undefined, play: { from: number; end: number; speed: number; len: number }, into: number) => [Effect[] | undefined, Effect[] | undefined] = rules.splitEffects
+export const heldEffects: (list: Effect[] | undefined, play: { from: number; end: number; speed: number }, now: number) => Effect[] | undefined = rules.heldEffects
 export const flashTimes: (effect: Effect | OverFilm, start: number, end: number) => number[] = rules.flashTimes
 export const tooManyFlashes: (times: readonly number[]) => number | undefined = rules.tooManyFlashes

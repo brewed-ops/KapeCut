@@ -12,6 +12,9 @@ it('says which hand edits are gone, each thing once, in plain words', () => {
     { kind: 'marker', name: '', what: 'dropped' },
     { kind: 'effect', name: 'Shake', what: ['amount', 'end'] },
     { kind: 'part', name: 'headline', in: 'scene-1.html', what: ['x', 'y', 'color'] },
+    { kind: 'film', name: 'captions', what: ['look', 'color'] },
+    { kind: 'film', name: 'platforms', what: ['platforms'] },
+    { kind: 'film', name: 'name', what: 'dropped' },
   ]
   expect(lostLines(lost)).toEqual([
     'scene-2.html (start, end, taken out)',
@@ -21,6 +24,9 @@ it('says which hand edits are gone, each thing once, in plain words', () => {
     'a marker (taken out)',
     'Shake (strength, end)',
     'headline in scene-1.html (place, colour)',
+    'the captions (look, colour)',
+    'where you post it (changed)',
+    'the name of the film (taken out)',
   ])
 })
 

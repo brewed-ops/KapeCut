@@ -31,7 +31,7 @@ Words, pictures, a logo, clips and shapes are a list `over` in `project.json`, i
 
 - **Drawn by one page of KapeCut's own** (`kc-over.html`), which gets them just as a Scene gets its captions (ADR 0023) and draws them with the same `kc-parts.js`. That page lies over the Stage, and the Export lays it over each Frame last. So
   they have Points, a frame to drag, Undo and the user's values winning, all from what was there. Hand edits of them are in `edits.json` under `over`.
-- **They are in Project time**, as a logo or a title goes on through a cut. A film without the key opens no such page and draws nothing more.
+- **They are in Project time**, as a logo or a title goes on through a cut. With Sound follows on they move with the film as sounds do, by the one rule for all of Project time (`src/renderer/timeline/following.ts`), times set by hand included. A film without the key opens no such page and draws nothing more.
 - **A look is only values** (`src/renderer/over/looks.ts`): font, colours, edge, shadow, box, the way in and out. Each can be changed after, and the tile's preview is drawn by the code that draws the film.
 - **Fonts** are those that came with KapeCut's templates already, all under the SIL Open Font License, texts in `resources/licences/fonts`. Only this page and a film whose captions have a `look` get them, so letters in older Scenes stay as they were.
 - `kind` marks what is KapeCut's own: only those have the style values, as a Scene may use such names for things of its own.
@@ -53,6 +53,7 @@ correction stays with what is said through any cut. Without `look` they are draw
 - **Louder than recorded**, up to 3. Only then does the whole film go through a limiter: `alimiter` in the Export, the same rule in the app (`public/kc-limiter.js`). A test holds the two together, sample by sample.
 - **Soft ends.** A voice put in by hand has `soft`: 10 ms in and out where it is cut, and none where it goes on in the next Strip.
 - **A clip over the film** brings its voice as a sound of its own, in the same step. It is not tied: a voice is tied to a Scene, and the clip lies in none. Picked together the two move together.
+  Trimmed, the clip loses its own beginning or end (`start`, a hand edit) and a voice in step with it is cut along, in the same step; trimmed back out, both have it again.
 - **Off its clip.** The voice becomes a sound in Project time where it is heard, and is no longer tied.
 
 ## Not taken

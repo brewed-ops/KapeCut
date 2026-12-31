@@ -1,5 +1,5 @@
 import { frameCount, tidyFine } from '../viewer/project-time'
-import { splitEffects, type OverFilm } from '../viewer/effects'
+import { heldEffects, splitEffects } from '../viewer/effects'
 import { fileOf, MAX_SPEED, MIN_SPEED, momentAt, playStrip, stripOf, type SceneEntry, type Strip } from '../viewer/strips'
 
 // Trimming and splitting a Strip (#96), its speed and a hold (#98), counted in Frames of the film. Only its entry changes, never the Scene's page, so
@@ -116,24 +116,16 @@ export function lasting(entry: SceneEntry, total: number, fps: number, frames: n
   return atSpeed(strip, at(speed) > frames ? tidyFine(speed + 1e-8) : speed)! // rounded down it can last a Frame more
 }
 
-/** The entry with its Frame `at` held for `length` seconds before it goes on. hold: which of the Strips that is. undefined: it is a hold, or has no such Frame. */
+/** The entry with its Frame `at` held for `length` seconds before it goes on, in its colour and with its effects as they are then. hold: which of the Strips that is. undefined: it is a hold, or has no such Frame. */
 export function heldAt(entry: SceneEntry, total: number, fps: number, at: number, length: number): { strips: Strip[]; hold: number } | undefined {
   const strip = stripOf(entry)
   const play = playStrip(strip, total, fps)
   if (!play.speed || at < 0 || at >= play.frames) return
-  const hold: Strip = { file: strip.file, hold: momentAt(play, at / fps, fps), length } // the very number that Frame shows
+  const moment = momentAt(play, at / fps, fps) // the very number that Frame shows
+  const effects = heldEffects(strip.effects, play, moment)
+  const hold: Strip = { file: strip.file, hold: moment, length, ...(strip.color && { color: strip.color }), ...(effects?.length && { effects }) }
   const halves = split(strip, total, fps, at)
   if (halves) return { strips: [halves[0], hold, halves[1]], hold: 1 }
   const { join, ...rest } = strip // how it comes in is now the hold's
   return { strips: [join ? { ...hold, join } : hold, rest], hold: 0 }
-}
-
-/** Times that follow the film: from the edit on they move with it. One inside what was taken out waits at the cut. */
-export const followed = (times: readonly number[], { at, by }: TimeShift) =>
-  times.map((t) => (t < at - 1e-6 ? t : Math.max(at, Math.round((t + by) * 1e6) / 1e6)))
-/** The effects over the film after those shifts: each end goes along, and one of which nothing is left goes. The same list when nothing moved. */
-export function stretchesAfter(list: OverFilm[], shifts: readonly TimeShift[]): OverFilm[] {
-  const go = (t: number) => shifts.filter((r) => r.by).reduce((t, r) => followed([t], r)[0], t)
-  const next = list.map((e) => ({ ...e, start: go(e.start), end: go(e.end) }))
-  return next.every((e, i) => e.start === list[i].start && e.end === list[i].end) ? list : next.filter((e) => e.end > e.start)
 }

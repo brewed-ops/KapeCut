@@ -1,7 +1,7 @@
-import { NO_SCENES, parseProject, parseStart, projectUrl, type Project, type Size, type Start } from './viewer/project'
+import { keepHand, NO_SCENES, parseProject, parseStart, projectUrl, type Project, type Size, type Start } from './viewer/project'
 import { filmBeats } from './viewer/events'
 import { filmParts, fullColour, partsOn, type FilmPart, type Part } from './viewer/parts'
-import { createEdits, editKey, merge, valuesAt, type EditChanges, type Edits, type SceneEdits } from './viewer/edits'
+import { createEdits, editKey, merge, valuesAt, withChanges, type EditChanges, type Edits, type SceneEdits } from './viewer/edits'
 import { ownValues, partTimes, setEdits } from './viewer/scene'
 import { createOwnFile } from './viewer/own-file'
 import { sceneFrame, smallApart, type SceneFrame } from './viewer/scene-frame'
@@ -17,7 +17,7 @@ import { sceneLayout } from './viewer/scene-layout'
 import { fileOf, stripOf } from './viewer/strips'
 import { createAudio, loadLanes, secondsOf, type Lane, type PlacedLane } from './viewer/audio'
 import { asVoice, decodePart, fillVoices, stretchAt } from './viewer/voices'
-import { isVoiceOf, placedSounds } from './viewer/sounds'
+import { isVoiceOf, placedSounds, plainSound, type Placed } from './viewer/sounds'
 import { exporting, exportFree, holdForTemplate, saveWaits, wireExport } from './export/export-ui'
 import { exportOff, sayInHeader } from './export/header-line'
 import { drawable } from './export/open-scenes'
@@ -25,7 +25,7 @@ import { wireNotes } from './notes/notes-ui'
 import { OWN_FILES_TYPE, wirePutIn } from './by-hand/put-in'
 import { wireFiles } from './files/files-ui'
 import { FONTS } from './over/fonts'
-import { isOver, OVER, OVER_PAGE, OVER_STRIP, overClock, overParts } from './over/over'
+import { isOver, OVER, OVER_PAGE, OVER_STRIP, overClock, overParts, withHand } from './over/over'
 import { wireOverEdits } from './over/over-edits'
 import { wireWordsTab } from './over/words-ui'
 import { wireOverStage } from './over/over-stage'
@@ -65,6 +65,7 @@ import { teller, type Say } from './messages/messages-ui'
 import { wireScenes } from './scenes/scenes-ui'
 import { wireHandLost } from './timeline/hand-lost-ui'
 import { wirePartEdits } from './timeline/part-edits'
+import { cutWithClips } from './timeline/sound-edits'
 import { wireSelect } from './timeline/select-ui'
 import { wireTimeline } from './timeline/timeline-ui'
 import { wireCode } from './code/code-ui'
@@ -695,7 +696,15 @@ async function openProject(dir: string, opened: Project & { name: string }, path
     seek: (t) => (tr.pause(), tr.seek(t)),
     saved: handEdits.saved,
     show: preview,
-    save: (name, changes, hold) => void saveHandEdit(name, changes, hold),
+    speed: (part) => (isOver(part) ? over.items().find((i) => i.id === part.id)?.speed : undefined),
+    save(name, changes, hold) {
+      const clips = (edits: SceneEdits) => withHand(over.items(), edits, project.size) as { id: string; from: number; to: number }[]
+      const saved = handEdits.saved(OVER)
+      const audio = changes[OVER] && cutWithClips(project.audio, clips(saved), clips(withChanges({ [OVER]: saved }, { [OVER]: changes[OVER] })[OVER] ?? {}), lengthOfSound, 1 / project.fps)
+      const press = hold ?? (audio && crypto.randomUUID()) // both files in one step
+      void saveHandEdit(name, changes, press)
+      if (audio) void saveEdit(name, { audio }, press)
+    },
     paused: () => !may.work(),
     say: sayHand,
   })
@@ -1156,20 +1165,23 @@ async function openProject(dir: string, opened: Project & { name: string }, path
   /** The sounds as they are heard now: a clip's voice wherever the Strips show it (ADR 0017). */
   const placedLanes = () => (placedSounds(decoded, pages.layout.strips(), lengthOfSound) as (PlacedLane & { pace?: number })[]).map((l) => (l.pace ? { ...l, buffer: undefined, voice: undefined, ...paced.get(l.file) } : l))
   const paced = new Map<string, Pick<Lane, 'buffer' | 'voice'>>() // voices at another speed (ADR 0031), by file: a copy each, made by main
+  const pacedUses = () => new Map((placedSounds(decoded, pages.layout.strips(), lengthOfSound) as (PlacedLane & Placed)[]).flatMap((l) => (l.pace ? [[l.file, { of: l.of!, speed: l.pace }] as const] : [])))
+  /** Has main make one, unless it is there. */
+  const pace = (of: string, speed: number) => kapecut.footage.pace(of, speed).catch((e) => Promise.reject(new Error(`The sound of ${plainSound(of)} cannot be played at ${+speed.toFixed(2)}x: ${errorText(e)}`)))
   /** Has the ones the film uses now, and lets go of the rest. True: there is a new one. */
   const readPaced = async () => {
     let fresh = false
-    const uses = new Map((placedSounds(decoded, pages.layout.strips(), lengthOfSound) as (PlacedLane & { entry: number; pace?: number })[]).flatMap((l) => (l.pace ? [[l.file, { of: decoded[l.entry].file, speed: l.pace }] as const] : [])))
+    const uses = pacedUses()
     for (const file of paced.keys()) if (!uses.has(file)) paced.delete(file)
     for (const [file, { of, speed }] of uses) {
       if (paced.has(file)) continue
       try {
-        await kapecut.footage.pace(of, speed)
+        await pace(of, speed)
         const wave = await kapecut.footage.wave(file)
         paced.set(file, wave ? { voice: asVoice(wave, audio.context.sampleRate) } : { buffer: (await loadLanes(audio.context, [{ file, start: 0, volume: 1 }], projectUrl))[0].buffer })
         fresh = true
       } catch (e) {
-        say(`${of.split('/').pop()} cannot be heard at this speed: ${errorText(e)}`)
+        say(errorText(e))
       }
     }
     return fresh
@@ -1177,10 +1189,10 @@ async function openProject(dir: string, opened: Project & { name: string }, path
   let fullPending = false
   let audioReady: Promise<void> = Promise.resolve() // the newest load
   const loadAudio = (keep = false) => (audioReady = decodeAudio(keep))
-  /** The Audio files as the Export gets them, each with the length the app plays it at, so a piece and its fades end alike. */
+  /** The Audio files as the Export gets them, each with the length the app plays it at, so a piece and its fades end alike. Throws when one at another speed cannot be made: its file may have gone since the film played it. */
   const exportSounds = async () => {
     await audioReady
-    await readPaced()
+    for (const { of, speed } of pacedUses().values()) await pace(of, speed)
     return project.audio.map((a) => ({ ...a, length: lengthOfSound(a.file) }))
   }
   let isThere = () => {}
@@ -1410,7 +1422,7 @@ async function openProject(dir: string, opened: Project & { name: string }, path
         if ('begun' in next) throw new Error(NO_SCENES)
         // shortcut: a new Design size or fps reopens the page; rebuild in place if that turns out common.
         if (next.size.w !== project.size.w || next.size.h !== project.size.h || next.fps !== project.fps) return keepTime(dir, tr.time), location.reload()
-        project = old ? { ...next, name: project.name, audio: project.audio, platforms: project.platforms, markers: project.markers, scenes: project.scenes, soundFollows: project.soundFollows, over: project.over, captions: project.captions, effects: project.effects } : next
+        project = old ? keepHand(next, project) : next
         showFollows()
         projectError = undefined
         projectState = 'ready'
@@ -1463,7 +1475,7 @@ async function openProject(dir: string, opened: Project & { name: string }, path
       const given = Object.fromEntries([...new Set(project.scenes.map(fileOf))].map((file) => [editKey(file), { edits: handEdits.saved(file), captions: captionsOf(file) }]))
       const lengths = Object.fromEntries(project.audio.map(({ file }) => [file, lengthOfSound(file)]).filter(([, s]) => s !== undefined)) as Record<string, number>
       looking = true
-      return look({ size: project.size, fps: project.fps, platforms: project.platforms ?? [], scenes: project.scenes, audio: project.audio, given, lengths }).finally(() => (looking = false))
+      return look({ size: project.size, fps: project.fps, platforms: project.platforms ?? [], strips: pages.states(project.scenes), effects: project.effects ?? [], over: { items: over.items(), edits: handEdits.saved(OVER) }, audio: project.audio, given, lengths }).finally(() => (looking = false))
     }
     return pages.layout.rows().map(({ file, start }): FilmList[number] => {
       const edits = handEdits.saved(file)
@@ -1538,7 +1550,9 @@ async function openProject(dir: string, opened: Project & { name: string }, path
     turn: pages.turn,
     async ready() {
       await Promise.race([pages.there(), new Promise((r) => setTimeout(r, 3000))]) // a join may still draw, or a Scene that never ends
-      const audio = await exportSounds()
+      await over.there() // its page opens with the first thing put there
+      const audio = await exportSounds().catch(errorText)
+      if (typeof audio === 'string') return audio
       return projectError ? brokenSays('export') : { name: project.name, audio, strips: pages.states(), design: project.size, effects: project.effects, over: over.items().length > 0 } // a broken one has a Scene list that is not the one on screen
     },
     shown(file) {

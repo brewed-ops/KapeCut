@@ -31,11 +31,11 @@ import type { ListedTemplate, Style } from './style/template'
 import type { Voice, VoiceNow } from './voice/voice'
 import type { TimeShift } from './timeline/strip-edits'
 import type { EditChanges } from './viewer/edits'
-import type { Audio, Project, SceneEntry } from './viewer/project'
+import type { Audio, HandKey, Project, SceneEntry } from './viewer/project'
 import type { VoiceWave } from './viewer/voices'
 
-/** The keys of project.json the page may change by itself (EDITABLE in src/main/project-files.ts). */
-export type Editable = { name?: string; audio?: Project['audio']; platforms?: Project['platforms']; markers?: Project['markers']; scenes?: Project['scenes']; soundFollows?: boolean; over?: Project['over']; captions?: unknown; effects?: Project['effects'] }
+/** What the page may change in project.json by itself (KEYS in viewer/project.ts). */
+export type Editable = { [K in HandKey]?: Project[K] }
 
 /** An Audio file for the Export. length: seconds it is long, as the page decoded it. */
 export type ExportSound = Audio & { length?: number }

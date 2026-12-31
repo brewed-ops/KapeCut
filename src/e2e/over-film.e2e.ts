@@ -88,6 +88,30 @@ test('a title goes over the film from the Words tab, across the cut, is changed 
   }
 })
 
+test('with Sound follows on, a title and the times set by hand go along with a Scene that is taken out, in one step', async () => {
+  const title = { id: 'words-1', kind: 'words', text: 'Big title', x: 20, y: 200, w: 320, h: 200, from: 1.2, to: 1.8 }
+  writeFileSync(join(dir, 'project.json'), JSON.stringify({ size: SIZE, fps: 30, scenes: ['a.html', 'b.html'], audio: [], soundFollows: true, over: [title, { ...title, id: 'words-2' }] }))
+  writeFileSync(join(dir, 'edits.json'), JSON.stringify({ version: 1, scenes: { over: { 'words-2': { from: 1.4, to: 1.7 } } } }))
+  const { app, page } = await launch({ project: dir })
+  const drawn = () => page.frameLocator('.stage iframe.over').locator('#c').evaluate((c: HTMLCanvasElement) => c.getContext('2d')!.getImageData(0, 0, c.width, c.height).data.some((v, i) => i % 4 === 3 && v > 200))
+  const times = () => [read().over[0].from, read().over[0].to, edits()['words-2'].from, edits()['words-2'].to].map((n: number) => Math.round(n * 100) / 100)
+  try {
+    await expect(page.locator('.stage iframe.over')).toHaveCount(1)
+    await page.locator('#strips > *').first().click()
+    await page.keyboard.press('Delete')
+    await expect.poll(times).toEqual([0.2, 0.8, 0.4, 0.7])
+    await seek(page, 0.55)
+    await expect.poll(drawn).toBe(true)
+    await page.locator('#stage-well').focus()
+    await page.keyboard.press('ControlOrMeta+z')
+    await expect.poll(times).toEqual([1.2, 1.8, 1.4, 1.7])
+    await seek(page, 0.55)
+    await expect.poll(drawn).toBe(false)
+  } finally {
+    await app.close()
+  }
+})
+
 test('a logo is laid on the Stage and one behind another, and the Export has each Frame as it was shown', async () => {
   const out = join(dir, 'out.mp4')
   const { app, page } = await launch({ project: dir, onLaunch: answerSave(out) })
@@ -165,6 +189,31 @@ test('a logo keeps its colour over Scenes in black and white, across their join,
       expect(green(inFile(0.7, 0.16)), `the logo in the file at Frame ${f}: ${inFile(0.7, 0.16)}`).toBe(true)
       expect(greyed(inFile(0.5, 0.6)), `the Scene in the file at Frame ${f}: ${inFile(0.5, 0.6)}`).toBe(true)
     }
+  } finally {
+    await app.close()
+  }
+})
+
+test('an Export asked for right after the first thing goes over the film has it, also when its page did not open the first time', async () => {
+  const out = join(dir, 'out.mp4')
+  const { app, page } = await launch({ project: dir, onLaunch: answerSave(out) })
+  try {
+    await page.getByRole('tab', { name: 'Words' }).first().click()
+    // Its page fails once.
+    await page.evaluate(() => {
+      const real = window.fetch
+      window.fetch = async (...args) => (String(args[0]).includes('kc-over') ? ((window.fetch = real), Promise.reject(new Error('not now'))) : real(...args))
+    })
+    await look(page, 'rect').click()
+    await expect.poll(() => read().over?.length).toBe(1)
+    await page.waitForTimeout(300)
+    await look(page, 'rect').click()
+    await expect.poll(() => read().over?.length).toBe(2)
+    await page.locator('#export').click()
+    await expect(page.locator('#export-status')).toHaveText(/^Exported /, { timeout: 60_000 })
+    const raw = ffmpeg('-ss', '0.8', '-i', out, '-frames:v', '1', '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-s', '360x640', '-')
+    const at = (320 * 360 + 180) * 3
+    expect([...raw.subarray(at, at + 3)].some((v, i) => Math.abs(v - [0x20, 0x30, 0x40][i]) > 30), 'the box is in the file').toBe(true)
   } finally {
     await app.close()
   }

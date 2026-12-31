@@ -119,7 +119,7 @@ export function placeEffects(list, { now, start, end, speed }, [first, last] = [
     const [comes, goes] = [from > start + EPS, to < end - EPS]
     let [on, at] = [1, (now - from) / rate]
     const long = Math.max(EPS, (to - from) / rate)
-    if (grows) at = Math.min(Math.max(at, comes ? 0 : -Infinity), goes ? long : Infinity) // it stays where it got to
+    if (grows) at = goes && now >= to ? long : Math.max(at, comes ? 0 : -Infinity) // it stays where it got to, also when all of it was trimmed off
     else {
       if ((comes && now < from - EPS) || (goes && now >= to - EPS)) return []
       const ramp = Math.min(RAMP, long / 3)
@@ -135,15 +135,26 @@ export function placeEffects(list, { now, start, end, speed }, [first, last] = [
 /**
  * The effects of a Strip that was split, for each half, so that together they show what it did: `play` is how the whole one plays, into where it was
  * cut, both in its own time. Only one cut in the very moment it comes in or goes loses that softness. A hold counts its time from its start, so what the second half has moves back by `into`.
+ * One that lies past an end the Strip was trimmed to is written as it was: it would end before it starts.
  */
 export function splitEffects(list, { from, end, speed, len }, into) {
   if (!list) return [undefined, undefined]
   const back = speed ? 0 : into
   if (!speed) [from, end] = [0, len]
   return [
-    list.map((e) => (e.to === undefined && EFFECTS[e.kind].grows ? { ...e, to: end } : e)),
-    list.map((e) => ({ ...e, from: (e.from ?? from) - back, ...(e.to !== undefined && { to: e.to - back }) })),
+    list.map((e) => (e.to === undefined && EFFECTS[e.kind].grows && (e.from ?? from) < end ? { ...e, to: end } : e)),
+    list.map((e) => ({ ...e, ...((e.to ?? Infinity) > (e.from ?? from) && { from: (e.from ?? from) - back }), ...(e.to !== undefined && { to: e.to - back }) })),
   ]
+}
+
+const STANDS = 1e6 // s: one that `grows` goes so slowly then that it stands still
+/** The effects of a hold put in at the moment `now` of a Strip that plays as `play`: each as it is then. What moves by itself goes on from there, what grows waits. */
+export function heldEffects(list, { from, end, speed }, now) {
+  return list?.flatMap((e) => placeEffects([e], { now, start: from, end, speed }).map(({ at, pr, on, amount }) => {
+    const { from: _, to: __, ...rest } = e
+    if (EFFECTS[e.kind].grows) return { ...rest, from: -pr * STANDS, to: (1 - pr) * STANDS }
+    return { ...rest, ...(at > EPS && { from: -at }), ...(on < 1 && !SIZED.includes(e.kind) && { amount: amount * on }) }
+  }))
 }
 
 /** When an effect that plays from `start` to `end` flashes, in the same seconds. */

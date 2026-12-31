@@ -1,5 +1,6 @@
 import { expect, test } from 'vitest'
-import { VALUES } from '../viewer/edits'
+import { VALUES, type SceneEdits } from '../viewer/edits'
+import { partMove, timesBack } from '../timeline/part-times'
 import { boxOf, entryOf, LOOKS, lookOf, pictureEntry, restyled, valuesOf } from './looks'
 import { freshId, overClock, overParts, readOver, withHand } from './over'
 
@@ -46,3 +47,20 @@ test('one added at the end of the film is still seen, and none runs past it', ()
   expect(pictureEntry({ file: 'logo.png', width: 400, height: 200, seconds: 0 }, TALL, 0, 3, 'p')).toMatchObject({ kind: 'picture', from: 0, to: 3, w: 454, h: 227 })
 })
 test('a name is not used twice', () => expect(freshId('words', ['words-1', 'words-3'])).toBe('words-2'))
+
+test('a clip whose start is trimmed shows what it showed at each moment, at any speed, and gets it back when it is pulled out again', () => {
+  for (const speed of [1, 2]) {
+    const { items: [own] } = readOver([{ id: 'clip-1', kind: 'clip', file: 'footage/a.mp4', from: 10, to: 15, x: 0, y: 0, w: 100, h: 100, start: 1, speed }])
+    const drag = (item: typeof own) => partMove([{ file: 'over', id: item.id, from: item.from, to: item.to, moving: item, speed, clock: overClock(20, 30) }], 'from', 30)
+    const after = (item: typeof own, by: number) => withHand([own], drag(item).changes(by).over as SceneEdits, TALL)[0]
+    const shows = (v: typeof own, t: number) => (v.start ?? 0) + (t - v.from) * speed // needs() in kc-parts.js
+    const cut = after(own, 2)
+    expect(cut).toMatchObject({ from: 12, start: 1 + 2 * speed })
+    expect(shows(cut, 13)).toBeCloseTo(shows(own, 13))
+    expect(after(cut, -2)).toEqual(own)
+    // No further out than the clip has something to show.
+    expect(after(cut, drag(cut).near(-99)).start).toBeCloseTo(0, 1)
+    expect(shows(after(cut, drag(cut).near(-99)), 13)).toBeCloseTo(shows(own, 13))
+    expect(timesBack(cut, own)).toEqual({ from: null, to: null, start: null })
+  }
+})

@@ -20,9 +20,10 @@ export function readerOf(head: Buffer): { reader: string; picture: boolean } | '
   if (text.slice(4, 8) === 'ftyp') {
     const brand = text.slice(8, 12)
     if (/^avi[fs]$/.test(brand)) return is('mov', true)
-    return /^(hei|hev|mif1|msf1)/.test(brand) ? 'heic' : is('mov')
+    return /^(hei|hev[cmsx]|mif1|msf1)/.test(brand) ? 'heic' : is('mov') // hev1 is a video
   }
-  if (/^(moov|mdat|wide|free|skip)$/.test(text.slice(4, 8))) return is('mov') // an older QuickTime file
+  // An older QuickTime file, and a piece of a video as sites send it.
+  if (/^(moov|mdat|wide|free|skip|styp|sidx|moof|emsg|prft)$/.test(text.slice(4, 8))) return is('mov')
   if (head.length > 376 && [0, 188, 376].every((at) => head[at] === 0x47)) return is('mpegts')
   return null
 }

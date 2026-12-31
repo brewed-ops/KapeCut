@@ -1,10 +1,10 @@
 import { stat } from 'node:fs/promises'
 import type { Audio } from '../renderer/viewer/project'
-import { gainPoints, isLoud, MAX_VOLUME, playSound, readCut, type GainPoint } from '../renderer/viewer/sounds'
+import { gainPoints, isLoud, MAX_VOLUME, plainSound, playSound, readCut, type GainPoint } from '../renderer/viewer/sounds'
 import { fileUnder } from './file-under'
 
 /** An Audio file of the Project (file as project.json names it), resolved to its path on disk. */
-export type AudioInput = Audio & { path: string; length?: number }
+export type AudioInput = Audio & { path: string; length?: number; of?: string }
 
 /** The seconds of the film a video shows. */
 export type Range = { start: number; end: number }
@@ -14,13 +14,14 @@ const isNumber = (n: unknown): n is number => typeof n === 'number' && Number.is
 /**
  * The Project's Audio files (project.json's `audio`, as the page sends it) as ffmpeg inputs. Throws naming the first
  * file that is missing. Its numbers go into an ffmpeg filter string, so anything but a plain number is refused. length: seconds the
- * file plays, as the page decoded it, so a piece ends in the Export where it ends in the app; not known, it is left out.
+ * file plays, as the page decoded it, so a piece ends in the Export where it ends in the app; not known, it is left out. of: the user's own
+ * sound that the file is a copy of at another speed: only that one is ever named.
  */
 export async function audioInputs(dir: string, list: unknown): Promise<AudioInput[]> {
   if (!Array.isArray(list)) throw new Error('Audio must be a list')
   const inputs: AudioInput[] = []
   for (const a of list) {
-    const { file, start, volume, length } = a ?? {}
+    const { file, start, volume, length, of } = a ?? {}
     if (typeof file !== 'string') throw new Error('Audio must list {file, start, volume}')
     if (!isNumber(start) || start < 0 || !isNumber(volume) || volume < 0 || volume > MAX_VOLUME) throw new Error(`Audio file ${file} has a bad start or volume`)
     if (length !== undefined && (!isNumber(length) || length < 0)) throw new Error(`Audio file ${file} has a bad length`)
@@ -30,8 +31,9 @@ export async function audioInputs(dir: string, list: unknown): Promise<AudioInpu
     const path = fileUnder(dir, '/' + file.split('/').map(encodeURIComponent).join('/'))
     if (!path) throw new Error(`Audio file ${file} must be inside the Project folder`)
     const found = await stat(path).catch(() => null)
+    if (!found?.isFile() && typeof of === 'string') throw new Error(`The sound of ${plainSound(of)} at another speed is not there any more. Export again, and KapeCut makes it anew`)
     if (!found?.isFile()) throw new Error(`Audio file ${file} is missing from the Project`)
-    inputs.push({ file, path, start, volume, ...cut, ...(length !== undefined && { length }) })
+    inputs.push({ file, path, start, volume, ...cut, ...(length !== undefined && { length }), ...(typeof of === 'string' && { of }) })
   }
   return inputs
 }

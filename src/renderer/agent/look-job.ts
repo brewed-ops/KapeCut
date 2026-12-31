@@ -1,5 +1,8 @@
 import type { SceneEdits } from '../viewer/edits'
-import type { Audio, SceneEntry, Size } from '../viewer/project'
+import type { OverItem } from '../over/over'
+import type { OverFilm } from '../viewer/effects'
+import type { Audio, Size } from '../viewer/project'
+import type { SceneState } from '../viewer/scene-layout'
 import type { PlatformId } from '../zone/zone'
 import type { Look, Seen } from './film'
 
@@ -9,7 +12,12 @@ export type LookJob = {
   size: Size
   fps: number
   platforms: PlatformId[]
-  scenes: SceneEntry[]
+  /** The Strips as the editor lays them out, with the lengths of their Scenes. */
+  strips: SceneState[]
+  /** The effects over stretches of the film. */
+  effects: OverFilm[]
+  /** What the user laid over the film (ADR 0031), with the values set by hand. */
+  over: { items: OverItem[]; edits: SceneEdits }
   audio: Audio[]
   /** By Scene file (editKey): the user's own values and the captions, which the Scene asks for as it opens. */
   given: Record<string, { edits: SceneEdits; captions: object[] }>

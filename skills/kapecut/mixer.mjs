@@ -322,6 +322,8 @@ const sinceBeat = (t, bpm) => { const each = 60 / bpm, x = t + 1e-4; return x - 
 
 /** The graphics card was taken away in the middle of a picture: it has to be drawn again. */
 export class CardGone extends Error {}
+/** What the graphics card says when it is full: without this the picture would come out black. */
+const FULL = 'The graphics card has too little memory for a picture of this size. Pick a smaller size beside Export'
 
 /**
  * A canvas and what draws on it, null when this computer has no graphics card for it. alpha: for a picture that lies over others, with clear edges
@@ -333,6 +335,15 @@ export function createPainter({ alpha = false } = {}) {
   if (!gl) return null
   const deep = !!gl.getExtension('EXT_color_buffer_float') || !!gl.getExtension('EXT_color_buffer_half_float') // finer steps between passes, so no bands
   const gone = () => { if (gl.isContextLost()) throw new CardGone('The graphics card went away') }
+  /** What goes wrong on a card that went away goes wrong because of that. */
+  const onCard = (work) => {
+    try {
+      work()
+    } catch (e) {
+      gone()
+      throw e
+    }
+  }
   const shader = (type, source) => {
     const s = gl.createShader(type)
     gl.shaderSource(s, source)
@@ -496,7 +507,7 @@ export function createPainter({ alpha = false } = {}) {
       gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, picture)
     },
     /** Draws a Frame from the pictures it took. w, h: of the canvas. film: the film's own size. */
-    paint({ mix, pictures: { out, in: into }, over }, { w, h, film }) {
+    paint: ({ mix, pictures: { out, in: into }, over }, { w, h, film }) => onCard(() => {
       if (canvas.width !== w || canvas.height !== h) Object.assign(canvas, { width: w, height: h })
       size = { w, h, film }
       for (const t of pool) Object.assign(t, { busy: false, used: false })
@@ -505,12 +516,15 @@ export function createPainter({ alpha = false } = {}) {
       run('pass:finish', { S: dressed(one, { effects: over }), film: alpha ? 0 : 1 }, size, true)
       pool = pool.filter((t) => t.used || (gl.deleteFramebuffer(t.frame), gl.deleteTexture(t.tex), false))
       gone()
-    },
+      // Once a picture: it has to wait for the card's answer. What is set stays set until it is asked for, so this is for all of the picture.
+      const wrong = gl.getError()
+      if (wrong === gl.OUT_OF_MEMORY || wrong === gl.INVALID_FRAMEBUFFER_OPERATION || gl.drawingBufferWidth < w || gl.drawingBufferHeight < h) throw new Error(FULL)
+    }),
     /** Has what these need made now, so that the first Frame of one does not wait for it while the film plays. */
-    prepare(joins, effects, colour) {
+    prepare: (joins, effects, colour) => onCard(() => {
       const names = [...joins.filter((k) => JOIN[k]).map((k) => `join:${k}`), ...effects.map((k) => `effect:${EFFECT[k] ? k : 'still'}`), ...(colour ? ['effect:colour'] : [])]
       if (names.length) for (const name of [...names, ...Object.keys(PASSES).map((k) => `pass:${k}`)]) program(name)
-    },
+    }),
     /** Gives the graphics card back: there are only a few canvases like this one at a time. */
     close: () => gl.getExtension('WEBGL_lose_context')?.loseContext(),
   }

@@ -1,6 +1,7 @@
 import { errorText } from '../dom'
 import type { SceneEdits } from '../viewer/edits'
 import { frameAt } from '../viewer/project-time'
+import { layOver } from '../viewer/joins'
 import type { Size } from '../viewer/project'
 import { sceneFrame, type SceneFrame } from '../viewer/scene-frame'
 import type { Scene } from '../viewer/scene-pages'
@@ -33,9 +34,11 @@ export function wireOverStage(o: { stage: HTMLElement; size: Size; fps: number; 
       if (slot !== mine) return
       Object.assign(mine, { total, ...page.give(total) })
     } catch (e) {
-      if (slot === mine) mine.error = errorText(e)
+      if (slot !== mine) return
+      mine.error = errorText(e)
+      return o.trouble()
     }
-    if (slot === mine) o.opened()
+    o.opened()
   }
   const over = {
     /** Its page, as a Scene has one; undefined while nothing lies over the film. */
@@ -44,9 +47,10 @@ export function wireOverStage(o: { stage: HTMLElement; size: Size; fps: number; 
     },
     items: () => (look(), items),
     problems: () => (look(), problems),
-    /** Hands the page what lies over the film now, with the hand edits as they are, and opens it for the first one. */
+    /** Hands the page what lies over the film now, with the hand edits as they are, and opens it for the first one, or again when it could not be opened. */
     give() {
       look()
+      if (slot?.error) (slot.page.close(), (slot = undefined))
       if (!slot) return void (items.length && (opening = open()))
       if (slot.total !== undefined) Object.assign(slot, slot.page.give(OVER_TOTAL))
     },
@@ -81,12 +85,7 @@ export function wireOverStage(o: { stage: HTMLElement; size: Size; fps: number; 
     /** This picture of the film with what lies over it now, for a copy of the Stage. */
     onto(picture: HTMLCanvasElement): HTMLCanvasElement {
       const mine = items.length && slot?.total !== undefined && !slot.error ? slot.page.canvas() : null
-      if (!mine) return picture
-      const both = Object.assign(document.createElement('canvas'), { width: picture.width, height: picture.height })
-      const g = both.getContext('2d')!
-      g.drawImage(picture, 0, 0)
-      g.drawImage(mine, 0, 0, both.width, both.height)
-      return both
+      return mine ? layOver(document.createElement('canvas').getContext('2d')!, picture, mine) : picture
     },
   }
   return over
