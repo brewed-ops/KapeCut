@@ -13,6 +13,13 @@ const CROPS = [['zoom', 'Closer', 1, 4], ['panx', 'Across', -1, 1], ['pany', 'Up
 /** The speaker without what is behind them (ADR 0033). has: the clip is cut out. all: also every second the film uses of it. */
 export type Speaker = { has(): boolean; all(): boolean; cut(): void; back(): void }
 
+/** Its two buttons, for a clip in the film and for one that lies over it. update: shows the one that can be used. */
+export function speakerButtons(button: (text: string, title: string, press: () => void) => HTMLButtonElement, speaker: Speaker) {
+  const cut = button('Cut out the speaker', 'Takes away what is behind the person. You see a still first', speaker.cut)
+  const back = button('Put the background back', 'The clip as it was', speaker.back)
+  return { buttons: [cut, back], update: () => ((cut.hidden = speaker.all()), (back.hidden = !speaker.has())) }
+}
+
 /**
  * What a clip or a photo the user put in has more than any Part (ADR 0031): how it fills the film, quarter turns, mirrors, a slow move and which piece of
  * it is seen. All of it is values of its Parts, kept as every hand edit. clip: its own size. ground: its background's Part, whose opacity is how much of the
@@ -67,9 +74,8 @@ export function clipControls(o: { size: Size; hand: PartEdits; part(): FilmPart;
   rows.at(-1)!.classList.add('crop')
   row(clip.photo ? 'This photo' : 'This clip', button('Swap for another', `Its place, length, sound level and what you changed stay. From Media: drag another onto it on the Timeline with ${ALT} held`, o.swap))
   if (!clip.photo) {
-    const cut = button('Cut out the speaker', 'Takes away what is behind the person. You see a still first', o.speaker.cut)
-    const back = button('Put the background back', 'The clip as it was', o.speaker.back)
-    row('Speaker', cut, back)
+    const { buttons, update } = speakerButtons(button, o.speaker)
+    row('Speaker', ...buttons)
     const colour = Object.assign(document.createElement('input'), { type: 'color', ariaLabel: 'Colour behind the speaker' })
     const change = () => ({ [editKey(o.part().file)]: { ground: { color: colour.value } } })
     colour.addEventListener('input', () => hand.show(change()))
@@ -77,8 +83,8 @@ export function clipControls(o: { size: Size; hand: PartEdits; part(): FilmPart;
     row('Behind', colour)
     const behind = rows.at(-1)!
     updates.push(() => {
-      cut.hidden = o.speaker.all()
-      back.hidden = behind.hidden = !o.speaker.has()
+      update()
+      behind.hidden = !o.speaker.has()
       if (document.activeElement !== colour) colour.value = String(o.given('ground')?.color ?? '#000000')
     })
   }

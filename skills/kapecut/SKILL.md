@@ -365,7 +365,7 @@ KapeCut listens to the user's clips and voice recordings on their computer and p
 ]
 ```
 
-- KapeCut draws them, never a Scene. `kind`: `words`, `picture`, `clip` (with `start`, seconds into it) or `shape`. Every other value is optional; `over.mjs` in this folder has them all with what they are when left out.
+- KapeCut draws them, never a Scene. `kind`: `words`, `picture`, `clip` (with `start`, seconds into it, and `cut` when the user had its [speaker cut out](#a-cut-out-of-the-speaker): keep it) or `shape`. Every other value is optional; `over.mjs` in this folder has them all with what they are when left out.
 - The user made them by hand: read the list before you place words of your own, so that nothing lies over the same spot, and keep it as it is. Use it yourself only for what goes on across a cut, or when the user asks to change one. Changed values are in `edits.json` under `over`.
 
 ## Scenes made by hand

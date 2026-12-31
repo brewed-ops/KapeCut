@@ -300,15 +300,16 @@ export function partControls(o: {
           box.append(away)
           times()
           if (own.text !== undefined) words()
+          const speaker: Speaker = { has: () => o.speaker(part!).has(), all: () => o.speaker(part!).all(), cut: () => o.speaker(part!).cut(), back: () => o.speaker(part!).back() }
           const clip = own.zoom !== undefined && o.clip(next!)
           if (clip) {
-            const more = clipControls({ size: o.size, hand, clip, swap: () => o.swap(part!), speaker: { has: () => o.speaker(part!).has(), all: () => o.speaker(part!).all(), cut: () => o.speaker(part!).cut(), back: () => o.speaker(part!).back() }, part: () => part!, given: (id) => (id ? o.beside(part!, id) : o.given(part!)) })
+            const more = clipControls({ size: o.size, hand, clip, swap: () => o.swap(part!), speaker, part: () => part!, given: (id) => (id ? o.beside(part!, id) : o.given(part!)) })
             box.append(...more.rows)
             update.push(more.update)
           }
           const over = o.over(next!)
           if (over) {
-            const more = overControls({ size: o.size, hand, part: () => part!, item: over, values: () => o.given(part!)!, actions: o.overActions })
+            const more = overControls({ size: o.size, hand, part: () => part!, item: over, values: () => o.given(part!)!, speaker, actions: o.overActions })
             box.append(...more.rows)
             update.push(more.update)
           }

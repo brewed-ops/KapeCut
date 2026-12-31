@@ -23,10 +23,10 @@ import { exporting, exportFree, holdForTemplate, saveWaits, wireExport } from '.
 import { exportOff, sayInHeader } from './export/header-line'
 import { drawable } from './export/open-scenes'
 import { wireNotes } from './notes/notes-ui'
-import { OWN_FILES_TYPE, wirePutIn } from './by-hand/put-in'
+import { look, OWN_FILES_TYPE, wirePutIn } from './by-hand/put-in'
 import { wireFiles } from './files/files-ui'
 import { FONTS } from './over/fonts'
-import { isOver, OVER, OVER_PAGE, OVER_STRIP, overClock, overParts, withHand } from './over/over'
+import { isOver, OVER, OVER_PAGE, OVER_STRIP, overClock, overParts, usedOf, withHand } from './over/over'
 import { wireOverEdits } from './over/over-edits'
 import { wireWordsTab } from './over/words-ui'
 import { wireOverStage } from './over/over-stage'
@@ -836,20 +836,62 @@ async function openProject(dir: string, opened: Project & { name: string }, path
     select.set({ ...NONE, strip: [index] })
     void files.refresh()
   }
-  let cutAt = -1 // the Strip the button was pressed for: another one may show the same page
+  let cutAt: number | string = -1 // the Strip or the clip over the film the button was pressed for: another one may show the same
+  /** A clip over the film as it is now, hand edits and all. */
+  const overClip = (id: string | undefined) => ((item) => (item?.kind === 'clip' && item.file ? { ...item, file: item.file } : undefined))(withHand(over.items(), handEdits.saved(OVER), project.size).find((i) => i.id === id))
+  const clipSeconds = new Map<string, number | undefined>() // of each clip over the film: undefined until its file was looked at
+  const measured = async (file: string) => {
+    clipSeconds.set(file, clipSeconds.get(file))
+    clipSeconds.set(file, (await look(file)).seconds)
+  }
+  const usedOver = (id: string | undefined) => {
+    const [clip, seconds] = [overClip(id), clipSeconds.get(overClip(id)?.file ?? '')]
+    return clip && seconds !== undefined ? usedOf(clip, pages.layout.duration, seconds) : undefined
+  }
   const cutOut = wireCutOut({
     say: teller(),
-    ground: (page) => String(givenOf(pageOf(page), 'ground', handEdits.of(page))?.color ?? '#000000'),
-    place: async ({ page }, cut) => {
+    ground: (page) => (page === OVER ? '' : String(givenOf(pageOf(page), 'ground', handEdits.of(page))?.color ?? '#000000')),
+    place: async ({ page, file }, cut) => {
+      if (page === OVER) {
+        if (!may.work()) throw new Error('The film cannot be changed during an Export')
+        await measured(file)
+        const fits = (id: string) => overClip(id)?.file === file && ((used) => !!used && covers(cut, used.from, used.to))(usedOver(id))
+        const id = typeof cutAt === 'string' && fits(cutAt) ? cutAt : over.items().find((i) => fits(i.id))?.id
+        if (!id) throw new Error('The clip was changed or taken out meanwhile')
+        return overEdits.cut(id, { file: cut.file, from: cut.from, to: cut.to })
+      }
       const fits = (i: number) => fileOf(project.scenes[i] ?? '') === page && ((used) => !!used && covers(cut, used.from, used.to))(usedAt(i))
-      const index = fits(cutAt) ? cutAt : project.scenes.findIndex((_, i) => fits(i))
+      const index = typeof cutAt === 'number' && fits(cutAt) ? cutAt : project.scenes.findIndex((_, i) => fits(i))
       if (index < 0) throw new Error('The clip was changed or taken out meanwhile')
       await sameClip(index, cut, 'Cut out the speaker')
     },
   })
   /** The Strip a Part is picked on. */
   const stripOfPart = (part: FilmPart) => ((here) => (here >= 0 && fileOf(project.scenes[here]) === part.file ? here : project.scenes.findIndex((s) => fileOf(s) === part.file)))(select.under())
-  const speaker = (part: FilmPart): Speaker => ({
+  const speakerOver = ({ id }: FilmPart): Speaker => ({
+    has: () => !!overClip(id)?.cut,
+    all: () => {
+      const clip = overClip(id)
+      if (clip?.cut && !clipSeconds.has(clip.file)) void measured(clip.file).then(() => around.again(), () => {}) // the button comes when it is wanted
+      const used = usedOver(id)
+      return !!clip?.cut && (!used || covers(clip.cut, used.from, used.to))
+    },
+    async cut() {
+      const file = overClip(id)?.file
+      if (!file) return
+      try {
+        await measured(file)
+      } catch (e) {
+        return say(errorText(e))
+      }
+      const used = usedOver(id)
+      if (!used) return
+      cutAt = id!
+      cutOut.start({ file, page: OVER, name: file.split('/').pop()!, from: used.from, to: used.to, fps: project.fps / used.speed })
+    },
+    back: () => overEdits.cut(id!),
+  })
+  const speaker = (part: FilmPart): Speaker => (isOver(part) ? speakerOver(part) : {
     has: () => !!ownClip(part.file)?.cut,
     all: () => {
       const [cut, used] = [ownClip(part.file)?.cut, usedAt(stripOfPart(part))]

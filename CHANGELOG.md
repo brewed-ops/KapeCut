@@ -5,6 +5,7 @@ KapeCut shows this list under **What's new**, in this order. How to write it: [d
 ## Unreleased
 
 - **Cut out the speaker.** Click a clip of a person and press Cut out the speaker: what is behind them goes, on your own computer. Pick a colour for behind them, or ask your AI to put words or a picture there. It works for real people, best before a calm background.
+- **Put yourself in front of anything.** Cut out the speaker also works for a clip on top of the film: only the person stays, and the film shows behind them. Size, place and moves stay as you set them.
 
 ## 0.2.2 - 2027-01-01
 
