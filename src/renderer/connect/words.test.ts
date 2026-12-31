@@ -5,7 +5,7 @@ import { SERVICES } from './services'
 import { accountSays, blindSays, CHOICES, keyProblemSays, listSays, nameKey, nameOf, takenSays, otherReady, pickSays, planSays, problemView, progressView, READ, readOn, readsSays, switchedSays } from './words'
 
 test('ChatGPT first, then Claude, Google and a key, each with what account it needs and the day that was read', () => {
-  expect(CHOICES.map((c) => c.name)).toEqual(['ChatGPT', 'Claude', 'Google', 'Use an API key'])
+  expect(CHOICES.map((c) => c.name)).toEqual(['ChatGPT', 'Claude', 'Google Antigravity', 'Use an API key'])
   expect(CHOICES[0].needs).toMatch(/free account may be enough/)
   expect(CHOICES[1].needs).toMatch(/paid/)
   expect([READ, readOn]).toEqual(['2026-12-31', '31 December 2026'])
@@ -107,7 +107,7 @@ test('each service has its address and key page over https, at most four models,
 })
 test('Google is offered only where KapeCut starts it, and says whose account it is and who decides', () => {
   expect(listSays(now(null, 'missing', 'missing')).map((r) => r.agent)).toEqual(['codex', 'claude', 'key'])
-  expect(listSays(now('agy', 'missing', 'missing', null, 'ready'))[2]).toEqual({ agent: 'agy', name: 'Google', state: 'Signed in', on: true })
+  expect(listSays(now('agy', 'missing', 'missing', null, 'ready'))[2]).toEqual({ agent: 'agy', name: 'Google Antigravity', state: 'Signed in', on: true })
   expect(CHOICES[2].needs).toMatch(/your own Google account and its plan\. Google decides/)
 })
 

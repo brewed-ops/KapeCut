@@ -68,7 +68,7 @@ body[data-running] .set-up .chosen button { display: none; } /* its answers are 
 #ask-row .ai-pick > button:hover { border-color: var(--accent); }
 #ask-row .ai-pick > button b { max-width: 210px; }
 #ask-row .ai-pick > button span { min-width: 0; }
-#ask-row .ai-pick > button :is(small, u) { display: none; }
+#ask-row .ai-pick > button :is(small, u, i) { display: none; }
 #ask-row .ai-pick > button svg { flex: none; display: block; }
 /* The ideas that fit, on one line: the rest wraps out of sight. */
 #ask-ideas { flex: 1 1 0; min-width: 0; height: var(--control-h); display: flex; flex-wrap: wrap; gap: 0 4px; overflow: hidden; }

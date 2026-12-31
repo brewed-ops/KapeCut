@@ -2,6 +2,10 @@
 
 KapeCut shows this list under **What's new**, in this order. How to write it: [docs/agents/release.md](docs/agents/release.md).
 
+## 0.2.2 - 2027-01-01
+
+- **Google Antigravity goes by its own name.** It was in the list of AIs as Google, so many did not find it. Press your AI's name to pick it.
+
 ## 0.2.1 - 2026-12-31
 
 ### A new window, easier to find your way in

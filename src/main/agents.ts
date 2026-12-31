@@ -47,7 +47,7 @@ export type Choice = { model?: string; effort?: string }
 export type End = Extract<AgentEvent, { kind: 'needs-sign-in' | 'plan-used-up' | 'done' | 'failed' }>
 
 /** The names the user knows them by. */
-export const CALLED: Record<AgentName, string> = { claude: 'Claude', codex: 'ChatGPT', agy: 'Google', key: 'Your AI' }
+export const CALLED: Record<AgentName, string> = { claude: 'Claude', codex: 'ChatGPT', agy: 'Google Antigravity', key: 'Your AI' }
 
 export const failed = (agent: AgentName, reason: Exclude<Failure, 'voice'>, detail?: string): End => {
   const name = CALLED[agent]

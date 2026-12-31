@@ -98,7 +98,7 @@ the words as text, still pictures from your clips, and your photos and logo. It 
 
 Your film is made by your own AI. You pick it when you first press **Start**:
 
-- **ChatGPT, Claude** and **Google**: KapeCut gets what it needs from the maker and opens the sign-in page. Claude needs a paid
+- **ChatGPT, Claude** and **Google Antigravity**: KapeCut gets what it needs from the maker and opens the sign-in page. Claude needs a paid
   plan; with ChatGPT a free account may be enough. What your AI does counts towards your plan. Google decides what is allowed with a Google account,
   and may use what you send to improve its products. What you set up in Google's Antigravity yourself (hooks, servers, rules) stays out of KapeCut.
 - **Use an API key**: DeepSeek, Gemini, Qwen, OpenRouter, Grok, or any other service that speaks the same language as OpenAI's chat completions, also one on
