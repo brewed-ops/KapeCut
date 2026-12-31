@@ -1,0 +1,10 @@
+{
+  "version": 1,
+  "name": "Stickman",
+  "line": "Stick figures in bold two-colour print live a story day by day: they climb, trip, throw and catch until the thing is fixed.",
+  "kinds": ["stickman", "story", "explainer", "social"],
+  "goodFor": "Told stories and what-if explainers without a face on camera",
+  "bring": "The story in a few lines, or your voice telling it",
+  "colors": ["#ffd04a", "#4a78e6", "#ff5436", "#1fa594", "#17142e", "#fff3d6"],
+  "formats": ["16:9", "9:16", "1:1"]
+}
