@@ -1,0 +1,51 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="UTF-8" />
+    <title>No</title>
+    <style>html, body { margin: 0; } canvas { display: block; }</style>
+  </head>
+  <body>
+    <canvas id="c" width="1080" height="1920"></canvas>
+    <script src="../kc-parts.js"></script>
+    <script src="../kape.js"></script>
+    <script src="../motion.js"></script>
+    <script>
+      const { W, H, S } = motion.page()
+      const { mix, during, clamp, spring, into, out, C } = motion
+      motion.speaker(null) // your own video instead of KAPE: motion.speaker(kcVideo('../speaker.mp4')), see style.md
+      const BLOW = [0.37, 0.6] // where the hard word hits, of W and H: the same in every Scene, so it breaks the same way
+      const SAY = [[0.06, 0.16, 'I'], [0.18, 0.6, 'asked.', 1], [0.96, 1.5, 'Nicely.', 1]]
+      const HIT = 2.3
+      const MORE = [3.0, 3.42, 3.66] // it goes on cracking, by itself
+      const POSE = [[0, 'bust-welcome'], [0.92, 'whisper'], [1.7, 'hips'], [HIT, 'bonk'], [2.86, 'bust-surprised']]
+      window.TOTAL = 4.1
+      window.EVENTS = [{ name: 'the hard word', t: HIT }, ...MORE.map((t) => ({ name: 'cracks', t }))]
+      window.renderAt = kcParts(
+        [
+          { id: 'speaker', lane: 'layout', label: 'the speaker', from: 0, x: S * 0.2, y: S * 0.305, w: S * 0.6, h: S * 0.96, startAt: 0 },
+          { id: 'one', lane: 'type', text: 'i asked', from: 0, to: 1.9, x: S * 0.1, y: S * 0.1, w: S * 0.62, h: S * 0.14, size: S * 0.125, color: C.white },
+          { id: 'two', lane: 'type', text: 'nicely', from: 0.92, to: 1.9, x: S * 0.1, y: S * 0.235, w: S * 0.62, h: S * 0.168, size: S * 0.15, color: C.white },
+          { id: 'no', lane: 'type', text: 'NO', from: HIT - motion.FLY, x: S * 0.14, y: S * 0.86, w: S * 0.62, h: S * 0.36, size: S * 0.44, color: '#0d0e14' },
+        ],
+        motion.film((g, u, p) => {
+          const blow = motion.breakAt(...BLOW)
+          const far = 0.34 * out((u - HIT) / 0.09, 2) * (u > HIT) + 0.16 * out((u - MORE[0]) / 0.07, 2) + 0.34 * out((u - MORE[1]) / 0.07, 2) + 1.4 * out((u - MORE[2]) / 0.12, 2)
+          const cam = motion.shake(u, [[HIT, 0.05], ...MORE.map((t, i) => [t, 0.004 + 0.004 * i])])
+          motion.paper(g)
+          motion.camera(g, { ...cam, r: cam.r * 0.4, zoom: cam.zoom * (1 + 0.03 * during(u, 0, HIT) + 0.05 * during(u, 2.6, 4.1)) }, () => {
+            const full = motion.whole(p.speaker, { act: { pose: POSE, say: SAY, blink: [0.74, 1.8, 3.3] } })
+            if (!motion.dry) g.drawImage(full, 0, 0, W, H)
+            motion.cracks(g, blow, far)
+            motion.say(g, u, p.one, { times: [0.02, 0.16] })
+            motion.say(g, u, p.two)
+            motion.block(g, u, p.no, HIT, { dy: 0.006 * during(u, HIT, 4), r: -2.5 + 1.2 * during(u, MORE[1], MORE[1] + 0.05) })
+            motion.splinters(g, u, HIT, W * BLOW[0], H * BLOW[1], 26, 1.7)
+          }, [W * BLOW[0], H * BLOW[1]])
+        }),
+      )
+      window.ready = motion.ready
+      motion.still()
+    </script>
+  </body>
+</html>

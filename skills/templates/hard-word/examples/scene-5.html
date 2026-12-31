@@ -1,0 +1,55 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="UTF-8" />
+    <title>Next</title>
+    <style>html, body { margin: 0; } canvas { display: block; }</style>
+  </head>
+  <body>
+    <canvas id="c" width="1080" height="1920"></canvas>
+    <script src="../kc-parts.js"></script>
+    <script src="../kape.js"></script>
+    <script src="../motion.js"></script>
+    <script>
+      const { W, H, S } = motion.page()
+      const { mix, during, clamp, spring, into, out, C } = motion
+      motion.speaker(null) // your own video instead of KAPE: motion.speaker(kcVideo('../speaker.mp4')), see style.md
+      const BLOW = [0.37, 0.6] // where the hard word hits, of W and H: the same in every Scene, so it breaks the same way
+      const SAY = [[0.1, 0.24, 'So'], [0.26, 0.34, 'I'], [0.36, 0.74, 'asked.', 1], [3.12, 3.6, 'Next!', 1]]
+      const HIT = 1.5
+      const HEAL = 4 // the gold sinks in, and the film can begin again
+      const POSE = [[0, 'bust-welcome'], [0.9, 'hips'], [HIT + 0.1, 'arms-crossed'], [2.1, 'mug-peek'], [2.9, 'thumbs-up'], [HEAL, 'bust-welcome']]
+      window.TOTAL = 4.4
+      window.EVENTS = [{ name: 'the hard word', t: HIT }, { name: 'clink', t: HIT }, { name: 'next', t: 3.12 }]
+      window.renderAt = kcParts(
+        [
+          { id: 'speaker', lane: 'layout', label: 'the speaker', from: 0, x: S * 0.2, y: S * 0.305, w: S * 0.6, h: S * 0.96, startAt: 20.1 },
+          { id: 'one', lane: 'type', text: 'so i asked', from: 0.06, to: 1.3, x: S * 0.1, y: S * 0.16, w: S * 0.62, h: S * 0.134, size: S * 0.12, color: C.white },
+          { id: 'two', lane: 'type', text: 'next', from: 3.08, x: S * 0.1, y: S * 0.13, w: S * 0.62, h: S * 0.213, size: S * 0.19, color: C.white },
+          { id: 'no', lane: 'type', text: 'NO', from: HIT - motion.FLY, to: 2.8, x: S * 0.14, y: S * 0.86, w: S * 0.62, h: S * 0.36, size: S * 0.44, color: '#0d0e14' },
+        ],
+        motion.film((g, u, p) => {
+          const blow = motion.breakAt(...BLOW)
+          const s = Math.max(0, u - HIT)
+          const cam = motion.shake(u, [[HIT, 0.012]])
+          motion.paper(g)
+          motion.camera(g, { ...cam, r: cam.r * 0.4, zoom: cam.zoom * (1 + 0.03 * during(u, 0, HIT)) }, () => {
+            const full = motion.whole(p.speaker, { act: { pose: POSE, say: SAY, blink: [1, 1.9, 3.8] } })
+            if (!motion.dry) g.drawImage(full, 0, 0, W, H)
+            g.save()
+            g.globalAlpha *= 1 - during(u, HEAL, 4.36)
+            motion.seams(g, u, blow, 1, clamp((u - HIT) / 0.6) % 1)
+            g.restore()
+            // it does not go in: it jumps back at the camera, turns over and is gone
+            motion.block(g, u, p.no, HIT, { dx: 0.32 * s, dy: -1.25 * s + 2.7 * s * s, r: -2.5 + 250 * s * s, s: 1 + 0.85 * s })
+            if (s > 0) motion.shadow(g, W * BLOW[0], H * BLOW[1], S * (0.3 + 3 * s), S * (0.3 + 3 * s), 0.8 * Math.exp(-s * 8), '255,226,150')
+            motion.say(g, u, p.one, { times: [0.1, 0.26, 0.36] })
+            motion.say(g, u, p.two)
+          }, [W * BLOW[0], H * BLOW[1]])
+        }),
+      )
+      window.ready = motion.ready
+      motion.still()
+    </script>
+  </body>
+</html>
