@@ -12,7 +12,7 @@ before each release. At most two models each, the first being the one to begin w
 **It works in the main process.** A packaged KapeCut does not run as plain Node (a fuse), and there is nothing to start: `run.ts` asks the model, does what it asks for and asks
 again. It tells what happens in the same lines as Claude's program, so all that hears a Run (ADR 0022, 0027) works as it is.
 
-**Five tools and no commands**: read, write, edit, list and search. `files.ts` follows each path through every link before it does anything. The Project can be read and written, the
+**Five tools and no commands**: read, write, edit, list and search. For a film three more, for the web and its clips (ADR 0037). `files.ts` follows each path through every link before it does anything. The Project can be read and written, the
 instructions read, and that is all. `.git` and hidden files are refused but for `.kapecut`. KapeCut checks the film itself (ADR 0021), so nothing needs a shell.
 
 **The key.**
@@ -57,7 +57,7 @@ system, and what the user has set up for it stays as it is.
 
 **Kept to the Project.** `--settings` gives this Run its rules: write in the Project, read the instructions, and nothing else. No mode that skips the questions is used.
 
-- **It has tools for files and no other.** An agent file in that home names them. The rules alone left it a web search and helpers. Without that file it does not start.
+- **It has tools for files and no other**, but for a film its web search and KapeCut's own three (ADR 0037). An agent file in that home names them. The rules alone left it a web search and helpers. Without that file it does not start.
 - **It starts in the Run's temp folder, not in the Project.** Started in the Project, or given it with `--add-dir`, it runs a `hooks.json` and an `mcp_config.json` found there without
   a question. So the Project is only in the rules, and the prompt says where it is and what is in it.
 - **It cannot write in that temp folder**, or it could put a `hooks.json` there itself.
