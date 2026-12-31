@@ -155,16 +155,17 @@ test('its temp folder goes with the run', async () => {
 test('an AI by API key works on the Project with no program, reads the instructions, and its key is nowhere in it', async () => {
   await expect(call('agent:start', 'key', 'x')).rejects.toThrow('no API key')
   hasKey = true
+  writeFileSync(join(root, 'bin', 'how.md'), 'How to make a film')
   await call('agent:start', 'key', 'x')
   await heard('needs-sign-in') // the system did not give it out
-  const chat = await standInChat((_b, n) => (n ? says('Done') : uses([['Write', { file_path: 'a.html', content: '<p>' }], ['Read', { file_path: join(root, 'bin', 'claude') }]])))
+  const chat = await standInChat((_b, n) => (n ? says('Done') : uses([['Write', { file_path: 'a.html', content: '<p>' }], ['Read', { file_path: join(root, 'bin', 'how.md') }]])))
   service = { service: 'other', address: chat.address, model: 'm', sees: true, key: 'key-of-the-user' }
   await vi.waitFor(() => expect(agent.busy()).toBe(false))
   await call('agent:start', 'key', 'Make a film')
   await heard('done')
   await chat.close()
   expect(readFileSync(join(project!, 'a.html'), 'utf8')).toBe('<p>')
-  expect(chat.asked[1].body.messages[4].content).toContain('exec')
+  expect(chat.asked[1].body.messages[4].content).toContain('How to make a film')
   const disk = readdirSync(root, { recursive: true, withFileTypes: true }).filter((f) => f.isFile()).map((f) => readFileSync(join(f.parentPath, f.name), 'utf8')).join('')
   expect(disk + JSON.stringify(news)).not.toContain('key-of-the-user')
 })
