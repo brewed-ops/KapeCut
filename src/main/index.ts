@@ -10,6 +10,7 @@ import { handleConnect } from './connect-bridge'
 import { tryKey, type Fetch } from './key/chat'
 import { toolsFor } from './key/files'
 import { keyStore } from './key/store'
+import { keyWindow } from './key/window'
 import { answerInStep, APP_URL, handle, isAppPage, tell } from './app-sender'
 import { handleAhead } from './ahead-window'
 import { fileUnder } from './file-under'
@@ -563,19 +564,24 @@ app.whenReady().then(async () => {
     edited: () => tell(contents, 'fileSaved', savedNews('edits.json', 'ai')!),
   })
   studying = handleStudy({ project: () => projectDir, agents: agent, tell: (study) => tell(contents, 'study:news', study), tools: (signal) => (void words.want(), tools.ready(signal)) })
+  const pick = (agent?: Settings['agent']) => save({ ...settings, agent }).catch((e) => console.error('[kapecut] could not save which AI is used:', e))
+  const keyIn = keyWindow({
+    over: win,
+    hidden,
+    dev: switches.ELECTRON_RENDERER_URL,
+    theme: () => settings.theme,
+    ground: () => ground(settings.theme, nativeTheme.shouldUseDarkColors),
+    file: serve,
+    store: keys,
+    try: (service, sees) => tryKey(service, toolsFor(false), sees, reach, AbortSignal.timeout(3 * 60_000)),
+    dropped: async () => settings.agent === 'key' && (await pick()),
+  })
   connecting = handleConnect({
     picked: () => settings.agent,
-    pick: (agent) => save({ ...settings, agent }).catch((e) => console.error('[kapecut] could not save which AI is used:', e)),
+    pick,
     renewed: (renewed) => save({ ...settings, renewed }).catch((e) => console.error('[kapecut] could not save which AI was renewed:', e)),
     online: () => net.isOnline(),
-    key: {
-      store: keys,
-      try: (service, sees) => tryKey(service, toolsFor(false), sees, reach, AbortSignal.timeout(3 * 60_000)),
-      elsewhere: async (host) => {
-        const ask: Electron.MessageBoxOptions = { type: 'question', buttons: ['Use it', 'Cancel'], defaultId: 1, cancelId: 1, message: `Use the AI at ${host}?`, detail: 'Your key, what you write and the pictures and texts of your films go there.' }
-        return (await dialog.showMessageBox(win, ask)).response === 0
-      },
-    },
+    key: { info: keys.info, window: keyIn },
     tell: (p) => tell(contents, 'connect:progress', p),
     done: () => hidden || win.isDestroyed() || (win.show(), app.focus({ steal: true })),
   })

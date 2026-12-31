@@ -1,7 +1,7 @@
 // Screenshots of Connect your AI (#112), with stand-in programs and a stand-in installer in a temp home (Mac and Linux).
 // Usage: npm run build, then node scripts/shot-connect.mjs [outDir]   (default: test-results/connect)
-// choose, key (the form; -other: an address of one's own, -wrong: a key that is not taken), key-blind, download, setup, sign-in, the problems (offline, blocked, full, install, sign-in-not, plan-claude, plan-chatgpt), settings and
-// change, each in dark and light; choose, key and sign-in also at 1000 x 600 (-min) and in coffee and glass.
+// choose, key (the window it is typed in; -behind: the editor meanwhile, -gemini, -other: an address of one's own, -wrong: a key that is not taken), key-blind, download, setup, sign-in, the problems (offline, blocked, full, install, sign-in-not, plan-claude, plan-chatgpt), settings and
+// change, each in dark and light; choose and sign-in also at 1000 x 600 (-min) and in coffee and glass, as the window of the key is.
 import { mkdirSync, mkdtempSync, realpathSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
@@ -49,17 +49,37 @@ try {
   await title('Pick your AI')
   await shoot('choose', true)
   await button(/^Use an API key/)
-  await shoot('key', true)
-  await dialog.getByLabel('Service').selectOption('Another one')
-  await dialog.getByLabel('Address').fill(chat.address)
-  await dialog.getByRole('textbox', { name: 'Model' }).fill('small-model')
-  await dialog.getByLabel('Key', { exact: true }).fill('stand-in-key')
-  await shoot('key-other', true)
-  await button('Check and use it')
-  await dialog.locator('#connect-ai-status', { hasText: 'did not take' }).waitFor({ timeout: 15_000 })
-  await shoot('key-wrong')
+  // The key is typed in a window of its own, over the editor's
+  const key = async () => {
+    for (let i = 0; i < 100; i++, await page.waitForTimeout(100)) {
+      const own = app.windows().find((w) => w.url().endsWith('/key.html'))
+      if (own) return await own.locator('#connect-key-text:focus').waitFor(), own
+    }
+    throw new Error('No window for the key')
+  }
+  const own = await key()
+  const shootKey = async (name) => {
+    for (const t of ['light', 'coffee', 'glass', 'dark']) {
+      await own.evaluate((t) => (document.documentElement.dataset.theme = t), t)
+      await own.waitForTimeout(200)
+      await own.screenshot({ path: join(out, `${name}-${t}.png`) })
+    }
+    console.log(name, await own.evaluate(() => [innerWidth, innerHeight, document.documentElement.scrollHeight]))
+  }
+  await shoot('key-behind')
+  await shootKey('key')
+  await own.getByLabel('Service').selectOption('Gemini')
+  await shootKey('key-gemini')
+  await own.getByLabel('Service').selectOption('Another one')
+  await own.getByLabel('Address').fill(chat.address)
+  await own.getByRole('textbox', { name: 'Model' }).fill('small-model')
+  await own.getByLabel('Key', { exact: true }).fill('stand-in-key')
+  await shootKey('key-other')
+  await own.getByRole('button', { name: 'Check and use it' }).click()
+  await own.locator('#connect-ai-status', { hasText: 'did not take' }).waitFor({ timeout: 15_000 })
+  await shootKey('key-wrong')
   takes = true
-  await button('Check and use it')
+  await own.getByRole('button', { name: 'Check and use it' }).click()
   await title('small-model is ready')
   await shoot('key-blind')
   await button('Go on')

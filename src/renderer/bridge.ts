@@ -5,7 +5,6 @@ import type { LookAt, LookJob } from './agent/look-job'
 import type { AheadAnswer, AheadAsk, AheadKept } from './viewer/ahead-job'
 import type { Problem, Progress } from '../main/connect'
 import type { Connected } from '../main/connect-bridge'
-import type { KeyProblem, ServiceId } from './connect/services'
 import type { EditRole, MenuModel, RunFromMenu } from '../main/menu'
 import type { FilmLook, Loaded, Pick } from '../main/save-template'
 import type { Settings, Switch, Theme } from '../main/settings'
@@ -284,12 +283,8 @@ export type Bridge = {
     look(): Promise<Connected>
     /** Installs it when needed (renew: also when it is there, for the newest) and signs in. An earlier one still at work ends first, as 'stopped'. */
     begin(agent: ProgramName, again: boolean, renew: boolean): Promise<'ready' | Problem | 'stopped'>
-    /** Tries an API key with one tiny question and keeps it (ADR 0028). address and model: for a service of the user's own. */
-    key(service: ServiceId, key: string, address: string, model: string): Promise<'ready' | KeyProblem>
-    /** Takes the API key out of KapeCut. */
-    forget(): Promise<void>
-    /** Opens the page of the service where a key is made. */
-    keyPage(service: ServiceId): Promise<void>
+    /** Opens the API key's own window (ADR 0028) and resolves once it is closed: whether a key was taken. The key is typed there, and no page hears of it. refused: its service does not take the one there is. */
+    key(refused: boolean): Promise<boolean>
     /** Keeps the user's pick of one that is signed in. */
     use(agent: AgentName): Promise<void>
     stop(): Promise<void>

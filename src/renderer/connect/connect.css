@@ -9,6 +9,9 @@
 #connect-ai-choices b { font-size: 16px; font-weight: 600; line-height: var(--lead-label); }
 #connect-ai-choices em { color: var(--accent); font: 500 12px/var(--lead-label) var(--sans); align-self: center; }
 #connect-ai-choices span { grid-column: 1 / -1; color: var(--muted); }
+/* The API key's own window (key.html): the same form, and the window is its frame. */
+:root[data-theme] .key-window { display: block; height: auto; min-height: 100dvh; background: linear-gradient(var(--panel) 0 0), var(--bg); background-blend-mode: normal; }
+.key-window #connect-ai { width: auto; max-height: none; border: 0; border-radius: 0; background: none; box-shadow: none; }
 #connect-key { display: grid; gap: 12px; margin-top: 18px; }
 #connect-key > label { display: grid; gap: 6px; color: var(--muted); font: 500 12px/var(--lead-label) var(--sans); }
 #connect-key :is(select, input:not([type='radio'])) { width: 100%; height: 40px; padding: 0 12px; border: 1px solid var(--frame); border-radius: var(--radius); background: var(--panel-2); color: var(--text); font: 400 14px/var(--lead-label) var(--sans); }

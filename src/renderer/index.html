@@ -102,7 +102,7 @@
                 <button id="change-ai" aria-describedby="your-ai">Change</button>
               </div>
               <div class="row">
-                <div><span>API key</span><p id="your-key">None. For an AI service that you pay per use.</p></div>
+                <div><span>API key</span><p id="your-key">None. For an AI service where you make a key.</p></div>
                 <button id="change-key" aria-describedby="your-key">Add</button>
               </div>
               <div class="row">
@@ -439,16 +439,6 @@
       <h2 id="connect-ai-title" tabindex="-1"></h2>
       <p id="connect-ai-text"></p>
       <div id="connect-ai-choices"></div>
-      <form id="connect-key" hidden>
-        <label>Service<select id="connect-key-service"></select></label>
-        <label data-own>Address<input type="text" id="connect-key-address" placeholder="http://localhost:11434/v1" autocomplete="off" spellcheck="false" /></label>
-        <label data-own>Model<input type="text" id="connect-key-model" autocomplete="off" spellcheck="false" /></label>
-        <div id="connect-key-models" role="radiogroup" aria-label="Model"></div>
-        <label>Key<input type="password" id="connect-key-text" autocomplete="off" spellcheck="false" aria-describedby="connect-key-pays" /></label>
-        <button type="button" id="connect-key-page"></button>
-        <p id="connect-key-pays"></p>
-        <button type="button" id="connect-key-out"></button>
-      </form>
       <p id="connect-ai-read"></p>
       <ol id="connect-ai-steps"><li>Download</li><li>Set up</li><li>Sign in</li></ol>
       <p id="connect-ai-status" role="status"></p>

@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <title>Your API key - KapeCut</title>
+    <link rel="stylesheet" href="./styles/app.css" />
+  </head>
+  <body class="key-window" spellcheck="false">
+    <div id="connect-ai" role="main">
+      <h2>Use an API key</h2>
+      <p id="connect-ai-text">KapeCut works with an AI service in your name. The key goes to that service and nowhere else.</p>
+      <form id="connect-key">
+        <label>Service<select id="connect-key-service"></select></label>
+        <label data-own>Address<input type="text" id="connect-key-address" placeholder="http://localhost:11434/v1" autocomplete="off" spellcheck="false" /></label>
+        <label data-own>Model<input type="text" id="connect-key-model" autocomplete="off" spellcheck="false" /></label>
+        <div id="connect-key-models" role="radiogroup" aria-label="Model"></div>
+        <label>Key<input type="password" id="connect-key-text" autocomplete="off" spellcheck="false" aria-describedby="connect-key-pays" /></label>
+        <button type="button" id="connect-key-page"></button>
+        <p id="connect-key-pays"></p>
+        <button type="button" id="connect-key-out"></button>
+      </form>
+      <p id="connect-ai-status" role="status"></p>
+      <div class="row"><button class="primary" id="connect-ai-action">Check and use it</button><button id="connect-ai-later">Not now</button></div>
+    </div>
+    <script type="module" src="./connect/key-page.ts"></script>
+  </body>
+</html>

@@ -4,7 +4,6 @@ import type { Problem, Progress } from '../../main/connect'
 import { kapecut } from '../bridge'
 import { $, errorText } from '../dom'
 import { ais, lookAis, useAi } from './ais'
-import { wireKeyForm } from './key-form'
 import { CHOICES, choices as offered, nameOf, otherReady, pickSays, problemView, progressView, readOn, readsSays, takenSays } from './words'
 
 // Connect your AI (#112), the one way in: connect(). What each step says is in words.ts, the work is main's.
@@ -46,15 +45,6 @@ kapecut.connect.onProgress((p) => hear(p))
 function show(look: Connected, after: Ask['after'], to?: AgentName) {
   const dialog = $('connect-ai') as HTMLDialogElement
   const [title, text, choices, read, steps, status, action, later] = ['title', 'text', 'choices', 'read', 'steps', 'status', 'action', 'later'].map((id) => $(`connect-ai-${id}`))
-  const button = action as HTMLButtonElement
-  const form = wireKeyForm({
-    open: () => press(),
-    out: async () => {
-      await kapecut.connect.forget()
-      look = await lookAis()
-      askKey('The key is out of KapeCut. To end it for good, delete it on the page where you made it.')
-    },
-  })
   let ready: AgentName | null = null
   let turn = 0 // an answer to an earlier press says nothing any more
   let again: ProgramName | null = null // the one whose sign-in did not count
@@ -67,7 +57,7 @@ function show(look: Connected, after: Ask['after'], to?: AgentName) {
     status.textContent = v.status ?? ''
     action.hidden = !v.button
     action.textContent = v.button ?? ''
-    choices.hidden = read.hidden = form.el.hidden = true
+    choices.hidden = read.hidden = true
     steps.hidden = v.step === undefined
     ;[...steps.children].forEach((li, i) => {
       li.classList.toggle('on', i <= (v.step ?? -1)) // the one at work is half lit (connect.css)
@@ -86,36 +76,25 @@ function show(look: Connected, after: Ask['after'], to?: AgentName) {
     if (ready.length > 1 && !look.picked) title.focus() // an Enter still held down picks nothing
     else choices.querySelector('button')!.focus()
   }
-  /** The form for an API key. wrong: why the one there is does not do. */
-  const askKey = (wrong = '') => {
-    turn++
-    const { key } = look
-    say({ title: 'Use an API key', text: 'KapeCut works with an AI service in your name. The key goes to that service and nowhere else.', status: wrong, button: 'Check and use it' })
-    form.el.hidden = false
-    form.begin(key)
-    press = () => void tryKey()
-  }
-  const tryKey = async () => {
+  /** The key is typed in a window of its own, over this one. refused: the one there is does not do. alone: nothing was here before it. */
+  const askKey = async (alone: boolean, refused = false) => {
     const mine = ++turn
-    const given = form.read()
-    if (typeof given === 'string') return void (status.textContent = given)
-    status.textContent = 'Checking. This can take a moment.'
-    button.disabled = true
-    const how = await kapecut.connect.key(...given.key).catch((e) => `${errorText(e)}.`)
-    button.disabled = false
-    if (mine !== turn) return how === 'ready' ? void lookAis().catch(() => {}) : undefined
-    if (how !== 'ready') return void ((status.textContent = form.why(how)), form.focus())
-    form.clear()
-    ready = 'key'
-    const says = takenSays((await lookAis()).key)
+    say({ title: 'Use an API key', text: 'Your key goes in a window of its own, out of reach of the films you open.' })
+    later.focus()
+    const taken = await kapecut.connect.key(refused).catch((e) => (console.error('[kapecut]', errorText(e)), false))
     if (mine !== turn) return
+    look = await lookAis()
+    if (mine !== turn) return
+    if (!taken) return alone ? dialog.close() : pick()
+    ready = 'key'
+    const says = takenSays(look.key)
     if (!says) return dialog.close()
     say({ title: `${nameOf('key')} is ready`, text: says, button: 'Go on' })
     press = () => dialog.close()
     action.focus()
   }
   const begin = async (agent: AgentName) => {
-    if (agent === 'key') return look.states.key === 'ready' && !after && to !== 'key' ? useKey() : askKey()
+    if (agent === 'key') return look.states.key === 'ready' && !after && to !== 'key' ? useKey() : askKey(to === 'key')
     const mine = ++turn
     let drawn = ''
     let installs = false
@@ -171,7 +150,7 @@ function show(look: Connected, after: Ask['after'], to?: AgentName) {
   window.addEventListener('keydown', escape, true)
 
   dialog.showModal()
-  if (after?.agent === 'key') askKey(after.why === 'needs-sign-in' ? `${nameOf('key')} does not take the key you have. Put in another one.` : '')
+  if (after?.agent === 'key') void askKey(true, after.why === 'needs-sign-in')
   else if (after) {
     if (after.why === 'old') renew = after.agent
     else again = after.agent
@@ -182,9 +161,7 @@ function show(look: Connected, after: Ask['after'], to?: AgentName) {
   else pick()
   return new Promise<AgentName | null>((done) => {
     dialog.onclose = () => {
-      button.disabled = false
       turn++
-      form.clear()
       hear = () => {}
       window.removeEventListener('keydown', escape, true)
       if (!ready) void kapecut.connect.stop()
