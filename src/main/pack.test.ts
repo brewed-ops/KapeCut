@@ -52,6 +52,18 @@ async function refused(zip: Buffer) {
 /** The place of a file's record in the list at the end of a zip. */
 const recordOf = (zip: Buffer, name: string) => zip.lastIndexOf(Buffer.from(name)) - 46
 
+test('the credit of a look and the licence beside it go along: in a pack, and in a film started from it', async () => {
+  const dir = mine({ 'LICENSE.txt': 'MIT License' })
+  write(dir, { 'template.json': JSON.stringify({ ...JSON.parse(readFileSync(join(dir, 'template.json'), 'utf8')), credit: 'Somebody, MIT' }) })
+  const [own, film] = [join(temp('credit'), 'templates'), temp('film')]
+  writeFileSync(join(film, 'look.kapepack'), await makePack(dir, 'Ana'))
+  const pack = await unpack(own, join(film, 'look.kapepack'))
+  expect(pack).toMatchObject({ from: 'Ana', template: { credit: 'Somebody, MIT' } })
+  await changeStyle(own, await install(own, pack, { trash: noTrash }), film, noTrash, false)
+  expect(JSON.parse(readFileSync(join(film, 'style', 'template.json'), 'utf8')).credit).toBe('Somebody, MIT')
+  expect(readFileSync(join(film, 'style', 'LICENSE.txt'), 'utf8')).toBe('MIT License')
+})
+
 test('round trip: shared, installed where nothing was, on the wall as the user\'s own, and the look of a new film', async () => {
   const dir = mine({ 'sounds/pop.wav': 'sound', 'fonts/päper bold.woff2': 'font' })
   const file = join(temp('sent'), 'look.kapepack')

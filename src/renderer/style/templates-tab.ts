@@ -16,7 +16,7 @@ const PAGE = `
   <p id="templates-now"></p>
   <div class="tpl-scroll" id="templates-scroll">${wallHtml('templates')}</div>
   <div class="tpl-foot">
-    <div id="templates-details"><b id="templates-name"></b><p id="templates-line"></p><p class="about" id="templates-good"></p><p class="about" id="templates-bring"></p></div>
+    <div id="templates-details"><b id="templates-name"></b><p id="templates-line"></p><p class="about" id="templates-good"></p><p class="about" id="templates-bring"></p><p class="about" id="templates-credit"></p></div>
     <p id="templates-status" role="status"></p>
     <button class="primary" id="templates-use"></button>
     <button class="primary" id="templates-prompt" title="Your AI redraws the Scenes in this Style"></button>
@@ -50,7 +50,7 @@ export function wireTemplatesTab(o: Options) {
     const t = wall.picked()
     const now = !!t && t === current()
     $('templates-details').hidden = !t
-    if (t) for (const [id, text] of Object.entries({ name: t.name, line: t.line, good: `Good for: ${t.goodFor}`, bring: `You bring: ${t.bring}` })) $(`templates-${id}`).textContent = text
+    if (t) for (const [id, text] of Object.entries({ name: t.name, line: t.line, good: `Good for: ${t.goodFor}`, bring: `You bring: ${t.bring}`, credit: t.credit ? `Look by: ${t.credit}` : '' })) $(`templates-${id}`).textContent = text
     use.hidden = !t || now
     use.disabled = copying
     use.textContent = style ? 'Change to this look' : 'Use this look'
