@@ -4,8 +4,11 @@ import type { SceneLayout } from './scene-layout'
 
 // The beats of the Scenes: what a Scene's window.EVENTS may hold, and when each one is in the film. As untrusted as PARTS
 // (ADR 0009), and read the same way.
+/** What kind of thing happens at a beat, which says how it sounds (ADR 0039). */
+export const BEAT_KINDS = ['tick', 'pop', 'tap', 'slide', 'bell', 'typing', 'end'] as const
+export type BeatKind = (typeof BEAT_KINDS)[number]
 /** A beat as KapeCut keeps it: a checked copy. t: Scene time. */
-export type Beat = { name: string; t: number }
+export type Beat = { name: string; t: number; kind?: BeatKind }
 /** A beat placed in the film. time: Project time. */
 export type FilmBeat = { name: string; time: number }
 
@@ -19,9 +22,10 @@ export function readEvents(list: unknown, total: number): Beat[] {
     const count = Math.min(list.length, MAX_EVENTS)
     for (let i = 0; i < count; i++) {
       try {
-        const { name: text, t } = list[i] // each read once: a getter could answer differently next time
+        const { name: text, t, kind: said } = list[i] // each read once: a getter could answer differently next time
         const name: string = plainLine(text)
-        if (name && typeof t === 'number' && t >= 0 && t <= total) beats.push({ name, t })
+        const kind = BEAT_KINDS.find((k) => k === said)
+        if (name && typeof t === 'number' && t >= 0 && t <= total) beats.push({ name, t, ...(kind && { kind }) })
       } catch {
         // null, or a getter that throws: only this beat is lost
       }

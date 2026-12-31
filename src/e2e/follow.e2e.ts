@@ -247,6 +247,8 @@ test('all of it by keyboard; what cannot be used is said in the box; a link and 
     await page.keyboard.press('Tab')
     await expect(page.getByRole('button', { name: 'Add a voice' })).toBeFocused()
     await page.keyboard.press('Tab')
+    await expect(page.getByRole('button', { name: 'No sound' })).toBeFocused()
+    await page.keyboard.press('Tab')
     await expect(page.getByRole('button', { name: 'Add a skill' }).first()).toBeFocused()
     await page.keyboard.press('Tab')
     await expect(page.getByRole('button', { name: 'Back' })).toBeFocused()

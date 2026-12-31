@@ -45,6 +45,7 @@ const clean = (project: string, b: Partial<Brief>): Brief => {
     notes: typeof b.notes === 'string' ? b.notes.slice(0, MAX_NOTES) : '',
     ...(typeof b.captions === 'boolean' && { captions: b.captions }),
     ...(voice && { voice }),
+    ...(typeof b.sounds === 'boolean' && { sounds: b.sounds }),
     follow,
     ...(follow && b.studied === true && { studied: true }),
   }

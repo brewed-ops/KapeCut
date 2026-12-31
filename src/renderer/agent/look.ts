@@ -6,7 +6,7 @@ import { createPicture, type Page } from '../viewer/joins'
 import type { Size } from '../viewer/project'
 import { readParts, type Part } from '../viewer/parts'
 import { sceneLayout } from '../viewer/scene-layout'
-import { canvasIn, openScene, type SceneWindow } from '../viewer/scene'
+import { canvasIn, openScene, sceneBeats, type SceneWindow } from '../viewer/scene'
 import { isVoiceOf, outOfStep } from '../viewer/sounds'
 import { momentAt, playStrip } from '../viewer/strips'
 import type { Seen } from './film'
@@ -363,6 +363,7 @@ async function lookAtOne(job: LookJob, film: Film, i: number, whole: boolean, fi
       if (at !== undefined) out.jumps.push((from + at) / fps)
     }
     if (!whole) return out
+    out.beats = sceneBeats(win, total)
 
     let problems: string[]
     let parts: Part[] = []

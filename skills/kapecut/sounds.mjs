@@ -51,6 +51,10 @@ export const pacedFile = (file, speed) => `.kapecut/paced/${[...pathOf(file).rep
 /** Whether a sound is the voice of a clip that the Scene `file` shows (ADR 0017). */
 export const isVoiceOf = (sound, file) => sound.scene !== undefined && pathOf(sound.scene) === pathOf(file)
 
+/** Where KapeCut puts its own soft sounds (ADR 0039), and whether a sound is one of them that belongs to a Scene. */
+export const SOFT_FOLDER = 'soft-sounds'
+export const isSoftSound = (sound) => sound.scene !== undefined && pathOf(sound.file).startsWith(`${SOFT_FOLDER}/`)
+
 const bare = (path) => path.replace(/.*[\\/]/, '').replace(/(\.voice)?\.\w+$/, '')
 /**
  * What is wrong when a Scene draws a clip at another second than its voice has at Scene time t. asked: what it drew, as [url, seconds].
@@ -72,13 +76,16 @@ export function outOfStep(voice, t, asked, fps, length = Infinity) {
  * can part the two. It is silent on a hold, and at another speed unless it is `paced`: then it is a copy of the file at that speed, as high as
  * before, whose times are those of the copy (pace: that speed, of: the file it is a copy of). `soft`: an end where nothing of it goes on takes a moment to come and go. strips: { file, start, play } in the film's order, `play` as
  * playStrip gives it, left out for one that has no Frames. lengthOf: seconds a sound file is long, undefined while not known.
- * entry: the place in `audio` a piece is of.
+ * entry: the place in `audio` a piece is of. One of KapeCut's soft sounds begins with its beat and then rings out, past a cut too, and is the same at any speed.
  */
 export function placedSounds(audio, strips, lengthOf = () => undefined) {
   return audio.flatMap((sound, entry) => {
     if (sound.scene === undefined) return [{ ...sound, entry }]
     const { scene: _, part: __, paced, soft, start, from = 0, to = Infinity, fadeIn, fadeOut, ...rest } = sound
     const end = start + Math.min(to, lengthOf(sound.file) ?? Infinity) - from
+    if (isSoftSound(sound))
+      return strips.flatMap(({ file, start: at, play }) =>
+        isVoiceOf(sound, file) && play?.speed > 0 && start >= play.from - EPS && start < play.end - EPS ? [{ ...rest, entry, start: at + Math.max(0, start - play.from) / play.speed, from, to: from + (end < Infinity ? end : play.end) - start, ...(fadeIn && { fadeIn }), ...(fadeOut && { fadeOut }) }] : [])
     const pieces = strips.flatMap(({ file, start: at, play }) => {
       if (!isVoiceOf(sound, file) || !(play?.speed === 1 || (paced && play?.speed > 0))) return []
       const { speed } = play

@@ -21,7 +21,7 @@ import { covered, readPlatforms } from './safe-zones.mjs'
 import { checkEffects, colours, flashTimes, placeEffects, tooManyFlashes } from './effects.mjs'
 import { sameFilm, tryParts } from './same-film.mjs'
 import { OVER, readOver } from './over.mjs'
-import { isVoiceOf, outOfStep, playSound, readCut } from './sounds.mjs'
+import { isSoftSound, isVoiceOf, outOfStep, playSound, readCut } from './sounds.mjs'
 import { joinFrames, joinProgress, momentAt, momentPast, plainEntry, playStrip, readStrip } from './strips.mjs'
 
 const HERE = dirname(fileURLToPath(import.meta.url))
@@ -470,7 +470,7 @@ for (const a of Array.isArray(project.audio) ? project.audio : []) {
   if (a?.scene !== undefined) {
     const own = strips.filter((s) => !s.off && isVoiceOf(a, s.file))
     if (!own.length) console.log(`warning: audio ${file}: the film does not show its Scene ${a.scene}, so it is not heard`)
-    else if (!a.paced && own.some((s) => (s.speed ?? 1) !== 1)) console.log(`warning: audio ${file}: it is silent where ${a.scene} plays at another speed`)
+    else if (!a.paced && !isSoftSound(a) && own.some((s) => (s.speed ?? 1) !== 1)) console.log(`warning: audio ${file}: it is silent where ${a.scene} plays at another speed`)
   }
   const problem = outside(file) ? 'must be a file inside the Project folder' : !existsSync(join(dir, file)) ? 'is missing' : null
   if (problem) failed++, console.log(`FAIL audio ${file}\n  ${file} ${problem}`)

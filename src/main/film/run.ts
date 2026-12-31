@@ -13,6 +13,7 @@ import { cutsOff, type Planned } from './plan'
 import { mend } from './mend'
 import { SPEAK } from '../../renderer/voice/voice'
 import { NoVoice } from '../voice/elevenlabs'
+import type { FilmSounds } from '../soft-sounds/film-sounds'
 import type { FilmVoice } from '../voice/film-voice'
 import { linesOf, type Line } from '../voice/lines'
 import { skillsSay } from '../skills'
@@ -42,6 +43,8 @@ export type Work = {
   refused?: () => void
   /** Speaks the film, when the user picked a voice for it (ADR 0030). */
   voice?: FilmVoice
+  /** Puts soft sounds on the beats of the film, when the user wants them (ADR 0039). */
+  sounds?: FilmSounds
   doing: (doing: Doing, ask?: Ask, says?: string) => void
   /** edits.json was changed for the AI: the page reads it again. */
   edited: () => void
@@ -132,6 +135,7 @@ export async function work(given: Work, prompt: string | null): Promise<Over> {
       await put({ changed: true })
       await tellCaptions(project, captions)
       await noteByAi(project)
+      await o.sounds?.asked(project).catch(noSounds)
       const problem = await takeHand(project, o.edited)
       await asks.change(ask.id, { state: 'done', answer: problem || last || 'Done.', made: undefined })
     }
@@ -199,7 +203,7 @@ export async function work(given: Work, prompt: string | null): Promise<Over> {
       if (!seen) return 'not looked' // the page could not: it is still to be done
       const faults = [...seen.flatMap((s) => s.faults), ...((await o.voice?.faults(project, seen)) ?? []), ...(follow && whole ? cutFaults((await o.voice?.of(project)) ? { ...follow, plan: longer(follow.plan, linesOf(await readJson(join(project, PLAN)))) } : follow, seen) : [])]
       const news = all ? faults : faults.filter((f) => !known.has(same(f)))
-      if (i >= rounds || (!news.length && (!all || i))) return await put({ faults, changed: undefined, ...(all && { step: 'done' }) }), 'looked'
+      if (i >= rounds || (!news.length && (!all || i))) return await put({ faults, changed: undefined, ...(all && { step: 'done' }) }), await o.sounds?.lay(project, seen).catch(noSounds), 'looked'
       await layOut(project, seen, faults, all && !i ? null : new Set(news.map((f) => f.scene)))
       o.doing('fixes')
       const { end, said: last } = await round('look', await instructions(o.skill, 'look.md', `This is look ${i + 1} of at most ${rounds}.${news.length ? ` KapeCut found ${news.length} fault${news.length > 1 ? 's' : ''}.` : ' KapeCut found no fault.'}${all ? '' : ' Only a small change was asked for: put right what it broke, skip step 3, and end with one short sentence.'}`))
@@ -208,6 +212,7 @@ export async function work(given: Work, prompt: string | null): Promise<Over> {
     }
   }
 }
+const noSounds = (e: unknown) => console.error('[kapecut] The soft sounds could not be put in the film:', e) // it is a film without them, too
 const same = (f: Fault) => `${f.kind} ${f.scene}`
 
 async function ready(o: Work, follow: Awaited<ReturnType<typeof planFor>>) {

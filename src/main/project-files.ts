@@ -423,18 +423,20 @@ export const saveCaptions = (dir: string, on: boolean, look: object = {}): Promi
     })
   })
 
-/** Changes the film's sounds as KapeCut's own work (ADR 0030): no step of Undo, and the user's own from then on, so no round of the AI's takes one out. Resolves to whether anything changed. */
-export const saveSounds = (dir: string, change: (audio: Audio[]) => Audio[]): Promise<boolean> =>
-  edited(async () => {
+/** Changes the film's sounds as KapeCut's own work (ADR 0030): no step of Undo, and the user's own from then on, so no round of the AI's takes one out. name: it is a step of Undo after all, by this name. Resolves to whether anything changed. */
+export const saveSounds = (dir: string, change: (audio: Audio[]) => Audio[], name?: string): Promise<boolean> => {
+  const list = listOf(dir)
+  return edited(async () => {
     let changed = false
     await editProject(dir, (json) => {
       const { audio } = openable(dir, json)
       const next = change(audio)
       changed = !same(next, audio)
       return changed ? { ...json, audio: next } : null
-    })
+    }, list && name ? { list, name } : undefined)
     return changed
   })
+}
 
 /** parseProject, which also refuses a sound that a link leads outside the Project. */
 function openable(dir: string, json: Record<string, unknown>) {
