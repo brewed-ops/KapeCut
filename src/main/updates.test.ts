@@ -47,12 +47,16 @@ vi.mock('electron-updater', () => ({
       const info = { version: updater.latest }
       return { info, provider: { resolveFiles: () => [{ url: new URL('https://feed.example/KapeCut-0.3.0-universal.dmg'), info: { sha512: 'x', size: 5 } }] } }
     },
-    netSession: { closeAllConnections: async () => void updater.closed++ },
+    httpExecutor: { createRequest: (_: unknown, then: (r: unknown) => void) => (queueMicrotask(() => then({ destroy: () => updater.closed++ })), {}) },
     // As the real one: a failure is an event and then a rejection, a cancelled one only the second
-    downloadUpdate: (token: { cancelled: boolean }) => (updater.downloads++, new Promise((done, no) => {
-      updater.fail = (e) => (token.cancelled || updater.on.error(e), no(e))
-      updater.on['update-downloaded'] = ((told) => (info) => (told(info), done([])))(updater.on['update-downloaded'])
-    })),
+    downloadUpdate(token: { cancelled: boolean }) {
+      updater.downloads++
+      this.httpExecutor.createRequest({}, () => {})
+      return new Promise((done, no) => {
+        updater.fail = (e) => (token.cancelled || updater.on.error(e), no(e))
+        updater.on['update-downloaded'] = ((told) => (info) => (told(info), done([])))(updater.on['update-downloaded'])
+      })
+    },
     quitAndInstall: () => updater.installs++,
   },
 }))

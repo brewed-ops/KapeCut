@@ -1,5 +1,6 @@
 import { app, clipboard, shell, type WebContents } from 'electron'
 import { autoUpdater, CancellationToken, type UpdateInfo } from 'electron-updater'
+import type { ClientRequest, IncomingMessage } from 'node:http'
 import { access, mkdir, rm } from 'node:fs/promises'
 import { join } from 'node:path'
 import { handle, tell } from './app-sender'
@@ -89,6 +90,21 @@ export function handleUpdates(page: WebContents, o: { memory: UpdateMemory; busy
     return { url: file.url, size: file.info.size, sha512: file.info.sha512, version }
   }
   let heard = () => {}
+  let end = () => {} // of what the updater is getting now
+  // The pieces of a smaller download do not hear of a cancelled token, and the library gives no other way to them.
+  const web = (autoUpdater as unknown as { httpExecutor: { createRequest(options: unknown, then: (r: IncomingMessage) => void): ClientRequest } }).httpExecutor
+  if (!mac) {
+    const ask = web.createRequest.bind(web)
+    web.createRequest = (options, then) => {
+      const gone = new Error('The connection was lost')
+      const request = ask(options, (response) => {
+        end = () => response.destroy(gone)
+        then(response)
+      })
+      end = () => (request.abort(), request.emit('error', gone)) // no answer yet
+      return request
+    }
+  }
   /** The updater has no limit of its own: a connection that goes silent would leave it waiting for good. */
   async function getWindows() {
     const quiet = new CancellationToken()
@@ -97,7 +113,7 @@ export function handleUpdates(page: WebContents, o: { memory: UpdateMemory; busy
       clearTimeout(timer)
       timer = setTimeout(() => {
         quiet.cancel()
-        void autoUpdater.netSession.closeAllConnections() // the pieces of a smaller download do not hear of the token
+        end()
       }, QUIET)
     }
     heard()
