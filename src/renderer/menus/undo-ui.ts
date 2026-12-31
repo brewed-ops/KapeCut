@@ -22,7 +22,7 @@ export function wireUndo(o: {
   say(text: string): void
 }) {
   let names: UndoNames = {}
-  kapecut.project.onUndoNames((now) => ((names = now), menusChanged()))
+  kapecut.project.onUndoNames((now) => ((names = now), menusChanged(), drawButtons()))
   // A pointer held down is a drag: it writes from what it began with, so undo waits for it. One that was pressed in another
   // window and only passes over is none.
   let held = false
@@ -62,5 +62,19 @@ export function wireUndo(o: {
       },
     }
   }
-  provide({ undo: command('undo'), redo: command('redo') })
+  const both = { undo: command('undo'), redo: command('redo') }
+  provide(both)
+
+  // The same two on the Timeline, for who does not look in a menu. Their names stay, and the title names the edit.
+  const buttons = (['undo', 'redo'] as const).map((way) => ({ way, button: document.getElementById(way) as HTMLButtonElement | null }))
+  for (const { way, button } of buttons) button?.addEventListener('click', () => both[way].run())
+  function drawButtons() {
+    for (const { way, button } of buttons) {
+      if (!button) continue
+      const next = names[way]
+      button.disabled = !next
+      button.title = `${next ? both[way].label?.() : way === 'undo' ? 'Nothing to undo' : 'Nothing to redo'} (${way === 'undo' ? '' : 'Shift+'}${document.documentElement.dataset.platform === 'darwin' ? 'Cmd' : 'Ctrl'}+Z)`
+    }
+  }
+  drawButtons()
 }

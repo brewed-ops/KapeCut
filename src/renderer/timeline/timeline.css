@@ -12,6 +12,9 @@
 #spec { font: 500 11px/var(--lead-label) var(--mono); letter-spacing: var(--track-mono); color: var(--dim); white-space: nowrap; }
 /* By the panel's own width: the tall window's Timeline is narrower than the wide one's. */
 .timeline { container: timeline / inline-size; }
+#tl-steps { flex: none; }
+#tl-steps button:disabled { opacity: 0.4; cursor: default; }
+#redo svg { transform: scaleX(-1); }
 @container timeline (width < 930px) {
   #spec { display: none; }
 }

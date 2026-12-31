@@ -398,3 +398,27 @@ test('a drag let go while an undo is still on its way waits for it, then lands: 
     await app.close()
   }
 })
+
+test('the Undo and Redo buttons of the Timeline take the same steps, name them, and are grey with nothing to take', async () => {
+  const dir = project()
+  const { app, page } = await launch({ project: dir })
+  try {
+    const [back, forth] = [page.locator('#undo'), page.locator('#redo')]
+    await expect(back).toBeVisible()
+    await expect(back).toBeDisabled()
+    await expect(forth).toBeDisabled()
+    await drag(page, 40)
+    await page.mouse.up()
+    await expect.poll(() => read(dir).audio[0].start).toBeGreaterThan(0)
+    await expect(back).toBeEnabled()
+    await expect(back).toHaveAttribute('title', /^Undo .+Z\)$/)
+    await back.click()
+    await expect.poll(() => read(dir).audio[0].start).toBe(0)
+    await expect(back).toBeDisabled()
+    await forth.click()
+    await expect.poll(() => read(dir).audio[0].start).toBeGreaterThan(0)
+    await expect(forth).toBeDisabled()
+  } finally {
+    await app.close()
+  }
+})

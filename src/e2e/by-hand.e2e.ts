@@ -118,7 +118,7 @@ test('clips, photos and music go in from a folder and from the Library, by mouse
     await tile.click()
     await red.click({ modifiers: ['ControlOrMeta'] })
     await expect(page.locator('#file-list li[data-picked]')).toHaveCount(2)
-    await page.keyboard.press('Home')
+    await page.locator('#scrub').evaluate((el: HTMLInputElement) => ((el.value = '0'), el.dispatchEvent(new Event('input'))))
     await red.focus()
     await page.keyboard.press('Enter')
     await expect.poll(() => strips(dir)).toHaveLength(6)

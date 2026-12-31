@@ -4,6 +4,19 @@ KapeCut shows this list under **What's new**, in this order. How to write it: [d
 
 ## 0.2.0 - 2026-12-31
 
+### Edit without an AI
+
+- **Edit it yourself, from the start.** Drag in clips, photos and music, put words, pictures and logos on top, and export. No account needed.
+- **Go on when your AI's usage runs out.** One button, and you finish the film by hand.
+- **Captions your way.** Six looks, your choice of place, and a list to correct the words.
+- **More for your clips.** Crop, turn, mirror, change the speed of a clip with a voice, make it louder, or take its sound off.
+- **Undo and Redo on the Timeline.** Two buttons, always in sight.
+
+### A voice for your film
+
+- **Every line spoken for you.** In English, Tagalog and more, also in a copy of your own voice, with your own ElevenLabs account. Or add your own recording.
+- **You see what it uses first.** KapeCut says how many characters before it uses them. Change one line and only that line is spoken again.
+
 ### More AIs to choose from
 
 - **Google, with your own Google account.** Pick it next to ChatGPT and Claude.
@@ -18,6 +31,10 @@ KapeCut shows this list under **What's new**, in this order. How to write it: [d
 ### Stickman, a new Template
 
 - **Stories without a face on camera.** Stick figures walk, trip, climb, throw and catch, in wide, tall and square videos.
+
+### Follow longer videos
+
+- **A video with many cuts no longer stops at 25%.** It said "Cannot allocate memory", though your computer had enough.
 
 ### Updates inside KapeCut
 

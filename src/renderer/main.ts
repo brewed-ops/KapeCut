@@ -627,7 +627,7 @@ async function openProject(dir: string, opened: Project & { name: string }, path
 
   const showProject = () => showName(project.name, ` · ${project.fps} fps`)
   showProject()
-  for (const id of ['clock', 'transport']) $(id).hidden = false
+  for (const id of ['clock', 'tl-steps', 'transport']) $(id).hidden = false
   $('tl-title').hidden = true // the time takes its place
   setShape(project.size)
   pages.onShow(({ slot, scene }) => {

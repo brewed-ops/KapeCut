@@ -317,6 +317,11 @@
         <div class="titlebar">
           <span class="title" id="tl-title">Timeline</span>
           <span id="clock" hidden><span id="time">0.00s</span><span id="total"></span><span id="frame-no">F 0</span><span id="play-state">Paused</span><span id="replay-state" role="status"></span></span>
+          <!-- Undo and Redo in sight (#91): menus/undo-ui.ts -->
+          <span class="tools" id="tl-steps" hidden>
+            <button id="undo" aria-label="Undo" disabled><svg data-icon="arrow-undo"></svg></button>
+            <button id="redo" aria-label="Redo" disabled><svg data-icon="arrow-undo"></svg></button>
+          </span>
           <div class="transport" id="transport" hidden>
             <button id="back" aria-label="Previous Frame"><svg data-icon="previous-frame"></svg></button>
             <button id="play" aria-label="Play" title="Play or pause (Space). L plays forward and J backward, each press faster: 2x, 4x, up to 8x. K stops"><svg data-icon="play.play pause.pause"></svg></button>

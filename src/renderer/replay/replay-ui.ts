@@ -60,7 +60,7 @@ const CALM = ['mute', 'loop', 'live-cursors', 'crew-sounds', 'connect', 'guide',
 /** As it is written on the keyboard. */
 const KEY = document.documentElement.dataset.platform === 'darwin' ? 'return' : 'Enter'
 /** What takes no click or key until the film plays. */
-const ASIDE = '.side, #note-tools, #connect-bar, #transport, #zoom, #tl-body, #code, #motion, #parts, #crew-log, #notes'
+const ASIDE = '.side, #note-tools, #connect-bar, #tl-steps, #transport, #zoom, #tl-body, #code, #motion, #parts, #crew-log, #notes'
 const WORDS = { empty: 'Replay', press: 'Replay, crew building', build: 'Replay, crew building', back: 'Replay, back to the start', burst: 'Replay, playing', play: 'Replay, playing' }
 
 const rectOf = (el: Element | null | undefined): Rect | null => {
