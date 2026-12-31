@@ -1,0 +1,41 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="UTF-8" />
+    <title>Not here, not there</title>
+    <style>html, body { margin: 0; } canvas { display: block; }</style>
+  </head>
+  <body>
+    <canvas id="c" width="1920" height="1080"></canvas>
+    <script src="../kc-parts.js"></script>
+    <script src="../motion.js"></script>
+    <script>
+      const { at, move, told, table } = motion.page()
+      const { INK, RUST } = motion
+      const lies = at([330, 262, 330, 209], [150, 1130, 640, 405], [130, 500, 500, 317])
+      const lifted = at([300, 176, 330, 209], [110, 860, 640, 405], [110, 330, 500, 317])
+      const mug = at([830, 330, 200, 160], [840, 1290, 380, 304], [830, 620, 290, 232])
+      const aside = at([1010, 330, 200, 160], [880, 1560, 380, 304], [970, 780, 290, 232])
+
+      window.TOTAL = 4.9
+      window.EVENTS = [{ name: 'the letter is lifted', t: 0.6 }, { name: 'the cup is moved', t: 2.95 }]
+      window.renderAt = kcParts(
+        [
+          { id: 'table', lane: 'layout', draw: 'table', label: 'the table', floor: table, from: 0 },
+          { id: 'pen', lane: 'layout', draw: 'pen', label: 'the pen', from: 0, ...at([716, 380, 60, 120], [600, 1650, 130, 250], [680, 800, 90, 180]) },
+          { id: 'no-1', lane: 'type', draw: 'title', text: 'nope.', from: 0.95, to: 2.2, ...at([430, 402, 200, 60, 52], [330, 1330, 420, 130, 110], [280, 680, 280, 90, 78]), color: RUST, ease: 'calm' },
+          { id: 'no-2', lane: 'type', draw: 'title', text: 'nope.', from: 3.3, ...at([810, 402, 190, 60, 52], [840, 1370, 360, 130, 110], [760, 640, 260, 90, 78]), color: RUST, ease: 'calm' },
+          { id: 'letter', lane: 'layout', draw: 'letter', label: 'the mail', from: 0, x: { points: [[0.6, lies.x], [1, lifted.x, 'smooth'], [2.05, lifted.x], [2.35, lies.x, 'smooth']] }, y: { points: [[0.6, lies.y], [1, lifted.y, 'smooth'], [2.05, lifted.y], [2.35, lies.y, 'smooth']] }, w: lies.w, h: lies.h, turn: { points: [[0.6, -3], [1, -13, 'smooth'], [2.05, -13], [2.35, -3, 'smooth']] }, stamp: true, color: '#e8debb' },
+          { id: 'mug', lane: 'layout', draw: 'mug', label: 'the cup', from: 0, ...move(mug, aside, 2.95, 3.35) },
+          { id: 'title-1', lane: 'type', draw: 'title', text: 'UNDER THE MAIL?', from: 0, to: 2.4, ...at([90, 84, 1100, 70, 62], [142, 330, 996, 116, 104], [90, 96, 1100, 100, 90]), color: INK },
+          { id: 'title-2', lane: 'type', draw: 'title', text: 'BEHIND THE CUP?', from: 2.4, ...at([90, 84, 1100, 70, 62], [142, 330, 996, 116, 104], [90, 96, 1100, 100, 90]), color: INK },
+          { id: 'told-1', lane: 'type', draw: 'label', text: 'Not under the mail.', from: 0.5, to: 2.2, ...told(), color: '#38382f' },
+          { id: 'told-2', lane: 'type', draw: 'label', text: 'Not behind the cup.', from: 2.6, to: 4.75, ...told(), color: '#38382f' },
+        ],
+        motion.draw,
+      )
+      window.ready = motion.ready
+      motion.still()
+    </script>
+  </body>
+</html>

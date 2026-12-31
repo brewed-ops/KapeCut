@@ -1,0 +1,11 @@
+{
+  "version": 1,
+  "name": "Crayon notes",
+  "line": "A stick figure in thin black pen on white paper, crayon things beside it, and one short thought in handwriting per shot.",
+  "kinds": ["stickman", "explainer", "social", "promo"],
+  "goodFor": "Tips, how-tos and promos told in short sentences, without a face",
+  "bring": "Five to eight short sentences, or your voice saying them",
+  "colors": ["#fdfdfc", "#171717", "#ec4338", "#f0c75a", "#a9cddd", "#3fa36c"],
+  "formats": ["16:9", "9:16", "1:1"],
+  "credit": "Stickman Video Director contributors, MIT"
+}

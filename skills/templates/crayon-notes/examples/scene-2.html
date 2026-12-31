@@ -1,0 +1,33 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="UTF-8" />
+    <title>Start with a stick figure</title>
+    <style>html, body { margin: 0; } canvas { display: block; }</style>
+  </head>
+  <body>
+    <canvas id="c" width="1920" height="1080"></canvas>
+    <script src="../kc-parts.js"></script>
+    <script src="../motion.js"></script>
+    <script>
+      const { at, told, tall } = motion.page()
+      const { INK, SOFT } = motion
+
+      window.TOTAL = 1.85
+      window.EVENTS = [{ name: 'arrow', t: 0.05 }]
+      window.renderAt = kcParts(
+        [
+          { id: 'title', lane: 'type', draw: 'title', text: 'START WITH A STICK FIGURE.', from: 0, ...at([95, 96, 740, 70, 54], [142, 330, 996, 212, 88], [95, 90, 1090, 90, 74]), color: INK },
+          { id: 'bulb', lane: 'layout', draw: 'art', art: 'bulb', label: 'the idea', from: 0, ...at([118, 243, 124], [190, 800, 280], [130, 300, 220], 'bulb') },
+          { id: 'name', lane: 'type', draw: 'words', text: 'one good idea', from: 0, ...at([88, 424, 190, 42, 26], [150, 1140, 360, 76, 52], [90, 568, 300, 60, 40]), color: INK },
+          { id: 'arrow', lane: 'layout', draw: 'arrow', label: 'arrow', from: 0.03, over: 0.45, ...at([292, 322, 149, 34], [560, 890, 300, 330], [420, 420, 170, 220]), down: tall, color: INK },
+          { id: 'desk', lane: 'layout', draw: 'desk', label: 'the figure at work', from: 0, ...at([310, 97, 878, 468], [40, 1250, 1200, 640], [130, 560, 1030, 549]) },
+          { id: 'told', lane: 'type', draw: 'words', text: 'Start with a stick figure.', from: 0.1, to: 1.42, ...told(), color: SOFT },
+        ],
+        motion.draw,
+      )
+      window.ready = motion.ready
+      motion.still()
+    </script>
+  </body>
+</html>

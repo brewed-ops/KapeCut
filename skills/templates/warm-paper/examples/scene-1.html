@@ -1,0 +1,37 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="UTF-8" />
+    <title>Ready to go</title>
+    <style>html, body { margin: 0; } canvas { display: block; }</style>
+  </head>
+  <body>
+    <canvas id="c" width="1920" height="1080"></canvas>
+    <script src="../kc-parts.js"></script>
+    <script src="../motion.js"></script>
+    <script>
+      const { at, told, floor, wide } = motion.page()
+      const { INK, RUST } = motion
+
+      window.TOTAL = 4
+      window.EVENTS = [{ name: 'arrow', t: 2.1 }]
+      window.renderAt = kcParts(
+        [
+          { id: 'room', lane: 'layout', draw: 'room', label: 'the room', floor, from: 0 },
+          { id: 'door', lane: 'layout', draw: 'door', label: 'the door', from: 0, ...at([966, 26, 280, 503], [880, 830, 480, 972], [900, 300, 380, 687]) },
+          { id: 'coat', lane: 'layout', draw: 'coat', label: 'the coat', from: 0, ...at([850, 130, 90, 250], [735, 900, 130, 361], [765, 380, 120, 333]) },
+          { id: 'clock', lane: 'layout', draw: 'clock', wall: true, label: 'the clock', from: 0, time: [[8.083, 0]], ...at([596, 96, 128, 112], [300, 760, 260, 228], [480, 330, 200, 175]) },
+          { id: 'figure', lane: 'layout', draw: 'figure', label: 'the figure', from: 0, ...at([250, 231, 150, 300], [150, 1044, 380, 760], [180, 510, 240, 480]), holds: [['bag', 0]], gaze: [[0, 0], [1, 1.95]], acts: [['rest', 0]], moods: [['flat', 0], ['happy', 2.3]] },
+          { id: 'title-1', lane: 'type', draw: 'title', text: 'READY TO GO', from: 0, to: 2, ...at([130, 96, 400, 62, 56], [142, 330, 996, 110, 104], [90, 96, 1100, 100, 90]), color: INK },
+          { id: 'title-2', lane: 'type', draw: 'title', text: 'ON TIME!', from: 2, ...at([130, 96, 400, 62, 56], [142, 330, 996, 110, 104], [90, 96, 1100, 100, 90]), color: RUST },
+          { id: 'arrow', lane: 'layout', draw: 'arrow', label: 'arrow to the clock', from: 2.1, over: 0.45, ...at([440, 118, 140, 50], [580, 690, 130, 160], [560, 210, 90, 110]), ways: wide ? [[0, 0.1], [0.5, 0], [1, 0.6]] : [[0.9, 0], [1, 0.7], [0, 1]], color: RUST },
+          { id: 'told-1', lane: 'type', draw: 'label', text: 'You are ready to leave.', from: 0.2, to: 1.95, ...told(), color: '#38382f' },
+          { id: 'told-2', lane: 'type', draw: 'label', text: 'Right on time, for once.', from: 2.05, to: 3.85, ...told(), color: '#38382f' },
+        ],
+        motion.draw,
+      )
+      window.ready = motion.ready
+      motion.still()
+    </script>
+  </body>
+</html>

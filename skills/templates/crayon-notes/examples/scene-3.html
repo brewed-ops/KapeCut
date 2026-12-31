@@ -1,0 +1,41 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="UTF-8" />
+    <title>Less production</title>
+    <style>html, body { margin: 0; } canvas { display: block; }</style>
+  </head>
+  <body>
+    <canvas id="c" width="1920" height="1080"></canvas>
+    <script src="../kc-parts.js"></script>
+    <script src="../motion.js"></script>
+    <script>
+      const { at, told } = motion.page()
+      const { INK, SOFT, RED } = motion
+      const thing = (art) => at([550, 272, 163], [170, 790, 420], [620, 330, 330], art)
+      const words = at([769, 298, 420, 110, 42], [660, 830, 480, 260, 72], [620, 660, 560, 180, 66])
+      const strike = at([556, 282, 152, 128], [185, 810, 390, 320], [635, 345, 300, 250])
+
+      window.TOTAL = 3.25
+      window.EVENTS = [{ name: 'struck out', t: 0.55 }, { name: 'the next', t: 1.4 }, { name: 'struck out', t: 1.85 }]
+      window.renderAt = kcParts(
+        [
+          { id: 'title', lane: 'type', draw: 'title', text: 'LESS PRODUCTION.', from: 0, ...at([95, 96, 740, 70, 56], [142, 330, 996, 120, 88], [95, 90, 1090, 90, 74]), color: INK },
+          { id: 'figure', lane: 'layout', draw: 'art', art: 'thinking', label: 'the figure', from: 0, ...at([138, 246, 218], [290, 1200, 680], [110, 420, 440], 'thinking') },
+          { id: 'table', lane: 'layout', draw: 'line', label: 'the table', from: 0, ...at([95, 556, 362, 16], [120, 2166, 1040, 16], [80, 1046, 520, 16]), thick: 2.4, color: INK },
+          { id: 'crew', lane: 'layout', draw: 'art', art: 'clapper', label: 'camera crew', from: 0, to: 1.5, fades: 0.15, ...thing('clapper'), turn: -3 },
+          { id: 'crew-words', lane: 'type', draw: 'title', text: 'NO CAMERA\nCREW.', from: 0, to: 1.5, fades: 0.15, ...words, color: INK },
+          { id: 'crew-strike', lane: 'layout', draw: 'line', label: 'crew struck out', from: 0.55, to: 1.5, fades: 0.15, over: 0.25, ...strike, ways: [[0, 1], [1, 0]], color: RED },
+          { id: 'weeks', lane: 'layout', draw: 'art', art: 'calendar', label: 'weeks of work', from: 1.38, ...thing('calendar'), turn: 1, ease: 'calm' },
+          { id: 'weeks-words', lane: 'type', draw: 'title', text: 'NO WEEKS OF\nANIMATION.', from: 1.38, ...words, color: INK, ease: 'calm' },
+          { id: 'weeks-strike', lane: 'layout', draw: 'line', label: 'weeks struck out', from: 1.85, over: 0.25, ...strike, ways: [[0, 1], [1, 0]], color: RED },
+          { id: 'told-1', lane: 'type', draw: 'words', text: 'No camera crew.', from: 0.14, to: 1.38, ...told(), color: SOFT },
+          { id: 'told-2', lane: 'type', draw: 'words', text: 'No weeks of animation.', from: 1.4, to: 3.02, ...told(), color: SOFT },
+        ],
+        motion.draw,
+      )
+      window.ready = motion.ready
+      motion.still()
+    </script>
+  </body>
+</html>
