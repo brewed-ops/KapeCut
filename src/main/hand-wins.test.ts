@@ -256,7 +256,7 @@ const BY_HAND: { [K in keyof Required<Project>]: [unknown, unknown] | 'the page 
   markers: [[{ id: 'm1', time: 1 }], [{ id: 'm1', time: 1 }, { id: 'm2', time: 3, name: 'Drop' }]],
   soundFollows: [false, true],
   captions: [{ on: true, look: 'plain' }, { on: true, look: 'bold' }],
-  over: [[{ id: 'o1', kind: 'text', text: 'Hi', start: 0, end: 2 }], [{ id: 'o1', kind: 'text', text: 'Hi', start: 1, end: 3 }]],
+  over: [[{ id: 'o1', kind: 'words', text: 'Hi', from: 0, to: 2 }], [{ id: 'o1', kind: 'words', text: 'Hi', from: 1, to: 3 }]],
   effects: [[], [{ kind: 'blur', start: 0, end: 1 }]],
 }
 
