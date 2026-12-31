@@ -53,6 +53,7 @@ correction stays with what is said through any cut. Without `look` they are draw
 - **Louder than recorded**, up to 3. Only then does the whole film go through a limiter: `alimiter` in the Export, the same rule in the app (`public/kc-limiter.js`). A test holds the two together, sample by sample.
 - **Soft ends.** A voice put in by hand has `soft`: 10 ms in and out where it is cut, and none where it goes on in the next Strip.
 - **A clip over the film** brings its voice as a sound of its own, in the same step. It is not tied: a voice is tied to a Scene, and the clip lies in none. Picked together the two move together.
+  Trimmed, the clip loses its own beginning or end (`start`, a hand edit) and a voice in step with it is cut along, in the same step; trimmed back out, both have it again.
 - **Off its clip.** The voice becomes a sound in Project time where it is heard, and is no longer tied.
 
 ## Not taken
