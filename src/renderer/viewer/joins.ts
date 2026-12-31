@@ -79,8 +79,9 @@ export function createMixer(film: Size, missing: () => void, size?: Size) {
     if (isPlain(drawn)) return plain(drawn, page)
     for (let tries = 0; ; tries++) {
       painter ??= createPainter()
-      if (!painter) return missing(), plain(drawn, page)
+      if (!painter && (!tries || tries > 4)) return missing(), plain(drawn, page)
       try {
+        if (!painter) throw new mixer.CardGone() // it was there a moment ago
         let of: Size = film
         for (const side of ['out', 'in'] as const) {
           const what = drawn.pictures[side]
@@ -105,7 +106,12 @@ export function createMixer(film: Size, missing: () => void, size?: Size) {
       const needs = needsCard(scenes, over)
       if (!needs) return
       painter ??= createPainter()
-      painter?.prepare(needs.joins, needs.effects, needs.colour)
+      try {
+        painter?.prepare(needs.joins, needs.effects, needs.colour)
+      } catch (e) {
+        if (!(e instanceof mixer.CardGone)) throw e
+        painter = undefined // the first Frame makes another
+      }
     },
     close: () => (painter?.close(), (painter = undefined)),
   })
