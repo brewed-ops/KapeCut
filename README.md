@@ -86,11 +86,12 @@ the words as text, still pictures from your clips, and your photos and logo.
 
 Your film is made by your own AI. You pick it when you first press **Start**:
 
-- **ChatGPT, Claude**, and **Google** on a Mac: KapeCut gets what it needs from the maker and opens the sign-in page. Claude needs a paid
-  plan; with ChatGPT a free account may be enough. What your AI does counts towards your plan. Google decides what is allowed with a Google account.
+- **ChatGPT, Claude** and **Google**: KapeCut gets what it needs from the maker and opens the sign-in page. Claude needs a paid
+  plan; with ChatGPT a free account may be enough. What your AI does counts towards your plan. Google decides what is allowed with a Google account,
+  and may use what you send to improve its products. You sign in to Google once for KapeCut, also when you use Google's Antigravity yourself: what you set up there stays out of KapeCut.
 - **Use an API key**: DeepSeek, Gemini, OpenRouter, Grok, or any other service that speaks the same language as OpenAI's chat completions, also one on
-  your own computer, like Ollama or LM Studio. You paste a key that you make on their website, and pay them per use. Gemini has some free use, in which
-  Google may use what you send to improve its products. Your key is kept encrypted by your system and goes to that service only. Where the
+  your own computer, like Ollama or LM Studio. You paste a key that you make on their website, and most are paid per use. Gemini has some free use, in which
+  Google may use what you send to improve its products. You type the key in a window of its own, which no film can read. It is kept encrypted by your system and goes to that service only. Where the
   system cannot do that, KapeCut forgets it when you close it. Not every model sees pictures: KapeCut says so before you start.
 
 The name beside **Start** and **Ask** says which one is in use, as **Settings > General** does, **Settings > Setup** lists everything KapeCut looks for.
@@ -105,7 +106,7 @@ Needs:
 
 - Node 24, or 26 and newer (`npm ci` stops on any other: vitest skips Node 25)
 - ffmpeg 4.4 or newer on your PATH, with ffprobe, for the tests. The app itself fetches them when they are missing (not on Linux)
-- an AI: KapeCut starts [Claude Code](https://claude.com/claude-code), Codex or, on a Mac, Google's Antigravity CLI itself, and installs it on the
+- an AI: KapeCut starts [Claude Code](https://claude.com/claude-code), Codex or (not on Linux) Google's Antigravity CLI itself, and installs it on the
   first Start, or works with [your API key](docs/adr/0028-an-ai-by-api-key-and-google.md). Others
   (OpenCode, Gemini CLI, Grok CLI, Cursor Agent) work as [your own AI program](#use-your-own-ai-program)
 - optional, for Claude Code: the KapeCut skill in `~/.claude/skills/kapecut` (KapeCut installs it for you, see below)
