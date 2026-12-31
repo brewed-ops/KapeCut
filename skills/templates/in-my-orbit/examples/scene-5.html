@@ -29,8 +29,8 @@
       window.renderAt = kcParts(
         [
           { id: 'speaker', lane: 'layout', label: 'the speaker', from: 0, x: W / 2 - S * 0.3, y: S * 0.376, w: S * 0.6, h: S * 0.96, startAt: 20.3 },
-          { id: 'line', lane: 'type', text: 'one at a time', from: 0.62, to: 2.3, x: S * 0.17, y: S * 0.995, w: S * 0.55, h: S * 0.126, size: S * 0.105, color: C.ink },
-          { id: 'bed', lane: 'type', text: 'go to bed love mum', from: 3.16, to: 4.86, x: S * 0.17, y: S * 1.003, w: S * 0.55, h: S * 0.11, size: S * 0.092, color: C.ink },
+          { id: 'line', lane: 'type', text: 'one at a time', from: 0.62, to: 2.3, x: S * 0.09, y: S * 1.015, w: S * 0.63, h: S * 0.086, size: S * 0.071, color: C.ink },
+          { id: 'bed', lane: 'type', text: 'go to bed love mum', from: 3.16, to: 4.86, x: S * 0.09, y: S * 1.003, w: S * 0.63, h: S * 0.11, size: S * 0.092, color: C.ink },
         ],
         motion.film((g, u, p) => {
           const turn = turned(u, [[0, 20], [CLOCK - 0.4, 40], [4.2, 52]])

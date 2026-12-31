@@ -191,12 +191,13 @@ const motion = (() => {
 
   // ---- the orbit ----
   // 90 degrees is right in front of the speaker, 270 right behind; things in front go from right to left.
-  const ORBIT = { x: 0.455, y: 0.135, tilt: -5 } // of S, in the wide shot
+  const ORBIT = { x: 0.455, y: 0.135, tilt: -5 } // the ring, of S, in the wide shot
+  const PATH = { x: 0.485, y: 0.27, tilt: -8 } // the things: a wider way round, so in front they pass under the words
   const WIDER = 1.42 // for a plain video: the orbit leaves the picture at both sides
   const spot = (mid, deg, k = 1) => {
     const [a, wide] = [deg * RAD, round() ? 1 : WIDER]
-    const [x, y] = [Math.cos(a) * ORBIT.x * S * k * mid.near * wide, Math.sin(a) * ORBIT.y * S * k * mid.near]
-    return { x: mid.x + x, y: mid.y + y + x * Math.tan(ORBIT.tilt * RAD), deep: Math.sin(a) }
+    const [x, y] = [Math.cos(a) * PATH.x * S * k * mid.near * wide, (Math.sin(a) * PATH.y + 0.035) * S * k * mid.near]
+    return { x: mid.x + x, y: mid.y + y + x * Math.tan(PATH.tilt * RAD), deep: Math.sin(a) }
   }
 
   // ---- the ring with the words ----
@@ -220,12 +221,12 @@ const motion = (() => {
     const part = said.at(-1)
     // the ring is as high as its words
     let high = band * S
-    let [x0, y0] = [mid.x, mid.y + ORBIT.y * S * 0.94 * mid.near]
+    const x0 = mid.x
+    let y0 = mid.y + ORBIT.y * S * 0.94 * mid.near
     for (const p of parts) if (p) {
       const k = p.on === false ? 0 : spring(u - p.from + 0.05, 260, 24) * (p.to === undefined ? 1 : 1 - during(u, p.to - 0.1, p.to + 0.16))
       high = mix(high, p.size * 1.62, k)
-      x0 = mix(x0, p.x + p.w / 2 + mid.dx, k)
-      y0 = mix(y0, p.y + p.h / 2 + mid.dy, k)
+      y0 = mix(y0, p.y + p.h / 2 + mid.dy - (p.x + p.w / 2 - x0) * Math.tan(ORBIT.tilt * RAD), k)
     }
     const RX = ORBIT.x * 0.92 * S * mid.near * (round() ? 1 : WIDER)
     const RY = ORBIT.y * 0.94 * S * mid.near
@@ -263,8 +264,8 @@ const motion = (() => {
       strip(high / 2 - S * 0.004, high / 2 + S * 0.007, brass)
     }
     // the marks of a setting circle: they show that it turns
-    const words = part ? lineOf(u, part, times[part.id]) : null
-    const run = words ? words.run / RX : 0
+    const words = part ? lineOf(u, part, times[part.id], Math.asin(clamp((part.x + part.w / 2 - x0) / RX, -0.9, 0.9)) * RX) : null
+    const run = words ? words.pos / RX : 0
     if (!dry) {
       const step = 5 * RAD
       for (let i = 0; i < 72; i++) {
@@ -302,7 +303,7 @@ const motion = (() => {
   }
   const GO = 0.2
   /** Where each word of a line is along the ring, and which place of it is in front at u. */
-  const lineOf = (u, part, times) => {
+  const lineOf = (u, part, times, aside = 0) => {
     const px = part.size
     const gap = wide('n', px) * 0.62
     let x = 0
@@ -313,16 +314,19 @@ const motion = (() => {
       x += w + gap
       return it
     })
-    // short words that follow one another are read as one: the ring aims between the word and the one after it
-    let pos = list[0].mid - px * 3.4 * (1 - (part.ease === undefined || part.ease === 'settle' ? spring(u - part.from + 0.08, 210, 21) : enter({ ...part, from: part.from - 0.08 }, u)))
-    list.forEach((w, i) => {
-      if (!i) return
-      const lead = Math.min(0.2, w.t - list[i - 1].t)
-      pos += (w.mid - list[i - 1].mid) * smooth((u - w.t + lead * 0.8) / (lead * 1.25))
+    // what fits in front stands still there as one group; the ring turns on when the next group begins
+    const groups = []
+    for (const w of list) {
+      const last = groups.at(-1)
+      if (last && w.x + (w.mid - w.x) * 2 - last.x <= part.w * 1.04) (last.end = 2 * w.mid - w.x), (last.mid = (last.x + last.end) / 2)
+      else groups.push({ x: w.x, end: 2 * w.mid - w.x, mid: w.mid, t: w.t })
+    }
+    let pos = groups[0].mid - px * 3.4 * (1 - (part.ease === undefined || part.ease === 'settle' ? spring(u - part.from + 0.08, 210, 21) : enter({ ...part, from: part.from - 0.08 }, u)))
+    groups.forEach((it, i) => {
+      if (i) pos += (it.mid - groups[i - 1].mid) * spring(u - it.t + 0.16, 230, 23)
     })
-    const run = pos
     if (part.to !== undefined) pos += into((u - part.to + GO) / GO, 2) * px * 9
-    return { list, pos, run: run + (pos - run) }
+    return { list, pos: pos - aside }
   }
 
   // ---- the things ----
@@ -363,7 +367,7 @@ const motion = (() => {
    * up: k (then it becomes star k), r(s), dy(s), sx(s), sy(s): what is done with it while in front, size }]. turn: degrees the orbit has turned.
    * jolt: [[when, how hard], ...]. half: 'back' or 'front'.
    */
-  const things = (g, u, half, mid, list, { turn = 0, jolt = [], stage = [0.5, 0.7], big = 0.4 } = {}) => {
+  const things = (g, u, half, mid, list, { turn = 0, jolt = [], stage = [0.46, 0.715], big = 0.4 } = {}) => {
     const now_ = list.map((it, i) => {
       const deg = it.at + turn
       const o = spot(mid, deg, 1.06)
@@ -421,7 +425,7 @@ const motion = (() => {
 
   // ---- the stars: what is done hangs over the head, and in the end it is a face ----
   const UP = 0.42 // s from the front to its place among the stars
-  const STARS = [[0.372, 0.088], [0.628, 0.088], [0.285, 0.142], [0.415, 0.174], [0.585, 0.174], [0.715, 0.142]] // of W and H: two eyes, four for the smile
+  const STARS = [[0.372, 0.066], [0.628, 0.066], [0.285, 0.118], [0.415, 0.148], [0.585, 0.148], [0.715, 0.118]] // of W and H: two eyes, four for the smile
   const star = (k) => [STARS[k][0] * W, STARS[k][1] * H]
   /** list: [[k, since when, 1 when it is a flash of its own], ...]; join: 0 to 1, how far the line of the smile is drawn; wink: when one eye shuts. */
   const stars = (g, u, list, { join = 0, wink = Infinity } = {}) => {
@@ -444,7 +448,7 @@ const motion = (() => {
       if (s < 0) continue
       const [x, y] = star(k)
       const flash = Math.exp(-s * 6)
-      const r = S * (0.021 + 0.004 * Math.sin(u * 3 + k * 2) + 0.05 * flash)
+      const r = S * (0.028 + 0.005 * Math.sin(u * 3 + k * 2) + 0.05 * flash)
       const shut = k === 1 ? 1 - 0.9 * Math.max(0, 1 - Math.abs(u - wink - 0.16) / 0.16) : 1
       shadow(g, x, y, r * 7, r * 7 * shut, 0.5 + 0.5 * flash, '255,226,160')
       put(g, x, y, s < 1 ? (1 - out(s, 3)) * 120 : 0, 1, shut, () => {

@@ -12,8 +12,8 @@
 const kape = (() => {
   const here = document.currentScript.src
   /** How far the head of a pose lies from that of 'idle', in art pixels. */
-  const POSES = { hips: [14, 1], 'finger-wag': [2, -4], 'arms-crossed': [-1, -2], facepalm: [0, -2], whoa: [22, -1], bonk: [-8, -1], listen: [16, 3] }
-  const OWN_FACE = ['facepalm', 'whoa', 'bonk', 'listen'] // these have their mouth and eyes drawn in
+  const POSES = { hips: [14, 1], 'finger-wag': [2, -4], 'arms-crossed': [-1, -2], facepalm: [0, -2], whoa: [22, -1], bonk: [-8, -1], listen: [16, 3], whisper: [44, 0] }
+  const OWN_FACE = ['facepalm', 'whoa', 'bonk', 'listen', 'whisper'] // these have their mouth and eyes drawn in
   const [EYE, SHUT, MOUTH] = [[105, 112], [29, 94], [111, 155]] // in 'idle'
   const MOUTHS = ['closed', 'small', 'open', 'wide', 'round', 'fv']
   const art = {}

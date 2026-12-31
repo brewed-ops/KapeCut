@@ -19,7 +19,7 @@
       const FRONT = [[-0.35, 0.62], [0.55, 1.5]]
       const RINGS = [2.05, 2.6] // the phone rings, into the silence
       const TAKE = 3.02 // and is answered
-      const POSE = [[0, 'hips'], [2.12, 'arms-crossed'], [TAKE, 'listen']]
+      const POSE = [[0, 'hips'], [2.12, 'arms-crossed'], [TAKE, 'listen'], [4.02, 'whisper']]
       const VIEW = [[0, { pix: 4 }], [2.05, { pix: 5, y: -0.1 }]]
       // what is on your mind: the degrees are where each thing is when the orbit has not turned; 90 is in front
       const MIND = [
@@ -32,10 +32,10 @@
       window.renderAt = kcParts(
         [
           { id: 'speaker', lane: 'layout', label: 'the speaker', from: 0, x: W / 2 - S * 0.3, y: S * 0.376, w: S * 0.6, h: S * 0.96, startAt: 15 },
-          { id: 'four', lane: 'type', text: 'wrap it', from: 0.02, to: 0.86, x: S * 0.17, y: S * 0.986, w: S * 0.55, h: S * 0.144, size: S * 0.12, color: C.ink },
-          { id: 'five', lane: 'type', text: 'read it', from: 0.9, to: 1.8, x: S * 0.17, y: S * 0.986, w: S * 0.55, h: S * 0.144, size: S * 0.12, color: C.ink },
-          { id: 'mum', lane: 'type', text: 'mum', from: 3.04, to: 4.02, x: S * 0.17, y: S * 1.004, w: S * 0.55, h: S * 0.228, size: S * 0.19, color: C.ink },
-          { id: 'hi', lane: 'type', text: 'hi mum', from: 4.08, x: S * 0.17, y: S * 1.04, w: S * 0.55, h: S * 0.156, size: S * 0.13, color: C.ink },
+          { id: 'four', lane: 'type', text: 'wrap it', from: 0.02, to: 0.86, x: S * 0.09, y: S * 0.991, w: S * 0.63, h: S * 0.134, size: S * 0.112, color: C.ink },
+          { id: 'five', lane: 'type', text: 'read it', from: 0.9, to: 1.8, x: S * 0.09, y: S * 0.991, w: S * 0.63, h: S * 0.134, size: S * 0.112, color: C.ink },
+          { id: 'mum', lane: 'type', text: 'mum', from: 3.04, to: 4.02, x: S * 0.09, y: S * 1.06, w: S * 0.63, h: S * 0.228, size: S * 0.19, color: C.ink },
+          { id: 'hi', lane: 'type', text: 'hi mum', from: 4.08, x: S * 0.09, y: S * 1.09, w: S * 0.63, h: S * 0.156, size: S * 0.13, color: C.ink },
         ],
         motion.film((g, u, p) => {
           const turn = turned(u, [[0, 9]])
@@ -46,7 +46,7 @@
           const phone = (half) => (g, mid) => {
             const deg = mix(near ? 128 : 262, 60, near ? during(u, 2.05, 3) : 0) + (near ? 0 : u * 9)
             const o = motion.spot(mid, deg, 1.04)
-            if ((o.deep < 0) !== (half === 'back')) return
+            if ((o.deep < 0) !== (half === 'back') || (half === 'back' && !motion.round())) return
             const shake = RINGS.reduce((sum, t) => sum + (u > t && u < t + 0.36 ? Math.sin((u - t) * 95) * (1 - (u - t) / 0.4) : 0), 0)
             const k = spring(u - TAKE + 0.1, 150, 16)
             const [x, y] = [mix(o.x, mid.x + S * 0.3, k), mix(o.y, mid.y + S * 0.4, k)]

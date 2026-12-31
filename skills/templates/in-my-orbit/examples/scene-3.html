@@ -26,7 +26,7 @@
         // done with it, s seconds after it started forward: r turns, dy moves, sx and sy stretch; up: the star it becomes
         { name: 'plant', at: 40, front: FRONT[0], up: 0, r: (s) => 10 * motion.knock(s - 0.5, 20, 5), sy: (s) => mix(0.84, 1, spring(s - 0.7, 160, 8)), sx: (s) => mix(1.1, 1, spring(s - 0.7, 160, 8)) },
         { name: 'mail', at: 122, front: FRONT[1], up: 1, r: (s) => -9 * during(s, 0.85, 1.2), dy: (s) => 0.035 * during(s, 0.85, 1.2) },
-        { name: 'weight', at: 180, front: FRONT[2], up: 2, big: 0.44, r: (s) => 9 * motion.knock(s - 0.35, 17, 4), dy: (s) => 0.05 * spring(s - 0.2, 200, 9) - 0.15 * lift(s) },
+        { name: 'weight', at: 180, front: FRONT[2], up: 2, big: 0.44, r: (s) => 9 * motion.knock(s - 0.35, 17, 4), dy: (s) => 0.05 * spring(s - 0.2, 200, 9) - 0.085 * lift(s) },
         { name: 'gift', at: 290 },
         { name: 'books', at: 336 },
       ]
@@ -36,10 +36,10 @@
       window.renderAt = kcParts(
         [
           { id: 'speaker', lane: 'layout', label: 'the speaker', from: 0, x: W / 2 - S * 0.3, y: S * 0.376, w: S * 0.6, h: S * 0.96, startAt: 8.2 },
-          { id: 'say', lane: 'type', text: 'say one', from: 0.04, to: 1.2, x: S * 0.17, y: S * 0.986, w: S * 0.55, h: S * 0.144, size: S * 0.12, color: C.ink },
-          { id: 'one', lane: 'type', text: 'water it', from: 1.42, to: 2.72, x: S * 0.17, y: S * 0.986, w: S * 0.55, h: S * 0.144, size: S * 0.12, color: C.ink },
-          { id: 'two', lane: 'type', text: 'send it', from: 2.94, to: 4.02, x: S * 0.17, y: S * 0.986, w: S * 0.55, h: S * 0.144, size: S * 0.12, color: C.ink },
-          { id: 'three', lane: 'type', text: 'lift it', from: 4.34, to: 6.1, x: S * 0.17, y: S * 0.986, w: S * 0.55, h: S * 0.144, size: S * 0.12, color: C.ink },
+          { id: 'say', lane: 'type', text: 'say one', from: 0.04, to: 1.2, x: S * 0.09, y: S * 0.991, w: S * 0.63, h: S * 0.134, size: S * 0.112, color: C.ink },
+          { id: 'one', lane: 'type', text: 'water it', from: 1.42, to: 2.72, x: S * 0.09, y: S * 0.991, w: S * 0.63, h: S * 0.134, size: S * 0.112, color: C.ink },
+          { id: 'two', lane: 'type', text: 'send it', from: 2.94, to: 4.02, x: S * 0.09, y: S * 0.991, w: S * 0.63, h: S * 0.134, size: S * 0.112, color: C.ink },
+          { id: 'three', lane: 'type', text: 'lift it', from: 4.34, to: 6.1, x: S * 0.09, y: S * 0.991, w: S * 0.63, h: S * 0.134, size: S * 0.112, color: C.ink },
         ],
         motion.film((g, u, p) => {
           const turn = turned(u, [[0, 60], [0.05, 9]], 0, 0.5)
