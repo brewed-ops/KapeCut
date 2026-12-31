@@ -6,7 +6,7 @@ import type { Doing, Fault, Left } from './film'
 // What the user is told of a Run (ADR 0016), from its news. Pure; run-ui.ts shows it.
 
 /** from: ms, when it began. doing: left out while it makes the film. What it does step by step: telling.ts. */
-export type RunView = { run: number; agent: AgentName; from: number; end: (End & Pick<AgentNews, 'about' | 'said' | 'faults' | 'at' | 'unchecked'>) | null; doing?: Exclude<Doing, 'film'> }
+export type RunView = { run: number; agent: AgentName; from: number; end: (End & Pick<AgentNews, 'about' | 'said' | 'faults' | 'at' | 'unchecked'>) | null; doing?: Exclude<Doing, 'film'>; /** What KapeCut says of it. */ says?: string }
 /** What the user may do after a Run: the same again, sign in, get the newest one, with another AI, or have it mend what the check found. */
 export type Next = 'go-on' | 'sign-in' | 'update' | 'another' | 'mend'
 
@@ -14,15 +14,15 @@ const titleOf = (page: string) => page.replace(/^.*\//, '').replace(/\.html$/, '
 
 export function heard(view: RunView | null, news: AgentNews): RunView {
   const now = view?.run === news.run ? { ...view, agent: news.agent } : { run: news.run, agent: news.agent, from: news.at, end: null }
-  if (news.kind === 'step') return { ...now, doing: news.doing === 'film' ? undefined : news.doing }
+  if (news.kind === 'step') return { ...now, doing: news.doing === 'film' ? undefined : news.doing, says: news.says }
   return news.kind === 'done' || news.kind === 'failed' || news.kind === 'needs-sign-in' || news.kind === 'plan-used-up' ? { ...now, end: news } : now
 }
 
-const AT_WORK = { looks: () => 'KapeCut is checking your film.', fixes: (name: string) => `${name} is looking over your film.`, ask: (name: string) => `${name} is changing your film.` }
+const AT_WORK = { looks: () => 'KapeCut is checking your film.', fixes: (name: string) => `${name} is looking over your film.`, ask: (name: string) => `${name} is changing your film.`, voice: () => 'KapeCut is making the voice.' }
 /** film: whether there is a Scene to see. answer: what the AI said to the last thing that was asked for. other: the other AI is signed in. */
-export function runSays({ agent, end, doing }: RunView, film: boolean, answer = '', other = false): { text: string; next: Next[] } {
+export function runSays({ agent, end, doing, says }: RunView, film: boolean, answer = '', other = false): { text: string; next: Next[] } {
   const name = nameOf(agent)
-  if (!end && doing) return { text: AT_WORK[doing](name), next: [] }
+  if (!end && doing) return { text: [AT_WORK[doing](name), says].filter(Boolean).join(' '), next: [] }
   if (!end) return { text: `${name} is making your film.`, next: [] }
   if (end.kind === 'done' && end.unchecked && film) return { text: `${end.about === 'ask' ? `${answer || 'Done.'} ` : ''}${leftSays('look')} Press Go on to check it.`, next: ['go-on'] }
   const mend: Next[] = end.kind === 'done' && film && end.faults?.length ? ['mend'] : []

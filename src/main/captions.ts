@@ -198,6 +198,8 @@ export function captionWords(o: { project: () => string | null; tools: Fetched; 
     tell,
     look,
     begin,
+    /** Words that are known without listening: of a voice KapeCut had made (ADR 0030). */
+    know: async (project: string, file: string, words: Heard) => (await change(project, (clips) => (clips[file] = { words })), o.heard()),
     /**
      * The user's answer, kept in the brief: a Yes fetches at once, a No fetches nothing. One after the other: the last one counts.
      * line: a No by the Stop of the line under the header, which then offers them once more.

@@ -38,15 +38,15 @@ export type AgentEvent =
 export type AgentAside = { kind: 'types'; file: string; text: string; over?: string } | { kind: 'thinks' } | { kind: 'thought'; text: string } | { kind: 'readies' } | { kind: 'waits'; why: 'offline' | 'busy' }
 /** stopped: by the user, a closed Project or quitting. settings: the user's or their company's own hooks or settings. old:
  *  the program does not know what KapeCut asks of it. silent: nothing came for too long. wrong-plan: the account's plan does
- *  not have this program. */
-type Failure = 'wrong-plan' | 'stopped' | 'not-installed' | 'settings' | 'old' | 'offline' | 'silent' | 'crashed'
+ *  not have this program. voice: the film's voice could not be made (ADR 0030). */
+type Failure = 'voice' | 'wrong-plan' | 'stopped' | 'not-installed' | 'settings' | 'old' | 'offline' | 'silent' | 'crashed'
 export type Heard = AgentEvent
 export type End = Extract<AgentEvent, { kind: 'needs-sign-in' | 'plan-used-up' | 'done' | 'failed' }>
 
 /** The names the user knows them by. */
 export const CALLED: Record<AgentName, string> = { claude: 'Claude', codex: 'ChatGPT', agy: 'Google', key: 'Your AI' }
 
-export const failed = (agent: AgentName, reason: Failure, detail?: string): End => {
+export const failed = (agent: AgentName, reason: Exclude<Failure, 'voice'>, detail?: string): End => {
   const name = CALLED[agent]
   const message = {
     stopped: `${name} was stopped. What it finished is kept.`,
@@ -76,7 +76,7 @@ export function meaning(agent: AgentName, words: string): End {
   if (PLAN.test(text)) return { kind: 'plan-used-up', message: `Your ${CALLED[agent]} plan is used up for now. Go on when it is back, or use another AI.` }
   if (WRONG_PLAN.test(text)) return failed(agent, 'wrong-plan') // before sign-in: Claude's words for it name /login too
   if (SIGN_IN.test(text)) return { kind: 'needs-sign-in', message: `Sign in to ${CALLED[agent]} to go on.` }
-  const why: Failure = OLD.test(text) ? 'old' : SETTINGS.test(text) ? 'settings' : OFFLINE.test(text) ? 'offline' : 'crashed'
+  const why = OLD.test(text) ? 'old' : SETTINGS.test(text) ? 'settings' : OFFLINE.test(text) ? 'offline' : 'crashed'
   const test = { old: OLD, settings: SETTINGS, offline: OFFLINE, crashed: /(?:)/ }[why]
   const line = lines.filter((l) => test.test(l)).pop()
   return failed(agent, why, line && scrub(line).slice(0, 300))

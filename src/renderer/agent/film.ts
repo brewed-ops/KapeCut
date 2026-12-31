@@ -18,8 +18,8 @@ export type PageAsk = { kind: 'look'; look: Look } | { kind: 'list' }
 /** The film as the AI hears of it for one change. */
 export type FilmList = { scene: string; from: number; seconds: number; parts: { id?: string; lane: string; name: string; from: number; to: number; 'by hand'?: string[] }[] }[]
 
-/** What a Run is doing, beside its events: KapeCut draws and checks the film, the AI fixes what was found, or does a change that was asked for. */
-export type Doing = 'film' | 'looks' | 'fixes' | 'ask'
+/** What a Run is doing, beside its events: KapeCut draws and checks the film, the AI fixes what was found, does a change that was asked for, or KapeCut has the voice made. */
+export type Doing = 'film' | 'looks' | 'fixes' | 'ask' | 'voice'
 /** What was left undone: how far the film is, or a change that waits. null too once the user closed the line about it. */
 export type Left = 'film' | 'look' | 'asks' | null
 

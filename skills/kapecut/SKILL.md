@@ -47,7 +47,18 @@ For a prompt that says so: the user pressed Start in KapeCut, which runs you and
 
 6. **End** with two or three plain sentences for the user, no file names: what the film shows and what you decided for them. Do not say that it was checked.
 
-Sound: you cannot make music or a voice. Leave the film silent, unless the user gave a sound ([music](#the-users-pictures-logo-music-and-fonts), [a voice recording](#a-voice-recording)), and mark the beats in `window.EVENTS`.
+Sound: you cannot make music or a voice. Leave the film silent, unless the prompt says that it [has a voice](#a-film-with-a-voice) or the user gave a sound ([music](#the-users-pictures-logo-music-and-fonts), [a voice recording](#a-voice-recording)), and mark the beats in `window.EVENTS`.
+
+### A film with a voice
+
+The user picked a voice, and the prompt says that it is made. `.kapecut/film/voice.json` has each Scene in order: `line`, what is said; `seconds`, how long the Scene is; `until`, when the voice ends in it; `words`, each `[word, from, to]` in Scene time. Read it with the files of step 1, and leave out step 3: the plan is there.
+
+- `window.TOTAL` is exactly `seconds`, also when a video to follow says another number.
+- **The picture lands on the word.** What a line names shows, moves or lights up as that word begins, not a second before or after. Take the times from `words`; mark them in `window.EVENTS`.
+- KapeCut puts the sound and the captions in by itself. Write no entry in `audio` for the voice, never touch `voice/` or `voice.json`, and leave each `line` of the plan as it is. How captions look is yours: [Captions](#captions).
+- The words are heard and stand in the captions, so do not write the line in the picture again. At most one or two big words of it, or a number or a name.
+- Keep the lower part of the free area for the captions. Music goes low: `volume` `0.15` to `0.2`.
+- Later: a request to say something else is a change of that `line` in the plan and nothing more. KapeCut has only that one said again, and then asks you to fit its Scene.
 
 ### A film that follows a video
 

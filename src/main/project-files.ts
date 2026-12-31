@@ -2,7 +2,7 @@ import { constants, existsSync, lstatSync, statSync } from 'node:fs'
 import { copyFile, lstat, readdir, realpath, stat } from 'node:fs/promises'
 import { basename, extname, join, relative, resolve, sep } from 'node:path'
 import { isDeepStrictEqual as same } from 'node:util'
-import { parseProject, whyKept, type SceneEntry } from '../renderer/viewer/project'
+import { parseProject, whyKept, type Audio, type SceneEntry } from '../renderer/viewer/project'
 import { withChanges } from '../renderer/viewer/edits'
 import { fileOf, plainEntry, stripOf } from '../renderer/viewer/strips'
 import { followed, withJoins, type TimeShift } from '../renderer/timeline/strip-edits'
@@ -254,6 +254,19 @@ export const saveCaptions = (dir: string, on: boolean, look: object = {}): Promi
       const has = typeof captions === 'object' && captions !== null
       return has === on ? null : on ? { ...rest, captions: look } : rest
     })
+  })
+
+/** Changes the film's sounds as KapeCut's own work (ADR 0030): no step of Undo, and the user's own from then on, so no round of the AI's takes one out. Resolves to whether anything changed. */
+export const saveSounds = (dir: string, change: (audio: Audio[]) => Audio[]): Promise<boolean> =>
+  edited(async () => {
+    let changed = false
+    await editProject(dir, (json) => {
+      const { audio } = openable(dir, json)
+      const next = change(audio)
+      changed = !same(next, audio)
+      return changed ? { ...json, audio: next } : null
+    })
+    return changed
   })
 
 /** parseProject, which also refuses a sound that a link leads outside the Project. */
