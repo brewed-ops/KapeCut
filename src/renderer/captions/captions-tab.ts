@@ -3,7 +3,7 @@ import { $ } from '../dom'
 import { icon } from '../icons'
 import { FAMILIES, loadHere } from '../over/fonts'
 import { drawCaption } from '../viewer/edits'
-import { LOOKS, readStyle, type CaptionLook, type LineFix } from './captions'
+import { halfId, LOOKS, readStyle, type CaptionLook, type LineFix } from './captions'
 import { captionsNow, onCaptions } from './captions-ui'
 import { dropped, joined, splitAt, splitPlace, type Of } from './line-fix'
 import { lineSays } from './says'
@@ -158,7 +158,7 @@ export function wireCaptionsTab(o: {
       if (!place) return o.say('A line of one word cannot be split')
       const cut = line.of.starts[place.at]
       const anew = text.value.trim() !== line.heard
-      const id = line.id.replace(/\d+(-\d+)?$/, String(cut)) // as captions.mjs names a line: by its first word
+      const id = halfId(line, cut)
       void both('Split a caption', anew ? [{ file: line.file, id: line.id, text: place.texts[0] }, { file: line.file, id, text: place.texts[1] }] : [], splitAt(lines(), line.of, place.at))
     })
     const join = tool('Join', 'Join with the next line', 'Join', () => {
