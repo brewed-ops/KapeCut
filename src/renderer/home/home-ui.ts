@@ -1,6 +1,7 @@
 import { kapecut } from '../bridge'
 import { $, errorText, lockConfirm, toast } from '../dom'
 import { icon } from '../icons'
+import { clickAt, showActs } from '../menus/act-menu'
 import { provide } from '../menus/commands'
 import { askName } from '../menus/rename-project'
 import { lengthSays, openedSays, sizeSays, type HomeFilm } from './film'
@@ -12,8 +13,7 @@ const PAGE = `
   <div class="home-head"><h2 id="home-title">Your films</h2><input id="home-search" type="search" aria-label="Search your films" placeholder="Search" hidden /><button id="home-folder">${icon('folder-open')}Open folder</button></div>
   <p id="home-status" role="status"></p>
   <p id="home-none" role="status"></p>
-  <ul id="home-films" aria-labelledby="home-title"></ul>
-  <div id="film-menu" role="menu" popover></div>`
+  <ul id="home-films" aria-labelledby="home-title"></ul>`
 const DELETE = `<dialog class="confirm" id="delete-film" aria-labelledby="delete-film-title" closedby="any">
   <h2 class="eyebrow" id="delete-film-title">Delete the film</h2>
   <p id="delete-film-text"></p>
@@ -38,7 +38,7 @@ export function wireHome(o: { ready: Promise<unknown>; create(): unknown; choose
   const away = $('go-home')
   screen.innerHTML = PAGE
   document.body.insertAdjacentHTML('beforeend', DELETE)
-  const [grid, menu, status, noMatch] = ['home-films', 'film-menu', 'home-status', 'home-none'].map($)
+  const [grid, status, noMatch] = ['home-films', 'home-status', 'home-none'].map($)
   const search = $('home-search') as HTMLInputElement
   let films: HomeFilm[] = []
 
@@ -57,44 +57,12 @@ export function wireHome(o: { ready: Promise<unknown>; create(): unknown; choose
     { label: 'Delete...', run: (f) => askDelete(f), not: gone },
   ]
 
-  // One menu for all cards. A popover: it closes on Escape and on a click elsewhere, and gives the focus back.
-  let of: HTMLElement | undefined // the card it is for
-  const items = () => [...menu.querySelectorAll<HTMLButtonElement>('button')]
   /** at: where the right click was, else under the card's own button. */
   const showMenu = (card: HTMLElement, f: HomeFilm, at?: { x: number; y: number }) => {
-    if (menu.matches(':popover-open')) menu.hidePopover()
     status.textContent = ''
-    menu.setAttribute('aria-label', f.name)
-    menu.replaceChildren(...ACTS.map((act) => {
-      const why = act.not?.(f)
-      const b = Object.assign(el('button', '', act.label), { tabIndex: -1, title: why ?? '' })
-      b.setAttribute('role', 'menuitem')
-      if (why) b.setAttribute('aria-disabled', 'true')
-      b.onclick = () => why || (menu.hidePopover(), act.run(f))
-      return b
-    }))
-    const more = card.querySelector<HTMLElement>('.more')!
-    more.focus() // where the focus goes back to
-    of = card
+    showActs(f.name, ACTS.map((act) => ({ label: act.label, run: () => act.run(f), not: act.not?.(f) })), card.querySelector<HTMLElement>('.more')!, at, () => card.classList.remove('asked'))
     card.classList.add('asked')
-    menu.showPopover()
-    const { left, bottom } = more.getBoundingClientRect()
-    const { x, y } = at ?? { x: left, y: bottom + 4 }
-    menu.style.left = `${Math.max(8, Math.min(x, innerWidth - menu.offsetWidth - 8))}px`
-    menu.style.top = `${Math.max(8, Math.min(y, innerHeight - menu.offsetHeight - 8))}px`
-    items()[0].focus()
   }
-  menu.addEventListener('toggle', (e) => (e as ToggleEvent).newState === 'closed' && of?.classList.remove('asked'))
-  menu.addEventListener('keydown', (e) => {
-    const all = items()
-    const at = all.indexOf(document.activeElement as HTMLButtonElement)
-    const to = { ArrowDown: at + 1, ArrowUp: at - 1, Home: 0, End: -1 }[e.key]
-    if (e.key === 'Tab') menu.hidePopover()
-    if (to === undefined) return
-    e.preventDefault()
-    all.at(to % all.length)!.focus()
-  })
-  menu.addEventListener('pointermove', (e) => (e.target as Element).closest('button')?.focus())
 
   const cardOf = (f: HomeFilm) => {
     const card = el('li', 'film')
@@ -116,7 +84,7 @@ export function wireHome(o: { ready: Promise<unknown>; create(): unknown; choose
     more.setAttribute('aria-haspopup', 'menu')
     more.onclick = () => showMenu(card, f)
     card.append(main, more)
-    card.oncontextmenu = (e) => (e.preventDefault(), showMenu(card, f, e.clientX || e.clientY ? { x: e.clientX, y: e.clientY } : undefined))
+    card.oncontextmenu = (e) => (e.preventDefault(), showMenu(card, f, clickAt(e)))
     return card
   }
   const start = el('li', 'fresh')

@@ -531,7 +531,7 @@ test('pencil stroke and span Notes: notes.json shapes, stroke on Frame and PNG, 
   await expect(page.locator('#note-lane .span.draft')).toBeVisible() // the span shows while it is dragged
   await page.mouse.move(...(await onTimeline(page, 24.5 / 30)))
   await page.mouse.up()
-  await expect(page.locator('#note-pop-title')).toHaveText('Note 2 · a.html · 0.20s · span 0.20-0.83s')
+  await expect(page.locator('#note-pop-title')).toHaveText('Note 2 · a · 0.20s · span 0.20-0.83s')
   await page.locator('#note-pop textarea').fill('Slower')
   await page.keyboard.press('Enter')
 
@@ -639,7 +639,7 @@ test('pencil stroke and span Notes: notes.json shapes, stroke on Frame and PNG, 
   await page.keyboard.press('ArrowRight')
   await expect(page.locator('#note-lane .span.draft')).toBeVisible()
   await page.keyboard.press(']')
-  await expect(page.locator('#note-pop-title')).toHaveText('Note 3 · a.html · 0.10s · span 0.10-0.20s')
+  await expect(page.locator('#note-pop-title')).toHaveText('Note 3 · a · 0.10s · span 0.10-0.20s')
   await page.locator('#note-pop textarea').fill('Snappier')
   await page.keyboard.press('Enter')
   await expect.poll(() => readNotes(dir)?.notes?.length).toBe(3)

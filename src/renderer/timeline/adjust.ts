@@ -1,3 +1,4 @@
+import { clipName } from '../viewer/clip-name'
 import { frameAt, frameCount, tidyFine } from '../viewer/project-time'
 import { fileOf, plainEntry, playStrip, stripOf, type SceneEntry, type Strip } from '../viewer/strips'
 import type { Row } from './film-edits'
@@ -52,7 +53,7 @@ function slip(entry: SceneEntry, total: number, fps: number) {
 export function adjust(how: How, scenes: readonly SceneEntry[], rows: readonly Row[], i: number, fps: number, edge: Edge = 'end'): Adjust | string {
   const inFilm = (j: number) => rows[j].end > rows[j].start
   const file = fileOf(scenes[i])
-  if (!inFilm(i)) return stripOf(scenes[i]).off ? `${file} is turned off. Turn it on first, then try again` : `${file} has no Frames, so there is nothing to adjust`
+  if (!inFilm(i)) return stripOf(scenes[i]).off ? `${clipName(file)} is turned off. Turn it on first, then try again` : `${clipName(file)} has no Frames, so there is nothing to adjust`
   const places = [...scenes.keys()].filter(inFilm)
   const at = places.indexOf(i)
   const own = wrong(scenes[i], rows[i].total, fps)

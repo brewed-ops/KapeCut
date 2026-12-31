@@ -1,3 +1,4 @@
+import { clipName } from '../viewer/clip-name'
 import { $ } from '../dom'
 import { provide } from '../menus/commands'
 import { inTurn } from '../menus/turn'
@@ -36,7 +37,7 @@ export function wireJoins(o: { fps: number; strips: HTMLElement; track: HTMLElem
   }
   const cutAt = (at: number) => film.cuts().find((c) => c.scene === at)
   const framesOf = (c: SceneCut) => frameCount(c.end - c.start, fps)
-  const says = (c: SceneCut, join: Join) => `${nameOf(join)} into ${fileOf(film.scenes()[c.scene])}, ${framesOf(c) ? `${(c.end - c.start).toFixed(2)}s` : 'no room for it'}`
+  const says = (c: SceneCut, join: Join) => `${nameOf(join)} into ${clipName(film.scenes()[c.scene])}, ${framesOf(c) ? `${(c.end - c.start).toFixed(2)}s` : 'no room for it'}`
 
   const remove = (at: number) => select.joinTo(at, undefined, 'Remove join')
   select.also('join', {
@@ -141,7 +142,7 @@ export function wireJoins(o: { fps: number; strips: HTMLElement; track: HTMLElem
         const now = film.scenes()
         const at = now === before ? c.scene : placeIn(before, now, c.scene)
         const side = sideOf(t)
-        if (at === undefined) return select.say(`${who} changed ${file} while you dragged, so its join stayed as it was. Look at it, then try again`), false
+        if (at === undefined) return select.say(`${who} changed ${clipName(file)} while you dragged, so its join stayed as it was. Look at it, then try again`), false
         return side > 0 && set(at, { ...(stripOf(now[at]).join ?? { kind: 'fade' }), length: tidyFine((2 * side) / fps) })
       },
       click: () => inTurn(() => c.join ? pick(c.scene) : c.most ? set(c.scene, { kind: 'fade', length: newLength(c) }) : noRoom()),
@@ -162,7 +163,7 @@ export function wireJoins(o: { fps: number; strips: HTMLElement; track: HTMLElem
     bar.tabIndex = has ? 0 : -1
     bar.ariaHidden = has ? null : 'true' // a cut without one is for the mouse: the menu and Shift+J reach it
     const text = c.join ? says(c, c.join) : c.most ? 'Click for a cross fade here, or drag to say how long' : 'No room for a join: one of the two Scenes has a single Frame'
-    bar.setAttribute('aria-label', c.join ? text : `Join into ${file}`)
+    bar.setAttribute('aria-label', c.join ? text : `Join into ${clipName(file)}`)
     bar.setAttribute('aria-keyshortcuts', 'Enter ArrowLeft ArrowRight Delete')
     bar.title = has ? `${text}\nClick to change it, drag an end to set how long, Delete to remove it` : text
     if (has) {

@@ -1,0 +1,7 @@
+/* The one menu for a right click and three dots (act-menu.ts): on Home's cards, tiles, and what lies on the Timeline. */
+#act-menu { position: fixed; inset: auto; min-width: 196px; margin: 0; padding: 6px; border: 1.5px solid var(--frame); border-radius: 12px; background: linear-gradient(var(--panel-2) 0 0), var(--bg); box-shadow: var(--shadow); }
+#act-menu button { display: flex; align-items: center; justify-content: space-between; gap: 18px; width: 100%; height: var(--control-h); padding: 0 var(--control-pad-x-small); border: 0; border-radius: 8px; background: none; color: var(--text); font: 500 13px/var(--lead-label) var(--sans); text-align: left; white-space: nowrap; cursor: pointer; }
+#act-menu button:focus { background: var(--panel); outline: none; }
+#act-menu button:focus-visible { outline: 1.5px solid var(--accent); outline-offset: -1.5px; }
+#act-menu button[aria-disabled='true'] { color: var(--dim); opacity: 0.6; cursor: default; scale: none; }
+#act-menu kbd { color: var(--dim); font: 500 11px/var(--lead-label) var(--mono); }

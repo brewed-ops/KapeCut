@@ -56,7 +56,8 @@ const stage = (page: Page) =>
     const g = document.querySelector<HTMLIFrameElement>('iframe.current')!.contentDocument!.querySelector('canvas')!.getContext('2d')!
     return [48, 144].map((x) => Array.from(g.getImageData(x, 54, 1, 1).data.slice(0, 3)))
   })
-const pps = (page: Page) => page.locator('#tl-track').evaluate((el) => el.getBoundingClientRect().width / Number(document.querySelector('#total')!.textContent!.match(/[\d.]+/)![0]))
+/** Pixels a second. The clock's end is the last Frame, which the film shows for a Frame more. */
+const pps = (page: Page) => page.locator('#tl-track').evaluate((el) => el.getBoundingClientRect().width / (Number(document.querySelector('#total')!.textContent!.match(/[\d.]+/)![0]) + 1 / 30))
 /** Presses on a clip (its middle, or an end) and moves by seconds of film; the button stays down. */
 async function hold(page: Page, label: string, by: number, { end, n = 0, px = 0 }: { end?: 'from' | 'to'; n?: number; px?: number } = {}) {
   const box = await boxOf(clip(page, label, n))

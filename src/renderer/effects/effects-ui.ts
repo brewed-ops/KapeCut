@@ -1,3 +1,4 @@
+import { clipName } from '../viewer/clip-name'
 import { make, seconds } from '../controls/fields'
 import { $ } from '../dom'
 import { inTurn } from '../menus/turn'
@@ -8,7 +9,7 @@ import { NONE, only } from '../timeline/selection'
 import { EFFECTS, LOOKS, MOST_EFFECTS, type EffectKind } from '../viewer/effects'
 import { frameAt } from '../viewer/project-time'
 import type { SceneCut } from '../viewer/scene-layout'
-import { fileOf, type JoinKind } from '../viewer/strips'
+import { type JoinKind } from '../viewer/strips'
 import { dressed, newStretch, withLook } from './dress'
 import type { OnFilm } from './on-film'
 import { createPreviews, TILE, type Shows } from './previews'
@@ -213,9 +214,9 @@ export function wireEffects(o: {
   }))
   foot.append(where, hint)
   const goesOn = (at: number[], cut: SceneCut | undefined) => {
-    if (page === 'join') return cut ? `Goes on the cut into ${fileOf(scenes()[cut.scene])}. Or drag it onto another.` : 'A transition goes between two Scenes. This film has no cut yet.'
+    if (page === 'join') return cut ? `Goes on the cut into ${clipName(scenes()[cut.scene])}. Or drag it onto another.` : 'A transition goes between two Scenes. This film has no cut yet.'
     if (page === 'effect' && overFilm) return 'Goes over the range you marked with I and O, or 3 seconds from the playhead on.'
-    return !at.length ? 'Pick a Scene on the Timeline.' : at.length > 1 ? `Goes on the ${at.length} Scenes you picked.` : `Goes on ${fileOf(scenes()[at[0]])}. Or drag it onto another.`
+    return !at.length ? 'Pick a Scene on the Timeline.' : at.length > 1 ? `Goes on the ${at.length} Scenes you picked.` : `Goes on ${clipName(scenes()[at[0]])}. Or drag it onto another.`
   }
 
   let told: number | undefined

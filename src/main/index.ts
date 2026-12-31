@@ -521,7 +521,7 @@ app.whenReady().then(async () => {
     // Window and taskbar icon (docs/design/logo.md). The .ico carries the hand-checked 16-48 px sizes, a PNG would be
     // shrunk from 256. out/main/ -> repo root, in dev and in the build.
     icon: join(__dirname, '../../resources/logo', process.platform === 'win32' ? 'kapecut.ico' : 'kapecut-256.png'),
-    webPreferences: { preload: join(__dirname, '../preload/index.js') },
+    webPreferences: { preload: join(__dirname, '../preload/index.js'), disableHtmlFullscreenWindowResize: hidden }, // a hidden run never takes the screen
   })
   editor = win
   const contents = win.webContents // for news that may come once the window is gone, and with it win.webContents

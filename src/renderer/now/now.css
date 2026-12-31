@@ -1,13 +1,8 @@
 /* What follows the current Part (#73, now-ui.ts). A name has its Lane's dot before it; the name itself keeps its text colour. */
 .dotted::before { content: ''; display: inline-block; width: 6px; height: 6px; margin-right: 6px; border-radius: 50%; background: var(--lane); vertical-align: 1px; }
 
-/* The row under the picture: the Parts after the Scene. It takes what the Scene's name and the tools leave; a name that does not
-   fit there wraps out of sight, whole. */
-#on-screen { flex: 1 1 0; min-width: 0; height: calc(1em * var(--lead-label)); display: flex; flex-wrap: wrap; gap: 0 10px; overflow: hidden; color: var(--muted); font: 500 11px/var(--lead-label) var(--sans); }
-#on-screen > span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-@container (width < 520px) {
-  #on-screen { display: none; } /* the Timeline has it lit */
-}
+/* The clip in sight and its Parts, for a screen reader; the clock's title has them for the mouse. */
+#sight { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 
 /* Motion: the curve, then whose it is. */
 #motion-ease { margin-left: auto; color: var(--accent); }

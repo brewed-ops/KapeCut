@@ -1,3 +1,4 @@
+import { clipName } from '../viewer/clip-name'
 import type { Member } from '../crew/motion'
 import { currentPart, fullColour, lightColours, PART_EASES } from '../viewer/parts'
 import type { Clip, Film, Rect, View } from './replay'
@@ -172,13 +173,13 @@ export function stepsOf({ film, clips, views, moments, here, fixes, drew, last }
     const c = clips[i]
     if (!c.flies) continue
     const name = `scene ${i}`
-    add({ what: `${name} comes`, says: `cut ${s.file} at ${seconds(s.start)}`, who: 'scenes', on: { on: 'clip', i, at: 'body' }, len: 0, clip: i, rank: 0 })
+    add({ what: `${name} comes`, says: `cut ${clipName(s.file)} at ${seconds(s.start)}`, who: 'scenes', on: { on: 'clip', i, at: 'body' }, len: 0, clip: i, rank: 0 })
     if (s.end <= s.start) continue
-    add({ what: `${name} length`, says: `${s.file} plays ${seconds(s.end - s.start)}`, who: 'scenes', on: { on: 'clip', i, at: 'end' }, len: 16, clip: i, rank: 0.2, at: c.land + 5, work: { how: 'end', from: 0.14, to: 1 } })
-    if (s.speed && s.speed !== 1) add({ what: `${name} speed`, says: `${s.file} at ${s.speed}x`, who: 'scenes', on: { on: 'clip', i, at: 'body' }, len: 10, clip: i, rank: 2, needs: [`${name} length`], tap: true })
+    add({ what: `${name} length`, says: `${clipName(s.file)} plays ${seconds(s.end - s.start)}`, who: 'scenes', on: { on: 'clip', i, at: 'end' }, len: 16, clip: i, rank: 0.2, at: c.land + 5, work: { how: 'end', from: 0.14, to: 1 } })
+    if (s.speed && s.speed !== 1) add({ what: `${name} speed`, says: `${clipName(s.file)} at ${s.speed}x`, who: 'scenes', on: { on: 'clip', i, at: 'body' }, len: 10, clip: i, rank: 2, needs: [`${name} length`], tap: true })
     const join = film.joins?.find((j) => j.scene === i)
-    if (join) add({ what: `${name} join`, says: `${join.kind} into ${s.file}`, who: 'scenes', on: { on: 'clip', i, at: 'start' }, len: 12, clip: i, rank: 2, needs: [`${name} length`], tap: true })
-    add({ what: `${name} listed`, says: `${s.file} in the Library`, who: 'scenes', on: { on: 'panel', panel: 'scenes', k: i }, len: 10, clip: i, rank: 2.5, tap: true })
+    if (join) add({ what: `${name} join`, says: `${join.kind} into ${clipName(s.file)}`, who: 'scenes', on: { on: 'clip', i, at: 'start' }, len: 12, clip: i, rank: 2, needs: [`${name} length`], tap: true })
+    add({ what: `${name} listed`, says: `${clipName(s.file)} in Media`, who: 'scenes', on: { on: 'panel', panel: 'scenes', k: i }, len: 10, clip: i, rank: 2.5, tap: true })
   }
 
   for (const [i, p] of parts.entries()) {

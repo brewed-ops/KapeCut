@@ -187,18 +187,16 @@ test('the tall window lists the Parts of the current Scene, with the swatches in
   })
 })
 
-test('the Stage names what is on now, and everything keeps up with a fast scrub', async () => {
+test('the clock names what is on now, and everything keeps up with a fast scrub', async () => {
   await withFilm(108, 192, { 'opening.html': FILM['a.html'], 'b.html': FILM['b.html'], 'c.html': FILM['c.html'] }, async (page) => {
     await expect(chips(page)).toHaveText(['push in', 'amber'])
     await seek(page, 0.7)
     await expect(chips(page)).toHaveText(['headline', 'push in']) // the last two that came in
-    const [chip, room] = await page.locator('#on-screen > :first-child, #on-screen').evaluateAll((els) => els.map((el) => el.getBoundingClientRect().toJSON() as DOMRect)).then(([a, b]) => [b, a])
-    expect(chip.bottom - room.bottom).toBeLessThan(2) // the newest is seen in the tall window's narrow row too
-    expect(await chips(page).first().evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true) // whole
-    expect(chip.right).toBeLessThanOrEqual(room.right + 1)
+    await page.locator('#clock').hover()
+    expect(await page.locator('#clock').getAttribute('title')).toMatch(/\nheadline\npush in$/) // whole, in the clock's tip
     await seek(page, 3.5)
     await expect(chips(page)).toHaveCount(0)
-    await expect(page.locator('#scene-name')).toHaveText('c.html')
+    await expect(page.locator('#scene-name')).toHaveText('c')
 
     // Every seek of a scrub, checked at once: the panels agree with the clips the Timeline lights.
     const wrong = await page.evaluate(async () => {

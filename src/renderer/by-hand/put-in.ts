@@ -56,12 +56,13 @@ export function wirePutIn(o: { cut(): Cut; say(text: string): void; done(first: 
       busy = false
     }
   }
-  const put = async (files: readonly string[], cut: Cut) => {
+  const put = async (files: readonly string[], said?: Cut) => {
+    const cut = said ?? o.cut()
     const [mine, sounds] = [files.filter(isPicture), files.filter(isSound)]
     if (!mine.length) {
       if (!sounds.length) return files.length ? 'Only clips, photos and sounds go into the film' : ''
       if (!o.sounds) return 'Put a clip or a photo in first. Then add the music under it'
-      o.sounds(sounds, cut.time)
+      o.sounds(sounds, said?.time ?? o.now?.() ?? cut.time) // a sound alone needs no cut
       return ''
     }
     const seen = []
@@ -105,8 +106,8 @@ export function wirePutIn(o: { cut(): Cut; say(text: string): void; done(first: 
   return {
     /** Another clip or photo for one that is in the film: from the Library, from the disk or as the open dialog has it. */
     swap: (what: Parameters<typeof swap>[0], then: Parameters<typeof swap>[1]) => once(() => swap(what, then)),
-    own: (files: readonly string[], cut = o.cut()) => once(() => put(files, cut)),
-    disk: (what: File[] | Picked, cut = o.cut()) =>
+    own: (files: readonly string[], cut?: Cut) => once(() => put(files, cut)),
+    disk: (what: File[] | Picked, cut?: Cut) =>
       once(() => taken(what, (files) => put(files, cut))),
     /** The same over the film (ADR 0031), from the playhead on. at: where on the Stage, in pixels of the film. */
     ownOver: (files: readonly string[], at?: { x: number; y: number }) => once(() => over(files, at)),

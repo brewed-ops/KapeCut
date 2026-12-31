@@ -1,3 +1,4 @@
+import { clipName } from '../viewer/clip-name'
 import { $ } from '../dom'
 import { fileOf, type SceneEntry } from '../viewer/strips'
 import type { StartDrag } from './drag'
@@ -80,7 +81,7 @@ export function wireStripDrag(o: { track: HTMLElement; scroll: HTMLElement; stri
           if (to === i) return false
           const now = o.scenes()
           const [from, into] = [placeIn(before, now, i), placeIn(before, now, to)]
-          if (from === undefined || into === undefined) return select.say(`${who} changed the film while you dragged ${rows[i].file}, so it was not moved. Look at it, then try again`), false
+          if (from === undefined || into === undefined) return select.say(`${who} changed the film while you dragged ${clipName(rows[i].file)}, so it was not moved. Look at it, then try again`), false
           // What is on screen stays on screen, wherever its clip goes.
           const scenes = carried(now, from, into)
           const [under, time] = [select.under(), o.time()]

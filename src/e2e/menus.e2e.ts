@@ -1,6 +1,6 @@
 import { expect, test, type ElectronApplication, type Page } from '@playwright/test'
 import { launch } from './launch'
-import { item, native, open, openSettings, pick, top, startWithoutStyle } from './menu'
+import { crewTab, item, native, open, openSettings, pick, top, startWithoutStyle } from './menu'
 import { wav } from './wav'
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -64,7 +64,7 @@ test('every action runs from a menu', async () => {
     await pick(page, 'Scene', 'Previous Frame')
     await expect(frame(page)).toHaveText('F 0')
     await pick(page, 'Scene', 'Next Scene')
-    await expect(page.locator('#scene-name')).toHaveText('b.html')
+    await expect(page.locator('#scene-name')).toHaveText('b')
     await expect(frame(page)).toHaveText('F 15')
     await pick(page, 'Scene', 'Previous Scene')
     await expect(frame(page)).toHaveText('F 0')
@@ -80,7 +80,7 @@ test('every action runs from a menu', async () => {
     await pick(page, 'Scene', 'Fit the Timeline')
     await expect.poll(width).toBeLessThan(fit * 1.1)
     await pick(page, 'Scene', 'Delete Scene...')
-    await expect(page.locator('#delete-scene-text')).toHaveText('Delete c.html?') // the Scene on screen
+    await expect(page.locator('#delete-scene-text')).toHaveText('Delete c?') // the Scene on screen
     await page.locator('#delete-scene-cancel').click()
 
     // Sound
@@ -164,6 +164,7 @@ test('menus open by click or key, move with the arrows, follow the mouse once op
     await expect(page.getByRole('menu')).toHaveCount(0)
 
     // From a control: Escape goes back to it, and the menu's keys never reach the editor.
+    await crewTab(page, 'Notes')
     await page.locator('#hide-done').focus()
     await open(page, 'Scene')
     await page.keyboard.press('ArrowDown')

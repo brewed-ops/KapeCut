@@ -116,7 +116,7 @@ test('a neighbour that is off is passed over and stays as it is; one that is off
   expect(can('roll', [A, off, C], 0).to(6).scenes).toEqual([{ ...A, to: 1.7 }, off, { ...C, from: 0.7 }])
   expect(can('slide', [A, off, 'd.html', off, C], 2).to(6).scenes).toEqual([{ ...A, to: 1.7 }, off, 'd.html', off, { ...C, from: 0.7 }])
   expect(of('slide', [off, A, C], 1)).toMatch(/first Scene/)
-  for (const how of ['roll', 'slip', 'slide'] as const) expect(of(how, [A, off, C], 1)).toMatch(/b\.html is turned off/)
+  for (const how of ['roll', 'slip', 'slide'] as const) expect(of(how, [A, off, C], 1)).toMatch(/^b is turned off/)
 })
 
 test('a Scene that has not opened, or got shorter than its Strip, is named, and nothing is moved', () => {

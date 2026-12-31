@@ -1,3 +1,4 @@
+import { clipName } from '../viewer/clip-name'
 import type { SceneEntry } from '../viewer/project'
 import { frameAt, frameCount } from '../viewer/project-time'
 import { endMoments } from '../viewer/scene-layout'
@@ -44,7 +45,7 @@ export function wireTrim(o: { fps: number; strips: HTMLElement; drag: EdgeDrag; 
     const time = edge === 'start' ? start : end
     const by = (t: number) => frameAt(t - time + 0.5 / fps, fps) // the nearest
     const speeds = tool === 'speed' ? speedReach(entry, total, fps) : undefined
-    if (tool === 'speed' && !speeds) return select.say(`${file} got shorter than this piece of it, so there is no speed to change. Pull its start back first`), true
+    if (tool === 'speed' && !speeds) return select.say(`${clipName(file)} got shorter than this piece of it, so there is no speed to change. Pull its start back first`), true
     const frames = frameCount(end - start, fps)
     const { least, most } = !speeds ? reach(entry, total, fps, edge) : edge === 'end' ? { least: speeds.least - frames, most: speeds.most - frames } : { least: frames - speeds.most, most: frames - speeds.least }
     const at = (t: number) => (speeds ? lasting(entry, total, fps, frames + (edge === 'end' ? by(t) : -by(t))) : trimmed(entry, total, fps, edge, by(t)))
@@ -78,7 +79,7 @@ export function wireTrim(o: { fps: number; strips: HTMLElement; drag: EdgeDrag; 
         if (speeds && place !== undefined && o.setSpeed([place], at(t).speed ?? 1)) return true
         const next = !speeds && place !== undefined && withEdge(now[place], at(t), edge)
         if (next) return select.trimTo(place, next, edge)
-        if (!speeds || place === undefined || stripOf(now[place]).hold !== undefined) select.say(`${who} changed ${file} while you dragged, so ${speeds ? 'its speed is as it was' : 'it was not trimmed'}. Look at it, then try again`)
+        if (!speeds || place === undefined || stripOf(now[place]).hold !== undefined) select.say(`${who} changed ${clipName(file)} while you dragged, so ${speeds ? 'its speed is as it was' : 'it was not trimmed'}. Look at it, then try again`)
         return false
       },
       click,

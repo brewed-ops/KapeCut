@@ -1,3 +1,4 @@
+import { clipName } from '../viewer/clip-name'
 import { kapecut, type Editable } from '../bridge'
 import { $, toast } from '../dom'
 import { menusChanged, provide, type Command } from '../menus/commands'
@@ -88,7 +89,7 @@ export function wireSelect(o: {
     })
     const on = end && edgeStrip(picked)
     const one = alone(picked)
-    const text = one ? hands.get(one.kind)!.says(one.at) : on ? `${end!.edge === 'start' ? 'Start' : 'End'} of ${fileOf(o.film().scenes[picked.strip[0]])}, ${(on.end - on.start).toFixed(2)}s long. Comma and full stop trim it` : what.length ? `${[what.slice(0, -1).join(', '), what.at(-1)].filter(Boolean).join(' and ')} selected` : line.textContent ? 'Nothing selected' : ''
+    const text = one ? hands.get(one.kind)!.says(one.at) : on ? `${end!.edge === 'start' ? 'Start' : 'End'} of ${clipName(o.film().scenes[picked.strip[0]])}, ${(on.end - on.start).toFixed(2)}s long. Comma and full stop trim it` : what.length ? `${[what.slice(0, -1).join(', '), what.at(-1)].filter(Boolean).join(' and ')} selected` : line.textContent ? 'Nothing selected' : ''
     if (line.textContent !== text) line.textContent = text
     for (const f of watchers) f()
     menusChanged()
@@ -197,7 +198,7 @@ export function wireSelect(o: {
     const change = edited(film, what.scenes.length ? [{ at: at.time, by }] : [], (film) => placed(film, what, at).change)
     if (!make(named(verb, what.scenes.length, what.audio.length), change, selected, { solo: [...(now(), solo).sound] })) return // what is put in comes last
     const unknown = film.soundFollows && what.scenes.find((_, i) => after[at.index + i].total === undefined)
-    if (unknown) say(`${fileOf(unknown)} was not open yet, so the sound after it stayed where it is. Move the sound if it should follow`)
+    if (unknown) say(`${clipName(unknown)} was not open yet, so the sound after it stayed where it is. Move the sound if it should follow`)
     letGo('#strips, #lanes, #joins, #stretch-lane')
     if (selected.sound.length) o.reveal(selected.sound[0])
   }
@@ -389,15 +390,15 @@ export function wireSelect(o: {
     const f = frameAt(o.time(), o.fps)
     return o.rows().findIndex((r) => frameAt(r.start, o.fps) <= f && f < frameAt(r.end, o.fps))
   }
-  const cannotOpen = (i: number) => `${fileOf(o.film().scenes[i])} has not opened, so it cannot be trimmed or split yet`
+  const cannotOpen = (i: number) => `${clipName(o.film().scenes[i])} has not opened, so it cannot be trimmed or split yet`
   /** Strip i with one end `by` Frames later (under 0: earlier), as far as it goes, and what follows the Scenes. A text: why nothing would change. */
   const trimOf = (i: number, edge: Edge, by: number, film = o.film()): Cut => {
     const row = o.rows()[i]
     if (row.total === undefined) return cannotOpen(i)
-    if (row.end <= row.start) return `${fileOf(film.scenes[i])} is turned off or empty, so there is nothing to trim`
+    if (row.end <= row.start) return `${clipName(film.scenes[i])} is turned off or empty, so there is nothing to trim`
     const next = trimmed(film.scenes[i], row.total, o.fps, edge, by)
     const same = JSON.stringify(plainEntry(next)) === JSON.stringify(plainEntry(film.scenes[i]))
-    if (same) return (by < 0) === (edge === 'start') ? `This is where ${fileOf(film.scenes[i])} ${edge === 'start' ? 'starts' : 'ends'}: nothing is trimmed off there` : 'A Scene keeps at least one Frame. To take it out, remove it'
+    if (same) return (by < 0) === (edge === 'start') ? `This is where ${clipName(film.scenes[i])} ${edge === 'start' ? 'starts' : 'ends'}: nothing is trimmed off there` : 'A Scene keeps at least one Frame. To take it out, remove it'
     return entryAt(i, next, edge, film)
   }
   /** Strip i as `next`, whose `edge` moved: what it adds or takes is at that end. */
@@ -436,7 +437,7 @@ export function wireSelect(o: {
       const { start, end, total } = o.rows()[i]
       if (total === undefined) return cannotOpen(i)
       const into = frameAt(o.time(), o.fps) - frameAt(start, o.fps)
-      if (!into) return what === 'start' ? `${fileOf(film.scenes[i])} already starts at the playhead` : 'The playhead is on the first Frame of this Scene. Move it later, then try again'
+      if (!into) return what === 'start' ? `${clipName(film.scenes[i])} already starts at the playhead` : 'The playhead is on the first Frame of this Scene. Move it later, then try again'
       if (what === 'start') return trimOf(i, 'start', into, film)
       if (what === 'end') return { ...(trimOf(i, 'end', into - frameCount(end - start, o.fps), film) as Exclude<Cut, string>), seek: undefined }
       const halves = split(film.scenes[i], total, o.fps, into)!
@@ -484,7 +485,7 @@ export function wireSelect(o: {
       const row = o.rows()[i]
       if (!row) return
       if (edge()?.edge === which) return (end = undefined), changed()
-      if (row.end <= row.start) return say(`${fileOf(o.film().scenes[i])} is turned off, so it has no ${which} in the film`)
+      if (row.end <= row.start) return say(`${clipName(o.film().scenes[i])} is turned off, so it has no ${which} in the film`)
       set(only('strip', i))
       end = { edge: which, was: row.end - row.start }
       o.seek(which === 'start' ? row.start : row.end - 1 / o.fps)

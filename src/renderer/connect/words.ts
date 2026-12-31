@@ -38,7 +38,7 @@ export function pickSays(now: Connected | null): { name: string; not?: string; a
   if (now.used) return { name: nameOf(now.used), act: 'Change' }
   if (now.picked === 'key') return { name: 'Your AI', not: 'has no key', act: 'Change' }
   if (now.picked) return { name: nameOf(now.picked), not: NOT[now.states[now.picked] as keyof typeof NOT] ?? NOT.missing, act: 'Change' }
-  return CHOICES.some((c) => now.states[c.agent] === 'ready') ? { name: 'Not picked yet', act: 'Pick' } : { name: 'None connected yet', act: 'Connect' }
+  return CHOICES.some((c) => now.states[c.agent] === 'ready') ? { name: 'Not picked yet', act: 'Pick' } : { name: 'Connect your AI', act: 'Connect' }
 }
 /** The choices this computer has. */
 export const choices = (now: Connected | null) => CHOICES.filter((c) => now?.states[c.agent] !== 'not-here')

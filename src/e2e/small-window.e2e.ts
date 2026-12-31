@@ -49,7 +49,7 @@ test('a new size in project.json switches the window and keeps the current time'
       await expect.poll(stageRight, { timeout: 15_000 }).toBe(right)
       await expect(page.locator('#export')).toBeEnabled({ timeout: 15_000 })
       await expect(page.locator('#time')).toHaveText('2.50s')
-      await expect(page.locator('#scene-name')).toHaveText('b.html')
+      await expect(page.locator('#scene-name')).toHaveText('b')
     }
   })
 })
@@ -58,7 +58,7 @@ test('in the smallest window a long Scene name is cut short and the Safe zone sw
   await withFilm(108, 192, SMALL, async (page, dir) => {
     writeFileSync(join(dir, 'a-very-long-opening-title.html'), scene(108, 192))
     writeFileSync(join(dir, 'project.json'), JSON.stringify({ name: 'Small', size: { w: 108, h: 192 }, fps: 30, scenes: ['a-very-long-opening-title.html'] }))
-    await expect(page.locator('#scene-name')).toHaveText('a-very-long-opening-title.html', { timeout: 15_000 })
+    await expect(page.locator('#scene-name')).toHaveText('a-very-long-opening-title', { timeout: 15_000 })
     const lines = await page.locator('#safe-zone > span').evaluate((el) => el.getClientRects().length)
     expect(lines).toBe(1)
     const [tools, bar] = [await box(page, '#safe-zone'), await box(page, '#view .titlebar')]
@@ -127,18 +127,21 @@ for (const [shape, w, h] of FILMS) {
     await withFilm(w, h, SMALL, async (page, dir) => {
       await expect(async () => {
         const [stage, scroll] = [await box(page, '#stage'), await box(page, '#tl-scroll')]
-        expect(Math.max(stage.width, stage.height)).toBeGreaterThanOrEqual(shape === 'tall' ? 420 : 350)
+        expect(Math.max(stage.width, stage.height)).toBeGreaterThanOrEqual(shape === 'tall' ? 420 : 440)
         const rows = await page.locator('#tl-track > [data-lane], #part-lanes > [data-lane]').evaluateAll((els) => els.map((el) => el.getBoundingClientRect().bottom))
-        expect(rows.filter((bottom) => bottom <= scroll.y + scroll.height).length).toBe(7) // notes, scenes, four Part Lanes and moves
+        // notes, scenes, four Part Lanes and moves. In the wide window the picture comes first: the clips show, and the rest scrolls into sight below.
+        expect(rows.length).toBe(7)
+        expect(rows.filter((bottom) => bottom <= scroll.y + scroll.height).length).toBeGreaterThanOrEqual(shape === 'tall' ? 7 : 2)
       }).toPass({ timeout: 5000 }) // fit() runs on the resize
-      // The Stage says which Scene it is, in full.
-      expect(await page.locator('#scene-name').evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true)
+      // The clock says which Scene it is, in full.
+      await page.locator('#clock').hover()
+      expect(await page.locator('#clock').getAttribute('title')).toContain('a (a.html), 1 of ')
       const timeline = await box(page, '#timeline')
       expect(timeline.y + timeline.height).toBeLessThanOrEqual(600)
       await page.locator('#fwd').click() // a click lands on it: nothing covers it
       await expect(page.locator('#frame-no')).toHaveText('F 1')
       await page.locator('#part-lanes [data-lane="light"] button').nth(1).click()
-      await expect(page.locator('#scene-name')).toHaveText('b.html')
+      await expect(page.locator('#scene-name')).toHaveText('b')
 
       const marks = await box(page, '#marks')
       await page.keyboard.press('n')

@@ -47,7 +47,7 @@ test('a carried clip follows the pointer, the others open a gap of its length, a
     await expect.poll(() => names(page)).toEqual(['b.html', 'c.html', 'a.html', 'd.html'])
     await expect(page.locator('#strip-gap')).toBeHidden()
     await expect(page.locator('#strips > [aria-selected="true"]')).toHaveAttribute('data-file', 'a.html')
-    await expect(page.locator('#scene-name')).toHaveText('c.html') // what was on screen stays
+    await expect(page.locator('#scene-name')).toHaveText('c') // what was on screen stays
     await expect(page.locator('#time')).toHaveText('3.00s')
     await page.locator('#stage-well').focus()
     await page.keyboard.press('ControlOrMeta+z')

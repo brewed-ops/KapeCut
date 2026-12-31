@@ -45,7 +45,7 @@ test('nothing picked: the film. Each thing picked has its own controls there, on
     await expect(page.locator('#captions')).toBeVisible()
 
     await page.locator('#joins .join .bar').first().click()
-    await expect.poll(() => about(page)).toEqual(['Transition', 'Into b.html'])
+    await expect.poll(() => about(page)).toEqual(['Transition', 'Into b'])
     await expect(page.getByLabel('Kind', { exact: true })).toHaveCount(1) // one place for each control
     await expect(page.locator('.fx-slider', { hasText: 'Length' })).toHaveCount(1)
     await page.locator('#stretch-lane button').click()
@@ -56,7 +56,7 @@ test('nothing picked: the film. Each thing picked has its own controls there, on
     await expect(panel(page).locator('.fx-slider', { hasText: 'Volume' }).locator('output')).toHaveText('50%')
     await page.locator('#part-lanes button').first().click()
     await expect.poll(() => about(page)).toEqual(['Words', 'Hello'])
-    await expect(panel(page).getByLabel('Words')).toHaveValue('Hello')
+    await expect(panel(page).getByLabel('Words', { exact: true })).toHaveValue('Hello')
 
     await page.locator('#stage-well').focus()
     await page.keyboard.press('Escape')
@@ -66,7 +66,7 @@ test('nothing picked: the film. Each thing picked has its own controls there, on
 test('a clip has four pages, and stays on the page in front when another clip is picked', () =>
   withFilm(async (page, dir) => {
     await strip(page, 0).click({ position: { x: 30, y: 10 } })
-    await expect.poll(() => about(page)).toEqual(['Clip', 'a.html'])
+    await expect.poll(() => about(page)).toEqual(['Clip', 'a'])
     const pages = panel(page).getByRole('tablist', { name: 'Controls of the clip' }).getByRole('tab')
     await expect(pages).toHaveText(['Picture', 'Speed', 'Colour', 'Effects'])
     await pages.nth(2).click()
@@ -76,7 +76,7 @@ test('a clip has four pages, and stays on the page in front when another clip is
     await expect(pages.nth(3)).toBeFocused()
     await expect(page.locator('#frame-no')).toHaveText(at)
     await strip(page, 1).click({ position: { x: 60, y: 10 } })
-    await expect.poll(() => about(page)).toEqual(['Clip', 'b.html'])
+    await expect.poll(() => about(page)).toEqual(['Clip', 'b'])
     await expect(pages.nth(3)).toHaveAttribute('aria-selected', 'true')
 
     // What can be added stands at the left, apart: a press there opens the page that changes it.
@@ -100,4 +100,17 @@ test('a clip of the user has its picture controls when it is picked on the Timel
     await expect(panel(page).locator('#controls-title')).toHaveText('Clip')
     await expect(panel(page).locator('#part-controls')).toBeVisible()
     await expect(panel(page).getByRole('button', { name: 'Swap for another' })).toBeVisible()
+  }))
+
+test('a clip with nothing in it picked lists its Parts, and one press picks one', () =>
+  withFilm(async (page) => {
+    await strip(page, 0).click({ position: { x: 30, y: 10 } })
+    const parts = panel(page).locator('.clip-parts button')
+    await expect(parts).toHaveText(['HelloWords'])
+    await strip(page, 1).click({ position: { x: 60, y: 10 } })
+    await expect(parts).toHaveCount(1) // that clip's own
+    await parts.first().click()
+    await expect.poll(async () => (await about(page))[0]).toBe('Words')
+    await expect(panel(page).getByLabel('Words', { exact: true })).toBeVisible()
+    await expect(page.locator('#scene-name')).toHaveText('b') // and it is in sight
   }))

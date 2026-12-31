@@ -48,7 +48,7 @@ test('a film of three clips, two photos, a song, a title, words and a logo is ma
   const shot = async (name: string) => void (process.env.SHOTS && (await page.screenshot({ path: join(process.env.SHOTS, `${name}.png`) })))
   try {
     await page.getByRole('button', { name: /^Edit it myself/ }).click({ timeout: 15_000 })
-    await expect(page.locator('.set-up h2')).toHaveText('Put your clips and photos in.')
+    await expect(page.locator('.set-up h2')).toHaveText('What film do you want to make?')
     await dropOn(page, '#timeline', ['beach.mp4', 'cup.jpg', 'street.mp4', 'window.png', 'table.mp4', 'song.wav'])
     await expect(page.locator('#export')).toBeEnabled({ timeout: 90_000 })
     await expect.poll(() => read().scenes.length, { timeout: 30_000 }).toBe(5)

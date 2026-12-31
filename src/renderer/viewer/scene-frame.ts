@@ -19,7 +19,7 @@ const inFrame = (frame: HTMLIFrameElement) => frame.contentWindow as unknown as 
 
 /** A Scene's page in an iframe. now: its hand edits and captions as they are. src: where it is, when it is no file of the Project. */
 export function sceneFrame(file: string, size: Size, now: () => { edits: SceneEdits; captions: object[] }, src = projectUrl(file)): SceneFrame {
-  const frame = Object.assign(document.createElement('iframe'), { width: String(size.w), height: String(size.h) })
+  const frame = Object.assign(document.createElement('iframe'), { width: String(size.w), height: String(size.h), allow: "fullscreen 'none'" }) // the screen is for the film, never for a Scene alone
   frame.dataset.scene = file
   const why = (e: unknown) => Promise.reject(askedOutside(inFrame(frame)) ?? e)
   return {

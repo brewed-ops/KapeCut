@@ -1,3 +1,4 @@
+import { clipName } from '../viewer/clip-name'
 import { kapecut } from '../bridge'
 import { $, errorText, HOLD } from '../dom'
 import { ASK_LABELS } from '../agent/asks'
@@ -301,7 +302,7 @@ export function wireNotes(o: Options) {
     return [x > view.width / 2 ? 0 : right, y > top + frame.height / 2 ? top : low]
   }
   const label = (n: number, at: Pick<Here, 'scene' | 'sceneTime'>, m: Mark) =>
-    `Note ${n} · ${at.scene} · ${at.sceneTime.toFixed(2)}s · ${kindOf(m)}` +
+    `Note ${n} · ${clipName(at.scene)} · ${at.sceneTime.toFixed(2)}s · ${kindOf(m)}` +
     (m.range ? ` ${m.range.start.toFixed(2)}-${m.range.end.toFixed(2)}s` : '')
 
   // A copy of the Frame on screen at Design size, taken when the Mark is placed, before anything can redraw it.

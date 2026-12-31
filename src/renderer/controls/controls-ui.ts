@@ -1,3 +1,4 @@
+import { clipName } from '../viewer/clip-name'
 import { $ } from '../dom'
 import { commandNow, runCommand, watchCommands, type CommandId } from '../menus/commands'
 import { shifted, slidersOf, timesOf, withColour, withTimes, withValue, dressed, hasColour, type SliderKey } from '../effects/dress'
@@ -18,6 +19,8 @@ import { button, fields, make, percent, seconds } from './fields'
 /** The pages of a clip's controls. */
 const PAGES = { picture: 'Picture', speed: 'Speed', colour: 'Colour', effects: 'Effects' } as const
 export type Page = keyof typeof PAGES
+/** What a Part is, in a word, by its Lane. */
+const PART_KINDS = { type: 'Words', layout: 'Picture', camera: 'Camera', light: 'Colour' } as const
 const KINDS: Record<Exclude<Picked['kind'], 'several' | 'strip'>, [one: string, many: string]> = { sound: ['Sound', 'sounds'], part: ['Part', 'Parts'], over: ['On top', 'things on top'], join: ['Transition', 'transitions'], effect: ['Effect', 'effects'] }
 
 /**
@@ -37,6 +40,9 @@ export function wireControls(o: {
   /** Shows the film without effects and colour while `on`. */
   bare(on: boolean): void
   playFrom(t: number): void
+  /** The Parts of clip `at` that can be picked, in the order they come; picking one shows it. */
+  partsOf(at: number): readonly FilmPart[]
+  pick(part: FilmPart): void
   /** The controls of one Part, and the Part they are about. */
   part: HTMLElement
   partNow(): FilmPart | undefined
@@ -218,7 +224,16 @@ export function wireControls(o: {
 
   const clipPicture = (at: readonly number[]) => {
     if (at.length === 1 && o.part.childElementCount) return []
-    return [f.says(() => (at.length > 1 ? 'Pick one clip to change its picture.' : 'Click a thing in the picture to change its words, place or colour.')), ...(commandNow('editable-prompt').enabled ? [buttons(act('editable-prompt'))] : [])]
+    const there = at.length === 1 ? o.partsOf(at[0]) : []
+    const list = make('ul', { className: 'clip-parts' })
+    list.append(...there.map((part) => {
+      const [li, b] = [make('li'), button('', () => o.pick(part), { title: `Pick ${part.label}` })]
+      b.append(make('span', { className: 'dotted', textContent: part.label }), make('small', { textContent: PART_KINDS[part.lane] }))
+      b.style.setProperty('--lane', `var(--crew-${part.lane})`)
+      li.append(b)
+      return li
+    }))
+    return [f.says(() => (at.length > 1 ? 'Pick one clip to change its picture.' : there.length ? 'Pick what to change, here or in the picture.' : 'Click a thing in the picture to change its words, place or colour.')), ...(there.length ? [list] : []), ...(commandNow('editable-prompt').enabled ? [buttons(act('editable-prompt'))] : [])]
   }
   const clipControls: Record<Page, (at: readonly number[]) => HTMLElement[]> = {
     picture: clipPicture,
@@ -250,12 +265,12 @@ export function wireControls(o: {
     const [at] = places
     if (kind === 'strip') {
       const row = select.rows()[at]
-      return ['Clip', places.length > 1 ? `${places.length} clips` : fileOf(film.scenes()[at]), places.length > 1 || !row ? '' : seconds(row.end - row.start)]
+      return ['Clip', places.length > 1 ? `${places.length} clips` : clipName(film.scenes()[at]), places.length > 1 || !row ? '' : seconds(row.end - row.start)]
     }
     const [one, many] = KINDS[kind]
     if (places.length > 1) return [one, `${places.length} ${many}`, '']
     if (kind === 'sound') return [one, select.film().audio[at].file, '']
-    if (kind === 'join') return [one, `Into ${fileOf(film.scenes()[at])}`, '']
+    if (kind === 'join') return [one, `Into ${clipName(film.scenes()[at])}`, '']
     if (kind === 'effect') return [one, EFFECTS[film.over()[at].kind].name, 'Over the film']
     const part = o.partNow()
     return [part?.lane === 'type' ? 'Words' : one, part?.label ?? '', part ? `${seconds(part.start)} to ${seconds(part.end)}` : '']
@@ -284,7 +299,7 @@ export function wireControls(o: {
       tab.setAttribute('aria-selected', String(on))
       ;(tab as HTMLElement).tabIndex = on ? 0 : -1
     }
-    const key = JSON.stringify([what, strip && page, open, list.map((e) => e.kind), strip && page === 'colour' && !!film.colorOf(at)?.look, strip && page === 'picture' && o.part.childElementCount > 0, what?.kind === 'join' && joins.target()?.join?.kind, what?.kind === 'sound' && [select.film().audio[at]?.file, o.lengthOf(select.film().audio[at]?.file) !== undefined]])
+    const key = JSON.stringify([what, strip && page, open, list.map((e) => e.kind), strip && page === 'colour' && !!film.colorOf(at)?.look, strip && page === 'picture' && [o.part.childElementCount > 0, ...(places.length === 1 ? o.partsOf(at).map((p) => [p.id, p.label]) : [])], what?.kind === 'join' && joins.target()?.join?.kind, what?.kind === 'sound' && [select.film().audio[at]?.file, o.lengthOf(select.film().audio[at]?.file) !== undefined]])
     if (key !== built) {
       const had = body.contains(document.activeElement) ? [...body.querySelectorAll('button, input, select')].indexOf(document.activeElement!) : -1
       built = key

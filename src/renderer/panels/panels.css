@@ -92,7 +92,12 @@ main[data-crew='all'] .shelf:not([data-on='media']) { grid-template-rows: minmax
 .shelf[data-on='media'] #files:not([data-all]) :is(#files-path, [data-kind='font'], [data-kind='other']) { display: none; }
 .shelf > section > .titlebar > .title { font: 600 13px/var(--lead-label) var(--sans); letter-spacing: var(--track-display); text-transform: none; color: var(--text); }
 @media (max-height: 700px) {
-  main { --timeline-h: 236px; } /* every Lane still shows, and the picture gets the rest */
+  /* The picture gets the height its width asks for, and the Timeline the rest: its rows scroll. 126px: the row to play it and the ask box. */
+  main.open:not(.tall) { --timeline-h: clamp(150px, calc(100dvh - var(--header-h) - var(--gutter) - 5px - 126px - (100vw - var(--shelf-w) - var(--panel-w) - 2 * var(--gutter) - 22px) / var(--film)), 236px); }
+  main.tall { --timeline-h: 236px; }
+  #stage-well { margin: 2px 5px; }
+  #play-row { height: 30px; }
+  #play-row #play { width: 28px; height: 28px; }
   #rail button { flex-basis: 38px; min-height: 30px; gap: 2px; font-size: 10px; line-height: var(--lead-label); }
   #rail svg { width: 16px; height: 16px; }
 }

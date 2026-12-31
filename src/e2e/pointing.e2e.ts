@@ -61,7 +61,7 @@ async function byHand(size: Size) {
   writeFileSync(join(dir, '.kapecut', 'brief.json'), JSON.stringify({ version: 1, way: 'hand', notes: '' }))
   const at = await launch({ project: dir, waitForExport: false })
   const { page } = at
-  await expect(page.locator('.set-up h2')).toHaveText('Put your clips and photos in.', { timeout: 15_000 })
+  await expect(page.locator('.set-up h2')).toHaveText('What film do you want to make?', { timeout: 15_000 })
   await page.evaluate(() => document.body.append(Object.assign(document.createElement('input'), { type: 'file', multiple: true, id: 'e2e-files', hidden: true })))
   await page.locator('#e2e-files').setInputFiles(['cup.png', 'table.mp4', 'window.png', 'song.wav'].map((n) => join(media, n)))
   await page.evaluate(() => {

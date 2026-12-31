@@ -74,6 +74,7 @@ test('the Library shows a picture of images and videos, the wave of audio, an ic
   for (const n of [10, 11]) writeFileSync(join(dir, `long-lines-${n}.json`), '{}')
   writeFileSync(join(dir, 'broken.png'), 'png')
   await withApp(dir, async (page) => {
+    await page.locator('#files-all').click()
     await expect.poll(() => colour(tile(page, 'red.png'))).toBe('100')
     await expect.poll(() => colour(tile(page, 'film.mp4'))).toBe('001')
     await expect(tile(page, 'red.png')).toHaveAttribute('title', /red\.png/)
@@ -121,7 +122,7 @@ test('Scenes reorder by drag: project.json has the order, Notes stay with their 
     await expect.poll(() => shown(page)).toBe('bcade')
     expect(readJson(dir).mine).toBe('kept')
     await expect(page.locator('#frame-no')).toHaveText('F 36')
-    await expect(page.locator('#scene-name')).toHaveText('a.html')
+    await expect(page.locator('#scene-name')).toHaveText('a')
     await expect(scene(page, 2).locator('button').first()).toHaveAttribute('aria-current', 'true')
     // The Note's marker is over a.html's new place; its file is as it was.
     const [marker, strip] = [await boxOf(page.locator('#note-lane .marker')), await boxOf(page.locator('#strips > div').nth(2))]
@@ -132,7 +133,7 @@ test('Scenes reorder by drag: project.json has the order, Notes stay with their 
     await drag(page, scene(page, 4), scene(page, 0), 0.1) // the last to the front, past the Scene on screen
     await expect.poll(() => order(dir)).toBe('ebcad')
     await expect(page.locator('#frame-no')).toHaveText('F 51')
-    await expect(page.locator('#scene-name')).toHaveText('a.html')
+    await expect(page.locator('#scene-name')).toHaveText('a')
     // While it is held a bar marks the gap it would land in, and none where nothing would change.
     const [held, over] = [await boxOf(scene(page, 0)), await boxOf(scene(page, 3))]
     await page.mouse.move(held.x + 10, held.y + 18)
@@ -175,15 +176,15 @@ test('the keyboard and the Scene menu move a Scene: every press counts, the focu
     await expect.poll(() => shown(page)).toBe('bacde')
 
     // The menu moves the Scene on screen: a.html, still at its first Frame.
-    await expect(page.locator('#scene-name')).toHaveText('a.html')
+    await expect(page.locator('#scene-name')).toHaveText('a')
     await pick(page, 'Scene', 'Move Scene later')
     await expect.poll(() => shown(page)).toBe('bcade')
-    await expect(page.locator('#scene-name')).toHaveText('a.html')
+    await expect(page.locator('#scene-name')).toHaveText('a')
     for (const want of ['bacde', 'abcde']) {
       await pick(page, 'Scene', 'Move Scene earlier')
       await expect.poll(() => shown(page)).toBe(want)
     }
-    await expect(page.locator('#scene-name')).toHaveText('a.html')
+    await expect(page.locator('#scene-name')).toHaveText('a')
     // Greyed for the Scene on screen, the key still moves another one that has the focus.
     await scene(page, 1).locator('button').first().focus()
     await page.keyboard.press('Alt+ArrowLeft')
@@ -229,6 +230,7 @@ test('a page saved in two writes is offered under the Scenes, also when a newer 
   await withApp(dir, async (page, app) => {
     const rows = page.locator('#spare-list li')
     writeFileSync(join(dir, 'new.html'), '<canvas id="c"></canvas>') // half of it: no Scene yet
+    await page.locator('#files-all').click()
     await expect(tile(page, 'new.html')).toBeVisible()
     await expect(rows).toHaveCount(0)
     // Every list asked for since the second write comes only once a newer save has asked for its own.
@@ -251,7 +253,7 @@ test('a page saved in two writes is offered under the Scenes, also when a newer 
     writeFileSync(join(dir, 'words.txt'), 'something else')
     await expect(tile(page, 'words.txt')).toBeVisible()
     await expect(rows).toHaveCount(1)
-    await expect(rows).toContainText('new.html')
+    await expect(rows).toContainText('new')
   })
 })
 
@@ -264,10 +266,11 @@ test('a page that could not be read when it was saved is looked at again with th
       w.fetch = (url: string, init?: RequestInit) => (String(url).endsWith('new.html') && !w.readable ? Promise.resolve(new Response('Cannot read', { status: 500 })) : fetch(url, init))
     })
     writeFileSync(join(dir, 'new.html'), sceneHtml('#ff00ff'))
+    await page.locator('#files-all').click()
     await expect(tile(page, 'new.html')).toBeVisible()
     await page.evaluate(() => ((window as any).readable = true))
     writeFileSync(join(dir, 'words.txt'), 'something else')
-    await expect(page.locator('#spare-list li')).toContainText('new.html')
+    await expect(page.locator('#spare-list li')).toContainText('new')
   })
 })
 
@@ -328,6 +331,7 @@ for (const [w, h] of [[1280, 720], [1000, 600]])
     for (let i = 0; i < 40; i++) writeFileSync(join(dir, `sound-${String(i).padStart(2, '0')}.txt`), 'x')
     await withApp(dir, async (page) => {
       await page.setViewportSize({ width: w, height: h })
+      await page.locator('#files-all').click()
       await expect(scene(page, 59)).toBeAttached()
       for (const [list, last] of [['#file-list', page.locator('#file-list > li').last()], ['#scene-list', scene(page, 59)]] as const) {
         const box = await boxOf(page.locator(list))

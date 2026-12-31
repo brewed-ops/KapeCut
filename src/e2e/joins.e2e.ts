@@ -137,7 +137,7 @@ test('the menu, the keys: a join is put at the cut nearest to the playhead, chan
     await seek(page, 1.4)
     await page.keyboard.press('Shift+J')
     await expect.poll(() => joinsOf(dir)).toEqual([null, FADE, null])
-    await expect(page.locator('#tl-selected')).toContainText('Cross fade into b.html, 0.50s')
+    await expect(page.locator('#tl-selected')).toContainText('Cross fade into b, 0.50s')
     await expect(page.locator('#joins > .picked')).toHaveCount(1)
     await pick(page, 'Scene', 'Join at the cut', 'Wipe from the left')
     await expect.poll(() => joinsOf(dir)).toEqual([null, { kind: 'wipe', side: 'left', length: 0.5 }, null])
@@ -263,7 +263,7 @@ test('a Scene that throws in a join says so, and is well again once it is fixed;
     // Not in the first Play when that begins before KapeCut knows that nothing is drawn ahead of these Scenes.
     await expect(async () => {
       await play()
-      await expect(say).toContainText('a.html and b.html drawn at once is more than this computer can do in time', { timeout: 500 })
+      await expect(say).toContainText('a and b drawn at once is more than this computer can do in time', { timeout: 500 })
     }).toPass({ timeout: 30_000 })
   })
 })

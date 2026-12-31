@@ -42,7 +42,7 @@ async function expectAt(page: Page, frame: number, scene: string, color: number[
 
 test('3 Scenes play and step across both cuts in Project time, drawing the right Scene', async () => {
   const { app, page } = await launch({ project: threeScenes() })
-  await expectAt(page, 0, 'a.html', RED)
+  await expectAt(page, 0, 'a', RED)
   // The viewer shows the canvas alone, as Export does: no page margin, no scrollbars (#29).
   expect(
     await page.evaluate(() => {
@@ -55,17 +55,17 @@ test('3 Scenes play and step across both cuts in Project time, drawing the right
 
   // Each Scene is 0.5 s = 15 Frames: cuts at Frames 15 and 30.
   await seekFrame(page, 14)
-  await expectAt(page, 14, 'a.html', RED)
+  await expectAt(page, 14, 'a', RED)
   await page.keyboard.press('ArrowRight')
-  await expectAt(page, 15, 'b.html', GREEN)
+  await expectAt(page, 15, 'b', GREEN)
   await expect(page.locator('#time')).toHaveText('0.50s')
   await page.keyboard.press('ArrowLeft')
-  await expectAt(page, 14, 'a.html', RED)
+  await expectAt(page, 14, 'a', RED)
   await seekFrame(page, 29)
   await page.keyboard.press('ArrowRight')
-  await expectAt(page, 30, 'c.html', BLUE)
+  await expectAt(page, 30, 'c', BLUE)
   await page.keyboard.press('ArrowLeft')
-  await expectAt(page, 29, 'b.html', GREEN)
+  await expectAt(page, 29, 'b', GREEN)
 
   // Playback: sample the screen every animation frame; never a blank or wrong-order Frame.
   await seekFrame(page, 0)
@@ -85,7 +85,7 @@ test('3 Scenes play and step across both cuts in Project time, drawing the right
       }),
   )
   expect(seen).toEqual(['255,0,0,255', '0,255,0,255', '0,0,255,255'])
-  await expectAt(page, 44, 'c.html', BLUE)
+  await expectAt(page, 44, 'c', BLUE)
   await app.close()
 })
 
@@ -98,7 +98,7 @@ test('a save reloads only its Scene, project.json edits re-order live, a broken 
       f.addEventListener('load', () => ((window as any).loads[f.dataset.scene!] = ((window as any).loads[f.dataset.scene!] ?? 0) + 1))
   })
   await seekFrame(page, 20)
-  await expectAt(page, 20, 'b.html', GREEN)
+  await expectAt(page, 20, 'b', GREEN)
 
   writeFileSync(join(dir, 'b.html'), sceneHtml('#ffff00'))
   await expect.poll(() => pixel(page)).toEqual([255, 255, 0])
@@ -108,22 +108,22 @@ test('a save reloads only its Scene, project.json edits re-order live, a broken 
   // Re-order and drop a Scene without a restart: c, a.
   writeProject(dir, ['c.html', 'a.html'])
   await expect(page.locator('#frame-no')).toHaveText('F 20')
-  await expectAt(page, 20, 'a.html', RED)
+  await expectAt(page, 20, 'a', RED)
   await seekFrame(page, 0)
-  await expectAt(page, 0, 'c.html', BLUE)
+  await expectAt(page, 0, 'c', BLUE)
   expect(await page.locator('iframe').count()).toBe(2)
 
   // Add a Scene back, then break it two ways: no TOTAL, wrong canvas size.
   writeProject(dir, ['c.html', 'a.html', 'b.html'])
   // Frame 30 exists only once the new Scene order lands.
   await expect.poll(async () => (await seekFrame(page, 30), page.locator('#frame-no').textContent())).toBe('F 30')
-  await expectAt(page, 30, 'b.html', [255, 255, 0])
+  await expectAt(page, 30, 'b', [255, 255, 0])
   writeFileSync(join(dir, 'b.html'), sceneHtml('#00ff00', null))
   await expect(page.locator('.error')).toContainText('window.TOTAL')
   writeFileSync(join(dir, 'b.html'), sceneHtml('#00ff00', 0.5, 300))
   await expect(page.locator('.error')).toContainText('Scene canvas is 300x200')
   await seekFrame(page, 15)
-  await expectAt(page, 15, 'a.html', RED) // the other Scenes stay playable
+  await expectAt(page, 15, 'a', RED) // the other Scenes stay playable
   await expect(page.locator('.error')).toHaveCount(0)
   await app.close()
 })
@@ -145,13 +145,13 @@ test('the Scene list shows every Scene, seeks on click, follows playback and ref
   const dir = threeScenes()
   const { app, page } = await launch({ project: dir })
   const items = page.locator('#scene-list li > button:first-child')
-  await expect(items).toHaveText([/a\.html.*0\.50s · 15 F/, /b\.html.*0\.50s · 15 F/, /c\.html.*0\.50s · 15 F/])
+  await expect(items).toHaveText([/  a0\.50s · 15 F/, /  b0\.50s · 15 F/, /  c0\.50s · 15 F/])
   await expect.poll(() => thumbs(page)).toEqual([RED, GREEN, BLUE])
   await expect(items.nth(0)).toHaveAttribute('aria-current', 'true')
 
   // Clicking the third Scene draws its first Frame.
   await page.getByRole('button', { name: /c\.html/ }).click()
-  await expectAt(page, 30, 'c.html', BLUE)
+  await expectAt(page, 30, 'c', BLUE)
   await expect(items.nth(2)).toHaveAttribute('aria-current', 'true')
   await expect(page.locator('#scene-list [aria-current]')).toHaveCount(1)
 
@@ -160,22 +160,22 @@ test('the Scene list shows every Scene, seeks on click, follows playback and ref
   await expect(items.nth(1)).toHaveAttribute('aria-current', 'true')
   await items.nth(0).focus()
   await page.keyboard.press('Enter')
-  await expectAt(page, 0, 'a.html', RED)
+  await expectAt(page, 0, 'a', RED)
 
   // A save refreshes that Scene's thumbnail and length; project.json re-orders the list.
   writeFileSync(join(dir, 'b.html'), sceneHtml('#ffff00', 1))
-  await expect(items.nth(1)).toHaveText(/b\.html.*1\.00s · 30 F/)
+  await expect(items.nth(1)).toHaveText(/  b1\.00s · 30 F/)
   await expect.poll(() => thumbs(page)).toEqual([RED, [255, 255, 0], BLUE])
   // A broken Scene keeps its length, gets an error badge and drops its now-stale thumbnail.
   writeFileSync(join(dir, 'b.html'), sceneHtml('#00ff00', 1, 300))
-  await expect(items.nth(1)).toHaveText(/b\.html.*1\.00s · 30 F/)
+  await expect(items.nth(1)).toHaveText(/  b1\.00s · 30 F/)
   await expect(items.nth(1).locator('.badge')).toBeVisible()
   await expect(items.nth(0).locator('.badge')).toBeHidden()
   const heights = await items.evaluateAll((bs) => bs.map((b) => b.getBoundingClientRect().height))
-  expect(new Set(heights).size, `item heights ${heights}`).toBe(1) // the badge fits beside the thumbnail
+  expect(new Set(heights.map(Math.round)).size, `item heights ${heights}`).toBe(1) // the badge fits beside the thumbnail
   await expect.poll(() => thumbs(page)).toEqual([RED, null, BLUE])
   writeProject(dir, ['c.html', 'a.html'])
-  await expect(items).toHaveText([/c\.html/, /a\.html/])
+  await expect(items).toHaveText([/ c\b/, / a\b/])
   await app.close()
 })
 
@@ -225,7 +225,7 @@ test('the Timeline lays Scenes out by length, seeks on click and drag, zooms and
   // Clicking inside Scene 2 draws Scene 2 at the matching Scene time.
   const y = (await page.locator('#strips').boundingBox())!.y + 20
   await page.mouse.click(b.x + b.w / 2, y)
-  await expect(page.locator('#scene-name')).toHaveText('b.html')
+  await expect(page.locator('#scene-name')).toHaveText('b')
   const f = Number((await page.locator('#frame-no').textContent())!.slice(2))
   expect(f).toBeGreaterThanOrEqual(20)
   expect(f).toBeLessThanOrEqual(25)
@@ -233,14 +233,15 @@ test('the Timeline lays Scenes out by length, seeks on click and drag, zooms and
   await expect(page.locator('#strips > [aria-current]')).toHaveCount(1)
   await expect(page.locator('#strips > div').nth(1)).toHaveAttribute('aria-current', 'true')
 
-  // Dragging the playhead from Scene 1 to Scene 3 scrubs there.
-  await page.mouse.move(a.x + 5, y)
+  // Dragging along the ruler from Scene 1 to Scene 3 scrubs there; a drag on a clip carries it (strip-drag).
+  const ruler = (await page.locator('#ruler').boundingBox())!.y + 6
+  await page.mouse.move(a.x + 5, ruler)
   await page.mouse.down()
-  await page.mouse.move(b.x + 5, y)
-  await page.mouse.move(c.x + c.w / 2, y)
-  await expect(page.locator('#scene-name')).toHaveText('c.html')
+  await page.mouse.move(b.x + 5, ruler)
+  await page.mouse.move(c.x + c.w / 2, ruler)
+  await expect(page.locator('#scene-name')).toHaveText('c')
   await page.mouse.up()
-  await expectAt(page, Number((await page.locator('#frame-no').textContent())!.slice(2)), 'c.html', BLUE)
+  await expectAt(page, Number((await page.locator('#frame-no').textContent())!.slice(2)), 'c', BLUE)
 
   // Zoom: buttons, Ctrl + wheel and the - key; Fit goes back.
   const fit = await trackWidth(page)
@@ -279,7 +280,7 @@ test('the Timeline lays Scenes out by length, seeks on click and drag, zooms and
   expect(held.x + held.width).toBeLessThanOrEqual(scrollBox.x + scrollBox.width) // waits at the edge, on screen
   await page.mouse.up()
   await expect.poll(() => page.locator('#tl-scroll').evaluate((el) => el.scrollLeft)).toBeGreaterThan(0)
-  await expect(page.locator('#scene-name')).toHaveText('c.html')
+  await expect(page.locator('#scene-name')).toHaveText('c')
 
   // A seek from elsewhere (the Scene list) also brings the playhead into view.
   await page.locator('#tl-scroll').evaluate((el) => (el.scrollLeft = 0))

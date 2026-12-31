@@ -49,7 +49,7 @@ test('beside Start: which AI will work, or that one is still to be picked', () =
   expect(listSays(now('codex', 'ready', 'unknown'))[0].state).toBe('Could not check')
   expect(pickSays(now('codex', 'ready', 'signed-out'))).toEqual({ name: 'ChatGPT', not: 'not signed in', act: 'Change' })
   expect(pickSays(now('claude', 'wrong-plan', 'missing'))).toEqual({ name: 'Claude', not: 'needs another plan', act: 'Change' })
-  expect(pickSays(now(null, 'missing', 'signed-out'))).toEqual({ name: 'None connected yet', act: 'Connect' })
+  expect(pickSays(now(null, 'missing', 'signed-out'))).toEqual({ name: 'Connect your AI', act: 'Connect' })
 })
 test('the list: each with where it stands, the one in use marked', () => {
   expect(listSays(now('claude', 'ready', 'signed-out'))).toEqual([{ agent: 'codex', name: 'ChatGPT', state: 'Connect', on: false }, { agent: 'claude', name: 'Claude', state: 'Signed in', on: true }, { agent: 'key', name: 'Use an API key', state: 'Connect', on: false }])

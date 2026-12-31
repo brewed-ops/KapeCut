@@ -59,9 +59,10 @@ const colour = (page: Page, x = 0.5, y = 0.5) =>
   page.frameLocator('#stage iframe.current').locator('#c').evaluate((c: HTMLCanvasElement, [x, y]) => [...c.getContext('2d')!.getImageData(c.width * x, c.height * y, 1, 1).data.slice(0, 3)].map((n) => (n > 200 ? 'F' : n < 60 ? '0' : '-')).join(''), [x, y]).catch(() => '')
 
 async function empty(page: Page) {
-  await expect(page.locator('.set-up h2')).toHaveText('Put your clips and photos in.')
+  await expect(page.locator('.set-up h2')).toHaveText('What film do you want to make?')
   await expect(page.locator('#new, #follow, #pick').filter({ visible: true })).toHaveCount(0)
-  await expect(page.locator('#tl-waiting')).toHaveText('Your film is empty. Drop clips, photos and music here.')
+  await expect(page.locator('#tl-waiting span')).toHaveText(['Words you put over the film', 'Clips and photos, one after another: drop them here', 'Music and sounds'])
+  await expect(page.locator('.begin-card h3')).toHaveText(['Say it', 'Your own clips']) // both ways to begin
   await expect(page.locator('#scenes-waiting')).toHaveText('Each clip and photo you put in shows here.')
   await expect(page.locator('#connect-bar')).toBeHidden()
   await expect(page.locator('#view')).not.toContainText('Connect my AI', { useInnerText: true })
@@ -122,7 +123,7 @@ test('clips, photos and music go in from a folder and from the Library, by mouse
     await expect.poll(() => strips(dir)).toEqual(['red', 'green', 'blue', 'yellow'])
     // Two picked go in together, in the order they were picked.
     const red = page.locator('#file-list li[data-file="footage/red.mp4"]')
-    await tile.click()
+    await tile.click({ modifiers: ['ControlOrMeta'] })
     await red.click({ modifiers: ['ControlOrMeta'] })
     await expect(page.locator('#file-list li[data-picked]')).toHaveCount(2)
     await page.locator('#scrub').evaluate((el: HTMLInputElement) => ((el.value = '0'), el.dispatchEvent(new Event('input'))))

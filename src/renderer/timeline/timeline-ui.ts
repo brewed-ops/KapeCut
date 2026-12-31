@@ -1,3 +1,4 @@
+import { clipName } from '../viewer/clip-name'
 import { $ } from '../dom'
 import { AUDIO_FILE_TYPE } from '../files/files-ui'
 import { icon } from '../icons'
@@ -22,6 +23,7 @@ import { soundRows } from './sound-rows'
 import { wireMarkers } from './markers'
 import { wireMarquee } from './marquee'
 import { speedText, wirePace } from './pace'
+import { wireActs } from './acts'
 import { wireStretches } from './stretch-lane'
 import { wirePartDrag, type SoundsAlong } from './part-drag'
 import { partName, type PartEdits } from './part-edits'
@@ -348,10 +350,10 @@ export function wireTimeline(fps: number, tr: ReturnType<typeof createTransport>
         el.setAttribute('aria-keyshortcuts', 'Enter Delete')
         el.tabIndex = i === stop ? 0 : -1
         el.addEventListener('keydown', (e) => stripKey(e, i, s.file))
-        label(el, s.file, s.error)
+        label(el, clipName(s.file), s.error)
         const name = el.querySelector('span')!
         const changed = s.hold !== undefined ? ['Hold', 'holds one moment'] : (s.speed ?? 1) !== 1 ? [speedText(s.speed), `at ${speedText(s.speed)} speed`] : undefined
-        el.title = [s.file, `${s.len.toFixed(2)}s`, changed?.[1], s.off && 'turned off'].filter(Boolean).join(', ') + (s.problem ? `\n${s.problem}` : '')
+        el.title = [clipName(s.file), `${s.len.toFixed(2)}s`, changed?.[1], s.off && 'turned off'].filter(Boolean).join(', ') + `\n${s.file}` + (s.problem ? `\n${s.problem}` : '')
         if (s.off) {
           // It takes no time in the film: a tab on the cut it stands at, beside the ones that are off there too.
           const before = list.slice(0, i).reverse().findIndex((x) => !x.off)
@@ -367,7 +369,7 @@ export function wireTimeline(fps: number, tr: ReturnType<typeof createTransport>
         if (s.hold !== undefined) add('mark', 'Hold')
         else el.append(speedChip(i, s))
         add('len', `${s.len.toFixed(2)}s`)
-        for (const edge of ['start', 'end']) el.append(Object.assign(document.createElement('span'), { className: `edge ${edge}`, title: `Drag to trim the ${edge} of ${s.file}${s.hold === undefined ? '. Hold F and drag to change its speed' : ''}. Hold T and drag to roll the cut` }))
+        for (const edge of ['start', 'end']) el.append(Object.assign(document.createElement('span'), { className: `edge ${edge}`, title: `Drag to trim the ${edge} of ${clipName(s.file)}${s.hold === undefined ? '. Hold F and drag to change its speed' : ''}. Hold T and drag to roll the cut` }))
         return el
       }),
     )
@@ -482,9 +484,9 @@ export function wireTimeline(fps: number, tr: ReturnType<typeof createTransport>
     const says = Object.assign(document.createElement('span'), { className: 'solo-says', textContent: 'Solo: the Export stays the same', hidden: true })
     const blocks = pieces.length ? pieces : [{ ...lane, start: 0, to: 0 }]
     for (const [n, piece] of blocks.entries()) {
-      const el = row.appendChild(Object.assign(document.createElement('div'), { className: 'lane', tabIndex: n ? -1 : 0, title: `The voice of a clip in ${lane.scene}. It goes with its picture: move or trim the Scene, and it comes along` }))
+      const el = row.appendChild(Object.assign(document.createElement('div'), { className: 'lane', tabIndex: n ? -1 : 0, title: `The voice of a clip in ${clipName(lane.scene!)}. It goes with its picture: move or trim the Scene, and it comes along` }))
       el.setAttribute('role', 'button')
-      el.setAttribute('aria-label', `${lane.file}, the voice of a clip in ${lane.scene}`)
+      el.setAttribute('aria-label', `${lane.file}, the voice of a clip in ${clipName(lane.scene!)}`)
       el.setAttribute('aria-keyshortcuts', 'Enter Delete')
       el.style.left = `${piece.start * px}px`
       el.style.width = `${((piece.to ?? 0) - (piece.from ?? 0)) * px}px`
@@ -792,17 +794,23 @@ export function wireTimeline(fps: number, tr: ReturnType<typeof createTransport>
   let span: { from: number; x: number; caught?: Catch; far: boolean; frames: [number, number] } | null = null
   const partDrag = wirePartDrag({ track, scale: k, snapping, edges, sounds: soundsAlong, clip: (part) => parts.clips().find((c) => c.part.id === part.id && c.part.scene === part.scene)?.el, select, hand, goTo, pause: () => tr.pause(), keepRows: parts.hold, drag })
   const partPoints = wirePartPoints({ fps, box: $('part-lanes'), lanes: parts, edges, hand, select, pause: () => tr.pause() })
+  const things = () => [
+    ...[...strips.children].map((el, at) => ({ kind: 'strip' as const, at, el, file: list[at]?.file })),
+    ...[...lanes.children].flatMap((row, at) => [...row.querySelectorAll('.lane')].map((el) => ({ kind: 'sound' as const, at, el, file: waves[at]?.lane.file }))),
+    ...parts.clips().filter(({ part }) => part.id).map(({ part, el }) => ({ kind: 'part' as const, at: hand.at(part), el, file: partName(part) })),
+  ].filter((t) => select.is(t.kind, t.at, t.file))
+  wireActs(track, select, () => [
+    ...[...$('joins').querySelectorAll<HTMLElement>('.join:not(.add)')].map((el) => ({ kind: 'join' as const, at: Number(el.dataset.at), el })),
+    ...[...$('stretch-lane').children].map((el, at) => ({ kind: 'effect' as const, at, el })),
+    ...things(),
+  ])
   const around = wireMarquee({
     track,
     scroll,
     box: $('tl-around'),
     select,
     drag,
-    things: () => [
-      ...[...strips.children].map((el, at) => ({ kind: 'strip' as const, at, el, file: list[at]?.file })),
-      ...[...lanes.children].flatMap((row, at) => [...row.querySelectorAll('.lane')].map((el) => ({ kind: 'sound' as const, at, el, file: waves[at]?.lane.file }))),
-      ...parts.clips().filter(({ part }) => part.id).map(({ part, el }) => ({ kind: 'part' as const, at: hand.at(part), el, file: partName(part) })),
-    ].filter((t) => select.is(t.kind, t.at, t.file)),
+    things,
   })
   // A press never gives a Strip the focus, so the arrows still step a Frame; what had it lets go, as for a press anywhere on the track.
   strips.addEventListener('mousedown', (e) => (e.preventDefault(), (document.activeElement as HTMLElement | null)?.blur()))

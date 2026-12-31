@@ -1,3 +1,4 @@
+import { clipName, nameClips } from './viewer/clip-name'
 import { keepHand, NO_SCENES, parseProject, parseStart, projectUrl, type Project, type Size, type Start } from './viewer/project'
 import { filmBeats } from './viewer/events'
 import { filmParts, fullColour, partsOn, type FilmPart, type Part } from './viewer/parts'
@@ -102,6 +103,7 @@ import { wireHistory } from './replay/history'
 import { wireReplay } from './replay/replay-ui'
 import { filmNow } from './replay/story'
 import type { Style } from './style/template'
+import { ratioOf } from './zone/zone'
 import { wireZone } from './zone/zone-ui'
 import { wireWhatsNew } from './whats-new/whats-new-ui'
 
@@ -228,6 +230,10 @@ function setShape({ w, h }: Size) {
   $('main').style.setProperty('--film', String(w / h)) // also the shape of a Scene's small picture
   $('main').classList.toggle('tall', h > w)
 }
+
+// The film alone on the whole screen. Escape leaves, as from any video.
+$('full-screen').addEventListener('click', () => void (document.fullscreenElement ? document.exitFullscreen() : $('view').requestFullscreen()).catch((e) => console.error('[kapecut] full screen:', e)))
+$('view').addEventListener('fullscreenchange', () => $('full-screen').setAttribute('aria-pressed', String(!!document.fullscreenElement)))
 
 function showName(name: string, detail = '') {
   document.title = `${name} - KapeCut`
@@ -429,7 +435,7 @@ async function openProject(dir: string, opened: Project & { name: string }, path
     const has = small.get(file)
     return slots.get(file)?.error ? undefined : (has?.at.get(pages.layout.middle(i)) ?? has?.last)
   }
-  const smooth = createSmooth(project.fps, (a, b) => say(`${a === b ? `${a} drawn twice` : `${a} and ${b} drawn`} at once is more than this computer can do in time, so their join is not smooth here. The Export has every Frame of it`))
+  const smooth = createSmooth(project.fps, (a, b) => say(`${a === b ? `${clipName(a)} drawn twice` : `${clipName(a)} and ${clipName(b)} drawn`} at once is more than this computer can do in time, so their join is not smooth here. The Export has every Frame of it`))
   /** Small pictures of an open Scene at these times, '' for one that could not be taken. The page is left on the last of them: by then all are
    *  taken, and what they resolve to is still being made. */
   const smallAt = async (slot: Slot, times: readonly number[]) => {
@@ -649,10 +655,15 @@ async function openProject(dir: string, opened: Project & { name: string }, path
   for (const id of ['clock', 'tl-steps', 'tl-tools', 'transport']) $(id).hidden = false
   $('tl-title').hidden = true // the tools take its place
   setShape(project.size)
-  pages.onShow(({ slot, scene }) => {
-    $('scene-name').textContent = slot.file
-    $('scene-count').textContent = `${scene + 1} of ${pages.laid.length}`
-  })
+  let inSight: { file: string; scene: number } | undefined
+  const nameScene = () => {
+    if (!inSight) return
+    const [name, count] = [$('scene-name'), $('scene-count')]
+    name.textContent = clipName(inSight.file)
+    name.title = `${name.textContent} (${inSight.file})`
+    count.textContent = `${inSight.scene + 1} of ${pages.laid.length}`
+  }
+  pages.onShow(({ slot, scene }) => ((inSight = { file: slot.file, scene }), nameScene()))
   $('spec').textContent = `${project.size.w} x ${project.size.h}, ${project.fps} fps`
   const code = wireCode(projectUrl)
   pages.onShow(({ slot, sceneTime }) => replay.running() || code.at(slot.file, sceneTime)) // a replay shows the code it types over the panel
@@ -870,6 +881,7 @@ async function openProject(dir: string, opened: Project & { name: string }, path
   }
   /** A clip of the user's own that is picked on the Timeline has the controls of its picture. */
   const isClip = (part: FilmPart) => ((strip) => strip.length === 1 && strip[0] === part.scene)(select.now().strip) && ['clip', 'photo'].includes(part.id ?? '') && !!clipOf(part)
+  const goTo = (part: FilmPart) => (tr.pause(), tr.seek(Math.floor((part.firstFrame + part.endFrame) / 2) / project.fps))
   const around = wireNow(project.fps, project.size.h > project.size.w, isPicked, (part) => isPicked(part) || isClip(part), {
     size: project.size,
     hand,
@@ -886,7 +898,7 @@ async function openProject(dir: string, opened: Project & { name: string }, path
     over: (part) => (isOver(part) ? over.items().find((i) => i.id === part.id) : undefined),
     overActions: overEdits.actions,
     colours: () => [...new Set(whole.flatMap((p) => (p.color ? [fullColour(p.color)] : [])))],
-    goTo: (part) => (tr.pause(), tr.seek(Math.floor((part.firstFrame + part.endFrame) / 2) / project.fps)),
+    goTo,
   })
   pages.onShow(({ t, scene, sceneTime }) => around.at(t, scene, sceneTime))
   const controls = wireControls({
@@ -899,6 +911,8 @@ async function openProject(dir: string, opened: Project & { name: string }, path
     duration: () => pages.layout.duration,
     bare: (on) => void pages.bare(on),
     playFrom: (t) => (tr.pause(), tr.seek(t), tr.play()),
+    partsOf: (at) => film.filter((p) => p.scene === at && p.id).sort((a, b) => a.start - b.start),
+    pick: (part) => (goTo(part), select.set({ ...NONE, part: [hand.at(part)] })),
     part: around.box,
     partNow: around.part,
     name: () => project.name,
@@ -999,6 +1013,9 @@ async function openProject(dir: string, opened: Project & { name: string }, path
     }, 120))
   }
   pages.onShow(() => tr.playing || lookPast())
+  $('format').textContent = ratioOf(project.size)
+  $('format').title = `${project.size.w} x ${project.size.h}, ${project.fps} fps. Click for the film's settings`
+  $('format').addEventListener('click', () => (select.clear(), panels.controls()))
   select.watch(() => {
     around.again()
     lookPast()
@@ -1366,6 +1383,13 @@ async function openProject(dir: string, opened: Project & { name: string }, path
   }
 
   let planned: Plan = [] // how the film will go, while it is made
+  const showStrips = () =>
+    tl.scenes(
+      pages.layout.rows().map((r, i) => ({ ...r, thumb: thumbOf(i), error: !!r.error })),
+      pages.layout.duration,
+      whole,
+      filmBeats(pages.layout, (file) => slots.get(file)!.beats ?? []),
+    )
   // Reloads the given Scene pages and keeps the Project time; the Scene on screen reopens at its own Scene time.
   const reload = (list: Slot[], before?: Before) => {
     replay.stop()
@@ -1386,12 +1410,7 @@ async function openProject(dir: string, opened: Project & { name: string }, path
         notes.renderList() // new Scene lengths and order: flags and labels
         if (planned.length) tl.toCome(toCome(planned, pages.files(), pages.layout.duration)) // a Scene that came in takes its place, so the Timeline keeps its scale
         unsaved.saved()
-        tl.scenes(
-          pages.layout.rows().map((r, i) => ({ ...r, thumb: thumbOf(i), error: !!r.error })),
-          pages.layout.duration,
-          whole,
-          filmBeats(pages.layout, (file) => slots.get(file)!.beats ?? []),
-        )
+        showStrips()
         effects.draw()
         controls.draw()
         $('effects').hidden = !pages.layout.frames
@@ -1528,7 +1547,7 @@ async function openProject(dir: string, opened: Project & { name: string }, path
     const list = toCome(plan, pages.files(), pages.layout.duration)
     tl.toCome(list)
     return list
-  })
+  }, () => (nameScene(), showStrips(), scenes.render(), notes.renderList(), controls.draw()))
   // The film is done: it plays from its start, once, unless the user is at work in it.
   const WORKS = 15_000 // ms after the last press of a key or the mouse
   const READY = 45_000 // ms it waits at most for the pictures that Play needs
@@ -1643,7 +1662,7 @@ function wireTransport(fps: number, render: (t: number) => unknown, audio: Retur
   const [time, total, frameNo, state] = ['time', 'total', 'frame-no', 'play-state'].map($)
   scrub.step = String(1 / fps)
   // All of it in words, also where the row has no room for them
-  $('clock').addEventListener('pointerenter', () => ($('clock').title = `${time.textContent} ${total.textContent}, Frame ${frameNo.textContent!.replace(/\D+/, '')}, ${state.textContent}. ${$('spec').textContent}`))
+  $('clock').addEventListener('pointerenter', () => ($('clock').title = `${time.textContent} ${total.textContent}, Frame ${frameNo.textContent!.replace(/\D+/, '')}, ${state.textContent}. ${$('spec').textContent}\n${$('scene-name').title}, ${$('scene-count').textContent}${[...$('on-screen').children].map((part) => `\n${part.textContent}`).join('')}`))
   const showPlaying = (on: boolean) => {
     play.classList.toggle('playing', on)
     play.setAttribute('aria-label', on ? 'Pause' : 'Play')
@@ -1711,15 +1730,17 @@ function wireTransport(fps: number, render: (t: number) => unknown, audio: Retur
 // told it since: a Project goes on at the second screen, for the way it was begun (#115, #119), until an Agent works on it.
 /**
  * How the film will go (#118), from the plan the AI wrote, while the film is made. show: puts what is still to come on the Timeline and gives it back. What
- * this returns reads the plan again.
+ * this returns reads the plan again. renamed: the plan has other words for the clips.
  */
-function wirePlan(run: RunOf, there: () => unknown[], show: (plan: Plan) => { n: number }[]) {
+function wirePlan(run: RunOf, there: () => unknown[], show: (plan: Plan) => { n: number }[], renamed = () => {}) {
   let shown = ''
   let asked = 0
   const again = async () => {
     const turn = ++asked
-    const plan = run.making() ? readPlan(await fetch(projectUrl(PLAN), { cache: 'no-store' }).then((r) => (r.ok ? r.json() : null)).catch(() => null)) : []
+    const read = readPlan(await fetch(projectUrl(PLAN), { cache: 'no-store' }).then((r) => (r.ok ? r.json() : null)).catch(() => null))
     if (turn !== asked) return // a newer one tells it: the user may have closed the film while this one read
+    if (nameClips(read)) renamed()
+    const plan = run.making() ? read : []
     const now = JSON.stringify([plan, there(), run.making()])
     if (now === shown) return
     shown = now
@@ -1790,8 +1811,17 @@ function showSetUp(dir: string, run: RunOf, live: ReturnType<typeof wireLive>, b
     void templates.refresh()
     if (way === 'scratch' && !run.view()) void follows.open('scratch', true) // the look is one of the things said there
   }, () => ((way = 'follow'), follows.open('follow')))
-  // By hand (ADR 0031): the same empty editor, which says what to put in it and nothing of an AI.
-  const addFiles = Object.assign(document.createElement('button'), { className: 'primary', innerHTML: icon('add') + 'Add files', hidden: true })
+  // By hand (ADR 0031): the same empty editor, with the two ways to begin side by side: say it, or put clips in.
+  const addFiles = Object.assign(document.createElement('button'), { className: 'primary', innerHTML: icon('add') + 'Add files' })
+  const sayIt = Object.assign(document.createElement('button'), { className: 'primary', textContent: 'Make my film' })
+  sayIt.addEventListener('click', () => ((way = 'scratch'), setOurs(true), showWay(), void follows.open('scratch')))
+  const card = (title: string, text: string, button: HTMLElement) => {
+    const el = Object.assign(document.createElement('section'), { className: 'begin-card' })
+    el.append(Object.assign(document.createElement('h3'), { textContent: title }), Object.assign(document.createElement('p'), { textContent: text }), button)
+    return el
+  }
+  const begins = Object.assign(document.createElement('div'), { className: 'begin', hidden: true })
+  begins.append(card('Say it', 'Write what it is about. Your AI makes the film, and you change what you like.', sayIt), card('Your own clips', 'Drop clips and photos here, or add them. Then cut, move and write on them.', addFiles))
   addFiles.addEventListener('click', () => void kapecut.footage.pick('footage').then((picked) => picked && putting.disk(picked), (e) => say(errorText(e))))
   for (const place of [stage, $('timeline')]) {
     const mine = (e: DragEvent) => way === 'hand' && !run.working() && !!e.dataTransfer?.types.some((t) => t === OWN_FILES_TYPE || t === 'Files')
@@ -1806,14 +1836,15 @@ function showSetUp(dir: string, run: RunOf, live: ReturnType<typeof wireLive>, b
       void (own ? putting.own(JSON.parse(own)) : putting.disk(dropped))
     })
   }
-  stage.querySelector('.set-up')!.append(addFiles)
+  stage.querySelector('.set-up')!.append(begins)
   const showWay = () => {
-    addFiles.hidden = way !== 'hand' || run.working()
-    if (addFiles.hidden) return
-    stage.querySelector('.set-up h2')!.textContent = 'Put your clips and photos in.'
-    stage.querySelector('.set-up p')!.textContent = 'Drop them on this window, or press Add files. Then cut, move and write on them.'
+    begins.hidden = way !== 'hand' || run.working()
+    const text = stage.querySelector<HTMLElement>('.set-up p')!
+    text.hidden = !begins.hidden
+    if (begins.hidden) return
+    stage.querySelector('.set-up h2')!.textContent = 'What film do you want to make?'
     $('scenes-waiting').textContent = 'Each clip and photo you put in shows here.'
-    $('tl-waiting').textContent = 'Your film is empty. Drop clips, photos and music here.'
+    $('tl-waiting').replaceChildren(...['Words you put over the film', 'Clips and photos, one after another: drop them here', 'Music and sounds'].map((text) => Object.assign(document.createElement('span'), { textContent: text })))
   }
   let last = FIRST // the answers on the first screen
   const showChosen = (start: Start) => {

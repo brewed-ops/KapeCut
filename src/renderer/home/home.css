@@ -41,11 +41,6 @@ body:has(> #home.open) > header :is(#project, #export, #your-crew, #agent-status
 /* A question over Home lies on pictures and names, so it is not see-through in Light and Glass, as .confirm.pack is not. */
 body:has(> #home.open) > .confirm { background: linear-gradient(var(--panel) 0 0), var(--bg); }
 
-#film-menu { position: fixed; inset: auto; min-width: 196px; margin: 0; padding: 6px; border: 1.5px solid var(--frame); border-radius: 12px; background: linear-gradient(var(--panel-2) 0 0), var(--bg); box-shadow: var(--shadow); }
-#film-menu button { display: block; width: 100%; height: var(--control-h); padding: 0 var(--control-pad-x-small); border: 0; border-radius: 8px; background: none; color: var(--text); font: 500 13px/var(--lead-label) var(--sans); text-align: left; white-space: nowrap; cursor: pointer; }
-#film-menu button:focus { background: var(--panel); outline: none; }
-#film-menu button:focus-visible { outline: 1.5px solid var(--accent); outline-offset: -1.5px; }
-#film-menu button[aria-disabled='true'] { color: var(--dim); opacity: 0.6; cursor: default; scale: none; }
 
 /* The way back, beside the logo. A small window has room for the house alone. */
 #go-home { align-self: center; -webkit-app-region: no-drag; display: flex; align-items: center; gap: var(--control-gap); height: var(--control-h); padding: 0 var(--control-pad-x-small); border: 0; border-radius: 8px; background: none; color: var(--muted); font: 500 13px/var(--lead-label) var(--sans); cursor: pointer; }

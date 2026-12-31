@@ -71,11 +71,12 @@ test('Files sits above the Scenes with the Project folder path; Note and Pencil 
     })
     expect(cut).toEqual({ over: true, ellipsis: 'ellipsis', clipped: 'hidden' })
 
-    // The buttons whole inside the ask box, the Scene name whole beside them, no page scroll.
+    // The buttons whole inside the ask box, the clip in sight named by the clock, no page scroll.
     const fits = async () => {
       const [tools, bar] = await Promise.all([page.locator('#mark-tools').boundingBox(), page.locator('#ask-box').boundingBox()])
       expect(tools!.x + tools!.width).toBeLessThanOrEqual(bar!.x + bar!.width)
-      expect(await page.locator('#scene-name').evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true)
+      await page.locator('#clock').hover()
+      expect(await page.locator('#clock').getAttribute('title')).toContain('1 of 3')
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true)
     }
     for (const [id, label, key] of [['note', 'Note', 'N'], ['pen', 'Pencil', 'P']]) {
@@ -154,10 +155,17 @@ test('Files lists the Project with kinds and follows the folder; a file dropped 
     await expect(page.locator('#files-status')).toHaveText('Already in the Project: img/logo.png')
 
     // A row copies the path a Scene names it by.
-    const copy = page.getByRole('button', { name: 'Copy the path img/logo.png' })
+    await page.getByRole('button', { name: 'What to do with img/logo.png' }).click()
+    await page.getByRole('menuitem', { name: 'Copy the path' }).click()
+    await expect.poll(() => app.evaluate(({ clipboard }) => clipboard.readText())).toBe('img/logo.png')
+    await expect(page.locator('#files-status')).toHaveText('Copied img/logo.png')
+    // One that does not go into the film has a button for it alone.
+    writeFileSync(join(dir, 'words.txt'), 'x')
+    await page.locator('#files-all').click()
+    const copy = page.getByRole('button', { name: 'Copy the path words.txt' })
     const copyIcon = await copy.innerHTML()
     await copy.click()
-    await expect.poll(() => app.evaluate(({ clipboard }) => clipboard.readText())).toBe('img/logo.png')
+    await expect.poll(() => app.evaluate(({ clipboard }) => clipboard.readText())).toBe('words.txt')
     await expect.poll(() => copy.innerHTML()).not.toBe(copyIcon) // a check for a moment, then the copy icon again
     await expect.poll(() => copy.innerHTML()).toBe(copyIcon)
   } finally {
@@ -180,10 +188,11 @@ test('audio dragged from Files onto the Timeline lands at the drop Frame and pla
     await expect(page.locator('#drop-at')).toBeHidden()
     await expect.poll(() => audioOf(dir)).toEqual([{ file: 'sub/old.wav', start: 0, volume: 1 }, { file: 'tone.wav', start: 1, volume: 1 }])
     await expect(lane(page, 1).locator('svg path')).toHaveAttribute('d', /L/)
-    // A 9:16 stage over two Audio lanes is at its narrowest (the viewer window fills its column, #66): the Scene name
-    // still shows whole, with the N and P buttons. The small-window case is in the layout test above.
-    await expect(page.locator('#scene-name')).toHaveText('a.html')
-    expect(await page.locator('#scene-name').evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true)
+    // A 9:16 stage over two Audio lanes is at its narrowest (the viewer window fills its column, #66): the clock still
+    // names the Scene, and the N and P buttons show. The small-window case is in the layout test above.
+    await expect(page.locator('#scene-name')).toHaveText('a')
+    await page.locator('#clock').hover()
+    expect(await page.locator('#clock').getAttribute('title')).toContain('a (a.html), 1 of 3')
     await expect(page.locator('#note')).toBeVisible()
     // The name sits above the waveform, not over it.
     const [name, wave] = await boxesOf(page, '#lanes .lane span', '#lanes .lane > svg')

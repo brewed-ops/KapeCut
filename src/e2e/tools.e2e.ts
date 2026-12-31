@@ -76,9 +76,48 @@ for (const size of [{ w: 1920, h: 1080 }, { w: 1080, h: 1920 }])
         await page.setViewportSize({ width, height })
         for (const row of ['#timeline > .titlebar', '#play-row'])
           await expect.poll(() => page.locator(row).evaluate((el) => {
-            const inside = [...el.querySelectorAll('button, input:not(#scrub), #time, #total, #frame-no, #play-state, #scene-name, #scene-count')].filter((b) => b.checkVisibility()).map((b) => ({ id: b.id || b.getAttribute('aria-label'), box: b.getBoundingClientRect() })).filter((b) => b.box.width)
+            const inside = [...el.querySelectorAll('button, input:not(#scrub), #time, #total, #frame-no, #play-state')].filter((b) => b.checkVisibility()).map((b) => ({ id: b.id || b.getAttribute('aria-label'), box: b.getBoundingClientRect() })).filter((b) => b.box.width)
             const [room, by] = [el.getBoundingClientRect(), [...inside].sort((a, b) => a.box.x - b.box.x)]
             return by.filter((b, i) => b.box.right > room.right + 0.5 || (by[i + 1] && b.box.right > by[i + 1].box.x + 0.5)).map((b) => b.id)
           }), { message: `${row} at ${width}` }).toEqual([])
       }
     }))
+
+for (const size of [{ w: 1920, h: 1080 }, { w: 1080, h: 1920 }])
+  test(`${size.w} x ${size.h}: play is in the middle under the picture and the largest, the clock's tip names the clip, and the format opens the film's settings`, () =>
+    withFilm(size, async (page) => {
+      for (const [width, height] of [[1000, 600], [1440, 900], [1920, 1080]]) {
+        await page.setViewportSize({ width, height })
+        await expect.poll(() => page.locator('#play').evaluate((el) => {
+          const [play, row, step] = [el, document.querySelector('#play-row')!, document.querySelector('#fwd')!].map((e) => e.getBoundingClientRect())
+          return Math.abs(play.x + play.width / 2 - row.x - row.width / 2) < 1 && play.width > step.width
+        }), { message: `${width}` }).toBe(true)
+        await expect(page.locator('#format')).toBeInViewport({ ratio: 1 })
+        await expect(page.locator('#full-screen')).toBeInViewport({ ratio: 1 })
+      }
+      await page.locator('#clock').hover()
+      expect(await page.locator('#clock').getAttribute('title')).toContain('a (a.html), 1 of 2')
+      await expect(page.locator('#format')).toHaveText(size.w > size.h ? '16:9' : '9:16')
+      await page.locator('#strips > div').first().click({ position: { x: 30, y: 10 } })
+      await expect(page.locator('#controls-title')).toHaveText('Clip')
+      await page.locator('#format').click()
+      await expect(page.locator('#controls-title')).toHaveText('Film')
+      await expect(page.locator('#controls')).toBeVisible()
+    }))
+
+test('full screen shows the film alone with the row to play it, and Escape leaves; a Scene cannot ask for it', () =>
+  withFilm({ w: 1920, h: 1080 }, async (page) => {
+    const before = (await page.locator('#stage').boundingBox())!
+    expect(await page.locator('#stage iframe').first().evaluate((el: HTMLIFrameElement) => el.contentDocument!.documentElement.requestFullscreen().then(() => 'in', () => 'refused'))).toBe('refused')
+    const button = page.locator('#full-screen')
+    await button.click()
+    await expect(button).toHaveAttribute('aria-pressed', 'true')
+    await expect(page.locator('#ask-box')).toBeHidden()
+    await expect(page.locator('#play')).toBeInViewport({ ratio: 1 })
+    await expect.poll(async () => (await page.locator('#stage').boundingBox())!.width).toBeGreaterThan(before.width * 1.3)
+    await page.locator('#play').click()
+    await expect(page.locator('#play-state')).toHaveText('Playing')
+    await button.click()
+    await expect(button).toHaveAttribute('aria-pressed', 'false')
+    await expect(page.locator('#ask-box')).toBeVisible()
+  }))

@@ -152,16 +152,16 @@ test('the steps: the key is there at once, clips are carried in, all lie in thei
     await expect(page.locator('#crew-layer')).toBeVisible()
     await expect(page.locator('#replay-now .badge')).toHaveText('Replay, crew building')
     await pass(page, 0.8) // the first Scene lies there, as long as it is; the second comes later
-    expect(await clips(page)).toContain('one.html')
-    expect(await clips(page)).not.toContain('two.html')
+    expect(await clips(page)).toContain('one')
+    expect(await clips(page)).not.toContain('two')
     await expect(page.locator('#agent-status [data-face="working"]')).toHaveCSS('opacity', '1')
     await typed(page)
     await expect(page.locator('.replay-code .ln:visible').first()).toContainText('<canvas')
-    await expect(page.locator('.replay-log li').first()).toContainText('cut one.html at 0.00s')
+    await expect(page.locator('.replay-log li').first()).toContainText('cut one at 0.00s')
 
     await pass(page, 7.8) // 8.9 s: the Crew comes together
     expect(await step(page)).toBe('back')
-    expect(await clips(page)).toEqual(['one.html', 'two.html', 'headline', 'headline', 'push in', 'push in', 'amber', 'amber'])
+    expect(await clips(page)).toEqual(['one', 'two', 'headline', 'headline', 'push in', 'push in', 'amber', 'amber'])
     await expect(page.locator('#play-state')).toHaveText('Paused') // and no sound of the film
     expect(await full(page)).toBe(false)
 
@@ -341,7 +341,7 @@ test('going to open another Project ends it, with the window as it was; the next
       await expect(page.locator('#project')).toContainText('Other')
       await expect(button(page)).toBeEnabled({ timeout: 15_000 })
       expect(await step(page)).toBeNull()
-      expect(await clips(page)).toEqual(['only.html'])
+      expect(await clips(page)).toEqual(['only'])
     })
   } finally {
     rmSync(other, { recursive: true, force: true, maxRetries: 10 })
@@ -369,7 +369,7 @@ test('a film without Parts: scenes, code and sound build it', async () => {
       await reach(page, 'build', 3)
       await typed(page)
       await pass(page, 5.9)
-      expect(await clips(page)).toEqual(['one.html', 'two.html'])
+      expect(await clips(page)).toEqual(['one', 'two'])
     },
     { parts: '' },
   )

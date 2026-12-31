@@ -1,3 +1,4 @@
+import { clipName } from '../viewer/clip-name'
 import { $ } from '../dom'
 import { provide, type Command } from '../menus/commands'
 import { inTurn } from '../menus/turn'
@@ -103,7 +104,7 @@ export function wirePace(o: { fps: number; select: Select; strips: HTMLElement; 
     if (!at) return
     o.pause()
     const n = moving().length
-    $('speed-title').textContent = n === 1 ? `Speed of ${fileOf(scenes()[moving()[0]])}` : `Speed of ${n} Scenes`
+    $('speed-title').textContent = n === 1 ? `Speed of ${clipName(scenes()[moving()[0]])}` : `Speed of ${n} Scenes`
     fill()
     pop.showPopover()
     const view = o.scroll.getBoundingClientRect()
@@ -140,11 +141,11 @@ export function wirePace(o: { fps: number; select: Select; strips: HTMLElement; 
     const row = select.rows()[i]
     if (!row) return
     const [entry, file] = [scenes()[i], fileOf(scenes()[i])]
-    if (row.total === undefined) return select.say(`${file} has not opened, so it cannot be held yet`)
+    if (row.total === undefined) return select.say(`${clipName(file)} has not opened, so it cannot be held yet`)
     if (stripOf(entry).hold !== undefined) return select.say('This is a hold already. Drag one of its ends to make it longer or shorter')
     const time = frameAt(select.time(), fps) / fps
     const held = heldAt(entry, row.total, fps, frameAt(time, fps) - frameAt(row.start, fps), HOLD)
-    if (!held) return select.say(`There is nothing left of ${file} to hold here: it got shorter than this piece of it`)
+    if (!held) return select.say(`There is nothing left of ${clipName(file)} to hold here: it got shorter than this piece of it`)
     const next = scenes().flatMap((s, j) => (j === i ? held.strips.map(plainEntry) : [s]))
     select.change('Hold picture', { scenes: next }, [{ at: time, by: HOLD }], { ...NONE, ...only('strip', i + held.hold) })
   }
@@ -175,7 +176,7 @@ export function wirePace(o: { fps: number; select: Select; strips: HTMLElement; 
       const tab = o.strips.children[places[0]] as HTMLElement | undefined
       button.hidden = !tab?.classList.contains('off') || !places.every(isOff)
       if (button.hidden) return
-      button.textContent = places.length === 1 ? `Turn on ${fileOf(scenes()[places[0]])}` : `Turn ${places.length} Scenes on`
+      button.textContent = places.length === 1 ? `Turn on ${clipName(scenes()[places[0]])}` : `Turn ${places.length} Scenes on`
       const [left, width] = [o.scroll.scrollLeft, o.scroll.clientWidth]
       button.style.left = `${Math.max(left, Math.min(tab!.offsetLeft + 6 - button.offsetWidth / 2, left + width - button.offsetWidth - 28))}px`
       button.style.top = `${o.strips.offsetTop + o.strips.offsetHeight + 3}px`

@@ -236,24 +236,25 @@
       <div id="view">
       <section class="window">
         <div id="stage-well" tabindex="-1" role="group" aria-label="Your film"><div class="stage" id="stage"><!-- Two Scenes at once, at a join (#107): viewer/joins.ts --><canvas id="stage-join" aria-hidden="true" hidden></canvas><div class="zone" id="zone" aria-hidden="true" hidden></div><div class="part-stage" id="part-stage" role="group" aria-label="Parts on the Stage" aria-description="The arrow keys move the picked Part by a pixel, with Shift by ten. Enter types its words" hidden></div><div class="marks" id="marks"></div><div class="paused" id="export-paused" role="status" hidden><span class="eyebrow">Exporting</span><p>Preview is paused until it finishes</p></div></div></div>
-        <!-- Under the picture: the time, play, then the clip in sight and its safe zone (main.ts, now/now-ui.ts, zone/zone-ui.ts) -->
+        <!-- Under the picture: the time, play, then its safe zone, shape and full screen (main.ts, zone/zone-ui.ts). What is in sight is in the clock's title: now/now-ui.ts -->
         <div class="titlebar" id="play-row">
-          <span id="clock" hidden><span id="time">0.00s</span><span id="total"></span><span id="frame-no">F 0</span><span id="play-state">Paused</span><span id="replay-state" role="status"></span></span>
+          <span id="clock" hidden><span id="time">0.00s</span><span id="total"></span><span id="frame-no">F 0</span><span id="play-state">Paused</span><span id="replay-state" role="status"></span><span id="sight"><span id="scene-name"></span> <span id="scene-count"></span> <span id="on-screen"></span></span></span>
           <div class="transport" id="transport" hidden>
             <button id="back" aria-label="Previous Frame"><svg data-icon="previous-frame"></svg></button>
             <button id="play" aria-label="Play" title="Play or pause (Space). L plays forward and J backward, each press faster: 2x, 4x, up to 8x. K stops"><svg data-icon="play.play pause.pause"></svg></button>
             <button id="fwd" aria-label="Next Frame"><svg data-icon="next-frame"></svg></button>
-            <!-- one name; aria-pressed says the state (the toggle-button pattern). Shown when the Project has Audio files. -->
-            <button id="mute" aria-label="Mute audio" aria-pressed="false" title="Mute audio (editor only)" hidden><svg data-icon="speaker-0 speaker-1.on speaker-mute.off"></svg></button>
             <input id="scrub" type="range" min="0" value="0" aria-label="Project time" />
           </div>
           <div id="play-end">
-            <span class="eyebrow" id="scene-name"></span>
-            <span id="on-screen"></span>
+            <!-- one name; aria-pressed says the state (the toggle-button pattern). Shown when the Project has Audio files. -->
+            <span class="tools"><button id="mute" aria-label="Mute audio" aria-pressed="false" title="Mute audio (editor only)" hidden><svg data-icon="speaker-0 speaker-1.on speaker-mute.off"></svg></button></span>
             <span class="tools" id="note-tools" hidden>
               <button id="safe-zone" role="switch" aria-checked="false" aria-keyshortcuts="S" title="Safe zone (S): shows what the app you post it on covers. It is never in your video" disabled><i aria-hidden="true"></i><span>Safe zone</span></button>
             </span>
-            <span class="eyebrow" id="scene-count"></span>
+            <span class="tools" id="film-tools">
+              <button id="format" title="The film's shape. Click for its settings"></button>
+              <button id="full-screen" aria-label="Full screen" aria-pressed="false" title="Full screen: the film alone. Escape leaves"><svg data-icon="full-screen"></svg></button>
+            </span>
           </div>
         </div>
         <div id="run-bar" role="group" aria-label="Your AI" hidden>
@@ -314,7 +315,7 @@
       </section>
       <!-- The controls of what is picked, and of the film while nothing is: controls/controls-ui.ts, controls/controls.css. The way to what the Crew has is Your Crew -->
       <section class="window" id="controls" aria-label="Controls" data-tab="Controls">
-        <div class="titlebar"><span class="title" id="controls-title">Film</span></div>
+        <div class="titlebar"><span class="title" id="controls-title">Film</span><button type="button" class="more" id="controls-more" aria-haspopup="menu" aria-label="What can be done with it" title="More" hidden><svg data-icon="more"></svg></button></div>
         <p id="controls-about"><b id="controls-name"></b><span id="controls-meta"></span></p>
         <div id="controls-pages" role="tablist" aria-label="Controls of the clip" hidden></div>
         <div id="controls-body" hidden></div>

@@ -51,13 +51,13 @@ test('click, Shift, Mod, a drag around things, Select all and Escape; it is read
   withFilm(async (page) => {
     await strip(page, 1).click()
     await isPicked(page, [1], [], '1 Scene selected')
-    await expect(page.locator('#scene-name')).toHaveText('b.html') // a click still goes there
+    await expect(page.locator('#scene-name')).toHaveText('b') // a click still goes there
     await strip(page, 3).click({ modifiers: ['Shift'] })
     await isPicked(page, [1, 2, 3], [], '3 Scenes selected')
     await strip(page, 2).click({ modifiers: ['ControlOrMeta'] })
     await lane(page, 1).click({ modifiers: ['ControlOrMeta'] })
     await isPicked(page, [1, 3], [1], '2 Scenes and 1 sound selected')
-    await expect(page.locator('#scene-name')).toHaveText('b.html') // adding to it moves nothing
+    await expect(page.locator('#scene-name')).toHaveText('b') // adding to it moves nothing
     await page.keyboard.press('ArrowRight')
     await expect(page.locator('#frame-no')).not.toHaveText('F 45')
     await page.keyboard.press('Escape')
@@ -290,18 +290,18 @@ test('a removed Strip leaves its page: the Scenes grid has it as not in the film
     await expect(page.locator('#spare-scenes')).toBeHidden()
     await pick(page, 'Edit', 'Redo Remove Scene')
     await seek(page, 0)
-    await spares.getByRole('button', { name: 'Put b.html back in the film' }).click()
+    await spares.getByRole('button', { name: 'Put b back in the film' }).click()
     await expect.poll(() => read(dir).scenes).toEqual(['b.html', 'a.html', 'c.html', 'd.html'])
     await isPicked(page, [0], [], '1 Scene selected')
     await expect(page.locator('#spare-scenes')).toBeHidden()
 
     await page.keyboard.press('Delete')
-    await spares.getByRole('button', { name: 'Delete Scene b.html' }).click()
+    await spares.getByRole('button', { name: 'Delete Scene b' }).click()
     const confirm = page.getByRole('dialog', { name: 'Delete Scene' })
-    await expect(confirm).toContainText('Delete b.html and its 2 Notes?')
+    await expect(confirm).toContainText('Delete b and its 2 Notes?')
     await confirm.getByRole('button', { name: 'Cancel' }).click()
     expect(existsSync(join(dir, 'b.html'))).toBe(true) // unchanged
-    await spares.getByRole('button', { name: 'Delete Scene b.html' }).click()
+    await spares.getByRole('button', { name: 'Delete Scene b' }).click()
     await confirm.getByRole('button', { name: 'Delete', exact: true }).click()
     await expect(confirm).toBeHidden()
     await expect(page.locator('#spare-scenes')).toBeHidden()
@@ -315,7 +315,7 @@ test('deleting a Scene the film shows in another place too keeps its page and No
   withFilm(async (page, dir) => {
     await page.locator('#scene-list > li').nth(1).hover()
     await page.locator('#scene-list > li').nth(1).locator('.del').click()
-    await expect(page.locator('#delete-scene')).toContainText('Take b.html out of the film here?')
+    await expect(page.locator('#delete-scene')).toContainText('Take b out of the film here?')
     await expect(page.locator('#delete-scene')).toContainText('Undo brings it back')
     await page.locator('#delete-scene-ok').click()
     await expect.poll(() => read(dir).scenes).toEqual(['a.html', 'b.html'])
@@ -335,6 +335,7 @@ test('copying text stays copying text, in a field and marked in the window, and 
     const count = () => app.evaluate(() => { const { copies, reads } = globalThis as unknown as { copies: number; reads: number }; return [copies, reads] })
     await page.keyboard.press('ControlOrMeta+v') // nothing copied here yet
     await strip(page, 1).click()
+    await page.locator('#files-all').click() // the folder's path stands over every file
     await page.locator('#files-path').evaluate((el) => getSelection()!.selectAllChildren(el))
     await page.keyboard.press('ControlOrMeta+c')
     await expect.poll(count).toEqual([1, 0])
@@ -381,7 +382,7 @@ test("the Agent saves another list: what is picked stays on the same thing, what
     const { rmSync } = await import('node:fs')
     rmSync(join(dir, 'b.html'))
     await page.keyboard.press('ControlOrMeta+v')
-    await expect(page.locator('#files-status')).toContainText('Not pasted: b.html is no longer in the Project folder')
+    await expect(page.locator('#files-status')).toContainText('Not pasted: b is no longer in the Project folder')
     expect(read(dir).scenes).toEqual(['c.html', 'a.html'])
   }))
 

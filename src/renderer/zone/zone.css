@@ -25,10 +25,14 @@
 #zone-platforms:empty { display: none; }
 #zone-pop p { margin: 0; color: var(--muted); font-size: 12px; line-height: var(--lead-dense); }
 
-/* The tall window's row under the picture: no room for an app's name or the count, so the Scene's name and what is on now stay whole. */
+/* The tall window's row under the picture: the switch alone, its words are in its title. */
 @container (width < 520px) {
-  :is(#scene-count, #scene-name) { display: none; } /* the Timeline shows both */
+  #safe-zone span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  #play-end .tools button { padding-inline: 5px; }
 }
 @container (width < 400px) {
-  #note-tools button { padding-inline: 5px; }
+  #play-row { gap: 2px; }
+  #play-row .transport, #play-end { gap: 2px; }
+  #play-end .tools { gap: 0; }
+  #play-end .tools button { padding-inline: 2px; }
 }

@@ -51,7 +51,7 @@ try {
     await theme(name)
     await more()
     await shoot(`menu${end}`)
-    await page.locator('#film-menu').getByText('Delete...').click()
+    await page.locator('#act-menu').getByText('Delete...').click()
     await page.locator('#delete-film').waitFor()
     await shoot(`delete${end}`)
     await page.locator('#delete-film-cancel').click()

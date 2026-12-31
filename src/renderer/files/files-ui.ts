@@ -1,3 +1,4 @@
+import { clickAt, showActs } from '../menus/act-menu'
 import { kapecut } from '../bridge'
 import { $, errorText, HOLD } from '../dom'
 import { icon, type IconName } from '../icons'
@@ -58,7 +59,7 @@ const whereOf = (e: { shiftKey: boolean; altKey: boolean }): Where => (e.altKey 
  * Scene or project.json names it by); an audio tile drags onto the Timeline, or its + button (the keyboard's way)
  * places it at the playhead.
  * Files dropped on the window are copied in by main; the watcher's events call refresh.
- * put: clips and photos go into the film too (ADR 0031). Several are picked by a click with Shift or Mod, and go in together, in the order they were picked.
+ * put: clips, photos and sounds go into the film (ADR 0031): a click puts one in at the playhead. Several are picked by a click with Shift or Mod, and go in together, in the order they were picked.
  * `dir`, the Project folder, shows under the title. spare: which of these files are Scene pages that are not in the film: the
  * Scenes grid lists those too. changed: the file just saved. It hears of every new list.
  */
@@ -185,6 +186,11 @@ export function wireFiles(opts: { dir: string; scenes: () => string[]; audio: ()
   }
   /** What a press on this one means: all that are picked when it is one of them, else it alone. */
   const meant = (file: string) => (picked.includes(file) ? picked : [file])
+  const putIn = (file: string, where: Where) => {
+    const files = meant(file)
+    pick([])
+    opts.put!(files, where)
+  }
   const wirePick = (item: HTMLElement, file: string) => {
     item.tabIndex = 0
     item.role = 'group'
@@ -198,11 +204,11 @@ export function wireFiles(opts: { dir: string; scenes: () => string[]; audio: ()
         const run = at < last ? all.slice(at, last).reverse() : all.slice(last + 1, at + 1)
         pick([...picked, ...run.filter((f) => !picked.includes(f))])
       } else if (e.metaKey || e.ctrlKey) pick(picked.includes(file) ? picked.filter((f) => f !== file) : [...picked, file])
-      else pick([file])
+      else putIn(file, whereOf(e))
     })
     item.addEventListener('keydown', (e) => {
       if (e.target !== item) return
-      if (e.key === 'Enter') opts.put!(meant(file), whereOf(e))
+      if (e.key === 'Enter') putIn(file, whereOf(e))
       else if (e.key === ' ') pick(picked.includes(file) ? picked.filter((f) => f !== file) : [...picked, file])
       else if (e.key === 'Escape' && picked.length) pick([])
       else return
@@ -212,13 +218,14 @@ export function wireFiles(opts: { dir: string; scenes: () => string[]; audio: ()
   }
   const row = (file: string) => {
     const kind = fileKind(file)
+    const opens = !!opts.put && goes(file) // its menu has the path; a file that goes nowhere has the path alone
     const item = document.createElement('li')
     item.dataset.file = file
     item.dataset.kind = kind // the Sound tab has only those (panels.css)
     item.title = file
     // A picture's tile is a square with no room for a name, from the start, so it does not change size as it loads.
     item.classList.toggle('picture', kind === 'image' || kind === 'video')
-    item.innerHTML = `<span class="pic">${kindIcon(file, kind)}</span><span class="name"><span class="folder"></span></span><span class="kind">${kind}</span><button class="copy">${icon('copy')}</button>`
+    item.innerHTML = `<span class="pic">${kindIcon(file, kind)}</span><span class="name"><span class="folder"></span></span><span class="kind">${kind}</span><button class="copy">${icon(opens ? 'more' : 'copy')}</button>`
     // The folder is only for screen readers and the tooltip: the tile has room for the file's own name.
     const own = file.lastIndexOf('/') + 1
     item.querySelector('.folder')!.textContent = file.slice(0, own)
@@ -226,23 +233,36 @@ export function wireFiles(opts: { dir: string; scenes: () => string[]; audio: ()
     const cut = Math.max(own, file.length - 6)
     for (const part of [file.slice(own, cut), file.slice(cut)]) item.querySelector('.name')!.append(Object.assign(document.createElement('span'), { className: 'part', textContent: part }))
     const copy = item.querySelector('button')!
-    copy.setAttribute('aria-label', `Copy the path ${file}`)
-    copy.title = 'Copy the path, for a Scene to use'
+    copy.setAttribute('aria-label', opens ? `What to do with ${file}` : `Copy the path ${file}`)
+    copy.title = opens ? 'More' : 'Copy the path, for a Scene to use'
     let copied: ReturnType<typeof setTimeout> | undefined // the check shows for HOLD, then the copy icon is back
     const copiedNow = () => {
       say(`Copied ${file}`)
+      if (opens) return
       copy.innerHTML = icon('copy-checkmark')
       clearTimeout(copied)
       copied = setTimeout(() => (copy.innerHTML = icon('copy')), HOLD)
     }
-    copy.addEventListener('click', () => kapecut.clipboard.write(file).then(copiedNow, (e) => say(errorText(e))))
-    if (opts.put && goes(file)) wirePick(item, file)
-    if (kind === 'audio' || (opts.put && goes(file))) {
+    const copyPath = () => kapecut.clipboard.write(file).then(copiedNow, (e) => say(errorText(e)))
+    if (opens) {
+      wirePick(item, file)
+      copy.setAttribute('aria-haspopup', 'menu')
+      const show = (from: HTMLElement, at?: { x: number; y: number }) =>
+        showActs(file, [
+          { label: 'Add at the playhead', run: () => putIn(file, 'here'), keys: 'Enter' },
+          { label: 'Add at the end', run: () => putIn(file, 'end'), keys: 'Shift Enter' },
+          ...(kind === 'audio' ? [] : [{ label: 'Add on top of the film', run: () => putIn(file, 'over'), keys: 'Alt Enter' }]),
+          { label: 'Copy the path', run: copyPath },
+        ], from, at)
+      copy.addEventListener('click', () => show(copy))
+      item.addEventListener('contextmenu', (e) => (e.preventDefault(), show(item, clickAt(e))))
+    } else copy.addEventListener('click', copyPath)
+    if (kind === 'audio' || opens) {
       const place = item.appendChild(Object.assign(document.createElement('button'), { className: 'place', innerHTML: icon('add'), title: opts.put ? kind === 'audio' ? 'Put into the film at the playhead. With Shift: at the end' : `Put into the film at the playhead. With Shift: at the end. With ${ALT}: over the film` : 'Add at the playhead' }))
       place.setAttribute('aria-label', `Add ${file} to the Timeline at the playhead`)
-      place.addEventListener('click', (e) => (opts.put ? opts.put(meant(file), whereOf(e)) : opts.place(file)))
+      place.addEventListener('click', (e) => (opts.put ? putIn(file, whereOf(e)) : opts.place(file)))
       item.draggable = true
-      item.title = `Drag ${file} onto the Timeline`
+      item.title = opens ? `${file}\nClick to add it at the playhead, or drag it onto the Timeline` : `Drag ${file} onto the Timeline`
       item.addEventListener('dragstart', (e) => {
         const files = meant(file)
         if (files.length > 1 || kind !== 'audio') e.dataTransfer?.setData(OWN_FILES_TYPE, JSON.stringify(files))

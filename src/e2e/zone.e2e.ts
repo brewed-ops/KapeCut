@@ -159,7 +159,7 @@ test('the zone lies on the picture, and its switch fits the title row, at every 
       const [row, tool] = [(await page.locator('#view .titlebar').boundingBox())!, (await toggle(page).boundingBox())!]
       expect(tool.x + tool.width).toBeLessThanOrEqual(row.x + row.width)
       expect(await page.locator('#view .titlebar').evaluate((el) => el.scrollWidth <= el.clientWidth), `${width}`).toBe(true)
-      expect(await page.locator('#scene-name').evaluate((el) => el.scrollWidth <= el.clientWidth), `${width}`).toBe(true)
+      await expect(page.locator('#full-screen')).toBeInViewport({ ratio: 1 })
       // The list of apps: whole across, and what does not fit under it can be scrolled to.
       expect(await page.locator('#controls').evaluate((el) => el.scrollWidth <= el.clientWidth), `${width}`).toBe(true)
       expect(await posting(page).locator('label').evaluateAll((all) => all.filter((el) => el.getClientRects().length !== 1 || el.scrollWidth > el.clientWidth).map((el) => el.textContent)), `${width}`).toEqual([])

@@ -5,7 +5,7 @@ import { menusChanged, provide } from '../menus/commands'
 import { inTurn } from '../menus/turn'
 import type { FilmPart } from '../viewer/parts'
 import type { Size } from '../viewer/project'
-import { covered, freeArea, freeOutline, isNineSixteen, PLATFORMS, readPlatforms, type PlatformId } from './zone'
+import { covered, freeArea, freeOutline, isNineSixteen, PLATFORMS, readPlatforms, ratioOf, type PlatformId } from './zone'
 
 const SVG = 'http://www.w3.org/2000/svg'
 
@@ -78,8 +78,7 @@ export function wireZone(o: { size: Size; platforms(): readonly PlatformId[]; pi
   showing.label.className = 'show'
   if (fits) list.append(...ticks.map((t) => t.label), showing.label)
   else {
-    const shape = w === h ? '1:1' : Math.abs(w / h - 16 / 9) < 0.005 ? '16:9' : `${w} x ${h}`
-    $('zone-why').textContent = `This film is ${shape}. Safe zones are for 9:16 films, which these apps show full screen under their buttons and captions.`
+    $('zone-why').textContent = `This film is ${ratioOf({ w, h })}. Safe zones are for 9:16 films, which these apps show full screen under their buttons and captions.`
   }
 
   power.addEventListener('click', flip)
