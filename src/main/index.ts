@@ -666,7 +666,7 @@ app.whenReady().then(async () => {
     tell: (p) => tell(contents, 'connect:progress', p),
     done: () => hidden || win.isDestroyed() || (win.show(), app.focus({ steal: true })),
   })
-  win.webContents.on('did-navigate', () => (voiceWindow.close(), void connecting?.stop())) // its dialog went with the page
+  // A page that loads anew closes no key window and ends no sign-in: the user may be typing there, and main keeps what comes of it.
   home = handleHome({
     win,
     recent,
