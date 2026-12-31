@@ -73,7 +73,7 @@ let show: (opening: () => Promise<FoundPack | null>) => Promise<void>
 
 /** The button that installs a pack, in host. installed: hears of each new Template, by its id, from this button, another one or a drop. */
 export function offerPack(host: HTMLElement, installed: (id: string) => unknown) {
-  const button = Object.assign(document.createElement('button'), { className: 'own-entry', innerHTML: `${icon('arrow-down-to-line')}<b>Install a pack</b><span>A look somebody sent you, as one file.</span>` })
+  const button = Object.assign(document.createElement('button'), { className: 'own-entry pack-entry', innerHTML: `${icon('arrow-down-to-line')}<b>Install a pack</b><span>A look somebody sent you, as one file.</span>` })
   button.addEventListener('click', () => void show(() => kapecut.packs.choose()))
   host.append(button)
   heard.add(installed)

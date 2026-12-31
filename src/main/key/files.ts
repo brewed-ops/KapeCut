@@ -59,7 +59,8 @@ export function fileTools(o: { project: string; reads: string[]; sees: () => boo
     } catch {
       throw new Wrong(`${name} cannot be opened.`)
     }
-    if (!open(o.project, o.reads, file, write) || !open(o.project, o.reads, real, write)) throw new Wrong(`${name} is closed to you: ${write ? 'you write' : 'you work'} in the film folder only, without its hidden files.`)
+    // Where it really is decides, as Windows has short names for the same folder (C:\Users\SOMEBO~1). In the Project the name it was asked by counts too: no hidden one.
+    if ((inside(o.project, file) && !open(o.project, o.reads, file, write)) || !open(o.project, o.reads, real, write)) throw new Wrong(`${name} is closed to you: ${write ? 'you write' : 'you work'} in the film folder only, without its hidden files.`)
     return real
   }
   const shown = (file: string) => (inside(o.project, file) ? path.relative(o.project, file) : file).replaceAll('\\', '/')

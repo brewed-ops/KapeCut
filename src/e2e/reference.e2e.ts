@@ -70,7 +70,7 @@ test('on the style screen: a dropped video becomes stills, the prompt, a sample 
   try {
     await startWithoutStyle(page) // "Use my own AI program": only there a look of one's own is a prompt to copy (#122)
     await pick(page, 'File', 'New from template...')
-    const entry = page.locator('#pick .own-entry:visible')
+    const entry = page.locator('#pick .own-entry:not(.pack-entry):visible')
     await expect(entry).toBeVisible({ timeout: 15_000 })
     await drop(page, entry, [video])
     await expect(own(page).locator('#own-title')).toContainText('ready for your AI', { timeout: 15_000 })
@@ -159,7 +159,7 @@ test('in the Templates tab of a film with a Style: a wrong file says so, the old
     await expect(page.locator('#scene-list > li')).toHaveCount(1)
 
     // The stills stay until they are removed.
-    await tab.locator('.own-entry').click()
+    await tab.locator('.own-entry:not(.pack-entry)').click()
     await own(page).getByRole('button', { name: 'Remove the stills' }).click()
     await expect(own(page).locator('#own-title')).toHaveText('Use a look you like.')
     expect(existsSync(join(dir, '.kapecut', 'reference'))).toBe(false)
@@ -179,7 +179,7 @@ test('picked from the dialog, a long video can be cancelled and leaves nothing; 
     await answer(app, long)
     await startWithoutStyle(page) // "Use my own AI program": only there a look of one's own is a prompt to copy (#122)
     await pick(page, 'File', 'New from template...')
-    await page.locator('#pick .own-entry:visible').click({ timeout: 15_000 })
+    await page.locator('#pick .own-entry:not(.pack-entry):visible').click({ timeout: 15_000 })
     await own(page).getByRole('button', { name: 'Choose a file' }).click()
     await expect.poll(() => page.locator('#own-progress').evaluate((p: HTMLProgressElement) => p.value)).toBeGreaterThan(0)
     await own(page).getByRole('button', { name: 'Cancel' }).click()

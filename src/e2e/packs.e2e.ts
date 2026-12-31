@@ -201,7 +201,7 @@ test('the pages of an evil pack do not run on the card or the wall; in a film th
 
     writeFileSync(join(dir, 'one.html'), readFileSync(join(dir, 'style/examples/scene-1.html'), 'utf8').replaceAll('src="../', 'src="style/'))
     writeFileSync(join(dir, 'project.json'), JSON.stringify({ size: { w: 1080, h: 1920 }, fps: 30, scenes: ['one.html'] }))
-    await expect.poll(ran, { timeout: 15_000 }).toBe(true) // it does run, as any Scene
+    await expect.poll(() => ran().catch(() => false), { timeout: 15_000 }).toBe(true) // it does run, as any Scene; the page loads anew for the film's size
     const got = await page.locator('iframe[data-scene="one.html"]').evaluate(async (f: HTMLIFrameElement) => {
       const w = f.contentWindow as unknown as { tried: Promise<void>; got: Record<string, unknown> }
       await w.tried

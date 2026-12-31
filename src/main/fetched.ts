@@ -176,7 +176,15 @@ export function fetched(o: Net & {
       // Another KapeCut may have been quicker.
       if (await o.whole(dir)) return
       await clear(dir)
-      await move(made, dir)
+      // A virus scanner on Windows holds new programs of this size for longer than the second move() waits.
+      for (let i = 0; ; i++) {
+        try {
+          await move(made, dir)
+          break
+        } catch (e) {
+          if (i >= 20 || stop.aborted || process.platform !== 'win32' || troubleOf(e) !== 'blocked') throw e
+        }
+      }
     } catch (e) {
       stays = !!o.goesOn && (stop.aborted || troubleOf(e) === 'offline')
       throw e
