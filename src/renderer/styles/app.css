@@ -544,7 +544,6 @@ body:has(> #setup:not([hidden])) > :is(main, section) { visibility: hidden; } /*
 .notes .acts button { height: var(--control-h-small); }
 .pop button:focus-visible, .notes button:focus-visible, #setup-list button:focus-visible, #setup-prompt:focus-visible, #footage-stop:focus-visible { outline: 1.5px solid var(--accent); outline-offset: 2px; }
 
-.notes .titlebar .file { margin-left: auto; color: var(--dim); }
 .notes > p { margin: 0; padding: 8px 10px 0; color: var(--muted); font-size: 13px; line-height: var(--lead-dense); }
 .notes > p b { color: var(--text); }
 #notes-status:empty { display: none; }
@@ -573,7 +572,7 @@ body:has(> #setup:not([hidden])) > :is(main, section) { visibility: hidden; } /*
 .notes .acts { display: flex; gap: var(--control-gap); padding: 0 6px 7px 36px; }
 
 /* The narrowest Notes (a 1000 px window): the three buttons fit in words alone. */
-.notes { container-type: inline-size; }
+.notes { position: relative; container-type: inline-size; }
 @container (max-width: 290px) {
   .notes .acts { padding-left: 8px; }
   .notes .acts .ico { display: none; }
@@ -607,11 +606,9 @@ body:has(> #setup:not([hidden])) > :is(main, section) { visibility: hidden; } /*
 
 /* Feedback (#79): the Note just added grows into the list from its number, a Note set done gets its check popped in,
    and Copy Prompt swaps its icon for a check while it reads "Copied". Each beside a text that says so. */
-/* A Note's news shows for a moment in place of "notes.json", so no list below it moves */
-#notes-told:not(:empty) { margin-left: auto; color: var(--accent); } /* empty: no width, still a live region */
-#notes-told:not(:empty) + .file { display: none; }
-body[data-ours] :is(.notes .titlebar .file, #copy-prompt .icon) { display: none; } /* for who runs a program beside KapeCut */
-body[data-ours] #notes-told { margin-left: auto; }
+/* A Note's news lies over the list for a moment, so nothing below it moves and the tabs keep their row */
+#notes-told:not(:empty) { position: absolute; z-index: 1; top: calc(var(--title-h) + 2px); right: 9px; max-width: calc(100% - 18px); padding: 3px 7px; border-radius: 4px; background: var(--panel-2); color: var(--accent); } /* empty: no width, still a live region */
+body[data-ours] #copy-prompt .icon { display: none; } /* for who runs a program beside KapeCut */
 #copy-prompt .ok, #copy-prompt.copied .icon { display: none; }
 #copy-prompt.copied .ok { display: block; }
 #note-list li.fresh { transform-origin: left top; } /* its number's corner */

@@ -20,7 +20,7 @@ async function withFilm(size: { w: number; h: number }, run: (page: Page) => Pro
     rmSync(dir, { recursive: true, force: true })
   }
 }
-const edge = (page: Page, name: string) => page.locator(`.edge[data-edge="${name}"]`)
+const edge = (page: Page, name: string) => page.locator(`.panel-edge[data-edge="${name}"]`)
 const box = async (page: Page, at: string) => (await page.locator(at).boundingBox())!
 async function pull(page: Page, name: string, dx: number, dy: number) {
   const b = (await edge(page, name).boundingBox())!

@@ -273,7 +273,7 @@ export function wireFiles(opts: { dir: string; scenes: () => string[]; audio: ()
     return item
   }
   const choose = () => kapecut.files.choose().then((m) => (m && say(m), refresh()), (e) => say(errorText(e)))
-  for (const id of ['files-add', 'sound-add']) $(id).addEventListener('click', choose)
+  for (const id of ['files-add', 'files-first', 'sound-add']) $(id).addEventListener('click', choose)
   $('sound-voice').addEventListener('click', () => runCommand('voice'))
   provide({ 'add-files': { run: choose } })
 

@@ -46,7 +46,7 @@ export function wireSizes() {
     keep({ ...rest, [name]: Math.round(Math.max(least, Math.min(size, most))) })
   }
   for (const [name, { label, grows }] of Object.entries(EDGES) as [Name, (typeof EDGES)[Name]][]) {
-    const edge = Object.assign(document.createElement('div'), { className: 'edge', tabIndex: 0, role: 'separator', ariaLabel: label, title: `${label}: pull to size, double click to put it back` })
+    const edge = Object.assign(document.createElement('div'), { className: 'panel-edge', tabIndex: 0, role: 'separator', ariaLabel: label, title: `${label}: pull to size, double click to put it back` })
     edge.dataset.edge = name
     edge.ariaOrientation = name === 'timeline' ? 'horizontal' : 'vertical'
     main.append(edge)

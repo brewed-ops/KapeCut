@@ -51,6 +51,7 @@
   /* Control sizes (#71): every button, select, pill and input reads its height, padding, gap, icon and label size here, so a size change is one edit. */
   --control-h: 28px; /* labelled controls */
   --control-h-export: 32px;
+  --control-h-play: 32px; /* the one that is pressed most, in the middle under the picture */
   --control-h-icon: 26px; /* icon-only, square */
   --control-h-small: 22px; /* in-row buttons: Library tiles, list filters, a Note's actions */
   --control-h-tile: 14px; /* a Scene tile's trash: in its corner, clear of its middle */

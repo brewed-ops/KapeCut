@@ -65,7 +65,7 @@ What a cursor does (#118) is in its tag, beside its name, in the same type: at m
 - In a Replay build no arrow flies for show (ADR 0026): each does one thing the film has, in the hand of the member whose work it is, then the next, or it goes home. What it gives a Part on the Stage is drawn as a
   thin line in its member's colour, with the true number beside it. At most a dozen write code at once: more in one panel is a heap.
 - What is fast in a Replay build is smeared along its way. What is slow is sharp.
-- That it is a replay is said in the Stage's title row, never over the picture, whose first line is often a big title.
+- That it is a replay is said beside the clock under the picture, never over the picture, whose first line is often a big title.
 - The Crew's sounds are short, round and small: pops, clicks, ticks, air. No boom, no sub bass, no long whoosh. Each is on its picture and on its side.
 
 ## Selection

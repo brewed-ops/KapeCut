@@ -79,6 +79,7 @@ test('the Library shows a picture of images and videos, the wave of audio, an ic
     await expect.poll(() => colour(tile(page, 'film.mp4'))).toBe('001')
     await expect(tile(page, 'red.png')).toHaveAttribute('title', /red\.png/)
     await expect(tile(page, 'tone.wav').locator('.pic path')).toHaveAttribute('d', /L/)
+    await tile(page, 'tone.wav').scrollIntoViewIfNeeded()
     await expect(tile(page, 'tone.wav').locator('.name')).toBeInViewport()
     // A picture that cannot be drawn says what it is, as any other file does.
     for (const f of ['brief.pdf', 'broken.png']) {

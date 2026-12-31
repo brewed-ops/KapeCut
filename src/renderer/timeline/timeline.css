@@ -34,10 +34,11 @@
 #zoom-slider:focus-visible { outline: 1.5px solid var(--accent); outline-offset: 2px; border-radius: 3px; }
 /* Under the picture: the time at the left, play in the middle and largest, the safe zone, the shape and full screen at the right. */
 #play-row { gap: 6px; height: 38px; }
-#play-row .transport { flex: none; margin: 0; gap: 8px; }
-#play-row #play { width: 32px; height: 32px; border-radius: 50%; background: var(--panel-2); color: var(--text); }
+#play-row .transport { flex: none; margin: 0; }
+#play-row #play { width: var(--control-h-play); height: var(--control-h-play); border-radius: 50%; background: var(--panel-2); color: var(--text); }
 #play-row #play:not(:disabled):hover { background: var(--frame); }
 #play-row .tools { margin: 0; }
+#play-end :is(#mute, #full-screen) { width: var(--control-h-icon); height: var(--control-h-icon); padding: 0; justify-content: center; }
 #clock, #play-end { flex: 1 1 0; }
 #play-end { min-width: 0; display: flex; align-items: center; justify-content: flex-end; gap: var(--control-gap); }
 #format { font-family: var(--mono); }

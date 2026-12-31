@@ -281,6 +281,7 @@ test('a changed Part has a mark, and goes back to the values of its Scene', () =
     writeFileSync(join(dir, 'edits.json'), JSON.stringify({ version: 1, scenes: { 'a.html': { card: { from: 1.5, glow: 3 }, lost: { x: 1 } } } }))
     await expect(clip(page, 'card')).toHaveClass(/edited/)
     await expect(clip(page, 'card')).toHaveAttribute('aria-description', 'changed by hand')
+    await expect(clip(page, 'card')).not.toHaveAttribute('style', /translate/) // a save from outside: the Crew has put it in its new place
     await hold(page, 'card', 1)
     await page.mouse.up()
     await expect.poll(() => edits(dir)).toEqual({ card: { from: 2.5, to: 3, glow: 3 }, lost: { x: 1 } })
@@ -410,8 +411,8 @@ test('a Part and a sound picked together move together, whichever is dragged, as
     await back()
 
     // By the sound: as far as the first of them goes, here the sound
-    const b = await boxOf(lane(0))
     const pull = async (by: number) => {
+      const b = await boxOf(lane(0)) // each time: a Lane that needed a row less may have scrolled it
       await page.mouse.move(b.x + 12, b.y + b.height - 5)
       await page.mouse.down()
       await page.mouse.move(b.x + 12 + by * px + 2, b.y + b.height - 5, { steps: 6 })

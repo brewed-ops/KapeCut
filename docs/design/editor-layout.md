@@ -1,94 +1,66 @@
 # Editor layout (the agent editor, #65)
 
-Replaces the layout approved on 2026-11-22 and the grid, left column and header of
+Replaces the layout approved on 2026-11-22, the first grid of #65, and the grid, left column and header of
 [claude-connect.md](claude-connect.md). The reference is the prototype on branch `prototype/agent-editor`: open its
 `editor.html` and switch Film between 16:9 and 9:16. It is throwaway code: copy the feel and the numbers, not the code.
 Its numbers are at a 1440 x 900 screen, where its own 38 px strip at the foot leaves the window 862 px.
 
-Both windows and the small ones are built (#68, #70). A panel with nothing to show takes no room. While the film has no Parts, Code (#71)
-has the height of the Stage, in the tall window Motion's column is gone, and Notes has its whole column.
-Before a Project is open the Stage is alone and says what to do first.
+A panel with nothing to show takes no room. Before a Project is open the picture's place is alone and says what to do first.
 
 The film's size picks the window by itself: 9:16 (any film taller than wide) gets the tall one, 16:9 and 1:1
 the wide one. A new size in project.json reloads the page into the other window at the same Project time.
 
-## Both windows
+## Every window
 
-- Header, 40 px: logo, the File, Edit, Scene, Sound and Crew menus, Project name. On the right the Crew dock (eight
-  dots) with its status, then Export in amber.
-- Panels sit 5 px apart, 8 px from the window's edge: thin `--frame` line, 6 px corners, a 26 px title row with a small
-  mono title. No three-dot title bar.
-- **Library** column, 154 px: Library tiles, 4 across (a tile that shows a name is two wide), then the Scenes grid. The
-  current Scene has a `--text` outline, a broken one a dashed amber frame.
-- **Templates** (#83) is a tab beside the Library: the Style's name, search and kinds, the wall two tiles across, and the picked one
-  with its button at the foot. In front it takes the room the Library leaves to the Scenes; under 760 px high it takes the Scenes' too.
-- **Effects** (ADR 0032) is the third tab there, on a second row of names: Transitions, Effects and Colour, a search, the tiles two across, and what is on the
-  picked cut or Scene with its sliders at the foot. In front it takes the Scenes' room. The tiles are pictures of the user's own film and move while the pointer or
-  the focus is in the tab; with Reduce motion they stand still.
-- **Stage**: the title row names what is on screen now (Scene and last two Parts, the newest first, each with its Lane dot). The picture is
-  fitted and centred.
-- **Timeline**, 252 px: a 32 px row with the time, transport and Replay build, then the ruler and the Lanes in this
-  order: scenes, layout, type, camera, light, moves, sound. The ruler and playhead are the only scrubber.
-  Between the ruler and the Notes is a row for the markers (#95), there while the film has one; the rows then stand 2 px apart
-  instead of 3, so every Lane still fits. The ruler has the range (#93): a tint with an edge outside
-  each end, and a bar along its top that moves the whole; under the bar the ruler still seeks. Loop stands at the ruler's left, over the
-  Lanes' names, as the title row is full in the tall window.
-  An effect over the film has a block in a row of its own under the markers, there while the film has one, with a line for each that is on at the same time.
-  The Part Lanes (layout, type, camera, light) show once a Scene has Parts; the Parts button beside the zoom hides them.
-  Parts of one Lane that are on together get a row of it each (`timeline/part-rows.ts`, #92): one row is 18 to 24 px, each more adds 15 to 21.
-  The Lane's name is at its first row and stays in view while the Lane scrolls.
+One set of places ([editor-by-hand.md](editor-by-hand.md) says why). Panels sit 5 px apart, 8 px from the window's edge: thin `--frame` line,
+6 px corners.
+
+```
+| tabs, and what the one in front has | picture           | what is picked |
+|                                     | time  play  shape |                |
+|                                     | ask box           |                |
+|--------------------------------------------------------------------------|
+| tools               Replay build                          Parts Snap zoom |
+| Timeline                                                                  |
+```
+
+- **Header**, 40 px: logo, Home, the File, Edit, Clip, Sound and Crew menus, Project name. On the right the Crew's dots, which open Your Crew,
+  how the AI is, then Export in amber.
+- **Left**: the tabs Media, Sound, Words, Effects, Transitions, Captions, Colour, and Templates at the foot. Media has the files that can go into the
+  film, all files on a press, and under them the clips. A click on a tile puts it into the film at the playhead, a drag puts it where it is let go.
+- **Picture**: fitted and centred, over its row: time and length at the left (its tip names the clip in sight and its Parts), play in the middle and
+  largest, then mute, safe zone, the film's shape (opens its settings) and full screen. Under it the ask box, in two rows: the words, then the AI, ideas,
+  Note, Pencil and send.
+- **Right**: the controls of what is picked: a clip (Picture, Speed, Colour, Effects; its Parts are listed under Picture), words, a caption, a sound, a
+  transition, an effect. With nothing picked, the film. Three dots open the same menu as a right click on the Timeline. **Your Crew** takes this place
+  when asked: Code, Motion, Log and Notes as tabs, and Parts for a tall film. The Log comes by itself while the AI makes a whole film and nothing is picked.
+- **Timeline**: Undo, Redo, Split, cut before and after, delete, marker, Replay build, Parts, Snap and the zoom. Rows from the top: ruler with the
+  range, markers, effects over the film, notes, captions, on top, clips, then the Parts of the clips (layout, type, camera, light, moves), then sound. The
+  Parts button puts the clips' Parts away; captions and what is on top stay. A clip pulled along the row goes to another place. Dragging the ruler or
+  free room scrubs.
+  Parts of one Lane that are on together get a row of it each (`timeline/part-rows.ts`, #92). The Lane's name is at its first row and stays in view while the
+  Lane scrolls.
 - **Replay build** (#78): the button, the Crew menu or R empties the window and shows one key. Pressed, the Crew builds the finished film
-  again in 7.6 s whatever its length (press 0.55 s, build 6.2 s, a rest of 0.25 s, back 0.6 s), then it plays. The long playhead line is
-  gone while they work and drops down when they are done. Escape, a save, an Export or another command puts the window back as it was.
-  `replay/replay.ts` says what is on screen when; `replay/replay-ui.ts` draws it.
-- **Crew log** and **Notes** are two tabs of one panel (#76). It opens on Notes when the Project has some; N and P open Notes. When the AI starts the Crew log comes forward,
-  unless Notes are in front: they stay, and a dot on the log's tab says that the AI works.
-- **Code** is read only. **Motion** shows the easing of the current Part, the last one that came in, as a curve; the dot goes
-  along it from the Part's start to its end, as a Part does not say how long its easing takes. With none given it says so.
-  With one Part picked (#103) the panel is about that one and scrolls through its controls: words, place, colour, easing. There is
-  a control only for a value its Scene gives, so none does nothing. The curves are then four tiles, a dot running along each.
-- **A Part on the Stage** (#103): a click takes the smallest box there, a second click the one under it, and the "1 of 3" in its name
+  again in 7.6 s whatever its length (press 0.55 s, build 6.2 s, a rest of 0.25 s, back 0.6 s), then it plays. While the Crew works Code, Motion and
+  the Log are all in sight. Escape, a save, an Export or another command puts the window back as it was. `replay/replay.ts` says what is on screen
+  when; `replay/replay-ui.ts` draws it.
+- **Motion** shows the easing of the current Part, the last one that came in, as a curve; the dot goes along it from the Part's start to its end, as a
+  Part does not say how long its easing takes. With none given it says so.
+- **A Part on the picture** (#103): a click takes the smallest box there, a second click the one under it, and the "1 of 3" in its name
   tag does the same. One picked on the Timeline, or got at from under another, is what a drag takes, whatever lies over it.
-  The arrow keys are the Part's while the Stage has the focus, which a click there gives it, and step Frames otherwise.
+  The arrow keys are the Part's while the picture has the focus, which a click there gives it, and step Frames otherwise.
+- **An empty film** asks what to make, with two cards: say it, or your own clips. A dashed row on the Timeline stands for each thing that goes there.
 
-## Wide: 16:9 and 1:1
-
-```
-| Library | Stage                | Code     |
-| Scenes  |                      |----------|
-| Light   |                      | Motion   |
-|--------------------------------|----------|
-| Timeline                       | Crew log |
-```
-
-Columns 154 px, the rest, 312 px. Code and Motion share the height above the Timeline at 1.18 to 0.92. While a Part is picked
-its controls need more room: 0.62 to 1.48. Scenes grid 3
-across. The Light swatches sit at the foot of the Library column.
-
-## Tall: 9:16
-
-```
-| Library | Parts    | Code      | Motion | Stage |
-| Scenes  |----------|           | Light  |       |
-|         | Crew log |           |        |       |
-|------------------------------------------|       |
-| Timeline                                 |       |
-```
-
-Columns 154 px, 0.9 share, 1.25 share, 224 px, then the Stage at the window's full height under the header, as wide as
-its picture needs and at most 36% of the window. Parts and Crew log share their column at 1 to 1.2. **Parts** lists the
-current Scene's Parts with their start times; only this window has it. Scenes grid 5 across, each tile 9:16. The Light
-swatches sit under Motion.
+A **tall film** has its picture at the right over the window's full height, as wide as it needs and at most 36% of the window. What is picked stands
+between it and the tabs, and the Timeline under those two.
 
 ## Sizes
 
-- At 1440 x 900 the Timeline shows every Lane without scrolling. With more Audio files, or Lanes of several rows, it scrolls, and the ruler and
-  Scene strips scroll with the Lanes: a sticky ruler would show Lanes through Light and Glass's see-through panels.
-- The Library and the Scenes grid scroll when full.
-- Below 1200 px wide the side panels (Parts, Code, Words, Captions, Motion, Crew log, Notes) share one column as tabs, in two rows when they do not fit in one: right of the Stage at
-  the window's full height in the wide window (280 px), between the Library and the Stage in the tall one. N brings Notes
-  forward.
-- The smallest window is 1000 x 600. The Stage, the transport and at least three Lanes stay usable there.
+- The left column is 23.6% of the window (252 to 400 px), the right 20.6% (240 to 312), the Timeline 252, 300 or 340 px by the window's height. Each edge
+  can be pulled (`panels/sizes.ts`): least 240, 224 and 150 px, and the picture keeps 300. Kept for the next start; Crew > Put the panels back.
+- In a window under 700 px high a wide film's picture gets the height its width asks for, and the Timeline the rest.
+- The rows of the Timeline scroll, and the ruler and clips with them: a sticky ruler would show Lanes through Light and Glass's see-through panels.
+- The smallest window is 1000 x 600. The picture, its row, the ask box and the clips stay in sight there.
 
 ## Kept from the first layout
 
@@ -114,7 +86,7 @@ Every area has its own folder in `src/renderer/` for its code and its styles, so
 | #80 Style screen (built) | `#pick`, in the place of `main` | `style/style-screen.ts`, `style/style-screen.css`; shots: `npm run shot:style` |
 | #84 Own look (built) | an entry in `#pick .gets` and one in `#templates .tpl-foot`, and the dialog `#own` | `style/reference-ui.ts`, `style/reference.css`; shots: `node scripts/shot-reference.mjs` |
 | #70 Both grids, tabs | the direct children of `main`; `.tall` on `main` is the tall window | `panels/panels.css` (where each panel goes), `panels/tabs.ts`; shots: `npm run shot:sizes` |
-| #73 What follows the current Part (built) | `#motion`, `#parts` (tall window only), `#light`, `#on-screen` in the Stage's title row; `#moves` under the Part Lanes. `wireNow` returns `set(film)` and `at(t, scene)`: the time comes from outside | `now/now-ui.ts`, `now/now.css`; `timeline/moves-lane.ts`, `timeline/moves-lane.css`; the curves are `viewer/ease.ts` |
+| #73 What follows the current Part (built) | `#motion`, `#parts` (tall window only), `#light`, `#on-screen` in the clock's tip; `#moves` under the Part Lanes. `wireNow` returns `set(film)` and `at(t, scene)`: the time comes from outside | `now/now-ui.ts`, `now/now.css`; `timeline/moves-lane.ts`, `timeline/moves-lane.css`; the curves are `viewer/ease.ts` |
 | #94 Selection, pages not in the film | what is picked is drawn on `#strips` and `#lanes`; `#tl-around` is the drag around things; `#spare-scenes` under the Scenes grid | `timeline/selection.ts` and `timeline/film-edits.ts` (pure), `timeline/select-ui.ts` (the commands), `timeline/marquee.ts`; shots: `node scripts/shot-select.mjs` |
 | #95 Markers, snapping (built) | `#marker-lane` under the ruler, `#marker-pop` for a name; `#snap` beside the zoom, `#snap-at` the line. A drag on the Timeline asks `snapping.catchAt(edges, event, { not, fits })` on each move and calls `snapping.end()` after | `timeline/markers.ts`, `timeline/markers.css`; `timeline/snap.ts` (pure), `timeline/snapping.ts`, `timeline/snapping.css`; shots: `node scripts/shot-markers.mjs` |
 | #96 Trim, split, Sound follows (built) | an `.edge` at each end of a Strip in `#strips`, `#edge-at` the readout; `#sound-follows` beside Snap, an icon only as the title row is nearly full. Any drag of one time along the Timeline is `edges.start(e, edged)`: it does the Frames, catching, limits, readout and Escape. A new kind's Split and trims at the playhead go in `cuts` in `select-ui.ts` | `timeline/strip-edits.ts` (pure), `timeline/edge-drag.ts`, `timeline/trim.ts`, `timeline/trim.css`; an edit by key or click runs in `inTurn` (`menus/turn.ts`), behind an undo on its way; shots: `node scripts/shot-trim.mjs` |
@@ -124,10 +96,10 @@ Every area has its own folder in `src/renderer/` for its code and its styles, so
 | #99 A sound's cut and fades (built) | the handles on a sound's block in `#lanes`: its ends trim, the dots at the corners fade, the grip at the bottom slips. The fades lie over the wave, which stands still under a trim | `timeline/sound-edits.ts` (pure), `timeline/sound-drags.ts`, `timeline/sound-edits.css`; the keys are in `timeline/select-ui.ts`; what is heard: `skills/kapecut/sounds.mjs`; shots: `node scripts/shot-sound.mjs` |
 | #100 A sound's volume, mute, solo, lock (built) | the line over the wave and its square points, on a sound's block in `#lanes`; M, S and L under the Lane's name in `#tl-labels`. A press on the line is the block's own until it goes up or down | `timeline/sound-edits.ts` (pure), `timeline/sound-drags.ts`, `timeline/sound-edits.css`; the switches in `timeline/timeline-ui.ts`; the commands and the lock's rule in `timeline/select-ui.ts`; shots: `node scripts/shot-volume.mjs` |
 | ADR 0032 Effects tab (built) | `#effects` in `.side`, a tab beside `#templates`; `#stretch-lane` under the markers. A tile carries `application/x-kapecut-tile` while it is dragged over the Timeline | `effects/effects-ui.ts`, `effects/previews.ts` (the moving tiles), `effects/dress.ts` (pure), `effects/effects.css`; `timeline/stretch-lane.ts`; shots: `node scripts/shot-effects.mjs`, a film with all of them: `node scripts/demo-effects.mjs <new folder>` |
-| #88 Where it will be posted, safe zone | `#post-to` in the Stage's title row (just "Post to" when the row is under 520 px), `#zone-pop` under it, `#zone` over the picture and under the Note marks | `zone/zone-ui.ts`, `zone/zone.css`; the numbers: `skills/kapecut/safe-zones.mjs` |
+| #88 Where it will be posted, safe zone | `#zone-pop` in the film's panel, `#safe-zone` in the row under the picture, `#zone` over the picture and under the Note marks | `zone/zone-ui.ts`, `zone/zone.css`; the numbers: `skills/kapecut/safe-zones.mjs` |
 
 **How a panel joins the tabs.** It is a `.window` directly in `main` with an `id`, a `.titlebar` with a `.title`, and `data-tab="Name"`.
-That puts it in the small window's column, in page order. `data-place="log"` too makes it share the place of Notes in every
+That makes it a tab of Your Crew, at the right, in page order. `data-place="log"` too makes it share the place of Notes in every
 window, as the Crew log does before `#notes`. While
 it is `hidden` it has no tab. The first one in page order is in front until the user picks another or code calls
 `panels.show(id)`; `panels.prefer(id)` makes one the first of its own place, which small windows ignore. A panel behind keeps its size and scroll, unseen.

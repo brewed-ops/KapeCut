@@ -252,7 +252,7 @@ test('an action that cannot run now is greyed, in the window and in the native m
     // No Project: a folder can be opened, nothing else.
     await expect(page.locator('#stage .error')).toBeVisible({ timeout: 15_000 })
     await greyed(page, 'File', 'Open folder...', false)
-    for (const [menu, name] of [['File', 'Export...'], ['File', 'Add files...'], ['Edit', 'New Note'], ['Edit', 'Undo'], ['Scene', 'Play'], ['Sound', 'Mute audio'], ['Crew', 'Connect my AI program']])
+    for (const [menu, name] of [['File', 'Export...'], ['File', 'Add files...'], ['Edit', 'New Note'], ['Edit', 'Undo'], ['Clip', 'Play'], ['Sound', 'Mute audio'], ['Crew', 'Connect my AI program']])
       await greyed(page, menu, name)
     await expect.poll(async () => (await native(app, 'File')).find((i) => i.label === 'Export...')?.enabled).toBe(false)
     // A greyed item does nothing and leaves its menu open.
@@ -262,9 +262,9 @@ test('an action that cannot run now is greyed, in the window and in the native m
     await app.close()
 
     ;({ app, page } = await launch({ project: dir }))
-    await greyed(page, 'Scene', 'Delete clip...') // the last Scene
-    await greyed(page, 'Scene', 'Next clip')
-    await greyed(page, 'Scene', 'Play', false)
+    await greyed(page, 'Clip', 'Delete clip...') // the last Scene
+    await greyed(page, 'Clip', 'Next clip')
+    await greyed(page, 'Clip', 'Play', false)
     await greyed(page, 'File', 'Cancel Export')
     await greyed(page, 'Sound', 'Mute audio') // no Audio file on the Timeline
     // Undo and its like need a text field: the one being typed in gets them, and keeps its focus.
@@ -306,7 +306,7 @@ test('the native menu bar holds the same items and runs the same commands', asyn
       await page.keyboard.press('Escape')
     }
     expect((await native(app, 'Sound')).find((i) => i.label === 'Add audio at the playhead')?.rows).toEqual(['tone.wav'])
-    await clickNative(app, 'Scene', 'Next clip')
+    await clickNative(app, 'Clip', 'Next clip')
     await expect(frame(page)).toHaveText('F 15')
     await clickNative(app, 'Edit', 'Hide done Notes')
     await expect(page.locator('#note-list li')).toHaveCount(1)
@@ -316,7 +316,7 @@ test('the native menu bar holds the same items and runs the same commands', asyn
     await page.locator('#marks').click()
     await expect(page.locator('#note-pop textarea')).toBeFocused()
     await clickNative(app, 'File', 'Settings...', true)
-    await clickNative(app, 'Scene', 'Next clip') // sent after it, so the one before has been through the page
+    await clickNative(app, 'Clip', 'Next clip') // sent after it, so the one before has been through the page
     await expect(frame(page)).toHaveText('F 30')
     await expect(page.locator('#settings-panel')).toBeHidden()
     await clickNative(app, 'File', 'Settings...')

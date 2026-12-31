@@ -100,7 +100,7 @@ test('T held over an end says it rolls; the drag moves the cut, one gets longer 
     // An end of the film is no cut.
     await hold(page, 't', 0, 'start', 0.3)
     await page.mouse.up()
-    await says(page, 'a.html is the first clip of the film, so there is no cut to roll here')
+    await says(page, 'a is the first clip of the film, so there is no cut to roll here')
     expect(read(dir)).toEqual(START)
   }))
 
@@ -199,7 +199,7 @@ test('U held over a Scene says it slides; its neighbours give and take, either e
     await page.mouse.up()
     await hold(page, 'u', 2, 'middle', 0.3)
     await page.mouse.up()
-    await says(page, 'c.html is the last clip of the film, so it cannot slide between two others')
+    await says(page, 'c is the last clip of the film, so it cannot slide between two others')
     expect(read(dir)).toEqual(START)
   }))
 
@@ -228,7 +228,7 @@ test('no mouse: Alt with comma and full stop slides the picked Scene or rolls th
     await expect.poll(() => read(dir)).toEqual(START)
     for (let i = 0; i < 18; i++) await page.keyboard.down('[')
     await page.keyboard.up('[')
-    await says(page, 'b.html has nothing more to show that way')
+    await says(page, 'b has nothing more to show that way')
     expect(read(dir).scenes[1]).toEqual({ file: 'b.html', from: at(1) })
     await undo(page)
     await expect.poll(() => read(dir)).toEqual(START)
@@ -261,9 +261,9 @@ test('a hold slips to another moment, one that is off is passed over, and a Scen
       await expect(readout(page)).toHaveText(text)
       await page.keyboard.up(key)
     }
-    await hinted('y', 1, 'b.html is turned off. Turn it on first, then try again')
-    await hinted('y', 3, 'c.html has not opened, so it cannot be adjusted yet')
-    await hinted('u', 2, 'c.html has not opened, so it cannot be adjusted yet')
+    await hinted('y', 1, 'b is turned off. Turn it on first, then try again')
+    await hinted('y', 3, 'c has not opened, so it cannot be adjusted yet')
+    await hinted('u', 2, 'c has not opened, so it cannot be adjusted yet')
     await hold(page, 'y', 2, 'middle', -0.2)
     await expect(page.locator('#slip-ends figcaption:visible')).toHaveText(['Held 1.20s'])
     await expect(readout(page)).toBeVisible()

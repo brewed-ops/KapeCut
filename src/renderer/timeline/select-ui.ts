@@ -83,7 +83,7 @@ export function wireSelect(o: {
   /** Where the one Strip is that is picked, with nothing else. */
   const edgeStrip = (s: Selection) => (s.strip.length === 1 && count(s) === 1 ? o.rows()[s.strip[0]] : undefined)
   const changed = () => {
-    const what = ([['strip', 'Clip'], ['sound', 'sound'], ['part', 'Part']] as const).flatMap(([kind, one]) => {
+    const what = ([['strip', 'clip'], ['sound', 'sound'], ['part', 'Part']] as const).flatMap(([kind, one]) => {
       const n = picked[kind].length
       return n ? [`${n} ${one}${n === 1 ? '' : 's'}`] : []
     })

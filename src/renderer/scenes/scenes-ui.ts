@@ -279,7 +279,7 @@ export function wireScenes(o: Options) {
   // The pages that are not in the film. Rows and not tiles: a name says more than a picture that may be missing.
   const [spareBox, spareList] = [$('spare-scenes'), $('spare-list')]
   let spares: { file: string; thumb?: string }[] = []
-  provide({ 'put-back': { run: (file) => file && o.putIn(file), items: () => spares.map(({ file }) => ({ arg: file, label: file, enabled: !o.paused() })) } })
+  provide({ 'put-back': { run: (file) => file && o.putIn(file), items: () => spares.map(({ file }) => ({ arg: file, label: clipName(file), enabled: !o.paused() })) } })
   const drawSpares = () => {
     const focused = [...spareList.querySelectorAll('button')].indexOf(document.activeElement as HTMLButtonElement)
     spareBox.hidden = !spares.length
@@ -298,8 +298,8 @@ export function wireScenes(o: Options) {
         }
         item.append(
           img,
-          Object.assign(document.createElement('span'), { className: 'name', textContent: file }),
-          button('add', `Put ${file} back in the film`, 'Put it back in the film, at the cut nearest to the playhead', () => o.putIn(file)),
+          Object.assign(document.createElement('span'), { className: 'name', textContent: clipName(file) }),
+          button('add', `Put ${clipName(file)} back in the film`, 'Put it back in the film, at the cut nearest to the playhead', () => o.putIn(file)),
           button('delete', `Delete clip ${clipName(file)}`, 'Delete clip: its page moves to the trash', () => askDelete(-1, file)),
         )
         return item

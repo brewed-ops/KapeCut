@@ -78,6 +78,7 @@ test('done Notes: Claude marks one live, the user marks and undoes, a filter hid
   const { app, page } = await open(dir, userData)
   const items = page.locator('#note-list li')
   await expect(items).toHaveCount(2)
+  await crewTab(page, 'Notes')
   // Scene page loads, and every fetch: a Scene reload starts with a HEAD of its file, a Notes reload with a GET of notes.json.
   await page.evaluate(() => {
     const w = window as any
@@ -254,7 +255,7 @@ test('point and box Notes: notes.json, PNGs, pins on their Frame, list jump, edi
 
   // The list: number, Scene, time, text; a click jumps to the Note's Frame.
   const items = page.locator('#note-list .jump')
-  await expect(items).toHaveText([/1.*Bigger.*a\.html · 0\.17s · point/, /2.*Warmer.*b\.html · 0\.17s · box/])
+  await expect(items).toHaveText([/1.*Bigger.*a · 0\.17s · point/, /2.*Warmer.*b · 0\.17s · box/])
   await items.nth(0).click()
   await expect(page.locator('#frame-no')).toHaveText('F 5')
   await expect(page.locator('#marks > .pin')).toHaveText('1')
@@ -705,6 +706,7 @@ test('Copy Prompt copies the fix prompt for the open Notes only, counts them liv
   const notes = (...done: boolean[]) => ({ version: 1, next: done.length + 1, notes: done.map((d, i) => note(i + 1, d)) })
   writeFileSync(join(dir, 'notes.json'), JSON.stringify(notes(true, false, false)))
   const { app, page } = await open(dir, userData)
+  await crewTab(page, 'Notes')
   const copy = page.getByRole('button', { name: /^Copy Prompt/ })
   await expect(copy).toHaveText('Copy Prompt · 2 open')
   await expect(copy).toBeEnabled()
@@ -889,9 +891,8 @@ test('adding a Note, setting it done and copying the prompt each say so in text 
   expect(await moving(page, '#note-list li >> nth=1 >> .pin')).toEqual([])
   await page.getByRole('button', { name: 'Undo Note 1 done' }).click()
   await expect(status).toHaveText('Note 1 open again')
-  await expect(page.locator('.notes .titlebar .file')).toBeHidden() // the news stands in for "notes.json"
+  await expect(status).toBeInViewport({ ratio: 1 }) // over the list, which it does not move
   await expect(status).toHaveText('') // for a moment
-  await expect(page.locator('.notes .titlebar .file')).toBeVisible()
 
   await page.evaluate(() => document.documentElement.style.removeProperty('--dur-s'))
   const copy = page.locator('#copy-prompt')

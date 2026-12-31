@@ -1780,7 +1780,6 @@ function showSetUp(dir: string, run: RunOf, live: ReturnType<typeof wireLive>, b
   for (const id of ['scenes-waiting', 'timeline', 'tl-waiting', 'note-tools']) $(id).hidden = false
   for (const id of ['tl-body', 'zoom']) $(id).hidden = true
   for (const id of ['note', 'pen']) ($(id) as HTMLButtonElement).disabled = true
-  $('files-empty').textContent = 'Nothing here yet. Add your files: photos, logo, music, clips. Press + or drop them on the window.'
   const files = wireFiles({ dir, scenes: () => [], audio: () => [], place: () => {}, put: (list) => run.working() ? say('Your AI is at work on this film. Press Stop first') : void putting.own(list) })
   const putting = wirePutIn({ cut: () => ({ index: 0, time: 0 }), say: teller(), done: () => reopen() })
   const showPlan = wirePlan(run, () => [], (plan) => {

@@ -175,7 +175,7 @@ test('the Scene list shows every Scene, seeks on click, follows playback and ref
   expect(new Set(heights.map(Math.round)).size, `item heights ${heights}`).toBe(1) // the badge fits beside the thumbnail
   await expect.poll(() => thumbs(page)).toEqual([RED, null, BLUE])
   writeProject(dir, ['c.html', 'a.html'])
-  await expect(items).toHaveText([/ c\b/, / a\b/])
+  await expect(items).toHaveText([/^01  c0/, /^02  a0/])
   await app.close()
 })
 
@@ -271,11 +271,11 @@ test('the Timeline lays Scenes out by length, seeks on click and drag, zooms and
   // A drag past the right edge scrolls the Timeline and seeks into time that was off screen.
   const scrollBox = (await page.locator('#tl-scroll').boundingBox())!
   await page.locator('#tl-scroll').evaluate((el) => (el.scrollLeft = 0))
-  await page.mouse.move(scrollBox.x + 30, y)
+  await page.mouse.move(scrollBox.x + 30, ruler)
   await page.mouse.down()
   // 1200 px past the edge: enough to reach c.html on CI's small screen too, where the Timeline sits beside the left
   // column (#66) and the track is zoomed to about 3x its width.
-  for (let i = 1; i <= 30; i++) await page.mouse.move(scrollBox.x + scrollBox.width + 40 * i, y)
+  for (let i = 1; i <= 30; i++) await page.mouse.move(scrollBox.x + scrollBox.width + 40 * i, ruler)
   const held = (await page.locator('#playhead').boundingBox())!
   expect(held.x + held.width).toBeLessThanOrEqual(scrollBox.x + scrollBox.width) // waits at the edge, on screen
   await page.mouse.up()

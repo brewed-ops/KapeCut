@@ -46,8 +46,8 @@ const CHECKS: [string, string, string][] = [
   ['.tools', 'columnGap', GAP],
   ['#back', 'height', ICON_H],
   ['#back', 'width', ICON_H],
-  ['#play', 'height', ICON_H],
-  ['#play', 'width', ICON_H],
+  ['#play', 'height', 'var(--control-h-play)'],
+  ['#play', 'width', 'var(--control-h-play)'],
   ['#fwd', 'height', ICON_H],
   ['#fwd', 'width', ICON_H],
   ['#back svg', 'width', ICON],
@@ -169,13 +169,13 @@ test('every control takes its size from the control-size tokens, and a token cha
     await page.setViewportSize({ width: 1920, height: 1080 }) // room for the icons in the Stage's title row (#73)
     await openEverything(page)
     // Compact, but a mouse still hits them: the issue's sizes.
-    const tokens = { h: '28px', 'h-export': '32px', 'h-icon': '26px', 'h-small': '22px', 'pad-x': '12px', 'pad-x-small': '8px', gap: '6px', icon: '14px', 'icon-small': '12px', font: '12px' }
+    const tokens = { h: '28px', 'h-export': '32px', 'h-play': '32px', 'h-icon': '26px', 'h-small': '22px', 'pad-x': '12px', 'pad-x-small': '8px', gap: '6px', icon: '14px', 'icon-small': '12px', font: '12px' }
     expect(await page.evaluate((keys) => Object.fromEntries(keys.map((k) => [k, getComputedStyle(document.documentElement).getPropertyValue(`--control-${k}`).trim()])), Object.keys(tokens))).toEqual(tokens)
     expect(await offTokens(page)).toEqual([])
 
     // One edit per token, every control follows.
     await page.evaluate(() => {
-      const next = { h: 40, 'h-export': 46, 'h-icon': 36, 'h-small': 30, 'pad-x': 20, 'pad-x-small': 14, gap: 11, icon: 19, 'icon-small': 17, font: 13 }
+      const next = { h: 40, 'h-export': 46, 'h-play': 44, 'h-icon': 36, 'h-small': 30, 'pad-x': 20, 'pad-x-small': 14, gap: 11, icon: 19, 'icon-small': 17, font: 13 }
       for (const [k, v] of Object.entries(next)) document.documentElement.style.setProperty(`--control-${k}`, `${v}px`)
     })
     expect(await offTokens(page)).toEqual([])
