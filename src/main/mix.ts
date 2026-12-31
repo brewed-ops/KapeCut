@@ -1,6 +1,6 @@
 import { stat } from 'node:fs/promises'
 import type { Audio } from '../renderer/viewer/project'
-import { gainPoints, playSound, readCut, type GainPoint } from '../renderer/viewer/sounds'
+import { gainPoints, isLoud, MAX_VOLUME, playSound, readCut, type GainPoint } from '../renderer/viewer/sounds'
 import { fileUnder } from './file-under'
 
 /** An Audio file of the Project (file as project.json names it), resolved to its path on disk. */
@@ -22,7 +22,7 @@ export async function audioInputs(dir: string, list: unknown): Promise<AudioInpu
   for (const a of list) {
     const { file, start, volume, length } = a ?? {}
     if (typeof file !== 'string') throw new Error('Audio must list {file, start, volume}')
-    if (!isNumber(start) || start < 0 || !isNumber(volume) || volume < 0 || volume > 1) throw new Error(`Audio file ${file} has a bad start or volume`)
+    if (!isNumber(start) || start < 0 || !isNumber(volume) || volume < 0 || volume > MAX_VOLUME) throw new Error(`Audio file ${file} has a bad start or volume`)
     if (length !== undefined && (!isNumber(length) || length < 0)) throw new Error(`Audio file ${file} has a bad length`)
     const cut = readCut(a, `Audio file ${file}: audio`)
     if (cut.scene !== undefined) throw new Error(`Audio file ${file} has no place in the film yet`) // the page puts a clip's voice where its Scene is (ADR 0017)
@@ -105,10 +105,14 @@ export function remuxArgs(encoded: string, audio: AudioInput[], out: string, ran
   )
   // By sample: a Frame is a whole number of them at 30 and 60 fps.
   const cut = range ? `,atrim=start_sample=${samples(range.start)}:end_sample=${samples(range.end)},asetpts=N/SR/TB` : ''
-  const mix = `${audio.map((_, i) => `[a${i}]`).join('')}amix=inputs=${audio.length}:normalize=0,asetpts=N/SR/TB,apad${cut}[mix]`
+  const mix = `${audio.map((_, i) => `[a${i}]`).join('')}amix=inputs=${audio.length}:normalize=0,${isLoud(audio) ? LIMIT : ''}asetpts=N/SR/TB,apad${cut}[mix]`
   return [...head, ...audio.flatMap((a) => ['-protocol_whitelist', 'file', '-i', a.path]), '-filter_complex', [...lanes, mix].join(';'),
     '-map', '0:v', '-map', '[mix]', ...video, '-c:a', 'aac', '-b:a', '192k', '-shortest', ...tail]
 }
+
+/** 5 ms of 48,000 a second are 240, of which the first is the sound itself: an older ffmpeg cannot take its look ahead off by itself.
+ * Keeps the peaks of a film with something louder than recorded (ADR 0031): the same in the app, by public/kc-limiter.js. */
+const LIMIT = 'alimiter=limit=0.95:attack=5:release=50:level=0,atrim=start_sample=239,'
 
 const LONG = 8_000 // characters: Windows takes 32,767 on a command line, the paths of the sounds among them
 

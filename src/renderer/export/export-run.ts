@@ -1,6 +1,7 @@
 import type { Bridge, ExportSound } from '../bridge'
 import { errorText } from '../dom'
 import type { Frames } from '../timeline/range'
+import { OVER } from '../over/over'
 import type { Size } from '../viewer/project'
 import { sceneLayout, type SceneState } from '../viewer/scene-layout'
 import { placedSounds } from '../viewer/sounds'
@@ -16,8 +17,8 @@ export type ExportStep = { is: 'checks' | 'opens' | 'asks' | 'finishes' } | { is
 export type Writer = Pick<Bridge['export'], 'check' | 'begin' | 'write' | 'finish' | 'abort'>
 
 type Options = {
-  /** strips: as the viewer lays them out. audio: each sound with the length the app plays it at, so a piece and its fades end alike. */
-  film: { name: string; fps: number; audio: ExportSound[]; strips: SceneState[] }
+  /** over: something lies over the film (ADR 0031), which has a page like a Scene's. strips: as the viewer lays them out. audio: each sound with the length the app plays it at, so a piece and its fades end alike. */
+  film: { name: string; fps: number; audio: ExportSound[]; strips: SceneState[]; over?: boolean }
   /** Only these Frames of it. */
   range?: Frames
   size: Size & { scale: number }
@@ -35,10 +36,10 @@ type Options = {
 }
 
 /** Exports the film as one MP4. Never throws. By the time it answers nothing half-written is left and the pages it opened are closed. */
-export async function runExport({ film: { name, fps, audio, strips }, range, size, writer, tools, shown, open, signal, step }: Options): Promise<ExportEnd> {
+export async function runExport({ film: { name, fps, audio, strips, over }, range, size, writer, tools, shown, open, signal, step }: Options): Promise<ExportEnd> {
   const files = [...new Set(strips.filter((s) => !s.off).map((s) => s.file))] // one that is off is not needed, so it may be broken
-  const own = new Map(files.map((file) => [file, shown(file)] as const))
-  for (const [file, scene] of own) if (!scene) return { is: 'refused', why: `Scene ${file} is not open. Fix its Scene error, save, then Export` }
+  const own = new Map([...files, ...(over ? [OVER] : [])].map((file) => [file, shown(file)] as const))
+  for (const [file, scene] of own) if (!scene) return { is: 'refused', why: file === OVER ? 'What lies over the film cannot be shown. Look at the message on the Stage, then Export' : `Scene ${file} is not open. Fix its Scene error, save, then Export` }
   // Each clip's voice where these Strips show it (ADR 0017): main only gets sounds in Project time.
   const soundsOn = (layout: ReturnType<typeof sceneLayout>) => placedSounds(audio, layout.strips(), (file) => audio.find((a) => a.file === file)?.length)
   const drop = () => writer.abort().catch(() => {}) // how it ended matters more than a leftover temp file
@@ -53,7 +54,7 @@ export async function runExport({ film: { name, fps, audio, strips }, range, siz
     if (size.scale === 1) pages = { scenes: own as OpenScenes['scenes'], close() {} }
     else {
       step({ is: 'opens' })
-      pages = await open(files, signal)
+      pages = await open([...own.keys()], signal)
     }
     const { scenes } = pages
     // Checked before the save dialog, so the user never picks a file for nothing. The lengths are the pages' own.
@@ -66,7 +67,7 @@ export async function runExport({ film: { name, fps, audio, strips }, range, siz
     picked = await writer.begin(name.replace(/[\\/:*?"<>|]/g, '-') + (range ? ' range.mp4' : '.mp4'), soundsOn(layout), seconds) // a name Windows accepts
     if (!picked) return { is: 'unpicked' }
     step({ is: 'draws', done: 0 })
-    await exportVideo({ layout, page: (file) => scenes.get(file)!, fps, range, sink: writer, signal, onProgress: (done) => step({ is: 'draws', done }) })
+    await exportVideo({ layout, page: (file) => scenes.get(file)!, over: scenes.get(OVER), fps, range, sink: writer, signal, onProgress: (done) => step({ is: 'draws', done }) })
     signal.throwIfAborted()
     step({ is: 'finishes' })
     return { is: 'done', file: await writer.finish(), picked }

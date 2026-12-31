@@ -12,7 +12,7 @@ import { faultsSay, heard, lastedSays, leftSays, mendAsk, runSays, undone, type 
 import { setRunning } from './status-ui'
 import { tellings } from './telling-ui'
 
-const LABEL: Record<Next, string> = { 'go-on': 'Go on', 'sign-in': 'Sign in', update: 'Get the new one', another: 'Use another AI', mend: 'Put it right' }
+const LABEL: Record<Next, string> = { 'by-hand': 'Go on by hand', 'go-on': 'Go on', 'sign-in': 'Sign in', update: 'Get the new one', another: 'Use another AI', mend: 'Put it right' }
 /** The other AI by its name, when it is signed in. */
 export const labelOf = (next: Next, agent: RunView['agent']) => {
   const other = next === 'another' && otherReady(ais(), agent)
@@ -80,7 +80,7 @@ export function wireRun(o: { prompt: () => Promise<string>; film: () => boolean;
       ...says.next.map((next, i) => {
         const button = Object.assign(document.createElement('button'), { textContent: labelOf(next, view!.agent), className: i ? 'quiet' : 'primary' })
         const { agent, end } = view!
-        button.addEventListener('click', () => void (next === 'mend' ? askFor(mendAsk(end!.faults!)) : again(button, asked(next, agent, end!))))
+        button.addEventListener('click', () => void (next === 'by-hand' ? goByHand() : next === 'mend' ? askFor(mendAsk(end!.faults!)) : again(button, asked(next, agent, end!))))
         return button
       }),
     )
@@ -99,7 +99,9 @@ export function wireRun(o: { prompt: () => Promise<string>; film: () => boolean;
     buttons.dataset.key = 'left'
     const button = Object.assign(document.createElement('button'), { textContent: LABEL['go-on'], className: 'primary' })
     button.addEventListener('click', () => void again(button))
-    buttons.replaceChildren(button)
+    const hand = Object.assign(document.createElement('button'), { textContent: LABEL['by-hand'], className: 'quiet' })
+    hand.addEventListener('click', () => void goByHand())
+    buttons.replaceChildren(button, hand)
   }
   // What the AI said has two lines under the picture, so the picture keeps its size (run.css). More of it on a click.
   const [box, all] = [$('run-says'), $('run-all')]
@@ -149,7 +151,8 @@ export function wireRun(o: { prompt: () => Promise<string>; film: () => boolean;
   })
   onOurs(draw)
   onAis(() => view?.end && draw()) // the other one may be signed in by now
-  shut.addEventListener('click', async () => {
+  let handed = () => {}
+  const close = async () => {
     wrong = ''
     try {
       if (view ? undone(view.end) : left) await kapecut.agent.leave()
@@ -160,7 +163,13 @@ export function wireRun(o: { prompt: () => Promise<string>; film: () => boolean;
     }
     draw()
     changed() // nothing is still to come
-  })
+  }
+  shut.addEventListener('click', close)
+  /** Without an AI from here on (ADR 0031): what was not done stays undone, and nothing asks for it. */
+  const goByHand = async () => {
+    await close()
+    if (!wrong) handed()
+  }
   tellings.onChange((beat) => {
     if (!working()) return
     drawDid()
@@ -186,5 +195,7 @@ export function wireRun(o: { prompt: () => Promise<string>; film: () => boolean;
     /** How far the film is, beside what was done last. */
     progress: (says: typeof progress) => ((progress = says), draw()),
     writing: asking.writing, where: asking.where, /** Called on all news, one listener. */ onChange: (cb: () => void) => void (changed = cb),
+    /** The user goes on without an AI. */
+    onByHand: (cb: () => void) => void (handed = cb),
   }
 }

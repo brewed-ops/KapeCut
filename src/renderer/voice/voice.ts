@@ -21,7 +21,7 @@ export const SPEAK = 'Speak my film with the voice I picked.'
 const PER_SECOND = 11 // characters for each second of a film, pauses too: measured in one English and one Taglish film
 const count = (n: number) => n.toLocaleString('en-US')
 /** What a film will take of the account, before there is one. */
-export const usesSays = (left: number | null) => `A film of 20 seconds uses about ${count(PER_SECOND * 20)} characters.${left === null ? '' : ` You have ${count(left)} left.`} KapeCut says the exact number before it uses them.`
+export const usesSays = (left: number | null) => `A film of 20 seconds uses about ${count(PER_SECOND * 20)} characters.${left === null ? '' : ` You have ${count(left)} left.`} KapeCut says the exact number before it uses them. ElevenLabs gets the words that are spoken, and none of your pictures or videos.`
 /** The same once the lines are written. Short: it has one line under the Stage. */
 export const takesSays = (chars: number, left: number | null) => `It takes ${count(chars)} ${left === null ? '' : `of your ${count(left)} `}characters.`
 export const pickedSays = (v: Voice | null) => (v?.by === 'elevenlabs' ? `Voice: ${v.name}` : v?.by === 'me' ? 'Voice: my recording' : 'No voice.')

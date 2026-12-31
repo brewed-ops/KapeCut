@@ -19,7 +19,7 @@ type Side = { value: unknown; at: number; twins: number; prev?: string; next?: s
 type Obj = Record<string, unknown>
 const isObject = (v: unknown): v is Obj => typeof v === 'object' && v !== null && !Array.isArray(v)
 /** What names an entry, whatever else it says. */
-const nameOf = (e: unknown) => (typeof e === 'string' ? e : isObject(e) ? [e.file, e.id].find((n) => typeof n === 'string') : undefined) as string | undefined
+const nameOf = (e: unknown) => (typeof e === 'string' ? e : isObject(e) ? (typeof e.kind === 'string' ? [e.id] : [e.file, e.id]).find((n) => typeof n === 'string') : undefined) as string | undefined
 const tagOf = (e: unknown) => nameOf(e) ?? JSON.stringify(e)
 /** An entry as an object: "a.html" says the same as { file: "a.html" }. */
 const opened = (e: unknown) => (typeof e === 'string' ? { file: e } : e)

@@ -41,7 +41,7 @@ const calls = <G extends keyof Bridge, F extends Plain<G>>(part: G, ...names: F[
 const pathOf = (file: File) => webUtils.getPathForFile(file)
 const bridge: Bridge = {
   project: {
-    ...calls('project', 'state', 'choose', 'create', 'start', 'openRecent', 'removeRecent', 'edit', 'editParts', 'takeStep', 'putBack', 'history', 'keepHistory', 'keepOutside', 'deleteScene', 'trashPage', 'moveScene'),
+    ...calls('project', 'state', 'choose', 'create', 'start', 'openRecent', 'removeRecent', 'edit', 'putIn', 'swap', 'editParts', 'takeStep', 'putBack', 'history', 'keepHistory', 'keepOutside', 'deleteScene', 'trashPage', 'moveScene'),
     drop: (files, mayOpen) => call('project:drop', files.map(pathOf), mayOpen),
     onUndoNames: (cb) => follow('project:undoNames', cb),
     onLostEdits: (cb) => follow('project:lostEdits', cb),
@@ -58,7 +58,7 @@ const bridge: Bridge = {
   voice: calls('voice', 'look', 'pick', 'sample', 'key', 'page'),
   study: { ...calls('study', 'get', 'start', 'stop', 'copy'), onNews: (cb) => hear('study:news', cb) },
   footage: {
-    ...calls('footage', 'list', 'files', 'pick', 'move', 'stop', 'remove', 'voice', 'wave'),
+    ...calls('footage', 'list', 'files', 'pick', 'move', 'stop', 'remove', 'voice', 'wave', 'pace'),
     take: (what, into) => call('footage:take', Array.isArray(what) ? what.map(pathOf) : what.id, into),
     onProgress: (cb) => hear('footage:progress', cb),
     onCheck: (look) =>

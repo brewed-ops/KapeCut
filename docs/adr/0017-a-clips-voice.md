@@ -93,3 +93,5 @@ Considered: the voice in Project time, moved by each edit as Sound follows does.
 Agent, would have to know of it, and one that did not would put a voice out of step without a word.
 Considered: playing the sound of the Video file itself. The film's sounds would then come from two places with two sets of rules, and an
 Agent could not cut, lower or see the voice.
+
+**Since 0031** a voice marked `paced` goes along when its Scene plays at another speed, and can be taken off its clip.

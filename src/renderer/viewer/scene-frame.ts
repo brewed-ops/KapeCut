@@ -1,4 +1,3 @@
-import type { CaptionPart } from '../captions/captions'
 import { pointTimes } from '../timeline/point-edits'
 import { merge, type SceneEdits } from './edits'
 import { projectUrl, scaleSize, type Size } from './project'
@@ -18,8 +17,8 @@ export type SceneFrame = ScenePage & {
 const loaded = (frame: HTMLIFrameElement) => new Promise((r) => frame.addEventListener('load', r, { once: true }))
 const inFrame = (frame: HTMLIFrameElement) => frame.contentWindow as unknown as SceneWindow
 
-/** A Scene's page in an iframe. now: its hand edits and captions as they are. */
-export function sceneFrame(file: string, size: Size, now: () => { edits: SceneEdits; captions: CaptionPart[] }): SceneFrame {
+/** A Scene's page in an iframe. now: its hand edits and captions as they are. src: where it is, when it is no file of the Project. */
+export function sceneFrame(file: string, size: Size, now: () => { edits: SceneEdits; captions: object[] }, src = projectUrl(file)): SceneFrame {
   const frame = Object.assign(document.createElement('iframe'), { width: String(size.w), height: String(size.h) })
   frame.dataset.scene = file
   const why = (e: unknown) => Promise.reject(askedOutside(inFrame(frame)) ?? e)
@@ -34,7 +33,6 @@ export function sceneFrame(file: string, size: Size, now: () => { edits: SceneEd
       if (canvas) await Promise.race([smallCopy(canvas), new Promise((r) => setTimeout(r, 1000))])
     },
     async open(t) {
-      const src = projectUrl(file)
       const head = await fetch(src, { method: 'HEAD' })
       if (!head.ok) throw new Error(`Scene file ${file} ${head.status === 404 ? 'not found in the Project' : 'could not be read'}`)
       const there = loaded(frame)

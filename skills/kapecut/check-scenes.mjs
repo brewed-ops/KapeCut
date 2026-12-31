@@ -19,6 +19,7 @@ import './kc-parts.js' // puts kcParts on globalThis
 import { captionParts, readStyle, readWords, WORDS } from './captions.mjs'
 import { covered, readPlatforms } from './safe-zones.mjs'
 import { sameFilm, tryParts } from './same-film.mjs'
+import { OVER, readOver } from './over.mjs'
 import { isVoiceOf, outOfStep, playSound, readCut } from './sounds.mjs'
 import { joinFrames, joinProgress, momentAt, momentPast, plainEntry, playStrip, readStrip } from './strips.mjs'
 
@@ -402,7 +403,9 @@ if (browser && only === undefined) await checkJoins(browser, out)
 await browser?.close()
 await steady?.close()
 for (const p of editProblems) console.log(`warning: ${p}`)
-for (const file of Object.keys(edits)) if (!files.some((f) => editKey(f) === file)) for (const id of Object.keys(edits[file])) console.log(`warning: ${lost(id, file)}`)
+for (const problem of readOver(project.over).problems) console.log(`warning: ${problem}`)
+const overThere = new Set((Array.isArray(project.over) ? project.over : []).map((o) => o?.id)) // what lies over the film (ADR 0031) has its edits under `over`
+for (const file of Object.keys(edits)) if (file === OVER) { for (const id of Object.keys(edits[file])) if (!overThere.has(id)) console.log(`warning: ${lost(id, file)}`) } else if (!files.some((f) => editKey(f) === file)) for (const id of Object.keys(edits[file])) console.log(`warning: ${lost(id, file)}`)
 /** Seconds a sound file lasts, by the ffprobe on PATH or KapeCut's own; undefined without one. */
 function lengthOf(path) {
   const args = ['-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', path]
@@ -417,7 +420,7 @@ for (const a of Array.isArray(project.audio) ? project.audio : []) {
   if (a?.scene !== undefined) {
     const own = strips.filter((s) => !s.off && isVoiceOf(a, s.file))
     if (!own.length) console.log(`warning: audio ${file}: the film does not show its Scene ${a.scene}, so it is not heard`)
-    else if (own.some((s) => (s.speed ?? 1) !== 1)) console.log(`warning: audio ${file}: it is silent where ${a.scene} plays at another speed`)
+    else if (!a.paced && own.some((s) => (s.speed ?? 1) !== 1)) console.log(`warning: audio ${file}: it is silent where ${a.scene} plays at another speed`)
   }
   const problem = outside(file) ? 'must be a file inside the Project folder' : !existsSync(join(dir, file)) ? 'is missing' : null
   if (problem) failed++, console.log(`FAIL audio ${file}\n  ${file} ${problem}`)

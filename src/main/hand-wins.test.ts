@@ -58,6 +58,18 @@ describe('a save from outside', () => {
     expect(p.lost()).toEqual([]) // the user took it back: no reason to ask again
   })
 
+  it('keeps words put over the film by hand, told apart by id though two show one file (ADR 0031)', async () => {
+    const logo = (id: string, x: number) => ({ id, kind: 'picture', file: 'logo.png', from: 0, to: 3, x, y: 0, w: 50, h: 50 })
+    const title = { id: 'words-1', kind: 'words', text: 'Hello', from: 0, to: 2, x: 0, y: 0, w: 100, h: 50 }
+    const p = await project()
+    writeFileSync(join(p.dir, 'logo.png'), 'x')
+    await p.hand({ over: [logo('picture-1', 0), logo('picture-2', 90), title] })
+    await p.agent({ over: [logo('picture-2', 10)] })
+    expect(p.lost()).toEqual([{ kind: 'over', name: 'logo.png', what: 'dropped' }, { kind: 'over', name: 'logo.png', what: ['x'] }, { kind: 'over', name: 'Hello', what: 'dropped' }])
+    await putBack(p.dir)
+    expect(p.read().over).toEqual([logo('picture-1', 0), logo('picture-2', 90), title])
+  })
+
   it('covers a field nobody knew when this was written', async () => {
     const p = await project()
     await p.hand({ scenes: [{ ...A, join: { kind: 'fade', length: 0.4 } }, 'b.html', 'c.html'] })

@@ -1,8 +1,8 @@
 import type { Clip } from '../footage/footage'
 import type { Voice } from '../voice/voice'
 
-/** How the user goes on from the first screen: with a video to follow, with their own words, or with an Agent they run themselves. */
-export const WAYS = ['follow', 'scratch', 'agent'] as const
+/** How the user goes on from the first screen: with a video to follow, with their own words, by hand without an AI (ADR 0031), or with an Agent they run themselves. */
+export const WAYS = ['follow', 'scratch', 'hand', 'agent'] as const
 export type Way = (typeof WAYS)[number]
 
 /** The video to follow (#115). It never says what the user's own file is called, as that may name its maker (ADR 0011). */

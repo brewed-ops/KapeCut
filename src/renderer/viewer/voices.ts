@@ -1,8 +1,8 @@
 import type { PlacedLane } from './audio'
 import { playSound } from './sounds'
 
-// A clip's voice may be 20 minutes long and the film use 3 seconds of it. Decoded, a minute takes some 23 MB, so the page decodes only what
-// is heard. Its length and its wave come from main (voice-wave.ts), which worked them out from all of it.
+// A clip's voice may be an hour long and the film use 3 seconds of it. Decoded, a minute takes some 23 MB, so the page decodes only what
+// is heard, and of a long piece only what lies around the playhead (ADR 0031). Its length and its wave come from main (voice-wave.ts), which worked them out from all of it.
 
 export const WAVE_PER_SECOND = 50 // waveform buckets per second of audio: sharp enough at the Timeline's usual zooms
 const MARGIN = 5 // seconds decoded on each side of what is heard, so most trims have their sound at once
@@ -24,6 +24,18 @@ type Span = [from: number, to: number]
 const holds = ({ at, buffer }: Part, [from, to]: Span) => at <= from + EPS && at + buffer.duration >= to - EPS
 /** The part that has all of these seconds. */
 export const partWith = (parts: Part[], from: number, to: number) => parts.find((p) => holds(p, [from, to]))
+
+const LONG = 600 // seconds: a longer piece is decoded a stretch at a time
+const STEP = 120 // seconds the playhead goes until the stretch moves along
+const [BEHIND, BEFORE] = [120, 360] // seconds of it before the step the playhead is in, and from there on
+/** The seconds of a file to have decoded of a piece that plays, when the playhead is `into` seconds into it. */
+export function heardAround({ from, len }: { from: number; len: number }, into: number): Span {
+  if (len <= LONG) return [from, from + len]
+  const at = Math.floor(Math.min(len, Math.max(0, into)) / STEP) * STEP
+  return [from + Math.max(0, at - BEHIND), from + Math.min(len, at + BEFORE)]
+}
+/** Changes when a long piece needs another stretch than before. */
+export const stretchAt = (time: number) => Math.floor(time / (STEP / 4))
 
 /** What to decode so that all these pieces have a part: with the margin, and as one where they meet. */
 export function missingSpans(pieces: Span[], { parts, seconds }: Pick<Voice, 'parts' | 'seconds'>): Span[] {
@@ -87,16 +99,16 @@ export async function decodePart(ctx: BaseAudioContext, url: string, rate: numbe
 
 /**
  * Decodes what is heard of each voice and not decoded yet, and lets go of what no piece uses any more. True: there was something to decode.
- * One that cannot be read in parts after all is decoded as any other sound is, by `whole`.
+ * One that cannot be read in parts after all is decoded as any other sound is, by `whole`. at: the Project time of the playhead.
  */
-export async function fillVoices(placed: PlacedLane[], decode: (file: string, voice: Voice, span: Span) => Promise<Part>, whole: (file: string) => Promise<AudioBuffer | undefined>) {
+export async function fillVoices(placed: PlacedLane[], decode: (file: string, voice: Voice, span: Span) => Promise<Part>, whole: (file: string) => Promise<AudioBuffer | undefined>, at = 0) {
   const uses = new Map<Voice, { file: string; pieces: Span[] }>()
   for (const lane of placed) {
     if (!lane.voice) continue
     const use = uses.get(lane.voice) ?? { file: lane.file, pieces: [] }
     uses.set(lane.voice, use)
-    const { from, len } = playSound(lane, lane.voice.seconds)
-    if (len) use.pieces.push([from, from + len])
+    const play = playSound(lane, lane.voice.seconds)
+    if (play.len) use.pieces.push(heardAround(play, at - lane.start))
   }
   const todo = [...uses].map(([voice, { file, pieces }]) => ({ voice, file, pieces, spans: missingSpans(pieces, voice) }))
   const fresh = await Promise.all(

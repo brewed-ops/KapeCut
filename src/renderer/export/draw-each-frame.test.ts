@@ -94,3 +94,13 @@ it('draws only the Frames of a range, as the film has them, and the video starts
 it('refuses a video with no length', async () => {
   await expect(run(recorder({ a: 0, b: 0 }))).rejects.toThrow(/window.TOTAL/)
 })
+
+it('lays what is over the film on each Frame last, drawn at Project time before its Scene, across the cut', async () => {
+  const r = recorder({ a: 0.05, b: 0.05 })
+  await drawEachFrame<(typeof r.scenes)[number]>({
+    layout: sceneLayout(r.scenes.map(({ name: file, total }) => ({ file, total })), 30), page: (file) => r.scenes.find((s) => s.name === file)!, fps: 30, add: r.add, signal: new AbortController().signal, onProgress: () => {},
+    over: { ready: async (t) => void r.log.push(`over ${t}`), lay: (scene) => ({ ...scene, name: `${scene.name}+over` }) },
+  })
+  expect(r.log.filter((l) => !l.startsWith('add'))).toEqual(['over 0', 'a draw 0', 'over 0.03333333333333333', 'a draw 0.03333333333333333', 'over 0.06666666666666667', 'b draw 0', 'over 0.1', 'b draw 0.03333333333333333'])
+  expect(r.log.filter((l) => l.startsWith('add')).map((l) => l.split(' ')[1])).toEqual(['a+over', 'a+over', 'b+over', 'b+over'])
+})

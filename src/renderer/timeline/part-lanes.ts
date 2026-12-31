@@ -1,6 +1,7 @@
 import { $ } from '../dom'
 import { menusChanged, provide } from '../menus/commands'
 import type { FilmBeat } from '../viewer/events'
+import { isOver, laneOf } from '../over/over'
 import { PART_LANES, type FilmPart } from '../viewer/parts'
 import { frameAt, frameCount } from '../viewer/project-time'
 import { wireMovesLane } from './moves-lane'
@@ -67,7 +68,7 @@ export function wirePartLanes(fps: number, { goTo, changed, picked }: { goTo(par
     clips = (seen ? all : []).map((part, i) => {
       const key = keys[i]
       // One that a drag brings into another Strip has no row yet: it waits in the first.
-      const { row, rows } = kept ? { row: kept.rows.get(key) ?? 0, rows: kept.lanes.get(part.lane) ?? 1 } : placed.get(part)!
+      const { row, rows } = kept ? { row: kept.rows.get(key) ?? 0, rows: kept.lanes.get(laneOf(part)) ?? 1 } : placed.get(part)!
       const el = Object.assign(document.createElement('button'), { title: `${part.label}, ${part.start.toFixed(2)}s to ${part.end.toFixed(2)}s${part.edited ? '\nChanged by hand. Edit > Put Part back takes that out' : ''}` })
       el.append(Object.assign(document.createElement('span'), { textContent: part.label })) // a Scene's own words: text, never markup
       if (ghosts.includes(part)) {
@@ -96,16 +97,16 @@ export function wirePartLanes(fps: number, { goTo, changed, picked }: { goTo(par
     clipOf = new Map(clips.map((c) => [c.part, c]))
     const last = new Map<string, (typeof clips)[number]>()
     for (const c of clips) {
-      const key = `${c.part.lane} ${c.row}`
+      const key = `${laneOf(c.part)} ${c.row}`
       const before = last.get(key)
       if (before && !kept) before.next = c.part.start
       last.set(key, c)
     }
     box.replaceChildren(
-      ...(clips.length ? PART_LANES : []).map((lane) => {
+      ...(clips.length ? [...(all.some(isOver) ? ['over' as const] : []), ...PART_LANES] : []).map((lane) => {
         const row = document.createElement('div')
         row.dataset.lane = lane
-        const own = clips.filter((c) => c.part.lane === lane)
+        const own = clips.filter((c) => laneOf(c.part) === lane)
         row.style.setProperty('--rows', String(kept?.lanes.get(lane) ?? own[0]?.rows ?? 1))
         row.append(...own.map((c) => c.el)) // in film order, so Tab goes by time
         return row
@@ -134,7 +135,7 @@ export function wirePartLanes(fps: number, { goTo, changed, picked }: { goTo(par
     },
     /** Parts are being dragged, or no more. */
     hold(on: boolean) {
-      kept = on ? { rows: new Map(clips.map((c) => [c.key, c.row])), lanes: new Map(clips.map((c) => [c.part.lane, c.rows])) } : undefined
+      kept = on ? { rows: new Map(clips.map((c) => [c.key, c.row])), lanes: new Map(clips.map((c) => [laneOf(c.part), c.rows])) } : undefined
       stale = true
     },
     /** Another selection. */

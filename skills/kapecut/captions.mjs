@@ -27,21 +27,33 @@ const least = (color, ground) =>
 const PLACES = ['low', 'middle', 'high']
 const FONT = 'system-ui, "Segoe UI", sans-serif'
 
+/** Ready looks, besides the plate a film without one has (ADR 0031): what each has where the film says nothing else. Drawn by kc-parts.js. */
+export const LOOKS = {
+  box: { size: 1, color: '#ffffff', ground: '#111111', accent: '#ffffff', font: 'Archivo', weight: 700, reads: true },
+  outline: { size: 1.15, color: '#ffffff', ground: '#111111', accent: '#ffffff', font: 'Archivo Black', weight: 400 },
+  word: { size: 1.9, color: '#ffffff', ground: '#111111', accent: '#ffffff', font: 'Archivo Black', weight: 400 },
+  lit: { size: 1.15, color: '#ffffff', ground: '#111111', accent: '#ffd23f', font: 'Archivo', weight: 800 },
+  tile: { size: 1.15, color: '#ffffff', ground: '#111111', accent: '#ff5a36', font: 'Archivo', weight: 800 },
+  big: { size: 1.75, color: '#ffffff', ground: '#111111', accent: '#ffd23f', font: 'League Gothic', weight: 400, at: 'middle' },
+}
+
 /** project.json's `captions`: an object is on, with the film's own colours, font and place. Anything it cannot read has a value that works. */
 export function readStyle(captions) {
   if (!isObject(captions)) return null
+  const look = Object.hasOwn(LOOKS, captions.look) ? captions.look : undefined
+  const own = LOOKS[look]
+  const scale = Number.isFinite(captions.size) ? Math.min(2, Math.max(0.5, captions.size)) : 1
+  const font = typeof captions.font === 'string' && /^[\p{L}\p{N} ,'"_-]{1,120}$/u.test(captions.font) ? captions.font : (own?.font ?? FONT)
+  const at = PLACES.find((p) => p === captions.at) ?? own?.at
+  const scenes = isObject(captions.scenes) ? captions.scenes : {}
+  const lines = isObject(captions.lines) ? captions.lines : {}
+  // Letters with an edge around them read on any picture, so their colours are the user's to choose.
+  if (own && !own.reads) return { look, scale, color: hex(captions.color) ?? own.color, ground: hex(captions.ground) ?? own.ground, accent: hex(captions.accent) ?? own.accent, font, weight: captions.font ? 700 : own.weight, at, scenes, lines }
   const ground = hex(captions.ground) ?? '#111111'
   const best = least('#ffffff', ground) > least('#000000', ground) ? '#ffffff' : '#000000'
   const reads = (color, or) => (color && least(color, ground) >= READS ? color : or)
   const color = reads(hex(captions.color), best)
-  return {
-    color,
-    ground,
-    accent: reads(hex(captions.accent), color),
-    font: typeof captions.font === 'string' && /^[\p{L}\p{N} ,'"_-]{1,120}$/u.test(captions.font) ? captions.font : FONT,
-    at: PLACES.find((p) => p === captions.at),
-    scenes: isObject(captions.scenes) ? captions.scenes : {},
-  }
+  return { ...(look && { look, weight: own.weight }), scale, color, ground, accent: reads(hex(captions.accent), color), font, at, scenes, lines }
 }
 
 /** The text of words.json, checked: { file: [[text, from, to], ...] }. */
@@ -64,8 +76,27 @@ export function readWords(text) {
 
 const PAUSE = 0.6 // seconds of silence that end a line
 const long = (words) => words.reduce((n, [w]) => n + w.length + 1, -1)
-/** The words that stand on screen together. By the shape of the film and nothing else, so a line keeps its id whatever is edited. */
-export function linesOfWords(words, { w, h }) {
+/** A word by when it begins, in thousandths of a second of its file: what a line is found by. */
+export const wordAt = (word) => Math.round(word[1] * 1000)
+/**
+ * The words that stand on screen together. By the shape of the film, so a line keeps its id whatever is edited, and by what the user changed of
+ * them: `breaks` says by its first word that a line begins there (true) or no more does (false), `gone` which lines were taken out.
+ */
+export function linesOfWords(words, size, fix) {
+  const lines = wrapWords(words, size)
+  if (!isObject(fix)) return lines
+  const breaks = isObject(fix.breaks) ? fix.breaks : {}
+  const begins = new Set(lines.map((line) => wordAt(line[0])))
+  const made = []
+  for (const word of words) {
+    const at = wordAt(word)
+    if (!made.length || (typeof breaks[at] === 'boolean' ? breaks[at] : begins.has(at))) made.push([])
+    made.at(-1).push(word)
+  }
+  const gone = Array.isArray(fix.gone) ? fix.gone : []
+  return made.filter((line) => !gone.includes(wordAt(line[0])))
+}
+function wrapWords(words, { w, h }) {
   const most = w > h ? 64 : 34 // letters of two rows
   const phrases = []
   for (const word of words) {
@@ -90,12 +121,12 @@ export function linesOfWords(words, { w, h }) {
 }
 
 /** What the captions may cover: the lowest box the platforms leave free, and the highest. */
-function rowsOf(size, platforms) {
+function rowsOf(size, platforms, scale = 1) {
   const tall = isNineSixteen(size)
   // A tall film nobody chose an app for may go to any of them.
   const free = freeArea(platforms, size)
   const boxes = free.length ? free : tall ? freeArea(PLATFORMS.map((p) => p.id), size) : [{ x: size.w * 0.1, y: size.h * 0.07, w: size.w * 0.8, h: size.h * 0.86 }]
-  const letters = Math.round(Math.min(size.w, size.h) * 0.058)
+  const letters = Math.round(Math.min(size.w, size.h) * 0.058 * scale)
   const h = Math.ceil(letters * 3)
   // As wide as the narrowest of them, so they stand in one column wherever they are.
   const [left, right] = [Math.max(...boxes.map((b) => b.x)), Math.min(...boxes.map((b) => b.x + b.w))]
@@ -143,33 +174,35 @@ function piecesIn(a, file, strips) {
  * The captions of the Scene `file`, as Parts for kcParts, in Scene time: a line is where its voice is, whatever the Strips show of the Scene.
  * audio: project.json's. words: by sound file. captions: project.json's. strips: the film's, as placedSounds takes them. The Scene's length is not known here: kcParts cuts them at it.
  */
-export function captionParts({ file, audio, words, size, platforms, captions, strips = [] }) {
+export const captionParts = (given) => captionLines(given).map(({ of: _, ...part }) => part)
+/** The same, each also with the sound it is `of`: which file, the word its line begins with there, and all of its words, by wordAt. */
+export function captionLines({ file, audio, words, size, platforms, captions, strips = [] }) {
   const style = readStyle(captions)
   if (!style || !Array.isArray(audio)) return []
   const lines = audio.flatMap((a) => {
     if (!isObject(a) || a.muted || a.volume === 0 || !Object.hasOwn(words, a.file)) return []
     const pieces = piecesIn(a, file, strips)
     if (!pieces.length) return []
-    return linesOfWords(words[a.file], size).flatMap((line) => pieces.flatMap(({ start, from, to, rate }) => {
+    return linesOfWords(words[a.file], size, style.lines[a.file]).flatMap((line) => pieces.flatMap(({ start, from, to, rate }) => {
       // By its middle, and one right on a cut goes with what comes after it: in one Scene, never in both or in none.
       const heard = line.filter(([, b, e]) => (b + e) / 2 > from - EPS && (b + e) / 2 < to - EPS)
       if (!heard.length) return []
       const at = (t) => start + (Math.min(Math.max(t, from), to) - from) * rate
-      return [{ id: idOf(a.file, line[0][1]), text: heard.map(([w]) => w).join(' '), from: at(heard[0][1]), to: at(heard.at(-1)[2] + STAYS), words: heard.map(([, b, e]) => [at(b), at(e)]) }]
+      return [{ id: idOf(a.file, line[0][1]), of: { voice: a.file, first: wordAt(line[0]), starts: heard.map(wordAt) }, text: heard.map(([w]) => w).join(' '), from: at(heard[0][1]), to: at(heard.at(-1)[2] + STAYS), words: heard.map(([, b, e]) => [at(b), at(e)]) }]
     }))
   }).sort((a, b) => a.from - b.from)
-  const place = rowsOf(size, platforms ?? [])
+  const place = rowsOf(size, platforms ?? [], style.scale * (LOOKS[style.look]?.size ?? 1))
   const own = Object.entries(style.scenes).find(([name]) => isVoiceOf({ scene: name }, file))?.[1]
   const at = PLACES.find((p) => p === own) ?? style.at
   // With no place given: low, else high where the Scene has words of its own. The middle is where a face is.
   const rows = at ? [place.y[at]] : [place.y.low, place.y.high]
   const count = new Map()
-  return lines.flatMap(({ id, text, from, to, words }, i) => {
+  return lines.flatMap(({ id, of, text, from, to, words }, i) => {
     const end = Math.min(to, lines[i + 1]?.from ?? Infinity)
     if (end - from < 1e-3) return []
     const n = (count.get(id) ?? 0) + 1
     count.set(id, n)
-    const { color, ground, accent, font } = style
-    return [{ id: n > 1 ? `${id}-${n}` : id, lane: 'type', text, from, to: end, ...place.box, y: rows[0], size: place.size, turn: 0, opacity: 1, color, ground, accent, font, rows, words }]
+    const { color, ground, accent, font, look, weight } = style
+    return [{ id: n > 1 ? `${id}-${n}` : id, of, lane: 'type', text, from, to: end, ...place.box, y: rows[0], size: place.size, turn: 0, opacity: 1, color, ground, accent, font, rows, words, ...(look && { look, weight }) }]
   })
 }

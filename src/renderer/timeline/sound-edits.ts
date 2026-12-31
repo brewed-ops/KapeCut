@@ -1,6 +1,6 @@
 import type { Audio } from '../viewer/project'
 import { tidy } from '../viewer/project-time'
-import { gainAt, playSound, volumeLine, type VolumePoint } from '../viewer/sounds'
+import { gainAt, MAX_VOLUME, playSound, volumeLine, type VolumePoint } from '../viewer/sounds'
 
 // What a hand does to one sound (#99, its volume #100), as a new entry of project.json's `audio`. duration: seconds its file is long. Times are
 // Project time. An edit that cannot go as far as asked goes as far as it can.
@@ -65,7 +65,7 @@ export function split(a: Audio, duration: number, time: number): [Audio, Audio] 
 
 // Its volume (#100). The points are at moments of the file (sounds.mjs), so none of the edits above touches them: each stays with
 // what was heard when it was set. One outside the piece still says how the line comes in, and shows again when the end is pulled out.
-const level = (v: number) => Math.round(between(v, [0, 1]) * 1e4) / 1e4
+const level = (v: number) => Math.round(between(v, [0, MAX_VOLUME]) * 1e4) / 1e4
 const GAP = 1e-3 // s between two points at least
 const withPoints = ({ points: _, ...rest }: Audio, points: VolumePoint[]): Audio => (points.length ? { ...rest, points } : rest)
 /** The moment of the file heard at `time`; undefined when the sound is not on there. */

@@ -18,6 +18,8 @@
 #file-list li { position: relative; grid-column: span 2; height: calc((100cqw - 3 * var(--gap)) / 4); display: grid; grid-template-rows: minmax(0, 1fr) auto; padding: 3px 4px; border-radius: 4px; background: var(--panel-2); outline: 1px solid var(--frame); outline-offset: -1px; overflow: hidden; }
 #file-list li.picture { grid-column: span 1; padding: 0; }
 #file-list li[draggable='true'] { cursor: grab; }
+#file-list li[data-picked] { outline: 2px solid var(--accent); outline-offset: -2px; }
+#file-list li:focus-visible { outline: 2px solid var(--accent); outline-offset: 0; }
 #file-list .pic { min-height: 0; display: grid; place-items: center; color: var(--muted); }
 #file-list .pic > :is(img, canvas, svg:not(.ico)) { display: block; width: 100%; height: 100%; min-height: 0; }
 #file-list .pic > :is(img, canvas) { object-fit: cover; }
@@ -46,6 +48,8 @@
   cursor: pointer;
 }
 #file-list li[draggable='true'] .copy { right: calc(var(--control-h-small) + 6px); }
+#file-list li.picture[draggable='true'] :is(.copy, .place) { top: auto; bottom: 2px; right: 2px; width: calc(50% - 3px); }
+#file-list li.picture[draggable='true'] .copy { right: auto; left: 2px; }
 #file-list li:is(:hover, :focus-within) button { opacity: 1; }
 /* A sound of the user's has a row of its own: what it is, in words and always there, beside its wave and name. A click makes it the other. */
 #file-list li:has(> .is) { grid-column: 1 / -1; grid-template-columns: auto minmax(0, 1fr); column-gap: 6px; }

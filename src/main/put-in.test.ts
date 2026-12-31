@@ -1,0 +1,75 @@
+import { existsSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join, resolve } from 'node:path'
+import { describe, expect, it } from 'vitest'
+import { openUndoList, putIn, takeStep } from './project-files'
+
+const HELPER = resolve('skills/kapecut/kc-parts.js')
+const NONE = new Map<string, string>()
+const START = { size: { w: 1080, h: 1920 }, fps: 30, platforms: ['tiktok'], scenes: [] }
+const FILM = { size: { w: 1080, h: 1920 }, fps: 30, scenes: ['a.html', { file: 'b.html', join: { kind: 'fade', length: 0.4 } }], audio: [{ file: 'song.mp3', start: 1.5, volume: 1 }], extra: 1 }
+function project(json: unknown) {
+  const dir = mkdtempSync(join(tmpdir(), 'kapecut-put-'))
+  writeFileSync(join(dir, 'project.json'), JSON.stringify(json))
+  for (const f of ['beach.mp4', 'cat.jpg']) writeFileSync(join(dir, f), 'x')
+  return dir
+}
+const read = (dir: string) => JSON.parse(readFileSync(join(dir, 'project.json'), 'utf8'))
+const beach = { file: 'beach.mp4', width: 1920, height: 1080, seconds: 6 }
+const cat = { file: 'cat.jpg', width: 800, height: 600, seconds: 0 }
+
+describe('putIn', () => {
+  it('makes the film of a begun Project: a page for each, a photo for 4 s, the voice tied to its clip', async () => {
+    const dir = project(START)
+    expect(await putIn(dir, { mine: [beach, cat], index: 0, at: 0 }, new Map([['beach.mp4', 'beach.voice.flac']]), HELPER)).toEqual({ first: 0, count: 2 })
+    expect(read(dir)).toEqual({ ...START, scenes: ['beach.html', { file: 'cat.html', to: 4 }], audio: [{ file: 'beach.voice.flac', scene: 'beach.html', part: 'clip', start: 0, volume: 1, soft: true }] })
+    expect(readFileSync(join(dir, 'kc-parts.js'), 'utf8')).toBe(readFileSync(HELPER, 'utf8'))
+    expect(readFileSync(join(dir, 'beach.html'), 'utf8')).toContain('window.TOTAL = 6')
+  })
+
+  it('goes between two others in the order given, in one step for Undo, which leaves the pages', async () => {
+    const dir = project(FILM)
+    openUndoList(dir, () => {})
+    expect(await putIn(dir, { mine: [cat, beach], index: 1, at: 1 }, NONE, HELPER)).toEqual({ first: 1, count: 2 })
+    const { scenes, audio, extra } = read(dir)
+    expect(scenes.map((s: string | { file: string }) => (typeof s === 'string' ? s : s.file))).toEqual(['a.html', 'cat.html', 'beach.html', 'b.html'])
+    expect([audio, extra]).toEqual([FILM.audio, 1])
+    await takeStep(dir, 'undo')
+    expect(read(dir)).toEqual(FILM)
+    expect(existsSync(join(dir, 'cat.html'))).toBe(true)
+  })
+
+  it('moves the sounds after it along only when they follow', async () => {
+    const dir = project({ ...FILM, soundFollows: true })
+    await putIn(dir, { mine: [cat], index: 1, at: 1 }, NONE, HELPER)
+    expect(read(dir).audio[0].start).toBe(5.5)
+  })
+
+  it('the same clip twice gets a second page, and never writes over one that is there', async () => {
+    const dir = project(START)
+    writeFileSync(join(dir, 'beach.html'), 'mine')
+    await putIn(dir, { mine: [beach, beach], index: 0, at: 0 }, NONE, HELPER)
+    expect(read(dir).scenes).toEqual(['beach-2.html', 'beach-3.html'])
+    expect(readFileSync(join(dir, 'beach.html'), 'utf8')).toBe('mine')
+  })
+
+  it('refuses a file that is not in the Project and what makes no sense, and leaves nothing', async () => {
+    const dir = project(FILM)
+    const had = readdirSync(dir).sort()
+    await expect(putIn(dir, { mine: [{ ...beach, file: '../beach.mp4' }], index: 0, at: 0 }, NONE, HELPER)).rejects.toThrow('not in the Project folder')
+    await expect(putIn(dir, { mine: [{ ...beach, file: 'gone.mp4' }], index: 0, at: 0 }, NONE, HELPER)).rejects.toThrow('gone.mp4 is not in the Project folder any more')
+    await expect(putIn(dir, { mine: [], index: 0, at: 0 }, NONE, HELPER)).rejects.toThrow('not an edit')
+    writeFileSync(join(dir, 'project.json'), '{')
+    await expect(putIn(dir, { mine: [cat], index: 0, at: 0 }, NONE, HELPER)).rejects.toThrow('project.json has an error')
+    expect(readdirSync(dir).sort()).toEqual(had)
+  })
+
+  it('a name with markup in it cannot leave its place in the page', async () => {
+    const dir = project(START)
+    const file = 'a</script><b>.jpg'.replace('/', '')
+    writeFileSync(join(dir, file), 'x')
+    await putIn(dir, { mine: [{ ...cat, file }], index: 0, at: 0 }, NONE, HELPER)
+    const page = readFileSync(join(dir, 'a<script><b>.html'), 'utf8')
+    expect(page).not.toContain('<b>')
+  })
+})

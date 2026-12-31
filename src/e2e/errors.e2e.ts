@@ -50,11 +50,12 @@ const pickFile = async ({ app, page }: On, box: string, file: string) => {
   await page.locator(`[data-box="${box}"] .drop`).click()
 }
 const ff = (...args: string[]) => execFileSync('ffmpeg', ['-v', 'error', '-y', ...args], { timeout: 60_000 })
+const USED_UP = 'Your Claude plan is used up for now. Go on when it is back, or use another AI.'
 /** How a run ends, the words of the user's AI for it, and what may be done. */
 const ENDS: [play: string, what: string, sentence: string, named: string[]][] = [
   ['crash', 'it broke off', 'Claude stopped before it was done. Press Go on to go on where it was.', ['Go on']],
   ['offline', 'no internet', 'Claude could not reach the internet. Check your connection, then press Go on.', ['Go on']],
-  ['used-up', 'plan used up', 'Your Claude plan is used up for now. Go on when it is back, or use another AI.', ['Go on', 'Use another AI']],
+  ['used-up', 'plan used up', USED_UP, ['Go on', 'Use another AI']],
   ['hook', 'set up in a way that stops it', 'Claude cannot work with the way it is set up on this computer. Use another AI, or ask the person who looks after this computer.', ['Use another AI', 'Go on']],
   ['old', 'too old', 'This version of Claude is too old for KapeCut. Get the new one, or use another AI.', ['Get the new one', 'Use another AI']],
   ['wrong-plan', 'wrong plan', 'Your Claude account’s plan does not work here. Use another account or another AI.', ['Use another AI']],
@@ -77,7 +78,9 @@ test('making the film: every way it can end early', async () => {
     }
     for (const [i, [play, what, sentence, named]] of ENDS.entries()) {
       if (i) await again(play)
-      await met(what, text, sentence, { in: next, named })
+      // Without an AI the film can be made by hand (ADR 0031).
+      const used = sentence === USED_UP
+      await met(what, text, used ? `${sentence} You can also make the film yourself.` : sentence, { in: next, named: used ? [...named, 'Go on by hand'] : named })
     }
     await again('done')
     await met('ended without a film', text, 'Claude ended without a film. Press Go on to try once more.', { in: next, named: ['Go on'] })

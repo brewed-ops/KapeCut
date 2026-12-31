@@ -1,0 +1,23 @@
+/* The Words tab and the controls of what lies over the film (ADR 0031): words-ui.ts, over-controls.ts. */
+.stage iframe.over { color-scheme: light; /* as its page has it, or it would not be see-through */ }
+#part-lanes [data-lane='over'] { --lane: var(--crew-over); }
+#words { container-type: inline-size; }
+#words-says { flex: none; margin: 0; padding: 0 9px 6px; color: var(--muted); font-size: 11px; line-height: var(--lead-dense); }
+#words-looks { flex: 1; min-height: 0; overflow: hidden auto; padding: 0 9px 9px; scrollbar-width: thin; scrollbar-color: var(--frame) transparent; }
+#words-looks h3 { margin: 6px 0; }
+#words-picture { flex: none; margin: 0 9px 9px; height: var(--control-h-small); border: 1px solid var(--frame); border-radius: 4px; background: none; color: var(--text); font: 500 11px/var(--lead-label) var(--sans); }
+#words-picture:hover { background: var(--panel-2); }
+#words-picture:focus-visible { outline: 1.5px solid var(--accent); outline-offset: 1px; }
+.stage.dropping { outline: 2px solid var(--accent); outline-offset: 2px; }
+.look-wall { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 8px; }
+.look-wall button { display: grid; gap: 4px; padding: 0; border: 0; border-radius: 6px; background: none; color: var(--muted); font: 500 11px/var(--lead-label) var(--sans); text-align: left; }
+.look-wall canvas { display: block; width: 100%; aspect-ratio: 3 / 2; border-radius: 6px; background: var(--look-ground); }
+.look-wall button:hover { color: var(--text); }
+.look-wall button:hover canvas { outline: 1.5px solid var(--frame); outline-offset: 1px; }
+.look-wall button:focus-visible { outline: none; }
+.look-wall button:focus-visible canvas, .look-wall [aria-pressed='true'] canvas { outline: 1.5px solid var(--accent); outline-offset: 1px; }
+.look-wall [aria-pressed='true'] { color: var(--text); }
+#part-controls .fields { display: grid; gap: 3px; }
+#part-controls .fields label { grid-template-columns: 56px minmax(0, 1fr) auto; }
+#part-controls .fields label button { height: var(--control-h-small); padding: 0 7px; border: 1px solid var(--frame); border-radius: 4px; background: none; color: var(--muted); font: 500 11px/var(--lead-label) var(--sans); }
+#part-controls .fields label button[aria-pressed='true'] { border-color: var(--accent); color: var(--text); }

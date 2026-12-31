@@ -5,7 +5,7 @@ import { inTurn } from '../menus/turn'
 import type { EditChanges } from '../viewer/edits'
 import { projectUrl, type Audio, type SceneEntry } from '../viewer/project'
 import { frameAt, frameCount } from '../viewer/project-time'
-import { playSound, type Placed } from '../viewer/sounds'
+import { isVoiceOf, playSound, type Placed } from '../viewer/sounds'
 import { fileOf, plainEntry, stripOf, type Join } from '../viewer/strips'
 import { copied, edited, isVoice, keepsLocked, moved, nearestCut, placed, removed, type Clip, type Film, type Row } from './film-edits'
 import type { PartEdits } from './part-edits'
@@ -43,6 +43,8 @@ export function wireSelect(o: {
   film(): Film
   /** The Parts, and the way to change them. */
   parts: PartEdits
+  /** Takes out or doubles those of these Parts that lie over the film (ADR 0031), which belong to no Scene. False: none of them does. */
+  over(what: 'remove' | 'duplicate', parts: readonly number[]): boolean
   /** Where the Strips of that very list are, or would be with these Scenes. */
   rows(scenes?: SceneEntry[]): Row[]
   /** Project time on screen. */
@@ -150,9 +152,14 @@ export function wireSelect(o: {
   /** Only Parts are picked, which the commands on whole things cannot take: says so. */
   const onlyParts = () => {
     const { strip, sound } = now()
-    return !strip.length && !sound.length && (say('A Part belongs to its Scene, so it cannot be cut, copied or removed here. Ask your AI for that'), true)
+    return !strip.length && !sound.length && (say('A Part belongs to its Scene, so it cannot be cut, copied or removed here. What you put over the film can be removed with Delete, and doubled with Duplicate'), true)
+  }
+  const onlyOver = (what: 'remove' | 'duplicate') => {
+    const { strip, sound, part } = now()
+    return !strip.length && !sound.length && part.length > 0 && o.over(what, part)
   }
   const remove = (verb: string) => {
+    if (verb === 'Remove' && onlyOver('remove')) return true
     if (onlyParts()) return false
     const s = unlocked(now())
     const stay = now().sound.length - s.sound.length
@@ -200,7 +207,7 @@ export function wireSelect(o: {
   }
   /** The copies come right after what is picked: Strips after the last of them, sounds where the last one ends. */
   const duplicate = () => {
-    if (onlyParts() || onlyVoices()) return
+    if (onlyOver('duplicate') || onlyParts() || onlyVoices()) return
     const [s, film, rows] = [now(), o.film(), o.rows()]
     const last = s.strip.at(-1)
     const ends = s.sound.filter((i) => !voice(i)).map((i) => film.audio[i].start + playSound(film.audio[i], o.duration(film.audio[i].file) ?? 1).len)
@@ -247,10 +254,31 @@ export function wireSelect(o: {
   const voiceAs = (a: Audio, duration: number, change: (a: Audio, duration: number) => Audio[] | undefined) => {
     const pieces = o.placed(a)
     const time = frameTime()
-    const { entry: _, ...piece }: Placed = pieces.find((p) => p.start - 1e-6 <= time && time <= p.start + playSound(p, duration).len + 1e-6) ?? pieces[0] ?? { ...a, entry: 0 }
-    const next = change(piece, duration)
+    const long = (p: Placed) => duration / (p.pace ?? 1)
+    const { entry: _, pace = 1, ...piece }: Placed = pieces.find((p) => p.start - 1e-6 <= time && time <= p.start + playSound(p, long(p)).len + 1e-6) ?? pieces[0] ?? { ...a, entry: 0 }
+    const next = change(piece, duration / pace)
     const louder = next?.length === 1 && voiceLike(a, piece, next[0])
-    return louder ? [louder] : undefined
+    if (!louder) return
+    // The points of one at another speed are at the moments of its copy.
+    return [pace !== 1 && louder.points ? { ...louder, points: louder.points.map((p) => ({ ...p, time: Math.round(p.time * pace * 1e6) / 1e6 })) } : louder]
+  }
+  /** The sound of a clip as a sound of its own, where it is heard now: it can go anywhere, and stays when the clip is cut or taken out (ADR 0031). */
+  const freeSound = () => {
+    const [s, film] = [now(), o.film()]
+    const picked = film.audio.flatMap((a, i) => (isVoice(a) && (s.sound.includes(i) || s.strip.some((n) => isVoiceOf(a, fileOf(film.scenes[n])))) ? [i] : []))
+    if (!picked.length) return say('Click a clip that has a sound, or its sound, then try again')
+    if (picked.some(locked)) return say(LOCKED)
+    const pieces = new Map(picked.map((i) => [i, o.placed(film.audio[i])]))
+    if ([...pieces.values()].flat().some((p) => p.pace)) return say('This clip plays at another speed. Set it to 1x first, take the sound off, then change the speed again')
+    const sound: number[] = []
+    const audio = film.audio.flatMap((a, i): Audio[] => {
+      const mine = pieces.get(i)
+      if (!mine) return [a]
+      return mine.map(({ entry: _, soft: __, ...p }) => p)
+    })
+    const made = new Set([...pieces.values()].flat().map((p) => `${p.file} ${p.start}`))
+    audio.forEach((a, i) => !isVoice(a) && made.has(`${a.file} ${a.start}`) && sound.push(i))
+    if (make('Take sound off its clip', { audio }, { ...NONE, sound })) say('The sound stands by itself now. Move it, cut it or remove it')
   }
   /** The sounds picked, each as what `change` gives: undefined when it cannot. undefined: none of them could, which is left to the caller to say. */
   const soundsAs = (film: Film, change: (a: Audio, duration: number) => Audio[] | undefined) => {
@@ -470,7 +498,7 @@ export function wireSelect(o: {
     cut: { run: () => onlyParts() || onlyVoices() || (copy(unlocked(now())), remove('Cut')), enabled: () => !marked() && any() },
     paste: { run: () => paste().catch((e) => say(String(e))), enabled: () => !!clip },
     duplicate: { run: duplicate, enabled: any },
-    remove: { run: () => (isAlone() ? byItself!.remove() : remove('Remove')), enabled: () => any() || isAlone(), takesKey: (e) => !e.shiftKey && (e.target === document.body || $('timeline').contains(e.target as Node) || e.target === $('part-stage')) },
+    remove: { run: () => (isAlone() ? byItself!.remove() : remove('Remove')), enabled: () => any() || isAlone(), takesKey: (e) => !e.shiftKey && (e.target === document.body || $('timeline').contains(e.target as Node) || e.target === $('part-stage') || e.target === $('stage-well')) },
     'select-all': { run: () => set(all(lists())) },
     'select-none': { run: () => set(NONE), enabled: () => any() || isAlone(), takesKey: () => (any() || isAlone()) && !o.busy() && !$('main').dataset.replay && !document.querySelector(':popover-open') },
     'slip-back': { ...onSounds(slipSounds(-1), noMore, true), takesKey: () => !o.busy() }, // [ and ] are a Note's while one is put in
@@ -488,6 +516,7 @@ export function wireSelect(o: {
     'nudge-on': nudge(1),
     'nudge-back-10': nudge(-10),
     'nudge-on-10': nudge(10),
+    'free-sound': { run: () => void freeSound(), enabled: () => now().sound.some(voice) || now().strip.length > 0 },
     split: atPlayhead('split'),
     'trim-start': atPlayhead('start'),
     'trim-end': atPlayhead('end'),
