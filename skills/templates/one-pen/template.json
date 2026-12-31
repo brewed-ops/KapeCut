@@ -1,0 +1,11 @@
+{
+  "version": 1,
+  "name": "One pen",
+  "line": "One black pen on a white board: people and things drawn line by line, then selected, dragged and pulled wide by a pointer.",
+  "kinds": ["stickman", "explainer", "story"],
+  "goodFor": "Small ideas that are clear once you see them drawn and moved",
+  "bring": "One idea in four to eight short sentences, or your voice telling it",
+  "colors": ["#fefefc", "#161616", "#565656", "#6d6f70", "#b82924"],
+  "formats": ["16:9", "9:16", "1:1"],
+  "credit": "Stickman Video Director contributors, MIT"
+}

@@ -1,0 +1,38 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="UTF-8" />
+    <title>Pull the corner out</title>
+    <style>html, body { margin: 0; } canvas { display: block; }</style>
+  </head>
+  <body>
+    <canvas id="c" width="1920" height="1080"></canvas>
+    <script src="../kc-parts.js"></script>
+    <script src="../letters.js"></script>
+    <script src="../motion.js"></script>
+    <script>
+      const { at, go, around, tip, told } = motion.page()
+      const { TOLD } = motion
+      const wider = go([[0.45, at([775, 105, 278, 223], [403, 528, 473, 379], [739, 326, 361, 290])], [1.55, at([693, 105, 443, 223], [263, 528, 753, 379], [632, 326, 576, 290])]])
+
+      window.TOTAL = 3.3
+      window.EVENTS = [{ name: 'stretch', t: 0.45 }, { name: 'a hand', t: 1.05 }, { name: 'pen', t: 1.8 }, { name: 'pen', t: 2.35 }]
+      window.renderAt = kcParts(
+        [
+          { id: 'rain', lane: 'light', draw: 'rain', label: 'rain', from: 0, since: 6.8, dry: 'umbrella', ...at([690, 180, 450, 240], [258, 655, 765, 408], [628, 424, 585, 312]) },
+          { id: 'puddle', lane: 'layout', draw: 'puddle', label: 'puddle', from: 1.8, pen: 0.5, ...at([742, 529, 373, 37], [347, 1248, 634, 63], [696, 878, 485, 48]) },
+          { id: 'plank', lane: 'layout', draw: 'plank', label: 'plank', from: 2.35, pen: 0.75, ...at([262, 496, 417, 29], [261, 2040, 709, 49], [72, 835, 542, 38]) },
+          { id: 'umbrella', lane: 'layout', draw: 'umbrella', label: 'umbrella', from: 0, ...wider },
+          { id: 'one', lane: 'layout', draw: 'friend', label: 'first friend', from: 0, ...at([774, 302, 112, 234], [401, 862, 190, 398], [738, 583, 146, 304]), mood: [[1, -1], [1.35, 1]], holds: [[1, 0], [1.5, 1]] },
+          { id: 'two', lane: 'layout', draw: 'friend', label: 'second friend', small: true, from: 0, ...at([1016, 325, 88, 213], [813, 902, 150, 362], [1052, 612, 114, 277]), mood: 1 },
+          { id: 'group', lane: 'layout', draw: 'select', label: 'the umbrella selected', from: 0, to: 1.75, ...around(wider) },
+          { id: 'pointer', lane: 'layout', draw: 'cursor', label: 'pointer', way: 'corner', from: 0, to: 1.75, ...go([[0.45, tip([1059, 99], [886, 517], [1108, 319])], [1.55, tip([1142, 99], [1027, 517], [1216, 319])]]) },
+          { id: 'told', lane: 'type', draw: 'told', text: 'Pull the corner out.', from: 0.12, to: 1.75, ...told(), color: TOLD },
+        ],
+        motion.draw,
+      )
+      window.ready = motion.ready
+      motion.still()
+    </script>
+  </body>
+</html>

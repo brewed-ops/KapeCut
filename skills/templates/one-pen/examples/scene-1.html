@@ -1,0 +1,33 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="UTF-8" />
+    <title>One umbrella, two wet friends</title>
+    <style>html, body { margin: 0; } canvas { display: block; }</style>
+  </head>
+  <body>
+    <canvas id="c" width="1920" height="1080"></canvas>
+    <script src="../kc-parts.js"></script>
+    <script src="../letters.js"></script>
+    <script src="../motion.js"></script>
+    <script>
+      const { at, told } = motion.page()
+      const { TOLD } = motion
+
+      window.TOTAL = 2.9
+      window.EVENTS = [{ name: 'pen', t: 0 }, { name: 'pen', t: 1.12 }, { name: 'rain', t: 1.6 }, { name: 'pen', t: 2.05 }]
+      window.renderAt = kcParts(
+        [
+          { id: 'rain', lane: 'light', draw: 'rain', label: 'rain', from: 1.6, since: -1.6, ...at([690, 180, 450, 240], [258, 655, 765, 408], [628, 424, 585, 312]) },
+          { id: 'umbrella', lane: 'layout', draw: 'umbrella', label: 'umbrella', from: 0, pen: 1.08, ...at([170, 143, 278, 223], [130, 1530, 473, 379], [60, 376, 361, 290]) },
+          { id: 'one', lane: 'layout', draw: 'friend', label: 'first friend', from: 1.12, pen: 0.9, ...at([774, 302, 112, 234], [401, 862, 190, 398], [738, 583, 146, 304]), mood: -1 },
+          { id: 'two', lane: 'layout', draw: 'friend', label: 'second friend', small: true, from: 2.05, pen: 0.8, ...at([1016, 325, 88, 213], [813, 902, 150, 362], [1052, 612, 114, 277]), mood: -1 },
+          { id: 'told', lane: 'type', draw: 'told', text: 'One umbrella. Two wet friends.', from: 0, to: 2.8, ...told(), color: TOLD },
+        ],
+        motion.draw,
+      )
+      window.ready = motion.ready
+      motion.still()
+    </script>
+  </body>
+</html>

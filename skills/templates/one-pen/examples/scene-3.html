@@ -1,0 +1,36 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="UTF-8" />
+    <title>Between them</title>
+    <style>html, body { margin: 0; } canvas { display: block; }</style>
+  </head>
+  <body>
+    <canvas id="c" width="1920" height="1080"></canvas>
+    <script src="../kc-parts.js"></script>
+    <script src="../letters.js"></script>
+    <script src="../motion.js"></script>
+    <script>
+      const { at, go, around, tip, told } = motion.page()
+      const { TOLD } = motion
+      const way = go([[0.25, at([170, 143, 278, 223], [130, 1530, 473, 379], [60, 376, 361, 290])], [1.6, at([775, 105, 278, 223], [403, 528, 473, 379], [739, 326, 361, 290])]])
+
+      window.TOTAL = 2.2
+      window.EVENTS = [{ name: 'drag', t: 0.25 }, { name: 'glad', t: 1.35 }, { name: 'let go', t: 1.95 }]
+      window.renderAt = kcParts(
+        [
+          { id: 'rain', lane: 'light', draw: 'rain', label: 'rain', from: 0, since: 4.6, dry: 'umbrella', ...at([690, 180, 450, 240], [258, 655, 765, 408], [628, 424, 585, 312]) },
+          { id: 'umbrella', lane: 'layout', draw: 'umbrella', label: 'umbrella', from: 0, ...way },
+          { id: 'one', lane: 'layout', draw: 'friend', label: 'first friend', from: 0, ...at([774, 302, 112, 234], [401, 862, 190, 398], [738, 583, 146, 304]), mood: -1 },
+          { id: 'two', lane: 'layout', draw: 'friend', label: 'second friend', small: true, from: 0, ...at([1016, 325, 88, 213], [813, 902, 150, 362], [1052, 612, 114, 277]), mood: [[1.2, -1], [1.5, 1]] },
+          { id: 'group', lane: 'layout', draw: 'select', label: 'the umbrella selected', from: 0, ...around(way) },
+          { id: 'pointer', lane: 'layout', draw: 'cursor', label: 'pointer', from: 0, ...go([[0.25, tip([326, 223], [395, 1666], [262, 480])], [1.6, tip([931, 185], [668, 664], [941, 431])], [1.75, tip([931, 185], [668, 664], [941, 431])], [2.2, tip([1059, 99], [886, 517], [1108, 319])]]) },
+          { id: 'told', lane: 'type', draw: 'told', text: 'Drag the umbrella between them.', from: 0, to: 2.1, ...told(), color: TOLD },
+        ],
+        motion.draw,
+      )
+      window.ready = motion.ready
+      motion.still()
+    </script>
+  </body>
+</html>
