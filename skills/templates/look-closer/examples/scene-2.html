@@ -1,0 +1,51 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="UTF-8" />
+    <title>Closer</title>
+    <style>html, body { margin: 0; } canvas { display: block; }</style>
+  </head>
+  <body>
+    <canvas id="c" width="1080" height="1920"></canvas>
+    <script src="../kc-parts.js"></script>
+    <script src="../kape.js"></script>
+    <script src="../motion.js"></script>
+    <script>
+      const { W, H, S } = motion.page()
+      const { C } = motion
+      motion.speaker(null) // your own video instead of KAPE: motion.speaker(kcVideo('../speaker.mp4')), see style.md
+      const SAY = [[0.3, 0.5, 'Not'], [0.52, 0.92, 'there.', 1], [2.12, 2.7, 'Closer.', 1]]
+      const PUSH = [[0.52, 0.02], [2.12, 0.035]]
+      const DIVE = [2.45, 4.1]
+      const POSE = [[0, 'look-far'], [0.26, 'arms-crossed'], [1.2, 'bust-think'], [2.08, 'whisper']]
+      const TIMES = { one: [0.26, 0.52] }
+      window.TOTAL = 4.1
+      window.EVENTS = [...PUSH.map(([t]) => ({ name: 'step', t })), { name: 'dive', t: DIVE[0] }, { name: 'arrives', t: DIVE[1] }]
+      window.renderAt = kcParts(
+        [
+          { id: 'speaker', lane: 'layout', label: 'the speaker', from: 0, x: S * 0.09, y: S * 0.36, w: S * 0.6, h: S * 0.96, startAt: 5 },
+          { id: 'one', lane: 'type', text: 'not there', from: 0.26, to: 1.9, x: S * 0.09, y: S * 0.13, w: S * 0.63, h: S * 0.154, size: S * 0.14, color: C.cream },
+          { id: 'two', lane: 'type', text: 'closer', from: 2.08, x: S * 0.09, y: S * 0.12, w: S * 0.63, h: S * 0.198, size: S * 0.18, color: C.cream },
+        ],
+        motion.film((g, u, p) => {
+          const k = motion.steps(u, PUSH, ...DIVE)
+          motion.scene(g, u, 1, k, p.speaker, {
+            acts: [
+              { pose: [[0, 'whisper']] },
+              { pose: POSE, say: SAY, blink: [1.1, 1.9] },
+              { pose: [[0, 'arms-crossed']] },
+              { pose: [[0, 'hips']] },
+            ],
+            dive: motion.steps(u, [], ...DIVE),
+            words: (g) => {
+              motion.say(g, u, p.one, { times: TIMES.one })
+              motion.say(g, u, p.two, { times: TIMES.two })
+            },
+          })
+        }),
+      )
+      window.ready = motion.ready
+      motion.still()
+    </script>
+  </body>
+</html>
