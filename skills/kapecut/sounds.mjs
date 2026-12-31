@@ -56,7 +56,7 @@ export const isVoiceOf = (sound, file) => sound.scene !== undefined && pathOf(so
 export const SOFT_FOLDER = 'soft-sounds'
 export const isSoftSound = (sound) => sound.scene !== undefined && pathOf(sound.file).startsWith(`${SOFT_FOLDER}/`)
 
-const bare = (path) => path.replace(/.*[\\/]/, '').replace(/(\.voice)?\.\w+$/, '')
+const bare = (path) => path.replace(/.*[\\/]/, '').replace(/(\.voice|\.cut-out[^.]*)?\.\w+$/, '')
 /**
  * What is wrong when a Scene draws a clip at another second than its voice has at Scene time t. asked: what it drew, as [url, seconds].
  * length: seconds the voice's file is long, when that is known.

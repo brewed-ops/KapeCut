@@ -93,8 +93,8 @@ test('an old film sounds as before; with the switch the music is down under a cl
 
     await music(page).click({ position: { x: 60, y: 10 } })
     await slider.focus()
-    await page.keyboard.press('End')
-    await expect.poll(() => Math.min(...song(dir).points!.map((p) => p.volume))).toBe(0)
+    await page.keyboard.press('ArrowRight')
+    await expect.poll(() => Math.min(...song(dir).points!.map((p) => p.volume))).toBe(0.16)
     await undo(page)
     await expect.poll(() => Math.min(...song(dir).points!.map((p) => p.volume))).toBe(0.2)
     await undo(page) // the switch and its points are one step

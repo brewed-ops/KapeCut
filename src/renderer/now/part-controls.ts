@@ -1,4 +1,4 @@
-import { clipControls } from '../by-hand/clip-controls'
+import { clipControls, type Speaker } from '../by-hand/clip-controls'
 import { icon } from '../icons'
 import { overControls, type OverActions } from '../over/over-controls'
 import type { OverItem } from '../over/over'
@@ -50,6 +50,8 @@ export function partControls(o: {
   clip(part: FilmPart): (Size & { photo: boolean }) | undefined
   /** Asks for another clip or photo in the place of this one. */
   swap(part: FilmPart): void
+  /** The speaker of that clip without the background, or with it again (ADR 0033). */
+  speaker(part: FilmPart): Speaker
   beside(part: FilmPart, id: string): PartEdit | undefined
   /** What lies over the film, when that is what it is (ADR 0031), and what can be done with it. */
   over(part: FilmPart): OverItem | undefined
@@ -300,7 +302,7 @@ export function partControls(o: {
           if (own.text !== undefined) words()
           const clip = own.zoom !== undefined && o.clip(next!)
           if (clip) {
-            const more = clipControls({ size: o.size, hand, clip, swap: () => o.swap(part!), part: () => part!, given: (id) => (id ? o.beside(part!, id) : o.given(part!)) })
+            const more = clipControls({ size: o.size, hand, clip, swap: () => o.swap(part!), speaker: { has: () => o.speaker(part!).has(), all: () => o.speaker(part!).all(), cut: () => o.speaker(part!).cut(), back: () => o.speaker(part!).back() }, part: () => part!, given: (id) => (id ? o.beside(part!, id) : o.given(part!)) })
             box.append(...more.rows)
             update.push(more.update)
           }

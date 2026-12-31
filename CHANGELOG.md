@@ -5,6 +5,7 @@ KapeCut shows this list under **What's new**, in this order. How to write it: [d
 ## Unreleased
 
 - **Music goes down when somebody speaks.** KapeCut turns it down just before the first word and brings it back after the last. One slider sets how far. New films have it on; in your other films, pick the music and press **Down under a voice**. Move a volume point yourself and KapeCut leaves that music alone.
+- **Cut out the speaker.** Click a clip of a person and press Cut out the speaker: what is behind them goes, on your own computer. Pick a colour for behind them, or ask your AI to put words or a picture there. It works for real people, best before a calm background.
 
 ## 0.2.2 - 2027-01-01
 
