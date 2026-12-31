@@ -5,7 +5,8 @@ import { freeArea, readPlatforms, type PlatformId } from '../../renderer/zone/zo
 import { brokenAsk } from '../../renderer/agent/asks'
 import { frameNear } from '../../renderer/viewer/project-time'
 import type { AgentEvent, End } from '../agents'
-import { brandSay, captionLook } from '../brand/files'
+import { brandIn } from '../../renderer/brand/kept'
+import { brandOf, brandSay, captionLook } from '../brand/files'
 import { changeBrief, readBrief } from '../brief'
 import { roundBegins, roundEnds, saveCaptions, saveHandEdit, scenesByAi } from '../project-files'
 import { readHandEdits } from '../hand-edits'
@@ -200,7 +201,8 @@ export async function work(given: Work, prompt: string | null): Promise<Over> {
       const cut = await readable()
       if (cut) return cut
       if (all || i) o.doing('looks')
-      const seen = await o.look({ jumps: follow ? follow.plan.map((s) => s.cuts) : [], pictures: true })
+      const brand = brandIn(await brandOf(project).catch(() => null))
+      const seen = await o.look({ jumps: follow ? follow.plan.map((s) => s.cuts) : [], pictures: true, ...(brand && { brand }) })
       o.stop.throwIfAborted()
       if (!seen) return 'not looked' // the page could not: it is still to be done
       const faults = [...seen.flatMap((s) => s.faults), ...((await o.voice?.faults(project, seen)) ?? []), ...(follow && whole ? cutFaults((await o.voice?.of(project)) ? { ...follow, plan: longer(follow.plan, linesOf(await readJson(join(project, PLAN)))) } : follow, seen) : [])]

@@ -20,6 +20,7 @@ import { captionParts, readStyle, readWords, WORDS } from './captions.mjs'
 import { covered, readPlatforms } from './safe-zones.mjs'
 import { checkEffects, colours, flashTimes, placeEffects, tooManyFlashes } from './effects.mjs'
 import { sameFilm, tryParts } from './same-film.mjs'
+import { brandFaults, brandIn, logoMissing, watchBrand } from './brand.mjs'
 import { OVER, readOver } from './over.mjs'
 import { isSoftSound, isVoiceOf, outOfStep, playSound, readCut } from './sounds.mjs'
 import { joinFrames, joinProgress, momentAt, momentPast, plainEntry, playStrip, readStrip } from './strips.mjs'
@@ -114,6 +115,13 @@ function placed() {
     return { file: strip.file, start, ...(play && Number.isFinite(start) && { play }) }
   })
 }
+// The film's Brand (ADR 0041), and which files of a logo the film shows.
+const brandFile = join(dir, 'brand', 'brand.json')
+let brand = null
+try {
+  if (existsSync(brandFile)) brand = brandIn(JSON.parse(readFileSync(brandFile, 'utf8')))
+} catch {} // KapeCut tells the user
+const logos = (Array.isArray(project.over) ? project.over : []).map((o) => String(o?.file ?? ''))
 const lost = (id, file) => `edits.json: "${id}" in ${file} changes nothing, as its Part is gone. It is kept`
 /** Is each kc-parts.js the Scene loads there, and the one of this folder? Without it the page cannot be opened alone. */
 function checkHelper(urls, errors, warnings) {
@@ -156,6 +164,7 @@ async function newPage(browser, file) {
   // KapeCut's /kc-video.js is not there outside KapeCut: the stand-in draws the video, and the load error is expected.
   await page.addInitScript({ path: STAND_IN })
   await page.addInitScript({ path: HELPER })
+  if (brand) await page.addInitScript(`window.kapecutBrand = (${watchBrand})(window)`)
   await page.addInitScript((given) => void (window.kapecutEdits = () => given), { size, edits: editsOf(file), captions: captionsOf(file) })
   return page
 }
@@ -355,6 +364,14 @@ async function checkScene(browser, url, out, own, warnings, file, lines) {
         if (wrong) parted.add(voice), errors.push(wrong)
       }
     }
+    if (brand) {
+      // More moments than the stills: what comes and goes between them is looked at too
+      for (let i = 0; i < 12; i++) await page.evaluate((t) => Promise.race([window.renderAt(t), new Promise((r) => setTimeout(r, 2000))]).then(() => {}), (total * i) / 12)
+      const drawn = await page.evaluate(() => window.kapecutBrand.take())
+      logos.push(...drawn.logos.map((l) => l.file))
+      const theirs = [...Object.values(mine), ...captionsOf(file)].flatMap((v) => (typeof v.font === 'string' ? [v.font] : []))
+      errors.push(...brandFaults(brand, drawn, listed, theirs))
+    }
     if (original && !existsSync(join(original, file))) errors.push('is not in the original, so there is nothing to compare with')
     else if (original) {
       const now = await openScene(steady, dir, file)
@@ -450,6 +467,11 @@ for (const file of files) {
   for (const w of warnings) console.log(`  warning: ${w}`)
 }
 if (browser && only === undefined) await checkMixed(browser, out)
+const noLogo = brand && browser && only === undefined && !failed && logoMissing(brand, logos)
+if (noLogo) {
+  failed++
+  console.log(`FAIL brand\n  ${noLogo}`)
+}
 await browser?.close()
 await steady?.close()
 for (const p of editProblems) console.log(`warning: ${p}`)

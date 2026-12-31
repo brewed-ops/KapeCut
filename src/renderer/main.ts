@@ -1950,6 +1950,7 @@ function showSetUp(dir: string, run: RunOf, live: ReturnType<typeof wireLive>, b
       return way === 'scratch' && wallAsked ? newFromTemplate() : undefined
     }
     await kapecut.brief.set({ way }).catch((e) => console.error('[kapecut] How the Project was begun could not be saved:', e))
+    await kapecut.brands.begin().catch((e) => say(errorText(e)))
     ;(way === 'hand' ? addFiles : $('connect')).focus()
   })
   const toEditor = async () => styled(await kapecut.templates.style().catch(() => null))

@@ -33,7 +33,10 @@ if (process.isMainFrame) {
       return bridge
     },
   })
-} else contextBridge.executeInMainWorld({ func: inPieces })
+} else {
+  contextBridge.executeInMainWorld({ func: () => (window.top as { kapecutOpens?: (scene: Window) => void } | null)?.kapecutOpens?.(window) }) // before a script of the Scene draws something once and keeps it
+  contextBridge.executeInMainWorld({ func: inPieces })
+}
 
 /**
  * Has a Scene draw a picture in pieces, and wait after each until the graphics card is done with it. All windows share that card, and it does one thing after
