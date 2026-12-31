@@ -9,7 +9,8 @@ import { followed, stretchesAfter, withJoins, type TimeShift } from '../renderer
 import type { OverFilm } from '../renderer/viewer/effects'
 import { applyChanges, changesBetween } from './changes'
 import { EDITS, readHandEdits, readHandChange, writeHandEdits, type HandEdits } from './hand-edits'
-import { createHandWins, type HandWins, type Lost } from './hand-wins'
+import { createHandWins, type ByHand, type HandWins, type Lost } from './hand-wins'
+import { fieldsOf, putJson } from './film/files'
 import { inside, staysUnder } from './file-under'
 import { forgetCopied, lastOwnWrite, markCopied, markLanded, orGone, overSaves, ownLanded, readNow, readText, unlessHalf, writeOwned } from './owned-writes'
 import { ownPage, type Mine } from './own-page'
@@ -103,6 +104,7 @@ export function openUndoList(dir: string, changed: (names: UndoNames) => void = 
         return [] // no Run noted any: all of it counts as the user's
       }
     },
+    own: () => readByHand(dir),
     there: (file) => staysUnder(dir, join(dir, file)) && existsSync(join(dir, file)),
     fits(key, entry) {
       try {
@@ -160,6 +162,22 @@ export async function scenesByAi(dir: string) {
   await lookOutside(dir)
   return handOf(dir)?.ai()
 }
+/** What the user put into the film themselves: on disk a clip of theirs looks like a Scene of the AI's. */
+const BY_HAND = 'by-hand.json'
+function readByHand(dir: string): ByHand {
+  try {
+    const said = fieldsOf(JSON.parse(readNow(join(dir, '.kapecut/film', BY_HAND)) ?? '{}'))
+    return Object.fromEntries(Object.entries(said).filter(([, v]) => Array.isArray(v)))
+  } catch {
+    return {}
+  }
+}
+/** Notes it after a write of the app. The edit is made by then, so a note that fails only says so in the log. */
+async function noteByHand(dir: string) {
+  const own = handOf(dir)?.byHand()
+  if (!own || same(own, { scenes: [], audio: [], over: [], ...readByHand(dir) })) return
+  await putJson(dir, BY_HAND, { version: 1, ...own }).catch((e) => console.error('[kapecut] What was put in by hand could not be noted:', e))
+}
 /** A round in which nobody asked for a change of the user's own begins (film/run.ts). empty: the film has no Scenes yet. */
 export async function roundBegins(dir: string, empty: boolean) {
   await lookOutside(dir)
@@ -204,7 +222,7 @@ export function putBack(dir: string, taken = false): Promise<void> {
 }
 
 /** The user is fine with what the saves from outside changed. */
-export const keepOutside = (dir: string): Promise<void> => queued(async () => handOf(dir)?.keep())
+export const keepOutside = (dir: string): Promise<void> => queued(async () => (handOf(dir)?.keep(), noteByHand(dir)))
 
 /** What the page may change in project.json through saveEdit. A new kind of edit adds its key here. */
 const EDITABLE = ['name', 'audio', 'platforms', 'markers', 'scenes', 'soundFollows', 'over', 'captions', 'effects'] as const
@@ -328,6 +346,7 @@ export function putIn(dir: string, given: unknown, voices: ReadonlyMap<string, s
         const text = JSON.stringify(next, null, 2) + '\n'
         await writeOwned(file, text, before)
         handOf(dir)?.wrote('project', next)
+        await noteByHand(dir)
         return { first: 0, count: entries.length }
       }
       let first = 0
@@ -678,6 +697,7 @@ async function editProject(dir: string, change: (json: Record<string, unknown>) 
     throw e
   }
   handOf(dir)?.wrote('project', JSON.parse(text))
+  await noteByHand(dir)
   if (step && !step.skip) step.list.add(step.name, { [PROJECT]: step.before ?? json }, { [PROJECT]: JSON.parse(text) }, step.hold)
   return stale
 }

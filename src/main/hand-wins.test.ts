@@ -1,8 +1,9 @@
 import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { join, resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { keepOutside, lookOutside, lostEdits, openUndoList, putBack, saveEdit, saveHandEdit, takeStep, undoNames } from './project-files'
+import type { Lost } from './hand-wins'
+import { closeUndoList, keepOutside, lookOutside, lostEdits, openUndoList, putBack, putIn, saveEdit, saveHandEdit, takeStep, undoNames } from './project-files'
 
 // What becomes of a hand edit when a save from outside changes or drops it (#105).
 const A = { file: 'a.html', from: 0.4, to: 2.1 }
@@ -217,5 +218,58 @@ describe('a save of edits.json from outside', () => {
     await p.agentParts({ 'a.html': { title: { from: 0.1, to: 0.3 } } })
     await putBack(p.dir)
     expect(p.parts()).toEqual({ 'a.html': { title: { from: 0.4, to: 0.5 } } })
+  })
+})
+
+describe('a film made by hand', () => {
+  const HELPER = resolve('skills/kapecut/kc-parts.js')
+  const clip = (file: string) => ({ file, width: 1920, height: 1080, seconds: 6 })
+  const voices = new Map(['a', 'b', 'c'].map((n) => [`${n}.mp4`, `${n}.voice.flac`]))
+  /** A film begun with some clips and a song, then more put in; the AI saves it without what is of b, and without the song. again: the Project was closed and opened before that. */
+  async function begun(first: string[], then: string[], again = false) {
+    const dir = mkdtempSync(join(tmpdir(), 'kapecut-wins-'))
+    const file = join(dir, 'project.json')
+    const read = (): Json => JSON.parse(readFileSync(file, 'utf8'))
+    writeFileSync(file, JSON.stringify({ size: { w: 1080, h: 1920 }, fps: 30, scenes: [] }))
+    for (const f of ['song.mp3', ...voices.keys(), ...voices.values()]) writeFileSync(join(dir, f), 'x')
+    const open = async () => (openUndoList(dir), await lookOutside(dir))
+    await open()
+    await putIn(dir, { mine: first.map(clip), sounds: ['song.mp3'], index: 0, at: 0 }, voices, HELPER)
+    if (then.length) await putIn(dir, { mine: then.map(clip), index: 9, at: 6 * first.length }, voices, HELPER)
+    if (again) await closeUndoList(), await open()
+    const was = read()
+    const theirs = { ...was, scenes: [...was.scenes.filter((s: string) => s !== 'b.html'), 'new.html'], audio: was.audio.filter((a: Json) => a.scene !== 'b.html' && a.file !== 'song.mp3') }
+    writeFileSync(file, JSON.stringify(theirs))
+    await lookOutside(dir)
+    return { dir, read, was, open }
+  }
+  const GONE = [{ kind: 'scene', name: 'b.html', what: 'dropped' }, { kind: 'sound', name: 'b.voice.flac', what: 'dropped' }, { kind: 'sound', name: 'song.mp3', what: 'dropped' }]
+  const inAnyOrder = (lost: Lost[]) => [...lost].sort((a, b) => a.name.localeCompare(b.name))
+
+  it.each([
+    ['put into a film that is there', ['a.mp4'], ['b.mp4'], false],
+    ['the film was begun with', ['a.mp4', 'b.mp4'], [], false],
+    ['the film was begun with, after more was put in', ['a.mp4', 'b.mp4'], ['c.mp4'], false],
+    ['the film was begun with, when it is opened again', ['a.mp4', 'b.mp4'], ['c.mp4'], true],
+    ['put into it, when it is opened again', ['a.mp4'], ['b.mp4'], true],
+  ])('has the clips and sounds %s named when the AI drops them, and gets them back', async (_, first, then, again) => {
+    const { dir, read, was } = await begun(first, then, again)
+    expect(inAnyOrder(lostEdits(dir))).toEqual(GONE)
+    await putBack(dir)
+    expect(read().scenes.filter((s: string) => s !== 'new.html')).toEqual(was.scenes)
+    expect(read().audio).toHaveLength(was.audio.length)
+    expect(read().audio).toEqual(expect.arrayContaining(was.audio))
+  })
+
+  it('lets go of a clip once the user is fine without it, and never holds on to what the AI put in', async () => {
+    const { dir, read, open } = await begun(['a.mp4', 'b.mp4'], [])
+    await keepOutside(dir)
+    await saveEdit(dir, { name: 'Rename', to: { name: 'Mine' } })
+    await closeUndoList()
+    await open()
+    expect(lostEdits(dir)).toEqual([])
+    writeFileSync(join(dir, 'project.json'), JSON.stringify({ ...read(), scenes: ['a.html'] })) // its own Scene goes again
+    await lookOutside(dir)
+    expect(lostEdits(dir)).toEqual([])
   })
 })

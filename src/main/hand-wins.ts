@@ -27,6 +27,8 @@ const LISTS = {
 } as const
 type List = keyof typeof LISTS
 const nameOf = (e: Obj) => (e.kind ? e.id : (e.file ?? e.id)) as string | undefined
+/** What an entry is known by from one day to the next: a clip's voice belongs to its Scene. */
+const keyOf = (e: Obj) => JSON.stringify(e.scene === undefined ? nameOf(e) : [nameOf(e), e.scene])
 const shownAs = (e: Obj) => String(e.text ?? e.file ?? e.name ?? EFFECTS[e.kind as EffectKind]?.name ?? '').slice(0, 40)
 
 /**
@@ -144,15 +146,18 @@ function mergeParts(base: Edits, mine: Edits, now: Edits) {
 /** project.json's lists that hold hand edits, and edits.json's Scenes. */
 type Film = { [K in List]: unknown[] } & { parts: Edits }
 type State = { base: Film; mine: Film; known: Film }
+/** What the user put into the film themselves, by keyOf, in the lists where the entries alone do not say it. */
+export type ByHand = Partial<Record<'scenes' | 'audio' | 'over', string[]>>
 
 /**
  * The hand edits of the open Project. known: the files as last seen. mine: with every hand edit. base: without them. What the
  * files hold as a Project opens tells hand edits from the Agent's only in part: a Strip's cut, a sound's cut and fades, every
  * marker, every effect over the film and all of edits.json are the user's, while a sound's place and volume are only once they are changed here.
  * ai: the Scene entries as the AI wrote them, when a Run noted that: what still is so is not the user's.
+ * own: what the user had put in when that was last noted (byHand).
  * fits: whether project.json can have this entry. changed: hears what is lost, on each change.
  */
-export function createHandWins(o: { ai?(): Obj[]; there(file: string): boolean; fits(key: List, entry: Obj): boolean; changed(lost: Lost[]): void }) {
+export function createHandWins(o: { ai?(): Obj[]; own?(): ByHand; there(file: string): boolean; fits(key: List, entry: Obj): boolean; changed(lost: Lost[]): void }) {
   const none: Film = { scenes: [], audio: [], markers: [], over: [], effects: [], parts: {} }
   let state: State = { base: none, mine: none, known: none }
   const met = new Set<string>()
@@ -178,11 +183,15 @@ export function createHandWins(o: { ai?(): Obj[]; there(file: string): boolean; 
     const own = Object.entries(entry as Obj).filter(([k, v]) => k !== 'file' && ai.some((a) => a.file === file && same(a[k], v)))
     return own.length ? { file, ...Object.fromEntries(own) } : file
   }
+  const others = (key: keyof ByHand, list: unknown[]) => {
+    const own = o.own?.()[key] ?? []
+    return list.filter((e) => !own.includes(keyOf(LISTS[key].read(e))))
+  }
   const first = (film: Partial<Film>): Partial<Film> => ({
-    ...(film.scenes && { scenes: film.scenes.map(byAi(o.ai?.() ?? [])) }),
-    ...(film.audio && { audio: film.audio.map((e) => (({ file, start, volume = 1, scene, part, from, to }) => ({ file, start, volume, ...(scene !== undefined && kept({ scene, part, from, to })) }))(e as Obj)) }),
+    ...(film.scenes && { scenes: others('scenes', film.scenes).map(byAi(o.ai?.() ?? [])) }),
+    ...(film.audio && { audio: others('audio', film.audio).map((e) => (({ file, start, volume = 1, scene, part, from, to }) => ({ file, start, volume, ...(scene !== undefined && kept({ scene, part, from, to })) }))(e as Obj)) }),
     ...(film.markers && { markers: [] }),
-    ...(film.over && { over: film.over }), // on disk nothing tells whose these are
+    ...(film.over && { over: others('over', film.over) }),
     ...(film.effects && { effects: [] }),
     ...(film.parts && { parts: {} }),
   })
@@ -208,6 +217,7 @@ export function createHandWins(o: { ai?(): Obj[]; there(file: string): boolean; 
     },
     /** The app wrote a file: an edit by hand. What was lost before it stays lost, but for what this edit set anew. */
     wrote(file: 'project' | 'parts', json: Obj) {
+      met.add(file) // the first files make the film, so there was none to see before
       const known = { ...state.known, ...partOf(file, json) }
       if (round) round = { ...round, known: merge(state.known, known, round.known).mine }
       const mine = same(state.mine, state.known) ? known : merge(state.known, known, state.mine).mine
@@ -226,6 +236,14 @@ export function createHandWins(o: { ai?(): Obj[]; there(file: string): boolean; 
     },
     /** The Scene entries as the AI wrote them, those that say more than a file. */
     ai: () => state.base.scenes.filter(isObject),
+    /** What the user put in, to be noted for the next time the Project opens. Half of a Scene that was split is not put in. */
+    byHand(): ByHand {
+      const put = (key: keyof ByHand) => {
+        const [mine, base] = [state.mine, state.base].map((film) => new Set(film[key].map((e) => keyOf(LISTS[key].read(e)))))
+        return [...mine].filter((k) => !base.has(k))
+      }
+      return { scenes: put('scenes'), audio: put('audio'), over: put('over') }
+    },
     /** What to write to have every lost hand edit back that can be, only the lists that change; null when none can. */
     back(taken = false): Partial<Film> | null {
       const { mine, lost } = all(taken)
