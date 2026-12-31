@@ -39,6 +39,10 @@ describe('readEvents', () => {
   })
 })
 
+it('readEvents keeps a kind it knows and no other', () => {
+  expect(readEvents([{ ...hit, kind: 'bell' }, { ...hit, kind: 'boom' }, { ...hit, kind: {} }], 3)).toEqual([{ ...hit, kind: 'bell' }, hit, hit])
+})
+
 it('filmBeats puts each beat at its Project time, Scene after Scene', () => {
   const beats = { a: [hit], b: [hit, { name: 'end', t: 2 }] }
   expect(filmBeats(sceneLayout([{ file: 'a', total: 1 }, { file: 'b', total: 2 }], 30), (file) => beats[file as 'a' | 'b'])).toEqual([
