@@ -50,6 +50,10 @@ test('the model and the effort are picked beside Start, are read there, and the 
     await list(page).getByRole('menuitemradio', { name: 'ChatGPT' }).click()
     await expect(control(page)).toHaveAccessibleName('Your AI: ChatGPT, GPT-6.3-Astra, Medium. Change', { timeout: 15_000 })
     await control(page).click()
+    await list(page).getByRole('menuitem', { name: 'Model GPT-6.3-Astra' }).click()
+    await expect(list(page).getByRole('menuitemradio')).toHaveText(['AutomaticGPT-6.3-Astra', 'GPT-6.3-Astra', 'GPT-6.2-Sol']) // from two pages
+    await page.keyboard.press('Escape')
+    await control(page).click()
     await list(page).getByRole('menuitemradio', { name: 'Claude' }).click()
     await expect(control(page)).toHaveAccessibleName('Your AI: Claude, Sonnet 5.6, Extra high. Change', { timeout: 15_000 })
     for (const [width, height] of [[1280, 900], [1000, 600], [800, 600]]) {

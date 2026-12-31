@@ -85,10 +85,13 @@ if (process.argv[2] === 'app-server' || process.argv.includes('--input-format'))
   if (process.argv[2] === 'app-server' ? !all.codex : !all.claude) process.exit(1)
   process.stdin.setEncoding('utf8').on('data', (lines) => {
     for (const line of lines.trim().split('\n')) {
-      const { id, method, type } = JSON.parse(line)
+      const { id, method, type, params } = JSON.parse(line)
       if (type === 'control_request') say({ type: 'control_response', response: { subtype: 'success', response: { models: all.claude } } })
       if (method === 'initialize') process.stdout.write(`${JSON.stringify({ id, result: {} })}\n`)
-      if (method === 'model/list') process.stdout.write(`${JSON.stringify({ id, result: { data: all.codex } })}\n`)
+      if (method === 'model/list') {
+        const at = Number(params?.cursor ?? 0) // one to a page
+        process.stdout.write(`${JSON.stringify({ id, result: { data: all.codex.slice(at, at + 1), nextCursor: at + 1 < all.codex.length ? String(at + 1) : null } })}\n`)
+      }
     }
   })
   await new Promise(() => {})

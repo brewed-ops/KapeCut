@@ -59,6 +59,7 @@ export function agyModels(out: string): Model[] {
   return [...found.values()]
 }
 
+const PAGES = 20 // at most, of a list that never ends
 /** Asks the program itself. [] when it is not there, is too old to say or did not answer in time. Never rejects. folder: of which account, the one in use when not given. */
 export async function modelsOf(agent: ProgramName, env: Env = process.env, folder?: string | null, patience = 20_000): Promise<Model[]> {
   const program = findProgram(agent, env)
@@ -76,7 +77,12 @@ export async function modelsOf(agent: ProgramName, env: Env = process.env, folde
       } catch {} // a word on stderr
       if (agent === 'claude' && said.type === 'control_response') (found = claudeModels(obj(said.response).response)), void endAll(asked.child())
       if (agent === 'codex' && said.id === 0) send({ method: 'initialized' }), send({ method: 'model/list', id: 1, params: {} })
-      if (agent === 'codex' && said.id === 1) (found = codexModels(said.result)), void endAll(asked.child())
+      if (agent === 'codex' && said.id >= 1) {
+        found.push(...codexModels(said.result))
+        const next = obj(said.result).nextCursor // a long list comes in pages
+        if (typeof next === 'string' && next && said.id < PAGES) send({ method: 'model/list', id: said.id + 1, params: { cursor: next } })
+        else void endAll(asked.child())
+      }
     }
   }
   const args = {
