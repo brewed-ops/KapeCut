@@ -63,6 +63,7 @@ import { handleSkills } from './skills-bridge'
 import { handleTemplates, serveTemplates } from './template-bridge'
 import { updateMemory } from './update-memory'
 import { handleUpdates } from './updates'
+import { orderOf, withNext, type NextAis } from './next-ai'
 import { blurs, ground, readSettings, withIdleMinutes, withSwitch, withTheme, writeSettings, type Settings } from './settings'
 import { switches } from './switches'
 import { runInstall } from './terminal'
@@ -632,6 +633,10 @@ app.whenReady().then(async () => {
   const voiceKey: VoiceKey = { has: () => !!(spoken.key || voiceKeys.info()), get: async () => spoken.key ?? (await voiceKeys.get())?.key ?? null, ask: () => voiceWindow.ask(false) }
   const labs = elevenLabs({ key: voiceKey.get, fetch: reach, address: spoken.address })
   handleVoice({ project: () => projectDir, labs, key: voiceKey, last: lastVoice, keep: (voice) => save({ ...settings, voice }) })
+  // Who goes on when an AI is used up (ADR 0042)
+  const nextAis = (): NextAis => ({ on: !!settings.next?.on, order: orderOf(settings.next, keys.info()) })
+  handle('settings:next', nextAis)
+  handle('settings:setNext', async (_e, on: unknown, order: unknown) => (await save(withNext(settings, on, order, keys.info())), nextAis()))
   const tries = (service: Service, sees: boolean | null) => tryKey(service, toolsFor(false), sees, reach, AbortSignal.timeout(3 * 60_000))
   const choices = modelChoices({ saved: () => settings.models ?? {}, save: (models) => save({ ...settings, models }), folder: (a) => (a === 'agy' ? null : (accountsNow()[a] ?? null)), key: keyModels({ store: keys, try: tries }) })
   agent = handleAgent({
@@ -645,7 +650,8 @@ app.whenReady().then(async () => {
       turned: () => tell(contents, 'fileSaved', savedNews('project.json', 'kapecut')!),
     }),
     sounds: filmSounds({ turned: () => tell(contents, 'fileSaved', savedNews('project.json', 'kapecut')!) }),
-    key: { has: () => !!keys.info(), get: keys.get, fetch: reach, shrink },
+    key: { has: () => !!keys.info(), maker: () => keys.info()?.maker, get: keys.get, fetch: reach, shrink },
+    next: () => (nextAis().on ? nextAis().order : []),
     project: () => projectDir,
     data: app.getPath('userData'),
     reads: [SKILL_FROM],

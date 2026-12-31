@@ -1,12 +1,13 @@
 import type { AgentNews } from '../../main/agent-bridge'
 import type { AgentName, End } from '../../main/agents'
-import { nameOf } from '../connect/words'
+import { nameOf, passedSays, tookSays, type Took } from '../connect/words'
+import { listed } from '../new-project/teardown'
 import type { Doing, Fault, Left } from './film'
 
 // What the user is told of a Run (ADR 0016), from its news. Pure; run-ui.ts shows it.
 
 /** from: ms, when it began. doing: left out while it makes the film. What it does step by step: telling.ts. */
-export type RunView = { run: number; agent: AgentName; from: number; end: (End & Pick<AgentNews, 'about' | 'said' | 'faults' | 'at' | 'unchecked'>) | null; doing?: Exclude<Doing, 'film'>; /** What KapeCut says of it. */ says?: string }
+export type RunView = { run: number; agent: AgentName; from: number; end: (End & Pick<AgentNews, 'about' | 'said' | 'faults' | 'at' | 'unchecked' | 'spent' | 'passed'>) | null; /** Who went on when another was used up, oldest first (ADR 0042). */ took?: Took[]; doing?: Exclude<Doing, 'film'>; /** What KapeCut says of it. */ says?: string }
 /** What the user may do after a Run: the same again, sign in, get the newest one, with another AI, have it mend what the check found, or go on without any (ADR 0031). */
 export type Next = 'by-hand' | 'go-on' | 'sign-in' | 'update' | 'another' | 'mend'
 
@@ -15,20 +16,22 @@ const titleOf = (page: string) => page.replace(/^.*\//, '').replace(/\.html$/, '
 export function heard(view: RunView | null, news: AgentNews): RunView {
   const now = view?.run === news.run ? { ...view, agent: news.agent } : { run: news.run, agent: news.agent, from: news.at, end: null }
   if (news.kind === 'step') return { ...now, doing: news.doing === 'film' ? undefined : news.doing, says: news.says }
+  if (news.kind === 'takes-over') return { ...now, doing: undefined, says: undefined, took: [...(now.took ?? []), { from: news.from, to: news.agent, at: news.at, passed: news.passed }] }
   return news.kind === 'done' || news.kind === 'failed' || news.kind === 'needs-sign-in' || news.kind === 'plan-used-up' ? { ...now, end: news } : now
 }
 
 const AT_WORK = { looks: () => 'KapeCut is checking your film.', fixes: (name: string) => `${name} is looking over your film.`, ask: (name: string) => `${name} is changing your film.`, voice: () => 'Making the voice.' }
 /** film: whether there is a Scene to see. answer: what the AI said to the last thing that was asked for. other: the other AI is signed in. */
-export function runSays({ agent, end, doing, says }: RunView, film: boolean, answer = '', other = false): { text: string; next: Next[] } {
+export function runSays({ agent, end, doing, says, took = [] }: RunView, film: boolean, answer = '', other = false): { text: string; next: Next[] } {
   const name = nameOf(agent)
-  if (!end && doing) return { text: [AT_WORK[doing](name), says].filter(Boolean).join(' '), next: [] }
-  if (!end) return { text: `${name} is making your film.`, next: [] }
+  const over = took.map(tookSays).join(' ')
+  if (!end) return { text: [doing ? AT_WORK[doing](name) : `${name} is making your film.`, says, took.length && tookSays(took.at(-1)!)].filter(Boolean).join(' '), next: [] }
   if (end.kind === 'done' && end.unchecked && film) return { text: `${end.about === 'ask' ? `${answer || 'Done.'} ` : ''}${leftSays('look')} Press Go on to check it.`, next: ['go-on'] }
   const mend: Next[] = end.kind === 'done' && film && end.faults?.length ? ['mend'] : []
-  if (end.kind === 'done' && end.about === 'ask') return { text: answer || 'Done.', next: mend }
-  if (end.kind === 'done') return film ? { text: 'Your film is ready. Watch it once before you post it.', next: mend } : { text: `${name} ended without a film. Press Go on to try once more.`, next: ['go-on'] }
-  if (end.kind === 'plan-used-up') return { text: `${end.message} ${byHandSays(film)}`, next: [...nextAfter(end, other), 'by-hand'] }
+  if (end.kind === 'done' && end.about === 'ask') return { text: [answer || 'Done.', over].filter(Boolean).join(' '), next: mend }
+  if (end.kind === 'done') return film ? { text: ['Your film is ready. Watch it once before you post it.', over].filter(Boolean).join(' '), next: mend } : { text: `${name} ended without a film. Press Go on to try once more.`, next: ['go-on'] }
+  const spent = (end.spent ?? []).map((s) => nameOf(s.agent))
+  if (end.kind === 'plan-used-up') return { text: [spent.length > 1 ? `${listed(spent)} are used up for now.` : end.message, passedSays(end.passed), byHandSays(film)].filter(Boolean).join(' '), next: [...nextAfter(end, other), 'by-hand'] }
   return { text: end.message, next: nextAfter(end, other) }
 }
 /** That the film does not wait for an AI. */

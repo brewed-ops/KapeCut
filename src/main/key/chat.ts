@@ -42,7 +42,7 @@ export function wordsOf(body: string): string {
 export const ofTheDay = (words: string) => /per.?day|daily/i.test(words)
 
 const FREE_IS_OVER = /AllocationQuota\.FreeTierOnly/ // Qwen's
-/** Whether its credit or its use of the day is over for certain: only as the maker's own pages say it (ADR 0042, read on 2027-01-01). Grok's name no answer for it, and of a service of the user's own nobody knows. */
+/** Whether its credit or its use of the day is over for certain: only as the maker's own pages say it (ADR 0042, read on 2027-01-01). Those of SAYS_USED_UP: Grok's name no answer for it, and of a service of the user's own nobody knows. */
 export function usedUp(service: ServiceId, { why, words, status }: Refused) {
   if (service === 'qwen') return FREE_IS_OVER.test(words) // its insufficient_quota is also too much in one minute
   if (service === 'openrouter') return status === 402 && !/in_flight|weight_exceeds|guardrail/.test(words) // these come with credit left

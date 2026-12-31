@@ -1,4 +1,4 @@
-import type { AgentName, End } from '../../main/agents'
+import type { AgentName, End, Spent } from '../../main/agents'
 import type { Moment, Part, Teardown } from '../../main/study/shape'
 
 // How the study of a video stands, and what its screen says of the teardown (GLOSSARY). Pure.
@@ -15,12 +15,14 @@ export type Study = {
   looking: number | null
   teardown: Teardown | null
   end: End | null
+  /** The account that cannot go on, when that is why it ended. */
+  spent?: Spent
   wrong: string
 }
 export const NO_STUDY: Study = { at: 'none', working: false, agent: null, since: 0, frames: null, seconds: 0, of: 0, looking: null, teardown: null, end: null, wrong: '' }
 
 const some = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`
-const listed = (all: string[]) => (all.length < 2 ? (all[0] ?? '') : `${all.slice(0, -1).join(', ')} and ${all.at(-1)}`)
+export const listed = (all: string[]) => (all.length < 2 ? (all[0] ?? '') : `${all.slice(0, -1).join(', ')} and ${all.at(-1)}`)
 
 const FRAMES = 0.25 // of the bar: the rest is the moments, which take the most time
 /** How much of the work is done, 0 to 1. Only what is done counts: Frames measured, then moments described. */

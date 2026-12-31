@@ -2,10 +2,11 @@ import { appendFileSync, mkdtempSync, realpathSync, rmSync, statSync, writeFileS
 import { homedir, tmpdir } from 'node:os'
 import { join, relative } from 'node:path'
 import { runAgent, type Run } from './agent-run'
-import { accountsNow, agentArgs, agentEnv, agyGoesOn, agyOld, agySays, agyWall, agyWeb, CALLED, claudeSettings, claudeWeb, effortEnv, failed, type Choice, logLine, readsLimited, PROGRAMS, realFolders, RUNNABLE, scrub, sharedTools, signInNames, toolFolders, WEB_TOKEN, type AgentAside, type AgentEvent, type AgentName, type End, type InUse, type Reach } from './agents'
+import { accountsNow, agentArgs, agentEnv, agyGoesOn, agyOld, agySays, agyWall, agyWeb, CALLED, claudeSettings, claudeWeb, effortEnv, failed, type Choice, logLine, readsLimited, PROGRAMS, realFolders, RUNNABLE, scrub, sharedTools, signInNames, spentOf, toolFolders, WEB_TOKEN, type AgentAside, type AgentEvent, type AgentName, type End, type InUse, type Reach, type Spent } from './agents'
 import { handle } from './app-sender'
 import { readBrief } from './brief'
-import { versionOf } from './connect'
+import { stateOf, versionOf } from './connect'
+import { nextAi, type Passed } from './next-ai'
 import { openAsks, putState, readState, scenesNow, type Asks } from './film/files'
 import { inside } from './file-under'
 import { openHands, type Hands, type See } from './hands/hands'
@@ -25,9 +26,11 @@ import { HOST } from './terminal'
  * An event as the page hears it. run: which one since KapeCut opened. n: its place in the run, from 0. at: ms, as Date.now().
  * One run is all that a press of a button led to, though the AI's program may be started several times for it (film/run.ts): it has one `started`
  * and one end. `step`: what is done from here on; scene: the one a change is asked about; says: more of it, for the user. On the end: about: a film or only a change of
- * one; said: the AI's last words for the user; alive: something came from its program that says nothing else, at most once a second; faults: what KapeCut still finds wrong in the film; unchecked: it could not look.
+ * one; spent: the accounts that cannot go on, used up or of a plan that does not work here, each by its id in accounts.json, null for the first one; passed: those of the user's list that could not go on (ADR 0042); said: the AI's last words for the user; alive: something came from its program that says nothing else, at most once a second; faults: what KapeCut still finds wrong in the film; unchecked: it could not look.
  */
-export type AgentNews = (AgentEvent | AgentAside | { kind: 'alive' } | { kind: 'step'; doing: Doing; ask?: number; scene?: string; says?: string }) & { run: number; n: number; at: number; agent: AgentName; about?: 'film' | 'ask'; said?: string; faults?: Fault[]; unchecked?: true }
+export type AgentNews = (AgentEvent | AgentAside | { kind: 'alive' } | { kind: 'step'; doing: Doing; ask?: number; scene?: string; says?: string } | TakesOver) & { run: number; n: number; at: number; agent: AgentName; about?: 'film' | 'ask'; said?: string; faults?: Fault[]; unchecked?: true; spent?: Spent[]; passed?: Passed[] }
+/** Another AI goes on, as `from` is used up (ADR 0042). passed: those before it in the list that could not. */
+type TakesOver = { kind: 'takes-over'; from: AgentName; passed: Passed[] }
 
 const MAX_TEXT = 256 * 1024
 const MAX_LOG = 256 * 1024
@@ -61,9 +64,10 @@ const STOPPED = (agent: AgentName) => failed(agent, 'stopped')
  * the run of the Agent the user knows by that name be ended? studying: the video to follow is being studied, which runs it too.
  * skill: the folder of the instructions. page: draws and lists the film. heard: waits a while for what is said in the clips and sound files. voice: speaks the film (ADR 0030). sounds: puts soft sounds in it (ADR 0039). refused: the user's No took the captions out. told: what was asked for changed. edited: KapeCut changed edits.json.
  * chosen: the model the user picked for an account (ADR 0036). key: the service the user has an API key of, for the AI that has no program (ADR 0028), and how it is reached.
+ * next: the user's list of who goes on when one is used up, none while that is off (ADR 0042).
  * web: opens the web for one Run (ADR 0037); without it the AI has its files only. see: draws a Scene of a Project for it.
  */
-export function handleAgent(o: { web?: () => Promise<Web>; chosen?: (agent: AgentName, folder: string | null) => Choice; project: () => string | null; data: string; reads: string[]; tell: (news: AgentNews) => void; ask: (name: string) => Promise<boolean>; studying?: () => boolean; skill?: string; page?: Pick<Work, 'look' | 'list'>; see?: (project: string) => See; heard?: Work['heard']; voice?: FilmVoice; sounds?: FilmSounds; refused?: () => void; told?: (asks: Ask[]) => void; edited?: () => void; key?: { has: () => boolean; get: () => Promise<Service | null>; fetch: Fetch; shrink?: (data: Buffer, type: string) => Buffer | null } }) {
+export function handleAgent(o: { next?: () => AgentName[]; web?: () => Promise<Web>; chosen?: (agent: AgentName, folder: string | null) => Choice; project: () => string | null; data: string; reads: string[]; tell: (news: AgentNews) => void; ask: (name: string) => Promise<boolean>; studying?: () => boolean; skill?: string; page?: Pick<Work, 'look' | 'list'>; see?: (project: string) => See; heard?: Work['heard']; voice?: FilmVoice; sounds?: FilmSounds; refused?: () => void; told?: (asks: Ask[]) => void; edited?: () => void; key?: { has: () => boolean; maker?: () => AgentName | undefined; get: () => Promise<Service | null>; fetch: Fetch; shrink?: (data: Buffer, type: string) => Buffer | null } }) {
   /** later: who does what was asked while a run is at work, by the number of the ask: the AI the user had picked by then. */
   let now: { agent: AgentName; stop: () => Promise<unknown>; signal?: AbortSignal; later?: Map<number, AgentName> } | undefined
   let count = 0
@@ -76,7 +80,7 @@ export function handleAgent(o: { web?: () => Promise<Web>; chosen?: (agent: Agen
     }
     return asked.asks
   }
-  const log = (agent: AgentName, e: AgentEvent) => {
+  const log = (agent: AgentName, e: AgentEvent | TakesOver) => {
     const file = join(o.data, 'agent-log.jsonl')
     try {
       const full = (statSync(file, { throwIfNoEntry: false })?.size ?? 0) > MAX_LOG
@@ -196,7 +200,10 @@ export function handleAgent(o: { web?: () => Promise<Web>; chosen?: (agent: Agen
   /** One run, as the page knows it. first: the AI it begins with. prompt: for the film; null: only what was asked for. */
   const go = (first: AgentName, { open, project }: ReturnType<typeof place>, prompt: string | null, later = new Map<number, AgentName>()) => {
     let agent = first // at work now
-    const tmp = temp()
+    let tmp = temp()
+    let its = first // whose temp folder that is
+    const ran = new Set<AgentName>()
+    const out = new Set<AgentName>() // those of them that are used up
     const id = ++count
     const news: AgentNews[] = []
     past = { project: open, news }
@@ -252,6 +259,9 @@ export function handleAgent(o: { web?: () => Promise<Web>; chosen?: (agent: Agen
     let hands: Hands | undefined
     const round: Work['round'] = async (job, text) => {
       stop.signal.throwIfAborted()
+      // Google's program runs a hooks.json that lies where it starts, so no other AI may have written there
+      if (its !== agent) untemp(tmp), (tmp = temp()), (its = agent)
+      ran.add(agent)
       let said = ''
       at = await begin(found(agent), accounts, project, tmp, text, job, chosen, (e) => {
         if (e.kind === 'says') said = e.text
@@ -259,6 +269,28 @@ export function handleAgent(o: { web?: () => Promise<Web>; chosen?: (agent: Agen
       }, aside, alive, hands)
       if (stop.signal.aborted) await at.stop() // stopped while it was being started
       return { end: await at.ended, said }
+    }
+    /** Who was picked when that was asked, unless it is used up since. */
+    const whose = (ask: number) => [later.get(ask)].find((a) => a && !out.has(a))
+    /** Has the next AI of the user's list go on. Resolves to those that could not when there is none. */
+    const takeOver = async (): Promise<Passed[] | null> => {
+      stop.signal.throwIfAborted()
+      const stopped = new Promise<never>((_, no) => stop.signal.addEventListener('abort', () => no(stop.signal.reason), { once: true })) // a program may take half a minute to say
+      stopped.catch(() => {})
+      const { to, passed } = await nextAi({
+        order: o.next?.() ?? [], ran, out, maker: o.key?.maker?.(),
+        state: async (a) => (a === 'key' ? (o.key?.has() ? 'ready' : 'missing') : Promise.race([stateOf(a, process.env, a === 'agy' ? null : (accounts[a] ?? null)), stopped])),
+      })
+      stop.signal.throwIfAborted()
+      if (!to) return passed
+      const from = agent
+      first = agent = to
+      chosen = choice(to, accounts)
+      if (now) now.agent = to
+      const e = { kind: 'takes-over' as const, from, passed }
+      log(to, e)
+      tell(e)
+      return null
     }
     const all = (async () => {
       let last: Unnumbered<AgentNews> | undefined
@@ -268,15 +300,30 @@ export function handleAgent(o: { web?: () => Promise<Web>; chosen?: (agent: Agen
         const notes = (await readBrief(project))?.notes ?? '' // now, as the AI can write there later
         const web = await o.web?.().catch((e) => void console.error('[kapecut] The AI goes without the web:', e))
         if (web) hands = await openHands({ project, web, see: o.see?.(open), stop: stop.signal, said: () => [prompt ?? '', notes, ...asks.all().map((a) => a.text)] }).catch((e) => void console.error('[kapecut] The AI goes without KapeCut’s tools:', e))
-        const over = await work(
+        const works = () => work(
           { project: open, skill: o.skill, round, asks, stop: stop.signal, heard: o.heard, voice: o.voice, sounds: o.sounds, refused: o.refused, look: async (look) => (await o.page?.look(look)) ?? null, list: async () => (await o.page?.list()) ?? null, edited: () => o.edited?.(), doing: (doing, ask, says) => {
-            if (ask) (agent = later.get(ask.id) ?? first), (chosen = choice(agent, accounts)) // what was picked since counts from here
+            if (ask) (agent = whose(ask.id) ?? first), (chosen = choice(agent, accounts)) // what was picked since counts from here
             if (now) now.agent = agent
             tell({ kind: 'step', doing, ...(ask && { ask: ask.id, ...(ask.scene && { scene: ask.scene }) }), ...(says && { says }) })
           } },
           prompt,
         )
-        last = { ...over.end, ...(o.skill && { ...about, ...(over.said && { said: over.said }), ...(over.faults.length && { faults: over.faults }), ...(over.unchecked && { unchecked: true as const }) }) }
+        let over = await works()
+        let passed: Passed[] = []
+        // The next one begins as after a press of Go on: from the film as it is on the disk
+        while (over.end.kind === 'plan-used-up') {
+          out.add(agent)
+          const none = over.end.sure ? await takeOver() : []
+          if (none) {
+            passed = none
+            break
+          }
+          const { said } = over
+          over = await works()
+          over.said ||= said
+        }
+        const cannot = over.end.kind === 'plan-used-up' ? out : over.end.kind === 'failed' && over.end.reason === 'wrong-plan' ? [agent] : null
+        last = { ...over.end, ...(o.skill && { ...about, ...(over.said && { said: over.said }), ...(over.faults.length && { faults: over.faults }), ...(over.unchecked && { unchecked: true as const }) }), ...(cannot && { spent: [...cannot].map((a) => spentOf(a, accounts)) }), ...(passed.length && { passed }) }
       } catch (e) {
         if (!stop.signal.aborted) {
           console.error('[kapecut] The run ended:', e)
@@ -291,7 +338,7 @@ export function handleAgent(o: { web?: () => Promise<Web>; chosen?: (agent: Agen
       tell(last)
       // One that was asked for in the very moment the run ended would wait for nothing.
       const next = last.kind === 'done' && (await asksOf(open)).next()
-      if (next && !now && o.project() === open) go(later.get(next.id) ?? agent, { open, project }, null, later)
+      if (next && !now && o.project() === open) go(whose(next.id) ?? agent, { open, project }, null, new Map([...later].filter(([, a]) => !out.has(a))))
     })()
     now = { agent, later, signal: stop.signal, stop: async () => (stop.abort(), await at?.stop(), await all) }
     tell({ kind: 'started' })

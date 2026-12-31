@@ -1,6 +1,6 @@
 import type { SpawnOptions } from 'node:child_process'
 import { existsSync, mkdirSync, readdirSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
-import { dirname, join, posix, relative, sep, win32 } from 'node:path'
+import { basename, dirname, join, posix, relative, sep, win32 } from 'node:path'
 import type { Os } from '../renderer/setup/setup'
 import { inside } from './file-under'
 import { jsonStrings } from './json-strings'
@@ -111,8 +111,8 @@ export const scrub = (words: string) =>
     .replace(/[A-Za-z0-9_+=-]{28,}/g, (s) => (/\d/.test(s) && /[a-z]/i.test(s) ? '[hidden]' : s))
 
 /** One line of the log on disk. Field by field: the Agent's words, files and errors may hold a secret, so none is in it. */
-export function logLine(agent: AgentName, e: AgentEvent, now = Date.now()) {
-  const more = e.kind === 'does' ? { what: e.what } : e.kind === 'failed' ? { reason: e.reason } : {}
+export function logLine(agent: AgentName, e: AgentEvent | { kind: 'takes-over'; from: AgentName }, now = Date.now()) {
+  const more = e.kind === 'does' ? { what: e.what } : e.kind === 'failed' ? { reason: e.reason } : e.kind === 'takes-over' ? { from: e.from } : {}
   return `${JSON.stringify({ at: new Date(now).toISOString(), agent, kind: e.kind, ...more })}\n`
 }
 
@@ -495,6 +495,9 @@ export const accountIn = (agent: AccountAgent, folder: string | null) => void (i
 /** Those that are used now, for a Run to keep: the user may pick another one while it works. */
 export const accountsNow = () => ({ ...inUse })
 export type InUse = ReturnType<typeof accountsNow>
+/** One that cannot go on, with its account: the id in accounts.json, null for the first one or an AI that has one only. */
+export type Spent = { agent: AgentName; account: string | null }
+export const spentOf = (agent: AgentName, accounts: InUse): Spent => ({ agent, account: agent !== 'agy' && agent !== 'key' && accounts[agent] ? basename(accounts[agent]) : null })
 const used = (agent: ProgramName) => (agent === 'agy' ? null : (inUse[agent] ?? null))
 
 const HOMES = /^(HOME|USERPROFILE|HOMEDRIVE|HOMEPATH|XDG_\w+)$/i

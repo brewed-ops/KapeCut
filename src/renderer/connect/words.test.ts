@@ -2,7 +2,7 @@ import { expect, test } from 'vitest'
 import { usedOf, type Problem } from '../../main/connect'
 import type { Connected } from '../../main/connect-bridge'
 import { SERVICES } from './services'
-import { accountSays, blindSays, CHOICES, keyProblemSays, listSays, nameKey, nameOf, takenSays, otherReady, pickSays, planSays, problemView, progressView, READ, readOn, readsSays, switchedSays } from './words'
+import { accountSays, blindSays, CHOICES, keyProblemSays, listSays, nameKey, nameOf, nextSays, takenSays, tookSays, twinSays, otherReady, pickSays, planSays, problemView, progressView, READ, readOn, readsSays, switchedSays } from './words'
 
 test('ChatGPT first, then Claude, Google and a key, each with what account it needs and the day that was read', () => {
   expect(CHOICES.map((c) => c.name)).toEqual(['ChatGPT', 'Claude', 'Google Antigravity', 'Use an API key'])
@@ -115,4 +115,35 @@ test('says how to have the stronger models of Google, only where its list has no
   const all = (...names: string[]) => ({ agent: 'agy' as const, chosen: {}, models: names.map((name) => ({ id: name, name, efforts: [] })) })
   expect(planSays(all('Gemini Helium'))).toMatch(/Gemini Neon and Carbon, with a paid plan/)
   expect([planSays(all('Gemini Helium', 'Gemini Neon')), planSays(all()), planSays(null)]).toEqual(['', '', ''])
+})
+
+// The next AI goes on (ADR 0042)
+const list = (key: Connected['key'] = null) => ({ ...now('claude', 'ready', 'ready', key, 'ready'), readsAll: 'windows' as const })
+test('put in the list, each says what the user is to know: what it costs, what it can read, that it is blind, that it is not ready', () => {
+  expect(nextSays(list(), 'claude')).toBe('')
+  expect(nextSays(list(), 'codex')).toBe('On Windows, ChatGPT can read every file you can open on this computer, not only your film.')
+  expect(nextSays({ ...list(), readsAll: null }, 'codex')).toBe('')
+  expect(nextSays(list(), 'agy')).toMatch(/does not say clearly when it is used up, so no other AI goes on after it/)
+  nameKey(KEY)
+  expect(nextSays(list(KEY), 'key')).toBe('Each use costs you money at DeepSeek.')
+  expect(nextSays(list({ ...KEY, sees: false }), 'key')).toMatch(/costs you money at DeepSeek\. DeepSeek cannot see pictures/)
+  expect(nextSays(list({ ...KEY, service: 'grok', name: 'Grok' }), 'key')).toMatch(/does not say clearly/)
+  expect(nextSays(list({ ...KEY, service: 'other', name: 'llama', model: 'llama' }), 'key')).toMatch(/^Each use costs money, unless this service is free\./)
+  nameKey(null)
+  expect(nextSays(now('claude', 'signed-out', 'ready'), 'claude')).toBe('It is passed over now: not signed in.')
+})
+test('a plan and a key of one maker are not both taken, and it says why', () => {
+  const both = list({ ...KEY, service: 'gemini', name: 'Gemini', maker: 'agy' })
+  expect(twinSays(both, ['agy'], 'key')).toMatch(/^Same maker as Google Antigravity\. The list takes one of each maker/)
+  expect(twinSays(both, ['key'], 'agy')).toMatch(/^Same maker as/)
+  expect([twinSays(both, ['claude'], 'key'), twinSays(list(KEY), ['agy'], 'key')]).toEqual(['', ''])
+})
+test('who took over and when; who was passed over, by name', () => {
+  const at = new Date(2027, 0, 1, 14, 5).getTime()
+  expect(tookSays({ from: 'claude', to: 'codex', at, passed: [] })).toBe('Claude is used up, so ChatGPT went on at 14:05.')
+  expect(tookSays({ from: 'claude', to: 'codex', at, passed: [{ agent: 'agy', why: 'signed-out' }, { agent: 'key', why: 'missing' }] })).toBe('Claude is used up, so ChatGPT went on at 14:05. Google Antigravity was passed over: not signed in. Your AI was passed over: it has no key.')
+})
+test('another AI is not offered when it ran out in the same run', () => {
+  expect(otherReady(list(), 'codex', [{ agent: 'claude', account: null }])).toBe('agy')
+  expect(otherReady(now('claude', 'ready', 'ready'), 'codex', [{ agent: 'claude', account: null }])).toBeNull()
 })

@@ -5,6 +5,7 @@ import { ais, lookAis, onAis } from '../connect/ais'
 import { connect } from '../connect/connect-ui'
 import { opensAis } from '../connect/pick-ui'
 import { wireAccounts } from '../connect/accounts-ui'
+import { wireNext } from '../connect/next-ui'
 import { accountSays, pickSays } from '../connect/words'
 import { $, errorText } from '../dom'
 import { icon } from '../icons'
@@ -47,6 +48,7 @@ export function wireSettings(recent: HTMLElement[], settings: Settings) {
   const showAi = () => lookAis().catch((e) => ($('your-ai').textContent = `KapeCut could not look: ${errorText(e)}`))
   opensAis(change, { says: say })
   wireAccounts($('accounts'), say)
+  wireNext($('next-ai'), say)
   onAis(drawAi)
   drawAi()
   provide({ settings: { run: open } })

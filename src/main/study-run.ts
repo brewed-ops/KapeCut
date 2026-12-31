@@ -3,7 +3,7 @@ import { readFile, rm, stat, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { NO_STUDY, type Study } from '../renderer/new-project/teardown'
-import { accountsNow, failed, type AgentEvent, type AgentName, type End, type InUse } from './agents'
+import { accountsNow, failed, spentOf, type AgentEvent, type AgentName, type End, type InUse } from './agents'
 import { changeBrief, readBrief } from './brief'
 import { factsOf } from './study/moments'
 import type { Facts } from './study/shape'
@@ -66,7 +66,7 @@ export async function studyVideo(project: string, agent: AgentName, o: { agents:
     const before = moments.size + refused.size
     const end = await describe(todo)
     over()
-    if (end.kind !== 'done') return say({ working: false, looking: null, end })
+    if (end.kind !== 'done') return say({ working: false, looking: null, end, ...((end.kind === 'plan-used-up' || (end.kind === 'failed' && end.reason === 'wrong-plan')) && { spent: spentOf(agent, accounts) }) })
     // An Agent that says it is done and did nothing, twice: more of it would only use up the plan.
     idle = moments.size + refused.size > before ? 0 : idle + 1
     if (idle > 1) return say({ working: false, looking: null, end: failed(agent, 'crashed') })
