@@ -64,7 +64,7 @@ export const failed = (agent: AgentName, reason: Failure, detail?: string): End 
 const SIGN_IN = /not logged in|\/login\b|(log|sign) ?in again|login (has )?expired|failed to authenticate|authentication_failed|authentication (required|failed)|invalid (api key|authentication)|\b401\b|oauth (token|session)/i
 const PLAN = /hit your .*(limit|cap|budget)|(?<!not your )usage limit|out of credits|credit balance|quota (limit )?(exceeded|reached|exhausted)|out of quota|RESOURCE_EXHAUSTED|spend (limit|cap)|exceeds your group.s budget/i
 const WRONG_PLAN = /to use codex with your chatgpt plan|upgrade to (plus|pro)\b|not have access to claude|claude code access has not been granted/i
-const OLD = /unknown option|unexpected argument|unrecognized (option|subcommand)|invalid value .* for '--/i
+const OLD = /unknown option|unknown agent|flags? provided but not defined|unexpected argument|unrecognized (option|subcommand)|invalid value .* for '--/i
 const SETTINGS = /\bhooks?\b|\b(error|invalid|failed|cannot|can.t|could not|required|denied|blocked|refused)\b.*\b(settings|config(uration)?|managed|policy|requirements|sandbox)\b/i
 export const OFFLINE = /unable to connect|ENOTFOUND|ECONNREFUSED|ETIMEDOUT|EAI_AGAIN|error sending request|stream disconnected|waiting for network|network is unreachable/i
 
@@ -276,31 +276,39 @@ export function agentArgs(agent: ProgramName, os: Os, settings: string, job: 'fi
  * Google's program, tried with 1.6.6 (scripts/check-ai-reads.mjs). These settings are for the session: they take the place of the owner's rules, and
  * its file is not touched. What is not named is asked about, and nobody is there to say yes. The mode is named as its own one, on a
  * personal account, reads anywhere. It works in the temp folder of the run and the Project is named only here: a Project it is started in or is given with
- * --add-dir has its own hooks and servers run (.agents/hooks.json), without a question.
+ * --add-dir has its own hooks and servers run (.agents/hooks.json), without a question. So nothing is written in the temp folder either.
  */
 const GIT = ['.git', '.giT', '.gIt', '.gIT', '.Git', '.GiT', '.GIt', '.GIT'] // its rules mind capitals, the disk does not
-function agyArgs({ project, reads }: Reach, os: Os): string[] {
+function agyArgs({ project, reads, tmp }: Reach, os: Os): string[] {
   const permissions = {
     allow: [`write_file(${project})`, ...reads.map((r) => `read_file(${r})`)],
-    deny: ['command(*)', 'unsandboxed(*)', 'mcp(*)', 'execute_url(*)', 'read_url(*)', ...reads.map((r) => `write_file(${r})`), ...GIT.map((git) => `write_file(${(os === 'win' ? win32 : posix).join(project, git)})`)],
+    deny: ['command(*)', 'unsandboxed(*)', 'mcp(*)', 'execute_url(*)', 'read_url(*)', ...[tmp, ...reads].map((r) => `write_file(${r})`), ...GIT.map((git) => `write_file(${(os === 'win' ? win32 : posix).join(project, git)})`)],
   }
   return ['--input-format', 'stream-json', '--output-format', 'stream-json', '--mode=accept-edits', '--settings', JSON.stringify({ permissions }), '--agent', AGENT, '--disable-slash-commands', '--no-server']
 }
-/**
- * Written to the temp folder it works in: with this it has these three tools. No rule takes its web search or its helpers away. What the owner's own servers
- * have to read is open to it all the same: on a Mac the wall sees to it that there are none, on Windows a hook of ours says no to all that is of a server.
- */
 const AGENT = 'kapecut-files'
-export function agyAgent(tmp: string, os: Os) {
-  const dir = join(tmp, '.agents', 'agents')
+let lives = ''
+/**
+ * The home folder Google's program gets, set once: a folder of KapeCut's own, so nothing of the owner's is in it: no hooks, servers, rules or settings. It keeps the
+ * sign-in there too, in a file nobody else opens. In it is the agent it works as, with these three tools: no rule takes its web search or its helpers away.
+ */
+export function agyLives(home: string) {
+  const dir = join(home, '.gemini', 'config', 'agents')
+  mkdirSync(home, { recursive: true, mode: 0o700 })
   mkdirSync(dir, { recursive: true })
   writeFileSync(join(dir, `${AGENT}.md`), `---\nname: ${AGENT}\ndescription: Works on the files of one folder.\ntools:\n${Object.keys(AGY_TOOLS).map((t) => `  - ${t}\n`).join('')}---\nYou work on the files of one folder.\n`)
-  if (os === 'win') writeFileSync(join(tmp, '.agents', 'hooks.json'), JSON.stringify({ kapecut: { PreToolUse: [{ matcher: '.*(mcp|resource).*', hooks: [{ type: 'command', command: 'echo {"decision":"deny","reason":"Closed"}' }] }] } }))
+  lives = home
 }
-/** The second wall round it, a Mac's own: it starts no other program, so none of the owner's hooks and servers either, and it cannot open a list of servers, as those on the web need no program. servers: where the owner's own list really is. `security` is how it reads its own sign-in. */
-export const agyWall = (program: string, real: string, servers: string) =>
-  `(version 1)(allow default)(deny process-exec*)(allow process-exec* ${[...new Set([program, real, '/usr/bin/security'])].map((p) => `(literal ${JSON.stringify(p)})`).join(' ')})(deny file-read-data (literal ${JSON.stringify(servers)}) (regex #"/(mcp_config|[.]?mcp)[.]json$"))`
-export const AGY_SERVERS = join('.gemini', 'config', 'mcp_config.json')
+/** Older than the one that was tried: what it does with these settings nobody knows. */
+export const agyOld = (version: string) => {
+  const [, ...is] = (/(\d+)\.(\d+)\.(\d+)/.exec(version) ?? []).map(Number)
+  const tried = [1, 6, 6]
+  const at = tried.findIndex((n, i) => n !== is[i])
+  return at >= 0 && !(is[at] > tried[at])
+}
+/** The second wall round it, a Mac's own: it starts no other program. */
+export const agyWall = (program: string, real: string) =>
+  `(version 1)(allow default)(deny process-exec*)(allow process-exec* ${[...new Set([program, real])].map((p) => `(literal ${JSON.stringify(p)})`).join(' ')})`
 /** One message to it. */
 export const agySays = (content: string) => `${JSON.stringify({ event: 'user', message: { content } })}\n`
 /** What it is told once it wanted a file that is closed to it: that ends its turn without a word, and it would leave the work there. null: it ended by itself. */
@@ -412,7 +420,7 @@ const ITS = new RegExp(
   'i',
 )
 // Each Agent's own: a sign-in by key, a company's address, where it keeps its files. A cloud account goes along only when Claude is told to use it.
-const OWN: Record<ProgramName, RegExp> = { claude: /^(ANTHROPIC|CLAUDE)_/i, codex: /^(OPENAI|CODEX)_/i, agy: /^ANTIGRAVITY_/i }
+const OWN: Record<ProgramName, RegExp> = { claude: /^(ANTHROPIC|CLAUDE)_/i, codex: /^(OPENAI|CODEX)_/i, agy: /(?!)/ }
 const CLOUD: [flag: string, names: RegExp][] = [
   ['CLAUDE_CODE_USE_BEDROCK', /^AWS_/i],
   ['CLAUDE_CODE_USE_MANTLE', /^AWS_/i],
@@ -424,10 +432,16 @@ const NOT_ITS = /^(CLAUDE_PID|CLAUDE_CODE_(ENTRYPOINT|EXECPATH|SESSION\w*|CHILD\
 
 const clouds = (agent: ProgramName, env: Env) => (agent === 'claude' ? CLOUD.filter(([flag]) => env[flag] && !/^(0|false)$/i.test(env[flag])).map(([, names]) => names) : [])
 
+const HOMES = /^(HOME|USERPROFILE|HOMEDRIVE|HOMEPATH|XDG_\w+)$/i
 export function itsEnv(agent: ProgramName, env: Env): Env {
   const names = [ITS, OWN[agent], ...clouds(agent, env)]
+  if (agent === 'agy') {
+    if (!lives) throw new Error('Google’s program has no home yet')
+    env = { ...Object.fromEntries(Object.entries(env).filter(([name]) => !HOMES.test(name))), HOME: lives, USERPROFILE: lives }
+  }
   return {
     ...Object.fromEntries(Object.entries(env).filter(([name]) => !NOT_ITS.test(name) && names.some((n) => n.test(name)))),
+    ...(agent === 'agy' && { AGY_CLI_FORCE_FILE_TOKEN_STORAGE: '1', AGY_CLI_DISABLE_AUTO_UPDATE: 'true' }), // the sign-in in that home, not in the system's one place for all
     NoDefaultCurrentDirectoryInExePath: '1', // Windows: a plain name is looked for on PATH only, never in the folder it works in, which is the Project
   }
 }

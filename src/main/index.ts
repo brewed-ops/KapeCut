@@ -4,6 +4,7 @@ import { homedir } from 'node:os'
 import { join, resolve, sep } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { handleAgent } from './agent-bridge'
+import { agyLives } from './agents'
 import { waitingAsk } from './film/files'
 import { askPage } from './film/page'
 import { handleConnect } from './connect-bridge'
@@ -401,6 +402,7 @@ app.whenReady().then(async () => {
   handleExport(() => projectDir, () => setMenu(shown)) // Reload is off while one runs
   let settings = readSettings(settingsFile())
   makersFirst(settings.renewed)
+  agyLives(join(app.getPath('userData'), 'google'))
   // e2e and shots set KAPECUT_GUIDE_SEEN=1 (scripts/ready-env.mjs): every launch has a fresh profile, so the Guide
   // would open over the editor in each; guide.e2e.ts clears it to test the first launch.
   handle('settings:get', () => ({ ...settings, guideSeen: settings.guideSeen || switches.KAPECUT_GUIDE_SEEN === '1', ...(switches.KAPECUT_HIDDEN === '1' && switches.KAPECUT_CREW_SOUNDS !== '1' && { hushed: true as const }) })) // hushed: a hidden run is never heard

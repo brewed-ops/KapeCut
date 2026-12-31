@@ -1,10 +1,10 @@
 import { execFileSync } from 'node:child_process'
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, expect, test } from 'vitest'
 import { runAgent } from './agent-run'
-import { agentArgs, agyAgent, agyGoesOn, agySays, agyWall, itsEnv, meaning, reader, type AgentAside, type AgentEvent } from './agents'
+import { agentArgs, agyGoesOn, agyLives, agyOld, agySays, agyWall, itsEnv, meaning, reader, type AgentAside, type AgentEvent } from './agents'
 
 // Google's program (ADR 0028). Its lines are as version 1.6.6 wrote them; what it may reach is tried with the real one by scripts/check-ai-reads.mjs.
 let root: string
@@ -45,27 +45,31 @@ test('it may write in the Project and read the instructions, runs nothing, and i
   expect(args.join(' ')).not.toMatch(/dangerously|--add-dir/)
   const { permissions } = JSON.parse(args[args.indexOf('--settings') + 1])
   expect(permissions.allow).toEqual(['write_file(/films/one)', 'read_file(/app/skill)'])
-  expect(permissions.deny).toEqual(expect.arrayContaining(['command(*)', 'mcp(*)', 'read_url(*)', 'write_file(/app/skill)', 'write_file(/films/one/.git)', 'write_file(/films/one/.GIT)']))
-  expect(itsEnv('agy', { HOME: '/h', GEMINI_API_KEY: 'x', GOOGLE_APPLICATION_CREDENTIALS: 'x' })).toEqual({ HOME: '/h', NoDefaultCurrentDirectoryInExePath: '1' })
+  expect(permissions.deny).toEqual(expect.arrayContaining(['command(*)', 'mcp(*)', 'read_url(*)', 'write_file(/app/skill)', 'write_file(/tmp/x)', 'write_file(/films/one/.git)', 'write_file(/films/one/.GIT)']))
 })
-test('it is told to have tools for files and no other', () => {
-  agyAgent(root, 'mac')
+test('it lives in a home of KapeCut’s own, with nothing of the owner’s, and has tools for files there and no other', () => {
+  const home = join(root, 'google')
+  agyLives(home)
   const args = agentArgs('agy', 'mac', '', 'film', { project: '/films/one', tmp: root, reads: [], tools: [] })
   const name = args[args.indexOf('--agent') + 1]
-  expect(readFileSync(join(root, '.agents/agents', `${name}.md`), 'utf8')).toContain(`---\nname: ${name}\ndescription: Works on the files of one folder.\ntools:\n  - read_file\n  - write_file\n  - edit_file\n---\n`)
+  expect(readFileSync(join(home, '.gemini/config/agents', `${name}.md`), 'utf8')).toContain(`---\nname: ${name}\ndescription: Works on the files of one folder.\ntools:\n  - read_file\n  - write_file\n  - edit_file\n---\n`)
+  const env = { Path: '/bin', HOME: '/h', UserProfile: '/h', XDG_CONFIG_HOME: '/h/c', ANTIGRAVITY_X: 'x', GEMINI_API_KEY: 'x', GOOGLE_APPLICATION_CREDENTIALS: 'x' }
+  expect(itsEnv('agy', env)).toEqual({ Path: '/bin', HOME: home, USERPROFILE: home, AGY_CLI_FORCE_FILE_TOKEN_STORAGE: '1', AGY_CLI_DISABLE_AUTO_UPDATE: 'true', NoDefaultCurrentDirectoryInExePath: '1' })
+  if (process.platform !== 'win32') expect(statSync(home).mode & 0o777).toBe(0o700)
+})
+test('one older than the one that was tried is not started', () => {
+  expect(['1.6.6', '1.6.7', '1.10.0', '2.0.0'].map(agyOld)).toEqual([false, false, false, false])
+  expect(['1.6.5', '1.5.30', '0.9.9', ''].map(agyOld)).toEqual([true, true, true, true])
+  expect(meaning('agy', 'flags provided but not defined: -agent')).toMatchObject({ reason: 'old' })
 })
 test.runIf(process.platform === 'darwin')('the wall lets it run and nothing it would start', () => {
-  const wall = agyWall('/bin/sh', '/bin/sh', '/none')
+  const wall = agyWall('/bin/sh', '/bin/sh')
   const run = (line: string) => execFileSync('/usr/bin/sandbox-exec', ['-p', wall, '/bin/bash', '-c', line], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] })
   expect(() => run('echo hi')).toThrow() // another program
-  const sh = (line: string) => execFileSync('/usr/bin/sandbox-exec', ['-p', agyWall('/bin/bash', '/bin/bash', join(root, 'list')), '/bin/bash', '-c', line], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] })
+  const sh = (line: string) => execFileSync('/usr/bin/sandbox-exec', ['-p', agyWall('/bin/bash', '/bin/bash'), '/bin/bash', '-c', line], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] })
   expect(sh('echo hi')).toBe('hi\n')
   expect(() => sh(`/usr/bin/touch '${join(root, 'ran')}'`)).toThrow()
   expect(existsSync(join(root, 'ran'))).toBe(false)
-  for (const list of ['list', 'mcp_config.json', '.mcp.json', 'other.json']) writeFileSync(join(root, list), 'x\n')
-  const reads = (list: string) => () => sh(`read -r line < '${join(root, list)}'; echo $line`)
-  for (const list of ['list', 'mcp_config.json', '.mcp.json']) expect(reads(list)().trim(), list).toBe('')
-  expect(reads('other.json')()).toBe('x\n')
 })
 test('a closed file ends its turn without a word: it is told to go on, and what it says last is the end', async () => {
   const project = join(root, 'film')

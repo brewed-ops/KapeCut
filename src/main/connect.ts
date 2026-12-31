@@ -175,7 +175,7 @@ export function connectAgent(o: { agent: ProgramName; again: boolean; renew?: bo
       let last = Date.now()
       let gaveUp = false
       on({ kind: 'downloading', mb: 0 })
-      const work = run(installLine(o.agent, HOST, env), { ...itsEnv(o.agent, env), TMPDIR: tmp, TMP: tmp, TEMP: tmp, CODEX_NON_INTERACTIVE: '1' }, 'ignore', (text) => {
+      const work = run(installLine(o.agent, HOST, env), { ...itsEnv(o.agent, env), HOME: env.HOME, USERPROFILE: env.USERPROFILE, TMPDIR: tmp, TMP: tmp, TEMP: tmp, CODEX_NON_INTERACTIVE: '1' }, 'ignore', (text) => {
         last = Date.now()
         if (!setting && /Setting up Claude|==> Installing standalone|Download complete and checksum|binary placed successfully/.test(text)) (setting = true), on({ kind: 'setting-up' })
       })
