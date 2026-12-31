@@ -50,7 +50,7 @@ The three largest faults behind that table:
 ## 2. The layout
 
 ```
- Home  logo  File Edit Clip Sound View   name of the film        Your Crew ooooooo   What's new   Export
+ Home  logo  File Edit Clip Sound Crew   name of the film        Your Crew ooooooo   What's new   Export
 +------+-----------------+--------------------------------------+----------------------+
 | tabs | what the tab    |  the picture                         | what you picked      |
 | with | holds           |                                      |  its controls        |
@@ -123,7 +123,7 @@ the ask box is one row in a wide film, rows are lower. All six rows of the Timel
 
 Three edges: the Library, the right panel, the Timeline. A pull sizes, a double click puts back, arrow keys work on a focused edge
 (16 px, with Shift 48). Least sizes: 240, 224 and 150 px; the picture always keeps 300. Pulling the Library far to the left closes
-it. Sizes are kept for the next start. View > Put the panels back undoes all of it.
+it. Sizes are kept for the next start. Crew > Put the panels back undoes all of it.
 
 ## 3. The Crew in this window
 
@@ -262,33 +262,33 @@ What people know comes from public guides and lists by others, which differ in p
 | Transport in the Timeline's row | Moves: below the picture |
 | Post to, safe zone, sharpness | Move: the film's panel, below the picture, inside Export |
 | Code, Motion, Crew log | Move: Your Crew, in the right panel's place, one press away |
-| Part Lanes, moves lane | Stay on the Timeline, opened from the clip or the View menu |
+| Part Lanes, moves lane | Stay on the Timeline, opened with the Parts button above the Timeline |
 | Notes | Stay: pins on the picture, sent from the ask box |
 | Crew dock | Moves: the dots of Your Crew in the header |
 | Live build, sounds of the Crew | Look, motion and sounds stay. The arrows go to the new places |
 | Replay build | Stays, for every film. Its button gets the middle of the tool row and a look of its own |
-| Loop, range, J K L, volume points, speed, roll and slide | Stay, with the same keys. Loop and range are in the View menu |
+| Loop, range, J K L, volume points, speed, roll and slide | Stay, with the same keys. Loop is beside the ruler, the range on it |
 | "Delete Scene?" | Goes, Undo is enough |
 | Two layouts, wide and tall | One set of places. Only a tall picture stands at the right, at full height, with a button for the middle |
 
 ## 7. Build order
 
-Each step is one pull request that leaves the app whole. **0.2.0** marks the smallest set that changes the feel.
+**0.2.0** marks the smallest set that changes the feel. **Built**: how it came out is in [editor-layout.md](editor-layout.md).
 
 | | Step | Touches | From the reference | |
 |---|---|---|---|---|
-| 1 | The new places: tabs at the left, picture, right panel, Your Crew in its place. The panels of the joining branches move in | `index.html`, `panels/`, `library/`, `styles/`, by-hand's and effects' panels | | **0.2.0** |
-| 2 | The arrows find the new places: the four changes and the two window files of section 3. In the same release as 1, never after it | `crew/`, `replay/` | | **0.2.0** |
-| 3 | The ask box: in sight on every screen, what it is about, its steps and Stop; the empty film that begins with it | `agent/`, `notes/`, `new-project/` | | **0.2.0** |
-| 4 | The AI button: accounts and the model in its list, add, connect, and the offer when a plan is used up beside the ask box | `connect/pick-ui.ts`, `connect/accounts-ui.ts` of home, `agent/run-ui.ts`, `main/agents.ts` | | **0.2.0** |
-| 5 | Replay build in the tool row, for a film made by hand too | `replay/`, `timeline/` | | **0.2.0** |
-| 6 | The right panel follows what is picked; arrows work its controls | `panels/`, `timeline/selection.ts`, `crew/` | | **0.2.0** |
-| 7 | Drag clips on the Timeline: lift, gap, outline, edge scrolling | `timeline/press.ts`, `drag.ts`, `strip-tool.ts`, `timeline-ui.ts` | `timeline/hooks/use-edge-auto-scroll.ts`, `timeline/components/drop-target.ts` | **0.2.0** |
-| 8 | Tools above the Timeline, zoom slider, Q and W, higher clip rows with pictures | `timeline/`, `menus/commands.ts` | `timeline/zoom-utils.ts` (the slider's sum only) | **0.2.0** |
-| 9 | Tiles: click adds, drag lands anywhere, + on hover, one menu for right click and three dots | `library/`, `menus/` | | **0.2.0** |
-| 10 | Empty states and plain names | `index.html`, `new-project/`, the panels | | **0.2.0** |
-| 11 | Sizeable panels (home, part 3) for the new places | `panels/`, `settings/` | | **0.2.0** |
-| 12 | Words, captions and effects as rows on the Timeline, snapping among all of them | `timeline/snap.ts`, new rows | `timeline/snapping/`, `timeline/placement/` | After |
+| 1 | The new places: tabs at the left, picture, right panel, Your Crew in its place. The panels of the joining branches move in | `index.html`, `panels/`, `library/`, `styles/`, by-hand's and effects' panels | | **0.2.0**, built |
+| 2 | The arrows find the new places: the four changes and the two window files of section 3. In the same release as 1, never after it | `crew/`, `replay/` | | **0.2.0**, built |
+| 3 | The ask box: in sight on every screen, what it is about, its steps and Stop; the empty film that begins with it | `agent/`, `notes/`, `new-project/` | | **0.2.0**, built |
+| 4 | The AI button: accounts and the model in its list, add, connect, and the offer when a plan is used up beside the ask box | `connect/pick-ui.ts`, `connect/accounts-ui.ts` of home, `agent/run-ui.ts`, `main/agents.ts` | | **0.2.0**, built |
+| 5 | Replay build in the tool row, for a film made by hand too | `replay/`, `timeline/` | | **0.2.0**, built |
+| 6 | The right panel follows what is picked; arrows work its controls | `panels/`, `timeline/selection.ts`, `crew/` | | **0.2.0**, built |
+| 7 | Drag clips on the Timeline: lift, gap, outline, edge scrolling | `timeline/press.ts`, `drag.ts`, `strip-tool.ts`, `timeline-ui.ts` | `timeline/hooks/use-edge-auto-scroll.ts`, `timeline/components/drop-target.ts` | **0.2.0**, built |
+| 8 | Tools above the Timeline, zoom slider, Q and W, higher clip rows with pictures | `timeline/`, `menus/commands.ts` | `timeline/zoom-utils.ts` (the slider's sum only) | **0.2.0**, built |
+| 9 | Tiles: click adds, drag lands anywhere, + on hover, one menu for right click and three dots | `library/`, `menus/` | | **0.2.0**, built |
+| 10 | Empty states and plain names | `index.html`, `new-project/`, the panels | | **0.2.0**, built |
+| 11 | Sizeable panels (home, part 3) for the new places | `panels/`, `settings/` | | **0.2.0**, built |
+| 12 | Words, captions and effects as rows on the Timeline (built, in 0.2.0), snapping among all of them | `timeline/snap.ts`, new rows | `timeline/snapping/`, `timeline/placement/` | After |
 | 13 | Handles on the picture: hit area, turn, cursors | `stage/`, by-hand's `over` | `preview/preview-snap.ts` | After |
 | 14 | Size changed at any time, with a choice of how clips fit | `scenes/`, `export/`, `zone/` | | After |
 | 15 | Clip pulled up over the film; several moved at once | `timeline/` | `timeline/group-move/`, `timeline/group-resize/` | After |

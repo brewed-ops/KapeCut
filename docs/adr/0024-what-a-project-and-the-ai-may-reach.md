@@ -25,7 +25,7 @@ After a yes the Scenes of that folder can do all a Scene can. There is no half t
 Every answer of `kapecut://` has a Content-Security-Policy (`src/main/outside.ts`): files of the app and the Project, `data:` and `blob:`. Scripts
 and styles in the page, `eval`, workers and WASM stay, as Scenes and the libraries they bring use them. A policy does not cover all (`preconnect`,
 WebRTC), so the session of the pages also has a proxy that is not there. What KapeCut fetches itself goes over a session of its own, which no page is in.
-Every request for a permission is refused, in every session. The app uses none: the clipboard and full screen are main's.
+Every request for a permission is refused, in every session, but one: the window's own page may show the film on the full screen. A Scene may not. The clipboard is main's.
 
 A Scene that asks for something outside gets the Scene error, with the address and what to do: save the file in the Project. The browser keeps what it
 refused, so `openScene` sees it also when it happened while the page loaded. The final check fails such a Scene too. This changes older films: one that
